@@ -1056,26 +1056,6 @@ button.cl:hover {
 	width: 80%;
 }
 
-/* round 2: a title the keyboard reaches: said under its element while focused */
-.kbd-tip {
-	position: relative;
-}
-.kbd-tip:focus-visible::after {
-	content: attr(data-tip);
-	position: absolute;
-	top: 100%;
-	left: 0;
-	z-index: 20;
-	width: max-content;
-	max-width: 280px;
-	padding: 6px 8px;
-	border-radius: var(--r);
-	background: var(--card);
-	box-shadow: 0 6px 18px rgb(15 20 35 / 0.18);
-	color: var(--ink);
-	font: var(--t2) / 16px var(--sans);
-	white-space: pre-wrap;
-}
 /* a phone's width: the header wraps, its run and facts first, its tabs on a row of their own (SH3-6) */
 @media (max-width: 600px) {
 	.hd {

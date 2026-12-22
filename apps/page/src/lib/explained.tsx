@@ -1,6 +1,7 @@
 // A word or a figure that says what it is: pointed at or reached by Tab, one or two plain sentences stand under it. One at a
 // time; Escape puts it away and leaves open what it stands in.
 import {
+	type FocusEvent,
 	type ReactNode,
 	type RefObject,
 	useCallback,
@@ -69,6 +70,38 @@ export const Tip = (props: {
 		document.body,
 	);
 
+/** Under what it explains, or over it near the window's foot or low in a table: what is read next stays in sight. */
+function tipPlaceBy(explained: HTMLElement): TipPlace {
+	const box = explained.getBoundingClientRect();
+	const left = Math.max(8, Math.min(box.left, window.innerWidth - WIDE - 12));
+	return !(explained.closest("tbody, dl") && box.top > 160) &&
+		box.bottom < window.innerHeight - 140
+		? { left, top: box.bottom + 6 }
+		: { left, bottom: window.innerHeight - box.top + 6 };
+}
+
+/** A control's words, said in the tip while the keyboard is on it (the pointer has its `title`): spread `reached` on it,
+ * draw `tip` beside it. */
+export function useKeyboardTip(says: string) {
+	const id = useId();
+	const { at, show, hide } = useTip<TipPlace>();
+	return {
+		reached: {
+			"aria-describedby": at && id,
+			onFocus: (event: FocusEvent<HTMLElement>) => {
+				if (event.currentTarget.matches(":focus-visible"))
+					show(tipPlaceBy(event.currentTarget));
+			},
+			onBlur: hide,
+		},
+		tip: at && (
+			<Tip id={id} at={at} width={WIDE}>
+				<span className="tip-lines">{says}</span>
+			</Tip>
+		),
+	};
+}
+
 export function Explained(props: {
 	says: ReactNode;
 	children: ReactNode;
@@ -84,16 +117,7 @@ export function Explained(props: {
 	const word = useRef<HTMLElement>(null);
 	const { at, show, hide } = useTip<TipPlace>();
 	const open = () => {
-		const box = word.current?.getBoundingClientRect();
-		if (!box) return;
-		const left = Math.max(8, Math.min(box.left, window.innerWidth - WIDE - 12));
-		show(
-			// over a line of a table: what is read next stays in sight
-			!(word.current?.closest("tbody, dl") && box.top > 160) &&
-				box.bottom < window.innerHeight - 140
-				? { left, top: box.bottom + 6 }
-				: { left, bottom: window.innerHeight - box.top + 6 },
-		);
+		if (word.current) show(tipPlaceBy(word.current));
 	};
 	const opens = useRef(open);
 	opens.current = open;

@@ -11,6 +11,7 @@ import { runCostWordsOf } from "../cost";
 import { countOf } from "../lib/amount-words";
 import { DenseDollars } from "../lib/dense-dollars";
 import { useDismiss } from "../lib/dismiss";
+import { useKeyboardTip } from "../lib/explained";
 import { releaseFocusAfterPointer } from "../lib/page-key";
 import { runDurationOf, SummaryStrip } from "../runs";
 import { TOOL_ICONS } from "./icons";
@@ -58,23 +59,15 @@ export function RunHeader(props: {
 				{PAGE_TOOLS.map(
 					(each, index) =>
 						props.isOffered(each.tool) && (
-							<button
-								type="button"
-								role="tab"
+							<ToolTab
 								key={each.tool}
-								aria-selected={props.tool === each.tool}
-								className={props.tool === each.tool ? "tab on" : "tab"}
-								data-testid={`tool-tab-${each.tool}`}
-								title={`${each.label} (${index + 1})`}
-								onClick={(event) => {
-									props.onTool(each.tool);
-									releaseFocusAfterPointer(event);
-								}}
-							>
-								{TOOL_ICONS[each.tool]}
-								<span className="tab-label">{each.label}</span>
-								<TabMark tool={each.tool} words={marks[each.tool]} />
-							</button>
+								tool={each.tool}
+								label={each.label}
+								toolKey={index + 1}
+								isOn={props.tool === each.tool}
+								mark={marks[each.tool]}
+								onTool={props.onTool}
+							/>
 						),
 				)}
 			</div>
@@ -89,6 +82,40 @@ export function RunHeader(props: {
 				/>
 			)}
 		</header>
+	);
+}
+
+/** A tool's tab: its icon, its name, its mark; reached by the keyboard, its name and key said in a tip (D1-3). */
+function ToolTab(props: {
+	tool: PageTool;
+	label: string;
+	/** The digit that opens it. */
+	toolKey: number;
+	isOn: boolean;
+	mark?: string;
+	onTool: (tool: PageTool) => void;
+}) {
+	const says = `${props.label} (${props.toolKey})`;
+	const { reached, tip } = useKeyboardTip(says);
+	return (
+		<button
+			type="button"
+			role="tab"
+			aria-selected={props.isOn}
+			className={props.isOn ? "tab on" : "tab"}
+			data-testid={`tool-tab-${props.tool}`}
+			title={says}
+			{...reached}
+			onClick={(event) => {
+				props.onTool(props.tool);
+				releaseFocusAfterPointer(event);
+			}}
+		>
+			{TOOL_ICONS[props.tool]}
+			<span className="tab-label">{props.label}</span>
+			<TabMark tool={props.tool} words={props.mark} />
+			{tip}
+		</button>
 	);
 }
 

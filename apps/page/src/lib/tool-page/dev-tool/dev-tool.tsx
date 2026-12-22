@@ -68,7 +68,8 @@ export function DevTool(props: {
 		const rows = root.current ? rowsIn(root.current) : [];
 		for (const row of rows) row.tabIndex = row === rows[0] ? 0 : -1;
 	});
-	// With no focus anywhere (the page just opened), the move keys take the first row.
+	// With no focus anywhere (the page just opened), the move keys take the first row and open it, as they go on from one
+	// opened (D1-5).
 	useEffect(() => {
 		const onMove = (event: KeyboardEvent) => {
 			if (
@@ -87,12 +88,18 @@ export function DevTool(props: {
 				(row) => row.getAttribute("aria-expanded") === "true",
 			);
 			const next =
-				opened < 0 ? rows[0] : openable[opened + rowStepOf(event.key)];
+				opened < 0
+					? (openable[0] ?? rows[0])
+					: openable[opened + rowStepOf(event.key)];
 			if (!next) return;
 			event.preventDefault();
 			next.focus({ preventScroll: opened >= 0 });
 			if (opened >= 0 && next.closest(".split.open")) next.click();
-			else next.scrollIntoView({ block: "nearest" });
+			else {
+				next.scrollIntoView({ block: "nearest" });
+				if (opened < 0 && next.getAttribute("aria-expanded") === "false")
+					next.click();
+			}
 		};
 		window.addEventListener("keydown", onMove);
 		return () => window.removeEventListener("keydown", onMove);
