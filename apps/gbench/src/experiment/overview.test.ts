@@ -1,10 +1,12 @@
 // The experiments as the page and the index list them: a version's result, what became of it, how far the one under way is,
 // and the best so far.
 import { expect, test } from "bun:test";
-import type { OverviewExperiment } from "@graph-bench/contracts";
+import { EXIT, type OverviewExperiment } from "@graph-bench/contracts";
 import { Compare } from "../compare";
+import { Halts } from "./halts";
 import { Overview } from "./overview";
 import { type Shop, shopWith } from "./shop.fixture";
+import { showExperiment } from "./show-verb";
 
 const SOONER = "Monday it comes, thank you";
 const COLDER = "Monday it comes";
@@ -69,7 +71,41 @@ test("what an experiment is, each version's result against the original, and its
 		phase: "running",
 		at: comparisons[0]?.at as string,
 		best,
+		stage: { at: 3, done: 144, of: 144, words: "v3 judged" },
 	});
+});
+
+test("T50: what stopped its line stands, with its cause and next line, on the experiment and its version, and in show's answer alike, until a line goes on", async () => {
+	const shop = await shopStarted();
+	const stopped = {
+		exit: EXIT.failed,
+		text: "v3's server stopped after 7 of 18 replays: exit 1, Cannot find module 'zod'\nits log: …",
+		next: ["gbench try v3"],
+	};
+	Halts.note(shop.records, "try", "gbench try v3", stopped);
+	const halt = {
+		cause:
+			"v3's server stopped after 7 of 18 replays: exit 1, Cannot find module 'zod'",
+		next: "gbench try v3",
+	};
+	expect(seen(shop).stage?.halt).toEqual(halt);
+	expect(versionIn(shop, "original")?.stage?.halt).toEqual(halt);
+	expect(
+		showExperiment(shop.context, {
+			verb: "show",
+			args: [],
+			flags: {},
+			folder: shop.folder,
+		}).text,
+	).toContain(`  stopped: ${halt.cause}`);
+	// a show is no line of the experiment's; a try that goes on clears it
+	Halts.note(shop.records, "show", "gbench show", stopped);
+	expect(seen(shop).stage?.halt).toEqual(halt);
+	Halts.note(shop.records, "try", "gbench try v3", {
+		...stopped,
+		exit: EXIT.done,
+	});
+	expect(seen(shop).stage?.halt).toBeUndefined();
 });
 
 test("the version under way says how far its replays are, then its judges; nothing once the line has ended", async () => {

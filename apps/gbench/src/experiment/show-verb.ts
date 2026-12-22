@@ -137,7 +137,7 @@ function standsAnswer(
 			...setAsideLines(experiment),
 			...(goodEnough ? [`  good enough: ${goodEnough}`] : []),
 			`  ${plural(samples.own, "replay")}${samples.reused ? `, ${samples.reused} reused` : ""} · ${moneyText(state.spent)} · ${leftText(records)}`,
-			...(stage ? [`  now: ${stage.words}`] : []),
+			...(stage && Work.isUnderway(records) ? [`  now: ${stage.words}`] : []),
 			...(stage?.halt ? [`  stopped: ${stage.halt.cause}`] : []),
 		].join("\n"),
 		[
