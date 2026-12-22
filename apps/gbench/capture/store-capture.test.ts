@@ -1,7 +1,7 @@
 // The Node hook's store capture (store-capture §12 tests 1-3, 5-10, 17a, 17d, the hook's side of 18): the JS example's
 // intake_js run in-process by its app script, under the hook, against the examples' stand-in.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { seedTemplated } from "../src/cases";
+import { seedTemplated } from "../src/records";
 import {
 	type IntakeAppRun,
 	runIntakeApp,

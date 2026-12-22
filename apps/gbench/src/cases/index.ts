@@ -23,11 +23,7 @@ export { type CasesFound, casesAsked } from "./cases-asked";
 export { type PoolAsked, type PooledCases, pooledCases } from "./pool-cases";
 export { proposedMix } from "./proposed-mix";
 export { type RecordedCases, recordedCases } from "./recorded-cases";
-export {
-	seedMissLines,
-	seedResolved,
-	seedTemplated,
-} from "./seed-placeholders";
+export { seedMissLines, seedResolved } from "./seed-placeholders";
 
 const UUID = /[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/gi;
 /** What the server puts beside a run's own config. */

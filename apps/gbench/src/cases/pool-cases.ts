@@ -8,18 +8,20 @@ import {
 	type StoreItem,
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
-import type {
-	CaseRecord,
-	CaseSeed,
-	EntryRecord,
-	Records,
-	RunFacts,
+import {
+	type CaseRecord,
+	type CaseSeed,
+	type EntryRecord,
+	type Records,
+	type RunFacts,
+	runIdsOf,
+	seedTemplated,
 } from "../records";
 import type { CaseRefusal } from "./case-extraction";
 import { type CaseSource, caseSourcesOf, sourceText } from "./case-sources";
 import { proposedMix, tagValueOf } from "./proposed-mix";
 import type { RecordedCases } from "./recorded-cases";
-import { seedMissLines, seedTemplated } from "./seed-placeholders";
+import { seedMissLines } from "./seed-placeholders";
 
 /** The newest runs of a graph that are looked through. */
 const RUNS_READ = 5_000;
@@ -225,12 +227,6 @@ function seedOf(records: Records, entry: EntryRecord): CaseSeed {
 		runIdsOf(entry),
 	);
 }
-
-/** The thread and run ids an entry ran under, what its seed's namespaces may be keyed by. */
-const runIdsOf = (entry: EntryRecord) => ({
-	thread_id: entry.thread,
-	run_id: entry.runId,
-});
 /** The case of a pool entry: held already when an experiment pinned it, else drafted, and pinned when kept. */
 function caseOf(
 	records: Records,

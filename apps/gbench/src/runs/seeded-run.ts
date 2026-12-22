@@ -5,8 +5,13 @@ import { randomUUID } from "node:crypto";
 import type { ReplaySeedFile } from "@graph-bench/contracts";
 import { AgentServer, RunStream, Threads } from "@graph-bench/langgraph";
 import { Capture } from "../capture";
-import { seedTemplated } from "../cases";
-import { type Records, type RunRow, SEEDED_STARTED_BY } from "../records";
+import {
+	type Records,
+	type RunRow,
+	runIdsOf,
+	SEEDED_STARTED_BY,
+	seedTemplated,
+} from "../records";
 import {
 	SEEDED_RUN_PREFIX,
 	type VersionHook,
@@ -71,7 +76,7 @@ export function seedOfRun(
 	return entry
 		? seedTemplated(
 				{ case: caseName, ...records.entries.seedOf(entry) },
-				{ thread_id: entry.thread, run_id: entry.runId },
+				runIdsOf(entry),
 			)
 		: {
 				refused: `${run.graphId}/${run.name} kept no store: it ran without the capture hook`,

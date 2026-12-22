@@ -169,6 +169,7 @@ export type {
 	SampleHead,
 	SampleRecord,
 } from "./samples-records";
+export { eachNamespace, runIdsOf, seedTemplated } from "./seed-templated";
 export type {
 	CheckpointStateRecord,
 	CustomEventRecord,
