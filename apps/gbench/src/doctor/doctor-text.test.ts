@@ -42,11 +42,3 @@ test("an active hook says its calls are captured, and no hook tells the stream's
 		CALLS_NOT_SEEN_LINE,
 	);
 });
-
-test("T56: a gather no brief said yet is doctor's line", () => {
-	const gathered =
-		"records of 2 checkouts gathered into this project on 2026-12-22 04:41: one kept, two dropped (their spend counted on it); copies in C:/copies";
-	expect(doctorText({ ...reportWith(undefined), gathered })).toContain(
-		gathered,
-	);
-});

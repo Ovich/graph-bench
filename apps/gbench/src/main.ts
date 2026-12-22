@@ -213,10 +213,18 @@ async function doctorAnswer(
 			"gbench doctor --url http://localhost:2024",
 		]);
 	const hub = hubSkipped() ? null : await Hub.state();
+	// T56: a gather no brief or page said yet is this doctor's
+	const gathered = Records.readFor(folder, {}, (records) =>
+		Records.takeGatheredLine(records.project.recordsFolder),
+	);
 	return {
 		kind: "doctor",
 		address,
-		text: `${doctorText(report)}\n${hub ? hubWords(hub) : "index: off here (GBENCH_NO_HUB or CI)"}`,
+		text: [
+			doctorText(report),
+			...(gathered ? [gathered] : []),
+			hub ? hubWords(hub) : "index: off here (GBENCH_NO_HUB or CI)",
+		].join("\n"),
 		data: {
 			hub,
 			servers: report.servers,
