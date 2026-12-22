@@ -5,6 +5,7 @@ import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type {
 	ActivityRow,
+	ExperimentsDropped,
 	GraphMark,
 	RunCheckpoint,
 	RunInterrupt,
@@ -36,6 +37,7 @@ import {
 } from "./checkout-records";
 import { comparisonReadsOf, comparisonWritesOf } from "./comparisons-records";
 import {
+	EXPERIMENTS_DROPPED_KEY,
 	RECORDS_BUSY_TIMEOUT_MS,
 	RECORDS_SCHEMA_VERSION,
 	SPENDING_CAP_KEY,
@@ -95,6 +97,7 @@ export type {
 	JudgementRecord,
 } from "./comparisons-records";
 export {
+	EXPERIMENTS_DROPPED_KEY,
 	SPENDING_CAP_KEY,
 	SPENT_ON_DROPPED_KEY,
 	SPENT_UNKEPT_KEY,
@@ -328,8 +331,28 @@ function keepWhatWasSpent(database: Database): void {
  * Two things of theirs go on. Dollars they spent stay spent: the cap is the project's, and no one gave it anew. And the
  * next comparison takes the number after the last, as its judges' files stand in a folder named by it.
  */
-function dropOlderExperiments(database: Database): void {
+function dropOlderExperiments(
+	database: Database,
+	upgrade: Omit<ExperimentsDropped, "count">,
+): void {
 	keepWhatWasSpent(database);
+	// what was dropped is said where one of them was open (the page's gone notice)
+	const count = database
+		.query<{ name: string }, []>(
+			"SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'experiments'",
+		)
+		.get()
+		? (database
+				.query<{ count: number }, []>(
+					"SELECT COUNT(*) AS count FROM experiments",
+				)
+				.get()?.count ?? 0)
+		: 0;
+	if (count)
+		database.run("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", [
+			EXPERIMENTS_DROPPED_KEY,
+			JSON.stringify({ ...upgrade, count }),
+		]);
 	const last = database
 		.query<{ seq: number }, []>(
 			"SELECT seq FROM sqlite_sequence WHERE name = 'comparisons'",
@@ -945,7 +968,7 @@ function open(folder: string, options: RecordsOptions) {
 	const projectFolder = join(path, "..");
 	mkdirSync(projectFolder, { recursive: true, mode: 0o700 });
 	restrictToOwner(projectFolder, 0o700);
-	copyBeforeUpgrade(path, lostFrom);
+	const copied = copyBeforeUpgrade(path, lostFrom);
 	const database = new Database(path, { create: true, strict: true });
 	restrictToOwner(path, 0o600);
 	let foundVersion: number | undefined;
@@ -958,8 +981,17 @@ function open(folder: string, options: RecordsOptions) {
 		throw error;
 	}
 	// store-capture §3a: schema 11 drops them again, as 10 did; runs, calls and labs stay
-	if (foundVersion !== undefined && foundVersion < 11)
-		database.transaction(() => dropOlderExperiments(database))();
+	if (foundVersion !== undefined && foundVersion < 11) {
+		const fromSchema = foundVersion;
+		database.transaction(() =>
+			dropOlderExperiments(database, {
+				at: options.clock().toISOString(),
+				fromSchema,
+				toSchema: RECORDS_SCHEMA_VERSION,
+				...(copied ? { copy: copied.path } : {}),
+			}),
+		)();
+	}
 	database.run(RECORDS_TABLES);
 	database.run(ENTRIES_TABLES);
 	database.run(SETUPS_TABLE);

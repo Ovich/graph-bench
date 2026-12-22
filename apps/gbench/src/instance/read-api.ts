@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type {
 	ActivityRow,
 	AgentServerState,
+	ExperimentsDropped,
 	GraphState,
 	InstanceState,
 	LanggraphConfigState,
@@ -25,7 +26,13 @@ import { benchHomeOf, isOwnHome } from "../lib/bench-home";
 import { checkoutNameOf } from "../lib/repository";
 import { Project } from "../project";
 import { Recording } from "../recording";
-import type { Records, RunFacts, RunListingRow, RunRow } from "../records";
+import {
+	EXPERIMENTS_DROPPED_KEY,
+	type Records,
+	type RunFacts,
+	type RunListingRow,
+	type RunRow,
+} from "../records";
 import { codeWords } from "../runs";
 import { State } from "../state";
 import {
@@ -376,7 +383,20 @@ function experimentsField(
 	records: Records,
 ): Pick<InstanceState, "experiments"> {
 	const count = records.experiments.count();
-	return count ? { experiments: { count } } : {};
+	const dropped = droppedOf(records.meta.get(EXPERIMENTS_DROPPED_KEY));
+	return count || dropped
+		? { experiments: { count, ...(dropped ? { dropped } : {}) } }
+		: {};
+}
+
+/** The last drop of older experiments, as the upgrade kept it; none when it did not, or it does not read. */
+function droppedOf(kept: string | undefined): ExperimentsDropped | undefined {
+	if (!kept) return undefined;
+	try {
+		return JSON.parse(kept) as ExperimentsDropped;
+	} catch {
+		return undefined;
+	}
 }
 
 /** The cap's spend (node-replay#D17): sums in the database, an ended run's dollars read once. */

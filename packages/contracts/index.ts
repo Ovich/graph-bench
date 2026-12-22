@@ -253,8 +253,19 @@ export interface InstanceState {
 	recording: RecordingSwitch;
 	/** The project's spending cap and its spend (node-replay#D17); absent while none is set. */
 	spending?: ProjectSpending;
-	/** How many experiments the project holds: the rail's count. */
-	experiments?: { count: number };
+	/** How many experiments the project holds: the rail's count; and the last upgrade that dropped older ones, said where
+	 * one of them was open. */
+	experiments?: { count: number; dropped?: ExperimentsDropped };
+}
+
+/** An upgrade of the records that dropped the experiments made before it (store-capture §3a): when, from which format to
+ * which, how many, and the copy of the records as they were. */
+export interface ExperimentsDropped {
+	at: string;
+	fromSchema: number;
+	toSchema: number;
+	count: number;
+	copy?: string;
 }
 
 /** The project's spending cap and what was spent against it since one was first set (node-replay#D17). */
