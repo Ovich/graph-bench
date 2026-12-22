@@ -4,6 +4,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -253,6 +254,29 @@ test.skipIf(process.platform !== "win32")(
 	60_000,
 );
 
+test.skipIf(process.platform !== "win32")(
+	"its shell killed alone, as Claude Code's TaskStop does on the client's machine (bash → env.exe → cmd → bun, only bash killed): the record and the app's port end within 5 s (T55)",
+	async () => {
+		writeAppWithGrandchildServer();
+		const ran = Bun.spawn(
+			[
+				"bash",
+				"-c",
+				`env cmd //c bun --no-env-file '${entry}' record --ok yes node app.cjs; true`,
+			],
+			{ cwd: project, env, stdout: "pipe", windowsHide: true },
+		);
+		const { match } = await outputUntil(ran, /grandchild (\d+) (\d+)/);
+		const [grandchild, port] = [Number(match?.[1]), Number(match?.[2])];
+		expect(processIsAlive(grandchild)).toBe(true);
+		spawnSync("taskkill", ["/F", "/PID", String(ran.pid)], {
+			windowsHide: true,
+		});
+		expect(await serverGoneWithin5s(grandchild, port)).toBe(true);
+	},
+	60_000,
+);
+
 /** A Node server with the hook loaded, as the app of record `recordPid` runs it. */
 function hookedServerOf(recordPid: number) {
 	return Bun.spawn(
@@ -318,29 +342,52 @@ test("doctor names the top of an app tree whose gbench record is gone, with the 
 			"loaded",
 		);
 		mkdirSync(loaded, { recursive: true });
-		// 11 → 12 → 13 the app of record 99, gone; 14 the app of record 98, alive; 15 a server no record started
-		for (const [pid, record] of [
-			[11, "99"],
-			[12, "99"],
-			[13, "99"],
-			[14, "98"],
+		// 11 → 12 → 13 the app of record 99, gone; 14 the app of record 98, alive; 15 a server no record started; 16 a
+		// mark of record 97, gone, whose pid a later bash holds now (T55); 17 an older mark with no start
+		for (const [pid, mark] of [
+			[11, "99 1000"],
+			[12, "99 1100"],
+			[13, "99 1200"],
+			[14, "98 1000"],
 			[15, ""],
+			[16, "97 1000"],
+			[17, "97"],
 		] as const)
-			writeFileSync(join(loaded, String(pid)), record);
+			writeFileSync(join(loaded, String(pid)), mark);
 		const parents = new Map([
 			[12, 11],
 			[13, 12],
 			[11, 4],
 		]);
-		const outlived = appsOutlivingTheirRecord(
-			{
-				listeningPid: () => null,
-				parents: () => parents,
-				commandLines: () => new Map(),
-			},
-			(pid) => [4, 11, 12, 13, 14, 15, 98].includes(pid),
-		);
-		expect(outlived).toEqual([{ pid: 11, record: 99 }]);
+		const probe = {
+			listeningPid: () => null,
+			parents: () => parents,
+			commandLines: (pids: number[]) =>
+				new Map(
+					pids.map((pid) => [
+						pid,
+						pid === 16
+							? "C:\\Program Files\\Git\\bin\\bash.exe"
+							: "node server.mjs",
+					]),
+				),
+			startedAt: (pids: number[]) =>
+				new Map(
+					pids.map((pid) => [
+						pid,
+						pid === 16 ? 90_000 : 1_000 + (pid - 11) * 100,
+					]),
+				),
+		};
+		const alive = (pid: number) =>
+			[4, 11, 12, 13, 14, 15, 16, 17, 98].includes(pid);
+		expect(appsOutlivingTheirRecord(probe, alive)).toEqual([
+			{ pid: 11, record: 99 },
+		]);
+		// the reused pid's mark and the unverifiable one are removed, never named again
+		expect(existsSync(join(loaded, "16"))).toBe(false);
+		expect(existsSync(join(loaded, "17"))).toBe(false);
+		expect(existsSync(join(loaded, "11"))).toBe(true);
 		expect(outlivedAppLine({ pid: 11, record: 99 }, true)).toBe(
 			"app pid 11 outlived its gbench record (pid 99): stop it with taskkill /PID 11 /T /F",
 		);

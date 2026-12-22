@@ -107,19 +107,37 @@ export function hookLoadsOf(
 	return loads;
 }
 
-/** The `gbench record` whose app loaded the hook as `pid`, as its load mark says (T43); null for a server started otherwise. */
-export function recordOfHookLoad(pid: number, folder: string): number | null {
+/**
+ * The `gbench record` whose app loaded the hook as `pid` and when that process started, as its load mark says (T43, T55);
+ * null for a server started otherwise.
+ */
+export function recordOfHookLoad(
+	pid: number,
+	folder: string,
+): { record: number; startedAt: number | null } | null {
 	try {
-		const record = Number(
-			readFileSync(
-				join(dirname(hookFolder()), folder, LOADED_RELATIVE_PATH, String(pid)),
-				"utf8",
-			),
-		);
-		return record > 0 ? record : null;
+		const [record, startedAt] = readFileSync(
+			join(dirname(hookFolder()), folder, LOADED_RELATIVE_PATH, String(pid)),
+			"utf8",
+		)
+			.split(" ")
+			.map(Number);
+		return record && record > 0
+			? { record, startedAt: startedAt || null }
+			: null;
 	} catch {
 		return null;
 	}
+}
+
+/** A load mark whose pid a later process holds, removed. */
+export function forgetHookLoad(pid: number, folder: string): void {
+	rmSync(
+		join(dirname(hookFolder()), folder, LOADED_RELATIVE_PATH, String(pid)),
+		{
+			force: true,
+		},
+	);
 }
 
 /** Every other build's hook folder that no live server loaded, removed: the current one and those in use stay. */

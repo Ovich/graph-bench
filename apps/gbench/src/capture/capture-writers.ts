@@ -32,7 +32,7 @@ export interface ProcessProbe {
 }
 
 /** The system gives a start to the second; a hook's first line comes after its process starts. */
-const START_SLACK_MS = 2_000;
+export const START_SLACK_MS = 2_000;
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 

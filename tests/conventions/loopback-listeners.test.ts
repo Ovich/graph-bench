@@ -9,7 +9,9 @@ import { join, resolve } from "node:path";
 import { gitEnvironment } from "../../apps/gbench/src/lib/git-environment";
 
 const repoRoot = resolve(import.meta.dir, "../..");
-const LOOPBACK = /["'`](127\.0\.0\.1|localhost|::1)["'`]|LOOPBACK/;
+// a record's lifeline (capture/app-launch.ts) is a named pipe or a unix socket: local by nature, no interface at all
+const LOOPBACK =
+	/["'`](127\.0\.0\.1|localhost|::1)["'`]|LOOPBACK|recordLifelinePath\(/;
 const EXCEPTION = "loopback-guard:";
 /** How far into a call its host is looked for. */
 const CALL_REACH = 160;

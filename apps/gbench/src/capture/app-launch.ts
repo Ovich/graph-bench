@@ -9,12 +9,17 @@ import { join, resolve } from "node:path";
 import { EXIT, type PoolGraph, type VerbAnswer } from "@graph-bench/contracts";
 import { refusalAnswer } from "../lib/cli-output";
 import { runnableLine } from "../lib/command-lines";
+import { endsWithItsShell } from "../lib/ends-with-its-shell";
 import { processIsAlive } from "../lib/process-alive";
 import { startsEndWithThisProcess } from "../lib/process-job";
 import { nodeVersion, storeCaptureWordsOf } from "../lib/store-capture-state";
-import { type ProcessProbe, systemProbe } from "./capture-writers";
+import {
+	type ProcessProbe,
+	START_SLACK_MS,
+	systemProbe,
+} from "./capture-writers";
 import { CAPTURE_DIR_KEY, NODE_OPTIONS_KEY, variableValue } from "./env-file";
-import { hookLoadsOf, recordOfHookLoad } from "./hook-files";
+import { forgetHookLoad, hookLoadsOf, recordOfHookLoad } from "./hook-files";
 import { captureFolderOf, fileUrlOf } from "./hook-location";
 import {
 	importFlagFor,
@@ -38,12 +43,29 @@ export function appsOutlivingTheirRecord(
 	probe: ProcessProbe = systemProbe,
 	isAlive: (pid: number) => boolean = processIsAlive,
 ): OutlivedApp[] {
+	const marked = [...hookLoadsOf(isAlive)].flatMap(([pid, folder]) => {
+		const load = recordOfHookLoad(pid, folder);
+		return load !== null && !isAlive(load.record)
+			? [{ pid, folder, ...load }]
+			: [];
+	});
+	if (marked.length === 0) return [];
+	// a pid named only while it is still the Node process that marked it (T55): a later one holding it, never to be killed
+	const pids = marked.map(({ pid }) => pid);
+	const started = probe.startedAt?.(pids) ?? new Map<number, number>();
+	const commands = probe.commandLines(pids);
 	const orphans = new Map(
-		[...hookLoadsOf(isAlive)].flatMap(([pid, folder]) => {
-			const record = recordOfHookLoad(pid, folder);
-			return record !== null && !isAlive(record)
-				? [[pid, record] as const]
-				: [];
+		marked.flatMap(({ pid, folder, record, startedAt }) => {
+			const since = started.get(pid);
+			if (
+				startedAt !== null &&
+				since !== undefined &&
+				Math.abs(since - startedAt) <= START_SLACK_MS &&
+				/\bnode(\.exe)?\b/i.test(commands.get(pid) ?? "")
+			)
+				return [[pid, record] as const];
+			forgetHookLoad(pid, folder);
+			return [];
 		}),
 	);
 	if (orphans.size === 0) return [];
@@ -71,15 +93,15 @@ export const recordLifelinePath = (pid: number): string =>
  * closes, however this process ended (T53), a second line beside the job. Why it could not, else null.
  */
 function holdsLifelineForAppServers(): Promise<string | null> {
-	const path = recordLifelinePath(process.pid);
 	// a socket file left by an earlier record of this pid
-	if (process.platform !== "win32") rmSync(path, { force: true });
+	if (process.platform !== "win32")
+		rmSync(recordLifelinePath(process.pid), { force: true });
 	return new Promise((settle) => {
 		const lifeline = createServer((server) => server.on("error", () => {}));
 		lifeline.on("error", (error) =>
 			settle(`no lifeline pipe: ${error.message}`),
 		);
-		lifeline.listen(path, () => {
+		lifeline.listen(recordLifelinePath(process.pid), () => {
 			lifeline.unref();
 			settle(null);
 		});
@@ -159,6 +181,7 @@ async function runApp(
 	command: readonly string[],
 	env: NodeJS.ProcessEnv,
 	started: (pid: number | undefined, unbound: string | null) => void,
+	say: (line: string) => void,
 ): Promise<{ code: number | null; signal: NodeJS.Signals | null }> {
 	const isWindows = process.platform === "win32";
 	// its whole tree ends with gbench: a kill-on-close job gbench joins first on Windows, its own process group elsewhere
@@ -188,6 +211,15 @@ async function runApp(
 	return new Promise((resolve) => {
 		app.on("error", () => resolve({ code: 127, signal: null }));
 		app.on("exit", (code, signal) => resolve({ code, signal }));
+		// its shell killed alone (TaskStop, T55): the app ends with this process's job as it exits, a hangup said
+		const unwatched = endsWithItsShell(({ pid, name }) => {
+			say(
+				`gbench record: its shell ${name} (pid ${pid}) is gone: the app stops with it`,
+			);
+			resolve({ code: null, signal: "SIGHUP" });
+			passOn("SIGHUP");
+		});
+		if (unwatched) say(`gbench record: ${unwatched}`);
 	});
 }
 
@@ -245,10 +277,14 @@ export async function recordAppAnswer(
 		? `off (${recording.storeIdle})`
 		: storeCaptureWordsOf(node);
 	const { env, kept } = launch;
-	const ended = await runApp(command, env, (pid, unbound) =>
-		say(
-			`app pid ${pid ?? "-"} · Node ${node ?? "not found"} · store capture ${store}${kept ? ` · keeps your ${kept}` : ""} · kept: ${pool.map(({ graph, kept }) => `${graph} ${kept}`).join(", ") || "no served graph"}${unbound ? ` · its tree outlives a killed record (${unbound})` : ""}`,
-		),
+	const ended = await runApp(
+		command,
+		env,
+		(pid, unbound) =>
+			say(
+				`app pid ${pid ?? "-"} · Node ${node ?? "not found"} · store capture ${store}${kept ? ` · keeps your ${kept}` : ""} · kept: ${pool.map(({ graph, kept }) => `${graph} ${kept}`).join(", ") || "no served graph"}${unbound ? ` · its tree outlives a killed record (${unbound})` : ""}`,
+			),
+		say,
 	);
 	if (!wasOn) await askRecord(["off"], {});
 	const how =
