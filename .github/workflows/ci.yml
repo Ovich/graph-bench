@@ -225,14 +225,16 @@ jobs:
           thread_of() { grep -oE "$G/thread:[A-Za-z0-9-]+" out.txt | head -1; }
 
           gb attach "$B"; expect 0 "attach"
-          gb record on; expect 0 "recording on (off by default)"
-          gb run "$G" --input '@example'; expect 6 "a run stops at the dynamic interrupt"
+          # recording#D1, CLI decision 2: recording and a graph's first uncapped run go on the person's yes, quoted by --ok;
+          # here the stand-in's runs, nothing paid (as tests/calls-flow/gbench-session.ts quotes it)
+          gb record on --ok "yes"; expect 0 "recording on (off by default)"
+          gb run "$G" --input '@example' --ok "the stand-in, nothing paid"; expect 6 "a run stops at the dynamic interrupt"
           grep -q "Publish this draft?" out.txt || { echo "::error::the interrupt's payload is not printed"; exit 1; }
           T=$(thread_of); [ -n "$T" ] || { echo "::error::no thread address printed"; exit 1; }
           gb resume "$T" --value yes; expect 0 "the resume ends success"
           gb show "$G/@last"; expect 0 "show the resumed run"
 
-          gb run "$G" --input '@example' --interrupt-before approve; expect 6 "a static interrupt before approve"
+          gb run "$G" --input '@example' --interrupt-before approve --ok "the stand-in, nothing paid"; expect 6 "a static interrupt before approve"
           T=$(thread_of); line=$(grep -oE "^next: gbench resume $G/thread:[A-Za-z0-9-]+\$" out.txt | head -1)
           [ -n "$line" ] || { echo "::error::the static interrupt's next: line is missing"; exit 1; }
           gb resume "$T"; expect 6 "the static resume runs on into approve's own interrupt"
