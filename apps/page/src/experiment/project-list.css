@@ -36,6 +36,7 @@
 	align-items: center;
 	margin-left: auto;
 }
+.pl-n,
 .pl-ended,
 .pl-none {
 	color: var(--faint);

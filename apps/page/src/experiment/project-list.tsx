@@ -88,9 +88,10 @@ const listColumns = (now: number): ListColumn[] => [
 		least: 120,
 		most: 560,
 		isTwoLines: true,
-		cell: ({ question, phase }) => (
+		// its number before what it asks, as the CLI names it: two asking the same are told apart (W-12)
+		cell: ({ n, question, phase }) => (
 			<span className={`dg-words${phase === "running" ? "" : " pl-ended"}`}>
-				{question}
+				<span className="pl-n">exp:{n}</span> {question}
 			</span>
 		),
 		setupCell: (setup) => <SetupGoal setup={setup} />,

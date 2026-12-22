@@ -40,7 +40,7 @@ test("each project named over its experiments with its budget; each experiment i
 		/>,
 	);
 	expect(textOf(html)).toBe(
-		"Experiment Best Results Last support-desk $1.84 of $5.00 Is the reply warmer? v3 ▲ tone ▼ length 12 min Shorter refunds? nothing better 12 min stopped docs-search",
+		"Experiment Best Results Last support-desk $1.84 of $5.00 exp:1 Is the reply warmer? v3 ▲ tone ▼ length 12 min exp:0 Shorter refunds? nothing better 12 min stopped docs-search",
 	);
 	expect(html).toContain('style="width:36.8%"');
 	expect(html).toContain('href="/open/shop#exp:1"');
@@ -90,7 +90,7 @@ test("a project's own page: its experiments alone, its name and its budget left 
 			<Experiments overview={{ experiments }} onLab={() => {}} />,
 		);
 	expect(textOf(shown([experiment]))).toStartWith(
-		"Experiment Best Results Last Is the reply warmer?",
+		"Experiment Best Results Last exp:1 Is the reply warmer?",
 	);
 	expect(shown([experiment])).not.toContain("dg-group");
 	expect(textOf(shown([]))).toBe(
@@ -175,4 +175,23 @@ test("W-6: at its least, the Results column holds a running stage's widest words
 	// more; the track's five 16 px segments, their gaps and the gap after it (97 px), the cell's padding (20 px)
 	const words = least - 97 - 20;
 	expect(2 * words).toBeGreaterThanOrEqual(widest.length * 5.6 * 1.15);
+});
+
+test("W-12: two experiments asking the same are told apart by their number, as the CLI names them", () => {
+	const html = renderToStaticMarkup(
+		<ProjectList
+			projects={[
+				{
+					key: "",
+					experiments: [
+						{ ...experiment, n: 2 },
+						{ ...experiment, n: 3 },
+					],
+				},
+			]}
+			rowOf={() => ({})}
+		/>,
+	);
+	expect(textOf(html)).toContain("exp:2 Is the reply warmer?");
+	expect(textOf(html)).toContain("exp:3 Is the reply warmer?");
 });
