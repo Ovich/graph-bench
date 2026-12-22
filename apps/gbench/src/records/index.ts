@@ -735,6 +735,30 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 					)
 					.all(since)
 					.map(runOf(blocks)),
+			/**
+			 * T71: seeded runs the intake kept before it marked them the bench's, marked now: a root entry's row whose calls a
+			 * version server's process made (its capture file under `versions/`, by pid). Those marked, none a second time.
+			 */
+			markSeededByBench: (): RunRow[] => {
+				const versionPids = database
+					.query<{ key: string }, []>(
+						"SELECT key FROM meta WHERE key LIKE 'capture_offset:versions/%'",
+					)
+					.all()
+					.map(({ key }) => Number.parseInt(key.split("/").at(-1) ?? "", 10))
+					.filter(Number.isInteger);
+				if (!versionPids.length) return [];
+				return database
+					.query<RunRecord, number[]>(
+						`UPDATE runs SET by_bench = 1 WHERE by_bench = 0 AND started_by = '${APP_STARTED_BY}'
+						AND run_id IN (SELECT entry FROM entries WHERE parent_entry IS NULL)
+						AND EXISTS (SELECT 1 FROM captured_calls cc WHERE cc.entry IN (SELECT entry FROM entries WHERE root = runs.run_id)
+							AND cc.pid IN (${versionPids.map(() => "?").join(", ")}))
+						RETURNING *`,
+					)
+					.all(...versionPids)
+					.map(runOf(blocks));
+			},
 			/** A graph's newest runs the bench started itself, newest first. */
 			recentByBench: (graphId: string, most: number): RunRow[] =>
 				database
@@ -821,9 +845,9 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 					>(
 						`SELECT r.graph_id, r.name, r.thread_id, r.status, r.thread_status, r.started_at, r.ended_at, r.recording,
 							r.by_bench, r.started_by, r.started_at_node, r.interrupt, r.worktree, r.commit_sha, r.branch,
-							CASE WHEN r.started_by = 'app' THEN (SELECT COUNT(*) FROM captured_calls cc WHERE cc.run_id = r.run_id)
+							CASE WHEN r.started_by = 'app' THEN (SELECT COUNT(*) FROM (SELECT id FROM captured_calls WHERE run_id = r.run_id UNION SELECT id FROM captured_calls WHERE entry = r.run_id))
 								ELSE (SELECT COUNT(*) FROM calls c WHERE c.graph_id = r.graph_id AND c.run_name = r.name AND c.kind = 'model') END AS model_calls,
-							CASE WHEN r.started_by = 'app' THEN (SELECT group_concat(node, char(31)) FROM (SELECT cc.node FROM captured_calls cc WHERE cc.run_id = r.run_id AND cc.node IS NOT NULL ORDER BY cc.started_at, cc.id)) END AS nodes
+							CASE WHEN r.started_by = 'app' THEN (SELECT group_concat(node, char(31)) FROM (SELECT node FROM (SELECT * FROM captured_calls WHERE run_id = r.run_id UNION SELECT * FROM captured_calls WHERE entry = r.run_id) WHERE node IS NOT NULL ORDER BY started_at, id)) END AS nodes
 						FROM runs r WHERE (? IS NULL OR r.graph_id = ?) AND (? IS NULL OR r.recording = ?)
 						ORDER BY r.started_at DESC, r.rowid DESC LIMIT ?`,
 					)

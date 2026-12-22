@@ -36,6 +36,7 @@ function createAppRun(
 		startedAt: string;
 		endedAt: string;
 		label?: string;
+		byBench?: boolean;
 	},
 ): void {
 	const held = records.graphs.get(run.graphId);
@@ -57,7 +58,7 @@ function createAppRun(
 		threadId: run.threadId ?? "",
 		runId: run.runId,
 		startedBy: APP_STARTED_BY,
-		byBench: false,
+		byBench: run.byBench ?? false,
 		worktree: folder,
 		commit: commitOf(folder),
 		branch: branchOf(folder),
@@ -105,12 +106,13 @@ export function keepAppRun(
 /**
  * The run an invoke line is of (store-capture §3): a root entry of a server run joins that run; any other is a run of its
  * own graph, keyed by its entry, nested in another (its parent's run linked through the entry) or the app's. A replay's
- * is none.
+ * is none. `byBench`: a seeded run's root, the bench's send, counted on the budget (T71).
  */
 export function keepEntry(
 	records: Records,
 	folder: string,
 	line: InvokeLine,
+	byBench = false,
 ): void {
 	const { runId, joinsServerRun } = entryRunOf(line);
 	if (!records.entries.add(line) || joinsServerRun || line.replay) return;
@@ -122,5 +124,6 @@ export function keepEntry(
 		threadId: line.thread,
 		startedAt,
 		endedAt: startedAt,
+		byBench,
 	});
 }

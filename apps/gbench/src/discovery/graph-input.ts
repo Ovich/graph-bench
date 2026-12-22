@@ -205,6 +205,10 @@ export function inputSkeletonOf(schema: unknown): InputSkeleton {
 	// fixes#D23: a messages state starts from one message, `messages` required or not
 	if (hasMessagesField(schema) && !("messages" in skeleton))
 		skeleton.messages = [{ role: "user", content: MESSAGE_PLACEHOLDER }];
+	// T71: a state with no field required and no messages: each of its fields typed, for the agent to keep or drop
+	else if (!required.length)
+		for (const [name, property] of Object.entries(properties))
+			skeleton[name] = placeholderOf(name, resolved(property, root, 1));
 	return { skeleton, required };
 }
 
@@ -239,17 +243,30 @@ export type InputExample =
 	| { found: true; value: unknown; schema?: unknown }
 	| { found: false; schema: unknown };
 
+/** The newest input a kept run took: its row's, else its invocation's as the hook kept it (T71: a seeded or app run). */
+function keptInputOf(
+	records: Pick<Records, "runs" | "entries">,
+	graphId: string,
+): { value: unknown } | undefined {
+	for (const run of records.runs.list({
+		graphId,
+		limit: RECORDED_INPUTS_SCAN,
+	})) {
+		const input = run.input ?? records.entries.ofRun(run.runId)?.input;
+		if (input !== undefined && input !== null) return { value: input };
+	}
+	return undefined;
+}
+
 export async function inputExample(
 	discovery: GraphConnections,
-	records: Pick<Records, "runs">,
+	records: Pick<Records, "runs" | "entries">,
 	graphId: string,
 ): Promise<InputExample> {
-	const recorded = records.runs
-		.list({ graphId, limit: RECORDED_INPUTS_SCAN })
-		.find((run) => run.input !== undefined && run.input !== null);
+	const recorded = keptInputOf(records, graphId);
 	const read = await schemas(discovery, graphId).catch(() => undefined);
 	if (recorded)
-		return { found: true, value: recorded.input, schema: read?.input_schema };
+		return { found: true, value: recorded.value, schema: read?.input_schema };
 	const built = exampleFromSchema(read?.input_schema);
 	// fixes#D23: a messages state whose example carries no message is not buildable
 	const unbuildable =
@@ -266,7 +283,7 @@ export async function inputExample(
  */
 export async function firstRunLine(
 	discovery: GraphConnections,
-	records: Pick<Records, "runs">,
+	records: Pick<Records, "runs" | "entries">,
 	graphId: string,
 ): Promise<string> {
 	const example = await inputExample(discovery, records, graphId);

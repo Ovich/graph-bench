@@ -16,7 +16,7 @@ import {
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { Capture } from "../capture";
-import { Cost, carrySpend } from "../cost";
+import { Cost, carrySpend, recountSeededRuns } from "../cost";
 import { AUTH_ENV, Discovery } from "../discovery";
 import { waitUntil } from "../lib/bounded-wait";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
@@ -779,6 +779,7 @@ function serveStarted(
 	if (verbContext.records.clearedBeforeBlocks)
 		moveLabsAside(verbContext.records);
 	dropUnusedOnDisk(verbContext);
+	recountSeededRuns(verbContext.records);
 	let stopping = false;
 	const stopServing = async () => {
 		if (stopping) return;
@@ -861,12 +862,14 @@ function intakeOf({ records, folder, clock }: InstanceContext) {
 						Runs.keepAppRun(checkout.records, checkout.at, call, false);
 					},
 				}),
-		keptEntry: (line: InvokeLine, file: string) => {
+		keptEntry: (line: InvokeLine, file: string, byBench?: boolean) => {
 			const checkout = checkoutOf(file);
-			Runs.keepEntry(checkout.records, checkout.at, {
-				...line,
-				...dataVersionIn(checkout.at),
-			});
+			Runs.keepEntry(
+				checkout.records,
+				checkout.at,
+				{ ...line, ...dataVersionIn(checkout.at) },
+				byBench,
+			);
 		},
 		touchedRoots: (roots: ReadonlySet<string>) =>
 			Recording.tagEntries(records, roots),

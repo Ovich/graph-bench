@@ -39,6 +39,7 @@ export {
 	countUnkept,
 	countUnkeptRun,
 	priceItText,
+	recountSeededRuns,
 	runEstimateOf,
 	spendingOf,
 	type UnpricedModels,

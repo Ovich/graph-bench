@@ -2,6 +2,7 @@
 import { afterAll, expect, test } from "bun:test";
 import {
 	existsSync,
+	mkdirSync,
 	mkdtempSync,
 	readFileSync,
 	rmSync,
@@ -9,10 +10,17 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Calls } from "../calls";
+import { callLines, folderWith, NOW } from "../calls/capture-fixture-files";
+import { runCostOf } from "../cost/call-pricing";
+import { priceTableOf } from "../cost/price-table";
+import { recountSeededRuns, setCap, spendingOf } from "../cost/spending-cap";
 import { git } from "../lib/git-fixture";
+import { moneyText } from "../lib/money-text";
 import { Records } from "../records";
 import { Versions } from "../versions";
 import { STAND_IN_HOOK } from "../versions/fixtures/stand-in-hook";
+import { Runs } from ".";
 import { seedOfText, startSeededRun } from "./seeded-run";
 
 const root = mkdtempSync(join(tmpdir(), "gbench-seeded-run-"));
@@ -118,3 +126,101 @@ test("CLI decision 10: run --seed starts the original's hooked server, writes th
 		Versions.storeSeedsFolderOf(records),
 	);
 }, 120_000);
+
+/** 12 seeded runs as a version server's hook writes them, each one priced model call; `byBench` false: as kept before T71. */
+function twelveSeededRuns(keptAsBench: boolean) {
+	const made = folderWith();
+	const { records } = made;
+	setCap(records, 3, "three dollars", new Date(NOW - 86_400_000).toISOString());
+	const intake = {
+		...made.intake,
+		keptCall: (call: Parameters<typeof Runs.keepAppRun>[2]) =>
+			Runs.keepAppRun(records, made.folder, call, false),
+		keptEntry: (
+			line: Parameters<typeof Runs.keepEntry>[2],
+			_file: string,
+			byBench?: boolean,
+		) => Runs.keepEntry(records, made.folder, line, keptAsBench && byBench),
+	};
+	const versionFolder = join(
+		records.project.captureFolder,
+		"versions",
+		"original",
+	);
+	mkdirSync(versionFolder, { recursive: true });
+	const lines = Array.from({ length: 12 }, (_, index) => {
+		const replay = `seeded-run:${index}`;
+		Versions.writeSeedFile(records, replay, {
+			case: "soft",
+			namespaces: [["documents", "u1"]],
+			items: [{ namespace: ["documents", "u1"], key: "cv", value: index }],
+		});
+		const at = NOW - 60_000 + index * 1000;
+		return [
+			JSON.stringify({
+				type: "invoke",
+				t: at,
+				pid: 77,
+				entry: `s${index}`,
+				root_run_id: `s${index}`,
+				run_id: `vs-run-${index}`,
+				replay,
+				graph: "soft_skills",
+				input: { owner: { person: "p1" } },
+				configurable: {},
+			}),
+			...callLines(
+				77,
+				index,
+				at + 10,
+				{
+					run_id: `vs-run-${index}`,
+					entry: `s${index}`,
+					assistant_id: "soft_skills",
+					node: "write",
+				},
+				{ request: '{"model":"claude-haiku-5-5"}' },
+			),
+		];
+	}).flat();
+	writeFileSync(join(versionFolder, "77.jsonl"), `${lines.join("\n")}\n`);
+	Calls.captured.readNow(records, intake);
+	opened.push(records);
+	const runsOf = () =>
+		records.runs.listings({ graphId: "soft_skills", limit: 50 });
+	const showCost = () =>
+		runsOf().reduce((sum, { name }) => {
+			const row = records.runs.get({ graphId: "soft_skills", name });
+			const calls = row
+				? Calls.read(records, row).map((read) => read.record)
+				: [];
+			return sum + (runCostOf(priceTableOf(made.folder), calls).cost ?? 0);
+		}, 0);
+	return { records, runsOf, showCost };
+}
+
+test("T71: 12 seeded runs: each shows its call in record <n>, and the budget's recordings count their sum", () => {
+	const { records, runsOf, showCost } = twelveSeededRuns(true);
+	expect(runsOf().map((run) => run.calls)).toEqual(Array(12).fill(1));
+	expect(runsOf().map((run) => run.byBench)).toEqual(Array(12).fill(true));
+	const sum = showCost();
+	expect(sum).toBeGreaterThan(0);
+	expect(spendingOf(records)?.spent.recordings).toBeCloseTo(sum, 12);
+	// nothing to recount: kept as the bench's
+	recountSeededRuns(records);
+	expect(Records.takeSaidOnce(records.project.recordsFolder)).toBeUndefined();
+});
+
+test("T71: an old-shape home's seeded runs, counted at the next start by exactly their cost, said once, never twice", () => {
+	const { records, showCost } = twelveSeededRuns(false);
+	expect(spendingOf(records)?.spent.recordings).toBe(0);
+	const sum = showCost();
+	recountSeededRuns(records);
+	expect(spendingOf(records)?.spent.recordings).toBeCloseTo(sum, 12);
+	expect(Records.takeSaidOnce(records.project.recordsFolder)).toBe(
+		`12 seeded runs counted: +${moneyText(sum)} in recordings`,
+	);
+	recountSeededRuns(records);
+	expect(spendingOf(records)?.spent.recordings).toBeCloseTo(sum, 12);
+	expect(Records.takeSaidOnce(records.project.recordsFolder)).toBeUndefined();
+});

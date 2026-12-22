@@ -523,3 +523,54 @@ test("a server's or a model's words never start a next: line nor drive the termi
 	expect(printed).toContain('  asks: "ok"');
 	expect(oneLine("a\r\nb\tc\x7f")).toBe("abc");
 });
+
+test("T71: show --input-example of a store graph: a seeded run's kept input, else no messages claim, its fields typed", async () => {
+	const context = project();
+	context.records.graphs.upsert({
+		graphId: "soft_skills",
+		url: "http://localhost:1",
+		language: "js",
+		state: "up",
+	});
+	const ask = () =>
+		showVerb(
+			context,
+			request("show", ["soft_skills"], { "input-example": true }),
+		);
+	const none = await ask();
+	expect(none.text).toContain(
+		"no example: no run of soft_skills kept its input, and its input schema gives no default",
+	);
+	expect(none.text).not.toContain("messages");
+	expect(
+		inputSkeletonOf({
+			type: "object",
+			properties: { owner: { type: "object" }, documentId: { type: "string" } },
+		}).skeleton,
+	).toEqual({ owner: {}, documentId: "<documentId>" });
+	// a seeded run's row keeps no input: its invocation does
+	context.records.entries.add({
+		type: "invoke",
+		t: clock().getTime(),
+		pid: 5,
+		entry: "s1",
+		root_run_id: "s1",
+		graph: "soft_skills",
+		input: { owner: { person: "p1" } },
+		configurable: {},
+	});
+	context.records.runs.create({
+		graphId: "soft_skills",
+		name: "r1",
+		threadId: "t",
+		runId: "s1",
+		startedBy: "app",
+		byBench: true,
+		worktree: "",
+		commit: "",
+	});
+	const kept = await ask();
+	expect(kept.data).toMatchObject({ example: { owner: { person: "p1" } } });
+	expect(kept.text).toContain('"person": "p1"');
+	context.records.close();
+});

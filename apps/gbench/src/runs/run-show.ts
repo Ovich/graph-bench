@@ -169,7 +169,9 @@ async function inputExampleAnswer(
 		: [
 				file.required.length
 					? `no example: required fields have no default (${required})`
-					: "no example: a messages state needs its first message",
+					: "messages" in (file.skeleton as object)
+						? "no example: a messages state needs its first message"
+						: `no example: no run of ${graphId} kept its input, and its input schema gives no default`,
 			];
 	return answerOf(
 		context,

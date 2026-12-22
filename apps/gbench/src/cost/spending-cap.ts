@@ -115,6 +115,23 @@ export function countUnkeptRun(
 	countUnkept(records, "recordings", dollars);
 }
 
+/**
+ * T71, money never lost: the seeded runs kept before they were the bench's, made so at a start; what they cost since
+ * the cap now on its recordings, said once.
+ */
+export function recountSeededRuns(records: Records): void {
+	const marked = records.runs.markSeededByBench();
+	if (!marked.length) return;
+	const since = capOf(records)?.since;
+	const dollars = marked
+		.filter((run) => since !== undefined && run.startedAt >= since)
+		.reduce((sum, run) => sum + runDollars(records, run), 0);
+	RecordsOf.sayOnce(
+		records.project.recordsFolder,
+		`${marked.length} seeded run${marked.length === 1 ? "" : "s"} counted: +${moneyText(dollars)} in recordings`,
+	);
+}
+
 /** What was spent since `since`, by where it went. */
 /** T25, money never lost (T48): a kept call answered with its counts but no cost is priced from the table as it is now,
  * on the call and its sample, before anything is counted. */

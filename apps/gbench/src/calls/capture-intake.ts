@@ -45,8 +45,8 @@ interface CaptureIntakeOptions {
 	/** Each call kept, of any project: its run's end moves (store-capture §3, project mode). */
 	keptCall?(call: CapturedCallCreation, file: string): void;
 	/** An invocation of the project's own process (not a version server's): its run is made, of the checkout `file`'s
-	 * process ran in (T15b). */
-	keptEntry?(line: InvokeLine, file: string): void;
+	 * process ran in (T15b); `byBench`, a seeded run's root: the bench sent it, its spend on the budget (T71). */
+	keptEntry?(line: InvokeLine, file: string, byBench?: boolean): void;
 	/** The roots whose lines this read kept, none included: their entries' tags may change, those of the read before settle. */
 	touchedRoots?(roots: ReadonlySet<string>): void;
 	/** Before each tick's read: the hook's settings file kept current. */
@@ -60,10 +60,10 @@ interface CaptureIntakeOptions {
 function keepSeededRun(
 	records: Records,
 	line: InvokeLine,
-	keptEntry: ((line: InvokeLine) => void) | undefined,
+	keptEntry: ((line: InvokeLine, byBench?: boolean) => void) | undefined,
 ): void {
 	const { replay = "", run_id: _, ...kept } = line;
-	keptEntry?.(kept);
+	keptEntry?.(kept, !line.parentEntry);
 	if (line.parentEntry) return;
 	const file = `${encodeURIComponent(replay)}.json`;
 	let seed: ReplaySeedFile;
@@ -206,7 +206,9 @@ function readCaptureFiles(
 		const isVersions = name.startsWith(`${VERSIONS_CAPTURE_FOLDER}/`);
 		const keptEntryOf = options.keptEntry;
 		const keptEntry =
-			keptEntryOf && ((line: InvokeLine) => keptEntryOf(line, path));
+			keptEntryOf &&
+			((line: InvokeLine, byBench?: boolean) =>
+				keptEntryOf(line, path, byBench));
 		for (const line of read.lines) {
 			let parsed: unknown;
 			try {
