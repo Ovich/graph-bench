@@ -4,7 +4,6 @@
 import {
 	type CacheCall,
 	type CacheRun,
-	type CallsFrom,
 	causeWordsOf,
 	missingCostWordsOf,
 	noCallWordsOf,
@@ -53,8 +52,8 @@ export function CacheTool(props: {
 	graphId: string;
 	runName: string;
 	liveSeq: number;
-	/** Where the run's calls come from: what a run with no model call says (V4-3). */
-	callsFrom: CallsFrom;
+	/** Where the run's calls come from and whether it goes on: what a run with no model call says (V4-3, V3-11). */
+	run: Parameters<typeof noCallWordsOf>[0];
 	opened?: OpenedCall;
 	/** The opened call's address part, `0002`. */
 	openedNumber?: string;
@@ -126,7 +125,7 @@ export function CacheTool(props: {
 			{(shown, filter) =>
 				allCalls.length === 0 ? (
 					<div className="empty" data-testid="cache-no-call">
-						{noCallWordsOf(props.callsFrom)}
+						{noCallWordsOf(props.run)}
 					</div>
 				) : (
 					<CacheChart

@@ -452,7 +452,7 @@ function CallsList(props: {
 				)}
 				{props.reading ? null : placed.length === 0 ? (
 					<div className="dt-none" data-testid="calls-empty">
-						{noCallWordsOf(props.run.callsFrom)}
+						{noCallWordsOf(props.run)}
 					</div>
 				) : (
 					<div className="dt-list" data-testid="calls-table">

@@ -1168,11 +1168,18 @@ export interface CacheRun {
 	rulesBroken: RuleBroken[];
 }
 
-/** What a tool says of a run with no model call, by where its calls come from (calls#D18, V4-6); Calls, Cost and Cache alike (V4-3, D7). */
-export function noCallWordsOf(callsFrom: CallsFrom): string {
+/** What a tool says of a run with no model call, by where its calls come from (calls#D18, V4-6); Calls, Cost and Cache alike
+ * (V4-3, D7); "yet" only while the run goes on (V3-11). */
+export function noCallWordsOf(run: {
+	callsFrom: CallsFrom;
+	status: RunStatus;
+}): string {
+	const { callsFrom } = run;
 	switch (callsFrom) {
 		case "stream":
-			return "no model call in this run yet";
+			return run.status === "pending" || run.status === "running"
+				? "no model call in this run yet"
+				: "no model call in this run";
 		case "state":
 			return "no model call kept in its state";
 		case "no-state":

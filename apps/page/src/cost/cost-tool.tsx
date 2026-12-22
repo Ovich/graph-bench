@@ -3,7 +3,6 @@
 // then the nodes, costliest first, each opening into its calls on the same scale. A call opens beside them.
 import {
 	type CallRow,
-	type CallsFrom,
 	isModelCall,
 	missingCostWordsOf,
 	type NodeCost,
@@ -41,8 +40,8 @@ export function CostTool(props: {
 	graphId: string;
 	runName: string;
 	liveSeq: number;
-	/** Where the run's calls come from: what a run with no model call says (V4-3). */
-	callsFrom: CallsFrom;
+	/** Where the run's calls come from and whether it goes on: what a run with no model call says (V4-3, V3-11). */
+	run: Parameters<typeof noCallWordsOf>[0];
 	rows: CallRow[];
 	opened?: OpenedCall;
 	openedNumber?: string;
@@ -135,7 +134,7 @@ function CostOfRun(props: Parameters<typeof CostTool>[0] & { cost: RunCost }) {
 			{(_, filter) =>
 				cost.calls === 0 ? (
 					<div className="empty" data-testid="cost-no-call">
-						{noCallWordsOf(props.callsFrom)}
+						{noCallWordsOf(props.run)}
 					</div>
 				) : (
 					<CostList

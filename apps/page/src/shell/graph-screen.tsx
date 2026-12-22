@@ -155,7 +155,7 @@ export function GraphScreen(props: {
 								graphId={shownRun.graphId}
 								runName={shownRun.name}
 								liveSeq={liveSeq}
-								callsFrom={shownRun.callsFrom}
+								run={shownRun}
 								rows={calls.rows}
 								opened={calls.opened}
 								openedNumber={props.shown.openedCall}
@@ -171,7 +171,7 @@ export function GraphScreen(props: {
 								graphId={shownRun.graphId}
 								runName={shownRun.name}
 								liveSeq={liveSeq}
-								callsFrom={shownRun.callsFrom}
+								run={shownRun}
 								opened={calls.opened}
 								openedNumber={props.shown.openedCall}
 								onOpen={props.onOpenCall}
