@@ -132,10 +132,20 @@ function started(
 	}: { cwd: string; env: NodeJS.ProcessEnv; logs: string; detached: boolean },
 ): ChildProcess {
 	const log = openSync(join(logs, `${name}.log`), "w");
-	// detached, a shell that stays: `gbench record` stops its app once the shell that started it is gone
-	const line = detached
-		? [process.execPath, join(import.meta.dir, "shell-keeper.ts"), ...cmd]
-		: cmd;
+	// detached on Windows: under a PowerShell of its own, for `gbench record` stops its app once any process between it
+	// and its launching shell ends (this script ends first); that PowerShell, which needs a console, run by a keeper
+	const line =
+		detached && process.platform === "win32"
+			? [
+					process.execPath,
+					join(import.meta.dir, "shell-keeper.ts"),
+					"powershell",
+					"-NoProfile",
+					"-NonInteractive",
+					"-Command",
+					`& ${cmd.map((word) => `'${word.replaceAll("'", "''")}'`).join(" ")}`,
+				]
+			: cmd;
 	const child = spawn(line[0] as string, line.slice(1), {
 		cwd,
 		env,
