@@ -52,6 +52,8 @@ function Cell(props: {
 	b: string;
 	/** Its judges were asked. */
 	isAsked: boolean;
+	/** Too narrow for its words: its answer short, the words in its tooltip. */
+	isCompact: boolean;
 }) {
 	const { row, reading, a, b } = props;
 	if (row.toReplay) return <span className="ab out" title="Not replayed yet" />;
@@ -62,10 +64,13 @@ function Cell(props: {
 				title={props.isAsked ? "With the judges" : "Not judged yet"}
 			/>
 		);
-	const { words, lean, isSplit, title } = pairAnswerOf(reading, a, b);
+	const { words, short, lean, isSplit, title } = pairAnswerOf(reading, a, b);
 	return (
-		<span className={`ab ${lean}${isSplit ? " xp-split" : ""}`} title={title}>
-			{words}
+		<span
+			className={`ab ${lean}${isSplit ? " xp-split" : ""}`}
+			title={props.isCompact ? `${words}\n${title}` : title}
+		>
+			{props.isCompact ? short : words}
 		</span>
 	);
 }
@@ -79,6 +84,7 @@ export const CaseGrid = memo(function CaseGrid(props: {
 	a: string;
 	b: string;
 	isAsked: boolean;
+	isCompact: boolean;
 	/** The pair open, when it is one of these. */
 	shown?: string;
 	onPair: (pair: string) => void;
@@ -115,6 +121,7 @@ export const CaseGrid = memo(function CaseGrid(props: {
 							key={reading.reading}
 							{...{ row, reading, a, b }}
 							isAsked={props.isAsked}
+							isCompact={props.isCompact}
 						/>
 					))}
 				</button>

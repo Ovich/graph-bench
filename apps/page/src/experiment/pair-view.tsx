@@ -301,6 +301,7 @@ export function answersOf(
 				reading,
 				asked,
 				words: "",
+				short: "",
 				lean: "none",
 				isSplit: false,
 				title: "",

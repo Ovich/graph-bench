@@ -310,17 +310,8 @@ const answersLeastOf = (
 				ANSWER_AROUND,
 		),
 	);
-/** The narrowest each criterion's column is: its widest answer, and its name whole on one line where it is named. */
-const leastsOf = (
-	readings: readonly PairReadingSummary[],
-	answers: number,
-	isNumbered: boolean,
-): number[] =>
-	readings.map(({ reading }) =>
-		isNumbered
-			? answers
-			: Math.max(answers, identifierWidthOf(reading) + NAME_AROUND),
-	);
+/** The narrowest a cell is with its answer short: `−100`, `▲`. */
+const COMPACT_LEAST = Math.ceil(4 * ANSWER_CHARACTER) + 1;
 /** `3 replays each`, or `17 replays` where the cases have not as many each. */
 const replaysWordsOf = (pairs: number, cases: number): string =>
 	cases && pairs % cases === 0
@@ -328,7 +319,7 @@ const replaysWordsOf = (pairs: number, cases: number): string =>
 		: countOf(pairs, "replay");
 
 /** A case's paired difference, and the room between two columns. */
-const DELTA = 64;
+const DELTA = 58;
 const GAP = 6;
 /** How wide the cases are with each criterion at its least. */
 const casesWide = (first: number, leasts: readonly number[]) =>
@@ -380,11 +371,21 @@ export function CaseList(props: {
 		nameWidthOf(cases.map((each) => each.case)),
 		leadWidthOf(a, b),
 	);
+	// the criteria named whole where they fit; else their numbers; else, their answers short too
+	const fits = (leasts: number[]) =>
+		room === undefined || room >= casesWide(first, leasts);
 	const answersLeast = answersLeastOf(readings, a, b);
-	const isNumbered =
-		room !== undefined &&
-		room < casesWide(first, leastsOf(readings, answersLeast, false));
-	const leasts = leastsOf(readings, answersLeast, isNumbered);
+	const named = readings.map(({ reading }) =>
+		Math.max(answersLeast, identifierWidthOf(reading) + NAME_AROUND),
+	);
+	const numbered = readings.map(() => answersLeast);
+	const isNumbered = !fits(named);
+	const isCompact = isNumbered && !fits(numbered);
+	const leasts = isCompact
+		? readings.map(() => COMPACT_LEAST)
+		: isNumbered
+			? numbered
+			: named;
 	const summaryOf = useMemo(
 		() => new Map(cases.map((each) => [each.case, each])),
 		[cases],
@@ -448,6 +449,7 @@ export function CaseList(props: {
 						a={a}
 						b={b}
 						isAsked={props.isAsked}
+						isCompact={isCompact}
 						{...(rows.some(({ id }) => id === shown) ? { shown } : {})}
 						onPair={props.onPair}
 					/>

@@ -1,8 +1,9 @@
 // A pair's answer on one question, in the words every place of the page uses: who was picked, or each side's grade, yes or
 // check; which side it leans to; what stands behind it.
-import type {
-	CriterionGrader,
-	PairReadingSummary,
+import {
+	type CriterionGrader,
+	type PairReadingSummary,
+	valueReachOf,
 } from "@graph-bench/contracts";
 import { answerWords } from "./answer-words";
 import { identifierOf } from "./criterion-name";
@@ -10,6 +11,9 @@ import { identifierOf } from "./criterion-name";
 export interface PairAnswer {
 	/** `v7`, `original`, `tie`; the first version's then the second's: `4 → 5`, `✓ → ✕`. */
 	words: string;
+	/** The same where cells are narrow: a pick as `▲` (the second version), `▼` (the first) or `=`; an answer as the second
+	 * side's change on the first, in its own points: `+15`, `−1`. */
+	short: string;
 	/** The side it leans to: the second version's, the first's, neither, not answered. */
 	lean: "b" | "a" | "t" | "none";
 	/** The judges picked differently with the outputs shown one way round and the other. */
@@ -19,6 +23,22 @@ export interface PairAnswer {
 
 const gradeWords = (value: number | undefined, grader: CriterionGrader) =>
 	value === undefined ? "–" : answerWords(value, grader);
+
+const PICK_MARKS = { b: "▲", a: "▼", t: "=" } as const;
+
+/** `+15` percentage points, `−1` grade point; `–` without both sides. */
+function changeWords(
+	before: number | undefined,
+	now: number | undefined,
+	grader: CriterionGrader,
+): string {
+	if (before === undefined || now === undefined) return "–";
+	const change =
+		valueReachOf(grader) === 1
+			? Math.round((now - before) * 100)
+			: Number((now - before).toFixed(1));
+	return change > 0 ? `+${change}` : String(change).replace(/^-/, "−");
+}
 
 const leanBy = (apart: number) => (apart > 0 ? "b" : apart < 0 ? "a" : "t");
 
@@ -79,6 +99,7 @@ export function pairAnswerOf(
 		const isSplit = on.ordersDisagree === true;
 		return {
 			words: { b, a, t: "tie" }[lean],
+			short: PICK_MARKS[lean],
 			lean,
 			isSplit,
 			title: `${identifierOf(reading)}: ${picksTold(bShare, a, b, isSplit)}`,
@@ -87,6 +108,7 @@ export function pairAnswerOf(
 	const [before, now] = [gradeWords(on.a, grader), gradeWords(on.b, grader)];
 	return {
 		words: `${before} → ${now}`,
+		short: changeWords(on.a, on.b, grader),
 		lean:
 			on.a === undefined || on.b === undefined ? "none" : leanBy(on.b - on.a),
 		isSplit: false,

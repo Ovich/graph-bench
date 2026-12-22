@@ -398,3 +398,18 @@ test("GP1 GUI-19: a diff's long lines wrap, never cut", async () => {
 	expect(rule).toContain("white-space: pre-wrap");
 	expect(rule).toContain("overflow-wrap: anywhere");
 });
+
+test("an answer short, where cells are narrow: a pick by its mark, an answer by the second side's change in its own points", () => {
+	const short = (reading: Parameters<typeof pairAnswerOf>[0]) =>
+		pairAnswerOf(reading, "original", "v6").short;
+	expect(
+		[1, 0, 0.5].map((bShare) =>
+			short({ reading: "kind", grader: "pairwise", bShare }),
+		),
+	).toEqual(["▲", "▼", "="]);
+	expect(
+		short({ reading: "rows", grader: "programmatic", a: 0.75, b: 0.9 }),
+	).toBe("+15");
+	expect(short({ reading: "facts", grader: "single", a: 5, b: 4 })).toBe("−1");
+	expect(short({ reading: "facts", grader: "single", a: 5 })).toBe("–");
+});

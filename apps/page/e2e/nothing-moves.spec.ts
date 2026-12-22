@@ -498,10 +498,13 @@ test("a version's panel at its narrowest: its cases and its results go sideways 
 							term.getBoundingClientRect().left -
 								cell.getBoundingClientRect().left,
 						) < 1,
-					isMoved: list.scrollLeft > 0,
+					// brought into sight, by a move where it was past the box's edge
+					isInSight:
+						term.getBoundingClientRect().right <=
+						list.getBoundingClientRect().right + 1,
 				};
 			}),
-		).toEqual({ isAligned: true, isMoved: true });
+		).toEqual({ isAligned: true, isInSight: true });
 		// back to the first by Shift+Tab: each name reached stands clear of the lead held over the cases' names
 		const terms = panel.locator('[data-component="CasesBand"] .term');
 		for (let at = (await terms.count()) - 2; at >= 0; at--) {
@@ -840,3 +843,54 @@ for (const [width, height] of [
 			shop.stop();
 		}
 	});
+
+test("twelve criteria, a pair open at 1536: every case's cell in sight, its answer short, nothing sideways", async ({
+	page,
+}) => {
+	test.setTimeout(120_000);
+	await page.setViewportSize({ width: 1536, height: 730 });
+	const shop = await shopServed(true);
+	try {
+		// the shop's four criteria three times over, as a real project's twelve
+		const thrice = <Each extends { reading: string }>(all: Each[]) =>
+			[1, 2, 3].flatMap((at) =>
+				all.map((each) => ({ ...each, reading: `${each.reading}-${at}` })),
+			);
+		await page.route("**/api/comparisons/*", async (route) => {
+			const answer = await route.fetch();
+			const detail = await answer.json();
+			for (const pair of detail.pairs) pair.readings = thrice(pair.readings);
+			await route.fulfill({ response: answer, json: detail });
+		});
+		await page.goto(`${shop.address}#exp:1`);
+		shop.go();
+		shop.go();
+		await shop.isDone();
+		await page.getByTestId("version-v2").click();
+		const panel = page.getByTestId("panel-version");
+		await expect(panel.locator("[data-pair]")).toHaveCount(18);
+		await panel.locator("[data-pair]").nth(1).click();
+		await expect(page.getByTestId("panel-case")).toBeVisible();
+		await page.waitForTimeout(300);
+		const seen = await panel.evaluate((each) => {
+			const list = each.querySelector(".plist") as HTMLElement;
+			const row = each.querySelector("[data-pair]") as HTMLElement;
+			return {
+				cells: row.querySelectorAll(".ab").length,
+				isSideways: list.scrollWidth > list.clientWidth + 1,
+				short: [...row.querySelectorAll(".ab")].every(
+					(cell) => !(cell.textContent ?? "").includes(" "),
+				),
+				titled: (row.querySelector(".ab") as HTMLElement).title.length > 0,
+			};
+		});
+		expect(seen).toEqual({
+			cells: 12,
+			isSideways: false,
+			short: true,
+			titled: true,
+		});
+	} finally {
+		shop.stop();
+	}
+});
