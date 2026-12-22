@@ -46,7 +46,32 @@ import { Work } from "./work";
 import { nextVersionOn } from "./work-folder";
 
 const EXPERIMENT = /^exp:(\d+)$/;
-const versionIn = (typed: string) => typed.split("/")[0] as string;
+/** SH3-1: `exp:<n>/<version>[/…]`, a version read in that experiment, whichever one a bare name would find. */
+const IN_EXPERIMENT = /^exp:(\d+)\/(.+)$/;
+const versionIn = (typed: string) =>
+	(IN_EXPERIMENT.exec(typed)?.[2] ?? typed).split("/")[0] as string;
+
+/**
+ * SH3-1: an answer's `show` lines for this experiment's versions carry its prefix where the bare version would be
+ * another experiment's (the running one's), so each runs to this one.
+ */
+function inItsExperiment(
+	records: Records,
+	experiment: ExperimentRecord,
+	answer: VerbAnswer,
+): VerbAnswer {
+	const own = (line: string) => {
+		const [, address = ""] = /^gbench show '?([^'\s]+)'?$/.exec(line) ?? [];
+		const version = address.split("/")[0] ?? "";
+		return !address ||
+			address.startsWith("exp:") ||
+			!records.versions.get(version) ||
+			experimentOfVersion(records, version)?.n === experiment.n
+			? line
+			: gbenchLine("show", `exp:${experiment.n}/${address}`);
+	};
+	return { ...answer, next: answer.next.map(own) };
+}
 
 /** Whether `show` is asked of an experiment: nothing at all, `exp:<n>`, or a version one was tried with. */
 export function isExperimentAddress(
@@ -66,8 +91,10 @@ export function showExperiment(
 	request: VerbRequest,
 ): VerbAnswer {
 	const { records } = context;
-	const [typed] = request.args;
-	const n = EXPERIMENT.exec(typed ?? "")?.[1];
+	const [given] = request.args;
+	const inOne = IN_EXPERIMENT.exec(given ?? "");
+	const typed = inOne ? inOne[2] : given;
+	const n = EXPERIMENT.exec(given ?? "")?.[1] ?? inOne?.[1];
 	const experiment = n
 		? records.experiments.get(Number(n))
 		: (records.experiments.running() ?? records.experiments.list()[0]);
@@ -75,32 +102,42 @@ export function showExperiment(
 		return refused(context, "show", n ? `no exp:${n}` : "no experiment yet", [
 			"gbench start --help",
 		]);
-	if (!typed || n) return standsAnswer(context, experiment);
+	if (!typed || (n && !inOne))
+		return inItsExperiment(
+			records,
+			experiment,
+			standsAnswer(context, experiment),
+		);
 	const [version = "", name, replay, call] = typed.split("/");
-	const tried = experimentOfVersion(records, version);
+	const tried = inOne ? experiment : experimentOfVersion(records, version);
 	if (!tried)
 		return refused(context, "show", `${version} was tried in no experiment`, [
 			"gbench show",
 		]);
+	const mine = (answer: VerbAnswer) => inItsExperiment(records, tried, answer);
 	if (name && request.flags.store === true)
-		return storeAnswer(context, tried, version, name, Number(replay));
+		return mine(storeAnswer(context, tried, version, name, Number(replay)));
 	if (name)
-		return caseAnswer(
-			context,
-			tried,
-			version,
-			name,
-			Number(replay),
-			call ? Number(call) : undefined,
+		return mine(
+			caseAnswer(
+				context,
+				tried,
+				version,
+				name,
+				Number(replay),
+				call ? Number(call) : undefined,
+			),
 		);
 	const { against } = request.flags;
-	return typeof against === "string"
-		? againstAnswer(context, tried, version, against)
-		: {
-				...versionAnswer(context, tried, version),
-				// V1-59: the version's own address, not the project's
-				address: `gbench://${context.records.project.name}/${version}`,
-			};
+	return mine(
+		typeof against === "string"
+			? againstAnswer(context, tried, version, against)
+			: {
+					...versionAnswer(context, tried, version),
+					// V1-59: the version's own address, not the project's
+					address: `gbench://${context.records.project.name}/${version}`,
+				},
+	);
 }
 
 /** `36 replays kept; one is read with gbench show v3/r4`. */
