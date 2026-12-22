@@ -159,3 +159,8 @@
 .marks-key code {
 	color: var(--ink);
 }
+.pair-halt {
+	margin: 0 0 10px;
+	font-size: var(--t2);
+	line-height: 1.5;
+}

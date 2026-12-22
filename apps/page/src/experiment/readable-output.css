@@ -36,6 +36,10 @@ pre.xd-output {
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 }
+.xd-prose {
+	max-width: 62ch;
+	overflow-wrap: break-word;
+}
 pre.xd-output {
 	max-height: 420px;
 	overflow: auto;

@@ -194,6 +194,28 @@ function besideIt(value: unknown): Record<string, unknown> | undefined {
 	return Object.keys(rest).length ? rest : undefined;
 }
 
+/** A text this long is read as a paragraph, never in a tree's narrow value column (T50). */
+const PROSE_LEAST = 60;
+const PROSE_DEPTH = 4;
+
+/** Its text fields by their path, when one of them is prose: a structured output read as its words first. */
+function proseFieldsOf(
+	value: unknown,
+	path = "",
+	depth = 0,
+): { path: string; text: string }[] {
+	if (typeof value === "string") return [{ path, text: value }];
+	if (depth >= PROSE_DEPTH || typeof value !== "object" || value === null)
+		return [];
+	return Object.entries(value).flatMap(([key, each]) =>
+		proseFieldsOf(
+			each,
+			Array.isArray(value) ? `${path}[${key}]` : path ? `${path}.${key}` : key,
+			depth + 1,
+		),
+	);
+}
+
 /** A node's output readable: a conversation as one, what stands beside it and its raw JSON in the JSON viewer; text as
  * text; the rest in the JSON viewer, under the node's name. */
 export function ReadableOutput(props: { output: unknown; name?: string }) {
@@ -216,6 +238,21 @@ export function ReadableOutput(props: { output: unknown; name?: string }) {
 		return (
 			<div className="xd-readable">
 				<code className="xd-scalar">{String(output)}</code>
+			</div>
+		);
+	const fields = messages ? [] : proseFieldsOf(output);
+	if (!messages && fields.some(({ text }) => text.length >= PROSE_LEAST))
+		return (
+			<div className="xd-readable">
+				<div className="xd-fields" data-component="ProseFields">
+					{fields.map(({ path, text }) => (
+						<div className="xd-field" key={path}>
+							<span>{path}</span>
+							<div className="xd-text xd-prose">{text}</div>
+						</div>
+					))}
+				</div>
+				<JsonViewer value={output} path={name} openDepth={0} />
 			</div>
 		);
 	if (!messages)
