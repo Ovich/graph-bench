@@ -351,12 +351,17 @@ function briefText(
 }
 
 /** The hook's state in a server, as `doctor` reads it (field-019#D5): from the capture folder, graphs the project declares. */
-function captureOf(context: InstanceContext, server: ServerView): CaptureState {
+function captureOf(
+	context: InstanceContext,
+	server: ServerView,
+	hooked: Map<string, string>,
+): CaptureState {
 	const discovery = discoveryOf(context);
 	return Capture.stateOfGraphs(
 		context.records,
 		(graphId) => discovery.assistantOf(graphId),
 		server.graphs.map((graph) => graph.graphId),
+		hooked.has(server.url),
 	);
 }
 
@@ -413,10 +418,11 @@ export const briefVerb: VerbHandler = async (context, request) => {
 	// store-capture §5: every checkout recording has its hook.json, one switched on before an upgrade brought it too
 	Recording.keepHookSettings(context.records);
 	// V1-22: what the text says of capture, the envelope carries too, per server served, as doctor --json does
+	const served = servers.filter(isServedNow);
+	// T84: a server whose process loaded the hook is hooked before its first graph call, as doctor says
+	const hooked = Capture.hooksOfServers(served.map((server) => server.url));
 	const captures = new Map(
-		servers
-			.filter(isServedNow)
-			.map((server) => [server.url, captureOf(context, server)]),
+		served.map((server) => [server.url, captureOf(context, server, hooked)]),
 	);
 	const storeIdle = Recording.storeIdleOf(context.records);
 	const text = [

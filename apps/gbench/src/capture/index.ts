@@ -525,6 +525,7 @@ export const Capture = {
 		records: { project: { folder: string; captureFolder: string } },
 		assistantOf: (graphId: string) => string | undefined,
 		graphIds: string[],
+		hookLoaded?: boolean,
 	): CaptureState {
 		const config = Project.find(records.project.folder, { served: graphIds });
 		if (!config) return { kind: "off" };
@@ -534,7 +535,12 @@ export const Capture = {
 				? [{ graph_id: graphId, assistant_id: assistantId }]
 				: [];
 		});
-		return serverCaptureState(records.project.captureFolder, config, served);
+		return serverCaptureState(
+			records.project.captureFolder,
+			config,
+			served,
+			hookLoaded,
+		);
 	},
 
 	/** doctor's `key redacted` (D12): the hook's own redaction run on a fake key, in the project's language. */
