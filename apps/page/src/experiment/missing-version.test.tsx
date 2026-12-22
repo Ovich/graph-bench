@@ -2,8 +2,8 @@
 // version panel ("No replay of v1.") read from the bench.
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ExperimentPage } from "./experiment-page";
 import { experiment } from "./experiment.fixture";
+import { ExperimentPage } from "./experiment-page";
 
 const pageAt = (version: string) =>
 	renderToStaticMarkup(
