@@ -95,6 +95,27 @@ const TO_FILL = /(^|[\s/:])['"]?<[^<>\n]+>['"]?(?=[\s/:\]]|$)|(^|\s)…(\s|$)/;
 export const runsAsPrinted = (line: string): boolean =>
 	PROGRAMS.test(line) && !TO_FILL.test(line);
 
+/** The flags a line may echo inline JSON after, and the file flag that gives it instead (D15). */
+const FILE_FLAG_OF: Record<string, string> = {
+	"--input": "--input-file",
+	"--value": "--value-file",
+};
+/** `--input <word>` or `--value <word>` in a printed line, its word bare, '…' or "…" as `quotedWord` writes it. */
+const INLINE_VALUE = /(?<=^|\s)(--input|--value) ('[^']*'|"[^"]*"|\S+)/g;
+
+/**
+ * V4-2: a line that echoes an inline value holding a double quote (JSON) gives it from a file instead: Windows
+ * PowerShell 5.1 strips the inner quotes, so the line as typed is not JSON there. Every printed line passes here.
+ */
+function withJsonFromFile(line: string): string {
+	return line.replace(INLINE_VALUE, (word, flag: string, value: string) =>
+		// a "…" word holds no inner double quote; a '…' or bare one may
+		!value.startsWith('"') && value.includes('"')
+			? `${FILE_FLAG_OF[flag]} '<path>'`
+			: word,
+	);
+}
+
 /** How a line of an answer's is printed (CLI decision 2). */
 export type LineKind = "next" | "ask" | "fill" | "hint";
 
@@ -102,7 +123,8 @@ export type LineKind = "next" | "ask" | "fill" | "hint";
  * `next:` runs as printed; `ask:` waits on the person's yes, in their words; `fill:` is a command with a value the
  * agent writes in; any other line a `hint:`. A line its verb already said `ask: …` or `fill: …` stays so.
  */
-export function lineKindOf(line: string): { kind: LineKind; line: string } {
+export function lineKindOf(given: string): { kind: LineKind; line: string } {
+	const line = withJsonFromFile(given);
 	const said = /^(ask|fill): (.*)$/s.exec(line);
 	if (said) return { kind: said[1] as LineKind, line: said[2] ?? "" };
 	if (runsAsPrinted(line)) return { kind: "next", line };

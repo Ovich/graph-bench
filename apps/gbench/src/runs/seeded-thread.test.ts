@@ -2,6 +2,7 @@
 // refused before anything is sent, with one to use.
 import { afterAll, expect, test } from "bun:test";
 import { shopWith } from "../experiment/shop.fixture";
+import { linesByKind } from "../lib/cli-output";
 import { runVerb } from "./run-verbs";
 
 const opened: { close(): void }[] = [];
@@ -92,4 +93,9 @@ test("c1v1-1: run --seed's did-you-mean keeps every word of the line as the CLI 
 	expect(inline.next).toEqual([
 		`gbench run shop --input '{"topic":"x"}' --seed shop/${first?.name}`,
 	]);
+	// V4-2: printed, the inline JSON is given from a file, so the line runs in Windows PowerShell 5.1 too
+	expect(linesByKind(inline, ["run", "shop"])).toMatchObject({
+		next: [],
+		fill: [`gbench run shop --input-file '<path>' --seed shop/${first?.name}`],
+	});
 });

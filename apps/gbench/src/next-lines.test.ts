@@ -389,6 +389,30 @@ test("PowerShell-special words are quoted; a word no quoting runs gives no line 
 	).toBeUndefined();
 });
 
+test("V4-2: a line echoing inline JSON (Windows PowerShell 5.1 strips its inner quotes) gives it from a file, a fill:", () => {
+	expect(
+		lineKindOf(
+			`gbench run intake_js --input '{"userId":"u1"}' --seed intake_js/r9`,
+		),
+	).toEqual({
+		kind: "fill",
+		line: "gbench run intake_js --input-file '<path>' --seed intake_js/r9",
+	});
+	expect(
+		lineKindOf(`gbench resume shop/r1 --value '"yes"' --ok '<their words>'`),
+	).toEqual({
+		kind: "ask",
+		line: "gbench resume shop/r1 --value-file '<path>' --ok '<their words>'",
+	});
+	// no inner double quote, nothing PowerShell 5.1 breaks: kept
+	for (const line of [
+		"gbench run shop --input '@example'",
+		"gbench run shop --input '[1,2]'",
+		"gbench run shop --input-file in.json --seed shop/r1",
+	])
+		expect(lineKindOf(line)).toEqual({ kind: "next", line });
+});
+
 test("a messages state with no required field is not buildable: the skeleton, never '@example' (fixes#D23, v1-F1)", () => {
 	const agentJs = {
 		type: "object",
