@@ -56,7 +56,11 @@ import {
 	entryWritesOf,
 	poolOf,
 } from "./entries-records";
-import { experimentReadsOf, experimentWritesOf } from "./experiments-records";
+import {
+	deleteExperiment,
+	experimentReadsOf,
+	experimentWritesOf,
+} from "./experiments-records";
 import {
 	checkoutCopiesOf,
 	dropOldCheckoutCopies,
@@ -1193,6 +1197,13 @@ function open(folder: string, options: RecordsOptions) {
 		/** Purge older than, its delete (§5.3): every row of those recordings in one transaction, the sweeps inside it, then the space reclaimed. */
 		deleteRecordings: (recordingIds: number[]) => {
 			const deleted = deleteRecordings(database, blocks, recordingIds);
+			reclaimSpace(database);
+			return deleted;
+		},
+		/** `purge exp:<n>` (T59b): the experiment and its own rows, the blocks no frame holds since swept, the space reclaimed. */
+		deleteExperiment: (n: number) => {
+			const deleted = deleteExperiment(database, n);
+			blocks.sweep();
 			reclaimSpace(database);
 			return deleted;
 		},

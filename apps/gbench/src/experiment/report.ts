@@ -25,7 +25,7 @@ import {
 } from "./verdict";
 
 /** Beside the file: `experiment.yaml` → `experiment.report.md`. */
-const reportPathOf = ({ setup }: ExperimentRecord): string =>
+export const reportPathOf = ({ setup }: ExperimentRecord): string =>
 	setup.file.path.replace(/\.[^.\\/]+$/, "").concat(".report.md");
 
 /** `the person: see, work_on · the agent: cases, says when`. */

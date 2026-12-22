@@ -16,6 +16,9 @@ import {
 } from "../calls/capture-fixture-files";
 import { Compare } from "../compare";
 import { Lab } from "../lab";
+import type { ComparisonSetup } from "../records";
+import { setupOf } from "../records/recorded-fixture";
+import { Versions } from "../versions";
 import { purgeVerb } from "./purge-verb";
 
 /** A pid no live process has (a low one such as 21 is a kernel thread on Linux, so its file is "still written"). */
@@ -345,4 +348,82 @@ test("purge --older-than refuses a bad age, a target and --all, with exit 2; not
 	expect(
 		(raw.query("SELECT COUNT(*) AS n FROM runs").get() as { n: number }).n,
 	).toBe(1);
+});
+
+test("T59b: experiments are never purged by age; purge exp:<n> removes that one alone, its files too, never a sample another holds", async () => {
+	const { records, folder } = folderWith();
+	const context = { folder, clock, authHeader: undefined, records };
+	const experimentOf = (name: string) => {
+		const setup = setupOf();
+		const path = join(folder, `${name}.yaml`);
+		const { n } = records.experiments.add(name, {
+			...setup,
+			file: { ...setup.file, path },
+		});
+		writeFileSync(join(folder, `${name}.report.md`), "report");
+		return n;
+	};
+	const sample = (id: string) =>
+		records.samples.add({
+			id,
+			caseName: "c",
+			version: "v1",
+			commit: "abc1234",
+			nodes: [],
+			sources: {},
+			calls: [],
+			cost: 0,
+			cache: { read: 0, write: 0 },
+			ms: 1,
+		});
+	const [first, second] = [experimentOf("first"), experimentOf("second")];
+	for (const n of [first, second]) records.experiments.state(n, "ended");
+	sample(`exp:${first}/c/v1/0`);
+	sample(`exp:${first}/c/v1/1`);
+	const held = (n: number, k: number) =>
+		records.experiments.hold(n, {
+			caseName: "c",
+			version: "v1",
+			k,
+			sampleId: `exp:${first}/c/v1/${k}`,
+		});
+	held(first, 0);
+	held(first, 1);
+	held(second, 1);
+	const comparison = records.comparisons.add(
+		first,
+		(n) => ({ experiment: first, n }) as unknown as ComparisonSetup,
+	);
+	const handOuts = Compare.comparisonFolder(records.project, comparison.n);
+	mkdirSync(handOuts, { recursive: true });
+	const seeds = Versions.storeSeedsFolderOf(records);
+	mkdirSync(seeds, { recursive: true });
+	const seed = join(seeds, `${encodeURIComponent(`exp:${first}/c/v1/0`)}.json`);
+	writeFileSync(seed, "{}");
+
+	const byAge = await purgeVerb(
+		context,
+		purgeRequest([], { "older-than": "1m" }),
+	);
+	expect(byAge.exit).toBe(EXIT.done);
+	expect(records.experiments.list().map(({ n }) => n)).toEqual([second, first]);
+
+	const one = await purgeVerb(context, purgeRequest([`exp:${first}`]));
+	expect(one.exit).toBe(EXIT.done);
+	expect(one.text).toContain(`purged exp:${first}: 1 replay, 1 comparison`);
+	expect(records.experiments.list().map(({ n }) => n)).toEqual([second]);
+	expect(records.samples.get(`exp:${first}/c/v1/0`)).toBeUndefined();
+	expect(records.samples.get(`exp:${first}/c/v1/1`)).toBeDefined();
+	expect(records.comparisons.of(first)).toEqual([]);
+	for (const gone of [handOuts, seed, join(folder, "first.report.md")])
+		expect(existsSync(gone)).toBe(false);
+	expect(existsSync(join(folder, "second.report.md"))).toBe(true);
+
+	const running = experimentOf("third");
+	const refusedRunning = await purgeVerb(
+		context,
+		purgeRequest([`exp:${running}`]),
+	);
+	expect(refusedRunning.exit).toBe(EXIT.refused);
+	expect(refusedRunning.next).toEqual(["gbench finish"]);
 });

@@ -172,3 +172,57 @@ export function experimentWritesOf(database: Database, now: () => string) {
 		},
 	};
 }
+
+/** What `purge exp:<n>` deleted of the experiment (T59b): its samples no other experiment holds, its comparisons. */
+export interface DeletedExperiment {
+	samples: number;
+	comparisons: number;
+}
+
+/**
+ * Experiment `n` and every row of its own, in one transaction: its comparisons with their judgements, its calibration
+ * draws and decisions, the samples replayed under it (`exp:<n>/…`) that no other experiment holds, with their calls and
+ * answers. Its cases and versions stay: others share them.
+ */
+export function deleteExperiment(
+	database: Database,
+	n: number,
+): DeletedExperiment {
+	return database
+		.transaction(() => {
+			database.run(
+				"CREATE TEMP TABLE IF NOT EXISTS purge_samples (id TEXT PRIMARY KEY)",
+			);
+			database.run("DELETE FROM temp.purge_samples");
+			database.run(
+				`INSERT INTO temp.purge_samples (id) SELECT id FROM samples WHERE id LIKE ?
+					AND id NOT IN (SELECT sample_id FROM experiment_samples WHERE experiment <> ?)`,
+				[`exp:${n}/%`, n],
+			);
+			for (const table of ["sample_calls", "sample_questions"])
+				database.run(
+					`DELETE FROM ${table} WHERE sample_id IN (SELECT id FROM temp.purge_samples)`,
+				);
+			const samples = database.run(
+				"DELETE FROM samples WHERE id IN (SELECT id FROM temp.purge_samples)",
+			).changes;
+			database.run(
+				"DELETE FROM judgements WHERE comparison IN (SELECT n FROM comparisons WHERE experiment = ?)",
+				[n],
+			);
+			const comparisons = database.run(
+				"DELETE FROM comparisons WHERE experiment = ?",
+				[n],
+			).changes;
+			for (const table of [
+				"calibration_draws",
+				"decisions",
+				"experiment_samples",
+			])
+				database.run(`DELETE FROM ${table} WHERE experiment = ?`, [n]);
+			database.run("DELETE FROM experiments WHERE n = ?", [n]);
+			database.run("DELETE FROM temp.purge_samples");
+			return { samples, comparisons };
+		})
+		.immediate();
+}

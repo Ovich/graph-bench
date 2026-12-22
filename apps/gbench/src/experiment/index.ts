@@ -6,6 +6,7 @@ import type { Records } from "../records";
 import { experimentOfVersion, ownPrefix, stateOf } from "./experiment-state";
 import { isFirstAsked } from "./first-asked";
 import { calibratedOf } from "./labels";
+import { purgeExperiment } from "./purge-experiment";
 import { casesAsRecorded, replaysOf } from "./replay-pairs";
 import { versionNumbersOf } from "./version-numbers";
 
@@ -39,6 +40,8 @@ export const Experiment = {
 	/** Experiment `n`'s own numbering of its versions (T16): as it shows them, and as they are kept. */
 	versionNumbers: (records: Records, n: number) =>
 		versionNumbersOf(records, records.experiments.get(n)),
+	/** `purge exp:<n>`: the experiment, its own rows and files (T59b). */
+	purge: purgeExperiment,
 	/** Experiment `n` as it stands, ended too; undefined when there is none. */
 	numbered(records: Records, n: number): ExperimentState | undefined {
 		const record = records.experiments.get(n);

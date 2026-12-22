@@ -26,7 +26,7 @@ import {
 	judgesRead,
 	spreadText,
 } from "./comparison-state";
-import { isByJudge, judgesHomeOf } from "./judge-files";
+import { isByJudge, judgesFolderOf, judgesHomeOf } from "./judge-files";
 import { filesToJudge, handOut, isGivenUp, waitingFiles } from "./judging";
 import { givesOn, readSizeText } from "./question-tries";
 import { readerError, readerFileOf, samplesRead } from "./sample-reading";
@@ -142,6 +142,8 @@ export const Compare = {
 	isGivenUp,
 	/** Where this project's judge files are: the folder an agent must be allowed to read and write. */
 	judgesFolder: judgesHomeOf,
+	/** One comparison's hand-outs and answers. */
+	comparisonFolder: judgesFolderOf,
 	settlesText,
 	/** T14: the smallest change these cases can read, in the score unit. */
 	smallestChangeText,

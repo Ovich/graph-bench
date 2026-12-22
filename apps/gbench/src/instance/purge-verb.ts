@@ -8,6 +8,7 @@ import { Calls, type CapturedPurge } from "../calls";
 import { Capture, type ProcessProbe } from "../capture";
 import { countPurged, spendingOf } from "../cost";
 import { Discovery } from "../discovery";
+import { Experiment } from "../experiment";
 import { Lab } from "../lab";
 import { gbenchLine } from "../lib/command-lines";
 import { folderSize, sizeOnDisk } from "../lib/folder-size";
@@ -60,6 +61,9 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 		return purgedEverything(context);
 	}
 	sayUpgradeCopies(context);
+	const experiment = /^exp:(\d+)$/.exec(graphId ?? "")?.[1];
+	if (experiment !== undefined)
+		return purgedExperiment(context, Number(experiment));
 	if (graphId !== undefined && isRunOrThreadAddress(graphId))
 		return purgedRuns(context, graphId);
 	if (graphId === undefined) {
@@ -183,6 +187,40 @@ function purgedOlderThan(
 		["gbench"],
 		EXIT.done,
 		data,
+	);
+}
+
+/**
+ * `purge exp:<n>` (T59b): one experiment, the only way one goes (never by age); a running one is ended first. What it
+ * cost still counts on the budget.
+ */
+function purgedExperiment(context: Parameters<VerbHandler>[0], n: number) {
+	const { records } = context;
+	const record = records.experiments.get(n);
+	if (!record)
+		return refused(context, "purge", `no experiment exp:${n} here`, [
+			"gbench show",
+		]);
+	if (record.state === "running")
+		return refused(
+			context,
+			"purge",
+			`exp:${n} is running: end it first (gbench finish ends it for free), then purge it`,
+			["gbench finish"],
+		);
+	const spent = spendingOf(records)?.spent;
+	const purged = Experiment.purge(records, n);
+	countPurged(records, spent);
+	return answerOf(
+		context,
+		"purge",
+		[
+			`purged exp:${n}: ${plural(purged.samples, "replay")}, ${plural(purged.comparisons, "comparison")} and what its judges wrote; its cases and versions stay, others share them; what it cost still counts on the budget`,
+			...purged.files.map((path) => `removed ${path}`),
+		].join("\n"),
+		["gbench"],
+		EXIT.done,
+		{ removed: purged.samples, experiment: n, files: purged.files },
 	);
 }
 
