@@ -68,26 +68,20 @@ function keepSeededRun(
 	const { replay = "", run_id: _, ...kept } = line;
 	keptEntry?.(kept);
 	if (line.parentEntry) return;
+	const file = `${encodeURIComponent(replay)}.json`;
 	let seed: ReplaySeedFile;
 	try {
 		seed = JSON.parse(
-			readFileSync(
-				join(
-					Versions.storeSeedsFolderOf(records),
-					`${encodeURIComponent(replay)}.json`,
-				),
-				"utf8",
-			),
+			readFileSync(join(Versions.storeSeedsFolderOf(records), file), "utf8"),
 		);
 	} catch {
 		return;
 	}
 	const head = { t: line.t, pid: line.pid };
 	for (const namespace of seed.namespaces) {
+		const named = JSON.stringify(namespace);
 		const items = seed.items
-			.filter(
-				(item) => JSON.stringify(item.namespace) === JSON.stringify(namespace),
-			)
+			.filter((item) => JSON.stringify(item.namespace) === named)
 			.map((item) => {
 				// the hook's own item hash, so an identical seed reads as one
 				const hash = createHash("sha256")

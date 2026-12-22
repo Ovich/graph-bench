@@ -18,12 +18,16 @@ interface GivenItem {
 	namespace: string[];
 	key: string | null;
 	value?: unknown;
-	created_at?: string;
-	updated_at?: string;
 }
 
-const isNamespace = (value: unknown): value is string[] =>
-	Array.isArray(value) && value.every((part) => typeof part === "string");
+const isGivenItem = (each: unknown): each is GivenItem => {
+	const { namespace, key } = (each ?? {}) as GivenItem;
+	return (
+		Array.isArray(namespace) &&
+		namespace.every((part) => typeof part === "string") &&
+		(typeof key === "string" || key === null)
+	);
+};
 
 /** The seed a file gives: a JSON array of items, each namespace in it taken whole; why not, when it is not one. */
 export function seedOfText(
@@ -36,21 +40,17 @@ export function seedOfText(
 	} catch (error) {
 		return { refused: `--seed is not JSON: ${(error as Error).message}` };
 	}
-	const isItem = (each: unknown): each is GivenItem =>
-		isNamespace((each as GivenItem)?.namespace) &&
-		(typeof (each as GivenItem).key === "string" ||
-			(each as GivenItem).key === null);
-	if (!Array.isArray(given) || !given.every(isItem))
+	if (!Array.isArray(given) || !given.every(isGivenItem))
 		return {
 			refused:
 				'--seed holds a JSON array of { "namespace": [..], "key": "..", "value": .. }; "key": null for a namespace taken empty',
 		};
-	const namespaces = [
-		...new Set(given.map(({ namespace }) => JSON.stringify(namespace))),
-	].map((each) => JSON.parse(each) as string[]);
+	const namespaces = new Set(
+		given.map(({ namespace }) => JSON.stringify(namespace)),
+	);
 	return {
 		case: caseName,
-		namespaces,
+		namespaces: [...namespaces].map((each) => JSON.parse(each) as string[]),
 		items: given.flatMap(({ key, value, ...item }) =>
 			key === null ? [] : [{ ...item, key, value }],
 		),
@@ -64,12 +64,11 @@ export function seedOfRun(
 	caseName: string,
 ): ReplaySeedFile | { refused: string } {
 	const entry = records.entries.ofRun(run.runId);
-	if (!entry)
-		return {
-			refused: `${run.graphId}/${run.name} kept no store: it ran without the capture hook`,
-		};
-	const { namespaces, subtrees, items } = records.entries.seedOf(entry);
-	return { case: caseName, namespaces, subtrees, items };
+	return entry
+		? { case: caseName, ...records.entries.seedOf(entry) }
+		: {
+				refused: `${run.graphId}/${run.name} kept no store: it ran without the capture hook`,
+			};
 }
 
 /** Starts the graph on the original's hooked server, its store seeded; the replay id it runs under. */
