@@ -1,6 +1,5 @@
 // CLI decision 10: `run --seed <file>`'s file, a JSON array of items, made the seed file the hook's private store reads.
 import { afterAll, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
 import {
 	existsSync,
 	mkdtempSync,
@@ -10,7 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { gitEnvironment } from "../lib/git-environment";
+import { git } from "../lib/git-fixture";
 import { Records } from "../records";
 import { Versions } from "../versions";
 import { STAND_IN_HOOK } from "../versions/fixtures/stand-in-hook";
@@ -75,19 +74,7 @@ test("CLI decision 10: run --seed starts the original's hooked server, writes th
 	).replaceAll("\\", "/");
 	const bun = process.execPath.replaceAll("\\", "/");
 	const repo = join(root, "app");
-	const git = (...args: string[]) =>
-		spawnSync(
-			"git",
-			["-C", repo, "-c", "user.email=t@t", "-c", "user.name=t", ...args],
-			{
-				env: gitEnvironment(),
-				windowsHide: true,
-			},
-		);
-	spawnSync("git", ["init", "-q", "-b", "main", repo], {
-		env: gitEnvironment(),
-		windowsHide: true,
-	});
+	git(root, "init", "-q", "-b", "main", repo);
 	writeFileSync(
 		join(repo, "gbench.json"),
 		JSON.stringify({
@@ -96,8 +83,8 @@ test("CLI decision 10: run --seed starts the original's hooked server, writes th
 			},
 		}),
 	);
-	git("add", ".");
-	git("commit", "-qm", "one");
+	git(repo, "add", ".");
+	git(repo, "commit", "-qm", "one");
 	const records = Records.open(repo, {
 		home: join(root, "home"),
 		clock: () => new Date(),

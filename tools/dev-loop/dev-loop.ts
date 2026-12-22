@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { gitEnvironment } from "../../apps/gbench/src/lib/git-environment";
+import { git, gitEnvironment } from "../../apps/gbench/src/lib/git";
 import { processIsAlive } from "../../apps/gbench/src/lib/process-alive";
 import { commandLineOf } from "../../apps/gbench/src/lib/process-tree";
 
@@ -50,10 +50,17 @@ export function readState(home: string): State | undefined {
 	}
 }
 
+/** git's output in `folder`, its refusal thrown. */
+function gitIn(folder: string, ...args: string[]): string {
+	const { isDone, output, refusal } = git(folder, ...args);
+	if (!isDone) throw new Error(`git ${args.join(" ")} failed: ${refusal}`);
+	return output.trim();
+}
+
 function run(cmd: string[], cwd: string): string {
 	const r = spawnSync(cmd[0] as string, cmd.slice(1), {
 		cwd,
-		// most are git, naming their folder: an inherited GIT_DIR would act on another repository (T35)
+		// an install may run git: an inherited GIT_DIR would act on another repository (T35)
 		env: gitEnvironment(),
 		encoding: "utf8",
 		windowsHide: true,
@@ -215,25 +222,25 @@ async function loop(
 	const bin = join(dir, "bin");
 	const ref = refArg ?? readState(home)?.ref ?? "origin/main";
 	mkdirSync(bin, { recursive: true });
-	run(["git", "fetch", "origin"], repo);
+	gitIn(repo, "fetch", "origin");
 	const benchHome = process.env.GBENCH_HOME || join(home, ".graph-bench");
 	// before the source changes under them
 	const running = liveInstances(benchHome);
 	let install = false;
 	if (existsSync(join(src, ".git"))) {
-		const old = run(["git", "rev-parse", "HEAD"], src);
-		const oldLock = run(["git", "rev-parse", "HEAD:bun.lock"], src);
-		run(["git", "checkout", "--detach", ref], src);
-		install = run(["git", "rev-parse", "HEAD:bun.lock"], src) !== oldLock;
-		const log = run(["git", "log", "--oneline", `${old}..HEAD`], src);
+		const old = gitIn(src, "rev-parse", "HEAD");
+		const oldLock = gitIn(src, "rev-parse", "HEAD:bun.lock");
+		gitIn(src, "checkout", "--detach", ref);
+		install = gitIn(src, "rev-parse", "HEAD:bun.lock") !== oldLock;
+		const log = gitIn(src, "log", "--oneline", `${old}..HEAD`);
 		console.log(log ? `changed:\n${log}` : "no change");
 	} else {
-		run(["git", "worktree", "add", "--detach", src, ref], repo);
+		gitIn(repo, "worktree", "add", "--detach", src, ref);
 		install = true;
 	}
 	if (install) run(["bun", "install"], src);
-	const sha = run(["git", "rev-parse", "HEAD"], src);
-	const subject = run(["git", "log", "-1", "--format=%s"], src);
+	const sha = gitIn(src, "rev-parse", "HEAD");
+	const subject = gitIn(src, "log", "-1", "--format=%s");
 	for (const [name, text] of Object.entries(shims(src, sha.slice(0, 12))))
 		writeFileSync(join(bin, name), text, { mode: 0o755 });
 	writeState(home, { ref, sha });

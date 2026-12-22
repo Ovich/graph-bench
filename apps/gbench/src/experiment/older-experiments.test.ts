@@ -3,11 +3,10 @@
 
 import { Database } from "bun:sqlite";
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { spendingOf } from "../cost";
-import { gitEnvironment } from "../lib/git-environment";
+import { git } from "../lib/git-fixture";
 import { CONFIG, shopWith } from "./shop.fixture";
 
 // git runs several times a version
@@ -46,19 +45,12 @@ test("records of schema 9: the runs and labs stay, no experiment is left, and on
 		folder: join(shop.folder, "labs", "warm"),
 	});
 	const refs = () =>
-		spawnSync(
-			"git",
-			[
-				"-C",
-				shop.folder,
-				"for-each-ref",
-				"--format=%(refname) %(objectname)",
-				"refs/gbench",
-			],
-			{ encoding: "utf8", env: gitEnvironment(), windowsHide: true },
-		)
-			.stdout.trim()
-			.split("\n");
+		git(
+			shop.folder,
+			"for-each-ref",
+			"--format=%(refname) %(objectname)",
+			"refs/gbench",
+		).split("\n");
 	const held = refs();
 	expect(held).toEqual([expect.stringMatching(/\/v1 [0-9a-f]{40}$/)]);
 	const kept = () => ({

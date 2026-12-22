@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { gitEnvironment } from "./git-environment.mjs";
+import { gitEnvironment } from "./git.mjs";
 import {
 	leftoversIn,
 	repositoryChanges,

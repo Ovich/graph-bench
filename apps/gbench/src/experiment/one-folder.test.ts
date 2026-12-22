@@ -2,10 +2,9 @@
 // the bench needs the commit alone, so a version is finished with after its folder and its branch are gone.
 
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { gitEnvironment } from "../lib/git-environment";
+import { git } from "../lib/git-fixture";
 import { FILE, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 import { startVerbOf } from "./start-verb";
@@ -14,16 +13,6 @@ import { nextVersionOn } from "./work-folder";
 setDefaultTimeout(30_000);
 
 const FIRST = "Monday it comes, thank you";
-
-const git = (folder: string, ...words: string[]) => {
-	const ran = spawnSync("git", ["-C", folder, ...words], {
-		encoding: "utf8",
-		env: gitEnvironment(),
-		windowsHide: true,
-	});
-	if (ran.status !== 0) throw new Error(ran.stderr);
-	return ran.stdout.trim();
-};
 
 test("the same line after another commit, while the first is measured: each is a version of its own, measured as committed", async () => {
 	const shop = shopWith();

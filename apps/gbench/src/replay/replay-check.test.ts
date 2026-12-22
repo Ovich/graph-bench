@@ -2,11 +2,10 @@
 // `/ok` before its first graph read does); a server that fails to start is refused with its cause and its log.
 
 import { afterAll, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { gitEnvironment } from "../lib/git-environment";
+import { git } from "../lib/git-fixture";
 import { type CaseRecord, Records } from "../records";
 import { Versions, type VersionsAt } from "../versions";
 import { checkReplay, isDrawn } from "./replay-check";
@@ -26,15 +25,6 @@ afterAll(async () => {
 	}
 	rmSync(root, { recursive: true, force: true });
 });
-
-function git(folder: string, ...args: string[]) {
-	const result = spawnSync(
-		"git",
-		["-C", folder, "-c", "user.email=t@t", "-c", "user.name=t", ...args],
-		{ encoding: "utf8", env: gitEnvironment(), windowsHide: true },
-	);
-	if (result.status !== 0) throw new Error(result.stderr);
-}
 
 /** A repository serving the fake server in `mode`, the original pinned (stopped), and one case of agent_js at write. */
 async function projectServing(name: string, mode: string) {

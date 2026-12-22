@@ -3,7 +3,6 @@
 // replay won't reproduce, `start` pins that list; `--check` says its new spelling; a missing path is never drafted.
 
 import { expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
 import {
 	appendFileSync,
 	existsSync,
@@ -18,7 +17,7 @@ import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { callLines } from "../calls/capture-fixture-files";
 import { setCap } from "../cost/spending-cap";
-import { gitEnvironment } from "../lib/git-environment";
+import { git } from "../lib/git-fixture";
 import type { VerbContext } from "../lib/verb-handler";
 import { poolLines } from "../recording/pool-status";
 import { Records } from "../records";
@@ -85,15 +84,9 @@ function projectWith(invocations: string[][]) {
 		join(folder, "gbench.json"),
 		JSON.stringify({ dataVersion: "4" }),
 	);
-	const git = (...args: string[]) =>
-		spawnSync("git", ["-C", folder, ...args], {
-			encoding: "utf8",
-			env: gitEnvironment(),
-			windowsHide: true,
-		});
-	git("init", "-q", "-b", "main");
-	git("add", ".");
-	git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "the app");
+	git(folder, "init", "-q", "-b", "main");
+	git(folder, "add", ".");
+	git(folder, "commit", "-qm", "the app");
 	const clock = () => new Date(NOW);
 	const records = Records.open(folder, { home: root, clock });
 	records.recordings.start();

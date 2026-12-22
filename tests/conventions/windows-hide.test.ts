@@ -1,7 +1,7 @@
 // The spawn convention's guard (experience-fixes#D24): on Windows, a console child of a process with no console of its
 // own opens a visible window; every spawn in the repository passes `windowsHide: true` so none does. And every git it
 // spawns runs without an inherited GIT_DIR (T35): `git bisect run` sets one, and a test's `git init` then reinitialised
-// the shared repository as bare.
+// the shared repository as bare: every git goes through apps/gbench/src/lib/git.ts or its twin tools/git.mjs.
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
@@ -66,11 +66,18 @@ const spawnsWithoutWindowsHide = spawnsWhere(
 	(call) => !call.includes("windowsHide"),
 );
 
-/** A git spawned with the caller's environment whole: none given, or one that keeps GIT_DIR. */
-const gitWithInheritedDir = spawnsWhere(
-	(call) =>
-		/^\(\s*\[?\s*"git"/.test(call) &&
-		!/\benv: (?:\{\s*\.\.\.)?gitEnv/.test(call),
+/** The files that spawn git themselves: the helper and its twin; the guard's own test hands git a GIT_DIR on purpose. */
+const gitSpawners = new Set(
+	[
+		"apps/gbench/src/lib/git.ts",
+		"tools/git.mjs",
+		"tools/test-leftovers.test.ts",
+	].map((path) => resolve(repoRoot, path)),
+);
+
+/** A git spawned other than through the helper. */
+const gitBesideTheHelper = spawnsWhere((call) =>
+	/^\(\s*\[?\s*["'`]git["'`]/.test(call),
 );
 
 test("every spawn in the repository hides its window (D24)", () => {
@@ -81,10 +88,12 @@ test("every spawn in the repository hides its window (D24)", () => {
 	expect(offenders).toEqual([]);
 });
 
-test("every git the repository spawns runs without an inherited GIT_DIR (T35)", () => {
+test("every git the repository spawns goes through the helper, without an inherited GIT_DIR (T35)", () => {
 	const offenders = gitScannedFolders
 		.flatMap((folder) => scannedFilesUnder(join(repoRoot, folder)))
-		.filter((path) => resolve(path) !== thisGuard)
-		.flatMap(gitWithInheritedDir);
+		.filter(
+			(path) => resolve(path) !== thisGuard && !gitSpawners.has(resolve(path)),
+		)
+		.flatMap(gitBesideTheHelper);
 	expect(offenders).toEqual([]);
 });

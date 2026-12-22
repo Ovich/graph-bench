@@ -1,30 +1,24 @@
 // Scratch repositories for the tests of one project per repository: a main checkout with one commit, and its worktrees.
 
-import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { gitEnvironment } from "./git-environment";
+import { git as gitAnswer } from "./git";
 
 export function git(folder: string, ...args: string[]): string {
-	const ran = spawnSync(
-		"git",
-		[
-			"-C",
-			folder,
-			"-c",
-			"user.name=test",
-			"-c",
-			"user.email=test@example.com",
-			// no clean-up after each commit: a git process more each time
-			"-c",
-			"maintenance.auto=false",
-			...args,
-		],
-		{ encoding: "utf8", env: gitEnvironment(), windowsHide: true },
+	const { isDone, output, refusal } = gitAnswer(
+		folder,
+		"-c",
+		"user.name=test",
+		"-c",
+		"user.email=test@example.com",
+		// no clean-up after each commit: a git process more each time
+		"-c",
+		"maintenance.auto=false",
+		...args,
 	);
-	if (ran.status !== 0) throw new Error(`git ${args.join(" ")}: ${ran.stderr}`);
-	return ran.stdout.trim();
+	if (!isDone) throw new Error(`git ${args.join(" ")}: ${refusal}`);
+	return output.trim();
 }
 
 /** A repository `app` on `main` holding `packages/graph`, in a scratch folder of its own. */

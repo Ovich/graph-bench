@@ -1,7 +1,6 @@
 // What a version is in git: its commit, held by a ref of the bench's own, the worktree of the bench it is replayed from, its
 // files against the original's.
 
-import { spawnSync } from "node:child_process";
 import {
 	existsSync,
 	lstatSync,
@@ -11,25 +10,15 @@ import {
 } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import type { VersionDiff } from "@graph-bench/contracts";
-import { gitEnvironment } from "../lib/git-environment";
+import { git } from "../lib/git";
 import { VersionRefused } from "./version-refused";
 
-const GIT_LIMIT_MS = 60_000;
-
 function ran(folder: string, ...args: string[]) {
-	const { status, stdout, stderr } = spawnSync("git", ["-C", folder, ...args], {
-		encoding: "utf8",
-		env: gitEnvironment(),
-		windowsHide: true,
-		timeout: GIT_LIMIT_MS,
-	});
-	return {
-		isDone: status === 0,
-		said: (status === 0 ? stdout : stderr)?.trim(),
-	};
+	const { isDone, output, refusal } = git(folder, ...args);
+	return { isDone, said: isDone ? output.trim() : refusal };
 }
 
-function git(folder: string, ...args: string[]): string | undefined {
+function gitOutput(folder: string, ...args: string[]): string | undefined {
 	const { isDone, said } = ran(folder, ...args);
 	return isDone ? said : undefined;
 }
@@ -47,11 +36,11 @@ function gitOfCommits(
 	...args: string[]
 ): string | undefined {
 	if (!commits.every((commit) => FULL_COMMIT.test(commit)))
-		return git(folder, ...args);
+		return gitOutput(folder, ...args);
 	const key = [folder, ...args].join("\0");
 	const held = saidOfCommits.get(key);
 	if (held !== undefined) return held;
-	const said = git(folder, ...args);
+	const said = gitOutput(folder, ...args);
 	if (said === undefined) return said;
 	if (saidOfCommits.size >= SAID_OF_COMMITS_MOST) saidOfCommits.clear();
 	saidOfCommits.set(key, said);
@@ -74,7 +63,7 @@ const rootsOf = new Map<string, string>();
 function toplevelOf(folder: string): string | undefined {
 	const held = rootsOf.get(folder);
 	if (held) return held;
-	const root = git(folder, "rev-parse", "--show-toplevel");
+	const root = gitOutput(folder, "rev-parse", "--show-toplevel");
 	if (root) rootsOf.set(folder, root);
 	return root;
 }
@@ -156,7 +145,7 @@ export function checkoutOf(worktree: string): { commit: string; ref: string } {
 /** HEAD's commit and its branch, or its commit when detached, by one git process; none with no commit. */
 function headOf(folder: string): { commit: string; ref: string } | undefined {
 	const [commit, branch] = (
-		git(folder, "rev-parse", "HEAD", "--abbrev-ref", "HEAD") ?? ""
+		gitOutput(folder, "rev-parse", "HEAD", "--abbrev-ref", "HEAD") ?? ""
 	).split(/\r?\n/);
 	if (!commit) return undefined;
 	return { commit, ref: branch && branch !== "HEAD" ? branch : commit };
@@ -168,7 +157,7 @@ export const subjectOf = (repoRoot: string, commit: string): string =>
 
 /** The files of a worktree changed and not committed, those a server writes left out. */
 export const uncommittedIn = (worktree: string): string[] =>
-	(git(worktree, "status", "--porcelain") ?? "")
+	(gitOutput(worktree, "status", "--porcelain") ?? "")
 		.split("\n")
 		.map((line) => line.replace(/^\s*\S+\s+/, "").replace(/^"|"$/g, ""))
 		.filter((path) => path && !WRITTEN_BY_SERVING.test(path));
@@ -204,8 +193,15 @@ export function removeUntracked(
 	kept: readonly string[] = [],
 ): void {
 	const untracked =
-		git(worktree, "ls-files", "-z", "--others", "--directory", "--", ":/") ??
-		"";
+		gitOutput(
+			worktree,
+			"ls-files",
+			"-z",
+			"--others",
+			"--directory",
+			"--",
+			":/",
+		) ?? "";
 	for (const path of untracked.split("\0").filter(Boolean)) {
 		if (kept.includes(basename(path.replace(/\/$/, "")))) continue;
 		const full = join(worktree, path);
@@ -230,11 +226,13 @@ export function installServes(
 	from: string,
 	to: string,
 ): boolean {
-	const changed = git(repoRoot, "diff", "--name-only", from, to);
+	const changed = gitOutput(repoRoot, "diff", "--name-only", from, to);
 	if (changed === undefined) return false;
 	const paths = changed.split("\n").filter(Boolean);
 	if (paths.some((path) => INSTALL_INPUT.test(path))) return false;
-	const builders = (git(repoRoot, "ls-tree", "-r", "--name-only", to) ?? "")
+	const builders = (
+		gitOutput(repoRoot, "ls-tree", "-r", "--name-only", to) ?? ""
+	)
 		.split("\n")
 		.filter((path) => /(^|\/)package\.json$/.test(path))
 		.filter((manifest) => {
@@ -257,10 +255,10 @@ export function holdCommit(
 	commit: string,
 ): void {
 	const ref = `refs/gbench/${project}/${version}`;
-	const held = git(repoRoot, "rev-parse", "--verify", "--quiet", ref);
+	const held = gitOutput(repoRoot, "rev-parse", "--verify", "--quiet", ref);
 	if (held === commit) return;
 	// another home's bench may hold its own version of that name
-	git(
+	gitOutput(
 		repoRoot,
 		"update-ref",
 		held ? `${ref}-${commit.slice(0, 7)}` : ref,
@@ -270,13 +268,14 @@ export function holdCommit(
 
 /** Whether what is checked out in a folder is the commit, or was built on it. */
 export const isBuiltOn = (folder: string, commit: string): boolean =>
-	git(folder, "merge-base", "--is-ancestor", commit, "HEAD") !== undefined;
+	gitOutput(folder, "merge-base", "--is-ancestor", commit, "HEAD") !==
+	undefined;
 
 /** A branch name there is none of yet: `name`, else `name-2`, `name-3`. */
 export function freeBranch(repoRoot: string, name: string): string {
 	const held = new Set(
 		(
-			git(
+			gitOutput(
 				repoRoot,
 				"for-each-ref",
 				"--format=%(refname:short)",
@@ -292,7 +291,7 @@ export function freeBranch(repoRoot: string, name: string): string {
 
 /** Whether git holds `path`, or a file under it. */
 export const isHeldByGit = (worktree: string, path: string): boolean =>
-	Boolean(git(worktree, "ls-files", "--", path));
+	Boolean(gitOutput(worktree, "ls-files", "--", path));
 
 /** Two commits name the same code: equal, or one a short form of the other (node-replay FIX8). */
 export const isSameCommit = (one: string, other: string): boolean =>
@@ -319,7 +318,7 @@ export const commitsOver = (
 
 export function removeWorktree(repoRoot: string, path: string): void {
 	unlinkLinksIn(path);
-	git(repoRoot, "worktree", "remove", "--force", path);
+	gitOutput(repoRoot, "worktree", "remove", "--force", path);
 }
 
 /**
@@ -346,7 +345,7 @@ export const changesBetween = (
 	from: string,
 	to: string,
 ): FileChange[] =>
-	(git(folder, "diff", "--numstat", from, to) ?? "")
+	(gitOutput(folder, "diff", "--numstat", from, to) ?? "")
 		.split("\n")
 		.filter(Boolean)
 		.map((line) => {
@@ -394,7 +393,7 @@ export const textInCommit = (
 export function codeOf(repoRoot: string, commit: string): string {
 	const held = treesOf.get(commit);
 	if (held) return held;
-	const tree = git(repoRoot, "rev-parse", `${commit}^{tree}`);
+	const tree = gitOutput(repoRoot, "rev-parse", `${commit}^{tree}`);
 	// a full commit id names one tree for ever; a ref may move
 	if (tree && FULL_COMMIT.test(commit)) treesOf.set(commit, tree);
 	return tree ?? commit;
@@ -412,7 +411,7 @@ export function diffBetween(
 	to: string,
 ): Pick<VersionDiff, "files" | "cut"> {
 	const text =
-		git(folder, "diff", "--no-color", "--no-ext-diff", from, to) ?? "";
+		gitOutput(folder, "diff", "--no-color", "--no-ext-diff", from, to) ?? "";
 	const counts = new Map(
 		changesBetween(folder, from, to).map((each) => [each.path, each]),
 	);

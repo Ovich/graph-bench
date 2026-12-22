@@ -2,7 +2,6 @@
 // name gathered into the project's, once, at the first start under it. Every one copied whole first; one with records
 // moves; of several, the latest used is kept whole and the others dropped, what they spent counted on the kept one.
 import { Database } from "bun:sqlite";
-import { spawnSync } from "node:child_process";
 import {
 	existsSync,
 	mkdirSync,
@@ -15,7 +14,7 @@ import {
 } from "node:fs";
 import { basename, join, relative } from "node:path";
 import { folderHash } from "../lib/folder-hash";
-import { gitEnvironment } from "../lib/git-environment";
+import { git } from "../lib/git";
 import { localTimeText } from "../lib/local-time";
 import { processIsAlive } from "../lib/process-alive";
 import { checkoutOf } from "../lib/repository";
@@ -243,8 +242,5 @@ function renamePaths(benchHome: string, kept: string, key: string): void {
 	}
 	const versions = join(homeOf(benchHome, key), "versions");
 	for (const name of existsSync(versions) ? readdirSync(versions) : [])
-		spawnSync("git", ["-C", join(versions, name), "worktree", "repair"], {
-			windowsHide: true,
-			env: gitEnvironment(),
-		});
+		git(join(versions, name), "worktree", "repair");
 }

@@ -3,20 +3,13 @@
 // merge would undo work the branch never saw: a file or lines at the tip, added by a commit the tip gained after the
 // branch's work began, that the merged tree lacks. 74243e23 was such a merge: a branch squashed onto a newer tip with its
 // old tree, 3,684 lines of T4 gone. Each such file is named with the commits that added what would go. Exit 0 otherwise.
-import { spawnSync } from "node:child_process";
-import { gitEnvironment } from "./git-environment.mjs";
+import { git as gitAnswer } from "./git.mjs";
 
 /** git's output, or the refusal git gave, thrown. */
 export function git(folder, ...args) {
-	const done = spawnSync("git", ["-C", folder, ...args], {
-		encoding: "utf8",
-		env: gitEnvironment(),
-		windowsHide: true,
-		maxBuffer: 1e9,
-	});
-	if (done.status !== 0)
-		throw new Error(`git ${args[0]}: ${done.stderr.trim()}`);
-	return done.stdout;
+	const { isDone, output, refusal } = gitAnswer(folder, ...args);
+	if (!isDone) throw new Error(`git ${args[0]}: ${refusal}`);
+	return output;
 }
 
 /** The commits that added lines `from`..`from + count - 1` of `file` at `tip`. */

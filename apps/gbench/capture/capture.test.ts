@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { userInfo } from "node:os";
 import { join } from "node:path";
-import { gitEnvironment } from "../src/lib/git-environment";
+import { git } from "../src/lib/git-fixture";
 import {
 	assembleCalls,
 	capturedBytes,
@@ -225,18 +225,13 @@ describe.each(hooks)("the %s hook", (hook) => {
 
 test("T42: the hooks, loaded from the source tree above, leave it as it is: no load mark, nothing untracked", () => {
 	expect(existsSync(join(import.meta.dir, "loaded"))).toBe(false);
-	const untracked = spawnSync(
-		"git",
-		[
-			"-C",
-			import.meta.dir,
-			"ls-files",
-			"--others",
-			"--exclude-standard",
-			"--",
-			".",
-		],
-		{ encoding: "utf8", env: gitEnvironment(), windowsHide: true },
+	const untracked = git(
+		import.meta.dir,
+		"ls-files",
+		"--others",
+		"--exclude-standard",
+		"--",
+		".",
 	);
-	expect(untracked.stdout.trim()).toBe("");
+	expect(untracked).toBe("");
 });

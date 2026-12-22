@@ -16,7 +16,7 @@ import {
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { gitEnvironment } from "../lib/git-environment";
+import { git } from "../lib/git-fixture";
 import { Records } from "../records";
 import { VersionRefused, Versions, type VersionsAt } from ".";
 import { STAND_IN_HOOK } from "./fixtures/stand-in-hook";
@@ -34,16 +34,6 @@ afterAll(async () => {
 	}
 	rmSync(root, { recursive: true, force: true });
 });
-
-function git(folder: string, ...args: string[]) {
-	const result = spawnSync(
-		"git",
-		["-C", folder, "-c", "user.email=t@t", "-c", "user.name=t", ...args],
-		{ encoding: "utf8", env: gitEnvironment(), windowsHide: true },
-	);
-	if (result.status !== 0) throw new Error(result.stderr);
-	return result.stdout.trim();
-}
 
 /** A repository with gbench.json, a gitignored `.env` and fixtures folder, and a worktree `v1` changing one file. */
 function project(name: string, serveMode = "") {

@@ -2,7 +2,6 @@
 // of them whole; then the same version by its comparison, the same outputs with what was said of them.
 
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
@@ -13,7 +12,7 @@ import {
 } from "@graph-bench/contracts";
 import { FILE, shopWith } from "../experiment/shop.fixture";
 import { verdictOf } from "../experiment/verdict";
-import { gitEnvironment } from "../lib/git-environment";
+import { git } from "../lib/git-fixture";
 import { type ExperimentRecord, scriptFileOf } from "../records";
 import { Versions } from "../versions";
 import {
@@ -237,10 +236,7 @@ test("an ended experiment's code is read against its own original: its diff, its
 
 	// the person takes v1, and the next experiment is measured from there
 	const v1 = records.versions.get("v1")?.commit as string;
-	spawnSync("git", ["-C", shop.folder, "merge", "-q", "--ff-only", v1], {
-		env: gitEnvironment(),
-		windowsHide: true,
-	});
+	git(shop.folder, "merge", "-q", "--ff-only", v1);
 	const other = join(shop.folder, "other.yaml");
 	writeFileSync(other, FILE);
 	await shop.judged(shop.start({}, other));

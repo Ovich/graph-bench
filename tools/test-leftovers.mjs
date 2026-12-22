@@ -7,7 +7,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { gitEnvironment } from "./git-environment.mjs";
+import { git, gitEnvironment } from "./git.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const flat = (text) => text.replaceAll(/\\+/g, "/").toLowerCase();
@@ -85,16 +85,20 @@ export function leftoversIn(listing, sinceMs, checkout, runPid) {
 
 /** The shared repository of `folder` as a run must leave it: its `core.bare`, and its main checkout's HEAD file. */
 export function repositoryState(folder = root) {
-	const common = spawnSync(
-		"git",
-		["-C", folder, "rev-parse", "--path-format=absolute", "--git-common-dir"],
-		{ encoding: "utf8", windowsHide: true, env: gitEnvironment() },
-	).stdout.trim();
-	const bare = spawnSync(
-		"git",
-		["config", "--file", join(common, "config"), "--get", "core.bare"],
-		{ encoding: "utf8", windowsHide: true, env: gitEnvironment() },
-	).stdout.trim();
+	const common = git(
+		folder,
+		"rev-parse",
+		"--path-format=absolute",
+		"--git-common-dir",
+	).output.trim();
+	const bare = git(
+		folder,
+		"config",
+		"--file",
+		join(common, "config"),
+		"--get",
+		"core.bare",
+	).output.trim();
 	let head = "";
 	try {
 		head = readFileSync(join(common, "HEAD"), "utf8").trim();

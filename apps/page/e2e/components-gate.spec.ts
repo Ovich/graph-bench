@@ -14,6 +14,7 @@ const entry = join(root, "apps/gbench/src/main.ts");
 const recordsEntry = join(root, "apps/gbench/src/records");
 const experimentEntry = join(root, "apps/gbench/src/experiment");
 const compareEntry = join(root, "apps/gbench/src/compare");
+const gitEntry = join(root, "apps/gbench/src/lib/git");
 const examples = join(root, "examples");
 const STUB_PORT = Number(process.env.GB_E2E_STUB_PORT ?? 2175);
 const JS_PORT = Number(process.env.GB_E2E_JS_PORT ?? 2176);
@@ -224,10 +225,8 @@ const { judgedOf } = await import(${JSON.stringify(`${experimentEntry}/experimen
 const { offerLabels } = await import(${JSON.stringify(`${experimentEntry}/labels`)});
 const { Compare } = await import(${JSON.stringify(compareEntry)});
 const { readFileSync, writeFileSync } = await import("node:fs");
-const { spawnSync } = await import("node:child_process");
-// no inherited GIT_DIR (git bisect run, a hook): it would point these at the repository the test runs from (T35)
-const { GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE, ...gitEnv } = process.env;
-const git = (...words) => spawnSync("git", ["-c", "user.email=e2e@localhost", "-c", "user.name=e2e", ...words], { encoding: "utf8", windowsHide: true, env: gitEnv }).stdout.trim();
+const { git: gitAnswer } = await import(${JSON.stringify(gitEntry)});
+const git = (...words) => gitAnswer(".", "-c", "user.email=e2e@localhost", "-c", "user.name=e2e", ...words).output.trim();
 const committed = (said) => {
 	writeFileSync("prompt.txt", said + "\\n");
 	git("add", "prompt.txt");

@@ -3,10 +3,9 @@
 // a loopback host. A justified exception carries `loopback-guard: <why>` on the line before it.
 
 import { expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { gitEnvironment } from "../../apps/gbench/src/lib/git-environment";
+import { git } from "../../apps/gbench/src/lib/git";
 
 const repoRoot = resolve(import.meta.dir, "../..");
 // a record's lifeline (capture/app-launch.ts) is a named pipe or a unix socket: local by nature, no interface at all
@@ -18,12 +17,16 @@ const CALL_REACH = 160;
 
 /** The repository's sources and tests that can listen, as git lists them. */
 function sourceFiles(): string[] {
-	const listed = spawnSync(
-		"git",
-		["-C", repoRoot, "ls-files", "*.ts", "*.tsx", "*.mjs", "*.js", "*.cjs"],
-		{ encoding: "utf8", env: gitEnvironment(), windowsHide: true },
+	const listed = git(
+		repoRoot,
+		"ls-files",
+		"*.ts",
+		"*.tsx",
+		"*.mjs",
+		"*.js",
+		"*.cjs",
 	);
-	return listed.stdout
+	return listed.output
 		.split("\n")
 		.filter((path) => path && !path.includes("node_modules"))
 		.map((path) => join(repoRoot, path));

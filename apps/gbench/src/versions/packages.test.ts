@@ -1,11 +1,10 @@
 // What puts a version's packages in the bench's copy: its lockfile's own tool, in the lockfile's folder; gbench.json's
 // install before it; read the same from a commit as from its files. No package is installed here.
 import { afterAll, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { gitEnvironment } from "../lib/git-environment";
+import { gitFed } from "../lib/git";
 import { git } from "../lib/git-fixture";
 import { packagesInCommit, packagesOnDisk } from "./packages";
 import { projectPlaceOf } from "./project-config";
@@ -32,17 +31,8 @@ function commitOf(repoRoot: string, files: Record<string, string>): string {
 		]),
 		"",
 	].join("\n");
-	const imported = spawnSync(
-		"git",
-		["-C", repoRoot, "fast-import", "--quiet"],
-		{
-			input: stream,
-			env: gitEnvironment(),
-			windowsHide: true,
-		},
-	);
-	if (imported.status !== 0)
-		throw new Error(`git fast-import: ${imported.stderr}`);
+	const imported = gitFed(repoRoot, stream, "fast-import", "--quiet");
+	if (!imported.isDone) throw new Error(`git fast-import: ${imported.refusal}`);
 	return "main";
 }
 

@@ -6,7 +6,7 @@ import { userInfo } from "node:os";
 import { dirname, join } from "node:path";
 import { canonicalFolder } from "../../apps/gbench/src/instance/instance-record";
 import { folderHash } from "../../apps/gbench/src/lib/folder-hash";
-import { gitEnvironment } from "../../apps/gbench/src/lib/git-environment";
+import { git } from "../../apps/gbench/src/lib/git";
 import { DEV_PORT, EXAMPLES_PORTS } from "./config";
 import type { Service } from "./supervisor";
 import { waitForUrl } from "./supervisor";
@@ -15,12 +15,14 @@ import { waitForUrl } from "./supervisor";
 function pythonEnvironment(repo: string): string {
 	const here = join(repo, "examples", "py-graph", ".venv");
 	if (existsSync(here)) return here;
-	const common = Bun.spawnSync(
-		["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
-		{ cwd: repo, env: gitEnvironment(), windowsHide: true },
+	const common = git(
+		repo,
+		"rev-parse",
+		"--path-format=absolute",
+		"--git-common-dir",
 	);
 	const main = join(
-		dirname(common.stdout.toString().trim()),
+		dirname(common.output.trim()),
 		"examples",
 		"py-graph",
 		".venv",
