@@ -119,6 +119,9 @@ function runApp(
 	});
 }
 
+/** The process environment as the shell gave it, never a value the build inlined. */
+const runtimeEnv = (): Record<string, string | undefined> => Bun.env;
+
 export async function recordAppAnswer(
 	request: {
 		folder: string;
@@ -130,7 +133,8 @@ export async function recordAppAnswer(
 	say: (line: string) => void,
 ): Promise<VerbAnswer> {
 	const { address, command } = request;
-	if (process.env.NODE_ENV === "production")
+	// read at run time: the npm build defines process.env.NODE_ENV as "production" (release/npm/pack.ts), which would refuse every app
+	if (runtimeEnv().NODE_ENV === "production")
 		return refusalAnswer(
 			"record",
 			address,
