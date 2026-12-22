@@ -14,7 +14,18 @@ export interface DrawnPair {
 	b: string;
 }
 
-/** A judge's file: the reading it grades, the items in it, where its answers go. */
+/**
+ * T143: what an item was handed out as, hashed (its question, case and the lines shown): within one experiment, an item
+ * handed out as one already answered takes that answer, and no judge is asked it again.
+ */
+interface ItemHandedOut {
+	handedOutAs?: string;
+}
+
+/**
+ * A judge's file: the reading it grades, the items in it, where its answers go. `reused`: items whose identical hand-out
+ * a judge already answered, their answers recorded at the draw; no such file is written or handed out (T143).
+ */
 export type JudgeFileRecord =
 	| {
 			grader: "pairwise";
@@ -22,9 +33,14 @@ export type JudgeFileRecord =
 			answers: string;
 			reading: string;
 			/** Blind ids, each a pair shown with `first` as reply A. */
-			items: { id: string; pair: string; first: JudgedSide }[];
+			items: ({
+				id: string;
+				pair: string;
+				first: JudgedSide;
+			} & ItemHandedOut)[];
 			/** Items read partly in another file, handed out again smaller: the how-manyeth time (T49). */
 			smaller?: number;
+			reused?: true;
 	  }
 	| {
 			grader: "single";
@@ -36,9 +52,10 @@ export type JudgeFileRecord =
 			/** The second grading of a self-check, by another judge. */
 			again?: true;
 			/** Reply ids, each the same text of one case, read once for every sample that gave it. */
-			items: { id: string; samples: string[] }[];
+			items: ({ id: string; samples: string[] } & ItemHandedOut)[];
 			/** Items read partly in another file, handed out again smaller: the how-manyeth time (T49). */
 			smaller?: number;
+			reused?: true;
 	  };
 
 export interface ComparisonSetup {

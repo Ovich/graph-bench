@@ -1,6 +1,7 @@
 // The comparison an experiment needs of two versions, on the samples it has now: the one that stands when nothing it rests
-// on changed, drawn again while no judge answered it, else a new one. What judges already answered on the same outputs, by
-// the same question, is kept: a changed question asks judges about itself alone.
+// on changed, drawn again while no judge answered it, else a new one. What the experiment's judges already answered,
+// handed out alike (the same question, the same outputs shown in the same order), is kept: a changed question or reader
+// asks judges only about what it changed (T143).
 import { createHash } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -11,15 +12,21 @@ import { selfCommand } from "../lib/self-command";
 import type { VerbContext } from "../lib/verb-handler";
 import type {
 	ComparisonRecord,
-	JudgeFileRecord,
+	JudgementRecord,
 	Records,
 	SampleRecord,
 } from "../records";
-import { drawComparison, type Scripts } from "./comparison-draw";
+import {
+	type AnsweredHandOuts,
+	type DrawAsked,
+	drawComparison,
+	type Scripts,
+} from "./comparison-draw";
 import { judgesRead } from "./comparison-state";
 import { drawnPairs } from "./drawn-pairs";
 import {
 	answersIn,
+	answersNameOf,
 	holdsAnswers,
 	isByJudge,
 	judgeFilePartsOn,
@@ -131,35 +138,41 @@ function tooLongOf(
 const shaOf = (value: unknown) =>
 	createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 12);
 
-/** The judge files of an earlier comparison that answer this one's questions whole: the same pairs, and the question with its reader. */
-function keptFiles(
+/**
+ * T143: the hand-outs the experiment's judges answered whole, by what each was handed out as: the first answer stands.
+ * Never another experiment's, nor one drawn before whole reads.
+ */
+function answeredHandOutsOf(
 	records: Records,
-	asked: Asked,
-	pairs: ComparisonRecord["setup"]["pairs"],
-): Map<string, JudgeFileRecord[]> {
-	const { experiment, a, b, set } = asked;
-	const before = records.comparisons
-		.of(experiment.n)
-		.findLast(
-			({ setup }) =>
-				setup.a === a &&
-				setup.b === b &&
-				(setup.set ?? "tuning") === set &&
-				JSON.stringify(setup.pairs) === JSON.stringify(pairs),
-		);
-	if (!before) return new Map();
-	const isSame = (name: string) =>
-		Bun.deepEquals(
-			before.setup.criteria.find((each) => each.name === name),
-			experiment.criteria.find((each) => each.name === name),
-		);
-	return new Map(
-		[...Map.groupBy(before.setup.files, (each) => each.reading)].filter(
-			([reading, files]) =>
-				isSame(reading) &&
-				files.every((file) => answersIn(file).length >= file.items.length),
-		),
-	);
+	experiment: number,
+): AnsweredHandOuts {
+	const answered = new Map<string, { value: number; why?: string }>();
+	for (const { n, setup } of records.comparisons.of(experiment)) {
+		if (setup.wholeReads !== true) continue;
+		const said = new Map<string, JudgementRecord>();
+		for (const each of [
+			...records.comparisons.judgements(n),
+			...setup.files.flatMap(answersIn),
+		])
+			if (isByJudge(each) && !said.has(`${each.from}\n${each.item}`))
+				said.set(`${each.from}\n${each.item}`, each);
+		for (const file of setup.files)
+			for (const item of file.items) {
+				const answer = said.get(`${answersNameOf(file)}\n${item.id}`);
+				const as = item.handedOutAs;
+				if (!answer || !as || answered.has(as)) continue;
+				// a pick kept as the share of the output shown first
+				const value =
+					"first" in item && item.first === "b"
+						? 1 - answer.value
+						: answer.value;
+				answered.set(as, {
+					value,
+					...(answer.why ? { why: answer.why } : {}),
+				});
+			}
+	}
+	return answered;
 }
 
 /** An experiment's own scripts: beside its file, or, by a bare name, in the bench's home. */
@@ -206,10 +219,11 @@ const setupText = (
 		"",
 	].join("\n");
 
-function drawnFor({ records }: Context, asked: Asked, n: number) {
+/** What a draw of the two is handed: their samples, the questions now, the answers the experiment's judges gave. */
+function drawAskedOf(records: Records, asked: Asked, n: number): DrawAsked {
 	const { experiment } = asked;
 	const threads = threadsOf(records, asked.samples);
-	const drawn = drawComparison({
+	return {
 		...asked,
 		experiment: experiment.n,
 		criteria: experiment.criteria,
@@ -227,13 +241,35 @@ function drawnFor({ records }: Context, asked: Asked, n: number) {
 		tooLong: tooLongOf(records, asked),
 		folder: judgesFolderOf(records.project, n),
 		scripts: scriptsOf(records, experiment.n),
+		answered: answeredHandOutsOf(records, experiment.n),
+	};
+}
+
+/**
+ * T143: of a question's judgments a draw of the two now holds, those handed out to judges again; the others take the
+ * answers of identical hand-outs. Drawn in memory: nothing is written.
+ */
+export function reaskOf(
+	{ records }: Context,
+	asked: Asked,
+	question: RubricCriterion,
+): { asked: number; of: number } {
+	const { setup } = drawComparison({
+		...drawAskedOf(records, asked, 0),
+		criteria: [question],
 	});
-	const kept = keptFiles(records, asked, drawn.setup.pairs);
-	const files = [
-		...drawn.setup.files.filter((file) => !kept.has(file.reading)),
-		...[...kept.values()].flat(),
-	];
-	for (const { path } of files) {
+	const itemsIn = (files: typeof setup.files) =>
+		files.reduce((sum, file) => sum + file.items.length, 0);
+	return {
+		asked: itemsIn(setup.files.filter((file) => !file.reused)),
+		of: itemsIn(setup.files),
+	};
+}
+
+function drawnFor({ records }: Context, asked: Asked, n: number) {
+	const { experiment } = asked;
+	const drawn = drawComparison(drawAskedOf(records, asked, n));
+	for (const { path } of drawn.setup.files) {
 		const text = drawn.texts.get(path);
 		if (text) writeJudgeFile(path, text);
 	}
@@ -245,7 +281,7 @@ function drawnFor({ records }: Context, asked: Asked, n: number) {
 			setupText(n, drawn.setup, isWholeGraph(asked)),
 		),
 	);
-	return { ...drawn, setup: { ...drawn.setup, files } };
+	return drawn;
 }
 
 /** Whether the comparison was drawn as it would be now: the same pairs, questions and references. */

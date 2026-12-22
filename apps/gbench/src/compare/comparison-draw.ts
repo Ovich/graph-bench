@@ -17,6 +17,7 @@ import { shuffled, sideByLot } from "./by-lot";
 import { type CheckMark, marksOf } from "./checks";
 import { drawnPairs } from "./drawn-pairs";
 import {
+	answersNameOf,
 	answersPathOf,
 	type CaseShown,
 	JUDGE_FILE_MOST_BYTES,
@@ -35,6 +36,15 @@ const OUTPUTS_PER_FILE = 30;
 
 /** Where an experiment's readers and checks are, and what runs them. */
 export type Scripts = ScriptPlaces & { self: readonly string[] };
+
+/**
+ * T143: what the experiment's judges already answered, by hand-out: a pairwise pick as the share of the output shown first
+ * (A), a grade or a yes (1) or no (0) as given, with its why.
+ */
+export type AnsweredHandOuts = ReadonlyMap<
+	string,
+	{ value: number; why?: string }
+>;
 
 export interface DrawAsked {
 	experiment: number;
@@ -55,6 +65,8 @@ export interface DrawAsked {
 	folder: string;
 	samples: { a: SampleRecord[]; b: SampleRecord[] };
 	scripts: Scripts;
+	/** The experiment's hand-outs already answered (T143): one handed out alike again takes that answer. */
+	answered?: AnsweredHandOuts;
 }
 
 export interface Drawn {
@@ -136,6 +148,38 @@ export const judgesFor = (
 const LOWEST_GRADE = 1;
 
 const blindId = () => `p-${randomBytes(4).toString("hex")}`;
+
+/**
+ * T143: an item's hand-out, hashed: what its judge reads of it (the question, the case, the lines shown in their order)
+ * and the round, a self-check's second grading being another judge's by design.
+ */
+export const handedOutAsOf = (
+	{ grader, name, asks, scale }: RubricCriterion,
+	caseName: string,
+	lines: readonly (readonly [string, string])[],
+	isAgain = false,
+): string =>
+	createHash("sha256")
+		.update(
+			JSON.stringify([
+				grader,
+				name,
+				asks,
+				scale ?? null,
+				isAgain,
+				caseName,
+				lines,
+			]),
+		)
+		.digest("hex")
+		.slice(0, 16);
+
+/** The file record of a reading's items whose answers are taken from identical hand-outs (T143): never written. */
+function reusedFileOf(state: DrawState, stem: string) {
+	const path = join(state.asked.folder, `${stem}-reused.txt`);
+	const answers = answersPathOf(path);
+	return { path, answers, from: answersNameOf({ answers }) };
+}
 const replyIdOf = (reading: string, of: string, text: string): string =>
 	`r-${createHash("sha256").update(`${reading}\n${of}\n${text.trim()}`).digest("hex").slice(0, 8)}`;
 
@@ -309,6 +353,48 @@ function drawPairwise(
 		},
 	);
 	const slug = slugOf(question.name);
+	const answered = state.asked.answered ?? new Map();
+	// T143: each pair as shown either way round; one answered both ways takes those answers
+	const shownBoth = judged.map((each) => {
+		const shown = (first: string, second: string) =>
+			handedOutAsOf(question, each.pair.case, [
+				...each.read,
+				["output A", first],
+				["output B", second],
+			]);
+		return {
+			...each,
+			as: { a: shown(each.a, each.b), b: shown(each.b, each.a) },
+		};
+	});
+	const isAnsweredBoth = ({ as }: (typeof shownBoth)[number]) =>
+		answered.has(as.a) && answered.has(as.b);
+	const reused = shownBoth.filter(isAnsweredBoth);
+	if (reused.length) {
+		const { path, answers, from } = reusedFileOf(state, `pairwise-${slug}`);
+		const items = reused.flatMap(({ pair, as }) =>
+			(["a", "b"] as const).map((first) => {
+				const id = blindId();
+				const { value = 0.5, why } = answered.get(as[first]) ?? {};
+				state.judgements.push({
+					from,
+					item: id,
+					reading: question.name,
+					value: first === "a" ? value : 1 - value,
+					...(why ? { why } : {}),
+				});
+				return { id, pair: pair.id, first, handedOutAs: as[first] };
+			}),
+		);
+		state.files.push({
+			grader: "pairwise",
+			path,
+			answers,
+			reading: question.name,
+			reused: true,
+			items,
+		});
+	}
 	const room =
 		JUDGE_FILE_MOST_BYTES -
 		headBytesOf(
@@ -316,7 +402,7 @@ function drawPairwise(
 			join(state.asked.folder, `pairwise-${slug}-1-1.jsonl`),
 		);
 	packedBySize(
-		judged.map((each) => [each]),
+		shownBoth.filter((each) => !isAnsweredBoth(each)).map((each) => [each]),
 		({ a, b, read }) =>
 			shownBytesOf(a) + shownBytesOf(b) + readBytesOf(read) + 40,
 		room,
@@ -333,11 +419,10 @@ function drawPairwise(
 				`pairwise-${slug}-${at + 1}-${order}.txt`,
 			);
 			const answers = answersPathOf(path);
-			const items = chunk.map(({ pair }, index) => ({
-				id: blindId(),
-				pair: pair.id,
-				first: firsts[index] ?? "a",
-			}));
+			const items = chunk.map(({ pair, as }, index) => {
+				const first = firsts[index] ?? "a";
+				return { id: blindId(), pair: pair.id, first, handedOutAs: as[first] };
+			});
 			const cases = [
 				...Map.groupBy(chunk.entries(), ([, each]) => each.pair.case),
 			].map(
@@ -403,18 +488,72 @@ function drawSingle(
 		shuffled([...Map.groupBy(held, (each) => each.of.case).values()]).map(
 			(each) => shuffled(each),
 		);
+	const answered = state.asked.answered ?? new Map();
+	const shownAs = (each: Output, isAgain: boolean) =>
+		handedOutAsOf(
+			question,
+			each.of.case,
+			[...each.read, ["output", each.text]],
+			isAgain,
+		);
+	const isReused = (each: Output, isAgain: boolean) =>
+		answered.has(shownAs(each, isAgain));
+	const kind = {
+		grader: "single" as const,
+		reading: question.name,
+		...(question.grader === "yes or no" ? { isYesOrNo: true as const } : {}),
+	};
+	// T143: an output graded alike before, in the same round, takes that grade
+	for (const isAgain of rounds) {
+		const reused = [...outputs.values()].filter((each) =>
+			isReused(each, isAgain),
+		);
+		if (!reused.length) continue;
+		const { path, answers, from } = reusedFileOf(
+			state,
+			`single-${slug}${isAgain ? "-again" : ""}`,
+		);
+		for (const each of reused) {
+			const { value = 0, why } = answered.get(shownAs(each, isAgain)) ?? {};
+			state.judgements.push({
+				from,
+				item: each.id,
+				reading: question.name,
+				value,
+				...(why ? { why } : {}),
+			});
+		}
+		state.files.push({
+			...kind,
+			path,
+			answers,
+			...(isAgain ? { again: true as const } : {}),
+			reused: true,
+			items: reused.map((each) => ({
+				id: each.id,
+				samples: each.samples,
+				handedOutAs: shownAs(each, isAgain),
+			})),
+		});
+	}
 	// a case's outputs with one judge: a harsher one is as harsh on both versions
 	const room =
 		JUDGE_FILE_MOST_BYTES -
 		headBytesOf(question, join(state.asked.folder, `single-${slug}-1.jsonl`));
 	packedBySize(
-		byLot([...outputs.values()]),
+		byLot(
+			[...outputs.values()].filter((each) =>
+				rounds.some((isAgain) => !isReused(each, isAgain)),
+			),
+		),
 		(each) => shownBytesOf(each.text) + readBytesOf(each.read),
 		room,
 		OUTPUTS_PER_FILE,
 	).forEach((drawn, at) => {
 		for (const isAgain of rounds) {
-			const chunk = isAgain ? byLot(drawn).flat() : drawn;
+			const asked = drawn.filter((each) => !isReused(each, isAgain));
+			if (!asked.length) continue;
+			const chunk = isAgain ? byLot(asked).flat() : asked;
 			const path = join(
 				state.asked.folder,
 				`single-${slug}-${at + 1}${isAgain ? "-again" : ""}.txt`,
@@ -430,15 +569,15 @@ function drawSingle(
 				}),
 			);
 			state.files.push({
-				grader: "single",
+				...kind,
 				path,
 				answers,
-				reading: question.name,
-				...(question.grader === "yes or no"
-					? { isYesOrNo: true as const }
-					: {}),
 				...(isAgain ? { again: true as const } : {}),
-				items: chunk.map(({ id, samples }) => ({ id, samples })),
+				items: chunk.map((each) => ({
+					id: each.id,
+					samples: each.samples,
+					handedOutAs: shownAs(each, isAgain),
+				})),
 			});
 			state.texts.set(path, singleFileOf(question, cases, answers));
 		}

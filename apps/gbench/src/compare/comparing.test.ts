@@ -94,7 +94,7 @@ function answerEvery(
 	says: (text: string, path: string) => string = () => "yes",
 ) {
 	for (const file of setup.files) {
-		if (existsSync(file.answers)) continue;
+		if (file.reused || existsSync(file.answers)) continue;
 		const text = readFileSync(file.path, "utf8");
 		const firstOf = new Map(
 			file.grader === "pairwise"
@@ -783,10 +783,7 @@ test("T49: an item still read partly after the last smaller hand-out is never co
 const judgmentsNotCounted = (
 	...of: Parameters<typeof Compare.notCountedNow>
 ): number =>
-	Compare.notCountedNow(...of).reduce(
-		(sum, { judgments }) => sum + judgments,
-		0,
-	);
+	Compare.notCountedNow(...of).reduce((sum, { asked }) => sum + asked, 0);
 
 test("T49 item 5: a comparison judged before whole reads is drawn again on its samples, no earlier judging of them; its answers kept", () => {
 	const bench = benchWith([pairwise]);
@@ -849,4 +846,121 @@ test("T55: judgments drawn through another reading than now are not counted: dra
 	).toContain(
 		`# compare-${again.n}: original against v2, tuning cases, 6 pairs\n\n- tone (pairwise, nodes draft): read through the reader own`,
 	);
+});
+
+/** T143: the judgments a draw now hands out again, of all it holds, by question. */
+const reaskedNow = (...of: Parameters<typeof Compare.notCountedNow>) =>
+	Compare.notCountedNow(...of).map(({ now, asked, of: all }) => ({
+		question: now.name,
+		asked,
+		of: all,
+	}));
+
+/** The items a comparison's judges still have to answer. */
+const leftToAnswer = (
+	bench: ReturnType<typeof benchWith>,
+	drawn: ComparisonRecord,
+) =>
+	Compare.waitingFiles(bench.records, drawn).reduce(
+		(sum, { left }) => sum + left,
+		0,
+	);
+
+/** A reader of the project's own, by a bare name, in the records folder. */
+function ownReader(bench: ReturnType<typeof benchWith>, body: string) {
+	const folder = join(bench.records.project.recordsFolder, "readers");
+	mkdirSync(folder, { recursive: true });
+	writeFileSync(
+		join(folder, "own.mjs"),
+		`export default ({ nodes: [{ output }] }) => ${body};`,
+	);
+}
+
+/** Changes the outputs of v2 on c1 and c2 alone. */
+const TWO_CHANGED =
+	'output === "warm reply c1" || output === "warm reply c2" ? "changed " + output : output';
+
+test("T143: a reader change that alters 2 outputs of 12 re-asks those 2 alone; the others keep their answers", () => {
+	const bench = benchWith([{ ...single, reader: "own", program: "one" }]);
+	withEveryCase(bench);
+	ownReader(bench, "output");
+	const first = bench.draw();
+	answerEvery(first, picksV2, (shown) => (shown.startsWith("warm") ? 5 : 3));
+	const [judged] = bench.verdicts(first);
+	expect(judged?.standing).toBe("better");
+	ownReader(bench, TWO_CHANGED);
+	const changed = { criteria: [{ ...single, reader: "own", program: "two" }] };
+	const of = { a: "original", b: "v2" };
+	expect(reaskedNow(bench, { ...bench.experiment, ...changed }, of)).toEqual([
+		{ question: "facts", asked: 2, of: 12 },
+	]);
+	const again = bench.draw("original", "v2", changed);
+	expect(again.n).toBe(first.n + 1);
+	expect(leftToAnswer(bench, again)).toBe(2);
+	answerEvery(again, picksV2, (shown) => (shown.includes("warm") ? 5 : 3));
+	// the grades kept are those given: the same per case
+	expect(bench.verdicts(again)[0]).toMatchObject({
+		answered: { count: 12, of: 12 },
+		deltas: judged?.deltas,
+	});
+	expect(leftToAnswer(bench, again)).toBe(0);
+});
+
+test("T143: a pairwise question re-asks the pairs whose outputs changed, in both orders, and keeps the rest", () => {
+	const bench = benchWith([{ ...pairwise, reader: "own", program: "one" }]);
+	withEveryCase(bench);
+	ownReader(bench, "output");
+	const first = bench.draw();
+	answerEvery(first, picksV2);
+	const [judged] = bench.verdicts(first);
+	expect(judged?.standing).toBe("better");
+	ownReader(bench, TWO_CHANGED);
+	const changed = {
+		criteria: [{ ...pairwise, reader: "own", program: "two" }],
+	};
+	expect(
+		reaskedNow(
+			bench,
+			{ ...bench.experiment, ...changed },
+			{
+				a: "original",
+				b: "v2",
+			},
+		),
+	).toEqual([{ question: "tone", asked: 4, of: 12 }]);
+	const again = bench.draw("original", "v2", changed);
+	expect(leftToAnswer(bench, again)).toBe(4);
+	answerEvery(again, picksV2);
+	// each kept pick read on the version it picked, whichever way round it was shown
+	expect(bench.verdicts(again)[0]).toMatchObject({
+		answered: { count: 12, of: 12 },
+		deltas: judged?.deltas,
+		winRate: { value: 1 },
+	});
+});
+
+test("T143: identical hand-outs of another experiment are not shared; a reworded question re-asks all its outputs", () => {
+	const bench = benchWith([single]);
+	withEveryCase(bench);
+	const first = bench.draw();
+	answerEvery(first);
+	bench.verdicts(first);
+	const other = bench.draw("original", "v2", { n: 2 });
+	expect(other.setup.experiment).toBe(2);
+	expect(leftToAnswer(bench, other)).toBe(12);
+	const reworded = {
+		criteria: [{ ...single, asks: "Is every figure backed?" }],
+		rubric: 2,
+	};
+	expect(
+		reaskedNow(
+			bench,
+			{ ...bench.experiment, ...reworded },
+			{
+				a: "original",
+				b: "v2",
+			},
+		),
+	).toEqual([{ question: "facts", asked: 12, of: 12 }]);
+	expect(leftToAnswer(bench, bench.draw("original", "v2", reworded))).toBe(12);
 });

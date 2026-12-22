@@ -23,7 +23,7 @@ test("m2: after a reader changed, the dry run, start and the progress count the 
 	);
 	reader('"says: " + (output.reply ?? output)');
 	const dry = Number(
-		/reader changed: (\d+) judgments asked again/.exec(
+		/reader changed: re-asking (\d+) of/.exec(
 			(await shop.start({ "dry-run": true })).text,
 		)?.[1],
 	);
@@ -37,7 +37,7 @@ test("m2: after a reader changed, the dry run, start and the progress count the 
 	const progress = Overview.of(shop.records).experiments[0]?.stage?.of;
 	await shop.judged(line);
 	const asked = Number(
-		/reader changed: (\d+) judgments asked again on the kept replays/.exec(
+		/reader changed: re-asking (\d+) of \d+ judgments on the kept replays/.exec(
 			shop.context.notes.join("\n"),
 		)?.[1],
 	);
@@ -68,7 +68,7 @@ test("V5-5: three versions, one set aside: the dry run asks again what start ask
 	});
 	reader('"says: " + (output.reply ?? output)');
 	const said =
-		/reader changed: (\d+) judgments asked again on the kept replays, 0 replays/;
+		/reader changed: re-asking (\d+) of \d+ judgments on the kept replays(?: \(the rest unchanged\))?, 0 replays/;
 	const dry = (await shop.start({ "dry-run": true })).text;
 	shop.context.notes = [];
 	const line = shop.start();
@@ -87,4 +87,45 @@ test("V5-5: three versions, one set aside: the dry run asks again what start ask
 		dry: asked,
 		progress: asked,
 	});
+}, 60_000);
+
+test("T143: a reader change that alters one version's outputs alone re-asks those: dry run, start and progress say one N of M", async () => {
+	const shop = shopWith();
+	mkdirSync(join(shop.folder, "readers"), { recursive: true });
+	const reader = (body: string) =>
+		writeFileSync(
+			join(shop.folder, "readers", "own.mjs"),
+			`export default ({ nodes: [{ output }] }) => ${body};`,
+		);
+	reader("output.reply ?? output");
+	shop.write(`${FILE}  read: ./readers/own.mjs\n`);
+	await shop.judged(shop.start());
+	await shop.judged(
+		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
+	);
+	// the original's outputs read as before: the original against itself is not asked again
+	reader(
+		'(output.reply ?? output).startsWith("Monday") ? "says: " + output.reply : (output.reply ?? output)',
+	);
+	const said =
+		/reader changed: re-asking (\d+) of (\d+) judgments on the kept replays \(the rest unchanged\), 0 replays/;
+	const dry = said.exec((await shop.start({ "dry-run": true })).text);
+	shop.context.notes = [];
+	const line = shop.start();
+	for (let i = 0; i < 300; i++) {
+		await Bun.sleep(20);
+		const running = shop.records.experiments.running();
+		if (running && Compare.filesToJudge(shop.records, running.n).length) break;
+	}
+	const progress = Overview.of(shop.records).experiments[0]?.stage?.of;
+	await shop.judged(line);
+	const started = said.exec(shop.context.notes.join("\n"));
+	delete shop.context.notes;
+	const [asked, of] = [Number(dry?.[1]), Number(dry?.[2])];
+	expect(asked).toBeGreaterThan(0);
+	expect(asked).toBeLessThan(of);
+	expect({
+		started: [Number(started?.[1]), Number(started?.[2])],
+		progress,
+	}).toEqual({ started: [asked, of], progress: asked });
 }, 60_000);

@@ -54,9 +54,12 @@ export function reaskedLines(
 	asked: readonly Compared[],
 	lacking = 0,
 ): string[] {
-	const byWhat = new Map<string, { judgments: number; names: Set<string> }>();
+	const byWhat = new Map<
+		string,
+		{ asked: number; of: number; names: Set<string> }
+	>();
 	for (const each of asked)
-		for (const { was, now, judgments } of Compare.notCountedNow(
+		for (const { was, now, ...count } of Compare.notCountedNow(
 			{ records },
 			experiment,
 			each,
@@ -64,14 +67,15 @@ export function reaskedLines(
 			const what = Bun.deepEquals(JSON.parse(JSON.stringify(now)), was)
 				? "judged before whole reads"
 				: whatChanged(was, now);
-			const told = byWhat.get(what) ?? { judgments: 0, names: new Set() };
-			told.judgments += judgments;
+			const told = byWhat.get(what) ?? { asked: 0, of: 0, names: new Set() };
+			told.asked += count.asked;
+			told.of += count.of;
 			told.names.add(now.name);
 			byWhat.set(what, told);
 		}
 	return [...byWhat].map(
-		([what, { judgments, names }]) =>
-			`${what}: ${plural(judgments, "judgment")} asked again on the kept replays, ${plural(lacking, "replay")} (${[...names].join(", ")})`,
+		([what, { asked: again, of, names }]) =>
+			`${what}: re-asking ${again} of ${plural(of, "judgment")} on the kept replays${again < of ? " (the rest unchanged)" : ""}, ${plural(lacking, "replay")} (${[...names].join(", ")})`,
 	);
 }
 

@@ -207,15 +207,18 @@ export function comparisonState(
 		at,
 		pairs: setup.pairs.length,
 		...countsOf(setup),
-		files: setup.files.map((file) => ({
-			path: file.path,
-			answers: file.answers,
-			reading: file.reading,
-			items: file.items.length,
-			answered: file.items.filter((item) =>
-				answered.has(`${answersNameOf(file)}\n${item.id}`),
-			).length,
-		})),
+		// T143: the items answered by identical hand-outs at the draw are no judge's work: never counted as files to judge
+		files: setup.files
+			.filter((file) => !file.reused)
+			.map((file) => ({
+				path: file.path,
+				answers: file.answers,
+				reading: file.reading,
+				items: file.items.length,
+				answered: file.items.filter((item) =>
+					answered.has(`${answersNameOf(file)}\n${item.id}`),
+				).length,
+			})),
 		verdicts: spreadOf(records, setup, verdictsOf(setup, judgements)),
 		confidence,
 		...(setup.judging ? { judging: setup.judging } : {}),

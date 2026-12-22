@@ -17,6 +17,7 @@ import {
 	askedOf,
 	comparisonFor,
 	newestOf,
+	reaskOf,
 	scriptsOf,
 	standingOf,
 } from "./comparison-for";
@@ -85,14 +86,21 @@ export const Compare = {
 	/**
 	 * T49, T55: the judges' answers of the comparison of the two that drawing it now does not count, asked again: all of one
 	 * drawn before whole reads, else those on a question asked or read otherwise now (another reader, the default reading).
-	 * By question asked now, with the question as it was asked then; one asked no more is not asked again (V5-5).
+	 * By question asked now, with the question as it was asked then; one asked no more is not asked again (V5-5). `asked`:
+	 * those a draw now hands out again, `of` all it holds; the others take identical hand-outs' answers (T143).
 	 */
 	notCountedNow: (
 		context: { records: Records },
 		experiment: Parameters<typeof askedOf>[1],
 		of: Parameters<typeof askedOf>[2],
-	): { was: RubricCriterion; now: RubricCriterion; judgments: number }[] => {
-		const newest = newestOf(context.records, askedOf(context, experiment, of));
+	): {
+		was: RubricCriterion;
+		now: RubricCriterion;
+		asked: number;
+		of: number;
+	}[] => {
+		const asked = askedOf(context, experiment, of);
+		const newest = newestOf(context.records, asked);
 		if (!newest) return [];
 		const { criteria, wholeReads } = newest.setup;
 		const judgments = context.records.comparisons
@@ -107,7 +115,7 @@ export const Compare = {
 			const count = asNow
 				? 0
 				: judgments.filter(({ reading }) => reading === was.name).length;
-			return count ? [{ was, now, judgments: count }] : [];
+			return count ? [{ was, now, ...reaskOf(context, asked, now) }] : [];
 		});
 	},
 	/** The comparison of the two that stands, on the samples there are: no judge is asked of it again. */
