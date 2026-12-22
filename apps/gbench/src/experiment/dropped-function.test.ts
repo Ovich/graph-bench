@@ -1,6 +1,6 @@
 // T137: replays that fail early on a function the capture dropped say so, the error tied to the dropped path.
 import { expect, test } from "bun:test";
-import { droppedFunctionWords } from "./replays";
+import { callablePathsOf, droppedFunctionWords } from "./replays";
 
 test("T137: 'frame.endWith is not a function' is tied to the dropped input.handed.frame.endWith, with the fix", () => {
 	expect(
@@ -17,4 +17,26 @@ test("T137: 'frame.endWith is not a function' is tied to the dropped input.hande
 		]),
 	).toBeUndefined();
 	expect(droppedFunctionWords("RangeError: too deep", [])).toBeUndefined();
+});
+
+test("T137 follow-up: a record from before the kinds were kept ties too: any dropped path the error names", () => {
+	expect(
+		callablePathsOf({ dropped: ["input.handed.frame.endWith", "input.at"] }),
+	).toEqual(["input.handed.frame.endWith", "input.at"]);
+	// with the kinds kept, only the functions
+	expect(
+		callablePathsOf({
+			dropped: ["input.handed.frame.endWith", "input.at"],
+			droppedKinds: {
+				"input.handed.frame.endWith": "function",
+				"input.at": "class instance",
+			},
+		}),
+	).toEqual(["input.handed.frame.endWith"]);
+	expect(
+		droppedFunctionWords(
+			"TypeError: frame.endWith is not a function",
+			callablePathsOf({ dropped: ["input.handed.frame.endWith"] }),
+		),
+	).toContain("the replays call input.handed.frame.endWith");
 });

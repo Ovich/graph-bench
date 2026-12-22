@@ -594,17 +594,31 @@ export function droppedFunctionWords(
 		: undefined;
 }
 
-/** The paths of the functions the capture dropped from these cases' inputs (T137). */
+/** The dropped paths a replay may have called: the functions, where the kinds were kept; every dropped path of a record
+ * from before them (T137 follow-up: the client's records). */
+export const callablePathsOf = ({
+	dropped = [],
+	droppedKinds,
+}: {
+	dropped?: readonly string[];
+	droppedKinds?: Record<string, string>;
+}): string[] =>
+	droppedKinds
+		? Object.entries(droppedKinds)
+				.filter(([, kind]) => kind === "function")
+				.map(([path]) => path)
+		: [...dropped];
+
+/** The dropped paths these cases' replays may have called (T137). */
 const droppedFunctionsOf = (
 	records: Records,
 	cases: readonly CaseRecord[],
 ): string[] => [
 	...new Set(
-		cases.flatMap(({ taskId }) =>
-			Object.entries(records.entries.get(taskId)?.droppedKinds ?? {})
-				.filter(([, kind]) => kind === "function")
-				.map(([path]) => path),
-		),
+		cases.flatMap(({ taskId }) => {
+			const entry = records.entries.get(taskId);
+			return entry ? callablePathsOf(entry) : [];
+		}),
 	),
 ];
 
