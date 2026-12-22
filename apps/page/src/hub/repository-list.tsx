@@ -19,6 +19,10 @@ export const isOpenable = ({ folderGone, newer }: ProjectEntry) =>
 export const isAtWork = (entry: ProjectEntry) =>
 	entry.state === "running" && isOpenable(entry);
 
+/** What a project's link says: it leaves the index for the project's own bench, on its own port (T127 round 2). */
+const OPENS_WORDS =
+	"opens the project's own bench, on its own port (started first when it is stopped)";
+
 /** Opening it starts its bench when it is stopped. */
 const openPathOf = ({ key }: ProjectEntry) =>
 	`/open/${encodeURIComponent(key)}`;
@@ -134,12 +138,14 @@ export function RepositoryList(props: {
 									className={running.length ? "dot" : "dot off"}
 									title={
 										running.length
-											? `running: ${running.map((each) => placeOf(each, row.repository)).join(", ")}`
+											? `running: ${running.map((each) => placeOf(each, row.repository) || "main").join(", ")}`
 											: "no bench running; opening it starts one"
 									}
 								/>
 								{opens ? (
-									<a href={openPathOf(opens)}>{row.name}</a>
+									<a href={openPathOf(opens)} title={OPENS_WORDS}>
+										{row.name}
+									</a>
 								) : (
 									<span>{row.name}</span>
 								)}
@@ -175,7 +181,11 @@ export function RepositoryList(props: {
 											title={stateWords(entry)}
 										/>
 										{isOpenable(entry) ? (
-											<a href={openPathOf(entry)} className="mono">
+											<a
+												href={openPathOf(entry)}
+												className="mono"
+												title={OPENS_WORDS}
+											>
 												{placeOf(entry, row.repository) || "main"}
 											</a>
 										) : (

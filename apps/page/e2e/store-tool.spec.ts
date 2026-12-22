@@ -496,7 +496,7 @@ test("the pair page's store: one diff under the outputs, the version against the
 				);
 				// T50: one diff, the version against the original, its values whole
 				await expect(store).toContainText(
-					"v1 against original · 2 items changed",
+					"v1 against original · 2 items end apart",
 				);
 				await expect(page.getByTestId("pair-store-row")).toHaveCount(2);
 				await expect(page.getByTestId("pair-store-same")).toHaveAttribute(

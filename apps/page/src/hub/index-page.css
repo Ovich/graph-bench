@@ -84,10 +84,13 @@ body:has(.hubidx) {
 	font: inherit;
 	cursor: pointer;
 }
+/* a long place wraps inside its column, the state after it: nothing runs over the budget or the size (V2-33) */
 .hubname {
-	display: inline-flex;
-	gap: 9px;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px 9px;
 	align-items: center;
+	min-width: 0;
 }
 .hubname a {
 	color: inherit;
@@ -102,8 +105,10 @@ body:has(.hubidx) {
 	border-radius: var(--r);
 }
 .hubwithin {
+	min-width: 0;
 	font-weight: 400;
 	color: var(--faint);
+	overflow-wrap: anywhere;
 }
 .hubclean {
 	display: flex;

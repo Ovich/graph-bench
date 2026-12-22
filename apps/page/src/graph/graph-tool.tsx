@@ -24,6 +24,7 @@ import {
 	type GraphPicture,
 	pictureOf,
 	playbackMomentsOf,
+	ranNodesOf,
 	runAtMoment,
 	runResumeLineOf,
 	type ServedGraph,
@@ -196,6 +197,7 @@ export function GraphTool(props: {
 				<GraphFacts
 					run={shownRun}
 					busy={busy}
+					nodeCalls={nodeCalls}
 					laid={laid?.layout}
 					failedCalls={failedCalls}
 					onOpen={open}
@@ -630,14 +632,16 @@ function NodeSecondLine(props: {
 function GraphFacts(props: {
 	run?: RunDetail;
 	busy: Map<string, NodeBusy>;
+	nodeCalls: ReadonlyMap<string, unknown>;
 	laid?: GraphLayout;
 	failedCalls: CallRow[];
 	onOpen: (opened: GraphOpened) => void;
 }) {
 	const { run, busy, failedCalls } = props;
-	const nodes = props.laid && countedNodesOf(props.laid.nodes, busy);
+	const ranIds = ranNodesOf(busy, props.nodeCalls);
+	const nodes = props.laid && countedNodesOf(props.laid.nodes, ranIds);
 	const drawn = nodes?.length;
-	const ran = nodes?.filter((node) => busy.has(node.id)).length;
+	const ran = nodes?.filter((node) => ranIds.has(node.id)).length;
 	if (!run)
 		return (
 			<Fact lead value={drawn ?? "…"} label={drawn === 1 ? "node" : "nodes"} />

@@ -35,5 +35,16 @@ test("a graph's name in the menu wraps whole, never cut", async () => {
 			part,
 			false,
 		]);
-	expect(ruleOf(sheet, ".rail .g .gname")).toContain("overflow-wrap: anywhere");
+	// a name breaks at its underscores' <wbr>, inside a word only where one word alone is wider than the rail
+	expect(ruleOf(sheet, ".rail .g .gname")).toContain(
+		"overflow-wrap: break-word",
+	);
+});
+
+test("round 2 (V2-12): a version row's stage words across its columns wrap, and a mark is never cut", async () => {
+	const sheet = await css("../lib/data-grid/data-grid.css");
+	const across = ruleOf(sheet, ".dg-row > .dg-across");
+	expect(across).toContain("white-space: normal");
+	expect(across).toContain("overflow: visible");
+	expect(ruleOf(sheet, ".dg-row > .dg-mark")).toContain("overflow: visible");
 });

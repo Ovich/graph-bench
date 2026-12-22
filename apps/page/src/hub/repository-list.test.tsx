@@ -76,3 +76,41 @@ test("one row per repository, at work first; its own header, never the experimen
 	expect(html.match(/data-testid="repository-row"/g)).toHaveLength(2);
 	expect(html).toContain('title="running: .claude\\worktrees\\draft-fixtures"');
 });
+
+test("T127 round 2: a running repository's dot names what runs, the main checkout as main, never an empty 'running: '", () => {
+	const html = renderToStaticMarkup(
+		<RepositoryList
+			rows={repositoriesOf([
+				entry({ key: "m", folder: "C:\\JOBAPP", state: "running" }),
+			])}
+			experiments={{}}
+			actionsOf={() => null}
+		/>,
+	);
+	expect(html).toContain('title="running: main"');
+	expect(html).not.toMatch(/title="running: ?"/);
+});
+
+test("T127 round 2: a project's link says it opens the project's own bench, on its own port, not the index's", () => {
+	const html = renderToStaticMarkup(
+		<RepositoryList
+			rows={repositoriesOf([entry({ key: "m", folder: "C:\\JOBAPP" })])}
+			experiments={{}}
+			actionsOf={() => null}
+		/>,
+	);
+	expect(html).toMatch(/<a href="\/open\/m" title="[^"]*its own port[^"]*">/);
+});
+
+test("T127 round 2 (V2-33): a project's name, place and state wrap inside their column, never over the next one", async () => {
+	const sheet = await Bun.file(
+		new URL("./index-page.css", import.meta.url),
+	).text();
+	const rule = (selector: string) =>
+		new RegExp(
+			`\\n${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\{([^}]*)\\}`,
+		).exec(sheet)?.[1] ?? "";
+	expect(rule(".hubname")).toContain("flex-wrap: wrap");
+	expect(rule(".hubname")).toContain("min-width: 0");
+	expect(rule(".hubwithin")).toContain("overflow-wrap: anywhere");
+});

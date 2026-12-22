@@ -9,6 +9,7 @@ import {
 	type InstanceState,
 	isAppServer,
 } from "@graph-bench/contracts";
+import { Fragment } from "react";
 import { isLabPlace, type PageAddress } from "../attention";
 import { SpendingCapLine } from "../cost";
 import { countOf } from "../lib/amount-words";
@@ -477,13 +478,11 @@ function Graphs(props: {
 		graph.runCount !== 0 ||
 		graph.graph_id === rail.shownGraph;
 	const never = graphs.filter((graph) => !ranOrShown(graph));
-	const shared = sharedEndsOf(graphs.map((graph) => graph.name));
 	const row = (graph: GraphState) => (
 		<GraphRow
 			key={graph.graph_id}
 			graph={graph}
 			rail={rail}
-			shared={shared}
 			title={titleOf?.(graph.graph_id)}
 		/>
 	);
@@ -500,67 +499,22 @@ function Graphs(props: {
 	);
 }
 
-/** How many of a long name's last characters stay in sight when it shares no start and end with its neighbours (V2-2). */
-const NAME_END = 8;
-
-/** Where a name's words part: a cut between two never splits one. */
-const WORD_EDGE = /[_\-.]/;
-
-/** What the names of one list start and end with alike, cut at a word's edge: the part between tells them apart (V2-12). */
-function sharedEndsOf(names: string[]): { start: number; end: number } {
-	if (names.length < 2) return { start: 0, end: 0 };
-	const [first = "", ...rest] = names;
-	let start = 0;
-	while (
-		start < first.length &&
-		rest.every((name) => name[start] === first[start])
-	)
-		start++;
-	let end = 0;
-	while (
-		end < first.length - start &&
-		rest.every(
-			(name) =>
-				end < name.length - start && name.at(-1 - end) === first.at(-1 - end),
-		)
-	)
-		end++;
-	// back to the nearest word edge, the edge itself kept with the shared part
-	while (start > 0 && !WORD_EDGE.test(first[start - 1] ?? "")) start--;
-	while (end > 0 && !WORD_EDGE.test(first.at(-end) ?? "")) end--;
-	return { start, end };
-}
-
-/** A long name in three: its shared start, cut first; the part that tells it from its neighbours, always whole; its end. */
-function namePartsOf(name: string, shared: { start: number; end: number }) {
-	const differs = name.slice(shared.start, name.length - shared.end);
-	return differs && shared.start + shared.end > 0
-		? {
-				head: name.slice(0, shared.start),
-				keep: differs,
-				tail: name.slice(name.length - shared.end),
-			}
-		: { head: name.slice(0, -NAME_END), keep: name.slice(-NAME_END), tail: "" };
-}
-
-/** A graph's name, cut where its neighbours' are alike when it must be; whole in its title. */
-function GraphName(props: {
-	name: string;
-	shared: { start: number; end: number };
-}) {
-	const { name } = props;
-	if (name.length <= 2 * NAME_END)
-		return (
-			<span className="gname" title={name}>
-				{name}
-			</span>
-		);
-	const { head, keep, tail } = namePartsOf(name, props.shared);
+/** A graph's name, whole: a long one breaks only after an underscore, never inside a word (T127 round 2, V2-12). */
+function GraphName(props: { name: string }) {
+	const words = props.name.split("_");
 	return (
-		<span className="gname cut" title={name}>
-			{head && <span className="ghead">{head}</span>}
-			<span className="gkeep">{keep}</span>
-			{tail && <span className="gtail">{tail}</span>}
+		<span className="gname" title={props.name}>
+			{words.map((word, at) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: a name's words are fixed in order
+				<Fragment key={at}>
+					{at > 0 && (
+						<>
+							_<wbr />
+						</>
+					)}
+					{word}
+				</Fragment>
+			))}
 		</span>
 	);
 }
@@ -568,7 +522,6 @@ function GraphName(props: {
 function GraphRow(props: {
 	graph: GraphState;
 	rail: RailProps;
-	shared: { start: number; end: number };
 	title?: string;
 }) {
 	const { graph, rail } = props;
@@ -594,7 +547,7 @@ function GraphRow(props: {
 				data-testid={mark ? `mark-${graph.graph_id}` : undefined}
 				title={mark}
 			/>
-			<GraphName name={graph.name} shared={props.shared} />
+			<GraphName name={graph.name} />
 			{agentHere && (
 				<Pulse beat={rail.beat} off={rail.disconnected} title={AGENT_HERE} />
 			)}

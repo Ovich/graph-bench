@@ -140,6 +140,12 @@ function runOnlyNodes(
  * The nodes a run's count is made of: each leaf, and a subgraph's box where it holds no node drawn, or where the box
  * itself ran and nothing inside it was recorded (an outside run keeps its root nodes only), so it is counted as the CLI counts it.
  */
+/** The nodes that ran: those with a task recorded, and those that made a call, an app run's having no task (T127). */
+export const ranNodesOf = (
+	busy: ReadonlyMap<string, unknown>,
+	nodeCalls: ReadonlyMap<string, unknown>,
+): Set<string> => new Set([...busy.keys(), ...nodeCalls.keys()]);
+
 export function countedNodesOf<
 	N extends {
 		id: string;

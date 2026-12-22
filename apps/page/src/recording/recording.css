@@ -131,9 +131,9 @@
 }
 .recruns.here .rrr {
 	display: grid;
-	grid-template-columns: 12px minmax(70px, 0.9fr) 62px 80px 52px 38px 66px 66px minmax(
+	grid-template-columns: 12px minmax(70px, 0.9fr) 62px minmax(80px, 1.6fr) 52px 38px 66px 66px minmax(
 			0,
-			1.5fr
+			1fr
 		) 74px;
 	gap: 10px;
 	margin: 0;

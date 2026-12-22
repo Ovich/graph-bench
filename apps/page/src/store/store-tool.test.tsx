@@ -116,7 +116,7 @@ const pairOf = (b?: StoreView) =>
 
 test("T50: the pair's store is one diff, the version against the original, at paths from the item's key; what both left alike and what neither changed folded, counted", () => {
 	const markup = pairOf(PAIR_VERSION);
-	expect(markup).toContain("v4 against original · 2 items changed");
+	expect(markup).toContain("v4 against original · 2 items end apart");
 	expect(count(markup, 'data-testid="pair-store-row"')).toBe(2);
 	// tier: gold on the original, silver on the version, at its own path
 	expect(markup).toMatch(
@@ -170,4 +170,11 @@ test("T112: the searches outside the seed said in the CLI's words, their ops mar
 	// the miss count is the misses alone
 	expect(count(markup, 'class="remark warn"')).toBe(1);
 	expect(toolOf(RUN_STORE)).not.toContain("searched outside the seed");
+});
+
+test("T127 round 2: the pair's count says what it counts, items that end apart in the two versions, never the CLI's changes of one run", () => {
+	expect(pairOf(PAIR_VERSION)).toContain(
+		"v4 against original · 2 items end apart",
+	);
+	expect(pairOf()).toMatch(/· \d+ items? changed from the seed/);
 });

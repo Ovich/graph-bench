@@ -129,11 +129,18 @@ export function StoreDiff(props: {
 		<section className="sd" data-testid="pair-store" data-component="StoreDiff">
 			<h4>
 				Store{" "}
-				<span className="xp-faint">
+				{/* what it counts, said: items that end apart in the two, never one run's changes as the CLI's `changes (n)` (T127) */}
+				<span
+					className="xp-faint"
+					title={
+						b
+							? `the items whose value at the end differs between ${labels[0]} and ${labels[1]}; each run's own changes are in its Store tool`
+							: `the items ${labels[0]} changed from its seed`
+					}
+				>
 					{b
-						? `${labels[1]} against ${labels[0]}`
-						: `${labels[0]} against the seed · ${labels[1]} not replayed yet`}{" "}
-					· {countOf(changed.length, "item")} changed
+						? `${labels[1]} against ${labels[0]} · ${countOf(changed.length, "item")} end apart`
+						: `${labels[0]} against the seed · ${labels[1]} not replayed yet · ${countOf(changed.length, "item")} changed from the seed`}
 				</span>
 			</h4>
 			<div className="sd-body">

@@ -9,7 +9,12 @@ import type {
 } from "@graph-bench/contracts";
 import { useCallback, useEffect, useState } from "react";
 import { IndexHead } from "./index-head";
-import { projectWords, purgeWords, sizeWords } from "./index-words";
+import {
+	listedAgeWords,
+	projectWords,
+	purgeWords,
+	sizeWords,
+} from "./index-words";
 import { type Confirming, PurgeConfirm } from "./purge-confirm";
 import { PurgeControl } from "./purge-control";
 import {
@@ -41,6 +46,7 @@ function goneNote(): string | null {
 
 export function IndexPage() {
 	const [listing, setListing] = useState<ProjectsAnswer | null>(null);
+	const [readAt, setReadAt] = useState(0);
 	const [experiments, setExperiments] = useState<ProjectsExperiments>({});
 	const [failed, setFailed] = useState<string | null>(null);
 	const [results, setResults] = useState<Record<string, string>>({});
@@ -56,6 +62,7 @@ export function IndexPage() {
 				),
 			);
 			setListing(projects as ProjectsAnswer);
+			setReadAt(Date.now());
 			setExperiments(held as ProjectsExperiments);
 			setFailed(null);
 		} catch (error) {
@@ -173,6 +180,9 @@ export function IndexPage() {
 							<b>{gone}</b> whose folder is gone
 						</span>
 					)}
+					<span className="f" title={listedAgeWords(readAt).title}>
+						{listedAgeWords(readAt).words}
+					</span>
 				</p>
 			)}
 			{!listing && !failed && (

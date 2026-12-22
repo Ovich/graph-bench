@@ -45,10 +45,17 @@
 	padding: 0 8px;
 	text-align: right;
 }
-/* a mark is narrow: its head has the room */
+/* a mark is narrow: its head has the room; one glyph, never cut (T127 round 2, V2-12) */
 .dg-row > .dg-mark {
 	padding: 0 5px;
+	overflow: visible;
 	text-align: center;
+}
+/* what stands across a row's columns (a version's stage) says all of it, on a second line where it must (V2-12) */
+.dg-row > .dg-across {
+	padding-block: 4px;
+	overflow: visible;
+	white-space: normal;
 }
 .dg-key {
 	font-weight: 500;

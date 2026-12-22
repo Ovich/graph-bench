@@ -339,11 +339,11 @@ span.rail-flag.waiting {
 	background: var(--sel);
 	color: var(--ink);
 }
-/* a name is never cut: a long one goes on over a second line, whole (T127, V2-12) */
+/* a name is never cut: a long one goes on over a second line, whole, broken after an underscore only (T127, V2-12) */
 .rail .g .gname {
 	flex: 1;
 	min-width: 0;
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
 }
 .rail button.g.dim .gname,
 .rail .g .gstate {

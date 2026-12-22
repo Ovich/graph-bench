@@ -74,3 +74,16 @@ export function purgeWords(answer: PurgeOlderAnswer): string {
 		...failed,
 	].join(" · ");
 }
+
+/** How old the listing shown is (T127 round 2): when the page read it, and in its title how far a size may lag. */
+export function listedAgeWords(readAt: number): {
+	words: string;
+	title: string;
+} {
+	const time = new Date(readAt).toLocaleTimeString("en-GB", { hour12: false });
+	return {
+		words: `read ${time}`,
+		title:
+			"the index reads the projects every 15 s; a size on disk is measured at most 30 s before",
+	};
+}
