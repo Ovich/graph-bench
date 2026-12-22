@@ -1346,12 +1346,13 @@ export const Records = {
 		key: string,
 		options: RecordsOptions,
 		carrySpend: (from: Records, into: Records) => void,
+		retireCaptureFolder: (folder: string) => void,
 	) =>
 		gatherCheckouts(
 			key,
 			benchHomeOf(options.home),
 			(folder) => open(folder, options),
-			carrySpend,
+			{ carrySpend, retireCaptureFolder },
 			options.clock(),
 		),
 	/** T56: what the last gather did, said by the first brief, doctor or page to read it; undefined after. */

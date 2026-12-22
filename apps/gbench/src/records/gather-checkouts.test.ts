@@ -14,6 +14,7 @@ import { setCap } from "../cost/spending-cap";
 import { folderHash } from "../lib/folder-hash";
 import { git, scratchRepository } from "../lib/git-fixture";
 import { localTimeText } from "../lib/local-time";
+import { Recording } from "../recording";
 import { Records, SPENT_ON_DROPPED_KEY } from ".";
 
 const clock = () => new Date("2026-12-01T00:00:00Z");
@@ -28,7 +29,12 @@ function scratchHome(scratch: string) {
 		benchHome,
 		homeOf,
 		gather: (key: string) =>
-			Records.gatherCheckouts(key, { home, clock }, carrySpend),
+			Records.gatherCheckouts(
+				key,
+				{ home, clock },
+				carrySpend,
+				Recording.retireCaptureFolder,
+			),
 		open: (folder: string) => Records.open(folder, { home, clock }),
 		/**
 		 * A project as an earlier build left it: named by its own folder, its instance recorded (`pid` a bench still
@@ -62,7 +68,10 @@ function scratchHome(scratch: string) {
 				folder: join(homeOf(folder), "labs", "lab"),
 			});
 			records.close();
+			// the switch and hook.json its build left in its own capture folder
 			mkdirSync(join(homeOf(folder), "capture"), { recursive: true });
+			for (const file of ["recording", "hook.json"])
+				writeFileSync(join(homeOf(folder), "capture", file), "{}");
 			writeFileSync(
 				join(benchHome, "instances", `${folderHash(folder)}.json`),
 				JSON.stringify({ folder, port: 1, secret: "s", pid }),
@@ -147,9 +156,9 @@ test("the client's home: its repository's projects gathered by git's common dir,
 		`records of 4 checkouts gathered into this project on ${localTimeText(clock().toISOString())}: draft-fixtures kept, two, graph, ${basename(main)} dropped (their spend counted on it); copies in ${join(homeOf(main), "checkout-copies")}`,
 	);
 	expect(Records.takeGatheredLine(homeOf(main))).toBeUndefined();
-	// the checkouts' capture folders stay; their records and instance records go
+	// the checkouts' capture folders stay, retired (no switch, no hook.json); their records and instance records go
 	for (const folder of [drafts, two, graph]) {
-		expect(existsSync(join(homeOf(folder), "capture"))).toBe(true);
+		expect(readdirSync(join(homeOf(folder), "capture"))).toEqual([]);
 		expect(existsSync(join(homeOf(folder), "records.sqlite"))).toBe(false);
 		expect(
 			existsSync(join(benchHome, "instances", `${folderHash(folder)}.json`)),

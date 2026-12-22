@@ -331,16 +331,11 @@ test("calls a second checkout's server captured while no bench ran reach the pro
 	await gbench(two, "--stop");
 }, 60_000);
 
-test("T15b: what any checkout's hook writes is kept by the one intake, each entry a run of its own checkout, commit and dataVersion; the checkouts' own capture folders retired", async () => {
+test("T15b: what any checkout's hook writes is kept by the one intake, each entry a run of its own checkout, commit and dataVersion", async () => {
 	const { scratch, folders, servers } = checkouts("one", "two");
 	const [one, two] = folders as [string, string];
 	const { gbench, record } = bench(scratch);
 	const projects = join(scratch, "bench-home", "projects");
-	// a switch and hook.json an earlier build left in the first checkout's own capture folder
-	const before = join(projects, folderHash(one), "capture");
-	mkdirSync(before, { recursive: true });
-	for (const file of ["recording", "hook.json"])
-		writeFileSync(join(before, file), "{}");
 	writeFileSync(join(one, "gbench.json"), JSON.stringify({ dataVersion: "7" }));
 	await gbench(one, "attach", (servers[0] as { url: string }).url);
 	await gbench(one, "record", "on", "--ok", "yes");
@@ -348,7 +343,6 @@ test("T15b: what any checkout's hook writes is kept by the one intake, each entr
 	await gbench(one, "--stop");
 	// the instance now runs for the second checkout alone; the project's hook.json is its to write
 	await gbench(two);
-	expect(readdirSync(before)).toEqual([]);
 	const captureFolder = join(projects, folderHash(record().folder), "capture");
 	expect(existsSync(join(captureFolder, "hook.json"))).toBe(true);
 	const held = join(projects, folderHash(record().folder), "records.sqlite");

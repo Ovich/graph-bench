@@ -313,12 +313,16 @@ function offAnswer(
 	);
 }
 
-/** The state of a server in the capture folder it is read from, only for graphs the project declares (D29). */
+/**
+ * The state of a server in the capture folder it is read from, only for graphs the project declares (D29); a hook still
+ * writing elsewhere (a build before T15b) found by `elsewhereOf`, doctor's alone: it reads every project's folder.
+ */
 function serverCaptureState(
 	captureFolder: string,
 	project: LangGraphJson,
 	served: Array<{ graph_id: string; assistant_id: string }>,
 	hookLoaded = false,
+	elsewhereOf?: typeof captureDirElsewhereOf,
 ): CaptureState {
 	const own = served.filter((graph) =>
 		project.graphs.some((declared) => declared.id === graph.graph_id),
@@ -329,7 +333,7 @@ function serverCaptureState(
 		project.folder,
 		own.map((graph) => graph.assistant_id),
 	);
-	const elsewhere = captureDirElsewhereOf(captureFolder, project.folder);
+	const elsewhere = elsewhereOf?.(captureFolder, project.folder);
 	// the hook writes its file at a server's first graph call: before it, its load mark or the env file says it is on
 	return {
 		...(state.kind === "off" && (hookLoaded || isCaptureNamed(project))
@@ -428,11 +432,9 @@ export const Capture = {
 			project,
 			served,
 			hookLoaded,
+			captureDirElsewhereOf,
 		);
 	},
-
-	/** The same state, read from the capture folder an instance's records name (the page's server list). */
-	stateIn: serverCaptureState,
 
 	/** doctor's capture writers: each live process writing a capture file, and the attached server it belongs to. */
 	writers(

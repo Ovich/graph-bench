@@ -312,6 +312,7 @@ async function startHoldingLock(
 		canonical,
 		{ clock: () => new Date() },
 		carrySpend,
+		Recording.retireCaptureFolder,
 	);
 	// before the instance opens them, so a copy that cannot be made refuses the command, and one made is said by it
 	const upgradeCopy = Records.copyBeforeUpgrade(canonical);

@@ -112,14 +112,21 @@ function servingPidOf(benchHome: string, folder: string): number | undefined {
 
 /**
  * Gathers into the key's records every earlier project of its repository and folder; undefined when there is none.
- * `carrySpend` counts on the kept records what a dropped one spent, both opened by `open`. What it did is kept in the
+ * `carrySpend` counts on the kept records what a dropped one spent, both opened by `open`; `retireCaptureFolder` takes
+ * the switch out of each one's own capture folder, left where it is (T15b). What it did is kept in the
  * key's home, said once by whoever reads next (`takeGatheredLine`), never only by the start that did it (T56).
  */
 export function gatherCheckouts<R extends Opened>(
 	key: string,
 	benchHome: string,
 	open: (folder: string) => R,
-	carrySpend: (from: R, into: R) => void,
+	{
+		carrySpend,
+		retireCaptureFolder,
+	}: {
+		carrySpend: (from: R, into: R) => void;
+		retireCaptureFolder: (folder: string) => void;
+	},
 	now: Date,
 ): GatheredCheckouts | undefined {
 	const held = [key, ...earlierOf(key, benchHome)].filter((folder) => {
@@ -159,6 +166,9 @@ export function gatherCheckouts<R extends Opened>(
 		moveEntries(homeOf(benchHome, folder), copyOf(folder));
 		removeRecords(benchHome, folder, key);
 	}
+	for (const folder of [kept, ...dropped])
+		if (folder !== key)
+			retireCaptureFolder(join(homeOf(benchHome, folder), "capture"));
 	if (kept !== key) {
 		moveEntries(homeOf(benchHome, kept), homeOf(benchHome, key));
 		renamePaths(benchHome, kept, key);

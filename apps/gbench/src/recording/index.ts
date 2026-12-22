@@ -20,7 +20,6 @@ import {
 import { Calls } from "../calls";
 import { codeWords } from "../lib/code-words";
 import { gbenchLine, RECORD_ON_LINE } from "../lib/command-lines";
-import { folderHash } from "../lib/folder-hash";
 import { idsApart } from "../lib/ids-apart";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext, VerbHandler } from "../lib/verb-handler";
@@ -94,18 +93,17 @@ const checkoutsOnDisk = (records: Records): [string, ...string[]] => [
 
 /**
  * While recording, the flag and a `hook.json` saying what the checkouts' files say now: one recording since before an
- * upgrade that brought `hook.json` gets it without being switched again. The capture folder each checkout had before
- * one a project (T15b) loses both, so a hook started with it keeps nothing more there.
+ * upgrade that brought `hook.json` gets it without being switched again.
  */
 function keepHookSettings(records: Records): void {
 	if (records.recordings.current()) syncFlag(records);
-	const projects = dirname(records.project.recordsFolder);
-	for (const checkout of records.checkouts.seen()) {
-		const before = join(projects, folderHash(checkout), "capture");
-		if (before === records.project.captureFolder) continue;
-		rmSync(join(before, RECORDING_FLAG_FILE), { force: true });
-		removeHookSettings(before);
-	}
+}
+
+/** A capture folder a checkout had before one a project (T15b), its flag and `hook.json` gone: a hook started with it
+ * keeps nothing more there. Run once, by the gather. */
+function retireCaptureFolder(before: string): void {
+	rmSync(join(before, RECORDING_FLAG_FILE), { force: true });
+	removeHookSettings(before);
 }
 
 /** `recording on for JOBAPP (all its checkouts)` (T15b): the switch is the project's, as record's and doctor's lines say. */
@@ -413,6 +411,7 @@ export const Recording = {
 	switchOf,
 	onWordsOf,
 	keepHookSettings,
+	retireCaptureFolder,
 	writeHookSettings,
 	tagEntries,
 	poolGraphsOf,
