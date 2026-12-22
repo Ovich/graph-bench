@@ -65,12 +65,19 @@ export function verbFailureAnswer(
 		]);
 	if (error instanceof RecordsNotCopied)
 		return refusalAnswer("instance", address, error.message, ["gbench"]);
+	// T47: a line that goes on is joined again by the same line; `@interrupted` is for a run's interrupted threads
 	if (error instanceof DOMException && error.name === "TimeoutError")
-		return stillRunning(
-			address,
-			"the bench held the verb past its bound without an answer; what it started may still be running",
-			["gbench show '@interrupted'", "gbench doctor"],
-		);
+		return goesOn(typed[0])
+			? stillRunning(
+					address,
+					"the bench held the verb past its bound without an answer; its work goes on, and the same line joins it",
+					[sameLine],
+				)
+			: stillRunning(
+					address,
+					"the bench held the verb past its bound without an answer; what it started may still be running",
+					["gbench show '@interrupted'", "gbench doctor"],
+				);
 	if (isCutOff(error))
 		return goesOn(typed[0])
 			? stillRunning(

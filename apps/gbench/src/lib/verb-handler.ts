@@ -16,7 +16,7 @@ export interface VerbContext<R> {
 	/** key-per-send#1251: a `resend`'s key from the calling shell and its command as typed, for that act only; never stored. */
 	send?: SendKey;
 	command?: string;
-	/** How long a `resend` holds its answer, in a test; its own bound otherwise. */
+	/** How long a `resend`, or an experiment's line, holds its answer, in a test; its own bound otherwise. */
 	boundMs?: number;
 	/** Lines an answer ends with, said by what it read on the way (`@last` of another checkout). */
 	notes?: string[];

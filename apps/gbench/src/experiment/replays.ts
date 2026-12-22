@@ -212,6 +212,9 @@ export const costOf = (
 export interface ReplaysDone {
 	cost: number;
 	sent: number;
+	/** The replays asked of the versions this line sent to, as a dry run counts them, and those an earlier line kept. */
+	of: number;
+	before: number;
 	reused: number;
 	/** The replays the version's own code failed: they count. */
 	crashed: { id: string; why: string }[];
@@ -226,9 +229,15 @@ export async function replayed(
 	say: (doing: string) => void = () => {},
 ): Promise<ReplaysDone> {
 	const missing = replaysMissing(records, asked);
+	const of =
+		asked.cases.length *
+		asked.replays *
+		new Set(missing.map(({ version }) => version)).size;
 	const done: ReplaysDone = {
 		cost: 0,
 		sent: 0,
+		of,
+		before: of - missing.length,
 		reused: 0,
 		crashed: [],
 		lost: [],
@@ -273,6 +282,7 @@ export async function replayed(
 	// why a case failed in an earlier line: the same again, and another time would only pay once more
 	const failedBefore = records.experiments.get(asked.n)?.setup.failedSo ?? {};
 	const room = new RateLimitRoom(asked.atOnce, asked.rateLimitWaits);
+	const startedAt = Date.now();
 	/** Met the model's rate limit: back in the queue after a wait, or, waited too long, the line pauses. */
 	const limitedAgain = (
 		each: ToReplay,
@@ -347,9 +357,7 @@ export async function replayed(
 			}
 			const each = queue.shift() as ToReplay;
 			const id = `${experimentAddress(asked.n)}/${each.found.name}/${each.version}/${each.k}`;
-			say(
-				`${names.join(", ")}: ${done.sent} of ${plural(toSend.length, "replay")} in`,
-			);
+			say(`${names.join(", ")}: ${progressText(done, startedAt)}`);
 			room.sent();
 			let isClean = false;
 			try {
@@ -594,6 +602,35 @@ function pastCap(
 		: undefined;
 }
 
-/** `$0.21 for 27 replays, 4 reused`. */
-export const replaysText = ({ cost, sent, reused }: ReplaysDone): string =>
-	`${moneyText(cost)} for ${plural(sent, "replay")}${reused ? `, ${reused} reused` : ""}`;
+/** `12 of 24 replays in, about 4 min left`: the time left as the replays sent so far took, side by side. */
+function progressText(done: ReplaysDone, startedAt: number): string {
+	const isIn = done.before + done.reused + done.sent;
+	const leftMs =
+		((Date.now() - startedAt) / done.sent) *
+		(done.of - isIn - done.lost.length);
+	const left = !done.sent
+		? ""
+		: leftMs < 60_000
+			? ", under a minute left"
+			: `, about ${Math.round(leftMs / 60_000)} min left`;
+	return `${isIn} of ${plural(done.of, "replay")} in${left}`;
+}
+
+/** `$0.15 for 19 of 24 replays: 5 reused from other experiments`: every replay asked and not sent is named (T47). */
+export const replaysText = ({
+	cost,
+	sent,
+	of,
+	before,
+	reused,
+	lost,
+}: ReplaysDone): string => {
+	const unsent = [
+		...(reused ? [`${reused} reused from other experiments`] : []),
+		...(before ? [`${before} in from an earlier line`] : []),
+		...(lost.length
+			? [`${lost.length} lost, not by the version's doing: ${lost[0]}`]
+			: []),
+	];
+	return `${moneyText(cost)} for ${of > sent ? `${sent} of ${plural(of, "replay")}` : plural(sent, "replay")}${unsent.length ? `: ${unsent.join(", ")}` : ""}`;
+};

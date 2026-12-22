@@ -3,7 +3,8 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { VerbAnswer } from "@graph-bench/contracts";
+import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
+import { gbenchLine } from "../lib/command-lines";
 import { git } from "../lib/git-fixture";
 import type { ComparisonRecord, ExperimentRecord } from "../records";
 import { stateOf } from "./experiment-state";
@@ -85,6 +86,51 @@ test("cut off in the middle of its replays, the same line sends only what is mis
 	expect(answer.exit).toBe(0);
 	expect(shop.sent).toHaveLength(36);
 	expect(new Set(shop.sent).size).toBe(36);
+});
+
+test("T47: a start whose replays outlast the bound answers how far they are, exit 3, the same line; that line joins them", async () => {
+	const shop = shopWith();
+	const send = shop.ways.sender;
+	shop.ways.sender = (records, reach) => {
+		const sender = (send as NonNullable<typeof send>)(records, reach);
+		return {
+			...sender,
+			replay: async (...args) => {
+				await Bun.sleep(20);
+				return sender.replay(...args);
+			},
+		};
+	};
+	shop.context.boundMs = 50;
+	const bounded = await shop.start();
+	expect(bounded.exit).toBe(EXIT.stillRunning);
+	expect(bounded.text).toMatch(
+		/^still under way: original: \d+ of 18 replays in(, under a minute left)?; the same line joins it$/,
+	);
+	expect(bounded.next).toEqual([gbenchLine("start", shop.path)]);
+	delete shop.context.boundMs;
+	const joined = await shop.judged(shop.start());
+	expect(joined.exit).toBe(0);
+	expect(new Set(shop.sent).size).toBe(18);
+	expect(shop.sent).toHaveLength(18);
+});
+
+test("T47: the dry run's count is what start sends, and what it did not send is named", async () => {
+	const shop = shopWith();
+	expect((await shop.start({ "dry-run": true })).text).toContain(
+		"18 replays a version",
+	);
+	let left = 7;
+	shop.ways.onReplay = () => {
+		if (!left--) throw new Error("the bench ended");
+	};
+	await expect(shop.start()).rejects.toThrow("the bench ended");
+	const before = shop.records.experiments.held(1).length;
+	shop.ways.onReplay = () => {};
+	const again = await shop.judged(shop.start());
+	expect(again.text).toContain(
+		` for ${18 - before} of 18 replays: ${before} in from an earlier line`,
+	);
 });
 
 test("what breaks one replay stops the others before the line ends: nothing goes on being sent behind it", async () => {

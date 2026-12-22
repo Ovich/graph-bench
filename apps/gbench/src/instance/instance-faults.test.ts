@@ -125,6 +125,19 @@ test("a bench gone while it answered is exit 1, saying it is gone, the same line
 	expect(answer.next).toEqual(["gbench show g/r1"]);
 });
 
+test("T47: a line that goes on, held past its bound, is exit 3 and the same line; @interrupted is a run's alone", () => {
+	const timedOut = new DOMException("timed out", "TimeoutError");
+	const start = verbFailureAnswer(timedOut, "gbench://project", [
+		"start",
+		"experiments/intake.yaml",
+	]);
+	expect(start.exit).toBe(EXIT.stillRunning);
+	expect(start.next).toEqual(["gbench start experiments/intake.yaml"]);
+	expect(
+		verbFailureAnswer(timedOut, "gbench://project", ["run", "intake"]).next,
+	).toEqual(["gbench show '@interrupted'", "gbench doctor"]);
+});
+
 test("an instance that answers under another name for its folder (opened in place) reads running, never 'not running'", async () => {
 	const folder = projectFolder();
 	standIn(folder, "answers", "C:/elsewhere/opened-in-place");

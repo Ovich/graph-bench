@@ -36,13 +36,53 @@ export interface Ways {
 	rateLimitWaits?: RateLimitWaits;
 }
 
-/** The work done in its turn, its refusals and stops said as answers; `key` tells it from another asked with the same line. */
-export const working = (
+/** How long a line holds its answer (PD §D5): past it, it says how far the work is, and the work goes on (T47). */
+const LINE_BOUND_MS = 90_000;
+
+/**
+ * The work done in its turn, its refusals and stops said as answers; `key` tells it from another asked with the same
+ * line. Past the bound, how far it is, exit 3: the same line joins the work again (CLI decision 6).
+ */
+export async function working(
 	context: VerbContext<Records>,
 	kind: string,
 	line: string,
 	work: () => Promise<VerbAnswer>,
 	key = "",
+): Promise<VerbAnswer> {
+	let bound: Timer | undefined;
+	const goesOn = new Promise<VerbAnswer>((resolve) => {
+		bound = setTimeout(
+			() =>
+				resolve(
+					answerOf(
+						context,
+						kind,
+						`still under way: ${Work.doing(context.records) || "its turn comes after the line before"}; the same line joins it`,
+						[line],
+						EXIT.stillRunning,
+						{ stillRunning: true },
+					),
+				),
+			context.boundMs ?? LINE_BOUND_MS,
+		);
+	});
+	try {
+		return await Promise.race([
+			doneInTurn(context, kind, line, work, key),
+			goesOn,
+		]);
+	} finally {
+		clearTimeout(bound);
+	}
+}
+
+const doneInTurn = (
+	context: VerbContext<Records>,
+	kind: string,
+	line: string,
+	work: () => Promise<VerbAnswer>,
+	key: string,
 ): Promise<VerbAnswer> =>
 	Work.done(context, `${line} ${key}`, async () => {
 		try {
