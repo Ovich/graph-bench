@@ -2,7 +2,7 @@
 // the y/n shows the very lines (capture-hook#D10, D20, D21, D31, D32).
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import type { ProjectConfig } from "../project";
+import type { LangGraphJson } from "../project";
 import {
 	CAPTURE_DIR_KEY,
 	hasNodeImport,
@@ -45,13 +45,13 @@ export interface PlanSources {
 type ServerEnv = { file: string } | { inline: true };
 
 /** The server's env file, when it is a file (the restart lines read its `NODE_OPTIONS`); undefined for `env` as an object. */
-export function serverEnvFileOf(config: ProjectConfig): string | undefined {
+export function serverEnvFileOf(config: LangGraphJson): string | undefined {
 	const target = serverEnvOf(config);
 	return "file" in target ? target.file : undefined;
 }
 
 /** The server's env file: `langgraph.json`'s `env`, or `.env` beside it; `env` as an object holds the variables itself. */
-function serverEnvOf(config: ProjectConfig): ServerEnv {
+function serverEnvOf(config: LangGraphJson): ServerEnv {
 	if (typeof config.env === "string")
 		return { file: resolve(config.folder, config.env) };
 	if (typeof config.env === "object" && config.env !== null)
@@ -100,7 +100,7 @@ function pthChange(
 }
 
 export function planOn(
-	config: ProjectConfig,
+	config: LangGraphJson,
 	sources: PlanSources,
 ): CapturePlan {
 	const target = serverEnvOf(config);
@@ -164,7 +164,7 @@ export function planOn(
 }
 
 export function planOff(
-	config: ProjectConfig,
+	config: LangGraphJson,
 	sources: PlanSources,
 ): CapturePlan {
 	const target = serverEnvOf(config);
@@ -210,7 +210,7 @@ export function planOff(
  * Whether the server's env file names the capture (its folder line and, for Node, the hook's import): a file read, no
  * process started, so a server's state can say capture is on before its first graph call writes a file.
  */
-export function isCaptureNamed(config: ProjectConfig): boolean {
+export function isCaptureNamed(config: LangGraphJson): boolean {
 	const target = serverEnvOf(config);
 	if ("inline" in target) return false;
 	const text = textOf(target.file);
@@ -220,7 +220,7 @@ export function isCaptureNamed(config: ProjectConfig): boolean {
 
 /** Whether capture is switched on here: the lines in the env file and, for Python, the `.pth` in its environment. */
 export function isCaptureOn(
-	config: ProjectConfig,
+	config: LangGraphJson,
 	sources: PlanSources,
 ): boolean {
 	const target = serverEnvOf(config);

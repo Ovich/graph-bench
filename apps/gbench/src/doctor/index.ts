@@ -35,7 +35,7 @@ import { START_SERVER_HINT } from "../lib/langgraph-dev-command";
 import { labSendsOf, sendsLineOf } from "../lib/send-key";
 import { storeCaptureLine } from "../lib/store-capture-state";
 import { GBENCH_VERSION } from "../lib/version";
-import { Project, type ProjectConfig } from "../project";
+import { type LangGraphJson, Project } from "../project";
 import { Recording } from "../recording";
 import { type GraphRow, Records, type ServerRow } from "../records";
 import {
@@ -519,7 +519,7 @@ interface DoctorProject {
 }
 
 function projectOf(
-	config: ProjectConfig | null,
+	config: LangGraphJson | null,
 	servedAt: string | undefined,
 	folder: string,
 	port: number,

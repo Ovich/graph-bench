@@ -12,7 +12,7 @@ import {
 	rmSync,
 } from "node:fs";
 import { isAbsolute, join, posix, relative } from "node:path";
-import { copyPathsOf, type ProjectConfig } from "./project-config";
+import { copyPathsOf, type GbenchJson } from "./project-config";
 import { isHeldByGit, unlinkLinksIn } from "./version-git";
 import { VersionRefused } from "./version-refused";
 
@@ -37,10 +37,7 @@ export interface CopiedFile {
  * The caller's checkout, and only it: another checkout's files are its own, never taken. The env file
  * `langgraph.json` names is optional; a path gbench.json names is not, and is refused with the fix when this checkout lacks it.
  */
-export function copySourceOf(
-	config: ProjectConfig,
-	folder: string,
-): CopySource {
+export function copySourceOf(config: GbenchJson, folder: string): CopySource {
 	const holds = (path: string) => existsSync(join(folder, path));
 	const lacked = (config.versions.copy ?? []).filter((path) => !holds(path));
 	if (lacked.length)

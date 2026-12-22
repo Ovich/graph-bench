@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ProjectConfig } from "../project";
+import type { LangGraphJson } from "../project";
 import { restartLines } from "./restart-lines";
 
 const sources = {
@@ -15,7 +15,7 @@ const sources = {
 const configOf = (
 	language: "js" | "python",
 	folder: string,
-): ProjectConfig => ({
+): LangGraphJson => ({
 	configFile: `${folder}/langgraph.json`,
 	folder,
 	language,

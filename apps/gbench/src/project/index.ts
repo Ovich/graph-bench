@@ -24,7 +24,8 @@ interface ProjectGraph {
 	language: ProjectLanguage;
 }
 
-export interface ProjectConfig {
+/** The project's `langgraph.json`, as read: its graphs, language, dependencies and env. */
+export interface LangGraphJson {
 	configFile: string;
 	folder: string;
 	language: ProjectLanguage;
@@ -53,9 +54,9 @@ function graphOf(id: string, spec: unknown): ProjectGraph | undefined {
 	return { id, file, exportName, language: languageOfGraphFile(file) };
 }
 
-function read(configFile: string): ProjectConfig {
+function read(configFile: string): LangGraphJson {
 	const folder = dirname(configFile);
-	const unreadable = (why: string): ProjectConfig => ({
+	const unreadable = (why: string): LangGraphJson => ({
 		configFile,
 		folder,
 		language: "python",
@@ -107,15 +108,15 @@ interface FindHints {
 function find(
 	folder: string,
 	{ from = folder, served = [] }: FindHints = {},
-): ProjectConfig | null {
+): LangGraphJson | null {
 	const above = nearestAbove(from) ?? nearestAbove(folder);
 	if (above) return read(above);
 	const below = langGraphConfigsBelow(resolve(folder)).map(read);
-	if (below.length === 1) return below[0] as ProjectConfig;
+	if (below.length === 1) return below[0] as LangGraphJson;
 	const serving = below.filter((config) =>
 		config.graphs.some((graph) => served.includes(graph.id)),
 	);
-	return serving.length === 1 ? (serving[0] as ProjectConfig) : null;
+	return serving.length === 1 ? (serving[0] as LangGraphJson) : null;
 }
 
 function nearestAbove(from: string): string | undefined {
@@ -190,7 +191,7 @@ function opened(
 
 /** graph-bench-connect#D4: runnable from `from`, as the project serves itself (T12); `cd '<folder>'; ` first when it runs elsewhere. */
 function startCommand(
-	config: ProjectConfig,
+	config: LangGraphJson,
 	from: string,
 	port = START_PORT,
 ): string {
@@ -205,14 +206,14 @@ function startCommand(
 }
 
 /** The line before the command, when the toolchain needs installing first (§4: Python without uv). */
-function installLine(config: ProjectConfig): string | undefined {
+function installLine(config: LangGraphJson): string | undefined {
 	return needsLangGraphCli(config.language, config.folder)
 		? PIP_INSTALL_LINE
 		: undefined;
 }
 
 /** graph-bench-connect#D5: each problem and what to change. */
-function problems(config: ProjectConfig): string[] {
+function problems(config: LangGraphJson): string[] {
 	if (config.unreadable)
 		return [`${config.configFile} ${config.unreadable}: fix the file`];
 	const found: string[] = [];

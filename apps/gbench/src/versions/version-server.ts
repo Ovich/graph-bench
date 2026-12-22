@@ -39,7 +39,7 @@ import { type CopySource, copiedFilesOf, putFiles } from "./copied-files";
 import { installText, packagesOnDisk } from "./packages";
 import {
 	envFileOf,
-	type ProjectConfig,
+	type GbenchJson,
 	serveCommandOf,
 	writeHookSettings,
 } from "./project-config";
@@ -52,7 +52,7 @@ import {
 import { VersionRefused } from "./version-refused";
 
 export interface ServeSetting {
-	config: ProjectConfig;
+	config: GbenchJson;
 	/** The checkout folder the copied files come from, and which. */
 	source: CopySource;
 	repoRoot: string;

@@ -43,7 +43,6 @@ import {
 } from "./version-server";
 
 export { SEEDED_RUN_PREFIX, VERSIONS_CAPTURE_FOLDER } from "./consts";
-export type { ProjectConfig } from "./project-config";
 export type {
 	Committed,
 	StoppedServer,

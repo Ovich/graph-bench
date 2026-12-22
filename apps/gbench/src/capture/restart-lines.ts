@@ -3,7 +3,7 @@
 // NODE_OPTIONS a line sets is the project's own value with our flag merged in (capture-hook#D32): what its env file sets
 // and what the shell already carries, never replaced. A port still held by an earlier server is named, never stopped.
 import { existsSync, readFileSync } from "node:fs";
-import { Project, type ProjectConfig } from "../project";
+import { type LangGraphJson, Project } from "../project";
 import { type PlanSources, serverEnvFileOf } from "./capture-plan";
 import { CAPTURE_DIR_KEY, NODE_OPTIONS_KEY, variableValue } from "./env-file";
 import { fileUrlOf } from "./hook-location";
@@ -37,7 +37,7 @@ function joined(first: string, second: string): string {
 
 /** The project's NODE_OPTIONS (its env file's, then the shell's) with our flag merged in once. */
 function mergedNodeOptions(
-	config: ProjectConfig,
+	config: LangGraphJson,
 	flag: string,
 	nodeOptionsNow = "",
 ): string {
@@ -54,7 +54,7 @@ function mergedNodeOptions(
 
 /** The variables the hook needs in the server's process, in order. */
 function variablesOf(
-	config: ProjectConfig,
+	config: LangGraphJson,
 	sources: Pick<PlanSources, "hook" | "captureFolder">,
 	nodeOptionsNow: string | undefined,
 ): Array<[string, string]> {
@@ -77,7 +77,7 @@ function heldLines(holders: PortHolder[]): string[] {
 
 /** One line per shell that sets the variables and starts the server. */
 export function restartLines(
-	config: ProjectConfig,
+	config: LangGraphJson,
 	sources: Pick<PlanSources, "hook" | "captureFolder">,
 	context: RestartContext = {},
 ): string[] {

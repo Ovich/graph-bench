@@ -4,7 +4,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import type { ProjectLanguage } from "../lib/langgraph-dev-command";
-import { type ProjectConfig, servedFolderOf } from "./project-config";
+import { type GbenchJson, servedFolderOf } from "./project-config";
 import { filesInCommit, textInCommit } from "./version-git";
 
 /** The files of one version, each path from its root with `/`. */
@@ -136,7 +136,7 @@ function levelsOf(folder: string): string[] {
 }
 
 interface Place {
-	config: ProjectConfig;
+	config: GbenchJson;
 	/** The project's folder from the repository's root, and the one its graphs are served from. */
 	inRepo: string;
 	served: string;
@@ -219,11 +219,7 @@ function packagesIn(
 		: {};
 }
 
-const placeIn = (
-	config: ProjectConfig,
-	inRepo: string,
-	folder: string,
-): Place => {
+const placeIn = (config: GbenchJson, inRepo: string, folder: string): Place => {
 	const { path, language } = servedFolderOf(folder);
 	return {
 		config,
@@ -235,7 +231,7 @@ const placeIn = (
 
 /** What the version in the worktree `root` needs, its project at `inRepo` there. */
 export const packagesOnDisk = (
-	config: ProjectConfig,
+	config: GbenchJson,
 	root: string,
 	inRepo: string,
 ): PackagesNeeded =>
@@ -243,7 +239,7 @@ export const packagesOnDisk = (
 
 /** What a commit needs, the project's folder read in the checkout it is asked from. */
 export const packagesInCommit = (
-	config: ProjectConfig,
+	config: GbenchJson,
 	{
 		repoRoot,
 		commit,

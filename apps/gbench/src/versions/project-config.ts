@@ -19,8 +19,8 @@ import {
 } from "../lib/langgraph-dev-command";
 import { VersionRefused } from "./version-refused";
 
-/** The store capture's keys (store-capture §4, §5): `dataVersion`, `store.seed`, `tags`. */
-export interface ProjectConfig extends ProjectSettings {
+/** `gbench.json`, as read; the store capture's keys (store-capture §4, §5): `dataVersion`, `store.seed`, `tags`. */
+export interface GbenchJson extends ProjectSettings {
 	versions: {
 		/** Run each time another commit is put in the bench's copy; none: what its lockfile says (`packages.ts`). */
 		install?: string;
@@ -36,7 +36,7 @@ export interface ProjectConfig extends ProjectSettings {
 
 /** The config and the folder it speaks for: what a version serves, relative to the repository's root. */
 interface ProjectPlace {
-	config: ProjectConfig;
+	config: GbenchJson;
 	/** The folder of the main checkout holding gbench.json, else langgraph.json, else the project's own. */
 	folder: string;
 	/** The gbench.json read; none when the project has none. */
@@ -103,7 +103,7 @@ function langGraphFieldsOf(
  * The command that serves a version's folder: gbench.json's, else the dev command its `langgraph.json` calls for;
  * a LangGraph `dev` in it always without its file watcher.
  */
-export function serveCommandOf(config: ProjectConfig, folder: string): string {
+export function serveCommandOf(config: GbenchJson, folder: string): string {
 	if (config.versions.serve) return withoutReload(config.versions.serve);
 	const served = servedFolderOf(folder).path;
 	const fields = langGraphFieldsOf(join(folder, served));
@@ -231,10 +231,7 @@ export function hookSettingsOf(folder: string): CaptureHookSettings {
 }
 
 /** What is copied in: gbench.json's list, else the env file `langgraph.json` names when the main checkout holds it. */
-export function copyPathsOf(
-	config: ProjectConfig,
-	mainFolder: string,
-): string[] {
+export function copyPathsOf(config: GbenchJson, mainFolder: string): string[] {
 	if (config.versions.copy) return config.versions.copy;
 	const served = servedFolderOf(mainFolder).path;
 	const env = langGraphFieldsOf(join(mainFolder, served))?.env;
@@ -243,7 +240,7 @@ export function copyPathsOf(
 	return existsSync(join(mainFolder, path)) ? [path] : [];
 }
 
-function configOf(parsed: unknown, path: string): ProjectConfig {
+function configOf(parsed: unknown, path: string): GbenchJson {
 	const config = (parsed ?? {}) as Record<string, unknown>;
 	// node-replay#D1: the key is plural; the singular is refused, never read
 	if ("version" in config)
@@ -319,7 +316,7 @@ function configOf(parsed: unknown, path: string): ProjectConfig {
 		},
 		...(config.replay === undefined
 			? {}
-			: { replay: replay as ProjectConfig["replay"] }),
+			: { replay: replay as GbenchJson["replay"] }),
 		...(atOnce === undefined ? {} : { replayAtOnce: atOnce as number }),
 	};
 }

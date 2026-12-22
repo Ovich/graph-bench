@@ -4,7 +4,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
-import { Project, type ProjectConfig } from "../project";
+import { type LangGraphJson, Project } from "../project";
 import { Records } from "../records";
 import { appCaptureAnswer } from "./app-capture";
 import {
@@ -88,7 +88,7 @@ export interface CaptureServices {
 	/** Writes this version's hook files (D19), unchanged, once. */
 	installHook: () => PinnedHook;
 	selfTest: (
-		config: ProjectConfig,
+		config: LangGraphJson,
 		hook: PinnedHook,
 	) => Promise<RedactionResult>;
 	/** Who holds the attached local servers' ports now (named in the restart lines, never stopped); none when absent. */
@@ -128,7 +128,7 @@ function retentionDaysGiven(
 
 /** The self test in the project's own language, the Python one in the environment found for it. */
 async function selfTestOf(
-	config: ProjectConfig,
+	config: LangGraphJson,
 	hook: PinnedHook,
 ): Promise<RedactionResult> {
 	return redactionSelfTest(
@@ -209,7 +209,7 @@ function sourcesFor(folder: string, services: CaptureServices): PlanSources {
 async function onAnswer(
 	request: CaptureRequest,
 	services: CaptureServices,
-	config: ProjectConfig,
+	config: LangGraphJson,
 	sources: PlanSources,
 	dryRun: boolean,
 ): Promise<VerbAnswer> {
@@ -288,7 +288,7 @@ async function onAnswer(
 
 function offAnswer(
 	request: CaptureRequest,
-	config: ProjectConfig,
+	config: LangGraphJson,
 	sources: PlanSources,
 	dryRun: boolean,
 ): VerbAnswer {
@@ -317,7 +317,7 @@ function offAnswer(
 /** The state of a server in the capture folder it is read from, only for graphs the project declares (D29). */
 function serverCaptureState(
 	captureFolder: string,
-	project: ProjectConfig,
+	project: LangGraphJson,
 	served: Array<{ graph_id: string; assistant_id: string }>,
 	hookLoaded = false,
 ): CaptureState {
@@ -419,7 +419,7 @@ export const Capture = {
 	 */
 	stateOf(
 		folder: string,
-		project: ProjectConfig,
+		project: LangGraphJson,
 		served: Array<{ graph_id: string; assistant_id: string }>,
 		home?: string,
 		hookLoaded?: boolean,
@@ -515,7 +515,7 @@ export const Capture = {
 	},
 
 	/** doctor's `key redacted` (D12): the hook's own redaction run on a fake key, in the project's language. */
-	async redactionOf(config: ProjectConfig): Promise<RedactionResult> {
+	async redactionOf(config: LangGraphJson): Promise<RedactionResult> {
 		return selfTestOf(config, writePinnedHook());
 	},
 };
