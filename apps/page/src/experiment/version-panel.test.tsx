@@ -355,6 +355,9 @@ test("judges still at work, replays that failed and a check that broke are said 
 	);
 	// T50: the five stages named at its head, the one under way with its count, and its words under them
 	expect(said).toContain("judging 3 of 8 judgments");
+	// V5-m3: judges still at work: asked then, never judged yet
+	expect(said).toContain("judges asked 18 Dec, 11:00");
+	expect(said).not.toContain("judged 18 Dec");
 	expect(said).toContain("judging v3 · 3 of 8 judgments");
 	expect(said).toContain("2 of 30 failed");
 	expect(said).toContain("original: 1 of 30 failed");
