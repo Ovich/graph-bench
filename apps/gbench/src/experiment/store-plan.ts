@@ -2,9 +2,9 @@
 // and named so, its replays need the store hook, runs recorded without it hold no seed; a step case on a graph that uses
 // the store is not seeded. Each line said once, with its fix.
 import type { ExperimentFile } from "@graph-bench/contracts";
+import { Calls } from "../calls";
 import type { CasesFound } from "../cases";
 import { storeCaptureLine } from "../lib/store-capture-state";
-import { Recording } from "../recording";
 import type { Records } from "../records";
 import { Versions } from "../versions";
 
@@ -82,6 +82,10 @@ export function storeLines(
 						.join(", ")})`,
 				]
 			: []),
-		...Recording.unnamedGraphLines(records, graph),
+		...Calls.captured.unnamedGraphLines(
+			records,
+			servedGraphsOf(records.project.folder),
+			graph,
+		),
 	];
 }

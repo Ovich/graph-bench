@@ -26,7 +26,7 @@ import {
 	requestOf,
 	rowsOf,
 } from "./call-views";
-import { unservedGraphsIn } from "./capture-files";
+import { unnamedGraphLines } from "./capture-files";
 import { CaptureIntake } from "./capture-intake";
 import {
 	purgeCapturedAll,
@@ -147,7 +147,7 @@ export const Calls = {
 		purgeAll: purgeCapturedAll,
 		purgeOfGraph: purgeCapturedOfGraph,
 		purgeOfRuns: purgeCapturedOfRuns,
-		unservedGraphsIn,
+		unnamedGraphLines,
 	},
 	/** The run's records as every reader reads them: each model call overlaid by its capture, then the calls only the hook saw (capture-hook#D8). */
 	read: readCallsOf,

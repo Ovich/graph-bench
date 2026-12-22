@@ -3,6 +3,7 @@
 // running process still writes is left, and named.
 import { readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
+import type { Records } from "../records";
 
 /** Where each version server's hook writes, inside the project's capture folder (store-capture §5). */
 export const VERSIONS_CAPTURE_FOLDER = "versions";
@@ -39,9 +40,7 @@ export function captureFilesIn(folder: string): string[] {
 const UNSERVED_LINE = /^\{.*"phase":"unserved_graph".*$/gm;
 
 /** The names the app's hooks invoked that no served graph has, each with when it was seen; version servers' aside. */
-export function unservedGraphsIn(
-	folder: string,
-): { graph: string; at: number }[] {
+function unservedGraphsIn(folder: string): { graph: string; at: number }[] {
 	return captureFilesIn(folder)
 		.filter((name) => !name.startsWith(`${VERSIONS_CAPTURE_FOLDER}/`))
 		.flatMap((name) => {
@@ -57,6 +56,37 @@ export function unservedGraphsIn(
 				return [];
 			}
 		});
+}
+
+/**
+ * `a run of graph "LangGraph" (not in langgraph.json): name it, …` (store-capture §15): each name a recorded run or the
+ * app's hook gave that no served graph has; a hook's line only while no case was kept after it, so naming the graph ends it.
+ */
+export function unnamedGraphLines(
+	records: Records,
+	served: readonly string[],
+	graph = served.length === 1 ? served[0] : "<its id>",
+): string[] {
+	if (!served.length) return [];
+	const lastKept = Math.max(
+		0,
+		...served.flatMap((each) =>
+			records.poolOf(each).map((entry) => Date.parse(entry.startedAt)),
+		),
+	);
+	return [
+		...new Set([
+			...records.runs.graphsRecorded(),
+			...unservedGraphsIn(records.project.captureFolder)
+				.filter(({ at }) => at > lastKept)
+				.map((each) => each.graph),
+		]),
+	]
+		.filter((each) => !served.includes(each))
+		.map(
+			(each) =>
+				`a run of graph "${each}" (not in langgraph.json): name it, compile({ name: "${graph}" })`,
+		);
 }
 
 /** The pid a capture file is named for. */

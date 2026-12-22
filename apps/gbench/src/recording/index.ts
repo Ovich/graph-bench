@@ -30,7 +30,7 @@ import {
 import { folderRunsOf } from "../runs/folder-runs";
 import { codeWords } from "../runs/run-words";
 import { removeHookSettings, writeHookSettings } from "./hook-settings";
-import { poolGraphsOf, poolLines, unnamedGraphLines } from "./pool-status";
+import { poolGraphsOf, poolLines } from "./pool-status";
 import { tagEntries } from "./pool-tags";
 
 type InstanceContext = VerbContext<Records>;
@@ -390,7 +390,6 @@ export const Recording = {
 	writeHookSettings,
 	tagEntries,
 	poolGraphsOf,
-	unnamedGraphLines,
 	summaries,
 	start,
 	stop,

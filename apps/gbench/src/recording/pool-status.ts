@@ -76,42 +76,12 @@ function notHermeticOf(records: Records, graph: string): string {
 	return count ? `${count} not hermetic` : "";
 }
 
-/**
- * `a run of graph "LangGraph" (not in langgraph.json): name it, …` (store-capture §15): each name a recorded run or the
- * app's hook gave that no served graph has; a hook's line only while no case was kept after it, so naming the graph ends it.
- */
-export function unnamedGraphLines(records: Records, graph?: string): string[] {
-	const served = servedOf(records).graphs;
-	if (!served.length) return [];
-	const lastKept = Math.max(
-		0,
-		...served.flatMap((each) =>
-			records.poolOf(each).map((entry) => Date.parse(entry.startedAt)),
-		),
-	);
-	const named = graph ?? (served.length === 1 ? served[0] : "<its id>");
-	return [
-		...new Set([
-			...records.runs.graphsRecorded(),
-			...Calls.captured
-				.unservedGraphsIn(records.project.captureFolder)
-				.filter(({ at }) => at > lastKept)
-				.map((each) => each.graph),
-		]),
-	]
-		.filter((each) => !served.includes(each))
-		.map(
-			(each) =>
-				`a run of graph "${each}" (not in langgraph.json): name it, compile({ name: "${named}" })`,
-		);
-}
-
 /** The pool's lines for `gbench record`: a graph a line, with what it keeps. */
 export function poolLines(records: Records): string[] {
 	const rows = poolGraphsOf(records);
 	if (!rows.length) return [];
 	return [
-		...unnamedGraphLines(records),
+		...Calls.captured.unnamedGraphLines(records, servedOf(records).graphs),
 		"cases kept, by served graph:",
 		...rows.map((row) => {
 			if (!row.kept) return `  ${row.graph}: none kept`;
