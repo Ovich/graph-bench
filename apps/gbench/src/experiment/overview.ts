@@ -22,7 +22,11 @@ import { Halts } from "./halts";
 import { heldReplays } from "./held-replays";
 import { isJudgesStop } from "./scored";
 import { setupsOf } from "./setups";
-import { judgingStalledWords, replaysPaceWords } from "./stage-stall";
+import {
+	isNoProgressStop,
+	judgingStalledWords,
+	replaysPaceWords,
+} from "./stage-stall";
 import { soFarWords, stageNameOf, stageTimesOf } from "./stage-times";
 import {
 	isLeft,
@@ -350,6 +354,9 @@ function haltOn(
 		...(halt.next ? { next: halt.next } : {}),
 		who: halt.who ?? "agent",
 		at: halt.at,
+		...(halt.next && isNoProgressStop(halt.cause)
+			? { goesOn: true as const }
+			: {}),
 	};
 }
 
@@ -604,6 +611,16 @@ export const Overview = {
 			? "stopped"
 			: "idle";
 	},
+	/**
+	 * The line next where it stands, show's and the brief's first: D5-2 the line that goes on after a no-progress stop,
+	 * else V2-29 the judging agent's while judge files wait; none else.
+	 */
+	nextLineOf: (stage: ExperimentStage | undefined): string | undefined =>
+		stage?.halt?.goesOn
+			? stage.halt.next
+			: stage?.waiting
+				? "gbench judge"
+				: undefined,
 	/** Where an experiment stands, in the words the page shows: its stage under way, what stopped it, or how it ended. */
 	stageIn: (records: Records, experiment: ExperimentRecord): ExperimentStage =>
 		experimentShown(records, experiment).stage as ExperimentStage,

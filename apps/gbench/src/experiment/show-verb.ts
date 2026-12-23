@@ -312,6 +312,7 @@ function standsAnswer(
 	// T149: where it stands, its stages timed by its records, as the page's stage carries it
 	const stood = Overview.stageIn(records, experiment);
 	const newest = versions.at(-1);
+	const firstNext = Overview.nextLineOf(stage);
 	return answerOf(
 		context,
 		"show",
@@ -338,7 +339,7 @@ function standsAnswer(
 			...(stage?.waiting ? [`  ${stage.waiting}`] : []),
 		].join("\n"),
 		[
-			...(stage?.waiting ? ["gbench judge"] : []),
+			...(firstNext ? [firstNext] : []),
 			newest
 				? `gbench show ${newest.name}`
 				: phase === "running"

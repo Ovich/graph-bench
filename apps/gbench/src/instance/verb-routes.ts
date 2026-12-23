@@ -49,17 +49,12 @@ const briefWithVersion: VerbHandler = async (context, request) => {
 	const answer = await briefVerb(context, request);
 	// T56, T59a: what a start did that no reader has said yet is this brief's, whichever command started the bench
 	const saidOnce = Records.takeSaidOnce(context.records.project.recordsFolder);
-	// m8: judge files waiting, the judging agent's line comes first
-	const isJudgeWaiting = Boolean(Overview.stageNow(context.records)?.waiting);
+	// m8: judge files waiting, the judging agent's line comes first; D5-2: after a no-progress stop, the line that goes on
+	const first = Overview.nextLineOf(Overview.stageNow(context.records));
 	return {
 		...answer,
-		...(isJudgeWaiting
-			? {
-					next: [
-						"gbench judge",
-						...answer.next.filter((each) => each !== "gbench judge"),
-					],
-				}
+		...(first
+			? { next: [first, ...answer.next.filter((each) => each !== first)] }
 			: {}),
 		text: [
 			// V3-7: the name, then the version: a line starting `gbench ` would be printed as the command gbench was run with

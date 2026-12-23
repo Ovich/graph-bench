@@ -2,7 +2,7 @@
 // by its share, then its words; at a version's head the five named, and under them two lines kept for what is under way or
 // what stopped it, its cause and who acts. The words are the instance's, the same the CLI prints.
 import type { ExperimentStage } from "@graph-bench/contracts";
-import { useId, useRef } from "react";
+import { type ReactNode, useId, useRef } from "react";
 import { useNow } from "../lib/clock";
 import {
 	StageTime,
@@ -199,8 +199,30 @@ const WHO = {
 	person: "your agent waits for your yes.",
 } as const;
 
+/** The words that name a log and its path, the path up to the next ` · `, `; ` or the end. */
+const LOG_NAMED =
+	/(its server's log|their servers' logs|its log): (.+?)(?= · |; |$)/g;
+
+/** D5-2: a cause with its log paths in the tooltip of the words that name them, the panel's body kept short. */
+function CauseWords({ cause }: { cause: string }) {
+	const parts: ReactNode[] = [];
+	let from = 0;
+	for (const found of cause.matchAll(LOG_NAMED)) {
+		const [whole, named, paths] = found;
+		parts.push(cause.slice(from, found.index));
+		parts.push(
+			<span key={found.index} className="stage-log" title={paths}>
+				{named}
+			</span>,
+		);
+		from = found.index + whole.length;
+	}
+	parts.push(cause.slice(from));
+	return <span className="stage-cause">{parts}</span>;
+}
+
 /** What stopped it, its cause whole and who acts next; at a version's head and a pair's. Its judge files waiting, the next
- * is theirs, in the words the experiment's line and the CLI give (D2-2). */
+ * is theirs, in the words the experiment's line and the CLI give (D2-2); D5-2: a line that goes on as typed is the next. */
 export const HaltWords = ({
 	halt,
 	waiting,
@@ -208,9 +230,14 @@ export const HaltWords = ({
 	halt: NonNullable<ExperimentStage["halt"]>;
 }) => (
 	<span data-component="HaltWords">
-		<span className="stage-cause">{halt.cause}</span>
+		<CauseWords cause={halt.cause} />
 		<br />
-		<b className="stage-who">Next:</b> {waiting ?? WHO[halt.who]}
+		<b className="stage-who">Next:</b>{" "}
+		{halt.goesOn && halt.next ? (
+			<code>{halt.next}</code>
+		) : (
+			(waiting ?? WHO[halt.who])
+		)}
 	</span>
 );
 

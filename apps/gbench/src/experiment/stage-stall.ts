@@ -77,6 +77,10 @@ export function noProgressWords({
 	return `no progress for ${minutesOf(quietMs)} min${serverLogsWords(servers)}${inFlight ? ` · ${inFlight} in flight` : ""}`;
 }
 
+/** D5-2: a line stopped for no progress, by its cause's words: its next line goes on from where it stopped. */
+export const isNoProgressStop = (cause: string): boolean =>
+	cause.startsWith("no progress for ");
+
 /**
  * D4-2, V8-1: what a replay stage under way says after its count, as of `now`, every clock read here: C3-3 no progress
  * with its servers' logs and the replays still out, once none came in past `noProgressAfterMs`; before that its time
