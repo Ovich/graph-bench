@@ -282,7 +282,19 @@ const listingOf =
 		calls: row.calls,
 		...(row.startedAtNode ? { startedAtNode: row.startedAtNode } : {}),
 		...nestedField(records, row.runId),
+		...settledCostField(records, row),
 	});
+
+/** doc 1374: a listed run's dollars once its captures settled (Now's cost column); none before. */
+function settledCostField(
+	records: Records,
+	row: RunListingRow,
+): Pick<RunListing, "cost"> {
+	const cost = Cost.settledRunDollarsOf(records, row, () =>
+		records.runs.factsOfRunId(row.runId),
+	);
+	return cost === undefined ? {} : { cost };
+}
 
 /** T127 (V2-6): where an app or seeded run is nested, the one origin the CLI's show says; none for any other run. */
 function nestedField(

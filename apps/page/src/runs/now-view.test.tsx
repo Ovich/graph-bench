@@ -54,6 +54,10 @@ test("recording on with nothing running: said over the runs kept, with the last 
 	expect(page).toContain("last run 1 min ago");
 	expect(page).toContain("intake/r88");
 	expect(page).toContain(">done<");
+	expect(page).toContain("…");
+	expect(nowOf([runOf("intake", "r88", { cost: 0.0042 })])).toContain(
+		"$0.0042",
+	);
 });
 
 test("recording off: no new run is kept, the runs kept before still listed", () => {

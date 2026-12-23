@@ -440,6 +440,8 @@ export interface RunListing {
 	/** Its own question, recorded only when the run ended on one. */
 	interrupt?: RunInterrupt;
 	nestedIn?: NestedIn;
+	/** Its dollars once its captures settled, kept in the records (doc 1374, Now's cost column); absent before, and while it runs. */
+	cost?: number;
 }
 
 /** A served graph's run nested in another's node (T16, T127): the run it is nested in, and who started the outermost
