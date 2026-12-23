@@ -20,6 +20,10 @@ export const SERVER_WATCH_EVERY_MS = 1_000;
 /** The records' meta key of the last Activity seq the bare verb's brief covered (D23), and the most notices it lists. */
 export const LAST_BRIEF_SEQ = "last_brief_seq";
 export const BRIEF_NOTICES_MAX = 50;
+/** The records' meta key of the last runs rowid the brief covered: the app's captured runs since it (L-e). */
+export const LAST_BRIEF_RUN = "last_brief_run";
+/** The most app runs the brief names before it counts the rest. */
+export const BRIEF_APP_RUNS_NAMED = 5;
 /** The most Activity rows a brief looks through for them, the newest. */
 export const BRIEF_ROWS_MOST = 2_000;
 /** How deep an input schema is followed to build an example (R18). */

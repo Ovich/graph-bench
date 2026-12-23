@@ -884,6 +884,33 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 						options.limit,
 					)
 					.map(runOf(blocks)),
+			/** The app's root runs captured after `mark` (a runs rowid), oldest first, and the mark to read from next: what
+			 * arrived since the last brief, whatever their start time (L-e). */
+			appCapturedSince: (
+				mark: number,
+			): {
+				runs: { graphId: string; name: string; recording?: number }[];
+				mark: number;
+			} => ({
+				runs: database
+					.query<
+						{ graphId: string; name: string; recording: number | null },
+						[number]
+					>(
+						`SELECT graph_id AS graphId, name, recording FROM runs WHERE rowid > ? AND started_by = '${APP_STARTED_BY}'
+						AND by_bench = 0 AND run_id NOT IN (SELECT entry FROM entries WHERE parent_entry IS NOT NULL) ORDER BY rowid`,
+					)
+					.all(mark)
+					.map(({ recording, ...run }) =>
+						recording === null ? run : { ...run, recording },
+					),
+				mark:
+					database
+						.query<{ mark: number | null }, []>(
+							"SELECT MAX(rowid) AS mark FROM runs",
+						)
+						.get()?.mark ?? 0,
+			}),
 			/** Every graph a recorded run is of. */
 			graphsRecorded: (): string[] =>
 				database

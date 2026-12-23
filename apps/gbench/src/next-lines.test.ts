@@ -835,6 +835,59 @@ test("T74: the first brief says what is there, never 'nothing new'; store captur
 	context.records.close();
 });
 
+test("L-e: app runs captured after a brief are named by the next one, with their recording; a nested one under its root", async () => {
+	const context = emptyProject();
+	const { records } = context;
+	writeFileSync(
+		join(context.folder, "langgraph.json"),
+		JSON.stringify({ graphs: { intake_js: "./src/intake.ts:graph" } }),
+	);
+	records.servers.upsert({
+		url: "http://127.0.0.1:47762",
+		language: "js",
+		state: "cant-reach",
+	});
+	const appRun = (graphId: string, name: string, runId: string) =>
+		records.runs.create({
+			graphId,
+			name,
+			threadId: "",
+			runId,
+			startedBy: "app",
+			byBench: false,
+			worktree: context.folder,
+			commit: "",
+		});
+	appRun("intake_js", "r1", "before");
+	await routed(context, "brief", []);
+	records.recordings.start();
+	const recording = records.recordings.current()?.id;
+	appRun("intake_js", "r2", "e1");
+	appRun("agent_js", "r1", "e2");
+	records.entries.add({
+		type: "invoke",
+		t: Date.now(),
+		pid: 5,
+		entry: "e3",
+		root_run_id: "e1",
+		parentEntry: "e1",
+		graph: "profile_reading_js",
+		input: {},
+		configurable: {},
+	});
+	appRun("profile_reading_js", "r1", "e3");
+	const next = (await routed(context, "brief", [])).text;
+	expect(next).toContain(
+		`app runs captured: 2 · intake_js/r2, agent_js/r1 (recording ${recording})`,
+	);
+	expect(next).not.toContain("intake_js/r1");
+	expect(next).not.toContain("nothing new since the last brief");
+	expect((await routed(context, "brief", [])).text).toContain(
+		"nothing new since the last brief",
+	);
+	records.close();
+});
+
 test("T74: start of a graph not served, with no langgraph.json, ends on a line (V1-36); purge with nothing older says nothing of files (V1-43)", async () => {
 	const context = emptyProject();
 	const start = await routed(context, "start", ["agent_js"]);
