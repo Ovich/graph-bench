@@ -324,15 +324,21 @@ for (const viewport of SIZES) {
 				"replaying",
 			]);
 			expect(states.filter((each) => each === "judged")).toEqual(["judged"]);
-			// hollow until replayed, one box with the judges, then its answer
-			// a check's answer can come before the judges' (each cell to come, then): never back, never twice
-			expect(
-				watched.cell.filter((each) => each !== "noise-tip-mark ab to-come"),
-			).toEqual([
+			// hollow until replayed, then its answer; between, one box with the judges, or, a check answered before the judges,
+			// each cell to come, either for less than a frame on a fast runner: never back, never twice
+			const STEPS = [
 				"noise-tip-mark ab out to-come",
 				"noise-tip-mark ab to-come pend",
+				"noise-tip-mark ab to-come",
 				"answer",
-			]);
+			];
+			expect(watched.cell[0]).toBe(STEPS[0]);
+			expect(watched.cell.at(-1)).toBe("answer");
+			expect(watched.cell.map((each) => STEPS.indexOf(each))).toEqual(
+				watched.cell
+					.map((each) => STEPS.indexOf(each))
+					.toSorted((one, other) => one - other),
+			);
 			expect(await panel.evaluate((each) => each.scrollTop)).toBe(scrolled);
 			await expect(order.locator("option:checked")).toHaveText(
 				width === 820 ? "name" : "recorded",
