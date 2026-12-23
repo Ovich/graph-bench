@@ -28,7 +28,7 @@ export interface GradesHeld {
 export type QuestionHeld = {
 	name: string;
 	guardrail?: boolean;
-	/** The A/A comparison's interval as its verdict shows it (a win rate for pairwise); none without one. */
+	/** The original's band around no change, the A/A self-check's spread (C3-5; a win rate for pairwise); none without one. */
 	spread?: { low: number; high: number };
 } & (
 	| { grader: "pairwise"; conversations: readonly (readonly PairsHeld[])[] }

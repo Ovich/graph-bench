@@ -97,21 +97,23 @@ function gradesHeldOf(
 	};
 }
 
-/** The A/A interval of a question as its verdict shows it, its bounds finite; none without an A/A comparison. */
-function spreadOf(
+/**
+ * The band a question's result is held to (C3-5): the A/A self-check's spread around no change, as heldToSpread reads it
+ * (a win rate for pairwise), its bounds finite; none without an A/A comparison.
+ */
+export function bandHeldTo(
 	records: Records,
 	{ setup }: ComparisonRecord,
 	question: string,
 ): QuestionHeld["spread"] {
 	const itself = originalItselfOf(records, setup);
 	if (!itself) return undefined;
-	const verdict = verdictsOf(
+	const band = verdictsOf(
 		itself.setup,
 		records.comparisons.judgements(itself.n),
-	).find((each) => each.reading === question);
-	const interval = verdict?.winRate ?? verdict?.difference;
-	return interval && [interval.low, interval.high].every(Number.isFinite)
-		? { low: interval.low, high: interval.high }
+	).find((each) => each.reading === question)?.spread;
+	return band && [band.low, band.high].every(Number.isFinite)
+		? { low: band.low, high: band.high }
 		: undefined;
 }
 
@@ -137,7 +139,7 @@ function questionHeldOf(
 	const pairsOf = (name: string) =>
 		Math.min(replays, originals.get(name)?.length ?? 0);
 	const { name, guardrail, grader } = question;
-	const spread = spreadOf(records, comparison, name);
+	const spread = bandHeldTo(records, comparison, name);
 	const about = {
 		name,
 		...(guardrail ? { guardrail } : {}),
