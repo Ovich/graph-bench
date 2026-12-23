@@ -634,7 +634,8 @@ for (const [width, height] of [
 					isAtTop: true,
 					isAligned: true,
 					numbers: 4,
-					head: 26,
+					// the head in two lines, its business case under its name (sequential-testing §4.1 item 6)
+					head: 46,
 				});
 				await panel.locator("[data-pair]").nth(1).click();
 				await expect(page.getByTestId("panel-case")).toBeVisible();
