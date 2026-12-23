@@ -87,15 +87,32 @@ export function stageTimesOf(
 		of,
 		timed,
 		lineBegan,
+		linesBegan = [],
 	}: Pick<StageTimes, "at" | "name" | "done" | "of"> & {
 		timed: StageTimed;
 		/** The line at work on it, when it began (D4-2: its estimate stale as of the later of that and its last in; V8-8: its pace its own). */
 		lineBegan?: { at: number; recordedAt: number } | undefined;
+		/** When each line that replayed began, by the records' clock: a stage done over several says so (V8-8). */
+		linesBegan?: readonly number[];
 	},
 	isUnderway: boolean,
 ): { times: StageTimes; paceWords: string; perMinute?: number } {
 	const isAllIn = of > 0 && done >= of;
 	const lastAt = timed.doneAt.at(-1);
+	const { startedAt } = timed;
+	// V8-8: begun on an earlier line (some of it in before this one began), its time so far is this line's, the earlier named
+	const lineStartedAt =
+		isUnderway &&
+		lineBegan &&
+		timed.doneAt.some((at) => at < lineBegan.recordedAt)
+			? lineBegan.recordedAt
+			: undefined;
+	const lines =
+		isAllIn && startedAt !== undefined && lastAt !== undefined
+			? 1 +
+				linesBegan.filter((began) => began > startedAt && began <= lastAt)
+					.length
+			: 1;
 	const unit = at === 3 ? "judgment" : "replay";
 	const left =
 		isUnderway && !isAllIn
@@ -124,6 +141,10 @@ export function stageTimesOf(
 			...(isAllIn && lastAt !== undefined ? { endedAt: iso(lastAt) } : {}),
 			...(timed.reused ? { reused: timed.reused } : {}),
 			...(left ? { left: { words: left.words, how: left.how } } : {}),
+			...(lineStartedAt === undefined
+				? {}
+				: { lineStartedAt: iso(lineStartedAt) }),
+			...(lines > 1 ? { lines } : {}),
 		},
 		paceWords: left ? paceWordsOf(left) : "",
 		...(left?.perMinute ? { perMinute: left.perMinute } : {}),
@@ -181,6 +202,12 @@ const underwayOf = (
 		: undefined;
 };
 
+/** V8-8: when the time so far of a stage under way counts from: this line's start where it began on an earlier one. */
+const soFarFrom = ({
+	startedAt,
+	lineStartedAt,
+}: StageTimes & { startedAt: string }): string => lineStartedAt ?? startedAt;
+
 /** ` · 21 min so far`: the bare status's words for the stage under way; nothing when its start is not recorded. */
 export function soFarWords(
 	times: readonly StageTimes[] | undefined,
@@ -188,31 +215,43 @@ export function soFarWords(
 ): string {
 	const underway = underwayOf(times);
 	return underway
-		? ` · ${durationWords(now - Date.parse(underway.startedAt))} so far`
+		? ` · ${durationWords(now - Date.parse(soFarFrom(underway)))} so far`
 		: "";
 }
 
 /**
  * A stage's line in show (T149, T150): `original replays · done · 4 min · from 23:12`; under way `v3 replays · 38 of 57 ·
- * 21 min so far · since 23:28 · about 15 min left: 19 replays to go at 1.3 a minute (the last 5 min)`. A time the records
- * lack is not said.
+ * 21 min so far · since 23:28 · about 15 min left: 19 replays to go at 1.3 a minute (the last 5 min)`. V8-8: begun on an
+ * earlier line, `· begun 23:12 on an earlier line` after this line's time; done over several, `over 3 lines · from 23:12
+ * to 23:40`, never one duration across them. A time the records lack is not said.
  */
 export function stageTimeLine(times: StageTimes, now = Date.now()): string {
-	const { name, done, of, startedAt, endedAt, left } = times;
+	const { name, done, of, startedAt, endedAt, left, lines } = times;
 	if (of > 0 && done >= of)
 		return [
 			`${name} · done`,
-			...(startedAt && endedAt
-				? [durationWords(Date.parse(endedAt) - Date.parse(startedAt))]
-				: []),
-			...(startedAt ? [`from ${clockOf(startedAt)}`] : []),
+			...(startedAt && endedAt && lines
+				? [
+						`over ${lines} lines`,
+						`from ${clockOf(startedAt)} to ${clockOf(endedAt)}`,
+					]
+				: [
+						...(startedAt && endedAt
+							? [durationWords(Date.parse(endedAt) - Date.parse(startedAt))]
+							: []),
+						...(startedAt ? [`from ${clockOf(startedAt)}`] : []),
+					]),
 		].join(" · ");
+	const from = startedAt && soFarFrom({ ...times, startedAt });
 	return [
 		`${name} · ${done} of ${of}`,
-		...(startedAt && left
+		...(startedAt && from && left
 			? [
-					`${durationWords(now - Date.parse(startedAt))} so far`,
-					`since ${clockOf(startedAt)}`,
+					`${durationWords(now - Date.parse(from))} so far`,
+					`since ${clockOf(from)}`,
+					...(times.lineStartedAt
+						? [`begun ${clockOf(startedAt)} on an earlier line`]
+						: []),
 				]
 			: startedAt
 				? [`from ${clockOf(startedAt)}`]

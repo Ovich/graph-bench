@@ -36,9 +36,14 @@ function dayAndTimeOf(iso: string): string {
 const timeLeftSentence = ({ words, how }: { words: string; how: string }) =>
 	`${words}: ${how}`;
 
+/** V8-8: when a box under way counts its time so far from: this line's start where it began on an earlier one. */
+const soFarFrom = ({ startedAt, lineStartedAt }: StageTimes) =>
+	lineStartedAt ?? startedAt;
+
 /** The second line in a box: done `4 min · 23:12–23:16`, under way `21 min so far · since 23:28`; short in a narrow box. */
 export function StageTime({ times, now }: { times: StageTimes; now: number }) {
 	const { startedAt, endedAt, left } = times;
+	const from = soFarFrom(times) ?? "";
 	// D2-6: replays all reused from an earlier experiment took none of this one's time
 	if (!startedAt)
 		return times.reused ? (
@@ -48,11 +53,11 @@ export function StageTime({ times, now }: { times: StageTimes; now: number }) {
 			</span>
 		) : null;
 	const words = endedAt
-		? timedDone(startedAt, endedAt)
+		? timedDone(startedAt, endedAt, times.lines)
 		: left
 			? {
-					long: `${boxDurationOf(now - Date.parse(startedAt))} so far · since ${hhmm(startedAt)}`,
-					short: `${boxDurationOf(now - Date.parse(startedAt))} · since ${hhmm(startedAt)}`,
+					long: `${boxDurationOf(now - Date.parse(from))} so far · since ${hhmm(from)}`,
+					short: `${boxDurationOf(now - Date.parse(from))} · since ${hhmm(from)}`,
 				}
 			: undefined;
 	if (!words) return null;
@@ -64,8 +69,14 @@ export function StageTime({ times, now }: { times: StageTimes; now: number }) {
 	);
 }
 
-/** A done stage: past an hour the narrow box keeps the duration alone, its range in the tip. */
-function timedDone(startedAt: string, endedAt: string) {
+/** A done stage: past an hour the narrow box keeps the duration alone, its range in the tip; V8-8: done over several lines,
+ * how many, never one duration across them. */
+function timedDone(startedAt: string, endedAt: string, lines?: number) {
+	if (lines)
+		return {
+			long: `over ${lines} lines · ${hhmm(startedAt)}–${hhmm(endedAt)}`,
+			short: `${lines} lines`,
+		};
 	const tookMs = Date.parse(endedAt) - Date.parse(startedAt);
 	// past an hour the line keeps the duration alone, its range in the tip: it never outgrows its box
 	const long =
@@ -108,6 +119,9 @@ export function StageTipWords(props: {
 	if (times?.reused)
 		rows.push(["reused", `${times.reused} from other experiments`]);
 	if (times?.startedAt) rows.push(["started", dayAndTimeOf(times.startedAt)]);
+	// V8-8: begun on an earlier line, the line at work's own start
+	if (times?.lineStartedAt)
+		rows.push(["this line", dayAndTimeOf(times.lineStartedAt)]);
 	if (stopped)
 		rows.push(
 			...(stopped.at
@@ -120,11 +134,18 @@ export function StageTipWords(props: {
 			["ended", dayAndTimeOf(times.endedAt)],
 			[
 				"took",
-				durationWords(Date.parse(times.endedAt) - Date.parse(times.startedAt)),
+				times.lines
+					? `over ${times.lines} lines`
+					: durationWords(
+							Date.parse(times.endedAt) - Date.parse(times.startedAt),
+						),
 			],
 		);
 	else if (times?.startedAt && times.left)
-		rows.push(["so far", durationWords(now - Date.parse(times.startedAt))]);
+		rows.push([
+			"so far",
+			durationWords(now - Date.parse(soFarFrom(times) ?? times.startedAt)),
+		]);
 	if (!props.count)
 		rows.push(
 			props.waitsOn
