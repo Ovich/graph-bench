@@ -11,6 +11,8 @@
 - `run --input @example` or `@last` that still holds a skeleton's placeholder (`<write the message>`) is refused, exit 2, instead of sent. The answer names the field to fill and the file it is in.
 - The original's own spread (the A/A noise band) is now centred on no change, from how far the original's replays differ from each other: it was the interval of the A/A's chance mean and could sit off zero (e.g. +2 to +75), demoting real results or missing others; existing experiments' bands are recomputed.
 - A version an experiment only looked at (`--only`) takes no number: it is shown and read by its short commit, and a full `try` then gives it the next `v<n>`. Looks in earlier records lose the `v<n>` they were shown with, so `try v3` no longer reaches a look.
+- A version's address carries its experiment: `gbench://<project>/exp:<n>/v<n>`, in `--json` and on the page, and reads back to it.
+- A version's server logs are named by its short commit (`<commit7>.log`, the original's `original.log`), not by its version name. The lines that point to a log give its path.
 
 ### Changed
 
@@ -100,6 +102,15 @@
 - A version server busy answering its health check is waited on, never started again. A line whose version server had to be restarted twice in a row stops, exit 4, naming that server's log and its last lines. The check before any replay says which case it is on.
 - A version server always starts on this build's hook, even when another build's gbench in the same home pruned it meanwhile.
 - The judging agent never stalls a line. An agent heard during the line gets the full answer window (25 min), never "no judging agent asked". A file counts as taken only while its lease is live (10 min), so a dead agent's files go to the next. `gbench judge` says files all given up, exit 1, and on a line that has not moved for 10 min with nothing in flight it says its server is failing, with `gbench doctor`, exit 1.
+- An experiment's versions are named as it calls them on every line: `show original`'s next lines, another experiment's sample (`from exp:1 start …`), hints that keep `exp:<n>/`, and a next-version hint that names the `try` line it means.
+- A look tried in full nowhere is named by its short commit from its first line; once tried in full, its commit is pointed to its `v<n>` ("<commit> is now v<n>"). `show <commit>` reads a look with no replay kept.
+- A version server that ends while loading fails the line, exit 1, quoting the error its log ends on; the next line says to fix the code, and a look typed by its commit is tried again from its folder.
+- `show <version> --against` reads a pair judged against each other either way round, counts and reasons included.
+- A version server left running by an earlier bench (one killed mid-line) is taken over: stopped and started anew, never reused. The next bench goes on with the replays already in. The check reads a server's graphs within its own bound, not the short health-check wait.
+- A replay stage with nothing in flight and nothing back for 5 min says "no progress for N min · its server's log: <path>", never a frozen time left. Replays held before a version server's restart stay counted after it.
+- `try --replays N` counts every stage as N per case from the line's first replay.
+- A version past its replays whose judges have yet to answer keeps its judging stage and its files waiting, the line under way or not.
+- Scores round away float noise: never "−0" or "-2e-16". The dry run names which finish took the held-back confirmation ("taken by exp:3's finish: none left") and how many more conversations would refresh it, or read smaller changes.
 
 ### Stability and speed
 
@@ -117,6 +128,8 @@
 - A one-time notice is never lost when two readers take it at once: the CLI's line, its Activity row and the banner each keep it.
 - After an upgrade, a down mark an older build left is cleared once its server answers.
 - A busy bench never marks an answering server down.
+- A newer build replaces an instance whose version server loops: the old instance's stop ends its version servers first and exits within 20 s. One that won't stop even then is named, "the previous instance (pid N, build B) won't stop", with the platform's kill line next.
+- Bare `gbench --json` carries `data.servers`, each server not up with when it was last seen answering.
 - `attach` takes `localhost`, `127.0.0.1` and `[::1]` on the same port as one server.
 - Command lines the bench prints are in the form gbench was invoked with (`npx …` or `gbench`), on the page too.
 - The budget line says "counted from $0 since purge --all" after a reset, else "kept after purges".
@@ -139,7 +152,7 @@
 - Motion means two things only: reading (the loader) and live (the pulse). Other animations are gone.
 - The gathered banner shows the last day's notices. Closing it hides them on the page alone; the CLI's line is untouched.
 - The keyboard: a tip on focus, what is opened has the keys, the first `j` opens a row.
-- A graph whose last run failed says "last run failed", never a bare "down" beside the CLI's "up"; "not served now" while no server serves it; "its server did not answer" when its server went silent.
+- A graph whose last run failed says "last run failed", never a bare "down" beside the CLI's "up". A graph whose server is down says "its server did not answer", and the server row says what it served when last seen ("last seen serving 5 graphs"). "not served now" is only an up server's graphs it no longer lists.
 - Money columns say "< $0.0001" below a hundredth of a cent. A run with no model call says "no model call in this run". LangChain's own runnable names are never a call's label. While a run is read, the header says "reading runs…".
 - A project opened from the index while an experiment runs lands on it. The experiments list says each one's number (`exp:N`).
 - Long names break after an underscore, never inside a word. Setup's grids keep to the page's width.
@@ -151,6 +164,7 @@
 - A criterion's result tip says the original's own spread in `show`'s words. A stopped stage box's tip says when and why it stopped; replays all reused say "reused".
 - The version panel opens in place, without a slide.
 - Activity says a repeated read once, and a judge that ended with nothing to do not at all.
+- Every judged row's tip ends on the original's spread against itself, as `show` says it. One `record on` is one row in Activity. While judges answer, the experiments list says the line's own judging count and holds still.
 
 ### Disk
 
@@ -182,4 +196,5 @@
 - The stand-in model's `[vary]` mode gives a better, a can't-tell and split pairs to the experiment feed and the scripted judge.
 - Our tooling strips a real API key from the processes it starts.
 - The page's experiment, version, Activity and state reads are measured at scale, in process.
+- CI's check job has 15 min and the macOS unit step 20 min, for a suite about 700 tests larger.
 - Tests and their tools never run in your bench home: each takes a scratch `GBENCH_HOME`, removed at exit, and refuses `~/.graph-bench`. A conventions test fails any test that writes into the bench home without a home of its own.
