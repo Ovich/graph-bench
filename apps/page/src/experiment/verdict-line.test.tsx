@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test";
 import type { OverviewVerdict } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
-import { noResultWordsOf, resultOf } from "./verdict-figures";
+import { noResultWordsOf, resultOf, toldOf } from "./verdict-figures";
 import { VerdictLine } from "./verdict-line";
 
 const aim: OverviewVerdict = {
@@ -183,4 +183,43 @@ test("D3-1: every judged line's tooltip carries the original's spread against it
 	expect(renderToStaticMarkup(<VerdictLine verdicts={[aim]} />)).not.toContain(
 		"the original against itself",
 	);
+});
+
+test("D4-3: the guards' tooltip says each one's spread against the original in show's words, the line itself kept short", () => {
+	const kept: OverviewVerdict = {
+		reading: "keeps-the-facts",
+		grader: "pairwise",
+		standing: "no clear difference",
+		guardrail: "no drop seen",
+		n: 8,
+		moved: { up: 2, down: 0 },
+		winRate: { value: 0.5, low: 0.3, high: 0.7 },
+		spread: { low: 0.285, high: 0.715 },
+		withinSpread: true,
+	};
+	const html = renderToStaticMarkup(
+		<VerdictLine isBrief verdicts={[aim, kept]} />,
+	);
+	const title = /title="([^"]*)"/.exec(html)?.[1] ?? "";
+	expect(title).toContain(
+		"must not get worse: 1 no loss seen · keeps-the-facts: the original against itself −43 to +43, 0 inside it",
+	);
+	expect(html).toContain(">must not get worse: 1 no loss seen<");
+});
+
+test("D4-4: a mark on too few cases gives no score or interval, as show and the grid give none (§2.6): why it can't tell", () => {
+	const few: OverviewVerdict = {
+		reading: "says-when",
+		grader: "pairwise",
+		standing: "too few cases",
+		n: 6,
+		cases: 6,
+		moved: { up: 0, down: 0 },
+		needed: 7,
+		winRate: { value: 0.5, low: 0.235, high: 0.765 },
+	};
+	expect(toldOf(few)).toBe(
+		"says-when: can't tell, 0 of 6 cases up, 0 down; a result needs 7.",
+	);
+	expect(toldOf(aim)).toContain("Score +20, confidence interval");
 });

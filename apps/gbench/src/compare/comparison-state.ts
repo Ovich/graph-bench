@@ -5,16 +5,13 @@ import {
 	type ComparisonState,
 	type CriterionVerdict,
 	casesText,
-	insideSpreadWordsOf,
 	type JudgeStanding,
 	missingText,
 	type PairJudgement,
 	partlyReadTexts,
 	scoreRangeWordsOf,
 	scoreSpanWordsOf,
-	scoreWordOf,
-	spreadWordsOf,
-	standingWordOf,
+	spreadResultWordsOf,
 	tooLongText,
 } from "@graph-bench/contracts";
 import { plural } from "../lib/plural";
@@ -275,24 +272,9 @@ const ofCases = (count: number, { n }: CriterionVerdict) =>
 	`${count} of ${plural(n, "case")}`;
 
 /** Beside the standing: the cases lost under a "better", the change that a "no clear difference" could hide. */
-/** T14: `the original against itself −12 to +15`, in the one score unit (V6-2: the contracts' words); one inside it names
- * its figure, `+4 inside it`; T51: a result inside it, `can't tell: +4 is inside the −12 to +15 the original scores
- * against itself`, the page's words (W-8, W-9). */
-export function spreadText(verdict: CriterionVerdict): string | undefined {
-	const { spread, withinSpread } = verdict;
-	if (!spread) return undefined;
-	const inside =
-		withinSpread &&
-		standingWordOf(verdict) === "can't tell" &&
-		insideSpreadWordsOf(verdict);
-	if (inside) return `can't tell: ${inside}`;
-	const interval = verdict.winRate ?? verdict.difference;
-	const figure =
-		withinSpread && interval
-			? `, ${scoreWordOf(verdict, interval.value)} inside it`
-			: "";
-	return `${spreadWordsOf(verdict)}${figure}`;
-}
+/** T14: the original's spread after a result, in show's words: the contracts', the page's tooltips the same (D4-3). */
+export const spreadText = (verdict: CriterionVerdict): string | undefined =>
+	spreadResultWordsOf(verdict);
 
 function beyondText(verdict: CriterionVerdict): string {
 	const { standing, winRate, difference, moved } = verdict;
