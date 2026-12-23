@@ -159,7 +159,8 @@ function watch(selector: string) {
 			'[data-component="ProjectList"] [data-line]',
 		);
 		if (line) {
-			const [, best, results] = line.children;
+			// SQ10: the main question's chart stands between the best and the results
+			const [, best, , results] = line.children;
 			const bar = results?.querySelector('[data-component="StageTrack"]');
 			const isAlone = bar && bar.textContent === results?.textContent;
 			add(
@@ -965,10 +966,9 @@ for (const [width, height] of [
 				expect(seen.atHead).toBe("");
 				expect(seen.resultsOver).toBeLessThanOrEqual(1);
 				expect(seen.cut).toEqual([]);
-				// 1920 has the interval's graph; 1536 its words under the score
-				expect(seen.results.includes("Confidence interval")).toBe(width > 1536);
-				if (width === 1536)
-					expect(seen.results).toMatch(/[+−]?\d+ to [+−]?\d+/);
+				// SQ10: the Confidence interval at every width, its head and its words beside or over its graph
+				expect(seen.results).toContain("Confidence interval");
+				expect(seen.results).toMatch(/[+−]?\d+ to [+−]?\d+/);
 				// one unit beside those held back: conversations, as every verb counts them
 				expect(seen.cases[0]).toMatch(/\d+ conversations \(\+\d+ held back\)/);
 				expect(seen.cases[1]).toMatch(/\d+ cases · \d+ replays? each/);

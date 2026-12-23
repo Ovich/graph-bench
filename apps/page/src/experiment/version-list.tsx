@@ -283,7 +283,14 @@ export function VersionList(props: {
 									under: (
 										<>
 											<WhatChanged experiment={experiment} version={version} />
-											{version.main && <VersionInterval main={version.main} />}
+											{/* its line held from the first replay on: nothing moves when the result comes */}
+											{!version.original && (
+												<span className="xp-version-interval">
+													{version.main && (
+														<VersionInterval main={version.main} />
+													)}
+												</span>
+											)}
 										</>
 									),
 								}

@@ -889,3 +889,14 @@
 [data-component="CriterionGrid"] .dg-row:has(.interval-slot.main) {
 	min-height: 42px;
 }
+/* the version list narrow: the main question's chart on its own line under what changed, held from the first replay on */
+.xp-version-interval {
+	display: block;
+	max-width: 240px;
+	height: 18px;
+	margin-top: 2px;
+	overflow: hidden;
+}
+.xp-version-interval .interval-few {
+	white-space: nowrap;
+}
