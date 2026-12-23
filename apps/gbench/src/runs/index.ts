@@ -16,6 +16,7 @@ import {
 import { folderRunsOf } from "./folder-runs";
 import { BLANK_THREAD_WHY, isBlankThread } from "./run-names";
 import { runStoreOf } from "./run-store";
+import { runsLiveLineOf, runsLiveOf } from "./runs-live";
 
 export { findVerb } from "./find-verb";
 export { nestedInOf } from "./run-nesting";
@@ -50,6 +51,9 @@ export const Runs = {
 	PROCESS_ENDED_WORDS,
 	/** L-1: the runs going on now, of any origin. */
 	inProgress: runsInProgress,
+	/** doc 1374: the runs recording now as the brief says them, and its line while any runs. */
+	live: runsLiveOf,
+	liveLines: runsLiveLineOf,
 	observe,
 	rejoinRunning,
 	/** The runs an address names, for a verb acting on their records: a run, or every run of a thread. */

@@ -2149,3 +2149,46 @@ test("W-8, W-9 parity: a result inside the original's own spread, said by show a
 		`4 of 7 cases better on holds-more-value, ${cli}`,
 	);
 });
+
+test("doc 1374 parity: the page's 'N runs live' counts the runs bare gbench says live, and the brief says none while none runs", async () => {
+	const context = contextAt(folderWith());
+	const ran = (name: string, status: "running" | "success") =>
+		context.records.runs.create({
+			graphId: "application",
+			name,
+			threadId: "t",
+			runId: `run-${name}`,
+			startedBy: "app",
+			byBench: false,
+			worktree: "",
+			commit: "",
+			status,
+		});
+	const brief = () =>
+		verbRoutes.brief(context, {
+			verb: "brief",
+			args: [],
+			flags: {},
+			folder: context.folder,
+		});
+	const pageCount = () =>
+		stateOf({
+			records: context.records,
+			discovery: { assistantOf: () => undefined },
+			instance: { port: 0, startedAt: "", version: "" },
+		}).runs.filter(
+			(run) => run.status === "running" || run.status === "pending",
+		).length;
+	ran("r1", "success");
+	const idle = await brief();
+	expect(idle.text).not.toContain("runs live");
+	expect((idle.data as { runsLive: { count: number } }).runsLive.count).toBe(
+		pageCount(),
+	);
+	ran("r2", "running");
+	ran("r3", "running");
+	const live = await brief();
+	expect((live.data as { runsLive: { count: number } }).runsLive.count).toBe(2);
+	expect(pageCount()).toBe(2);
+	expect(live.text).toContain("runs live: 2 (application/r3, application/r2)");
+});
