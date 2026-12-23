@@ -97,6 +97,8 @@ test("T50: what stopped its line stands, with its cause and next line, on the ex
 			"v2's server stopped after 7 of 18 replays: exit 1, Cannot find module 'zod'",
 		next: "gbench try v2",
 		who: "agent" as const,
+		// D2-6: when it stopped, for the stopped box's tip
+		at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
 	};
 	expect(seen(shop).stage?.halt).toEqual(halt);
 	expect(versionIn(shop, "original")?.stage?.halt).toEqual(halt);
@@ -127,6 +129,7 @@ test("T50: what stopped its line stands, with its cause and next line, on the ex
 			"finish stopped before the held-back check: claude-haiku-5-5 has no price",
 		next: "gbench finish v2 --ok '<their words>'",
 		who: "person",
+		at: expect.any(String),
 	});
 });
 

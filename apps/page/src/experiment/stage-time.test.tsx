@@ -133,3 +133,35 @@ test("T149: a stage its records never timed says no time, never a guess", () => 
 	);
 	expect(html).not.toContain('data-component="StageTime"');
 });
+
+test("D2-6: a stopped judging box's tip says when it stopped and why; the check after it waits on the stop; replays all reused say so", () => {
+	const cause = "12 files to judge and no judging agent asked for them in 60 s";
+	const halted: ExperimentStage = {
+		at: 3,
+		words: "judging v1 · 0 of 72 judgments, stopped",
+		done: 0,
+		of: 72,
+		unit: "judgments",
+		halt: { cause, who: "agent", at: iso(5) },
+		times: [
+			{ at: 1, name: "original replays", done: 18, of: 18, reused: 18 },
+			{
+				at: 2,
+				name: "v1 replays",
+				done: 18,
+				of: 18,
+				startedAt: iso(30),
+				endedAt: iso(20),
+			},
+			{ at: 3, name: "judging", done: 0, of: 72, startedAt: iso(19) },
+		],
+	};
+	const html = renderToStaticMarkup(<StageSteps stage={halted} version="v1" />);
+	expect(html).toMatch(/stopped<\/dt><dd>\w{3} \d{1,2} \w{3}, \d\d:\d\d/);
+	expect(html).toContain(`why</dt><dd>${cause}`);
+	expect(html).not.toContain("when judging is done");
+	expect(html).toContain("waits</dt><dd>on the stop at judging");
+	// the original's replays, every one reused: the box's second line and its tip say so
+	expect(html).toMatch(/class="stage-time"[^>]*><span class="long">reused</);
+	expect(html).toContain("reused</dt><dd>18 from other experiments");
+});
