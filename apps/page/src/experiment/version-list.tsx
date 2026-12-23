@@ -53,13 +53,25 @@ export const comparisonsWith = (
 	version: string,
 ) => comparisons.filter(({ a, b }) => a === version || b === version);
 
-/** Where a version opens: at its result, else its newest comparison, else its replays; nowhere with none of them. */
+/** D4-5: its replays still coming in (stage 1 or 2, not all in): what it holds now is those, not an earlier comparison's. */
+const isReplaying = ({ stage }: OverviewVersion) =>
+	stage !== undefined &&
+	stage.at <= 2 &&
+	(stage.of ?? 0) > 0 &&
+	(stage.done ?? 0) < (stage.of ?? 0);
+
+/** Where a version opens: its replays while they still come in, else at its result, else its newest comparison, else its
+ * replays; nowhere with none of them. */
 export function placeOf(
 	{ n: experiment, comparisons }: OverviewExperiment,
-	{ name, result, unjudged }: OverviewVersion,
+	version: OverviewVersion,
 ): ExperimentPlace | undefined {
+	const { name, result, unjudged } = version;
 	const comparison = result ?? comparisons.find(({ b }) => b === name)?.n;
-	if (comparison !== undefined) return { experiment, comparison };
+	if (comparison !== undefined)
+		return isReplaying(version)
+			? { experiment, version: name }
+			: { experiment, comparison };
 	return unjudged ? { experiment, version: name } : undefined;
 }
 
