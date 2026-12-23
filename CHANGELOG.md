@@ -9,6 +9,12 @@
 - Versions are numbered from `v1`. The original keeps its name.
 - An experiment that `finish` ended stays ended: `start` on it is refused, whether it ended on a decision or on a bare `finish`. One that another `start` stopped goes on as before.
 - `run --input @example` or `@last` that still holds a skeleton's placeholder (`<write the message>`) is refused, exit 2, instead of sent. The answer names the field to fill and the file it is in.
+- The original's own spread (the A/A noise band) is now centred on no change, from how far the original's replays differ from each other: it was the interval of the A/A's chance mean and could sit off zero (e.g. +2 to +75), demoting real results or missing others; existing experiments' bands are recomputed.
+- A version an experiment only looked at (`--only`) takes no number: it is shown and read by its short commit, and a full `try` then gives it the next `v<n>`. Looks in earlier records lose the `v<n>` they were shown with, so `try v3` no longer reaches a look.
+
+### Changed
+
+- A hook folder no live process marks (an older build marks none) is kept 24 hours after its last change, then pruned. A folder any live process loaded or holds is never pruned.
 
 ### Store capture
 
@@ -22,6 +28,7 @@
 - `dataVersion` is read from your working copy. Each run is stamped with its own checkout's value.
 - A root case's store view holds its nested graphs' store calls too.
 - An app entry's output is kept with its run (values, redacted, up to 1 MB). `show` says when it was cut.
+- A call made inside a LangChain map is named by its node, in the stream and both hooks, never by the map's own tag.
 - The one store capture line counts an app that `gbench record` runs, on any build's hook. The capture words are the same in bare `gbench`, `doctor` and the page: a hook loaded with no call yet says "no graph call since it started".
 - A graph name used only by older runs, since renamed, is said with "(old runs only)".
 - Replays and seeded runs run under the recursion limit the run was recorded with. A replay that reaches it names the limit used.
@@ -46,7 +53,7 @@
 - Replays sent at once adapt to the provider: 4 at first, halved on a rate limit, one more after each 10 clean, up to `replay."at once"` (8 when not set). The dry run says it, and the line under way names the number once it changed. Rate limits are waited out.
 - A failure on one side only is retried once, live, before it counts.
 - "Confirmed" rests on the aim questions only.
-- A result inside the original's own spread says "can't tell", with the figure and the spread it sits in ("+16 is inside the +2 to +75 the original scores against itself"). So does a breached guardrail inside it. `show` and the page say it alike.
+- A result inside the original's own spread says "can't tell", with the figure and the spread it sits in ("+16 is inside the −30 to +30 the original scores against itself"). So does a breached guardrail inside it. `show` and the page say it alike.
 - A result on too few cases says "can't tell · too few cases", once every answer is in.
 - `start`, `try` and `finish` take `--wait <minutes>`: 8 when not given, 0 for 90 s. They print where the work is each minute, and exit 3 only past that bound.
 - The judge waits for its line's files, up to that line's own bound. `start`, `try` and `finish` print the judging agent's line once, when they start.
@@ -85,6 +92,14 @@
 - Bare `start` drafts its proposal from the graphs only when `gbench.json` is refused. Any other failure is said, never passed over.
 - A judge file, the smaller file it is handed out again in, and its fingerprint show the judges the same lines.
 - Smaller words: "1 answered sample", "2 faults on 1 line", one name for a draw's new cases, bare `gbench` says "stopped" once, and `start --help` shows `final` and `work_on` under `agent:`.
+- A question not judged yet reads "to judge", never a verdict word, in `show v<n>`, `show exp:<n>` and the page. `show v<n>` on a stopped line says the stop and the judge files waiting, with `gbench judge` next.
+- The original's own spread and a result's interval read one way, with a real minus, in `show`, `compare` and the page. `show v<n>`'s better row carries its score and interval, and `show <version> --against` gives each question its reason.
+- `finish`'s headline agrees with its rows: a guard a row reads "can't tell" is never called held. What reads worse names its versions, never an internal comparison id, in `finish` and the report.
+- `show original` reads like a version: its replays, cases and those held back. A case's outputs are shown whole; a long answer is cut only beside the line that shows it whole.
+- Re-asked judgments are said in plain words, new replays apart. The report's header carries its `exp:<n>`. A pair whose two judgments disagreed says the two picks once.
+- A version server busy answering its health check is waited on, never started again. A line whose version server had to be restarted twice in a row stops, exit 4, naming that server's log and its last lines. The check before any replay says which case it is on.
+- A version server always starts on this build's hook, even when another build's gbench in the same home pruned it meanwhile.
+- The judging agent never stalls a line. An agent heard during the line gets the full answer window (25 min), never "no judging agent asked". A file counts as taken only while its lease is live (10 min), so a dead agent's files go to the next. `gbench judge` says files all given up, exit 1, and on a line that has not moved for 10 min with nothing in flight it says its server is failing, with `gbench doctor`, exit 1.
 
 ### Stability and speed
 
@@ -113,7 +128,7 @@
 - The experiment's story is told live, stage by stage.
 - A server restart is shown calmly. A graph marked down while its server was silent is cleared when the server is back up.
 - The experiments list's Results column shows a running experiment's stage whole, with its waiting judge files and the `gbench judge` line.
-- An experiment's results read in the CLI's words: "no loss seen", and "can't tell · not judged yet" for one not judged yet.
+- An experiment's results read in the CLI's words: "no loss seen", and "to judge" for a question not judged yet.
 - At a phone's width a tool's bar and the header wrap, never drawn over each other nor cut. The rail's project name and the footer wrap whole at 1920 and 1536.
 - No console error after a purge while an experiment is open.
 - Nothing is cut off or moves at 1536 or 1920 px wide.
@@ -131,6 +146,11 @@
 - At a phone's width the versions' list, the overview (one card per line) and what a version changed all fit. The rail's Experiments count includes drafted ones.
 - The Results column's running stage goes over two lines in the row's own height, never cut, the row never growing. Result cells hold room for their widest words from the first replay on.
 - A drawing read waits up to 15 s. A hand lab says what it needs.
+- Nothing moves when a version is judged, or when a pair opens, at 1536 px: the pairs to label keep their place, the question grid's header gives way in a tighter form.
+- A line stopped with judge files waiting says `gbench judge` as its next at the version's head and the pair's. Its pairs say they wait to be judged.
+- A criterion's result tip says the original's own spread in `show`'s words. A stopped stage box's tip says when and why it stopped; replays all reused say "reused".
+- The version panel opens in place, without a slide.
+- Activity says a repeated read once, and a judge that ended with nothing to do not at all.
 
 ### Disk
 
@@ -162,3 +182,4 @@
 - The stand-in model's `[vary]` mode gives a better, a can't-tell and split pairs to the experiment feed and the scripted judge.
 - Our tooling strips a real API key from the processes it starts.
 - The page's experiment, version, Activity and state reads are measured at scale, in process.
+- Tests and their tools never run in your bench home: each takes a scratch `GBENCH_HOME`, removed at exit, and refuses `~/.graph-bench`. A conventions test fails any test that writes into the bench home without a home of its own.
