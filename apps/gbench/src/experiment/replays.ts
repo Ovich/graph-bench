@@ -13,6 +13,7 @@ import { Versions, type VersionsAt } from "../versions";
 import { droppedFunctionsOf, droppedFunctionWords } from "./dropped-function";
 import { experimentAddress, ownPrefix } from "./experiment-state";
 import { lineHeld, lineReplaysInOf } from "./held-replays";
+import type { WorkUnderway } from "./line-queue";
 import { onServerNow, ServerStarts } from "./line-servers";
 import {
 	atOnceFirst,
@@ -23,7 +24,6 @@ import {
 import { progressText, type ReplaysDone, toGoOf } from "./replays-text";
 import { linePaceWordsOf } from "./stage-times";
 import { Stopped } from "./stopped";
-import type { WorkUnderway } from "./work";
 
 /** Replays in flight at most unless gbench.json's `replay."at once"` says; the room starts under it and rises to it while
  * the model's API answers every one (T45, T148). */

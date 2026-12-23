@@ -46,7 +46,14 @@ import {
 	questionsOf,
 } from "./final-step";
 import { pairsStartAsksOf, waveLeftOpenOf } from "./judged-pairs";
+import {
+	judgingAgentBeside,
+	reaskedLines,
+	scored,
+	unreadTexts,
+} from "./judging-wait";
 import { offerLabels } from "./labels";
+import { lackingOf, type Ways, withReplays, working } from "./line-wait";
 import { Overview } from "./overview";
 import { permissionsMissing } from "./permissions";
 import {
@@ -63,17 +70,10 @@ import { replaysText } from "./replays-text";
 import { roundPlanLines, wavesAtStart } from "./round-plan";
 import { keepWaveDrawn } from "./round-run";
 import { rubricsOf } from "./rubric-history";
-import {
-	judgingAgentBeside,
-	reaskedLines,
-	scored,
-	unreadTexts,
-} from "./scored";
 import { setupNoted } from "./setups";
 import { splitOf } from "./split";
-import { leftText, line } from "./verdict";
+import { leftText, line } from "./verdict-words";
 import { nextVersionOn, workFolderOf } from "./work-folder";
-import { lackingOf, type Ways, withReplays, working } from "./working";
 
 export const startVerbOf =
 	(ways: Ways = {}) =>

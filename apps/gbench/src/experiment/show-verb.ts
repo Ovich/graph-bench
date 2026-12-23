@@ -41,6 +41,7 @@ import {
 	stateOf,
 } from "./experiment-state";
 import { confirmingOf } from "./finished";
+import { Work } from "./line-queue";
 import { notWonAnswer } from "./not-won";
 import { Overview } from "./overview";
 import { shortList } from "./plan";
@@ -60,9 +61,8 @@ import {
 	verdictLines,
 	verdictOf,
 	versionLine,
-} from "./verdict";
+} from "./verdict-words";
 import { experimentOfWords } from "./version-numbers";
-import { Work } from "./work";
 import { nextVersionOn } from "./work-folder";
 
 const EXPERIMENT = /^exp:(\d+)$/;

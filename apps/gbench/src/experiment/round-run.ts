@@ -23,14 +23,14 @@ import type {
 import { Replay } from "../replay";
 import { originalIn } from "./experiment-state";
 import { finalStepOf } from "./final-step";
+import { scored } from "./judging-wait";
+import { lackingOf, type Ways } from "./line-wait";
 import type { ReplaysDone } from "./replays-text";
 import { wavesAtStart } from "./round-plan";
 import { roundViewIn } from "./round-view";
-import { scored } from "./scored";
 import { judgedNow, versionReplayed } from "./trying";
-import { leftText } from "./verdict";
+import { leftText } from "./verdict-words";
 import { wave0CasesOf, workedConversationsOf } from "./waves";
-import { lackingOf, type Ways } from "./working";
 
 interface RoundAsked {
 	isQuick: boolean;

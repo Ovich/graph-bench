@@ -1,6 +1,6 @@
 // The experiments as the page and the index list them: each with its versions, their results against the original, how far
 // the one under way is (its stage, stage.ts), and its best version so far. Worked out from the records and what this
-// process's line is doing now (work.ts): no reader, judge or git runs here.
+// process's line is doing now (line-queue.ts): no reader, judge or git runs here.
 import {
 	type ExperimentLine,
 	type ExperimentStage,
@@ -18,13 +18,13 @@ import { stateOf } from "./experiment-state";
 import { Halts } from "./halts";
 import { heldReplays } from "./held-replays";
 import { isSelfCheck } from "./judged-pairs";
+import { isJudgesStop } from "./judging-wait";
+import { Work } from "./line-queue";
 import { roundOf } from "./round";
 import { mainResultOf, roundViewIn } from "./round-view";
-import { isJudgesStop } from "./scored";
 import { setupsOf } from "./setups";
 import { endedStage, lineJudgingStage, stageOf } from "./stage";
-import { standingAt, standingOf } from "./version-standing";
-import { Work } from "./work";
+import { stageStandingOf, standingAt } from "./version-standing";
 
 function comparisonShown(
 	records: Records,
@@ -258,7 +258,7 @@ function experimentShown(
 		isUnderway && (!isNaming || namedNow.includes(version));
 	const standings = state.versions.map(({ name, original }) => {
 		const isNamed = isNaming ? namedNow.includes(name) : undefined;
-		return standingOf(
+		return stageStandingOf(
 			records,
 			record,
 			{ name, original },

@@ -13,10 +13,10 @@ import { type CaseRecord, Records, type SampleRecord } from "../records";
 import { ReplayEnded } from "../replay";
 import { finishVerbOf } from "./finish-verb";
 import { judgeVerbOf } from "./judge-verb";
+import type { Ways } from "./line-wait";
 import type { ReplaySender } from "./replays";
 import { startVerbOf } from "./start-verb";
 import { tryVerbOf } from "./try-verb";
-import type { Ways } from "./working";
 
 export const MODEL = "claude-haiku-5-5";
 /** What every conversation ran with, and cannot be replayed without. */

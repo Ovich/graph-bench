@@ -13,7 +13,7 @@ import {
 } from "@graph-bench/contracts";
 import { showComparisonAnswer } from "../compare/comparison-show";
 import { FILE, shopWith } from "../experiment/shop.fixture";
-import { verdictOf } from "../experiment/verdict";
+import { verdictOf } from "../experiment/verdict-words";
 import { git } from "../lib/git-fixture";
 import { type ExperimentRecord, scriptFileOf } from "../records";
 import { Versions } from "../versions";

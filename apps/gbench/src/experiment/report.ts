@@ -28,7 +28,7 @@ import {
 	sureLines,
 	type VersionVerdict,
 	versionLine,
-} from "./verdict";
+} from "./verdict-words";
 
 /** Beside the file: `experiment.yaml` → `experiment.report.md`; a file kept relative is the project's, never the
  * working folder's (a seeded experiment's). */

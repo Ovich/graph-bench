@@ -10,11 +10,11 @@ import { localTimeText } from "../lib/local-time";
 import { type ExperimentRecord, Records } from "../records";
 import { experimentBriefLines } from "./brief-lines";
 import { heldReplays } from "./held-replays";
+import { Work } from "./line-queue";
 import { Overview } from "./overview";
 import { type Shop, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 import { replaysTimedOf, stageTimeLine, stageTimesOf } from "./stage-times";
-import { Work } from "./work";
 
 const SOONER = "Monday it comes, thank you";
 

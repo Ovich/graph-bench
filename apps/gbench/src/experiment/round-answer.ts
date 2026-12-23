@@ -18,7 +18,7 @@ import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { roundViewIn } from "./round-view";
-import { leftText, type VersionVerdict, verdictLines } from "./verdict";
+import { leftText, type VersionVerdict, verdictLines } from "./verdict-words";
 
 /** A round's JSON (§3.7), beside what the answer already carries. */
 export interface RoundData {

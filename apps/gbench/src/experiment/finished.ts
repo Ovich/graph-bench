@@ -18,7 +18,7 @@ import type { VersionsAt } from "../versions";
 import { originalIn } from "./experiment-state";
 import { isFirstAsked, underFirst } from "./first-asked";
 import { rubricsOf } from "./rubric-history";
-import { comparisonOf, type VersionVerdict, verdictOf } from "./verdict";
+import { comparisonOf, type VersionVerdict, verdictOf } from "./verdict-words";
 
 export interface Finished extends Confirmation {
 	version: string;

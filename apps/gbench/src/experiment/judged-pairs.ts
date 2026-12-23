@@ -7,7 +7,7 @@ import type { VerbContext } from "../lib/verb-handler";
 import type { ComparisonSetup, ExperimentRecord, Records } from "../records";
 import { Versions, type VersionsAt } from "../versions";
 import { originalIn, setAsideIn } from "./experiment-state";
-import type { Compared } from "./scored";
+import type { Compared } from "./judging-wait";
 
 /** The version another was built on, as git shows it, when the experiment holds it. */
 function parentIn(

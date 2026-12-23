@@ -7,9 +7,9 @@ import { invokedCommand } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ComparisonRecord, Records } from "../records";
+import { Work } from "./line-queue";
 import { whatChanged } from "./rubric-history";
 import { Stopped } from "./stopped";
-import { Work } from "./work";
 
 /**
  * T72: the judging agent's line in the environment this bench runs in: the bench as the agent invoked it (`gbench-dev`,

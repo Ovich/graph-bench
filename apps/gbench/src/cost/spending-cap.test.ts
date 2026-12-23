@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXIT } from "@graph-bench/contracts";
-import { leftText } from "../experiment/verdict";
+import { leftText } from "../experiment/verdict-words";
 import { moneyText } from "../lib/money-text";
 import { Records } from "../records";
 import { setupOf } from "../records/recorded-fixture";
