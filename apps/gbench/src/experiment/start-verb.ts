@@ -11,7 +11,7 @@ import {
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { casesAsked } from "../cases";
+import { casesAsked, tagValueOf } from "../cases";
 import { Compare, type JudgedExperiment } from "../compare";
 import { capGate } from "../cost";
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
@@ -23,6 +23,7 @@ import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import { Recording } from "../recording";
 import type {
+	CaseRecord,
 	ExperimentRecord,
 	ExperimentSetup,
 	Records,
@@ -69,6 +70,7 @@ import { setAsideIn } from "./set-aside";
 import { setupNoted } from "./setups";
 import { splitOf } from "./split";
 import { leftText, line, parentIn } from "./verdict";
+import { wavePlanOf, workedConversationsOf } from "./waves";
 import { nextVersionOn, workFolderOf } from "./work-folder";
 import { lackingOf, type Ways, withReplays, working } from "./working";
 
@@ -618,11 +620,35 @@ async function begun(
 		file: { path, read },
 		replays,
 		cases: { tuning, ...(test ? { test } : {}) },
+		waves: wavesAtStart(records, read, cases, tuning),
 		versions: [original.name],
 		original: original.commit,
 		rubric: rubricOfFile(read, context.clock()),
 	});
 	return { experiment: made, changes: [] };
+}
+
+/** The wave plan (seqtest §2.3), fixed here once: by the balance key's values when the pool's cases carry them. */
+function wavesAtStart(
+	records: Records,
+	read: ExperimentFile,
+	cases: readonly CaseRecord[],
+	tuning: readonly string[],
+) {
+	const { balance } = read.cases;
+	const tagsOf = new Map(
+		balance && !read.workOn.step
+			? records
+					.poolOf(read.workOn.graph)
+					.map((entry) => [entry.case, tagValueOf(entry.tags, balance)])
+			: [],
+	);
+	return wavePlanOf(
+		workedConversationsOf(cases, tuning, ({ sourceRun }) =>
+			tagsOf.get(sourceRun),
+		),
+		{ isBalanced: tagsOf.size > 0 },
+	);
 }
 
 /**
