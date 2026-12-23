@@ -1,6 +1,11 @@
 // The word a verdict is said in, the same wherever it is read.
 import { expect, test } from "bun:test";
-import { standingWordOf, tooFewReasonOf } from ".";
+import {
+	insideSpreadWordsOf,
+	scoreWordOf,
+	standingWordOf,
+	tooFewReasonOf,
+} from ".";
 
 const NONE = "no clear difference";
 
@@ -74,4 +79,23 @@ test("W-8, W-9: a result inside the original's own spread, plainly, as show and 
 	).toBe("+16 is inside the −20 to +30 the original scores against itself");
 	const { spread: _, ...unread } = verdict;
 	expect(insideSpreadWordsOf(unread)).toBeUndefined();
+});
+
+test("a score, a delta or a bound is rounded where it is said: float noise and −0 read 0, a small change stays", () => {
+	const said = (value: number) =>
+		scoreWordOf({ grader: "programmatic" }, value);
+	expect(said(-2e-16)).toBe("0");
+	expect(said(2e-16)).toBe("0");
+	expect(said(-0)).toBe("0");
+	expect(said(-0.0004)).toBe("0");
+	expect(said(0.004)).toBe("+0.4");
+	expect(said(-0.004)).toBe("−0.4");
+	expect(said(-0.42)).toBe("−42");
+	expect(
+		insideSpreadWordsOf({
+			grader: "programmatic",
+			difference: { value: -2e-16, low: -0.1, high: 0.1 },
+			spread: { low: -0.42, high: 0.28 },
+		}),
+	).toBe("0 is inside the −42 to +28 the original scores against itself");
 });

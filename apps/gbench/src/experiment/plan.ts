@@ -3,7 +3,11 @@
 // Every fault at once, each at its line.
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, relative, resolve } from "node:path";
-import type { ExperimentFile, StepName } from "@graph-bench/contracts";
+import {
+	type ExperimentFile,
+	SAME_BAND,
+	type StepName,
+} from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import {
 	type CaseRefusal,
@@ -34,7 +38,12 @@ import type { FileLines } from "./file-lines";
 import { finalStepOf, questionsOf } from "./final-step";
 import { scriptPlacesOf, withPrograms } from "./question-programs";
 import { FIRST_TRIED, isAgreed } from "./replays";
-import { CONVERSATIONS_LEAST, type Split, splitOf } from "./split";
+import {
+	CONVERSATIONS_LEAST,
+	type Split,
+	splitAfterRecording,
+	splitOf,
+} from "./split";
 import {
 	emptyStoreRefusal,
 	noCaseLines,
@@ -56,8 +65,8 @@ export interface Plan {
 	references?: Record<string, unknown>;
 	/** The commit its versions are measured from, short. */
 	original: string;
-	/** The looks taken already at the conversations held back. */
-	looksTaken: number;
+	/** The experiment of each look its finish took already at the conversations held back. */
+	looksTakenBy: number[];
 	/** What would keep a question from any result, each in a line: the agent's to weigh. */
 	facts: string[];
 	/** What its versions are measured from, what the references do not do, and where a question gives nothing, each in a line. */
@@ -197,7 +206,7 @@ export function planOf(
 			recorded,
 			split,
 			original: shortCommit(commit ?? ""),
-			looksTaken: Compare.looksTaken(records, split.test ?? []),
+			looksTakenBy: Compare.looksTakenBy(records, split.test ?? []),
 			...(references ? { references } : {}),
 			facts: found.facts,
 			told: [
@@ -978,6 +987,59 @@ function refusedLines(
 	];
 }
 
+/** The most more conversations a dry run counts towards a hint: past it, recording is not the way. */
+const MORE_COUNTED = 1_000;
+
+/** The fewest more conversations after which `isEnough` holds of the sides; none within MORE_COUNTED. */
+function moreUntil(
+	split: Split,
+	isEnough: (sides: ReturnType<typeof splitAfterRecording>) => boolean,
+): number | undefined {
+	for (let more = 1; more <= MORE_COUNTED; more++)
+		if (isEnough(splitAfterRecording(split, more))) return more;
+	return undefined;
+}
+
+/** T14: the smallest change worth reading, twice the band "same" reads in; a setup that reads only larger is narrow. */
+const NARROW_PAST = 2 * SAME_BAND;
+
+/**
+ * The dry run's hints to record more (the held-back pool is the graph's, across experiments): when every confirmation
+ * there is taken, how many refresh it; when the smallest readable change is large (T14), how many read smaller ones.
+ */
+export function recordMoreHints(plan: Plan): string[] {
+	const { split, looksTakenBy } = plan;
+	const graders = questionsOf(plan.read).map(({ grader }) => grader);
+	const smallestAt = ({
+		workedOn,
+		heldBack,
+	}: Pick<Split, "workedOn" | "heldBack">) =>
+		Math.max(
+			...graders.map(
+				(grader) =>
+					Compare.smallestChangeOf(workedOn, heldBack, grader) ?? Infinity,
+			),
+		);
+	const hints: string[] = [];
+	if (Compare.isHeldBackSpent(split.heldBack, looksTakenBy.length)) {
+		const needed = Compare.heldBackForLook(looksTakenBy.length);
+		const more = moreUntil(split, ({ heldBack }) => heldBack >= needed);
+		if (more)
+			hints.push(
+				`record ${plural(more, "more conversation")} to refresh the held-back set`,
+			);
+	}
+	const now = smallestAt(split);
+	if (Number.isFinite(now) && now > NARROW_PAST) {
+		const more = moreUntil(split, (sides) => smallestAt(sides) <= NARROW_PAST);
+		if (more)
+			hints.push(
+				`record ${plural(more, "more conversation")} to read smaller changes (now only ±${now} or more, every conversation up)`,
+			);
+	}
+	return hints;
+}
+
 /** What the conversations can settle, where they are few; what was recorded and left out, and what it is measured from. */
 export function planLines(
 	plan: Plan,
@@ -1013,7 +1075,7 @@ export function planLines(
 			: []),
 		...refusedLines(refused, isEveryName),
 		...told.map((each) => `  ${each}`),
-		`  ${Compare.settlesText({ ...split, looksTaken: plan.looksTaken, canWin })}${split.leftOut ? ` · ${split.leftOut} held back by an earlier experiment left out` : ""}`,
+		`  ${Compare.settlesText({ ...split, looksTakenBy: plan.looksTakenBy, canWin })}${split.leftOut ? ` · ${split.leftOut} held back by an earlier experiment left out` : ""}`,
 		...[
 			Compare.smallestChangeText(
 				split.workedOn,

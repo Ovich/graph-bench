@@ -24,30 +24,51 @@ function fewestWins(n: number, confidence: number): number | undefined {
 /** How many looks so many held-back conversations allow: each asks for stronger evidence, so for more of them. */
 function looksIn(heldBack: number): number {
 	let looks = 0;
-	while (leastCasesAt(1 - 0.05 / 2 ** looks) <= heldBack) looks++;
+	while (heldBackForLook(looks) <= heldBack) looks++;
 	return looks;
 }
 
-/** What the looks at those held back leave: `one confirmation`, `3 confirmations, 1 taken: 2 left`. */
-function looksText(heldBack: number, taken: number): string {
+/** The fewest conversations held back that allow one more look past `looksTaken`: each asks for stronger evidence. */
+export const heldBackForLook = (looksTaken: number): number =>
+	leastCasesAt(1 - 0.05 / 2 ** looksTaken);
+
+/** Whether those held back allow no look past the ones taken. */
+export const isHeldBackSpent = (
+	heldBack: number,
+	looksTaken: number,
+): boolean => looksTaken > 0 && looksIn(heldBack) <= looksTaken;
+
+/** `exp:3's finish`, `exp:2's finish, exp:3's finish`: the experiments whose finish looked, each once. */
+const takenByText = (takenBy: readonly number[]): string =>
+	[...new Set(takenBy)]
+		.sort((one, other) => one - other)
+		.map((n) => `exp:${n}'s finish`)
+		.join(", ");
+
+/**
+ * What the looks at those held back leave, and which experiment took them (the pool is the graph's, across experiments):
+ * `one confirmation`, `one confirmation, taken by exp:3's finish: none left`, `3 confirmations, 1 taken by exp:3's finish: 2 left`.
+ */
+function looksText(heldBack: number, takenBy: readonly number[]): string {
 	const looks = looksIn(heldBack);
 	const all = looks === 1 ? "one confirmation" : `${looks} confirmations`;
+	const taken = takenBy.length;
 	if (!taken) return all;
 	const left = Math.max(0, looks - taken);
-	return `${all}, ${looks === 1 ? "taken" : `${Math.min(looks, taken)} taken`}: ${left || "none"} left`;
+	return `${all}, ${looks === 1 ? "taken" : `${Math.min(looks, taken)} taken`} by ${takenByText(takenBy)}: ${left || "none"} left`;
 }
 
 /** `12 to work on: only a version that wins on 10 of them can read better · 6 conversations held back: one confirmation`. */
 export function settlesText({
 	workedOn,
 	heldBack,
-	looksTaken,
+	looksTakenBy,
 	canWin,
 }: {
 	workedOn: number;
 	heldBack: number;
-	/** The looks any experiment took already at those held back. */
-	looksTaken: number;
+	/** The experiment of each look any experiment took already at those held back, by its finish. */
+	looksTakenBy: readonly number[];
 	/** Whether a question is asked that a version can win. */
 	canWin: boolean;
 }): string {
@@ -58,7 +79,7 @@ export function settlesText({
 		`${workedOn} to work on${wins ? `: only a version that wins on ${wins === workedOn ? `all ${wins}` : `${wins} of them`} can read better` : ""}`,
 		...(heldBack
 			? [
-					`${plural(heldBack, "conversation")} held back: ${looksText(heldBack, looksTaken)}`,
+					`${plural(heldBack, "conversation")} held back: ${looksText(heldBack, looksTakenBy)}`,
 				]
 			: []),
 	].join(" · ");

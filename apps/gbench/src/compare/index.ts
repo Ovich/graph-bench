@@ -46,7 +46,10 @@ import {
 	CONVERSATIONS_SPLIT,
 	doubtOf,
 	fewText,
+	heldBackForLook,
+	isHeldBackSpent,
 	settlesText,
+	smallestChangeOf,
 	smallestChangeText,
 } from "./settles";
 import { looksBefore, verdictBarOf } from "./verdict-bar";
@@ -169,9 +172,13 @@ export const Compare = {
 	/** T14: the smallest change these cases can read, in the score unit. */
 	smallestChangeText,
 	judgesFor,
-	/** How many looks were taken at these cases held back, by any experiment. */
-	looksTaken: (records: Records, cases: readonly string[]): number =>
-		looksBefore(records, { cases }).length,
+	/** The experiment of each look taken at these cases held back, by any experiment's finish. */
+	looksTakenBy: (records: Records, cases: readonly string[]): number[] =>
+		looksBefore(records, { cases }).map(({ setup }) => setup.experiment),
+	heldBackForLook,
+	isHeldBackSpent,
+	/** T14: the smallest change so many cases can read, in the score unit. */
+	smallestChangeOf,
 	fewText,
 	conversationsSplit: CONVERSATIONS_SPLIT,
 	doubtOf,

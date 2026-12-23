@@ -39,9 +39,9 @@ export function tooFewText(
 		: undefined;
 }
 
-/** `+16`, `−4` in the one score unit; a small change never written as none: `+0.4`. */
+/** `+16`, `−4` in the one score unit; a small change never written as none, `+0.4`; float noise and −0 read `0`. */
 function signedScore(score: number): string {
-	const shown = Math.round(score) || Number(score.toPrecision(1));
+	const shown = Math.round(score) || Math.round(score * 10) / 10 || 0;
 	return shown > 0 ? `+${shown}` : String(shown).replace(/^-/, "−");
 }
 

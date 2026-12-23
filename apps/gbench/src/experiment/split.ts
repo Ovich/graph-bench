@@ -38,6 +38,30 @@ function sidesTaken(records: Records) {
 	return sides;
 }
 
+/** How many of so many conversations a split holds back: a third, at least a confirmation's; none under twice the fewest. */
+const heldBackWanted = (conversations: number): number =>
+	conversations >= 2 * CONVERSATIONS_LEAST
+		? Math.max(CONVERSATIONS_LEAST, Math.round(conversations / 3))
+		: 0;
+
+/**
+ * The sides once `more` new conversations are recorded, each on no side yet: those held back before stay, new ones are
+ * drawn up to the third, and none is held back while too few could confirm.
+ */
+export function splitAfterRecording(
+	{ conversations, free, heldBefore }: Split,
+	more: number,
+): Pick<Split, "workedOn" | "heldBack"> {
+	const total = conversations + more;
+	const drawn = Math.min(
+		free + more,
+		Math.max(0, heldBackWanted(total) - heldBefore),
+	);
+	const canConfirm = heldBefore + drawn >= CONVERSATIONS_LEAST;
+	const held = canConfirm ? heldBefore + drawn : heldBefore;
+	return { workedOn: total - held, heldBack: canConfirm ? held : 0 };
+}
+
 const lotOf = (key: string) => createHash("sha256").update(key).digest("hex");
 
 export function splitOf(records: Records, cases: readonly CaseRecord[]): Split {
@@ -60,10 +84,7 @@ export function splitOf(records: Records, cases: readonly CaseRecord[]): Split {
 	);
 	const of = (side: Side) =>
 		[...conversations.keys()].filter((key) => sideOf.get(key)?.side === side);
-	const isSplit = conversations.size >= 2 * CONVERSATIONS_LEAST;
-	const wanted = isSplit
-		? Math.max(CONVERSATIONS_LEAST, Math.round(conversations.size / 3))
-		: 0;
+	const wanted = heldBackWanted(conversations.size);
 	const free = [...conversations.keys()]
 		.filter((key) => !sideOf.has(key))
 		.sort((one, other) => lotOf(one).localeCompare(lotOf(other)));
