@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
 	isLabPlace,
 	type LabPlace,
@@ -25,6 +25,7 @@ import { RunPicker } from "../runs";
 import { useRunStore } from "../store";
 import { useThemeToggle } from "../theme";
 import { ActivityPanel } from "./activity-panel";
+import { withAppRunRows } from "./activity-runs";
 import { SILENCE_SAID_AFTER_MS } from "./bench-connection";
 import { ExperimentsPane, isCallLabsAddress } from "./experiments-pane";
 import { GatheredBanner } from "./gathered-banner";
@@ -71,14 +72,13 @@ export function AppShell() {
 	const content = useRef<HTMLElement>(null);
 	const { theme, toggleTheme } = useThemeToggle();
 	const graphs = graphsShown(lastState);
-	const landing = landingPlaceOf(lastState);
 	const [placeAtLoad] = useState(() => {
 		const key = keyInAddress();
 		return key === undefined ? undefined : historyPlaceOfKey(key);
 	});
 	const { page, rows, show } = usePageAttention(
 		liveSeq,
-		landing,
+		(read) => landingPlaceOf(lastState, read),
 		placeAtLoad?.address,
 	);
 	const labPlace = labPlaceShown(page.shown);
@@ -114,13 +114,16 @@ export function AppShell() {
 		if (!isLabPlace(place) && place.call && tool !== "cost" && tool !== "cache")
 			setTool("calls");
 	};
-	/** L-4: the newest act names no run (a graph attached, say): the newest run instead, as the page lands. */
-	const goToNewest = (place: PageAddress) =>
-		goTo(
-			isLabPlace(place) || place.run
-				? place
-				: (landingPlaceOf(lastState, { isNewestRunAsked: true }) ?? place),
-		);
+	/** `n` (L-4, G-6): the newest place, as the page lands: the run started last, or the agent's last act when newer. */
+	const goToNewest = (newestLine: PageAddress | undefined) => {
+		const newest = landingPlaceOf(lastState, rows) ?? newestLine;
+		if (newest) goTo(newest);
+	};
+	// G-7: the foot says the app's own runs among the acts, newest last, so its line is the turn's newest run
+	const footRows = useMemo(
+		() => withAppRunRows(rows, lastState?.runs ?? []),
+		[rows, lastState?.runs],
+	);
 	const projectName = lastState?.project.name ?? "";
 	const opened = useOpenedPlace();
 	// where the agent is, and a ring each time the records change: an act, or a reply come in for a send under way
@@ -150,13 +153,13 @@ export function AppShell() {
 		);
 		if ("problem" in reading) {
 			// L-a: an address kept from records since gone lands on the newest recorded run, said quietly at the bar
-			const instead = landingPlaceOf(lastState, { isNewestRunAsked: true });
+			const instead = landingPlaceOf(lastState, rows);
 			if (instead) {
 				keepSaid.current = true;
 				show(instead);
 			}
 			return setLinkProblem(
-				`${key}: ${reading.problem}${instead?.run ? "; the newest run shown" : ""}`,
+				`${key}: ${reading.problem}${instead && !isLabPlace(instead) && instead.run ? "; the newest run shown" : ""}`,
 			);
 		}
 		keepSaid.current = false;
@@ -425,7 +428,7 @@ export function AppShell() {
 					))}
 			</main>
 			<ActivityPanel
-				rows={rows}
+				rows={footRows}
 				newSeen={page.newSeen}
 				onGo={goTo}
 				onGoNewest={goToNewest}

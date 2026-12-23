@@ -154,8 +154,8 @@ export function ActivityPanel(props: {
 	newSeen: Record<string, true>;
 	/** The human goes where an act was. */
 	onGo: (place: PageAddress) => void;
-	/** `n` and the newest line: where the newest act was, its run found when it names none (L-4). */
-	onGoNewest: (place: PageAddress) => void;
+	/** `n`: the newest place (G-6), the newest line's when the shell knows none. */
+	onGoNewest: (newestLine: PageAddress | undefined) => void;
 	/** A ring for each act the page learns of. */
 	beat: number;
 	stopped: boolean;
@@ -169,7 +169,7 @@ export function ActivityPanel(props: {
 	const newest = useCalm(lines.at(-1), LINE_STANDS_MS);
 	const place = newest && placeOf(newest.row);
 	const go = useRef<() => void>(() => undefined);
-	go.current = () => place && props.onGoNewest(place);
+	go.current = () => props.onGoNewest(place);
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
 			if (event.defaultPrevented || !isPageKey(event)) return;
@@ -210,9 +210,9 @@ export function ActivityPanel(props: {
 						className="lastcmd"
 						// a description of the newest act: one line, read whole in the list
 						data-long=""
-						title={`go there (${NEWEST_ACT_KEY})`}
+						title="go there"
 						data-testid="activity-last"
-						onClick={() => props.onGoNewest(place)}
+						onClick={() => props.onGo(place)}
 					>
 						{timesOf(newest, props.rows)}
 						{wordsOf(newest.row)}
@@ -236,7 +236,7 @@ export function ActivityPanel(props: {
 					</span>
 					<kbd>g</kbd> graphs <kbd>/</kbd> <span className="finds">find</span>
 					<span className="goes">address</span> <kbd>a</kbd> activity{" "}
-					<kbd>{NEWEST_ACT_KEY}</kbd> newest act <kbd>{FOLD_RAIL_KEY}</kbd> menu
+					<kbd>{NEWEST_ACT_KEY}</kbd> newest <kbd>{FOLD_RAIL_KEY}</kbd> menu
 				</span>
 			</div>
 			{open && (

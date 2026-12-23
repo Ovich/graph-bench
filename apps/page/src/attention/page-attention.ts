@@ -1,6 +1,6 @@
 // What one Activity row does to the page, pure: it marks a graph. It never changes the place
-// shown (the human, 2026-12-14): a page opened with no place lands once, where the agent last worked; after that only
-// the human moves it.
+// shown (the human, 2026-12-14): a page opened with no place lands once, on the newest place (the shell's landing,
+// G-1: the newest run, or the agent's last act when newer); after that only the human moves it.
 import type { ActivityRow, GraphMark, MarkCause } from "@graph-bench/contracts";
 
 /** Where the page is: a graph's place, or the Experiments screen's (call-labs#D26). */
@@ -95,16 +95,9 @@ function read(page: PageState, row: ActivityRow): PageState {
 	return page.shown || !place ? next : show(next, place);
 }
 
-/**
- * The rows from before the page opened: their marks, then a page with no place yet lands on the newest act (v2-F16). A
- * page that opened at an address (a reload) stays there.
- */
+/** The rows from before the page opened: their marks. Where a page with no place lands is the shell's (G-1). */
 function catchUp(page: PageState, rows: ActivityRow[]): PageState {
-	const next = rows.reduce(marked, page);
-	const place = newestActOf(rows);
-	return page.shown || !place
-		? next
-		: show(next, placeOf(place) as PageAddress);
+	return rows.reduce(marked, page);
 }
 
 /** Where the agent is: the newest act that names a place. */
