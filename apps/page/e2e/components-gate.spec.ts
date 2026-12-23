@@ -552,19 +552,26 @@ test("the keyboard: a tip on focus, what opened has the keys, the first j opens 
 	await showGraph(page, "agent_js");
 	await goTo(page, "agent_js/ok");
 	await page.getByTestId("tool-tab-state").click();
-	// Settled before the first Tab: the State tool's rows read (rows arriving can scroll their pane, and any scroll puts a
-	// tip away) and the cap drawn with its spend read, the figure the keyboard reaches; else the cap, reached within the
-	// first stops, could be passed while either still came
-	await expect(
-		page.locator('[data-component="state-channel-row"]').first(),
-	).toBeVisible();
+	// The cap drawn with its spend read: the figure the keyboard reaches ("No budget" is words alone)
 	await expect(
 		page.locator('[data-component="SpendingCap"][tabindex="0"]'),
 	).toBeVisible();
-	// D1-3: Tab from the page's top; the budget, a server's row, a tool tab and the address bar say their words in a tip
+	// D1-3: Tab from the page's top; the budget, a server's row, a tool tab and the address bar say their words in a tip.
+	// Tabbed until each has been reached, never a fixed count: how many stops lie between them depends on how many rows
+	// the State tool has read by then, and a walk cut short missed whichever came last (the cap, or the address bar)
+	const tippedNames = [
+		"SpendingCap",
+		"server-row",
+		"tool-tab-calls",
+		"address-bar",
+	];
 	await page.locator("body").click({ position: { x: 600, y: 5 } });
 	const tipped = new Set<string>();
-	for (let stop = 0; stop < 80; stop++) {
+	for (
+		let stop = 0;
+		stop < 400 && !tippedNames.every((name) => tipped.has(name));
+		stop++
+	) {
 		await page.keyboard.press("Tab");
 		const reached = await page.evaluate(() => {
 			const on = document.activeElement as HTMLElement | null;
@@ -580,14 +587,7 @@ test("the keyboard: a tip on focus, what opened has the keys, the first j opens 
 		});
 		if (reached.name && reached.tip) tipped.add(reached.name);
 	}
-	expect([...tipped]).toEqual(
-		expect.arrayContaining([
-			"SpendingCap",
-			"server-row",
-			"tool-tab-calls",
-			"address-bar",
-		]),
-	);
+	expect([...tipped]).toEqual(expect.arrayContaining(tippedNames));
 	// D1-5: rows shown, the first j opens the first call, as State's j does
 	await page.getByTestId("tool-tab-calls").click();
 	const firstCall = page.locator('[data-component="call-row"][data-call]');
