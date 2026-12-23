@@ -5,7 +5,6 @@
 // never stops early and continues a stopped round. The round's record (`setup.rounds`) is kept as it goes; the plan is
 // said first, each wave's tally once it is judged (§3.3, §3.4).
 import {
-	type ComparisonWave,
 	tryPlanWordsOf,
 	unreachableAtBarWordsOf,
 	waveJudgedWordsOf,
@@ -393,23 +392,6 @@ async function wavesRun(
 		kind: "complete",
 		...(outOfReachAfter === undefined ? {} : { outOfReachAfter }),
 	};
-}
-
-/**
- * The wave a version's round stands at while it is left open (stopped, a quick look, or cut short): the wave its last
- * judged comparison was drawn after; none for a round complete, or a version with no round in waves. A re-ask of the
- * questions judges what it holds there again, never its replays sent to the full set (sequential-testing §2.9).
- */
-export function waveLeftOpenOf(
-	records: Records,
-	{ setup }: ExperimentRecord,
-	version: string,
-): ComparisonWave | undefined {
-	const round = setup.rounds?.[version];
-	const waves = setup.waves?.conversations.length ?? 0;
-	if (!round || round.done.some(({ wave }) => wave === waves)) return undefined;
-	const last = round.done.at(-1);
-	return last && records.comparisons.get(last.comparison)?.setup.wave;
 }
 
 /** A re-ask drawn on a round left open: its wave's record names the comparison drawn now, so the round reads it. */

@@ -42,7 +42,7 @@ export interface RoundData {
 }
 
 /** A round's answer where it gives no verdict: its text, its next lines, its JSON, and its Activity line. */
-export interface RoundTold {
+interface RoundTold {
 	text: string;
 	next: string[];
 	data: RoundData;

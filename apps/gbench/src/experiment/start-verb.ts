@@ -12,7 +12,7 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { casesAsked } from "../cases";
-import { Compare, type JudgedExperiment } from "../compare";
+import { Compare } from "../compare";
 import { capGate } from "../cost";
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { localTimeText } from "../lib/local-time";
@@ -44,7 +44,7 @@ import {
 	finalUseOf,
 	questionsOf,
 } from "./final-step";
-import { judgedPairsOf } from "./judged-pairs";
+import { pairsStartAsksOf, waveLeftOpenOf } from "./judged-pairs";
 import { offerLabels } from "./labels";
 import { Overview } from "./overview";
 import { permissionsMissing } from "./permissions";
@@ -59,10 +59,9 @@ import { atOnceFirst } from "./rate-limit-room";
 import { atOnceOf, REPLAYS } from "./replays";
 import { replaysText } from "./replays-text";
 import { roundPlanLines, wavesAtStart } from "./round-plan";
-import { keepWaveDrawn, waveLeftOpenOf } from "./round-run";
+import { keepWaveDrawn } from "./round-run";
 import { rubricsOf } from "./rubric-history";
 import {
-	type Compared,
 	judgingAgentBeside,
 	reaskedLines,
 	scored,
@@ -288,43 +287,6 @@ const triedIn = (held: ExperimentRecord | undefined): number =>
 	held ? held.setup.versions.length - 1 + rubricsOf(held.setup).length - 1 : 0;
 
 /**
- * The comparisons start asks: the original against itself, and each version judged and not set aside against the
- * original and against the version it was built on.
- */
-function askedByStart(
-	context: VerbContext<Records>,
-	experiment: ExperimentRecord,
-	judged: JudgedExperiment,
-): { versions: string[]; asked: Compared[] } {
-	const at = Versions.at(context);
-	const original = originalIn(context.records, experiment);
-	const setAside = setAsideIn(experiment);
-	const versions = experiment.setup.versions.filter(
-		(name) =>
-			name !== original &&
-			!setAside.has(name) &&
-			judged.samplesOf(name, false).length,
-	);
-	return {
-		versions,
-		asked: versions.length
-			? versions.flatMap((version, index) => {
-					// a round left open keeps its wave: what it holds judged again there, never against its parent
-					const wave = waveLeftOpenOf(context.records, experiment, version);
-					if (!wave)
-						return judgedPairsOf(at, experiment, version, {
-							withSelfCheck: index === 0,
-						});
-					return [
-						...(index === 0 ? [{ a: original, b: original }] : []),
-						{ a: original, b: version, wave },
-					];
-				})
-			: [{ a: original, b: original }],
-	};
-}
-
-/**
  * T49, V5-5: what the file changes of a held experiment's questions asks again on the replays it keeps, counted as start
  * counts it: the same comparisons, judged by the questions of the file as it is now; the replays still lacking.
  */
@@ -353,7 +315,7 @@ function askedAgainLines(
 	return reaskedLines(
 		context,
 		judged,
-		askedByStart(context, asNow, judged).asked,
+		pairsStartAsksOf(context, asNow, judged).asked,
 		lacking,
 	).map((each) => `  ${each}`);
 }
@@ -549,7 +511,7 @@ async function started(
 		);
 	const judged = judgedOf(records, experiment, plan.references);
 	const setAside = setAsideIn(experiment);
-	const { versions, asked } = askedByStart(context, experiment, judged);
+	const { versions, asked } = pairsStartAsksOf(context, experiment, judged);
 	const drawn = await scored(context, judged, asked, again, ways.wait);
 	for (const each of drawn) keepWaveDrawn(records, experiment.n, each);
 	const [selfCheck] = drawn;
@@ -702,7 +664,7 @@ function isReadingTheSame(
 	if (!changes.every(({ what }) => what === "reader changed")) return false;
 	const asNow = { ...held, setup: { ...held.setup, rubric } };
 	const judged = judgedOf(records, asNow, references);
-	return askedByStart(context, asNow, judged)
+	return pairsStartAsksOf(context, asNow, judged)
 		.asked.flatMap((each) => Compare.notCountedNow({ records }, judged, each))
 		.every(({ asked }) => asked === 0);
 }
