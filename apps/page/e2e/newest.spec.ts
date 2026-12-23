@@ -6,8 +6,8 @@ import { expect, test } from "@playwright/test";
 
 // G-1, G-3, G-6, G-7: the client's turn, made up. The agent's last act named a seeded run hours ago; the app's own runs
 // came since (they write no Activity), one still running, and an older run left "running". A fresh page (the hub's link
-// opens the page's plain address), `n`, and a graph opened with no run each land on the true newest; the foot's line is
-// the turn's newest run.
+// opens the page's plain address), `n`, and a graph opened with no run each land on the true newest; the foot says the
+// turn's runs in time.
 const entry = resolve(import.meta.dirname, "../../gbench/src/main.ts");
 const recordsEntry = resolve(import.meta.dirname, "../../gbench/src/records");
 const gitEntry = resolve(import.meta.dirname, "../../gbench/src/lib/git");
@@ -67,10 +67,18 @@ records.close();`,
 		await page.goto(url);
 		await expect(page.getByTestId("graph-name")).toHaveText("intake");
 		await expect(picked).toContainText("r30");
-		// G-7: the foot's line is the turn's newest run, not the old act
-		await expect(page.getByTestId("activity-last")).toContainText(
-			"intake/r30 ran in the app",
+		// G-7: the foot says the turn's runs, in time after the old act (the bench's own start rows come later still)
+		await page.getByTestId("activity-toggle").click();
+		const said = page.getByTestId("activity-rows");
+		await expect(said).toContainText("intake/r30 ran in the app");
+		const text = (await said.textContent()) ?? "";
+		expect(text.indexOf("seeded")).toBeLessThan(
+			text.indexOf("application/r398"),
 		);
+		expect(text.indexOf("application/r398")).toBeLessThan(
+			text.indexOf("intake/r30 ran in the app"),
+		);
+		await page.getByTestId("activity-toggle").click();
 
 		// G-3: the graph opened with no run, from one of its older runs, while a newer one runs
 		await page.goto(`${url}#application/r398`);
