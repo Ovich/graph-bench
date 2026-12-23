@@ -10,14 +10,10 @@ import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, Records } from "../records";
-import { originalIn } from "./experiment-state";
+import { originalIn, setAsideIn } from "./experiment-state";
 import { Overview } from "./overview";
 import { Stopped } from "./replays";
 import { rubricsOf } from "./rubric-history";
-
-/** The versions an experiment set aside. */
-export const setAsideIn = ({ setup }: Pick<ExperimentRecord, "setup">) =>
-	new Set(setup.setAside ?? []);
 
 /** The questions a version's results were last judged on, by their number; none while it has none. */
 export function judgedOnOf(
