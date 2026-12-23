@@ -20,9 +20,10 @@ import type {
 } from "../records";
 import { originalIn } from "./experiment-state";
 import type { ReplaysDone } from "./replays-text";
+import { wavesAtStart } from "./round-plan";
 import { scored } from "./scored";
 import { judgedNow, versionReplayed } from "./trying";
-import { wave0CasesOf, wavePlanFor, workedConversationsOf } from "./waves";
+import { wave0CasesOf, workedConversationsOf } from "./waves";
 import { lackingOf, type Ways } from "./working";
 
 interface RoundAsked {
@@ -69,7 +70,7 @@ function planOf(records: Records, experiment: ExperimentRecord): RoundPlan {
 	const cases = Cases.named(records, [...tuning, ...test]);
 	let plan = setup.waves;
 	if (!plan) {
-		plan = wavePlanFor(records, setup.file.read, cases, tuning);
+		plan = wavesAtStart(records, setup.file.read, cases, tuning).plan;
 		const now = records.experiments.get(n) as ExperimentRecord;
 		records.experiments.setup(n, { ...now.setup, waves: plan });
 	}
