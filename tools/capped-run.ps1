@@ -10,7 +10,8 @@ param([int]$MemoryMB = 0)
 $ErrorActionPreference = 'Stop'
 
 # the person's key in this machine's environment never reaches the command (tools/real-key.mjs's rule, T142): the job's
-# processes inherit this one's environment
+# processes inherit this one's environment. Started from capped-run.mjs, which removed both already, this finds none: it
+# is for this script run directly only
 if ($env:GBENCH_ALLOW_REAL_KEY -ne '1') {
 	$realKeys = @('GBENCH_ANTHROPIC_API_KEY', 'ANTHROPIC_API_KEY') | Where-Object { Test-Path "Env:$_" }
 	if ($realKeys) {
