@@ -3,7 +3,7 @@
 // Last run, Experiments, On disk; never the experiments' columns.
 import type { ProjectEntry, ProjectsExperiments } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
-import { PathBreaks } from "../lib/path-breaks";
+import { PathBreaks } from "../lib/word-breaks";
 import { agoWords, sizeWords } from "./index-words";
 
 /** One repository and the project homes that are its checkouts or its folders; the main checkout's first. */

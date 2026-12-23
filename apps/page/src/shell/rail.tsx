@@ -18,7 +18,7 @@ import { useNow } from "../lib/clock";
 import { useKeyboardTip } from "../lib/explained";
 import { releaseFocusAfterPointer } from "../lib/page-key";
 import { Pulse } from "../lib/pulse";
-import { UnderscoreBreaks } from "../lib/underscore-breaks";
+import { UnderscoreBreaks } from "../lib/word-breaks";
 import { RecordBar } from "../recording";
 import { graphMarkWordsOf, notServedGraphsOf } from "./graph-mark-words";
 import { graphsOnce, graphsShown } from "./graphs-once";
