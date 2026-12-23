@@ -1,7 +1,9 @@
 // V1-51: what a run that failed on one of the bench's own servers (the original's, a version's) says beside its error:
 // the first error its server's log holds, and, where that is a missing key or variable, that variable by name and the
-// three ways to give it to those servers, never the log alone. Reads the log's text only.
-import { readFileSync } from "node:fs";
+// three ways to give it to those servers, never the log alone; and, while one starts, what its log says of why it never
+// answered (a module missing, the error it ended on). Reads the log's text only.
+import { readFileSync, statSync } from "node:fs";
+import { oneLine } from "../lib/command-lines";
 import { isMissingSetting, missingVariableOf } from "../lib/missing-setting";
 
 /** A line that says an error: `Error:`, a named error or exception, a traceback. */
@@ -54,6 +56,16 @@ export async function serverFailureLines(
 	];
 }
 
+/** Node's sign-off after an uncaught error, never the error itself. */
+const RUNTIME_SIGN_OFF = /^Node\.js v\d/;
+
+/** V7-4: the error a server's log ends on: its last line saying an error, else its last line; none where it holds none. */
+export function lastErrorLineOf(log: string): string | undefined {
+	const said = logLinesOf(log).filter((line) => !RUNTIME_SIGN_OFF.test(line));
+	const line = said.findLast((each) => ERROR_LINE.test(each)) ?? said.at(-1);
+	return line && shortened(line);
+}
+
 /** C3-3: the last `count` lines a server's log holds since it started, each shortened; none where it can't be read. */
 export const serverLogTail = (log: string, count: number): string[] =>
 	logLinesOf(log).slice(-count).map(shortened);
@@ -74,3 +86,23 @@ function logLinesOf(log: string | undefined): string[] {
 
 const shortened = (line: string): string =>
 	line.length > SHOWN_CHARS ? `${line.slice(0, SHOWN_CHARS - 1)}…` : line;
+
+const MODULE_MISSING =
+	/^.*(?:ModuleNotFoundError: |Cannot find (?:module|package) ['"]|No module named ['"]).*$/m;
+/** A server that says so and nothing more for so long is not coming: one that only notes it goes on starting. */
+const SILENT_AFTER_MS = 3_000;
+
+/** The line in which a starting server says a module is missing, once it is over or has said nothing since for a while. */
+export function missingModuleIn(
+	log: string,
+): (isOver: boolean) => string | undefined {
+	let read = { size: 0, at: performance.now() };
+	return (isOver) => {
+		const { size } = statSync(log);
+		if (size !== read.size) read = { size, at: performance.now() };
+		if (!isOver && performance.now() - read.at < SILENT_AFTER_MS)
+			return undefined;
+		const [line] = MODULE_MISSING.exec(readFileSync(log, "utf8")) ?? [];
+		return line && oneLine(line).trim().slice(0, 300);
+	};
+}
