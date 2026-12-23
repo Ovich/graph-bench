@@ -1,10 +1,11 @@
-// Where the page lands, in one place so another rule (the "live-now" landing being prototyped) can replace it whole.
+// Where the page lands, in one place: a fresh page with runs arriving lands on Now (doc 1374, isLandingOnNowAt).
 // A fresh page: the first live graph by name, by the brief's rule (graph-bench-large-state#D13, graph-bench-field-fixes#D1,
 // field-fixes-2#D1): its server up and still listing it; never one "not served now". An address that names nothing
 // (a link or a hash kept from records since gone, L-a) and `n` when the newest act names no run (L-4): the newest run,
 // a live one else the newest recorded, as is a page with nothing served.
 import type { AgentServerState, InstanceState } from "@graph-bench/contracts";
 import type { GraphPlace } from "../attention";
+import { isLandingOnNow } from "../runs";
 
 /** The first served graph's id, or undefined while none is served. */
 export function landingGraphOf(
@@ -40,3 +41,9 @@ export function landingPlaceOf(
 		(notAttached ? { graphId: notAttached } : undefined)
 	);
 }
+
+/** doc 1374: a page opened at no address lands on Now while recording is on and a run started in the last 2 min; else as above. */
+export const isLandingOnNowAt = (
+	state: InstanceState,
+	nowMs: number,
+): boolean => isLandingOnNow(state.runs, state.recording.on, nowMs);

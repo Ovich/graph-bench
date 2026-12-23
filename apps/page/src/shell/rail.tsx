@@ -11,15 +11,17 @@ import {
 	type MarkCause,
 	OLDER_HOOK_WORDS,
 } from "@graph-bench/contracts";
-import { isLabPlace, type PageAddress } from "../attention";
+import { isGraphPlace, isLabPlace, type PageAddress } from "../attention";
 import { SpendingCapLine } from "../cost";
 import { countOf } from "../lib/amount-words";
 import { useNow } from "../lib/clock";
 import { useKeyboardTip } from "../lib/explained";
 import { releaseFocusAfterPointer } from "../lib/page-key";
-import { Pulse } from "../lib/pulse";
+import { Live, Pulse } from "../lib/pulse";
 import { UnderscoreBreaks } from "../lib/underscore-breaks";
 import { RecordBar } from "../recording";
+import { agoWordsOf, liveRunsOf } from "../runs";
+import "./now-entries.css";
 import { graphMarkWordsOf, notServedGraphsOf } from "./graph-mark-words";
 import { graphsOnce, graphsShown } from "./graphs-once";
 import {
@@ -59,6 +61,9 @@ export function Rail(props: {
 	onToggleTheme: () => void;
 	folded: boolean;
 	onFold: () => void;
+	/** Now is shown (doc 1374). */
+	onNowShown: boolean;
+	onNow: () => void;
 	/** The Experiments screen is shown. */
 	onLabs: boolean;
 	onExperiments: () => void;
@@ -140,6 +145,12 @@ export function Rail(props: {
 			</div>
 			{/* the project's own, so under its name: never beside one screen's entry */}
 			{!reading && <SpendingCapLine spending={props.state?.spending} />}
+			<NowEntry
+				liveCount={liveRunsOf(props.state?.runs ?? []).length}
+				isRecording={props.state?.recording?.on ?? false}
+				isShown={props.onNowShown}
+				onNow={props.onNow}
+			/>
 			<button
 				type="button"
 				className={
@@ -272,6 +283,51 @@ export function Rail(props: {
 }
 
 type RailProps = Parameters<typeof Rail>[0];
+
+/** doc 1374, now-nav: Now, above Experiments; the live pulse while runs record, else a still dot. */
+function NowEntry(props: {
+	liveCount: number;
+	isRecording: boolean;
+	isShown: boolean;
+	onNow: () => void;
+}) {
+	const says =
+		props.liveCount > 0
+			? `${countOf(props.liveCount, "run")} recording now, across every graph. Opens Now: every run as it is recorded, by turn.`
+			: props.isRecording
+				? "Recording is on; no run right now. Opens Now: the last runs, by turn."
+				: "Recording is off. Opens Now: the runs already kept.";
+	return (
+		<button
+			type="button"
+			className={props.isShown ? "rail-x on" : "rail-x"}
+			title={says}
+			data-testid="now-entry"
+			data-component="now-nav"
+			onClick={props.onNow}
+		>
+			<span className="rail-now-mark">
+				{props.liveCount > 0 ? (
+					<Live />
+				) : (
+					<span className="rail-still" aria-hidden="true" />
+				)}
+			</span>
+			<span className="rail-words">Now</span>
+		</button>
+	);
+}
+
+/** When a graph last ran: its own field, else the newest of its runs the state lists. */
+function lastRunAtOf(
+	graph: GraphState,
+	state: InstanceState | null,
+): string | undefined {
+	return (
+		graph.lastRunAt ??
+		state?.runs?.find((run) => run.graphId === graph.graph_id)?.startedAt
+	);
+}
 
 /** The recording line's end while no hooked app runs (T116a): the app's row says it. */
 const NO_HOOKED_APP = " (no hooked app running)";
@@ -528,15 +584,32 @@ function GraphRow(props: {
 		);
 	const agentHere =
 		rail.agentAt &&
-		!isLabPlace(rail.agentAt) &&
+		isGraphPlace(rail.agentAt) &&
 		rail.agentAt.graphId === graph.graph_id;
+	// doc 1374: the live pulse beside a graph recording a run now; else when it last ran, its count in the tooltip
+	const isRecordingRun = liveRunsOf(rail.state?.runs ?? []).some(
+		(run) => run.graphId === graph.graph_id,
+	);
+	const lastRunAt = lastRunAtOf(graph, rail.state);
+	const nowMs = useNow(5_000);
+	const runsSaid =
+		graph.runCount === undefined ? undefined : countOf(graph.runCount, "run");
 	return (
 		<button
 			type="button"
 			className={`g${graph.graph_id === rail.shownGraph ? " on" : ""}${graph.state && graph.state !== "up" ? " dim" : ""}`}
 			data-testid={`sidebar-graph-${graph.graph_id}`}
 			data-component="graph-row"
-			title={props.title}
+			title={[
+				isRecordingRun
+					? `${graph.name} is recording a run now`
+					: lastRunAt &&
+						`${graph.name}: last run ${agoWordsOf(nowMs - Date.parse(lastRunAt))}`,
+				runsSaid,
+				props.title,
+			]
+				.filter(Boolean)
+				.join("\n")}
 			onClick={() => rail.onShow(graph.graph_id)}
 		>
 			{/* the mark left of the name; an empty slot keeps the names in line */}
@@ -554,14 +627,14 @@ function GraphRow(props: {
 				!["up", "cant-reach", "not-attached"].includes(graph.state) && (
 					<span className="gstate">{graphStateShort[graph.state]}</span>
 				)}
-			{graph.runCount !== undefined && (
-				<span
-					className="c"
-					data-testid="graph-run-count"
-					title={countOf(graph.runCount, "run")}
-				>
-					{countOf(graph.runCount, "run")}
-				</span>
+			{isRecordingRun ? (
+				<Live title={`${graph.name} is recording a run now`} />
+			) : (
+				lastRunAt && (
+					<span className="c" data-testid="graph-last-run" title={runsSaid}>
+						{agoWordsOf(nowMs - Date.parse(lastRunAt))}
+					</span>
+				)
 			)}
 		</button>
 	);

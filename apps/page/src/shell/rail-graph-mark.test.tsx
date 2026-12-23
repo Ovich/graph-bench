@@ -33,6 +33,8 @@ const railWith = (
 			onToggleTheme={() => {}}
 			folded={false}
 			onFold={() => {}}
+			onNowShown={false}
+			onNow={() => {}}
 			onLabs={false}
 			onExperiments={() => {}}
 			onCallLabsShown={false}

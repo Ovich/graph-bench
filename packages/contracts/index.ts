@@ -549,6 +549,8 @@ export interface GraphState {
 	markSources?: number[];
 	/** How many runs the records hold for it, the sidebar's `3r` (calls#D22). */
 	runCount?: number;
+	/** When its newest run started (ISO): the rail's "N s ago" (doc 1374). */
+	lastRunAt?: string;
 }
 
 export type RunStatus =

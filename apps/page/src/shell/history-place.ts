@@ -2,7 +2,12 @@
 // tool (call-labs#D36). A reload, Back or a typed address reads it back, so the screen lands where the hash says
 // (experience-fixes#D16, v2-F14). A graph's place is written as the address bar says it, `<graph>/<run>/<call>?tool=<tool>`
 // (L-5): the run shown is in it even when the page chose it, so a reload keeps the run.
-import { isLabPlace, type PageAddress } from "../attention";
+import {
+	isLabPlace,
+	isNowPlace,
+	NOW_PLACE,
+	type PageAddress,
+} from "../attention";
 import { isExperimentsAddress } from "../experiment";
 import { EXPERIMENTS_ADDRESS, labScreenAddressOf } from "../lab";
 import { PAGE_TOOLS, type PageTool } from "./page-tools";
@@ -13,16 +18,22 @@ export interface HistoryPlace {
 	tool?: PageTool;
 }
 
-/** A lab's place names no tool. */
+/** Now's word (doc 1374), as `experiments` is the Experiments screen's. */
+export const NOW_ADDRESS = "now";
+
+/** A lab's place and Now name no tool. */
 export const historyPlaceOf = (
 	address: PageAddress | undefined,
 	tool: PageTool,
 ): HistoryPlace =>
-	address && isLabPlace(address) ? { address } : { address, tool };
+	address && (isLabPlace(address) || isNowPlace(address))
+		? { address }
+		: { address, tool };
 
 /** The Experiments screen's address is the words a human says and types; a graph's, its address bar's words and its tool. */
 export function historyKeyOf(place: HistoryPlace): string {
 	const { address } = place;
+	if (address && isNowPlace(address)) return NOW_ADDRESS;
 	if (address && isLabPlace(address) && isExperimentsAddress(address.lab))
 		return address.lab;
 	if (address && isLabPlace(address)) return labScreenAddressOf(address);
@@ -45,6 +56,7 @@ export function historyKeyOf(place: HistoryPlace): string {
 /** The place a hash key names; `undefined` for one the page never wrote. */
 export function historyPlaceOfKey(key: string): HistoryPlace | undefined {
 	if (key === EXPERIMENTS_ADDRESS) return { address: { lab: "" } };
+	if (key === NOW_ADDRESS) return { address: NOW_PLACE };
 	// node-replay#D14, T11: a calibration, a comparison, a sample's run, the call labs: at the address the bench prints
 	if (isExperimentsAddress(key)) return { address: { lab: key } };
 	const lab = /^lab:([^/]+)$/.exec(key)?.[1];

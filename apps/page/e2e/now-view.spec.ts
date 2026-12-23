@@ -96,9 +96,7 @@ async function standInForTheBench(page: Page) {
 	await page.route("**/api/runs?graph=*", (route) => {
 		const graph = new URL(route.request().url()).searchParams.get("graph");
 		route.fulfill({
-			json: served.runs
-				.filter((run) => run.graphId === graph)
-				.map(summaryOf),
+			json: served.runs.filter((run) => run.graphId === graph).map(summaryOf),
 		});
 	});
 	await page.route(/\/api\/runs\/[^/]+\/[^/?]+$/, (route) => {
@@ -177,9 +175,7 @@ test("a live turn appears on Now within 2 s of its start; nested runs in call or
 	await page.goto(instance.url);
 	await page.getByTestId("now-entry").click();
 	await expect(page.getByTestId("now-view")).toBeVisible();
-	await expect(page.getByTestId("now-quiet")).toContainText(
-		"no run right now",
-	);
+	await expect(page.getByTestId("now-quiet")).toContainText("no run right now");
 	served.runs = [...liveTurnOf(), ...EARLIER];
 	await expect(
 		page.getByTestId("now-run").filter({ hasText: "application/r235" }),

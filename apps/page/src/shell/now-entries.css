@@ -1,4 +1,4 @@
-/* LiveNow (doc 1374): the header line's right end; a quiet word when nothing runs. */
+/* The ways to Now (doc 1374): LiveNow at the header line's right end, a quiet word when nothing runs; the rail's now-nav. */
 .live-now {
 	display: inline-flex;
 	flex: none;
@@ -41,4 +41,23 @@
 	.live-now-short {
 		display: inline;
 	}
+}
+.hd-title {
+	padding: 5px 6px;
+	color: var(--ink);
+	font-weight: 600;
+}
+.rail-now-mark {
+	display: inline-flex;
+	justify-content: center;
+	align-items: center;
+	width: 16px;
+	flex: none;
+}
+.rail-still {
+	display: inline-block;
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: var(--line2);
 }

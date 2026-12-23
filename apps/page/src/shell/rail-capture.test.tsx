@@ -32,6 +32,8 @@ const railOf = (server: AgentServerState, more: Partial<InstanceState> = {}) =>
 			onToggleTheme={() => {}}
 			folded={false}
 			onFold={() => {}}
+			onNowShown={false}
+			onNow={() => {}}
 			onLabs={false}
 			onExperiments={() => {}}
 			onCallLabsShown={false}
@@ -147,6 +149,8 @@ test("T126 V2-4: an app project's footer says the CLI's store capture and app pr
 			onToggleTheme={() => {}}
 			folded={false}
 			onFold={() => {}}
+			onNowShown={false}
+			onNow={() => {}}
 			onLabs={false}
 			onExperiments={() => {}}
 			onCallLabsShown={false}
@@ -231,6 +235,8 @@ test("T126 V2-17, IS-3: a graph whose server is down says its server's silence i
 			onToggleTheme={() => {}}
 			folded={false}
 			onFold={() => {}}
+			onNowShown={false}
+			onNow={() => {}}
 			onLabs={false}
 			onExperiments={() => {}}
 			onCallLabsShown={false}

@@ -3,8 +3,8 @@
 // the human moves it.
 import type { ActivityRow, GraphMark, MarkCause } from "@graph-bench/contracts";
 
-/** Where the page is: a graph's place, or the Experiments screen's (call-labs#D26). */
-export type PageAddress = GraphPlace | LabPlace;
+/** Where the page is: a graph's place, the Experiments screen's (call-labs#D26), or Now (doc 1374). */
+export type PageAddress = GraphPlace | LabPlace | NowPlace;
 
 /** A graph and, when one is picked, a run of it and a model call of the run (calls#D21). */
 export interface GraphPlace {
@@ -30,6 +30,19 @@ export interface LabPlace {
 
 export const isLabPlace = (address: PageAddress): address is LabPlace =>
 	"lab" in address;
+
+/** Now (doc 1374): every graph's runs as they are recorded, by turn; its address is the word `now`. */
+export interface NowPlace {
+	now: true;
+}
+
+export const NOW_PLACE: NowPlace = { now: true };
+
+export const isNowPlace = (address: PageAddress): address is NowPlace =>
+	"now" in address;
+
+export const isGraphPlace = (address: PageAddress): address is GraphPlace =>
+	"graphId" in address;
 
 export interface PageState {
 	shown?: PageAddress;
@@ -73,7 +86,7 @@ function marked(page: PageState, row: ActivityRow): PageState {
 /** A graph shown loses its `new` mark (see-graph#D40 (6)). */
 function seen(page: PageState): PageState {
 	const { shown } = page;
-	if (!shown || isLabPlace(shown) || page.marks[shown.graphId] !== "new")
+	if (!shown || !isGraphPlace(shown) || page.marks[shown.graphId] !== "new")
 		return page;
 	const { [shown.graphId]: _new, ...marks } = page.marks;
 	return {

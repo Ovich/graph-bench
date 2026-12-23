@@ -30,6 +30,8 @@ export function RunHeader(props: {
 	onTool: (tool: PageTool) => void;
 	onGraphs: () => void;
 	runPicker: ReactNode;
+	/** LiveNow (doc 1374): the line's right end, in every place. */
+	liveNow?: ReactNode;
 }) {
 	const { run } = props;
 	const marks = useTabMarks({
@@ -77,6 +79,7 @@ export function RunHeader(props: {
 					withoutCost={props.tool === "cost"}
 				/>
 			)}
+			{props.liveNow}
 		</header>
 	);
 }

@@ -13,6 +13,8 @@ test("before the state answers, the rail says nothing of reading and draws no pl
 			onToggleTheme={() => {}}
 			folded
 			onFold={() => {}}
+			onNowShown={false}
+			onNow={() => {}}
 			onLabs={false}
 			onExperiments={() => {}}
 			onCallLabsShown={false}

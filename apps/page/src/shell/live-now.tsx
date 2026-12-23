@@ -1,7 +1,8 @@
 // LiveNow (doc 1374): the header line's right end, before the budget corner, in every place: how many runs record now
 // across every graph, or that recording is on with none, or off. A click opens Now.
+import type { ReactNode } from "react";
 import { Live } from "../lib/pulse";
-import "./live-now.css";
+import "./now-entries.css";
 
 /** The entry's words by state: long beside the budget, short at phone width, and its tooltip. */
 export function liveNowWordsOf(
@@ -18,12 +19,12 @@ export function liveNowWordsOf(
 		return {
 			long: "recording on · no run right now",
 			short: "rec",
-			tip: "Recording is on: the next run of a served graph appears in Now. Start one from your app, or gbench run <graph>.",
+			tip: "Recording is on: the next run of a served graph appears in Now. Start one from your app, or have your agent run one.",
 		};
 	return {
 		long: "recording off",
 		short: "off",
-		tip: "Runs aren't kept now. Turn recording on with the switch in the rail, or gbench record on.",
+		tip: "Runs aren't kept now. Turn recording on with the switch in the rail.",
 	};
 }
 
@@ -54,5 +55,19 @@ export function LiveNow(props: {
 			<span className="live-now-long">{words.long}</span>
 			<span className="live-now-short">{words.short}</span>
 		</button>
+	);
+}
+
+/** Now's header line: where one is, and LiveNow at its right end, as on every place. */
+export function NowHeader(props: { liveNow: ReactNode }) {
+	return (
+		<header className="hd" data-component="top-bar">
+			<span className="hd-title" data-testid="now-title">
+				Now
+			</span>
+			<span className="f">· every graph, as recorded</span>
+			<span className="grow" />
+			{props.liveNow}
+		</header>
 	);
 }

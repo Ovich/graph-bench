@@ -1,10 +1,12 @@
 import { expect, test } from "bun:test";
+import { NOW_PLACE } from "../attention";
 import { calibrationPlaceOf } from "../experiment";
 import {
 	historyKeyOf,
 	historyPlaceOf,
 	historyPlaceOfKey,
 } from "./history-place";
+import { addressFrom } from "./page-address";
 
 const keyOf = (...args: Parameters<typeof historyPlaceOf>) =>
 	historyKeyOf(historyPlaceOf(...args));
@@ -78,4 +80,13 @@ test("a calibration's address opens the Calibration screen, and is written back 
 		disagreements: "no BS",
 	});
 	expect(calibrationPlaceOf("exp:3/calibration")).toEqual({ experiment: 3 });
+});
+
+test("doc 1374: Now's address is the word now, with no tool, read back as Now", () => {
+	expect(historyKeyOf(historyPlaceOf(NOW_PLACE, "calls"))).toBe("now");
+	expect(historyPlaceOfKey("now")).toEqual({ address: NOW_PLACE });
+	expect(addressFrom("now", "demo", ["intake"])).toEqual({ goTo: NOW_PLACE });
+	expect(addressFrom("demo/now", "demo", ["intake"])).toEqual({
+		goTo: NOW_PLACE,
+	});
 });
