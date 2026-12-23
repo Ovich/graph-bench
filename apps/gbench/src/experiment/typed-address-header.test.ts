@@ -22,5 +22,5 @@ test("SH3-12: show exp:1/v1/<case> heads its answer exp:1/v1/<case>, as typed", 
 	expect(name).toBeDefined();
 	const ofCase = await show(`exp:1/v1/${name}`);
 	expect(ofCase.exit).toBe(0);
-	expect(ofCase.text.split("\n")[0]).toStartWith(`exp:1/v1/${name} · replay`);
+	expect(ofCase.text.split("\n")[0]).toStartWith(`exp:1/v1/${name} · turn `);
 });
