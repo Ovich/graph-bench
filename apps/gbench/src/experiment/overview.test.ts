@@ -149,6 +149,19 @@ test("D2-2: a line stopped with its judge files waiting: the halted version's st
 	expect(halted?.waiting).toBe(experiment.stage?.waiting);
 }, 60_000);
 
+test("D3-4: a version replayed, its judge files waiting and no line under way nor stopped, still shows its stage: judging, the files waiting", async () => {
+	const shop = shopWith({ conversations: 24 });
+	await shop.judged(shop.start());
+	// its line ended with its files left, no halt noted (an instance gone mid-line, a halt cleared since)
+	await shop.tryIt(shop.worktree("a", SOONER));
+	const experiment = seen(shop);
+	expect(experiment.stage?.halt).toBeUndefined();
+	const judging = versionIn(shop, "v1")?.stage;
+	expect(judging).toMatchObject({ at: 3, done: 0, unit: "judgments" });
+	expect(judging?.waiting).toBe(experiment.stage?.waiting);
+	expect(judging?.waiting).toMatch(/^\d+ judge files? waiting: gbench judge$/);
+}, 60_000);
+
 test("the version under way says how far its replays are, then its judges; nothing once the line has ended", async () => {
 	const shop = await shopStarted();
 	const told: string[] = [];
