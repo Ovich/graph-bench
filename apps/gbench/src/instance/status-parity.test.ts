@@ -1211,9 +1211,14 @@ test("SH3-10 parity: a comparison before judging, each question's result on the 
 		noResultWordsOf: (verdict: object) => string;
 		resultOf: (verdict: object) => { word: string };
 	};
-	/** The label show says a question under (`can't tell`, `no loss seen`), and its text after the name. */
+	/** The label show says a question under (`to judge`, `no loss seen`), and its text after the name. */
 	const cliOf = (reading: string) => {
-		const at = shown.findIndex((each) => each.includes(` ${reading}: `));
+		const at = shown.findIndex(
+			(each) =>
+				each.includes(` ${reading}: `) ||
+				(each.startsWith("  to judge ") &&
+					each.trim().split(/ {2,}/)[1]?.split(", ").includes(reading)),
+		);
 		const label = shown
 			.slice(0, at + 1)
 			.map((each) => /^ {2}(\S.*?) {2,}/.exec(each)?.[1])
@@ -1230,12 +1235,10 @@ test("SH3-10 parity: a comparison before judging, each question's result on the 
 			verdict.standing === "not judged yet"
 				? noResultWordsOf(verdict)
 				: resultOf(verdict).word;
+		// V6-1: one not judged yet is named under show's `to judge`, the page's words the same
 		expect({ reading: verdict.reading, page }).toEqual({
 			reading: verdict.reading,
-			page:
-				verdict.standing === "not judged yet"
-					? `${cli.label} · ${cli.text}`
-					: (cli.label as string),
+			page: cli.label as string,
 		});
 	}
 	await shop.judged(line);
@@ -1560,7 +1563,12 @@ test("V5-4 parity: a result on too few cases, said by show and on the page (/api
 	expect(few.length).toBeGreaterThan(0);
 	/** The label show says a question under (`can't tell`), and its text after the name. */
 	const cliOf = (reading: string) => {
-		const at = shown.findIndex((each) => each.includes(` ${reading}: `));
+		const at = shown.findIndex(
+			(each) =>
+				each.includes(` ${reading}: `) ||
+				(each.startsWith("  to judge ") &&
+					each.trim().split(/ {2,}/)[1]?.split(", ").includes(reading)),
+		);
 		const label = shown
 			.slice(0, at + 1)
 			.map((each) => /^ {2}(\S.*?) {2,}/.exec(each)?.[1])

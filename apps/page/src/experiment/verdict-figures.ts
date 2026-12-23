@@ -1,9 +1,9 @@
 // A result in words and figures: its one word, its mark, its figure, its interval; and the days and times beside them.
 import {
 	type CriterionGrader,
-	type CriterionStanding,
 	type CriterionVerdict,
 	type OverviewVerdict,
+	questionWordOf,
 	type StandingWord,
 	scoreOf,
 	standingWordOf,
@@ -40,19 +40,14 @@ export function resultOf(
 	return RESULTS[standingWordOf(verdict)];
 }
 
-/** The standings that are no result yet (SH3-10, V5-4). */
-const NO_RESULT: ReadonlySet<CriterionStanding> = new Set([
-	"not judged yet",
-	"too few cases",
-]);
-
-/** A question with no result yet, in the CLI's words: show's `can't tell` and, as show compare says it, why: `can't tell ·
- * not judged yet` (SH3-10), `can't tell · too few cases` (V5-4); none for a result, or a guard already worse. */
+/** A question with no result yet, in the CLI's words: `to judge` while no judgment reached it (V6-1), show's `can't tell`
+ * and why on too few cases, `can't tell · too few cases` (V5-4); none for a result, or a guard already worse. */
 export function noResultWordsOf(
 	verdict: Pick<OverviewVerdict, "standing" | "guardrail" | "withinSpread">,
 ): string | undefined {
+	if (verdict.standing === "not judged yet") return questionWordOf(verdict);
 	const word = standingWordOf(verdict);
-	return NO_RESULT.has(verdict.standing) && word === "can't tell"
+	return verdict.standing === "too few cases" && word === "can't tell"
 		? `${word} · ${verdict.standing}`
 		: undefined;
 }

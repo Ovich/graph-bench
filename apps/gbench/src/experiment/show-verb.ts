@@ -3,6 +3,7 @@
 import {
 	EXIT,
 	standingWordOf,
+	TO_JUDGE,
 	type VerbAnswer,
 	type VerbRequest,
 	versionMissOf,
@@ -41,6 +42,7 @@ import {
 	leftText,
 	nextOfVerdict,
 	pageOf,
+	type VersionVerdict,
 	verdictLines,
 	verdictOf,
 	versionLine,
@@ -334,8 +336,11 @@ function versionAnswer(
 		? judgedOnOf(records, experiment, version)
 		: undefined;
 	const [head = "", ...rest] = verdictLines(records, verdict);
-	const next =
-		isWaiting || isEnded ? { line: tryLine } : nextOfVerdict(context, verdict);
+	const next = isWaiting
+		? { line: "gbench judge" }
+		: isEnded
+			? { line: tryLine }
+			: nextOfVerdict(context, verdict);
 	return {
 		...answerOf(
 			context,
@@ -345,6 +350,7 @@ function versionAnswer(
 					? head
 					: `${head} · set aside, its results from questions ${judgedOn}`,
 				...rest,
+				...judgingLines(records, experiment, verdict),
 				...heldBackLines(records, experiment, version),
 				...labelled.flatMap(([name, { same, of }]) => [
 					`  "${name}": the person and its judge agree on ${same} of ${of} pairs`,
@@ -391,6 +397,24 @@ function originalAnswer(
 		],
 		EXIT.done,
 	);
+}
+
+/** V6-1: while questions wait on their judges, what stopped the line and the judge files waiting, in bare show's words. */
+function judgingLines(
+	records: Records,
+	experiment: ExperimentRecord,
+	verdict: VersionVerdict,
+): string[] {
+	if (
+		experiment.state !== "running" ||
+		!verdict.questions.some(({ says }) => says === TO_JUDGE)
+	)
+		return [];
+	const { halt, waiting } = Overview.stageIn(records, experiment);
+	return [
+		...(halt ? [`  stopped: ${halt.cause}`] : []),
+		...(waiting ? [`  ${waiting}`] : []),
+	];
 }
 
 /** `show <version>/<case> --store` (CLI decision 11): the replay's store against its case's seed, beside the original's. */

@@ -9,10 +9,13 @@ import {
 	judgeText,
 	missingText,
 	partlyReadTexts,
+	type QuestionWord,
+	questionWordOf,
 	reasonInNames,
 	SAME_BAND,
 	type StandingWord,
 	standingWordOf,
+	TO_JUDGE,
 	tooFewReasonOf,
 	tooLongText,
 } from "@graph-bench/contracts";
@@ -42,8 +45,8 @@ import { nextVersionOn } from "./work-folder";
 
 interface QuestionSays {
 	name: string;
-	says: StandingWord;
-	/** `9 of 10 cases up, 0 down`. */
+	says: QuestionWord;
+	/** `9 of 10 cases up, 0 down`; none while not judged yet. */
 	text: string;
 	/** Against the version it was built on. */
 	againstParent?: StandingWord;
@@ -142,7 +145,7 @@ function movedText(verdict: CriterionVerdict, state: ComparisonState): string {
 	const unit = unitOf(verdict, state);
 	if (identical !== undefined) return "the same output on every case";
 	if (standing === "too few cases") return tooFewReasonOf(verdict, unit);
-	if (standing === "not judged yet") return "not judged yet";
+	if (standing === "not judged yet") return "";
 	const down = `${moved.down} of ${n} down`;
 	if (verdict.withinSpread && standingWordOf(verdict) !== "same")
 		return `${moved.up} of ${n} ${unit} up, ${moved.down} down`;
@@ -289,7 +292,7 @@ export function verdictOf(
 		comparison: comparison.n,
 		...(beside ? { parentComparison: beside.n } : {}),
 		questions: state.verdicts.map((verdict) => {
-			const says = standingWordOf(verdict);
+			const says = questionWordOf(verdict);
 			const than = parentState?.verdicts.find(
 				(each) => each.reading === verdict.reading,
 			);
@@ -442,7 +445,7 @@ export const questionLine = (
 	isSaid = each.isFinal,
 ): string =>
 	[
-		`${each.name}: ${isSaid ? `${each.says} · ` : ""}${each.text}`,
+		`${each.name}: ${[isSaid && each.says, each.text].filter(Boolean).join(" · ")}`,
 		...(each.withoutDisputed
 			? [`without the disputed cases: ${each.withoutDisputed}`]
 			: []),
@@ -485,6 +488,16 @@ export function verdictLines(
 		...under("can't tell"),
 		...under("no loss seen"),
 		...under("same"),
+		// V6-1: the questions no judgment reached yet, named together, as the experiment's version line names them
+		...labelled(
+			TO_JUDGE,
+			[
+				questions
+					.filter((each) => !each.isFinal && each.says === TO_JUDGE)
+					.map(({ name }) => name),
+			].filter((names) => names.length),
+			(names) => names.join(", "),
+		),
 		...rightLines(records, verdict),
 		...sureLines(
 			records,
@@ -537,18 +550,9 @@ export function versionLine(
 			({ setup }) => setup.a === original && setup.b === version && !setup.set,
 		);
 	const verdicts = record && Compare.stateOf(records, record.n)?.verdicts;
-	const byWord = Map.groupBy(verdicts ?? [], (each) =>
-		each.standing === "not judged yet" ? "to judge" : standingWordOf(each),
-	);
+	const byWord = Map.groupBy(verdicts ?? [], questionWordOf);
 	const says = (
-		[
-			"better",
-			"worse",
-			"can't tell",
-			"no loss seen",
-			"same",
-			"to judge",
-		] as const
+		["better", "worse", "can't tell", "no loss seen", "same", TO_JUDGE] as const
 	).flatMap((word) => {
 		const its = byWord.get(word);
 		return its

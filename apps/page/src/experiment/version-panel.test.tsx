@@ -161,10 +161,10 @@ function Opened() {
 	);
 }
 
-test("its panel has every question and every case from the start, its replays to open; its result in the CLI's words, can't tell · not judged yet (SH3-10)", () => {
+test("its panel has every question and every case from the start, its replays to open; its result in the CLI's words, to judge (SH3-10, V6-1)", () => {
 	const html = renderToStaticMarkup(<Opened />);
 	expect(textOf(html)).toBe(
-		"v4 ‹ 3 of 3 › × against original 1 comparison ▾ not judged Criterion Result Worse Same Better Score Confidence interval To improve 1 tone can&#x27;t tell · not judged yet Must not get worse 2 length can&#x27;t tell · not judged yet Cases 2 cases from 1 conversation · 3 replays show all · 3 by recorded name ↑ Δ how much better v4 is than original on tone , in that case: −1 to +1, above 0 better ± unstable: its replays answered very differently, so one alone is not reliable judgments disagreed: the two judgments of a pair picked differently, so it is not reliable case · pair original → v4 tone length Δ c1 p1 not judged yet not judged yet p2 not judged yet not judged yet c2 p3 not replayed yet not replayed yet",
+		"v4 ‹ 3 of 3 › × against original 1 comparison ▾ not judged Criterion Result Worse Same Better Score Confidence interval To improve 1 tone to judge Must not get worse 2 length to judge Cases 2 cases from 1 conversation · 3 replays show all · 3 by recorded name ↑ Δ how much better v4 is than original on tone , in that case: −1 to +1, above 0 better ± unstable: its replays answered very differently, so one alone is not reliable judgments disagreed: the two judgments of a pair picked differently, so it is not reliable case · pair original → v4 tone length Δ c1 p1 not judged yet not judged yet p2 not judged yet not judged yet c2 p3 not replayed yet not replayed yet",
 	);
 	expect(html.match(/class="ab out to-come"/g)).toHaveLength(2);
 	expect(html.match(/class="ab to-come" title="not judged yet"/g)).toHaveLength(
@@ -537,7 +537,7 @@ test("the Result column holds room for its widest words from the first replay on
 	const judged = renderToStaticMarkup(
 		<CriterionGrid detail={detail} choice={choiceOf()} onShow={() => {}} />,
 	);
-	const widest = "can&#x27;t tell · not judged yet";
+	const widest = "can&#x27;t tell · too few cases";
 	expect(roomsIn(waiting)).toEqual([widest, widest]);
 	expect(roomsIn(judged)).toEqual(detail.comparison.verdicts.map(() => widest));
 });
