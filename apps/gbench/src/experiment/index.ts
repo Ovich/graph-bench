@@ -1,6 +1,21 @@
 // experiment (the evaluations design): one file, the person's goal and the agent's questions; its conversations split and
 // kept; the original and each version replayed, judged blind, its verdict. It never waits for the person, and tells the
 // truth instead of forbidding. compare/ judges what it hands it; lab/ never imports it (node-replay#D8).
+//
+// Words, as the code uses them:
+// - line: one `start`, `try` or `finish` the agent typed, run in its turn (line-queue.ts) and held its --wait minutes
+//   (line-wait.ts); what it is doing now is the stage the brief and the page say.
+// - round: one version's replays and judging in a try, in waves (round-run.ts runs it, round.ts counts it, round-view.ts
+//   tells it to the overview, round-answer.ts says it in try's and show's answer).
+// - wave: a part of a round: wave 0 the quick look (one case a conversation, once), waves 1…n the plan's conversations
+//   (waves.ts, round-plan.ts); after each but the last, a version that can't read better any more stops (compare/round-stop.ts).
+// - stage: where an experiment's line stands, said alike by the brief, show and the page (stage.ts, stage-times.ts,
+//   stage-pace.ts); its standing, how far a version is in its round (version-standing.ts, stageStandingOf).
+// - verdict: each question on its own, read from a comparison (compare/), in show's words (verdict-words.ts).
+//
+// The flow: start (start-verb.ts: the file checked, the original replayed, the plan of waves fixed) → try (try-verb.ts,
+// trying.ts: a version made of a commit, its round in waves) → judge (judge-verb.ts hands the files out;
+// judging-wait.ts waits for their answers) → finish (finish-verb.ts, finished.ts: the conversations held back, the report).
 import type { ExperimentState } from "@graph-bench/contracts";
 import { type Records, versionNumbersOf } from "../records";
 import { experimentOfVersion, ownPrefix, stateOf } from "./experiment-state";
