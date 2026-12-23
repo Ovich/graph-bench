@@ -36,12 +36,20 @@ export function sidesOf(
 	const own = comparisons.filter(({ b }) => b === version);
 	const rank = ({ a, set }: OverviewComparison) =>
 		(a === original ? 0 : 2) + (set ? 1 : 0);
+	// a wave's comparison a later wave of the same round followed is that side still, never an earlier one of its own
+	// (SQ11): the panel moves on to the newest, nothing beside it shows for a moment
+	const roundFrom = versions.find((each) => each.name === version)?.round
+		?.startedAt;
+	const isOfRound = ({ at }: OverviewComparison) =>
+		roundFrom !== undefined && at >= roundFrom;
 	return own
-		.filter(
-			(each) =>
-				each.n === shown ||
-				own.find(({ a, set }) => a === each.a && set === each.set) === each,
-		)
+		.filter((each) => {
+			const newest = own.find(({ a, set }) => a === each.a && set === each.set);
+			return (
+				newest === each ||
+				(each.n === shown && !(isOfRound(each) && newest && isOfRound(newest)))
+			);
+		})
 		.sort((one, other) => rank(one) - rank(other) || other.n - one.n);
 }
 
