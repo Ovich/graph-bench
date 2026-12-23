@@ -484,8 +484,11 @@ export const CaptureIntake = {
 		);
 	},
 	/** One read, for the verbs that must see what the hook just wrote. */
-	readNow: (records: Records, options: CaptureIntakeOptions) =>
-		records.transaction(() => readCaptureFiles(records, options)),
+	readNow: (records: Records, options: CaptureIntakeOptions) => {
+		// one thread takes the lines in, the instance's: the page reader's finds them at the live feed's next move
+		if (!Bun.isMainThread) return 0;
+		return records.transaction(() => readCaptureFiles(records, options));
+	},
 	applyRetention,
 	seededEntriesIn,
 };

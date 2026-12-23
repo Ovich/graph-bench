@@ -15,7 +15,6 @@ import {
 	type VerbName,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { Cache } from "../cache";
 import {
 	Calls,
 	type RootClosing,
@@ -90,6 +89,7 @@ import {
 import { compareVersions, InstanceTooNew, sameBuild } from "./instance-version";
 import { startJudgeWatch } from "./judge-watch";
 import { type InstanceLifetime, Lifetime } from "./lifetime";
+import { startPageReader } from "./page-reader";
 import { type StopAnswer, type StopAsked, servePage } from "./page-server";
 import { moveLabsAside } from "./recorded-files";
 import { startServerWatch } from "./server-watch";
@@ -197,8 +197,6 @@ interface RunningInstance {
 
 /** How often a command looks again while another replaces the instance. */
 const REPLACING_RETRY_MS = 250;
-/** P-2: how long after a start the project's calls are read ahead: its own intake and the first brief go first. */
-const READ_AHEAD_AFTER_START_MS = 3_000;
 
 /** Before 0.1.1 the ping carried no version: such an instance is older than any CLI that reads it. */
 const VERSION_BEFORE_PING_CARRIED_IT = "0.1.0";
@@ -915,6 +913,7 @@ function serveStarted(
 					"all",
 				);
 				server.stop(true);
+				reader.stop();
 			},
 			exit: () => process.exit(0),
 		});
@@ -942,7 +941,9 @@ function serveStarted(
 		startCheckoutWatch(context, isFirst, lifetime),
 	);
 	const judges = startJudgeWatch(verbContext);
+	const reader = startPageReader(verbContext.records, canonical);
 	const server = servePage({
+		reader,
 		lifetime,
 		folder: canonical,
 		port: record.port,
@@ -957,12 +958,6 @@ function serveStarted(
 	// what a server wrote while no bench ran is read at once, whichever checkout starts this one
 	const intake = startProjectIntake({ ...verbContext, folder: startedFrom });
 	writeBusyWith(canonical, null);
-	// P-2: the first run the page opens finds the project's calls read; a slice at a time, after the start's own reads
-	// (a read ahead cut by the instance's end, its records closed, reads nothing more: the next view reads them)
-	setTimeout(
-		() => void Cache.readAhead(verbContext).catch(() => undefined),
-		READ_AHEAD_AFTER_START_MS,
-	).unref();
 	// T81: stopped by a signal, it ends its version servers as `--stop` does; each leads a process group of its own
 	for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const)
 		process.once(signal, () => void stopServing());

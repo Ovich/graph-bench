@@ -38,28 +38,17 @@ import {
 	setupResponse,
 } from "./experiments-route";
 import type { InstanceLifetime } from "./lifetime";
+import type { PageReader } from "./page-reader";
 import {
 	activityResponse,
-	cacheResponse,
-	callDetailResponse,
-	callsResponse,
-	channelLogResponse,
-	clientResponse,
-	copyResponse,
-	costResponse,
 	labResponse,
 	labsResponse,
 	liveResponse,
 	recordingsResponse,
-	runDetailResponse,
-	runsResponse,
-	stateHeadResponse,
 	stateOf,
-	stateSnapshotResponse,
-	stateViewResponse,
-	storeResponse,
 	variantContextResponse,
 } from "./read-api";
+import { RUN_READS, type RunReadPath, runReadOf } from "./run-reads";
 import type { InstanceContext } from "./verb-routes";
 
 /** What a stop is asked for: a checkout that leaves, or a build that replaces this one; neither, the stop itself. */
@@ -83,6 +72,8 @@ interface PageServerOptions {
 	verbContext: InstanceContext;
 	/** The checkouts served, each verb answered in its own; none, every verb is the page context's. */
 	checkouts?: Checkouts;
+	/** Answers the page's reads of a run on its own thread; absent, this one does. */
+	reader?: PageReader;
 	/** Told of every page's feed and every verb, so the instance ends once unused (graph-bench-connect#D3); absent, none. */
 	lifetime?: Pick<
 		InstanceLifetime,
@@ -158,6 +149,21 @@ export function servePage(options: PageServerOptions) {
 	const experimentOfComparison = (n: string | undefined) =>
 		records.comparisons.get(Number(n))?.setup.experiment;
 
+	const runReads = Object.fromEntries(
+		(Object.keys(RUN_READS) as RunReadPath[]).map((path) => [
+			path,
+			forPage((request: Bun.BunRequest<string>) =>
+				options.reader
+					? options.reader.answer(path, request)
+					: runReadOf(records, {
+							path,
+							params: request.params,
+							url: request.url,
+						}),
+			),
+		]),
+	);
+
 	return serveLoopback({
 		port,
 		// GBENCH_HOT (dev tooling): the page bundled again from source on each change, and reloaded in the open browser
@@ -190,59 +196,7 @@ export function servePage(options: PageServerOptions) {
 					status: pageCliStatusOf(checkouts),
 				});
 			}),
-			"/api/runs": forPage((request) =>
-				runsResponse(records, new URL(request.url)),
-			),
-			"/api/runs/:graphId/:run": forPage((request: Bun.BunRequest<string>) =>
-				runDetailResponse(
-					records,
-					request.params.graphId ?? "",
-					request.params.run ?? "",
-				),
-			),
-			"/api/runs/:graphId/:run/calls": forPage(
-				(request: Bun.BunRequest<string>) =>
-					callsResponse(records, request.params),
-			),
-			"/api/runs/:graphId/:run/client": forPage(
-				(request: Bun.BunRequest<string>) =>
-					clientResponse(records, request.params),
-			),
-			"/api/runs/:graphId/:run/cost": forPage(
-				(request: Bun.BunRequest<string>) =>
-					costResponse(records, request.params),
-			),
-			"/api/runs/:graphId/:run/store": forPage(
-				(request: Bun.BunRequest<string>) =>
-					storeResponse(records, request.params),
-			),
-			"/api/state/:graphId/:run": forPage((request: Bun.BunRequest<string>) =>
-				stateViewResponse(records, request.params),
-			),
-			"/api/state/:graphId/:run/head": forPage(
-				(request: Bun.BunRequest<string>) =>
-					stateHeadResponse(records, request.params),
-			),
-			"/api/state/:graphId/:run/snapshot": forPage(
-				(request: Bun.BunRequest<string>) =>
-					stateSnapshotResponse(records, request.params, new URL(request.url)),
-			),
-			"/api/state/:graphId/:run/channel/:channel": forPage(
-				(request: Bun.BunRequest<string>) =>
-					channelLogResponse(records, request.params),
-			),
-			"/api/runs/:graphId/:run/cache": forPage(
-				(request: Bun.BunRequest<string>) =>
-					cacheResponse(records, request.params, new URL(request.url)),
-			),
-			"/api/runs/:graphId/:run/calls/:call": forPage(
-				(request: Bun.BunRequest<string>) =>
-					callDetailResponse(records, request.params),
-			),
-			"/api/runs/:graphId/:run/calls/:call/copy": forPage(
-				(request: Bun.BunRequest<string>) =>
-					copyResponse(records, request.params, new URL(request.url)),
-			),
+			...runReads,
 			"/api/labs": forPage(() => labsResponse(records)),
 			"/api/labs/:name": forPage((request: Bun.BunRequest<string>) =>
 				labResponse(records, request.params.name ?? ""),
