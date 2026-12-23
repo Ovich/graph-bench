@@ -115,6 +115,27 @@ function runDollars(records: Records, run: RunFacts): number {
 	return dollars;
 }
 
+/**
+ * A listed run's dollars (doc 1374, Now's cost column): those kept once its captures settled, worked out and kept then
+ * the first time it is listed after; none while it runs or its captures may still come in. Never priced at each poll.
+ */
+export function settledRunDollarsOf(
+	records: Records,
+	run: Pick<RunFacts, "runId" | "endedAt">,
+	factsOf: () => RunFacts | undefined,
+): number | undefined {
+	const prices = pricesMarkOf(priceTableOf(records.project.folder));
+	const known = endedRunDollarsOf(records, prices).get(run.runId);
+	if (known !== undefined) return known;
+	if (
+		run.endedAt === undefined ||
+		Date.now() - Date.parse(run.endedAt) <= CAPTURES_SETTLED_MS
+	)
+		return undefined;
+	const facts = factsOf();
+	return facts && runDollars(records, facts);
+}
+
 type Spent = ProjectSpending["spent"];
 type Unkept = Partial<Omit<Spent, "total">>;
 
