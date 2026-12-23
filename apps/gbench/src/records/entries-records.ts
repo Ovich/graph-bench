@@ -56,6 +56,14 @@ export interface EntryRecord {
 	seedResolved?: SeedResolved[];
 }
 
+/** An entry's dropped paths whose kind was kept as a function (T137); none where no kinds were kept. */
+export const functionPathsOf = (
+	droppedKinds: Record<string, string> = {},
+): string[] =>
+	Object.entries(droppedKinds)
+		.filter(([, kind]) => kind === "function")
+		.map(([path]) => path);
+
 /** The tags program's mark and the tagging rule's version an entry's tags were computed under (T52). */
 interface TaggedBy {
 	program: string;
