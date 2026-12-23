@@ -558,3 +558,26 @@ test("T51: a graph with runs and no case says how many and why, the page's words
 		"  intake: 2 runs, none kept as a case (its server runs without the capture hook)",
 	);
 });
+
+test("H-1: a declared store.seed is said where recording is: the one call the hook makes to the app's store, in record on, the status line the brief and the page show, and doctor's line", async () => {
+	const { records, folder, context } = freshProject();
+	writeFileSync(
+		join(folder, "langgraph.json"),
+		JSON.stringify({ graphs: { intake: "./src/intake.ts:graph" } }),
+	);
+	const said = "the hook lists nothing";
+	expect(Recording.declaredWalkWords(records) ?? said).toBe(said);
+	writeFileSync(
+		join(folder, "gbench.json"),
+		JSON.stringify({
+			store: { seed: [["documents"], ["profile", "{userId}"]] },
+		}),
+	);
+	const walk =
+		'the hook lists ["documents"], ["profile","{userId}"] once per run (declared in gbench.json)';
+	expect(Recording.declaredWalkWords(records)).toBe(walk);
+	const on = await recordVerb(context, request(["on"]));
+	expect(on.text).toContain(` · ${walk} · every run is kept until`);
+	expect(Recording.statusLine(records, undefined)).toContain(` · ${walk}`);
+	records.close();
+});

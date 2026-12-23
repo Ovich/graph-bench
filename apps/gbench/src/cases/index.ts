@@ -29,6 +29,7 @@ export {
 export { proposedMix } from "./proposed-mix";
 export { type RecordedCases, recordedCases } from "./recorded-cases";
 export {
+	seedDeclaredIn,
 	seedMissLines,
 	seedResolved,
 	undeclaredSearchHint,

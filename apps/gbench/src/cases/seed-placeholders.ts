@@ -52,7 +52,9 @@ const recordedBeforeDeclaredHint = (namespace: readonly string[]) =>
 	`a version's search on ${JSON.stringify(namespace)} may need items the original never read: store.seed declares it since this was recorded; record it again to seed it`;
 
 /** The project's `store.seed` declarations in force, from its gbench.json; none where gbench.json is refused. */
-export function seedDeclaredIn(records: Records): string[][] {
+export function seedDeclaredIn(records: {
+	project: { folder: string };
+}): string[][] {
 	try {
 		return Versions.placeOf(records.project.folder).config.store?.seed ?? [];
 	} catch {
