@@ -119,8 +119,8 @@ export interface ReplaysAsked {
 	n: number;
 	cases: readonly CaseRecord[];
 	versions: readonly string[];
-	/** How many a case in all. */
-	replays: number;
+	/** How many a case in all, on a version. */
+	replaysOf: (version: string) => number;
 	/** The later step they run on to. */
 	through?: string;
 	/** Made to confirm a version on cases worked on: those no comparison has read. */
@@ -144,7 +144,7 @@ export function replaysMissing(
 		n,
 		cases,
 		versions,
-		replays,
+		replaysOf,
 		through,
 		isFresh = false,
 	}: Omit<
@@ -189,7 +189,7 @@ export function replaysMissing(
 					: [];
 			const last = Math.max(0, ...its.map((each) => each.k));
 			return Array.from(
-				{ length: Math.max(0, replays - counted.length) },
+				{ length: Math.max(0, replaysOf(version) - counted.length) },
 				(_, at): ToReplay => ({
 					found,
 					version,
@@ -225,8 +225,10 @@ export async function replayed(
 	const missing = replaysMissing(records, asked);
 	const of =
 		asked.cases.length *
-		asked.replays *
-		new Set(missing.map(({ version }) => version)).size;
+		[...new Set(missing.map(({ version }) => version))].reduce(
+			(sum, version) => sum + asked.replaysOf(version),
+			0,
+		);
 	const done: ReplaysDone = {
 		cost: 0,
 		sent: 0,

@@ -84,7 +84,7 @@ const worstFirst = (reading: string): CaseOrder => ({
 	lowestFirst: true,
 });
 
-/** What a question reads against the version it was built on, where that is another word than against the original. */
+/** What a question reads against another version it was judged beside, where that is another word than against the original. */
 export function besideOf(
 	verdict: CriterionVerdict,
 	beside: ComparisonState["beside"],
@@ -313,7 +313,7 @@ interface GridProps {
 	choice: CaseChoice;
 	/** The cases were chosen from here: they are brought into view. */
 	onShow: () => void;
-	/** The same version read against the one it was built on. */
+	/** The same version read against another it was judged beside. */
 	onBeside?: () => void;
 }
 

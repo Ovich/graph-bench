@@ -3,6 +3,7 @@
 import type { OverviewVersion, VersionProgress } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
+import { casesAskedOf, replaysAskedOf } from "./experiment-state";
 import { heldReplays } from "./held-replays";
 import { RATE_LIMIT_WAITING } from "./rate-limit-room";
 import { judgingTimedOf, replaysTimedOf, type StageTimed } from "./stage-times";
@@ -64,6 +65,8 @@ export function replaysStandingOf(
 	}: { isFresh?: boolean; doing?: VersionProgress["doing"] } = {},
 ): Standing {
 	const names = new Set(set);
+	const { setup } = experiment;
+	const replays = replaysAskedOf(records, setup, version, setup.replays);
 	// no more a case than are asked now: fewer may be, once more are in
 	const held = [
 		...Map.groupBy(
@@ -72,12 +75,12 @@ export function replaysStandingOf(
 			),
 			({ caseName }) => caseName,
 		).values(),
-	].flatMap((its) => its.slice(0, experiment.setup.replays));
+	].flatMap((its) => its.slice(0, replays));
 	return {
 		at,
 		doing,
 		done: held.length,
-		of: names.size * experiment.setup.replays,
+		of: names.size * replays,
 		timed: replaysTimedOf(records, experiment, held),
 		track: [],
 	};
@@ -109,10 +112,13 @@ export function standingOf(
 			isFresh,
 			doing: isWaiting && isNamed ? "waiting on the rate limit" : "replaying",
 		});
-	const worked = replaysIn(cases.tuning, isOriginal ? 1 : 2);
+	const worked = replaysIn(
+		casesAskedOf(experiment.setup, version),
+		isOriginal ? 1 : 2,
+	);
 	// all in, they stand until its judges are asked
 	if (isLeft(worked) || !its.length) return worked;
-	// those it is judged in are drawn together, against the original and the version it was made from: one count
+	// those it is judged in are drawn together, the original against itself too: one count
 	const judging = {
 		...judgingIn(records, its, isNamed ? Work.before(records) : 0),
 		track: [worked],

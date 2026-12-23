@@ -12,6 +12,7 @@ import { plural } from "../lib/plural";
 import type {
 	ComparisonRecord,
 	ExperimentRecord,
+	ExperimentSetup,
 	Records,
 	SampleRecord,
 } from "../records";
@@ -29,6 +30,35 @@ export const originalIn = (
 ): string =>
 	setup.versions.find((name) => records.versions.get(name)?.original) ??
 	"original";
+
+/** The cases worked on that a version was asked to run on: so many of the first ones, all of them when nobody said. */
+export const casesAskedOf = (
+	{ cases, asked }: Pick<ExperimentSetup, "cases" | "asked">,
+	version: string,
+): string[] => cases.tuning.slice(0, asked?.[version]?.cases);
+
+/** The original is held to itself, one replay of a case beside another. */
+const REPLAYS_HELD_TO_ITSELF = 2;
+
+/** How many replays a case a version is brought to, `replays` asked: the original never fewer than it is held to itself by. */
+export const replaysAskedOf = (
+	records: Records,
+	{ asked }: Pick<ExperimentSetup, "asked">,
+	version: string,
+	replays: number,
+): number =>
+	// an experiment started before counts were asked by version keeps those it has
+	asked?.[version] && records.versions.get(version)?.original
+		? Math.max(REPLAYS_HELD_TO_ITSELF, replays)
+		: replays;
+
+/** What a version is judged against: the original, or the version its last `try` named. */
+export const referenceOf = (
+	records: Records,
+	experiment: Pick<ExperimentRecord, "setup">,
+	version: string,
+): string =>
+	experiment.setup.asked?.[version]?.against ?? originalIn(records, experiment);
 
 /** The chances a version had to read better by luck, as its bar counts them: `2 versions and 1 change of the questions`. */
 export function triedText({
@@ -118,7 +148,7 @@ export function stateOf(
 			const { commit = "", original = false } =
 				records.versions.get(name) ?? {};
 			const on = setup.setAside?.includes(name)
-				? comparisonsOf(records, n, name).at(-1)?.setup.rubric
+				? comparisonsOf(records, experiment, name).at(-1)?.setup.rubric
 				: null;
 			// what is pinned now may be another experiment's
 			return {
@@ -155,16 +185,19 @@ export function samplesOf(
 		});
 }
 
-/** A version's comparisons with the original on the cases worked on, oldest first. */
-const comparisonsOf = (records: Records, n: number, version: string) =>
-	records.comparisons
-		.of(n)
+/** A version's comparisons with what it is judged against on the cases worked on, oldest first. */
+export const comparisonsOf = (
+	records: Records,
+	experiment: Pick<ExperimentRecord, "n" | "setup">,
+	version: string,
+) => {
+	const reference = referenceOf(records, experiment, version);
+	return records.comparisons
+		.of(experiment.n)
 		.filter(
-			({ setup }) =>
-				setup.b === version &&
-				!setup.set &&
-				records.versions.get(setup.a)?.original,
+			({ setup }) => setup.b === version && !setup.set && setup.a === reference,
 		);
+};
 
 /** The experiment as compare/ is handed it; `references` as its file holds them now. */
 export function judgedOf(
@@ -181,6 +214,7 @@ export function judgedOf(
 			...(records.versions.get(name)?.original ? { original: true } : {}),
 		})),
 		cases: setup.cases,
+		casesAskedOf: (version) => casesAskedOf(setup, version),
 		...(references ? { references } : {}),
 		replays: setup.replays,
 		samplesOf: (version, isFresh) => samplesOf(records, n, version, isFresh),

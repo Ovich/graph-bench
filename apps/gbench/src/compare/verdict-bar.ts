@@ -7,8 +7,9 @@ import {
 	tuningConfidence,
 } from "@graph-bench/contracts";
 import { Cases } from "../cases";
-import type { ComparisonSetup, Records } from "../records";
+import type { ComparisonSetup, DrawnPair, Records } from "../records";
 import type { Asked } from "./comparison-for";
+import { drawnPairs } from "./drawn-pairs";
 import { isByJudge } from "./judge-files";
 
 type BarAsked = Pick<Asked, "experiment" | "set" | "a" | "b" | "samples"> & {
@@ -44,7 +45,8 @@ export function looksBefore(
 
 /**
  * The comparisons of the same versions that gave these cases a chance already: on fresh samples, each try at confirming
- * the version; else those whose judges read one of these samples, by a criterion of this one, under this rubric.
+ * the version; else those whose judges read one of these samples, by a criterion of this one, under this rubric; one that
+ * a later one holds whole, cases added, was judged no second time.
  */
 function judgingsBefore(
 	records: ReadForBar,
@@ -59,7 +61,7 @@ function judgingsBefore(
 		.of(experiment.n)
 		.filter(({ setup }) => setup.a === a && setup.b === b);
 	if (set === "fresh") return of.filter(({ setup }) => setup.set === "fresh");
-	return of.filter(
+	const drawn = of.filter(
 		({ n, setup }) =>
 			!setup.set &&
 			// T49: one judged before whole reads, asked again, gave them no chance that counts
@@ -68,6 +70,29 @@ function judgingsBefore(
 			setup.criteria.some((each) => byJudges.includes(each.name)) &&
 			setup.pairs.some((pair) => read.has(pair.b)) &&
 			records.comparisons.judgements(n).some(isByJudge),
+	);
+	const pairs = [
+		...drawn.map(({ setup }) => setup.pairs),
+		drawnPairs(samples.a, samples.b, false),
+	];
+	return drawn.filter(
+		(_, at) =>
+			!pairs.slice(at + 1).some((later) => isWithCasesAdded(later, pairs[at])),
+	);
+}
+
+/** The same pairs, beside those of other cases: the answers there were stand, so nothing was judged again. */
+function isWithCasesAdded(
+	later: readonly DrawnPair[],
+	before: readonly DrawnPair[] = [],
+): boolean {
+	const cases = new Set(before.map((pair) => pair.case));
+	const held = new Set(before.map(({ a, b }) => `${a}\n${b}`));
+	const onThem = later.filter((pair) => cases.has(pair.case));
+	return (
+		later.length > before.length &&
+		onThem.length === before.length &&
+		onThem.every(({ a, b }) => held.has(`${a}\n${b}`))
 	);
 }
 

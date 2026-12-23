@@ -679,43 +679,8 @@ describe("a version's server", () => {
 	}, 60_000);
 });
 
-describe("the version a version was built on", () => {
-	test("the nearest of its ancestors that is one, as git shows it; none over the original", async () => {
-		const { repo, worktree, at } = project("steps");
-		const built = async (name: string, from: string, line: string) => {
-			const folder = join(root, "steps", name);
-			git(repo, "worktree", "add", "-q", "-b", name, folder, from);
-			writeFileSync(join(folder, "graph.ts"), line);
-			git(folder, "commit", "-qam", name);
-			await Bun.sleep(2);
-			return added(at, folder).name;
-		};
-		const first = git(repo, "rev-parse", "main");
-		const parentOf = (name: string) => Versions.parentOf(at, name, first);
-		const { commit: second } = added(at, worktree);
-		expect(await built("b3", "v1", "export const a = 3;\n")).toBe("v2");
-		// from main though others were made since
-		expect(await built("b4", "main", "export const a = 4;\n")).toBe("v3");
-		expect(await built("b5", "b3", "export const a = 5;\n")).toBe("v4");
-		expect(["original", "v1", "v2", "v3", "v4"].map(parentOf)).toEqual([
-			undefined,
-			undefined,
-			"v1",
-			undefined,
-			"v2",
-		]);
-		// a worktree that is gone is still an ancestor, by its commit
-		git(repo, "worktree", "remove", "--force", join(root, "steps", "b3"));
-		expect(parentOf("v4")).toBe("v2");
-		// measured from v1 itself, v2 is built on no version; another original pinned since changes nothing
-		expect(Versions.parentOf(at, "v2", second)).toBeUndefined();
-		await Versions.pinOriginal(at, second);
-		expect(parentOf("v2")).toBe("v1");
-	}, 60_000);
-});
-
 describe("a version whose folder and branch are gone", () => {
-	test("its commit is held from git's clean-up: served, its diff read, still what another was built on", async () => {
+	test("its commit is held from git's clean-up: served, its diff read", async () => {
 		const { repo, worktree, at } = project("gone");
 		const { commit: held } = added(at, worktree);
 		git(repo, "worktree", "remove", "--force", worktree);

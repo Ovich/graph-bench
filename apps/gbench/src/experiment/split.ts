@@ -64,7 +64,12 @@ export function splitAfterRecording(
 
 const lotOf = (key: string) => createHash("sha256").update(key).digest("hex");
 
-export function splitOf(records: Records, cases: readonly CaseRecord[]): Split {
+/** `balance`: the tag the mix was balanced on; those worked on come in the one order every version takes them in. */
+export function splitOf(
+	records: Records,
+	cases: readonly CaseRecord[],
+	balance?: string,
+): Split {
 	const taken = sidesTaken(records);
 	const names = new Set(cases.map(({ name }) => name));
 	// an earlier case may join two conversations by the input they share
@@ -97,7 +102,11 @@ export function splitOf(records: Records, cases: readonly CaseRecord[]): Split {
 			.filter(([key]) => isIn(key))
 			.flatMap(([, held]) => held.map(({ name }) => name));
 	return {
-		tuning: on((key) => !test.has(key)),
+		tuning: Cases.inFairOrder(
+			records,
+			cases.filter(({ name }) => !test.has(keys.get(name) ?? name)),
+			balance,
+		).map(({ name }) => name),
 		...(canConfirm ? { test: on((key) => test.has(key)) } : {}),
 		workedOn: conversations.size - test.size,
 		heldBack: canConfirm ? test.size : 0,

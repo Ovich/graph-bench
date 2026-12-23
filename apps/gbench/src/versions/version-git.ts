@@ -311,25 +311,6 @@ export const namesCommit = (
 	return !!named && isSameCommit(named.commit, commit);
 };
 
-/** What `commit` holds that `original` does not, itself first, then its ancestors, the nearest before the farther. */
-export const commitsOver = (
-	repoRoot: string,
-	commit: string,
-	original: string,
-): string[] =>
-	(
-		gitOfCommits(
-			[commit, original],
-			repoRoot,
-			"rev-list",
-			"--topo-order",
-			commit,
-			`^${original}`,
-		) ?? ""
-	)
-		.split("\n")
-		.filter(Boolean);
-
 export function removeWorktree(repoRoot: string, path: string): void {
 	unlinkLinksIn(path);
 	gitOutput(repoRoot, "worktree", "remove", "--force", path);

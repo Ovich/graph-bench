@@ -19,7 +19,7 @@ export const Tag = (props: {
 /** A question's result as its mark alone, what it says in the tooltip; nothing where the question was not asked. */
 export function ResultMark(props: {
 	verdict?: OverviewVerdict;
-	/** What it reads against the version it was built on, when that is otherwise. */
+	/** What it reads against another version it was judged beside, when that is otherwise. */
 	beside?: string | undefined;
 }) {
 	if (!props.verdict) return null;

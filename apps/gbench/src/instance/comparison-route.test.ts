@@ -190,7 +190,7 @@ test("a version finished with: both outputs of the final step; replays made to c
 	});
 }, 20_000);
 
-test("an ended experiment's code is read against its own original: its diff, its files and what each was built on stay, whatever is pinned since", async () => {
+test("an ended experiment's code is read against its own original: its diff and its files stay, whatever is pinned since", async () => {
 	const shop = shopWith();
 	const { records } = shop;
 	await shop.judged(shop.start());
@@ -199,7 +199,6 @@ test("an ended experiment's code is read against its own original: its diff, its
 	shop.commit(made, "Monday, thank you, it comes");
 	await shop.judged(shop.tryIt(made));
 	const read = async (n: number, version: string) => {
-		const experiment = records.experiments.get(n) as ExperimentRecord;
 		const of = records.comparisons
 			.of(n)
 			.find(({ setup }) => setup.a === "original" && setup.b === version);
@@ -215,12 +214,6 @@ test("an ended experiment's code is read against its own original: its diff, its
 		return {
 			files: detail.versions.b?.changes,
 			diff,
-			builtOn: verdictOf(
-				records,
-				Versions.at(shop.context),
-				experiment,
-				version,
-			)?.parent,
 		};
 	};
 	const before = [await read(1, "v1"), await read(1, "v2")];
@@ -232,7 +225,6 @@ test("an ended experiment's code is read against its own original: its diff, its
 			hunks: expect.stringContaining("+Monday it comes, thank you"),
 		},
 	]);
-	expect(before.map(({ builtOn }) => builtOn)).toEqual([undefined, "v1"]);
 
 	// the person takes v1, and the next experiment is measured from there
 	const v1 = records.versions.get("v1")?.commit as string;

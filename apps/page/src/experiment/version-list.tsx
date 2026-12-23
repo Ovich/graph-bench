@@ -175,10 +175,10 @@ export function versionColumnsOf(
 			({ name, original }) => {
 				if (original) return undefined;
 				const first = experiment.versions.find((each) => each.original)?.name;
-				const parent = experiment.comparisons.find(
+				const beside = experiment.comparisons.find(
 					({ a, b, set }) => b === name && a !== first && !set,
 				);
-				return parent && { version: parent.a, verdicts: parent.verdicts };
+				return beside && { version: beside.a, verdicts: beside.verdicts };
 			},
 			heads,
 		),

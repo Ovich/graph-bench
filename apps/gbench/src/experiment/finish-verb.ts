@@ -15,7 +15,13 @@ import { answerOf } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { Versions } from "../versions";
-import { experimentOfVersion, originalIn, triedText } from "./experiment-state";
+import {
+	casesAskedOf,
+	experimentOfVersion,
+	originalIn,
+	referenceOf,
+	triedText,
+} from "./experiment-state";
 import {
 	confirmingOf,
 	confirmingSet,
@@ -103,8 +109,7 @@ function ended(context: VerbContext<Records>): VerbAnswer {
 				all.findLast((each) => each.version === version)?.kind === kind,
 		);
 	const result =
-		confirmed &&
-		finishedOf(records, Versions.at(context), experiment, confirmed.version);
+		confirmed && finishedOf(records, experiment, confirmed.version);
 	const path = writeReport(records, experiment, result);
 	// m6: with no version, what was learnt, the version confirmed named, never its confirmation said again
 	if (result && confirmed)
@@ -141,7 +146,6 @@ async function finished(
 	asked: VersionAsked,
 ): Promise<VerbAnswer> {
 	const { records } = context;
-	const at = Versions.at(context);
 	const version = versionOf(context, asked, (twin) =>
 		gbenchLine("finish", twin),
 	);
@@ -151,7 +155,7 @@ async function finished(
 	if (!experiment)
 		throw new Stopped("no experiment to finish", ["gbench start --help"]);
 	const stands = standsOn(records, experiment, name);
-	const result = finishedOf(records, at, experiment, name, stands);
+	const result = finishedOf(records, experiment, name, stands);
 	const beside = besideIt(version, asked);
 	if (result) {
 		decided(records, experiment, result);
@@ -187,11 +191,17 @@ function standsOn(
 	name: string,
 ): Unsettled {
 	const { cases } = experiment.setup;
-	const replays = replaysStandingOf(records, experiment, name, cases.tuning, 2);
+	const replays = replaysStandingOf(
+		records,
+		experiment,
+		name,
+		casesAskedOf(experiment.setup, name),
+		2,
+	);
 	const judged = comparisonOf(
 		records,
 		experiment,
-		originalIn(records, experiment),
+		referenceOf(records, experiment, name),
 		name,
 	);
 	const judging = judgingIn(records, judged ? [judged] : [], 0);
@@ -211,7 +221,6 @@ async function confirmedOn(
 	asked: VersionAsked,
 ): Promise<VerbAnswer> {
 	const { records } = context;
-	const at = Versions.at(context);
 	const version = versionOf(context, asked, (twin) =>
 		gbenchLine("finish", twin, "--confirm"),
 	);
@@ -222,7 +231,7 @@ async function confirmedOn(
 		before?.state === "ended" &&
 		confirmingOf(records, before, name) !== undefined &&
 		!records.experiments.running();
-	const held = isDone && finishedOf(records, at, before, name);
+	const held = isDone && finishedOf(records, before, name);
 	if (held) return withBeside(beside, finishedAnswer(context, before, held));
 	const line = gbenchLine("finish", name, "--confirm");
 	Work.pickedUpBy(line);
@@ -231,22 +240,22 @@ async function confirmedOn(
 		context.say?.(each);
 	// what it is to confirm: where nothing of it was judged, what `try` does comes first
 	if (
-		!comparisonOf(records, experiment, originalIn(records, experiment), name)
+		!comparisonOf(
+			records,
+			experiment,
+			referenceOf(records, experiment, name),
+			name,
+		)
 	) {
 		await versionReplayed(context, ways, version, {
 			experiment,
+			cases: casesAskedOf(experiment.setup, name),
 			againLine: line,
 		});
-		await versionJudged(context, ways, at, experiment, name, line);
+		await versionJudged(context, ways, experiment, name, line);
 	}
 	const unsettled = await confirmed(context, ways, experiment, name, line);
-	const result = finishedOf(
-		records,
-		at,
-		experiment,
-		name,
-		unsettled,
-	) as Finished;
+	const result = finishedOf(records, experiment, name, unsettled) as Finished;
 	decided(records, experiment, result);
 	if (result.isConfirmed) records.experiments.state(experiment.n, "ended");
 	return withBeside(beside, finishedAnswer(context, experiment, result));
@@ -277,7 +286,12 @@ async function confirmed(
 		context,
 		ways,
 		Versions.named(Versions.at(context), name),
-		{ experiment, againLine: line, set },
+		{
+			experiment,
+			againLine: line,
+			set,
+			cases: Compare.casesOf(asked, of),
+		},
 	);
 	context.say?.(
 		`to confirm it: ${replaysText(done)}; its outputs wait for the judging agent`,

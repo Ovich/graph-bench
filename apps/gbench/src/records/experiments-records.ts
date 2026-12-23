@@ -17,6 +17,8 @@ export interface ExperimentSetup {
 	cases: { tuning: string[]; test?: string[] };
 	/** Version names, the original first. */
 	versions: string[];
+	/** By version: on how many of the cases worked on it runs, the first ones (all, when not said), and the version it is judged against (the original, when not said). */
+	asked?: Record<string, { cases?: number; against?: string }>;
 	/** The commit the original was when it started: what it is measured from, whatever was pinned since. */
 	original: string;
 	/** The questions in force; from their first change on, every set that held, it last. */

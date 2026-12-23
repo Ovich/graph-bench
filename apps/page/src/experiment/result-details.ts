@@ -33,7 +33,7 @@ const spreadSentenceOf = (verdict: CriterionVerdict) => {
 	return words && `${words[0]?.toUpperCase()}${words.slice(1)}.`;
 };
 
-/** What one result rests on: its cases, its interval and the original's own spread, what could still hide, its judge, the version it was built on. */
+/** What one result rests on: its cases, its interval and the original's own spread, what could still hide, its judge, another version it was judged beside. */
 export function resultDetailsOf(
 	verdict: CriterionVerdict,
 	judge?: JudgeStanding,

@@ -14,13 +14,12 @@ import type {
 	VersionRecord,
 } from "../records";
 import { Versions } from "../versions";
-import { judgedOf, originalIn } from "./experiment-state";
+import { judgedOf, originalIn, referenceOf } from "./experiment-state";
 import { questionsOf } from "./final-step";
 import type { Plan } from "./plan";
 import { rubricsOf } from "./rubric-history";
 import type { Compared } from "./scored";
 import { setAsideIn } from "./set-aside";
-import { parentIn } from "./verdict";
 import { Work } from "./work";
 
 /** Whether a file still asks for this experiment: the same step, final step, cases and original; its questions may differ. */
@@ -40,15 +39,14 @@ export function isSameExperiment(
 }
 
 /**
- * The comparisons start asks: the original against itself, and each version judged and not set aside against the
- * original and against the version it was built on.
+ * The comparisons start asks: the original against itself, and each version judged and not set aside against its
+ * reference.
  */
 export function askedByStart(
 	context: VerbContext<Records>,
 	experiment: ExperimentRecord,
 	judged: JudgedExperiment,
 ): { versions: string[]; asked: Compared[] } {
-	const at = Versions.at(context);
 	const original = originalIn(context.records, experiment);
 	const setAside = setAsideIn(experiment);
 	const versions = experiment.setup.versions.filter(
@@ -61,13 +59,10 @@ export function askedByStart(
 		versions,
 		asked: [
 			{ a: original, b: original },
-			...versions.flatMap((version) => {
-				const parent = parentIn(at, experiment, version);
-				return [
-					{ a: original, b: version },
-					...(parent ? [{ a: parent, b: version }] : []),
-				];
-			}),
+			...versions.map((version) => ({
+				a: referenceOf(context.records, experiment, version),
+				b: version,
+			})),
 		],
 	};
 }

@@ -29,7 +29,6 @@ import {
 	dropUnusedFolders,
 	dropVersionsFolder,
 	packagesOf,
-	parentNameOf,
 	pinOriginal,
 	removeFolders,
 	replayRequiresOf,
@@ -91,7 +90,6 @@ export const Versions = {
 	isSameCommit,
 	/** X-1: a ref another name for a commit (`main`, then its sha): the same original. */
 	namesCommit,
-	parentOf: parentNameOf,
 	logsOf: versionLogsOf,
 	/** V7-2: the log its server writes, named by its short commit (the original's `original`), as every experiment reads it. */
 	serverLogOf: (

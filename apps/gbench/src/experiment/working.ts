@@ -6,12 +6,7 @@ import { Cases } from "../cases";
 import type { CaseSet } from "../compare";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
-import type {
-	CaseRecord,
-	ExperimentRecord,
-	ExperimentSetup,
-	Records,
-} from "../records";
+import type { ExperimentRecord, Records } from "../records";
 import { ReplayEnded } from "../replay";
 import {
 	FIX_AT_LOAD,
@@ -19,6 +14,7 @@ import {
 	VersionServerEnded,
 	Versions,
 } from "../versions";
+import { casesAskedOf, replaysAskedOf } from "./experiment-state";
 import { finalStepOf } from "./final-step";
 import { Overview } from "./overview";
 import type { RateLimitWaits } from "./rate-limit-room";
@@ -171,33 +167,26 @@ const done = (
 			),
 	);
 
-/** The cases an experiment works on, or those it holds back; or one of them. */
-const casesOf = (
-	records: Records,
-	{ setup }: { setup: ExperimentSetup },
-	set: CaseSet,
-	only?: string,
-): CaseRecord[] =>
-	Cases.named(
-		records,
-		(set === "test" ? setup.cases.test : setup.cases.tuning) ?? [],
-	).filter(({ name }) => !only || name === only);
-
-/** How many replays these versions lack of those asked, on the cases worked on. */
+/** How many replays these versions lack of those asked, each on the cases it was asked to run on. */
 export const lackingOf = (
 	records: Records,
-	experiment: ExperimentRecord,
+	{ n, setup }: ExperimentRecord,
 	versions: readonly string[],
 	replays: number,
 ): number => {
-	const through = finalStepOf(experiment.setup.file.read);
-	return replaysMissing(records, {
-		n: experiment.n,
-		cases: casesOf(records, experiment, "tuning"),
-		versions,
-		replays,
-		...(through ? { through } : {}),
-	}).length;
+	const through = finalStepOf(setup.file.read);
+	return versions.reduce(
+		(sum, version) =>
+			sum +
+			replaysMissing(records, {
+				n,
+				cases: Cases.named(records, casesAskedOf(setup, version)),
+				versions: [version],
+				replaysOf: (each) => replaysAskedOf(records, setup, each, replays),
+				...(through ? { through } : {}),
+			}).length,
+		0,
+	);
 };
 
 /** V8-8: when the line at work began, by the records' clock, kept once for the stages it replays. */
@@ -219,7 +208,8 @@ export async function withReplays(
 		experiment,
 		versions,
 		againLine,
-		only,
+		cases,
+		isLook = false,
 		replays = experiment.setup.replays,
 		set = "tuning",
 		onFirstOfEach,
@@ -228,8 +218,10 @@ export async function withReplays(
 		experiment: ExperimentRecord;
 		versions: readonly string[];
 		againLine: string;
-		/** One case alone. */
-		only?: string;
+		/** By name. */
+		cases: readonly string[];
+		/** A look at one case, judged by nobody: as many replays as asked, the original's too. */
+		isLook?: boolean;
 		replays?: number;
 		/** Which cases, and whether on replays no comparison has read. */
 		set?: CaseSet;
@@ -254,9 +246,13 @@ export async function withReplays(
 			records,
 			{
 				n: experiment.n,
-				cases: casesOf(records, experiment, set, only),
+				cases: Cases.named(records, cases),
 				versions,
-				replays,
+				// held to itself on the cases worked on alone
+				replaysOf: (version) =>
+					set === "tuning" && !isLook
+						? replaysAskedOf(records, experiment.setup, version, replays)
+						: replays,
 				...(through ? { through } : {}),
 				isFresh: set === "fresh",
 				mayPayFor: read.mayPayFor,

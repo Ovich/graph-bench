@@ -12,6 +12,7 @@ import {
 	versionNumbersOf,
 } from "../records";
 import {
+	comparisonsOf,
 	experimentAddress,
 	originalIn,
 	stateOf,
@@ -88,7 +89,7 @@ export function finishedLines(
 	const { cost, goodEnough, finalUse } = workedOn;
 	const asked = (
 		label: string,
-		{ questions, parent }: VersionVerdict,
+		{ questions, beside }: VersionVerdict,
 		isFinal?: boolean,
 	) =>
 		labelled(
@@ -96,7 +97,7 @@ export function finishedLines(
 			questions.filter(
 				(each) => isFinal === undefined || Boolean(each.isFinal) === isFinal,
 			),
-			(each) => questionLine(each, parent, true),
+			(each) => questionLine(each, beside, true),
 		);
 	const record = held && records.comparisons.get(held.comparison);
 	const first = firstText(finished);
@@ -151,9 +152,8 @@ export function learntLines(
 	const versions = experiment.setup.versions.filter(
 		(name) => name !== original,
 	);
-	const comparisons = records.comparisons
-		.of(experiment.n)
-		.filter(({ setup }) => setup.a === original && !setup.set)
+	const comparisons = versions
+		.flatMap((name) => comparisonsOf(records, experiment, name))
 		.map(({ n }) => Compare.stateOf(records, n));
 	const isEverBetter = (name: string) =>
 		comparisons.some((each) =>
@@ -167,9 +167,7 @@ export function learntLines(
 	return [
 		`${experimentAddress(experiment.n)} ended: ${read.see}`,
 		`  no version was confirmed${experiment.setup.rubrics && experiment.setup.rubrics.length > 1 ? " by the questions in force" : ""}`,
-		...versions.map((name) =>
-			versionLine(records, experiment.n, original, name),
-		),
+		...versions.map((name) => versionLine(records, experiment, name)),
 		...(versions.length && never.length
 			? [line("never won", never.join(", "))]
 			: []),
@@ -273,7 +271,7 @@ function reportText(
 			"Every version",
 			experiment.setup.versions
 				.filter((name) => name !== original)
-				.map((name) => versionLine(records, experiment.n, original, name)),
+				.map((name) => versionLine(records, experiment, name)),
 		),
 		...list("Who decided", decidedText(read).split(" · ")),
 		...(read.disputed.length

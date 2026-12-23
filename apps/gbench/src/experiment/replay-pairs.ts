@@ -1,9 +1,9 @@
-// A version's replays beside the original's, case by case: every pair a comparison of the two will have, those still to be
+// A version's replays beside those of what it is judged against, case by case: every pair a comparison of the two will have, those still to be
 // replayed too, so that nothing moves from the first replay to the last answer. What `try --until replays` leaves to read
 // together before any judge does.
 import { Cases } from "../cases";
 import type { ExperimentRecord, Records } from "../records";
-import { originalIn } from "./experiment-state";
+import { casesAskedOf, originalIn, referenceOf } from "./experiment-state";
 import { heldReplays } from "./held-replays";
 
 interface ReplayPair {
@@ -25,16 +25,14 @@ export function replaysOf(
 	records: Records,
 	n: number,
 	version: string,
-):
-	| { original: string; pairs: ReplayPair[]; conversations: number }
-	| undefined {
+): { against: string; pairs: ReplayPair[]; conversations: number } | undefined {
 	const experiment = records.experiments.get(n);
 	if (!experiment) return undefined;
 	const { setup } = experiment;
 	const held = heldReplays(records, experiment);
-	const original = originalIn(records, experiment);
+	const against = referenceOf(records, experiment, version);
 	if (
-		version === original ||
+		version === originalIn(records, experiment) ||
 		(!setup.versions.includes(version) &&
 			!held.some((each) => each.version === version))
 	)
@@ -44,12 +42,12 @@ export function replaysOf(
 			.filter((each) => each.caseName === name && each.version === side)
 			.sort((one, other) => one.k - other.k);
 	// the order a comparison has its cases in, and its pairs: the first replay of the one beside the first of the other
-	const cases = Cases.named(records, setup.cases.tuning).sort((one, other) =>
-		one.name.localeCompare(other.name),
+	const cases = Cases.named(records, casesAskedOf(setup, version)).sort(
+		(one, other) => one.name.localeCompare(other.name),
 	);
 	const pairs = cases
 		.flatMap(({ name }) => {
-			const sides = [on(name, original), on(name, version)] as const;
+			const sides = [on(name, against), on(name, version)] as const;
 			const most = Math.max(
 				setup.replays,
 				Math.min(sides[0].length, sides[1].length),
@@ -74,5 +72,5 @@ export function replaysOf(
 				...(each.b ? { b: each.b } : {}),
 			}),
 		);
-	return { original, pairs, conversations: Cases.countedOf(cases).threads };
+	return { against, pairs, conversations: Cases.countedOf(cases).threads };
 }

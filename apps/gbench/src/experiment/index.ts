@@ -35,7 +35,7 @@ export const Experiment = {
 	isFirstAsked,
 	/** The experiment a version is read in: the running one, else the newest that holds it. */
 	ofVersion: experimentOfVersion,
-	/** A version's replays beside the original's, case by case, those to come too, before any judge. */
+	/** A version's replays beside those of what it is judged against, case by case, those to come too, before any judge. */
 	replaysOf,
 	casesAsRecorded: (records: Records, n: number): string[] => {
 		const record = records.experiments.get(n);

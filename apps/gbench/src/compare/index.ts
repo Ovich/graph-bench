@@ -16,6 +16,7 @@ import { judgesFor } from "./comparison-draw";
 import {
 	askedOf,
 	comparisonFor,
+	namesOn,
 	newestOf,
 	reaskOf,
 	scriptsOf,
@@ -136,15 +137,15 @@ export const Compare = {
 		of: Parameters<typeof askedOf>[2],
 	): ComparisonRecord | undefined =>
 		standingOf(context, askedOf(context, experiment, of)),
+	/** The cases two versions are compared on. */
+	casesOf: namesOn,
 	/** The bar a comparison drawn now on these cases would have, and how many conversations there are for it. */
 	evidenceFor: (
 		{ records }: { records: Records },
 		experiment: Parameters<typeof askedOf>[1],
 		of: Parameters<typeof askedOf>[2],
 	) => {
-		const names =
-			(of.set === "test" ? experiment.cases.test : experiment.cases.tuning) ??
-			[];
+		const names = namesOn(experiment, of);
 		const bar = verdictBarOf(
 			records,
 			{ ...askedOf({ records }, experiment, of), cases: names },

@@ -440,7 +440,7 @@ test("the results: one word a question in colour once settled, its score, its in
 	]);
 });
 
-test("a question read otherwise against the version it was built on has a mark that goes there; none where both agree", () => {
+test("a question read otherwise against another version has a mark that goes there; none where both agree", () => {
 	const worse: CriterionVerdict = { ...tone, standing: "worse" };
 	const html = renderToStaticMarkup(
 		<CriterionGrid
@@ -459,9 +459,7 @@ test("a question read otherwise against the version it was built on has a mark t
 	);
 	expect(
 		html.match(/class="xp-beside" title="([^"]*)"/g)?.map((each) => each),
-	).toEqual([
-		'class="xp-beside" title="Against v2, the version it was built on: worse."',
-	]);
+	).toEqual(['class="xp-beside" title="Against v2: worse."']);
 	// the same in the list's tooltip, where its mark is
 	const list = listOf({
 		...experiment,
@@ -470,9 +468,9 @@ test("a question read otherwise against the version it was built on has a mark t
 		),
 	});
 	expect(list).toContain(
-		"tone: better. Score +66, confidence interval +8 to +100.\nAgainst v2, the version it was built on: worse.",
+		"tone: better. Score +66, confidence interval +8 to +100.\nAgainst v2: worse.",
 	);
-	expect(listOf(experiment)).not.toContain("the version it was built on");
+	expect(listOf(experiment)).not.toContain("Against v2");
 });
 
 test("a question answered in part reads as its result on what is in; none answered: no result", () => {

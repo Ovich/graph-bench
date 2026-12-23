@@ -17,7 +17,12 @@ import type {
 	SampleCallRecord,
 	SampleRecord,
 } from "../records";
-import { originalIn, ownPrefix, samplesOf } from "./experiment-state";
+import {
+	originalIn,
+	ownPrefix,
+	referenceOf,
+	samplesOf,
+} from "./experiment-state";
 import { finalStepOf } from "./final-step";
 import { comparisonOf } from "./verdict";
 
@@ -63,6 +68,8 @@ export interface CaseShown {
 	of: number;
 	/** Where the sample was made: `replayed in finish 2026-12-22 03:41`, `from start …`, `from exp:3 …` (T54). */
 	made: string;
+	/** What it is beside: what the version is judged against, the original on the conversations held back. */
+	reference: string;
 	sample: SampleRecord;
 	against?: SampleRecord;
 	answers: PairJudgement[];
@@ -87,10 +94,13 @@ export function caseOf(
 	const samples = on(version);
 	if (!samples.length) return undefined;
 	const original = originalIn(records, experiment);
+	const reference = experiment.setup.cases.test?.includes(name)
+		? original
+		: referenceOf(records, experiment, version);
 	const comparison =
 		version === original
 			? undefined
-			: holding(records, experiment, original, version, name);
+			: holding(records, experiment, reference, version, name);
 	const pairs = (comparison?.setup.pairs ?? [])
 		.filter((pair) => pair.case === name)
 		.map((pair) => ({
@@ -114,13 +124,14 @@ export function caseOf(
 		? records.samples.get(found.pair.a)
 		: version === original
 			? undefined
-			: on(original)[0];
+			: on(reference)[0];
 	return {
 		version,
 		case: name,
 		replay: index + 1,
 		of: samples.length,
 		made: madeWhere(records, experiment, sample, original),
+		reference,
 		sample,
 		...(against ? { against } : {}),
 		answers: found?.answers ?? [],
@@ -129,23 +140,23 @@ export function caseOf(
 	};
 }
 
-/** The version's comparison with the original that holds the case: on those worked on, else what confirmed it. */
+/** The version's comparison with its reference that holds the case: on those worked on, else what confirmed it. */
 function holding(
 	records: Records,
 	experiment: ExperimentRecord,
-	original: string,
+	reference: string,
 	version: string,
 	name: string,
 ): ComparisonRecord | undefined {
 	const holds = ({ setup }: ComparisonRecord) =>
 		setup.pairs.some((pair) => pair.case === name);
-	const workedOn = comparisonOf(records, experiment, original, version);
+	const workedOn = comparisonOf(records, experiment, reference, version);
 	return workedOn && !holds(workedOn)
 		? (records.comparisons
 				.of(experiment.n)
 				.findLast(
 					(each) =>
-						each.setup.a === original &&
+						each.setup.a === reference &&
 						each.setup.b === version &&
 						holds(each),
 				) ?? workedOn)
@@ -155,7 +166,7 @@ function holding(
 /**
  * Where a sample was made: another experiment's, kept; `finish`'s, on the conversations held back or made anew to
  * confirm on; the original's before
- * any version of its case was tried, `start`'s; else `try`'s.
+ * any version of its case was tried, on a case `start` replays, `start`'s; else `try`'s.
  */
 function madeWhere(
 	records: Records,
@@ -181,7 +192,9 @@ function madeWhere(
 		.filter((each) => each.caseName === caseName && each.version !== original)
 		.flatMap((each) => records.samples.get(each.sampleId)?.at ?? [])
 		.sort()[0];
-	return version === original && (!firstTried || at < firstTried)
+	const isStarts =
+		!setup.asked?.[original] || setup.cases.tuning[0] === caseName;
+	return version === original && isStarts && (!firstTried || at < firstTried)
 		? `from start ${when}`
 		: `replayed in try ${when}`;
 }
@@ -213,12 +226,12 @@ function readOf(
 }
 
 /** Each question's answer on this pair, in the versions' names, each with the reason given for it. */
-function answerLines({ answers, version }: CaseShown, original: string) {
+function answerLines({ answers, version, reference }: CaseShown) {
 	const whyOf = (its: readonly PairJudgement[]) =>
 		[
 			...new Set(
 				its.flatMap(({ why, shownFirst }) =>
-					why ? [reasonInNames(why, shownFirst, original, version)] : [],
+					why ? [reasonInNames(why, shownFirst, reference, version)] : [],
 				),
 			),
 		].join(" · ");
@@ -227,12 +240,12 @@ function answerLines({ answers, version }: CaseShown, original: string) {
 			const picks = its.filter((each) => each.side === "pair");
 			if (picks.length) {
 				const chosen = picks.map(({ value }) =>
-					value === 1 ? original : value === 0 ? version : "neither",
+					value === 1 ? reference : value === 0 ? version : "neither",
 				);
 				const why = whyOf(picks);
 				// T146, V6-3: where the pair's two judgments disagreed, the two picks said once, in disagreedWordsOf's order
 				const picked =
-					disagreedWordsOf(ordersOf(picks), original, version) ??
+					disagreedWordsOf(ordersOf(picks), reference, version) ??
 					[...new Set(chosen)].join(", then ");
 				return `  ${reading}: ${picked}${why ? ` · ${why}` : ""}`;
 			}
@@ -241,7 +254,7 @@ function answerLines({ answers, version }: CaseShown, original: string) {
 					(each) => each.side === side || each.side === "both",
 				);
 				const why = whyOf(own);
-				return `${side === "a" ? original : version} ${answerWords(own[0], own[0]?.value)}${why ? ` (${why})` : ""}`;
+				return `${side === "a" ? reference : version} ${answerWords(own[0], own[0]?.value)}${why ? ` (${why})` : ""}`;
 			});
 			return `  ${reading}: ${sides.join(" · ")}`;
 		},
@@ -341,18 +354,17 @@ export function shownLines(
 	records: Records,
 	shown: CaseShown,
 	experiment: ExperimentRecord,
-	original: string,
 ): string[] {
-	const { sample, against, version, replay, of } = shown;
+	const { sample, against, reference, version, replay, of } = shown;
 	const read = (of: SampleRecord) =>
 		block(readOf(records, shown, of, experiment));
 	return [
 		`${version}/${shown.case} · replay ${replay} of ${of} · ${shown.made}`,
-		...answerLines(shown, original),
-		...(against ? [`  ${original}`, ...read(against)] : []),
+		...answerLines(shown),
+		...(against ? [`  ${reference}`, ...read(against)] : []),
 		`  ${version}`,
 		...read(sample),
-		...finalLines(shown, experiment, original),
+		...finalLines(shown, experiment),
 		...sample.calls.flatMap((call, at) =>
 			callLines(
 				call,
@@ -365,9 +377,8 @@ export function shownLines(
 
 /** What each side came to at the final step, where the replays run on to one. */
 function finalLines(
-	{ sample, against, version }: CaseShown,
+	{ sample, against, reference, version }: CaseShown,
 	{ setup }: ExperimentRecord,
-	original: string,
 ): string[] {
 	const finalStep = setup.file && finalStepOf(setup.file.read);
 	if (!finalStep) return [];
@@ -377,7 +388,7 @@ function finalLines(
 			? [`  ${name} at ${finalStep}`, ...block(asText(found.output))]
 			: [];
 	};
-	return [...sideOf(original, against), ...sideOf(version, sample)];
+	return [...sideOf(reference, against), ...sideOf(version, sample)];
 }
 
 /** One case of a version in lines; nothing when it has no replay of it. */
@@ -388,7 +399,5 @@ export function caseLines(
 	name: string,
 ): string[] {
 	const shown = caseOf(records, experiment, version, name);
-	return shown
-		? shownLines(records, shown, experiment, originalIn(records, experiment))
-		: [];
+	return shown ? shownLines(records, shown, experiment) : [];
 }

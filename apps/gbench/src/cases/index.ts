@@ -4,6 +4,7 @@
 // Never imports replay/.
 import { createHash } from "node:crypto";
 import type { CaseRecord, Records } from "../records";
+import { spreadOverConversations, tagValueOf } from "./proposed-mix";
 
 export {
 	type CaseRefusal,
@@ -82,12 +83,54 @@ function threadsOf(cases: readonly CaseRecord[]): Map<string, string> {
 	return keys;
 }
 
+/**
+ * The one order an experiment's cases are taken in, so the first of them, however many, stand for them all: one of each
+ * conversation before a second of any, the values of the tag the mix was balanced on in turn, the oldest first.
+ */
+function inFairOrder(
+	records: Records,
+	cases: readonly CaseRecord[],
+	balance?: string,
+): CaseRecord[] {
+	const [first] = cases;
+	const tagsOf = new Map(
+		balance && first
+			? records.poolOf(first.graph).map((each) => [each.case, each.tags])
+			: [],
+	);
+	const threads = threadsOf(cases);
+	const ordered: CaseRecord[] = [];
+	let left = [...cases].sort(
+		(one, other) =>
+			one.startedAt.localeCompare(other.startedAt) ||
+			one.name.localeCompare(other.name),
+	);
+	while (left.length) {
+		const taken = new Set(
+			spreadOverConversations(
+				[
+					...Map.groupBy(left, ({ sourceRun }) =>
+						tagValueOf(tagsOf.get(sourceRun) ?? [], balance ?? ""),
+					).values(),
+				],
+				left.length,
+				left.length,
+				({ name }) => threads.get(name) ?? name,
+			),
+		);
+		ordered.push(...taken);
+		left = left.filter((each) => !taken.has(each));
+	}
+	return ordered;
+}
+
 export const Cases = {
 	/** A whole graph's case, from the pool: its seed pinned, replayed as its input on a new thread (store-capture §3). */
 	isWholeGraph: (found: Pick<CaseRecord, "seed">): boolean =>
 		found.seed !== undefined,
 	inputOf,
 	threadsOf,
+	inFairOrder,
 	/** How many cases, and how many a verdict counts them as. */
 	countedOf: (cases: readonly CaseRecord[]) => ({
 		count: cases.length,

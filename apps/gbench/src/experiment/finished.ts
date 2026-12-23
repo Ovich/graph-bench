@@ -14,8 +14,7 @@ import {
 } from "../compare";
 import { plural } from "../lib/plural";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
-import type { VersionsAt } from "../versions";
-import { originalIn } from "./experiment-state";
+import { referenceOf } from "./experiment-state";
 import { isFirstAsked, underFirst } from "./first-asked";
 import { rubricsOf } from "./rubric-history";
 import { comparisonOf, type VersionVerdict, verdictOf } from "./verdict";
@@ -138,7 +137,6 @@ export interface Unsettled {
 /** What a version came to; `unsettled` when it could not be looked at. */
 export function finishedOf(
 	records: Records,
-	at: VersionsAt,
 	experiment: ExperimentRecord,
 	version: string,
 	unsettled?: Unsettled,
@@ -146,10 +144,10 @@ export function finishedOf(
 	const tried = comparisonOf(
 		records,
 		experiment,
-		originalIn(records, experiment),
+		referenceOf(records, experiment, version),
 		version,
 	);
-	const workedOn = verdictOf(records, at, experiment, version);
+	const workedOn = verdictOf(records, experiment, version);
 	const confirming = confirmingOf(records, experiment, version);
 	if (!tried || !workedOn || (!confirming && !unsettled)) return undefined;
 	const { setup } = experiment;
@@ -172,7 +170,7 @@ export function finishedOf(
 		),
 	]);
 	const first = underFirst(setup, state);
-	const held = verdictOf(records, at, experiment, version, confirming);
+	const held = verdictOf(records, experiment, version, confirming);
 	// what confirms it may be judged in part: its count beside what it says, as show's stage has it
 	const { done, of } = judgingIn(records, [confirming], 0);
 	return {

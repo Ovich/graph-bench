@@ -44,6 +44,8 @@ export interface JudgedExperiment {
 	rubric: number;
 	versions: { name: string; original?: boolean }[];
 	cases: { tuning: string[]; test?: string[] };
+	/** The cases worked on that a version was asked to run on, where that is not all of them. */
+	casesAskedOf?: (version: string) => readonly string[];
 	references?: Record<string, unknown>;
 	/** How many samples a case it asks of each version. */
 	replays: number;
@@ -65,15 +67,23 @@ export interface Asked {
 
 type Context = Pick<VerbContext<Records>, "records">;
 
-const namesOn = ({ cases }: JudgedExperiment, set: CaseSet): string[] =>
-	(set === "test" ? cases.test : cases.tuning) ?? [];
+/** The cases two versions are compared on: those worked on that both run on; what confirms one is read whole. */
+export function namesOn(
+	{ cases, casesAskedOf }: JudgedExperiment,
+	{ a, b, set = "tuning" }: { a: string; b: string; set?: CaseSet },
+): string[] {
+	if (set === "test") return cases.test ?? [];
+	if (set === "fresh" || !casesAskedOf) return cases.tuning;
+	const both = [a, b].map((version) => new Set(casesAskedOf(version)));
+	return cases.tuning.filter((name) => both.every((its) => its.has(name)));
+}
 
 export function askedOf(
 	{ records }: Context,
 	experiment: JudgedExperiment,
 	{ a, b, set = "tuning" }: { a: string; b: string; set?: CaseSet },
 ): Asked {
-	const names = new Set(namesOn(experiment, set));
+	const names = new Set(namesOn(experiment, { a, b, set }));
 	const read =
 		set === "fresh" ? records.comparisons.readSamples(experiment.n) : new Set();
 	const on = (version: string) =>
@@ -109,7 +119,7 @@ function missingOf({
 	b,
 	samples,
 }: Asked): NonNullable<ComparisonRecord["setup"]["missing"]> {
-	const names = namesOn(experiment, set);
+	const names = namesOn(experiment, { a, b, set });
 	const n = experiment.replays;
 	return (a === b ? (["b"] as const) : (["a", "b"] as const)).flatMap(
 		(side) => {

@@ -272,7 +272,7 @@ export function pairDetailResponse(
 	});
 }
 
-/** `GET /api/experiments/:n/versions/:version`: `ComparisonDetail`, its replays beside the original's, nothing judged. */
+/** `GET /api/experiments/:n/versions/:version`: `ComparisonDetail`, its replays beside those of what it is judged against, nothing judged. */
 export function versionReplaysResponse(
 	records: Records,
 	n: string | undefined,
@@ -282,7 +282,7 @@ export function versionReplaysResponse(
 	const replays = Experiment.replaysOf(records, Number(n), version ?? "");
 	if (!experiment || !replays)
 		return missing(`no replay of ${version} in exp:${n}`);
-	const { original, pairs, conversations } = replays;
+	const { against, pairs, conversations } = replays;
 	const readings = experiment.rubric.criteria.map(({ name, grader }) => ({
 		reading: name,
 		grader,
@@ -298,7 +298,7 @@ export function versionReplaysResponse(
 		...sidesOf(
 			records,
 			experiment,
-			{ a: original, b: version ?? "" },
+			{ a: against, b: version ?? "" },
 			pairs.find(({ b }) => b) ?? pairs[0],
 		),
 		pairs: rows,

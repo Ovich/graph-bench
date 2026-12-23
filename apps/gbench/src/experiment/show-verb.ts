@@ -325,9 +325,7 @@ function standsAnswer(
 				: [
 						`  asks ${state.rubric.criteria.map(({ name }) => name).join(", ")}`,
 					]),
-			...versions.map(({ name }) =>
-				versionLine(records, experiment.n, original, name),
-			),
+			...versions.map(({ name }) => versionLine(records, experiment, name)),
 			...setAsideLines(experiment),
 			...(goodEnough ? [`  good enough: ${goodEnough}`] : []),
 			...heldBackLines(records, experiment, original),
@@ -373,7 +371,6 @@ function versionAnswer(
 		return originalAnswer(context, experiment, version);
 	const verdict = verdictOf(
 		records,
-		at,
 		experiment,
 		version,
 		isEnded ? confirmingOf(records, experiment, version) : undefined,
@@ -615,12 +612,7 @@ function caseAnswer(
 			context,
 			"show",
 			[
-				...shownLines(
-					records,
-					shown,
-					experiment,
-					originalIn(records, experiment),
-				),
+				...shownLines(records, shown, experiment),
 				...(next?.asks ? [`  ${next.asks}`] : []),
 			].join("\n"),
 			[...(next ? [next.line] : []), `gbench show ${version}`],

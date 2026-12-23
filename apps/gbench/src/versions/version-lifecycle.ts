@@ -19,7 +19,6 @@ import {
 	checkoutOf,
 	codeOf,
 	commitOf,
-	commitsOver,
 	holdCommit,
 	isCheckout,
 	isSameCommit,
@@ -288,43 +287,6 @@ export async function stop(
 			superseded: true as const,
 		})),
 	];
-}
-
-/** The added version whose commit is the nearest ancestor; one the original already holds shows nothing. */
-function parentOf(
-	repoRoot: string,
-	version: VersionRecord,
-	byAdded: VersionRecord[],
-	original: string,
-): VersionRecord | undefined {
-	const added = byAdded.filter((each) => !each.original);
-	// two at one commit: the one added later was branched from the other
-	const before = added.slice(0, added.indexOf(version));
-	return commitsOver(repoRoot, version.commit, original).flatMap(
-		(commit, depth) =>
-			(depth ? added : before).filter((each) =>
-				isSameCommit(each.commit, commit),
-			),
-	)[0];
-}
-
-/** The version a version was made from, as git shows it, over the original it is measured from. */
-export function parentNameOf(
-	at: VersionsAt,
-	name: string,
-	original: string,
-): string | undefined {
-	const versions = at.records.versions
-		.list()
-		.sort((one, other) =>
-			one.original !== other.original
-				? Number(other.original) - Number(one.original)
-				: one.added.localeCompare(other.added),
-		);
-	const version = versions.find((each) => each.name === name);
-	return version && !version.original
-		? parentOf(repoRootOf(at.folder), version, versions, original)?.name
-		: undefined;
 }
 
 /** Where the versions' installs and servers log. */

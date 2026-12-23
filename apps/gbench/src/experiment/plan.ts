@@ -189,7 +189,7 @@ export function planOf(
 		found.facts.push(
 			"nothing is asked under better: a version can be worse here, or lose nothing, never better",
 		);
-	const split = splitOf(records, recorded.cases);
+	const split = splitOf(records, recorded.cases, read.cases.balance);
 	if (!split.workedOn)
 		return {
 			refused: noneLeftText(recorded.cases.length, split),

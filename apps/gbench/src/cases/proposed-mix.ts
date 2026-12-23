@@ -13,7 +13,7 @@ export const tagValueOf = (tags: readonly string[], key: string): string =>
  * taken in turn, oldest first, before a second of any conversation; past the first round, a group stops at `perGroup`, so
  * the mix stays even. Each group spread on its own took the same oldest conversations in every group and packed them.
  */
-function spreadOverConversations<Entry extends PoolEntry>(
+export function spreadOverConversations<Entry>(
 	groups: readonly (readonly Entry[])[],
 	cap: number,
 	perGroup: number,

@@ -6,29 +6,29 @@ import {
 	type ExperimentFile,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
+import { Cases } from "../cases";
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
 import type {
 	ComparisonRecord,
 	ExperimentRecord,
+	ExperimentSetup,
 	Records,
 	VersionRecord,
 } from "../records";
-import {
-	type Committed,
-	VersionRefused,
-	Versions,
-	type VersionsAt,
-} from "../versions";
+import { type Committed, VersionRefused, Versions } from "../versions";
 import { readExperimentFile } from "./experiment-file";
 import {
+	casesAskedOf,
 	experimentAddress,
 	judgedOf,
 	originalIn,
+	referenceOf,
 	samplesOf,
 } from "./experiment-state";
 import { fileTaken, isSameExperiment, reopened } from "./file-taken";
+import { heldReplays } from "./held-replays";
 import { offerLabels } from "./labels";
 import { referencesNow } from "./plan";
 import { scriptPlacesOf, withPrograms } from "./question-programs";
@@ -36,7 +36,6 @@ import type { ReplaysDone } from "./replays-text";
 import { scored } from "./scored";
 import { judgedOnOf, setAsideIn } from "./set-aside";
 import { Stopped } from "./stopped";
-import { parentIn } from "./verdict";
 import { keepWorkFolder } from "./work-folder";
 import { type Ways, withReplays } from "./working";
 
@@ -173,13 +172,104 @@ export async function experimentToTry(
 	return experiment;
 }
 
-/** The experiment with the version in it. */
+/** What a line asks of a version: on how many cases in all, the count last asked when not said; against which version, the original when not said. */
+export interface CasesAsked {
+	cases?: number;
+	against?: string;
+}
+
+/** How many of the cases a version was asked to run on hold a replay of it, up to the last one that does. */
+function casesInOf(
+	records: Records,
+	experiment: ExperimentRecord,
+	name: string,
+): number {
+	const { setup } = experiment;
+	if (!setup.versions.includes(name)) return 0;
+	const held = new Set(
+		heldReplays(records, experiment)
+			.filter(({ version }) => version === name)
+			.map(({ caseName }) => caseName),
+	);
+	return casesAskedOf(setup, name).findLastIndex((each) => held.has(each)) + 1;
+}
+
+/** The setup with what is asked of a version from here on; the original is asked to run on the cases of what is judged against it. */
+function askedOfIt(
+	records: Records,
+	experiment: ExperimentRecord,
+	name: string,
+	{ cases, against }: CasesAsked,
+): ExperimentSetup {
+	const { setup } = experiment;
+	const before = setup.asked?.[name];
+	const isFirstCount =
+		cases !== undefined &&
+		!Object.values(setup.asked ?? {}).some((each) => each.cases);
+	// an experiment started before counts were asked by version holds its cases in no fair order
+	const inOrder = isFirstCount
+		? {
+				...setup,
+				cases: {
+					...setup.cases,
+					tuning: Cases.inFairOrder(
+						records,
+						Cases.named(records, setup.cases.tuning),
+						setup.file.read.cases.balance,
+					).map((each) => each.name),
+				},
+			}
+		: setup;
+	const all = inOrder.cases.tuning.length;
+	const count =
+		cases === undefined
+			? before?.cases
+			: Math.min(
+					all,
+					// what is in stays in
+					Math.max(
+						cases,
+						casesInOf(records, { ...experiment, setup: inOrder }, name),
+					),
+				);
+	const original = originalIn(records, experiment);
+	const originals = setup.asked?.[original];
+	const its = {
+		...(count === undefined ? {} : { cases: count }),
+		...(against ? { against } : {}),
+	};
+	if (!setup.asked && !Object.keys(its).length) return inOrder;
+	return {
+		...inOrder,
+		asked: {
+			...setup.asked,
+			[name]: its,
+			...(originals?.cases && !against
+				? {
+						[original]: {
+							cases: Math.max(originals.cases, count ?? all),
+						},
+					}
+				: {}),
+		},
+	};
+}
+
+/** The experiment with the version in it, and what is asked of it; as it was asked before when the line says nothing. */
 export function joined(
 	records: Records,
-	{ n, setup }: ExperimentRecord,
+	experiment: ExperimentRecord,
 	name: string,
-	only?: string,
+	{ only, ...asked }: CasesAsked & { only?: string } = {
+		...(experiment.setup.asked?.[name]?.against
+			? { against: experiment.setup.asked[name].against }
+			: {}),
+	},
 ): ExperimentRecord {
+	const { n } = experiment;
+	const setup = only
+		? experiment.setup
+		: askedOfIt(records, experiment, name, asked);
 	const isCheapLook = only !== undefined && !setup.versions.includes(name);
 	const { setAside, ...rest } = setup;
 	records.experiments.setup(n, {
@@ -199,7 +289,7 @@ export function joined(
 export const headOf = ({ name, why }: VersionRecord): string =>
 	[name, why].filter(Boolean).join(" · ");
 
-/** A version's replays and the original's, those missing sent; it stops where they say nothing of the version. */
+/** A version's replays, and the original's where it is judged against it, those missing sent; it stops where they say nothing of the version. */
 export async function versionReplayed(
 	context: VerbContext<Records>,
 	ways: Ways,
@@ -210,7 +300,11 @@ export async function versionReplayed(
 	const original = originalIn(records, asked.experiment);
 	const done = await withReplays(context, ways, {
 		...asked,
-		versions: [original, version.name],
+		versions:
+			asked.set === undefined &&
+			referenceOf(records, asked.experiment, version.name) !== original
+				? [version.name]
+				: [original, version.name],
 	});
 	refuseProjectsError(records, asked.experiment, version.name, original, done);
 	if (done.lost.length) {
@@ -242,23 +336,23 @@ export const judgedNow = (records: Records, experiment: ExperimentRecord) =>
 		referencesNow(experiment.setup.file.path, experiment.setup.file.read),
 	);
 
-/** A version judged against the original and the one it was built on, on the cases worked on. */
+/** A version judged against its reference on the cases both run on; the original, where it is that, against itself too. */
 export async function versionJudged(
 	context: VerbContext<Records>,
 	{ wait }: Ways,
-	at: VersionsAt,
 	experiment: ExperimentRecord,
 	name: string,
 	againLine: string,
 ): Promise<ComparisonRecord[]> {
 	const { records } = context;
-	const parent = parentIn(at, experiment, name);
+	const original = originalIn(records, experiment);
+	const reference = referenceOf(records, experiment, name);
 	const compared = await scored(
 		context,
 		judgedNow(records, experiment),
 		[
-			{ a: originalIn(records, experiment), b: name },
-			...(parent ? [{ a: parent, b: name }] : []),
+			...(reference === original ? [{ a: original, b: original }] : []),
+			{ a: reference, b: name },
 		],
 		againLine,
 		wait,

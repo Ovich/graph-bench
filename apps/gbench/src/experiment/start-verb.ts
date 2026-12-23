@@ -25,6 +25,7 @@ import { ReplayEnded } from "../replay";
 import { VersionRefused, Versions } from "../versions";
 import { drafted, mostKeptGraphOf } from "./draft";
 import {
+	casesAskedOf,
 	experimentAddress,
 	judgedOf,
 	originalIn,
@@ -123,18 +124,30 @@ export const startVerbOf =
 			: answer;
 	};
 
-/** What the original's replays cost, what each version does, and what is left. */
+/** The cases a new experiment replays the original on at its start: what its readers, its judges and its final step are tried on. */
+const CASES_AT_START = 1;
+/** The count of cases the dry run prices as an example. */
+const CASES_PRICED = 8;
+
+/** What so many replays cost, each as one of the cases worked on does on average. */
+const costOfReplays = ({ replayCost, split }: Plan, replays: number): number =>
+	(replayCost / split.tuning.length) * replays;
+
+/** What the start costs, what a case does on a version, for how many and for all; and what is left. */
 function costLine(
 	records: Records,
-	{ replayCost }: Plan,
+	plan: Plan,
 	replays: number,
 	held: ExperimentRecord | undefined,
 ): string {
+	const all = plan.split.tuning.length;
 	const missing = held
-		? lackingOf(records, held, [originalIn(records, held)], replays) /
-			held.setup.cases.tuning.length
-		: replays;
-	return `  costs about ${moneyText(replayCost * missing)} for the original, then ${moneyText(replayCost * replays)} a version; never more than the budget: ${leftText(records)}`;
+		? lackingOf(records, held, [originalIn(records, held)], replays)
+		: CASES_AT_START * replays;
+	const some = Math.min(CASES_PRICED, all);
+	const priced = (cases: number) =>
+		moneyText(costOfReplays(plan, cases * replays));
+	return `  costs about ${moneyText(costOfReplays(plan, missing))} for the original at the start, then ${priced(1)} a case of a version${some < all ? `: ${priced(some)} with --cases ${some}, ${priced(all)} on all ${all}` : `, ${priced(all)} on all ${all}`}; as much again for the original on each case it has no replays of yet; never more than the budget: ${leftText(records)}`;
 }
 
 /** `14 cases of the 7 worked conversations × 3 replays = 42 a version, the 6 conversations held back apart, replays 4 at a
@@ -177,7 +190,7 @@ function runsLines({ read, original, split }: Plan, replays: number): string[] {
 		`  ${steps.join(", ")} ${steps.length > 1 ? "run" : "runs"} for real on ${original}, the original, and on each version`,
 		...(judges
 			? [
-					`  about ${plural(judges, "judge")} a version, twice that for one built on another`,
+					`  about ${plural(judges, "judge")} a version, fewer with --cases <n>; the original is judged against itself too, once on each case`,
 				]
 			: []),
 	];
@@ -262,7 +275,7 @@ function dryRun(
 	const { plan } = planned;
 	const replays = held?.setup.replays ?? REPLAYS;
 	const elsewhere = runningElsewhere(context, path);
-	const needed = plan.replayCost * replays;
+	const needed = costOfReplays(plan, CASES_AT_START * replays);
 	const over = capGate(records, needed, "the original's replays");
 	if (!held) setupNoted(records, context.folder, path, { plan, needed });
 	// the person's yes is asked, never run by the agent alone (CLI decision 2)
@@ -354,8 +367,8 @@ async function started(
 	const replays = held?.setup.replays ?? REPLAYS;
 	const over = capGate(
 		records,
-		held ? 0 : plan.replayCost * replays,
-		`the original's ${plural(plan.split.tuning.length * replays, "replay")}`,
+		held ? 0 : costOfReplays(plan, CASES_AT_START * replays),
+		`the original's ${plural(CASES_AT_START * replays, "replay")}`,
 	);
 	if (over) return refused(context, "start", over.refused, over.next);
 	// said at once, before anything is paid for; from here on each conversation has its side
@@ -393,6 +406,7 @@ async function started(
 	const done = await withReplays(context, ways, {
 		experiment,
 		versions: [original],
+		cases: casesAskedOf(experiment.setup, original),
 		againLine: again,
 		...(faultOnFirstTried ? { faultOnFirstTried } : {}),
 		...(finalStepOf(plan.read)
@@ -498,12 +512,13 @@ async function begun(
 		...(only ? { only } : {}),
 	});
 	records.setups.drop(path);
-	const { tuning, test } = splitOf(records, cases);
+	const { tuning, test } = splitOf(records, cases, read.cases.balance);
 	const made = records.experiments.add(read.see, {
 		file: { path, read },
 		replays,
 		cases: { tuning, ...(test ? { test } : {}) },
 		versions: [original.name],
+		asked: { [original.name]: { cases: CASES_AT_START } },
 		original: original.commit,
 		rubric: rubricOfFile(read, context.clock()),
 	});

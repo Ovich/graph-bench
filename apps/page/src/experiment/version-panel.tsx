@@ -358,7 +358,7 @@ function sideToldOf(
 	const isOriginal = versions.some(
 		({ name, original }) => original && name === a,
 	);
-	if (!isOriginal) return `Compared with ${a}, the version it was built on.`;
+	if (!isOriginal) return `Compared with ${a}.`;
 	return set === "test"
 		? "Compared with the original, on the conversations held back."
 		: set === "fresh"

@@ -35,7 +35,7 @@ export const numbersLeastOf = (questions: readonly RubricCriterion[]): number =>
 export const criterionColumnsOf = <Row,>(
 	questions: readonly RubricCriterion[],
 	verdictsIn: (row: Row) => readonly OverviewVerdict[],
-	/** The same row against the version it was built on, where there is one. */
+	/** The same row against another version it was judged beside, where there is one. */
 	besideIn: (
 		row: Row,
 	) =>

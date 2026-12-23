@@ -18,7 +18,7 @@ import {
 	type Records,
 	versionNumbersOf,
 } from "../records";
-import { stateOf } from "./experiment-state";
+import { casesAskedOf, referenceOf, stateOf } from "./experiment-state";
 import { Halts } from "./halts";
 import { heldReplays } from "./held-replays";
 import { isJudgesStop } from "./scored";
@@ -29,6 +29,7 @@ import {
 	replaysPaceWords,
 } from "./stage-stall";
 import { soFarWords, stageNameOf, stageTimesOf } from "./stage-times";
+import { comparisonOf } from "./verdict";
 import {
 	isLeft,
 	judgingIn,
@@ -73,21 +74,6 @@ function comparisonShown(
 					},
 		),
 	};
-}
-
-/** A version's newest comparison with the original on the cases worked on: under the questions in force, else as it last was. */
-function resultOf(
-	comparisons: readonly ComparisonRecord[],
-	{ versions, rubrics }: ExperimentState,
-	version: string,
-): ComparisonRecord | undefined {
-	const original = versions.find((each) => each.original)?.name;
-	const its = comparisons.filter(
-		({ setup }) => setup.a === original && setup.b === version && !setup.set,
-	);
-	return (
-		its.findLast(({ setup }) => setup.rubric === rubrics.length) ?? its.at(-1)
-	);
 }
 
 const UNITS = {
@@ -443,7 +429,7 @@ function experimentShown(
 					records,
 					record,
 					originalName,
-					record.setup.cases.tuning,
+					casesAskedOf(record.setup, originalName),
 					1,
 				);
 	const namedNow = named.split(", ");
@@ -477,7 +463,14 @@ function experimentShown(
 		)?.name;
 	const shown = state.versions.map(
 		({ name, original, commit, setAside }, at): OverviewVersion => {
-			const result = resultOf(drawn, state, name);
+			const result = original
+				? undefined
+				: comparisonOf(
+						records,
+						record,
+						referenceOf(records, record, name),
+						name,
+					);
 			const isUnjudged = comparisons
 				.filter(({ b }) => b === name)
 				.every(({ verdicts }) =>

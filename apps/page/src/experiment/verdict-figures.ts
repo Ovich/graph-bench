@@ -118,16 +118,16 @@ export function standingTold(
 	return word === "no loss seen" || word === "worse" ? word : verdict.standing;
 }
 
-/** A question read otherwise against the version it was built on: `Against v3, the version it was built on: worse.`; none
+/** A question read otherwise against another version it was judged beside: `Against v3: worse.`; none
  * when both read alike. */
 export const besideWordsOf = (
 	here: string,
 	there: string,
-	parent: string,
+	beside: string,
 ): string | undefined =>
 	here === there || here === "judging" || there === "judging"
 		? undefined
-		: `Against ${parent}, the version it was built on: ${there}.`;
+		: `Against ${beside}: ${there}.`;
 
 /** A mark's tooltip: `kind: can't tell. Score 47 %, confidence interval 34 to 60 %.`; D4-4: on too few cases no score
  * or interval, as show and the grid give none (§2.6), why it can't tell in their place. */

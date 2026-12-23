@@ -1,6 +1,6 @@
 // `gbench set-aside <version>… [--undo]`: versions that led nowhere set aside, and brought back. One set aside keeps its
 // replays and its last results, and is read as before; it is never judged again when the questions, a reader or a check
-// change, never the best; `try` of it brings it back. A version built on it keeps its comparison with it, and its replays.
+// change, never the best; `try` of it brings it back. A version judged against it keeps that, and its replays.
 import {
 	EXIT,
 	type VerbAnswer,
@@ -10,7 +10,7 @@ import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, Records } from "../records";
-import { originalIn } from "./experiment-state";
+import { comparisonsOf, originalIn } from "./experiment-state";
 import { rubricsOf } from "./rubric-history";
 
 /** The versions an experiment set aside. */
@@ -23,12 +23,7 @@ export function judgedOnOf(
 	experiment: ExperimentRecord,
 	version: string,
 ): number | undefined {
-	const original = originalIn(records, experiment);
-	return records.comparisons
-		.of(experiment.n)
-		.findLast(
-			({ setup }) => setup.a === original && setup.b === version && !setup.set,
-		)?.setup.rubric;
+	return comparisonsOf(records, experiment, version).at(-1)?.setup.rubric;
 }
 
 /** `set aside: v3, v4`, or nothing. */
