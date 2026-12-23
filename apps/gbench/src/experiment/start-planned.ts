@@ -10,7 +10,7 @@ import { type Planned, planOf } from "./plan";
 
 /** What an experiment of this file holds already, when nothing it is made of changed. */
 function heldBy(
-	records: Records,
+	{ records, folder }: VerbContext<Records>,
 	path: string,
 	read?: ExperimentFile,
 ): ExperimentRecord | undefined {
@@ -21,19 +21,25 @@ function heldBy(
 		(Bun.deepEquals(before.workOn, read.workOn) &&
 			Bun.deepEquals(before.final, read.final) &&
 			Bun.deepEquals(before.cases, read.cases) &&
-			before.original === read.original)
+			(before.original === read.original ||
+				Versions.namesCommit(
+					folder,
+					read.original ?? "HEAD",
+					found.setup.original,
+				)))
 		? found
 		: undefined;
 }
 
 /** The file read against the project, the cases its experiment holds kept; `only`, those a dry run chose. */
 export function plannedOf(
-	{ records, folder }: VerbContext<Records>,
+	context: VerbContext<Records>,
 	path: string,
 	only?: readonly string[],
 ) {
+	const { records, folder } = context;
 	const first = planOf(records, folder, path, undefined, only);
-	const held = "plan" in first && heldBy(records, path, first.plan.read);
+	const held = "plan" in first && heldBy(context, path, first.plan.read);
 	if (!held)
 		return {
 			planned: withOriginalMovedSaid(records, path, first),

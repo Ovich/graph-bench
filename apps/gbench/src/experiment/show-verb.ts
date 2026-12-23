@@ -35,6 +35,7 @@ import { mostKeptGraphOf } from "./draft";
 import {
 	experimentOfVersion,
 	originalIn,
+	originalsOf,
 	samplesOf,
 	stateOf,
 } from "./experiment-state";
@@ -346,7 +347,7 @@ function standsAnswer(
 					: "gbench start --help",
 		],
 		EXIT.done,
-		{ experiment: state, stage: stood },
+		{ experiment: state, stage: stood, ...originalsOf(records, experiment) },
 	);
 }
 
