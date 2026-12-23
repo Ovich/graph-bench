@@ -398,28 +398,52 @@ test("17: a stop says disconnected, a start says restarted; the console stays qu
 	test.setTimeout(180_000);
 	await page.setViewportSize(SIZES[0]);
 	const pageErrors: string[] = [];
-	const consoleErrors: string[] = [];
+	// each console error with when it came, from the stop on, and the address it was about
+	const consoleErrors: { at: number; path: string }[] = [];
+	let stoppedAt = Number.POSITIVE_INFINITY;
 	page.on("pageerror", (error) => pageErrors.push(error.message));
 	page.on("console", (message) => {
-		if (message.type() === "error") consoleErrors.push(message.text());
+		if (message.type() !== "error") return;
+		const { url } = message.location();
+		consoleErrors.push({
+			at: Date.now() - stoppedAt,
+			path: url ? new URL(url).pathname : message.text(),
+		});
 	});
 	const url = linkOf();
 	await page.goto(url);
 	await showGraph(page, "agent_js");
+	stoppedAt = Date.now();
 	expect(gbench("--stop").exit).toBe(0);
+	// the dot greys after the third refusal, the asks 2 then 4 then 8 s apart: about 14 s after the stop
 	await expect(page.getByTestId("disconnected-banner")).toBeVisible({
 		timeout: 30_000,
 	});
-	// 30 s down: asked at 2, 4, 8, 16 s (V2-25), never every 2 s
-	await page.waitForTimeout(30_000);
-	const whileDown = consoleErrors.length;
+	// 30 s down, counted from the stop itself: asked at 2, 4, 8, 16 s (V2-25), never every 2 s. Counted from the banner
+	// instead, the window was the banner's 14 s and 30 s more, the asks of 16 s later fell in or out of it by a second,
+	// and the count stood at the bound: 9 or 10 alone, 11 to 15 in a busy run (CI 51252535715, 51261097648, 51273973837)
+	await page.waitForTimeout(Math.max(0, stoppedAt + 30_000 - Date.now()));
+	const whileDown = consoleErrors.filter(({ at }) => at >= 0 && at <= 30_000);
 	expect(linkOf()).toBe(url);
 	await expect(page.getByTestId("restarted-banner")).toBeVisible({
 		timeout: 45_000,
 	});
 	expect(pageErrors).toEqual([]);
-	// the state's poll and the live feed, each at most 5 tries in 30 s
-	expect(whileDown).toBeLessThanOrEqual(10);
+	expect(consoleErrors.filter(({ at }) => at < 0)).toEqual([]);
+	// the state's poll and the live feed, each at most 5 tries in those 30 s (the feed's drop at the stop is its first);
+	// any other read that was under way when the bench stopped fails once, never again
+	const triesOf = (path: string) =>
+		whileDown.filter((each) => each.path === path).length;
+	expect(triesOf("/api/state")).toBeLessThanOrEqual(5);
+	expect(triesOf("/api/live")).toBeLessThanOrEqual(5);
+	const others = whileDown.filter(
+		({ path }) => path !== "/api/state" && path !== "/api/live",
+	);
+	expect(
+		others.filter(
+			(each, at) => others.findIndex(({ path }) => path === each.path) !== at,
+		),
+	).toEqual([]);
 });
 
 test("13: record off and on, and purges, show live: the switch, 0 runs, a purged experiment gone with its next step", async ({
