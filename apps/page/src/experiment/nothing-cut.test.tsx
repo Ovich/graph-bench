@@ -1,5 +1,5 @@
 // T127 (V2-12): at 1920 and 1536 nothing is cut but a long description (AGENTS.md rule 0c): a graph's name in the menu,
-// a graph's name in the cases kept, a Cases line's count words wrap to a second line rather than end in an ellipsis.
+// a graph's name in the recorded cases, a Cases line's count words wrap to a second line rather than end in an ellipsis.
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CasePool } from "./case-pool";
@@ -11,7 +11,7 @@ const ruleOf = (sheet: string, selector: string) =>
 		`${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\{([^}]*)\\}`,
 	).exec(sheet)?.[1] ?? "";
 
-test("a graph's name in the cases kept wraps, never cut", async () => {
+test("a graph's name in the recorded cases wraps, never cut", async () => {
 	const html = renderToStaticMarkup(
 		<CasePool pool={poolAt(14)} now={Date.parse("2026-12-18T11:00:00.000Z")} />,
 	);

@@ -43,7 +43,7 @@ export interface PooledCases extends RecordedCases {
 	/** The pool's entries `from` and `tags` gave, stale ones included. */
 	of: number;
 	stale: number;
-	/** What the mix lacks (`0 of 8 with stage:full`). */
+	/** What the mix lacks (`0 picked of 2 recorded with stage:full · 8 short`). */
 	lacking: string[];
 	balance?: {
 		key: string;
@@ -95,7 +95,7 @@ export function pooledCases(
 			source.kind !== "graph" &&
 			!pool.some((entry) => isFromSource(source, entry, runOf, records))
 		)
-			missing.push(`${sourceText(source)} holds no kept run of ${graph}`);
+			missing.push(`${sourceText(source)} holds no recorded case of ${graph}`);
 	const tagged = pool.filter((entry) =>
 		(pick.tags ?? []).every((tag) => entry.tags.includes(tag)),
 	);
@@ -218,7 +218,7 @@ function staleLacking(
 		stale.every((entry) => entry.dataVersion === undefined);
 	const first = isFirstDeclared
 		? [
-				`stale: ${stale.length} kept before dataVersion "${dataVersion}" was declared, never replayed: a store kept under none is not known to hold what "${dataVersion}" says; record them again`,
+				`stale: ${stale.length} recorded before dataVersion "${dataVersion}" was declared, never replayed: a store recorded under none is not known to hold what "${dataVersion}" says; record them again`,
 			]
 		: [];
 	if (!balance)
@@ -230,7 +230,7 @@ function staleLacking(
 		...first,
 		...[...byValue].map(([value, held]) => {
 			const tag = `${balance}:${value}`;
-			return `stale: ${held.length} with ${tag}${lacking.some((each) => each.endsWith(` ${tag}`)) ? `; the mix lacks ${tag}` : ""}`;
+			return `stale: ${held.length} with ${tag}${lacking.some((each) => each.includes(` with ${tag} · `)) ? `; the mix lacks ${tag}` : ""}`;
 		}),
 	];
 }

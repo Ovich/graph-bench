@@ -73,7 +73,7 @@ test("the app runs with the hook, its flags untouched, its output and exit code 
 	const ran = gbench(["record", "--ok", "yes, record it", "--", ...APP]);
 	const lines = ran.stdout.split("\n");
 	expect(lines[0]).toMatch(
-		/^app pid \d+ · Node v\d+.* · store capture .* · kept: intake 0$/,
+		/^app pid \d+ · Node v\d+.* · store capture .* · cases recorded: intake 0$/,
 	);
 	const said = lines.find((line) => line.startsWith("app says")) ?? "";
 	expect(said).toContain("--port 8080");

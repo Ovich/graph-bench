@@ -33,7 +33,7 @@ test("an experiment's line at a phone's width: its state, number and when, over 
 	);
 });
 
-test("a graph's cases kept at a phone's width: its name and count, how many stale and when, each on a line in the width", async () => {
+test("a graph's recorded cases at a phone's width: its name and count, how many stale and when, each on a line in the width", async () => {
 	const narrow = await narrowOf("./case-pool.css");
 	const grid = '[data-component="CasePoolGrid"]';
 	expect(ruleIn(narrow, grid)).toContain("display: block");
@@ -43,5 +43,5 @@ test("a graph's cases kept at a phone's width: its name and count, how many stal
 	expect(row).toContain('"stale last"');
 	// without the band, the numbers say what they count
 	expect(narrow).toContain('content: " kept"');
-	expect(narrow).toContain('content: "last kept "');
+	expect(narrow).toContain('content: "last recorded "');
 });

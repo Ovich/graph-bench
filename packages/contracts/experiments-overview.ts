@@ -207,9 +207,9 @@ export interface PoolGraph {
 	unkept?: { runs: number; why: string };
 }
 
-/** `20 runs, none kept as a case (store capture idle: no hook.json in C:/app)`: the CLI's line and the page's, one wording. */
+/** `20 runs, none usable as a case (store capture idle: no hook.json in C:/app)`: the CLI's line and the page's, one wording. */
 export const unkeptWordsOf = ({ runs, why }: { runs: number; why: string }) =>
-	`${runs} run${runs === 1 ? "" : "s"}, none kept as a case (${why})`;
+	`${runs} run${runs === 1 ? "" : "s"}, none usable as a case (${why})`;
 
 /**
  * V5-2: `exp:2 has no v1: its versions: original`, when the experiment holds no version of that name (its original read

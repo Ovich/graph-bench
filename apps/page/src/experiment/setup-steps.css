@@ -76,13 +76,17 @@
 }
 .sp-mix-grid {
 	display: grid;
-	grid-template-columns: max-content minmax(60px, 120px) max-content;
+	grid-template-columns: minmax(0, max-content) minmax(60px, 120px) max-content;
 	gap: 7px 10px;
 	align-items: center;
 	font-size: var(--t2);
 }
 .sp-mix-row {
 	display: contents;
+}
+/* a long value wraps, never cut */
+.sp-steps .sp-mix-grid code {
+	overflow-wrap: anywhere;
 }
 /* the project list's budget bar: chosen against the wanted */
 .sp-bar {
@@ -96,18 +100,10 @@
 	height: 100%;
 	background: var(--mute);
 }
-.sp-fixes {
-	display: grid;
-	gap: 4px;
+.sp-more {
 	margin: 10px 0 0;
-	padding: 0;
-	list-style: none;
-	color: var(--mute);
+	color: var(--faint);
 	font-size: var(--t2);
-}
-.sp-fixes b {
-	color: var(--wait);
-	font-weight: 500;
 }
 @media (max-width: 1000px) {
 	.sp-steps {

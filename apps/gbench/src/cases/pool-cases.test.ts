@@ -110,7 +110,9 @@ test("15: tags filter, balance takes the values seen in turn, every conversation
 		"r3",
 		"r4",
 	]);
-	expect(found.lacking).toEqual(["1 of 2 with stage:full"]);
+	expect(found.lacking).toEqual([
+		"1 picked of 1 recorded with stage:full · 1 short",
+	]);
 	expect(found.of).toBe(4);
 	expect(found.balance?.values).toEqual([
 		{ value: "early", chosen: 3, wanted: 2, kept: 3 },
@@ -118,7 +120,7 @@ test("15: tags filter, balance takes the values seen in turn, every conversation
 	]);
 	expect(
 		pooledCases(records, "intake", { from: "recording:9" }, asked).missing,
-	).toEqual(["recording:9 holds no kept run of intake"]);
+	).toEqual(["recording:9 holds no recorded case of intake"]);
 	expect(
 		pooledCases(
 			records,
@@ -147,12 +149,12 @@ test("15: the same input on the same seed is one entry, the newest kept; a mix w
 		chosen: [],
 		missing: [
 			"picked across conversations",
-			"only 0 cases kept, at most: 2 asked",
+			"only 0 cases recorded, at most: 2 asked",
 		],
 	});
 });
 
-test("SH3-15: a mix short of its at most says what each count is: the cases kept, the at most asked", () => {
+test("SH3-15: a mix short of its at most says what each count is: the recorded cases, the at most asked", () => {
 	const { records } = poolWith([
 		invoked("e1", "u1"),
 		invoked("e2", "u1"),
@@ -163,7 +165,7 @@ test("SH3-15: a mix short of its at most says what each count is: the cases kept
 			.lacking,
 	).toEqual([
 		"picked across conversations",
-		"only 2 cases kept, at most: 5 asked",
+		"only 2 cases recorded, at most: 5 asked",
 	]);
 });
 
@@ -190,7 +192,7 @@ test("12: an entry kept under another dataVersion than the version's is stale: k
 	]);
 	expect(found.stale).toBe(1);
 	expect(found.lacking).toEqual([
-		"0 of 1 with stage:full",
+		"0 picked of 1 recorded with stage:full · 1 short",
 		"stale: 1 with stage:full; the mix lacks stage:full",
 	]);
 });

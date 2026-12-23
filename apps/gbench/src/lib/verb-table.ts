@@ -98,7 +98,7 @@ const FILE_FORM = `  person:                        # decided by the person; any
   agent:                         # decided by you; a line moves up when the person decides it
     final: <graph>/<step>        # optional: the step whose output they finally see
     work_on: <graph>/<step>      # the step to improve; <graph> alone: the whole graph, its final state judged
-    cases: { from: recording:<n> }  # from: <graph> (its kept cases), recording:<n>, thread:<id>, <graph>/<run>, or a list (gbench record lists the recordings); a graph's chosen by tags: [<key>:<value>], balance: <key>, at most: <n>
+    cases: { from: recording:<n> }  # from: <graph> (its recorded cases), recording:<n>, thread:<id>, <graph>/<run>, or a list (gbench record lists the recordings); a graph's chosen by tags: [<key>:<value>], balance: <key>, at most: <n>
     better:                      # which of two is better, each named in three words or more; a question that holds a comma or a colon goes in quotes
       tells arrival sooner: "Which reply tells the customer sooner when the order arrives?"
     must not worsen:             # or yes or no, a grade 1 to 5, a check: a program
@@ -140,7 +140,7 @@ const verbTable: VerbEntry[] = [
 		],
 		usage: [
 			"gbench start <file> [--dry-run]   start the experiment a file says: the file checked against what was recorded, every fault at its line; then the original replayed and its judges tried on it. Beside it, the judging agent: gbench judge",
-			"gbench start <graph> [<the person's goal>]   draft experiments/<graph>.yaml from the cases kept of it, untracked, each value to write a <fill: …>",
+			"gbench start <graph> [<the person's goal>]   draft experiments/<graph>.yaml from its recorded cases, untracked, each value to write a <fill: …>",
 			"  the same line again goes on; after an edit, the questions changed are asked of every version, on the replays kept; other cases, steps or original are another experiment",
 			"  --dry-run   only check: the exact cases start pins, what can't be replayed and why, what would leave a question without an answer, what they can settle, what it costs, what may stop to ask the person",
 			WAIT_HELP,
@@ -559,7 +559,7 @@ const verbTable: VerbEntry[] = [
 			"  off   closes it; a run still running is cut by the stop (the run goes on, the rest of it is not kept)",
 			"  <n>   one recording's runs, one per line, by graph then thread (`gbench record 3`)",
 			"    --from HH:MM[:SS] --to HH:MM[:SS]   only the runs active in that window, local time (`gbench record 3 --from 17:07 --to 17:10`)",
-			"  no argument: says whether the bench records, the cases kept per served graph (from the app or a server, stale, tags, store sizes), and lists the recordings, newest first",
+			"  no argument: says whether the bench records, the cases recorded per served graph (from the app or a server, stale, tags, store sizes), and lists the recordings, newest first",
 		].join("\n"),
 		flags: { from: "text", to: "text", ok: "text" },
 		answeredBy: "record",

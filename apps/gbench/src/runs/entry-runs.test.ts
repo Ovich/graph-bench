@@ -1002,7 +1002,7 @@ test("T115: a not-hermetic flag only a missing seed raised goes once the rebuilt
 	);
 });
 
-test("T116d: the brief's pool, a line per graph with cases kept, its not hermetic counted; graphs with none folded into one", () => {
+test("T116d: the brief's pool, a line per graph with recorded cases, its not hermetic counted; graphs with none folded into one", () => {
 	const { records, folder } = projectWith([
 		invoke("e1", "intake"),
 		item("a", { name: "cv" }),
@@ -1029,8 +1029,8 @@ test("T116d: the brief's pool, a line per graph with cases kept, its not hermeti
 		}),
 	);
 	expect(Recording.poolBriefLines(records)).toEqual([
-		"pool intake: 1 kept (1 app) · 1 not hermetic",
-		"pool: none kept for review, coach",
+		"pool intake: 1 recorded (1 app) · 1 not hermetic",
+		"pool: no case recorded for review, coach",
 	]);
 });
 

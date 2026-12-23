@@ -114,7 +114,7 @@ function staleText(
 		version === undefined ? "no dataVersion" : `dataVersion "${version}"`;
 	const declared = `gbench.json declares ${dataVersion === undefined ? "none" : `"${dataVersion}"`}`;
 	return [
-		`${stale.length} kept of ${graph}, all stale: ${kept.size === 1 ? `kept under ${under(only)}` : `kept under ${[...kept].map(under).join(", ")}`}, ${declared}; a store kept under another is never replayed`,
+		`${stale.length} recorded of ${graph}, all stale: ${kept.size === 1 ? `recorded under ${under(only)}` : `recorded under ${[...kept].map(under).join(", ")}`}, ${declared}; a store recorded under another is never replayed`,
 		...(kept.size === 1 && only !== undefined
 			? [
 					`fill: "dataVersion": "${only}" in gbench.json, if the store holds what it held then; else record them again`,
@@ -196,12 +196,12 @@ export function drafted(
 			"start",
 			[
 				...(staleText(records, graph, dataVersion) ?? [
-					`no kept run of ${graph}: nothing to draft from`,
+					`no recorded case of ${graph}: nothing to draft from`,
 				]),
 				...noCaseLines(records, graph),
 				...(most
 					? [
-							`or another graph: ${most.graph} has ${most.count} kept, ${gbenchLine("start", most.graph)} drafts it`,
+							`or another graph: ${most.graph} has ${most.count} recorded, ${gbenchLine("start", most.graph)} drafts it`,
 						]
 					: []),
 			].join("\n"),
@@ -241,14 +241,14 @@ export function drafted(
 		context,
 		"start",
 		[
-			`drafted ${shown}, untracked, in your checkout: graph ${graph} (${ofGraph.count} kept${others.length ? `; also kept: ${others.map(([name, each]) => `${name} ${each.count}`).join(", ")}` : ""})${ofGraph.touched.length ? `, store touched (${ofGraph.touched.join(", ")})` : ""}${ofGraph.models.length ? `, may pay for ${ofGraph.models.join(", ")}` : ""}`,
+			`drafted ${shown}, untracked, in your checkout: graph ${graph} (${ofGraph.count} recorded${others.length ? `; also recorded: ${others.map(([name, each]) => `${name} ${each.count}`).join(", ")}` : ""})${ofGraph.touched.length ? `, store touched (${ofGraph.touched.join(", ")})` : ""}${ofGraph.models.length ? `, may pay for ${ofGraph.models.join(", ")}` : ""}`,
 			"fill: its questions, under better and must not worsen",
 			goal
 				? "see: your goal stands under agent:, a proposal, until the person says it in their words under person:"
 				: "fill: see, what the person wants to see, in their words",
 			...(ofGraph.outside.length
 				? [
-						`fill: safe to replay, all once replaying writes and sends nothing for real; its kept runs reached outside: ${ofGraph.outside.join(", ")}`,
+						`fill: safe to replay, all once replaying writes and sends nothing for real; its recorded runs reached outside: ${ofGraph.outside.join(", ")}`,
 					]
 				: []),
 		].join("\n"),

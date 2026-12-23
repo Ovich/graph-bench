@@ -1,6 +1,6 @@
 // The mix `start <file> --dry-run` proposes from a graph's pool (store-capture §3a): the entries every asked tag matches,
 // even across the balance key's values seen, one of each conversation before a second of any (PK-1), the oldest first, at most as
-// many as asked; what the mix lacks is said (`0 of 8 with stage:full`). Stale entries are never in it.
+// many as asked; what the mix lacks is said (`0 picked of 2 recorded with stage:full · 8 short`). Stale entries are never in it.
 import type { PoolEntry, PoolPick, ProposedMix } from "@graph-bench/contracts";
 import { plural } from "../lib/plural";
 
@@ -80,7 +80,7 @@ export function proposedMix<Entry extends PoolEntry>(
 					: "picked across conversations",
 				...(atMost && chosen.length < atMost
 					? [
-							`only ${plural(chosen.length, "case")} kept, at most: ${atMost} asked`,
+							`only ${plural(chosen.length, "case")} recorded, at most: ${atMost} asked`,
 						]
 					: []),
 			],
@@ -104,9 +104,15 @@ export function proposedMix<Entry extends PoolEntry>(
 		chosen,
 		missing: [...byValue]
 			.filter(([, held]) => held.length < wanted)
-			.map(
-				([value, held]) =>
-					`${held.length} of ${wanted} with ${balance}:${value}`,
-			),
+			.map(([value, held]) => {
+				const picked = held.filter((entry) =>
+					chosen.includes(entry.case),
+				).length;
+				// stale ones counted, as the page's mix counts them
+				const recorded = pool.filter(
+					(entry) => tagValueOf(entry.tags, balance) === value,
+				).length;
+				return `${picked} picked of ${recorded} recorded with ${balance}:${value} · ${wanted - picked} short`;
+			}),
 	};
 }

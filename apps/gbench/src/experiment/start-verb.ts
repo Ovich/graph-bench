@@ -83,7 +83,7 @@ export const startVerbOf =
 			return refused(
 				context,
 				"start",
-				`start takes the experiment's file, or a graph to draft one for${most ? `; ${most.graph} has the most kept, ${most.count}` : ""}`,
+				`start takes the experiment's file, or a graph to draft one for${most ? `; ${most.graph} has the most recorded, ${most.count}` : ""}`,
 				[
 					...(most ? [gbenchLine("start", most.graph)] : []),
 					"gbench start --help",

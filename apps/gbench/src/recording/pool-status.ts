@@ -117,7 +117,7 @@ function namespaceSizesOf(records: Records, pool: readonly Pooled[]): string {
 /** How many namespaces the pool line names before it counts the rest. */
 const NAMESPACES_NAMED = 8;
 
-/** `at fixes@1a2b3c4 3, main@9f8e7d6 1` (T15b): where the kept cases' code was, every checkout's runs one pool. */
+/** `at fixes@1a2b3c4 3, main@9f8e7d6 1` (T15b): where the recorded cases' code was, every checkout's runs one pool. */
 function codesOf(pool: readonly Pooled[]): string {
 	const counts = new Map<string, number>();
 	for (const { code } of pool) counts.set(code, (counts.get(code) ?? 0) + 1);
@@ -180,7 +180,7 @@ export function hookErrorsLines(
 	return hookErrorLines(hookErrorsOf(records), hookErrorsAdvice);
 }
 
-/** `2 app, 3 seeded`: where a graph's kept cases came from. */
+/** `2 app, 3 seeded`: where a graph's recorded cases came from. */
 const fromWords = (row: PoolGraph): string =>
 	[
 		row.from.app ? `${row.from.app} app` : "",
@@ -190,7 +190,7 @@ const fromWords = (row: PoolGraph): string =>
 		.filter(Boolean)
 		.join(", ");
 
-/** `lang en 3, fr 2; tier gold 1`: the kept cases' tags, each value counted. */
+/** `lang en 3, fr 2; tier gold 1`: the recorded cases' tags, each value counted. */
 const tagWords = (row: PoolGraph): string =>
 	Object.entries(row.tags)
 		.map(
@@ -206,8 +206,8 @@ const notHermeticOf = (pool: readonly Pooled[]): number =>
 	pool.filter((entry) => entry.notHermetic).length;
 
 /**
- * The brief's pool (T116d): a line per served graph with cases kept, `pool intake_js: 5 kept (2 app, 3 seeded) · 1 not
- * hermetic · tags lang en 3, fr 2`; those with none folded into one `pool: none kept for a, b`.
+ * The brief's pool (T116d): a line per served graph with recorded cases, `pool intake_js: 5 recorded (2 app, 3 seeded) · 1 not
+ * hermetic · tags lang en 3, fr 2`; those with none folded into one `pool: no case recorded for a, b`.
  */
 export function poolBriefLines(records: Records): string[] {
 	const rows = poolGraphsOf(records);
@@ -219,7 +219,7 @@ export function poolBriefLines(records: Records): string[] {
 				const notHermetic = notHermeticOf(records.poolOf(row.graph));
 				const tags = tagWords(row);
 				return [
-					`pool ${row.graph}: ${row.kept} kept (${fromWords(row)})`,
+					`pool ${row.graph}: ${row.kept} recorded (${fromWords(row)})`,
 					row.stale ? `${row.stale} stale` : "",
 					notHermetic ? `${notHermetic} not hermetic` : "",
 					tags ? `tags ${tags}` : "",
@@ -227,7 +227,7 @@ export function poolBriefLines(records: Records): string[] {
 					.filter(Boolean)
 					.join(" · ");
 			}),
-		...(none.length ? [`pool: none kept for ${none.join(", ")}`] : []),
+		...(none.length ? [`pool: no case recorded for ${none.join(", ")}`] : []),
 	];
 }
 
@@ -240,10 +240,10 @@ export function poolLines(records: Records): string[] {
 		...hookErrorLines(hookErrorsOf(records), hookErrorsText),
 		...Capture.olderHookLines(records.project.captureFolder),
 		...Calls.captured.unnamedGraphLines(records),
-		"cases kept, by served graph:",
+		"cases recorded, by served graph:",
 		...rows.flatMap((row) => {
 			if (!row.kept)
-				return `  ${row.graph}: ${row.unkept ? unkeptWordsOf(row.unkept) : "none kept"}`;
+				return `  ${row.graph}: ${row.unkept ? unkeptWordsOf(row.unkept) : "no case recorded"}`;
 			const from = fromWords(row);
 			const tags = tagWords(row);
 			const pool = records.poolOf(row.graph);
@@ -254,7 +254,7 @@ export function poolLines(records: Records): string[] {
 				pool.flatMap(({ entry }) => records.entries.get(entry) ?? []),
 			);
 			const line = [
-				`  ${row.graph}: ${row.kept} kept (${from})`,
+				`  ${row.graph}: ${row.kept} recorded (${from})`,
 				codesOf(pool),
 				row.inside ? `inside ${row.inside}` : "",
 				row.stale ? `${row.stale} stale` : "",
