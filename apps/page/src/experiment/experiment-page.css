@@ -999,3 +999,22 @@
 .xp-version-interval .interval-few {
 	white-space: nowrap;
 }
+/* SQ10 at a phone's width (sequential-testing §4.1 item 3): the main question's interval on a line of its own, the pane's
+   width; the guards' graphs alone, their words in the tip; their fold a line like a row */
+.xp-results.phone .dg-row > :has(> .interval-slot.main) {
+	grid-column: 1 / -1;
+	padding-bottom: 8px;
+}
+.xp-results.phone .interval-slot:not(.main) .interval-words {
+	display: none;
+}
+.xp-guards-fold {
+	min-height: 36px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--ink);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}

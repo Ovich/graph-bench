@@ -14,7 +14,7 @@ import {
 	type RoundStop,
 	type Way,
 } from "@graph-bench/contracts";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
 import { useWidth } from "../lib/clock";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
 import { type CaseOrder, sameFilter } from "./case-filters";
@@ -114,8 +114,48 @@ export function besideOf(
 /** How the grid stands in its room: whole; narrow, the interval's words under the score and a name over lines; numbered,
  * besides, a name's number in its place; tightest, besides, the small graph without its header (D2-9: it stays in the
  * others). */
-type Form = "whole" | "narrow" | "numbered" | "tightest";
+type Form = "whole" | "narrow" | "numbered" | "tightest" | "phone";
 const FORMS: readonly Form[] = ["whole", "narrow", "numbered", "tightest"];
+
+/** A phone's width (sequential-testing §4.1 item 3): Criterion · Result · Confidence interval, the guards folded. */
+const AT_PHONE_WIDTH = "(max-width: 640px)";
+const PHONE_COLUMNS: ReadonlySet<string> = new Set([
+	"criterion",
+	"result",
+	"interval",
+]);
+/** The interval's least at a phone's width: its graph alone on a guard's row. */
+const INTERVAL_PHONE = 72;
+
+const isAtPhoneWidth = () =>
+	typeof matchMedia === "function" && matchMedia(AT_PHONE_WIDTH).matches;
+const onWidthChange = (changed: () => void) => {
+	if (typeof matchMedia !== "function") return () => {};
+	const query = matchMedia(AT_PHONE_WIDTH);
+	query.addEventListener("change", changed);
+	return () => query.removeEventListener("change", changed);
+};
+
+/** Whether each version's guards are open at a phone's width, by `<experiment>/<version>`: kept while others are
+ * browsed (‹ ›), for the page's life. */
+const guardsOpen = new Map<string, boolean>();
+const guardsWatchers = new Set<() => void>();
+export function keepGuardsOpen(version: string, isOpen: boolean) {
+	guardsOpen.set(version, isOpen);
+	for (const redraw of guardsWatchers) redraw();
+}
+const onGuardsChange = (changed: () => void) => {
+	guardsWatchers.add(changed);
+	return () => guardsWatchers.delete(changed);
+};
+
+/** The folded guards in one line: `must not get worse: 2 no loss seen · 1 can't tell`, each word in its first order. */
+export function guardsFoldWordsOf(words: readonly string[]): string {
+	const counted = Map.groupBy(words, (word) => word);
+	return `must not get worse: ${[...counted]
+		.map(([word, all]) => `${all.length} ${word}`)
+		.join(" · ")}`;
+}
 
 /** A name's number before it and its cell's room around it. */
 const NAME_AROUND = 34;
@@ -133,6 +173,8 @@ export function criterionColumnsOf(
 	form: Form,
 ): GridColumn<CriterionVerdict>[] {
 	const isNarrow = form !== "whole";
+	/** A name over lines at its pieces: narrow, and at a phone's width. */
+	const isBroken = form === "narrow" || form === "phone";
 	const { judges, cases, comparison, a, b } = detail;
 	const questions = questionsOf(detail);
 	const numberOf = numbersOf(detail.experiment.rubric.criteria);
@@ -181,7 +223,7 @@ export function criterionColumnsOf(
 			isKey: true,
 			stays: true,
 			// never cut: a name is read whole on its line; narrow, over lines at its pieces, giving way before any number
-			...(form === "narrow" && {
+			...(isBroken && {
 				givesWay: 1,
 				isTwoLines: true,
 				least:
@@ -194,7 +236,7 @@ export function criterionColumnsOf(
 					name={reading}
 					asked={questions.get(reading)}
 					n={numberOf(reading)}
-					isBreakable={form === "narrow"}
+					isBreakable={isBroken}
 					numberIs={
 						form === "numbered" || form === "tightest" ? "alone" : "before"
 					}
@@ -259,7 +301,12 @@ export function criterionColumnsOf(
 				head: <IntervalHead needed={mainQuestion?.needed} />,
 			}),
 			fills: true,
-			least: isNarrow ? INTERVAL_NARROW : INTERVAL_LEAST,
+			least:
+				form === "phone"
+					? INTERVAL_PHONE
+					: isNarrow
+						? INTERVAL_NARROW
+						: INTERVAL_LEAST,
 			// the main question's row as tall from the first replay on as with its result: nothing moves when it comes
 			cell: (verdict) => {
 				const isMain = verdict.reading === mainQuestion?.reading;
@@ -319,6 +366,32 @@ interface GridProps {
 	roundStop?: RoundStop | undefined;
 }
 
+const isGuard = ({ guardrail }: CriterionVerdict) => guardrail !== undefined;
+
+/** The guards folded at a phone's width into one line saying what they read; pressed, their rows under it. */
+function GuardsFold(props: {
+	guards: readonly CriterionVerdict[];
+	roundStop: RoundStop | undefined;
+	isOpen: boolean;
+	onTurn: () => void;
+}) {
+	return (
+		<button
+			type="button"
+			className="xp-guards-fold"
+			aria-expanded={props.isOpen}
+			onClick={props.onTurn}
+		>
+			{guardsFoldWordsOf(
+				props.guards.map(
+					(verdict) => questionResultOf(verdict, props.roundStop).word,
+				),
+			)}{" "}
+			<span className="xp-faint">{props.isOpen ? "▴" : "▾"}</span>
+		</button>
+	);
+}
+
 export function CriterionGrid(props: GridProps) {
 	const { ref, width } = useWidth<HTMLDivElement>();
 	// the least each form is read in, as the grid measured it, for these names: the first form that fits stands; one not
@@ -331,11 +404,29 @@ export function CriterionGrid(props: GridProps) {
 		of: Partial<Record<Form, number>>;
 	}>({ names, of: {} });
 	const measured = least.names === names ? least.of : {};
-	const form =
-		FORMS.find((each) => {
-			const need = measured[each];
-			return need === undefined || width === 0 || need <= width + 1;
-		}) ?? "tightest";
+	const isPhone = useSyncExternalStore(
+		onWidthChange,
+		isAtPhoneWidth,
+		isAtPhoneWidth,
+	);
+	const version = `${props.detail.experiment.n}/${props.detail.b}`;
+	const isGuardsOpen = useSyncExternalStore(
+		onGuardsChange,
+		() => guardsOpen.get(version) ?? false,
+		() => guardsOpen.get(version) ?? false,
+	);
+	const form: Form = isPhone
+		? "phone"
+		: (FORMS.find((each) => {
+				const need = measured[each];
+				return need === undefined || width === 0 || need <= width + 1;
+			}) ?? "tightest");
+	const columns = criterionColumnsOf(props, form);
+	const groups = groupsOf(
+		verdictsOf(props.detail),
+		props.detail.experiment,
+		({ reading }) => props.detail.firstAsked?.includes(reading) ?? false,
+	);
 	return (
 		<div ref={ref} className={`xp-results ${form}`}>
 			<DataGrid
@@ -345,12 +436,30 @@ export function CriterionGrid(props: GridProps) {
 					if (measured[form] !== need)
 						setLeast({ names, of: { ...measured, [form]: need } });
 				}}
-				columns={criterionColumnsOf(props, form)}
-				groups={groupsOf(
-					verdictsOf(props.detail),
-					props.detail.experiment,
-					({ reading }) => props.detail.firstAsked?.includes(reading) ?? false,
-				)}
+				columns={
+					isPhone
+						? columns.filter(({ key }) => PHONE_COLUMNS.has(key))
+						: columns
+				}
+				groups={
+					isPhone
+						? groups.map((group) =>
+								group.rows.length && group.rows.every(isGuard)
+									? {
+											name: (
+												<GuardsFold
+													guards={group.rows}
+													roundStop={props.roundStop}
+													isOpen={isGuardsOpen}
+													onTurn={() => keepGuardsOpen(version, !isGuardsOpen)}
+												/>
+											),
+											rows: isGuardsOpen ? group.rows : [],
+										}
+									: group,
+							)
+						: groups
+				}
 				keyOf={({ reading }) => reading}
 			/>
 		</div>
