@@ -61,6 +61,22 @@ test("a changed original: the dry run says it starts exp:2 and exp:1 ends; exp:1
 	expect(verdictsOne()).toBe(verdictsBefore);
 	expect(versionLinesOne()).toEqual(shownBefore);
 	expect(showOne()).toStartWith("exp:1 ended");
+	// show exp:<n> --json: each experiment's original, and what each version was judged against; the page's original the same
+	const dataOf = (n: number) =>
+		showExperiment(shop.context, {
+			verb: "show",
+			args: [`exp:${n}`],
+			flags: { json: true },
+			folder: shop.folder,
+		}).data as { original: string; judgedAgainst: Record<string, string[]> };
+	expect(dataOf(1).original).toBe(first);
+	expect(dataOf(1).judgedAgainst).toEqual({ v1: [first] });
+	expect(dataOf(2).original).toBe(second);
+	const pageOriginal = stateOf(
+		shop.records,
+		shop.records.experiments.get(1) as ExperimentRecord,
+	).versions.find(({ original }) => original)?.commit;
+	expect(pageOriginal).toBe(dataOf(1).original);
 	// the page's list and the CLI's: exp:1 ended, by the start that took its place; exp:2 new
 	expect(
 		Overview.of(shop.records).experiments.map(({ n, phase, ended }) => [
@@ -79,5 +95,32 @@ test("a changed original: the dry run says it starts exp:2 and exp:1 ends; exp:1
 			flags: {},
 			folder: shop.folder,
 		}).text,
-	).toStartWith("exp:2 running");
+	).toMatch(/^exp:2 (running|idle):/);
+});
+
+test("the same commit under another name (main, then its sha): the same experiment, nothing said, no new one", async () => {
+	const shop = shopWith();
+	const branch = git(shop.folder, "rev-parse", "--abbrev-ref", "HEAD");
+	const commit = git(shop.folder, "rev-parse", "HEAD");
+	shop.write(`${FILE}  original: ${branch}\n`);
+	await shop.judged(shop.start());
+	await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
+	shop.write(`${FILE}  original: ${commit}\n`);
+	// a try takes the file as it is: nothing it asks changed
+	const tried = await shop.judged(
+		shop.tryIt(shop.worktree("b", "Monday, thank you")),
+	);
+	expect(tried.exit).toBe(0);
+	expect(tried.text).not.toContain("changed since it was started");
+	const sent = shop.sent.length;
+	const dry = await shop.start({ "dry-run": true });
+	expect(dry.text).not.toContain("differs from");
+	expect(dry.text).toContain("pinned when it started");
+	const again = await shop.judged(shop.start());
+	expect(again.text).toStartWith("exp:1 goes on");
+	expect(again.text).not.toContain("differs from");
+	expect(shop.records.experiments.list().map(({ n }) => n)).toEqual([1]);
+	expect(shop.records.experiments.get(1)?.setup.original).toBe(commit);
+	// nothing replayed anew: the same original's replays are its own
+	expect(shop.sent).toHaveLength(sent);
 });

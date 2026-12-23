@@ -186,3 +186,25 @@ export function judgedOf(
 		samplesOf: (version, isFresh) => samplesOf(records, n, version, isFresh),
 	};
 }
+
+/**
+ * X-1: the commit an experiment is measured from, and the commits of the original's replays each version was judged
+ * against in it: one, its pin, unless baselines were mixed.
+ */
+export function originalsOf(
+	records: Records,
+	experiment: ExperimentRecord,
+): { original: string; judgedAgainst: Record<string, string[]> } {
+	const { n, setup } = experiment;
+	const original = originalIn(records, experiment);
+	const commits = [
+		...new Set(samplesOf(records, n, original).map(({ commit }) => commit)),
+	];
+	const judged = setup.versions.filter(
+		(name) => name !== original && !setup.setAside?.includes(name),
+	);
+	return {
+		original: setup.original,
+		judgedAgainst: Object.fromEntries(judged.map((name) => [name, commits])),
+	};
+}

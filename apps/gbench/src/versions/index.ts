@@ -21,6 +21,7 @@ import {
 	isBuiltOn,
 	isCheckout,
 	isSameCommit,
+	namesCommit,
 	refNamed,
 } from "./version-git";
 import {
@@ -88,6 +89,8 @@ export const Versions = {
 	named: versionNamed,
 	/** Two commits name the same code: equal, or one a short form of the other. */
 	isSameCommit,
+	/** X-1: a ref another name for a commit (`main`, then its sha): the same original. */
+	namesCommit,
 	parentOf: parentNameOf,
 	logsOf: versionLogsOf,
 	/** V7-2: the log its server writes, named by its short commit (the original's `original`), as every experiment reads it. */

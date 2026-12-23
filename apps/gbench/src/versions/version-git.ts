@@ -301,6 +301,16 @@ export const isHeldByGit = (worktree: string, path: string): boolean =>
 export const isSameCommit = (one: string, other: string): boolean =>
 	one.startsWith(other) || other.startsWith(one);
 
+/** `ref` names `commit` now: another name for the same code (`main`, then its sha). */
+export const namesCommit = (
+	folder: string,
+	ref: string,
+	commit: string,
+): boolean => {
+	const named = refNamed(folder, ref);
+	return !!named && isSameCommit(named.commit, commit);
+};
+
 /** What `commit` holds that `original` does not, itself first, then its ancestors, the nearest before the farther. */
 export const commitsOver = (
 	repoRoot: string,

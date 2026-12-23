@@ -147,7 +147,10 @@ export function experimentToTry(
 				) as ExperimentFile)
 			: undefined;
 	if (given && Bun.deepEquals(given, read)) return running;
-	if (!given || !Bun.deepEquals(askedBy(given), askedBy(read)))
+	if (
+		!given ||
+		!Bun.deepEquals(askedBy(asPinned(context, given, running)), askedBy(read))
+	)
 		throw new Stopped(
 			`${path}, or a check or a reader it names, changed since it was started: what it asks now has to be asked of every version`,
 			[gbenchLine("start", pathFromCaller(context, path))],
@@ -158,6 +161,19 @@ export function experimentToTry(
 	});
 	records.experiments.question(running.n, given.see);
 	return records.experiments.running() as ExperimentRecord;
+}
+
+/** X-1: `original:` another name for the commit the experiment is measured from (`main`, then its sha) asks nothing anew. */
+function asPinned(
+	{ folder }: VerbContext<Records>,
+	given: ExperimentFile,
+	{ setup }: ExperimentRecord,
+): ExperimentFile {
+	const { original: _named, ...rest } = given;
+	const { original } = setup.file.read;
+	return Versions.namesCommit(folder, given.original ?? "HEAD", setup.original)
+		? { ...rest, ...(original === undefined ? {} : { original }) }
+		: given;
 }
 
 /** The experiment with the version in it. */
