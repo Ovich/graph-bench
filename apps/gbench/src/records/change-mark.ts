@@ -18,6 +18,9 @@ export const changeMarkOf = (database: Database): string => {
 /** A read kept while the records stand as they were: dropped on the next write, this connection's or another's. */
 type KeptUntilChanged = <T>(key: string, read: () => T) => T;
 
+/** The most reads kept under one mark: a view reads tens (an experiment's comparisons, its versions' samples). */
+const KEPT_READS_MOST = 256;
+
 const keptOfDatabase = new WeakMap<
 	Database,
 	{ mark: string; kept: Map<string, unknown> }
@@ -38,6 +41,11 @@ export const keptUntilChangedOf =
 		}
 		if (held.kept.has(key)) return held.kept.get(key) as T;
 		const value = read();
+		// no cache without a bound: past it, the oldest read kept goes
+		if (held.kept.size >= KEPT_READS_MOST) {
+			const [oldest] = held.kept.keys();
+			if (oldest !== undefined) held.kept.delete(oldest);
+		}
 		// the read itself may write (a reprice): kept under the mark it leaves
 		const after = changeMarkOf(database);
 		if (after !== held.mark) {

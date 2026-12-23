@@ -114,6 +114,17 @@ const CLIENT_ROUTE_BOUNDS_MS: Record<string, { first: number; poll: number }> =
 		"state view": { first: 100, poll: 100 },
 	};
 
+/** P-2: the heap a start's reads of every route leave (about 3× the fixture's on 2026-12-23), and what polls may add. */
+const HEAP_AFTER_FIRST_MOST_MB = 300;
+const HEAP_GROWTH_OVER_POLLS_MOST_MB = 64;
+const MEMORY_POLLS = 10;
+
+/** The heap in use once collected, in MB. */
+const heapMegabytes = (): number => {
+	Bun.gc(true);
+	return process.memoryUsage().heapUsed / 1_000_000;
+};
+
 test.skipIf(process.env.GBENCH_SLOW !== "1")(
 	"P-2: on a store the first client's shape, every page route answers its first read and its polls within its bound",
 	async () => {
@@ -197,6 +208,20 @@ test.skipIf(process.env.GBENCH_SLOW !== "1")(
 					);
 			}
 			expect(over).toEqual([]);
+			// what the reads keep stays bounded: polls after writes, every route each time, leave the heap where it was
+			const heapAfterFirst = heapMegabytes();
+			for (let poll = 0; poll < MEMORY_POLLS; poll++) {
+				records.meta.set("client-sized memory poll", String(poll));
+				for (const read of Object.values(routes)) await timed(read);
+			}
+			const heapAfterPolls = heapMegabytes();
+			console.log(
+				`heap after the first reads ${Math.round(heapAfterFirst)} MB, after ${MEMORY_POLLS} polls ${Math.round(heapAfterPolls)} MB`,
+			);
+			expect(heapAfterFirst).toBeLessThan(HEAP_AFTER_FIRST_MOST_MB);
+			expect(heapAfterPolls - heapAfterFirst).toBeLessThan(
+				HEAP_GROWTH_OVER_POLLS_MOST_MB,
+			);
 		} finally {
 			records.close();
 			rmSync(home, { recursive: true, force: true });

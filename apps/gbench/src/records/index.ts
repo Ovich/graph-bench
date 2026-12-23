@@ -769,12 +769,14 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 			],
 			/** Whether the runs come from more than one: only then is where each ran worth saying. P-2: asked per listed run, read once per change. */
 			haveRunsOfSeveral: (): boolean =>
-				keptUntilChanged(`runs of several ${folder}`, () =>
-					(database
-						.query<{ count: number }, [string]>(
-							"SELECT COUNT(*) AS count FROM (SELECT DISTINCT COALESCE(NULLIF(worktree, ''), ?) FROM runs LIMIT 2)",
-						)
-						.get(folder)?.count ?? 0) > 1,
+				keptUntilChanged(
+					`runs of several ${folder}`,
+					() =>
+						(database
+							.query<{ count: number }, [string]>(
+								"SELECT COUNT(*) AS count FROM (SELECT DISTINCT COALESCE(NULLIF(worktree, ''), ?) FROM runs LIMIT 2)",
+							)
+							.get(folder)?.count ?? 0) > 1,
 				),
 		},
 		runs: {

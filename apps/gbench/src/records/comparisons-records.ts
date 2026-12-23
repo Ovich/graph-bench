@@ -3,6 +3,7 @@
 // never replaced: the first answer for an item stands.
 import type { Database } from "bun:sqlite";
 import type { RubricCriterion } from "@graph-bench/contracts";
+import { parsesKept } from "../lib/parses-kept";
 import { keptUntilChangedOf } from "./change-mark";
 
 export type JudgedSide = "a" | "b";
@@ -163,23 +164,20 @@ interface JudgementRow {
 	at: string | null;
 }
 
+/** How much setup text is kept parsed: a project's comparisons are tens of MB, a few megabytes each at most. */
+const SETUP_CHARACTERS_KEPT = 64_000_000;
+
 /**
  * P-2: each comparison's setup as last parsed, with the text it was parsed from: a write elsewhere in the records parses
  * none again, only a setup whose text changed. The same text always parses the same, whichever records it came from.
  */
-const parsedSetups = new Map<
-	number,
-	{ text: string; setup: ComparisonSetup }
->();
+const parsedSetups = parsesKept<ComparisonSetup>(SETUP_CHARACTERS_KEPT);
 
-const comparisonOf = (row: ComparisonRow): ComparisonRecord => {
-	const parsed = parsedSetups.get(row.n);
-	if (parsed?.text === row.setup)
-		return { n: row.n, setup: parsed.setup, at: row.at };
-	const setup = JSON.parse(row.setup) as ComparisonSetup;
-	parsedSetups.set(row.n, { text: row.setup, setup });
-	return { n: row.n, setup, at: row.at };
-};
+const comparisonOf = (row: ComparisonRow): ComparisonRecord => ({
+	n: row.n,
+	setup: parsedSetups.parsed(row.n, row.setup),
+	at: row.at,
+});
 
 export function comparisonReadsOf(database: Database) {
 	// P-2: a setup is up to megabytes of JSON, read by every comparison's state beside it: parsed once per change

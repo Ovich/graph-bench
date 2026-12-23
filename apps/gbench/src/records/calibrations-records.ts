@@ -2,6 +2,7 @@
 // Their own table: nothing a judge reads is ever written from it. What the labels mean is `compare/`'s; this is only its rows.
 import type { Database } from "bun:sqlite";
 import type { CalibrationLabel } from "@graph-bench/contracts";
+import { parsesKept } from "../lib/parses-kept";
 
 /** One drawn pair: a comparison's pair, shown with `first`'s sample as output A, and what the grader said of it. */
 export interface CalibrationPairRecord {
@@ -50,16 +51,13 @@ interface Row {
 	at: string;
 }
 
-/** P-2: each draw's body as last parsed, with its text (megabytes): parsed again only once its text changed. */
-const parsedBodies = new Map<number, { text: string; body: Body }>();
+/** How much draw text is kept parsed: a draw is a few megabytes. */
+const BODY_CHARACTERS_KEPT = 32_000_000;
 
-const bodyParsedOf = (row: Row): Body => {
-	const parsed = parsedBodies.get(row.n);
-	if (parsed?.text === row.body) return parsed.body;
-	const body = JSON.parse(row.body) as Body;
-	parsedBodies.set(row.n, { text: row.body, body });
-	return body;
-};
+/** P-2: each draw's body as last parsed, with its text (megabytes): parsed again only once its text changed. */
+const parsedBodies = parsesKept<Body>(BODY_CHARACTERS_KEPT);
+
+const bodyParsedOf = (row: Row): Body => parsedBodies.parsed(row.n, row.body);
 
 const recordOf = (row: Row): CalibrationSetRecord =>
 	({
