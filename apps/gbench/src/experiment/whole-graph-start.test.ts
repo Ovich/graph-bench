@@ -24,6 +24,7 @@ import { poolLines } from "../recording/pool-status";
 import { Records } from "../records";
 import { ReplayEnded } from "../replay";
 import { Runs } from "../runs";
+import { mostKeptGraphOf } from "./draft";
 import { Overview } from "./overview";
 import { startVerbOf } from "./start-verb";
 import type { Ways } from "./working";
@@ -191,6 +192,25 @@ test("19, the draft: start <graph> writes experiments/<graph>.yaml from what is 
 		EXIT.stillRunning,
 		["gbench start experiments/intake.yaml --dry-run"],
 	]);
+});
+
+test("T85: bare start's proposal falls back only on a gbench.json it can't read; any other failure is said, never swallowed", () => {
+	const { folder, context } = projectWith([invoked("e1", "u1")]);
+	expect(mostKeptGraphOf(context)?.graph).toBe("intake");
+	const failing = {
+		...context,
+		records: {
+			...context.records,
+			poolOf: () => {
+				throw new Error("the records could not be read");
+			},
+		},
+	} as unknown as VerbContext<Records>;
+	expect(() => mostKeptGraphOf(failing)).toThrow(
+		"the records could not be read",
+	);
+	writeFileSync(join(folder, "gbench.json"), "{ not json");
+	expect(mostKeptGraphOf(context)).toBeUndefined();
 });
 
 test("19, the draft: only the graph named is drafted, none kept of it refused with the one that has some; none kept at all, the lines that keep a first one", async () => {
