@@ -79,3 +79,31 @@ test("T19: the other builds' hook folders no live server loaded are pruned; the 
 	expect([existsSync(current), existsSync(live)]).toEqual([true, true]);
 	expect([existsSync(stale), existsSync(ended)]).toEqual([false, false]);
 });
+
+test("C3-1: a version server's hook is this build's file, there when it starts, though another build pruned it since the hook was made", async () => {
+	const { versionHook } = await import("./version-hook");
+	const hook = versionHook();
+	// another build's gbench, in the same home, prunes every hook folder no live server loaded (T19)
+	rmSync(dirname(dirname(hook.nodeFile)), { recursive: true, force: true });
+	const options = hook.nodeOptionsFor(undefined, tmpdir());
+	expect(options).toContain(hook.nodeFile.replaceAll("\\", "/"));
+	expect(existsSync(hook.nodeFile)).toBe(true);
+	expect(existsSync(join(dirname(hook.nodeFile), "store-capture.mjs"))).toBe(
+		true,
+	);
+});
+
+test("C3-1: a hook folder a live bench holds for its version servers stays when another build prunes", async () => {
+	const { pruneUnusedHookFolders, writeCaptureHookFiles } = await import(
+		"./hook-files"
+	);
+	const home = dirname(dirname(dirname(writeCaptureHookFiles().nodeHook)));
+	const held = join(home, "0.2.3-9faecaf5bbf0");
+	mkdirSync(join(held, "node"), { recursive: true });
+	writeFileSync(join(held, "node", "capture.mjs"), "", { mode: 0o444 });
+	mkdirSync(join(held, "held"), { recursive: true });
+	writeFileSync(join(held, "held", "4343"), "");
+	expect(pruneUnusedHookFolders((pid) => pid === 4343)).not.toContain(held);
+	expect(existsSync(held)).toBe(true);
+	expect(pruneUnusedHookFolders(() => false)).toContain(held);
+});

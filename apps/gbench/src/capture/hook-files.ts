@@ -58,6 +58,8 @@ interface CaptureHookPaths {
 
 /** Where each hook writes `<pid>` as a server loads it (capture.mjs, graph_bench_capture.py): its folder is in use. */
 const LOADED_RELATIVE_PATH = "loaded";
+/** Where a bench writes its `<pid>` while it starts version servers on this folder's hook (C3-1): its folder is in use. */
+const HELD_RELATIVE_PATH = "held";
 
 const hookSources: [string, string][] = [
 	[NODE_APP_FRAME_RELATIVE_PATH, nodeAppFrameSource],
@@ -183,7 +185,21 @@ export function forgetHookLoad(pid: number, folder: string): void {
 	);
 }
 
-/** Every other build's hook folder that no live server loaded, removed: the current one and those in use stay. */
+/** Whether a live process marked the folder under `marks` (`loaded`, `held`). */
+function isMarkedLive(
+	folder: string,
+	marks: string,
+	isAlive: (pid: number) => boolean,
+): boolean {
+	try {
+		return readdirSync(join(folder, marks)).some((pid) => isAlive(Number(pid)));
+	} catch {
+		// none marked it
+		return false;
+	}
+}
+
+/** Every other build's hook folder that no live server loaded nor live bench holds, removed: the current one and those in use stay. */
 export function pruneUnusedHookFolders(
 	isAlive: (pid: number) => boolean = processIsAlive,
 ): string[] {
@@ -192,17 +208,13 @@ export function pruneUnusedHookFolders(
 	return readdirSync(home, { withFileTypes: true })
 		.filter((entry) => entry.isDirectory())
 		.map((entry) => join(home, entry.name))
-		.filter((folder) => {
-			if (folder === current) return false;
-			try {
-				return !readdirSync(join(folder, LOADED_RELATIVE_PATH)).some((pid) =>
-					isAlive(Number(pid)),
-				);
-			} catch {
-				// none loaded it since loads were marked
-				return true;
-			}
-		})
+		.filter(
+			(folder) =>
+				folder !== current &&
+				!isMarkedLive(folder, LOADED_RELATIVE_PATH, isAlive) &&
+				// C3-1: a bench of another build in the same home starts its version servers on its own hook
+				!isMarkedLive(folder, HELD_RELATIVE_PATH, isAlive),
+		)
 		.filter((folder) => {
 			try {
 				rmSync(folder, { recursive: true, force: true });
@@ -221,4 +233,15 @@ export function writeCaptureHookFiles(): CaptureHookPaths {
 		writeReadOnlyUnlessSame(join(versionFolder, path), source);
 	pruneUnusedHookFolders();
 	return captureHookPaths();
+}
+
+/** This build's hook files written, and held by this process for the version servers it starts on them (C3-1). */
+export function holdCaptureHookFiles(): CaptureHookPaths {
+	const paths = writeCaptureHookFiles();
+	const held = join(hookFolder(), HELD_RELATIVE_PATH);
+	mkdirSync(held, { recursive: true });
+	for (const pid of readdirSync(held))
+		if (!processIsAlive(Number(pid))) rmSync(join(held, pid), { force: true });
+	writeFileSync(join(held, String(process.pid)), "");
+	return paths;
 }
