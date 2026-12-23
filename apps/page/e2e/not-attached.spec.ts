@@ -66,8 +66,10 @@ records.close();`,
 			await page.goto(url);
 			const listed = page.getByTestId("sidebar-not-attached");
 			await expect(listed).toContainText("not attached");
-			await expect(listed.getByTestId("sidebar-graph-shop")).toContainText(
-				"2 runs",
+			// doc 1374: the row says when it last ran, its runs counted in its tooltip
+			await expect(listed.getByTestId("sidebar-graph-shop")).toHaveAttribute(
+				"title",
+				/\b2 runs\b/,
 			);
 			await expect(page.getByTestId("sidebar-no-graph")).toHaveCount(0);
 

@@ -75,7 +75,8 @@ async function standInForTheBench(page: Page) {
 				recording: { ...real.recording, on: served.recordingOn },
 				servers: [
 					{
-						url: "app",
+						// the app's own "server" (contracts' APP_RUNS_URL; the e2e reads no value of the contracts)
+						url: "app:",
 						language: "js",
 						up: true,
 						state: "up",
