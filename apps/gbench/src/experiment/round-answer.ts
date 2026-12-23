@@ -12,6 +12,7 @@ import {
 	stopHintOf,
 	stopWordsOf,
 } from "@graph-bench/contracts";
+import { experimentLabellingOf } from "../cases";
 import { Compare } from "../compare";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
@@ -26,6 +27,8 @@ export interface RoundData {
 		wave: number;
 		state: string;
 		conversations: number;
+		/** Each case of the wave, with its label (SQ7's: the tags' description, a cached one, else the fallback). */
+		cases: { case: string; label?: string }[];
 		replays: { done: number; of: number };
 		judgments: { done: number; of: number };
 		notWon?: number;
@@ -68,12 +71,17 @@ function roundDataOf(
 	nextLines: readonly string[],
 ): RoundData {
 	const next = nextOf(nextLines.find((line) => line.startsWith("gbench ")));
+	const { labelOf } = experimentLabellingOf(records, experiment);
 	return {
 		outcome: round.outcome,
 		waves: round.waves.map((wave) => ({
 			wave: wave.wave,
 			state: wave.state,
 			conversations: wave.conversations.length,
+			cases: wave.cases.map((name) => {
+				const label = labelOf(name);
+				return { case: name, ...(label ? { label } : {}) };
+			}),
 			replays: wave.replays,
 			judgments: { done: wave.judgments.done, of: wave.judgments.of },
 			...(wave.tally ? { notWon: wave.tally.of - wave.tally.won } : {}),
