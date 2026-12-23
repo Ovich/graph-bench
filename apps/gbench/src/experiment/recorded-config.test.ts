@@ -71,7 +71,7 @@ test("recorded without what its graph needs: refused by its path, and nothing sa
 	expect(exit).toBe(2);
 	expect(text.split("\n").slice(1)).toEqual([
 		expect.stringContaining(
-			"cases: no input of write can be replayed; r1: recorded without configurable.shop, which shop needs",
+			"cases: no input of write can be replayed; r6: recorded without configurable.shop, which shop needs",
 		),
 	]);
 	// a graph that asks for none: a run truly recorded without is a case like any

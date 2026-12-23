@@ -104,7 +104,7 @@ test("15: tags filter; the balance takes its values in turn, every conversation 
 		{ from: "intake", tags: ["domain:shop"], balance: "stage", atMost: 2 },
 		asked,
 	);
-	expect(found.listed.map(({ run }) => run)).toEqual(["r1", "r4", "r2", "r3"]);
+	expect(found.listed.map(({ run }) => run)).toEqual(["r4", "r3", "r2", "r1"]);
 	expect(
 		pooledCases(records, "intake", { from: "recording:9" }, asked).missing,
 	).toEqual(["recording:9 holds no recorded case of intake"]);
@@ -115,10 +115,10 @@ test("15: tags filter; the balance takes its values in turn, every conversation 
 			{ from: ["intake/r2", "intake/r5"] },
 			asked,
 		).listed.map(({ run }) => run),
-	).toEqual(["r2", "r5"]);
+	).toEqual(["r5", "r2"]);
 });
 
-test("15: the same input on the same seed is one entry, the newest kept; with no balance the oldest first", () => {
+test("15: the same input on the same seed is one entry, the newest kept; the newest first", () => {
 	const { records } = poolWith([
 		invoked("e1", "u1"),
 		invoked("e2", "u1"),
@@ -128,7 +128,7 @@ test("15: the same input on the same seed is one entry, the newest kept; with no
 		pooledCases(records, "intake", { from: "intake" }, asked).listed.map(
 			({ run }) => run,
 		),
-	).toEqual(["r2", "r3"]);
+	).toEqual(["r3", "r2"]);
 });
 
 test("12: an entry kept under another dataVersion than the version's is stale: kept apart, never chosen, refused by its line", () => {

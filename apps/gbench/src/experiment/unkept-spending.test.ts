@@ -86,7 +86,7 @@ test("a replay's cost counts though it failed; the same failure in the next line
 	const shop = shopWith();
 	await shop.start();
 	const tried = shop.worktree("a", "Monday it comes, thank you");
-	const [down] = shop.cases();
+	const down = "r2";
 	let sent = 0;
 	shop.ways.onReplay = (id) => {
 		if (!id.includes(`/${down}/v1/`)) return;
@@ -111,7 +111,7 @@ test("a replay's cost counts though it failed; the same failure in the next line
 	const first = await shop.judged(shop.tryIt(tried));
 	expect(first.exit).toBe(0);
 	expect(shop.context.notes.at(-1)).toMatch(
-		/^\d replays? failed, not by the version's doing, and counts? for nothing: .*; gbench try v1 sends them again$/,
+		/^\d replays? failed, not by the version's doing, and counts? for nothing: .*; gbench try v1 --cases 6 sends them again$/,
 	);
 	expect(sent).toBeGreaterThan(0);
 	expect(spent() - before).toBeCloseTo(paid());
@@ -123,7 +123,8 @@ test("a replay's cost counts though it failed; the same failure in the next line
 	expect(again.next).toEqual(["gbench show"]);
 	expect(spent() - before).toBeCloseTo(paid());
 	// the first replay of a line goes alone (T48): one more may be sent before the others stop
-	expect(shop.sent.length - cameBack).toBeLessThanOrEqual(15);
+	const sentOfV1 = shop.sent.filter((id) => id.includes("/v1/"));
+	expect(sentOfV1.length).toBeLessThanOrEqual(15);
 	// solved: the same line goes on
 	shop.ways.onReplay = undefined as never;
 	expect((await shop.judged(shop.tryIt(tried))).exit).toBe(0);

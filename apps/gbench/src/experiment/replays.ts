@@ -460,10 +460,14 @@ export async function replayed(
 				const its = ends.get(each.version) ?? [];
 				ends.set(each.version, [...its, sample.failed]);
 				failedInARow = 0;
+				// the original's own crash is a result: what a version may be there to fix
+				const isOriginal = records.versions.get(each.version)?.original;
 				stopped ??=
-					neverRuns(ends.get(each.version) ?? [], () =>
-						droppedFunctionsOf(records, asked.cases),
-					) ??
+					(isOriginal
+						? undefined
+						: neverRuns(ends.get(each.version) ?? [], () =>
+								droppedFunctionsOf(records, asked.cases),
+							)) ??
 					unagreedModel(sample, asked) ??
 					unpricedCall(records, sample) ??
 					firstTriedStop() ??

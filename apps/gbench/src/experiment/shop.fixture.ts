@@ -94,6 +94,8 @@ export function answerJudgeFile(
 	);
 }
 
+type Said = (caseName: string, version: string) => string | undefined;
+
 export interface Shop {
 	folder: string;
 	records: Records;
@@ -138,6 +140,8 @@ export interface Shop {
 	sent: string[];
 	ways: Ways & {
 		onReplay?: (id: string) => void;
+		/** Why a case crashes on a version; none: it runs. */
+		crashOn?: Said;
 		/** What the last step makes of a reply, and whether it was seen using its words; as it sends it, unless told. */
 		sendOf?: (reply: string) => { output: unknown; isUsing: boolean };
 	};
@@ -201,6 +205,7 @@ export function shopWith({
 		senderOf(records, sent, {
 			...(through ? { through } : {}),
 			onReplay: (id) => ways.onReplay?.(id),
+			crashOn: (...on) => ways.crashOn?.(...on),
 			sendOf: (reply) =>
 				ways.sendOf?.(reply) ?? { output: `${reply}, the shop`, isUsing: true },
 		});
@@ -353,7 +358,8 @@ export function recordConversations(
 	} = {},
 ): void {
 	records.recordings.start();
-	for (let n = first + 1; n <= first + count; n++)
+	// the last first: r1 is the newest of them, so a count takes r1, r2, r3
+	for (let n = first + count; n > first; n--)
 		recordRun(records, { graphId: graph, name: `r${n}` }, threadOf(n), {
 			isCalling: !silent.includes(n),
 			config,
@@ -428,10 +434,12 @@ function senderOf(
 	{
 		through,
 		onReplay,
+		crashOn,
 		sendOf,
 	}: {
 		through?: string;
 		onReplay: (id: string) => void;
+		crashOn: Said;
 		sendOf: (reply: string) => { output: unknown; isUsing: boolean };
 	},
 ): ReplaySender {
@@ -499,11 +507,12 @@ function senderOf(
 				cache: { read: 0, write: 0 },
 				ms: 1,
 			};
-			if (reply) return sample;
+			const crash = crashOn(found.name, version);
+			if (reply && !crash) return sample;
 			throw new ReplayEnded(
 				{
 					kind: "crashed",
-					sample: { ...sample, failed: "Error: no reply.txt" },
+					sample: { ...sample, failed: crash ?? "Error: no reply.txt" },
 				},
 				"it failed",
 			);

@@ -140,7 +140,7 @@ test("the page: a wave each, the progress of each, one comparison", async () => 
 	expect(shown).toMatchObject({ cases: 3, recorded: 12, heldBack: 0 });
 }, 20_000);
 
-test("names, then a number: the names exactly, the number the first of the order beside them; the answer says which were picked", async () => {
+test("names, then a number: the names exactly, then so many in all, those used first; the answer says which were picked", async () => {
 	const shop = shopOf();
 	await shop.start();
 	const v1 = shop.worktree("v1", sooner);
@@ -152,7 +152,7 @@ test("names, then a number: the names exactly, the number the first of the order
 	await shop.judged(shop.tryIt("v1", { cases: "4" }));
 	const { setup } = experimentOf(shop.records);
 	expect(new Set(casesAskedOf(setup, "v1"))).toEqual(
-		new Set([...late, ...order.slice(0, 4)]),
+		new Set([...late, ...order.slice(0, 2)]),
 	);
 	expect(pickedOf(setup, "v1").sort()).toEqual([...late].sort());
 	expect(new Set(shop.sent).size).toBe(shop.sent.length);
@@ -183,6 +183,27 @@ test("the same number is the same cases for every version; the next runs on thos
 	expect([...sentOf(shop, "original").values()].flat()).toHaveLength(9);
 	// the band is the original's, once a case: v2 asks nothing more of it
 	expect(judgmentsIn(shop, "original", "original")[0]).toEqual(band as never);
+}, 20_000);
+
+test("a crash of the original is a result: a version that fixes it wins the case, taken by number or by name", async () => {
+	for (const cases of ["6", "r2"]) {
+		const shop = shopOf();
+		await shop.start();
+		shop.ways.crashOn = (name, version) =>
+			name === "r2" && version === "original" ? "KeyError: 'x'" : undefined;
+		// the words of the original: it does better nowhere else
+		const v1 = shop.worktree("v1", "thank you, it comes  Monday");
+		const answer = await shop.judged(shop.tryIt(v1, { cases }));
+		expect(answer.exit).toBe(0);
+		const { setup } = experimentOf(shop.records);
+		expect(casesAskedOf(setup, "v1")).toContain("r2");
+		const of = cases === "6" ? 6 : 1;
+		expect(answer.text).toMatch(
+			new RegExp(`kind: 1 of ${of} cases? up, 0 down`),
+		);
+		expect(sentOf(shop, "v1").get("r2")).toHaveLength(3);
+		expect(answer.text).toContain("KeyError: 'x'");
+	}
 }, 20_000);
 
 test("against another version: only the cases both have, and the line that adds the others there", async () => {
@@ -319,7 +340,7 @@ test("finish --confirm: on cases no version has run on, so many as said; none le
 	expect(none.text).toContain("record new conversations");
 }, 30_000);
 
-test("cases recorded since are there for the next line, after the others", async () => {
+test("the newest first; cases recorded since come after those used, the same number the same cases for every version", async () => {
 	const shop = shopOf({ conversations: 3 });
 	shop.write(
 		(await Bun.file(shop.path).text()).replace(
@@ -334,6 +355,10 @@ test("cases recorded since are there for the next line, after the others", async
 	const more = await shop.judged(shop.tryIt("v1", { cases: "4" }));
 	expect(more.text).toContain("4 of 5, against the original");
 	expect(shop.sent).toHaveLength(24);
+	expect(shop.cases()).toEqual(["r1", "r2", "r3", "r4"]);
+	const v2 = shop.worktree("v2", "Monday, thank you");
+	await shop.judged(shop.tryIt(v2, { cases: "4" }));
+	expect([...sentOf(shop, "v2").keys()].sort()).toEqual(shop.cases());
 }, 20_000);
 
 test("an experiment whose cases were chosen at its start keeps them, those held back too", async () => {

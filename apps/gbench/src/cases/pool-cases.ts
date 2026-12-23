@@ -152,27 +152,24 @@ const sameOf = ({
 	`${inputHash}\n${snapshotHash}`;
 
 /**
- * An experiment's order as the pool counts its cases now: each keeps its place, one whose input was recorded again since
- * (T89: the same case on another thread) stands for that one too, and those recorded since come after, in the fair order.
+ * An experiment's order as the pool counts its cases now: those its versions ran on first, as they were taken, whatever was
+ * recorded since; one whose input was recorded again (T89: the same case on another thread) stands for that one too. Then
+ * the others, the newest first.
  */
 export function orderNow(
 	records: Records,
 	graph: string,
-	order: readonly string[],
+	used: readonly string[],
 	listed: readonly ListedCase[],
-	/** Asked already, so kept by its own name. */
-	isAsked: (name: string) => boolean,
+	balance?: string,
 ): string[] {
-	const byName = new Map(listed.map((each) => [each.name, each]));
+	const names = new Set(listed.map(({ name }) => name));
 	const bySame = new Map(
 		listed.flatMap((each) => (each.sameAs ? [[each.sameAs, each]] : [])),
 	);
-	const standing = new Set<string>();
-	const kept = order.flatMap((name) => {
-		if (byName.has(name)) {
-			standing.add(name);
-			return [name];
-		}
+	const standing = new Set(used);
+	for (const name of used) {
+		if (names.has(name)) continue;
 		const run = records.runs.get({
 			graphId: graph,
 			name: records.cases.get(name)?.sourceRun ?? name,
@@ -180,13 +177,10 @@ export function orderNow(
 		const entry = run && records.entries.ofRun(run.runId);
 		const now = entry && bySame.get(sameOf(records.entries.hashesOf(entry)));
 		if (now) standing.add(now.name);
-		return isAsked(name) ? [name] : now ? [now.name] : [];
-	});
+	}
 	return [
-		...new Set([
-			...kept,
-			...listed.flatMap(({ name }) => (standing.has(name) ? [] : [name])),
-		]),
+		...used,
+		...inFairOrder(listed, balance, standing).map(({ name }) => name),
 	];
 }
 

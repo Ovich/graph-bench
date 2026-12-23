@@ -43,6 +43,7 @@ import { finalStepOf, finalUseLine, finalUseOf } from "./final-step";
 import { offerLabels } from "./labels";
 import { firstTriedFault, referencesNow } from "./plan";
 import { scriptPlacesOf, withPrograms } from "./question-programs";
+import { FIRST_TRIED } from "./replays";
 import type { ReplaysDone } from "./replays-text";
 import { scored } from "./scored";
 import { judgedOnOf, setAsideIn } from "./set-aside";
@@ -239,7 +240,11 @@ function askedOfIt(
 		? before
 		: withWave(
 				before,
-				{ cases: names, replays: replays ?? setup.replays },
+				{
+					cases: names,
+					replays: replays ?? setup.replays,
+					...(Array.isArray(cases) ? { picked: true as const } : {}),
+				},
 				context.clock(),
 			);
 	if (isGrowing(setup)) casesPinned(context, experiment, names);
@@ -311,7 +316,8 @@ export async function versionReplayed(
 	const { records } = context;
 	const original = originalIn(records, asked.experiment);
 	const done = await withReplays(context, ways, {
-		...(samplesOf(records, asked.experiment.n, original).length
+		// a line stopped on them is stopped there again, until what reads them is mended
+		...(samplesOf(records, asked.experiment.n, original).length > FIRST_TRIED
 			? {}
 			: firstReplaysOf(context, asked.experiment)),
 		...asked,

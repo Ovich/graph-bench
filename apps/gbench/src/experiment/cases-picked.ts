@@ -51,7 +51,7 @@ const foundFor = (
 	});
 };
 
-/** Every case the experiment can take now, those recorded since it started after the others. */
+/** Every case the experiment can take now: those its versions ran on, then the newest. */
 export function casesThere(
 	context: Context,
 	experiment: ExperimentRecord,
@@ -70,14 +70,13 @@ export function casesThere(
 		return { order: listed.map(({ name }) => name), listed, of };
 	}
 	const { listed } = foundFor(context, experiment, { only: [], isKept: false });
-	const asked = new Set(setup.cases.tuning);
 	return {
 		order: orderNow(
 			records,
 			read.workOn.graph,
-			setup.cases.order ?? [],
+			setup.cases.tuning,
 			listed,
-			(name) => asked.has(name),
+			read.cases.balance,
 		),
 		listed,
 		of,

@@ -75,15 +75,16 @@ export function addedByWave(setup: Asking, version: string): WaveCase[][] {
 }
 
 /**
- * The cases of a version that no count brings in: those past the first of the order it holds without a gap. Named by hand
- * or by a tag, they say more of themselves than of the rest.
+ * The cases of a version that came into the experiment by name or by a tag, for whichever version it was: a count takes them
+ * after, as it takes all those used, and they still say more of themselves than of the rest.
  */
 export function pickedOf(setup: Asking, version: string): string[] {
-	const { order } = setup.cases;
-	if (!order) return [];
-	const asked = casesAskedOf(setup, version);
-	const its = new Set(asked);
-	const gap = order.findIndex((name) => !its.has(name));
-	const first = new Set(gap < 0 ? order : order.slice(0, gap));
-	return asked.filter((name) => !first.has(name));
+	const isPicked = new Map<string, boolean>();
+	const waves = Object.values(setup.asked ?? {}).flatMap((each) => each.waves);
+	for (const { cases, picked } of waves.sort((one, other) =>
+		one.at.localeCompare(other.at),
+	))
+		for (const name of cases)
+			if (!isPicked.has(name)) isPicked.set(name, picked === true);
+	return casesAskedOf(setup, version).filter((name) => isPicked.get(name));
 }

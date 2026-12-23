@@ -310,7 +310,7 @@ test("each step has its own reader; each reader and check is tried on what was r
 	const wrong = await checked(AT_FINAL.replace("last", "own"));
 	expect(wrong.exit).toBe(2);
 	expect(wrong.text).toContain(
-		"line 15: at the final step › read: reader own gives nothing on any of the 12 outputs recorded, so no version can be judged on it; r1: reader own answered null, expected a text",
+		"line 15: at the final step › read: reader own gives nothing on any of the 12 outputs recorded, so no version can be judged on it; r12: reader own answered null, expected a text",
 	);
 	// its file does not load, or is no function; what is wrong elsewhere is told with it
 	script("readers", "own", "export default 3;");
@@ -342,7 +342,7 @@ test("each step has its own reader; each reader and check is tried on what was r
 	const every = await checked("", named);
 	expect(every.exit).toBe(2);
 	expect(every.text).toContain(
-		"line 11: must not worsen › length: check topical gives nothing on any of the 12 outputs recorded, so no version can be judged on it; r1: topical throws: Error: no topic",
+		"line 11: must not worsen › length: check topical gives nothing on any of the 12 outputs recorded, so no version can be judged on it; r12: topical throws: Error: no topic",
 	);
 	expect((await shop.start()).exit).toBe(2);
 	expect(shop.sent).toEqual([]);

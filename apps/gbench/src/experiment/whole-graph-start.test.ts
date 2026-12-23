@@ -22,11 +22,11 @@ import type { VerbContext } from "../lib/verb-handler";
 import { Recording, recordVerbWith } from "../recording";
 import { poolLines } from "../recording/pool-status";
 import { Records } from "../records";
-import { ReplayEnded } from "../replay";
 import { Runs } from "../runs";
 import { mostKeptGraphOf } from "./draft";
 import { Overview } from "./overview";
 import { startVerbOf } from "./start-verb";
+import { tryVerbOf } from "./try-verb";
 import type { Ways } from "./working";
 
 const NOW = Date.parse("2026-12-21T10:00:00Z");
@@ -167,7 +167,7 @@ test("19, the draft: start <graph> writes experiments/<graph>.yaml from what is 
 		"utf8",
 	);
 	expect(draft).toContain(
-		"  work_on: intake\n  cases: { from: intake, at most: 24 }\n  safe to replay: all\n",
+		"  work_on: intake\n  cases: { from: intake }\n  safe to replay: all\n",
 	);
 	const dry = await start("experiments/intake.yaml", { "dry-run": true });
 	expect(dry.exit).toBe(EXIT.refused);
@@ -358,7 +358,7 @@ test("18: --dry-run names the exact cases it would pin and each reason: stale, o
 	);
 	const dry = await start("experiments/intake.yaml", { "dry-run": true });
 	expect(dry.text).toContain(
-		"intake · 2 cases chosen of 3 recorded, from 2 of 2 conversations, by the application thread · 1 case cannot be replayed\n  r1, r2\n",
+		"intake · 2 recorded cases from 2 conversations, by the application thread · 1 case cannot be replayed\n  r2, r1: each try",
 	);
 	expect(dry.text).toContain(
 		'\n  r3: recorded under dataVersion "3", the original declares "4": stale; record it again\n',
@@ -379,14 +379,14 @@ test("18: --dry-run names the exact cases it would pin and each reason: stale, o
 	expect(poolLines(records)).toContain(
 		'a run of graph "Unnamed" (not in langgraph.json): name it, compile({ name: "<its langgraph.json id>" })',
 	);
-	expect((dry.data as { cases: string[] }).cases).toEqual(["r1", "r2"]);
+	expect((dry.data as { cases: string[] }).cases).toEqual(["r2", "r1"]);
 	expect(Overview.of(records).setups?.[0]).toMatchObject({
 		file: "experiments/intake.yaml",
 		graph: "intake",
 		done: 3,
 		checked: {
-			chosen: 2,
-			of: 3,
+			conversations: 2,
+			of: 2,
 			stale: 1,
 			outside: ["read → db.internal:5432"],
 		},
@@ -419,7 +419,7 @@ test("T69: gbench.json is read from the working copy: untracked under dataVersio
 		},
 	);
 	expect(dry.text).not.toContain("stale");
-	expect((dry.data as { cases: string[] }).cases).toEqual(["r1", "r2"]);
+	expect((dry.data as { cases: string[] }).cases).toEqual(["r2", "r1"]);
 });
 
 test("T69: the original's committed gbench.json declaring another dataVersion wins, said; its stale cases are never told to record again as they are", async () => {
@@ -441,7 +441,7 @@ test("T69: the original's committed gbench.json declaring another dataVersion wi
 	expect(dry.text).toContain(
 		`dataVersion "4", the original's committed gbench.json, not this checkout's "1"`,
 	);
-	expect((dry.data as { cases: string[] }).cases).toEqual(["r1", "r2"]);
+	expect((dry.data as { cases: string[] }).cases).toEqual(["r2", "r1"]);
 });
 
 test("T85: a dataVersion declared the first time: the dry run says the recorded cases before it are stale, and why", async () => {
@@ -540,23 +540,23 @@ test("V1-16, V1-18, V1-19, V1-20: an unserved graph, a tag or a tag key no case 
 	expect(await dryWith("work_on: intake", "work_on: nope")).toContain(
 		`work_on: nope: ${served}`,
 	);
-	const from = await dryWith("from: intake,", "from: nope,");
+	const from = await dryWith("from: intake", "from: nope");
 	expect(from).toContain(`cases › from: nope: ${served}`);
 	expect(from).not.toContain("thread:");
 	expect(
-		await dryWith("from: intake,", "from: intake, tags: [stage:none],"),
+		await dryWith("from: intake", "from: intake, tags: [stage:none]"),
 	).toContain(
 		"cases › tags: none of the 2 recorded cases of intake has stage:none; their tags: none",
 	);
 	expect(
-		await dryWith("from: intake,", "from: intake, balance: color,"),
+		await dryWith("from: intake", "from: intake, balance: color"),
 	).toContain(
 		// T131: a balance key no case carries picks across conversations, said, never refused
-		"the mix: balance color: no case carries a color tag, picked across conversations",
+		"balance color: no case carries a color tag, taken across conversations",
 	);
 });
 
-test("V1-14, V2-6, V2-7: start pins the dry run's list and says the pool grew; each setup figure is the last dry run's; a start that replays nothing leaves no experiment", async () => {
+test("V1-14, V2-6, V2-7: start takes what was recorded since the dry run too; each setup figure is the last dry run's", async () => {
 	const { folder, records, start, keep, ways, context } = projectWith([
 		invoked("e1", "u1"),
 		invoked("e2", "u2"),
@@ -573,40 +573,28 @@ test("V1-14, V2-6, V2-7: start pins the dry run's list and says the pool grew; e
 	);
 	keep([invoked("e3", "u3")]);
 	const dry = await start("experiments/intake.yaml", { "dry-run": true });
-	expect((dry.data as { cases: string[] }).cases).toEqual(["r1", "r2", "r3"]);
+	expect((dry.data as { cases: string[] }).cases).toEqual(["r3", "r2", "r1"]);
 	expect(Overview.of(records).setups?.[0]?.drafted).toMatchObject({
 		kept: 3,
 		models: ["claude-haiku-5-5", "claude-sonnet-5"],
 	});
 	keep([invoked("e4", "u4")]);
 	setCap(records, 1, "go on", new Date(NOW).toISOString());
-	ways.sender = () => ({
-		check: async () => {
-			throw new ReplayEnded(
-				{ kind: "refused" },
-				"not replayable: the original's intake has no node intake",
-			);
-		},
-		replay: async () => {
-			throw new Error("never sent");
-		},
-		estimate: () => ({ cost: 0, unpricedModels: [] }),
-	});
 	const said: string[] = [];
 	context.say = (each) => said.push(each);
 	const started = await start("experiments/intake.yaml");
 	expect(said).toContain(
-		"intake · 3 cases chosen of 4 recorded, from 3 of 4 conversations, by the application thread",
+		"intake · 4 recorded cases from 4 conversations, by the application thread",
 	);
-	expect(said).toContain("  r1, r2, r3");
 	expect(said).toContain(
-		"  the pool grew since the dry run: its list is pinned; 1 case more would be chosen now, in another experiment",
+		"  r4, r3, r2, r1: each try says how many of them, or which",
 	);
-	expect(started.text).toBe(
-		"not replayable: the original's intake has no node intake",
-	);
-	expect(records.experiments.list()).toEqual([]);
-	expect(Overview.of(records).setups?.[0]?.done).toBe(4);
+	expect(started.text).toStartWith("exp:1 started: ");
+	expect(started.text).toContain("nothing replayed yet");
+	expect(records.experiments.list()[0]?.setup.cases).toEqual({
+		tuning: [],
+		order: ["r4", "r3", "r2", "r1"],
+	});
 });
 
 test("T24b V1-30: a graph's name cut short gets did-you-mean and its line; work_on and from both wrong, both told", async () => {
@@ -622,7 +610,7 @@ test("T24b V1-30: a graph's name cut short gets did-you-mean and its line; work_
 		path,
 		filled(readFileSync(path, "utf8"))
 			.replace("work_on: intake", "work_on: intakx")
-			.replace("from: intake,", "from: intakx,"),
+			.replace("from: intake", "from: intakx"),
 	);
 	const dry = await start("experiments/intake.yaml", { "dry-run": true });
 	expect(dry.text).toContain(
@@ -707,7 +695,7 @@ test("T70: --dry-run runs a whole graph's reader on every recorded case, its sto
 	const dry = await start("experiments/intake.yaml", { "dry-run": true });
 	expect(dry.exit).toBe(EXIT.done);
 	expect(dry.text).toContain(
-		"reader probe gives nothing on 6 of 6 as recorded: r1, r2, r3, r4, r5, r6 (reader probe answered null, expected a text or { leftOut }); final state checked on replays only (the original's first 2, start stopping there if it gives nothing on them)",
+		"reader probe gives nothing on 6 of 6 as recorded: r1, r2, r3, r4, r5, r6 (reader probe answered null, expected a text or { leftOut }); final state checked on replays only (the first 2, try stopping there if it gives nothing on them)",
 	);
 	const calls = readFileSync(given, "utf8").trim().split("\n");
 	expect(calls).toHaveLength(6);
@@ -721,8 +709,8 @@ test("T70: --dry-run runs a whole graph's reader on every recorded case, its sto
 	]);
 });
 
-test("T70b: a whole graph's reader that gives nothing on the original's first 2 replays stops start there: nothing more sent, the spend kept", async () => {
-	const { folder, records, start, ways } = projectWith(
+test("T70b: a whole graph's reader that gives nothing on the first 2 replays stops the try there: nothing more sent, the spend kept", async () => {
+	const { folder, records, start, ways, context } = projectWith(
 		[1, 2, 3, 4, 5, 6].map((n) => invoked(`e${n}`, `u${n}`)),
 	);
 	await start("intake");
@@ -754,17 +742,30 @@ test("T70b: a whole graph's reader that gives nothing on the original's first 2 
 		},
 		estimate: () => ({ cost: 0.01, unpricedModels: [] }),
 	});
-	const started = await start("experiments/intake.yaml");
-	expect([started.text, started.next]).toEqual([
-		"reader nothing gives nothing on the original's first 2 replays: fix it; nothing more sent",
-		["gbench start experiments/intake.yaml"],
-	]);
+	expect((await start("experiments/intake.yaml")).exit).toBe(EXIT.done);
+	const made = join(folder, "..", "a");
+	git(folder, "worktree", "add", "-q", "-b", "a", made);
+	writeFileSync(join(made, "prompt.txt"), "only what it says");
+	git(made, "add", ".");
+	git(made, "commit", "-qm", "only what it says");
+	const tryIt = () =>
+		tryVerbOf(ways)(context, {
+			verb: "try",
+			args: [made],
+			typed: made,
+			flags: { cases: "4" },
+			folder,
+		} as never);
+	const stopped = await tryIt();
+	expect(stopped.text).toContain(
+		"reader nothing gives nothing on the first 2 replays: fix it; nothing more sent",
+	);
 	expect(sent).toHaveLength(2);
 	const [experiment] = records.experiments.list();
 	expect(records.experiments.held(experiment?.n ?? 0)).toHaveLength(2);
 	expect(spendingOf(records)?.spent.experiments).toBeCloseTo(0.02);
 	// the same line again sends nothing more while the reader still gives nothing
-	expect((await start("experiments/intake.yaml")).text).toBe(started.text);
+	expect((await tryIt()).text).toContain("nothing more sent");
 	expect(sent).toHaveLength(2);
 });
 
@@ -797,7 +798,7 @@ test("T131: a case-tags script changed is re-tagged by the next dry run, said: r
 	expect((await dry()).text).not.toContain("re-tagged");
 });
 
-test("T131: with no balance tag, at most picks across conversations before a second of one; said so", async () => {
+test("T131: with no balance tag, the first of the order are across conversations before a second of one; an older file's at most changes nothing, said", async () => {
 	const onThread = (lines: string[], thread: string) =>
 		lines.map((each, at) =>
 			at === 0 ? JSON.stringify({ ...JSON.parse(each), thread }) : each,
@@ -818,34 +819,14 @@ test("T131: with no balance tag, at most picks across conversations before a sec
 		return (await start("experiments/intake.yaml", { "dry-run": true })).text;
 	};
 	const across = await dryWith("cases: { from: intake, at most: 3 }");
-	const [, chosen] = /\n {2}(r\d+, r\d+, r\d+)\n/.exec(across) ?? [];
-	const threadOf = (name: string) =>
-		Number(name.slice(1)) <= 3
-			? "t1"
-			: Number(name.slice(1)) <= 5
-				? "t2"
-				: "t3";
-	expect(new Set((chosen ?? "").split(", ").map(threadOf))).toEqual(
-		new Set(["t1", "t2", "t3"]),
-	);
-	expect(across).toContain("picked across conversations");
 	// T131 reopened: the key the cases were grouped by is named
 	expect(across).toContain(
-		"intake · 3 cases chosen of 6 recorded, from 3 of 3 conversations, by the application thread",
+		"intake · 6 recorded cases from 3 conversations, by the application thread\n  r6, r5, r3, r4, r2, r1: each try",
 	);
-	// PK-1: a cap below the conversations says how many it leaves out, and the at most that takes one of each
-	expect(await dryWith("cases: { from: intake, at most: 2 }")).toContain(
-		"intake · 2 cases chosen of 6 recorded, from 2 of 3 conversations, by the application thread\n  r1, r4\n  the mix: picked across conversations\n  the original",
-	);
-	expect(await dryWith("cases: { from: intake, at most: 2 }")).toContain(
-		"  at most: 2 leaves 1 of 3 conversations out; at most: 3 takes one of each\n",
-	);
-	// a balance key no case carries: picked across conversations, said, never refused
-	const unusable = await dryWith(
-		"cases: { from: intake, balance: domain, at most: 3 }",
-	);
-	expect(unusable).toContain(
-		"balance domain: no case carries a domain tag, picked across conversations",
+	expect(across).toContain("at most: 3 changes nothing any more");
+	// a balance key no case carries: taken across conversations, said, never refused
+	expect(await dryWith("cases: { from: intake, balance: domain }")).toContain(
+		"balance domain: no case carries a domain tag, taken across conversations",
 	);
 });
 
@@ -913,10 +894,9 @@ test("V5-7: a tags script changed with its balance key is said re-tagged by the 
 	expect(await dryBalancedBy("user")).not.toContain("re-tagged");
 	tagsUnder("who");
 	const retagged = await dryBalancedBy("who");
-	expect(retagged).toContain("with who:u1");
-	// V5-7 minor: said beside the mix it changed, never after the questions where a cut answer loses it
+	// V5-7 minor: said beside the cases it changed, never after the questions where a cut answer loses it
 	expect(retagged).toMatch(
-		/\n {2}the mix: [^\n]*\n {2}re-tagged 3 cases \(case-tags changed\)\n/,
+		/re-tagged 3 cases \(case-tags changed\)\n[\s\S]*\n {2}better:/,
 	);
 	expect(await dryBalancedBy("who")).not.toContain("re-tagged");
 });

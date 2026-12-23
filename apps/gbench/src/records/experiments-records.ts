@@ -13,7 +13,7 @@ export interface Wave {
 	at: string;
 	cases: string[];
 	replays: number;
-	/** Named one by one or by a tag, not the first of the order. */
+	/** Named one by one or by a tag, not counted from the order. */
 	picked?: true;
 }
 

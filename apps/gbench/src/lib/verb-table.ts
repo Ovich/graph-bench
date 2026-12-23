@@ -165,7 +165,7 @@ const verbTable: VerbEntry[] = [
 			"  the bench replays the commit from a copy of its own: go on editing meanwhile; files not committed are named in the answer, not measured",
 			'  its packages: the lockfile\'s install, or gbench.json { "versions": { "install": "<command>" } }; "none" installs nothing',
 			"  to go on from an older version, git switch -c <branch> <its commit> in the same folder",
-			"  --cases <n> | '<case>,<case>' | <tag>:<value> | all   which cases: n in all, the same first ones for every version, spread over the conversations; or those named or tagged, beside the ones it has. Again with more, only what is missing is sent and judged, and the result is over all of it. Not given: those it was last asked, else those the experiment has used so far",
+			"  --cases <n> | '<case>,<case>' | <tag>:<value> | all   which cases: n in all, the same ones for every version: those used so far first, then the newest recorded, spread over the conversations; or those named or tagged, beside the ones it has. Again with more, only what is missing is sent and judged, and the result is over all of it. Not given: those it was last asked, else those the experiment has used so far",
 			"  --replays <n>   n a case in all, 3 when not given: so many pairs a case. With 1 the original is not judged against itself",
 			"  --against <version>   judged against that version, on the cases both ran on, instead of the original",
 			"  the original is replayed on a case, and judged against itself there, the first time a version needs it; never again for the next",
