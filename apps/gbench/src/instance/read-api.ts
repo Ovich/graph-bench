@@ -4,6 +4,7 @@ import type {
 	ActivityRow,
 	AgentServerState,
 	ExperimentsDropped,
+	GraphServingState,
 	GraphState,
 	InstanceState,
 	LanggraphConfigState,
@@ -288,11 +289,16 @@ function serversOf(
 			state: graph.state === "gone" ? undefined : graph.state,
 			graphs: [],
 		};
+		const appState = appCapturedStateOf(
+			records,
+			counts.get(graph.graphId),
+			graph.state,
+		);
 		server.graphs.push({
 			graph_id: graph.graphId,
 			assistant_id: graph.graphId,
 			name: graph.graphId,
-			state: graph.state,
+			...optionalState(appState),
 			since: graph.since,
 			markSources: records.activity.markSeqsOf(graph.graphId),
 			...runCountFields(counts.get(graph.graphId)),
@@ -348,11 +354,28 @@ function notAttachedOf(
 			graph_id: counted.graphId,
 			assistant_id: counted.graphId,
 			name: counted.graphId,
-			state: "not-attached",
+			...optionalState(appCapturedStateOf(records, counted, "not-attached")),
 			markSources: records.activity.markSeqsOf(counted.graphId),
 			...runCountFields(counted),
 		}));
 }
+
+/**
+ * L-7: a graph the app captured runs of, while no server serves it, takes the app's state, never its server's: up while
+ * the bench records, else none (its last capture is its `lastRunAt`); any other graph keeps its own.
+ */
+function appCapturedStateOf(
+	records: Records,
+	counted: RunCountOfGraph | undefined,
+	state: GraphServingState,
+): GraphServingState | undefined {
+	if (!counted?.fromApp || state === "up") return state;
+	return records.recordings.current() ? "up" : undefined;
+}
+
+const optionalState = (
+	state: GraphServingState | undefined,
+): Pick<GraphState, "state"> => (state ? { state } : {});
 
 /** A graph's run counts as the menu reads them: all its runs, those the app made (L-7), those nested in another graph's
  * run, by that graph, and when the newest began; each absent with none. */

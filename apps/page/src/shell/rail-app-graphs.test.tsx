@@ -6,6 +6,7 @@ import {
 	APP_RUNS_URL,
 	type GraphState,
 } from "@graph-bench/contracts";
+import { localTimeOf } from "../lib/local-time";
 import { menuGroupsOf, runCountWordsOf } from "./graphs-once";
 
 const graph = (graph_id: string, appRunCount?: number): GraphState => ({
@@ -52,10 +53,10 @@ test("L-7: a down server's graphs the app ran, and those no server gives that it
 		["http://localhost:2024", ["cv_phase"]],
 		["not attached", ["review"]],
 	]);
-	// under the app, a graph is the app's: up, as an app graph always is
+	// under the app, a graph keeps the state the bench gives it: the app's, never its server's
 	expect(groups.servers[0]?.graphs.map((one) => one.state)).toEqual([
-		"up",
-		"up",
+		"cant-reach",
+		"cant-reach",
 	]);
 });
 
@@ -86,4 +87,12 @@ test("a graph's run count says how many of its runs are nested in another graph'
 		}),
 	).toBe("5 runs · 2 nested in application, 1 in section_review");
 	expect(runCountWordsOf({ runCount: 1 })).toBe("1 run");
+});
+
+test("L-7: an app-captured graph's count says when the app's last capture of it was", () => {
+	const at = "2026-12-23T10:42:52.000Z";
+	expect(
+		runCountWordsOf({ runCount: 47, appRunCount: 40, lastRunAt: at }),
+	).toBe(`47 runs · last captured ${localTimeOf(at)}`);
+	expect(runCountWordsOf({ runCount: 3, lastRunAt: at })).toBe("3 runs");
 });

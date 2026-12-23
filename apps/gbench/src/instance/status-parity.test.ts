@@ -2206,9 +2206,9 @@ test("L-6, L-13 parity: a nested run and the run it is nested in lead to each ot
 		call: "intake/r1/0001",
 	});
 	const nested = await shown("profile_reading/r1");
-	expect(nested.text).toContain(
-		"nested in intake/r1, at its call intake/r1/0001",
-	);
+	// the started line stays whole, as the flows read it; the call under it
+	expect(nested.text).toMatch(/, nested in intake\/r1$/m);
+	expect(nested.text).toContain("nested at the call intake/r1/0001");
 	expect((nested.data as { parent?: unknown }).parent).toEqual({
 		graph: "intake",
 		run: "r1",

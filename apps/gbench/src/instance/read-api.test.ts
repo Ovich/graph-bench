@@ -326,3 +326,46 @@ test("each graph says how many of its runs are nested in another graph's run, by
 		records.runs.list({ graphId: "profile_reading", limit: 1 })[0]?.startedAt,
 	);
 });
+
+test("L-7: a graph the app captured runs of is never its down server's can't-reach: up while recording, else no server state", () => {
+	const { records, stateNow } = attachedFolder();
+	records.servers.upsert({
+		url: "http://127.0.0.1:2170",
+		language: "python",
+		state: "cant-reach",
+	});
+	for (const graphId of ["agent", "settle"])
+		records.graphs.upsert({
+			graphId,
+			url: "http://127.0.0.1:2170",
+			language: "python",
+			state: "cant-reach",
+		});
+	const ran = (graphId: string, startedBy: string) =>
+		records.runs.create({
+			graphId,
+			name: "r1",
+			runId: `${graphId}-r1`,
+			threadId: "t",
+			startedBy,
+			byBench: startedBy === "graph-bench",
+			worktree: "",
+			commit: "",
+		});
+	ran("agent", "app");
+	ran("settle", "graph-bench");
+	const statesOf = () =>
+		stateNow().servers.flatMap((server) =>
+			server.graphs.map((graph) => [graph.graph_id, graph.state]),
+		);
+	records.recordings.start();
+	expect(statesOf()).toEqual([
+		["agent", "up"],
+		["settle", "cant-reach"],
+	]);
+	records.recordings.stop();
+	expect(statesOf()).toEqual([
+		["agent", undefined],
+		["settle", "cant-reach"],
+	]);
+});

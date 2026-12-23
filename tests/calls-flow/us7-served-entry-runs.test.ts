@@ -156,6 +156,14 @@ test.skipIf(skipped !== undefined)(
 		expect(nested.out).toMatch(
 			/^started by graph-bench .*, nested in intake_js\/r1$/m,
 		);
+		// L-6, L-13: the two lead to each other: the parent's call it began in, the nested run named on that call's line
+		expect(nested.out).toMatch(/^nested at the call intake_js\/r1\/\d{4}$/m);
+		expect((await session.gbench("show", "intake_js/r1")).out).toContain(
+			"in profile_reading_js/r1",
+		);
+		expect((await session.gbench("show", "profile_reading_js")).out).toMatch(
+			/profile_reading_js\/r1 .* in intake_js\/r1 /,
+		);
 
 		// H-1: the runs change only profile_writes, which no run reads; the hook never reads a write's before, so the three
 		// runs start on one seed: one case each graph, the others its duplicates

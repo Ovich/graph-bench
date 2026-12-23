@@ -481,7 +481,9 @@ function runAnswer(
 					`still recording, ${tasks.length} step${tasks.length === 1 ? "" : "s"} so far`,
 				]
 			: []),
-		`${startedLine(runs.records, row)}${parent?.call ? `, at its call ${parent.call}` : ""}`,
+		startedLine(runs.records, row),
+		// L-6: the parent's call this nested run began in, on a line of its own under the started line
+		...(parent?.call ? [`nested at the call ${parent.call}`] : []),
 		// grades#1252: the case it ran (its version is the commit above, `+<hash>` when the tree was dirty)
 		...(row.caseName ? [`case: ${row.caseName}`] : []),
 		// run-config#1254: the config it ran with, by its short hash; the whole in --json
