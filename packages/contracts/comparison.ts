@@ -61,6 +61,20 @@ export function insideSpreadWordsOf(verdict: {
 	return `${score(interval.value)} is inside the ${score(spread.low)} to ${score(spread.high)} the original scores against itself`;
 }
 
+/** T14, D2-3: the original's own spread, as show and the page both say it: `the original against itself −43 to +43`; none
+ * before the original's own comparison reads one. */
+export function spreadWordsOf(verdict: {
+	grader: CriterionGrader;
+	winRate?: CaseInterval;
+	spread?: { low: number; high: number };
+}): string | undefined {
+	const { spread } = verdict;
+	if (!spread) return undefined;
+	const score = (value: number) =>
+		signedScore(scoreOf(verdict.grader, Boolean(verdict.winRate), value));
+	return `the original against itself ${score(spread.low)} to ${score(spread.high)}`;
+}
+
 /** C3-2-13: a verdict whose version gave the original's outputs, as show and the page both say it. */
 export const identicalOutputsWordsOf = ({
 	count,

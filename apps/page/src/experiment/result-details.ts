@@ -6,6 +6,7 @@ import {
 	type CriterionVerdict,
 	type JudgeStanding,
 	missingText,
+	spreadWordsOf,
 	tooLongText,
 } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
@@ -26,7 +27,13 @@ const JUDGE_TOLD: Record<JudgeStanding["standing"], string> = {
 const judgeTold = ({ standing, same, of }: JudgeStanding) =>
 	`${JUDGE_TOLD[standing]}${of ? ` on ${same} of ${of} pairs` : ""}.`;
 
-/** What one result rests on: its cases, its interval, what could still hide, its judge, the version it was built on. */
+/** D2-3: the original's own spread, in show's words, as a sentence of the tooltip. */
+const spreadSentenceOf = (verdict: CriterionVerdict) => {
+	const words = spreadWordsOf(verdict);
+	return words && `${words[0]?.toUpperCase()}${words.slice(1)}.`;
+};
+
+/** What one result rests on: its cases, its interval and the original's own spread, what could still hide, its judge, the version it was built on. */
 export function resultDetailsOf(
 	verdict: CriterionVerdict,
 	judge?: JudgeStanding,
@@ -51,6 +58,7 @@ export function resultDetailsOf(
 		few || `On ${casesWordsOf(cases, n)}.`,
 		count < of && `${count} of ${of} judge answers in.`,
 		interval && `Confidence interval: ${interval}.`,
+		spreadSentenceOf(verdict),
 		guardrail &&
 			`Must not get worse${breaksFrom ? `: ${breaksFrom} ${breaksFrom === 1 ? "case" : "cases"} worse would show that it did` : ""}.`,
 		judge && of > 0 && judgeTold(judge),
