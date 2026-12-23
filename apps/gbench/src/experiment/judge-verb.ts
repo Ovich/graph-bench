@@ -7,6 +7,7 @@ import { answerOf } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, Records } from "../records";
 import { givenUpText, isJudgesStop, judgesUnheardWhy } from "./scored";
+import { stuckMinutes } from "./stage-stall";
 import { Work } from "./work";
 import { lackingOf } from "./working";
 
@@ -120,6 +121,11 @@ export const judgeVerbOf =
 			}
 			// T116c: a judge started before its line's files waits for them, ending only at its own bound
 			if (now - began >= waits.answerMs) {
+				// C3-4: a file given up is no judge's any more, whatever runs: said so, never 'still with the judges'
+				if (given.length && given.length === waiting.length)
+					return said(givenUpText(given), ["gbench show"], EXIT.failed);
+				const stuck = waiting.length ? undefined : stuckLineText(records);
+				if (stuck) return said(stuck, ["gbench doctor"], EXIT.failed);
 				const stopped =
 					ended && ended.exit !== EXIT.done && !isStopOver ? ended : undefined;
 				// V1-58: the experiment's line first, the one that reads the answers in; then this one again
@@ -145,6 +151,21 @@ export const judgeVerbOf =
 			);
 		}
 	};
+
+/**
+ * C3-4: `nothing to judge: gbench try a has said "v8: starting its server" for 62 min, nothing moving: its server is
+ * failing: gbench doctor` once the line under way is stuck; undefined while it moves.
+ */
+function stuckLineText(records: Records): string | undefined {
+	const line = Work.began(records)?.line;
+	const minutes = stuckMinutes(
+		Work.doingSince(records),
+		Work.inFlight(records),
+	);
+	return line && minutes !== undefined
+		? `nothing to judge: ${line} has said "${Work.doing(records)}" for ${minutes} min, nothing moving: its server is failing: gbench doctor; ${JUDGE_LINE} again once ${line} runs`
+		: undefined;
+}
 
 /** `; no judge answered in 6 min: <why>` once the files waiting were all handed out that long ago; else nothing. */
 function unheardText(

@@ -67,3 +67,13 @@ export function handOut(
 		handed.set(path, { at: now, times: (handed.get(path)?.times ?? 0) + 1 });
 	return free;
 }
+
+/** Whether a judge has it now: handed out, and its judge's time not over. A lease past it is free, whoever took it. */
+export const isOut = (
+	path: string,
+	handed: HandedOut,
+	now: number,
+): boolean => {
+	const { at, times } = handed.get(path) ?? { at: 0, times: 0 };
+	return times > 0 && now - at <= JUDGE_READS_MS;
+};

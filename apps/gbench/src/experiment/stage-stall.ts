@@ -39,3 +39,21 @@ export function judgingStalledWords(
 		? ""
 		: ` · stalled ${minutesOf(standingMs)} min on the judging agent: gbench judge`;
 }
+
+/** A line's words unmoved so long, nothing in flight, is stuck, not slow: no server start takes it (C3-4). */
+const STUCK_MS = 10 * 60_000;
+
+/**
+ * C3-4: how many minutes a line has been stuck on what it says, nothing in flight (its server's start looping, or the server
+ * stopped); undefined while it moves, or has stood under 10 min.
+ */
+export function stuckMinutes(
+	doingSince: number,
+	{ count }: ReplaysInFlight,
+	now = Date.now(),
+): number | undefined {
+	const standingMs = now - doingSince;
+	return doingSince && !count && standingMs >= STUCK_MS
+		? minutesOf(standingMs)
+		: undefined;
+}
