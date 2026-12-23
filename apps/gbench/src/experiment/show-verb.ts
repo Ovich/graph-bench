@@ -487,6 +487,7 @@ function caseAnswer(
 			[...(next ? [next.line] : []), `gbench show ${version}`],
 			EXIT.done,
 			{
+				...(shown.label ? { label: shown.label } : {}),
 				sample: shown.sample,
 				...(shown.against ? { against: shown.against } : {}),
 				answers: shown.answers,

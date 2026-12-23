@@ -410,6 +410,41 @@ export default ({ input, seed }) => { appendFileSync(${JSON.stringify(counter)},
 	expect(Bun.file(counter).size).toBe(2);
 });
 
+test("sequential-testing #D17: a tags program answering { tags, description } keeps both; the description kept once for the case, a duplicate taking it unasked", () => {
+	const { records, folder } = projectWith([
+		invoke("e1", "intake"),
+		invoke("e2", "intake"),
+		invoke("e3", "intake", { input: { userId: "u2" } }),
+	]);
+	const counter = join(folder, "ran.txt");
+	writeFileSync(
+		join(folder, "case-tags.mjs"),
+		`import { appendFileSync } from "node:fs";
+export default ({ input }) => { appendFileSync(${JSON.stringify(counter)}, "x"); return input.userId === "u1" ? { tags: ["domain:hotel"], description: "Hotel receptionist to manager" } : { tags: ["domain:nurse"], description: 7 }; };`,
+	);
+	writeFileSync(
+		join(folder, "gbench.json"),
+		JSON.stringify({ tags: "./case-tags.mjs" }),
+	);
+	Recording.tagEntries(records, new Set(["e1", "e2", "e3"]));
+	Recording.tagEntries(records, new Set());
+	const [e1, e2, e3] = ["e1", "e2", "e3"].map((entry) =>
+		records.entries.get(entry),
+	);
+	expect([e1?.tags, e1?.description]).toEqual([
+		["domain:hotel"],
+		"Hotel receptionist to manager",
+	]);
+	expect(e2?.description).toBe("Hotel receptionist to manager");
+	// a description that is no text is none; its tags still kept
+	expect([e3?.tags, e3?.description]).toEqual([["domain:nurse"], undefined]);
+	expect(records.caseDescriptions.get("case", "e1")).toBe(
+		"Hotel receptionist to manager",
+	);
+	expect(records.caseDescriptions.get("case", "e3")).toBe(undefined);
+	expect(Bun.file(counter).size).toBe(2);
+});
+
 test("T47: a root is tagged once its run is over and a read after brings none of its lines; a pause inside the run settles nothing", () => {
 	const { records, folder } = projectWith([
 		invoke("e1", "intake"),
@@ -586,7 +621,7 @@ export default ({ seed }) => { appendFileSync(${JSON.stringify(counter)}, "x"); 
 	const tagged = records.entries.get("e1");
 	expect(tagged?.tags).toEqual(["seed:1"]);
 	// as kept by the racy rule (aa9c9f49): its hash its whole seed's, its tags computed on half of it
-	records.entries.setTags("e1", ["seed:0"], tagged?.tagsHash ?? "", {
+	records.entries.setTags("e1", { tags: ["seed:0"] }, tagged?.tagsHash ?? "", {
 		program: tagged?.taggedBy?.program ?? "",
 		rule: 1,
 	});

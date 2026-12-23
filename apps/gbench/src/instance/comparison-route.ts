@@ -15,6 +15,7 @@ import {
 	standingWordOf,
 	type VersionDiff,
 } from "@graph-bench/contracts";
+import { experimentLabellingOf } from "../cases";
 import {
 	Compare,
 	caseSummariesOf,
@@ -36,6 +37,39 @@ const asRecorded = (
 	const rank = (name: string) => at.get(name) ?? recorded.length;
 	return cases.sort((one, other) => rank(one.case) - rank(other.case));
 };
+
+/**
+ * The cases with their business-case labels, and the heads of their conversations, each in its wave where the round's
+ * plan names one (sequential-testing #D17, §4.1 item 6).
+ */
+function labelled(
+	records: Records,
+	n: number,
+	cases: CaseSummary[],
+): Pick<ComparisonDetail, "cases" | "conversationHeads"> {
+	const experiment = records.experiments.get(n);
+	if (!experiment) return { cases };
+	const labelling = experimentLabellingOf(records, experiment);
+	const shown = new Set(cases.map((each) => each.case));
+	const waveOf = new Map(
+		(experiment.setup.waves?.conversations ?? []).flatMap((keys, at) =>
+			keys.map((key) => [key, at + 1] as const),
+		),
+	);
+	const conversationHeads = labelling.conversationHeads
+		.filter((head) => head.cases.some((name) => shown.has(name)))
+		.map((head) => {
+			const wave = waveOf.get(head.key);
+			return wave === undefined ? head : { ...head, wave };
+		});
+	return {
+		cases: cases.map((each) => {
+			const label = labelling.labelOf(each.case);
+			return label ? { ...each, label } : each;
+		}),
+		...(conversationHeads.length ? { conversationHeads } : {}),
+	};
+}
 
 const missing = (what: string) => new Response(what, { status: 404 });
 
@@ -202,9 +236,13 @@ export function comparisonDetailResponse(
 		comparison,
 		judges: judgesOf(records, record),
 		pairs,
-		cases: asRecorded(
-			caseSummariesOf(pairs, comparison.verdicts, record.setup.threads),
-			Experiment.casesAsRecorded(records, record.setup.experiment),
+		...labelled(
+			records,
+			record.setup.experiment,
+			asRecorded(
+				caseSummariesOf(pairs, comparison.verdicts, record.setup.threads),
+				Experiment.casesAsRecorded(records, record.setup.experiment),
+			),
 		),
 		conversations: comparison.threads,
 		couldHide: couldHideIn(comparison),
@@ -302,9 +340,13 @@ export function versionReplaysResponse(
 			pairs.find(({ b }) => b) ?? pairs[0],
 		),
 		pairs: rows,
-		cases: asRecorded(
-			caseSummariesOf(rows, []),
-			Experiment.casesAsRecorded(records, Number(n)),
+		...labelled(
+			records,
+			Number(n),
+			asRecorded(
+				caseSummariesOf(rows, []),
+				Experiment.casesAsRecorded(records, Number(n)),
+			),
 		),
 		conversations,
 	};
