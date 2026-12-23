@@ -11,7 +11,6 @@ import {
 } from "@graph-bench/contracts";
 import { experimentLabellingOf } from "../cases";
 import { Compare, pairRowsOf } from "../compare";
-import { gbenchLine } from "../lib/command-lines";
 import { answerOf } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, Records } from "../records";
@@ -67,6 +66,8 @@ export function notWonAnswer(
 	context: VerbContext<Records>,
 	experiment: ExperimentRecord,
 	version: string,
+	/** `gbench show <address>`, in the experiment's own numbering as `show` reads it. */
+	showLine: (address: string) => string,
 ): VerbAnswer | undefined {
 	const { records } = context;
 	const comparison = comparisonOf(
@@ -94,7 +95,7 @@ export function notWonAnswer(
 		context,
 		"show",
 		first ? notWon.map(notWonLineOf).join("\n") : wonEveryCaseWordsOf(version),
-		[gbenchLine("show", first ? `${version}/${first.case}` : version)],
+		[showLine(first ? `${version}/${first.case}` : version)],
 		EXIT.done,
 		{ notWon },
 	);
