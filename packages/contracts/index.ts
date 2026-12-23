@@ -280,7 +280,7 @@ export interface ServerStatusWords {
 	capture?: string;
 	/** An up server's graphs it no longer lists: `not served now: a, b (<url>)`. */
 	notServed?: string;
-	/** IS-3: a server not up, what it served when last seen: `last seen serving 5 graphs (2026-12-22 22:35)`. */
+	/** IS-3: a server not up, what it served when last seen: `last seen serving 5 graphs (22:35)`, an older day with its date (D4-8). */
 	lastSeen?: string;
 }
 

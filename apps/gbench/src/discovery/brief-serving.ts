@@ -3,7 +3,7 @@
 // server and are never a `next:`: those an up server no longer lists, or what a server down served when last seen (IS-3).
 import { APP_RUNS_URL } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
-import { localTimeText } from "../lib/local-time";
+import { localTimeOfDayText } from "../lib/local-time";
 import { plural } from "../lib/plural";
 import type { ServerView } from "./attached-servers";
 
@@ -47,14 +47,18 @@ function lastAnswerAtOf(server: ServerView): number | undefined {
 
 /**
  * IS-3: a server not up, its state saying it down, counts what it served when last seen and when, `last seen serving 5
- * graphs (2026-12-22 22:35)`, never calling them not served; nothing for a server up, or one that served none.
+ * graphs (22:35)` (an older day with its date), never calling them not served; nothing for a server up, or one that served none.
  */
-export function lastSeenLine(server: ServerView): string | undefined {
+export function lastSeenLine(
+	server: ServerView,
+	now = Date.now(),
+): string | undefined {
 	if (isServedNow(server)) return undefined;
 	const seen = server.graphs.filter((graph) => graph.state !== "gone").length;
 	if (!seen) return undefined;
 	const at = lastAnswerAtOf(server);
-	return `last seen serving ${plural(seen, "graph")}${at === undefined ? "" : ` (${localTimeText(new Date(at).toISOString())})`}`;
+	// D4-8: today's time alone, an older day's date with it
+	return `last seen serving ${plural(seen, "graph")}${at === undefined ? "" : ` (${localTimeOfDayText(new Date(at).toISOString(), now)})`}`;
 }
 
 /** The graph ids a `next:` may name: a served server's, not gone from it. */

@@ -7,3 +7,12 @@ export function localTimeText(iso: string): string {
 		? iso
 		: at.toLocaleString("sv-SE").slice(0, 16);
 }
+
+/** D4-8: `08:23` for a moment of today, as every other time of the day is said; `2026-12-22 02:20` for an older day. */
+export function localTimeOfDayText(iso: string, now = Date.now()): string {
+	const said = localTimeText(iso);
+	return said.slice(0, 10) ===
+		localTimeText(new Date(now).toISOString()).slice(0, 10)
+		? said.slice(11)
+		: said;
+}

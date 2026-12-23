@@ -112,3 +112,19 @@ test("V1-26: a graph the app's runs hold is said so, with how to attach it from 
 	).toBe("also serves agent (attached from http://localhost:2025)");
 	expect(heldByWords("app:")).toBe("held by your app's runs");
 });
+
+test("D4-8: last seen today says the time alone, as every other time of the day; an older day says its date", () => {
+	const today = new Date();
+	today.setHours(8, 23, 0, 0);
+	const seenToday = {
+		...stale,
+		reachability: { kind: "cant-reach", lastAnswerAt: today.getTime() },
+	} as ServerView;
+	expect(lastSeenLine(seenToday, today.getTime() + 60_000)).toBe(
+		"last seen serving 2 graphs (08:23)",
+	);
+	const dayBefore = today.getTime() + 24 * 60 * 60_000;
+	expect(lastSeenLine(seenToday, dayBefore)).toBe(
+		`last seen serving 2 graphs (${localTimeText(today.toISOString())})`,
+	);
+});
