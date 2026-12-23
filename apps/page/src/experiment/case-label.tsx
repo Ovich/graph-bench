@@ -119,7 +119,9 @@ export function ConversationHead({ head }: { head: ConversationHeading }) {
 			tip={{ title: head.label, rows }}
 		>
 			<b>{head.label}</b>
-			<span>{conversationHeadWordsOf(head)}</span>
+			<span className="xp-conversation-turns">
+				{conversationHeadWordsOf(head)}
+			</span>
 		</NoiseTip>
 	);
 }
