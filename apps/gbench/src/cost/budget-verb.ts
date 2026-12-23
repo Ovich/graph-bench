@@ -1,6 +1,7 @@
 // `gbench budget [<dollars> --ok '<their words>']` (node-replay#D17): the project's one spending cap, set in the
 // person's words, no period; alone, the cap with what is spent and left, split by where it went.
 import {
+	budgetLineWordsOf,
 	EXIT,
 	spendKeptWordsOf,
 	type VerbAnswer,
@@ -30,7 +31,8 @@ function shownAnswer(context: VerbContext<Records>): VerbAnswer {
 		return answerOf(
 			context,
 			"budget",
-			"no spending cap set: nothing paid is sent (an experiment's replays, a lab's changed sends, runs gbench starts) until the person sets one; free meanwhile: a lab's first 3 samples of its original context, and questions asked of a try (gbench resend --ask)",
+			// the page's corner says the same first words (sequential-testing#D16)
+			`${budgetLineWordsOf({ spent: 0 }).words}: nothing paid is sent (an experiment's replays, a lab's changed sends, runs gbench starts) until the person sets one; free meanwhile: a lab's first 3 samples of its original context, and questions asked of a try (gbench resend --ask)`,
 			[CAP_LINE],
 			EXIT.done,
 			{ cap: null },
@@ -43,7 +45,8 @@ function shownAnswer(context: VerbContext<Records>): VerbAnswer {
 		context,
 		"budget",
 		[
-			`cap ${moneyText(cap.dollars)} · spent ${moneyText(spent.total)} · left ${moneyText(left)} · ${spendKeptWordsOf(spending)}`,
+			// spent of the cap in the page corner's words (sequential-testing#D16), then what is left
+			`${budgetLineWordsOf({ spent: spent.total, cap: cap.dollars }).words} · left ${moneyText(left)} · ${spendKeptWordsOf(spending)}`,
 			`  experiments ${moneyText(spent.experiments)}${carried ? ` (${moneyText(carried)} carried from experiments an upgrade dropped)` : ""}${estimated ? ` (${moneyText(estimated)} estimated: calls answered without token counts)` : ""}${unanswered ? ` (${plural(unanswered, "call")} never answered, refused by the API or the run cut: not billed)` : ""} · labs ${moneyText(spent.labs)} · recordings ${moneyText(spent.recordings)}`,
 			`set ${localTimeText(cap.at)}: "${cap.ok}"${cap.since === cap.at ? "" : ` · counted since ${localTimeText(cap.since)}`}`,
 		].join("\n"),

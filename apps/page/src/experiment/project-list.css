@@ -12,24 +12,6 @@
 	color: var(--ink);
 	font: 600 var(--t3) var(--sans);
 }
-.pl-budget {
-	display: inline-flex;
-	gap: 8px;
-	align-items: center;
-	color: var(--mute);
-}
-.pl-bar {
-	width: 72px;
-	height: 4px;
-	border-radius: 2px;
-	background: var(--line2);
-	overflow: hidden;
-}
-.pl-bar i {
-	display: block;
-	height: 100%;
-	background: var(--mute);
-}
 .pl-aside {
 	display: flex;
 	gap: 14px;

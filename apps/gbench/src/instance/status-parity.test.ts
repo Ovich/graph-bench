@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
+	budgetLineWordsOf,
 	type CliStatus,
 	type ComparisonDetail,
 	columnDecimalsOf,
@@ -34,7 +35,8 @@ import { folderWith as folderWith2, NOW } from "../calls/capture-fixture-files";
 import { captureHookPaths } from "../capture";
 import { storeViewLines, storeViewOf } from "../compare";
 import { callCostText, costText } from "../cost";
-import { setCap } from "../cost/spending-cap";
+import { budgetVerb } from "../cost/budget-verb";
+import { countUnkept, setCap } from "../cost/spending-cap";
 import { Discovery } from "../discovery";
 import { doctor, doctorText } from "../doctor";
 import { labVerb } from "../lab";
@@ -1529,6 +1531,44 @@ test("final-walk parity: the budget's spend, kept after purges or counted from $
 	});
 	expect(pageState().spending?.countedFrom).toEqual(expect.any(String));
 	expect(await said()).toBe("counted from $0 since purge --all");
+});
+
+test("SQ13 P7 parity (sequential-testing#D16): the budget, no cap, under, near and over it, said by gbench budget in the words the page's corner draws from /api/state", async () => {
+	const context = contextAt(folderWith());
+	const pageWords = () => {
+		const { spending } = stateOf({
+			records: context.records,
+			discovery: Discovery.open(context.records, context),
+			instance: { port: 0, startedAt: "", version: "" },
+		});
+		// as the page's BudgetLine reads it: no cap set, nothing paid was sent
+		return budgetLineWordsOf({
+			spent: spending?.spent.total ?? 0,
+			cap: spending?.cap.dollars,
+		}).words;
+	};
+	const cliSays = async () =>
+		(
+			await budgetVerb(context, {
+				verb: "budget",
+				args: [],
+				flags: {},
+				folder: context.folder,
+			})
+		).text;
+	const said = async () => {
+		const words = pageWords();
+		expect(await cliSays()).toStartWith(words);
+		return words;
+	};
+	expect(await said()).toBe("no cap set");
+	setCap(context.records, 5, "five dollars", "2026-12-22T20:00:00.000Z");
+	countUnkept(context.records, "experiments", 0.38);
+	expect(await said()).toBe("$0.38 of $5.00");
+	countUnkept(context.records, "experiments", 3.72);
+	expect(await said()).toBe("$4.10 of $5.00 · near the cap");
+	countUnkept(context.records, "experiments", 1.1);
+	expect(await said()).toBe("$5.20 of $5.00 · over the cap");
 });
 
 test("V5-4 parity: a result on too few cases, said by show and on the page (/api/experiments) in the same words: can't tell and why", async () => {
