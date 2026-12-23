@@ -163,6 +163,7 @@ export type {
 	ExperimentRecord,
 	ExperimentSetup,
 	HeldSample,
+	RoundRecord,
 } from "./experiments-records";
 export type { GatheredCheckouts } from "./gather-checkouts";
 export { GatherPaused } from "./gather-checkouts";

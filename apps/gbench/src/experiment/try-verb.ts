@@ -6,6 +6,12 @@
 import { resolve } from "node:path";
 import {
 	EXIT,
+	fullPastOutOfReachWordsOf,
+	notReplayedWordsOf,
+	outOfReachBeforeWordsOf,
+	quickLookWordsOf,
+	stopHintOf,
+	stopWordsOf,
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
@@ -24,6 +30,13 @@ import { Versions } from "../versions";
 import { originalIn, triedText } from "./experiment-state";
 import { REPLAYS, Stopped } from "./replays";
 import { replaysText } from "./replays-text";
+import {
+	judgmentsAPairOf,
+	notReplayedOf,
+	type RoundEnd,
+	roundRun,
+	roundTallyOf,
+} from "./round-run";
 import { judgingAgentBeside } from "./scored";
 import { caseLines } from "./show-case";
 import { CONVERSATIONS_LEAST } from "./split";
@@ -80,10 +93,28 @@ export const tryVerbOf =
 			return refused(context, "try", "--until takes replays", [
 				gbenchLine("try", typed, "--until", "replays"),
 			]);
+		const isQuick = flags.quick === true;
+		const isFull = flags.full === true;
+		if (isQuick && isFull)
+			return refused(
+				context,
+				"try",
+				"--quick stops after the quick look, --full never stops early: one of the two",
+				[gbenchLine("try", typed, "--quick")],
+			);
+		if (isQuick && flags.until !== undefined)
+			return refused(
+				context,
+				"try",
+				"--quick judges the quick look, --until replays asks no judge: one of the two",
+				[gbenchLine("try", typed, "--quick")],
+			);
 		const lineOf = (version: string) =>
 			gbenchLine(
 				"try",
 				version,
+				...(isQuick ? ["--quick"] : []),
+				...(isFull ? ["--full"] : []),
 				...(only ? ["--only", only] : []),
 				...(flags.until ? ["--until", "replays"] : []),
 				...(replays ? ["--replays", String(replays)] : []),
@@ -103,6 +134,8 @@ export const tryVerbOf =
 					version,
 					lineOf,
 					isReplaysOnly: flags.until !== undefined,
+					isQuick,
+					isFull,
 					...(only ? { only } : {}),
 					...(replays ? { replays } : {}),
 				}),
@@ -148,6 +181,8 @@ interface TryAsked {
 	lineOf: (version: string) => string;
 	only?: string;
 	isReplaysOnly: boolean;
+	isQuick: boolean;
+	isFull: boolean;
 	replays?: number;
 }
 
@@ -181,7 +216,9 @@ async function tried(
 	// T116c: the judging agent's line, once, wherever this line judges
 	if (!only && !asked.isReplaysOnly) context.say?.(judgingAgentBeside());
 	const replays = Math.max(asked.replays ?? 0, running.setup.replays);
-	if (!only) tellTooFew(context, experiment, name, replays);
+	// a plain round says it as its stop before wave 0 (sequential-testing §2.5)
+	if (!only && (asked.isQuick || asked.isFull || asked.isReplaysOnly))
+		tellTooFew(context, experiment, name, replays);
 	return withBeside(
 		beside,
 		await measured(context, ways, asked, version, experiment),
@@ -200,50 +237,42 @@ async function measured(
 	const at = Versions.at(context);
 	const { only } = asked;
 	const { n, setup } = joinedNow;
-	const { tuning } = setup.cases;
 	const replays = Math.max(asked.replays ?? 0, setup.replays);
 	const { name } = version;
 	const line = asked.lineOf(name);
-	const done = await versionReplayed(context, ways, version, {
-		experiment: joinedNow,
-		againLine: line,
-		...(only ? { only, replays: asked.replays ?? 1 } : { replays }),
-	});
-	// asked of every version from here on, once they are there: more than the budget holds changes nothing
-	const held = records.experiments.get(n) as ExperimentRecord;
-	const experiment = only
-		? held
-		: { ...held, setup: { ...held.setup, replays } };
-	records.experiments.setup(n, experiment.setup);
-	const spent = `  ${replaysText(done)}${crashedText(done.crashed)}`;
-	if (only)
+	if (only) {
+		const done = await versionReplayed(context, ways, version, {
+			experiment: joinedNow,
+			againLine: line,
+			only,
+			replays: asked.replays ?? 1,
+		});
+		const experiment = records.experiments.get(n) as ExperimentRecord;
 		return answerOf(
 			context,
 			"try",
 			[
 				headOf(version),
-				spent,
+				`  ${replaysText(done)}${crashedText(done.crashed)}`,
 				...caseLines(records, experiment, name, only),
 			].join("\n"),
 			[gbenchLine("try", name)],
 			EXIT.done,
 			{ version: name },
 		);
-	if (asked.isReplaysOnly)
-		return answerOf(
-			context,
-			"try",
-			[
-				headOf(version),
-				spent,
-				`  no judge was asked: read them with gbench show ${name}/<case>; the cases: ${tuning.join(", ")}`,
-			].join("\n"),
-			[gbenchLine("try", name)],
-			EXIT.done,
-			{ version: name },
-		);
-	if (done.sent)
-		context.say?.(`${spent.trim()}; its outputs wait for the judging agent`);
+	}
+	const end = await roundRun(context, ways, version, joinedNow, {
+		isQuick: asked.isQuick,
+		isFull: asked.isFull,
+		isReplaysOnly: asked.isReplaysOnly,
+		replays,
+		againLine: line,
+	});
+	if (end.kind !== "complete") return roundAnswer(context, version, end);
+	const held = records.experiments.get(n) as ExperimentRecord;
+	// asked of every version from here on, once they are there: more than the budget holds changes nothing
+	const experiment = { ...held, setup: { ...held.setup, replays } };
+	records.experiments.setup(n, experiment.setup);
 	await versionJudged(context, ways, at, experiment, name, line);
 	const verdict = verdictOf(records, at, experiment, name) as VersionVerdict;
 	const next = nextOfVerdict(context, verdict);
@@ -256,6 +285,9 @@ async function measured(
 			"try",
 			[
 				...verdictLines(records, verdict),
+				...(end.outOfReachAfter === undefined
+					? []
+					: [`  ${fullPastOutOfReachWordsOf(end.outOfReachAfter)}`]),
 				...(next.how ? [`  ${next.how}`] : []),
 			].join("\n"),
 			[next.line],
@@ -264,4 +296,99 @@ async function measured(
 		),
 		...pageOf(context, judgedOn),
 	};
+}
+
+/** A round's answer where it gives no verdict: its replays alone, the quick look, its stop, or better out of reach at once. */
+function roundAnswer(
+	context: VerbContext<Records>,
+	version: VersionRecord,
+	end: Exclude<RoundEnd, { kind: "complete" }>,
+): VerbAnswer {
+	const { records } = context;
+	const { name } = version;
+	const head = headOf(version);
+	const answer = (lines: string[], next: string[], data: object) =>
+		answerOf(
+			context,
+			"try",
+			[head, ...lines.map((line) => `  ${line}`)].join("\n"),
+			next,
+			EXIT.done,
+			{ version: name, ...data },
+		);
+	const experiment = records.experiments.running() as ExperimentRecord;
+	const { criteria } = judgedNow(records, experiment);
+	if (end.kind === "replayed")
+		return answer(
+			[
+				`${replaysText(end.done)}${crashedText(end.done.crashed)}`,
+				`no judge was asked: read them with gbench show ${name}/<case>; the cases: ${experiment.setup.cases.tuning.join(", ")}`,
+			],
+			[gbenchLine("try", name)],
+			{},
+		);
+	if (end.kind === "out of reach")
+		return answer(
+			[outOfReachBeforeWordsOf(end)],
+			[stopHintOf({ why: "futility" }), gbenchLine("show", name)],
+			{ stopped: { afterWave: null, why: "futility" } },
+		);
+	const replays = experiment.setup.replays;
+	if (end.kind === "quick look") {
+		const { won, of } = roundTallyOf(records, end.comparison);
+		const left = notReplayedOf(end.plan, 0, replays, criteria);
+		return answer(
+			[
+				quickLookWordsOf({
+					version: name,
+					replays: end.plan.wave0.length,
+					judgments: end.plan.wave0.length * judgmentsAPairOf(criteria),
+					won,
+					of,
+				}).answer.replace(`${name} · `, ""),
+				...(left.conversations
+					? [
+							notReplayedWordsOf({
+								version: name,
+								...left,
+								after: "quick look",
+							}).answer,
+						]
+					: []),
+			],
+			[gbenchLine("try", name)],
+			{ quick: true },
+		);
+	}
+	const { stop, afterWave, plan } = end;
+	const deciding = experiment.setup.rounds?.[name]?.done.find(
+		({ wave }) => wave === afterWave,
+	);
+	const decided = deciding && records.comparisons.get(deciding.comparison);
+	const { won, of } = decided
+		? roundTallyOf(records, decided)
+		: { won: 0, of: 0 };
+	const left = notReplayedOf(plan, afterWave, replays, criteria);
+	return answer(
+		[
+			stopWordsOf({
+				...stop,
+				afterWave,
+				counted: of,
+				worked: plan.worked.length,
+				won,
+			}),
+			...(left.conversations
+				? [notReplayedWordsOf({ version: name, ...left, after: "stop" }).answer]
+				: []),
+		],
+		[stopHintOf(stop), gbenchLine("show", name)],
+		{
+			stopped: {
+				afterWave,
+				why: stop.why,
+				...(stop.why === "guard" ? { guard: stop.guard } : {}),
+			},
+		},
+	);
 }

@@ -154,12 +154,12 @@ const casesOf = (
 	records: Records,
 	{ setup }: { setup: ExperimentSetup },
 	set: CaseSet,
-	only?: string,
+	among?: readonly string[],
 ): CaseRecord[] =>
 	Cases.named(
 		records,
 		(set === "test" ? setup.cases.test : setup.cases.tuning) ?? [],
-	).filter(({ name }) => !only || name === only);
+	).filter(({ name }) => !among || among.includes(name));
 
 /** How many replays these versions lack of those asked, on the cases worked on. */
 export const lackingOf = (
@@ -187,6 +187,7 @@ export async function withReplays(
 		versions,
 		againLine,
 		only,
+		cases,
 		replays = experiment.setup.replays,
 		set = "tuning",
 		onFirstOfEach,
@@ -197,6 +198,8 @@ export async function withReplays(
 		againLine: string;
 		/** One case alone. */
 		only?: string;
+		/** These cases alone: a round's wave (sequential-testing §2.4). */
+		cases?: readonly string[];
 		replays?: number;
 		/** Which cases, and whether on replays no comparison has read. */
 		set?: CaseSet;
@@ -219,7 +222,7 @@ export async function withReplays(
 			records,
 			{
 				n: experiment.n,
-				cases: casesOf(records, experiment, set, only),
+				cases: casesOf(records, experiment, set, only ? [only] : cases),
 				versions,
 				replays,
 				...(through ? { through } : {}),

@@ -1,6 +1,6 @@
 // A version scored: the comparisons its verdict rests on drawn, then their judges waited for. It ends without them when
 // nobody takes the files, or no answer comes any more; the same line goes on from there.
-import { EXIT } from "@graph-bench/contracts";
+import { type ComparisonWave, EXIT } from "@graph-bench/contracts";
 import { type CaseSet, Compare, type JudgedExperiment } from "../compare";
 import { benchHomeOf, isOwnHome } from "../lib/bench-home";
 import { invokedCommand } from "../lib/command-lines";
@@ -52,6 +52,8 @@ export interface Compared {
 	a: string;
 	b: string;
 	set?: CaseSet;
+	/** The round's wave it is drawn after (sequential-testing §2.6); none for whole versions. */
+	wave?: ComparisonWave;
 }
 
 /**

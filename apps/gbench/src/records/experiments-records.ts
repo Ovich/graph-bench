@@ -39,7 +39,7 @@ export interface ExperimentSetup {
 }
 
 /** A version's round in waves as recorded: its quick look, each wave judged, each try, and its stop (seqtest §2.9). */
-interface RoundRecord {
+export interface RoundRecord {
 	/** The cases of wave 0, each worked conversation's first. */
 	wave0: string[];
 	/** Each wave judged: the comparison drawn after it, when, and in which round. */

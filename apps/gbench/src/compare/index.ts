@@ -35,6 +35,7 @@ import {
 } from "./judge-files";
 import { filesToJudge, handOut, isGivenUp, waitingFiles } from "./judging";
 import { givesOn, readSizeText } from "./question-tries";
+import { roundStopOf } from "./round-stop";
 import { readerError, readerFileOf, samplesRead } from "./sample-reading";
 import {
 	CONVERSATIONS_SPLIT,
@@ -71,6 +72,7 @@ export {
 } from "./futility";
 export type { HandedOut } from "./judging";
 export { ordersOf, pairAnswersOf, pairRowsOf } from "./pair-answers";
+export type { WorkedConversation } from "./round-stop";
 export { caseStoreView, storeViewLines, storeViewOf } from "./store-view";
 
 /** A sample's texts as the comparison's judges read them, kept at its draw. */
@@ -86,6 +88,8 @@ export const readTextsOf = (
 const WATCHED_COMPARISONS = 20;
 
 export const Compare = {
+	/** Whether a version's round stops after the wave a comparison of it was drawn on (sequential-testing §2.5). */
+	roundStop: roundStopOf,
 	/** Two versions compared on the samples there are now: the comparison that stands, or one drawn. */
 	drawn: (
 		context: { records: Records },
