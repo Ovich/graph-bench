@@ -8,6 +8,7 @@ import {
 	type ComparisonState,
 	type ExperimentState,
 	type PairDetail,
+	type PairRow,
 	type RubricCriterion,
 	type SampleCallView,
 	type SampleRun,
@@ -25,7 +26,12 @@ import {
 	readTextsOf,
 } from "../compare";
 import { Experiment } from "../experiment";
-import type { Records, SampleCallRecord, SampleRecord } from "../records";
+import type {
+	ComparisonRecord,
+	Records,
+	SampleCallRecord,
+	SampleRecord,
+} from "../records";
 import { Versions } from "../versions";
 
 /** A comparison's cases in the order they were recorded, not the draw's, which goes by name. */
@@ -46,7 +52,7 @@ function labelled(
 	records: Records,
 	n: number,
 	cases: CaseSummary[],
-): Pick<ComparisonDetail, "cases" | "conversationHeads"> {
+): Pick<ComparisonDetail, "cases" | "conversationHeads" | "heldBack"> {
 	const experiment = records.experiments.get(n);
 	if (!experiment) return { cases };
 	const labelling = experimentLabellingOf(records, experiment);
@@ -62,16 +68,64 @@ function labelled(
 			const wave = waveOf.get(head.key);
 			return wave === undefined ? head : { ...head, wave };
 		});
+	// the conversations held back for finish, each with its cases: what the Held back band lists (§4.1 item 8)
+	const test = new Set(experiment.setup.cases.test ?? []);
+	const heldBack = labelling.conversationHeads
+		.filter((head) => head.cases.every((name) => test.has(name)))
+		.map(({ key, label, cases: names }) => ({
+			key,
+			label,
+			cases: names.map((name) => ({
+				case: name,
+				label: labelling.labelOf(name) ?? name,
+			})),
+		}));
 	return {
 		cases: cases.map((each) => {
 			const label = labelling.labelOf(each.case);
 			return label ? { ...each, label } : each;
 		}),
 		...(conversationHeads.length ? { conversationHeads } : {}),
+		...(heldBack.length ? { heldBack } : {}),
 	};
 }
 
 const missing = (what: string) => new Response(what, { status: 404 });
+
+/** A pair's place in its version's round: `p12` → 12. */
+const placeOfPair = ({ id }: { id: string }) => Number(id.slice(1)) || 0;
+
+/**
+ * A wave's comparison holds every pair of the version's round, at its place there (sequential-testing#D27): those it drew
+ * with their answers, the others as the version's replays have them, still to come; so nothing moves from wave to wave.
+ */
+function wholeRoundRows(
+	records: Records,
+	setup: ComparisonRecord["setup"],
+	drawn: PairRow[],
+): PairRow[] {
+	if (!setup.wave || setup.selfCheck) return drawn;
+	const replays = Experiment.replaysOf(records, setup.experiment, setup.b);
+	const held = new Set(drawn.map(({ id }) => id));
+	const readings = setup.criteria.map(({ name, grader }) => ({
+		reading: name,
+		grader,
+		pending: true as const,
+	}));
+	const toCome = (replays?.pairs ?? [])
+		.filter(({ id }) => !held.has(id))
+		.map(
+			(each): PairRow => ({
+				id: each.id,
+				case: each.case,
+				...(each.a && each.b ? {} : { toReplay: true as const }),
+				readings,
+			}),
+		);
+	return [...drawn, ...toCome].sort(
+		(one, other) => placeOfPair(one) - placeOfPair(other),
+	);
+}
 
 const numberOf = (text: unknown): number | undefined => {
 	const value = typeof text === "number" ? text : undefined;
@@ -227,7 +281,11 @@ export function comparisonDetailResponse(
 	const experiment = Experiment.numbered(records, record.setup.experiment);
 	if (!experiment)
 		return missing(`no experiment ${record.setup.experiment} for compare:${n}`);
-	const pairs = pairRowsOf(records, record);
+	const pairs = wholeRoundRows(
+		records,
+		record.setup,
+		pairRowsOf(records, record),
+	);
 	const firstAsked = comparison.verdicts
 		.map(({ reading }) => reading)
 		.filter(Experiment.isFirstAsked);
@@ -296,6 +354,14 @@ export function pairDetailResponse(
 ): Response {
 	const record = records.comparisons.get(Number(n));
 	const pair = record?.setup.pairs.find((each) => each.id === pairId);
+	if (record?.setup.wave && !pair)
+		// a pair of the round its wave has not drawn yet: as the version's replays have it
+		return replayPairResponse(
+			records,
+			String(record.setup.experiment),
+			record.setup.b,
+			pairId,
+		);
 	const judgements =
 		record && pairId ? pairAnswersOf(records, record, pairId) : undefined;
 	if (!record || !pair || !judgements)

@@ -15,7 +15,7 @@ import type {
 } from "../records";
 import { shuffled, sideByLot } from "./by-lot";
 import { type CheckMark, marksOf } from "./checks";
-import { drawnPairs } from "./drawn-pairs";
+import { drawnPairs, type RoundPairPlaces } from "./drawn-pairs";
 import {
 	handedOutAsOf,
 	handedOutIn,
@@ -67,6 +67,8 @@ export interface DrawAsked {
 	barOf: (handedOut: ReadonlySet<string>) => ReturnType<typeof verdictBarOf>;
 	/** The round's wave it is drawn after (sequential-testing §2.6); none for whole versions. */
 	wave?: ComparisonSetup["wave"];
+	/** A wave's: its pairs named by their place in the version's whole round (sequential-testing#D27). */
+	places?: RoundPairPlaces;
 	/** What each case counts as. */
 	threads: Record<string, string>;
 	/** Each version's cases with no sample, or fewer than asked for. */
@@ -635,7 +637,12 @@ const DRAW_BY_GRADER = {
 /** The comparison of `asked.a` and `asked.b` on their samples, drawn whole. */
 export function drawComparison(asked: DrawAsked): Drawn {
 	const isSelfCheck = asked.a === asked.b;
-	const pairs = drawnPairs(asked.samples.a, asked.samples.b, isSelfCheck);
+	const pairs = drawnPairs(
+		asked.samples.a,
+		asked.samples.b,
+		isSelfCheck,
+		asked.places,
+	);
 	const byId = new Map(
 		[...asked.samples.a, ...asked.samples.b].map((each) => [each.id, each]),
 	);
