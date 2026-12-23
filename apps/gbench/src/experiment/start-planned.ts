@@ -6,7 +6,7 @@ import type { ExperimentRecord, Records } from "../records";
 import { Versions } from "../versions";
 import { experimentAddress, experimentOfFile } from "./experiment-state";
 import { Overview } from "./overview";
-import { planOf } from "./plan";
+import { type Planned, planOf } from "./plan";
 
 /** What an experiment of this file holds already, when nothing it is made of changed. */
 function heldBy(
@@ -34,7 +34,12 @@ export function plannedOf(
 ) {
 	const first = planOf(records, folder, path, undefined, only);
 	const held = "plan" in first && heldBy(records, path, first.plan.read);
-	if (!held) return { planned: first, held: undefined, finished: undefined };
+	if (!held)
+		return {
+			planned: withOriginalMovedSaid(records, path, first),
+			held: undefined,
+			finished: undefined,
+		};
 	const finished = finishedText(records, held);
 	// T141: its pin went with it; measured from elsewhere now, it is another experiment (SH3-11), said
 	if (
@@ -51,6 +56,35 @@ export function plannedOf(
 		planned: planOf(records, folder, path, held.setup),
 		held,
 		finished,
+	};
+}
+
+/**
+ * X-1: the file's original moved off the commit its experiment, still open, is measured from: another experiment, said
+ * beside the original's line, the open one ending untouched, its verdicts judged against its own original.
+ */
+function withOriginalMovedSaid(
+	records: Records,
+	path: string,
+	planned: Planned,
+): Planned {
+	if (!("plan" in planned)) return planned;
+	const open = experimentOfFile(records, path);
+	const { plan } = planned;
+	if (
+		!open ||
+		open.state === "ended" ||
+		Versions.isSameCommit(open.setup.original, plan.original)
+	)
+		return planned;
+	const newest = records.experiments.list()[0]?.n ?? open.n;
+	const said = `your file's original (${plan.original}) differs from ${experimentAddress(open.n)}'s (${open.setup.original.slice(0, 7)}): this starts ${experimentAddress(newest + 1)}; ${experimentAddress(open.n)} ends`;
+	const [originalLine, ...rest] = plan.told;
+	return {
+		plan: {
+			...plan,
+			told: [...(originalLine ? [originalLine] : []), said, ...rest],
+		},
 	};
 }
 
