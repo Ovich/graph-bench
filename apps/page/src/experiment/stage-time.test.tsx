@@ -18,6 +18,7 @@ const LEFT = {
 
 const times: StageTimes[] = [
 	{
+		kind: "original-replays",
 		at: 1,
 		name: "original replays",
 		done: 57,
@@ -26,6 +27,7 @@ const times: StageTimes[] = [
 		endedAt: iso(33),
 	},
 	{
+		kind: "version-replays",
 		at: 2,
 		name: "v3 replays",
 		done: 38,
@@ -35,6 +37,7 @@ const times: StageTimes[] = [
 	},
 ];
 const running: ExperimentStage = {
+	kind: "version-replays",
 	at: 2,
 	words: "replaying v3 · 38 of 57 replays, about 15 min left",
 	done: 38,
@@ -96,6 +99,7 @@ test("T149: the finished track stays, every box done with its time, and the line
 	const all: StageTimes[] = [
 		{ ...(times[0] as StageTimes) },
 		{
+			kind: "version-replays",
 			at: 2,
 			name: "v3 replays",
 			done: 57,
@@ -105,6 +109,7 @@ test("T149: the finished track stays, every box done with its time, and the line
 		},
 	];
 	const finished: ExperimentStage = {
+		kind: "version-replays",
 		at: 2,
 		words: "v3 replayed",
 		done: 57,
@@ -126,7 +131,15 @@ test("T149: a stage its records never timed says no time, never a guess", () => 
 		<StageSteps
 			stage={{
 				...running,
-				times: [{ at: 1, name: "original replays", done: 57, of: 57 }],
+				times: [
+					{
+						kind: "original-replays",
+						at: 1,
+						name: "original replays",
+						done: 57,
+						of: 57,
+					},
+				],
 			}}
 			version="v3"
 		/>,

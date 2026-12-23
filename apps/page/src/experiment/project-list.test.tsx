@@ -61,6 +61,7 @@ test("one under way says what it does while nothing is better yet, and on what b
 	const doing = { doing: "replaying", done: 24, of: 36, on: "the day first" };
 	// T50: where it stands, in the instance's words, the same the CLI prints
 	const stage = {
+		kind: "version-replays",
 		at: 2,
 		done: 24,
 		of: 36,
@@ -138,6 +139,7 @@ test("SH3-2: a running experiment's stage line in the list goes whole over two l
 test("V5-9: one whose start gave up on its judge files still says them waiting, as bare gbench and its page say it", () => {
 	const { best: _, ...underway } = experiment;
 	const stage = {
+		kind: "original-replays",
 		at: 1,
 		words: "original replayed",
 		waiting: "2 judge files waiting: gbench judge",

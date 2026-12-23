@@ -1,19 +1,30 @@
 // Where a version stands in its round, from its records: its replays, then its judges, then the same on what confirms it;
 // each count with its times and the stages it went through (T149). The overview words and times them.
-import type { OverviewVersion, VersionProgress } from "@graph-bench/contracts";
-import { Compare } from "../compare";
+import type {
+	OverviewVersion,
+	StageKind,
+	VersionProgress,
+} from "@graph-bench/contracts";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
-import { heldReplays } from "./held-replays";
 import { RATE_LIMIT_WAITING } from "./rate-limit-room";
-import { judgingTimedOf, replaysTimedOf, type StageTimed } from "./stage-times";
+import {
+	judgmentsCountOf,
+	type Round,
+	type RoundCount,
+	roundOf,
+} from "./round";
+import type { StageTimed } from "./stage-times";
 import { Work } from "./work";
+
+/** The stages a version goes through on the track. */
+export type TrackKind = Exclude<StageKind, "dry-run" | "ended">;
 
 /**
  * How far a version is, in a stage: its replays, then its judges, then the same on what confirms it; with its times, and
  * the stages it went through to get there (T149).
  */
 export type Standing = VersionProgress & {
-	at: 1 | 2 | 3 | 4;
+	kind: TrackKind;
 	timed: StageTimed;
 	track: Standing[];
 };
@@ -21,66 +32,29 @@ export type Standing = VersionProgress & {
 export const isLeft = ({ done, of }: Pick<VersionProgress, "done" | "of">) =>
 	done < of;
 
+/** A count of the round, as it stands at a stage. */
+export const standingAt = (
+	{ done, of, timed }: RoundCount,
+	kind: TrackKind,
+	doing: VersionProgress["doing"],
+): Standing => ({ kind, doing, done, of, timed, track: [] });
+
 /** The judgments of comparisons drawn after `before` (the line's own), or still left: one count. */
-export function judgingIn(
+export const judgingIn = (
 	records: Records,
 	comparisons: readonly ComparisonRecord[],
 	before: number,
-): Standing {
-	const counted = comparisons
-		.map((comparison) => {
-			const files = Compare.stateOf(records, comparison.n)?.files ?? [];
-			return {
-				done: files.reduce((sum, file) => sum + file.answered, 0),
-				of: files.reduce((sum, file) => sum + file.items, 0),
-				isNew: comparison.n > before,
-				comparison,
-			};
-		})
-		.filter((each) => each.isNew || isLeft(each));
-	return {
-		at: 3,
-		doing: "judging",
-		done: counted.reduce((sum, { done }) => sum + done, 0),
-		of: counted.reduce((sum, { of }) => sum + of, 0),
-		timed: judgingTimedOf(
-			records,
-			counted.map(({ comparison }) => comparison),
-		),
-		track: [],
-	};
-}
-
-/** A version's replays on a set of cases: how many are in of those asked, and when. */
-export function replaysStandingOf(
-	records: Records,
-	experiment: ExperimentRecord,
-	version: string,
-	set: readonly string[],
-	at: Standing["at"],
-	{
-		isFresh = false,
-		doing = "replaying",
-	}: { isFresh?: boolean; doing?: VersionProgress["doing"] } = {},
-): Standing {
-	const names = new Set(set);
-	const held = heldReplays(records, experiment, isFresh).filter(
-		(each) => each.version === version && names.has(each.caseName),
+): Standing =>
+	standingAt(
+		judgmentsCountOf(records, { comparisons, drawnBefore: before }),
+		"judging",
+		"judging",
 	);
-	return {
-		at,
-		doing,
-		done: held.length,
-		of: names.size * experiment.setup.replays,
-		timed: replaysTimedOf(records, experiment, held),
-		track: [],
-	};
-}
 
 /**
  * Where a version stands: how far the line under way is on it, else what its records hold (`isNamed` undefined: no line
- * under way; false: one under way on another, W-16: it stands as when none runs). Its replays, then its judges, then the
- * same on what confirms it.
+ * under way; false: one under way on another, W-16: it stands as when none runs). A fold over its round: its replays, then
+ * its judges, then the same on what confirms it.
  */
 export function standingOf(
 	records: Records,
@@ -91,32 +65,32 @@ export function standingOf(
 	}: Pick<OverviewVersion, "name" | "original">,
 	its: readonly ComparisonRecord[],
 	isNamed: boolean | undefined,
-): Standing | undefined {
-	const { cases } = experiment.setup;
+): Standing {
+	const round = roundOf(records, experiment, version, {
+		comparisons: its,
+		drawnBefore: its.length && isNamed ? Work.before(records) : 0,
+	});
 	const isWaiting = Work.doing(records).includes(RATE_LIMIT_WAITING);
-	const replaysIn = (
-		set: readonly string[],
-		at: Standing["at"],
-		isFresh = false,
-	): Standing =>
-		replaysStandingOf(records, experiment, version, set, at, {
-			isFresh,
-			doing: isWaiting && isNamed ? "waiting on the rate limit" : "replaying",
-		});
-	const worked = replaysIn(cases.tuning, isOriginal ? 1 : 2);
+	const replaying =
+		isWaiting && isNamed ? "waiting on the rate limit" : "replaying";
+	// one wave today: the whole set worked on
+	const [wave] = round.waves as [Round["waves"][number]];
+	const worked = standingAt(
+		wave.replays,
+		isOriginal ? "original-replays" : "version-replays",
+		replaying,
+	);
 	// all in, they stand until its judges are asked
-	if (isLeft(worked) || !its.length) return worked;
+	if (isLeft(worked) || !wave.judgments || !round.confirming) return worked;
 	// those it is judged in are drawn together, against the original and the version it was made from: one count
 	const judging = {
-		...judgingIn(records, its, isNamed ? Work.before(records) : 0),
+		...standingAt(wave.judgments, "judging", "judging"),
 		track: [worked],
 	};
 	if (isLeft(judging)) return judging;
 	// what confirms it is replayed by `finish` alone: no other line has any of these in
 	const confirming = {
-		...(cases.test
-			? replaysIn(cases.test, 4)
-			: replaysIn(cases.tuning, 4, true)),
+		...standingAt(round.confirming, "held-back-check", replaying),
 		track: [worked, judging],
 	};
 	if (confirming.done && isLeft(confirming)) return confirming;

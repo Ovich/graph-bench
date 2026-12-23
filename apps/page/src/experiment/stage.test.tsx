@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { HaltWords, StageLine, StageSteps, StageTrack } from "./stage";
 
 const judged: ExperimentStage = {
+	kind: "judging",
 	at: 3,
 	words: "v1 judged",
 	done: 72,
@@ -36,6 +37,7 @@ test("T123 (V2-20): judging with every judgment in reads done, and says no last 
 
 test("V2-29: judge files waiting are said on the track, the brief's words, never a stalled 'last progress'", () => {
 	const waiting: ExperimentStage = {
+		kind: "judging",
 		at: 3,
 		words: "judging v1 · 0 of 48 judgments",
 		done: 0,
@@ -53,6 +55,7 @@ test("V2-29: judge files waiting are said on the track, the brief's words, never
 
 test("T144: judging under way holds room for its rate and time left from its first answer, so nothing moves when they come", () => {
 	const judging: ExperimentStage = {
+		kind: "judging",
 		at: 3,
 		words: "judging v1 · 4 of 48 judgments",
 		done: 4,
@@ -75,7 +78,14 @@ test("T144: judging under way holds room for its rate and time left from its fir
 	// replays and a halt hold none
 	expect(
 		renderToStaticMarkup(
-			<StageTrack stage={{ ...judging, at: 2, words: "replaying v1" }} />,
+			<StageTrack
+				stage={{
+					...judging,
+					kind: "version-replays",
+					at: 2,
+					words: "replaying v1",
+				}}
+			/>,
 		),
 	).not.toContain("data-room");
 });

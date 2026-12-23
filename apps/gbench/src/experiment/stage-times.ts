@@ -1,7 +1,7 @@
 // When each stage of the track started and ended, and how long the one under way has left, from the times its records hold
 // (T149, T150): a replay's sample its time in and how long it took, a judge's answer when it was read in, judge files when
 // they were drawn. A time the records lack (older ones) is left out, never guessed.
-import type { StageTimes } from "@graph-bench/contracts";
+import { type StageTimes, stageAtOf } from "@graph-bench/contracts";
 import { answersNameOf } from "../compare/judge-files";
 import { localTimeText } from "../lib/local-time";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
@@ -58,16 +58,6 @@ export function judgingTimedOf(
 	};
 }
 
-/** The names the track's boxes carry. */
-export const stageNameOf = (at: StageTimes["at"], version: string): string =>
-	at === 1
-		? "original replays"
-		: at === 2
-			? `${version} replays`
-			: at === 3
-				? "judging"
-				: "held-back check";
-
 const iso = (ms: number) => new Date(ms).toISOString();
 
 /**
@@ -76,17 +66,20 @@ const iso = (ms: number) => new Date(ms).toISOString();
  */
 export function stageTimesOf(
 	{
-		at,
+		kind,
 		name,
 		done,
 		of,
 		timed,
-	}: Pick<StageTimes, "at" | "name" | "done" | "of"> & { timed: StageTimed },
+	}: Pick<StageTimes, "name" | "done" | "of"> & {
+		kind: StageTimes["kind"];
+		timed: StageTimed;
+	},
 	isUnderway: boolean,
 ): { times: StageTimes; paceWords: string; perMinute?: number } {
 	const isAllIn = of > 0 && done >= of;
 	const lastAt = timed.doneAt.at(-1);
-	const unit = at === 3 ? "judgment" : "replay";
+	const unit = kind === "judging" ? "judgment" : "replay";
 	const left =
 		isUnderway && !isAllIn
 			? timeLeftOf({
@@ -98,7 +91,8 @@ export function stageTimesOf(
 			: undefined;
 	return {
 		times: {
-			at,
+			kind,
+			at: stageAtOf(kind) as StageTimes["at"],
 			name,
 			done,
 			of,

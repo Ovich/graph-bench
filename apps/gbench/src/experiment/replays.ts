@@ -12,13 +12,14 @@ import type { CaseRecord, HeldSample, Records, SampleRecord } from "../records";
 import { Replay, ReplayEnded, type ReplayTarget } from "../replay";
 import { Versions, type VersionsAt } from "../versions";
 import { experimentAddress, ownPrefix } from "./experiment-state";
+import { lineHeld, lineReplaysInOf } from "./held-replays";
 import {
 	atOnceFirst,
 	RATE_LIMIT_WAITING,
 	RateLimitRoom,
 	type RateLimitWaits,
 } from "./rate-limit-room";
-import { progressText, type ReplaysDone, replaysInOf } from "./replays-text";
+import { progressText, type ReplaysDone, toGoOf } from "./replays-text";
 import { linePaceWordsOf } from "./stage-times";
 
 /** Replays in flight at most unless gbench.json's `replay."at once"` says; the room starts under it and rises to it while
@@ -154,12 +155,8 @@ export function replaysMissing(
 	>,
 ): ToReplay[] {
 	const held = records.experiments.held(n);
-	const fresh = new Set(records.experiments.get(n)?.setup.fresh);
-	const read = isFresh ? records.comparisons.readSamples(n) : new Set();
 	const heldIds = new Set(held.map((each) => each.sampleId));
-	const headOf = new Map(
-		records.samples.headsNamed([...heldIds]).map((each) => [each.id, each]),
-	);
+	const counted = lineHeld(records, { n, through, isFresh });
 	return cases.flatMap((found) =>
 		versions.flatMap((version) => {
 			const record = records.versions.get(version);
@@ -167,14 +164,9 @@ export function replaysMissing(
 				(each: HeldSample) =>
 					each.caseName === found.name && each.version === version,
 			);
-			const counted = its.filter(({ sampleId }) => {
-				const head = headOf.get(sampleId);
-				return (
-					fresh.has(sampleId) === isFresh &&
-					!read.has(sampleId) &&
-					head?.through === through
-				);
-			});
+			const countedIn = counted.filter(
+				(each) => each.caseName === found.name && each.version === version,
+			);
 			const reusable =
 				record && !isFresh
 					? records.samples
@@ -190,7 +182,7 @@ export function replaysMissing(
 					: [];
 			const last = Math.max(0, ...its.map((each) => each.k));
 			return Array.from(
-				{ length: Math.max(0, replays - counted.length) },
+				{ length: Math.max(0, replays - countedIn.length) },
 				(_, at): ToReplay => ({
 					found,
 					version,
@@ -266,6 +258,7 @@ export async function replayed(
 	if (stoppedBefore) throw stoppedBefore;
 	refuseOverCap(records, toSend, sender);
 	const names = [...new Set(toSend.map((each) => each.version))];
+	const lacking = [...new Set(missing.map(({ version }) => version))];
 	say(`${names.join(", ")}: starting its server`);
 	const targets = new Map<string, ReplayTarget>();
 	const keyOf = ({ found, version }: ToReplay) => `${found.name}\n${version}`;
@@ -368,11 +361,11 @@ export async function replayed(
 			}
 			const each = queue.shift() as ToReplay;
 			const id = `${experimentAddress(asked.n)}/${each.found.name}/${each.version}/${each.k}`;
+			// how far the line is: the round's count of what it asked, one source with the stage's
+			const isIn = lineReplaysInOf(records, asked, lacking);
+			const toGo = toGoOf(isIn, done.lost.length);
 			say(
-				`${names.join(", ")}: ${progressText(
-					done,
-					linePaceWordsOf(records, asked.n, names, replaysInOf(done).toGo),
-				)}${atOnceNow()}`,
+				`${names.join(", ")}: ${progressText(isIn, linePaceWordsOf(records, asked.n, names, toGo))}${atOnceNow()}`,
 			);
 			room.sent();
 			inFlightNow(room.inFlight);

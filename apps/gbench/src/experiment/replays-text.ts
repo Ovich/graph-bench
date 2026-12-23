@@ -1,11 +1,13 @@
 // What a line says of its replays: how far they are, and what they cost, every one asked and not sent named.
+import type { StageCount } from "@graph-bench/contracts";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 
+/** What a line's replays cost and what came of them; how far they are in is the round's count (`replaysInOf`), never this. */
 export interface ReplaysDone {
 	cost: number;
+	/** The cost line's own accounting: those this line sent, of those it asked, in from an earlier line, reused. */
 	sent: number;
-	/** The replays asked of the versions this line sent to, as a dry run counts them, and those an earlier line kept. */
 	of: number;
 	before: number;
 	reused: number;
@@ -17,15 +19,16 @@ export interface ReplaysDone {
 	unanswered: number;
 }
 
-/** Those in, and those still to come: lost ones come no more. */
-export const replaysInOf = (done: ReplaysDone) => {
-	const isIn = done.before + done.reused + done.sent;
-	return { isIn, toGo: done.of - isIn - done.lost.length };
-};
+/** Those still to come of a count: lost ones come no more. */
+export const toGoOf = ({ done, of }: StageCount, lost: number) =>
+	of - done - lost;
 
-/** `12 of 24 replays in, about 4 min left`: the time left as the one source tells it (T150), from the records' times. */
-export function progressText(done: ReplaysDone, paceWords: string): string {
-	return `${replaysInOf(done).isIn} of ${plural(done.of, "replay")} in${paceWords}`;
+/** `12 of 24 replays in, about 4 min left`: the round's count, the time left as the one source tells it (T150). */
+export function progressText(
+	{ done, of }: StageCount,
+	paceWords: string,
+): string {
+	return `${done} of ${plural(of, "replay")} in${paceWords}`;
 }
 
 /** `$0.15 for 19 of 24 replays: 5 reused from other experiments`: every replay asked and not sent is named (T47). */
