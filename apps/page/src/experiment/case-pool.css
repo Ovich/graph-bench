@@ -1,10 +1,6 @@
-/* The cases kept (prototype setup-progress): one grid, a row a served graph. */
+/* The cases kept (prototype setup-progress): one grid, a row a served graph, what is known of its cases under it once pressed. */
 .xp-overview {
 	padding: 18px 20px 60px;
-}
-/* both lists under one width, the experiments' as on their own page */
-.xp-overview > section {
-	max-width: 1100px;
 }
 .xp-overview > section + section {
 	margin-top: 34px;
@@ -12,7 +8,8 @@
 .xp-overview .xp-empty {
 	padding: 14px 10px 4px;
 }
-.xp-section {
+/* the element named too: the bundler writes `.xp :is(h2)` as heavy as two classes */
+.xp h2.xp-section {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 12px;
@@ -42,52 +39,84 @@
 	color: var(--ink);
 	white-space: nowrap;
 }
-/* the count, never cut, aligned under its head; a case kept simply makes it grow (0.3.0, two motions only) */
-.pool-kept b {
+.pool-kept {
 	font-weight: 600;
 }
-.pool-kept b.pool-faint {
+.pool-kept.pool-faint {
 	font-weight: 400;
 }
-.pool-tags {
-	display: grid;
-	gap: 2px;
+.pool-stale {
+	color: var(--wait);
 }
-.pool-key {
+/* what a press unfolds has the page's own mark (.xp-fold), its room kept on a line with nothing under it */
+.pool-name {
 	display: flex;
-	gap: 10px;
-	color: var(--faint);
-	font: var(--t2) var(--mono);
+	gap: 8px;
 }
-.pool-key > span:first-child {
-	min-width: 42px;
+.pool-name.nested {
+	padding-left: 18px;
+}
+.pool-name code {
+	min-width: 0;
+	line-height: inherit;
+	overflow-wrap: anywhere;
+}
+.pool-name::before {
+	content: "";
+	flex: none;
+	width: 7px;
+	color: var(--faint);
+	transition: transform 0.12s;
+}
+.pool-name.opens::before {
+	content: "›";
+}
+[aria-expanded="true"] > * > .pool-name::before {
+	transform: rotate(90deg);
+}
+[data-component="CasePoolGrid"] .dg-row[aria-expanded="true"] {
+	background: var(--sel);
+	box-shadow: inset 2px 0 0 var(--acc);
+}
+.pool-detail {
+	padding-left: 15px;
+}
+.pool-detail dl {
+	display: grid;
+	grid-template-columns: fit-content(min(200px, 35%)) minmax(0, 1fr);
+	gap: 2px 16px;
+	margin: 0;
+}
+.pool-detail dt {
+	color: var(--faint);
+	overflow-wrap: anywhere;
+}
+.pool-detail dd {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 16px;
+	min-width: 0;
+	margin: 0;
 }
 .pool-value {
-	color: var(--mute);
+	min-width: 0;
+	overflow-wrap: anywhere;
 }
 .pool-value b {
-	margin-left: 4px;
 	color: var(--ink);
-	font: 500 var(--t2) var(--sans);
+	font-weight: 500;
 }
 .pool-value.zero,
 .pool-value.zero b {
 	color: var(--faint);
 }
-.pool-value + .pool-value::before {
-	content: "·";
-	margin: 0 7px;
-	color: var(--faint);
+@media (prefers-reduced-motion: reduce) {
+	.pool-name::before {
+		transition: none;
+	}
 }
-.xp button.pool-more {
-	justify-self: start;
-	padding: 0;
-	color: var(--acc);
-	font-size: var(--t2);
-}
-/* a phone's width: each graph a card over its own lines (its name and count; where they came from; its tags; how many
-   stale and when), every word in the list's width, nothing sideways; the band of names goes, each number saying what it
-   counts (D1-10) */
+/* a phone's width: a graph's name and count, under them when last and how many stale, every word in the list's width,
+   nothing sideways; the band of names goes, each number saying what it counts (D1-10) */
 @media (max-width: 640px) {
 	[data-component="CasePoolGrid"] {
 		display: block;
@@ -99,16 +128,12 @@
 		grid-template-columns: minmax(0, 1fr) auto;
 		grid-template-areas:
 			"graph kept"
-			"from from"
-			"tags tags"
 			"stale last";
-		row-gap: 2px;
-		padding-block: 8px;
+		padding-block: 6px;
 	}
 	[data-component="CasePoolGrid"] .dg-row > :nth-child(1) {
 		grid-area: graph;
-		white-space: normal;
-		overflow-wrap: anywhere;
+		padding-block: 0;
 	}
 	[data-component="CasePoolGrid"] .dg-row > :nth-child(2) {
 		grid-area: kept;
@@ -118,38 +143,14 @@
 		color: var(--faint);
 	}
 	[data-component="CasePoolGrid"] .dg-row > :nth-child(3) {
-		grid-area: from;
-		padding-block: 0;
-	}
-	[data-component="CasePoolGrid"] .dg-row > :nth-child(4) {
-		grid-area: tags;
-		padding-block: 0;
-	}
-	[data-component="CasePoolGrid"] .pool-key {
-		flex-wrap: wrap;
-		column-gap: 10px;
-		row-gap: 0;
-	}
-	[data-component="CasePoolGrid"] .dg-row > :nth-child(5) {
-		grid-area: stale;
-		text-align: left;
-	}
-	[data-component="CasePoolGrid"] .dg-row > :nth-child(5)::after {
-		content: " stale";
-		color: var(--faint);
-	}
-	/* none stale: nothing to say of it */
-	[data-component="CasePoolGrid"] .dg-row > :nth-child(5):has(> .pool-faint) {
-		display: none;
-	}
-	[data-component="CasePoolGrid"] .dg-row > :nth-child(6) {
 		grid-area: last;
 	}
-	[data-component="CasePoolGrid"] .dg-row > :nth-child(6)::before {
+	[data-component="CasePoolGrid"] .dg-row > :nth-child(3):not(:empty)::before {
 		content: "last kept ";
 		color: var(--faint);
 	}
-	[data-component="CasePoolGrid"] .dg-row > :empty {
-		display: none;
+	[data-component="CasePoolGrid"] .dg-row > :nth-child(4) {
+		grid-area: stale;
+		padding-left: 25px;
 	}
 }

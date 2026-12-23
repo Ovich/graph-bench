@@ -1,9 +1,8 @@
-// An experiment `start --dry-run` drafted or checked, not started (prototype setup-progress): on its line, how many of its four
-// steps are done and the next; under the line, once pressed, each step in the CLI's own words and, once checked, the mix of
+// An experiment `start --dry-run` drafted or checked, not started (prototype setup-progress): on its line in the
+// list, the next of its four steps; on its own page, each step in the CLI's own words and, once checked, the mix of
 // cases it chose against the one its balance wants.
 import type { BalanceValue, ExperimentSetup } from "@graph-bench/contracts";
 import { budgetOf, countOf } from "../lib/amount-words";
-import { Progress } from "./progress";
 import { lastWordsOf } from "./verdict-figures";
 import "./setup-steps.css";
 
@@ -16,43 +15,26 @@ const NEXT: Record<ExperimentSetup["done"], string> = {
 	4: "ready",
 };
 
-/** On the experiment's line: `setup 3 of 4`, then what comes next; ready, the stage word alone, the CLI's next line in its
- * tooltip (T123 V2-21: results, not sentences). */
-export const SetupProgress = ({ setup }: { setup: ExperimentSetup }) => (
-	<span data-component="SetupProgress">
-		<Progress doing="setup" done={setup.done} of={STEPS.length} />
-		<span
-			className="sp-next"
-			title={setup.done === 4 ? `next: gbench start ${setup.file}` : undefined}
-		>
-			{NEXT[setup.done]}
-		</span>
-	</span>
+/** On its line in the list: what comes next; ready, that word alone (T123 V2-21: results, not sentences). */
+export const SetupNext = ({ setup }: { setup: ExperimentSetup }) => (
+	<span data-component="SetupNext">{NEXT[setup.done]}</span>
 );
 
-/** V5-m4: a setup of an ended experiment's file is a new experiment from it, its start line beside: never read as that one. */
-const AfterEnded = ({ setup }: { setup: ExperimentSetup }) =>
+/** V5-m4: a setup of an ended experiment's file is a new experiment from it: never read as that one. */
+export const AfterEnded = ({ setup }: { setup: ExperimentSetup }) =>
 	setup.after === undefined ? null : (
 		<span className="sp-faint">
-			{" "}
-			· a new experiment from <code>{setup.file}</code> (exp:{setup.after}{" "}
-			ended) · <code>gbench start {setup.file}</code>
+			a new experiment from <code>{setup.file}</code> (exp:{setup.after} ended)
 		</span>
 	);
 
 /** Its goal once written, else its file and that the goal is not. */
 export const SetupGoal = ({ setup }: { setup: ExperimentSetup }) =>
-	setup.goal ? (
-		<span className="dg-words">
-			{setup.goal}
-			<AfterEnded setup={setup} />
-		</span>
-	) : (
-		<span className="dg-words">
+	setup.goal ?? (
+		<>
 			<code>{setup.file}</code>{" "}
 			<span className="sp-faint">· goal not written</span>
-			<AfterEnded setup={setup} />
-		</span>
+		</>
 	);
 
 /** A value its balance has fewer of than it wants. */
@@ -199,7 +181,7 @@ function CaseMix(props: {
 	);
 }
 
-/** Under the line once pressed: the four steps, done, next or to do, then the start; beside them the mix once checked. */
+/** On the draft's page: the four steps, done, next or to do, then the start; beside them the mix once checked. */
 export function SetupSteps(props: { setup: ExperimentSetup; now: number }) {
 	const { setup } = props;
 	const markOf = (at: number) =>
@@ -228,7 +210,14 @@ export function SetupSteps(props: { setup: ExperimentSetup; now: number }) {
 				})}
 				<li>
 					<span />
-					<span className="sp-then">then your agent starts it</span>
+					<span className="sp-then">
+						then your agent starts it
+						{setup.done === STEPS.length && (
+							<>
+								: <code>gbench start {setup.file}</code>
+							</>
+						)}
+					</span>
 				</li>
 			</ol>
 			{balance ? (

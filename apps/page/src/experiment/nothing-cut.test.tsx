@@ -1,5 +1,5 @@
 // T127 (V2-12): at 1920 and 1536 nothing is cut but a long description (AGENTS.md rule 0c): a graph's name in the menu,
-// a case pool's "From" words, a Cases line's count words wrap to a second line rather than end in an ellipsis.
+// a graph's name in the cases kept, a Cases line's count words wrap to a second line rather than end in an ellipsis.
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CasePool } from "./case-pool";
@@ -11,15 +11,15 @@ const ruleOf = (sheet: string, selector: string) =>
 		`${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\{([^}]*)\\}`,
 	).exec(sheet)?.[1] ?? "";
 
-test("a case pool's From words wrap, never cut", () => {
+test("a graph's name in the cases kept wraps, never cut", async () => {
 	const html = renderToStaticMarkup(
 		<CasePool pool={poolAt(14)} now={Date.parse("2026-12-18T11:00:00.000Z")} />,
 	);
-	const from =
-		/<[^>]*class="([^"]*)"[^>]*><span title="app 12 · server 2"/.exec(
-			html,
-		)?.[1];
-	expect(from).toContain("dg-read");
+	const name = /class="([^"]*)"[^>]*><span class="pool-name/.exec(html)?.[1];
+	expect(name).toContain("dg-read");
+	expect(ruleOf(await css("./case-pool.css"), ".pool-name code")).toContain(
+		"overflow-wrap: anywhere",
+	);
 });
 
 test("a Cases line's count words wrap, never cut", async () => {

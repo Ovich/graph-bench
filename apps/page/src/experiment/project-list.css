@@ -1,76 +1,44 @@
-/* each project with its own, apart from the one before */
-[data-component="ProjectList"] .dg-group {
-	min-height: 44px;
-	padding-top: 12px;
+/* A state in a word, its mark beside it: hollow not started, half left where it stands, full at work or done. */
+.pl-state {
+	color: var(--state);
+	font-weight: 500;
 }
-.pl-project {
-	display: flex;
-	gap: 14px;
-	align-items: center;
+.pl-state i {
+	display: inline-block;
+	width: 9px;
+	height: 9px;
+	margin-right: 8px;
+	border-radius: 50%;
+	background: var(--state);
 }
-.pl-project b {
-	color: var(--ink);
-	font: 600 var(--t3) var(--sans);
+.pl-state.draft {
+	--state: var(--wait);
 }
-.pl-budget {
-	display: inline-flex;
-	gap: 8px;
-	align-items: center;
+.pl-state.draft i {
+	background: none;
+	box-shadow: inset 0 0 0 1.5px var(--state);
+}
+.pl-state.running {
+	--state: var(--acc);
+}
+.pl-state.stopped {
+	--state: var(--mute);
+}
+.pl-state.stopped i {
+	background: linear-gradient(90deg, var(--state) 50%, transparent 50%);
+	box-shadow: inset 0 0 0 1.5px var(--state);
+}
+.pl-state.finished {
+	--state: var(--ok);
+}
+.pl-quiet {
 	color: var(--mute);
 }
-.pl-bar {
-	width: 72px;
-	height: 4px;
-	border-radius: 2px;
-	background: var(--line2);
-	overflow: hidden;
-}
-.pl-bar i {
-	display: block;
-	height: 100%;
-	background: var(--mute);
-}
-.pl-aside {
-	display: flex;
-	gap: 14px;
-	align-items: center;
-	margin-left: auto;
-}
-.pl-n,
-.pl-ended,
-.pl-none {
-	color: var(--faint);
-}
-.pl-result + .pl-result {
-	margin-left: 12px;
-}
-.pl-result .better {
+[data-component="ProjectList"] .better {
 	color: var(--ok);
 }
-.pl-result .worse {
+[data-component="ProjectList"] .worse {
 	color: var(--err);
-}
-@media (max-width: 640px) {
-	.pl-aside > :not(button) {
-		display: none;
-	}
-}
-/* a drafted experiment pressed open to its setup steps */
-[data-component="ProjectList"] .dg-row[aria-expanded="true"] {
-	background: var(--sel);
-	box-shadow: inset 2px 0 0 var(--acc);
-}
-/* a running experiment's stage line, its waiting judge files and what to run: whole, over two lines held in the row's own
-   36 px, no padding over or under it, so the row stays as it stood at rest; the track at the middle on one line as on two,
-   its bars never moving (SH3-2, nothing-moves) */
-[data-component="ProjectList"] .dg-row > :has(> .stage) {
-	display: flex;
-	align-items: center;
-	overflow: visible;
-	white-space: normal;
-}
-[data-component="ProjectList"] .stage-words {
-	line-height: 17px;
 }
 /* a phone's width: each line a card over its own lines, every word in the list's width, nothing sideways; the band of
    names goes, each cell saying what it is (D1-10) */
@@ -81,53 +49,35 @@
 	[data-component="ProjectList"] .dg-head {
 		display: none;
 	}
-	[data-component="ProjectList"] .dg-row:not(.dg-head, .dg-group) {
+	[data-component="ProjectList"] .dg-row:not(.dg-head) {
 		grid-template-columns: auto minmax(0, 1fr) auto;
 		grid-template-areas:
-			"question question at"
-			"question question ended"
-			"best results results";
+			"state n at"
+			"goal goal goal"
+			"outcome outcome outcome"
+			"size size size";
 		row-gap: 2px;
-		padding-block: 6px;
+		padding-block: 8px;
 	}
 	[data-component="ProjectList"] .dg-row > :nth-child(1) {
-		grid-area: question;
+		grid-area: state;
 	}
 	[data-component="ProjectList"] .dg-row > :nth-child(2) {
-		grid-area: best;
+		grid-area: n;
 	}
 	[data-component="ProjectList"] .dg-row > :nth-child(3) {
-		grid-area: results;
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		white-space: normal;
-	}
-	/* a criterion keeps its mark beside it, the next on the next line where there is no room; a name longer than the
-	   line broken where it must */
-	[data-component="ProjectList"] .pl-result {
-		display: flex;
-		min-width: 0;
-		gap: 4px;
-		margin: 0 12px 0 0;
-	}
-	[data-component="ProjectList"]
-		.pl-result
-		:is(.criterion, .criterion > .term) {
-		min-width: 0;
+		grid-area: goal;
 		white-space: normal;
 		overflow-wrap: anywhere;
 	}
 	[data-component="ProjectList"] .dg-row > :nth-child(4) {
-		grid-area: at;
-		align-self: start;
+		grid-area: outcome;
+		white-space: normal;
 	}
 	[data-component="ProjectList"] .dg-row > :nth-child(5) {
-		grid-area: ended;
-		align-self: start;
-		text-align: right;
+		grid-area: size;
 	}
-	[data-component="ProjectList"] .dg-row > :empty {
-		display: none;
+	[data-component="ProjectList"] .dg-row > :nth-child(6) {
+		grid-area: at;
 	}
 }

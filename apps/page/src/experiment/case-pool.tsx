@@ -1,62 +1,44 @@
 // The cases kept, by served graph (store-capture §3a, prototype setup-progress): the pool an experiment chooses from, filling
-// while recording is on. A row a graph: how many kept, from the app or a graph server, its tags by key, how many stale, the
-// last kept. With none kept, what to do next.
+// while recording is on. A row a graph: how many kept, when last, how many stale; pressed, its tags, whatever their keys, and
+// where its cases came from. With none kept, what to do next.
 import {
 	type PoolGraph,
 	type RecordingSwitch,
 	unkeptWordsOf,
 } from "@graph-bench/contracts";
-import { useState } from "react";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
 import { sinceWords } from "../lib/local-time";
 import { useExperimentsInstance } from "./instance-context";
 import { lastWordsOf } from "./verdict-figures";
 import "./case-pool.css";
 
-/** Tag keys shown before the rest are asked for. */
-const FIRST_KEYS = 2;
+/** A key's values shown, the most kept first; the rest counted. */
+const MOST_VALUES = 12;
 
 /** `empty 5`, or `1: 10` where the value is a number. */
 const valueWords = (value: string) =>
 	/^\d+$/.test(value) ? `${value}:` : value;
 
-/** A line per key, its values with their counts; past the first two, the rest on a press. */
-function TagLines({ tags }: Pick<PoolGraph, "tags">) {
-	const [isAll, setAll] = useState(false);
-	const keys = Object.entries(tags);
-	if (keys.length === 0) return <span className="pool-faint">no tags</span>;
-	const shown = isAll ? keys : keys.slice(0, FIRST_KEYS);
-	const hidden = keys.length - FIRST_KEYS;
+function TagValues(props: { name: string; values: Record<string, number> }) {
+	const byCount = Object.entries(props.values).sort(
+		([, one], [, other]) => other - one,
+	);
+	const hidden = byCount.length - MOST_VALUES;
 	return (
-		<span className="pool-tags">
-			{shown.map(([key, values]) => (
-				<span key={key} className="pool-key">
-					<span>{key}</span>
-					<span>
-						{Object.entries(values).map(([value, count]) => (
-							<span
-								key={value}
-								className={count ? "pool-value" : "pool-value zero"}
-								title={`${count} kept with ${key}:${value}`}
-							>
-								{valueWords(value)}
-								<b>{count}</b>
-							</span>
-						))}
+		<>
+			<dt>{props.name}</dt>
+			<dd>
+				{byCount.slice(0, MOST_VALUES).map(([value, count]) => (
+					<span
+						key={value}
+						className={count ? "pool-value" : "pool-value zero"}
+					>
+						{valueWords(value)} <b>{count}</b>
 					</span>
-				</span>
-			))}
-			{hidden > 0 && (
-				<button
-					type="button"
-					className="pool-more"
-					aria-expanded={isAll}
-					onClick={() => setAll(!isAll)}
-				>
-					{isAll ? "fewer" : `+${hidden} key${hidden > 1 ? "s" : ""}`}
-				</button>
-			)}
-		</span>
+				))}
+				{hidden > 0 && <span className="pool-faint">+{hidden} more</span>}
+			</dd>
+		</>
 	);
 }
 
@@ -70,14 +52,69 @@ const fromWords = ({ from, inside }: PoolGraph) =>
 		.filter(Boolean)
 		.join(" · ");
 
-const columns = (now: number): GridColumn<PoolGraph>[] => [
+/** Under a graph's line once pressed: every tag with its counts, then where its cases came from. */
+export function PoolDetail({ graph }: { graph: PoolGraph }) {
+	const tags = Object.entries(graph.tags);
+	return (
+		<div className="pool-detail" data-component="PoolDetail">
+			{tags.length === 0 && <span className="pool-faint">no tags</span>}
+			<dl>
+				{tags.map(([key, values]) => (
+					<TagValues key={key} name={key} values={values} />
+				))}
+				<dt>from</dt>
+				<dd>{fromWords(graph)}</dd>
+			</dl>
+		</div>
+	);
+}
+
+interface PoolLine {
+	graph: PoolGraph;
+	isNested: boolean;
+}
+
+/**
+ * The graphs that hold the most cases first, one that ran inside another under it, however deep, once; one whose outer
+ * graph is not served stands on its own.
+ */
+export function poolLinesOf(pool: readonly PoolGraph[]): PoolLine[] {
+	const byKept = pool.toSorted((one, other) => other.kept - one.kept);
+	const placed = new Set<string>();
+	const linesFrom = (graph: PoolGraph, isNested: boolean): PoolLine[] => {
+		if (placed.has(graph.graph)) return [];
+		placed.add(graph.graph);
+		return [
+			{ graph, isNested },
+			...byKept
+				.filter(({ inside }) => inside === graph.graph)
+				.flatMap((each) => linesFrom(each, true)),
+		];
+	};
+	const served = new Set(pool.map(({ graph }) => graph));
+	const outermost = byKept.filter(
+		({ inside }) => inside === undefined || !served.has(inside),
+	);
+	// after them, any that name each other as the outer one
+	return [...outermost, ...byKept].flatMap((each) => linesFrom(each, false));
+}
+
+const columns = (now: number): GridColumn<PoolLine>[] => [
 	{
 		key: "graph",
 		head: "Graph",
 		isKey: true,
-		stays: true,
-		cell: ({ graph, kept }) => (
-			<code className={kept ? undefined : "pool-faint"}>{graph}</code>
+		// a name whole, on a second line where it must (T127, V2-12)
+		isRead: true,
+		givesWay: 1,
+		least: 140,
+		most: 480,
+		cell: ({ graph: { graph, kept }, isNested }) => (
+			<span
+				className={`pool-name${isNested ? " nested" : ""}${kept ? " opens" : ""}`}
+			>
+				<code className={kept ? undefined : "pool-faint"}>{graph}</code>
+			</span>
 		),
 	},
 	{
@@ -86,57 +123,30 @@ const columns = (now: number): GridColumn<PoolGraph>[] => [
 		title: "Entries: an identical input with an identical seed is one",
 		holds: "num",
 		width: 84,
-		cell: ({ kept }) => (
-			<span className="pool-kept">
-				<b className={kept ? undefined : "pool-faint"}>{kept}</b>
-			</span>
+		cell: ({ graph: { kept } }) => (
+			<b className={kept ? "pool-kept" : "pool-kept pool-faint"}>{kept}</b>
 		),
-	},
-	{
-		key: "from",
-		head: "From",
-		// its words whole, on a second line where they must (T127, V2-12)
-		isRead: true,
-		givesWay: 1,
-		least: 60,
-		most: 200,
-		cell: (graph) =>
-			graph.kept ? (
-				<span title={fromWords(graph)}>{fromWords(graph)}</span>
-			) : (
-				<span className="pool-faint">none kept</span>
-			),
-	},
-	{
-		key: "tags",
-		head: "Tags",
-		isRead: true,
-		// the room left over: Stale and Last kept end where the experiments above end
-		fills: true,
-		least: 240,
-		cell: ({ tags, kept }) => kept > 0 && <TagLines tags={tags} />,
-	},
-	{
-		key: "stale",
-		head: "Stale",
-		title: "Recorded before the graph's data changed shape: never replayed",
-		holds: "num",
-		givesWay: 2,
-		least: 48,
-		cell: ({ stale, kept }) =>
-			kept > 0 && (
-				<span className={stale ? undefined : "pool-faint"}>{stale || "–"}</span>
-			),
 	},
 	{
 		key: "last",
 		head: "Last kept",
 		holds: "num",
-		givesWay: 1,
-		least: 64,
-		cell: ({ lastKept }) =>
+		width: 100,
+		cell: ({ graph: { lastKept } }) =>
 			lastKept && (
 				<span className="pool-faint">{lastWordsOf(lastKept, now)}</span>
+			),
+	},
+	{
+		key: "stale",
+		cell: ({ graph: { stale } }) =>
+			stale > 0 && (
+				<span
+					className="pool-stale"
+					title="Recorded before the graph's data changed shape: never replayed"
+				>
+					{stale} stale
+				</span>
 			),
 	},
 ];
@@ -188,23 +198,26 @@ export function CasePool(props: {
 	const instance = useExperimentsInstance();
 	const recording = props.recording ?? instance?.recording;
 	const now = props.now ?? Date.now();
-	// the graphs that hold cases first, each side in the order served
-	const pool = props.pool.toSorted(
-		(one, other) => Number(other.kept > 0) - Number(one.kept > 0),
-	);
 	return (
 		<section className="pool" data-component="CasePool" data-testid="case-pool">
 			<h2 className="xp-section">
-				Cases kept <small>by graph</small>
+				Cases kept{" "}
+				<small>
+					real inputs and outputs recorded from your runs; experiments replay
+					some of them
+				</small>
 			</h2>
 			{props.pool.some(({ kept }) => kept > 0) ? (
 				<DataGrid
 					component="CasePoolGrid"
 					label="cases kept"
 					columns={columns(now)}
-					groups={[{ rows: pool }]}
-					keyOf={({ graph }) => graph}
-					rowOf={({ graph }) => ({ testId: `pool-row-${graph}` })}
+					groups={[{ rows: poolLinesOf(props.pool) }]}
+					keyOf={({ graph }) => graph.graph}
+					rowOf={({ graph }) => ({
+						testId: `pool-row-${graph.graph}`,
+						...(graph.kept > 0 ? { more: <PoolDetail graph={graph} /> } : {}),
+					})}
 				/>
 			) : (
 				<PoolEmpty recording={recording} now={now} pool={props.pool} />

@@ -1690,7 +1690,7 @@ test("C3-2-13 parity: a version that gave the original's outputs: show and the p
 	}
 }, 60_000);
 
-test("V5-9 parity: a start that gave up on its judge files, no judging agent: the list row says them waiting as bare gbench and the experiment page do", async () => {
+test("V5-9 parity: a start that gave up on its judge files, no judging agent: the experiment page says them waiting as bare gbench does", async () => {
 	const { shopWith } = await import("../experiment/shop.fixture");
 	const { Overview } = await import("../experiment/overview");
 	const { experimentsOverviewResponse } = await import("./experiments-route");
@@ -1702,24 +1702,18 @@ test("V5-9 parity: a start that gave up on its judge files, no judging agent: th
 	};
 	const [line] = page.experiments;
 	if (!line) throw new Error("no experiment");
-	const { listedStageOf } = (await import(
-		pageExperimentAt("project-list.tsx")
-	)) as {
-		listedStageOf: (line: ExperimentLine) => ExperimentLine["stage"];
-	};
 	// nothing under way and no halt: the waiting files alone keep the stage in the row
 	expect({ doing: line.doing, halt: line.stage?.halt }).toEqual({
 		doing: undefined,
 		halt: undefined,
 	});
-	const listed = listedStageOf(line);
-	expect(listed?.waiting).toMatch(/^\d+ judge files? waiting: gbench judge$/);
-	// the experiment page reads the same experiment's stage
-	expect(listed).toEqual(line.stage);
+	expect(line.stage?.waiting).toMatch(
+		/^\d+ judge files? waiting: gbench judge$/,
+	);
 	parity(
 		Overview.briefLines(shop.records),
 		"the stage and its judge files waiting, after start gave up",
-		`${listed?.words} · ${listed?.waiting}`,
+		`${line.stage?.words} · ${line.stage?.waiting}`,
 	);
 }, 60_000);
 

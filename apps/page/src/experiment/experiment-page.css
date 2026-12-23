@@ -5,7 +5,7 @@
 	font: var(--t3) / 1.5 var(--sans);
 	font-variant-numeric: tabular-nums;
 }
-.xp[data-testid="experiment-page"] {
+.xp:is([data-testid="experiment-page"], [data-testid="draft-page"]) {
 	display: flex;
 	flex: 1;
 	flex-direction: column;
@@ -109,7 +109,6 @@ small.xp-room > .xp-score-interval {
 }
 /* every experiment, and what stands in its place */
 .xp-list {
-	max-width: 1100px;
 	padding: 18px 20px 40px;
 }
 .xp-note {
@@ -273,11 +272,6 @@ small.xp-room > .xp-score-interval {
 	min-width: 204px;
 	text-align: right;
 	white-space: nowrap;
-}
-.xp-standing .progress {
-	display: grid;
-	grid-template-columns: 56px auto;
-	justify-content: start;
 }
 /* what a version changed, and what became of it at the end of the same line */
 .xp-what {

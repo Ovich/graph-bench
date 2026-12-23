@@ -1,9 +1,14 @@
 // Setup shown on the page (prototype setup-progress): the cases kept by graph filling from the first kept run, then an
-// experiment `start --dry-run` drafted, its steps counted on its line and told under it once pressed, until it starts.
+// experiment `start --dry-run` drafted, its next step on its line and all of them on its own page, until it starts.
 import { expect, test } from "bun:test";
-import type { ExperimentsOverview, PoolGraph } from "@graph-bench/contracts";
+import type {
+	ExperimentSetup,
+	ExperimentsOverview,
+	PoolGraph,
+} from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CasePool } from "./case-pool";
+import { DraftPage } from "./draft-page";
 import { experiment, poolAt, setupAt } from "./experiment.fixture";
 import { Experiments } from "./experiments-screen";
 import { SetupSteps } from "./setup-steps";
@@ -75,66 +80,58 @@ test("T51: runs there, none a case: how many and why, never no run kept yet", ()
 	expect(textOf(on)).not.toContain("no run kept yet");
 });
 
-test("filling: a row a served graph, its count, where from, its tags, stale, when", () => {
+test("filling: the draft offered from the graph that holds the most, the graphs with their counts under it", () => {
 	const three = textOf(shown({ pool: poolAt(3) }));
 	expect(three).toContain(
 		"Tell your agent what you want to see get better. It drafts one from the 3 cases kept of intake. Cases kept",
 	);
-	expect(three).toContain(
-		"Graph Kept From Tags Stale Last kept intake 3 app 3 stage empty 2 partial 1 full 0 – 2 min",
-	);
-	expect(three).toContain(
-		"profile_reading 2 app 2 · inside application no tags – 31 min",
-	);
-	const fourteen = shown({ pool: poolAt(14) });
-	// two keys, then the rest on a press; a number value said with its colon
-	expect(textOf(fourteen)).toContain(
-		"intake 14 app 12 · server 2 stage empty 5 partial 9 full 0 lang en 11 fr 3 +1 key 1 2 min",
-	);
-	expect(fourteen).not.toContain("turn");
-	// a value none carries is faint, never in a shortfall's colour
-	expect(fourteen).toContain('class="pool-value zero"');
-	expect(fourteen).not.toContain("sp-short");
-	// the graphs that hold cases first, whatever order they are served in
-	const served = [
-		{
-			graph: "empty_one",
-			kept: 0,
-			from: { app: 0, server: 0 },
-			tags: {},
-			stale: 0,
-		},
-		...poolAt(3),
-	];
-	expect(textOf(shown({ pool: served }))).toContain(
-		"– 31 min empty_one 0 none kept",
+	expect(three).toEndWith(
+		"intake 3 2 min application 2 31 min profile_reading 2 31 min",
 	);
 });
 
-test("drafted: a line of its own, its goal in ink or its file, setup 1 of 4 and the next step", () => {
+test("drafted: a line of its own, its goal or its file, the next step, its size", () => {
 	const html = shown({ pool: poolAt(14), setups: [setupAt(1)] });
 	expect(textOf(html)).toContain(
-		"Experiment Best Results Last intake should place every result the CV states, nothing invented setup 1 of 4 next: write its questions 17 min",
+		"State Experiment Outcome Size Last draft intake should place every result the CV states, nothing invented next: write its questions 2 questions 17 min",
 	);
 	expect(html).toContain(
 		'data-component="ExperimentLine" data-testid="setup-line"',
 	);
-	expect(html).toContain('aria-expanded="false"');
-	expect(html).not.toContain("pl-ended dg-words");
-	// nothing opens unasked
+	// its steps are on its own page
 	expect(html).not.toContain("SetupSteps");
 	const noGoal = shown({ setups: [setupAt(1, { goal: undefined })] });
 	expect(textOf(noGoal)).toContain(
-		"experiments/intake.yaml · goal not written setup 1 of 4",
+		"experiments/intake.yaml · goal not written next: write its questions",
 	);
 });
 
-test("checked and budget given: the count and the next step on the line", () => {
+test("checked and budget given: the next step on the line, the cases it chose", () => {
 	expect(textOf(shown({ setups: [setupAt(3)] }))).toContain(
-		"setup 3 of 4 next: the person's yes to a budget 2 min",
+		"next: the person's yes to a budget 13 cases · 2 questions 2 min",
 	);
-	expect(textOf(shown({ setups: [setupAt(4)] }))).toContain(
-		"setup 4 of 4 ready",
+	expect(textOf(shown({ setups: [setupAt(4)] }))).toContain("ready 13 cases");
+});
+
+const opened = (setup: ExperimentSetup) =>
+	textOf(
+		renderToStaticMarkup(
+			<DraftPage setup={setup} onList={() => {}} now={NOW} />,
+		),
+	);
+
+test("a draft opened: the way back, its goal, then its steps, the line that starts it once ready", () => {
+	const goal =
+		"intake should place every result the CV states, nothing invented";
+	expect(opened(setupAt(4))).toStartWith(
+		`Experiments › ${goal} ${goal} intake draft ✓ drafted`,
+	);
+	expect(opened(setupAt(4))).toContain(
+		"then your agent starts it: gbench start experiments/intake.yaml",
+	);
+	expect(opened(setupAt(3))).not.toContain("gbench start");
+	expect(opened(setupAt(1, { goal: undefined }))).toStartWith(
+		"Experiments › experiments/intake.yaml experiments/intake.yaml · goal not written",
 	);
 });
 
@@ -180,7 +177,6 @@ test("started: an experiment's own line, opened on a press, the setup gone", () 
 	const html = shown({ pool: poolAt(14), experiments: [experiment] });
 	expect(html).toContain('data-testid="experiment-line-1"');
 	expect(html).not.toContain("setup-line");
-	expect(html).not.toContain('aria-expanded="false" ');
 });
 
 test("V2-17: stale cases are never offered for a draft: said stale, with how to keep fresh ones", () => {
@@ -197,24 +193,10 @@ test("V2-17: stale cases are never offered for a draft: said stale, with how to 
 	expect(some).toContain("It drafts one from the 2 cases kept of application.");
 });
 
-test("T123 (V2-21): results, not sentences: a setup ready says 'ready', the CLI's next line in its tooltip; Cases kept a short label", () => {
-	const html = shown({ setups: [setupAt(4)] });
-	expect(textOf(html)).toContain("setup 4 of 4 ready ");
-	expect(textOf(html)).not.toContain("next, start it");
-	expect(html).toContain('title="next: gbench start experiments/intake.yaml"');
-	const pool = renderToStaticMarkup(<CasePool pool={poolAt(3)} now={NOW} />);
-	expect(textOf(pool)).toContain("Cases kept by graph");
-	expect(pool).not.toContain("an experiment chooses from them");
-});
-
-test("V5-m4: a setup from an ended experiment's file says it is a new experiment from it, with its start line", () => {
-	const html = shown({ setups: [setupAt(4, { after: 3 })] });
-	expect(textOf(html)).toContain(
-		"a new experiment from experiments/intake.yaml (exp:3 ended) · gbench start experiments/intake.yaml",
+test("V5-m4: a draft from an ended experiment's file says it is a new experiment from it, with its start line", () => {
+	expect(opened(setupAt(4, { after: 3 }))).toContain(
+		"a new experiment from experiments/intake.yaml (exp:3 ended)",
 	);
-	expect(textOf(html)).toContain("setup 4 of 4 ready");
 	// one never started from another's file says nothing of it
-	expect(textOf(shown({ setups: [setupAt(4)] }))).not.toContain(
-		"a new experiment from",
-	);
+	expect(opened(setupAt(4))).not.toContain("a new experiment from");
 });

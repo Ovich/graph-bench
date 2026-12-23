@@ -35,8 +35,6 @@ interface Watched {
 	cell: string[];
 	/** A result shown before any case counted. */
 	unfounded: string[];
-	/** On the experiments' list: the best version, then the bar or the result, in turn. */
-	line: string[];
 	frames: number;
 }
 
@@ -48,7 +46,6 @@ function watch(selector: string) {
 		said: [],
 		cell: [],
 		unfounded: [],
-		line: [],
 		frames: 0,
 	};
 	const add = (list: string[], each: string) => {
@@ -146,18 +143,6 @@ function watch(selector: string) {
 				watched.cell,
 				cell.classList.contains("to-come") ? cell.className : "answer",
 			);
-		const line = root.querySelector(
-			'[data-component="ProjectList"] [data-line]',
-		);
-		if (line) {
-			const [, best, results] = line.children;
-			const bar = results?.querySelector('[data-component="StageTrack"]');
-			const isAlone = bar && bar.textContent === results?.textContent;
-			add(
-				watched.line,
-				`${best?.textContent}|${isAlone ? "bar" : results?.textContent}`,
-			);
-		}
 		if (!document.body.dataset.stop) requestAnimationFrame(see);
 	};
 	(window as unknown as { watched: Watched }).watched = watched;
@@ -369,24 +354,19 @@ for (const viewport of SIZES) {
 }
 
 for (const viewport of SIZES.slice(0, 2))
-	test(`nothing moves in the list of versions nor of experiments, from at rest to the result, at ${viewport.width} wide`, async ({
+	test(`nothing moves in the list of versions, from at rest to the result, at ${viewport.width} wide`, async ({
 		page,
 	}) => {
 		test.setTimeout(120_000);
 		await page.setViewportSize(viewport);
 		const shop = await shopServed(false);
 		try {
-			await page.goto(`${shop.address}#experiments`);
-			await expect(page.getByTestId("experiment-line-1")).toBeVisible();
-			const versions = await page.context().newPage();
-			await versions.setViewportSize(viewport);
+			const versions = page;
 			await versions.goto(`${shop.address}#exp:1`);
 			await expect(versions.getByTestId("version-original")).toBeVisible();
-			await page.waitForTimeout(600);
-			// at rest neither says that it runs
-			for (const each of [page, versions])
-				await expect(each.locator(".xp")).not.toContainText("running");
-			await page.evaluate(watch, ".xp-list");
+			await versions.waitForTimeout(600);
+			// at rest it does not say that it runs
+			await expect(versions.locator(".xp")).not.toContainText("running");
 			await versions.evaluate(watch, '[data-pane="versions"]');
 			shop.go();
 			await expect(versions.getByTestId("version-v1")).toBeVisible({
@@ -407,19 +387,12 @@ for (const viewport of SIZES.slice(0, 2))
 			shop.go();
 			await shop.isDone();
 			await expect(versions.getByTestId("version-v1")).toContainText("▲");
-			await page.waitForTimeout(700);
-			const [list, rows] = [await watchedIn(page), await watchedIn(versions)];
-			expectStill(list);
+			await versions.waitForTimeout(700);
+			const rows = await watchedIn(versions);
 			expectStill(rows);
 			// the columns stood there before it joined, each in one place
 			for (const [key, at] of columnsIn(joined))
 				expect([key, at]).toEqual([key, rows.places[key]]);
-			// the bar alone while it is under way; the best and its result together, at the end
-			expect(list.line).toEqual([
-				"|nothing better yet",
-				"|bar",
-				"v1|▲ clear-to-trade-recruiter",
-			]);
 		} finally {
 			shop.stop();
 		}

@@ -442,10 +442,8 @@ test("the shell and the tools carry every named component", async ({
 	await expect(page.locator('[data-component="ProjectList"]')).toBeVisible();
 	await seen(page, "experiments");
 	await page.getByTestId("experiment-line-1").click();
-	// the versions alone; a click opens one, the same click closes it
+	// at its newest version; a click on it closes it, the same click opens it
 	await expect(page.getByTestId("version-v1")).toBeVisible();
-	await expect(page.getByTestId("panel-version")).toHaveCount(0);
-	await page.getByTestId("version-v1").click();
 	await expect(page.getByTestId("panel-version")).toContainText("clear");
 	await page.getByTestId("version-v1").click();
 	await expect(page.getByTestId("panel-version")).toHaveCount(0);

@@ -18,36 +18,30 @@ const ruleIn = (block: string, selector: string) =>
 		`${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\{([^}]*)\\}`,
 	).exec(block)?.[1] ?? "";
 
-test("an experiment's line at a phone's width: what it asks beside when and how it ended, over its best version and its results, all in the width", async () => {
+test("an experiment's line at a phone's width: its state, number and when, over its goal, its outcome and its size, all in the width", async () => {
 	const narrow = await narrowOf("./project-list.css");
 	const grid = '[data-component="ProjectList"]';
 	expect(ruleIn(narrow, grid)).toContain("display: block");
 	// the band of names goes: each cell says what it is
 	expect(ruleIn(narrow, `${grid} .dg-head`)).toContain("display: none");
-	const row = ruleIn(narrow, `${grid} .dg-row:not(.dg-head, .dg-group)`);
-	expect(row).toContain("grid-template-columns: auto minmax(0, 1fr) auto");
-	expect(row).toContain('"question question at"');
-	expect(row).toContain('"question question ended"');
-	// the results under them, beside the best version alone: the most room the line has
-	expect(row).toContain('"best results results"');
-	// the results go over the lines they need, never cut at the edge
+	const row = ruleIn(narrow, `${grid} .dg-row:not(.dg-head)`);
+	for (const line of ["state n at", "goal goal goal", "size size size"])
+		expect(row).toContain(`"${line}"`);
+	// the goal goes over the lines it needs, never cut at the edge
 	expect(ruleIn(narrow, `${grid} .dg-row > :nth-child(3)`)).toContain(
 		"white-space: normal",
 	);
 });
 
-test("a graph's cases kept at a phone's width: its name and count, where they came from, its tags, how many stale and when, each on a line in the width", async () => {
+test("a graph's cases kept at a phone's width: its name and count, how many stale and when, each on a line in the width", async () => {
 	const narrow = await narrowOf("./case-pool.css");
 	const grid = '[data-component="CasePoolGrid"]';
 	expect(ruleIn(narrow, grid)).toContain("display: block");
 	expect(ruleIn(narrow, `${grid} .dg-head`)).toContain("display: none");
 	const row = ruleIn(narrow, `${grid} .dg-row:not(.dg-head)`);
 	expect(row).toContain('"graph kept"');
-	expect(row).toContain('"from from"');
-	expect(row).toContain('"tags tags"');
 	expect(row).toContain('"stale last"');
 	// without the band, the numbers say what they count
 	expect(narrow).toContain('content: " kept"');
-	expect(narrow).toContain('content: " stale"');
 	expect(narrow).toContain('content: "last kept "');
 });

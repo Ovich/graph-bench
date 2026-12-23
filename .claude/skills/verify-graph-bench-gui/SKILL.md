@@ -42,8 +42,9 @@ Stable hooks are `data-testid` and `data-component`; `apps/page/e2e/components-g
 
 | Address | What it shows |
 |---|---|
-| `#experiments` | `ProjectList`: each experiment in a line, its best version, what got better or worse, or `Progress` alone while one is under way; `finished` or `stopped` once ended, no word at rest; the project's budget |
-| `#exp:1` | `VersionList` alone: newest first, a mark a question, what became of each, `Progress` (a bar, `replaying 14 of 30`, `judging 40 of 216`) or `not judged` in place of marks |
+| `#experiments` | `ProjectList`: every experiment in one flat list, drafts first, then newest first: its state (`draft`, `running`, `stopped`, `finished`), its goal, on how many questions it is better or worse, its size; under it `CasePool`, a line a graph, its tags under it once pressed. Read as it opens and at each return, never live |
+| `#setup:experiments/intake.yaml` | `DraftPage`: a draft opened from its line: its goal, `SetupSteps`, `CaseMix`; the list once it is started |
+| `#exp:1` | `VersionList` alone: newest first, a mark a question, what became of each, `StageTrack` (its bars, `replaying 14 of 30`, `judging 40 of 216`) or `not judged` in place of marks |
 | `#exp:1/compare:2` | that version beside the list: `CriterionGrid` (what you see, to improve, must not get worse; Worse, Same, Better, the score, its confidence interval), then every case, a `CaseGrid` each on the same tracks (`NodeCases`) |
 | `#exp:1/v4` | a version from its first replay on: every criterion, case and pair in its place, a cell an outline (to replay), plain (to judge), then its answer; once judged, the same address shows its comparison |
 | `…/p1` | the case beside it: both outputs, the judges' words; the list is now `VersionMenu`. With a final step, its output first, the step improved one press away |

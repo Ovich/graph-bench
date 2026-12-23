@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { experiment, versionNamed } from "./experiment.fixture";
 import { pairAfter, placeRead } from "./experiment-page";
 import {
+	draftAddressOf,
 	experimentAddressOf,
 	experimentsPlaceOf,
 	isExperimentsAddress,
@@ -45,6 +46,13 @@ test("the other places: every experiment, a setup, the labels, a sample's run, t
 		experiment: 1,
 		rubric: 2,
 	});
+	// a draft by its file, whatever its name holds
+	const file = "experiments/a b/exp:1 100%.yaml";
+	expect(experimentsPlaceOf(draftAddressOf(file))).toEqual({
+		screen: "draft",
+		file,
+	});
+	expect(isExperimentsAddress(draftAddressOf(file))).toBe(true);
 	expect(experimentsPlaceOf("exp:2/calibration").screen).toBe("calibration");
 	const id = "exp:1/c1/v2/3";
 	expect(experimentsPlaceOf(id)).toEqual({ screen: "sample", id });

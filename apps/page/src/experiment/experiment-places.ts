@@ -1,5 +1,5 @@
 // Every place of the Experiments screen, read from the address the page carries in its `lab` field: every experiment, one
-// of them down to a pair, what it is made of, its labels, a sample's run, the call labs and one lab. The only place the
+// of them down to a pair, a draft not started, what one is made of, its labels, a sample's run, the call labs and one lab. The only place the
 // page reads or writes these text forms; an address with `:` or `/` is never a lab's name, which has neither.
 import {
 	type CalibrationPlace,
@@ -25,6 +25,8 @@ export const openedIn = ({
 export type ExperimentsPlace =
 	| { screen: "overview" }
 	| ({ screen: "experiment" } & ExperimentPlace)
+	/** One drafted and not started, by its file. */
+	| { screen: "draft"; file: string }
 	/** What an experiment is made of, at one set of its questions when named. */
 	| { screen: "setup"; experiment: number; rubric?: number }
 	| { screen: "calibration"; calibration: CalibrationPlace }
@@ -44,6 +46,11 @@ const SETUP = /^exp:(\d+)\/setup(?:\/rubric:(\d+))?$/;
 export const setupAddressOf = (experiment: number, rubric?: number): string =>
 	`exp:${experiment}/setup${rubric ? `/rubric:${rubric}` : ""}`;
 
+const DRAFT = /^setup:(.+)$/;
+
+/** `setup:experiments/intake.yaml`: the experiment that file drafts, until it is started. */
+export const draftAddressOf = (file: string): string => `setup:${file}`;
+
 const EXPERIMENT = /^exp:(\d+)(?:\/(?:compare:(\d+)|([^/:]+))(?:\/(p\d+))?)?$/;
 /** A sample's id: `exp:<n>/<case>/<version>/<k>`. */
 const SAMPLE = /^exp:\d+\/[^/]+\/[^/]+\/\d+$/;
@@ -61,6 +68,8 @@ export const experimentAddressOf = (place: ExperimentPlace): string => {
 export function experimentsPlaceOf(address: string): ExperimentsPlace {
 	if (!address) return { screen: "overview" };
 	if (address === LABS_ADDRESS) return { screen: "labs" };
+	const [, file] = DRAFT.exec(address) ?? [];
+	if (file) return { screen: "draft", file };
 	const [, setupOf, rubric] = SETUP.exec(address) ?? [];
 	if (setupOf)
 		return {
