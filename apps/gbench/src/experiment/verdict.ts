@@ -28,7 +28,7 @@ import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
-import { Versions, type VersionsAt } from "../versions";
+import type { VersionsAt } from "../versions";
 import { originalIn } from "./experiment-state";
 import {
 	type FinalUse,
@@ -37,6 +37,7 @@ import {
 	finalUseOf,
 } from "./final-step";
 import { isFirstAsked } from "./first-asked";
+import { judgedPairsOf } from "./judged-pairs";
 import { rubricsOf } from "./rubric-history";
 import { nextVersionOn } from "./work-folder";
 
@@ -98,18 +99,6 @@ export const comparisonOf = (
 		(setup.setAside?.includes(b) ? its.at(-1) : undefined)
 	);
 };
-
-/** The version another was built on, as git shows it, when the experiment holds it. */
-export function parentIn(
-	at: VersionsAt,
-	{ setup }: ExperimentRecord,
-	version: string,
-): string | undefined {
-	const parent = Versions.parentOf(at, version, setup.original);
-	return parent && parent !== version && setup.versions.includes(parent)
-		? parent
-		: undefined;
-}
 
 /** What a verdict counts in: conversations held back, or made anew to confirm, always (m11: as finish names them); else
  * cases where each conversation is one. */
@@ -262,7 +251,13 @@ export function verdictOf(
 		confirming ?? comparisonOf(records, experiment, original, version);
 	if (!comparison) return undefined;
 	// a confirmation is against the original alone
-	const parent = confirming ? undefined : parentIn(at, experiment, version);
+	const [, besideParent] = judgedPairsOf(
+		at,
+		experiment,
+		version,
+		confirming ? { set: confirming.setup.set } : {},
+	);
+	const parent = besideParent?.a;
 	const beside = parent
 		? comparisonOf(records, experiment, parent, version)
 		: undefined;

@@ -45,6 +45,7 @@ import {
 	finalUseOf,
 	questionsOf,
 } from "./final-step";
+import { judgedPairsOf } from "./judged-pairs";
 import { offerLabels } from "./labels";
 import { Overview } from "./overview";
 import { permissionsMissing } from "./permissions";
@@ -69,7 +70,7 @@ import {
 import { setAsideIn } from "./set-aside";
 import { setupNoted } from "./setups";
 import { splitOf } from "./split";
-import { leftText, line, parentIn } from "./verdict";
+import { leftText, line } from "./verdict";
 import { wavePlanOf, workedConversationsOf } from "./waves";
 import { nextVersionOn, workFolderOf } from "./work-folder";
 import { lackingOf, type Ways, withReplays, working } from "./working";
@@ -306,16 +307,13 @@ function askedByStart(
 	);
 	return {
 		versions,
-		asked: [
-			{ a: original, b: original },
-			...versions.flatMap((version) => {
-				const parent = parentIn(at, experiment, version);
-				return [
-					{ a: original, b: version },
-					...(parent ? [{ a: parent, b: version }] : []),
-				];
-			}),
-		],
+		asked: versions.length
+			? versions.flatMap((version, index) =>
+					judgedPairsOf(at, experiment, version, {
+						withSelfCheck: index === 0,
+					}),
+				)
+			: [{ a: original, b: original }],
 	};
 }
 

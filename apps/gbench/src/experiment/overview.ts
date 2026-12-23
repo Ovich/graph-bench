@@ -17,14 +17,13 @@ import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { stateOf } from "./experiment-state";
 import { Halts } from "./halts";
 import { heldReplays } from "./held-replays";
+import { isSelfCheck } from "./judged-pairs";
 import { roundOf } from "./round";
 import { isJudgesStop } from "./scored";
 import { setupsOf } from "./setups";
 import { endedStage, lineJudgingStage, stageOf } from "./stage";
 import { standingAt, standingOf } from "./version-standing";
 import { Work } from "./work";
-
-const isSelfCheck = ({ setup }: ComparisonRecord) => setup.a === setup.b;
 
 function comparisonShown(
 	records: Records,
@@ -200,7 +199,7 @@ function experimentShown(
 	const state = stateOf(records, record);
 	const drawn = records.comparisons
 		.of(state.n)
-		.filter((each) => !isSelfCheck(each));
+		.filter(({ setup }) => !isSelfCheck(setup));
 	const comparisons = drawn
 		.map((each) => comparisonShown(records, each))
 		.sort((one, other) => other.n - one.n);
@@ -213,7 +212,7 @@ function experimentShown(
 	// work, as the dry run and start count them
 	const selfChecks = records.comparisons
 		.of(state.n)
-		.filter((each) => isSelfCheck(each));
+		.filter(({ setup }) => isSelfCheck(setup));
 	const halt = haltOn(records, state, isUnderway);
 	const originalName = state.versions.find((each) => each.original)?.name;
 	const originalReplays =

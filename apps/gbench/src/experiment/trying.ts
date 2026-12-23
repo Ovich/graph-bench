@@ -23,6 +23,7 @@ import {
 } from "../versions";
 import { readExperimentFile } from "./experiment-file";
 import { judgedOf, originalIn, samplesOf } from "./experiment-state";
+import { judgedPairsOf } from "./judged-pairs";
 import { offerLabels } from "./labels";
 import { referencesNow } from "./plan";
 import { scriptPlacesOf, withPrograms } from "./question-programs";
@@ -30,7 +31,6 @@ import { Stopped } from "./replays";
 import type { ReplaysDone } from "./replays-text";
 import { scored } from "./scored";
 import { refuseSetAside } from "./set-aside";
-import { parentIn } from "./verdict";
 import { keepWorkFolder } from "./work-folder";
 import { type Ways, withReplays } from "./working";
 
@@ -223,14 +223,10 @@ export async function versionJudged(
 	againLine: string,
 ): Promise<ComparisonRecord[]> {
 	const { records } = context;
-	const parent = parentIn(at, experiment, name);
 	const compared = await scored(
 		context,
 		judgedNow(records, experiment),
-		[
-			{ a: originalIn(records, experiment), b: name },
-			...(parent ? [{ a: parent, b: name }] : []),
-		],
+		judgedPairsOf(at, experiment, name),
 		againLine,
 		wait,
 	);
