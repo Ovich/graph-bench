@@ -164,7 +164,11 @@ export type {
 export type { GatheredCheckouts } from "./gather-checkouts";
 export { GatherPaused } from "./gather-checkouts";
 export { graphMarkNow } from "./graph-mark";
-export { type HookErrors, hookErrorsText } from "./hook-statuses";
+export {
+	type HookErrors,
+	hookErrorsAdvice,
+	hookErrorsText,
+} from "./hook-statuses";
 export type {
 	LabRecord,
 	ReadRecord,

@@ -75,7 +75,7 @@ export function RecordBar(props: {
 					className="rechookerr"
 					data-testid="hook-errors"
 					role="status"
-					title={props.recording.hookErrors.first}
+					title={`last: ${props.recording.hookErrors.last}`}
 				>
 					hook error ×{props.recording.hookErrors.count}
 				</span>

@@ -138,6 +138,8 @@ export interface DoctorReport {
 	storeCapture?: string;
 	/** T15b: `recording on for <project> (all its checkouts)`, or off; absent with no records yet. */
 	recording?: string;
+	/** L-d: the capture hooks' errors, the last one's place and graph, what fails and what to do; absent with none. */
+	hookErrors?: string;
 	/** T87: servers running on one folder, sharing its `.langgraph_api/`. */
 	sharedFolders?: string[];
 	/** T78: macOS without `lsof`, whose servers can't be found by port. */
@@ -246,6 +248,7 @@ const nothingKnown: {
 	graphs: GraphRow[];
 	elsewhere: string[];
 	recording?: string;
+	hookErrors?: string;
 	failures: NewestFailure[];
 } = { servers: [], graphs: [], elsewhere: [], failures: [] };
 
@@ -295,13 +298,15 @@ export async function doctor(
 			elsewhere: records.servers.elsewhere(),
 			failures: newestFailuresOf(records.runs, records.graphs.list()),
 			// T101: the capture hooks' errors beside it, never only in a capture file
-			recording: `${Recording.onSinceOf(records) ?? "recording: off"}${Recording.hookErrorsSaid(records)}`,
+			recording: Recording.onSinceOf(records) ?? "recording: off",
+			hookErrors: Recording.hookErrorsLine(records),
 		})) ?? nothingKnown;
 	const {
 		servers: recordedServers,
 		graphs: recordedGraphs,
 		elsewhere,
 		recording,
+		hookErrors,
 		failures,
 	} = opts.url === undefined ? known() : nothingKnown;
 	// an app runs its graphs itself: no server is missing
@@ -484,6 +489,7 @@ export async function doctor(
 		captureWriters,
 		outlivedApps: appsOutlivingTheirRecord(),
 		...(recording ? { recording } : {}),
+		...(hookErrors ? { hookErrors } : {}),
 		// the bench's own Node can hold the store hook; whether a server does is what its line above says (T39)
 		storeCapture: Capture.withPythonStoreGap(
 			storeCaptureOf(
@@ -691,6 +697,7 @@ export function doctorText(report: DoctorReport): string {
 		...(report.outlivedApps ?? []).map((app) => outlivedAppLine(app)),
 		...(report.storeCapture ? [report.storeCapture] : []),
 		...(report.recording ? [report.recording] : []),
+		...(report.hookErrors ? [report.hookErrors] : []),
 		report.auth,
 		keyRedactedLine(report.keyRedacted),
 		report.prices,

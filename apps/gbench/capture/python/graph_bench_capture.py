@@ -228,7 +228,7 @@ def _install_model_start_hook():
         handler = contextvars.ContextVar("graph_bench_model_start_handler", default=ModelStartLabels())
         register_configure_hook(handler, True)
     except Exception as error:
-        _write_status("hook_error", error=repr(error))
+        _write_status("hook_error", where="model start labels", error=repr(error))
 
 
 def _labels_of(config):
@@ -390,7 +390,7 @@ def _patch_transports(httpx):
                 if _inside_graph_run(tags):
                     return CallRecord(httpx.__name__, request, tags)
         except Exception as error:
-            _write_status("hook_error", error=repr(error))
+            _write_status("hook_error", where="model call, request", error=repr(error))
         return None
 
     def attach(record, response, is_async):
@@ -398,7 +398,7 @@ def _patch_transports(httpx):
             record.response(response)
             response.stream = _tee_stream(httpx, record, response.stream, is_async)
         except Exception as error:
-            _write_status("hook_error", error=repr(error))
+            _write_status("hook_error", where="model call, response", error=repr(error))
 
     def handle_request(self, request):
         record = start_record(request)
@@ -450,7 +450,7 @@ def _patch_when_imported(library_name, patch=None):
                 try:
                     patch(module)
                 except Exception as error:
-                    _write_status("hook_error", error=repr(error))
+                    _write_status("hook_error", where=f"patch of {library_name}", error=repr(error))
 
             spec.loader.exec_module = exec_then_patch
             return spec

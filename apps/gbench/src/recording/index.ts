@@ -33,8 +33,8 @@ import {
 } from "../records";
 import { Versions } from "../versions";
 import {
+	hookErrorsLine,
 	hookErrorsOf,
-	hookErrorsSaid,
 	poolBriefLines,
 	poolGraphsOf,
 	poolLines,
@@ -511,6 +511,6 @@ export const Recording = {
 	statusLine,
 	storeIdleOf,
 	hookErrorsOf,
-	hookErrorsSaid,
+	hookErrorsLine,
 	notRecordedAnswer,
 };
