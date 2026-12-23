@@ -120,10 +120,11 @@ const filled = (text: string) =>
 			"true to the notes: Which profile says only what its note says?",
 		);
 
-test("T130: a recorded app case's reader gets the store changes its run wrote; a run that only wrote back its seed's values is said so, never 'gives nothing'", async () => {
+test("T130, H-1: a recorded app case's reader gets the store changes its run wrote, a write the app never read first as `before not read`, never 'gives nothing'", async () => {
 	// recorded before T134: no output kept, so the store is all a reader reads
 	const { records, start } = await appRecorded({ outputs: false });
-	expect(records.poolOf("profile_reading_js")).toHaveLength(2);
+	// H-1: the two runs differ only in writes no run reads, so they start on one seed: one case
+	expect(records.poolOf("profile_reading_js")).toHaveLength(1);
 	await start("profile_reading_js");
 	const path = join(
 		records.project.folder,
@@ -144,18 +145,17 @@ test("T130: a recorded app case's reader gets the store changes its run wrote; a
 	});
 	expect(dry.exit).toBe(EXIT.done);
 	expect(dry.text).not.toContain("reader writes gives nothing");
-	// r2 wrote w-1 back as run 1 left it: no change, said for what it is; its final state is a replay's to check
-	expect(dry.text).toContain(
-		"reader writes: r2 wrote only what its seed already held, on 1 of 2 as recorded; final state checked on replays only (the original's first 2, start stopping there if it gives nothing on them)",
-	);
+	// what it wrote over is never read by the hook (H-1): nothing is guessed back as its seed's
+	expect(dry.text).not.toContain("wrote only what its seed already held");
 	const seen = readFileSync(given, "utf8").trim().split("\n");
-	expect(seen).toHaveLength(2);
-	// profile_reading_js wrote w-1 over the app's own: an edit
+	expect(seen).toHaveLength(1);
+	// profile_reading_js wrote w-1 over the app's own, never read: a write, its before not read
 	expect(JSON.parse(seen[0] ?? "null")).toEqual([
 		expect.objectContaining({
 			namespace: ["profile_writes", "u1"],
 			key: "w-1",
-			change: "edit",
+			change: "write",
+			beforeNotRead: true,
 		}),
 	]);
 }, 120_000);
@@ -174,11 +174,11 @@ test("T130: a root case's recorded store changes hold what its nested graphs wro
 	);
 	await start("experiments/intake_js.yaml", { "dry-run": true });
 	const [first] = readFileSync(given, "utf8").trim().split("\n");
-	// profile_reading_js, nested in it, edited w-1; intake_js itself added w-2 and removed w-0
+	// profile_reading_js, nested in it, wrote w-1; intake_js itself wrote w-2 and removed w-0: none read first (H-1)
 	expect(JSON.parse(first ?? "[]").sort()).toEqual([
-		"add w-2",
-		"edit w-1",
 		"remove w-0",
+		"write w-1",
+		"write w-2",
 	]);
 }, 120_000);
 

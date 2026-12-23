@@ -50,7 +50,7 @@ http.Server.prototype.emit = function (event, request, ...rest) {
 };
 `;
 
-/** The JS example as a project of its own, its two kinds of intake_js invocation kept as cases. */
+/** The JS example as a project of its own, its intake_js invocations kept: one case (H-1: they differ only in writes no run reads). */
 async function projectWithKeptIntakes(): Promise<void> {
 	mkdirSync(folder);
 	git(
@@ -201,7 +201,7 @@ test.skipIf(!stub)(
 				"-qam",
 				"a version",
 			);
-			// 12 a case: the original's topped up first, then v1's 24, one at a time
+			// 12 a case, one case (H-1: the invocations differ only in writes no run reads): the original's first, then v1's 12
 			const tryLine = ["try", work, "--replays", "12", "--wait", "8"];
 			const cut = gbench(...tryLine);
 			let v1In = 0;
@@ -230,7 +230,7 @@ test.skipIf(!stub)(
 				/(\d+) in from an earlier line/.exec(again.out)?.[1] ?? 0,
 			);
 			expect(fromEarlier).toBeGreaterThanOrEqual(v1In);
-			expect(shown.out).toContain("48 replays");
+			expect(shown.out).toContain("24 replays");
 			expect(shown.out).toContain("v1 replays · done");
 			// taken over: the server the killed bench left running, its replay mid-run, started anew, never reused
 			expect(again.out).toContain(
