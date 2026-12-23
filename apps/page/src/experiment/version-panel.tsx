@@ -17,7 +17,7 @@ import { CriterionGrid } from "./criterion-grid";
 import type { ExperimentPlace } from "./experiment-places";
 import { questionsOf } from "./questions";
 import { comparisonDetailsOf } from "./result-details";
-import { StageLine, StageSteps } from "./stage";
+import { StageSteps } from "./stage";
 import { dayTimeOf, sinceOf } from "./verdict-figures";
 import { Tag } from "./verdict-parts";
 import { DecidedTag, placeOf } from "./version-list";
@@ -282,10 +282,7 @@ export function VersionPanel(props: {
 			</div>
 			{/* W-16: the stage as it stands, running or done, then the table: its result is the table's alone */}
 			{readable[at]?.stage && (
-				<>
-					<StageSteps stage={readable[at].stage} version={name} />
-					<StageLine stage={readable[at].stage} />
-				</>
+				<StageSteps stage={readable[at].stage} version={name} />
 			)}
 			{isCodeOpen && version && (
 				<VersionCode
