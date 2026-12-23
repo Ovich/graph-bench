@@ -139,9 +139,21 @@ test("T116c: a judge started before its line has files waits for them, then judg
 	for (const file of ((await early).data as { files: string[] }).files)
 		answerJudgeFile(file);
 	expect((await shop.judged(line)).exit).toBe(0);
-	expect(await judge(shop.context)).toMatchObject({
+	const ended = await judge(shop.context);
+	expect(ended).toMatchObject({ exit: 0, text: "nothing left to judge" });
+	// D2-11: judging ended with nothing left, after files were judged: the person's Activity says so
+	expect(ended).not.toHaveProperty("unsaid");
+});
+
+test("D2-11: a judging agent beside a line that handed out no file ends with nothing left, and no Activity row says so", async () => {
+	const shop = shopWith();
+	const idle = await judgeVerbOf({ answerMs: 2_000, startMs: 50 })(
+		shop.context,
+	);
+	expect(idle).toMatchObject({
 		exit: 0,
 		text: "nothing left to judge",
+		unsaid: true,
 	});
 });
 
