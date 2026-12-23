@@ -197,10 +197,10 @@ const scoredOf = (main: MainResult) => ({
 });
 
 /** A list's main question read too early: fewer judged than a result needs. */
-export const isTooFewOf = ({ n, needed }: MainResult): boolean => n < needed;
+const isTooFewOf = ({ n, needed }: MainResult): boolean => n < needed;
 
 /** A list row's tip: the main question's result, its noise band, how it reads, its scale. */
-export function mainTipOf(main: MainResult): NoiseTipSays {
+function mainTipOf(main: MainResult): NoiseTipSays {
 	const scored = scoredOf(main);
 	const { mark, word } = outcomeResultOf(main.word);
 	return {

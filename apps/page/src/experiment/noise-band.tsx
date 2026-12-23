@@ -11,7 +11,7 @@ import type { ResultTone } from "./verdict-figures";
 import "./noise-band.css";
 
 /** What the graph is drawn from: a verdict's, or a list's main question's (`MainResult`). */
-export interface BandSource {
+interface BandSource {
 	grader?: CriterionGrader;
 	winRate?: CaseInterval;
 	difference?: CaseInterval;
@@ -33,7 +33,7 @@ function unheldScoreOf(
 const placeOf = (score: number): number =>
 	(Math.max(-SCALE, Math.min(SCALE, score)) + SCALE) / 2;
 
-export interface BandPlaces {
+interface BandPlaces {
 	/** The interval and its score, in percent of the width; past an end, which. */
 	line?: {
 		low: number;
