@@ -88,7 +88,9 @@ test("limited past its most waiting: the experiment pauses, nothing failed, the 
 		shop.context,
 	);
 	expect(judge.exit).toBe(3);
-	expect(judge.text).toStartWith("waiting for the line's next files: rate limited");
+	expect(judge.text).toStartWith(
+		"waiting for the line's next files: rate limited",
+	);
 	// V1-58: the experiment's line first, then the judge's again
 	expect(judge.next).toEqual([
 		expect.stringMatching(/^gbench start /),
