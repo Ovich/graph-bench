@@ -245,6 +245,8 @@ export interface VerbAnswer {
 	page?: string;
 	/** Set by a verb whose answer changed something, an act on the page (a lab written, a send made), whatever its tries answered; never on a refusal or a dry run (see-graph#D28, call-labs D35 (5)). */
 	acted?: true;
+	/** No Activity row for it: an answer that tells the person nothing (a judging agent ending where nothing was judged, D2-11). */
+	unsaid?: true;
 }
 
 /** `GET /_instance/ping`. */
