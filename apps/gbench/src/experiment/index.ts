@@ -8,6 +8,7 @@ import { isFirstAsked } from "./first-asked";
 import { calibratedOf } from "./labels";
 import { purgeExperiment } from "./purge-experiment";
 import { casesAsRecorded, replaysOf } from "./replay-pairs";
+import { Work } from "./work";
 
 export { finishVerbOf } from "./finish-verb";
 export { Halts } from "./halts";
@@ -43,6 +44,8 @@ export const Experiment = {
 	/** Experiment `n`'s own numbering of its versions (T16): as it shows them, and as they are kept. */
 	versionNumbers: (records: Records, n: number) =>
 		versionNumbersOf(records, records.experiments.get(n)),
+	/** A line is at work on the running experiment: its version servers up (D5-1). */
+	isAtWork: (records: Records): boolean => Work.isUnderway(records),
 	/** `purge exp:<n>`: the experiment, its own rows and files (T59b). */
 	purge: purgeExperiment,
 	/** Experiment `n` as it stands, ended too; undefined when there is none. */

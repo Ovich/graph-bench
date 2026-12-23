@@ -372,7 +372,8 @@ test("T116d: the brief's status lines: the instance idle, the running experiment
 	const shop = await shopStarted();
 	expect(Overview.briefLines(shop.records)).toEqual([
 		"instance: idle",
-		"experiment exp:1 running: original replayed",
+		// V8-9, D5-1: no line at work: never running
+		"experiment exp:1 idle: original replayed",
 	]);
 	expect(budgetBriefLine(shop.records)).toBe(
 		"budget: $49.82 left of $50.00 · kept after purges",

@@ -48,7 +48,8 @@ test("the goal, each version with one word a question, what was sent and what is
 		)
 		.split("\n");
 	expect(untimed).toEqual([
-		"exp:1 running: Customers learn when their order arrives",
+		// V8-9, D5-1: no line at work, nothing left stopped: idle, never running
+		"exp:1 idle: Customers learn when their order arrives",
 		"  works on shop/write, 6 conversations, 6 held back",
 		"  asks says when, kind, length",
 		"  v1 · it says: Monday it comes, thank you · better says when · no loss seen kind, length",
@@ -67,6 +68,61 @@ test("the goal, each version with one word a question, what was sent and what is
 	};
 	await shop.judged(shop.tryIt(shop.worktree("c", MORE_KIND)));
 	expect(waits[0]).toStartWith("  now: ");
+});
+
+test("V8-9, D5-1: a line ended short of its stage, nothing at work: show heads stopped as the page's stage says it, never running, and purge --versions goes; while a line works, running, and it is refused", async () => {
+	const { Overview } = await import("./overview");
+	const { Work } = await import("./work");
+	const { purgeVerb } = await import("../instance/purge-verb");
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	await shop.tryIt(shop.worktree("a", "Monday it comes"), {
+		until: "replays",
+	});
+	const pageWords = () =>
+		Overview.of(shop.records).experiments[0]?.stage?.words ?? "";
+	// its stage all in: nothing left stopped, and nothing runs
+	expect(pageWords()).toBe("v1 replayed");
+	expect(show(shop).text.split("\n")[0]).toBe(
+		"exp:1 idle: Customers learn when their order arrives",
+	);
+	// the line ends with its judge files waiting, nobody judging: its stage stopped short
+	shop.ways.wait = { pollMs: 5, takenMs: 300, answerMs: 60_000 };
+	await shop.tryIt(shop.worktree("c", "it comes Monday"));
+	expect(pageWords()).toEndWith(", stopped");
+	expect(show(shop).text.split("\n")[0]).toBe(
+		"exp:1 stopped: Customers learn when their order arrives",
+	);
+	expect(Overview.briefLines(shop.records).join("\n")).toContain(
+		"experiment exp:1 stopped: ",
+	);
+	const purgeVersions = () =>
+		purgeVerb(shop.context, {
+			verb: "purge",
+			args: [],
+			flags: { versions: true },
+			folder: shop.folder,
+		});
+	expect((await purgeVersions()).exit).toBe(0);
+	let release = () => {};
+	const working = Work.done(
+		shop.context,
+		"gbench try ../d",
+		() =>
+			new Promise((done) => {
+				release = () => done({ exit: 0, text: "", next: [] } as never);
+			}),
+	);
+	try {
+		await Bun.sleep(0);
+		expect(show(shop).text.split("\n")[0]).toStartWith("exp:1 running: ");
+		const refused = await purgeVersions();
+		expect(refused.exit).toBe(2);
+		expect(refused.text).toContain("end it first");
+	} finally {
+		release();
+		await working;
+	}
 });
 
 test("a version's verdict again, and one case: both outputs, what each judge chose and why, the model's raw answer", async () => {
