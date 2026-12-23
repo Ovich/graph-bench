@@ -15,7 +15,8 @@
 //  6. a sample whose replay failed on the version itself counts as the worst there is: its pair lost, the lowest grade, a
 //     check failed;
 //  7. self-check: pairwise by position consistency (the same pick both ways round), single by test-retest (graded within
-//     one point twice); an unmeasured criterion is never failed.
+//     one point twice); an unmeasured criterion is never failed; its spread, what a version is held to, is 0 ± the t
+//     half-width of its counted values about no change (C3-5): the same whichever draw is second, and always holding 0.
 import {
 	type CaseInterval,
 	CONFIDENCE,
@@ -34,6 +35,8 @@ import {
 	intervalOf,
 	isClearlyMore,
 	mean,
+	noChangeBandOf,
+	winRateBandOf,
 	winRateOf,
 } from "./intervals";
 import { answersNameOf, isByJudge } from "./judge-files";
@@ -318,6 +321,9 @@ function pairwiseVerdict(input: QuestionAnswers) {
 	return {
 		deltas,
 		...(read ? { winRate: read.interval, standing: read.standing } : {}),
+		...(setup.selfCheck && counted.length
+			? { spread: winRateBandOf(counted, setup.confidence) }
+			: {}),
 		selfCheck: {
 			measure: "position consistency" as const,
 			agreement,
@@ -376,6 +382,11 @@ function gradedVerdict(input: QuestionAnswers) {
 				return { value, low: held(low), high: held(high) };
 			})
 		: undefined;
+	// C3-5: a self-check's band around no change, what a version is held to on this question
+	const ownSpread =
+		input.setup.selfCheck && counted.length
+			? noChangeBandOf(counted, 1, input.setup.confidence)
+			: undefined;
 	const again = sampleValues(input, true);
 	const twice = [...again].flatMap(([sample, grade]) => {
 		const first = values.get(sample);
@@ -397,6 +408,9 @@ function gradedVerdict(input: QuestionAnswers) {
 		...(failsNow.length ? { failsNow } : {}),
 		...(sides ? { sides } : {}),
 		...(read ? { difference: read.interval, standing: read.standing } : {}),
+		...(ownSpread
+			? { spread: { low: held(ownSpread.low), high: held(ownSpread.high) } }
+			: {}),
 		selfCheck: {
 			measure: "test-retest" as const,
 			...(isByJudge ? { agreement } : {}),
@@ -467,9 +481,10 @@ export function verdictsOf(
 }
 
 /**
- * T14: each verdict beside the original's own spread on its question, the A/A comparison's interval: a result whose
- * figure lies inside it is what the original against itself gives, so it reads the same, never better or worse. One on
- * too few cases for a result has none to hold to it: it can't tell.
+ * T14: each verdict beside the original's own spread on its question, the A/A comparison's band around no change (C3-5,
+ * `noChangeBandOf`; never that comparison's interval, centred on its chance mean): a result whose figure lies inside it is
+ * what the original against itself gives, so it reads the same, never better or worse. One on too few cases for a result
+ * has none to hold to it: it can't tell.
  */
 export function heldToSpread(
 	verdicts: readonly CriterionVerdict[],
@@ -478,15 +493,15 @@ export function heldToSpread(
 	return verdicts.map((verdict) => {
 		const own = verdict.winRate ?? verdict.difference;
 		const aa = itself.find((each) => each.reading === verdict.reading);
-		const interval = aa?.winRate ?? aa?.difference;
+		const band = aa?.spread;
 		if (
 			!own ||
-			!interval ||
+			!band ||
 			verdict.standing === "too few cases" ||
-			![interval.low, interval.high].every(Number.isFinite)
+			![band.low, band.high].every(Number.isFinite)
 		)
 			return verdict;
-		const spread = { low: interval.low, high: interval.high };
+		const spread = { low: band.low, high: band.high };
 		const isInside = own.value >= spread.low && own.value <= spread.high;
 		return {
 			...verdict,

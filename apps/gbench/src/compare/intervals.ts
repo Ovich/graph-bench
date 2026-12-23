@@ -89,6 +89,41 @@ export function winRateOf(
 	return { value: rate(value), low: rate(low), high: rate(high) };
 }
 
+/**
+ * C3-5: how far a version compared with itself moves by chance alone, in `intervalOf`'s units: 0 ± the t half-width of its
+ * cases' values taken about no change, never about their own mean. Which of its two draws is shown second is arbitrary, so
+ * the band is the same either way round and always holds 0; a drift from one draw to the next counts as noise. Over n − 1,
+ * as `intervalOf`'s variance about the mean: never narrower than that interval's half-width on the same values (the stats
+ * review's sign-off). Floored and widened as `intervalOf`; one case alone gives no bound.
+ */
+export function noChangeBandOf(
+	byCase: readonly number[],
+	unit = 1,
+	confidence = CONFIDENCE,
+	wider = 0,
+): { low: number; high: number } {
+	const n = byCase.length;
+	if (n < 2)
+		return { low: Number.NEGATIVE_INFINITY, high: Number.POSITIVE_INFINITY };
+	const variance = Math.max(
+		byCase.reduce((sum, each) => sum + each ** 2, 0) / (n - 1) +
+			(wider * unit ** 2) / n,
+		unit ** 2 / n,
+	);
+	const off = (tAt(n - 1, confidence) * Math.sqrt(variance)) / Math.sqrt(n);
+	return { low: -off, high: off };
+}
+
+/** C3-5: a pairwise question's no-change band as a win rate, inside 0–1, widened as `winRateOf`. */
+export function winRateBandOf(
+	deltas: readonly number[],
+	confidence = CONFIDENCE,
+): { low: number; high: number } {
+	const rate = (delta: number) => Math.min(1, Math.max(0, (delta + 1) / 2));
+	const { low, high } = noChangeBandOf(deltas, 1, confidence, WIN_RATE_WIDER);
+	return { low: rate(low), high: rate(high) };
+}
+
 /** The fewest of `n` that must go down to be clearly more than `up`; none when not even the rest of them would. */
 export function breaksFrom(n: number, up: number): number | undefined {
 	for (let down = up + 1; down + up <= n; down++)

@@ -196,7 +196,7 @@ test("T14: a result inside the original's own spread reads not yet sure (T51), n
 	const better = readOf(10);
 	expect(better?.standing).toBe("better");
 	const aa = (low: number, high: number) =>
-		({ ...better, difference: { value: 0, low, high } }) as typeof better;
+		({ ...better, spread: { low, high } }) as typeof better;
 	const [inside] = heldToSpread(
 		[better as NonNullable<typeof better>],
 		[aa(-1, 1) as NonNullable<typeof better>],
