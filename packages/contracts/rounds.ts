@@ -1,6 +1,7 @@
 // A version's round in waves (sequential-testing §2–§5): wave 0 the quick look, waves 1…n the rest by conversations, an
 // exact stop for futility after each; what the instance tells of it, and every word the CLI and the page say of it, once.
 import { dollarsText } from "./amounts";
+import { deltaWords } from "./comparison-detail";
 import {
 	type CaseInterval,
 	type StandingWord,
@@ -191,6 +192,76 @@ export const outOfReachBeforeWordsOf = ({
 	needed: number;
 }): string =>
 	`better out of reach: ${countOf(conversations, "conversation")}, a result needs ${needed}`;
+
+/**
+ * The dry run's round (sequential-testing §3.2), from the plan's sizes of waves 1…n: `replays: a quick look (1 case a
+ * conversation, once), then 3 waves of 2–3 conversations; a version that can't win stops after the wave that shows it
+ * (--full: no early stop)`.
+ */
+export function roundPlanWordsOf(waveSizes: readonly number[]): string {
+	const [fewest, most] = [Math.min(...waveSizes), Math.max(...waveSizes)];
+	const sizes = fewest === most ? `${most}` : `${fewest}–${most}`;
+	const waves = `${countOf(waveSizes.length, "wave")} of ${sizes} conversation${most === 1 ? "" : "s"}`;
+	return `replays: a quick look (1 case a conversation, once), then ${waves}; a version that can't win stops after the wave that shows it (--full: no early stop)`;
+}
+
+/** What a replay is of: `1 conversation → several cases → 3 replays each`. */
+export const replayUnitsWordsOf = (replays: number): string =>
+	`1 conversation → several cases → ${countOf(replays, "replay")} each`;
+
+/** What a part of a round sends: its replays, their judgments, about what they cost. */
+interface RoundPartSends {
+	replays: number;
+	judgments: number;
+	dollars: number;
+}
+
+/** `quick look 7 replays · 56 judgments · ~$0.02; waves up to 56 replays · 448 judgments · ~$0.12`. */
+export function roundSendsWordsOf({
+	quickLook,
+	waves,
+}: {
+	quickLook: RoundPartSends;
+	waves: RoundPartSends;
+}): string {
+	const sends = ({ replays, judgments, dollars }: RoundPartSends) =>
+		`${countOf(replays, "replay")} · ${countOf(judgments, "judgment")} · ~${dollarsText(dollars)}`;
+	return `quick look ${sends(quickLook)}; waves up to ${sends(waves)}`;
+}
+
+/** The looks left at the conversations held back, `confirmations left: 2`; with none held back, what stands in. */
+export const confirmationsLeftWordsOf = (left: number | undefined): string =>
+	left === undefined
+		? "none held back: new replays stand in"
+		: `confirmations left: ${left}`;
+
+/** A case `show <version> --not-won` lists: `<case> · <label> · −0.5 · lost 2 of 3`, the label left out when it has none. */
+export function notWonLineOf({
+	case: name,
+	label,
+	delta,
+	lost,
+	of,
+}: {
+	case: string;
+	label?: string;
+	/** On the main question, the version minus the original. */
+	delta: number;
+	/** Its judged pairs the version lost on the main question, of them all. */
+	lost: number;
+	of: number;
+}): string {
+	return [
+		name,
+		...(label ? [label] : []),
+		deltaWords(delta),
+		`lost ${lost} of ${of}`,
+	].join(" · ");
+}
+
+/** `show <version> --not-won` with no case to list. */
+export const wonEveryCaseWordsOf = (version: string): string =>
+	`${version} won every case judged`;
 
 /** The dry run's and the first `try` line's: `better can't be reached with 7 conversations at this bar`. */
 export const unreachableAtBarWordsOf = (conversations: number): string =>
