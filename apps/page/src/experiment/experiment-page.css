@@ -612,7 +612,7 @@ small.xp-room > .xp-score-interval {
 /* a case out of sight is not drawn; it takes the room it will */
 .xp-case {
 	content-visibility: auto;
-	contain-intrinsic-height: auto calc(50px + var(--rows) * 28px);
+	contain-intrinsic-height: auto calc(46px + var(--rows) * 28px);
 }
 /* always drawn: the others' room is measured from it */
 .xp-case:first-child {
