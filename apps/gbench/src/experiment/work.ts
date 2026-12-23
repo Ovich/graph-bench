@@ -6,7 +6,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import type { VerbAnswer } from "@graph-bench/contracts";
 import type { HandedOut } from "../compare";
 import type { VerbContext } from "../lib/verb-handler";
-import { type Records, Records as RecordsOf } from "../records";
+import { LINE_MARKS, type Records, Records as RecordsOf } from "../records";
 
 /** Replays sent and not back yet; how long none came in is the records' (D4-2: a failed one sent again is no return). */
 export interface ReplaysInFlight {
@@ -90,7 +90,7 @@ function underwayIn(records: Records): Underway {
 		out: new Map(),
 		serving: new Set(),
 		before: 0,
-		handed: new Map(JSON.parse(records.meta.get(HANDED_OUT_KEY) ?? "[]")),
+		handed: new Map(JSON.parse(records.meta.get(LINE_MARKS.handedOut) ?? "[]")),
 		records,
 		heldSince: Date.now(),
 	}));
@@ -98,38 +98,28 @@ function underwayIn(records: Records): Underway {
 	return underway;
 }
 
-const HANDED_OUT_KEY = "judge_files_handed_out";
-
-/** When a judging agent last asked for files (`gbench judge`), epoch ms: kept in the records, every checkout's lines read it. */
-const JUDGE_ASKED_KEY = "judge_asked_at";
-/** When `gbench judge` last told its agent to stop (nothing left, or a stop), epoch ms: one that asked since is still in its loop. */
-const JUDGE_ENDED_KEY = "judge_ended_at";
-/** The line under way, as typed, kept in the records until it ends: a bench that ended under it finds it cut off (J-1). */
-const LINE_UNDER_WAY_KEY = "line_under_way";
-/** The comparisons the last line asked the judges of, kept: files of versions left behind are handed to nobody. */
-const JUDGED_FOR_KEY = "judged_for_line";
 /** How long after a bench starts a line it finds cut off is waited for: the line typed again rejoins it (J-1). */
 const CUT_OFF_WAIT_MS = 10 * 60_000;
 
 export const Work = {
 	/** A judging agent is there: `gbench judge` asked now, or still waits. */
 	judgeAsked(records: Records): void {
-		records.meta.set(JUDGE_ASKED_KEY, String(Date.now()));
+		records.meta.set(LINE_MARKS.judgeAsked, String(Date.now()));
 	},
 	/** When a judging agent last asked, epoch ms; 0 when none ever did. */
 	judgeAskedAt: (records: Records): number =>
-		Number(records.meta.get(JUDGE_ASKED_KEY) ?? 0),
+		Number(records.meta.get(LINE_MARKS.judgeAsked) ?? 0),
 	/** `gbench judge` told its agent to stop: an ask before it is no agent in its loop any more. */
 	judgeToldToEnd(records: Records): void {
-		records.meta.set(JUDGE_ENDED_KEY, String(Date.now()));
+		records.meta.set(LINE_MARKS.judgeEnded, String(Date.now()));
 	},
 	/**
 	 * J-1: a judging agent still in its loop: it asked within `withinMs` and was not told to stop since, though busy with
 	 * its judges of the last wave.
 	 */
 	isJudgeInLoop: (records: Records, withinMs: number): boolean => {
-		const askedAt = Number(records.meta.get(JUDGE_ASKED_KEY) ?? 0);
-		const toldAt = Number(records.meta.get(JUDGE_ENDED_KEY) ?? 0);
+		const askedAt = Number(records.meta.get(LINE_MARKS.judgeAsked) ?? 0);
+		const toldAt = Number(records.meta.get(LINE_MARKS.judgeEnded) ?? 0);
 		return askedAt > toldAt && Date.now() - askedAt < withinMs;
 	},
 	/**
@@ -140,7 +130,7 @@ export const Work = {
 		const now = underwayIn(records);
 		if (now.line || Date.now() - now.heldSince >= CUT_OFF_WAIT_MS)
 			return undefined;
-		return records.meta.get(LINE_UNDER_WAY_KEY) || undefined;
+		return records.meta.get(LINE_MARKS.underWay) || undefined;
 	},
 	/**
 	 * `work` begun at once, its answer given to every line that asks the same; `key` tells it from another of the same line.
@@ -186,8 +176,8 @@ export const Work = {
 			at: Date.now(),
 			recordedAt: clock().getTime(),
 		};
-		records.meta.set(LINE_UNDER_WAY_KEY, typed);
-		records.meta.set(JUDGED_FOR_KEY, "[]");
+		records.meta.set(LINE_MARKS.underWay, typed);
+		records.meta.set(LINE_MARKS.judgedFor, "[]");
 		now.before = records.comparisons.newest(1)[0]?.n ?? 0;
 		const worked = lineOf.run(own, async () => {
 			await Promise.resolve();
@@ -211,7 +201,7 @@ export const Work = {
 			)
 			.then(() => {
 				if (now.line !== own) return;
-				now.records.meta.set(LINE_UNDER_WAY_KEY, "");
+				now.records.meta.set(LINE_MARKS.underWay, "");
 				now.line = undefined;
 				now.began = undefined;
 				now.doing = "";
@@ -290,10 +280,10 @@ export const Work = {
 	},
 	/** The line at work asks the judges of these comparisons. */
 	judgesFor: (records: Records, comparisons: readonly number[]): void =>
-		records.meta.set(JUDGED_FOR_KEY, JSON.stringify(comparisons)),
+		records.meta.set(LINE_MARKS.judgedFor, JSON.stringify(comparisons)),
 	/** The comparisons the last line asked the judges of: what is left of others waits for its line; undefined, never kept. */
 	judgedFor: (records: Records): number[] | undefined =>
-		JSON.parse(records.meta.get(JUDGED_FOR_KEY) || "null") ?? undefined,
+		JSON.parse(records.meta.get(LINE_MARKS.judgedFor) || "null") ?? undefined,
 	nextTry: (records: Records): number | undefined =>
 		underwayIn(records).nextTry,
 	before: (records: Records): number => underwayIn(records).before,
@@ -315,6 +305,6 @@ export const Work = {
 	/** The hand-outs written to the records open now: a bench started again never hands one out again before its judge had its time. */
 	keepHanded: (records: Records): void => {
 		const { handed, records: openNow } = underwayIn(records);
-		openNow.meta.set(HANDED_OUT_KEY, JSON.stringify([...handed]));
+		openNow.meta.set(LINE_MARKS.handedOut, JSON.stringify([...handed]));
 	},
 };

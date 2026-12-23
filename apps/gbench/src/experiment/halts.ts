@@ -8,9 +8,7 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { lineKindOf } from "../lib/command-lines";
-import type { Records } from "../records";
-
-const HALT_KEY = "experiment_halt";
+import { LINE_MARKS, type Records } from "../records";
 
 const LINE_VERBS: readonly VerbName[] = ["start", "try", "finish"];
 
@@ -54,10 +52,10 @@ export const Halts = {
 					at: new Date().toISOString(),
 				};
 		if (halt || Halts.last(records))
-			records.meta.set(HALT_KEY, halt ? JSON.stringify(halt) : "");
+			records.meta.set(LINE_MARKS.halt, halt ? JSON.stringify(halt) : "");
 	},
 	last(records: Pick<Records, "meta">): Halt | undefined {
-		const kept = records.meta.get(HALT_KEY);
+		const kept = records.meta.get(LINE_MARKS.halt);
 		return kept ? (JSON.parse(kept) as Halt) : undefined;
 	},
 };
