@@ -190,7 +190,8 @@ function stageOf(
 				: undefined,
 		),
 		...(since ? { since } : {}),
-		...(times.some((each) => each.startedAt) ? { times } : {}),
+		// D2-6: replays all reused are timed by none of this experiment's, and still said
+		...(times.some((each) => each.startedAt || each.reused) ? { times } : {}),
 		...(isUnderway && nextTry && standing.doing === "waiting on the rate limit"
 			? { nextTry: new Date(nextTry).toISOString() }
 			: {}),
@@ -310,6 +311,7 @@ function haltOn(
 		cause: halt.cause,
 		...(halt.next ? { next: halt.next } : {}),
 		who: halt.who ?? "agent",
+		at: halt.at,
 	};
 }
 

@@ -132,7 +132,7 @@ export function StageSteps(props: { stage: ExperimentStage; version: string }) {
 			data-component="StageSteps"
 			style={{ "--share": `${shareOf(stage)}%` } as React.CSSProperties}
 		>
-			{NAMES(props.version).map((name, at) => {
+			{NAMES(props.version).map((name, at, names) => {
 				const place = placeOf(stage, at);
 				const count =
 					place === "done"
@@ -170,6 +170,8 @@ export function StageSteps(props: { stage: ExperimentStage; version: string }) {
 								at={at}
 								version={props.version}
 								now={now}
+								stopped={place === "halt" ? stage.halt : undefined}
+								waitsOn={!place && stage.halt ? names[stage.at] : undefined}
 							/>
 						</span>
 					</div>
