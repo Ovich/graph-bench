@@ -1,8 +1,9 @@
 // What `/` takes (see-graph#D27, prototype p-find): a canonical address, `<graph_id>[/<run>[/<call>]]`, or a lab's
 // address, read by `lab/` (call-labs#D15), read into where the page goes (calls#D21).
-import type { PageAddress } from "../attention";
+import { NOW_PLACE, type PageAddress } from "../attention";
 import { isExperimentsAddress } from "../experiment";
 import { EXPERIMENTS_ADDRESS, labOfTyped } from "../lab";
+import { NOW_ADDRESS } from "./history-place";
 
 /** The CLI's address of a version's replay: `v1/r12`, `original/r3`. */
 const VERSION_REPLAY = /^(?:v\d+|original)\/r\d+$/;
@@ -27,6 +28,7 @@ export function addressFrom(
 		.filter(Boolean);
 	if (parts[0] === projectName && parts.length > 1) parts.shift();
 	if (parts.join("/") === EXPERIMENTS_ADDRESS) return { goTo: { lab: "" } };
+	if (parts.join("/") === NOW_ADDRESS) return { goTo: NOW_PLACE };
 	if (isExperimentsAddress(parts.join("/")))
 		return { goTo: { lab: parts.join("/") } };
 	const lab = labOfTyped(parts.join("/"));

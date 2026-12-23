@@ -40,6 +40,8 @@ test("the project's name in the menu at the left breaks after its underscores on
 			onToggleTheme={() => {}}
 			folded={false}
 			onFold={() => {}}
+			onNowShown={false}
+			onNow={() => {}}
 			onLabs={false}
 			onExperiments={() => {}}
 			onCallLabsShown={false}

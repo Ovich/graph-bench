@@ -116,14 +116,13 @@ function NowQuiet(props: { isRecording: boolean; lastRunMs?: number }) {
 			Recording is on · <b>no run right now</b>
 			{props.lastRunMs !== undefined &&
 				` · last run ${agoWordsOf(props.lastRunMs)}`}
-			. The next run of a served graph appears here as it is recorded. Start one
-			from your app, or <code>gbench run &lt;graph&gt;</code>.
+			. The next run of a served graph appears here as it is recorded: start one
+			from your app, or have your agent run one.
 		</div>
 	) : (
 		<div className="now-empty" data-testid="now-off">
 			Recording is <b>off</b>: no new run is kept. These are the runs kept
-			before. Turn it on with the switch in the rail, or{" "}
-			<code>gbench record on</code>.
+			before. Turn it on with the switch in the rail.
 		</div>
 	);
 }

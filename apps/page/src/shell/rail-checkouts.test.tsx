@@ -56,6 +56,8 @@ const railOf = (
 			onToggleTheme={() => {}}
 			folded={false}
 			onFold={() => {}}
+			onNowShown={false}
+			onNow={() => {}}
 			onLabs={false}
 			onExperiments={() => {}}
 			onCallLabsShown={false}
@@ -105,13 +107,14 @@ test("several checkouts: each graph once, with one count, one highlight and one 
 
 test("a graph only some servers give says whose, one that all give says nothing", () => {
 	const html = railOf(several);
-	expect(html).toMatch(/title="served by fix-refunds"[^>]*>.*?draft/);
-	expect(html).toMatch(/title="served by main"[^>]*>.*?review/);
+	// doc 1374: the row's tooltip says its runs first, then whose servers give it
+	expect(html).toMatch(/title="5 runs\nserved by fix-refunds"[^>]*>.*?draft/);
+	expect(html).toMatch(/title="5 runs\nserved by main"[^>]*>.*?review/);
 	const all = /<button[^>]*sidebar-graph-agent[^>]*>/.exec(html)?.[0];
-	expect(all).not.toContain("title=");
+	expect(all).toContain('title="5 runs"');
 	expect(
 		railOf([server(1, "a", [graph("old", "gone")]), server(2, "b", [])]),
-	).toContain('title="served by no server now"');
+	).toContain("served by no server now");
 });
 
 test("a graph is up while one server has it up, and is read from that one", () => {
@@ -170,6 +173,8 @@ test("V2-10: before the bench's first answer the rail claims no budget, no graph
 			onToggleTheme={() => {}}
 			folded={false}
 			onFold={() => {}}
+			onNowShown={false}
+			onNow={() => {}}
 			onLabs={false}
 			onExperiments={() => {}}
 			onCallLabsShown={false}

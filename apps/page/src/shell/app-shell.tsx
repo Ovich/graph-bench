@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import {
+	isGraphPlace,
 	isLabPlace,
+	isNowPlace,
 	type LabPlace,
+	NOW_PLACE,
 	newestActOf,
 	type PageAddress,
 	placeOf,
@@ -21,7 +24,7 @@ import {
 import { localTimeOf } from "../lib/local-time";
 import { useBeat } from "../lib/pulse";
 import { NotRecordingBanner } from "../recording";
-import { RunPicker } from "../runs";
+import { liveRunsOf, NowView, RunPicker } from "../runs";
 import { useRunStore } from "../store";
 import { useThemeToggle } from "../theme";
 import { ActivityPanel } from "./activity-panel";
@@ -38,7 +41,8 @@ import {
 	historyPlaceOfKey,
 } from "./history-place";
 import { AddressBar, AddressField, GraphSwitcher } from "./keyboard-places";
-import { landingPlaceOf } from "./landing-place";
+import { isLandingOnNowAt, landingPlaceOf } from "./landing-place";
+import { LiveNow, NowHeader } from "./live-now";
 import { NoGraphYet } from "./no-graph-yet";
 import { addressFrom, type HeldPlaces } from "./page-address";
 import { usePageTool } from "./page-tools";
@@ -83,7 +87,8 @@ export function AppShell() {
 	);
 	const labPlace = labPlaceShown(page.shown);
 	const graphPlace =
-		page.shown && !isLabPlace(page.shown) ? page.shown : undefined;
+		page.shown && isGraphPlace(page.shown) ? page.shown : undefined;
+	const isNowShown = page.shown !== undefined && isNowPlace(page.shown);
 	const [tool, setTool] = usePageTool(placeAtLoad?.tool);
 	const shown = useShownGraph({
 		place: graphPlace,
@@ -111,13 +116,18 @@ export function AppShell() {
 	/** A place named from elsewhere: one with a call opens on Calls, unless a page that lists calls is shown. */
 	const goTo = (place: PageAddress) => {
 		show(place);
-		if (!isLabPlace(place) && place.call && tool !== "cost" && tool !== "cache")
+		if (
+			isGraphPlace(place) &&
+			place.call &&
+			tool !== "cost" &&
+			tool !== "cache"
+		)
 			setTool("calls");
 	};
 	/** L-4: the newest act names no run (a graph attached, say): the newest run instead, as the page lands. */
 	const goToNewest = (place: PageAddress) =>
 		goTo(
-			isLabPlace(place) || place.run
+			!isGraphPlace(place) || place.run
 				? place
 				: (landingPlaceOf(lastState, { isNewestRunAsked: true }) ?? place),
 		);
@@ -133,7 +143,7 @@ export function AppShell() {
 	const [linkProblem, setLinkProblem] = useState<string>();
 	const restore = (place: HistoryPlace) => {
 		if (place.address) {
-			if (!isLabPlace(place.address) && place.tool)
+			if (isGraphPlace(place.address) && place.tool)
 				shown.keepTool(place.address.graphId);
 			show(place.address);
 		}
@@ -177,15 +187,22 @@ export function AppShell() {
 	);
 	// the link the page was opened at, once the graphs it may name are read
 	const atLoad = useRef(keyInAddress());
+	const nowLandingTaken = useRef(false);
 	useEffect(() => {
 		const key = atLoad.current;
-		if (key === undefined || !lastState) return;
+		if (!lastState) return;
+		// doc 1374: a page opened at no address lands on Now while recording is on and runs are arriving
+		if (key === undefined && !nowLandingTaken.current) {
+			nowLandingTaken.current = true;
+			if (isLandingOnNowAt(lastState, Date.now())) show(NOW_PLACE);
+		}
+		if (key === undefined) return;
 		atLoad.current = undefined;
 		const known = historyPlaceOfKey(key)?.address;
 		if (!known) followLink(key);
 		// L-a: a place the page wrote, its graph since gone, is followed as its words, so it lands as a link does
 		else if (
-			!isLabPlace(known) &&
+			isGraphPlace(known) &&
 			!graphs.some((graph) => graph.graph_id === known.graphId)
 		)
 			followLink([known.graphId, known.run].filter(Boolean).join("/"));
@@ -215,9 +232,11 @@ export function AppShell() {
 	}, [page.shown]);
 	const shownAddress = labPlace
 		? historyKeyOf({ address: labPlace })
-		: [graphPlace?.graphId, shown.runName, shown.openedCall]
-				.filter(Boolean)
-				.join("/");
+		: isNowShown
+			? historyKeyOf({ address: NOW_PLACE })
+			: [graphPlace?.graphId, shown.runName, shown.openedCall]
+					.filter(Boolean)
+					.join("/");
 	const runState = useRunState(
 		graphPlace?.graphId ?? "",
 		graphPlace ? shown.shownRun?.name : undefined,
@@ -256,6 +275,13 @@ export function AppShell() {
 		show(runPlace());
 		setTool("state");
 	};
+	const liveNow = (
+		<LiveNow
+			liveCount={liveRunsOf(lastState?.runs ?? []).length}
+			isRecording={lastState?.recording.on ?? false}
+			onOpenNow={() => show(NOW_PLACE)}
+		/>
+	);
 	return (
 		<div className={rail.folded ? "app folded" : "app"} data-testid="app-shell">
 			{/* V2-9: the first Tab stop leads past the menu and its graphs, straight to what is shown */}
@@ -285,6 +311,8 @@ export function AppShell() {
 				onToggleTheme={toggleTheme}
 				folded={rail.folded}
 				onFold={rail.toggle}
+				onNowShown={isNowShown}
+				onNow={() => show(NOW_PLACE)}
 				onLabs={labPlace !== undefined}
 				onExperiments={() => show({ lab: "" })}
 				onCallLabsShown={isCallLabsAddress(labPlace?.lab)}
@@ -308,6 +336,7 @@ export function AppShell() {
 					onFollowNesting={followNesting}
 					liveSeq={liveSeq}
 					tool={tool}
+					liveNow={liveNow}
 					onGraphs={opened.openGraphs}
 					onTool={(next) => {
 						// leaving State and Client drops the Client row State was opened from
@@ -330,6 +359,7 @@ export function AppShell() {
 					}
 				/>
 			)}
+			{isNowShown && <NowHeader liveNow={liveNow} />}
 			<main
 				className={disconnected ? "main stale" : "main"}
 				ref={content}
@@ -374,6 +404,13 @@ export function AppShell() {
 						liveSeq={liveSeq}
 						onAddress={(lab) => show({ lab })}
 						instance={lastState}
+					/>
+				)}
+				{isNowShown && lastState && (
+					<NowView
+						runs={lastState.runs}
+						isRecording={lastState.recording.on}
+						onOpenRun={(run) => show({ graphId: run.graphId, run: run.name })}
 					/>
 				)}
 				{graphPlace && (
