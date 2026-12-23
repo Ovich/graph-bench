@@ -2,6 +2,8 @@
 // `({ input, seed })` that returns a few `key:value` tags. Run once per entry, in its own process, once its root's run is
 // over and a read brings no more lines of it (its seed whole); kept with the entry under a hash of the program, the input and the seed, which
 // a duplicate shares and takes the tags of, so only a changed program runs it again. The bench infers nothing of its own.
+// The program may answer `{ tags, description }` instead (sequential-testing §8 Q15): the description, one line of the
+// business case, is kept with the entry and once for its case (`case_descriptions`), the label a case is shown by.
 // Each entry keeps what gave its tags, the program's mark and the tagging rule's version (T52): on open, an entry kept
 // under another of either is re-tagged from its whole seed, said once; an experiment already started keeps its cases.
 import { createHash } from "node:crypto";
@@ -9,7 +11,7 @@ import { resolve } from "node:path";
 import type { RootEnd } from "../calls";
 import { runScript, type ScriptInputAsked } from "../lib/check-scripts";
 import { selfCommand } from "../lib/self-command";
-import type { EntryRecord, Records } from "../records";
+import type { EntryRecord, Records, TagsGiven } from "../records";
 import { scriptMarkOf } from "../records";
 import { Versions } from "../versions";
 
@@ -177,7 +179,7 @@ function taggedNow(
 			: entry.taggedBy?.program !== program.mark && PROGRAM_CHANGED;
 		if (entry.tags && why) retagged.set(why, (retagged.get(why) ?? 0) + 1);
 		const known = records.entries.tagsUnder(tagsHash, TAGGING_RULE);
-		if (known) records.entries.setTags(entry.entry, known, tagsHash, by);
+		if (known) keepTagsGiven(records, entry.entry, known, tagsHash, by);
 		else due.set(tagsHash, [...(due.get(tagsHash) ?? []), entry]);
 	}
 	tagAll(records, program.file, due, by);
@@ -249,13 +251,40 @@ function tagAll(
 	);
 	const ran = runScript(file, inputs, selfCommand());
 	for (const [at, [tagsHash, same]] of [...due].entries()) {
-		const answer = "answers" in ran ? ran.answers[at] : undefined;
-		const tags = Array.isArray(answer)
-			? answer.filter(
+		const given = tagsGivenOf("answers" in ran ? ran.answers[at] : undefined);
+		for (const entry of same)
+			keepTagsGiven(records, entry.entry, given, tagsHash, by);
+	}
+}
+
+/** The program's answer read: a list of tags, or `{ tags, description }`; anything that is no tag or no text, none. */
+function tagsGivenOf(answer: unknown): TagsGiven {
+	const { tags, description } = Array.isArray(answer)
+		? { tags: answer, description: undefined }
+		: ((answer ?? {}) as { tags?: unknown; description?: unknown });
+	const line =
+		typeof description === "string"
+			? description.replace(/\s+/g, " ").trim()
+			: "";
+	return {
+		tags: Array.isArray(tags)
+			? tags.filter(
 					(tag): tag is string => typeof tag === "string" && TAG.test(tag),
 				)
-			: [];
-		for (const entry of same)
-			records.entries.setTags(entry.entry, tags, tagsHash, by);
-	}
+			: [],
+		...(line ? { description: line } : {}),
+	};
+}
+
+/** Its tags on the entry, and its description kept for the case the first time one is given (never replaced). */
+function keepTagsGiven(
+	records: Records,
+	entry: string,
+	given: TagsGiven,
+	tagsHash: string,
+	by: NonNullable<EntryRecord["taggedBy"]>,
+): void {
+	records.entries.setTags(entry, given, tagsHash, by);
+	if (given.description)
+		records.caseDescriptions.keep("case", entry, given.description, "tags");
 }

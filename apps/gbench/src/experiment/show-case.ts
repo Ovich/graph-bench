@@ -5,6 +5,7 @@ import {
 	type PairJudgement,
 	reasonInNames,
 } from "@graph-bench/contracts";
+import { experimentLabellingOf } from "../cases";
 import { Compare, ordersOf, pairAnswersOf, readTextsOf } from "../compare";
 import { localTimeText } from "../lib/local-time";
 import { moneyText } from "../lib/money-text";
@@ -53,6 +54,8 @@ function lossesOf(answers: readonly PairJudgement[]): number {
 export interface CaseShown {
 	version: string;
 	case: string;
+	/** Its business-case label (sequential-testing #D17), as the page's case head says it. */
+	label?: string;
 	/** Which replay, of how many. */
 	replay: number;
 	of: number;
@@ -110,9 +113,11 @@ export function caseOf(
 		: version === original
 			? undefined
 			: on(original)[0];
+	const label = experimentLabellingOf(records, experiment).labelOf(name);
 	return {
 		version,
 		case: name,
+		...(label ? { label } : {}),
 		replay: index + 1,
 		of: samples.length,
 		made: madeWhere(records, experiment, sample, original),
@@ -326,7 +331,7 @@ export function shownLines(
 	const read = (of: SampleRecord) =>
 		block(readOf(records, shown, of, experiment));
 	return [
-		`${version}/${shown.case} · replay ${replay} of ${of} · ${shown.made}`,
+		`${version}/${shown.case}${shown.label ? ` · ${shown.label}` : ""} · replay ${replay} of ${of} · ${shown.made}`,
 		...answerLines(shown, original),
 		...(against ? [`  ${original}`, ...read(against)] : []),
 		`  ${version}`,

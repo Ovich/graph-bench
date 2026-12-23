@@ -2056,6 +2056,42 @@ test("T146 parity: where a pair's two judgments disagreed, show v1 counts it per
 	).toContain(` · ${disagreed}`);
 }, 60_000);
 
+test("P5 parity (sequential-testing #D17): a case's business-case label, said alike by show <version>/<case>, its --json and the page's case head (/api/comparisons)", async () => {
+	const { shopWith } = await import("../experiment/shop.fixture");
+	const { showExperiment } = await import("../experiment/show-verb");
+	const { comparisonDetailResponse } = await import("./comparison-route");
+	const shop = shopWith({ conversations: 6 });
+	await shop.judged(shop.start());
+	await shop.judged(
+		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
+	);
+	const comparison = shop.records.comparisons
+		.of(1)
+		.findLast((each) => each.setup.b === "v1");
+	const detail = (await comparisonDetailResponse(
+		shop.records,
+		String(comparison?.n),
+	).json()) as ComparisonDetail;
+	const [first] = detail.cases;
+	if (!first?.label) throw new Error("no labelled case on the page");
+	// no tags program and no balance key: the fallback, its turn and what it was asked
+	expect(first.label).toMatch(/^turn \d+ · "/);
+	const shown = showExperiment(shop.context, {
+		verb: "show",
+		args: [`v1/${first.case}`],
+		flags: {},
+		folder: shop.folder,
+	});
+	expect(shown.text.split("\n")[0]).toContain(
+		`v1/${first.case} · ${first.label} · replay`,
+	);
+	expect((shown.data as { label?: string }).label).toBe(first.label);
+	const head = detail.conversationHeads?.find((each) =>
+		each.cases.includes(first.case),
+	);
+	expect(head?.label).toBeDefined();
+}, 60_000);
+
 test("W-8, W-9 parity: a result inside the original's own spread, said by show and the version's line on the page in one set of words", async () => {
 	const { Compare } = await import("../compare");
 	const { aimWordsOf } = (await import(

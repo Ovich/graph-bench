@@ -47,6 +47,8 @@ export interface EntryRecord {
 	/** The invoke line's time, ISO. */
 	startedAt: string;
 	tags?: string[];
+	/** The tags program's one-line business case for it (sequential-testing #D17); none when the program gave none. */
+	description?: string;
 	tagsHash?: string;
 	/** What gave its tags (T52): the tags program's mark and the tagging rule's version; a change of either re-tags it. */
 	taggedBy?: TaggedBy;
@@ -65,7 +67,7 @@ export const functionPathsOf = (
 		.map(([path]) => path);
 
 /** The tags program's mark and the tagging rule's version an entry's tags were computed under (T52). */
-interface TaggedBy {
+export interface TaggedBy {
 	program: string;
 	rule: number;
 }
@@ -101,6 +103,7 @@ interface EntryRow {
 	data_version: string | null;
 	started_at: string;
 	tags: string | null;
+	description: string | null;
 	tags_hash: string | null;
 	tags_program: string | null;
 	tags_rule: number | null;
@@ -112,7 +115,7 @@ export const ENTRIES_TABLES = `
 CREATE TABLE IF NOT EXISTS entries (
 	entry TEXT PRIMARY KEY, root TEXT NOT NULL, parent_entry TEXT, run_id TEXT NOT NULL, thread_id TEXT, graph_id TEXT NOT NULL,
 	origin TEXT NOT NULL, input TEXT, configurable TEXT NOT NULL, dropped TEXT, replay TEXT, data_version TEXT,
-	started_at TEXT NOT NULL, tags TEXT, tags_hash TEXT, not_hermetic TEXT, tags_program TEXT, tags_rule INTEGER, seed_resolved TEXT, root_seq INTEGER, secret_shaped TEXT, dropped_kinds TEXT, recursion_limit INTEGER
+	started_at TEXT NOT NULL, tags TEXT, tags_hash TEXT, not_hermetic TEXT, tags_program TEXT, tags_rule INTEGER, seed_resolved TEXT, root_seq INTEGER, secret_shaped TEXT, dropped_kinds TEXT, recursion_limit INTEGER, description TEXT
 );
 CREATE INDEX IF NOT EXISTS entries_by_run ON entries (run_id);
 CREATE INDEX IF NOT EXISTS entries_by_root ON entries (root);
@@ -175,6 +178,7 @@ const entryOf = (row: EntryRow): EntryRecord => ({
 	...(row.data_version ? { dataVersion: row.data_version } : {}),
 	startedAt: row.started_at,
 	...(row.tags ? { tags: JSON.parse(row.tags) } : {}),
+	...(row.description ? { description: row.description } : {}),
 	...(row.tags_hash ? { tagsHash: row.tags_hash } : {}),
 	...(row.tags_program && row.tags_rule !== null
 		? { taggedBy: { program: row.tags_program, rule: row.tags_rule } }
@@ -374,15 +378,6 @@ export function entryReadsOf(database: Database) {
 				for (const at of tree)
 					for (const child of children.get(at) ?? []) tree.push(child.entry);
 				return tree;
-			},
-			/** The tags an entry was given under this hash and rule, when one was: a duplicate takes them, the program not run. */
-			tagsUnder: (tagsHash: string, rule: number): string[] | undefined => {
-				const row = database
-					.query<{ tags: string }, [string, number]>(
-						"SELECT tags FROM entries WHERE tags_hash = ? AND tags_rule = ? AND tags IS NOT NULL LIMIT 1",
-					)
-					.get(tagsHash, rule);
-				return row ? JSON.parse(row.tags) : undefined;
 			},
 			/** Every entry kept with a run, none of a replay. */
 			kept: (): EntryRecord[] =>
@@ -713,16 +708,6 @@ export function entryWritesOf(database: Database) {
 					JSON.stringify(read),
 					read.entry,
 				]),
-			setTags: (
-				entry: string,
-				tags: string[],
-				tagsHash: string,
-				by: TaggedBy,
-			) =>
-				database.run(
-					"UPDATE entries SET tags = ?, tags_hash = ?, tags_program = ?, tags_rule = ? WHERE entry = ?",
-					[JSON.stringify(tags), tagsHash, by.program, by.rule, entry],
-				),
 		},
 	};
 }

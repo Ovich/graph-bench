@@ -85,11 +85,12 @@ test("a version's verdict again, and one case: both outputs, what each judge cho
 	// T54: where each sample was made
 	expect(one.text).toMatch(
 		new RegExp(
-			`v2/${name} · replay 1 of 3 · replayed in try \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d`,
+			`v2/${name} · turn \\d+ · "[^"]*" · replay 1 of 3 · replayed in try \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d`,
 		),
 	);
+	// sequential-testing #D17: its business-case label beside its name
 	expect(show(shop, `original/${name}`).text).toContain(
-		`original/${name} · replay 1 of 3 · from start `,
+		`original/${name} · turn 1 · "question of ${name}" · replay 1 of 3 · from start `,
 	);
 	expect(one.text).toContain("says when: original · by rule");
 	expect(one.text).toContain(
