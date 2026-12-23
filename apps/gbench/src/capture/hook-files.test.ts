@@ -73,7 +73,9 @@ test("T19: the other builds' hook folders no live server loaded are pruned; the 
 	const stale = folder("0.2.3");
 	const ended = folder("0.2.3-dev-abc", 999_999);
 	const live = folder("0.2.4-aaaaaaaaaaaa", 4242);
-	expect(pruneUnusedHookFolders((pid) => pid === 4242).sort()).toEqual(
+	// past the grace an unmarked folder of an older build is kept for (C3-1)
+	const later = Date.now() + 2 * 24 * 60 * 60 * 1000;
+	expect(pruneUnusedHookFolders((pid) => pid === 4242, later).sort()).toEqual(
 		[stale, ended].sort(),
 	);
 	expect([existsSync(current), existsSync(live)]).toEqual([true, true]);
@@ -103,7 +105,30 @@ test("C3-1: a hook folder a live bench holds for its version servers stays when 
 	writeFileSync(join(held, "node", "capture.mjs"), "", { mode: 0o444 });
 	mkdirSync(join(held, "held"), { recursive: true });
 	writeFileSync(join(held, "held", "4343"), "");
-	expect(pruneUnusedHookFolders((pid) => pid === 4343)).not.toContain(held);
+	const later = Date.now() + 2 * 24 * 60 * 60 * 1000;
+	expect(pruneUnusedHookFolders((pid) => pid === 4343, later)).not.toContain(
+		held,
+	);
 	expect(existsSync(held)).toBe(true);
-	expect(pruneUnusedHookFolders(() => false)).toContain(held);
+	expect(pruneUnusedHookFolders(() => false, later)).toContain(held);
+});
+
+test("C3-1: every process that writes the hook files holds them while it lives, whatever it is", async () => {
+	const { writeCaptureHookFiles } = await import("./hook-files");
+	const folder = dirname(dirname(writeCaptureHookFiles().nodeHook));
+	expect(existsSync(join(folder, "held", String(process.pid)))).toBe(true);
+});
+
+test("C3-1: a folder an older build wrote, unmarked (its build holds nothing), stays a day: its bench may be about to start a server on it", async () => {
+	const { pruneUnusedHookFolders, writeCaptureHookFiles } = await import(
+		"./hook-files"
+	);
+	const home = dirname(dirname(dirname(writeCaptureHookFiles().nodeHook)));
+	const older = join(home, "0.2.3-0123456789ab");
+	mkdirSync(join(older, "node"), { recursive: true });
+	writeFileSync(join(older, "node", "capture.mjs"), "", { mode: 0o444 });
+	expect(pruneUnusedHookFolders(() => false)).not.toContain(older);
+	expect(existsSync(older)).toBe(true);
+	const later = Date.now() + 2 * 24 * 60 * 60 * 1000;
+	expect(pruneUnusedHookFolders(() => false, later)).toContain(older);
 });
