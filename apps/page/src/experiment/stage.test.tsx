@@ -109,3 +109,52 @@ test("D2-2: a line stopped with its judge files waiting says them as its next, i
 		"12 files to judge and no judging agent asked for them in 60 s Next: 12 judge files waiting: gbench judge",
 	);
 });
+
+test("D4-1: the original's replays still coming in beside a version's read their count, as show's stage line does, never done", () => {
+	const replaying: ExperimentStage = {
+		at: 2,
+		words: "replaying v1 · 380 of 480 replays",
+		done: 380,
+		of: 480,
+		unit: "replays",
+		times: [
+			{
+				at: 1,
+				name: "original replays",
+				done: 400,
+				of: 480,
+				startedAt: "2026-12-23T08:18:00.000Z",
+				reused: 18,
+			},
+			{
+				at: 2,
+				name: "v1 replays",
+				done: 380,
+				of: 480,
+				startedAt: "2026-12-23T08:18:00.000Z",
+				left: { words: "about 2 min left", how: "100 replays to go" },
+			},
+		],
+	};
+	const steps = renderToStaticMarkup(
+		<StageSteps stage={replaying} version="v1" />,
+	);
+	expect(steps).toMatch(
+		/<div class="now"[^>]*><b>original replays<\/b><span class="count">400 of 480 replays/,
+	);
+	expect(steps).not.toMatch(/<b>original replays<\/b><span class="count">done/);
+	expect(steps).toContain("original replays · 400 of 480 replays");
+	// all in, it is done
+	const allIn = renderToStaticMarkup(
+		<StageSteps
+			stage={{
+				...replaying,
+				times: replaying.times?.map((each) => ({ ...each, done: each.of })),
+			}}
+			version="v1"
+		/>,
+	);
+	expect(allIn).toMatch(
+		/<div class="done"[^>]*><b>original replays<\/b><span class="count">done/,
+	);
+});
