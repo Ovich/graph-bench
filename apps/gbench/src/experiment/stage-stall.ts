@@ -40,6 +40,23 @@ export function judgingStalledWords(
 		: ` · stalled ${minutesOf(standingMs)} min on the judging agent: gbench judge`;
 }
 
+/**
+ * C3-3: `, no progress for 8 min · its server's log: <path>`, said in place of a time left once a replay stage under way,
+ * none in flight, has had none in for 5 min: as of its last one in, or of its line's start when that is later (a line
+ * started again after a killed bench). A time left told as of the last one in would stand still, and lie.
+ */
+export function noProgressWords(
+	lastInMs: number | undefined,
+	lineBeganMs: number | undefined,
+	serverLog: string | undefined,
+	now = Date.now(),
+): string | undefined {
+	const standingMs = now - Math.max(lastInMs ?? 0, lineBeganMs ?? 0);
+	return standingMs >= FLOOR_MS
+		? `, no progress for ${minutesOf(standingMs)} min${serverLog ? ` · its server's log: ${serverLog}` : ""}`
+		: undefined;
+}
+
 /** A line's words unmoved so long, nothing in flight, is stuck, not slow: no server start takes it (C3-4). */
 const STUCK_MS = 10 * 60_000;
 

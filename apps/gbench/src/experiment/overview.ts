@@ -23,7 +23,11 @@ import { heldReplays } from "./held-replays";
 import { isJudgesStop } from "./scored";
 import { setupsOf } from "./setups";
 import { inFlightWords } from "./stage-pace";
-import { judgingStalledWords, replaysStalledWords } from "./stage-stall";
+import {
+	judgingStalledWords,
+	noProgressWords,
+	replaysStalledWords,
+} from "./stage-stall";
 import { soFarWords, stageNameOf, stageTimesOf } from "./stage-times";
 import {
 	isLeft,
@@ -145,8 +149,16 @@ function paceWordsOf(
 		);
 	const inFlight = Work.inFlight(records);
 	const server = standing.at === 1 ? "the original" : version;
+	const stillWords =
+		inFlight.count === 0 &&
+		noProgressWords(
+			standing.timed.doneAt.at(-1) ?? standing.timed.startedAt,
+			Work.began(records)?.at,
+			records.versions.get(version)?.log,
+		);
 	return (
-		replaysStalledWords(inFlight, server) ?? leftWords + inFlightWords(inFlight)
+		replaysStalledWords(inFlight, server) ??
+		(stillWords || leftWords + inFlightWords(inFlight))
 	);
 }
 
