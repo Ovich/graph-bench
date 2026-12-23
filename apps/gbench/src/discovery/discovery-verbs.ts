@@ -44,8 +44,10 @@ import {
 } from "./brief-serving";
 import {
 	AUTH_ENV,
+	BRIEF_APP_RUNS_NAMED,
 	BRIEF_NOTICES_MAX,
 	BRIEF_ROWS_MOST,
+	LAST_BRIEF_RUN,
 	LAST_BRIEF_SEQ,
 } from "./consts";
 import { firstRunLine } from "./graph-input";
@@ -597,6 +599,38 @@ function notServedAnswer(context: InstanceContext, port: number): VerbAnswer {
 	);
 }
 
+/**
+ * `app runs captured: 3 · intake_js/r4, agent_js/r2 (recording 7)` (L-e): the app's root runs that arrived since the last
+ * brief, named up to BRIEF_APP_RUNS_NAMED, with the recordings they are in; none on a first brief, which only marks.
+ */
+function appRunsCapturedSince(
+	context: InstanceContext,
+	isFirst: boolean,
+): string | undefined {
+	const { records } = context;
+	const markKey = `${LAST_BRIEF_RUN}:${context.folder}`;
+	const marked = records.meta.get(markKey);
+	const { runs, mark } = records.runs.appCapturedSince(
+		marked === undefined ? Number.MAX_SAFE_INTEGER : Number(marked),
+	);
+	records.meta.set(markKey, String(mark));
+	if (isFirst || !runs.length) return undefined;
+	const named = runs
+		.slice(0, BRIEF_APP_RUNS_NAMED)
+		.map(({ graphId, name }) => `${graphId}/${name}`);
+	const more = runs.length - named.length;
+	const recordings = [
+		...new Set(runs.flatMap(({ recording }) => recording ?? [])),
+	];
+	return [
+		`app runs captured: ${runs.length} · ${named.join(", ")}`,
+		more ? ` +${more} more` : "",
+		recordings.length
+			? ` (recording${recordings.length > 1 ? "s" : ""} ${recordings.join(", ")})`
+			: "",
+	].join("");
+}
+
 /** Any thread the records know as waiting on a resume, the newest run's first (D23). */
 function newestWaitingThread(
 	context: InstanceContext,
@@ -680,6 +714,8 @@ function noticesSinceLastBrief(context: InstanceContext): {
 		waiting ??= thread;
 	}
 	records.meta.set(lastSeqKey, String(records.seq()));
+	const appRuns = appRunsCapturedSince(context, lastSeen === undefined);
+	if (appRuns) notices.push(appRuns);
 	return {
 		notices: notices.slice(-BRIEF_NOTICES_MAX),
 		waiting,
