@@ -7,21 +7,24 @@ import type { VersionHook } from "../versions";
 import { NODE_OPTIONS_KEY, variableValue } from "./env-file";
 import { fileUrlOf } from "./hook-location";
 import { composedNodeOptions, importFlagFor } from "./node-options";
-import { writePinnedHook } from "./pinned-hook";
+import { heldPinnedHook } from "./pinned-hook";
 import { storeCaptureLine } from "./store-capture-state";
 
 export function versionHook(): VersionHook {
-	const { nodeFile } = writePinnedHook();
+	const { nodeFile } = heldPinnedHook();
 	const flag = importFlagFor(fileUrlOf(nodeFile));
 	return {
 		nodeFile,
 		// T40: never the instance's own NODE_OPTIONS, and no older hook of ours left beside this one
-		nodeOptionsFor: (envText, loadersFrom) =>
-			composedNodeOptions({
+		nodeOptionsFor: (envText, loadersFrom) => {
+			// C3-1: as the server starts, this build's file is there, whatever another build's gbench pruned since
+			heldPinnedHook();
+			return composedNodeOptions({
 				file: (envText && variableValue(envText, NODE_OPTIONS_KEY)) ?? "",
 				loadersFrom,
 				hookFlag: flag,
-			}),
+			});
+		},
 		refusalIn: storeHookRefusal,
 	};
 }
