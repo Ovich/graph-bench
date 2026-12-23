@@ -158,11 +158,17 @@ test("each case is a grid: its name and its paired difference on its head line, 
 	expect(html).not.toContain("1 pair<");
 	expect(html).toContain("Δ −1");
 	expect(html).toContain("Δ +0.5");
+	// each mark explains itself in its tip (SQ11, §4.1 item 5): no legend over the cases
 	expect(
-		html.match(/aria-label="unstable" title="Unstable: its/g),
+		html.match(/aria-label="unstable: its replays answered very differently"/g),
 	).toHaveLength(1);
+	expect(html).not.toContain("marks-key");
 	expect(orderIn(html)).toEqual(["c2", "c4", "c1", "c3"]);
-	expect(html).toContain("ab t xp-split");
+	// split: the two picks, one a half, said whole for who does not see it (§4.1 item 7)
+	expect(html).toMatch(
+		/class="noise-tip-mark ab t xp-split"[^>]*aria-label="judgments disagreed: /,
+	);
+	expect(html).toContain('class="half b">▲<span class="half-name"> v2');
 	expect(html).toContain('data-component="CaseOrder"');
 	// the questions named once, in the band over every case, their difference's column with them
 	expect(html.match(/data-component="CriterionName"/g)).toHaveLength(3);
@@ -187,18 +193,160 @@ test("while replays and answers come in the cases stay as recorded; a cell is an
 	const html = renderToStaticMarkup(<Listed of={under} />);
 	expect(orderIn(html)).toEqual(["c1", "c2", "c3", "c4"]);
 	// T50: in words where they fit, never the version's answer before it has one
+	// hollow, at its final size, until replayed; then one hollow box over its cells while its judges answer (§4.1 item 8)
 	expect(
 		html.match(
-			/class="ab out to-come" title="Not replayed yet">not replayed yet/g,
+			/class="noise-tip-mark ab out to-come"[^>]*aria-label="not replayed yet"><\/span>/g,
 		),
 	).toHaveLength(3);
 	expect(
-		html.match(/class="ab to-come" title="with the judges">with the judges/g),
-	).toHaveLength(6);
+		html.match(/class="noise-tip-mark ab to-come pend"[^>]*>with the judges/g),
+	).toHaveLength(2);
 	expect(html).toContain(
 		'title="tone: Judges graded original 3 of 5, v2 3 of 5."',
 	);
 	// only what no answer moves can be chosen to order them by
 	expect(html).toContain(">recorded</option>");
 	expect(html).not.toContain(">spread</option>");
+});
+
+/** A round in waves: the quick look on c1, wave 1 the conversation of c1 and c2, judged; wave 2 (c3) left by a stop. */
+const waved = {
+	pairs: (["p1 c1", "p2 c1", "p3 c2", "p4 c2", "p5 c3", "p6 c3"] as const).map(
+		(each): PairRow => {
+			const [id = "", name = ""] = each.split(" ");
+			return {
+				id,
+				case: name,
+				...(name === "c3" ? { toReplay: true as const } : {}),
+				readings: [
+					{ reading: "tone", grader: "pairwise", bShare: 1 },
+					{ reading: "kind", grader: "pairwise", bShare: 0.5 },
+				],
+			};
+		},
+	),
+	cases: (["c1 k1", "c2 k1", "c3 k2"] as const).map((each): CaseSummary => {
+		const [name = "", conversation = ""] = each.split(" ");
+		return {
+			case: name,
+			conversation,
+			label: `${name}'s business case`,
+			pairs: 2,
+			deltas: [],
+			spread: { value: 0 },
+			unstable: false,
+		};
+	}),
+	round: {
+		waves: [
+			{
+				wave: 0,
+				conversations: [{ key: "k1" }, { key: "k2" }],
+				cases: ["c1"],
+				replays: { done: 1, of: 1 },
+				judgments: { done: 4, of: 4 },
+				state: "judged" as const,
+				tally: { won: 1, of: 1, words: "not won: 0 of 1 judged" },
+			},
+			{
+				wave: 1,
+				conversations: [{ key: "k1", label: "hotel · 2 turns" }],
+				cases: ["c1", "c2"],
+				replays: { done: 3, of: 3 },
+				judgments: { done: 12, of: 12 },
+				state: "judged" as const,
+				tally: { won: 0, of: 1, words: "not won: 1 of 1 judged" },
+				decidedStop: true as const,
+			},
+			{
+				wave: 2,
+				conversations: [{ key: "k2", label: "nurse · 1 turn" }],
+				cases: ["c3"],
+				replays: { done: 0, of: 2 },
+				judgments: { done: 0, of: 8 },
+				state: "not replayed" as const,
+			},
+		],
+		replays: { done: 4, of: 6 },
+		judgments: { done: 16, of: 24 },
+		outcome: { kind: "steer" as const, word: "can't tell", final: true },
+	},
+	heldBack: [
+		{
+			key: "k9",
+			label: "it · 2 turns",
+			cases: [
+				{ case: "c8", label: "c8's business case" },
+				{ case: "c9", label: "c9's business case" },
+			],
+		},
+	],
+};
+
+/** What the markup says, its tags cut. */
+const textOf = (html: string) =>
+	html
+		.replace(/<!-- -->/g, "")
+		.replace(/<[^>]*>/g, " ")
+		.replaceAll(/\s+/g, " ")
+		.trim();
+
+function Waved() {
+	return (
+		<CaseList
+			pairs={waved.pairs}
+			cases={waved.cases}
+			threads={2}
+			a="original"
+			b="v2"
+			isAsked
+			questions={NO_QUESTIONS}
+			choice={useCaseChoice("compare:2", waved.pairs, waved.cases)}
+			onPair={() => {}}
+			round={waved.round}
+			heldBack={waved.heldBack}
+		/>
+	);
+}
+
+test("SQ11: a round in waves lists its cases in the pick's order under a band a wave; what a stop left and what is held back folded under their own bands; no legend", () => {
+	const html = renderToStaticMarkup(<Waved />);
+	const text = textOf(html);
+	// the quick look's band over c1 with its one pair; wave 1's over c1's other pair and c2's
+	expect(text).toContain("Quick look · wave 0 · 1 case, one replay each");
+	expect(text).toContain(
+		"Wave 1 · 1 conversation · 2 cases decided the stop not won: 1 of 1 judged",
+	);
+	const order = [
+		...html.matchAll(
+			/data-component="(WaveBand|NotReplayedBand|HeldBackBand)"|data-case="(c\d)" data-wave="(\d)"|data-pair="(p\d)"/g,
+		),
+	].map(([, band, name, wave, pair]) => band ?? pair ?? `${name}@${wave}`);
+	expect(order).toEqual([
+		"WaveBand",
+		"c1@0",
+		"p1",
+		"WaveBand",
+		"c1@1",
+		"p2",
+		"c2@1",
+		"p3",
+		"p4",
+		"NotReplayedBand",
+		"HeldBackBand",
+	]);
+	expect(html).toContain('id="wave-band-0"');
+	expect(html).toContain('id="wave-band-not-replayed"');
+	// what the stop left: its waves, conversations, cases, folded; after a stop only --full goes on
+	expect(text).toContain(
+		"Not replayed · wave 2 · 1 conversation a later round can add them gbench try v2 --full ⧉ 1 case · show",
+	);
+	expect(text).toContain("k2 nurse · 1 turn · 1 case");
+	expect(text).not.toContain("c3's business case");
+	// held back for finish, folded the same way
+	expect(text).toContain(
+		"Held back · 1 conversation · 2 cases read only by gbench finish 2 cases · show",
+	);
+	expect(html).not.toContain("marks-key");
 });

@@ -353,6 +353,8 @@ export function VersionPanel(props: {
 						: {})}
 					shown={props.pair}
 					onPair={props.onPair}
+					round={readable[at]?.round}
+					heldBack={detail.heldBack}
 				/>
 			</div>
 		</>

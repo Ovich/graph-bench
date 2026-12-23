@@ -4,6 +4,7 @@
 import {
 	type CSSProperties,
 	type ReactNode,
+	type RefObject,
 	useCallback,
 	useEffect,
 	useId,
@@ -169,13 +170,16 @@ export function NoiseTip(props: {
 	label?: string;
 	/** A mark that is also a link: a click or Enter does this; on touch the first tap pins the tip, the next does it. */
 	onPress?: () => void;
-	/** The mark's own style: a share it is filled by. */
+	/** The mark's own style: a share it is filled by, a cell spanning columns. */
 	style?: CSSProperties;
+	/** Inside a button (a pair's row): the mark is no button of its own; pointed at it shows its tip, a tap pins it, a
+	 * click goes on to the row. */
+	isInRow?: boolean;
 	/** None: a mark drawn by its classes alone. */
 	children?: ReactNode;
 }) {
 	const id = useId();
-	const mark = useRef<HTMLButtonElement>(null);
+	const mark = useRef<HTMLElement>(null);
 	const box = useRef<HTMLDivElement>(null);
 	const [state, setState] = useState<NoiseTipState>("closed");
 	const [at, setAt] = useState<TipPlace>({});
@@ -219,10 +223,56 @@ export function NoiseTip(props: {
 			window.removeEventListener("scroll", onScroll, true);
 		};
 	}, [isOpen, isPinned, close]);
+	const tipBox = isOpen && (
+		<TipBox
+			id={id}
+			says={props.tip}
+			at={at}
+			isPinned={isPinned}
+			box={box}
+			onClose={() => {
+				close();
+				mark.current?.focus({ preventScroll: true });
+			}}
+		/>
+	);
+	if (props.isInRow)
+		return (
+			<>
+				{/* biome-ignore lint/a11y/useKeyWithClickEvents: its click only keeps a tap that pinned the tip from opening the row; the keyboard reaches the row itself */}
+				<span
+					ref={mark as RefObject<HTMLSpanElement | null>}
+					role="img"
+					className={`noise-tip-mark ${props.className ?? ""}`}
+					style={props.style}
+					data-component={props.component}
+					aria-label={props.label}
+					aria-describedby={isOpen ? id : undefined}
+					onPointerEnter={(event) => {
+						if (event.pointerType !== "touch") happen("point");
+					}}
+					onPointerLeave={(event) => {
+						if (event.pointerType !== "touch") happen("leave");
+					}}
+					onPointerUp={(event) => {
+						// a touch has no hover: its tap pins the tip, and opens nothing under it
+						if (event.pointerType !== "touch") return;
+						event.preventDefault();
+						happen("tap");
+					}}
+					onClick={(event) => {
+						if (isPinned) event.stopPropagation();
+					}}
+				>
+					{props.children}
+				</span>
+				{tipBox}
+			</>
+		);
 	return (
 		<>
 			<button
-				ref={mark}
+				ref={mark as RefObject<HTMLButtonElement | null>}
 				type="button"
 				className={`noise-tip-mark ${props.className ?? ""}`}
 				data-component={props.component}
@@ -257,19 +307,7 @@ export function NoiseTip(props: {
 			>
 				{props.children}
 			</button>
-			{isOpen && (
-				<TipBox
-					id={id}
-					says={props.tip}
-					at={at}
-					isPinned={isPinned}
-					box={box}
-					onClose={() => {
-						close();
-						mark.current?.focus({ preventScroll: true });
-					}}
-				/>
-			)}
+			{tipBox}
 		</>
 	);
 }
