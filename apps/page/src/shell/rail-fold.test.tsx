@@ -36,6 +36,8 @@ const railWith = (agentRuns: number, shownGraph?: string) => {
 			onToggleTheme={() => {}}
 			folded={false}
 			onFold={() => {}}
+			onNowShown={false}
+			onNow={() => {}}
 			onLabs={false}
 			onExperiments={() => {}}
 			onCallLabsShown={false}

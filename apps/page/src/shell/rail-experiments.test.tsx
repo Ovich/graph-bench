@@ -21,6 +21,8 @@ const railWith = (experiments?: InstanceState["experiments"]) =>
 			onToggleTheme={() => {}}
 			folded={false}
 			onFold={() => {}}
+			onNowShown={false}
+			onNow={() => {}}
 			onLabs={false}
 			onExperiments={() => {}}
 			onCallLabsShown={false}

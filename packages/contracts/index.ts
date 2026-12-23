@@ -563,7 +563,7 @@ export interface GraphState {
 	appRunCount?: number;
 	/** How many of them are nested in another graph's run, by that graph (`{ application: 12 }`); absent with none. */
 	nestedRunCounts?: Record<string, number>;
-	/** When its newest run began (ISO); absent with no run. */
+	/** When its newest run began (ISO); absent with no run: the rail's "N s ago" (doc 1374). */
 	lastRunAt?: string;
 }
 
