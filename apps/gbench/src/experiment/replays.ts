@@ -21,6 +21,7 @@ import {
 } from "./rate-limit-room";
 import { progressText, type ReplaysDone, toGoOf } from "./replays-text";
 import { linePaceWordsOf } from "./stage-times";
+import type { WorkUnderway } from "./work";
 
 /** Replays in flight at most unless gbench.json's `replay."at once"` says; the room starts under it and rises to it while
  * the model's API answers every one (T45, T148). */
@@ -212,7 +213,7 @@ export async function replayed(
 	records: Records,
 	asked: ReplaysAsked,
 	sender: ReplaySender,
-	say: (doing: string, nextTry?: number) => void = () => {},
+	say: (doing: WorkUnderway, nextTry?: number) => void = () => {},
 	inFlightNow: (count: number) => void = () => {},
 ): Promise<ReplaysDone> {
 	const missing = replaysMissing(records, asked);
@@ -259,7 +260,7 @@ export async function replayed(
 	refuseOverCap(records, toSend, sender);
 	const names = [...new Set(toSend.map((each) => each.version))];
 	const lacking = [...new Set(missing.map(({ version }) => version))];
-	say(`${names.join(", ")}: starting its server`);
+	say({ versions: names, activity: "replaying", said: "starting its server" });
 	const targets = new Map<string, ReplayTarget>();
 	const keyOf = ({ found, version }: ToReplay) => `${found.name}\n${version}`;
 	/** A case checked on its version, and every case of that version sent to the server this check found. */
@@ -353,7 +354,11 @@ export async function replayed(
 				if (!queue.length && !room.waiting) return;
 				if (room.waiting)
 					say(
-						`${names.join(", ")}: ${RATE_LIMIT_WAITING}: ${plural(queue.length + room.waiting, "replay")} queued, ${room.atOnce} at once`,
+						{
+							versions: names,
+							activity: "waiting",
+							said: `${RATE_LIMIT_WAITING}: ${plural(queue.length + room.waiting, "replay")} queued, ${room.atOnce} at once`,
+						},
 						room.nextTry(),
 					);
 				await room.changed();
@@ -364,9 +369,11 @@ export async function replayed(
 			// how far the line is: the round's count of what it asked, one source with the stage's
 			const isIn = lineReplaysInOf(records, asked, lacking);
 			const toGo = toGoOf(isIn, done.lost.length);
-			say(
-				`${names.join(", ")}: ${progressText(isIn, linePaceWordsOf(records, asked.n, names, toGo))}${atOnceNow()}`,
-			);
+			say({
+				versions: names,
+				activity: "replaying",
+				said: `${progressText(isIn, linePaceWordsOf(records, asked.n, names, toGo))}${atOnceNow()}`,
+			});
 			room.sent();
 			inFlightNow(room.inFlight);
 			let isClean = false;

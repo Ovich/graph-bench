@@ -16,6 +16,18 @@ export interface ReplaysInFlight {
 	back: number;
 }
 
+/** What a line does now, in parts: the versions it works on, what it does with them, and its words after their names. */
+export interface WorkUnderway {
+	versions: readonly string[];
+	activity: "replaying" | "waiting" | "judging";
+	/** After the versions' names: `starting its server`, how far the replays are, a rate limit's queue, files to judge. */
+	said: string;
+}
+
+/** The work under way in words, as the judging agent and the brief say it: `v2, v3: starting its server`. */
+const workWordsOf = (work: WorkUnderway | undefined): string =>
+	work ? `${work.versions.join(", ")}: ${work.said}` : "";
+
 const NONE_IN_FLIGHT: ReplaysInFlight = {
 	count: 0,
 	sinceMs: 0,
@@ -28,8 +40,8 @@ interface Underway {
 	lines: Map<string, Promise<VerbAnswer>>;
 	/** The end of the last one: the next starts after it. */
 	last: Promise<unknown>;
-	/** What is being done now, in words; a rate limit's next try, epoch ms. */
-	doing: string;
+	/** What is being done now, none between lines; a rate limit's next try, epoch ms. */
+	doing?: WorkUnderway;
 	nextTry?: number;
 	/** Replays sent and not back yet, and when one last came back (or the first went out), epoch ms (W-3b). */
 	replays: ReplaysInFlight;
@@ -57,7 +69,6 @@ function underwayIn(records: Records): Underway {
 	const underway = RecordsOf.memoryOf<Underway>(records, UNDERWAY, () => ({
 		lines: new Map(),
 		last: Promise.resolve(),
-		doing: "",
 		replays: NONE_IN_FLIGHT,
 		before: 0,
 		handed: new Map(JSON.parse(records.meta.get(HANDED_OUT_KEY) ?? "[]")),
@@ -112,7 +123,7 @@ export const Work = {
 		const ended = now.last.then(() => {
 			now.lines.delete(asked);
 			if (!now.lines.size) {
-				now.doing = "";
+				now.doing = undefined;
 				now.replays = NONE_IN_FLIGHT;
 			}
 		});
@@ -121,7 +132,7 @@ export const Work = {
 	},
 	isUnderway: (records: Records): boolean => underwayIn(records).lines.size > 0,
 	/** Says what is being done now; read by the judging agent while it waits. */
-	says: (records: Records, doing: string, nextTry?: number) => {
+	says: (records: Records, doing: WorkUnderway, nextTry?: number) => {
 		const now = underwayIn(records);
 		now.doing = doing;
 		now.nextTry = nextTry;
@@ -142,7 +153,11 @@ export const Work = {
 	nextTry: (records: Records): number | undefined =>
 		underwayIn(records).nextTry,
 	before: (records: Records): number => underwayIn(records).before,
-	doing: (records: Records): string => underwayIn(records).doing,
+	doing: (records: Records): WorkUnderway | undefined =>
+		underwayIn(records).doing,
+	/** What is being done now in words, `` between lines. */
+	doingWords: (records: Records): string =>
+		workWordsOf(underwayIn(records).doing),
 	ended: (records: Records): Underway["ended"] => underwayIn(records).ended,
 	/** As a bench started anew finds the project: nothing under way, no line ended. */
 	forget: (records: Records): void => RecordsOf.forgetMemory(records, UNDERWAY),

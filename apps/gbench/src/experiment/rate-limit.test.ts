@@ -24,7 +24,7 @@ function limitedTo(shop: ReturnType<typeof shopWith>, most: number) {
 			...sender,
 			replay: async (...args) => {
 				inFlight++;
-				seen.doing.add(Work.doing(shop.records));
+				seen.doing.add(Work.doingWords(shop.records));
 				try {
 					await Bun.sleep(5);
 					if (inFlight > most) {

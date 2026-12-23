@@ -117,6 +117,9 @@ export interface ExperimentStage {
 	/** What `done` and `of` count. */
 	unit?: "cases" | "replays" | "judgments";
 	words: string;
+	/** `words` up to the count, `judging v2 · 40 of 72 judgments`, without what follows it (its pace, the rate limit,
+	 * `stopped`); none when all is in. The page keeps room for it with the widest pace; the brief says it halted. */
+	countWords?: string;
 	/** While under way: when `done` last moved; a rate limit's next try. */
 	since?: string;
 	nextTry?: string;

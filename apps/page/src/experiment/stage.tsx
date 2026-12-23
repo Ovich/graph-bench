@@ -37,7 +37,7 @@ const WIDEST_PACE = ", about 99 min left";
 /** Judging under way: room for its count's words with the widest time left, so nothing moves when it comes. */
 const roomOf = (stage: ExperimentStage): string | undefined =>
 	stage.kind === "judging" && !stage.halt && !isAllIn(stage)
-		? `${stage.words.split(", ")[0]}${WIDEST_PACE}`
+		? `${stage.countWords ?? stage.words}${WIDEST_PACE}`
 		: undefined;
 
 /** A stage's place against where it stands: done, under way, stopped there, or to come. */
