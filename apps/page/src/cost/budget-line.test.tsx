@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test";
 import type { ProjectSpending } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
-import { BudgetWords, budgetLineClassOf, budgetTipOf } from "./budget-line";
+import { BudgetLine, budgetTipOf } from "./budget-line";
 
 const spending = (spent: number, held?: number): ProjectSpending => ({
 	cap: {
@@ -22,38 +22,46 @@ const spending = (spent: number, held?: number): ProjectSpending => ({
 	...(held === undefined ? {} : { held }),
 });
 
-const wordsOf = (shown: ProjectSpending | undefined) =>
-	renderToStaticMarkup(<BudgetWords spending={shown} />);
+const lineOf = (shown: ProjectSpending | undefined) =>
+	renderToStaticMarkup(<BudgetLine spending={shown} project="shop" />);
 
 test("words and tone per state: under, near, over, no cap; the short words at 390 px beside the long ones", () => {
-	expect(wordsOf(spending(0.38))).toBe(
+	const under = lineOf(spending(0.38));
+	expect(under).toContain('class="noise-tip-mark budget-line"');
+	expect(under).toContain('data-component="BudgetLine"');
+	expect(under).toContain('aria-label="Budget: $0.38 of $5.00"');
+	expect(under).toContain(
 		'<span class="budget-long">$0.38 of $5.00</span><span class="budget-short">$0.38</span>',
 	);
-	expect(budgetLineClassOf(spending(0.38))).toBe("budget-line");
-	expect(wordsOf(spending(4.12))).toContain(
-		"$4.12 of $5.00 · near the cap</span>",
-	);
-	expect(wordsOf(spending(4.12))).toContain(">$4.12 · near cap</span>");
-	expect(budgetLineClassOf(spending(4.12))).toBe("budget-line near");
-	expect(wordsOf(spending(5.06))).toContain(
-		"$5.06 of $5.00 · over the cap</span>",
-	);
-	expect(wordsOf(spending(5.06))).toContain(">$5.06 · over cap</span>");
-	expect(budgetLineClassOf(spending(5.06))).toBe("budget-line over");
+	const near = lineOf(spending(4.12));
+	expect(near).toContain("budget-line near");
+	expect(near).toContain(">$4.12 of $5.00 · near the cap</span>");
+	expect(near).toContain(">$4.12 · near cap</span>");
+	const over = lineOf(spending(5.06));
+	expect(over).toContain("budget-line over");
+	expect(over).toContain(">$5.06 of $5.00 · over the cap</span>");
+	expect(over).toContain(">$5.06 · over cap</span>");
 	// no cap set: nothing paid was ever sent
-	expect(wordsOf(undefined)).toBe(
+	const none = lineOf(undefined);
+	expect(none).toContain('class="noise-tip-mark budget-line"');
+	expect(none).toContain(
 		'<span class="budget-long">no cap set</span><span class="budget-short">$0.00 · no cap</span>',
 	);
-	expect(budgetLineClassOf(undefined)).toBe("budget-line");
 });
 
 const tipText = (shown: ProjectSpending | undefined) => {
-	const { title, rows, says, how, commands } = budgetTipOf(shown);
+	const {
+		title,
+		rows = [],
+		says = [],
+		how,
+		commands = [],
+	} = budgetTipOf(shown, "shop");
 	return renderToStaticMarkup(
 		<>
 			{title}|
 			{rows.map(([label, value]) => (
-				<span key={label}>
+				<span key={String(label)}>
 					{label}: {value}|
 				</span>
 			))}
@@ -68,7 +76,7 @@ const tipText = (shown: ProjectSpending | undefined) => {
 test("the tip: spent so far and where, kept after purges; left; held now; the cap in the person's words; the commands", () => {
 	const under = tipText(spending(0.38, 0.03));
 	for (const said of [
-		"Budget|",
+		"Budget · shop|",
 		"spent so far: $0.38",
 		"experiments $0.30 · labs $0.050 · recordings $0.030 · kept after purges",
 		"left: $4.62",
