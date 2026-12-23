@@ -2,7 +2,7 @@
 // centred, after 150 ms, its words in a polite live region, one long-wait line after 10 s; aria-busy while it reads.
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { LoadingAt, loadingAtAfter } from "./loading";
+import { followLoadingStages, LoadingAt, loadingAtAfter } from "./loading";
 
 test("nothing for 150 ms, then the mark and its words, then the long-wait line at 10 s", () => {
 	expect(loadingAtAfter(0)).toBe("wait");
@@ -10,6 +10,44 @@ test("nothing for 150 ms, then the mark and its words, then the long-wait line a
 	expect(loadingAtAfter(150)).toBe("shown");
 	expect(loadingAtAfter(9_999)).toBe("shown");
 	expect(loadingAtAfter(10_000)).toBe("long");
+});
+
+test("the loader's own timers tell each stage by that same timing, from the read's start, and stop with it", () => {
+	let now = 1_000;
+	const pending: { at: number; fire: () => void; isCleared: boolean }[] = [];
+	const clock = {
+		now: () => now,
+		after: (ms: number, fire: () => void) => {
+			const timer = { at: now + ms, fire, isCleared: false };
+			pending.push(timer);
+			return () => {
+				timer.isCleared = true;
+			};
+		},
+	};
+	const advanceTo = (ms: number) => {
+		now = 1_000 + ms;
+		for (const timer of pending.splice(0))
+			if (timer.isCleared) continue;
+			else if (timer.at <= now) timer.fire();
+			else pending.push(timer);
+	};
+	const told: string[] = [];
+	const stop = followLoadingStages((stage) => told.push(stage), clock);
+	advanceTo(149);
+	expect(told).toEqual([]);
+	advanceTo(150);
+	expect(told).toEqual(["shown"]);
+	advanceTo(9_999);
+	expect(told).toEqual(["shown"]);
+	advanceTo(10_000);
+	expect(told).toEqual(["shown", "long"]);
+	// stopped (the read done) before its first stage: nothing told
+	const stopped: string[] = [];
+	followLoadingStages((stage) => stopped.push(stage), clock)();
+	advanceTo(20_000);
+	expect(stopped).toEqual([]);
+	stop();
 });
 
 const at = (stage: "wait" | "shown" | "long", extra: { long?: false } = {}) =>
