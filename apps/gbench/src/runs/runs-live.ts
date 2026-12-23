@@ -2,7 +2,7 @@
 import type { Records } from "../records";
 import { runsInProgress } from "./app-runs";
 
-export interface RunsLive {
+interface RunsLive {
 	count: number;
 	/** `<graph>/<run>`, newest first. */
 	runs: string[];
