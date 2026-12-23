@@ -15,15 +15,12 @@ test("nothing for 150 ms, then the mark and its words, then the long-wait line a
 test("the loader's own timers tell each stage by that same timing, from the read's start, and stop with it", () => {
 	let now = 1_000;
 	const pending: { at: number; fire: () => void; isCleared: boolean }[] = [];
-	const clock = {
-		now: () => now,
-		after: (ms: number, fire: () => void) => {
-			const timer = { at: now + ms, fire, isCleared: false };
-			pending.push(timer);
-			return () => {
-				timer.isCleared = true;
-			};
-		},
+	const after = (ms: number, fire: () => void) => {
+		const timer = { at: now + ms, fire, isCleared: false };
+		pending.push(timer);
+		return () => {
+			timer.isCleared = true;
+		};
 	};
 	const advanceTo = (ms: number) => {
 		now = 1_000 + ms;
@@ -33,7 +30,7 @@ test("the loader's own timers tell each stage by that same timing, from the read
 			else pending.push(timer);
 	};
 	const told: string[] = [];
-	const stop = followLoadingStages((stage) => told.push(stage), clock);
+	const stop = followLoadingStages((stage) => told.push(stage), after);
 	advanceTo(149);
 	expect(told).toEqual([]);
 	advanceTo(150);
@@ -44,7 +41,7 @@ test("the loader's own timers tell each stage by that same timing, from the read
 	expect(told).toEqual(["shown", "long"]);
 	// stopped (the read done) before its first stage: nothing told
 	const stopped: string[] = [];
-	followLoadingStages((stage) => stopped.push(stage), clock)();
+	followLoadingStages((stage) => stopped.push(stage), after)();
 	advanceTo(20_000);
 	expect(stopped).toEqual([]);
 	stop();

@@ -16,32 +16,24 @@ export function loadingAtAfter(elapsedMs: number): LoadingStage {
 	return elapsedMs < LONG_MS ? "shown" : "long";
 }
 
-/** The clock a read's stages are counted by: the page's own, or a test's. */
-interface LoadingClock {
-	now: () => number;
-	/** Calls `fire` after `ms`; what it returns cancels it. */
-	after: (ms: number, fire: () => void) => () => void;
-}
+/** Calls `fire` after `ms`; what it returns cancels it. The page's timers, or a test's. */
+type LoadingTimer = (ms: number, fire: () => void) => () => void;
 
-const pageClock: LoadingClock = {
-	now: () => Date.now(),
-	after: (ms, fire) => {
-		const timer = setTimeout(fire, ms);
-		return () => clearTimeout(timer);
-	},
+const pageTimer: LoadingTimer = (ms, fire) => {
+	const timer = setTimeout(fire, ms);
+	return () => clearTimeout(timer);
 };
 
 /**
- * Tells each stage a read reaches, counted from now, as `loadingAtAfter` times it: checked at the moments it can change.
+ * Tells each stage a read reaches, counted from now: at each moment `loadingAtAfter` changes, the stage it says from then.
  * What it returns stops it.
  */
 export function followLoadingStages(
 	onStage: (stage: LoadingStage) => void,
-	clock: LoadingClock = pageClock,
+	after: LoadingTimer = pageTimer,
 ): () => void {
-	const startedAt = clock.now();
 	const cancels = [SHOWN_MS, LONG_MS].map((ms) =>
-		clock.after(ms, () => onStage(loadingAtAfter(clock.now() - startedAt))),
+		after(ms, () => onStage(loadingAtAfter(ms))),
 	);
 	return () => {
 		for (const cancel of cancels) cancel();
