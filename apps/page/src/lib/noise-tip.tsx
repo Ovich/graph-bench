@@ -25,13 +25,7 @@ export interface NoiseTipSays {
 type NoiseTipState = "closed" | "shown" | "pinned";
 
 /** What happens to a mark: pointed at or left, reached or left by the keyboard, tapped, or closed (×, Escape, outside). */
-type NoiseTipCause =
-	| "point"
-	| "leave"
-	| "focus"
-	| "blur"
-	| "tap"
-	| "close";
+type NoiseTipCause = "point" | "leave" | "focus" | "blur" | "tap" | "close";
 
 /** The tip after what happened: shown while pointed at or reached, pinned by a tap until closed or tapped again. */
 export function noiseTipAfter(
