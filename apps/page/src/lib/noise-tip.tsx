@@ -2,6 +2,7 @@
 // stands beside it, never over it; a tap pins it, so a command in it can be copied; ×, Escape or a press outside closes it.
 // Under 900 px the tip is a sheet at the window's foot. One tip at a time.
 import {
+	type CSSProperties,
 	type ReactNode,
 	useCallback,
 	useEffect,
@@ -60,7 +61,7 @@ function placeBeside(mark: HTMLElement): TipPlace {
 let putAway: (() => void) | undefined;
 
 /** A line to copy, with its ⧉ button: `copied` for a moment once it is on the clipboard. */
-function CommandCopy({ line }: { line: string }) {
+export function CommandCopy({ line }: { line: string }) {
 	const [isCopied, setCopied] = useState(false);
 	return (
 		<span className="noise-tip-command">
@@ -151,7 +152,12 @@ export function NoiseTip(props: {
 	component?: string;
 	/** What the mark is, for who does not see it. */
 	label?: string;
-	children: ReactNode;
+	/** A mark that is also a link: a click or Enter does this; on touch the first tap pins the tip, the next does it. */
+	onPress?: () => void;
+	/** The mark's own style: a share it is filled by. */
+	style?: CSSProperties;
+	/** None: a mark drawn by its classes alone. */
+	children?: ReactNode;
 }) {
 	const id = useId();
 	const mark = useRef<HTMLButtonElement>(null);
@@ -159,6 +165,7 @@ export function NoiseTip(props: {
 	const [state, setState] = useState<NoiseTipState>("closed");
 	const [at, setAt] = useState<TipPlace>({});
 	const close = useCallback(() => setState("closed"), []);
+	const pressedBy = useRef<string>("");
 	const happen = (cause: NoiseTipCause) => {
 		const next = noiseTipAfter(state, cause);
 		if (next !== "closed" && mark.current) {
@@ -207,6 +214,7 @@ export function NoiseTip(props: {
 				aria-label={props.label}
 				aria-describedby={isOpen ? id : undefined}
 				aria-expanded={isPinned}
+				style={props.style}
 				onPointerEnter={(event) => {
 					// a touch has no hover: its tap pins the tip
 					if (event.pointerType !== "touch") happen("point");
@@ -220,7 +228,17 @@ export function NoiseTip(props: {
 					if (!box.current?.contains(event.relatedTarget as Node))
 						happen("blur");
 				}}
-				onClick={() => happen("tap")}
+				onPointerDown={(event) => {
+					pressedBy.current = event.pointerType;
+				}}
+				onClick={() => {
+					const { onPress } = props;
+					const isTouch = pressedBy.current === "touch";
+					pressedBy.current = "";
+					if (!onPress || (isTouch && state !== "pinned")) return happen("tap");
+					close();
+					onPress();
+				}}
 			>
 				{props.children}
 			</button>

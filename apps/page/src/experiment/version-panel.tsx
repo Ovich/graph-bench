@@ -314,7 +314,12 @@ export function VersionPanel(props: {
 			</div>
 			{/* W-16: the stage as it stands, running or done, then the table: its result is the table's alone */}
 			{readable[at]?.stage && (
-				<StageSteps stage={readable[at].stage} version={name} />
+				<StageSteps
+					stage={readable[at].stage}
+					version={name}
+					round={readable[at].round}
+					confirmationsLeft={experiment.confirmationsLeft}
+				/>
 			)}
 			{isCodeOpen && version && (
 				<VersionCode

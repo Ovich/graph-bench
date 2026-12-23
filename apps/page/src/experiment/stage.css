@@ -118,13 +118,27 @@
 }
 .stage-steps i {
 	display: block;
+	width: 100%;
 	height: 3px;
+}
+/* the bar's row, one height whether it holds a bar or a round's waves: the track never grows (sequential-testing §4.1) */
+.stage-bar {
+	display: flex;
+	align-items: center;
+	height: 18px;
 }
 .stage-steps :is(.done, .now, .halt) b {
 	color: var(--ink);
 }
 .stage-steps .done .count {
 	color: var(--ok);
+}
+/* a round's replays or judging part way, or stopped: said by the segments, the count plain */
+.stage-steps :is(.idle, .stop) b {
+	color: var(--ink);
+}
+.stage-steps :is(.idle, .stop) .count {
+	color: var(--mute);
 }
 .stage-steps .now {
 	background: var(--sel);
@@ -247,7 +261,7 @@
 		max-height: none;
 		text-align: right;
 	}
-	.stage-steps i {
+	.stage-steps .stage-bar {
 		grid-column: 1 / -1;
 	}
 	.stage-steps > div .stage-tip,
@@ -302,4 +316,80 @@
 	margin: 0 0 10px;
 	font-size: var(--t2);
 	line-height: 1.5;
+}
+/* a round's waves in a box's tip */
+.stage-tip .stage-tip-waves {
+	margin-top: 5px;
+}
+/* WaveSegments: a wave a segment, the quick look narrower; done, under way by its share, to come, not needed */
+.wave-segments {
+	display: grid;
+	grid-template-columns: minmax(0, 0.6fr) repeat(
+			var(--waves, 3),
+			minmax(0, 1fr)
+		);
+	gap: 3px;
+	width: 100%;
+	height: 18px;
+}
+.wave-segment {
+	position: relative;
+	height: 18px;
+	border-radius: 3px;
+	cursor: pointer;
+}
+.wave-segment::before {
+	position: absolute;
+	top: 7px;
+	right: 0;
+	left: 0;
+	height: 4px;
+	border-radius: 2px;
+	box-shadow: inset 0 0 0 1px var(--faint);
+	content: "";
+}
+.wave-segment:hover::before {
+	top: 6px;
+	height: 6px;
+}
+.wave-segment.done::before {
+	background: var(--ok);
+	box-shadow: none;
+}
+.wave-segment.now::before {
+	box-shadow: inset 0 0 0 1px var(--acc);
+	background: linear-gradient(var(--acc), var(--acc)) no-repeat;
+	background-size: var(--share, 0%) 100%;
+}
+.wave-segment.not-needed::before {
+	background: var(--plain);
+}
+/* the wave that decided a stop, ringed; kept after --full */
+.wave-segment.decides::after {
+	position: absolute;
+	inset: 3px -1px;
+	border-radius: 4px;
+	box-shadow: 0 0 0 1.5px var(--ink);
+	content: "";
+}
+.wave-segment:focus-visible {
+	outline-offset: 0;
+}
+/* pointing at a segment: its own tip, not its box's */
+.stage-steps > div:has(.wave-segments:hover) > .stage-tip {
+	display: none;
+}
+/* a band a segment led to, ringed a moment (SQ11's bands carry waveBandIdOf's id) */
+[data-ringed] {
+	box-shadow: inset 0 0 0 2px var(--acc);
+}
+@media (max-width: 640px) {
+	.stage-bar,
+	.wave-segments,
+	.wave-segment {
+		height: 24px;
+	}
+	.wave-segment::before {
+		top: 10px;
+	}
 }

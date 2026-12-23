@@ -139,7 +139,11 @@ export function useTappedTip(steps: RefObject<HTMLElement | null>) {
 				box && steps.current?.contains(box)
 					? (box.getAttribute("data-tapped-tip") ?? undefined)
 					: undefined;
-			if (at !== undefined && (event.target as Element).closest(".stage-tip"))
+			// in its tip, or on a wave's segment, which has its own
+			if (
+				at !== undefined &&
+				(event.target as Element).closest(".stage-tip, .wave-segments")
+			)
 				return;
 			setOpen((was) => (at === undefined || was === at ? undefined : at));
 		};
