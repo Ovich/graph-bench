@@ -2,7 +2,15 @@
 // it, and all of what the caller's shell really set. Run from source as the dev shims run it, and on the built binary
 // when GBENCH_BIN names one.
 import { afterAll, expect, test } from "bun:test";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	realpathSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setCap } from "../cost/spending-cap";
 import { FILE, recordConversations } from "../experiment/shop.fixture";
@@ -20,11 +28,49 @@ afterAll(() => {
 	for (const stop of stops) stop();
 }, 60_000);
 
+/** The .env a project's server reads: what gbench, and all it starts, must never take in. */
+const plantEnvFile = (folder: string) =>
+	writeFileSync(
+		join(folder, ".env"),
+		"PLANTED=from-the-env-file\nNODE_OPTIONS=--import ./hooks/register.mjs\nGBENCH_ANTHROPIC_API_KEY=planted-not-a-key\n",
+	);
+
+/** Runs a gbench in a folder as the caller's shell would: its own home, none of the planted variables. */
+const runIn =
+	(folder: string, scratch: string) =>
+	(program: string[], ...args: string[]) => {
+		const environment: Record<string, string | undefined> = {
+			...process.env,
+			HOME: scratch,
+			USERPROFILE: scratch,
+			GBENCH_HOME: join(scratch, ".graph-bench"),
+			GBENCH_NO_HUB: "1",
+			GBENCH_NO_DISCOVER: "1",
+			CALLER: "set-in-the-shell",
+		};
+		for (const name of [
+			"NODE_OPTIONS",
+			"PLANTED",
+			"GBENCH_ANTHROPIC_API_KEY",
+			"ANTHROPIC_API_KEY",
+		])
+			delete environment[name];
+		const ran = Bun.spawnSync([...program, ...args], {
+			cwd: folder,
+			env: environment,
+			windowsHide: true,
+		});
+		return {
+			out: ran.stdout.toString(),
+			text: `${ran.stdout}${ran.stderr}`,
+			exit: ran.exitCode,
+		};
+	};
+
 /** A graph's subfolder whose .env breaks any Node started elsewhere, and whose install writes what it inherited. */
 function project() {
 	const { scratch, main } = scratchRepository();
 	const graph = join(main, "packages", "graph");
-	const home = join(scratch, ".graph-bench");
 	const records = Records.open(main, {
 		home: scratch,
 		clock: () => new Date(),
@@ -52,39 +98,8 @@ function project() {
 	);
 	git(main, "add", ".");
 	git(main, "commit", "-qm", "config");
-	writeFileSync(
-		join(graph, ".env"),
-		"PLANTED=from-the-env-file\nNODE_OPTIONS=--import ./hooks/register.mjs\nGBENCH_ANTHROPIC_API_KEY=planted-not-a-key\n",
-	);
-	const run = (program: string[], ...args: string[]) => {
-		const environment: Record<string, string | undefined> = {
-			...process.env,
-			HOME: scratch,
-			USERPROFILE: scratch,
-			GBENCH_HOME: home,
-			GBENCH_NO_HUB: "1",
-			GBENCH_NO_DISCOVER: "1",
-			CALLER: "set-in-the-shell",
-		};
-		for (const name of [
-			"NODE_OPTIONS",
-			"PLANTED",
-			"GBENCH_ANTHROPIC_API_KEY",
-			"ANTHROPIC_API_KEY",
-		])
-			delete environment[name];
-		const ran = Bun.spawnSync([...program, ...args], {
-			cwd: graph,
-			env: environment,
-			windowsHide: true,
-		});
-		return {
-			out: ran.stdout.toString(),
-			text: `${ran.stdout}${ran.stderr}`,
-			exit: ran.exitCode,
-		};
-	};
-	return { run, recordsFolder };
+	plantEnvFile(graph);
+	return { run: runIn(graph, scratch), recordsFolder };
 }
 
 for (const [name, program] of [
@@ -116,9 +131,24 @@ for (const [name, program] of [
 		);
 	}, 90_000);
 
-test("from source without the flag, where bun already read the .env: refused with the line to run, nothing started", () => {
-	const { run } = project();
-	const refused = run(["bun", entry], "record", "on");
-	expect(refused.exit).toBe(2);
-	expect(refused.text).toContain(`bun --no-env-file ${entry} record on`);
-});
+/**
+ * One cold `bun main.ts` from source: Bun transpiles the entry's whole import graph before the refusal can be said. On a
+ * cold Windows runner that, after a whole project was made for it, ran past bun test's 5 s default and was killed
+ * (CI 51312897806). The refusal needs a folder with a .env and nothing more, and a start its own bound.
+ */
+const COLD_START_LIMIT_MS = 60_000;
+
+test(
+	"from source without the flag, where bun already read the .env: refused with the line to run, nothing started",
+	() => {
+		const scratch = realpathSync.native(
+			mkdtempSync(join(tmpdir(), "gbench-env-")),
+		);
+		plantEnvFile(scratch);
+		const refused = runIn(scratch, scratch)(["bun", entry], "record", "on");
+		expect(refused.exit).toBe(2);
+		expect(refused.text).toContain(`bun --no-env-file ${entry} record on`);
+		expect(existsSync(join(scratch, ".graph-bench"))).toBe(false);
+	},
+	COLD_START_LIMIT_MS,
+);
