@@ -400,19 +400,25 @@ test("17: a stop says disconnected, a start says restarted; the console stays qu
 	const pageErrors: string[] = [];
 	const consoleErrors: string[] = [];
 	page.on("pageerror", (error) => pageErrors.push(error.message));
+	let stoppedAt = 0;
+	const t0 = Date.now();
 	page.on("console", (message) => {
-		if (message.type() === "error") consoleErrors.push(message.text());
+		if (message.type() === "error") consoleErrors.push(`${((Date.now() - (stoppedAt || t0)) / 1000).toFixed(1)}${stoppedAt ? "" : " (before stop)"} ${message.text()} @ ${message.location().url}`);
 	});
 	const url = linkOf();
 	await page.goto(url);
 	await showGraph(page, "agent_js");
+	stoppedAt = Date.now();
 	expect(gbench("--stop").exit).toBe(0);
+	console.log(`DIAG stop returned after ${Date.now() - stoppedAt} ms`);
 	await expect(page.getByTestId("disconnected-banner")).toBeVisible({
 		timeout: 30_000,
 	});
 	// 30 s down: asked at 2, 4, 8, 16 s (V2-25), never every 2 s
+	console.log(`DIAG banner at ${((Date.now() - stoppedAt) / 1000).toFixed(1)} s`);
 	await page.waitForTimeout(30_000);
 	const whileDown = consoleErrors.length;
+	console.log(`DIAG whileDown ${whileDown}\n${consoleErrors.join("\n")}`);
 	expect(linkOf()).toBe(url);
 	await expect(page.getByTestId("restarted-banner")).toBeVisible({
 		timeout: 45_000,
