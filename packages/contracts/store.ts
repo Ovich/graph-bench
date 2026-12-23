@@ -154,7 +154,7 @@ export interface SnapshotLine extends CaptureLineHead {
 	large?: number;
 	/** Taken with every namespace under it (a declaration walked): a replayed search under it is covered. */
 	subtree?: true;
-	/** Holds only what a call read (T94 #1): the items an undeclared get or search returned, a write's own item, or a
+	/** Holds only what a call read (T94 #1): the items an undeclared get or search returned, or a
 	 * declared prefix cut at its cap; never the namespace whole. A namespace may have several, their items unioned. */
 	partial?: true;
 }
