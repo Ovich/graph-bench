@@ -73,7 +73,10 @@ test("a cap is dollars in the person's words; $0 refuses every priced send, a $0
 	expect((await budget(["lots"], "yes")).exit).toBe(EXIT.refused);
 	const zero = await budget(["$0"], "nothing paid yet");
 	expect(zero.exit).toBe(EXIT.done);
-	expect(zero.text).toContain("$0.00 of $0.00 · near the cap · left $0.00");
+	// a $0 cap sends nothing paid: said so, never "near the cap"
+	expect(zero.text).toContain(
+		"$0.00 of $0.00 · nothing paid is sent · left $0.00",
+	);
 	expect(capGate(records, 0.01, "a round")?.refused).toContain(
 		"over the project's cap",
 	);

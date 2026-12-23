@@ -248,6 +248,12 @@ test("the budget line: under, near, over, no cap; and its narrow forms", () => {
 		narrow: "$5.20 · over cap",
 		state: "over",
 	});
+	// a $0 cap: nothing paid goes, as gbench budget says of no cap; never "near" it
+	expect(budgetLineWordsOf({ spent: 0, cap: 0 })).toEqual({
+		words: "$0.00 of $0.00 · nothing paid is sent",
+		narrow: "$0.00 · nothing paid",
+		state: "near",
+	});
 	expect(budgetLineWordsOf({ spent: 0.38 })).toEqual({
 		words: "no cap set",
 		narrow: "$0.38 · no cap",

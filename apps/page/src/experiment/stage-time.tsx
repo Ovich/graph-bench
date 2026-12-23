@@ -87,7 +87,7 @@ const STARTS_WHEN = (version: string): Record<StageKind, string> => ({
 });
 
 /** A box's tip: its name and count, then its times whole; under way the time left and how it is computed. Stopped there,
- * when and why; to come after a stop, that it waits on it (D2-6). */
+ * when (its HaltWords say why); to come after a stop, that it waits on it (D2-6). */
 export function StageTipWords(props: {
 	name: string;
 	count: string | undefined;
@@ -95,7 +95,7 @@ export function StageTipWords(props: {
 	kind: StageKind;
 	version: string;
 	now: number;
-	/** The line stopped at this box. */
+	/** The line stopped at this box: when, its cause said by the tip's HaltWords. */
 	stopped?: NonNullable<ExperimentStage["halt"]> | undefined;
 	/** The box the line stopped at, before this one to come. */
 	waitsOn?: string | undefined;
@@ -105,13 +105,8 @@ export function StageTipWords(props: {
 	if (times?.reused)
 		rows.push(["reused", `${times.reused} from other experiments`]);
 	if (times?.startedAt) rows.push(["started", dayAndTimeOf(times.startedAt)]);
-	if (stopped)
-		rows.push(
-			...(stopped.at
-				? [["stopped", dayAndTimeOf(stopped.at)] as [string, string]]
-				: []),
-			["why", stopped.cause],
-		);
+	// when it stopped; why, the HaltWords beside these rows say (SQ8), never a second time here
+	if (stopped?.at) rows.push(["stopped", dayAndTimeOf(stopped.at)]);
 	if (times?.startedAt && times.endedAt)
 		rows.push(
 			["ended", dayAndTimeOf(times.endedAt)],
