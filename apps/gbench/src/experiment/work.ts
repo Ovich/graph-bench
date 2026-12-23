@@ -37,8 +37,11 @@ interface Underway {
 	};
 	/** The newest comparison there was when what is under way began: a later one is its own. */
 	before: number;
-	/** The line under way, as typed, and when it began, epoch ms: a judging agent that asked since is there (C3-4). */
-	began?: { line: string; at: number };
+	/**
+	 * The line under way, as typed, and when it began, epoch ms: a judging agent that asked since is there (C3-4); and by
+	 * the records' clock, what its items are timed by: those in before it are an earlier line's (V8-8).
+	 */
+	began?: { line: string; at: number; recordedAt: number };
 	/** When each judge file was handed out: another lead is not given it meanwhile. */
 	handed: HandedOut;
 	/** The project's records as last asked through: one closed and opened again (an upgrade) is written through the new. */
@@ -78,7 +81,11 @@ export const Work = {
 		Number(records.meta.get(JUDGE_ASKED_KEY) ?? 0),
 	/** `work` done after what is under way, its answer given to every line that asks the same; `key` tells it from another of the same line. */
 	done(
-		{ records, holdFor }: Pick<VerbContext<Records>, "records" | "holdFor">,
+		{
+			records,
+			holdFor,
+			clock,
+		}: Pick<VerbContext<Records>, "records" | "holdFor" | "clock">,
 		line: string,
 		work: () => Promise<VerbAnswer>,
 		key = "",
@@ -89,7 +96,11 @@ export const Work = {
 		if (same) return same;
 		const answer = now.last.then(() => {
 			now.ended = undefined;
-			now.began = { line: line.trim(), at: Date.now() };
+			now.began = {
+				line: line.trim(),
+				at: Date.now(),
+				recordedAt: clock().getTime(),
+			};
 			now.before = records.comparisons.newest(1)[0]?.n ?? 0;
 			return work();
 		});

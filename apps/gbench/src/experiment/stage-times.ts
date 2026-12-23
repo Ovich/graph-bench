@@ -86,11 +86,11 @@ export function stageTimesOf(
 		done,
 		of,
 		timed,
-		lineBeganAt,
+		lineBegan,
 	}: Pick<StageTimes, "at" | "name" | "done" | "of"> & {
 		timed: StageTimed;
-		/** When the line at work on it began, epoch ms (D4-2: its estimate stale as of the later of that and its last in). */
-		lineBeganAt?: number | undefined;
+		/** The line at work on it, when it began (D4-2: its estimate stale as of the later of that and its last in; V8-8: its pace its own). */
+		lineBegan?: { at: number; recordedAt: number } | undefined;
 	},
 	isUnderway: boolean,
 ): { times: StageTimes; paceWords: string; perMinute?: number } {
@@ -104,7 +104,12 @@ export function stageTimesOf(
 					doneAt: timed.doneAt,
 					toGo: of - done,
 					unit,
-					...(lineBeganAt === undefined ? {} : { lineBeganAt }),
+					...(lineBegan
+						? {
+								lineBeganAt: lineBegan.at,
+								lineRecordedAt: lineBegan.recordedAt,
+							}
+						: {}),
 				})
 			: undefined;
 	return {
@@ -147,7 +152,9 @@ export function linePaceWordsOf(
 		doneAt: timed.doneAt,
 		toGo,
 		unit: "replay",
-		...(lineBegan ? { lineBeganAt: lineBegan.at } : {}),
+		...(lineBegan
+			? { lineBeganAt: lineBegan.at, lineRecordedAt: lineBegan.recordedAt }
+			: {}),
 	});
 	return paceWordsOf(left);
 }

@@ -110,3 +110,24 @@ test("D4-2: 7 in flight for as long as none came in, growing with the clock", ()
 	expect(inFlightWords(7, 4.5 * MINUTE)).toBe(" · 7 in flight for 4 min");
 	expect(inFlightWords(0, 4 * MINUTE)).toBe("");
 });
+
+test("V8-8: the rate is the line's own: what came in before it began, an earlier line's, is never counted", () => {
+	const earlier = Array.from({ length: 100 }, (_, i) => T0 + i * 600);
+	const count = {
+		startedAt: T0,
+		doneAt: [...earlier, ...at(10.5, 11)],
+		toGo: 100,
+		unit: "replay",
+		lineRecordedAt: T0 + 10 * MINUTE,
+	} as const;
+	expect(timeLeftOf(count, T0 + 11 * MINUTE)).toMatchObject({
+		words: "about 50 min left",
+		how: "100 replays to go at 2 a minute (since it started)",
+	});
+	expect(
+		timeLeftOf(
+			{ ...count, doneAt: [...earlier, ...at(10.5)] },
+			T0 + 10.6 * MINUTE,
+		).words,
+	).toBe("estimating…");
+});

@@ -175,7 +175,7 @@ function stageOf(
 			{
 				...each,
 				name: stageNameOf(each.at, version),
-				lineBeganAt: Work.began(records)?.at,
+				lineBegan: Work.began(records),
 			},
 			isUnderway && each === standing,
 		),

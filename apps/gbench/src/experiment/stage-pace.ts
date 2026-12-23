@@ -23,6 +23,8 @@ interface TimedCount {
 	unit: "replay" | "judgment";
 	/** When the line at work on it began, epoch ms: a line started again is no stale count (C3-3). */
 	lineBeganAt?: number;
+	/** The same by the records' clock, its items' own: those in before it, an earlier line's, tell nothing of its pace (V8-8). */
+	lineRecordedAt?: number;
 }
 
 type TimeLeft = StageTimeLeft & { perMinute?: number; isStale?: true };
@@ -59,13 +61,16 @@ function staleOf(
 }
 
 /**
- * The time left at the recent rate: items in over the 5 min up to the last one, or since the stage started if that is
- * shorter; nothing before 2 are in; stale, as of `now`, once none came in for long.
+ * The time left at the recent rate: items in over the 5 min up to the last one, or since the stage (or the line at work
+ * on it, when later) started if that is shorter; nothing before 2 are in; stale, as of `now`, once none came in for long.
  */
 export function timeLeftOf(count: TimedCount, now = Date.now()): TimeLeft {
-	const { startedAt, doneAt, toGo, unit } = count;
-	const stale = doneAt.length ? staleOf(count, now) : undefined;
+	const { toGo, unit } = count;
+	const stale = count.doneAt.length ? staleOf(count, now) : undefined;
 	if (stale) return stale;
+	// V8-8: the line's own pace, from its own start
+	const startedAt = Math.max(count.startedAt, count.lineRecordedAt ?? 0);
+	const doneAt = count.doneAt.filter((at) => at >= startedAt);
 	const lastAt = Math.max(...doneAt);
 	const from = Math.max(startedAt, lastAt - RECENT_MS);
 	const isRecent = from > startedAt;
