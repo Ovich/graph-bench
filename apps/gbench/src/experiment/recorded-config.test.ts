@@ -3,6 +3,7 @@
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { useScratchBenchHome } from "../lib/bench-home.fixture";
 import { Versions } from "../versions";
 import {
 	CONFIG,
@@ -13,6 +14,8 @@ import {
 } from "./shop.fixture";
 
 setDefaultTimeout(60_000);
+// the bench's own replay sender makes a version hook: its files in a home of this file's own
+useScratchBenchHome();
 
 const opened: Shop[] = [];
 // T129: each stop waits on its own bounds (its server's PID tree, its port free); under load that is past the hook's

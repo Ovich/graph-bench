@@ -43,3 +43,10 @@ test("FIX10 NEW-13: the stream's on_chat_model_start gives a class-named run's l
 	});
 	expect(started).toMatchObject({ labels: ["offer.settle"] });
 });
+
+test("C3-7: a RunnableMap's own child tag (map:key:raw, withStructuredOutput's includeRaw) is no label: the call keeps its node", () => {
+	expect(
+		callLabelsOf("RunnableSequence", ["map:key:raw", "seq:step:1"]),
+	).toEqual([]);
+	expect(callLabelsOf("draft.reply", ["map:key:raw"])).toEqual(["draft.reply"]);
+});

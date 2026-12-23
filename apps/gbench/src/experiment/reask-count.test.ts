@@ -23,7 +23,7 @@ test("m2: after a reader changed, the dry run, start and the progress count the 
 	);
 	reader('"says: " + (output.reply ?? output)');
 	const dry = Number(
-		/reader changed: re-asking (\d+) of/.exec(
+		/reader changed: (\d+) of \d+ judgments asked again/.exec(
 			(await shop.start({ "dry-run": true })).text,
 		)?.[1],
 	);
@@ -37,7 +37,7 @@ test("m2: after a reader changed, the dry run, start and the progress count the 
 	const progress = Overview.of(shop.records).experiments[0]?.stage?.of;
 	await shop.judged(line);
 	const asked = Number(
-		/reader changed: re-asking (\d+) of \d+ judgments on the kept replays/.exec(
+		/reader changed: (\d+) of \d+ judgments asked again on the replays already kept/.exec(
 			shop.context.notes.join("\n"),
 		)?.[1],
 	);
@@ -71,7 +71,7 @@ test("V5-5: three versions, one set aside: the dry run asks again what start ask
 	});
 	reader('"says: " + (output.reply ?? output)');
 	const said =
-		/reader changed: re-asking (\d+) of \d+ judgments on the kept replays(?: \(the rest unchanged\))?, 0 replays/;
+		/reader changed: (\d+) of \d+ judgments asked again on the replays already kept(?: \(the rest unchanged\))?; no new replays/;
 	const dry = (await shop.start({ "dry-run": true })).text;
 	shop.context.notes = [];
 	const line = shop.start();
@@ -111,7 +111,7 @@ test("T143: a reader change that alters one version's outputs alone re-asks thos
 		'(output.reply ?? output).startsWith("Monday") ? "says: " + output.reply : (output.reply ?? output)',
 	);
 	const said =
-		/reader changed: re-asking (\d+) of (\d+) judgments on the kept replays \(the rest unchanged\), 0 replays/;
+		/reader changed: (\d+) of (\d+) judgments asked again on the replays already kept \(the rest unchanged\); no new replays/;
 	const dry = said.exec((await shop.start({ "dry-run": true })).text);
 	shop.context.notes = [];
 	const line = shop.start();
@@ -153,7 +153,7 @@ test("V5-m15: two versions re-asked in one start: the progress counts every judg
 	);
 	reader('"says: " + (output.reply ?? output)');
 	const said =
-		/reader changed: re-asking (\d+) of \d+ judgments on the kept replays(?: \(the rest unchanged\))?, 0 replays/;
+		/reader changed: (\d+) of \d+ judgments asked again on the replays already kept(?: \(the rest unchanged\))?; no new replays/;
 	shop.context.notes = [];
 	const line = shop.start();
 	let stage = Overview.of(shop.records).experiments[0]?.stage;

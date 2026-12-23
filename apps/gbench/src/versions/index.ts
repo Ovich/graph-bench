@@ -1,6 +1,8 @@
 // versions (node-replay §3): a version is code at a commit, served by an Agent Server from a worktree of the bench's own.
 // Hides the processes, the ports, the installs and the copied files: callers name a version and get its URL.
 // Imports only lib/, records/ and packages/*.
+import { join } from "node:path";
+import type { Records } from "../records";
 import { dataVersionAt } from "./data-version";
 import {
 	benchFileOf,
@@ -11,7 +13,7 @@ import {
 	servedGraphIdsOf,
 	writeHookSettings,
 } from "./project-config";
-import { serverFailureLines } from "./server-failure";
+import { serverFailureLines, serverLogTail } from "./server-failure";
 import {
 	changesBetween,
 	diffBetween,
@@ -40,9 +42,11 @@ import {
 	versionServedFolder,
 	versionsAt,
 } from "./version-lifecycle";
+import { logNameOf } from "./version-logs";
 import {
 	dropOldSeeds,
 	dropSeedFile,
+	endServersForInstanceStop,
 	storeSeedsFolderOf,
 	versionCaptureFolderOf,
 	writeSeedFile,
@@ -54,7 +58,7 @@ export type {
 	StoppedServer,
 	VersionsAt,
 } from "./version-lifecycle";
-export { VersionRefused } from "./version-refused";
+export { VersionRefused, VersionServerEnded } from "./version-refused";
 export type { Served, VersionHook } from "./version-server";
 
 export const Versions = {
@@ -75,11 +79,18 @@ export const Versions = {
 	/** The folder a version's server runs in. */
 	servedFolderOf: versionServedFolder,
 	stop,
+	/** IS-1: the instance stopping ends its servers' trees first and starts none again. */
+	endServersForInstanceStop,
 	named: versionNamed,
 	/** Two commits name the same code: equal, or one a short form of the other. */
 	isSameCommit,
 	parentOf: parentNameOf,
 	logsOf: versionLogsOf,
+	/** V7-2: the log its server writes, named by its short commit (the original's `original`), as every experiment reads it. */
+	serverLogOf: (
+		records: Pick<Records, "project">,
+		version: Parameters<typeof logNameOf>[0],
+	) => join(versionLogsOf(records), `${logNameOf(version)}.log`),
 	/** T59a: the bench's worktrees unused for long that no unfinished experiment needs, removed at a start. */
 	dropUnusedFolders,
 	/** T63: a `versions` folder no bench serves from, its worktrees and installs, removed; the bytes freed. */
@@ -110,4 +121,6 @@ export const Versions = {
 	dataVersionAt,
 	/** V1-51: what a run that failed on a bench server adds: its log's first error, how those servers get their environment. */
 	failureLinesOf: serverFailureLines,
+	/** C3-3: a server log's last lines, its header left out. */
+	logTailOf: serverLogTail,
 };

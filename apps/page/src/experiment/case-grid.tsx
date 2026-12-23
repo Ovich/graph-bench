@@ -47,13 +47,32 @@ function Delta({
 	);
 }
 
+/** What a pair with no answer yet says: its judges not asked, asked, or asked and its line stopped with nobody judging. */
+export type Unanswered =
+	| "not judged yet"
+	| "with the judges"
+	| "waiting to be judged";
+
+/** D2-4: a stopped line's pairs are with no judge, they wait to be judged. */
+export const unansweredOf = ({
+	isAsked,
+	isHalted,
+}: {
+	isAsked: boolean;
+	isHalted: boolean;
+}): Unanswered =>
+	!isAsked
+		? "not judged yet"
+		: isHalted
+			? "waiting to be judged"
+			: "with the judges";
+
 function Cell(props: {
 	row: PairRow;
 	reading: PairReadingSummary;
 	a: string;
 	b: string;
-	/** Its judges were asked. */
-	isAsked: boolean;
+	unanswered: Unanswered;
 	/** Too narrow for its words: its answer short, the words in its tooltip. */
 	isCompact: boolean;
 }) {
@@ -66,10 +85,9 @@ function Cell(props: {
 			</span>
 		);
 	if (reading.pending) {
-		const words = props.isAsked ? "with the judges" : "not judged yet";
 		return (
-			<span className="ab to-come" title={words}>
-				{!props.isCompact && words}
+			<span className="ab to-come" title={props.unanswered}>
+				{!props.isCompact && props.unanswered}
 			</span>
 		);
 	}
@@ -92,7 +110,7 @@ export const CaseGrid = memo(function CaseGrid(props: {
 	deltaOn?: string;
 	a: string;
 	b: string;
-	isAsked: boolean;
+	unanswered: Unanswered;
 	isCompact: boolean;
 	/** The pair open, when it is one of these. */
 	shown?: string;
@@ -131,7 +149,7 @@ export const CaseGrid = memo(function CaseGrid(props: {
 						<Cell
 							key={reading.reading}
 							{...{ row, reading, a, b }}
-							isAsked={props.isAsked}
+							unanswered={props.unanswered}
 							isCompact={props.isCompact}
 						/>
 					))}

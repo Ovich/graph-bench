@@ -1,7 +1,6 @@
 // A comparison as it stands (node-replay §3 compare): its judges' answers read in, its verdicts, the lines that say it.
 // `show compare:<n>[/<pair>]`, the verdicts and the instance's judge watcher all read it here.
 import {
-	type CaseInterval,
 	CONFIDENCE,
 	type ComparisonState,
 	type CriterionVerdict,
@@ -12,7 +11,10 @@ import {
 	missingText,
 	type PairJudgement,
 	partlyReadTexts,
-	scoreOf,
+	scoreRangeWordsOf,
+	scoreSpanWordsOf,
+	scoreWordOf,
+	spreadWordsOf,
 	standingWordOf,
 	tooLongText,
 	type VerdictUnit,
@@ -293,12 +295,11 @@ export function comparisonState(
 }
 
 const percent = (share: number) => `${Math.round(share * 100)} %`;
-const signed = (value: number, digits: number) =>
-	`${value > 0 ? "+" : ""}${value.toFixed(digits)}`;
-const boundText = (value: number, digits: number) =>
-	Number.isFinite(value) ? signed(value, digits) : "?";
-const intervalText = ({ value, low, high }: CaseInterval, digits = 2) =>
-	`${signed(value, digits)} [${boundText(low, digits)}, ${boundText(high, digits)}]`;
+/** `+0.25`, `-0.50`; float noise and −0 read `0.00`, never `-0.00`. */
+const signed = (value: number, digits: number) => {
+	const shown = Number(value.toFixed(digits)) || 0;
+	return `${shown > 0 ? "+" : ""}${shown.toFixed(digits)}`;
+};
 
 /** `97.5 %`. */
 const percentText = (share = CONFIDENCE) =>
@@ -317,34 +318,34 @@ const ofCases = (count: number, { n }: CriterionVerdict) =>
 	`${count} of ${plural(n, "case")}`;
 
 /** Beside the standing: the cases lost under a "better", the change that a "no clear difference" could hide. */
-/** T14: `the original against itself −12 to +15`, in the one score unit; T51: a result inside it, `can't tell: +4 is inside the
- * −12 to +15 the original scores against itself`, the page's words (W-8, W-9). */
+/** T14: `the original against itself −12 to +15`, in the one score unit (V6-2: the contracts' words); one inside it names
+ * its figure, `+4 inside it`; T51: a result inside it, `can't tell: +4 is inside the −12 to +15 the original scores
+ * against itself`, the page's words (W-8, W-9). */
 export function spreadText(verdict: CriterionVerdict): string | undefined {
-	const { spread, grader, winRate, withinSpread } = verdict;
+	const { spread, withinSpread } = verdict;
 	if (!spread) return undefined;
-	const bound = (value: number) => {
-		const score = Math.round(scoreOf(grader, Boolean(winRate), value));
-		return score > 0 ? `+${score}` : `${score}`;
-	};
-	const varies = `${bound(spread.low)} to ${bound(spread.high)}`;
 	const inside =
 		withinSpread &&
 		standingWordOf(verdict) === "can't tell" &&
 		insideSpreadWordsOf(verdict);
-	return inside
-		? `can't tell: ${inside}`
-		: `the original against itself ${varies}${withinSpread ? ", this inside it" : ""}`;
+	if (inside) return `can't tell: ${inside}`;
+	const interval = verdict.winRate ?? verdict.difference;
+	const figure =
+		withinSpread && interval
+			? `, ${scoreWordOf(verdict, interval.value)} inside it`
+			: "";
+	return `${spreadWordsOf(verdict)}${figure}`;
 }
 
 function beyondText(verdict: CriterionVerdict): string {
 	const { standing, winRate, difference, moved } = verdict;
 	if (standing === "better") return `, ${ofCases(moved.down, verdict)} lost`;
 	if (standing !== "no clear difference") return "";
-	const range = winRate
-		? `${percent(winRate.low)} to ${percent(winRate.high)}`
-		: difference &&
-			`${boundText(difference.low, 2)} to ${boundText(difference.high, 2)}`;
-	return `: ${range} would look the same`;
+	const interval = winRate ?? difference;
+	// V6-2: in the one score unit
+	return interval
+		? `: ${scoreSpanWordsOf(verdict, interval)} would look the same`
+		: "";
 }
 
 /** What a guardrail's cases say, and what would breach it. */
@@ -374,10 +375,8 @@ function verdictLines(
 	const { a, b } = state;
 	const nodes = verdict.nodes.join(", ");
 	const figures = [
-		verdict.winRate &&
-			`${b} wins ${percent(verdict.winRate.value)} [${percent(verdict.winRate.low)}, ${percent(verdict.winRate.high)}]`,
-		verdict.difference &&
-			`${b} − ${a} ${intervalText(verdict.difference)}${verdict.grader === "programmatic" ? " pass rate" : " points"}`,
+		// V6-2: in the one score unit show and the page say it in
+		scoreRangeWordsOf(verdict),
 		verdict.sides &&
 			(verdict.grader === "programmatic"
 				? `pass ${a} ${percent(verdict.sides.a)}, ${b} ${percent(verdict.sides.b)}`

@@ -11,7 +11,6 @@ import {
 	existsSync,
 	mkdirSync,
 	readdirSync,
-	readFileSync,
 	rmSync,
 	statSync,
 	writeFileSync,
@@ -20,7 +19,6 @@ import { connect, createServer } from "node:net";
 import { basename, join } from "node:path";
 import type { ReplaySeedFile } from "@graph-bench/contracts";
 import { waitUntil } from "../lib/bounded-wait";
-import { oneLine } from "../lib/command-lines";
 import { forgetLangGraphConfigsBelow } from "../lib/langgraph-configs";
 import { spawnLogged } from "../lib/logged-command";
 import { processIsAlive } from "../lib/process-alive";
@@ -47,13 +45,15 @@ import {
 	servedEnvFileOf,
 	writeHookSettings,
 } from "./project-config";
+import { lastErrorLineOf, missingModuleIn } from "./server-failure";
 import {
 	installServes,
 	placeCommit,
 	removeUntracked,
 	unlinkLinksIn,
 } from "./version-git";
-import { VersionRefused } from "./version-refused";
+import { logNameOf } from "./version-logs";
+import { VersionRefused, VersionServerEnded } from "./version-refused";
 
 export interface ServeSetting {
 	config: GbenchJson;
@@ -167,10 +167,51 @@ export interface StartedServer {
 	port: number;
 	/** Epoch ms, taken once it was spawned; none for a server recorded before it was kept. */
 	since?: number;
+	/** The records folder of the project it serves: an instance stopping ends its own project's alone. */
+	project?: string;
 }
 
 /** Every server this instance started and has not stopped, by PID: the current ones and any superseded (GUI-3). */
 const startedHere = new Map<number, StartedServer>();
+
+/** The projects whose instance was asked to stop (IS-1): no server or install starts for them again. */
+const stoppingProjects = new Set<string>();
+
+/** Refused once the project's instance is stopping: a line's check restarting a server would outlive the instance. */
+function refuseWhenStopping(records: Records, name: string): void {
+	if (stoppingProjects.has(records.project.recordsFolder))
+		throw new VersionRefused(
+			`the bench is stopping: ${name}'s server is not started`,
+			[],
+		);
+}
+
+/**
+ * IS-1: the instance asked to stop starts no server for its project again, and every one it started that still runs is
+ * ended by its PID tree at once, before anything waits on a port; the PIDs ended.
+ */
+export async function endServersForInstanceStop(
+	records: Records,
+): Promise<number[]> {
+	const project = records.project.recordsFolder;
+	stoppingProjects.add(project);
+	const own = [...startedHere.values()].filter(
+		(each) => each.project === project && each.since !== undefined,
+	);
+	const startTimes = new Map(
+		processTable(own.map((each) => each.pid)).map((row) => [
+			row.pid,
+			row.startedMs,
+		]),
+	);
+	// AGENTS rule 6: a PID ended only while the system says it is still the process started then
+	const running = own.filter(
+		({ pid, since }) =>
+			processIsAlive(pid) && isSameProcess(pid, since as number, startTimes),
+	);
+	await Promise.all(running.map(({ pid }) => endProcessTree(pid)));
+	return running.map(({ pid }) => pid);
+}
 
 /** Where a version's code runs: the original's own worktree, or the one every other version is put in, in its turn. */
 export const runFolderOf = (
@@ -192,13 +233,19 @@ export async function serveVersion(
 		copiedFilesOf(root, setting.source, setting.inRepo).every(
 			(each) => !each.isOurs || each.state === "same",
 		) && records.meta.get(hookKey(root)) === hookedWith(pid ?? 0, setting.hook);
-	if (
-		port &&
-		pid &&
-		processIsAlive(pid) &&
-		(await answersOk(port)) &&
-		isAsGiven()
-	)
+	// C3-3: a server of its own still running as given is busy when slow to answer `/ok`, never gone: waited on, not
+	// started again (a restart only loads its graphs and schemas anew)
+	const isOwnAsGiven = Boolean(
+		port && pid && processIsAlive(pid) && isAsGiven(),
+	);
+	const isServing =
+		isOwnAsGiven &&
+		(await answersOkWithin(port as number, setting.readyLimitMs));
+	if (isOwnAsGiven && !isServing)
+		setting.say(
+			`${version.name}: its server started again, it did not answer ${urlOf(port as number)}/ok`,
+		);
+	if (port && pid && isServing)
 		return {
 			url: urlOf(port),
 			port,
@@ -227,8 +274,10 @@ export async function serveVersion(
 		)
 			await stopVersion(records, each);
 	const switchedMs = performance.now();
+	refuseWhenStopping(records, version.name);
 	const isReady = await placed(records, version, root, setting);
-	const installed = !isReady && (await install(version.name, root, setting));
+	refuseWhenStopping(records, version.name);
+	const installed = !isReady && (await install(version, root, setting));
 	records.meta.set(readyKey(root), version.commit);
 	const tookS = Math.round((performance.now() - switchedMs) / 1000);
 	if (tookS > SWITCH_SAID_S)
@@ -326,7 +375,8 @@ async function startServed(
 	const serveCommand = serveCommandOf(setting.config, folder);
 	const startedMs = performance.now();
 	const freePort = await freeListenPort();
-	const log = join(setting.logsFolder, `${version.name}.log`);
+	refuseWhenStopping(records, version.name);
+	const log = join(setting.logsFolder, `${logNameOf(version)}.log`);
 	const started = spawnServed(
 		serveCommand.replaceAll("{port}", String(freePort)),
 		folder,
@@ -342,6 +392,7 @@ async function startServed(
 		pid: started.pid,
 		port: freePort,
 		since,
+		project: records.project.recordsFolder,
 	});
 	records.versions.serving(version.name, serving);
 	try {
@@ -352,7 +403,7 @@ async function startServed(
 				const isOver = !processIsAlive(started.pid);
 				const module = missing(isOver);
 				if (module) throw new ModuleMissing(module);
-				if (isOver) throw new Error(`its server ended before it answered`);
+				if (isOver) throw new ServerEnded();
 				return false;
 			},
 			setting.readyLimitMs,
@@ -361,6 +412,12 @@ async function startServed(
 		);
 	} catch (error) {
 		await stopVersion(records, { ...version, ...serving });
+		if (error instanceof ServerEnded) {
+			const ended = lastErrorLineOf(log);
+			throw new VersionServerEnded(
+				`${version.name} not ready: its server ended before it answered${ended ? `: ${ended}` : ""}; its log: ${log}`,
+			);
+		}
 		throw new VersionRefused(
 			`${version.name} not ready: ${(error as Error).message}; its log: ${log}`,
 			error instanceof ModuleMissing ? [INSTALL_HINT] : [],
@@ -379,23 +436,8 @@ async function startServed(
 
 class ModuleMissing extends Error {}
 
-const MODULE_MISSING =
-	/^.*(?:ModuleNotFoundError: |Cannot find (?:module|package) ['"]|No module named ['"]).*$/m;
-/** A server that says so and nothing more for so long is not coming: one that only notes it goes on starting. */
-const SILENT_AFTER_MS = 3_000;
-
-/** The line in which a starting server says a module is missing, once it is over or has said nothing since for a while. */
-function missingModuleIn(log: string): (isOver: boolean) => string | undefined {
-	let read = { size: 0, at: performance.now() };
-	return (isOver) => {
-		const { size } = statSync(log);
-		if (size !== read.size) read = { size, at: performance.now() };
-		if (!isOver && performance.now() - read.at < SILENT_AFTER_MS)
-			return undefined;
-		const [line] = MODULE_MISSING.exec(readFileSync(log, "utf8")) ?? [];
-		return line && oneLine(line).trim().slice(0, 300);
-	};
-}
+/** V7-4: its server ended before it answered: its code failing at load, said with the error its log ends on. */
+class ServerEnded extends Error {}
 
 /** Its server ended by its PID tree, only when that PID still runs its command; the port confirmed free; the copies
  * deleted. An older gbench's server still serving keeps its copies and its port, said (T117c). */
@@ -496,10 +538,11 @@ const startTimesOf = (pid: number) =>
 
 /** The version's packages installed; false where it needs none. */
 async function install(
-	name: string,
+	version: VersionRecord,
 	root: string,
 	{ config, inRepo, logsFolder, installLimitMs }: ServeSetting,
 ): Promise<boolean> {
+	const { name } = version;
 	const needed = packagesOnDisk(config, root, inRepo);
 	if (!needed.install) {
 		if (needed.lacking)
@@ -507,7 +550,7 @@ async function install(
 		return false;
 	}
 	const { command, folder } = needed.install;
-	const log = join(logsFolder, `${name}.install.log`);
+	const log = join(logsFolder, `${logNameOf(version)}.install.log`);
 	const started = spawnServed(
 		command,
 		join(root, folder),
@@ -608,10 +651,29 @@ function exitOf(
 	});
 }
 
-async function answersOk(port: number): Promise<boolean> {
+/** Whether the server answers `/ok` before `limitMs`: one that answers late is waited on (busy), one that refuses or has
+ * nothing listening is not. */
+async function answersOkWithin(
+	port: number,
+	limitMs: number,
+): Promise<boolean> {
 	try {
 		const response = await fetch(`${urlOf(port)}/ok`, {
-			signal: AbortSignal.timeout(READY_PROBE_LIMIT_MS),
+			signal: AbortSignal.timeout(Math.max(READY_PROBE_LIMIT_MS, limitMs)),
+		});
+		return response.ok;
+	} catch {
+		return false;
+	}
+}
+
+async function answersOk(
+	port: number,
+	limitMs = READY_PROBE_LIMIT_MS,
+): Promise<boolean> {
+	try {
+		const response = await fetch(`${urlOf(port)}/ok`, {
+			signal: AbortSignal.timeout(limitMs),
 		});
 		return response.ok;
 	} catch {

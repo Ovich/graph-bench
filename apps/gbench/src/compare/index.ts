@@ -33,7 +33,13 @@ import {
 	judgesFolderOf,
 	judgesHomeOf,
 } from "./judge-files";
-import { filesToJudge, handOut, isGivenUp, waitingFiles } from "./judging";
+import {
+	filesToJudge,
+	handOut,
+	isGivenUp,
+	isOut,
+	waitingFiles,
+} from "./judging";
 import { givesOn, readSizeText } from "./question-tries";
 import { roundStopOf } from "./round-stop";
 import { readerError, readerFileOf, samplesRead } from "./sample-reading";
@@ -42,7 +48,10 @@ import {
 	confirmationsLeftOf,
 	doubtOf,
 	fewText,
+	heldBackForLook,
+	isHeldBackSpent,
 	settlesText,
+	smallestChangeOf,
 	smallestChangeText,
 } from "./settles";
 import { looksBefore, verdictBarOf } from "./verdict-bar";
@@ -166,6 +175,7 @@ export const Compare = {
 	filesToJudge,
 	handOut,
 	isGivenUp,
+	isOut,
 	/** Where this project's judge files are: the folder an agent must be allowed to read and write. */
 	judgesFolder: judgesHomeOf,
 	/** Where they stood before T96 #11, kept for what was judged there. */
@@ -178,9 +188,13 @@ export const Compare = {
 	judgesFor,
 	judgmentsFor,
 	confirmationsLeftOf,
-	/** How many looks were taken at these cases held back, by any experiment. */
-	looksTaken: (records: Records, cases: readonly string[]): number =>
-		looksBefore(records, { cases }).length,
+	/** The experiment of each look taken at these cases held back, by any experiment's finish. */
+	looksTakenBy: (records: Records, cases: readonly string[]): number[] =>
+		looksBefore(records, { cases }).map(({ setup }) => setup.experiment),
+	heldBackForLook,
+	isHeldBackSpent,
+	/** T14: the smallest change so many cases can read, in the score unit. */
+	smallestChangeOf,
 	fewText,
 	conversationsSplit: CONVERSATIONS_SPLIT,
 	doubtOf,

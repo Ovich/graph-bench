@@ -12,9 +12,21 @@ const experiment = (n: number, versions: string[]) =>
 const one = experiment(1, ["v1", "v2"]);
 const two = experiment(2, ["v3", "v4"]);
 const records = {
-	versions: { get: (name: string) => ({ original: name === "original" }) },
+	versions: {
+		get: (name: string) => ({
+			original: name === "original",
+			commit: `${{ v5: "8016cab", v6: "2b1e857" }[name] ?? "0000000"}9faecaf5`,
+		}),
+		// v6: a look under way, or one whose server never answered: held by no experiment yet
+		list: () =>
+			["original", "v1", "v2", "v3", "v4", "v5", "v6"].map((name) => ({
+				name,
+			})),
+	},
 	experiments: {
 		get: (n: number) => [one, two].find((each) => each.n === n),
+		// exp:2 only looked at v5 (`--only`)
+		heldVersions: (n: number) => (n === 2 ? ["original", "v3", "v5"] : []),
 		running: () => two,
 		list: () => [two, one],
 	},
@@ -33,6 +45,24 @@ test("exp:2's first version is its v1, read and written so; exp:1's stay as they
 		"v9",
 		"r2",
 	]);
+	// C3-1: a version only looked at takes no number: its short commit, both ways
+	expect(second.shown("v5 · next: gbench try v5")).toBe(
+		"8016cab · next: gbench try 8016cab",
+	);
+	expect(["8016cab", "8016cab/r1"].map(second.kept)).toEqual(["v5", "v5/r1"]);
+	// V7-2: a look not held yet is its short commit too, in its head and its refusal alike
+	expect(second.shown("v6 not ready: its server ended")).toBe(
+		"2b1e857 not ready: its server ended",
+	);
+	expect(second.kept("2b1e857")).toBe("v6");
+	// a path names a file as it is on disk: never renamed
+	expect(
+		second.shown(
+			"v3 not ready; its log: C:\\h\\versions\\logs\\v3.log, or /h/logs/v3.log",
+		),
+	).toBe(
+		"v1 not ready; its log: C:\\h\\versions\\logs\\v3.log, or /h/logs/v3.log",
+	);
 	const first = versionNumbersOf(records, one);
 	expect(first.shown("v1 v2")).toBe("v1 v2");
 	expect(first.kept("v1")).toBe("v1");

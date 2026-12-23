@@ -27,10 +27,10 @@ import { judgedPairsOf } from "./judged-pairs";
 import { offerLabels } from "./labels";
 import { referencesNow } from "./plan";
 import { scriptPlacesOf, withPrograms } from "./question-programs";
-import { Stopped } from "./replays";
 import type { ReplaysDone } from "./replays-text";
 import { scored } from "./scored";
 import { refuseSetAside } from "./set-aside";
+import { Stopped } from "./stopped";
 import { keepWorkFolder } from "./work-folder";
 import { type Ways, withReplays } from "./working";
 

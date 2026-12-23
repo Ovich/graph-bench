@@ -16,12 +16,15 @@ export function versionHook(): VersionHook {
 	return {
 		nodeFile,
 		// T40: never the instance's own NODE_OPTIONS, and no older hook of ours left beside this one
-		nodeOptionsFor: (envText, loadersFrom) =>
-			composedNodeOptions({
+		nodeOptionsFor: (envText, loadersFrom) => {
+			// C3-1: as the server starts, this build's file is there, whatever another build's gbench pruned since
+			writePinnedHook();
+			return composedNodeOptions({
 				file: (envText && variableValue(envText, NODE_OPTIONS_KEY)) ?? "",
 				loadersFrom,
 				hookFlag: flag,
-			}),
+			});
+		},
 		refusalIn: storeHookRefusal,
 	};
 }

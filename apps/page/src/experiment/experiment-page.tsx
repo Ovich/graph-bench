@@ -57,16 +57,17 @@ function PairHead(props: {
 	row?: PairRow | undefined;
 }) {
 	const { experiment, detail, row } = props;
-	const halt =
+	const stage =
 		experiment.phase === "running"
-			? experiment.versions.find((each) => each.name === detail.b)?.stage?.halt
+			? experiment.versions.find((each) => each.name === detail.b)?.stage
 			: undefined;
+	const halt = stage?.halt;
 	const summary = detail.cases.find((each) => each.case === row?.case);
 	return (
 		<>
 			{halt && (
 				<p className="pair-halt">
-					<HaltWords halt={halt} />
+					<HaltWords halt={halt} waiting={stage?.waiting} />
 				</p>
 			)}
 			{/* said from its first replay on: nothing under it moves when its judges answer */}

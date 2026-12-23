@@ -8,10 +8,15 @@ import {
 	judgeText,
 	missingText,
 	partlyReadTexts,
+	type QuestionWord,
+	questionWordOf,
 	reasonInNames,
 	SAME_BAND,
 	type StandingWord,
+	scoreRangeWordsOf,
 	standingWordOf,
+	TO_JUDGE,
+	tooFewReasonOf,
 	tooLongText,
 	verdictWordsOf,
 } from "@graph-bench/contracts";
@@ -43,8 +48,8 @@ import { nextVersionOn } from "./work-folder";
 
 interface QuestionSays {
 	name: string;
-	says: StandingWord;
-	/** `9 of 10 cases up, 0 down`. */
+	says: QuestionWord;
+	/** `9 of 10 cases up, 0 down`; none while not judged yet. */
 	text: string;
 	/** Against the version it was built on. */
 	againstParent?: StandingWord;
@@ -109,20 +114,23 @@ const questionText = (
 		counted: (unit) => movedText(verdict, unit, confidence),
 	});
 
-/** How far a question's verdict moved, on how many of `unit`, and what more would settle it. */
+/** How far a question's verdict moved, on how many of `unit`, and what more would settle it; V6-1: none while to judge. */
 function movedText(
 	verdict: CriterionVerdict,
 	unit: string,
 	confidence: number,
 ): string {
 	const { moved, n, standing } = verdict;
-	if (standing === "not judged yet") return "not judged yet";
+	if (standing === "not judged yet") return "";
 	const down = `${moved.down} of ${n} down`;
 	if (verdict.withinSpread && standingWordOf(verdict) !== "same")
 		return `${moved.up} of ${n} ${unit} up, ${moved.down} down`;
 	switch (standingWordOf(verdict)) {
-		case "better":
-			return `${moved.up} of ${n} ${unit} up, ${moved.down} down`;
+		case "better": {
+			// V6-2: its score and interval, as compare and the page say them
+			const range = scoreRangeWordsOf(verdict);
+			return `${moved.up} of ${n} ${unit} up, ${moved.down} down${range ? ` · ${range}` : ""}`;
+		}
 		case "same":
 			return `${moved.up} of ${n} ${unit} up, ${moved.down} down · within ±${SAME_BAND} of no change`;
 		case "worse":
@@ -223,6 +231,24 @@ function casesLost(records: Records, comparison: ComparisonRecord): CaseLost[] {
 		.map(({ questions: _, ...each }) => each);
 }
 
+/** Each question's reason in show's words, after its word: how far it moved, the A/A line and, T146, how often a pair's
+ * two judgments disagreed; one source for a version's verdict and two versions side by side. */
+export function questionReasonsOf(
+	records: Records,
+	comparison: ComparisonRecord,
+	state: ComparisonState,
+): (verdict: CriterionVerdict) => string {
+	const pairs = pairRowsOf(records, comparison);
+	return (verdict) =>
+		[
+			questionText(verdict, state),
+			Compare.spreadText(verdict),
+			disagreedCountWords(disagreedCountOf(pairs, verdict.reading)),
+		]
+			.filter(Boolean)
+			.join(" · ");
+}
+
 export function verdictOf(
 	records: Records,
 	at: VersionsAt,
@@ -261,7 +287,7 @@ export function verdictOf(
 		)
 		.reduce((sum, each) => sum + each.cost, 0);
 	const what = records.versions.get(version)?.why;
-	const pairs = pairRowsOf(records, comparison);
+	const reasonOf = questionReasonsOf(records, comparison, state);
 	return {
 		version,
 		...(what ? { what } : {}),
@@ -269,7 +295,7 @@ export function verdictOf(
 		comparison: comparison.n,
 		...(beside ? { parentComparison: beside.n } : {}),
 		questions: state.verdicts.map((verdict) => {
-			const says = standingWordOf(verdict);
+			const says = questionWordOf(verdict);
 			const than = parentState?.verdicts.find(
 				(each) => each.reading === verdict.reading,
 			);
@@ -277,14 +303,7 @@ export function verdictOf(
 			return {
 				name: verdict.reading,
 				says,
-				// T146: beside the A/A line, how often a pair's two judgments disagreed
-				text: [
-					questionText(verdict, state),
-					Compare.spreadText(verdict),
-					disagreedCountWords(disagreedCountOf(pairs, verdict.reading)),
-				]
-					.filter(Boolean)
-					.join(" · "),
+				text: reasonOf(verdict),
 				...(finalStep && verdict.nodes.includes(finalStep)
 					? { isFinal: true as const }
 					: {}),
@@ -422,7 +441,7 @@ export const questionLine = (
 	isSaid = each.isFinal,
 ): string =>
 	[
-		`${each.name}: ${isSaid ? `${each.says} · ` : ""}${each.text}`,
+		`${each.name}: ${[isSaid && each.says, each.text].filter(Boolean).join(" · ")}`,
 		...(each.withoutDisputed
 			? [`without the disputed cases: ${each.withoutDisputed}`]
 			: []),
@@ -465,6 +484,16 @@ export function verdictLines(
 		...under("can't tell"),
 		...under("no loss seen"),
 		...under("same"),
+		// V6-1: the questions no judgment reached yet, named together, as the experiment's version line names them
+		...labelled(
+			TO_JUDGE,
+			[
+				questions
+					.filter((each) => !each.isFinal && each.says === TO_JUDGE)
+					.map(({ name }) => name),
+			].filter((names) => names.length),
+			(names) => names.join(", "),
+		),
 		...rightLines(records, verdict),
 		...sureLines(
 			records,
@@ -518,18 +547,9 @@ export function versionLine(
 			({ setup }) => setup.a === original && setup.b === version && !setup.set,
 		);
 	const verdicts = record && Compare.stateOf(records, record.n)?.verdicts;
-	const byWord = Map.groupBy(verdicts ?? [], (each) =>
-		each.standing === "not judged yet" ? "to judge" : standingWordOf(each),
-	);
+	const byWord = Map.groupBy(verdicts ?? [], questionWordOf);
 	const says = (
-		[
-			"better",
-			"worse",
-			"can't tell",
-			"no loss seen",
-			"same",
-			"to judge",
-		] as const
+		["better", "worse", "can't tell", "no loss seen", "same", TO_JUDGE] as const
 	).flatMap((word) => {
 		const its = byWord.get(word);
 		return its

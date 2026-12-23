@@ -196,7 +196,7 @@ test("T14: a result inside the original's own spread reads not yet sure (T51), n
 	const better = readOf(10);
 	expect(better?.standing).toBe("better");
 	const aa = (low: number, high: number) =>
-		({ ...better, difference: { value: 0, low, high } }) as typeof better;
+		({ ...better, spread: { low, high } }) as typeof better;
 	const [inside] = heldToSpread(
 		[better as NonNullable<typeof better>],
 		[aa(-1, 1) as NonNullable<typeof better>],
@@ -247,6 +247,29 @@ test("W-8, W-9: inside the original's own spread, show says can't tell and where
 		"can't tell: +16 is inside the +2 to +75 the original scores against itself",
 	);
 	expect(spreadText(inside)).not.toContain("not yet sure");
+});
+
+test("V6-2: the A/A spread and the interval in one form, the contracts' score unit with a real minus, in show and compare alike", async () => {
+	const { spreadText } = await import("./comparison-state");
+	const outside = {
+		reading: "keeps-the-facts",
+		grader: "pairwise",
+		standing: "no clear difference",
+		winRate: { value: 0.5, low: 0.3, high: 0.7 },
+		spread: { low: 0.285, high: 0.715 },
+		withinSpread: true,
+		guardrail: "no drop seen",
+	} as never;
+	expect(spreadText(outside)).toBe(
+		"the original against itself −43 to +43, 0 inside it",
+	);
+	const { scoreRangeWordsOf } = await import("@graph-bench/contracts");
+	expect(
+		scoreRangeWordsOf({
+			grader: "single",
+			difference: { value: 0, low: -0.43, high: 0.43 },
+		}),
+	).toBe("score 0, interval −11 to +11");
 });
 
 test("C3-2-13: a verdict counts the cases where the version's outputs are identical to the original's, whatever the grader", () => {

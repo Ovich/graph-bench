@@ -245,6 +245,8 @@ export interface VerbAnswer {
 	page?: string;
 	/** Set by a verb whose answer changed something, an act on the page (a lab written, a send made), whatever its tries answered; never on a refusal or a dry run (see-graph#D28, call-labs D35 (5)). */
 	acted?: true;
+	/** No Activity row for it: an answer that tells the person nothing (a judging agent ending where nothing was judged, D2-11). */
+	unsaid?: true;
 }
 
 /** `GET /_instance/ping`. */
@@ -276,9 +278,12 @@ export type LabSendsWord = "set" | "not set";
 export interface ServerStatusWords {
 	state: string;
 	capture?: string;
+	/** An up server's graphs it no longer lists: `not served now: a, b (<url>)`. */
 	notServed?: string;
 	/** The graph ids `notServed` names, sorted, so a reader never parses its words; present with it. */
 	notServedGraphs?: string[];
+	/** IS-3: a server not up, what it served when last seen: `last seen serving 5 graphs (2026-12-22 22:35)`. */
+	lastSeen?: string;
 }
 
 /**

@@ -47,7 +47,7 @@ import {
 	InstanceBusy,
 	InstanceSending,
 	liveInstancePid,
-	notEndedWords,
+	PreviousInstanceWontStop,
 	type UnansweringStop,
 } from "./busy-instance";
 import { Checkouts, type CheckoutUse } from "./checkouts";
@@ -65,6 +65,7 @@ import {
 	WORK_HOLD_MS,
 } from "./consts";
 import { freePortFrom, hashedPort } from "./folder-port";
+import { exitWithinBound } from "./instance-exit";
 import {
 	benchHomeFolder,
 	busyWithOf,
@@ -253,9 +254,15 @@ async function runningInstance(
 		if (readInstanceRecord(canonical)?.pid === record.pid) {
 			const stopped = await stop(folder, { isReplacing: true });
 			if (stopped.kind === "sending") throw new InstanceSending(stopped.for);
-			if (stopped.kind === "not-ended") throw new Error(notEndedWords(stopped));
 			const replacedVersion =
 				order === 0 ? `build ${ping.build ?? "unknown"}` : instanceVersion;
+			// IS-2: asked, then ended by its tree, it still runs: that one process named, never a broken bench
+			if (stopped.kind === "not-ended")
+				throw new PreviousInstanceWontStop(
+					stopped.pid,
+					order === 0 ? replacedVersion : `version ${instanceVersion}`,
+					stopped.reason,
+				);
 			const started = await startHoldingLock(canonical, folder, waitsEndAt);
 			// T151b: said by this command, and an Activity row for the page, whoever ran it
 			Records.sayInActivity(
@@ -712,6 +719,10 @@ async function stopRecorded(
 			return { kind: "sending", for: answer.sending };
 		if (!ended && record.pid === null)
 			throw new Error("gave up waiting for the instance to stop");
+		// IS-1: the one a newer build replaces, still up at the limit (a version server's restart loop held it), is ended
+		// by its tree once its command line proves it is this folder's bench; the replacement then goes on
+		if (!ended && record.pid !== null && options.isReplacing)
+			return endedByForce(record, record.pid, canonical);
 		if (!ended && record.pid !== null)
 			return {
 				kind: "not-ended",
@@ -727,7 +738,16 @@ async function stopRecorded(
 		writeInstanceRecord({ ...record, pid: null, startedAt: null });
 		return { kind: "none" };
 	}
-	const outcome = await endUnansweringInstance(livePid, canonical, SERVE_VERB, {
+	return endedByForce(record, livePid, canonical);
+}
+
+/** The recorded instance's tree ended, only while `pid` is still this folder's bench; its record then says stopped. */
+async function endedByForce(
+	record: InstanceRecord,
+	pid: number,
+	canonical: string,
+): Promise<UnansweringStop> {
+	const outcome = await endUnansweringInstance(pid, canonical, SERVE_VERB, {
 		commandLineOf,
 		endProcessTree,
 	});
@@ -811,6 +831,7 @@ export const Instance = {
 		}
 	},
 };
+export { bareBriefData } from "./bare-brief-data";
 export {
 	InstanceBusy,
 	InstanceSending,
@@ -876,13 +897,19 @@ function serveStarted(
 		lifetime.stop();
 		judges.stop();
 		intake.stop();
-		// GUI-3: the version servers it started end with it, never left serving
-		await Versions.stop(
-			{ records: verbContext.records, folder: canonical },
-			"all",
-		).catch(() => {});
-		server.stop(true);
-		process.exit(0);
+		// GUI-3: the version servers it started end with it, never left serving; IS-1: their trees first, none started
+		// again by a line mid-loop, and the process gone within its bound whatever the rest does
+		await exitWithinBound({
+			endServers: () => Versions.endServersForInstanceStop(verbContext.records),
+			tidy: async () => {
+				await Versions.stop(
+					{ records: verbContext.records, folder: canonical },
+					"all",
+				);
+				server.stop(true);
+			},
+			exit: () => process.exit(0),
+		});
 	};
 	// graph-bench-connect#D3: unused, the instance stops itself, its pid cleared as `gbench --stop` does (§5)
 	const lifetime = Lifetime.start(verbContext, {

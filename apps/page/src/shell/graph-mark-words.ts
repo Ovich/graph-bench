@@ -27,7 +27,10 @@ export function notServedGraphsOf(state: InstanceState | null): Set<string> {
 	);
 }
 
-/** What a graph's mark says: "not served now" while no server serves it, else the mark's own cause. */
+/**
+ * What a graph's mark says: "not served now" while its server answers without listing it; its server's silence while
+ * that server is down, never "not served" (IS-3); else the mark's own cause.
+ */
 export function graphMarkWordsOf(
 	mark: GraphMark,
 	graph: Pick<GraphState, "name" | "state" | "runCount">,
@@ -35,12 +38,12 @@ export function graphMarkWordsOf(
 	/** The cause the row that set the mark named (V3-13): its server's silence is said so, whatever the state read last. */
 	markCause?: MarkCause,
 ): string {
-	const served =
-		!notServed.has(graph.name) &&
-		(graph.state === undefined ||
-			graph.state === "up" ||
-			graph.state === "reloading");
-	if (!served) return "not served now";
+	if (notServed.has(graph.name)) return "not served now";
+	const isServerAnswering =
+		graph.state === undefined ||
+		graph.state === "up" ||
+		graph.state === "reloading";
+	if (!isServerAnswering) return SERVER_SILENT_WORDS;
 	// V5-3: a graph with no run has no failed run: its down mark is its server's silence (D12); V3-13: so is one its
 	// silence set, the graph's runs whatever they were
 	if (

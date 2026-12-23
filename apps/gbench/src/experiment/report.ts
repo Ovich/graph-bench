@@ -228,7 +228,7 @@ function reportText(
 	if (!finished) {
 		const [, ...lines] = learntLines(records, experiment);
 		return [
-			`# ${read.see}`,
+			`# ${experimentAddress(experiment.n)} · ${read.see}`,
 			"",
 			`${experimentAddress(experiment.n)}, worked on ${stepText(read.workOn)}, measured from \`${from}\`.`,
 			"",
@@ -240,7 +240,7 @@ function reportText(
 	const first = firstText(finished);
 	const record = held && records.comparisons.get(held.comparison);
 	return [
-		`# ${read.see}`,
+		`# ${experimentAddress(experiment.n)} · ${read.see}`,
 		"",
 		`**${version}${what ? `, ${what}` : ""}: ${outcomeOf(finished)}.**`,
 		"",

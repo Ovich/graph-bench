@@ -12,8 +12,8 @@ import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, Records } from "../records";
 import { originalIn, setAsideIn } from "./experiment-state";
 import { Overview } from "./overview";
-import { Stopped } from "./replays";
 import { rubricsOf } from "./rubric-history";
+import { Stopped } from "./stopped";
 
 /** The questions a version's results were last judged on, by their number; none while it has none. */
 export function judgedOnOf(

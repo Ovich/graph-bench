@@ -10,6 +10,18 @@ export interface Confirmation {
 const namesOf = (verdicts: readonly CriterionVerdict[]) =>
 	[...new Set(verdicts.map(({ reading }) => reading))].join(", ");
 
+/** C3-6: guards beside a confirmation, as their rows read: those that can't tell never said held. */
+function guardsText(guards: readonly CriterionVerdict[]): string {
+	const open = guards.filter((each) => standingWordOf(each) === "can't tell");
+	const held = guards.filter((each) => !open.includes(each));
+	return [
+		...(held.length ? [`held: ${namesOf(held)}`] : []),
+		...(open.length ? [`can't tell: ${namesOf(open)}`] : []),
+	]
+		.map((each) => ` · ${each}`)
+		.join("");
+}
+
 /**
  * Confirmed when one of the questions it rested on, those it was to win (the ones it was better on; every one, when it was
  * on none), is better again, none of them worse or on too few cases. A question that must not worsen is never rested on
@@ -61,7 +73,7 @@ export function confirmationOf(
 	return again.length
 		? {
 				isConfirmed: true,
-				why: `better${better.length ? " again" : ""}: ${namesOf(again)}${elsewhere.length ? `; worse: ${namesOf(elsewhere)}` : ""}${guards.length ? ` · held: ${namesOf(guards)}` : ""}`,
+				why: `better${better.length ? " again" : ""}: ${namesOf(again)}${elsewhere.length ? `; worse: ${namesOf(elsewhere)}` : ""}${guardsText(guards)}`,
 			}
 		: {
 				isConfirmed: false,

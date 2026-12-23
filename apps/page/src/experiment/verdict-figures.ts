@@ -1,11 +1,12 @@
 // A result in words and figures: its one word, its mark, its figure, its interval; and the days and times beside them.
 import {
 	type CriterionGrader,
-	type CriterionStanding,
 	type CriterionVerdict,
 	type OverviewVerdict,
+	questionWordOf,
 	type StandingWord,
-	scoreOf,
+	scoreSpanWordsOf,
+	scoreWordOf,
 	standingWordOf,
 	valueReachOf,
 } from "@graph-bench/contracts";
@@ -39,19 +40,14 @@ export function resultOf(
 	return RESULTS[standingWordOf(verdict)];
 }
 
-/** The standings that are no result yet (SH3-10, V5-4). */
-const NO_RESULT: ReadonlySet<CriterionStanding> = new Set([
-	"not judged yet",
-	"too few cases",
-]);
-
-/** A question with no result yet, in the CLI's words: show's `can't tell` and, as show compare says it, why: `can't tell ·
- * not judged yet` (SH3-10), `can't tell · too few cases` (V5-4); none for a result, or a guard already worse. */
+/** A question with no result yet, in the CLI's words: `to judge` while no judgment reached it (V6-1), show's `can't tell`
+ * and why on too few cases, `can't tell · too few cases` (V5-4); none for a result, or a guard already worse. */
 export function noResultWordsOf(
 	verdict: Pick<OverviewVerdict, "standing" | "guardrail" | "withinSpread">,
 ): string | undefined {
+	if (verdict.standing === "not judged yet") return questionWordOf(verdict);
 	const word = standingWordOf(verdict);
-	return NO_RESULT.has(verdict.standing) && word === "can't tell"
+	return verdict.standing === "too few cases" && word === "can't tell"
 		? `${word} · ${verdict.standing}`
 		: undefined;
 }
@@ -60,34 +56,16 @@ export function noResultWordsOf(
 export const casesWordsOf = (cases: number, conversations: number): string =>
 	`${countOf(cases, "case")}${conversations === cases ? "" : ` from ${countOf(conversations, "conversation")}`}`;
 
-/** A real minus sign, never a hyphen (GP1 GUI-7). */
-const withMinus = (text: string) => text.replace(/^-/, "−");
-
-/** A value of the verdict's interval in the one score unit (contracts' `scoreOf`). */
-const scoreIn = (
-	{ winRate, grader }: Pick<OverviewVerdict, "winRate" | "grader">,
-	value: number,
-): number => scoreOf(grader, Boolean(winRate), value);
-
-/** `+48`, `−10`; a small change never written as none: `+0.4`. */
-const signed = (score: number): string => {
-	const shown = Math.round(score) || Number(score.toPrecision(1));
-	return shown > 0 ? `+${shown}` : withMinus(String(shown));
-};
-
-/** `+48`, `−10`, `0`; "" before it is judged. */
+/** `+48`, `−10`, `0`; "" before it is judged (V6-2: the contracts' score words, as show and compare say them). */
 export function figureOf(verdict: OverviewVerdict): string {
 	const interval = verdict.winRate ?? verdict.difference;
-	return interval ? signed(scoreIn(verdict, interval.value)) : "";
+	return interval ? scoreWordOf(verdict, interval.value) : "";
 }
 
 /** `−10 to +100`; "" before it is judged. */
 export function intervalWordsOf(verdict: OverviewVerdict): string {
 	const interval = verdict.winRate ?? verdict.difference;
-	if (!interval) return "";
-	const bound = (value: number) =>
-		Number.isFinite(value) ? signed(scoreIn(verdict, value)) : "?";
-	return `${bound(interval.low)} to ${bound(interval.high)}`;
+	return interval ? scoreSpanWordsOf(verdict, interval) : "";
 }
 
 /** What a score comes from, in one sentence: `v2 preferred in 74 % of comparisons.`, `Passed: 75 % in original, 90 % in v2.` */

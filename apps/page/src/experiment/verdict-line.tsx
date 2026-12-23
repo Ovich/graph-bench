@@ -7,6 +7,7 @@ import {
 	insideSpreadWordsOf,
 	type OverviewVerdict,
 	SAME_BAND,
+	spreadWordsOf,
 	tooFewWordsOf,
 	verdictWordsOf,
 } from "@graph-bench/contracts";
@@ -36,8 +37,9 @@ const isJudged = (verdict: OverviewVerdict) =>
 	resultOf(verdict).word !== "judging";
 
 /** What the first question to improve says, in show's sentence (contracts' verdictWordsOf): every output the same and too
- * few cases (V5-4) after its word and name; whole, with the cases the version gave the original's outputs on (C3-2-13);
- * nothing before it is judged; brief, without its interval, spread or those cases. */
+ * few cases (V5-4) after its word and name; whole, with the cases the version gave the original's outputs on (C3-2-13),
+ * and the original's spread against itself after it, as show says it on every judged line (D3-1); nothing before it is
+ * judged; brief, without its interval, spread or those cases. */
 export function aimWordsOf(
 	verdict: OverviewVerdict,
 	isBrief = false,
@@ -45,30 +47,40 @@ export function aimWordsOf(
 	if (!isJudged(verdict)) return undefined;
 	const { word } = resultOf(verdict);
 	const on = `on ${identifierOf(verdict.reading)}`;
-	return verdictWordsOf(verdict, {
+	let isSpreadSaid = false;
+	const said = verdictWordsOf(verdict, {
 		brief: isBrief,
 		told: (said) => `${word} ${on}: ${said}`,
-		counted: (unit) => movedWordsOf(verdict, unit, isBrief),
+		counted: (unit) => {
+			const moved = movedWordsOf(verdict, unit, isBrief);
+			isSpreadSaid = moved.isSpreadSaid === true;
+			return moved.words;
+		},
 	});
+	const spread = !isBrief && !isSpreadSaid && spreadWordsOf(verdict);
+	return spread ? `${said} · ${spread}` : said;
 }
 
-/** How the first question to improve moved, counted in `unit`; brief, without its interval or spread. */
+/** How the first question to improve moved, counted in `unit`, and whether its words already name the original's spread;
+ * brief, without its interval or spread. */
 function movedWordsOf(
 	verdict: OverviewVerdict,
 	unit: string,
 	isBrief: boolean,
-): string {
+): { words: string; isSpreadSaid?: boolean } {
 	const { word } = resultOf(verdict);
 	const on = `on ${identifierOf(verdict.reading)}`;
 	const interval = !isBrief && intervalWordsOf(verdict);
 	if (word === "same")
-		return `same ${on}: within ±${SAME_BAND} of no change${interval ? ` (${interval})` : ""}`;
+		return {
+			words: `same ${on}: within ±${SAME_BAND} of no change${interval ? ` (${interval})` : ""}`,
+		};
 	const sure = `${countWordsOf(verdict, unit) ?? word} ${on}, ${SURE[word] ?? UNSURE}`;
 	// T51: inside the original's own spread nothing is settled yet: its figure said inside that spread, plainly (W-9)
 	const inside =
 		verdict.withinSpread && !isBrief && insideSpreadWordsOf(verdict);
-	if (inside) return `${sure}: ${inside}`;
-	return `${sure}${interval ? ` (${interval})` : ""}`;
+	if (inside) return { words: `${sure}: ${inside}`, isSpreadSaid: true };
+	return { words: `${sure}${interval ? ` (${interval})` : ""}` };
 }
 
 /** V5-4: why each open one on too few cases can't tell, as show says it: `facts: can't tell, 0 of 6 cases up, 0 down; a

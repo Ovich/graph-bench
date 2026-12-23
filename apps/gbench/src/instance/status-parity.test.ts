@@ -127,10 +127,12 @@ test("T126 parity: recording, store capture, each server's state and capture, as
 	server.stop();
 	const gone = await both(context);
 	parity(gone.lines, "server gone", gone.status.servers[server.url]?.state);
+	// IS-3: down, what it served when last seen, never "not served now"
+	expect(gone.status.servers[server.url]?.notServed).toBeUndefined();
 	parity(
 		gone.lines,
-		"not served now",
-		gone.status.servers[server.url]?.notServed,
+		"last seen serving",
+		gone.status.servers[server.url]?.lastSeen,
 	);
 	expect(gone.status.servers[server.url]?.notServedGraphs).toEqual(["agent"]);
 }, 30_000);
@@ -1216,9 +1218,14 @@ test("SH3-10 parity: a comparison before judging, each question's result on the 
 		noResultWordsOf: (verdict: object) => string;
 		resultOf: (verdict: object) => { word: string };
 	};
-	/** The label show says a question under (`can't tell`, `no loss seen`), and its text after the name. */
+	/** The label show says a question under (`to judge`, `no loss seen`), and its text after the name. */
 	const cliOf = (reading: string) => {
-		const at = shown.findIndex((each) => each.includes(` ${reading}: `));
+		const at = shown.findIndex(
+			(each) =>
+				each.includes(` ${reading}: `) ||
+				(each.startsWith("  to judge ") &&
+					each.trim().split(/ {2,}/)[1]?.split(", ").includes(reading)),
+		);
 		const label = shown
 			.slice(0, at + 1)
 			.map((each) => /^ {2}(\S.*?) {2,}/.exec(each)?.[1])
@@ -1235,12 +1242,10 @@ test("SH3-10 parity: a comparison before judging, each question's result on the 
 			verdict.standing === "not judged yet"
 				? noResultWordsOf(verdict)
 				: resultOf(verdict).word;
+		// V6-1: one not judged yet is named under show's `to judge`, the page's words the same
 		expect({ reading: verdict.reading, page }).toEqual({
 			reading: verdict.reading,
-			page:
-				verdict.standing === "not judged yet"
-					? `${cli.label} · ${cli.text}`
-					: (cli.label as string),
+			page: cli.label as string,
 		});
 	}
 	await shop.judged(line);
@@ -1568,7 +1573,12 @@ test("V5-4 parity: a result on too few cases, said by show and on the page (/api
 	expect(few.length).toBeGreaterThan(0);
 	/** The label show says a question under (`can't tell`), and its text after the name. */
 	const cliOf = (reading: string) => {
-		const at = shown.findIndex((each) => each.includes(` ${reading}: `));
+		const at = shown.findIndex(
+			(each) =>
+				each.includes(` ${reading}: `) ||
+				(each.startsWith("  to judge ") &&
+					each.trim().split(/ {2,}/)[1]?.split(", ").includes(reading)),
+		);
 		const label = shown
 			.slice(0, at + 1)
 			.map((each) => /^ {2}(\S.*?) {2,}/.exec(each)?.[1])
@@ -2135,9 +2145,10 @@ test("T146 parity: where a pair's two judgments disagreed, show v1 counts it per
 	expect(pairAnswerOf(reading, detail.a, detail.b).title).toContain(
 		`${disagreed}`,
 	);
+	// V6-3: the two picks said once, in the one order, never also as a list that reads like a ranking
 	expect(
 		show(`v1/${split.case}`).find((each) => each.includes(" kind: ")),
-	).toContain(` · ${disagreed}`);
+	).toMatch(new RegExp(`^ {2}kind: ${disagreed}( · |$)`));
 }, 60_000);
 
 test("P5 parity (sequential-testing #D17): a case's business-case label, said alike by show <version>/<case>, its --json and the page's case head (/api/comparisons)", async () => {

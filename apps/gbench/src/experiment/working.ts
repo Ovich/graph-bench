@@ -13,7 +13,7 @@ import type {
 	Records,
 } from "../records";
 import { ReplayEnded } from "../replay";
-import { VersionRefused, Versions } from "../versions";
+import { VersionRefused, VersionServerEnded, Versions } from "../versions";
 import { finalStepOf } from "./final-step";
 import { Overview } from "./overview";
 import type { RateLimitWaits } from "./rate-limit-room";
@@ -25,10 +25,10 @@ import {
 	replayed,
 	replaySender,
 	replaysMissing,
-	Stopped,
 } from "./replays";
 import type { ReplaysDone } from "./replays-text";
 import type { JudgesWait } from "./scored";
+import { Stopped } from "./stopped";
 import { Work } from "./work";
 
 /** How the work reaches the world; a test gives its own. */
@@ -136,6 +136,15 @@ const doneInTurn = (
 					);
 				if (error instanceof ReplayEnded && error.wasSent)
 					return answerOf(context, kind, error.message, [line], EXIT.failed);
+				// V7-4: its code failed at load: the same line fails again until the code is fixed
+				if (error instanceof VersionServerEnded)
+					return answerOf(
+						context,
+						kind,
+						error.message,
+						[`fix the code its log names, commit, then ${line}`],
+						EXIT.failed,
+					);
 				if (error instanceof ReplayEnded || error instanceof VersionRefused)
 					return refused(
 						context,

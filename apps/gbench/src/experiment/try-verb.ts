@@ -13,7 +13,7 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { Compare } from "../compare";
-import { gbenchLine } from "../lib/command-lines";
+import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
@@ -23,9 +23,9 @@ import type {
 	Records,
 	VersionRecord,
 } from "../records";
-import { Versions } from "../versions";
+import { VersionServerEnded, Versions } from "../versions";
 import { originalIn, triedText } from "./experiment-state";
-import { REPLAYS, Stopped } from "./replays";
+import { REPLAYS } from "./replays";
 import { replaysText } from "./replays-text";
 import { roundToldOf, roundVerdictOf } from "./round-answer";
 import { outOfReachBeforeOf, type RoundEnd, roundRun } from "./round-run";
@@ -33,6 +33,7 @@ import { judgingAgentBeside } from "./scored";
 import { caseLines } from "./show-case";
 import { CONVERSATIONS_LEAST } from "./split";
 import { crashedText } from "./start-verb";
+import { Stopped } from "./stopped";
 import {
 	besideIt,
 	experimentToTry,
@@ -238,13 +239,25 @@ async function measured(
 	const replays = Math.max(asked.replays ?? 0, setup.replays);
 	const { name } = version;
 	const line = asked.lineOf(name);
+	// V7-4: its code failed at load; fixed, it is another commit: tried again from the folder it was committed in
+	const serverEnded = (error: unknown): never => {
+		if (error instanceof VersionServerEnded)
+			throw new Stopped(
+				error.message,
+				[
+					`fix the code its log names, commit, then ${asked.lineOf(pathFromCaller(context, version.worktree))}`,
+				],
+				EXIT.failed,
+			);
+		throw error;
+	};
 	if (only) {
 		const done = await versionReplayed(context, ways, version, {
 			experiment: joinedNow,
 			againLine: line,
 			only,
 			replays: asked.replays ?? 1,
-		});
+		}).catch(serverEnded);
 		const experiment = records.experiments.get(n) as ExperimentRecord;
 		return answerOf(
 			context,
@@ -265,7 +278,7 @@ async function measured(
 		isReplaysOnly: asked.isReplaysOnly,
 		replays,
 		againLine: line,
-	});
+	}).catch(serverEnded);
 	if (end.kind !== "complete") return roundAnswer(context, version, end);
 	const held = records.experiments.get(n) as ExperimentRecord;
 	// asked of every version from here on, once they are there: more than the budget holds changes nothing

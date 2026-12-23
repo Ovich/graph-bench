@@ -3,7 +3,7 @@
 // fails every time, the service is down, a model nobody agreed to pay for. A whole graph's case is given its pinned seed
 // as the replay's seed file first, which its version server's hook fills the replay's private store from (store-capture §5).
 
-import { EXIT, type ExitCode } from "@graph-bench/contracts";
+import { EXIT } from "@graph-bench/contracts";
 import { Capture } from "../capture";
 import { Cost, capGate, countUnkept, priceItText } from "../cost";
 import { plural } from "../lib/plural";
@@ -13,6 +13,7 @@ import { Versions, type VersionsAt } from "../versions";
 import { droppedFunctionsOf, droppedFunctionWords } from "./dropped-function";
 import { experimentAddress, ownPrefix } from "./experiment-state";
 import { lineHeld, lineReplaysInOf } from "./held-replays";
+import { onServerNow, ServerStarts } from "./line-servers";
 import {
 	atOnceFirst,
 	RATE_LIMIT_WAITING,
@@ -21,6 +22,7 @@ import {
 } from "./rate-limit-room";
 import { progressText, type ReplaysDone, toGoOf } from "./replays-text";
 import { linePaceWordsOf } from "./stage-times";
+import { Stopped } from "./stopped";
 import type { WorkUnderway } from "./work";
 
 /** Replays in flight at most unless gbench.json's `replay."at once"` says; the room starts under it and rises to it while
@@ -86,17 +88,6 @@ export function replaySender(
 		},
 		estimate: (found) => Replay.estimate(records, found, through),
 	};
-}
-
-/** Why work stopped, what to run next, and how the line ends. */
-export class Stopped extends Error {
-	constructor(
-		why: string,
-		readonly next: string[],
-		readonly exit: ExitCode = EXIT.refused,
-	) {
-		super(why);
-	}
 }
 
 interface ToReplay {
@@ -263,13 +254,26 @@ export async function replayed(
 	say({ versions: names, activity: "replaying", said: "starting its server" });
 	const targets = new Map<string, ReplayTarget>();
 	const keyOf = ({ found, version }: ToReplay) => `${found.name}\n${version}`;
+	const starts = new ServerStarts();
 	/** A case checked on its version, and every case of that version sent to the server this check found. */
 	const checked = async (each: ToReplay) => {
 		const target = await sender.check(each.found, each.version);
+		starts.count(each.version, target);
 		targets.set(keyOf(each), target);
 		onServerNow(targets, toSend, keyOf, each.version, target);
 	};
-	for (const each of toSend) if (!targets.has(keyOf(each))) await checked(each);
+	const toCheck = [
+		...new Map(toSend.map((each) => [keyOf(each), each])).values(),
+	];
+	for (const [at, each] of toCheck.entries()) {
+		// C3-3: what the line waits on before its first replay, said as it goes
+		say({
+			versions: [each.version],
+			activity: "replaying",
+			said: `checking ${each.found.name} on its server before any replay, case ${at + 1} of ${toCheck.length}`,
+		});
+		await checked(each);
+	}
 	/** Its version checked again (its server started anew where it was gone), then sent again, once. */
 	const sentAgain = async (each: ToReplay): Promise<typeof SENT_AGAIN> => {
 		await checked(each);
@@ -529,29 +533,6 @@ function hungAgain(
 }
 
 const failedKey = ({ found, version }: ToReplay) => `${found.name}/${version}`;
-
-/**
- * A version's targets on the server its latest check found: a check may start the server anew, on another port (its
- * copied files changed meanwhile), and a replay sent to the port before meets nothing.
- */
-function onServerNow(
-	targets: Map<string, ReplayTarget>,
-	toSend: readonly ToReplay[],
-	keyOf: (each: ToReplay) => string,
-	version: string,
-	now: ReplayTarget,
-): void {
-	for (const each of toSend.filter((one) => one.version === version)) {
-		const target = targets.get(keyOf(each));
-		// a stand-in's targets may hold no connection
-		if (target && target.connection?.url !== now.connection?.url)
-			targets.set(keyOf(each), {
-				...target,
-				served: now.served,
-				connection: now.connection,
-			});
-	}
-}
 
 /** Met no server twice, its server started anew between: the line stops, saying why; the same line again only once. */
 function serverGone(

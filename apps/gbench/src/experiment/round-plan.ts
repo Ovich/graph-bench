@@ -44,7 +44,7 @@ export function wavesAtStart(
 
 /** The dry run's round lines, each indented as the plan's: better out of reach first, where it is. */
 export function roundPlanLines(
-	{ read, split, replayCost, looksTaken }: Plan,
+	{ read, split, replayCost, looksTakenBy }: Plan,
 	waves: ReturnType<typeof wavesAtStart>,
 	replays: number,
 	/** The chances a version had to read better there already: the next one is read at a stricter bar. */
@@ -78,7 +78,7 @@ export function roundPlanLines(
 		}),
 		confirmationsLeftWordsOf(
 			split.heldBack
-				? Compare.confirmationsLeftOf(split.heldBack, looksTaken)
+				? Compare.confirmationsLeftOf(split.heldBack, looksTakenBy.length)
 				: undefined,
 		),
 	].map((each) => `  ${each}`);

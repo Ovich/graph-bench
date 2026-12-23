@@ -7,6 +7,7 @@ import {
 } from "@graph-bench/contracts";
 import { experimentLabellingOf } from "../cases";
 import { Compare, ordersOf, pairAnswersOf, readTextsOf } from "../compare";
+import { gbenchLine } from "../lib/command-lines";
 import { localTimeText } from "../lib/local-time";
 import { moneyText } from "../lib/money-text";
 import type {
@@ -21,13 +22,17 @@ import { originalIn, ownPrefix, samplesOf } from "./experiment-state";
 import { finalStepOf } from "./final-step";
 import { comparisonOf } from "./verdict";
 
-/** An output or an answer printed up to here; `--json` has it whole. */
+/** A model call's raw answer printed up to here among a case's lines; the call alone shows it whole. */
 const SHOWN_MOST = 4_000;
 
-const block = (text: string): string[] => {
+/**
+ * Text indented under its label, whole; C3-7: cut at SHOWN_MOST only where `wholeAt` names the exact line that shows it
+ * whole (a call's answer within its case).
+ */
+const block = (text: string, wholeAt?: string): string[] => {
 	const shown =
-		text.length > SHOWN_MOST
-			? `${text.slice(0, SHOWN_MOST)}\n… ${text.length - SHOWN_MOST} characters more (--json)`
+		wholeAt && text.length > SHOWN_MOST
+			? `${text.slice(0, SHOWN_MOST)}\n… ${text.length - SHOWN_MOST} characters more, whole with ${wholeAt}`
 			: text;
 	return shown.split("\n").map((line) => `    ${line}`);
 };
@@ -160,11 +165,20 @@ function holding(
 function madeWhere(
 	records: Records,
 	{ n, setup }: ExperimentRecord,
-	{ id, version, caseName, at }: SampleRecord,
+	sample: SampleRecord,
 	original: string,
 ): string {
+	const { id, version, caseName, at } = sample;
 	const when = localTimeText(at);
-	if (!id.startsWith(ownPrefix(n))) return `from ${id.split("/")[0]} ${when}`;
+	if (!id.startsWith(ownPrefix(n))) {
+		// V7-6: another experiment's, kept: what that experiment says of it, after its name (`from exp:1 start …`)
+		const madeIn = id.split("/")[0] ?? "";
+		const its = records.experiments.get(Number(madeIn.slice("exp:".length)));
+		const said = its
+			? madeWhere(records, its, sample, originalIn(records, its))
+			: when;
+		return `from ${madeIn} ${said.replace(/^(?:from|replayed in) /, "")}`;
+	}
 	if (setup.fresh?.includes(id) || setup.cases.test?.includes(caseName))
 		return `replayed in finish ${when}`;
 	const firstTried = records.experiments
@@ -221,9 +235,11 @@ function answerLines({ answers, version }: CaseShown, original: string) {
 					value === 1 ? original : value === 0 ? version : "neither",
 				);
 				const why = whyOf(picks);
-				// T146: the two picks where the pair's two judgments disagreed
-				const disagreed = disagreedWordsOf(ordersOf(picks), original, version);
-				return `  ${reading}: ${[...new Set(chosen)].join(", then ")}${disagreed ? ` · ${disagreed}` : ""}${why ? ` · ${why}` : ""}`;
+				// T146, V6-3: where the pair's two judgments disagreed, the two picks said once, in disagreedWordsOf's order
+				const picked =
+					disagreedWordsOf(ordersOf(picks), original, version) ??
+					[...new Set(chosen)].join(", then ");
+				return `  ${reading}: ${picked}${why ? ` · ${why}` : ""}`;
 			}
 			const sides = (["a", "b"] as const).map((side) => {
 				const own = its.filter(
@@ -280,7 +296,12 @@ function tokensText(call: SampleCallRecord): string {
 	return `in ${usage.input ?? "?"}${cache.length ? ` (${cache.join(", ")})` : ""} out ${usage.output ?? "?"} · ${cost}${usage.estimated ? " estimated: answered without token counts" : ""}`;
 }
 
-function callLines(call: SampleCallRecord, at: number): string[] {
+/** A call's head and raw answer; `wholeAt`, the line that shows the answer whole where it is cut. */
+function callLines(
+	call: SampleCallRecord,
+	at: number,
+	wholeAt?: string,
+): string[] {
 	const response = call.response as
 		| { stopReason?: unknown; stop_reason?: unknown }
 		| undefined;
@@ -288,7 +309,7 @@ function callLines(call: SampleCallRecord, at: number): string[] {
 	return [
 		`  call ${at + 1} ${call.label ?? call.node} · ${call.model ?? "model unknown"}${call.effort ? ` · effort ${call.effort}` : ""} · ${tokensText(call)}${stopped ? ` · stopped: ${String(stopped)}` : ""}`,
 		...(response
-			? block(rawAnswer(response))
+			? block(rawAnswer(response), wholeAt)
 			: ["    its raw answer was not recorded"]),
 	];
 }
@@ -341,7 +362,13 @@ export function shownLines(
 		`  ${version}`,
 		...read(sample),
 		...finalLines(shown, experiment, original),
-		...sample.calls.flatMap(callLines),
+		...sample.calls.flatMap((call, at) =>
+			callLines(
+				call,
+				at,
+				gbenchLine("show", `${version}/${shown.case}/${replay}/${at + 1}`),
+			),
+		),
 	];
 }
 

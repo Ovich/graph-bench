@@ -16,6 +16,8 @@ import { paceWordsOf, timeLeftOf } from "./stage-pace";
 export interface StageTimed {
 	startedAt?: number;
 	doneAt: number[];
+	/** Replays reused from an earlier experiment: in before this one opened, none of its time (D2-6). */
+	reused?: number;
 }
 
 /**
@@ -32,9 +34,11 @@ export function replaysTimedOf(
 		.filter(({ at }) => at >= opened);
 	const doneAt = own.map(({ at }) => Date.parse(at)).sort((a, b) => a - b);
 	const sentAt = own.map(({ at, ms }) => Date.parse(at) - ms);
+	const reused = held.length - own.length;
 	return {
 		...(sentAt.length ? { startedAt: Math.min(...sentAt) } : {}),
 		doneAt,
+		...(reused ? { reused } : {}),
 	};
 }
 
@@ -104,6 +108,7 @@ export function stageTimesOf(
 				? {}
 				: { startedAt: iso(timed.startedAt) }),
 			...(isAllIn && lastAt !== undefined ? { endedAt: iso(lastAt) } : {}),
+			...(timed.reused ? { reused: timed.reused } : {}),
 			...(left ? { left: { words: left.words, how: left.how } } : {}),
 		},
 		paceWords: left ? paceWordsOf(left) : "",

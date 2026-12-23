@@ -9,3 +9,10 @@ export class VersionRefused extends Error {
 		super(why);
 	}
 }
+
+/** V7-4: its server ended before it answered, its code failing at load: a failure (exit 1), the line no use until it is fixed. */
+export class VersionServerEnded extends VersionRefused {
+	constructor(why: string) {
+		super(why, []);
+	}
+}

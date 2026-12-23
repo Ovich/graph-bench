@@ -131,9 +131,9 @@ export interface ExperimentStage {
 	waiting?: string;
 	/**
 	 * What stopped it where it stands: a refusal, a stop or an error, as its line answered; that answer's next line, and who
-	 * acts on it: the person (a yes, an `ask:` line) or their agent.
+	 * acts on it: the person (a yes, an `ask:` line) or their agent; `at`, ISO, when it stopped (D2-6: the stopped box's tip).
 	 */
-	halt?: { cause: string; next?: string; who: "agent" | "person" };
+	halt?: { cause: string; next?: string; who: "agent" | "person"; at?: string };
 	/** The track's stages begun so far, each timed by its records (T149): the page's second line in each stage box. */
 	times?: StageTimes[];
 	/** The wave under way of the version's round: `wave 2 of 3` (sequential-testing §3.4). */
@@ -161,6 +161,8 @@ export interface StageTimes {
 	startedAt?: string;
 	/** ISO: its last one in, once all are. */
 	endedAt?: string;
+	/** Replays reused from an earlier experiment, none of this one's time: the box says `reused` (D2-6). */
+	reused?: number;
 	/** While under way. */
 	left?: StageTimeLeft;
 }

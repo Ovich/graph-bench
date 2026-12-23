@@ -148,7 +148,7 @@ function rootRunIdOf(configurable) {
 // own names and tags left out; a run named by its model's class (ChatAnthropic, CachedChatAnthropic) carries no label.
 const DEFAULT_NAME =
 	/^(?=[A-Z])[A-Za-z0-9]*(Chat|Runnable|Fake|Anthropic|OpenAI|Ollama|Bedrock|Gemini|VertexAI|Mistral|Groq|Cohere)[A-Za-z0-9]*$/;
-const INTERNAL_TAG = /^(seq:|langsmith:|graph:step:|langgraph:|__)/;
+const INTERNAL_TAG = /^(seq:|langsmith:|graph:step:|langgraph:|map:key:|__)/;
 
 /**
  * A model call's labels: the run names, metadata labels and tags between it and its node (`withConfig({ runName })`,

@@ -12,7 +12,12 @@ import type { VerbContext } from "../lib/verb-handler";
 import { Project } from "../project";
 import type { Records } from "../records";
 import { openDiscovery, type ServerView } from "./attached-servers";
-import { isServedNow, notServedGraphIds, notServedLine } from "./brief-serving";
+import {
+	isServedNow,
+	lastSeenLine,
+	notServedGraphIds,
+	notServedLine,
+} from "./brief-serving";
 import { AUTH_ENV } from "./consts";
 import { notAnsweringWords, unreachableWords } from "./unreachable-words";
 
@@ -35,7 +40,7 @@ export function stateWords(server: ServerView): string {
 
 /**
  * Each attached server in the CLI's words (T126): its state, its capture while served with its hook's build (T116d), what
- * it does not serve now. The brief prints them; the page's status is the same strings.
+ * it does not serve now, or, down, what it served when last seen (IS-3). The brief prints them; the page's status is the same strings.
  */
 export function serverStatusOf(
 	context: InstanceContext,
@@ -56,6 +61,7 @@ export function serverStatusOf(
 			const capture = captures.get(server.url);
 			const hook = hooked.get(server.url);
 			const notServed = notServedLine(server);
+			const lastSeen = lastSeenLine(server);
 			return [
 				server.url,
 				{
@@ -68,6 +74,7 @@ export function serverStatusOf(
 					...(notServed
 						? { notServed, notServedGraphs: notServedGraphIds(server) }
 						: {}),
+					...(lastSeen ? { lastSeen } : {}),
 				},
 			];
 		}),

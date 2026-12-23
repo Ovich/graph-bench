@@ -197,7 +197,8 @@ export function stageOf(
 			? waveWordsOf(wave, standing, version, tailWords)
 			: stageWordsOf(standing, version, isUnderway, tailWords)),
 		...(since ? { since } : {}),
-		...(times.some((each) => each.startedAt) ? { times } : {}),
+		// D2-6: replays all reused are timed by none of this experiment's, and still said
+		...(times.some((each) => each.startedAt || each.reused) ? { times } : {}),
 		...(isUnderway && nextTry && standing.doing === "waiting on the rate limit"
 			? { nextTry: new Date(nextTry).toISOString() }
 			: {}),

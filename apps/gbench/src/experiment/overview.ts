@@ -78,6 +78,10 @@ function resultOf(
 	);
 }
 
+/** D3-4: at judging, some of its judgments still to come. */
+const isJudgingLeft = ({ kind, done = 0, of = 0 }: ExperimentStage) =>
+	kind === "judging" && done < of;
+
 /** What `finish` last found of a version. */
 function decidedOn(
 	{ decisions }: ExperimentState,
@@ -191,6 +195,7 @@ function haltOn(
 		cause: halt.cause,
 		...(halt.next ? { next: halt.next } : {}),
 		who: halt.who ?? "agent",
+		at: halt.at,
 	};
 }
 
@@ -203,7 +208,7 @@ function confirmationsLeftIn(
 	return heldBack
 		? Compare.confirmationsLeftOf(
 				heldBack,
-				Compare.looksTaken(records, setup.cases.test ?? []),
+				Compare.looksTakenBy(records, setup.cases.test ?? []).length,
 			)
 		: undefined;
 }
@@ -297,9 +302,14 @@ function experimentShown(
 			const round = original
 				? undefined
 				: roundViewIn(records, record, name, isWorkedOn);
+			// D3-4: one past its replays, its judges not yet answering, still stands at judging
 			const stage =
 				standing &&
-				(standing.done || original || progress || name === haltedName) &&
+				(standing.done ||
+					standing.track.length ||
+					original ||
+					progress ||
+					name === haltedName) &&
 				!setAside
 					? stageOf(records, standing, name, isWorkedOn, originalReplays, round)
 					: undefined;
@@ -326,11 +336,26 @@ function experimentShown(
 	const judgingNow = isUnderway
 		? lineJudgingStage(records, drawn, selfChecks, shown)
 		: undefined;
-	const versions = shown.map((each) =>
-		halt && each.name === haltedName && each.stage
-			? { ...each, stage: { ...each.stage, halt } }
-			: each,
-	);
+	// V2-29: judge files waiting, said on the stage the page shows and the brief prints, one source
+	const judgeFiles =
+		state.phase === "running"
+			? Compare.filesToJudge(records, state.n).length
+			: 0;
+	const waiting = judgeFiles
+		? {
+				waiting: `${judgeFiles} judge file${judgeFiles === 1 ? "" : "s"} waiting: gbench judge`,
+			}
+		: {};
+	// D2-2: the version its line stopped at says the files waiting too: its next line follows from them; D3-4: so does
+	// one whose judges are still to answer with no line at work on it (a line's own judging says its count, never a wait)
+	const versions = shown.map((each) => {
+		if (!each.stage) return each;
+		if (halt && each.name === haltedName)
+			return { ...each, stage: { ...each.stage, halt, ...waiting } };
+		return !each.progress && isJudgingLeft(each.stage)
+			? { ...each, stage: { ...each.stage, ...waiting } }
+			: each;
+	});
 	// what is under way changes the best once it is done, never on the way
 	const best = bestOf(
 		versions,
@@ -343,16 +368,6 @@ function experimentShown(
 		versions.find((each) => each.name === best?.version) ?? atWork
 	)?.main;
 	const ended = endedAs(records, state);
-	// V2-29: judge files waiting, said on the stage the page shows and the brief prints, one source
-	const judgeFiles =
-		state.phase === "running"
-			? Compare.filesToJudge(records, state.n).length
-			: 0;
-	const waiting = judgeFiles
-		? {
-				waiting: `${judgeFiles} judge file${judgeFiles === 1 ? "" : "s"} waiting: gbench judge`,
-			}
-		: {};
 	const heldBack = state.cases.test?.threads ?? 0;
 	const confirmationsLeft = confirmationsLeftIn(records, record, heldBack);
 	const draw = records.calibrations.of(state.n).at(-1);

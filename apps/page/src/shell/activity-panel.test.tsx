@@ -55,3 +55,24 @@ test("a run's line leads to the run; a row that names no place leads nowhere", (
 		"[recording on",
 	);
 });
+
+test("D2-11: the foot's newest act is a description: one line, a long one may end in an ellipsis, read whole in the list", () => {
+	const html = (rows: ActivityRow[]) =>
+		renderToStaticMarkup(
+			<ActivityPanel
+				rows={rows}
+				newSeen={{}}
+				onGo={() => {}}
+				beat={0}
+				stopped={false}
+				address={null}
+			/>,
+		);
+	const long =
+		"compare:1 · exp:1 · original vs v1 · 24 pairs · 6 cases from 6 threads";
+	for (const row of [
+		{ ...made(1), lab: undefined, graphId: "agent_js", run: "r1", text: long },
+		{ ...made(1), lab: undefined, text: long },
+	])
+		expect(html([row])).toMatch(/class="lastcmd"[^>]*data-long=""/);
+});

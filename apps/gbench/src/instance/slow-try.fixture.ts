@@ -1,8 +1,9 @@
 // The made-up shop's experiment served on its page, its next version tried as slowly as a real one: a replay, then an
-// answer, every so many milliseconds. `bun slow-try.fixture.ts <port> <ms> [mixed]` says `ready` once the original is judged, tries
+// answer, every so many milliseconds. `bun slow-try.fixture.ts <port> <ms> [mixed] [labels]` says `ready` once the original is judged, tries
 // the version when told a line, lets its replays in from the next line on, and says `done`; then sets it aside, says `aside`,
 // and brings it back, says `back`, a line each; then tries a second version whose judges never answer, says `second`
-// (W-15, W-16: a version still judging beside one judged); `mixed`: some cases are won, some lost, some even. For the page's own specs, which watch what moves.
+// (W-15, W-16: a version still judging beside one judged); `mixed`: some cases are won, some lost, some even; `labels`: then,
+// told a line, 30 pairs offered to label, as a real project's draw, says `labelled` (D2-1). For the page's own specs, which watch what moves.
 import { readFileSync, writeFileSync } from "node:fs";
 import { judgeVerbOf } from "../experiment/judge-verb";
 import { setAsideVerb } from "../experiment/set-aside";
@@ -10,7 +11,8 @@ import { answerJudgeFile, FILE, shopWith } from "../experiment/shop.fixture";
 import { servePage } from "./page-server";
 
 const [port, pace] = process.argv.slice(2, 4).map(Number) as [number, number];
-const isMixed = process.argv[4] === "mixed";
+const flags = process.argv.slice(4);
+const isMixed = flags.includes("mixed");
 // its records timed from now, as a live line's are: a stage's time and stall are told from them (stage-pace.ts)
 const shop = shopWith({ conversations: 12, clockFrom: Date.now() });
 // its criteria named as long as a real project's: the page's specs read whether their names fit
@@ -93,6 +95,30 @@ async function judging() {
 	}
 }
 
+/** A draw of 30 pairs, none labelled yet: the page's head says `30 pairs to label` (D2-1). */
+function offerThirtyPairs() {
+	const { records } = shop;
+	const [experiment] = records.experiments.list();
+	if (!experiment) return;
+	const criterion = "length";
+	records.calibrations.add(experiment.n, {
+		criteria: [criterion],
+		words: { [criterion]: criterion },
+		pairs: Array.from({ length: 30 }, (_, at) => ({
+			id: `label-${at}`,
+			comparison: 1,
+			pair: `p-label${at}`,
+			case: `r${at}`,
+			samples: { a: `a${at}`, b: `b${at}` },
+			first: "a" as const,
+			half: "random" as const,
+			outputs: { [criterion]: ["A", "B"] as [string, string] },
+			grader: { [criterion]: { label: "tie" as const } },
+			labels: {},
+		})),
+	});
+}
+
 servePage({
 	folder: shop.folder,
 	port,
@@ -135,3 +161,10 @@ void shop.tryIt(
 	shop.worktree("warmer", "Monday it comes, warm thanks", "sooner"),
 );
 console.log("second");
+
+// D2-1: the pairs to label, offered while one version is judged and one judges
+if (flags.includes("labels")) {
+	await told.next();
+	offerThirtyPairs();
+	console.log("labelled");
+}

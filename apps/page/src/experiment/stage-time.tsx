@@ -35,7 +35,14 @@ const timeLeftSentence = ({ words, how }: { words: string; how: string }) =>
 /** The second line in a box: done `4 min · 23:12–23:16`, under way `21 min so far · since 23:28`; short in a narrow box. */
 export function StageTime({ times, now }: { times: StageTimes; now: number }) {
 	const { startedAt, endedAt, left } = times;
-	if (!startedAt) return null;
+	// D2-6: replays all reused from an earlier experiment took none of this one's time
+	if (!startedAt)
+		return times.reused ? (
+			<span className="stage-time" data-component="StageTime">
+				<span className="long">reused</span>
+				<span className="short">reused</span>
+			</span>
+		) : null;
 	const words = endedAt
 		? timedDone(startedAt, endedAt)
 		: left
@@ -79,7 +86,8 @@ const STARTS_WHEN = (version: string): Record<StageKind, string> => ({
 	ended: "",
 });
 
-/** A box's tip: its name and count, then its times whole; under way the time left and how it is computed. */
+/** A box's tip: its name and count, then its times whole; under way the time left and how it is computed. Stopped there,
+ * when and why; to come after a stop, that it waits on it (D2-6). */
 export function StageTipWords(props: {
 	name: string;
 	count: string | undefined;
@@ -87,10 +95,23 @@ export function StageTipWords(props: {
 	kind: StageKind;
 	version: string;
 	now: number;
+	/** The line stopped at this box. */
+	stopped?: NonNullable<ExperimentStage["halt"]> | undefined;
+	/** The box the line stopped at, before this one to come. */
+	waitsOn?: string | undefined;
 }) {
-	const { times, now } = props;
+	const { times, now, stopped } = props;
 	const rows: [string, string][] = [];
+	if (times?.reused)
+		rows.push(["reused", `${times.reused} from other experiments`]);
 	if (times?.startedAt) rows.push(["started", dayAndTimeOf(times.startedAt)]);
+	if (stopped)
+		rows.push(
+			...(stopped.at
+				? [["stopped", dayAndTimeOf(stopped.at)] as [string, string]]
+				: []),
+			["why", stopped.cause],
+		);
 	if (times?.startedAt && times.endedAt)
 		rows.push(
 			["ended", dayAndTimeOf(times.endedAt)],
@@ -102,7 +123,11 @@ export function StageTipWords(props: {
 	else if (times?.startedAt && times.left)
 		rows.push(["so far", durationWords(now - Date.parse(times.startedAt))]);
 	if (!props.count)
-		rows.push(["starts", STARTS_WHEN(props.version)[props.kind]]);
+		rows.push(
+			props.waitsOn
+				? ["waits", `on the stop at ${props.waitsOn}`]
+				: ["starts", STARTS_WHEN(props.version)[props.kind] ?? ""],
+		);
 	return (
 		<>
 			<div className="stage-tip-title">

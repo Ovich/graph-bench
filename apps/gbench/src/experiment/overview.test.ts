@@ -113,6 +113,8 @@ test("T50: what stopped its line stands, with its cause and next line, on the ex
 			"v2's server stopped after 7 of 18 replays: exit 1, Cannot find module 'zod'",
 		next: "gbench try v2",
 		who: "agent" as const,
+		// D2-6: when it stopped, for the stopped box's tip
+		at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
 	};
 	expect(seen(shop).stage?.halt).toEqual(halt);
 	expect(versionIn(shop, "original")?.stage?.halt).toEqual(halt);
@@ -143,8 +145,38 @@ test("T50: what stopped its line stands, with its cause and next line, on the ex
 			"finish stopped before the held-back check: claude-haiku-5-5 has no price",
 		next: "gbench finish v2 --ok '<their words>'",
 		who: "person",
+		at: expect.any(String),
 	});
 });
+
+test("D2-2: a line stopped with its judge files waiting: the halted version's stage says them, as the experiment's does, its next `gbench judge`", async () => {
+	const shop = shopWith({ conversations: 24 });
+	await shop.judged(shop.start());
+	// no judging agent beside it: the line stops, its files left waiting
+	const stopped = await shop.tryIt(shop.worktree("a", SOONER));
+	expect(stopped.exit).toBe(4);
+	Halts.note(shop.records, "try", "gbench try v1", stopped);
+	const experiment = seen(shop);
+	expect(experiment.stage?.waiting).toMatch(
+		/^\d+ judge files? waiting: gbench judge$/,
+	);
+	const halted = versionIn(shop, "v1")?.stage;
+	expect(halted?.halt?.cause).toContain("no judging agent asked");
+	expect(halted?.waiting).toBe(experiment.stage?.waiting);
+}, 60_000);
+
+test("D3-4: a version replayed, its judge files waiting and no line under way nor stopped, still shows its stage: judging, the files waiting", async () => {
+	const shop = shopWith({ conversations: 24 });
+	await shop.judged(shop.start());
+	// its line ended with its files left, no halt noted (an instance gone mid-line, a halt cleared since)
+	await shop.tryIt(shop.worktree("a", SOONER));
+	const experiment = seen(shop);
+	expect(experiment.stage?.halt).toBeUndefined();
+	const judging = versionIn(shop, "v1")?.stage;
+	expect(judging).toMatchObject({ at: 3, done: 0, unit: "judgments" });
+	expect(judging?.waiting).toBe(experiment.stage?.waiting);
+	expect(judging?.waiting).toMatch(/^\d+ judge files? waiting: gbench judge$/);
+}, 60_000);
 
 test("the version under way says how far its replays are, then its judges; nothing once the line has ended", async () => {
 	const shop = await shopStarted();

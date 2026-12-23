@@ -25,6 +25,13 @@ import {
 	writeState,
 } from "./dev-loop";
 
+/** The test run's own scratch home (the preload's), put back after a test that named another (C3-1). */
+const homeBefore = process.env.GBENCH_HOME;
+function putBackHome() {
+	if (homeBefore === undefined) delete process.env.GBENCH_HOME;
+	else process.env.GBENCH_HOME = homeBefore;
+}
+
 test("shims run the gbench entry with all arguments; state round-trips", () => {
 	const s = shims(join("x", "src"), "abc123");
 	expect(s["gbench-dev.cmd"]).toContain('main.ts" %*');
@@ -111,7 +118,7 @@ test("an instance of an older dev build is started again on the new one, same po
 		// the same build again: nothing to do
 		expect(await restartedOn(home, main, "new000000000")).toEqual([]);
 	} finally {
-		delete process.env.GBENCH_HOME;
+		putBackHome();
 		gbench("new000000000", "--stop");
 	}
 }, 60_000);
@@ -157,7 +164,7 @@ test("an index of an older build is replaced on its port: it opens an ended proj
 		expect(await buildOf()).toBe("new000000000");
 		expect(await restartedOn(home, main, "new000000000")).toEqual([]);
 	} finally {
-		delete process.env.GBENCH_HOME;
+		putBackHome();
 		await fetch(`http://127.0.0.1:${port}/_hub/stop`, {
 			method: "POST",
 			headers: { "content-type": "application/json" },
@@ -204,7 +211,7 @@ test("an instance that was running before the source changed and died after is s
 		const [back = ""] = await restartedOn(home, main, "new000000000", running);
 		expect(back).not.toContain("did not come back");
 	} finally {
-		delete process.env.GBENCH_HOME;
+		putBackHome();
 		gbench("new000000000", "--stop");
 	}
 }, 60_000);

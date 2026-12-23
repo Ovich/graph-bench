@@ -1,15 +1,17 @@
 // One version, the middle panel: what it changed and what it is read against, how far it is, its result question by
 // question, then every case it is run on: the same rows in the same places from its first replay to its last answer. Read against another version, the same cases and outputs stand beside that one's.
-import type {
-	ComparisonDetail,
-	OverviewComparison,
-	OverviewExperiment,
-	VersionDiff,
+import {
+	CALIBRATION_PAIRS,
+	type ComparisonDetail,
+	type OverviewComparison,
+	type OverviewExperiment,
+	type VersionDiff,
 } from "@graph-bench/contracts";
 import { useMemo, useRef, useState } from "react";
 import { countOf } from "../lib/amount-words";
 import { useVersionedRead } from "../lib/versioned-read";
 import { calibrationAddressOf } from "./calibration-address";
+import { unansweredOf } from "./case-grid";
 import { type CaseChoice, CaseList } from "./case-list";
 import { CodeDiff } from "./code-diff";
 import { ComparisonsRun, SET_WORDS } from "./comparisons-run";
@@ -279,7 +281,7 @@ export function VersionPanel(props: {
 							1 comparison ▾
 						</span>
 					)}
-					{experiment.toLabel && (
+					{experiment.toLabel ? (
 						<button
 							type="button"
 							className="xp-link"
@@ -289,6 +291,12 @@ export function VersionPanel(props: {
 						>
 							{countOf(experiment.toLabel, "pair")} to label
 						</button>
+					) : (
+						// D2-1: the place the pairs to label will have once a version is judged, a draw at its widest: the
+						// links never take a line more when they come
+						<span className="xp-to-come" aria-hidden="true">
+							{CALIBRATION_PAIRS} pairs to label
+						</span>
 					)}
 				</div>
 				<Standing comparison={comparison} />
@@ -324,7 +332,10 @@ export function VersionPanel(props: {
 					threads={detail.conversations}
 					a={a}
 					b={name}
-					isAsked={comparison !== undefined}
+					unanswered={unansweredOf({
+						isAsked: comparison !== undefined,
+						isHalted: readable[at]?.stage?.halt !== undefined,
+					})}
 					questions={questions}
 					choice={props.choice}
 					shown={props.pair}

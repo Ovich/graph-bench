@@ -181,7 +181,7 @@ def _root_run_id(configurable):
 _DEFAULT_NAME = re.compile(
     r"^(?=[A-Z])[A-Za-z0-9]*(Chat|Runnable|Fake|Anthropic|OpenAI|Ollama|Bedrock|Gemini|VertexAI|Mistral|Groq|Cohere)[A-Za-z0-9]*$"
 )
-_INTERNAL_TAG = re.compile(r"^(seq:|langsmith:|graph:step:|langgraph:|__)")
+_INTERNAL_TAG = re.compile(r"^(seq:|langsmith:|graph:step:|langgraph:|map:key:|__)")
 
 
 def _call_labels(config):

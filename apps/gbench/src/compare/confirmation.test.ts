@@ -61,3 +61,37 @@ test("an aim better again is confirmed, its guards said held; a guard that got w
 		why: "got worse: levels-fit-their-proofs",
 	});
 });
+
+test("C3-6: guards the rows read as can't tell are never said held: each named by its row's own word", () => {
+	const tried = [
+		verdict("answers-the-question", "better"),
+		verdict("nothing-beyond-the-words", "no clear difference", "no drop seen"),
+		verdict("filed-where-it-belongs", "no clear difference", "no drop seen"),
+		verdict("nothing-lost", "no clear difference", "no drop seen"),
+	];
+	const found = [
+		verdict("answers-the-question", "better"),
+		verdict("nothing-beyond-the-words", "better", "no drop seen"),
+		{
+			...verdict(
+				"filed-where-it-belongs",
+				"no clear difference",
+				"drop not clear",
+			),
+			moved: { up: 1, down: 4 },
+		},
+		{
+			...verdict("nothing-lost", "no clear difference", "drop not clear"),
+			moved: { up: 2, down: 3 },
+		},
+	];
+	expect(confirmationOf(tried, found).why).toBe(
+		"better again: answers-the-question · held: nothing-beyond-the-words · can't tell: filed-where-it-belongs, nothing-lost",
+	);
+	expect(
+		confirmationOf(tried, [found[0] as CriterionVerdict, ...found.slice(2)])
+			.why,
+	).toBe(
+		"better again: answers-the-question · can't tell: filed-where-it-belongs, nothing-lost",
+	);
+});

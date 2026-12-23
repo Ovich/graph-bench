@@ -145,6 +145,14 @@ export function experimentReadsOf(database: Database) {
 					)
 					.all(n)
 					.map(heldOf),
+			/** The names of the versions its rounds hold a sample of, those only looked at (`--only`) included. */
+			heldVersions: (n: number): string[] =>
+				database
+					.query<{ version: string }, [number]>(
+						"SELECT DISTINCT version FROM experiment_samples WHERE experiment = ? ORDER BY version",
+					)
+					.all(n)
+					.map(({ version }) => version),
 		},
 	};
 }

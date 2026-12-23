@@ -39,10 +39,51 @@ export function tooFewText(
 		: undefined;
 }
 
-/** `+16`, `−4` in the one score unit; a small change never written as none: `+0.4`. */
+/** `+16`, `−4` in the one score unit; a small change never written as none, `+0.4`; float noise and −0 read `0`. */
 export function signedScore(score: number): string {
-	const shown = Math.round(score) || Number(score.toPrecision(1));
+	const shown = Math.round(score) || Math.round(score * 10) / 10 || 0;
 	return shown > 0 ? `+${shown}` : String(shown).replace(/^-/, "−");
+}
+
+/** What a score is read from: its grader, and whether it is a win rate. */
+interface Scored {
+	grader: CriterionGrader;
+	winRate?: CaseInterval;
+}
+
+/** V6-2: one value of a verdict's interval in the one score unit (`+48`, `−10`), `?` for an end not read. */
+export const scoreWordOf = (
+	{ grader, winRate }: Scored,
+	value: number,
+): string =>
+	Number.isFinite(value)
+		? signedScore(scoreOf(grader, Boolean(winRate), value))
+		: "?";
+
+/** V6-2: two ends in the one score unit, `−43 to +43`: an interval, or the original's spread against itself. */
+export const scoreSpanWordsOf = (
+	verdict: Scored,
+	{ low, high }: { low: number; high: number },
+): string => `${scoreWordOf(verdict, low)} to ${scoreWordOf(verdict, high)}`;
+
+/** V6-2: the original's spread against itself, as show and the page say it: `the original against itself −43 to +43`; none
+ * before it is read. */
+export const spreadWordsOf = (
+	verdict: Scored & { spread?: { low: number; high: number } },
+): string | undefined =>
+	verdict.spread &&
+	`the original against itself ${scoreSpanWordsOf(verdict, verdict.spread)}`;
+
+/** V6-2: a result's score and interval as show and compare say them, `score +48, interval +20 to +70`; none before it
+ * is read. */
+export function scoreRangeWordsOf(
+	verdict: Scored & { difference?: CaseInterval },
+): string | undefined {
+	const interval = verdict.winRate ?? verdict.difference;
+	return (
+		interval &&
+		`score ${scoreWordOf(verdict, interval.value)}, interval ${scoreSpanWordsOf(verdict, interval)}`
+	);
 }
 
 /** W-8, W-9: a result inside the original's own spread, plainly, as show and the page both say it after `can't tell: `:
@@ -56,9 +97,7 @@ export function insideSpreadWordsOf(verdict: {
 	const interval = verdict.winRate ?? verdict.difference;
 	const { spread } = verdict;
 	if (!interval || !spread) return undefined;
-	const score = (value: number) =>
-		signedScore(scoreOf(verdict.grader, Boolean(verdict.winRate), value));
-	return `${score(interval.value)} is inside the ${score(spread.low)} to ${score(spread.high)} the original scores against itself`;
+	return `${scoreWordOf(verdict, interval.value)} is inside the ${scoreSpanWordsOf(verdict, spread)} the original scores against itself`;
 }
 
 /** C3-2-13: a verdict whose version gave the original's outputs, as show and the page both say it. */
@@ -237,6 +276,17 @@ export function standingWordOf(
 	if (guardrail === "no drop seen") return "no loss seen";
 	return isNearNone(verdict) ? "same" : "can't tell";
 }
+
+/** V6-1: a question no judgment has reached yet, as show, the experiment's version line and the page say it: no verdict word. */
+export const TO_JUDGE = "to judge";
+
+/** A question's word: its verdict's, or `to judge` while not judged yet. */
+export type QuestionWord = StandingWord | typeof TO_JUDGE;
+
+export const questionWordOf = (
+	verdict: Parameters<typeof standingWordOf>[0],
+): QuestionWord =>
+	verdict.standing === "not judged yet" ? TO_JUDGE : standingWordOf(verdict);
 
 /** Cases missing for a version (`v2`) or on a criterion, or short of samples, of those there are. */
 export interface MissingCases {

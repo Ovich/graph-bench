@@ -7,12 +7,13 @@ import type { OverviewExperiment, StageTimes } from "@graph-bench/contracts";
 import { durationWords } from "@graph-bench/contracts";
 import { experimentsOverviewResponse } from "../instance/experiments-route";
 import { localTimeText } from "../lib/local-time";
-import { Records } from "../records";
+import { type ExperimentRecord, Records } from "../records";
 import { experimentBriefLines } from "./brief-lines";
+import { heldReplays } from "./held-replays";
 import { Overview } from "./overview";
 import { type Shop, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
-import { stageTimeLine } from "./stage-times";
+import { replaysTimedOf, stageTimeLine, stageTimesOf } from "./stage-times";
 import { Work } from "./work";
 
 const SOONER = "Monday it comes, thank you";
@@ -70,6 +71,39 @@ test("T149: each stage done carries its start and how long it took, in show and 
 		(Overview.of(shop.records).experiments[0] as OverviewExperiment).stage
 			?.times,
 	);
+}, 60_000);
+
+test("D2-6: replays reused from an earlier experiment: their stage says how many, no time of this one's", async () => {
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	const experiment = shop.records.experiments.list()[0] as ExperimentRecord;
+	const held = heldReplays(shop.records, experiment).filter(
+		(each) => each.version === "original",
+	);
+	// as exp:2 reads them: every one came in before it opened
+	const later = { opened: "2999-01-01T00:00:00.000Z" };
+	const timed = replaysTimedOf(shop.records, later, held);
+	expect(timed).toEqual({ doneAt: [], reused: held.length });
+	const { times } = stageTimesOf(
+		{
+			kind: "original-replays",
+			name: "original replays",
+			done: held.length,
+			of: held.length,
+			timed,
+		},
+		false,
+	);
+	expect(times).toEqual({
+		kind: "original-replays",
+		at: 1,
+		name: "original replays",
+		done: held.length,
+		of: held.length,
+		reused: held.length,
+	});
+	// its own experiment sent them: none reused
+	expect(replaysTimedOf(shop.records, experiment, held).reused).toBeUndefined();
 }, 60_000);
 
 test("T149, T150: the stage under way: its count, time so far, start and time left with how it was told, alike in show, the bare status, the try line and the API; a new process says the same", async () => {

@@ -5,10 +5,13 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { versionHook } from "../capture/version-hook";
+import { useScratchBenchHome } from "../lib/bench-home.fixture";
 import { git, scratchRepository } from "../lib/git-fixture";
 import { Records } from "../records";
 import { type VersionRefused, Versions, type VersionsAt } from ".";
 import { STAND_IN_HOOK } from "./fixtures/stand-in-hook";
+
+useScratchBenchHome();
 
 const fixtures = join(import.meta.dir, "fixtures").replaceAll("\\", "/");
 const bun = process.execPath.replaceAll("\\", "/");

@@ -3,6 +3,7 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import type { VerbRequest } from "@graph-bench/contracts";
 import type { VersionRecord } from "../records";
+import { Halts } from "./halts";
 import { FILE, type Shop, shopWith } from "./shop.fixture";
 import { isExperimentAddress, showExperiment } from "./show-verb";
 
@@ -139,12 +140,12 @@ test("two versions side by side: judged against each other where one was built o
 	]);
 	await shop.judged(shop.tryIt(shop.worktree("c", "Monday", "a")));
 	expect(show(shop, "v3", { against: "v1" }).text).toContain(
-		"v3 against v1\n  says when: can't tell\n  kind: worse",
+		"v3 against v1\n  says when: can't tell · 0 of 6 cases up, 0 down\n  kind: worse · 6 of 6 cases down",
 	);
 	expect(show(shop, "v3", { against: "v8" }).exit).toBe(0);
 });
 
-test("a version of an experiment that ended is still shown, by its own questions; one tried in none is said so", async () => {
+test("a version of an experiment that ended is still shown, by its own questions; one tried in none reads with no replay kept", async () => {
 	const shop = await shopWithTwo();
 	shop.write(
 		FILE.replace("work_on: shop/write", "work_on: shop/write").replace(
@@ -158,15 +159,16 @@ test("a version of an experiment that ended is still shown, by its own questions
 	expect(show(shop, "v2").text).toContain("worse         says when");
 	expect(show(shop, "exp:1").text).toStartWith("exp:1 ended: ");
 	expect(show(shop, "exp:9")).toMatchObject({ exit: 2, text: "no exp:9" });
-	// made, and stopped before it was tried
+	// made, and stopped before it was tried (V7-2: a look whose server never answered): read, with no replay kept
 	const held = shop.records.versions.get("v1") as VersionRecord;
 	shop.records.versions.put({ ...held, name: "v3" });
 	expect(isExperimentAddress(shop.records, "v3")).toBe(true);
-	expect(show(shop, "v3")).toMatchObject({
-		exit: 2,
-		text: "v3 was tried in no experiment",
-		next: ["gbench show"],
-	});
+	const unheld = show(shop, "v3");
+	expect(unheld.exit).toBe(0);
+	expect(unheld.text).toEndWith("\n  no replay kept");
+	expect(unheld.next).toEqual([
+		`gbench try v3 --only ${shop.records.experiments.get(1)?.setup.cases.tuning[0]}`,
+	]);
 });
 
 test("V5-m1: show exp:<n> says its judge files waiting and gbench judge, in the brief's words (one source)", async () => {
@@ -213,4 +215,89 @@ test("SQ14: show <version> --not-won: its cases not won on the main question, lo
 		text: "v1 won every case judged",
 		next: ["gbench show v1"],
 	});
+});
+
+test("C3-7: show original reads like a version: its replays kept, its cases, where one is read; never the experiment's status", async () => {
+	const shop = await shopWithTwo();
+	const answer = show(shop, "original");
+	const [head, cases] = answer.text.split("\n");
+	expect(head).toMatch(
+		/^original · 18 replays kept; one is read with gbench show original\/r\d+$/,
+	);
+	expect(cases).toStartWith("  cases: ");
+	expect(answer.text).not.toContain("exp:1 running");
+	expect(answer.next).toEqual(["gbench show v2"]);
+});
+
+test("C3-7: a long output is shown whole in show <version>/<case>; a call's answer cut there names the line that shows it whole", async () => {
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	const long = `it comes Monday ${"and then some more words ".repeat(180)}`;
+	// replayed only: what is shown of an output needs no judge
+	await shop.tryIt(shop.worktree("long", long), { until: "replays" });
+	const [name = ""] = shop.cases();
+	const text = show(shop, `v1/${name}`).text;
+	// what was read, and the final step's output, whole; a call's raw answer cut only with the line that shows it whole
+	expect(text).not.toContain("(--json)");
+	const [read = "", ...rest] = text.split(/characters more/);
+	expect(read).toContain(long.trim().slice(-60));
+	expect(rest).toHaveLength(1);
+	expect(text).toMatch(
+		new RegExp(`characters more, whole with gbench show v1/${name}/1/1$`),
+	);
+	const call = show(shop, `v1/${name}/1/1`).text;
+	expect(call).not.toContain("characters more");
+	expect(call).toContain(long.trim().slice(-60));
+});
+
+test("V6-1: a version not judged yet reads to judge, never a verdict word; while its files wait its next is gbench judge, and a stopped line says why, as show exp:N says (one source)", async () => {
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	// the client's shape: the try line ends with its judge files waiting, nobody judging
+	shop.ways.wait = { pollMs: 5, takenMs: 300, answerMs: 60_000 };
+	const command = "gbench try ../a";
+	const ended = await shop.tryIt(
+		shop.worktree("a", "Monday it comes, thank you"),
+	);
+	expect(ended.text).toContain("no judging agent asked");
+	Halts.note(shop.records, "try", command, ended);
+	const stands = show(shop, "exp:1").text.split("\n");
+	const toJudge = stands
+		.find((each) => each.startsWith("  v1 · "))
+		?.split(" · to judge ")[1];
+	expect(toJudge).toBeTruthy();
+	const cause = stands.find((each) => each.startsWith("  stopped: "));
+	expect(cause).toContain("no judging agent asked");
+	const waiting = stands.find((each) => each.includes("judge file"));
+	expect(waiting).toMatch(/judge files? waiting: gbench judge$/);
+	for (const address of ["v1", "exp:1/v1"]) {
+		const answer = show(shop, address);
+		const lines = answer.text.split("\n");
+		expect(answer.text).not.toMatch(/can't tell|not judged yet|better|worse/);
+		expect(lines).toContain(`  ${"to judge".padEnd(14)}${toJudge}`);
+		expect(lines).toContain(cause as string);
+		expect(lines).toContain(waiting as string);
+		expect(answer.next[0]).toBe("gbench judge");
+	}
+	await shop.judging();
+	expect(show(shop, "v1").text).not.toContain("to judge");
+});
+
+test("V6: show <version> --against original carries each question's reason as show <version> says it, never a bare word", async () => {
+	const shop = await shopWithTwo();
+	const own = show(shop, "v2").text.split("\n");
+	const against = show(shop, "v2", { against: "original" }).text.split("\n");
+	expect(against[0]).toBe("v2 against original");
+	for (const name of ["says when", "kind", "length"]) {
+		const line = own.find((each) => each.includes(` ${name}: `)) ?? "";
+		const [, label = "", text = ""] =
+			/^ {2}(\S.*?)? {2,}[^:]+: (.*)$/.exec(line) ?? [];
+		const word =
+			label ||
+			own
+				.slice(0, own.indexOf(line))
+				.map((each) => /^ {2}(\S.*?) {2,}/.exec(each)?.[1])
+				.findLast(Boolean);
+		expect(against).toContain(`  ${name}: ${word} · ${text}`);
+	}
 });

@@ -7,6 +7,7 @@ import { answerOf } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, Records } from "../records";
 import { givenUpText, isJudgesStop, judgesUnheardWhy } from "./scored";
+import { stuckMinutes } from "./stage-pace";
 import { Work } from "./work";
 import { lackingOf } from "./working";
 
@@ -34,6 +35,22 @@ const isWorkLeft = (
 		)
 	);
 };
+
+/** Whether the line under way, or the last one, handed judge files out: a comparison of its own with one of them handed. */
+const isJudgedForLine = (
+	records: Records,
+	handed: ReturnType<typeof Work.handed>,
+): boolean => {
+	const before = Work.before(records);
+	return records.comparisons
+		.newest(COMPARISONS_A_LINE_DRAWS)
+		.some(
+			({ n, setup }) =>
+				n > before && setup.files.some(({ path }) => handed.has(path)),
+		);
+};
+/** The most comparisons one line draws that `isJudgedForLine` reads: one a version and the original's own. */
+const COMPARISONS_A_LINE_DRAWS = 50;
 
 /** V5-10: a refusal before the judge came is an earlier line's, never its stop: nothing it would start, run again it is refused again. */
 const ownEnded = (
@@ -119,11 +136,20 @@ export const judgeVerbOf =
 				const isLeft = running !== undefined && isWorkLeft(records, running);
 				const isDone =
 					ended && !isStopOver ? ended.exit === EXIT.done : !isLeft;
+				// D2-11: the person's Activity says it only where this line's files went to the judges
 				if (isDone)
-					return said("nothing left to judge", ["gbench show"], EXIT.done);
+					return {
+						...said("nothing left to judge", ["gbench show"], EXIT.done),
+						...(isJudgedForLine(records, handed) ? {} : { unsaid: true }),
+					};
 			}
 			// T116c: a judge started before its line's files waits for them, ending only at its own bound
 			if (now - began >= waits.answerMs) {
+				// C3-4: a file given up is no judge's any more, whatever runs: said so, never 'still with the judges'
+				if (given.length && given.length === waiting.length)
+					return said(givenUpText(given), ["gbench show"], EXIT.failed);
+				const stuck = waiting.length ? undefined : stuckLineText(records);
+				if (stuck) return said(stuck, ["gbench doctor"], EXIT.failed);
 				const stopped =
 					ended && ended.exit !== EXIT.done && !isStopOver ? ended : undefined;
 				// V1-58: the experiment's line first, the one that reads the answers in; then this one again
@@ -149,6 +175,21 @@ export const judgeVerbOf =
 			);
 		}
 	};
+
+/**
+ * C3-4: `nothing to judge: gbench try a has said "v8: starting its server" for 62 min, nothing moving: its server is
+ * failing: gbench doctor` once the line under way is stuck; undefined while it moves.
+ */
+function stuckLineText(records: Records): string | undefined {
+	const line = Work.began(records)?.line;
+	const minutes = stuckMinutes(
+		Work.doingSince(records),
+		Work.inFlight(records),
+	);
+	return line && minutes !== undefined
+		? `nothing to judge: ${line} has said "${Work.doingWords(records)}" for ${minutes} min, nothing moving: its server is failing: gbench doctor; ${JUDGE_LINE} again once ${line} runs`
+		: undefined;
+}
 
 /** `; no judge answered in 6 min: <why>` once the files waiting were all handed out that long ago; else nothing. */
 function unheardText(
