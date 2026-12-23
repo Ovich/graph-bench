@@ -40,7 +40,10 @@ test("held back: the version and the original replayed there, confirmed, the rep
 	expect(shop.records.experiments.get(1)?.state).toBe("ended");
 	const { report } = finishedIn(answer);
 	const page = readFileSync(report, "utf8");
-	expect(page).toContain("# Customers learn when their order arrives");
+	// C3-8: the header carries its experiment number
+	expect(page).toStartWith(
+		"# exp:1 · Customers learn when their order arrives\n",
+	);
 	expect(page).toContain("confirmed on the 8 conversations held back");
 	expect(page).toContain("- the person: see, work_on, final");
 	// the same line again, and the same with no version: the same answer, nothing sent

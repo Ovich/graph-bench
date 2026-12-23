@@ -85,7 +85,8 @@ export function reaskedLines(
 		}
 	return [...byWhat].map(
 		([what, { asked: again, of, names }]) =>
-			`${what}: re-asking ${again} of ${plural(of, "judgment")} on the kept replays${again < of ? " (the rest unchanged)" : ""}, ${plural(lacking, "replay")} (${[...names].join(", ")})`,
+			// C3-8: in plain words, the new replays said apart
+			`${what}: ${again} of ${plural(of, "judgment")} asked again on the replays already kept${again < of ? " (the rest unchanged)" : ""}; ${lacking ? plural(lacking, "new replay") : "no new replays"} (${[...names].join(", ")})`,
 	);
 }
 
