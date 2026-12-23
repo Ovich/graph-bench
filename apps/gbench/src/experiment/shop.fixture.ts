@@ -124,6 +124,8 @@ export interface Shop {
 	sent: string[];
 	ways: Ways & {
 		onReplay?: (id: string) => void;
+		/** The judge files the judging agent was just given, before it answers any of them. */
+		onJudgeFiles?: (files: string[]) => void;
 		/** What the last step makes of a reply, and whether it was seen using its words; as it sends it, unless told. */
 		sendOf?: (reply: string) => { output: unknown; isUsing: boolean };
 	};
@@ -204,6 +206,7 @@ export function shopWith({
 		for (;;) {
 			const answer = await judge(context);
 			const { files } = (answer.data ?? {}) as { files?: string[] };
+			if (files) ways.onJudgeFiles?.(files);
 			for (const file of files ?? []) {
 				given.push(file);
 				answerJudgeFile(file, { firstOnTie });

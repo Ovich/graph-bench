@@ -183,14 +183,18 @@ test("the version under way says how far its replays are, then its judges; nothi
 	const shop = await shopStarted();
 	const told: string[] = [];
 	let isSilent = false;
+	// what it says, each change once: read at each replay and as each wave's judge files are handed out, before any is
+	// answered, so every wave's "judging 0/…" is seen whatever the machine's speed; the interval only looks for silence
 	const tell = () => {
 		const { progress } = versionIn(shop, "v1") ?? {};
 		const { result } = versionIn(shop, "v1") ?? {};
 		if (told.length && !progress && !result) isSilent = true;
-		if (progress)
-			told.push(`${progress.doing} ${progress.done}/${progress.of}`);
+		const words =
+			progress && `${progress.doing} ${progress.done}/${progress.of}`;
+		if (words && words !== told.at(-1)) told.push(words);
 	};
 	shop.ways.onReplay = tell;
+	shop.ways.onJudgeFiles = tell;
 	const line = shop.tryIt(shop.worktree("a", SOONER));
 	const mark = Overview.markOf(shop.records);
 	const watching = setInterval(tell, 1);
