@@ -221,9 +221,11 @@ function answerLines({ answers, version }: CaseShown, original: string) {
 					value === 1 ? original : value === 0 ? version : "neither",
 				);
 				const why = whyOf(picks);
-				// T146: the two picks where the pair's two judgments disagreed
-				const disagreed = disagreedWordsOf(ordersOf(picks), original, version);
-				return `  ${reading}: ${[...new Set(chosen)].join(", then ")}${disagreed ? ` · ${disagreed}` : ""}${why ? ` · ${why}` : ""}`;
+				// T146, V6-3: where the pair's two judgments disagreed, the two picks said once, in disagreedWordsOf's order
+				const picked =
+					disagreedWordsOf(ordersOf(picks), original, version) ??
+					[...new Set(chosen)].join(", then ");
+				return `  ${reading}: ${picked}${why ? ` · ${why}` : ""}`;
 			}
 			const sides = (["a", "b"] as const).map((side) => {
 				const own = its.filter(
