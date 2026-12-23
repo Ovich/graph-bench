@@ -97,8 +97,16 @@ def _append_to(file, stamped):
         os.close(fd)
 
 
+def _hook_build():
+    """The bench build this copy is of, from its folder `<home>/capture/<build>/python/`; `source` in the repository."""
+    hook_folder = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return os.path.basename(hook_folder) if os.path.basename(os.path.dirname(hook_folder)) == "capture" else "source"
+
+
 def _write_status(phase, **fields):
-    line = {"type": "status", "phase": phase, **fields}
+    # a load or a hook error says the build that wrote it: the bench tells this build's errors from an older one's
+    build = {"hook": _hook_build()} if phase in ("load", "hook_error") else {}
+    line = {"type": "status", "phase": phase, **build, **fields}
     if _capture["file_started"]:
         _append(line)
     elif len(_waiting_status) < 20:

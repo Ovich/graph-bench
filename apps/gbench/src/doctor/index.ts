@@ -141,8 +141,9 @@ export interface DoctorReport {
 	/** H-1: `the hook lists <prefix> once per run (declared in gbench.json)`, the one call it makes to the app's store;
 	 * absent with no store.seed declared. */
 	declaredWalk?: string;
-	/** L-d: the capture hooks' errors, the last one's place and graph, what fails and what to do; absent with none. */
-	hookErrors?: string;
+	/** L-d: the capture hooks' errors, the last one's place and graph, what fails and what to do; an older hook's folded
+	 * into one line after; absent with none. */
+	hookErrors?: string[];
 	/** T87: servers running on one folder, sharing its `.langgraph_api/`. */
 	sharedFolders?: string[];
 	/** T78: macOS without `lsof`, whose servers can't be found by port. */
@@ -252,7 +253,7 @@ const nothingKnown: {
 	elsewhere: string[];
 	recording?: string;
 	declaredWalk?: string;
-	hookErrors?: string;
+	hookErrors?: string[];
 	failures: NewestFailure[];
 } = { servers: [], graphs: [], elsewhere: [], failures: [] };
 
@@ -304,7 +305,7 @@ export async function doctor(
 			// T101: the capture hooks' errors beside it, never only in a capture file
 			recording: Recording.onSinceOf(records) ?? "recording: off",
 			declaredWalk: Recording.declaredWalkWords(records),
-			hookErrors: Recording.hookErrorsLine(records),
+			hookErrors: Recording.hookErrorsLines(records),
 		})) ?? nothingKnown;
 	const {
 		servers: recordedServers,
@@ -496,7 +497,7 @@ export async function doctor(
 		outlivedApps: appsOutlivingTheirRecord(),
 		...(recording ? { recording } : {}),
 		...(declaredWalk ? { declaredWalk } : {}),
-		...(hookErrors ? { hookErrors } : {}),
+		...(hookErrors?.length ? { hookErrors } : {}),
 		// the bench's own Node can hold the store hook; whether a server does is what its line above says (T39)
 		storeCapture: Capture.withPythonStoreGap(
 			storeCaptureOf(
@@ -705,7 +706,7 @@ export function doctorText(report: DoctorReport): string {
 		...(report.storeCapture ? [report.storeCapture] : []),
 		...(report.recording ? [report.recording] : []),
 		...(report.declaredWalk ? [report.declaredWalk] : []),
-		...(report.hookErrors ? [report.hookErrors] : []),
+		...(report.hookErrors ?? []),
 		report.auth,
 		keyRedactedLine(report.keyRedacted),
 		report.prices,

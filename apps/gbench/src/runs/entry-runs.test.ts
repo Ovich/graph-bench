@@ -13,6 +13,7 @@ import {
 	NOW,
 } from "../calls/capture-fixture-files";
 import { CaptureIntake } from "../calls/capture-intake";
+import { thisBuildsHook } from "../capture";
 import { pooledCases } from "../cases";
 import { Recording } from "../recording";
 import { poolLines } from "../recording/pool-status";
@@ -678,6 +679,7 @@ const clientShape = () => {
 			type: "status",
 			t: NOW - 900,
 			phase: "hook_error",
+			hook: "source",
 			where: "store put, before",
 			graph: "application",
 			error:
@@ -720,32 +722,96 @@ test("T101: cases kept with no seed are seeded once from their recorded reads, a
 	expect(Records.takeSaidOnce(records.project.recordsFolder)).toBeUndefined();
 });
 
-test("T101, L-d: the hooks' errors are never silent: counted with the last one's place, graph and words in record's pool line, doctor's line with what to do, and the page's state", () => {
+test("T101, L-d: the hooks' errors are never silent: the hook loaded now's counted with the last one's place, graph and words in record's pool line, doctor's line with what to do, and the page's state; an older hook's folded", () => {
 	const { records, folder } = projectWith(clientShape());
 	writeFileSync(
 		join(folder, "langgraph.json"),
 		JSON.stringify({ graphs: { application: "./a.ts:graph" } }),
 	);
 	const said =
-		"hook error ×2, last: store put, before in application: Error: the store serves no get on the namespace profile_writes/p1";
-	expect(poolLines(records)[0]).toBe(said);
-	const errors = Recording.hookErrorsOf(records);
-	expect(errors && hookErrorsText(errors)).toBe(said);
-	// a hook from before L-d said the error alone
-	expect(errors?.first).toBe(
-		"the store serves no search on the namespace profile/p1",
-	);
-	// doctor's line: what fails, and what to do
-	expect(Recording.hookErrorsLine(records)).toBe(
+		"hook error ×1, last: store put, before in application: Error: the store serves no get on the namespace profile_writes/p1";
+	// a hook from before L-d said neither its build nor where: an older hook's, folded
+	const earlier = `1 earlier, from an older hook (before ${thisBuildsHook()}), last: the store serves no search on the namespace profile/p1`;
+	expect(poolLines(records).slice(0, 2)).toEqual([said, earlier]);
+	const { now } = Recording.hookErrorsOf(records);
+	expect(now && hookErrorsText(now)).toBe(said);
+	// doctor's lines: what fails and what to do, then the older hook's folded
+	expect(Recording.hookErrorsLines(records)).toEqual([
 		`${said} · the app's calls went through untouched, but the recording misses what that step keeps: update graph-bench, and if it goes on, report this line`,
-	);
+		earlier,
+	]);
+	expect(Recording.switchOf(records)).toMatchObject({
+		hookErrors: { count: 1 },
+		hookErrorsEarlier: { count: 1, before: thisBuildsHook() },
+	});
 	// read again, the same lines are counted once
 	Calls.captured.readNow(records, {
 		folder: records.project.captureFolder,
 		clock,
 		isGone: () => false,
 	});
-	expect(Recording.hookErrorsOf(records)?.count).toBe(2);
+	expect(Recording.hookErrorsOf(records).now?.count).toBe(1);
+});
+
+test("×910: an older hook build's errors and none of the hook loaded now: no count, one folded line; one new error: ×1 with its where", () => {
+	const older = (n: number) =>
+		line({
+			type: "status",
+			t: NOW - 900 + n,
+			phase: "hook_error",
+			error: `Error: the store serves no get on the namespace requirement_verdicts/thread/t${n}`,
+		});
+	const { records } = projectWith([
+		line({ type: "status", t: NOW - 950, phase: "load", hook: "0.2.3-older" }),
+		older(1),
+		older(2),
+		older(3),
+	]);
+	expect(Recording.hookErrorsOf(records).now).toBeUndefined();
+	const state = Recording.switchOf(records);
+	expect(state.hookErrors).toBeUndefined();
+	expect(state.hookErrorsEarlier).toEqual({
+		count: 3,
+		last: "Error: the store serves no get on the namespace requirement_verdicts/thread/t3",
+		before: thisBuildsHook(),
+	});
+	expect(Recording.hookErrorsLines(records)).toEqual([
+		`3 earlier, from an older hook (before ${thisBuildsHook()}), last: Error: the store serves no get on the namespace requirement_verdicts/thread/t3`,
+	]);
+	// the app restarted on this build's hook, which fails once
+	writeFileSync(
+		join(records.project.captureFolder, "6.jsonl"),
+		`${[
+			JSON.stringify({
+				t: NOW - 100,
+				pid: 6,
+				type: "status",
+				phase: "load",
+				hook: thisBuildsHook(),
+			}),
+			JSON.stringify({
+				t: NOW - 50,
+				pid: 6,
+				type: "status",
+				phase: "hook_error",
+				hook: thisBuildsHook(),
+				where: "output kept",
+				graph: "application",
+				error: "TypeError: x",
+			}),
+		].join("\n")}\n`,
+	);
+	Calls.captured.readNow(records, {
+		folder: records.project.captureFolder,
+		clock,
+		isGone: () => false,
+	});
+	expect(Recording.switchOf(records).hookErrors).toEqual({
+		count: 1,
+		first: "output kept in application: TypeError: x",
+		last: "output kept in application: TypeError: x",
+	});
+	expect(Recording.hookErrorsOf(records).earlier?.count).toBe(3);
 });
 
 test("T111 (review #1): a resend's store view holds its own attempt's ops alone, never the first's", () => {

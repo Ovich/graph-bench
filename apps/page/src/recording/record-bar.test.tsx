@@ -34,6 +34,23 @@ test("T101, L-d: the capture hooks' errors are counted beside the switch, the la
 	expect(shown({ on: false })).not.toContain("hook-errors");
 });
 
+test("×910: an older hook's errors fold into one quiet line, never red; the hook loaded now's alone are counted", () => {
+	const html = shown({
+		on: true,
+		id: 1,
+		since: new Date().toISOString(),
+		hookErrorsEarlier: {
+			count: 910,
+			last: "Error: the store serves no get",
+			before: "0.3.0-ab12",
+		},
+	});
+	expect(html).not.toContain("rechookerr");
+	expect(html).not.toContain("hook error ×");
+	expect(html).toContain("910 earlier, from an older hook (before 0.3.0-ab12)");
+	expect(html).toContain('title="last: Error: the store serves no get"');
+});
+
 test("T126 V2-1: on, the CLI's own recording line under the switch: rec, since, by whose words, no hooked app running", () => {
 	const said =
 		"recording on for app (all its checkouts) (rec 2, since 13:05, by 'yes, record') (no hooked app running)";

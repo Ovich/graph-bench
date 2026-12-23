@@ -18,7 +18,7 @@ import {
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
-import { Capture } from "../capture";
+import { Capture, isAnotherBuildsHook, thisBuildsHook } from "../capture";
 import { codeWords } from "../lib/code-words";
 import { gbenchLine, RECORD_ON_LINE } from "../lib/command-lines";
 import { idsApart } from "../lib/ids-apart";
@@ -34,7 +34,7 @@ import {
 import { Versions } from "../versions";
 import {
 	declaredWalkWords,
-	hookErrorsLine,
+	hookErrorsLines,
 	hookErrorsOf,
 	poolBriefLines,
 	poolGraphsOf,
@@ -61,12 +61,21 @@ export { RECORD_ON_LINE };
 
 function switchOf(records: Records): RecordingSwitch {
 	const open = records.recordings.current();
-	const hookErrors = hookErrorsOf(records);
+	const { now, earlier } = hookErrorsOf(records);
 	return {
 		...(open
 			? { on: true, id: open.id, since: open.startedAt }
 			: { on: false }),
-		...(hookErrors ? { hookErrors } : {}),
+		...(now ? { hookErrors: now } : {}),
+		// an older hook's errors, folded: never red, never counted as now's
+		...(earlier
+			? {
+					hookErrorsEarlier: {
+						...earlier,
+						before: thisBuildsHook(),
+					},
+				}
+			: {}),
 	};
 }
 
@@ -520,6 +529,6 @@ export const Recording = {
 	storeIdleOf,
 	hookErrorsOf,
 	declaredWalkWords,
-	hookErrorsLine,
+	hookErrorsLines,
 	notRecordedAnswer,
 };

@@ -95,7 +95,13 @@ function writeLine(line, file) {
 	append(line, file);
 }
 function writeStatus(phase, fields = {}) {
-	const line = { type: "status", phase, ...fields };
+	// a hook error says the build that wrote it: the bench tells this build's from an older one's after an upgrade
+	const line = {
+		type: "status",
+		phase,
+		...(phase === "hook_error" ? { hook: HOOK_VERSION } : {}),
+		...fields,
+	};
 	if (fileStarted) append(line);
 	else if (waitingStatus.length < 20) waitingStatus.push(line);
 }

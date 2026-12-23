@@ -165,7 +165,9 @@ export type { GatheredCheckouts } from "./gather-checkouts";
 export { GatherPaused } from "./gather-checkouts";
 export { graphMarkNow } from "./graph-mark";
 export {
+	earlierHookErrorsText,
 	type HookErrors,
+	type HookErrorsSplit,
 	hookErrorsAdvice,
 	hookErrorsText,
 } from "./hook-statuses";

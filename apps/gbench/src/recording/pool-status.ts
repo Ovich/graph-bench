@@ -3,11 +3,12 @@
 // tags, and the size of each namespace their seeds hold. Said by `gbench record` and given to the page's overview.
 import { type PoolGraph, unkeptWordsOf } from "@graph-bench/contracts";
 import { Calls } from "../calls";
-import { Capture } from "../capture";
+import { Capture, isAnotherBuildsHook, thisBuildsHook } from "../capture";
 import { seedDeclaredIn, seedMissLines } from "../cases";
 import { Project } from "../project";
 import {
-	type HookErrors,
+	earlierHookErrorsText,
+	type HookErrorsSplit,
 	hookErrorsAdvice,
 	hookErrorsText,
 	type Records,
@@ -126,15 +127,36 @@ function codesOf(pool: readonly Pooled[]): string {
 		: "";
 }
 
+/** A hook build is the one loaded now: this bench's, or the repository's source; one naming none is older. */
+const isLoadedNow = (hook: string | null): boolean =>
+	hook !== null && !isAnotherBuildsHook(hook);
+
 /** The capture hooks' errors since the open recording began, every one kept when none is open (T101): never only in a
- * capture file. */
+ * capture file; those of the hook loaded now apart from an older hook's (an error from before an upgrade never counts as
+ * now's). */
 export function hookErrorsOf(records: {
 	hookStatuses: Records["hookStatuses"];
 	recordings: Pick<Records["recordings"], "current">;
-}): HookErrors | undefined {
+}): HookErrorsSplit {
 	return records.hookStatuses.errorsSince(
 		records.recordings.current()?.startedAt,
+		isLoadedNow,
 	);
+}
+
+/** The lines the hooks' errors are said in, for `record` (the advice for doctor): now's, then an older hook's folded. */
+function hookErrorLines(
+	{ now, earlier }: HookErrorsSplit,
+	nowWords: (now: NonNullable<HookErrorsSplit["now"]>) => string,
+): string[] {
+	return [
+		...(now ? [nowWords(now)] : []),
+		...(earlier
+			? [
+					`${earlierHookErrorsText(earlier, thisBuildsHook())}, last: ${earlier.last}`,
+				]
+			: []),
+	];
 }
 
 /**
@@ -150,12 +172,11 @@ export function declaredWalkWords(records: {
 		: undefined;
 }
 
-/** Doctor's line of the hooks' errors, what fails and what to do (L-d); none without one. */
-export function hookErrorsLine(
+/** Doctor's lines of the hooks' errors: now's, what fails and what to do (L-d); an older hook's, folded; none without. */
+export function hookErrorsLines(
 	records: Parameters<typeof hookErrorsOf>[0],
-): string | undefined {
-	const errors = hookErrorsOf(records);
-	return errors && hookErrorsAdvice(errors);
+): string[] {
+	return hookErrorLines(hookErrorsOf(records), hookErrorsAdvice);
 }
 
 /** `2 app, 3 seeded`: where a graph's kept cases came from. */
@@ -213,9 +234,9 @@ export function poolBriefLines(records: Records): string[] {
 export function poolLines(records: Records): string[] {
 	const rows = poolGraphsOf(records);
 	if (!rows.length) return [];
-	const hookErrors = hookErrorsOf(records);
+
 	return [
-		...(hookErrors ? [hookErrorsText(hookErrors)] : []),
+		...hookErrorLines(hookErrorsOf(records), hookErrorsText),
 		...Capture.olderHookLines(records.project.captureFolder),
 		...Calls.captured.unnamedGraphLines(records),
 		"cases kept, by served graph:",

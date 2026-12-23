@@ -386,6 +386,8 @@ export interface RecordingSwitch {
 	/** T101: the capture hooks' errors since the recording began (all kept, when off): how many, the first and the last
 	 * one's words, each `<where in the hook> in <graph>: <error>` (L-d). */
 	hookErrors?: { count: number; first: string; last: string };
+	/** The errors an older hook wrote (before an upgrade, the build loaded now `before`): folded, never counted as now's. */
+	hookErrorsEarlier?: { count: number; last: string; before: string };
 }
 
 /** A recording (recording#D2): one start-to-stop session of the project, across its graphs, holding the runs started in it. */
