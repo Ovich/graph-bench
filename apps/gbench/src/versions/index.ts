@@ -42,11 +42,11 @@ import {
 	versionServedFolder,
 	versionsAt,
 } from "./version-lifecycle";
+import { logNameOf } from "./version-logs";
 import {
 	dropOldSeeds,
 	dropSeedFile,
 	endServersForInstanceStop,
-	logNameOf,
 	storeSeedsFolderOf,
 	versionCaptureFolderOf,
 	writeSeedFile,

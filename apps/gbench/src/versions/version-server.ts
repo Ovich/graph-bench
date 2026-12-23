@@ -11,7 +11,6 @@ import {
 	existsSync,
 	mkdirSync,
 	readdirSync,
-	readFileSync,
 	rmSync,
 	statSync,
 	writeFileSync,
@@ -20,7 +19,6 @@ import { connect, createServer } from "node:net";
 import { basename, join } from "node:path";
 import type { ReplaySeedFile } from "@graph-bench/contracts";
 import { waitUntil } from "../lib/bounded-wait";
-import { oneLine } from "../lib/command-lines";
 import { forgetLangGraphConfigsBelow } from "../lib/langgraph-configs";
 import { spawnLogged } from "../lib/logged-command";
 import { processIsAlive } from "../lib/process-alive";
@@ -47,12 +45,14 @@ import {
 	servedEnvFileOf,
 	writeHookSettings,
 } from "./project-config";
+import { lastErrorLineOf, missingModuleIn } from "./server-failure";
 import {
 	installServes,
 	placeCommit,
 	removeUntracked,
 	unlinkLinksIn,
 } from "./version-git";
+import { logNameOf } from "./version-logs";
 import { VersionRefused, VersionServerEnded } from "./version-refused";
 
 export interface ServeSetting {
@@ -403,7 +403,7 @@ async function startServed(
 				const isOver = !processIsAlive(started.pid);
 				const module = missing(isOver);
 				if (module) throw new ModuleMissing(module);
-				if (isOver) throw new ServerEnded(lastLineOf(log));
+				if (isOver) throw new ServerEnded();
 				return false;
 			},
 			setting.readyLimitMs,
@@ -412,10 +412,12 @@ async function startServed(
 		);
 	} catch (error) {
 		await stopVersion(records, { ...version, ...serving });
-		if (error instanceof ServerEnded)
+		if (error instanceof ServerEnded) {
+			const ended = lastErrorLineOf(log);
 			throw new VersionServerEnded(
-				`${version.name} not ready: ${error.message}; its log: ${log}`,
+				`${version.name} not ready: its server ended before it answered${ended ? `: ${ended}` : ""}; its log: ${log}`,
 			);
+		}
 		throw new VersionRefused(
 			`${version.name} not ready: ${(error as Error).message}; its log: ${log}`,
 			error instanceof ModuleMissing ? [INSTALL_HINT] : [],
@@ -434,58 +436,8 @@ async function startServed(
 
 class ModuleMissing extends Error {}
 
-const MODULE_MISSING =
-	/^.*(?:ModuleNotFoundError: |Cannot find (?:module|package) ['"]|No module named ['"]).*$/m;
-/** A server that says so and nothing more for so long is not coming: one that only notes it goes on starting. */
-const SILENT_AFTER_MS = 3_000;
-
-/** The line in which a starting server says a module is missing, once it is over or has said nothing since for a while. */
-/**
- * V7-2: a version's logs are named as every experiment reads it, the original `original`, any other its short commit:
- * never its kept name, which an experiment shows as its own v<n> or, only looked at, as that commit.
- */
-export const logNameOf = ({
-	name,
-	commit,
-	original,
-}: Pick<VersionRecord, "name" | "commit" | "original">) =>
-	original ? name : commit.slice(0, 7);
-
-/** V7-4: its server ended before it answered, with the last line its log holds, the error it ended on. */
-class ServerEnded extends Error {
-	constructor(lastLine: string | undefined) {
-		super(
-			`its server ended before it answered${lastLine ? `: ${lastLine}` : ""}`,
-		);
-	}
-}
-
-/** Node's sign-off after an uncaught error, never the error itself. */
-const RUNTIME_SIGN_OFF = /^Node\.js v\d/;
-const ERROR_LINE = /\b\w*Error\b:|^error\b/i;
-
-/** The error a log ends on: its last line naming an error, else its last line; one line, cut short; none, an empty or missing log. */
-function lastLineOf(log: string): string | undefined {
-	if (!existsSync(log)) return undefined;
-	const lines = readFileSync(log, "utf8")
-		.split(/\r?\n/)
-		.map((each) => each.trim())
-		.filter((each) => each && !RUNTIME_SIGN_OFF.test(each));
-	const line = lines.findLast((each) => ERROR_LINE.test(each)) ?? lines.at(-1);
-	return line && oneLine(line).slice(0, 300);
-}
-
-function missingModuleIn(log: string): (isOver: boolean) => string | undefined {
-	let read = { size: 0, at: performance.now() };
-	return (isOver) => {
-		const { size } = statSync(log);
-		if (size !== read.size) read = { size, at: performance.now() };
-		if (!isOver && performance.now() - read.at < SILENT_AFTER_MS)
-			return undefined;
-		const [line] = MODULE_MISSING.exec(readFileSync(log, "utf8")) ?? [];
-		return line && oneLine(line).trim().slice(0, 300);
-	};
-}
+/** V7-4: its server ended before it answered: its code failing at load, said with the error its log ends on. */
+class ServerEnded extends Error {}
 
 /** Its server ended by its PID tree, only when that PID still runs its command; the port confirmed free; the copies
  * deleted. An older gbench's server still serving keeps its copies and its port, said (T117c). */
