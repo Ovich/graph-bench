@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 (2026-12-22)
+## 0.3.0 (2026-12-23)
 
 ### Breaking
 
@@ -8,7 +8,7 @@
 - A project is now one per repository. The records of your earlier checkouts are gathered into it at the first start: their spend is carried over and a backup is kept.
 - Versions are numbered from `v1`. The original keeps its name.
 - An experiment that `finish` ended stays ended: `start` on it is refused, whether it ended on a decision or on a bare `finish`. One that another `start` stopped goes on as before.
-- `run --thread` with an id that is not a UUID is refused before anything is sent.
+- `run --input @example` or `@last` that still holds a skeleton's placeholder (`<write the message>`) is refused, exit 2, instead of sent. The answer names the field to fill and the file it is in.
 
 ### Store capture
 
@@ -27,6 +27,15 @@
 - Replays and seeded runs run under the recursion limit the run was recorded with. A replay that reaches it names the limit used.
 - A seeded run that ended is named by its run (`graph/rN`), its thread a fact after. Its `show` offers no `run --thread`: that thread lives on the bench's own server.
 - The Store's changes are counted by kind, new items apart ("3 changes: 2 added, 1 edited"), alike in `show --store` and on the page.
+- The seed lists every namespace its items sit in, so the list adds up to the count. A delete of an item the store did not hold is one kind in both views.
+- A `--seed` item of the wrong shape is named with its number and why.
+- A Python graph's store gap is said by `doctor`, `record`, `show --store` and the page.
+- "capture on" is said only once the server's process loaded the hook. A server set for capture that never loaded it says so and how to restart it; where that can't be seen (Python, a 0.2.x hook), it says it can't tell.
+- A server on an older build's hook is named with one restart line, in bare `gbench`, `doctor` and the page.
+- With recording off, the page says the CLI's recording line. The page's switch says what it does.
+- `gbench record` and the processes it starts work when gbench itself ran under `npx`.
+- The first intake after the upgrade completes the calls an earlier intake cut short. An intake now checks that a capture file's process is gone before it reads the file.
+- On Windows, a process id given again to a later hooked process no longer mixes the two processes' calls.
 
 ### Experiments
 
@@ -34,10 +43,11 @@
 - The dry run runs your readers and checks on the cases kept, and says where one gives nothing.
 - Judges' answers count only when the judge read its file whole. A part-read item is handed out again in a smaller file, with the store items its pair read.
 - After a reader changes, the questions are asked again on the replays kept, with 0 new replays.
-- Replays sent at once are capped, and rate limits are waited out.
+- Replays sent at once adapt to the provider: 4 at first, halved on a rate limit, one more after each 10 clean, up to `replay."at once"` (8 when not set). The dry run says it, and the line under way names the number once it changed. Rate limits are waited out.
 - A failure on one side only is retried once, live, before it counts.
 - "Confirmed" rests on the aim questions only.
-- A result inside the original's own spread reads "not yet sure". So does a breached guardrail inside it.
+- A result inside the original's own spread says "can't tell", with the figure and the spread it sits in ("+16 is inside the +2 to +75 the original scores against itself"). So does a breached guardrail inside it. `show` and the page say it alike.
+- A result on too few cases says "can't tell · too few cases", once every answer is in.
 - `start`, `try` and `finish` take `--wait <minutes>`: 8 when not given, 0 for 90 s. They print where the work is each minute, and exit 3 only past that bound.
 - The judge waits for its line's files, up to that line's own bound. `start`, `try` and `finish` print the judging agent's line once, when they start.
 - A whole graph's conversation is its root application entry's thread. The dry run says "from N conversations, by the application thread", and `at most` picks across conversations, within each balance value, before a second case of any.
@@ -51,6 +61,27 @@
 - An earlier experiment's next lines carry its prefix (`exp:1/v1`, `exp:1/v1/r10`), and `show exp:<n>/<version>` reads in that experiment, its answer headed with the prefix.
 - The brief writes the running experiment in its own numbering, as `show` does.
 - A count of one sample says "1 sample".
+- Only what changed is asked again. A judgment handed out exactly as one already answered in the same experiment (same question, case, outputs, order and round) takes that answer, answers from before this release included where everything they were drawn from was recorded. After a reader changes, only the items whose output changed are asked again. The dry run, `start`, `try` and `finish` say it as one count: "reader changed: N judgments asked again on the kept replays, M replays". A reader changed alone that asks nothing again keeps the set of questions; a changed check is a new set.
+- Every stage under way says its time left, from the records: replays from their pace, judging from its rate over the last minutes ("~50/min, about 6 min left"). A stage that stalls says so in its own words, "stalled 16 min on v7's server: gbench doctor" or "stalled 6 min on the judging agent: gbench judge", in bare `gbench` and on the page alike. Replays count those back, and those in flight beside them once none came back for a minute.
+- A stage never goes backwards: a version all in stays at its last stage ("v2 judged"). A version not in the line under way keeps where its records stand.
+- A version mid-replay is named one way in bare `gbench`, `show exp:<n>`, a held line and the page.
+- A version's head says "judges asked <when>" until every judge file is answered. `show exp:<n>` puts judge files waiting, and `gbench judge`, first. One line judging several versions heads its stage with every judgment it asked.
+- Pairs whose two judgments (one per order) disagreed say "judgments disagreed: v2 and a tie", and each question counts them ("the two judgments disagreed on 3 of 20 pairs"), in `show` and on the page.
+- A verdict says on how many cases the version's outputs are the original's: the change did not reach the output.
+- After `finish` ended an experiment, a new `start` of its file is measured from its `original:`, else HEAD, and the dry run says so. Setting up an ended experiment's file says it is a new experiment from it, `(exp:N ended)`.
+- A `try` stopped on judge files stands on the version it tried. The experiment's state is one word, "stopped", in `show`, the brief and the page.
+- `gbench judge` after every file is answered says nothing is left, exit 0. So does a judge whose line was refused, with the refusal's own next line.
+- A bare version (`v2`) is the running experiment's own in every verb, flags included. One it doesn't hold is answered in its own numbering, never another experiment's `v2`. The report and `comparison.md` name versions the same way.
+- A tags program changed is said re-tagged by the next dry run, beside the mix.
+- One cost for one try in every view: a send billed but never answered is counted at its estimate, "by estimate".
+- A printed line that would echo inline JSON gives it from a file instead (`--input-file`, `--value-file`), a `fill:` line naming it.
+- `show <call>:response` shows the answer whatever its kind: its text and the tool calls it asked for.
+- The dry run's output size says what it means for the judges, who read a pair whole.
+- Judge files asked for and never answered say why: a judging agent launched inside another agent can't launch judges. The hint gives the prompt for the main session.
+- A first run under a cap says it has no price yet, so the cap counts it after it runs.
+- `start` with no kept run says whether recording is on, and offers the run the graph's input takes first. With recording off, its lines ask `record on --ok`, then `record -- <app>`.
+- `gbench show` with no experiment yet is a plain read, exit 0, with the start line. Strategic verbs end on what comes next. A JS project not installed is told its install.
+- Smaller words: "1 answered sample", "2 faults on 1 line", one name for a draw's new cases, bare `gbench` says "stopped" once, and `start --help` shows `final` and `work_on` under `agent:`.
 
 ### Stability and speed
 
@@ -62,6 +93,14 @@
 - Recording consent stays until `record off`. The person's words, and since when, are shown by `record`, the brief and doctor.
 - A gather stopped partway, for example by a file in use, pauses with exit 3 and the same line, then finishes.
 - A bench server's missing key or variable is named, with the ways to give it.
+- A run that fails on its server's missing model key names it, and says to put it in `.env` and restart. `doctor` says it too.
+- `run --thread` with an id that is not a UUID is refused before anything is sent, with `show <graph>` next. The server refused it before.
+- A notice said once (a gather, a version server, disk freed…) is said by the first bare `gbench` or `doctor`, and kept as an Activity row.
+- A busy bench never marks an answering server down.
+- `attach` takes `localhost`, `127.0.0.1` and `[::1]` on the same port as one server.
+- Command lines the bench prints are in the form gbench was invoked with (`npx …` or `gbench`), on the page too.
+- The budget line says "counted from $0 since purge --all" after a reset, else "kept after purges".
+- The page's polls read process state and Activity only when they change, so a long-lived page stays light.
 
 ### The page
 
@@ -74,6 +113,17 @@
 - No console error after a purge while an experiment is open.
 - Nothing is cut off or moves at 1536 or 1920 px wide.
 - The Store view.
+- One loader everywhere a pane reads: the graph mark after 150 ms, and one line at 10 s ("this is taking long: `gbench` shows why"). Cells and menus keep a dash.
+- Motion means two things only: reading (the loader) and live (the pulse). Other animations are gone.
+- The gathered banner shows the last day's notices. Closing it hides them on the page alone; the CLI's line is untouched.
+- The keyboard: a tip on focus, what is opened has the keys, the first `j` opens a row.
+- A graph whose last run failed says "last run failed", never a bare "down" beside the CLI's "up"; "not served now" while no server serves it; "its server did not answer" when its server went silent.
+- Money columns say "< $0.0001" below a hundredth of a cent. A run with no model call says "no model call in this run". LangChain's own runnable names are never a call's label. While a run is read, the header says "reading runs…".
+- A project opened from the index while an experiment runs lands on it. The experiments list says each one's number (`exp:N`).
+- Long names break after an underscore, never inside a word. Setup's grids keep to the page's width.
+- At a phone's width the versions' list, the overview (one card per line) and what a version changed all fit. The rail's Experiments count includes drafted ones.
+- The Results column's running stage goes over two lines in the row's own height, never cut, the row never growing. Result cells hold room for their widest words from the first replay on.
+- A drawing read waits up to 15 s. A hand lab says what it needs.
 
 ### Disk
 
@@ -82,6 +132,9 @@
 - The bench cleans up its own version worktrees.
 - `purge --versions` removes the version worktrees. `purge exp:<n>` removes one ended experiment.
 - Store data is covered by purge and by retention. A purge by run or thread takes a seeded run's calls too.
+- A gather sets a dropped checkout's judges' folder aside in its copy.
+- The hub index breaks a path after its separators only, and says "no run" or "no cap" where its cells were blank.
+- Purge and `finish` words say what is true: `purge` names the kept runs a case needs, a bare `purge thread:` is refused.
 
 ### Safety
 
@@ -99,3 +152,6 @@
 - A verifier kit under `verifier/` (never in the npm package): a prepared environment (`env/up.ts`, `health.ts`, `restart.ts --code`, `down.ts`) with both example servers, an app under `gbench record`, recorded store runs and experiments in every state; a fresh-install environment (`env/fresh.ts`, `--from <version>` for an upgrade); the flow catalogue `FLOWS.md`, and `select.ts` for the flows a change touched. Everything runs in a temp home against the stand-in model, at $0.
 - A Python store graph (`dev_store_py`), and the stand-in model's `[rate-limit]`, `[rate-limit-once]` and `[slow]` modes.
 - The regression checklist runs as flow tests and one Playwright spec.
+- The stand-in model's `[vary]` mode gives a better, a can't-tell and split pairs to the experiment feed and the scripted judge.
+- Our tooling strips a real API key from the processes it starts.
+- The page's experiment, version, Activity and state reads are measured at scale, in process.
