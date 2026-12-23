@@ -186,7 +186,7 @@ export async function answerVerb(
 	try {
 		// T151b: what the bench said once, in the Activity before the verb that may say it
 		context.records.activity.addSaidOnce();
-		Halts.note(context.records, verb, command, answer);
+		Halts.note(context.records, verb, command, answer, request.flags);
 		const act = isAct(verb, answer);
 		const text =
 			answer.said ??
