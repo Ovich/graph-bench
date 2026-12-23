@@ -2,11 +2,11 @@
 // the experiment's own v<n>; a version only looked at is shown by its short commit, never a full try's number, and that
 // word reads back to it; the report names them the same way.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { VerbRequest } from "@graph-bench/contracts";
 import { showAnyVerb } from "../instance/verb-forms";
+import { git } from "../lib/git-fixture";
 import { finishVerbOf } from "./finish-verb";
 import { shopWith } from "./shop.fixture";
 import { tryVerbOf } from "./try-verb";
@@ -22,9 +22,7 @@ const REPLIES = [
 ];
 
 const shortCommitOf = (folder: string) =>
-	execFileSync("git", ["-C", folder, "rev-parse", "--short=7", "HEAD"], {
-		encoding: "utf8",
-	}).trim();
+	git(folder, "rev-parse", "--short=7", "HEAD");
 
 async function interleaved() {
 	const shop = shopWith({ conversations: 24 });
