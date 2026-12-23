@@ -121,7 +121,9 @@ test("a server stopped while no bench ran is not up in the first brief, nor in t
 	expect(stateOf(second.records, server.url)).toBe("up");
 	const told = await second.brief();
 	expect(told.text).toContain(`can't reach ${server.url}`);
-	expect(told.text).toContain("not served now: agent");
+	// IS-3: down, it calls no graph not served: what it served when last seen, no time this bench could not know
+	expect(told.text).not.toContain("not served now");
+	expect(told.text).toContain("  last seen serving 1 graph\n");
 	second.stop();
 	const third = start();
 	third.records.servers.upsert({

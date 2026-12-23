@@ -190,14 +190,21 @@ test("T126 V2-2: the app gone says the recording line's 'no hooked app running',
 	expect(html).not.toContain("restarting…");
 });
 
-test("T126 V2-17: a graph whose server is down is 'not served now' in the graphs tooltip, as the CLI says, never 'failed'", () => {
+test("T126 V2-17, IS-3: a graph whose server is down says its server's silence in the graphs tooltip, never 'not served' nor 'failed'; the server what it served when last seen, as the CLI says", () => {
 	const url = "http://localhost:2025";
 	const down: AgentServerState = {
 		...serverOf(undefined),
 		url,
 		up: false,
 		state: "cant-reach",
-		graphs: [{ graph_id: "intake", assistant_id: "a", name: "intake" }],
+		graphs: [
+			{
+				graph_id: "intake",
+				assistant_id: "a",
+				name: "intake",
+				state: "cant-reach",
+			},
+		],
 	};
 	const html = renderToStaticMarkup(
 		<Rail
@@ -213,7 +220,7 @@ test("T126 V2-17: a graph whose server is down is 'not served now' in the graphs
 						servers: {
 							[url]: {
 								state: `can't reach ${url}`,
-								notServed: `not served now: intake (${url})`,
+								lastSeen: "last seen serving 1 graph (2026-12-22 22:35)",
 							},
 						},
 					},
@@ -235,8 +242,12 @@ test("T126 V2-17: a graph whose server is down is 'not served now' in the graphs
 			beat={0}
 		/>,
 	);
-	expect(html).toContain("intake: not served now");
+	expect(html).toContain("intake: its server did not answer");
+	expect(html).not.toContain("not served now");
 	expect(html).not.toContain("intake: failed");
+	expect(html).toMatch(
+		/data-testid="server-last-seen"[^>]*>last seen serving 1 graph \(2026-12-22 22:35\)</,
+	);
 });
 
 test("V2-3: the server row's tooltip says the CLI's capture words, the row's own", () => {

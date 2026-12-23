@@ -125,10 +125,12 @@ test("T126 parity: recording, store capture, each server's state and capture, as
 	server.stop();
 	const gone = await both(context);
 	parity(gone.lines, "server gone", gone.status.servers[server.url]?.state);
+	// IS-3: down, what it served when last seen, never "not served now"
+	expect(gone.status.servers[server.url]?.notServed).toBeUndefined();
 	parity(
 		gone.lines,
-		"not served now",
-		gone.status.servers[server.url]?.notServed,
+		"last seen serving",
+		gone.status.servers[server.url]?.lastSeen,
 	);
 }, 30_000);
 
