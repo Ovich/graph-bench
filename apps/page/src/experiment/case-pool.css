@@ -42,33 +42,12 @@
 	color: var(--ink);
 	white-space: nowrap;
 }
-/* the count, with a reserved slot before it for what was just added: never cut, aligned under its head */
-.pool-kept {
-	display: inline-grid;
-	grid-template-columns: 30px auto;
-	align-items: baseline;
-}
+/* the count, never cut, aligned under its head; a case kept simply makes it grow (0.3.0, two motions only) */
 .pool-kept b {
 	font-weight: 600;
 }
 .pool-kept b.pool-faint {
 	font-weight: 400;
-}
-.pool-grew {
-	padding-right: 5px;
-	color: var(--acc);
-	font-size: var(--t1);
-	animation: pool-grew 1.5s ease-in forwards;
-}
-@keyframes pool-grew {
-	to {
-		opacity: 0;
-	}
-}
-@media (prefers-reduced-motion: reduce) {
-	.pool-grew {
-		animation: none;
-	}
 }
 .pool-tags {
 	display: grid;

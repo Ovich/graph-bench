@@ -6,44 +6,15 @@ import {
 	type RecordingSwitch,
 	unkeptWordsOf,
 } from "@graph-bench/contracts";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
 import { sinceWords } from "../lib/local-time";
 import { useExperimentsInstance } from "./instance-context";
 import { lastWordsOf } from "./verdict-figures";
 import "./case-pool.css";
 
-/** How long a count that grew says by how much. */
-const GREW_MS = 1_500;
 /** Tag keys shown before the rest are asked for. */
 const FIRST_KEYS = 2;
-
-/** By how much each graph's count grew since the last read, for a moment. */
-function useGrowth(pool: readonly PoolGraph[]): Record<string, number> {
-	const seen = useRef<Record<string, number>>(undefined);
-	const [grown, setGrown] = useState<Record<string, number>>({});
-	const counts = pool.map(({ graph, kept }) => `${graph}:${kept}`).join(" ");
-	// biome-ignore lint/correctness/useExhaustiveDependencies: the counts say all the pool's change it reacts to
-	useEffect(() => {
-		const before = seen.current;
-		seen.current = Object.fromEntries(
-			pool.map((each) => [each.graph, each.kept]),
-		);
-		if (!before) return;
-		const added = Object.fromEntries(
-			pool.flatMap(({ graph, kept }) =>
-				kept > (before[graph] ?? 0)
-					? [[graph, kept - (before[graph] ?? 0)]]
-					: [],
-			),
-		);
-		if (Object.keys(added).length === 0) return;
-		setGrown(added);
-		const timer = setTimeout(() => setGrown({}), GREW_MS);
-		return () => clearTimeout(timer);
-	}, [counts]);
-	return grown;
-}
 
 /** `empty 5`, or `1: 10` where the value is a number. */
 const valueWords = (value: string) =>
@@ -99,10 +70,7 @@ const fromWords = ({ from, inside }: PoolGraph) =>
 		.filter(Boolean)
 		.join(" · ");
 
-const columns = (
-	now: number,
-	grown: Record<string, number>,
-): GridColumn<PoolGraph>[] => [
+const columns = (now: number): GridColumn<PoolGraph>[] => [
 	{
 		key: "graph",
 		head: "Graph",
@@ -118,11 +86,8 @@ const columns = (
 		title: "Entries: an identical input with an identical seed is one",
 		holds: "num",
 		width: 84,
-		cell: ({ graph, kept }) => (
+		cell: ({ kept }) => (
 			<span className="pool-kept">
-				<span className="pool-grew">
-					{grown[graph] ? `+${grown[graph]}` : ""}
-				</span>
 				<b className={kept ? undefined : "pool-faint"}>{kept}</b>
 			</span>
 		),
@@ -223,7 +188,6 @@ export function CasePool(props: {
 	const instance = useExperimentsInstance();
 	const recording = props.recording ?? instance?.recording;
 	const now = props.now ?? Date.now();
-	const grown = useGrowth(props.pool);
 	// the graphs that hold cases first, each side in the order served
 	const pool = props.pool.toSorted(
 		(one, other) => Number(other.kept > 0) - Number(one.kept > 0),
@@ -237,7 +201,7 @@ export function CasePool(props: {
 				<DataGrid
 					component="CasePoolGrid"
 					label="cases kept"
-					columns={columns(now, grown)}
+					columns={columns(now)}
 					groups={[{ rows: pool }]}
 					keyOf={({ graph }) => graph}
 					rowOf={({ graph }) => ({ testId: `pool-row-${graph}` })}

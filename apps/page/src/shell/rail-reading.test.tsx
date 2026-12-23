@@ -1,10 +1,10 @@
-// D1-8: before the state answers, the rail's footer says it is reading; folded to 48 px it hides those words, as it hides
-// every footer line's, never a word per line.
+// D1-8, reworked (0.3.0, two motions only): the rail is a menu, and a menu still reading shows nothing new: no words, no
+// placeholder bars; its rows appear as they come. The footer keeps its theme switch.
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Rail } from "./rail";
 
-test("the reading words are a part of their own, which the folded rail hides", async () => {
+test("before the state answers, the rail says nothing of reading and draws no placeholder", () => {
 	const html = renderToStaticMarkup(
 		<Rail
 			state={null}
@@ -24,12 +24,8 @@ test("the reading words are a part of their own, which the folded rail hides", a
 			beat={0}
 		/>,
 	);
-	expect(html).toContain(
-		'<span class="srvsum" data-testid="rail-reading" title="Reading the bench…"><span>Reading the bench…</span></span>',
-	);
-	const sheet = await Bun.file(
-		new URL("./app-shell.css", import.meta.url),
-	).text();
-	const folded = sheet.slice(sheet.indexOf(".app.folded {"));
-	expect(folded).toMatch(/\.srvsum > span \{\s*display: none/);
+	expect(html).not.toContain("rail-reading");
+	expect(html).not.toContain("Reading the bench");
+	expect(html).not.toContain("rail-sk");
+	expect(html).toContain('data-testid="theme-toggle"');
 });

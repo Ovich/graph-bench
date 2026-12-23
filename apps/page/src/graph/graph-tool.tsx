@@ -38,6 +38,7 @@ import { TaskTimeline } from "./task-timeline";
 import type { GraphXray } from "./use-graph-view";
 import "./graph-tool.css";
 import { Loading } from "../lib/loading";
+import { Live } from "../lib/pulse";
 
 export function GraphTool(props: {
 	/** The graph shown: its zoom is kept per graph id for the page session. */
@@ -419,7 +420,7 @@ function InterruptPanel(props: { run: RunDetail }) {
 	);
 }
 
-function GraphPictureSvg(props: {
+export function GraphPictureSvg(props: {
 	nodeCalls: Map<string, NodeCalls>;
 	/** How long each node ran, and what part of the run that is. */
 	busy: Map<string, NodeBusy>;
@@ -439,6 +440,9 @@ function GraphPictureSvg(props: {
 		props.filter.trim() !== "" &&
 		!id.toLowerCase().includes(props.filter.trim().toLowerCase());
 	const margin = DRAWING_MARGIN;
+	/** A node's run state: the scrubbed moment's when given, else the drawing's. */
+	const stateOf = (node: GraphLayout["nodes"][number]) =>
+		props.states ? props.states.get(node.id) : node.state;
 	const lit = (id: string) =>
 		`${props.highlighted === id ? "highlighted" : ""}${props.picked === id ? " picked" : ""}`;
 	const hasBox = new Set(
@@ -478,7 +482,7 @@ function GraphPictureSvg(props: {
 				.map((node) => (
 					<g
 						key={node.id}
-						className={`subgraph ${(props.states ? props.states.get(node.id) : node.state) ?? ""} ${lit(node.id)}`}
+						className={`subgraph ${stateOf(node) ?? ""} ${lit(node.id)}`}
 						data-node={node.id}
 						opacity={dimmed(node.id) ? 0.25 : undefined}
 					>
@@ -508,13 +512,11 @@ function GraphPictureSvg(props: {
 					// biome-ignore lint/a11y/noStaticElementInteractions: a drawn node; the keyboard reaches a node through the list
 					<g
 						key={node.id}
-						className={`node ${node.isTerminal ? "term" : ""} ${(props.states ? props.states.get(node.id) : node.state) ?? ""} ${node.fromRun ? "from-run" : ""} ${lit(node.id)}`}
+						className={`node ${node.isTerminal ? "term" : ""} ${stateOf(node) ?? ""} ${node.fromRun ? "from-run" : ""} ${lit(node.id)}`}
 						data-node={node.id}
 						opacity={dimmed(node.id) ? 0.25 : undefined}
 						onClick={node.isTerminal ? undefined : () => props.onPick(node.id)}
-						data-state={
-							(props.states ? props.states.get(node.id) : node.state) ?? "idle"
-						}
+						data-state={stateOf(node) ?? "idle"}
 					>
 						<rect
 							x={node.x}
@@ -535,8 +537,9 @@ function GraphPictureSvg(props: {
 							textAnchor="middle"
 						>
 							{node.isTerminal ? node.label.replaceAll("_", "") : node.label}
-							{(props.states ? props.states.get(node.id) : node.state) ===
-								"ran" && <tspan className="ran-mark"> ✓</tspan>}
+							{stateOf(node) === "ran" && (
+								<tspan className="ran-mark"> ✓</tspan>
+							)}
 						</text>
 						<NodeSecondLine
 							node={node}
@@ -544,6 +547,7 @@ function GraphPictureSvg(props: {
 							busy={props.busy.get(node.id)}
 						/>
 						<FailedMark node={node} calls={failedIn(node.id)} />
+						{stateOf(node) === "running" && <RunningMark node={node} />}
 					</g>
 				))}
 		</svg>
@@ -575,6 +579,21 @@ function FailedMark(props: {
 				{calls.length} failed
 			</text>
 		</g>
+	);
+}
+
+/** A node executing now: the one live pulse at its top-left corner (0.3.0, two motions only). */
+function RunningMark(props: { node: GraphLayout["nodes"][number] }) {
+	return (
+		<foreignObject
+			className="node-live"
+			x={props.node.x + 4}
+			y={props.node.y + 4}
+			width={10}
+			height={10}
+		>
+			<Live title="running now" />
+		</foreignObject>
 	);
 }
 

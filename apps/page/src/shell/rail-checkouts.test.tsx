@@ -161,7 +161,7 @@ test("T127 round 2 (V2-12): a graph's name is whole, never cut; a long one break
 	expect(html).not.toContain("gkeep");
 });
 
-test("V2-10: before the bench's first answer the rail claims no budget, no graph and no server: it says it is reading", () => {
+test("V2-10: before the bench's first answer the rail claims no budget, no graph and no server, and shows nothing new while it reads", () => {
 	const html = renderToStaticMarkup(
 		<Rail
 			state={null}
@@ -188,6 +188,7 @@ test("V2-10: before the bench's first answer the rail claims no budget, no graph
 		"record",
 	])
 		expect(html).not.toContain(claim);
-	expect(html).toContain('data-component="GraphsReading"');
-	expect(html).toContain("Reading the bench…");
+	// a menu still reading shows nothing new: no words, no placeholder bars; its rows appear as they come
+	expect(html).not.toContain("GraphsReading");
+	expect(html).not.toContain("Reading the bench");
 });

@@ -1058,14 +1058,15 @@ test("the bench stopped: the experiment open stays in place, dimmed, under the b
 	const shop = await shopServed(false);
 	try {
 		await page.setViewportSize({ width: 1536, height: 730 });
-		// the state answered late: the rail says it is reading, never "No budget", "no graph attached yet", "no server attached" (V2-10)
+		// the state answered late: the rail, a menu, shows nothing new while it reads (0.3.0), never "No budget", "no graph attached yet", "no server attached" (V2-10)
 		await page.route("**/api/state", async (route) => {
 			await new Promise((done) => setTimeout(done, 3_000));
 			await route.fallback();
 		});
 		await page.goto(`${shop.address}#exp:1`);
 		const rail = page.getByTestId("sources-line").locator("..");
-		await expect(page.getByTestId("rail-reading")).toBeVisible();
+		await expect(page.getByTestId("theme-toggle")).toBeVisible();
+		await expect(page.getByTestId("rail-reading")).toHaveCount(0);
 		for (const claim of [
 			"No budget",
 			"no graph attached yet",

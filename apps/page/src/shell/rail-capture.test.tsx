@@ -297,3 +297,16 @@ test("V3-9: an active server on an older build's hook says the CLI's words and r
 	expect(railSaying(older)).toContain(`>${older}<`);
 	expect(railSaying("capture active")).not.toContain("server-capture");
 });
+
+test("a server restarting on its own URL rings the waiting pulse, never a breathing dot (0.3.0, two motions only)", () => {
+	const since = new Date(Date.now() - 5_000).toISOString();
+	const html = railOf({
+		...serverOf("active"),
+		up: false,
+		state: "reloading",
+		graphs: [{ graph_id: "agent", name: "agent", since } as never],
+	} as AgentServerState);
+	expect(html).toContain("restarting…");
+	expect(html).toContain('class="pulse waits"');
+	expect(html).not.toContain("dot restarting");
+});

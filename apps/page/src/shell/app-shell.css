@@ -41,21 +41,6 @@ body:has(.app) {
 .dot.down {
 	background: var(--err);
 }
-/* a server coming back on its own URL: the wait colour, breathing, never under 0.7 (3:1) */
-.dot.restarting {
-	background: var(--wait);
-	animation: dot-breathe 1.6s ease-in-out infinite;
-}
-@keyframes dot-breathe {
-	50% {
-		opacity: 0.7;
-	}
-}
-@media (prefers-reduced-motion: reduce) {
-	.dot.restarting {
-		animation: none;
-	}
-}
 .srv-restart {
 	color: var(--wait);
 	white-space: nowrap;
@@ -1040,20 +1025,6 @@ button.cl:hover {
 }
 .main:focus {
 	outline: none;
-}
-/* V2-10: the rail before the bench's first answer: lines where its parts will be, nothing claimed */
-.rail-sk {
-	display: block;
-	height: 10px;
-	margin: 9px 8px;
-	border-radius: 4px;
-	background: var(--plain);
-}
-.rail-reading .rail-sk:nth-child(2) {
-	width: 70%;
-}
-.rail-reading .rail-sk:nth-child(3) {
-	width: 80%;
 }
 
 /* a phone's width: the header wraps, its run and facts first, its tabs on a row of their own (SH3-6) */

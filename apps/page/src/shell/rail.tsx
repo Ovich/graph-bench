@@ -138,11 +138,7 @@ export function Rail(props: {
 				)}
 			</div>
 			{/* the project's own, so under its name: never beside one screen's entry */}
-			{reading ? (
-				<i className="rail-sk" />
-			) : (
-				<SpendingCapLine spending={props.state?.spending} />
-			)}
+			{!reading && <SpendingCapLine spending={props.state?.spending} />}
 			<button
 				type="button"
 				className={
@@ -203,7 +199,6 @@ export function Rail(props: {
 					/>
 				)}
 				<div className="rail-servers">
-					{reading && <GraphsReading />}
 					{!reading &&
 						servers.length + notAttached.length === 0 &&
 						props.state?.langgraphConfig !== null && (
@@ -245,16 +240,8 @@ export function Rail(props: {
 				data-testid="sources-line"
 				data-component="sources-status"
 			>
-				{reading ? (
-					<span
-						className="srvsum"
-						data-testid="rail-reading"
-						title="Reading the bench…"
-					>
-						{/* its own part: the folded rail hides it, never a word per line (D1-8) */}
-						<span>Reading the bench…</span>
-					</span>
-				) : (
+				{/* a menu still reading shows nothing new (0.3.0): the summary comes with the bench's first answer */}
+				{!reading && (
 					<ServersSummary
 						servers={servers}
 						app={props.state?.langgraphConfig === null}
@@ -285,22 +272,6 @@ export function Rail(props: {
 
 type RailProps = Parameters<typeof Rail>[0];
 
-/** The graphs before the bench's first answer: lines where they will be, never "no graph attached yet". */
-function GraphsReading() {
-	return (
-		<div
-			className="rail-reading"
-			data-component="GraphsReading"
-			role="status"
-			aria-label="reading the graphs"
-		>
-			<i className="rail-sk" />
-			<i className="rail-sk" />
-			<i className="rail-sk" />
-		</div>
-	);
-}
-
 /** The recording line's end while no hooked app runs (T116a): the app's row says it. */
 const NO_HOOKED_APP = " (no hooked app running)";
 
@@ -318,7 +289,7 @@ function restartOf(server: AgentServerState, now: number) {
 		...server.graphs.flatMap(({ since }) => (since ? [Date.parse(since)] : [])),
 	);
 	return Number.isFinite(since) && now - since < RESTART_MS
-		? { words: "restarting…", dot: "dot restarting" }
+		? { words: "restarting…", dot: "restarting" }
 		: { words: "not back", dot: "dot some-down" };
 }
 
@@ -361,7 +332,11 @@ function Server(props: { server: AgentServerState; rail: RailProps }) {
 				// biome-ignore lint/a11y/noNoninteractiveTabindex: a row whose detail the keyboard reaches
 				tabIndex={0}
 			>
-				<span className={restart?.dot ?? (server.up ? "dot" : "dot off")} />
+				{restart?.dot === "restarting" ? (
+					<Pulse waits beat={0} title="restarting on its own URL" />
+				) : (
+					<span className={restart?.dot ?? (server.up ? "dot" : "dot off")} />
+				)}
 				<span className="srv-url">
 					{isAppServer(server)
 						? "the app"

@@ -142,3 +142,38 @@ test("V3-15: while a graph's runs are read the header says it reads them, never 
 	expect(reading).toContain("reading runs…");
 	expect(reading).not.toContain("no run yet");
 });
+
+test("a recording on now carries the live pulse; one ended, the still grey dot (0.3.0, two motions only)", () => {
+	const html = renderToStaticMarkup(
+		<OtherGraphsByRecording
+			recordings={[
+				{
+					id: 2,
+					name: "now",
+					live: true,
+					startedAt: "2026-12-22T09:00:00Z",
+					runCount: 1,
+					graphs: ["intake"],
+					bytes: 0,
+					cut: 0,
+				},
+				{
+					id: 1,
+					name: "before",
+					live: false,
+					startedAt: "2026-12-22T08:00:00Z",
+					endedAt: "2026-12-22T08:10:00Z",
+					runCount: 3,
+					graphs: ["intake"],
+					bytes: 0,
+					cut: 0,
+				},
+			]}
+			onChoose={() => {}}
+			onPick={() => {}}
+		/>,
+	);
+	expect(html.match(/class="pulse live"/g)).toHaveLength(1);
+	expect(html.match(/class="pulse off"/g)).toHaveLength(1);
+	expect(html).not.toContain("sonar");
+});

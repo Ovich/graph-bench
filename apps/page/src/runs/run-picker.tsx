@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { countOf, dollarsOf, percentOf } from "../lib/amount-words";
 import { clockWords } from "../lib/clock";
 import { localTimeOf } from "../lib/local-time";
+import { Live, Pulse } from "../lib/pulse";
 import { runOriginOf } from "./run-origin";
 
 const timeOf = (iso: string) => localTimeOf(iso);
@@ -369,9 +370,11 @@ export function OtherGraphsByRecording(props: {
 						data-testid="recording-row"
 						onClick={() => props.onChoose(each.id)}
 					>
-						<span className={each.live ? "sonar on sm" : "sonar sm"}>
-							<i />
-						</span>
+						{each.live ? (
+							<Live title="recording now" />
+						) : (
+							<Pulse off beat={0} />
+						)}{" "}
 						<b>{each.name}</b>{" "}
 						<span className="f">
 							{timeOf(each.startedAt)} · {durationOf(each)} · {each.runCount}{" "}

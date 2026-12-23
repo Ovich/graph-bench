@@ -43,7 +43,14 @@
 .graph-picture .node.running rect {
 	stroke: var(--acc);
 	stroke-width: 2;
-	animation: node-pulse 1s infinite;
+}
+/* the live pulse at a running node's corner: its ring may leave the box */
+.graph-picture .node-live {
+	overflow: visible;
+}
+.graph-picture .node-live .pulse {
+	display: block;
+	margin: 2px;
 }
 .graph-picture .node.interrupted rect {
 	stroke: var(--wait);
@@ -64,11 +71,6 @@
 }
 .graph-picture .arrowhead {
 	fill: var(--line2);
-}
-@keyframes node-pulse {
-	50% {
-		stroke-opacity: 0.4;
-	}
 }
 .wait {
 	border-left: 2px solid var(--wait);

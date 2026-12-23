@@ -90,19 +90,6 @@
 	top: 5px;
 	bottom: 5px;
 }
-.calls-row.live .callbar {
-	animation: call-live 1.6s ease-in-out infinite;
-}
-@keyframes call-live {
-	50% {
-		opacity: 0.55;
-	}
-}
-@media (prefers-reduced-motion: reduce) {
-	.calls-row.live .callbar {
-		animation: none;
-	}
-}
 .calls-capture-off {
 	flex: none;
 	margin: 0 20px 6px;

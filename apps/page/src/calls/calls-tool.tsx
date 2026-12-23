@@ -39,6 +39,7 @@ import { stopCellWordsOf } from "./stop-words";
 import type { OpenedCall } from "./use-run-calls";
 import "./calls-tool.css";
 import { Loading } from "../lib/loading";
+import { Live } from "../lib/pulse";
 
 const pathOf = (row: CallRow) => row.path.join(" › ") || row.node;
 const nodeOf = (row: CallRow) => row.path.join("/") || row.node;
@@ -638,6 +639,11 @@ function CallsRow(props: {
 						className={remark.tone ? `remark ${remark.tone}` : "remark"}
 						data-testid={remark.tone === "warn" ? "call-stop" : undefined}
 					>
+						{remark.tone === "live" && (
+							<>
+								<Live />{" "}
+							</>
+						)}
 						{remark.words}
 					</span>
 				))}
