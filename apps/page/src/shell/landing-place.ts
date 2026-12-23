@@ -1,8 +1,11 @@
-// The graph a fresh page lands on (graph-bench-large-state#D13): the first live one by name, by the brief's rule
-// (graph-bench-field-fixes#D1, field-fixes-2#D1): its server up and still listing it; never one "not served now".
-import type { AgentServerState } from "@graph-bench/contracts";
+// Where the page lands, in one place so another rule (the "live-now" landing being prototyped) can replace it whole.
+// A fresh page: the first live graph by name, by the brief's rule (graph-bench-large-state#D13, graph-bench-field-fixes#D1,
+// field-fixes-2#D1): its server up and still listing it; never one "not served now". An address that names nothing
+// (a link or a hash kept from records since gone): the newest recorded run (L-a), as is a page with nothing served.
+import type { AgentServerState, InstanceState } from "@graph-bench/contracts";
+import type { GraphPlace } from "../attention";
 
-/** The first served graph's id, or undefined while none is served (the page then waits for one). */
+/** The first served graph's id, or undefined while none is served. */
 export function landingGraphOf(
 	servers: AgentServerState[],
 ): string | undefined {
@@ -12,4 +15,23 @@ export function landingGraphOf(
 		.filter((graph) => graph.state !== "gone")
 		.map((graph) => graph.graph_id)
 		.sort()[0];
+}
+
+/** The place the page lands on; undefined while the state is unread or nothing is served nor recorded (the page waits). */
+export function landingPlaceOf(
+	state: InstanceState | null,
+	opened: { addressGone?: boolean } = {},
+): GraphPlace | undefined {
+	if (!state) return undefined;
+	const newest = state.runs[0];
+	const newestRun = newest && { graphId: newest.graphId, run: newest.name };
+	const served = landingGraphOf(state.servers);
+	const servedGraph = served ? { graphId: served } : undefined;
+	if (opened.addressGone) return newestRun ?? servedGraph;
+	const notAttached = state.notAttached[0]?.graph_id;
+	return (
+		servedGraph ??
+		newestRun ??
+		(notAttached ? { graphId: notAttached } : undefined)
+	);
 }

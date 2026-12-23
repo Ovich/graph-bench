@@ -1,7 +1,11 @@
 // A fresh page lands on a live graph, never one "not served now" (graph-bench-large-state#D13).
 import { expect, test } from "bun:test";
-import type { AgentServerState, GraphState } from "@graph-bench/contracts";
-import { landingGraphOf } from "./landing-place";
+import type {
+	AgentServerState,
+	GraphState,
+	InstanceState,
+} from "@graph-bench/contracts";
+import { landingGraphOf, landingPlaceOf } from "./landing-place";
 
 const graph = (graph_id: string, state: GraphState["state"]): GraphState => ({
 	graph_id,
@@ -32,4 +36,56 @@ test("no served graph: no landing graph", () => {
 			server("http://a", false, [graph("agent_js", "cant-reach")]),
 		]),
 	).toBeUndefined();
+});
+
+const stateWith = (
+	servers: AgentServerState[],
+	runs: { graphId: string; name: string }[],
+	notAttached: GraphState[] = [],
+): InstanceState =>
+	({ servers, notAttached, runs }) as unknown as InstanceState;
+
+test("L-a: an address that names nothing lands on the newest recorded run, even with a graph served", () => {
+	const state = stateWith(
+		[server("http://b", true, [graph("research", "up")])],
+		[
+			{ graphId: "profile_reading", name: "r7" },
+			{ graphId: "research", name: "r2" },
+		],
+	);
+	expect(landingPlaceOf(state, { addressGone: true })).toEqual({
+		graphId: "profile_reading",
+		run: "r7",
+	});
+});
+
+test("L-a: nothing served and runs recorded under a server that is down: the newest run, never the empty state", () => {
+	const state = stateWith(
+		[server("app:", false, [graph("profile_reading", "cant-reach")])],
+		[{ graphId: "profile_reading", name: "seeded-3" }],
+	);
+	expect(landingPlaceOf(state)).toEqual({
+		graphId: "profile_reading",
+		run: "seeded-3",
+	});
+	expect(landingPlaceOf(state, { addressGone: true })).toEqual({
+		graphId: "profile_reading",
+		run: "seeded-3",
+	});
+});
+
+test("a fresh page lands on the first served graph (D13); with no run recorded, an address gone does too", () => {
+	const state = stateWith(
+		[server("http://b", true, [graph("research", "up")])],
+		[{ graphId: "agent_js", name: "r1" }],
+	);
+	expect(landingPlaceOf(state)).toEqual({ graphId: "research" });
+	expect(
+		landingPlaceOf(stateWith(state.servers, []), { addressGone: true }),
+	).toEqual({ graphId: "research" });
+});
+
+test("nothing read, or nothing served nor recorded: no landing (the page waits)", () => {
+	expect(landingPlaceOf(null)).toBeUndefined();
+	expect(landingPlaceOf(stateWith([], []))).toBeUndefined();
 });

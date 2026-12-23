@@ -64,3 +64,21 @@ test("only a run still going says 'so far'; one ended with no end time says none
 		expect(runDurationOf(noEnd(status))).toBe("—");
 	expect(runDurationOf(runOf())).toBe("2.0 s");
 });
+
+test("L-c: a run with no Store tab says why among its details; one with store calls says nothing of it", () => {
+	const markup = renderToStaticMarkup(
+		<SummaryStrip
+			failedCalls={[]}
+			onOpenCall={() => {}}
+			run={runOf()}
+			storeAbsence="no store call in this run: Store shows for a run with store calls"
+		/>,
+	);
+	expect(markup).toContain('data-testid="run-store"');
+	expect(markup).toContain("no store call in this run");
+	expect(
+		renderToStaticMarkup(
+			<SummaryStrip failedCalls={[]} onOpenCall={() => {}} run={runOf()} />,
+		),
+	).not.toContain("run-store");
+});

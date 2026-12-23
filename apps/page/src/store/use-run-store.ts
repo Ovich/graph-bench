@@ -16,6 +16,19 @@ export interface RunStore {
 	reading: JsonReading<StoreView> | undefined;
 	/** The run made store calls; while another run's store is read, what the run before it had, so its tab stays. */
 	isShown: boolean;
+	/** Why the run has no Store tab, once its store is read (L-c). */
+	absence?: string;
+}
+
+/** L-c: why a run read has no Store tab: it made no store call, or no hook could capture them; undefined otherwise. */
+export function storeAbsenceOf(
+	reading: JsonReading<StoreView> | undefined,
+): string | undefined {
+	if (!reading || !("value" in reading) || hasStoreCalls(reading))
+		return undefined;
+	return reading.value.uncaptured
+		? `none kept: ${reading.value.uncaptured}`
+		: "no store call in this run: Store shows for a run with store calls";
 }
 
 export function useRunStore(
@@ -31,5 +44,10 @@ export function useRunStore(
 	if (shown.current.graphId !== graphId)
 		shown.current = { graphId, isShown: false };
 	if (reading) shown.current.isShown = hasStoreCalls(reading);
-	return { reading, isShown: runName ? shown.current.isShown : false };
+	const absence = runName ? storeAbsenceOf(reading) : undefined;
+	return {
+		reading,
+		isShown: runName ? shown.current.isShown : false,
+		...(absence ? { absence } : {}),
+	};
 }

@@ -37,7 +37,7 @@ import {
 	historyPlaceOfKey,
 } from "./history-place";
 import { AddressBar, AddressField, GraphSwitcher } from "./keyboard-places";
-import { landingGraphOf } from "./landing-place";
+import { landingPlaceOf } from "./landing-place";
 import { NoGraphYet } from "./no-graph-yet";
 import { addressFrom } from "./page-address";
 import { type PageTool, usePageTool } from "./page-tools";
@@ -70,10 +70,7 @@ export function AppShell() {
 	const content = useRef<HTMLElement>(null);
 	const { theme, toggleTheme } = useThemeToggle();
 	const graphs = graphsShown(lastState);
-	const landingGraph =
-		landingGraphOf(lastState?.servers ?? []) ??
-		lastState?.notAttached[0]?.graph_id;
-	const landing = landingGraph ? { graphId: landingGraph } : undefined;
+	const landing = landingPlaceOf(lastState);
 	const [placeAtLoad] = useState(() => {
 		const key = keyInAddress();
 		return key === undefined ? undefined : historyPlaceOfKey(key);
@@ -141,24 +138,26 @@ export function AppShell() {
 	};
 	/** The landing the page goes to when the link it was opened at names nothing: the bar's words stay. */
 	const keepSaid = useRef(false);
-	const followLink = (key: string, known = historyPlaceOfKey(key)) => {
-		const reading = known?.address
-			? { goTo: known.address }
-			: addressFrom(
-					key,
-					projectName,
-					graphs.map((graph) => graph.graph_id),
-				);
+	const followLink = (key: string) => {
+		const reading = addressFrom(
+			key,
+			projectName,
+			graphs.map((graph) => graph.graph_id),
+		);
 		if ("problem" in reading) {
-			if (landing) {
+			// L-a: an address kept from records since gone lands on the newest recorded run, said quietly at the bar
+			const instead = landingPlaceOf(lastState, { addressGone: true });
+			if (instead) {
 				keepSaid.current = true;
-				show(landing);
+				show(instead);
 			}
-			return setLinkProblem(`${key}: ${reading.problem}`);
+			return setLinkProblem(
+				`${key}: ${reading.problem}${instead?.run ? "; the newest run shown" : ""}`,
+			);
 		}
 		keepSaid.current = false;
 		setLinkProblem(undefined);
-		restore({ ...(known ?? {}), address: reading.goTo });
+		restore({ address: reading.goTo });
 	};
 	useBrowserHistory<HistoryPlace>(
 		historyPlaceOf(page.shown, tool),
@@ -173,7 +172,14 @@ export function AppShell() {
 		const key = atLoad.current;
 		if (key === undefined || !lastState) return;
 		atLoad.current = undefined;
-		if (!historyPlaceOfKey(key)) followLink(key);
+		const known = historyPlaceOfKey(key)?.address;
+		if (!known) followLink(key);
+		// L-a: a place the page wrote, its graph since gone, is followed as its words, so it lands as a link does
+		else if (
+			!isLabPlace(known) &&
+			!graphs.some((graph) => graph.graph_id === known.graphId)
+		)
+			followLink([known.graphId, known.run].filter(Boolean).join("/"));
 	});
 	// the bar says it until the page goes elsewhere
 	// biome-ignore lint/correctness/useExhaustiveDependencies: once each time the place changes.
@@ -275,6 +281,7 @@ export function AppShell() {
 					liveSeq={liveSeq}
 					tool={tool}
 					isOffered={isOffered}
+					storeAbsence={runStore.absence}
 					onGraphs={opened.openGraphs}
 					onTool={(next) => {
 						// leaving State and Client drops the Client row State was opened from

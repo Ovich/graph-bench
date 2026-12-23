@@ -29,6 +29,8 @@ export function RunHeader(props: {
 	tool: PageTool;
 	/** Whether a tool's tab is shown: Store only for a run with store calls. */
 	isOffered: (tool: PageTool) => boolean;
+	/** Why the run has no Store tab, said in its details (L-c). */
+	storeAbsence?: string;
 	onTool: (tool: PageTool) => void;
 	onGraphs: () => void;
 	runPicker: ReactNode;
@@ -79,6 +81,7 @@ export function RunHeader(props: {
 					runState={props.runState}
 					onOpenCall={props.onOpenCall}
 					withoutCost={props.tool === "cost"}
+					storeAbsence={props.storeAbsence}
 				/>
 			)}
 		</header>
@@ -136,6 +139,7 @@ function RunFacts(props: {
 	onOpenCall: (number: string) => void;
 	/** Cost opens with the total: it is not said twice. */
 	withoutCost?: boolean;
+	storeAbsence?: string;
 }) {
 	const { run } = props;
 	const [open, setOpen] = useState(false);
@@ -149,7 +153,7 @@ function RunFacts(props: {
 				type="button"
 				className="runfacts-b"
 				aria-expanded={open}
-				title="run details: thread, start, who started it, channels changed"
+				title={`run details: thread, start, who started it, channels changed${props.storeAbsence ? `, why no Store tab (${props.storeAbsence})` : ""}`}
 				data-testid="run-details-button"
 				onClick={() => setOpen((was) => !was)}
 			>
@@ -179,6 +183,7 @@ function RunFacts(props: {
 						channelsChanged={props.runState?.runs
 							.find((each) => each.run === run.name)
 							?.changes.map((change) => change.channel)}
+						storeAbsence={props.storeAbsence}
 						onOpenCall={(number) => {
 							setOpen(false);
 							props.onOpenCall(number);

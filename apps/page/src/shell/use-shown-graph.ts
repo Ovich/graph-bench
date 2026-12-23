@@ -12,6 +12,7 @@ import type { GraphPlace } from "../attention";
 import { useRunCalls } from "../calls";
 import { useGraphView } from "../graph";
 import { serverOfGraph } from "./graphs-once";
+import { openingToolOf } from "./opening-tool";
 import type { PageTool } from "./page-tools";
 
 export const serverOf = (
@@ -90,30 +91,38 @@ export function useShownGraph(options: {
 			? "The graph is drawn once its server is attached."
 			: view.structureProblem &&
 				`The graph's structure can't be read now: ${view.structureProblem}.`;
-	// A graph newly shown opens on State when its run's thread has more than one run, on Graph otherwise
-	// (graph-bench-state#D11), on Calls while its server draws none; the graph the page loaded on keeps the tool the hash
-	// names.
-	// A tool the human picked while the graph waited for its first run is kept.
-	const toolChosenFor = useRef(graphId);
+	// A graph newly shown opens on the tool `openingToolOf` names, once per graph, as its run is known (an app run's at
+	// once: it needs none); a tool named for it (the hash of the graph the page loaded on, Back's, the human's while the
+	// graph waited for its first run, a call opened) is kept where it shows the run.
+	const toolDecidedFor = useRef<string>(undefined);
+	const toolKeptFor = useRef(graphId);
 	const toolWhenShown = useRef(tool);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the tool as the graph was shown, once per graph.
 	useEffect(() => {
 		toolWhenShown.current = tool;
+		if (toolKeptFor.current !== graphId) toolKeptFor.current = undefined;
 	}, [graphId]);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: decided once per graph, when its run is known.
 	useEffect(() => {
-		if (!graphId || !shownRun || !isStateRead) return;
-		if (toolChosenFor.current === graphId) return;
-		toolChosenFor.current = graphId;
-		if (openedCall || tool !== toolWhenShown.current) return;
-		// app-project#1261: an app run has its calls and nothing a server feeds
-		if (isAppServer({ url: serverUrl })) return setTool("calls");
-		const onThread = view.runs.filter(
-			(run) => run.threadId === shownRun.threadId,
-		).length;
-		setTool(
-			onThread > 1 ? "state" : shownGraph?.state === "up" ? "graph" : "calls",
-		);
+		const isAppRun = isAppServer({ url: serverUrl });
+		if (!graphId || !isStateRead || (!shownRun && !isAppRun)) return;
+		if (toolDecidedFor.current === graphId) return;
+		toolDecidedFor.current = graphId;
+		const isToolKept =
+			toolKeptFor.current === graphId ||
+			Boolean(openedCall) ||
+			tool !== toolWhenShown.current;
+		toolKeptFor.current = undefined;
+		const opening = openingToolOf({
+			tool,
+			isToolKept,
+			isAppRun,
+			runsOnThread: view.runs.filter(
+				(run) => shownRun && run.threadId === shownRun.threadId,
+			).length,
+			isGraphUp: shownGraph?.state === "up",
+		});
+		if (opening !== tool) setTool(opening);
 	}, [graphId, shownRun?.name, isStateRead]);
 	const failedCalls = calls.rows.filter(isFailedModelCall);
 	const pickableRuns = place ? view.runs : [];
@@ -130,7 +139,7 @@ export function useShownGraph(options: {
 	return {
 		/** A place restored (Back, a typed address) names its tool: the graph's own default does not replace it. */
 		keepTool: (graph: string) => {
-			toolChosenFor.current = graph;
+			toolKeptFor.current = graph;
 		},
 		shownGraph,
 		notDrawn,
