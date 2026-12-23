@@ -18,7 +18,7 @@ import {
 	waveNameOf,
 	waveTallyWordsOf,
 } from "@graph-bench/contracts";
-import { Cases, experimentLabellingOf, tagValueOf } from "../cases";
+import { Cases, experimentLabellingOf } from "../cases";
 import { Compare } from "../compare";
 import { plural } from "../lib/plural";
 import type {
@@ -28,13 +28,9 @@ import type {
 	Records,
 } from "../records";
 import { heldReplays } from "./held-replays";
+import { wavesAtStart } from "./round-plan";
 import { judgingTimedOf, replaysTimedOf } from "./stage-times";
-import {
-	type WaveConversation,
-	wave0CasesOf,
-	waveReplaysOf,
-	workedConversationsOf,
-} from "./waves";
+import { type WaveConversation, wave0CasesOf, waveReplaysOf } from "./waves";
 
 /** A version's round as recorded (sequential-testing §2.9). */
 type RoundRecord = NonNullable<ExperimentSetup["rounds"]>[string];
@@ -484,39 +480,23 @@ export function roundShowLinesOf(
 
 // --- from the records ---
 
-/** The worked conversations as the waves took them at `start`, each tagged by its first case's balance-key value. */
-function conversationsIn(
-	records: Records,
-	{ setup }: ExperimentRecord,
-): WaveConversation[] {
-	const { read } = setup.file;
-	const { tuning, test = [] } = setup.cases;
-	const { balance } = read.cases;
-	const tagsOf = new Map(
-		balance && !read.workOn.step
-			? records
-					.poolOf(read.workOn.graph)
-					.map((entry) => [entry.case, tagValueOf(entry.tags, balance)])
-			: [],
-	);
-	return workedConversationsOf(
-		Cases.named(records, [...tuning, ...test]),
-		tuning,
-		({ sourceRun }) => tagsOf.get(sourceRun),
-	);
-}
-
-/** Those conversations, each with its label (`Cases`' labelling: its first case's description, else its tag and turns). */
+/** The worked conversations as the waves took them at `start` (round-plan's one tag lookup), each with its label (`Cases`' labelling: its first case's description, else its tag and turns). */
 function labelledConversationsIn(
 	records: Records,
 	experiment: ExperimentRecord,
 ): (WaveConversation & { label?: string })[] {
+	const { tuning, test = [] } = experiment.setup.cases;
 	const labelOf = new Map(
 		experimentLabellingOf(records, experiment).conversationHeads.map(
 			({ key, label }) => [key, label],
 		),
 	);
-	return conversationsIn(records, experiment).map((each) => {
+	return wavesAtStart(
+		records,
+		experiment.setup.file.read,
+		Cases.named(records, [...tuning, ...test]),
+		tuning,
+	).conversations.map((each) => {
 		const label = labelOf.get(each.key);
 		return label ? { ...each, label } : each;
 	});

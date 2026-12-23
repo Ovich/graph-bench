@@ -16,12 +16,7 @@ import { Compare } from "../compare";
 import type { CaseRecord, Records } from "../records";
 import { questionsOf } from "./final-step";
 import type { Plan } from "./plan";
-import {
-	type WaveConversation,
-	wavePlanOf,
-	waveReplaysOf,
-	workedConversationsOf,
-} from "./waves";
+import { wavePlanOf, waveReplaysOf, workedConversationsOf } from "./waves";
 
 /** The wave plan (seqtest §2.3), by the balance key's values when the pool's cases carry them, and the conversations it is of. */
 export function wavesAtStart(
@@ -60,7 +55,7 @@ export function roundPlanLines(
 	const least = leastCasesAt(tuningConfidence(split.heldBack > 0, tried + 1));
 	const [quickLook = 0, ...later] = waveReplaysOf(
 		waves.plan,
-		waves.conversations as WaveConversation[],
+		waves.conversations,
 		replays,
 	);
 	const replayDollars = split.tuning.length
