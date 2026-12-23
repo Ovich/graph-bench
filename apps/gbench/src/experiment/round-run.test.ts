@@ -165,3 +165,71 @@ test("SQ5a: refused: --quick with --full, --quick with --until replays; nothing 
 	expect(untilReplays.exit).toBe(EXIT.refused);
 	expect(shop.sent.length).toBe(before);
 });
+
+test("SQ5a: a stopped version tried again plainly sends nothing and says its stop; --until replays is refused alike; --full continues it", async () => {
+	const shop = await started();
+	const made = shop.worktree("a", WORSE);
+	await shop.judged(shop.tryIt(made));
+	const name = triedLast(shop);
+	const sent = sentOf(shop, name).length;
+	const drawn = shop.records.comparisons.of(1).length;
+	const again = await shop.tryIt(name);
+	expect(again.exit).toBe(EXIT.done);
+	expect(again.text).toContain("better out of reach after wave 1");
+	expect(again.next).not.toContain(`gbench try ${name}`);
+	const replaysOnly = await shop.tryIt(name, { until: "replays" });
+	expect(replaysOnly.exit).toBe(EXIT.done);
+	expect(replaysOnly.text).toContain("better out of reach after wave 1");
+	expect(sentOf(shop, name)).toHaveLength(sent);
+	expect(shop.records.comparisons.of(1)).toHaveLength(drawn);
+	const full = await shop.judged(shop.tryIt(name, { full: true }));
+	expect(full.exit).toBe(EXIT.done);
+	expect(sentOf(shop, name)).toHaveLength(54);
+	const round = experimentOf(shop).setup.rounds?.[name];
+	expect(round?.continuedFull).toBe(true);
+	expect(round?.stopped).toMatchObject({ afterWave: 1 });
+	expect(round?.done.map((each) => [each.wave, each.round])).toEqual([
+		[0, 1],
+		[1, 1],
+		[2, 2],
+	]);
+});
+
+test("SQ5a: the budget is asked before each wave: one it can't pay is refused, exit 2, before anything of it is sent", async () => {
+	const shop = await started();
+	const { spendingOf } = await import("../cost");
+	const { setCap } = await import("../cost/spending-cap");
+	const spent = spendingOf(shop.records)?.spent.total ?? 0;
+	// the quick look's 6 replays at $0.01, not wave 1's 24 more
+	setCap(shop.records, spent + 0.1, "go on", new Date().toISOString());
+	const answer = await shop.judged(shop.tryIt(shop.worktree("a", BETTER)));
+	const name = triedLast(shop);
+	expect(answer.exit).toBe(EXIT.refused);
+	expect(answer.next[0]).toStartWith("gbench budget ");
+	expect(sentOf(shop, name)).toHaveLength(6);
+	expect(
+		experimentOf(shop).setup.rounds?.[name]?.done.map((each) => each.wave),
+	).toEqual([0]);
+});
+
+test("SQ5a: better out of reach before wave 0: a plain try sends nothing; --quick and --full go on", async () => {
+	const shop = shopWith({ conversations: 5 });
+	await shop.judged(shop.start());
+	const made = shop.worktree("a", BETTER);
+	const before = shop.sent.length;
+	const stopped = await shop.tryIt(made);
+	expect(stopped.exit).toBe(EXIT.done);
+	expect(stopped.text).toContain(
+		"better out of reach: 5 conversations, a result needs 6",
+	);
+	expect(stopped.next).toEqual([
+		"stopped: better out of reach · commit a new idea, then gbench try",
+		"gbench show v1",
+	]);
+	expect(shop.sent).toHaveLength(before);
+	const quick = await shop.judged(shop.tryIt(made, { quick: true }));
+	expect(quick.exit).toBe(EXIT.done);
+	expect(sentOf(shop, "v1")).toHaveLength(5);
+	await shop.judged(shop.tryIt("v1", { full: true }));
+	expect(sentOf(shop, "v1")).toHaveLength(15);
+});
