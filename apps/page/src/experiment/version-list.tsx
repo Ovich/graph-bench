@@ -60,8 +60,12 @@ const isReplaying = ({ stage }: OverviewVersion) =>
 	(stage.of ?? 0) > 0 &&
 	(stage.done ?? 0) < (stage.of ?? 0);
 
-/** Where a version opens: its replays while they still come in, else at its result, else its newest comparison, else its
- * replays; nowhere with none of them. */
+/** D4-5: nothing of it judged and no judge at work on it: a comparison drawn before its last replays holds fewer than it has. */
+const isUnjudgedAtRest = ({ unjudged, progress }: OverviewVersion) =>
+	unjudged === true && progress === undefined;
+
+/** Where a version opens: its replays while they still come in, or while nothing of it is judged and no judge is at work
+ * on it (D4-5), else at its result, else its newest comparison, else its replays; nowhere with none of them. */
 export function placeOf(
 	{ n: experiment, comparisons }: OverviewExperiment,
 	version: OverviewVersion,
@@ -69,7 +73,7 @@ export function placeOf(
 	const { name, result, unjudged } = version;
 	const comparison = result ?? comparisons.find(({ b }) => b === name)?.n;
 	if (comparison !== undefined)
-		return isReplaying(version)
+		return isReplaying(version) || isUnjudgedAtRest(version)
 			? { experiment, version: name }
 			: { experiment, comparison };
 	return unjudged ? { experiment, version: name } : undefined;

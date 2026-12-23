@@ -744,3 +744,20 @@ test("D4-5: a version whose replays are still coming in opens at its replays, it
 		}),
 	).toEqual({ experiment: 1, comparison: 6 });
 });
+
+test("D4-5: a try ended with no judge at work on it, nothing of it judged: it opens at its replays, their real count, its cells not judged yet", () => {
+	// `try v1 --replays 30 --until replays` ended: a comparison drawn before it holds 3 replays a case, none answered
+	const ended = versionNamed("v2", {
+		result: 6,
+		unjudged: true,
+		stage: { at: 3, words: "judging v2 · 0 of 60 judgments", done: 0, of: 60 },
+	});
+	expect(placeOf(experiment, ended)).toEqual({ experiment: 1, version: "v2" });
+	// its judges at work on it: at its comparison, its pairs with the judges
+	expect(
+		placeOf(experiment, {
+			...ended,
+			progress: { doing: "judging", done: 0, of: 60 },
+		}),
+	).toEqual({ experiment: 1, comparison: 6 });
+});
