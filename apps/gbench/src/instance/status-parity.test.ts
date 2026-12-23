@@ -914,6 +914,56 @@ test("SH3-4 parity: a restarted bench whose server stayed up clears its graphs' 
 	parity(lines, "its server up", status.servers[server.url]?.state);
 }, 30_000);
 
+test("SH3-4 after an upgrade: a down mark left in an older build's wording, or carrying markCause server-silent in any wording, is cleared at the first look", async () => {
+	const server = serveAgent("agent");
+	stops.push(server.stop);
+	const graphIds = ["older", "earlier", "caused", "failed"];
+	const context = contextAt(
+		folderWith(
+			`{"node_version":"22","graphs":{${graphIds.map((id) => `"${id}":"./${id}.ts:graph"`).join(",")}}}`,
+		),
+	);
+	const { records } = context;
+	records.servers.upsert({ url: server.url, language: "js", state: "up" });
+	for (const graphId of graphIds)
+		records.graphs.upsert({
+			graphId,
+			url: server.url,
+			language: "js",
+			state: "up",
+		});
+	const leftBefore = [
+		// 0.2.x's words, written before V3-13 gave a cause
+		{ graphId: "older", text: `can't reach ${server.url}` },
+		// this batch's earlier words
+		{
+			graphId: "earlier",
+			text: `${server.url} not back · if it does not come back on its own, ask your agent to start it again`,
+		},
+		// a cause, in words no build of this one says
+		{
+			graphId: "caused",
+			text: `${server.url} gone quiet`,
+			markCause: "server-silent" as const,
+		},
+		{ graphId: "failed", text: "run failed/r1 failed: RuntimeError" },
+	];
+	for (const row of leftBefore)
+		records.activity.add({ kind: "event", act: false, mark: "down", ...row });
+	await Discovery.open(records, context).viewNow();
+	const markOf = (graphId: string) =>
+		records.activity
+			.tail(50)
+			.filter((row) => row.graphId === graphId && row.mark !== undefined)
+			.at(-1)?.mark;
+	expect(graphIds.map((id) => [id, markOf(id)])).toEqual([
+		["older", null],
+		["earlier", null],
+		["caused", null],
+		["failed", "down"],
+	]);
+}, 30_000);
+
 test("SH3-13 parity: a hooked server with no capture file yet, its capture line one in bare gbench, doctor and the page's header (/api/state)", async () => {
 	const saved = process.env.GBENCH_HOME;
 	process.env.GBENCH_HOME = mkdtempSync(join(tmpdir(), "gbench-parity-home-"));

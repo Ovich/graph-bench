@@ -90,12 +90,12 @@ export interface DiscoveryRecords {
 			/** Why its down mark: its server's silence (V3-13); absent, a failed run. */
 			markCause?: MarkCause;
 		}): number;
-		/** The seqs of the rows marking a graph since its last clear; the records' (SH3-4), none in a stand-in. */
-		markSeqsOf?(graphId: string): number[];
-		since?(
-			seq: number,
-			limit: number,
-		): { text: string; mark?: GraphMark | null }[];
+		/** The newest row that sets a graph's mark (null: cleared), its cause and words; none when no row ever did (SH3-4). */
+		lastMarkOf(
+			graphId: string,
+		):
+			| { mark: GraphMark | null; markCause?: MarkCause; text: string }
+			| undefined;
 	};
 }
 
@@ -817,24 +817,17 @@ export class AttachedServers {
 	 */
 	private clearSilenceLeftBefore(url: string) {
 		if (this.answeredOnce.has(url)) return;
-		const silences = new Set(
-			(["cant-reach", "unhealthy", "needs-credentials"] as const).map((kind) =>
-				changeText(
-					url,
-					{ kind: "up" } as Reachability,
-					{
-						kind,
-					} as Reachability,
-				),
-			),
-		);
+		const silences = silenceTextsOf(url);
 		for (const graph of this.graphRows())
 			if (graph.url === url && graph.state !== "gone") {
-				const { activity } = this.records;
-				const last = activity.markSeqsOf?.(graph.graphId).at(-1);
-				const row =
-					last === undefined ? undefined : activity.since?.(last - 1, 1)[0];
-				if (row?.mark !== "down" || !silences.has(row.text)) continue;
+				const last = this.records.activity.lastMarkOf(graph.graphId);
+				if (last?.mark !== "down") continue;
+				// V3-13's cause says it; a row from a build before it, only by its words
+				const silent =
+					last.markCause === undefined
+						? silences.has(last.text)
+						: last.markCause === SERVER_SILENCE.markCause;
+				if (!silent) continue;
 				this.records.activity.add({
 					kind: "event",
 					act: false,
@@ -987,6 +980,20 @@ export class AttachedServers {
 
 /** A reachability change's down mark is its server's silence, never a failed run (V3-13). */
 const SERVER_SILENCE: { markCause: MarkCause } = { markCause: "server-silent" };
+
+/** The words a down mark of a server's silence was recorded with, this build's and older builds' (rows before V3-13 carry no cause). */
+function silenceTextsOf(url: string): Set<string> {
+	const thisBuilds = (
+		["cant-reach", "unhealthy", "needs-credentials"] as const
+	).map((kind) =>
+		changeText(url, { kind: "up" } as Reachability, { kind } as Reachability),
+	);
+	const olderBuilds = [
+		`can't reach ${url}`,
+		`${url} not back · if it does not come back on its own, ask your agent to start it again`,
+	];
+	return new Set([...thisBuilds, ...olderBuilds]);
+}
 
 /** The mark a server that stops answering sets on its graphs (D12, D28): down, none while reloading. */
 function markOf(next: Reachability): GraphMark | undefined {
