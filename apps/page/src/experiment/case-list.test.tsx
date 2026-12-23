@@ -1,12 +1,15 @@
 // The cases list (node-replay T13): cases ordered by their paired difference, lowest first, and turned, as recorded while
 // answers come in; each a grid of its own, its unstable mark; what can be shown of them, each with its count.
 import { expect, test } from "bun:test";
-import type { CaseSummary, PairRow } from "@graph-bench/contracts";
+import {
+	type CaseSummary,
+	deltaWords,
+	type PairRow,
+} from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
 	casesInOrder,
 	choicesOf,
-	deltaWords,
 	firstOrderOf,
 	pairsKept,
 } from "./case-filters";
