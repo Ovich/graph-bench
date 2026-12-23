@@ -45,18 +45,6 @@ export const refusal = (status: number, retryAfter?: number) =>
 				retryAfter === undefined ? {} : { "retry-after": String(retryAfter) },
 		},
 	);
-/** An answer that begins, then the connection is dropped. */
-export const halfAnswered = () =>
-	new Response(
-		new ReadableStream({
-			start(controller) {
-				controller.enqueue(
-					new TextEncoder().encode(sse(EVENTS("half").slice(0, 3))),
-				);
-				setTimeout(() => controller.error(new Error("dropped")), 20);
-			},
-		}),
-	);
 
 type Reply = (
 	lab: string,
