@@ -118,13 +118,27 @@
 }
 .stage-steps i {
 	display: block;
+	width: 100%;
 	height: 3px;
+}
+/* the bar's row, one height whether it holds a bar or a round's waves: the track never grows (sequential-testing §4.1) */
+.stage-bar {
+	display: flex;
+	align-items: center;
+	height: 18px;
 }
 .stage-steps :is(.done, .now, .halt) b {
 	color: var(--ink);
 }
 .stage-steps .done .count {
 	color: var(--ok);
+}
+/* a round's replays or judging part way, or stopped: said by the segments, the count plain */
+.stage-steps :is(.idle, .stop) b {
+	color: var(--ink);
+}
+.stage-steps :is(.idle, .stop) .count {
+	color: var(--mute);
 }
 .stage-steps .now {
 	background: var(--sel);
@@ -165,7 +179,8 @@
 		display: inline;
 	}
 }
-/* StageTip (T149, T150): a stage's times whole, on hover, Tab and a tap; the time left's how it is computed */
+/* StageTip (T149, T150): a stage's times whole, on hover, Tab and a tap; the time left's how it is computed; what stopped
+ * it, or is late on it */
 .stage-tip {
 	position: absolute;
 	z-index: 5;
@@ -215,31 +230,13 @@
 	border-top: 1px solid var(--line);
 	color: var(--mute);
 }
-:is(.stage-steps > div:focus-visible, .stage-steps > div.open, .time-left)
-	> .stage-tip {
+:is(.stage-steps > div:focus-visible, .stage-steps > div.open) > .stage-tip {
 	display: block;
 }
 @media (hover: hover) {
 	.stage-steps > div:hover > .stage-tip {
 		display: block;
 	}
-}
-/* TimeLeft (T150): the line's time left, pointed at for how it is computed */
-.time-left {
-	position: relative;
-	display: inline-block;
-	padding: 0;
-	border: 0;
-	background: none;
-	color: inherit;
-	font: inherit;
-	border-radius: 3px;
-	text-decoration: underline dotted var(--faint);
-	text-underline-offset: 3px;
-	cursor: help;
-}
-.time-left .stage-tip {
-	top: calc(1.5em + 4px);
 }
 /* the phone: the five stacked, one a row, the name left, count and time right, the bar under it; nothing cut */
 @media (max-width: 640px) {
@@ -264,7 +261,7 @@
 		max-height: none;
 		text-align: right;
 	}
-	.stage-steps i {
+	.stage-steps .stage-bar {
 		grid-column: 1 / -1;
 	}
 	.stage-steps > div .stage-tip,
@@ -274,15 +271,7 @@
 		max-width: calc(100% - 20px);
 	}
 }
-/* StageLine: three lines kept, so a halt arriving moves nothing under it */
-.stage-line {
-	position: relative;
-	min-height: 4.5em;
-	margin: 0 0 12px;
-	color: var(--mute);
-	font-size: var(--t2);
-	line-height: 1.5;
-}
+/* HaltWords: what stopped it, in a stage's tip, the verdict chip's and a pair's halt */
 .stage-cause {
 	color: var(--err);
 }
@@ -328,33 +317,79 @@
 	font-size: var(--t2);
 	line-height: 1.5;
 }
-/* VersionFold: the version's panel folded beside a case, its name and the button that opens it again */
-.xp-fold-strip {
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
-	align-items: center;
-	min-width: 0;
-	padding: 12px 0;
-	background: var(--bg);
+/* a round's waves in a box's tip */
+.stage-tip .stage-tip-waves {
+	margin-top: 5px;
 }
-.xp-fold-strip button,
-.xp-fold-button {
-	min-width: 28px;
-	min-height: 28px;
+/* WaveSegments: a wave a segment, the quick look narrower; done, under way by its share, to come, not needed */
+.wave-segments {
+	display: grid;
+	grid-template-columns: minmax(0, 0.6fr) repeat(
+			var(--waves, 3),
+			minmax(0, 1fr)
+		);
+	gap: 3px;
+	width: 100%;
+	height: 18px;
 }
-.xp-fold-strip button {
-	border: 0;
-	border-radius: var(--r);
-	background: none;
-	color: var(--acc);
+.wave-segment {
+	position: relative;
+	height: 18px;
+	border-radius: 3px;
 	cursor: pointer;
 }
-.xp-fold-strip code {
-	font-weight: 600;
-	writing-mode: vertical-rl;
-	transform: rotate(180deg);
+.wave-segment::before {
+	position: absolute;
+	top: 7px;
+	right: 0;
+	left: 0;
+	height: 4px;
+	border-radius: 2px;
+	box-shadow: inset 0 0 0 1px var(--faint);
+	content: "";
 }
-.xp-fold-button {
-	white-space: nowrap;
+.wave-segment:hover::before {
+	top: 6px;
+	height: 6px;
+}
+.wave-segment.done::before {
+	background: var(--ok);
+	box-shadow: none;
+}
+.wave-segment.now::before {
+	box-shadow: inset 0 0 0 1px var(--acc);
+	background: linear-gradient(var(--acc), var(--acc)) no-repeat;
+	background-size: var(--share, 0%) 100%;
+}
+.wave-segment.not-needed::before {
+	background: var(--plain);
+}
+/* the wave that decided a stop, ringed; kept after --full */
+.wave-segment.decides::after {
+	position: absolute;
+	inset: 3px -1px;
+	border-radius: 4px;
+	box-shadow: 0 0 0 1.5px var(--ink);
+	content: "";
+}
+.wave-segment:focus-visible {
+	outline-offset: 0;
+}
+/* pointing at a segment: its own tip, not its box's */
+.stage-steps > div:has(.wave-segments:hover) > .stage-tip {
+	display: none;
+}
+/* a band a segment led to, ringed a moment (SQ11's bands carry waveBandIdOf's id) */
+[data-ringed] {
+	box-shadow: inset 0 0 0 2px var(--acc);
+}
+@media (max-width: 640px) {
+	.stage-bar,
+	.wave-segments,
+	.wave-segment {
+		height: 24px;
+	}
+	.wave-segment::before {
+		top: 10px;
+	}
 }

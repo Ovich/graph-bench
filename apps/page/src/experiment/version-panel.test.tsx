@@ -30,7 +30,13 @@ import {
 } from "./experiment.fixture";
 import { IntervalTip, readingOf } from "./interval-graph";
 import { groupsOf } from "./questions";
-import { figureOf, intervalWordsOf, resultOf, toldOf } from "./verdict-figures";
+import {
+	figureOf,
+	intervalWordsOf,
+	resultOf,
+	sinceOf,
+	toldOf,
+} from "./verdict-figures";
 import { VersionList, VersionsPanel, versionsListed } from "./version-list";
 import { VersionMenu } from "./version-menu";
 import { sidesOf, VersionPanel } from "./version-panel";
@@ -359,12 +365,12 @@ test("judges still at work, replays that failed and a check that broke are said 
 			},
 		),
 	);
-	// T50: the five stages named at its head, the one under way with its count, and its words under them
+	// T50: the five stages named at its head, the one under way with its count (SQ8: no line of words under them)
 	expect(said).toContain("judging 3 of 8 judgments");
 	// W-15: a round still judging says when it started, never judged yet
 	expect(said).toContain("started 18 Dec, 11:00");
 	expect(said).not.toContain("judged 18 Dec");
-	expect(said).toContain("judging v3 · 3 of 8 judgments");
+	expect(said).not.toContain("judging v3 · 3 of 8 judgments");
 	expect(said).toContain("2 of 30 failed");
 	expect(said).toContain("original: 1 of 30 failed");
 	expect(said).toContain("a check did not run");
@@ -393,8 +399,9 @@ test("W-16: the head is its title, its links, the stage as it stands, then the t
 	expect(textOf(judged)).not.toContain("must not get worse:");
 	// the stage track stays once done: the same rows in the same places in every state
 	expect(judged).toContain('data-component="StageSteps"');
-	expect(judged).toContain('data-component="StageLine"');
-	expect(judged.indexOf("StageLine")).toBeLessThan(
+	// SQ8: no line under the steps, the table straight after them
+	expect(judged).not.toContain("StageLine");
+	expect(judged.indexOf("StageSteps")).toBeLessThan(
 		judged.indexOf("CriterionGrid"),
 	);
 });
@@ -702,4 +709,35 @@ test("V5-4: a question on too few cases reads the CLI's `can't tell · too few c
 	expect(textOf(gridOf([few]))).toContain("can&#x27;t tell · too few cases");
 	const coming = { ...few, answered: { count: 1, of: 8 } };
 	expect(textOf(gridOf([coming]))).not.toContain("too few cases");
+});
+
+test("SQ8 (sequential-testing #D22): the verdict chip, then the round's time, at the links line's right end; the title line unchanged", () => {
+	const round = {
+		waves: [],
+		replays: { done: 63, of: 63 },
+		judgments: { done: 504, of: 504 },
+		startedAt: "2026-12-18T10:00:00.000Z",
+		endedAt: "2026-12-18T10:51:00.000Z",
+		outcome: { kind: "verdict" as const, word: "better", final: true },
+		next: { kind: "finish" as const, line: "gbench finish v3" },
+	};
+	const html = panelOf(
+		{},
+		{
+			versions: experiment.versions.map((each) =>
+				each.name === "v3" ? { ...each, round } : each,
+			),
+		},
+	);
+	const head = html.slice(0, html.indexOf("</header>"));
+	expect(head).not.toContain("VerdictChip");
+	const end = html.slice(html.indexOf('<span class="xp-links-end"'));
+	expect(end.indexOf('data-component="VerdictChip"')).toBeLessThan(
+		end.indexOf("xp-round-time"),
+	);
+	expect(textOf(end)).toStartWith(
+		`▲ better judged ${sinceOf(round.endedAt, Date.now())} · 51 min`,
+	);
+	// no fold toggle beside a case (1370 Change 1)
+	expect(html).not.toContain("xp-fold-button");
 });

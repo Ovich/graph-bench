@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import type { ExperimentStage } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
-import { HaltWords, StageLine, StageSteps, StageTrack } from "./stage";
+import { HaltWords, StageSteps, StageTrack } from "./stage";
 
 const judged: ExperimentStage = {
 	kind: "judging",
@@ -49,8 +49,13 @@ test("V2-29: judge files waiting are said on the track, the brief's words, never
 	const track = renderToStaticMarkup(<StageTrack stage={waiting} />);
 	expect(track).toContain("3 judge files waiting: gbench judge");
 	expect(track).not.toContain("last progress");
-	const line = renderToStaticMarkup(<StageLine stage={waiting} />);
-	expect(line).toContain("3 judge files waiting: gbench judge");
+	// at a version's head, in the tip of the box under way (sequential-testing §4.1: no line under the steps)
+	const steps = renderToStaticMarkup(
+		<StageSteps stage={waiting} version="v1" />,
+	);
+	expect(steps).toMatch(
+		/<div class="now"[^>]*>.*data-component="StageTip".*3 judge files waiting: gbench judge/,
+	);
 });
 
 test("T144: judging under way holds room for its rate and time left from its first answer, so nothing moves when they come", () => {
@@ -119,4 +124,22 @@ test("D2-2: a line stopped with its judge files waiting says them as its next, i
 	expect(said).toBe(
 		"12 files to judge and no judging agent asked for them in 60 s Next: 12 judge files waiting: gbench judge",
 	);
+});
+
+test("SQ8: a halted line's cause and who acts next stand in the tip of the box it stopped at, never in a line under the steps", () => {
+	const halted = renderToStaticMarkup(
+		<StageSteps
+			stage={{
+				...judged,
+				done: 10,
+				words: "v1 judging",
+				halt: { cause: "no key: set one", who: "person" },
+			}}
+			version="v1"
+		/>,
+	);
+	expect(halted).toMatch(
+		/<div class="halt"[^>]*><b>judging<\/b>.*data-component="StageTip".*data-component="HaltWords".*no key: set one.*your agent waits for your yes\./,
+	);
+	expect(halted).not.toContain("StageLine");
 });

@@ -1,21 +1,23 @@
 // Where an experiment or a version stands (prototype live-story, T50): one track of five stages, the one under way filled
-// by its share, then its words; at a version's head the five named, and under them two lines kept for what is under way or
-// what stopped it, its cause and who acts. The words are the instance's, the same the CLI prints.
+// by its share, then its words; at a version's head the five named, what stopped one, its cause and who acts, or what is
+// late on it, in its tip (sequential-testing §4.1: no line under them). The words are the instance's, the same the CLI prints.
 import {
+	confirmationsLeftWordsOf,
 	type ExperimentStage,
+	fullPastOutOfReachWordsOf,
+	outOfReachTipOf,
+	type RoundView,
 	STAGE_ORDER,
 	type StageKind,
 	stageNameOf,
 } from "@graph-bench/contracts";
 import { useId, useRef } from "react";
+import { countOf } from "../lib/amount-words";
 import { useNow } from "../lib/clock";
-import {
-	StageTime,
-	StageTipWords,
-	totalWords,
-	useTappedTip,
-	WordsWithTimeLeft,
-} from "./stage-time";
+import { localTimeOf } from "../lib/local-time";
+import { CommandCopy } from "../lib/noise-tip";
+import { StageTime, StageTipWords, useTappedTip } from "./stage-time";
+import { spanWordsOf, WaveSegments } from "./wave-segments";
 import "./stage.css";
 
 /** The track's boxes: every stage but the end. */
@@ -118,14 +120,210 @@ export function StageTrack({
 	);
 }
 
-/** The five stages named, at a version's head, each with how far it is. */
-export function StageSteps(props: { stage: ExperimentStage; version: string }) {
-	const { stage } = props;
+/** A box's words where a round in waves says them (sequential-testing §4.0): the count, its second line, its place. */
+interface RoundBox {
+	count?: string | undefined;
+	/** In place of the stage's own time: the original's `from 12:33`, the held-back check's `confirmations left: 2`. */
+	line?: { long: string; short: string };
+	place?: string;
+}
+
+/** The replays and judging boxes count what the round made; a stopped round's say so by their segments, never by words. */
+function roundBoxOf(
+	kind: StageKind,
+	stage: ExperimentStage,
+	round: RoundView,
+	confirmationsLeft: number | undefined,
+): RoundBox | undefined {
+	const place = placeOf(stage, kind);
+	const isHere = place === "now" || place === "halt";
+	const boxPlace = (done: number, of: number) =>
+		isHere
+			? place
+			: of > 0 && done >= of
+				? "done"
+				: round.stopped
+					? "stop"
+					: done > 0
+						? "idle"
+						: "";
+	const original = stage.times?.find((each) => each.kind === kind)?.startedAt;
+	switch (kind) {
+		case "original-replays":
+			return {
+				count: "reused",
+				...(original
+					? {
+							line: {
+								long: `from ${localTimeOf(original, "minutes")}`,
+								short: `from ${localTimeOf(original, "minutes")}`,
+							},
+						}
+					: {}),
+				place: "done",
+			};
+		case "version-replays": {
+			const { done, of } = round.replays;
+			return {
+				count: round.quick
+					? `quick look · ${countOf(done, "replay")}`
+					: done >= of
+						? countOf(of, "replay")
+						: `${done} of ${countOf(of, "replay")}`,
+				place: boxPlace(done, of),
+			};
+		}
+		case "judging": {
+			const { done, of } = round.judgments;
+			const isJudging = round.waves.some(({ state }) => state === "judging");
+			const quickTally = round.quick
+				? round.waves[0]?.tally?.words.replace(" · not a verdict yet", "")
+				: undefined;
+			return {
+				count: isJudging
+					? `${done} of ${countOf(of, "judgment")}`
+					: done === 0
+						? undefined
+						: [
+								countOf(done, "judgment"),
+								...(quickTally ? [quickTally] : []),
+								...(round.full ? ["--full"] : []),
+							].join(" · "),
+				// judged whole only once the round is complete: a stopped one's judging stopped too
+				place: isHere
+					? place
+					: round.outcome.final && !round.stopped
+						? "done"
+						: round.stopped
+							? "stop"
+							: done > 0
+								? "idle"
+								: "",
+			};
+		}
+		case "held-back-check":
+			// once run, it says so as every stage does; before, it waits for finish once better, else nothing yet
+			if (stage.times?.some((each) => each.kind === kind)) return undefined;
+			return round.next?.kind === "finish"
+				? {
+						count: "waits for finish",
+						place: "idle",
+						line: {
+							long: confirmationsLeftWordsOf(confirmationsLeft),
+							short:
+								confirmationsLeft === undefined
+									? "none held back"
+									: `left: ${confirmationsLeft}`,
+						},
+					}
+				: { place: "" };
+		default:
+			return undefined;
+	}
+}
+
+/** What a box's tip adds of the round: each wave's part, and why it stopped, how --quick or --full left it. */
+function RoundTipWords(props: {
+	kind: StageKind;
+	round: RoundView;
+	version: string;
+	confirmationsLeft: number | undefined;
+}) {
+	const { kind, round, version } = props;
+	if (kind === "original-replays")
+		return (
+			<p className="stage-tip-why">
+				The original is replayed once per experiment, at start; every version is
+				compared with those replays, and the noise band comes from them.
+			</p>
+		);
+	if (kind === "held-back-check")
+		return round.next?.kind === "finish" ? (
+			<p className="stage-tip-why">
+				better · confirm with <CommandCopy line={round.next.line} /> ·{" "}
+				{confirmationsLeftWordsOf(props.confirmationsLeft)}. try never reads the
+				held-back conversations.
+			</p>
+		) : (
+			<p className="stage-tip-why">
+				Only gbench finish reads them, once a version reads better; try never
+				does.
+			</p>
+		);
+	if (kind !== "version-replays" && kind !== "judging") return null;
+	const rows = round.waves.map((wave): [string, string] => {
+		const name = wave.wave === 0 ? "quick look" : `wave ${wave.wave}`;
+		if (wave.state === "not replayed")
+			return [name, round.quick ? "not replayed (--quick)" : "not needed"];
+		if (kind === "version-replays") {
+			const { startedAt, endedAt } = wave.replayed ?? {};
+			if (wave.state === "waiting" || !startedAt) return [name, "waits"];
+			return [
+				name,
+				`${countOf(wave.replays.of, "replay")} · ${endedAt ? spanWordsOf(startedAt, endedAt) : `since ${localTimeOf(startedAt, "minutes")}`}`,
+			];
+		}
+		const { startedAt, endedAt } = wave.judged ?? {};
+		if (wave.state === "judging")
+			return [
+				name,
+				`${wave.judgments.done} of ${countOf(wave.judgments.of, "judgment")}${startedAt ? ` · since ${localTimeOf(startedAt, "minutes")}` : ""}`,
+			];
+		if (wave.state !== "judged" || !startedAt) return [name, "waits"];
+		return [
+			name,
+			`${countOf(wave.judgments.of, "judgment")}${endedAt ? ` · ${spanWordsOf(startedAt, endedAt)}` : ""}`,
+		];
+	});
+	const { stopped } = round;
+	const why =
+		kind !== "judging"
+			? undefined
+			: round.quick
+				? `--quick: the round stopped after the quick look (wave 0). gbench try ${version} continues with the waves left, reusing it.`
+				: stopped?.why === "futility"
+					? outOfReachTipOf({
+							version,
+							afterWave: stopped.afterWave,
+							left: stopped.notReplayed.conversations,
+						}).stageTip
+					: round.full && round.outOfReachAfter !== undefined
+						? fullPastOutOfReachWordsOf(round.outOfReachAfter)
+						: undefined;
+	return (
+		<>
+			<dl className="stage-tip-waves">
+				{rows.map(([what, said]) => (
+					<div key={what}>
+						<dt>{what}</dt>
+						<dd>{said}</dd>
+					</div>
+				))}
+			</dl>
+			{why && <p className="stage-tip-why">{why}</p>}
+		</>
+	);
+}
+
+/** The five stages named, at a version's head, each with how far it is; the one stopped or late says why in its tip. A
+ * round in waves (sequential-testing §4.1 item 2) counts its replays and judgments, its waves cut into the two bars; never
+ * folded, the same height in every state. */
+export function StageSteps(props: {
+	stage: ExperimentStage;
+	version: string;
+	round?: RoundView | undefined;
+	confirmationsLeft?: number | undefined;
+}) {
+	const { stage, round } = props;
 	// T149: each box its time, ticking a minute at a time while one runs; its tip on hover, Tab or a tap
 	const now = useNow(60_000);
+	const late = lateWords(stage, useNow(5_000));
 	const tips = useId();
 	const steps = useRef<HTMLDivElement>(null);
 	const isOpen = useTappedTip(steps);
+	const originalAt = stage.times?.find(
+		(each) => each.kind === "original-replays",
+	)?.startedAt;
 	return (
 		<div
 			ref={steps}
@@ -135,16 +333,25 @@ export function StageSteps(props: { stage: ExperimentStage; version: string }) {
 		>
 			{TRACK.map((kind) => {
 				const name = stageNameOf(kind, props.version);
-				const place = placeOf(stage, kind);
+				const boxed =
+					round && roundBoxOf(kind, stage, round, props.confirmationsLeft);
+				const place = boxed?.place ?? placeOf(stage, kind);
 				const at = placeOnTrack(kind);
-				const count =
-					place === "done"
+				const count = boxed
+					? boxed.count
+					: place === "done"
 						? "done"
 						: place
 							? `${stage.done ?? 0} of ${stage.of ?? 0} ${stage.unit ?? ""}`
 							: undefined;
 				const times = stage.times?.find((each) => each.kind === kind);
 				const tip = `${tips}-${at}`;
+				const bar =
+					round && (kind === "version-replays" || kind === "judging")
+						? kind === "judging"
+							? "judging"
+							: "replays"
+						: undefined;
 				return (
 					<div
 						key={name}
@@ -157,9 +364,28 @@ export function StageSteps(props: { stage: ExperimentStage; version: string }) {
 						<b>{name}</b>
 						<span className="count">
 							{count ?? "—"}
-							{times && <StageTime times={times} now={now} />}
+							{boxed?.line ? (
+								<span className="stage-time">
+									<span className="long">{boxed.line.long}</span>
+									<span className="short">{boxed.line.short}</span>
+								</span>
+							) : (
+								times && <StageTime times={times} now={now} />
+							)}
 						</span>
-						<i />
+						<span className="stage-bar">
+							{round && bar ? (
+								<WaveSegments
+									round={round}
+									bar={bar}
+									version={props.version}
+									originalAt={originalAt}
+									now={now}
+								/>
+							) : (
+								<i />
+							)}
+						</span>
 						<span
 							className="stage-tip"
 							role="tooltip"
@@ -180,6 +406,22 @@ export function StageSteps(props: { stage: ExperimentStage; version: string }) {
 										: undefined
 								}
 							/>
+							{round && (
+								<RoundTipWords
+									kind={kind}
+									round={round}
+									version={props.version}
+									confirmationsLeft={props.confirmationsLeft}
+								/>
+							)}
+							{place === "halt" && stage.halt && (
+								<p className="stage-tip-why">
+									<HaltWords halt={stage.halt} waiting={stage.waiting} />
+								</p>
+							)}
+							{place === "now" && late && (
+								<p className="stage-tip-why">{late}</p>
+							)}
 						</span>
 					</div>
 				);
@@ -194,8 +436,8 @@ const WHO = {
 	person: "your agent waits for your yes.",
 } as const;
 
-/** What stopped it, its cause whole and who acts next; at a version's head and a pair's. Its judge files waiting, the next
- * is theirs, in the words the experiment's line and the CLI give (D2-2). */
+/** What stopped it, its cause whole and who acts next; in a stage's tip, the verdict chip's and at a pair's halt. Its judge
+ * files waiting, the next is theirs, in the words the experiment's line and the CLI give (D2-2). */
 export const HaltWords = ({
 	halt,
 	waiting,
@@ -208,25 +450,3 @@ export const HaltWords = ({
 		<b className="stage-who">Next:</b> {waiting ?? WHO[halt.who]}
 	</span>
 );
-
-/** Three lines kept under the steps, always: what is under way, or what stopped it; nothing moves when it comes. */
-export function StageLine({ stage }: { stage: ExperimentStage }) {
-	const late = lateWords(stage, useNow(5_000));
-	return (
-		<p className="stage-line" data-component="StageLine">
-			{stage.halt ? (
-				<HaltWords halt={stage.halt} waiting={stage.waiting} />
-			) : (
-				<>
-					{/* T150: the time left a word to point at, its tip how it is computed */}
-					<WordsWithTimeLeft stage={stage} />
-					{late && <span className="xp-faint"> · {late}</span>}
-					{/* T149: the finished track's total */}
-					{totalWords(stage) && (
-						<span className="xp-faint">{totalWords(stage)}</span>
-					)}
-				</>
-			)}
-		</p>
-	);
-}

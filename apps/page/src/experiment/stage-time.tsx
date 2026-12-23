@@ -1,5 +1,5 @@
 // A stage's times on the page (T149, T150; prototype stage-timers): the second quiet line in each box, the tip with its
-// times whole, the time left said with how it is computed, the finished track's total. All from the instance's `times`:
+// times whole, the time left said with how it is computed. All from the instance's `times`:
 // the page computes no rate, so it and the CLI say the same.
 import {
 	durationWords,
@@ -7,7 +7,7 @@ import {
 	type StageKind,
 	type StageTimes,
 } from "@graph-bench/contracts";
-import { type RefObject, useEffect, useId, useState } from "react";
+import { type RefObject, useEffect, useState } from "react";
 import { localTimeOf } from "../lib/local-time";
 
 const MINUTE = 60_000;
@@ -165,7 +165,11 @@ export function useTappedTip(steps: RefObject<HTMLElement | null>) {
 				box && steps.current?.contains(box)
 					? (box.getAttribute("data-tapped-tip") ?? undefined)
 					: undefined;
-			if (at !== undefined && (event.target as Element).closest(".stage-tip"))
+			// in its tip, or on a wave's segment, which has its own
+			if (
+				at !== undefined &&
+				(event.target as Element).closest(".stage-tip, .wave-segments")
+			)
 				return;
 			setOpen((was) => (at === undefined || was === at ? undefined : at));
 		};
@@ -180,53 +184,4 @@ export function useTappedTip(steps: RefObject<HTMLElement | null>) {
 		};
 	}, [steps]);
 	return (at: number) => open === String(at);
-}
-
-/** The line's words with their time left a word to point at: its tip the same sentence as the box's. */
-export function WordsWithTimeLeft({ stage }: { stage: ExperimentStage }) {
-	const id = useId();
-	const [isOpen, setOpen] = useState(false);
-	const left = stage.times?.at(-1)?.left;
-	const at = left ? stage.words.lastIndexOf(left.words) : -1;
-	if (!left || at < 0) return <>{stage.words}</>;
-	return (
-		<>
-			{stage.words.slice(0, at)}
-			<button
-				type="button"
-				className="time-left"
-				aria-describedby={isOpen ? id : undefined}
-				data-component="TimeLeft"
-				onClick={() => setOpen((was) => !was)}
-				onMouseEnter={() => setOpen(true)}
-				onMouseLeave={() => setOpen(false)}
-				onFocus={() => setOpen(true)}
-				onBlur={() => setOpen(false)}
-				onKeyDown={(event) => {
-					if (event.key === "Escape") setOpen(false);
-				}}
-			>
-				{left.words}
-				{/* drawn only while open: the line's words stay the stage's words */}
-				{isOpen && (
-					<span className="stage-tip" role="tooltip" id={id}>
-						{timeLeftSentence(left)}
-					</span>
-				)}
-			</button>
-			{stage.words.slice(at + left.words.length)}
-		</>
-	);
-}
-
-/** ` · 1 h 8 min in all, since 23:12`: the finished track's total, once every stage timed is done. */
-export function totalWords(stage: ExperimentStage): string {
-	const times = stage.times ?? [];
-	const first = times[0]?.startedAt;
-	const last = times.at(-1)?.endedAt;
-	const isAllDone =
-		times.length > 0 && times.every(({ endedAt }) => endedAt) && !stage.halt;
-	return isAllDone && first && last
-		? ` · ${durationWords(Date.parse(last) - Date.parse(first))} in all, since ${hhmm(first)}`
-		: "";
 }

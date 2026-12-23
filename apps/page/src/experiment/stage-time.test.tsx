@@ -1,10 +1,10 @@
 // T149, T150 on the page (stage-timers prototype): each stage box's second quiet line, its tip, the time left said with
-// how it is computed, the finished track's total; all from the instance's `times`, the page computes no rate.
+// how it is computed; all from the instance's `times`, the page computes no rate.
 import { expect, test } from "bun:test";
 import type { ExperimentStage, StageTimes } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { localTimeOf } from "../lib/local-time";
-import { StageLine, StageSteps, StageTrack } from "./stage";
+import { StageSteps, StageTrack } from "./stage";
 
 const MINUTE = 60_000;
 const now = Date.now();
@@ -78,15 +78,6 @@ test("T149, T150: each box has its tip: a done one its start, end and how long; 
 	);
 });
 
-test("T150: the line's time left is a word to point at: its tip says how it is computed, the same sentence as the box's", () => {
-	const html = renderToStaticMarkup(<StageLine stage={running} />);
-	expect(html).toContain('data-component="TimeLeft"');
-	expect(html).toContain(`>${LEFT.words}</button>`);
-	expect(html).toContain("replaying v3 · 38 of 57 replays, ");
-	// its tip is drawn only once pointed at, reached or tapped: the line's own words stay the stage's words
-	expect(html).not.toContain(LEFT.how);
-});
-
 test("T150: the experiment's brief track above its versions says the count without the time left: the version's line says it", () => {
 	const brief = renderToStaticMarkup(<StageTrack stage={running} isBrief />);
 	expect(brief).toContain(">replaying v3 · 38 of 57 replays<");
@@ -95,7 +86,7 @@ test("T150: the experiment's brief track above its versions says the count witho
 	);
 });
 
-test("T149: the finished track stays, every box done with its time, and the line says its total", () => {
+test("T149: the finished track stays, every box done with its time", () => {
 	const all: StageTimes[] = [
 		{ ...(times[0] as StageTimes) },
 		{
@@ -121,9 +112,6 @@ test("T149: the finished track stays, every box done with its time, and the line
 		<StageSteps stage={finished} version="v3" />,
 	);
 	expect(html.match(/data-component="StageTime"/g)).toHaveLength(2);
-	expect(renderToStaticMarkup(<StageLine stage={finished} />)).toContain(
-		`27 min in all, since ${hhmm(all[0]?.startedAt as string)}`,
-	);
 });
 
 test("T149: a stage its records never timed says no time, never a guess", () => {

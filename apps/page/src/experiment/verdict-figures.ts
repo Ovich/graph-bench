@@ -40,6 +40,21 @@ export function resultOf(
 	return RESULTS[standingWordOf(verdict)];
 }
 
+/** A round's outcome word as the verdict chip shows it (sequential-testing §4.0): a verdict with its mark and tone; `·
+ * judging` while it runs; `~ better out of reach`, `~ stopped: <guard> breached` in the plain tone, never worse's; the quick
+ * look's words alone, no mark. */
+export function outcomeResultOf(word: string): {
+	word: string;
+	mark?: string;
+	tone: ResultTone;
+} {
+	if (word in RESULTS) return RESULTS[word as StandingWord];
+	if (word === "judging" || word === "not a verdict")
+		return { word, mark: "·", tone: "plain" };
+	if (word.startsWith("quick look")) return { word, tone: "plain" };
+	return { word, mark: "~", tone: "plain" };
+}
+
 /** A question with no result yet, in the CLI's words: `to judge` while no judgment reached it (V6-1), show's `can't tell`
  * and why on too few cases, `can't tell · too few cases` (V5-4); none for a result, or a guard already worse. */
 export function noResultWordsOf(

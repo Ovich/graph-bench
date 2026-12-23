@@ -5,10 +5,13 @@ import {
 	type ComparisonDetail,
 	type OverviewComparison,
 	type OverviewExperiment,
+	type RoundView,
+	roundTimeWordsOf,
 	type VersionDiff,
 } from "@graph-bench/contracts";
 import { useMemo, useRef, useState } from "react";
 import { countOf } from "../lib/amount-words";
+import { useNow } from "../lib/clock";
 import { useVersionedRead } from "../lib/versioned-read";
 import { calibrationAddressOf } from "./calibration-address";
 import { unansweredOf } from "./case-grid";
@@ -19,7 +22,8 @@ import { CriterionGrid } from "./criterion-grid";
 import type { ExperimentPlace } from "./experiment-places";
 import { questionsOf } from "./questions";
 import { comparisonDetailsOf } from "./result-details";
-import { StageLine, StageSteps } from "./stage";
+import { StageSteps } from "./stage";
+import { VerdictChip } from "./verdict-chip";
 import { dayTimeOf, sinceOf } from "./verdict-figures";
 import { Tag } from "./verdict-parts";
 import { DecidedTag, placeOf } from "./version-list";
@@ -107,15 +111,33 @@ function VersionCode(props: {
 	);
 }
 
-/** When its round started, or once every judgment is in when it was judged, always in the same room; how far it is, the
- * stage under the head says. */
-function Standing({
+/** The round's time (sequential-testing §4.1, #D22): `started 13:41 · 35 min so far`, `judged 14:32 · 51 min`, `quick look
+ * 13:49 · 8 min`; a version judged before rounds came in waves, when its comparison started or was judged. */
+function RoundTime({
+	round,
 	comparison,
 }: {
+	round: RoundView | undefined;
 	comparison: ComparisonDetail["comparison"];
 }) {
+	const now = useNow(60_000);
+	const { startedAt, endedAt, quick } = round ?? {};
+	if (startedAt)
+		return (
+			<span className="xp-round-time xp-faint">
+				{roundTimeWordsOf(
+					{
+						startedAt,
+						...(endedAt ? { endedAt } : {}),
+						...(quick ? { quick } : {}),
+					},
+					now,
+					(at) => sinceOf(at, now),
+				)}
+			</span>
+		);
 	return (
-		<span className="xp-standing xp-faint">
+		<span className="xp-round-time xp-faint">
 			{comparison ? (
 				<span title={`The judges were asked on ${dayTimeOf(comparison.at)}`}>
 					{/* W-15: a round still judging started then; judged once every judgment is in */}
@@ -172,8 +194,6 @@ export function VersionPanel(props: {
 	onPair: (pair: string) => void;
 	onClose: () => void;
 	onAddress: (address: string) => void;
-	/** Beside a case: the panel folded to a strip, the case given its width. */
-	onFold?: () => void;
 }) {
 	const { experiment, detail, onAddress } = props;
 	const { comparison, a, b: name } = detail;
@@ -200,17 +220,6 @@ export function VersionPanel(props: {
 				{version?.why && <h2>{version.why}</h2>}
 				<DecidedTag decided={readable[at]?.decided} />
 				<StateTags {...detail} />
-				{props.onFold && (
-					<button
-						type="button"
-						className="xp-link xp-fold-button"
-						data-testid="version-fold"
-						title="Fold this panel: the case takes its width"
-						onClick={props.onFold}
-					>
-						◂ fold
-					</button>
-				)}
 				<Steps
 					at={at}
 					of={readable.length}
@@ -299,14 +308,26 @@ export function VersionPanel(props: {
 						</span>
 					)}
 				</div>
-				<Standing comparison={comparison} />
+				<span className="xp-links-end">
+					{readable[at]?.round && (
+						<VerdictChip
+							round={readable[at].round}
+							version={name}
+							confirmationsLeft={experiment.confirmationsLeft}
+							halt={readable[at].stage?.halt}
+						/>
+					)}
+					<RoundTime round={readable[at]?.round} comparison={comparison} />
+				</span>
 			</div>
 			{/* W-16: the stage as it stands, running or done, then the table: its result is the table's alone */}
 			{readable[at]?.stage && (
-				<>
-					<StageSteps stage={readable[at].stage} version={name} />
-					<StageLine stage={readable[at].stage} />
-				</>
+				<StageSteps
+					stage={readable[at].stage}
+					version={name}
+					round={readable[at].round}
+					confirmationsLeft={experiment.confirmationsLeft}
+				/>
 			)}
 			{isCodeOpen && version && (
 				<VersionCode

@@ -1,0 +1,118 @@
+/* NoiseTip (sequential-testing §4.1 item 5): a mark's tip beside it, never over it; pinned by a tap; a sheet below 900 px */
+:where(.noise-tip-mark) {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: help;
+}
+.noise-tip {
+	position: fixed;
+	z-index: 90;
+	box-sizing: border-box;
+	width: min(360px, calc(100vw - 24px));
+	padding: 12px 14px;
+	border: 1px solid var(--line2);
+	border-radius: var(--rc);
+	background: var(--card);
+	box-shadow: 0 8px 28px rgb(0 0 0 / 0.16);
+	color: var(--mute);
+	font: 400 var(--t2) / 1.45 var(--sans);
+	pointer-events: none;
+}
+.noise-tip.pinned {
+	pointer-events: auto;
+}
+.noise-tip-title {
+	display: block;
+	margin: 0 26px 6px 0;
+	color: var(--ink);
+	font-weight: 600;
+}
+.noise-tip dl {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	gap: 3px 10px;
+	margin: 0;
+}
+.noise-tip dl > div {
+	display: contents;
+}
+.noise-tip dt {
+	color: var(--faint);
+}
+.noise-tip dd {
+	margin: 0;
+	color: var(--ink);
+	overflow-wrap: anywhere;
+}
+.noise-tip p {
+	margin: 6px 0 0;
+	color: var(--ink);
+}
+.noise-tip .noise-tip-how {
+	margin-top: 8px;
+	padding-top: 8px;
+	border-top: 1px solid var(--line);
+	color: var(--faint);
+}
+.noise-tip-commands {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 12px;
+	align-items: center;
+	margin-top: 8px;
+}
+.noise-tip-command {
+	display: inline-flex;
+	gap: 2px;
+	align-items: center;
+	white-space: nowrap;
+}
+.noise-tip-command code {
+	padding: 0 4px;
+	border-radius: 4px;
+	background: var(--plain);
+	color: var(--ink);
+}
+.noise-tip-command button,
+.noise-tip-close {
+	border: 0;
+	border-radius: var(--r);
+	background: none;
+	color: var(--acc);
+	font: inherit;
+	cursor: pointer;
+}
+.noise-tip-command button {
+	min-width: 24px;
+	height: 24px;
+	padding: 0 5px;
+}
+.noise-tip-close {
+	position: absolute;
+	top: 6px;
+	right: 6px;
+	width: 28px;
+	height: 28px;
+	color: var(--mute);
+}
+.noise-tip-command button:hover,
+.noise-tip-close:hover {
+	background: var(--hov);
+}
+@media (max-width: 899px) {
+	.noise-tip {
+		top: auto;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		width: auto;
+		max-height: 62vh;
+		overflow: auto;
+		padding: 14px 16px 18px;
+		border-radius: var(--rc) var(--rc) 0 0;
+	}
+}
