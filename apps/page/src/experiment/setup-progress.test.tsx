@@ -160,7 +160,7 @@ test("opened once checked: every short value named, on the step and in the mix, 
 		"● budget needs about $0.40: your yes to a budget, given through your agent",
 	);
 	expect(text).toContain(
-		"13 cases, spread evenly by stage empty 5 picked of 5 recorded · 3 short partial 8 picked of 9 recorded full 0 picked of 0 recorded · 8 short more would come from new conversations recorded with your app",
+		"13 cases, spread evenly by stage empty 5 cases · 3 short partial 8 cases full 0 cases · 8 short more would come from new conversations recorded with your app",
 	);
 	// bars scaled to the wanted count
 	expect(html).toContain('style="width:62.5%"');

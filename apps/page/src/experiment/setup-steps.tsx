@@ -124,7 +124,7 @@ function StepWords(props: {
 	}
 }
 
-/** The cases picked, spread evenly over the balance key's values: per value picked of recorded, a bar against its even share. */
+/** The cases picked, spread evenly over the balance key's values: per value how many, a bar against its even share. */
 function CaseMix(props: {
 	balance: NonNullable<NonNullable<ExperimentSetup["checked"]>["balance"]>;
 }) {
@@ -150,7 +150,7 @@ function CaseMix(props: {
 							/>
 						</span>
 						<span>
-							{each.chosen} picked of {each.kept} recorded
+							{countOf(each.chosen, "case")}
 							{isShort(each) && (
 								<span className="sp-short">
 									{" "}

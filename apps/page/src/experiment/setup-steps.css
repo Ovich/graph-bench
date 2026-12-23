@@ -8,7 +8,7 @@
 .sp-steps {
 	display: grid;
 	max-width: 1100px;
-	grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
+	grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
 	gap: 12px 32px;
 	padding: 14px 16px 16px;
 	border-radius: var(--r);
@@ -76,7 +76,7 @@
 }
 .sp-mix-grid {
 	display: grid;
-	grid-template-columns: minmax(0, max-content) minmax(60px, 120px) max-content;
+	grid-template-columns: fit-content(150px) minmax(40px, 1fr) max-content;
 	gap: 7px 10px;
 	align-items: center;
 	font-size: var(--t2);
