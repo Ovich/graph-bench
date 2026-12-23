@@ -9,7 +9,6 @@ export {
 	type LabPlace,
 	NEWEST_ACT_KEY,
 	NOW_PLACE,
-	type NowPlace,
 	newestActOf,
 	type PageAddress,
 	type PageState,
