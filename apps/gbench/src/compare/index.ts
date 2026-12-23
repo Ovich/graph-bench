@@ -35,6 +35,7 @@ import {
 } from "./judge-files";
 import {
 	filesToJudge,
+	filesToJudgeByVersion,
 	handOut,
 	isGivenUp,
 	isOut,
@@ -159,6 +160,7 @@ export const Compare = {
 	) => verdictsOf({ ...setup, pairs }, records.comparisons.judgements(n)),
 	waitingFiles,
 	filesToJudge,
+	filesToJudgeByVersion,
 	handOut,
 	isGivenUp,
 	isOut,
