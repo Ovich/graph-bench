@@ -198,6 +198,10 @@ function stageOf(
 	};
 }
 
+/** D3-4: at judging, some of its judgments still to come. */
+const isJudgingLeft = ({ at, done = 0, of = 0 }: ExperimentStage) =>
+	at === 3 && done < of;
+
 /** What `finish` last found of a version. */
 function decidedOn(
 	{ decisions }: ExperimentState,
@@ -437,9 +441,14 @@ function experimentShown(
 					done: standing.done,
 					of: standing.of,
 				};
+			// D3-4: one past its replays, its judges not yet answering, still stands at judging
 			const stage =
 				standing &&
-				(standing.done || original || progress || name === haltedName) &&
+				(standing.done ||
+					standing.track.length ||
+					original ||
+					progress ||
+					name === haltedName) &&
 				!setAside
 					? stageOf(records, standing, name, isWorkedOn, originalReplays)
 					: undefined;
@@ -473,12 +482,16 @@ function experimentShown(
 				waiting: `${judgeFiles} judge file${judgeFiles === 1 ? "" : "s"} waiting: gbench judge`,
 			}
 		: {};
-	// D2-2: the version its line stopped at says the files waiting too: its next line follows from them
-	const versions = shown.map((each) =>
-		halt && each.name === haltedName && each.stage
-			? { ...each, stage: { ...each.stage, halt, ...waiting } }
-			: each,
-	);
+	// D2-2: the version its line stopped at says the files waiting too: its next line follows from them; D3-4: so does
+	// one whose judges are still to answer
+	const versions = shown.map((each) => {
+		if (!each.stage) return each;
+		if (halt && each.name === haltedName)
+			return { ...each, stage: { ...each.stage, halt, ...waiting } };
+		return isJudgingLeft(each.stage)
+			? { ...each, stage: { ...each.stage, ...waiting } }
+			: each;
+	});
 	// what is under way changes the best once it is done, never on the way
 	const best = bestOf(
 		versions,
