@@ -24,6 +24,7 @@ import {
 import {
 	comparisonState,
 	filesWaiting,
+	judgeFilesOf,
 	judgesRead,
 	spreadText,
 } from "./comparison-state";
@@ -248,7 +249,8 @@ export const Compare = {
 			.newest(WATCHED_COMPARISONS)
 			.filter((record) => record.setup.files.length)
 			.filter(
-				(record) => filesWaiting(comparisonState(records, record)).length > 0,
+				(record) =>
+					filesWaiting({ files: judgeFilesOf(records, record) }).length > 0,
 			)
 			.flatMap((record) => (judgesRead(records, record) ? [record.n] : [])),
 };

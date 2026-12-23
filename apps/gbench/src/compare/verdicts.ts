@@ -433,6 +433,23 @@ export function verdictsOf(
 	setup: ComparisonSetup,
 	judgements: readonly JudgementRecord[],
 ): CriterionVerdict[] {
+	const held = verdictsKept.get(judgements);
+	if (held?.setup === setup) return held.verdicts;
+	const verdicts = verdictsWorkedOut(setup, judgements);
+	verdictsKept.set(judgements, { setup, verdicts });
+	return verdicts;
+}
+
+/** The verdicts last worked out of the answers read: the same setup and answers, kept as read, give the same. */
+const verdictsKept = new WeakMap<
+	readonly JudgementRecord[],
+	{ setup: ComparisonSetup; verdicts: CriterionVerdict[] }
+>();
+
+function verdictsWorkedOut(
+	setup: ComparisonSetup,
+	judgements: readonly JudgementRecord[],
+): CriterionVerdict[] {
 	const tooFew = tooFewOf(setup);
 	return setup.criteria.map((question) => {
 		const { name, grader, nodes, guardrail } = question;

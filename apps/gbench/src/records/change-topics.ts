@@ -57,8 +57,8 @@ BEGIN INSERT INTO table_marks (name, n) VALUES ('${table}', 1) ON CONFLICT (name
 ).join("\n")}
 `;
 
-/** What the tables' writes stand at; records opened before the counts were made (a read-only reader's) answer the change mark. */
-function tablesMarkOf(
+/** What the tables' writes stand at: a read that names its own tables moves with no other's. Records opened before the counts were made (a read-only reader's) answer the change mark. */
+export function tablesMarkOf(
 	database: Database,
 	tables: readonly MarkedTable[],
 ): string {

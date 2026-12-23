@@ -2,7 +2,7 @@
 // file handed out is not given twice while its judge may still be reading; one that stays unanswered is given again, three
 // times in all.
 import type { ComparisonRecord, Records } from "../records";
-import { comparisonState, filesWaiting, judgesRead } from "./comparison-state";
+import { filesWaiting, judgeFilesOf, judgesRead } from "./comparison-state";
 
 /** How long a judge has with a file before another is asked. */
 const JUDGE_READS_MS = 10 * 60_000;
@@ -32,7 +32,7 @@ export function waitingFiles(
 	record: ComparisonRecord,
 ): { path: string; left: number }[] {
 	judgesRead(records, record);
-	return filesWaiting(comparisonState(records, record)).map(
+	return filesWaiting({ files: judgeFilesOf(records, record) }).map(
 		({ path, items, answered }) => ({ path, left: items - answered }),
 	);
 }

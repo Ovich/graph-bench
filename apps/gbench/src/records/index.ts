@@ -45,7 +45,11 @@ import {
 	type CheckoutOf,
 	makeCheckoutTables,
 } from "./checkout-records";
-import { comparisonReadsOf, comparisonWritesOf } from "./comparisons-records";
+import {
+	COMPARISON_MARKS,
+	comparisonReadsOf,
+	comparisonWritesOf,
+} from "./comparisons-records";
 import {
 	EXPERIMENTS_DROPPED_KEY,
 	RECORDS_BUSY_TIMEOUT_MS,
@@ -1308,6 +1312,7 @@ function open(folder: string, options: RecordsOptions) {
 	// after the columns: an index names some of them
 	database.run(RECORDS_INDEXES);
 	database.run(ROOT_MARKS);
+	database.run(COMPARISON_MARKS);
 	const now = () => options.clock().toISOString();
 	// One format only (recording-storage#1241): the clear and the version's stamp commit together, the stamp last, so a
 	// crash before it leaves an older version whose clear runs again at the next open; the tables and columns above are

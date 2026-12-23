@@ -4,7 +4,7 @@
 import type { Database } from "bun:sqlite";
 import type { RubricCriterion } from "@graph-bench/contracts";
 import { parsesKept } from "../lib/parses-kept";
-import { keptUntilChangedOf } from "./change-topics";
+import { keptUntilChangedOf, tablesMarkOf } from "./change-topics";
 
 export type JudgedSide = "a" | "b";
 
@@ -179,12 +179,40 @@ const comparisonOf = (row: ComparisonRow): ComparisonRecord => ({
 	at: row.at,
 });
 
+const answerMoved = (event: string, row: "NEW" | "OLD") =>
+	`CREATE TRIGGER IF NOT EXISTS comparison_marked_on_${event} AFTER ${event.toUpperCase()} ON judgements BEGIN
+	INSERT INTO comparison_marks (comparison, n) VALUES (${row}.comparison, 1) ON CONFLICT (comparison) DO UPDATE SET n = n + 1; END;`;
+
+/**
+ * A count per comparison every write to its answers moves, by trigger: an answer to one leaves the others' as read. Made
+ * at open (`IF NOT EXISTS`: an existing home gains them in place; a comparison with no row stands at 0).
+ */
+export const COMPARISON_MARKS = `
+CREATE TABLE IF NOT EXISTS comparison_marks (comparison INTEGER PRIMARY KEY, n INTEGER NOT NULL);
+${[answerMoved("insert", "NEW"), answerMoved("update", "NEW"), answerMoved("delete", "OLD")].join("\n")}
+`;
+
 export function comparisonReadsOf(database: Database) {
 	// P-2: a setup is up to megabytes of JSON, read by every comparison's state beside it: parsed once per change
 	const keptOf = keptUntilChangedOf(database);
-	// G-2: kept while the experiments' tables stand, whatever a recording writes meanwhile
+	// kept while the comparisons stand: a judge's answer moves none of them
+	const comparisonsMark = () => tablesMarkOf(database, ["comparisons"]);
 	const kept = <T>(key: string, read: () => T): T =>
-		keptOf(key, read, "experiments");
+		keptOf(key, read, comparisonsMark);
+	/** What a comparison's answers stand at; records opened before the counts were made (a read-only reader's), all of them. */
+	const answersMark = (n: number) => () => {
+		try {
+			return `${
+				database
+					.query<{ n: number }, [number]>(
+						"SELECT n FROM comparison_marks WHERE comparison = ?",
+					)
+					.get(n)?.n ?? 0
+			}`;
+		} catch {
+			return tablesMarkOf(database, ["judgements"]);
+		}
+	};
 	const comparisonsOf = (experiment: number): ComparisonRecord[] =>
 		kept(`comparisons of ${experiment}`, () =>
 			database
@@ -235,20 +263,23 @@ export function comparisonReadsOf(database: Database) {
 			/** An experiment's comparisons, oldest first. */
 			of: comparisonsOf,
 			judgements: (n: number): JudgementRecord[] =>
-				kept(`judgements ${n}`, () =>
-					database
-						.query<JudgementRow, [number]>(
-							"SELECT from_file, item, reading, value, why, at FROM judgements WHERE comparison = ? ORDER BY rowid",
-						)
-						.all(n)
-						.map((row) => ({
-							from: row.from_file,
-							item: row.item,
-							reading: row.reading,
-							value: row.value,
-							...(row.why === null ? {} : { why: row.why }),
-							...(row.at === null ? {} : { at: row.at }),
-						})),
+				keptOf(
+					`judgements ${n}`,
+					() =>
+						database
+							.query<JudgementRow, [number]>(
+								"SELECT from_file, item, reading, value, why, at FROM judgements WHERE comparison = ? ORDER BY rowid",
+							)
+							.all(n)
+							.map((row) => ({
+								from: row.from_file,
+								item: row.item,
+								reading: row.reading,
+								value: row.value,
+								...(row.why === null ? {} : { why: row.why }),
+								...(row.at === null ? {} : { at: row.at }),
+							})),
+					answersMark(n),
 				),
 		},
 	};
@@ -303,10 +334,16 @@ export function comparisonWritesOf(database: Database, now: () => string) {
 				]);
 			},
 			/** The answers read; one already recorded for the same file, item and reading stays as it was. */
-			judged: (n: number, judgements: readonly JudgementRecord[]): number =>
-				database.transaction(() => {
+			judged: (n: number, judgements: readonly JudgementRecord[]): number => {
+				const keyOf = ({ from, item, reading }: JudgementRecord) =>
+					`${from}\n${item}\n${reading}`;
+				const held = new Set(reads.comparisons.judgements(n).map(keyOf));
+				// the files are read again at every poll: most hold nothing new, and nothing is written
+				const given = judgements.filter((each) => !held.has(keyOf(each)));
+				if (!given.length) return 0;
+				return database.transaction(() => {
 					let added = 0;
-					for (const each of judgements)
+					for (const each of given)
 						added += database.run(
 							`INSERT OR IGNORE INTO judgements (comparison, from_file, item, reading, value, why, at)
 							 VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -321,7 +358,8 @@ export function comparisonWritesOf(database: Database, now: () => string) {
 							],
 						).changes;
 					return added;
-				})(),
+				})();
+			},
 		},
 	};
 }

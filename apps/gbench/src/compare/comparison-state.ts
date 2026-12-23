@@ -186,10 +186,35 @@ function spreadOf(
 		: verdicts;
 }
 
+/** Its judge files and how many of each one's items are answered. */
+export function judgeFilesOf(
+	records: Pick<Records, "comparisons">,
+	{ n, setup }: ComparisonRecord,
+): ComparisonState["files"] {
+	const answered = new Set(
+		records.comparisons
+			.judgements(n)
+			.map((each) => `${each.from}\n${each.item}`),
+	);
+	// T143: the items answered by identical hand-outs at the draw are no judge's work: never counted as files to judge
+	return setup.files
+		.filter((file) => !file.reused)
+		.map((file) => ({
+			path: file.path,
+			answers: file.answers,
+			reading: file.reading,
+			items: file.items.length,
+			answered: file.items.filter((item) =>
+				answered.has(`${answersNameOf(file)}\n${item.id}`),
+			).length,
+		}));
+}
+
 export function comparisonState(
 	records: ReadForState,
-	{ n, setup, at }: ComparisonRecord,
+	comparison: ComparisonRecord,
 ): ComparisonState {
+	const { n, setup, at } = comparison;
 	const judgements = records.comparisons.judgements(n);
 	const missing = missingOf(setup);
 	const { confidence, tried, look } = setup;
@@ -197,9 +222,6 @@ export function comparisonState(
 		records.experiments.get(setup.experiment)?.setup ?? {};
 	const since = held.length - 1 - tried;
 	const beside = besideOf(records, setup);
-	const answered = new Set(
-		judgements.map((each) => `${each.from}\n${each.item}`),
-	);
 	const handedSmaller = handedSmallerOf(setup);
 	return {
 		n,
@@ -211,18 +233,7 @@ export function comparisonState(
 		at,
 		pairs: setup.pairs.length,
 		...countsOf(setup),
-		// T143: the items answered by identical hand-outs at the draw are no judge's work: never counted as files to judge
-		files: setup.files
-			.filter((file) => !file.reused)
-			.map((file) => ({
-				path: file.path,
-				answers: file.answers,
-				reading: file.reading,
-				items: file.items.length,
-				answered: file.items.filter((item) =>
-					answered.has(`${answersNameOf(file)}\n${item.id}`),
-				).length,
-			})),
+		files: judgeFilesOf(records, comparison),
 		verdicts: spreadOf(records, setup, verdictsOf(setup, judgements)),
 		confidence,
 		...(setup.judging ? { judging: setup.judging } : {}),
@@ -415,8 +426,8 @@ export const pairsText = ({
 	`${plural(pairs, "pair")}${threads < cases ? ` · ${casesText(cases, threads)}` : ""}`;
 
 /** The judge files whose answers are not all in. */
-export const filesWaiting = (state: ComparisonState) =>
-	state.files.filter((file) => file.answered < file.items);
+export const filesWaiting = ({ files }: Pick<ComparisonState, "files">) =>
+	files.filter((file) => file.answered < file.items);
 
 /** `judges`: how each criterion's judge stands against the person's labels. */
 export function comparisonLines(

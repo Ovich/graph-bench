@@ -2,7 +2,7 @@
 // every model call it made. What a sample means is `replay/`'s; this is only its rows.
 import type { Database } from "bun:sqlite";
 import type { StoreView } from "@graph-bench/contracts";
-import { keptUntilChangedOf } from "./change-topics";
+import { keptUntilChangedOf, tablesMarkOf } from "./change-topics";
 
 /** A question put to one model call behind a sample, and its answer. */
 interface CallQuestion {
@@ -148,9 +148,11 @@ const HEADS = `SELECT id, case_name, version, commit_sha, through, cost, at, ms,
 
 export function sampleReadsOf(database: Database) {
 	const keptOf = keptUntilChangedOf(database);
-	// G-2: kept while the experiments' tables stand, whatever a recording writes meanwhile
+	// kept while the samples stand, whatever a recording or a judge writes meanwhile
 	const kept = <T>(key: string, read: () => T): T =>
-		keptOf(key, read, "experiments");
+		keptOf(key, read, () =>
+			tablesMarkOf(database, ["samples", "sample_calls", "sample_questions"]),
+		);
 	const callsOf = (id: string): SampleCallRecord[] =>
 		database
 			.query<CallRow, [string]>(
