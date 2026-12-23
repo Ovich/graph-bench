@@ -380,7 +380,9 @@ test("judging's stall is told from its records alone: a process reading them 30 
 	}
 	try {
 		// the first read of this count in this process, 30 min on: no move remembered, the records' time alone
-		setSystemTime(new Date(Date.parse(drawnAt as string) + 30 * 60_000 + 1_000));
+		setSystemTime(
+			new Date(Date.parse(drawnAt as string) + 30 * 60_000 + 1_000),
+		);
 		expect(Overview.briefLines(shop.records)[1]).toContain(
 			"judging v1 · 0 of 72 judgments · stalled 30 min on the judging agent: gbench judge",
 		);
