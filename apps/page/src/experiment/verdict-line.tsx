@@ -4,23 +4,22 @@
 // versions, brief: no interval, a question by its own short name as the pane names it (T65), the guards counted (their names are
 // the list's columns), so that a line is cut, if at all, after the name (T46, V2-20); whole on its tooltip.
 import {
-	identicalOutputsWordsOf,
 	insideSpreadWordsOf,
 	type OverviewVerdict,
 	SAME_BAND,
+	tooFewWordsOf,
+	verdictWordsOf,
 } from "@graph-bench/contracts";
 import { identifierOf } from "./criterion-name";
-import { intervalWordsOf, resultOf, tooFewWordsOf } from "./verdict-figures";
+import { intervalWordsOf, resultOf } from "./verdict-figures";
 
-/** `5 of 6 cases better`, the way most of them went, in what the verdict counts: conversations, cases where each is one
- * (T123, as the CLI's); none where the counts are not there. */
-function countWordsOf({
-	n,
-	cases,
-	moved,
-}: OverviewVerdict): string | undefined {
+/** `5 of 6 cases better`, the way most of them went, in `unit`, what the verdict counts (T123, the CLI's); none where the
+ * counts are not there. */
+function countWordsOf(
+	{ n, moved }: OverviewVerdict,
+	unit: string,
+): string | undefined {
 	if (n === undefined || !moved) return undefined;
-	const unit = cases === undefined || cases === n ? "cases" : "conversations";
 	return moved.down > moved.up
 		? `${moved.down} of ${n} ${unit} worse`
 		: `${moved.up} of ${n} ${unit} better`;
@@ -36,38 +35,35 @@ const UNSURE = "can't tell";
 const isJudged = (verdict: OverviewVerdict) =>
 	resultOf(verdict).word !== "judging";
 
-/** What the first question to improve says; whole, with the cases the version gave the original's outputs on, as show
- * says them (C3-2-13). */
+/** What the first question to improve says, in show's sentence (contracts' verdictWordsOf): every output the same and too
+ * few cases (V5-4) after its word and name; whole, with the cases the version gave the original's outputs on (C3-2-13);
+ * nothing before it is judged; brief, without its interval, spread or those cases. */
 export function aimWordsOf(
-	verdict: OverviewVerdict,
-	isBrief = false,
-): string | undefined {
-	const { identicalCases } = verdict;
-	if (!identicalCases || isBrief || !isJudged(verdict))
-		return movedWordsOf(verdict, isBrief);
-	const sameOutputs = identicalOutputsWordsOf(identicalCases);
-	if (verdict.standing === "tied")
-		return `same on ${identifierOf(verdict.reading)}: ${sameOutputs}`;
-	return `${movedWordsOf(verdict, isBrief)} · ${sameOutputs}`;
-}
-
-/** How the first question to improve moved; nothing before it is judged; brief, without its interval or spread. */
-function movedWordsOf(
 	verdict: OverviewVerdict,
 	isBrief = false,
 ): string | undefined {
 	if (!isJudged(verdict)) return undefined;
 	const { word } = resultOf(verdict);
 	const on = `on ${identifierOf(verdict.reading)}`;
-	// V5-4: too few cases can't tell, why in show's words
-	const tooFew = tooFewWordsOf(verdict);
-	if (tooFew) return `${word} ${on}: ${tooFew}`;
-	if (verdict.standing === "tied")
-		return `same ${on}: the outputs were identical`;
+	return verdictWordsOf(verdict, {
+		brief: isBrief,
+		told: (said) => `${word} ${on}: ${said}`,
+		counted: (unit) => movedWordsOf(verdict, unit, isBrief),
+	});
+}
+
+/** How the first question to improve moved, counted in `unit`; brief, without its interval or spread. */
+function movedWordsOf(
+	verdict: OverviewVerdict,
+	unit: string,
+	isBrief: boolean,
+): string {
+	const { word } = resultOf(verdict);
+	const on = `on ${identifierOf(verdict.reading)}`;
 	const interval = !isBrief && intervalWordsOf(verdict);
 	if (word === "same")
 		return `same ${on}: within ±${SAME_BAND} of no change${interval ? ` (${interval})` : ""}`;
-	const sure = `${countWordsOf(verdict) ?? word} ${on}, ${SURE[word] ?? UNSURE}`;
+	const sure = `${countWordsOf(verdict, unit) ?? word} ${on}, ${SURE[word] ?? UNSURE}`;
 	// T51: inside the original's own spread nothing is settled yet: its figure said inside that spread, plainly (W-9)
 	const inside =
 		verdict.withinSpread && !isBrief && insideSpreadWordsOf(verdict);

@@ -59,7 +59,15 @@ test("in the list, brief: no spread or interval, the guards counted, the whole l
 test("T123 (V2-10): counted in conversations where they hold more cases, as the CLI counts them", () => {
 	const html = renderToStaticMarkup(
 		<VerdictLine
-			verdicts={[{ ...aim, n: 6, cases: 11, moved: { up: 6, down: 0 } }]}
+			verdicts={[
+				{
+					...aim,
+					n: 6,
+					cases: 11,
+					unit: "conversation",
+					moved: { up: 6, down: 0 },
+				},
+			]}
 		/>,
 	);
 	expect(html).toContain("6 of 6 conversations better on says-when");

@@ -7,6 +7,7 @@ import {
 	type JudgeStanding,
 	missingText,
 	tooLongText,
+	unitWordsOf,
 } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
 import {
@@ -47,7 +48,7 @@ export function resultDetailsOf(
 	return [
 		couldHide === undefined
 			? standingSentenceOf(verdict)
-			: `${down} of ${n} ${n === cases ? "cases" : "conversations"} got worse; the true loss could be up to ${couldHide} of ${n}.`,
+			: `${down} of ${n} ${unitWordsOf(verdict)} got worse; the true loss could be up to ${couldHide} of ${n}.`,
 		few || `On ${casesWordsOf(cases, n)}.`,
 		count < of && `${count} of ${of} judge answers in.`,
 		interval && `Confidence interval: ${interval}.`,

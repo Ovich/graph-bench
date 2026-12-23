@@ -14,6 +14,7 @@ import {
 	scoreOf,
 	standingWordOf,
 	tooLongText,
+	type VerdictUnit,
 } from "@graph-bench/contracts";
 import { plural } from "../lib/plural";
 import type { ComparisonRecord, Records } from "../records";
@@ -183,6 +184,16 @@ function spreadOf(
 		: verdicts;
 }
 
+/** What a verdict counts in: conversations held back for a look, or made anew to confirm, always (m11: as finish names
+ * them); else cases, where each conversation is one. */
+const unitOf = (
+	{ n, cases }: Pick<CriterionVerdict, "n" | "cases">,
+	{ look, set }: Pick<ComparisonRecord["setup"], "look" | "set">,
+): VerdictUnit =>
+	n === cases && look === undefined && set !== "fresh"
+		? "case"
+		: "conversation";
+
 export function comparisonState(
 	records: ReadForState,
 	{ n, setup, at }: ComparisonRecord,
@@ -220,7 +231,9 @@ export function comparisonState(
 					answered.has(`${answersNameOf(file)}\n${item.id}`),
 				).length,
 			})),
-		verdicts: spreadOf(records, setup, verdictsOf(setup, judgements)),
+		verdicts: spreadOf(records, setup, verdictsOf(setup, judgements)).map(
+			(verdict) => ({ ...verdict, unit: unitOf(verdict, setup) }),
+		),
 		confidence,
 		...(setup.judging ? { judging: setup.judging } : {}),
 		rubric: setup.rubric,

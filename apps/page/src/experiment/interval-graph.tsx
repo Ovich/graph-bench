@@ -5,6 +5,8 @@ import {
 	type CaseSummary,
 	type CriterionVerdict,
 	casesByWay,
+	tooFewWordsOf,
+	unitWordsOf,
 } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
 import { Explained } from "../lib/explained";
@@ -15,7 +17,6 @@ import {
 	placeOn,
 	placesOf,
 	resultOf,
-	tooFewWordsOf,
 } from "./verdict-figures";
 import "./interval-graph.css";
 
@@ -41,11 +42,11 @@ export function readingOf(verdict: CriterionVerdict): {
 	word: string;
 	tone: string;
 } {
-	const { standing, moved, n, cases } = verdict;
+	const { standing, moved, n } = verdict;
 	const { word, tone } = resultOf(verdict);
 	const { low = 0, high = 100 } = placesOf(verdict) ?? {};
 	const isTouching = low <= 50 && high >= 50;
-	const unit = n === cases ? "cases" : "conversations";
+	const unit = unitWordsOf(verdict);
 	const said =
 		standing === "too few cases" && tone === "plain"
 			? (tooFewWordsOf(verdict) ?? "")
