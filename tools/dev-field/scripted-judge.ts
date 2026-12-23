@@ -79,25 +79,50 @@ export function scriptedAnswers(file: string): { to: string; lines: string } {
 	};
 }
 
+/** How long a step's judging may take, and how often a file may come back answered, before the feed calls it stuck. */
+export const JUDGING_LIMITS = {
+	deadlineMs: 10 * 60_000,
+	mostHandOuts: 5,
+	/** Between two `gbench judge` that handed out nothing new. */
+	waitMs: 1_000,
+};
+
 /** `gbench judge` again and again while `until` is pending, each file handed out answered; ends once it settled and the
- * bench hands out nothing more. `judge` runs the verb and gives its `--json` answer's files. */
+ * bench hands out nothing more. `judge` runs the verb and gives its `--json` answer's files. Past the deadline, or a file
+ * handed out again `mostHandOuts` times (its answers never taken), it ends with an error naming it. */
 export async function judgeWhile(
 	until: Promise<unknown>,
 	judge: () => Promise<string[]>,
+	limits: Partial<typeof JUDGING_LIMITS> = {},
 ): Promise<number> {
+	const { deadlineMs, mostHandOuts, waitMs } = { ...JUDGING_LIMITS, ...limits };
 	let settled = false;
 	void until.finally(() => {
 		settled = true;
 	});
+	const handOutsOf = new Map<string, number>();
+	const deadline = Date.now() + deadlineMs;
 	let answered = 0;
 	for (;;) {
+		if (Date.now() > deadline)
+			throw new Error(
+				`still judging after ${Math.round(deadlineMs / 1000)} s: ${[...handOutsOf.keys()].join(", ") || "no file handed out"}`,
+			);
 		const files = await judge();
+		let isAllNew = true;
 		for (const file of files) {
+			const handOuts = (handOutsOf.get(file) ?? 0) + 1;
+			handOutsOf.set(file, handOuts);
+			if (handOuts >= mostHandOuts)
+				throw new Error(
+					`${file} handed out ${handOuts} times: its answers are never taken`,
+				);
+			if (handOuts > 1) isAllNew = false;
 			const { to, lines } = scriptedAnswers(file);
 			writeFileSync(to, lines);
 			answered++;
 		}
 		if (settled && files.length === 0) return answered;
-		if (files.length === 0) await Bun.sleep(1_000);
+		if (files.length === 0 || !isAllNew) await Bun.sleep(waitMs);
 	}
 }

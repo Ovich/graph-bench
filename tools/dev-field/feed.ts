@@ -5,6 +5,7 @@
 // home's fixtures.json, which the verifier kit's env.json reads.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { withoutRealKey } from "../real-key.mjs";
 import { EXAMPLES_PORTS } from "./config";
 import { devHomeEnv, sendEnv } from "./examples-mode";
 import { type Context, RUN_ADDRESS, type Step } from "./feed-steps";
@@ -228,8 +229,17 @@ export const readFixtures = (devHome: string): Fixtures =>
 		? (JSON.parse(readFileSync(fixturesFileOf(devHome), "utf8")) as Fixtures)
 		: {};
 
-/** One step run: its exit and output, judged alongside when it asks. */
-async function stepRun(place: FeedPlace, args: string[], judged: boolean) {
+/** How long one step may run, its judging included, before the feed stops it. */
+const STEP_MOST_MS = 15 * 60_000;
+
+/** One step run: its exit and output, judged alongside when it asks; stopped, and an error naming it, past `mostMs`. */
+export async function stepRun(
+	place: FeedPlace,
+	args: string[],
+	judged: boolean,
+	mostMs = STEP_MOST_MS,
+) {
+	const step = `gbench ${args.join(" ")}`;
 	const run = Bun.spawn([...place.gbench, ...args], {
 		cwd: place.cwd,
 		env: place.env,
@@ -241,28 +251,54 @@ async function stepRun(place: FeedPlace, args: string[], judged: boolean) {
 		new Response(run.stdout).text(),
 		new Response(run.stderr).text(),
 	]).then(([said, errors]) => `${said}${errors}`);
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const timedOut = new Promise<never>((_, reject) => {
+		timer = setTimeout(() => {
+			run.kill();
+			reject(
+				new Error(
+					`${step} still running after ${Math.round(mostMs / 1000)} s: stopped (pid ${run.pid})`,
+				),
+			);
+		}, mostMs);
+	});
 	const code = run.exited;
-	if (judged)
-		await judgeWhile(code, async () => {
-			const judge = Bun.spawn([...place.gbench, "judge", "--json"], {
-				cwd: place.cwd,
-				env: place.env,
-				stdout: "pipe",
-				stderr: "ignore",
-				windowsHide: true,
-			});
-			const said = await new Response(judge.stdout).text();
-			await judge.exited;
-			try {
-				return (
-					(JSON.parse(said) as { data?: { files?: string[] } }).data?.files ??
-					[]
-				);
-			} catch {
-				return [];
-			}
+	try {
+		if (judged) await Promise.race([timedOut, judgeAlongside(place, code)]);
+		return {
+			out: await Promise.race([timedOut, out]),
+			code: await Promise.race([timedOut, code]),
+		};
+	} catch (error) {
+		run.kill();
+		throw error instanceof Error && !error.message.startsWith(step)
+			? new Error(`${step}: ${error.message}`)
+			: error;
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
+/** The scripted judge answering what the bench hands out while `code`, the step's exit, is pending. */
+function judgeAlongside(place: FeedPlace, code: Promise<number>) {
+	return judgeWhile(code, async () => {
+		const judge = Bun.spawn([...place.gbench, "judge", "--json"], {
+			cwd: place.cwd,
+			env: place.env,
+			stdout: "pipe",
+			stderr: "ignore",
+			windowsHide: true,
 		});
-	return { out: await out, code: await code };
+		const said = await new Response(judge.stdout).text();
+		await judge.exited;
+		try {
+			return (
+				(JSON.parse(said) as { data?: { files?: string[] } }).data?.files ?? []
+			);
+		} catch {
+			return [];
+		}
+	});
 }
 
 export async function runFeed(
@@ -290,11 +326,7 @@ export async function runFeed(
 		const running = await jsStackAnswers();
 		if (!running) jsStack = await startJsStack(repo, devHome);
 		const stub = `http://127.0.0.1:${jsStack?.stubPort ?? stubPortOfProject(devHome)}`;
-		const {
-			ANTHROPIC_API_KEY: _key,
-			GBENCH_ANTHROPIC_API_KEY: _benchKey,
-			...shell
-		} = process.env;
+		const shell = withoutRealKey(process.env);
 		js = {
 			cwd: jsProjectOf(devHome),
 			gbench: gbenchLine(repo),
@@ -382,8 +414,15 @@ export async function runFeed(
 	return failed === 0 ? 0 : 1;
 }
 
-/** The stand-in a running JS stack's project was written for: its .env's URL. */
-function stubPortOfProject(devHome: string): number {
-	const env = readFileSync(join(jsProjectOf(devHome), ".env"), "utf8");
-	return Number(/ANTHROPIC_API_URL=http:\/\/127\.0\.0\.1:(\d+)/.exec(env)?.[1]);
+/** The stand-in a running JS stack's project was written for: its .env's URL; an error naming the .env when it has none. */
+export function stubPortOfProject(devHome: string): number {
+	const envPath = join(jsProjectOf(devHome), ".env");
+	const port = /ANTHROPIC_API_URL=http:\/\/127\.0\.0\.1:(\d+)/.exec(
+		readFileSync(envPath, "utf8"),
+	)?.[1];
+	if (port === undefined)
+		throw new Error(
+			`${envPath} names no stand-in (ANTHROPIC_API_URL=http://127.0.0.1:<port>)`,
+		);
+	return Number(port);
 }
