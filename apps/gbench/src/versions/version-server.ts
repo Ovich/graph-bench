@@ -167,10 +167,51 @@ export interface StartedServer {
 	port: number;
 	/** Epoch ms, taken once it was spawned; none for a server recorded before it was kept. */
 	since?: number;
+	/** The records folder of the project it serves: an instance stopping ends its own project's alone. */
+	project?: string;
 }
 
 /** Every server this instance started and has not stopped, by PID: the current ones and any superseded (GUI-3). */
 const startedHere = new Map<number, StartedServer>();
+
+/** The projects whose instance was asked to stop (IS-1): no server or install starts for them again. */
+const stoppingProjects = new Set<string>();
+
+/** Refused once the project's instance is stopping: a line's check restarting a server would outlive the instance. */
+function refuseWhenStopping(records: Records, name: string): void {
+	if (stoppingProjects.has(records.project.recordsFolder))
+		throw new VersionRefused(
+			`the bench is stopping: ${name}'s server is not started`,
+			[],
+		);
+}
+
+/**
+ * IS-1: the instance asked to stop starts no server for its project again, and every one it started that still runs is
+ * ended by its PID tree at once, before anything waits on a port; the PIDs ended.
+ */
+export async function endServersForInstanceStop(
+	records: Records,
+): Promise<number[]> {
+	const project = records.project.recordsFolder;
+	stoppingProjects.add(project);
+	const own = [...startedHere.values()].filter(
+		(each) => each.project === project && each.since !== undefined,
+	);
+	const startTimes = new Map(
+		processTable(own.map((each) => each.pid)).map((row) => [
+			row.pid,
+			row.startedMs,
+		]),
+	);
+	// AGENTS rule 6: a PID ended only while the system says it is still the process started then
+	const running = own.filter(
+		({ pid, since }) =>
+			processIsAlive(pid) && isSameProcess(pid, since as number, startTimes),
+	);
+	await Promise.all(running.map(({ pid }) => endProcessTree(pid)));
+	return running.map(({ pid }) => pid);
+}
 
 /** Where a version's code runs: the original's own worktree, or the one every other version is put in, in its turn. */
 export const runFolderOf = (
@@ -233,7 +274,9 @@ export async function serveVersion(
 		)
 			await stopVersion(records, each);
 	const switchedMs = performance.now();
+	refuseWhenStopping(records, version.name);
 	const isReady = await placed(records, version, root, setting);
+	refuseWhenStopping(records, version.name);
 	const installed = !isReady && (await install(version.name, root, setting));
 	records.meta.set(readyKey(root), version.commit);
 	const tookS = Math.round((performance.now() - switchedMs) / 1000);
@@ -332,6 +375,7 @@ async function startServed(
 	const serveCommand = serveCommandOf(setting.config, folder);
 	const startedMs = performance.now();
 	const freePort = await freeListenPort();
+	refuseWhenStopping(records, version.name);
 	const log = join(setting.logsFolder, `${version.name}.log`);
 	const started = spawnServed(
 		serveCommand.replaceAll("{port}", String(freePort)),
@@ -348,6 +392,7 @@ async function startServed(
 		pid: started.pid,
 		port: freePort,
 		since,
+		project: records.project.recordsFolder,
 	});
 	records.versions.serving(version.name, serving);
 	try {

@@ -635,6 +635,26 @@ describe("a version's server", () => {
 		expect(await portAnswers(old.port)).toBe(false);
 		expect(await portAnswers(current.port)).toBe(false);
 	}, 60_000);
+
+	test("IS-1: the instance asked to stop ends its servers by their trees first, and a check after starts none", async () => {
+		const { worktree, at } = project("instance-stop");
+		await Versions.pinOriginal(at, "main");
+		added(at, worktree);
+		const served = await Versions.serve(at, "v1", {
+			hook: STAND_IN_HOOK,
+			readyLimitS: 30,
+		});
+		const ended = await Versions.endServersForInstanceStop(at.records);
+		expect(ended).toEqual([served.pid]);
+		expect(await portAnswers(served.port)).toBe(false);
+		// a line's check restarting it once the stop is asked would outlive the instance
+		const again = Versions.serve(at, "v1", {
+			hook: STAND_IN_HOOK,
+			readyLimitS: 30,
+		});
+		await expect(again).rejects.toBeInstanceOf(VersionRefused);
+		await expect(again).rejects.toThrow("the bench is stopping");
+	}, 60_000);
 });
 
 describe("the version a version was built on", () => {

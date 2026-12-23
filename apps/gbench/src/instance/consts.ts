@@ -3,6 +3,9 @@ export const INSTANCE_PORT_FIRST = 47_100;
 export const INSTANCE_PORT_COUNT = 500;
 /** How long one asked to stop has to end its process: past a long synchronous read (30 s seen), inside a verb's 90 s. */
 export const INSTANCE_STOP_LIMIT_MS = 45_000;
+/** How long a command takes to end by its tree an instance it replaces that is still up at the stop limit (IS-1): the
+ * system's end of the tree, then its process confirmed gone. */
+const INSTANCE_FORCED_END_MS = 15_000;
 /** How long `gbench` waits for a live instance holding its port to answer before it says it is busy (field-019#D18), the
  * same for every verb (T38): past it, nothing was sent, and the answer says so. */
 export const INSTANCE_BUSY_WAIT_MS = 30_000;
@@ -15,10 +18,16 @@ export const INSTANCE_WAITS_LIMIT_MS =
 	INSTANCE_BUSY_WAIT_MS + INSTANCE_STOP_LIMIT_MS;
 /** The longest a command takes to reach its instance: its waits, then a replacement of its own (a stop, a start). */
 export const INSTANCE_REACH_LIMIT_MS =
-	INSTANCE_WAITS_LIMIT_MS + INSTANCE_STOP_LIMIT_MS + INSTANCE_START_LIMIT_MS;
+	INSTANCE_WAITS_LIMIT_MS +
+	INSTANCE_STOP_LIMIT_MS +
+	INSTANCE_FORCED_END_MS +
+	INSTANCE_START_LIMIT_MS;
 /** A start lock this old is left over: a replacement's stop and start both fit in it, with room. */
 export const START_LOCK_STALE_MS =
-	INSTANCE_STOP_LIMIT_MS + INSTANCE_START_LIMIT_MS + 5_000;
+	INSTANCE_STOP_LIMIT_MS +
+	INSTANCE_FORCED_END_MS +
+	INSTANCE_START_LIMIT_MS +
+	5_000;
 /** One request from the CLI to its instance. */
 export const INSTANCE_REQUEST_TIMEOUT_MS = 1_000;
 /** How long the first verbs wait on the instance's start attach, so its rows come before theirs (experience-fixes#D16, w3-R18). */

@@ -43,6 +43,7 @@ import {
 import {
 	dropOldSeeds,
 	dropSeedFile,
+	endServersForInstanceStop,
 	storeSeedsFolderOf,
 	versionCaptureFolderOf,
 	writeSeedFile,
@@ -75,6 +76,8 @@ export const Versions = {
 	/** The folder a version's server runs in. */
 	servedFolderOf: versionServedFolder,
 	stop,
+	/** IS-1: the instance stopping ends its servers' trees first and starts none again. */
+	endServersForInstanceStop,
 	named: versionNamed,
 	/** Two commits name the same code: equal, or one a short form of the other. */
 	isSameCommit,

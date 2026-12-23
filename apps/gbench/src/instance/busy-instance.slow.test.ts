@@ -50,7 +50,16 @@ async function busyInstance(version: string, stopBlocksMs = 0) {
 	writeFileSync(script, STAND_IN);
 	const port = freePortFrom(47_500);
 	const child = Bun.spawn(
-		["bun", script, String(port), folder, version, String(stopBlocksMs)],
+		// its command line, as a bench's, runs the serve verb on the folder: what a forced end checks first (IS-1)
+		[
+			"bun",
+			script,
+			String(port),
+			folder,
+			version,
+			String(stopBlocksMs),
+			"__serve-instance",
+		],
 		{ windowsHide: true },
 	);
 	ends.push(() => child.kill());
@@ -150,3 +159,29 @@ for (const [when, blocksMs, stopBlocksMs] of [
 		},
 		90_000,
 	);
+
+test.skipIf(!process.env.GBENCH_SLOW)(
+	"IS-1: an older instance that never ends once asked to stop is ended by its tree at the limit, and replaced",
+	async () => {
+		const { folder, port, child } = await busyInstance("0.0.9", 600_000);
+		const answer = await command(folder);
+		ends.push(() => {
+			Bun.spawnSync(["bun", entry, "--stop"], {
+				cwd: folder,
+				env: { ...process.env, GBENCH_NO_HUB: "1" },
+				windowsHide: true,
+			});
+		});
+		expect(answer.said).not.toContain("the bench is broken");
+		expect(answer.said).toContain("restarted this folder's instance");
+		expect(answer.code).toBe(0);
+		expect(processIsAlive(child.pid)).toBe(false);
+		// ended, never by itself
+		expect(existsSync(join(folder, "ended-itself"))).toBe(false);
+		const now = readInstanceRecord(folder);
+		expect(now?.port).toBe(port);
+		expect(now?.pid && processIsAlive(now.pid)).toBe(true);
+		expect(locksLeft()).toEqual([]);
+	},
+	150_000,
+);

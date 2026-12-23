@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { EXIT } from "@graph-bench/contracts";
 import { doctor, doctorText } from "../doctor";
 import { instanceLines } from "../doctor/standing-lines";
-import { answerOfBusy } from "./busy-instance";
+import { answerOfBusy, PreviousInstanceWontStop } from "./busy-instance";
 import { Instance, verbFailureAnswer } from "./index";
 import {
 	canonicalFolder,
@@ -126,6 +126,29 @@ test("a bench gone while it answered is exit 1, saying it is gone, the same line
 	expect(answer.exit).toBe(EXIT.failed);
 	expect(answer.text).toContain("the bench is gone");
 	expect(answer.next).toEqual(["gbench show g/r1"]);
+});
+
+test("IS-2: a previous instance that won't stop is named with its build, the line that ends its tree next; not a broken bench", () => {
+	const answer = verbFailureAnswer(
+		new PreviousInstanceWontStop(
+			31000,
+			"build 77ea649",
+			"it still runs after being ended",
+		),
+		"gbench://project",
+		["show", "g/r1"],
+	);
+	expect(answer.exit).toBe(EXIT.failed);
+	expect(answer.text).toBe(
+		"the previous instance (pid 31000, build 77ea649) won't stop: it still runs after being ended",
+	);
+	expect(answer.text).not.toContain("the bench is broken");
+	expect(answer.next).toEqual([
+		process.platform === "win32"
+			? "taskkill /PID 31000 /T /F"
+			: "kill -- -31000",
+		"gbench show g/r1",
+	]);
 });
 
 test("T47: a line that goes on, held past its bound, is exit 3 and the same line; @interrupted is a run's alone", () => {

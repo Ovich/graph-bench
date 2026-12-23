@@ -1,11 +1,17 @@
 // What a command answers when the bench did not answer it: busy is exit 3 with the same line (CLI decision 6), gone or
-// broken is exit 1 and says which; `--stop` is offered only for a bench that is broken, never one busy or of another build.
+// broken is exit 1 and says which; `--stop` is offered only for a bench that is broken, never one busy or of another build,
+// whose own process that would not stop is named (IS-2).
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { refusalAnswer } from "../lib/cli-output";
 import { gbenchLine } from "../lib/command-lines";
+import { treeStopLine } from "../lib/process-tree";
 import { goesOn } from "../lib/verb-table";
 import { GatherPaused, RecordsNotCopied } from "../records";
-import { InstanceBusy, InstanceSending } from "./busy-instance";
+import {
+	InstanceBusy,
+	InstanceSending,
+	PreviousInstanceWontStop,
+} from "./busy-instance";
 import { InstanceTooNew } from "./instance-version";
 
 /** The bench went away while it answered, or just before. */
@@ -58,6 +64,9 @@ export function verbFailureAnswer(
 		};
 	if (error instanceof InstanceSending)
 		return stillRunning(address, error.message, [sameLine]);
+	// IS-2: the one the person upgraded from would not end, even by force: the line that ends its tree, then this one
+	if (error instanceof PreviousInstanceWontStop)
+		return failed(address, error.message, [treeStopLine(error.pid), sameLine]);
 	// graph-bench-connect#D9: an older CLI refuses a newer instance, naming its version; the newer CLI runs the line
 	if (error instanceof InstanceTooNew)
 		return refusalAnswer("instance", address, error.message, [

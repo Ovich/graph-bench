@@ -29,6 +29,23 @@ export class InstanceSending extends Error {
 	}
 }
 
+/**
+ * The instance of another build or version this command came to replace still runs, asked to stop and then ended by its
+ * tree (IS-2): no broken bench, the person ends that one process and runs the line again.
+ */
+export class PreviousInstanceWontStop extends Error {
+	constructor(
+		readonly pid: number,
+		/** `build <sha>`, or `version <x.y.z>`: what the person upgraded from. */
+		readonly previous: string,
+		reason: string,
+	) {
+		super(
+			`the previous instance (pid ${pid}, ${previous}) won't stop: ${reason}`,
+		);
+	}
+}
+
 /** The recorded pid when its process lives and the recorded port is bound: the instance, answering or not. */
 export function liveInstancePid(record: InstanceRecord | null): number | null {
 	return record?.pid != null &&
