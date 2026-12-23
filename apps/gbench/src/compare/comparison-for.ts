@@ -23,7 +23,7 @@ import {
 	type Scripts,
 } from "./comparison-draw";
 import { judgesRead } from "./comparison-state";
-import { drawnPairs } from "./drawn-pairs";
+import { drawnPairs, type RoundPairPlaces } from "./drawn-pairs";
 import { recordedHandOutOf } from "./hand-outs";
 import {
 	answersIn,
@@ -232,12 +232,26 @@ const setupText = (
 		"",
 	].join("\n");
 
+/** A wave of a version's round names its pairs by their place in the whole round (sequential-testing#D27). */
+const placesOf = ({
+	wave,
+	set,
+	a,
+	b,
+	experiment,
+}: Asked): RoundPairPlaces | undefined =>
+	wave && set === "tuning" && a !== b
+		? { cases: experiment.cases.tuning, replays: experiment.replays }
+		: undefined;
+
 /** What a draw of the two is handed: their samples, the questions now, the answers the experiment's judges gave. */
 function drawAskedOf(records: Records, asked: Asked, n: number): DrawAsked {
 	const { experiment } = asked;
 	const threads = threadsOf(records, asked.samples);
+	const places = placesOf(asked);
 	return {
 		...asked,
+		...(places ? { places } : {}),
 		experiment: experiment.n,
 		criteria: experiment.criteria,
 		...(experiment.references
@@ -316,7 +330,10 @@ function isAsDrawn(asked: Asked, { setup }: ComparisonRecord): boolean {
 			JSON.parse(JSON.stringify(experiment.criteria)),
 			setup.criteria,
 		) &&
-		Bun.deepEquals(drawnPairs(samples.a, samples.b, a === b), setup.pairs) &&
+		Bun.deepEquals(
+			drawnPairs(samples.a, samples.b, a === b, placesOf(asked)),
+			setup.pairs,
+		) &&
 		// a wave asked for is drawn after that wave; asked for none, the newest stands whatever wave it was
 		(!asked.wave || Bun.deepEquals(asked.wave, setup.wave))
 	);
