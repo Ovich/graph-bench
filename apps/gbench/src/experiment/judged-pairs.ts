@@ -7,7 +7,7 @@ import { originalIn } from "./experiment-state";
 import type { Compared } from "./scored";
 
 /** The version another was built on, as git shows it, when the experiment holds it. */
-export function parentIn(
+function parentIn(
 	at: VersionsAt,
 	{ setup }: ExperimentRecord,
 	version: string,
