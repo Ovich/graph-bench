@@ -28,6 +28,8 @@ export function stateWords(server: ServerView): string {
 			return notAnsweringWords.cantReach(server.url);
 		case "unhealthy":
 			return unreachableWords.unhealthy;
+		case "not-agent-server":
+			return unreachableWords["not-agent-server"];
 		case "needs-credentials":
 			return `needs credentials: set ${AUTH_ENV}, then gbench --stop and gbench`;
 	}

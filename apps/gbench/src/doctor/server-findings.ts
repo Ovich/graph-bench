@@ -98,7 +98,9 @@ export function stateOf(finding: ServerFinding): string {
 		case "needs-credentials":
 			return "needs-credentials";
 		case "unreachable":
-			return finding.why === "unhealthy" ? "unhealthy" : "cant-reach";
+			return finding.why === "unhealthy" || finding.why === "not-agent-server"
+				? finding.why
+				: "cant-reach";
 	}
 }
 

@@ -14,6 +14,13 @@ export const unreachableWords: Record<Unreachable["why"], string> = {
 		"unhealthy: /ok fails (a server restarted on Windows may answer through a stale worker; restart it)",
 };
 
+/**
+ * V9-2: the next line for a server that answers, but not as an Agent Server: something else holds its address, so the
+ * fix is the Agent Server's own URL, or that address freed for it; never a start hint, which fits a silent one.
+ */
+export const notAgentServerNext = (url: string): string =>
+	`something else answers at ${url}: attach your Agent Server's own URL (gbench attach <its url>), or free that address for your Agent Server`;
+
 /** A server that does not answer now, as bare `gbench` says it: in its server line and in Activity alike (round 2). */
 export const notAnsweringWords = {
 	reloading: "does not answer now: reloading, or stopped",

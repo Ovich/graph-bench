@@ -460,6 +460,8 @@ export type ReachabilityState =
 	| "reloading"
 	| "cant-reach"
 	| "unhealthy"
+	/** V9-2: it answers, but not as an Agent Server (no LangGraph version in /info). */
+	| "not-agent-server"
 	| "needs-credentials";
 
 /**

@@ -8,6 +8,7 @@ import {
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
+import type { Unreachable } from "@graph-bench/langgraph";
 import { Capture } from "../capture";
 import { gbenchLine, oneLine, pathFromCaller } from "../lib/command-lines";
 import { filesNamed } from "../lib/given-text";
@@ -50,7 +51,7 @@ import {
 import { firstRunLine } from "./graph-input";
 import { sharedFolderLines, startPort } from "./running-servers";
 import { appProjectLine, serverStatusOf } from "./status-words";
-import { unreachableWords } from "./unreachable-words";
+import { notAgentServerNext, unreachableWords } from "./unreachable-words";
 
 /** D13: the variable set in the shell that starts the bench, then the bench restarted (R9). */
 const credentialsNext = [
@@ -108,9 +109,7 @@ function attachAnswer(
 				"attach",
 				`${outcome.tried[0] ?? address}  ${unreachableWords[outcome.why]}\n  tried ${outcome.tried.join(", ")}`,
 				// v3-F4: nothing or no Agent Server answered: the start hint alone, never doctor, which points back here
-				outcome.why === "unhealthy" || outcome.why === "scheme-mismatch"
-					? [gbenchLine("doctor", "--url", address)]
-					: [START_SERVER_HINT],
+				attachNextOf(outcome.why, outcome.tried[0] ?? address),
 				EXIT.serverUnreachable,
 				outcome,
 			);
@@ -307,6 +306,21 @@ function fixesOf(server: ServerView): string[] {
 			return [
 				`restart your server at ${server.url} in its project, then: gbench`,
 			];
+		case "not-agent-server":
+			return [notAgentServerNext(server.url)];
+	}
+}
+
+/** v3-F4: nothing answered: the start hint alone, never doctor, which points back here; V9-2: something else answered: its own fix. */
+function attachNextOf(why: Unreachable["why"], address: string): string[] {
+	switch (why) {
+		case "unhealthy":
+		case "scheme-mismatch":
+			return [gbenchLine("doctor", "--url", address)];
+		case "not-agent-server":
+			return [notAgentServerNext(address)];
+		default:
+			return [START_SERVER_HINT];
 	}
 }
 

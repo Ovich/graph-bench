@@ -68,3 +68,23 @@ test("repeated restarts change state three times each and settle", () => {
 		Array(3).fill(["reloading", "cant-reach", "up"]).flat(),
 	);
 });
+
+test("V9-2: a server that answers, but not as an Agent Server, reads so at once, never reloading or can't reach", () => {
+	// one a bench saw answer, past its misses, and one first seen this way
+	for (const previous of [
+		{ kind: "up", answeredAt: 1_000, misses: 2 },
+		{ kind: "cant-reach", lastAnswerAt: 0 },
+	] satisfies Reachability[]) {
+		const next = nextReachability(previous, "not-agent-server", 2_000);
+		expect(next.kind).toBe("not-agent-server");
+		expect(nextReachability(next, "answered", 3_000).kind).toBe("up");
+	}
+	// a single such answer from an up server is no flap
+	expect(
+		nextReachability(
+			{ kind: "up", answeredAt: 1_000 },
+			"not-agent-server",
+			2_000,
+		).kind,
+	).toBe("up");
+});

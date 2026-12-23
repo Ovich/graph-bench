@@ -33,7 +33,7 @@ export {
 	startPort,
 } from "./running-servers";
 export { appProjectLine, serverStatusOf } from "./status-words";
-export { unreachableWords } from "./unreachable-words";
+export { notAgentServerNext, unreachableWords } from "./unreachable-words";
 
 /** `/assistants/{id}/graph`, live, never stored (PD52); subgraphs drawn inside unless `xray` is false (calls#D36). */
 async function structure(

@@ -33,7 +33,7 @@ import { captureHookPaths } from "../capture";
 import { storeViewLines, storeViewOf } from "../compare";
 import { callCostText, costText } from "../cost";
 import { setCap } from "../cost/spending-cap";
-import { Discovery } from "../discovery";
+import { Discovery, notAgentServerNext } from "../discovery";
 import { doctor, doctorText } from "../doctor";
 import { labVerb } from "../lab";
 import { Recording } from "../recording";
@@ -1303,6 +1303,63 @@ test("V3-3 parity: a server that flapped, a check answered after another marked 
 		.filter((row) => row.graphId === "agent" && row.mark !== undefined)
 		.at(-1)?.mark;
 	expect(mark).not.toBe("down");
+}, 30_000);
+
+test("V9-2 parity: a server that answers 403 to everything: bare gbench, doctor and the page read it answers, but is not an Agent Server, and doctor's next fits a server that answers", async () => {
+	const agent = serveAgent("agent");
+	stops.push(agent.stop);
+	// the agent server behind a door that, once told to, refuses every request
+	let refusing = false;
+	const door = Bun.serve({
+		hostname: "127.0.0.1",
+		port: 0,
+		async fetch(request) {
+			if (refusing) return new Response("forbidden", { status: 403 });
+			const { pathname, search } = new URL(request.url);
+			return fetch(`${agent.url}${pathname}${search}`, {
+				method: request.method,
+				headers: request.headers,
+				body: request.method === "GET" ? undefined : await request.text(),
+			});
+		},
+	});
+	stops.push(() => door.stop(true));
+	const url = `http://127.0.0.1:${door.port}`;
+	const context = contextAt(
+		folderWith('{"node_version":"22","graphs":{"agent":"./g.ts:graph"}}'),
+	);
+	const { records } = context;
+	await both(context, [url]);
+	const discovery = Discovery.open(records, context);
+	refusing = true;
+	for (const _ of [1, 2, 3])
+		await discovery.check(url, Number.MAX_SAFE_INTEGER);
+	expect(records.servers.list().find((row) => row.url === url)?.state).toBe(
+		"not-agent-server",
+	);
+	const { lines, status } = await both(context);
+	const cli = status.servers[url]?.state;
+	expect(cli).toContain("answers, but is not an Agent Server");
+	expect(lines.join("\n")).not.toContain("can't reach");
+	parity(lines, "its server answers, not as an Agent Server", cli);
+	const home = dirname(dirname(dirname(records.project.recordsFolder)));
+	const report = await doctor(context.folder, { url, home });
+	const text = doctorText(report);
+	expect(text).toContain("answers, but is not an Agent Server");
+	expect(report.next).toEqual([notAgentServerNext(url), "gbench"]);
+	const { stateWords } = (await import(
+		join(
+			import.meta.dir,
+			"..",
+			"..",
+			"..",
+			"page",
+			"src",
+			"shell",
+			"serving-state-words.tsx",
+		)
+	)) as { stateWords: (state: string, url: string) => unknown };
+	expect(stateWords("not-agent-server", url)).toBe(cli);
 }, 30_000);
 
 test("V3-13 parity: a graph with runs whose server stopped answering: its mark says the server's silence on the page, never 'last run failed', as the CLI says its server is not up", async () => {

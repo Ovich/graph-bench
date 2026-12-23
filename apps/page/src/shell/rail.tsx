@@ -46,6 +46,7 @@ const graphStateShort: Record<GraphServingState, string> = {
 	reloading: "no answer",
 	"cant-reach": "stopped",
 	unhealthy: "unhealthy",
+	"not-agent-server": "not an Agent Server",
 	"needs-credentials": "credentials",
 	gone: "gone",
 	"not-attached": "not attached",

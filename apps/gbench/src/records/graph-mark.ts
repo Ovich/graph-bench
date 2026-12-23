@@ -19,6 +19,7 @@ export function graphMarkNow(
 	if (
 		state === "cant-reach" ||
 		state === "unhealthy" ||
+		state === "not-agent-server" ||
 		state === "needs-credentials"
 	)
 		return "down";

@@ -111,6 +111,7 @@ const SERVING_WORDS: Record<GraphServingState, string> = {
 	reloading: "does not answer now: reloading, or stopped",
 	"cant-reach": "can't reach its server now: stopped, or moved",
 	unhealthy: "its server answers, unhealthy",
+	"not-agent-server": "its server answers, but not as an Agent Server",
 	"needs-credentials": "needs credentials",
 	gone: "gone from its server",
 	"not-attached": "no attached server serves it",

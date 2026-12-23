@@ -215,6 +215,7 @@ function bannerNameOf(state: GraphServingState): string | undefined {
 			return "not-served-banner";
 		case "cant-reach":
 		case "unhealthy":
+		case "not-agent-server":
 		case "needs-credentials":
 			return "server-down-banner";
 		case "up":

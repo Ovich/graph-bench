@@ -13,6 +13,9 @@ export function stateWords(state: GraphServingState, url: string): ReactNode {
 		case "unhealthy":
 			// As the CLI says it (v2-F8).
 			return "unhealthy: /ok fails (a server restarted on Windows may answer through a stale worker; restart it)";
+		case "not-agent-server":
+			// As the CLI and doctor say it (V9-2).
+			return "answers, but is not an Agent Server (no LangGraph version in /info)";
 		case "needs-credentials":
 			// The variable's name whole, in mono (v2-F17); the restart is the agent's.
 			return (

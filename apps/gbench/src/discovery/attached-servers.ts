@@ -30,7 +30,7 @@ import {
 	recordServedServers,
 	runningServers,
 } from "./running-servers";
-import { notAnsweringWords } from "./unreachable-words";
+import { notAnsweringWords, unreachableWords } from "./unreachable-words";
 
 /** What discovery reads and writes in the records (records/ is the only store; discovery keeps no file). */
 export interface DiscoveryRecords {
@@ -227,8 +227,9 @@ function bySafeGraphId(graphs: Graph[]): { safe: Graph[]; unsafe: string[] } {
 	return { safe, unsafe };
 }
 
+/** V9-2: a server that answers, unhealthy or not as an Agent Server, is never read as silence. */
 function probeOutcomeOf(why: Unreachable["why"]): ProbeOutcome {
-	return why === "unhealthy" ? "unhealthy" : "silent";
+	return why === "unhealthy" || why === "not-agent-server" ? why : "silent";
 }
 
 /** The servers and graphs one instance attached, their state kept in the records and in memory. */
@@ -984,7 +985,12 @@ const SERVER_SILENCE: { markCause: MarkCause } = { markCause: "server-silent" };
 /** The words a down mark of a server's silence was recorded with, this build's and older builds' (rows before V3-13 carry no cause). */
 function silenceTextsOf(url: string): Set<string> {
 	const thisBuilds = (
-		["cant-reach", "unhealthy", "needs-credentials"] as const
+		[
+			"cant-reach",
+			"unhealthy",
+			"not-agent-server",
+			"needs-credentials",
+		] as const
 	).map((kind) =>
 		changeText(url, { kind: "up" } as Reachability, { kind } as Reachability),
 	);
@@ -1003,6 +1009,7 @@ function markOf(next: Reachability): GraphMark | undefined {
 			return undefined;
 		case "cant-reach":
 		case "unhealthy":
+		case "not-agent-server":
 		case "needs-credentials":
 			return "down";
 	}
@@ -1025,6 +1032,8 @@ export function changeText(
 			return `${notAnsweringWords.cantReach(url)} · if it does not come back on its own, ask your agent to start it again`;
 		case "unhealthy":
 			return `${url} unhealthy: restart it in its project; the bench sees it come back`;
+		case "not-agent-server":
+			return `${url} ${unreachableWords["not-agent-server"]}`;
 		case "needs-credentials":
 			return `${url} needs credentials`;
 	}

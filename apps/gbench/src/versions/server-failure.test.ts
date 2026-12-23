@@ -29,7 +29,7 @@ test("V9-3: a code frame around the error is left out: the error line is quoted 
 		log,
 		[
 			"# 08:35 node server.js",
-			'Error: v9 load crash on purpose',
+			"Error: v9 load crash on purpose",
 			'> 1 | throw new Error("v9 load crash on purpose");',
 			"    |       ^",
 			"  2 | export const graph = 1;",

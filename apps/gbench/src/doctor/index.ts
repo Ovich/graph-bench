@@ -19,6 +19,7 @@ import {
 	alsoServesLine,
 	DEFAULT_SERVERS,
 	discoveryOff,
+	notAgentServerNext,
 	recordServedServers,
 	runningServers,
 	sharedFolderLines,
@@ -213,6 +214,12 @@ function fixOf(server: DoctorServer, startLine: string): string[] | undefined {
 			if (finding.why === "unhealthy")
 				return [
 					`restart your server at ${finding.tried[0] ?? finding.asked} in its project, then: gbench`,
+				];
+			// V9-2: something else answers there: never the start hint, which fits a silent address
+			if (finding.why === "not-agent-server")
+				return [
+					notAgentServerNext(finding.tried[0] ?? finding.asked),
+					"gbench",
 				];
 			// v1-F10: the URL on the scheme that answers
 			if (finding.why === "scheme-mismatch")
