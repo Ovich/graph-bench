@@ -4,10 +4,15 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { useScratchBenchHome } from "../lib/bench-home.fixture";
 import { storeHookRefusal, versionHook } from "./version-hook";
+
+const scratchHome = useScratchBenchHome();
 
 test("NODE_OPTIONS: the env file's kept, the hook's --import added, an older hook of ours replaced", () => {
 	const hook = versionHook();
+	// written in the test's own home, never the person's
+	expect(hook.nodeFile).toStartWith(scratchHome);
 	const options = hook.nodeOptionsFor(
 		'NODE_OPTIONS=--max-old-space-size=512 --import "file:///C:/h/capture/0.1.0/node/capture.mjs"\n',
 		tmpdir(),
