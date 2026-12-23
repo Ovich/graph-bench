@@ -206,6 +206,8 @@ export function ActivityPanel(props: {
 					<button
 						type="button"
 						className="lastcmd"
+						// a description of the newest act: one line, read whole in the list
+						data-long=""
 						title={`go there (${NEWEST_ACT_KEY})`}
 						data-testid="activity-last"
 						onClick={() => props.onGo(place)}
@@ -214,7 +216,7 @@ export function ActivityPanel(props: {
 						{wordsOf(newest.row)}
 					</button>
 				) : (
-					<span className="lastcmd" data-testid="activity-last">
+					<span className="lastcmd" data-long="" data-testid="activity-last">
 						{open
 							? countOf(lines.length, "line")
 							: newest
