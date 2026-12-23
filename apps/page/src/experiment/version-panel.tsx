@@ -1,13 +1,16 @@
 // One version, the middle panel: what it changed and what it is read against, how far it is, its result question by
 // question, then every case it is run on: the same rows in the same places from its first replay to its last answer. Read against another version, the same cases and outputs stand beside that one's.
-import type {
-	ComparisonDetail,
-	OverviewComparison,
-	OverviewExperiment,
-	VersionDiff,
+import {
+	type ComparisonDetail,
+	type OverviewComparison,
+	type OverviewExperiment,
+	type RoundView,
+	roundTimeWordsOf,
+	type VersionDiff,
 } from "@graph-bench/contracts";
 import { useMemo, useRef, useState } from "react";
 import { countOf } from "../lib/amount-words";
+import { useNow } from "../lib/clock";
 import { useVersionedRead } from "../lib/versioned-read";
 import { calibrationAddressOf } from "./calibration-address";
 import { type CaseChoice, CaseList } from "./case-list";
@@ -18,6 +21,7 @@ import type { ExperimentPlace } from "./experiment-places";
 import { questionsOf } from "./questions";
 import { comparisonDetailsOf } from "./result-details";
 import { StageSteps } from "./stage";
+import { VerdictChip } from "./verdict-chip";
 import { dayTimeOf, sinceOf } from "./verdict-figures";
 import { Tag } from "./verdict-parts";
 import { DecidedTag, placeOf } from "./version-list";
@@ -105,15 +109,33 @@ function VersionCode(props: {
 	);
 }
 
-/** When its round started, or once every judgment is in when it was judged, always in the same room; how far it is, the
- * stage under the head says. */
-function Standing({
+/** The round's time (sequential-testing §4.1, #D22): `started 13:41 · 35 min so far`, `judged 14:32 · 51 min`, `quick look
+ * 13:49 · 8 min`; a version judged before rounds came in waves, when its comparison started or was judged. */
+function RoundTime({
+	round,
 	comparison,
 }: {
+	round: RoundView | undefined;
 	comparison: ComparisonDetail["comparison"];
 }) {
+	const now = useNow(60_000);
+	const { startedAt, endedAt, quick } = round ?? {};
+	if (startedAt)
+		return (
+			<span className="xp-round-time xp-faint">
+				{roundTimeWordsOf(
+					{
+						startedAt,
+						...(endedAt ? { endedAt } : {}),
+						...(quick ? { quick } : {}),
+					},
+					now,
+					(at) => sinceOf(at, now),
+				)}
+			</span>
+		);
 	return (
-		<span className="xp-standing xp-faint">
+		<span className="xp-round-time xp-faint">
 			{comparison ? (
 				<span title={`The judges were asked on ${dayTimeOf(comparison.at)}`}>
 					{/* W-15: a round still judging started then; judged once every judgment is in */}
@@ -278,7 +300,17 @@ export function VersionPanel(props: {
 						</button>
 					)}
 				</div>
-				<Standing comparison={comparison} />
+				<span className="xp-links-end">
+					{readable[at]?.round && (
+						<VerdictChip
+							round={readable[at].round}
+							version={name}
+							confirmationsLeft={experiment.confirmationsLeft}
+							halt={readable[at].stage?.halt}
+						/>
+					)}
+					<RoundTime round={readable[at]?.round} comparison={comparison} />
+				</span>
 			</div>
 			{/* W-16: the stage as it stands, running or done, then the table: its result is the table's alone */}
 			{readable[at]?.stage && (

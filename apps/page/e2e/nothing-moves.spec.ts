@@ -141,9 +141,14 @@ function watch(selector: string) {
 			)
 				watched.halves.push(`${name}: ${result}`);
 		}
-		// T50: how far it is, in the stage's words under the version's head
-		const standing = root.querySelector('[data-component="StageLine"]');
-		if (standing) add(watched.said, standing.textContent ?? "");
+		// T50: how far it is, by the stage under way at the version's head, all done once none is (SQ8: no line under the
+		// steps): `replaying`, `judging`, `judged`
+		const steps = root.querySelector('[data-component="StageSteps"]');
+		if (steps) {
+			const under = steps.querySelector(":scope > :is(.now, .halt) > b");
+			const name = under?.textContent ?? "judged";
+			add(watched.said, name.endsWith("replays") ? "replaying" : name);
+		}
 		const cell = root.querySelector('[data-pair="p1"] .ab');
 		if (cell)
 			add(
@@ -245,11 +250,10 @@ for (const viewport of SIZES) {
 			// before any replay is in, every case and every pair is there
 			await expect(panel.locator("[data-pair]")).toHaveCount(18);
 			await page.waitForTimeout(400);
-			// how far it is, under the version's name and in its row of the list, where that is in sight; T150: no time left
-			// before 2 are in, said so
+			// how far it is, at the version's head (SQ8: in its box, no line under the steps) and in its row of the list
 			await expect(
-				page.locator('[data-component="StageLine"]:visible'),
-			).toHaveText("replaying v1 · 0 of 18 replays, estimating…");
+				page.locator('[data-component="StageSteps"]:visible > .now .count'),
+			).toContainText("0 of 18 replays");
 			// in its row of the list and at the experiment's head, where they are in sight: the same words
 			await expect(
 				page.locator('[data-component="StageTrack"]:visible'),
@@ -292,17 +296,14 @@ for (const viewport of SIZES) {
 			}
 			shop.go();
 			await shop.isDone();
-			await expect(panel.locator(".xp-standing")).toContainText("judged");
+			await expect(panel.locator(".xp-round-time")).toContainText("judged");
 			await page.waitForTimeout(700);
 			const watched = await watchedIn(page);
 			expectStill(watched);
 			if (isBeside) expectStill(await watchedIn(beside));
 			expect(watched.halves).toEqual([]);
 			// each state in its turn, never one twice
-			const states = watched.said.map(
-				// T149: judged, the finished track's total may follow
-				(each) => /^replaying|^judging|judged\b/.exec(each)?.[0] ?? each,
-			);
+			const states = watched.said;
 			expect(states.filter((each, at) => each !== states[at - 1])).toEqual([
 				"replaying",
 				"judging",
@@ -810,7 +811,7 @@ for (const [width, height] of [
 			}
 			await page.getByTestId("version-v2").click({ timeout: 30_000 });
 			const panel = page.getByTestId("panel-version");
-			const standing = panel.locator(".xp-standing");
+			const standing = panel.locator(".xp-round-time");
 			// W-15: judges asked, none answered yet: started, never judged
 			await expect(standing).toContainText(/^started \S/, {
 				timeout: 60_000,
@@ -837,13 +838,12 @@ for (const [width, height] of [
 							'[data-component="VersionHead"]',
 							".xp-sub",
 							'[data-component="StageSteps"]',
-							'[data-component="StageLine"]',
 							'[data-component="CriterionGrid"]',
 						].map(at),
 						// W-16: the table directly under the stage, no room kept for a summary
 						gap:
 							topOf('[data-component="CriterionGrid"]') -
-							bottomOf('[data-component="StageLine"]'),
+							bottomOf('[data-component="StageSteps"]'),
 						summaries: root.querySelectorAll('[data-component="VerdictLine"]')
 							.length,
 						// W-17: the pane as wide inside whether it scrolls or not
@@ -853,7 +853,7 @@ for (const [width, height] of [
 							(link) =>
 								`${getComputedStyle(link).textDecorationLine} ${getComputedStyle(link).color}`,
 						),
-						standing: root.querySelector(".xp-standing")?.textContent ?? "",
+						standing: root.querySelector(".xp-round-time")?.textContent ?? "",
 					};
 				});
 			};

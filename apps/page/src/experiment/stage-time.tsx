@@ -155,4 +155,3 @@ export function useTappedTip(steps: RefObject<HTMLElement | null>) {
 	}, [steps]);
 	return (at: number) => open === String(at);
 }
-
