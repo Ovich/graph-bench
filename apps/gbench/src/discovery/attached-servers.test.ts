@@ -74,7 +74,7 @@ function recordsInMemory(): DiscoveryRecords {
 			},
 		},
 		state: { setSchemas: () => undefined },
-		activity: { add: () => 0 },
+		activity: { add: () => 0, lastMarkOf: () => undefined },
 	};
 }
 

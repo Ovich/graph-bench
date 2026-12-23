@@ -1033,6 +1033,25 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 				const lastClear = marking.findLastIndex((row) => row.mark === "");
 				return marking.slice(lastClear + 1).map((row) => row.seq);
 			},
+			/** The newest row that sets a graph's mark ('' read as null: cleared), its cause and words (SH3-4). */
+			lastMarkOf: (graphId: string) => {
+				const row = database
+					.query<
+						{ mark: string; mark_cause: string | null; text: string },
+						[string]
+					>(
+						"SELECT mark, mark_cause, text FROM activity WHERE graph_id = ? AND mark IS NOT NULL ORDER BY seq DESC LIMIT 1",
+					)
+					.get(graphId);
+				if (!row) return undefined;
+				return {
+					mark: row.mark === "" ? null : (row.mark as GraphMark),
+					...(row.mark_cause === null
+						? {}
+						: { markCause: row.mark_cause as MarkCause }),
+					text: row.text,
+				};
+			},
 			/** The newest `limit` rows, oldest first. */
 			tail: (limit: number): ActivityRow[] =>
 				activitySince(Math.max(0, newestSeq() - limit), limit),
