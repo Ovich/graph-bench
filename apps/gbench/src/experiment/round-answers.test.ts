@@ -162,3 +162,50 @@ test("SQ5b: a guard breached on a complete round: the breach line, and next neve
 	expect(dataOf(answer).next.kind).not.toBe("finish");
 	expect(experimentOf(shop).setup.rounds?.v1?.stopped).toBeUndefined();
 });
+
+test("SQ5b: a stopped version keeps its round at a re-ask: start judges what it holds as its wave, sends none of its replays, and the dry run counts none", async () => {
+	const { mkdirSync, writeFileSync } = await import("node:fs");
+	const { join } = await import("node:path");
+	const { FILE } = await import("./shop.fixture");
+	const shop = shopWith({
+		conversations: 36,
+		threadOf: (n) => `thread-${Math.ceil(n / 3)}`,
+	});
+	mkdirSync(join(shop.folder, "readers"), { recursive: true });
+	const reader = (body: string) =>
+		writeFileSync(
+			join(shop.folder, "readers", "own.mjs"),
+			`export default ({ nodes: [{ output }] }) => ${body};`,
+		);
+	reader("output.reply ?? output");
+	shop.write(`${FILE}  read: ./readers/own.mjs\n`);
+	await shop.judged(shop.start());
+	const stopped = await shop.judged(shop.tryIt(shop.worktree("a", WORSE)));
+	expect(experimentOf(shop).setup.rounds?.v1?.stopped).toMatchObject({
+		afterWave: 1,
+	});
+	reader('"says: " + (output.reply ?? output)');
+	const dry = (await shop.start({ "dry-run": true })).text;
+	expect(dry).toMatch(
+		/reader changed: re-asking \d+ of \d+ judgments on the kept replays.*, 0 replays/,
+	);
+	const sent = shop.sent.length;
+	const before = shop.records.comparisons.of(1).length;
+	await shop.judged(shop.start());
+	expect(shop.sent).toHaveLength(sent);
+	const drawn = shop.records.comparisons
+		.of(1)
+		.slice(before)
+		.filter(({ setup }) => setup.b === "v1");
+	expect(drawn).toHaveLength(1);
+	expect(drawn[0]?.setup.wave).toMatchObject({ k: 1, complete: false });
+	const round = experimentOf(shop).setup.rounds?.v1;
+	expect(round?.stopped).toMatchObject({ afterWave: 1 });
+	expect(round?.done.find(({ wave }) => wave === 1)?.comparison).toBe(
+		drawn[0]?.n,
+	);
+	// read as before: its stop, never a whole verdict on part of its replays
+	const shown = show(shop, "v1");
+	expect(shown.text.split("\n")[1]).toBe(stopped.text.split("\n")[1]);
+	expect(shown.next).toEqual(stopped.next);
+});

@@ -59,6 +59,7 @@ import { atOnceFirst } from "./rate-limit-room";
 import { atOnceOf, REPLAYS } from "./replays";
 import { replaysText } from "./replays-text";
 import { roundPlanLines, wavesAtStart } from "./round-plan";
+import { keepWaveDrawn, waveLeftOpenOf } from "./round-run";
 import { rubricsOf } from "./rubric-history";
 import {
 	type Compared,
@@ -307,11 +308,18 @@ function askedByStart(
 	return {
 		versions,
 		asked: versions.length
-			? versions.flatMap((version, index) =>
-					judgedPairsOf(at, experiment, version, {
-						withSelfCheck: index === 0,
-					}),
-				)
+			? versions.flatMap((version, index) => {
+					// a round left open keeps its wave: what it holds judged again there, never against its parent
+					const wave = waveLeftOpenOf(context.records, experiment, version);
+					if (!wave)
+						return judgedPairsOf(at, experiment, version, {
+							withSelfCheck: index === 0,
+						});
+					return [
+						...(index === 0 ? [{ a: original, b: original }] : []),
+						{ a: original, b: version, wave },
+					];
+				})
 			: [{ a: original, b: original }],
 	};
 }
@@ -333,7 +341,15 @@ function askedAgainLines(
 		setup: { ...held.setup, rubric: rubricOfFile(read, context.clock()) },
 	};
 	const judged = judgedOf(records, asNow, references);
-	const lacking = lackingOf(records, held, held.setup.versions, replays);
+	// a round left open sends none of its replays at a re-ask
+	const lacking = lackingOf(
+		records,
+		held,
+		held.setup.versions.filter(
+			(version) => !waveLeftOpenOf(records, held, version),
+		),
+		replays,
+	);
 	return reaskedLines(
 		context,
 		judged,
@@ -534,7 +550,9 @@ async function started(
 	const judged = judgedOf(records, experiment, plan.references);
 	const setAside = setAsideIn(experiment);
 	const { versions, asked } = askedByStart(context, experiment, judged);
-	const [selfCheck] = await scored(context, judged, asked, again, ways.wait);
+	const drawn = await scored(context, judged, asked, again, ways.wait);
+	for (const each of drawn) keepWaveDrawn(records, experiment.n, each);
+	const [selfCheck] = drawn;
 	offerLabels(records, experiment);
 	const next = versions.at(-1);
 	const nextVersion = nextVersionOn(context, original);
