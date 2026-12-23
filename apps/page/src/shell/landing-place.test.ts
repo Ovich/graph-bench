@@ -1,6 +1,7 @@
-// A fresh page lands on a live graph, never one "not served now" (graph-bench-large-state#D13).
+// Where the page lands and `n` goes: the newest place, one rule (G-1, G-3, G-6).
 import { expect, test } from "bun:test";
 import type {
+	ActivityRow,
 	AgentServerState,
 	GraphState,
 	InstanceState,
@@ -38,69 +39,99 @@ test("no served graph: no landing graph", () => {
 	).toBeUndefined();
 });
 
+type Listed = {
+	graphId: string;
+	name: string;
+	startedAt: string;
+	status?: string;
+};
+
 const stateWith = (
 	servers: AgentServerState[],
-	runs: { graphId: string; name: string }[],
+	runs: Listed[],
 	notAttached: GraphState[] = [],
 ): InstanceState =>
 	({ servers, notAttached, runs }) as unknown as InstanceState;
 
-test("L-a: an address that names nothing lands on the newest recorded run, even with a graph served", () => {
-	const state = stateWith(
-		[server("http://b", true, [graph("research", "up")])],
-		[
-			{ graphId: "profile_reading", name: "r7" },
-			{ graphId: "research", name: "r2" },
-		],
-	);
-	expect(landingPlaceOf(state, { isNewestRunAsked: true })).toEqual({
-		graphId: "profile_reading",
-		run: "r7",
-	});
-});
+const act = (seq: number, at: string, place: object): ActivityRow =>
+	({
+		seq,
+		at,
+		act: true,
+		command: "gbench",
+		text: "",
+		...place,
+	}) as ActivityRow;
 
-test("L-a: nothing served and runs recorded under a server that is down: the newest run, never the empty state", () => {
-	const state = stateWith(
-		[server("app:", false, [graph("profile_reading", "cant-reach")])],
-		[{ graphId: "profile_reading", name: "seeded-3" }],
-	);
-	expect(landingPlaceOf(state)).toEqual({
-		graphId: "profile_reading",
-		run: "seeded-3",
-	});
-	expect(landingPlaceOf(state, { isNewestRunAsked: true })).toEqual({
-		graphId: "profile_reading",
-		run: "seeded-3",
-	});
-});
-
-test("a fresh page lands on the first served graph (D13); with no run recorded, an address gone does too", () => {
-	const state = stateWith(
-		[server("http://b", true, [graph("research", "up")])],
-		[{ graphId: "agent_js", name: "r1" }],
-	);
-	expect(landingPlaceOf(state)).toEqual({ graphId: "research" });
-	expect(
-		landingPlaceOf(stateWith(state.servers, []), { isNewestRunAsked: true }),
-	).toEqual({ graphId: "research" });
-});
-
-test("nothing read, or nothing served nor recorded: no landing (the page waits)", () => {
-	expect(landingPlaceOf(null)).toBeUndefined();
-	expect(landingPlaceOf(stateWith([], []))).toBeUndefined();
-});
-
-test("L-4: the newest run asked (n with an act naming no run) is a live one first, else the newest recorded", () => {
-	const state = {
-		servers: [server("http://b", true, [graph("research", "up")])],
-		notAttached: [],
-		runs: [
-			{ graphId: "profile_reading", name: "r9", status: "success" },
-			{ graphId: "application", name: "r4", status: "running" },
-		],
-	} as unknown as InstanceState;
-	expect(landingPlaceOf(state, { isNewestRunAsked: true })).toEqual({
+// the client's turn (G-1, G-3, G-6): a seeded run at 03:14, app runs since, one running, an older stale "running" one
+const turn: Listed[] = [
+	{ graphId: "intake", name: "r30", startedAt: "2026-12-23T12:56:00.000Z" },
+	{
 		graphId: "application",
-		run: "r4",
+		name: "r399",
+		startedAt: "2026-12-23T12:50:00.000Z",
+		status: "running",
+	},
+	{
+		graphId: "application",
+		name: "r390",
+		startedAt: "2026-12-23T12:45:00.000Z",
+	},
+	{
+		graphId: "profile_reading",
+		name: "r156",
+		startedAt: "2026-12-23T11:20:00.000Z",
+		status: "running",
+	},
+	{
+		graphId: "intake",
+		name: "seeded-it-en-v1-ai",
+		startedAt: "2026-12-23T03:14:00.000Z",
+	},
+];
+
+test("G-1/G-6: the newest place is the run started last across every graph, never an older running one, nor a served graph first", () => {
+	const state = stateWith(
+		[server("http://b", true, [graph("research", "up")])],
+		[...turn].reverse(),
+	);
+	expect(landingPlaceOf(state, [])).toEqual({ graphId: "intake", run: "r30" });
+});
+
+test("G-1: the agent's last act (a seeded run's verb at 03:14) is older than the newest run: the run wins", () => {
+	const seededAct = act(9, "2026-12-23T03:14:05.000Z", {
+		graphId: "intake",
+		run: "seeded-it-en-v1-ai",
+	});
+	expect(landingPlaceOf(stateWith([], turn), [seededAct])).toEqual({
+		graphId: "intake",
+		run: "r30",
+	});
+});
+
+test("an act newer than every run (a lab's send) is where the page lands", () => {
+	const labAct = act(12, "2026-12-23T13:00:00.000Z", { lab: "a" });
+	expect(landingPlaceOf(stateWith([], turn), [labAct])).toEqual({ lab: "a" });
+});
+
+test("nothing recorded nor done: the first served graph (D13), else the waiting page", () => {
+	expect(
+		landingPlaceOf(
+			stateWith([server("http://b", true, [graph("research", "up")])], []),
+			[],
+		),
+	).toEqual({ graphId: "research" });
+	expect(landingPlaceOf(null, [])).toBeUndefined();
+	expect(landingPlaceOf(stateWith([], []), [])).toBeUndefined();
+});
+
+test("G-6: an act naming a run, however recent (a show of r156), never outranks the run started last; only a lab's does", () => {
+	const showAct = act(14, "2026-12-23T13:05:00.000Z", {
+		graphId: "profile_reading",
+		run: "r156",
+	});
+	expect(landingPlaceOf(stateWith([], turn), [showAct])).toEqual({
+		graphId: "intake",
+		run: "r30",
 	});
 });

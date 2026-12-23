@@ -95,8 +95,13 @@ export function useShownGraph(options: {
 		`${shownGraph?.state ?? ""}|${shownGraph?.since ?? ""}|${serverUrl}`,
 		isStructureAsked(server, shownGraph),
 	);
+	// G-3: a place that names no run is its graph's newest, never the run a read for a named one left held (#application
+	// opened from application/r398 while r399 ran kept r398): until a read asking no name answers, none is shown
+	const isHeldFromBefore =
+		askedRun === undefined && view.runReadFor !== undefined;
 	// The run read for another graph is never shown over this one, even for a moment (v2-F20).
-	const readRun = view.run?.graphId === graphId ? view.run : undefined;
+	const readRun =
+		view.run?.graphId === graphId && !isHeldFromBefore ? view.run : undefined;
 	const runName = askedRun ?? readRun?.name;
 	useEffect(() => {
 		if (place && !place.run && readRun && came.current?.place !== place)
