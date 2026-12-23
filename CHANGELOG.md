@@ -13,6 +13,7 @@
 - A version an experiment only looked at (`--only`) takes no number: it is shown and read by its short commit, and a full `try` then gives it the next `v<n>`. Looks in earlier records lose the `v<n>` they were shown with, so `try v3` no longer reaches a look.
 - A version's address carries its experiment: `gbench://<project>/exp:<n>/v<n>`, in `--json` and on the page, and reads back to it.
 - A version's server logs are named by its short commit (`<commit7>.log`, the original's `original.log`), not by its version name. The lines that point to a log give its path.
+- `start --check` is now `start --dry-run`. `--check` is refused, exit 2, naming the new flag.
 
 ### Changed
 
@@ -71,7 +72,7 @@
 - The brief writes the running experiment in its own numbering, as `show` does.
 - A count of one sample says "1 sample".
 - Only what changed is asked again. A judgment handed out exactly as one already answered in the same experiment (same question, case, outputs, order and round) takes that answer, answers from before this release included where everything they were drawn from was recorded. After a reader changes, only the items whose output changed are asked again. The dry run, `start`, `try` and `finish` say it as one count: "reader changed: N judgments asked again on the kept replays, M replays". A reader changed alone that asks nothing again keeps the set of questions; a changed check is a new set.
-- Every stage under way says its time left, from the records: replays from their pace, judging from its rate over the last minutes ("about 6 min left"). A stage that stalls says so in its own words, "stalled 16 min on v7's server: gbench doctor" or "stalled 6 min on the judging agent: gbench judge", in bare `gbench` and on the page alike. Replays count those back, and those in flight beside them once none came back for a minute. The stall clock and a stage's start come from the records, so a restart of the bench does not reset them.
+- Every stage under way says its time left, from the records: replays from their pace, judging from its rate over the last minutes ("about 6 min left"). A stage that stalls says so in its own words, "no progress for 16 min · its server's log: <path>" for replays or "stalled 6 min on the judging agent: gbench judge", in bare `gbench` and on the page alike. A time left that went stale is dropped, never left frozen. Replays count those back, and "N in flight for M min" counts from the last one in. A count's rate is its own line's, never an earlier line's. The stall clock and a stage's start come from the records, so a restart of the bench does not reset them.
 - A stage never goes backwards: a version all in stays at its last stage ("v2 judged"). A version not in the line under way keeps where its records stand.
 - A version mid-replay is named one way in bare `gbench`, `show exp:<n>`, a held line and the page.
 - A version's head says "judges asked <when>" until every judge file is answered. `show exp:<n>` puts judge files waiting, and `gbench judge`, first. One line judging several versions heads its stage with every judgment it asked.
@@ -105,10 +106,14 @@
 - An experiment's versions are named as it calls them on every line: `show original`'s next lines, another experiment's sample (`from exp:1 start …`), hints that keep `exp:<n>/`, and a next-version hint that names the `try` line it means.
 - A look tried in full nowhere is named by its short commit from its first line; once tried in full, its commit is pointed to its `v<n>` ("<commit> is now v<n>"). `show <commit>` reads a look with no replay kept.
 - A version server that ends while loading fails the line, exit 1, quoting the error its log ends on; the next line says to fix the code, and a look typed by its commit is tried again from its folder.
-- `show <version> --against` reads a pair judged against each other either way round, counts and reasons included.
+- `show <version> --against` reads a pair judged against each other either way round, counts and reasons included, with a qualified address (`exp:<n>/v<n>`) as with a bare one; its `--json` carries the verdicts. Every replay address a pair prints reads back in `show`.
 - A version server left running by an earlier bench (one killed mid-line) is taken over: stopped and started anew, never reused. The next bench goes on with the replays already in. The check reads a server's graphs within its own bound, not the short health-check wait.
-- A replay stage with nothing in flight and nothing back for 5 min says "no progress for N min · its server's log: <path>", never a frozen time left. Replays held before a version server's restart stay counted after it.
+- A replay stage with nothing back for 5 min (or three times its pace) says "no progress for N min · its server's log: <path>", those still out counted. A version server that takes a request and answers nothing in time stops the line, exit 4, naming its log, never exit 1 with a stack trace. Replays held before a version server's restart stay counted after it.
 - `try --replays N` counts every stage as N per case from the line's first replay.
+- `show` says "now: nothing under way" while the experiment runs and no line is at work. While another line takes over and names no version yet, a version stopped mid-replays reads stopped, never replaying with a time left.
+- Judge files of several versions waiting say how many each: "95 judge files waiting (92 of v2, 3 of v1)", in the CLI and on the page.
+- A server that ends while loading quotes its error line once, and the answer ends on `next:` with the fix as a hint over the `try` line. Bare `gbench` with a server not answering ends on `next: gbench doctor --url …`, and `doctor` on its start hint.
+- A search under a prefix the seed in force declares is told to record again, never to declare it.
 - A version past its replays whose judges have yet to answer keeps its judging stage and its files waiting, the line under way or not.
 - Scores round away float noise: never "−0" or "-2e-16". The dry run names which finish took the held-back confirmation ("taken by exp:3's finish: none left") and how many more conversations would refresh it, or read smaller changes.
 
@@ -165,6 +170,9 @@
 - The version panel opens in place, without a slide.
 - Activity says a repeated read once, and a judge that ended with nothing to do not at all.
 - Every judged row's tip ends on the original's spread against itself, as `show` says it. One `record on` is one row in Activity. While judges answer, the experiments list says the line's own judging count and holds still.
+- While the original's replays come in, a version's stage boxes read them from their own times, as `show`'s stage line does, never done. A version whose replays still come in opens at its replays, never at an earlier comparison's pairs.
+- The guards' tip says each spread against the original in `show`'s words. A mark on too few cases gives no score or interval, only why it can't tell.
+- A server last seen today says the time alone, an older day its date, in bare `gbench` and on the page. The empty-homes banner names the projects it can and counts the others, never an internal hash.
 
 ### Disk
 
