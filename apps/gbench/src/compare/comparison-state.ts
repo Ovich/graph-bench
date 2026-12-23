@@ -11,8 +11,8 @@ import {
 	type PairJudgement,
 	partlyReadTexts,
 	scoreRangeWordsOf,
-	scoreSpanWordsOf,
 	scoreWordOf,
+	spreadWordsOf,
 	standingWordOf,
 	tooLongText,
 } from "@graph-bench/contracts";
@@ -287,7 +287,7 @@ export function spreadText(verdict: CriterionVerdict): string | undefined {
 		withinSpread && interval
 			? `, ${scoreWordOf(verdict, interval.value)} inside it`
 			: "";
-	return `the original against itself ${scoreSpanWordsOf(verdict, spread)}${figure}`;
+	return `${spreadWordsOf(verdict)}${figure}`;
 }
 
 function beyondText(verdict: CriterionVerdict): string {
