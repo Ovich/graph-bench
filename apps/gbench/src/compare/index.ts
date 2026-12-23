@@ -59,6 +59,15 @@ export { shareOf } from "./checks";
 export type { CaseSet, JudgedExperiment } from "./comparison-for";
 export { isComparisonAddress, showComparisonAnswer } from "./comparison-show";
 export { type Confirmation, confirmationOf } from "./confirmation";
+export {
+	type FutilityBar,
+	type FutilityStop,
+	futilityBarOf,
+	futilityStopOf,
+	type GradesHeld,
+	type PairsHeld,
+	type QuestionHeld,
+} from "./futility";
 export type { HandedOut } from "./judging";
 export { ordersOf, pairAnswersOf, pairRowsOf } from "./pair-answers";
 export { caseStoreView, storeViewLines, storeViewOf } from "./store-view";
