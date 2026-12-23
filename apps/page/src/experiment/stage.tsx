@@ -32,8 +32,18 @@ const roomOf = (stage: ExperimentStage): string | undefined =>
 		? `${stage.words.split(", ")[0]}${WIDEST_PACE}`
 		: undefined;
 
+/** D4-1: a stage before the one it stands at whose own count is still coming in (the original's replays beside a
+ * version's, `try --replays N`): its count from its times, as show's stage line says it. */
+const stillComingOf = (stage: ExperimentStage, at: number) => {
+	const times = stage.times?.find((each) => each.at === at);
+	return at < stage.at && times && times.of > 0 && times.done < times.of
+		? times
+		: undefined;
+};
+
 /** A stage's place against where it stands: done, under way, stopped there, or to come. */
 function placeOf(stage: ExperimentStage, at: number): string {
+	if (stillComingOf(stage, at)) return stage.halt ? "" : "now";
 	if (stage.at === STAGES || at < stage.at) return "done";
 	if (at === stage.at && isAllIn(stage)) return "done";
 	if (at > stage.at) return "";
@@ -134,8 +144,10 @@ export function StageSteps(props: { stage: ExperimentStage; version: string }) {
 		>
 			{NAMES(props.version).map((name, at, names) => {
 				const place = placeOf(stage, at);
-				const count =
-					place === "done"
+				const coming = stillComingOf(stage, at);
+				const count = coming
+					? `${coming.done} of ${coming.of} ${coming.at === 3 ? "judgments" : "replays"}`
+					: place === "done"
 						? "done"
 						: place
 							? `${stage.done ?? 0} of ${stage.of ?? 0} ${stage.unit ?? ""}`
