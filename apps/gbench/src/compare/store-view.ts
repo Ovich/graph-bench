@@ -2,6 +2,7 @@
 // change against it (one per key, a key left as it was not listed), the reads the seed did not cover, every store call in
 // order. Keys are paired by namespace and key only: the bench never guesses two keys are one item.
 import {
+	BEFORE_NOT_READ,
 	changeKindsText,
 	LARGE_NAMESPACE_ITEMS,
 	type StoreChange,
@@ -92,9 +93,12 @@ export function storeViewOf(
 		[...before].map(([key, item]) => [key, item.value]),
 	);
 	const written = new Map<string, { namespace: string[]; key: string }>();
+	// H-1: the keys written before the app read them: what the write replaced is not known, never guessed absent
+	const unread = new Set<string>();
 	for (const line of lines) {
 		if (line.op !== "put" && line.op !== "delete") continue;
 		const at = keyOf(line);
+		if (!written.has(at) && line.beforeNotRead) unread.add(at);
 		written.set(at, { namespace: line.namespace, key: line.key });
 		if (line.op === "put") after.set(at, line.value);
 		else after.delete(at);
@@ -102,6 +106,17 @@ export function storeViewOf(
 	const changes = [...written].flatMap(([at, item]): StoreChange[] => {
 		const was = before.get(at);
 		const isThere = after.has(at);
+		if (!was && unread.has(at))
+			return [
+				isThere
+					? {
+							...item,
+							change: "write",
+							beforeNotRead: true,
+							after: after.get(at),
+						}
+					: { ...item, change: "remove", beforeNotRead: true },
+			];
 		if (!was)
 			return isThere ? [{ ...item, change: "add", after: after.get(at) }] : [];
 		if (!isThere) return [{ ...item, change: "remove", before: was.value }];
@@ -152,9 +167,26 @@ export function storeViewOf(
 
 const text = (value: unknown) => JSON.stringify(value);
 
-/** `add ["profile_writes","u1"] "w-2": {…}` (keys and queries JSON-quoted, T96 #8), `edit … : before → after`, `remove … (was …)`. */
-const changeLine = ({ namespace, key, change, before, after }: StoreChange) =>
-	`${change} ${text(namespace)} ${text(key)}${change === "add" ? `: ${text(after)}` : change === "remove" ? ` (was ${text(before)})` : `: ${text(before)} → ${text(after)}`}`;
+/** What a change line says after its address: `: {…}` added, `: before → after` edited, ` (was …)` removed; a write
+ * whose before the app never read says so (H-1), `: {…} · before not read`. */
+const changeWords = ({
+	change,
+	before,
+	after,
+	beforeNotRead,
+}: StoreChange): string => {
+	if (change === "remove")
+		return beforeNotRead
+			? ` · ${BEFORE_NOT_READ}`
+			: ` (was ${text(before)})`;
+	if (change === "edit") return `: ${text(before)} → ${text(after)}`;
+	return `: ${text(after)}${beforeNotRead ? ` · ${BEFORE_NOT_READ}` : ""}`;
+};
+
+/** `add ["profile_writes","u1"] "w-2": {…}` (keys and queries JSON-quoted, T96 #8), `edit … : before → after`, `remove … (was …)`,
+ * `write … : {…} · before not read`. */
+const changeLine = (change: StoreChange) =>
+	`${change.change} ${text(change.namespace)} ${text(change.key)}${changeWords(change)}`;
 
 /** `### store changes`, one line per change, for a reader that reads the run's final state (store-capture §5). */
 export function storeChangesText({

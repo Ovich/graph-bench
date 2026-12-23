@@ -125,7 +125,7 @@ describe("the node hook's store capture", () => {
 	);
 
 	test(
-		"T94 #1: an undeclared touch takes only what it read, before the call tree wrote there; a write its own item; items once",
+		"T94 #1: an undeclared touch takes only what it read, before the call tree wrote there; a write takes nothing (H-1); items once",
 		async () => {
 			const run = await runIntakeApp(standIn.url, []);
 			const snapshots = linesOf(run, "snapshot");
@@ -140,15 +140,10 @@ describe("the node hook's store capture", () => {
 				// 17a: a get that found nothing takes its absence
 				["soft_skills,u1", []],
 				["profile,u1", ["note"]],
-				// first touched by the nested entry's write of w-1, which exists: taken before it, so the write reads "edit"
-				["profile_writes,u1", ["w-1"]],
-				["profile_writes,u1", []],
-				["profile_writes,u1", ["w-0"]],
+				// H-1: the nested entry's writes to profile_writes read nothing first: the hook never reads the app's store
 			]);
 			expect(snapshots.every((line) => line.partial === true)).toBe(true);
 			expect(snapshots.some((line) => line.subtree)).toBe(false);
-			const [, reading] = linesOf(run, "invoke");
-			expect(snapshots[3]?.entry).toBe(reading?.entry);
 			expect(linesOf(run, "item")[0]).toMatchObject({
 				created_at: expect.any(String),
 				updated_at: expect.any(String),
@@ -508,18 +503,11 @@ describe("the node hook's store capture", () => {
 	);
 
 	test(
-		"T94: ops issued together reach the store in the app's order, whatever the taking before each awaits",
+		"T94: ops issued together reach the store in the app's order, the hook reading nothing before a write (H-1)",
 		async () => {
 			const run = await safetyApp(["scenario=order"]);
 			expect(run.output.error).toBeUndefined();
-			// each first-touched item is read alone before its write; the known `k` waits for the delete before it
-			expect(run.output.received).toEqual([
-				"get k",
-				"put k",
-				"get x",
-				"delete x",
-				"put k",
-			]);
+			expect(run.output.received).toEqual(["put k", "delete x", "put k"]);
 		},
 		PER_RUN_TIMEOUT_MS,
 	);
@@ -679,9 +667,33 @@ describe("the node hook's store capture", () => {
 				]),
 			).toEqual([
 				["documents,person,u1", ["cv"], false, true],
-				["documents,person,u1", [], false, true],
 				["profile,u1", ["note"], true, true],
 			]);
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
+		"H-1: a write-only namespace: the hook never reads the app's store, no hook error, each write's unread before said once",
+		async () => {
+			const run = await safetyApp(["scenario=writeonly"]);
+			expect(run.output.error).toBeUndefined();
+			expect(run.lines.filter((line) => line.phase === "hook_error")).toEqual(
+				[],
+			);
+			expect(run.output.received).toEqual(["put w-1", "put w-1", "delete w-2"]);
+			expect(
+				linesOf(run, "store").map((line) => [
+					line.op,
+					line.key,
+					line.beforeNotRead,
+				]),
+			).toEqual([
+				["put", "w-1", true],
+				["put", "w-1", undefined],
+				["delete", "w-2", true],
+			]);
+			expect(linesOf(run, "snapshot")).toEqual([]);
 		},
 		PER_RUN_TIMEOUT_MS,
 	);

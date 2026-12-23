@@ -272,3 +272,41 @@ test("V4-6: a delete of an item the store never held is one kind in both views, 
 	expect(byItem[0] && rowWordsOf(byItem[0])).toEqual(nothingThere);
 	expect(inOrder[0] && opWordsOf(inOrder[0])).toEqual(nothingThere);
 });
+
+test("H-1: a write or delete before the app read the item says `before not read`, as the CLI's changes", () => {
+	const ns = ["profile_writes", "person", "u1"];
+	const op = (seq: number, kind: "put" | "delete", key: string) => ({
+		step: 1,
+		node: "gather",
+		seq,
+		op: kind,
+		namespace: ns,
+		key,
+	});
+	const view: StoreView = {
+		seed: [],
+		seedNamespaces: [],
+		changes: [
+			{
+				namespace: ns,
+				key: "w-1",
+				change: "write",
+				beforeNotRead: true,
+				after: { text: "b" },
+			},
+			{ namespace: ns, key: "w-2", change: "remove", beforeNotRead: true },
+		],
+		misses: [],
+		ops: [op(1, "put", "w-1"), op(2, "delete", "w-2")],
+	};
+	const written = storeRowsOf(view);
+	expect(written.map((row) => [row.key, row.kind, row.beforeNotRead])).toEqual([
+		["w-1", "written", true],
+		["w-2", "removed", true],
+	]);
+	expect(written.map((row) => rowWordsOf(row))).toEqual([
+		{ text: "written · before not read", rest: '{text: "b"}' },
+		{ mark: "−", text: "removed · before not read" },
+	]);
+	expect(storeCountsOf(view).changeKinds).toBe("1 removed, 1 written");
+});

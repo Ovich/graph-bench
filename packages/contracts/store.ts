@@ -132,6 +132,9 @@ export type StoreLine = CaptureLineHead & {
 	miss?: true;
 	/** A miss whose namespace holds the run's own id (T82): `configurable.thread_id` or `configurable.run_id`. */
 	keyedBy?: string;
+	/** A put or delete whose item the app read neither before nor through its namespace whole (H-1): the hook never
+	 * reads the store for it, so what it replaced is not known. */
+	beforeNotRead?: true;
 } & StoreCall;
 
 /** A read outside the snapshot on replay, or any read as the view lists it, with its node and step. */
@@ -271,18 +274,25 @@ export interface ProposedMix {
 export interface StoreChange {
 	namespace: string[];
 	key: string;
-	change: "add" | "edit" | "remove";
+	/** `write`: a put whose before the app never read (H-1), never guessed an add. */
+	change: "add" | "edit" | "remove" | "write";
+	/** A `write`, or a `remove` whose removed value the app never read (H-1). */
+	beforeNotRead?: true;
 	/** The seed's value. */
 	before?: unknown;
 	/** The run's last write. */
 	after?: unknown;
 }
 
+/** What a write whose before the app never read says, in the CLI's changes and the page's Store tool alike (H-1). */
+export const BEFORE_NOT_READ = "before not read";
+
 /** What each kind of change is called where the changes are counted: the page's row chips' words. */
 const CHANGE_KIND_WORDS = {
 	add: "added",
 	edit: "edited",
 	remove: "removed",
+	write: "written",
 } as const;
 
 /**
@@ -292,7 +302,7 @@ const CHANGE_KIND_WORDS = {
 export const changeKindsText = (
 	changes: readonly Pick<StoreChange, "change">[],
 ): string =>
-	(["add", "edit", "remove"] as const)
+	(["add", "edit", "remove", "write"] as const)
 		.map(
 			(kind) =>
 				[kind, changes.filter((each) => each.change === kind).length] as const,
