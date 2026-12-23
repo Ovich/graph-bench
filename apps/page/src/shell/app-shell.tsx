@@ -268,6 +268,7 @@ export function AppShell() {
 			<FrameBar
 				benchAnswered={lastState !== null}
 				spending={lastState?.spending}
+				project={projectName}
 			/>
 			{graphPlace && (
 				<RunHeader
