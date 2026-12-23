@@ -4,11 +4,12 @@ import {
 	type CriterionVerdict,
 	type OverviewVerdict,
 	questionWordOf,
+	type RoundStop,
+	roundStandingWordOf,
 	type StandingWord,
 	scoreSpanWordsOf,
 	scoreWordOf,
 	standingWordOf,
-	valueReachOf,
 } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
 import { identifierOf } from "./criterion-name";
@@ -55,6 +56,31 @@ export function outcomeResultOf(word: string): {
 	return { word, mark: "~", tone: "plain" };
 }
 
+/** A question read on a round's waves so far, under the bar's `least` (sequential-testing §2.6): too few to tell. */
+export const isTooFewOf = (
+	verdict: Pick<CriterionVerdict, "standing" | "partial" | "n" | "needed">,
+): boolean =>
+	verdict.standing === "too few cases" ||
+	(verdict.partial === true && verdict.n < verdict.needed);
+
+/** A question's result in one word on its row, the round's word while it runs in waves (sequential-testing §2.6): never
+ * better or worse before its last wave; under `least` can't tell; running, `· not a verdict`, uncoloured; stopped, can't
+ * tell. A comparison of whole versions reads as `resultOf`. */
+export function questionResultOf(
+	verdict: CriterionVerdict,
+	stop?: RoundStop,
+): Result {
+	if (!verdict.partial || verdict.standing === "not judged yet")
+		return resultOf(verdict);
+	if (isTooFewOf(verdict)) return RESULTS["can't tell"];
+	const {
+		word,
+		mark = "·",
+		tone,
+	} = outcomeResultOf(roundStandingWordOf(verdict, stop));
+	return { word, mark, tone };
+}
+
 /** A question with no result yet, in the CLI's words: `to judge` while no judgment reached it (V6-1), show's `can't tell`
  * and why on too few cases, `can't tell · too few cases` (V5-4); none for a result, or a guard already worse. */
 export function noResultWordsOf(
@@ -72,13 +98,16 @@ export const casesWordsOf = (cases: number, conversations: number): string =>
 	`${countOf(cases, "case")}${conversations === cases ? "" : ` from ${countOf(conversations, "conversation")}`}`;
 
 /** `+48`, `−10`, `0`; "" before it is judged (V6-2: the contracts' score words, as show and compare say them). */
-export function figureOf(verdict: OverviewVerdict): string {
+export function figureOf(verdict: Scored): string {
 	const interval = verdict.winRate ?? verdict.difference;
 	return interval ? scoreWordOf(verdict, interval.value) : "";
 }
 
+/** What a score is scaled by: the interval's kind and the question's grader. */
+type Scored = Pick<OverviewVerdict, "winRate" | "difference" | "grader">;
+
 /** `−10 to +100`; "" before it is judged. */
-export function intervalWordsOf(verdict: OverviewVerdict): string {
+export function intervalWordsOf(verdict: Scored): string {
 	const interval = verdict.winRate ?? verdict.difference;
 	return interval ? scoreSpanWordsOf(verdict, interval) : "";
 }
@@ -147,30 +176,6 @@ const STANDING_TOLD: Record<string, string> = {
 export const standingSentenceOf = (
 	verdict: Pick<OverviewVerdict, "standing" | "guardrail">,
 ): string => STANDING_TOLD[standingTold(verdict)] ?? standingTold(verdict);
-
-type Scaled = Pick<CriterionVerdict, "winRate" | "difference" | "grader">;
-
-const within = (share: number) => Math.max(0, Math.min(100, share * 100));
-
-/** Where a case's difference stands on the question's scale, 0 to 100, none of it at 50. */
-export const placeOn = ({ winRate, grader }: Scaled, delta: number): number =>
-	within((delta / (winRate ? 1 : valueReachOf(grader)) + 1) / 2);
-
-/** Where the score and its interval stand on that scale; none before it is judged. */
-export function placesOf(
-	verdict: Scaled,
-): { value: number; low: number; high: number } | undefined {
-	const { winRate, difference } = verdict;
-	const interval = winRate ?? difference;
-	if (!interval) return undefined;
-	const place = (value: number) =>
-		winRate ? within(value) : placeOn(verdict, value);
-	return {
-		value: place(interval.value),
-		low: place(interval.low),
-		high: place(interval.high),
-	};
-}
 
 /** `17 Dec`. */
 const dayOf = (at: string): string =>

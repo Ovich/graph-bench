@@ -39,7 +39,7 @@ test("each project named over its experiments (its budget is the frame's corner,
 		/>,
 	);
 	expect(textOf(html)).toBe(
-		"Experiment Best Results Last support-desk exp:1 Is the reply warmer? v3 ▲ tone ▼ length 12 min exp:0 Shorter refunds? nothing better 12 min stopped docs-search",
+		"Experiment Best Confidence interval Results Last support-desk exp:1 Is the reply warmer? v3 no result yet ▲ tone ▼ length 12 min exp:0 Shorter refunds? no result yet nothing better 12 min stopped docs-search",
 	);
 	expect(html).not.toContain("$5.00");
 	expect(html).toContain('href="/open/shop#exp:1"');
@@ -70,7 +70,7 @@ test("one under way says what it does while nothing is better yet, and on what b
 	expect(shown({ doing, stage })).toContain('data-component="StageTrack"');
 	// alone, whatever the best is so far: the result takes its place at the end
 	expect(textOf(shown({ doing, stage, best: experiment.best }))).toEndWith(
-		"Is the reply warmer? v3 replaying v3 · 24 of 36 replays 18 Dec",
+		"Is the reply warmer? v3 no result yet replaying v3 · 24 of 36 replays 18 Dec",
 	);
 	// a halt stays with its short cause, the whole in its tooltip
 	const halt = {
@@ -90,7 +90,7 @@ test("a project's own page: its experiments alone, its name left to the menu, it
 			<Experiments overview={{ experiments }} onLab={() => {}} />,
 		);
 	expect(textOf(shown([experiment]))).toStartWith(
-		"Experiment Best Results Last exp:1 Is the reply warmer?",
+		"Experiment Best Confidence interval Results Last exp:1 Is the reply warmer?",
 	);
 	expect(shown([experiment])).not.toContain("dg-group");
 	expect(textOf(shown([]))).toBe(
@@ -163,9 +163,9 @@ test("W-6: at its least, the Results column holds a running stage's widest words
 			rowOf={() => ({})}
 		/>,
 	);
-	// the tracks in the columns' order: Experiment, Best, Results…
+	// the tracks in the columns' order: Experiment, Best, Confidence interval, Results…
 	const least = Number(
-		/--dg-tracks:minmax\(\d+px, max-content\) max-content minmax\((\d+)px/.exec(
+		/--dg-tracks:minmax\(\d+px, max-content\) max-content minmax\(240px, max-content\) minmax\((\d+)px/.exec(
 			html,
 		)?.[1],
 	);

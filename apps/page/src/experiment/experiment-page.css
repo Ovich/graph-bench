@@ -33,38 +33,22 @@
 .xp-zero {
 	color: var(--faint);
 }
-/* the results table with no room for it whole (T46): a name over two lines, broken after a hyphen; the interval's words
-   under the score */
+/* the results table with no room for it whole (T46): a name over two lines, broken after a hyphen */
 .xp-results.narrow .criterion,
 .xp-results.narrow .criterion > .term {
 	white-space: normal;
 	line-height: 1.3;
 }
-/* a cell as wide as the widest it says (SH3-10): a result, the narrow form's interval; its words change, nothing beside
+/* a cell as wide as the widest it says (SH3-10): a result; its words change, nothing beside
    it moves */
 .xp-room {
 	display: inline-grid;
-}
-small.xp-room {
-	font-size: var(--t1);
-}
-small.xp-room > .xp-score-interval {
-	font-size: var(--t3);
 }
 .xp-room::after {
 	content: attr(data-room);
 	height: 0;
 	overflow: hidden;
 	visibility: hidden;
-}
-.xp-score-interval {
-	display: inline-grid;
-	justify-items: end;
-	line-height: 1.25;
-}
-.xp-score-interval small {
-	color: var(--faint);
-	font-size: var(--t1);
 }
 .xp button {
 	border: 0;
@@ -958,4 +942,19 @@ small.xp-room > .xp-score-interval {
 	.xp-fold > :is(summary, .xp-fold-name)::before {
 		transition: none;
 	}
+}
+/* the main question's row, the Confidence interval its main element: 42 px (sequential-testing §4.1 item 3) */
+[data-component="CriterionGrid"] .dg-row:has(.interval-slot.main) {
+	min-height: 42px;
+}
+/* the version list narrow: the main question's chart on its own line under what changed, held from the first replay on */
+.xp-version-interval {
+	display: block;
+	max-width: 240px;
+	height: 18px;
+	margin-top: 2px;
+	overflow: hidden;
+}
+.xp-version-interval .interval-few {
+	white-space: nowrap;
 }

@@ -1,133 +1,79 @@
-/* the middle, no difference, a tick; the interval a bar over the scale; the score its own tick */
-.interval-graph {
-	position: relative;
+/* the Confidence interval cell: its words, room held for the widest, then the NoiseBand; under 300 px of cell the words
+   stand over the graph, so every row's graph keeps one width and axis (sequential-testing §4.1 item 3) */
+.interval-slot {
 	display: block;
-	width: 120px;
-	max-width: 100%;
-	height: 14px;
-	cursor: pointer;
+	min-width: 0;
 }
-.interval-graph::before {
-	content: "";
-	position: absolute;
-	inset: 6.5px 0 auto;
-	height: 1px;
-	background: var(--line2);
+.interval-mark {
+	display: block;
+	width: 100%;
+	min-width: 0;
+	container: interval / inline-size;
 }
-.interval-graph::after {
-	content: "";
-	position: absolute;
-	left: 50%;
-	top: 2px;
-	width: 1px;
-	height: 10px;
-	background: var(--faint);
+.interval-cell {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	min-width: 0;
 }
-.interval-graph i {
-	position: absolute;
-	top: 4px;
-	height: 6px;
-	border-radius: 3px;
-	/* 3:1 at least against the panel, in both themes (T46) */
-	background: var(--faint);
-}
-.interval-graph b {
-	position: absolute;
-	top: 1px;
-	width: 2px;
-	height: 12px;
-	margin-left: -1px;
-	background: var(--ink);
-}
-.interval-graph.ok :is(i, b) {
-	background: var(--ok);
-}
-.interval-graph.err :is(i, b) {
-	background: var(--err);
-}
-
-/* the same graph, larger */
-.interval-tip {
-	padding: 4px 2px 2px;
+.interval-words {
+	display: inline-grid;
+	flex: none;
+	justify-items: end;
 	color: var(--mute);
-	font: var(--t2) / 1.5 var(--sans);
+	font-size: var(--t2);
+	white-space: nowrap;
 }
-.interval-tip .plot {
-	position: relative;
-	height: 96px;
-	margin: 0 8px;
-	background:
-		linear-gradient(var(--line2), var(--line2)) center / 1px 100% no-repeat;
+.interval-words::after {
+	content: attr(data-room);
+	height: 0;
+	overflow: hidden;
+	visibility: hidden;
 }
-.interval-tip u {
-	position: absolute;
-	width: 7px;
-	height: 7px;
-	margin-left: -3.5px;
-	border-radius: 50%;
-	background: var(--acc);
+.interval-cell .noise-band {
+	flex: 1 1 auto;
+	max-width: 340px;
 }
-.interval-tip i {
-	position: absolute;
-	bottom: 2px;
-	height: 8px;
-	border-radius: 4px;
-	background: var(--plain-edge);
-}
-.interval-tip b {
-	position: absolute;
-	bottom: 0;
-	width: 2px;
-	height: 12px;
-	margin-left: -1px;
-	background: var(--ink);
-}
-.interval-tip.ok i {
-	background: var(--ok);
-}
-.interval-tip.err i {
-	background: var(--err);
-}
-.interval-tip .ends {
-	display: grid;
-	grid-template-columns: 1fr auto 1fr;
-	margin: 4px 0 12px;
-	color: var(--faint);
-	font-size: var(--t1);
-}
-.interval-tip .ends span:last-child {
-	text-align: right;
-}
-.interval-tip dl {
-	display: grid;
-	grid-template-columns: 16px 1fr;
-	gap: 3px 8px;
-	margin: 0;
-}
-.interval-tip dt {
-	display: grid;
-	place-items: center;
-	height: 18px;
-}
-.interval-tip dt > * {
-	position: static;
-	margin: 0;
-}
-.interval-tip dt i {
-	width: 14px;
-	height: 6px;
-}
-.interval-tip dd {
-	margin: 0;
-}
-.interval-tip p {
-	margin: 10px 0 0;
+/* the main question's row: its words 13 px semibold */
+.interval-cell.main .interval-words {
 	color: var(--ink);
-	font-weight: 500;
+	font-size: 13px;
+	font-weight: 600;
 }
-.interval-tip.ok .word {
-	color: var(--ok);
+.interval-few {
+	display: block;
+	color: var(--faint);
+	font-size: var(--t2);
+	line-height: 1.35;
+	white-space: normal;
 }
-.interval-tip.err .word {
-	color: var(--err);
+@container interval (max-width: 300px) {
+	.interval-cell {
+		flex-direction: column;
+		gap: 0;
+		align-items: stretch;
+	}
+	/* the words in the small size, the main question's too, so the narrowest cell holds them whole */
+	.interval-words,
+	.interval-cell.main .interval-words {
+		justify-items: start;
+		font-size: var(--t1);
+		line-height: 17px;
+	}
+	.interval-cell .noise-band {
+		max-width: none;
+	}
+}
+/* the experiments list: the words, the graph, the result word on one line */
+.list-interval {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	white-space: nowrap;
+}
+.list-interval > .interval-cell {
+	flex: 1 1 auto;
+}
+.list-interval .noise-band {
+	max-width: none;
 }

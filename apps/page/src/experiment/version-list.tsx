@@ -14,6 +14,7 @@ import {
 	numbersLeastOf,
 } from "./criterion-column";
 import { type ExperimentPlace, setupAddressOf } from "./experiment-places";
+import { IntervalHead, VersionInterval } from "./interval-graph";
 import { QuestionGrid } from "./question-grid";
 import { StageTrack } from "./stage";
 import { stepOf } from "./steps";
@@ -74,6 +75,9 @@ const VERSION_LEAST = 80;
 const WHAT_LEAST = 140;
 const WHAT_NUMBERED = 100;
 const COMPARISONS = 100;
+/** The main question's Confidence interval: the graph alone (sequential-testing §4.1 item 4), a column where the names
+ * have room; with less, a line of its own under the row, so what changed keeps the room it had. */
+const INTERVAL = 150;
 
 /** How the criteria's heads stand in the list's own width, never the window's; as named before it is measured. */
 export function criterionHeadsOf(
@@ -83,7 +87,7 @@ export function criterionHeadsOf(
 ): CriterionHeads {
 	if (room === undefined) return "named";
 	const beside = VERSION_LEAST + WHAT_LEAST + (isAlone ? COMPARISONS : 0);
-	if (room >= beside + namesLeastOf(questions)) return "named";
+	if (room >= beside + INTERVAL + namesLeastOf(questions)) return "named";
 	return room >= beside + numbersLeastOf(questions) ? "numbered" : "narrow";
 }
 
@@ -142,6 +146,19 @@ export function versionColumnsOf(
 						cell: (version: OverviewVersion) => (
 							<WhatChanged experiment={experiment} version={version} />
 						),
+					},
+				]),
+		// sequential-testing #D22: the main question's Confidence interval, a new column; the live ones stay. With less room
+		// than the names need, it stands under the row
+		...(heads !== "named"
+			? []
+			: [
+					{
+						key: "interval",
+						head: <IntervalHead />,
+						width: INTERVAL,
+						cell: ({ main }: OverviewVersion) =>
+							main && <VersionInterval main={main} />,
 					},
 				]),
 		...criterionColumnsOf<OverviewVersion>(
@@ -261,13 +278,21 @@ export function VersionList(props: {
 						isShown: version.name === props.shown,
 						...(version.setAside ? { isQuiet: true } : {}),
 						...acrossMarks(experiment, version),
-						...(heads === "narrow"
-							? {
-									under: (
+						...(heads !== "named" && {
+							under: (
+								<>
+									{heads === "narrow" && (
 										<WhatChanged experiment={experiment} version={version} />
-									),
-								}
-							: {}),
+									)}
+									{/* its line held from the first replay on: nothing moves when the result comes */}
+									{!version.original && (
+										<span className="xp-version-interval">
+											{version.main && <VersionInterval main={version.main} />}
+										</span>
+									)}
+								</>
+							),
+						}),
 						...(place
 							? {
 									onOpen: () =>
