@@ -116,10 +116,12 @@ const WIDEST_RESULT = "can't tell · too few cases";
 const SCORE_WITH_INTERVAL = 84;
 /** The widest interval the narrow form says under the score: its cell holds room for it before any is there. */
 const WIDEST_INTERVAL = "−100 to +100";
+/** The "≠" mark's cell: its 20 px button and a mark cell's 5 px padding on each side. */
+const BESIDE_MARK = 30;
 /** The small graph of the narrow form: the interval and no difference, read at a glance. */
 const SMALL_GRAPH = 52;
 
-function columnsOf(
+export function criterionColumnsOf(
 	{ detail, choice, onShow, onBeside }: GridProps,
 	form: Form,
 ): GridColumn<CriterionVerdict>[] {
@@ -248,10 +250,12 @@ function columnsOf(
 		},
 		{
 			key: "interval",
+			// D2-9: its header stays in every form, over two lines above the small graph
+			head: "Confidence interval",
 			...(isNarrow
-				? { width: SMALL_GRAPH }
+				? // a mark's padding, the header over two lines taking the least room it can
+					{ width: SMALL_GRAPH, holds: "mark" as const }
 				: {
-						head: "Confidence interval",
 						// the graph shrinks before a name is cut
 						givesWay: 1,
 						least: 100,
@@ -270,7 +274,9 @@ function columnsOf(
 		},
 		{
 			key: "beside",
-			width: 28,
+			// D2-9: the button's room and the mark cell's padding: never cut
+			holds: "mark",
+			width: BESIDE_MARK,
 			cell: (verdict) => {
 				const told = besideOf(verdict, comparison?.beside);
 				return (
@@ -291,7 +297,7 @@ function columnsOf(
 	];
 }
 
-interface GridProps {
+export interface GridProps {
 	detail: ComparisonDetail;
 	/** Which cases are listed under it. */
 	choice: CaseChoice;
@@ -327,7 +333,7 @@ export function CriterionGrid(props: GridProps) {
 					if (measured[form] !== need)
 						setLeast({ names, of: { ...measured, [form]: need } });
 				}}
-				columns={columnsOf(props, form)}
+				columns={criterionColumnsOf(props, form)}
 				groups={groupsOf(
 					verdictsOf(props.detail),
 					props.detail.experiment,
