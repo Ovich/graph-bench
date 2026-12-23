@@ -65,6 +65,7 @@ const cellOf = (verdict: CriterionVerdict, isMain = true) =>
 			isMain={isMain}
 			conversations={7}
 			tip={criterionTipOf(verdict, [], "original", "v2")}
+			onCases={() => {}}
 		/>,
 	);
 

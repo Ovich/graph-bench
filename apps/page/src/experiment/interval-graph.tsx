@@ -156,6 +156,8 @@ export function CriterionInterval(props: {
 	/** The conversations the comparison counts, for `3 of 7 judged`. */
 	conversations: number;
 	tip: NoiseTipSays;
+	/** Pressed, the cases behind it, as before its tip came. */
+	onCases: () => void;
 }) {
 	const { verdict, isMain } = props;
 	const isTooFew = verdict.standing === "too few cases";
@@ -171,6 +173,7 @@ export function CriterionInterval(props: {
 	return (
 		<NoiseTip
 			tip={props.tip}
+			onPress={props.onCases}
 			className="interval-mark"
 			label={`${identifierOf(verdict.reading)}: ${isTooFew ? "too few to tell" : `${figureOf(verdict)}, confidence interval ${intervalWordsOf(verdict)}`}${verdict.spread ? `, noise band ${rangeWordsOf(verdict, verdict.spread)}` : ""}`}
 		>
