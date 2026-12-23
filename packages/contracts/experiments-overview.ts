@@ -9,6 +9,7 @@ import type {
 } from "./comparison";
 import type { Decision } from "./decision";
 import type { ExperimentPhase, ExperimentState } from "./experiment";
+import type { MainResult, RoundView } from "./rounds";
 import type {
 	CriterionAsked,
 	CriterionGrader,
@@ -129,6 +130,8 @@ export interface ExperimentStage {
 	halt?: { cause: string; next?: string; who: "agent" | "person" };
 	/** The track's stages begun so far, each timed by its records (T149): the page's second line in each stage box. */
 	times?: StageTimes[];
+	/** The wave under way of the version's round: `wave 2 of 3` (sequential-testing §3.4). */
+	wave?: { k: number; of: number };
 }
 
 /** How long a count under way has left, and how that was told (T150): the page's tooltip says `how`. */
@@ -182,6 +185,9 @@ export interface OverviewVersion {
 	stage?: ExperimentStage;
 	/** Set aside: judged no more, never the best; `rubric`, the questions its results are from. */
 	setAside?: { rubric?: number };
+	/** Its round in waves, once one began; and its main question's result, for the list's chart. */
+	round?: RoundView;
+	main?: MainResult;
 }
 
 /** An experiment in one line, as a list of them shows it. */
@@ -207,6 +213,10 @@ export interface ExperimentLine {
 	doing?: VersionProgress & { on: string };
 	/** Where it stands: its version under way, what stopped it, or how it ended. */
 	stage?: ExperimentStage;
+	/** The best version's main question, else the version under way's: the list's chart. */
+	main?: MainResult;
+	/** The held-back confirmations `finish` may still make. */
+	confirmationsLeft?: number;
 }
 
 /** An experiment with its versions and comparisons, every result on it. */

@@ -254,6 +254,8 @@ export interface CriterionVerdict {
 	spread?: { low: number; high: number };
 	/** Its result lies inside that spread: what noise alone gives, never better or worse. */
 	withinSpread?: true;
+	/** Read on a round's waves so far (`ComparisonState.wave`, not complete): never better or worse. */
+	partial?: true;
 }
 
 /** A judge's file: what it holds and how far its answers are in. */
@@ -291,6 +293,15 @@ export function partlyReadTexts({
 				`${held.length} ${held.length === 1 ? "item" : "items"} couldn't be read whole: not counted (${reading}: ${[...new Set(held.map((each) => each.case))].join(", ")}); name a read: for "${reading}" that gives its judges less`,
 		),
 	];
+}
+
+/** A comparison drawn on a round's waves so far: wave `k` of `of`; `counted`, the conversations whose pairs are all judged,
+ * the only ones its verdicts read. */
+export interface ComparisonWave {
+	k: number;
+	of: number;
+	complete: boolean;
+	counted: string[];
 }
 
 export interface ComparisonState {
@@ -340,4 +351,6 @@ export interface ComparisonState {
 	unreadWhole?: { reading: string; case: string }[];
 	leftOut: { sample: string; reading: string; why: string }[];
 	checksFailed: string[];
+	/** Drawn after a wave of a round (sequential-testing §2.6); absent on a comparison of whole versions. */
+	wave?: ComparisonWave;
 }

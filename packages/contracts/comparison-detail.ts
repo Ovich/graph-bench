@@ -105,6 +105,8 @@ export interface PairRow {
 	/** A replay of it is still to come. */
 	toReplay?: true;
 	readings: PairReadingSummary[];
+	/** The round's wave it was replayed in (sequential-testing §2.3). */
+	wave?: number;
 }
 
 /** A case over its pairs (research recs 1 and 2): how the second version did on it, and how much its own samples vary. */
@@ -119,6 +121,16 @@ export interface CaseSummary {
 	spread: { value: number; reading?: string };
 	/** The spread reaches ½ (two grade points, a check passing and failing, picks one way and the other): too unsteady to trust one sample. */
 	unstable: boolean;
+	/** The round's wave it was replayed in, and its business-case label (sequential-testing#D17). */
+	wave?: number;
+	label?: string;
+}
+
+/** A conversation a round left out, or held back for `finish`, labelled with its cases: what those bands list. */
+export interface LabelledConversation {
+	key: string;
+	label: string;
+	cases: { case: string; label: string }[];
 }
 
 /** Which way a conversation went on a question. */
@@ -174,6 +186,18 @@ export interface ComparisonDetail {
 	firstAsked?: string[];
 	/** Each LLM-graded criterion's judge against the person's labels, by criterion; none on a self-check. */
 	judges?: Record<string, JudgeStanding>;
+	/** Each conversation's head: its label, turns, when recorded, its cases and its wave (sequential-testing §4.1 item 6). */
+	conversationHeads?: {
+		key: string;
+		label: string;
+		turns?: number;
+		recordedAt?: string;
+		cases: string[];
+		wave?: number | "held back";
+	}[];
+	/** The conversations the round did not replay, and those held back for `finish`. */
+	notReplayed?: LabelledConversation[];
+	heldBack?: LabelledConversation[];
 }
 
 /** One model call of a sample, as the pair view and the run screen show it. */

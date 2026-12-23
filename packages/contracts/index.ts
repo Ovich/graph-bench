@@ -370,6 +370,8 @@ export interface ProjectSpending {
 	left: number;
 	/** When `gbench purge --all` last counted the spend from nothing again, after the cap's `since`; absent while none did. */
 	countedFrom?: string;
+	/** Dollars held now for sends under way, against the cap (sequential-testing#D16: the budget line's tip). */
+	held?: number;
 }
 
 /** Whether a checkout records (recording#D1): its own switch, off by default; also what its capture hook keeps. */
@@ -1891,5 +1893,6 @@ export * from "./decision";
 export * from "./experiment";
 export * from "./experiment-file";
 export * from "./experiments-overview";
+export * from "./rounds";
 export * from "./rubric";
 export * from "./store";
