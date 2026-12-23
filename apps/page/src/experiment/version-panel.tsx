@@ -348,6 +348,9 @@ export function VersionPanel(props: {
 					isAsked={comparison !== undefined}
 					questions={questions}
 					choice={props.choice}
+					{...(detail.conversationHeads
+						? { conversationHeads: detail.conversationHeads }
+						: {})}
 					shown={props.pair}
 					onPair={props.onPair}
 				/>
