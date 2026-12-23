@@ -47,7 +47,8 @@ test("the goal, each version with one word a question, what was sent and what is
 		)
 		.split("\n");
 	expect(untimed).toEqual([
-		"exp:1 running: Customers learn when their order arrives",
+		// SQ6: the confirmations the conversations held back still allow, on the experiment line (sequential-testing §3.6)
+		"exp:1 running: Customers learn when their order arrives · confirmations left: 1",
 		"  works on shop/write, 6 conversations, 6 held back",
 		"  asks says when, kind, length",
 		"  v1 · it says: Monday it comes, thank you · better says when · no loss seen kind, length",

@@ -83,6 +83,8 @@ test("what an experiment is, each version's result against the original, and its
 			needed: 6,
 			word: "better",
 		},
+		// SQ6: 6 conversations held back allow one confirmation, none taken yet
+		confirmationsLeft: 1,
 		stage: {
 			kind: "judging",
 			at: 3,
@@ -316,7 +318,13 @@ test("a version being finished: how far its replays held back are, then their ju
 		["original", "worked on"],
 	]);
 	expect([best?.version, phase]).toEqual(["v1", "ended"]);
-	expect(seen(shop)).toMatchObject({ ended: "finished", heldBack: 8 });
+	// SQ6: finish took one of the 3 looks the 8 held back allow
+	expect(seen(shop)).toMatchObject({
+		ended: "finished",
+		heldBack: 8,
+		confirmationsLeft: 2,
+	});
+	expect(Overview.lineOf(seen(shop)).confirmationsLeft).toBe(2);
 }, 20_000);
 
 test("a version confirmed is the best whatever else reads better; what was found of it last is said", async () => {
@@ -419,4 +427,17 @@ test("V5-m12: bare gbench's experiment line says stopped once: in its state word
 		"experiment exp:1 stopped: original replayed · 2 judge files and no judging agent asked",
 	);
 	expect(line.match(/stopped/g)).toHaveLength(1);
+});
+
+test("SQ6: none held back, no confirmations left counted: show says new replays stand in (sequential-testing §3.6)", async () => {
+	const shop = shopWith({ conversations: 8 });
+	await shop.judged(shop.start());
+	expect(Overview.lineOf(seen(shop))).not.toHaveProperty("confirmationsLeft");
+	const head = showExperiment(shop.context, {
+		verb: "show",
+		args: ["exp:1"],
+		flags: {},
+		folder: shop.folder,
+	}).text.split("\n")[0];
+	expect(head).toEndWith(" · none held back: new replays stand in");
 });

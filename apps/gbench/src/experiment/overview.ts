@@ -194,6 +194,20 @@ function haltOn(
 	};
 }
 
+/** The held-back confirmations `finish` may still make (sequential-testing §3.6): the looks its conversations held back allow, less those any experiment took; none held back, none counted. */
+function confirmationsLeftIn(
+	records: Records,
+	{ setup }: ExperimentRecord,
+	heldBack: number,
+): number | undefined {
+	return heldBack
+		? Compare.confirmationsLeftOf(
+				heldBack,
+				Compare.looksTaken(records, setup.cases.test ?? []),
+			)
+		: undefined;
+}
+
 function experimentShown(
 	records: Records,
 	record: ExperimentRecord,
@@ -339,6 +353,8 @@ function experimentShown(
 				waiting: `${judgeFiles} judge file${judgeFiles === 1 ? "" : "s"} waiting: gbench judge`,
 			}
 		: {};
+	const heldBack = state.cases.test?.threads ?? 0;
+	const confirmationsLeft = confirmationsLeftIn(records, record, heldBack);
 	const draw = records.calibrations.of(state.n).at(-1);
 	const toLabel = (draw?.pairs ?? []).filter((pair) =>
 		draw?.criteria.some((each) => pair.labels[each] === undefined),
@@ -354,6 +370,7 @@ function experimentShown(
 		...(ended ? { ended } : {}),
 		...(best ? { best } : {}),
 		...(lineMain ? { main: lineMain } : {}),
+		...(confirmationsLeft === undefined ? {} : { confirmationsLeft }),
 		...(atWork?.progress
 			? { doing: { ...atWork.progress, on: atWork.why ?? atWork.name } }
 			: {}),
@@ -371,7 +388,7 @@ function experimentShown(
 		step: state.workOn,
 		...(state.final ? { final: state.final } : {}),
 		cases: state.cases.tuning.count + (state.cases.test?.count ?? 0),
-		heldBack: state.cases.test?.threads ?? 0,
+		heldBack,
 		heldBackCases: state.cases.test?.count ?? 0,
 		workedOn: state.cases.tuning.threads,
 		spent: state.spent,
@@ -473,6 +490,7 @@ export const Overview = {
 		main,
 		doing,
 		stage,
+		confirmationsLeft,
 	}: OverviewExperiment): ExperimentLine => ({
 		n,
 		question,
@@ -483,5 +501,6 @@ export const Overview = {
 		...(main ? { main } : {}),
 		...(doing ? { doing } : {}),
 		...(stage ? { stage } : {}),
+		...(confirmationsLeft === undefined ? {} : { confirmationsLeft }),
 	}),
 };

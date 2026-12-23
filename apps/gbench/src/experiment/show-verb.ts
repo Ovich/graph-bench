@@ -1,6 +1,7 @@
 // `gbench show [<version>[/<case>[/<replay>[/<call>]]]] [--against <version>]`: where the running experiment stands; a version's
 // verdict; one case whole. `show exp:<n>` reads an earlier experiment.
 import {
+	confirmationsLeftWordsOf,
 	EXIT,
 	standingWordOf,
 	type VerbAnswer,
@@ -264,7 +265,8 @@ function standsAnswer(
 		context,
 		"show",
 		[
-			`${address} ${Overview.stateWordOf(phase, stage)}: ${question}`,
+			// sequential-testing §3.6: the confirmations its conversations held back still allow, on the experiment line
+			`${address} ${Overview.stateWordOf(phase, stage)}: ${question} · ${confirmationsLeftWordsOf(Overview.experimentOf(records, experiment.n)?.confirmationsLeft)}`,
 			`  works on ${state.workOn}, ${cases.test ? `${plural(cases.tuning.threads, "conversation")}, ${cases.test.threads} held back` : plural(cases.tuning.count, "case")}`,
 			...(state.rubrics.length > 1
 				? rubricLines(state).map((each) => `  ${each}`)
