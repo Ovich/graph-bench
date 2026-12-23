@@ -439,13 +439,7 @@ function experimentShown(
 				standing &&
 				(standing.done || original || progress || name === haltedName) &&
 				!setAside
-					? stageOf(
-							records,
-							standing,
-							name,
-							isWorkedOn,
-							originalReplays,
-						)
+					? stageOf(records, standing, name, isWorkedOn, originalReplays)
 					: undefined;
 			return {
 				name,
