@@ -44,8 +44,8 @@ export function StageTime({ times, now }: { times: StageTimes; now: number }) {
 		? timedDone(startedAt, endedAt)
 		: left
 			? {
-					long: `${durationWords(now - Date.parse(startedAt))} so far · since ${hhmm(startedAt)}`,
-					short: `${durationWords(now - Date.parse(startedAt))} · since ${hhmm(startedAt)}`,
+					long: `${boxDurationOf(now - Date.parse(startedAt))} so far · since ${hhmm(startedAt)}`,
+					short: `${boxDurationOf(now - Date.parse(startedAt))} · since ${hhmm(startedAt)}`,
 				}
 			: undefined;
 	if (!words) return null;
@@ -60,9 +60,17 @@ export function StageTime({ times, now }: { times: StageTimes; now: number }) {
 /** A done stage: past an hour the narrow box keeps the duration alone, its range in the tip. */
 function timedDone(startedAt: string, endedAt: string) {
 	const tookMs = Date.parse(endedAt) - Date.parse(startedAt);
-	const long = `${durationWords(tookMs)} · ${hhmm(startedAt)}–${hhmm(endedAt)}`;
-	return { long, short: tookMs >= 60 * MINUTE ? durationWords(tookMs) : long };
+	// past an hour the line keeps the duration alone, its range in the tip: it never outgrows its box
+	const long =
+		tookMs >= 60 * MINUTE
+			? durationWords(tookMs)
+			: `${boxDurationOf(tookMs)} · ${hhmm(startedAt)}–${hhmm(endedAt)}`;
+	return { long, short: long };
 }
+
+/** In a box, where room is short: `<1 min` in its first minute, else as the CLI says it. */
+const boxDurationOf = (ms: number) =>
+	ms < MINUTE / 2 ? "<1 min" : durationWords(ms);
 
 /** When a stage to come starts: once the one before it is done. */
 const STARTS_WHEN = (version: string) => [

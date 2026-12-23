@@ -1672,7 +1672,7 @@ test("T144, V5-m6, T150 parity: judging's count, rate and time left, from the re
 		const words = stage?.words;
 		expect(said[0]).toMatch(/^judging v1 · \d+ of \d+ judgments, /);
 		expect(words).toMatch(
-			/^judging v1 · \d+ of \d+ judgments, (~\d+|under 1)\/min, (about \d+ min|under a minute) left$/,
+			/^judging v1 · \d+ of \d+ judgments, (about \d+ min|under a minute) left$/,
 		);
 		// T150: the page's tooltip words, the stage's own time left and how it was told
 		const left = stage?.times?.at(-1)?.left;

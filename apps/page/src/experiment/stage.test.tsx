@@ -59,20 +59,19 @@ test("T144: judging under way holds room for its rate and time left from its fir
 		of: 48,
 		unit: "judgments",
 	};
-	const room =
-		'data-room="judging v1 · 4 of 48 judgments, ~999/min, about 99 min left"';
+	const room = 'data-room="judging v1 · 4 of 48 judgments, about 99 min left"';
 	expect(renderToStaticMarkup(<StageTrack stage={judging} />)).toContain(room);
 	// said, the room is the same: the count's words with the widest rate and time left
 	const paced = renderToStaticMarkup(
 		<StageTrack
 			stage={{
 				...judging,
-				words: "judging v1 · 4 of 48 judgments, ~50/min, about 1 min left",
+				words: "judging v1 · 4 of 48 judgments, about 1 min left",
 			}}
 		/>,
 	);
 	expect(paced).toContain(room);
-	expect(paced).toContain("~50/min, about 1 min left");
+	expect(paced).toContain("about 1 min left");
 	// replays and a halt hold none
 	expect(
 		renderToStaticMarkup(

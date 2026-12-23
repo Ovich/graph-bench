@@ -72,7 +72,7 @@ const iso = (ms: number) => new Date(ms).toISOString();
 
 /**
  * A stage as the API carries it: its start, its end once all in, and while under way its time left and how it was told;
- * with what its words add after its count then: `, about 4 min left`, `, ~50/min, about 6 min left`.
+ * with what its words add after its count then: `, about 4 min left`.
  */
 export function stageTimesOf(
 	{
@@ -108,7 +108,7 @@ export function stageTimesOf(
 			...(isAllIn && lastAt !== undefined ? { endedAt: iso(lastAt) } : {}),
 			...(left ? { left: { words: left.words, how: left.how } } : {}),
 		},
-		paceWords: left ? paceWordsOf(left, unit) : "",
+		paceWords: left ? paceWordsOf(left) : "",
 		...(left?.perMinute ? { perMinute: left.perMinute } : {}),
 	};
 }
@@ -135,7 +135,7 @@ export function linePaceWordsOf(
 		toGo,
 		unit: "replay",
 	});
-	return paceWordsOf(left, "replay");
+	return paceWordsOf(left);
 }
 
 /** `under a minute`, `21 min`, `1 h 5 min`: how long a stage took, or has so far. */

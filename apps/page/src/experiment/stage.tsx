@@ -22,13 +22,14 @@ const shareOf = ({ done = 0, of = 0 }: ExperimentStage) =>
 const isAllIn = ({ halt, done = 0, of = 0 }: ExperimentStage) =>
 	!halt && of > 0 && done >= of;
 
-/** The widest rate and time left judging says after its count (T144): their room is held before they are said. */
-const WIDEST_PACE = ", ~999/min, about 99 min left";
+/** The widest time left judging says after its count (T144, T150: its rate is in how it is computed): its room is held
+ * before it is said. */
+const WIDEST_PACE = ", about 99 min left";
 
-/** Judging under way: room for its count's words with the widest rate and time left, so nothing moves when they come. */
+/** Judging under way: room for its count's words with the widest time left, so nothing moves when it comes. */
 const roomOf = (stage: ExperimentStage): string | undefined =>
 	stage.at === 3 && !stage.halt && !isAllIn(stage)
-		? `${stage.words.split(", ~")[0]}${WIDEST_PACE}`
+		? `${stage.words.split(", ")[0]}${WIDEST_PACE}`
 		: undefined;
 
 /** A stage's place against where it stands: done, under way, stopped there, or to come. */

@@ -79,6 +79,8 @@
 .stage-steps > div {
 	position: relative;
 	display: grid;
+	/* one column as wide as the box: a time line longer than it never widens what is under it */
+	grid-template-columns: minmax(0, 1fr);
 	gap: 3px;
 	min-width: 0;
 	padding: 6px 8px 7px;
@@ -104,6 +106,12 @@
 /* a step's count, `—` until it starts, wraps in a narrow column: two lines kept from the first frame, nothing moves (T64) */
 .stage-steps .count {
 	min-height: 3em;
+}
+/* T149: the time takes the count's second line only while the count keeps to one; a count that wraps hides it (the tip
+   still says it), so no box grows */
+.stage-steps > div > .count {
+	max-height: 3em;
+	overflow: hidden;
 }
 .stage-steps b {
 	font-weight: 500;
@@ -139,6 +147,9 @@
 /* StageTime (T149): the stage's time in the second line its count keeps; quiet, one line, never a taller box */
 .stage-time {
 	display: block;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
 	color: var(--faint);
 	font-size: var(--t1);
 	line-height: calc(var(--t2) * 1.5);
@@ -248,8 +259,10 @@
 	.stage-steps > div:last-child {
 		border-radius: 0 0 var(--r) var(--r);
 	}
-	.stage-steps .count {
+	.stage-steps .count,
+	.stage-steps > div > .count {
 		min-height: 0;
+		max-height: none;
 		text-align: right;
 	}
 	.stage-steps i {

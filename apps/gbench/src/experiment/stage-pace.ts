@@ -58,14 +58,11 @@ export function timeLeftOf({
 	};
 }
 
-/** What a stage's count adds after it: `, about 4 min left`; judging its rate first, `, ~50/min, about 6 min left` (T144). */
-export function paceWordsOf(
-	{ words, perMinute }: TimeLeft,
-	unit: TimedCount["unit"],
-): string {
-	if (unit === "replay" || perMinute === undefined) return `, ${words}`;
-	return `, ${perMinute < 1 ? "under 1/min" : `~${Math.round(perMinute)}/min`}, ${words}`;
-}
+/**
+ * What a stage's count adds after it: `, about 4 min left`, replays and judging alike; the rate is said in how it is
+ * computed (T150), never in the stage's words, so the line keeps to its width.
+ */
+export const paceWordsOf = ({ words }: TimeLeft): string => `, ${words}`;
 
 /** How long replays in flight may stand, none back, before the stage says them: slow told from stuck (W-3b). */
 const STANDING_MS = 60_000;
