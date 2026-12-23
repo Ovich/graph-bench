@@ -7,10 +7,11 @@ import {
 	isAppServer,
 	isFailedModelCall,
 } from "@graph-bench/contracts";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { GraphPlace } from "../attention";
 import { useRunCalls } from "../calls";
 import { useGraphView } from "../graph";
+import { runCountedFromRows } from "../runs";
 import { serverOfGraph } from "./graphs-once";
 import { openingToolOf } from "./opening-tool";
 import type { PageTool } from "./page-tools";
@@ -95,14 +96,19 @@ export function useShownGraph(options: {
 		isStructureAsked(server, shownGraph),
 	);
 	// The run read for another graph is never shown over this one, even for a moment (v2-F20).
-	const shownRun = view.run?.graphId === graphId ? view.run : undefined;
-	const runName = askedRun ?? shownRun?.name;
+	const readRun = view.run?.graphId === graphId ? view.run : undefined;
+	const runName = askedRun ?? readRun?.name;
 	useEffect(() => {
-		if (place && !place.run && shownRun && came.current?.place !== place)
-			came.current = { place, run: shownRun.name };
-	}, [place, shownRun]);
+		if (place && !place.run && readRun && came.current?.place !== place)
+			came.current = { place, run: readRun.name };
+	}, [place, readRun]);
 	const openedCall = place?.call;
 	const calls = useRunCalls(graphId, runName, openedCall, liveSeq);
+	// G-5: the header and the Calls page count the run's calls once, from its rows once read
+	const shownRun = useMemo(
+		() => runCountedFromRows(readRun, calls.rows, calls.rowsRead),
+		[readRun, calls.rows, calls.rowsRead],
+	);
 	const notDrawn = notDrawnOf({
 		isStateRead,
 		server,
