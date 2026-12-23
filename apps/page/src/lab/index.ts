@@ -12,7 +12,6 @@ export {
 export {
 	partsRead,
 	type ReplyPart,
-	readPathsOf,
 	replyPartsOf,
 	replyWordsOf,
 } from "./reply-reading";

@@ -39,15 +39,6 @@ export function asRecordedCall(
 	}
 }
 
-/** A source as a recorded call gives it, for a test's lab made straight in its records. */
-export const RECORDED = {
-	from: "call",
-	address: "g/r1/0001",
-	graphId: "g",
-	node: "n",
-	n: 1,
-} as const;
-
 /** What an experiment of the step `agent/draft` holds, for a test that reads none of its cases. */
 export const setupOf = (
 	criteria: RubricCriterion[] = [],
