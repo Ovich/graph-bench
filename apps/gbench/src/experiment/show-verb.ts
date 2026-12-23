@@ -55,27 +55,33 @@ const IN_EXPERIMENT = /^exp:(\d+)\/(.+)$/;
 const versionIn = (typed: string) =>
 	(IN_EXPERIMENT.exec(typed)?.[2] ?? typed).split("/")[0] as string;
 
-/**
- * SH3-1: an answer's `show` lines for this experiment's versions carry its prefix unless a bare version is read in this
- * experiment: words with no `exp:<n>` are read in the running experiment's own numbering, else the newest's (T16), the
- * reading `inOwnNumbers` makes, so each line runs to this one.
- */
-function inItsExperiment(
+/** How one experiment's answers name its addresses, built in as each answer is made (SH3-1, SH3-12). */
+interface ExperimentAddresses {
+	/**
+	 * `gbench show <address>`, `exp:<n>/` before it unless a bare version is read in this experiment: words with no
+	 * `exp:<n>` are read in the running experiment's own numbering, else the newest's (T16), so each line runs to this
+	 * one. An address that names no version, or names its experiment already, goes as it is.
+	 */
+	showLine(address: string): string;
+	/** A replay's address heading its answer: as typed, its `exp:<n>/` kept when it was typed with it. */
+	heading(address: string): string;
+}
+
+function addressesIn(
 	records: Records,
 	experiment: ExperimentRecord,
-	answer: VerbAnswer,
-): VerbAnswer {
-	const own = (line: string) => {
-		const [, address = ""] = /^gbench show '?([^'\s]+)'?$/.exec(line) ?? [];
-		const version = address.split("/")[0] ?? "";
-		return !address ||
+	isTypedInIt = false,
+): ExperimentAddresses {
+	const inIt = (address: string) => `exp:${experiment.n}/${address}`;
+	return {
+		showLine: (address) =>
 			address.startsWith("exp:") ||
-			!records.versions.get(version) ||
+			!records.versions.get(address.split("/")[0] ?? "") ||
 			experimentOfWords(records, [])?.n === experiment.n
-			? line
-			: gbenchLine("show", `exp:${experiment.n}/${address}`);
+				? gbenchLine("show", address)
+				: gbenchLine("show", inIt(address)),
+		heading: (address) => (isTypedInIt ? inIt(address) : address),
 	};
-	return { ...answer, next: answer.next.map(own) };
 }
 
 /** No experiment started yet: said, exit 0, with the start line for the graph most kept, else start's help. */
@@ -121,11 +127,7 @@ export function showExperiment(
 	if (!experiment)
 		return refused(context, "show", `no exp:${n}`, ["gbench start --help"]);
 	if (!typed || (n && !inOne))
-		return inItsExperiment(
-			records,
-			experiment,
-			standsAnswer(context, experiment),
-		);
+		return standsAnswer(context, experiment, addressesIn(records, experiment));
 	const [version = "", name, replay, call] = typed.split("/");
 	const tried = inOne ? experiment : experimentOfVersion(records, version);
 	if (!tried)
@@ -137,37 +139,34 @@ export function showExperiment(
 		if (miss) return missingVersion(context, tried, miss);
 	}
 	// SH3-12: a replay read through `exp:<n>/` is headed by the address as typed, its prefix kept
-	const mine = (answer: VerbAnswer) =>
-		inItsExperiment(
-			records,
-			tried,
-			inOne && answer.text.startsWith(`${version}/`)
-				? { ...answer, text: `exp:${tried.n}/${answer.text}` }
-				: answer,
-		);
+	const addresses = addressesIn(records, tried, inOne !== null);
 	if (name && request.flags.store === true)
-		return mine(storeAnswer(context, tried, version, name, Number(replay)));
+		return storeAnswer(
+			context,
+			tried,
+			{ version, name, replay: Number(replay) },
+			addresses,
+		);
 	if (name)
-		return mine(
-			caseAnswer(
-				context,
-				tried,
+		return caseAnswer(
+			context,
+			tried,
+			{
 				version,
 				name,
-				Number(replay),
-				call ? Number(call) : undefined,
-			),
+				replay: Number(replay),
+				...(call ? { call: Number(call) } : {}),
+			},
+			addresses,
 		);
 	const { against } = request.flags;
-	return mine(
-		typeof against === "string"
-			? againstAnswer(context, tried, version, against)
-			: {
-					...versionAnswer(context, tried, version),
-					// V1-59: the version's own address, not the project's
-					address: `gbench://${context.records.project.name}/${version}`,
-				},
-	);
+	return typeof against === "string"
+		? againstAnswer(context, tried, version, against, addresses)
+		: {
+				...versionAnswer(context, tried, version, addresses),
+				// V1-59: the version's own address, not the project's
+				address: `gbench://${context.records.project.name}/${version}`,
+			};
 }
 
 /** V5-2: `exp:2 has no v1: …`, exit 2: its newest version to read, else the try line while it runs, else itself. */
@@ -181,17 +180,13 @@ function missingVersion(
 	const newest = experiment.setup.versions
 		.filter((name) => name !== original)
 		.at(-1);
-	return inItsExperiment(
-		records,
-		experiment,
-		refused(context, "show", miss, [
-			newest
-				? gbenchLine("show", `exp:${experiment.n}/${newest}`)
-				: experiment.state === "running"
-					? nextVersionOn(context, original).line
-					: gbenchLine("show", `exp:${experiment.n}`),
-		]),
-	);
+	return refused(context, "show", miss, [
+		newest
+			? gbenchLine("show", `exp:${experiment.n}/${newest}`)
+			: experiment.state === "running"
+				? nextVersionOn(context, original).line
+				: gbenchLine("show", `exp:${experiment.n}`),
+	]);
 }
 
 /** `36 replays kept; one is read with gbench show v3/r4`. */
@@ -234,6 +229,7 @@ function heldBackLines(
 function standsAnswer(
 	context: VerbContext<Records>,
 	experiment: ExperimentRecord,
+	{ showLine }: ExperimentAddresses,
 ): VerbAnswer {
 	const { records } = context;
 	const state = stateOf(records, experiment);
@@ -275,7 +271,7 @@ function standsAnswer(
 		[
 			...(stage?.waiting ? ["gbench judge"] : []),
 			newest
-				? `gbench show ${newest.name}`
+				? showLine(newest.name)
 				: phase === "running"
 					? nextVersionOn(context, original).line
 					: "gbench start --help",
@@ -289,6 +285,7 @@ function versionAnswer(
 	context: VerbContext<Records>,
 	experiment: ExperimentRecord,
 	version: string,
+	addresses: ExperimentAddresses,
 ): VerbAnswer {
 	const { records } = context;
 	const at: VersionsAt = Versions.at(context);
@@ -297,13 +294,12 @@ function versionAnswer(
 	// m10: an ended experiment's version goes on into one of its cases, never back at the experiment's show
 	const [firstCase] = samplesOf(records, experiment.n, version);
 	const tryLine = isEnded
-		? gbenchLine(
-				"show",
+		? addresses.showLine(
 				firstCase ? `${version}/${firstCase.caseName}` : `exp:${experiment.n}`,
 			)
 		: gbenchLine("try", version);
 	if (version === originalIn(records, experiment))
-		return standsAnswer(context, experiment);
+		return standsAnswer(context, experiment, addresses);
 	const verdict = verdictOf(
 		records,
 		at,
@@ -335,7 +331,9 @@ function versionAnswer(
 		: undefined;
 	const [head = "", ...rest] = verdictLines(records, verdict);
 	const next =
-		isWaiting || isEnded ? { line: tryLine } : nextOfVerdict(context, verdict);
+		isWaiting || isEnded
+			? { line: tryLine }
+			: nextOfVerdict(context, verdict, addresses.showLine);
 	return {
 		...answerOf(
 			context,
@@ -363,13 +361,20 @@ function versionAnswer(
 	};
 }
 
+/** A replay `show` reads, as typed: `<version>/<case>[/<replay>[/<call>]]`, its replay NaN when none was. */
+interface ReplayAsked {
+	version: string;
+	name: string;
+	replay: number;
+	call?: number;
+}
+
 /** `show <version>/<case> --store` (CLI decision 11): the replay's store against its case's seed, beside the original's. */
 function storeAnswer(
 	context: VerbContext<Records>,
 	experiment: ExperimentRecord,
-	version: string,
-	name: string,
-	replay: number,
+	{ version, name, replay }: ReplayAsked,
+	{ showLine, heading }: ExperimentAddresses,
 ): VerbAnswer {
 	const shown = caseOf(
 		context.records,
@@ -383,8 +388,8 @@ function storeAnswer(
 		return refused(
 			context,
 			"show",
-			`${address} has no store: ${shown ? "its case is a step's, its store not seeded" : "no replay of it"}`,
-			[gbenchLine("show", shown ? address : version)],
+			`${heading(address)} has no store: ${shown ? "its case is a step's, its store not seeded" : "no replay of it"}`,
+			[showLine(shown ? address : version)],
 		);
 	const original = originalIn(context.records, experiment);
 	const against = shown.against?.store;
@@ -394,7 +399,7 @@ function storeAnswer(
 		context,
 		"show",
 		[
-			`${address} · store${origin ? ` · its case ${origin === "seeded" ? "seeded" : `from the ${origin}`}` : ""}`,
+			`${heading(address)} · store${origin ? ` · its case ${origin === "seeded" ? "seeded" : `from the ${origin}`}` : ""}`,
 			...storeViewLines(shown.sample.store),
 			...(against
 				? [
@@ -403,7 +408,7 @@ function storeAnswer(
 					]
 				: []),
 		].join("\n"),
-		[gbenchLine("show", address)],
+		[showLine(address)],
 		EXIT.done,
 		{ store: shown.sample.store },
 	);
@@ -412,10 +417,8 @@ function storeAnswer(
 function caseAnswer(
 	context: VerbContext<Records>,
 	experiment: ExperimentRecord,
-	version: string,
-	name: string,
-	replay: number,
-	call?: number,
+	{ version, name, replay, call }: ReplayAsked,
+	{ showLine, heading }: ExperimentAddresses,
 ): VerbAnswer {
 	const { records } = context;
 	const shown = caseOf(
@@ -445,26 +448,26 @@ function caseAnswer(
 			there.length
 				? `${version} has no replay ${Number.isNaN(replay) ? "" : `${replay} `}of ${name}${guess ? `: did you mean ${guess}?` : ""}; its cases: ${shortList(cases)}`
 				: `${version} has no replay yet`,
-			[gbenchLine("show", guess ? `${version}/${guess}` : version)],
+			[showLine(guess ? `${version}/${guess}` : version)],
 		);
 	}
 	const address = `${version}/${name}/${shown.replay}`;
 	if (call !== undefined) {
-		const lines = callShownLines(shown, call);
+		const lines = callShownLines(shown, call, heading);
 		return lines
 			? answerOf(
 					context,
 					"show",
 					lines.join("\n"),
-					[gbenchLine("show", address)],
+					[showLine(address)],
 					EXIT.done,
 					{ call: shown.sample.calls[call - 1] },
 				)
 			: refused(
 					context,
 					"show",
-					`${address} has no call ${call}: ${plural(shown.sample.calls.length, "model call")} behind it`,
-					[gbenchLine("show", address)],
+					`${heading(address)} has no call ${call}: ${plural(shown.sample.calls.length, "model call")} behind it`,
+					[showLine(address)],
 				);
 	}
 	const next =
@@ -481,10 +484,11 @@ function caseAnswer(
 					shown,
 					experiment,
 					originalIn(records, experiment),
+					heading,
 				),
 				...(next?.asks ? [`  ${next.asks}`] : []),
 			].join("\n"),
-			[...(next ? [next.line] : []), `gbench show ${version}`],
+			[...(next ? [next.line] : []), showLine(version)],
 			EXIT.done,
 			{
 				sample: shown.sample,
@@ -504,6 +508,7 @@ function againstAnswer(
 	experiment: ExperimentRecord,
 	version: string,
 	against: string,
+	{ showLine }: ExperimentAddresses,
 ): VerbAnswer {
 	const { records } = context;
 	const original = originalIn(records, experiment);
@@ -524,7 +529,7 @@ function againstAnswer(
 			context,
 			"show",
 			`${version} and ${against} are not both judged`,
-			[`gbench show ${version}`],
+			[showLine(version)],
 		);
 	return answerOf(
 		context,
@@ -537,7 +542,7 @@ function againstAnswer(
 					: `  ${name}: ${version} ${one.get(name) ?? "not asked"} · ${against} ${other.get(name) ?? "not asked"}`,
 			),
 		].join("\n"),
-		[`gbench show ${version}`],
+		[showLine(version)],
 		EXIT.done,
 		{ judged: between !== undefined },
 	);
