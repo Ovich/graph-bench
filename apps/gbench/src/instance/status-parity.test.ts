@@ -2030,9 +2030,9 @@ test("W-3b parity: a stage of replays counts those in, never those in flight; on
 		expect(counted).toMatch(
 			/^replaying v1 · 3 of 18 replays, (about \d+ min|under a minute) left$/,
 		);
-		setSystemTime(new Date(Date.now() + 4 * 60_000));
-		// D4-2: none in for 4 min, its time left is stale and goes; those in flight for as long
-		const words = `${counted.replace(/, (about \d+ min|under a minute) left$/, "")} · 4 in flight for 4 min`;
+		setSystemTime(new Date(Date.now() + 2 * 60_000));
+		// D4-2: none in for 2 min, its time left is stale and goes; those in flight for as long (no progress only at 3)
+		const words = `${counted.replace(/, (about \d+ min|under a minute) left$/, "")} · 4 in flight for 2 min`;
 		const page = (await experimentsOverviewResponse(shop.records).json()) as {
 			experiments: { stage: { words: string } }[];
 		};
