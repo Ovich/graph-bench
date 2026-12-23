@@ -400,6 +400,20 @@ function steps(
 		.filter((step) => !filter.node || step.nodes.includes(filter.node));
 }
 
+/** The channels a run's root steps changed, each once in the order first changed: `steps`' own, without their values. */
+function channelNamesChangedBy(source: StateSource, run: RunRef): string[] {
+	const names = new Set<string>();
+	for (const { checkpoint, before } of orderedCheckpoints(source, run)) {
+		if (checkpoint.namespace) continue;
+		const prior = before?.values ?? {};
+		const after = checkpoint.values ?? {};
+		for (const channel of [...Object.keys(prior), ...Object.keys(after)])
+			if (!names.has(channel) && observedChange(prior[channel], after[channel]))
+				names.add(channel);
+	}
+	return [...names];
+}
+
 function turnsOf(source: StateSource, thread: ThreadRef) {
 	return source
 		.runsOfThread(thread)
@@ -974,6 +988,7 @@ export const StateReading = {
 	snapshot,
 	steps,
 	channelsChangedBy,
+	channelNamesChangedBy,
 	subgraphChannelsChangedBy,
 	changed,
 	find,

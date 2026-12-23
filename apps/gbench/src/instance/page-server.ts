@@ -53,6 +53,7 @@ import {
 	recordingsResponse,
 	runDetailResponse,
 	runsResponse,
+	stateHeadResponse,
 	stateOf,
 	stateSnapshotResponse,
 	stateViewResponse,
@@ -217,6 +218,10 @@ export function servePage(options: PageServerOptions) {
 			),
 			"/api/state/:graphId/:run": forPage((request: Bun.BunRequest<string>) =>
 				stateViewResponse(records, request.params),
+			),
+			"/api/state/:graphId/:run/head": forPage(
+				(request: Bun.BunRequest<string>) =>
+					stateHeadResponse(records, request.params),
 			),
 			"/api/state/:graphId/:run/snapshot": forPage(
 				(request: Bun.BunRequest<string>) =>

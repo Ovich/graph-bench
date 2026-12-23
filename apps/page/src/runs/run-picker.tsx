@@ -5,7 +5,7 @@ import {
 	type RecordingSummary,
 	type RunCode,
 	type RunListing,
-	type RunStateView,
+	type RunStateHead,
 	type RunSummary,
 	shownStatusOf,
 } from "@graph-bench/contracts";
@@ -107,8 +107,8 @@ export function RunPicker(props: {
 	picked?: string;
 	/** The run open, read whole: listed too when it is older than the newest the list holds (V2-26). */
 	open?: RunSummary;
-	/** The state view of the run shown: it lists its thread's runs, each with the channels it changed. */
-	thread?: RunStateView;
+	/** The shown run's thread: its runs, each with the channels it changed. */
+	thread?: RunStateHead;
 	liveSeq: number;
 	/** A run picked in the selector, of this graph or another. */
 	onPick: (graphId: string, run: string) => void;
@@ -264,9 +264,10 @@ export function RunPicker(props: {
 										run={run}
 										current={run.name === shown?.name}
 										hasCode={hasCode}
-										changed={props.thread?.runs
-											.find((each) => each.run === run.name)
-											?.changes.map((change) => change.channel)}
+										changed={
+											props.thread?.runs.find((each) => each.run === run.name)
+												?.changed
+										}
 										onPick={() => pick(run.graphId, run.name)}
 									/>
 								))}

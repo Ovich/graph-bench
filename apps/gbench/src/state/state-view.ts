@@ -2,6 +2,7 @@
 // the run's mismatches, built from the same readings `show` answers from (`StateReading`), never a second reading.
 import type {
 	RunChannelChange,
+	RunStateHead,
 	RunStateView,
 	StateViewChange,
 	StateViewRun,
@@ -117,4 +118,17 @@ function viewOf(source: StateSource, run: RunRef): RunStateView | undefined {
 	};
 }
 
-export const StateView = { of: viewOf };
+/** What the run's header says of its state; undefined when the records know no such run. */
+function headOf(source: StateSource, run: RunRef): RunStateHead | undefined {
+	const thread = source.threadOf(run);
+	if (!thread) return undefined;
+	return {
+		runs: source.runsOfThread(thread).map((each) => ({
+			run: each.name,
+			changed: StateReading.channelNamesChangedBy(source, each),
+		})),
+		mismatches: (StateReading.check(source, run) ?? []).length,
+	};
+}
+
+export const StateView = { of: viewOf, headOf };

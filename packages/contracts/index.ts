@@ -1758,6 +1758,15 @@ export interface RunStateView {
 	hasState: boolean;
 }
 
+/**
+ * What a run's header and picker say of its state: never a value, whatever the state holds. The same readings as
+ * `RunStateView`: its thread's runs, each with its `changes`' channels, and how many `mismatches`.
+ */
+export interface RunStateHead {
+	runs: { run: string; changed: string[] }[];
+	mismatches: number;
+}
+
 // ── State readings: ranking, shapes, seeding (graph-bench-large-state#D1–#D3) ──
 
 /**

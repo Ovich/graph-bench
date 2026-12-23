@@ -3,7 +3,7 @@
 import {
 	type CallRow,
 	type RunDetail,
-	type RunStateView,
+	type RunStateHead,
 	shownStatusOf,
 } from "@graph-bench/contracts";
 import { type ReactNode, useRef, useState } from "react";
@@ -24,7 +24,7 @@ export function RunHeader(props: {
 	run?: RunDetail;
 	runName?: string;
 	failedCalls: CallRow[];
-	runState?: RunStateView;
+	runState?: RunStateHead;
 	onOpenCall: (number: string) => void;
 	/** L-6: opens the run a nested run is nested in. */
 	onFollowNesting?: OpenRun;
@@ -132,7 +132,7 @@ export function runTimeWords(run: RunDetail): string {
 function RunFacts(props: {
 	run: RunDetail;
 	failedCalls: CallRow[];
-	runState?: RunStateView;
+	runState?: RunStateHead;
 	onOpenCall: (number: string) => void;
 	onFollowNesting?: OpenRun;
 	/** Cost opens with the total: it is not said twice. */
@@ -177,9 +177,10 @@ function RunFacts(props: {
 					<SummaryStrip
 						run={run}
 						failedCalls={props.failedCalls}
-						channelsChanged={props.runState?.runs
-							.find((each) => each.run === run.name)
-							?.changes.map((change) => change.channel)}
+						channelsChanged={
+							props.runState?.runs.find((each) => each.run === run.name)
+								?.changed
+						}
 						onOpenCall={(number) => {
 							setOpen(false);
 							props.onOpenCall(number);

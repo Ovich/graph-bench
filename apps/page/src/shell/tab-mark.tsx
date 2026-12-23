@@ -5,7 +5,7 @@ import {
 	type CallRow,
 	isFailedModelCall,
 	type RunDetail,
-	type RunStateView,
+	type RunStateHead,
 } from "@graph-bench/contracts";
 import { useClientMismatches } from "../client";
 import { countOf } from "../lib/amount-words";
@@ -15,7 +15,7 @@ export function useTabMarks(props: {
 	graphId: string;
 	run?: RunDetail;
 	failedCalls: CallRow[];
-	state?: RunStateView;
+	state?: RunStateHead;
 	liveSeq: number;
 }): Partial<Record<PageTool, string>> {
 	const { run, state } = props;
@@ -44,8 +44,8 @@ export function useTabMarks(props: {
 				`${countOf(client.count, "change")} with no state write${client.looked.length ? ` (${client.looked.join(", ")})` : ""}`,
 		),
 		state: said(
-			(state?.mismatches.length ?? 0) > 0 &&
-				`${countOf(state?.mismatches.length ?? 0, "value")} of another type than declared`,
+			(state?.mismatches ?? 0) > 0 &&
+				`${countOf(state?.mismatches ?? 0, "value")} of another type than declared`,
 		),
 		calls: said(failed > 0 && countOf(failed, "failed call"), ...cutBy),
 		graph: said(tasks > 0 && countOf(tasks, "failed task")),

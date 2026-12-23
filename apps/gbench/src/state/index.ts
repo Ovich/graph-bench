@@ -49,6 +49,9 @@ export const State = {
 	/** The State tool's view of a run and its thread (graph-bench-state#D11); undefined for a run not recorded. */
 	view: (context: StateContext, run: RunRef) =>
 		StateView.of(stateSourceOf(context), run),
+	/** What the page's header and picker say of a run's state, without a value of it. */
+	head: (context: StateContext, run: RunRef) =>
+		StateView.headOf(stateSourceOf(context), run),
 	/** `show`'s state forms (graph-bench-state#D6, #D7): bounded, every line its address. */
 	show: {
 		steps: (

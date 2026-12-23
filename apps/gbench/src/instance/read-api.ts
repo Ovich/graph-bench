@@ -169,6 +169,20 @@ export function stateViewResponse(
 		: new Response(`no run ${params.graphId}/${params.run}`, { status: 404 });
 }
 
+/** `GET /api/state/:graphId/:run/head`: `RunStateHead`, the run header's and picker's: read whatever tool is shown. */
+export function stateHeadResponse(
+	records: Records,
+	params: CallsParams,
+): Response {
+	const head = State.head(
+		{ records },
+		{ graphId: params.graphId ?? "", name: params.run ?? "" },
+	);
+	return head
+		? Response.json(head)
+		: new Response(`no run ${params.graphId}/${params.run}`, { status: 404 });
+}
+
 /** `GET /api/state/:graphId/:run/snapshot?checkpoint=`: `StateSnapshot`, the run's last root checkpoint by default (graph-bench-large-state US4). */
 export function stateSnapshotResponse(
 	records: Records,
