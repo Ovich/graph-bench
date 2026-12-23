@@ -24,6 +24,7 @@ import {
 	shareOf,
 } from "../compare";
 import { spendingOf } from "../cost";
+import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
@@ -507,14 +508,15 @@ export const pageOf = (
 			}
 		: {};
 
-/** What follows a verdict: the case it loses most on, else the next version, built on it. */
+/** What follows a verdict: the case it loses most on (its `show` line as `showLine` makes it), else the next version. */
 export function nextOfVerdict(
 	context: VerbContext<Records>,
 	{ version, lost }: VersionVerdict,
+	showLine = (address: string) => gbenchLine("show", address),
 ): { line: string; how?: string; asks?: string } {
 	const [first] = lost;
 	return first
-		? { line: `gbench show ${version}/${first.case}` }
+		? { line: showLine(`${version}/${first.case}`) }
 		: nextVersionOn(context, version);
 }
 

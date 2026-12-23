@@ -305,12 +305,14 @@ const sentText = (request: unknown): string =>
 export function callShownLines(
 	{ version, sample, replay, case: name }: CaseShown,
 	at: number,
+	/** The address as it heads the answer: `exp:<n>/` kept when typed with it (SH3-12). */
+	heading: (address: string) => string = (address) => address,
 ): string[] | undefined {
 	const call = sample.calls[at - 1];
 	if (!call) return undefined;
 	const [head = "", ...answered] = callLines(call, at - 1);
 	return [
-		`${version}/${name}/${replay}`,
+		heading(`${version}/${name}/${replay}`),
 		head,
 		"  sent",
 		...(call.request
@@ -326,12 +328,14 @@ export function shownLines(
 	shown: CaseShown,
 	experiment: ExperimentRecord,
 	original: string,
+	/** The address as it heads the answer: `exp:<n>/` kept when typed with it (SH3-12). */
+	heading: (address: string) => string = (address) => address,
 ): string[] {
 	const { sample, against, version, replay, of } = shown;
 	const read = (of: SampleRecord) =>
 		block(readOf(records, shown, of, experiment));
 	return [
-		`${version}/${shown.case}${shown.label ? ` · ${shown.label}` : ""} · replay ${replay} of ${of} · ${shown.made}`,
+		`${heading(`${version}/${shown.case}`)}${shown.label ? ` · ${shown.label}` : ""} · replay ${replay} of ${of} · ${shown.made}`,
 		...answerLines(shown, original),
 		...(against ? [`  ${original}`, ...read(against)] : []),
 		`  ${version}`,
