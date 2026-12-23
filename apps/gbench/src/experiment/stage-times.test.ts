@@ -4,13 +4,14 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import type { OverviewExperiment, StageTimes } from "@graph-bench/contracts";
+import { durationWords } from "@graph-bench/contracts";
 import { experimentsOverviewResponse } from "../instance/experiments-route";
 import { localTimeText } from "../lib/local-time";
 import { Records } from "../records";
 import { Overview } from "./overview";
 import { type Shop, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
-import { durationWords, stageTimeLine } from "./stage-times";
+import { stageTimeLine } from "./stage-times";
 import { Work } from "./work";
 
 const SOONER = "Monday it comes, thank you";

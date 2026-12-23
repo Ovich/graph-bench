@@ -1,7 +1,11 @@
 // When each stage of the track started and ended, and how long the one under way has left, from the times its records hold
 // (T149, T150): a replay's sample its time in and how long it took, a judge's answer when it was read in, judge files when
 // they were drawn. A time the records lack (older ones) is left out, never guessed.
-import { type StageTimes, stageAtOf } from "@graph-bench/contracts";
+import {
+	durationWords,
+	type StageTimes,
+	stageAtOf,
+} from "@graph-bench/contracts";
 import { answersNameOf } from "../compare/judge-files";
 import { localTimeText } from "../lib/local-time";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
@@ -130,15 +134,6 @@ export function linePaceWordsOf(
 		unit: "replay",
 	});
 	return paceWordsOf(left);
-}
-
-/** `under a minute`, `21 min`, `1 h 5 min`: how long a stage took, or has so far. */
-export function durationWords(ms: number): string {
-	const minutes = Math.round(ms / 60_000);
-	if (minutes < 1) return "under a minute";
-	return minutes < 60
-		? `${minutes} min`
-		: `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`;
 }
 
 /** `23:12`: the machine's local time to the minute. */
