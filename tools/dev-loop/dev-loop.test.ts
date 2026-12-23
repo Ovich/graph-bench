@@ -9,12 +9,16 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { InstanceSending } from "../../apps/gbench/src/instance/busy-instance";
+import {
+	InstanceSending,
+	notEndedWords,
+} from "../../apps/gbench/src/instance/busy-instance";
 import { freeLoopbackPort } from "../../apps/gbench/src/lib/free-port";
 import {
 	devHome,
 	leftSendingWhy,
 	liveInstances,
+	notBackWhy,
 	readState,
 	restartedOn,
 	shims,
@@ -212,3 +216,89 @@ test("an instance with a line under way is left on its build: the CLI's refusal 
 	);
 	expect(leftSendingWhy("recording on\n")).toBeUndefined();
 });
+
+test("one that did not come back says why, from what the CLI said; never the record's secret", () => {
+	const awaited = {
+		build: "abc",
+		waitMs: 15_000,
+		secret: "s3cret",
+		previousBuild: "old",
+	};
+	const failed = {
+		status: 1,
+		stdout: "recording on\n",
+		stderr: "gbench: port held by s3cret\n\n",
+	};
+	expect(notBackWhy(failed, awaited)).toBe(
+		"did not come back: exit 1 · gbench: port held by …",
+	);
+	// only stdout said something: its last line
+	expect(
+		notBackWhy({ status: 2, stdout: "a\nlast words\n", stderr: "" }, awaited),
+	).toBe("did not come back: exit 2 · last words");
+	expect(notBackWhy({ status: 0, stdout: "ok\n", stderr: "" }, awaited)).toBe(
+		"did not come back: no answer on abc within 15 s",
+	);
+	expect(
+		notBackWhy(
+			{
+				status: null,
+				stdout: "",
+				stderr: "",
+				error: new Error("spawn bun ENOENT"),
+			},
+			awaited,
+		),
+	).toBe("did not come back: spawn bun ENOENT");
+});
+
+test("one whose previous instance would not stop says so, with its pid, its build and what to do next", () => {
+	const refusal = notEndedWords({ pid: 4242, reason: "its tree did not end" });
+	const refused = { status: 1, stdout: "", stderr: `gbench: ${refusal}\n` };
+	expect(
+		notBackWhy(refused, {
+			build: "abc",
+			waitMs: 15_000,
+			secret: "x",
+			previousBuild: "old000000000",
+		}),
+	).toBe(
+		"the previous instance would not stop: pid 4242 on build old000000000 · its tree did not end; end that process yourself",
+	);
+	// one that did not answer: its build unknown
+	expect(
+		notBackWhy(refused, { build: "abc", waitMs: 15_000, secret: "x" }),
+	).toBe(
+		"the previous instance would not stop: pid 4242 on build unknown · its tree did not end; end that process yourself",
+	);
+});
+
+test("an instance whose CLI failed is said with the CLI's exit and last line", async () => {
+	const home = mkdtempSync(join(tmpdir(), "dev-loop-failed-"));
+	mkdirSync(join(home, "instances"), { recursive: true });
+	const record = join(home, "instances", "0123456789abcdef.json");
+	const port = freeLoopbackPort();
+	writeFileSync(
+		record,
+		JSON.stringify({
+			folder: home,
+			checkout: home,
+			port,
+			secret: "s3cret",
+			pid: process.pid,
+		}),
+	);
+	const failing = join(home, "failing.ts");
+	writeFileSync(
+		failing,
+		'console.error("gbench: cannot start, s3cret"); process.exit(3);\n',
+	);
+	expect(await restartedOn(home, failing, "b", [record], 300)).toEqual([
+		`not started again: ${home} (did not come back: exit 3 · gbench: cannot start, …)`,
+	]);
+	const silent = join(home, "silent.ts");
+	writeFileSync(silent, "process.exit(0);\n");
+	expect(await restartedOn(home, silent, "b", [record], 300)).toEqual([
+		`not started again: ${home} (did not come back: no answer on b within 0.3 s)`,
+	]);
+}, 30_000);

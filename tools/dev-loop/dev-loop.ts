@@ -85,12 +85,58 @@ export function leftSendingWhy(said: string): string | undefined {
 		?.trim();
 }
 
+/** What the dev CLI's `record` said, as `spawnSync` gives it back. */
+type CliSaid = {
+	status: number | null;
+	stdout: string;
+	stderr: string;
+	error?: Error;
+};
+
+/** The start awaited of the replacing CLI: the build it must answer on, how long, the record's secret never said, the build it replaces. */
+type AwaitedStart = {
+	build: string;
+	waitMs: number;
+	secret: string;
+	previousBuild?: string;
+};
+
+/** The dev CLI's refusal to replace an instance it could not stop (`notEndedWords`): its pid, then why and what to do. */
+const WOULD_NOT_STOP = /could not stop pid (\d+): (.*)/;
+
+/**
+ * Why an instance did not come back, from what the dev CLI said: the previous instance that would not stop (its pid,
+ * build and what to do next), else the CLI's exit and its last line, else no answer within the wait. The record's
+ * secret is never said.
+ */
+export function notBackWhy(said: CliSaid, awaited: AwaitedStart): string {
+	const lastLineOf = (text: string) =>
+		text
+			.split("\n")
+			.map((line) => line.trim())
+			.filter(Boolean)
+			.at(-1);
+	const unsecret = (line: string) =>
+		awaited.secret ? line.replaceAll(awaited.secret, "…") : line;
+	const refusal = `${said.stdout}\n${said.stderr}`.match(WOULD_NOT_STOP);
+	if (refusal)
+		return `the previous instance would not stop: pid ${refusal[1]} on build ${awaited.previousBuild ?? "unknown"} · ${unsecret((refusal[2] as string).trim())}`;
+	if (said.error) return `did not come back: ${unsecret(said.error.message)}`;
+	if (said.status !== 0) {
+		const lastLine = lastLineOf(said.stderr) ?? lastLineOf(said.stdout);
+		return `did not come back: exit ${said.status}${lastLine ? ` · ${unsecret(lastLine)}` : ""}`;
+	}
+	return `did not come back: no answer on ${awaited.build} within ${awaited.waitMs / 1000} s`;
+}
+
 /**
  * Each instance of the bench home that was left running and does not run `build`, started again on it: the dev CLI, run
  * once in its folder with a verb that only reads, replaces it on the same port where that is free. A slow one (busy
  * sending) or one whose process died with the old source under it (its page is bundled from that source) is started
  * again too; one stopped on purpose (no pid), or that runs a release, is left. Each is checked to answer on `build`
  * after, tried twice. One with a line under way is never replaced: the CLI refuses, and it is said with its checkouts.
+ * One that did not come back is said with why (`notBackWhy`). The wait covers a first start after a rebuild: the CLI's
+ * `record` returns once the new instance answers (a cold start measured at about 1.3 s), so it is not what fails.
  * Returns the folders started again, and those left sending or that did not come back, each headed by what happened.
  */
 export async function restartedOn(
@@ -110,6 +156,7 @@ export async function restartedOn(
 		if (ping && !ping.build) continue;
 		let back = false;
 		let leftWhy: string | undefined;
+		let lastSaid: CliSaid | undefined;
 		for (let tries = 0; tries < 2 && !back && !leftWhy; tries++) {
 			const replacing = spawnSync("bun", ["--no-env-file", main, "record"], {
 				// the checkout it was started from; the project's folder may be in the main checkout only by name
@@ -120,6 +167,7 @@ export async function restartedOn(
 				encoding: "utf8",
 				windowsHide: true,
 			});
+			lastSaid = replacing;
 			leftWhy = leftSendingWhy(`${replacing.stdout}\n${replacing.stderr}`);
 			back = !leftWhy && (await answersOn(path, build, waitMs));
 		}
@@ -128,7 +176,7 @@ export async function restartedOn(
 				? `${LEFT} ${record.folder} (${leftWhy})`
 				: back
 					? record.folder
-					: `${NOT_BACK} ${record.folder} (did not come back)`,
+					: `${NOT_BACK} ${record.folder} (${notBackWhy(lastSaid as CliSaid, { build, waitMs, secret: record.secret, previousBuild: ping?.build })})`,
 		);
 	}
 	if (await hubReplaced(benchHome, main, build)) restarted.push("the index");
