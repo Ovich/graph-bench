@@ -1,4 +1,4 @@
-// Projects with their experiments: a heading each with its budget, a line an experiment with its best version and what got
+// Projects with their experiments: a heading each, a line an experiment with its best version and what got
 // better or worse on it; when something last came in.
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -14,7 +14,7 @@ const textOf = (html: string) =>
 		.trim();
 const NOW = Date.parse(experiment.at) + 12 * 60_000;
 
-test("each project named over its experiments with its budget; each experiment its best version, what got better and what worse, when", () => {
+test("each project named over its experiments (its budget is the frame's corner, sequential-testing#D16); each experiment its best version, what got better and what worse, when", () => {
 	const html = renderToStaticMarkup(
 		<ProjectList
 			now={NOW}
@@ -22,7 +22,6 @@ test("each project named over its experiments with its budget; each experiment i
 				{
 					key: "shop",
 					name: "support-desk",
-					budget: { spent: 1.84, dollars: 5 },
 					experiments: [
 						experiment,
 						{
@@ -40,9 +39,9 @@ test("each project named over its experiments with its budget; each experiment i
 		/>,
 	);
 	expect(textOf(html)).toBe(
-		"Experiment Best Results Last support-desk $1.84 of $5.00 exp:1 Is the reply warmer? v3 ▲ tone ▼ length 12 min exp:0 Shorter refunds? nothing better 12 min stopped docs-search",
+		"Experiment Best Results Last support-desk exp:1 Is the reply warmer? v3 ▲ tone ▼ length 12 min exp:0 Shorter refunds? nothing better 12 min stopped docs-search",
 	);
-	expect(html).toContain('style="width:36.8%"');
+	expect(html).not.toContain("$5.00");
 	expect(html).toContain('href="/open/shop#exp:1"');
 	// nothing says of one at rest that it runs; one that ended says how
 	expect(html).not.toContain("running");
@@ -85,7 +84,7 @@ test("one under way says what it does while nothing is better yet, and on what b
 	expect(halted).toContain(`title="${halt.cause}"`);
 });
 
-test("a project's own page: its experiments alone, its name and its budget left to the menu; with none, what to do next", () => {
+test("a project's own page: its experiments alone, its name left to the menu, its budget to the frame's corner; with none, what to do next", () => {
 	const shown = (experiments: (typeof experiment)[]) =>
 		renderToStaticMarkup(
 			<Experiments overview={{ experiments }} onLab={() => {}} />,

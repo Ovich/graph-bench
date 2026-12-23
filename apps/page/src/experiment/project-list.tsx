@@ -3,7 +3,6 @@
 // and not started first, each pressed open to its setup steps.
 import type { ExperimentLine, ExperimentSetup } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
-import { budgetOf, dollarsOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn, type GridRow } from "../lib/data-grid";
 import { CriterionName } from "./criterion-name";
 import { SetupGoal, SetupProgress, SetupSteps } from "./setup-steps";
@@ -15,25 +14,11 @@ interface ListedProject {
 	key: string;
 	/** A heading over its experiments; none where the page is the project's own. */
 	name?: ReactNode;
-	budget?: { spent: number; dollars: number };
 	/** Said at the end of its line. */
 	aside?: ReactNode;
 	experiments: readonly ExperimentLine[];
 	/** Drafted or checked by `start --dry-run`, not started: above its experiments. */
 	setups?: readonly ExperimentSetup[];
-}
-
-/** What is spent of a project's budget, as a bar and in dollars. */
-function BudgetBar({ spent, dollars }: NonNullable<ListedProject["budget"]>) {
-	const share = dollars > 0 ? Math.min(1, spent / dollars) : 1;
-	return (
-		<span className="pl-budget" title="Spent of the project's budget">
-			<span className="pl-bar">
-				<i style={{ width: `${share * 100}%` }} />
-			</span>
-			{dollarsOf(spent)} of {budgetOf(dollars)}
-		</span>
-	);
 }
 
 /** The stage a running experiment's row says in place of its results: what is under way, what stopped it, or judge files
@@ -151,12 +136,11 @@ export function ProjectList(props: {
 			label="experiments"
 			columns={columns(now)}
 			groups={props.projects.map(
-				({ key, name, budget, aside, experiments, setups = [] }) => ({
+				({ key, name, aside, experiments, setups = [] }) => ({
 					name:
 						name === undefined ? undefined : (
 							<span className="pl-project">
 								<b>{name}</b>
-								{budget && <BudgetBar {...budget} />}
 								{aside && <span className="pl-aside">{aside}</span>}
 							</span>
 						),

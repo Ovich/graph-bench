@@ -1,4 +1,4 @@
-/* The frame: a rail, one header line, the tool, the foot. The frame is quiet (no fill of its own but the rail's, hairlines
+/* The frame: a rail, the budget's bar, one header line, the tool, the foot. The frame is quiet (no fill of its own but the rail's, hairlines
    only); the sheet in the middle holds the data. */
 /* the frame stays put: only its panes scroll, never the document under it (v1-F11) */
 html:has(.app),
@@ -8,7 +8,7 @@ body:has(.app) {
 .app {
 	display: grid;
 	grid-template-columns: 208px minmax(0, 1fr);
-	grid-template-rows: auto minmax(0, 1fr) auto;
+	grid-template-rows: auto auto minmax(0, 1fr) auto;
 	height: 100vh;
 	overflow: hidden;
 	background: var(--card);
@@ -87,7 +87,7 @@ body:has(.app) {
 
 /* The rail */
 .rail {
-	grid-row: 1 / 4;
+	grid-row: 1 / 5;
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
@@ -399,6 +399,18 @@ span.rail-flag.waiting {
 	min-width: 0;
 	overflow-wrap: anywhere;
 }
+/* The bar over the panes: the frame's top-right corner, the project's budget in it (sequential-testing#D16) */
+.frame-bar {
+	grid-column: 2;
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	min-width: 0;
+	height: 30px;
+	padding: 0 14px;
+	border-bottom: 1px solid var(--line);
+	box-sizing: border-box;
+}
 /* The header line */
 .hd {
 	grid-column: 2;
@@ -548,7 +560,7 @@ span.rail-flag.waiting {
 	background: var(--card);
 }
 .app:not(:has(> .hd)) > .main {
-	grid-row: 1 / 3;
+	grid-row: 2 / 4;
 }
 .toolwrap {
 	flex: 1;
