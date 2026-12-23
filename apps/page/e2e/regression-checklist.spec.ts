@@ -537,8 +537,10 @@ test("13: record off and on, and purges, show live: the switch, 0 runs, a purged
 	await expect(gone).toContainText(/gbench|ask your agent|next/i);
 	expect(gbench("purge", "--all", "--ok", "yes, the checklist").exit).toBe(0);
 	await showGraph(page, "agent_js");
-	await expect(page.getByTestId("sidebar-graph-agent_js")).toContainText(
-		"0 runs",
+	// doc 1374: the runs counted in the row's tooltip
+	await expect(page.getByTestId("sidebar-graph-agent_js")).toHaveAttribute(
+		"title",
+		/\b0 runs\b/,
 		{ timeout: 15_000 },
 	);
 });

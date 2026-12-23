@@ -857,6 +857,8 @@ test("L-e: app runs captured after a brief are named by the next one, with their
 			byBench: false,
 			worktree: context.folder,
 			commit: "",
+			// ended: the brief's "runs live" line (doc 1374) names none of them
+			status: "success",
 		});
 	appRun("intake_js", "r1", "before");
 	await routed(context, "brief", []);
