@@ -30,7 +30,13 @@ import {
 } from "./experiment.fixture";
 import { IntervalTip, readingOf } from "./interval-graph";
 import { groupsOf } from "./questions";
-import { figureOf, intervalWordsOf, resultOf, toldOf } from "./verdict-figures";
+import {
+	figureOf,
+	intervalWordsOf,
+	resultOf,
+	sinceOf,
+	toldOf,
+} from "./verdict-figures";
 import { VersionList, VersionsPanel, versionsListed } from "./version-list";
 import { VersionMenu } from "./version-menu";
 import { sidesOf, VersionPanel } from "./version-panel";
@@ -700,4 +706,35 @@ test("V5-4: a question on too few cases reads the CLI's `can't tell · too few c
 	expect(textOf(gridOf([few]))).toContain("can&#x27;t tell · too few cases");
 	const coming = { ...few, answered: { count: 1, of: 8 } };
 	expect(textOf(gridOf([coming]))).not.toContain("too few cases");
+});
+
+test("SQ8 (sequential-testing #D22): the verdict chip, then the round's time, at the links line's right end; the title line unchanged", () => {
+	const round = {
+		waves: [],
+		replays: { done: 63, of: 63 },
+		judgments: { done: 504, of: 504 },
+		startedAt: "2026-12-18T10:00:00.000Z",
+		endedAt: "2026-12-18T10:51:00.000Z",
+		outcome: { kind: "verdict" as const, word: "better", final: true },
+		next: { kind: "finish" as const, line: "gbench finish v3" },
+	};
+	const html = panelOf(
+		{},
+		{
+			versions: experiment.versions.map((each) =>
+				each.name === "v3" ? { ...each, round } : each,
+			),
+		},
+	);
+	const head = html.slice(0, html.indexOf("</header>"));
+	expect(head).not.toContain("VerdictChip");
+	const end = html.slice(html.indexOf('<span class="xp-links-end"'));
+	expect(end.indexOf('data-component="VerdictChip"')).toBeLessThan(
+		end.indexOf("xp-round-time"),
+	);
+	expect(textOf(end)).toStartWith(
+		`▲ better judged ${sinceOf(round.endedAt, Date.now())} · 51 min`,
+	);
+	// no fold toggle beside a case (1370 Change 1)
+	expect(html).not.toContain("xp-fold-button");
 });
