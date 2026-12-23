@@ -13,6 +13,7 @@ import type {
 	RunOrigin,
 	RunStatus,
 	RunTask,
+	SaidOnceNotice,
 } from "@graph-bench/contracts";
 import { benchHomeOf } from "../lib/bench-home";
 import { folderHash } from "../lib/folder-hash";
@@ -1284,13 +1285,17 @@ function open(folder: string, options: RecordsOptions) {
 					).lastInsertRowid,
 				),
 			/** T151b: each line said once that no row holds yet made a row, at when it was said: the page's for good. */
-			addSaidOnce: () => {
-				for (const said of takeSaidForActivity(dirname(path)))
-					database.run(
-						"INSERT INTO activity (at, kind, act, text) VALUES (?, 'event', 0, ?)",
-						[said.at, said.text],
-					);
-			},
+			addSaidOnce: () =>
+				takeSaidForActivity(
+					dirname(path),
+					database.transaction((notices: SaidOnceNotice[]) => {
+						for (const said of notices)
+							database.run(
+								"INSERT INTO activity (at, kind, act, text) VALUES (?, 'event', 0, ?)",
+								[said.at, said.text],
+							);
+					}),
+				),
 		},
 		calls: callWritesOf(database),
 		state: stateWritesOf(database, now),
