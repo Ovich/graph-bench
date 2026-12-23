@@ -1,6 +1,7 @@
 /* WaveBand, NotReplayedBand, HeldBackBand (sequential-testing §4.1 item 8, prototype WaveBand): a group's band as DataGrid
    starts a group, a fill and no line; the wave, its tally and time at its right end. As wide as the cases under it. */
 .xp .wave-band {
+	box-sizing: border-box;
 	display: flex;
 	flex-wrap: wrap;
 	gap: 2px 14px;
@@ -73,6 +74,7 @@
 }
 /* a conversation folded under its band, one line; its cases under it once shown */
 .xp .wave-folded {
+	box-sizing: border-box;
 	min-width: var(--wide);
 	margin-bottom: 8px;
 }
