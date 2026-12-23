@@ -139,6 +139,8 @@ export interface ShopMade {
 	firstOnTie?: boolean;
 	/** When its records' clock starts, a second a record from there: a fixed morning, unless a page watched live needs now. */
 	clockFrom?: number;
+	/** Its records' clock whole, in place of `clockFrom`'s: the system's, for a test that moves it (D4-2). */
+	clock?: () => Date;
 }
 
 const PRICE = 0.01;
@@ -150,6 +152,7 @@ export function shopWith({
 	threadOf = (n) => `thread-${n}`,
 	firstOnTie = false,
 	clockFrom = Date.parse("2026-12-19T10:00:00Z"),
+	clock: clockGiven,
 }: ShopMade = {}): Shop {
 	const root = mkdtempSync(join(tmpdir(), "gbench-shop-"));
 	const folder = join(root, "shop");
@@ -163,7 +166,7 @@ export function shopWith({
 	git(folder, "add", ".");
 	git(folder, "commit", "-qm", "the shop");
 	let second = 0;
-	const clock = () => new Date(clockFrom + second++ * 1000);
+	const clock = clockGiven ?? (() => new Date(clockFrom + second++ * 1000));
 	let records = Records.open(folder, { home: root, clock });
 	recordConversations(records, conversations, { silent, threadOf });
 	if (dollars) setCap(records, dollars, "go on", clock().toISOString());

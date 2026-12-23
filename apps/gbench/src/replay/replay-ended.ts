@@ -6,6 +6,8 @@ type ReplayEnd =
 	| { kind: "refused" }
 	/** It met no server where its version's was: not the version's doing, and sent again once on its server now. */
 	| { kind: "unreachable" }
+	/** Its server took a request and answered nothing in time, still up: the line stops, no progress (V8-1). */
+	| { kind: "unanswered" }
 	/** It came to a step nobody said is safe to run: stopped before it, and every other with it. */
 	| { kind: "unsafe" }
 	/** It was sent and failed, not by the version's doing: its spend is real, its answer exit 1. */

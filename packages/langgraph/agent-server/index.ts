@@ -386,6 +386,13 @@ export class ServerRefused extends Error {
 	get needsCredentials(): boolean {
 		return this.status === 401 || this.status === 403;
 	}
+	/** The server took the request and answered nothing within its bound: alive, not answering. */
+	get isUnansweredInTime(): boolean {
+		return (
+			!this.status &&
+			(this.failure as { name?: string } | undefined)?.name === "TimeoutError"
+		);
+	}
 	/** No server at the address: the connection was refused, nothing listens on the port. */
 	get nothingListens(): boolean {
 		return (

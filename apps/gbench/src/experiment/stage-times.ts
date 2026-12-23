@@ -7,6 +7,7 @@ import { localTimeText } from "../lib/local-time";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import type { heldReplays } from "./held-replays";
 import { paceWordsOf, timeLeftOf } from "./stage-pace";
+import { Work } from "./work";
 
 /** A stage's items in, each when it came in, and when it started; none where its records have no time. */
 export interface StageTimed {
@@ -85,7 +86,12 @@ export function stageTimesOf(
 		done,
 		of,
 		timed,
-	}: Pick<StageTimes, "at" | "name" | "done" | "of"> & { timed: StageTimed },
+		lineBeganAt,
+	}: Pick<StageTimes, "at" | "name" | "done" | "of"> & {
+		timed: StageTimed;
+		/** When the line at work on it began, epoch ms (D4-2: its estimate stale as of the later of that and its last in). */
+		lineBeganAt?: number | undefined;
+	},
 	isUnderway: boolean,
 ): { times: StageTimes; paceWords: string; perMinute?: number } {
 	const isAllIn = of > 0 && done >= of;
@@ -98,6 +104,7 @@ export function stageTimesOf(
 					doneAt: timed.doneAt,
 					toGo: of - done,
 					unit,
+					...(lineBeganAt === undefined ? {} : { lineBeganAt }),
 				})
 			: undefined;
 	return {
@@ -127,6 +134,7 @@ export function linePaceWordsOf(
 ): string {
 	const experiment = records.experiments.get(n);
 	if (!experiment) return "";
+	const lineBegan = Work.began(records);
 	const timed = replaysTimedOf(
 		records,
 		experiment,
@@ -139,6 +147,7 @@ export function linePaceWordsOf(
 		doneAt: timed.doneAt,
 		toGo,
 		unit: "replay",
+		...(lineBegan ? { lineBeganAt: lineBegan.at } : {}),
 	});
 	return paceWordsOf(left);
 }
