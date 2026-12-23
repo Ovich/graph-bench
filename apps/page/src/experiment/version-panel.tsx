@@ -105,12 +105,6 @@ function VersionCode(props: {
 	);
 }
 
-/** Every judgment in: each judge file answered whole (none to answer when checks alone judge it). */
-const isJudgedWhole = ({
-	files,
-}: NonNullable<ComparisonDetail["comparison"]>) =>
-	files.every(({ answered, items }) => answered >= items);
-
 /** When its round started, or once every judgment is in when it was judged, always in the same room; how far it is, the
  * stage under the head says. */
 function Standing({
@@ -123,7 +117,9 @@ function Standing({
 			{comparison ? (
 				<span title={`The judges were asked on ${dayTimeOf(comparison.at)}`}>
 					{/* W-15: a round still judging started then; judged once every judgment is in */}
-					{isJudgedWhole(comparison) ? "judged" : "started"}{" "}
+					{comparison.judgments.done >= comparison.judgments.of
+						? "judged"
+						: "started"}{" "}
 					{sinceOf(comparison.at, Date.now())}
 				</span>
 			) : (

@@ -329,6 +329,7 @@ test("judges still at work, replays that failed and a check that broke are said 
 				files: [
 					{ path: "", answers: "", reading: "tone", items: 8, answered: 3 },
 				],
+				judgments: { done: 3, of: 8 },
 				failures: [
 					{ version: "v3", failed: 2, of: 30, why: ["TypeError"] },
 					{ version: "original", failed: 1, of: 30, why: ["TypeError"] },
