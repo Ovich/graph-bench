@@ -66,6 +66,14 @@ export const scoreSpanWordsOf = (
 	{ low, high }: { low: number; high: number },
 ): string => `${scoreWordOf(verdict, low)} to ${scoreWordOf(verdict, high)}`;
 
+/** V6-2: the original's spread against itself, as show and the page say it: `the original against itself −43 to +43`; none
+ * before it is read. */
+export const spreadWordsOf = (
+	verdict: Scored & { spread?: { low: number; high: number } },
+): string | undefined =>
+	verdict.spread &&
+	`the original against itself ${scoreSpanWordsOf(verdict, verdict.spread)}`;
+
 /** V6-2: a result's score and interval as show and compare say them, `score +48, interval +20 to +70`; none before it
  * is read. */
 export function scoreRangeWordsOf(
