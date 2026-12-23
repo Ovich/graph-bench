@@ -79,6 +79,15 @@ export function placeOf(
 	return unjudged ? { experiment, version: name } : undefined;
 }
 
+/** Where an experiment opens from the list: at its newest version there is something to read of, else on its versions alone. */
+export const openingPlaceOf = (
+	experiment: OverviewExperiment,
+): ExperimentPlace =>
+	experiment.versions
+		.filter(({ original }) => !original)
+		.map((version) => placeOf(experiment, version))
+		.findLast((place) => place !== undefined) ?? { experiment: experiment.n };
+
 /** What a version's result says, question by question; none before it has one. */
 const resultVerdictsOf = (
 	{ comparisons }: OverviewExperiment,

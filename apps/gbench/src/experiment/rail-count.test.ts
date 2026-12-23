@@ -1,7 +1,7 @@
 // D1-11: the rail's Experiments count is the list's: every line the Experiments screen holds, a drafted one not started
 // yet as one started, from one source.
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ExperimentSetup } from "@graph-bench/contracts";
@@ -29,8 +29,10 @@ test("the rail counts every line the list holds: experiments and the drafted one
 	};
 	try {
 		expect(railCount()).toBeUndefined();
+		const draft = join(folder, "warmer.experiment.md");
+		writeFileSync(draft, "");
 		records.setups.put({
-			path: join(folder, "warmer.experiment.md"),
+			path: draft,
 			file: "warmer.experiment.md",
 			at: "2026-12-22T21:00:00.000Z",
 			done: 3,
@@ -45,6 +47,10 @@ test("the rail counts every line the list holds: experiments and the drafted one
 			records.experiments.list().length + records.setups.list().length,
 		).toBe(2);
 		expect(railCount()).toBe(2);
+		// its file deleted, a draft thrown away: it can't be started, so it is no line, in the list nor in the rail
+		rmSync(draft);
+		expect(Overview.setupsOf(records)).toEqual([]);
+		expect(railCount()).toBe(1);
 	} finally {
 		records.close();
 	}

@@ -38,6 +38,7 @@ import {
 	tooFewWordsOf,
 } from "./verdict-figures";
 import {
+	openingPlaceOf,
 	placeOf,
 	VersionList,
 	VersionsPanel,
@@ -769,4 +770,16 @@ test("D4-5: a try ended with no judge at work on it, nothing of it judged: it op
 			progress: { doing: "judging", done: 0, of: 60 },
 		}),
 	).toEqual({ experiment: 1, comparison: 6 });
+});
+
+test("an experiment opened from the list opens at its newest version, one with nothing to read yet passed over; with none, on its versions alone", () => {
+	const v1 = versionNamed("v1", { result: 6 });
+	const replayed = versionNamed("v2", { unjudged: true });
+	const justAsked = versionNamed("v3", {});
+	const opening = (...versions: (typeof v1)[]) =>
+		openingPlaceOf({ ...experiment, comparisons: [], versions });
+	expect(opening(v1)).toEqual({ experiment: 1, comparison: 6 });
+	expect(opening(v1, replayed)).toEqual({ experiment: 1, version: "v2" });
+	expect(opening(v1, justAsked)).toEqual({ experiment: 1, comparison: 6 });
+	expect(opening()).toEqual({ experiment: 1 });
 });

@@ -32,13 +32,6 @@ export function setupReadsOf(database: Database) {
 					.all()
 					.map((row) => JSON.parse(row.setup) as SetupRecord)
 					.sort((one, other) => other.at.localeCompare(one.at)),
-			/** How many there are, none read. */
-			count: (): number =>
-				database
-					.query<{ count: number }, []>(
-						"SELECT COUNT(*) AS count FROM experiment_setups",
-					)
-					.get()?.count ?? 0,
 		},
 	};
 }

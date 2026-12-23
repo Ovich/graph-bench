@@ -22,7 +22,7 @@ import { stateOf } from "./experiment-state";
 import { Halts } from "./halts";
 import { heldReplays } from "./held-replays";
 import { isJudgesStop } from "./scored";
-import { setupsOf } from "./setups";
+import { setupsHeld, setupsOf } from "./setups";
 import {
 	isNoProgressStop,
 	judgingStalledWords,
@@ -628,7 +628,7 @@ export const Overview = {
 	setupsOf,
 	/** How many lines `of` lists, experiments and setups alike, counted without reading them: the rail's count (D1-11). */
 	lineCount: (records: Records): number =>
-		records.experiments.count() + records.setups.count(),
+		records.experiments.count() + setupsHeld(records).length,
 	/**
 	 * D1-2, V8-9, D5-1: the experiment's state word, one for show's head and the brief, true to the page's stage: `running`
 	 * only while a line is at work on it; with none, `stopped` while its line stands halted or its stage was left short

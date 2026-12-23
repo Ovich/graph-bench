@@ -19,6 +19,7 @@ import { ExperimentSetupScreen } from "./experiment-setup";
 import { GoneNotice, goneWhyOf } from "./gone-notice";
 import { useExperimentsInstance } from "./instance-context";
 import { ProjectList } from "./project-list";
+import { openingPlaceOf } from "./version-list";
 import "./experiment-page.css";
 import { Loading } from "../lib/loading";
 
@@ -205,7 +206,14 @@ export function Experiments(props: {
 					projects={[{ key: "", experiments, setups }]}
 					now={props.now}
 					rowOf={(_, experiment) => ({
-						onOpen: () => props.onLab(experimentAddressOf({ experiment })),
+						onOpen: () => {
+							const opened = experiments.find(({ n }) => n === experiment);
+							props.onLab(
+								experimentAddressOf(
+									opened ? openingPlaceOf(opened) : { experiment },
+								),
+							);
+						},
 					})}
 				/>
 			</div>
