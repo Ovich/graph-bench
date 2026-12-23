@@ -12,7 +12,7 @@ const TIMES_THE_PACE = 3;
 const minutesOf = (ms: number) => Math.floor(ms / 60_000);
 
 /** A replay stage under way, as its records and the line stand at a read. */
-export interface ReplaysPace {
+interface ReplaysPace {
 	/** Its time left after its count, `, about 4 min left`; "" once stale. */
 	leftWords: string;
 	inFlight: number;
