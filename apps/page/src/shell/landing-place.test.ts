@@ -1,7 +1,7 @@
 // A fresh page lands on a live graph, never one "not served now" (graph-bench-large-state#D13).
 import { expect, test } from "bun:test";
 import type { AgentServerState, GraphState } from "@graph-bench/contracts";
-import { landingGraphOf } from "./landing-graph";
+import { landingGraphOf } from "./landing-place";
 
 const graph = (graph_id: string, state: GraphState["state"]): GraphState => ({
 	graph_id,
