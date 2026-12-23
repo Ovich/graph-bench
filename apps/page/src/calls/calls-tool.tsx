@@ -143,6 +143,7 @@ export function CallsTool(props: {
 			facts={
 				<CallsFacts
 					run={props.run}
+					rowsReading={props.rowsReading}
 					placed={placed}
 					models={models}
 					opened={props.openedNumber}
@@ -235,6 +236,8 @@ export function CallTitle(props: {
 /** The page's line: what is not the same from run to run, and what went wrong, named. The run's count and cost are the header's. */
 function CallsFacts(props: {
 	run: RunDetail;
+	/** G-5: the rows not read yet: the count is the run's, as the header's, never 0. */
+	rowsReading?: boolean;
 	placed: Placed[];
 	models: string[];
 	opened?: string;
@@ -251,7 +254,14 @@ function CallsFacts(props: {
 		undefined,
 	);
 	const nodes = new Set(model.map(({ row }) => nodeOf(row))).size;
-	if (props.placed.length === 0) return <Fact value="0" label="calls" lead />;
+	if (props.placed.length === 0)
+		return (
+			<Fact
+				value={props.rowsReading ? props.run.calls : 0}
+				label={props.run.calls === 1 && props.rowsReading ? "call" : "calls"}
+				lead
+			/>
+		);
 	return (
 		<>
 			<Fact
