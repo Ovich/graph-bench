@@ -1,12 +1,12 @@
 // A version's round in waves (sequential-testing §2–§5): wave 0 the quick look, waves 1…n the rest by conversations, an
 // exact stop for futility after each; what the instance tells of it, and every word the CLI and the page say of it, once.
 import { dollarsText } from "./amounts";
-import { deltaWords } from "./comparison-detail";
 import {
 	type CaseInterval,
 	type StandingWord,
 	standingWordOf,
 } from "./comparison";
+import { deltaWords } from "./comparison-detail";
 import { durationWords, type StageTimeLeft } from "./experiments-overview";
 
 export type WaveState =

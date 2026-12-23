@@ -202,6 +202,7 @@ const verbTable: VerbEntry[] = [
 			"  <version>   its verdict: each question better, worse, can't tell or no loss seen (one that must not worsen, no case down), what could still hide, how sure it is, the cases to look at",
 			"  <version>/<case>[/<replay>[/<call>]]   one case: both outputs, what the judges read and why they chose, each model call's raw answer; with no replay named, the one that lost on the most questions; with a call, that call alone, what it was sent too",
 			"  <version> --against <version>   the two, judged against each other where one was built on the other",
+			"  <version> --not-won   the cases it did not win on the main question, lowest first: each one's label, difference and pairs lost",
 			"  <version>/<case>[/<replay>] --store   a whole graph's replay: the seed it started on, its store calls, changes and misses, the original's beside it",
 			"  exp:<n> | compare:<n>[/p<k>]   an earlier experiment, one of its comparisons",
 			"gbench show <address>      read a graph, a run or '@interrupted'",
@@ -236,6 +237,7 @@ const verbTable: VerbEntry[] = [
 		].join("\n"),
 		flags: {
 			"input-example": "switch",
+			"not-won": "switch",
 			checkpoints: "switch",
 			cost: "switch",
 			store: "switch",
