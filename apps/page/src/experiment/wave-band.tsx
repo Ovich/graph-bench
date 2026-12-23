@@ -67,7 +67,9 @@ function WaveStanding({ wave, round }: { wave: WaveView; round: RoundView }) {
 	if (wave.state === "waiting")
 		return (
 			<span className="xp-faint">
-				replayed after wave {wave.wave - 1}, if better is still in reach
+				replayed after{" "}
+				{wave.wave === 1 ? "the quick look" : `wave ${wave.wave - 1}`}
+				{round.full ? "" : ", if better is still in reach"}
 			</span>
 		);
 	const span = spanOf(wave);
