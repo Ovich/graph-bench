@@ -191,13 +191,13 @@ function taggedNow(
 export function retagForChangedProgram(records: Records): void {
 	const program = tagsProgramOf(records.project.folder);
 	if (!program) return;
-	const stale = records.entries
+	const taggedOtherwise = records.entries
 		.kept()
 		.filter((entry) => entry.tags && entry.taggedBy?.program !== program.mark);
-	if (stale.length)
+	if (taggedOtherwise.length)
 		retaggedUnsaid(
 			records,
-			taggedNow(records, program, stale).get(PROGRAM_CHANGED) ?? 0,
+			taggedNow(records, program, taggedOtherwise).get(PROGRAM_CHANGED) ?? 0,
 		);
 }
 

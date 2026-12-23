@@ -708,7 +708,7 @@ test("T71: show --input-example of a store graph: a seeded run's kept input, els
 
 // T74, the session: a next: never leads into a refusal (experience-fixes#D8), its line followed through the routes
 /** The verbs a `next:` line is run with here: they read, never write or send. */
-const READING_VERBS = new Set(["show", "find", "record", "why", "budget"]);
+const READING_VERBS = new Set(["show", "find", "record", "budget"]);
 
 /** Why each of the answer's `next:` lines would be refused, empty when none would. */
 async function refusedNextLines(
@@ -758,12 +758,7 @@ function emptyProject(): InstanceContext {
 }
 
 /** What an agent types first on a project with nothing recorded yet. */
-const FIRST_COMMANDS = [
-	["find", "fox"],
-	["show", "v1/c1"],
-	["record"],
-	["why"],
-];
+const FIRST_COMMANDS = [["find", "fox"], ["show", "v1/c1"], ["record"]];
 
 test("on a project with nothing recorded, no answer's next: line is refused", async () => {
 	const context = emptyProject();
@@ -784,7 +779,7 @@ test("on a project with nothing recorded, no answer's next: line is refused", as
 	context.records.close();
 });
 
-test("find with no recording says so and asks for the person's yes to record (V1-34)", async () => {
+test("find with no recording says so and gives the line that turns it on", async () => {
 	const context = emptyProject();
 	const answer = await verbRoutes.find(context, {
 		verb: "find",
@@ -793,7 +788,7 @@ test("find with no recording says so and asks for the person's yes to record (V1
 		folder: context.folder,
 	});
 	expect(answer.text).toBe("no recording yet: no call was kept to search");
-	expect(answer.next.map((each) => lineKindOf(each).kind)).toEqual(["ask"]);
+	expect(answer.next).toEqual([RECORD_ON_LINE]);
 	const missing = await verbRoutes.find(context, {
 		verb: "find",
 		args: ["fox"],
@@ -903,7 +898,6 @@ test("T74: consent refusals end on one ask: line, a corrected option too; anothe
 	for (const [verb, args, flags] of [
 		["budget", ["5"], {}],
 		["purge", [], { all: true }],
-		["record", ["on"], {}],
 	] as const) {
 		const withoutOk = okRefusalOf(verb, [...args], flags);
 		expect(withoutOk?.why).not.toContain("ask:");
@@ -1005,7 +999,7 @@ test("T86, D5-1: purge --versions while a line is at work on the experiment ends
 	context.records.close();
 });
 
-test("T87: a JS project not served: the serve line in record form, its port said, after the person's yes to record", async () => {
+test("T87: a JS project not served: the serve line in record form, its port said, after the line that turns recording on", async () => {
 	const context = emptyProject();
 	writeFileSync(
 		join(context.folder, "langgraph.json"),

@@ -12,14 +12,12 @@ const verbs = [
 ];
 
 test("the experiment's verbs come before what reads and records runs", () => {
-	expect(verbs.slice(0, 7)).toEqual([
+	expect(verbs.slice(0, 5)).toEqual([
 		"start",
 		"try",
 		"finish",
 		"show",
-		"why",
 		"judge",
-		"set-aside",
 	]);
 	expect(verbs).toContain("run");
 });
@@ -85,12 +83,6 @@ test("CLI decision 2: --yes and --unpriced-ok are refused, the line to run inste
 			"--unpriced-ok is now --ok '<their words>': the person's yes, in their words",
 		instead: "gbench run shop --ok '<their words>' --label a",
 	});
-	// V1-34: before an app's command, the next word is the app's own
-	expect(
-		parseCommand(["record", "--unpriced-ok", "node", "scripts/intake-app.ts"]),
-	).toMatchObject({
-		instead: "gbench record --ok '<their words>' node scripts/intake-app.ts",
-	});
 	expect(parseCommand(["resend", "lab", "--ok", "fine"])).toMatchObject({
 		flags: { ok: "fine" },
 	});
@@ -98,15 +90,14 @@ test("CLI decision 2: --yes and --unpriced-ok are refused, the line to run inste
 
 test("CLI decision 1: record's first word that is not its own starts the app's command, every word after it the app's", () => {
 	for (const typed of [
-		["record", "--ok", "yes", "npm", "run", "dev", "--port", "3000"],
-		["record", "--ok", "yes", "--", "npm", "run", "dev", "--port", "3000"],
+		["record", "npm", "run", "dev", "--port", "3000"],
+		["record", "--", "npm", "run", "dev", "--port", "3000"],
 	])
 		expect(parseCommand(typed)).toMatchObject({
 			args: [],
-			flags: { ok: "yes" },
 			command: ["npm", "run", "dev", "--port", "3000"],
 		});
-	expect(parseCommand(["record", "on", "--ok", "yes"])).toMatchObject({
+	expect(parseCommand(["record", "on"])).toMatchObject({
 		args: ["on"],
 	});
 	expect(parseCommand(["record", "3"])).not.toHaveProperty("command");
@@ -115,7 +106,7 @@ test("CLI decision 1: record's first word that is not its own starts the app's c
 test("finish's help says that ending with no version is free (T16)", () => {
 	const parsed = parseCommand(["finish", "--help"]);
 	expect("entry" in parsed && verbHelpText(parsed.entry)).toContain(
-		"With no version the experiment ends for free",
+		"nothing sent, it costs nothing",
 	);
 });
 
@@ -136,20 +127,15 @@ test('V1-54: try\'s help names versions.install and "none"', () => {
 });
 
 test("T122: a typo for --ok is corrected as the person's ask, their words to fill, never a next: into a refusal", () => {
-	expect(parseCommand(["record", "--of"])).toEqual({
+	expect(parseCommand(["purge", "--of"])).toEqual({
 		refused: "unknown option --of: did you mean --ok?",
-		instead: "ask: gbench record --ok '<their words>'",
-	});
-	expect(parseCommand(["record", "--of", "npm", "run", "dev"])).toMatchObject({
-		instead: "ask: gbench record --ok '<their words>' npm run dev",
+		instead: "ask: gbench purge --ok '<their words>'",
 	});
 });
 
 test("T122: the global help names every form of every verb: record <app command>, purge --older-than and --versions", () => {
 	const help = usageText();
-	expect(help).toContain(
-		"  gbench record [--ok '<their words>'] [--] <your app's start command…>",
-	);
+	expect(help).toContain("  gbench record [--] <your app's start command…>");
 	expect(help).toContain("  gbench purge --older-than <n>m|h|d|w");
 	expect(help).toContain("  gbench purge --versions");
 });

@@ -4,7 +4,6 @@ import { expect, test } from "bun:test";
 import type {
 	ExperimentSetup,
 	ExperimentsOverview,
-	PoolGraph,
 } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CasePool } from "./case-pool";
@@ -154,7 +153,7 @@ test("opened once checked: how many cases are recorded, and of how many conversa
 	);
 	const text = textOf(html);
 	expect(text).toContain(
-		'✓ checked 14 recorded cases of 9 conversations · 1 stale, not replayed · 1 read outside the seed, in ["preferences"]',
+		'✓ checked 14 recorded cases of 9 conversations · 1 read outside the seed, in ["preferences"]',
 	);
 	expect(text).toContain(
 		"● budget needs about $0.40: your yes to a budget, given through your agent",
@@ -168,22 +167,6 @@ test("started: an experiment's own line, opened on a press, the setup gone", () 
 	const html = shown({ pool: poolAt(14), experiments: [experiment] });
 	expect(html).toContain('data-testid="experiment-line-1"');
 	expect(html).not.toContain("setup-line");
-});
-
-test("V2-17: stale cases are never offered for a draft: said stale, with how to keep fresh ones", () => {
-	const allStale = poolAt(3).map((graph) => ({ ...graph, stale: graph.kept }));
-	const said = textOf(shown({ pool: allStale }));
-	expect(said).not.toContain("It drafts one");
-	expect(said).toContain(
-		"The 3 recorded cases of intake are stale, from before the graph's data changed shape: run the graph again while recording to keep cases it can replay.",
-	);
-	const [intake, ...rest] = poolAt(3);
-	const some = textOf(
-		shown({ pool: [{ ...(intake as PoolGraph), stale: 3 }, ...rest] }),
-	);
-	expect(some).toContain(
-		"It drafts one from the 2 recorded cases of application.",
-	);
 });
 
 test("V5-m4: a draft from an ended experiment's file says it is a new experiment from it, with its start line", () => {

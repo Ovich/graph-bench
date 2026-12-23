@@ -126,15 +126,11 @@ export function stateOf(
 		versions: versions.map((name) => {
 			const { commit = "", original = false } =
 				records.versions.get(name) ?? {};
-			const on = setup.setAside?.includes(name)
-				? comparisonsOf(records, experiment, name).at(-1)?.setup.rubric
-				: null;
 			// what is pinned now may be another experiment's
 			return {
 				name,
 				commit: original ? setup.original : commit,
 				original,
-				...(on !== null ? { setAside: on ? { rubric: on } : {} } : {}),
 			};
 		}),
 		rubric: setup.rubric,
@@ -178,6 +174,14 @@ export const comparisonsOf = (
 		);
 };
 
+/** The questions a version's results were last judged on, by their number; none while it has none. */
+export const judgedOnOf = (
+	records: Records,
+	experiment: ExperimentRecord,
+	version: string,
+): number | undefined =>
+	comparisonsOf(records, experiment, version).at(-1)?.setup.rubric;
+
 /** The experiment as compare/ is handed it; `references` as its file holds them now. */
 export function judgedOf(
 	records: Records,
@@ -215,9 +219,7 @@ export function originalsOf(
 	const commits = [
 		...new Set(samplesOf(records, n, original).map(({ commit }) => commit)),
 	];
-	const judged = setup.versions.filter(
-		(name) => name !== original && !setup.setAside?.includes(name),
-	);
+	const judged = setup.versions.filter((name) => name !== original);
 	return {
 		original: setup.original,
 		judgedAgainst: Object.fromEntries(judged.map((name) => [name, commits])),

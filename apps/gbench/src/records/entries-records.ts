@@ -44,7 +44,6 @@ export interface EntryRecord {
 	/** T113: the configurable's paths left out at capture as secret-shaped. */
 	secretShaped?: string[];
 	replay?: string;
-	dataVersion?: string;
 	/** The invoke line's time, ISO. */
 	startedAt: string;
 	tags?: string[];
@@ -91,7 +90,6 @@ interface EntryRow {
 	recursion_limit: number | null;
 	secret_shaped: string | null;
 	replay: string | null;
-	data_version: string | null;
 	started_at: string;
 	tags: string | null;
 	tags_hash: string | null;
@@ -104,7 +102,7 @@ interface EntryRow {
 export const ENTRIES_TABLES = `
 CREATE TABLE IF NOT EXISTS entries (
 	entry TEXT PRIMARY KEY, root TEXT NOT NULL, parent_entry TEXT, run_id TEXT NOT NULL, thread_id TEXT, graph_id TEXT NOT NULL,
-	origin TEXT NOT NULL, input TEXT, configurable TEXT NOT NULL, dropped TEXT, replay TEXT, data_version TEXT,
+	origin TEXT NOT NULL, input TEXT, configurable TEXT NOT NULL, dropped TEXT, replay TEXT,
 	started_at TEXT NOT NULL, tags TEXT, tags_hash TEXT, not_hermetic TEXT, tags_program TEXT, tags_rule INTEGER, seed_resolved TEXT, root_seq INTEGER, secret_shaped TEXT, dropped_kinds TEXT, recursion_limit INTEGER
 );
 CREATE INDEX IF NOT EXISTS entries_by_run ON entries (run_id);
@@ -171,7 +169,6 @@ const HEAD_COLUMNS = [
 	"recursion_limit",
 	"secret_shaped",
 	"replay",
-	"data_version",
 	"started_at",
 	"tags",
 	"tags_hash",
@@ -197,7 +194,6 @@ const headOf = (row: Omit<EntryRow, "input" | "configurable">): EntryHead => ({
 		: {}),
 	...(row.secret_shaped ? { secretShaped: JSON.parse(row.secret_shaped) } : {}),
 	...(row.replay ? { replay: row.replay } : {}),
-	...(row.data_version ? { dataVersion: row.data_version } : {}),
 	startedAt: row.started_at,
 	...(row.tags ? { tags: JSON.parse(row.tags) } : {}),
 	...(row.tags_hash ? { tagsHash: row.tags_hash } : {}),
@@ -568,20 +564,15 @@ function casesOf(database: Database, reads: EntryReads, graph: string) {
 	return { kept, history };
 }
 
-/** The pool (store-capture §3a): a graph's cases, oldest first; stale where its `dataVersion` is not the one asked (none
- * on either side, nothing is checked). */
+/** The pool (store-capture §3a): a graph's cases, oldest first. */
 export function poolOf(
 	database: Database,
 	reads: EntryReads,
 	graph: string,
-	dataVersion?: string,
 ): PoolEntryShown[] {
 	return casesOf(database, reads, graph)
 		.kept.reverse()
 		.map(({ row, entry, hashes }) => {
-			const isStale =
-				(dataVersion !== undefined || entry.dataVersion !== undefined) &&
-				dataVersion !== entry.dataVersion;
 			return {
 				case: row.case_name,
 				entry: entry.entry,
@@ -592,9 +583,7 @@ export function poolOf(
 				graph,
 				origin: entry.origin,
 				tags: entry.tags ?? [],
-				...(entry.dataVersion ? { dataVersion: entry.dataVersion } : {}),
 				...hashes,
-				...(isStale ? { stale: true as const } : {}),
 				...(row.parent_graph ? { parentGraph: row.parent_graph } : {}),
 				startedAt: entry.startedAt,
 				keptAt: row.kept_at ?? entry.startedAt,
@@ -648,7 +637,7 @@ export function entryWritesOf(database: Database) {
 				return (
 					database.run(
 						`INSERT OR IGNORE INTO entries (entry, root, parent_entry, run_id, thread_id, graph_id, origin, input,
-						configurable, dropped, replay, data_version, started_at, seed_resolved, root_seq, secret_shaped, dropped_kinds, recursion_limit) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						configurable, dropped, replay, started_at, seed_resolved, root_seq, secret_shaped, dropped_kinds, recursion_limit) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 						[
 							line.entry,
 							line.root_run_id,
@@ -661,7 +650,6 @@ export function entryWritesOf(database: Database) {
 							JSON.stringify(line.configurable ?? {}),
 							line.dropped?.length ? JSON.stringify(line.dropped) : null,
 							line.replay ?? null,
-							line.dataVersion ?? null,
 							isoOf(line.t),
 							line.seedResolved ? JSON.stringify(line.seedResolved) : null,
 							line.parentEntry ? (line.seq ?? null) : null,

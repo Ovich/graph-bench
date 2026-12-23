@@ -210,14 +210,10 @@ function useKeyboardFollowsOpening(open: string | undefined) {
 /** A line of the list, its `data-line` the address of what it opens. */
 const LINE = '[data-component="ExperimentLine"]';
 
-/** Cases a draft can take: those recorded under the graph's dataVersion of today, never the stale (V2-17). */
-const replayableOf = ({ kept, stale }: PoolGraph) => kept - stale;
-
 /** No experiment yet: what to do next, naming the draft's command once cases are recorded. */
 function NoExperiments(props: { pool?: readonly PoolGraph[] }) {
 	const pool = props.pool ?? [];
-	const most = [...pool].sort((a, b) => replayableOf(b) - replayableOf(a))[0];
-	const staleMost = [...pool].sort((a, b) => b.stale - a.stale)[0];
+	const most = [...pool].sort((a, b) => b.kept - a.kept)[0];
 	const dropped = useExperimentsInstance()?.experiments?.dropped;
 	return (
 		<div className="xp xp-empty" data-testid="overview-empty">
@@ -229,12 +225,10 @@ function NoExperiments(props: { pool?: readonly PoolGraph[] }) {
 			)}
 			<span className="xp-faint">
 				Tell your agent what you want to see get better.
-				{most && replayableOf(most) > 0
-					? ` It drafts one from the ${countOf(replayableOf(most), "recorded case")} of ${most.graph}.`
-					: staleMost?.stale
-						? ` The ${countOf(staleMost.stale, "recorded case")} of ${staleMost.graph} ${staleMost.stale === 1 ? "is" : "are"} stale, from before the graph's data changed shape: run the graph again while recording to keep cases it can replay.`
-						: props.pool &&
-							" An experiment chooses its cases from the cases recorded below."}
+				{most?.kept
+					? ` It drafts one from the ${countOf(most.kept, "recorded case")} of ${most.graph}.`
+					: props.pool &&
+						" An experiment chooses its cases from the cases recorded below."}
 			</span>
 		</div>
 	);

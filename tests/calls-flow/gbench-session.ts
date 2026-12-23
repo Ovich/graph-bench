@@ -69,7 +69,7 @@ export function gbenchSession(send: Record<string, string> = {}) {
 		// by the call that starts the instance, without the send variables (key-per-send#1251)
 		if (!recording && args[0] !== "--stop") {
 			recording = true;
-			await verbOf(["record", "on", "--ok", "yes"], false);
+			await verbOf(["record", "on"], false);
 		}
 		// CLI decision 2: a graph's first run with no cap set goes on the person's yes; these runs are the stand-in's, $0
 		const typed =

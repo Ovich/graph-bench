@@ -755,7 +755,7 @@ test("D4-5: a version whose replays are still coming in opens at its replays, it
 });
 
 test("D4-5: a try ended with no judge at work on it, nothing of it judged: it opens at its replays, their real count, its cells not judged yet", () => {
-	// `try v1 --replays 30 --until replays` ended: a comparison drawn before it holds 3 replays a case, none answered
+	// `try v1 --replays 30` ended with no judge at work on it: a comparison drawn before it holds 3 replays a case, none answered
 	const ended = versionNamed("v2", {
 		result: 6,
 		unjudged: true,

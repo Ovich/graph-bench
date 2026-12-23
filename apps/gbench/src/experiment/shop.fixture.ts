@@ -124,8 +124,8 @@ export interface Shop {
 		worktree: string,
 		flags?: Record<string, string | boolean>,
 	) => Promise<VerbAnswer>;
-	/** With no worktree: the experiment ends with what was learnt. */
-	finish: (worktree?: string) => Promise<VerbAnswer>;
+	/** The experiment ends with what was learnt. */
+	finish: () => Promise<VerbAnswer>;
 	/** `finish <version> --confirm`, on so many cases no version has run on. */
 	confirm: (worktree: string, cases?: string) => Promise<VerbAnswer>;
 	/** A judging agent until nothing is left: the files it was given. */
@@ -307,7 +307,7 @@ export function shopWith({
 				}),
 			);
 		},
-		finish: (made) => finishVerbOf(ways)(context, request("finish", made)),
+		finish: () => finishVerbOf(ways)(context, request("finish")),
 		confirm: (made, cases) =>
 			finishVerbOf(ways)(
 				context,

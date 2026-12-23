@@ -352,12 +352,12 @@ const EXPERIMENT_TABLES = [
 	"versions",
 	"samples",
 	"sample_calls",
-	"sample_questions",
 ];
 /** What an upgrade from before schema 12 drops: every experiment, its cases, made anew from the runs, and the drafts. */
 const DROPPED_EXPERIMENT_TABLES = [
 	...EXPERIMENT_TABLES,
 	"experiment_setups",
+	"sample_questions",
 	"experiment_events",
 	"experiment_versions",
 	"comparison_pairs",
@@ -1266,9 +1266,8 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 		...entryReads,
 		/** What the capture hooks said went wrong or fell short (T101). */
 		hookStatuses: hookStatusesOf(database),
-		/** A graph's pool, stale against `dataVersion` (store-capture §3a). */
-		poolOf: (graph: string, dataVersion?: string) =>
-			poolOf(database, entryReads, graph, dataVersion),
+		/** A graph's pool (store-capture §3a). */
+		poolOf: (graph: string) => poolOf(database, entryReads, graph),
 		...recordingReadsOf(database, at),
 		...labReadsOf(database),
 		...versionReadsOf(database),

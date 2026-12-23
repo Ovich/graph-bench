@@ -243,8 +243,7 @@ function bestOf(
 	upTo: number,
 ): ExperimentLine["best"] {
 	const original = versions.find((each) => each.original)?.name;
-	const read = versions.flatMap(({ name, result, decided, setAside }) => {
-		if (setAside) return [];
+	const read = versions.flatMap(({ name, result, decided }) => {
 		const whole = comparisons.filter(
 			({ n, a, b, set, verdicts }) =>
 				n <= upTo &&
@@ -433,11 +432,9 @@ function experimentShown(
 	// count in yet (a try stopped on its judge files)
 	const haltedName =
 		halt &&
-		state.versions.findLast(
-			({ setAside }, at) => !setAside && standings[at] !== undefined,
-		)?.name;
+		state.versions.findLast((_, at) => standings[at] !== undefined)?.name;
 	const shown = state.versions.map(
-		({ name, original, commit, setAside }, at): OverviewVersion => {
+		({ name, original, commit }, at): OverviewVersion => {
 			const result = original
 				? undefined
 				: comparisonOf(
@@ -475,8 +472,7 @@ function experimentShown(
 					standing.track.length ||
 					original ||
 					progress ||
-					name === haltedName) &&
-				!setAside
+					name === haltedName)
 					? stageOf(
 							records,
 							standing,
@@ -506,7 +502,6 @@ function experimentShown(
 				...(progress ? { progress } : {}),
 				...(stage ? { stage } : {}),
 				...(waves.length > 1 ? { waves } : {}),
-				...(setAside ? { setAside } : {}),
 			};
 		},
 	);

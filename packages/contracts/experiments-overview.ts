@@ -144,8 +144,6 @@ export interface OverviewVersion {
 	stage?: ExperimentStage;
 	/** What each line that added cases or replays added, once there are several. */
 	waves?: WaveCase[][];
-	/** Set aside: judged no more, never the best; `rubric`, the questions its results are from. */
-	setAside?: { rubric?: number };
 }
 
 /** An experiment in one line, as a list of them shows it. */
@@ -209,8 +207,6 @@ export interface PoolGraph {
 	inside?: string;
 	/** By tag key, each value with how many entries carry it; `{}` with no tags program (CLI decision 8). */
 	tags: Record<string, Record<string, number>>;
-	/** Recorded under an older `dataVersion`: never replayed. */
-	stale: number;
 	lastKept?: string;
 	/** T51: none kept while it has runs: how many, and why none became a case. */
 	unkept?: { runs: number; why: string };
@@ -261,11 +257,10 @@ export interface ExperimentSetup {
 		better: number;
 		mustNotWorsen: number;
 	};
-	/** Once checked: the recordings it can take its cases from, those too old to replay. */
+	/** Once checked: the recordings it can take its cases from. */
 	checked?: {
 		of: number;
 		conversations: number;
-		stale: number;
 		/** Namespaces a replay read outside the seed. */
 		outside: string[];
 	};

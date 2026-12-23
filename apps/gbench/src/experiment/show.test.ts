@@ -76,13 +76,11 @@ test("V8-9, D5-1: a line ended short of its stage, nothing at work: show heads s
 	const { purgeVerb } = await import("../instance/purge-verb");
 	const shop = shopWith();
 	await shop.start();
-	await shop.tryIt(shop.worktree("a", "Monday it comes"), {
-		until: "replays",
-	});
+	await shop.judged(shop.tryIt(shop.worktree("a", "Monday it comes")));
 	const pageWords = () =>
 		Overview.of(shop.records).experiments[0]?.stage?.words ?? "";
 	// its stage all in: nothing left stopped, and nothing runs
-	expect(pageWords()).toBe("v1 replayed");
+	expect(pageWords()).toBe("v1 judged");
 	expect(show(shop).text.split("\n")[0]).toBe(
 		"exp:1 idle: Customers learn when their order arrives",
 	);
@@ -250,8 +248,9 @@ test("C3-7: a long output is shown whole in show <version>/<case>; a call's answ
 	const shop = shopWith();
 	await shop.start();
 	const long = `it comes Monday ${"and then some more words ".repeat(180)}`;
-	// replayed only: what is shown of an output needs no judge
-	await shop.tryIt(shop.worktree("long", long), { until: "replays" });
+	// its replays alone: what is shown of an output needs no judge
+	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 60_000 };
+	await shop.tryIt(shop.worktree("long", long));
 	const [name = ""] = shop.cases();
 	const text = show(shop, `v1/${name}`).text;
 	// what was read, and the final step's output, whole; a call's raw answer cut only with the line that shows it whole
@@ -319,10 +318,10 @@ test("V6: show <version> --against original carries each question's reason as sh
 	}
 });
 
-test("V8-9: after a line ends (try --until replays), show says nothing is under way, never only the stage's count as if it ran", async () => {
+test("V8-9: after a line ends, show says nothing is under way, never only the stage's count as if it ran", async () => {
 	const shop = shopWith();
 	await shop.start();
-	await shop.tryIt(shop.worktree("a", "it comes Monday"), { until: "replays" });
+	await shop.judged(shop.tryIt(shop.worktree("a", "it comes Monday")));
 	const lines = show(shop).text.split("\n");
 	expect(lines).toContain("  now: nothing under way");
 	expect(lines.filter((each) => each.startsWith("  now: "))).toHaveLength(1);

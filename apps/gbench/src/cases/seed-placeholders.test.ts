@@ -95,7 +95,7 @@ test("the dry run tells a placeholder that resolved to nothing, the default seed
 		records,
 		"intake",
 		{ from: "intake" },
-		{ versionName: "the original", isKept: false },
+		{ isKept: false },
 	);
 	expect(found.cases).toHaveLength(3);
 	expect(found.told).toContain(MISSED);
@@ -127,7 +127,7 @@ test("what the hook resolved is never counted missing, though the record dropped
 		records,
 		"intake",
 		{ from: "intake" },
-		{ versionName: "the original", isKept: false },
+		{ isKept: false },
 	);
 	expect(found.told).toContain(
 		'store.seed ["documents","{configurable.run_id}"]: configurable.run_id missing in 1 of 2 runs (default seed taken)',
@@ -169,7 +169,7 @@ test("T82: an offer's seed, taken under its thread, names it by its placeholder;
 		records,
 		"intake",
 		{ from: "intake" },
-		{ versionName: "the original", isKept: false },
+		{ isKept: false },
 	);
 	const templated = ["profile", "thread", "{configurable.thread_id}"];
 	expect(found.cases[0]?.seed).toMatchObject({

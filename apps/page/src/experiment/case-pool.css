@@ -45,9 +45,6 @@
 .pool-kept.pool-faint {
 	font-weight: 400;
 }
-.pool-stale {
-	color: var(--wait);
-}
 /* what a press unfolds has the page's own mark (.xp-fold), its room kept on a line with nothing under it */
 .pool-name {
 	display: flex;
@@ -115,7 +112,7 @@
 		transition: none;
 	}
 }
-/* a phone's width: a graph's name and count, under them when last and how many stale, every word in the list's width,
+/* a phone's width: a graph's name and count, under them when last, every word in the list's width,
    nothing sideways; the band of names goes, each number saying what it counts (D1-10) */
 @media (max-width: 640px) {
 	[data-component="CasePoolGrid"] {
@@ -128,7 +125,7 @@
 		grid-template-columns: minmax(0, 1fr) auto;
 		grid-template-areas:
 			"graph kept"
-			"stale last";
+			". last";
 		padding-block: 6px;
 	}
 	[data-component="CasePoolGrid"] .dg-row > :nth-child(1) {
@@ -148,9 +145,5 @@
 	[data-component="CasePoolGrid"] .dg-row > :nth-child(3):not(:empty)::before {
 		content: "last recorded ";
 		color: var(--faint);
-	}
-	[data-component="CasePoolGrid"] .dg-row > :nth-child(4) {
-		grid-area: stale;
-		padding-left: 25px;
 	}
 }

@@ -1,12 +1,11 @@
 // The made-up shop's experiment served on its page, its next version tried as slowly as a real one: a replay, then an
-// answer, every so many milliseconds. `bun slow-try.fixture.ts <port> <ms> [mixed] [labels]` says `ready` once the original is judged, tries
-// the version when told a line, lets its replays in from the next line on, and says `done`; then sets it aside, says `aside`,
-// and brings it back, says `back`, a line each; then tries a second version whose judges never answer, says `second`
-// (W-15, W-16: a version still judging beside one judged); `mixed`: some cases are won, some lost, some even; `labels`: then,
-// told a line, 30 pairs offered to label, as a real project's draw, says `labelled` (D2-1). For the page's own specs, which watch what moves.
+// answer, every so many milliseconds. `bun slow-try.fixture.ts <port> <ms> [mixed] [labels]` says `ready` once the original
+// is judged, tries the version when told a line, lets its replays in from the next line on, and says `done`; then tries a
+// second version whose judges never answer, says `second` (W-15, W-16: a version still judging beside one judged); `mixed`:
+// some cases are won, some lost, some even; `labels`: then, told a line, 30 pairs offered to label, as a real project's
+// draw, says `labelled` (D2-1). For the page's own specs, which watch what moves.
 import { readFileSync, writeFileSync } from "node:fs";
 import { judgeVerbOf } from "../experiment/judge-verb";
-import { setAsideVerb } from "../experiment/set-aside";
 import { answerJudgeFile, FILE, shopWith } from "../experiment/shop.fixture";
 import { servePage } from "./page-server";
 
@@ -136,18 +135,6 @@ await told.next();
 held.resolve();
 await both;
 console.log("done");
-
-// then, each when told: the version set aside, and brought back
-for (const flags of [{}, { undo: true }] as Record<string, boolean>[]) {
-	await told.next();
-	await setAsideVerb(shop.context, {
-		verb: "set-aside",
-		args: ["v1"],
-		flags,
-		folder: shop.folder,
-	});
-	console.log("undo" in flags ? "back" : "aside");
-}
 
 // a second version on the first, its judges asked and never answering: still judging beside the one judged
 await told.next();

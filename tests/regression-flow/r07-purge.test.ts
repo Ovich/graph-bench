@@ -42,9 +42,7 @@ test.skipIf(skipped !== undefined)(
 	async () => {
 		const { gbench } = session;
 		expect((await gbench("attach", url as string)).code).toBe(0);
-		expect((await gbench("record", "on", "--ok", "yes, record it")).code).toBe(
-			0,
-		);
+		expect((await gbench("record", "on")).code).toBe(0);
 		// a graph's second paid run goes within a cap (CLI decision 2): the stand-in's, $0
 		expect(
 			(await gbench("budget", "1", "--ok", "yes, up to $1 on the stand-in"))

@@ -47,7 +47,6 @@ export function setupNoted(
 					checked: {
 						of: recorded.listed.length,
 						conversations: checked?.plan.conversations ?? 0,
-						stale: recorded.stale ?? 0,
 						outside: recorded.outside ?? [],
 					},
 				}

@@ -15,18 +15,17 @@ const graphOf = (graph: string, more: Partial<PoolGraph> = {}): PoolGraph => ({
 	kept: 3,
 	from: { app: 3, server: 0 },
 	tags: {},
-	stale: 0,
 	...more,
 });
 const detailOf = (more: Partial<PoolGraph>) =>
 	textOf(renderToStaticMarkup(<PoolDetail graph={graphOf("a", more)} />));
 
-test("at rest a line says its graph, how many kept, when last, and how many stale only where there are any", () => {
+test("at rest a line says its graph, how many kept, when last", () => {
 	const html = renderToStaticMarkup(
 		<CasePool pool={poolAt(14)} now={Date.parse("2026-12-18T11:00:00.000Z")} />,
 	);
 	expect(textOf(html)).toEndWith(
-		"Graph Recorded Last recorded intake 14 2 min 1 stale application 2 31 min profile_reading 2 31 min",
+		"Graph Recorded Last recorded intake 14 2 min application 2 31 min profile_reading 2 31 min",
 	);
 	// a case recorded simply makes the count grow
 	expect(html).not.toContain("pool-grew");

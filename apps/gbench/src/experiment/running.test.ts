@@ -7,7 +7,6 @@ import { EXIT } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import { git } from "../lib/git-fixture";
 import type { ComparisonRecord, ExperimentRecord } from "../records";
-import { ReplayEnded } from "../replay";
 import { stateOf } from "./experiment-state";
 import { FILE, MODEL, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
@@ -267,7 +266,7 @@ test("--against another version: judged against that one, what it loses there na
 	expect(original.text).toContain("6 of 12, against the original");
 });
 
-test("--only looks at one case, once, with no judge and no verdict; --until replays stops before them; --replays more", async () => {
+test("--only looks at one case, once, with no judge and no verdict; --replays more", async () => {
 	const shop = shopWith();
 	await shop.start();
 	const worktree = shop.worktree("a", FIRST);
@@ -276,18 +275,7 @@ test("--only looks at one case, once, with no judge and no verdict; --until repl
 	expect(look.text).toContain("$0.020 for 2 replays");
 	expect(look.text).toContain(FIRST);
 	expect(shop.records.experiments.get(1)?.setup.versions).toEqual(["original"]);
-	const read = await shop.tryIt(worktree, { until: "replays" });
-	expect(read.text).toContain("no judge was asked");
-	expect(
-		showExperiment(shop.context, {
-			verb: "show",
-			args: ["v1"],
-			flags: {},
-			folder: shop.folder,
-		}).text,
-	).toMatch(
-		/18 replays kept; one is read with gbench show v1\/r\d+\n {2}not judged yet$/,
-	);
+	await shop.judged(shop.tryIt(worktree));
 	expect(shop.sent).toHaveLength(18 + 18);
 	// a version there is, by its name; a folder of that name that is no checkout changes nothing
 	mkdirSync(join(shop.folder, "v1"));
@@ -295,11 +283,7 @@ test("--only looks at one case, once, with no judge and no verdict; --until repl
 	expect(more.exit).toBe(0);
 	// five a case in all, of both
 	expect(shop.sent).toHaveLength(2 * 30);
-	const wrong: Record<string, string>[] = [
-		{ only: "r99" },
-		{ replays: "900" },
-		{ until: "judges" },
-	];
+	const wrong: Record<string, string>[] = [{ only: "r99" }, { replays: "900" }];
 	for (const flags of wrong)
 		expect((await shop.tryIt(worktree, flags)).exit).toBe(2);
 	// more than the budget holds: refused, and the next line asks for as many as before
@@ -417,7 +401,7 @@ test("T48: a call the API refused stops nothing: not billed, $0, the line says s
 		"refused",
 		"Monday it comes, thank you by claude-haiku-5-5-refused",
 	);
-	const answer = await shop.tryIt(refused, { until: "replays" });
+	const answer = await shop.tryIt(refused, { only: "r1" });
 	expect(answer.text).not.toContain("with no price");
 	expect(answer.text).not.toContain("prices.json");
 	expect(answer.text).toContain(

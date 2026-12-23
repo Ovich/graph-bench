@@ -47,7 +47,10 @@ test("finish v1 in a running exp:2 finishes its own v1, never exp:1's", async ()
 	const { shop, typedLine } = await secondRunning();
 	const finish = inOwnNumbers(finishVerbOf(shop.ways));
 	const answer = await shop.judged(
-		finish(shop.context, typedLine("finish", "v1")),
+		finish(
+			shop.context,
+			typedLine("finish", "v1", { confirm: true, cases: "all" }),
+		),
 	);
 	expect(answer.text).toStartWith(`v1 · it says: ${OWN}`);
 	expect(answer.text).not.toContain(FIRST);

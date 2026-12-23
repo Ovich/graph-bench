@@ -41,7 +41,7 @@ test("research_js: a call appears answering, fills when it ends, and opens at it
 	stopBench = () => gbench("--stop");
 	expect(gbench("attach", url as string).exit).toBe(0);
 	// recording is off by default (recording#D1): the run is kept only once it is on
-	expect(gbench("record", "on", "--ok", "yes").exit).toBe(0);
+	expect(gbench("record", "on").exit).toBe(0);
 	const opened = JSON.parse(gbench("--json").out) as {
 		data: { url: string };
 	};

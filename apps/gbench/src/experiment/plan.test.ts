@@ -419,7 +419,7 @@ test("nothing recorded yet: every other fault is told all the same, and that the
 	expect(right.text).toContain(
 		"nothing else is wrong in it; readers and checks not tried yet, as nothing is recorded: record conversations of shop, then the same line",
 	);
-	expect(right.next[0]).toBe("gbench record on --ok '<their words>'");
+	expect(right.next[0]).toBe("gbench record on");
 });
 
 test("what would stop to ask the person: the rules Claude Code lacks, from its settings; none where it asks nothing; git only for the work folder, only what making a version needs (T72, T72b)", async () => {

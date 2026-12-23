@@ -315,7 +315,7 @@ test.beforeAll(async () => {
 	const attached = gbench("attach", jsUrl);
 	expect(attached.exit, attached.said).toBe(0);
 	// Recording is off by default (recording#D1): the gate's runs are kept only once it is on.
-	expect(gbench("record", "on", "--ok", "yes").exit).toBe(0);
+	expect(gbench("record", "on").exit).toBe(0);
 	// node-replay#D17: a run priced as its graph's last one needs the project's cap; the stand-in's calls cost nothing real
 	expect(gbench("budget", "1", "--ok", "the stand-in only").exit).toBe(0);
 	// Runs, all in the stand-in's words: a thread of two turns, a failed run, custom events, an interrupt.

@@ -48,8 +48,6 @@ export interface GridGroup<Row> {
 /** What a row does and how it stands. */
 export interface GridRow {
 	isShown?: boolean;
-	/** Read and opened as the others, in a quieter tone: one set aside. */
-	isQuiet?: boolean;
 	onOpen?: () => void;
 	href?: string;
 	/** Read under the row once it is pressed, closed again by Esc; a row with it opens nothing else. */
@@ -232,7 +230,6 @@ function Line<Row>(props: {
 }) {
 	const {
 		isShown,
-		isQuiet,
 		onOpen,
 		href,
 		more,
@@ -276,7 +273,7 @@ function Line<Row>(props: {
 		</>
 	);
 	const own = {
-		className: `dg-row${isShown ? " on" : ""}${isQuiet ? " quiet" : ""}`,
+		className: `dg-row${isShown ? " on" : ""}`,
 		"data-line": props.name,
 		"data-component": component,
 		"data-testid": testId,

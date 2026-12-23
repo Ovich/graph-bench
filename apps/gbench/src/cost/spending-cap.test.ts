@@ -212,23 +212,28 @@ test("T25: money spent is never forgotten: a schema drop carries the experiments
 		{ folder, clock: () => new Date(), authHeader: undefined, records },
 		{ verb: "budget", args: ["10"], flags: { ok: "ten" }, folder },
 	);
-	const spend = (dollars: number, question = 0) => {
+	const spend = (dollars: number) => {
 		const raw = new Database(path);
 		const at = new Date().toISOString();
 		raw.run(
 			"INSERT INTO samples (id, case_name, version, commit_sha, nodes, sources, cost, cache_read, cache_write, ms, at) VALUES (?, 'c', 'v', 's', '[]', '[]', ?, 0, 0, 1, ?)",
 			[`s${dollars}`, dollars, at],
 		);
-		raw.run(
-			"INSERT INTO sample_questions (sample_id, call_n, question, answer, cost, at) VALUES (?, 0, 'q', 'a', ?, ?)",
-			[`s${dollars}`, question, at],
-		);
 		raw.close();
 	};
 	// the records as schema 10 left them: an earlier drop carried, replays and a question paid, a failed replay unkept
 	records.meta.set("spent_on_dropped", "0.84");
 	countUnkept(records, "experiments", 0.13);
-	spend(1.25, 0.5);
+	spend(1.25);
+	// what an earlier build kept of the questions asked of a replay's call
+	const earlier = new Database(path);
+	earlier.run(
+		"CREATE TABLE sample_questions (sample_id TEXT, cost REAL, at TEXT)",
+	);
+	earlier.run("INSERT INTO sample_questions VALUES ('s1.25', 0.5, ?)", [
+		new Date().toISOString(),
+	]);
+	earlier.close();
 	const upgrade = () => {
 		records.close();
 		const raw = new Database(path);
@@ -240,7 +245,8 @@ test("T25: money spent is never forgotten: a schema drop carries the experiments
 	const before = spendingOf(records);
 	const after = upgrade();
 	expect(after?.spent.experiments).toBeCloseTo(2.72, 2);
-	expect(after?.left).toBeCloseTo(before?.left ?? 0, 2);
+	// the questions' 0.50, told by their table alone, is counted from the drop on
+	expect(after?.left).toBeCloseTo((before?.left ?? 0) - 0.5, 2);
 	expect(records.samples.spentSince("2000")).toBe(0);
 	const shown = await budgetVerb(
 		{ folder, clock: () => new Date(), authHeader: undefined, records },

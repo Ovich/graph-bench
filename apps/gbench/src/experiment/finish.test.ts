@@ -6,9 +6,8 @@ import { join } from "node:path";
 import { setCap } from "../cost/spending-cap";
 import { parseCommand, verbHelpText } from "../lib/verb-table";
 import type { Finished } from "./finished";
-import { judgeVerbOf } from "./judge-verb";
 import { Overview } from "./overview";
-import { answerJudgeFile, FILE, shopWith } from "./shop.fixture";
+import { FILE, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 
 // git runs several times a version
@@ -276,7 +275,7 @@ test("T15: finish with no version ends the experiment free, and says so; its hel
 	const command = parseCommand(["finish"]);
 	if ("refused" in command) throw new Error(command.refused);
 	expect(verbHelpText(command.entry)).toContain(
-		"With no version the experiment ends for free, with what was learnt",
+		"the experiment ends, with what was learnt: its report written beside its file, nothing sent, it costs nothing",
 	);
 });
 
@@ -395,51 +394,19 @@ test("ended, a version confirmed or not: start on its file goes on with it, noth
 	expect(shop.sent).toHaveLength(sent);
 });
 
-test("finish <version> with nothing complete: its report on what is in, nothing sent, no judge asked; --confirm is what checks it", async () => {
-	const shop = shopWith({ conversations: 24 });
-	await shop.startBefore();
-	const worktree = shop.worktree("a", FIRST);
-	// replayed, never judged
-	await shop.tryIt(worktree, { until: "replays" });
-	const sent = shop.sent.length;
-	const unjudged = await shop.finish("v1");
-	expect(unjudged.exit).toBe(0);
-	expect(unjudged.text).toStartWith(
-		`v1 · it says: ${FIRST} · not confirmed: 48 of 48 replays, 0 of 0 judgments; the 8 conversations held back not checked`,
-	);
-	// judged in part: half its files answered
-	const line = shop.tryIt(worktree);
-	const { files } = (
-		await judgeVerbOf({ answerMs: 2_000, startMs: 100 })(shop.context)
-	).data as { files: string[] };
-	for (const file of files.slice(0, Math.ceil(files.length / 2)))
-		answerJudgeFile(file);
-	const partly = await shop.finish("v1");
-	expect((await line).text).toStartWith(
-		"left as it is, another line was typed",
-	);
-	expect(partly.exit).toBe(0);
-	expect(partly.text).toMatch(
-		/^v1 · .* · not confirmed: 48 of 48 replays, [1-9]\d* of \d+ judgments; the 8 conversations held back not checked\n {2}to settle it +gbench finish v1 --confirm replays and judges it on them\n/,
-	);
-	expect(partly.text).toContain("worked on");
-	const report = readFileSync(
-		(partly.data as { report: string }).report,
-		"utf8",
-	);
-	expect(report).toContain("of 48 replays, ");
-	expect(shop.records.decisions.of(1).at(-1)?.reason).toContain(
-		"held back not checked",
-	);
-	expect(shop.sent).toHaveLength(sent);
+test("finish takes a version only with --confirm: refused, show says where it stands", async () => {
+	const { finishVerbOf } = await import("./finish-verb");
+	const shop = shopWith();
+	await shop.start();
+	await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
+	const refused = await finishVerbOf(shop.ways)(shop.context, {
+		verb: "finish",
+		args: ["v1"],
+		typed: "v1",
+		flags: {},
+		folder: shop.folder,
+	});
+	expect(refused.exit).toBe(2);
+	expect(refused.text).toContain("only with --confirm; gbench show <version>");
 	expect(shop.records.experiments.running()?.n).toBe(1);
-	// asked for: only what is held back is sent, whatever is left of the cases worked on
-	const checked = await shop.judged(shop.confirm(worktree));
-	expect(checked.text).toContain("on the 8 conversations held back");
-	expect(shop.records.comparisons.of(1).at(-1)?.setup.set).toBe("test");
-	expect(
-		shop.sent
-			.slice(sent)
-			.every((id) => !shop.cases().includes(id.split("/")[1] as string)),
-	).toBe(true);
 });

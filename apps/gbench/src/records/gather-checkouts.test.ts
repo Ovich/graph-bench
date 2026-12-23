@@ -373,7 +373,7 @@ test("T68, the round-from-zero fork: a gbench.json added beside the server keeps
 	const before = open(main);
 	setCap(before, 3, "30$", "2026-11-01T00:00:00.000Z");
 	before.close();
-	writeFileSync(join(server, "gbench.json"), '{ "dataVersion": "1" }');
+	writeFileSync(join(server, "gbench.json"), '{ "tags": "./case-tags.mjs" }');
 	for (const from of [main, server]) expect(keyFrom(from)).toBe(main);
 	const same = open(main);
 	expect(spendingOf(same)?.cap.dollars).toBe(3);
@@ -381,7 +381,7 @@ test("T68, the round-from-zero fork: a gbench.json added beside the server keeps
 	// the gbench.json is read from the server's folder, the project's root unchanged
 	expect(Versions.placeOf(main)).toMatchObject({
 		folder: server,
-		config: { dataVersion: "1" },
+		config: { tags: "./case-tags.mjs" },
 	});
 	// what an earlier build forked: the server's own home, its instance recorded, the cap set again and spent on
 	earlier(main, 0, 0, 1_000_000);

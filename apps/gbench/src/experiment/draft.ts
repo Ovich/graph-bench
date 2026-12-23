@@ -10,7 +10,7 @@ import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import { closestName } from "../lib/verb-table";
 import type { Records } from "../records";
-import { VersionRefused, Versions } from "../versions";
+import { Versions } from "../versions";
 import { placeholderOf } from "./experiment-file";
 import { nearGraphOf, noCaseLines } from "./store-plan";
 
@@ -20,10 +20,8 @@ const draftsFolderOf = (folder: string) =>
 	join(Versions.benchFilesFolderOf(folder), DRAFTS);
 
 /** What the pool keeps of a graph, as a draft is written from it. */
-function keptOf(records: Records, graph: string, dataVersion?: string) {
-	const pool = records
-		.poolOf(graph, dataVersion)
-		.filter((entry) => !entry.stale);
+function keptOf(records: Records, graph: string) {
+	const pool = records.poolOf(graph);
 	const models = new Set<string>();
 	const touched = new Set<string>();
 	const outside = new Set<string>();
@@ -95,39 +93,12 @@ function missingFile(
 	);
 }
 
-/**
- * Every entry kept of the graph stale (T85): how many and why, and, where they share a dataVersion, that declaring it
- * takes them back; none when nothing at all is kept.
- */
-function staleText(
-	records: Records,
-	graph: string,
-	dataVersion: string | undefined,
-): string[] | undefined {
-	const stale = records.poolOf(graph, dataVersion);
-	if (!stale.length) return undefined;
-	const kept = new Set(stale.map((entry) => entry.dataVersion));
-	const [only] = kept;
-	const under = (version: string | undefined) =>
-		version === undefined ? "no dataVersion" : `dataVersion "${version}"`;
-	const declared = `gbench.json declares ${dataVersion === undefined ? "none" : `"${dataVersion}"`}`;
-	return [
-		`${stale.length} recorded of ${graph}, all stale: ${kept.size === 1 ? `recorded under ${under(only)}` : `recorded under ${[...kept].map(under).join(", ")}`}, ${declared}; a store recorded under another is never replayed`,
-		...(kept.size === 1 && only !== undefined
-			? [
-					`fill: "dataVersion": "${only}" in gbench.json, if the store holds what it held then; else record them again`,
-				]
-			: []),
-	];
-}
-
-/** What the pool keeps of each served graph, against the working tree's dataVersion. */
+/** What the pool keeps of each served graph. */
 function keptByGraph({ records, folder }: VerbContext<Records>) {
-	const { dataVersion } = Versions.placeOf(folder).config;
 	return new Map(
 		Versions.servedGraphIdsOf(folder).map((graph) => [
 			graph,
-			keptOf(records, graph, dataVersion),
+			keptOf(records, graph),
 		]),
 	);
 }
@@ -142,18 +113,13 @@ function mostKeptOf(
 }
 
 /**
- * Bare `start` (T85): the graph with the most kept runs, proposed as a line, never drafted; none where gbench.json is
- * refused (its own line says why). Any other failure is the caller's to say.
+ * Bare `start` (T85): the graph with the most kept runs, proposed as a line, never drafted. A failure is the caller's to
+ * say.
  */
 export function mostKeptGraphOf(
 	context: VerbContext<Records>,
 ): ReturnType<typeof mostKeptOf> {
-	try {
-		return mostKeptOf(keptByGraph(context));
-	} catch (error) {
-		if (error instanceof VersionRefused) return undefined;
-		throw error;
-	}
+	return mostKeptOf(keptByGraph(context));
 }
 
 /** `typed` as the shell gave it; `resolved`, where it points: the shell hands a bare graph name over as a path too. */
@@ -166,8 +132,6 @@ export function drafted(
 	if (isPathLike(typed)) return missingFile(context, typed, resolved);
 	const { records, folder } = context;
 	const served = Versions.servedGraphIdsOf(folder);
-	// the working tree's dataVersion: an entry kept under another is stale, no case to draft from
-	const { dataVersion } = Versions.placeOf(folder).config;
 	const kept = keptByGraph(context);
 	if (!served.includes(typed)) {
 		const guess = nearGraphOf(typed, served);
@@ -193,9 +157,7 @@ export function drafted(
 			context,
 			"start",
 			[
-				...(staleText(records, graph, dataVersion) ?? [
-					`no recorded case of ${graph}: nothing to draft from`,
-				]),
+				`no recorded case of ${graph}: nothing to draft from`,
 				...noCaseLines(records, graph),
 				...(most
 					? [

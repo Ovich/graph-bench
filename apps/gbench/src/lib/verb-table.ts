@@ -6,12 +6,7 @@ import {
 	type ExitCode,
 	type VerbName,
 } from "@graph-bench/contracts";
-import {
-	askLine,
-	gbenchLine,
-	RECORD_ON_LINE,
-	runnableLine,
-} from "./command-lines";
+import { askLine, gbenchLine, runnableLine } from "./command-lines";
 import { dollarsOf } from "./money-text";
 
 /** `switch` takes no value; `text` takes the next argument. */
@@ -160,7 +155,7 @@ const verbTable: VerbEntry[] = [
 			EXIT.noProgress,
 		],
 		usage: [
-			"gbench try <folder> | <version> [--cases <n>] [--replays <n>] [--against <version>] [--until replays] [--only <case>]   the folder's last commit as the next version (v1, v2, named by its subject), or a version there is: replayed on the cases asked, judged against the original on them, its verdict. Beside it, the judging agent: gbench judge",
+			"gbench try <folder> | <version> [--cases <n>] [--replays <n>] [--against <version>] [--only <case>]   the folder's last commit as the next version (v1, v2, named by its subject), or a version there is: replayed on the cases asked, judged against the original on them, its verdict. Beside it, the judging agent: gbench judge",
 			"  the same line again goes on, nothing sent twice; after another commit it is the next version, so one folder is enough; a line typed while another is at work begins at once, the other is left as it is, and gbench try <its version> picks it up",
 			"  the bench replays the commit from a copy of its own: go on editing meanwhile; files not committed are named in the answer, not measured",
 			'  its packages: the lockfile\'s install, or gbench.json { "versions": { "install": "<command>" } }; "none" installs nothing',
@@ -170,14 +165,12 @@ const verbTable: VerbEntry[] = [
 			"  --against <version>   judged against that version, on the cases both ran on, instead of the original",
 			"  the original is replayed on a case, and judged against itself there, the first time a version needs it; never again for the next",
 			"  --only <case>   one replay of one case, and one of the original where it has none, no judge: a cheap first look",
-			"  --until replays   stop before the judges, to read the outputs first",
 			WAIT_HELP,
 		].join("\n"),
 		flags: {
 			cases: "text",
 			against: "text",
 			only: "text",
-			until: "text",
 			replays: "text",
 			wait: "text",
 		},
@@ -194,8 +187,8 @@ const verbTable: VerbEntry[] = [
 			EXIT.noProgress,
 		],
 		usage: [
-			"gbench finish [<folder> | <version>] [--confirm --cases <n>]   the version's report on what is in, however far it is, written beside the experiment's file: nothing is sent, it costs nothing. With no version the experiment ends for free, with what was learnt",
-			"  --confirm   check it first on recorded cases no version of the experiment has run on, and at the final step: it costs money, the version and the original are replayed there and judged (beside it, the judging agent: gbench judge); a version confirmed ends the experiment",
+			"gbench finish [<folder> | <version> --confirm --cases <n>]   the experiment ends, with what was learnt: its report written beside its file, nothing sent, it costs nothing",
+			"  <version> --confirm   check it on recorded cases no version of the experiment has run on, and at the final step: it costs money, the version and the original are replayed there and judged (beside it, the judging agent: gbench judge); a version confirmed ends the experiment",
 			"  --cases <n> | '<case>,<case>' | <tag>:<value> | all   how many of them, or which: those of conversations never run on first; again with more, they add up. None left: record new conversations, then the same line",
 			"  an experiment started when some were held back confirms on those, with no --cases; each further look at them raises the bar",
 			"  the same line again goes on, and once done says the same",
@@ -281,34 +274,12 @@ const verbTable: VerbEntry[] = [
 		answeredBy: "show",
 	},
 	{
-		verb: "why",
-		exits: [EXIT.done, EXIT.failed, EXIT.refused],
-		usage: [
-			"gbench why <version>/<case>[/<replay>[/<call>]] '<question>'   ask the model call behind an output why: its own request and answer sent back with the question, on the project's budget",
-			"  with no replay named, the one that lost on the most questions; with no call named, the step's last, the others in next:",
-			"  what it says is an account given afterwards: a lead to try, no proof",
-		].join("\n"),
-		flags: {},
-		answeredBy: "why",
-	},
-	{
 		verb: "judge",
 		exits: [EXIT.done, EXIT.stillRunning],
 		usage:
 			"gbench judge   the judging agent's alone: waits for judge files and hands each out once, for one fresh judge each; run again until it says nothing is left",
 		flags: {},
 		answeredBy: "judge",
-	},
-	{
-		verb: "set-aside",
-		exits: [EXIT.done, EXIT.refused],
-		usage: [
-			"gbench set-aside <version>…   versions that lead nowhere set aside: kept and read as before (gbench show <version>), never judged again when the questions, a reader or a check change, never the best nor confirmed; one built on it keeps its comparison with it. The original is never set aside; gbench try of one brings it back",
-			"  --undo   brings them back; where the questions changed since their results, next: the line that judges them again from the replays kept, no new replay",
-			"  says which versions are set aside now",
-		].join("\n"),
-		flags: { undo: "switch" },
-		answeredBy: "set-aside",
 	},
 	{
 		verb: "budget",
@@ -564,23 +535,16 @@ const verbTable: VerbEntry[] = [
 		verb: "record",
 		exits: [EXIT.done, EXIT.refused],
 		usage: [
-			"gbench record [on --ok '<their words>'|off|<n>]   the project's recording switch, every checkout's (the page's Record button): on keeps every run started from now, off keeps nothing new",
-			"gbench record [--ok '<their words>'] [--] <your app's start command…>   runs your app with the capture hook, recording on while it runs (the person's yes when it was off); its output, exit code and Ctrl+C pass through, its own flags untouched after its first word; refused with NODE_ENV=production",
-			"  on --ok '<their words>'   opens a recording, the person's yes in their words: the runs of every graph of this project, their calls, states and exact calls, and the store capture's invocations (with the capture hook) are kept",
-			"  off   closes it; a run still running is cut by the stop (the run goes on, the rest of it is not kept)",
+			"gbench record [on|off|<n>]   the project's recording switch, every checkout's (the page's Record button): on keeps every run started from now, off keeps nothing new",
+			"gbench record [--] <your app's start command…>   runs your app with the capture hook, recording turned on where it was off, and left on until gbench record off; its output, exit code and Ctrl+C pass through, its own flags untouched after its first word; refused with NODE_ENV=production",
+			"  on   opens a recording: the runs of every graph of this project, their calls, states and exact calls, and the store capture's invocations (with the capture hook) are kept",
+			"  off   closes it, what the hook wrote last read in first; a run still running is cut by the stop (the run goes on, the rest of it is not kept)",
 			"  <n>   one recording's runs, one per line, by graph then thread (`gbench record 3`)",
 			"    --from HH:MM[:SS] --to HH:MM[:SS]   only the runs active in that window, local time (`gbench record 3 --from 17:07 --to 17:10`)",
-			"  no argument: says whether the bench records, the cases recorded per served graph (from the app or a server, stale, tags, store sizes), and lists the recordings, newest first",
+			"  no argument: says whether the bench records, the cases recorded per served graph (from the app or a server, tags, store sizes), and lists the recordings, newest first",
 		].join("\n"),
-		flags: { from: "text", to: "text", ok: "text" },
+		flags: { from: "text", to: "text" },
 		answeredBy: "record",
-		withoutOk: (args, flags) =>
-			args.length !== 1 || args[0] !== "on" || isOkGiven(flags)
-				? undefined
-				: {
-						why: "recording is the person's switch: --ok '<their words>' quotes their yes",
-						next: [RECORD_ON_LINE],
-					},
 		startsCommand: (word) => !/^(on|off|\d+)$/.test(word),
 	},
 	{
@@ -849,7 +813,7 @@ export function gbenchWordsOf(typed: string[]): string[] {
 
 /** Whether the verb's same line again goes on from where it ended, nothing sent twice, whatever interrupted it. */
 export const goesOn = (verb: string | undefined): boolean =>
-	["start", "try", "finish", "why", "judge"].includes(verb ?? "");
+	["start", "try", "finish", "judge"].includes(verb ?? "");
 
 /** One line per verb (trace#1264): its usage's first line; `<verb> --help` has the rest. */
 export function usageText(): string {
@@ -864,7 +828,7 @@ export function usageText(): string {
 		),
 		"  every verb takes --json [--pretty] and --help; --json is compact unless --pretty or a terminal",
 		"  gbench --version   the bench's version",
-		"environment: GBENCH_ANTHROPIC_API_KEY  the key resend and why send with, from the shell that runs it, never a file · GBENCH_HOME  the bench's home, default ~/.graph-bench · GBENCH_PORT  the index's port, default 4174 · GBENCH_ASCII=1  the marks (· Δ − –) as ASCII, for a shell that reads a pipe in a codepage",
+		"environment: GBENCH_ANTHROPIC_API_KEY  the key resend sends with, from the shell that runs it, never a file · GBENCH_HOME  the bench's home, default ~/.graph-bench · GBENCH_PORT  the index's port, default 4174 · GBENCH_ASCII=1  the marks (· Δ − –) as ASCII, for a shell that reads a pipe in a codepage",
 		`exit codes: ${exitWords(Object.values(EXIT))}`,
 	].join("\n");
 }

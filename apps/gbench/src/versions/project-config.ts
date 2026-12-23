@@ -23,7 +23,7 @@ import {
 } from "../lib/langgraph-dev-command";
 import { VersionRefused } from "./version-refused";
 
-/** `gbench.json`, as read; the store capture's keys (store-capture §4, §5): `dataVersion`, `store.seed`, `tags`. */
+/** `gbench.json`, as read; the store capture's keys (store-capture §4, §5): `store.seed`, `tags`. */
 export interface GbenchJson extends ProjectSettings {
 	versions: {
 		/** Run each time another commit is put in the bench's copy; absent: what its lockfile says (`packages.ts`);
@@ -199,9 +199,9 @@ export function servedEnvFileOf(folder: string): ServerEnvFile {
 }
 
 /** `hook.json` in a capture folder, from the project in these checkouts, when it is missing or says something old: the
- * graphs any of them serves (T15b), the rest the first's (the intake reads each entry's dataVersion from its own); a
- * gbench.json refused takes away the one written before, so the hook goes idle as said: why, for the brief to say. A
- * version's server takes `benchSetup`, the seed and dataVersion read from the caller's checkout, in place of its own (T69). */
+ * graphs any of them serves (T15b), the seed the first's; a gbench.json refused takes away the
+ * one written before, so the hook goes idle as said: why, for the brief to say. A version's server takes `benchSetup`, the
+ * seed read from the caller's checkout, in place of its own (T69). */
 export function writeHookSettings(
 	captureFolder: string,
 	projectFolders: readonly [string, ...string[]],
@@ -233,11 +233,10 @@ export function writeHookSettings(
 /** What the hook reads in a capture folder (`hook.json`, store-capture §5): a folder's served ids and its gbench.json. */
 export function hookSettingsOf(folder: string): CaptureHookSettings {
 	const place = projectPlaceOf(folder);
-	const { dataVersion, store } = place.config;
+	const { store } = place.config;
 	return {
 		servedGraphs: servedGraphsOf(place.folder),
 		...(store?.seed ? { seed: store.seed } : {}),
-		...(dataVersion === undefined ? {} : { dataVersion }),
 	};
 }
 
@@ -280,11 +279,7 @@ function configOf(parsed: unknown, path: string): GbenchJson {
 		throw new VersionRefused(`${path}: versions.copy is a list of paths`, [
 			`fix ${path}: ${EXAMPLE_LINE}`,
 		]);
-	const { dataVersion, store, tags } = config;
-	if (dataVersion !== undefined && typeof dataVersion !== "string")
-		throw new VersionRefused(`${path}: dataVersion is a string`, [
-			`fix ${path}: { "dataVersion": "1" }`,
-		]);
+	const { store, tags } = config;
 	const seed = (store as { seed?: unknown } | undefined)?.seed;
 	if (
 		seed !== undefined &&
@@ -324,7 +319,6 @@ function configOf(parsed: unknown, path: string): GbenchJson {
 			[`fix ${path}: { "replay": { "at once": 2 } }`],
 		);
 	return {
-		...(dataVersion === undefined ? {} : { dataVersion }),
 		...(seed === undefined ? {} : { store: { seed: seed as string[][] } }),
 		...(tags === undefined ? {} : { tags }),
 		versions: {

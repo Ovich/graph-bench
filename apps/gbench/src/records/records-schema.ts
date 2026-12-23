@@ -108,9 +108,6 @@ CREATE TABLE IF NOT EXISTS sample_calls (
 	usage TEXT NOT NULL, cost REAL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, request TEXT,
 	response TEXT, PRIMARY KEY (sample_id, n)
 ) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS sample_questions (
-	sample_id TEXT NOT NULL, call_n INTEGER NOT NULL, question TEXT NOT NULL, answer TEXT NOT NULL, cost REAL, at TEXT NOT NULL
-);
 CREATE TABLE IF NOT EXISTS experiments (
 	n INTEGER PRIMARY KEY AUTOINCREMENT, question TEXT NOT NULL, state TEXT NOT NULL, setup TEXT NOT NULL,
 	opened TEXT NOT NULL, ended TEXT

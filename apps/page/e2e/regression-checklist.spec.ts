@@ -157,7 +157,7 @@ records.close();`,
 	);
 	expect(seeded.status, seeded.stderr).toBe(0);
 	expect(gbench("attach", jsUrl).exit).toBe(0);
-	expect(gbench("record", "on", "--ok", "yes, the checklist").exit).toBe(0);
+	expect(gbench("record", "on").exit).toBe(0);
 	expect(gbench("budget", "1", "--ok", "the stand-in only").exit).toBe(0);
 	gbench(
 		"run",
@@ -180,7 +180,6 @@ test("12: the Record switch says the CLI's own recording line, and its POST answ
 	await page.setViewportSize(SIZES[0]);
 	await page.goto(linkOf());
 	const said = cliLine("recording on");
-	expect(said).toContain("by 'yes, the checklist'");
 	await expect(page.getByTestId("recording-line")).toHaveText(said as string);
 	const posted = page.waitForResponse((answer) =>
 		answer.url().endsWith("/api/record/off"),
@@ -197,7 +196,7 @@ test("12: the Record switch says the CLI's own recording line, and its POST answ
 		/^recording: off · rec \d+ kept \d+ runs? · nothing new is kept$/,
 	);
 	await expect(page.getByTestId("recording-line")).toHaveText(off as string);
-	expect(gbench("record", "on", "--ok", "yes, the checklist").exit).toBe(0);
+	expect(gbench("record", "on").exit).toBe(0);
 	await expect(page.getByTestId("record-toggle")).toHaveAttribute(
 		"aria-checked",
 		"true",
@@ -444,10 +443,7 @@ test("20: at 1920 and 1536 nothing scrolls sideways, no word is cut, the keys re
 				const style = getComputedStyle(element);
 				if (style.visibility === "hidden" || Number(style.opacity) < 1)
 					continue;
-				if (
-					element.closest("[disabled], [aria-disabled='true'], .dg-row.quiet")
-				)
-					continue;
+				if (element.closest("[disabled], [aria-disabled='true']")) continue;
 				const back = backgroundOf(element);
 				if (!back.length) continue;
 				const [high, lowL] = [lum(rgb(style.color)), lum(back)].sort(
@@ -546,7 +542,7 @@ test("13: record off and on, and purges, show live: the switch, 0 runs, a purged
 	await expect(toggle).toHaveAttribute("aria-checked", "false", {
 		timeout: 15_000,
 	});
-	expect(gbench("record", "on", "--ok", "yes, the checklist").exit).toBe(0);
+	expect(gbench("record", "on").exit).toBe(0);
 	await expect(toggle).toHaveAttribute("aria-checked", "true", {
 		timeout: 15_000,
 	});

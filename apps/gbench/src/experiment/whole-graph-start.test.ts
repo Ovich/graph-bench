@@ -16,7 +16,7 @@ import { join, resolve } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { callLines } from "../calls/capture-fixture-files";
-import { setCap, spendingOf } from "../cost/spending-cap";
+import { setCap } from "../cost/spending-cap";
 import { git } from "../lib/git-fixture";
 import type { VerbContext } from "../lib/verb-handler";
 import { Recording, recordVerbWith } from "../recording";
@@ -26,7 +26,6 @@ import { Runs } from "../runs";
 import { mostKeptGraphOf } from "./draft";
 import { Overview } from "./overview";
 import { startVerbOf } from "./start-verb";
-import { tryVerbOf } from "./try-verb";
 import type { Ways } from "./working";
 
 const NOW = Date.parse("2026-12-21T10:00:00Z");
@@ -34,12 +33,7 @@ const line = (fields: object) =>
 	JSON.stringify({ t: NOW - 1000, pid: 5, ...fields });
 
 /** An invocation of intake in the app: it read its document, and asked the model once. */
-const invoked = (
-	entry: string,
-	userId: string,
-	dataVersion = "4",
-	more: string[] = [],
-) => [
+const invoked = (entry: string, userId: string, more: string[] = []) => [
 	line({
 		type: "invoke",
 		entry,
@@ -47,7 +41,6 @@ const invoked = (
 		graph: "intake",
 		input: { userId },
 		configurable: {},
-		dataVersion,
 	}),
 	line({
 		type: "item",
@@ -82,10 +75,7 @@ function projectWith(invocations: string[][]) {
 			graphs: { intake: "./intake.ts:graph", application: "./app.ts:graph" },
 		}),
 	);
-	writeFileSync(
-		join(folder, "gbench.json"),
-		JSON.stringify({ dataVersion: "4" }),
-	);
+	writeFileSync(join(folder, "gbench.json"), "{}");
 	git(folder, "init", "-q", "-b", "main");
 	git(folder, "add", ".");
 	git(folder, "commit", "-qm", "the app");
@@ -196,8 +186,8 @@ test("19, the draft: start <graph> writes experiments/<graph>.yaml from what is 
 	]);
 });
 
-test("T85: bare start's proposal falls back only on a gbench.json it can't read; any other failure is said, never swallowed", () => {
-	const { folder, context } = projectWith([invoked("e1", "u1")]);
+test("T85: bare start's proposal: records it can't read are said, never swallowed", () => {
+	const { context } = projectWith([invoked("e1", "u1")]);
 	expect(mostKeptGraphOf(context)?.graph).toBe("intake");
 	const failing = {
 		...context,
@@ -211,8 +201,6 @@ test("T85: bare start's proposal falls back only on a gbench.json it can't read;
 	expect(() => mostKeptGraphOf(failing)).toThrow(
 		"the records could not be read",
 	);
-	writeFileSync(join(folder, "gbench.json"), "{ not json");
-	expect(mostKeptGraphOf(context)).toBeUndefined();
 });
 
 test("19, the draft: only the graph named is drafted, none kept of it refused with the one that has some; none kept at all, the lines that keep a first one", async () => {
@@ -252,33 +240,14 @@ test("19, the draft: only the graph named is drafted, none kept of it refused wi
 		].join("\n"),
 	);
 	expect(none.next).toEqual([]);
-	// C3 #12: recording off, the person's yes to record is what is asked
+	// C3 #12: recording off, the app under record is what turns it on
 	const off = projectWith([]);
 	off.records.recordings.stop();
-	expect((await off.start("intake")).text.split("\n").slice(1, 3)).toEqual([
-		"ask: gbench record on --ok '<their words>'",
+	expect((await off.start("intake")).text.split("\n").slice(1, 2)).toEqual([
 		"fill: gbench record -- <your app's start command>",
 	]);
-	// T85: all kept stale: how many and why, never "no kept run"; one dataVersion they share is a way back
-	const stale = await projectWith([
-		invoked("e1", "u1", "3"),
-		invoked("e2", "u2", "3"),
-	]).start("intake");
-	expect(stale.text.split("\n").slice(0, 3)).toEqual([
-		'2 recorded of intake, all stale: recorded under dataVersion "3", gbench.json declares "4"; a store recorded under another is never replayed',
-		'fill: "dataVersion": "3" in gbench.json, if the store holds what it held then; else record them again',
-		"recording is on: use the app to make some, or run one: gbench show intake --input-example",
-	]);
-	const beforeAny = await projectWith([
-		[(invoked("e1", "u1")[0] as string).replace(',"dataVersion":"4"', "")],
-	]).start("intake");
-	expect(beforeAny.text.split("\n")[0]).toBe(
-		'1 recorded of intake, all stale: recorded under no dataVersion, gbench.json declares "4"; a store recorded under another is never replayed',
-	);
-	expect(beforeAny.text).not.toContain('fill: "dataVersion"');
-	// T85: only stale of the graph asked: answered for it, never another drafted; one with kept runs named as another way
+	// T85: none kept of the graph asked: answered for it, never another drafted; one with kept runs named as another way
 	const { folder: other, start: startOther } = projectWith([
-		invoked("e1", "u1", "3"),
 		invoked("e2", "u2").map((each) =>
 			each
 				.replaceAll('"graph":"intake"', '"graph":"application"')
@@ -287,14 +256,16 @@ test("19, the draft: only the graph named is drafted, none kept of it refused wi
 	]);
 	const asked = await startOther("intake");
 	expect(asked.exit).toBe(EXIT.refused);
-	expect(asked.text).toStartWith("1 recorded of intake, all stale: ");
+	expect(asked.text).toStartWith(
+		"no recorded case of intake: nothing to draft from",
+	);
 	expect(asked.text.split("\n").at(-1)).toBe(
 		"or another graph: application has 1 recorded, gbench start application drafts it",
 	);
 	expect(existsSync(join(other, "experiments"))).toBe(false);
 });
 
-test("18: --dry-run names the exact cases it would pin and each reason: stale, outside traffic (a TCP connection too), a semantic query, an unnamed graph; the page shows its setup", async () => {
+test("18: --dry-run names the exact cases it would pin and each reason: outside traffic (a TCP connection too), a semantic query, an unnamed graph; the page shows its setup", async () => {
 	const outside = (entry: string, kind: string, host: string) =>
 		line({
 			type: "outside_read",
@@ -306,8 +277,8 @@ test("18: --dry-run names the exact cases it would pin and each reason: stale, o
 			...(kind === "http" ? { path: "/v1" } : {}),
 		});
 	const { folder, records, start } = projectWith([
-		invoked("e1", "u1", "4", [outside("e1", "tcp", "db.internal:5432")]),
-		invoked("e2", "u2", "4", [
+		invoked("e1", "u1", [outside("e1", "tcp", "db.internal:5432")]),
+		invoked("e2", "u2", [
 			line({
 				type: "store",
 				entry: "e2",
@@ -320,7 +291,6 @@ test("18: --dry-run names the exact cases it would pin and each reason: stale, o
 				result: [],
 			}),
 		]),
-		invoked("e3", "u3", "3"),
 		[
 			line({
 				type: "status",
@@ -358,10 +328,7 @@ test("18: --dry-run names the exact cases it would pin and each reason: stale, o
 	);
 	const dry = await start("experiments/intake.yaml", { "dry-run": true });
 	expect(dry.text).toContain(
-		"intake · 2 recorded cases from 2 conversations, by the application thread · 1 case cannot be replayed\n  r2, r1: each try",
-	);
-	expect(dry.text).toContain(
-		'\n  r3: recorded under dataVersion "3", the original declares "4": stale; record it again\n',
+		"intake · 2 recorded cases from 2 conversations, by the application thread\n  r2, r1: each try",
 	);
 	expect(dry.text).toContain(
 		"outside traffic, replayed against the world as it is now: read → db.internal:5432 (r1)",
@@ -387,80 +354,9 @@ test("18: --dry-run names the exact cases it would pin and each reason: stale, o
 		checked: {
 			conversations: 2,
 			of: 2,
-			stale: 1,
 			outside: ["read → db.internal:5432"],
 		},
 	});
-});
-
-/** The dry run of a drafted, filled intake.yaml, gbench.json as `changed` left it. */
-async function dryRunAfter(
-	invocations: string[][],
-	changed: (folder: string) => void,
-) {
-	const { folder, start } = projectWith(invocations);
-	changed(folder);
-	await start("intake");
-	const path = join(folder, "experiments", "intake.yaml");
-	writeFileSync(path, filled(readFileSync(path, "utf8")));
-	return start("experiments/intake.yaml", { "dry-run": true });
-}
-
-test("T69: gbench.json is read from the working copy: untracked under dataVersion 1, HEAD holding none, its cases fit", async () => {
-	const dry = await dryRunAfter(
-		[invoked("e1", "u1", "1"), invoked("e2", "u2", "1")],
-		(folder) => {
-			git(folder, "rm", "-q", "--cached", "gbench.json");
-			git(folder, "commit", "-qm", "no gbench.json");
-			writeFileSync(
-				join(folder, "gbench.json"),
-				JSON.stringify({ dataVersion: "1" }),
-			);
-		},
-	);
-	expect(dry.text).not.toContain("stale");
-	expect((dry.data as { cases: string[] }).cases).toEqual(["r2", "r1"]);
-});
-
-test("T69: the original's committed gbench.json declaring another dataVersion wins, said; its stale cases are never told to record again as they are", async () => {
-	const dry = await dryRunAfter(
-		[
-			invoked("e1", "u1", "4"),
-			invoked("e2", "u2", "4"),
-			invoked("e3", "u3", "1"),
-		],
-		(folder) =>
-			writeFileSync(
-				join(folder, "gbench.json"),
-				JSON.stringify({ dataVersion: "1" }),
-			),
-	);
-	expect(dry.text).toContain(
-		`\n  r3: recorded under dataVersion "1", the original declares "4": stale; declare "4" in this checkout's gbench.json and record it again\n`,
-	);
-	expect(dry.text).toContain(
-		`dataVersion "4", the original's committed gbench.json, not this checkout's "1"`,
-	);
-	expect((dry.data as { cases: string[] }).cases).toEqual(["r2", "r1"]);
-});
-
-test("T85: a dataVersion declared the first time: the dry run says the recorded cases before it are stale, and why", async () => {
-	const beforeAny = (lines: string[]) => [
-		(lines[0] as string).replace(',"dataVersion":"4"', ""),
-		...lines.slice(1),
-	];
-	const dry = await dryRunAfter(
-		[
-			beforeAny(invoked("e1", "u1")),
-			beforeAny(invoked("e2", "u2")),
-			invoked("e3", "u3"),
-		],
-		() => {},
-	);
-	expect(dry.text).toContain(
-		`\n  stale: 2 recorded before dataVersion "4" was declared, never replayed: a store recorded under none is not known to hold what "4" says; record them again\n`,
-	);
-	expect((dry.data as { cases: string[] }).cases).toEqual(["r3"]);
 });
 
 test("T85: gbench record <n> shows each case's tags, as the tags program gave them", async () => {
@@ -474,7 +370,7 @@ test("T85: gbench record <n> shows each case's tags, as the tags program gave th
 	);
 	writeFileSync(
 		join(folder, "gbench.json"),
-		JSON.stringify({ dataVersion: "4", tags: "./case-tags.mjs" }),
+		JSON.stringify({ tags: "./case-tags.mjs" }),
 	);
 	// a changed program tags every kept entry at its first look
 	Recording.tagEntries(records, new Set());
@@ -557,7 +453,7 @@ test("V1-16, V1-18, V1-19, V1-20: an unserved graph, a tag or a tag key no case 
 });
 
 test("V1-14, V2-6, V2-7: start takes what was recorded since the dry run too; each setup figure is the last dry run's", async () => {
-	const { folder, records, start, keep, ways, context } = projectWith([
+	const { folder, records, start, keep, context } = projectWith([
 		invoked("e1", "u1"),
 		invoked("e2", "u2"),
 	]);
@@ -677,9 +573,7 @@ test("T70: --dry-run runs a whole graph's reader on every recorded case, its sto
 			value: { skills: [] },
 		});
 	const { folder, records, start } = projectWith(
-		[1, 2, 3, 4, 5, 6].map((n) =>
-			invoked(`e${n}`, `u${n}`, "4", [wrote(`e${n}`)]),
-		),
+		[1, 2, 3, 4, 5, 6].map((n) => invoked(`e${n}`, `u${n}`, [wrote(`e${n}`)])),
 	);
 	await start("intake");
 	const path = join(folder, "experiments", "intake.yaml");
@@ -719,7 +613,7 @@ test("T131: a case-tags script changed is re-tagged by the next dry run, said: r
 	tagsWith('() => ["lang:en"]');
 	writeFileSync(
 		join(folder, "gbench.json"),
-		JSON.stringify({ dataVersion: "4", tags: "./case-tags.mjs" }),
+		JSON.stringify({ tags: "./case-tags.mjs" }),
 	);
 	Recording.tagEntries(records, new Set());
 	await start("intake");
@@ -780,7 +674,7 @@ test("T131 reopened: a re-tag the bench's own read made before the dry run is st
 	tagsWith('() => ["lang:en"]');
 	writeFileSync(
 		join(folder, "gbench.json"),
-		JSON.stringify({ dataVersion: "4", tags: "./case-tags.mjs" }),
+		JSON.stringify({ tags: "./case-tags.mjs" }),
 	);
 	Recording.tagEntries(records, new Set());
 	await start("intake");
@@ -815,7 +709,7 @@ test("V5-7: a tags script changed with its balance key is said re-tagged by the 
 	tagsUnder("user");
 	writeFileSync(
 		join(folder, "gbench.json"),
-		JSON.stringify({ dataVersion: "4", tags: "./case-tags.mjs" }),
+		JSON.stringify({ tags: "./case-tags.mjs" }),
 	);
 	Recording.tagEntries(records, new Set());
 	await start("intake");
@@ -851,7 +745,7 @@ test("V5-7 minor: a dry run refused after a tags script changed keeps the re-tag
 	tagsWith('() => ["lang:en"]');
 	writeFileSync(
 		join(folder, "gbench.json"),
-		JSON.stringify({ dataVersion: "4", tags: "./case-tags.mjs" }),
+		JSON.stringify({ tags: "./case-tags.mjs" }),
 	);
 	Recording.tagEntries(records, new Set());
 	await start("intake");

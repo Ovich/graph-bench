@@ -15,18 +15,14 @@ const RUNS_LOOKED = 50;
 
 /**
  * The lines that keep a first case of a graph: recording on, said so with the run the graph's input takes first
- * (C3 #12); off, the person's yes to record and the app under `record --`; then the seeded run, for a graph that reads its store.
+ * (C3 #12); off, the app under `record --`, which turns it on; then the seeded run, for a graph that reads its store.
  */
 export const noCaseLines = (records: Records, graph: string): string[] => [
 	...(records.recordings.current()
 		? [
 				`recording is on: use the app to make some, or run one: ${Discovery.knownFirstRunLine(records, graph)}`,
 			]
-		: // C3 #7: record's own ask, recording on with the person's yes, then the app under `record --`
-			[
-				"ask: gbench record on --ok '<their words>'",
-				"fill: gbench record -- <your app's start command>",
-			]),
+		: ["fill: gbench record -- <your app's start command>"]),
 	`fill: gbench run ${graph} --input-file <input.json> --seed <file|run>, for a graph that reads its store, in a state the app hasn't reached`,
 ];
 

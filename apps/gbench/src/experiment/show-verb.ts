@@ -34,6 +34,7 @@ import { FIX_AT_LOAD, Versions } from "../versions";
 import { mostKeptGraphOf } from "./draft";
 import {
 	experimentOfVersion,
+	judgedOnOf,
 	originalIn,
 	originalsOf,
 	samplesOf,
@@ -43,7 +44,6 @@ import { confirmingOf } from "./finished";
 import { Overview } from "./overview";
 import { shortList } from "./plan";
 import { rubricLines, rubricsOf } from "./rubric-history";
-import { judgedOnOf, setAsideIn, setAsideLines } from "./set-aside";
 import { callShownLines, caseOf, shownLines } from "./show-case";
 import { stageTimeLine } from "./stage-times";
 import {
@@ -313,10 +313,7 @@ function standsAnswer(
 	const state = stateOf(records, experiment);
 	const { address, phase, question, cases, goodEnough, samples } = state;
 	const { order } = experiment.setup.cases;
-	const setAside = setAsideIn(experiment);
-	const versions = state.versions.filter(
-		(each) => !each.original && !setAside.has(each.name),
-	);
+	const versions = state.versions.filter((each) => !each.original);
 	const original = originalIn(records, experiment);
 	const stage = phase === "running" ? Overview.stageNow(records) : undefined;
 	// T149: where it stands, its stages timed by its records, as the page's stage carries it
@@ -335,7 +332,6 @@ function standsAnswer(
 						`  asks ${state.rubric.criteria.map(({ name }) => name).join(", ")}`,
 					]),
 			...versions.map(({ name }) => versionLine(records, experiment, name)),
-			...setAsideLines(experiment),
 			...(goodEnough ? [`  good enough: ${goodEnough}`] : []),
 			...heldBackLines(records, experiment, original),
 			`  ${plural(samples.own, "replay")}${samples.reused ? `, ${samples.reused} reused` : ""} · ${moneyText(state.spent)} · ${leftText(records)}`,
@@ -404,7 +400,6 @@ function versionAnswer(
 		record !== undefined &&
 		(Work.judgedFor(records)?.includes(record.n) ?? true) &&
 		Compare.waitingFiles(records, record).length > 0;
-	const isSetAside = setAsideIn(experiment).has(version);
 	const judgedOn = judgedOnOf(records, experiment, version);
 	const isEarlier =
 		judgedOn !== undefined && judgedOn < rubricsOf(experiment.setup).length;
@@ -421,11 +416,7 @@ function versionAnswer(
 			[
 				[
 					head,
-					...(isSetAside || isEarlier
-						? [
-								`${isSetAside ? "set aside, " : ""}its results from questions ${judgedOn}`,
-							]
-						: []),
+					...(isEarlier ? [`its results from questions ${judgedOn}`] : []),
 				].join(" · "),
 				...rest,
 				...judgingLines(records, experiment, verdict),
@@ -456,9 +447,8 @@ function originalAnswer(
 	const { records } = context;
 	const samples = samplesOf(records, experiment.n, original);
 	const cases = [...new Set(samples.map(({ caseName }) => caseName))];
-	const setAside = setAsideIn(experiment);
 	const newest = stateOf(records, experiment)
-		.versions.filter((each) => !each.original && !setAside.has(each.name))
+		.versions.filter((each) => !each.original)
 		.at(-1);
 	return answerOf(
 		context,

@@ -36,7 +36,6 @@ import {
 	VERSIONS_CAPTURE_FOLDER,
 } from "./consts";
 import { type CopySource, copiedFilesOf, putFiles } from "./copied-files";
-import { dataVersionAt } from "./data-version";
 import { installText, packagesOnDisk } from "./packages";
 import {
 	type GbenchJson,
@@ -585,20 +584,15 @@ function serverEnvironment(): NodeJS.ProcessEnv {
  */
 function hookedEnvironment(
 	records: Records,
-	{ name, commit }: VersionRecord,
+	{ name }: VersionRecord,
 	folder: string,
-	{ hook, source, say }: ServeSetting,
+	{ hook, source }: ServeSetting,
 ): NodeJS.ProcessEnv {
 	const captureFolder = versionCaptureFolderOf(records, name);
 	mkdirSync(captureFolder, { recursive: true });
 	// T69: gbench.json is the person's bench setup, read from the caller's checkout, never from the version's alone
 	const { seed } = hookSettingsOf(source.from);
-	const { dataVersion, said } = dataVersionAt(source.from, commit, name);
-	if (said) say(said);
-	writeHookSettings(captureFolder, [folder], {
-		...(seed ? { seed } : {}),
-		...(dataVersion === undefined ? {} : { dataVersion }),
-	});
+	writeHookSettings(captureFolder, [folder], seed ? { seed } : {});
 	const env = servedEnvFileOf(folder);
 	let nodeOptions: string;
 	try {

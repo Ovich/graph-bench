@@ -322,20 +322,17 @@ test("judged against the original then against another version, each count whole
 	expect(seen(shop).ended).toBe("stopped");
 });
 
-test("a version can be read from before its first replay is in, as replays until a judge has answered", async () => {
+test("a version can be read from before its first replay is in, as replays until its comparison is drawn", async () => {
 	const shop = await shopStarted();
 	const told = new Set<string>();
 	const readable = () => versionIn(shop, "v1")?.unjudged ?? false;
 	shop.ways.onReplay = (id) =>
 		told.add(`${id.split("/")[2]} ${readable() ? "some in" : "none in"}`);
 	const made = shop.worktree("a", SOONER);
-	await shop.tryIt(made, { until: "replays" });
+	await shop.judged(shop.tryIt(made));
 	expect([...told]).toContain("v1 some in");
 	expect([...told]).not.toContain("v1 none in");
-	expect(versionIn(shop, "v1")).toMatchObject({ unjudged: true });
-	expect(versionIn(shop, "v1")?.result).toBeUndefined();
 	expect(versionIn(shop, "original")?.unjudged).toBeUndefined();
-	await shop.judged(shop.tryIt(made));
 	expect(versionIn(shop, "v1")?.unjudged).toBeUndefined();
 	expect(versionIn(shop, "v1")?.result).toBeDefined();
 });

@@ -8,7 +8,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXIT, type PoolGraph, type VerbAnswer } from "@graph-bench/contracts";
 import { refusalAnswer } from "../lib/cli-output";
-import { runnableLine } from "../lib/command-lines";
 import { endsWithItsShell } from "../lib/ends-with-its-shell";
 import { envFileOf } from "../lib/langgraph-configs";
 import { processIsAlive } from "../lib/process-alive";
@@ -164,20 +163,7 @@ function appEnvironmentOf(folder: string): {
 }
 
 /** The instance's `record` verb, as the CLI asks it. */
-type AskRecord = (
-	args: string[],
-	flags: Record<string, string>,
-) => Promise<VerbAnswer>;
-
-/**
- * The lines that ask the person, the skill's one form (C3 #7): recording turned on with their yes, then the app under
- * `record --`, its own flags untouched. A shell that drops the `--` (PS 5.1 through a .ps1 shim) still starts the app.
- */
-const recordAppLinesOf = (command: readonly string[]): string[] => [
-	"gbench record on --ok '<their words>'",
-	runnableLine(["record", "--", ...command]) ??
-		"gbench record -- <your app's start command>",
-];
+type AskRecord = (args: string[]) => Promise<VerbAnswer>;
 
 /** What cmd.exe acts on in a command line, `%` and `!` included: each is passed on as typed once caret-escaped. */
 const CMD_META = /([()\][%!^"`<>&|;, *?])/g;
@@ -260,7 +246,6 @@ export async function recordAppAnswer(
 		folder: string;
 		address: string;
 		command: readonly string[];
-		ok?: string;
 	},
 	askRecord: AskRecord,
 	say: (line: string) => void,
@@ -292,21 +277,14 @@ export async function recordAppAnswer(
 			"free that path, then the same command",
 		]);
 	}
-	const before = await askRecord([], {});
+	const before = await askRecord([]);
 	const wasOn =
 		(before.data as { recording?: { on?: boolean } }).recording?.on === true;
 	if (!wasOn) {
-		if (!request.ok?.trim())
-			return refusalAnswer(
-				"record",
-				address,
-				"recording is the person's switch: --ok '<their words>' quotes their yes",
-				recordAppLinesOf(command),
-			);
-		const on = await askRecord(["on"], { ok: request.ok });
+		const on = await askRecord(["on"]);
 		if (on.exit !== EXIT.done) return on;
 	}
-	const now = wasOn ? before : await askRecord([], {});
+	const now = wasOn ? before : await askRecord([]);
 	const { recording, pool = [] } = now.data as {
 		recording?: { storeIdle?: string };
 		pool?: PoolGraph[];
@@ -316,7 +294,7 @@ export async function recordAppAnswer(
 		? `off (${recording.storeIdle})`
 		: storeCaptureWordsOf(node);
 	const { env, kept } = launch;
-	// T116a: on until `gbench record off`, the person's words kept with it: the app's end turns nothing off
+	// T116a: on until `gbench record off`: the app's end turns nothing off
 	const ended = await runApp(
 		command,
 		env,

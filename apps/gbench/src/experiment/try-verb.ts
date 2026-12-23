@@ -25,7 +25,6 @@ import {
 	casesTyped,
 } from "./cases-picked";
 import { originalIn, referenceOf } from "./experiment-state";
-import { shortList } from "./plan";
 import { REPLAYS } from "./replays";
 import { crashedText, replaysText } from "./replays-text";
 import { judgesLines, judgingAgentBeside, unreadTexts } from "./scored";
@@ -89,10 +88,6 @@ export const tryVerbOf =
 			return refused(context, "try", CASES_FORM, [gbenchLine("try", typed)]);
 		const against =
 			typeof flags.against === "string" ? flags.against : undefined;
-		if (flags.until !== undefined && flags.until !== "replays")
-			return refused(context, "try", "--until takes replays", [
-				gbenchLine("try", typed, "--until", "replays"),
-			]);
 		const lineOf = (version: string) =>
 			gbenchLine(
 				"try",
@@ -100,7 +95,6 @@ export const tryVerbOf =
 				...(only ? ["--only", only] : []),
 				...(cases === undefined ? [] : ["--cases", String(cases)]),
 				...(against ? ["--against", against] : []),
-				...(flags.until ? ["--until", "replays"] : []),
 				...(replays ? ["--replays", String(replays)] : []),
 			);
 		const line = lineOf(typed);
@@ -117,7 +111,6 @@ export const tryVerbOf =
 				tried(context, ways, {
 					version,
 					lineOf,
-					isReplaysOnly: flags.until !== undefined,
 					...(only ? { only } : {}),
 					...(cases === undefined ? {} : { cases }),
 					...(against ? { against } : {}),
@@ -132,7 +125,6 @@ interface TryAsked extends CasesAsked {
 	/** The same line, the version by its name. */
 	lineOf: (version: string) => string;
 	only?: string;
-	isReplaysOnly: boolean;
 }
 
 async function tried(
@@ -170,7 +162,7 @@ async function tried(
 	const beside = besideIt(version, typed);
 	for (const each of [...beside, headOf(version)]) context.say?.(each);
 	// T116c: the judging agent's line, once, wherever this line judges
-	if (!only && !asked.isReplaysOnly) context.say?.(judgingAgentBeside());
+	if (!only) context.say?.(judgingAgentBeside());
 	return withBeside(
 		beside,
 		await measured(context, ways, asked, version, {
@@ -233,7 +225,7 @@ function casesOfLine(
 	return all.filter((each) => its.has(each));
 }
 
-/** The version replayed and judged: its verdict, or its replays alone. */
+/** The version replayed and judged: its verdict, or the one replay `--only` asks. */
 async function measured(
 	context: VerbContext<Records>,
 	ways: Ways,
@@ -290,19 +282,6 @@ async function measured(
 				headOf(version),
 				spent,
 				...caseLines(records, experiment, name, only),
-			].join("\n"),
-			[gbenchLine("try", name)],
-			EXIT.done,
-			{ version: name },
-		);
-	if (asked.isReplaysOnly)
-		return answerOf(
-			context,
-			"try",
-			[
-				headOf(version),
-				spent,
-				`  no judge was asked: read them with gbench show ${name}/<case>; the cases: ${shortList([...wanted.keys()])}`,
 			].join("\n"),
 			[gbenchLine("try", name)],
 			EXIT.done,

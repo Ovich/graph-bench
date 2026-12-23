@@ -181,7 +181,7 @@ test("T126 V2-2: the app gone says the recording line's 'no hooked app running',
 	const html = railOf(app, {
 		status: {
 			recording:
-				"recording on for app (all its checkouts) (rec 2, since 13:05, by 'yes') (no hooked app running)",
+				"recording on for app (all its checkouts) (rec 2, since 13:05) (no hooked app running)",
 			storeCapture: "store capture: on",
 			servers: {},
 		},

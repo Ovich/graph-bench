@@ -38,15 +38,6 @@ export function DecidedTag({ decided }: { decided?: Decided }) {
 	);
 }
 
-/** A version set aside: judged no more, its results from the questions it was last judged on. */
-export const SetAsideTag = ({ rubric }: { rubric?: number }) => (
-	<Tag
-		title={`Set aside: not judged again.${rubric ? ` Its results are from questions ${rubric}.` : ""}`}
-	>
-		set aside
-	</Tag>
-);
-
 /** The comparisons a version is part of. */
 export const comparisonsWith = (
 	{ comparisons }: OverviewExperiment,
@@ -117,7 +108,7 @@ function WhatChanged(props: {
 	experiment: OverviewExperiment;
 	version: OverviewVersion;
 }) {
-	const { why, decided, setAside, result, original } = props.version;
+	const { why, decided, result, original } = props.version;
 	return (
 		<span className="xp-what">
 			<span className="xp-what-lines">
@@ -130,7 +121,6 @@ function WhatChanged(props: {
 				)}
 			</span>
 			<DecidedTag decided={decided} />
-			{setAside && <SetAsideTag {...setAside} />}
 		</span>
 	);
 }
@@ -284,7 +274,6 @@ export function VersionList(props: {
 					return {
 						testId: `version-${version.name}`,
 						isShown: version.name === props.shown,
-						...(version.setAside ? { isQuiet: true } : {}),
 						...acrossMarks(experiment, version),
 						...(heads === "narrow"
 							? {

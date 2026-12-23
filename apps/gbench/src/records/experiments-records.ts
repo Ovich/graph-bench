@@ -48,8 +48,6 @@ export interface ExperimentSetup {
 	rubrics?: Rubric[];
 	/** The replays of cases worked on that were made to confirm a version, by sample id: no verdict of a `try` reads them. */
 	fresh?: string[];
-	/** The versions set aside: kept and read, never judged again, never the best (`gbench set-aside`). */
-	setAside?: string[];
 	/** ISO, by the records' clock: when each line that sent replays began; a stage done over several says so (V8-8). */
 	replayLinesBegan?: string[];
 }
@@ -239,10 +237,9 @@ export function deleteExperiment(
 					AND id NOT IN (SELECT sample_id FROM experiment_samples WHERE experiment <> ?)`,
 				[`exp:${n}/%`, n],
 			);
-			for (const table of ["sample_calls", "sample_questions"])
-				database.run(
-					`DELETE FROM ${table} WHERE sample_id IN (SELECT id FROM temp.purge_samples)`,
-				);
+			database.run(
+				"DELETE FROM sample_calls WHERE sample_id IN (SELECT id FROM temp.purge_samples)",
+			);
 			const samples = database.run(
 				"DELETE FROM samples WHERE id IN (SELECT id FROM temp.purge_samples)",
 			).changes;

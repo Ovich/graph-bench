@@ -9,10 +9,8 @@ import {
 	inOwnNumbers,
 	judgeVerbOf,
 	Overview,
-	setAsideVerb,
 	startVerbOf,
 	tryVerbOf,
-	whyVerb,
 } from "../experiment";
 import { labVerb, resendVerb } from "../lab";
 import type {
@@ -85,8 +83,6 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 	start: inOwnNumbers(startVerbOf()),
 	try: inOwnNumbers(tryVerbOf()),
 	finish: inOwnNumbers(finishVerbOf()),
-	why: inOwnNumbers(whyVerb),
 	judge: judgeVerbOf(),
-	"set-aside": inOwnNumbers(setAsideVerb),
 	budget: budgetVerb,
 };

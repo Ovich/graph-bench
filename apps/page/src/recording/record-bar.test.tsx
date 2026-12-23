@@ -53,7 +53,7 @@ test("×910: an older hook's errors fold into one quiet line, never red; the hoo
 
 test("T126 V2-1: on, the CLI's own recording line under the switch: rec, since, by whose words, no hooked app running", () => {
 	const said =
-		"recording on for app (all its checkouts) (rec 2, since 13:05, by 'yes, record') (no hooked app running)";
+		"recording on for app (all its checkouts) (rec 2, since 13:05) (no hooked app running)";
 	const html = renderToStaticMarkup(
 		<RecordBar
 			recording={{ on: true, id: 2, since: new Date().toISOString() }}
@@ -62,7 +62,7 @@ test("T126 V2-1: on, the CLI's own recording line under the switch: rec, since, 
 		/>,
 	);
 	expect(html).toContain('data-testid="recording-line"');
-	expect(html).toContain("by &#x27;yes, record&#x27;) (no hooked app running)");
+	expect(html).toContain("since 13:05) (no hooked app running)");
 });
 
 test("V4-7, V4-7b: off, the CLI's own off line under the switch, and the switch says what turning it on does", () => {

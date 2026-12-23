@@ -24,7 +24,6 @@ import { questionsOf } from "./final-step";
 import type { Plan } from "./plan";
 import { rubricsOf } from "./rubric-history";
 import type { Compared } from "./scored";
-import { setAsideIn } from "./set-aside";
 import { wantedOf } from "./waves";
 import { Work } from "./work";
 
@@ -64,8 +63,7 @@ export function selfCheckIn(
 }
 
 /**
- * The comparisons start asks: the original against itself, and each version judged and not set aside against its
- * reference.
+ * The comparisons start asks: the original against itself, and each version replayed against its reference.
  */
 export function askedByStart(
 	context: VerbContext<Records>,
@@ -73,12 +71,8 @@ export function askedByStart(
 	judged: JudgedExperiment,
 ): { versions: string[]; asked: Compared[] } {
 	const original = originalIn(context.records, experiment);
-	const setAside = setAsideIn(experiment);
 	const versions = experiment.setup.versions.filter(
-		(name) =>
-			name !== original &&
-			!setAside.has(name) &&
-			judged.samplesOf(name, false).length,
+		(name) => name !== original && judged.samplesOf(name, false).length,
 	);
 	return {
 		versions,

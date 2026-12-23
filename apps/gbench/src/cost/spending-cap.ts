@@ -201,7 +201,6 @@ function spentSince(records: Records, since: string): ProjectSpending["spent"] {
 	const experiments =
 		(unkept.experiments ?? 0) +
 		records.samples.spentSince(since) +
-		records.samples.questionsSpentSince(since) +
 		Number(records.meta.get(SPENT_ON_DROPPED_KEY) ?? 0);
 	const labs = (unkept.labs ?? 0) + records.tries.spentSince(Date.parse(since));
 	const recordings = records.runs

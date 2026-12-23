@@ -132,7 +132,7 @@ test("piped, the marks stay UTF-8, so the block for the human reaches the chat a
 test("next: holds only what runs as printed; what is left to fill in, or is no command, is a hint", () => {
 	const runs = [
 		"gbench show v2/r4",
-		"gbench why v2/r4/1 'is 3 < 4, and why?'",
+		"gbench resend warm --why 'is 3 < 4, and why?'",
 		"npx @langchain/langgraph-cli dev --no-browser",
 		'cd "../a b" && uv run langgraph dev',
 		"git worktree add ../app-work -b app-work 1a2b3c4",
@@ -141,7 +141,7 @@ test("next: holds only what runs as printed; what is left to fill in, or is no c
 		"gbench budget 2.00 --ok '<their words>'",
 		"gbench attach <url>",
 		"gbench purge '<graph_id>'",
-		"gbench why <version>/<case> '<question>'",
+		"gbench show <version>/<case>",
 		"gbench resend … (a value no shell quoting carries: not runnable as printed)",
 		"if your server moved: the same with its new URL",
 		'fix gbench.json: { "versions": {} }',
@@ -188,7 +188,7 @@ test("CLI decision 2: next: runs as printed, the person's yes is an ask:, a valu
 	expect(
 		linesByKind(
 			answer(
-				"gbench record on --ok '<their words>'",
+				"gbench budget 5 --ok '<their words>'",
 				"gbench run intake --input-file <input.json> --seed <file|run>",
 				"fill: gbench record -- <your app's start command>",
 				"fill: its questions, under better and must not worsen",
@@ -199,7 +199,7 @@ test("CLI decision 2: next: runs as printed, the person's yes is an ask:, a valu
 		),
 	).toEqual({
 		hint: ["if your server moved: the same with its new URL"],
-		ask: ["gbench record on --ok '<their words>'"],
+		ask: ["gbench budget 5 --ok '<their words>'"],
 		fill: [
 			"gbench run intake --input-file <input.json> --seed <file|run>",
 			"gbench record -- <your app's start command>",
@@ -209,12 +209,12 @@ test("CLI decision 2: next: runs as printed, the person's yes is an ask:, a valu
 	});
 	const envelope = JSON.parse(
 		envelopeText(answer(), ["gbench show intake"], false, {
-			ask: ["gbench record on --ok '<their words>'"],
+			ask: ["gbench budget 5 --ok '<their words>'"],
 			fill: [],
 		}),
 	);
 	expect(envelope).toMatchObject({
-		ask: ["gbench record on --ok '<their words>'"],
+		ask: ["gbench budget 5 --ok '<their words>'"],
 		next: ["gbench show intake"],
 	});
 	expect(envelope).not.toHaveProperty("fill");

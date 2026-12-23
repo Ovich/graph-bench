@@ -1,5 +1,5 @@
 // A whole graph's cases from its pool (store-capture §3a, §6; spec tests 12, 15, 16): chosen by from, tags, balance and at
-// most, what is missing said, a stale entry kept apart with its line, the chosen pinned with their seed so a purged run
+// most, what is missing said, the chosen pinned with their seed so a purged run
 // leaves them whole.
 import { expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
@@ -14,8 +14,8 @@ import { pooledCases, seedMissLines } from ".";
 const line = (fields: object) =>
 	JSON.stringify({ t: NOW - 1000, pid: 5, ...fields });
 
-/** One invocation of intake: its input, its dataVersion, the document it read. */
-const invoked = (entry: string, userId: string, dataVersion = "4") => [
+/** One invocation of intake: its input, the document it read. */
+const invoked = (entry: string, userId: string) => [
 	line({
 		type: "invoke",
 		entry,
@@ -23,7 +23,6 @@ const invoked = (entry: string, userId: string, dataVersion = "4") => [
 		graph: "intake",
 		input: { userId, documentId: "d1" },
 		configurable: {},
-		dataVersion,
 	}),
 	line({
 		type: "item",
@@ -85,7 +84,7 @@ function poolWith(
 	return made;
 }
 
-const asked = { dataVersion: "4", versionName: "the original", isKept: false };
+const asked = { isKept: false };
 
 test("15: tags filter; the balance takes its values in turn, every conversation before a second of any (PK-1); each recorded case is there, at most of an older file changing nothing", () => {
 	const { records } = poolWith(
@@ -131,30 +130,6 @@ test("15: the same input on the same seed is one entry, the newest kept; the new
 	).toEqual(["r3", "r2"]);
 });
 
-test("12: an entry kept under another dataVersion than the version's is stale: kept apart, never chosen, refused by its line", () => {
-	const { records } = poolWith(
-		[invoked("e1", "u1", "3"), invoked("e2", "u2", "4")],
-		{
-			e1: ["stage:full"],
-			e2: ["stage:early"],
-		},
-	);
-	const found = pooledCases(
-		records,
-		"intake",
-		{ from: "intake", balance: "stage" },
-		asked,
-	);
-	expect(found.cases.map(({ sourceRun }) => sourceRun)).toEqual(["r2"]);
-	expect(found.refused).toEqual([
-		{
-			source: "r1",
-			why: 'recorded under dataVersion "3", the original declares "4": stale; record it again',
-		},
-	]);
-	expect(found.stale).toBe(1);
-});
-
 test("16: a chosen case is pinned with its input and seed: the run purged, the case is whole", () => {
 	const { records } = poolWith([invoked("e1", "u1")]);
 	const [pinned] = pooledCases(
@@ -190,7 +165,6 @@ const onThread = (entry: string, thread: string, t: number) => [
 		graph: "intake",
 		input: { userId: "u1" },
 		configurable: {},
-		dataVersion: "4",
 	}),
 	line({
 		type: "item",
@@ -252,7 +226,6 @@ test("T94 #1: partial snapshots of one namespace union their items, never listed
 				graph: "intake",
 				input: { userId: "u1" },
 				configurable: {},
-				dataVersion: "4",
 			}),
 			item("h-note", ["profile", "u1"], "note"),
 			item("h-other", ["profile", "u1"], "other"),
@@ -311,7 +284,6 @@ test("V8-5: a search under a prefix gbench.json declares now, recorded before it
 				graph: "intake",
 				input: { userId: "u1" },
 				configurable: {},
-				dataVersion: "4",
 			}),
 			line({
 				type: "store",
@@ -523,7 +495,6 @@ function appRecorded() {
 				graph: "application",
 				input: { applicationId: app },
 				configurable: {},
-				dataVersion: "4",
 			}),
 		]);
 		for (let call = 0; call < 11; call++) {
@@ -539,7 +510,6 @@ function appRecorded() {
 					graph: "profile_reading",
 					input: { domain, section: call, applicant: app },
 					configurable: {},
-					dataVersion: "4",
 				}),
 				line({
 					type: "item",

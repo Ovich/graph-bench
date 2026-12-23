@@ -1,6 +1,5 @@
 // A version's replays beside those of what it is judged against, case by case: every pair a comparison of the two will have, those still to be
-// replayed too, so that nothing moves from the first replay to the last answer. What `try --until replays` leaves to read
-// together before any judge does.
+// replayed too, so that nothing moves from the first replay to the last answer.
 import { Cases } from "../cases";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { originalIn, referenceOf } from "./experiment-state";

@@ -712,58 +712,6 @@ test("a narrow list of versions names its criteria by their numbers, the same th
 	}
 });
 
-test("a version set aside stays in its place in the list, greyed, its marks kept, a quiet tag saying so; brought back, only its tone changes", async ({
-	page,
-}) => {
-	test.setTimeout(120_000);
-	await page.setViewportSize({ width: 1920, height: 950 });
-	const shop = await shopServed(false);
-	try {
-		await page.goto(`${shop.address}#exp:1`);
-		shop.go();
-		shop.go();
-		await shop.isDone();
-		const row = page.getByTestId("version-v1");
-		await expect(row).toContainText("▲");
-		const where = () =>
-			row.evaluate((each) => {
-				const { left, top, width, height } = each.getBoundingClientRect();
-				return [left, top, width, height].map(Math.round).join(" ");
-			});
-		const before = await where();
-		const marks = await row.locator(".dg-mark").allTextContents();
-		shop.go();
-		await shop.until("aside");
-		const tag = row.getByText("set aside", { exact: true });
-		await expect(tag).toBeVisible();
-		await expect(tag).toHaveAttribute(
-			"title",
-			"Set aside: not judged again. Its results are from questions 1.",
-		);
-		await expect(row).toHaveClass(/quiet/);
-		expect(
-			await row.evaluate(
-				(each) => getComputedStyle(each.children[0] as Element).opacity,
-			),
-		).toBe("0.5");
-		expect(await row.locator(".dg-mark").allTextContents()).toEqual(marks);
-		expect(await where()).toBe(before);
-		// opened as before
-		await row.click();
-		await expect(page.getByTestId("panel-version")).toBeVisible();
-		await page.goto(`${shop.address}#exp:1`);
-		await expect(row).toBeVisible();
-		const opened = await where();
-		shop.go();
-		await shop.until("back");
-		await expect(tag).toHaveCount(0);
-		await expect(row).not.toHaveClass(/quiet/);
-		expect(await where()).toBe(opened);
-	} finally {
-		shop.stop();
-	}
-});
-
 for (const [width, height] of [
 	[1920, 950],
 	[1536, 730],

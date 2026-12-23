@@ -62,7 +62,9 @@ async function interleaved() {
 test("finish v<n> places the experiment's own v<n>; the --only looks never joined and the report numbers as the verbs do", async () => {
 	const { shop, line, looks } = await interleaved();
 	const finish = inOwnNumbers(finishVerbOf(shop.ways));
-	const answer = await shop.judged(finish(shop.context, line("finish", "v3")));
+	const answer = await shop.judged(
+		finish(shop.context, line("finish", "v3", { confirm: true, cases: "all" })),
+	);
 	expect(answer.text).toStartWith(`v3 · it says: ${REPLIES[2]}`);
 	expect(answer.text).not.toMatch(/look \d/);
 	const [experiment] = shop.records.experiments.list();

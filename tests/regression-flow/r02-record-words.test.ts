@@ -1,5 +1,5 @@
-// C1 checklist step 2: `record --ok '<words>' -- <serve>`: the words shown; after the app ends recording stays on, said
-// "(no hooked app running)"; a restart needs no new yes; `record off` withdraws the words. The JS example copied into the
+// C1 checklist step 2: `record -- <serve>` turns recording on; after the app ends recording stays on, said
+// "(no hooked app running)"; a restart is the same line; `record off` turns it off. The JS example copied into the
 // session's folder, its node_modules linked, served on the stand-in ($0) at a free port; each record stopped by its tree.
 import { afterAll, expect, test } from "bun:test";
 import { spawn, spawnSync } from "node:child_process";
@@ -38,8 +38,6 @@ afterAll(async () => {
 	await session.stop();
 }, STEP_LIMIT_MS);
 
-const WORDS = "yes, record my js app for the regression walk";
-
 async function until(what: string, check: () => Promise<boolean>) {
 	const deadline = Date.now() + 150_000;
 	while (!(await check())) {
@@ -51,7 +49,7 @@ async function until(what: string, check: () => Promise<boolean>) {
 test.skipIf(skipped !== undefined)(
 	skipped
 		? `step 2: skipped, ${skipped}`
-		: "step 2: the record's words, kept after the app, a restart with no new yes, withdrawn by record off",
+		: "step 2: recording on under the app, on after it ended and over its restart, off by record off",
 	async () => {
 		const { folder, gbench } = session;
 		for (const each of [
@@ -90,10 +88,10 @@ test.skipIf(skipped !== undefined)(
 			String(port),
 		];
 		const { NODE_OPTIONS: _shells, ...env } = session.env;
-		const record = (...head: string[]) => {
+		const record = () => {
 			const started = spawn(
 				"bun",
-				["--no-env-file", mainScript, "record", ...head, "--", ...serve],
+				["--no-env-file", mainScript, "record", "--", ...serve],
 				{
 					cwd: folder,
 					env,
@@ -110,18 +108,16 @@ test.skipIf(skipped !== undefined)(
 				({ ok }) => ok,
 				() => false,
 			);
-		const first = record("--ok", WORDS);
+		const first = record();
 		await until("the app under record", answers);
-		expect((await gbench("record")).out).toContain(WORDS);
+		expect((await gbench("record")).out).toMatch(/^recording on /m);
 		stopTree(first);
 		await until("the app ended", async () => !(await answers()));
 		const after = await gbench("record");
 		expect(after.out).toMatch(/^recording on /m);
-		expect(after.out).toContain(WORDS);
 		expect(after.out).toContain("(no hooked app running)");
-		// a restart: no new yes asked
 		const again = record();
-		await until("the app restarted under record, no --ok", answers);
+		await until("the app restarted under record", answers);
 		expect((await gbench("record")).out).not.toContain(
 			"(no hooked app running)",
 		);
@@ -130,7 +126,6 @@ test.skipIf(skipped !== undefined)(
 		expect((await gbench("record", "off")).code).toBe(0);
 		const off = await gbench("record");
 		expect(off.out).toMatch(/^recording: off/m);
-		expect(off.out).not.toContain(WORDS);
 	},
 	STEP_LIMIT_MS,
 );

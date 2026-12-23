@@ -29,9 +29,7 @@ for (const example of servedExamples) {
 			: `US2 ${graph}: an edited system file makes a variant`,
 		async () => {
 			expect((await session.gbench("attach", example.url ?? "")).code).toBe(0);
-			expect((await session.gbench("record", "on", "--ok", "yes")).code).toBe(
-				0,
-			);
+			expect((await session.gbench("record", "on")).code).toBe(0);
 			const input = await session.inputFile(
 				`us2-${example.lang}.json`,
 				coldTopicInput(`lab us2 ${example.lang}`),

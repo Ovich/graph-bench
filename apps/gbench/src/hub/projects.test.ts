@@ -399,7 +399,7 @@ test("T68b: a repository of several servers whose root gbench.json shared one ho
 		);
 		return server;
 	}) as [string, string];
-	writeFileSync(join(main, "gbench.json"), '{ "dataVersion": "1" }');
+	writeFileSync(join(main, "gbench.json"), "{}");
 	// the home an earlier build shared for both servers, at the repository's root
 	Records.open(main, {
 		home: join(scratch, "home"),

@@ -14,7 +14,6 @@ export { finishVerbOf } from "./finish-verb";
 export { Halts } from "./halts";
 export { judgeVerbOf } from "./judge-verb";
 export { Overview } from "./overview";
-export { setAsideVerb } from "./set-aside";
 export { isExperimentAddress, showExperiment } from "./show-verb";
 export { startVerbOf } from "./start-verb";
 export { tryVerbOf } from "./try-verb";
@@ -23,7 +22,6 @@ export {
 	inOwnNumbers,
 	numberedCommitOf,
 } from "./version-numbers";
-export { whyVerb } from "./why-verb";
 
 export const Experiment = {
 	stateOf,

@@ -124,12 +124,12 @@ test("T126 parity: recording, store capture, each server's state and capture, as
 	await verbRoutes.record(context, {
 		verb: "record",
 		args: ["on"],
-		flags: { ok: "yes, record" },
+		flags: {},
 		folder: context.folder,
 	});
 	const on = await both(context);
 	expect(on.status.recording).toBe(Recording.briefLine(context.records));
-	expect(on.status.recording).toContain("by 'yes, record'");
+	expect(on.status.recording).toContain("recording on for app");
 	parity(on.lines, "recording on", on.status.recording);
 	server.stop();
 	const gone = await both(context);
@@ -152,7 +152,7 @@ test("V4-7 parity: off after a recording, the page's line under the switch is th
 	await verbRoutes.record(context, {
 		verb: "record",
 		args: ["on"],
-		flags: { ok: "yes, record" },
+		flags: {},
 		folder: context.folder,
 	});
 	await verbRoutes.record(context, {
@@ -738,7 +738,7 @@ test("round 2: the switch and its line never disagree for a poll: a switch turne
 	await verbRoutes.record(context, {
 		verb: "record",
 		args: ["on"],
-		flags: { ok: "yes, record" },
+		flags: {},
 		folder: context.folder,
 	});
 	expect(polledCliStatusOf(context, () => [], at + 100).recording).toBe(

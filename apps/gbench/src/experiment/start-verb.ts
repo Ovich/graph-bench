@@ -40,7 +40,6 @@ import { type Plan, planLines, recordAgainLines } from "./plan";
 import { atOnceFirst } from "./rate-limit-room";
 import { atOnceOf, REPLAYS } from "./replays";
 import { judgingAgentBeside, reaskedLines, scored } from "./scored";
-import { setAsideIn } from "./set-aside";
 import { setupNoted } from "./setups";
 import { plannedOf } from "./start-planned";
 import { leftText } from "./verdict";
@@ -309,7 +308,6 @@ async function started(
 		? takenAgain(context, held, plan)
 		: begun(context, plan));
 	const judged = judgedOf(records, experiment, plan.references);
-	const setAside = setAsideIn(experiment);
 	const { versions, asked } = askedByStart(context, experiment, judged);
 	// questions changed are asked of what is replayed already; a new experiment has nothing yet
 	if (asked.length) {
@@ -332,9 +330,7 @@ async function started(
 			`${experimentAddress(experiment.n)} ${held ? "goes on" : "started"}: ${plan.read.see}`,
 			...(context.say ? [] : said),
 			...(askedAgain.length
-				? [
-						`  asked again of every version${setAside.size ? ` but those set aside, ${[...setAside].join(", ")}` : ""}: ${askedAgain.join(", ")}`,
-					]
+				? [`  asked again of every version: ${askedAgain.join(", ")}`]
 				: []),
 			...(dropped.length ? [`  asked no more: ${dropped.join(", ")}`] : []),
 			...(held

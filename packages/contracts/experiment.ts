@@ -38,8 +38,6 @@ export interface ExperimentState {
 		name: string;
 		commit: string;
 		original: boolean;
-		/** Set aside (`gbench set-aside`): judged no more; `rubric`, the questions its results are from. */
-		setAside?: { rubric?: number };
 	}[];
 	/** The questions in force, and every set that held, oldest first. */
 	rubric: Rubric;

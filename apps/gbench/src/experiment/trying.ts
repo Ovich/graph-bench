@@ -29,6 +29,7 @@ import { readExperimentFile } from "./experiment-file";
 import {
 	experimentAddress,
 	judgedOf,
+	judgedOnOf,
 	originalIn,
 	referenceOf,
 	samplesOf,
@@ -45,7 +46,6 @@ import { referencesNow } from "./plan";
 import { scriptPlacesOf, withPrograms } from "./question-programs";
 import type { ReplaysDone } from "./replays-text";
 import { scored } from "./scored";
-import { judgedOnOf, setAsideIn } from "./set-aside";
 import { Stopped } from "./stopped";
 import { line } from "./verdict";
 import { isGrowing, wantedIn, wavesOf } from "./waves";
@@ -170,13 +170,10 @@ export async function experimentToTry(
 		read: given,
 		references: referencesNow(path, given),
 	});
-	const setAside = setAsideIn(experiment);
 	const original = originalIn(records, experiment);
 	const behind = experiment.setup.versions.filter(
 		(name) =>
-			name !== original &&
-			!setAside.has(name) &&
-			judgedOnOf(records, experiment, name) !== undefined,
+			name !== original && judgedOnOf(records, experiment, name) !== undefined,
 	);
 	if (changes.length)
 		notes?.push(
@@ -285,17 +282,8 @@ export function joined(
 		? experiment.setup
 		: askedOfIt(context, experiment, name, asked);
 	const isIn = setup.versions.includes(name);
-	const { setAside, ...rest } = setup;
 	records.experiments.setup(n, {
-		...rest,
-		// tried again, it is set aside no more
-		...(setAside
-			? {
-					setAside: isLook
-						? setAside
-						: setAside.filter((each) => each !== name),
-				}
-			: {}),
+		...setup,
 		...(isIn || isLook ? {} : { versions: [...setup.versions, name] }),
 	});
 	return records.experiments.get(n) as ExperimentRecord;

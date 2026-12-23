@@ -288,9 +288,9 @@ test("a wave left by another line is picked up where it was", async () => {
 	let second: Promise<unknown> | undefined;
 	shop.ways.onReplay = () => {
 		if (shop.sent.length === 4 && !second)
-			second = shop.tryIt(v2, { cases: "1", until: "replays" });
+			second = shop.judged(shop.tryIt(v2, { cases: "1" }));
 	};
-	const left = await shop.tryIt(v1, { cases: "4", until: "replays" });
+	const left = await shop.tryIt(v1, { cases: "4" });
 	await second;
 	expect(left.text).toContain("left as it is");
 	const [again = ""] = left.next ?? [];

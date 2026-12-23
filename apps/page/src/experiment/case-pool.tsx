@@ -1,5 +1,5 @@
 // The recorded cases, by served graph (store-capture §3a, prototype setup-progress): the pool an experiment chooses from, filling
-// while recording is on. A row a graph: how many recorded, when last, how many stale; pressed, its tags, whatever their keys, and
+// while recording is on. A row a graph: how many recorded, when last; pressed, its tags, whatever their keys, and
 // where its cases came from. With none recorded, what to do next.
 import {
 	type PoolGraph,
@@ -135,18 +135,6 @@ const columns = (now: number): GridColumn<PoolLine>[] => [
 		cell: ({ graph: { lastKept } }) =>
 			lastKept && (
 				<span className="pool-faint">{lastWordsOf(lastKept, now)}</span>
-			),
-	},
-	{
-		key: "stale",
-		cell: ({ graph: { stale } }) =>
-			stale > 0 && (
-				<span
-					className="pool-stale"
-					title="Recorded before the graph's data changed shape: never replayed"
-				>
-					{stale} stale
-				</span>
 			),
 	},
 ];

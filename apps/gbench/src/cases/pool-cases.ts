@@ -1,6 +1,6 @@
 // A whole graph's cases (store-capture §3, §3a, §6): all of its pool, narrowed by `cases: { from, tags }`,
 // each an invocation kept while recording was on, replayed as its input on a new thread on a private store seeded as it
-// started. Stale entries are kept apart and named; what a replay can't reproduce is told per case, never silently.
+// started. What a replay can't reproduce is told per case, never silently.
 import {
 	type CasesFromPool,
 	LARGE_NAMESPACE_ITEMS,
@@ -18,7 +18,6 @@ import {
 	runIdsOf,
 	seedTemplated,
 } from "../records";
-import type { CaseRefusal } from "./case-extraction";
 import { type CaseSource, caseSourcesOf, sourceText } from "./case-sources";
 import { inFairOrder, type ListedCase, tagValueOf } from "./fair-order";
 import type { RecordedCases } from "./recorded-cases";
@@ -42,19 +41,13 @@ export interface PooledCases extends RecordedCases {
 	listed: ListedCase[];
 	/** What a replay of the cases looked into does not reproduce, a line each: told, never refused. */
 	told: string[];
-	/** The pool's entries recorded under another dataVersion, never replayed; and what is said of them. */
-	stale: number;
+	/** What is said of the cases there are, a line each. */
 	lacking: string[];
 	/** The hosts and nodes those cases reached outside the process, `node → host`. */
 	outside: string[];
 }
 
 export interface PoolAsked {
-	/** The `dataVersion` of the version replays run at, and its name (`the original`, `v4`). */
-	dataVersion?: string;
-	/** The dataVersion is the version's committed gbench.json's, not this checkout's: recording again cannot reach it (T69). */
-	isCommitsOwn?: boolean;
-	versionName: string;
 	/** Kept in the records, the seed pinned; else only told. */
 	isKept: boolean;
 	/** These cases alone, by name; else the first `LOOKED_INTO` of the order. */
@@ -81,7 +74,7 @@ export function pooledCases(
 			: [],
 	);
 	const pool = records
-		.poolOf(graph, asked.dataVersion)
+		.poolOf(graph)
 		.filter((entry) =>
 			sources.some((source) => isFromSource(source, entry, runOf, records)),
 		);
@@ -99,10 +92,9 @@ export function pooledCases(
 		tagValueOf(entry.tags, "group") ||
 		conversationOf(records, records.entries.get(entry.entry)) ||
 		entry.entry;
-	const fit = tagged.filter((entry) => !entry.stale);
-	const nameOf = namesOf(records, graph, fit);
+	const nameOf = namesOf(records, graph, tagged);
 	const listed = inFairOrder(
-		fit.map((entry) => ({
+		tagged.map((entry) => ({
 			name: nameOf(entry),
 			run: entry.case,
 			tags: entry.tags,
@@ -115,28 +107,25 @@ export function pooledCases(
 	const looked = new Set(
 		asked.only ?? listed.slice(0, LOOKED_INTO).map(({ name }) => name),
 	);
-	const picked = fit.filter((entry) => looked.has(nameOf(entry)));
-	const stale = tagged.filter((entry) => entry.stale);
+	const picked = tagged.filter((entry) => looked.has(nameOf(entry)));
 	const found: PooledCases = {
 		cases: picked.map((entry) =>
 			caseOf(records, graph, entry, asked.isKept, nameOf(entry)),
 		),
 		listed,
-		refused: stale.map((entry) => staleRefusal(entry, asked)),
+		refused: [],
 		silent: [],
 		runs: [],
 		missing,
 		told: [],
-		stale: stale.length,
 		lacking: [
 			...(pick.balance &&
-			fit.length &&
-			!fit.some((entry) => tagValueOf(entry.tags, pick.balance ?? ""))
+			tagged.length &&
+			!tagged.some((entry) => tagValueOf(entry.tags, pick.balance ?? ""))
 				? [
 						`balance ${pick.balance}: no case carries a ${pick.balance} tag, taken across conversations`,
 					]
 				: []),
-			...staleLacking(stale, pick.balance, asked.dataVersion),
 		],
 		outside: [],
 	};
@@ -205,46 +194,6 @@ function isFromSource(
 		case "run":
 			return source.graph === entry.graph && source.run === entry.case;
 	}
-}
-
-/** `r4 recorded under dataVersion "3", the original declares "4": stale; record it again`; never advice that cannot help. */
-const staleRefusal = (
-	entry: PoolEntry,
-	{ dataVersion, versionName, isCommitsOwn }: PoolAsked,
-): CaseRefusal => ({
-	source: entry.case,
-	why: `recorded under ${entry.dataVersion === undefined ? "no dataVersion" : `dataVersion "${entry.dataVersion}"`}, ${versionName} declares ${dataVersion === undefined ? "none" : `"${dataVersion}"`}: stale; ${isCommitsOwn ? `declare "${dataVersion}" in this checkout's gbench.json and record it again` : "record it again"}`,
-});
-
-/**
- * `stale: 6 with stage:full`, for each value of the balance key; every one
- * kept before a dataVersion was declared, said so and why first (T85).
- */
-function staleLacking(
-	stale: readonly PoolEntry[],
-	balance: string | undefined,
-	dataVersion: string | undefined,
-): string[] {
-	if (!stale.length) return [];
-	const isFirstDeclared =
-		dataVersion !== undefined &&
-		stale.every((entry) => entry.dataVersion === undefined);
-	const first = isFirstDeclared
-		? [
-				`stale: ${stale.length} recorded before dataVersion "${dataVersion}" was declared, never replayed: a store recorded under none is not known to hold what "${dataVersion}" says; record them again`,
-			]
-		: [];
-	if (!balance)
-		return first.length ? first : [`stale: ${stale.length}, never replayed`];
-	const byValue = Map.groupBy(stale, (entry) =>
-		tagValueOf(entry.tags, balance),
-	);
-	return [
-		...first,
-		...[...byValue].map(
-			([value, held]) => `stale: ${held.length} with ${balance}:${value}`,
-		),
-	];
 }
 
 /** The store as the invocation started on it, and what that covers: each namespace whole, each searched prefix's subtree,

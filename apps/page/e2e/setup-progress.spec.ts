@@ -28,7 +28,6 @@ const overview: ExperimentsOverview = {
 			kept: 0,
 			from: { app: 0, server: 0 },
 			tags: {},
-			stale: 0,
 		},
 		...poolAt(14),
 	],

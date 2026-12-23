@@ -11,10 +11,8 @@ import {
 	type VersionDiff,
 } from "@graph-bench/contracts";
 import { FILE, shopWith } from "../experiment/shop.fixture";
-import { verdictOf } from "../experiment/verdict";
 import { git } from "../lib/git-fixture";
-import { type ExperimentRecord, scriptFileOf } from "../records";
-import { Versions } from "../versions";
+import { scriptFileOf } from "../records";
 import {
 	comparisonDetailResponse,
 	pairDetailResponse,
@@ -41,7 +39,9 @@ test("a version replayed and not judged: its cases and both outputs, no result; 
 		).json()) as ComparisonDetail;
 	const early: Promise<ComparisonDetail>[] = [];
 	shop.ways.onReplay = () => early.push(read());
-	await shop.tryIt(made, { until: "replays" });
+	// no judging agent beside it: its replays are in, its judge files wait
+	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 60_000 };
+	await shop.tryIt(made);
 	const detail = await read();
 	const judgedBy = detail.experiment.rubric.criteria;
 	// from its first replay on, the same cases and pairs in the same order; what is still to come says so
@@ -148,9 +148,9 @@ test("a version finished with: both outputs of the final step; replays made to c
 		),
 	);
 	await shop.start();
-	await shop.tryIt(shop.worktree("a", "Monday it comes, thank you"), {
-		until: "replays",
-	});
+	// no judging agent beside it: its replays are in, its judge files wait
+	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 60_000 };
+	await shop.tryIt(shop.worktree("a", "Monday it comes, thank you"));
 	const replays = async () =>
 		(await versionReplaysResponse(
 			shop.records,
@@ -290,8 +290,18 @@ test("a later wave under way: its pairs beside those judged, from its first repl
 	const first = await read();
 	expect(first.pairs).toHaveLength(6);
 	const early: Promise<ComparisonDetail>[] = [];
-	shop.ways.onReplay = () => early.push(read());
-	await shop.tryIt(made, { cases: "3", until: "replays" });
+	const readPair = async () =>
+		(await pairDetailResponse(
+			shop.records,
+			`${newest()}`,
+			"w1",
+		).json()) as PairDetail;
+	const earlyPairs: Promise<PairDetail>[] = [];
+	shop.ways.onReplay = () => {
+		early.push(read());
+		earlyPairs.push(readPair());
+	};
+	await shop.judged(shop.tryIt(made, { cases: "3" }));
 	const [during] = await Promise.all(early);
 	expect(during?.pairs.slice(0, 6)).toEqual(first.pairs);
 	expect(
@@ -302,14 +312,9 @@ test("a later wave under way: its pairs beside those judged, from its first repl
 		["w3", true],
 	]);
 	expect(during?.cases).toHaveLength(3);
-	const pair = (await pairDetailResponse(
-		shop.records,
-		`${newest()}`,
-		"w1",
-	).json()) as PairDetail;
-	expect([pair.a?.version, pair.b?.version]).toEqual(["original", "v1"]);
-	expect(pair.judgements).toEqual([]);
-	await shop.judged(shop.tryIt(made, { cases: "3" }));
+	const pair = (await Promise.all(earlyPairs)).at(-1);
+	expect([pair?.a?.version, pair?.b?.version]).toEqual(["original", "v1"]);
+	expect(pair?.judgements).toEqual([]);
 	const after = await read();
 	expect(after.pairs).toHaveLength(9);
 	expect(after.pairs.some(({ id }) => id.startsWith("w"))).toBe(false);

@@ -82,7 +82,6 @@ function StepWords(props: {
 					{checked.conversations < checked.of && (
 						<> of {countOf(checked.conversations, "conversation")}</>
 					)}
-					{checked.stale > 0 && <> · {checked.stale} stale, not replayed</>}
 					{checked.outside.length > 0 && (
 						<>
 							{" "}

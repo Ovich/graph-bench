@@ -4,7 +4,6 @@ import { Cases, casesAsked, type ListedCase, orderNow } from "../cases";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, Records } from "../records";
-import { Versions } from "../versions";
 import { stepText } from "./experiment-state";
 import { Stopped } from "./stopped";
 import { isGrowing } from "./waves";
@@ -44,8 +43,6 @@ const foundFor = (
 ) => {
 	const { workOn, cases } = setup.file.read;
 	return casesAsked(records, folder, workOn, cases, {
-		...Versions.dataVersionAt(folder, setup.original, "the original"),
-		versionName: "the original",
 		isKept,
 		only,
 	});

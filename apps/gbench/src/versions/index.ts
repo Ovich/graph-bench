@@ -3,7 +3,6 @@
 // Imports only lib/, records/ and packages/*.
 import { join } from "node:path";
 import type { Records } from "../records";
-import { dataVersionAt } from "./data-version";
 import {
 	benchFileOf,
 	benchFilesFolderOf,
@@ -119,11 +118,10 @@ export const Versions = {
 	writeSeedFile,
 	dropSeedFile,
 	dropOldSeeds,
-	/** The project's gbench.json, read now: `dataVersion`, `store.seed`, `tags` among its keys. */
+	/** The project's gbench.json, read now: `store.seed`, `tags` among its keys. */
 	placeOf: projectPlaceOf,
 	benchFilesFolderOf,
 	benchFileOf,
-	dataVersionAt,
 	/** V1-51: what a run that failed on a bench server adds: its log's first error, how those servers get their environment. */
 	failureLinesOf: serverFailureLines,
 };
