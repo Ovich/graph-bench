@@ -6,11 +6,13 @@ import {
 	type ExperimentStage,
 	type ExperimentState,
 	type OverviewVersion,
+	type RoundView,
 	type StageCount,
 	stageAtOf,
 	stageNameOf,
 } from "@graph-bench/contracts";
 import type { ComparisonRecord, Records } from "../records";
+import { type WaveUnderway, waveUnderwayOf } from "./round-view";
 import {
 	inFlightWords,
 	judgingStalledWords,
@@ -28,6 +30,20 @@ import { Work } from "./work";
 /** What a stage's count counts. */
 const unitOf = (kind: TrackKind) =>
 	kind === "judging" ? "judgments" : "replays";
+
+/**
+ * A round in waves under way, in the words the page and the CLI both say: `judging v2 · wave 2 of 3 · 72 of 128 judgments`,
+ * `replaying v2 · quick look · 3 of 7 replays` (sequential-testing §3.4); its waves all judged or left, `v2 judged`.
+ */
+function waveWordsOf(
+	wave: WaveUnderway | undefined,
+	version: string,
+	paceWords = "",
+): string {
+	if (!wave) return `${version} judged`;
+	const verb = wave.unit === "judgments" ? "judging" : "replaying";
+	return `${verb} ${version} · ${wave.name} · ${wave.done} of ${wave.count} ${wave.unit}${paceWords}`;
+}
 
 /** A standing in the words the page and the CLI both say: `replaying v21 · 7 of 18 replays`, `judging v21 · 40 of 72 judgments`. */
 function stageWordsOf(
@@ -108,13 +124,15 @@ function countsOf(
 	};
 }
 
-/** A version's stage as the page and the CLI both show it: its kind and counts, its words, its stages timed by their records. */
+/** A version's stage as the page and the CLI both show it: its kind and counts, its words, its stages timed by their records;
+ * in a round in waves, the round's counts and the wave under way. */
 export function stageOf(
 	records: Records,
 	standing: Standing,
 	version: string,
 	isUnderway: boolean,
 	originalReplays?: Standing,
+	round?: RoundView,
 ): ExperimentStage {
 	const nextTry = Work.nextTry(records);
 	const since = isUnderway ? lastMoveOf(standing) : undefined;
@@ -133,26 +151,32 @@ export function stageOf(
 		),
 	);
 	const times = timed.map((each) => each.times);
+	const tailWords = isUnderway
+		? stageTailWordsOf(
+				records,
+				standing,
+				version,
+				timed.at(-1) ?? { paceWords: "" },
+			)
+		: undefined;
+	const wave = round && waveUnderwayOf(round);
+	// a round's waves all judged or left out: its version judged, whatever its replays not sent
+	const isRoundClosed = round?.waves.every(
+		({ state }) => state === "judged" || state === "not replayed",
+	);
+	const isRoundWords = wave ? isUnderway : !isUnderway && isRoundClosed;
 	return {
 		kind: standing.kind,
 		at: stageAtOf(standing.kind),
 		...countsOf(standing),
+		...(round ? { replays: round.replays, judgments: round.judgments } : {}),
+		...(wave ? { wave: { k: wave.k, of: wave.of } } : {}),
 		done: standing.done,
 		of: standing.of,
 		unit: unitOf(standing.kind),
-		words: stageWordsOf(
-			standing,
-			version,
-			isUnderway,
-			isUnderway
-				? stageTailWordsOf(
-						records,
-						standing,
-						version,
-						timed.at(-1) ?? { paceWords: "" },
-					)
-				: undefined,
-		),
+		words: isRoundWords
+			? waveWordsOf(wave, version, tailWords)
+			: stageWordsOf(standing, version, isUnderway, tailWords),
 		...(since ? { since } : {}),
 		...(times.some((each) => each.startedAt) ? { times } : {}),
 		...(isUnderway && nextTry && standing.doing === "waiting on the rate limit"

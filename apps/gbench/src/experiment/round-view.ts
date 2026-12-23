@@ -6,17 +6,35 @@ import {
 	decidedStopWordsOf,
 	durationWords,
 	fullPastOutOfReachWordsOf,
+	type MainResult,
 	notReplayedWordsOf,
 	type RoundView,
+	roundStandingWordOf,
 	type StageTimeLeft,
 	type StandingWord,
+	standingWordOf,
 	type WaveState,
 	type WaveView,
 	waveNameOf,
 	waveTallyWordsOf,
 } from "@graph-bench/contracts";
-import type { ExperimentSetup } from "../records";
-import { type WaveConversation, wave0CasesOf, waveReplaysOf } from "./waves";
+import { Cases, tagValueOf } from "../cases";
+import { Compare } from "../compare";
+import { plural } from "../lib/plural";
+import type {
+	ComparisonRecord,
+	ExperimentRecord,
+	ExperimentSetup,
+	Records,
+} from "../records";
+import { heldReplays } from "./held-replays";
+import { judgingTimedOf, replaysTimedOf } from "./stage-times";
+import {
+	type WaveConversation,
+	wave0CasesOf,
+	waveReplaysOf,
+	workedConversationsOf,
+} from "./waves";
 
 /** A version's round as recorded (sequential-testing §2.9). */
 type RoundRecord = NonNullable<ExperimentSetup["rounds"]>[string];
@@ -377,9 +395,6 @@ export function waveUnderwayOf(view: RoundView): WaveUnderway | undefined {
 	};
 }
 
-const plural = (count: number, unit: string) =>
-	`${count} ${unit}${count === 1 ? "" : "s"}`;
-
 /** `13:43–13:49`, `since 14:06`: from its first replay to its last judgment. */
 function waveTimeOf(
 	{ replayed, judged }: WaveView,
@@ -464,4 +479,222 @@ export function roundShowLinesOf(
 			? []
 			: [`    ${fullPastOutOfReachWordsOf(view.outOfReachAfter)}`]),
 	];
+}
+
+// --- from the records ---
+
+/** The worked conversations as the waves took them at `start`, each tagged by its first case's balance-key value. */
+function conversationsIn(
+	records: Records,
+	{ setup }: ExperimentRecord,
+): WaveConversation[] {
+	const { read } = setup.file;
+	const { tuning, test = [] } = setup.cases;
+	const { balance } = read.cases;
+	const tagsOf = new Map(
+		balance && !read.workOn.step
+			? records
+					.poolOf(read.workOn.graph)
+					.map((entry) => [entry.case, tagValueOf(entry.tags, balance)])
+			: [],
+	);
+	return workedConversationsOf(
+		Cases.named(records, [...tuning, ...test]),
+		tuning,
+		({ sourceRun }) => tagsOf.get(sourceRun),
+	);
+}
+
+const isoOf = (ms: number | undefined) =>
+	ms === undefined ? undefined : new Date(ms).toISOString();
+
+/** The comparison drawn after a wave: the one its record names, else the newest of the version drawn after it. */
+function waveComparisonOf(
+	records: Records,
+	{ n }: ExperimentRecord,
+	version: string,
+	record: RoundRecord,
+	wave: number,
+): ComparisonRecord | undefined {
+	const named = record.done.find((each) => each.wave === wave)?.comparison;
+	const drawn = records.comparisons
+		.of(n)
+		.filter(({ setup }) => setup.b === version && setup.a !== version);
+	return named === undefined
+		? drawn.findLast(({ setup }) => setup.wave?.k === wave)
+		: drawn.find((each) => each.n === named);
+}
+
+/** The main question's verdict on a comparison: the first that is no guard. */
+const mainVerdictOf = (records: Records, comparison: ComparisonRecord) =>
+	Compare.stateOf(records, comparison.n)?.verdicts.find(
+		({ guardrail }) => guardrail === undefined,
+	);
+
+/** Each conversation judged whole on the comparison, its value on the main question: its cases' differences averaged. */
+function mainByConversationOf(
+	records: Records,
+	comparison: ComparisonRecord,
+): Record<string, number> {
+	const { threads } = comparison.setup;
+	const byConversation = Map.groupBy(
+		mainVerdictOf(records, comparison)?.deltas ?? [],
+		(each) => threads[each.case] ?? each.case,
+	);
+	return Object.fromEntries(
+		[...byConversation].map(([key, deltas]) => [
+			key,
+			sum(deltas.map(({ delta }) => delta)) / deltas.length,
+		]),
+	);
+}
+
+/** A wave's judgments, asked and kept, and their times, on the comparison drawn after it. */
+function judgmentsMeasuredOf(
+	records: Records,
+	comparison: ComparisonRecord | undefined,
+): WaveMeasured["judgments"] {
+	if (!comparison) return { done: 0 };
+	const files = Compare.stateOf(records, comparison.n)?.files ?? [];
+	const done = sum(files.map(({ answered }) => answered));
+	const of = sum(files.map(({ items }) => items));
+	const kept = sum(
+		comparison.setup.files
+			.filter(({ reused }) => reused)
+			.map(({ items }) => items.length),
+	);
+	const timed = judgingTimedOf(records, [comparison]);
+	const endedAt = done >= of && of > 0 ? timed.doneAt.at(-1) : undefined;
+	return {
+		done,
+		...(kept ? { kept } : {}),
+		...(timed.startedAt === undefined
+			? {}
+			: { startedAt: isoOf(timed.startedAt) }),
+		...(endedAt === undefined ? {} : { endedAt: isoOf(endedAt) }),
+	};
+}
+
+/** What each wave's records hold: its own replays (wave 0's one a case reused after), its judgments and tally. */
+function measuredIn(
+	records: Records,
+	experiment: ExperimentRecord,
+	version: string,
+	record: RoundRecord,
+	planned: ReturnType<typeof wavesPlannedOf>,
+): WaveMeasured[] {
+	const held = heldReplays(records, experiment).filter(
+		(each) => each.version === version,
+	);
+	const quickLook = new Set(planned[0]?.cases);
+	// wave 0's replay of a case is its first; the waves after it fill the case up
+	const firstK = new Map<string, number>();
+	for (const { caseName, k } of held)
+		firstK.set(caseName, Math.min(k, firstK.get(caseName) ?? k));
+	const isQuickLookReplay = ({ caseName, k }: (typeof held)[number]) =>
+		quickLook.has(caseName) && firstK.get(caseName) === k;
+	const costOf = new Map(
+		records.samples
+			.headsNamed(held.map(({ sampleId }) => sampleId))
+			.map(({ id, cost }) => [id, cost]),
+	);
+	return planned.map(({ cases }, wave) => {
+		const of = new Set(cases);
+		const its = held.filter(
+			(each) =>
+				of.has(each.caseName) && isQuickLookReplay(each) === (wave === 0),
+		);
+		const timed = replaysTimedOf(records, experiment, its);
+		const comparison = waveComparisonOf(
+			records,
+			experiment,
+			version,
+			record,
+			wave,
+		);
+		return {
+			replays: {
+				done: its.length,
+				...(timed.startedAt === undefined
+					? {}
+					: { startedAt: isoOf(timed.startedAt) }),
+				...(timed.doneAt.length ? { endedAt: isoOf(timed.doneAt.at(-1)) } : {}),
+			},
+			judgments: judgmentsMeasuredOf(records, comparison),
+			main: comparison ? mainByConversationOf(records, comparison) : {},
+			dollars: sum(its.map(({ sampleId }) => costOf.get(sampleId) ?? 0)),
+		};
+	});
+}
+
+/**
+ * A version's round in waves as its records hold it; none before its first round in waves (an older experiment, the
+ * original, a version judged whole).
+ */
+export function roundViewIn(
+	records: Records,
+	experiment: ExperimentRecord,
+	version: string,
+	isUnderway: boolean,
+): RoundView | undefined {
+	const { setup } = experiment;
+	const record = setup.rounds?.[version];
+	const plan = setup.waves?.conversations;
+	if (!record || !plan?.length) return undefined;
+	const facts: Omit<RoundFacts, "measured"> = {
+		version,
+		record,
+		conversations: conversationsIn(records, experiment),
+		plan,
+		replaysPerCase: setup.replays,
+		judgmentsPerPair: setup.rubric.criteria.reduce(
+			(sum, { grader }) => sum + (grader === "programmatic" ? 0 : 2),
+			0,
+		),
+		isUnderway,
+	};
+	const measured = measuredIn(
+		records,
+		experiment,
+		version,
+		record,
+		wavesPlannedOf({ ...facts, measured: [] }),
+	);
+	const last = waveComparisonOf(
+		records,
+		experiment,
+		version,
+		record,
+		plan.length,
+	);
+	const main = last && mainVerdictOf(records, last);
+	return roundViewOf({
+		...facts,
+		measured,
+		...(main ? { mainWord: standingWordOf(main) } : {}),
+	});
+}
+
+/**
+ * A version's main question (the first that is no guard) on a comparison, as the lists' chart column draws it: its
+ * interval, the noise band, and its one word, a round's partial read included (sequential-testing §2.8).
+ */
+export function mainResultOf(
+	records: Records,
+	comparison: ComparisonRecord,
+	round?: RoundView,
+): MainResult | undefined {
+	const verdict = mainVerdictOf(records, comparison);
+	if (!verdict) return undefined;
+	const { reading, winRate, difference, spread, n, needed } = verdict;
+	return {
+		version: comparison.setup.b,
+		question: reading,
+		...(winRate ? { winRate } : {}),
+		...(difference ? { difference } : {}),
+		...(spread ? { spread } : {}),
+		n,
+		needed,
+		word: roundStandingWordOf(verdict, round?.stopped),
+	};
 }
