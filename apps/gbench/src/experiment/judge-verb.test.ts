@@ -4,7 +4,7 @@ import { afterEach, expect, setSystemTime, test } from "bun:test";
 import type { VerbAnswer } from "@graph-bench/contracts";
 import { judgeVerbOf } from "./judge-verb";
 import { judgingAgentBeside } from "./scored";
-import { answerJudgeFile, shopWith } from "./shop.fixture";
+import { answerJudgeFile, FILE, shopWith } from "./shop.fixture";
 import { Work } from "./work";
 import { working } from "./working";
 
@@ -361,4 +361,81 @@ test("C3-4: a line stuck on its server, nothing moving for 10 min: judge says th
 	expect(stuck.next).toContain("gbench doctor");
 	release();
 	await held;
+});
+
+test("J-1: wave 1 answered, the line still at work, the list empty: judge waits for the line's next files, exit 3, never nothing left; wave 2 is handed to it", async () => {
+	const shop = shopWith();
+	let wave2 = () => {};
+	const held = Work.done(
+		shop.context,
+		"gbench start experiment.yaml",
+		async () => {
+			Work.says(shop.records, "replaying v2");
+			await new Promise<void>((done) => {
+				wave2 = done;
+			});
+			return { text: "done", exit: 0, next: [] } as unknown as VerbAnswer;
+		},
+	);
+	await Bun.sleep(10);
+	const between = await judgeVerbOf({ answerMs: 200, startMs: 50 })(
+		shop.context,
+	);
+	expect(between).toMatchObject({
+		exit: 3,
+		text: "waiting for the line's next files: replaying v2; run gbench judge again",
+		next: ["gbench judge"],
+	});
+	wave2();
+	await held;
+});
+
+test("J-1: the bench ends mid-line, wave 1 answered: judge waits for the line run again, never nothing left; run again, it hands wave 2", async () => {
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	await shop.judged(shop.tryIt(shop.worktree("a", "Monday")));
+	const line = "gbench start experiment.yaml";
+	let release = () => {};
+	const cut = Work.done(shop.context, line, async () => {
+		await new Promise<void>((done) => {
+			release = done;
+		});
+		return { text: "done", exit: 0, next: [] } as unknown as VerbAnswer;
+	});
+	await Bun.sleep(10);
+	// the bench ended under the line: what it held in memory is gone, the records say a line was under way
+	Work.forget(shop.records);
+	const waited = await judgeVerbOf({ answerMs: 300, startMs: 50, pollMs: 10 })(
+		shop.context,
+	);
+	expect(waited).toMatchObject({
+		exit: 3,
+		text: `waiting for the line's next files: ${line} was under way when the bench ended; run gbench judge again once ${line} runs`,
+		next: [line, "gbench judge"],
+	});
+	release();
+	await cut;
+	// run again with a question asked anew: its files, wave 2, go to the judging agent still in its loop
+	shop.write(FILE.replace("would you rather receive", "would you rather get"));
+	const again = shop.start();
+	const handed = await judgeVerbOf({ answerMs: 5_000, startMs: 50 })(
+		shop.context,
+	);
+	expect(handed.data).toHaveProperty("files");
+	for (const file of (handed.data as { files: string[] }).files)
+		answerJudgeFile(file);
+	expect((await shop.judged(again)).exit).toBe(0);
+}, 60_000);
+
+test("J-1: files that appear while the judging agent is still in its loop (its judges of the last wave out) never stop the line for no agent", async () => {
+	const shop = shopWith();
+	shop.ways.wait = { pollMs: 5, takenMs: 300, answerMs: 4_000 };
+	// it asked before this line began, and was never told nothing is left
+	Work.judgeAsked(shop.records);
+	await Bun.sleep(20);
+	const line = shop.start();
+	await Bun.sleep(700);
+	const answer = await shop.judged(line);
+	expect(answer.text).not.toContain("no judging agent asked");
+	expect(answer.exit).toBe(0);
 });

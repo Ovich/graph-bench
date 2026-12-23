@@ -1,5 +1,6 @@
 // `gbench judge`: what the judging agent runs, again and again: it waits for judge files, hands each out once, and ends by
-// itself when nothing is left to judge, or at once when the line it was started for was refused (V5-10b).
+// itself when nothing is left to judge, or at once when the line it was started for was refused (V5-10b). Nothing is left
+// only once the line has finished handing files out, never because the list is empty now (J-1).
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { plural } from "../lib/plural";
@@ -76,6 +77,11 @@ export const judgeVerbOf =
 		const { records } = context;
 		const said = (text: string, next: string[], exit: VerbAnswer["exit"]) =>
 			answerOf(context, "judge", text, next, exit);
+		// J-1: the agent told to stop; one that asks after is in its loop again
+		const ends = <Answer>(answer: Answer): Answer => {
+			Work.judgeToldToEnd(records);
+			return answer;
+		};
 		const began = performance.now();
 		let idleSince = began;
 		for (;;) {
@@ -110,6 +116,8 @@ export const judgeVerbOf =
 			// V5-1: a line stopped on its judge files, all answered since, is not waited for: the records say what is left
 			const isStopOver =
 				ended !== undefined && isJudgesStop(ended.why) && !waiting.length;
+			// J-1: a line the bench ended under, typed again, hands out more: never nothing left meanwhile
+			const cutOff = ended ? undefined : Work.cutOff(records);
 			if (Work.isUnderway(records) || waiting.length > given.length)
 				idleSince = now;
 			// one ended before it began may be an earlier line's: the line it was started beside gets its time
@@ -118,46 +126,52 @@ export const judgeVerbOf =
 				now - idleSince >= waits.startMs
 			) {
 				if (given.length)
-					return said(givenUpText(given), ["gbench show"], EXIT.failed);
+					return ends(said(givenUpText(given), ["gbench show"], EXIT.failed));
 				// V5-10b: the line it waited for was refused: nothing comes from it, so no wait, and its own next, never itself
 				if (ended?.exit === EXIT.refused)
-					return said(
-						`nothing left to judge: ${ended.line} was refused: ${ended.why}`,
-						refusalNext(ended),
-						EXIT.done,
+					return ends(
+						said(
+							`nothing left to judge: ${ended.line} was refused: ${ended.why}`,
+							refusalNext(ended),
+							EXIT.done,
+						),
 					);
 				// T116c: nothing left once nothing is pending and no line runs: the last line ended done, or, with none
 				// since the bench started or its judges stop over (V5-1), the records say so (T45); a line paused
 				// or failed is waited for
 				const isLeft = running !== undefined && isWorkLeft(records, running);
 				const isDone =
-					ended && !isStopOver ? ended.exit === EXIT.done : !isLeft;
+					ended && !isStopOver
+						? ended.exit === EXIT.done
+						: !isLeft && cutOff === undefined;
 				// D2-11: the person's Activity says it only where this line's files went to the judges
 				if (isDone)
-					return {
+					return ends({
 						...said("nothing left to judge", ["gbench show"], EXIT.done),
 						...(isJudgedForLine(records, handed) ? {} : { unsaid: true }),
-					};
+					});
 			}
 			// T116c: a judge started before its line's files waits for them, ending only at its own bound
 			if (now - began >= waits.answerMs) {
 				// C3-4: a file given up is no judge's any more, whatever runs: said so, never 'still with the judges'
 				if (given.length && given.length === waiting.length)
-					return said(givenUpText(given), ["gbench show"], EXIT.failed);
+					return ends(said(givenUpText(given), ["gbench show"], EXIT.failed));
 				const stuck = waiting.length ? undefined : stuckLineText(records);
-				if (stuck) return said(stuck, ["gbench doctor"], EXIT.failed);
-				const stopped =
-					ended && ended.exit !== EXIT.done && !isStopOver ? ended : undefined;
-				// V1-58: the experiment's line first, the one that reads the answers in; then this one again
-				return said(
-					waiting.length
-						? `${plural(waiting.length, "file")} still with the judges${unheardText(records, waiting, handed)}`
-						: `nothing to judge yet: ${stopped?.why ?? (Work.doing(records) || "no line is running")}; run ${JUDGE_LINE} again once ${stopped?.line ?? "the experiment's line"} runs`,
-					stopped && !waiting.length
-						? [stopped.line, JUDGE_LINE]
-						: [JUDGE_LINE],
-					EXIT.stillRunning,
+				if (stuck) return ends(said(stuck, ["gbench doctor"], EXIT.failed));
+				if (waiting.length)
+					return said(
+						`${plural(waiting.length, "file")} still with the judges${unheardText(records, waiting, handed)}`,
+						[JUDGE_LINE],
+						EXIT.stillRunning,
+					);
+				// J-1: exit 3, its agent asks again: the line's next files may still come
+				const { text, next } = nextFilesAwaited(
+					records,
+					ended,
+					isStopOver,
+					cutOff,
 				);
+				return said(text, next, EXIT.stillRunning);
 			}
 			// m3: never a poll past its own bound
 			await Bun.sleep(
@@ -171,6 +185,36 @@ export const judgeVerbOf =
 			);
 		}
 	};
+
+/**
+ * J-1: `waiting for the line's next files: <what it waits on>`, and `gbench judge` again: at once while the line is at
+ * work; once it runs again when it stopped short of done or the bench ended under it (V1-58: that line first).
+ */
+function nextFilesAwaited(
+	records: Records,
+	ended: ReturnType<typeof Work.ended>,
+	isStopOver: boolean,
+	cutOff: string | undefined,
+): { text: string; next: string[] } {
+	const head = "waiting for the line's next files";
+	if (Work.isUnderway(records))
+		return {
+			text: `${head}: ${Work.doing(records) || "the line is at work"}; run ${JUDGE_LINE} again`,
+			next: [JUDGE_LINE],
+		};
+	const stopped =
+		ended && ended.exit !== EXIT.done && !isStopOver ? ended : undefined;
+	const line = stopped?.line ?? cutOff;
+	const why =
+		stopped?.why ??
+		(cutOff
+			? `${cutOff} was under way when the bench ended`
+			: "no line is running");
+	return {
+		text: `${head}: ${why}; run ${JUDGE_LINE} again once ${line ?? "the experiment's line"} runs`,
+		next: line ? [line, JUDGE_LINE] : [JUDGE_LINE],
+	};
+}
 
 /**
  * C3-4: `nothing to judge: gbench try a has said "v8: starting its server" for 62 min, nothing moving: its server is

@@ -88,7 +88,7 @@ test("limited past its most waiting: the experiment pauses, nothing failed, the 
 		shop.context,
 	);
 	expect(judge.exit).toBe(3);
-	expect(judge.text).toStartWith("nothing to judge yet: rate limited");
+	expect(judge.text).toStartWith("waiting for the line's next files: rate limited");
 	// V1-58: the experiment's line first, then the judge's again
 	expect(judge.next).toEqual([
 		expect.stringMatching(/^gbench start /),
@@ -101,7 +101,7 @@ test("limited past its most waiting: the experiment pauses, nothing failed, the 
 	);
 	expect(afterRestart).toMatchObject({
 		exit: 3,
-		text: "nothing to judge yet: no line is running; run gbench judge again once the experiment's line runs",
+		text: "waiting for the line's next files: no line is running; run gbench judge again once the experiment's line runs",
 	});
 });
 
