@@ -29,7 +29,7 @@ import {
 	pairsKept,
 	sameFilter,
 } from "./case-filters";
-import { CaseGrid } from "./case-grid";
+import { CaseGrid, type Unanswered } from "./case-grid";
 import {
 	CriterionName,
 	identifierOf,
@@ -333,8 +333,8 @@ export function CaseList(props: {
 	threads: number;
 	a: string;
 	b: string;
-	/** Its judges were asked. */
-	isAsked: boolean;
+	/** What its pairs with no answer yet say. */
+	unanswered: Unanswered;
 	questions: ReadonlyMap<string, RubricCriterion>;
 	choice: CaseChoice;
 	shown?: string;
@@ -450,7 +450,7 @@ export function CaseList(props: {
 						deltaOn={deltaOn}
 						a={a}
 						b={b}
-						isAsked={props.isAsked}
+						unanswered={props.unanswered}
 						isCompact={isCompact}
 						{...(rows.some(({ id }) => id === shown) ? { shown } : {})}
 						onPair={props.onPair}

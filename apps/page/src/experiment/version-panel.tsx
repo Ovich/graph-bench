@@ -11,6 +11,7 @@ import { useMemo, useRef, useState } from "react";
 import { countOf } from "../lib/amount-words";
 import { useVersionedRead } from "../lib/versioned-read";
 import { calibrationAddressOf } from "./calibration-address";
+import { unansweredOf } from "./case-grid";
 import { type CaseChoice, CaseList } from "./case-list";
 import { CodeDiff } from "./code-diff";
 import { ComparisonsRun, SET_WORDS } from "./comparisons-run";
@@ -335,7 +336,10 @@ export function VersionPanel(props: {
 					threads={detail.conversations}
 					a={a}
 					b={name}
-					isAsked={comparison !== undefined}
+					unanswered={unansweredOf({
+						isAsked: comparison !== undefined,
+						isHalted: readable[at]?.stage?.halt !== undefined,
+					})}
 					questions={questions}
 					choice={props.choice}
 					shown={props.pair}
