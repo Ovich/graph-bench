@@ -80,7 +80,7 @@ export function scriptedAnswers(file: string): { to: string; lines: string } {
 }
 
 /** How long a step's judging may take, and how often a file may come back answered, before the feed calls it stuck. */
-export const JUDGING_LIMITS = {
+const JUDGING_LIMITS = {
 	deadlineMs: 10 * 60_000,
 	mostHandOuts: 5,
 	/** Between two `gbench judge` that handed out nothing new. */
