@@ -12,7 +12,7 @@ import type { VerbContext } from "../lib/verb-handler";
 import { Project } from "../project";
 import type { Records } from "../records";
 import { openDiscovery, type ServerView } from "./attached-servers";
-import { isServedNow, notServedLine } from "./brief-serving";
+import { isServedNow, notServedGraphIds, notServedLine } from "./brief-serving";
 import { AUTH_ENV } from "./consts";
 import { notAnsweringWords, unreachableWords } from "./unreachable-words";
 
@@ -65,7 +65,9 @@ export function serverStatusOf(
 								capture: serverCaptureText(capture, hook),
 							}
 						: {}),
-					...(notServed ? { notServed } : {}),
+					...(notServed
+						? { notServed, notServedGraphs: notServedGraphIds(server) }
+						: {}),
 				},
 			];
 		}),

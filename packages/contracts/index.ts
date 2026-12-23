@@ -277,6 +277,8 @@ export interface ServerStatusWords {
 	state: string;
 	capture?: string;
 	notServed?: string;
+	/** The graph ids `notServed` names, sorted, so a reader never parses its words; present with it. */
+	notServedGraphs?: string[];
 }
 
 /**

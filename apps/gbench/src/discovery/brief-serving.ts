@@ -18,12 +18,17 @@ export function isGraphServedNow(
 	return isServedNow(server) && graph.state !== "gone";
 }
 
-/** D1: `not served now: agent_js, research_js (http://[::1]:2024)`, or nothing when every graph is served. */
-export function notServedLine(server: ServerView): string | undefined {
-	const graphIds = server.graphs
+/** The graph ids a server does not serve now, sorted: the ones its `not served now` line names. */
+export function notServedGraphIds(server: ServerView): string[] {
+	return server.graphs
 		.filter((graph) => !isGraphServedNow(server, graph))
 		.map((graph) => graph.graphId)
 		.sort();
+}
+
+/** D1: `not served now: agent_js, research_js (http://[::1]:2024)`, or nothing when every graph is served. */
+export function notServedLine(server: ServerView): string | undefined {
+	const graphIds = notServedGraphIds(server);
 	return graphIds.length
 		? `not served now: ${graphIds.join(", ")} (${server.url})`
 		: undefined;

@@ -130,6 +130,7 @@ test("T126 parity: recording, store capture, each server's state and capture, as
 		"not served now",
 		gone.status.servers[server.url]?.notServed,
 	);
+	expect(gone.status.servers[server.url]?.notServedGraphs).toEqual(["agent"]);
 }, 30_000);
 
 test("V4-7 parity: off after a recording, the page's line under the switch is the brief's, the recording kept named", async () => {
