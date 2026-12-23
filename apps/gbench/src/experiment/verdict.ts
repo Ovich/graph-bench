@@ -16,7 +16,6 @@ import {
 	scoreRangeWordsOf,
 	standingWordOf,
 	TO_JUDGE,
-	tooFewReasonOf,
 	tooLongText,
 	verdictWordsOf,
 } from "@graph-bench/contracts";
