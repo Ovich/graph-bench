@@ -17,8 +17,8 @@ const inTwoWaves = seededExperiment
 		'taskId: "t-" + name, thread: "talk-" + name,',
 	)
 	.replace(
-		"cases: { tuning: cases }, versions: [",
-		"cases: { tuning: cases, order: cases }, asked: { v1: { waves: [{ at, cases: cases.slice(0, 4), replays: 3 }, { at, cases, replays: 4 }] } }, versions: [",
+		"waves: [{ at, cases, replays: 4 }]",
+		"waves: [{ at, cases: cases.slice(0, 4), replays: 3 }, { at, cases, replays: 4 }]",
 	)
 	.replace(
 		"Compare.readJudgesNow(records);",

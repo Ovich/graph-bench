@@ -11,7 +11,7 @@ import {
 } from "../src/experiment/experiment.fixture";
 
 // Setup shown on the page (prototype setup-progress): the experiments overview with the recorded cases and an experiment
-// `start --check` checked, at the two sizes that decide, in both themes: nothing goes sideways, the two lists end at one
+// drafted, at the two sizes that decide, in both themes: nothing goes sideways, the two lists end at one
 // right edge, the graphs that hold cases first, and the draft opens and closes by the keyboard alone (Enter, then Esc), the
 // focus back on its line; the list is read as it opens and at each return, never live. The instance runs under a scratch HOME; its experiments answer is stood in for.
 const entry = resolve(import.meta.dirname, "../../gbench/src/main.ts");
@@ -31,10 +31,10 @@ const overview: ExperimentsOverview = {
 		},
 		...poolAt(14),
 	],
-	setups: [setupAt(3)],
+	setups: [setupAt(2)],
 };
 
-test("the recorded cases and a checked experiment's setup, at 1920 and 1536, light and dark", async ({
+test("the recorded cases and a drafted experiment's setup, at 1920 and 1536, light and dark", async ({
 	page,
 }) => {
 	let shown = overview;
@@ -140,7 +140,7 @@ test("the recorded cases and a checked experiment's setup, at 1920 and 1536, lig
 				await expect(steps, at).toBeVisible();
 				await expect(page).toHaveURL(/#setup:experiments\/intake\.yaml$/);
 				await expect(steps).toContainText(
-					"14 recorded cases of 9 conversations",
+					"2 of 2 written · 1 better, 1 must not worsen",
 				);
 				await expect(
 					page.locator('[data-component="Crumbs"] [aria-current="page"]'),

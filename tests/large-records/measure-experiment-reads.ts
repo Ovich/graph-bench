@@ -86,9 +86,15 @@ function writeExperiment() {
 	};
 	records.experiments.add(read.see, {
 		file: { path: "experiment.yaml", read },
-		replays: REPLAYS,
-		cases: { tuning: caseNames },
 		versions: versionNames,
+		asked: Object.fromEntries(
+			versionNames
+				.slice(1)
+				.map((name) => [
+					name,
+					{ waves: [{ at, cases: caseNames, replays: REPLAYS }] },
+				]),
+		),
 		original: "c0ffeeoriginal",
 		rubric: { criteria: asked, at },
 	} as never);

@@ -3,7 +3,6 @@
 
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { Cases } from "../cases";
-import type { CaseSet } from "../compare";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, Records } from "../records";
@@ -208,7 +207,6 @@ export async function withReplays(
 		againLine,
 		cases,
 		replaysOf,
-		set = "tuning",
 		onFirstOfEach,
 	}: {
 		experiment: ExperimentRecord;
@@ -218,8 +216,6 @@ export async function withReplays(
 		cases: readonly string[];
 		/** How many of a case in all, on a version. */
 		replaysOf: ReplaysAsked["replaysOf"];
-		/** Which cases, and whether on replays no comparison has read. */
-		set?: CaseSet;
 		onFirstOfEach?: () => void;
 	},
 ): Promise<ReplaysDone> {
@@ -244,7 +240,6 @@ export async function withReplays(
 				versions,
 				replaysOf,
 				...(through ? { through } : {}),
-				isFresh: set === "fresh",
 				mayPayFor: read.mayPayFor,
 				againLine,
 				atOnce: atOnceOf(context.folder),

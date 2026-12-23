@@ -33,15 +33,14 @@ export function casesAsked(
 		...(only
 			? { cases: found.cases.filter(({ name }) => only.includes(name)) }
 			: {}),
-		listed: listedOf(records, found.cases, cases.balance),
+		listed: listedOf(records, found.cases),
 	};
 }
 
 /** Cases read whole already, as one is chosen by, in the fair order. */
-export function listedOf(
+function listedOf(
 	records: Records,
 	cases: readonly CaseRecord[],
-	balance?: string,
 ): ListedCase[] {
 	const threads = threadsOf(cases);
 	const [first] = cases;
@@ -59,6 +58,5 @@ export function listedOf(
 			conversation: threads.get(name) ?? name,
 			startedAt,
 		})),
-		balance,
 	);
 }

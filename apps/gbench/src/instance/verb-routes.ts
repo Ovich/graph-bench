@@ -9,7 +9,7 @@ import {
 	inOwnNumbers,
 	judgeVerbOf,
 	Overview,
-	startVerbOf,
+	startVerb,
 	tryVerbOf,
 } from "../experiment";
 import { labVerb, resendVerb } from "../lab";
@@ -80,7 +80,7 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 	record: recordVerbWith(Runs.cutRecording),
 	find: findVerb,
 	// an experiment's verbs: the versions in their words, answers and said lines numbered as the experiment numbers them
-	start: inOwnNumbers(startVerbOf()),
+	start: inOwnNumbers(startVerb),
 	try: inOwnNumbers(tryVerbOf()),
 	finish: inOwnNumbers(finishVerbOf()),
 	judge: judgeVerbOf(),

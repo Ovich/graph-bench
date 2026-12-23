@@ -1,5 +1,5 @@
 // From kept invocations to a whole graph's experiment (store-capture §6, §15; spec tests 18 and the draft part of 19):
-// `start <graph>` drafts the file, its placeholders refused by line, `--dry-run` names the exact cases and every reason a
+// `start <graph>` drafts the file, its placeholders refused by line, `start <file>` names the exact cases and every reason a
 // replay won't reproduce, `start` pins that list; `--check` says its new spelling; a missing path is never drafted.
 
 import { expect, test } from "bun:test";
@@ -25,7 +25,7 @@ import { Records } from "../records";
 import { Runs } from "../runs";
 import { mostKeptGraphOf } from "./draft";
 import { Overview } from "./overview";
-import { startVerbOf } from "./start-verb";
+import { startVerb } from "./start-verb";
 import type { Ways } from "./working";
 
 const NOW = Date.parse("2026-12-21T10:00:00Z");
@@ -115,7 +115,7 @@ function projectWith(invocations: string[][]) {
 		flags: Record<string, boolean> = {},
 		...goal: string[]
 	): Promise<VerbAnswer> =>
-		startVerbOf(ways)(context, {
+		startVerb(context, {
 			verb: "start",
 			args: [resolve(folder, typed), ...goal],
 			typed,
@@ -136,7 +136,7 @@ const filled = (text: string) =>
 			"true to the documents: Which profile says only what its documents say?",
 		);
 
-test("19, the draft: start <graph> writes experiments/<graph>.yaml from what is kept, each value to write a placeholder the dry run refuses by line", async () => {
+test("19, the draft: start <graph> writes experiments/<graph>.yaml from what is kept, each value to write a placeholder start refuses by line", async () => {
 	const { folder, start } = projectWith([
 		invoked("e1", "u1"),
 		invoked("e2", "u2"),
@@ -149,9 +149,7 @@ test("19, the draft: start <graph> writes experiments/<graph>.yaml from what is 
 	expect(drafted.text).toContain(
 		"fill: see, what the person wants to see, in their words",
 	);
-	expect(drafted.next).toEqual([
-		"gbench start experiments/intake.yaml --dry-run",
-	]);
+	expect(drafted.next).toEqual(["gbench start experiments/intake.yaml"]);
 	const draft = readFileSync(
 		join(folder, "experiments", "intake.yaml"),
 		"utf8",
@@ -159,7 +157,7 @@ test("19, the draft: start <graph> writes experiments/<graph>.yaml from what is 
 	expect(draft).toContain(
 		"  work_on: intake\n  cases: { from: intake }\n  safe to replay: all\n",
 	);
-	const dry = await start("experiments/intake.yaml", { "dry-run": true });
+	const dry = await start("experiments/intake.yaml");
 	expect(dry.exit).toBe(EXIT.refused);
 	expect(dry.text).toContain(
 		"line 3: fill: what the person wants to see, in their words",
@@ -169,12 +167,12 @@ test("19, the draft: start <graph> writes experiments/<graph>.yaml from what is 
 		"line 10: fill: a name; fill: which of two is better, a question in plain words",
 	);
 	expect((await start("intake")).next).toEqual([
-		"gbench start experiments/intake.yaml --dry-run",
+		"gbench start experiments/intake.yaml",
 	]);
 	const missing = await start("experiments/intak.yaml");
 	expect([missing.text, missing.next]).toEqual([
 		"no file experiments/intak.yaml: did you mean experiments/intake.yaml?",
-		["gbench start experiments/intake.yaml --dry-run"],
+		["gbench start experiments/intake.yaml"],
 	]);
 	expect((await start("experiments/application.yaml")).text).toBe(
 		"no file experiments/application.yaml; gbench start application drafts experiments/application.yaml",
@@ -182,7 +180,7 @@ test("19, the draft: start <graph> writes experiments/<graph>.yaml from what is 
 	const old = await start("experiments/intake.yaml", { check: true });
 	expect([old.exit, old.next]).toEqual([
 		EXIT.refused,
-		["gbench start experiments/intake.yaml --dry-run"],
+		["gbench start experiments/intake.yaml"],
 	]);
 });
 
@@ -220,7 +218,7 @@ test("19, the draft: only the graph named is drafted, none kept of it refused wi
 		"or another graph: intake has 1 recorded, gbench start intake drafts it",
 	]);
 	expect(existsSync(join(one, "experiments"))).toBe(false);
-	const bare = await startVerbOf()(context, {
+	const bare = await startVerb(context, {
 		verb: "start",
 		args: [],
 		flags: {},
@@ -265,7 +263,7 @@ test("19, the draft: only the graph named is drafted, none kept of it refused wi
 	expect(existsSync(join(other, "experiments"))).toBe(false);
 });
 
-test("18: --dry-run names the exact cases it would pin and each reason: outside traffic (a TCP connection too), a semantic query, an unnamed graph; the page shows its setup", async () => {
+test("18: start names the exact cases there are and each reason: outside traffic (a TCP connection too), a semantic query, an unnamed graph", async () => {
 	const outside = (entry: string, kind: string, host: string) =>
 		line({
 			type: "outside_read",
@@ -312,11 +310,9 @@ test("18: --dry-run names the exact cases it would pin and each reason: outside 
 	});
 	await start("intake");
 	const path = join(folder, "experiments", "intake.yaml");
-	// CLI decision 5: outside traffic seen, so the draft leaves safe to replay to fill, and the dry run refuses until then
+	// CLI decision 5: outside traffic seen, so the draft leaves safe to replay to fill, and start refuses until then
 	writeFileSync(path, filled(readFileSync(path, "utf8")));
-	expect(
-		(await start("experiments/intake.yaml", { "dry-run": true })).text,
-	).toContain(
+	expect((await start("experiments/intake.yaml")).text).toContain(
 		"line 8: fill: all, once replaying writes and sends nothing for real; reached outside: read → db.internal:5432",
 	);
 	writeFileSync(
@@ -326,7 +322,7 @@ test("18: --dry-run names the exact cases it would pin and each reason: outside 
 			"all",
 		),
 	);
-	const dry = await start("experiments/intake.yaml", { "dry-run": true });
+	const dry = await start("experiments/intake.yaml");
 	expect(dry.text).toContain(
 		"intake · 2 recorded cases from 2 conversations, by the application thread\n  r2, r1: each try",
 	);
@@ -346,17 +342,7 @@ test("18: --dry-run names the exact cases it would pin and each reason: outside 
 	expect(poolLines(records)).toContain(
 		'a run of graph "Unnamed" (not in langgraph.json): name it, compile({ name: "<its langgraph.json id>" })',
 	);
-	expect((dry.data as { cases: string[] }).cases).toEqual(["r2", "r1"]);
-	expect(Overview.of(records).setups?.[0]).toMatchObject({
-		file: "experiments/intake.yaml",
-		graph: "intake",
-		done: 3,
-		checked: {
-			conversations: 2,
-			of: 2,
-			outside: ["read → db.internal:5432"],
-		},
-	});
+	expect(dry.text).toContain("\n  r2, r1: each try says");
 });
 
 test("T85: gbench record <n> shows each case's tags, as the tags program gave them", async () => {
@@ -415,7 +401,7 @@ test("V1-12, V1-13: a graph's name comes from the shell as a path and is drafted
 	const typo = await start("experiments\\intak.yaml");
 	expect([typo.text, typo.next]).toEqual([
 		"no file experiments\\intak.yaml: did you mean experiments/intake.yaml?",
-		["gbench start experiments/intake.yaml --dry-run"],
+		["gbench start experiments/intake.yaml"],
 	]);
 });
 
@@ -427,54 +413,50 @@ test("V1-16, V1-18, V1-19, V1-20: an unserved graph, a tag or a tag key no case 
 	await start("intake");
 	const path = join(folder, "experiments", "intake.yaml");
 	const text = filled(readFileSync(path, "utf8"));
-	const dryWith = async (from: string, to: string) => {
+	const startedWith = async (from: string, to: string) => {
 		writeFileSync(path, text.replace(from, to));
-		return (await start("experiments/intake.yaml", { "dry-run": true })).text;
+		return (await start("experiments/intake.yaml")).text;
 	};
 	const served =
 		"its name isn't a served graph id; langgraph.json serves intake, application";
-	expect(await dryWith("work_on: intake", "work_on: nope")).toContain(
+	expect(await startedWith("work_on: intake", "work_on: nope")).toContain(
 		`work_on: nope: ${served}`,
 	);
-	const from = await dryWith("from: intake", "from: nope");
+	const from = await startedWith("from: intake", "from: nope");
 	expect(from).toContain(`cases › from: nope: ${served}`);
 	expect(from).not.toContain("thread:");
 	expect(
-		await dryWith("from: intake", "from: intake, tags: [stage:none]"),
+		await startedWith("from: intake", "from: intake, tags: [stage:none]"),
 	).toContain(
 		"cases › tags: none of the 2 recorded cases of intake has stage:none; their tags: none",
 	);
 	expect(
-		await dryWith("from: intake", "from: intake, balance: color"),
+		await startedWith("from: intake", "from: intake, balance: color"),
 	).toContain(
-		// T131: a balance key no case carries picks across conversations, said, never refused
-		"balance color: no case carries a color tag, taken across conversations",
+		"balance: color changes nothing any more: cases are taken across conversations",
 	);
 });
 
-test("V1-14, V2-6, V2-7: start takes what was recorded since the dry run too; each setup figure is the last dry run's", async () => {
+test("V1-14, V2-6, V2-7: start takes what was recorded since the draft too; refused, it keeps the draft as its file is now", async () => {
 	const { folder, records, start, keep, context } = projectWith([
 		invoked("e1", "u1"),
 		invoked("e2", "u2"),
 	]);
 	const path = join(folder, "experiments", "intake.yaml");
 	await start("intake");
-	// the person's agent names another model; one more run is kept before the dry run
-	writeFileSync(
-		path,
-		filled(readFileSync(path, "utf8")).replace(
-			"may pay for: [claude-haiku-5-5]",
-			"may pay for: [claude-haiku-5-5, claude-sonnet-5]",
-		),
+	// the person's agent names another model, its questions not written yet
+	const text = readFileSync(path, "utf8").replace(
+		"may pay for: [claude-haiku-5-5]",
+		"may pay for: [claude-haiku-5-5, claude-sonnet-5]",
 	);
-	keep([invoked("e3", "u3")]);
-	const dry = await start("experiments/intake.yaml", { "dry-run": true });
-	expect((dry.data as { cases: string[] }).cases).toEqual(["r3", "r2", "r1"]);
-	expect(Overview.of(records).setups?.[0]?.drafted).toMatchObject({
-		kept: 3,
-		models: ["claude-haiku-5-5", "claude-sonnet-5"],
+	writeFileSync(path, text);
+	expect((await start("experiments/intake.yaml")).exit).toBe(EXIT.refused);
+	expect(Overview.of(records).setups?.[0]).toMatchObject({
+		done: 1,
+		drafted: { models: ["claude-haiku-5-5", "claude-sonnet-5"] },
 	});
-	keep([invoked("e4", "u4")]);
+	writeFileSync(path, filled(text));
+	keep([invoked("e3", "u3"), invoked("e4", "u4")]);
 	setCap(records, 1, "go on", new Date(NOW).toISOString());
 	const said: string[] = [];
 	context.say = (each) => said.push(each);
@@ -487,10 +469,6 @@ test("V1-14, V2-6, V2-7: start takes what was recorded since the dry run too; ea
 	);
 	expect(started.text).toStartWith("exp:1 started: ");
 	expect(started.text).toContain("nothing replayed yet");
-	expect(records.experiments.list()[0]?.setup.cases).toEqual({
-		tuning: [],
-		order: ["r4", "r3", "r2", "r1"],
-	});
 });
 
 test("T24b V1-30: a graph's name cut short gets did-you-mean and its line; work_on and from both wrong, both told", async () => {
@@ -508,7 +486,7 @@ test("T24b V1-30: a graph's name cut short gets did-you-mean and its line; work_
 			.replace("work_on: intake", "work_on: intakx")
 			.replace("from: intake", "from: intakx"),
 	);
-	const dry = await start("experiments/intake.yaml", { "dry-run": true });
+	const dry = await start("experiments/intake.yaml");
 	expect(dry.text).toContain(
 		"work_on: intakx: its name isn't a served graph id: did you mean intake?",
 	);
@@ -526,7 +504,7 @@ test("T39: start run from a subfolder prints each path as it resolves from there
 		flags: Record<string, boolean> = {},
 	): Promise<VerbAnswer> =>
 		// as the CLI sends it (T47): the project's folder, and the one the command was typed in
-		startVerbOf({})({ ...context, callerFolder: below }, {
+		startVerb({ ...context, callerFolder: below }, {
 			verb: "start",
 			args: [resolve(below, typed)],
 			typed,
@@ -538,28 +516,22 @@ test("T39: start run from a subfolder prints each path as it resolves from there
 	expect(drafted.text.split("\n")[0]).toStartWith(
 		"drafted ../../experiments/intake.yaml, untracked",
 	);
-	expect(drafted.next).toEqual([
-		"gbench start ../../experiments/intake.yaml --dry-run",
-	]);
+	expect(drafted.next).toEqual(["gbench start ../../experiments/intake.yaml"]);
 	expect(existsSync(join(folder, "experiments", "intake.yaml"))).toBe(true);
 	expect((await startBelow("intake")).text).toBe(
 		"../../experiments/intake.yaml is there already: not drafted again",
 	);
-	const fromRoot = await startBelow("experiments/intake.yaml", {
-		"dry-run": true,
-	});
+	const fromRoot = await startBelow("experiments/intake.yaml");
 	expect(fromRoot.text.split("\n")[0]).toBe(
 		"experiments/intake.yaml is not there from your folder: took ../../experiments/intake.yaml, from the project root",
 	);
-	expect(fromRoot.next).toContain(
-		"gbench start ../../experiments/intake.yaml --dry-run",
-	);
+	expect(fromRoot.next).toContain("gbench start ../../experiments/intake.yaml");
 	expect((await startBelow("experiments/intak.yaml")).text).toBe(
 		"no file experiments/intak.yaml: did you mean ../../experiments/intake.yaml?",
 	);
 });
 
-test("T70: --dry-run runs a whole graph's reader on every recorded case, its store with the run's own calls; one that gives nothing is told by count", async () => {
+test("T70: start runs a whole graph's reader on every recorded case, its store with the run's own calls; one that gives nothing is told by count", async () => {
 	const wrote = (entry: string) =>
 		line({
 			type: "store",
@@ -586,7 +558,7 @@ test("T70: --dry-run runs a whole graph's reader on every recorded case, its sto
 		join(readers, "probe.mjs"),
 		`import { appendFileSync } from "node:fs"; export default ({ store }) => { appendFileSync(${JSON.stringify(given)}, JSON.stringify(store.changes) + "\\n"); return null; };`,
 	);
-	const dry = await start("experiments/intake.yaml", { "dry-run": true });
+	const dry = await start("experiments/intake.yaml");
 	expect(dry.exit).toBe(EXIT.done);
 	expect(dry.text).toContain(
 		"reader probe gives nothing on 6 of 6 as recorded: r1, r2, r3, r4, r5, r6 (reader probe answered null, expected a text or { leftOut }); final state checked on replays only",
@@ -619,7 +591,7 @@ test("T131: a case-tags script changed is re-tagged by the next dry run, said: r
 	await start("intake");
 	const path = join(folder, "experiments", "intake.yaml");
 	writeFileSync(path, filled(readFileSync(path, "utf8")));
-	const dry = () => start("experiments/intake.yaml", { "dry-run": true });
+	const dry = () => start("experiments/intake.yaml");
 	expect((await dry()).text).not.toContain("re-tagged");
 	// the same size, another content: the script's bytes decide, never its time
 	tagsWith('() => ["lang:fr"]');
@@ -648,23 +620,19 @@ test("T131: with no balance tag, the first of the order are across conversations
 	await start("intake");
 	const path = join(folder, "experiments", "intake.yaml");
 	const text = filled(readFileSync(path, "utf8"));
-	const dryWith = async (cases: string) => {
+	const startedWith = async (cases: string) => {
 		writeFileSync(path, text.replace(/cases: \{[^}]*\}/, cases));
-		return (await start("experiments/intake.yaml", { "dry-run": true })).text;
+		return (await start("experiments/intake.yaml")).text;
 	};
-	const across = await dryWith("cases: { from: intake, at most: 3 }");
+	const across = await startedWith("cases: { from: intake, at most: 3 }");
 	// T131 reopened: the key the cases were grouped by is named
 	expect(across).toContain(
 		"intake · 6 recorded cases from 3 conversations, by the application thread\n  r6, r5, r3, r4, r2, r1: each try",
 	);
 	expect(across).toContain("at most: 3 changes nothing any more");
-	// a balance key no case carries: taken across conversations, said, never refused
-	expect(await dryWith("cases: { from: intake, balance: domain }")).toContain(
-		"balance domain: no case carries a domain tag, taken across conversations",
-	);
 });
 
-test("T131 reopened: a re-tag the bench's own read made before the dry run is still said by it, once", async () => {
+test("T131 reopened: a re-tag the bench's own read made before the start is still said by it, once", async () => {
 	const { folder, records, start } = projectWith([
 		invoked("e1", "u1"),
 		invoked("e2", "u2"),
@@ -688,14 +656,14 @@ test("T131 reopened: a re-tag the bench's own read made before the dry run is st
 		["lang:fr"],
 		["lang:fr"],
 	]);
-	const dry = () => start("experiments/intake.yaml", { "dry-run": true });
+	const dry = () => start("experiments/intake.yaml");
 	expect((await dry()).text).toContain(
 		"\n  re-tagged 2 cases (case-tags changed)",
 	);
 	expect((await dry()).text).not.toContain("re-tagged");
 }, 30_000);
 
-test("V5-7: a tags script changed with its balance key is said re-tagged by the next dry run, once", async () => {
+test("V5-7: a tags script changed is said re-tagged by the next start, once", async () => {
 	const { folder, records, start } = projectWith([
 		invoked("e1", "u1"),
 		invoked("e2", "u2"),
@@ -715,7 +683,7 @@ test("V5-7: a tags script changed with its balance key is said re-tagged by the 
 	await start("intake");
 	const path = join(folder, "experiments", "intake.yaml");
 	const text = filled(readFileSync(path, "utf8"));
-	const dryBalancedBy = async (key: string) => {
+	const startedBalancedBy = async (key: string) => {
 		writeFileSync(
 			path,
 			text.replace(
@@ -723,19 +691,19 @@ test("V5-7: a tags script changed with its balance key is said re-tagged by the 
 				`cases: { from: intake, balance: ${key}, at most: 24 }`,
 			),
 		);
-		return (await start("experiments/intake.yaml", { "dry-run": true })).text;
+		return (await start("experiments/intake.yaml")).text;
 	};
-	expect(await dryBalancedBy("user")).not.toContain("re-tagged");
+	expect(await startedBalancedBy("user")).not.toContain("re-tagged");
 	tagsUnder("who");
-	const retagged = await dryBalancedBy("who");
+	const retagged = await startedBalancedBy("who");
 	// V5-7 minor: said beside the cases it changed, never after the questions where a cut answer loses it
 	expect(retagged).toMatch(
 		/re-tagged 3 cases \(case-tags changed\)\n[\s\S]*\n {2}better:/,
 	);
-	expect(await dryBalancedBy("who")).not.toContain("re-tagged");
+	expect(await startedBalancedBy("who")).not.toContain("re-tagged");
 });
 
-test("V5-7 minor: a dry run refused after a tags script changed keeps the re-tag for the next answer that says it", async () => {
+test("V5-7 minor: a start refused after a tags script changed keeps the re-tag for the next answer that says it", async () => {
 	const { folder, records, start } = projectWith([
 		invoked("e1", "u1"),
 		invoked("e2", "u2"),
@@ -749,7 +717,7 @@ test("V5-7 minor: a dry run refused after a tags script changed keeps the re-tag
 	);
 	Recording.tagEntries(records, new Set());
 	await start("intake");
-	const dry = () => start("experiments/intake.yaml", { "dry-run": true });
+	const dry = () => start("experiments/intake.yaml");
 	tagsWith('() => ["lang:fr"]');
 	// the draft's placeholders refuse it
 	const refused = await dry();

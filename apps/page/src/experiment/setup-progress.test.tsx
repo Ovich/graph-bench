@@ -1,5 +1,5 @@
 // Setup shown on the page (prototype setup-progress): the recorded cases by graph filling from the first recorded run, then an
-// experiment `start --dry-run` drafted, its next step on its line and all of them on its own page, until it starts.
+// experiment `start` drafted, its next step on its line and all of them on its own page, until it starts.
 import { expect, test } from "bun:test";
 import type {
 	ExperimentSetup,
@@ -105,11 +105,13 @@ test("drafted: a line of its own, its goal or its file, the next step, its size"
 	);
 });
 
-test("checked and budget given: the next step on the line, the cases recorded", () => {
-	expect(textOf(shown({ setups: [setupAt(3)] }))).toContain(
-		"next: the person's yes to a budget 14 cases · 2 questions 2 min",
+test("questions written, then a budget given: the next step on the line", () => {
+	expect(textOf(shown({ setups: [setupAt(2)] }))).toContain(
+		"next: the person's yes to a budget 2 questions 17 min",
 	);
-	expect(textOf(shown({ setups: [setupAt(4)] }))).toContain("ready 14 cases");
+	expect(textOf(shown({ setups: [setupAt(3)] }))).toContain(
+		"ready 2 questions",
+	);
 });
 
 const opened = (setup: ExperimentSetup) =>
@@ -122,13 +124,13 @@ const opened = (setup: ExperimentSetup) =>
 test("a draft opened: the way back, its goal, then its steps, the line that starts it once ready", () => {
 	const goal =
 		"intake should place every result the CV states, nothing invented";
-	expect(opened(setupAt(4))).toStartWith(
+	expect(opened(setupAt(3))).toStartWith(
 		`Experiments › ${goal} ${goal} intake draft ✓ drafted`,
 	);
-	expect(opened(setupAt(4))).toContain(
+	expect(opened(setupAt(3))).toContain(
 		"then your agent starts it: gbench start experiments/intake.yaml",
 	);
-	expect(opened(setupAt(3))).not.toContain("gbench start");
+	expect(opened(setupAt(2))).not.toContain("gbench start");
 	expect(opened(setupAt(1, { goal: undefined }))).toStartWith(
 		"Experiments › experiments/intake.yaml experiments/intake.yaml · goal not written",
 	);
@@ -141,25 +143,21 @@ test("opened once drafted: each step in the CLI's words", () => {
 	expect(text).toBe(
 		"✓ drafted experiments/intake.yaml , drafted from 14 recorded cases of intake · may pay for claude-haiku-5-5 · 17 min " +
 			"● questions 0 of 2 written: better and must not worsen still hold their placeholders " +
-			"○ checked your agent checks it once the questions are written " +
-			"○ budget once checked, what it costs: your yes to a budget, given through your agent " +
+			"○ budget your yes to a budget, given through your agent " +
 			"then your agent starts it",
 	);
 });
 
-test("opened once checked: how many cases are recorded, and of how many conversations", () => {
-	const html = renderToStaticMarkup(
-		<SetupSteps setup={setupAt(3)} now={NOW} />,
+test("opened once its questions are written: how many, then the person's yes to a budget", () => {
+	const text = textOf(
+		renderToStaticMarkup(<SetupSteps setup={setupAt(2)} now={NOW} />),
 	);
-	const text = textOf(html);
+	expect(text).toContain("✓ questions 2 of 2 written");
 	expect(text).toContain(
-		'✓ checked 14 recorded cases of 9 conversations · 1 read outside the seed, in ["preferences"]',
-	);
-	expect(text).toContain(
-		"● budget needs about $0.40: your yes to a budget, given through your agent",
+		"● budget your yes to a budget, given through your agent",
 	);
 	expect(
-		textOf(renderToStaticMarkup(<SetupSteps setup={setupAt(4)} now={NOW} />)),
+		textOf(renderToStaticMarkup(<SetupSteps setup={setupAt(3)} now={NOW} />)),
 	).toContain("✓ budget $5.00 for this project");
 });
 
@@ -170,9 +168,9 @@ test("started: an experiment's own line, opened on a press, the setup gone", () 
 });
 
 test("V5-m4: a draft from an ended experiment's file says it is a new experiment from it, with its start line", () => {
-	expect(opened(setupAt(4, { after: 3 }))).toContain(
+	expect(opened(setupAt(3, { after: 3 }))).toContain(
 		"a new experiment from experiments/intake.yaml (exp:3 ended)",
 	);
 	// one never started from another's file says nothing of it
-	expect(opened(setupAt(4))).not.toContain("a new experiment from");
+	expect(opened(setupAt(3))).not.toContain("a new experiment from");
 });

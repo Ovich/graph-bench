@@ -16,7 +16,7 @@ test("V5-2: exp:<n>/<version> it never tried is refused with its versions, exit 
 	);
 	const other = join(shop.folder, "other.yaml");
 	writeFileSync(other, FILE);
-	await shop.judged(shop.start({}, other));
+	await shop.start({}, other);
 	const show = (address: string) =>
 		showAnyVerb(shop.context, {
 			verb: "show",

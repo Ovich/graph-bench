@@ -16,9 +16,11 @@ import { judgesFor } from "./comparison-draw";
 import {
 	askedOf,
 	comparisonFor,
+	type JudgedExperiment,
 	namesOn,
 	newestOf,
 	reaskOf,
+	type Sides,
 	scriptsOf,
 	standingOf,
 } from "./comparison-for";
@@ -60,7 +62,7 @@ export {
 } from "./calibration";
 export { caseSummariesOf } from "./case-summaries";
 export { shareOf } from "./checks";
-export type { CaseSet, JudgedExperiment } from "./comparison-for";
+export type { JudgedExperiment, Sides } from "./comparison-for";
 export { isComparisonAddress, showComparisonAnswer } from "./comparison-show";
 export { type Confirmation, confirmationOf } from "./confirmation";
 export type { HandedOut } from "./judging";
@@ -84,10 +86,9 @@ export const Compare = {
 	/** Two versions compared on the samples there are now: the comparison that stands, or one drawn. */
 	drawn: (
 		context: { records: Records },
-		experiment: Parameters<typeof askedOf>[1],
-		of: Parameters<typeof askedOf>[2],
-	): ComparisonRecord =>
-		comparisonFor(context, askedOf(context, experiment, of)),
+		experiment: JudgedExperiment,
+		of: Sides,
+	): ComparisonRecord => comparisonFor(context, askedOf(experiment, of)),
 	/**
 	 * T49, T55: the judges' answers of the comparison of the two that drawing it now does not count, asked again: all of one
 	 * drawn before whole reads, else those on a question asked or read otherwise now (another reader, the default reading).
@@ -96,15 +97,15 @@ export const Compare = {
 	 */
 	notCountedNow: (
 		context: { records: Records },
-		experiment: Parameters<typeof askedOf>[1],
-		of: Parameters<typeof askedOf>[2],
+		experiment: JudgedExperiment,
+		of: Sides,
 	): {
 		was: RubricCriterion;
 		now: RubricCriterion;
 		asked: number;
 		of: number;
 	}[] => {
-		const asked = askedOf(context, experiment, of);
+		const asked = askedOf(experiment, of);
 		const newest = newestOf(context.records, asked);
 		if (!newest) return [];
 		const { criteria, wholeReads } = newest.setup;
@@ -126,22 +127,22 @@ export const Compare = {
 	/** The comparison of the two that stands, on the samples there are: no judge is asked of it again. */
 	standing: (
 		context: { records: Records },
-		experiment: Parameters<typeof askedOf>[1],
-		of: Parameters<typeof askedOf>[2],
+		experiment: JudgedExperiment,
+		of: Sides,
 	): ComparisonRecord | undefined =>
-		standingOf(context, askedOf(context, experiment, of)),
+		standingOf(context, askedOf(experiment, of)),
 	/** The cases two versions are compared on. */
 	casesOf: namesOn,
 	/** The bar a comparison drawn now on these cases would have, and how many conversations there are for it. */
 	evidenceFor: (
 		{ records }: { records: Records },
-		experiment: Parameters<typeof askedOf>[1],
-		of: Parameters<typeof askedOf>[2],
+		experiment: JudgedExperiment,
+		of: Sides,
 	) => {
 		const names = namesOn(experiment, of);
 		const bar = verdictBarOf(
 			records,
-			{ ...askedOf({ records }, experiment, of), cases: names },
+			{ ...askedOf(experiment, of), cases: names },
 			0,
 		);
 		const { threads } = Cases.countedOf(Cases.named(records, names));

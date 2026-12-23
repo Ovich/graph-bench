@@ -12,10 +12,6 @@ export interface CaseInterval {
 /** The usual confidence of a verdict's interval. */
 export const CONFIDENCE = 0.95;
 
-/** The confidence tuning cases are read at: the usual; with no test cases to confirm on, its doubt shared over the versions tried. */
-export const tuningConfidence = (isChecked: boolean, tried: number): number =>
-	isChecked ? CONFIDENCE : 1 - (1 - CONFIDENCE) / Math.max(1, tried);
-
 /**
  * The fewest cases a verdict is read on at a confidence, those of one thread or one input counting as one: so many that winning
  * them all by luck, 1 in 2^n, is as rare as the interval promises on one side. 6 at 95 %, 7 at 97.5 %, 8 at 98.75 %.
@@ -388,20 +384,18 @@ export interface ComparisonState {
 	/** The number of the rubric that judged it, and of the one in force: never read again under another. */
 	rubric: number;
 	rubricNow: number;
-	/** The confidence its intervals are at: 0.95, or stricter on a later look, or with several versions and no test cases. */
+	/** The confidence its intervals are at: 0.95, or stricter on a later look or judging. */
 	confidence: number;
-	/** Which judging of the same samples by the same rubric, or try at confirming on fresh ones, from the second on: each is read stricter. */
+	/** Which judging of the same samples by the same rubric, from the second on: each is read stricter. */
 	judging?: number;
 	/** The versions tried when it was drawn, the original aside, and those tried since: an earlier verdict is never read again. */
 	tried: number;
-	/** How often one of them, no better, reads better on a criterion by chance: `1 in 13`; on the tuning cases only. */
+	/** How often one of them, no better, reads better on a criterion by chance: `1 in 13`; none where it confirms. */
 	byChance?: string;
 	triedSince?: number;
-	/** On the test cases: which look at them this was, and the other experiments that had looked. */
+	/** Where it confirms: which look at its cases this was, and the other experiments that had looked. */
 	look?: number;
 	lookedIn?: number[];
-	/** A confirmation on samples of the tuning cases no comparison had read, the experiment having no test cases. */
-	isFresh?: true;
 	/** Against the original: the same version against the one it was made from, once compared. */
 	beside?: { version: string; n: number; verdicts: CriterionVerdict[] };
 	/** Cases the verdicts lack: by version, not replayed whole; by criterion, neither side usable, `why`. */

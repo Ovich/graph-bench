@@ -1,11 +1,7 @@
 // How sure a comparison must be before it says better or worse, fixed at its draw (an earlier verdict is never read again):
-// 95 %; stricter where a "better" would come by chance more often: at each later look at the test cases, at each judging
-// again of the same samples, and over the versions tried when no conversation is held back to confirm on. The fewest cases follow.
-import {
-	CONFIDENCE,
-	leastCasesAt,
-	tuningConfidence,
-} from "@graph-bench/contracts";
+// 95 %; stricter where a "better" would come by chance more often: at each later look at the cases that confirm a version,
+// and at each judging again of the same samples. The fewest cases follow.
+import { CONFIDENCE, leastCasesAt } from "@graph-bench/contracts";
 import { Cases } from "../cases";
 import type {
 	ComparisonRecord,
@@ -17,7 +13,10 @@ import type { Asked } from "./comparison-for";
 import { drawnPairs } from "./drawn-pairs";
 import { isByJudge } from "./judge-files";
 
-type BarAsked = Pick<Asked, "experiment" | "set" | "a" | "b" | "samples"> & {
+type BarAsked = Pick<
+	Asked,
+	"experiment" | "isConfirming" | "a" | "b" | "samples"
+> & {
 	/** The cases read, by name. */
 	cases: readonly string[];
 };
@@ -29,7 +28,7 @@ type Bar = Pick<
 
 type ReadForBar = Pick<Records, "comparisons" | "cases">;
 
-/** The looks any experiment took at one of these recorded inputs held back as test cases. */
+/** The looks any experiment took at one of these recorded inputs to confirm a version. */
 export function looksBefore(
 	records: ReadForBar,
 	{ cases }: Pick<BarAsked, "cases">,
@@ -40,7 +39,7 @@ export function looksBefore(
 	};
 	const inputs = new Set(cases.map(inputOf));
 	return records.comparisons
-		.onTest()
+		.confirming()
 		.filter(({ setup }) =>
 			[...new Set(setup.pairs.map((pair) => pair.case))].some((name) =>
 				inputs.has(inputOf(name)),
@@ -49,26 +48,24 @@ export function looksBefore(
 }
 
 /**
- * The comparisons of the same versions that gave these cases a chance already: on fresh samples, each try at confirming
- * the version; else those whose judges read one of these samples, by a criterion of this one, under this rubric; one that
- * a later one holds whole, cases or replays added, was judged no second time.
+ * The comparisons of the same versions that gave these cases a chance already: those whose judges read one of these
+ * samples, by a criterion of this one, under this rubric; one that a later one holds whole, cases or replays added, was
+ * judged no second time.
  */
 function judgingsBefore(
 	records: ReadForBar,
-	{ experiment, set, a, b, samples }: BarAsked,
+	{ experiment, a, b, samples }: BarAsked,
 ) {
 	if (a === b) return [];
 	const read = new Set(samples.b.map(({ id }) => id));
 	const byJudges = experiment.criteria
 		.filter((each) => each.grader !== "programmatic")
 		.map((each) => each.name);
-	const of = records.comparisons
-		.of(experiment.n)
-		.filter(({ setup }) => setup.a === a && setup.b === b);
-	if (set === "fresh") return of.filter(({ setup }) => setup.set === "fresh");
-	const drawn = of.filter(
+	const drawn = records.comparisons.of(experiment.n).filter(
 		({ n, setup }) =>
-			!setup.set &&
+			setup.a === a &&
+			setup.b === b &&
+			!setup.isConfirming &&
 			// T49: one judged before whole reads, asked again, gave them no chance that counts
 			setup.wholeReads === true &&
 			setup.rubric === experiment.rubric &&
@@ -108,7 +105,7 @@ export const notOutgrown = (
 					later.n > n &&
 					later.setup.a === setup.a &&
 					later.setup.b === setup.b &&
-					later.setup.set === setup.set &&
+					later.setup.isConfirming === setup.isConfirming &&
 					later.setup.rubric === setup.rubric &&
 					isGrownTo(later.setup.pairs, setup.pairs),
 			),
@@ -120,12 +117,11 @@ export function verdictBarOf(
 	asked: BarAsked,
 	n: number,
 ): Bar {
-	const { experiment, set } = asked;
+	const { experiment, isConfirming } = asked;
 	const tried = experiment.versions.filter((each) => !each.original).length;
-	const isTest = set === "test";
 	const drawnNow = drawnPairs(asked.samples.a, asked.samples.b, false);
 	const earlier = (
-		isTest
+		isConfirming
 			? looksBefore(records, asked).filter(
 					({ setup }) =>
 						setup.rubric !== experiment.rubric ||
@@ -133,14 +129,7 @@ export function verdictBarOf(
 				)
 			: judgingsBefore(records, asked)
 	).filter((each) => each.n !== n);
-	const first = isTest
-		? CONFIDENCE
-		: // questions changed are another try at reading better by chance
-			tuningConfidence(
-				experiment.isConfirmable ?? experiment.cases.test !== undefined,
-				tried + experiment.rubric - 1,
-			);
-	const confidence = 1 - (1 - first) / 2 ** earlier.length;
+	const confidence = 1 - (1 - CONFIDENCE) / 2 ** earlier.length;
 	const lookedIn = [
 		...new Set(earlier.map(({ setup }) => setup.experiment)),
 	].filter((each) => each !== experiment.n);
@@ -149,9 +138,9 @@ export function verdictBarOf(
 		least: leastCasesAt(confidence),
 		tried,
 		rubric: experiment.rubric,
-		...(isTest ? { look: earlier.length + 1 } : {}),
-		...(isTest && lookedIn.length ? { lookedIn } : {}),
-		...(!isTest && earlier.length ? { judging: earlier.length + 1 } : {}),
+		...(isConfirming ? { look: earlier.length + 1 } : {}),
+		...(isConfirming && lookedIn.length ? { lookedIn } : {}),
+		...(!isConfirming && earlier.length ? { judging: earlier.length + 1 } : {}),
 	};
 }
 

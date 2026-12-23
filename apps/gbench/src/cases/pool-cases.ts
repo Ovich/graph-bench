@@ -28,7 +28,7 @@ import {
 	seedMissLines,
 } from "./seed-placeholders";
 
-/** T113: what a replay sends without, said by the dry run and by show: the configurable's keys left out at capture,
+/** T113: what a replay sends without, said by start and by show: the configurable's keys left out at capture,
  * named, never their values. */
 export const secretShapedLine = (paths: readonly string[]): string =>
 	`configurable: ${paths.length} key${paths.length === 1 ? "" : "s"} left out at capture (secret-shaped): ${paths.map((path) => path.replace(/^configurable\./, "")).join(", ")}; a replay sends it without them`;
@@ -41,8 +41,6 @@ export interface PooledCases extends RecordedCases {
 	listed: ListedCase[];
 	/** What a replay of the cases looked into does not reproduce, a line each: told, never refused. */
 	told: string[];
-	/** What is said of the cases there are, a line each. */
-	lacking: string[];
 	/** The hosts and nodes those cases reached outside the process, `node → host`. */
 	outside: string[];
 }
@@ -102,7 +100,6 @@ export function pooledCases(
 			startedAt: entry.startedAt,
 			sameAs: sameOf(entry),
 		})),
-		pick.balance,
 	);
 	const looked = new Set(
 		asked.only ?? listed.slice(0, LOOKED_INTO).map(({ name }) => name),
@@ -118,15 +115,6 @@ export function pooledCases(
 		runs: [],
 		missing,
 		told: [],
-		lacking: [
-			...(pick.balance &&
-			tagged.length &&
-			!tagged.some((entry) => tagValueOf(entry.tags, pick.balance ?? ""))
-				? [
-						`balance ${pick.balance}: no case carries a ${pick.balance} tag, taken across conversations`,
-					]
-				: []),
-		],
 		outside: [],
 	};
 	toldOf(records, found, picked, runOf);
@@ -150,7 +138,6 @@ export function orderNow(
 	graph: string,
 	used: readonly string[],
 	listed: readonly ListedCase[],
-	balance?: string,
 ): string[] {
 	const names = new Set(listed.map(({ name }) => name));
 	const bySame = new Map(
@@ -167,10 +154,7 @@ export function orderNow(
 		const now = entry && bySame.get(sameOf(records.entries.hashesOf(entry)));
 		if (now) standing.add(now.name);
 	}
-	return [
-		...used,
-		...inFairOrder(listed, balance, standing).map(({ name }) => name),
-	];
+	return [...used, ...inFairOrder(listed, standing).map(({ name }) => name)];
 }
 
 /** Whether an entry is one an address of `from` names. */

@@ -50,7 +50,7 @@ test("the goal, each version with one word a question, what was sent and what is
 	expect(untimed).toEqual([
 		// V8-9, D5-1: no line at work, nothing left stopped: idle, never running
 		"exp:1 idle: Customers learn when their order arrives",
-		"  works on shop/write, 6 cases of 12 recorded",
+		"  works on shop/write, 6 cases",
 		"  asks says when, kind, length",
 		"  v1 · it says: Monday it comes, thank you · better says when · no loss seen kind, length",
 		"  v2 · it says: it comes · worse says when, kind · no loss seen length",
@@ -205,9 +205,7 @@ test("a version of an experiment that ended is still shown, by its own questions
 	const unheld = show(shop, "v3");
 	expect(unheld.exit).toBe(0);
 	expect(unheld.text).toEndWith("\n  no replay kept");
-	expect(unheld.next).toEqual([
-		`gbench try v3 --only ${shop.records.experiments.get(1)?.setup.cases.tuning[0]}`,
-	]);
+	expect(unheld.next).toEqual(["gbench try v3 --only r1"]);
 });
 
 test("V5-m1: show exp:<n> says its judge files waiting and gbench judge, in the brief's words (one source)", async () => {

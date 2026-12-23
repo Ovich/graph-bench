@@ -119,8 +119,8 @@ const listColumns = (now: number): ListColumn[] => [
 		cell: ({ cases, questions }) => (
 			<span className="pl-quiet">{sizeWords(cases, questions.length)}</span>
 		),
-		draftCell: ({ checked, questions }) => (
-			<span className="pl-quiet">{sizeWords(checked?.of, questions.of)}</span>
+		draftCell: ({ questions }) => (
+			<span className="pl-quiet">{sizeWords(undefined, questions.of)}</span>
 		),
 	},
 	{
@@ -150,7 +150,7 @@ const keyOf = (line: Line) =>
 
 export function ProjectList(props: {
 	experiments: readonly OverviewExperiment[];
-	/** Drafted or checked by `start --dry-run`, not started. */
+	/** Drafted, not started. */
 	setups?: readonly ExperimentSetup[];
 	onExperiment: (experiment: OverviewExperiment) => void;
 	onDraft: (setup: ExperimentSetup) => void;

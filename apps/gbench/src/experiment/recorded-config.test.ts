@@ -51,10 +51,12 @@ test("recorded by thread, replayed on a real server: each replay is sent the con
 	shop.write(THREADS);
 	// the bench's own way to the server, not the shop's stand-in; its answers are all the same, so nobody judges
 	delete shop.ways.sender;
-	expect((await shop.startBefore()).exit).toBe(0);
+	expect((await shop.start()).exit).toBe(0);
+	const tried = await shop.tryIt(shop.worktree("a", "Monday"));
+	expect(tried.exit).toBe(0);
 	expect(shop.records.cases.get("r1")?.configurable).toEqual(CONFIG);
 	const held = shop.records.experiments.held(1);
-	expect(held).toHaveLength(18);
+	expect(held).toHaveLength(36);
 	for (const { sampleId } of held)
 		expect(shop.records.samples.get(sampleId)?.nodes).toMatchObject([
 			{ node: "write", output: { reply: "it comes Monday, says The shop" } },
@@ -67,7 +69,7 @@ test("recorded without what its graph needs: refused by its path, and nothing sa
 	recordConversations(shop.records, 6, { config: null });
 	writeFileSync(join(shop.folder, "held.json"), '{ "r1": ["Monday"] }');
 	shop.write(THREADS.concat("  references: held.json\n  disputed: [r1]\n"));
-	const { exit, text } = await shop.start({ "dry-run": true });
+	const { exit, text } = await shop.start();
 	expect(exit).toBe(2);
 	expect(text.split("\n").slice(1)).toEqual([
 		expect.stringContaining(
@@ -76,7 +78,7 @@ test("recorded without what its graph needs: refused by its path, and nothing sa
 	]);
 	// a graph that asks for none: a run truly recorded without is a case like any
 	writeFileSync(join(shop.folder, "gbench.json"), "{}");
-	expect((await shop.start({ "dry-run": true })).exit).toBe(0);
+	expect((await shop.start()).exit).toBe(0);
 });
 
 test("a run as a list reads it says its config was not read", () => {

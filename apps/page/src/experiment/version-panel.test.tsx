@@ -258,7 +258,7 @@ test("the panel over them: what it asks, its key figures, its cases and question
 	expect(html).not.toContain("Which reads warmer?<");
 });
 
-test("how many are held back stands behind the cases' count, and how it ended in a word once it has", () => {
+test("how many cases it runs on, and how it ended in a word once it has", () => {
 	const headOf = (more: Partial<OverviewExperiment>) =>
 		renderToStaticMarkup(
 			<VersionsPanel
@@ -268,20 +268,13 @@ test("how many are held back stands behind the cases' count, and how it ended in
 				onAddress={() => {}}
 			/>,
 		);
-	// T123, one unit (round 2 batch): worked on and held back both in conversations, as every verb counts them
-	const held = { cases: 23, workedOn: 7, heldBack: 6, heldBackCases: 11 };
-	expect(headOf(held)).toContain(
-		'title="7 conversations to work on, 6 held back for the finish"',
-	);
-	expect(textOf(headOf(held))).toContain("7 conversations (+6 held back)");
-	expect(headOf({})).not.toContain("to work on");
-	expect(textOf(headOf({ cases: 8, recorded: 30 }))).toContain("8 of 30 cases");
+	expect(textOf(headOf({ cases: 8 }))).toContain("8 cases");
 	expect(textOf(headOf({ phase: "ended", ended: "finished" }))).toContain(
 		"Is the reply warmer? finished",
 	);
 });
 
-test("what a version is read against: the original first, held back its own, an older one only when it is the one shown", () => {
+test("what a version is read against: the original first, its confirmation its own, an older one only when it is the one shown", () => {
 	const sides = (version: string, shown: number) =>
 		sidesOf(experiment, version, shown).map(({ n }) => n);
 	expect(sides("v3", 3)).toEqual([3, 5, 4]);

@@ -78,7 +78,8 @@ test("T149: each stage done carries its start and how long it took, in show and 
 
 test("D2-6: replays reused from an earlier experiment: their stage says how many, no time of this one's", async () => {
 	const shop = shopWith();
-	await shop.startBefore();
+	await shop.start();
+	await shop.judged(shop.tryIt(shop.worktree("a", SOONER)));
 	const experiment = shop.records.experiments.list()[0] as ExperimentRecord;
 	const held = heldReplays(shop.records, experiment).filter(
 		(each) => each.version === "original",
@@ -110,7 +111,7 @@ test("D2-6: replays reused from an earlier experiment: their stage says how many
 
 test("T149, T150: the stage under way: its count, time so far, start and time left with how it was told, alike in show, the bare status, the try line and the API; a new process says the same", async () => {
 	const shop = shopWith();
-	await shop.startBefore();
+	await shop.start();
 	const seen: {
 		times?: StageTimes;
 		show: string;
@@ -137,12 +138,12 @@ test("T149, T150: the stage under way: its count, time so far, start and time le
 		}
 	};
 	await shop.judged(shop.tryIt(shop.worktree("a", SOONER)));
-	// before 2 are in: estimating
-	expect(seen[0]?.times?.left).toEqual({
+	// v1's first, after the original's: before 2 are in, estimating
+	expect(seen[1]?.times?.left).toEqual({
 		words: "estimating…",
 		how: "told once 2 replays are in",
 	});
-	expect(seen[0]?.doing).toEndWith(", estimating…");
+	expect(seen[1]?.doing).toEndWith(", estimating…");
 	const later = seen.find(
 		({ times }) => times?.left && times.left.words !== "estimating…",
 	);

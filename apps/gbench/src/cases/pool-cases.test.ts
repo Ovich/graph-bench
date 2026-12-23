@@ -1,5 +1,5 @@
-// A whole graph's cases from its pool (store-capture §3a, §6; spec tests 12, 15, 16): chosen by from, tags, balance and at
-// most, what is missing said, the chosen pinned with their seed so a purged run
+// A whole graph's cases from its pool (store-capture §3a, §6; spec tests 12, 15, 16): chosen by from and tags, what is
+// missing said, the chosen pinned with their seed so a purged run
 // leaves them whole.
 import { expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
@@ -86,7 +86,7 @@ function poolWith(
 
 const asked = { isKept: false };
 
-test("15: tags filter; the balance takes its values in turn, every conversation before a second of any (PK-1); each recorded case is there, at most of an older file changing nothing", () => {
+test("15: tags filter; each recorded case is there, balance and at most of an older file changing nothing", () => {
 	const { records } = poolWith(
 		["e1", "e2", "e3", "e4", "e5"].map((entry, at) => invoked(entry, `u${at}`)),
 		{
@@ -193,7 +193,13 @@ test("T89: the same input and seed on two threads is one case, the newest; an ol
 	).cases;
 	const started = records.experiments.add(
 		"offer?",
-		setupOf([], { cases: { tuning: [pinned?.name as string] } }),
+		setupOf([], {
+			asked: {
+				v1: {
+					waves: [{ at: "", cases: [pinned?.name as string], replays: 3 }],
+				},
+			},
+		}),
 	);
 	readIn(made, [onThread("e2", "T2", NOW - 2000)], 6);
 	expect(records.poolOf("intake").map((entry) => entry.case)).toEqual(["r2"]);
@@ -208,13 +214,13 @@ test("T89: the same input and seed on two threads is one case, the newest; an ol
 	);
 	records.sayCasesFoldedOnce();
 	expect(Records.takeSaidOnce(records.project.recordsFolder)).toBeUndefined();
-	expect(records.experiments.get(started.n)?.setup.cases.tuning).toEqual([
-		pinned?.name as string,
-	]);
+	expect(
+		records.experiments.get(started.n)?.setup.asked?.v1?.waves[0]?.cases,
+	).toEqual([pinned?.name as string]);
 	expect(records.cases.get(pinned?.name as string)?.sourceRun).toBe("r1");
 });
 
-test("T94 #1: partial snapshots of one namespace union their items, never listed as covered; an old whole snapshot still is; an undeclared search told by the dry run", () => {
+test("T94 #1: partial snapshots of one namespace union their items, never listed as covered; an old whole snapshot still is; an undeclared search told by start", () => {
 	const item = (hash: string, namespace: string[], key: string) =>
 		line({ type: "item", hash, namespace, key, value: { key } });
 	const { records } = poolWith([
@@ -324,7 +330,7 @@ test("V8-5: a search under a prefix gbench.json declares now, recorded before it
 	);
 });
 
-test("T101: a declared prefix the store could not list is said by the dry run: only touched keys are seeded", () => {
+test("T101: a declared prefix the store could not list is said by start: only touched keys are seeded", () => {
 	const unlistable = `store.seed ["documents","{userId}"]: this store can't list, so only touched keys are seeded`;
 	const made = folderWith();
 	writeFileSync(
@@ -351,7 +357,7 @@ test("T101: a declared prefix the store could not list is said by the dry run: o
 	);
 });
 
-test("T113: the configurable keys left out at capture are named by the dry run and by show --store, never their values", async () => {
+test("T113: the configurable keys left out at capture are named by start and by show --store, never their values", async () => {
 	const [invoke, ...rest] = invoked("e1", "u1");
 	const leftOut = line({
 		...JSON.parse(invoke as string),
@@ -380,7 +386,7 @@ test("T113: the configurable keys left out at capture are named by the dry run a
 	expect(shown.text).toContain(said);
 });
 
-test("T124 (c1v1-7): a declared scope a run's seed holds nothing under is said by the dry run and the pool line: in how many runs", () => {
+test("T124 (c1v1-7): a declared scope a run's seed holds nothing under is said by start and the pool line: in how many runs", () => {
 	const declared = ["profile", "thread", "{configurable.thread_id}"];
 	const made = folderWith();
 	writeFileSync(
@@ -530,12 +536,12 @@ function appRecorded() {
 	return poolWith(lines, tags);
 }
 
-test("T131 reopened: 132 nested cases of 12 application threads are 12 conversations; the first 36 with balance domain spread over all 12 and the 4 domains, said by the application thread", () => {
+test("T131 reopened: 132 nested cases of 12 application threads are 12 conversations; the first 12 one of each", () => {
 	const { records } = appRecorded();
 	const found = pooledCases(
 		records,
 		"profile_reading",
-		{ from: "profile_reading", balance: "domain" },
+		{ from: "profile_reading" },
 		asked,
 	);
 	const threadOf = (name: string) =>
@@ -543,12 +549,8 @@ test("T131 reopened: 132 nested cases of 12 application threads are 12 conversat
 			records.runs.get({ graphId: "profile_reading", name })?.runId ?? "",
 		)?.thread;
 	expect(found.listed).toHaveLength(132);
-	const first = found.listed.slice(0, 36);
+	const first = found.listed.slice(0, 12);
 	expect(new Set(first.map(({ run }) => threadOf(run))).size).toBe(12);
-	const domains = Map.groupBy(first, ({ tags }) =>
-		tags.find((each) => each.startsWith("domain:")),
-	);
-	expect([...domains.values()].map((its) => its.length)).toEqual([9, 9, 9, 9]);
 }, 30_000);
 
 test("T137: a function dropped from the input is said first, a likely blocker: a replay can't call it", () => {

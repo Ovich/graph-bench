@@ -114,8 +114,6 @@ export interface ReplaysAsked {
 	replaysOf: (version: string, caseName: string) => number;
 	/** The later step they run on to. */
 	through?: string;
-	/** Made to confirm a version on cases worked on: those no comparison has read. */
-	isFresh?: boolean;
 	/** Told once every case has its first replay, before any other is sent. */
 	onFirstOfEach?: () => void;
 	mayPayFor: readonly string[];
@@ -135,12 +133,9 @@ export function replaysMissing(
 		versions,
 		replaysOf,
 		through,
-		isFresh = false,
 	}: Omit<ReplaysAsked, "mayPayFor" | "againLine" | "atOnce">,
 ): ToReplay[] {
 	const held = records.experiments.held(n);
-	const fresh = new Set(records.experiments.get(n)?.setup.fresh);
-	const read = isFresh ? records.comparisons.readSamples(n) : new Set();
 	const heldIds = new Set(held.map((each) => each.sampleId));
 	const headOf = new Map(
 		records.samples.headsNamed([...heldIds]).map((each) => [each.id, each]),
@@ -152,27 +147,21 @@ export function replaysMissing(
 				(each: HeldSample) =>
 					each.caseName === found.name && each.version === version,
 			);
-			const counted = its.filter(({ sampleId }) => {
-				const head = headOf.get(sampleId);
-				return (
-					fresh.has(sampleId) === isFresh &&
-					!read.has(sampleId) &&
-					head?.through === through
-				);
-			});
-			const reusable =
-				record && !isFresh
-					? records.samples
-							.headsOf(found.name, version)
-							.filter(
-								(each) =>
-									each.through === through &&
-									!each.id.startsWith(ownPrefix(n)) &&
-									!heldIds.has(each.id) &&
-									each.commit === record.commit,
-							)
-							.map((each) => each.id)
-					: [];
+			const counted = its.filter(
+				({ sampleId }) => headOf.get(sampleId)?.through === through,
+			);
+			const reusable = record
+				? records.samples
+						.headsOf(found.name, version)
+						.filter(
+							(each) =>
+								each.through === through &&
+								!each.id.startsWith(ownPrefix(n)) &&
+								!heldIds.has(each.id) &&
+								each.commit === record.commit,
+						)
+						.map((each) => each.id)
+				: [];
 			const last = Math.max(0, ...its.map((each) => each.k));
 			return Array.from(
 				{
@@ -385,7 +374,6 @@ export async function replayed(
 					k: each.k,
 					sampleId: id,
 				});
-				if (asked.isFresh) keptFresh(records, asked.n, id);
 				done.sent++;
 				done.cost += sample.cost;
 				done.unanswered += unansweredOf(sample);
@@ -431,16 +419,6 @@ export async function replayed(
 	}
 	if (stopped) throw stopped;
 	return done;
-}
-
-/** A replay made to confirm a version: no verdict of a `try` reads it. */
-function keptFresh(records: Records, n: number, id: string): void {
-	const setup = records.experiments.get(n)?.setup;
-	if (setup)
-		records.experiments.setup(n, {
-			...setup,
-			fresh: [...(setup.fresh ?? []), id],
-		});
 }
 
 /** A model named by its family is agreed under every date of it. */

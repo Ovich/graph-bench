@@ -1,5 +1,5 @@
 // T76: store.seed placeholders reach nested input and config, the hook's resolver and the bench's twin on the same cases;
-// one that resolves to nothing is told by the dry run and record's pool line, the default seed taken.
+// one that resolves to nothing is told by start and record's pool line, the default seed taken.
 import { expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -89,7 +89,7 @@ function poolWithSeedMisses(
 const MISSED =
 	'store.seed ["documents","{owner.person}"]: owner.person missing in 2 of 3 runs (default seed taken)';
 
-test("the dry run tells a placeholder that resolved to nothing, the default seed taken", () => {
+test("start tells a placeholder that resolved to nothing, the default seed taken", () => {
 	const { records } = poolWithSeedMisses();
 	const found = pooledCases(
 		records,
@@ -134,7 +134,7 @@ test("what the hook resolved is never counted missing, though the record dropped
 	);
 });
 
-test("T82: an offer's seed, taken under its thread, names it by its placeholder; told by the dry run, read as a replay's own thread", () => {
+test("T82: an offer's seed, taken under its thread, names it by its placeholder; told by start, read as a replay's own thread", () => {
 	const offer = ["profile", "thread", "T1"];
 	const { records } = poolWithSeedMisses(
 		["documents", "{owner.person}"],

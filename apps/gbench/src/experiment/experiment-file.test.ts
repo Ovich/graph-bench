@@ -128,7 +128,7 @@ agent:
 test("what is missing is said where it would stand; a name asked twice, a key given twice, a question for a final step not named", () => {
 	expect(faultsIn("person:\n  see: x\nagent:\n  read: y\n")).toEqual([
 		"1: work_on: missing: the graph to improve, <graph>, or one step of it, <graph>/<step>",
-		"1: cases: missing: { from: <graph>, tags: [<key>:<value>, …], balance: <key> }, only from needed",
+		"1: cases: missing: { from: <graph>, tags: [<key>:<value>, …] }, only from needed",
 		"3: better: missing: at least one question, here or under must not worsen",
 	]);
 	// nothing to win is the agent's to want: a cheaper model, and nothing lost
@@ -182,7 +182,7 @@ test("a comma or a colon in a question written bare: the fault says to quote it;
 	);
 });
 
-test("cases come from an address or a list of them, chosen by tags, balanced, at most so many; the old spellings say the new", () => {
+test("cases come from an address or a list of them, chosen by tags, balance and at most read to no effect; the old spellings say the new", () => {
 	const read = (line: string) =>
 		readExperimentFile(WHOLE.replace("{ from: recording:3 }", line));
 	expect(read("{ from: [recording:1, recording:2] }").file?.cases).toEqual({

@@ -8,6 +8,7 @@ import { isFirstAsked } from "./first-asked";
 import { calibratedOf } from "./labels";
 import { purgeExperiment } from "./purge-experiment";
 import { casesAsRecorded, pairsSince, replaysOf } from "./replay-pairs";
+import { casesDrawn } from "./waves";
 import { Work } from "./work";
 
 export { finishVerbOf } from "./finish-verb";
@@ -15,7 +16,7 @@ export { Halts } from "./halts";
 export { judgeVerbOf } from "./judge-verb";
 export { Overview } from "./overview";
 export { isExperimentAddress, showExperiment } from "./show-verb";
-export { startVerbOf } from "./start-verb";
+export { startVerb } from "./start-verb";
 export { tryVerbOf } from "./try-verb";
 export {
 	bareVersionMissOf,
@@ -27,7 +28,7 @@ export const Experiment = {
 	stateOf,
 	/** The prefix of every replay id under experiment `n`, `exp:<n>/`. */
 	ownPrefix,
-	/** An experiment as its labels are read: its questions and the cases nobody is asked. */
+	/** An experiment as its labels are read: its questions. */
 	calibrated: calibratedOf,
 	/** A question as it was first asked, under a name of its own beside the one in force. */
 	isFirstAsked,
@@ -37,6 +38,7 @@ export const Experiment = {
 	replaysOf,
 	/** Those asked since its newest comparison was drawn, a later wave under way. */
 	pairsSince,
+	casesDrawn,
 	casesAsRecorded: (records: Records, n: number): string[] => {
 		const record = records.experiments.get(n);
 		return record ? casesAsRecorded(record) : [];

@@ -10,7 +10,7 @@ export interface StepName {
 	step: string;
 }
 
-/** `cases: { from, tags?, balance? }`: which recorded cases are the experiment's, all of them (store-capture §3a; CLI decisions 8, 9). */
+/** `cases: { from, tags? }`: which recorded cases are the experiment's, all of them (store-capture §3a; CLI decisions 8, 9). */
 export interface CasesFromPool {
 	/** An address: a graph's pool (`intake`), a recording (`recording:3`), a thread (`thread:<id>`), or a list of runs (`intake/r4`); it absorbs
 	 * `{ recordings }` and `{ threads }`. */

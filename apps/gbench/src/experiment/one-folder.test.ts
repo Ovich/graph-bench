@@ -10,7 +10,7 @@ import type { VerbContext } from "../lib/verb-handler";
 import type { Records } from "../records";
 import { FILE, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
-import { startVerbOf } from "./start-verb";
+import { startVerb } from "./start-verb";
 import { nextVersionOn, workFolderOf } from "./work-folder";
 
 setDefaultTimeout(30_000);
@@ -74,7 +74,7 @@ test("its folder and its branch gone, an earlier version is replayed again and f
 
 test("building on an older version is a branch in the same folder; a folder already there is tried", async () => {
 	const shop = shopWith();
-	const started = await shop.judged(shop.start());
+	const started = await shop.start();
 	const [line = ""] = started.next;
 	// the line as it is given
 	git(shop.folder, ...line.split(" ").slice(1));
@@ -138,22 +138,17 @@ test("an experiment another checkout runs ends as it is at a start here, said wi
 		flags,
 		folder,
 	});
-	const start = startVerbOf(shop.ways);
 	const theirs = { ...shop.context, folder: there };
-	expect((await shop.judged(start(theirs, from(there)))).exit).toBe(0);
+	expect((await startVerb(theirs, from(there))).exit).toBe(0);
 	const said = `  exp:1 runs from another checkout, ${there}: "Customers learn when their order arrives"; it last did something at `;
-	const checked = await shop.start({ "dry-run": true });
-	expect(checked.text.replaceAll("\\", "/")).toContain(
-		said.replaceAll("\\", "/"),
-	);
-	expect(checked.text).not.toContain("refused");
-	const here = await shop.judged(shop.start());
+	const here = await shop.start();
+	expect(here.text.replaceAll("\\", "/")).toContain(said.replaceAll("\\", "/"));
 	expect(here.text).toContain("exp:2 started");
 	expect(here.text).toContain("It ends as it is when this one starts");
 	expect(shop.records.experiments.running()?.n).toBe(2);
 	// from there it goes on, nothing sent again
 	const sent = shop.sent.length;
-	expect((await shop.judged(start(theirs, from(there)))).exit).toBe(0);
+	expect((await startVerb(theirs, from(there))).exit).toBe(0);
 	expect(shop.records.experiments.running()?.n).toBe(1);
 	expect(shop.sent).toHaveLength(sent);
 	// a checkout that is gone holds nothing; exp:2 stopped by exp:1 started again there, its line in the activity (SH3-11)
@@ -166,7 +161,7 @@ test("an experiment another checkout runs ends as it is at a start here, said wi
 		text: "",
 	});
 	git(shop.folder, "worktree", "remove", "--force", there);
-	expect((await shop.judged(shop.start())).exit).toBe(0);
+	expect((await shop.start()).exit).toBe(0);
 });
 
 test("T72: a project in a subfolder of its repository works beside the repository, never inside the person's tree", () => {

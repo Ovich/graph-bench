@@ -162,7 +162,7 @@ test("a version is looked at once, for all its cases", async () => {
 
 test("D4-6: a version stopped mid-replays reads stopped while another line takes over and names no version yet, never under way with a time left", async () => {
 	const shop = shopWith();
-	await shop.startBefore();
+	await shop.start();
 	const given = shop.ways.sender;
 	let replays = 0;
 	shop.ways.sender = (records, reach) => {

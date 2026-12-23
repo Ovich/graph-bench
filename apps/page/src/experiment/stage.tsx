@@ -123,7 +123,7 @@ export function StageTrack({
 }
 
 const NAMES = (version: string) => [
-	"dry run",
+	"start",
 	"original replays",
 	`${version} replays`,
 	"judging",

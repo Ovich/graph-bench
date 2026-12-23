@@ -94,7 +94,7 @@ const boxDurationOf = (ms: number) =>
 /** When a stage to come starts: once the one before it is done. */
 const STARTS_WHEN = (version: string) => [
 	"",
-	"when the dry run is done",
+	"when it has started",
 	"when the original's replays are done",
 	`when ${version}'s replays are done`,
 	"when judging is done",

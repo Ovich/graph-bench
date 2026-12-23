@@ -94,9 +94,6 @@ export const experiment: OverviewExperiment = {
 	},
 	step: "agent/write",
 	cases: 6,
-	heldBack: 0,
-	heldBackCases: 0,
-	workedOn: 0,
 	spent: 0.42,
 	questions,
 	versions: [
@@ -110,7 +107,7 @@ export const experiment: OverviewExperiment = {
 	],
 	comparisons: [
 		compared(6, "original", "v2"),
-		compared(5, "original", "v3", { set: "test" }),
+		compared(5, "original", "v3", { isConfirming: true }),
 		compared(4, "v2", "v3"),
 		compared(3, "original", "v3"),
 		compared(2, "original", "v2"),
@@ -164,7 +161,7 @@ export const detail = {
 		workOn: "agent/write",
 		by: {},
 		disputed: [],
-		cases: { tuning: { count: 3, threads: 2, needed: 6 } },
+		cases: { count: 3, threads: 2 },
 		versions: [],
 		spent: 0.42,
 		samples: { own: 12, reused: 0 },
@@ -258,7 +255,7 @@ export const poolAt = (kept: 0 | 3 | 14): PoolGraph[] => {
 	];
 };
 
-/** intake's experiment as `start --dry-run` drafted it, then at each later step. */
+/** intake's experiment as `start intake` drafted it, then at each later step. */
 const drafted: ExperimentSetup = {
 	file: "experiments/intake.yaml",
 	graph: "intake",
@@ -281,15 +278,6 @@ export const setupAt = (
 	...drafted,
 	done,
 	...(done >= 2 && { questions: { ...drafted.questions, written: 2 } }),
-	...(done >= 3 && {
-		at: "2026-12-18T10:58:00.000Z",
-		checked: {
-			of: 14,
-			conversations: 9,
-			outside: ['["preferences"]'],
-		},
-		budget: { needed: 0.4 },
-	}),
-	...(done >= 4 && { budget: { needed: 0.4, given: 5 } }),
+	...(done >= 3 && { budget: { given: 5 } }),
 	...more,
 });

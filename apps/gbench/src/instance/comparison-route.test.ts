@@ -231,7 +231,7 @@ test("an ended experiment's code is read against its own original: its diff and 
 	git(shop.folder, "merge", "-q", "--ff-only", v1);
 	const other = join(shop.folder, "other.yaml");
 	writeFileSync(other, FILE);
-	await shop.judged(shop.start({}, other));
+	await shop.start({}, other);
 	expect(records.versions.get("original")?.commit).toBe(v1);
 	expect([await read(1, "v1"), await read(1, "v2")]).toEqual(before);
 

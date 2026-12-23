@@ -910,11 +910,6 @@ test("T74: consent refusals end on one ask: line, a corrected option too; anothe
 			"unknown option --alll: did you mean --all? it needs the person's yes, in their words",
 		instead: "gbench purge --all --ok '<their words>'",
 	});
-	const onFinish = parseCommand(["finish", "--dry-run"]);
-	expect("instead" in onFinish && lineKindOf(onFinish.instead)).toEqual({
-		kind: "fill",
-		line: "gbench start '<file>' --dry-run",
-	});
 });
 
 test("T74: an app's own --json after record's command is the app's, gbench's before it (V1-35)", () => {

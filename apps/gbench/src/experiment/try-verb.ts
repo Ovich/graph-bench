@@ -197,7 +197,7 @@ function referenceAsked(
 function undoneIfNoneHeld(
 	records: Records,
 	n: number,
-	{ cases, asked }: ExperimentSetup,
+	{ asked }: Pick<ExperimentSetup, "asked">,
 ): () => void {
 	const heldBefore = records.experiments.held(n).length;
 	return () => {
@@ -206,7 +206,6 @@ function undoneIfNoneHeld(
 		const { asked: _, ...rest } = now.setup;
 		records.experiments.setup(n, {
 			...rest,
-			cases,
 			...(asked ? { asked } : {}),
 		});
 	};

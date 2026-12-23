@@ -7,9 +7,7 @@ import { join, resolve } from "node:path";
 import { RETIRED_FLAGS } from "../../apps/gbench/src/lib/verb-table";
 
 const repoRoot = resolve(import.meta.dir, "../..");
-const retiredOfEveryVerb = RETIRED_FLAGS.filter(({ verb }) => !verb).map(
-	({ name }) => `--${name}`,
-);
+const retired = RETIRED_FLAGS.map(({ name }) => `--${name}`);
 
 function markdownUnder(folder: string): string[] {
 	return readdirSync(folder).flatMap((entry) => {
@@ -31,7 +29,7 @@ const helpAndDocs = [
 test("no retired flag in the help or the documents", () => {
 	const found = helpAndDocs.flatMap((path) => {
 		const text = readFileSync(path, "utf8");
-		return retiredOfEveryVerb
+		return retired
 			.filter((flag) => text.includes(flag))
 			.map((flag) => `${path}: ${flag}`);
 	});

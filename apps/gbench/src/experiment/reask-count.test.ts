@@ -1,4 +1,4 @@
-// m2 (round 2): one re-ask, one count: the dry run's judgments asked again, start's, and the progress the page shows.
+// m2 (round 2): one re-ask, one count: the judgments `try` says it asks again, and the progress the page shows.
 import { expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -6,7 +6,7 @@ import { Compare } from "../compare";
 import { Overview } from "./overview";
 import { FILE, shopWith } from "./shop.fixture";
 
-test("m2: after a reader changed, the dry run, start and the progress count the same judgments", async () => {
+test("m2: after a reader changed, start says so and judges nothing; try and the progress count the same judgments", async () => {
 	const shop = shopWith();
 	mkdirSync(join(shop.folder, "readers"), { recursive: true });
 	const reader = (body: string) =>
@@ -21,13 +21,14 @@ test("m2: after a reader changed, the dry run, start and the progress count the 
 		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
 	);
 	reader('"says: " + (output.reply ?? output)');
-	const dry = Number(
-		/reader changed: (\d+) of \d+ judgments asked again/.exec(
-			(await shop.start({ "dry-run": true })).text,
-		)?.[1],
+	const started = await shop.start();
+	expect(started.text).toContain(
+		"changed: says when, kind: asked of a version when it is tried again, on the replays kept",
 	);
+	expect(started.next).toEqual(["gbench try v1"]);
+	expect(Compare.filesToJudge(shop.records, 1)).toEqual([]);
 	shop.context.notes = [];
-	const line = shop.start();
+	const line = shop.tryIt("v1");
 	for (let i = 0; i < 300; i++) {
 		await Bun.sleep(20);
 		const running = shop.records.experiments.running();
@@ -41,10 +42,11 @@ test("m2: after a reader changed, the dry run, start and the progress count the 
 		)?.[1],
 	);
 	delete shop.context.notes;
-	expect({ dry, asked, progress }).toEqual({ dry, asked: dry, progress: dry });
+	expect(asked).toBeGreaterThan(0);
+	expect(progress).toBe(asked);
 }, 60_000);
 
-test("T143: a reader change that alters one version's outputs alone re-asks those: dry run, start and progress say one N of M", async () => {
+test("T143: a reader change that alters one version's outputs alone re-asks those: try and progress say one N of M", async () => {
 	const shop = shopWith();
 	mkdirSync(join(shop.folder, "readers"), { recursive: true });
 	const reader = (body: string) =>
@@ -64,9 +66,9 @@ test("T143: a reader change that alters one version's outputs alone re-asks thos
 	);
 	const said =
 		/reader changed: (\d+) of (\d+) judgments asked again on the replays already kept \(the rest unchanged\); no new replays/;
-	const dry = said.exec((await shop.start({ "dry-run": true })).text);
+	await shop.start();
 	shop.context.notes = [];
-	const line = shop.start();
+	const line = shop.tryIt("v1");
 	for (let i = 0; i < 300; i++) {
 		await Bun.sleep(20);
 		const running = shop.records.experiments.running();
@@ -74,52 +76,12 @@ test("T143: a reader change that alters one version's outputs alone re-asks thos
 	}
 	const progress = Overview.of(shop.records).experiments[0]?.stage?.of;
 	await shop.judged(line);
-	const started = said.exec(shop.context.notes.join("\n"));
+	const told = said.exec(shop.context.notes.join("\n"));
 	delete shop.context.notes;
-	const [asked, of] = [Number(dry?.[1]), Number(dry?.[2])];
+	const [asked, of] = [Number(told?.[1]), Number(told?.[2])];
 	expect(asked).toBeGreaterThan(0);
 	expect(asked).toBeLessThan(of);
-	expect({
-		started: [Number(started?.[1]), Number(started?.[2])],
-		progress,
-	}).toEqual({ started: [asked, of], progress: asked });
-}, 60_000);
-
-test("V5-m15: two versions re-asked in one start: the progress counts every judgment asked, never the last version's alone", async () => {
-	const shop = shopWith();
-	mkdirSync(join(shop.folder, "readers"), { recursive: true });
-	const reader = (body: string) =>
-		writeFileSync(
-			join(shop.folder, "readers", "own.mjs"),
-			`export default ({ nodes: [{ output }] }) => ${body};`,
-		);
-	reader("output.reply ?? output");
-	shop.write(`${FILE}  read: ./readers/own.mjs\n`);
-	await shop.start();
-	await shop.judged(shop.tryIt(shop.worktree("a", "it comes, thank you")));
-	await shop.judged(
-		shop.tryIt(shop.worktree("b", "Monday it comes, thank you")),
-	);
-	reader('"says: " + (output.reply ?? output)');
-	const said =
-		/reader changed: (\d+) of \d+ judgments asked again on the replays already kept(?: \(the rest unchanged\))?; no new replays/;
-	shop.context.notes = [];
-	const line = shop.start();
-	let stage = Overview.of(shop.records).experiments[0]?.stage;
-	for (let i = 0; i < 300; i++) {
-		await Bun.sleep(20);
-		const running = shop.records.experiments.running();
-		if (running && Compare.filesToJudge(shop.records, running.n).length) {
-			stage = Overview.of(shop.records).experiments[0]?.stage;
-			break;
-		}
-	}
-	await shop.judged(line);
-	const asked = Number(said.exec(shop.context.notes.join("\n"))?.[1]);
-	delete shop.context.notes;
-	expect(asked).toBeGreaterThan(0);
-	expect(stage?.of).toBe(asked);
-	expect(stage?.words).toContain(`of ${asked} judgments`);
+	expect(progress).toBe(asked);
 }, 60_000);
 
 test("V5-m13: a reader edit that re-asks nothing is no change of the questions: no new set, the bar where it was", async () => {

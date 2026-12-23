@@ -64,7 +64,7 @@ export function filesToJudgeByVersion(
 		.sort((one, other) => other.files - one.files);
 }
 
-/** The newest comparison of each two versions on each set: an older one is never asked again. */
+/** The newest comparison of each two versions, those that confirm one apart: an older one is never asked again. */
 function newestOf(
 	records: Records,
 	experiment: number,
@@ -72,8 +72,8 @@ function newestOf(
 ): ComparisonRecord[] {
 	const newest = new Map<string, ComparisonRecord>();
 	for (const record of records.comparisons.of(experiment)) {
-		const { a, b, set } = record.setup;
-		newest.set([a, b, set].join("\n"), record);
+		const { a, b, isConfirming } = record.setup;
+		newest.set([a, b, isConfirming].join("\n"), record);
 	}
 	return [...newest.values()].filter(({ n }) => !of || of.includes(n));
 }

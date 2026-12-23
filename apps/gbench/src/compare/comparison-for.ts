@@ -43,27 +43,19 @@ export interface JudgedExperiment {
 	/** The number of the questions in force: from 1, one more at each change. */
 	rubric: number;
 	versions: { name: string; original?: boolean }[];
-	cases: { tuning: string[]; test?: string[] };
-	/** Cases it has not run on are there to confirm a version on: a result need not stand against every version tried. */
-	isConfirmable?: boolean;
-	/** By case, how many replays a version is asked on those a comparison reads; all its cases, `replays` each, when not said. */
-	askedOn?: (
+	/** By case, how many replays a version is asked on those a comparison of `b` reads. */
+	askedOn: (
 		version: string,
-		of: { b: string; set?: "test" | "fresh" },
+		of: Pick<Sides, "b" | "isConfirming">,
 	) => ReadonlyMap<string, number>;
 	references?: Record<string, unknown>;
-	/** How many samples a case it asks of each version. */
-	replays: number;
-	/** The samples it holds of a version; `isFresh`: those made to confirm it on cases worked on, else the others. */
-	samplesOf: (version: string, isFresh: boolean) => SampleRecord[];
+	/** The samples it holds of a version. */
+	samplesOf: (version: string) => SampleRecord[];
 }
 
-/** Which of the experiment's cases a comparison reads. */
-export type CaseSet = "tuning" | "test" | "fresh";
-
-/** Two versions on one set of cases, with the samples there are of each. */
+/** Two versions on the cases worked on, or on those that confirm `b`, with the samples there are of each. */
 export interface Asked {
-	set: CaseSet;
+	isConfirming: boolean;
 	experiment: JudgedExperiment;
 	a: string;
 	b: string;
@@ -72,50 +64,31 @@ export interface Asked {
 
 type Context = Pick<VerbContext<Records>, "records">;
 
-interface Sides {
+/** Two versions to compare; `isConfirming`: on the cases that confirm `b`, else on those worked on. */
+export interface Sides {
 	a: string;
 	b: string;
-	set?: CaseSet;
-}
-
-/** By case, how many replays one side of a comparison is asked. */
-function askedOn(
-	{ cases, replays, askedOn: asked }: JudgedExperiment,
-	version: string,
-	{ b, set = "tuning" }: Sides,
-): ReadonlyMap<string, number> {
-	if (asked) return asked(version, { b, ...(set === "tuning" ? {} : { set }) });
-	return new Map(
-		(set === "test" ? (cases.test ?? []) : cases.tuning).map((name) => [
-			name,
-			replays,
-		]),
-	);
+	isConfirming?: boolean;
 }
 
 /** The cases two versions are compared on: those both are asked to run on. */
 export function namesOn(experiment: JudgedExperiment, of: Sides): string[] {
-	const onA = askedOn(experiment, of.a, of);
-	return [...askedOn(experiment, of.b, of).keys()].filter((name) =>
+	const onA = experiment.askedOn(of.a, of);
+	return [...experiment.askedOn(of.b, of).keys()].filter((name) =>
 		onA.has(name),
 	);
 }
 
 export function askedOf(
-	{ records }: Context,
 	experiment: JudgedExperiment,
-	{ a, b, set = "tuning" }: Sides,
+	{ a, b, isConfirming = false }: Sides,
 ): Asked {
-	const names = new Set(namesOn(experiment, { a, b, set }));
-	const read =
-		set === "fresh" ? records.comparisons.readSamples(experiment.n) : new Set();
+	const names = new Set(namesOn(experiment, { a, b, isConfirming }));
 	const on = (version: string) =>
-		experiment
-			.samplesOf(version, set === "fresh")
-			.filter(({ id, caseName }) => names.has(caseName) && !read.has(id));
+		experiment.samplesOf(version).filter(({ caseName }) => names.has(caseName));
 	const onA = on(a);
 	return {
-		set,
+		isConfirming,
 		experiment,
 		a,
 		b,
@@ -134,20 +107,19 @@ function threadsOf(records: Records, { a, b }: Asked["samples"]) {
 	);
 }
 
-/** Each version's cases with no sample on the set, or fewer than the experiment asks: a replay past the time limit, or not sent. */
+/** Each version's cases with no sample, or fewer than the experiment asks: a replay past the time limit, or not sent. */
 function missingOf({
 	experiment,
-	set,
-	a,
-	b,
 	samples,
+	...sides
 }: Asked): NonNullable<ComparisonRecord["setup"]["missing"]> {
-	const names = namesOn(experiment, { a, b, set });
+	const { a, b } = sides;
+	const names = namesOn(experiment, sides);
 	return (a === b ? (["b"] as const) : (["a", "b"] as const)).flatMap(
 		(side) => {
 			const held = Map.groupBy(samples[side], (each) => each.caseName);
 			const version = side === "a" ? a : b;
-			const wanted = askedOn(experiment, version, { a, b, set });
+			const wanted = experiment.askedOn(version, sides);
 			const n = Math.max(0, ...names.map((name) => wanted.get(name) ?? 0));
 			const countOf = (name: string) => held.get(name)?.length ?? 0;
 			const cases = names.filter((name) => !countOf(name));
@@ -236,11 +208,11 @@ function readingText(question: RubricCriterion, isWhole: boolean): string {
 /** The comparison's setup in a few lines: the two versions, its cases, each question with what its judges read. */
 const setupText = (
 	n: number,
-	{ a, b, set, criteria, pairs }: ComparisonRecord["setup"],
+	{ a, b, isConfirming, criteria, pairs }: ComparisonRecord["setup"],
 	isWhole: boolean,
 ): string =>
 	[
-		`# compare-${n}: ${a} against ${b}, ${set ?? "tuning"} cases, ${pairs.length} pairs`,
+		`# compare-${n}: ${a} against ${b}, ${isConfirming ? "the cases that confirm it" : "the cases worked on"}, ${pairs.length} pairs`,
 		"",
 		...criteria.map(
 			(each) =>
@@ -335,12 +307,17 @@ const isAnswered = (records: Records, { n, setup }: ComparisonRecord) =>
 	setup.files.some((file) => holdsAnswers(file.answers)) ||
 	records.comparisons.judgements(n).some(isByJudge);
 
-export const newestOf = (records: Records, { experiment, a, b, set }: Asked) =>
+export const newestOf = (
+	records: Records,
+	{ experiment, a, b, isConfirming }: Asked,
+) =>
 	records.comparisons
 		.of(experiment.n)
 		.findLast(
 			({ setup }) =>
-				setup.a === a && setup.b === b && (setup.set ?? "tuning") === set,
+				setup.a === a &&
+				setup.b === b &&
+				(setup.isConfirming ?? false) === isConfirming,
 		);
 
 /** The comparison of the two that stands: drawn as it would be now, its bar fixed then. */

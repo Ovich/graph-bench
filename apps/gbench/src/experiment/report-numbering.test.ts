@@ -17,7 +17,7 @@ async function secondTried() {
 	await shop.judged(shop.confirm(first, "8"));
 	const other = join(shop.folder, "other.yaml");
 	writeFileSync(other, FILE);
-	await shop.judged(shop.start({}, other));
+	await shop.start({}, other);
 	const second = shop.worktree("b", "it comes Monday, thanks");
 	await shop.judged(shop.tryIt(second));
 	const report = () =>

@@ -44,11 +44,12 @@ import { finalStepOf, finalUseLine, finalUseOf } from "./final-step";
 import { offerLabels } from "./labels";
 import { referencesNow } from "./plan";
 import { scriptPlacesOf, withPrograms } from "./question-programs";
+import { REPLAYS } from "./replays";
 import type { ReplaysDone } from "./replays-text";
 import { scored } from "./scored";
 import { Stopped } from "./stopped";
 import { line } from "./verdict";
-import { isGrowing, wantedIn, wavesOf } from "./waves";
+import { casesDrawn, wantedIn, wavesOf } from "./waves";
 import { keepWorkFolder } from "./work-folder";
 import { type Ways, withReplays } from "./working";
 
@@ -177,7 +178,7 @@ export async function experimentToTry(
 	);
 	if (changes.length)
 		notes?.push(
-			`the questions changed (${changes.map(({ name }) => name).join(", ")}): not asked yet of ${[original, ...behind].join(", ")}; ${startLine} asks them, on the replays kept`,
+			`the questions changed (${changes.map(({ name }) => name).join(", ")}): not asked yet of ${[original, ...behind].join(", ")}; gbench try <version> asks them of one, on the replays kept`,
 		);
 	return experiment;
 }
@@ -222,11 +223,11 @@ function askedOfIt(
 		? casesPicked(there, cases as CasesTyped)
 		: had.length
 			? had
-			: setup.cases.tuning;
+			: casesDrawn(setup);
 	if (!names.length) {
 		const all = casesThere(context, experiment);
 		throw new Stopped(
-			`on how many cases? ${casesThereText(all)}: --cases <n> takes n in all, the same first ones for every version; --cases 'r4,r12' or --cases <tag>:<value> takes those; --cases all, every one`,
+			`on how many cases? ${casesThereText(all)}: --cases <n> takes n in all, the same first ones for every version; --cases 'r4,r12' takes those; --cases all, every one`,
 			[gbenchLine("try", name, "--cases", "<n>")],
 		);
 	}
@@ -238,22 +239,15 @@ function askedOfIt(
 				before,
 				{
 					cases: names,
-					replays: replays ?? setup.replays,
+					replays: replays ?? REPLAYS,
 					...(Array.isArray(cases) ? { picked: true as const } : {}),
 				},
 				context.clock(),
 			);
-	if (isGrowing(setup)) casesPinned(context, experiment, names);
+	casesPinned(context, experiment, names);
 	const { confirm } = setup.asked?.[name] ?? {};
-	// one tried before there were waves stays as it is until a line asks more of it
-	if (isAsBefore && !against && !setup.asked?.[name]) return setup;
 	return {
 		...setup,
-		cases: {
-			...setup.cases,
-			...(there && isGrowing(setup) ? { order: there.order } : {}),
-			tuning: [...new Set([...setup.cases.tuning, ...names])],
-		},
 		asked: {
 			...setup.asked,
 			[name]: {
@@ -298,7 +292,13 @@ export async function versionReplayed(
 	context: VerbContext<Records>,
 	ways: Ways,
 	version: VersionRecord,
-	asked: Omit<Parameters<typeof withReplays>[2], "versions">,
+	{
+		isConfirming = false,
+		...asked
+	}: Omit<Parameters<typeof withReplays>[2], "versions"> & {
+		/** On the cases that confirm it, where the original runs whatever it is judged against. */
+		isConfirming?: boolean;
+	},
 ): Promise<ReplaysDone> {
 	const { records } = context;
 	const original = originalIn(records, asked.experiment);
@@ -308,7 +308,7 @@ export async function versionReplayed(
 			: finalUseSaid(context, asked.experiment)),
 		...asked,
 		versions:
-			asked.set === undefined &&
+			!isConfirming &&
 			referenceOf(records, asked.experiment, version.name) !== original
 				? [version.name]
 				: [original, version.name],
@@ -318,14 +318,7 @@ export async function versionReplayed(
 		const lost = `${plural(done.lost.length, "replay")} never came back, not counted: ${first.why}`;
 		const putRight = done.lost.find((each) => each.putRight)?.putRight;
 		// with none in there is nothing to judge
-		if (
-			!samplesOf(
-				records,
-				asked.experiment.n,
-				version.name,
-				asked.set === "fresh",
-			).length
-		)
+		if (!samplesOf(records, asked.experiment.n, version.name).length)
 			throw new Stopped(
 				`${headOf(version)}\n  ${lost}`,
 				[...(putRight ? [putRight] : []), asked.againLine],

@@ -6,7 +6,7 @@ import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { heldReplays } from "./held-replays";
 import { RATE_LIMIT_WAITING } from "./rate-limit-room";
 import { judgingTimedOf, replaysTimedOf, type StageTimed } from "./stage-times";
-import { addedByWave, confirmingOn, isGrowing, wantedOf } from "./waves";
+import { addedByWave, confirmingOn, wantedOf } from "./waves";
 import { Work } from "./work";
 
 /**
@@ -59,15 +59,12 @@ export function replaysStandingOf(
 	version: string,
 	wanted: ReadonlyMap<string, number>,
 	at: Standing["at"],
-	{
-		isFresh = false,
-		doing = "replaying",
-	}: { isFresh?: boolean; doing?: VersionProgress["doing"] } = {},
+	doing: VersionProgress["doing"] = "replaying",
 ): Standing {
 	// no more a case than are asked: a look at one may have left others
 	const held = [
 		...Map.groupBy(
-			heldReplays(records, experiment, isFresh).filter(
+			heldReplays(records, experiment).filter(
 				(each) => each.version === version && wanted.has(each.caseName),
 			),
 			({ caseName }) => caseName,
@@ -171,12 +168,15 @@ export function standingOf(
 	const replaysIn = (
 		wanted: ReadonlyMap<string, number>,
 		at: Standing["at"],
-		isFresh = false,
 	): Standing =>
-		replaysStandingOf(records, experiment, version, wanted, at, {
-			isFresh,
-			doing: isWaiting && isNamed ? "waiting on the rate limit" : "replaying",
-		});
+		replaysStandingOf(
+			records,
+			experiment,
+			version,
+			wanted,
+			at,
+			isWaiting && isNamed ? "waiting on the rate limit" : "replaying",
+		);
 	const wanted = wantedOf(setup, version);
 	if (!wanted.size) return undefined;
 	const worked = replaysIn(wanted, isOriginal ? 1 : 2);
@@ -190,11 +190,7 @@ export function standingOf(
 	if (isLeft(judging)) return judging;
 	// what confirms it is replayed by `finish` alone: no other line has any of these in
 	const confirming = {
-		...replaysIn(
-			confirmingOn(setup, version),
-			4,
-			!setup.cases.test && !isGrowing(setup),
-		),
+		...replaysIn(confirmingOn(setup, version), 4),
 		track: [worked, judging],
 	};
 	if (confirming.done && isLeft(confirming)) return confirming;

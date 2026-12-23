@@ -1,4 +1,4 @@
-// The experiments drafted or dry-run and not started yet (store-capture §15, slice 3): one row per file, what the page
+// The experiments drafted and not started yet (store-capture §15, slice 3): one row per file, what the page
 // shows of its setup. What a setup is for is `experiment/`'s; this is only its rows.
 import type { Database } from "bun:sqlite";
 import type { ExperimentSetup } from "@graph-bench/contracts";

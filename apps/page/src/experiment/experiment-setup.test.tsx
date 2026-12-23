@@ -25,13 +25,12 @@ const questions = (n: number, asks: string): HeldRubric => ({
 	changes: [],
 });
 
-const caseNamed = (name: string, set: "tuning" | "test") => ({
+const caseNamed = (name: string) => ({
 	name,
 	node: "review",
 	namespace: "",
 	sourceRun: name,
 	calls: 4,
-	set,
 });
 
 const viewOf = (more: Partial<ExperimentState> = {}): SetupView => ({
@@ -46,10 +45,7 @@ const viewOf = (more: Partial<ExperimentState> = {}): SetupView => ({
 		versions: [],
 		rubric: questions(1, "Does every fact come from the source?"),
 		disputed: ["r44"],
-		cases: {
-			tuning: { count: 12, threads: 9, needed: 6 },
-			test: { count: 6, threads: 6, needed: 6 },
-		},
+		cases: { count: 12, threads: 9 },
 		rubrics: [questions(1, "Does every fact come from the source?")],
 		spent: 0.42,
 		samples: { own: 36, reused: 55 },
@@ -57,11 +53,7 @@ const viewOf = (more: Partial<ExperimentState> = {}): SetupView => ({
 		...more,
 	},
 	node: { name: "review", graph: "application" },
-	cases: [
-		caseNamed("r41", "tuning"),
-		caseNamed("r44", "tuning"),
-		caseNamed("r45", "test"),
-	],
+	cases: ["r41", "r44", "r45"].map(caseNamed),
 	recordings: 18,
 });
 
@@ -70,15 +62,16 @@ const render = (view: SetupView, rubric?: number) =>
 		<ExperimentSetup view={view} rubric={rubric} onAddress={() => {}} />,
 	);
 
-test("the cases: how many on either side and from how many conversations, each with its run and set, a disputed one marked", () => {
+test("the cases: how many and from how many conversations, each with its run, a disputed one marked", () => {
 	const html = render(viewOf());
-	expect(html).toContain("<b>12</b><span>worked on · 9 conversations</span>");
-	expect(html).toContain("<b>6</b><span>held back</span>");
+	expect(html).toContain(
+		"<b>12</b><span>cases run on · 9 conversations</span>",
+	);
 	expect(html).toContain("<b>18</b><span>recorded runs</span>");
 	expect(html).toContain("<b>$0.42</b><span>spent</span>");
 	expect(html).toMatch(/<code>r44<\/code>(?:(?!r45).)*>disputed</);
 	expect(html.match(/>disputed</g)).toHaveLength(1);
-	expect(html).toMatch(/Worked on.*r41.*r44.*Held back.*r45/);
+	expect(html).toMatch(/r41.*r44.*r45/);
 });
 
 test("the questions: those in force, or as an earlier set had them when it is asked for", () => {

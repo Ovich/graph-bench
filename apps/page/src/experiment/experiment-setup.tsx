@@ -1,14 +1,13 @@
-// What an experiment is made of, to look at: its cases on either side and its questions, as each set of them had them. The
+// What an experiment is made of, to look at: its cases and its questions, as each set of them had them. The
 // agent's file says it; nothing here is set from the page.
 import type {
-	CountedCases,
 	ExperimentState,
 	HeldRubric,
 	SetupCase,
 	SetupView,
 } from "@graph-bench/contracts";
 import { useEffect, useRef, useState } from "react";
-import { dollarsOf } from "../lib/amount-words";
+import { countOf, dollarsOf } from "../lib/amount-words";
 import { DataGrid } from "../lib/data-grid";
 import { isNotThere, ReadProblem } from "../lib/read-problem";
 import { useRetriedRead } from "../lib/use-read-json";
@@ -115,30 +114,17 @@ function Figure(props: {
 	);
 }
 
-/** One side's cases, and the conversations they come from when fewer. */
-const SideFigure = (props: { side: CountedCases; words: string }) => {
-	const { count, threads } = props.side;
-	return (
-		<Figure
-			value={count}
-			words={`${props.words}${threads < count ? ` · ${threads} ${threads === 1 ? "conversation" : "conversations"}` : ""}`}
-		/>
-	);
-};
-
-const SIDES = [
-	{ set: "tuning", name: "Worked on" },
-	{ set: "test", name: "Held back" },
-] as const;
-
 function SetupCases({ view }: { view: SetupView }) {
 	const { cases, disputed, spent } = view.experiment;
+	const { count, threads } = cases;
 	return (
 		<div className="xw-step" data-component="SetupCases">
 			<h2>Cases</h2>
 			<div className="xw-figures">
-				<SideFigure side={cases.tuning} words="worked on" />
-				{cases.test && <SideFigure side={cases.test} words="held back" />}
+				<Figure
+					value={count}
+					words={`cases run on${threads < count ? ` · ${countOf(threads, "conversation")}` : ""}`}
+				/>
 				<Figure value={view.recordings} words="recorded runs" />
 				<Figure value={dollarsOf(spent)} words="spent" />
 			</div>
@@ -173,10 +159,7 @@ function SetupCases({ view }: { view: SetupView }) {
 								),
 						},
 					]}
-					groups={SIDES.flatMap(({ set, name }) => {
-						const rows = view.cases.filter((each) => each.set === set);
-						return rows.length ? [{ name, rows }] : [];
-					})}
+					groups={[{ rows: view.cases }]}
 					keyOf={({ name }) => name}
 				/>
 			)}

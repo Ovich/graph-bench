@@ -15,6 +15,7 @@ test("exp:1 ended, exp:2 running with its own v1 (another commit) and judge file
 	const worktree = shop.worktree("a", FIRST);
 	await shop.judged(shop.tryIt(worktree, { cases: "8" }));
 	await shop.judged(shop.confirm(worktree, "8"));
+	await shop.finish();
 	expect(shop.records.experiments.get(1)?.state).toBe("ended");
 	// another experiment, running, its file beside the first, its own v1 another commit, its judge files left waiting
 	shop.record(24);

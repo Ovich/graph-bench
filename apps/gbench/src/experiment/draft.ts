@@ -1,5 +1,5 @@
 // `gbench start <graph>` (store-capture §15 step 3, CLI decision 4): the experiment file drafted from what is kept, written
-// as `experiments/<graph>.yaml` beside the project's gbench.json, else its langgraph.json (T85), untracked, every value the agent writes left as a `<fill: …>` the dry run
+// as `experiments/<graph>.yaml` beside the project's gbench.json, else its langgraph.json (T85), untracked, every value the agent writes left as a `<fill: …>` `start`
 // names by line. A path that is no file is refused with what it may have meant, never drafted.
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, extname, join } from "node:path";
@@ -25,7 +25,6 @@ function keptOf(records: Records, graph: string) {
 	const models = new Set<string>();
 	const touched = new Set<string>();
 	const outside = new Set<string>();
-	const tagKeys = new Set<string>();
 	for (const entry of pool) {
 		const run = records.runs.get({ graphId: graph, name: entry.case });
 		for (const { record } of run ? Calls.read(records, run) : [])
@@ -35,14 +34,12 @@ function keptOf(records: Records, graph: string) {
 			touched.add(namespace[0] ?? "");
 		for (const read of records.entries.outsideReads(entry.entry))
 			outside.add(`${read.node ?? "?"} → ${read.host}`);
-		for (const tag of entry.tags) tagKeys.add(tag.split(":")[0] as string);
 	}
 	return {
 		count: pool.length,
 		models: [...models],
 		touched: [...touched],
 		outside: [...outside],
-		tagKeys: [...tagKeys],
 	};
 }
 
@@ -87,7 +84,7 @@ function missingFile(
 		"start",
 		`no file ${typed}${meant ? `: did you mean ${meant}?` : ""}${graph ? `; gbench start ${graph} drafts ${pathFromCaller(context, join(draftsFolderOf(context.folder), `${graph}.yaml`))}` : ""}`,
 		[
-			...(meant ? [gbenchLine("start", meant, "--dry-run")] : []),
+			...(meant ? [gbenchLine("start", meant)] : []),
 			...(graph ? [gbenchLine("start", graph)] : []),
 		],
 	);
@@ -176,7 +173,7 @@ export function drafted(
 			context,
 			"start",
 			`${shown} is there already: not drafted again`,
-			[gbenchLine("start", shown, "--dry-run")],
+			[gbenchLine("start", shown)],
 			EXIT.stillRunning,
 		);
 	const ofGraph = kept.get(graph) as ReturnType<typeof keptOf>;
@@ -212,7 +209,7 @@ export function drafted(
 					]
 				: []),
 		].join("\n"),
-		[gbenchLine("start", shown, "--dry-run")],
+		[gbenchLine("start", shown)],
 		EXIT.done,
 		{ drafted: file, graph, kept: ofGraph.count },
 	);
@@ -224,17 +221,13 @@ export function drafted(
  */
 function draftText(
 	graph: string,
-	{ models, outside, tagKeys }: ReturnType<typeof keptOf>,
+	{ models, outside }: ReturnType<typeof keptOf>,
 	goal: string,
 	shown: string,
 ): string {
 	const quoted = (text: string) => JSON.stringify(text);
-	const cases = [
-		`from: ${graph}`,
-		...(tagKeys.length ? [`balance: ${tagKeys[0]}`] : []),
-	];
 	return [
-		`# drafted by gbench start ${graph}: write each value left to fill, then gbench start ${shown} --dry-run`,
+		`# drafted by gbench start ${graph}: write each value left to fill, then gbench start ${shown}`,
 		"person:",
 		goal
 			? "  # see: what the person wants to see, in their words, once they say it; the agent's proposal stands under agent: until then"
@@ -243,7 +236,7 @@ function draftText(
 		"agent:",
 		...(goal ? [`  see: ${quoted(goal)}`] : []),
 		`  work_on: ${graph}`,
-		`  cases: { ${cases.join(", ")} }`,
+		`  cases: { from: ${graph} }`,
 		`  safe to replay: ${outside.length ? quoted(placeholderOf(`all, once replaying writes and sends nothing for real; reached outside: ${outside.join(", ")}`)) : "all"}`,
 		"  better:",
 		`    ${quoted(placeholderOf("a name"))}: ${quoted(placeholderOf("which of two is better, a question in plain words"))}`,

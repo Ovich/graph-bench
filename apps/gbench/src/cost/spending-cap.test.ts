@@ -260,7 +260,7 @@ test("T25: money spent is never forgotten: a schema drop carries the experiments
 	expect(upgrade()?.spent.total).toBeCloseTo(3.12, 2);
 });
 
-test("T15: one left figure: show and --dry-run (leftText), budget and the page (spendingOf) say the same, carried spend counted", async () => {
+test("T15: one left figure: show and start (leftText), budget and the page (spendingOf) say the same, carried spend counted", async () => {
 	const { records, budget } = bench();
 	await budget(["30"], "thirty");
 	records.meta.set("spent_on_dropped", "4.13");

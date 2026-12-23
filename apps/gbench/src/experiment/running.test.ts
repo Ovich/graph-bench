@@ -27,7 +27,7 @@ const saysOf = (answer: { data: unknown }) =>
 
 test("from the file to a verdict: replays and judges, what is better and what cannot be told, and a line that can be run", async () => {
 	const shop = shopWith();
-	const started = await shop.judged(shop.start());
+	const started = await shop.start();
 	expect(started.exit).toBe(0);
 	expect(started.text).toContain("exp:1 started: Customers learn when");
 	expect(started.text).toContain(
@@ -65,7 +65,7 @@ test("from the file to a verdict: replays and judges, what is better and what ca
 test("T47: typed in a subfolder, the next version's lines name the work folder from there", async () => {
 	const shop = shopWith();
 	shop.context.callerFolder = join(shop.folder, "packages", "graph-server");
-	const started = await shop.judged(shop.start());
+	const started = await shop.start();
 	expect(started.next).toEqual([
 		expect.stringMatching(
 			/^git worktree add \.\.\/\.\.\/\.\.\/shop-shop-work -b shop-shop-work [0-9a-f]{7}$/,
@@ -190,7 +190,7 @@ test("T116b: --wait is 8 minutes unsaid, 90 s with 0, whole minutes else; anythi
 
 test("T47: what a line did not send, already in from an earlier one, is named", async () => {
 	const shop = shopWith();
-	expect((await shop.start({ "dry-run": true })).text).toContain(
+	expect((await shop.start()).text).toContain(
 		"a version (3 replays), and as much for the original the first time",
 	);
 	await shop.start();
@@ -256,14 +256,14 @@ test("--against another version: judged against that one, what it loses there na
 	const answer = await shop.judged(
 		shop.tryIt(shop.worktree("b", "Monday it comes", "a"), { against: "v1" }),
 	);
-	expect(answer.text).toContain("6 of 12, against v1");
+	expect(answer.text).toContain("6, against v1");
 	expect(answer.text).toMatch(/can't tell +says when: /);
 	expect(answer.text).toMatch(/worse +kind: /);
 	expect(answer.text).toMatch(/look at +r\d+ loses 3 of 3 on kind: "by rule"/);
 	expect(answer.next[0]).toMatch(/^gbench show v2\/r\d+$/);
 	// not said again, it is the original once more
 	const original = await shop.judged(shop.tryIt("v2"));
-	expect(original.text).toContain("6 of 12, against the original");
+	expect(original.text).toContain("6, against the original");
 });
 
 test("--only looks at one case, once, with no judge and no verdict; --replays more", async () => {
@@ -417,11 +417,11 @@ test("the budget is the project's: over it nothing is sent, and the line that ra
 	expect(answer.next[0]).toStartWith("gbench budget ");
 	expect(poor.sent).toHaveLength(0);
 	// refused, it asked nothing of the experiment
-	expect(poor.records.experiments.get(1)?.setup.cases.tuning).toEqual([]);
+	expect(poor.cases()).toEqual([]);
 	const none = shopWith({ dollars: 0 });
-	const checked = await none.start({ "dry-run": true });
+	const checked = await none.start();
 	expect(checked.exit).toBe(0);
-	expect(checked.text).toContain("tried now it is refused");
+	expect(checked.text).toContain("no budget set");
 	expect((await none.start()).exit).toBe(0);
 	const refused = await none.tryIt(none.worktree("a", FIRST));
 	expect(refused.exit).toBe(2);
@@ -456,7 +456,7 @@ test("CLI decision 7: no judging agent asking is exit 4, the same line to go on 
 	expect(shop.sent).toHaveLength(36);
 });
 
-test("a question changed is asked again of every version, on the replays there are; the others keep their answers", async () => {
+test("a question changed is asked of a version tried again, on the replays there are; the others keep their answers", async () => {
 	const shop = shopWith();
 	await shop.start();
 	const worktree = shop.worktree("a", "Monday, 10 % off, thank you");
@@ -467,9 +467,10 @@ test("a question changed is asked again of every version, on the replays there a
 			"    facts: { yes or no: Does it promise only what it can keep? }\n    kind:",
 		),
 	);
-	const again = shop.start();
-	const [answer, files] = await Promise.all([again, shop.judging()]);
-	expect(answer.text).toContain("asked again of every version: facts");
+	const started = await shop.start();
+	expect(started.text).toContain("changed: facts: asked of a version when");
+	expect(started.next).toEqual(["gbench try v1"]);
+	const [, files] = await Promise.all([shop.tryIt(worktree), shop.judging()]);
 	// only the new question's files: the others' answers on the same pairs stand
 	expect(files.length).toBeGreaterThan(0);
 	expect(files.every((file) => file.includes("facts"))).toBe(true);
@@ -498,7 +499,7 @@ test("try goes on with questions changed, a start not needed: the version is jud
 	expect(next.exit).toBe(0);
 	expect(Object.keys(saysOf(next))).toContain("facts");
 	expect(shop.context.notes.at(-1)).toMatch(
-		/^the questions changed \(facts\): not asked yet of original, v1; gbench start .* asks them, on the replays kept$/,
+		/^the questions changed \(facts\): not asked yet of original, v1; gbench try <version> asks them of one, on the replays kept$/,
 	);
 	// v2's own replays alone
 	expect(shop.sent).toHaveLength(sent + 18);
@@ -548,17 +549,12 @@ test("a check and a reader edited ask another question: told, then asked again o
 	expect(saysOf(before).length).not.toBe("worse");
 	const sent = shop.sent.length;
 	check('!(output.reply ?? output).startsWith("Monday")');
-	const again = await shop.judged(shop.start());
-	expect(again.text).toContain("asked again of every version: length");
+	const again = await shop.start();
+	expect(again.text).toContain("changed: length: asked of a version when");
 	expect(saysOf(await shop.judged(shop.tryIt(worktree))).length).toBe("worse");
 	reader('"says: " + (output.reply ?? output)');
-	// T49: the dry run says what the changed reader asks again, on the replays kept
-	const dry = await shop.start({ "dry-run": true });
-	expect(dry.text).toMatch(
-		/\n {2}reader changed: [1-9]\d* of \d+ judgments asked again on the replays already kept(?: \(the rest unchanged\))?; no new replays \(says when/,
-	);
-	const [read, files] = await Promise.all([shop.start(), shop.judging()]);
-	expect(read.text).toContain("says when");
+	expect((await shop.start()).text).toContain("  changed: says when");
+	const [, files] = await Promise.all([shop.tryIt(worktree), shop.judging()]);
 	expect(files.length).toBeGreaterThan(0);
 	expect(shop.sent).toHaveLength(sent);
 });
@@ -568,19 +564,15 @@ test("another step or other cases are another experiment: what was replayed is u
 	await shop.start();
 	const worktree = shop.worktree("a", FIRST);
 	await shop.judged(shop.tryIt(worktree));
-	const held = shop.records.experiments.get(1)?.setup.cases?.test;
 	shop.write(
 		FILE.replace(
 			"{ from: recording:1 }",
 			`{ from: [${Array.from({ length: 12 }, (_, n) => `thread:thread-${n + 1}`).join(", ")}] }`,
 		),
 	);
-	const answer = await shop.judged(shop.start());
+	const answer = await shop.start();
 	expect(answer.text).toContain("exp:2 started");
 	expect(shop.records.experiments.get(1)?.state).toBe("ended");
-	// a conversation never changes side
-	const now = shop.records.experiments.get(2)?.setup.cases?.tuning as string[];
-	expect(now.filter((name) => held?.includes(name))).toEqual([]);
 	const sent = shop.sent.length;
 	await shop.judged(shop.tryIt(worktree));
 	expect(shop.sent).toHaveLength(sent);
@@ -597,14 +589,14 @@ test("an earlier file started again is measured from the commit it was pinned to
 	shop.commit(shop.folder, "it comes Monday, sorry");
 	const other = join(shop.folder, "other.yaml");
 	writeFileSync(other, FILE);
-	await shop.judged(shop.start({}, other));
+	await shop.start({}, other);
 	const second = originalNow() as string;
 	expect(second).not.toBe(first);
 	const sent = shop.sent.length;
 
 	const said = `the original: pinned when it started · ${first.slice(0, 7)} "the shop"`;
-	expect((await shop.start({ "dry-run": true })).text).toContain(said);
-	const back = await shop.judged(shop.start());
+	expect((await shop.start()).text).toContain(said);
+	const back = await shop.start();
 	expect(back.text).toStartWith("exp:1 goes on");
 	expect(back.text).toContain(said);
 	expect(originalNow()).toBe(first);
@@ -626,7 +618,7 @@ test("disputed cases: the result with and without them", async () => {
 	await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
 	const [disputed] = shop.cases();
 	shop.write(`${FILE}  disputed: [${disputed}]\n`);
-	const answer = await shop.judged(shop.start());
+	const answer = await shop.start();
 	expect(answer.text).not.toContain("asked again");
 	const verdict = await shop.tryIt(join(shop.folder, "..", "a"));
 	// six cases read as better, five cannot
@@ -672,7 +664,7 @@ test("T55: a reader set on the whole file after judging reads every question fro
 	shop.write(`${FILE}  read: ./readers/own.mjs\n`);
 	await shop.start();
 	shop.context.notes = [];
-	await shop.judged(shop.confirm(worktree));
+	await shop.judged(shop.confirm(worktree, "6"));
 	const drawn = shop.records.comparisons.of(1).at(-1) as ComparisonRecord;
 	const byJudges = drawn.setup.criteria.filter(
 		({ grader }) => grader !== "programmatic",
@@ -685,36 +677,6 @@ test("T55: a reader set on the whole file after judging reads every question fro
 	expect(
 		drawn.setup.readTexts?.every(({ text }) => text.startsWith("read: ")),
 	).toBe(true);
-});
-
-test("T123: after a reader changed, the dry run's judgments asked again are those start asks again, one number", async () => {
-	const shop = shopWith();
-	mkdirSync(join(shop.folder, "readers"), { recursive: true });
-	const reader = (text: string) =>
-		writeFileSync(
-			join(shop.folder, "readers", "own.mjs"),
-			`export default ({ nodes: [{ output }] }) => ${text};`,
-		);
-	reader("output.reply ?? output");
-	shop.write(`${FILE}  read: ./readers/own.mjs\n`);
-	await shop.start();
-	const worktree = shop.worktree("a", FIRST);
-	await shop.judged(shop.tryIt(worktree));
-	reader('"says: " + (output.reply ?? output)');
-	const dry = await shop.start({ "dry-run": true });
-	const asked = Number(
-		/reader changed: (\d+) of \d+ judgments asked again/.exec(dry.text)?.[1],
-	);
-	shop.context.notes = [];
-	await shop.start();
-	const again = Number(
-		/reader changed: (\d+) of \d+ judgments asked again on the replays already kept(?: \(the rest unchanged\))?; no new replays/.exec(
-			shop.context.notes.join("\n"),
-		)?.[1],
-	);
-	delete shop.context.notes;
-	expect(asked).toBeGreaterThan(0);
-	expect(again).toBe(asked);
 });
 
 test("C3-2-13: a version whose outputs are the original's on every case says so: the change did not reach the output", async () => {

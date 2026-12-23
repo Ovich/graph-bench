@@ -63,17 +63,17 @@ function countsOf({ pairs, threads }: ComparisonRecord["setup"]): {
 /** The same version against the one it was made from, the newest; only beside the verdict against the original. */
 function besideOf(
 	records: Pick<Records, "comparisons" | "versions">,
-	{ experiment, a, b, set, rubric }: ComparisonRecord["setup"],
+	{ experiment, a, b, isConfirming, rubric }: ComparisonRecord["setup"],
 ): ComparisonState["beside"] {
 	const other =
-		set || a === b || !records.versions.get(a)?.original
+		isConfirming || a === b || !records.versions.get(a)?.original
 			? undefined
 			: records.comparisons.of(experiment).findLast(
 					({ setup }) =>
 						setup.b === b &&
 						setup.a !== a &&
 						setup.a !== b &&
-						!setup.set &&
+						!setup.isConfirming &&
 						// figures of two sets of questions are never side by side
 						setup.rubric === rubric,
 				);
@@ -163,10 +163,17 @@ function missingOf({
  */
 function spreadOf(
 	records: Pick<Records, "comparisons">,
-	{ experiment, a, b, set, rubric, selfCheck }: ComparisonRecord["setup"],
+	{
+		experiment,
+		a,
+		b,
+		isConfirming,
+		rubric,
+		selfCheck,
+	}: ComparisonRecord["setup"],
 	verdicts: CriterionVerdict[],
 ): CriterionVerdict[] {
-	if (selfCheck || set || a === b) return verdicts;
+	if (selfCheck || isConfirming || a === b) return verdicts;
 	const itself = records.comparisons
 		.of(experiment)
 		.findLast(
@@ -174,7 +181,7 @@ function spreadOf(
 				setup.selfCheck &&
 				setup.a === a &&
 				setup.b === a &&
-				!setup.set &&
+				!setup.isConfirming &&
 				setup.rubric === rubric,
 		);
 	return itself
@@ -243,7 +250,6 @@ export function comparisonState(
 		...(look === undefined
 			? { byChance: byChanceOf(confidence, tried) }
 			: { look, ...(setup.lookedIn ? { lookedIn: setup.lookedIn } : {}) }),
-		...(setup.set === "fresh" ? { isFresh: true as const } : {}),
 		...(beside ? { beside } : {}),
 		...(missing.length ? { missing } : {}),
 		...(setup.failed ? { failures: failuresOf(setup) } : {}),
@@ -368,16 +374,16 @@ function verdictLines(
 	];
 }
 
-/** `look 3 at the test cases, exp:1 among them`; nothing on tuning cases. */
+/** `look 3 at the cases that confirm it, exp:1 among them`; nothing on those worked on. */
 const lookText = ({
 	look,
 	lookedIn = [],
 }: Pick<ComparisonState, "look" | "lookedIn">): string | undefined =>
 	look === undefined
 		? undefined
-		: `look ${look} at the test cases${lookedIn.length ? `, ${lookedIn.map((each) => `exp:${each}`).join(", ")} among them` : ""}`;
+		: `look ${look} at the cases that confirm it${lookedIn.length ? `, ${lookedIn.map((each) => `exp:${each}`).join(", ")} among them` : ""}`;
 
-/** How sure it is: the versions tried, what chance alone gives over them, the look at the test cases; the parent beside. */
+/** How sure it is: the versions tried, what chance alone gives over them, the look at the cases that confirm it; the parent beside. */
 function triedLines({
 	tried,
 	triedSince,
@@ -386,7 +392,6 @@ function triedLines({
 	byChance,
 	confidence,
 	judging,
-	isFresh,
 	beside,
 	selfCheck,
 }: ComparisonState): string[] {
@@ -394,11 +399,8 @@ function triedLines({
 	const chance =
 		lookText({ look, lookedIn }) ??
 		(judging
-			? isFresh
-				? `try ${judging} at confirming it`
-				: `judging ${judging} of the same samples`
+			? `judging ${judging} of the same samples`
 			: `about ${byChance} reads better on a criterion by chance`);
-	const fresh = isFresh ? " · fresh samples of the tuning cases" : "";
 	const since = triedSince
 		? ` · ${plural(triedSince, "version")} tried since`
 		: "";
@@ -406,7 +408,7 @@ function triedLines({
 		(each) => `${each.reading} ${standingText(each)}`,
 	);
 	return [
-		`  ${plural(tried, "version")} tried · ${chance} · ${percentText(confidence)} intervals${confidence > CONFIDENCE ? ", worse at 95 %" : ""}${fresh}${since}`,
+		`  ${plural(tried, "version")} tried · ${chance} · ${percentText(confidence)} intervals${confidence > CONFIDENCE ? ", worse at 95 %" : ""}${since}`,
 		...(parent
 			? [
 					`  beside ${beside?.version} (compare:${beside?.n}): ${parent.join(", ")}`,

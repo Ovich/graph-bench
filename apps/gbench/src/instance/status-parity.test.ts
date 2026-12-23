@@ -442,39 +442,6 @@ test("V5-m7 parity: a lab's match line, said alike by show lab: and the page's r
 const pageExperimentAt = (file: string) =>
 	join(import.meta.dir, "..", "..", "..", "page", "src", "experiment", file);
 
-test("T123 parity: those held back, in conversations, as show says them; the stage read from the one object", async () => {
-	const { shopWith } = await import("../experiment/shop.fixture");
-	const { showExperiment } = await import("../experiment/show-verb");
-	const { Overview } = await import("../experiment/overview");
-	// two cases a conversation: the count that differs between cases and conversations
-	const shop = shopWith({
-		conversations: 36,
-		threadOf: (n) => `thread-${Math.floor(n / 2)}`,
-	});
-	await shop.startBefore();
-	const shown = showExperiment(shop.context, {
-		verb: "show",
-		args: [],
-		flags: {},
-		folder: shop.folder,
-	}).text;
-	const [experiment] = Overview.of(shop.records).experiments;
-	if (!experiment) throw new Error("no experiment");
-	const { heldBackWordsOf } = (await import(
-		pageExperimentAt("version-list.tsx")
-	)) as { heldBackWordsOf: (shown: typeof experiment) => string };
-	// one unit in both: the conversations worked on and those held back
-	expect(heldBackWordsOf(experiment)).toBe(
-		`${experiment.workedOn} conversations (+${experiment.heldBack} held back)`,
-	);
-	expect(shown).toContain(
-		`, ${experiment.workedOn} conversations, ${experiment.heldBack} held back\n`,
-	);
-	// the stage: one object, the instance's, read by show's "now:" line and the page's track; the original's replays all
-	// in read as done (the page's stage.test pins its track to it)
-	expect(experiment.stage?.words).toContain("replayed");
-});
-
 test("T132 parity: store capture with a gbench record app and with a hooked server: on in bare gbench, the page and doctor alike", async () => {
 	const saved = process.env.GBENCH_HOME;
 	process.env.GBENCH_HOME = mkdtempSync(join(tmpdir(), "gbench-parity-home-"));
@@ -821,7 +788,7 @@ test("SH3-3 parity: the stage the page reads is the brief's, in the experiment's
 	);
 	const other = join(shop.folder, "other.yaml");
 	writeFileSync(other, FILE);
-	await shop.judged(shop.start({}, other));
+	await shop.start({}, other);
 	const stopped = await shop.tryIt(shop.worktree("b", "it comes Monday"));
 	Halts.note(shop.records, "try", "gbench try b", stopped);
 	const handed = await judgeVerbOf({ answerMs: 500, startMs: 100 })(
@@ -1168,7 +1135,7 @@ test("V5-2 parity: a version address its experiment doesn't hold, said alike by 
 	);
 	const other = join(shop.folder, "other.yaml");
 	writeFileSync(other, FILE);
-	await shop.judged(shop.start({}, other));
+	await shop.start({}, other);
 	const page = (await experimentsOverviewResponse(shop.records).json()) as {
 		experiments: Parameters<typeof versionMissOf>[0][];
 	};
@@ -1919,7 +1886,7 @@ test("CL-1 parity: a version mid-replay is named one way, the experiment's own: 
 	await shop.judged(shop.tryIt(shop.worktree("b", "it comes on Monday")));
 	const other = join(shop.folder, "other.yaml");
 	writeFileSync(other, FILE);
-	await shop.judged(shop.start({}, other));
+	await shop.start({}, other);
 	// the project keeps it as v3, exp:2 tried it first: v1 there (T16)
 	let brief: string[] = [];
 	let page: Response | undefined;

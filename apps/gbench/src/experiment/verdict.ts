@@ -74,8 +74,8 @@ export interface VersionVerdict {
 	against: string;
 	/** Its comparison with that. */
 	comparison: number;
-	/** On how many of the cases there are it was asked to run; those no count brings in, by name. */
-	cases?: { asked: number; of: number; picked?: string[] };
+	/** On how many cases it was asked to run; those no count brings in, by name. */
+	cases?: { asked: number; picked?: string[] };
 	/** The cases it runs on that the version it is judged against does not, and the line that adds them there. */
 	notShared?: { cases: number; line: string };
 	/** Another version it was judged beside too, before it was judged against one alone, and that comparison. */
@@ -101,7 +101,8 @@ export const comparisonOf = (
 	const its = records.comparisons
 		.of(n)
 		.filter(
-			(each) => each.setup.a === a && each.setup.b === b && !each.setup.set,
+			(each) =>
+				each.setup.a === a && each.setup.b === b && !each.setup.isConfirming,
 		);
 	return (
 		its.findLast((each) => each.setup.rubric === rubricsOf(setup).length) ??
@@ -147,14 +148,12 @@ function notSharedOf(
 		: undefined;
 }
 
-/** What a verdict counts in: conversations held back, or made anew to confirm, always (m11: as finish names them); else
- * cases where each conversation is one. */
+/** What a verdict counts in: conversations where it confirms (m11: as finish names them); else cases where each conversation is one. */
 const unitOf = (
 	{ n, cases }: CriterionVerdict,
-	{ look, isFresh }: Pick<ComparisonState, "look" | "isFresh">,
+	{ look }: Pick<ComparisonState, "look">,
 ) => {
-	const unit =
-		n === cases && look === undefined && !isFresh ? "case" : "conversation";
+	const unit = n === cases && look === undefined ? "case" : "conversation";
 	return n === 1 ? unit : `${unit}s`;
 };
 
@@ -351,7 +350,6 @@ export function verdictOf(
 			: {
 					cases: {
 						asked: casesAskedOf(setup, version).length,
-						of: (setup.cases.order ?? setup.cases.tuning).length,
 						...(picked.length ? { picked } : {}),
 					},
 				}),
@@ -514,8 +512,8 @@ export const questionLine = (
 const PICKED_NAMED = 6;
 
 /**
- * `cases  8 of 47, against v1 on the 5 both run on: gbench try v1 --cases r4,r9,r12 adds the other 3 there`; those picked by
- * name or tag said: they count, and say more of themselves than of the rest. None on all, against the original.
+ * `cases  8, against v1 on the 5 both run on: gbench try v1 --cases r4,r9,r12 adds the other 3 there`; those picked by
+ * name said: they count, and say more of themselves than of the rest.
  */
 function casesLines(
 	records: Records,
@@ -523,25 +521,21 @@ function casesLines(
 ): string[] {
 	if (!cases) return [];
 	const isOriginal = records.versions.get(against)?.original;
-	const { asked, of, picked = [] } = cases;
+	const { asked, picked = [] } = cases;
 	const names =
 		picked.length > PICKED_NAMED
 			? `${picked.slice(0, PICKED_NAMED).join(", ")} and ${picked.length - PICKED_NAMED} more`
 			: picked.join(", ");
 	return [
-		...(asked === of && isOriginal
-			? []
-			: [
-					line(
-						"cases",
-						`${asked} of ${of}, against ${isOriginal ? "the original" : against}${
-							notShared
-								? ` on the ${asked - notShared.cases} both run on: ${notShared.line} adds the other ${notShared.cases} there`
-								: ""
-						}`,
-					),
-				]),
-		...(picked.length && asked < of
+		line(
+			"cases",
+			`${asked}, against ${isOriginal ? "the original" : against}${
+				notShared
+					? ` on the ${asked - notShared.cases} both run on: ${notShared.line} adds the other ${notShared.cases} there`
+					: ""
+			}`,
+		),
+		...(picked.length
 			? [
 					line(
 						"",

@@ -166,7 +166,8 @@ export function versionColumnsOf(
 				if (original) return undefined;
 				const first = experiment.versions.find((each) => each.original)?.name;
 				const beside = experiment.comparisons.find(
-					({ a, b, set }) => b === name && a !== first && !set,
+					({ a, b, isConfirming }) =>
+						b === name && a !== first && !isConfirming,
 				);
 				return beside && { version: beside.a, verdicts: beside.verdicts };
 			},
@@ -307,20 +308,6 @@ export function VersionList(props: {
 	);
 }
 
-/** `8 of 30 cases`: those its versions ran on, of those recorded; one that held some back from its start, `7 conversations
- * (+6 held back)`, one unit, as every verb counts them (T123). */
-export const heldBackWordsOf = ({
-	cases,
-	workedOn,
-	heldBack,
-	recorded,
-}: OverviewExperiment): string =>
-	heldBack
-		? `${countOf(workedOn, "conversation")} (+${heldBack} held back)`
-		: recorded === undefined
-			? countOf(cases, "case")
-			: `${cases} of ${countOf(recorded, "case")}`;
-
 /** The panel: what the experiment asks, its key figures, its versions. */
 export function VersionsPanel(props: {
 	experiment: OverviewExperiment;
@@ -353,16 +340,10 @@ export function VersionsPanel(props: {
 				<button
 					type="button"
 					className="xp-link"
-					title={
-						experiment.heldBack
-							? `${countOf(experiment.workedOn, "conversation")} to work on, ${experiment.heldBack} held back for the finish`
-							: experiment.recorded === undefined
-								? undefined
-								: "The recorded cases its versions ran on"
-					}
+					title="The recorded cases its versions ran on"
 					onClick={() => onAddress(setupAddressOf(experiment.n))}
 				>
-					{heldBackWordsOf(experiment)}
+					{countOf(experiment.cases, "case")}
 				</button>
 				<span title="Cost of the replays">{dollarsOf(experiment.spent)}</span>
 				{experiment.questions.length > 0 && (

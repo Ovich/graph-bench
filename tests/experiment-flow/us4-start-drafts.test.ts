@@ -89,9 +89,7 @@ test("start <graph> from the shell drafts experiments/<graph>.yaml with the goal
 		expect(drafted.out).toContain(
 			"drafted experiments/intake.yaml, untracked, in your checkout: graph intake (1 recorded)",
 		);
-		expect(drafted.out).toContain(
-			"next: gbench start experiments/intake.yaml --dry-run",
-		);
+		expect(drafted.out).toContain("next: gbench start experiments/intake.yaml");
 		expect(
 			readFileSync(join(folder, "experiments", "intake.yaml"), "utf8"),
 		).toContain('see: "Profiles true to documents"');
@@ -100,9 +98,7 @@ test("start <graph> from the shell drafts experiments/<graph>.yaml with the goal
 		expect(typo.out).toContain(
 			"no file experiments\\intak.yaml: did you mean experiments/intake.yaml?",
 		);
-		expect(typo.out).toContain(
-			"next: gbench start experiments/intake.yaml --dry-run",
-		);
+		expect(typo.out).toContain("next: gbench start experiments/intake.yaml");
 	} finally {
 		await stop();
 	}

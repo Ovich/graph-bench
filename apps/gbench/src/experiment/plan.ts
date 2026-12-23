@@ -40,7 +40,6 @@ import {
 	storeLines,
 	unservedText,
 } from "./store-plan";
-import { isGrowing } from "./waves";
 
 /** The newest runs of a graph its steps are read from, and those its recordings and threads are named from. */
 const RUNS_FOR_STEPS = 50;
@@ -73,8 +72,8 @@ export function planOf(
 	records: Records,
 	folder: string,
 	path: string,
-	/** What an experiment of this file holds already: its cases and its original stay, whatever came since. */
-	held?: Pick<ExperimentSetup, "cases" | "original">,
+	/** What an experiment of this file holds already: its original stays, whatever came since. */
+	held?: Pick<ExperimentSetup, "original">,
 	/** T141: the experiment of this file finish ended: its pin went with it, the original is the file's or HEAD now, said. */
 	ended?: number,
 ): Planned {
@@ -108,14 +107,6 @@ export function planOf(
 	const recorded = casesAsked(records, folder, read.workOn, read.cases, {
 		isKept: false,
 	});
-	if (held && !isGrowing(held)) {
-		// its cases were chosen at its start: those, whatever was recorded since
-		recorded.cases = Cases.named(records, [
-			...held.cases.tuning,
-			...(held.cases.test ?? []),
-		]);
-		recorded.listed = Cases.listedOf(records, recorded.cases);
-	}
 	if (isWorkOnKnown) caseFaults(found, read, recorded, records, folder);
 	// work_on unknown: a from that names no served graph is told beside it
 	else if (!read.workOn.step)
@@ -629,7 +620,7 @@ function recordedSamples(
 function caseFaults(
 	found: Faults,
 	{ cases, workOn, disputed }: ExperimentFile,
-	{ listed: made, refused, silent, missing, lacking }: CasesFound,
+	{ listed: made, refused, silent, missing }: CasesFound,
 	records: Records,
 	folder: string,
 ): void {
@@ -662,7 +653,6 @@ function caseFaults(
 			"cases",
 			[
 				`none of the ${plural(refused.length, "recorded case")} of ${workOn.graph} fits`,
-				...(lacking ?? []),
 				...refused.slice(0, 3).map((each) => `${each.source}: ${each.why}`),
 			].join("; "),
 		);
@@ -705,15 +695,11 @@ function poolFaults(
 	const pool = records.poolOf(graph);
 	const kept = new Set(pool.flatMap((entry) => entry.tags));
 	const lacking = tags.filter((tag) => !kept.has(tag));
-	// a balance key no case carries is no fault: they are taken across conversations, said (T131)
-	const [named, their, inside] = lacking.length
-		? [lacking.join(", "), kept, "tags"]
-		: [];
-	if (!inside) return false;
+	if (!lacking.length) return false;
 	found.at(
 		"cases",
-		`none of the ${plural(pool.length, "recorded case")} of ${graph} has ${named}; ${inside === "tags" ? "their tags" : "their tag keys"}: ${[...(their ?? [])].join(", ") || "none"}`,
-		inside,
+		`none of the ${plural(pool.length, "recorded case")} of ${graph} has ${lacking.join(", ")}; their tags: ${[...kept].join(", ") || "none"}`,
+		"tags",
 	);
 	return true;
 }
@@ -893,12 +879,9 @@ const refusedText = (refused: readonly CaseRefusal[], step?: string) =>
 			)} in ${plural(new Set(refused.map(({ source }) => source)).size, "case")}`
 		: plural(refused.length, "case");
 
-/** Each case that cannot be replayed and why, with its step calls when more than one; every one when all are named. */
-function refusedLines(
-	refused: readonly CaseRefusal[],
-	isEveryName: boolean,
-): string[] {
-	const shown = isEveryName ? refused : refused.slice(0, NAMES_SHOWN);
+/** Each case that cannot be replayed and why, with its step calls when more than one. */
+function refusedLines(refused: readonly CaseRefusal[]): string[] {
+	const shown = refused.slice(0, NAMES_SHOWN);
 	return [
 		...shown.map(
 			({ source, why, calls = 1 }) =>
@@ -913,14 +896,12 @@ function refusedLines(
 /** What it can take its cases from, what cannot be replayed and why, what it is measured from, what they can read. */
 export function planLines(
 	plan: Plan,
-	/** Every case that cannot be replayed named, as a dry run does. */
-	isEveryName = false,
 	/** The cases a changed case-tags script re-tagged (T131, V5-7). */
 	retagged = 0,
 ): string[] {
 	const { read, recorded, conversations, told } = plan;
-	const { cases, listed, silent, refused, lacking = [] } = recorded;
-	const { atMost } = read.cases;
+	const { cases, listed, silent, refused } = recorded;
+	const { atMost, balance } = read.cases;
 	const count = listed.length;
 	return [
 		...plan.facts,
@@ -938,14 +919,18 @@ export function planLines(
 					`  at most: ${atMost} changes nothing any more: an experiment has every recorded case`,
 				]
 			: []),
+		...(balance
+			? [
+					`  balance: ${balance} changes nothing any more: cases are taken across conversations`,
+				]
+			: []),
 		...(cases.length < count
 			? [`  what follows was looked for in the first ${cases.length} of them`]
 			: []),
-		...lacking.map((each) => `  ${each}`),
 		...(retagged
 			? [`  re-tagged ${plural(retagged, "case")} (case-tags changed)`]
 			: []),
-		...refusedLines(refused, isEveryName),
+		...refusedLines(refused),
 		...told.map((each) => `  ${each}`),
 		...[
 			Compare.smallestChangeText(

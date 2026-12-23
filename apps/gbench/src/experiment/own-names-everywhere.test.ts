@@ -10,6 +10,7 @@ import { git } from "../lib/git-fixture";
 import { FILE, shopWith } from "./shop.fixture";
 import { tryVerbOf } from "./try-verb";
 import { inOwnNumbers } from "./version-numbers";
+import { casesDrawn } from "./waves";
 
 setDefaultTimeout(240_000);
 
@@ -89,8 +90,7 @@ test("V6-5: a version's address names its experiment and reads back to that vers
 
 test("V7-5: a commit looked at, then tried in full, is pointed to the number it took", async () => {
 	const { shop, show, tryIt } = await twoExperiments();
-	const firstCase = shop.records.experiments.running()?.setup.cases
-		.order?.[0] as string;
+	const firstCase = "r25";
 	const work = shop.worktree("b", "it comes Monday");
 	const commit = git(work, "rev-parse", "--short=7", "HEAD");
 	await tryIt(work, { only: firstCase });
@@ -134,7 +134,7 @@ test("V7-6: a sample another experiment made reads as it does there, after that 
 	// a second file on the same conversations: its original's replays are exp:1's, kept
 	const second = join(shop.folder, "second.yaml");
 	writeFileSync(second, readFileSync(shop.path, "utf8"));
-	await shop.judged(shop.start({}, second));
+	await shop.start({}, second);
 	await shop.judged(shop.tryIt(shop.worktree("b", "it comes Monday")));
 	expect(shop.records.experiments.running()?.n).toBe(2);
 	const show = (address: string) =>
@@ -144,11 +144,9 @@ test("V7-6: a sample another experiment made reads as it does there, after that 
 			flags: {},
 			folder: shop.folder,
 		});
-	const shared = shop.records.experiments
-		.get(2)
-		?.setup.cases.tuning.find((name) =>
-			shop.records.experiments.get(1)?.setup.cases.tuning.includes(name),
-		);
+	const drawnIn = (n: number) =>
+		casesDrawn(shop.records.experiments.get(n)?.setup ?? {});
+	const shared = drawnIn(2).find((name) => drawnIn(1).includes(name));
 	expect(shared).toBeDefined();
 	const there = await show(`exp:1/original/${shared}`);
 	const here = await show(`original/${shared}`);

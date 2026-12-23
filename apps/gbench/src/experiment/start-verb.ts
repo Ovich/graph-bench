@@ -1,6 +1,6 @@
-// `gbench start <file> [--dry-run]`: the file checked, and what a case costs said; then the experiment open, nothing
-// replayed: each `try` says on how many cases. Again after an edit: the questions changed are asked again of every
-// version, on the replays there are. A change of the cases, the steps or the original's code is another experiment.
+// `gbench start <file>`: the file checked, and what a case costs said; then the experiment open, nothing sent: each `try`
+// says on how many cases. Again after an edit: the questions changed are asked of a version when it is tried again. A
+// change of the cases, the steps or the original's code is another experiment.
 import { existsSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import {
@@ -10,7 +10,6 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { Compare } from "../compare";
-import { capGate } from "../cost";
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { localTimeText } from "../lib/local-time";
 import { moneyText } from "../lib/money-text";
@@ -21,86 +20,64 @@ import type { VerbContext } from "../lib/verb-handler";
 import { Recording } from "../recording";
 import type { ExperimentRecord, Records } from "../records";
 import { drafted, mostKeptGraphOf } from "./draft";
-import {
-	experimentAddress,
-	judgedOf,
-	originalIn,
-	samplesOf,
-} from "./experiment-state";
-import {
-	askedByStart,
-	measuredFrom,
-	rubricOfFile,
-	takenAgain,
-} from "./file-taken";
+import { experimentAddress, originalIn, samplesOf } from "./experiment-state";
+import { measuredFrom, rubricOfFile, takenAgain } from "./file-taken";
 import { finalStepOf, questionsOf } from "./final-step";
-import { offerLabels } from "./labels";
 import { permissionsMissing } from "./permissions";
 import { type Plan, planLines, recordAgainLines } from "./plan";
 import { atOnceFirst } from "./rate-limit-room";
 import { atOnceOf, REPLAYS } from "./replays";
-import { judgingAgentBeside, reaskedLines, scored } from "./scored";
 import { setupNoted } from "./setups";
 import { plannedOf } from "./start-planned";
 import { leftText } from "./verdict";
 import { nextVersionOn, workFolderOf } from "./work-folder";
-import { lackingOf, type Ways, working } from "./working";
+import { working } from "./working";
 
-export const startVerbOf =
-	(ways: Ways = {}) =>
-	async (
-		context: VerbContext<Records>,
-		request: VerbRequest,
-	): Promise<VerbAnswer> => {
-		const [given, ...goal] = request.args;
-		const asTyped = request.typed ?? given;
-		if (!given || !asTyped) {
-			// T85: the graph with the most kept runs proposed as a line, never drafted unnamed
-			const most = mostKeptGraphOf(context);
-			return refused(
-				context,
-				"start",
-				`start takes the experiment's file, or a graph to draft one for${most ? `; ${most.graph} has the most recorded, ${most.count}` : ""}`,
-				[
-					...(most ? [gbenchLine("start", most.graph)] : []),
-					"gbench start --help",
-				],
-			);
-		}
-		// T39: a file not there from the caller's folder, but from the project root, is taken from there, and said
-		const fromRoot = resolve(context.folder, asTyped);
-		const isTakenFromRoot =
-			!existsSync(resolve(context.folder, given)) &&
-			statSync(fromRoot, { throwIfNoEntry: false })?.isFile() === true;
-		const path = isTakenFromRoot ? fromRoot : resolve(context.folder, given);
-		const typed = isTakenFromRoot ? pathFromCaller(context, path) : asTyped;
-		const line = gbenchLine("start", typed);
-		// CLI decision 3: one preview spelling; the old one is refused as a renamed option is (V8-6), saying the new
-		if (request.flags.check === true)
-			return refused(context, "start", "--check is now --dry-run", [
-				`${line} --dry-run`,
-			]);
-		if (!existsSync(path))
-			return drafted(context, typed, path, goal.join(" ").trim());
-		const answer =
-			request.flags["dry-run"] === true
-				? dryRun(context, request, path, line)
-				: await working(
-						context,
-						"start",
-						line,
-						() => started(context, request, path, line, ways),
-						{ wait: request.flags.wait },
-					);
-		return isTakenFromRoot
-			? {
-					...answer,
-					text: `${asTyped} is not there from your folder: took ${typed}, from the project root\n${answer.text}`,
-				}
-			: answer;
-	};
+export async function startVerb(
+	context: VerbContext<Records>,
+	request: VerbRequest,
+): Promise<VerbAnswer> {
+	const [given, ...goal] = request.args;
+	const asTyped = request.typed ?? given;
+	if (!given || !asTyped) {
+		// T85: the graph with the most kept runs proposed as a line, never drafted unnamed
+		const most = mostKeptGraphOf(context);
+		return refused(
+			context,
+			"start",
+			`start takes the experiment's file, or a graph to draft one for${most ? `; ${most.graph} has the most recorded, ${most.count}` : ""}`,
+			[
+				...(most ? [gbenchLine("start", most.graph)] : []),
+				"gbench start --help",
+			],
+		);
+	}
+	// T39: a file not there from the caller's folder, but from the project root, is taken from there, and said
+	const fromRoot = resolve(context.folder, asTyped);
+	const isTakenFromRoot =
+		!existsSync(resolve(context.folder, given)) &&
+		statSync(fromRoot, { throwIfNoEntry: false })?.isFile() === true;
+	const path = isTakenFromRoot ? fromRoot : resolve(context.folder, given);
+	const typed = isTakenFromRoot ? pathFromCaller(context, path) : asTyped;
+	const line = gbenchLine("start", typed);
+	if (!existsSync(path))
+		return drafted(context, typed, path, goal.join(" ").trim());
+	const answer = await working(
+		context,
+		"start",
+		line,
+		() => started(context, request, path, line),
+		{ wait: request.flags.wait },
+	);
+	return isTakenFromRoot
+		? {
+				...answer,
+				text: `${asTyped} is not there from your folder: took ${typed}, from the project root\n${answer.text}`,
+			}
+		: answer;
+}
 
-/** The count of cases the dry run prices as an example. */
+/** The count of cases priced as an example. */
 const CASES_PRICED = 8;
 
 /** The original and one version, on a case neither has a replay of yet. */
@@ -174,85 +151,6 @@ function permissionLines(
 		: [];
 }
 
-/**
- * T49, V5-5: what the file changes of a held experiment's questions asks again on the replays it keeps, counted as start
- * counts it: the same comparisons, judged by the questions of the file as it is now; the replays still lacking.
- */
-function askedAgainLines(
-	context: VerbContext<Records>,
-	held: ExperimentRecord | undefined,
-	{ read, references }: Plan,
-): string[] {
-	if (!held) return [];
-	const { records } = context;
-	const asNow = {
-		...held,
-		setup: { ...held.setup, rubric: rubricOfFile(read, context.clock()) },
-	};
-	const judged = judgedOf(records, asNow, references);
-	const lacking = lackingOf(records, held, held.setup.versions);
-	return reaskedLines(
-		context,
-		judged,
-		askedByStart(context, asNow, judged).asked,
-		lacking,
-	).map((each) => `  ${each}`);
-}
-
-function dryRun(
-	context: VerbContext<Records>,
-	request: VerbRequest,
-	path: string,
-	line: string,
-): VerbAnswer {
-	// T131: a case-tags script changed since the cases were tagged re-tags them before the pool is read
-	Recording.retagForChangedProgram(context.records);
-	const { planned, held } = plannedOf(context, path);
-	const { records } = context;
-	if ("refused" in planned) {
-		if (!held) setupNoted(records, context.folder, path);
-		return refused(
-			context,
-			"start",
-			[planned.refused, ...permissionLines(context, request)].join("\n"),
-			[...planned.next, `${line} --dry-run`],
-		);
-	}
-	const { plan } = planned;
-	const elsewhere = runningElsewhere(context, path);
-	const needed = plan.replayCost * REPLAYS * sidesAtFirst;
-	const over = capGate(records, needed, "one case");
-	if (!held) setupNoted(records, context.folder, path, { plan, needed });
-	// the person's yes is asked, never run by the agent alone (CLI decision 2)
-	const isAsked = over && !held;
-	return answerOf(
-		context,
-		"start",
-		[
-			...planLines(
-				plan,
-				true,
-				// V5-7: taken only by an answer that says it
-				Recording.takeRetaggedUnsaid(records),
-			),
-			...askedAgainLines(context, held, plan),
-			costLine(records, context.folder, plan),
-			...runsLines(plan),
-			...permissionLines(context, request, plan.read.workOn.graph),
-			...elsewhere,
-			...(over ? [`  tried now it is refused: ${over.refused}`] : []),
-			...(isAsked ? over.next.map((each) => `ask: ${each}`) : []),
-		].join("\n"),
-		isAsked ? [] : [...recordAgainLines(plan.recorded.refused), line],
-		EXIT.done,
-		{
-			cases: plan.recorded.listed.map(({ name }) => name),
-			leftOut: plan.recorded.silent,
-			refused: plan.recorded.refused,
-		},
-	);
-}
-
 /** When an experiment last replayed or judged anything; when it began, before that. */
 function lastDoneAt(
 	records: Records,
@@ -289,16 +187,25 @@ async function started(
 	request: VerbRequest,
 	path: string,
 	again: string,
-	ways: Ways,
 ): Promise<VerbAnswer> {
 	const { records } = context;
+	// T131: a case-tags script changed since the cases were tagged re-tags them before the pool is read
+	Recording.retagForChangedProgram(records);
 	const { planned, held } = plannedOf(context, path);
-	if ("refused" in planned)
-		return refused(context, "start", planned.refused, [...planned.next, again]);
+	if ("refused" in planned) {
+		if (!held) setupNoted(records, context.folder, path);
+		return refused(
+			context,
+			"start",
+			[planned.refused, ...permissionLines(context, request)].join("\n"),
+			[...planned.next, again],
+		);
+	}
 	const { plan } = planned;
 	const said = [
 		...runningElsewhere(context, path),
-		...planLines(plan),
+		// V5-7: taken only by an answer that says it
+		...planLines(plan, Recording.takeRetaggedUnsaid(records)),
 		costLine(records, context.folder, plan),
 		...runsLines(plan),
 		...permissionLines(context, request, plan.read.workOn.graph),
@@ -307,18 +214,13 @@ async function started(
 	const { experiment, changes } = await (held
 		? takenAgain(context, held, plan)
 		: begun(context, plan));
-	const judged = judgedOf(records, experiment, plan.references);
-	const { versions, asked } = askedByStart(context, experiment, judged);
-	// questions changed are asked of what is replayed already; a new experiment has nothing yet
-	if (asked.length) {
-		// T85: said at once, as the judging agent is launched beside the line: a line past its bound says nothing after
-		context.say?.(judgingAgentBeside());
-		await scored(context, judged, asked, again, ways.wait);
-		offerLabels(records, experiment);
-	}
-	const next = versions.at(-1);
-	const nextVersion = nextVersionOn(context, originalIn(records, experiment));
-	const [askedAgain, dropped] = [false, true].map((isDropped) =>
+	const original = originalIn(records, experiment);
+	const newest = experiment.setup.versions.findLast(
+		(name) =>
+			name !== original && samplesOf(records, experiment.n, name).length,
+	);
+	const nextVersion = nextVersionOn(context, original);
+	const [changed, dropped] = [false, true].map((isDropped) =>
 		changes
 			.filter(({ what }) => (what === "dropped") === isDropped)
 			.map(({ name }) => name),
@@ -329,8 +231,10 @@ async function started(
 		[
 			`${experimentAddress(experiment.n)} ${held ? "goes on" : "started"}: ${plan.read.see}`,
 			...(context.say ? [] : said),
-			...(askedAgain.length
-				? [`  asked again of every version: ${askedAgain.join(", ")}`]
+			...(changed.length
+				? [
+						`  changed: ${changed.join(", ")}: asked of a version when it is tried again, on the replays kept`,
+					]
 				: []),
 			...(dropped.length ? [`  asked no more: ${dropped.join(", ")}`] : []),
 			...(held
@@ -338,10 +242,15 @@ async function started(
 				: [
 						`  nothing replayed yet: each try says on how many of its ${plural(plan.recorded.listed.length, "case")}, --cases <n>, or which`,
 					]),
-			...(next ? [] : [`  ${nextVersion.how}`]),
+			...(newest ? [] : [`  ${nextVersion.how}`]),
 			...versionCopiesSaidOnce(records),
 		].join("\n"),
-		[next ? `gbench show ${next}` : nextVersion.line],
+		[
+			...recordAgainLines(plan.recorded.refused),
+			newest
+				? gbenchLine(changed.length ? "try" : "show", newest)
+				: nextVersion.line,
+		],
 		EXIT.done,
 		{ experiment: experiment.n },
 	);
@@ -357,10 +266,10 @@ function versionCopiesSaidOnce(records: Records): string[] {
 	];
 }
 
-/** A new experiment: its original pinned, its cases in the one order they are taken in; the one that ran ends, its results stay. */
+/** A new experiment: its original pinned; the one that ran ends, its results stay. */
 async function begun(
 	context: VerbContext<Records>,
-	{ path, read, recorded }: Plan,
+	{ path, read }: Plan,
 ): Promise<{ experiment: ExperimentRecord; changes: RubricChange[] }> {
 	const { records } = context;
 	const running = records.experiments.running();
@@ -374,8 +283,6 @@ async function begun(
 	records.setups.drop(path);
 	const made = records.experiments.add(read.see, {
 		file: { path, read },
-		replays: REPLAYS,
-		cases: { tuning: [], order: recorded.listed.map(({ name }) => name) },
 		versions: [original.name],
 		original: original.commit,
 		rubric: rubricOfFile(read, context.clock()),

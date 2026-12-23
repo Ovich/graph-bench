@@ -1,18 +1,18 @@
-// Which recorded cases a line asks for (`--cases`): so many of them, those named, those with a tag, or all. An experiment
+// Which recorded cases a line asks for (`--cases`): so many of them, those named, or all. An experiment
 // holds every recorded case its file covers; a case is pinned, its seed with it, only once a line asks for it.
-import { Cases, casesAsked, type ListedCase, orderNow } from "../cases";
+import { casesAsked, type ListedCase, orderNow } from "../cases";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, Records } from "../records";
 import { stepText } from "./experiment-state";
 import { Stopped } from "./stopped";
-import { isGrowing } from "./waves";
+import { casesDrawn } from "./waves";
 
-/** A count of all, `all`, or names and tags. */
+/** A count of all, `all`, or names. */
 export type CasesTyped = number | "all" | readonly string[];
 
 export const CASES_FORM =
-	"--cases <n> | 'r4,r12' | <tag>:<value> | all: how many in all, or which";
+	"--cases <n> | 'r4,r12' | all: how many in all, or which";
 
 /** What is typed after `--cases`; none where it says nothing that can be read. */
 export function casesTyped(typed: string): CasesTyped | undefined {
@@ -56,27 +56,11 @@ export function casesThere(
 	const { records } = context;
 	const { setup } = experiment;
 	const { read } = setup.file;
-	const of = stepText(read.workOn);
-	if (!isGrowing(setup)) {
-		// its cases were chosen at its start, in no order a count can take
-		const listed = Cases.listedOf(
-			records,
-			Cases.named(records, setup.cases.tuning),
-			read.cases.balance,
-		);
-		return { order: listed.map(({ name }) => name), listed, of };
-	}
 	const { listed } = foundFor(context, experiment, { only: [], isKept: false });
 	return {
-		order: orderNow(
-			records,
-			read.workOn.graph,
-			setup.cases.tuning,
-			listed,
-			read.cases.balance,
-		),
+		order: orderNow(records, read.workOn.graph, casesDrawn(setup), listed),
 		listed,
-		of,
+		of: stepText(read.workOn),
 	};
 }
 
@@ -86,7 +70,7 @@ export const casesThereText = ({ listed, of }: CasesThere): string => {
 	return `${plural(listed.length, "recorded case")} of ${of}${conversations < listed.length ? `, from ${plural(conversations, "conversation")}` : ""}`;
 };
 
-/** The cases typed: a count takes the first ones of the order, a name or a tag exactly its own. */
+/** The cases typed: a count takes the first ones of the order, a name exactly its own. */
 export function casesPicked(there: CasesThere, typed: CasesTyped): string[] {
 	const { order, listed, of } = there;
 	if (typed === "all") return order;
@@ -96,21 +80,14 @@ export function casesPicked(there: CasesThere, typed: CasesTyped): string[] {
 		word,
 		names: its.has(word)
 			? [word]
-			: listed
-					.filter(({ run, tags }) => run === word || tags.includes(word))
-					.map(({ name }) => name),
+			: listed.filter(({ run }) => run === word).map(({ name }) => name),
 	}));
 	const unknown = byWord.filter(({ names }) => !names.length);
-	if (unknown.length) {
-		const tags = [...new Set(listed.flatMap((each) => each.tags))].filter(
-			(each) => !each.startsWith("group:"),
-		);
-		const isTag = unknown.some(({ word }) => word.includes(":"));
+	if (unknown.length)
 		throw new Stopped(
-			`no recorded case ${unknown.map(({ word }) => word).join(", ")} here: ${casesThereText(there)}${isTag && tags.length ? `; their tags: ${tags.slice(0, 12).join(", ")}` : ""}`,
+			`no recorded case ${unknown.map(({ word }) => word).join(", ")} here: ${casesThereText(there)}`,
 			[`gbench show ${of.split("/")[0]}`],
 		);
-	}
 	return [...new Set(byWord.flatMap(({ names }) => names))];
 }
 

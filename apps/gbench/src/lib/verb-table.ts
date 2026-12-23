@@ -93,7 +93,7 @@ const FILE_FORM = `  person:                        # decided by the person; any
   agent:                         # decided by you; a line moves up when the person decides it
     final: <graph>/<step>        # optional: the step whose output they finally see
     work_on: <graph>/<step>      # the step to improve; <graph> alone: the whole graph, its final state judged
-    cases: { from: recording:<n> }  # from: <graph> (its recorded cases), recording:<n>, thread:<id>, <graph>/<run>, or a list (gbench record lists the recordings); a graph's narrowed by tags: [<key>:<value>]; balance: <key> has each value come up evenly in their order
+    cases: { from: recording:<n> }  # from: <graph> (its recorded cases), recording:<n>, thread:<id>, <graph>/<run>, or a list (gbench record lists the recordings); a graph's narrowed by tags: [<key>:<value>]
     better:                      # which of two is better, each named in three words or more; a question that holds a comma or a colon goes in quotes
       tells arrival sooner: "Which reply tells the customer sooner when the order arrives?"
     must not worsen:             # or yes or no, a grade 1 to 5, a check: a program
@@ -114,8 +114,8 @@ const FILE_FORM = `  person:                        # decided by the person; any
     sources: what the step was given; reference: the case's own entry in the references
   a reader: a file beside this one too: export default ({ nodes, sources }) => the text a judge reads, or ({ leftOut: "<why>" })
     nodes holds the one step it is named for: work_on's, or final's under "at the final step"; export const nodes = ["<step>", …] gives it others of the replay
-    --dry-run runs each reader and each check on the recorded outputs, free, and says where one gives nothing
-  a check or a reader changed is another question, asked again of every version by start
+    start runs each reader and each check on the recorded outputs, free, and says where one gives nothing
+  a check or a reader changed is another question, asked of a version when it is tried again
   references: a YAML file, <case>: <anything the check reads>, one entry a case`;
 
 /** start, try and finish: how long one call holds its long work. */
@@ -134,14 +134,14 @@ const verbTable: VerbEntry[] = [
 			EXIT.noProgress,
 		],
 		usage: [
-			"gbench start <file> [--dry-run]   start the experiment a file says: the file checked against what was recorded, every fault at its line; then it is open, with every recorded case of its graph or step, nothing replayed: gbench try says on how many",
+			"gbench start <file>   start the experiment a file says: the file checked against what was recorded, every fault at its line; then it is open, with every recorded case of its graph or step, nothing sent: gbench try says on how many",
 			"gbench start <graph> [<the person's goal>]   draft experiments/<graph>.yaml from its recorded cases, untracked, each value to write a <fill: …>",
-			"  the same line again goes on; after an edit, the questions changed are asked of every version, on the replays kept (beside it, the judging agent: gbench judge); another step, original or where its cases are from is another experiment; cases recorded since are there by themselves",
-			"  --dry-run   only check: the cases there are, what can't be replayed and why, what would leave a question without an answer, how small a change they can read, what a case costs, what may stop to ask the person",
+			"  the same line again goes on; after an edit, the questions changed are asked of a version when it is tried again, on the replays kept; another step, original or where its cases are from is another experiment; cases recorded since are there by themselves",
+			"  it says the cases there are, what can't be replayed and why, what would leave a question without an answer, how small a change they can read, what a case costs, what may stop to ask the person",
 			WAIT_HELP,
 			FILE_FORM,
 		].join("\n"),
-		flags: { "dry-run": "switch", wait: "text" },
+		flags: { wait: "text" },
 		answeredBy: "start",
 	},
 	{
@@ -160,7 +160,7 @@ const verbTable: VerbEntry[] = [
 			"  the bench replays the commit from a copy of its own: go on editing meanwhile; files not committed are named in the answer, not measured",
 			'  its packages: the lockfile\'s install, or gbench.json { "versions": { "install": "<command>" } }; "none" installs nothing',
 			"  to go on from an older version, git switch -c <branch> <its commit> in the same folder",
-			"  --cases <n> | '<case>,<case>' | <tag>:<value> | all   which cases: n in all, the same ones for every version: those used so far first, then the newest recorded, spread over the conversations; or those named or tagged, beside the ones it has. Again with more, only what is missing is sent and judged, and the result is over all of it. Not given: those it was last asked, else those the experiment has used so far",
+			"  --cases <n> | '<case>,<case>' | all   which cases: n in all, the same ones for every version: those used so far first, then the newest recorded, spread over the conversations; or those named, beside the ones it has. Again with more, only what is missing is sent and judged, and the result is over all of it. Not given: those it was last asked, else those the experiment has used so far",
 			"  --replays <n>   n a case in all, 3 when not given: so many pairs a case. With 1 the original is not judged against itself",
 			"  --against <version>   judged against that version, on the cases both ran on, instead of the original",
 			"  the original is replayed on a case, and judged against itself there, the first time a version needs it; never again for the next",
@@ -188,9 +188,8 @@ const verbTable: VerbEntry[] = [
 		],
 		usage: [
 			"gbench finish [<folder> | <version> --confirm --cases <n>]   the experiment ends, with what was learnt: its report written beside its file, nothing sent, it costs nothing",
-			"  <version> --confirm   check it on recorded cases no version of the experiment has run on, and at the final step: it costs money, the version and the original are replayed there and judged (beside it, the judging agent: gbench judge); a version confirmed ends the experiment",
-			"  --cases <n> | '<case>,<case>' | <tag>:<value> | all   how many of them, or which: those of conversations never run on first; again with more, they add up. None left: record new conversations, then the same line",
-			"  an experiment started when some were held back confirms on those, with no --cases; each further look at them raises the bar",
+			"  <version> --confirm   check it on recorded cases no version of the experiment has run on, and at the final step: it costs money, the version and the original are replayed there and judged (beside it, the judging agent: gbench judge); the experiment goes on",
+			"  --cases <n> | '<case>,<case>' | all   how many of them, or which: those of conversations never run on first; again with more, they add up. None left: record new conversations, then the same line",
 			"  the same line again goes on, and once done says the same",
 			WAIT_HELP,
 		].join("\n"),
@@ -591,8 +590,7 @@ const FLAGS_OF_EVERY_VERB: Record<string, FlagKind> = {
 /**
  * Flags no longer spelled so, each refused with the line that types `now` instead; `takesValue`, it took the next word.
  * Every verb's (the person's yes before `--ok`, CLI decision 2) is refused here and named in no help or document
- * (tests/conventions/retired-flags.test.ts); one verb's (`start --check` before `--dry-run`, CLI decision 3) is handed
- * to that verb, which answers it.
+ * (tests/conventions/retired-flags.test.ts).
  */
 /** Every verb's name, the bare one's (empty) left out. */
 export const VERB_NAMES: readonly string[] = verbTable.flatMap(({ verb }) =>
@@ -603,12 +601,10 @@ export const RETIRED_FLAGS: readonly {
 	name: string;
 	takesValue: boolean;
 	now: string;
-	verb?: string;
 }[] = [
 	{ name: "yes", takesValue: false, now: "ok" },
 	{ name: "unpriced-ok", takesValue: true, now: "ok" },
 	{ name: "agreed", takesValue: true, now: "ok" },
-	{ name: "check", takesValue: false, now: "dry-run", verb: "start" },
 ];
 
 export interface ParsedCommand {
@@ -764,13 +760,7 @@ export function parseCommand(
 			continue;
 		}
 		const name = word.slice(2);
-		const retired = RETIRED_FLAGS.find(
-			(flag) => flag.name === name && (flag.verb ?? verb) === verb,
-		);
-		if (retired?.verb) {
-			flags[name] = true;
-			continue;
-		}
+		const retired = RETIRED_FLAGS.find((flag) => flag.name === name);
 		if (retired) {
 			// before an app's command (record) the next word is the app's, never the old flag's value (V1-34)
 			const hasValue = retired.takesValue && !entry.startsCommand;

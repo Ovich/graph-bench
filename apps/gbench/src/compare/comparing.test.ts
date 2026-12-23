@@ -64,13 +64,13 @@ function benchWith(criteria: RubricCriterion[], cases = CASES) {
 		criteria,
 		rubric: 1,
 		versions: [{ name: "original", original: true }, { name: "v2" }],
-		cases: { tuning: cases, test: ["held"] },
-		replays: 1,
+		askedOn: () => new Map(cases.map((name) => [name, 1])),
 		samplesOf: (version) => samples.filter((each) => each.version === version),
 	};
 	return {
 		records,
 		experiment,
+		cases,
 		add: (sample: SampleRecord) => {
 			samples.push(sample);
 			records.samples.add(sample);
@@ -157,7 +157,7 @@ function withEveryCase(
 	bench: ReturnType<typeof benchWith>,
 	replyOf = (name: string) => `warm reply ${name}`,
 ) {
-	for (const name of bench.experiment.cases.tuning) {
+	for (const name of bench.cases) {
 		bench.add(sampleOf(`exp:1/${name}/original/1`, { draft: `plain ${name}` }));
 		bench.add(sampleOf(`exp:1/${name}/v2/1`, { draft: replyOf(name) }));
 	}
@@ -491,7 +491,9 @@ test("what cases can settle: two that agree settle nothing, five are too few, si
 test("a case a version has no sample of, or fewer than asked, is said with the comparison", () => {
 	const bench = benchWith([words]);
 	withEveryCase(bench);
-	const more = { replays: 2, cases: { tuning: [...CASES, "c7"], test: [] } };
+	const more = {
+		askedOn: () => new Map([...CASES, "c7"].map((name) => [name, 2])),
+	};
 	const { n } = bench.draw("original", "v2", more);
 	expect(Compare.stateOf(bench.records, n)?.missing).toEqual(
 		["original", "v2"].map((version) => ({
@@ -813,7 +815,7 @@ test("T55: judgments drawn through another reading than now are not counted: dra
 	expect(
 		readFileSync(join(again.setup.folder, "comparison.md"), "utf8"),
 	).toContain(
-		`# compare-${again.n}: original against v2, tuning cases, 6 pairs\n\n- tone (pairwise, nodes draft): read through the reader own`,
+		`# compare-${again.n}: original against v2, the cases worked on, 6 pairs\n\n- tone (pairwise, nodes draft): read through the reader own`,
 	);
 });
 
@@ -1037,7 +1039,7 @@ test("T143b: drawn before T143, a pair shown with its store read is reused only 
 	const of = { a: "original", b: "v2" };
 	const reaskedWithout = (unrecorded: "storeReads"[]) => {
 		const bench = benchWith([pairwise]);
-		for (const name of bench.experiment.cases.tuning)
+		for (const name of bench.cases)
 			for (const [version, draft] of [
 				["original", `plain ${name}`],
 				["v2", `warm reply ${name}`],

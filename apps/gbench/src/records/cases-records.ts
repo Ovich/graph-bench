@@ -40,7 +40,7 @@ export interface CaseRecord {
 	added: string;
 	/** A whole-graph case's store as its invocation started on it, pinned (store-capture §3a): it outlives its run. */
 	seed?: CaseSeed;
-	/** T14: its pool entry's `group:` tag (a person, a source): the cases of one group count once, and are held back whole. */
+	/** T14: its pool entry's `group:` tag (a person, a source): the cases of one group count once. */
 	group?: string;
 	/** T139: its recorded run's recursion limit, every replay of it runs under; none when the run gave none. */
 	recursionLimit?: number;

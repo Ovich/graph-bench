@@ -7,11 +7,10 @@ import type { HeldRubric, Rubric } from "./rubric";
 /** It runs until it is finished, or another takes its place; nothing in it ever waits for the person. */
 export type ExperimentPhase = "running" | "ended";
 
-/** Cases on one side: how many, from how many conversations (one input counts as one too), and how many a result needs. */
+/** Cases: how many, from how many conversations (one input counts as one too). */
 export interface CountedCases {
 	count: number;
 	threads: number;
-	needed: number;
 }
 
 export interface ExperimentState {
@@ -31,8 +30,8 @@ export interface ExperimentState {
 	by: Record<string, DecidedBy>;
 	/** The cases where it is unclear what is right. */
 	disputed: string[];
-	/** Its cases to work on, and those held back to confirm on. */
-	cases: { tuning: CountedCases; test?: CountedCases };
+	/** The cases its versions were asked to run on so far, those that only confirm one aside. */
+	cases: CountedCases;
 	/** Its versions, in the order they joined, the original first. */
 	versions: {
 		name: string;

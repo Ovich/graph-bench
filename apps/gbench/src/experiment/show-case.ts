@@ -25,7 +25,7 @@ import {
 } from "./experiment-state";
 import { finalStepOf } from "./final-step";
 import { comparisonOf } from "./verdict";
-import { confirmingOn, isGrowing, wantedOf } from "./waves";
+import { confirmingOn, wantedOf } from "./waves";
 
 /** A model call's raw answer printed up to here among a case's lines; the call alone shows it whole. */
 const SHOWN_MOST = 4_000;
@@ -69,7 +69,7 @@ export interface CaseShown {
 	of: number;
 	/** Where the sample was made: `replayed in finish 2026-12-22 03:41`, `from start …`, `from exp:3 …` (T54). */
 	made: string;
-	/** What it is beside: what the version is judged against, the original on the conversations held back. */
+	/** What it is beside: what the version is judged against, the original on the cases that confirm it. */
 	reference: string;
 	sample: SampleRecord;
 	against?: SampleRecord;
@@ -85,13 +85,10 @@ export function caseOf(
 	name: string,
 	replay?: number,
 ): CaseShown | undefined {
-	// every replay of the case: those worked on, then those `finish` made on the conversations held back (T48)
 	const on = (of: string) =>
-		[false, true].flatMap((isFresh) =>
-			samplesOf(records, experiment.n, of, isFresh)
-				.filter((each) => each.caseName === name)
-				.sort((one, other) => numberOf(one) - numberOf(other)),
-		);
+		samplesOf(records, experiment.n, of)
+			.filter((each) => each.caseName === name)
+			.sort((one, other) => numberOf(one) - numberOf(other));
 	const samples = on(version);
 	if (!samples.length) return undefined;
 	const original = originalIn(records, experiment);
@@ -186,27 +183,12 @@ function madeWhere(
 		const said = its
 			? madeWhere(records, its, sample, originalIn(records, its))
 			: when;
-		return `from ${madeIn} ${said.replace(/^(?:from|replayed in) /, "")}`;
+		return `from ${madeIn} ${said.replace(/^replayed in /, "")}`;
 	}
 	const isTried = (each: string) => wantedOf(setup, each).has(caseName);
 	const isConfirmed = (each: string) =>
 		confirmingOn(setup, each).has(caseName) && !isTried(each);
-	if (
-		setup.fresh?.includes(id) ||
-		setup.cases.test?.includes(caseName) ||
-		(isGrowing(setup) && setup.versions.some(isConfirmed))
-	)
-		return `replayed in finish ${when}`;
-	const firstTried = records.experiments
-		.held(n)
-		.filter((each) => each.caseName === caseName && each.version !== original)
-		.flatMap((each) => records.samples.get(each.sampleId)?.at ?? [])
-		.sort()[0];
-	return version === original &&
-		!isGrowing(setup) &&
-		(!firstTried || at < firstTried)
-		? `from start ${when}`
-		: `replayed in try ${when}`;
+	return `replayed in ${setup.versions.some(isConfirmed) ? "finish" : "try"} ${when}`;
 }
 
 const numberOf = ({ id }: SampleRecord) => Number(id.split("/").at(-1)) || 0;

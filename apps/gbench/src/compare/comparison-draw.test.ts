@@ -40,7 +40,7 @@ const samplesOf = (version: string): SampleRecord[] =>
 /** What every draw is given beside its samples. */
 const ASKED = {
 	experiment: 1,
-	set: "tuning" as const,
+	isConfirming: false,
 	a: "old",
 	b: "new",
 	bar: { confidence: 0.95, least: 6, tried: 1, rubric: 1 },

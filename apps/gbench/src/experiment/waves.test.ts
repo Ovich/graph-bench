@@ -3,7 +3,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { Compare } from "../compare";
 import type { Records } from "../records";
-import { casesPinned, casesTyped } from "./cases-picked";
+import { casesThere, casesTyped } from "./cases-picked";
 import { Overview } from "./overview";
 import { type Shop, shopWith } from "./shop.fixture";
 import { verdictOf } from "./verdict";
@@ -83,7 +83,7 @@ test("5 cases, then 10: nothing sent or judged twice, one comparison over all of
 	expect(bandBefore).toMatchObject({ cases: 5, pairs: 5 });
 
 	const second = await shop.judged(shop.tryIt("v1", { cases: "10" }));
-	expect(second.text).toContain("10 of 12, against the original");
+	expect(second.text).toContain("10, against the original");
 	expect(new Set(shop.sent).size).toBe(shop.sent.length);
 	expect(shop.sent).toHaveLength(2 * 10 * 3);
 	const [after, ...others] = judgmentsIn(shop, "original", "v1");
@@ -137,14 +137,14 @@ test("the page: a wave each, the progress of each, one comparison", async () => 
 		true,
 	]);
 	expect(shown?.comparisons).toHaveLength(1);
-	expect(shown).toMatchObject({ cases: 3, recorded: 12, heldBack: 0 });
+	expect(shown?.cases).toBe(3);
 }, 20_000);
 
 test("names, then a number: the names exactly, then so many in all, those used first; the answer says which were picked", async () => {
 	const shop = shopOf();
 	await shop.start();
 	const v1 = shop.worktree("v1", sooner);
-	const order = experimentOf(shop.records).setup.cases.order as string[];
+	const { order } = casesThere(shop.context, experimentOf(shop.records));
 	const late = order.slice(-2);
 	const named = await shop.judged(shop.tryIt(v1, { cases: late.join(",") }));
 	expect([...sentOf(shop, "v1").keys()].sort()).toEqual([...late].sort());
@@ -165,7 +165,7 @@ test("a name nobody recorded sends nothing and changes nothing", async () => {
 	const refused = await shop.tryIt(v1, { cases: "r1,r99" });
 	expect(refused.exit).toBe(2);
 	expect(refused.text).toContain("no recorded case r99 here");
-	expect(experimentOf(shop.records).setup.cases.tuning).toEqual([]);
+	expect(shop.cases()).toEqual([]);
 	expect(shop.sent).toEqual([]);
 });
 
@@ -224,7 +224,7 @@ test("against another version: only the cases both have, and the line that adds 
 	const { setup } = experimentOf(shop.records);
 	const others = casesAskedOf(setup, "v2").slice(3).join(",");
 	expect(answer.text).toContain(
-		`5 of 12, against v1 on the 3 both run on: gbench try v1 --cases '${others}' adds the other 2 there`,
+		`5, against v1 on the 3 both run on: gbench try v1 --cases '${others}' adds the other 2 there`,
 	);
 	await shop.judged(shop.tryIt("v1", { cases: others }));
 	await shop.judged(shop.tryIt("v2", { against: "v1" }));
@@ -238,7 +238,7 @@ test("against another version: only the cases both have, and the line that adds 
 test("against a version that ran on none of its cases: nothing to judge, said with the line that does", async () => {
 	const shop = shopOf();
 	await shop.start();
-	const order = experimentOf(shop.records).setup.cases.order as string[];
+	const { order } = casesThere(shop.context, experimentOf(shop.records));
 	await shop.judged(
 		shop.tryIt(shop.worktree("v1", sooner), { cases: order[0] as string }),
 	);
@@ -329,7 +329,7 @@ test("finish --confirm: on cases no version has run on, so many as said; none le
 	);
 	expect(
 		verdictOf(shop.records, experimentOf(shop.records), "v1")?.cases,
-	).toEqual({ asked: 7, of: 14 });
+	).toEqual({ asked: 7 });
 
 	const v2 = shop.worktree("v2", "Monday, thank you");
 	await shop.judged(shop.tryIt(v2, { cases: "all" }));
@@ -353,37 +353,10 @@ test("the newest first; cases recorded since come after those used, the same num
 	await shop.judged(shop.tryIt(v1, { cases: "3" }));
 	shop.record(2);
 	const more = await shop.judged(shop.tryIt("v1", { cases: "4" }));
-	expect(more.text).toContain("4 of 5, against the original");
+	expect(more.text).toContain("4, against the original");
 	expect(shop.sent).toHaveLength(24);
 	expect(shop.cases()).toEqual(["r1", "r2", "r3", "r4"]);
 	const v2 = shop.worktree("v2", "Monday, thank you");
 	await shop.judged(shop.tryIt(v2, { cases: "4" }));
 	expect([...sentOf(shop, "v2").keys()].sort()).toEqual(shop.cases());
 }, 20_000);
-
-test("an experiment whose cases were chosen at its start keeps them, those held back too", async () => {
-	const shop = shopOf({ conversations: 18 });
-	await shop.start();
-	const { n, setup, ...rest } = experimentOf(shop.records);
-	const names = setup.cases.order as string[];
-	await shop.judged(shop.tryIt(shop.worktree("v1", sooner), { cases: "12" }));
-	casesPinned(shop.context, { n, setup, ...rest }, names);
-	// as it was kept before a try said how many
-	const { asked: _, ...now } = experimentOf(shop.records).setup;
-	const old = {
-		...now,
-		cases: { tuning: names.slice(0, 12), test: names.slice(12) },
-	};
-	shop.records.experiments.setup(n, old);
-	expect(casesAskedOf(old, "v1")).toEqual(old.cases.tuning);
-	const [shown] = Overview.experimentsOf(shop.records);
-	expect(shown).toMatchObject({ cases: 18, heldBack: 6, workedOn: 12 });
-	expect(shown?.recorded).toBeUndefined();
-	expect(shown?.versions[1]?.stage?.words).toBe("v1 judged");
-	const sent = shop.sent.length;
-	const confirmed = await shop.judged(shop.confirm("v1"));
-	expect(confirmed.text).toContain(
-		"confirmed on the 6 conversations held back",
-	);
-	expect(shop.sent).toHaveLength(sent + 36);
-}, 30_000);

@@ -13,7 +13,7 @@ setDefaultTimeout(60_000);
 
 const FIRST = "Monday it comes, thank you";
 
-test("a changed original: the dry run says it starts exp:2 and exp:1 ends; exp:1's verdicts and pairs stay its own", async () => {
+test("a changed original: start says it starts exp:2 and exp:1 ends; exp:1's verdicts and pairs stay its own", async () => {
 	const shop = shopWith();
 	const first = git(shop.folder, "rev-parse", "HEAD");
 	shop.write(`${FILE}  original: ${first}\n`);
@@ -46,11 +46,7 @@ test("a changed original: the dry run says it starts exp:2 and exp:1 ends; exp:1
 	const second = git(shop.folder, "rev-parse", "HEAD");
 	shop.write(`${FILE}  original: ${second}\n`);
 	const said = `your file's original (${second.slice(0, 7)}) differs from exp:1's (${first.slice(0, 7)}): this starts exp:2; exp:1 ends`;
-	const dry = await shop.start({ "dry-run": true });
-	expect(dry.text).toContain(said);
-	expect(shop.records.experiments.get(1)?.state).toBe("running");
-
-	const started = await shop.judged(shop.start());
+	const started = await shop.start();
 	expect(started.text).toContain(said);
 	expect(started.text).toContain("exp:2 started");
 	expect(shop.records.experiments.get(1)?.state).toBe("ended");
@@ -113,10 +109,8 @@ test("the same commit under another name (main, then its sha): the same experime
 	expect(tried.exit).toBe(0);
 	expect(tried.text).not.toContain("changed since it was started");
 	const sent = shop.sent.length;
-	const dry = await shop.start({ "dry-run": true });
-	expect(dry.text).not.toContain("differs from");
-	expect(dry.text).toContain("pinned when it started");
-	const again = await shop.judged(shop.start());
+	const again = await shop.start();
+	expect(again.text).toContain("pinned when it started");
 	expect(again.text).toStartWith("exp:1 goes on");
 	expect(again.text).not.toContain("differs from");
 	expect(shop.records.experiments.list().map(({ n }) => n)).toEqual([1]);

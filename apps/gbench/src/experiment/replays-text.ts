@@ -5,7 +5,7 @@ import { plural } from "../lib/plural";
 export interface ReplaysDone {
 	cost: number;
 	sent: number;
-	/** The replays asked of the versions this line sent to, as a dry run counts them, and those an earlier line kept. */
+	/** The replays asked of the versions this line sent to, and those an earlier line kept. */
 	of: number;
 	before: number;
 	reused: number;

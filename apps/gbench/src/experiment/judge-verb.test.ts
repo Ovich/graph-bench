@@ -104,7 +104,7 @@ test("with nothing under way it ends; a refusal before it came is an earlier lin
 
 test("V5-10b, V5-10: a line refused after the judge came stops it at once with the refusal's own next; one refused before is an earlier line's", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	const nowhere = () => shop.start({ wait: "soon" });
 	const refusal = async () =>
 		working(shop.context, "start", "gbench start a.yaml", async () => ({
@@ -203,7 +203,7 @@ test("files no judge answers are handed out three times, ten minutes apart, then
 
 test("an experiment finished and judged: nothing left to judge, the bench started anew or not (T45)", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	const done = await shop.judged(shop.tryIt(shop.worktree("a", "Monday")));
 	expect(done.exit).toBe(0);
 	Work.forget(shop.records);
@@ -262,7 +262,7 @@ test("m3: judge answers within its own bound, never a poll past it", async () =>
 test("V5-1: the line stopped for no judging agent, its files answered afterwards: judge says nothing is left, exit 0, at once", async () => {
 	const { Compare } = await import("../compare");
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	// no judging agent beside it: the line stops, exit 4
 	const stopped = await shop.tryIt(
 		shop.worktree("a", "Monday it comes, thank you"),
@@ -366,7 +366,7 @@ test("J-1: wave 1 answered, the line still at work, the list empty: judge waits 
 
 test("J-1: the bench ends mid-line, wave 1 answered: judge waits for the line run again, never nothing left; run again, it hands wave 2", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", "Monday")));
 	const line = "gbench start experiment.yaml";
 	let release = () => {};
@@ -391,7 +391,8 @@ test("J-1: the bench ends mid-line, wave 1 answered: judge waits for the line ru
 	await cut;
 	// run again with a question asked anew: its files, wave 2, go to the judging agent still in its loop
 	shop.write(FILE.replace("would you rather receive", "would you rather get"));
-	const again = shop.start();
+	await shop.start();
+	const again = shop.tryIt("v1");
 	const handed = await judgeVerbOf({ answerMs: 5_000, startMs: 50 })(
 		shop.context,
 	);

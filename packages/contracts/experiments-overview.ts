@@ -44,8 +44,8 @@ export interface OverviewComparison {
 	at: string;
 	a: string;
 	b: string;
-	/** What it was drawn on, to confirm on; absent: the cases worked on. */
-	set?: "test" | "fresh";
+	/** On the cases that confirm `b`, which no version had run on; absent: on those worked on. */
+	isConfirming?: true;
 	verdicts: OverviewVerdict[];
 }
 
@@ -58,7 +58,7 @@ export interface VersionProgress {
 }
 
 /**
- * Where an experiment, or one of its versions, stands (T50): one of five stages (0 dry run, 1 the original's replays, 2 a
+ * Where an experiment, or one of its versions, stands (T50): one of five stages (0 start, 1 the original's replays, 2 a
  * version's replays, 3 judging, 4 the confirmation; 5 ended), how far, in words. Worked out once by the instance; the
  * page and the CLI's answers read these words, so they never disagree.
  */
@@ -176,14 +176,8 @@ export interface OverviewExperiment extends ExperimentLine {
 	/** The step it works on, and the one finally seen. */
 	step: string;
 	final?: string;
-	/** Those its versions were asked to run on and those held back; `recorded`, all it can take, where they grow as asked. */
+	/** The cases its versions were asked to run on. */
 	cases: number;
-	recorded?: number;
-	/** The conversations held back to confirm on (T123): the one count of them every verb says; their cases, `heldBackCases`. */
-	heldBack: number;
-	heldBackCases: number;
-	/** The conversations worked on: what the panel counts beside those held back, one unit. */
-	workedOn: number;
 	spent: number;
 	/** The questions in force. */
 	questions: RubricCriterion[];
@@ -238,8 +232,8 @@ export function versionMissOf(
 }
 
 /**
- * An experiment `start <graph>` drafted or `start <file> --dry-run` checked, not started yet: its own line until `start` (store-capture §15). Its
- * four steps are drafted, questions written, checked, a budget; `done` 4 is ready to start.
+ * An experiment `start <graph>` drafted, or whose file `start` refused, not started yet: its own line until `start` (store-capture §15). Its
+ * three steps are drafted, questions written, a budget; `done` 3 is ready to start.
  */
 export interface ExperimentSetup {
 	/** The experiment file, as the agent types it: `experiments/intake.yaml`. */
@@ -247,9 +241,9 @@ export interface ExperimentSetup {
 	graph: string;
 	/** Its `see:`, once written. */
 	goal?: string;
-	/** When `start <graph>` or `start <file> --dry-run` last read it. */
+	/** When `start` last read it. */
 	at: string;
-	done: 1 | 2 | 3 | 4;
+	done: 1 | 2 | 3;
 	drafted: { at: string; kept: number; models: string[] };
 	questions: {
 		written: number;
@@ -257,15 +251,8 @@ export interface ExperimentSetup {
 		better: number;
 		mustNotWorsen: number;
 	};
-	/** Once checked: the recordings it can take its cases from. */
-	checked?: {
-		of: number;
-		conversations: number;
-		/** Namespaces a replay read outside the seed. */
-		outside: string[];
-	};
-	/** In dollars: about what one case costs, once checked; what the person gave. */
-	budget: { needed?: number; given?: number };
+	/** In dollars: what the person gave. */
+	budget: { given?: number };
 	/** V5-m4: the ended experiment whose file this is: the setup is a new experiment from it, never that one. */
 	after?: number;
 }
@@ -275,7 +262,7 @@ export interface ExperimentsOverview {
 	experiments: OverviewExperiment[];
 	/** Every served graph's cases kept; absent where the records hold no pool. */
 	pool?: PoolGraph[];
-	/** Experiments drafted or checked, not started; newest first. */
+	/** Experiments drafted, not started; newest first. */
 	setups?: ExperimentSetup[];
 }
 
@@ -296,8 +283,6 @@ export interface SetupCase {
 	namespace: string;
 	sourceRun: string;
 	calls: number;
-	/** Worked on, or held back to confirm on. */
-	set: "tuning" | "test";
 }
 
 /** `GET /api/experiments/:n/setup`: what an experiment is made of, to look at. */

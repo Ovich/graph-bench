@@ -14,7 +14,7 @@ import { calibrationAddressOf } from "./calibration-address";
 import { unansweredOf } from "./case-grid";
 import { type CaseChoice, CaseList } from "./case-list";
 import { CodeDiff } from "./code-diff";
-import { ComparisonsRun, SET_WORDS } from "./comparisons-run";
+import { CONFIRMING_WORD, ComparisonsRun } from "./comparisons-run";
 import { CriterionGrid } from "./criterion-grid";
 import type { ExperimentPlace } from "./experiment-places";
 import { questionsOf } from "./questions";
@@ -33,13 +33,16 @@ export function sidesOf(
 ): OverviewComparison[] {
 	const original = versions.find((each) => each.original)?.name;
 	const own = comparisons.filter(({ b }) => b === version);
-	const rank = ({ a, set }: OverviewComparison) =>
-		(a === original ? 0 : 2) + (set ? 1 : 0);
+	const rank = ({ a, isConfirming }: OverviewComparison) =>
+		(a === original ? 0 : 2) + (isConfirming ? 1 : 0);
 	return own
 		.filter(
 			(each) =>
 				each.n === shown ||
-				own.find(({ a, set }) => a === each.a && set === each.set) === each,
+				own.find(
+					({ a, isConfirming }) =>
+						a === each.a && isConfirming === each.isConfirming,
+				) === each,
 		)
 		.sort((one, other) => rank(one) - rank(other) || other.n - one.n);
 }
@@ -358,28 +361,29 @@ export function VersionPanel(props: {
 /** What a side is, in one sentence. */
 function sideToldOf(
 	{ versions }: OverviewExperiment,
-	{ a, set }: OverviewComparison,
+	{ a, isConfirming }: OverviewComparison,
 ): string {
 	const isOriginal = versions.some(
 		({ name, original }) => original && name === a,
 	);
 	if (!isOriginal) return `Compared with ${a}.`;
-	return set === "test"
+	return isConfirming
 		? "Compared with the original, on conversations it had not run on."
-		: set === "fresh"
-			? "Compared with the original, on fresh replays."
-			: "Compared with the original.";
+		: "Compared with the original.";
 }
 
 /** `original`, `original · confirmation`; one that isn't the newest of its kind says when it was judged. */
 const sideWordsOf = (
 	sides: readonly OverviewComparison[],
-	{ n, a, set, at }: OverviewComparison,
+	{ n, a, isConfirming, at }: OverviewComparison,
 ): string =>
 	[
 		a,
-		...(set ? [SET_WORDS[set]] : []),
-		...(sides.some((each) => each.a === a && each.set === set && each.n > n)
+		...(isConfirming ? [CONFIRMING_WORD] : []),
+		...(sides.some(
+			(each) =>
+				each.a === a && each.isConfirming === isConfirming && each.n > n,
+		)
 			? [dayTimeOf(at)]
 			: []),
 	].join(" · ");

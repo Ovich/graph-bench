@@ -4,6 +4,7 @@
 import { expect, test } from "bun:test";
 import { Compare } from "../compare";
 import { Overview } from "./overview";
+import { REPLAYS } from "./replays";
 import { shopWith } from "./shop.fixture";
 
 const FIRST = "Monday it comes, thank you";
@@ -57,7 +58,7 @@ test("SH3-3: a stop for no judging agent is gone once the files are answered and
 	// a second experiment: its first version is kept as v2 and shown as its own v1
 	const other = join(shop.folder, "other.yaml");
 	writeFileSync(other, (await import("./shop.fixture")).FILE);
-	await shop.judged(shop.start({}, other));
+	await shop.start({}, other);
 	const tried = shop.tryIt(shop.worktree("b", "it comes Monday, thanks"));
 	// no judging agent: the line stops after the shop's wait, exit 4
 	const stopped = await tried;
@@ -139,7 +140,7 @@ test("W-3b, D4-2: replays out with none in for a minute say how many and for how
 	const { setSystemTime } = await import("bun:test");
 	// the records' clock the system's: a replay in at a moved clock is in at that time
 	const shop = shopWith({ conversations: 6, clock: () => new Date() });
-	await shop.startBefore();
+	await shop.start();
 	const gates: (() => void)[] = [];
 	const made = shop.ways.sender;
 	shop.ways.sender = (records, reach) => {
@@ -162,7 +163,9 @@ test("W-3b, D4-2: replays out with none in for a minute say how many and for how
 	setSystemTime(new Date(t0));
 	const line = shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
 	try {
-		// the first in after 2 min, the others held: none in since
+		// the original's first, then v1's in after 2 min, the others held: none in since
+		await inFlightOf(1);
+		gates.shift()?.();
 		await inFlightOf(1);
 		setSystemTime(new Date(t0 + 2 * 60_000));
 		gates.shift()?.();
@@ -200,10 +203,9 @@ function stagesNow(shop: ReturnType<typeof shopWith>) {
 
 test("try --replays above the experiment's count: the stage reads k of the new total from its first replay, never done past of", async () => {
 	const shop = shopWith({ conversations: 6 });
-	await shop.startBefore();
-	const before = shop.records.experiments.running()?.setup.replays ?? 0;
-	const asked = before + 3;
-	const total = shop.cases().length * asked;
+	await shop.start();
+	const asked = REPLAYS + 3;
+	const total = 6 * asked;
 	const read: string[] = [];
 	const overshoots: string[] = [];
 	const look = () => {

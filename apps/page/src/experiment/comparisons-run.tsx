@@ -14,11 +14,8 @@ import { dayTimeOf } from "./verdict-figures";
 import { Tag } from "./verdict-parts";
 import { comparisonsWith } from "./version-list";
 
-/** What a comparison was drawn on, when it was to confirm. */
-export const SET_WORDS = {
-	test: "confirmation",
-	fresh: "fresh replays",
-} as const;
+/** What a comparison that confirms its version is called. */
+export const CONFIRMING_WORD = "confirmation";
 
 const columnsOf = (
 	{ questions }: OverviewExperiment,
@@ -41,8 +38,8 @@ const columnsOf = (
 		({ verdicts }) => verdicts,
 	),
 	{
-		key: "set",
-		cell: ({ set }) => set && <Tag>{SET_WORDS[set]}</Tag>,
+		key: "confirming",
+		cell: ({ isConfirming }) => isConfirming && <Tag>{CONFIRMING_WORD}</Tag>,
 	},
 	{
 		key: "judged",

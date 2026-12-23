@@ -8,19 +8,9 @@ import type {
 import { Cases } from "../cases";
 import { Experiment, Overview } from "../experiment";
 import { Recording } from "../recording";
-import type { ExperimentRecord, Records } from "../records";
+import type { Records } from "../records";
 
 const missing = (what: string) => new Response(what, { status: 404 });
-
-/** An experiment's cases, those worked on first. */
-function casesOf(records: Records, { setup }: ExperimentRecord) {
-	const side = (set: "tuning" | "test") =>
-		Cases.named(records, setup.cases[set] ?? []).map((found) => ({
-			found,
-			set,
-		}));
-	return [...side("tuning"), ...side("test")];
-}
 
 /** The experiments as last worked out, and the mark of their own tables they were worked out at (G-2). */
 let keptExperiments:
@@ -67,22 +57,21 @@ export function setupResponse(
 	const record = records.experiments.get(Number(n));
 	if (!record) return missing(`no experiment ${n}`);
 	const state = Experiment.stateOf(records, record);
-	const cases = casesOf(records, record);
-	const first = cases[0]?.found;
+	const cases = Cases.named(records, Experiment.casesDrawn(record.setup));
+	const [first] = cases;
 	const view: SetupView = {
 		experiment: state,
 		...(first ? { node: { name: first.node, graph: first.graph } } : {}),
 		cases: cases.map(
-			({ found, set }): SetupCase => ({
+			(found): SetupCase => ({
 				name: found.name,
 				node: found.node,
 				namespace: found.namespace,
 				sourceRun: found.sourceRun,
 				calls: found.calls,
-				set,
 			}),
 		),
-		recordings: new Set(cases.map(({ found }) => found.sourceRun)).size,
+		recordings: new Set(cases.map(({ sourceRun }) => sourceRun)).size,
 	};
 	return Response.json(view);
 }

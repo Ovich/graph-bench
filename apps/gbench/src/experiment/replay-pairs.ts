@@ -4,7 +4,7 @@ import { Cases } from "../cases";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { originalIn, referenceOf } from "./experiment-state";
 import { heldReplays } from "./held-replays";
-import { confirmingOn, isGrowing, wantedOf } from "./waves";
+import { casesDrawn, confirmingOn, wantedOf } from "./waves";
 
 interface ReplayPair {
 	/** The one a comparison of them all gives it. */
@@ -18,11 +18,8 @@ interface ReplayPair {
 /** An experiment's cases, those worked on and then those that confirm a version. */
 export const casesAsRecorded = ({ setup }: ExperimentRecord): string[] => [
 	...new Set([
-		...setup.cases.tuning,
-		...(setup.cases.test ?? []),
-		...(isGrowing(setup)
-			? setup.versions.flatMap((each) => [...confirmingOn(setup, each).keys()])
-			: []),
+		...casesDrawn(setup),
+		...setup.versions.flatMap((each) => [...confirmingOn(setup, each).keys()]),
 	]),
 ];
 
@@ -89,10 +86,10 @@ export function pairsSince(
 	const { experiment } = setup;
 	const own = records.experiments.get(experiment);
 	const replays = own && replaysOf(records, experiment, setup.b);
-	if (!own || !replays || !isGrowing(own.setup) || setup.set) return [];
+	if (!own || !replays || setup.isConfirming) return [];
 	const newest = records.comparisons
 		.of(experiment)
-		.findLast((each) => each.setup.b === setup.b && !each.setup.set);
+		.findLast((each) => each.setup.b === setup.b && !each.setup.isConfirming);
 	if (newest?.n !== n || replays.against !== setup.a) return [];
 	const drawn = Map.groupBy(setup.pairs, (each) => each.case);
 	return [...Map.groupBy(replays.pairs, (each) => each.case)]

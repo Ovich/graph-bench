@@ -1,11 +1,11 @@
 // An experiment's file taken as it is now, the experiment the same: its questions changed are a new set, asked of whatever
-// is judged from then on; and what a start asks of the versions there are.
+// is judged from then on.
 import type {
 	ExperimentFile,
 	Rubric,
 	RubricChange,
 } from "@graph-bench/contracts";
-import { Compare, type JudgedExperiment } from "../compare";
+import { Compare, type Sides } from "../compare";
 import type { VerbContext } from "../lib/verb-handler";
 import type {
 	ExperimentRecord,
@@ -23,12 +23,14 @@ import {
 import { questionsOf } from "./final-step";
 import type { Plan } from "./plan";
 import { rubricsOf } from "./rubric-history";
-import type { Compared } from "./scored";
 import { wantedOf } from "./waves";
 import { Work } from "./work";
 
-/** Which cases a file covers; how many at most, an older file says to no effect. */
-const casesSaid = ({ cases: { atMost: _, ...cases } }: ExperimentFile) => cases;
+/** Which cases a file covers; how they are balanced and how many at most, an older file says to no effect. */
+const casesSaid = ({ cases: { from, tags } }: ExperimentFile) => ({
+	from,
+	tags,
+});
 
 /** Whether a file still asks for this experiment: the same step, final step, cases and original; its questions may differ. */
 export function isSameExperiment(
@@ -50,7 +52,7 @@ export function isSameExperiment(
 export function selfCheckIn(
 	records: Records,
 	experiment: ExperimentRecord,
-): Compared[] {
+): Sides[] {
 	const original = originalIn(records, experiment);
 	const byCase = Map.groupBy(
 		samplesOf(records, experiment.n, original),
@@ -60,30 +62,6 @@ export function selfCheckIn(
 	return [...byCase].some(([name, its]) => asked.has(name) && its.length > 1)
 		? [{ a: original, b: original }]
 		: [];
-}
-
-/**
- * The comparisons start asks: the original against itself, and each version replayed against its reference.
- */
-export function askedByStart(
-	context: VerbContext<Records>,
-	experiment: ExperimentRecord,
-	judged: JudgedExperiment,
-): { versions: string[]; asked: Compared[] } {
-	const original = originalIn(context.records, experiment);
-	const versions = experiment.setup.versions.filter(
-		(name) => name !== original && judged.samplesOf(name, false).length,
-	);
-	return {
-		versions,
-		asked: [
-			...selfCheckIn(context.records, experiment),
-			...versions.map((version) => ({
-				a: referenceOf(context.records, experiment, version),
-				b: version,
-			})),
-		],
-	};
 }
 
 export const rubricOfFile = (read: ExperimentFile, at: Date): Rubric => ({
@@ -123,8 +101,14 @@ function isReadingTheSame(
 	if (!changes.every(({ what }) => what === "reader changed")) return false;
 	const asNow = { ...held, setup: { ...held.setup, rubric } };
 	const judged = judgedOf(records, asNow, references);
-	return askedByStart(context, asNow, judged)
-		.asked.flatMap((each) => Compare.notCountedNow({ records }, judged, each))
+	const original = originalIn(records, held);
+	return [
+		...selfCheckIn(records, held),
+		...held.setup.versions
+			.filter((name) => name !== original && judged.samplesOf(name).length)
+			.map((name) => ({ a: referenceOf(records, held, name), b: name })),
+	]
+		.flatMap((each) => Compare.notCountedNow({ records }, judged, each))
 		.every(({ asked }) => asked === 0);
 }
 

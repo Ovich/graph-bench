@@ -49,7 +49,7 @@ function comparisonShown(
 		at,
 		a: setup.a,
 		b: setup.b,
-		...(setup.set ? { set: setup.set } : {}),
+		...(setup.isConfirming ? { isConfirming: true as const } : {}),
 		verdicts: verdicts.map(({ reading, grader, ...each }) =>
 			!hasResult(each)
 				? { reading, grader, standing: "not judged yet" }
@@ -245,11 +245,11 @@ function bestOf(
 	const original = versions.find((each) => each.original)?.name;
 	const read = versions.flatMap(({ name, result, decided }) => {
 		const whole = comparisons.filter(
-			({ n, a, b, set, verdicts }) =>
+			({ n, a, b, isConfirming, verdicts }) =>
 				n <= upTo &&
 				a === original &&
 				b === name &&
-				!set &&
+				!isConfirming &&
 				verdicts.every(({ standing }) => standing !== "not judged yet"),
 		);
 		const { verdicts = [] } =
@@ -380,7 +380,7 @@ function experimentShown(
 	);
 	const [named = ""] = Work.doing(records).split(": ");
 	// m2: the original against itself, asked again in the same line, is judgments of that line: counted with the version at
-	// work, as the dry run and start count them
+	// work, as try counts them
 	const selfChecks = standing.filter((each) => isSelfCheck(each));
 	const halt = haltOn(records, state, isUnderway);
 	// a version left behind has files too: only the last line's are with the judges
@@ -558,9 +558,7 @@ function experimentShown(
 				versions.findLast((each) => each.progress)?.stage ??
 				versions.findLast((each) => each.stage)?.stage ?? {
 					at: 1,
-					words: record.setup.cases.order
-						? "no version tried yet"
-						: "original replays · not started",
+					words: "no version tried yet",
 				}),
 			// a line that stopped before its version had anything to show
 			...(halt && !versions.some((each) => each.stage?.halt) ? { halt } : {}),
@@ -568,13 +566,7 @@ function experimentShown(
 		},
 		step: state.workOn,
 		...(state.final ? { final: state.final } : {}),
-		cases: state.cases.tuning.count + (state.cases.test?.count ?? 0),
-		...(record.setup.cases.order
-			? { recorded: record.setup.cases.order.length }
-			: {}),
-		heldBack: state.cases.test?.threads ?? 0,
-		heldBackCases: state.cases.test?.count ?? 0,
-		workedOn: state.cases.tuning.threads,
+		cases: state.cases.count,
 		spent: state.spent,
 		questions: state.rubric.criteria,
 		versions,

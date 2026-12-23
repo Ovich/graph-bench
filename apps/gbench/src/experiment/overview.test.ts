@@ -32,7 +32,6 @@ test("what an experiment is, each version's result against the original, and its
 		step: "shop/write",
 		final: "shop/send",
 		cases: 0,
-		recorded: 12,
 		stage: { words: "no version tried yet" },
 		comparisons: [],
 	});
@@ -337,7 +336,7 @@ test("a version can be read from before its first replay is in, as replays until
 	expect(versionIn(shop, "v1")?.result).toBeDefined();
 });
 
-test("a version being finished: how far its replays held back are, then their judges; then confirmed, by both its comparisons", async () => {
+test("a version being finished: how far the replays that confirm it are, then their judges; then confirmed, by both its comparisons", async () => {
 	const shop = shopWith({ conversations: 24 });
 	await shop.start();
 	const made = shop.worktree("a", SOONER);
@@ -352,7 +351,7 @@ test("a version being finished: how far its replays held back are, then their ju
 	const watching = setInterval(tell, 1);
 	await shop.judged(line);
 	clearInterval(watching);
-	// 8 conversations held back, 3 replays each
+	// 8 conversations no version ran on, 3 replays each
 	expect([...told].some((each) => /^replaying \d+\/24$/.test(each))).toBe(true);
 	expect([...told].some((each) => each.startsWith("judging "))).toBe(true);
 	expect(versionIn(shop, "v1")).toMatchObject({
@@ -366,13 +365,15 @@ test("a version being finished: how far its replays held back are, then their ju
 	expect(
 		comparisons
 			.filter(({ b }) => b === "v1")
-			.map(({ a, set }) => [a, set ?? "worked on"]),
+			.map(({ a, isConfirming }) => [
+				a,
+				isConfirming ? "confirms" : "worked on",
+			]),
 	).toEqual([
-		["original", "test"],
+		["original", "confirms"],
 		["original", "worked on"],
 	]);
-	expect([best?.version, phase]).toEqual(["v1", "ended"]);
-	expect(seen(shop)).toMatchObject({ ended: "finished", heldBack: 0 });
+	expect([best?.version, phase]).toEqual(["v1", "running"]);
 }, 20_000);
 
 test("a version confirmed is the best whatever else reads better; what was found of it last is said", async () => {

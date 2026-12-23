@@ -1,4 +1,4 @@
-// What `start <file> --dry-run` says of the store beside the cases (store-capture §6, §15): a whole graph must be served
+// What `start <file>` says of the store beside the cases (store-capture §6, §15): a whole graph must be served
 // and named so, its replays need the store hook, runs recorded without it hold no seed; a step case on a graph that uses
 // the store is not seeded. Each line said once, with its fix.
 import type { ExperimentFile } from "@graph-bench/contracts";

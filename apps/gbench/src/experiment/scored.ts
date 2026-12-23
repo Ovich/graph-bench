@@ -1,7 +1,7 @@
 // A version scored: the comparisons its verdict rests on drawn, then their judges waited for. It ends without them when
 // nobody takes the files, or no answer comes any more; the same line goes on from there.
 import { EXIT } from "@graph-bench/contracts";
-import { type CaseSet, Compare, type JudgedExperiment } from "../compare";
+import { Compare, type JudgedExperiment, type Sides } from "../compare";
 import { benchHomeOf, isOwnHome } from "../lib/bench-home";
 import { invokedCommand } from "../lib/command-lines";
 import { plural } from "../lib/plural";
@@ -20,7 +20,7 @@ function judgingAgentLine(): string {
 	return `${invokedCommand()} judge${isOwnHome(home) ? "" : `, with GBENCH_HOME=${home} in its environment`}`;
 }
 
-/** T85, T116c: said once at the start of every line that judges (start, try, finish), as the agent launches it beside. */
+/** T85, T116c: said once at the start of every line that judges (try, finish), as the agent launches it beside. */
 export const judgingAgentBeside = (): string =>
 	`  the judging agent, beside this line in a shell of its own: ${judgingAgentLine()}`;
 
@@ -48,21 +48,14 @@ const JUDGES_WAIT: JudgesWait = {
 	answerMs: 25 * 60_000,
 };
 
-export interface Compared {
-	a: string;
-	b: string;
-	set?: CaseSet;
-}
-
 /**
  * V5-5: the judgments a change of the questions asks again on the kept replays, by what changed, one line each: the one
- * count the dry run says (`lacking` the replays still to make), and start, try and finish as they draw them again.
+ * count try and finish say as they draw them again.
  */
-export function reaskedLines(
+function reaskedLines(
 	{ records }: { records: Records },
 	experiment: JudgedExperiment,
-	asked: readonly Compared[],
-	lacking = 0,
+	asked: readonly Sides[],
 ): string[] {
 	const byWhat = new Map<
 		string,
@@ -86,7 +79,7 @@ export function reaskedLines(
 	return [...byWhat].map(
 		([what, { asked: again, of, names }]) =>
 			// C3-8: in plain words, the new replays said apart
-			`${what}: ${again} of ${plural(of, "judgment")} asked again on the replays already kept${again < of ? " (the rest unchanged)" : ""}; ${lacking ? plural(lacking, "new replay") : "no new replays"} (${[...names].join(", ")})`,
+			`${what}: ${again} of ${plural(of, "judgment")} asked again on the replays already kept${again < of ? " (the rest unchanged)" : ""}; no new replays (${[...names].join(", ")})`,
 	);
 }
 
@@ -98,7 +91,7 @@ export async function scored(
 		notes,
 	}: Pick<VerbContext<Records>, "records" | "say" | "notes">,
 	experiment: JudgedExperiment,
-	asked: readonly Compared[],
+	asked: readonly Sides[],
 	againLine: string,
 	wait?: JudgesWait,
 ): Promise<ComparisonRecord[]> {

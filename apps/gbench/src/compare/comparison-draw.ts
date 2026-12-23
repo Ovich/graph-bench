@@ -49,7 +49,8 @@ export type AnsweredHandOuts = ReadonlyMap<
 
 export interface DrawAsked {
 	experiment: number;
-	set: "tuning" | "test" | "fresh";
+	/** On the cases that confirm `b`, else on those worked on. */
+	isConfirming: boolean;
 	a: string;
 	b: string;
 	criteria: RubricCriterion[];
@@ -641,7 +642,7 @@ export function drawComparison(asked: DrawAsked): Drawn {
 			a: asked.a,
 			b: asked.b,
 			selfCheck: isSelfCheck,
-			...(asked.set === "tuning" ? {} : { set: asked.set }),
+			...(asked.isConfirming ? { isConfirming: true as const } : {}),
 			...asked.bar,
 			threads: asked.threads,
 			criteria: asked.criteria,

@@ -9,20 +9,15 @@ import type { VerbAnswer } from "@graph-bench/contracts";
 import { setCap } from "../cost/spending-cap";
 import { git } from "../lib/git-fixture";
 import type { VerbContext } from "../lib/verb-handler";
-import {
-	type CaseRecord,
-	type ExperimentRecord,
-	Records,
-	type SampleRecord,
-} from "../records";
+import { type CaseRecord, Records, type SampleRecord } from "../records";
 import { ReplayEnded } from "../replay";
-import { casesPinned, casesThere } from "./cases-picked";
 import { finishVerbOf } from "./finish-verb";
 import { judgeVerbOf } from "./judge-verb";
 import type { ReplaySender } from "./replays";
-import { startVerbOf } from "./start-verb";
+import { startVerb } from "./start-verb";
 import { tryVerbOf } from "./try-verb";
-import { type Ways, withReplays } from "./working";
+import { casesDrawn } from "./waves";
+import type { Ways } from "./working";
 
 export const MODEL = "claude-haiku-5-5";
 /** What every conversation ran with, and cannot be replayed without. */
@@ -114,11 +109,6 @@ export interface Shop {
 		flags?: Record<string, string | boolean>,
 		file?: string,
 	) => Promise<VerbAnswer>;
-	/**
-	 * Started, then as an experiment kept before a try said how many cases: those worked on chosen at its start and the
-	 * original replayed on them, a third of the conversations held back from 12 on.
-	 */
-	startBefore: () => Promise<VerbAnswer>;
 	/** With no `cases` said and none used yet, on the first six. */
 	tryIt: (
 		worktree: string,
@@ -260,45 +250,10 @@ export function shopWith({
 			git(worktree, "commit", "-qam", `it says: ${reply}`);
 		},
 		start: (flags, file = path) =>
-			startVerbOf(ways)(context, request("start", file, flags)),
-		startBefore: async () => {
-			const started = await startVerbOf(ways)(context, request("start", path));
-			const experiment = records.experiments.list()[0];
-			if (!experiment) return started;
-			const { listed, order } = casesThere(context, experiment);
-			const threads = [...new Set(listed.map((each) => each.conversation))];
-			const held = new Set(
-				threads.length < 12
-					? []
-					: threads.slice(-Math.max(6, Math.floor(threads.length / 3))),
-			);
-			const isHeld = new Map(
-				listed.map((each) => [each.name, held.has(each.conversation)]),
-			);
-			casesPinned(context, experiment, order);
-			const { asked: _, ...setup } = experiment.setup;
-			records.experiments.setup(experiment.n, {
-				...setup,
-				cases: {
-					tuning: order.filter((name) => !isHeld.get(name)),
-					...(held.size
-						? { test: order.filter((name) => isHeld.get(name)) }
-						: {}),
-				},
-			});
-			const old = records.experiments.get(experiment.n) as ExperimentRecord;
-			await withReplays(context, ways, {
-				experiment: old,
-				versions: ["original"],
-				cases: old.setup.cases.tuning,
-				replaysOf: () => setup.replays,
-				againLine: "gbench start",
-			});
-			return started;
-		},
+			startVerb(context, request("start", file, flags)),
 		tryIt: (made, flags = {}) => {
 			const [newest] = records.experiments.list();
-			const isFirst = newest?.setup.cases.tuning.length === 0;
+			const isFirst = newest && !casesDrawn(newest.setup).length;
 			return tryVerbOf(ways)(
 				context,
 				request("try", made, {
@@ -323,8 +278,8 @@ export function shopWith({
 			});
 		},
 		cases: () => {
-			const { tuning } = records.experiments.list()[0]?.setup.cases ?? {};
-			return tuning ?? [];
+			const [newest] = records.experiments.list();
+			return newest ? casesDrawn(newest.setup) : [];
 		},
 		judged: async (line) => (await Promise.all([line, judging()]))[0],
 		sent,

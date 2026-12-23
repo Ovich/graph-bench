@@ -52,7 +52,7 @@ function decidedText({ by }: ExperimentFile): string {
 		.join(" · ");
 }
 
-/** How much was asked of the conversations held back, and why more than the first time. */
+/** How much was asked of the cases that confirm it, and why more than the first time. */
 function lookText({
 	look,
 	lookedIn = [],
@@ -69,10 +69,8 @@ function lookText({
 	];
 }
 
-const outcomeOf = ({ isConfirmed, why, on, toSettle }: Finished) =>
-	toSettle
-		? `not confirmed: ${why}`
-		: `${isConfirmed ? "confirmed" : "not confirmed"} on ${on} · ${why}`;
+const outcomeOf = ({ isConfirmed, why, on }: Finished) =>
+	`${isConfirmed ? "confirmed" : "not confirmed"} on ${on} · ${why}`;
 
 const firstText = ({ first }: Finished): string | undefined =>
 	first &&
@@ -84,7 +82,7 @@ export function finishedLines(
 	experiment: ExperimentRecord,
 	finished: Finished,
 ): string[] {
-	const { version, what, held, workedOn, worse, label, toSettle } = finished;
+	const { version, what, held, workedOn, worse } = finished;
 	const { cost, goodEnough, finalUse } = workedOn;
 	const asked = (
 		label: string,
@@ -102,7 +100,6 @@ export function finishedLines(
 	const first = firstText(finished);
 	return [
 		[version, what, outcomeOf(finished)].filter(Boolean).join(" · "),
-		...(toSettle ? [line("to settle it", toSettle)] : []),
 		...(first ? [line("but", first)] : []),
 		...(held ? asked("final step", held, true) : []),
 		...(finalUse
@@ -114,7 +111,7 @@ export function finishedLines(
 				]
 			: []),
 		...(held
-			? [...asked(label, held, false), ...rightLines(records, held)]
+			? [...asked("new cases", held, false), ...rightLines(records, held)]
 			: []),
 		...asked("worked on", workedOn),
 		...labelled("reads worse", worse, (each) => each),
@@ -238,16 +235,10 @@ function reportText(
 		"",
 		`**${version}${what ? `, ${what}` : ""}: ${outcomeOf(finished)}.**`,
 		"",
-		...(finished.toSettle ? [`To settle it: ${finished.toSettle}.`, ""] : []),
 		...(first ? [`**${first}.**`, ""] : []),
 		`Worked on ${stepText(read.workOn)}, measured from \`${from}\`; the version is \`${records.versions.get(version)?.commit.slice(0, 7) ?? ""}\` on ${records.versions.get(version)?.ref ?? ""}.`,
 		"",
-		row(
-			"question",
-			"asked",
-			"on the cases worked on",
-			finished.provesLess ? "on new replays of them" : `on ${finished.on}`,
-		),
+		row("question", "asked", "on the cases worked on", `on ${finished.on}`),
 		row("---", "---", "---", "---"),
 		...questionRows(experiment, finished),
 		"",

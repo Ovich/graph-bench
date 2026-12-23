@@ -13,7 +13,7 @@ export interface Wave {
 	at: string;
 	cases: string[];
 	replays: number;
-	/** Named one by one or by a tag, not counted from the order. */
+	/** Named one by one, not counted from the order. */
 	picked?: true;
 }
 
@@ -30,24 +30,15 @@ export interface AskedOfVersion {
 export interface ExperimentSetup {
 	/** Where its file is, and what it said when it was last taken. */
 	file: { path: string; read: ExperimentFile };
-	/** How many replays a case it asks of a version, unless the line says. */
-	replays: number;
-	/**
-	 * The cases its versions were asked to run on so far, by name; `order`, every recorded one, as a count takes them. One
-	 * started when its cases were still chosen at the start has no order: `tuning` is all of them, `test` those held back.
-	 */
-	cases: { tuning: string[]; test?: string[]; order?: string[] };
 	/** Version names, the original first. */
 	versions: string[];
-	/** By version, the original aside: it runs on the cases of whatever is judged against it. */
+	/** What was asked of each version: the cases it has are those. The original aside, which runs on the cases of whatever is judged against it. */
 	asked?: Record<string, AskedOfVersion>;
 	/** The commit the original was when it started: what it is measured from, whatever was pinned since. */
 	original: string;
 	/** The questions in force; from their first change on, every set that held, it last. */
 	rubric: Rubric;
 	rubrics?: Rubric[];
-	/** The replays of cases worked on that were made to confirm a version, by sample id: no verdict of a `try` reads them. */
-	fresh?: string[];
 	/** ISO, by the records' clock: when each line that sent replays began; a stage done over several says so (V8-8). */
 	replayLinesBegan?: string[];
 }

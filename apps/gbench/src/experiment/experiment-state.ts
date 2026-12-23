@@ -1,22 +1,10 @@
-// An experiment as it stands: its file's lines, its cases on either side, what its replays cost. One runs at a time.
-import {
-	CONFIDENCE,
-	type ExperimentState,
-	leastCasesAt,
-	tuningConfidence,
-	type WorkOn,
-} from "@graph-bench/contracts";
+// An experiment as it stands: its file's lines, its cases, what its replays cost. One runs at a time.
+import type { ExperimentState, WorkOn } from "@graph-bench/contracts";
 import { Cases } from "../cases";
 import type { JudgedExperiment } from "../compare";
-import { plural } from "../lib/plural";
-import type {
-	ComparisonRecord,
-	ExperimentRecord,
-	Records,
-	SampleRecord,
-} from "../records";
+import type { ExperimentRecord, Records, SampleRecord } from "../records";
 import { rubricsOf } from "./rubric-history";
-import { confirmingOn, isGrowing, wantedOf } from "./waves";
+import { casesDrawn, confirmingOn, wantedOf } from "./waves";
 
 export const experimentAddress = (n: number): string => `exp:${n}`;
 
@@ -38,18 +26,6 @@ export const referenceOf = (
 	version: string,
 ): string =>
 	experiment.setup.asked?.[version]?.against ?? originalIn(records, experiment);
-
-/** The chances a version had to read better by luck, as its bar counts them: `2 versions and 1 change of the questions`. */
-export function triedText({
-	tried,
-	rubric,
-}: Pick<ComparisonRecord["setup"], "tried" | "rubric">): string {
-	const changes = rubric - 1;
-	return [
-		plural(tried, "version"),
-		...(changes ? [`${plural(changes, "change")} of the questions`] : []),
-	].join(" and ");
-}
 
 /** The experiment a version was tried in: the running one, else the newest that holds it. */
 export function experimentOfVersion(
@@ -95,15 +71,8 @@ export function stateOf(
 	experiment: ExperimentRecord,
 ): ExperimentState {
 	const { n, setup } = experiment;
-	const { cases, versions } = setup;
+	const { versions } = setup;
 	const { read } = setup.file;
-	const tried = versions.filter(
-		(name) => !records.versions.get(name)?.original,
-	).length;
-	const counted = (set: readonly string[], confidence: number) => ({
-		...Cases.countedOf(Cases.named(records, set)),
-		needed: leastCasesAt(confidence),
-	});
 	return {
 		n,
 		address: experimentAddress(n),
@@ -116,13 +85,7 @@ export function stateOf(
 		...(read.goodEnough ? { goodEnough: read.goodEnough } : {}),
 		by: read.by,
 		disputed: read.disputed,
-		cases: {
-			tuning: counted(
-				cases.tuning,
-				tuningConfidence(cases.test !== undefined || isGrowing(setup), tried),
-			),
-			...(cases.test ? { test: counted(cases.test, CONFIDENCE) } : {}),
-		},
+		cases: Cases.countedOf(Cases.named(records, casesDrawn(setup))),
 		versions: versions.map((name) => {
 			const { commit = "", original = false } =
 				records.versions.get(name) ?? {};
@@ -140,20 +103,15 @@ export function stateOf(
 	};
 }
 
-/** Experiment `n`'s samples on one version, those reused from another experiment included; those made to confirm it apart. */
+/** Experiment `n`'s samples on one version, those reused from another experiment included. */
 export function samplesOf(
 	records: Records,
 	n: number,
 	version: string,
-	isFresh = false,
 ): SampleRecord[] {
-	const fresh = new Set(records.experiments.get(n)?.setup.fresh);
 	return records.experiments
 		.held(n)
-		.filter(
-			(each) =>
-				each.version === version && fresh.has(each.sampleId) === isFresh,
-		)
+		.filter((each) => each.version === version)
 		.flatMap((each) => {
 			const sample = records.samples.get(each.sampleId);
 			return sample ? [sample] : [];
@@ -170,7 +128,8 @@ export const comparisonsOf = (
 	return records.comparisons
 		.of(experiment.n)
 		.filter(
-			({ setup }) => setup.b === version && !setup.set && setup.a === reference,
+			({ setup }) =>
+				setup.b === version && !setup.isConfirming && setup.a === reference,
 		);
 };
 
@@ -196,13 +155,10 @@ export function judgedOf(
 			name,
 			...(records.versions.get(name)?.original ? { original: true } : {}),
 		})),
-		cases: setup.cases,
-		isConfirmable: isGrowing(setup) || setup.cases.test !== undefined,
-		askedOn: (version, { b, set }) =>
-			set ? confirmingOn(setup, b) : wantedOf(setup, version),
+		askedOn: (version, { b, isConfirming }) =>
+			isConfirming ? confirmingOn(setup, b) : wantedOf(setup, version),
 		...(references ? { references } : {}),
-		replays: setup.replays,
-		samplesOf: (version, isFresh) => samplesOf(records, n, version, isFresh),
+		samplesOf: (version) => samplesOf(records, n, version),
 	};
 }
 

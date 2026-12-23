@@ -1,18 +1,16 @@
-// An experiment `start --dry-run` drafted or checked, not started (prototype setup-progress): on its line in the
-// list, the next of its four steps; on its own page, each step in the CLI's own words and, once checked, how many cases
-// are recorded.
+// An experiment drafted, not started (prototype setup-progress): on its line in the list, the next of its three steps; on
+// its own page, each step in the CLI's own words.
 import type { ExperimentSetup } from "@graph-bench/contracts";
 import { budgetOf, countOf } from "../lib/amount-words";
 import { lastWordsOf } from "./verdict-figures";
 import "./setup-steps.css";
 
-const STEPS = ["drafted", "questions", "checked", "budget"] as const;
+const STEPS = ["drafted", "questions", "budget"] as const;
 
 const NEXT: Record<ExperimentSetup["done"], string> = {
 	1: "next: write its questions",
-	2: "next: check it",
-	3: "next: the person's yes to a budget",
-	4: "ready",
+	2: "next: the person's yes to a budget",
+	3: "ready",
 };
 
 /** On its line in the list: what comes next; ready, that word alone (T123 V2-21: results, not sentences). */
@@ -43,7 +41,7 @@ function StepWords(props: {
 	now: number;
 }) {
 	const { setup, now } = props;
-	const { done, file, checked, budget, questions } = setup;
+	const { done, file, budget, questions } = setup;
 	switch (props.step) {
 		case "drafted":
 			return (
@@ -73,42 +71,16 @@ function StepWords(props: {
 					{questions.mustNotWorsen} must not worsen
 				</>
 			);
-		case "checked": {
-			if (!checked)
-				return "your agent checks it once the questions are written";
-			return (
-				<>
-					{countOf(checked.of, "recorded case")}
-					{checked.conversations < checked.of && (
-						<> of {countOf(checked.conversations, "conversation")}</>
-					)}
-					{checked.outside.length > 0 && (
-						<>
-							{" "}
-							· {countOf(checked.outside.length, "read")} outside the seed, in{" "}
-							{checked.outside.map((namespace) => (
-								<code key={namespace}>{namespace} </code>
-							))}
-						</>
-					)}
-				</>
-			);
-		}
 		case "budget":
 			return budget.given !== undefined ? (
 				<>{budgetOf(budget.given)} for this project</>
 			) : (
-				<>
-					{budget.needed === undefined
-						? "once checked, what it costs"
-						: `needs about ${budgetOf(budget.needed)}`}
-					: your yes to a budget, given through your agent
-				</>
+				"your yes to a budget, given through your agent"
 			);
 	}
 }
 
-/** On the draft's page: the four steps, done, next or to do, then the start. */
+/** On the draft's page: the three steps, done, next or to do, then the start. */
 export function SetupSteps(props: { setup: ExperimentSetup; now: number }) {
 	const { setup } = props;
 	const markOf = (at: number) =>
