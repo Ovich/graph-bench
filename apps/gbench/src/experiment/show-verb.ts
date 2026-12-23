@@ -162,9 +162,9 @@ export function showExperiment(
 		);
 	const notWon =
 		request.flags["not-won"] === true
-			? notWonAnswer(context, tried, version)
+			? notWonAnswer(context, tried, version, addresses.showLine)
 			: undefined;
-	if (notWon) return mine(notWon);
+	if (notWon) return notWon;
 	const { against } = request.flags;
 	return typeof against === "string"
 		? againstAnswer(context, tried, version, against, addresses)
