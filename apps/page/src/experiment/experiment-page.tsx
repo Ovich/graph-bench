@@ -44,6 +44,7 @@ import { finalStepOf, isAskedAt } from "./steps";
 import { placeOf, VersionsPanel } from "./version-list";
 import { VersionMenu } from "./version-menu";
 import { CloseButton, Steps, VersionPanel } from "./version-panel";
+import { listedIn } from "./wave-band";
 import "./experiment-page.css";
 import { Loading } from "../lib/loading";
 
@@ -230,8 +231,9 @@ export function ExperimentPage(props: {
 		of,
 		detail?.pairs ?? NO_PAIRS,
 		detail?.cases ?? NO_CASES,
+		experiment.versions.find(({ name }) => name === detail?.b)?.waves,
 	);
-	const listed = choice.byCase.flatMap(([, rows]) => rows);
+	const listed = listedIn(choice.waves);
 	const answered = detail?.comparison?.files.reduce(
 		(sum, file) => sum + file.answered,
 		0,

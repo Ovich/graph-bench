@@ -318,15 +318,19 @@ export function VersionList(props: {
 	);
 }
 
-/** `7 conversations (+6 held back)`: those worked on and those held back, one unit, as every verb counts them (T123). */
+/** `8 of 30 cases`: those its versions ran on, of those recorded; one that held some back from its start, `7 conversations
+ * (+6 held back)`, one unit, as every verb counts them (T123). */
 export const heldBackWordsOf = ({
 	cases,
 	workedOn,
 	heldBack,
+	recorded,
 }: OverviewExperiment): string =>
 	heldBack
 		? `${countOf(workedOn, "conversation")} (+${heldBack} held back)`
-		: countOf(cases, "case");
+		: recorded === undefined
+			? countOf(cases, "case")
+			: `${cases} of ${countOf(recorded, "case")}`;
 
 /** The panel: what the experiment asks, its key figures, its versions. */
 export function VersionsPanel(props: {
@@ -363,7 +367,9 @@ export function VersionsPanel(props: {
 					title={
 						experiment.heldBack
 							? `${countOf(experiment.workedOn, "conversation")} to work on, ${experiment.heldBack} held back for the finish`
-							: undefined
+							: experiment.recorded === undefined
+								? undefined
+								: "The recorded cases its versions ran on"
 					}
 					onClick={() => onAddress(setupAddressOf(experiment.n))}
 				>

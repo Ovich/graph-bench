@@ -15,7 +15,10 @@ import { Tag } from "./verdict-parts";
 import { comparisonsWith } from "./version-list";
 
 /** What a comparison was drawn on, when it was to confirm. */
-export const SET_WORDS = { test: "held back", fresh: "fresh replays" } as const;
+export const SET_WORDS = {
+	test: "confirmation",
+	fresh: "fresh replays",
+} as const;
 
 const columnsOf = (
 	{ questions }: OverviewExperiment,

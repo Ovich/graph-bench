@@ -51,7 +51,7 @@ const choiceOf = (filter: CaseFilter = { all: true }): CaseChoice => ({
 	filter,
 	order: { by: { name: true }, lowestFirst: true },
 	isUnderWay: false,
-	byCase: [],
+	waves: [],
 	onFilter: () => {},
 	onOrder: () => {},
 });
@@ -275,6 +275,7 @@ test("how many are held back stands behind the cases' count, and how it ended in
 	);
 	expect(textOf(headOf(held))).toContain("7 conversations (+6 held back)");
 	expect(headOf({})).not.toContain("to work on");
+	expect(textOf(headOf({ cases: 8, recorded: 30 }))).toContain("8 of 30 cases");
 	expect(textOf(headOf({ phase: "ended", ended: "finished" }))).toContain(
 		"Is the reply warmer? finished",
 	);
@@ -323,7 +324,7 @@ test("one version: what it changed, what it is read against, its code; nothing o
 	});
 	const said = textOf(html);
 	expect(said).toStartWith(
-		"v3 warmer, and shorter confirmed ‹ 2 of 2 › × against original original · held back v2 Code · 1 file 3 comparisons ▾ 30 pairs to label judged 18 Dec, 11:00",
+		"v3 warmer, and shorter confirmed ‹ 2 of 2 › × against original original · confirmation v2 Code · 1 file 3 comparisons ▾ 30 pairs to label judged 18 Dec, 11:00",
 	);
 	for (const caveat of ["tried", "by chance", "missing", "Replayed with"]) {
 		expect(said).not.toContain(caveat);

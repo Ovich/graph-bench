@@ -23,8 +23,9 @@ import { StageLine, StageSteps } from "./stage";
 import { dayTimeOf, sinceOf } from "./verdict-figures";
 import { Tag } from "./verdict-parts";
 import { DecidedTag, placeOf } from "./version-list";
+import { showWave } from "./wave-band";
 
-/** What a version can be read against: its newest comparison with each, the original first, then those held back. */
+/** What a version can be read against: its newest comparison with each, the original first, then those that confirm it. */
 export function sidesOf(
 	{ comparisons, versions }: OverviewExperiment,
 	version: string,
@@ -308,7 +309,11 @@ export function VersionPanel(props: {
 			{/* W-16: the stage as it stands, running or done, then the table: its result is the table's alone */}
 			{readable[at]?.stage && (
 				<>
-					<StageSteps stage={readable[at].stage} version={name} />
+					<StageSteps
+						stage={readable[at].stage}
+						version={name}
+						onWave={(n) => showWave(cases.current, n)}
+					/>
 					<StageLine stage={readable[at].stage} />
 				</>
 			)}
@@ -360,13 +365,13 @@ function sideToldOf(
 	);
 	if (!isOriginal) return `Compared with ${a}.`;
 	return set === "test"
-		? "Compared with the original, on the conversations held back."
+		? "Compared with the original, on conversations it had not run on."
 		: set === "fresh"
 			? "Compared with the original, on fresh replays."
 			: "Compared with the original.";
 }
 
-/** `original`, `original · held back`; one that isn't the newest of its kind says when it was judged. */
+/** `original`, `original · confirmation`; one that isn't the newest of its kind says when it was judged. */
 const sideWordsOf = (
 	sides: readonly OverviewComparison[],
 	{ n, a, set, at }: OverviewComparison,

@@ -106,11 +106,11 @@ test("drafted: a line of its own, its goal or its file, the next step, its size"
 	);
 });
 
-test("checked and budget given: the next step on the line, the cases it chose", () => {
+test("checked and budget given: the next step on the line, the cases recorded", () => {
 	expect(textOf(shown({ setups: [setupAt(3)] }))).toContain(
-		"next: the person's yes to a budget 13 cases · 2 questions 2 min",
+		"next: the person's yes to a budget 14 cases · 2 questions 2 min",
 	);
-	expect(textOf(shown({ setups: [setupAt(4)] }))).toContain("ready 13 cases");
+	expect(textOf(shown({ setups: [setupAt(4)] }))).toContain("ready 14 cases");
 });
 
 const opened = (setup: ExperimentSetup) =>
@@ -135,7 +135,7 @@ test("a draft opened: the way back, its goal, then its steps, the line that star
 	);
 });
 
-test("opened once drafted: each step in the CLI's words, the mix to come", () => {
+test("opened once drafted: each step in the CLI's words", () => {
 	const text = textOf(
 		renderToStaticMarkup(<SetupSteps setup={setupAt(1)} now={NOW} />),
 	);
@@ -144,27 +144,21 @@ test("opened once drafted: each step in the CLI's words, the mix to come", () =>
 			"● questions 0 of 2 written: better and must not worsen still hold their placeholders " +
 			"○ checked your agent checks it once the questions are written " +
 			"○ budget once checked, what it costs: your yes to a budget, given through your agent " +
-			"then your agent starts it The mix of cases shows once it is checked.",
+			"then your agent starts it",
 	);
 });
 
-test("opened once checked: every short value named, on the step and in the mix, with its fix", () => {
+test("opened once checked: how many cases are recorded, and of how many conversations", () => {
 	const html = renderToStaticMarkup(
 		<SetupSteps setup={setupAt(3)} now={NOW} />,
 	);
 	const text = textOf(html);
 	expect(text).toContain(
-		'✓ checked 13 chosen of 14 · short: stage:empty by 3, stage:full by 8 · 1 stale, not replayed · 1 read outside the seed, in ["preferences"]',
+		'✓ checked 14 recorded cases of 9 conversations · 1 stale, not replayed · 1 read outside the seed, in ["preferences"]',
 	);
 	expect(text).toContain(
 		"● budget needs about $0.40: your yes to a budget, given through your agent",
 	);
-	expect(text).toContain(
-		"13 cases, spread evenly by stage empty 5 cases · 3 short partial 8 cases full 0 cases · 8 short more would come from new conversations recorded with your app",
-	);
-	// bars scaled to the wanted count
-	expect(html).toContain('style="width:62.5%"');
-	expect(html).toContain('style="width:100%"');
 	expect(
 		textOf(renderToStaticMarkup(<SetupSteps setup={setupAt(4)} now={NOW} />)),
 	).toContain("✓ budget $5.00 for this project");

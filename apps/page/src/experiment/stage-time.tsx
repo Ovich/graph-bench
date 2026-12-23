@@ -115,7 +115,12 @@ export function StageTipWords(props: {
 	waitsOn?: string | undefined;
 }) {
 	const { times, now, stopped } = props;
-	const rows: [string, string][] = [];
+	const rows = (times?.waves ?? []).map(
+		({ done, of }, at): [string, string] => [
+			`wave ${at + 1}`,
+			`${done} of ${of}`,
+		],
+	);
 	if (times?.reused)
 		rows.push(["reused", `${times.reused} from other experiments`]);
 	if (times?.startedAt) rows.push(["started", dayAndTimeOf(times.startedAt)]);
@@ -186,7 +191,10 @@ export function useTappedTip(steps: RefObject<HTMLElement | null>) {
 				"[data-tapped-tip]",
 			);
 			const at =
-				box && steps.current?.contains(box)
+				// a wave's segment shows its cases, no tip over them
+				box &&
+				steps.current?.contains(box) &&
+				!(event.target as Element).closest("button")
 					? (box.getAttribute("data-tapped-tip") ?? undefined)
 					: undefined;
 			if (at !== undefined && (event.target as Element).closest(".stage-tip"))

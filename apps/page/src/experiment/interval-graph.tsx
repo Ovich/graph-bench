@@ -5,6 +5,7 @@ import {
 	type CaseSummary,
 	type CriterionVerdict,
 	casesByWay,
+	scoreSpanWordsOf,
 } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
 import { Explained } from "../lib/explained";
@@ -15,6 +16,7 @@ import {
 	placeOn,
 	placesOf,
 	resultOf,
+	spreadPlacesOf,
 	tooFewWordsOf,
 } from "./verdict-figures";
 import "./interval-graph.css";
@@ -32,6 +34,22 @@ const Bar = (props: {
 			<i style={{ left: `${low}%`, width: `${Math.max(high - low, 1)}%` }} />
 			<b style={{ left: `${value}%` }} />
 		</>
+	);
+};
+
+/** Between its two marks, how far the original moves against itself: a result inside is what noise alone gives. */
+const NoiseBand = ({ verdict }: { verdict: CriterionVerdict }) => {
+	const places = spreadPlacesOf(verdict);
+	return (
+		places && (
+			<s
+				data-component="NoiseBand"
+				style={{
+					left: `${places.low}%`,
+					width: `${Math.max(places.high - places.low, 1)}%`,
+				}}
+			/>
+		)
 	);
 };
 
@@ -106,6 +124,7 @@ export function IntervalTip(props: {
 				{dots.map(({ name, left, bottom }) => (
 					<u key={name} style={{ left: `${left}%`, bottom }} />
 				))}
+				<NoiseBand verdict={verdict} />
 				<Bar places={places} />
 			</div>
 			<div className="ends">
@@ -131,6 +150,17 @@ export function IntervalTip(props: {
 					confidence interval: {intervalWordsOf(verdict)}, where more cases
 					would likely put it
 				</dd>
+				{verdict.spread && (
+					<>
+						<dt aria-hidden="true">
+							<s />
+						</dt>
+						<dd>
+							noise band: {scoreSpanWordsOf(verdict, verdict.spread)}, the
+							original against itself
+						</dd>
+					</>
+				)}
 			</dl>
 			<p>
 				{said}: <span className="word">{word}</span>
@@ -153,6 +183,7 @@ export function IntervalGraph(props: {
 			says={props.says}
 			onPress={props.onCases}
 		>
+			<NoiseBand verdict={props.verdict} />
 			<Bar places={places} />
 		</Explained>
 	);

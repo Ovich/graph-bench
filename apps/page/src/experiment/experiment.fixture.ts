@@ -287,18 +287,10 @@ export const setupAt = (
 	...(done >= 3 && {
 		at: "2026-12-18T10:58:00.000Z",
 		checked: {
-			chosen: 13,
 			of: 14,
+			conversations: 9,
 			stale: 1,
 			outside: ['["preferences"]'],
-			balance: {
-				key: "stage",
-				values: [
-					{ value: "empty", chosen: 5, wanted: 8, kept: 5 },
-					{ value: "partial", chosen: 8, wanted: 8, kept: 9 },
-					{ value: "full", chosen: 0, wanted: 8, kept: 0 },
-				],
-			},
 		},
 		budget: { needed: 0.4 },
 	}),

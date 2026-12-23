@@ -1,5 +1,5 @@
-// A drafted experiment opened from the list, in the frame an experiment opens in: its goal, then its setup steps with the
-// mix of cases it chose and the line that starts it; the crumbs and Escape lead back to the list.
+// A drafted experiment opened from the list, in the frame an experiment opens in: its goal, then its setup steps and the
+// line that starts it; the crumbs and Escape lead back to the list.
 import type { ExperimentSetup } from "@graph-bench/contracts";
 import { type CSSProperties, useEffect, useRef } from "react";
 import { isTextField } from "../lib/text-field";

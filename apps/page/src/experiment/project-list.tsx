@@ -120,9 +120,7 @@ const listColumns = (now: number): ListColumn[] => [
 			<span className="pl-quiet">{sizeWords(cases, questions.length)}</span>
 		),
 		draftCell: ({ checked, questions }) => (
-			<span className="pl-quiet">
-				{sizeWords(checked?.chosen, questions.of)}
-			</span>
+			<span className="pl-quiet">{sizeWords(checked?.of, questions.of)}</span>
 		),
 	},
 	{

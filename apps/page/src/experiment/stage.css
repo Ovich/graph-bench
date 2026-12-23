@@ -264,7 +264,7 @@
 		max-height: none;
 		text-align: right;
 	}
-	.stage-steps i {
+	.stage-steps :is(i, .wave-segments) {
 		grid-column: 1 / -1;
 	}
 	.stage-steps > div .stage-tip,

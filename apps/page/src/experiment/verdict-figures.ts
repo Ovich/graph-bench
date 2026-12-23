@@ -183,6 +183,17 @@ export function placesOf(
 	};
 }
 
+/** Where the original's own spread against itself stands on that scale; none before it is read. */
+export function spreadPlacesOf(
+	verdict: Scaled & Pick<CriterionVerdict, "spread">,
+): { low: number; high: number } | undefined {
+	const { winRate, spread } = verdict;
+	if (!spread) return undefined;
+	const place = (value: number) =>
+		winRate ? within(value) : placeOn(verdict, value);
+	return { low: place(spread.low), high: place(spread.high) };
+}
+
 /** `17 Dec`. */
 const dayOf = (at: string): string =>
 	new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short" });

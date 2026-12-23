@@ -31,6 +31,19 @@
 	/* 3:1 at least against the panel, in both themes (T46) */
 	background: var(--faint);
 }
+/* the noise band: its two delimiters alone, filled while pointed at */
+:is(.interval-graph, .interval-tip) s {
+	position: absolute;
+	top: 0;
+	height: 14px;
+	border: solid var(--mute);
+	border-width: 0 1px;
+	text-decoration: none;
+}
+.interval-graph:is(:hover, :focus-visible) s,
+.interval-tip s {
+	background: color-mix(in srgb, var(--faint) 18%, transparent);
+}
 .interval-graph b {
 	position: absolute;
 	top: 1px;
@@ -47,6 +60,10 @@
 }
 
 /* the same graph, larger */
+.interval-tip .plot s {
+	top: auto;
+	bottom: -1px;
+}
 .interval-tip {
 	padding: 4px 2px 2px;
 	color: var(--mute);
@@ -112,6 +129,9 @@
 .interval-tip dt > * {
 	position: static;
 	margin: 0;
+}
+.interval-tip dt s {
+	width: 14px;
 }
 .interval-tip dt i {
 	width: 14px;

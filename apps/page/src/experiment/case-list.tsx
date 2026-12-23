@@ -3,12 +3,14 @@
 // on one line. While replays and answers come in nothing moves.
 import type {
 	CaseSummary,
+	OverviewVersion,
 	PairReadingSummary,
 	PairRow,
 	RubricCriterion,
 } from "@graph-bench/contracts";
 import {
 	type CSSProperties,
+	Fragment,
 	type RefObject,
 	useEffect,
 	useLayoutEffect,
@@ -36,6 +38,7 @@ import {
 	identifierWidthOf,
 } from "./criterion-name";
 import { casesWordsOf } from "./verdict-figures";
+import { inWaves, type Wave, WaveBand } from "./wave-band";
 
 /** One of several, each in its words. */
 function Pick<Choice>(props: {
@@ -165,8 +168,8 @@ export interface CaseChoice {
 	order: CaseOrder;
 	/** Replays or answers are still to come. */
 	isUnderWay: boolean;
-	/** The pairs kept, grouped by case, in that order. */
-	byCase: [string, PairRow[]][];
+	/** The pairs kept, grouped by case, in that order, under the wave that brought them. */
+	waves: Wave[];
 	onFilter: (filter: CaseFilter, order?: CaseOrder) => void;
 	onOrder: (order: CaseOrder) => void;
 }
@@ -177,6 +180,8 @@ export function useCaseChoice(
 	of: string,
 	pairs: readonly PairRow[],
 	cases: CaseSummary[],
+	/** What each wave of the version added, once there are several. */
+	added?: OverviewVersion["waves"],
 ): CaseChoice {
 	/** What it was opened with: its first order, and the places that order gave each case; no answer that comes in moves one. */
 	const opened = useRef<{
@@ -208,21 +213,25 @@ export function useCaseChoice(
 			),
 		};
 	const ranks = opened.current.ranks?.at;
-	const byCase = useMemo(() => {
+	const waves = useMemo(() => {
 		const kept = Map.groupBy(
 			pairsKept(filter, pairs, cases),
 			(row) => row.case,
 		);
 		const rankOf = (name: string) => ranks?.get(name) ?? ranks?.size ?? 0;
-		return [...kept].sort(([one], [other]) => rankOf(one) - rankOf(other));
-	}, [pairs, filter, cases, ranks]);
+		return inWaves(
+			[...kept].sort(([one], [other]) => rankOf(one) - rankOf(other)),
+			pairs,
+			added,
+		);
+	}, [pairs, filter, cases, ranks, added]);
 	const choose = (more: { filter?: CaseFilter; order?: CaseOrder }) =>
 		setChosen({ ...held, ...more });
 	return {
 		filter,
 		order,
 		isUnderWay: underWay,
-		byCase,
+		waves,
 		onFilter: (next, by) =>
 			choose({ filter: next, ...(by && !underWay ? { order: by } : {}) }),
 		onOrder: (next) => choose({ order: next }),
@@ -342,7 +351,7 @@ export function CaseList(props: {
 	onPair: (pair: string) => void;
 }) {
 	const { pairs, a, b, cases, shown } = props;
-	const { order, byCase } = props.choice;
+	const { order, waves } = props.choice;
 	const list = useRef<HTMLDivElement>(null);
 	const bandBox = useRef<HTMLDivElement>(null);
 	// the band's height, which a pair brought into view keeps clear of, and the cases' width, which says names or numbers
@@ -447,20 +456,25 @@ export function CaseList(props: {
 				b={b}
 			/>
 			<div className="plist" data-component="CasePick" ref={list}>
-				{byCase.map(([name, rows]) => (
-					<CaseGrid
-						key={name}
-						name={name}
-						rows={rows}
-						summary={summaryOf.get(name)}
-						deltaOn={deltaOn}
-						a={a}
-						b={b}
-						unanswered={props.unanswered}
-						isCompact={isCompact}
-						{...(rows.some(({ id }) => id === shown) ? { shown } : {})}
-						onPair={props.onPair}
-					/>
+				{waves.map(({ n, byCase }) => (
+					<Fragment key={n ?? 0}>
+						{n !== undefined && <WaveBand n={n} byCase={byCase} />}
+						{byCase.map(([name, rows]) => (
+							<CaseGrid
+								key={name}
+								name={name}
+								rows={rows}
+								summary={summaryOf.get(name)}
+								deltaOn={deltaOn}
+								a={a}
+								b={b}
+								unanswered={props.unanswered}
+								isCompact={isCompact}
+								{...(rows.some(({ id }) => id === shown) ? { shown } : {})}
+								onPair={props.onPair}
+							/>
+						))}
+					</Fragment>
 				))}
 			</div>
 			<SidewaysBar of={list} />

@@ -11,6 +11,7 @@ import {
 	useTappedTip,
 	WordsWithTimeLeft,
 } from "./stage-time";
+import { WaveSegments } from "./wave-band";
 import "./stage.css";
 
 const STAGES = 5;
@@ -128,7 +129,12 @@ const NAMES = (version: string) => [
 ];
 
 /** The five stages named, at a version's head, each with how far it is. */
-export function StageSteps(props: { stage: ExperimentStage; version: string }) {
+export function StageSteps(props: {
+	stage: ExperimentStage;
+	version: string;
+	/** A wave's segment pressed. */
+	onWave?: (n: number) => void;
+}) {
 	const { stage } = props;
 	// T149: each box its time, ticking a minute at a time while one runs; its tip on hover, Tab or a tap
 	const now = useNow(60_000);
@@ -168,7 +174,15 @@ export function StageSteps(props: { stage: ExperimentStage; version: string }) {
 							{count ?? "—"}
 							{times && <StageTime times={times} now={now} />}
 						</span>
-						<i />
+						{times?.waves ? (
+							<WaveSegments
+								waves={times.waves}
+								unit={at === 3 ? "judgment" : "replay"}
+								onWave={props.onWave}
+							/>
+						) : (
+							<i />
+						)}
 						<span
 							className="stage-tip"
 							role="tooltip"

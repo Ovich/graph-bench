@@ -88,7 +88,7 @@ export function comparisonDetailsOf({
 		!comparison.selfCheck &&
 			`${countOf(tried, "version")} tried${comparison.triedSince ? `, ${comparison.triedSince} more since` : ""}.`,
 		comparison.look &&
-			`The held-back cases have been looked at ${countOf(comparison.look, "time")}.`,
+			`The cases that confirm it have been looked at ${countOf(comparison.look, "time")}.`,
 		comparison.judging &&
 			`These replays have been judged ${countOf(comparison.judging, "time")}.`,
 		!comparison.selfCheck &&
