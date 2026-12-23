@@ -33,16 +33,18 @@ const unitOf = (kind: TrackKind) =>
 
 /**
  * A round in waves under way, in the words the page and the CLI both say: `judging v2 · wave 2 of 3 · 72 of 128 judgments`,
- * `replaying v2 · quick look · 3 of 7 replays` (sequential-testing §3.4); its waves all judged or left, `v2 judged`.
+ * `replaying v2 · quick look · 3 of 7 replays` (sequential-testing §3.4); its waves all judged or left, `v2 judged`. The
+ * count is the standing's, which roundOf takes from the same wave: the stage's kind, counts and words one source.
  */
 function waveWordsOf(
 	wave: WaveUnderway | undefined,
+	{ kind, done, of }: Standing,
 	version: string,
 	paceWords = "",
 ): Pick<ExperimentStage, "words" | "countWords"> {
 	if (!wave) return { words: `${version} judged` };
-	const verb = wave.unit === "judgments" ? "judging" : "replaying";
-	const countWords = `${verb} ${version} · ${wave.name} · ${wave.done} of ${wave.count} ${wave.unit}`;
+	const verb = kind === "judging" ? "judging" : "replaying";
+	const countWords = `${verb} ${version} · ${wave.name} · ${done} of ${of} ${unitOf(kind)}`;
 	return { words: `${countWords}${paceWords}`, countWords };
 }
 
@@ -192,7 +194,7 @@ export function stageOf(
 		of: standing.of,
 		unit: unitOf(standing.kind),
 		...(isRoundWords
-			? waveWordsOf(wave, version, tailWords)
+			? waveWordsOf(wave, standing, version, tailWords)
 			: stageWordsOf(standing, version, isUnderway, tailWords)),
 		...(since ? { since } : {}),
 		...(times.some((each) => each.startedAt) ? { times } : {}),

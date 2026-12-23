@@ -182,6 +182,15 @@ test("W-3: replays none back for far longer than they took say stalled, what the
 			// the quick look's count: its 6 cases, once each
 			"replaying v1 · quick look · 1 of 6 replays, estimating… · 4 in flight for 5 min",
 		);
+		// #41634 item 3: the stage's kind and counts are the wave's its words say, one source
+		expect(Overview.stageNow(shop.records)).toMatchObject({
+			kind: "version-replays",
+			wave: { k: 0 },
+			done: 1,
+			of: 6,
+			unit: "replays",
+			countWords: "replaying v1 · quick look · 1 of 6 replays",
+		});
 		setSystemTime(new Date(t0 + 9 * 60_000));
 		expect(stageWordsBoth(shop)).toBe(
 			"replaying v1 · quick look · 1 of 6 replays · stalled 7 min on v1's server: gbench doctor",
@@ -217,6 +226,17 @@ test("W-3: judging with no judgment in for minutes says stalled, waiting on the 
 	try {
 		expect(stageWordsBoth(shop)).toMatch(
 			/^judging v1 · quick look · 0 of \d+ judgments, estimating…$/,
+		);
+		// #41634 item 3: the stage's kind and counts are the wave's its words say, one source
+		const judging = Overview.stageNow(shop.records);
+		expect(judging).toMatchObject({
+			kind: "judging",
+			wave: { k: 0 },
+			done: 0,
+			unit: "judgments",
+		});
+		expect(judging?.countWords).toBe(
+			`judging v1 · quick look · 0 of ${judging?.of} judgments`,
 		);
 		setSystemTime(new Date(t0 + 4 * 60_000));
 		expect(stageWordsBoth(shop)).toMatch(
