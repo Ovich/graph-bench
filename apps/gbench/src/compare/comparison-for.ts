@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type { RubricCriterion } from "@graph-bench/contracts";
+import type { ComparisonWave, RubricCriterion } from "@graph-bench/contracts";
 import { Cases } from "../cases";
 import { selfCommand } from "../lib/self-command";
 import type { VerbContext } from "../lib/verb-handler";
@@ -61,6 +61,8 @@ export interface Asked {
 	a: string;
 	b: string;
 	samples: { a: SampleRecord[]; b: SampleRecord[] };
+	/** The round's wave it is drawn after (sequential-testing §2.6); none for whole versions. */
+	wave?: ComparisonWave;
 }
 
 type Context = Pick<VerbContext<Records>, "records">;
@@ -71,7 +73,12 @@ const namesOn = ({ cases }: JudgedExperiment, set: CaseSet): string[] =>
 export function askedOf(
 	{ records }: Context,
 	experiment: JudgedExperiment,
-	{ a, b, set = "tuning" }: { a: string; b: string; set?: CaseSet },
+	{
+		a,
+		b,
+		set = "tuning",
+		wave,
+	}: { a: string; b: string; set?: CaseSet; wave?: ComparisonWave },
 ): Asked {
 	const names = new Set(namesOn(experiment, set));
 	const read =
@@ -87,6 +94,7 @@ export function askedOf(
 		a,
 		b,
 		samples: { a: onA, b: a === b ? onA : on(b) },
+		...(wave ? { wave } : {}),
 	};
 }
 
@@ -240,7 +248,13 @@ function drawAskedOf(records: Records, asked: Asked, n: number): DrawAsked {
 					},
 				}
 			: {}),
-		bar: verdictBarOf(records, { ...asked, cases: Object.keys(threads) }, n),
+		barOf: (handedOut) =>
+			verdictBarOf(
+				records,
+				{ ...asked, cases: Object.keys(threads) },
+				n,
+				handedOut,
+			),
 		threads,
 		missing: missingOf(asked),
 		tooLong: tooLongOf(records, asked),
@@ -302,7 +316,9 @@ function isAsDrawn(asked: Asked, { setup }: ComparisonRecord): boolean {
 			JSON.parse(JSON.stringify(experiment.criteria)),
 			setup.criteria,
 		) &&
-		Bun.deepEquals(drawnPairs(samples.a, samples.b, a === b), setup.pairs)
+		Bun.deepEquals(drawnPairs(samples.a, samples.b, a === b), setup.pairs) &&
+		// a wave asked for is drawn after that wave; asked for none, the newest stands whatever wave it was
+		(!asked.wave || Bun.deepEquals(asked.wave, setup.wave))
 	);
 }
 

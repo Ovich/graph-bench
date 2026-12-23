@@ -1,7 +1,11 @@
 // A version's round in waves (sequential-testing §2–§5): wave 0 the quick look, waves 1…n the rest by conversations, an
 // exact stop for futility after each; what the instance tells of it, and every word the CLI and the page say of it, once.
 import { dollarsText } from "./amounts";
-import type { CaseInterval } from "./comparison";
+import {
+	type CaseInterval,
+	type StandingWord,
+	standingWordOf,
+} from "./comparison";
 import { durationWords, type StageTimeLeft } from "./experiments-overview";
 
 export type WaveState =
@@ -131,6 +135,21 @@ export const waveJudgedWordsOf = ({
 export interface RoundStop {
 	why: "futility" | "guard";
 	guard?: string;
+}
+
+/**
+ * The word for a question's verdict, a round's partial read included (sequential-testing §2.6, §2.8): one read on the
+ * waves so far never says better or worse; under the bar's `least`, or once the round `stop`ped, it can't tell; else it is
+ * not a verdict yet.
+ */
+export function roundStandingWordOf(
+	verdict: Parameters<typeof standingWordOf>[0] & { partial?: true },
+	stop?: RoundStop,
+): StandingWord | "not a verdict" {
+	if (!verdict.partial) return standingWordOf(verdict);
+	return stop || verdict.standing === "too few cases"
+		? "can't tell"
+		: "not a verdict";
 }
 
 /**

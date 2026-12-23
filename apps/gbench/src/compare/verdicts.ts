@@ -414,8 +414,8 @@ const VERDICT_BY_GRADER = {
 	programmatic: gradedVerdict,
 } as const;
 
-/** Every question's verdict, in their order. */
-export function verdictsOf(
+/** Every question's verdict on all the pairs, in their order. */
+function verdictsOn(
 	setup: ComparisonSetup,
 	judgements: readonly JudgementRecord[],
 ): CriterionVerdict[] {
@@ -464,6 +464,89 @@ export function verdictsOf(
 			deltas: sortedDeltas(deltas),
 		};
 	});
+}
+
+/** What a judge file's item asks of a pair, the same however often it is handed out (T49): its pair and order, or its samples. */
+const askedOfItem = (
+	file: ComparisonSetup["files"][number],
+	item: ComparisonSetup["files"][number]["items"][number],
+): { key: string; pairs?: string[]; samples?: string[] } =>
+	"pair" in item
+		? {
+				key: `${file.reading}\n${item.pair}\n${item.first}`,
+				pairs: [item.pair],
+			}
+		: {
+				key: `${file.reading}\n${item.samples.join("\n")}${file.grader === "single" && file.again ? "\nagain" : ""}`,
+				samples: item.samples,
+			};
+
+/**
+ * sequential-testing §2.6: of the conversations a comparison drawn after a wave holds whole (`wave.counted`), those whose
+ * every pair is judged on every question: the only ones its verdicts read while the round is not complete.
+ */
+export function judgedConversationsOf(
+	{ wave, pairs, threads, files }: ComparisonSetup,
+	judgements: readonly JudgementRecord[],
+): string[] {
+	const said = new Set(judgements.map((each) => `${each.from}\n${each.item}`));
+	const conversationsOf = (asked: ReturnType<typeof askedOfItem>) =>
+		pairs
+			.filter(
+				(pair) =>
+					asked.pairs?.includes(pair.id) ||
+					asked.samples?.some(
+						(sample) => sample === pair.a || sample === pair.b,
+					),
+			)
+			.map((pair) => threads[pair.case] ?? pair.case);
+	const items = files.flatMap((file) =>
+		file.items.map((item) => ({
+			asked: askedOfItem(file, item),
+			isAnswered: said.has(`${answersNameOf(file)}\n${item.id}`),
+		})),
+	);
+	const answered = new Set(
+		items.filter((each) => each.isAnswered).map((each) => each.asked.key),
+	);
+	const waiting = new Set(
+		items
+			.filter((each) => !answered.has(each.asked.key))
+			.flatMap((each) => conversationsOf(each.asked)),
+	);
+	return (wave?.counted ?? []).filter((each) => !waiting.has(each));
+}
+
+/** A verdict read on a round's waves so far: never better nor worse, nor a guard breached; under `least`, no interval. */
+function partialOf(verdict: CriterionVerdict): CriterionVerdict {
+	const { winRate: _, difference: __, ...unread } = verdict;
+	const { standing, guardrail } = verdict;
+	return {
+		...(standing === "too few cases" ? unread : verdict),
+		...(standing === "better" || standing === "worse"
+			? { standing: "no clear difference" as const }
+			: {}),
+		...(guardrail === "breached"
+			? { guardrail: "drop not clear" as const }
+			: {}),
+		partial: true,
+	};
+}
+
+/**
+ * Every question's verdict, in their order; drawn after a wave of a round not complete, read on its judged conversations
+ * alone, never better or worse (sequential-testing §2.6).
+ */
+export function verdictsOf(
+	setup: ComparisonSetup,
+	judgements: readonly JudgementRecord[],
+): CriterionVerdict[] {
+	if (setup.wave?.complete !== false) return verdictsOn(setup, judgements);
+	const counted = new Set(judgedConversationsOf(setup, judgements));
+	const read = setup.pairs.filter((pair) =>
+		counted.has(setup.threads[pair.case] ?? pair.case),
+	);
+	return verdictsOn({ ...setup, pairs: read }, judgements).map(partialOf);
 }
 
 /**

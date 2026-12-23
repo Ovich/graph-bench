@@ -16,7 +16,12 @@ import type {
 import { shuffled, sideByLot } from "./by-lot";
 import { type CheckMark, marksOf } from "./checks";
 import { drawnPairs } from "./drawn-pairs";
-import { handedOutAsOf, replyIdOf, shownLinesOf } from "./hand-outs";
+import {
+	handedOutAsOf,
+	handedOutIn,
+	replyIdOf,
+	shownLinesOf,
+} from "./hand-outs";
 import {
 	answersNameOf,
 	answersPathOf,
@@ -55,8 +60,13 @@ export interface DrawAsked {
 	criteria: RubricCriterion[];
 	/** What a good answer holds, by case, for the checks alone; its fingerprint. */
 	references?: { byCase: Record<string, unknown>; sha: string };
-	/** How sure its verdicts must be. */
-	bar: ReturnType<typeof verdictBarOf>;
+	/**
+	 * How sure its verdicts must be, given what it hands out (each item's `handedOutAs`): an earlier wave's answers all
+	 * carried raise no bar (sequential-testing §2.7).
+	 */
+	barOf: (handedOut: ReadonlySet<string>) => ReturnType<typeof verdictBarOf>;
+	/** The round's wave it is drawn after (sequential-testing §2.6); none for whole versions. */
+	wave?: ComparisonSetup["wave"];
 	/** What each case counts as. */
 	threads: Record<string, string>;
 	/** Each version's cases with no sample, or fewer than asked for. */
@@ -644,7 +654,7 @@ export function drawComparison(asked: DrawAsked): Drawn {
 			b: asked.b,
 			selfCheck: isSelfCheck,
 			...(asked.set === "tuning" ? {} : { set: asked.set }),
-			...asked.bar,
+			...asked.barOf(handedOutIn(state.files)),
 			threads: asked.threads,
 			criteria: asked.criteria,
 			...(asked.references ? { references: asked.references.sha } : {}),
@@ -660,6 +670,7 @@ export function drawComparison(asked: DrawAsked): Drawn {
 			readTexts: [...state.readTexts].flatMap(([sample, byText]) =>
 				[...byText].map(([text, readings]) => ({ sample, readings, text })),
 			),
+			...(asked.wave ? { wave: asked.wave } : {}),
 			...(state.storeReads.size
 				? {
 						storeReads: [...state.storeReads].map(([pair, text]) => ({

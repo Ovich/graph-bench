@@ -43,7 +43,7 @@ const ASKED = {
 	set: "tuning" as const,
 	a: "old",
 	b: "new",
-	bar: { confidence: 0.95, least: 6, tried: 1, rubric: 1 },
+	barOf: () => ({ confidence: 0.95, least: 6, tried: 1, rubric: 1 }),
 	threads: Object.fromEntries(
 		Array.from({ length: 12 }, (_, at) => [`c${at}`, `t${at}`]),
 	),

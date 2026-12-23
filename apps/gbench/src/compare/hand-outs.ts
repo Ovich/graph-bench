@@ -41,6 +41,14 @@ export const handedOutAsOf = (
 type JudgeItem = JudgeFileRecord["items"][number];
 type ShownLines = [string, string][];
 
+/** What files hand out: every item's fingerprint. */
+export const handedOutIn = (files: readonly JudgeFileRecord[]): Set<string> =>
+	new Set(
+		files.flatMap((file) =>
+			file.items.flatMap((item) => item.handedOutAs ?? []),
+		),
+	);
+
 /**
  * T143: the lines a judge is shown of an item, in their order: what is read before (the store read), then its output, or
  * a pair's two, first as A. The one source of the file written, its hand-out's hash and a draw's reconstruction.
