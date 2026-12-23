@@ -25,7 +25,7 @@ import { judgedNow, versionReplayed } from "./trying";
 import { wave0CasesOf, wavePlanFor, workedConversationsOf } from "./waves";
 import { lackingOf, type Ways } from "./working";
 
-export interface RoundAsked {
+interface RoundAsked {
 	isQuick: boolean;
 	isFull: boolean;
 	/** `--until replays`: every wave replayed, no judge, no stop. */
@@ -54,7 +54,7 @@ export type RoundEnd =
 	| { kind: "out of reach"; conversations: number; needed: number };
 
 /** The experiment's waves as its plan holds them, each one's conversations with their cases. */
-export interface RoundPlan {
+interface RoundPlan {
 	/** Waves 1…n, each its conversations. */
 	waves: WorkedConversation[][];
 	/** Wave 0's cases: each conversation's first. */

@@ -23,7 +23,7 @@ export interface WorkedConversation {
 	cases: readonly string[];
 }
 
-export interface RoundStopAsked {
+interface RoundStopAsked {
 	/** Every conversation worked on, in the plan's order. */
 	worked: readonly WorkedConversation[];
 	/** How many replays a case asks in all: its final pair count, up to the original's draws. */
