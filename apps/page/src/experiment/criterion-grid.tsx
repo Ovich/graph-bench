@@ -248,6 +248,10 @@ function columnsOf(
 					isMain={verdict.reading === mainQuestion?.reading}
 					conversations={detail.conversations}
 					tip={criterionTipOf(verdict, cases, a, b)}
+					onCases={() => {
+						choice.onFilter({ all: true }, worstFirst(verdict.reading));
+						onShow();
+					}}
 				/>
 			)),
 		},
