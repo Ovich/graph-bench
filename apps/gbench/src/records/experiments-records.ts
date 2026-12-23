@@ -32,6 +32,8 @@ export interface ExperimentSetup {
 	hung?: string[];
 	/** The versions set aside: kept and read, never judged again, never the best (`gbench set-aside`). */
 	setAside?: string[];
+	/** Sequential testing: the thread keys of waves 1…n, fixed at `start` (seqtest §2.3); wave 0 is each one's first case. */
+	waves?: { conversations: string[][] };
 }
 
 export interface ExperimentRecord {

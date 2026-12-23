@@ -26,7 +26,7 @@ export {
 	pooledCases,
 	secretShapedLine,
 } from "./pool-cases";
-export { proposedMix } from "./proposed-mix";
+export { proposedMix, tagValueOf } from "./proposed-mix";
 export { type RecordedCases, recordedCases } from "./recorded-cases";
 export {
 	seedMissLines,
