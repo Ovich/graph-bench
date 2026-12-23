@@ -6,7 +6,12 @@ import { Calls } from "../calls";
 import { Capture } from "../capture";
 import { seedMissLines } from "../cases";
 import { Project } from "../project";
-import { type HookErrors, hookErrorsText, type Records } from "../records";
+import {
+	type HookErrors,
+	hookErrorsAdvice,
+	hookErrorsText,
+	type Records,
+} from "../records";
 import { Versions } from "../versions";
 
 type Pooled = ReturnType<Records["poolOf"]>[number];
@@ -132,10 +137,12 @@ export function hookErrorsOf(records: {
 	);
 }
 
-/** ` · hook error ×N: <first>` after doctor's recording line; nothing without one. */
-export function hookErrorsSaid(records: Parameters<typeof hookErrorsOf>[0]) {
+/** Doctor's line of the hooks' errors, what fails and what to do (L-d); none without one. */
+export function hookErrorsLine(
+	records: Parameters<typeof hookErrorsOf>[0],
+): string | undefined {
 	const errors = hookErrorsOf(records);
-	return errors ? ` · ${hookErrorsText(errors)}` : "";
+	return errors && hookErrorsAdvice(errors);
 }
 
 /** `2 app, 3 seeded`: where a graph's kept cases came from. */

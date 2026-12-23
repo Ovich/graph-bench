@@ -383,8 +383,9 @@ export interface RecordingSwitch {
 	/** The open recording's id and start; absent when off. */
 	id?: number;
 	since?: string;
-	/** T101: the capture hooks' errors since the recording began (all kept, when off): how many, the first one's words. */
-	hookErrors?: { count: number; first: string };
+	/** T101: the capture hooks' errors since the recording began (all kept, when off): how many, the first and the last
+	 * one's words, each `<where in the hook> in <graph>: <error>` (L-d). */
+	hookErrors?: { count: number; first: string; last: string };
 }
 
 /** A recording (recording#D2): one start-to-stop session of the project, across its graphs, holding the runs started in it. */

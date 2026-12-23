@@ -670,13 +670,16 @@ const clientShape = () => {
 		line({
 			type: "status",
 			phase: "hook_error",
-			error: "the store serves no search on the namespace documents/person/p1",
+			error: "the store serves no search on the namespace profile/p1",
 		}),
 		line({
 			type: "status",
 			t: NOW - 900,
 			phase: "hook_error",
-			error: "the store serves no search on the namespace profile/p1",
+			where: "store put, before",
+			graph: "application",
+			error:
+				"Error: the store serves no get on the namespace profile_writes/p1",
 		}),
 	];
 };
@@ -715,19 +718,25 @@ test("T101: cases kept with no seed are seeded once from their recorded reads, a
 	expect(Records.takeSaidOnce(records.project.recordsFolder)).toBeUndefined();
 });
 
-test("T101: the hooks' errors are never silent: counted with the first one's words in record's pool line, doctor's and the page's state", () => {
+test("T101, L-d: the hooks' errors are never silent: counted with the last one's place, graph and words in record's pool line, doctor's line with what to do, and the page's state", () => {
 	const { records, folder } = projectWith(clientShape());
 	writeFileSync(
 		join(folder, "langgraph.json"),
 		JSON.stringify({ graphs: { application: "./a.ts:graph" } }),
 	);
 	const said =
-		"hook error ×2: the store serves no search on the namespace documents/person/p1";
+		"hook error ×2, last: store put, before in application: Error: the store serves no get on the namespace profile_writes/p1";
 	expect(poolLines(records)[0]).toBe(said);
 	const errors = Recording.hookErrorsOf(records);
 	expect(errors && hookErrorsText(errors)).toBe(said);
-	// doctor's recording line
-	expect(Recording.hookErrorsSaid(records)).toBe(` · ${said}`);
+	// a hook from before L-d said the error alone
+	expect(errors?.first).toBe(
+		"the store serves no search on the namespace profile/p1",
+	);
+	// doctor's line: what fails, and what to do
+	expect(Recording.hookErrorsLine(records)).toBe(
+		`${said} · the app's calls went through untouched, but the recording misses what that step keeps: update graph-bench, and if it goes on, report this line`,
+	);
 	// read again, the same lines are counted once
 	Calls.captured.readNow(records, {
 		folder: records.project.captureFolder,

@@ -14,11 +14,24 @@ const KEPT_PHASES: Record<string, "error" | "reason"> = {
 	seed_unlistable: "reason",
 };
 
-/** The hooks' errors since a time: how many, and the first one's words. */
+/** The hooks' errors since a time: how many, and the first and last one's words, each `<where> in <graph>: <error>`. */
 export interface HookErrors {
 	count: number;
 	first: string;
+	last: string;
 }
+
+/** `store put, before in intake_js: Error: …` (L-d): where in the hook it failed and its graph, when the hook said them;
+ * a hook of before L-d said the error alone. */
+const statusTextOf = (
+	line: Record<string, unknown>,
+	field: "error" | "reason",
+): string => {
+	const words = String(line[field] ?? "");
+	if (typeof line.where !== "string") return words;
+	const graph = typeof line.graph === "string" ? ` in ${line.graph}` : "";
+	return `${line.where}${graph}: ${words}`;
+};
 
 /** A read of the table, none where a reader opened records no writer has given it yet. */
 function unlessNoTable<T>(read: () => T, none: T): T {
@@ -46,7 +59,7 @@ export function hookStatusesOf(database: Database) {
 					Number(line.pid) || 0,
 					new Date(line.t).toISOString(),
 					String(line.phase),
-					String(line[field] ?? ""),
+					statusTextOf(line, field),
 				],
 			);
 		},
@@ -55,15 +68,20 @@ export function hookStatusesOf(database: Database) {
 			const row = unlessNoTable(
 				() =>
 					database
-						.query<{ count: number; first: string | null }, [string, string]>(
-							`SELECT COUNT(*) AS count, (SELECT text FROM hook_statuses WHERE phase = 'hook_error' AND at >= ?
-							ORDER BY at LIMIT 1) AS first FROM hook_statuses WHERE phase = 'hook_error' AND at >= ?`,
+						.query<
+							{ count: number; first: string | null; last: string | null },
+							[string, string, string]
+						>(
+							`SELECT COUNT(*) AS count,
+							(SELECT text FROM hook_statuses WHERE phase = 'hook_error' AND at >= ? ORDER BY at LIMIT 1) AS first,
+							(SELECT text FROM hook_statuses WHERE phase = 'hook_error' AND at >= ? ORDER BY at DESC LIMIT 1) AS last
+							FROM hook_statuses WHERE phase = 'hook_error' AND at >= ?`,
 						)
-						.get(since, since),
+						.get(since, since, since),
 				null,
 			);
 			return row?.count
-				? { count: row.count, first: row.first ?? "" }
+				? { count: row.count, first: row.first ?? "", last: row.last ?? "" }
 				: undefined;
 		},
 		/** Each declared prefix a store could not list, as the hook said it. */
@@ -81,6 +99,11 @@ export function hookStatusesOf(database: Database) {
 	};
 }
 
-/** `hook error ×3: <first message>`: how the hooks' errors are said, by `record`, doctor and the page alike. */
+/** `hook error ×3, last: <where> in <graph>: <error>`: how the hooks' errors are said, by `record`, doctor and the page
+ * alike (L-d). */
 export const hookErrorsText = (errors: HookErrors) =>
-	`hook error ×${errors.count}: ${errors.first}`;
+	`hook error ×${errors.count}, last: ${errors.last}`;
+
+/** Doctor's line (L-d): what fails, and what to do. */
+export const hookErrorsAdvice = (errors: HookErrors) =>
+	`${hookErrorsText(errors)} · the app's calls went through untouched, but the recording misses what that step keeps: update graph-bench, and if it goes on, report this line`;

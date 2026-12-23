@@ -403,7 +403,10 @@ function patchDispatch(dispatcher) {
 				insideOwnDispatch = false;
 			}
 		} catch (error) {
-			writeStatus("hook_error", { error: String(error) });
+			writeStatus("hook_error", {
+				where: "model call, dispatch",
+				error: String(error),
+			});
 			return originalDispatch(options, handler);
 		}
 	};
@@ -452,7 +455,10 @@ function wrapFetch(originalFetch) {
 					}
 				})();
 			} catch (error) {
-				writeStatus("hook_error", { error: String(error) });
+				writeStatus("hook_error", {
+					where: "model call, fetch",
+					error: String(error),
+				});
 			}
 			return response;
 		});

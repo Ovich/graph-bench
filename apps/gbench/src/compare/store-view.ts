@@ -176,9 +176,7 @@ const changeWords = ({
 	beforeNotRead,
 }: StoreChange): string => {
 	if (change === "remove")
-		return beforeNotRead
-			? ` · ${BEFORE_NOT_READ}`
-			: ` (was ${text(before)})`;
+		return beforeNotRead ? ` · ${BEFORE_NOT_READ}` : ` (was ${text(before)})`;
 	if (change === "edit") return `: ${text(before)} → ${text(after)}`;
 	return `: ${text(after)}${beforeNotRead ? ` · ${BEFORE_NOT_READ}` : ""}`;
 };

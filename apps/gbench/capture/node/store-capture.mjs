@@ -29,6 +29,13 @@ export { configurableOf, seedNamespaceOf };
 let io;
 const writeLine = (line) => io.writeLine(line);
 const writeStatus = (phase, fields) => io.writeStatus(phase, fields);
+/** A hook error said with where in the hook it failed and the graph it concerned (L-d): never a bare count. */
+const hookErrorSaid = (where, error, graph) =>
+	writeStatus("hook_error", {
+		where,
+		...(graph ? { graph } : {}),
+		error: String(error),
+	});
 
 const STORE_SEEDS = process.env.GBENCH_STORE_SEEDS;
 const SNAPSHOT_PAGE = 1000;
@@ -105,6 +112,7 @@ const unservedTold = new Set();
 const unlistableTold = new Set();
 
 const rootOfEntry = (entry) => rootCalls.get(entries.get(entry)?.root);
+const graphOfEntry = (entry) => entries.get(entry)?.graph;
 
 const itemOf = (item) =>
 	item ? { namespace: item.namespace, key: item.key, value: item.value } : null;
@@ -156,6 +164,7 @@ async function entryBegun(graph, input, options) {
 	entries.set(entry, {
 		root: rootId,
 		named: options?.metadata?.graph_id ?? parent?.named,
+		graph: name,
 	});
 	if (!parent)
 		rootCalls.set(entry, {
@@ -297,7 +306,7 @@ function patchPregel(Pregel) {
 			begun = await entryBegun(this, input, options);
 		} catch (error) {
 			if (options?.metadata?.gbench_replay) throw error; // a replay never runs on the real store
-			writeStatus("hook_error", { error: String(error) });
+			hookErrorSaid("entry begun", error, graphNameOf(this, options));
 		}
 		if (!begun) return yield* original.call(this, input, options);
 		try {
@@ -310,7 +319,7 @@ function patchPregel(Pregel) {
 			try {
 				begun.completed(last);
 			} catch (error) {
-				writeStatus("hook_error", { error: String(error) });
+				hookErrorSaid("output kept", error, graphNameOf(this, options));
 			}
 		} finally {
 			begun.end();
@@ -593,7 +602,11 @@ function patchBatchedStore(Batched) {
 						if (!seed)
 							beforeNotRead = await beforeNotReadOf(this.store, call, op, args);
 					} catch (error) {
-						writeStatus("hook_error", { error: String(error) });
+						hookErrorSaid(
+							`store ${op}, before`,
+							error,
+							graphOfEntry(call.entry),
+						);
 					}
 					pending = original.apply(this, args);
 				} finally {
@@ -619,7 +632,7 @@ function patchBatchedStore(Batched) {
 							: {}),
 					});
 				} catch (error) {
-					writeStatus("hook_error", { error: String(error) });
+					hookErrorSaid(`store ${op}, kept`, error, graphOfEntry(call.entry));
 				}
 				return result;
 			});
@@ -679,7 +692,7 @@ export function installStoreCapture(lent) {
 					source: `${source}\n;try{globalThis.__gbenchStoreCapture?.${patch}(${className})}catch{}\n`,
 				};
 			} catch (error) {
-				writeStatus("hook_error", { error: String(error) });
+				hookErrorSaid("module load", error);
 				return loaded;
 			}
 		},
