@@ -1,6 +1,7 @@
-// The page's tools (one-design#D8: Client, State, Calls, then Graph, Cost, Cache; store-capture: Store, a run's with store calls
-// only): their tabs in the top bar, `1`–`7` switch them; following never changes the one chosen.
-import { useEffect, useRef, useState } from "react";
+// The page's tools (one-design#D8: Client, State, Calls, then Graph, Cost, Cache; store-capture: Store): their tabs in the
+// top bar, the same seven for every run from first paint (L-8: a tool with nothing shows its empty state), `1`–`7` switch
+// them; following never changes the one chosen.
+import { useEffect, useState } from "react";
 import { isPageKey } from "../lib/page-key";
 
 export type PageTool =
@@ -28,16 +29,10 @@ const CHOSEN_TOOL_KEY = "gbench.tool";
 const chosenToolOf = (kept: string | null): PageTool =>
 	PAGE_TOOLS.find((each) => each.tool === kept)?.tool ?? "graph";
 
-/**
- * `toolAtLoad`: the tool the URL's hash names, ahead of the one kept, so the hash and the screen agree (v2-F14).
- * `isOffered`: whether a tool's tab is shown now; its key does nothing while it is not.
- */
+/** `toolAtLoad`: the tool the URL's hash names, ahead of the one kept, so the hash and the screen agree (v2-F14). */
 export function usePageTool(
 	toolAtLoad?: PageTool,
-	isOffered: (tool: PageTool) => boolean = () => true,
 ): [PageTool, (tool: PageTool) => void] {
-	const offered = useRef(isOffered);
-	offered.current = isOffered;
 	const [tool, setTool] = useState<PageTool>(
 		() => toolAtLoad ?? chosenToolOf(sessionStorage.getItem(CHOSEN_TOOL_KEY)),
 	);
@@ -48,7 +43,7 @@ export function usePageTool(
 		const onKey = (event: KeyboardEvent) => {
 			if (!isPageKey(event)) return;
 			const chosen = PAGE_TOOLS[Number(event.key) - 1];
-			if (chosen && offered.current(chosen.tool)) setTool(chosen.tool);
+			if (chosen) setTool(chosen.tool);
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);

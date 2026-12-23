@@ -68,19 +68,12 @@ records.close();`,
 			"aria-selected",
 			"true",
 		);
-		// L-c: no Store tab, and its details say why
-		await expect(page.getByTestId("tool-tab-store")).toHaveCount(0);
-		await page.getByTestId("run-details-button").click();
-		await expect(page.getByTestId("run-store")).toContainText(
-			"no store call in this run",
-		);
+		// L-8: the Store tab is there as for any run; the tool says why it holds nothing
+		await page.getByTestId("tool-tab-store").click();
+		await expect(page.getByTestId("store-none")).toBeVisible();
 
 		// L-b: a hash the page wrote naming Graph for the app graph opens on Calls all the same
-		const place = JSON.stringify({
-			address: { graphId: "profile_reading" },
-			tool: "graph",
-		});
-		await page.goto(`${url}#${encodeURIComponent(place)}`);
+		await page.goto(`${url}#profile_reading?tool=graph`);
 		await page.reload();
 		await expect(page.getByTestId("graph-name")).toHaveText("profile_reading");
 		await expect(page.getByTestId("tool-tab-calls")).toHaveAttribute(
