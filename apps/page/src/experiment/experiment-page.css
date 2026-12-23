@@ -655,11 +655,21 @@ small.xp-room > .xp-score-interval {
 .xp .xp-case-head .pid code {
 	font-weight: 500;
 }
-.xp-unstable {
+.xp .xp-unstable {
 	position: absolute;
 	right: 4px;
 	color: var(--wait);
-	cursor: help;
+	white-space: nowrap;
+}
+.xp .xp-unstable-word {
+	display: none;
+}
+/* where case-list.tsx finds the room (UNSTABLE_WORD): `± unstable`, kept whether the case is unstable or not */
+.xp .unstable-said .xp-case-head .pid {
+	padding-right: 78px;
+}
+.xp .unstable-said .xp-unstable-word {
+	display: inline;
 }
 .xp .xp-case-head .delta {
 	grid-column: -2 / -1;
