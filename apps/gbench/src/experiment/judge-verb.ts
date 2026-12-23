@@ -126,7 +126,7 @@ export const judgeVerbOf =
 				return said(
 					waiting.length
 						? `${plural(waiting.length, "file")} still with the judges${unheardText(records, waiting, handed)}`
-						: `nothing to judge yet: ${stopped?.why ?? (Work.doing(records) || "no line is running")}; run ${JUDGE_LINE} again once ${stopped?.line ?? "the experiment's line"} runs`,
+						: `nothing to judge yet: ${stopped?.why ?? (Work.doingWords(records) || "no line is running")}; run ${JUDGE_LINE} again once ${stopped?.line ?? "the experiment's line"} runs`,
 					stopped && !waiting.length
 						? [stopped.line, JUDGE_LINE]
 						: [JUDGE_LINE],

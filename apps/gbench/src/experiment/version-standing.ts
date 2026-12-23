@@ -6,7 +6,6 @@ import type {
 	VersionProgress,
 } from "@graph-bench/contracts";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
-import { RATE_LIMIT_WAITING } from "./rate-limit-room";
 import {
 	judgmentsCountOf,
 	type Round,
@@ -70,7 +69,7 @@ export function standingOf(
 		comparisons: its,
 		drawnBefore: its.length && isNamed ? Work.before(records) : 0,
 	});
-	const isWaiting = Work.doing(records).includes(RATE_LIMIT_WAITING);
+	const isWaiting = Work.doing(records)?.activity === "waiting";
 	const replaying =
 		isWaiting && isNamed ? "waiting on the rate limit" : "replaying";
 	// one wave today: the whole set worked on

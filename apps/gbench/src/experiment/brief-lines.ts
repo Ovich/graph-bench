@@ -18,13 +18,13 @@ export function experimentBriefLines(records: Records): string[] {
 	return [
 		// the stage itself is the experiment's line: said once
 		busy
-			? `instance: busy · ${running ? `exp:${running.n}, below` : Work.doing(records) || "an experiment's line"}`
+			? `instance: busy · ${running ? `exp:${running.n}, below` : Work.doingWords(records) || "an experiment's line"}`
 			: "instance: idle",
 		...(running
 			? [
 					[
 						// V5-m12: halted, `stopped` is said once, by the state word; its words and cause follow bare
-						`experiment exp:${running.n} ${Overview.stateWordOf("running", stage)}: ${stage?.halt ? stage.words.replace(/, stopped$/, "") : (stage?.words ?? "nothing under way")}${busy ? soFarWords(stage?.times) : ""}`,
+						`experiment exp:${running.n} ${Overview.stateWordOf("running", stage)}: ${stage?.halt ? (stage.countWords ?? stage.words) : (stage?.words ?? "nothing under way")}${busy ? soFarWords(stage?.times) : ""}`,
 						...(stage?.halt ? [stage.halt.cause] : []),
 						...(stage?.waiting ? [stage.waiting] : []),
 					]

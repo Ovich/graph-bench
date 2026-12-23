@@ -207,7 +207,6 @@ function experimentShown(
 	const replayed = new Set(
 		heldReplays(records, record).map(({ version }) => version),
 	);
-	const [named = ""] = Work.doing(records).split(": ");
 	// m2: the original against itself, asked again in the same line, is judgments of that line: counted with the version at
 	// work, as the dry run and start count them
 	const selfChecks = records.comparisons
@@ -228,7 +227,7 @@ function experimentShown(
 					"original-replays",
 					"replaying",
 				);
-	const namedNow = named.split(", ");
+	const namedNow = Work.doing(records)?.versions ?? [];
 	// W-5: a line that names no version yet (its version being made, its server starting) stands as the records do, never
 	// as if nothing were there: the stage never goes back to the start
 	const isNaming =
@@ -372,7 +371,7 @@ function experimentShown(
 
 /** Changes when what the overview says may have: the records, what a line is doing, or a minute more of it (in flight, stalled). */
 const changeMarkOf = (records: Records): string =>
-	`${records.project.recordsFolder}\n${records.changeMark()}\n${Work.isUnderway(records)} ${Work.doing(records)}${Work.isUnderway(records) ? ` ${Math.floor(Date.now() / 60_000)}` : ""}`;
+	`${records.project.recordsFolder}\n${records.changeMark()}\n${Work.isUnderway(records)} ${Work.doingWords(records)}${Work.isUnderway(records) ? ` ${Math.floor(Date.now() / 60_000)}` : ""}`;
 
 /**
  * What one experiment shown is told from: the change mark, and while a line is under way what only this process holds of it

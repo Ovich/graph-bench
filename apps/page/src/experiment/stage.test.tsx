@@ -58,6 +58,7 @@ test("T144: judging under way holds room for its rate and time left from its fir
 		kind: "judging",
 		at: 3,
 		words: "judging v1 · 4 of 48 judgments",
+		countWords: "judging v1 · 4 of 48 judgments",
 		done: 4,
 		of: 48,
 		unit: "judgments",

@@ -155,7 +155,12 @@ export async function judged(
 			movedAt = performance.now();
 			heardAt = Date.now();
 		}
-		Work.says(records, `${name}: ${plural(files.length, "file")} to judge`);
+		Work.says(records, {
+			// never none: files to judge come from a comparison drawn
+			versions: name === undefined ? [] : [name],
+			activity: "judging",
+			said: `${plural(files.length, "file")} to judge`,
+		});
 		const isTaken = files.some(({ path }) => handed.has(path));
 		const absent = Date.now() - Math.max(heardAt, Work.judgeAskedAt(records));
 		if (!isTaken && absent > wait.takenMs)

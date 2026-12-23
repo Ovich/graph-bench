@@ -29,28 +29,38 @@ import { Work } from "./work";
 const unitOf = (kind: TrackKind) =>
 	kind === "judging" ? "judgments" : "replays";
 
-/** A standing in the words the page and the CLI both say: `replaying v21 · 7 of 18 replays`, `judging v21 · 40 of 72 judgments`. */
+/**
+ * A standing in the words the page and the CLI both say: `replaying v21 · 7 of 18 replays`, `judging v21 · 40 of 72
+ * judgments`; `countWords` the words up to its count, without the pace, the rate limit or `stopped` after it (none when
+ * all is in).
+ */
 function stageWordsOf(
 	{ kind, done, of, doing }: Standing,
 	version: string,
 	isUnderway: boolean,
 	paceWords = "",
-): string {
+): Pick<ExperimentStage, "words" | "countWords"> {
 	// all in is done, the line under way or not (V2-28): it waits on what comes next, never replays what is in
 	if (done === of && (of > 0 || !isUnderway))
-		return kind === "judging"
-			? `${version} judged`
-			: kind === "held-back-check"
-				? "held-back check done"
-				: `${version} replayed`;
-	const count = `${done} of ${of} ${unitOf(kind)}${paceWords}`;
-	const words =
+		return {
+			words:
+				kind === "judging"
+					? `${version} judged`
+					: kind === "held-back-check"
+						? "held-back check done"
+						: `${version} replayed`,
+		};
+	const count = `${done} of ${of} ${unitOf(kind)}`;
+	const countWords =
 		kind === "judging"
 			? `judging ${version} · ${count}`
 			: kind === "held-back-check"
 				? `held-back check · ${count}`
 				: `replaying ${kind === "original-replays" ? "the original" : version} · ${count}`;
-	return `${words}${doing === "waiting on the rate limit" ? " · waiting on the rate limit" : ""}${isUnderway ? "" : ", stopped"}`;
+	return {
+		words: `${countWords}${paceWords}${doing === "waiting on the rate limit" ? " · waiting on the rate limit" : ""}${isUnderway ? "" : ", stopped"}`,
+		countWords,
+	};
 }
 
 /** When the count under way last moved, from its records alone: its newest item in, else when the stage started. */
@@ -140,7 +150,7 @@ export function stageOf(
 		done: standing.done,
 		of: standing.of,
 		unit: unitOf(standing.kind),
-		words: stageWordsOf(
+		...stageWordsOf(
 			standing,
 			version,
 			isUnderway,

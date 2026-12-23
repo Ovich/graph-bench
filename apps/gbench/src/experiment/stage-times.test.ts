@@ -93,7 +93,7 @@ test("T149, T150: the stage under way: its count, time so far, start and time le
 				times,
 				show: showOf(shop),
 				brief: experimentBriefLines(shop.records).join("\n"),
-				doing: Work.doing(shop.records),
+				doing: Work.doingWords(shop.records),
 				again: Overview.stageNow(again)?.times?.at(-1),
 			});
 		} finally {
