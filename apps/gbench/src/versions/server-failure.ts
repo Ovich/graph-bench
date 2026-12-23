@@ -20,7 +20,7 @@ const LOG_SETTLE_STEP_MS = 100;
  * How the bench's own servers get their environment, the three ways to give them a variable (the rules of
  * serverEnvironment in version-server.ts and copyPathsOf in project-config.ts); the session's words for V1-51.
  */
-export function benchServersEnvironmentHint(variable: string): string {
+function benchServersEnvironmentHint(variable: string): string {
 	return `hint: ${variable} is not in the bench's server's environment: it runs with the shell gbench's instance started from (less GBENCH_ANTHROPIC_*) and the env file its langgraph.json names, copied from this checkout; give ${variable} in that env file, or in a file gbench.json lists as {"versions": {"copy": [".env"]}}, or in the shell gbench runs in, then gbench --stop and run again`;
 }
 
