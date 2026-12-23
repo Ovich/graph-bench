@@ -247,7 +247,7 @@ export async function withReplays(
 			},
 			sender,
 			(doing, nextTry) => Work.says(records, doing, nextTry),
-			(count) => Work.replaysInFlight(records, count),
+			(inFlight) => Work.replaysInFlight(records, inFlight),
 		);
 	} finally {
 		if (!given) await Versions.stop(at, "all").catch(() => []);

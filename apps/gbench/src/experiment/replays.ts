@@ -6,6 +6,7 @@
 import { EXIT } from "@graph-bench/contracts";
 import { Capture } from "../capture";
 import { Cost, capGate, countUnkept, priceItText } from "../cost";
+import { logToInstance } from "../lib/instance-log";
 import { plural } from "../lib/plural";
 import { REPLAYABLE_GRAPHS_HINT } from "../lib/replayable-graphs-hint";
 import {
@@ -26,8 +27,10 @@ import {
 	type RateLimitWaits,
 } from "./rate-limit-room";
 import { progressText, type ReplaysDone, replaysInOf } from "./replays-text";
+import { noProgressWords, quietMsOf } from "./stage-stall";
 import { linePaceWordsOf } from "./stage-times";
 import { Stopped } from "./stopped";
+import type { ReplaysInFlight } from "./work";
 
 /** Replays in flight at most unless gbench.json's `replay."at once"` says; the room starts under it and rises to it while
  * the model's API answers every one (T45, T148). */
@@ -218,7 +221,7 @@ export async function replayed(
 	asked: ReplaysAsked,
 	sender: ReplaySender,
 	say: (doing: string, nextTry?: number) => void = () => {},
-	inFlightNow: (count: number) => void = () => {},
+	inFlightNow: (inFlight: ReplaysInFlight) => void = () => {},
 ): Promise<ReplaysDone> {
 	const missing = replaysMissing(records, asked);
 	const of =
@@ -297,6 +300,16 @@ export async function replayed(
 	// why a case failed in an earlier line: the same again, and another time would only pay once more
 	const failedBefore = records.experiments.get(asked.n)?.setup.failedSo ?? {};
 	const room = new RateLimitRoom(asked.atOnce, asked.rateLimitWaits);
+	/** Each version's replays out now: the servers a stalled line names (V8-1). */
+	const outOf = new Map<string, number>();
+	const outNow = (version: string, more: number) => {
+		const out = (outOf.get(version) ?? 0) + more;
+		if (out > 0) outOf.set(version, out);
+		else outOf.delete(version);
+		inFlightNow({ count: room.inFlight, versions: [...outOf.keys()] });
+	};
+	/** When the last one came in, else when sending began: none in since (C3-3). */
+	let lastInMs = Date.now();
 	/** `, 2 at once` once a limit or a clean stretch changed how many are sent together (T148). */
 	const atOnceNow = () =>
 		room.atOnce === atOnceFirst(asked.atOnce) ? "" : `, ${room.atOnce} at once`;
@@ -350,12 +363,12 @@ export async function replayed(
 						case "tooLong":
 							return hungAgain(records, asked, each, id);
 						case "unanswered":
-							// V8-1: a server up and answering nothing is no progress, said with its log; what came in is kept
-							stopped ??= new Stopped(
-								`no progress: ${error.message}; what came in is kept, and ${asked.againLine} goes on`,
-								[asked.againLine],
-								EXIT.noProgress,
-							);
+							stopped ??= noProgressStop(records, asked, {
+								error,
+								quietMs: quietMsOf(lastInMs, undefined),
+								versions: [...new Set([...outOf.keys(), each.version])],
+								inFlight: room.inFlight,
+							});
 							return SENT_AGAIN;
 						case "unsafe":
 							throw error;
@@ -395,7 +408,7 @@ export async function replayed(
 				)}${atOnceNow()}`,
 			);
 			room.sent();
-			inFlightNow(room.inFlight);
+			outNow(each.version, 1);
 			let isClean = false;
 			try {
 				const sample = await sendOne(each, id);
@@ -424,6 +437,7 @@ export async function replayed(
 					continue;
 				}
 				records.samples.add(sample);
+				lastInMs = Date.now();
 				records.experiments.hold(asked.n, {
 					caseName: each.found.name,
 					version: each.version,
@@ -444,7 +458,7 @@ export async function replayed(
 					pastCap(records, queue, sender, asked);
 			} finally {
 				room.back({ isClean });
-				inFlightNow(room.inFlight);
+				outNow(each.version, -1);
 			}
 		}
 	};
@@ -510,6 +524,43 @@ function keptFresh(records: Records, n: number, id: string): void {
 			...setup,
 			fresh: [...(setup.fresh ?? []), id],
 		});
+}
+
+/**
+ * V8-1, C3-3: a server up and answering nothing ends the line as no progress, in the words its minute lines said: how
+ * long none came in, every server its replays out wait on with its log, how many are out; what came in is kept. The
+ * request's own cause, its internal code with it, goes to the instance's log.
+ */
+function noProgressStop(
+	records: Records,
+	{ againLine }: Pick<ReplaysAsked, "againLine">,
+	stall: {
+		error: ReplayEnded;
+		quietMs: number;
+		versions: readonly string[];
+		inFlight: number;
+	},
+): Stopped {
+	logToInstance(
+		records.project.recordsFolder,
+		new Date(),
+		"no progress",
+		stall.error.message,
+	);
+	const servers = stall.versions.map((version) => ({
+		version,
+		log: records.versions.get(version)?.log,
+	}));
+	const names = stall.versions.map((version) => `${version}'s`);
+	const waitedOn =
+		names.length > 1
+			? `${names.slice(0, -1).join(", ")} and ${names.at(-1)} servers are up and answer nothing`
+			: `${names[0]} server is up and answers nothing`;
+	return new Stopped(
+		`${noProgressWords({ ...stall, servers })}: ${waitedOn}; what came in is kept, and ${againLine} goes on`,
+		[againLine],
+		EXIT.noProgress,
+	);
 }
 
 /** A case that ran past the time limit on a version once before: it counts as failed, or the same line would never end. */
