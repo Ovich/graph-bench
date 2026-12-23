@@ -243,9 +243,14 @@ for (const viewport of SIZES) {
 		// some cases won, some lost: the order of the results is another than the recorded one
 		const shop = await shopServed(width === 1536);
 		try {
+			page.on("console", (m) => console.log("CONSOLE", m.type(), m.text().slice(0, 500)));
+			page.on("pageerror", (e) => console.log("PAGEERROR", String(e.stack ?? e).slice(0, 1500)));
 			await page.goto(`${shop.address}#exp:1`);
 			await expect(page.getByTestId("version-original")).toBeVisible();
 			shop.go();
+			await page.waitForTimeout(6000);
+			console.log("BODY", (await page.evaluate(() => document.body.innerText)).slice(0, 1500));
+			console.log("HASH", await page.evaluate(() => location.hash));
 			await page.getByTestId("version-v1").click({ timeout: 20_000 });
 			const panel = page.getByTestId("panel-version");
 			// before any replay is in, every case and every pair is there
