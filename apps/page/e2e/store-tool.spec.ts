@@ -271,21 +271,22 @@ test("the Store tool: key 7 opens it, facts, rows, the reads folded, nothing ope
 	);
 	try {
 		await standInForTheReadApi(page);
-		// the store comes after the run: its tab joins the six, none of which moves
+		// L-8: the tabs are the run's from first paint, Store's among them, while its store is still read; none moves once read
 		held.ms = 1_500;
 		await page.setViewportSize(SIZES[1]);
 		await page.goto(instance.url);
+		const storeRead = page.waitForResponse("**/store", { timeout: 10_000 });
 		await page.getByTestId(`sidebar-graph-${GRAPH}`).click();
 		const tabs = page.locator('[data-component="tool-tabs"] [role="tab"]');
-		await expect(tabs).toHaveCount(6);
+		await expect(tabs).toHaveCount(7);
 		const placesOf = () =>
 			tabs.evaluateAll((all) =>
-				all
-					.slice(0, 6)
-					.map((each) => JSON.stringify(each.getBoundingClientRect())),
+				all.map((each) => JSON.stringify(each.getBoundingClientRect())),
 			);
 		const before = await placesOf();
-		await expect(tabs).toHaveCount(7, { timeout: 5_000 });
+		await storeRead;
+		await page.waitForTimeout(300);
+		await expect(tabs).toHaveCount(7);
 		expect(await placesOf()).toEqual(before);
 		held.ms = 0;
 		for (const viewport of SIZES)
