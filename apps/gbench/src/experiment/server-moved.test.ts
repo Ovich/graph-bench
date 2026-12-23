@@ -217,3 +217,51 @@ test("V8-1: a server up that answers nothing in time stops the line as no progre
 	);
 	expect(tried.text).not.toContain("the instance's log");
 });
+
+test("D4-6: a version stopped mid-replays reads stopped while another line takes over and names no version yet, never under way with a time left", async () => {
+	const { Overview } = await import("./overview");
+	const { Work } = await import("./work");
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	const given = shop.ways.sender;
+	let replays = 0;
+	shop.ways.sender = (records, reach) => {
+		const inner = given?.(records, reach) as NonNullable<
+			ReturnType<NonNullable<typeof given>>
+		>;
+		return {
+			...inner,
+			replay: async (target, found, id) => {
+				replays++;
+				if (replays > 3)
+					throw new ReplayEnded(
+						{ kind: "unanswered" },
+						"/threads: no answer in time (TimeoutError): v1's server is up and answers nothing",
+					);
+				return inner.replay(target, found, id);
+			},
+		};
+	};
+	const stopped = await shop.tryIt(shop.worktree("work", "Monday"));
+	expect(stopped.exit).toBe(4);
+	const v1Words = () =>
+		Overview.of(shop.records).experiments[0]?.versions.find(
+			({ name }) => name === "v1",
+		)?.stage?.words;
+	expect(v1Words()).toMatch(/^replaying v1 · \d+ of 18 replays, stopped$/);
+	// the next line, its version not named yet (being made, its server starting)
+	let release = () => {};
+	const taking = Work.done(
+		shop.context,
+		"try other",
+		() =>
+			new Promise((done) => {
+				release = () => done({ exit: 0, text: "", next: [] } as never);
+			}),
+	);
+	await Bun.sleep(10);
+	expect(Work.isUnderway(shop.records)).toBe(true);
+	expect(v1Words()).toMatch(/^replaying v1 · \d+ of 18 replays, stopped$/);
+	release();
+	await taking;
+});
