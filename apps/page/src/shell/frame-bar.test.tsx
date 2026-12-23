@@ -19,18 +19,20 @@ const spending = {
 
 test("the corner: the budget's line once the bench answered, empty while it reads", () => {
 	const html = renderToStaticMarkup(
-		<FrameBar benchAnswered spending={spending} />,
+		<FrameBar benchAnswered spending={spending} project="shop" />,
 	);
 	expect(html).toContain('data-component="FrameBar"');
 	expect(html).toContain('data-component="BudgetLine"');
 	expect(html).toContain('aria-label="Budget: $0.38 of $5.00"');
 	expect(
 		renderToStaticMarkup(
-			<FrameBar benchAnswered={false} spending={undefined} />,
+			<FrameBar benchAnswered={false} spending={undefined} project="" />,
 		),
 	).not.toContain("BudgetLine");
 	expect(
-		renderToStaticMarkup(<FrameBar benchAnswered spending={undefined} />),
+		renderToStaticMarkup(
+			<FrameBar benchAnswered spending={undefined} project="shop" />,
+		),
 	).toContain("no cap set");
 });
 
