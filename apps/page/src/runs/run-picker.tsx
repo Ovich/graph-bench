@@ -15,6 +15,7 @@ import { countOf, dollarsOf, percentOf } from "../lib/amount-words";
 import { clockWords } from "../lib/clock";
 import { localTimeOf } from "../lib/local-time";
 import { Live, Pulse } from "../lib/pulse";
+import { isRunInProgress } from "./now-turns";
 import { runOriginOf } from "./run-origin";
 
 const timeOf = (iso: string) => localTimeOf(iso);
@@ -250,7 +251,24 @@ export function RunPicker(props: {
 							<span>{props.thread ? "channels changed" : ""}</span>
 							<span />
 						</div>
-						{threadsOf(runs, shown?.threadId).map(([thread, runs]) => (
+						{/* doc 1374: the runs in progress first, the pulse on each, then the finished ones as before */}
+						{runs.some(isRunInProgress) && (
+							<div className="rrthread rrlive" data-testid="graph-runs-live">
+								{runs.filter(isRunInProgress).map((run) => (
+									<GraphRunRow
+										key={run.name}
+										run={run}
+										current={run.name === shown?.name}
+										hasCode={hasCode}
+										onPick={() => pick(run.graphId, run.name)}
+									/>
+								))}
+							</div>
+						)}
+						{threadsOf(
+							runs.filter((run) => !isRunInProgress(run)),
+							shown?.threadId,
+						).map(([thread, runs]) => (
 							<div key={thread} className="rrthread" data-testid="graph-thread">
 								{runs.length > 1 && (
 									<div className="rrth f">
@@ -297,20 +315,27 @@ export function GraphRunRow(props: {
 	onPick: () => void;
 }) {
 	const { run, current, changed } = props;
+	const isLive = isRunInProgress(run);
 	return (
 		<button
 			type="button"
 			role="menuitem"
-			className={current ? "rrr on" : "rrr"}
+			className={`rrr${current ? " on" : ""}${isLive ? " live" : ""}`}
 			aria-current={current}
 			data-testid="graph-run"
 			// biome-ignore lint/a11y/noAutofocus: the menu opens on its picked run, as a menu does
 			autoFocus={current}
 			onClick={props.onPick}
 		>
-			<i className="rrcheck">{current ? "✓" : ""}</i>
+			<i className="rrcheck">
+				{current ? "✓" : isLive ? <Live title="running now" /> : ""}
+			</i>
 			<b title={run.name}>{run.name}</b>
-			<span className="f">{timeOf(run.startedAt)}</span>
+			<span className="f">
+				{isLive
+					? `since ${localTimeOf(run.startedAt, "minutes")}`
+					: timeOf(run.startedAt)}
+			</span>
 			<span className="f" data-testid="graph-run-origin">
 				{runOriginOf(run)}
 			</span>
@@ -321,7 +346,9 @@ export function GraphRunRow(props: {
 					: ""}
 			</span>
 			<span className="r">{run.calls}</span>
-			<span className="r">{run.cost == null ? "" : dollarsOf(run.cost)}</span>
+			<span className="r">
+				{isLive ? "…" : run.cost == null ? "" : dollarsOf(run.cost)}
+			</span>
 			<span className="r">
 				{run.readShare == null ? "" : percentOf(run.readShare)}
 			</span>

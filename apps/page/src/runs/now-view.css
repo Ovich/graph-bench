@@ -1,0 +1,63 @@
+/* Now (doc 1374): the filter's line, the quiet line, the runs by turn in the one grid. */
+.now {
+	padding: 12px 16px;
+	min-width: 0;
+	color: var(--mute);
+	font-size: var(--t2);
+}
+.now-bar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	align-items: center;
+	margin: 0 0 10px;
+}
+.now-bar select {
+	max-width: 100%;
+	padding: 2px 6px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	background: var(--bg2);
+	color: inherit;
+	font: inherit;
+}
+.now-bar .term {
+	text-decoration: underline dotted;
+	text-underline-offset: 3px;
+}
+.now-empty {
+	margin: 0 0 12px;
+	padding: 14px 16px;
+	border-radius: var(--r);
+	background: var(--bar);
+	color: var(--mute);
+	font-size: var(--t3);
+}
+.now-empty code {
+	font-size: var(--t2);
+}
+.now-turn {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 10px;
+	align-items: center;
+}
+.now-turn b {
+	color: var(--ink);
+	font-weight: 600;
+}
+.now-who {
+	display: inline-flex;
+	gap: 8px;
+	align-items: center;
+	min-width: 0;
+}
+.now-who code {
+	overflow: hidden;
+	color: var(--ink);
+	text-overflow: ellipsis;
+}
+.now-tree {
+	color: var(--faint);
+	font-family: var(--mono);
+}
