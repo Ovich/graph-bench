@@ -286,6 +286,11 @@
 .stage-cause {
 	color: var(--err);
 }
+/* D5-2: the words that name a log, its path in their tooltip */
+.stage-log {
+	text-decoration: underline dotted;
+	cursor: help;
+}
 .stage-who {
 	color: var(--ink);
 	font-weight: 500;

@@ -167,6 +167,31 @@ test("V9-1: an --only look that fails keeps its failure to the look: the experim
 	expect(seen(shop).stage?.halt).toEqual(halt);
 });
 
+test("D5-2: a no-progress stop's next is the line that goes on, in show and the brief, the page told it goes on; its judge files still said", async () => {
+	const { showExperiment: show } = await import("./show-verb");
+	const shop = shopWith({ conversations: 24 });
+	await shop.judged(shop.start());
+	// an earlier line's judge files left waiting
+	await shop.tryIt(shop.worktree("a", SOONER));
+	const goesOn = "gbench try v1 --until replays --replays 80";
+	Halts.note(shop.records, "try", goesOn, {
+		exit: EXIT.noProgress,
+		text: `no progress for 4 min · its server's log: C:/h/v1.log · 7 in flight: v1's server is up and answers nothing; what came in is kept, and ${goesOn} goes on`,
+		next: [goesOn],
+	});
+	const stage = seen(shop).stage;
+	expect(stage?.waiting).toMatch(/judge files? waiting: gbench judge$/);
+	expect(stage?.halt).toMatchObject({ next: goesOn, goesOn: true });
+	const shown = show(shop.context, {
+		verb: "show",
+		args: [],
+		flags: {},
+		folder: shop.folder,
+	});
+	expect(shown.next[0]).toBe(goesOn);
+	expect(Overview.nextLineOf(stage)).toBe(goesOn);
+}, 60_000);
+
 test("D2-2: a line stopped with its judge files waiting: the halted version's stage says them, as the experiment's does, its next `gbench judge`", async () => {
 	const shop = shopWith({ conversations: 24 });
 	await shop.judged(shop.start());

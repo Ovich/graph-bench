@@ -110,6 +110,35 @@ test("D2-2: a line stopped with its judge files waiting says them as its next, i
 	);
 });
 
+test("D5-2: a no-progress stop's next is the line that goes on, never the earlier judge files; its log paths in the tooltip", () => {
+	const log =
+		"C:\\Users\\x\\.graph-bench-test\\projects\\p\\versions\\logs\\d17bb62.log";
+	const said = renderToStaticMarkup(
+		<HaltWords
+			halt={{
+				cause: `no progress for 4 min · its server's log: ${log} · 7 in flight: v1's server is up and answers nothing; what came in is kept, and gbench try v1 --until replays --replays 80 goes on`,
+				next: "gbench try v1 --until replays --replays 80",
+				goesOn: true,
+				who: "agent",
+			}}
+			waiting="3 judge files waiting: gbench judge"
+		/>,
+	);
+	const text = said
+		.replace(/<[^>]*>/g, " ")
+		.replaceAll("&#x27;", "'")
+		.replaceAll(/\s+/g, " ")
+		.trim();
+	expect(text).toEndWith("Next: gbench try v1 --until replays --replays 80");
+	expect(text).not.toContain("judge files waiting");
+	// the path off the panel's body, in the tooltip of the words that name it
+	expect(text).not.toContain(log);
+	expect(text).toContain(
+		"no progress for 4 min · its server's log · 7 in flight",
+	);
+	expect(said).toContain(`title="${log}"`);
+});
+
 test("D4-1: the original's replays still coming in beside a version's read their count, as show's stage line does, never done", () => {
 	const replaying: ExperimentStage = {
 		at: 2,
