@@ -184,6 +184,29 @@ async function tried(
 	);
 }
 
+/**
+ * The count a case asked of every version from here on, set before the line's first replay: every stage reads its "of"
+ * from it while the replays run, never the old count. What it gives back puts the old count again when nothing new is
+ * held: a line refused before any replay (over the budget, its code failing at load) changes nothing.
+ */
+function replaysAskedFrom(
+	records: Records,
+	n: number,
+	replays: number,
+): () => void {
+	const before = records.experiments.get(n) as ExperimentRecord;
+	records.experiments.setup(n, { ...before.setup, replays });
+	const heldBefore = records.experiments.held(n).length;
+	return () => {
+		if (records.experiments.held(n).length > heldBefore) return;
+		const now = records.experiments.get(n) as ExperimentRecord;
+		records.experiments.setup(n, {
+			...now.setup,
+			replays: before.setup.replays,
+		});
+	};
+}
+
 /** The version replayed and judged: its verdict, or its replays alone. */
 async function measured(
 	context: VerbContext<Records>,
@@ -200,11 +223,15 @@ async function measured(
 	const replays = Math.max(asked.replays ?? 0, setup.replays);
 	const { name } = version;
 	const line = asked.lineOf(name);
+	const undoIfNoneHeld = only
+		? undefined
+		: replaysAskedFrom(records, n, replays);
 	const done = await versionReplayed(context, ways, version, {
 		experiment: joinedNow,
 		againLine: line,
 		...(only ? { only, replays: asked.replays ?? 1 } : { replays }),
 	}).catch((error: unknown) => {
+		undoIfNoneHeld?.();
 		// V7-4: its code failed at load; fixed, it is another commit: tried again from the folder it was committed in
 		if (error instanceof VersionServerEnded)
 			throw new Stopped(
@@ -216,12 +243,7 @@ async function measured(
 			);
 		throw error;
 	});
-	// asked of every version from here on, once they are there: more than the budget holds changes nothing
-	const held = records.experiments.get(n) as ExperimentRecord;
-	const experiment = only
-		? held
-		: { ...held, setup: { ...held.setup, replays } };
-	records.experiments.setup(n, experiment.setup);
+	const experiment = records.experiments.get(n) as ExperimentRecord;
 	const spent = `  ${replaysText(done)}${crashedText(done.crashed)}`;
 	if (only)
 		return answerOf(

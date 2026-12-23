@@ -218,3 +218,41 @@ test("W-3: judging with no judgment in for minutes says stalled, waiting on the 
 	}
 	await shop.judged(line);
 }, 60_000);
+
+/** Every stage the page and bare gbench read now: the experiment's, and each of its versions'. */
+function stagesNow(shop: ReturnType<typeof shopWith>) {
+	const [experiment] = Overview.of(shop.records).experiments;
+	return [
+		experiment?.stage,
+		...(experiment?.versions ?? []).map((each) => each.stage),
+	].filter((stage) => stage !== undefined);
+}
+
+test("try --replays above the experiment's count: the stage reads k of the new total from its first replay, never done past of", async () => {
+	const shop = shopWith({ conversations: 6 });
+	await shop.judged(shop.start());
+	const before = shop.records.experiments.running()?.setup.replays ?? 0;
+	const asked = before + 3;
+	const total = shop.cases().length * asked;
+	const read: string[] = [];
+	const overshoots: string[] = [];
+	const look = () => {
+		for (const stage of stagesNow(shop))
+			if ((stage.done ?? 0) > (stage.of ?? 0))
+				overshoots.push(`${stage.words}: ${stage.done} of ${stage.of}`);
+		read.push(stageWordsBoth(shop));
+	};
+	shop.ways.onReplay = look;
+	const line = shop.judged(
+		shop.tryIt(shop.worktree("a", FIRST), { replays: String(asked) }),
+	);
+	await line;
+	look();
+	expect(overshoots).toEqual([]);
+	const replaying = read.filter((words) => words.startsWith("replaying v1"));
+	expect(replaying.length).toBeGreaterThan(0);
+	for (const words of replaying)
+		expect(words).toMatch(
+			new RegExp(`^replaying v1 · \\d+ of ${total} replays`),
+		);
+}, 60_000);
