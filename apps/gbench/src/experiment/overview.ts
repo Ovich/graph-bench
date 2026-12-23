@@ -8,6 +8,9 @@ import {
 	type OverviewComparison,
 	type OverviewExperiment,
 	type OverviewVersion,
+	type StageCount,
+	stageAtOf,
+	stageNameOf,
 	standingWordOf,
 } from "@graph-bench/contracts";
 import { Compare } from "../compare";
@@ -20,17 +23,19 @@ import {
 import { stateOf } from "./experiment-state";
 import { Halts } from "./halts";
 import { heldReplays } from "./held-replays";
+import { roundOf } from "./round";
 import { isJudgesStop } from "./scored";
 import { setupsOf } from "./setups";
 import { inFlightWords } from "./stage-pace";
 import { judgingStalledWords, replaysStalledWords } from "./stage-stall";
-import { soFarWords, stageNameOf, stageTimesOf } from "./stage-times";
+import { soFarWords, stageTimesOf } from "./stage-times";
 import {
 	isLeft,
 	judgingIn,
-	replaysStandingOf,
 	type Standing,
+	standingAt,
 	standingOf,
+	type TrackKind,
 } from "./version-standing";
 import { Work } from "./work";
 
@@ -87,34 +92,31 @@ function resultOf(
 	);
 }
 
-const UNITS = {
-	1: "replays",
-	2: "replays",
-	3: "judgments",
-	4: "replays",
-} as const;
+/** What a stage's count counts. */
+const unitOf = (kind: TrackKind) =>
+	kind === "judging" ? "judgments" : "replays";
 
 /** A standing in the words the page and the CLI both say: `replaying v21 · 7 of 18 replays`, `judging v21 · 40 of 72 judgments`. */
 function stageWordsOf(
-	{ at, done, of, doing }: Standing,
+	{ kind, done, of, doing }: Standing,
 	version: string,
 	isUnderway: boolean,
 	paceWords = "",
 ): string {
 	// all in is done, the line under way or not (V2-28): it waits on what comes next, never replays what is in
 	if (done === of && (of > 0 || !isUnderway))
-		return at === 3
+		return kind === "judging"
 			? `${version} judged`
-			: at === 4
+			: kind === "held-back-check"
 				? "held-back check done"
 				: `${version} replayed`;
-	const count = `${done} of ${of} ${UNITS[at]}${paceWords}`;
+	const count = `${done} of ${of} ${unitOf(kind)}${paceWords}`;
 	const words =
-		at === 3
+		kind === "judging"
 			? `judging ${version} · ${count}`
-			: at === 4
+			: kind === "held-back-check"
 				? `held-back check · ${count}`
-				: `replaying ${at === 1 ? "the original" : version} · ${count}`;
+				: `replaying ${kind === "original-replays" ? "the original" : version} · ${count}`;
 	return `${words}${doing === "waiting on the rate limit" ? " · waiting on the rate limit" : ""}${isUnderway ? "" : ", stopped"}`;
 }
 
@@ -144,16 +146,39 @@ function paceWordsOf(
 		perMinute,
 	}: { paceWords: string; perMinute?: number },
 ): string {
-	if (standing.at === 3)
+	if (standing.kind === "judging")
 		return (
 			judgingStalledWords(sinceOf(key, standing.done), Date.now(), perMinute) ||
 			leftWords
 		);
 	const inFlight = Work.inFlight(records);
-	const server = standing.at === 1 ? "the original" : version;
+	const server =
+		standing.kind === "original-replays" ? "the original" : version;
 	return (
 		replaysStalledWords(inFlight, server) ?? leftWords + inFlightWords(inFlight)
 	);
+}
+
+/** The round's counts as far as a standing is: its replays (those confirming it at the held-back check), its judgments. */
+function countsOf(
+	standing: Standing,
+): Pick<ExperimentStage, "replays" | "judgments"> {
+	const { done, of, track } = standing;
+	const count = (each: Standing): StageCount => ({
+		done: each.done,
+		of: each.of,
+	});
+	const replays =
+		standing.kind === "judging"
+			? track.find((each) => each.kind !== "judging")
+			: standing;
+	const judging = [...track, standing].find((each) => each.kind === "judging");
+	return {
+		...(replays ? { replays: count(replays) } : {}),
+		...(judging
+			? { judgments: judging === standing ? { done, of } : count(judging) }
+			: {}),
+	};
 }
 
 function stageOf(
@@ -165,24 +190,29 @@ function stageOf(
 	originalReplays?: Standing,
 ): ExperimentStage {
 	const nextTry = Work.nextTry(records);
-	const key = `${records.project.recordsFolder}/${n}/${version}/${standing.at}`;
+	const key = `${records.project.recordsFolder}/${n}/${version}/${stageAtOf(standing.kind)}`;
 	// T149: each stage of the track begun so far, timed by its records; T150: the one under way its time left
-	const timed = [
-		...(originalReplays && standing.at !== 1 ? [originalReplays] : []),
+	const track = [
+		...(originalReplays && standing.kind !== "original-replays"
+			? [originalReplays]
+			: []),
 		...standing.track,
 		standing,
-	].map((each) =>
+	];
+	const timed = track.map((each) =>
 		stageTimesOf(
-			{ ...each, name: stageNameOf(each.at, version) },
+			{ ...each, name: stageNameOf(each.kind, version) },
 			isUnderway && each === standing,
 		),
 	);
 	const times = timed.map((each) => each.times);
 	return {
-		at: standing.at,
+		kind: standing.kind,
+		at: stageAtOf(standing.kind),
+		...countsOf(standing),
 		done: standing.done,
 		of: standing.of,
-		unit: UNITS[standing.at],
+		unit: unitOf(standing.kind),
 		words: stageWordsOf(
 			standing,
 			version,
@@ -329,7 +359,8 @@ function endedStage(
 	if (!ended) return undefined;
 	const last = decisions.at(-1);
 	return {
-		at: 5,
+		kind: "ended",
+		at: stageAtOf("ended"),
 		words:
 			ended === "stopped"
 				? "stopped: another experiment took its place"
@@ -388,12 +419,15 @@ function experimentShown(
 	const originalReplays =
 		originalName === undefined
 			? undefined
-			: replaysStandingOf(
-					records,
-					record,
-					originalName,
-					record.setup.cases.tuning,
-					1,
+			: standingAt(
+					// one wave today: the original's replays on the whole set worked on
+					(
+						roundOf(records, record, originalName).waves[0] as {
+							replays: Parameters<typeof standingAt>[0];
+						}
+					).replays,
+					"original-replays",
+					"replaying",
 				);
 	const namedNow = named.split(", ");
 	// W-5: a line that names no version yet (its version being made, its server starting) stands as the records do, never
@@ -437,7 +471,9 @@ function experimentShown(
 			// W-16: one not in the line under way stands as when none runs; in progress only while its judges still answer
 			const isWorkedOn =
 				isAtWork(name) ||
-				(isUnderway && standing?.at === 3 && standing.done < standing.of);
+				(isUnderway &&
+					standing?.kind === "judging" &&
+					standing.done < standing.of);
 			const progress = isWorkedOn &&
 				standing && {
 					doing: standing.doing,
@@ -522,7 +558,8 @@ function experimentShown(
 				judgingNow ??
 				versions.findLast((each) => each.progress)?.stage ??
 				versions.findLast((each) => each.stage)?.stage ?? {
-					at: 1,
+					kind: "original-replays",
+					at: stageAtOf("original-replays"),
 					words: "original replays · not started",
 				}),
 			...waiting,

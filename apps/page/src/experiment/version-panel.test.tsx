@@ -91,6 +91,7 @@ test("the versions newest first, a mark a question against the original, what be
 });
 
 const replaying = {
+	kind: "version-replays" as const,
 	at: 2 as const,
 	done: 14,
 	of: 30,
@@ -341,6 +342,7 @@ test("judges still at work, replays that failed and a check that broke are said 
 						? {
 								...each,
 								stage: {
+									kind: "judging",
 									at: 3,
 									done: 3,
 									of: 8,
@@ -371,7 +373,14 @@ test("W-16: the head is its title, its links, the stage as it stands, then the t
 			phase: "ended",
 			versions: experiment.versions.map((each) =>
 				each.name === "v3"
-					? { ...each, stage: { at: 5 as const, words: "v3 judged" } }
+					? {
+							...each,
+							stage: {
+								kind: "ended" as const,
+								at: 5 as const,
+								words: "v3 judged",
+							},
+						}
 					: each,
 			),
 		},

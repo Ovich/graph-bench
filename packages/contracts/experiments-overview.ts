@@ -57,13 +57,60 @@ export interface VersionProgress {
 	of: number;
 }
 
+/** The stages of an experiment's track, in their order: the dry run, the original's replays, a version's, its judging, the
+ * held-back check; then ended. */
+export type StageKind =
+	| "dry-run"
+	| "original-replays"
+	| "version-replays"
+	| "judging"
+	| "held-back-check"
+	| "ended";
+
+export const STAGE_ORDER: readonly StageKind[] = [
+	"dry-run",
+	"original-replays",
+	"version-replays",
+	"judging",
+	"held-back-check",
+	"ended",
+];
+
+/** A stage's place on the track, `at` on the wire: 0 the dry run up to 5 ended. */
+export type StageAt = 0 | 1 | 2 | 3 | 4 | 5;
+
+export const stageAtOf = (kind: StageKind): StageAt =>
+	STAGE_ORDER.indexOf(kind) as StageAt;
+
+/** The names the track's boxes carry: `original replays`, `v3 replays`, `judging`, `held-back check`. */
+export const stageNameOf = (kind: StageKind, version = "the version"): string =>
+	({
+		"dry-run": "dry run",
+		"original-replays": "original replays",
+		"version-replays": `${version} replays`,
+		judging: "judging",
+		"held-back-check": "held-back check",
+		ended: "ended",
+	})[kind];
+
+/** How many of a stage's items are in, of those it asks. */
+export interface StageCount {
+	done: number;
+	of: number;
+}
+
 /**
- * Where an experiment, or one of its versions, stands (T50): one of five stages (0 dry run, 1 the original's replays, 2 a
- * version's replays, 3 judging, 4 the held-back check; 5 ended), how far, in words. Worked out once by the instance; the
- * page and the CLI's answers read these words, so they never disagree.
+ * Where an experiment, or one of its versions, stands (T50): one of the stages of `STAGE_ORDER`, how far, in words. Worked
+ * out once by the instance; the page and the CLI's answers read these words, so they never disagree.
  */
 export interface ExperimentStage {
-	at: 0 | 1 | 2 | 3 | 4 | 5;
+	kind: StageKind;
+	/** `kind`'s place on the track (`stageAtOf`), kept for readers of the number. */
+	at: StageAt;
+	/** The round's counts (`roundOf`): its replays and its judgments as far as it stands. */
+	replays?: StageCount;
+	judgments?: StageCount;
+	/** The stage's own count, `replays` or `judgments` as it stands at: kept for readers of these. */
 	done?: number;
 	of?: number;
 	/** What `done` and `of` count. */
@@ -94,8 +141,10 @@ export interface StageTimeLeft {
 
 /** One stage of the track as its records time it (T149); a time not recorded (older records) is absent, never guessed. */
 export interface StageTimes {
+	kind: StageKind;
+	/** `kind`'s place on the track, kept for readers of the number. */
 	at: 1 | 2 | 3 | 4;
-	/** `original replays`, `v3 replays`, `judging`, `held-back check`: the names the track's boxes carry. */
+	/** `stageNameOf(kind, version)`. */
 	name: string;
 	done: number;
 	of: number;

@@ -1,7 +1,12 @@
 // Where an experiment or a version stands (prototype live-story, T50): one track of five stages, the one under way filled
 // by its share, then its words; at a version's head the five named, and under them two lines kept for what is under way or
 // what stopped it, its cause and who acts. The words are the instance's, the same the CLI prints.
-import type { ExperimentStage } from "@graph-bench/contracts";
+import {
+	type ExperimentStage,
+	STAGE_ORDER,
+	type StageKind,
+	stageNameOf,
+} from "@graph-bench/contracts";
 import { useId, useRef } from "react";
 import { useNow } from "../lib/clock";
 import {
@@ -13,7 +18,10 @@ import {
 } from "./stage-time";
 import "./stage.css";
 
-const STAGES = 5;
+/** The track's boxes: every stage but the end. */
+const TRACK = STAGE_ORDER.filter((kind) => kind !== "ended");
+
+const placeOnTrack = (kind: StageKind) => STAGE_ORDER.indexOf(kind);
 
 const shareOf = ({ done = 0, of = 0 }: ExperimentStage) =>
 	of ? (100 * done) / of : 0;
@@ -28,22 +36,24 @@ const WIDEST_PACE = ", about 99 min left";
 
 /** Judging under way: room for its count's words with the widest time left, so nothing moves when it comes. */
 const roomOf = (stage: ExperimentStage): string | undefined =>
-	stage.at === 3 && !stage.halt && !isAllIn(stage)
+	stage.kind === "judging" && !stage.halt && !isAllIn(stage)
 		? `${stage.words.split(", ")[0]}${WIDEST_PACE}`
 		: undefined;
 
 /** A stage's place against where it stands: done, under way, stopped there, or to come. */
-function placeOf(stage: ExperimentStage, at: number): string {
-	if (stage.at === STAGES || at < stage.at) return "done";
-	if (at === stage.at && isAllIn(stage)) return "done";
-	if (at > stage.at) return "";
+function placeOf(stage: ExperimentStage, kind: StageKind): string {
+	const at = placeOnTrack(kind);
+	const standsAt = placeOnTrack(stage.kind);
+	if (stage.kind === "ended" || at < standsAt) return "done";
+	if (at === standsAt && isAllIn(stage)) return "done";
+	if (at > standsAt) return "";
 	return stage.halt ? "halt" : "now";
 }
 
 const toneOf = (stage: ExperimentStage) =>
 	stage.halt
 		? " halt"
-		: stage.at === STAGES
+		: stage.kind === "ended"
 			? " end"
 			: stage.nextTry
 				? " waiting"
@@ -70,9 +80,8 @@ const Track = ({ stage }: { stage: ExperimentStage }) => (
 		aria-hidden="true"
 		style={{ "--share": `${shareOf(stage)}%` } as React.CSSProperties}
 	>
-		{Array.from({ length: STAGES }, (_, at) => (
-			// biome-ignore lint/suspicious/noArrayIndexKey: the five stages, always in this order
-			<i key={at} className={placeOf(stage, at)} />
+		{TRACK.map((kind) => (
+			<i key={kind} className={placeOf(stage, kind)} />
 		))}
 	</span>
 );
@@ -109,14 +118,6 @@ export function StageTrack({
 	);
 }
 
-const NAMES = (version: string) => [
-	"dry run",
-	"original replays",
-	`${version} replays`,
-	"judging",
-	"held-back check",
-];
-
 /** The five stages named, at a version's head, each with how far it is. */
 export function StageSteps(props: { stage: ExperimentStage; version: string }) {
 	const { stage } = props;
@@ -132,15 +133,17 @@ export function StageSteps(props: { stage: ExperimentStage; version: string }) {
 			data-component="StageSteps"
 			style={{ "--share": `${shareOf(stage)}%` } as React.CSSProperties}
 		>
-			{NAMES(props.version).map((name, at) => {
-				const place = placeOf(stage, at);
+			{TRACK.map((kind) => {
+				const name = stageNameOf(kind, props.version);
+				const place = placeOf(stage, kind);
+				const at = placeOnTrack(kind);
 				const count =
 					place === "done"
 						? "done"
 						: place
 							? `${stage.done ?? 0} of ${stage.of ?? 0} ${stage.unit ?? ""}`
 							: undefined;
-				const times = stage.times?.find((each) => each.at === at);
+				const times = stage.times?.find((each) => each.kind === kind);
 				const tip = `${tips}-${at}`;
 				return (
 					<div
@@ -167,7 +170,7 @@ export function StageSteps(props: { stage: ExperimentStage; version: string }) {
 								name={name}
 								count={count}
 								times={times}
-								at={at}
+								kind={kind}
 								version={props.version}
 								now={now}
 							/>

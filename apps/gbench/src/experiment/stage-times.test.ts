@@ -136,10 +136,17 @@ test("T149, T150: the stage under way: its count, time so far, start and time le
 
 test("T149: a time the records lack (older ones) is not said, never guessed", async () => {
 	expect(
-		stageTimeLine({ at: 1, name: "original replays", done: 24, of: 24 }),
+		stageTimeLine({
+			kind: "original-replays",
+			at: 1,
+			name: "original replays",
+			done: 24,
+			of: 24,
+		}),
 	).toBe("original replays · done");
 	expect(
 		stageTimeLine({
+			kind: "version-replays",
 			at: 2,
 			name: "v1 replays",
 			done: 1,

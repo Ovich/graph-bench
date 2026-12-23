@@ -73,7 +73,10 @@ test("what an experiment is, each version's result against the original, and its
 		at: comparisons[0]?.at as string,
 		best,
 		stage: {
+			kind: "judging",
 			at: 3,
+			replays: { done: 18, of: 18 },
+			judgments: { done: 144, of: 144 },
 			done: 144,
 			of: 144,
 			unit: "judgments",

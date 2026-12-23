@@ -1,7 +1,11 @@
 // A stage's times on the page (T149, T150; prototype stage-timers): the second quiet line in each box, the tip with its
 // times whole, the time left said with how it is computed, the finished track's total. All from the instance's `times`:
 // the page computes no rate, so it and the CLI say the same.
-import type { ExperimentStage, StageTimes } from "@graph-bench/contracts";
+import type {
+	ExperimentStage,
+	StageKind,
+	StageTimes,
+} from "@graph-bench/contracts";
 import { type RefObject, useEffect, useId, useState } from "react";
 import { localTimeOf } from "../lib/local-time";
 
@@ -74,20 +78,21 @@ const boxDurationOf = (ms: number) =>
 	ms < MINUTE / 2 ? "<1 min" : durationWords(ms);
 
 /** When a stage to come starts: once the one before it is done. */
-const STARTS_WHEN = (version: string) => [
-	"",
-	"when the dry run is done",
-	"when the original's replays are done",
-	`when ${version}'s replays are done`,
-	"when judging is done",
-];
+const STARTS_WHEN = (version: string): Record<StageKind, string> => ({
+	"dry-run": "",
+	"original-replays": "when the dry run is done",
+	"version-replays": "when the original's replays are done",
+	judging: `when ${version}'s replays are done`,
+	"held-back-check": "when judging is done",
+	ended: "",
+});
 
 /** A box's tip: its name and count, then its times whole; under way the time left and how it is computed. */
 export function StageTipWords(props: {
 	name: string;
 	count: string | undefined;
 	times: StageTimes | undefined;
-	at: number;
+	kind: StageKind;
 	version: string;
 	now: number;
 }) {
@@ -105,7 +110,7 @@ export function StageTipWords(props: {
 	else if (times?.startedAt && times.left)
 		rows.push(["so far", durationWords(now - Date.parse(times.startedAt))]);
 	if (!props.count)
-		rows.push(["starts", STARTS_WHEN(props.version)[props.at] ?? ""]);
+		rows.push(["starts", STARTS_WHEN(props.version)[props.kind]]);
 	return (
 		<>
 			<div className="stage-tip-title">
