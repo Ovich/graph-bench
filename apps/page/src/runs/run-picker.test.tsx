@@ -9,6 +9,7 @@ import {
 	RecordingRuns,
 	RunPicker,
 	runCountWordsOf,
+	runsReadProblemWords,
 } from "./run-picker";
 
 const shown = (at: string) =>
@@ -176,4 +177,22 @@ test("a recording on now carries the live pulse; one ended, the still grey dot (
 	expect(html.match(/class="pulse live"/g)).toHaveLength(1);
 	expect(html.match(/class="pulse off"/g)).toHaveLength(1);
 	expect(html).not.toContain("sonar");
+});
+
+test("a graph's runs that could not be read say why and that they are read again, never an endless 'reading runs…'", () => {
+	const failed = renderToStaticMarkup(
+		<RunPicker
+			reading
+			readProblem="500 records locked"
+			runs={[]}
+			liveSeq={0}
+			onPick={() => {}}
+		/>,
+	);
+	expect(failed).toContain("read runs: 500 records locked · retrying");
+	expect(failed).not.toContain("reading runs…");
+	expect(runsReadProblemWords(`<html>\n${"x".repeat(300)}`)).toBe(
+		"couldn't read runs: <html> · retrying",
+	);
+	expect(runsReadProblemWords("y".repeat(300)).length).toBeLessThan(160);
 });

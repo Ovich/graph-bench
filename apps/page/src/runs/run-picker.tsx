@@ -92,9 +92,15 @@ function useRecordings(
 	};
 }
 
+/** A runs read that failed, said whole on one short line: its first line, cut, and that it is read again. */
+export const runsReadProblemWords = (problem: string): string =>
+	`couldn't read runs: ${(problem.trim().split("\n")[0] ?? "").slice(0, 100)} · retrying`;
+
 export function RunPicker(props: {
 	/** The graph's runs are not read yet: the skeleton's "…", never "no run yet" for a graph that may have runs (experience-fixes#D13, v2-F11). */
 	reading: boolean;
+	/** Why the last read of the graph's runs failed, while it is read again: said in place of "reading runs…". */
+	readProblem?: string;
 	runs: RunSummary[];
 	/** How many runs the graph has, as the sidebar says; the list holds the newest of them (T51). */
 	runCount?: number;
@@ -155,7 +161,9 @@ export function RunPicker(props: {
 				data-testid="run-picker"
 				data-component="run-picker"
 			>
-				reading runs…
+				{props.readProblem
+					? runsReadProblemWords(props.readProblem)
+					: "reading runs…"}
 			</span>
 		);
 	if (runs.length === 0)

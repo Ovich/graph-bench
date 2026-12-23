@@ -8,7 +8,12 @@ import { ClientTool, type StateWriteLink } from "../client";
 import { CostTool } from "../cost";
 import { GraphTool } from "../graph";
 import { Loading } from "../lib/loading";
-import { APP_RUN_NOTE, RunFailedBanner } from "../runs";
+import {
+	APP_RUN_NOTE,
+	isAppStartedRun,
+	RunFailedBanner,
+	runsReadProblemWords,
+} from "../runs";
 import { StateTool } from "../state";
 import { type RunStore, StoreTool } from "../store";
 import type { PageTool } from "./page-tools";
@@ -41,7 +46,7 @@ export function GraphScreen(props: {
 	const { graphId, tool, liveSeq } = props;
 	const noRunOf = (shownTool: PageTool) =>
 		runReading ? (
-			<RunReading />
+			<RunReading problem={view.runsProblem} />
 		) : (
 			<NoRunYet graphId={graphId} tool={shownTool} />
 		);
@@ -55,15 +60,19 @@ export function GraphScreen(props: {
 	});
 	return (
 		<>
-			{shownGraph?.state !== undefined && isBannered(shownGraph.state) && (
-				<div
-					className={banner.isError ? "banner err" : "banner"}
-					data-testid="graph-state-banner"
-					data-component={bannerNameOf(shownGraph.state)}
-				>
-					{banner.words}
-				</div>
-			)}
+			{shownGraph?.state !== undefined &&
+				isServerBannered(
+					shownGraph.state,
+					appRun || (shownRun !== undefined && isAppStartedRun(shownRun)),
+				) && (
+					<div
+						className={banner.isError ? "banner err" : "banner"}
+						data-testid="graph-state-banner"
+						data-component={bannerNameOf(shownGraph.state)}
+					>
+						{banner.words}
+					</div>
+				)}
 			{shownRun && (
 				<RunFailedBanner
 					run={shownRun}
@@ -113,7 +122,7 @@ export function GraphScreen(props: {
 							<AppRunNote />
 						) : runReading ? (
 							// V3-15: the run is read before the graph is drawn bare, as the other tools wait for it
-							<RunReading />
+							<RunReading problem={view.runsProblem} />
 						) : (
 							<GraphTool
 								key={`${graphId}/${shownRun?.name ?? ""}`}
@@ -204,9 +213,18 @@ export function GraphScreen(props: {
 	);
 }
 
-/** A server restarting on its own URL is said in the menu's server row alone (T50): no banner over the screen. */
-const isBannered = (state: GraphServingState) =>
-	state !== "up" && state !== "reloading" && state !== "cant-reach";
+/**
+ * A server restarting on its own URL is said in the menu's server row alone (T50): no banner over the screen; nor over
+ * an app-captured run, whose calls come from the hook, not from a server.
+ */
+export const isServerBannered = (
+	state: GraphServingState,
+	isAppCaptured: boolean,
+): boolean =>
+	!isAppCaptured &&
+	state !== "up" &&
+	state !== "reloading" &&
+	state !== "cant-reach";
 
 /** A graph state's banner by its prototype name: the server the graph is on is down, or the server no longer serves the graph. */
 function bannerNameOf(state: GraphServingState): string | undefined {
@@ -259,8 +277,15 @@ function ShownTool(props: {
 }
 
 /** A tool while its run is read: the strip above says "…", the tool says it reads (experience-fixes#D13). */
-function RunReading() {
-	return <Loading testId="run-reading" what="reading the run…" />;
+/** The run being read; its graph's runs read and failed, said, as they are read again: never an endless loader. */
+function RunReading(props: { problem?: string }) {
+	return props.problem ? (
+		<div className="empty" data-testid="runs-read-failed">
+			{runsReadProblemWords(props.problem)}
+		</div>
+	) : (
+		<Loading testId="run-reading" what="reading the run…" />
+	);
 }
 
 /** A tool of a graph with no run yet: what is missing, and that the agent runs it; never a command (the page speaks to the human). */

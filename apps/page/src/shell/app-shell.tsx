@@ -299,6 +299,7 @@ export function AppShell() {
 					runPicker={
 						<RunPicker
 							reading={!shown.view.runsRead}
+							readProblem={shown.view.runsProblem}
 							runs={shown.pickableRuns}
 							runCount={shownRunCount}
 							thread={runState}
