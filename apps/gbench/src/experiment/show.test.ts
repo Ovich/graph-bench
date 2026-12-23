@@ -126,7 +126,7 @@ test("two versions side by side: judged against each other where one was built o
 	expect(show(shop, "v3", { against: "v8" }).exit).toBe(0);
 });
 
-test("a version of an experiment that ended is still shown, by its own questions; one tried in none is said so", async () => {
+test("a version of an experiment that ended is still shown, by its own questions; one tried in none reads with no replay kept", async () => {
 	const shop = await shopWithTwo();
 	shop.write(
 		FILE.replace("work_on: shop/write", "work_on: shop/write").replace(
@@ -140,15 +140,16 @@ test("a version of an experiment that ended is still shown, by its own questions
 	expect(show(shop, "v2").text).toContain("worse         says when");
 	expect(show(shop, "exp:1").text).toStartWith("exp:1 ended: ");
 	expect(show(shop, "exp:9")).toMatchObject({ exit: 2, text: "no exp:9" });
-	// made, and stopped before it was tried
+	// made, and stopped before it was tried (V7-2: a look whose server never answered): read, with no replay kept
 	const held = shop.records.versions.get("v1") as VersionRecord;
 	shop.records.versions.put({ ...held, name: "v3" });
 	expect(isExperimentAddress(shop.records, "v3")).toBe(true);
-	expect(show(shop, "v3")).toMatchObject({
-		exit: 2,
-		text: "v3 was tried in no experiment",
-		next: ["gbench show"],
-	});
+	const unheld = show(shop, "v3");
+	expect(unheld.exit).toBe(0);
+	expect(unheld.text).toEndWith("\n  no replay kept");
+	expect(unheld.next).toEqual([
+		`gbench try v3 --only ${shop.records.experiments.get(1)?.setup.cases.tuning[0]}`,
+	]);
 });
 
 test("V5-m1: show exp:<n> says its judge files waiting and gbench judge, in the brief's words (one source)", async () => {

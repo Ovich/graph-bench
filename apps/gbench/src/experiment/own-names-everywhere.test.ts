@@ -1,0 +1,150 @@
+// rc2 re-walk (V7-1, V7-3, V7-5, V7-6, V6-5): a later experiment's versions are named on every line as it calls them, never
+// by the project's kept names: `show original`'s next line, a version's address, a commit tried in full since, the hints
+// in a reply's words; and `--against` reads a pair judged against each other the same either way round.
+import { expect, setDefaultTimeout, test } from "bun:test";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import type { VerbRequest } from "@graph-bench/contracts";
+import { showAnyVerb } from "../instance/verb-forms";
+import { git } from "../lib/git-fixture";
+import { FILE, shopWith } from "./shop.fixture";
+import { tryVerbOf } from "./try-verb";
+import { inOwnNumbers } from "./version-numbers";
+
+setDefaultTimeout(240_000);
+
+const FIRST = "Monday it comes, thank you";
+
+/** exp:1 ended with v1 and v2 (built on v1, judged against it); exp:2 running, its first try kept as the project's v3. */
+async function twoExperiments() {
+	const shop = shopWith({ conversations: 24 });
+	await shop.judged(shop.start());
+	const firstWork = shop.worktree("a", FIRST);
+	await shop.judged(shop.tryIt(firstWork));
+	await shop.judged(
+		shop.tryIt(shop.worktree("a2", "it comes Monday, thanks", "a")),
+	);
+	await shop.judged(shop.finish(firstWork));
+	shop.record(24);
+	shop.write(FILE.replace("recording:1", "recording:2"));
+	await shop.judged(shop.start());
+	const show = (address: string, flags = {}) =>
+		showAnyVerb(shop.context, {
+			verb: "show",
+			args: address ? [address] : [],
+			flags,
+			folder: shop.folder,
+		});
+	const tryIt = (folder: string, flags = {}) =>
+		shop.judged(
+			inOwnNumbers(tryVerbOf(shop.ways))(shop.context, {
+				verb: "try",
+				args: [resolve(shop.folder, folder)],
+				typed: folder,
+				flags,
+				folder: shop.folder,
+			} as VerbRequest),
+		);
+	return { shop, show, tryIt };
+}
+
+test("V7-1: in a later experiment, show original names its versions as it calls them, from its first read on", async () => {
+	const { shop, show, tryIt } = await twoExperiments();
+	// a fresh experiment's first read: no version of its own yet, none of exp:1's named
+	const fresh = await show("original");
+	expect(fresh.exit).toBe(0);
+	expect(`${fresh.text}\n${fresh.next.join("\n")}`).not.toMatch(/\bv\d+\b/);
+	await tryIt(shop.worktree("b", "it comes Monday"));
+	expect(shop.records.experiments.running()?.setup.versions).toContain("v3");
+	const original = await show("original");
+	expect(original.next).toEqual(["gbench show v1"]);
+	const ran = await show("v1");
+	expect(ran.exit).toBe(0);
+	expect(ran.text).toStartWith("v1 · it says: it comes Monday");
+});
+
+test("V6-5: a version's address names its experiment and reads back to that version", async () => {
+	const { shop, show, tryIt } = await twoExperiments();
+	await tryIt(shop.worktree("b", "it comes Monday"));
+	const ofLater = await show("v1");
+	expect(ofLater.address).toBe(
+		`gbench://${shop.records.project.name}/exp:2/v1`,
+	);
+	const back = await show(ofLater.address);
+	expect(back.exit).toBe(0);
+	expect(back.text).toStartWith("v1 · it says: it comes Monday");
+	const ofEarlier = await show("exp:1/v1");
+	expect(ofEarlier.address).toBe(
+		`gbench://${shop.records.project.name}/exp:1/v1`,
+	);
+	expect((await show(ofEarlier.address)).text).toStartWith(
+		`v1 · it says: ${FIRST}`,
+	);
+});
+
+test("V7-5: a commit looked at, then tried in full, is pointed to the number it took", async () => {
+	const { shop, show, tryIt } = await twoExperiments();
+	const firstCase = shop.cases()[0] as string;
+	const work = shop.worktree("b", "it comes Monday");
+	const commit = git(work, "rev-parse", "--short=7", "HEAD");
+	await tryIt(work, { only: firstCase });
+	expect((await show(commit)).text).toStartWith(`${commit} · 1 replay kept`);
+	await tryIt(work);
+	const now = await show(commit);
+	expect(now.text).toBe(`${commit} is now v1`);
+	expect(now.next).toEqual(["gbench show v1"]);
+	expect((await show(`${commit}/${firstCase}`)).next).toEqual([
+		`gbench show v1/${firstCase}`,
+	]);
+});
+
+test("V7-3: --against reads two versions judged against each other the same either way round, counts included", async () => {
+	const { show } = await twoExperiments();
+	const forward = await show("exp:1/v2", { against: "v1" });
+	const backward = await show("exp:1/v1", { against: "v2" });
+	expect(forward.text).not.toContain("each judged against the original alone");
+	expect(backward.text).not.toContain("each judged against the original alone");
+	expect(backward.text).toStartWith("v1 against v2, v2 judged against v1");
+	const counted = /\d+ of \d+ /;
+	for (const answer of [forward, backward])
+		for (const line of answer.text.split("\n").slice(1))
+			expect(line).toMatch(counted);
+});
+
+test("V7-6: the hints in exp:1/original's words keep exp:1/", async () => {
+	const { show } = await twoExperiments();
+	const earlier = await show("exp:1/original");
+	expect(earlier.text).toMatch(
+		/one is read with gbench show exp:1\/original\/r\d+/,
+	);
+	expect(earlier.text).not.toMatch(/gbench show original\//);
+});
+
+test("V7-6: a sample another experiment made reads as it does there, after that experiment's name", async () => {
+	const shop = shopWith({ conversations: 24 });
+	await shop.judged(shop.start());
+	await shop.judged(shop.finish());
+	// a second file on the same conversations: its original's replays are exp:1's, kept
+	const second = join(shop.folder, "second.yaml");
+	writeFileSync(second, readFileSync(shop.path, "utf8"));
+	await shop.judged(shop.start({}, second));
+	expect(shop.records.experiments.running()?.n).toBe(2);
+	const show = (address: string) =>
+		showAnyVerb(shop.context, {
+			verb: "show",
+			args: [address],
+			flags: {},
+			folder: shop.folder,
+		});
+	const shared = shop.records.experiments
+		.get(2)
+		?.setup.cases.tuning.find((name) =>
+			shop.records.experiments.get(1)?.setup.cases.tuning.includes(name),
+		);
+	expect(shared).toBeDefined();
+	const there = await show(`exp:1/original/${shared}`);
+	const here = await show(`original/${shared}`);
+	const [, where, when] = /· from start (\S+ \S+)/.exec(there.text) ?? [];
+	expect(where ?? when).toBeDefined();
+	expect(here.text).toContain(`· from exp:1 start ${where}`);
+});

@@ -88,7 +88,8 @@ export function nextVersionOn(
 	return Versions.isBuiltOn(work, commit)
 		? {
 				line: tryLine,
-				how: `the next version: change ${path}, commit, then the same line`,
+				// V7-7: the line meant is the try, whichever verb says this
+				how: `the next version: change ${path}, commit, then ${tryLine}`,
 			}
 		: {
 				// switch never touches paths; the permissions hold no checkout (T72b)

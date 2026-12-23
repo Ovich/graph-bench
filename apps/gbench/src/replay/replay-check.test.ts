@@ -94,7 +94,7 @@ test("on a stopped version its server is started and waited for, its graphs read
 test("a serve that fails names its cause and its log", async () => {
 	const { check } = await projectServing("crash", "crash");
 	await expect(check()).rejects.toThrow(
-		/original not ready: its server ended before it answered; its log: .*original\.log/,
+		/original not ready: its server ended before it answered: fake server: cannot load graph agent_js; its log: .*original\.log/,
 	);
 }, 60_000);
 

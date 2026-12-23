@@ -1,5 +1,7 @@
 // `gbench show [<version>[/<case>[/<replay>[/<call>]]]] [--against <version>]`: where the running experiment stands; a version's
 // verdict; one case whole. `show exp:<n>` reads an earlier experiment.
+
+import { existsSync } from "node:fs";
 import {
 	EXIT,
 	questionWordOf,
@@ -21,7 +23,12 @@ import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import { closestName } from "../lib/verb-table";
-import type { ExperimentRecord, Records, SampleRecord } from "../records";
+import type {
+	ExperimentRecord,
+	Records,
+	SampleRecord,
+	VersionRecord,
+} from "../records";
 import { Versions, type VersionsAt } from "../versions";
 import { mostKeptGraphOf } from "./draft";
 import {
@@ -68,17 +75,23 @@ function inItsExperiment(
 	experiment: ExperimentRecord,
 	answer: VerbAnswer,
 ): VerbAnswer {
-	const own = (line: string) => {
-		const [, address = ""] = /^gbench show '?([^'\s]+)'?$/.exec(line) ?? [];
-		const version = address.split("/")[0] ?? "";
-		return !address ||
-			address.startsWith("exp:") ||
-			!records.versions.get(version) ||
-			experimentOfWords(records, [])?.n === experiment.n
-			? line
+	const isReadHere = experimentOfWords(records, [])?.n === experiment.n;
+	const own = (address: string) =>
+		address.startsWith("exp:") ||
+		!records.versions.get(address.split("/")[0] ?? "") ||
+		isReadHere
+			? undefined
 			: gbenchLine("show", `exp:${experiment.n}/${address}`);
+	const line = (each: string) => {
+		const [, address = ""] = /^gbench show '?([^'\s]+)'?$/.exec(each) ?? [];
+		return (address ? own(address) : undefined) ?? each;
 	};
-	return { ...answer, next: answer.next.map(own) };
+	// V7-6: the show lines its words hold too (`one is read with gbench show original/r1`)
+	const text = answer.text.replace(
+		/gbench show ([^\s;,'`]+)/g,
+		(whole, address: string) => own(address) ?? whole,
+	);
+	return { ...answer, text, next: answer.next.map(line) };
 }
 
 /** No experiment started yet: said, exit 0, with the start line for the graph most kept, else start's help. */
@@ -131,6 +144,8 @@ export function showExperiment(
 		);
 	const [version = "", name, replay, call] = typed.split("/");
 	const tried = inOne ? experiment : experimentOfVersion(records, version);
+	if (!tried && isLookUnheld(records, version))
+		return lookUnheldAnswer(context, experiment, version);
 	if (!tried)
 		return refused(context, "show", `${version} was tried in no experiment`, [
 			"gbench show",
@@ -167,9 +182,55 @@ export function showExperiment(
 			? againstAnswer(context, tried, version, against)
 			: {
 					...versionAnswer(context, tried, version),
-					// V1-59: the version's own address, not the project's
-					address: `gbench://${context.records.project.name}/${version}`,
+					// V1-59: the version's own address, not the project's; V6-5: its experiment's, so it reads back to it
+					address: `gbench://${context.records.project.name}/exp:${tried.n}/${version}`,
 				},
+	);
+}
+
+/** A version tried in full nowhere and with no replay held: a look under way, or one whose server never answered (V7-2). */
+const isLookUnheld = (records: Records, version: string) => {
+	const record = records.versions.get(version);
+	return (
+		record !== undefined &&
+		!record.original &&
+		!records.experiments
+			.list()
+			.some(
+				({ n, setup }) =>
+					setup.versions.includes(version) ||
+					samplesOf(records, n, version).length > 0,
+			)
+	);
+};
+
+/** V7-2: a look with nothing replayed, read by its commit: no replay kept, and its server's log where it wrote one. */
+function lookUnheldAnswer(
+	context: VerbContext<Records>,
+	experiment: ExperimentRecord,
+	version: string,
+): VerbAnswer {
+	const { records } = context;
+	const record = records.versions.get(version) as VersionRecord;
+	const log = Versions.serverLogOf(records, record);
+	const [firstCase = ""] = experiment.setup.cases.tuning;
+	const hasLog = existsSync(log);
+	// fixed, it is another commit: tried again from its folder
+	const again = gbenchLine(
+		"try",
+		hasLog ? record.worktree : version,
+		"--only",
+		firstCase,
+	);
+	return answerOf(
+		context,
+		"show",
+		[
+			[version, record.why].filter(Boolean).join(" · "),
+			`  no replay kept${hasLog ? `: its server never answered; its log: ${log}` : ""}`,
+		].join("\n"),
+		[hasLog ? `fix the code its log names, commit, then ${again}` : again],
+		EXIT.done,
 	);
 }
 
@@ -562,7 +623,11 @@ function againstAnswer(
 ): VerbAnswer {
 	const { records } = context;
 	const original = originalIn(records, experiment);
-	const between = comparisonOf(records, experiment, against, version);
+	// V7-3: judged against each other either way round, read the same: the one judged against the other says its words
+	const forward = comparisonOf(records, experiment, against, version);
+	const between =
+		forward ?? comparisonOf(records, experiment, version, against);
+	const judgedOne = forward ? version : against;
 	const betweenState = between && Compare.stateOf(records, between.n);
 	// V6: judged against each other, each question carries its reason as show <version> says it
 	const reasonOf =
@@ -596,10 +661,10 @@ function againstAnswer(
 		context,
 		"show",
 		[
-			`${version} against ${against}${between ? "" : ", each judged against the original alone"}`,
+			`${version} against ${against}${between ? (forward ? "" : `, ${against} judged against ${version}`) : ", each judged against the original alone"}`,
 			...(between ? [...direct.keys()] : names).map((name) =>
 				between
-					? `  ${name}: ${direct.get(name)}`
+					? `  ${name}: ${forward ? "" : `${judgedOne} `}${direct.get(name)}`
 					: `  ${name}: ${version} ${one.get(name) ?? "not asked"} · ${against} ${other.get(name) ?? "not asked"}`,
 			),
 		].join("\n"),

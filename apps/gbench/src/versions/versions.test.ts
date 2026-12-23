@@ -18,7 +18,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { git } from "../lib/git-fixture";
 import { Records } from "../records";
-import { VersionRefused, Versions, type VersionsAt } from ".";
+import {
+	VersionRefused,
+	VersionServerEnded,
+	Versions,
+	type VersionsAt,
+} from ".";
 import { STAND_IN_HOOK } from "./fixtures/stand-in-hook";
 import { projectPlaceOf } from "./project-config";
 
@@ -544,11 +549,28 @@ describe("a version's server", () => {
 		}).catch((error: VersionRefused) => error);
 		expect(refusal).toBeInstanceOf(VersionRefused);
 		expect((refusal as VersionRefused).message).toMatch(
-			/v1 not ready: .*its log: .*v1\.log/,
+			/v1 not ready: .*its log: .*[0-9a-f]{7}\.log/,
 		);
 		const stopped = Versions.named(at, "v1");
 		expect(stopped.pid).toBeUndefined();
 		expect(existsSync(join(replayedIn(at), ".env"))).toBe(false);
+	}, 60_000);
+
+	test("V7-2, V7-4: a server that ends at load fails with its error quoted; its log is named by its short commit", async () => {
+		const { worktree, at } = project("crash", "crash");
+		await Versions.pinOriginal(at, "main");
+		const version = added(at, worktree);
+		const ended = await Versions.serve(at, version.name, {
+			hook: STAND_IN_HOOK,
+			readyLimitS: 30,
+		}).catch((error: VersionRefused) => error);
+		expect(ended).toBeInstanceOf(VersionServerEnded);
+		const log = Versions.serverLogOf(at.records, version);
+		expect(log).toEndWith(`${version.commit.slice(0, 7)}.log`);
+		expect((ended as VersionServerEnded).message).toBe(
+			`${version.name} not ready: its server ended before it answered: fake server: cannot load graph agent_js; its log: ${log}`,
+		);
+		expect(existsSync(log)).toBe(true);
 	}, 60_000);
 
 	test("a server that says a module is missing is not waited for: refused with that line; one that only notes it is", async () => {

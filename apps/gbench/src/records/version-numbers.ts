@@ -2,7 +2,8 @@
 // kept name stays the project's (`v16`, a commit tried in two experiments keeps one), and each experiment shows and reads
 // the n-th version it tried as `v<n>`, at its verbs' edges and in what the page reads of it. Addresses stay unique through
 // `exp:<n>/`. A version it only looked at (`try --only`, never tried in full) takes no number: it is shown and read by its
-// short commit (C3-1), until a full try gives it the next v<n>.
+// short commit (C3-1), until a full try gives it the next v<n>; so is one tried in full nowhere, a look under way or one
+// whose server never answered, held by no experiment yet (V7-2).
 import type { ExperimentRecord, Records } from ".";
 
 interface VersionNumbers {
@@ -13,8 +14,12 @@ interface VersionNumbers {
 }
 
 const AS_IS: VersionNumbers = { shown: (text) => text, kept: (typed) => typed };
-const TYPED = /^((?:exp:\d+\/)?)(v\d+|[0-9a-f]{7})(?=\/|$)/;
+/** `v2`, `exp:2/v2/r3`, `8016cab/r1`, and a page's address of one, `gbench://shop/exp:2/v2` (V6-5). */
+const TYPED =
+	/^((?:gbench:\/\/[^/]+\/)?(?:exp:\d+\/)?)(v\d+|[0-9a-f]{7})(?=\/|$)/;
 const SHORT_COMMIT = 7;
+/** `C:\\…`, `C:/…`, or `/…` at the start or after a space or a quote: up to the next space or quote. */
+const ABSOLUTE_PATH = /((?:\b[A-Za-z]:[\\/]|(?<=^|[\s"'(])\/)[^\s"']*)/;
 
 /** The numbering of one experiment; none, the names as they are. */
 export function versionNumbersOf(
@@ -28,10 +33,19 @@ export function versionNumbersOf(
 	const tried = (experiment?.setup.versions ?? []).filter(
 		(name) => !isOriginal(name),
 	);
+	const triedSomewhere = new Set(
+		records.experiments.list().flatMap(({ setup }) => setup.versions),
+	);
 	const lookedAt = experiment
-		? records.experiments
-				.heldVersions(experiment.n)
-				.filter((name) => !isTried(name) && !isOriginal(name))
+		? [
+				...new Set([
+					...records.experiments.heldVersions(experiment.n),
+					...records.versions
+						.list()
+						.map(({ name }) => name)
+						.filter((name) => !triedSomewhere.has(name)),
+				]),
+			].filter((name) => !isTried(name) && !isOriginal(name))
 		: [];
 	const shownOf = new Map([
 		...tried.map((kept, at): [string, string] => [kept, `v${at + 1}`]),
@@ -44,7 +58,16 @@ export function versionNumbersOf(
 	const keptOf = new Map([...shownOf].map(([kept, shown]) => [shown, kept]));
 	const names = new RegExp(`\\b(${[...shownOf.keys()].join("|")})\\b`, "g");
 	return {
-		shown: (text) => text.replace(names, (kept) => shownOf.get(kept) ?? kept),
+		// a path names a file as it is on disk, kept names and all (`…\logs\v13.log`): left as it is
+		shown: (text) =>
+			text
+				.split(ABSOLUTE_PATH)
+				.map((part, at) =>
+					at % 2
+						? part
+						: part.replace(names, (kept) => shownOf.get(kept) ?? kept),
+				)
+				.join(""),
 		kept: (typed) =>
 			typed.replace(
 				TYPED,

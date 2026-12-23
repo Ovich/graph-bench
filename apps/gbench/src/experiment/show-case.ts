@@ -160,11 +160,20 @@ function holding(
 function madeWhere(
 	records: Records,
 	{ n, setup }: ExperimentRecord,
-	{ id, version, caseName, at }: SampleRecord,
+	sample: SampleRecord,
 	original: string,
 ): string {
+	const { id, version, caseName, at } = sample;
 	const when = localTimeText(at);
-	if (!id.startsWith(ownPrefix(n))) return `from ${id.split("/")[0]} ${when}`;
+	if (!id.startsWith(ownPrefix(n))) {
+		// V7-6: another experiment's, kept: what that experiment says of it, after its name (`from exp:1 start …`)
+		const madeIn = id.split("/")[0] ?? "";
+		const its = records.experiments.get(Number(madeIn.slice("exp:".length)));
+		const said = its
+			? madeWhere(records, its, sample, originalIn(records, its))
+			: when;
+		return `from ${madeIn} ${said.replace(/^(?:from|replayed in) /, "")}`;
+	}
 	if (setup.fresh?.includes(id) || setup.cases.test?.includes(caseName))
 		return `replayed in finish ${when}`;
 	const firstTried = records.experiments

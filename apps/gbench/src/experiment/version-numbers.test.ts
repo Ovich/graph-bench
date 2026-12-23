@@ -15,8 +15,13 @@ const records = {
 	versions: {
 		get: (name: string) => ({
 			original: name === "original",
-			commit: `${name === "v5" ? "8016cab" : "0000000"}9faecaf5`,
+			commit: `${{ v5: "8016cab", v6: "2b1e857" }[name] ?? "0000000"}9faecaf5`,
 		}),
+		// v6: a look under way, or one whose server never answered: held by no experiment yet
+		list: () =>
+			["original", "v1", "v2", "v3", "v4", "v5", "v6"].map((name) => ({
+				name,
+			})),
 	},
 	experiments: {
 		get: (n: number) => [one, two].find((each) => each.n === n),
@@ -45,6 +50,19 @@ test("exp:2's first version is its v1, read and written so; exp:1's stay as they
 		"8016cab · next: gbench try 8016cab",
 	);
 	expect(["8016cab", "8016cab/r1"].map(second.kept)).toEqual(["v5", "v5/r1"]);
+	// V7-2: a look not held yet is its short commit too, in its head and its refusal alike
+	expect(second.shown("v6 not ready: its server ended")).toBe(
+		"2b1e857 not ready: its server ended",
+	);
+	expect(second.kept("2b1e857")).toBe("v6");
+	// a path names a file as it is on disk: never renamed
+	expect(
+		second.shown(
+			"v3 not ready; its log: C:\\h\\versions\\logs\\v3.log, or /h/logs/v3.log",
+		),
+	).toBe(
+		"v1 not ready; its log: C:\\h\\versions\\logs\\v3.log, or /h/logs/v3.log",
+	);
 	const first = versionNumbersOf(records, one);
 	expect(first.shown("v1 v2")).toBe("v1 v2");
 	expect(first.kept("v1")).toBe("v1");

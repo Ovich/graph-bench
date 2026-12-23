@@ -34,6 +34,31 @@ export function bareVersionMissOf(
 		: { miss, next: `gbench show${newest ? ` ${newest.name}` : ""}` };
 }
 
+const COMMIT = /^([0-9a-f]{7})((?:\/.*)?)$/;
+
+/**
+ * V7-5: `4a3f084 is now v2`, the next line reading it so, when a short commit heads the words and the experiment they are
+ * read in has tried that commit in full since (a look read by it before).
+ */
+export function numberedCommitOf(
+	records: Records,
+	words: readonly string[],
+): { miss: string; next: string } | undefined {
+	const [, typed, rest = ""] = COMMIT.exec(words[0] ?? "") ?? [];
+	const experiment = typed && experimentOfWords(records, words);
+	if (!experiment) return undefined;
+	const kept = experiment.setup.versions.find(
+		(name) =>
+			records.versions.get(name)?.original !== true &&
+			records.versions.get(name)?.commit.startsWith(typed),
+	);
+	if (!kept) return undefined;
+	const shown = versionNumbersOf(records, experiment).shown(kept);
+	return shown === typed
+		? undefined
+		: { miss: `${typed} is now ${shown}`, next: `gbench show ${shown}${rest}` };
+}
+
 /** The experiment a verb's words are read in: the one an `exp:<n>` or a `compare:<n>` names, else the running one, else the newest. */
 export function experimentOfWords(
 	records: Records,
@@ -80,6 +105,8 @@ export const inOwnNumbers =
 		const { shown } = numbers();
 		return {
 			...answer,
+			// V6-5: an address reads back to what it names
+			address: shown(answer.address),
 			text: shown(answer.text),
 			next: answer.next.map(shown),
 			data: JSON.parse(shown(JSON.stringify(answer.data ?? null))),

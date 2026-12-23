@@ -53,7 +53,7 @@ import {
 	removeUntracked,
 	unlinkLinksIn,
 } from "./version-git";
-import { VersionRefused } from "./version-refused";
+import { VersionRefused, VersionServerEnded } from "./version-refused";
 
 export interface ServeSetting {
 	config: GbenchJson;
@@ -277,7 +277,7 @@ export async function serveVersion(
 	refuseWhenStopping(records, version.name);
 	const isReady = await placed(records, version, root, setting);
 	refuseWhenStopping(records, version.name);
-	const installed = !isReady && (await install(version.name, root, setting));
+	const installed = !isReady && (await install(version, root, setting));
 	records.meta.set(readyKey(root), version.commit);
 	const tookS = Math.round((performance.now() - switchedMs) / 1000);
 	if (tookS > SWITCH_SAID_S)
@@ -376,7 +376,7 @@ async function startServed(
 	const startedMs = performance.now();
 	const freePort = await freeListenPort();
 	refuseWhenStopping(records, version.name);
-	const log = join(setting.logsFolder, `${version.name}.log`);
+	const log = join(setting.logsFolder, `${logNameOf(version)}.log`);
 	const started = spawnServed(
 		serveCommand.replaceAll("{port}", String(freePort)),
 		folder,
@@ -403,7 +403,7 @@ async function startServed(
 				const isOver = !processIsAlive(started.pid);
 				const module = missing(isOver);
 				if (module) throw new ModuleMissing(module);
-				if (isOver) throw new Error(`its server ended before it answered`);
+				if (isOver) throw new ServerEnded(lastLineOf(log));
 				return false;
 			},
 			setting.readyLimitMs,
@@ -412,6 +412,10 @@ async function startServed(
 		);
 	} catch (error) {
 		await stopVersion(records, { ...version, ...serving });
+		if (error instanceof ServerEnded)
+			throw new VersionServerEnded(
+				`${version.name} not ready: ${error.message}; its log: ${log}`,
+			);
 		throw new VersionRefused(
 			`${version.name} not ready: ${(error as Error).message}; its log: ${log}`,
 			error instanceof ModuleMissing ? [INSTALL_HINT] : [],
@@ -436,6 +440,41 @@ const MODULE_MISSING =
 const SILENT_AFTER_MS = 3_000;
 
 /** The line in which a starting server says a module is missing, once it is over or has said nothing since for a while. */
+/**
+ * V7-2: a version's logs are named as every experiment reads it, the original `original`, any other its short commit:
+ * never its kept name, which an experiment shows as its own v<n> or, only looked at, as that commit.
+ */
+export const logNameOf = ({
+	name,
+	commit,
+	original,
+}: Pick<VersionRecord, "name" | "commit" | "original">) =>
+	original ? name : commit.slice(0, 7);
+
+/** V7-4: its server ended before it answered, with the last line its log holds, the error it ended on. */
+class ServerEnded extends Error {
+	constructor(lastLine: string | undefined) {
+		super(
+			`its server ended before it answered${lastLine ? `: ${lastLine}` : ""}`,
+		);
+	}
+}
+
+/** Node's sign-off after an uncaught error, never the error itself. */
+const RUNTIME_SIGN_OFF = /^Node\.js v\d/;
+const ERROR_LINE = /\b\w*Error\b:|^error\b/i;
+
+/** The error a log ends on: its last line naming an error, else its last line; one line, cut short; none, an empty or missing log. */
+function lastLineOf(log: string): string | undefined {
+	if (!existsSync(log)) return undefined;
+	const lines = readFileSync(log, "utf8")
+		.split(/\r?\n/)
+		.map((each) => each.trim())
+		.filter((each) => each && !RUNTIME_SIGN_OFF.test(each));
+	const line = lines.findLast((each) => ERROR_LINE.test(each)) ?? lines.at(-1);
+	return line && oneLine(line).slice(0, 300);
+}
+
 function missingModuleIn(log: string): (isOver: boolean) => string | undefined {
 	let read = { size: 0, at: performance.now() };
 	return (isOver) => {
@@ -547,10 +586,11 @@ const startTimesOf = (pid: number) =>
 
 /** The version's packages installed; false where it needs none. */
 async function install(
-	name: string,
+	version: VersionRecord,
 	root: string,
 	{ config, inRepo, logsFolder, installLimitMs }: ServeSetting,
 ): Promise<boolean> {
+	const { name } = version;
 	const needed = packagesOnDisk(config, root, inRepo);
 	if (!needed.install) {
 		if (needed.lacking)
@@ -558,7 +598,7 @@ async function install(
 		return false;
 	}
 	const { command, folder } = needed.install;
-	const log = join(logsFolder, `${name}.install.log`);
+	const log = join(logsFolder, `${logNameOf(version)}.install.log`);
 	const started = spawnServed(
 		command,
 		join(root, folder),

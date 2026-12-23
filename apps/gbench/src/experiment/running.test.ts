@@ -55,7 +55,7 @@ test("from the file to a verdict: replays and judges, what is better and what ca
 	);
 	expect(answer.text).toContain("cost          $0.18 · left $49.64");
 	expect(answer.text).toContain(
-		"the next version: change ../a, commit, then the same line",
+		"the next version: change ../a, commit, then gbench try ../a",
 	);
 	expect(answer.next).toEqual(["gbench try ../a"]);
 	expect(shop.sent).toHaveLength(36);

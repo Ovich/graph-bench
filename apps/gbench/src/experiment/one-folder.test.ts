@@ -83,8 +83,8 @@ test("building on an older version is a branch in the same folder; a folder alre
 		flags: {},
 		folder: shop.folder,
 	});
-	// V1-59: the version's own address
-	expect(address).toBe(`gbench://${shop.records.project.name}/v1`);
+	// V1-59: the version's own address; V6-5: in its experiment, so it reads back to it
+	expect(address).toBe(`gbench://${shop.records.project.name}/exp:1/v1`);
 	const held = shop.records.versions.get("v1")?.commit.slice(0, 7);
 	expect(next).toEqual([
 		`git -C ../shop-shop-work switch -c shop-shop-work-2 ${held}`,
