@@ -1,8 +1,13 @@
 // When a stage under way has stalled (W-3, C3-3): none of its replays in, or no judgment in, for far longer than they took,
 // never under a floor. Said in the stage's words, bare gbench and the page alike, with what it waits on and the line that
 // helps: slow is told from stuck. A replay line stopped for no progress ends on the same words (V8-1).
+import { EXIT } from "@graph-bench/contracts";
+import { logToInstance } from "../lib/instance-log";
+import type { Records } from "../records";
+import type { ReplayEnded } from "../replay";
 import { REPLAY_RUN_LIMIT_S } from "../replay/consts";
 import { inFlightWords } from "./stage-pace";
+import { Stopped } from "./stopped";
 import type { ReplaysInFlight } from "./work";
 
 /** Judging never stalls sooner: a judging agent's first files can take minutes. */
@@ -17,7 +22,7 @@ const TIMES_THE_PACE = 3;
 const minutesOf = (ms: number) => Math.floor(ms / 60_000);
 
 /** A server a replay line waits on: a version with replays in flight, and its log. */
-export interface StalledServer {
+interface StalledServer {
 	version: string;
 	log: string | undefined;
 }
@@ -75,6 +80,43 @@ export function noProgressWords({
 	inFlight: number;
 }): string {
 	return `no progress for ${minutesOf(quietMs)} min${serverLogsWords(servers)}${inFlight ? ` · ${inFlight} in flight` : ""}`;
+}
+
+/**
+ * V8-1, C3-3: a server up and answering nothing ends the line as no progress, in the words its minute lines said: how
+ * long none came in, every server its replays out wait on with its log, how many are out; what came in is kept. The
+ * request's own cause, its internal code with it, goes to the instance's log.
+ */
+export function noProgressStop(
+	records: Records,
+	againLine: string,
+	stall: {
+		error: ReplayEnded;
+		quietMs: number;
+		versions: readonly string[];
+		inFlight: number;
+	},
+): Stopped {
+	logToInstance(
+		records.project.recordsFolder,
+		new Date(),
+		"no progress",
+		stall.error.message,
+	);
+	const servers = stall.versions.map((version) => ({
+		version,
+		log: records.versions.get(version)?.log,
+	}));
+	const names = stall.versions.map((version) => `${version}'s`);
+	const waitedOn =
+		names.length > 1
+			? `${names.slice(0, -1).join(", ")} and ${names.at(-1)} servers are up and answer nothing`
+			: `${names[0]} server is up and answers nothing`;
+	return new Stopped(
+		`${noProgressWords({ ...stall, servers })}: ${waitedOn}; what came in is kept, and ${againLine} goes on`,
+		[againLine],
+		EXIT.noProgress,
+	);
 }
 
 /** D5-2: a line stopped for no progress, by its cause's words: its next line goes on from where it stopped. */

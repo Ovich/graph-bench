@@ -6,9 +6,7 @@
 import { EXIT } from "@graph-bench/contracts";
 import { Capture } from "../capture";
 import { Cost, capGate, countUnkept, priceItText } from "../cost";
-import { logToInstance } from "../lib/instance-log";
 import { plural } from "../lib/plural";
-import { REPLAYABLE_GRAPHS_HINT } from "../lib/replayable-graphs-hint";
 import {
 	type CaseRecord,
 	type HeldSample,
@@ -18,6 +16,7 @@ import {
 } from "../records";
 import { Replay, ReplayEnded, type ReplayTarget } from "../replay";
 import { Versions, type VersionsAt } from "../versions";
+import { droppedFunctionsOf, droppedFunctionWords } from "./dropped-function";
 import { ownPrefix } from "./experiment-state";
 import { onServerNow, ServerStarts } from "./line-servers";
 import {
@@ -27,7 +26,7 @@ import {
 	type RateLimitWaits,
 } from "./rate-limit-room";
 import { progressText, type ReplaysDone, replaysInOf } from "./replays-text";
-import { noProgressWords, quietMsOf } from "./stage-stall";
+import { noProgressStop, quietMsOf } from "./stage-stall";
 import { linePaceWordsOf } from "./stage-times";
 import { Stopped } from "./stopped";
 import type { ReplaysInFlight } from "./work";
@@ -363,7 +362,7 @@ export async function replayed(
 						case "tooLong":
 							return hungAgain(records, asked, each, id);
 						case "unanswered":
-							stopped ??= noProgressStop(records, asked, {
+							stopped ??= noProgressStop(records, asked.againLine, {
 								error,
 								quietMs: quietMsOf(lastInMs, undefined),
 								versions: [...new Set([...outOf.keys(), each.version])],
@@ -526,43 +525,6 @@ function keptFresh(records: Records, n: number, id: string): void {
 		});
 }
 
-/**
- * V8-1, C3-3: a server up and answering nothing ends the line as no progress, in the words its minute lines said: how
- * long none came in, every server its replays out wait on with its log, how many are out; what came in is kept. The
- * request's own cause, its internal code with it, goes to the instance's log.
- */
-function noProgressStop(
-	records: Records,
-	{ againLine }: Pick<ReplaysAsked, "againLine">,
-	stall: {
-		error: ReplayEnded;
-		quietMs: number;
-		versions: readonly string[];
-		inFlight: number;
-	},
-): Stopped {
-	logToInstance(
-		records.project.recordsFolder,
-		new Date(),
-		"no progress",
-		stall.error.message,
-	);
-	const servers = stall.versions.map((version) => ({
-		version,
-		log: records.versions.get(version)?.log,
-	}));
-	const names = stall.versions.map((version) => `${version}'s`);
-	const waitedOn =
-		names.length > 1
-			? `${names.slice(0, -1).join(", ")} and ${names.at(-1)} servers are up and answer nothing`
-			: `${names[0]} server is up and answers nothing`;
-	return new Stopped(
-		`${noProgressWords({ ...stall, servers })}: ${waitedOn}; what came in is kept, and ${againLine} goes on`,
-		[againLine],
-		EXIT.noProgress,
-	);
-}
-
 /** A case that ran past the time limit on a version once before: it counts as failed, or the same line would never end. */
 function hungAgain(
 	records: Records,
@@ -634,54 +596,6 @@ function keptReason(
 			failedSo: { ...setup.failedSo, [failedKey(failed)]: reason },
 		});
 }
-
-/**
- * T137: an error that calls what the capture dropped as a function (`frame.endWith is not a function` and a dropped
- * `input.handed.frame.endWith`), tied to it, with the fix; undefined for any other.
- */
-export function droppedFunctionWords(
-	why: string,
-	functions: readonly string[],
-): string | undefined {
-	const called = /([\w$.]+) is not a function/.exec(why)?.[1];
-	const name = called?.split(".").at(-1);
-	const path =
-		name &&
-		functions.find(
-			(each) => each.endsWith(`.${called}`) || each.endsWith(`.${name}`),
-		);
-	return path
-		? `the replays call ${path}, a function dropped at capture ${REPLAYABLE_GRAPHS_HINT}\nfill: ${path} as data in the input your app gives the graph, then record its runs again`
-		: undefined;
-}
-
-/** The dropped paths a replay may have called: the functions, where the kinds were kept; every dropped path of a record
- * from before them (T137 follow-up: the client's records). */
-export const callablePathsOf = ({
-	dropped = [],
-	droppedKinds,
-}: {
-	dropped?: readonly string[];
-	droppedKinds?: Record<string, string>;
-}): string[] =>
-	droppedKinds
-		? Object.entries(droppedKinds)
-				.filter(([, kind]) => kind === "function")
-				.map(([path]) => path)
-		: [...dropped];
-
-/** The dropped paths these cases' replays may have called (T137). */
-const droppedFunctionsOf = (
-	records: Records,
-	cases: readonly CaseRecord[],
-): string[] => [
-	...new Set(
-		cases.flatMap(({ taskId }) => {
-			const entry = records.entries.get(taskId);
-			return entry ? callablePathsOf(entry) : [];
-		}),
-	),
-];
 
 const neverRuns = (
 	{ crashed, sent }: ReplaysDone,
