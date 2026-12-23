@@ -1,5 +1,9 @@
 /* the Confidence interval cell: its words, room held for the widest, then the NoiseBand; under 300 px of cell the words
    stand over the graph, so every row's graph keeps one width and axis (sequential-testing §4.1 item 3) */
+.interval-slot {
+	display: block;
+	min-width: 0;
+}
 .interval-mark {
 	display: block;
 	width: 100%;
