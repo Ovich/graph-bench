@@ -78,9 +78,10 @@ test("T149, T150: each box has its tip: a done one its start, end and how long; 
 test("T150: the line's time left is a word to point at: its tip says how it is computed, the same sentence as the box's", () => {
 	const html = renderToStaticMarkup(<StageLine stage={running} />);
 	expect(html).toContain('data-component="TimeLeft"');
-	expect(html).toContain(`>${LEFT.words}<`);
-	expect(html).toContain(`${LEFT.words}: ${LEFT.how}`);
+	expect(html).toContain(`>${LEFT.words}</button>`);
 	expect(html).toContain("replaying v3 · 38 of 57 replays, ");
+	// its tip is drawn only once pointed at, reached or tapped: the line's own words stay the stage's words
+	expect(html).not.toContain(LEFT.how);
 });
 
 test("T149: the finished track stays, every box done with its time, and the line says its total", () => {

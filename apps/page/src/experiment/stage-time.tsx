@@ -163,19 +163,25 @@ export function WordsWithTimeLeft({ stage }: { stage: ExperimentStage }) {
 			{stage.words.slice(0, at)}
 			<button
 				type="button"
-				className={`time-left${isOpen ? " open" : ""}`}
-				aria-describedby={id}
+				className="time-left"
+				aria-describedby={isOpen ? id : undefined}
 				data-component="TimeLeft"
 				onClick={() => setOpen((was) => !was)}
+				onMouseEnter={() => setOpen(true)}
+				onMouseLeave={() => setOpen(false)}
+				onFocus={() => setOpen(true)}
 				onBlur={() => setOpen(false)}
 				onKeyDown={(event) => {
 					if (event.key === "Escape") setOpen(false);
 				}}
 			>
 				{left.words}
-				<span className="stage-tip" role="tooltip" id={id}>
-					{timeLeftSentence(left)}
-				</span>
+				{/* drawn only while open: the line's words stay the stage's words */}
+				{isOpen && (
+					<span className="stage-tip" role="tooltip" id={id}>
+						{timeLeftSentence(left)}
+					</span>
+				)}
 			</button>
 			{stage.words.slice(at + left.words.length)}
 		</>
