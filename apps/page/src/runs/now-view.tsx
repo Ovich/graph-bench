@@ -150,7 +150,11 @@ export function NowView(props: {
 	const isLive = turns.some((turn) => turn.isLive);
 	const newest = props.runs[0];
 	return (
-		<section className="now" data-testid="now-view" data-component="NowView">
+		<section
+			className="now-place"
+			data-testid="now-view"
+			data-component="NowView"
+		>
 			<div className="now-bar" data-component="NowFilter">
 				<label>
 					follow{" "}

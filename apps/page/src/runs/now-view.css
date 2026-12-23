@@ -1,5 +1,5 @@
 /* Now (doc 1374): the filter's line, the quiet line, the runs by turn in the one grid. */
-.now {
+.now-place {
 	padding: 12px 16px;
 	min-width: 0;
 	color: var(--mute);
