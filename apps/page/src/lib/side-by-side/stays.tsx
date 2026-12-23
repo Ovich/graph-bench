@@ -61,7 +61,6 @@ export function Stays(props: {
 			row?.focus({ preventScroll: true });
 	});
 	return (
-		// biome-ignore lint/a11y/noStaticElementInteractions: the rows have the press; this only notes that it came from here.
 		<div
 			className={props.className}
 			ref={list}

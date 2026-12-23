@@ -158,6 +158,8 @@ export function capturedCallWithoutTools(): CallDetail {
 /** A captured call the API refused: status 400, its error, no response blocks. */
 export function failedCapturedCall(): CallDetail {
 	const call = capturedCall();
+	const { captured } = call;
+	if (!captured) throw new Error("the captured call fixture holds its capture");
 	return {
 		...call,
 		row: {
@@ -167,7 +169,7 @@ export function failedCapturedCall(): CallDetail {
 		},
 		response: [],
 		captured: {
-			...call.captured!,
+			...captured,
 			status: 400,
 			attempts: [
 				{

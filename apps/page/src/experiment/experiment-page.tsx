@@ -4,7 +4,6 @@ import {
 	type ComparisonDetail,
 	type OverviewExperiment,
 	type PairDetail,
-	type PairRow,
 	versionMissOf,
 } from "@graph-bench/contracts";
 import {

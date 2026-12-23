@@ -213,6 +213,7 @@ test("15: each criterion's standing and the cases counted equal the CLI's; at 19
 	await goTo(page, "exp:1/compare:1");
 	const grid = page.locator('[data-component="CriterionGrid"]');
 	await expect(grid).toBeVisible({ timeout: 30_000 });
+	// biome-ignore lint/performance/useDomNodeTextContent: the page's text as the person sees it: what is hidden is no part of it
 	const shownText = oneSpace(await page.locator("body").innerText());
 	// the CLI's line a criterion: "<name> (<grader>, <node>): v1 <standing> …"; the page says the same standing for it
 	const criteria = gbench("show", "exp:1/compare:1")

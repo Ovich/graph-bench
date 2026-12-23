@@ -137,7 +137,7 @@ test("a version finished with: both outputs of the final step; replays made to c
 	mkdirSync(dirname(reader), { recursive: true });
 	writeFileSync(
 		reader,
-		"export default ({ nodes }) => `as sent: ${JSON.stringify(nodes.at(-1).output)}`;",
+		`export default ({ nodes }) => \`as sent: \${JSON.stringify(nodes.at(-1).output)}\`;`,
 	);
 	shop.write(FILE.replace("  may pay for:", `${atFinal}  may pay for:`));
 	await shop.judged(shop.start());
