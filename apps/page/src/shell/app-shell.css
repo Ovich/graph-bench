@@ -9,6 +9,8 @@ body:has(.app) {
 	display: grid;
 	grid-template-columns: 208px minmax(0, 1fr);
 	grid-template-rows: auto auto minmax(0, 1fr) auto;
+	/* the budget's bar over the header: what stands fixed under the header counts it */
+	--frame-bar-height: 30px;
 	height: 100vh;
 	overflow: hidden;
 	background: var(--card);
@@ -406,7 +408,7 @@ span.rail-flag.waiting {
 	align-items: center;
 	justify-content: flex-end;
 	min-width: 0;
-	height: 30px;
+	height: var(--frame-bar-height);
 	padding: 0 14px;
 	border-bottom: 1px solid var(--line);
 	box-sizing: border-box;
@@ -528,7 +530,8 @@ span.rail-flag.waiting {
 }
 .rundetails {
 	position: fixed;
-	top: 46px;
+	/* under the header line, itself under the budget's bar: never over the button that closes it */
+	top: calc(var(--frame-bar-height) + 46px);
 	right: 12px;
 	z-index: 12;
 	width: min(460px, calc(100vw - 80px));
