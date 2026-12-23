@@ -2,14 +2,16 @@
 // better, the score and its confidence interval; a number opens the cases behind it. Every question is there from the first
 // replay on: the numbers count up, the rest waits until all its answers are in. What you finally see comes first, then what
 // is being improved, then what must not get worse. Where the panel has less room than the grid whole needs (1536 wide: 610
-// px, 574 with a pair open), the interval's words stand under the score over a small graph, and a name goes over lines at
-// its pieces; with still less, a name's number stands for it; with the least, the small graph goes without its header
-// (D2-9): nothing cut, nothing sideways (T46).
+// px, 574 with a pair open), the Confidence interval's words stand over its graph, and a name goes over lines at its
+// pieces; with still less, a name's number stands for it; with the least, the graph goes without its header (D2-9):
+// nothing cut, nothing sideways (T46). The Confidence interval is the main element, last and widest; its tip, never a
+// legend, says how it reads (sequential-testing §4.1 item 3).
 import {
 	type ComparisonDetail,
 	type ComparisonState,
 	type CriterionVerdict,
 	casesByWay,
+	type RoundStop,
 	type Way,
 } from "@graph-bench/contracts";
 import { type ReactNode, useState } from "react";
@@ -18,7 +20,11 @@ import { DataGrid, type GridColumn } from "../lib/data-grid";
 import { type CaseOrder, sameFilter } from "./case-filters";
 import type { CaseChoice } from "./case-list";
 import { CriterionName, identifierOf, pieceWidthOf } from "./criterion-name";
-import { IntervalGraph, IntervalTip } from "./interval-graph";
+import {
+	CriterionInterval,
+	criterionTipOf,
+	IntervalHead,
+} from "./interval-graph";
 import {
 	groupsOf,
 	isWhole,
@@ -30,8 +36,9 @@ import { resultDetailsOf } from "./result-details";
 import {
 	besideWordsOf,
 	figureOf,
-	intervalWordsOf,
+	isTooFewOf,
 	noResultWordsOf,
+	questionResultOf,
 	resultOf,
 	scoreToldOf,
 } from "./verdict-figures";
@@ -114,23 +121,25 @@ const FORMS: readonly Form[] = ["whole", "narrow", "numbered", "tightest"];
 const NAME_AROUND = 34;
 /** The widest a result says, a question on too few cases in the CLI's words: its column holds room for it throughout. */
 const WIDEST_RESULT = "can't tell · too few cases";
-/** The score's column in the narrow form, the interval's words under it. */
-const SCORE_WITH_INTERVAL = 84;
-/** The widest interval the narrow form says under the score: its cell holds room for it before any is there. */
-const WIDEST_INTERVAL = "−100 to +100";
 /** The "≠" mark's cell: its 18 px button and a mark cell's 5 px padding on each side. */
 const BESIDE_MARK = 28;
-/** The small graph of the narrow form: the interval and no difference, read at a glance. */
-const SMALL_GRAPH = 52;
+/** The Confidence interval column, the widest, taking the rest (sequential-testing §4.1 item 3); narrow, its words over
+ * its graph. */
+const INTERVAL_LEAST = 200;
+const INTERVAL_NARROW = 80;
 
 export function criterionColumnsOf(
-	{ detail, choice, onShow, onBeside }: GridProps,
+	{ detail, choice, onShow, onBeside, roundStop }: GridProps,
 	form: Form,
 ): GridColumn<CriterionVerdict>[] {
 	const isNarrow = form !== "whole";
 	const { judges, cases, comparison, a, b } = detail;
 	const questions = questionsOf(detail);
 	const numberOf = numbersOf(detail.experiment.rubric.criteria);
+	/** The main question: the first that is no guard (sequential-testing §8 decision 8), its row larger. */
+	const mainQuestion = verdictsOf(detail).find(
+		({ guardrail }) => guardrail === undefined,
+	);
 	/** Nothing of it before all its answers are in: half of them read as a result is worse than none. */
 	const whole =
 		(cell: (verdict: CriterionVerdict) => ReactNode) =>
@@ -145,10 +154,12 @@ export function criterionColumnsOf(
 		return words && <span className="xp-faint">{words}</span>;
 	};
 	const resultCell = whole((verdict) => {
-		// V5-4: too few cases once every answer is in, never while they come
+		// V5-4: too few cases once every answer is in, never while they come; a round's wave under `least` as well (§2.6)
 		const noResult = noResultCell(verdict);
 		if (noResult) return noResult;
-		const { word, mark, tone } = resultOf(verdict);
+		if (isTooFewOf(verdict))
+			return <span className="xp-faint">can't tell · too few cases</span>;
+		const { word, mark, tone } = questionResultOf(verdict, roundStop);
 		return (
 			<span
 				className={tone === "plain" ? "xp-faint" : `xp-${tone}`}
@@ -229,52 +240,47 @@ export function criterionColumnsOf(
 		{
 			key: "score",
 			head: "Score",
-			title: `A change from −100 to +100, 0 none: how much more often judges prefer this version than not, or its difference in grade or pass rate over how far it can move${isNarrow ? ". Under it, its confidence interval" : ""}`,
+			title:
+				"A change from −100 to +100, 0 none: how much more often judges prefer this version than not, or its difference in grade or pass rate over how far it can move",
 			holds: "num",
-			// narrow, room for the widest interval, `−100 to +100`, before any is there
-			room: isNarrow ? SCORE_WITH_INTERVAL : 58,
-			cell: isNarrow
-				? (verdict) => (
-						// its room held from the first replay on, whatever the font: nothing beside it moves once it is said
-						<small className="xp-room" data-room={WIDEST_INTERVAL}>
-							{whole(() => (
-								<span
-									className="xp-score-interval"
-									title={`${scoreToldOf(verdict, a, b)}\nConfidence interval: ${intervalWordsOf(verdict)}`}
-								>
-									<span>{figureOf(verdict)}</span>
-									<small>{intervalWordsOf(verdict)}</small>
-								</span>
-							))(verdict)}
-						</small>
-					)
-				: whole((verdict) => (
+			room: 58,
+			// a round's wave under `least`: no figure, as no interval and no mark (sequential-testing §2.6)
+			cell: whole(
+				(verdict) =>
+					!(verdict.partial && isTooFewOf(verdict)) && (
 						<span title={scoreToldOf(verdict, a, b)}>{figureOf(verdict)}</span>
-					)),
+					),
+			),
 		},
 		{
 			key: "interval",
-			// D2-9: its header stays but in the tightest form, over two lines above the small graph
-			...(form !== "tightest" && { head: "Confidence interval" }),
-			...(isNarrow
-				? // a mark's padding, the header over two lines taking the least room it can
-					{ width: SMALL_GRAPH, holds: "mark" as const }
-				: {
-						// the graph shrinks before a name is cut
-						givesWay: 1,
-						least: 100,
-						room: 140,
-					}),
-			cell: whole((verdict) => (
-				<IntervalGraph
-					verdict={verdict}
-					says={<IntervalTip verdict={verdict} cases={cases} a={a} b={b} />}
-					onCases={() => {
-						choice.onFilter({ all: true }, worstFirst(verdict.reading));
-						onShow();
-					}}
-				/>
-			)),
+			// D2-9: its header stays but in the tightest form
+			...(form !== "tightest" && {
+				head: <IntervalHead needed={mainQuestion?.needed} />,
+			}),
+			fills: true,
+			least: isNarrow ? INTERVAL_NARROW : INTERVAL_LEAST,
+			// the main question's row as tall from the first replay on as with its result: nothing moves when it comes
+			cell: (verdict) => {
+				const isMain = verdict.reading === mainQuestion?.reading;
+				return (
+					<span className={`interval-slot${isMain ? " main" : ""}`}>
+						{whole(() => (
+							<CriterionInterval
+								verdict={verdict}
+								isMain={isMain}
+								conversations={detail.conversations}
+								roundStop={roundStop}
+								tip={criterionTipOf(verdict, cases, a, b, roundStop)}
+								onCases={() => {
+									choice.onFilter({ all: true }, worstFirst(verdict.reading));
+									onShow();
+								}}
+							/>
+						))(verdict)}
+					</span>
+				);
+			},
 		},
 		{
 			key: "beside",
@@ -309,6 +315,8 @@ interface GridProps {
 	onShow: () => void;
 	/** The same version read against the one it was built on. */
 	onBeside?: () => void;
+	/** Its round stopped early: a wave's partial result can't tell rather than is not a verdict (sequential-testing §2.6). */
+	roundStop?: RoundStop | undefined;
 }
 
 export function CriterionGrid(props: GridProps) {

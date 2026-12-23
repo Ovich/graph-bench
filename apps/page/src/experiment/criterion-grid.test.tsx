@@ -1,7 +1,8 @@
 // D2-9: at 1536 a comparison with long question names is read in the narrow form: its "≠" (against the version it was
-// built on) is never cut, and the "Confidence interval" header stays over its small graph.
+// built on) is never cut, and the "Confidence interval" header stays over its graph.
 import { expect, test } from "bun:test";
 import type { ComparisonDetail } from "@graph-bench/contracts";
+import { renderToStaticMarkup } from "react-dom/server";
 import type { CaseChoice } from "./case-list";
 import { criterionColumnsOf } from "./criterion-grid";
 import { detail } from "./experiment.fixture";
@@ -37,10 +38,13 @@ for (const form of ["whole", "narrow", "numbered"] as const)
 		const interval = criterionColumnsOf(props, form).find(
 			({ key }) => key === "interval",
 		);
-		expect(interval?.head).toBe("Confidence interval");
+		// SQ10: its title alone, a mark whose tip says how it reads
+		expect(renderToStaticMarkup(<>{interval?.head}</>)).toContain(
+			">Confidence interval</button>",
+		);
 	});
 
-test("D2-9: with the least room (a pair open), the small graph goes without its header: nothing sideways", () => {
+test("D2-9: with the least room (a pair open), the graph goes without its header: nothing sideways", () => {
 	const interval = criterionColumnsOf(props, "tightest").find(
 		({ key }) => key === "interval",
 	);

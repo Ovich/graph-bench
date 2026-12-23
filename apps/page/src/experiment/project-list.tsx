@@ -1,10 +1,15 @@
 // Projects with their experiments, a line each: what it asks, its best version so far, what got better or worse on it. The
 // same list stands on the index, with every project, and on a project's own page, with its own, there with those drafted
 // and not started first, each pressed open to its setup steps.
-import type { ExperimentLine, ExperimentSetup } from "@graph-bench/contracts";
+import {
+	confirmationsLeftWordsOf,
+	type ExperimentLine,
+	type ExperimentSetup,
+} from "@graph-bench/contracts";
 import type { ReactNode } from "react";
 import { DataGrid, type GridColumn, type GridRow } from "../lib/data-grid";
 import { CriterionName } from "./criterion-name";
+import { ExperimentInterval, IntervalHead } from "./interval-graph";
 import { SetupGoal, SetupProgress, SetupSteps } from "./setup-steps";
 import { StageTrack } from "./stage";
 import { lastWordsOf } from "./verdict-figures";
@@ -32,9 +37,10 @@ export const listedStageOf = ({
 		? stage
 		: undefined;
 
-/** How far what is under way is, alone; at rest, what its best version is better and worse on. */
+/** How far what is under way is, alone; at rest, what its best version is better and worse on, and the held-back
+ * confirmations `finish` may still make, as `show exp:N` says them (sequential-testing #D19, P6). */
 function Results(line: ExperimentLine) {
-	const { best, phase } = line;
+	const { best, phase, confirmationsLeft } = line;
 	const stage = listedStageOf(line);
 	if (stage) return <StageTrack stage={stage} />;
 	if (!best)
@@ -51,6 +57,11 @@ function Results(line: ExperimentLine) {
 					<CriterionName name={criterion} asked={asked} isInRow />
 				</span>
 			))}
+			{confirmationsLeft !== undefined && (
+				<span className="pl-confirmations">
+					{confirmationsLeftWordsOf(confirmationsLeft)}
+				</span>
+			)}
 		</>
 	);
 }
@@ -65,7 +76,8 @@ type ListColumn = Omit<GridColumn<Line>, "cell"> & {
 	setupCell?: (setup: ExperimentSetup) => ReactNode;
 };
 
-const listColumns = (now: number): ListColumn[] => [
+/** The experiments list's columns, in their order. */
+export const experimentLineColumns = (now: number): ListColumn[] => [
 	{
 		key: "question",
 		head: "Experiment",
@@ -87,6 +99,23 @@ const listColumns = (now: number): ListColumn[] => [
 		title: "Best version so far",
 		width: 64,
 		cell: ({ best }) => best && <code>{best.version}</code>,
+	},
+	// sequential-testing #D22, §8 decision 20: the main question's Confidence interval, its words, graph and result word;
+	// with too little room the Results go to their least first, then it gives way with the question
+	{
+		key: "chart",
+		head: <IntervalHead />,
+		givesWay: 2,
+		least: 240,
+		most: 360,
+		// as wide with no result yet as with one: nothing moves when it comes (nothing-moves)
+		room: 360,
+		cell: ({ main }) =>
+			main ? (
+				<ExperimentInterval main={main} />
+			) : (
+				<span className="pl-none">no result yet</span>
+			),
 	},
 	{
 		key: "results",
@@ -117,7 +146,7 @@ const listColumns = (now: number): ListColumn[] => [
 ];
 
 const columns = (now: number): GridColumn<Line>[] =>
-	listColumns(now).map(({ cell, setupCell, ...column }) => ({
+	experimentLineColumns(now).map(({ cell, setupCell, ...column }) => ({
 		...column,
 		cell: (line) =>
 			line.kind === "setup" ? setupCell?.(line.setup) : cell(line),
