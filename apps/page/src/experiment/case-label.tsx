@@ -2,7 +2,11 @@
 // id its business case on one line, its tip the input whole, the original's recorded output shortened and the
 // conversation, a click opening the case at its first pair; over each conversation's cases its heading, the scenario, its
 // turns and when it was recorded.
-import type { CaseSummary, ComparisonDetail } from "@graph-bench/contracts";
+import {
+	type CaseSummary,
+	type ComparisonDetail,
+	conversationHeadWordsOf,
+} from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
 import { NoiseTip, type NoiseTipSays } from "../lib/noise-tip";
 
@@ -87,18 +91,6 @@ export function CaseLabel({
 			{label}
 		</NoiseTip>
 	);
-}
-
-/** A conversation's heading, after its scenario: ` · 9 turns · recorded 20 Dec`. */
-export function conversationHeadWordsOf(
-	head: Pick<ConversationHeading, "turns" | "recordedAt">,
-): string {
-	const turns =
-		head.turns === undefined ? "" : ` · ${countOf(head.turns, "turn")}`;
-	const recorded = head.recordedAt
-		? ` · recorded ${recordedDayOf(head.recordedAt)}`
-		: "";
-	return `${turns}${recorded}`;
 }
 
 /** A conversation's heading over its cases: `Hotel receptionist moving to front-office manager · 9 turns · recorded 20 Dec`;

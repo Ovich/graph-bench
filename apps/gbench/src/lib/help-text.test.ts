@@ -153,3 +153,21 @@ test("T122: the global help names every form of every verb: record <app command>
 	expect(help).toContain("  gbench purge --older-than <n>m|h|d|w");
 	expect(help).toContain("  gbench purge --versions");
 });
+
+test("SQ15: the round's flags each have a line of help: try --quick and --full, show --not-won, finish --full (a no-op there)", () => {
+	const helpOf = (verb: string) => {
+		const command = parseCommand([verb]);
+		if ("refused" in command) throw new Error(command.refused);
+		return verbHelpText(command.entry);
+	};
+	expect(helpOf("try")).toMatch(/\n {2}--quick {3}the quick look: /);
+	expect(helpOf("try")).toMatch(/\n {2}--full {3}no early stop: /);
+	expect(helpOf("show")).toMatch(
+		/\n {2}<version> --not-won {3}the cases it did not win/,
+	);
+	expect(helpOf("finish")).toMatch(
+		/\n {2}--full {3}no-op: finish never stops early/,
+	);
+	const finish = parseCommand(["finish", "v2", "--full"]);
+	expect("refused" in finish).toBe(false);
+});

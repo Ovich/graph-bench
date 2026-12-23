@@ -198,9 +198,10 @@ const verbTable: VerbEntry[] = [
 			"  the same line again goes on, and once done says the same; each further look at them raises the bar, whatever the version or the questions",
 			"  none held back: new replays of the cases worked on stand in, which proves less",
 			"  with no version   the experiment ends with what was learnt: nothing is replayed, it costs nothing",
+			"  --full   no-op: finish never stops early, every conversation held back is read",
 			WAIT_HELP,
 		].join("\n"),
-		flags: { wait: "text" },
+		flags: { full: "switch", wait: "text" },
 		answeredBy: "finish",
 	},
 	{

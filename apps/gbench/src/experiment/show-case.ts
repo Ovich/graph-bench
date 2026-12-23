@@ -1,6 +1,7 @@
 // One case of a version, whole: both outputs as the judges read them, what they chose and why, and each model call's raw
 // answer. Where no replay is named it is the one that lost on the most questions.
 import {
+	conversationHeadWordsOf,
 	disagreedWordsOf,
 	type PairJudgement,
 	reasonInNames,
@@ -61,6 +62,13 @@ export interface CaseShown {
 	case: string;
 	/** Its business-case label (sequential-testing #D17), as the page's case head says it. */
 	label?: string;
+	/** Its conversation as the page's ConversationHead heads it: its key, label, turns and when recorded. */
+	conversation?: {
+		key: string;
+		label: string;
+		turns?: number;
+		recordedAt?: string;
+	};
 	/** Which replay, of how many. */
 	replay: number;
 	of: number;
@@ -118,11 +126,25 @@ export function caseOf(
 		: version === original
 			? undefined
 			: on(original)[0];
-	const label = experimentLabellingOf(records, experiment).labelOf(name);
+	const labelling = experimentLabellingOf(records, experiment);
+	const label = labelling.labelOf(name);
+	const head = labelling.conversationHeads.find(({ cases }) =>
+		cases.includes(name),
+	);
 	return {
 		version,
 		case: name,
 		...(label ? { label } : {}),
+		...(head
+			? {
+					conversation: {
+						key: head.key,
+						label: head.label,
+						...(head.turns === undefined ? {} : { turns: head.turns }),
+						...(head.recordedAt ? { recordedAt: head.recordedAt } : {}),
+					},
+				}
+			: {}),
 		replay: index + 1,
 		of: samples.length,
 		made: madeWhere(records, experiment, sample, original),
@@ -357,6 +379,12 @@ export function shownLines(
 		block(readOf(records, shown, of, experiment));
 	return [
 		`${heading(`${version}/${shown.case}`)}${shown.label ? ` · ${shown.label}` : ""} · replay ${replay} of ${of} · ${shown.made}`,
+		// its conversation, as the page's ConversationHead heads it (sequential-testing §4.1 item 6)
+		...(shown.conversation
+			? [
+					`  conversation: ${shown.conversation.label}${conversationHeadWordsOf(shown.conversation)}`,
+				]
+			: []),
 		...answerLines(shown, original),
 		...(against ? [`  ${original}`, ...read(against)] : []),
 		`  ${version}`,
