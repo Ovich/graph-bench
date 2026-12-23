@@ -211,7 +211,7 @@ export function AppShell() {
 	const runAtLoad = useRef(placeAtLoad?.address);
 	useEffect(() => {
 		const named = runAtLoad.current;
-		if (!named || isLabPlace(named) || !named.run) return;
+		if (!named || !isGraphPlace(named) || !named.run) return;
 		if (!lastState || named.graphId !== graphPlace?.graphId) return;
 		if (shown.runReading) return;
 		runAtLoad.current = undefined;
