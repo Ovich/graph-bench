@@ -4,12 +4,18 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { missingText, type RubricCriterion } from "@graph-bench/contracts";
+import {
+	missingText,
+	type RubricCriterion,
+	type StoreLine,
+} from "@graph-bench/contracts";
 import { selfCommand } from "../lib/self-command";
 import type { JudgeFileRecord, SampleRecord } from "../records";
 import { drawComparison } from "./comparison-draw";
 import { comparisonState } from "./comparison-state";
+import { handedOutAsOf } from "./hand-outs";
 import { answersNameOf } from "./judge-files";
+import { storeViewOf } from "./store-view";
 import { verdictsOf } from "./verdicts";
 
 /** 12 cases, 3 samples each. */
@@ -270,5 +276,79 @@ test("a version that gives nothing where the original answered counts as failed,
 			"shape: 2 of 12 cases missing, neither side usable",
 		]);
 		expect(failures).toMatchObject([{ version: "new", failed: 9, of: 36 }]);
+	}
+});
+
+/** Each reply of a judge file as its judge reads it: its id, then its lines, label and text, in their order. */
+function shownRepliesOf(text: string): Map<string, [string, string][]> {
+	const replies = new Map<string, [string, string][]>();
+	let lines: [string, string][] = [];
+	for (const line of text.split("\n")) {
+		if (/^[pr]-[0-9a-f]{8}$/.test(line)) {
+			lines = [];
+			replies.set(line, lines);
+		} else if (/^ {2}\S.*:$/.test(line)) lines.push([line.slice(2, -1), ""]);
+		else if (line.startsWith("    ") && lines.length) {
+			const last = lines[lines.length - 1] as [string, string];
+			last[1] = last[1] ? `${last[1]}\n${line.slice(4)}` : line.slice(4);
+		}
+	}
+	return replies;
+}
+
+test("T143: an item's hand-out hashes the very lines its file shows, pairwise, single and with a store read", () => {
+	const read = {
+		type: "store",
+		entry: "e1",
+		node: "reply",
+		step: 1,
+		seq: 1,
+		op: "get",
+		namespace: ["cv"],
+		key: "u1",
+		result: { namespace: ["cv"], key: "u1", value: { text: "Rust" } },
+	} as StoreLine;
+	const store = storeViewOf(
+		{
+			namespaces: [["cv"]],
+			items: [{ namespace: ["cv"], key: "u1", value: { text: "Rust" } }],
+		},
+		[read],
+	);
+	for (const withStore of [false, true]) {
+		const samples = (version: string) =>
+			samplesOf(version).map((sample) =>
+				withStore ? { ...sample, store } : sample,
+			);
+		const { setup, texts } = drawComparison({
+			...ASKED,
+			criteria,
+			samples: { a: samples("old"), b: samples("new") },
+		});
+		const caseOfPair = new Map(setup.pairs.map((pair) => [pair.id, pair.case]));
+		let checked = 0;
+		for (const file of setup.files) {
+			const question = criteria.find((each) => each.name === file.reading);
+			const shown = shownRepliesOf(texts.get(file.path) ?? "");
+			if (!question) continue;
+			for (const item of file.items) {
+				const caseName =
+					"pair" in item
+						? caseOfPair.get(item.pair)
+						: item.samples[0]?.split("/")[1];
+				const lines = shown.get(item.id) ?? [];
+				expect(lines.some(([label]) => label === "store read")).toBe(withStore);
+				expect(item.handedOutAs).toBe(
+					handedOutAsOf(
+						question,
+						caseName ?? "",
+						lines,
+						file.grader === "single" && file.again === true,
+					),
+				);
+				checked++;
+			}
+		}
+		expect(checked).toBe(72 + 72);
 	}
 });

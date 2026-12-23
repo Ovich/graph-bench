@@ -42,6 +42,23 @@ type JudgeItem = JudgeFileRecord["items"][number];
 type ShownLines = [string, string][];
 
 /**
+ * T143: the lines a judge is shown of an item, in their order: what is read before (the store read), then its output, or
+ * a pair's two, first as A. The one source of the file written, its hand-out's hash and a draw's reconstruction.
+ */
+export const shownLinesOf = (
+	before: readonly (readonly [string, string])[],
+	outputs: readonly [string] | readonly [string, string],
+): ShownLines => [
+	...before.map(([label, text]): [string, string] => [label, text]),
+	...(outputs.length === 1
+		? [["output", outputs[0]] as [string, string]]
+		: [
+				["output A", outputs[0]] as [string, string],
+				["output B", outputs[1]] as [string, string],
+			]),
+];
+
+/**
  * T143b: what an item of a comparison drawn before T143 was handed out as, from what its draw recorded (the questions as
  * they were, the pairs, the texts its judges read, the store reads shown); undefined where an input went unrecorded: a
  * fingerprint is exact or none, never a guess. `sampleOf` tells a sample's store, to know a pair was shown none.
@@ -88,11 +105,11 @@ export function recordedHandOutOf(
 			];
 			if (!store || a === undefined || b === undefined) return undefined;
 			const [first, second] = item.first === "a" ? [a, b] : [b, a];
-			return handedOutAsOf(question, pair.case, [
-				...store,
-				["output A", first],
-				["output B", second],
-			]);
+			return handedOutAsOf(
+				question,
+				pair.case,
+				shownLinesOf(store, [first, second]),
+			);
 		}
 		// an output is shown with the store read of the first pair that gave it
 		const [sample] = item.samples;
@@ -107,7 +124,7 @@ export function recordedHandOutOf(
 		return handedOutAsOf(
 			question,
 			pair.case,
-			[...store, ["output", text]],
+			shownLinesOf(store, [text]),
 			file.grader === "single" && file.again === true,
 		);
 	};
