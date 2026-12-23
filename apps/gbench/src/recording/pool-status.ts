@@ -146,14 +146,15 @@ export function hookErrorsOf(records: {
 
 /** The lines the hooks' errors are said in, for `record` (the advice for doctor): now's, then an older hook's folded. */
 function hookErrorLines(
-	{ now, earlier }: HookErrorsSplit,
+	split: HookErrorsSplit,
 	nowWords: (now: NonNullable<HookErrorsSplit["now"]>) => string,
 ): string[] {
+	const { now, earlier } = split;
 	return [
 		...(now ? [nowWords(now)] : []),
 		...(earlier
 			? [
-					`${earlierHookErrorsText(earlier, thisBuildsHook())}, last: ${earlier.last}`,
+					`hook errors: ${earlierHookErrorsText({ ...split, earlier }, thisBuildsHook())}; the last: ${earlier.last}`,
 				]
 			: []),
 	];

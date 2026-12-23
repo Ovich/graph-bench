@@ -731,7 +731,7 @@ test("T101, L-d: the hooks' errors are never silent: the hook loaded now's count
 	const said =
 		"hook error ×1, last: store put, before in application: Error: the store serves no get on the namespace profile_writes/p1";
 	// a hook from before L-d said neither its build nor where: an older hook's, folded
-	const earlier = `1 earlier, from an older hook (before ${thisBuildsHook()}), last: the store serves no search on the namespace profile/p1`;
+	const earlier = `hook errors: 1 before ${thisBuildsHook()}; the last: the store serves no search on the namespace profile/p1`;
 	expect(poolLines(records).slice(0, 2)).toEqual([said, earlier]);
 	const { now } = Recording.hookErrorsOf(records);
 	expect(now && hookErrorsText(now)).toBe(said);
@@ -753,7 +753,7 @@ test("T101, L-d: the hooks' errors are never silent: the hook loaded now's count
 	expect(Recording.hookErrorsOf(records).now?.count).toBe(1);
 });
 
-test("×910: an older hook build's errors and none of the hook loaded now: no count, one folded line; one new error: ×1 with its where", () => {
+test("×910: an older hook build's errors and none of the hook loaded now: no count, '<n> before <build>, none since'; one new error: ×1 with its where, counted for this build alone", () => {
 	const older = (n: number) =>
 		line({
 			type: "status",
@@ -776,7 +776,7 @@ test("×910: an older hook build's errors and none of the hook loaded now: no co
 		before: thisBuildsHook(),
 	});
 	expect(Recording.hookErrorsLines(records)).toEqual([
-		`3 earlier, from an older hook (before ${thisBuildsHook()}), last: Error: the store serves no get on the namespace requirement_verdicts/thread/t3`,
+		`hook errors: 3 before ${thisBuildsHook()}, none since; the last: Error: the store serves no get on the namespace requirement_verdicts/thread/t3`,
 	]);
 	// the app restarted on this build's hook, which fails once
 	writeFileSync(

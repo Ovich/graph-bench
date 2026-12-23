@@ -15,7 +15,7 @@ const KEPT_PHASES: Record<string, "error" | "reason"> = {
 };
 
 /** The hooks' errors since a time: how many, and the first and last one's words, each `<where> in <graph>: <error>`. */
-export interface HookErrors {
+interface HookErrors {
 	count: number;
 	first: string;
 	last: string;
@@ -139,11 +139,15 @@ export function hookStatusesOf(database: Database) {
 export const hookErrorsText = (errors: HookErrors) =>
 	`hook error ×${errors.count}, last: ${errors.last}`;
 
-/** `910 earlier, from an older hook (before 0.3.0-ab12)`: an older hook's errors, folded, never counted as now's. */
+/** `910 before 0.3.0-ab12, none since`: an older hook's errors, folded, never counted as now's; `none since` while the
+ * hook loaded now has none. */
 export const earlierHookErrorsText = (
-	earlier: NonNullable<HookErrorsSplit["earlier"]>,
+	{
+		now,
+		earlier,
+	}: HookErrorsSplit & Required<Pick<HookErrorsSplit, "earlier">>,
 	loadedNow: string,
-) => `${earlier.count} earlier, from an older hook (before ${loadedNow})`;
+) => `${earlier.count} before ${loadedNow}${now ? "" : ", none since"}`;
 
 /** Doctor's line (L-d): what fails, and what to do. */
 export const hookErrorsAdvice = (errors: HookErrors) =>

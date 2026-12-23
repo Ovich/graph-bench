@@ -87,8 +87,9 @@ export function RecordBar(props: {
 					data-testid="hook-errors-earlier"
 					title={`last: ${props.recording.hookErrorsEarlier.last}`}
 				>
-					{props.recording.hookErrorsEarlier.count} earlier, from an older hook
-					(before {props.recording.hookErrorsEarlier.before})
+					hook errors: {props.recording.hookErrorsEarlier.count} before{" "}
+					{props.recording.hookErrorsEarlier.before}
+					{props.recording.hookErrors ? "" : ", none since"}
 				</span>
 			)}
 		</div>

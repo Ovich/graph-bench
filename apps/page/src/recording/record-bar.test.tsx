@@ -47,7 +47,7 @@ test("×910: an older hook's errors fold into one quiet line, never red; the hoo
 	});
 	expect(html).not.toContain("rechookerr");
 	expect(html).not.toContain("hook error ×");
-	expect(html).toContain("910 earlier, from an older hook (before 0.3.0-ab12)");
+	expect(html).toContain("hook errors: 910 before 0.3.0-ab12, none since");
 	expect(html).toContain('title="last: Error: the store serves no get"');
 });
 
