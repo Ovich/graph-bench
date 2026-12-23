@@ -1,8 +1,7 @@
 // What the sidebar says under each server (field-019#D5, D7, prototype `capture-status`, `attach-source`): served
 // values in words; nothing is decided here.
-import type { AgentServerState } from "@graph-bench/contracts";
+import { type AgentServerState, captureWordsOf } from "@graph-bench/contracts";
 import { localTimeOf } from "../lib/local-time";
-import { serverCaptureWordsOf } from "./server-capture-words";
 
 const ATTACHED_BY_WORDS: Record<
 	NonNullable<AgentServerState["attachedBy"]>,
@@ -21,9 +20,12 @@ export function attachSourceWordsOf(
 	return `attached ${localTimeOf(server.attachedAt, "minutes")} by ${ATTACHED_BY_WORDS[server.attachedBy]}`;
 }
 
-/** The capture state's words; undefined when the instance sent no state. */
+/** The capture state in the words `gbench doctor` and bare `gbench` print (field-017#D9; SH3-13: the one source is the
+ * contracts'); undefined when the instance sent no state (an older one), so the header says nothing rather than guess. */
 export function captureStatusWordsOf(
 	server: Pick<AgentServerState, "capture" | "captureReason">,
 ): string | undefined {
-	return serverCaptureWordsOf(server);
+	return server.capture === undefined
+		? undefined
+		: captureWordsOf(server.capture, server.captureReason);
 }
