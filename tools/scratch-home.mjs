@@ -7,7 +7,7 @@ import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 /** The person's own bench home: `.graph-bench` in their user home. */
-export const ownBenchHome = (userHome = homedir()) =>
+const ownBenchHome = (userHome = homedir()) =>
 	join(userHome, ".graph-bench");
 
 /**
