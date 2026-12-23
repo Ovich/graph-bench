@@ -134,9 +134,10 @@ function stageWordsBoth(shop: ReturnType<typeof shopWith>): string {
 	return words;
 }
 
-test("W-3: replays none back for far longer than they took say stalled, what they wait on and the line that helps; slow is not stalled", async () => {
+test("W-3, D4-2, V8-1: replays none in for far longer than they took say no progress and the log that helps; slow is not stuck", async () => {
 	const { setSystemTime } = await import("bun:test");
-	const shop = shopWith({ conversations: 6 });
+	// the records' clock the system's: a replay in at a moved clock is in at that time
+	const shop = shopWith({ conversations: 6, clock: () => new Date() });
 	await shop.judged(shop.start());
 	const gates: (() => void)[] = [];
 	const made = shop.ways.sender;
@@ -165,13 +166,19 @@ test("W-3: replays none back for far longer than they took say stalled, what the
 		setSystemTime(new Date(t0 + 2 * 60_000));
 		gates.shift()?.();
 		await inFlightOf(4);
-		setSystemTime(new Date(t0 + 7 * 60_000));
+		// D4-2: none in for a minute, no estimate; the in flight counted from the last one in, growing with the clock
+		setSystemTime(new Date(t0 + 3 * 60_000));
 		expect(stageWordsBoth(shop)).toBe(
-			"replaying v1 · 1 of 18 replays, estimating… · 4 in flight for 5 min",
+			"replaying v1 · 1 of 18 replays · 4 in flight for 1 min",
+		);
+		setSystemTime(new Date(t0 + 6 * 60_000));
+		expect(stageWordsBoth(shop)).toBe(
+			"replaying v1 · 1 of 18 replays · 4 in flight for 4 min",
 		);
 		setSystemTime(new Date(t0 + 9 * 60_000));
-		expect(stageWordsBoth(shop)).toBe(
-			"replaying v1 · 1 of 18 replays · stalled 7 min on v1's server: gbench doctor",
+		// V8-1: none in past 5 min, those out still counted: no progress, with the server's log to read
+		expect(stageWordsBoth(shop)).toMatch(
+			/^replaying v1 · 1 of 18 replays, no progress for 7 min( · its server's log: .+)? · 4 in flight$/,
 		);
 	} finally {
 		setSystemTime();

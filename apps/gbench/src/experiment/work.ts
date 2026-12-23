@@ -7,21 +7,12 @@ import type { HandedOut } from "../compare";
 import type { VerbContext } from "../lib/verb-handler";
 import { type Records, Records as RecordsOf } from "../records";
 
+/** Replays sent and not back yet; how long none came in is the records' (D4-2: a failed one sent again is no return). */
 export interface ReplaysInFlight {
 	count: number;
-	/** When one last came back, or the first went out, epoch ms. */
-	sinceMs: number;
-	/** When the line's first went out, epoch ms, and how many came back since: how long each took (W-3). */
-	startedMs: number;
-	back: number;
 }
 
-const NONE_IN_FLIGHT: ReplaysInFlight = {
-	count: 0,
-	sinceMs: 0,
-	startedMs: 0,
-	back: 0,
-};
+const NONE_IN_FLIGHT: ReplaysInFlight = { count: 0 };
 
 interface Underway {
 	/** What each line under way or waiting asks, by the line. */
@@ -33,7 +24,7 @@ interface Underway {
 	/** Since when `doing` says what it says, epoch ms: words that never move tell a stuck line (C3-4). */
 	doingSince: number;
 	nextTry?: number;
-	/** Replays sent and not back yet, and when one last came back (or the first went out), epoch ms (W-3b). */
+	/** Replays sent and not back yet (W-3b). */
 	replays: ReplaysInFlight;
 	/** How the last line ended, and when, until another starts: a judging agent stays for one that did not end done. */
 	ended?: {
@@ -134,17 +125,9 @@ export const Work = {
 		now.doing = doing;
 		now.nextTry = nextTry;
 	},
-	/** How many replays are in flight now: one back, or the first out, restarts how long they have stood. */
+	/** How many replays are in flight now. */
 	replaysInFlight: (records: Records, count: number) => {
-		const now = underwayIn(records);
-		const was = now.replays;
-		const isMoved = count < was.count || !was.count;
-		now.replays = {
-			count,
-			sinceMs: isMoved ? Date.now() : was.sinceMs,
-			startedMs: was.startedMs || Date.now(),
-			back: was.back + Math.max(0, was.count - count),
-		};
+		underwayIn(records).replays = { count };
 	},
 	inFlight: (records: Records): ReplaysInFlight => underwayIn(records).replays,
 	nextTry: (records: Records): number | undefined =>

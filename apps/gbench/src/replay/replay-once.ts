@@ -338,6 +338,7 @@ async function threadAtNode(
 		if (!(error instanceof ServerRefused)) throw error;
 		if (error.nothingListens)
 			throw new ReplayEnded({ kind: "unreachable" }, serverGoneWords(target));
+		if (error.isUnansweredInTime) throw unansweredEnd(target, error);
 		throw new ReplayEnded(
 			{ kind: "refused" },
 			`not replayable: ${target.version.name}'s server refused the case's state (${error.message})`,
@@ -369,8 +370,21 @@ async function threadOfInput(
 	} catch (error) {
 		if (error instanceof ServerRefused && error.nothingListens)
 			throw new ReplayEnded({ kind: "unreachable" }, serverGoneWords(target));
+		if (error instanceof ServerRefused && error.isUnansweredInTime)
+			throw unansweredEnd(target, error);
 		throw error;
 	}
+}
+
+/** V8-1: `/threads: no answer in time (TimeoutError): v1's server is up and answers nothing; its log: <path>`. */
+function unansweredEnd(
+	{ version, served }: ReplayTarget,
+	error: ServerRefused,
+): ReplayEnded {
+	return new ReplayEnded(
+		{ kind: "unanswered" },
+		`${error.message}: ${version.name}'s server is up and answers nothing${served.log ? `; its log: ${served.log}` : ""}`,
+	);
 }
 
 /**

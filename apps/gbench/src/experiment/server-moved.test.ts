@@ -188,3 +188,32 @@ test("IS-4, W-3b, W-5: replays held before their version's server restarts stay 
 	expect(counted[firstLine]).toBe(heldAtStop);
 	expect(counted).toEqual([...counted].sort((a, b) => a - b));
 });
+
+test("V8-1: a server up that answers nothing in time stops the line as no progress, exit 4, its log named, never a failure with a stack", async () => {
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	const given = shop.ways.sender;
+	if (!given) throw new Error("the shop has no sender");
+	let replays = 0;
+	shop.ways.sender = (records, reach) => {
+		const inner = given(records, reach);
+		return {
+			...inner,
+			replay: async (target, found, id) => {
+				replays++;
+				if (replays > 3)
+					throw new ReplayEnded(
+						{ kind: "unanswered" },
+						"/threads: no answer in time (TimeoutError): v1's server is up and answers nothing; its log: C:/h/versions/logs/v1.log",
+					);
+				return inner.replay(target, found, id);
+			},
+		};
+	};
+	const tried = await shop.tryIt(shop.worktree("work", "Monday"));
+	expect(tried.exit).toBe(4);
+	expect(tried.text).toContain(
+		"no progress: /threads: no answer in time (TimeoutError): v1's server is up and answers nothing; its log: C:/h/versions/logs/v1.log; what came in is kept",
+	);
+	expect(tried.text).not.toContain("the instance's log");
+});

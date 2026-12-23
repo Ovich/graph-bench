@@ -343,6 +343,14 @@ export async function replayed(
 							return limitedAgain(each, id, end.retryAfterMs);
 						case "tooLong":
 							return hungAgain(records, asked, each, id);
+						case "unanswered":
+							// V8-1: a server up and answering nothing is no progress, said with its log; what came in is kept
+							stopped ??= new Stopped(
+								`no progress: ${error.message}; what came in is kept, and ${asked.againLine} goes on`,
+								[asked.againLine],
+								EXIT.noProgress,
+							);
+							return SENT_AGAIN;
 						case "unsafe":
 							throw error;
 					}

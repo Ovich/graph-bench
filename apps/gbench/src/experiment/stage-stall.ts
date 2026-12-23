@@ -1,6 +1,7 @@
-// When a stage under way has stalled (W-3): none of its replays back, or no judgment in, for far longer than they took,
+// When a stage under way has stalled (W-3, C3-3): none of its replays in, or no judgment in, for far longer than they took,
 // never under a floor. Said in the stage's words, bare gbench and the page alike, with what it waits on and the line that
 // helps: slow is told from stuck.
+import { inFlightWords } from "./stage-pace";
 import type { ReplaysInFlight } from "./work";
 
 /** Never stalled sooner: a whole graph's replay, or a judging agent's first files, can take minutes. */
@@ -10,17 +11,36 @@ const TIMES_THE_PACE = 3;
 
 const minutesOf = (ms: number) => Math.floor(ms / 60_000);
 
-/** ` · stalled 16 min on v7's server: gbench doctor`: none back for three times what each took, and never under 5 min. */
-export function replaysStalledWords(
-	{ count, sinceMs, startedMs, back }: ReplaysInFlight,
-	server: string,
-	now = Date.now(),
-): string | undefined {
-	const eachMs = back ? (sinceMs - startedMs) / back : 0;
-	const standingMs = now - sinceMs;
-	return count && standingMs >= Math.max(FLOOR_MS, TIMES_THE_PACE * eachMs)
-		? ` · stalled ${minutesOf(standingMs)} min on ${server}'s server: gbench doctor`
-		: undefined;
+/** A replay stage under way, as its records and the line stand at a read. */
+export interface ReplaysPace {
+	/** Its time left after its count, `, about 4 min left`; "" once stale. */
+	leftWords: string;
+	inFlight: number;
+	/** Its last one in, else when it started, and when its line began, epoch ms: none in since the later of them. */
+	lastInMs: number | undefined;
+	lineBeganMs: number | undefined;
+	/** What each one in took, at the stage's pace so far; 0 with none in. */
+	eachMs: number;
+	serverLog: string | undefined;
+}
+
+/**
+ * D4-2, V8-1: what a replay stage under way says after its count, as of `now`, every clock read here: C3-3 no progress
+ * with its server's log once none came in for three times what each took, never under 5 min, the replays still out
+ * counted after it; before that its time left (none once stale) and W-3b those in flight for as long as none came in.
+ */
+export function replaysPaceWords(pace: ReplaysPace, now = Date.now()): string {
+	const { inFlight, lastInMs, lineBeganMs } = pace;
+	const still = noProgressWords(
+		lastInMs,
+		lineBeganMs,
+		pace.serverLog,
+		now,
+		pace.eachMs,
+	);
+	if (still) return `${still}${inFlight ? ` · ${inFlight} in flight` : ""}`;
+	const quietMs = now - Math.max(lastInMs ?? 0, lineBeganMs ?? 0);
+	return pace.leftWords + inFlightWords(inFlight, quietMs);
 }
 
 /**
@@ -41,18 +61,20 @@ export function judgingStalledWords(
 }
 
 /**
- * C3-3: `, no progress for 8 min · its server's log: <path>`, said in place of a time left once a replay stage under way,
- * none in flight, has had none in for 5 min: as of its last one in, or of its line's start when that is later (a line
- * started again after a killed bench). A time left told as of the last one in would stand still, and lie.
+ * C3-3: `, no progress for 8 min · its server's log: <path>`, said in place of a time left once a replay stage under way
+ * has had none in for 5 min, or three times what each took when that is longer: as of its last one in, or of its line's
+ * start when that is later (a line started again after a killed bench). A time left told as of the last one in would
+ * stand still, and lie.
  */
 export function noProgressWords(
 	lastInMs: number | undefined,
 	lineBeganMs: number | undefined,
 	serverLog: string | undefined,
 	now = Date.now(),
+	eachMs = 0,
 ): string | undefined {
 	const standingMs = now - Math.max(lastInMs ?? 0, lineBeganMs ?? 0);
-	return standingMs >= FLOOR_MS
+	return standingMs >= Math.max(FLOOR_MS, TIMES_THE_PACE * eachMs)
 		? `, no progress for ${minutesOf(standingMs)} min${serverLog ? ` · its server's log: ${serverLog}` : ""}`
 		: undefined;
 }

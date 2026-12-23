@@ -22,12 +22,7 @@ import { Halts } from "./halts";
 import { heldReplays } from "./held-replays";
 import { isJudgesStop } from "./scored";
 import { setupsOf } from "./setups";
-import { inFlightWords } from "./stage-pace";
-import {
-	judgingStalledWords,
-	noProgressWords,
-	replaysStalledWords,
-} from "./stage-stall";
+import { judgingStalledWords, replaysPaceWords } from "./stage-stall";
 import { soFarWords, stageNameOf, stageTimesOf } from "./stage-times";
 import {
 	isLeft,
@@ -130,8 +125,7 @@ function lastMoveOf({ timed }: Standing): string | undefined {
 
 /**
  * How the count under way goes, after it: its time left, told from the records' times (T150), judging's rate first
- * (T144); W-3b the replays in flight a minute with none back; W-3 stalled in their place, far past the pace, with what it
- * waits on.
+ * (T144); for replays, as of the read, no progress, or the time left and those in flight (D4-2).
  */
 function paceWordsOf(
 	records: Records,
@@ -147,19 +141,19 @@ function paceWordsOf(
 			judgingStalledWords(lastMoveOf(standing), Date.now(), perMinute) ||
 			leftWords
 		);
-	const inFlight = Work.inFlight(records);
-	const server = standing.at === 1 ? "the original" : version;
-	const stillWords =
-		inFlight.count === 0 &&
-		noProgressWords(
-			standing.timed.doneAt.at(-1) ?? standing.timed.startedAt,
-			Work.began(records)?.at,
-			records.versions.get(version)?.log,
-		);
-	return (
-		replaysStalledWords(inFlight, server) ??
-		(stillWords || leftWords + inFlightWords(inFlight))
-	);
+	const { doneAt, startedAt } = standing.timed;
+	const lastInMs = doneAt.at(-1) ?? startedAt;
+	return replaysPaceWords({
+		leftWords,
+		inFlight: Work.inFlight(records).count,
+		lastInMs,
+		lineBeganMs: Work.began(records)?.at,
+		eachMs:
+			doneAt.length && startedAt !== undefined
+				? ((lastInMs as number) - startedAt) / doneAt.length
+				: 0,
+		serverLog: records.versions.get(version)?.log,
+	});
 }
 
 function stageOf(
@@ -178,7 +172,11 @@ function stageOf(
 		standing,
 	].map((each) =>
 		stageTimesOf(
-			{ ...each, name: stageNameOf(each.at, version) },
+			{
+				...each,
+				name: stageNameOf(each.at, version),
+				lineBeganAt: Work.began(records)?.at,
+			},
 			isUnderway && each === standing,
 		),
 	);

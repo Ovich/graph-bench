@@ -1,6 +1,10 @@
 // W-3, T150: judging stalls past three times what each judgment took at its recent rate, never under 5 min, as replays do.
 import { expect, test } from "bun:test";
-import { judgingStalledWords, noProgressWords } from "./stage-stall";
+import {
+	judgingStalledWords,
+	noProgressWords,
+	replaysPaceWords,
+} from "./stage-stall";
 
 const MINUTE = 60_000;
 const T0 = Date.parse("2026-12-22T22:00:00.000Z");
@@ -36,4 +40,32 @@ test("C3-3: replays none in for 5 min say no progress with their server's log, a
 	expect(noProgressWords(undefined, T0, undefined, T0 + 6 * MINUTE)).toBe(
 		", no progress for 6 min",
 	);
+});
+
+test("D4-2, V8-1: replays in flight, none in: their time as of the read grows, the estimate goes, then no progress with the log, those out counted", () => {
+	const log = "C:\\h\\versions\\logs\\e98e98b.log";
+	const pace = {
+		leftWords: "",
+		inFlight: 7,
+		lastInMs: T0,
+		lineBeganMs: T0 - 10 * MINUTE,
+		eachMs: 1_000,
+		serverLog: log,
+	};
+	expect(
+		replaysPaceWords({ ...pace, leftWords: ", about 2 min left" }, T0 + 30_000),
+	).toBe(", about 2 min left");
+	expect(replaysPaceWords(pace, T0 + 1 * MINUTE)).toBe(
+		" · 7 in flight for 1 min",
+	);
+	expect(replaysPaceWords(pace, T0 + 4 * MINUTE)).toBe(
+		" · 7 in flight for 4 min",
+	);
+	expect(replaysPaceWords(pace, T0 + 5 * MINUTE)).toBe(
+		`, no progress for 5 min · its server's log: ${log} · 7 in flight`,
+	);
+	// whole graphs, 3 min each: not stuck before 9 min
+	expect(
+		replaysPaceWords({ ...pace, eachMs: 3 * MINUTE }, T0 + 8 * MINUTE),
+	).toBe(" · 7 in flight for 8 min");
 });
