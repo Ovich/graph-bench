@@ -93,7 +93,11 @@ test("T126 V2-2: a server down says the CLI's state words, never restarting…",
 			recording: "recording: off",
 			storeCapture: "store capture: on",
 			servers: {
-				[url]: { state: said, notServed: `not served now: intake (${url})` },
+				[url]: {
+					state: said,
+					notServed: `not served now: intake (${url})`,
+					notServedGraphs: ["intake"],
+				},
 			},
 		},
 	});
@@ -214,6 +218,7 @@ test("T126 V2-17: a graph whose server is down is 'not served now' in the graphs
 							[url]: {
 								state: `can't reach ${url}`,
 								notServed: `not served now: intake (${url})`,
+								notServedGraphs: ["intake"],
 							},
 						},
 					},

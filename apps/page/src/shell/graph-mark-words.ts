@@ -18,13 +18,11 @@ const MARK_WORDS_WHILE_SERVED: Record<GraphMark, string> = {
 	new: "new",
 };
 
-/** The graphs the CLI says their servers do not serve now, from each server's `not served now: a, b (<url>)` line. */
+/** The graphs the CLI says their servers do not serve now, from each server's `notServedGraphs`. */
 export function notServedGraphsOf(state: InstanceState | null): Set<string> {
 	return new Set(
 		Object.values(state?.status?.servers ?? {}).flatMap(
-			({ notServed }) =>
-				/^not served now: (.*) \(/.exec(notServed ?? "")?.[1]?.split(", ") ??
-				[],
+			({ notServedGraphs }) => notServedGraphs ?? [],
 		),
 	);
 }

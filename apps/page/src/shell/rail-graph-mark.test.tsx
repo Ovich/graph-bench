@@ -8,7 +8,7 @@ const url = "http://localhost:2025";
 
 const railWith = (
 	server: AgentServerState,
-	notServed?: string,
+	notServedGraphs?: string[],
 	markCauses: Record<string, MarkCause> = {},
 ) =>
 	renderToStaticMarkup(
@@ -23,7 +23,13 @@ const railWith = (
 						recording: "recording: off",
 						storeCapture: "store capture: on",
 						servers: {
-							[url]: { state: `${url} up`, ...(notServed && { notServed }) },
+							[url]: {
+								state: `${url} up`,
+								...(notServedGraphs && {
+									notServed: `not served now: ${notServedGraphs.join(", ")} (${url})`,
+									notServedGraphs,
+								}),
+							},
 						},
 					},
 				} as never
@@ -86,7 +92,7 @@ test("V3-1: a graph its server does not serve now says 'not served now' on its r
 				},
 			],
 		},
-		`not served now: dev_steps_py (${url})`,
+		["dev_steps_py"],
 	);
 	expect(html).toContain("dev_steps_py: not served now");
 	expect(html).toMatch(
