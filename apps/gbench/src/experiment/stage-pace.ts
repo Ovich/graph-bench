@@ -76,15 +76,24 @@ export function timeLeftOf(count: TimedCount, now = Date.now()): TimeLeft {
 	const isRecent = from > startedAt;
 	const inWindow = doneAt.filter((at) => (isRecent ? at > from : at >= from));
 	const spanMs = lastAt - from;
+	// V8-8: told by this line's own, said so where an earlier line's are in
+	const isLines = doneAt.length < count.doneAt.length;
 	if (doneAt.length < ENOUGH_IN || spanMs <= 0)
 		return {
 			words: "estimating…",
-			how: `told once ${ENOUGH_IN} ${unit}s are in`,
+			how: isLines
+				? `told once this line has ${ENOUGH_IN} ${unit}s in`
+				: `told once ${ENOUGH_IN} ${unit}s are in`,
 		};
 	const perMinute = (inWindow.length / spanMs) * 60_000;
+	const over = isRecent
+		? "the last 5 min"
+		: isLines
+			? "since this line began"
+			: "since it started";
 	return {
 		words: timeLeftWords((toGo / perMinute) * 60_000),
-		how: `${plural(toGo, unit)} to go at ${rateText(perMinute)} a minute (${isRecent ? "the last 5 min" : "since it started"})`,
+		how: `${plural(toGo, unit)} to go at ${rateText(perMinute)} a minute (${over})`,
 		perMinute,
 	};
 }

@@ -121,6 +121,22 @@ test("T149: the finished track stays, every box done with its time, and the line
 	);
 });
 
+test("V8-8: a box begun on an earlier line counts its time so far from this line's start, its tip names the earlier one; one done over several lines says so, never one duration across them", () => {
+	const across: ExperimentStage = {
+		...running,
+		times: [
+			{ ...(times[0] as StageTimes), lines: 3 },
+			{ ...(times[1] as StageTimes), lineStartedAt: iso(6) },
+		],
+	};
+	const html = renderToStaticMarkup(<StageSteps stage={across} version="v3" />);
+	expect(html).toContain(`over 3 lines · ${hhmm(iso(37))}–${hhmm(iso(33))}`);
+	expect(html).not.toContain("4 min · ");
+	expect(html).toContain(`6 min so far · since ${hhmm(iso(6))}`);
+	expect(html).not.toContain("21 min so far");
+	expect(html).toContain("<dt>this line</dt>");
+});
+
 test("T149: a stage its records never timed says no time, never a guess", () => {
 	const html = renderToStaticMarkup(
 		<StageSteps

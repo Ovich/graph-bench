@@ -115,6 +115,10 @@ export interface StageTimes {
 	reused?: number;
 	/** While under way. */
 	left?: StageTimeLeft;
+	/** ISO: under way and begun on an earlier line, when the line at work began: its time so far counts from it (V8-8). */
+	lineStartedAt?: string;
+	/** Done over more than one line, how many: no one duration is said across them (V8-8). */
+	lines?: number;
 }
 
 export interface OverviewVersion {

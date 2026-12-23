@@ -172,6 +172,58 @@ test("T149, T150: the stage under way: its count, time so far, start and time le
 	expect(later?.again?.left).toEqual(times.left);
 }, 60_000);
 
+test("V8-8: a stage begun on an earlier line counts its time so far from this line's start and names the earlier one; one done over several lines says so, never one duration across them", () => {
+	const at = (hhmm: string) => new Date(`2026-12-23T${hhmm}:00`).toISOString();
+	const now = Date.parse(at("10:30"));
+	expect(
+		stageTimeLine(
+			{
+				at: 2,
+				name: "v1 replays",
+				done: 18,
+				of: 480,
+				startedAt: at("10:18"),
+				lineStartedAt: at("10:24"),
+				left: { words: "about 3 min left", how: "x" },
+			},
+			now,
+		),
+	).toBe(
+		"v1 replays · 18 of 480 · 6 min so far · since 10:24 · begun 10:18 on an earlier line · about 3 min left: x",
+	);
+	expect(
+		stageTimeLine({
+			at: 2,
+			name: "v1 replays",
+			done: 480,
+			of: 480,
+			startedAt: at("10:18"),
+			endedAt: at("10:34"),
+			lines: 3,
+		}),
+	).toBe("v1 replays · done · over 3 lines · from 10:18 to 10:34");
+	// the lines it took, from when each replay line began, by the records' clock
+	const { times } = stageTimesOf(
+		{
+			at: 2,
+			name: "v1 replays",
+			done: 4,
+			of: 4,
+			timed: {
+				startedAt: Date.parse(at("10:18")),
+				doneAt: [at("10:19"), at("10:25"), at("10:33"), at("10:34")].map(
+					Date.parse,
+				),
+			},
+			linesBegan: [at("10:00"), at("10:18"), at("10:24"), at("10:32")].map(
+				Date.parse,
+			),
+		},
+		false,
+	);
+	expect(times.lines).toBe(3);
+});
+
 test("T149: a time the records lack (older ones) is not said, never guessed", async () => {
 	expect(
 		stageTimeLine({ at: 1, name: "original replays", done: 24, of: 24 }),

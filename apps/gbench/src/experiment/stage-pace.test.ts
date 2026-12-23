@@ -120,14 +120,19 @@ test("V8-8: the rate is the line's own: what came in before it began, an earlier
 		unit: "replay",
 		lineRecordedAt: T0 + 10 * MINUTE,
 	} as const;
+	// V8-8: a rate of this line's says so, never "since it started"
 	expect(timeLeftOf(count, T0 + 11 * MINUTE)).toMatchObject({
 		words: "about 50 min left",
-		how: "100 replays to go at 2 a minute (since it started)",
+		how: "100 replays to go at 2 a minute (since this line began)",
 	});
+	// 101 in, one of them this line's: estimating, said as this line's count, never "once 2 are in"
 	expect(
 		timeLeftOf(
 			{ ...count, doneAt: [...earlier, ...at(10.5)] },
 			T0 + 10.6 * MINUTE,
-		).words,
-	).toBe("estimating…");
+		),
+	).toEqual({
+		words: "estimating…",
+		how: "told once this line has 2 replays in",
+	});
 });

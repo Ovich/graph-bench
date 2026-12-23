@@ -192,6 +192,17 @@ export const lackingOf = (
 	}).length;
 };
 
+/** V8-8: when the line at work began, by the records' clock, kept once for the stages it replays. */
+function keepLineBegan(records: Records, n: number): void {
+	const began = Work.began(records);
+	const setup = records.experiments.get(n)?.setup;
+	if (!began || !setup) return;
+	const at = new Date(began.recordedAt).toISOString();
+	const kept = setup.replayLinesBegan ?? [];
+	if (kept.at(-1) !== at)
+		records.experiments.setup(n, { ...setup, replayLinesBegan: [...kept, at] });
+}
+
 /** The experiment's replays on these versions, what is missing sent; their servers stopped after. */
 export async function withReplays(
 	context: VerbContext<Records>,
@@ -228,6 +239,7 @@ export async function withReplays(
 		safe: read.safeToReplay === "all" ? [] : read.safeToReplay,
 	};
 	const sender = given?.(records, reach) ?? replaySender(records, at, reach);
+	keepLineBegan(records, experiment.n);
 	try {
 		return await replayed(
 			records,

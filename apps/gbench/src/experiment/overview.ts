@@ -175,6 +175,7 @@ function stageOf(
 	version: string,
 	isUnderway: boolean,
 	originalReplays?: Standing,
+	linesBegan: readonly number[] = [],
 ): ExperimentStage {
 	const nextTry = Work.nextTry(records);
 	const since = isUnderway ? lastMoveOf(standing) : undefined;
@@ -189,6 +190,7 @@ function stageOf(
 				...each,
 				name: stageNameOf(each.at, version),
 				lineBegan: Work.began(records),
+				linesBegan,
 			},
 			isUnderway && each === standing,
 		),
@@ -422,6 +424,9 @@ function experimentShown(
 		.of(state.n)
 		.filter((each) => isSelfCheck(each));
 	const halt = haltOn(records, state, isUnderway);
+	const replayLinesBegan = (record.setup.replayLinesBegan ?? []).map((at) =>
+		Date.parse(at),
+	);
 	const originalName = state.versions.find((each) => each.original)?.name;
 	const originalReplays =
 		originalName === undefined
@@ -492,7 +497,14 @@ function experimentShown(
 					progress ||
 					name === haltedName) &&
 				!setAside
-					? stageOf(records, standing, name, isWorkedOn, originalReplays)
+					? stageOf(
+							records,
+							standing,
+							name,
+							isWorkedOn,
+							originalReplays,
+							replayLinesBegan,
+						)
 					: undefined;
 			return {
 				name,

@@ -32,6 +32,8 @@ export interface ExperimentSetup {
 	hung?: string[];
 	/** The versions set aside: kept and read, never judged again, never the best (`gbench set-aside`). */
 	setAside?: string[];
+	/** ISO, by the records' clock: when each line that sent replays began; a stage done over several says so (V8-8). */
+	replayLinesBegan?: string[];
 }
 
 export interface ExperimentRecord {
