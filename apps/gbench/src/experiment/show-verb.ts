@@ -29,6 +29,7 @@ import {
 	experimentOfVersion,
 	originalIn,
 	samplesOf,
+	setAsideIn,
 	stateOf,
 } from "./experiment-state";
 import { confirmingOf } from "./finished";
@@ -38,7 +39,7 @@ import { shortList } from "./plan";
 import { roundToldOf, roundVerdictOf } from "./round-answer";
 import { roundShowLinesOf } from "./round-view";
 import { rubricLines } from "./rubric-history";
-import { judgedOnOf, setAsideIn, setAsideLines } from "./set-aside";
+import { judgedOnOf, setAsideLines } from "./set-aside";
 import { callShownLines, caseOf, shownLines } from "./show-case";
 import { stageTimeLine } from "./stage-times";
 import {

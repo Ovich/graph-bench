@@ -186,3 +186,7 @@ export function judgedOf(
 		samplesOf: (version, isFresh) => samplesOf(records, n, version, isFresh),
 	};
 }
+
+/** The versions an experiment set aside. */
+export const setAsideIn = ({ setup }: Pick<ExperimentRecord, "setup">) =>
+	new Set(setup.setAside ?? []);

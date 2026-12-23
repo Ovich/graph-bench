@@ -37,6 +37,7 @@ import {
 	judgedOf,
 	originalIn,
 	samplesOf,
+	setAsideIn,
 } from "./experiment-state";
 import {
 	finalStepOf,
@@ -67,7 +68,6 @@ import {
 	scored,
 	unreadTexts,
 } from "./scored";
-import { setAsideIn } from "./set-aside";
 import { setupNoted } from "./setups";
 import { splitOf } from "./split";
 import { leftText, line } from "./verdict";
