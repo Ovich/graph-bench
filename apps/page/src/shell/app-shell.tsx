@@ -39,7 +39,7 @@ import {
 import { AddressBar, AddressField, GraphSwitcher } from "./keyboard-places";
 import { landingPlaceOf } from "./landing-place";
 import { NoGraphYet } from "./no-graph-yet";
-import { addressFrom } from "./page-address";
+import { addressFrom, type HeldPlaces } from "./page-address";
 import { usePageTool } from "./page-tools";
 import { Rail } from "./rail";
 import { RestartedBanner } from "./restarted-banner";
@@ -140,11 +140,12 @@ export function AppShell() {
 	};
 	/** The landing the page goes to when the link it was opened at names nothing: the bar's words stay. */
 	const keepSaid = useRef(false);
-	const followLink = (key: string) => {
+	const followLink = (key: string, held?: HeldPlaces) => {
 		const reading = addressFrom(
 			key,
 			projectName,
 			graphs.map((graph) => graph.graph_id),
+			held,
 		);
 		if ("problem" in reading) {
 			// L-a: an address kept from records since gone lands on the newest recorded run, said quietly at the bar
@@ -187,6 +188,23 @@ export function AppShell() {
 			!graphs.some((graph) => graph.graph_id === known.graphId)
 		)
 			followLink([known.graphId, known.run].filter(Boolean).join("/"));
+	});
+	// L-5: a run the address named at load, its graph still here, the run read and answered by none: it is gone, and
+	// lands as a gone address does (L-a)
+	const runAtLoad = useRef(placeAtLoad?.address);
+	useEffect(() => {
+		const named = runAtLoad.current;
+		if (!named || isLabPlace(named) || !named.run) return;
+		if (!lastState || named.graphId !== graphPlace?.graphId) return;
+		if (shown.runReading) return;
+		runAtLoad.current = undefined;
+		if (!shown.shownRun && shown.runName === named.run)
+			followLink(`${named.graphId}/${named.run}`, {
+				shownRuns: {
+					graphId: named.graphId,
+					names: shown.view.runs.map((run) => run.name),
+				},
+			});
 	});
 	// the bar says it until the page goes elsewhere
 	// biome-ignore lint/correctness/useExhaustiveDependencies: once each time the place changes.

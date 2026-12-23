@@ -6,12 +6,13 @@ import { expect, test } from "@playwright/test";
 
 // L-a, L-b, L-c: an app project whose app graph is recorded and not served now (an older watch marked it unreachable).
 // An address kept from records since gone lands on the newest recorded run, said quietly at the bar, never "No graph
-// attached yet"; an app run opens on Calls, even over a hash naming Graph; its details say why it has no Store tab.
+// attached yet"; an app run opens on Calls, even over a hash naming Graph; its Store tab is there, its tool saying why it
+// is empty (L-8); the address holds the run (L-5).
 const entry = resolve(import.meta.dirname, "../../gbench/src/main.ts");
 const recordsEntry = resolve(import.meta.dirname, "../../gbench/src/records");
 const gitEntry = resolve(import.meta.dirname, "../../gbench/src/lib/git");
 
-test("a gone address lands on the newest recorded run, an app run opens on Calls and says why it has no Store tab", async ({
+test("a gone address lands on the newest recorded run, an app run opens on Calls, its Store tab there; a reload keeps the run", async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 1536, height: 864 });
@@ -79,6 +80,31 @@ records.close();`,
 		await expect(page.getByTestId("tool-tab-calls")).toHaveAttribute(
 			"aria-selected",
 			"true",
+		);
+
+		// L-5: the run the page chose is in the address as the bar says it; a reload keeps an older run and its tool
+		const hash = () =>
+			page.evaluate(() => decodeURIComponent(location.hash.slice(1)));
+		await expect.poll(hash).toBe("profile_reading/seeded-3?tool=calls");
+		await page.goto(`${url}#profile_reading/seeded-2?tool=cost`);
+		await page.reload();
+		await expect(page.getByTestId("run-picker-button")).toContainText(
+			"seeded-2",
+		);
+		await expect(page.getByTestId("tool-tab-cost")).toHaveAttribute(
+			"aria-selected",
+			"true",
+		);
+		await expect.poll(hash).toBe("profile_reading/seeded-2?tool=cost");
+
+		// L-5: an address naming a run since gone lands as a gone address does (L-a)
+		await page.goto(`${url}#profile_reading/seeded-old?tool=calls`);
+		await page.reload();
+		await expect(page.getByTestId("run-picker-button")).toContainText(
+			"seeded-3",
+		);
+		await expect(page.getByTestId("address-problem")).toContainText(
+			"no run seeded-old in profile_reading; the newest run shown",
 		);
 	} finally {
 		bun(entry, "--stop");
