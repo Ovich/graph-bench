@@ -79,7 +79,10 @@ function poolWith(
 	made.records.recordings.start();
 	readIn(made, invocations);
 	for (const [entry, held] of Object.entries(tags))
-		made.records.entries.setTags(entry, held, "h", { program: "p", rule: 2 });
+		made.records.entries.setTags(entry, { tags: held }, "h", {
+			program: "p",
+			rule: 2,
+		});
 	return made;
 }
 

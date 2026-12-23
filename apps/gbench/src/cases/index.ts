@@ -12,6 +12,7 @@ export {
 	NESTED_TASKS_NOT_KEPT,
 	parentTaskOf,
 } from "./case-extraction";
+export { experimentLabellingOf } from "./case-labels";
 export {
 	type CaseSource,
 	caseSourcesOf,

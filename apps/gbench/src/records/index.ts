@@ -29,6 +29,10 @@ import {
 	capturedCallReadsOf,
 	capturedCallWritesOf,
 } from "./captured-calls-records";
+import {
+	caseDescriptionReadsOf,
+	caseDescriptionWritesOf,
+} from "./case-descriptions-records";
 import { caseReadsOf, caseWritesOf } from "./cases-records";
 import { changeMarkOf } from "./change-mark";
 import {
@@ -59,6 +63,7 @@ import {
 	entryWritesOf,
 	poolOf,
 } from "./entries-records";
+import { entryTagsOf } from "./entry-tags-records";
 import {
 	deleteExperiment,
 	experimentReadsOf,
@@ -153,6 +158,7 @@ export {
 	entryRunOf,
 	functionPathsOf,
 } from "./entries-records";
+export type { TagsGiven } from "./entry-tags-records";
 export type {
 	ExperimentRecord,
 	ExperimentSetup,
@@ -353,6 +359,7 @@ const STORE_TABLES = [
 	"snapshots",
 	"items",
 	"outside_reads",
+	"case_descriptions",
 ];
 
 /** The tables an upgrade from `schema` drops or clears: copied first, whatever opens the records. */
@@ -1075,6 +1082,7 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 		...labReadsOf(database),
 		...versionReadsOf(database),
 		...caseReadsOf(database),
+		...caseDescriptionReadsOf(database),
 		...sampleReadsOf(database),
 		...experimentReadsOf(database),
 		...setupReadsOf(database),
@@ -1300,10 +1308,15 @@ function open(folder: string, options: RecordsOptions) {
 		},
 		calls: callWritesOf(database),
 		state: stateWritesOf(database, now),
-		entries: { ...reads.entries, ...entryWritesOf(database).entries },
+		entries: {
+			...reads.entries,
+			...entryWritesOf(database).entries,
+			...entryTagsOf(database),
+		},
 		...labWritesOf(database, now),
 		...versionWritesOf(database, now),
 		...caseWritesOf(database, now),
+		...caseDescriptionWritesOf(database, now),
 		...sampleWritesOf(database, now),
 		...experimentWritesOf(database, now),
 		...setupWritesOf(database),

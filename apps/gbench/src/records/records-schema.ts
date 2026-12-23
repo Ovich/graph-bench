@@ -129,6 +129,9 @@ CREATE TABLE IF NOT EXISTS judgements (
 CREATE TABLE IF NOT EXISTS calibration_draws (
 	n INTEGER PRIMARY KEY AUTOINCREMENT, experiment INTEGER NOT NULL, body TEXT NOT NULL, at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS case_descriptions (
+	key TEXT PRIMARY KEY, kind TEXT NOT NULL, text TEXT NOT NULL, source TEXT NOT NULL, at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS decisions (
 	n INTEGER PRIMARY KEY AUTOINCREMENT, experiment INTEGER NOT NULL, version TEXT NOT NULL, kind TEXT NOT NULL,
 	reason TEXT NOT NULL, comparison INTEGER, at TEXT NOT NULL
@@ -164,6 +167,7 @@ const ADDED_COLUMNS: readonly {
 	{ table: "entries", column: "secret_shaped", type: "TEXT" }, // T113: the configurable's paths left out as secrets
 	{ table: "snapshots", column: "partial", type: "INTEGER" }, // T94 #1: a snapshot of only what a call read
 	{ table: "entries", column: "output_cut", type: "INTEGER" }, // T134: an output past the hook's cap, its size
+	{ table: "entries", column: "description", type: "TEXT" }, // sequential-testing §2.9: the tags program's description
 	{ table: "samples", column: "store", type: "TEXT" }, // store-capture §5: a whole graph's sample keeps its run's store
 	{ table: "runs", column: "recording", type: "INTEGER" }, // a v6 database (recording#D2, #D6)
 	{ table: "runs", column: "started_at_node", type: "TEXT" }, // run-node#1247
