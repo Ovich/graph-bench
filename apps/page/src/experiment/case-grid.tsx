@@ -8,7 +8,7 @@ import type {
 	PairRow,
 } from "@graph-bench/contracts";
 import { memo } from "react";
-import { UnderscoreBreaks } from "../lib/underscore-breaks";
+import { UnderscoreBreaks } from "../lib/word-breaks";
 import { deltaOf, deltaWords } from "./case-filters";
 import { identifierOf } from "./criterion-name";
 import { pairAnswerOf } from "./pair-answer";
