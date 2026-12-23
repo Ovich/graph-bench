@@ -270,8 +270,9 @@ for (const viewport of SIZES) {
 				page.locator('[data-component="StageTrack"]:visible'),
 			).toHaveText(
 				// the experiment's brief line over its versions leaves the time left to the version's own line (T150)
+				// a round in waves: the quick look first, each worked conversation's first case once (SQ11)
 				Array(width > 900 ? 2 : 0).fill(
-					/^replaying v1 · 0 of 18 replays(, estimating…)?$/,
+					/^replaying v1 · quick look · 0 of 6 replays(, estimating…)?$/,
 				),
 			);
 			const order = panel.getByLabel("order the cases by");
@@ -313,13 +314,16 @@ for (const viewport of SIZES) {
 			expectStill(watched);
 			if (isBeside) expectStill(await watchedIn(beside));
 			expect(watched.halves).toEqual([]);
-			// each state in its turn, never one twice
+			// each state in its turn, a wave replayed then judged, the next after it; judged once all are
 			const states = watched.said;
-			expect(states.filter((each, at) => each !== states[at - 1])).toEqual([
-				"replaying",
-				"judging",
+			expect(states[0]).toBe("replaying");
+			expect(states.at(-1)).toBe("judged");
+			expect([...new Set(states)].toSorted()).toEqual([
 				"judged",
+				"judging",
+				"replaying",
 			]);
+			expect(states.filter((each) => each === "judged")).toEqual(["judged"]);
 			// hollow until replayed, one box with the judges, then its answer
 			// a check's answer can come before the judges' (each cell to come, then): never back, never twice
 			expect(
