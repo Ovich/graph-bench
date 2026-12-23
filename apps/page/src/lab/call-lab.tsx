@@ -15,8 +15,8 @@ import {
 import { denseDollarsOf } from "../lib/amount-words";
 import { callLabelOf } from "../lib/call-name";
 import { isNotThere, ReadProblem } from "../lib/read-problem";
-import { UnderscoreBreaks } from "../lib/underscore-breaks";
 import { useReadJson, useRetriedRead } from "../lib/use-read-json";
+import { UnderscoreBreaks } from "../lib/word-breaks";
 import { RequestContext } from "./lab-context";
 import "./call-lab.css";
 import { Loading } from "../lib/loading";

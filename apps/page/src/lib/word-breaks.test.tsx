@@ -1,7 +1,7 @@
 // An identifier goes over lines after an underscore only, never at a hyphen inside it (T127 round 2, V2-12; D1-7).
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { UnderscoreBreaks } from "./underscore-breaks";
+import { UnderscoreBreaks } from "./word-breaks";
 
 test("a name breaks after its underscores only, as it always did", () => {
 	expect(
@@ -17,7 +17,7 @@ test("D1-7: a part with a hyphen is held whole, never `v5-` over `hand`", () => 
 
 test("the held part keeps to one line", async () => {
 	const sheet = await Bun.file(
-		new URL("./underscore-breaks.css", import.meta.url),
+		new URL("./word-breaks.css", import.meta.url),
 	).text();
 	expect(sheet).toMatch(/\.whole-word \{[^}]*white-space: nowrap/);
 });
