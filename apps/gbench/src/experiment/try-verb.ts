@@ -1,3 +1,8 @@
+// `gbench try <folder> | <version> [--only <case>] [--until replays] [--replays <n>]`: a folder's last commit as the next
+// version, or a version there is, replayed on the experiment's cases and judged against the original and the version it
+// was built on; its verdict, or its replays alone with `--until replays`. Too few conversations to read a better are said
+// before anything is paid for, never refused. The line holds its long work its --wait minutes and says the judging
+// agent's line once at its start (T116b, T116c).
 import { resolve } from "node:path";
 import {
 	EXIT,
