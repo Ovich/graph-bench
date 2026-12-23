@@ -69,11 +69,12 @@ function createAppRun(
 	const names = records.runs
 		.list({ graphId: run.graphId, limit: RUNS_SCAN_MAX })
 		.map((each) => each.name);
+	// T71: a seeded run's --label is its name, as a run's (the verb refused one already taken)
+	const name =
+		run.named && !names.includes(run.named) ? run.named : nextRunName(names);
 	records.runs.create({
 		graphId: run.graphId,
-		// T71: a seeded run's --label is its name, as a run's (the verb refused one already taken)
-		name:
-			run.named && !names.includes(run.named) ? run.named : nextRunName(names),
+		name,
 		threadId: run.threadId ?? "",
 		runId: run.runId,
 		startedBy: run.seeded ? SEEDED_STARTED_BY : APP_STARTED_BY,
@@ -86,6 +87,29 @@ function createAppRun(
 		startedAt: run.startedAt,
 		...(run.endedAt ? { endedAt: run.endedAt } : {}),
 		...(run.label ? { label: run.label } : {}),
+	});
+	if (run.status === "running")
+		noteAppRun(
+			records,
+			{ graphId: run.graphId, name },
+			run.threadId,
+			"started",
+		);
+}
+
+/** doc 1374: an app run's start and end in Activity, its row naming the run, so the page links it. */
+function noteAppRun(
+	records: Records,
+	run: { graphId: string; name: string },
+	threadId: string | undefined,
+	what: string,
+): void {
+	records.activity.add({
+		kind: "event",
+		act: false,
+		graphId: run.graphId,
+		run: run.name,
+		text: `run ${run.graphId}/${run.name} ${what}${threadId ? ` · thread ${threadId.slice(0, 8)}` : ""}`,
 	});
 }
 
@@ -213,15 +237,15 @@ export function closeEntryRuns(
 		for (const entry of records.entries.ofRoot(closing.root)) {
 			const run = records.runs.ofRunId(entry.runId);
 			if (!run || run.status !== "running" || !isHookRun(run)) continue;
-			records.runs.update(
-				run,
+			const end =
 				entry.entry === closing.root
 					? rootRunEnd(closing, rootEnd)
 					: {
-							status: "success",
+							status: "success" as const,
 							endedAt: lastCallEndOf(records, run.runId) ?? rootEnd,
-						},
-			);
+						};
+			records.runs.update(run, end);
+			noteAppRun(records, run, run.threadId, `ended (${end.status})`);
 		}
 	}
 }
