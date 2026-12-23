@@ -1,6 +1,7 @@
 // Projects with their experiments: a heading each, a line an experiment with its best version and what got
 // better or worse on it; when something last came in.
 import { expect, test } from "bun:test";
+import type { ExperimentLine } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { experiment } from "./experiment.fixture";
 import { Experiments } from "./experiments-screen";
@@ -195,4 +196,41 @@ test("W-12: two experiments asking the same are told apart by their number, as t
 	);
 	expect(textOf(html)).toContain("exp:2 Is the reply warmer?");
 	expect(textOf(html)).toContain("exp:3 Is the reply warmer?");
+});
+
+test("SQ10: a running line's stage without its time left, two lines beside its track whatever the wave says; the whole in its tip", () => {
+	const { best: _, ...underway } = experiment;
+	const words =
+		"judging v1 · quick look · 11 of 36 judgments, about 31 min left";
+	const stage = {
+		kind: "judging",
+		at: 3,
+		done: 11,
+		of: 36,
+		unit: "judgments",
+		words,
+		times: [{ kind: "judging", left: { words: "about 31 min left" } }],
+	} as unknown as NonNullable<ExperimentLine["stage"]>;
+	const html = renderToStaticMarkup(
+		<ProjectList
+			projects={[
+				{
+					key: "",
+					experiments: [
+						{
+							...underway,
+							stage,
+							doing: { doing: "judging", done: 11, of: 36, on: "v1" },
+						},
+					],
+				},
+			]}
+			rowOf={() => ({})}
+		/>,
+	);
+	expect(textOf(html)).toContain(
+		"judging v1 · quick look · 11 of 36 judgments",
+	);
+	expect(textOf(html)).not.toContain("min left judging");
+	expect(html).toContain(`title="${words}"`);
 });

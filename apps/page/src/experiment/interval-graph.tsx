@@ -165,6 +165,8 @@ export function CriterionInterval(props: {
 	/** Pressed, the cases behind it, as before its tip came. */
 	onCases: () => void;
 	roundStop?: RoundStop | undefined;
+	/** A narrow cell: too few said short, over two lines at most, so the row never grows mid-round (its tip says all). */
+	isNarrow?: boolean;
 }) {
 	const { verdict, isMain } = props;
 	const isTooFew = isTooFewOf(verdict);
@@ -186,8 +188,9 @@ export function CriterionInterval(props: {
 		>
 			{isTooFew && isMain ? (
 				<span className="interval-few">
-					too few {unitWordsOf({ ...verdict, n: 2 })} · {verdict.n} of{" "}
-					{props.conversations} judged
+					{props.isNarrow
+						? `too few · ${verdict.n} of ${props.conversations}`
+						: `too few ${unitWordsOf({ ...verdict, n: 2 })} · ${verdict.n} of ${props.conversations} judged`}
 				</span>
 			) : (
 				<IntervalWithWords

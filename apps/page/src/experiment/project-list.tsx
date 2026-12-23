@@ -42,7 +42,8 @@ export const listedStageOf = ({
 function Results(line: ExperimentLine) {
 	const { best, phase, confirmationsLeft } = line;
 	const stage = listedStageOf(line);
-	if (stage) return <StageTrack stage={stage} />;
+	// without its time left, said in its tip: two lines beside the track whatever the wave says, the row never grows
+	if (stage) return <StageTrack stage={stage} isBrief />;
 	if (!best)
 		return (
 			<span className="pl-none">

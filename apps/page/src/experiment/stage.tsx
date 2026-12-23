@@ -104,7 +104,7 @@ export function StageTrack({
 		<span
 			className={`stage${toneOf(stage)}`}
 			data-component="StageTrack"
-			title={stage.halt?.cause}
+			title={stage.halt?.cause ?? (left ? stage.words : undefined)}
 		>
 			<Track stage={stage} />
 			<span className="stage-words" data-room={roomOf(stage)}>

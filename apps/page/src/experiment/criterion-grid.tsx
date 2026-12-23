@@ -316,6 +316,7 @@ export function criterionColumnsOf(
 							<CriterionInterval
 								verdict={verdict}
 								isMain={isMain}
+								isNarrow={isNarrow && form !== "phone"}
 								conversations={detail.conversations}
 								roundStop={roundStop}
 								tip={criterionTipOf(verdict, cases, a, b, roundStop)}

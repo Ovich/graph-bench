@@ -324,3 +324,18 @@ test("§2.6: a round's wave read so far never says better or worse: under `least
 	expect(textOf(stopped)).toContain("~ can't tell");
 	expect(textOf(stopped)).not.toContain("not a verdict");
 });
+
+test("a narrow cell says too few short, `too few · 3 of 7`, over two lines at most: the row never grows mid-round", () => {
+	const few = main({ standing: "too few cases", n: 3 });
+	const html = renderToStaticMarkup(
+		<CriterionInterval
+			verdict={few}
+			isMain
+			isNarrow
+			conversations={7}
+			tip={criterionTipOf(few, [], "original", "v2")}
+			onCases={() => {}}
+		/>,
+	);
+	expect(textOf(html)).toBe("too few · 3 of 7");
+});
