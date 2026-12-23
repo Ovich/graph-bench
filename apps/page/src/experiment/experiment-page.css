@@ -268,14 +268,15 @@ small.xp-room > .xp-score-interval {
 .xp-to-come {
 	visibility: hidden;
 }
-/* the links line's right end: the verdict chip, then the round's time (sequential-testing #D22) */
+/* the links line's right end: the verdict chip, then the round's time (sequential-testing #D22); as wide for every chip
+ * and time it commonly says, so the links before it wrap alike from one version to the next (‹ › keeps the table) */
 .xp-links-end {
 	display: flex;
 	flex: none;
 	gap: 10px;
 	align-items: center;
 	justify-content: flex-end;
-	min-width: 204px;
+	min-width: 300px;
 	white-space: nowrap;
 }
 /* what a version changed, and what became of it at the end of the same line */
@@ -865,6 +866,14 @@ small.xp-room > .xp-score-interval {
 }
 
 @media (max-width: 640px) {
+	/* the phone: the chip and the round's time under the links, whole */
+	.xp-sides {
+		flex-wrap: wrap;
+	}
+	.xp-links-end {
+		min-width: 0;
+		margin-left: auto;
+	}
 	.xp-panel {
 		--below: 28px;
 		--pane-x: 14px;
