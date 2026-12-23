@@ -528,6 +528,9 @@ test("the no-graph-yet state shows the start command the bench read", async ({
 			json: {
 				...real,
 				servers: [],
+				// nothing recorded either: a run recorded is landed on (L-a), never the empty state
+				notAttached: [],
+				runs: [],
 				langgraphConfig: {
 					configFile: "langgraph.json",
 					language: "js",
