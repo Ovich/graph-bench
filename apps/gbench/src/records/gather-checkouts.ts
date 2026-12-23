@@ -405,18 +405,33 @@ export function dropEmptyHomes(
 		rmSync(instanceFile, { force: true });
 		return [
 			folder
-				? `${projectDisplayName(folder, record?.repository)} (${folder})`
-				: name,
+				? {
+						name: `${projectDisplayName(folder, record?.repository)} (${folder})`,
+						isNamed: true,
+					}
+				: { name, isNamed: false },
 		];
 	});
 	if (removed.length) {
 		mkdirSync(homeOf(benchHome, key), { recursive: true });
-		sayOnce(
-			homeOf(benchHome, key),
-			`removed ${removed.length} empty project home${removed.length === 1 ? "" : "s"} at the bench's start (no run, experiment, lab, spend or capture): ${removed.join(", ")}`,
-		);
+		sayOnce(homeOf(benchHome, key), emptyHomesRemovedWords(removed));
 	}
-	return removed;
+	return removed.map(({ name }) => name);
+}
+
+/** D4-10: the homes removed by their projects' names, those no record names counted, never by their internal hash. */
+function emptyHomesRemovedWords(
+	removed: readonly { name: string; isNamed: boolean }[],
+): string {
+	const named = removed
+		.filter(({ isNamed }) => isNamed)
+		.map(({ name }) => name);
+	const unnamed = removed.length - named.length;
+	const which = [
+		...(named.length ? [named.join(", ")] : []),
+		...(unnamed ? [`${unnamed} whose folder no record names`] : []),
+	].join(" and ");
+	return `removed ${removed.length} empty project home${removed.length === 1 ? "" : "s"} at the bench's start (no run, experiment, lab, spend or capture): ${which}`;
 }
 
 /**

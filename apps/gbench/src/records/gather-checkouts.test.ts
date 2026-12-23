@@ -350,7 +350,12 @@ test("T66: an empty home with no instance record is named by the folder its reco
 		Records.dropEmptyHomes(main, { home }, Versions.dropVersionsFolder).sort(),
 	).toEqual([`named (${named})`, folderHash(unnamed)].sort());
 	expect(existsSync(homeOf(named))).toBe(false);
-	expect(Records.takeSaidOnce(homeOf(main))).toContain(`named (${named})`);
+	// D4-10: the banner names those it can, and counts the others, never an internal hash
+	const said = Records.takeSaidOnce(homeOf(main));
+	expect(said).toBe(
+		`removed 2 empty project homes at the bench's start (no run, experiment, lab, spend or capture): named (${named}) and 1 whose folder no record names`,
+	);
+	expect(said).not.toContain(folderHash(unnamed));
 });
 
 test("T68, the round-from-zero fork: a gbench.json added beside the server keeps the repository's project, and the home an earlier build forked for it folds back, spend carried, one instance", () => {
