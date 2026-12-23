@@ -9,7 +9,6 @@ import {
 	readFileSync,
 	renameSync,
 	rmSync,
-	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
 import type { SaidOnceNotice } from "@graph-bench/contracts";
@@ -56,22 +55,37 @@ function noticesIn(text: string): SaidOnceNotice[] {
 }
 
 /** The banner's notices of the last day, read and never taken; older ones dropped from the file as they go. */
-export function recentSaidOnce(recordsFolder: string): SaidOnceNotice[] {
+export function recentSaidOnce(
+	recordsFolder: string,
+	/** The test's: what another process appends while the older lines are dropped. */
+	whilePruning?: () => void,
+): SaidOnceNotice[] {
 	const path = join(recordsFolder, BANNER_FILE);
 	if (!existsSync(path)) return [];
-	const all = noticesIn(readFileSync(path, "utf8"));
 	const since = Date.now() - BANNER_KEPT_MS;
-	const recent = all.filter((notice) => Date.parse(notice.at) > since);
-	if (recent.length < all.length)
-		writeFileSync(
+	const isRecent = (notice: SaidOnceNotice) => Date.parse(notice.at) > since;
+	const all = noticesIn(readFileSync(path, "utf8"));
+	if (all.every(isRecent)) return all;
+	// taken whole before it is rewritten, so a line appended meanwhile lands in a new file and is kept beside the recent
+	const taken = claimFile(path);
+	if (taken !== undefined) {
+		const recent = noticesIn(readFileSync(taken, "utf8")).filter(isRecent);
+		whilePruning?.();
+		appendFileSync(
 			path,
 			recent.map((notice) => `${JSON.stringify(notice)}\n`).join(""),
 		);
-	return recent;
+		rmSync(taken, { force: true });
+	}
+	return existsSync(path)
+		? noticesIn(readFileSync(path, "utf8"))
+				.filter(isRecent)
+				.sort((left, right) => Date.parse(left.at) - Date.parse(right.at))
+		: [];
 }
 
-/** The whole of a file of the folder, taken by one reader only: renamed first, so of two readers at once one wins it. */
-function takeFile(path: string): string | undefined {
+/** A file of the folder renamed aside for one reader only, so of two readers at once one wins it; its new path. */
+function claimFile(path: string): string | undefined {
 	if (!existsSync(path)) return undefined;
 	const taken = `${path}.${process.pid}-${crypto.randomUUID()}`;
 	try {
@@ -79,18 +93,36 @@ function takeFile(path: string): string | undefined {
 	} catch {
 		return undefined;
 	}
-	const text = readFileSync(taken, "utf8");
-	rmSync(taken, { force: true });
-	return text;
+	return taken;
 }
 
 /** The lines not said yet in the project's `recordsFolder`, taken by one CLI reader only: none after its first. */
 export function takeSaidOnce(recordsFolder: string): string | undefined {
-	return takeFile(join(recordsFolder, SAID_ONCE_FILE))?.trimEnd() || undefined;
+	const taken = claimFile(join(recordsFolder, SAID_ONCE_FILE));
+	if (taken === undefined) return undefined;
+	const text = readFileSync(taken, "utf8");
+	rmSync(taken, { force: true });
+	return text.trimEnd() || undefined;
 }
 
-/** The lines no Activity row holds yet, taken by the one instance that writes them. */
-export function takeSaidForActivity(recordsFolder: string): SaidOnceNotice[] {
-	const text = takeFile(join(recordsFolder, ACTIVITY_INBOX_FILE));
-	return text ? noticesIn(text) : [];
+/**
+ * The lines no Activity row holds yet, taken by the one instance that writes them: the file is dropped only once
+ * `writeRows` returned; when it throws, its lines go back for the next take.
+ */
+export function takeSaidForActivity(
+	recordsFolder: string,
+	writeRows: (notices: SaidOnceNotice[]) => void,
+): void {
+	const path = join(recordsFolder, ACTIVITY_INBOX_FILE);
+	const taken = claimFile(path);
+	if (taken === undefined) return;
+	const text = readFileSync(taken, "utf8");
+	try {
+		writeRows(noticesIn(text));
+	} catch (error) {
+		appendFileSync(path, text);
+		throw error;
+	} finally {
+		rmSync(taken, { force: true });
+	}
 }
