@@ -19,6 +19,7 @@ import type {
 	StoreLine,
 } from "@graph-bench/contracts";
 import { codeWords } from "../lib/code-words";
+import { type CaseHashes, caseHashesOf } from "./case-hashes";
 import { runIdsOf, seedTemplated } from "./seed-templated";
 
 /** One served-graph invocation as kept: `runId` is the run row it lives on, its own (`entry`) or the server run it joins. */
@@ -216,7 +217,11 @@ export function entryReadsOf(database: Database) {
 	 * touched, the items of its partial snapshots unioned (T94 #1); a nested entry also the writes its call tree made
 	 * before it started, by `seq`. Only a namespace taken whole is listed as covered.
 	 */
-	const seedOf = (entry: EntryRecord): EntrySeed => {
+	const seedOf = (
+		entry: EntryRecord,
+		/** Told of an item a snapshot names that is not held: written after it, or never. */
+		onMissing: () => void = () => undefined,
+	): EntrySeed => {
 		const taken = database
 			.query<
 				{
@@ -267,7 +272,10 @@ export function entryReadsOf(database: Database) {
 		for (const { items } of namespaces.values())
 			for (const hash of items) {
 				const row = item.get(hash);
-				if (!row) continue;
+				if (!row) {
+					onMissing();
+					continue;
+				}
 				const held = {
 					namespace: JSON.parse(row.namespace) as string[],
 					key: row.key,
@@ -324,14 +332,25 @@ export function entryReadsOf(database: Database) {
 	};
 	/** Two entries with the same input on the same seed are one case, whatever thread they ran on: the seed hashed with
 	 * the run's own thread and run id named by their placeholders (T89). */
-	const hashesOf = (entry: EntryRecord) => ({
-		inputHash: sha256(JSON.stringify(entry.input ?? null)),
-		snapshotHash: seedHashOf(seedTemplated(seedOf(entry), runIdsOf(entry))),
-	});
+	const keptHashesOf = caseHashesOf(database);
+	const hashesOf = (entry: EntryRecord): CaseHashes =>
+		keptHashesOf(entry, () => {
+			let isSettled = true;
+			const seed = seedOf(entry, () => {
+				isSettled = false;
+			});
+			return {
+				hashes: {
+					inputHash: sha256(JSON.stringify(entry.input ?? null)),
+					snapshotHash: seedHashOf(seedTemplated(seed, runIdsOf(entry))),
+				},
+				isSettled,
+			};
+		});
 	return {
 		entries: {
 			get,
-			seedOf,
+			seedOf: (entry: EntryRecord): EntrySeed => seedOf(entry),
 			hashesOf,
 			/** The runs of the entries nested in a root run's call tree (T105: a failed seeded root fails them too). */
 			nestedRunsOf: (runId: string): string[] =>

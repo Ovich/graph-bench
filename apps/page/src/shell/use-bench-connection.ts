@@ -42,6 +42,8 @@ export function useBenchConnection(
 		pollOnce();
 		// every 2 s, a refusing bench asked only once its wait is over; a slow one in flight looked at still
 		const timer = setInterval(() => {
+			// a tab nobody sees asks nothing; shown again, it asks at once
+			if (document.hidden) return;
 			if (
 				inFlightSince !== undefined ||
 				// half a tick's slack: a timer a millisecond early never skips a tick
@@ -49,8 +51,13 @@ export function useBenchConnection(
 			)
 				pollOnce();
 		}, POLL_INTERVAL_MS);
+		const shownAgain = () => {
+			if (!document.hidden) pollOnce();
+		};
+		document.addEventListener("visibilitychange", shownAgain);
 		return () => {
 			stopped = true;
+			document.removeEventListener("visibilitychange", shownAgain);
 			clearInterval(timer);
 		};
 	}, []);

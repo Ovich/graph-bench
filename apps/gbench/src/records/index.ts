@@ -1,5 +1,6 @@
 // The project's records (see-graph#D10): one SQLite database per folder, the instance its only writer.
 // Hides SQLite, the schema and its version, the records' id and path, and the project's display name.
+
 import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -29,6 +30,7 @@ import {
 	capturedCallReadsOf,
 	capturedCallWritesOf,
 } from "./captured-calls-records";
+import { ROOT_MARKS } from "./case-hashes";
 import { caseReadsOf, caseWritesOf } from "./cases-records";
 import { changeMarkOf } from "./change-mark";
 import {
@@ -1297,6 +1299,7 @@ function open(folder: string, options: RecordsOptions) {
 	makeCheckoutTables(database, folder);
 	// after the columns: an index names some of them
 	database.run(RECORDS_INDEXES);
+	database.run(ROOT_MARKS);
 	const now = () => options.clock().toISOString();
 	// One format only (recording-storage#1241): the clear and the version's stamp commit together, the stamp last, so a
 	// crash before it leaves an older version whose clear runs again at the next open; the tables and columns above are
