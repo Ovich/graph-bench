@@ -1,95 +1,13 @@
 // SQ8 (sequential-testing §4.0, §4.1 Change 1): the verdict chip of each variant, its tip's words and line, a halt's words
 // added; the NoiseTip it opens on hover, focus and tap.
 import { expect, test } from "bun:test";
-import type { RoundView, WaveView } from "@graph-bench/contracts";
+import type { RoundView } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NoiseTip, noiseTipAfter } from "../lib/noise-tip";
+import { ROUND_VARIANTS } from "./experiment.fixture";
 import { VerdictChip, verdictChipTipOf } from "./verdict-chip";
 
-const wave = (
-	at: number,
-	state: WaveView["state"],
-	more: Partial<WaveView> = {},
-): WaveView => ({
-	wave: at,
-	conversations: [],
-	cases: [],
-	replays: { done: 0, of: 0 },
-	judgments: { done: 0, of: 0 },
-	state,
-	...more,
-});
-
-const roundOf = (more: Partial<RoundView>): RoundView => ({
-	waves: [
-		wave(0, "judged"),
-		wave(1, "judged"),
-		wave(2, "judged"),
-		wave(3, "judged"),
-	],
-	replays: { done: 63, of: 63 },
-	judgments: { done: 504, of: 504 },
-	startedAt: "2026-12-23T13:41:00.000Z",
-	outcome: { kind: "verdict", word: "can't tell", final: true },
-	...more,
-});
-
-/** §4.0's variants as the overview tells them. */
-const VARIANTS = {
-	A: roundOf({
-		waves: [
-			wave(0, "judged"),
-			wave(1, "judged", { decidedStop: true }),
-			wave(2, "not replayed"),
-			wave(3, "not replayed"),
-		],
-		stopped: {
-			afterWave: 1,
-			why: "futility",
-			notReplayed: {
-				conversations: 4,
-				cases: 12,
-				replays: 32,
-				judgments: 256,
-			},
-		},
-		outcome: { kind: "steer", word: "better out of reach", final: true },
-		next: { kind: "show", line: "gbench show v2 --not-won" },
-	}),
-	B: roundOf({
-		waves: [
-			wave(0, "judged"),
-			wave(1, "judged"),
-			wave(2, "judging"),
-			wave(3, "waiting"),
-		],
-		outcome: { kind: "steer", word: "judging", final: false },
-	}),
-	C: roundOf({
-		outcome: { kind: "verdict", word: "better", final: true },
-		next: { kind: "finish", line: "gbench finish v2" },
-	}),
-	D: roundOf({
-		full: true,
-		outOfReachAfter: 1,
-		outcome: { kind: "verdict", word: "worse", final: true },
-	}),
-	E: roundOf({
-		quick: true,
-		waves: [
-			wave(0, "judged"),
-			wave(1, "not replayed"),
-			wave(2, "not replayed"),
-			wave(3, "not replayed"),
-		],
-		outcome: {
-			kind: "steer",
-			word: "quick look · not a verdict",
-			final: false,
-		},
-		next: { kind: "try", line: "gbench try v2" },
-	}),
-};
+const VARIANTS = ROUND_VARIANTS;
 
 const textOf = (html: string) =>
 	html
@@ -122,26 +40,25 @@ test("SQ8: the chip of each §4.0 variant, its mark, word and tone: never worse'
 });
 
 test("SQ8: a guard's stop reads ~ stopped: <guard> breached, in the plain tone", () => {
-	const html = chipOf(
-		roundOf({
-			stopped: {
-				afterWave: 1,
-				why: "guard",
-				guard: "no-first-person",
-				notReplayed: {
-					conversations: 4,
-					cases: 12,
-					replays: 32,
-					judgments: 256,
-				},
+	const html = chipOf({
+		...VARIANTS.A,
+		stopped: {
+			afterWave: 1,
+			why: "guard",
+			guard: "no-first-person",
+			notReplayed: {
+				conversations: 4,
+				cases: 12,
+				replays: 32,
+				judgments: 256,
 			},
-			outcome: {
-				kind: "steer",
-				word: "stopped: no-first-person breached",
-				final: true,
-			},
-		}),
-	);
+		},
+		outcome: {
+			kind: "steer",
+			word: "stopped: no-first-person breached",
+			final: true,
+		},
+	});
 	expect(textOf(html)).toBe("~ stopped: no-first-person breached");
 	expect(html).toContain("tone-plain");
 });

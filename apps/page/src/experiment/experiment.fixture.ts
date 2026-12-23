@@ -7,7 +7,9 @@ import type {
 	OverviewExperiment,
 	OverviewVersion,
 	PoolGraph,
+	RoundView,
 	RubricCriterion,
+	WaveView,
 } from "@graph-bench/contracts";
 
 const AT = "2026-12-18T11:00:00.000Z";
@@ -306,3 +308,129 @@ export const setupAt = (
 	...(done >= 4 && { budget: { needed: 0.4, given: 5 } }),
 	...more,
 });
+
+/** A wave of §4.0's round (sequential-testing): 7 conversations in waves 0 (the quick look, 7 replays), 1 (24), 2 and 3
+ * (16 each), 8 judgments a pair. */
+const SIZES = [
+	{ replays: 7, judgments: 56, conversations: 7 },
+	{ replays: 24, judgments: 192, conversations: 3 },
+	{ replays: 16, judgments: 128, conversations: 2 },
+	{ replays: 16, judgments: 128, conversations: 2 },
+] as const;
+const clockAt = (hhmm: string) => `2026-12-23T${hhmm}:00.000Z`;
+
+const waveOf = (
+	wave: 0 | 1 | 2 | 3,
+	state: WaveView["state"],
+	more: Partial<WaveView> = {},
+): WaveView => {
+	const size = SIZES[wave];
+	const isReplayed = state === "judging" || state === "judged";
+	return {
+		wave,
+		conversations: Array.from({ length: size.conversations }, (_, at) => ({
+			key: `w${wave}-c${at + 1}`,
+		})),
+		cases: [],
+		replays: { done: isReplayed ? size.replays : 0, of: size.replays },
+		judgments: {
+			done: state === "judged" ? size.judgments : 0,
+			of: size.judgments,
+		},
+		state,
+		...more,
+	};
+};
+
+const roundOf = (more: Partial<RoundView>): RoundView => ({
+	waves: [
+		waveOf(0, "judged"),
+		waveOf(1, "judged"),
+		waveOf(2, "judged"),
+		waveOf(3, "judged"),
+	],
+	replays: { done: 63, of: 63 },
+	judgments: { done: 504, of: 504 },
+	startedAt: clockAt("13:41"),
+	outcome: { kind: "verdict", word: "can't tell", final: true },
+	...more,
+});
+
+/** §4.0's variants A–E as the overview tells their rounds: their counts, tallies, stop and outcome. */
+export const ROUND_VARIANTS = {
+	A: roundOf({
+		waves: [
+			waveOf(0, "judged", {
+				tally: { won: 1, of: 7, words: "not won: 6 of 7 judged" },
+			}),
+			waveOf(1, "judged", {
+				tally: { won: 1, of: 3, words: "not won: 2 of 3 judged" },
+				decidedStop: true,
+				replayed: { startedAt: clockAt("13:49"), endedAt: clockAt("13:56") },
+				judged: { startedAt: clockAt("13:56"), endedAt: clockAt("14:06") },
+				soFar: { dollars: 0.07, replays: 31, sinceRoundMs: 25 * 60_000 },
+			}),
+			waveOf(2, "not replayed", { minutes: 14 }),
+			waveOf(3, "not replayed", { minutes: 12 }),
+		],
+		replays: { done: 31, of: 63 },
+		judgments: { done: 248, of: 504 },
+		endedAt: clockAt("14:06"),
+		stopped: {
+			afterWave: 1,
+			why: "futility",
+			notReplayed: { conversations: 4, cases: 12, replays: 32, judgments: 256 },
+		},
+		outcome: { kind: "steer", word: "better out of reach", final: true },
+		next: { kind: "show", line: "gbench show v2 --not-won" },
+	}),
+	B: roundOf({
+		waves: [
+			waveOf(0, "judged"),
+			waveOf(1, "judged"),
+			waveOf(2, "judging", {
+				judgments: { done: 72, of: 128 },
+				judged: { startedAt: clockAt("14:10") },
+			}),
+			waveOf(3, "waiting"),
+		],
+		replays: { done: 47, of: 63 },
+		judgments: { done: 320, of: 504 },
+		outcome: { kind: "steer", word: "judging", final: false },
+	}),
+	C: roundOf({
+		endedAt: clockAt("14:32"),
+		outcome: { kind: "verdict", word: "better", final: true },
+		next: { kind: "finish", line: "gbench finish v2" },
+	}),
+	D: roundOf({
+		full: true,
+		outOfReachAfter: 1,
+		endedAt: clockAt("14:32"),
+		outcome: { kind: "verdict", word: "worse", final: true },
+	}),
+	E: roundOf({
+		quick: true,
+		waves: [
+			waveOf(0, "judged", {
+				tally: {
+					won: 5,
+					of: 7,
+					words: "won 5 of 7 so far · not a verdict yet",
+				},
+			}),
+			waveOf(1, "not replayed"),
+			waveOf(2, "not replayed"),
+			waveOf(3, "not replayed"),
+		],
+		replays: { done: 7, of: 63 },
+		judgments: { done: 56, of: 504 },
+		endedAt: clockAt("13:49"),
+		outcome: {
+			kind: "steer",
+			word: "quick look · not a verdict",
+			final: false,
+		},
+		next: { kind: "try", line: "gbench try v2" },
+	}),
+} satisfies Record<string, RoundView>;
