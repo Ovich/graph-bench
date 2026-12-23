@@ -87,7 +87,7 @@ function poolWith(
 
 const asked = { dataVersion: "4", versionName: "the original", isKept: false };
 
-test("15: tags filter, balance keeps the mix even across the values seen, at most caps it; what the mix lacks is said", () => {
+test("15: tags filter, balance takes the values seen in turn, every conversation before a second of any (PK-1), at most caps it; what the mix lacks is said", () => {
 	const { records } = poolWith(
 		["e1", "e2", "e3", "e4", "e5"].map((entry, at) => invoked(entry, `u${at}`)),
 		{
@@ -107,12 +107,13 @@ test("15: tags filter, balance keeps the mix even across the values seen, at mos
 	expect(found.cases.map(({ sourceRun }) => sourceRun)).toEqual([
 		"r1",
 		"r2",
+		"r3",
 		"r4",
 	]);
 	expect(found.lacking).toEqual(["1 of 2 with stage:full"]);
 	expect(found.of).toBe(4);
 	expect(found.balance?.values).toEqual([
-		{ value: "early", chosen: 2, wanted: 2, kept: 3 },
+		{ value: "early", chosen: 3, wanted: 2, kept: 3 },
 		{ value: "full", chosen: 1, wanted: 2, kept: 1 },
 	]);
 	expect(

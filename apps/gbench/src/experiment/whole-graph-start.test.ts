@@ -358,7 +358,7 @@ test("18: --dry-run names the exact cases it would pin and each reason: stale, o
 	);
 	const dry = await start("experiments/intake.yaml", { "dry-run": true });
 	expect(dry.text).toContain(
-		"intake · 2 cases chosen of 3 kept from 2 conversations, by the application thread · 1 case cannot be replayed\n  r1, r2\n",
+		"intake · 2 cases chosen of 3 kept from 2 of 2 conversations, by the application thread · 1 case cannot be replayed\n  r1, r2\n",
 	);
 	expect(dry.text).toContain(
 		'\n  r3: recorded under dataVersion "3", the original declares "4": stale; record it again\n',
@@ -596,7 +596,7 @@ test("V1-14, V2-6, V2-7: start pins the dry run's list and says the pool grew; e
 	context.say = (each) => said.push(each);
 	const started = await start("experiments/intake.yaml");
 	expect(said).toContain(
-		"intake · 3 cases chosen of 4 kept from 3 conversations, by the application thread",
+		"intake · 3 cases chosen of 4 kept from 3 of 4 conversations, by the application thread",
 	);
 	expect(said).toContain("  r1, r2, r3");
 	expect(said).toContain(
@@ -831,7 +831,14 @@ test("T131: with no balance tag, at most picks across conversations before a sec
 	expect(across).toContain("picked across conversations");
 	// T131 reopened: the key the cases were grouped by is named
 	expect(across).toContain(
-		"intake · 3 cases chosen of 6 kept from 3 conversations, by the application thread",
+		"intake · 3 cases chosen of 6 kept from 3 of 3 conversations, by the application thread",
+	);
+	// PK-1: a cap below the conversations says how many it leaves out, and the at most that takes one of each
+	expect(await dryWith("cases: { from: intake, at most: 2 }")).toContain(
+		"intake · 2 cases chosen of 6 kept from 2 of 3 conversations, by the application thread\n  r1, r4\n  the mix: picked across conversations\n  the original",
+	);
+	expect(await dryWith("cases: { from: intake, at most: 2 }")).toContain(
+		"  at most: 2 leaves 1 of 3 conversations out; at most: 3 takes one of each\n",
 	);
 	// a balance key no case carries: picked across conversations, said, never refused
 	const unusable = await dryWith(

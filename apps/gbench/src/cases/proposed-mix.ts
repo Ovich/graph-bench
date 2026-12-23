@@ -1,6 +1,6 @@
 // The mix `start <file> --dry-run` proposes from a graph's pool (store-capture §3a): the entries every asked tag matches,
-// even across the balance key's values seen, the oldest first, at most as many as asked; what the mix lacks is said
-// (`0 of 8 with stage:full`). Stale entries are never in it.
+// even across the balance key's values seen, one of each conversation before a second of any (PK-1), the oldest first, at most as
+// many as asked; what the mix lacks is said (`0 of 8 with stage:full`). Stale entries are never in it.
 import type { PoolEntry, PoolPick, ProposedMix } from "@graph-bench/contracts";
 import { plural } from "../lib/plural";
 
@@ -9,21 +9,43 @@ export const tagValueOf = (tags: readonly string[], key: string): string =>
 	tags.find((tag) => tag.startsWith(`${key}:`))?.slice(key.length + 1) ?? "";
 
 /**
- * T131: with no balance tag to go by, one case of each conversation in turn, oldest first, before a second of any: a cap
- * never takes one conversation's turns alone. `conversationOf` none, each case its own.
+ * PK-1: the verdict's unit is the conversation, so one case of each conversation, the groups (a balance value each)
+ * taken in turn, oldest first, before a second of any conversation; past the first round, a group stops at `perGroup`, so
+ * the mix stays even. Each group spread on its own took the same oldest conversations in every group and packed them.
  */
-function acrossConversations<Entry extends PoolEntry>(
-	fit: readonly Entry[],
+function spreadOverConversations<Entry extends PoolEntry>(
+	groups: readonly (readonly Entry[])[],
 	cap: number,
+	perGroup: number,
 	conversationOf: (entry: Entry) => string,
 ): Entry[] {
-	const byConversation = [...Map.groupBy(fit, conversationOf).values()];
+	const casesOfConversation = new Map<string, number>();
+	const left = groups.map((held) => [...held]);
+	const takenOfGroup = groups.map(() => 0);
 	const chosen: Entry[] = [];
-	for (let round = 0; chosen.length < Math.min(cap, fit.length); round++)
-		for (const held of byConversation) {
-			const entry = held[round];
-			if (entry && chosen.length < cap) chosen.push(entry);
+	const most = Math.max(0, ...groups.map((held) => held.length));
+	for (let round = 0; round < most && chosen.length < cap; ) {
+		let isTaken = false;
+		for (const [group, held] of left.entries()) {
+			if (chosen.length >= cap) break;
+			if (round > 0 && (takenOfGroup[group] ?? 0) >= perGroup) continue;
+			const at = held.findIndex(
+				(entry) =>
+					(casesOfConversation.get(conversationOf(entry)) ?? 0) <= round,
+			);
+			const [entry] = at < 0 ? [] : held.splice(at, 1);
+			if (!entry) continue;
+			const conversation = conversationOf(entry);
+			casesOfConversation.set(
+				conversation,
+				(casesOfConversation.get(conversation) ?? 0) + 1,
+			);
+			takenOfGroup[group] = (takenOfGroup[group] ?? 0) + 1;
+			chosen.push(entry);
+			isTaken = true;
 		}
+		if (!isTaken) round++;
+	}
 	return chosen;
 }
 
@@ -44,9 +66,10 @@ export function proposedMix<Entry extends PoolEntry>(
 			]
 		: [];
 	if (!balance || !values.length) {
-		const chosen = acrossConversations(
-			fit,
+		const chosen = spreadOverConversations(
+			[fit],
 			atMost ?? fit.length,
+			fit.length,
 			conversationOf,
 		);
 		return {
@@ -63,25 +86,20 @@ export function proposedMix<Entry extends PoolEntry>(
 			],
 		};
 	}
-	// within a value, one of each conversation in turn before a second of any (T131 reopened): never the first in order
 	const byValue = new Map(
-		values.map((value) => {
-			const held = fit.filter(
-				(entry) => tagValueOf(entry.tags, balance) === value,
-			);
-			return [value, acrossConversations(held, held.length, conversationOf)];
-		}),
+		values.map((value) => [
+			value,
+			fit.filter((entry) => tagValueOf(entry.tags, balance) === value),
+		]),
 	);
 	const most = Math.max(0, ...[...byValue.values()].map((each) => each.length));
 	const wanted = atMost ? Math.ceil(atMost / Math.max(1, values.length)) : most;
-	const cap = atMost ?? Number.POSITIVE_INFINITY;
-	const chosen: string[] = [];
-	// one of each value in turn, so a cap keeps the mix even
-	for (let round = 0; round < wanted && chosen.length < cap; round++)
-		for (const held of byValue.values()) {
-			const entry = held[round];
-			if (entry && chosen.length < cap) chosen.push(entry.case);
-		}
+	const chosen = spreadOverConversations(
+		[...byValue.values()],
+		atMost ?? fit.length,
+		wanted,
+		conversationOf,
+	).map((entry) => entry.case);
 	return {
 		chosen,
 		missing: [...byValue]
