@@ -406,9 +406,13 @@ function triedLines({
 	];
 }
 
-/** `27 pairs · 9 cases from 2 threads`; the pairs alone when every case is a thread of its own. */
-const pairsText = ({ pairs, cases, threads }: ComparisonState) =>
-	`${pairs} pairs${threads < cases ? ` · ${casesText(cases, threads)}` : ""}`;
+/** `27 pairs · 9 cases from 2 threads`; the pairs alone when every case is a thread of its own; `1 pair` at one (V9-3). */
+export const pairsText = ({
+	pairs,
+	cases,
+	threads,
+}: Pick<ComparisonState, "pairs" | "cases" | "threads">) =>
+	`${plural(pairs, "pair")}${threads < cases ? ` · ${casesText(cases, threads)}` : ""}`;
 
 /** The judge files whose answers are not all in. */
 export const filesWaiting = (state: ComparisonState) =>

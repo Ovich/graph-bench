@@ -65,9 +65,19 @@ const RUNTIME_SIGN_OFF = /^Node\.js v\d/;
  */
 export function lastErrorLineOf(log: string): string | undefined {
 	const said = logLinesOf(log).filter((line) => !RUNTIME_SIGN_OFF.test(line));
-	const line = said.findLast((each) => ERROR_LINE.test(each)) ?? said.at(-1);
+	const prose = said.filter((line) => !CODE_FRAME.test(line));
+	const marked = said.findLast((line) => MARKED_FRAME_LINE.test(line));
+	const line =
+		prose.findLast((each) => ERROR_LINE.test(each)) ??
+		marked?.replace(MARKED_FRAME_LINE, "") ??
+		prose.at(-1);
 	return line && shortened(line.replace(/;+$/, ""));
 }
+
+/** V9-3: a code frame's line (`> 1 | throw …`, `  2 | …`, `    |   ^`): the source around an error, never the error itself. */
+const CODE_FRAME = /^(?:>\s*)?\d*\s*\|/;
+/** The frame's line the error points at, its gutter (`> 1 | `) matched to be left out. */
+const MARKED_FRAME_LINE = /^>\s*\d+\s*\|\s?/;
 
 /** C3-3: the last `count` lines a server's log holds since it started, each shortened; none where it can't be read. */
 export const serverLogTail = (log: string, count: number): string[] =>
