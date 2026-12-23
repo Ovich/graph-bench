@@ -53,6 +53,8 @@ export interface PooledCases extends RecordedCases {
 	outside: string[];
 	/** Pinning a dry run's list: how many the mix would choose now beside it. */
 	grew?: number;
+	/** PK-1: the conversations the chosen cases come from, of those the replayable entries `from` and `tags` gave. */
+	conversations: { chosen: number; of: number };
 }
 
 export interface PoolAsked {
@@ -98,14 +100,11 @@ export function pooledCases(
 		(pick.tags ?? []).every((tag) => entry.tags.includes(tag)),
 	);
 	// T131: a conversation is its group, else its root application entry's thread, as Cases.threadsOf counts them
-	const mix = proposedMix(
-		tagged,
-		pick,
-		(entry) =>
-			tagValueOf(entry.tags, "group") ||
-			conversationOf(records, records.entries.get(entry.entry)) ||
-			entry.entry,
-	);
+	const conversationKeyOf = (entry: Pooled) =>
+		tagValueOf(entry.tags, "group") ||
+		conversationOf(records, records.entries.get(entry.entry)) ||
+		entry.entry;
+	const mix = proposedMix(tagged, pick, conversationKeyOf);
 	const pinned = asked.only && caseNow(records, graph, tagged, asked.only);
 	const chosen = new Set(pinned?.chosen ?? mix.chosen);
 	const picked = tagged.filter((entry) => chosen.has(entry.case));
@@ -128,6 +127,11 @@ export function pooledCases(
 		],
 		...(pick.balance ? { balance: balanceOf(tagged, pick, mix.chosen) } : {}),
 		outside: [],
+		conversations: {
+			chosen: new Set(picked.map(conversationKeyOf)).size,
+			of: new Set(tagged.filter((entry) => !entry.stale).map(conversationKeyOf))
+				.size,
+		},
 		...(asked.only
 			? { grew: mix.chosen.filter((name) => !chosen.has(name)).length }
 			: {}),

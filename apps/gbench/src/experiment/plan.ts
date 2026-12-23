@@ -1003,23 +1003,45 @@ function moreUntil(
 /** T14: the smallest change worth reading, twice the band "same" reads in; a setup that reads only larger is narrow. */
 const NARROW_PAST = 2 * SAME_BAND;
 
+/** T14: the smallest change every question can read on so many conversations a side; Infinity on too few. */
+const smallestReadableOf = (
+	plan: Plan,
+	{ workedOn, heldBack }: Pick<Split, "workedOn" | "heldBack">,
+): number =>
+	Math.max(
+		...questionsOf(plan.read).map(
+			({ grader }) =>
+				Compare.smallestChangeOf(workedOn, heldBack, grader) ?? Infinity,
+		),
+	);
+
+/**
+ * PK-1: what an `at most` below the conversations there are leaves out, and what one case of each would read; the
+ * verdict's unit is the conversation.
+ */
+function leftOutLines(plan: Plan): string[] {
+	const { conversations } = plan.recorded;
+	const { atMost } = plan.read.cases;
+	if (!conversations || !atMost || atMost >= conversations.of) return [];
+	const out = conversations.of - conversations.chosen;
+	if (out <= 0) return [];
+	const smallest = smallestReadableOf(
+		plan,
+		splitAfterRecording(plan.split, out),
+	);
+	return [
+		`  at most: ${atMost} leaves ${out} of ${plural(conversations.of, "conversation")} out; at most: ${conversations.of} takes one of each${Number.isFinite(smallest) ? `: only a change of ±${smallest} or more can read better or worse` : ""}`,
+	];
+}
+
 /**
  * The dry run's hints to record more (the held-back pool is the graph's, across experiments): when every confirmation
  * there is taken, how many refresh it; when the smallest readable change is large (T14), how many read smaller ones.
  */
 export function recordMoreHints(plan: Plan): string[] {
 	const { split, looksTakenBy } = plan;
-	const graders = questionsOf(plan.read).map(({ grader }) => grader);
-	const smallestAt = ({
-		workedOn,
-		heldBack,
-	}: Pick<Split, "workedOn" | "heldBack">) =>
-		Math.max(
-			...graders.map(
-				(grader) =>
-					Compare.smallestChangeOf(workedOn, heldBack, grader) ?? Infinity,
-			),
-		);
+	const smallestAt = (sides: Pick<Split, "workedOn" | "heldBack">) =>
+		smallestReadableOf(plan, sides);
 	const hints: string[] = [];
 	if (Compare.isHeldBackSpent(split.heldBack, looksTakenBy.length)) {
 		const needed = Compare.heldBackForLook(looksTakenBy.length);
@@ -1061,7 +1083,7 @@ export function planLines(
 		`${stepText(read.workOn)} · ${plural(count, "case")}${of === undefined ? "" : ` chosen of ${of} kept`}${
 			// T131 reopened: a whole graph's cases named by what they were grouped by
 			!read.workOn.step
-				? ` from ${plural(threads, "conversation")}, by the application thread`
+				? ` from ${recorded.conversations ? `${recorded.conversations.chosen} of ${plural(recorded.conversations.of, "conversation")}` : plural(threads, "conversation")}, by the application thread`
 				: threads < count
 					? ` from ${plural(threads, "conversation")}`
 					: ""
@@ -1075,6 +1097,7 @@ export function planLines(
 			: []),
 		...refusedLines(refused, isEveryName),
 		...told.map((each) => `  ${each}`),
+		...leftOutLines(plan),
 		`  ${Compare.settlesText({ ...split, looksTakenBy: plan.looksTakenBy, canWin })}${split.leftOut ? ` · ${split.leftOut} held back by an earlier experiment left out` : ""}`,
 		...[
 			Compare.smallestChangeText(
