@@ -54,6 +54,10 @@ export async function serverFailureLines(
 	];
 }
 
+/** C3-3: the last `count` lines a server's log holds since it started, each shortened; none where it can't be read. */
+export const serverLogTail = (log: string, count: number): string[] =>
+	logLinesOf(log).slice(-count).map(shortened);
+
 /** The log's lines since its server started, its header (`# <time> <command>`) left out; none where it can't be read. */
 function logLinesOf(log: string | undefined): string[] {
 	if (!log) return [];

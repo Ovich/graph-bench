@@ -2,6 +2,9 @@
 // line runs; every replay goes to the server as it is now, sent again once where it met none, and a server gone for good
 // stops the line with why, never the same line twice for the same cause.
 import { expect, setDefaultTimeout, test } from "bun:test";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { ReplayEnded } from "../replay";
 import { type Shop, shopWith } from "./shop.fixture";
 
@@ -80,4 +83,39 @@ test("a server gone for good: the line stops saying why and the line that starts
 		"The second line in a row to meet it gone: read its log, then gbench try",
 	);
 	expect(second.next).toEqual(["gbench show"]);
+});
+
+test("C3-3: a server started again at every check stops the line after two restarts, exit 4, with that server's own log and its last lines; nothing sent", async () => {
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	const given = shop.ways.sender;
+	if (!given) throw new Error("the shop has no sender");
+	const log = join(mkdtempSync(join(tmpdir(), "gbench-restarts-")), "v1.log");
+	writeFileSync(
+		log,
+		"# 2026-12-23T00:00:00.000Z npx @langchain/langgraph-cli dev\nCannot find module '../blocks/examples/classic-icons.typ'\nschemas read in 9 s\n",
+	);
+	let port = 9000;
+	shop.ways.sender = (records, reach) => {
+		const inner = given(records, reach);
+		return {
+			...inner,
+			check: async (found, version) => {
+				port++;
+				const url = `http://localhost:${port}`;
+				return {
+					...(await inner.check(found, version)),
+					served: { url, port, pid: port, reused: false, log },
+					connection: { url, headers: {} },
+				} as never;
+			},
+		};
+	};
+	const sentBefore = shop.sent.length;
+	const tried = await shop.tryIt(shop.worktree("work", "Monday"));
+	expect(tried.exit).toBe(4);
+	expect(tried.text).toContain("v1's server was started 3 times");
+	expect(tried.text).toContain(`its log: ${log}`);
+	expect(tried.text).toContain("schemas read in 9 s");
+	expect(shop.sent.length).toBe(sentBefore);
 });

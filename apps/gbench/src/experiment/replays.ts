@@ -269,13 +269,31 @@ export async function replayed(
 	say(`${names.join(", ")}: starting its server`);
 	const targets = new Map<string, ReplayTarget>();
 	const keyOf = ({ found, version }: ToReplay) => `${found.name}\n${version}`;
+	/** The version whose server was started last in this line, and how many times in a row (C3-3). */
+	const startedInARow = { version: "", starts: 0 };
 	/** A case checked on its version, and every case of that version sent to the server this check found. */
 	const checked = async (each: ToReplay) => {
 		const target = await sender.check(each.found, each.version);
+		// versions sharing the bench's one worktree stop each other's servers: only one started again alone counts
+		if (target.served?.reused === false) {
+			startedInARow.starts =
+				startedInARow.version === each.version ? startedInARow.starts + 1 : 1;
+			startedInARow.version = each.version;
+			refuseRestartLoop(each.version, startedInARow.starts, target);
+		}
 		targets.set(keyOf(each), target);
 		onServerNow(targets, toSend, keyOf, each.version, target);
 	};
-	for (const each of toSend) if (!targets.has(keyOf(each))) await checked(each);
+	const toCheck = [
+		...new Map(toSend.map((each) => [keyOf(each), each])).values(),
+	];
+	for (const [at, each] of toCheck.entries()) {
+		// C3-3: what the line waits on before its first replay, said as it goes
+		say(
+			`${each.version}: checking ${each.found.name} on its server before any replay, case ${at + 1} of ${toCheck.length}`,
+		);
+		await checked(each);
+	}
 	/** Its version checked again (its server started anew where it was gone), then sent again, once. */
 	const sentAgain = async (each: ToReplay): Promise<typeof SENT_AGAIN> => {
 		await checked(each);
@@ -551,6 +569,32 @@ function onServerNow(
 				connection: now.connection,
 			});
 	}
+}
+
+/** C3-3: restarts of one version's server in a line before it stops: one that never stays up only reloads its graphs. */
+const RESTARTS_MOST = 2;
+/** The server log's last lines a stopped line shows. */
+const LOG_TAIL_SHOWN = 10;
+
+/** Its server started `starts` times in a row in this line, past `RESTARTS_MOST` times again: stopped, exit 4, with that
+ * server's own log and its last lines. */
+function refuseRestartLoop(
+	version: string,
+	starts: number,
+	{ served }: ReplayTarget,
+): void {
+	if (starts <= RESTARTS_MOST) return;
+	const log = served.log;
+	throw new Stopped(
+		[
+			`${version}'s server was started ${starts} times in this line and never kept for a replay; nothing more is sent${log ? `; its log: ${log}` : ""}`,
+			...(log
+				? Versions.logTailOf(log, LOG_TAIL_SHOWN).map((line) => `  ${line}`)
+				: []),
+		].join("\n"),
+		["gbench show"],
+		EXIT.noProgress,
+	);
 }
 
 /** Met no server twice, its server started anew between: the line stops, saying why; the same line again only once. */

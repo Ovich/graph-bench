@@ -192,13 +192,19 @@ export async function serveVersion(
 		copiedFilesOf(root, setting.source, setting.inRepo).every(
 			(each) => !each.isOurs || each.state === "same",
 		) && records.meta.get(hookKey(root)) === hookedWith(pid ?? 0, setting.hook);
-	if (
-		port &&
-		pid &&
-		processIsAlive(pid) &&
-		(await answersOk(port)) &&
-		isAsGiven()
-	)
+	// C3-3: a server of its own still running as given is busy when slow to answer `/ok`, never gone: waited on, not
+	// started again (a restart only loads its graphs and schemas anew)
+	const isOwnAsGiven = Boolean(
+		port && pid && processIsAlive(pid) && isAsGiven(),
+	);
+	const isServing =
+		isOwnAsGiven &&
+		(await answersOkWithin(port as number, setting.readyLimitMs));
+	if (isOwnAsGiven && !isServing)
+		setting.say(
+			`${version.name}: its server started again, it did not answer ${urlOf(port as number)}/ok`,
+		);
+	if (port && pid && isServing)
 		return {
 			url: urlOf(port),
 			port,
@@ -608,10 +614,29 @@ function exitOf(
 	});
 }
 
-async function answersOk(port: number): Promise<boolean> {
+/** Whether the server answers `/ok` before `limitMs`: one that answers late is waited on (busy), one that refuses or has
+ * nothing listening is not. */
+async function answersOkWithin(
+	port: number,
+	limitMs: number,
+): Promise<boolean> {
 	try {
 		const response = await fetch(`${urlOf(port)}/ok`, {
-			signal: AbortSignal.timeout(READY_PROBE_LIMIT_MS),
+			signal: AbortSignal.timeout(Math.max(READY_PROBE_LIMIT_MS, limitMs)),
+		});
+		return response.ok;
+	} catch {
+		return false;
+	}
+}
+
+async function answersOk(
+	port: number,
+	limitMs = READY_PROBE_LIMIT_MS,
+): Promise<boolean> {
+	try {
+		const response = await fetch(`${urlOf(port)}/ok`, {
+			signal: AbortSignal.timeout(limitMs),
 		});
 		return response.ok;
 	} catch {
