@@ -7,6 +7,7 @@ import {
 	shownStatusOf,
 } from "@graph-bench/contracts";
 import { type ReactNode, useRef, useState } from "react";
+import type { OpenRun } from "../calls";
 import { runCostWordsOf } from "../cost";
 import { countOf } from "../lib/amount-words";
 import { DenseDollars } from "../lib/dense-dollars";
@@ -25,6 +26,8 @@ export function RunHeader(props: {
 	failedCalls: CallRow[];
 	runState?: RunStateView;
 	onOpenCall: (number: string) => void;
+	/** L-6: opens the run a nested run is nested in. */
+	onFollowNesting?: OpenRun;
 	liveSeq: number;
 	tool: PageTool;
 	onTool: (tool: PageTool) => void;
@@ -74,6 +77,7 @@ export function RunHeader(props: {
 					failedCalls={props.failedCalls}
 					runState={props.runState}
 					onOpenCall={props.onOpenCall}
+					onFollowNesting={props.onFollowNesting}
 					withoutCost={props.tool === "cost"}
 				/>
 			)}
@@ -130,6 +134,7 @@ function RunFacts(props: {
 	failedCalls: CallRow[];
 	runState?: RunStateView;
 	onOpenCall: (number: string) => void;
+	onFollowNesting?: OpenRun;
 	/** Cost opens with the total: it is not said twice. */
 	withoutCost?: boolean;
 }) {
@@ -179,6 +184,13 @@ function RunFacts(props: {
 							setOpen(false);
 							props.onOpenCall(number);
 						}}
+						onOpenRun={
+							props.onFollowNesting &&
+							((graphId, runName, call) => {
+								setOpen(false);
+								props.onFollowNesting?.(graphId, runName, call);
+							})
+						}
 					/>
 				</div>
 			)}

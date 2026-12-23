@@ -7,6 +7,7 @@ import {
 	placeOf,
 	usePageAttention,
 } from "../attention";
+import type { OpenRun } from "../calls";
 import { LABS_ADDRESS } from "../experiment";
 import { keyInAddress, useBrowserHistory } from "../lib/browser-history";
 import { CellOverflow } from "../lib/cell-overflow";
@@ -238,6 +239,11 @@ export function AppShell() {
 		show({ ...runPlace(), call });
 		setTool("calls");
 	};
+	// L-6: a nested run and the run it is nested in lead to each other; a call named there opens in Calls
+	const followNesting: OpenRun = (graphId, run, call) => {
+		show(call ? { graphId, run, call } : { graphId, run });
+		if (call) setTool("calls");
+	};
 	const goToNode = (node: string, task?: string) => {
 		const opened: GraphOpened = { node, task, call: shown.openedCall };
 		keep(graphKeyOf(graphPlace?.graphId ?? "", shown.runName ?? ""), opened);
@@ -299,6 +305,7 @@ export function AppShell() {
 					failedCalls={shown.failedCalls}
 					runState={runState}
 					onOpenCall={goToCall}
+					onFollowNesting={followNesting}
 					liveSeq={liveSeq}
 					tool={tool}
 					onGraphs={opened.openGraphs}
@@ -381,6 +388,7 @@ export function AppShell() {
 						onGoToNode={goToNode}
 						onGoToStep={goToStep}
 						onOpenRun={(run) => show({ graphId: graphPlace.graphId, run })}
+						onFollowNesting={followNesting}
 						onOpenClient={() => setTool("client")}
 						fromClient={graphPlace.fromClient}
 						onOpenStateWrite={(link) => {

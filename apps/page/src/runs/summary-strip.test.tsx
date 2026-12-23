@@ -64,3 +64,29 @@ test("only a run still going says 'so far'; one ended with no end time says none
 		expect(runDurationOf(noEnd(status))).toBe("—");
 	expect(runDurationOf(runOf())).toBe("2.0 s");
 });
+
+test("L-6: a nested run's header leads to the run it is nested in, at the call there it made first", () => {
+	const nested = {
+		...runOf(),
+		startedBy: "app",
+		byBench: false,
+		nestedIn: {
+			graphId: "application",
+			name: "r249",
+			startedBy: "app",
+			byBench: false,
+			call: "application/r249/0012",
+		},
+	} as RunDetail;
+	const html = renderToStaticMarkup(
+		<SummaryStrip
+			failedCalls={[]}
+			onOpenCall={() => {}}
+			onOpenRun={() => {}}
+			run={nested}
+		/>,
+	);
+	expect(html).toContain('data-testid="nested-in-link"');
+	expect(html).toContain("application/r249");
+	expect(html).toContain("0012");
+});

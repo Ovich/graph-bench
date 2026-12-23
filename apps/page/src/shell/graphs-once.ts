@@ -1,9 +1,12 @@
 // The graphs are the project's, the servers each checkout's: one graph however many servers give it, up while one does.
-import type {
-	AgentServerState,
-	GraphState,
-	InstanceState,
+import {
+	type AgentServerState,
+	APP_RUNS_URL,
+	type GraphState,
+	type InstanceState,
+	isAppServer,
 } from "@graph-bench/contracts";
+import { countOf } from "../lib/amount-words";
 
 export function graphsOnce(servers: AgentServerState[]): GraphState[] {
 	const held = new Map<string, GraphState>();
@@ -26,4 +29,63 @@ export function serverOfGraph(
 ): AgentServerState | undefined {
 	const once = graphsOnce(servers).find((each) => each.graph_id === graphId);
 	return servers.find((each) => once && each.graphs.includes(once));
+}
+
+/** L-7: a graph the app captured runs of, while no server serves it: the app's in the menu. */
+const isTheAppsNow = (graph: GraphState, server?: AgentServerState): boolean =>
+	(graph.appRunCount ?? 0) > 0 && !server?.up;
+
+/**
+ * The menu's groups (L-7): the app first, holding its own graphs and those it captured runs of that no server serves
+ * now (up, as an app graph always is); then the servers up, then those down; what is left, not attached.
+ */
+export function menuGroupsOf(
+	servers: AgentServerState[],
+	notAttached: GraphState[],
+): { servers: AgentServerState[]; notAttached: GraphState[] } {
+	const others = servers.filter((server) => !isAppServer(server));
+	const moved = [
+		...others.flatMap((server) =>
+			server.graphs.filter((graph) => isTheAppsNow(graph, server)),
+		),
+		...notAttached.filter((graph) => isTheAppsNow(graph)),
+	];
+	if (moved.length === 0) return { servers, notAttached };
+	const app = servers.find(isAppServer);
+	const theApp: AgentServerState = {
+		url: APP_RUNS_URL,
+		language: app?.language ?? others[0]?.language ?? "js",
+		up: true,
+		state: "up",
+		graphs: [
+			...(app?.graphs ?? []),
+			...moved.map((graph): GraphState => ({ ...graph, state: "up" })),
+		],
+	};
+	const left = others.map((server) => ({
+		...server,
+		graphs: server.graphs.filter((graph) => !moved.includes(graph)),
+	}));
+	return {
+		servers: [
+			theApp,
+			...left.filter((server) => server.up),
+			...left.filter((server) => !server.up),
+		],
+		notAttached: notAttached.filter((graph) => !moved.includes(graph)),
+	};
+}
+
+/** A graph's run count in the menu's words, those nested in another graph's run said by that graph. */
+export function runCountWordsOf(
+	graph: Pick<GraphState, "runCount" | "nestedRunCounts">,
+): string {
+	const nested = Object.entries(graph.nestedRunCounts ?? {}).map(
+		([inGraph, count], index) =>
+			`${count}${index === 0 ? " nested" : ""} in ${inGraph}`,
+	);
+	return [
+		countOf(graph.runCount ?? 0, "run"),
+		...(nested.length ? [nested.join(", ")] : []),
+	].join(" · ");
 }

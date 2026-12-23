@@ -5,6 +5,7 @@ import {
 	EXIT,
 	type GraphServingState,
 	isModelCall,
+	type RunParent,
 	resumeLineOf,
 	shownStatusOf,
 	type VerbAnswer,
@@ -47,6 +48,7 @@ import { type FolderRuns, folderRunsOf } from "./folder-runs";
 import { firstRunLineOf, skeletonFileOf } from "./next-lines";
 import { configHashOf } from "./run-labels";
 import { BLANK_THREAD_WHY, isBlankThread, runAddressOf } from "./run-names";
+import { outerRunOf, parentCallOf, runParentOf } from "./run-nesting";
 import { runStoreOf } from "./run-store";
 import { inputExampleOf, knownGraph, runOfAddress } from "./run-verbs";
 import {
@@ -58,10 +60,25 @@ import {
 	threadGone,
 } from "./run-words";
 
-function runLine(run: RunFacts, hasSeveralCheckouts: boolean): string {
+function runLine(
+	run: RunFacts & { parent?: RunParent },
+	hasSeveralCheckouts: boolean,
+): string {
 	const code = hasSeveralCheckouts ? codeWords(run) : "";
-	return `  ${run.graphId}/${run.name}  ${threadGone(run) ? "ended (thread gone)" : shownStatusOf(run)}${run.threadStatus === "interrupted" && shownStatusOf(run) !== "interrupted" ? " (thread interrupted)" : ""}  ${startedWords(run)}  ${localTimeText(run.startedAt)}${code && `  ${code}`}`;
+	// L-13: a nested run's row names the run it sits in
+	const parent = run.parent ? `  in ${run.parent.graph}/${run.parent.run}` : "";
+	return `  ${run.graphId}/${run.name}  ${threadGone(run) ? "ended (thread gone)" : shownStatusOf(run)}${run.threadStatus === "interrupted" && shownStatusOf(run) !== "interrupted" ? " (thread interrupted)" : ""}  ${startedWords(run)}${parent}  ${localTimeText(run.startedAt)}${code && `  ${code}`}`;
 }
+
+/** L-13: a graph's listed runs, each nested one with the run it sits in, as its row and `--json` name it. */
+const withParents = <Run extends { runId: string }>(
+	records: Records,
+	runs: Run[],
+): (Run & { parent?: RunParent })[] =>
+	runs.map((run) => {
+		const parent = runParentOf(records, run.runId);
+		return parent ? { ...run, parent } : run;
+	});
 
 /** Nodes as text, a subgraph's nodes (`parent:child` ids from xray) nested under their parent. */
 function drawingText(drawing: GraphDrawing): string {
@@ -127,7 +144,10 @@ async function graphAnswer(
 	const drawing = await Discovery.structure(runs.discovery, graphId).catch(
 		() => undefined,
 	);
-	const graphRuns = runs.records.runs.list({ graphId, limit: SHOW_RUNS_MAX });
+	const graphRuns = withParents(
+		runs.records,
+		runs.records.runs.list({ graphId, limit: SHOW_RUNS_MAX }),
+	);
 	const text = [
 		`${graphId}  ${row.url}  ${row.language}  ${SERVING_WORDS[row.state]}`,
 		drawing
@@ -225,10 +245,13 @@ function recordedOnlyAnswer(
 	context: InstanceContext,
 	graphId: string,
 ): VerbAnswer | undefined {
-	const held = records.runs.heads({
-		graphId,
-		limit: SHOW_RUNS_MAX,
-	});
+	const held = withParents(
+		records,
+		records.runs.heads({
+			graphId,
+			limit: SHOW_RUNS_MAX,
+		}),
+	);
 	const [newest] = held;
 	if (!newest) return undefined;
 	const isSeveral = context.records.checkouts.haveRunsOfSeveral();
@@ -395,12 +418,20 @@ function wholeValueNext(
  * its calls are still read as the app's, captured whole.
  */
 function startedLine(records: Records, row: RunRow): string {
-	const entry = records.entries.ofRun(row.runId);
-	const parent = entry?.parentEntry && records.entries.get(entry.parentEntry);
-	const outer = parent ? records.runs.ofRunId(parent.runId) : undefined;
+	const outer = outerRunOf(records, row.runId);
 	if (outer)
 		return `${startedLine(records, outer)}, nested in ${outer.graphId}/${outer.name}`;
 	return `${startedWords(row)}${row.byBench ? `  ${ranInWords(row.worktree, row.commit)}` : ""}`;
+}
+
+/** L-6, L-13: the run a nested run sits in and the call there that it made first, as `show <run>` names them. */
+function runParentWithCallOf(
+	records: Records,
+	runId: string,
+): RunParent | undefined {
+	const parent = runParentOf(records, runId);
+	const call = parent && parentCallOf(records, runId);
+	return parent && (call ? { ...parent, call } : parent);
 }
 
 /** The run's error line: the API's own error when a failed call's capture explains it, else what the server said. */
@@ -437,6 +468,7 @@ function runAnswer(
 		]);
 	const shown = shownStatusOf(row);
 	const statusWords = threadGone(row) ? THREAD_GONE_WORDS : shown;
+	const parent = runParentWithCallOf(runs.records, row.runId);
 	const duration = row.endedAt
 		? `${((Date.parse(row.endedAt) - Date.parse(row.startedAt)) / 1000).toFixed(1)} s`
 		: "still running";
@@ -449,7 +481,7 @@ function runAnswer(
 					`still recording, ${tasks.length} step${tasks.length === 1 ? "" : "s"} so far`,
 				]
 			: []),
-		startedLine(runs.records, row),
+		`${startedLine(runs.records, row)}${parent?.call ? `, at its call ${parent.call}` : ""}`,
 		// grades#1252: the case it ran (its version is the commit above, `+<hash>` when the tree was dirty)
 		...(row.caseName ? [`case: ${row.caseName}`] : []),
 		// run-config#1254: the config it ran with, by its short hash; the whole in --json
@@ -528,6 +560,7 @@ function runAnswer(
 		context,
 		answerOf(context, "run", text, next, 0, {
 			run: row,
+			...(parent ? { parent } : {}),
 			...(row.config
 				? { config: row.config, configHash: configHashOf(row.config) }
 				: {}),

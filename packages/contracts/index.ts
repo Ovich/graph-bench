@@ -447,6 +447,16 @@ export interface NestedIn {
 	name: string;
 	startedBy: string;
 	byBench: boolean;
+	/** L-6: the outer run's first call made in this run, `<graph>/<run>/<0001>`; in a run's detail only, absent with none. */
+	call?: string;
+}
+
+/** L-13: the run a nested run sits in, as the CLI's `show` and its `--json` name it (`in application/r249`). */
+export interface RunParent {
+	graph: string;
+	run: string;
+	/** The parent's first call made in the nested run, `<graph>/<run>/<0001>`: said by `show <run>`, absent with none. */
+	call?: string;
 }
 
 export interface LanggraphConfigState {
@@ -549,6 +559,12 @@ export interface GraphState {
 	markSources?: number[];
 	/** How many runs the records hold for it, the sidebar's `3r` (calls#D22). */
 	runCount?: number;
+	/** L-7: how many of them the app's invocations made: the menu lists the graph under the app while no server serves it. */
+	appRunCount?: number;
+	/** How many of them are nested in another graph's run, by that graph (`{ application: 12 }`); absent with none. */
+	nestedRunCounts?: Record<string, number>;
+	/** When its newest run began (ISO); absent with no run. */
+	lastRunAt?: string;
 }
 
 export type RunStatus =
@@ -741,6 +757,8 @@ export interface CallRow {
 	node: string;
 	/** A model call's own label, its first (run name, metadata.label or tag), when the code gave one (NEW-21). */
 	label?: string;
+	/** L-6: `<graph>/<run>` of the served graph's run nested in this one that made the call; absent for the run's own. */
+	nestedRun?: string;
 	/** The node path from the root, `["research", "think"]`. */
 	path: string[];
 	step: number;

@@ -33,6 +33,7 @@ import { Recording } from "../recording";
 import {
 	EXPERIMENTS_DROPPED_KEY,
 	Records,
+	type RunCountOfGraph,
 	type RunFacts,
 	type RunListingRow,
 	type RunRow,
@@ -258,6 +259,9 @@ function serversOf(
 	discovery: Pick<AttachedGraphs, "assistantOf">,
 ): AgentServerState[] {
 	const graphs = records.graphs.list();
+	const counts = new Map(
+		records.runs.countsByGraph().map((counted) => [counted.graphId, counted]),
+	);
 	const servers = new Map<string, AgentServerState>(
 		records.servers
 			.list()
@@ -291,7 +295,7 @@ function serversOf(
 			state: graph.state,
 			since: graph.since,
 			markSources: records.activity.markSeqsOf(graph.graphId),
-			runCount: records.runs.countOf(graph.graphId),
+			...runCountFields(counts.get(graph.graphId)),
 		});
 		servers.set(graph.url, server);
 	}
@@ -340,15 +344,31 @@ function notAttachedOf(
 	return records.runs
 		.countsByGraph()
 		.filter(({ graphId }) => !given.has(graphId))
-		.map(({ graphId, count }) => ({
-			graph_id: graphId,
-			assistant_id: graphId,
-			name: graphId,
+		.map((counted) => ({
+			graph_id: counted.graphId,
+			assistant_id: counted.graphId,
+			name: counted.graphId,
 			state: "not-attached",
-			markSources: records.activity.markSeqsOf(graphId),
-			runCount: count,
+			markSources: records.activity.markSeqsOf(counted.graphId),
+			...runCountFields(counted),
 		}));
 }
+
+/** A graph's run counts as the menu reads them: all its runs, those the app made (L-7), those nested in another graph's
+ * run, by that graph, and when the newest began; each absent with none. */
+const runCountFields = (
+	counted: RunCountOfGraph | undefined,
+): Pick<
+	GraphState,
+	"runCount" | "appRunCount" | "nestedRunCounts" | "lastRunAt"
+> => ({
+	runCount: counted?.count ?? 0,
+	...(counted?.fromApp ? { appRunCount: counted.fromApp } : {}),
+	...(counted && Object.keys(counted.nestedIn).length
+		? { nestedRunCounts: counted.nestedIn }
+		: {}),
+	...(counted ? { lastRunAt: counted.lastRunAt } : {}),
+});
 
 const graphIdsOf = (records: Records): string[] =>
 	records.graphs.list().map((graph) => graph.graphId);
@@ -514,8 +534,14 @@ export function runDetailResponse(
 ): Response {
 	const run = records.runs.get({ graphId, name });
 	if (!run) return new Response(`no run ${graphId}/${name}`, { status: 404 });
+	const summary = runSummaryOf(records, run);
+	// L-6: the detail names the parent's call made in the run, which the run's header leads back to
+	const call = summary.nestedIn && Runs.parentCallOf(records, run.runId);
 	const detail: RunDetail = {
-		...runSummaryOf(records, run),
+		...summary,
+		...(summary.nestedIn && call
+			? { nestedIn: { ...summary.nestedIn, call } }
+			: {}),
 		...runCostSummaryOf(records, run),
 		tasks: records.tasks.list(run),
 		checkpoints: records.checkpoints.list(run),

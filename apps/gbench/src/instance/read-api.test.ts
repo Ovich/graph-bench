@@ -276,3 +276,53 @@ test("a run's store answers as show --store reads it: its seed, its writes again
 	expect(plain.status).toBe(200);
 	expect(((await plain.json()) as StoreView).ops).toEqual([]);
 });
+
+test("L-7: each graph's runs the app's invocations made are counted, on a server's graph and on one no server gives", () => {
+	const { records, stateNow } = attachedFolder();
+	const ran = (graphId: string, name: string, startedBy: string) =>
+		records.runs.create({
+			graphId,
+			name,
+			runId: `${graphId}-${name}`,
+			threadId: "t",
+			startedBy,
+			byBench: startedBy === "graph-bench",
+			worktree: "",
+			commit: "",
+		});
+	ran("agent", "r1", "app");
+	ran("agent", "r2", "graph-bench");
+	ran("review", "r1", "app");
+	const [server] = stateNow().servers;
+	expect(
+		server?.graphs.map(({ graph_id, runCount, appRunCount }) => [
+			graph_id,
+			runCount,
+			appRunCount,
+		]),
+	).toEqual([["agent", 2, 1]]);
+	expect(
+		stateNow().notAttached.map(({ graph_id, runCount, appRunCount }) => [
+			graph_id,
+			runCount,
+			appRunCount,
+		]),
+	).toEqual([["review", 1, 1]]);
+});
+
+test("each graph says how many of its runs are nested in another graph's run, by that graph, and when its newest began", async () => {
+	const { nestedProject } = await import("../runs/nested-run.fixture");
+	const { records } = nestedProject();
+	const graphs = stateOf({
+		records,
+		discovery: { assistantOf: () => undefined },
+		instance: { port: 0, startedAt: "", version: "" },
+	}).servers.flatMap((server) => server.graphs);
+	const nested = graphs.find((graph) => graph.graph_id === "profile_reading");
+	const root = graphs.find((graph) => graph.graph_id === "intake");
+	expect(nested?.nestedRunCounts).toEqual({ intake: 1 });
+	expect(root?.nestedRunCounts).toBeUndefined();
+	expect(nested?.lastRunAt).toBe(
+		records.runs.list({ graphId: "profile_reading", limit: 1 })[0]?.startedAt,
+	);
+});

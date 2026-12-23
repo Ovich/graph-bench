@@ -3,7 +3,7 @@ import { type GraphServingState, isAppServer } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
 import type { FromClient } from "../attention";
 import { CacheTool } from "../cache";
-import { CallsTool } from "../calls";
+import { CallsTool, type OpenRun } from "../calls";
 import { ClientTool, type StateWriteLink } from "../client";
 import { CostTool } from "../cost";
 import { GraphTool } from "../graph";
@@ -34,6 +34,8 @@ export function GraphScreen(props: {
 	onGoToNode: (node: string, task?: string) => void;
 	onGoToStep: (step: number, channel?: string) => void;
 	onOpenRun: (run: string) => void;
+	/** L-6: opens a run of another graph the shown run is nested in or holds nested. */
+	onFollowNesting: OpenRun;
 	/** Client's `change` row to the state write it names: State opens there (one-design#D4). */
 	onOpenStateWrite: (link: StateWriteLink) => void;
 	/** Calls' count of custom events to the Client tool. */
@@ -157,6 +159,7 @@ export function GraphScreen(props: {
 								onOpenLab={props.onOpenLab}
 								onOpen={props.onOpenCall}
 								onOpenClient={props.onOpenClient}
+								onOpenRun={props.onFollowNesting}
 							/>
 						) : (
 							noRunOf("calls")

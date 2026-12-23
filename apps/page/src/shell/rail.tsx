@@ -21,7 +21,12 @@ import { Pulse } from "../lib/pulse";
 import { UnderscoreBreaks } from "../lib/underscore-breaks";
 import { RecordBar } from "../recording";
 import { graphMarkWordsOf, notServedGraphsOf } from "./graph-mark-words";
-import { graphsOnce, graphsShown } from "./graphs-once";
+import {
+	graphsOnce,
+	graphsShown,
+	menuGroupsOf,
+	runCountWordsOf,
+} from "./graphs-once";
 import {
 	CallLabsIcon,
 	ExperimentsIcon,
@@ -82,7 +87,13 @@ export function Rail(props: {
 	);
 	const onExperiments = props.agentAt && isLabPlace(props.agentAt);
 	const servers = props.state?.servers ?? [];
-	const notAttached = props.state?.notAttached ?? [];
+	// several checkouts: the graphs are the project's, listed once, and each server is a checkout's
+	const isShared = servers.some((server) => server.checkout);
+	// L-7: one checkout's menu, the app's graphs first, the servers down last
+	const menu = isShared
+		? { servers, notAttached: props.state?.notAttached ?? [] }
+		: menuGroupsOf(servers, props.state?.notAttached ?? []);
+	const notAttached = menu.notAttached;
 	// the narrow rail has one icon for every graph: it wears the strongest of their marks
 	const graphMarks = graphsShown(props.state).flatMap((graph) => {
 		const mark = props.marks[graph.graph_id];
@@ -90,8 +101,6 @@ export function Rail(props: {
 	});
 	// T126 V2-17, V3-1: a graph its server does not serve now is said so, in the CLI's words; one served, its mark's cause
 	const notServed = notServedGraphsOf(props.state);
-	// several checkouts: the graphs are the project's, listed once, and each server is a checkout's
-	const isShared = servers.some((server) => server.checkout);
 	const strongest = (["down", "interrupted", "running"] as const).find((mark) =>
 		graphMarks.some((each) => each.mark === mark),
 	);
@@ -214,7 +223,7 @@ export function Rail(props: {
 							titleOf={(graphId) => servedByWords(servers, graphId)}
 						/>
 					) : (
-						servers.map((server) => (
+						menu.servers.map((server) => (
 							<Server key={server.url} server={server} rail={props} />
 						))
 					)}
@@ -558,7 +567,7 @@ function GraphRow(props: {
 				<span
 					className="c"
 					data-testid="graph-run-count"
-					title={countOf(graph.runCount, "run")}
+					title={runCountWordsOf(graph)}
 				>
 					{countOf(graph.runCount, "run")}
 				</span>

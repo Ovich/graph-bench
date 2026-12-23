@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
+	type CallRow,
 	type CliStatus,
 	type ComparisonDetail,
 	columnDecimalsOf,
@@ -20,6 +21,7 @@ import {
 	type PairReadingSummary,
 	type ProjectSpending,
 	pythonStoreGapOf,
+	type RunDetail,
 	type RunListing,
 	type StoreLine,
 	type StoreOp,
@@ -45,7 +47,14 @@ import { Checkouts } from "./checkouts";
 import { cliStatusOf, pageCliStatusOf, polledCliStatusOf } from "./cli-status";
 import { serveAgent } from "./fixtures/agent-server";
 import { purgeVerb } from "./purge-verb";
-import { labResponse, runsResponse, stateOf, storeResponse } from "./read-api";
+import {
+	callsResponse,
+	labResponse,
+	runDetailResponse,
+	runsResponse,
+	stateOf,
+	storeResponse,
+} from "./read-api";
 import { startServerWatch } from "./server-watch";
 import { type InstanceContext, verbRoutes } from "./verb-routes";
 
@@ -2149,3 +2158,77 @@ test("W-8, W-9 parity: a result inside the original's own spread, said by show a
 		`4 of 7 cases better on holds-more-value, ${cli}`,
 	);
 });
+
+test("L-6, L-13 parity: a nested run and the run it is nested in lead to each other, the CLI's lines and --json as the page's reads", async () => {
+	const { records, folder } = nestedProject();
+	const context: InstanceContext = {
+		folder,
+		clock: () => new Date(),
+		authHeader: undefined,
+		records,
+		defaultServers: [],
+		runningServers: () => Promise.resolve([]),
+	};
+	const shown = (address: string) =>
+		verbRoutes.show(context, {
+			verb: "show",
+			args: [address],
+			flags: { json: true },
+			folder,
+		});
+	// the outer run's call made in the nested run names that run: the page's row, the CLI's line
+	const rows = (await callsResponse(records, {
+		graphId: "intake",
+		run: "r1",
+	}).json()) as CallRow[];
+	expect(rows.map((row) => [row.address, row.nestedRun])).toEqual([
+		["intake/r1/0001", "profile_reading/r1"],
+	]);
+	const outer = await shown("intake/r1");
+	expect(outer.text).toContain("0001");
+	expect(
+		outer.text
+			.split("\n")
+			.find(
+				(each) =>
+					each.includes(" 0001 ") || each.trimStart().startsWith("0001"),
+			),
+	).toContain("in profile_reading/r1");
+	// the nested run names the run it is in and the call there: the page's detail, the CLI's show and its --json
+	const detail = (await runDetailResponse(
+		records,
+		"profile_reading",
+		"r1",
+	).json()) as RunDetail;
+	expect(detail.nestedIn).toMatchObject({
+		graphId: "intake",
+		name: "r1",
+		call: "intake/r1/0001",
+	});
+	const nested = await shown("profile_reading/r1");
+	expect(nested.text).toContain(
+		"nested in intake/r1, at its call intake/r1/0001",
+	);
+	expect((nested.data as { parent?: unknown }).parent).toEqual({
+		graph: "intake",
+		run: "r1",
+		call: "intake/r1/0001",
+	});
+	// the graph's list: each nested run's row names its parent, as the picker's row does
+	const listed = (await runsResponse(
+		records,
+		new URL("http://localhost/api/runs?graphId=profile_reading"),
+	).json()) as RunListing[];
+	const graph = await shown("profile_reading");
+	const row = graph.text
+		.split("\n")
+		.find((each) => each.includes("profile_reading/r1"));
+	expect(row).toContain(
+		`in ${listed[0]?.nestedIn?.graphId}/${listed[0]?.nestedIn?.name}`,
+	);
+	expect(
+		(graph.data as { runs: { name: string; parent?: unknown }[] }).runs.map(
+			(each) => [each.name, each.parent],
+		),
+	).toEqual([["r1", { graph: "intake", run: "r1" }]]);
+}, 30_000);
