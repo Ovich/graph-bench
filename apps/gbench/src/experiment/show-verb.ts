@@ -30,6 +30,7 @@ import {
 	stateOf,
 } from "./experiment-state";
 import { confirmingOf } from "./finished";
+import { notWonAnswer } from "./not-won";
 import { Overview } from "./overview";
 import { shortList } from "./plan";
 import { rubricLines } from "./rubric-history";
@@ -159,6 +160,11 @@ export function showExperiment(
 			},
 			addresses,
 		);
+	const notWon =
+		request.flags["not-won"] === true
+			? notWonAnswer(context, tried, version)
+			: undefined;
+	if (notWon) return mine(notWon);
 	const { against } = request.flags;
 	return typeof against === "string"
 		? againstAnswer(context, tried, version, against, addresses)

@@ -172,3 +172,27 @@ test("V5-m1: show exp:<n> says its judge files waiting and gbench judge, in the 
 	await shop.judged(trying);
 	expect(show(shop, "exp:1").text).not.toContain("judge file");
 });
+
+test("SQ14: show <version> --not-won: its cases not won on the main question, lowest first, each lost on how many pairs; none, said so", async () => {
+	const shop = await shopWithTwo();
+	const lost = show(shop, "v2", { "not-won": true });
+	expect(lost.exit).toBe(0);
+	const lines = lost.text.split("\n");
+	// v2 is worse on says when, every case down: each of the 6 worked cases, its delta, its 3 pairs all lost
+	expect(lines).toHaveLength(6);
+	for (const line of lines)
+		expect(line).toMatch(/^r\d+ · .+ · −1 · lost 3 of 3$/);
+	const [first] = lines[0]?.split(" · ") ?? [];
+	expect(lost.next).toEqual([`gbench show v2/${first}`]);
+	expect(lost.data).toMatchObject({
+		notWon: expect.arrayContaining([
+			{ case: first, label: expect.any(String), delta: -1, lost: 3, of: 3 },
+		]),
+	});
+	// v1 better on says when, every case won
+	expect(show(shop, "v1", { "not-won": true })).toMatchObject({
+		exit: 0,
+		text: "v1 won every case judged",
+		next: ["gbench show v1"],
+	});
+});
