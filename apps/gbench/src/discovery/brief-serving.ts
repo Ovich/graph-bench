@@ -1,8 +1,10 @@
 // Which graphs the brief says are served now (graph-bench-field-fixes#D1, #D8, #D9; field-fixes-2#D1): a graph is
 // served while its server's last check is `up` and that server still lists it; the rest fold into one line per
-// server and are never a `next:`.
+// server and are never a `next:`: those an up server no longer lists, or what a server down served when last seen (IS-3).
 import { APP_RUNS_URL } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
+import { localTimeText } from "../lib/local-time";
+import { plural } from "../lib/plural";
 import type { ServerView } from "./attached-servers";
 
 /** D9: the instance's 1 s watch decides, whatever the server answered before. */
@@ -18,15 +20,41 @@ export function isGraphServedNow(
 	return isServedNow(server) && graph.state !== "gone";
 }
 
-/** D1: `not served now: agent_js, research_js (http://[::1]:2024)`, or nothing when every graph is served. */
+/**
+ * field-fixes-2#D1: the graphs an up server no longer lists, `not served now: agent_js, research_js (<url>)`, or nothing
+ * when it lists every one. A server not up says nothing here (IS-3): its graphs are what it served when last seen.
+ */
 export function notServedLine(server: ServerView): string | undefined {
+	if (!isServedNow(server)) return undefined;
 	const graphIds = server.graphs
-		.filter((graph) => !isGraphServedNow(server, graph))
+		.filter((graph) => graph.state === "gone")
 		.map((graph) => graph.graphId)
 		.sort();
 	return graphIds.length
 		? `not served now: ${graphIds.join(", ")} (${server.url})`
 		: undefined;
+}
+
+/** When this bench last had an answer from a server not up now, epoch ms; undefined when it never had one. */
+function lastAnswerAtOf(server: ServerView): number | undefined {
+	const { reachability } = server;
+	return (reachability.kind === "reloading" ||
+		reachability.kind === "cant-reach") &&
+		reachability.lastAnswerAt > 0
+		? reachability.lastAnswerAt
+		: undefined;
+}
+
+/**
+ * IS-3: a server not up, its state saying it down, counts what it served when last seen and when, `last seen serving 5
+ * graphs (2026-12-22 22:35)`, never calling them not served; nothing for a server up, or one that served none.
+ */
+export function lastSeenLine(server: ServerView): string | undefined {
+	if (isServedNow(server)) return undefined;
+	const seen = server.graphs.filter((graph) => graph.state !== "gone").length;
+	if (!seen) return undefined;
+	const at = lastAnswerAtOf(server);
+	return `last seen serving ${plural(seen, "graph")}${at === undefined ? "" : ` (${localTimeText(new Date(at).toISOString())})`}`;
 }
 
 /** The graph ids a `next:` may name: a served server's, not gone from it. */
@@ -40,15 +68,21 @@ export function servedGraphIds(servers: ServerView[]): string[] {
 		.sort();
 }
 
-/** D8: `--json` keeps every graph, each with `served`. */
+/** D8: `--json` keeps every graph, each with `served`; IS-5: a server not up, when it was last seen answering. */
 export function withServedFlags(servers: ServerView[]) {
-	return servers.map((server) => ({
-		...server,
-		graphs: server.graphs.map((graph) => ({
-			...graph,
-			served: isGraphServedNow(server, graph),
-		})),
-	}));
+	return servers.map((server) => {
+		const lastAnswerAt = lastAnswerAtOf(server);
+		return {
+			...server,
+			...(lastAnswerAt === undefined
+				? {}
+				: { lastSeenAt: new Date(lastAnswerAt).toISOString() }),
+			graphs: server.graphs.map((graph) => ({
+				...graph,
+				served: isGraphServedNow(server, graph),
+			})),
+		};
+	});
 }
 
 /** V1-26: `also serves <graph>` and who holds it: a server's address, or the app's runs, never `app:` as one. */

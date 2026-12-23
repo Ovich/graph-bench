@@ -331,6 +331,7 @@ function briefText(
 					)
 				: []),
 			...(said?.notServed ? [`  ${said.notServed}`] : []),
+			...(said?.lastSeen ? [`  ${said.lastSeen}`] : []),
 		];
 	});
 	return serverLines.join("\n");

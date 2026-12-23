@@ -278,7 +278,10 @@ export type LabSendsWord = "set" | "not set";
 export interface ServerStatusWords {
 	state: string;
 	capture?: string;
+	/** An up server's graphs it no longer lists: `not served now: a, b (<url>)`. */
 	notServed?: string;
+	/** IS-3: a server not up, what it served when last seen: `last seen serving 5 graphs (2026-12-22 22:35)`. */
+	lastSeen?: string;
 }
 
 /**

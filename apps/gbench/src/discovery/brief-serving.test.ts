@@ -1,9 +1,11 @@
 // field-fixes#D1, #D8, #D9: graphs of a server not up are folded and never a `next:`.
 import { expect, test } from "bun:test";
+import { localTimeText } from "../lib/local-time";
 import type { ServerView } from "./attached-servers";
 import {
 	alsoServesLine,
 	heldByWords,
+	lastSeenLine,
 	notServedLine,
 	servedGraphIds,
 	withServedFlags,
@@ -29,10 +31,31 @@ function server(url: string, up: boolean, graphIds: string[]): ServerView {
 const stale = server("http://[::1]:2024", false, ["research_js", "agent_js"]);
 const live = server("http://127.0.0.1:2030", true, ["application"]);
 
-test("a server not up folds into one line, its graphs sorted", () => {
-	expect(notServedLine(stale)).toBe(
-		"not served now: agent_js, research_js (http://[::1]:2024)",
+test("IS-3: a server down calls no graph not served: it says what it served when last seen, and when", () => {
+	expect(notServedLine(stale)).toBeUndefined();
+	expect(lastSeenLine(stale)).toBe(
+		`last seen serving 2 graphs (${localTimeText(new Date(1).toISOString())})`,
 	);
+	// a server this bench never saw answer (records from an earlier one): no time it could not know
+	const neverSeen = {
+		...stale,
+		reachability: { kind: "cant-reach", lastAnswerAt: 0 },
+	} as ServerView;
+	expect(lastSeenLine(neverSeen)).toBe("last seen serving 2 graphs");
+	// a graph already gone from it when it was last seen is not counted
+	const withGone = {
+		...stale,
+		graphs: [
+			...stale.graphs,
+			{ ...stale.graphs[0], graphId: "old_js", state: "gone" },
+		],
+	} as ServerView;
+	expect(lastSeenLine(withGone)).toStartWith("last seen serving 2 graphs");
+	expect(lastSeenLine(live)).toBeUndefined();
+	expect(withServedFlags([stale])[0]?.lastSeenAt).toBe(
+		new Date(1).toISOString(),
+	);
+	expect(withServedFlags([live])[0]?.lastSeenAt).toBeUndefined();
 });
 
 test("next names a served graph, never a folded one, even when it sorts first", () => {

@@ -69,19 +69,18 @@ test("V3-1: a graph whose server is up and whose last run failed says 'last run 
 	expect(html).not.toContain("dev_steps_py: failed");
 });
 
-test("V3-1: a graph its server does not serve now says 'not served now' on its row as in the graphs tooltip", () => {
+test("V3-1: a graph its server answers without listing says 'not served now' on its row as in the graphs tooltip", () => {
 	const html = railWith(
 		{
 			url,
 			language: "python",
-			up: false,
-			state: "cant-reach",
+			up: true,
+			state: "up",
 			graphs: [
 				{
 					graph_id: "dev_steps_py",
 					assistant_id: "a",
 					name: "dev_steps_py",
-					state: "cant-reach",
 					runCount: 2,
 				},
 			],

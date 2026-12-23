@@ -381,6 +381,16 @@ function Server(props: { server: AgentServerState; rail: RailProps }) {
 					{said.notServed}
 				</div>
 			)}
+			{/* IS-3: a server down, what it served when last seen, as bare gbench says it */}
+			{said?.lastSeen && (
+				<div
+					className="sst"
+					data-testid="server-last-seen"
+					data-component="server-last-seen"
+				>
+					{said.lastSeen}
+				</div>
+			)}
 			<Graphs graphs={server.graphs} rail={rail} />
 		</section>
 	);
