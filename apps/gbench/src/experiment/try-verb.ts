@@ -17,12 +17,13 @@ import type {
 } from "../records";
 import { Versions } from "../versions";
 import { originalIn, triedText } from "./experiment-state";
-import { REPLAYS, Stopped } from "./replays";
+import { REPLAYS } from "./replays";
 import { replaysText } from "./replays-text";
 import { judgingAgentBeside } from "./scored";
 import { caseLines } from "./show-case";
 import { CONVERSATIONS_LEAST } from "./split";
 import { crashedText } from "./start-verb";
+import { Stopped } from "./stopped";
 import {
 	besideIt,
 	experimentToTry,

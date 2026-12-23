@@ -3,7 +3,7 @@
 // fails every time, the service is down, a model nobody agreed to pay for. A whole graph's case is given its pinned seed
 // as the replay's seed file first, which its version server's hook fills the replay's private store from (store-capture §5).
 
-import { EXIT, type ExitCode } from "@graph-bench/contracts";
+import { EXIT } from "@graph-bench/contracts";
 import { Capture } from "../capture";
 import { Cost, capGate, countUnkept, priceItText } from "../cost";
 import { plural } from "../lib/plural";
@@ -12,6 +12,7 @@ import type { CaseRecord, HeldSample, Records, SampleRecord } from "../records";
 import { Replay, ReplayEnded, type ReplayTarget } from "../replay";
 import { Versions, type VersionsAt } from "../versions";
 import { experimentAddress, ownPrefix } from "./experiment-state";
+import { onServerNow, ServerStarts } from "./line-servers";
 import {
 	atOnceFirst,
 	RATE_LIMIT_WAITING,
@@ -20,6 +21,7 @@ import {
 } from "./rate-limit-room";
 import { progressText, type ReplaysDone, replaysInOf } from "./replays-text";
 import { linePaceWordsOf } from "./stage-times";
+import { Stopped } from "./stopped";
 
 /** Replays in flight at most unless gbench.json's `replay."at once"` says; the room starts under it and rises to it while
  * the model's API answers every one (T45, T148). */
@@ -84,17 +86,6 @@ export function replaySender(
 		},
 		estimate: (found) => Replay.estimate(records, found, through),
 	};
-}
-
-/** Why work stopped, what to run next, and how the line ends. */
-export class Stopped extends Error {
-	constructor(
-		why: string,
-		readonly next: string[],
-		readonly exit: ExitCode = EXIT.refused,
-	) {
-		super(why);
-	}
 }
 
 interface ToReplay {
@@ -269,18 +260,11 @@ export async function replayed(
 	say(`${names.join(", ")}: starting its server`);
 	const targets = new Map<string, ReplayTarget>();
 	const keyOf = ({ found, version }: ToReplay) => `${found.name}\n${version}`;
-	/** The version whose server was started last in this line, and how many times in a row (C3-3). */
-	const startedInARow = { version: "", starts: 0 };
+	const starts = new ServerStarts();
 	/** A case checked on its version, and every case of that version sent to the server this check found. */
 	const checked = async (each: ToReplay) => {
 		const target = await sender.check(each.found, each.version);
-		// versions sharing the bench's one worktree stop each other's servers: only one started again alone counts
-		if (target.served?.reused === false) {
-			startedInARow.starts =
-				startedInARow.version === each.version ? startedInARow.starts + 1 : 1;
-			startedInARow.version = each.version;
-			refuseRestartLoop(each.version, startedInARow.starts, target);
-		}
+		starts.count(each.version, target);
 		targets.set(keyOf(each), target);
 		onServerNow(targets, toSend, keyOf, each.version, target);
 	};
@@ -547,55 +531,6 @@ function hungAgain(
 }
 
 const failedKey = ({ found, version }: ToReplay) => `${found.name}/${version}`;
-
-/**
- * A version's targets on the server its latest check found: a check may start the server anew, on another port (its
- * copied files changed meanwhile), and a replay sent to the port before meets nothing.
- */
-function onServerNow(
-	targets: Map<string, ReplayTarget>,
-	toSend: readonly ToReplay[],
-	keyOf: (each: ToReplay) => string,
-	version: string,
-	now: ReplayTarget,
-): void {
-	for (const each of toSend.filter((one) => one.version === version)) {
-		const target = targets.get(keyOf(each));
-		// a stand-in's targets may hold no connection
-		if (target && target.connection?.url !== now.connection?.url)
-			targets.set(keyOf(each), {
-				...target,
-				served: now.served,
-				connection: now.connection,
-			});
-	}
-}
-
-/** C3-3: restarts of one version's server in a line before it stops: one that never stays up only reloads its graphs. */
-const RESTARTS_MOST = 2;
-/** The server log's last lines a stopped line shows. */
-const LOG_TAIL_SHOWN = 10;
-
-/** Its server started `starts` times in a row in this line, past `RESTARTS_MOST` times again: stopped, exit 4, with that
- * server's own log and its last lines. */
-function refuseRestartLoop(
-	version: string,
-	starts: number,
-	{ served }: ReplayTarget,
-): void {
-	if (starts <= RESTARTS_MOST) return;
-	const log = served.log;
-	throw new Stopped(
-		[
-			`${version}'s server was started ${starts} times in this line and never kept for a replay; nothing more is sent${log ? `; its log: ${log}` : ""}`,
-			...(log
-				? Versions.logTailOf(log, LOG_TAIL_SHOWN).map((line) => `  ${line}`)
-				: []),
-		].join("\n"),
-		["gbench show"],
-		EXIT.noProgress,
-	);
-}
 
 /** Met no server twice, its server started anew between: the line stops, saying why; the same line again only once. */
 function serverGone(
