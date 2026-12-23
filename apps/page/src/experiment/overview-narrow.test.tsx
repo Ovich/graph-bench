@@ -28,10 +28,15 @@ test("an experiment's line at a phone's width: what it asks beside when and how 
 	expect(row).toContain("grid-template-columns: auto minmax(0, 1fr) auto");
 	expect(row).toContain('"question question at"');
 	expect(row).toContain('"question question ended"');
+	// SQ10 (D1-10): the main question's chart on a line of its own, the card's whole width
+	expect(row).toContain('"chart chart chart"');
+	expect(ruleIn(narrow, `${grid} .dg-row > :nth-child(3)`)).toContain(
+		"grid-area: chart",
+	);
 	// the results under them, beside the best version alone: the most room the line has
 	expect(row).toContain('"best results results"');
 	// the results go over the lines they need, never cut at the edge
-	expect(ruleIn(narrow, `${grid} .dg-row > :nth-child(3)`)).toContain(
+	expect(ruleIn(narrow, `${grid} .dg-row > :nth-child(4)`)).toContain(
 		"white-space: normal",
 	);
 });
