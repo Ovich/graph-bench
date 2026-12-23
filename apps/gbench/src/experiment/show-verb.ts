@@ -35,6 +35,7 @@ import { confirmingOf } from "./finished";
 import { notWonAnswer } from "./not-won";
 import { Overview } from "./overview";
 import { shortList } from "./plan";
+import { roundToldOf, roundVerdictOf } from "./round-answer";
 import { roundShowLinesOf } from "./round-view";
 import { rubricLines } from "./rubric-history";
 import { judgedOnOf, setAsideIn, setAsideLines } from "./set-aside";
@@ -341,6 +342,15 @@ function versionAnswer(
 			[tryLine],
 			EXIT.done,
 		);
+	// sequential-testing §3.5 (P2, P3): a round that gives no verdict reads as its try answered it
+	const told = isEnded ? undefined : roundToldOf(records, experiment, verdict);
+	if (told)
+		return {
+			...answerOf(context, "show", told.text, told.next, EXIT.done, {
+				verdict,
+				...told.data,
+			}),
+		};
 	const record = records.comparisons.get(verdict.comparison);
 	const labelled = Object.entries(
 		record ? judgesOf(records, record) : {},
@@ -351,11 +361,19 @@ function versionAnswer(
 	const judgedOn = setAsideIn(experiment).has(version)
 		? judgedOnOf(records, experiment, version)
 		: undefined;
-	const [head = "", ...rest] = verdictLines(records, verdict);
 	const next =
 		isWaiting || isEnded
 			? { line: tryLine }
 			: nextOfVerdict(context, verdict, addresses.showLine);
+	// a complete round in waves: its waves' line, each guard breached, its next never finish (sequential-testing §3.5)
+	const read = roundVerdictOf(
+		records,
+		experiment,
+		verdict,
+		verdictLines(records, verdict),
+		[next.line],
+	);
+	const [head = "", ...rest] = read.lines;
 	return {
 		...answerOf(
 			context,
@@ -375,9 +393,9 @@ function versionAnswer(
 				]),
 				...("asks" in next && next.asks ? [`  ${next.asks}`] : []),
 			].join("\n"),
-			[next.line],
+			read.next,
 			EXIT.done,
-			{ verdict },
+			{ verdict, ...read.data },
 		),
 		...(record ? pageOf(context, record) : {}),
 	};

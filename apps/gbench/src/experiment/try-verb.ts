@@ -7,11 +7,8 @@ import { resolve } from "node:path";
 import {
 	EXIT,
 	fullPastOutOfReachWordsOf,
-	notReplayedWordsOf,
 	outOfReachBeforeWordsOf,
-	quickLookWordsOf,
 	stopHintOf,
-	stopWordsOf,
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
@@ -30,14 +27,8 @@ import { Versions } from "../versions";
 import { originalIn, triedText } from "./experiment-state";
 import { REPLAYS, Stopped } from "./replays";
 import { replaysText } from "./replays-text";
-import {
-	judgmentsAPairOf,
-	notReplayedOf,
-	outOfReachBeforeOf,
-	type RoundEnd,
-	roundRun,
-	roundTallyOf,
-} from "./round-run";
+import { roundToldOf, roundVerdictOf } from "./round-answer";
+import { outOfReachBeforeOf, type RoundEnd, roundRun } from "./round-run";
 import { judgingAgentBeside } from "./scored";
 import { caseLines } from "./show-case";
 import { CONVERSATIONS_LEAST } from "./split";
@@ -286,20 +277,27 @@ async function measured(
 	const judgedOn = records.comparisons.get(
 		verdict.comparison,
 	) as ComparisonRecord;
+	const read = roundVerdictOf(
+		records,
+		experiment,
+		verdict,
+		verdictLines(records, verdict),
+		[next.line],
+	);
 	return {
 		...answerOf(
 			context,
 			"try",
 			[
-				...verdictLines(records, verdict),
+				...read.lines,
 				...(end.outOfReachAfter === undefined
 					? []
 					: [`  ${fullPastOutOfReachWordsOf(end.outOfReachAfter)}`]),
 				...(next.how ? [`  ${next.how}`] : []),
 			].join("\n"),
-			[next.line],
+			read.next,
 			EXIT.done,
-			{ verdict },
+			{ verdict, ...read.data },
 		),
 		...pageOf(context, judgedOn),
 	};
@@ -324,7 +322,6 @@ function roundAnswer(
 			{ version: name, ...data },
 		);
 	const experiment = records.experiments.running() as ExperimentRecord;
-	const { criteria } = judgedNow(records, experiment);
 	if (end.kind === "replayed")
 		return answer(
 			[
@@ -340,62 +337,22 @@ function roundAnswer(
 			[stopHintOf({ why: "futility" }), gbenchLine("show", name)],
 			{ stopped: { afterWave: null, why: "futility" } },
 		);
-	const replays = experiment.setup.replays;
-	if (end.kind === "quick look") {
-		const { won, of } = roundTallyOf(records, end.comparison);
-		const left = notReplayedOf(end.plan, 0, replays, criteria);
-		return answer(
-			[
-				quickLookWordsOf({
-					version: name,
-					replays: end.plan.wave0.length,
-					judgments: end.plan.wave0.length * judgmentsAPairOf(criteria),
-					won,
-					of,
-				}).answer.replace(`${name} · `, ""),
-				...(left.conversations
-					? [
-							notReplayedWordsOf({
-								version: name,
-								...left,
-								after: "quick look",
-							}).answer,
-						]
-					: []),
-			],
-			[gbenchLine("try", name)],
-			{ quick: true },
-		);
-	}
-	const { stop, afterWave, plan } = end;
-	const deciding = experiment.setup.rounds?.[name]?.done.find(
-		({ wave }) => wave === afterWave,
+	const told = roundToldOf(
+		records,
+		experiment,
+		verdictOf(
+			records,
+			Versions.at(context),
+			experiment,
+			name,
+		) as VersionVerdict,
 	);
-	const decided = deciding && records.comparisons.get(deciding.comparison);
-	const { won, of } = decided
-		? roundTallyOf(records, decided)
-		: { won: 0, of: 0 };
-	const left = notReplayedOf(plan, afterWave, replays, criteria);
-	return answer(
-		[
-			stopWordsOf({
-				...stop,
-				afterWave,
-				counted: of,
-				worked: plan.worked.length,
-				won,
-			}),
-			...(left.conversations
-				? [notReplayedWordsOf({ version: name, ...left, after: "stop" }).answer]
-				: []),
-		],
-		[stopHintOf(stop), gbenchLine("show", name, "--not-won")],
-		{
-			stopped: {
-				afterWave,
-				why: stop.why,
-				...(stop.why === "guard" ? { guard: stop.guard } : {}),
-			},
-		},
-	);
+	if (!told) throw new Error(`${name}: its round gave no answer`);
+	return {
+		...answerOf(context, "try", told.text, told.next, EXIT.done, {
+			version: name,
+			...told.data,
+		}),
+		...(told.said ? { said: told.said } : {}),
+	};
 }
