@@ -120,18 +120,12 @@ const asRead = (
 	round: Round,
 	grader: CriterionGrader,
 	original: number[][],
-	spread: CriterionVerdict["winRate"],
+	spread: CriterionVerdict["spread"],
 	guardrail = false,
 ) => {
+	// C3-5: heldToSpread reads the A/A self-check's band around no change, its `spread`
 	const itself = spread
-		? [
-				{
-					reading: "q",
-					...(grader === "pairwise"
-						? { winRate: spread }
-						: { difference: spread }),
-				} as CriterionVerdict,
-			]
+		? [{ reading: "q", grader, spread } as CriterionVerdict]
 		: [];
 	return (completion: number[][][]) =>
 		heldToSpread(
@@ -224,19 +218,16 @@ function roundOf(
 	return { round, original };
 }
 
-/** A spread as its verdict shows it, in the question's units; sometimes none. */
+/**
+ * The original's band as a self-check carries it (C3-5): 0 ± a half-width in the question's units, a win rate around 0.5
+ * for pairwise; sometimes none.
+ */
 function spreadOf(random: () => number, grader: CriterionGrader) {
 	if (random() < 0.4) return undefined;
 	const half = random() * (grader === "single" ? 1 : 0.4);
-	const centre = (random() - 0.5) * 0.1;
-	const delta = { low: centre - half, high: centre + half };
 	return grader === "pairwise"
-		? {
-				value: 0.5 + centre / 2,
-				low: (delta.low + 1) / 2,
-				high: (delta.high + 1) / 2,
-			}
-		: { value: centre, ...delta };
+		? { low: (1 - half) / 2, high: (1 + half) / 2 }
+		: { low: -half, high: half };
 }
 
 for (const [grader, holes] of [
@@ -426,7 +417,8 @@ const SHOP_WAVES = [
 	[3, 4],
 	[5, 6],
 ];
-const SHOP_SPREAD = { low: (1 - 0.22) / 2, high: (1 + 0.24) / 2 };
+// §4.0's noise band −22 to +24, as C3-5 makes every band: around no change, 0 ± 23
+const SHOP_SPREAD = { low: (1 - 0.23) / 2, high: (1 + 0.23) / 2 };
 const SHOP = {
 	// wave 0 won 1 of 7; wave 1 won 1 of 3, its 9 cases 5 worse · 1 same · 3 better
 	A: [
@@ -611,9 +603,6 @@ test("§4.0: A stops after wave 1, v1 after wave 2, B and C never", () => {
 	expect(stopAfterOf(SHOP.C)).toBeUndefined();
 	// and C, judged whole, reads better
 	const round: Round = SHOP.C;
-	const read = asRead(round, "pairwise", [], {
-		value: 0.51,
-		...SHOP_SPREAD,
-	});
+	const read = asRead(round, "pairwise", [], SHOP_SPREAD);
 	expect(read(SHOP.C)?.standing).toBe("better");
 });
