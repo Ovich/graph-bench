@@ -6,10 +6,12 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
 	type ComparisonDetail,
+	EXIT,
 	type PairDetail,
 	standingWordOf,
 	type VersionDiff,
 } from "@graph-bench/contracts";
+import { showComparisonAnswer } from "../compare/comparison-show";
 import { FILE, shopWith } from "../experiment/shop.fixture";
 import { verdictOf } from "../experiment/verdict";
 import { git } from "../lib/git-fixture";
@@ -124,6 +126,93 @@ test("a version replayed and not judged: its cases and both outputs, no result; 
 	).json()) as PairDetail;
 	expect([same.a?.id, same.b?.id]).toEqual([pair.a?.id, pair.b?.id]);
 	expect(same.judgements.length).toBeGreaterThan(0);
+});
+
+test("a round in waves: each wave's comparison names every pair as the version's replays do, from its first replay to its result, the same size throughout (sequential-testing#D27)", async () => {
+	// 12 conversations of 3 cases: 6 worked on, the quick look then waves of 3 and 3; 6 held back
+	const shop = shopWith({
+		conversations: 36,
+		threadOf: (n) => `thread-${Math.ceil(n / 3)}`,
+	});
+	await shop.judged(shop.start());
+	await shop.judged(
+		shop.tryIt(shop.worktree("a", "thank you, it comes soon"), { full: true }),
+	);
+	const named = ({ pairs }: ComparisonDetail) =>
+		pairs.map((each) => `${each.id} ${each.case}`);
+	const replays = (await versionReplaysResponse(
+		shop.records,
+		"1",
+		"v1",
+	).json()) as ComparisonDetail;
+	const waves = shop.records.comparisons
+		.of(1)
+		.filter(({ setup }) => setup.b === "v1" && setup.wave);
+	expect(waves.map(({ setup }) => setup.wave?.k)).toEqual([0, 1, 2]);
+	const details = await Promise.all(
+		waves.map(
+			async ({ n }) =>
+				(await comparisonDetailResponse(
+					shop.records,
+					`${n}`,
+				).json()) as ComparisonDetail,
+		),
+	);
+	for (const detail of details) {
+		expect(named(detail)).toEqual(named(replays));
+		expect(detail.cases.map((each) => each.case)).toEqual(
+			replays.cases.map((each) => each.case),
+		);
+	}
+	// the quick look: one pair of each conversation's first case answered, the rest not in it (read after the round, all
+	// replayed by then)
+	const [quick] = details;
+	const answered = (detail?: ComparisonDetail) =>
+		(detail?.pairs ?? []).filter(
+			({ toReplay, readings }) =>
+				!toReplay && readings.every(({ pending }) => !pending),
+		);
+	expect(answered(quick)).toHaveLength(6);
+	expect(quick?.pairs).toHaveLength(18 * 3);
+	// a pair drawn in the quick look keeps its id, its two outputs and its answers in every later wave
+	const [first] = answered(quick);
+	const sidesIn = async ({ n }: { n: number }) =>
+		(await pairDetailResponse(
+			shop.records,
+			`${n}`,
+			first?.id,
+		).json()) as PairDetail;
+	const [early, late] = await Promise.all(
+		[waves[0], waves.at(-1)].map((each) => sidesIn(each as { n: number })),
+	);
+	expect([late?.a?.id, late?.b?.id]).toEqual([early?.a?.id, early?.b?.id]);
+	// the CLI names it so too: show compare:N points at the first pair the wave drew, and shows it by that id
+	const quickRecord = waves[0];
+	const shown = showComparisonAnswer(shop.context, `compare:${quickRecord?.n}`);
+	expect(shown.next).toEqual([
+		`gbench show compare:${quickRecord?.n}/${quickRecord?.setup.pairs[0]?.id}`,
+	]);
+	expect(
+		showComparisonAnswer(shop.context, `compare:${quickRecord?.n}/${first?.id}`)
+			.exit,
+	).toBe(EXIT.done);
+	// the conversations held back for finish, each with its labelled cases, for the Held back band
+	expect(quick?.heldBack).toHaveLength(6);
+	expect(quick?.heldBack?.[0]?.cases).toHaveLength(3);
+	expect(
+		quick?.heldBack?.flatMap(({ cases }) => cases.map((each) => each.case)),
+	).toEqual(
+		expect.arrayContaining(
+			(shop.records.experiments.get(1) as ExperimentRecord).setup.cases.test ??
+				[],
+		),
+	);
+	// a pair the quick look did not draw opens as the replays it has
+	const drawn = new Set(answered(quick).map(({ id }) => id));
+	const hollow = quick?.pairs.find(({ id }) => !drawn.has(id));
+	expect(
+		pairDetailResponse(shop.records, `${waves[0]?.n}`, hollow?.id).status,
+	).toBe(200);
 });
 
 test("a version finished with: both outputs of the final step; replays made to confirm it are no pair of its replays; the questions first asked are named", async () => {
