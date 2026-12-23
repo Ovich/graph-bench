@@ -109,10 +109,13 @@ export function Explained(props: {
 	/** What it is, for who does not see it: a drawing has no words. */
 	label?: string;
 	onPress?: () => void;
-	/** In a control that does something else: no button of its own, told with that one's focus when it is the one word there. */
+	/** In a control that does something else: no button of its own, told with that one's focus when it is the one word there,
+	 * or the first word there that `isToldFirst`. */
 	isInControl?: boolean | undefined;
+	/** In a control with several words: the one its focus tells. */
+	isToldFirst?: boolean | undefined;
 }) {
-	const { isInControl } = props;
+	const { isInControl, isToldFirst } = props;
 	const id = useId();
 	const word = useRef<HTMLElement>(null);
 	const { at, show, hide } = useTip<TipPlace>();
@@ -123,9 +126,17 @@ export function Explained(props: {
 	opens.current = open;
 	useEffect(() => {
 		const control = isInControl && word.current?.closest("button, a");
-		if (!control || control.querySelectorAll(".term").length > 1) return;
+		if (!control) return;
+		// asked at each focus: the words a control holds change while it stays
+		const isTold = () => {
+			const terms = control.querySelectorAll(".term");
+			const told =
+				control.querySelector(".term.told-first") ??
+				(terms.length === 1 ? terms[0] : undefined);
+			return told === word.current;
+		};
 		const onFocus = () => {
-			if (control.matches(":focus-visible")) opens.current();
+			if (control.matches(":focus-visible") && isTold()) opens.current();
 		};
 		control.addEventListener("focus", onFocus);
 		control.addEventListener("blur", hide);
@@ -135,7 +146,7 @@ export function Explained(props: {
 		};
 	}, [isInControl, hide]);
 	const own = {
-		className: `term ${props.className ?? ""}`,
+		className: `term${isToldFirst ? " told-first" : ""} ${props.className ?? ""}`,
 		"aria-label": props.label,
 		"aria-describedby": at && id,
 		onMouseEnter: open,

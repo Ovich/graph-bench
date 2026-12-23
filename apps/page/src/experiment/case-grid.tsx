@@ -8,41 +8,38 @@ import type {
 	PairRow,
 } from "@graph-bench/contracts";
 import { memo } from "react";
+import { Explained } from "../lib/explained";
 import { UnderscoreBreaks } from "../lib/underscore-breaks";
 import { deltaOf, deltaWords } from "./case-filters";
-import { identifierOf } from "./criterion-name";
+import { DISAGREED_TIP, deltaTipOf, UNSTABLE_TIP } from "./mark-tips";
 import { pairAnswerOf } from "./pair-answer";
 
-/** A case whose own samples spread: a mark beside its name. */
-const Unstable = ({ spread }: Pick<CaseSummary, "spread">) => (
-	<span
-		className="xp-unstable"
-		role="img"
-		aria-label="unstable"
-		title={`Unstable: its replays got very different answers${spread.reading ? ` on ${identifierOf(spread.reading)}` : ""}. One replay alone is not reliable.`}
-	>
-		±
-	</span>
+/** A case whose own samples spread: a mark beside its name, `± unstable` where there is room, its tip saying why. */
+const Unstable = () => (
+	<Explained className="xp-unstable" label="unstable" says={UNSTABLE_TIP}>
+		±<span className="xp-unstable-word"> unstable</span>
+	</Explained>
 );
 
 function Delta({
 	summary,
 	on,
+	a,
 	b,
 }: {
 	summary?: CaseSummary;
 	on?: string;
+	a: string;
 	b: string;
 }) {
 	const delta = on === undefined ? undefined : deltaOf(summary, on);
 	if (on === undefined || delta === undefined) return null;
 	return (
-		<span
-			className={delta > 0 ? "xp-ok" : delta < 0 ? "xp-err" : undefined}
-			title={`${b} against the original on ${identifierOf(on)}, in this case: above 0 better, below 0 worse.`}
-		>
-			Δ {deltaWords(delta)}
-		</span>
+		<Explained says={deltaTipOf(a, b, on)}>
+			<span className={delta > 0 ? "xp-ok" : delta < 0 ? "xp-err" : undefined}>
+				Δ {deltaWords(delta)}
+			</span>
+		</Explained>
 	);
 }
 
@@ -91,11 +88,21 @@ function Cell(props: {
 		);
 	}
 	const { words, short, lean, isSplit, title } = pairAnswerOf(reading, a, b);
+	const told = props.isCompact ? `${words}\n${title}` : title;
+	// the dashed outline says what it means in its own tip, with what the pair answered
+	if (isSplit)
+		return (
+			<Explained
+				isInControl
+				isToldFirst
+				className={`ab ${lean} xp-split`}
+				says={<span className="tip-lines">{`${told}\n${DISAGREED_TIP}`}</span>}
+			>
+				{props.isCompact ? short : words}
+			</Explained>
+		);
 	return (
-		<span
-			className={`ab ${lean}${isSplit ? " xp-split" : ""}`}
-			title={props.isCompact ? `${words}\n${title}` : title}
-		>
+		<span className={`ab ${lean}`} title={told}>
 			{props.isCompact ? short : words}
 		</span>
 	);
@@ -128,10 +135,10 @@ export const CaseGrid = memo(function CaseGrid(props: {
 					<code>
 						<UnderscoreBreaks name={name} />
 					</code>
-					{summary?.unstable && <Unstable spread={summary.spread} />}
+					{summary?.unstable && <Unstable />}
 				</span>
 				<span className="delta">
-					<Delta summary={summary} on={props.deltaOn} b={b} />
+					<Delta summary={summary} on={props.deltaOn} a={a} b={b} />
 				</span>
 			</div>
 			{rows.map((row) => (

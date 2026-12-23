@@ -14,9 +14,11 @@ import {
 import { countOf, denseDollarsOf } from "../lib/amount-words";
 import { callLabelOf } from "../lib/call-name";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
+import { Explained } from "../lib/explained";
 import { StoreDiff } from "../store";
 import { contextChangeOf, FoldedDiff } from "./code-diff";
 import { CriterionName } from "./criterion-name";
+import { DISAGREED_TIP } from "./mark-tips";
 import { type PairAnswer, pairAnswerOf } from "./pair-answer";
 import { askedIn, ReadableOutput } from "./readable-output";
 
@@ -351,14 +353,23 @@ const answerColumns: GridColumn<Answer>[] = [
 		key: "picked",
 		head: "Picked",
 		room: 110,
-		cell: ({ words, lean, isSplit, title }) => (
-			<code
-				className={`${TONE_OF[lean]}${isSplit ? " xp-split" : ""}`}
-				title={title}
-			>
-				{words}
-			</code>
-		),
+		cell: ({ words, lean, isSplit, title, reasons }) =>
+			// the dashed outline says what it means in its own tip, with what the pair answered
+			isSplit ? (
+				<Explained
+					isInControl={reasons.length > 0}
+					isToldFirst
+					says={
+						<span className="tip-lines">{`${title}\n${DISAGREED_TIP}`}</span>
+					}
+				>
+					<code className={`${TONE_OF[lean]} xp-split`}>{words}</code>
+				</Explained>
+			) : (
+				<code className={TONE_OF[lean]} title={title}>
+					{words}
+				</code>
+			),
 	},
 	{
 		key: "why",

@@ -35,7 +35,6 @@ import {
 	identifierOf,
 	identifierWidthOf,
 } from "./criterion-name";
-import { MarksKey } from "./marks-key";
 import { casesWordsOf } from "./verdict-figures";
 
 /** One of several, each in its words. */
@@ -319,6 +318,8 @@ const replaysWordsOf = (pairs: number, cases: number): string =>
 		? `${countOf(pairs / cases, "replay")} each`
 		: countOf(pairs, "replay");
 
+/** The room ` unstable` takes after a case's ± (experiment-page.css keeps it beside the name). */
+const UNSTABLE_WORD = 60;
 /** A case's paired difference, and the room between two columns. */
 const DELTA = 58;
 const GAP = 6;
@@ -368,17 +369,22 @@ export function CaseList(props: {
 		);
 	}, [shown, b, band]);
 	const readings = pairs[0]?.readings ?? [];
-	const first = Math.max(
+	const markOnly = Math.max(
 		nameWidthOf(cases.map((each) => each.case)),
 		leadWidthOf(a, b),
 	);
-	// the criteria named whole where they fit; else their numbers; else, their answers short too
-	const fits = (leasts: number[]) =>
-		room === undefined || room >= casesWide(first, leasts);
 	const answersLeast = answersLeastOf(readings, a, b);
 	const named = readings.map(({ reading }) =>
 		Math.max(answersLeast, identifierWidthOf(reading) + NAME_AROUND),
 	);
+	// `± unstable` beside a name where the criteria still fit named whole with it, the mark alone else; its room kept
+	// whether a case is unstable or not, so that none that turns unstable moves a name
+	const isUnstableSaid =
+		room === undefined || room >= casesWide(markOnly + UNSTABLE_WORD, named);
+	const first = isUnstableSaid ? markOnly + UNSTABLE_WORD : markOnly;
+	// the criteria named whole where they fit; else their numbers; else, their answers short too
+	const fits = (leasts: number[]) =>
+		room === undefined || room >= casesWide(first, leasts);
 	const numbered = readings.map(() => answersLeast);
 	const isNumbered = !fits(named);
 	const isCompact = isNumbered && !fits(numbered);
@@ -401,6 +407,7 @@ export function CaseList(props: {
 	return (
 		<section
 			data-component="NodeCases"
+			className={isUnstableSaid ? "unstable-said" : undefined}
 			style={
 				{
 					"--tracks": leasts
@@ -429,7 +436,6 @@ export function CaseList(props: {
 					)}
 				</span>
 			</div>
-			<MarksKey a={a} b={b} deltaOn={deltaOn} />
 			<CasesBand
 				box={bandBox}
 				list={list}

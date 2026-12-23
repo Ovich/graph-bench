@@ -304,30 +304,6 @@
 .xp-stage-line {
 	margin: -4px 0 14px;
 }
-/* MarksKey: the cases' marks said in words */
-.marks-key {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 4px 18px;
-	margin: 0 0 8px;
-	color: var(--mute);
-	font-size: var(--t2);
-}
-.marks-key b {
-	margin-right: 2px;
-	color: var(--ink);
-	font-weight: 600;
-}
-.marks-key code {
-	color: var(--ink);
-}
-/* the dashed outline an answer whose two judgments disagreed has, drawn alone (T146, W-14) */
-.marks-key .marks-key-split {
-	display: inline-block;
-	width: 18px;
-	height: 0.9em;
-	vertical-align: -1px;
-}
 .pair-halt {
 	margin: 0 0 10px;
 	font-size: var(--t2);

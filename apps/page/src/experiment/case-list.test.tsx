@@ -162,11 +162,22 @@ test("each case is a grid: its name and its paired difference on its head line, 
 	expect(html).not.toContain("1 pair<");
 	expect(html).toContain("Δ −1");
 	expect(html).toContain("Δ +0.5");
+	// each mark a term whose tip says what it means (mark-tips.ts); no legend line says it beside them
 	expect(
-		html.match(/aria-label="unstable" title="Unstable: its/g),
+		html.match(
+			/class="term xp-unstable" aria-label="unstable" type="button">±<span class="xp-unstable-word"> unstable<\/span>/g,
+		),
 	).toHaveLength(1);
+	expect(html).toMatch(/class="term "[^>]*><span class="xp-err">Δ −1</);
 	expect(orderIn(html)).toEqual(["c2", "c4", "c1", "c3"]);
-	expect(html).toContain("ab t xp-split");
+	expect(html).toContain('class="term told-first ab t xp-split"');
+	for (const legend of [
+		"how much better",
+		"so one alone is not reliable",
+		"picked differently",
+		"marks-key",
+	])
+		expect(html).not.toContain(legend);
 	expect(html).toContain('data-component="CaseOrder"');
 	// the questions named once, in the band over every case, their difference's column with them
 	expect(html.match(/data-component="CriterionName"/g)).toHaveLength(3);
