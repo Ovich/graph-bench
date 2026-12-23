@@ -23,8 +23,8 @@ import { forgetLangGraphConfigsBelow } from "../lib/langgraph-configs";
 import { spawnLogged } from "../lib/logged-command";
 import { processIsAlive } from "../lib/process-alive";
 import { isSameProcess, processTable } from "../lib/process-table";
-import { endProcessTree, treeStopLine } from "../lib/process-tree";
-import { Records, type VersionRecord } from "../records";
+import { endProcessTree } from "../lib/process-tree";
+import type { Records, VersionRecord } from "../records";
 import {
 	FORBIDDEN_PORT,
 	FREE_PORT_TRIES,
@@ -46,6 +46,13 @@ import {
 	writeHookSettings,
 } from "./project-config";
 import { lastErrorLineOf, missingModuleIn } from "./server-failure";
+import {
+	isRecordedStart,
+	isStillStarted,
+	recordedStartOf,
+	recordStart,
+	sayOlderServer,
+} from "./server-starts";
 import {
 	installServes,
 	placeCommit,
@@ -153,12 +160,6 @@ export function writeSeedFile(
 const hookKey = (root: string) => `hooked:${root}`;
 const hookedWith = (pid: number, { nodeFile }: VersionHook) =>
 	`${pid} ${nodeFile}`;
-
-/** A worktree's server as started: its PID and when, epoch ms; what tells it from a later program given that PID. */
-const startedKey = (root: string) => `started:${root}`;
-
-/** A server recorded with no start time (an older gbench's) whose stop line was said, by its PID: said once (T114). */
-const olderSaidKey = (root: string) => `older-said:${root}`;
 
 /** A server this instance started: its version's name and port, and when it started, until it is stopped. */
 export interface StartedServer {
@@ -297,18 +298,6 @@ export async function serveVersion(
 	};
 }
 
-/** The worktree's server as recorded at its start, that PID still the process started then (not a later program's). */
-function isRecordedStart(records: Records, root: string, pid: number): boolean {
-	const [startedPid, since] = (records.meta.get(startedKey(root)) ?? "")
-		.split(" ")
-		.map(Number);
-	return (
-		startedPid === pid &&
-		since !== undefined &&
-		isSameProcess(pid, since, startTimesOf(pid))
-	);
-}
-
 /** T59a: when a worktree last served a version, kept by its path: one unused for long is dropped at a start. */
 const usedKey = (root: string) => `used:${root}`;
 
@@ -406,7 +395,7 @@ async function startServed(
 	);
 	records.meta.set(hookKey(root), hookedWith(started.pid, setting.hook));
 	const since = Date.now();
-	records.meta.set(startedKey(root), `${started.pid} ${since}`);
+	recordStart(records, root, started.pid, since);
 	const serving = { port: freePort, pid: started.pid, copied, log };
 	startedHere.set(started.pid, {
 		name: version.name,
@@ -468,9 +457,7 @@ export async function stopVersion(
 ): Promise<void> {
 	const { pid, port } = version;
 	const root = runFolderOf(records, version);
-	const [startedPid, since] = (records.meta.get(startedKey(root)) ?? "")
-		.split(" ")
-		.map(Number);
+	const { pid: startedPid, since } = recordedStartOf(records, root);
 	const isOlderServer =
 		pid !== undefined &&
 		port !== undefined &&
@@ -498,22 +485,6 @@ export async function stopVersion(
 	records.versions.serving(version.name, { copied: [] });
 }
 
-/** T114 (R3): a server an older gbench started has no start time to tell it from a later program given its PID: never
- * killed, never waited for; the person told once how to stop it. */
-function sayOlderServer(
-	records: Records,
-	root: string,
-	pid: number,
-	port: number,
-): void {
-	if (records.meta.get(olderSaidKey(root)) === String(pid)) return;
-	records.meta.set(olderSaidKey(root), String(pid));
-	Records.sayOnce(
-		records.project.recordsFolder,
-		`version server pid ${pid} was started by an older gbench and is not stopped by this one: it still holds port ${port} and its files are kept, so this version starts again only once it ends; stop it: ${treeStopLine(pid)}`,
-	);
-}
-
 /**
  * The servers this instance started that no version records any more (GUI-3: a version re-pointed or restarted while its
  * old server ran), each ended by its PID tree, its port confirmed free.
@@ -536,11 +507,7 @@ async function endServer(server: StartedServer): Promise<void> {
 	const { pid, port, since } = server;
 	// AGENTS rule 6, T96 #9: a recorded PID ended only while the system says it started by then, never by a command
 	// line naming the port (any program can name it)
-	if (
-		since !== undefined &&
-		processIsAlive(pid) &&
-		isSameProcess(pid, since, startTimesOf(pid))
-	)
+	if (since !== undefined && isStillStarted(pid, since))
 		await endProcessTree(pid);
 	startedHere.delete(pid);
 	await waitPortFree(port, server.name);
@@ -553,9 +520,6 @@ function waitPortFree(port: number, name: string): Promise<void> {
 		`port ${port} to be free after ${name} stopped`,
 	);
 }
-
-const startTimesOf = (pid: number) =>
-	new Map(processTable([pid]).map((row) => [row.pid, row.startedMs]));
 
 /** The version's packages installed; false where it needs none. */
 async function install(
