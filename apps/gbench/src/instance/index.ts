@@ -832,6 +832,7 @@ export const Instance = {
 		}
 	},
 };
+export { bareBriefData } from "./bare-brief-data";
 export {
 	InstanceBusy,
 	InstanceSending,

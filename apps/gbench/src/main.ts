@@ -22,6 +22,7 @@ import {
 	startsHub,
 } from "./hub";
 import {
+	bareBriefData,
 	Instance,
 	LAUNCH_VERB,
 	launchSelf,
@@ -178,9 +179,7 @@ async function startOrJoinAnswer(
 			url: instance.url,
 			started: instance.started,
 			index: hub && "url" in hub ? hub.url : null,
-			// IS-5: the servers as the text says them, at the top as every verb's envelope carries them
-			servers: (brief.data as { servers?: unknown[] }).servers ?? [],
-			brief: { ...(brief.data as object), labSends },
+			...bareBriefData(brief.data, labSends),
 		},
 		truncated: false,
 		next: brief.next.length > 0 ? brief.next : ["gbench doctor"],
