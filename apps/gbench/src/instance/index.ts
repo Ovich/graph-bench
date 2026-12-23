@@ -15,7 +15,12 @@ import {
 	type VerbName,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { Calls, type RootEnd, type SeededRoot } from "../calls";
+import {
+	Calls,
+	type RootClosing,
+	type RootEnd,
+	type SeededRoot,
+} from "../calls";
 import { Capture } from "../capture";
 import { Cost, carrySpend, recountSeededRuns } from "../cost";
 import { AUTH_ENV, Discovery } from "../discovery";
@@ -1005,6 +1010,8 @@ function intakeOf({ records, folder, clock }: InstanceContext) {
 			roots: ReadonlySet<string>,
 			ended: ReadonlyMap<string, RootEnd>,
 		) => Recording.tagEntries(records, roots, ended),
+		rootsClosed: (closings: RootClosing[], file: string) =>
+			Runs.closeEntryRuns(checkoutOf(file).records, closings),
 	};
 }
 

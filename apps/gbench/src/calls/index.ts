@@ -33,7 +33,7 @@ import {
 } from "./capture-files";
 import { CaptureIntake } from "./capture-intake";
 
-export type { RootEnd, SeededRoot } from "./capture-intake";
+export type { RootClosing, RootEnd, SeededRoot } from "./capture-intake";
 
 import {
 	purgeCapturedAll,

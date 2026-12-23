@@ -105,6 +105,8 @@ const capturedOf = (row: CapturedRow): CapturedCallRecord => ({
 const fileOffsetKey = (file: string) => `capture_offset:${file}`;
 /** The record ids purged while a running process's file still held their lines (T60): the intake skips them until the file goes. */
 const filePurgedKey = (file: string) => `capture_purged:${file}`;
+/** L-1: the roots the file's process began and has not said ended, so its end closes their runs, whichever instance reads it. */
+const fileOpenRootsKey = (file: string) => `capture_open_roots:${file}`;
 
 /**
  * The calls of these assistants or these runs: by their LangGraph run id, and, as `ofRun` reads a run, an entry's run by
@@ -182,6 +184,25 @@ export function capturedCallReadsOf(database: Database) {
 					"SELECT COUNT(*) AS count FROM captured_calls WHERE run_id = ?",
 				)
 				.get(runId)?.count ?? 0,
+		/** How many captured calls a run has as `ofRun` reads them: by its LangGraph run id, and an entry's run its own calls
+		 * and its descendants' (L-3: what the page's run header counts moves with its calls). */
+		countOfRunTree: (runId: string): number =>
+			database
+				.query<{ count: number }, [string, string]>(
+					`SELECT COUNT(*) AS count FROM (SELECT id FROM captured_calls WHERE run_id = ? UNION SELECT id FROM captured_calls WHERE entry IN (WITH RECURSIVE below(entry) AS (
+						SELECT entry FROM entries WHERE entry = ? UNION SELECT e.entry FROM entries e JOIN below b ON e.parent_entry = b.entry
+					) SELECT entry FROM below))`,
+				)
+				.get(runId, runId)?.count ?? 0,
+		/** The roots the file's process began and has not said ended (L-1). */
+		openRootsOfFile: (file: string): Set<string> => {
+			const stored = database
+				.query<{ value: string }, [string]>(
+					"SELECT value FROM meta WHERE key = ?",
+				)
+				.get(fileOpenRootsKey(file))?.value;
+			return new Set(stored === undefined ? [] : JSON.parse(stored));
+		},
 		fileOffset: (file: string): number => {
 			const stored = database
 				.query<{ value: string }, [string]>(
@@ -278,9 +299,10 @@ export function capturedCallWritesOf(database: Database) {
 			).changes > 0,
 		/** A capture file was deleted: its offset and purged ids go with it, so a file of the same name (a reused pid) is read from its start. */
 		forgetFile: (file: string) => {
-			database.run("DELETE FROM meta WHERE key IN (?, ?)", [
+			database.run("DELETE FROM meta WHERE key IN (?, ?, ?)", [
 				fileOffsetKey(file),
 				filePurgedKey(file),
+				fileOpenRootsKey(file),
 			]);
 		},
 		/** Purged calls whose lines stay in the file (T60): kept out of the records until the file is forgotten. */
@@ -291,6 +313,14 @@ export function capturedCallWritesOf(database: Database) {
 		},
 		setFileOffset: (file: string, offset: number) =>
 			meta(fileOffsetKey(file), String(offset)),
+		/** The file's open roots, none forgetting the key (L-1). */
+		setOpenRootsOfFile: (file: string, roots: ReadonlySet<string>) => {
+			if (roots.size) meta(fileOpenRootsKey(file), JSON.stringify([...roots]));
+			else
+				database.run("DELETE FROM meta WHERE key = ?", [
+					fileOpenRootsKey(file),
+				]);
+		},
 		/** Deletes the calls started before `cutoff` (ISO) attached to no kept run (store-capture §4: a kept run's calls go
 		 * with it); returns how many. */
 		removeStartedBefore: (cutoff: string): number =>

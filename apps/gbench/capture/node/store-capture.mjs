@@ -245,13 +245,19 @@ async function entryBegun(graph, input, options) {
 			if (!output || "__interrupt__" in output.values) return;
 			outputSaid(entry, rootId, output.values);
 		},
-		end() {
+		end(thrown) {
 			entries.delete(entry);
 			if (parent) return;
 			rootCalls.delete(entry);
 			// a resend reuses the replay id: it starts from the seed, never from this attempt's writes
 			if (replay) privateStoreDropped(replay);
-			writeLine({ type: "root_ended", entry, root_run_id: rootId });
+			// L-1: the error a root's stream threw closes its run as error
+			writeLine({
+				type: "root_ended",
+				entry,
+				root_run_id: rootId,
+				...(thrown ? { error: String(thrown.error) } : {}),
+			});
 		},
 	};
 }
@@ -300,6 +306,7 @@ function patchPregel(Pregel) {
 			writeStatus("hook_error", { error: String(error) });
 		}
 		if (!begun) return yield* original.call(this, input, options);
+		let thrown;
 		try {
 			// each chunk passed on as it comes; the last one is the output only once the iterator returned on its own (T134)
 			let last;
@@ -312,8 +319,11 @@ function patchPregel(Pregel) {
 			} catch (error) {
 				writeStatus("hook_error", { error: String(error) });
 			}
+		} catch (error) {
+			thrown = { error };
+			throw error;
 		} finally {
-			begun.end();
+			begun.end(thrown);
 		}
 	};
 }
