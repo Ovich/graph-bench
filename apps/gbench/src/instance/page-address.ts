@@ -11,6 +11,26 @@ const REPLAYS = /^exp:(\d+)\/([^/:]+)(?:\/(p\d+))?$/;
 /** `exp:1/r10/v4/2`: one replay. */
 const REPLAY = /^exp:(\d+)\/([^/]+)\/([^/]+)\/(\d+)$/;
 
+/** `gbench://shop/exp:1/r10/v4/2`: a replay by its kept id, as the page's foot shows it. */
+const KEPT_REPLAY =
+	/^((?:gbench:\/\/[^/]+\/)?exp:(\d+)\/)([^/]+)\/([^/]+)\/(\d+)$/;
+
+/**
+ * V8-3: a replay typed by its kept id, `exp:<n>/<case>/<version>/<k>`, in the order `show` reads it,
+ * `exp:<n>/<version>/<case>/<k>`, before its version is read in the experiment's own numbering; any other word as typed.
+ */
+export function replayInShowOrder(records: Records, typed: string): string {
+	const [, before = "", n, name = "", version = "", k] =
+		KEPT_REPLAY.exec(typed) ?? [];
+	const cases = n ? records.experiments.get(Number(n))?.setup.cases : undefined;
+	const isCase = (word: string) =>
+		cases !== undefined &&
+		[...cases.tuning, ...(cases.test ?? [])].includes(word);
+	return isCase(name) && !isCase(version)
+		? `${before}${version}/${name}/${k}`
+		: typed;
+}
+
 /** What `show` is asked by that address; itself, where it is none of an experiment's. */
 export function shownAs(records: Records, typed: string): string {
 	const bare = typed.replace(PROJECT, "");

@@ -18,7 +18,11 @@ import {
 	tooLongText,
 } from "@graph-bench/contracts";
 import { plural } from "../lib/plural";
-import type { ComparisonRecord, Records } from "../records";
+import {
+	type ComparisonRecord,
+	type Records,
+	replayAddressOf,
+} from "../records";
 import { answersIn, answersNameOf } from "./judge-files";
 import { pairAnswersOf } from "./pair-answers";
 import { handOutSmaller } from "./partly-read";
@@ -485,9 +489,27 @@ const sideWords = (each: PairJudgement): string => {
 	return each.side === "both" ? "a, b" : each.side;
 };
 
+/**
+ * V8-3: a pair's two replays by the address `show` reads them by, in the comparison's experiment
+ * (`exp:<n>/<version>/<case>/<k>`), a replay another experiment made included; a replay it no longer holds keeps its id.
+ */
+export function pairAddressesOf(
+	records: Pick<Records, "experiments">,
+	comparison: ComparisonRecord,
+	pair: { a: string; b: string },
+): { a: string; b: string } {
+	const { experiment } = comparison.setup;
+	const held = records.experiments.held(experiment);
+	const addressOf = (sampleId: string) => {
+		const found = held.find((each) => each.sampleId === sampleId);
+		return found ? replayAddressOf(experiment, found) : sampleId;
+	};
+	return { a: addressOf(pair.a), b: addressOf(pair.b) };
+}
+
 /** One pair whole: its case, its samples, and per reading every answer on it. */
 export function pairLines(
-	records: Pick<Records, "comparisons">,
+	records: Pick<Records, "comparisons" | "experiments">,
 	comparison: ComparisonRecord,
 	pairId: string,
 ): string[] | undefined {
@@ -497,8 +519,9 @@ export function pairLines(
 	if (!pair || !answers) return undefined;
 	const picked = (value: number) =>
 		value === 1 ? setup.a : value === 0 ? setup.b : "tie";
+	const shown = pairAddressesOf(records, comparison, pair);
 	return [
-		`compare:${comparison.n}/${pair.id} · case ${pair.case} · ${setup.a} ${pair.a} · ${setup.b} ${pair.b}`,
+		`compare:${comparison.n}/${pair.id} · case ${pair.case} · ${setup.a} ${shown.a} · ${setup.b} ${shown.b}`,
 		...answers.map(
 			(each) =>
 				`  ${each.reading} · ${sideWords(each)}: ${each.side === "pair" ? picked(each.value) : String(each.value)}${each.why ? ` · ${each.why}` : ""}`,

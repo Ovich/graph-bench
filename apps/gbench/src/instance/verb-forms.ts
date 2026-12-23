@@ -10,7 +10,7 @@ import {
 } from "../experiment";
 import { refused } from "../lib/verb-answers";
 import { showVerb } from "../runs";
-import { shownAs } from "./page-address";
+import { replayInShowOrder, shownAs } from "./page-address";
 import type { VerbHandler } from "./verb-routes";
 
 const showAddressed: VerbHandler = async (context, request) => {
@@ -35,7 +35,15 @@ const isNumberedShow = (typed: string | undefined) =>
 	);
 
 /** `show`, an experiment's versions read and written in its own numbering (T16) before the address is told apart. */
-export const showAnyVerb: VerbHandler = async (context, request) => {
+export const showAnyVerb: VerbHandler = async (context, given) => {
+	const [typed, ...more] = given.args;
+	const request =
+		typed === undefined
+			? given
+			: {
+					...given,
+					args: [replayInShowOrder(context.records, typed), ...more],
+				};
 	if (!isNumberedShow(request.args[0])) return showAddressed(context, request);
 	// V5-m2: a bare version the experiment never numbered is refused, never read as another's kept name; V7-5: a commit it
 	// numbered since is pointed to its v<n>

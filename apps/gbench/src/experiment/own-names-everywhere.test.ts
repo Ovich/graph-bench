@@ -148,3 +148,81 @@ test("V7-6: a sample another experiment made reads as it does there, after that 
 	expect(where ?? when).toBeDefined();
 	expect(here.text).toContain(`· from exp:1 start ${where}`);
 });
+
+test("V8-2, V8-4: --against reads a version typed with its experiment as it reads the bare one, its verdicts and counts in --json too", async () => {
+	const { show } = await twoExperiments();
+	const bare = await show("exp:1/v2", { against: "v1" });
+	const qualified = await show("exp:1/v2", { against: "exp:1/v1" });
+	expect(qualified.exit).toBe(0);
+	expect(qualified.text).toBe(bare.text);
+	expect(qualified.data).toEqual(bare.data);
+	expect(bare.text).not.toContain("not asked");
+	const data = bare.data as {
+		judged: boolean;
+		questions: {
+			question: string;
+			says: string;
+			up: number;
+			down: number;
+			of: number;
+		}[];
+	};
+	expect(data.judged).toBe(true);
+	expect(data.questions).toHaveLength(bare.text.split("\n").length - 1);
+	for (const each of data.questions) {
+		expect(bare.text).toContain(`  ${each.question}: ${each.says}`);
+		expect(each.up + each.down).toBeLessThanOrEqual(each.of);
+	}
+	// another experiment's version is no side of this one's: refused, never read as this one's
+	const elsewhere = await show("exp:1/v2", { against: "exp:2/original" });
+	expect(elsewhere.exit).toBe(2);
+});
+
+test("V8-3: every address show prints of the experiments and their comparisons reads back, the page's replay form too", async () => {
+	const { shop, show, tryIt } = await twoExperiments();
+	await tryIt(shop.worktree("b", "it comes Monday"));
+	const { records } = shop;
+	const firsts = [
+		...records.experiments.list().map(({ n }) => `exp:${n}`),
+		...records.experiments
+			.list()
+			.flatMap(({ n }) =>
+				records.comparisons
+					.of(n)
+					.flatMap((comparison) => [
+						`compare:${comparison.n}`,
+						...comparison.setup.pairs.map(
+							(pair) => `compare:${comparison.n}/${pair.id}`,
+						),
+					]),
+			),
+	];
+	const ADDRESS = /\bexp:\d+\/[^\s'"`,;·)\]]+/g;
+	const printed = new Set<string>();
+	for (const first of firsts) {
+		const answer = await show(first);
+		expect(answer.exit).toBe(0);
+		const said = `${answer.text}\n${answer.next.join("\n")}\n${JSON.stringify(answer.data)}`;
+		for (const [address] of said.matchAll(ADDRESS)) printed.add(address);
+	}
+	// a pair names its two replays by the address show reads them by
+	const pair = await show(
+		firsts.find((each) => /^compare:\d+\/p/.test(each)) ?? "",
+	);
+	expect(pair.text).toMatch(/exp:\d+\/(original|v\d+)\/[^/\s]+\/\d+/);
+	expect(printed.size).toBeGreaterThan(0);
+	const unread = [];
+	for (const address of printed)
+		if ((await show(address)).exit !== 0) unread.push(address);
+	expect(unread).toEqual([]);
+	// the page's foot names a replay by its kept id: it reads as the address the pair prints
+	const [comparison] = records.comparisons.of(1);
+	const [first] = comparison?.setup.pairs ?? [];
+	const [, address] =
+		/· original (\S+)/.exec(
+			(await show(`compare:${comparison?.n}/${first?.id}`)).text,
+		) ?? [];
+	const byId = await show(first?.a ?? "");
+	expect(byId.exit).toBe(0);
+	expect(byId.text).toBe((await show(address ?? "")).text);
+});

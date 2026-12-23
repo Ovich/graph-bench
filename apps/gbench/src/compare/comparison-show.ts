@@ -10,6 +10,7 @@ import {
 	comparisonLines,
 	comparisonState,
 	judgesRead,
+	pairAddressesOf,
 	pairLines,
 } from "./comparison-state";
 
@@ -40,8 +41,9 @@ export function showComparisonAnswer(
 			EXIT.done,
 			{ comparison: state },
 		);
+	const pair = record.setup.pairs.find((each) => each.id === pairId);
 	const lines = pairLines(context.records, record, pairId);
-	if (!lines)
+	if (!pair || !lines)
 		return refused(context, "show", `${state.address} has no pair ${pairId}`, [
 			gbenchLine("show", state.address),
 		]);
@@ -51,6 +53,7 @@ export function showComparisonAnswer(
 		lines.join("\n"),
 		[gbenchLine("show", state.address)],
 		EXIT.done,
-		{ pair: record.setup.pairs.find((each) => each.id === pairId) },
+		// V8-3: its two replays by the addresses its line prints, each read back by show
+		{ pair: { ...pair, ...pairAddressesOf(context.records, record, pair) } },
 	);
 }

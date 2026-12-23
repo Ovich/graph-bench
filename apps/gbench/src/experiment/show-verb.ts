@@ -614,14 +614,31 @@ function caseAnswer(
 	};
 }
 
+/** One question of `show <version> --against <version>` as `--json` carries it: its words as the line says them, and its
+ * counts (V8-4); each side's when the two were judged against the original alone. */
+type AgainstQuestion = { question: string } & (
+	| { says: string; up: number; down: number; of: number }
+	| { sides: Record<string, string | null> }
+);
+
 /** Two versions side by side: judged against each other where they were, else each against the original. */
 function againstAnswer(
 	context: VerbContext<Records>,
 	experiment: ExperimentRecord,
 	version: string,
-	against: string,
+	typedAgainst: string,
 ): VerbAnswer {
 	const { records } = context;
+	// V8-2: `--against exp:<n>/v1` is the version `--against v1` is, read in this experiment; another one's is refused
+	const [, of] = IN_EXPERIMENT.exec(typedAgainst) ?? [];
+	if (of && Number(of) !== experiment.n)
+		return refused(
+			context,
+			"show",
+			`--against reads a version of exp:${experiment.n}, beside ${version}; ${typedAgainst} is exp:${of}'s`,
+			[gbenchLine("show", `exp:${experiment.n}/${version}`)],
+		);
+	const against = versionIn(typedAgainst);
 	const original = originalIn(records, experiment);
 	// V7-3: judged against each other either way round, read the same: the one judged against the other says its words
 	const forward = comparisonOf(records, experiment, against, version);
@@ -634,11 +651,16 @@ function againstAnswer(
 		between && betweenState
 			? questionReasonsOf(records, between, betweenState)
 			: undefined;
-	const direct = new Map(
-		(betweenState?.verdicts ?? []).map((each) => [
-			each.reading,
-			[questionWordOf(each), reasonOf?.(each)].filter(Boolean).join(" · "),
-		]),
+	const direct = (betweenState?.verdicts ?? []).map(
+		(each): AgainstQuestion => ({
+			question: each.reading,
+			says: [questionWordOf(each), reasonOf?.(each)]
+				.filter(Boolean)
+				.join(" · "),
+			up: each.moved.up,
+			down: each.moved.down,
+			of: each.n,
+		}),
 	);
 	const on = (a: string, b: string) => {
 		const record = comparisonOf(records, experiment, a, b);
@@ -657,19 +679,29 @@ function againstAnswer(
 			`${version} and ${against} are not both judged`,
 			[`gbench show ${version}`],
 		);
+	const apart = names.map(
+		(name): AgainstQuestion => ({
+			question: name,
+			sides: {
+				[version]: one.get(name) ?? null,
+				[against]: other.get(name) ?? null,
+			},
+		}),
+	);
+	const questions = between ? direct : apart;
 	return answerOf(
 		context,
 		"show",
 		[
 			`${version} against ${against}${between ? (forward ? "" : `, ${against} judged against ${version}`) : ", each judged against the original alone"}`,
-			...(between ? [...direct.keys()] : names).map((name) =>
-				between
-					? `  ${name}: ${forward ? "" : `${judgedOne} `}${direct.get(name)}`
-					: `  ${name}: ${version} ${one.get(name) ?? "not asked"} · ${against} ${other.get(name) ?? "not asked"}`,
+			...questions.map((each) =>
+				"says" in each
+					? `  ${each.question}: ${forward ? "" : `${judgedOne} `}${each.says}`
+					: `  ${each.question}: ${version} ${each.sides[version] ?? "not asked"} · ${against} ${each.sides[against] ?? "not asked"}`,
 			),
 		].join("\n"),
 		[`gbench show ${version}`],
 		EXIT.done,
-		{ judged: between !== undefined },
+		{ judged: between !== undefined, version, against, questions },
 	);
 }
