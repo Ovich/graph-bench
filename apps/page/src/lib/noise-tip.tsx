@@ -21,6 +21,8 @@ export interface NoiseTipSays {
 	how?: ReactNode;
 	/** Each a line the person copies: the page drives nothing, it hands the line over. */
 	commands?: readonly string[];
+	/** A step the tip leads to, last in it: `Open the case →`. */
+	act?: { words: string; onAct: () => void };
 }
 
 type NoiseTipState = "closed" | "shown" | "pinned";
@@ -94,7 +96,7 @@ function TipBox(props: {
 	box: React.RefObject<HTMLDivElement | null>;
 	onClose: () => void;
 }) {
-	const { title, rows, says, how, commands } = props.says;
+	const { title, rows, says, how, commands, act } = props.says;
 	return createPortal(
 		<div
 			ref={props.box}
@@ -128,6 +130,18 @@ function TipBox(props: {
 					))}
 				</div>
 			)}
+			{act && (
+				<button
+					type="button"
+					className="noise-tip-act"
+					onClick={() => {
+						props.onClose();
+						act.onAct();
+					}}
+				>
+					{act.words}
+				</button>
+			)}
 			{props.isPinned && (
 				<button
 					type="button"
@@ -143,7 +157,8 @@ function TipBox(props: {
 	);
 }
 
-/** A mark, drawn as a button, and its tip: on hover, focus and tap; pinned by a tap; ×, Escape or outside closes it. */
+/** A mark, drawn as a button, and its tip: on hover, focus and tap; pinned by a tap; ×, Escape or outside closes it. A
+ * mark that leads somewhere (`onPress`) goes there on a click or Enter; on touch its first tap pins the tip instead. */
 export function NoiseTip(props: {
 	tip: NoiseTipSays;
 	/** The mark's own classes. */

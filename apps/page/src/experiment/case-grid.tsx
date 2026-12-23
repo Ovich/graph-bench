@@ -1,4 +1,5 @@
-// One case, a grid of its own: on its head line its name and its paired difference; under it its pairs, each answer under
+// One case, a grid of its own: on its head's first line its name and its paired difference, on its second its business
+// case (`CaseLabel`); under it its pairs, each answer under
 // the criterion's name in the one band over all the cases (`CasesBand`). Every case is on the same tracks, so they line up
 // down the page. A cell says how
 // far it is: an outline, not replayed; plain, not judged; then its answer. A row opens its pair.
@@ -11,6 +12,7 @@ import {
 import { memo } from "react";
 import { UnderscoreBreaks } from "../lib/word-breaks";
 import { deltaOf } from "./case-filters";
+import { CaseLabel, type ConversationHeading } from "./case-label";
 import { identifierOf } from "./criterion-name";
 import { pairAnswerOf } from "./pair-answer";
 
@@ -114,9 +116,12 @@ export const CaseGrid = memo(function CaseGrid(props: {
 	isCompact: boolean;
 	/** The pair open, when it is one of these. */
 	shown?: string;
+	/** The conversation it is a turn of, for its label's tip. */
+	conversation?: Pick<ConversationHeading, "key" | "turns">;
 	onPair: (pair: string) => void;
 }) {
 	const { name, rows, summary, a, b } = props;
+	const firstPair = rows.find((row) => !row.toReplay)?.id;
 	return (
 		<section
 			className="xp-case"
@@ -134,6 +139,13 @@ export const CaseGrid = memo(function CaseGrid(props: {
 				<span className="delta">
 					<Delta summary={summary} on={props.deltaOn} b={b} />
 				</span>
+				<CaseLabel
+					name={name}
+					{...(summary ? { summary } : {})}
+					{...(props.conversation ? { conversation: props.conversation } : {})}
+					{...(firstPair ? { firstPair } : {})}
+					onOpen={props.onPair}
+				/>
 			</div>
 			{rows.map((row) => (
 				<button

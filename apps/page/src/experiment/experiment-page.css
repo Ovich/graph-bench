@@ -612,7 +612,7 @@ small.xp-room > .xp-score-interval {
 /* a case out of sight is not drawn; it takes the room it will */
 .xp-case {
 	content-visibility: auto;
-	contain-intrinsic-height: auto calc(26px + var(--rows) * 28px);
+	contain-intrinsic-height: auto calc(46px + var(--rows) * 28px);
 }
 /* always drawn: the others' room is measured from it */
 .xp-case:first-child {
@@ -671,6 +671,64 @@ small.xp-room > .xp-score-interval {
 	padding-right: 10px;
 	text-align: right;
 	white-space: nowrap;
+}
+/* CaseLabel (sequential-testing §4.1 item 6): the head in two lines in every state, its business case on the second, one
+   line cut with an ellipsis; a click opens the case */
+.xp .xp-case-head {
+	grid-template-rows: 26px 20px;
+}
+.xp .xp-case-head > :is(.pid, .delta) {
+	grid-row: 1;
+}
+.xp .xp-case-head > .xp-case-label {
+	grid-row: 2;
+	grid-column: 1 / -2;
+	min-width: 0;
+	padding: 0 10px;
+	border-radius: var(--r);
+	color: var(--mute);
+	font-size: var(--t2);
+	line-height: 20px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	cursor: pointer;
+}
+.xp .xp-case-head > .xp-case-label:hover {
+	background: var(--hov);
+	color: var(--ink);
+}
+/* ConversationHead: the scenario over its cases, its turns and when it was recorded */
+.xp-conversation-head {
+	display: flex;
+	gap: 6px;
+	align-items: baseline;
+	box-sizing: border-box;
+	width: 100%;
+	min-width: var(--wide);
+	margin: 14px 0 4px;
+	padding: 2px 10px;
+	border-radius: var(--r);
+	color: var(--mute);
+	font-size: var(--t2);
+	white-space: nowrap;
+	overflow: hidden;
+}
+.xp-conversation-head:first-child {
+	margin-top: 0;
+}
+.xp .xp-conversation-head > b {
+	min-width: 0;
+	color: var(--ink);
+	font-weight: 600;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.xp-conversation-turns {
+	flex: none;
+}
+.xp-conversation-head + .xp-case {
+	margin-top: 0;
 }
 .xp .prow {
 	/* T51: a pair's row ends at its last cell: the difference's column is its case's alone */

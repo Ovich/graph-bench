@@ -116,3 +116,18 @@
 		border-radius: var(--rc) var(--rc) 0 0;
 	}
 }
+/* the step a tip leads to, last in it: `Open the case →` */
+.noise-tip-act {
+	display: block;
+	margin-top: 8px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--acc);
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+}
+.noise-tip-act:hover {
+	text-decoration: underline;
+}

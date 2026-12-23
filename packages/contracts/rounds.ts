@@ -463,6 +463,18 @@ export function caseLabelFallbackOf({
 	return `${tag === undefined ? "" : `${tag} · `}turn ${turn} · "${quoted}"`;
 }
 
+/** The characters a case's recorded output is cut under in its label's tip. */
+const TIP_OUTPUT_CHARS = 96;
+
+/** A case's recorded output as its label's tip shows it (sequential-testing §4.1 item 6): one line, cut at a word under
+ * 96 characters, with an ellipsis. */
+export function recordedOutputShortOf(output: string): string {
+	const line = output.replace(/\s+/g, " ").trim();
+	if (line.length <= TIP_OUTPUT_CHARS) return line;
+	const cut = line.lastIndexOf(" ", TIP_OUTPUT_CHARS - 1);
+	return `${line.slice(0, cut > 0 ? cut : TIP_OUTPUT_CHARS - 1).trimEnd()}…`;
+}
+
 /** A conversation's label: its first case's description, else `hotel · 9 turns`, else its key. */
 export function conversationLabelOf({
 	key,

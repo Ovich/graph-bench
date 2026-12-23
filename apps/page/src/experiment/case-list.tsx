@@ -9,6 +9,7 @@ import type {
 } from "@graph-bench/contracts";
 import {
 	type CSSProperties,
+	Fragment,
 	type RefObject,
 	useEffect,
 	useLayoutEffect,
@@ -30,6 +31,7 @@ import {
 	sameFilter,
 } from "./case-filters";
 import { CaseGrid, type Unanswered } from "./case-grid";
+import { ConversationHead, type ConversationHeading } from "./case-label";
 import {
 	CriterionName,
 	identifierOf,
@@ -337,6 +339,8 @@ export function CaseList(props: {
 	unanswered: Unanswered;
 	questions: ReadonlyMap<string, RubricCriterion>;
 	choice: CaseChoice;
+	/** Each conversation's head: over its cases while they go as recorded (sequential-testing §4.1 item 6). */
+	conversationHeads?: readonly ConversationHeading[];
 	shown?: string;
 	onPair: (pair: string) => void;
 }) {
@@ -398,6 +402,18 @@ export function CaseList(props: {
 				? readings[0]?.reading
 				: undefined;
 	const caseCount = new Set(pairs.map((row) => row.case)).size;
+	const conversationOf = useMemo(
+		() =>
+			new Map(
+				(props.conversationHeads ?? []).flatMap((head) =>
+					head.cases.map((name) => [name, head] as const),
+				),
+			),
+		[props.conversationHeads],
+	);
+	// a conversation's head over its first case shown, while the cases go as recorded: in another order they part
+	const isHeaded = "recorded" in order.by;
+	const headedAt = new Set<string>();
 	return (
 		<section
 			data-component="NodeCases"
@@ -441,21 +457,32 @@ export function CaseList(props: {
 				b={b}
 			/>
 			<div className="plist" data-component="CasePick" ref={list}>
-				{byCase.map(([name, rows]) => (
-					<CaseGrid
-						key={name}
-						name={name}
-						rows={rows}
-						summary={summaryOf.get(name)}
-						deltaOn={deltaOn}
-						a={a}
-						b={b}
-						unanswered={props.unanswered}
-						isCompact={isCompact}
-						{...(rows.some(({ id }) => id === shown) ? { shown } : {})}
-						onPair={props.onPair}
-					/>
-				))}
+				{byCase.map(([name, rows]) => {
+					const conversation = conversationOf.get(name);
+					const isFirstOfIt =
+						isHeaded &&
+						conversation !== undefined &&
+						!headedAt.has(conversation.key);
+					if (isFirstOfIt) headedAt.add(conversation.key);
+					return (
+						<Fragment key={name}>
+							{isFirstOfIt && <ConversationHead head={conversation} />}
+							<CaseGrid
+								name={name}
+								rows={rows}
+								summary={summaryOf.get(name)}
+								deltaOn={deltaOn}
+								a={a}
+								b={b}
+								unanswered={props.unanswered}
+								isCompact={isCompact}
+								{...(rows.some(({ id }) => id === shown) ? { shown } : {})}
+								{...(conversation ? { conversation } : {})}
+								onPair={props.onPair}
+							/>
+						</Fragment>
+					);
+				})}
 			</div>
 			<SidewaysBar of={list} />
 		</section>

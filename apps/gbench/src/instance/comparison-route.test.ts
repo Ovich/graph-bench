@@ -283,3 +283,21 @@ test("a whole graph's sample gives the pair its store; a step's sample none (sto
 	expect(sampleViewOf({ ...sample, store }).store).toEqual(store);
 	expect("store" in sampleViewOf(sample)).toBe(false);
 });
+
+test("each case's label tip: what it was asked, whole, and the original's recorded output, shortened (sequential-testing §4.1 item 6)", async () => {
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	const made = shop.worktree("a", "Monday it comes, thank you");
+	await shop.tryIt(made, { until: "replays" });
+	const detail = (await versionReplaysResponse(
+		shop.records,
+		"1",
+		"v1",
+	).json()) as ComparisonDetail;
+	expect(detail.cases.length).toBeGreaterThan(0);
+	for (const each of detail.cases)
+		expect(each).toMatchObject({
+			input: expect.stringContaining("question of"),
+			recordedOutput: `{ "reply": "thank you for writing, it comes Monday" }`,
+		});
+});
