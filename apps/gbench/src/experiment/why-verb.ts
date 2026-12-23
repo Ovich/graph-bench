@@ -22,7 +22,7 @@ import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, Records, SampleCallRecord } from "../records";
 import { experimentOfVersion } from "./experiment-state";
 import { type CaseShown, caseOf } from "./show-case";
-import { leftText } from "./verdict";
+import { leftText } from "./verdict-words";
 
 /** Other calls behind the same output, offered beside the answer. */
 const OFFERED_MOST = 3;

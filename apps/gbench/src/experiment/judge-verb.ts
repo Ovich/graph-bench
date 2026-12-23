@@ -6,10 +6,10 @@ import { plural } from "../lib/plural";
 import { answerOf } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, Records } from "../records";
-import { givenUpText, isJudgesStop, judgesUnheardWhy } from "./scored";
+import { givenUpText, isJudgesStop, judgesUnheardWhy } from "./judging-wait";
+import { Work } from "./line-queue";
+import { lackingOf } from "./line-wait";
 import { stuckMinutes } from "./stage-pace";
-import { Work } from "./work";
-import { lackingOf } from "./working";
 
 const JUDGE_LINE = "gbench judge";
 /** C3-2-10: files handed out so long with no answer are past the judges' own time: `gbench judge` says why. */

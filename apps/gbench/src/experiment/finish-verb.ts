@@ -23,9 +23,10 @@ import {
 	type Unsettled,
 } from "./finished";
 import { changedSince } from "./first-asked";
+import { judged, judgingAgentBeside, scored } from "./judging-wait";
+import { type Ways, working } from "./line-wait";
 import { replaysText } from "./replays-text";
 import { finishedLines, learntLines, writeReport } from "./report";
-import { judged, judgingAgentBeside, scored } from "./scored";
 import { CONVERSATIONS_LEAST } from "./split";
 import { Stopped } from "./stopped";
 import {
@@ -41,9 +42,8 @@ import {
 	versionReplayed,
 	withBeside,
 } from "./trying";
-import { line as lineOf, pageOf } from "./verdict";
+import { line as lineOf, pageOf } from "./verdict-words";
 import { nextVersionOn } from "./work-folder";
-import { type Ways, working } from "./working";
 
 export const finishVerbOf =
 	(ways: Ways = {}) =>

@@ -15,6 +15,8 @@ import type {
 import { ReplayEnded } from "../replay";
 import { VersionRefused, VersionServerEnded, Versions } from "../versions";
 import { finalStepOf } from "./final-step";
+import type { JudgesWait } from "./judging-wait";
+import { Work } from "./line-queue";
 import { Overview } from "./overview";
 import type { RateLimitWaits } from "./rate-limit-room";
 import {
@@ -27,9 +29,7 @@ import {
 	replaysMissing,
 } from "./replays";
 import type { ReplaysDone } from "./replays-text";
-import type { JudgesWait } from "./scored";
 import { Stopped } from "./stopped";
-import { Work } from "./work";
 
 /** How the work reaches the world; a test gives its own. */
 export interface Ways {

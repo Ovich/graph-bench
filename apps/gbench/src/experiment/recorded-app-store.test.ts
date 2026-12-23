@@ -21,8 +21,8 @@ import { git } from "../lib/git-fixture";
 import type { VerbContext } from "../lib/verb-handler";
 import { Records } from "../records";
 import { Runs } from "../runs";
+import type { Ways } from "./line-wait";
 import { startVerbOf } from "./start-verb";
-import type { Ways } from "./working";
 
 let standIn: StandIn;
 beforeAll(async () => {

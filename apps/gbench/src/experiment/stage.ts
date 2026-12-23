@@ -12,6 +12,7 @@ import {
 	stageNameOf,
 } from "@graph-bench/contracts";
 import type { ComparisonRecord, Records } from "../records";
+import { Work } from "./line-queue";
 import { type WaveUnderway, waveUnderwayOf } from "./round-view";
 import {
 	inFlightWords,
@@ -25,7 +26,6 @@ import {
 	type Standing,
 	type TrackKind,
 } from "./version-standing";
-import { Work } from "./work";
 
 /** What a stage's count counts. */
 const unitOf = (kind: TrackKind) =>

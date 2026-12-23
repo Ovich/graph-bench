@@ -2,7 +2,7 @@
 // judges finish; `compare` and `show compare:<n>` stay the reads of the verdict. It reads only while judging can be under
 // way: a line running, or files handed out lately; an idle bench reads nothing, and the next line reads what came in.
 import { Compare } from "../compare";
-import { Work } from "../experiment/work";
+import { Work } from "../experiment/line-queue";
 import type { InstanceContext } from "./verb-routes";
 
 export const JUDGE_WATCH_EVERY_MS = 5_000;

@@ -5,9 +5,9 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ReplayEnded } from "../replay";
 import { judgeVerbOf } from "./judge-verb";
+import { Work } from "./line-queue";
 import { RateLimitRoom } from "./rate-limit-room";
 import { shopWith } from "./shop.fixture";
-import { Work } from "./work";
 
 setDefaultTimeout(20_000);
 

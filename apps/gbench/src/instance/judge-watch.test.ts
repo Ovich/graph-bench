@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Compare } from "../compare";
-import { Work } from "../experiment/work";
+import { Work } from "../experiment/line-queue";
 import { Records } from "../records";
 import { JUDGE_WATCH_AFTER_MS, startJudgeWatch } from "./judge-watch";
 import type { InstanceContext } from "./verb-routes";

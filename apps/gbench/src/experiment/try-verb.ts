@@ -25,11 +25,12 @@ import type {
 } from "../records";
 import { VersionServerEnded, Versions } from "../versions";
 import { originalIn, triedText } from "./experiment-state";
+import { judgingAgentBeside } from "./judging-wait";
+import { lackingOf, type Ways, working } from "./line-wait";
 import { REPLAYS } from "./replays";
 import { replaysText } from "./replays-text";
 import { roundToldOf, roundVerdictOf } from "./round-answer";
 import { outOfReachBeforeOf, type RoundEnd, roundRun } from "./round-run";
-import { judgingAgentBeside } from "./scored";
 import { caseLines } from "./show-case";
 import { CONVERSATIONS_LEAST } from "./split";
 import { crashedText } from "./start-verb";
@@ -53,8 +54,7 @@ import {
 	type VersionVerdict,
 	verdictLines,
 	verdictOf,
-} from "./verdict";
-import { lackingOf, type Ways, working } from "./working";
+} from "./verdict-words";
 
 export const tryVerbOf =
 	(ways: Ways = {}) =>

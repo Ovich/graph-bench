@@ -24,15 +24,15 @@ import {
 import { readExperimentFile } from "./experiment-file";
 import { judgedOf, originalIn, samplesOf } from "./experiment-state";
 import { judgedPairsOf } from "./judged-pairs";
+import { scored } from "./judging-wait";
 import { offerLabels } from "./labels";
+import { type Ways, withReplays } from "./line-wait";
 import { referencesNow } from "./plan";
 import { scriptPlacesOf, withPrograms } from "./question-programs";
 import type { ReplaysDone } from "./replays-text";
-import { scored } from "./scored";
 import { refuseSetAside } from "./set-aside";
 import { Stopped } from "./stopped";
 import { keepWorkFolder } from "./work-folder";
-import { type Ways, withReplays } from "./working";
 
 /** A version as a line names it: by its name, or by what a folder had committed when it was typed. */
 export type VersionAsked = { name: string } | Committed;

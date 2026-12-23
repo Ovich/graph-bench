@@ -6,7 +6,7 @@
 // told from stuck.
 import type { StageTimeLeft } from "@graph-bench/contracts";
 import { plural } from "../lib/plural";
-import type { ReplaysInFlight } from "./work";
+import type { ReplaysInFlight } from "./line-queue";
 
 /** The minutes the rate is read over: items before them are how it went, not how it goes (T148's at-once, slowdowns). */
 const RECENT_MS = 5 * 60_000;

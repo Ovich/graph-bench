@@ -9,11 +9,11 @@ import { git } from "../lib/git-fixture";
 import type { ComparisonRecord, ExperimentRecord } from "../records";
 import { ReplayEnded } from "../replay";
 import { stateOf } from "./experiment-state";
+import { Work } from "./line-queue";
+import { waitMsOf } from "./line-wait";
 import { FILE, MODEL, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
-import type { VersionVerdict } from "./verdict";
-import { Work } from "./work";
-import { waitMsOf } from "./working";
+import type { VersionVerdict } from "./verdict-words";
 
 // git runs several times a version
 setDefaultTimeout(20_000);

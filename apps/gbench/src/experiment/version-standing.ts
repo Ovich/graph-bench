@@ -6,6 +6,7 @@ import type {
 	VersionProgress,
 } from "@graph-bench/contracts";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
+import { Work } from "./line-queue";
 import {
 	judgmentsCountOf,
 	type Round,
@@ -13,7 +14,6 @@ import {
 	roundOf,
 } from "./round";
 import type { StageTimed } from "./stage-times";
-import { Work } from "./work";
 
 /** The stages a version goes through on the track. */
 export type TrackKind = Exclude<StageKind, "dry-run" | "ended">;
@@ -55,7 +55,7 @@ export const judgingIn = (
  * under way; false: one under way on another, W-16: it stands as when none runs). A fold over its round: its replays, then
  * its judges, then the same on what confirms it.
  */
-export function standingOf(
+export function stageStandingOf(
 	records: Records,
 	experiment: ExperimentRecord,
 	{

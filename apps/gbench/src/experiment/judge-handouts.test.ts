@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Compare } from "../compare";
 import { Records } from "../records";
-import { Work } from "./work";
+import { Work } from "./line-queue";
 
 test("a bench restarted after handing out a judge file hands it out to nobody else", async () => {
 	const home = mkdtempSync(join(tmpdir(), "gbench-handouts-"));
@@ -22,7 +22,7 @@ test("a bench restarted after handing out a judge file hands it out to nobody el
 	const script = `
 		import { Compare } from ${JSON.stringify(join(import.meta.dir, "..", "compare", "index.ts"))};
 		import { Records } from ${JSON.stringify(join(import.meta.dir, "..", "records", "index.ts"))};
-		import { Work } from ${JSON.stringify(join(import.meta.dir, "work.ts"))};
+		import { Work } from ${JSON.stringify(join(import.meta.dir, "line-queue.ts"))};
 		const records = Records.open(${JSON.stringify(folder)}, { home: ${JSON.stringify(home)}, clock: () => new Date() });
 		console.log(JSON.stringify(Compare.handOut(["judge-1.txt", "judge-2.txt"], Work.handed(records), Date.now())));
 		records.close();`;

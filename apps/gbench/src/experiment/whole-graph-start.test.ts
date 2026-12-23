@@ -25,9 +25,9 @@ import { Records } from "../records";
 import { ReplayEnded } from "../replay";
 import { Runs } from "../runs";
 import { mostKeptGraphOf } from "./draft";
+import type { Ways } from "./line-wait";
 import { Overview } from "./overview";
 import { startVerbOf } from "./start-verb";
-import type { Ways } from "./working";
 
 const NOW = Date.parse("2026-12-21T10:00:00Z");
 const line = (fields: object) =>

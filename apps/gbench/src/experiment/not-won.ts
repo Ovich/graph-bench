@@ -15,7 +15,7 @@ import { answerOf } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, Records } from "../records";
 import { originalIn } from "./experiment-state";
-import { comparisonOf } from "./verdict";
+import { comparisonOf } from "./verdict-words";
 
 /** A case not won: on the main question, the version minus the original, and its judged pairs lost of them all. */
 interface CaseNotWon {

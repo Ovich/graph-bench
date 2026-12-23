@@ -3,10 +3,10 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
 import type { VerbAnswer } from "@graph-bench/contracts";
 import { judgeVerbOf } from "./judge-verb";
-import { judgingAgentBeside } from "./scored";
+import { judgingAgentBeside } from "./judging-wait";
+import { Work } from "./line-queue";
+import { working } from "./line-wait";
 import { answerJudgeFile, shopWith } from "./shop.fixture";
-import { Work } from "./work";
-import { working } from "./working";
 
 afterEach(() => {
 	setSystemTime();

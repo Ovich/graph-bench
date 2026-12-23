@@ -1,9 +1,9 @@
 // The brief's lines of the experiment side (T116d), beside the pool's and the budget's in the bare status: whether the
 // instance is busy, then the running experiment's stage (stage.ts) as the page shows it.
 import { type Records, versionNumbersOf } from "../records";
+import { Work } from "./line-queue";
 import { Overview } from "./overview";
 import { soFarWords } from "./stage-times";
-import { Work } from "./work";
 
 /**
  * `instance: idle` or `instance: busy · exp:3, below`, then the running experiment's stage and its judge files waiting,

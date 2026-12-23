@@ -21,7 +21,7 @@ import type {
 } from "../records";
 import { originalIn, ownPrefix, samplesOf } from "./experiment-state";
 import { finalStepOf } from "./final-step";
-import { comparisonOf } from "./verdict";
+import { comparisonOf } from "./verdict-words";
 
 /** A model call's raw answer printed up to here among a case's lines; the call alone shows it whole. */
 const SHOWN_MOST = 4_000;
