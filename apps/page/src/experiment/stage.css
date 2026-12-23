@@ -205,11 +205,12 @@
 	border-top: 1px solid var(--line);
 	color: var(--mute);
 }
-:is(.stage-steps > div, .time-left):is(:focus-visible, .open) > .stage-tip {
+:is(.stage-steps > div:focus-visible, .stage-steps > div.open, .time-left)
+	> .stage-tip {
 	display: block;
 }
 @media (hover: hover) {
-	:is(.stage-steps > div, .time-left):hover > .stage-tip {
+	.stage-steps > div:hover > .stage-tip {
 		display: block;
 	}
 }
