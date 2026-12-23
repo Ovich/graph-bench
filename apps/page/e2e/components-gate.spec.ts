@@ -605,6 +605,83 @@ test("the keyboard: a tip on focus, what opened has the keys, the first j opens 
 	expect(await here.evaluate((on) => on.matches(":focus-visible"))).toBe(true);
 });
 
+test("a pair's ReplayChain reads its steps in the order the replay ran them, wrapping at 390 and 1536 with nothing sideways", async ({
+	page,
+}) => {
+	// both sides ran past the step worked on, the second through steps the first never ran: each goes in where it ran
+	const ran = (steps: string[]) =>
+		steps.map((node, at) => ({ node, output: { ran: node }, at, ms: 10 }));
+	await page.route("**/api/comparisons/1/pairs/p1", async (route) => {
+		const pair = await (await route.fetch()).json();
+		pair.a.nodes = [
+			...pair.a.nodes,
+			...ran(["answer_placed", "entry_written"]),
+		];
+		pair.b.nodes = [
+			...pair.b.nodes,
+			...ran([
+				"answer_placed",
+				"skills_moved",
+				"entry_written",
+				"write_joined",
+				"highlights_restyled",
+			]),
+		];
+		await route.fulfill({ json: pair });
+	});
+	const chain = page.locator('[data-component="ReplayChain"]');
+	for (const width of [390, 1536]) {
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto(linkOf());
+		await goTo(page, "exp:1/compare:1/p1");
+		await expect(chain).toBeVisible();
+		await expect(chain.locator("li > button")).toHaveText([
+			/^callModel · worked on · judged$/,
+			/^answer_placed$/,
+			/^skills_moved$/,
+			/^entry_written$/,
+			/^write_joined$/,
+			/^highlights_restyled$/,
+		]);
+		// each step keeps its tooltip
+		await expect(chain.locator("li > button").first()).toHaveAttribute(
+			"title",
+			/^The step the versions change, and/,
+		);
+		const sideways = await page.evaluate(() =>
+			[document.documentElement, document.querySelector(".xp-chain")]
+				.filter(
+					(each): each is Element =>
+						each !== null && each.scrollWidth > each.clientWidth + 1,
+				)
+				.map((each) => each.className || each.tagName),
+		);
+		expect(sideways, `at ${width}`).toEqual([]);
+		// an arrow leads every step after the first, so a line that wraps starts on one and none ends a line alone
+		const arrows = await chain
+			.locator("li")
+			.evaluateAll((items) =>
+				items.map((item) => getComputedStyle(item, "::before").content),
+			);
+		expect(arrows[0]).toBe("none");
+		expect(arrows.slice(1).every((each) => each.includes("→"))).toBe(true);
+	}
+	// at 390 the chain wraps onto more than one line
+	await page.setViewportSize({ width: 390, height: 900 });
+	const tops = await chain
+		.locator("li")
+		.evaluateAll((items) =>
+			items.map((item) => Math.round(item.getBoundingClientRect().top)),
+		);
+	expect(new Set(tops).size).toBeGreaterThan(1);
+	// a step's button opens its outputs
+	await chain.getByRole("button", { name: /^skills_moved/ }).click();
+	await expect(
+		chain.getByRole("button", { name: /^skills_moved/ }),
+	).toHaveAttribute("aria-pressed", "true");
+	await page.unroute("**/api/comparisons/1/pairs/p1");
+});
+
 test("a server that stops is said in its menu row as bare gbench says it, no banner over the screen (T50, T126)", async ({
 	page,
 }) => {

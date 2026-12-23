@@ -832,11 +832,57 @@
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 4;
 }
-.xp-step {
-	margin-bottom: 12px;
+/* ReplayChain: the replay's steps in the order it ran them, a thin arrow from each to the next. The arrow leads the step
+   it points to, so a line that wraps starts on an arrow and none is left at a line's end; a step too long for the line
+   wraps inside its button, never sideways. */
+.xp-chain {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	row-gap: 4px;
+	min-width: 0;
+	margin: 0 0 12px;
+	padding: 0;
+	list-style: none;
 }
-.xp .xp-step button {
+.xp-chain li {
+	display: flex;
+	align-items: center;
+	min-width: 0;
+	max-width: 100%;
+}
+.xp-chain li + li::before {
+	flex: none;
+	padding: 0 6px;
+	color: var(--faint);
+	content: "→" / "";
 	font: var(--t2) var(--mono);
+}
+.xp .xp-chain button {
+	min-width: 0;
+	min-height: 24px;
+	padding: 0 8px;
+	border-radius: var(--r);
+	box-shadow: inset 0 0 0 1px var(--line);
+	color: var(--mute);
+	font: var(--t2) var(--mono);
+	overflow-wrap: anywhere;
+	text-align: left;
+}
+/* the step the experiment is about, worked on or judged: its frame drawn firmer than the steps it only ran through */
+.xp .xp-chain li[data-told] button {
+	box-shadow: inset 0 0 0 1px var(--line2);
+	color: var(--ink);
+}
+.xp .xp-chain button:hover:not([aria-pressed="true"]) {
+	background: var(--hov);
+	color: var(--ink);
+}
+.xp .xp-chain li button[aria-pressed="true"] {
+	background: var(--card);
+	box-shadow: 0 0 0 1px var(--acc);
+	color: var(--acc);
+	cursor: default;
 }
 .xp .both {
 	display: grid;

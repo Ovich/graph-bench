@@ -26,14 +26,22 @@ const dollars = (value: number | null) =>
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
-/** Every node either side ran, in the order they ran. */
-const nodesOf = (pair: PairDetail): string[] => [
-	...new Set(
-		[pair.a, pair.b].flatMap(
-			(side) => side?.nodes.map((each) => each.node) ?? [],
-		),
-	),
-];
+/**
+ * Every node either side ran, in the order they ran: one only the second side ran goes in after the step it followed
+ * there, never at the end.
+ */
+const nodesOf = (pair: PairDetail): string[] => {
+	const inRunOrder: string[] = [];
+	for (const side of [pair.a, pair.b]) {
+		let previous = -1;
+		for (const { node } of side?.nodes ?? []) {
+			const placed = inRunOrder.indexOf(node);
+			if (placed === -1) inRunOrder.splice(++previous, 0, node);
+			else previous = Math.max(previous, placed);
+		}
+	}
+	return inRunOrder;
+};
 
 /** The share of the input read from the cache, of what the calls sent. */
 const cacheShare = (calls: readonly SampleCallView[]) => {
@@ -632,23 +640,28 @@ export function PairView(props: {
 				</p>
 			)}
 			{steps.length > 1 && (
-				<div className="xp-seg xp-step" data-component="ReplayChain">
+				<ol
+					className="xp-chain"
+					data-component="ReplayChain"
+					aria-label="The steps the replay ran, in order"
+				>
 					{steps.map((each) => {
 						const { words, title } = stepTold(each);
 						return (
-							<button
-								type="button"
-								key={each}
-								aria-pressed={each === node}
-								title={title}
-								onClick={() => props.onStep?.(each)}
-							>
-								{each}
-								{words && <span className="xp-faint"> · {words}</span>}
-							</button>
+							<li key={each} data-told={words ? "" : undefined}>
+								<button
+									type="button"
+									aria-pressed={each === node}
+									title={title}
+									onClick={() => props.onStep?.(each)}
+								>
+									{each}
+									{words && <span className="xp-faint"> · {words}</span>}
+								</button>
+							</li>
 						);
 					})}
-				</div>
+				</ol>
 			)}
 			<div className="both" data-component="AtlasPair">
 				{([0, 1] as const).map((at) => (

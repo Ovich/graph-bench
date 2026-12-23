@@ -214,7 +214,7 @@ test("a replay that runs on to the final step shows what is finally seen; the st
 	expect(shownIn(html)).not.toContain("v4 said");
 	const pressed = (view: string) => {
 		const [, steps = ""] =
-			/data-component="ReplayChain">(.*?)<\/div>/.exec(view) ?? [];
+			/data-component="ReplayChain"[^>]*>(.*?)<\/ol>/.exec(view) ?? [];
 		return [
 			...steps.matchAll(
 				/aria-pressed="(\w+)" title="([^"]*)">(\w+)(?:<span[^>]*> · ([^<]*))?/g,
@@ -257,6 +257,28 @@ test("a replay that runs on to the final step shows what is finally seen; the st
 	const before = viewOf(pairOf(), undefined, { final, step: "send" });
 	expect(shownIn(before)).toContain("v4 said");
 	expect(before).not.toContain("ReplayChain");
+});
+
+test("the replay's steps read in the order it ran them, a step only one side ran in its place between the others", () => {
+	const chainOf = (view: string) =>
+		/data-component="ReplayChain"[^>]*>(.*?)<\/ol>/.exec(view)?.[1] ?? "";
+	const stepsIn = (view: string) =>
+		[...chainOf(view).matchAll(/<li[^>]*><button[^>]*>(\w+)/g)].map(
+			([, step]) => step,
+		);
+	const through = (version: string, steps: string[]) => ({
+		...sampleOf(version),
+		nodes: steps.map((node) => ({ node, output: { ran: node } })),
+	});
+	const html = viewOf(
+		pairOf({
+			a: through("original", ["write", "send"]),
+			b: through("v4", ["write", "sign", "send", "log"]),
+		}),
+	);
+	expect(stepsIn(html)).toEqual(["write", "sign", "send", "log"]);
+	// one step to the next: a list in order, each step an item holding its button
+	expect(html).toContain('<ol class="xp-chain"');
 });
 
 test("on one side the final step never ran: said there, the other's output beside it; on neither, the step improved", () => {
