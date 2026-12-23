@@ -16,7 +16,7 @@ import type {
 import { shuffled, sideByLot } from "./by-lot";
 import { type CheckMark, marksOf } from "./checks";
 import { drawnPairs } from "./drawn-pairs";
-import { handedOutAsOf, replyIdOf } from "./hand-outs";
+import { handedOutAsOf, replyIdOf, shownLinesOf } from "./hand-outs";
 import {
 	answersNameOf,
 	answersPathOf,
@@ -331,11 +331,11 @@ function drawPairwise(
 	// T143: each pair as shown either way round; one answered both ways takes those answers
 	const shownBoth = judged.map((each) => {
 		const shown = (first: string, second: string) =>
-			handedOutAsOf(question, each.pair.case, [
-				...each.read,
-				["output A", first],
-				["output B", second],
-			]);
+			handedOutAsOf(
+				question,
+				each.pair.case,
+				shownLinesOf(each.read, [first, second]),
+			);
 		return {
 			...each,
 			as: { a: shown(each.a, each.b), b: shown(each.b, each.a) },
@@ -408,7 +408,7 @@ function drawPairwise(
 							first === "a" ? [each.a, each.b] : [each.b, each.a];
 						return {
 							id,
-							lines: [...each.read, ["output A", shownA], ["output B", shownB]],
+							lines: shownLinesOf(each.read, [shownA, shownB]),
 						};
 					}),
 				}),
@@ -467,7 +467,7 @@ function drawSingle(
 		handedOutAsOf(
 			question,
 			each.of.case,
-			[...each.read, ["output", each.text]],
+			shownLinesOf(each.read, [each.text]),
 			isAgain,
 		);
 	const isReused = (each: Output, isAgain: boolean) =>
@@ -538,7 +538,7 @@ function drawSingle(
 					name,
 					replies: held.map((each) => ({
 						id: each.id,
-						lines: [...each.read, ["output", each.text]],
+						lines: shownLinesOf(each.read, [each.text]),
 					})),
 				}),
 			);

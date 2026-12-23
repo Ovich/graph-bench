@@ -4,6 +4,7 @@
 import { randomBytes } from "node:crypto";
 import type { RubricCriterion } from "@graph-bench/contracts";
 import type { ComparisonRecord, JudgeFileRecord, Records } from "../records";
+import { shownLinesOf } from "./hand-outs";
 import {
 	answersNameOf,
 	answersPathOf,
@@ -58,7 +59,7 @@ function shownOf(
 			item: fresh,
 			shown: {
 				id: fresh.id,
-				lines: [...readOf(pair.id), ["output A", first], ["output B", second]],
+				lines: shownLinesOf(readOf(pair.id), [first, second]),
 			},
 		};
 	}
@@ -73,7 +74,7 @@ function shownOf(
 		was: id,
 		case: pair.case,
 		item,
-		shown: { id, lines: [...readOf(pair.id), ["output", text]] },
+		shown: { id, lines: shownLinesOf(readOf(pair.id), [text]) },
 	};
 }
 
