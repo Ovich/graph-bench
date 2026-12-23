@@ -61,6 +61,9 @@ interface CaptureIntakeOptions {
 		roots: ReadonlySet<string>,
 		ended: ReadonlyMap<string, RootEnd>,
 	): void;
+	/** L-1: the roots of the project's own process whose end this read saw, in the checkout `file`'s process ran in: their
+	 * runs close. */
+	rootsClosed?(closings: RootClosing[], file: string): void;
 	/** Before each tick's read: the hook's settings file kept current. */
 	beforeRead?(): void;
 }
@@ -161,8 +164,14 @@ function seededEntriesIn(folder: string): Set<string> {
 /** T67b: where a root of a hook that says its end stands: `stopped`, its process gone before its `root_ended` line. */
 export type RootEnd = "running" | "ended" | "stopped";
 
-/** T67b: each file's roots begun and not yet ended, by its path, so its process's end stops them. */
-const openRootsOf = new Map<string, Set<string>>();
+/** L-1: how a root's run closes: at its `root_ended` line, with the error its stream threw; or its process ended first. */
+export interface RootClosing {
+	root: string;
+	/** When the end was read: the `root_ended` line's time, or the read's that found the process gone. */
+	at: string;
+	error?: string;
+	processEnded?: true;
+}
 
 /** T67b: a root's invoke from a hook that says its end marks it running, its `root_ended` line ended. */
 function noteRootEnd(
@@ -180,6 +189,13 @@ function noteRootEnd(
 		open.add(root);
 	}
 }
+
+/** L-1: a `root_ended` line, as its run closes. */
+const closingOf = (line: RootEndedLine): RootClosing => ({
+	root: line.root_run_id,
+	at: new Date(line.t).toISOString(),
+	...(typeof line.error === "string" ? { error: line.error } : {}),
+});
 
 /** One store capture line into the records; the root call it is of, when it says; false for a line of no store. */
 function keepStoreLine(
@@ -301,7 +317,10 @@ function readCaptureFiles(
 		};
 		// a version server's invocations make no run: replays and its other runs are never kept as runs, but a seeded run
 		const isVersions = name.startsWith(`${VERSIONS_CAPTURE_FOLDER}/`);
-		const open = openRootsOf.get(path) ?? new Set<string>();
+		// T67b, L-1: the roots begun and not yet ended, kept in the records so a later instance's read closes them too
+		const open = records.captured.openRootsOfFile(name);
+		const openBefore = [...open].join("\n");
+		const closings: RootClosing[] = [];
 		const keptEntryOf = options.keptEntry;
 		const keptEntry =
 			keptEntryOf &&
@@ -316,6 +335,8 @@ function readCaptureFiles(
 			}
 			if (parsed) noteRootEnd(parsed, ended, open);
 			const type = (parsed as { type?: unknown } | null)?.type;
+			if (type === "root_ended" && !isVersions)
+				closings.push(closingOf(parsed as RootEndedLine));
 			// a purged store's lines a running process's file still holds (T95, as T60's calls)
 			const entry = (parsed as { entry?: unknown } | null)?.entry;
 			if (
@@ -352,9 +373,16 @@ function readCaptureFiles(
 			if (complete) keep(complete);
 		}
 		if (gone) {
-			for (const root of open) ended.set(root, "stopped");
-			openRootsOf.delete(path);
-		} else if (open.size) openRootsOf.set(path, open);
+			const at = (options.clock ?? (() => new Date()))().toISOString();
+			for (const root of open) {
+				ended.set(root, "stopped");
+				if (!isVersions) closings.push({ root, at, processEnded: true });
+			}
+			open.clear();
+		}
+		if ([...open].join("\n") !== openBefore)
+			records.captured.setOpenRootsOfFile(name, open);
+		if (closings.length) options.rootsClosed?.(closings, path);
 		for (const incomplete of fold.endedCalls(gone)) keep(incomplete);
 		const settled = fold.settledBefore(read.endOfCompleteLines);
 		if (settled !== held) records.captured.setFileOffset(name, settled);

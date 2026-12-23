@@ -5,7 +5,14 @@ import type { Records } from "../records";
 type InstanceContext = VerbContext<Records>;
 
 import { addressedRunsOf } from "./addressed-runs";
-import { keepAppRun, keepEntry, keepEntryOutput } from "./app-runs";
+import {
+	closeEntryRuns,
+	keepAppRun,
+	keepEntry,
+	keepEntryOutput,
+	PROCESS_ENDED_WORDS,
+	runsInProgress,
+} from "./app-runs";
 import { folderRunsOf } from "./folder-runs";
 import { BLANK_THREAD_WHY, isBlankThread } from "./run-names";
 import { runStoreOf } from "./run-store";
@@ -37,6 +44,12 @@ export const Runs = {
 	keepEntry,
 	/** T134: an app entry's output, its run's values. */
 	keepEntryOutput,
+	/** L-1: the runs of the roots whose end the intake read, closed. */
+	closeEntryRuns,
+	/** L-1: what a run says when the app's process ended before it. */
+	PROCESS_ENDED_WORDS,
+	/** L-1: the runs going on now, of any origin. */
+	inProgress: runsInProgress,
 	observe,
 	rejoinRunning,
 	/** The runs an address names, for a verb acting on their records: a run, or every run of a thread. */

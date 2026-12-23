@@ -97,6 +97,8 @@ export interface RootEndedLine extends CaptureLineHead {
 	type: "root_ended";
 	entry: string;
 	root_run_id: string;
+	/** The error the root's stream threw, said; absent when it ended on its own (and from a hook before L-1). */
+	error?: string;
 }
 
 /** An app entry's output once its invoke completed, its own last "values" chunk as data, secrets out (T134): its run's

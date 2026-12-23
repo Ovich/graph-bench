@@ -36,7 +36,8 @@ function keyOf(records: Records, run: RunRow): string {
 		run.endedAt ?? "",
 		run.lastEventId ?? "",
 		records.calls.changeStampOf(run),
-		records.captured.countOfRun(run.runId),
+		// L-3: counted as the header's calls are, an entry's run by its entries too: the header moves with the body
+		records.captured.countOfRunTree(run.runId),
 		Cost.pricesStamp(records.project.folder),
 	].join("|");
 }

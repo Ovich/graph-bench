@@ -1,6 +1,7 @@
 // The runs no Agent Server lists (app-project#1261 §5): an app project's, each made from its first captured call and
 // ended at its last; and in any project, each served-graph invocation the hook saw in the app or nested in another
-// (store-capture §3), a run of its own graph. Created as ended, so the server watch never observes or rejoins one.
+// (store-capture §3), a run of its own graph. An invocation's run is running from its first line until its root's end is
+// read (L-1); the server watch never observes or rejoins one.
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -8,13 +9,17 @@ import {
 	APP_RUNS_URL,
 	type InvokeLine,
 	type InvokeOutputLine,
+	type RunStatus,
 } from "@graph-bench/contracts";
+import type { RootClosing } from "../calls";
 import { branchOf } from "../lib/repository";
 import {
 	APP_STARTED_BY,
 	type CapturedCallCreation,
 	entryRunOf,
+	isHookRun,
 	type Records,
+	type RunRow,
 	SEEDED_STARTED_BY,
 } from "../records";
 import { RUNS_SCAN_MAX } from "./consts";
@@ -39,7 +44,10 @@ function createAppRun(
 		runId: string;
 		threadId?: string;
 		startedAt: string;
-		endedAt: string;
+		/** None while it runs (L-1). */
+		endedAt?: string;
+		/** `success` when none: a run made whole. */
+		status?: RunStatus;
 		label?: string;
 		/** The name it was given (a seeded run's `--label`), the next one when none or taken. */
 		named?: string;
@@ -74,9 +82,9 @@ function createAppRun(
 		worktree: folder,
 		commit: commitOf(folder),
 		branch: branchOf(folder),
-		status: "success",
+		status: run.status ?? "success",
 		startedAt: run.startedAt,
-		endedAt: run.endedAt,
+		...(run.endedAt ? { endedAt: run.endedAt } : {}),
 		...(run.label ? { label: run.label } : {}),
 	});
 }
@@ -92,6 +100,8 @@ export function keepAppRun(
 	const ended = call.doneAt ?? call.startedAt;
 	const endMoved = (runId: string) => {
 		const known = records.runs.ofRunId(runId);
+		// L-1: a run still running has no end yet; its root's end closes it
+		if (known?.status === "running") return known;
 		if (known && (!known.endedAt || known.endedAt < ended))
 			records.runs.update(known, { endedAt: ended });
 		return known;
@@ -141,12 +151,86 @@ export function keepEntry(
 		runId,
 		threadId: line.thread,
 		startedAt,
-		endedAt: startedAt,
+		...(!seeded && runsUntilItsRootEnds(records, line)
+			? { status: "running" as const }
+			: { endedAt: startedAt }),
 		byBench: seeded !== undefined && !line.parentEntry,
 		...(seeded ? { seeded: { input: line.input } } : {}),
 		...(seeded?.label ? { label: seeded.label, named: seeded.label } : {}),
 	});
 }
+
+/**
+ * L-1: whether an invocation's run is running from its first line: a root whose hook says its end (T67b), or one nested
+ * in a root whose run is still running, closed with it.
+ */
+function runsUntilItsRootEnds(records: Records, line: InvokeLine): boolean {
+	if (!line.parentEntry) return line.endSaid === true;
+	const root = records.entries.get(line.root_run_id);
+	return (
+		root !== undefined && records.runs.ofRunId(root.runId)?.status === "running"
+	);
+}
+
+/** L-1: the words a run says when the app's process ended before its root did. */
+export const PROCESS_ENDED_WORDS = "the app's process ended before the run did";
+
+/** When the run's last captured call ended, its own calls and its nested entries'; none without a call. */
+function lastCallEndOf(records: Records, runId: string): string | undefined {
+	return records.captured
+		.ofRun(runId)
+		.map((call) => call.doneAt ?? call.startedAt)
+		.sort()
+		.at(-1);
+}
+
+/** What the root's own run becomes at its end: its stream's error, its process gone, or success. */
+function rootRunEnd(
+	closing: RootClosing,
+	endedAt: string,
+): Pick<RunRow, "status" | "endedAt" | "error"> {
+	if (closing.error !== undefined)
+		return { status: "error", endedAt, error: closing.error };
+	if (closing.processEnded)
+		return { status: "error", endedAt, error: PROCESS_ENDED_WORDS };
+	return { status: "success", endedAt };
+}
+
+/**
+ * L-1: each closed root's runs still running, its own and its nested entries', closed: the root's at its end (its last
+ * call when its process ended first), each nested one at its own last call, success.
+ */
+export function closeEntryRuns(
+	records: Records,
+	closings: readonly RootClosing[],
+): void {
+	for (const closing of closings) {
+		const rootEntry = records.entries.get(closing.root);
+		if (!rootEntry) continue;
+		const rootEnd = closing.processEnded
+			? (lastCallEndOf(records, rootEntry.runId) ?? closing.at)
+			: closing.at;
+		for (const entry of records.entries.ofRoot(closing.root)) {
+			const run = records.runs.ofRunId(entry.runId);
+			if (!run || run.status !== "running" || !isHookRun(run)) continue;
+			records.runs.update(
+				run,
+				entry.entry === closing.root
+					? rootRunEnd(closing, rootEnd)
+					: {
+							status: "success",
+							endedAt: lastCallEndOf(records, run.runId) ?? rootEnd,
+						},
+			);
+		}
+	}
+}
+
+/** L-1: the runs going on now, of any origin: the bench's, a server's, the app's; newest first. */
+export const runsInProgress = (records: Records): RunRow[] =>
+	records.runs
+		.list({ limit: RUNS_SCAN_MAX })
+		.filter((run) => run.status === "running" || run.status === "pending");
 
 /**
  * T134: an app entry's output, its run's values as a server run's state is: set only where the run has none (a server's
