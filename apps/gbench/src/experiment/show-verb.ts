@@ -15,6 +15,7 @@ import {
 	storeViewLines,
 } from "../compare";
 import { gbenchLine } from "../lib/command-lines";
+import { localTimeText } from "../lib/local-time";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
@@ -32,6 +33,7 @@ import {
 import { confirmingOf } from "./finished";
 import { Overview } from "./overview";
 import { shortList } from "./plan";
+import { roundShowLinesOf } from "./round-view";
 import { rubricLines } from "./rubric-history";
 import { judgedOnOf, setAsideIn, setAsideLines } from "./set-aside";
 import { callShownLines, caseOf, shownLines } from "./show-case";
@@ -225,6 +227,15 @@ function heldBackLines(
 		: [];
 }
 
+/** Each version's round in waves (sequential-testing §3.6), from the RoundView the page reads. */
+function roundLinesIn(records: Records, { n }: ExperimentRecord): string[] {
+	const clockOf = (iso: string) => localTimeText(iso).slice(11);
+	return (Overview.experimentOf(records, n)?.versions ?? []).flatMap(
+		({ name, round }) =>
+			round ? roundShowLinesOf(round, name, Date.now(), clockOf) : [],
+	);
+}
+
 /** Where it stands: the goal, each version with one word a question, what is under way. */
 function standsAnswer(
 	context: VerbContext<Records>,
@@ -257,6 +268,7 @@ function standsAnswer(
 			...versions.map(({ name }) =>
 				versionLine(records, experiment.n, original, name),
 			),
+			...roundLinesIn(records, experiment),
 			...setAsideLines(experiment),
 			...(goodEnough ? [`  good enough: ${goodEnough}`] : []),
 			...heldBackLines(records, experiment, original),

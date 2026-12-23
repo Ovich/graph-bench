@@ -73,6 +73,16 @@ test("what an experiment is, each version's result against the original, and its
 		phase: "running",
 		at: comparisons[0]?.at as string,
 		best,
+		// SQ6: the list's chart reads the best version's main question
+		main: {
+			version: "v1",
+			question: "says when",
+			winRate: expect.any(Object),
+			spread: expect.any(Object),
+			n: 6,
+			needed: 6,
+			word: "better",
+		},
 		stage: {
 			kind: "judging",
 			at: 3,

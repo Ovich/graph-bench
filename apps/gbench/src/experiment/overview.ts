@@ -19,6 +19,7 @@ import { Halts } from "./halts";
 import { heldReplays } from "./held-replays";
 import { isSelfCheck } from "./judged-pairs";
 import { roundOf } from "./round";
+import { mainResultOf, roundViewIn } from "./round-view";
 import { isJudgesStop } from "./scored";
 import { setupsOf } from "./setups";
 import { endedStage, lineJudgingStage, stageOf } from "./stage";
@@ -279,12 +280,16 @@ function experimentShown(
 					done: standing.done,
 					of: standing.of,
 				};
+			const round = original
+				? undefined
+				: roundViewIn(records, record, name, isWorkedOn);
 			const stage =
 				standing &&
 				(standing.done || original || progress || name === haltedName) &&
 				!setAside
-					? stageOf(records, standing, name, isWorkedOn, originalReplays)
+					? stageOf(records, standing, name, isWorkedOn, originalReplays, round)
 					: undefined;
+			const main = result && mainResultOf(records, result, round);
 			return {
 				name,
 				original,
@@ -298,6 +303,8 @@ function experimentShown(
 				...(progress ? { progress } : {}),
 				...(stage ? { stage } : {}),
 				...(setAside ? { setAside } : {}),
+				...(round ? { round } : {}),
+				...(main ? { main } : {}),
 			};
 		},
 	);
@@ -317,6 +324,10 @@ function experimentShown(
 		state.rubric.criteria,
 		atWork ? Work.before(records) : Number.POSITIVE_INFINITY,
 	);
+	// the list's chart: the best version's main question, else the version under way's
+	const lineMain = (
+		versions.find((each) => each.name === best?.version) ?? atWork
+	)?.main;
 	const ended = endedAs(records, state);
 	// V2-29: judge files waiting, said on the stage the page shows and the brief prints, one source
 	const judgeFiles =
@@ -342,6 +353,7 @@ function experimentShown(
 		),
 		...(ended ? { ended } : {}),
 		...(best ? { best } : {}),
+		...(lineMain ? { main: lineMain } : {}),
 		...(atWork?.progress
 			? { doing: { ...atWork.progress, on: atWork.why ?? atWork.name } }
 			: {}),
@@ -458,6 +470,7 @@ export const Overview = {
 		at,
 		ended,
 		best,
+		main,
 		doing,
 		stage,
 	}: OverviewExperiment): ExperimentLine => ({
@@ -467,6 +480,7 @@ export const Overview = {
 		at,
 		...(ended ? { ended } : {}),
 		...(best ? { best } : {}),
+		...(main ? { main } : {}),
 		...(doing ? { doing } : {}),
 		...(stage ? { stage } : {}),
 	}),

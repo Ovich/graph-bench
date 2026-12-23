@@ -7,7 +7,7 @@
 import type { RoundFacts, WaveMeasured } from "./round-view";
 import type { WaveConversation } from "./waves";
 
-export const REPLAY_DOLLARS = 0.0022;
+const REPLAY_DOLLARS = 0.0022;
 
 const casesOf = (key: string, count: number) =>
 	Array.from({ length: count }, (_, at) => `${key}-${"abcd"[at]}`);
@@ -19,7 +19,7 @@ const conversation = (
 ): WaveConversation => ({ key, cases: casesOf(key, count), tag });
 
 /** The worked conversations, oldest first is not needed: the plan says the order. */
-export const CONVERSATIONS: WaveConversation[] = [
+const CONVERSATIONS: WaveConversation[] = [
 	conversation("dec20-7a10", "hotel", 3),
 	conversation("dec19-0b3e", "nurse", 3),
 	conversation("today-e35c", "it", 3),
@@ -30,7 +30,7 @@ export const CONVERSATIONS: WaveConversation[] = [
 ];
 
 /** Waves 1–3, as `setup.waves` holds them. */
-export const PLAN = [
+const PLAN = [
 	["dec20-7a10", "dec19-0b3e", "today-e35c"],
 	["dec20-c4f1", "dec18-aa07"],
 	["dec19-5d22", "dec17-3e6d"],
