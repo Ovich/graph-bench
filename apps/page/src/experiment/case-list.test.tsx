@@ -10,6 +10,7 @@ import {
 	firstOrderOf,
 	pairsKept,
 } from "./case-filters";
+import { unansweredOf } from "./case-grid";
 import { CaseList, useCaseChoice } from "./case-list";
 
 const summary = (
@@ -129,7 +130,13 @@ test("what can be shown, each with how many there are: what has none is not offe
 
 const NO_QUESTIONS = new Map();
 
-function Listed({ of = pairs }: { of?: PairRow[] }) {
+function Listed({
+	of = pairs,
+	unanswered = "with the judges",
+}: {
+	of?: PairRow[];
+	unanswered?: ReturnType<typeof unansweredOf>;
+}) {
 	return (
 		<CaseList
 			pairs={of}
@@ -137,7 +144,7 @@ function Listed({ of = pairs }: { of?: PairRow[] }) {
 			threads={1}
 			a="original"
 			b="v2"
-			isAsked
+			unanswered={unanswered}
 			questions={NO_QUESTIONS}
 			choice={useCaseChoice("compare:1", of, cases)}
 			shown="p1"
@@ -198,4 +205,32 @@ test("while replays and answers come in the cases stay as recorded; a cell is an
 	// only what no answer moves can be chosen to order them by
 	expect(html).toContain(">recorded</option>");
 	expect(html).not.toContain(">spread</option>");
+});
+
+test("D2-4: a pair not answered says whether its judges have it, or, its line stopped, that it waits to be judged", () => {
+	expect(unansweredOf({ isAsked: false, isHalted: false })).toBe(
+		"not judged yet",
+	);
+	expect(unansweredOf({ isAsked: true, isHalted: false })).toBe(
+		"with the judges",
+	);
+	expect(unansweredOf({ isAsked: true, isHalted: true })).toBe(
+		"waiting to be judged",
+	);
+	const under = pairs.map(
+		(each): PairRow => ({
+			...each,
+			readings: each.readings.map((reading) => ({
+				...reading,
+				pending: true as const,
+			})),
+		}),
+	);
+	const html = renderToStaticMarkup(
+		<Listed of={under} unanswered="waiting to be judged" />,
+	);
+	expect(html).toContain(
+		'class="ab to-come" title="waiting to be judged">waiting to be judged',
+	);
+	expect(html).not.toContain("with the judges");
 });
