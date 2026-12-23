@@ -77,6 +77,7 @@ test("what an experiment is, each version's result against the original, and its
 		main: {
 			version: "v1",
 			question: "says when",
+			grader: "pairwise",
 			winRate: expect.any(Object),
 			spread: expect.any(Object),
 			n: 6,
