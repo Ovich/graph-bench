@@ -32,7 +32,7 @@ export const isLabPlace = (address: PageAddress): address is LabPlace =>
 	"lab" in address;
 
 /** Now (doc 1374): every graph's runs as they are recorded, by turn; its address is the word `now`. */
-export interface NowPlace {
+interface NowPlace {
 	now: true;
 }
 
