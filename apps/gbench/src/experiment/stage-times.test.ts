@@ -127,7 +127,7 @@ test("T149, T150: the stage under way: its count, time so far, start and time le
 	// the bare status: the stage's words, its time left among them, and its time so far
 	expect(later?.brief).toMatch(
 		new RegExp(
-			`experiment exp:1 running: replaying v1 · ${times.done} of ${times.of} replays, ${times.left.words} · (under a minute|\\d+ min|\\d+ h( \\d+ min)?) so far`,
+			`experiment exp:1 running: replaying v1 · quick look · ${times.done} of ${times.of} replays, ${times.left.words} · (under a minute|\\d+ min|\\d+ h( \\d+ min)?) so far`,
 		),
 	);
 	// the try line tells it from the same records' times

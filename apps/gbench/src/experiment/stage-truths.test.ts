@@ -92,7 +92,7 @@ test("SH3-3: a stop for no judging agent is gone once the files are answered and
 	expect(said()).toContain("v1 judged");
 }, 60_000);
 
-test("W-5: a version's round never takes the stage backwards: the last version's end, then its replays, then its judges; the version listed from its round's start", async () => {
+test("W-5: a version's round never takes the stage backwards: the last version's end, then each wave's replays, then its judges, wave after wave; the version listed from its round's start", async () => {
 	const shop = shopWith({ conversations: 12 });
 	await shop.judged(shop.start());
 	await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
@@ -114,14 +114,25 @@ test("W-5: a version's round never takes the stage backwards: the last version's
 	await line;
 	clearInterval(watching);
 	look();
-	const rank = (words: string) =>
-		[
+	// in waves (sequential-testing §2.4): the quick look, then waves 1 and 2, each its replays then its judges
+	const waveOf = (words: string) =>
+		/ · quick look · /.test(words)
+			? 0
+			: Number(/ · wave (\d+) of \d+ · /.exec(words)?.[1] ?? 0);
+	const rank = (words: string) => {
+		const at = [
 			/^v1 judged/,
 			/^replaying v2/,
 			/^v2 replayed/,
 			/^judging v2/,
 			/^v2 judged/,
 		].findIndex((each) => each.test(words));
+		return at < 0
+			? at
+			: at === 0 || at === 4
+				? at * 100
+				: waveOf(words) * 10 + at;
+	};
 	expect(said.filter((words) => rank(words) < 0)).toEqual([]);
 	const ranks = said.map(rank);
 	expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
@@ -168,11 +179,12 @@ test("W-3: replays none back for far longer than they took say stalled, what the
 		await inFlightOf(4);
 		setSystemTime(new Date(t0 + 7 * 60_000));
 		expect(stageWordsBoth(shop)).toBe(
-			"replaying v1 · 1 of 18 replays, estimating… · 4 in flight for 5 min",
+			// the quick look's count: its 6 cases, once each
+			"replaying v1 · quick look · 1 of 6 replays, estimating… · 4 in flight for 5 min",
 		);
 		setSystemTime(new Date(t0 + 9 * 60_000));
 		expect(stageWordsBoth(shop)).toBe(
-			"replaying v1 · 1 of 18 replays · stalled 7 min on v1's server: gbench doctor",
+			"replaying v1 · quick look · 1 of 6 replays · stalled 7 min on v1's server: gbench doctor",
 		);
 	} finally {
 		setSystemTime();
@@ -204,15 +216,15 @@ test("W-3: judging with no judgment in for minutes says stalled, waiting on the 
 	setSystemTime(new Date(t0));
 	try {
 		expect(stageWordsBoth(shop)).toMatch(
-			/^judging v1 · 0 of \d+ judgments, estimating…$/,
+			/^judging v1 · quick look · 0 of \d+ judgments, estimating…$/,
 		);
 		setSystemTime(new Date(t0 + 4 * 60_000));
 		expect(stageWordsBoth(shop)).toMatch(
-			/^judging v1 · 0 of \d+ judgments, estimating…$/,
+			/^judging v1 · quick look · 0 of \d+ judgments, estimating…$/,
 		);
 		setSystemTime(new Date(t0 + 6 * 60_000));
 		expect(stageWordsBoth(shop)).toMatch(
-			/^judging v1 · 0 of \d+ judgments · stalled 6 min on the judging agent: gbench judge$/,
+			/^judging v1 · quick look · 0 of \d+ judgments · stalled 6 min on the judging agent: gbench judge$/,
 		);
 	} finally {
 		setSystemTime();

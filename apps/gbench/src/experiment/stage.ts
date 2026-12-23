@@ -175,12 +175,18 @@ export function stageOf(
 	const isRoundClosed = round?.waves.every(
 		({ state }) => state === "judged" || state === "not replayed",
 	);
-	const isRoundWords = wave ? isUnderway : !isUnderway && isRoundClosed;
+	// a held-back check after the round says itself, never the round's words
+	const isRoundWords = wave
+		? isUnderway
+		: !isUnderway && isRoundClosed && standing.kind !== "held-back-check";
 	return {
 		kind: standing.kind,
 		at: stageAtOf(standing.kind),
 		...countsOf(standing),
-		...(round ? { replays: round.replays, judgments: round.judgments } : {}),
+		// the round's totals while a wave of it is under way; else the counts its standing stands at (a re-ask, a check)
+		...(round && wave
+			? { replays: round.replays, judgments: round.judgments }
+			: {}),
 		...(wave ? { wave: { k: wave.k, of: wave.of } } : {}),
 		done: standing.done,
 		of: standing.of,

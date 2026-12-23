@@ -1802,9 +1802,12 @@ test("T144, V5-m6, T150 parity: judging's count, rate and time left, from the re
 		};
 		const stage = page.experiments.at(-1)?.stage;
 		const words = stage?.words;
-		expect(said[0]).toMatch(/^judging v1 · \d+ of \d+ judgments, /);
+		// the wave under way named, its own count (SQ6)
+		expect(said[0]).toMatch(
+			/^judging v1 · (quick look|wave \d of \d) · \d+ of \d+ judgments, /,
+		);
 		expect(words).toMatch(
-			/^judging v1 · \d+ of \d+ judgments, (about \d+ min|under a minute) left$/,
+			/^judging v1 · (quick look|wave \d of \d) · \d+ of \d+ judgments, (about \d+ min|under a minute) left$/,
 		);
 		// T150: the page's tooltip words, the stage's own time left and how it was told
 		const left = stage?.times?.at(-1)?.left;
@@ -2037,15 +2040,16 @@ test("W-3b parity: a stage of replays counts those in, never those in flight; on
 		await inFlightOf(4);
 		gates.shift()?.();
 		gates.shift()?.();
-		await inFlightOf(4);
+		// the quick look's last 3: it holds 6 replays in all
+		await inFlightOf(3);
 		const stage = () => Overview.of(shop.records).experiments[0]?.stage;
 		// T150: the time left, from the records' times of the 3 in
 		const counted = stage()?.words ?? "";
 		expect(counted).toMatch(
-			/^replaying v1 · 3 of 18 replays, (about \d+ min|under a minute) left$/,
+			/^replaying v1 · quick look · 3 of 6 replays, (about \d+ min|under a minute) left$/,
 		);
 		setSystemTime(new Date(Date.now() + 4 * 60_000));
-		const words = `${counted} · 4 in flight for 4 min`;
+		const words = `${counted} · 3 in flight for 4 min`;
 		const page = (await experimentsOverviewResponse(shop.records).json()) as {
 			experiments: { stage: { words: string } }[];
 		};

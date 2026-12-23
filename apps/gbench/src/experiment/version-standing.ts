@@ -68,11 +68,12 @@ export function standingOf(
 	const round = roundOf(records, experiment, version, {
 		comparisons: its,
 		drawnBefore: its.length && isNamed ? Work.before(records) : 0,
+		isUnderway: isNamed === true,
 	});
 	const isWaiting = Work.doing(records)?.activity === "waiting";
 	const replaying =
 		isWaiting && isNamed ? "waiting on the rate limit" : "replaying";
-	// one wave today: the whole set worked on
+	// the wave under way in a round in waves, else the whole set worked on
 	const [wave] = round.waves as [Round["waves"][number]];
 	const worked = standingAt(
 		wave.replays,

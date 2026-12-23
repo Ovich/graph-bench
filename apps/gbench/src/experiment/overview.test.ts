@@ -163,8 +163,11 @@ test("the version under way says how far its replays are, then its judges; nothi
 	const watching = setInterval(tell, 1);
 	await shop.judged(line);
 	clearInterval(watching);
-	expect(told[0]).toBe("replaying 0/18");
-	expect(told).toContain("replaying 12/18");
+	// each wave its own count: the quick look's 6 cases once, then each wave's 3 cases filled to 3
+	expect(told[0]).toBe("replaying 0/6");
+	expect(told).toContain("replaying 2/6");
+	// each of the 3 waves judged in its turn: the quick look, waves 1 and 2
+	expect(told.filter((each) => each === "judging 0/24")).toHaveLength(3);
 	// from the first replay to the last answer it says something
 	expect(isSilent).toBe(false);
 	expect(told.some((each) => each.startsWith("judging 0/"))).toBe(true);
@@ -197,7 +200,8 @@ test("T51: a stage of replays under way says the time left, as those in so far t
 	await shop.judged(shop.tryIt(shop.worktree("a", SOONER)));
 	expect(
 		[...said].some((words) =>
-			/^replaying v1 · \d+ of 18 replays, (about \d+ min|under a minute) left$/.test(
+			// the wave under way named, its own count (SQ6)
+			/^replaying v1 · (quick look|wave \d of \d) · \d+ of \d+ replays, (about \d+ min|under a minute) left$/.test(
 				words,
 			),
 		),
@@ -228,30 +232,39 @@ test("half a question's answers are no result: no mark, no best, until they are 
 	expect(seen(shop).best?.version).toBe("v1");
 });
 
-test("judged against the original and the version it was made from, one count to its end; the best changes with that end alone", async () => {
+test("judged against the original wave by wave, then the version it was made from: each count only rises; the best changes with that end alone", async () => {
 	const shop = await shopStarted();
 	await shop.judged(shop.tryIt(shop.worktree("a", COLDER)));
 	const before = seen(shop).best?.version;
 	const told = new Set<string>();
-	const counts: number[] = [];
+	const counts: [number, number][] = [];
 	const watching = setInterval(() => {
 		const { progress } = versionIn(shop, "v2") ?? {};
 		if (!progress) return;
 		told.add(`${seen(shop).best?.version}`);
 		if (progress.doing === "judging") {
 			told.add(`of ${progress.of}`);
-			counts.push(progress.done);
+			counts.push([progress.of, progress.done]);
 		}
 	}, 1);
 	await shop.judged(shop.tryIt(shop.worktree("b", SOONER, "a")));
 	clearInterval(watching);
 	const drawn = seen(shop).comparisons.filter(({ b }) => b === "v2");
-	expect(drawn).toHaveLength(2);
-	// two comparisons, and one whole from the start to the end
-	expect([...told].filter((each) => each.startsWith("of "))).toHaveLength(1);
+	// one comparison with the original after each of the 3 waves, then one with v1 once the round is complete
+	expect(drawn).toHaveLength(4);
+	expect(drawn.filter(({ a }) => a === "v1")).toHaveLength(1);
 	expect([...told]).toContain(`${before}`);
 	expect([...told].filter((each) => !each.startsWith("of "))).toHaveLength(1);
-	expect(counts).toEqual(counts.toSorted((one, other) => one - other));
+	// each count, a wave's or the round's end, only rises: a new one starts once the last is all in
+	const runs: number[][] = [];
+	counts.forEach(([of, done], at) => {
+		const [lastOf, lastDone] = counts[at - 1] ?? [];
+		const isNext = lastOf !== of || (lastDone === lastOf && done < lastDone);
+		if (isNext || !runs.length) runs.push([]);
+		runs.at(-1)?.push(done);
+	});
+	for (const dones of runs)
+		expect(dones).toEqual(dones.toSorted((one, other) => one - other));
 	expect(seen(shop).ended).toBeUndefined();
 	await shop.finish();
 	expect(seen(shop)).toMatchObject({ phase: "ended", ended: "finished" });
@@ -309,11 +322,14 @@ test("a version being finished: how far its replays held back are, then their ju
 	});
 	expect(versionIn(shop, "v1")?.progress).toBeUndefined();
 	const { comparisons, best, phase } = seen(shop);
-	expect(
-		comparisons
-			.filter(({ b }) => b === "v1")
-			.map(({ a, set }) => [a, set ?? "worked on"]),
-	).toEqual([
+	// one comparison a wave on the cases worked on: confirmed by both sets
+	expect([
+		...new Map(
+			comparisons
+				.filter(({ b }) => b === "v1")
+				.map(({ a, set }) => [`${a} ${set}`, [a, set ?? "worked on"]]),
+		).values(),
+	]).toEqual([
 		["original", "test"],
 		["original", "worked on"],
 	]);
@@ -354,8 +370,9 @@ test("T51: a version better only on a question that must not get worse is never 
 			full: true,
 		}),
 	);
+	// newest first: the round's whole read
 	const kind = seen(shop)
-		.comparisons.findLast(({ b }) => b === "v1")
+		.comparisons.find(({ b }) => b === "v1")
 		?.verdicts.find(({ reading }) => reading === "kind");
 	expect(kind?.standing).toBe("better");
 	expect(seen(shop).best).toBeUndefined();
@@ -389,7 +406,7 @@ test("T116d: the brief's status lines: the instance idle, the running experiment
 	expect(waiting[0]).toBe("instance: busy · exp:1, below");
 	// T150: no estimate before 2 are in; T149: the time so far since its judge files were drawn
 	expect(waiting[1]).toMatch(
-		/^experiment exp:1 running: judging v1 · 0 of 72 judgments, estimating… · (under a minute|\d+ min|\d+ h( \d+ min)?) so far · 4 judge files waiting: gbench judge$/,
+		/^experiment exp:1 running: judging v1 · quick look · 0 of 24 judgments, estimating… · (under a minute|\d+ min|\d+ h( \d+ min)?) so far · 4 judge files waiting: gbench judge$/,
 	);
 	expect(waiting).toHaveLength(2);
 	await shop.judged(trying);
@@ -409,7 +426,7 @@ test("judging's stall is told from its records alone: a process reading them 30 
 			new Date(Date.parse(drawnAt as string) + 30 * 60_000 + 1_000),
 		);
 		expect(experimentBriefLines(shop.records)[1]).toContain(
-			"judging v1 · 0 of 72 judgments · stalled 30 min on the judging agent: gbench judge",
+			"judging v1 · quick look · 0 of 24 judgments · stalled 30 min on the judging agent: gbench judge",
 		);
 		expect(seen(shop).stage?.since).toBe(drawnAt);
 	} finally {

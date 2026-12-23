@@ -546,7 +546,16 @@ export function verdictsOf(
 	const read = setup.pairs.filter((pair) =>
 		counted.has(setup.threads[pair.case] ?? pair.case),
 	);
-	return verdictsOn({ ...setup, pairs: read }, judgements).map(partialOf);
+	const partial = verdictsOn({ ...setup, pairs: read }, judgements).map(
+		partialOf,
+	);
+	// before any conversation of the wave is judged whole, nothing is read yet: not "too few"
+	return counted.size
+		? partial
+		: partial.map((verdict) => ({
+				...verdict,
+				standing: "not judged yet" as const,
+			}));
 }
 
 /**

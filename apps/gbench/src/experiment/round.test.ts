@@ -71,7 +71,7 @@ function gated(shop: Shop) {
 	return { gates, inFlight, settle };
 }
 
-test("not started, then replays mid-way: one wave, the whole set worked on, and the stage counts its replays", async () => {
+test("not started, then replays mid-way: the quick look first, each worked conversation's first case once, and the stage counts its replays", async () => {
 	const shop = shopWith({ conversations: 6 });
 	await shop.judged(shop.start());
 	const { gates, inFlight, settle } = gated(shop);
@@ -81,29 +81,33 @@ test("not started, then replays mid-way: one wave, the whole set worked on, and 
 		// v1 kept, none of its replays in: not started
 		const notStarted = roundOn(shop, "v1");
 		expect(notStarted.waves).toHaveLength(1);
-		expect(notStarted.waves[0]?.cases).toEqual(shop.cases());
+		const quickLook = experimentOf(shop).setup.rounds?.v1?.wave0 ?? [];
+		expect(notStarted.waves[0]?.cases).toEqual(quickLook);
+		expect(quickLook).toHaveLength(6);
 		expect(
 			countOf(notStarted.waves[0]?.replays ?? { done: -1, of: -1 }),
 		).toEqual({
 			done: 0,
-			of: 18,
+			of: 6,
 		});
 		gates.shift()?.();
 		await inFlight(4);
 		gates.shift()?.();
 		gates.shift()?.();
-		await inFlight(4);
+		// the quick look's last 3: it holds 6 replays in all
+		await inFlight(3);
 		const [wave] = roundOn(shop, "v1").waves;
 		expect(countOf(wave?.replays ?? { done: -1, of: -1 })).toEqual({
 			done: 3,
-			of: 18,
+			of: 6,
 		});
+		// the stage counts the quick look under way; its replays the round's so far, of all it may send
 		expect(versionOf(shop, "v1")?.stage).toMatchObject({
 			kind: "version-replays",
 			at: 2,
 			replays: { done: 3, of: 18 },
 			done: 3,
-			of: 18,
+			of: 6,
 			unit: "replays",
 		});
 	} finally {
@@ -122,14 +126,15 @@ test("judging: the wave's replays all in, its judgments the stage's count", asyn
 	const stage = versionOf(shop, "v1")?.stage;
 	const [wave] = roundOn(shop, "v1").waves;
 	expect(stage?.kind).toBe("judging");
-	expect(stage?.replays).toEqual(
-		countOf(wave?.replays ?? { done: -1, of: -1 }),
-	);
-	expect(stage?.replays?.done).toBe(stage?.replays?.of);
-	expect(stage?.judgments).toEqual({
-		done: stage?.done ?? -1,
-		of: stage?.of ?? -1,
+	// the quick look's replays all in; its judgments the stage's count, the round's replays so far beside it
+	expect(countOf(wave?.replays ?? { done: -1, of: -1 })).toEqual({
+		done: 6,
+		of: 6,
 	});
+	expect(stage?.replays).toEqual({ done: 6, of: 18 });
+	expect({ done: stage?.done, of: stage?.of }).toEqual(
+		countOf(wave?.judgments ?? { done: -1, of: -1 }),
+	);
 	expect(stage?.unit).toBe("judgments");
 	await shop.judged(line);
 	const judged = versionOf(shop, "v1")?.stage;
