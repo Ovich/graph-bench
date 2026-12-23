@@ -298,7 +298,7 @@ export function readCallsOf(
  */
 function nestedRunOfCall(
 	records: Records,
-	held: Pick<RunRow, "runId"> | undefined,
+	held: Pick<RunFacts, "runId"> | undefined,
 ): (captured: CapturedCall) => Pick<ReadCall, "nestedRun"> {
 	const byEntry = new Map<string, string | undefined>();
 	const addressOf = (entry: string) => {
