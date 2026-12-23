@@ -132,9 +132,9 @@ for (const [name, program] of [
 	}, 90_000);
 
 /**
- * One cold `bun main.ts` from source: Bun transpiles the entry's whole import graph before the refusal can be said. On a
- * cold Windows runner that, after a whole project was made for it, ran past bun test's 5 s default and was killed
- * (CI 51312897806). The refusal needs a folder with a .env and nothing more, and a start its own bound.
+ * One `bun main.ts` from source, refused: 0.4 to 1.5 s on a Windows runner, coldest first (CI 51316376328, 10 runs). Made
+ * after a whole project (a repository, records, commits), it once ran past bun test's 5 s default and was killed
+ * (CI 51312897806); the refusal reads the folder's .env alone, and a start gets its own bound, well past the slowest seen.
  */
 const COLD_START_LIMIT_MS = 60_000;
 
