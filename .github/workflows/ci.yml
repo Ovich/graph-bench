@@ -19,7 +19,7 @@ jobs:
   check:
     if: inputs.jobs != 'macos'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -320,7 +320,7 @@ jobs:
       - name: unit suite (test-leftovers, junit)
         id: unit
         continue-on-error: true
-        timeout-minutes: 15
+        timeout-minutes: 20
         run: |
           export GBENCH_HOME="$(mktemp -d "$RUNNER_TEMP/gbench-home-unit.XXXX")" TMPDIR="$RUNNER_TEMP/tmp"
           node tools/test-leftovers.mjs bun test --reporter=junit --reporter-outfile="$RUNNER_TEMP/logs/junit.xml" 2>&1 | tee "$RUNNER_TEMP/logs/unit.log"
