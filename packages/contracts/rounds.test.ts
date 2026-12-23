@@ -3,15 +3,20 @@ import { expect, test } from "bun:test";
 import {
 	budgetLineWordsOf,
 	caseLabelFallbackOf,
+	confirmationsLeftWordsOf,
 	conversationLabelOf,
 	decidedStopWordsOf,
 	fullPastOutOfReachWordsOf,
 	guardVetoWordsOf,
 	judgedBeforeWavesWordsOf,
 	notReplayedWordsOf,
+	notWonLineOf,
 	outOfReachBeforeWordsOf,
 	outOfReachTipOf,
 	quickLookWordsOf,
+	replayUnitsWordsOf,
+	roundPlanWordsOf,
+	roundSendsWordsOf,
 	roundTimeWordsOf,
 	roundWavesWordsOf,
 	stopHintOf,
@@ -22,6 +27,7 @@ import {
 	waveNameOf,
 	waveSpanOf,
 	waveTallyWordsOf,
+	wonEveryCaseWordsOf,
 } from ".";
 
 test("waves are named: wave 0 the quick look, wave 2 of 3, a span with an en dash", () => {
@@ -277,4 +283,51 @@ test("a conversation's label: its first case's description, else its tag and tur
 	expect(conversationLabelOf({ key: "dec20-7a10", turns: 9 })).toBe(
 		"dec20-7a10",
 	);
+});
+
+test("SQ14: the dry run's round lines, exact (§3.2): the waves, the units, what each part sends, the confirmations", () => {
+	expect(roundPlanWordsOf([3, 2, 2])).toBe(
+		"replays: a quick look (1 case a conversation, once), then 3 waves of 2–3 conversations; a version that can't win stops after the wave that shows it (--full: no early stop)",
+	);
+	expect(roundPlanWordsOf([3, 3])).toContain(
+		"then 2 waves of 3 conversations;",
+	);
+	expect(roundPlanWordsOf([4])).toContain("then 1 wave of 4 conversations;");
+	expect(replayUnitsWordsOf(3)).toBe(
+		"1 conversation → several cases → 3 replays each",
+	);
+	expect(replayUnitsWordsOf(1)).toBe(
+		"1 conversation → several cases → 1 replay each",
+	);
+	expect(
+		roundSendsWordsOf({
+			quickLook: { replays: 7, judgments: 56, dollars: 0.0154 },
+			waves: { replays: 56, judgments: 448, dollars: 0.1232 },
+		}),
+	).toBe(
+		"quick look 7 replays · 56 judgments · ~$0.015; waves up to 56 replays · 448 judgments · ~$0.12",
+	);
+	expect(confirmationsLeftWordsOf(2)).toBe("confirmations left: 2");
+	expect(confirmationsLeftWordsOf(0)).toBe("confirmations left: 0");
+	expect(confirmationsLeftWordsOf(undefined)).toBe(
+		"none held back: new replays stand in",
+	);
+});
+
+test("SQ14: show <version> --not-won, one line a case, and the answer when none was lost (§3.1)", () => {
+	expect(
+		notWonLineOf({
+			case: "dec20-7a10-b",
+			label: 'hotel · turn 2 · "I\'d like to move up"',
+			delta: -0.5,
+			lost: 2,
+			of: 3,
+		}),
+	).toBe(
+		'dec20-7a10-b · hotel · turn 2 · "I\'d like to move up" · −0.5 · lost 2 of 3',
+	);
+	expect(notWonLineOf({ case: "r1", delta: 0, lost: 0, of: 3 })).toBe(
+		"r1 · 0 · lost 0 of 3",
+	);
+	expect(wonEveryCaseWordsOf("v2")).toBe("v2 won every case judged");
 });

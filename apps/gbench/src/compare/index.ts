@@ -12,7 +12,7 @@ import {
 	scriptMarkOf,
 } from "../records";
 import { checkFileOf, readsReferences, rubricCheckFault } from "./checks";
-import { judgesFor } from "./comparison-draw";
+import { judgesFor, judgmentsFor } from "./comparison-draw";
 import {
 	askedOf,
 	comparisonFor,
@@ -38,6 +38,7 @@ import { givesOn, readSizeText } from "./question-tries";
 import { readerError, readerFileOf, samplesRead } from "./sample-reading";
 import {
 	CONVERSATIONS_SPLIT,
+	confirmationsLeftOf,
 	doubtOf,
 	fewText,
 	settlesText,
@@ -171,6 +172,8 @@ export const Compare = {
 	/** T14: the smallest change these cases can read, in the score unit. */
 	smallestChangeText,
 	judgesFor,
+	judgmentsFor,
+	confirmationsLeftOf,
 	/** How many looks were taken at these cases held back, by any experiment. */
 	looksTaken: (records: Records, cases: readonly string[]): number =>
 		looksBefore(records, { cases }).length,

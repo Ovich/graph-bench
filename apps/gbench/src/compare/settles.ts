@@ -28,6 +28,10 @@ function looksIn(heldBack: number): number {
 	return looks;
 }
 
+/** The confirmations those held back still allow, after the looks any experiment took at them. */
+export const confirmationsLeftOf = (heldBack: number, taken: number): number =>
+	Math.max(0, looksIn(heldBack) - taken);
+
 /** What the looks at those held back leave: `one confirmation`, `3 confirmations, 1 taken: 2 left`. */
 function looksText(heldBack: number, taken: number): string {
 	const looks = looksIn(heldBack);

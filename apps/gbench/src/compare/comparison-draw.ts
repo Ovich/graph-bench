@@ -155,6 +155,17 @@ export const judgesFor = (
 ): number =>
 	questions.reduce((sum, { grader }) => sum + filesFor(grader, pairs), 0);
 
+/** How many judgments so many pairs take (sequential-testing §2.1): both orders of a pick, both outputs of a grade; a
+ * program's checks are no judgment. */
+export const judgmentsFor = (
+	questions: readonly Pick<RubricCriterion, "grader">[],
+	pairs: number,
+): number =>
+	questions.reduce(
+		(sum, { grader }) => sum + (grader === "programmatic" ? 0 : 2 * pairs),
+		0,
+	);
+
 /** The grade of a sample that failed: there is no output to read. */
 const LOWEST_GRADE = 1;
 
