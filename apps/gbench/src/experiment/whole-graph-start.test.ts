@@ -105,6 +105,8 @@ function projectWith(invocations: string[][]) {
 			isGone: () => false,
 			keptCall: (call: Parameters<typeof Runs.keepAppRun>[2]) =>
 				Runs.keepAppRun(records, folder, call, false),
+			rootsClosed: (closings: Parameters<typeof Runs.closeEntryRuns>[1]) =>
+				Runs.closeEntryRuns(records, closings),
 			keptEntry: (invoke: Parameters<typeof Runs.keepEntry>[2]) =>
 				Runs.keepEntry(records, folder, invoke),
 		});

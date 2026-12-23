@@ -58,6 +58,8 @@ test(
 			clock,
 			isGone: () => false,
 			keptCall: (call) => Runs.keepAppRun(mainRecords, main, call, false),
+			rootsClosed: (closings: Parameters<typeof Runs.closeEntryRuns>[1]) =>
+				Runs.closeEntryRuns(mainRecords, closings),
 			keptEntry: (line) => Runs.keepEntry(mainRecords, main, line),
 		});
 		expect(mainRecords.poolOf("intake_js").length).toBeGreaterThan(0);
