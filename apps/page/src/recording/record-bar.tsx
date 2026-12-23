@@ -1,5 +1,5 @@
-// The Record switch in the top bar (recording#D1, prototype `record-toggle`): one button, the sonar dot itself. Red,
-// pulsing, "recording" while the bench records (click: stop); grey, "record" when off (click: start). It is the same
+// The Record switch in the top bar (recording#D1, prototype `record-toggle`): one button, a switch whose knob says it.
+// Red, "recording" while the bench records (click: stop); grey, "record" when off (click: start). It is the same
 // switch as `gbench record on|off`. Beside it, the capture hooks' errors counted, the first one's words on hover (T101).
 import type { RecordingSwitch } from "@graph-bench/contracts";
 import { useEffect, useState } from "react";
