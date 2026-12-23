@@ -4,10 +4,12 @@ import { dollarsText } from "./amounts";
 import {
 	type CaseInterval,
 	type StandingWord,
+	signedScore,
 	standingWordOf,
 } from "./comparison";
 import { deltaWords } from "./comparison-detail";
 import { durationWords, type StageTimeLeft } from "./experiments-overview";
+import { type CriterionGrader, scoreOf } from "./rubric";
 
 export type WaveState =
 	| "judged"
@@ -478,3 +480,74 @@ export function conversationLabelOf({
 		? `${tag} · ${countOf(turns, "turn")}`
 		: key;
 }
+
+/**
+ * `try`'s first line, the plan before anything is sent (sequential-testing §3.3): `v2 · quick look, then 3 waves of 2–3
+ * conversations · up to 63 replays (~$0.14) and 504 judgments · left $4.62`; with `--quick`, `v2 · quick look only: 7
+ * replays (~$0.02), 56 judgments · left $4.62`.
+ */
+export function tryPlanWordsOf({
+	version,
+	waveSizes,
+	replays,
+	dollars,
+	judgments,
+	left,
+	isQuick = false,
+}: {
+	version: string;
+	/** Waves 1…n, each its conversations. */
+	waveSizes: readonly number[];
+	/** What this round may send: the quick look alone, or up to the whole round. */
+	replays: number;
+	dollars: number;
+	judgments: number;
+	/** `left $4.62`: the project's budget left. */
+	left: string;
+	isQuick?: boolean;
+}): string {
+	const sent = `${countOf(replays, "replay")} (~${dollarsText(dollars)})`;
+	if (isQuick)
+		return `${version} · quick look only: ${sent}, ${countOf(judgments, "judgment")} · ${left}`;
+	const [fewest, most] = [Math.min(...waveSizes), Math.max(...waveSizes)];
+	const sizes = fewest === most ? `${most}` : `${fewest}–${most}`;
+	const waves = `${countOf(waveSizes.length, "wave")} of ${sizes} conversation${most === 1 ? "" : "s"}`;
+	return `${version} · quick look, then ${waves} · up to ${sent} and ${countOf(judgments, "judgment")} · ${left}`;
+}
+
+/**
+ * A question read on a round's waves so far (sequential-testing §2.6, §3.5), never better nor worse: `holds-more-value:
+ * +57 (−30 to +100) · not a verdict`, `· can't tell` once the round stopped; under the bar's `least`, `too few
+ * conversations · 3 of 7 judged`.
+ */
+export function partialQuestionWordsOf({
+	name,
+	grader,
+	winRate,
+	difference,
+	n,
+	needed,
+	worked,
+	isStopped = false,
+}: {
+	name: string;
+	grader: CriterionGrader;
+	winRate?: CaseInterval;
+	difference?: CaseInterval;
+	/** The conversations judged whole, of the `worked` ones; `needed` for a result. */
+	n: number;
+	needed: number;
+	worked: number;
+	isStopped?: boolean;
+}): string {
+	const interval = winRate ?? difference;
+	if (!interval || n < needed)
+		return `${name}: ${tooFewJudgedWordsOf({ judged: n, worked, needed }).words}`;
+	const score = (value: number) =>
+		signedScore(scoreOf(grader, Boolean(winRate), value));
+	return `${name}: ${score(interval.value)} (${score(interval.low)} to ${score(interval.high)}) · ${isStopped ? "can't tell" : "not a verdict"}`;
+}
+
+/** A complete round that can't tell: `more conversations would settle it: record 4 more`, its `hint:` aside. */
+export const moreConversationsHintOf = (more: number): string =>
+	`more conversations would settle it: record ${more} more`;

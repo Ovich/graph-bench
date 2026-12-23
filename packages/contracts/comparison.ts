@@ -40,7 +40,7 @@ export function tooFewText(
 }
 
 /** `+16`, `−4` in the one score unit; a small change never written as none: `+0.4`. */
-function signedScore(score: number): string {
+export function signedScore(score: number): string {
 	const shown = Math.round(score) || Number(score.toPrecision(1));
 	return shown > 0 ? `+${shown}` : String(shown).replace(/^-/, "−");
 }

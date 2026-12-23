@@ -2,14 +2,16 @@
 // plan's conversations; each wave's missing replays checked against the budget and sent, then the comparison with the
 // original drawn on every sample held (T143 keeps earlier answers) and judged; after each wave but the last, a version
 // that can no longer read better stops there, its stop final for a plain `try`. `--quick` stops after wave 0, `--full`
-// never stops early and continues a stopped round. The round's record (`setup.rounds`) is kept as it goes.
-import type { RubricCriterion } from "@graph-bench/contracts";
-import { Cases } from "../cases";
+// never stops early and continues a stopped round. The round's record (`setup.rounds`) is kept as it goes; the plan is
+// said first, each wave's tally once it is judged (§3.3, §3.4).
 import {
-	Compare,
-	type FutilityStop,
-	type WorkedConversation,
-} from "../compare";
+	tryPlanWordsOf,
+	unreachableAtBarWordsOf,
+	waveJudgedWordsOf,
+	waveTallyWordsOf,
+} from "@graph-bench/contracts";
+import { Cases } from "../cases";
+import { Compare, type WorkedConversation } from "../compare";
 import type { VerbContext } from "../lib/verb-handler";
 import type {
 	ComparisonRecord,
@@ -18,11 +20,15 @@ import type {
 	RoundRecord,
 	VersionRecord,
 } from "../records";
+import { Replay } from "../replay";
 import { originalIn } from "./experiment-state";
+import { finalStepOf } from "./final-step";
 import type { ReplaysDone } from "./replays-text";
 import { wavesAtStart } from "./round-plan";
+import { roundViewIn } from "./round-view";
 import { scored } from "./scored";
 import { judgedNow, versionReplayed } from "./trying";
+import { leftText } from "./verdict";
 import { wave0CasesOf, workedConversationsOf } from "./waves";
 import { lackingOf, type Ways } from "./working";
 
@@ -41,15 +47,9 @@ interface RoundAsked {
 export type RoundEnd =
 	/** Every wave there is judged, or none to run: the verdict reads the whole. */
 	| { kind: "complete"; outOfReachAfter?: number }
-	| { kind: "quick look"; comparison: ComparisonRecord; plan: RoundPlan }
-	/** `isNew`: this line stopped it; else an earlier line did, and nothing was sent. */
-	| {
-			kind: "stopped";
-			stop: FutilityStop;
-			afterWave: number;
-			isNew: boolean;
-			plan: RoundPlan;
-	  }
+	| { kind: "quick look" }
+	/** Stopped, by this line or an earlier one (nothing sent then): its answer reads the round's record. */
+	| { kind: "stopped" }
 	| { kind: "replayed"; done: ReplaysDone }
 	/** Better out of reach before anything is sent: fewer conversations than a result needs. */
 	| { kind: "out of reach"; conversations: number; needed: number };
@@ -159,6 +159,71 @@ async function moreReplays(
 		: { kind: "complete" };
 }
 
+/** `try`'s first line (§3.3): the plan, what this line may send at most, and the budget left. */
+function planWordsOf(
+	records: Records,
+	experiment: ExperimentRecord,
+	version: string,
+	plan: RoundPlan,
+	asked: RoundAsked,
+): string {
+	const through = finalStepOf(experiment.setup.file.read);
+	const casesOf = asked.isQuick ? plan.wave0 : experiment.setup.cases.tuning;
+	const found = Cases.named(records, casesOf);
+	const replays = lackingOf(
+		records,
+		{
+			...experiment,
+			setup: {
+				...experiment.setup,
+				cases: { tuning: casesOf },
+			},
+		},
+		[version],
+		asked.isQuick ? 1 : asked.replays,
+	);
+	const perReplay = found.length
+		? found.reduce(
+				(sum, each) => sum + Replay.estimate(records, each, through).cost,
+				0,
+			) / found.length
+		: 0;
+	return tryPlanWordsOf({
+		version,
+		waveSizes: plan.waves.map((wave) => wave.length),
+		replays,
+		dollars: replays * perReplay,
+		judgments: Compare.judgmentsFor(
+			judgedNow(records, experiment).criteria,
+			replays,
+		),
+		left: leftText(records),
+		isQuick: asked.isQuick,
+	});
+}
+
+/** Said once a wave but the last is judged (§3.4): `v2 · wave 1 of 3 · won 3 of 3 so far · not a verdict yet`. */
+function waveSaidOf(
+	records: Records,
+	n: number,
+	version: string,
+	wave: number,
+): string {
+	const experiment = records.experiments.get(n) as ExperimentRecord;
+	const view = roundViewIn(records, experiment, version, true);
+	const tally = view?.waves[wave]?.tally;
+	return waveJudgedWordsOf({
+		version,
+		wave,
+		waves: (view?.waves.length ?? 1) - 1,
+		tally: waveTallyWordsOf({
+			won: tally?.won ?? 0,
+			of: tally?.of ?? 0,
+			roundOpen: true,
+		}),
+	});
+}
+
 /** The version's round, run from where its record leaves it; how it ended. */
 export async function roundRun(
 	context: VerbContext<Records>,
@@ -172,16 +237,7 @@ export async function roundRun(
 	const { name } = version;
 	const plan = planOf(records, experiment);
 	const recorded = roundOfVersion(records, n, name);
-	if (recorded?.stopped && !asked.isFull) {
-		const { why, guard, afterWave } = recorded.stopped;
-		return {
-			kind: "stopped",
-			stop: why === "guard" ? { why, guard: guard ?? "" } : { why },
-			afterWave,
-			isNew: false,
-			plan,
-		};
-	}
+	if (recorded?.stopped && !asked.isFull) return { kind: "stopped" };
 	if (!lackingOf(records, experiment, [name], asked.replays))
 		return { kind: "complete" };
 	// no judge to read a wave by: every replay missing at once, no round begun; a later try reads them whole
@@ -191,7 +247,11 @@ export async function roundRun(
 	)
 		return await moreReplays(context, ways, version, experiment, asked);
 	const before = outOfReachBeforeOf(records, experiment, name, asked);
-	if (before) return { kind: "out of reach", ...before };
+	if (before) {
+		context.say?.(`${name} · ${unreachableAtBarWordsOf(before.conversations)}`);
+		return { kind: "out of reach", ...before };
+	}
+	context.say?.(planWordsOf(records, experiment, name, plan, asked));
 	const original = originalIn(records, experiment);
 	const bar = () =>
 		Compare.evidenceFor({ records }, judgedNow(records, experiment), {
@@ -302,8 +362,9 @@ async function wavesRun(
 				},
 			],
 		});
-		if (asked.isQuick) return { kind: "quick look", comparison, plan };
+		if (asked.isQuick) return { kind: "quick look" };
 		if (wave === of) break;
+		context.say?.(waveSaidOf(records, n, name, wave));
 		const stop = Compare.roundStop(records, comparison, {
 			worked: plan.worked,
 			replays: asked.replays,
@@ -311,7 +372,7 @@ async function wavesRun(
 		});
 		if (!stop) continue;
 		if (asked.isFull) {
-			if (round().outOfReachAfter === undefined)
+			if (stop.why === "futility" && round().outOfReachAfter === undefined)
 				keep({ outOfReachAfter: wave });
 			continue;
 		}
@@ -323,74 +384,12 @@ async function wavesRun(
 				at: context.clock().toISOString(),
 			},
 		});
-		return { kind: "stopped", stop, afterWave: wave, isNew: true, plan };
+		return { kind: "stopped" };
 	}
-	if (asked.isQuick) {
-		const comparison = records.comparisons.get(
-			round().done.find(({ wave }) => wave === 0)?.comparison ?? 0,
-		) as ComparisonRecord;
-		return { kind: "quick look", comparison, plan };
-	}
+	if (asked.isQuick) return { kind: "quick look" };
 	const { outOfReachAfter } = round();
 	return {
 		kind: "complete",
 		...(outOfReachAfter === undefined ? {} : { outOfReachAfter }),
 	};
-}
-
-/** A pair's judgments: both orders on each pairwise question, each judge-graded one on both outputs (§2.1). */
-export const judgmentsAPairOf = (
-	criteria: readonly Pick<RubricCriterion, "grader">[],
-): number =>
-	criteria.reduce(
-		(sum, { grader }) => sum + (grader === "programmatic" ? 0 : 2),
-		0,
-	);
-
-/** The waves after `afterWave` a round left: their conversations, and the replays and judgments they would send. */
-export function notReplayedOf(
-	plan: RoundPlan,
-	afterWave: number,
-	replays: number,
-	criteria: readonly Pick<RubricCriterion, "grader">[],
-): {
-	first: number;
-	last: number;
-	conversations: number;
-	replays: number;
-	judgments: number;
-} {
-	const left = plan.waves.slice(afterWave).flat();
-	// each conversation's quick-look replay is reused
-	const sent = left.reduce(
-		(sum, { cases }) => sum + cases.length * replays - 1,
-		0,
-	);
-	return {
-		first: afterWave + 1,
-		last: plan.waves.length,
-		conversations: left.length,
-		replays: sent,
-		judgments: sent * judgmentsAPairOf(criteria),
-	};
-}
-
-/** Of the conversations a wave's comparison reads, those the version won on the main question (§2.6). */
-export function roundTallyOf(
-	records: Records,
-	comparison: ComparisonRecord,
-): { won: number; of: number } {
-	const { setup } = comparison;
-	const main = setup.criteria.find((each) => !each.guardrail);
-	const verdict = Compare.readOn(records, comparison, setup.pairs).find(
-		(each) => each.reading === main?.name,
-	);
-	const byConversation = Map.groupBy(
-		verdict?.deltas ?? [],
-		(each) => setup.threads[each.case] ?? each.case,
-	);
-	const values = [...byConversation.values()].map(
-		(held) => held.reduce((sum, { delta }) => sum + delta, 0) / held.length,
-	);
-	return { won: values.filter((value) => value > 0).length, of: values.length };
 }

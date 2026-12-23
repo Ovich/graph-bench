@@ -9,10 +9,12 @@ import {
 	fullPastOutOfReachWordsOf,
 	guardVetoWordsOf,
 	judgedBeforeWavesWordsOf,
+	moreConversationsHintOf,
 	notReplayedWordsOf,
 	notWonLineOf,
 	outOfReachBeforeWordsOf,
 	outOfReachTipOf,
+	partialQuestionWordsOf,
 	quickLookWordsOf,
 	replayUnitsWordsOf,
 	roundPlanWordsOf,
@@ -22,6 +24,7 @@ import {
 	stopHintOf,
 	stopWordsOf,
 	tooFewJudgedWordsOf,
+	tryPlanWordsOf,
 	unreachableAtBarWordsOf,
 	waveJudgedWordsOf,
 	waveNameOf,
@@ -330,4 +333,69 @@ test("SQ14: show <version> --not-won, one line a case, and the answer when none 
 		"r1 · 0 · lost 0 of 3",
 	);
 	expect(wonEveryCaseWordsOf("v2")).toBe("v2 won every case judged");
+});
+
+test("SQ5b: try's first line, the plan before anything is sent (§3.3)", () => {
+	expect(
+		tryPlanWordsOf({
+			version: "v2",
+			waveSizes: [3, 2, 2],
+			replays: 63,
+			dollars: 0.1386,
+			judgments: 504,
+			left: "left $4.62",
+		}),
+	).toBe(
+		"v2 · quick look, then 3 waves of 2–3 conversations · up to 63 replays (~$0.14) and 504 judgments · left $4.62",
+	);
+	expect(
+		tryPlanWordsOf({
+			version: "v2",
+			waveSizes: [3, 2, 2],
+			replays: 7,
+			dollars: 0.0154,
+			judgments: 56,
+			left: "left $4.62",
+			isQuick: true,
+		}),
+	).toBe(
+		"v2 · quick look only: 7 replays (~$0.015), 56 judgments · left $4.62",
+	);
+});
+
+test("SQ5b: a question read on a round's waves so far, never better nor worse (§3.5, §2.6)", () => {
+	const winRate = { value: 0.785, low: 0.35, high: 1 };
+	expect(
+		partialQuestionWordsOf({
+			name: "holds-more-value",
+			grader: "pairwise",
+			winRate,
+			n: 7,
+			needed: 6,
+			worked: 7,
+		}),
+	).toBe("holds-more-value: +57 (−30 to +100) · not a verdict");
+	expect(
+		partialQuestionWordsOf({
+			name: "holds-more-value",
+			grader: "pairwise",
+			winRate,
+			n: 7,
+			needed: 6,
+			worked: 7,
+			isStopped: true,
+		}),
+	).toBe("holds-more-value: +57 (−30 to +100) · can't tell");
+	expect(
+		partialQuestionWordsOf({
+			name: "facts-kept-intact",
+			grader: "pairwise",
+			n: 3,
+			needed: 6,
+			worked: 7,
+		}),
+	).toBe("facts-kept-intact: too few conversations · 3 of 7 judged");
+	expect(moreConversationsHintOf(4)).toBe(
+		"more conversations would settle it: record 4 more",
+	);
 });
