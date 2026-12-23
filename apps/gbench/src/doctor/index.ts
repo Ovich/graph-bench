@@ -222,8 +222,9 @@ function fixOf(server: DoctorServer, startLine: string): string[] | undefined {
 						otherSchemeOf(finding.tried[0] ?? finding.asked),
 					),
 				];
-			// v1-F1, v3-F4: nothing or no Agent Server answered: the start hint alone, never a line that loops back here
-			return [startLine];
+			// v1-F1, v3-F4: nothing or no Agent Server answered: the start hint, never a line that loops back here; then
+			// the brief, which sees it come back (V8-10: an answer with an action ends on a next: line)
+			return [startLine, "gbench"];
 	}
 }
 

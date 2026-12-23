@@ -287,8 +287,10 @@ export const attachVerb: VerbHandler = async (
 function fixesOf(server: ServerView): string[] {
 	switch (server.reachability.kind) {
 		case "up":
-		case "reloading":
 			return [];
+		// V8-10: not answering now, reloading or stopped: doctor's read of it is the next line, never only the person's yes
+		case "reloading":
+			return [gbenchLine("doctor", "--url", server.url)];
 		case "needs-credentials":
 			return credentialsNext;
 		case "cant-reach":

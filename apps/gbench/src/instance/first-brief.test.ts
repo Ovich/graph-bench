@@ -233,6 +233,8 @@ test("a server that stops between two briefs, or hangs, is never up in the next 
 	const answer = await told;
 	expect(answer.text).toContain(`${url}  js  does not answer now`);
 	expect(answer.next.join()).not.toContain("gbench run");
+	// V8-10: its read is the next line, never only the person's yes
+	expect(answer.next).toContain(`gbench doctor --url ${url}`);
 }, 30_000);
 
 test("the one server a checkout runs is attached by itself and said so; another checkout's never, at a default address either", async () => {

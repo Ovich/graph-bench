@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Capture } from "../capture";
+import { START_SERVER_HINT } from "../lib/langgraph-dev-command";
 import { Project } from "../project";
 import { Records } from "../records";
 import { doctor, refusedAddressNextOf } from ".";
@@ -67,4 +68,26 @@ test("V3-12: an address refused by `doctor --url` offers each attached server's 
 	expect(refusedAddressNextOf(folder, home)).toEqual([
 		"gbench doctor --url http://127.0.0.1:2193",
 	]);
+});
+
+test("V8-10: an attached server that refuses ends doctor on the start hint, then a next: line, never on the hint", async () => {
+	const folder = join(
+		mkdtempSync(join(tmpdir(), "gbench-doctor-next-")),
+		"app",
+	);
+	mkdirSync(folder);
+	const home = process.env.GBENCH_HOME as string;
+	// a port nothing listens on: taken, then given back
+	const taken = Bun.listen({
+		hostname: "127.0.0.1",
+		port: 0,
+		socket: { data() {} },
+	});
+	const url = `http://127.0.0.1:${taken.port}`;
+	taken.stop(true);
+	const records = Records.open(folder, { home, clock: () => new Date() });
+	records.servers.upsert({ url, language: "js", state: "up" });
+	records.close();
+	const report = await doctor(folder, { home });
+	expect(report.next).toEqual([START_SERVER_HINT, "gbench"]);
 });
