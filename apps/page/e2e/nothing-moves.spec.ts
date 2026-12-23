@@ -965,8 +965,8 @@ for (const [width, height] of [
 				expect(seen.atHead).toBe("");
 				expect(seen.resultsOver).toBeLessThanOrEqual(1);
 				expect(seen.cut).toEqual([]);
-				// 1920 has the interval's graph; 1536 its words under the score
-				expect(seen.results.includes("Confidence interval")).toBe(width > 1536);
+				// 1920 has the interval's graph; 1536 its words under the score; its header stays at both (D2-9)
+				expect(seen.results).toContain("Confidence interval");
 				if (width === 1536)
 					expect(seen.results).toMatch(/[+−]?\d+ to [+−]?\d+/);
 				// one unit beside those held back: conversations, as every verb counts them
