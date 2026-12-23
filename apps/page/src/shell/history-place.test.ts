@@ -12,9 +12,38 @@ const keyOf = (...args: Parameters<typeof historyPlaceOf>) =>
 test("the Experiments screen's address holds no tool, a run's holds the one shown", () => {
 	expect(keyOf({ lab: "" }, "calls")).toBe("experiments");
 	expect(historyPlaceOfKey("experiments")).toEqual({ address: { lab: "" } });
-	expect(keyOf({ graphId: "g", run: "r1" }, "calls")).toBe(
-		'{"address":{"graphId":"g","run":"r1"},"tool":"calls"}',
-	);
+	expect(keyOf({ graphId: "g", run: "r1" }, "calls")).toBe("g/r1?tool=calls");
+});
+
+test("L-5: a graph's place is written as the address bar says it, run, call and tool; read back whole", () => {
+	const places = [
+		{ address: { graphId: "g" }, tool: "graph" },
+		{ address: { graphId: "g", run: "r12" }, tool: "store" },
+		{ address: { graphId: "g", run: "r12", call: "0002" }, tool: "calls" },
+		{ address: { graphId: "my graph", run: "r/1#x" }, tool: "cost" },
+		{
+			address: {
+				graphId: "g",
+				run: "r3",
+				fromClient: { channel: "notes&x", step: 4, row: 9 },
+			},
+			tool: "state",
+		},
+		{ tool: "cache" },
+	] as const;
+	for (const place of places)
+		expect(historyPlaceOfKey(historyKeyOf(place))).toEqual(place);
+	expect(historyKeyOf(places[2])).toBe("g/r12/0002?tool=calls");
+	// a typed address without a tool is a link, read by the address field's rules, not a place the page wrote
+	expect(historyPlaceOfKey("g/r12")).toBeUndefined();
+	expect(historyPlaceOfKey("g/r12?tool=nowhere")).toBeUndefined();
+	expect(historyPlaceOfKey("g/r12/0002/x?tool=calls")).toBeUndefined();
+});
+
+test("a hash an earlier page wrote as JSON still opens its place", () => {
+	expect(
+		historyPlaceOfKey('{"address":{"graphId":"g","run":"r1"},"tool":"calls"}'),
+	).toEqual({ address: { graphId: "g", run: "r1" }, tool: "calls" });
 });
 
 test("an address typed is read as at load: a run over an experiment and the other way", () => {

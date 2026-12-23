@@ -166,8 +166,13 @@ export function AppShell() {
 		setLinkProblem(undefined);
 		restore({ address: reading.goTo });
 	};
+	// L-5: the run shown is in the hash even where the page chose it, so a reload keeps it
+	const placeWithRun =
+		graphPlace && !graphPlace.run && shown.runName
+			? { ...graphPlace, run: shown.runName }
+			: page.shown;
 	useBrowserHistory<HistoryPlace>(
-		historyPlaceOf(page.shown, tool),
+		historyPlaceOf(placeWithRun, tool),
 		historyKeyOf,
 		historyPlaceOfKey,
 		restore,
