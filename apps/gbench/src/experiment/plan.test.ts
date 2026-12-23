@@ -1,5 +1,5 @@
 // What `start` says before anything is spent: the file held against what was recorded, every fault at its line; which
-// conversations are worked on and which held back; what they can settle; what it would ask the person.
+// cases there are; what they can read, and what one costs; what it would ask the person.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -24,21 +24,19 @@ const check = async (
 	return { shop, answer: await shop.start({ "dry-run": true }) };
 };
 
-test("--dry-run: the cases, the split, what they can settle and what it costs; nothing sent, nothing kept", async () => {
+test("--dry-run: every case there is, what they can read and what one costs; nothing sent, nothing kept", async () => {
 	const { shop, answer } = await check({ conversations: 13, silent: [13] });
 	expect(answer.exit).toBe(0);
 	const { commit = "" } = Versions.refNamed(shop.folder, "main") ?? {};
 	expect(answer.text.split("\n")).toEqual([
-		"shop/write · 12 cases · 1 run left out, no model called there",
-		"  r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12",
+		"shop/write · 12 recorded cases · 1 run left out, no model called there",
+		"  r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12: each try says how many of them, or which",
 		`  the original: this checkout's HEAD, branch main · ${commit.slice(0, 7)} "the shop"`,
-		"  6 to work on: only a version that wins on all 6 can read better · 6 conversations held back: one confirmation",
-		"  with 6 conversations, only a change of ±43 or more can read better or worse",
+		"  with 12 conversations, only a change of ±19 or more can read better or worse",
 		"  better: says when · must not worsen: kind, length",
-		"  costs about $0.018 for the original, then $0.018 a version; never more than the budget: left $50.00",
-		"  6 cases of the 6 worked conversations × 3 replays = 18 a version, the 6 conversations held back apart, replays 4 at a time, up to 8 (adaptive)",
+		"  a case costs about $0.0030 a version (3 replays), and as much for the original the first time: --cases 8 about $0.048, then $0.024 for each other version; never more than the budget: left $50.00",
 		`  write, send run for real on ${commit.slice(0, 7)}, the original, and on each version`,
-		"  about 4 judges a version, twice that for one built on another",
+		"  about 8 judges a version with --cases 8; the original is judged against itself too, once on each case",
 	]);
 	expect(answer.next[0]).toMatch(/^gbench start .*experiment\.yaml/);
 	expect(shop.sent).toEqual([]);
@@ -46,40 +44,33 @@ test("--dry-run: the cases, the split, what they can settle and what it costs; n
 	expect(shop.records.cases.list()).toEqual([]);
 });
 
-test("the split counts conversations, not turns: a third held back and at least six; from 6 to 11 none", async () => {
-	const split = async (conversations: number, turns = 1) => {
-		const { answer } = await check({
-			conversations: conversations * turns,
-			threadOf: (n) => `thread-${Math.ceil(n / turns)}`,
-		});
-		return [
-			answer.exit,
-			answer.text.match(/(\d+) to work on/)?.[1],
-			answer.text.match(/(\d+) conversations held back/)?.[1],
-		];
-	};
-	expect(await split(30)).toEqual([0, "20", "10"]);
-	expect(await split(12)).toEqual([0, "6", "6"]);
-	expect(await split(11)).toEqual([0, "11", undefined]);
-	expect(await split(12, 2)).toEqual([0, "6", "6"]);
-});
-
-test("under 6 conversations it runs all the same: what they can't settle, what they are good for and how many more it takes are said first", async () => {
-	const first = async (conversations: number) => {
+test("one conversation or five: started all the same, and said that no result comes of so few; cases counted by conversation where some hold several", async () => {
+	for (const conversations of [1, 5]) {
 		const { answer } = await check({ conversations });
 		expect(answer.exit).toBe(0);
-		return answer.text.split("\n")[0];
-	};
-	const few = (there: string, more: number) =>
-		`${there} to work on: on so few no version can read better, nor worse. Good for reading outputs side by side, and for what a check passes or fails. ${more} more can settle one version. From 12, a third is held back, and you can try as many versions as you like: record ${more + 6} more first`;
-	expect(await first(1)).toBe(few("1 conversation", 5));
-	expect(await first(5)).toBe(few("5 conversations", 1));
+		expect(answer.text).toContain(
+			`shop/write · ${conversations} recorded case${conversations > 1 ? "s" : ""}\n`,
+		);
+	}
 	const { answer } = await check({
 		conversations: 8,
 		threadOf: (n) => `t${n % 4}`,
 	});
-	expect(answer.text).toStartWith("4 conversations to work on: ");
-	expect(answer.text).toContain("shop/write · 8 cases from 4 conversations");
+	expect(answer.text).toContain(
+		"shop/write · 8 recorded cases from 4 conversations",
+	);
+});
+
+test("at most, in a file written before: read, to no effect, and said", async () => {
+	const { answer } = await check(
+		{},
+		FILE.replace("recording:1 }", "recording:1, at most: 4 }"),
+	);
+	expect(answer.exit).toBe(0);
+	expect(answer.text).toContain("shop/write · 12 recorded cases");
+	expect(answer.text).toContain(
+		"  at most: 4 changes nothing any more: an experiment has every recorded case",
+	);
 });
 
 test("what installs its packages in the bench's copy is said; packages nothing says how to install are a fault before anything is paid", async () => {
@@ -111,83 +102,6 @@ test("what installs its packages in the bench's copy is said; packages nothing s
 	expect(right.text).toContain(
 		"\n  its packages, in the bench's copy: npm ci (package-lock.json)\n",
 	);
-});
-
-test("what it still costs, once started: nothing for an original replayed on to the final step", async () => {
-	const { shop } = await check({});
-	const costs = async () =>
-		(await shop.start({ "dry-run": true })).text.match(/costs about \S+/)?.[0];
-	expect(await costs()).toBe("costs about $0.018");
-	await shop.judged(shop.start());
-	expect(await costs()).toBe("costs about $0.00");
-});
-
-test("how many more to record is true by the split itself: with so many new ones a third is held back, with one fewer none", async () => {
-	type Shop = ReturnType<typeof shopWith>;
-	const checked = async (shop: Shop, cases: string) => {
-		shop.write(FILE.replace("{ from: recording:1 }", cases));
-		const { text } = await shop.start({ "dry-run": true });
-		const [, more] = text.match(/record (\d+) more first/) ?? [];
-		const [, held] = text.match(/(\d+) conversations held back: /) ?? [];
-		return { more: more && Number(more), held: held && Number(held) };
-	};
-	const added = async (
-		shop: Shop,
-		more: number,
-		casesNow: () => string,
-	): Promise<void> => {
-		expect(await checked(shop, casesNow())).toEqual({ more, held: undefined });
-		if (more > 1) shop.record(more - 1);
-		expect(await checked(shop, casesNow())).toEqual({
-			more: 1,
-			held: undefined,
-		});
-		shop.record(1);
-		expect(await checked(shop, casesNow())).toEqual({
-			more: undefined,
-			held: 6,
-		});
-	};
-	const recordingsOf = (shop: Shop) => () =>
-		`{ from: [${shop.records.recordings.list().map((_, at) => `recording:${at + 1}`)}] }`;
-
-	const free = shopWith({ conversations: 9 });
-	// T85: the dry run says start's count beside its own, from the one count
-	expect((await free.start({ "dry-run": true })).text).toContain(
-		"record 3 more first, 6 once started",
-	);
-	await added(free, 3, recordingsOf(free));
-
-	// started on them, all nine are worked on: said so from its first line on
-	const worked = shopWith({ conversations: 9 });
-	const said: string[] = [];
-	worked.context.say = (line) => said.push(line);
-	await worked.judged(worked.start());
-	expect(said[0]).toEndWith("record 6 more first");
-	await added(worked, 6, recordingsOf(worked));
-
-	// nine worked on, two on no side yet
-	const mixed = shopWith({ conversations: 9 });
-	await mixed.judged(mixed.start());
-	mixed.record(2);
-	await added(mixed, 4, recordingsOf(mixed));
-
-	// six worked on, three of those an earlier experiment holds back
-	const held = shopWith({ conversations: 12 });
-	await held.judged(held.start());
-	const { tuning = [], test: kept = [] } =
-		held.records.experiments.get(1)?.setup.cases ?? {};
-	const threads = [...tuning, ...kept.slice(0, 3)].map(
-		(name) => `thread-${name.slice(1)}`,
-	);
-	await added(held, 3, () => {
-		const there = held.records.runs.list({ limit: 1_000 }).length;
-		const since = Array.from(
-			{ length: there - 12 },
-			(_, at) => `thread-${at + 13}`,
-		);
-		return `{ from: [${[...threads, ...since].map((id) => `thread:${id}`).join(", ")}] }`;
-	});
 });
 
 test("every fault against what was recorded, at once and at its line", async () => {
@@ -250,44 +164,25 @@ test("a graph, a recording or a file that is not there says what there is", asyn
 	);
 });
 
-test("conversations an earlier experiment holds back never change side: told by whom, and how many new ones it takes", async () => {
+test("an earlier experiment's held-back conversations are recorded cases like any other of a new one", async () => {
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
-	const heldBack = shop.records.experiments.get(1)?.setup.cases?.test ?? [];
+	await shop.startBefore();
+	const heldBack = shop.records.experiments.get(1)?.setup.cases.test ?? [];
 	expect(heldBack).toHaveLength(8);
-	const threads = (names: readonly string[]) =>
-		FILE.replace(
-			"{ from: recording:1 }",
-			`{ from: [${names.map((name) => name.replace("r", "thread:thread-")).join(", ")}] }`,
-		);
-	shop.write(threads(heldBack as string[]));
-	const none = await shop.start({ "dry-run": true });
-	expect(none.exit).toBe(2);
-	expect(none.text).toBe(
-		"8 cases from 8 conversations, all held back by exp:1: none left to work on. Record new ones: 6 can settle a version",
-	);
-	shop.write(threads([...(heldBack as string[]), ...shop.cases().slice(0, 2)]));
-	const two = await shop.start({ "dry-run": true });
-	expect(two.exit).toBe(0);
-	expect(two.text).toStartWith(
-		"2 conversations to work on: on so few no version can read better, nor worse. Good for reading outputs side by side, and for what a check passes or fails. 4 more can settle a version\n",
-	);
-	expect(two.text).toContain(
-		"2 to work on · 8 conversations held back: 3 confirmations",
-	);
-	// six new ones, beside the recording those came from
-	shop.record(6);
-	shop.write(FILE.replace("recording:1", "[recording:1, recording:2]"));
-	const both = await shop.start({ "dry-run": true });
-	expect(both.exit).toBe(0);
-	expect(both.text).toContain("shop/write · 30 cases");
-	// a dry run names every case it would pin
-	expect(both.text).toContain("r29, r30\n");
+	const threads = heldBack.map((name) => name.replace("r", "thread:thread-"));
 	shop.write(
-		FILE.replace("recording:1", "[recording:1, recording:2, recording:9]"),
+		FILE.replace("{ from: recording:1 }", `{ from: [${threads.join(", ")}] }`),
 	);
+	const dry = await shop.start({ "dry-run": true });
+	expect(dry.exit).toBe(0);
+	expect(dry.text).toContain("shop/write · 8 recorded cases");
+});
+
+test("a recording that is not there, beside one that is", async () => {
+	const shop = shopWith();
+	shop.write(FILE.replace("recording:1", "[recording:1, recording:9]"));
 	expect((await shop.start({ "dry-run": true })).text).toContain(
-		"line 6: cases › from: recording:9 holds no run of shop; its recordings: recording:1, recording:2",
+		"line 6: cases › from: recording:9 holds no run of shop; its recordings: recording:1",
 	);
 });
 
@@ -328,7 +223,7 @@ test("a thread the file names and nobody recorded, or that never came to the ste
 
 test("what versions are measured from is said; no such branch is a fault, and a version's own commit is told", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	const worktree = shop.worktree("a", "Monday it comes");
 	await shop.judged(shop.tryIt(worktree));
 	const commit = shop.records.versions.get("v1")?.commit.slice(0, 7);
@@ -659,7 +554,7 @@ test("the uncommitted files of the folder are named, the experiment's own aside:
 	const line =
 		"1 file not committed: reply.txt. The original is the last commit, without it";
 	expect(checked.text).toContain(line);
-	await shop.judged(shop.start());
+	await shop.start();
 	expect(said.join("\n")).toContain(line);
 });
 
@@ -705,7 +600,7 @@ test("a recording from before nested tasks were kept: its step calls and cases c
 	shop.write(FILE);
 	const answer = await shop.start({ "dry-run": true });
 	expect(answer.text).toContain(
-		"shop/write · 13 cases · 2 step calls in 1 case cannot be replayed\n",
+		"shop/write · 13 recorded cases · 2 step calls in 1 case cannot be replayed\n",
 	);
 	expect(answer.text).toContain(
 		"\n  r1 (2 step calls): recorded before nested tasks were kept: record again\n",

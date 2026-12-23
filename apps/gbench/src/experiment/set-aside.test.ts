@@ -18,7 +18,7 @@ const REWORDED = FILE.replace(
 
 async function threeVersions() {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", "it comes, thank you")));
 	await shop.judged(shop.tryIt(shop.worktree("b", FIRST)));
 	const setAside = (names: string[], undo = false) =>
@@ -53,7 +53,7 @@ test("set aside: out of show's list, read as before, judged no more at a change 
 	const again = await shop.judged(shop.start());
 	expect(again.exit).toBe(0);
 	expect(again.text).toContain(
-		"\n  asked again of every version but those set aside, v2: kind\n",
+		"\n  asked again of every version but those set aside, v2: kind",
 	);
 	const drawn = shop.records.comparisons.of(1).slice(comparisons);
 	expect(drawn.map(({ setup }) => setup.b)).not.toContain("v2");
@@ -79,7 +79,7 @@ test("brought back: what is judged again, from the replays kept, by the line giv
 	const { shop, setAside, show, head } = await threeVersions();
 	await setAside(["v1", "v2"]);
 	shop.write(REWORDED);
-	await shop.judged(shop.start());
+	await shop.start();
 	const back = await setAside(["v2"], true);
 	expect(back.exit).toBe(0);
 	expect(back.text).toBe(
@@ -87,7 +87,7 @@ test("brought back: what is judged again, from the replays kept, by the line giv
 	);
 	expect(back.next[0]).toStartWith("gbench start ");
 	const sent = shop.sent.length;
-	await shop.judged(shop.start());
+	await shop.start();
 	expect(shop.sent).toHaveLength(sent);
 	expect(head(show("v2"))).not.toContain("set aside");
 	expect(show().text).toContain("\n  set aside: v1\n");
@@ -115,12 +115,12 @@ test("the original is never set aside, nor a version not in the experiment", asy
 	);
 });
 
-test("a parent set aside: the version built on it keeps its comparison with it, judged again with it at a change of questions", async () => {
+test("a version set aside that another is judged against: that one keeps its comparison with it, judged again with it at a change of questions", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", "it comes, thank you")));
 	const child = shop.worktree("b", FIRST, "a");
-	await shop.judged(shop.tryIt(child));
+	await shop.judged(shop.tryIt(child, { against: "v1" }));
 	await setAsideVerb(shop.context, {
 		verb: "set-aside",
 		args: ["v1"],
@@ -129,7 +129,7 @@ test("a parent set aside: the version built on it keeps its comparison with it, 
 	});
 	shop.write(REWORDED);
 	const before = shop.records.comparisons.of(1).length;
-	await shop.judged(shop.start());
+	await shop.start();
 	const drawn = shop.records.comparisons
 		.of(1)
 		.slice(before)
@@ -142,7 +142,7 @@ test("a parent set aside: the version built on it keeps its comparison with it, 
 		flags: {},
 		folder: shop.folder,
 	});
-	expect(verdict.data).toMatchObject({ verdict: { parent: "v1" } });
+	expect(verdict.data).toMatchObject({ verdict: { against: "v1" } });
 });
 
 test("one being judged now is set aside at once, its line going on", async () => {

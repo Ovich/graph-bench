@@ -7,7 +7,7 @@ import { experimentOfVersion, ownPrefix, stateOf } from "./experiment-state";
 import { isFirstAsked } from "./first-asked";
 import { calibratedOf } from "./labels";
 import { purgeExperiment } from "./purge-experiment";
-import { casesAsRecorded, replaysOf } from "./replay-pairs";
+import { casesAsRecorded, pairsSince, replaysOf } from "./replay-pairs";
 import { Work } from "./work";
 
 export { finishVerbOf } from "./finish-verb";
@@ -37,6 +37,8 @@ export const Experiment = {
 	ofVersion: experimentOfVersion,
 	/** A version's replays beside those of what it is judged against, case by case, those to come too, before any judge. */
 	replaysOf,
+	/** Those asked since its newest comparison was drawn, a later wave under way. */
+	pairsSince,
 	casesAsRecorded: (records: Records, n: number): string[] => {
 		const record = records.experiments.get(n);
 		return record ? casesAsRecorded(record) : [];

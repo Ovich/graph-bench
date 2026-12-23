@@ -3,10 +3,10 @@
 import type { OverviewVersion, VersionProgress } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
-import { casesAskedOf, replaysAskedOf } from "./experiment-state";
 import { heldReplays } from "./held-replays";
 import { RATE_LIMIT_WAITING } from "./rate-limit-room";
 import { judgingTimedOf, replaysTimedOf, type StageTimed } from "./stage-times";
+import { addedByWave, confirmingOn, isGrowing, wantedOf } from "./waves";
 import { Work } from "./work";
 
 /**
@@ -52,37 +52,102 @@ export function judgingIn(
 	};
 }
 
-/** A version's replays on a set of cases: how many are in of those asked, and when. */
+/** A version's replays on a set of cases, each with how many are asked: how many are in, and when. */
 export function replaysStandingOf(
 	records: Records,
 	experiment: ExperimentRecord,
 	version: string,
-	set: readonly string[],
+	wanted: ReadonlyMap<string, number>,
 	at: Standing["at"],
 	{
 		isFresh = false,
 		doing = "replaying",
 	}: { isFresh?: boolean; doing?: VersionProgress["doing"] } = {},
 ): Standing {
-	const names = new Set(set);
-	const { setup } = experiment;
-	const replays = replaysAskedOf(records, setup, version, setup.replays);
-	// no more a case than are asked now: fewer may be, once more are in
+	// no more a case than are asked: a look at one may have left others
 	const held = [
 		...Map.groupBy(
 			heldReplays(records, experiment, isFresh).filter(
-				(each) => each.version === version && names.has(each.caseName),
+				(each) => each.version === version && wanted.has(each.caseName),
 			),
 			({ caseName }) => caseName,
-		).values(),
-	].flatMap((its) => its.slice(0, replays));
+		),
+	].flatMap(([name, its]) => its.slice(0, wanted.get(name)));
 	return {
 		at,
 		doing,
 		done: held.length,
-		of: names.size * replays,
+		of: [...wanted.values()].reduce((sum, replays) => sum + replays, 0),
 		timed: replaysTimedOf(records, experiment, held),
 		track: [],
+	};
+}
+
+/** By stage, how much of each wave is in, once a version has several: the original on its cases, its own, its judges. */
+export function byWaveOf(
+	records: Records,
+	experiment: ExperimentRecord,
+	version: string,
+	original: string | undefined,
+	judgedIn: ComparisonRecord | undefined,
+): Partial<Record<Standing["at"], { done: number; of: number }[]>> {
+	const waves = addedByWave(experiment.setup, version);
+	if (waves.length < 2) return {};
+	const placeOf = new Map<string, number>(
+		waves.flatMap((added, wave) =>
+			added.flatMap(({ case: name, from, to }) =>
+				Array.from(
+					{ length: to - from },
+					(_, at) => [`${name}\n${from + at}`, wave] as const,
+				),
+			),
+		),
+	);
+	const counted = (places: readonly string[], of: readonly string[]) =>
+		waves.map((_, wave) => ({
+			done: places.filter((each) => placeOf.get(each) === wave).length,
+			of: of.filter((each) => placeOf.get(each) === wave).length,
+		}));
+	const replaysIn = (side: string) =>
+		counted(
+			[
+				...Map.groupBy(
+					heldReplays(records, experiment).filter(
+						(each) => each.version === side,
+					),
+					({ caseName }) => caseName,
+				),
+			].flatMap(([name, its]) => its.map((_, at) => `${name}\n${at}`)),
+			[...placeOf.keys()],
+		);
+	const judged = () => {
+		if (!judgedIn) return waves.map(() => ({ done: 0, of: 0 }));
+		const { setup, n } = judgedIn;
+		const seen = new Map<string, number>();
+		const placeOfPair = new Map<string, string>();
+		for (const { id, case: name, a, b } of setup.pairs) {
+			const at = seen.get(name) ?? 0;
+			seen.set(name, at + 1);
+			for (const each of [id, a, b]) placeOfPair.set(each, `${name}\n${at}`);
+		}
+		const answered = new Set(
+			records.comparisons
+				.judgements(n)
+				.map(({ from, item }) => `${from}\n${item}`),
+		);
+		const items = Compare.itemsOf(judgedIn).map(({ from, item, on }) => ({
+			place: placeOfPair.get(on) ?? "",
+			isIn: answered.has(`${from}\n${item}`),
+		}));
+		return counted(
+			items.filter(({ isIn }) => isIn).map(({ place }) => place),
+			items.map(({ place }) => place),
+		);
+	};
+	return {
+		...(original ? { 1: replaysIn(original) } : {}),
+		2: replaysIn(version),
+		3: judged(),
 	};
 }
 
@@ -101,21 +166,20 @@ export function standingOf(
 	its: readonly ComparisonRecord[],
 	isNamed: boolean | undefined,
 ): Standing | undefined {
-	const { cases } = experiment.setup;
+	const { setup } = experiment;
 	const isWaiting = Work.doing(records).includes(RATE_LIMIT_WAITING);
 	const replaysIn = (
-		set: readonly string[],
+		wanted: ReadonlyMap<string, number>,
 		at: Standing["at"],
 		isFresh = false,
 	): Standing =>
-		replaysStandingOf(records, experiment, version, set, at, {
+		replaysStandingOf(records, experiment, version, wanted, at, {
 			isFresh,
 			doing: isWaiting && isNamed ? "waiting on the rate limit" : "replaying",
 		});
-	const worked = replaysIn(
-		casesAskedOf(experiment.setup, version),
-		isOriginal ? 1 : 2,
-	);
+	const wanted = wantedOf(setup, version);
+	if (!wanted.size) return undefined;
+	const worked = replaysIn(wanted, isOriginal ? 1 : 2);
 	// all in, they stand until its judges are asked
 	if (isLeft(worked) || !its.length) return worked;
 	// those it is judged in are drawn together, the original against itself too: one count
@@ -126,13 +190,15 @@ export function standingOf(
 	if (isLeft(judging)) return judging;
 	// what confirms it is replayed by `finish` alone: no other line has any of these in
 	const confirming = {
-		...(cases.test
-			? replaysIn(cases.test, 4)
-			: replaysIn(cases.tuning, 4, true)),
+		...replaysIn(
+			confirmingOn(setup, version),
+			4,
+			!setup.cases.test && !isGrowing(setup),
+		),
 		track: [worked, judging],
 	};
 	if (confirming.done && isLeft(confirming)) return confirming;
-	// what confirms it all in: its held-back check is done (V2-20), never left at judging
+	// what confirms it all in: its confirmation is done (V2-20), never left at judging
 	if (confirming.done && !isNamed) return confirming;
 	// W-5: all in, the line naming it or not, it stands at its last stage until the next begins
 	return judging.of ? judging : worked;

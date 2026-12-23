@@ -1,6 +1,6 @@
-// `gbench start <file> [--dry-run]`: the file checked, and what it costs said; then the original replayed and its judges
-// tried on it. Again after an edit: the questions changed are asked again of every version, on the replays there are. A
-// change of the cases, the steps or the original's code is another experiment.
+// `gbench start <file> [--dry-run]`: the file checked, and what a case costs said; then the experiment open, nothing
+// replayed: each `try` says on how many cases. Again after an edit: the questions changed are asked again of every
+// version, on the replays there are. A change of the cases, the steps or the original's code is another experiment.
 import { existsSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import {
@@ -9,7 +9,6 @@ import {
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { casesAsked } from "../cases";
 import { Compare } from "../compare";
 import { capGate } from "../cost";
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
@@ -21,11 +20,8 @@ import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import { Recording } from "../recording";
 import type { ExperimentRecord, Records } from "../records";
-import { ReplayEnded } from "../replay";
-import { VersionRefused, Versions } from "../versions";
 import { drafted, mostKeptGraphOf } from "./draft";
 import {
-	casesAskedOf,
 	experimentAddress,
 	judgedOf,
 	originalIn,
@@ -37,38 +33,19 @@ import {
 	rubricOfFile,
 	takenAgain,
 } from "./file-taken";
-import {
-	finalStepOf,
-	finalUseLine,
-	finalUseOf,
-	questionsOf,
-} from "./final-step";
+import { finalStepOf, questionsOf } from "./final-step";
 import { offerLabels } from "./labels";
 import { permissionsMissing } from "./permissions";
-import {
-	firstTriedFault,
-	type Plan,
-	planLines,
-	recordAgainLines,
-	recordMoreHints,
-} from "./plan";
+import { type Plan, planLines, recordAgainLines } from "./plan";
 import { atOnceFirst } from "./rate-limit-room";
 import { atOnceOf, REPLAYS } from "./replays";
-import { replaysText } from "./replays-text";
-import { rubricsOf } from "./rubric-history";
-import {
-	judgingAgentBeside,
-	reaskedLines,
-	scored,
-	unreadTexts,
-} from "./scored";
+import { judgingAgentBeside, reaskedLines, scored } from "./scored";
 import { setAsideIn } from "./set-aside";
 import { setupNoted } from "./setups";
-import { splitOf } from "./split";
 import { plannedOf } from "./start-planned";
-import { leftText, line } from "./verdict";
+import { leftText } from "./verdict";
 import { nextVersionOn, workFolderOf } from "./work-folder";
-import { lackingOf, type Ways, withReplays, working } from "./working";
+import { lackingOf, type Ways, working } from "./working";
 
 export const startVerbOf =
 	(ways: Ways = {}) =>
@@ -124,57 +101,34 @@ export const startVerbOf =
 			: answer;
 	};
 
-/** The cases a new experiment replays the original on at its start: what its readers, its judges and its final step are tried on. */
-const CASES_AT_START = 1;
 /** The count of cases the dry run prices as an example. */
 const CASES_PRICED = 8;
 
-/** What so many replays cost, each as one of the cases worked on does on average. */
-const costOfReplays = ({ replayCost, split }: Plan, replays: number): number =>
-	(replayCost / split.tuning.length) * replays;
+/** The original and one version, on a case neither has a replay of yet. */
+const sidesAtFirst = 2;
 
-/** What the start costs, what a case does on a version, for how many and for all; and what is left. */
+/** What a case costs, for one version and with the original, and how long; and what is left. */
 function costLine(
 	records: Records,
-	plan: Plan,
-	replays: number,
-	held: ExperimentRecord | undefined,
-): string {
-	const all = plan.split.tuning.length;
-	const missing = held
-		? lackingOf(records, held, [originalIn(records, held)], replays)
-		: CASES_AT_START * replays;
-	const some = Math.min(CASES_PRICED, all);
-	const priced = (cases: number) =>
-		moneyText(costOfReplays(plan, cases * replays));
-	return `  costs about ${moneyText(costOfReplays(plan, missing))} for the original at the start, then ${priced(1)} a case of a version${some < all ? `: ${priced(some)} with --cases ${some}, ${priced(all)} on all ${all}` : `, ${priced(all)} on all ${all}`}; as much again for the original on each case it has no replays of yet; never more than the budget: ${leftText(records)}`;
-}
-
-/** `14 cases of the 7 worked conversations × 3 replays = 42 a version, the 6 conversations held back apart, replays 4 at a
- * time, up to 8 (adaptive), about 9 min` (the product said, D; T148): as long as the recorded steps took, side by side as
- * many as are sent at first. */
-function timeLine(
 	folder: string,
-	{ split, replayMs }: Plan,
-	replays: number,
+	{ recorded, replayCost, replayMs }: Plan,
 ): string {
-	const most = atOnceOf(folder);
-	const first = atOnceFirst(most);
-	const count = split.tuning.length * replays;
-	const minutes = (replayMs * replays) / Math.min(first, count) / 60_000;
+	const some = Math.min(CASES_PRICED, recorded.listed.length);
+	const count = some * REPLAYS * sidesAtFirst;
+	const minutes =
+		(replayMs * count) /
+		Math.min(atOnceFirst(atOnceOf(folder)), count) /
+		60_000;
 	const about = !replayMs
 		? ""
 		: minutes < 1
 			? ", under a minute"
 			: `, about ${Math.round(minutes)} min`;
-	const held = split.heldBack
-		? `, the ${plural(split.heldBack, "conversation")} held back apart`
-		: "";
-	return `  ${plural(split.tuning.length, "case")} of the ${plural(split.workedOn, "worked conversation")} × ${plural(replays, "replay")} = ${count} a version${held}, replays ${first} at a time, up to ${most} (adaptive)${about}`;
+	return `  a case costs about ${moneyText(replayCost * REPLAYS)} a version (${plural(REPLAYS, "replay")}), and as much for the original the first time: --cases ${some} about ${moneyText(replayCost * count)}${about}, then ${moneyText(replayCost * some * REPLAYS)} for each other version; never more than the budget: ${leftText(records)}`;
 }
 
 /** What every version costs beside money: the steps that run for real, and the judges. */
-function runsLines({ read, original, split }: Plan, replays: number): string[] {
+function runsLines({ read, original, recorded }: Plan): string[] {
 	const isRunOn = finalStepOf(read) !== undefined;
 	const steps = [
 		...new Set([
@@ -182,15 +136,13 @@ function runsLines({ read, original, split }: Plan, replays: number): string[] {
 			...(isRunOn ? read.safeToReplay : []),
 		]),
 	];
-	const judges = Compare.judgesFor(
-		questionsOf(read),
-		split.tuning.length * replays,
-	);
+	const some = Math.min(CASES_PRICED, recorded.listed.length);
+	const judges = Compare.judgesFor(questionsOf(read), some * REPLAYS);
 	return [
 		`  ${steps.join(", ")} ${steps.length > 1 ? "run" : "runs"} for real on ${original}, the original, and on each version`,
 		...(judges
 			? [
-					`  about ${plural(judges, "judge")} a version, fewer with --cases <n>; the original is judged against itself too, once on each case`,
+					`  about ${plural(judges, "judge")} a version with --cases ${some}; the original is judged against itself too, once on each case`,
 				]
 			: []),
 	];
@@ -223,10 +175,6 @@ function permissionLines(
 		: [];
 }
 
-/** How many chances a version had to read better there: the versions tried, and each change of the questions. */
-const triedIn = (held: ExperimentRecord | undefined): number =>
-	held ? held.setup.versions.length - 1 + rubricsOf(held.setup).length - 1 : 0;
-
 /**
  * T49, V5-5: what the file changes of a held experiment's questions asks again on the replays it keeps, counted as start
  * counts it: the same comparisons, judged by the questions of the file as it is now; the replays still lacking.
@@ -235,7 +183,6 @@ function askedAgainLines(
 	context: VerbContext<Records>,
 	held: ExperimentRecord | undefined,
 	{ read, references }: Plan,
-	replays: number,
 ): string[] {
 	if (!held) return [];
 	const { records } = context;
@@ -244,7 +191,7 @@ function askedAgainLines(
 		setup: { ...held.setup, rubric: rubricOfFile(read, context.clock()) },
 	};
 	const judged = judgedOf(records, asNow, references);
-	const lacking = lackingOf(records, held, held.setup.versions, replays);
+	const lacking = lackingOf(records, held, held.setup.versions);
 	return reaskedLines(
 		context,
 		judged,
@@ -273,10 +220,9 @@ function dryRun(
 		);
 	}
 	const { plan } = planned;
-	const replays = held?.setup.replays ?? REPLAYS;
 	const elsewhere = runningElsewhere(context, path);
-	const needed = costOfReplays(plan, CASES_AT_START * replays);
-	const over = capGate(records, needed, "the original's replays");
+	const needed = plan.replayCost * REPLAYS * sidesAtFirst;
+	const over = capGate(records, needed, "one case");
 	if (!held) setupNoted(records, context.folder, path, { plan, needed });
 	// the person's yes is asked, never run by the agent alone (CLI decision 2)
 	const isAsked = over && !held;
@@ -286,31 +232,22 @@ function dryRun(
 		[
 			...planLines(
 				plan,
-				triedIn(held),
 				true,
-				// V5-7: said beside the mix, and taken only by an answer that says it
+				// V5-7: taken only by an answer that says it
 				Recording.takeRetaggedUnsaid(records),
 			),
-			...askedAgainLines(context, held, plan, replays),
-			costLine(records, plan, replays, held),
-			timeLine(context.folder, plan, replays),
-			...runsLines(plan, replays),
+			...askedAgainLines(context, held, plan),
+			costLine(records, context.folder, plan),
+			...runsLines(plan),
 			...permissionLines(context, request, plan.read.workOn.graph),
 			...elsewhere,
-			...(over ? [`  started now it is refused: ${over.refused}`] : []),
+			...(over ? [`  tried now it is refused: ${over.refused}`] : []),
 			...(isAsked ? over.next.map((each) => `ask: ${each}`) : []),
 		].join("\n"),
-		isAsked
-			? []
-			: [
-					...recordAgainLines(plan.recorded.refused),
-					line,
-					...recordMoreHints(plan),
-				],
+		isAsked ? [] : [...recordAgainLines(plan.recorded.refused), line],
 		EXIT.done,
 		{
-			cases: plan.recorded.cases.map(({ name }) => name),
-			heldBack: plan.split.test ?? [],
+			cases: plan.recorded.listed.map(({ name }) => name),
 			leftOut: plan.recorded.silent,
 			refused: plan.recorded.refused,
 		},
@@ -356,81 +293,33 @@ async function started(
 	ways: Ways,
 ): Promise<VerbAnswer> {
 	const { records } = context;
-	const { planned, held } = plannedOf(
-		context,
-		path,
-		records.setups.get(path)?.chosen,
-	);
+	const { planned, held } = plannedOf(context, path);
 	if ("refused" in planned)
 		return refused(context, "start", planned.refused, [...planned.next, again]);
 	const { plan } = planned;
-	const replays = held?.setup.replays ?? REPLAYS;
-	const over = capGate(
-		records,
-		held ? 0 : costOfReplays(plan, CASES_AT_START * replays),
-		`the original's ${plural(CASES_AT_START * replays, "replay")}`,
-	);
-	if (over) return refused(context, "start", over.refused, over.next);
-	// said at once, before anything is paid for; from here on each conversation has its side
-	const taken = { ...plan, split: { ...plan.split, free: 0 } };
 	const said = [
 		...runningElsewhere(context, path),
-		...planLines(taken, triedIn(held)),
-		costLine(records, plan, replays, held),
-		...runsLines(plan, replays),
+		...planLines(plan),
+		costLine(records, context.folder, plan),
+		...runsLines(plan),
 		...permissionLines(context, request, plan.read.workOn.graph),
-		// T85: said at once, as the judging agent is launched beside the line: a line past its bound says nothing after
-		judgingAgentBeside(),
-		...(plan.recorded.grew
-			? [
-					`  the pool grew since the dry run: its list is pinned; ${plural(plan.recorded.grew, "case")} more would be chosen now, in another experiment`,
-				]
-			: []),
 	];
 	for (const each of said) context.say?.(each);
-	const undo = held ? undefined : undoneStart(records, path);
 	const { experiment, changes } = await (held
 		? takenAgain(context, held, plan)
-		: begun(context, plan, replays)
-	).catch((error) => {
-		undo?.(error);
-		throw error;
-	});
-	const original = originalIn(records, experiment);
-	// the first run of each case on to the final step, before any other: what is improved may never be seen there
-	const useLines = () => {
-		const use = finalUseOf(records, experiment);
-		return use ? [line("final step", finalUseLine(use))] : [];
-	};
-	const faultOnFirstTried = firstTriedFault(records, plan);
-	const done = await withReplays(context, ways, {
-		experiment,
-		versions: [original],
-		cases: casesAskedOf(experiment.setup, original),
-		againLine: again,
-		...(faultOnFirstTried ? { faultOnFirstTried } : {}),
-		...(finalStepOf(plan.read)
-			? {
-					onFirstOfEach: () => {
-						for (const each of useLines()) context.say?.(each);
-					},
-				}
-			: {}),
-	}).catch((error) => {
-		undo?.(error, experiment);
-		throw error;
-	});
-	if (done.sent)
-		context.say?.(
-			`  the original: ${replaysText(done)}; its outputs wait for the judging agent`,
-		);
+		: begun(context, plan));
 	const judged = judgedOf(records, experiment, plan.references);
 	const setAside = setAsideIn(experiment);
 	const { versions, asked } = askedByStart(context, experiment, judged);
-	const [selfCheck] = await scored(context, judged, asked, again, ways.wait);
-	offerLabels(records, experiment);
+	// questions changed are asked of what is replayed already; a new experiment has nothing yet
+	if (asked.length) {
+		// T85: said at once, as the judging agent is launched beside the line: a line past its bound says nothing after
+		context.say?.(judgingAgentBeside());
+		await scored(context, judged, asked, again, ways.wait);
+		offerLabels(records, experiment);
+	}
 	const next = versions.at(-1);
-	const nextVersion = nextVersionOn(context, original);
+	const nextVersion = nextVersionOn(context, originalIn(records, experiment));
 	const [askedAgain, dropped] = [false, true].map((isDropped) =>
 		changes
 			.filter(({ what }) => (what === "dropped") === isDropped)
@@ -448,14 +337,11 @@ async function started(
 					]
 				: []),
 			...(dropped.length ? [`  asked no more: ${dropped.join(", ")}`] : []),
-			`  the original: ${replaysText(done)}${crashedText(done.crashed)}`,
-			...useLines(),
-			...(selfCheck
-				? [
-						...unreadTexts(selfCheck).map((each) => `  ${each}`),
-						...judgesLines(records, selfCheck.n),
-					]
-				: []),
+			...(held
+				? []
+				: [
+						`  nothing replayed yet: each try says on how many of its ${plural(plan.recorded.listed.length, "case")}, --cases <n>, or which`,
+					]),
 			...(next ? [] : [`  ${nextVersion.how}`]),
 			...versionCopiesSaidOnce(records),
 		].join("\n"),
@@ -475,69 +361,28 @@ function versionCopiesSaidOnce(records: Records): string[] {
 	];
 }
 
-export const crashedText = (crashed: readonly { id: string; why: string }[]) =>
-	crashed.length
-		? ` · ${crashed.length} failed, and count: ${[...new Set(crashed.map(({ why }) => why))].slice(0, 2).join("; ")}`
-		: "";
-
-/** How far the judges agree with themselves on the original: shown the other way round, or asked twice. */
-function judgesLines(records: Records, n: number): string[] {
-	const said = (Compare.stateOf(records, n)?.verdicts ?? []).flatMap(
-		({ reading, selfCheck }) =>
-			selfCheck?.agreement?.of
-				? [
-						`${reading} ${selfCheck.agreement.count} of ${selfCheck.agreement.of}${selfCheck.state === "fails" ? " (they contradict themselves: word it anew)" : ""}`,
-					]
-				: [],
-	);
-	return said.length
-		? [`  the judges agree with themselves: ${said.join(" · ")}`]
-		: [];
-}
-
-/** A new experiment: its cases kept and split, its original pinned; the one that ran ends, its results stay. */
+/** A new experiment: its original pinned, its cases in the one order they are taken in; the one that ran ends, its results stay. */
 async function begun(
 	context: VerbContext<Records>,
-	{ path, read }: Plan,
-	replays: number,
+	{ path, read, recorded }: Plan,
 ): Promise<{ experiment: ExperimentRecord; changes: RubricChange[] }> {
-	const { records, folder } = context;
-	// the dry run's list, whatever the pool kept since (CLI decision 3)
-	const only = records.setups.get(path)?.chosen;
-	const original = await measuredFrom(context, read.original ?? "HEAD");
-	const { cases } = casesAsked(records, folder, read.workOn, read.cases, {
-		...Versions.dataVersionAt(folder, original.commit, "the original"),
-		versionName: "the original",
-		isKept: true,
-		...(only ? { only } : {}),
-	});
+	const { records } = context;
+	const running = records.experiments.running();
+	const original = await measuredFrom(context, read.original ?? "HEAD").catch(
+		(error) => {
+			// refused, it leaves the one that ran running
+			if (running) records.experiments.state(running.n, "running");
+			throw error;
+		},
+	);
 	records.setups.drop(path);
-	const { tuning, test } = splitOf(records, cases, read.cases.balance);
 	const made = records.experiments.add(read.see, {
 		file: { path, read },
-		replays,
-		cases: { tuning, ...(test ? { test } : {}) },
+		replays: REPLAYS,
+		cases: { tuning: [], order: recorded.listed.map(({ name }) => name) },
 		versions: [original.name],
-		asked: { [original.name]: { cases: CASES_AT_START } },
 		original: original.commit,
 		rubric: rubricOfFile(read, context.clock()),
 	});
 	return { experiment: made, changes: [] };
-}
-
-/**
- * A start refused before its first replay kept anything leaves nothing (V2-7): the experiment it made gone, the one that ran
- * running again, its setup kept. Replays sent and lost are the experiment's: told, and the same line goes on.
- */
-function undoneStart(records: Records, path: string) {
-	const running = records.experiments.running();
-	const setup = records.setups.get(path);
-	return (error: unknown, made?: ExperimentRecord) => {
-		const isRefused =
-			error instanceof ReplayEnded || error instanceof VersionRefused;
-		if (!isRefused || (made && records.experiments.held(made.n).length)) return;
-		if (made) records.experiments.remove(made.n);
-		if (running) records.experiments.state(running.n, "running");
-		if (setup) records.setups.put(setup);
-	};
 }

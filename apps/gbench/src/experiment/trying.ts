@@ -6,7 +6,6 @@ import {
 	type ExperimentFile,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
-import { Cases } from "../cases";
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
@@ -16,26 +15,40 @@ import type {
 	ExperimentSetup,
 	Records,
 	VersionRecord,
+	Wave,
 } from "../records";
 import { type Committed, VersionRefused, Versions } from "../versions";
+import {
+	type CasesTyped,
+	casesPicked,
+	casesPinned,
+	casesThere,
+	casesThereText,
+} from "./cases-picked";
 import { readExperimentFile } from "./experiment-file";
 import {
-	casesAskedOf,
 	experimentAddress,
 	judgedOf,
 	originalIn,
 	referenceOf,
 	samplesOf,
 } from "./experiment-state";
-import { fileTaken, isSameExperiment, reopened } from "./file-taken";
-import { heldReplays } from "./held-replays";
+import {
+	fileTaken,
+	isSameExperiment,
+	reopened,
+	selfCheckIn,
+} from "./file-taken";
+import { finalStepOf, finalUseLine, finalUseOf } from "./final-step";
 import { offerLabels } from "./labels";
-import { referencesNow } from "./plan";
+import { firstTriedFault, referencesNow } from "./plan";
 import { scriptPlacesOf, withPrograms } from "./question-programs";
 import type { ReplaysDone } from "./replays-text";
 import { scored } from "./scored";
 import { judgedOnOf, setAsideIn } from "./set-aside";
 import { Stopped } from "./stopped";
+import { line } from "./verdict";
+import { isGrowing, wantedIn, wavesOf } from "./waves";
 import { keepWorkFolder } from "./work-folder";
 import { type Ways, withReplays } from "./working";
 
@@ -172,115 +185,114 @@ export async function experimentToTry(
 	return experiment;
 }
 
-/** What a line asks of a version: on how many cases in all, the count last asked when not said; against which version, the original when not said. */
+/** What a line asks of a version; what is left out, as it was asked last. */
 export interface CasesAsked {
-	cases?: number;
+	cases?: CasesTyped;
+	/** How many of a case in all. */
+	replays?: number;
+	/** The version it is judged against; none, the original. */
 	against?: string;
 }
 
-/** How many of the cases a version was asked to run on hold a replay of it, up to the last one that does. */
-function casesInOf(
-	records: Records,
-	experiment: ExperimentRecord,
-	name: string,
-): number {
-	const { setup } = experiment;
-	if (!setup.versions.includes(name)) return 0;
-	const held = new Set(
-		heldReplays(records, experiment)
-			.filter(({ version }) => version === name)
-			.map(({ caseName }) => caseName),
-	);
-	return casesAskedOf(setup, name).findLastIndex((each) => held.has(each)) + 1;
+/** One more wave, where the line asks for a case or a replay more than those before it. */
+export function withWave(
+	waves: readonly Wave[],
+	wave: Omit<Wave, "at">,
+	at: Date,
+): Wave[] {
+	const wanted = wantedIn(waves);
+	return wave.cases.some((name) => (wanted.get(name) ?? 0) < wave.replays)
+		? [...waves, { at: at.toISOString(), ...wave }]
+		: [...waves];
 }
 
-/** The setup with what is asked of a version from here on; the original is asked to run on the cases of what is judged against it. */
+/**
+ * The setup with what is asked of a version from here on. A count names the first cases of the one order, the same for
+ * every version; without any it runs on the cases it was last asked, else on those the experiment has used so far.
+ */
 function askedOfIt(
-	records: Records,
+	context: VerbContext<Records>,
 	experiment: ExperimentRecord,
 	name: string,
-	{ cases, against }: CasesAsked,
+	{ cases, replays, against }: CasesAsked,
 ): ExperimentSetup {
 	const { setup } = experiment;
-	const before = setup.asked?.[name];
-	const isFirstCount =
-		cases !== undefined &&
-		!Object.values(setup.asked ?? {}).some((each) => each.cases);
-	// an experiment started before counts were asked by version holds its cases in no fair order
-	const inOrder = isFirstCount
-		? {
-				...setup,
-				cases: {
-					...setup.cases,
-					tuning: Cases.inFairOrder(
-						records,
-						Cases.named(records, setup.cases.tuning),
-						setup.file.read.cases.balance,
-					).map((each) => each.name),
-				},
-			}
-		: setup;
-	const all = inOrder.cases.tuning.length;
-	const count =
-		cases === undefined
-			? before?.cases
-			: Math.min(
-					all,
-					// what is in stays in
-					Math.max(
-						cases,
-						casesInOf(records, { ...experiment, setup: inOrder }, name),
-					),
-				);
-	const original = originalIn(records, experiment);
-	const originals = setup.asked?.[original];
-	const its = {
-		...(count === undefined ? {} : { cases: count }),
-		...(against ? { against } : {}),
-	};
-	if (!setup.asked && !Object.keys(its).length) return inOrder;
+	const before = wavesOf(setup, name);
+	const had = [...wantedIn(before).keys()];
+	const there =
+		cases === undefined ? undefined : casesThere(context, experiment);
+	const names = there
+		? casesPicked(there, cases as CasesTyped)
+		: had.length
+			? had
+			: setup.cases.tuning;
+	if (!names.length) {
+		const all = casesThere(context, experiment);
+		throw new Stopped(
+			`on how many cases? ${casesThereText(all)}: --cases <n> takes n in all, the same first ones for every version; --cases 'r4,r12' or --cases <tag>:<value> takes those; --cases all, every one`,
+			[gbenchLine("try", name, "--cases", "<n>")],
+		);
+	}
+	// picked up with nothing said, it is what it was asked
+	const isAsBefore = !there && had.length > 0 && replays === undefined;
+	const waves = isAsBefore
+		? before
+		: withWave(
+				before,
+				{ cases: names, replays: replays ?? setup.replays },
+				context.clock(),
+			);
+	if (isGrowing(setup)) casesPinned(context, experiment, names);
+	const { confirm } = setup.asked?.[name] ?? {};
+	// one tried before there were waves stays as it is until a line asks more of it
+	if (isAsBefore && !against && !setup.asked?.[name]) return setup;
 	return {
-		...inOrder,
+		...setup,
+		cases: {
+			...setup.cases,
+			...(there && isGrowing(setup) ? { order: there.order } : {}),
+			tuning: [...new Set([...setup.cases.tuning, ...names])],
+		},
 		asked: {
 			...setup.asked,
-			[name]: its,
-			...(originals?.cases && !against
-				? {
-						[original]: {
-							cases: Math.max(originals.cases, count ?? all),
-						},
-					}
-				: {}),
+			[name]: {
+				...(against ? { against } : {}),
+				waves,
+				...(confirm ? { confirm } : {}),
+			},
 		},
 	};
 }
 
 /** The experiment with the version in it, and what is asked of it; as it was asked before when the line says nothing. */
 export function joined(
-	records: Records,
+	context: VerbContext<Records>,
 	experiment: ExperimentRecord,
 	name: string,
-	{ only, ...asked }: CasesAsked & { only?: string } = {
+	{ isLook, ...asked }: CasesAsked & { isLook?: boolean } = {
 		...(experiment.setup.asked?.[name]?.against
 			? { against: experiment.setup.asked[name].against }
 			: {}),
 	},
 ): ExperimentRecord {
+	const { records } = context;
 	const { n } = experiment;
-	const setup = only
+	const setup = isLook
 		? experiment.setup
-		: askedOfIt(records, experiment, name, asked);
-	const isCheapLook = only !== undefined && !setup.versions.includes(name);
+		: askedOfIt(context, experiment, name, asked);
+	const isIn = setup.versions.includes(name);
 	const { setAside, ...rest } = setup;
 	records.experiments.setup(n, {
 		...rest,
 		// tried again, it is set aside no more
 		...(setAside
-			? { setAside: only ? setAside : setAside.filter((each) => each !== name) }
+			? {
+					setAside: isLook
+						? setAside
+						: setAside.filter((each) => each !== name),
+				}
 			: {}),
-		...(setup.versions.includes(name) || isCheapLook
-			? {}
-			: { versions: [...setup.versions, name] }),
+		...(isIn || isLook ? {} : { versions: [...setup.versions, name] }),
 	});
 	return records.experiments.get(n) as ExperimentRecord;
 }
@@ -299,6 +311,9 @@ export async function versionReplayed(
 	const { records } = context;
 	const original = originalIn(records, asked.experiment);
 	const done = await withReplays(context, ways, {
+		...(samplesOf(records, asked.experiment.n, original).length
+			? {}
+			: firstReplaysOf(context, asked.experiment)),
 		...asked,
 		versions:
 			asked.set === undefined &&
@@ -328,6 +343,34 @@ export async function versionReplayed(
 	return done;
 }
 
+/** The very first replays of an experiment: a reader that gives nothing on them stops it there, and how far the step worked on reaches the final one is said. */
+function firstReplaysOf(
+	{ records, say }: VerbContext<Records>,
+	experiment: ExperimentRecord,
+): Pick<
+	Parameters<typeof withReplays>[2],
+	"faultOnFirstTried" | "onFirstOfEach"
+> {
+	const { path, read } = experiment.setup.file;
+	const references = referencesNow(path, read);
+	const faultOnFirstTried = firstTriedFault(records, {
+		path,
+		read,
+		...(references ? { references } : {}),
+	});
+	return {
+		...(faultOnFirstTried ? { faultOnFirstTried } : {}),
+		...(finalStepOf(read)
+			? {
+					onFirstOfEach: () => {
+						const use = finalUseOf(records, experiment);
+						if (use) say?.(line("final step", finalUseLine(use)));
+					},
+				}
+			: {}),
+	};
+}
+
 /** The questions and references an experiment judges by, as its file holds them now. */
 export const judgedNow = (records: Records, experiment: ExperimentRecord) =>
 	judgedOf(
@@ -351,7 +394,7 @@ export async function versionJudged(
 		context,
 		judgedNow(records, experiment),
 		[
-			...(reference === original ? [{ a: original, b: original }] : []),
+			...(reference === original ? selfCheckIn(records, experiment) : []),
 			{ a: reference, b: name },
 		],
 		againLine,

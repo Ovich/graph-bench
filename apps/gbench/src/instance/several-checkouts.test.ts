@@ -697,7 +697,13 @@ test("a line on a version's files is out before the command ends; a worktree is 
 	);
 	// its stand-in server runs nothing: the experiment is there, and the version is served beside the original
 	await gbench(here, "start", "experiment.yaml");
-	const trying = start(here, "try", join("..", "..", "..", "v1"));
+	const trying = start(
+		here,
+		"try",
+		join("..", "..", "..", "v1"),
+		"--cases",
+		"6",
+	);
 	const line =
 		"v1 is served with the private.txt its commit holds, not this checkout's";
 	let said = "";
@@ -716,7 +722,7 @@ test("a line on a version's files is out before the command ends; a worktree is 
 	// the version by its name: another commit there since is another one
 	expect(answer).toContain("next: gbench try v1");
 	// the bench killed in the middle: not finished, and the same line is the next one
-	const cut = start(here, "try", join("..", "..", "..", "v1"));
+	const cut = start(here, "try", join("..", "..", "..", "v1"), "--cases", "6");
 	for await (const chunk of cut.stderr)
 		if (decoder.decode(chunk).includes("v1 · changed")) break;
 	process.kill(record(main).pid);

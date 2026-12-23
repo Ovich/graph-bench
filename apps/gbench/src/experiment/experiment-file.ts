@@ -58,7 +58,7 @@ const QUESTION_FORM =
 /** What a comma or a colon does to a question written bare. */
 const QUOTE_IT = "a question that holds a comma or a colon goes in quotes";
 const CASES_FORM =
-	"{ from: <graph>, tags: [<key>:<value>, …], balance: <key>, at most: <n> }, only from needed";
+	"{ from: <graph>, tags: [<key>:<value>, …], balance: <key> }, only from needed";
 const TAG = /^[^:\s]+:\S+$/;
 const NAME = /^[\p{L}\p{N}-]+( [\p{L}\p{N}-]+)*$/u;
 
@@ -343,7 +343,7 @@ class FileReader {
 		return found;
 	}
 
-	/** `cases: { from, tags?, balance?, at most? }`; the spellings `from` absorbed, each refused with its new one. */
+	/** `cases: { from, tags?, balance? }`, and an older file's `at most`, read to no effect; the spellings `from` absorbed, each refused with its new one. */
 	private casesOf(
 		path: readonly string[],
 		value: unknown,

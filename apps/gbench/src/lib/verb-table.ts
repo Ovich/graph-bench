@@ -98,7 +98,7 @@ const FILE_FORM = `  person:                        # decided by the person; any
   agent:                         # decided by you; a line moves up when the person decides it
     final: <graph>/<step>        # optional: the step whose output they finally see
     work_on: <graph>/<step>      # the step to improve; <graph> alone: the whole graph, its final state judged
-    cases: { from: recording:<n> }  # from: <graph> (its recorded cases), recording:<n>, thread:<id>, <graph>/<run>, or a list (gbench record lists the recordings); a graph's chosen by tags: [<key>:<value>], balance: <key>, at most: <n>
+    cases: { from: recording:<n> }  # from: <graph> (its recorded cases), recording:<n>, thread:<id>, <graph>/<run>, or a list (gbench record lists the recordings); a graph's narrowed by tags: [<key>:<value>]; balance: <key> has each value come up evenly in their order
     better:                      # which of two is better, each named in three words or more; a question that holds a comma or a colon goes in quotes
       tells arrival sooner: "Which reply tells the customer sooner when the order arrives?"
     must not worsen:             # or yes or no, a grade 1 to 5, a check: a program
@@ -110,7 +110,7 @@ const FILE_FORM = `  person:                        # decided by the person; any
     at the final step: { better: …, must not worsen: …, read: ./readers/sent.mjs }   # its own questions and its own reader
     references: ./references.yaml  # optional: what a good answer holds; read by checks alone
     good enough: <when to stop>
-    how it gets there: <how a change at work_on is seen at final, where start finds no case using it>
+    how it gets there: <how a change at work_on is seen at final, where try finds no case using it>
     disputed: [<case>, …]        # where it is unclear what is right: results with and without them
     original: <branch or commit> # optional: what versions are measured from; else this checkout's HEAD
     safe to replay: [<step>, …]  # those that write and send nothing for real; a whole graph: all
@@ -139,10 +139,10 @@ const verbTable: VerbEntry[] = [
 			EXIT.noProgress,
 		],
 		usage: [
-			"gbench start <file> [--dry-run]   start the experiment a file says: the file checked against what was recorded, every fault at its line; then the original replayed and its judges tried on it. Beside it, the judging agent: gbench judge",
+			"gbench start <file> [--dry-run]   start the experiment a file says: the file checked against what was recorded, every fault at its line; then it is open, with every recorded case of its graph or step, nothing replayed: gbench try says on how many",
 			"gbench start <graph> [<the person's goal>]   draft experiments/<graph>.yaml from its recorded cases, untracked, each value to write a <fill: …>",
-			"  the same line again goes on; after an edit, the questions changed are asked of every version, on the replays kept; other cases, steps or original are another experiment",
-			"  --dry-run   only check: the exact cases start pins, what can't be replayed and why, what would leave a question without an answer, what they can settle, what it costs, what may stop to ask the person",
+			"  the same line again goes on; after an edit, the questions changed are asked of every version, on the replays kept (beside it, the judging agent: gbench judge); another step, original or where its cases are from is another experiment; cases recorded since are there by themselves",
+			"  --dry-run   only check: the cases there are, what can't be replayed and why, what would leave a question without an answer, how small a change they can read, what a case costs, what may stop to ask the person",
 			WAIT_HELP,
 			FILE_FORM,
 		].join("\n"),
@@ -160,17 +160,27 @@ const verbTable: VerbEntry[] = [
 			EXIT.noProgress,
 		],
 		usage: [
-			"gbench try <folder> | <version> [--only <case>] [--until replays] [--replays <n>]   the folder's last commit as the next version (v1, v2, named by its subject), or a version there is: replayed, judged against the original and the version it was built on, its verdict. Beside it, the judging agent: gbench judge",
+			"gbench try <folder> | <version> [--cases <n>] [--replays <n>] [--against <version>] [--until replays] [--only <case>]   the folder's last commit as the next version (v1, v2, named by its subject), or a version there is: replayed on the cases asked, judged against the original on them, its verdict. Beside it, the judging agent: gbench judge",
 			"  the same line again goes on, nothing sent twice; after another commit it is the next version, so one folder is enough; a line typed while another is at work begins at once, the other is left as it is, and gbench try <its version> picks it up",
 			"  the bench replays the commit from a copy of its own: go on editing meanwhile; files not committed are named in the answer, not measured",
 			'  its packages: the lockfile\'s install, or gbench.json { "versions": { "install": "<command>" } }; "none" installs nothing',
-			"  built on: the nearest version in its commit's history; to go on from an older one, git switch -c <branch> <its commit> in the same folder",
-			"  --only <case>   one replay of one case, no judge: a cheap first look",
+			"  to go on from an older version, git switch -c <branch> <its commit> in the same folder",
+			"  --cases <n> | '<case>,<case>' | <tag>:<value> | all   which cases: n in all, the same first ones for every version, spread over the conversations; or those named or tagged, beside the ones it has. Again with more, only what is missing is sent and judged, and the result is over all of it. Not given: those it was last asked, else those the experiment has used so far",
+			"  --replays <n>   n a case in all, 3 when not given: so many pairs a case. With 1 the original is not judged against itself",
+			"  --against <version>   judged against that version, on the cases both ran on, instead of the original",
+			"  the original is replayed on a case, and judged against itself there, the first time a version needs it; never again for the next",
+			"  --only <case>   one replay of one case, and one of the original where it has none, no judge: a cheap first look",
 			"  --until replays   stop before the judges, to read the outputs first",
-			"  --replays <n>   n a case in all instead of 3, fewer or more, on every version from then on; the budget is the only limit",
 			WAIT_HELP,
 		].join("\n"),
-		flags: { only: "text", until: "text", replays: "text", wait: "text" },
+		flags: {
+			cases: "text",
+			against: "text",
+			only: "text",
+			until: "text",
+			replays: "text",
+			wait: "text",
+		},
 		answeredBy: "try",
 	},
 	{
@@ -184,13 +194,14 @@ const verbTable: VerbEntry[] = [
 			EXIT.noProgress,
 		],
 		usage: [
-			"gbench finish [<folder> | <version>] [--confirm]   the version's report on what is in, however far it is, written beside the experiment's file: nothing is sent, it costs nothing. With no version the experiment ends for free, with what was learnt",
-			"  --confirm   check it first on the conversations held back from the start, and at the final step: it costs money, the version and the original are replayed there and judged (beside it, the judging agent: gbench judge); a version confirmed ends the experiment. Each further look at them raises the bar, whatever the version or the questions",
-			"  none held back: new replays of the cases worked on stand in, which proves less",
+			"gbench finish [<folder> | <version>] [--confirm --cases <n>]   the version's report on what is in, however far it is, written beside the experiment's file: nothing is sent, it costs nothing. With no version the experiment ends for free, with what was learnt",
+			"  --confirm   check it first on recorded cases no version of the experiment has run on, and at the final step: it costs money, the version and the original are replayed there and judged (beside it, the judging agent: gbench judge); a version confirmed ends the experiment",
+			"  --cases <n> | '<case>,<case>' | <tag>:<value> | all   how many of them, or which: those of conversations never run on first; again with more, they add up. None left: record new conversations, then the same line",
+			"  an experiment started when some were held back confirms on those, with no --cases; each further look at them raises the bar",
 			"  the same line again goes on, and once done says the same",
 			WAIT_HELP,
 		].join("\n"),
-		flags: { wait: "text", confirm: "switch" },
+		flags: { wait: "text", confirm: "switch", cases: "text" },
 		answeredBy: "finish",
 	},
 	{

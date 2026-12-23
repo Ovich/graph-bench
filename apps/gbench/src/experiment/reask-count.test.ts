@@ -17,7 +17,7 @@ test("m2: after a reader changed, the dry run, start and the progress count the 
 		);
 	reader("output.reply ?? output");
 	shop.write(`${FILE}  read: ./readers/own.mjs\n`);
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(
 		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
 	);
@@ -55,7 +55,7 @@ test("V5-5: three versions, one set aside: the dry run asks again what start ask
 		);
 	reader("output.reply ?? output");
 	shop.write(`${FILE}  read: ./readers/own.mjs\n`);
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", "it comes, thank you")));
 	await shop.judged(
 		shop.tryIt(shop.worktree("b", "Monday it comes, thank you")),
@@ -99,7 +99,7 @@ test("T143: a reader change that alters one version's outputs alone re-asks thos
 		);
 	reader("output.reply ?? output");
 	shop.write(`${FILE}  read: ./readers/own.mjs\n`);
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(
 		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
 	);
@@ -140,7 +140,7 @@ test("V5-m15: two versions re-asked in one start: the progress counts every judg
 		);
 	reader("output.reply ?? output");
 	shop.write(`${FILE}  read: ./readers/own.mjs\n`);
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", "it comes, thank you")));
 	await shop.judged(
 		shop.tryIt(shop.worktree("b", "Monday it comes, thank you")),
@@ -177,7 +177,7 @@ test("V5-m13: a reader edit that re-asks nothing is no change of the questions: 
 		);
 	reader("output.reply ?? output");
 	shop.write(`${FILE}  read: ./readers/own.mjs\n`);
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(
 		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
 	);
@@ -186,10 +186,10 @@ test("V5-m13: a reader edit that re-asks nothing is no change of the questions: 
 	expect(sets()).toBe(1);
 	// reads the same of every output: nothing to ask again
 	reader("(output.reply ?? output) /* the same, written otherwise */");
-	await shop.judged(shop.start());
+	await shop.start();
 	expect(sets()).toBe(1);
 	// one that reads otherwise is a new set
 	reader('"says: " + (output.reply ?? output)');
-	await shop.judged(shop.start());
+	await shop.start();
 	expect(sets()).toBe(2);
 }, 60_000);

@@ -47,3 +47,8 @@ export const replaysText = ({
 	];
 	return `${moneyText(cost)} for ${of > sent ? `${sent} of ${plural(of, "replay")}` : plural(sent, "replay")}${unsent.length ? `: ${unsent.join(", ")}` : ""}${unanswered ? `; ${plural(unanswered, "model call")} never answered (refused by the API, or the run cut): not billed, $0` : ""}`;
 };
+
+export const crashedText = (crashed: readonly { id: string; why: string }[]) =>
+	crashed.length
+		? ` · ${crashed.length} failed, and count: ${[...new Set(crashed.map(({ why }) => why))].slice(0, 2).join("; ")}`
+		: "";

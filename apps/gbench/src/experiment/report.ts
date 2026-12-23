@@ -84,8 +84,7 @@ export function finishedLines(
 	experiment: ExperimentRecord,
 	finished: Finished,
 ): string[] {
-	const { version, what, held, workedOn, worse, provesLess, toSettle } =
-		finished;
+	const { version, what, held, workedOn, worse, label, toSettle } = finished;
 	const { cost, goodEnough, finalUse } = workedOn;
 	const asked = (
 		label: string,
@@ -115,10 +114,7 @@ export function finishedLines(
 				]
 			: []),
 		...(held
-			? [
-					...asked(provesLess ? "new replays" : "held back", held, false),
-					...rightLines(records, held),
-				]
+			? [...asked(label, held, false), ...rightLines(records, held)]
 			: []),
 		...asked("worked on", workedOn),
 		...labelled("reads worse", worse, (each) => each),

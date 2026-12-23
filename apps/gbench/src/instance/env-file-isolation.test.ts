@@ -52,6 +52,11 @@ function project() {
 	);
 	git(main, "add", ".");
 	git(main, "commit", "-qm", "config");
+	const version = join(scratch, "v1");
+	git(main, "worktree", "add", "-q", "-b", "v1", version);
+	writeFileSync(join(version, "reply.txt"), "changed");
+	git(version, "add", ".");
+	git(version, "commit", "-qm", "changed");
 	writeFileSync(
 		join(graph, ".env"),
 		"PLANTED=from-the-env-file\nNODE_OPTIONS=--import ./hooks/register.mjs\nGBENCH_ANTHROPIC_API_KEY=planted-not-a-key\n",
@@ -84,7 +89,7 @@ function project() {
 			exit: ran.exitCode,
 		};
 	};
-	return { run, recordsFolder };
+	return { run, recordsFolder, version };
 }
 
 for (const [name, program] of [
@@ -92,13 +97,14 @@ for (const [name, program] of [
 	...(binary ? [["the built binary", [binary]] as const] : []),
 ] as [string, string[]][])
 	test(`${name}: a version's install and server inherit nothing of the .env beside the caller, all of the shell's own`, () => {
-		const { run, recordsFolder } = project();
+		const { run, recordsFolder, version } = project();
 		stops.push(() => {
 			run(program, "--stop");
 		});
+		run(program, "start", "experiment.yaml");
 		// its stand-in server has no step to replay: installed and started is all this asks of it
-		const started = run(program, "start", "experiment.yaml");
-		expect(started.text).toContain("not replayable");
+		const tried = run(program, "try", version, "--cases", "1");
+		expect(tried.text).toContain("not replayable");
 		const [worktree = ""] = readdirSync(join(recordsFolder, "versions")).filter(
 			(name) => name.startsWith("original-"),
 		);

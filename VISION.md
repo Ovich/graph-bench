@@ -15,7 +15,7 @@ No change is kept on impression: every one is a version of the code, measured on
 - **Observe:** a summary of what ran (cost, failures, variance) first, then targeted drill-down to the step, call or block that matters. Every answer is bounded and every item is addressable, so the agent pays only for the context it needs.
 - **Hypothesise:** the agent reads where the outputs fail, and forms one change.
 - **Try:** the change is a commit. The bench replays the conversations on it and has them judged until it can say, question by question, better, worse, or that it can't tell, and how much could still hide. The bench judges significance; the agent does not eyeball it.
-- **Finish:** the best version is confirmed on conversations held back from the start, and where the person finally sees the result.
+- **Finish:** the best version is confirmed on recorded conversations no version had run on, and where the person finally sees the result.
 - **Learn:** what was proven, and what failed, becomes knowledge for the next loop.
 
 **The bench doesn't forbid, it tells the truth.** It refuses two things: going over the budget, and anything that would make a result false (a conversation that can't be replayed as it was, files that are no commit, a judge told which side is new). Everything else it says, and the agent decides.
@@ -28,10 +28,10 @@ A question is asked in one of four ways: which of two outputs is better, yes or 
 
 Five commands run it:
 
-1. **`start`** checks the file against what was recorded, replays the original, and tries the judges on it. It also counts the cases where the final step uses something the improved step wrote: improving a step nobody sees the result of is the costliest mistake there is.
-2. **`try`** makes a folder's last commit the next version, replays it, has it judged against the original and the version it was built on, and gives the verdict.
+1. **`start`** checks the file against what was recorded and opens the experiment; nothing is replayed yet. It also counts the cases where the final step uses something the improved step wrote: improving a step nobody sees the result of is the costliest mistake there is.
+2. **`try`** makes a folder's last commit the next version, replays it on as many of the recorded cases as asked, more when typed again with more, has it judged against the original (or another version), and gives the verdict.
 3. **`show`** and **`why`** go into it: a verdict, one case whole, the model asked why it answered so.
-4. **`finish`** confirms a version on the conversations held back, and writes the report.
+4. **`finish`** confirms a version on recorded conversations no version ran on, and writes the report.
 
 The same line again continues, whatever interrupted it, and every answer ends with the next line to run.
 
@@ -85,7 +85,7 @@ Each stage answers one question: what stands between the next team and value?
 1. **Foundation:** the bench, its loop, and its distribution on npm with a skill. _(Released as 0.1.0.)_
 2. **Effortless adoption:** any LangGraph project connects with no setup knowledge, and the bench runs cleanly on the person's machine.
 3. **Real applications:** multi-turn conversations and run configuration, worked as naturally as a single run, and recording enough separate ones made easy. This follows adoption immediately, because most production graphs are conversational.
-4. **Experiments that run on their own:** a goal, a budget, one file, and an answer in the morning, for a step or a whole graph. _(In use: `start`, `try`, `show`, `why` and `finish`; blind judges and checks; conversations held back; every project's experiments on one page to come.)_
+4. **Experiments that run on their own:** a goal, a budget, one file, and an answer in the morning, for a step or a whole graph. _(In use: `start`, `try`, `show`, `why` and `finish`; blind judges and checks; waves of cases; every project's experiments on one page to come.)_
 5. **A bench that learns:** each project keeps a local knowledge base drawn from its own experiments, positive and negative, from research-proven techniques, and from how the person works. The agent draws on it to propose the next experiment. A question that keeps coming back becomes an evaluation the project keeps, once the person says so and has labelled some answers.
 
 Throughout, releases stay verifiable end to end, and the skill always matches the bench it drives.

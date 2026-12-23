@@ -26,8 +26,8 @@ const shortCommitOf = (folder: string) =>
 
 async function interleaved() {
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
-	const firstCase = shop.cases()[0] as string;
+	await shop.start();
+	const firstCase = "r1";
 	const line = (verb: string, typed: string, flags = {}) =>
 		({
 			verb,
@@ -50,7 +50,10 @@ async function interleaved() {
 			next: looked.next,
 		});
 		await shop.judged(
-			tryIt(shop.context, line("try", shop.worktree(`full${at}`, reply))),
+			tryIt(
+				shop.context,
+				line("try", shop.worktree(`full${at}`, reply), { cases: "6" }),
+			),
 		);
 	}
 	return { shop, line, tryIt, looks, firstCase };

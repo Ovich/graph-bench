@@ -256,20 +256,6 @@ export interface PoolEntry {
 	stale?: true;
 }
 
-/** A choice of cases from the pool, as `cases: { from, tags, balance, at most }` asks it. */
-export interface PoolPick {
-	tags?: string[];
-	/** A tag key the mix is balanced across. */
-	balance?: string;
-	atMost?: number;
-}
-
-/** The mix `--dry-run` proposes: the cases chosen, and what is missing (`0 of 8 with stage:full`). */
-export interface ProposedMix {
-	chosen: string[];
-	missing: string[];
-}
-
 // ---------- what readers, checks, judges and the page get of a run's store (store-capture §5) ----------
 
 /** A key's net effect over the run, against the seed; a key left as it was is not listed. */

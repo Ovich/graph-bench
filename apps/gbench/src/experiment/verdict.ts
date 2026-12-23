@@ -33,7 +33,7 @@ import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
-import { casesAskedOf, comparisonsOf, referenceOf } from "./experiment-state";
+import { comparisonsOf, referenceOf } from "./experiment-state";
 import {
 	type FinalUse,
 	finalStepOf,
@@ -42,6 +42,7 @@ import {
 } from "./final-step";
 import { isFirstAsked } from "./first-asked";
 import { rubricsOf } from "./rubric-history";
+import { casesAskedOf, pickedOf } from "./waves";
 import { nextVersionOn } from "./work-folder";
 
 interface QuestionSays {
@@ -74,8 +75,8 @@ export interface VersionVerdict {
 	against: string;
 	/** Its comparison with that. */
 	comparison: number;
-	/** On how many of the cases worked on it was asked to run. */
-	cases?: { asked: number; of: number };
+	/** On how many of the cases there are it was asked to run; those no count brings in, by name. */
+	cases?: { asked: number; of: number; picked?: string[] };
 	/** The cases it runs on that the version it is judged against does not, and the line that adds them there. */
 	notShared?: { cases: number; line: string };
 	/** Another version it was judged beside too, before it was judged against one alone, and that comparison. */
@@ -109,30 +110,41 @@ export const comparisonOf = (
 	);
 };
 
-/** The cases a version runs on that what it is judged against has no replay of; the original is given them, never short. */
+/** The cases a version runs on that what it is judged against does not; the original is given them, never short. */
+function casesNotShared(
+	setup: ExperimentRecord["setup"],
+	version: string,
+	against: string,
+): string[] {
+	const there = new Set(casesAskedOf(setup, against));
+	return casesAskedOf(setup, version).filter((name) => !there.has(name));
+}
+
+/** The line that has the other version run on those cases too. */
+export function sharedLineOf(
+	{ setup }: ExperimentRecord,
+	version: string,
+	against: string,
+): string {
+	const own = setup.asked?.[against]?.against;
+	return gbenchLine(
+		"try",
+		against,
+		"--cases",
+		casesNotShared(setup, version, against).join(","),
+		...(own ? ["--against", own] : []),
+	);
+}
+
 function notSharedOf(
-	records: Records,
 	experiment: ExperimentRecord,
 	version: string,
 ): VersionVerdict["notShared"] {
-	const { setup } = experiment;
-	const against = setup.asked?.[version]?.against;
+	const against = experiment.setup.asked?.[version]?.against;
 	if (!against) return undefined;
-	const its = casesAskedOf(setup, version);
-	const there = new Set(casesAskedOf(setup, against));
-	const cases = its.filter((name) => !there.has(name)).length;
-	const own = setup.asked?.[against]?.against;
+	const cases = casesNotShared(experiment.setup, version, against).length;
 	return cases
-		? {
-				cases,
-				line: gbenchLine(
-					"try",
-					against,
-					"--cases",
-					String(its.length),
-					...(own ? ["--against", own] : []),
-				),
-			}
+		? { cases, line: sharedLineOf(experiment, version, against) }
 		: undefined;
 }
 
@@ -313,10 +325,10 @@ export function verdictOf(
 	if (!comparison) return undefined;
 	const state = Compare.stateOf(records, comparison.n) as ComparisonState;
 	const { beside } = state;
-	const notShared = confirming
-		? undefined
-		: notSharedOf(records, experiment, version);
-	const { disputed, goodEnough } = experiment.setup.file.read;
+	const notShared = confirming ? undefined : notSharedOf(experiment, version);
+	const { setup } = experiment;
+	const picked = pickedOf(setup, version);
+	const { disputed, goodEnough } = setup.file.read;
 	const without = withoutCases(records, comparison, disputed);
 	const finalStep = finalStepOf(experiment.setup.file.read);
 	const use = finalUseOf(records, experiment);
@@ -339,8 +351,9 @@ export function verdictOf(
 			? {}
 			: {
 					cases: {
-						asked: casesAskedOf(experiment.setup, version).length,
-						of: experiment.setup.cases.tuning.length,
+						asked: casesAskedOf(setup, version).length,
+						of: (setup.cases.order ?? setup.cases.tuning).length,
+						...(picked.length ? { picked } : {}),
 					},
 				}),
 		...(notShared ? { notShared } : {}),
@@ -499,22 +512,45 @@ export const questionLine = (
 		...(each.againstBeside ? [`against ${beside}: ${each.againstBeside}`] : []),
 	].join(" · ");
 
-/** `cases  8 of 47, against v1 on the 5 both run on: gbench try v1 --cases 8 adds the other 3 there`; none on all, against the original. */
+/** Cases named on their line, a long list by its first ones. */
+const PICKED_NAMED = 6;
+
+/**
+ * `cases  8 of 47, against v1 on the 5 both run on: gbench try v1 --cases r4,r9,r12 adds the other 3 there`; those picked by
+ * name or tag said: they count, and say more of themselves than of the rest. None on all, against the original.
+ */
 function casesLines(
 	records: Records,
 	{ cases, against, notShared }: VersionVerdict,
 ): string[] {
+	if (!cases) return [];
 	const isOriginal = records.versions.get(against)?.original;
-	if (!cases || (cases.asked === cases.of && isOriginal)) return [];
+	const { asked, of, picked = [] } = cases;
+	const names =
+		picked.length > PICKED_NAMED
+			? `${picked.slice(0, PICKED_NAMED).join(", ")} and ${picked.length - PICKED_NAMED} more`
+			: picked.join(", ");
 	return [
-		line(
-			"cases",
-			`${cases.asked} of ${cases.of}, against ${isOriginal ? "the original" : against}${
-				notShared
-					? ` on the ${cases.asked - notShared.cases} both run on: ${notShared.line} adds the other ${notShared.cases} there`
-					: ""
-			}`,
-		),
+		...(asked === of && isOriginal
+			? []
+			: [
+					line(
+						"cases",
+						`${asked} of ${of}, against ${isOriginal ? "the original" : against}${
+							notShared
+								? ` on the ${asked - notShared.cases} both run on: ${notShared.line} adds the other ${notShared.cases} there`
+								: ""
+						}`,
+					),
+				]),
+		...(picked.length && asked < of
+			? [
+					line(
+						"",
+						`${picked.length} of them picked by hand, ${names}: they count, and say nothing of the cases not run`,
+					),
+				]
+			: []),
 	];
 }
 

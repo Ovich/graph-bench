@@ -51,7 +51,7 @@ test("recorded by thread, replayed on a real server: each replay is sent the con
 	shop.write(THREADS);
 	// the bench's own way to the server, not the shop's stand-in; its answers are all the same, so nobody judges
 	delete shop.ways.sender;
-	expect((await shop.start()).exit).toBe(0);
+	expect((await shop.startBefore()).exit).toBe(0);
 	expect(shop.records.cases.get("r1")?.configurable).toEqual(CONFIG);
 	const held = shop.records.experiments.held(1);
 	expect(held).toHaveLength(18);

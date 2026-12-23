@@ -8,6 +8,7 @@ import {
 	type ComparisonState,
 	type ExperimentState,
 	type PairDetail,
+	type PairRow,
 	type RubricCriterion,
 	type SampleCallView,
 	type SampleRun,
@@ -182,6 +183,24 @@ const couldHideIn = ({
 			]),
 	);
 
+type Replays = { id: string; case: string; a?: string; b?: string };
+
+/** Pairs no judge has read, as rows: those with a replay still to come say so. */
+const rowsToRead = (
+	pairs: readonly Replays[],
+	criteria: readonly RubricCriterion[],
+): PairRow[] =>
+	pairs.map((each) => ({
+		id: each.id,
+		case: each.case,
+		...(each.a && each.b ? {} : { toReplay: true as const }),
+		readings: criteria.map(({ name, grader }) => ({
+			reading: name,
+			grader,
+			pending: true as const,
+		})),
+	}));
+
 /** `GET /api/comparisons/:n`: `ComparisonDetail`. */
 export function comparisonDetailResponse(
 	records: Records,
@@ -193,7 +212,13 @@ export function comparisonDetailResponse(
 	const experiment = Experiment.numbered(records, record.setup.experiment);
 	if (!experiment)
 		return missing(`no experiment ${record.setup.experiment} for compare:${n}`);
-	const pairs = pairRowsOf(records, record);
+	const pairs = [
+		...pairRowsOf(records, record),
+		...rowsToRead(
+			Experiment.pairsSince(records, record),
+			record.setup.criteria,
+		),
+	];
 	const firstAsked = comparison.verdicts
 		.map(({ reading }) => reading)
 		.filter(Experiment.isFirstAsked);
@@ -215,7 +240,7 @@ export function comparisonDetailResponse(
 
 const pairResponse = (
 	records: Records,
-	pair: { id: string; case: string; a?: string; b?: string },
+	pair: Replays,
 	judged: Pick<PairDetail, "judgements" | "read" | "reader" | "finalReader">,
 ): Response => {
 	const [a, b] = [pair.a, pair.b].map((id) => records.samples.get(id ?? ""));
@@ -258,6 +283,13 @@ export function pairDetailResponse(
 ): Response {
 	const record = records.comparisons.get(Number(n));
 	const pair = record?.setup.pairs.find((each) => each.id === pairId);
+	const since = record && Experiment.pairsSince(records, record);
+	const asked = since?.find((each) => each.id === pairId);
+	if (record && asked)
+		return pairResponse(records, asked, {
+			judgements: [],
+			...readersOf(records, record.setup.criteria, asked),
+		});
 	const judgements =
 		record && pairId ? pairAnswersOf(records, record, pairId) : undefined;
 	if (!record || !pair || !judgements)
@@ -283,17 +315,7 @@ export function versionReplaysResponse(
 	if (!experiment || !replays)
 		return missing(`no replay of ${version} in exp:${n}`);
 	const { against, pairs, conversations } = replays;
-	const readings = experiment.rubric.criteria.map(({ name, grader }) => ({
-		reading: name,
-		grader,
-		pending: true as const,
-	}));
-	const rows = pairs.map((each) => ({
-		id: each.id,
-		case: each.case,
-		...(each.a && each.b ? {} : { toReplay: true as const }),
-		readings,
-	}));
+	const rows = rowsToRead(pairs, experiment.rubric.criteria);
 	const detail: ComparisonDetail = {
 		...sidesOf(
 			records,

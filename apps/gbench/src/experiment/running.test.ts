@@ -3,7 +3,7 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
+import { EXIT } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import { git } from "../lib/git-fixture";
 import type { ComparisonRecord, ExperimentRecord } from "../records";
@@ -31,7 +31,9 @@ test("from the file to a verdict: replays and judges, what is better and what ca
 	const started = await shop.judged(shop.start());
 	expect(started.exit).toBe(0);
 	expect(started.text).toContain("exp:1 started: Customers learn when");
-	expect(started.text).toContain("$0.18 for 18 replays");
+	expect(started.text).toContain(
+		"nothing replayed yet: each try says on how many of its 12 cases, --cases <n>, or which",
+	);
 	expect(started.next).toEqual([
 		expect.stringMatching(
 			/^git worktree add \.\.\/shop-shop-work -b shop-shop-work [0-9a-f]{7}$/,
@@ -77,18 +79,21 @@ test("T47: typed in a subfolder, the next version's lines name the work folder f
 
 test("the same line again sends nothing and asks no judge; the same verdict", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	const worktree = shop.worktree("a", FIRST);
 	const first = await shop.judged(shop.tryIt(worktree));
 	const again = await shop.tryIt(worktree);
-	expect(again.text).toBe(first.text);
+	// how the judges agree with themselves is said once, where they were just asked
+	expect(again.text).toBe(
+		first.text.replace(/\n {2}the judges agree with themselves: .*/, ""),
+	);
 	expect((await shop.start()).exit).toBe(0);
 	expect(shop.sent).toHaveLength(36);
 });
 
 test("cut off in the middle of its replays, the same line sends only what is missing", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	const worktree = shop.worktree("a", FIRST);
 	let left = 7;
 	shop.ways.onReplay = () => {
@@ -96,8 +101,8 @@ test("cut off in the middle of its replays, the same line sends only what is mis
 	};
 	await expect(shop.tryIt(worktree)).rejects.toThrow("the bench ended");
 	const before = shop.sent.length;
-	expect(before).toBeGreaterThanOrEqual(18 + 7);
-	expect(before).toBeLessThan(36);
+	expect(before).toBeGreaterThanOrEqual(7);
+	expect(before).toBeLessThan(18);
 	shop.ways.onReplay = () => {};
 	const answer = await shop.judged(shop.tryIt(worktree));
 	expect(answer.exit).toBe(0);
@@ -105,8 +110,10 @@ test("cut off in the middle of its replays, the same line sends only what is mis
 	expect(new Set(shop.sent).size).toBe(36);
 });
 
-test("T47: a start whose replays outlast the bound answers how far they are, exit 3, the same line; that line joins them", async () => {
+test("T47: a try whose replays outlast the bound answers how far they are, exit 3, the same line; that line joins them", async () => {
 	const shop = shopWith();
+	await shop.start();
+	const worktree = shop.worktree("a", FIRST);
 	const send = shop.ways.sender;
 	shop.ways.sender = (records, reach) => {
 		const sender = (send as NonNullable<typeof send>)(records, reach);
@@ -119,21 +126,23 @@ test("T47: a start whose replays outlast the bound answers how far they are, exi
 		};
 	};
 	shop.context.boundMs = 50;
-	const bounded = await shop.start();
+	const bounded = await shop.tryIt(worktree);
 	expect(bounded.exit).toBe(EXIT.stillRunning);
 	expect(bounded.text).toMatch(
-		/^still under way: replaying the original · \d+ of 18 replays, (estimating…|about \d+ min left|under a minute left); the same line joins it$/,
+		/^still under way: replaying v1 · \d+ of 18 replays, (estimating…|about \d+ min left|under a minute left); the same line joins it$/,
 	);
-	expect(bounded.next).toEqual([gbenchLine("start", shop.path)]);
+	expect(bounded.next).toEqual([gbenchLine("try", worktree, "--cases", "6")]);
 	delete shop.context.boundMs;
-	const joined = await shop.judged(shop.start());
+	const joined = await shop.judged(shop.tryIt(worktree, { cases: "6" }));
 	expect(joined.exit).toBe(0);
-	expect(new Set(shop.sent).size).toBe(18);
-	expect(shop.sent).toHaveLength(18);
+	expect(new Set(shop.sent).size).toBe(36);
+	expect(shop.sent).toHaveLength(36);
 });
 
 test("T116b: a held line says where its work is each minute, exit 3 only past its --wait, the same line with it as next", async () => {
 	const shop = shopWith();
+	await shop.start();
+	const worktree = shop.worktree("a", FIRST);
 	const send = shop.ways.sender;
 	shop.ways.sender = (records, reach) => {
 		const sender = (send as NonNullable<typeof send>)(records, reach);
@@ -150,15 +159,17 @@ test("T116b: a held line says where its work is each minute, exit 3 only past it
 	// a minute is 50 ms here, the bound 12 of them; each replay takes 200
 	shop.context.progressEveryMs = 50;
 	shop.context.boundMs = 600;
-	const bounded = await shop.start({ wait: "3" });
+	const bounded = await shop.tryIt(worktree, { wait: "3" });
 	expect(bounded.exit).toBe(EXIT.stillRunning);
-	expect(bounded.next).toEqual([`${gbenchLine("start", shop.path)} --wait 3`]);
-	// beside start's own lines, where it is, each "minute"
+	expect(bounded.next).toEqual([
+		`${gbenchLine("try", worktree, "--cases", "6")} --wait 3`,
+	]);
+	// beside try's own lines, where it is, each "minute"
 	const progress = said.filter((line) => line.startsWith("still under way,"));
 	expect(progress.length).toBeGreaterThanOrEqual(2);
 	for (const line of progress)
 		expect(line).toMatch(
-			/^still under way, \d+ min: replaying the original · \d+ of 18 replays/,
+			/^still under way, \d+ min: replaying v1 · \d+ of 18 replays/,
 		);
 	delete shop.context.boundMs;
 	delete shop.context.progressEveryMs;
@@ -178,27 +189,31 @@ test("T116b: --wait is 8 minutes unsaid, 90 s with 0, whole minutes else; anythi
 	expect(shop.sent).toHaveLength(0);
 });
 
-test("T47: the dry run's count is what start sends, and what it did not send is named", async () => {
+test("T47: what a line did not send, already in from an earlier one, is named", async () => {
 	const shop = shopWith();
 	expect((await shop.start({ "dry-run": true })).text).toContain(
-		"× 3 replays = 18 a version",
+		"a version (3 replays), and as much for the original the first time",
 	);
+	await shop.start();
+	const worktree = shop.worktree("a", FIRST);
 	let left = 7;
 	shop.ways.onReplay = () => {
 		if (!left--) throw new Error("the bench ended");
 	};
-	await expect(shop.start()).rejects.toThrow("the bench ended");
+	await expect(shop.tryIt(worktree)).rejects.toThrow("the bench ended");
 	const before = shop.records.experiments.held(1).length;
 	shop.ways.onReplay = () => {};
-	const again = await shop.judged(shop.start());
-	expect(again.text).toContain(
-		` for ${18 - before} of 18 replays: ${before} in from an earlier line`,
+	const said: string[] = [];
+	shop.context.say = (line) => said.push(line);
+	await shop.judged(shop.tryIt(worktree));
+	expect(said.join("\n")).toContain(
+		` for ${36 - before} of 36 replays: ${before} in from an earlier line`,
 	);
 });
 
 test("what breaks one replay stops the others before the line ends: nothing goes on being sent behind it", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	shop.ways.onReplay = () => {
 		throw new Error("the records are locked");
 	};
@@ -213,7 +228,7 @@ test("what breaks one replay stops the others before the line ends: nothing goes
 
 test("the same line twice is one, and two judging agents share its files", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	const a = shop.worktree("a", FIRST);
 	const [one, same, files, others] = await Promise.all([
 		shop.tryIt(a),
@@ -235,27 +250,30 @@ test("the same line twice is one, and two judging agents share its files", async
 	);
 });
 
-test("a version built on another is judged against it too", async () => {
+test("--against another version: judged against that one, what it loses there named", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
 	const answer = await shop.judged(
-		shop.tryIt(shop.worktree("b", "Monday it comes", "a")),
+		shop.tryIt(shop.worktree("b", "Monday it comes", "a"), { against: "v1" }),
 	);
-	expect(answer.text).toContain("built on v1");
-	expect(answer.text).toMatch(/says when: .* against v1: can't tell/);
-	expect(answer.text).toMatch(/worse +kind: .* against v1: worse/);
+	expect(answer.text).toContain("6 of 12, against v1");
+	expect(answer.text).toMatch(/can't tell +says when: /);
+	expect(answer.text).toMatch(/worse +kind: /);
 	expect(answer.text).toMatch(/look at +r\d+ loses 3 of 3 on kind: "by rule"/);
 	expect(answer.next[0]).toMatch(/^gbench show v2\/r\d+$/);
+	// not said again, it is the original once more
+	const original = await shop.judged(shop.tryIt("v2"));
+	expect(original.text).toContain("6 of 12, against the original");
 });
 
 test("--only looks at one case, once, with no judge and no verdict; --until replays stops before them; --replays more", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	const worktree = shop.worktree("a", FIRST);
-	const [only = ""] = shop.cases();
+	const only = "r1";
 	const look = await shop.tryIt(worktree, { only });
-	expect(look.text).toContain("$0.010 for 1 replay");
+	expect(look.text).toContain("$0.020 for 2 replays");
 	expect(look.text).toContain(FIRST);
 	expect(shop.records.experiments.get(1)?.setup.versions).toEqual(["original"]);
 	const read = await shop.tryIt(worktree, { until: "replays" });
@@ -285,7 +303,6 @@ test("--only looks at one case, once, with no judge and no verdict; --until repl
 	for (const flags of wrong)
 		expect((await shop.tryIt(worktree, flags)).exit).toBe(2);
 	// more than the budget holds: refused, and the next line asks for as many as before
-	expect(shop.records.experiments.get(1)?.setup.replays).toBe(5);
 	const again = await shop.tryIt("v1", { replays: "900" });
 	expect(again.text).toContain("over");
 	expect(again.next[0]).toStartWith("gbench budget ");
@@ -294,7 +311,7 @@ test("--only looks at one case, once, with no judge and no verdict; --until repl
 
 test("a version whose code fails: the failures count, against it; one that never runs is stopped early", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	const answer = await shop.tryIt(shop.worktree("a", null));
 	expect(answer.exit).toBe(1);
 	expect(answer.text).toContain("replays all failed: Error: no reply.txt");
@@ -305,7 +322,7 @@ test("files not committed: the commit is what runs, and the first line names it 
 	const shop = shopWith();
 	const said: string[] = [];
 	shop.context.say = (line) => said.push(line);
-	await shop.judged(shop.start());
+	await shop.start();
 	said.length = 0;
 	const worktree = shop.worktree("a", FIRST);
 	writeFileSync(join(worktree, "reply.txt"), "changed since");
@@ -316,7 +333,7 @@ test("files not committed: the commit is what runs, and the first line names it 
 	expect(said[0]).toBe(first);
 	expect(answer.text.split("\n")[0]).toBe(first);
 	expect(saysOf(answer)["says when"]).toBe("better");
-	const finished = await shop.judged(shop.confirm(worktree));
+	const finished = await shop.judged(shop.confirm(worktree, "6"));
 	expect(finished.text.split("\n")[0]).toBe(first);
 	// all committed, or named by its name: nothing to say
 	expect((await shop.judged(shop.tryIt("v1"))).text).toStartWith(
@@ -327,7 +344,7 @@ test("files not committed: the commit is what runs, and the first line names it 
 
 test("another commit of a version's very code is refused, and the line that adds replays to it is next", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
 	const same = shop.worktree("b", FIRST);
 	// another commit for sure: the same files, message and second would be the very commit, made again
@@ -344,75 +361,31 @@ test("another commit of a version's very code is refused, and the line that adds
 	expect((await shop.tryIt("v1", { replays: "0" })).exit).toBe(2);
 });
 
-test("too few to read better is said only where judges are asked, at the very bar the verdict then has", async () => {
-	for (const { conversations, two, again, both } of [
-		// a third held back: the versions tried ask for no more, the same outputs judged again do
-		{
-			conversations: 12,
-			two: undefined,
-			again: "judged 2 times on these outputs, that takes 7",
-			both: "judged 2 times on these outputs, that takes 7",
-		},
-		{
-			conversations: 6,
-			two: "after 2 versions that takes 7",
-			again: "after 2 versions, judged 2 times on these outputs, that takes 8",
-			both: "after 2 versions, judged 2 times on these outputs, that takes 8",
-		},
-	]) {
-		const shop = shopWith({ conversations });
-		const heard: string[] = [];
-		shop.context.say = (line) => heard.push(line);
-		await shop.judged(shop.start());
-		/** What is said before the verdict, held against the verdict's own bar. */
-		const said = async (line: Promise<VerbAnswer>) => {
-			heard.length = 0;
-			const { text } = await shop.judged(line);
-			const few = heard.find((each) => each.includes("can't read it"));
-			const { setup } = shop.records.comparisons
-				.of(1)
-				.findLast(
-					({ setup }) => text.startsWith(setup.b) && setup.a === "original",
-				) as ComparisonRecord;
-			if (few) {
-				expect(few).toContain(` that takes ${setup.least}. `);
-				expect(text).not.toContain("  better  ");
-				expect(text).toContain(`a result needs ${setup.least}`);
-				const tried = few.match(/after (\d+) version/)?.[1];
-				if (tried) expect(Number(tried)).toBe(setup.tried);
-				const times = few.match(/judged (\d+) times/)?.[1];
-				expect(times && Number(times)).toBe(setup.judging);
-				if (times) expect(text).toContain(`judged ${times} times on these`);
-			}
-			return few?.match(/any more: (.*)\. A worse/)?.[1];
-		};
-		expect(await said(shop.tryIt(shop.worktree("a", FIRST)))).toBeUndefined();
-		// the verdict stands, however many are tried since
-		expect(await said(shop.tryIt("v1"))).toBeUndefined();
-		const other = shop.worktree("b", "it comes late, no reason");
-		expect(await said(shop.tryIt(other))).toBe(two);
-		const stands = await shop.tryIt("v1");
-		expect(saysOf(stands)["says when"]).toBe("better");
-		expect(await said(shop.tryIt("v1"))).toBeUndefined();
-		// more replays: judged anew, so said; once, then that verdict stands too
-		expect(await said(shop.tryIt("v1", { replays: "6" }))).toBe(again);
-		expect(await said(shop.tryIt("v1"))).toBeUndefined();
-		// as many are asked of every version from then on
-		expect(await said(shop.tryIt("v2"))).toBe(both);
-		// its judges never came: the same line says it again, at the bar it was drawn with
-		heard.length = 0;
-		const cut = shop.tryIt("v1", { replays: "7" });
-		// nobody judging: exit 4 (CLI decision 7)
-		expect((await cut).exit).toBe(4);
-		const [first] = heard.filter((each) => each.includes("can't read it"));
-		heard.length = 0;
-		await shop.judged(shop.tryIt("v1"));
-		expect(first).toBeDefined();
-		expect(heard.filter((each) => each.includes("can't read it"))).toEqual([
-			first as string,
-		]);
-	}
-}, 90_000);
+test("too few to read better is said before judges are asked, at the very bar the verdict then has; more replays or cases judge nothing again, so raise nothing", async () => {
+	const shop = shopWith();
+	const heard: string[] = [];
+	shop.context.say = (line) => heard.push(line);
+	await shop.start();
+	const few = () => heard.splice(0).find((each) => /can't read it/.test(each));
+	const barOf = () => {
+		const { setup } = shop.records.comparisons
+			.of(1)
+			.findLast((each) => each.setup.b === "v1") as ComparisonRecord;
+		return { least: setup.least, judging: setup.judging };
+	};
+	await shop.judged(shop.tryIt(shop.worktree("a", FIRST), { cases: "5" }));
+	expect(few()).toContain(
+		"5 conversations can't read it as better, nor as worse: that takes 6",
+	);
+	expect(barOf()).toEqual({ least: 6, judging: undefined });
+	const more = await shop.judged(shop.tryIt("v1", { cases: "6" }));
+	expect(few()).toBeUndefined();
+	expect(saysOf(more)["says when"]).toBe("better");
+	const again = await shop.judged(shop.tryIt("v1", { replays: "6" }));
+	expect(few()).toBeUndefined();
+	expect(saysOf(again)["says when"]).toBe("better");
+	expect(barOf()).toEqual({ least: 6, judging: undefined });
+});
 
 test("half the pairs or more give a question nothing to read: told by question, the others judged", async () => {
 	const shop = shopWith();
@@ -423,7 +396,7 @@ test("half the pairs or more give a question nothing to read: told by question, 
 		'export default ({ nodes: [{ output }] }) => output.reply ?? { leftOut: "no draft" };',
 	);
 	shop.write(`${FILE}  read: ./readers/draft.mjs\n`);
-	await shop.judged(shop.start());
+	await shop.start();
 	const said: string[] = [];
 	shop.context.say = (line) => said.push(line);
 	const worktree = shop.worktree("a", FIRST);
@@ -436,9 +409,9 @@ test("half the pairs or more give a question nothing to read: told by question, 
 		"can't tell    says when: nothing to read on any case",
 	);
 	expect(saysOf(answer).length).toBe("no loss seen");
-	const finished = await shop.judged(shop.confirm(worktree));
+	const finished = await shop.judged(shop.confirm(worktree, "6"));
 	expect(finished.text.split("\n")[0]).toEndWith(
-		"· not confirmed on the 6 conversations held back · nothing to read: says when, kind",
+		"· not confirmed on 6 conversations no version had run on · nothing to read: says when, kind",
 	);
 });
 
@@ -447,7 +420,7 @@ test("what stops a version, each told to the agent with the line to go on with",
 	const none = await shop.tryIt(shop.worktree("a", FIRST));
 	expect(none.text).toBe("there is no experiment yet");
 	expect(none.next).toEqual(["gbench start --help"]);
-	await shop.judged(shop.start());
+	await shop.start();
 	const refusals = {
 		'which is not under "may pay for"': shop.worktree(
 			"dear",
@@ -466,14 +439,15 @@ test("what stops a version, each told to the agent with the line to go on with",
 		expect(answer.exit).toBe(2);
 		expect(answer.text).toContain(why);
 		expect(answer.next).toHaveLength(1);
-		// T48: what a replay's calls say of models and prices stops the line at its first replay, sent alone
-		expect(shop.sent.length - sentBefore).toBeLessThanOrEqual(1);
+		// T48: what a replay's calls say of models and prices stops the line at its first replay, sent alone, the
+		// original's before it where there was none
+		expect(shop.sent.length - sentBefore).toBeLessThanOrEqual(2);
 	}
 });
 
 test("T48: a call the API refused stops nothing: not billed, $0, the line says so; the price advice only for a model no table prices", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	const refused = shop.worktree(
 		"refused",
 		"Monday it comes, thank you by claude-haiku-5-5-refused",
@@ -488,20 +462,22 @@ test("T48: a call the API refused stops nothing: not billed, $0, the line says s
 
 test("the budget is the project's: over it nothing is sent, and the line that raises it is next; none set, the same", async () => {
 	const poor = shopWith({ dollars: 0.2 });
-	const started = await poor.judged(poor.start());
-	expect(started.exit).toBe(0);
+	expect((await poor.start()).exit).toBe(0);
 	const answer = await poor.tryIt(poor.worktree("a", FIRST));
 	expect(answer.exit).toBe(2);
 	expect(answer.next[0]).toStartWith("gbench budget ");
-	expect(poor.sent).toHaveLength(18);
+	expect(poor.sent).toHaveLength(0);
+	// refused, it asked nothing of the experiment
+	expect(poor.records.experiments.get(1)?.setup.cases.tuning).toEqual([]);
 	const none = shopWith({ dollars: 0 });
-	const refused = await none.start();
+	const checked = await none.start({ "dry-run": true });
+	expect(checked.exit).toBe(0);
+	expect(checked.text).toContain("tried now it is refused");
+	expect((await none.start()).exit).toBe(0);
+	const refused = await none.tryIt(none.worktree("a", FIRST));
 	expect(refused.exit).toBe(2);
 	expect(refused.next[0]).toStartWith("gbench budget ");
 	expect(none.sent).toHaveLength(0);
-	const checked = await none.start({ "dry-run": true });
-	expect(checked.exit).toBe(0);
-	expect(checked.text).toContain("started now it is refused");
 });
 
 test("CLI decision 7: no judging agent asking is exit 4, the same line to go on and the agent's line named; it goes on", async () => {
@@ -513,10 +489,11 @@ test("CLI decision 7: no judging agent asking is exit 4, the same line to go on 
 		if (line.includes("judging agent"))
 			said.push(`${shop.sent.length} ${line}`);
 	};
-	const alone = await shop.start();
+	await shop.start();
+	const alone = await shop.tryIt(shop.worktree("a", FIRST));
 	expect(alone.exit).toBe(4);
 	expect(alone.text).toContain("no judging agent asked for them");
-	expect(alone.next[0]).toStartWith("gbench start ");
+	expect(alone.next[0]).toStartWith("gbench try ");
 	// T72: a home other than the default is told to the judging agent; the default one goes unsaid
 	const home = process.env.GBENCH_HOME;
 	const judgeLine = home
@@ -526,13 +503,13 @@ test("CLI decision 7: no judging agent asking is exit 4, the same line to go on 
 	expect(said[0]).toBe(
 		`0   the judging agent, beside this line in a shell of its own: ${judgeLine}`,
 	);
-	expect((await shop.judged(shop.start())).exit).toBe(0);
-	expect(shop.sent).toHaveLength(18);
+	expect((await shop.judged(shop.tryIt("v1"))).exit).toBe(0);
+	expect(shop.sent).toHaveLength(36);
 });
 
 test("a question changed is asked again of every version, on the replays there are; the others keep their answers", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	const worktree = shop.worktree("a", "Monday, 10 % off, thank you");
 	await shop.judged(shop.tryIt(worktree));
 	shop.write(
@@ -559,7 +536,7 @@ test("a question changed is asked again of every version, on the replays there a
 test("try goes on with questions changed, a start not needed: the version is judged on them, the others named, read on the questions they were asked", async () => {
 	const shop = shopWith();
 	shop.context.notes = [];
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
 	shop.write(
 		FILE.replace(
@@ -616,7 +593,7 @@ test("a check and a reader edited ask another question: told, then asked again o
 	shop.write(
 		`${FILE.replace("words 2-12", "./checks/short.mjs")}  read: ./readers/own.mjs\n`,
 	);
-	await shop.judged(shop.start());
+	await shop.start();
 	const worktree = shop.worktree("a", "Monday it comes, thank you");
 	const before = await shop.judged(shop.tryIt(worktree));
 	expect(saysOf(before).length).not.toBe("worse");
@@ -639,7 +616,7 @@ test("a check and a reader edited ask another question: told, then asked again o
 
 test("another step or other cases are another experiment: what was replayed is used again, the first stays to read", async () => {
 	const shop = shopWith({ conversations: 13 });
-	await shop.judged(shop.start());
+	await shop.start();
 	const worktree = shop.worktree("a", FIRST);
 	await shop.judged(shop.tryIt(worktree));
 	const held = shop.records.experiments.get(1)?.setup.cases?.test;
@@ -663,7 +640,7 @@ test("another step or other cases are another experiment: what was replayed is u
 test("an earlier file started again is measured from the commit it was pinned to, whatever was pinned since", async () => {
 	const shop = shopWith();
 	const originalNow = () => shop.records.versions.get("original")?.commit;
-	await shop.judged(shop.start());
+	await shop.start();
 	const first = originalNow() as string;
 	const worktree = shop.worktree("a", FIRST);
 	const before = await shop.judged(shop.tryIt(worktree));
@@ -696,7 +673,7 @@ test("an earlier file started again is measured from the commit it was pinned to
 
 test("disputed cases: the result with and without them", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
 	const [disputed] = shop.cases();
 	shop.write(`${FILE}  disputed: [${disputed}]\n`);
@@ -711,7 +688,7 @@ test("disputed cases: the result with and without them", async () => {
 
 test("T49 item 5: judgments made before whole reads are asked again on the kept replays, said once, nothing replayed", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	const worktree = shop.worktree("a", FIRST);
 	await shop.judged(shop.tryIt(worktree));
 	// as drawn before T49
@@ -735,7 +712,7 @@ test("T49 item 5: judgments made before whole reads are asked again on the kept 
 
 test("T55: a reader set on the whole file after judging reads every question from then on, the first ones too, never the reading they were first asked with", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	const worktree = shop.worktree("a", FIRST);
 	await shop.judged(shop.tryIt(worktree));
 	mkdirSync(join(shop.folder, "readers"));
@@ -744,7 +721,7 @@ test("T55: a reader set on the whole file after judging reads every question fro
 		'export default ({ nodes: [{ output }] }) => "read: " + (output.reply ?? output);',
 	);
 	shop.write(`${FILE}  read: ./readers/own.mjs\n`);
-	await shop.judged(shop.start());
+	await shop.start();
 	shop.context.notes = [];
 	await shop.judged(shop.confirm(worktree));
 	const drawn = shop.records.comparisons.of(1).at(-1) as ComparisonRecord;
@@ -793,7 +770,7 @@ function originalFails(shop: ReturnType<typeof shopWith>, times: number) {
 
 test("T54: a replay failing once where its case fails nowhere else is sent again live, and the second answer kept", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	const sent = originalFails(shop, 1);
 	const answer = await shop.judged(
 		shop.tryIt(shop.worktree("a", FIRST), { replays: "4" }),
@@ -807,7 +784,7 @@ test("T54: a replay failing once where its case fails nowhere else is sent again
 
 test("T54: failing again, it counts on its own side only, never as the project's", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	const sent = originalFails(shop, 2);
 	const answer = await shop.judged(
 		shop.tryIt(shop.worktree("a", FIRST), { replays: "4" }),
@@ -831,7 +808,7 @@ test("T123: after a reader changed, the dry run's judgments asked again are thos
 		);
 	reader("output.reply ?? output");
 	shop.write(`${FILE}  read: ./readers/own.mjs\n`);
-	await shop.judged(shop.start());
+	await shop.start();
 	const worktree = shop.worktree("a", FIRST);
 	await shop.judged(shop.tryIt(worktree));
 	reader('"says: " + (output.reply ?? output)');
@@ -840,7 +817,7 @@ test("T123: after a reader changed, the dry run's judgments asked again are thos
 		/reader changed: (\d+) of \d+ judgments asked again/.exec(dry.text)?.[1],
 	);
 	shop.context.notes = [];
-	await shop.judged(shop.start());
+	await shop.start();
 	const again = Number(
 		/reader changed: (\d+) of \d+ judgments asked again on the replays already kept(?: \(the rest unchanged\))?; no new replays/.exec(
 			shop.context.notes.join("\n"),
@@ -853,7 +830,7 @@ test("T123: after a reader changed, the dry run's judgments asked again are thos
 
 test("C3-2-13: a version whose outputs are the original's on every case says so: the change did not reach the output", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	// a commit that changes reply.txt, not what is said: the model named is the one already used
 	const same = await shop.judged(
 		shop.tryIt(shop.worktree("a", `thank you, it comes Monday by ${MODEL}`)),

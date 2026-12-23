@@ -9,14 +9,20 @@ import type { VerbAnswer } from "@graph-bench/contracts";
 import { setCap } from "../cost/spending-cap";
 import { git } from "../lib/git-fixture";
 import type { VerbContext } from "../lib/verb-handler";
-import { type CaseRecord, Records, type SampleRecord } from "../records";
+import {
+	type CaseRecord,
+	type ExperimentRecord,
+	Records,
+	type SampleRecord,
+} from "../records";
 import { ReplayEnded } from "../replay";
+import { casesPinned, casesThere } from "./cases-picked";
 import { finishVerbOf } from "./finish-verb";
 import { judgeVerbOf } from "./judge-verb";
 import type { ReplaySender } from "./replays";
 import { startVerbOf } from "./start-verb";
 import { tryVerbOf } from "./try-verb";
-import type { Ways } from "./working";
+import { type Ways, withReplays } from "./working";
 
 export const MODEL = "claude-haiku-5-5";
 /** What every conversation ran with, and cannot be replayed without. */
@@ -106,21 +112,27 @@ export interface Shop {
 		flags?: Record<string, string | boolean>,
 		file?: string,
 	) => Promise<VerbAnswer>;
+	/**
+	 * Started, then as an experiment kept before a try said how many cases: those worked on chosen at its start and the
+	 * original replayed on them, a third of the conversations held back from 12 on.
+	 */
+	startBefore: () => Promise<VerbAnswer>;
+	/** With no `cases` said and none used yet, on the first six. */
 	tryIt: (
 		worktree: string,
 		flags?: Record<string, string | boolean>,
 	) => Promise<VerbAnswer>;
 	/** With no worktree: the experiment ends with what was learnt. */
 	finish: (worktree?: string) => Promise<VerbAnswer>;
-	/** `finish <version> --confirm`. */
-	confirm: (worktree: string) => Promise<VerbAnswer>;
+	/** `finish <version> --confirm`, on so many cases no version has run on. */
+	confirm: (worktree: string, cases?: string) => Promise<VerbAnswer>;
 	/** A judging agent until nothing is left: the files it was given. */
 	judging: () => Promise<string[]>;
 	/** Both at once, as an agent sends them. */
 	judged: (line: Promise<VerbAnswer>) => Promise<VerbAnswer>;
 	/** More conversations, in a recording of their own. */
 	record: (count: number, threadOf?: (n: number) => string) => void;
-	/** The cases worked on, by name. */
+	/** The cases its versions were asked to run on, by name. */
 	cases: () => string[];
 	/** The ids replayed so far, in order. */
 	sent: string[];
@@ -244,11 +256,58 @@ export function shopWith({
 		},
 		start: (flags, file = path) =>
 			startVerbOf(ways)(context, request("start", file, flags)),
-		tryIt: (made, flags) =>
-			tryVerbOf(ways)(context, request("try", made, flags)),
+		startBefore: async () => {
+			const started = await startVerbOf(ways)(context, request("start", path));
+			const experiment = records.experiments.list()[0];
+			if (!experiment) return started;
+			const { listed, order } = casesThere(context, experiment);
+			const threads = [...new Set(listed.map((each) => each.conversation))];
+			const held = new Set(
+				threads.length < 12
+					? []
+					: threads.slice(-Math.max(6, Math.floor(threads.length / 3))),
+			);
+			const isHeld = new Map(
+				listed.map((each) => [each.name, held.has(each.conversation)]),
+			);
+			casesPinned(context, experiment, order);
+			const { asked: _, ...setup } = experiment.setup;
+			records.experiments.setup(experiment.n, {
+				...setup,
+				cases: {
+					tuning: order.filter((name) => !isHeld.get(name)),
+					...(held.size
+						? { test: order.filter((name) => isHeld.get(name)) }
+						: {}),
+				},
+			});
+			const old = records.experiments.get(experiment.n) as ExperimentRecord;
+			await withReplays(context, ways, {
+				experiment: old,
+				versions: ["original"],
+				cases: old.setup.cases.tuning,
+				replaysOf: () => setup.replays,
+				againLine: "gbench start",
+			});
+			return started;
+		},
+		tryIt: (made, flags = {}) => {
+			const [newest] = records.experiments.list();
+			const isFirst = newest?.setup.cases.tuning.length === 0;
+			return tryVerbOf(ways)(
+				context,
+				request("try", made, {
+					...(isFirst && !flags.only ? { cases: "6" } : {}),
+					...flags,
+				}),
+			);
+		},
 		finish: (made) => finishVerbOf(ways)(context, request("finish", made)),
-		confirm: (made) =>
-			finishVerbOf(ways)(context, request("finish", made, { confirm: true })),
+		confirm: (made, cases) =>
+			finishVerbOf(ways)(
+				context,
+				request("finish", made, { confirm: true, ...(cases ? { cases } : {}) }),
+			),
 		judging,
 		record: (count, threadOf) => {
 			records.recordings.stop();

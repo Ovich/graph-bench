@@ -18,13 +18,13 @@ const OWN = "it comes Monday, thanks";
 /** exp:1 ended on its v1; exp:2 running, its own v1 (kept v2) another commit. */
 async function secondRunning() {
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	const worktree = shop.worktree("a", FIRST);
 	await shop.judged(shop.tryIt(worktree));
 	await shop.judged(shop.confirm(worktree));
 	shop.record(24);
 	shop.write(FILE.replace("recording:1", "recording:2"));
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("b", OWN)));
 	expect(shop.records.experiments.running()?.n).toBe(2);
 	/** As the CLI sends a line: its first word resolved where it was typed, and as typed. */

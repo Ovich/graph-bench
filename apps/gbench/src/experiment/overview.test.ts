@@ -19,7 +19,7 @@ const versionIn = (shop: Shop, name: string) =>
 
 async function shopStarted() {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	return shop;
 }
 
@@ -31,12 +31,15 @@ test("what an experiment is, each version's result against the original, and its
 		phase: "running",
 		step: "shop/write",
 		final: "shop/send",
-		cases: 12,
+		cases: 0,
+		recorded: 12,
+		stage: { words: "no version tried yet" },
 		comparisons: [],
 	});
 	expect(seen(shop).best).toBeUndefined();
 	await shop.judged(shop.tryIt(shop.worktree("a", SOONER)));
 	await shop.judged(shop.tryIt(shop.worktree("b", COLDER, "a")));
+	await shop.judged(shop.tryIt("v2", { against: "v1" }));
 	const { versions, comparisons, best, questions } = seen(shop);
 	expect(questions.map(({ name }) => name)).toEqual([
 		"says when",
@@ -48,10 +51,12 @@ test("what an experiment is, each version's result against the original, and its
 		["v1", `it says: ${SOONER}`],
 		["v2", `it says: ${COLDER}`],
 	]);
-	// v2 was read against v1 too: its result is the one against the original
+	// v2 was last asked against v1: its result is that one
 	const result = comparisons.find(({ n }) => n === versions[2]?.result);
-	expect([result?.a, result?.b]).toEqual(["original", "v2"]);
-	expect(comparisons.some(({ a, b }) => a === "v1" && b === "v2")).toBe(true);
+	expect([result?.a, result?.b]).toEqual(["v1", "v2"]);
+	expect(comparisons.some(({ a, b }) => a === "original" && b === "v2")).toBe(
+		true,
+	);
 	expect(best).toEqual({
 		version: "v1",
 		results: [
@@ -101,7 +106,6 @@ test("T50: what stopped its line stands, with its cause and next line, on the ex
 		at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
 	};
 	expect(seen(shop).stage?.halt).toEqual(halt);
-	expect(versionIn(shop, "original")?.stage?.halt).toEqual(halt);
 	expect(
 		showExperiment(shop.context, {
 			verb: "show",
@@ -121,12 +125,12 @@ test("T50: what stopped its line stands, with its cause and next line, on the ex
 	// a stop that waits on the person's yes says so: they act, not their agent
 	Halts.note(shop.records, "finish", "gbench finish v2", {
 		exit: EXIT.refused,
-		text: "finish stopped before the held-back check: claude-haiku-5-5 has no price",
+		text: "finish stopped before the confirmation: claude-haiku-5-5 has no price",
 		next: ["gbench finish v2 --ok '<their words>'"],
 	});
 	expect(seen(shop).stage?.halt).toEqual({
 		cause:
-			"finish stopped before the held-back check: claude-haiku-5-5 has no price",
+			"finish stopped before the confirmation: claude-haiku-5-5 has no price",
 		next: "gbench finish v2 --ok '<their words>'",
 		who: "person",
 		at: expect.any(String),
@@ -170,7 +174,7 @@ test("V9-1: an --only look that fails keeps its failure to the look: the experim
 test("D5-2: a no-progress stop's next is the line that goes on, in show and the brief, the page told it goes on; its judge files still said", async () => {
 	const { showExperiment: show } = await import("./show-verb");
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	// an earlier line's judge files left waiting
 	await shop.tryIt(shop.worktree("a", SOONER));
 	const goesOn = "gbench try v1 --until replays --replays 80";
@@ -180,7 +184,9 @@ test("D5-2: a no-progress stop's next is the line that goes on, in show and the 
 		next: [goesOn],
 	});
 	const stage = seen(shop).stage;
-	expect(stage?.waiting).toMatch(/judge files? waiting: gbench judge$/);
+	expect(stage?.waiting).toMatch(
+		/judge files? waiting(?: \(.*\))?: gbench judge$/,
+	);
 	expect(stage?.halt).toMatchObject({ next: goesOn, goesOn: true });
 	const shown = show(shop.context, {
 		verb: "show",
@@ -194,14 +200,14 @@ test("D5-2: a no-progress stop's next is the line that goes on, in show and the 
 
 test("D2-2: a line stopped with its judge files waiting: the halted version's stage says them, as the experiment's does, its next `gbench judge`", async () => {
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	// no judging agent beside it: the line stops, its files left waiting
 	const stopped = await shop.tryIt(shop.worktree("a", SOONER));
 	expect(stopped.exit).toBe(4);
 	Halts.note(shop.records, "try", "gbench try v1", stopped);
 	const experiment = seen(shop);
 	expect(experiment.stage?.waiting).toMatch(
-		/^\d+ judge files? waiting: gbench judge$/,
+		/^\d+ judge files? waiting(?: \(.*\))?: gbench judge$/,
 	);
 	const halted = versionIn(shop, "v1")?.stage;
 	expect(halted?.halt?.cause).toContain("no judging agent asked");
@@ -210,7 +216,7 @@ test("D2-2: a line stopped with its judge files waiting: the halted version's st
 
 test("D3-4: a version replayed, its judge files waiting and no line under way nor stopped, still shows its stage: judging, the files waiting", async () => {
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	// its line ended with its files left, no halt noted (an instance gone mid-line, a halt cleared since)
 	await shop.tryIt(shop.worktree("a", SOONER));
 	const experiment = seen(shop);
@@ -218,7 +224,9 @@ test("D3-4: a version replayed, its judge files waiting and no line under way no
 	const judging = versionIn(shop, "v1")?.stage;
 	expect(judging).toMatchObject({ at: 3, done: 0, unit: "judgments" });
 	expect(judging?.waiting).toBe(experiment.stage?.waiting);
-	expect(judging?.waiting).toMatch(/^\d+ judge files? waiting: gbench judge$/);
+	expect(judging?.waiting).toMatch(
+		/^\d+ judge files? waiting(?: \(.*\))?: gbench judge$/,
+	);
 }, 60_000);
 
 test("the version under way says how far its replays are, then its judges; nothing once the line has ended", async () => {
@@ -303,7 +311,7 @@ test("half a question's answers are no result: no mark, no best, until they are 
 	expect(seen(shop).best?.version).toBe("v1");
 });
 
-test("judged against the original and the version it was made from, one count to its end; the best changes with that end alone", async () => {
+test("judged against the original then against another version, each count whole from its start to its end; the best changes with that end alone", async () => {
 	const shop = await shopStarted();
 	await shop.judged(shop.tryIt(shop.worktree("a", COLDER)));
 	const before = seen(shop).best?.version;
@@ -320,9 +328,10 @@ test("judged against the original and the version it was made from, one count to
 	}, 1);
 	await shop.judged(shop.tryIt(shop.worktree("b", SOONER, "a")));
 	clearInterval(watching);
+	await shop.judged(shop.tryIt("v2", { against: "v1" }));
 	const drawn = seen(shop).comparisons.filter(({ b }) => b === "v2");
 	expect(drawn).toHaveLength(2);
-	// two comparisons, and one whole from the start to the end
+	// one count, whole from the start to the end
 	expect([...told].filter((each) => each.startsWith("of "))).toHaveLength(1);
 	expect([...told]).toContain(`${before}`);
 	expect([...told].filter((each) => !each.startsWith("of "))).toHaveLength(1);
@@ -360,7 +369,7 @@ test("a version can be read from before its first replay is in, as replays until
 
 test("a version being finished: how far its replays held back are, then their judges; then confirmed, by both its comparisons", async () => {
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	const made = shop.worktree("a", SOONER);
 	await shop.judged(shop.tryIt(made));
 	const told = new Set<string>();
@@ -369,7 +378,7 @@ test("a version being finished: how far its replays held back are, then their ju
 		if (progress) told.add(`${progress.doing} ${progress.done}/${progress.of}`);
 	};
 	shop.ways.onReplay = tell;
-	const line = shop.confirm(made);
+	const line = shop.confirm(made, "8");
 	const watching = setInterval(tell, 1);
 	await shop.judged(line);
 	clearInterval(watching);
@@ -393,7 +402,7 @@ test("a version being finished: how far its replays held back are, then their ju
 		["original", "worked on"],
 	]);
 	expect([best?.version, phase]).toEqual(["v1", "ended"]);
-	expect(seen(shop)).toMatchObject({ ended: "finished", heldBack: 8 });
+	expect(seen(shop)).toMatchObject({ ended: "finished", heldBack: 0 });
 }, 20_000);
 
 test("a version confirmed is the best whatever else reads better; what was found of it last is said", async () => {
@@ -432,10 +441,10 @@ test("T116d: the brief's status lines: the instance idle, the running experiment
 	expect(Overview.briefLines(shop.records)).toEqual([
 		"instance: idle",
 		// V8-9, D5-1: no line at work: never running
-		"experiment exp:1 idle: original replayed",
+		"experiment exp:1 idle: no version tried yet",
 	]);
 	expect(budgetBriefLine(shop.records)).toBe(
-		"budget: $49.82 left of $50.00 · kept after purges",
+		"budget: $50.00 left of $50.00 · kept after purges",
 	);
 	// a version tried, its judges not back yet: the instance busy, the files waiting said
 	const trying = shop.tryIt(shop.worktree("a", SOONER));
@@ -456,7 +465,7 @@ test("T116d: the brief's status lines: the instance idle, the running experiment
 	expect(waiting[0]).toBe("instance: busy · exp:1, below");
 	// T150: no estimate before 2 are in; T149: the time so far since its judge files were drawn
 	expect(waiting[1]).toMatch(
-		/^experiment exp:1 running: judging v1 · 0 of 72 judgments, estimating… · (under a minute|\d+ min|\d+ h( \d+ min)?) so far · 4 judge files waiting: gbench judge$/,
+		/^experiment exp:1 running: judging v1 · 0 of 96 judgments, estimating… · (under a minute|\d+ min|\d+ h( \d+ min)?) so far · 8 judge files waiting \(4 of original, 4 of v1\): gbench judge$/,
 	);
 	expect(waiting).toHaveLength(2);
 	await shop.judged(trying);
@@ -476,7 +485,7 @@ test("judging's stall is told from its records alone: a process reading them 30 
 			new Date(Date.parse(drawnAt as string) + 30 * 60_000 + 1_000),
 		);
 		expect(Overview.briefLines(shop.records)[1]).toContain(
-			"judging v1 · 0 of 72 judgments · stalled 30 min on the judging agent: gbench judge",
+			"judging v1 · 0 of 96 judgments · stalled 30 min on the judging agent: gbench judge",
 		);
 		expect(seen(shop).stage?.since).toBe(drawnAt);
 	} finally {
@@ -494,7 +503,7 @@ test("V5-m12: bare gbench's experiment line says stopped once: in its state word
 	});
 	const [, line = ""] = Overview.briefLines(shop.records);
 	expect(line).toBe(
-		"experiment exp:1 stopped: original replayed · 2 judge files and no judging agent asked",
+		"experiment exp:1 stopped: no version tried yet · 2 judge files and no judging agent asked",
 	);
 	expect(line.match(/stopped/g)).toHaveLength(1);
 });

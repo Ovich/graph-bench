@@ -18,16 +18,18 @@ const FIRST = "Monday it comes, thank you";
 /** exp:1 ended with v1 and v2 (built on v1, judged against it); exp:2 running, its first try kept as the project's v3. */
 async function twoExperiments() {
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	const firstWork = shop.worktree("a", FIRST);
 	await shop.judged(shop.tryIt(firstWork));
 	await shop.judged(
-		shop.tryIt(shop.worktree("a2", "it comes Monday, thanks", "a")),
+		shop.tryIt(shop.worktree("a2", "it comes Monday, thanks", "a"), {
+			against: "v1",
+		}),
 	);
-	await shop.judged(shop.confirm(firstWork));
+	await shop.judged(shop.confirm(firstWork, "8"));
 	shop.record(24);
 	shop.write(FILE.replace("recording:1", "recording:2"));
-	await shop.judged(shop.start());
+	await shop.start();
 	const show = (address: string, flags = {}) =>
 		showAnyVerb(shop.context, {
 			verb: "show",
@@ -35,7 +37,10 @@ async function twoExperiments() {
 			flags,
 			folder: shop.folder,
 		});
-	const tryIt = (folder: string, flags = {}) =>
+	const tryIt = (
+		folder: string,
+		flags: Record<string, string> = { cases: "6" },
+	) =>
 		shop.judged(
 			inOwnNumbers(tryVerbOf(shop.ways))(shop.context, {
 				verb: "try",
@@ -84,7 +89,8 @@ test("V6-5: a version's address names its experiment and reads back to that vers
 
 test("V7-5: a commit looked at, then tried in full, is pointed to the number it took", async () => {
 	const { shop, show, tryIt } = await twoExperiments();
-	const firstCase = shop.cases()[0] as string;
+	const firstCase = shop.records.experiments.running()?.setup.cases
+		.order?.[0] as string;
 	const work = shop.worktree("b", "it comes Monday");
 	const commit = git(work, "rev-parse", "--short=7", "HEAD");
 	await tryIt(work, { only: firstCase });
@@ -122,12 +128,14 @@ test("V7-6: the hints in exp:1/original's words keep exp:1/", async () => {
 
 test("V7-6: a sample another experiment made reads as it does there, after that experiment's name", async () => {
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
+	await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
 	await shop.judged(shop.finish());
 	// a second file on the same conversations: its original's replays are exp:1's, kept
 	const second = join(shop.folder, "second.yaml");
 	writeFileSync(second, readFileSync(shop.path, "utf8"));
 	await shop.judged(shop.start({}, second));
+	await shop.judged(shop.tryIt(shop.worktree("b", "it comes Monday")));
 	expect(shop.records.experiments.running()?.n).toBe(2);
 	const show = (address: string) =>
 		showAnyVerb(shop.context, {
@@ -144,9 +152,9 @@ test("V7-6: a sample another experiment made reads as it does there, after that 
 	expect(shared).toBeDefined();
 	const there = await show(`exp:1/original/${shared}`);
 	const here = await show(`original/${shared}`);
-	const [, where, when] = /· from start (\S+ \S+)/.exec(there.text) ?? [];
+	const [, where, when] = /· replayed in try (\S+ \S+)/.exec(there.text) ?? [];
 	expect(where ?? when).toBeDefined();
-	expect(here.text).toContain(`· from exp:1 start ${where}`);
+	expect(here.text).toContain(`· from exp:1 try ${where}`);
 });
 
 test("V8-2, V8-4: --against reads a version typed with its experiment as it reads the bare one, its verdicts and counts in --json too", async () => {

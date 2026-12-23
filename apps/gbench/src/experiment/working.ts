@@ -14,7 +14,6 @@ import {
 	VersionServerEnded,
 	Versions,
 } from "../versions";
-import { casesAskedOf, replaysAskedOf } from "./experiment-state";
 import { finalStepOf } from "./final-step";
 import { Overview } from "./overview";
 import type { RateLimitWaits } from "./rate-limit-room";
@@ -30,6 +29,7 @@ import {
 import type { ReplaysDone } from "./replays-text";
 import type { JudgesWait } from "./scored";
 import { Stopped } from "./stopped";
+import { wantedOf } from "./waves";
 import { LineLeft, Work } from "./work";
 
 /** How the work reaches the world; a test gives its own. */
@@ -172,21 +172,21 @@ export const lackingOf = (
 	records: Records,
 	{ n, setup }: ExperimentRecord,
 	versions: readonly string[],
-	replays: number,
 ): number => {
 	const through = finalStepOf(setup.file.read);
-	return versions.reduce(
-		(sum, version) =>
+	return versions.reduce((sum, version) => {
+		const wanted = wantedOf(setup, version);
+		return (
 			sum +
 			replaysMissing(records, {
 				n,
-				cases: Cases.named(records, casesAskedOf(setup, version)),
+				cases: Cases.named(records, [...wanted.keys()]),
 				versions: [version],
-				replaysOf: (each) => replaysAskedOf(records, setup, each, replays),
+				replaysOf: (_, name) => wanted.get(name) ?? 0,
 				...(through ? { through } : {}),
-			}).length,
-		0,
-	);
+			}).length
+		);
+	}, 0);
 };
 
 /** V8-8: when the line at work began, by the records' clock, kept once for the stages it replays. */
@@ -209,8 +209,7 @@ export async function withReplays(
 		versions,
 		againLine,
 		cases,
-		isLook = false,
-		replays = experiment.setup.replays,
+		replaysOf,
 		set = "tuning",
 		onFirstOfEach,
 		faultOnFirstTried,
@@ -220,9 +219,8 @@ export async function withReplays(
 		againLine: string;
 		/** By name. */
 		cases: readonly string[];
-		/** A look at one case, judged by nobody: as many replays as asked, the original's too. */
-		isLook?: boolean;
-		replays?: number;
+		/** How many of a case in all, on a version. */
+		replaysOf: ReplaysAsked["replaysOf"];
 		/** Which cases, and whether on replays no comparison has read. */
 		set?: CaseSet;
 		onFirstOfEach?: () => void;
@@ -248,11 +246,7 @@ export async function withReplays(
 				n: experiment.n,
 				cases: Cases.named(records, cases),
 				versions,
-				// held to itself on the cases worked on alone
-				replaysOf: (version) =>
-					set === "tuning" && !isLook
-						? replaysAskedOf(records, experiment.setup, version, replays)
-						: replays,
+				replaysOf,
 				...(through ? { through } : {}),
 				isFresh: set === "fresh",
 				mayPayFor: read.mayPayFor,

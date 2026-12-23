@@ -251,9 +251,9 @@ test("the CLI's own refusals: a verb, an option and a flag of another verb typed
 		`gbench show ${GRAPH}/r1 --cache`,
 	);
 	// FIX5 NEW-7: another verb's flag on a verb whose target is no address stays on the verb typed
-	const onTry = parseCommand(["try", "../v3", "--against", "v2"]);
+	const onTry = parseCommand(["try", "../v3", "--read", "x"]);
 	expect("refused" in onTry && onTry).toEqual({
-		refused: "unknown option --against of gbench try: it is gbench show's",
+		refused: "unknown option --read of gbench try: it is gbench show's",
 		instead: "gbench try --help",
 	});
 	const onRun = parseCommand(["run", GRAPH, "--for", "5"]);

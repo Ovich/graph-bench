@@ -18,8 +18,6 @@ import { nearGraphOf, noCaseLines } from "./store-plan";
 const DRAFTS = "experiments";
 const draftsFolderOf = (folder: string) =>
 	join(Versions.benchFilesFolderOf(folder), DRAFTS);
-/** How many cases a draft asks for. */
-const DRAFT_AT_MOST = 24;
 
 /** What the pool keeps of a graph, as a draft is written from it. */
 function keptOf(records: Records, graph: string, dataVersion?: string) {
@@ -272,7 +270,6 @@ function draftText(
 	const cases = [
 		`from: ${graph}`,
 		...(tagKeys.length ? [`balance: ${tagKeys[0]}`] : []),
-		`at most: ${DRAFT_AT_MOST}`,
 	];
 	return [
 		`# drafted by gbench start ${graph}: write each value left to fill, then gbench start ${shown} --dry-run`,

@@ -19,7 +19,7 @@ const FIRST = "Monday it comes, thank you";
 
 test("the same line after another commit, while the first is measured: each is a version of its own, measured as committed", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	const folder = shop.worktree("work", FIRST);
 	const first = shop.tryIt(folder);
 	await Bun.sleep(5);
@@ -30,7 +30,7 @@ test("the same line after another commit, while the first is measured: each is a
 	]);
 	// its folder holds another commit by now: its own name picks it up
 	expect(left.exit).toBe(0);
-	expect(left.next).toEqual(["gbench try v1"]);
+	expect(left.next).toEqual(["gbench try v1 --cases 6"]);
 	const one = await shop.judged(shop.tryIt("v1"));
 	expect(one.text).toStartWith(`v1 · it says: ${FIRST}`);
 	expect(other.text).toStartWith("v2 · it says: late");
@@ -57,7 +57,7 @@ test("the same line after another commit, while the first is measured: each is a
 
 test("its folder and its branch gone, an earlier version is replayed again and finished with", async () => {
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	const folder = shop.worktree("work", FIRST);
 	await shop.judged(shop.tryIt(folder));
 	shop.commit(folder, "late");
@@ -66,8 +66,10 @@ test("its folder and its branch gone, an earlier version is replayed again and f
 	git(shop.folder, "branch", "-D", "work");
 	git(shop.folder, "reflog", "expire", "--expire=now", "--all");
 	git(shop.folder, "gc", "-q", "--prune=now");
-	const answer = await shop.judged(shop.confirm("v1"));
-	expect(answer.text).toContain("confirmed on the 8 conversations held back");
+	const answer = await shop.judged(shop.confirm("v1", "8"));
+	expect(answer.text).toContain(
+		"confirmed on 8 conversations no version had run on",
+	);
 });
 
 test("building on an older version is a branch in the same folder; a folder already there is tried", async () => {
@@ -101,7 +103,7 @@ test("building on an older version is a branch in the same folder; a folder alre
 
 test("the folder offered is one this checkout tried from: never another checkout's, nor one a person works in", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	// another checkout's agent made this one
 	const theirs = shop.worktree("shop-shop-work", "their words");
 	const next = async () => {
@@ -186,7 +188,7 @@ test("T72: a project in a subfolder of its repository works beside the repositor
 
 test("T122: show <version>/<a case not there> says the case meant, its line the next", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", "Monday")));
 	const [name = ""] = shop.cases();
 	const shown = showExperiment(shop.context, {
@@ -202,7 +204,7 @@ test("T122: show <version>/<a case not there> says the case meant, its line the 
 
 test("m9: a case typed with another prefix is still the one meant: its last part names it", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", "Monday")));
 	const [name = ""] = shop.cases();
 	const shown = showExperiment(shop.context, {

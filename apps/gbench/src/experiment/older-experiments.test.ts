@@ -37,7 +37,7 @@ function asSchema9(file: string): void {
 
 test("records of schema 9: the runs and labs stay, no experiment is left, and one starts from 1, its cases made anew, beside the dropped one's refs", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", "Monday it comes")));
 	shop.records.labs.create({
 		name: "warm",
@@ -81,16 +81,15 @@ test("records of schema 9: the runs and labs stay, no experiment is left, and on
 	expect(refs()).toEqual(held);
 
 	const sent = shop.sent.length;
-	const started = await shop.judged(shop.start());
-	expect(started.text).toStartWith("exp:1 started");
-	expect(shop.sent.length - sent).toBe(18);
+	expect((await shop.start()).text).toStartWith("exp:1 started");
+	const tried = await shop.judged(
+		shop.tryIt(shop.worktree("b", "it comes Monday, thank you")),
+	);
+	expect(shop.sent.length - sent).toBe(36);
 	const made = shop.records.cases.list();
 	expect(made.map(({ name }) => name)).toEqual(cases);
 	expect(made.every((each) => Bun.deepEquals(each.configurable, CONFIG))).toBe(
 		true,
-	);
-	const tried = await shop.judged(
-		shop.tryIt(shop.worktree("b", "it comes Monday, thank you")),
 	);
 	expect(tried.exit).toBe(0);
 	expect(tried.text).toStartWith("v1 · it says: it comes Monday, thank you");

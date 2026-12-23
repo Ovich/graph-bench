@@ -84,7 +84,7 @@ test("a replay that fails by no doing of the version's says what its calls cost,
 
 test("a replay's cost counts though it failed; the same failure in the next line ends it, exit 1, and what is left is not sent", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	const tried = shop.worktree("a", "Monday it comes, thank you");
 	const [down] = shop.cases();
 	let sent = 0;
@@ -178,7 +178,7 @@ test("recordings purged for their age still count on the budget; everything purg
 
 test("T48: a kept call answered with its counts but no cost is priced from the table when the budget is read; one estimated is said so", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	const spent = () => spendingOf(shop.records)?.spent.experiments ?? 0;
 	const before = spent();
 	const usage = (estimated: boolean) => ({
@@ -238,7 +238,7 @@ test("T48: a kept call answered with its counts but no cost is priced from the t
 
 test("T53: a call the API refused (no usage) is said once in the budget: not billed, $0", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	const before = spendingOf(shop.records)?.spent.experiments ?? 0;
 	const [name = ""] = shop.cases();
 	shop.records.samples.add({

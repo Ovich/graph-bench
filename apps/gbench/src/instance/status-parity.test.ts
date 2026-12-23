@@ -451,7 +451,7 @@ test("T123 parity: those held back, in conversations, as show says them; the sta
 		conversations: 36,
 		threadOf: (n) => `thread-${Math.floor(n / 2)}`,
 	});
-	await shop.judged(shop.start());
+	await shop.startBefore();
 	const shown = showExperiment(shop.context, {
 		verb: "show",
 		args: [],
@@ -750,7 +750,8 @@ test("round 2 parity: the stage's words and judge files waiting as the brief say
 	const { Overview } = await import("../experiment/overview");
 	const { Compare } = await import("../compare");
 	const shop = shopWith({ conversations: 24 });
-	const line = shop.start();
+	await shop.start();
+	const line = shop.tryIt(shop.worktree("a", "Monday it comes, thank you"));
 	for (let i = 0; i < 300; i++) {
 		await Bun.sleep(20);
 		const running = shop.records.experiments.running();
@@ -758,12 +759,10 @@ test("round 2 parity: the stage's words and judge files waiting as the brief say
 	}
 	const stage = Overview.of(shop.records).experiments[0]?.stage;
 	const brief = Overview.briefLines(shop.records);
-	parity(
-		brief,
-		"the stage's words and waiting",
-		`${stage?.words} · ${stage?.waiting}`,
-	);
-	expect(stage?.words).toBe("original replayed");
+	// its time so far stands between the two
+	expect(brief.join("\n")).toContain(`: ${stage?.words} · `);
+	parity(brief, "its judge files waiting", stage?.waiting);
+	expect(stage?.words).toStartWith("judging v1");
 	await shop.judged(line);
 	const { resultOf } = (await import(
 		pageExperimentAt("verdict-figures.ts")
@@ -778,7 +777,8 @@ test("m8: bare gbench with judge files waiting has the judging agent's line firs
 	const { shopWith } = await import("../experiment/shop.fixture");
 	const { Compare } = await import("../compare");
 	const shop = shopWith({ conversations: 24 });
-	const line = shop.start();
+	await shop.start();
+	const line = shop.tryIt(shop.worktree("a", "Monday it comes, thank you"));
 	for (let i = 0; i < 300; i++) {
 		await Bun.sleep(20);
 		const running = shop.records.experiments.running();
@@ -815,7 +815,7 @@ test("SH3-3 parity: the stage the page reads is the brief's, in the experiment's
 	const { Compare } = await import("../compare");
 	const { experimentsOverviewResponse } = await import("./experiments-route");
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(
 		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
 	);
@@ -1127,7 +1127,7 @@ test("D1-2 parity: a try stopped on judge files no agent took stands on the vers
 	const { Overview } = await import("../experiment/overview");
 	const { Halts } = await import("../experiment/halts");
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	// no judging agent: the try stops after the shop's wait, its files left to judge
 	const stopped = await shop.tryIt(shop.worktree("a", "it comes Monday"));
 	Halts.note(shop.records, "try", "gbench try a", stopped);
@@ -1162,7 +1162,7 @@ test("V5-2 parity: a version address its experiment doesn't hold, said alike by 
 	const { experimentsOverviewResponse } = await import("./experiments-route");
 	const { versionMissOf } = await import("@graph-bench/contracts");
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(
 		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
 	);
@@ -1197,7 +1197,7 @@ test("SH3-10 parity: a comparison before judging, each question's result on the 
 	const { showExperiment } = await import("../experiment/show-verb");
 	const { Compare } = await import("../compare");
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	const line = shop.tryIt(shop.worktree("a", "Monday it comes, thank you"));
 	let state: ReturnType<typeof Compare.stateOf>;
 	for (let i = 0; i < 300 && !state; i++) {
@@ -1604,7 +1604,7 @@ test("V5-4 parity: a result on too few cases, said by show and on the page (/api
 	const { showExperiment } = await import("../experiment/show-verb");
 	const { experimentsOverviewResponse } = await import("./experiments-route");
 	const shop = shopWith({ conversations: 5 });
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(
 		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
 	);
@@ -1660,7 +1660,7 @@ test("C3-2-13 parity: a version that gave the original's outputs: show and the p
 	const { showExperiment } = await import("../experiment/show-verb");
 	const { experimentsOverviewResponse } = await import("./experiments-route");
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	// reply.txt changed, the words said not: the version's outputs are the original's
 	await shop.judged(
 		shop.tryIt(shop.worktree("a", `thank you, it comes Monday by ${MODEL}`)),
@@ -1690,13 +1690,14 @@ test("C3-2-13 parity: a version that gave the original's outputs: show and the p
 	}
 }, 60_000);
 
-test("V5-9 parity: a start that gave up on its judge files, no judging agent: the experiment page says them waiting as bare gbench does", async () => {
+test("V5-9 parity: a try that gave up on its judge files, no judging agent: the experiment page says them waiting as bare gbench does", async () => {
 	const { shopWith } = await import("../experiment/shop.fixture");
 	const { Overview } = await import("../experiment/overview");
 	const { experimentsOverviewResponse } = await import("./experiments-route");
 	const shop = shopWith({ conversations: 24 });
-	// no judging agent: start stops after the shop's wait, its files left to judge
 	await shop.start();
+	// no judging agent: the try stops after the shop's wait, its files left to judge
+	await shop.tryIt(shop.worktree("a", "Monday it comes, thank you"));
 	const page = (await experimentsOverviewResponse(shop.records).json()) as {
 		experiments: (ExperimentLine & { versions: unknown[] })[];
 	};
@@ -1708,13 +1709,13 @@ test("V5-9 parity: a start that gave up on its judge files, no judging agent: th
 		halt: undefined,
 	});
 	expect(line.stage?.waiting).toMatch(
-		/^\d+ judge files? waiting: gbench judge$/,
+		/^\d+ judge files? waiting( \(4 of original, 4 of v1\))?: gbench judge$/,
 	);
-	parity(
-		Overview.briefLines(shop.records),
-		"the stage and its judge files waiting, after start gave up",
-		`${line.stage?.words} · ${line.stage?.waiting}`,
+	const brief = Overview.briefLines(shop.records);
+	expect(brief.join("\n")).toContain(
+		`stopped: ${line.stage?.words.replace(", stopped", "")} · `,
 	);
+	parity(brief, "its judge files waiting", line.stage?.waiting);
 }, 60_000);
 
 test("V4-5 parity: the seed's counts, an item taken under a subtree among them, said alike by show --store and the page's Store facts, its list adding up to its count", async () => {
@@ -1762,7 +1763,7 @@ test("T144, V5-m6, T150 parity: judging's count, rate and time left, from the re
 	const { Compare } = await import("../compare");
 	const { experimentsOverviewResponse } = await import("./experiments-route");
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	const line = shop.tryIt(shop.worktree("a", "Monday it comes, thank you"));
 	let files: string[] = [];
 	for (let i = 0; i < 300 && !files.length; i++) {
@@ -1913,7 +1914,7 @@ test("CL-1 parity: a version mid-replay is named one way, the experiment's own: 
 	const { experimentsOverviewResponse } = await import("./experiments-route");
 	const { inOwnNumbers } = await import("../experiment");
 	const shop = shopWith({ conversations: 6 });
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", "Monday it comes")));
 	await shop.judged(shop.tryIt(shop.worktree("b", "it comes on Monday")));
 	const other = join(shop.folder, "other.yaml");
@@ -1996,7 +1997,9 @@ test("W-3b parity: a stage of replays counts those in, never those in flight; on
 	const { Overview } = await import("../experiment/overview");
 	const { experimentsOverviewResponse } = await import("./experiments-route");
 	const shop = shopWith({ conversations: 6 });
-	await shop.judged(shop.start());
+	await shop.start();
+	// the original's replays are in with a first version's
+	await shop.judged(shop.tryIt(shop.worktree("z", "Monday it comes")));
 	// each replay of the version waits to be let through: those let through are in, the others in flight
 	const gates: (() => void)[] = [];
 	const made = shop.ways.sender;
@@ -2033,7 +2036,7 @@ test("W-3b parity: a stage of replays counts those in, never those in flight; on
 		// T150: the time left, from the records' times of the 3 in
 		const counted = stage()?.words ?? "";
 		expect(counted).toMatch(
-			/^replaying v1 · 3 of 18 replays, (about \d+ min|under a minute) left$/,
+			/^replaying v2 · 3 of 18 replays, (about \d+ min|under a minute) left$/,
 		);
 		setSystemTime(new Date(Date.now() + 2 * 60_000));
 		// D4-2: none in for 2 min, its time left is stale and goes; those in flight for as long (no progress only at 3)
@@ -2073,7 +2076,7 @@ test("T146 parity: where a pair's two judgments disagreed, show v1 counts it per
 	const { comparisonDetailResponse } = await import("./comparison-route");
 	// judges that pick the output shown first where they see nothing between the two: `kind` ties, so its two judgments disagree
 	const shop = shopWith({ conversations: 12, firstOnTie: true });
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(
 		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
 	);

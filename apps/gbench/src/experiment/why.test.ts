@@ -84,7 +84,7 @@ const call = (
 /** A shop whose version holds one replay with these calls. */
 async function shopWithCalls(calls: SampleRecord["calls"]): Promise<Shop> {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	const worktree = shop.worktree("a", "late");
 	await shop.tryIt(worktree, { until: "replays" });
 	const found = shop.records.samples.get(

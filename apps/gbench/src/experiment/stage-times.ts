@@ -71,7 +71,7 @@ export const stageNameOf = (at: StageTimes["at"], version: string): string =>
 			? `${version} replays`
 			: at === 3
 				? "judging"
-				: "held-back check";
+				: "confirmation";
 
 const iso = (ms: number) => new Date(ms).toISOString();
 

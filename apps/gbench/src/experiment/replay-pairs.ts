@@ -2,9 +2,10 @@
 // replayed too, so that nothing moves from the first replay to the last answer. What `try --until replays` leaves to read
 // together before any judge does.
 import { Cases } from "../cases";
-import type { ExperimentRecord, Records } from "../records";
-import { casesAskedOf, originalIn, referenceOf } from "./experiment-state";
+import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
+import { originalIn, referenceOf } from "./experiment-state";
 import { heldReplays } from "./held-replays";
+import { confirmingOn, isGrowing, wantedOf } from "./waves";
 
 interface ReplayPair {
 	/** The one a comparison of them all gives it. */
@@ -15,10 +16,15 @@ interface ReplayPair {
 	b?: string;
 }
 
-/** An experiment's cases, worked on and then held back, in the order they were recorded. */
+/** An experiment's cases, those worked on and then those that confirm a version. */
 export const casesAsRecorded = ({ setup }: ExperimentRecord): string[] => [
-	...setup.cases.tuning,
-	...(setup.cases.test ?? []),
+	...new Set([
+		...setup.cases.tuning,
+		...(setup.cases.test ?? []),
+		...(isGrowing(setup)
+			? setup.versions.flatMap((each) => [...confirmingOn(setup, each).keys()])
+			: []),
+	]),
 ];
 
 export function replaysOf(
@@ -42,14 +48,15 @@ export function replaysOf(
 			.filter((each) => each.caseName === name && each.version === side)
 			.sort((one, other) => one.k - other.k);
 	// the order a comparison has its cases in, and its pairs: the first replay of the one beside the first of the other
-	const cases = Cases.named(records, casesAskedOf(setup, version)).sort(
-		(one, other) => one.name.localeCompare(other.name),
+	const wanted = wantedOf(setup, version);
+	const cases = Cases.named(records, [...wanted.keys()]).sort((one, other) =>
+		one.name.localeCompare(other.name),
 	);
 	const pairs = cases
 		.flatMap(({ name }) => {
 			const sides = [on(name, against), on(name, version)] as const;
 			const most = Math.max(
-				setup.replays,
+				wanted.get(name) ?? 0,
 				Math.min(sides[0].length, sides[1].length),
 			);
 			const [a, b] = sides.map((its) => (at: number) => {
@@ -73,4 +80,23 @@ export function replaysOf(
 			}),
 		);
 	return { against, pairs, conversations: Cases.countedOf(cases).threads };
+}
+
+/** The pairs a version was asked since its newest comparison was drawn, a later wave still being replayed: none of them in it. */
+export function pairsSince(
+	records: Records,
+	{ n, setup }: ComparisonRecord,
+): ReplayPair[] {
+	const { experiment } = setup;
+	const own = records.experiments.get(experiment);
+	const replays = own && replaysOf(records, experiment, setup.b);
+	if (!own || !replays || !isGrowing(own.setup) || setup.set) return [];
+	const newest = records.comparisons
+		.of(experiment)
+		.findLast((each) => each.setup.b === setup.b && !each.setup.set);
+	if (newest?.n !== n || replays.against !== setup.a) return [];
+	const drawn = Map.groupBy(setup.pairs, (each) => each.case);
+	return [...Map.groupBy(replays.pairs, (each) => each.case)]
+		.flatMap(([name, pairs]) => pairs.slice(drawn.get(name)?.length ?? 0))
+		.map((each, at) => ({ ...each, id: `w${at + 1}` }));
 }

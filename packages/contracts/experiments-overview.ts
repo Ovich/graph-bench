@@ -59,7 +59,7 @@ export interface VersionProgress {
 
 /**
  * Where an experiment, or one of its versions, stands (T50): one of five stages (0 dry run, 1 the original's replays, 2 a
- * version's replays, 3 judging, 4 the held-back check; 5 ended), how far, in words. Worked out once by the instance; the
+ * version's replays, 3 judging, 4 the confirmation; 5 ended), how far, in words. Worked out once by the instance; the
  * page and the CLI's answers read these words, so they never disagree.
  */
 export interface ExperimentStage {
@@ -103,7 +103,7 @@ export interface StageTimeLeft {
 /** One stage of the track as its records time it (T149); a time not recorded (older records) is absent, never guessed. */
 export interface StageTimes {
 	at: 1 | 2 | 3 | 4;
-	/** `original replays`, `v3 replays`, `judging`, `held-back check`: the names the track's boxes carry. */
+	/** `original replays`, `v3 replays`, `judging`, `confirmation`: the names the track's boxes carry. */
 	name: string;
 	done: number;
 	of: number;
@@ -117,8 +117,17 @@ export interface StageTimes {
 	left?: StageTimeLeft;
 	/** ISO: under way and begun on an earlier line, when the line at work began: its time so far counts from it (V8-8). */
 	lineStartedAt?: string;
+	/** The same count by wave, once there are several. */
+	waves?: { done: number; of: number }[];
 	/** Done over more than one line, how many: no one duration is said across them (V8-8). */
 	lines?: number;
+}
+
+/** A case as one wave added it: the replays asked of it before, and those it was brought to. */
+export interface WaveCase {
+	case: string;
+	from: number;
+	to: number;
 }
 
 export interface OverviewVersion {
@@ -136,6 +145,8 @@ export interface OverviewVersion {
 	progress?: VersionProgress;
 	/** Where it stands; absent for the original and a version never replayed. */
 	stage?: ExperimentStage;
+	/** What each line that added cases or replays added, once there are several. */
+	waves?: WaveCase[][];
 	/** Set aside: judged no more, never the best; `rubric`, the questions its results are from. */
 	setAside?: { rubric?: number };
 }
@@ -170,8 +181,9 @@ export interface OverviewExperiment extends ExperimentLine {
 	/** The step it works on, and the one finally seen. */
 	step: string;
 	final?: string;
-	/** Those worked on and those held back, and how many of them are held back. */
+	/** Those its versions were asked to run on and those held back; `recorded`, all it can take, where they grow as asked. */
 	cases: number;
+	recorded?: number;
 	/** The conversations held back to confirm on (T123): the one count of them every verb says; their cases, `heldBackCases`. */
 	heldBack: number;
 	heldBackCases: number;
@@ -232,14 +244,6 @@ export function versionMissOf(
 		: `exp:${n} has no ${typed}: its versions: ${versions.map(({ name }) => name).join(", ")}`;
 }
 
-/** One value of the key an experiment balances its cases on: chosen of those wanted, and how many the pool keeps. */
-export interface BalanceValue {
-	value: string;
-	chosen: number;
-	wanted: number;
-	kept: number;
-}
-
 /**
  * An experiment `start <graph>` drafted or `start <file> --dry-run` checked, not started yet: its own line until `start` (store-capture §15). Its
  * four steps are drafted, questions written, checked, a budget; `done` 4 is ready to start.
@@ -260,16 +264,15 @@ export interface ExperimentSetup {
 		better: number;
 		mustNotWorsen: number;
 	};
-	/** Once checked: the cases it chose of those kept, and what it could not replay. */
+	/** Once checked: the recordings it can take its cases from, those too old to replay. */
 	checked?: {
-		chosen: number;
 		of: number;
+		conversations: number;
 		stale: number;
 		/** Namespaces a replay read outside the seed. */
 		outside: string[];
-		balance?: { key: string; values: BalanceValue[] };
 	};
-	/** In dollars: about what it costs, once checked; what the person gave. */
+	/** In dollars: about what one case costs, once checked; what the person gave. */
 	budget: { needed?: number; given?: number };
 	/** V5-m4: the ended experiment whose file this is: the setup is a new experiment from it, never that one. */
 	after?: number;

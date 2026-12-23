@@ -10,16 +10,16 @@ export interface StepName {
 	step: string;
 }
 
-/** `cases: { from, tags?, balance?, at most? }`: cases chosen from the pool (store-capture §3a; CLI decisions 8, 9). */
+/** `cases: { from, tags?, balance? }`: which recorded cases are the experiment's, all of them (store-capture §3a; CLI decisions 8, 9). */
 export interface CasesFromPool {
 	/** An address: a graph's pool (`intake`), a recording (`recording:3`), a thread (`thread:<id>`), or a list of runs (`intake/r4`); it absorbs
 	 * `{ recordings }` and `{ threads }`. */
 	from: string | string[];
 	/** All must match. */
 	tags?: string[];
-	/** A tag key: `--dry-run` proposes a mix even across its values. */
+	/** A tag key whose values the order the cases are taken in goes round. */
 	balance?: string;
-	/** `at most`. */
+	/** `at most`, in a file written before each try said how many: read, and nothing is made of it. */
 	atMost?: number;
 }
 

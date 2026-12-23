@@ -174,9 +174,11 @@ export {
 	entryRunOf,
 } from "./entries-records";
 export type {
+	AskedOfVersion,
 	ExperimentRecord,
 	ExperimentSetup,
 	HeldSample,
+	Wave,
 } from "./experiments-records";
 export type { GatheredCheckouts } from "./gather-checkouts";
 export { GatherPaused } from "./gather-checkouts";

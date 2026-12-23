@@ -30,7 +30,7 @@ const outputOf = (side: PairDetail["a"]) => side?.nodes[0]?.output;
 
 test("a version replayed and not judged: its cases and both outputs, no result; judged, the same with them", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	const made = shop.worktree("a", "Monday it comes, thank you");
 	expect(versionReplaysResponse(shop.records, "1", "v1").status).toBe(404);
 	const read = async () =>
@@ -140,14 +140,14 @@ test("a version finished with: both outputs of the final step; replays made to c
 		`export default ({ nodes }) => \`as sent: \${JSON.stringify(nodes.at(-1).output)}\`;`,
 	);
 	shop.write(FILE.replace("  may pay for:", `${atFinal}  may pay for:`));
-	await shop.judged(shop.start());
+	await shop.start();
 	shop.write(
 		FILE.replace("rather receive", "rather get").replace(
 			"  may pay for:",
 			`${atFinal}  may pay for:`,
 		),
 	);
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.tryIt(shop.worktree("a", "Monday it comes, thank you"), {
 		until: "replays",
 	});
@@ -166,7 +166,7 @@ test("a version finished with: both outputs of the final step; replays made to c
 	).json()) as PairDetail;
 	expect(pair.b?.nodes.map(({ node }) => node)).toEqual(["write", "send"]);
 	expect(pair.b?.through).toBe("send");
-	await shop.judged(shop.confirm("v1"));
+	await shop.judged(shop.confirm("v1", "all"));
 	expect((await replays()).pairs).toEqual(before.pairs);
 	const [confirming] = shop.records.comparisons.newest(1);
 	const detail = (await comparisonDetailResponse(
@@ -193,7 +193,7 @@ test("a version finished with: both outputs of the final step; replays made to c
 test("an ended experiment's code is read against its own original: its diff and its files stay, whatever is pinned since", async () => {
 	const shop = shopWith();
 	const { records } = shop;
-	await shop.judged(shop.start());
+	await shop.start();
 	const made = shop.worktree("a", "Monday it comes, thank you");
 	await shop.judged(shop.tryIt(made));
 	shop.commit(made, "Monday, thank you, it comes");
@@ -274,4 +274,43 @@ test("a whole graph's sample gives the pair its store; a step's sample none (sto
 	};
 	expect(sampleViewOf({ ...sample, store }).store).toEqual(store);
 	expect("store" in sampleViewOf(sample)).toBe(false);
+});
+
+test("a later wave under way: its pairs beside those judged, from its first replay on; judged, all are one comparison's", async () => {
+	const shop = shopWith({ conversations: 12 });
+	await shop.start();
+	const made = shop.worktree("a", "Monday it comes, thank you");
+	await shop.judged(shop.tryIt(made, { cases: "2" }));
+	const newest = () => shop.records.comparisons.newest(1)[0]?.n;
+	const read = async () =>
+		(await comparisonDetailResponse(
+			shop.records,
+			`${newest()}`,
+		).json()) as ComparisonDetail;
+	const first = await read();
+	expect(first.pairs).toHaveLength(6);
+	const early: Promise<ComparisonDetail>[] = [];
+	shop.ways.onReplay = () => early.push(read());
+	await shop.tryIt(made, { cases: "3", until: "replays" });
+	const [during] = await Promise.all(early);
+	expect(during?.pairs.slice(0, 6)).toEqual(first.pairs);
+	expect(
+		during?.pairs.slice(6).map(({ id, toReplay }) => [id, toReplay]),
+	).toEqual([
+		["w1", true],
+		["w2", true],
+		["w3", true],
+	]);
+	expect(during?.cases).toHaveLength(3);
+	const pair = (await pairDetailResponse(
+		shop.records,
+		`${newest()}`,
+		"w1",
+	).json()) as PairDetail;
+	expect([pair.a?.version, pair.b?.version]).toEqual(["original", "v1"]);
+	expect(pair.judgements).toEqual([]);
+	await shop.judged(shop.tryIt(made, { cases: "3" }));
+	const after = await read();
+	expect(after.pairs).toHaveLength(9);
+	expect(after.pairs.some(({ id }) => id.startsWith("w"))).toBe(false);
 });

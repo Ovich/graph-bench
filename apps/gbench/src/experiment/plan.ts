@@ -1,13 +1,9 @@
 // What a file asks, held against the project before anything is spent: its steps and cases as they were recorded, its
-// questions, the steps nobody should replay for real, the models nobody agreed to pay for, the split, and what it costs.
+// questions, the steps nobody should replay for real, the models nobody agreed to pay for, and what a case costs.
 // Every fault at once, each at its line.
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, relative, resolve } from "node:path";
-import {
-	type ExperimentFile,
-	SAME_BAND,
-	type StepName,
-} from "@graph-bench/contracts";
+import type { ExperimentFile, StepName } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import {
 	type CaseRefusal,
@@ -39,17 +35,12 @@ import { finalStepOf, questionsOf } from "./final-step";
 import { scriptPlacesOf, withPrograms } from "./question-programs";
 import { FIRST_TRIED, isAgreed } from "./replays";
 import {
-	CONVERSATIONS_LEAST,
-	type Split,
-	splitAfterRecording,
-	splitOf,
-} from "./split";
-import {
 	emptyStoreRefusal,
 	noCaseLines,
 	storeLines,
 	unservedText,
 } from "./store-plan";
+import { isGrowing } from "./waves";
 
 /** The newest runs of a graph its steps are read from, and those its recordings and threads are named from. */
 const RUNS_FOR_STEPS = 50;
@@ -59,21 +50,20 @@ const THREADS_SHOWN = 10;
 export interface Plan {
 	path: string;
 	read: ExperimentFile;
+	/** Every case it can take, and those of them looked into. */
 	recorded: CasesFound;
-	split: Split;
+	/** What a verdict counts them as. */
+	conversations: number;
 	/** What a good answer holds, by case. */
 	references?: Record<string, unknown>;
 	/** The commit its versions are measured from, short. */
 	original: string;
-	/** The experiment of each look its finish took already at the conversations held back. */
-	looksTakenBy: number[];
 	/** What would keep a question from any result, each in a line: the agent's to weigh. */
 	facts: string[];
 	/** What its versions are measured from, what the references do not do, and where a question gives nothing, each in a line. */
 	told: string[];
-	/** What one replay of every case worked on costs. */
+	/** What one replay of a case costs, and how long it takes, as those looked into were recorded. */
 	replayCost: number;
-	/** How long one replay of every case worked on takes, one after another, as recorded. */
 	replayMs: number;
 }
 
@@ -85,8 +75,6 @@ export function planOf(
 	path: string,
 	/** What an experiment of this file holds already: its cases and its original stay, whatever came since. */
 	held?: Pick<ExperimentSetup, "cases" | "original">,
-	/** The cases a dry run chose, by run: `start` pins those, whatever the pool kept since (CLI decision 3). */
-	only?: readonly string[],
 	/** T141: the experiment of this file finish ended: its pin went with it, the original is the file's or HEAD now, said. */
 	ended?: number,
 ): Planned {
@@ -124,13 +112,15 @@ export function planOf(
 		...dataVersion,
 		versionName: "the original",
 		isKept: false,
-		...(only ? { only } : {}),
 	});
-	if (held)
+	if (held && !isGrowing(held)) {
+		// its cases were chosen at its start: those, whatever was recorded since
 		recorded.cases = Cases.named(records, [
 			...held.cases.tuning,
 			...(held.cases.test ?? []),
 		]);
+		recorded.listed = Cases.listedOf(records, recorded.cases);
+	}
 	if (isWorkOnKnown) caseFaults(found, read, recorded, records, folder);
 	// work_on unknown: a from that names no served graph is told beside it
 	else if (!read.workOn.step)
@@ -189,24 +179,21 @@ export function planOf(
 		found.facts.push(
 			"nothing is asked under better: a version can be worse here, or lose nothing, never better",
 		);
-	const split = splitOf(records, recorded.cases, read.cases.balance);
-	if (!split.workedOn)
-		return {
-			refused: noneLeftText(recorded.cases.length, split),
-			next: [RECORD_ON_LINE],
-		};
-	const worked = new Set(split.tuning);
-	const estimates = recorded.cases
-		.filter(({ name }) => worked.has(name))
-		.map((each) => Replay.estimate(records, each, finalStepOf(read)));
+	const estimates = recorded.cases.map((each) =>
+		Replay.estimate(records, each, finalStepOf(read)),
+	);
+	const each = (of: (estimate: (typeof estimates)[number]) => number) =>
+		estimates.reduce((sum, estimate) => sum + of(estimate), 0) /
+		(estimates.length || 1);
 	return {
 		plan: {
 			path,
 			read,
 			recorded,
-			split,
+			conversations: new Set(
+				recorded.listed.map(({ conversation }) => conversation),
+			).size,
 			original: shortCommit(commit ?? ""),
-			looksTakenBy: Compare.looksTakenBy(records, split.test ?? []),
 			...(references ? { references } : {}),
 			facts: found.facts,
 			told: [
@@ -219,15 +206,11 @@ export function planOf(
 				...referenceLines(read, recorded, references, places),
 				...tried,
 			],
-			replayCost: estimates.reduce((sum, { cost }) => sum + cost, 0),
-			replayMs: estimates.reduce((sum, { ms }) => sum + ms, 0),
+			replayCost: each(({ cost }) => cost),
+			replayMs: each(({ ms }) => ms),
 		},
 	};
 }
-
-/** No conversation to work on, and where they went. */
-const noneLeftText = (cases: number, { conversations, heldBy }: Split) =>
-	`${plural(cases, "case")} from ${plural(conversations, "conversation")}, all held back by ${heldBy.map((n) => `exp:${n}`).join(", ")}: none left to work on. Record new ones: ${CONVERSATIONS_LEAST} can settle a version`;
 
 const shortCommit = (commit: string) => commit.slice(0, 7);
 
@@ -299,7 +282,7 @@ function packagesLines(
 /** What the references leave out, told and never refused: the cases they do not cover, and that no check reads them. */
 function referenceLines(
 	read: ExperimentFile,
-	{ cases }: CasesFound,
+	{ listed: cases }: CasesFound,
 	references: Record<string, unknown> | undefined,
 	places: ScriptPlaces,
 ): string[] {
@@ -536,7 +519,7 @@ function triedLines(
 			!read.workOn.step &&
 			!own.some(({ nodes: there }) => there.some((each) => each.isFinalState));
 		const finalOnReplays = isFinalUnkept
-			? `; final state checked on replays only (the original's first ${FIRST_TRIED}, start stopping there if it gives nothing on them)`
+			? `; final state checked on replays only (the first ${FIRST_TRIED}, try stopping there if it gives nothing on them)`
 			: "";
 		if (without.length < own.length || !read.workOn.step) {
 			// T130: a run that wrote only what its seed already held changed nothing: said for what it is, never "gives nothing"
@@ -582,12 +565,12 @@ function triedLines(
 }
 
 /**
- * T70b: what stops `start` once the original's first replays are held: a whole graph's reader or check that gives nothing on
+ * T70b: what stops a line once an experiment's first replays are held: a whole graph's reader or check that gives nothing on
  * any of them, as the dry run could only warn of it. A step's was refused by the dry run already.
  */
 export function firstTriedFault(
 	records: Records,
-	{ path, read, references }: Plan,
+	{ path, read, references }: Pick<Plan, "path" | "read" | "references">,
 ): ((samples: readonly SampleRecord[]) => string | undefined) | undefined {
 	if (read.workOn.step) return undefined;
 	const places = scriptPlacesOf(records, path);
@@ -603,7 +586,7 @@ export function firstTriedFault(
 					: samples;
 			const without = Compare.givesOn(places, question, own, references);
 			if (own.length && without.length === own.length)
-				return `${check ? `check ${check}` : `reader ${reader}`} gives nothing on the original's first ${plural(own.length, "replay")}: fix it; nothing more sent`;
+				return `${check ? `check ${check}` : `reader ${reader}`} gives nothing on the first ${plural(own.length, "replay")}: fix it; nothing more sent`;
 		}
 		return undefined;
 	};
@@ -680,7 +663,7 @@ function recordedSamples(
 function caseFaults(
 	found: Faults,
 	{ cases, workOn, disputed }: ExperimentFile,
-	{ cases: made, refused, silent, missing, of, lacking }: CasesFound,
+	{ listed: made, refused, silent, missing, lacking }: CasesFound,
 	records: Records,
 	folder: string,
 ): void {
@@ -712,7 +695,7 @@ function caseFaults(
 		found.at(
 			"cases",
 			[
-				`none of the ${plural(of ?? 0, "recorded case")} of ${workOn.graph} fits`,
+				`none of the ${plural(refused.length, "recorded case")} of ${workOn.graph} fits`,
 				...(lacking ?? []),
 				...refused.slice(0, 3).map((each) => `${each.source}: ${each.why}`),
 			].join("; "),
@@ -756,7 +739,7 @@ function poolFaults(
 	const pool = records.poolOf(graph);
 	const kept = new Set(pool.flatMap((entry) => entry.tags));
 	const lacking = tags.filter((tag) => !kept.has(tag));
-	// a balance key no case carries is no fault: the mix is picked across conversations, said (T131)
+	// a balance key no case carries is no fault: they are taken across conversations, said (T131)
 	const [named, their, inside] = lacking.length
 		? [lacking.join(", "), kept, "tags"]
 		: [];
@@ -861,7 +844,7 @@ function replayFaults(
 function referencesOf(
 	found: Faults,
 	{ references }: ExperimentFile,
-	{ cases }: CasesFound,
+	{ listed: cases }: CasesFound,
 	folder: string,
 ): Record<string, unknown> | undefined {
 	if (!references) return undefined;
@@ -887,7 +870,7 @@ function referencesOf(
 	if (strangers.length)
 		found.at(
 			"references",
-			`${references}: no case ${strangers.slice(0, 5).join(", ")}; the cases: ${[...names].join(", ")}`,
+			`${references}: no case ${strangers.slice(0, 5).join(", ")}; the cases: ${shortList([...names])}`,
 		);
 	return held as Record<string, unknown>;
 }
@@ -929,32 +912,6 @@ function askedLines({
 	];
 }
 
-/**
- * Few conversations: what they can settle, and how many new ones it takes for a third to be held back, those on no side
- * yet drawn with them; none with enough.
- */
-function fewLines({ split }: Plan, tried: number): string[] {
-	const { test, workedOn, conversations, heldBefore, free } = split;
-	if (test)
-		return workedOn < CONVERSATIONS_LEAST
-			? [Compare.fewText({ conversations: workedOn, tried })]
-			: [];
-	// one count for the dry run and start (T85): start puts those on no side yet on the worked-on side
-	const moreWith = (onNoSide: number) =>
-		Math.max(
-			Compare.conversationsSplit - conversations,
-			CONVERSATIONS_LEAST - heldBefore - onNoSide,
-		);
-	return [
-		Compare.fewText({
-			conversations: workedOn,
-			more: moreWith(free),
-			moreOnceStarted: moreWith(0),
-			tried,
-		}),
-	];
-}
-
 /** The recording line, where a case was recorded before nested tasks were kept (T16). */
 export const recordAgainLines = (refused: readonly CaseRefusal[]) =>
 	refused.some(({ why }) => why === NESTED_TASKS_NOT_KEPT)
@@ -987,122 +944,46 @@ function refusedLines(
 	];
 }
 
-/** The most more conversations a dry run counts towards a hint: past it, recording is not the way. */
-const MORE_COUNTED = 1_000;
-
-/** The fewest more conversations after which `isEnough` holds of the sides; none within MORE_COUNTED. */
-function moreUntil(
-	split: Split,
-	isEnough: (sides: ReturnType<typeof splitAfterRecording>) => boolean,
-): number | undefined {
-	for (let more = 1; more <= MORE_COUNTED; more++)
-		if (isEnough(splitAfterRecording(split, more))) return more;
-	return undefined;
-}
-
-/** T14: the smallest change worth reading, twice the band "same" reads in; a setup that reads only larger is narrow. */
-const NARROW_PAST = 2 * SAME_BAND;
-
-/** T14: the smallest change every question can read on so many conversations a side; Infinity on too few. */
-const smallestReadableOf = (
-	plan: Plan,
-	{ workedOn, heldBack }: Pick<Split, "workedOn" | "heldBack">,
-): number =>
-	Math.max(
-		...questionsOf(plan.read).map(
-			({ grader }) =>
-				Compare.smallestChangeOf(workedOn, heldBack, grader) ?? Infinity,
-		),
-	);
-
-/**
- * PK-1: what an `at most` below the conversations there are leaves out, and what one case of each would read; the
- * verdict's unit is the conversation.
- */
-function leftOutLines(plan: Plan): string[] {
-	const { conversations } = plan.recorded;
-	const { atMost } = plan.read.cases;
-	if (!conversations || !atMost || atMost >= conversations.of) return [];
-	const out = conversations.of - conversations.chosen;
-	if (out <= 0) return [];
-	const smallest = smallestReadableOf(
-		plan,
-		splitAfterRecording(plan.split, out),
-	);
-	return [
-		`  at most: ${atMost} leaves ${out} of ${plural(conversations.of, "conversation")} out; at most: ${conversations.of} takes one of each${Number.isFinite(smallest) ? `: only a change of ±${smallest} or more can read better or worse` : ""}`,
-	];
-}
-
-/**
- * The dry run's hints to record more (the held-back pool is the graph's, across experiments): when every confirmation
- * there is taken, how many refresh it; when the smallest readable change is large (T14), how many read smaller ones.
- */
-export function recordMoreHints(plan: Plan): string[] {
-	const { split, looksTakenBy } = plan;
-	const smallestAt = (sides: Pick<Split, "workedOn" | "heldBack">) =>
-		smallestReadableOf(plan, sides);
-	const hints: string[] = [];
-	if (Compare.isHeldBackSpent(split.heldBack, looksTakenBy.length)) {
-		const needed = Compare.heldBackForLook(looksTakenBy.length);
-		const more = moreUntil(split, ({ heldBack }) => heldBack >= needed);
-		if (more)
-			hints.push(
-				`record ${plural(more, "more conversation")} to refresh the held-back set`,
-			);
-	}
-	const now = smallestAt(split);
-	if (Number.isFinite(now) && now > NARROW_PAST) {
-		const more = moreUntil(split, (sides) => smallestAt(sides) <= NARROW_PAST);
-		if (more)
-			hints.push(
-				`record ${plural(more, "more conversation")} to read smaller changes (now only ±${now} or more, every conversation up)`,
-			);
-	}
-	return hints;
-}
-
-/** What the conversations can settle, where they are few; what was recorded and left out, and what it is measured from. */
+/** What it can take its cases from, what cannot be replayed and why, what it is measured from, what they can read. */
 export function planLines(
 	plan: Plan,
-	/** The versions tried already, questions changed on the way counted as more. */
-	tried = 0,
-	/** Every case named, as a dry run pins them. */
+	/** Every case that cannot be replayed named, as a dry run does. */
 	isEveryName = false,
-	/** The cases a changed case-tags script re-tagged, said beside the mix (T131, V5-7). */
+	/** The cases a changed case-tags script re-tagged (T131, V5-7). */
 	retagged = 0,
 ): string[] {
-	const { read, recorded, split, told } = plan;
-	const { cases, silent, refused, of, lacking = [] } = recorded;
-	const names = cases.map(({ name }) => name);
-	const { count, threads } = Cases.countedOf(cases);
-	const canWin = questionsOf(read).some(({ guardrail }) => !guardrail);
+	const { read, recorded, conversations, told } = plan;
+	const { cases, listed, silent, refused, lacking = [] } = recorded;
+	const { atMost } = read.cases;
+	const count = listed.length;
 	return [
-		...fewLines(plan, tried),
 		...plan.facts,
-		`${stepText(read.workOn)} · ${plural(count, "case")}${of === undefined ? "" : ` chosen of ${of} recorded`}${
+		`${stepText(read.workOn)} · ${plural(count, "recorded case")}${
 			// T131 reopened: a whole graph's cases named by what they were grouped by
 			!read.workOn.step
-				? `${of === undefined ? "" : ","} from ${recorded.conversations ? `${recorded.conversations.chosen} of ${plural(recorded.conversations.of, "conversation")}` : plural(threads, "conversation")}, by the application thread`
-				: threads < count
-					? ` from ${plural(threads, "conversation")}`
+				? ` from ${plural(conversations, "conversation")}, by the application thread`
+				: conversations < count
+					? ` from ${plural(conversations, "conversation")}`
 					: ""
 		}${silent.length ? ` · ${plural(silent.length, "run")} left out, no model called there` : ""}${refused.length ? ` · ${refusedText(refused, read.workOn.step)} cannot be replayed` : ""}`,
-		`  ${isEveryName ? names.join(", ") : shortList(names)}`,
-		...lacking.map(
-			(each) => `  ${each.startsWith("stale") ? each : `the mix: ${each}`}`,
-		),
+		`  ${shortList(listed.map(({ name }) => name))}: each try says how many of them, or which`,
+		...(atMost
+			? [
+					`  at most: ${atMost} changes nothing any more: an experiment has every recorded case`,
+				]
+			: []),
+		...(cases.length < count
+			? [`  what follows was looked for in the first ${cases.length} of them`]
+			: []),
+		...lacking.map((each) => `  ${each}`),
 		...(retagged
 			? [`  re-tagged ${plural(retagged, "case")} (case-tags changed)`]
 			: []),
 		...refusedLines(refused, isEveryName),
 		...told.map((each) => `  ${each}`),
-		...leftOutLines(plan),
-		`  ${Compare.settlesText({ ...split, looksTakenBy: plan.looksTakenBy, canWin })}${split.leftOut ? ` · ${split.leftOut} held back by an earlier experiment left out` : ""}`,
 		...[
 			Compare.smallestChangeText(
-				split.workedOn,
-				split.heldBack,
+				conversations,
 				questionsOf(read).map(({ grader }) => grader),
 			),
 		].flatMap((text) => (text ? [`  ${text}`] : [])),

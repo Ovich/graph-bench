@@ -17,7 +17,7 @@ test("a changed original: the dry run says it starts exp:2 and exp:1 ends; exp:1
 	const shop = shopWith();
 	const first = git(shop.folder, "rev-parse", "HEAD");
 	shop.write(`${FILE}  original: ${first}\n`);
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
 	const showOne = () =>
 		showExperiment(shop.context, {
@@ -103,7 +103,7 @@ test("the same commit under another name (main, then its sha): the same experime
 	const branch = git(shop.folder, "rev-parse", "--abbrev-ref", "HEAD");
 	const commit = git(shop.folder, "rev-parse", "HEAD");
 	shop.write(`${FILE}  original: ${branch}\n`);
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
 	shop.write(`${FILE}  original: ${commit}\n`);
 	// a try takes the file as it is: nothing it asks changed

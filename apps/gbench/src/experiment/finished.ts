@@ -19,6 +19,7 @@ import { isFirstAsked, underFirst } from "./first-asked";
 import { rubricsOf } from "./rubric-history";
 import { comparisonOf, type VersionVerdict, verdictOf } from "./verdict";
 import { judgingIn } from "./version-standing";
+import { confirmingOn, isGrowing } from "./waves";
 
 export interface Finished extends Confirmation {
 	version: string;
@@ -27,6 +28,8 @@ export interface Finished extends Confirmation {
 	on: string;
 	/** There were too few conversations to look at all, and nothing was sent: what it would take. */
 	toSettle?: string;
+	/** What it was confirmed on, in a word or two: `held back`, `new cases`, `new replays`. */
+	label: string;
 	/** None was held back: new replays of the cases worked on stand in, which proves less. */
 	provesLess: boolean;
 	/** On what confirms it, the first questions left out; none when there were too few conversations to look at all. */
@@ -40,7 +43,7 @@ export interface Finished extends Confirmation {
 }
 
 export const confirmingSet = ({ setup }: ExperimentRecord): CaseSet =>
-	setup.cases.test ? "test" : "fresh";
+	setup.cases.test || isGrowing(setup) ? "test" : "fresh";
 
 /** The comparison that confirms a version under the questions in force, when it was drawn. */
 export function confirmingOf(
@@ -59,14 +62,26 @@ export function confirmingOf(
 }
 
 /** What a version is confirmed on, in words. */
-function confirmedOn(records: Records, { setup }: ExperimentRecord): string {
-	const { test, tuning } = setup.cases;
-	const { threads } = Cases.countedOf(Cases.named(records, test ?? tuning));
+function confirmedOn(
+	records: Records,
+	{ setup }: ExperimentRecord,
+	version: string,
+): string {
+	const names = [...confirmingOn(setup, version).keys()];
+	const { threads } = Cases.countedOf(Cases.named(records, names));
 	const conversations = plural(threads, "conversation");
-	return test
+	if (isGrowing(setup)) return `${conversations} no version had run on`;
+	return setup.cases.test
 		? `the ${conversations} held back`
 		: `new replays of the same ${conversations}, which proves less`;
 }
+
+const labelOf = ({ setup }: ExperimentRecord): string =>
+	isGrowing(setup)
+		? "new cases"
+		: setup.cases.test
+			? "held back"
+			: "new replays";
 
 const verdictsOf = (records: Records, { n }: ComparisonRecord) =>
 	(Compare.stateOf(records, n) as ComparisonState).verdicts;
@@ -77,8 +92,7 @@ function badBefore(
 	{ n, setup }: ComparisonRecord,
 ): CriterionVerdict[] {
 	const read = new Set(setup.pairs.map(({ b }) => b));
-	return records.comparisons
-		.of(setup.experiment)
+	return Compare.notOutgrown(records.comparisons.of(setup.experiment))
 		.filter(
 			(each) =>
 				each.n !== n &&
@@ -106,8 +120,8 @@ function worseOf(
 	version?: string,
 ): string[] {
 	const rubric = rubricsOf(experiment.setup).length;
-	return records.comparisons
-		.of(experiment.n)
+	const { cases } = experiment.setup;
+	return Compare.notOutgrown(records.comparisons.of(experiment.n))
 		.filter(
 			({ setup }) =>
 				!setup.selfCheck &&
@@ -122,7 +136,7 @@ function worseOf(
 			const { a, b, set = "tuning" } = each.setup;
 			return worse.length
 				? [
-						`${b} against ${a} on ${SET_WORDS[set]}: ${worse.map(({ reading }) => reading).join(", ")}`,
+						`${b} against ${a} on ${set === "test" && !cases.test ? "the cases no version had run on" : SET_WORDS[set]}: ${worse.map(({ reading }) => reading).join(", ")}`,
 					]
 				: [];
 		});
@@ -154,8 +168,9 @@ export function finishedOf(
 	const common = {
 		version,
 		...(workedOn.what ? { what: workedOn.what } : {}),
-		on: confirmedOn(records, experiment),
-		provesLess: !setup.cases.test,
+		on: confirmedOn(records, experiment, version),
+		label: labelOf(experiment),
+		provesLess: !setup.cases.test && !isGrowing(setup),
 		workedOn,
 		worse: worseOf(records, experiment, version),
 	};

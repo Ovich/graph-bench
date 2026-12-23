@@ -124,7 +124,7 @@ const NAMES = (version: string) => [
 	"original replays",
 	`${version} replays`,
 	"judging",
-	"held-back check",
+	"confirmation",
 ];
 
 /** The five stages named, at a version's head, each with how far it is. */

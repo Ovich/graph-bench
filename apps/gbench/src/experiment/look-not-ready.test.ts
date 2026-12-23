@@ -18,7 +18,7 @@ setDefaultTimeout(120_000);
 /** A shop with v1 tried, and a commit whose server, as versions/ serves it, ends at load. */
 async function brokenLook() {
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", "Monday it comes")));
 	const firstCase = shop.cases()[0] as string;
 	const broken = shop.worktree("broken", "it breaks", "a");

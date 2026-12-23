@@ -21,14 +21,10 @@ function heldBy(
 		: undefined;
 }
 
-/** The file read against the project, the cases its experiment holds kept; `only`, those a dry run chose. */
-export function plannedOf(
-	context: VerbContext<Records>,
-	path: string,
-	only?: readonly string[],
-) {
+/** The file read against the project, and the experiment it holds already. */
+export function plannedOf(context: VerbContext<Records>, path: string) {
 	const { records, folder } = context;
-	const first = planOf(records, folder, path, undefined, only);
+	const first = planOf(records, folder, path);
 	const held = "plan" in first && heldBy(context, path, first.plan.read);
 	if (!held)
 		return {
@@ -42,7 +38,7 @@ export function plannedOf(
 		!Versions.isSameCommit(held.setup.original, first.plan.original)
 	)
 		return {
-			planned: planOf(records, folder, path, undefined, only, held.n),
+			planned: planOf(records, folder, path, undefined, held.n),
 			held: undefined,
 		};
 	return {

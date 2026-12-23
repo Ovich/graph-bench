@@ -49,7 +49,7 @@ function serverMoving(
 
 test("a server started anew at each case's check: every replay goes to the one serving now", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.startBefore();
 	serverMoving(shop, { atCheck: true });
 	const tried = await shop.judged(shop.tryIt(shop.worktree("work", "Monday")));
 	expect(tried.text).toStartWith("v1 · it says: Monday");
@@ -57,7 +57,7 @@ test("a server started anew at each case's check: every replay goes to the one s
 
 test("a server that moves while the line runs: the replay that met nothing is sent again on it, and the try completes", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.startBefore();
 	serverMoving(shop, { afterReplays: 3 });
 	const sentBefore = shop.sent.length;
 	const tried = await shop.judged(shop.tryIt(shop.worktree("work", "Monday")));
@@ -70,7 +70,7 @@ test("a server that moves while the line runs: the replay that met nothing is se
 
 test("a server gone for good: the line stops saying why and the line that starts it again; the second time, not that line again", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.startBefore();
 	serverMoving(shop, { forGood: true });
 	const folder = shop.worktree("work", "Monday");
 	const first = await shop.tryIt(folder);
@@ -87,7 +87,7 @@ test("a server gone for good: the line stops saying why and the line that starts
 
 test("C3-3: a server started again at every check stops the line after two restarts, exit 4, with that server's own log and its last lines; nothing sent", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.startBefore();
 	const given = shop.ways.sender;
 	if (!given) throw new Error("the shop has no sender");
 	const log = join(mkdtempSync(join(tmpdir(), "gbench-restarts-")), "v1.log");
@@ -123,7 +123,7 @@ test("C3-3: a server started again at every check stops the line after two resta
 test("IS-4, W-3b, W-5: replays held before their version's server restarts stay counted while the line goes on after it; a line stopped on a server gone, started again, never counts back", async () => {
 	const { Overview } = await import("./overview");
 	const shop = shopWith({ conversations: 12 });
-	await shop.judged(shop.start());
+	await shop.startBefore();
 	const given = shop.ways.sender;
 	if (!given) throw new Error("the shop has no sender");
 	const stage = () => Overview.of(shop.records).experiments[0]?.stage;
@@ -191,7 +191,7 @@ test("IS-4, W-3b, W-5: replays held before their version's server restarts stay 
 
 test("V8-1, C3-3: a server up that answers nothing in time stops the line as no progress in its minute lines' words, exit 4, never a failure with a stack nor an internal code", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.startBefore();
 	const given = shop.ways.sender;
 	if (!given) throw new Error("the shop has no sender");
 	let replays = 0;
@@ -224,7 +224,7 @@ test("D4-6: a version stopped mid-replays reads stopped while another line takes
 	const { Overview } = await import("./overview");
 	const { Work } = await import("./work");
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.startBefore();
 	const given = shop.ways.sender;
 	let replays = 0;
 	shop.ways.sender = (records, reach) => {

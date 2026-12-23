@@ -29,6 +29,7 @@ import { progressText, type ReplaysDone, replaysInOf } from "./replays-text";
 import { noProgressStop, quietMsOf } from "./stage-stall";
 import { linePaceWordsOf } from "./stage-times";
 import { Stopped } from "./stopped";
+import { isGrowing } from "./waves";
 import { LineLeft, Work } from "./work";
 
 /** Replays in flight at most unless gbench.json's `replay."at once"` says; the room starts under it and rises to it while
@@ -119,8 +120,8 @@ export interface ReplaysAsked {
 	n: number;
 	cases: readonly CaseRecord[];
 	versions: readonly string[];
-	/** How many a case in all, on a version. */
-	replaysOf: (version: string) => number;
+	/** How many of a case in all, on a version. */
+	replaysOf: (version: string, caseName: string) => number;
 	/** The later step they run on to. */
 	through?: string;
 	/** Made to confirm a version on cases worked on: those no comparison has read. */
@@ -189,7 +190,9 @@ export function replaysMissing(
 					: [];
 			const last = Math.max(0, ...its.map((each) => each.k));
 			return Array.from(
-				{ length: Math.max(0, replaysOf(version) - counted.length) },
+				{
+					length: Math.max(0, replaysOf(version, found.name) - counted.length),
+				},
 				(_, at): ToReplay => ({
 					found,
 					version,
@@ -223,12 +226,13 @@ export async function replayed(
 ): Promise<ReplaysDone> {
 	await Work.back(records, asked.n, asked.versions);
 	const missing = replaysMissing(records, asked);
-	const of =
-		asked.cases.length *
-		[...new Set(missing.map(({ version }) => version))].reduce(
-			(sum, version) => sum + asked.replaysOf(version),
-			0,
-		);
+	const sentTo = [...new Set(missing.map(({ version }) => version))];
+	const of = asked.cases.reduce(
+		(sum, { name }) =>
+			sum +
+			sentTo.reduce((its, version) => its + asked.replaysOf(version, name), 0),
+		0,
+	);
 	const done: ReplaysDone = {
 		cost: 0,
 		sent: 0,
@@ -299,6 +303,8 @@ export async function replayed(
 	const queue: ToReplay[] = [];
 	let stopped: Error | undefined;
 	let failedInARow = 0;
+	/** Why each replay of a version failed, in the order they came in; undefined for one that did not. */
+	const ends = new Map<string, (string | undefined)[]>();
 	// why a case failed in an earlier line: the same again, and another time would only pay once more
 	const failedBefore = records.experiments.get(asked.n)?.setup.failedSo ?? {};
 	const room = new RateLimitRoom(asked.atOnce, asked.rateLimitWaits);
@@ -451,9 +457,13 @@ export async function replayed(
 				done.cost += sample.cost;
 				done.unanswered += unansweredOf(sample);
 				if (sample.failed) done.crashed.push({ id, why: sample.failed });
+				const its = ends.get(each.version) ?? [];
+				ends.set(each.version, [...its, sample.failed]);
 				failedInARow = 0;
 				stopped ??=
-					neverRuns(done, () => droppedFunctionsOf(records, asked.cases)) ??
+					neverRuns(ends.get(each.version) ?? [], () =>
+						droppedFunctionsOf(records, asked.cases),
+					) ??
 					unagreedModel(sample, asked) ??
 					unpricedCall(records, sample) ??
 					firstTriedStop() ??
@@ -470,10 +480,17 @@ export async function replayed(
 			stopped ??= error;
 			room.wake();
 		});
-	// the very first alone: what its calls say of models and prices stops the line before any other is sent (T48); a whole
-	// graph's first tried each alone, so a reader giving nothing on them stops it before any other is sent (T70b)
+	// each version's very first alone: what its calls say of models and prices stops the line before any other is sent (T48);
+	// a whole graph's first tried each alone, so a reader giving nothing on them stops it before any other is sent (T70b)
 	const ordered = [...new Set([...firsts, ...toSend])];
-	const alone = ordered.slice(0, asked.faultOnFirstTried ? FIRST_TRIED : 1);
+	const alone = [
+		...new Set([
+			...(asked.faultOnFirstTried ? ordered.slice(0, FIRST_TRIED) : []),
+			...names.flatMap(
+				(name) => ordered.find(({ version }) => version === name) ?? [],
+			),
+		]),
+	];
 	const otherFirsts = firsts.filter((each) => !alone.includes(each));
 	const rounds = [
 		...alone.map((each) => [each]),
@@ -537,8 +554,10 @@ function hungAgain(
 ): (Omit<SampleRecord, "at"> & { failed: string }) | undefined {
 	const setup = records.experiments.get(n)?.setup;
 	if (!setup) return undefined;
-	const isHeldBack = setup.cases.test?.includes(found.name);
-	const set = isFresh ? "fresh" : isHeldBack ? "test" : "tuning";
+	const isConfirming =
+		setup.cases.test?.includes(found.name) ||
+		(isGrowing(setup) && !setup.cases.tuning.includes(found.name));
+	const set = isFresh ? "fresh" : isConfirming ? "test" : "tuning";
 	const key = `${set}/${version}`;
 	const hung = setup.hung ?? [];
 	const before = hung.includes(`${found.name}/${version}`);
@@ -601,14 +620,14 @@ function keptReason(
 }
 
 const neverRuns = (
-	{ crashed, sent }: ReplaysDone,
+	ends: readonly (string | undefined)[],
 	functionsOf: () => readonly string[],
 ): Stopped | undefined => {
-	if (sent < FAILURES_MOST || crashed.length !== sent) return undefined;
-	const why = crashed.at(-1)?.why ?? "";
+	if (ends.length < FAILURES_MOST || ends.some((why) => !why)) return undefined;
+	const why = ends.at(-1) ?? "";
 	const tied = droppedFunctionWords(why, functionsOf());
 	return new Stopped(
-		`its first ${sent} replays all failed: ${why}${tied ? `\n${tied}` : ""}`,
+		`its first ${ends.length} replays all failed: ${why}${tied ? `\n${tied}` : ""}`,
 		[],
 		EXIT.failed,
 	);

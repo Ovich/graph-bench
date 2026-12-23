@@ -22,7 +22,7 @@ const MORE_KIND = "thank you, sorry, it comes Monday";
 
 async function shopWithTwo() {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(
 		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
 	);
@@ -50,7 +50,7 @@ test("the goal, each version with one word a question, what was sent and what is
 	expect(untimed).toEqual([
 		// V8-9, D5-1: no line at work, nothing left stopped: idle, never running
 		"exp:1 idle: Customers learn when their order arrives",
-		"  works on shop/write, 6 conversations, 6 held back",
+		"  works on shop/write, 6 cases of 12 recorded",
 		"  asks says when, kind, length",
 		"  v1 · it says: Monday it comes, thank you · better says when · no loss seen kind, length",
 		"  v2 · it says: it comes · worse says when, kind · no loss seen length",
@@ -75,7 +75,7 @@ test("V8-9, D5-1: a line ended short of its stage, nothing at work: show heads s
 	const { Work } = await import("./work");
 	const { purgeVerb } = await import("../instance/purge-verb");
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.tryIt(shop.worktree("a", "Monday it comes"), {
 		until: "replays",
 	});
@@ -148,7 +148,7 @@ test("a version's verdict again, and one case: both outputs, what each judge cho
 		),
 	);
 	expect(show(shop, `original/${name}`).text).toContain(
-		`original/${name} · replay 1 of 3 · from start `,
+		`original/${name} · replay 1 of 3 · replayed in try `,
 	);
 	expect(one.text).toContain("says when: original · by rule");
 	expect(one.text).toContain(
@@ -161,14 +161,14 @@ test("a version's verdict again, and one case: both outputs, what each judge cho
 	expect(one.data).toHaveProperty("sample.calls");
 	expect(show(shop, `v2/${name}/2`).text).toContain("replay 2 of 3");
 	// T122: a case not there is answered with the one meant, its line the next
-	const none = show(shop, "v2/r99");
-	expect(none).toMatchObject({ exit: 2, next: ["gbench show v2/r9"] });
+	const none = show(shop, "v2/r66");
+	expect(none).toMatchObject({ exit: 2, next: ["gbench show v2/r6"] });
 	expect(none.text).toMatch(
-		/^v2 has no replay of r99: did you mean r9\?; its cases: r\d+, r\d+/,
+		/^v2 has no replay of r66: did you mean r6\?; its cases: r\d+, r\d+/,
 	);
 });
 
-test("two versions side by side: judged against each other where one was built on the other, else each against the original", async () => {
+test("two versions side by side: judged against each other where a try asked it, else each against the original", async () => {
 	const shop = await shopWithTwo();
 	const apart = show(shop, "v2", { against: "v1" });
 	expect(apart.text.split("\n")).toEqual([
@@ -177,11 +177,13 @@ test("two versions side by side: judged against each other where one was built o
 		"  kind: v2 worse · v1 no loss seen",
 		"  length: v2 no loss seen · v1 no loss seen",
 	]);
-	await shop.judged(shop.tryIt(shop.worktree("c", "Monday", "a")));
+	await shop.judged(
+		shop.tryIt(shop.worktree("c", "Monday", "a"), { against: "v1" }),
+	);
 	expect(show(shop, "v3", { against: "v1" }).text).toContain(
 		"v3 against v1\n  says when: can't tell · 0 of 6 cases up, 0 down\n  kind: worse · 6 of 6 cases down",
 	);
-	expect(show(shop, "v3", { against: "v8" }).exit).toBe(0);
+	expect(show(shop, "v3", { against: "v8" }).exit).toBe(2);
 });
 
 test("a version of an experiment that ended is still shown, by its own questions; one tried in none reads with no replay kept", async () => {
@@ -192,7 +194,7 @@ test("a version of an experiment that ended is still shown, by its own questions
 			`{ from: [${Array.from({ length: 12 }, (_, n) => `thread:thread-${n + 1}`).join(", ")}] }`,
 		),
 	);
-	await shop.judged(shop.start());
+	await shop.start();
 	expect(isExperimentAddress(shop.records, "v2")).toBe(true);
 	expect(isExperimentAddress(shop.records, "shop/r1")).toBe(false);
 	expect(show(shop, "v2").text).toContain("worse         says when");
@@ -212,7 +214,7 @@ test("a version of an experiment that ended is still shown, by its own questions
 
 test("V5-m1: show exp:<n> says its judge files waiting and gbench judge, in the brief's words (one source)", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	const trying = shop.tryIt(shop.worktree("a", "Monday it comes, thank you"));
 	let lines: string[] = [];
 	for (
@@ -225,7 +227,7 @@ test("V5-m1: show exp:<n> says its judge files waiting and gbench judge, in the 
 	}
 	const answer = show(shop, "exp:1");
 	expect(answer.text).toMatch(
-		/\n {2}\d+ judge files? waiting: gbench judge(\n|$)/,
+		/\n {2}\d+ judge files? waiting(?: \(.*\))?: gbench judge(\n|$)/,
 	);
 	expect(answer.next[0]).toBe("gbench judge");
 	await shop.judged(trying);
@@ -246,7 +248,7 @@ test("C3-7: show original reads like a version: its replays kept, its cases, whe
 
 test("C3-7: a long output is shown whole in show <version>/<case>; a call's answer cut there names the line that shows it whole", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	const long = `it comes Monday ${"and then some more words ".repeat(180)}`;
 	// replayed only: what is shown of an output needs no judge
 	await shop.tryIt(shop.worktree("long", long), { until: "replays" });
@@ -267,7 +269,7 @@ test("C3-7: a long output is shown whole in show <version>/<case>; a call's answ
 
 test("V6-1: a version not judged yet reads to judge, never a verdict word; while its files wait its next is gbench judge, and a stopped line says why, as show exp:N says (one source)", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	// the client's shape: the try line ends with its judge files waiting, nobody judging
 	shop.ways.wait = { pollMs: 5, takenMs: 300, answerMs: 60_000 };
 	const command = "gbench try ../a";
@@ -284,7 +286,7 @@ test("V6-1: a version not judged yet reads to judge, never a verdict word; while
 	const cause = stands.find((each) => each.startsWith("  stopped: "));
 	expect(cause).toContain("no judging agent asked");
 	const waiting = stands.find((each) => each.includes("judge file"));
-	expect(waiting).toMatch(/judge files? waiting: gbench judge$/);
+	expect(waiting).toMatch(/judge files? waiting(?: \(.*\))?: gbench judge$/);
 	for (const address of ["v1", "exp:1/v1"]) {
 		const answer = show(shop, address);
 		const lines = answer.text.split("\n");
@@ -319,7 +321,7 @@ test("V6: show <version> --against original carries each question's reason as sh
 
 test("V8-9: after a line ends (try --until replays), show says nothing is under way, never only the stage's count as if it ran", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.tryIt(shop.worktree("a", "it comes Monday"), { until: "replays" });
 	const lines = show(shop).text.split("\n");
 	expect(lines).toContain("  now: nothing under way");

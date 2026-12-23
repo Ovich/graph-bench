@@ -14,13 +14,22 @@ import type {
 	VersionRecord,
 } from "../records";
 import { Versions } from "../versions";
-import { judgedOf, originalIn, referenceOf } from "./experiment-state";
+import {
+	judgedOf,
+	originalIn,
+	referenceOf,
+	samplesOf,
+} from "./experiment-state";
 import { questionsOf } from "./final-step";
 import type { Plan } from "./plan";
 import { rubricsOf } from "./rubric-history";
 import type { Compared } from "./scored";
 import { setAsideIn } from "./set-aside";
+import { wantedOf } from "./waves";
 import { Work } from "./work";
+
+/** Which cases a file covers; how many at most, an older file says to no effect. */
+const casesSaid = ({ cases: { atMost: _, ...cases } }: ExperimentFile) => cases;
 
 /** Whether a file still asks for this experiment: the same step, final step, cases and original; its questions may differ. */
 export function isSameExperiment(
@@ -32,10 +41,26 @@ export function isSameExperiment(
 	return (
 		Bun.deepEquals(before.workOn, read.workOn) &&
 		Bun.deepEquals(before.final, read.final) &&
-		Bun.deepEquals(before.cases, read.cases) &&
+		Bun.deepEquals(casesSaid(before), casesSaid(read)) &&
 		(before.original === read.original ||
 			Versions.namesCommit(folder, read.original ?? "HEAD", original))
 	);
+}
+
+/** The original against itself, once a case, for every version measured from it; none while no case has two replays of it. */
+export function selfCheckIn(
+	records: Records,
+	experiment: ExperimentRecord,
+): Compared[] {
+	const original = originalIn(records, experiment);
+	const byCase = Map.groupBy(
+		samplesOf(records, experiment.n, original),
+		({ caseName }) => caseName,
+	);
+	const asked = wantedOf(experiment.setup, original);
+	return [...byCase].some(([name, its]) => asked.has(name) && its.length > 1)
+		? [{ a: original, b: original }]
+		: [];
 }
 
 /**
@@ -58,7 +83,7 @@ export function askedByStart(
 	return {
 		versions,
 		asked: [
-			{ a: original, b: original },
+			...selfCheckIn(context.records, experiment),
 			...versions.map((version) => ({
 				a: referenceOf(context.records, experiment, version),
 				b: version,

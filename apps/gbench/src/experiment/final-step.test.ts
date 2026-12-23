@@ -15,17 +15,19 @@ test("told once each case ran once, before the other replays; its question is th
 		if (line.startsWith("  final step"))
 			told.push({ line, sent: shop.sent.length });
 	};
-	await shop.judged(shop.start());
+	await shop.start();
+	const answer = await shop.judged(
+		shop.tryIt(shop.worktree("a", "Monday, 10 % off, thank you"), {
+			cases: "6",
+		}),
+	);
 	expect(told).toEqual([
 		{
 			line: "  final step    6 of 6 cases where what write writes reaches send, a program: only its output tells what it uses",
-			sent: 6,
+			sent: 12,
 		},
 	]);
-	const answer = await shop.judged(
-		shop.tryIt(shop.worktree("a", "Monday, 10 % off, thank you")),
-	);
-	expect(answer.text.split("\n")[1]).toBe(
+	expect(answer.text.split("\n")[2]).toBe(
 		"  final step    facts: worse · 6 of 6 cases down · the original against itself −43 to +43",
 	);
 	expect(answer.text).toContain("better        says when");
@@ -35,15 +37,13 @@ test("told once each case ran once, before the other replays; its question is th
 test("no case using it: asked how it gets there, repeated until the file says so or a version changed it", async () => {
 	const shop = shopWith();
 	shop.ways.sendOf = unused;
-	const started = await shop.judged(shop.start());
-	expect(started.exit).toBe(0);
+	await shop.start();
 	const asks = "0 of 6 cases where what write writes reaches send";
-	expect(started.text).toContain(asks);
-	expect(started.text).toContain("how it gets there: <one line>");
 	const worktree = shop.worktree("a", FIRST);
-	expect((await shop.judged(shop.tryIt(worktree))).text).toContain(
-		"how it gets there: <one line>",
-	);
+	const tried = await shop.judged(shop.tryIt(worktree, { cases: "6" }));
+	expect(tried.exit).toBe(0);
+	expect(tried.text).toContain(asks);
+	expect(tried.text).toContain("how it gets there: <one line>");
 	// the line asks nothing of any version: taken as it is, nothing sent or judged again
 	shop.write(`${FILE}  how it gets there: it picks the template\n`);
 	const sent = shop.sent.length;
@@ -66,8 +66,9 @@ test("no case using it: asked how it gets there, repeated until the file says so
 test("with no final step none of this: replays stop at the step worked on", async () => {
 	const shop = shopWith();
 	shop.write(FILE.replace("  final: shop/send\n", ""));
-	const started = await shop.judged(shop.start());
-	expect(started.text).not.toContain("final step");
+	await shop.start();
+	const tried = await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
+	expect(tried.text).not.toContain("final step");
 	const { through, nodes } =
 		shop.records.samples.get(shop.sent[0] as string) ?? {};
 	expect(through).toBeUndefined();

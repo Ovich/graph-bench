@@ -51,11 +51,17 @@ function heldReplays(shop: ReturnType<typeof shopWith>) {
 
 test("left mid-judging: its caller is answered, its answers read as they are, its files handed to nobody; picked up, only what is left is judged", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
-	const one = shop.tryIt(shop.worktree("a", FIRST));
+	await shop.start();
+	const one = shop.tryIt(shop.worktree("a", FIRST), { cases: "6" });
 	const files = await handed(shop);
-	const inTime = files.filter((file) => file.includes("says-when"));
-	const its = inTime.length ? inTime : files.slice(0, -1);
+	// the original's own are any version's: only v1's are left with their judges
+	const own = shop.records.comparisons
+		.of(1)
+		.filter(({ setup }) => setup.a === setup.b)
+		.flatMap(({ setup }) => setup.files.map(({ path }) => path));
+	const ofIt = files.filter((file) => !own.includes(file));
+	const inTime = ofIt.filter((file) => file.includes("says-when"));
+	const its = [...own, ...(inTime.length ? inTime : ofIt.slice(0, -1))];
 	for (const file of its) answerJudgeFile(file);
 	Compare.readJudgesNow(shop.records);
 	const began = performance.now();
@@ -64,9 +70,9 @@ test("left mid-judging: its caller is answered, its answers read as they are, it
 	expect(performance.now() - began).toBeLessThan(1_500);
 	expect(left.exit).toBe(0);
 	expect(left.text).toMatch(
-		/^left as it is, another line was typed: judging v1 · [1-9]\d* of \d+ judgments.*; gbench try v1 picks it up$/,
+		/^left as it is, another line was typed: judging v1 · [1-9]\d* of \d+ judgments.*; gbench try v1 --cases 6 picks it up$/,
 	);
-	expect(left.next).toEqual(["gbench try v1"]);
+	expect(left.next).toEqual(["gbench try v1 --cases 6"]);
 	// what is in reads as a result, beside its count, stopped and never at work
 	const [shown] = Overview.of(shop.records).experiments;
 	const v1 = shown?.versions.find(({ name }) => name === "v1");
@@ -108,9 +114,9 @@ test("left mid-judging: its caller is answered, its answers read as they are, it
 
 test("left mid-replay: no more is sent, what is out is kept once back, and the same version picked up sends the rest alone", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	const gate = heldReplays(shop);
-	const one = shop.tryIt(shop.worktree("a", FIRST));
+	const one = shop.tryIt(shop.worktree("a", FIRST), { cases: "6" });
 	while (!gate.out) await Bun.sleep(5);
 	const other = shop.judged(shop.tryIt(shop.worktree("b", "late")));
 	const left = await one;
@@ -134,8 +140,8 @@ test("left mid-replay: no more is sent, what is out is kept once back, and the s
 
 test("finish leaves the line at work too, and the experiment it ended goes on when tried again", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
-	const one = shop.tryIt(shop.worktree("a", FIRST));
+	await shop.start();
+	const one = shop.tryIt(shop.worktree("a", FIRST), { cases: "6" });
 	const files = await handed(shop);
 	const ended = await shop.finish();
 	expect(ended.exit).toBe(0);
@@ -146,15 +152,14 @@ test("finish leaves the line at work too, and the experiment it ended goes on wh
 	expect((await shop.judged(shop.tryIt("v1"))).text).toStartWith("v1 · ");
 });
 
-test("--replays 1: one a case, whatever was asked before, on every version from then on; more again later", async () => {
+test("--replays 1: one a case for that version; the next has its own; more again later", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
-	const before = shop.sent.length;
+	await shop.start();
 	const answer = await shop.judged(
-		shop.tryIt(shop.worktree("a", FIRST), { replays: "1" }),
+		shop.tryIt(shop.worktree("a", FIRST), { cases: "6", replays: "1" }),
 	);
 	expect(answer.exit).toBe(0);
-	expect(shop.sent).toHaveLength(before + 6);
+	expect(shop.sent).toHaveLength(12);
 	const { setup } = shop.records.comparisons.of(1).at(-1) ?? {};
 	expect(setup?.pairs).toHaveLength(6);
 	const [shown] = Overview.of(shop.records).experiments;
@@ -163,9 +168,10 @@ test("--replays 1: one a case, whatever was asked before, on every version from 
 		"v1 judged",
 	]);
 	await shop.judged(shop.tryIt(shop.worktree("b", "late")));
-	expect(shop.sent).toHaveLength(before + 12);
+	// three a case where nothing is said, the original's two more with them
+	expect(shop.sent).toHaveLength(12 + 18 + 12);
 	await shop.judged(shop.tryIt("v1", { replays: "3" }));
-	expect(shop.sent).toHaveLength(before + 24);
+	expect(shop.sent).toHaveLength(42 + 12);
 });
 
 test("a bench waiting on its judges alone holds back no stop nor another build; a replay out does", async () => {
@@ -175,14 +181,14 @@ test("a bench waiting on its judges alone holds back no stop nor another build; 
 		stop: () => {},
 		startAttached: Promise.resolve(),
 	}));
-	await shop.judged(shop.start());
+	await shop.start();
 	const gate = heldReplays(shop);
 	const folder = shop.worktree("a", FIRST);
 	const line = checkouts.answer(shop.folder, "try", (context) => {
 		shop.context.holdFor = context.holdFor as NonNullable<
 			typeof context.holdFor
 		>;
-		return shop.tryIt(folder);
+		return shop.tryIt(folder, { cases: "6" });
 	});
 	while (!gate.out) await Bun.sleep(5);
 	expect(checkouts.sending()).toEqual([shop.folder]);

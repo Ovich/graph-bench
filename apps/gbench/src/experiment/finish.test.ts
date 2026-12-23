@@ -20,7 +20,7 @@ const finishedIn = ({ data }: { data: unknown }) =>
 
 test("held back: the version and the original replayed there, confirmed, the report written, the experiment ended", async () => {
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.startBefore();
 	const worktree = shop.worktree("a", FIRST);
 	await shop.judged(shop.tryIt(worktree));
 	const before = shop.sent.length;
@@ -82,56 +82,15 @@ test("held back: the version and the original replayed there, confirmed, the rep
 	expect(stands.next).toContain("gbench show v1");
 	expect(shown.next).toHaveLength(1);
 	expect(shown.next[0]).toMatch(/^gbench show v1\/r\d+$/);
-	// the looks taken are counted wherever those conversations are held back again
-	expect((await shop.start({ "dry-run": true })).text).toContain(
-		"8 conversations held back: 3 confirmations, 1 taken by exp:1's finish: 2 left",
-	);
 	// ended is no end: a new commit is the next version of it
 	const other = shop.worktree("b", "late");
 	expect((await shop.judged(shop.tryIt(other))).text).toStartWith("v2 · ");
 	expect(shop.records.experiments.running()?.n).toBe(1);
 });
 
-test("the held-back pool is the graph's: a later experiment's dry run names the finish that took its one confirmation, and how many more refresh it", async () => {
-	const shop = shopWith({ conversations: 12 });
-	await shop.judged(shop.start());
-	const worktree = shop.worktree("a", FIRST);
-	await shop.judged(shop.tryIt(worktree));
-	await shop.judged(shop.confirm(worktree));
-	const later = join(shop.folder, "later.yaml");
-	writeFileSync(later, FILE);
-	const dry = await shop.start({ "dry-run": true }, later);
-	expect(dry.exit).toBe(0);
-	expect(dry.text).toContain(
-		"6 conversations held back: one confirmation, taken by exp:1's finish: none left",
-	);
-	// a third of 20 is 7, the fewest a second look reads on
-	expect(dry.next).toContain(
-		"record 8 more conversations to refresh the held-back set",
-	);
-});
-
-test("a narrow setup: the dry run says how many more conversations read smaller changes, from the same bound", async () => {
-	const shop = shopWith({ conversations: 12 });
-	const dry = await shop.start({ "dry-run": true });
-	expect(dry.text).toContain(
-		"with 6 conversations, only a change of ±43 or more can read better or worse",
-	);
-	expect(dry.next).toContain(
-		"record 6 more conversations to read smaller changes (now only ±43 or more, every conversation up)",
-	);
-	// 18: a third held back, 12 worked on read ±19
-	const wide = shopWith({ conversations: 18 });
-	expect(
-		(await wide.start({ "dry-run": true })).next.some((each) =>
-			each.includes("to read smaller changes"),
-		),
-	).toBe(false);
-});
-
 test("none held back: new replays of the same cases, said to prove less, and kept out of every later verdict", async () => {
 	const shop = shopWith({ conversations: 8 });
-	await shop.judged(shop.start());
+	await shop.startBefore();
 	const worktree = shop.worktree("a", FIRST);
 	await shop.judged(shop.tryIt(worktree));
 	const before = shop.sent.length;
@@ -160,7 +119,7 @@ test("none held back: new replays of the same cases, said to prove less, and kep
 
 test("another look asks for more evidence, whatever the version; too few conversations for it: nothing is sent", async () => {
 	const shop = shopWith({ conversations: 18 });
-	await shop.judged(shop.start());
+	await shop.startBefore();
 	const first = await shop.judged(shop.confirm(shop.worktree("a", "late")));
 	expect(first.exit).toBe(0);
 	expect(first.text).toContain(
@@ -179,44 +138,12 @@ test("another look asks for more evidence, whatever the version; too few convers
 	expect(finishedIn(second).finished.isConfirmed).toBe(false);
 });
 
-test("few conversations, none held back: said first, told before a version is judged, and finish opens on it", async () => {
-	const shop = shopWith({ conversations: 6 });
-	const said: string[] = [];
-	shop.context.say = (line) => said.push(line);
-	const first = "6 conversations, none held back: enough for one version";
-	const { text } = await shop.start({ "dry-run": true });
-	expect(text.split("\n")[0]).toBe(
-		`${first}; a second needs 7, and confirming on the same ones proves less. From 12, a third is held back, and you can try as many versions as you like: record 6 more first`,
-	);
-	await shop.judged(shop.start());
-	await shop.judged(shop.tryIt(shop.worktree("a", "late")));
-	expect(said.join("\n")).not.toContain("any more");
-	const again = await shop.start({ "dry-run": true });
-	expect(again.text.split("\n")[0]).toStartWith(`${first}; 1 was tried.`);
-	const worktree = shop.worktree("b", FIRST);
-	const second = await shop.judged(shop.tryIt(worktree));
-	expect(second.exit).toBe(0);
-	expect(said.join("\n")).toContain(
-		"6 conversations can't read it as better any more: after 2 versions that takes 7. A worse can still be told",
-	);
-	const sent = shop.sent.length;
-	const answer = await shop.confirm(worktree);
-	const why =
-		"not confirmed: 6 conversations can't settle it after 2 versions, it takes 7; nothing was sent";
-	const [head, next] = answer.text.split("\n");
-	expect(head).toEndWith(`· ${why}`);
-	expect(next).toContain("from 12, a third is held back to confirm on");
-	expect(shop.sent).toHaveLength(sent);
-	const page = readFileSync(join(shop.folder, "experiment.report.md"), "utf8");
-	expect(page).toContain(`: ${why}.**`);
-});
-
 test("1, 2 or 5 conversations: replayed, judged and read, never a result, and finish confirms nothing", async () => {
 	for (const conversations of [1, 2, 5]) {
 		const shop = shopWith({ conversations });
 		const said: string[] = [];
 		shop.context.say = (line) => said.push(line);
-		expect((await shop.judged(shop.start())).exit).toBe(0);
+		expect((await shop.startBefore()).exit).toBe(0);
 		const worktree = shop.worktree("a", FIRST);
 		const tried = await shop.judged(shop.tryIt(worktree));
 		expect(tried.exit).toBe(0);
@@ -247,7 +174,7 @@ test("nothing asked to win: confirmed where no loss is seen on the conversations
 	const finishedWith = async (reply: string) => {
 		const shop = shopWith({ conversations: 24 });
 		shop.write(FILE.replace(/ {2}better:\n.*\n/, ""));
-		await shop.judged(shop.start());
+		await shop.startBefore();
 		const worktree = shop.worktree("a", reply);
 		return (await shop.judged(shop.confirm(worktree))).text.split("\n")[0];
 	};
@@ -259,31 +186,20 @@ test("nothing asked to win: confirmed where no loss is seen on the conversations
 	);
 });
 
-test("too few worked on, enough held back: a version is confirmed on those alone, and never called better again", async () => {
+test("too few worked on, enough unused: a version is confirmed on those alone, and never called better again", async () => {
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
-	const { tuning = [], test: heldBack = [] } =
-		shop.records.experiments.get(1)?.setup.cases ?? {};
-	const threads = [...heldBack, ...tuning.slice(0, 2)].map((name) =>
-		name.replace("r", "thread-"),
-	);
-	shop.write(
-		FILE.replace(
-			"{ from: recording:1 }",
-			`{ from: [${threads.map((id) => `thread:${id}`).join(", ")}] }`,
-		),
-	);
+	await shop.start();
 	const worktree = shop.worktree("a", FIRST);
-	expect((await shop.judged(shop.start())).exit).toBe(0);
-	const answer = await shop.judged(shop.confirm(worktree));
+	await shop.judged(shop.tryIt(worktree, { cases: "2" }));
+	const answer = await shop.judged(shop.confirm(worktree, "8"));
 	expect(answer.text.split("\n")[0]).toEndWith(
-		"· confirmed on the 8 conversations held back · better: says when · held: kind, length",
+		"· confirmed on 8 conversations no version had run on · better: says when · held: kind, length",
 	);
 });
 
 test("questions changed on the way: the result under the first ones is told where it is another; what reads worse is named", async () => {
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.startBefore();
 	shop.write(FILE.replace("kind: Which", "facts: Which"));
 	await shop.judged(shop.start());
 	const worktree = shop.worktree("a", "Monday, 10 % off, thank you");
@@ -311,7 +227,7 @@ test("questions changed on the way: the result under the first ones is told wher
 
 test("no version: it ends with what was learnt, each version's result, what none won", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.startBefore();
 	await shop.judged(shop.tryIt(shop.worktree("a", "late")));
 	const answer = await shop.finish();
 	expect(answer.exit).toBe(0);
@@ -327,7 +243,7 @@ test("no version: it ends with what was learnt, each version's result, what none
 
 test("over the budget it is refused, with the line that raises it; the same line then goes on", async () => {
 	const shop = shopWith({ conversations: 24, dollars: 1 });
-	await shop.judged(shop.start());
+	await shop.startBefore();
 	const worktree = shop.worktree("a", FIRST);
 	await shop.judged(shop.tryIt(worktree));
 	const stopped = await shop.confirm(worktree);
@@ -339,7 +255,7 @@ test("over the budget it is refused, with the line that raises it; the same line
 
 test("not confirmed on the conversations held back: what is next is another version, never one of them opened", async () => {
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.startBefore();
 	const answer = await shop.judged(
 		shop.confirm(shop.worktree("a", "it comes")),
 	);
@@ -351,7 +267,7 @@ test("not confirmed on the conversations held back: what is next is another vers
 
 test("T15: finish with no version ends the experiment free, and says so; its help says so too", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.startBefore();
 	const before = shop.sent.length;
 	const ended = await shop.finish();
 	expect(ended.exit).toBe(0);
@@ -371,7 +287,7 @@ test("T15: finish with no version ends the experiment free, and says so; its hel
 
 test("T48: finish goes on past a call the API refused; its held-back replays are shown by case, the refused call said not billed", async () => {
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.startBefore();
 	const worktree = shop.worktree("a", `${FIRST} by claude-haiku-5-5-refused`);
 	await shop.judged(shop.tryIt(worktree));
 	const before = shop.sent.length;
@@ -424,7 +340,7 @@ test("T72: a check asked otherwise since has one right row, under the name in fo
 			`    names: { check: ./checks/names.mjs ${arg} }\n    length:`,
 		);
 	shop.write(withCheck("a"));
-	const first = await shop.judged(shop.start());
+	const first = await shop.startBefore();
 	expect(first.text).toContain(
 		"versions live as git worktrees of your repo under ",
 	);
@@ -455,10 +371,7 @@ test("T123 (c1v1-4): those held back are one count, in conversations, in the dry
 			flags: {},
 			folder: shop.folder,
 		}).text;
-	expect((await shop.start({ "dry-run": true })).text).toContain(
-		"6 conversations held back",
-	);
-	await shop.judged(shop.start());
+	await shop.startBefore();
 	expect(show()).toMatch(/, \d+ conversations, 6 held back\n/);
 	const worktree = shop.worktree("a", FIRST);
 	await shop.judged(shop.tryIt(worktree));
@@ -471,13 +384,13 @@ test("T123 (c1v1-4): those held back are one count, in conversations, in the dry
 
 test("ended, a version confirmed or not: start on its file goes on with it, nothing sent twice", async () => {
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.startBefore();
 	const worktree = shop.worktree("a", FIRST);
 	await shop.judged(shop.tryIt(worktree));
 	await shop.judged(shop.confirm(worktree));
 	expect(shop.records.experiments.get(1)?.state).toBe("ended");
 	const sent = shop.sent.length;
-	const again = await shop.judged(shop.start());
+	const again = await shop.startBefore();
 	expect(again.exit).toBe(0);
 	expect(again.text).toStartWith("exp:1 goes on");
 	expect(shop.records.experiments.running()?.n).toBe(1);
@@ -489,7 +402,7 @@ test("ended, a version confirmed or not: start on its file goes on with it, noth
 
 test("finish <version> with nothing complete: its report on what is in, nothing sent, no judge asked; --confirm is what checks it", async () => {
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.startBefore();
 	const worktree = shop.worktree("a", FIRST);
 	// replayed, never judged
 	await shop.tryIt(worktree, { until: "replays" });

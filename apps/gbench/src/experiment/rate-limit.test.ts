@@ -11,6 +11,8 @@ import { Work } from "./work";
 
 setDefaultTimeout(20_000);
 
+const FIRST = "Monday it comes, thank you";
+
 /** A stand-in model's API: past `most` requests at once, each answers 429. */
 function limitedTo(shop: ReturnType<typeof shopWith>, most: number) {
 	const seen = { most: 0, limited: 0, doing: new Set<string>() };
@@ -48,18 +50,21 @@ function limitedTo(shop: ReturnType<typeof shopWith>, most: number) {
 test("an API that takes 2 at once: every replay in, fewer sent at once, none failed", async () => {
 	const shop = shopWith();
 	const seen = limitedTo(shop, 2);
-	const started = await shop.judged(shop.start());
-	expect(started.exit).toBe(0);
-	expect(started.text).toContain("$0.18 for 18 replays");
-	expect(started.text).not.toContain("failed");
+	await shop.start();
+	const said: string[] = [];
+	shop.context.say = (line) => said.push(line);
+	const tried = await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
+	expect(tried.exit).toBe(0);
+	expect(said.join("\n")).toContain("$0.36 for 36 replays");
+	expect(tried.text).not.toContain("failed");
 	expect(seen.limited).toBeGreaterThan(0);
 	expect(seen.most).toBeLessThanOrEqual(2);
 	// T148: the line under way names the at-once number once a limit changed it
 	expect([...seen.doing].some((doing) => / 2 at once$/.test(doing))).toBe(true);
-	expect(shop.sent).toHaveLength(18);
+	expect(shop.sent).toHaveLength(36);
 });
 
-test('gbench.json\'s replay."at once" is the most sent at once, said by the dry run', async () => {
+test('gbench.json\'s replay."at once" is the most sent at once', async () => {
 	const shop = shopWith();
 	writeFileSync(
 		join(shop.folder, "gbench.json"),
@@ -68,10 +73,9 @@ test('gbench.json\'s replay."at once" is the most sent at once, said by the dry 
 		}),
 	);
 	const seen = limitedTo(shop, 1);
-	expect((await shop.start({ "dry-run": true })).text).toContain(
-		"× 3 replays = 18 a version, the 6 conversations held back apart, replays 1 at a time, up to 1 (adaptive)",
-	);
-	expect((await shop.judged(shop.start())).exit).toBe(0);
+	await shop.start();
+	const tried = await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
+	expect(tried.exit).toBe(0);
 	expect(seen).toMatchObject({ most: 1, limited: 0 });
 });
 
@@ -79,11 +83,12 @@ test("limited past its most waiting: the experiment pauses, nothing failed, the 
 	const shop = shopWith();
 	limitedTo(shop, 0);
 	shop.ways.rateLimitWaits = { waitsMs: [5, 10, 20], mostMs: 60 };
-	const paused = await shop.start();
+	await shop.start();
+	const paused = await shop.tryIt(shop.worktree("a", FIRST));
 	expect(paused.exit).toBe(3);
 	expect(paused.text).toStartWith("rate limited: exp:1/");
 	expect(paused.text).toContain("the experiment pauses, nothing failed");
-	expect(paused.next).toEqual([expect.stringMatching(/^gbench start /)]);
+	expect(paused.next).toEqual([expect.stringMatching(/^gbench try /)]);
 	const judge = await judgeVerbOf({ answerMs: 2_000, startMs: 100 })(
 		shop.context,
 	);
@@ -93,7 +98,7 @@ test("limited past its most waiting: the experiment pauses, nothing failed, the 
 	);
 	// V1-58: the experiment's line first, then the judge's again
 	expect(judge.next).toEqual([
-		expect.stringMatching(/^gbench start /),
+		expect.stringMatching(/^gbench try /),
 		"gbench judge",
 	]);
 	// the bench started anew, no line cut off by it: nothing says one goes on, and no judge waits for it
@@ -117,19 +122,12 @@ test("T50: a replay waiting out a limit gives the next try's time, gone once it 
 	expect(room.nextTry()).toBeUndefined();
 });
 
-test('T148: no replay."at once": the dry run says 4 at a time, up to 8, its estimate on the 4', async () => {
-	const shop = shopWith();
-	const dry = (await shop.start({ "dry-run": true })).text;
-	expect(dry).toContain(
-		"held back apart, replays 4 at a time, up to 8 (adaptive)",
-	);
-	expect(dry.match(/at a time/g)).toHaveLength(1);
-});
-
 test("T148: replays start at 4 and rise past it while the API answers every one", async () => {
 	const shop = shopWith();
 	const seen = limitedTo(shop, 99);
-	expect((await shop.judged(shop.start())).exit).toBe(0);
+	await shop.start();
+	const tried = await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
+	expect(tried.exit).toBe(0);
 	expect(seen.limited).toBe(0);
 	expect(seen.most).toBeGreaterThan(4);
 	expect(seen.most).toBeLessThanOrEqual(8);

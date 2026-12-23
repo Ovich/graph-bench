@@ -44,8 +44,13 @@ export interface JudgedExperiment {
 	rubric: number;
 	versions: { name: string; original?: boolean }[];
 	cases: { tuning: string[]; test?: string[] };
-	/** The cases worked on that a version was asked to run on, where that is not all of them. */
-	casesAskedOf?: (version: string) => readonly string[];
+	/** Cases it has not run on are there to confirm a version on: a result need not stand against every version tried. */
+	isConfirmable?: boolean;
+	/** By case, how many replays a version is asked on those a comparison reads; all its cases, `replays` each, when not said. */
+	askedOn?: (
+		version: string,
+		of: { b: string; set?: "test" | "fresh" },
+	) => ReadonlyMap<string, number>;
 	references?: Record<string, unknown>;
 	/** How many samples a case it asks of each version. */
 	replays: number;
@@ -67,21 +72,39 @@ export interface Asked {
 
 type Context = Pick<VerbContext<Records>, "records">;
 
-/** The cases two versions are compared on: those worked on that both run on; what confirms one is read whole. */
-export function namesOn(
-	{ cases, casesAskedOf }: JudgedExperiment,
-	{ a, b, set = "tuning" }: { a: string; b: string; set?: CaseSet },
-): string[] {
-	if (set === "test") return cases.test ?? [];
-	if (set === "fresh" || !casesAskedOf) return cases.tuning;
-	const both = [a, b].map((version) => new Set(casesAskedOf(version)));
-	return cases.tuning.filter((name) => both.every((its) => its.has(name)));
+interface Sides {
+	a: string;
+	b: string;
+	set?: CaseSet;
+}
+
+/** By case, how many replays one side of a comparison is asked. */
+function askedOn(
+	{ cases, replays, askedOn: asked }: JudgedExperiment,
+	version: string,
+	{ b, set = "tuning" }: Sides,
+): ReadonlyMap<string, number> {
+	if (asked) return asked(version, { b, ...(set === "tuning" ? {} : { set }) });
+	return new Map(
+		(set === "test" ? (cases.test ?? []) : cases.tuning).map((name) => [
+			name,
+			replays,
+		]),
+	);
+}
+
+/** The cases two versions are compared on: those both are asked to run on. */
+export function namesOn(experiment: JudgedExperiment, of: Sides): string[] {
+	const onA = askedOn(experiment, of.a, of);
+	return [...askedOn(experiment, of.b, of).keys()].filter((name) =>
+		onA.has(name),
+	);
 }
 
 export function askedOf(
 	{ records }: Context,
 	experiment: JudgedExperiment,
-	{ a, b, set = "tuning" }: { a: string; b: string; set?: CaseSet },
+	{ a, b, set = "tuning" }: Sides,
 ): Asked {
 	const names = new Set(namesOn(experiment, { a, b, set }));
 	const read =
@@ -120,15 +143,19 @@ function missingOf({
 	samples,
 }: Asked): NonNullable<ComparisonRecord["setup"]["missing"]> {
 	const names = namesOn(experiment, { a, b, set });
-	const n = experiment.replays;
 	return (a === b ? (["b"] as const) : (["a", "b"] as const)).flatMap(
 		(side) => {
 			const held = Map.groupBy(samples[side], (each) => each.caseName);
+			const version = side === "a" ? a : b;
+			const wanted = askedOn(experiment, version, { a, b, set });
+			const n = Math.max(0, ...names.map((name) => wanted.get(name) ?? 0));
 			const countOf = (name: string) => held.get(name)?.length ?? 0;
 			const cases = names.filter((name) => !countOf(name));
-			const short = names.filter((name) => countOf(name) && countOf(name) < n);
+			const short = names.filter(
+				(name) => countOf(name) && countOf(name) < (wanted.get(name) ?? 0),
+			);
 			return cases.length || short.length
-				? [{ version: side === "a" ? a : b, cases, short, of: names.length, n }]
+				? [{ version, cases, short, of: names.length, n }]
 				: [];
 		},
 	);

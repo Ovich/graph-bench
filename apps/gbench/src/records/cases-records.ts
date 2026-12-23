@@ -117,6 +117,21 @@ export function caseReadsOf(database: Database) {
 					.get(graph, sourceRun, taskId);
 				return row ? caseOf(row) : undefined;
 			},
+			/** Every case there is, by its name and where it comes from, nothing of it parsed. */
+			names: (): {
+				name: string;
+				graph: string;
+				sourceRun: string;
+				taskId: string;
+			}[] =>
+				database
+					.query<
+						{ name: string; graph: string; sourceRun: string; taskId: string },
+						[]
+					>(
+						"SELECT name, graph_id AS graph, source_run AS sourceRun, task_id AS taskId FROM cases",
+					)
+					.all(),
 			/** Oldest first. */
 			list: (): CaseRecord[] =>
 				database

@@ -11,10 +11,10 @@ setDefaultTimeout(60_000);
 /** A second experiment with one version tried: kept as v2, its own v1. */
 async function secondTried() {
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	const first = shop.worktree("a", "Monday it comes, thank you");
 	await shop.judged(shop.tryIt(first));
-	await shop.judged(shop.confirm(first));
+	await shop.judged(shop.confirm(first, "8"));
 	const other = join(shop.folder, "other.yaml");
 	writeFileSync(other, FILE);
 	await shop.judged(shop.start({}, other));
@@ -27,7 +27,7 @@ async function secondTried() {
 
 test("a second experiment's report and comparison.md say its v1, never the kept v2", async () => {
 	const { shop, second, report } = await secondTried();
-	await shop.judged(shop.confirm(second));
+	await shop.judged(shop.confirm(second, "8"));
 	expect(report()).not.toMatch(/\bv2\b/);
 	expect(report()).toMatch(/\*\*v1\b/);
 	// the original against itself measures the noise; the others name the version

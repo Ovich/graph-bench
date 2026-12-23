@@ -12,11 +12,11 @@ import { plural } from "../lib/plural";
 import type {
 	ComparisonRecord,
 	ExperimentRecord,
-	ExperimentSetup,
 	Records,
 	SampleRecord,
 } from "../records";
 import { rubricsOf } from "./rubric-history";
+import { confirmingOn, isGrowing, wantedOf } from "./waves";
 
 export const experimentAddress = (n: number): string => `exp:${n}`;
 
@@ -30,27 +30,6 @@ export const originalIn = (
 ): string =>
 	setup.versions.find((name) => records.versions.get(name)?.original) ??
 	"original";
-
-/** The cases worked on that a version was asked to run on: so many of the first ones, all of them when nobody said. */
-export const casesAskedOf = (
-	{ cases, asked }: Pick<ExperimentSetup, "cases" | "asked">,
-	version: string,
-): string[] => cases.tuning.slice(0, asked?.[version]?.cases);
-
-/** The original is held to itself, one replay of a case beside another. */
-const REPLAYS_HELD_TO_ITSELF = 2;
-
-/** How many replays a case a version is brought to, `replays` asked: the original never fewer than it is held to itself by. */
-export const replaysAskedOf = (
-	records: Records,
-	{ asked }: Pick<ExperimentSetup, "asked">,
-	version: string,
-	replays: number,
-): number =>
-	// an experiment started before counts were asked by version keeps those it has
-	asked?.[version] && records.versions.get(version)?.original
-		? Math.max(REPLAYS_HELD_TO_ITSELF, replays)
-		: replays;
 
 /** What a version is judged against: the original, or the version its last `try` named. */
 export const referenceOf = (
@@ -140,7 +119,7 @@ export function stateOf(
 		cases: {
 			tuning: counted(
 				cases.tuning,
-				tuningConfidence(cases.test !== undefined, tried),
+				tuningConfidence(cases.test !== undefined || isGrowing(setup), tried),
 			),
 			...(cases.test ? { test: counted(cases.test, CONFIDENCE) } : {}),
 		},
@@ -214,7 +193,9 @@ export function judgedOf(
 			...(records.versions.get(name)?.original ? { original: true } : {}),
 		})),
 		cases: setup.cases,
-		casesAskedOf: (version) => casesAskedOf(setup, version),
+		isConfirmable: isGrowing(setup) || setup.cases.test !== undefined,
+		askedOn: (version, { b, set }) =>
+			set ? confirmingOn(setup, b) : wantedOf(setup, version),
 		...(references ? { references } : {}),
 		replays: setup.replays,
 		samplesOf: (version, isFresh) => samplesOf(records, n, version, isFresh),

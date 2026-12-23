@@ -12,7 +12,7 @@ const headOf = (folder: string) => git(folder, "rev-parse", "HEAD").slice(0, 7);
 
 test("start, finish for free, a commit: the dry run names HEAD, not the ended pin; start measures a new experiment from it", async () => {
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	const pinned = headOf(shop.folder);
 	await shop.finish();
 	expect(shop.records.experiments.get(1)?.state).toBe("ended");
@@ -40,7 +40,7 @@ test("start, finish for free, a commit: the dry run names HEAD, not the ended pi
 
 test("finish ended it and nothing committed since: the same experiment goes on", async () => {
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.finish();
 	const checked = await shop.start({ "dry-run": true });
 	expect(checked.text).not.toContain("refused");

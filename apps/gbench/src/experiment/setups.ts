@@ -33,7 +33,7 @@ export function setupNoted(
 		// each figure as of the last dry run: one that faulted keeps the kept count before it
 		drafted: {
 			at: before?.drafted.at ?? at,
-			kept: recorded?.of ?? before?.drafted.kept ?? 0,
+			kept: recorded?.listed.length ?? before?.drafted.kept ?? 0,
 			models: file?.mayPayFor ?? before?.drafted.models ?? [],
 		},
 		questions: {
@@ -45,14 +45,11 @@ export function setupNoted(
 		...(recorded
 			? {
 					checked: {
-						chosen: recorded.cases.length,
-						of: recorded.of ?? recorded.cases.length,
+						of: recorded.listed.length,
+						conversations: checked?.plan.conversations ?? 0,
 						stale: recorded.stale ?? 0,
 						outside: recorded.outside ?? [],
-						...(recorded.balance ? { balance: recorded.balance } : {}),
 					},
-					// the runs the pinned cases come from: `start` pins these, whatever the pool kept since
-					chosen: recorded.cases.map(({ sourceRun }) => sourceRun),
 				}
 			: {}),
 		budget: checked ? { needed: checked.needed } : {},
@@ -67,7 +64,7 @@ export const setupsHeld = (records: Records) =>
 export function setupsOf(records: Records): ExperimentSetup[] {
 	const spending = spendingOf(records);
 	const given = spending?.cap.dollars;
-	return setupsHeld(records).map(({ path, chosen, ...setup }) => {
+	return setupsHeld(records).map(({ path, ...setup }) => {
 		// V5-m4: the newest ended experiment of the same file, which this setup starts another after
 		const after = records.experiments
 			.list()

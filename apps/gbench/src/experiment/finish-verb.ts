@@ -8,15 +8,23 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { Cases } from "../cases";
-import { Compare } from "../compare";
-import { gbenchLine } from "../lib/command-lines";
+import { CONVERSATIONS_LEAST, Compare } from "../compare";
+import { gbenchLine, RECORD_ON_LINE } from "../lib/command-lines";
 import { plural } from "../lib/plural";
-import { answerOf } from "../lib/verb-answers";
+import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { Versions } from "../versions";
 import {
-	casesAskedOf,
+	CASES_FORM,
+	type CasesThere,
+	type CasesTyped,
+	casesPicked,
+	casesPinned,
+	casesThere,
+	casesTyped,
+} from "./cases-picked";
+import {
 	experimentOfVersion,
 	originalIn,
 	referenceOf,
@@ -33,7 +41,6 @@ import { changedSince } from "./first-asked";
 import { replaysText } from "./replays-text";
 import { finishedLines, learntLines, writeReport } from "./report";
 import { judged, judgingAgentBeside, scored } from "./scored";
-import { CONVERSATIONS_LEAST } from "./split";
 import { Stopped } from "./stopped";
 import {
 	besideIt,
@@ -47,9 +54,11 @@ import {
 	versionOf,
 	versionReplayed,
 	withBeside,
+	withWave,
 } from "./trying";
 import { comparisonOf, line as lineOf, pageOf } from "./verdict";
 import { judgingIn, replaysStandingOf } from "./version-standing";
+import { confirmingOn, isGrowing, wantedOf } from "./waves";
 import { Work } from "./work";
 import { nextVersionOn } from "./work-folder";
 import { type Ways, working } from "./working";
@@ -63,10 +72,22 @@ export const finishVerbOf =
 		const [path] = request.args;
 		const typed = request.typed ?? path;
 		const isConfirming = request.flags.confirm === true;
+		const cases =
+			typeof request.flags.cases === "string"
+				? casesTyped(request.flags.cases)
+				: undefined;
+		if (request.flags.cases !== undefined && !(isConfirming && cases))
+			return refused(
+				context,
+				"finish",
+				isConfirming ? CASES_FORM : "--cases goes with --confirm",
+				["gbench finish --help"],
+			);
 		const line = gbenchLine(
 			"finish",
 			...(typed ? [typed] : []),
 			...(isConfirming ? ["--confirm"] : []),
+			...(cases === undefined ? [] : ["--cases", String(cases)]),
 		);
 		if (!typed)
 			return working(context, "finish", line, async () => ended(context), {
@@ -83,7 +104,7 @@ export const finishVerbOf =
 			line,
 			async () =>
 				isConfirming
-					? confirmedOn(context, ways, version())
+					? confirmedOn(context, ways, version(), cases)
 					: finished(context, version()),
 			{ key, wait: request.flags.wait },
 		);
@@ -190,12 +211,12 @@ function standsOn(
 	experiment: ExperimentRecord,
 	name: string,
 ): Unsettled {
-	const { cases } = experiment.setup;
+	const { setup } = experiment;
 	const replays = replaysStandingOf(
 		records,
 		experiment,
 		name,
-		casesAskedOf(experiment.setup, name),
+		wantedOf(setup, name),
 		2,
 	);
 	const judged = comparisonOf(
@@ -206,11 +227,19 @@ function standsOn(
 	);
 	const judging = judgingIn(records, judged ? [judged] : [], 0);
 	const heldBack = Cases.countedOf(
-		Cases.named(records, cases.test ?? []),
+		Cases.named(records, setup.cases.test ?? []),
 	).threads;
+	const [unchecked, on] = isGrowing(setup)
+		? ["not checked on other cases", "recorded cases no version has run on"]
+		: heldBack
+			? [
+					`the ${plural(heldBack, "conversation")} held back not checked`,
+					"them",
+				]
+			: ["not checked on new replays", "new ones"];
 	return {
-		why: `${replays.done} of ${plural(replays.of, "replay")}, ${judging.done} of ${plural(judging.of, "judgment")}; ${heldBack ? `the ${plural(heldBack, "conversation")} held back not checked` : "not checked on new replays"}`,
-		toSettle: `${gbenchLine("finish", name, "--confirm")} replays and judges it on ${heldBack ? "them" : "new ones"}`,
+		why: `${replays.done} of ${plural(replays.of, "replay")}, ${judging.done} of ${plural(judging.of, "judgment")}; ${unchecked}`,
+		toSettle: `${gbenchLine("finish", name, "--confirm", ...(isGrowing(setup) ? ["--cases", "<n>"] : []))} replays and judges it on ${on}`,
 	};
 }
 
@@ -219,6 +248,7 @@ async function confirmedOn(
 	context: VerbContext<Records>,
 	ways: Ways,
 	asked: VersionAsked,
+	cases: CasesTyped | undefined,
 ): Promise<VerbAnswer> {
 	const { records } = context;
 	const version = versionOf(context, asked, (twin) =>
@@ -228,16 +258,28 @@ async function confirmedOn(
 	const before = experimentOfVersion(records, name);
 	const beside = besideIt(version, asked);
 	const isDone =
+		cases === undefined &&
 		before?.state === "ended" &&
 		confirmingOf(records, before, name) !== undefined &&
 		!records.experiments.running();
 	const held = isDone && finishedOf(records, before, name);
 	if (held) return withBeside(beside, finishedAnswer(context, before, held));
-	const line = gbenchLine("finish", name, "--confirm");
+	const line = gbenchLine(
+		"finish",
+		name,
+		"--confirm",
+		...(cases === undefined ? [] : ["--cases", String(cases)]),
+	);
 	Work.pickedUpBy(line);
-	const experiment = joined(records, await experimentToTry(context), name);
+	const experiment = confirmingAsked(
+		context,
+		joined(context, await experimentToTry(context), name),
+		name,
+		cases,
+	);
 	for (const each of [...beside, headOf(version), judgingAgentBeside()])
 		context.say?.(each);
+	const worked = wantedOf(experiment.setup, name);
 	// what it is to confirm: where nothing of it was judged, what `try` does comes first
 	if (
 		!comparisonOf(
@@ -249,7 +291,8 @@ async function confirmedOn(
 	) {
 		await versionReplayed(context, ways, version, {
 			experiment,
-			cases: casesAskedOf(experiment.setup, name),
+			cases: [...worked.keys()],
+			replaysOf: (_, each) => worked.get(each) ?? 0,
 			againLine: line,
 		});
 		await versionJudged(context, ways, experiment, name, line);
@@ -261,6 +304,82 @@ async function confirmedOn(
 	return withBeside(beside, finishedAnswer(context, experiment, result));
 }
 
+/**
+ * What confirms a version of an experiment whose cases grow as asked: recorded cases no version of it has run on, those of
+ * conversations none was run on first; so many as the line says, more once typed again with more.
+ */
+function confirmingAsked(
+	context: VerbContext<Records>,
+	experiment: ExperimentRecord,
+	name: string,
+	cases: CasesTyped | undefined,
+): ExperimentRecord {
+	const { records } = context;
+	const { n, setup } = experiment;
+	if (!isGrowing(setup)) return experiment;
+	const its = [...confirmingOn(setup, name).keys()];
+	if (cases === undefined && its.length) return experiment;
+	const own = new Set(its);
+	const ranOn = new Set([
+		...setup.cases.tuning,
+		...records.experiments.held(n).map(({ caseName }) => caseName),
+	]);
+	const there = casesThere(context, experiment);
+	const isUsed = ({ name: each }: { name: string }) =>
+		ranOn.has(each) && !own.has(each);
+	const usedConversations = new Set(
+		there.listed.filter(isUsed).map(({ conversation }) => conversation),
+	);
+	const conversationOf = new Map(
+		there.listed.map((each) => [each.name, each.conversation]),
+	);
+	const isSeen = (each: string) =>
+		usedConversations.has(conversationOf.get(each) ?? "");
+	const free = there.order.filter(
+		(each) => !isUsed({ name: each }) && !own.has(each),
+	);
+	const order = [
+		...its,
+		...free.filter((each) => !isSeen(each)),
+		...free.filter(isSeen),
+	];
+	const unused: CasesThere = {
+		...there,
+		order,
+		listed: there.listed.filter((each) => !isUsed(each)),
+	};
+	const again = gbenchLine("finish", name, "--confirm", "--cases", "<n>");
+	if (!free.length && !own.size)
+		throw new Stopped(
+			`every recorded case of ${there.of} was run on by a version of exp:${n}: none is left to confirm ${name} on; record new conversations, then the same line takes them`,
+			[RECORD_ON_LINE, again],
+		);
+	if (cases === undefined)
+		throw new Stopped(
+			`on how many cases? ${plural(order.length, "recorded case")} of ${there.of} no version of exp:${n} has run on: --cases <n> takes n in all, --cases all every one`,
+			[again],
+		);
+	const names = casesPicked(unused, cases);
+	casesPinned(context, experiment, names);
+	const asked = setup.asked?.[name] ?? { waves: [] };
+	records.experiments.setup(n, {
+		...setup,
+		cases: { ...setup.cases, order: there.order },
+		asked: {
+			...setup.asked,
+			[name]: {
+				...asked,
+				confirm: withWave(
+					asked.confirm ?? [],
+					{ cases: names, replays: setup.replays },
+					context.clock(),
+				),
+			},
+		},
+	});
+	return records.experiments.get(n) as ExperimentRecord;
+}
+
 /** The version and the original replayed on what confirms it, and judged there; or why that could tell nothing, unsent. */
 async function confirmed(
 	context: VerbContext<Records>,
@@ -270,18 +389,27 @@ async function confirmed(
 	line: string,
 ): Promise<Unsettled | undefined> {
 	const { records } = context;
+	const { setup } = experiment;
+	const set = confirmingSet(experiment);
+	const asked = judgedNow(records, experiment);
+	const of = { a: originalIn(records, experiment), b: name, set };
 	const drawn = confirmingOf(records, experiment, name);
-	if (drawn) {
+	const cases = Compare.casesOf(asked, of);
+	const isOnAll =
+		!isGrowing(setup) ||
+		cases.every((each) =>
+			drawn?.setup.pairs.some((pair) => pair.case === each),
+		);
+	if (drawn && isOnAll) {
 		// asked again, it is the same look
 		await judged(context, [drawn], line, ways.wait);
 		return undefined;
 	}
-	const set = confirmingSet(experiment);
-	const asked = judgedNow(records, experiment);
-	const of = { a: originalIn(records, experiment), b: name, set };
 	const bar = Compare.evidenceFor({ records }, asked, of);
-	if (bar.conversations < bar.least)
+	// those chosen at the start can grow no more: nothing is spent on what could tell nothing
+	if (!isGrowing(setup) && bar.conversations < bar.least)
 		return unsettledOf(records, experiment, bar);
+	const wanted = confirmingOn(setup, name);
 	const done = await versionReplayed(
 		context,
 		ways,
@@ -290,7 +418,8 @@ async function confirmed(
 			experiment,
 			againLine: line,
 			set,
-			cases: Compare.casesOf(asked, of),
+			cases,
+			replaysOf: (_, each) => wanted.get(each) ?? 0,
 		},
 	);
 	context.say?.(
@@ -330,7 +459,7 @@ function unsettledOf(
 		why: `${plural(conversations, "conversation")} ${why}, it takes ${least}; nothing was sent`,
 		toSettle: setup.cases.test
 			? "record new conversations, each look at the same ones asks for more"
-			: `record ${more > 0 ? `${more} more to settle one version` : "more conversations"}${more > 0 ? "; " : ": "}from ${Compare.conversationsSplit}, a third is held back to confirm on`,
+			: `record ${more > 0 ? `${more} more to settle one version` : "more conversations"}, then start another experiment: every recorded case is there to try and confirm on`,
 	};
 }
 

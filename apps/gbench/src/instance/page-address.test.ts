@@ -7,7 +7,7 @@ import { showAnyVerb } from "./verb-forms";
 
 test("an address of the page is the thing it names for show, its project before it or not", async () => {
 	const shop = shopWith({ conversations: 8 });
-	await shop.judged(shop.start());
+	await shop.start();
 	const made = shop.worktree("a", "Monday it comes, thank you");
 	await shop.tryIt(made, { until: "replays" });
 	const asked = (typed: string) => shownAs(shop.records, typed);
@@ -46,7 +46,7 @@ test("an address of the page is the thing it names for show, its project before 
 
 test("what is no experiment's, and what another experiment would answer for, is left as it was typed", async () => {
 	const shop = shopWith({ conversations: 8 });
-	await shop.judged(shop.start());
+	await shop.start();
 	for (const typed of [
 		"shop/r1",
 		"gbench://shop/shop/r1",

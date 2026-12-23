@@ -59,8 +59,8 @@ export function recordedCases(
 	folder: string,
 	{ graph, step }: StepName,
 	sources: readonly CaseSource[],
-	/** Kept in the records; else only told. */
-	isKept: boolean,
+	/** Whether a case of this name is kept in the records; else only told. */
+	isKept: (name: string) => boolean,
 ): RecordedCases {
 	const all = records.runs.heads({
 		graphId: graph,
@@ -110,7 +110,7 @@ export function recordedCases(
 						namesTaken.has(each) || records.cases.get(each) !== undefined,
 				);
 			namesTaken.add(name);
-			if (!held && isKept) records.cases.add({ ...draft, name });
+			if (!held && isKept(name)) records.cases.add({ ...draft, name });
 			found.cases.push(held ?? { ...draft, name, added: "" });
 		}
 	}

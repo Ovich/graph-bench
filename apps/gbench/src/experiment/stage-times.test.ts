@@ -36,7 +36,7 @@ const timesOf = (shop: Shop, version: string) =>
 
 test("T149: each stage done carries its start and how long it took, in show and the API", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", SOONER)));
 	const times = timesOf(shop, "v1");
 	expect(times.map(({ name }) => name)).toEqual([
@@ -78,7 +78,7 @@ test("T149: each stage done carries its start and how long it took, in show and 
 
 test("D2-6: replays reused from an earlier experiment: their stage says how many, no time of this one's", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.startBefore();
 	const experiment = shop.records.experiments.list()[0] as ExperimentRecord;
 	const held = heldReplays(shop.records, experiment).filter(
 		(each) => each.version === "original",
@@ -110,7 +110,7 @@ test("D2-6: replays reused from an earlier experiment: their stage says how many
 
 test("T149, T150: the stage under way: its count, time so far, start and time left with how it was told, alike in show, the bare status, the try line and the API; a new process says the same", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.startBefore();
 	const seen: {
 		times?: StageTimes;
 		show: string;
@@ -238,7 +238,7 @@ test("T149: a time the records lack (older ones) is not said, never guessed", as
 		}),
 	).toBe("v1 replays · 1 of 24 · estimating…: told once 2 replays are in");
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", SOONER)));
 	// answers read in before their times were recorded
 	const database = new Database(

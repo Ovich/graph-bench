@@ -1,4 +1,4 @@
-// A whole graph's cases (store-capture §3, §3a, §6): chosen from its pool by `cases: { from, tags, balance, at most }`,
+// A whole graph's cases (store-capture §3, §3a, §6): all of its pool, narrowed by `cases: { from, tags }`,
 // each an invocation kept while recording was on, replayed as its input on a new thread on a private store seeded as it
 // started. Stale entries are kept apart and named; what a replay can't reproduce is told per case, never silently.
 import {
@@ -20,7 +20,7 @@ import {
 } from "../records";
 import type { CaseRefusal } from "./case-extraction";
 import { type CaseSource, caseSourcesOf, sourceText } from "./case-sources";
-import { proposedMix, tagValueOf } from "./proposed-mix";
+import { inFairOrder, type ListedCase, tagValueOf } from "./fair-order";
 import type { RecordedCases } from "./recorded-cases";
 import {
 	isUnder,
@@ -38,23 +38,15 @@ export const secretShapedLine = (paths: readonly string[]): string =>
 const RUNS_READ = 5_000;
 
 export interface PooledCases extends RecordedCases {
-	/** What a replay of the chosen cases does not reproduce, a line each: told, never refused. */
+	/** Every case that can be replayed, in the one order they are taken in; `cases` holds those looked into or pinned. */
+	listed: ListedCase[];
+	/** What a replay of the cases looked into does not reproduce, a line each: told, never refused. */
 	told: string[];
-	/** The pool's entries `from` and `tags` gave, stale ones included. */
-	of: number;
+	/** The pool's entries recorded under another dataVersion, never replayed; and what is said of them. */
 	stale: number;
-	/** What the mix lacks (`0 picked of 2 recorded with stage:full · 8 short`). */
 	lacking: string[];
-	balance?: {
-		key: string;
-		values: { value: string; chosen: number; wanted: number; kept: number }[];
-	};
-	/** The hosts and nodes the chosen cases reached outside the process, `node → host`. */
+	/** The hosts and nodes those cases reached outside the process, `node → host`. */
 	outside: string[];
-	/** Pinning a dry run's list: how many the mix would choose now beside it. */
-	grew?: number;
-	/** PK-1: the conversations the chosen cases come from, of those the replayable entries `from` and `tags` gave. */
-	conversations: { chosen: number; of: number };
 }
 
 export interface PoolAsked {
@@ -65,9 +57,12 @@ export interface PoolAsked {
 	versionName: string;
 	/** Kept in the records, the seed pinned; else only told. */
 	isKept: boolean;
-	/** The cases a dry run chose, by run: those pinned, whatever the pool kept since. */
+	/** These cases alone, by name; else the first `LOOKED_INTO` of the order. */
 	only?: readonly string[];
 }
+
+/** How many cases are looked into when none is named, their seeds and their runs read whole: enough to tell what a replay lacks. */
+const LOOKED_INTO = 24;
 
 type Pooled = PoolEntry & { entry: string; startedAt: string };
 
@@ -104,70 +99,95 @@ export function pooledCases(
 		tagValueOf(entry.tags, "group") ||
 		conversationOf(records, records.entries.get(entry.entry)) ||
 		entry.entry;
-	const mix = proposedMix(tagged, pick, conversationKeyOf);
-	const pinned = asked.only && caseNow(records, graph, tagged, asked.only);
-	const chosen = new Set(pinned?.chosen ?? mix.chosen);
-	const picked = tagged.filter((entry) => chosen.has(entry.case));
+	const fit = tagged.filter((entry) => !entry.stale);
+	const nameOf = namesOf(records, graph, fit);
+	const listed = inFairOrder(
+		fit.map((entry) => ({
+			name: nameOf(entry),
+			run: entry.case,
+			tags: entry.tags,
+			conversation: conversationKeyOf(entry),
+			startedAt: entry.startedAt,
+			sameAs: sameOf(entry),
+		})),
+		pick.balance,
+	);
+	const looked = new Set(
+		asked.only ?? listed.slice(0, LOOKED_INTO).map(({ name }) => name),
+	);
+	const picked = fit.filter((entry) => looked.has(nameOf(entry)));
 	const stale = tagged.filter((entry) => entry.stale);
-	const nameOf = freeNamesOf(records, graph, picked);
 	const found: PooledCases = {
 		cases: picked.map((entry) =>
-			caseOf(records, graph, entry, asked.isKept, nameOf),
+			caseOf(records, graph, entry, asked.isKept, nameOf(entry)),
 		),
+		listed,
 		refused: stale.map((entry) => staleRefusal(entry, asked)),
 		silent: [],
 		runs: [],
 		missing,
-		told: pinned?.told ?? [],
-		of: tagged.length,
+		told: [],
 		stale: stale.length,
 		lacking: [
-			...mix.missing,
-			...staleLacking(stale, pick.balance, mix.missing, asked.dataVersion),
+			...(pick.balance &&
+			fit.length &&
+			!fit.some((entry) => tagValueOf(entry.tags, pick.balance ?? ""))
+				? [
+						`balance ${pick.balance}: no case carries a ${pick.balance} tag, taken across conversations`,
+					]
+				: []),
+			...staleLacking(stale, pick.balance, asked.dataVersion),
 		],
-		...(pick.balance ? { balance: balanceOf(tagged, pick, mix.chosen) } : {}),
 		outside: [],
-		conversations: {
-			chosen: new Set(picked.map(conversationKeyOf)).size,
-			of: new Set(tagged.filter((entry) => !entry.stale).map(conversationKeyOf))
-				.size,
-		},
-		...(asked.only
-			? { grew: mix.chosen.filter((name) => !chosen.has(name)).length }
-			: {}),
 	};
 	toldOf(records, found, picked, runOf);
 	return found;
 }
 
+/** What an identical input on an identical seed shares: the pool counts them once, as the newest. */
+const sameOf = ({
+	inputHash,
+	snapshotHash,
+}: Pick<PoolEntry, "inputHash" | "snapshotHash">) =>
+	`${inputHash}\n${snapshotHash}`;
+
 /**
- * A dry run's list as the pool counts it now: a case it named that is another's history since (T89: the same case on
- * another thread) taken as that one, told; never lost.
+ * An experiment's order as the pool counts its cases now: each keeps its place, one whose input was recorded again since
+ * (T89: the same case on another thread) stands for that one too, and those recorded since come after, in the fair order.
  */
-function caseNow(
+export function orderNow(
 	records: Records,
 	graph: string,
-	pool: readonly Pooled[],
-	names: readonly string[],
-): { chosen: string[]; told: string[] } {
-	const told: string[] = [];
-	const chosen = names.map((name) => {
-		if (pool.some((entry) => entry.case === name)) return name;
-		const run = records.runs.get({ graphId: graph, name });
+	order: readonly string[],
+	listed: readonly ListedCase[],
+	/** Asked already, so kept by its own name. */
+	isAsked: (name: string) => boolean,
+): string[] {
+	const byName = new Map(listed.map((each) => [each.name, each]));
+	const bySame = new Map(
+		listed.flatMap((each) => (each.sameAs ? [[each.sameAs, each]] : [])),
+	);
+	const standing = new Set<string>();
+	const kept = order.flatMap((name) => {
+		if (byName.has(name)) {
+			standing.add(name);
+			return [name];
+		}
+		const run = records.runs.get({
+			graphId: graph,
+			name: records.cases.get(name)?.sourceRun ?? name,
+		});
 		const entry = run && records.entries.ofRun(run.runId);
-		if (!entry) return name;
-		const { inputHash, snapshotHash } = records.entries.hashesOf(entry);
-		const same = pool.find(
-			(each) =>
-				each.inputHash === inputHash && each.snapshotHash === snapshotHash,
-		);
-		if (!same) return name;
-		told.push(
-			`${name} is now the same case as ${same.case} (another thread): ${same.case} taken`,
-		);
-		return same.case;
+		const now = entry && bySame.get(sameOf(records.entries.hashesOf(entry)));
+		if (now) standing.add(now.name);
+		return isAsked(name) ? [name] : now ? [now.name] : [];
 	});
-	return { chosen, told };
+	return [
+		...new Set([
+			...kept,
+			...listed.flatMap(({ name }) => (standing.has(name) ? [] : [name])),
+		]),
+	];
 }
 
 /** Whether an entry is one an address of `from` names. */
@@ -203,13 +223,12 @@ const staleRefusal = (
 });
 
 /**
- * `stale: 6 of 8 with stage:full; the mix lacks stage:full`, for each value stale entries took from the mix; every one
+ * `stale: 6 with stage:full`, for each value of the balance key; every one
  * kept before a dataVersion was declared, said so and why first (T85).
  */
 function staleLacking(
 	stale: readonly PoolEntry[],
 	balance: string | undefined,
-	lacking: readonly string[],
 	dataVersion: string | undefined,
 ): string[] {
 	if (!stale.length) return [];
@@ -228,39 +247,10 @@ function staleLacking(
 	);
 	return [
 		...first,
-		...[...byValue].map(([value, held]) => {
-			const tag = `${balance}:${value}`;
-			return `stale: ${held.length} with ${tag}${lacking.some((each) => each.includes(` with ${tag} · `)) ? `; the mix lacks ${tag}` : ""}`;
-		}),
-	];
-}
-
-function balanceOf(
-	tagged: readonly PoolEntry[],
-	{ balance = "" }: CasesFromPool,
-	chosen: readonly string[],
-): NonNullable<PooledCases["balance"]> {
-	const values = [
-		...new Set(
-			tagged.map((entry) => tagValueOf(entry.tags, balance)).filter(Boolean),
+		...[...byValue].map(
+			([value, held]) => `stale: ${held.length} with ${balance}:${value}`,
 		),
 	];
-	const isChosen = new Set(chosen);
-	const wanted = Math.ceil(chosen.length / Math.max(1, values.length));
-	return {
-		key: balance,
-		values: values.map((value) => {
-			const held = tagged.filter(
-				(entry) => tagValueOf(entry.tags, balance) === value,
-			);
-			return {
-				value,
-				chosen: held.filter((entry) => isChosen.has(entry.case)).length,
-				wanted,
-				kept: held.length,
-			};
-		}),
-	};
 }
 
 /** The store as the invocation started on it, and what that covers: each namespace whole, each searched prefix's subtree,
@@ -309,7 +299,7 @@ function caseOf(
 	graph: string,
 	pooled: Pooled,
 	isKept: boolean,
-	nameOf: (run: string) => string,
+	name: string,
 ): CaseRecord {
 	const held = records.cases.ofTask(graph, pooled.case, pooled.entry);
 	if (held) return held;
@@ -317,7 +307,7 @@ function caseOf(
 	const run = records.runs.get({ graphId: graph, name: pooled.case });
 	const group = tagValueOf(pooled.tags, "group");
 	const draft: Omit<CaseRecord, "added"> = {
-		name: nameOf(pooled.case),
+		name,
 		graph,
 		node: graph,
 		namespace: "",
@@ -351,24 +341,37 @@ const namingsOf = (graph: string, run: string) => (k: number) =>
 	);
 
 /**
- * V5-m9: the names of one draw's new cases, one scheme for them all: `r4`; `<graph>-r4` for every one where a step case
- * has one of their names already; past that, each the first free.
+ * V5-m9: the names of a pool's cases, those pinned already theirs, the others by one scheme for them all: `r4`;
+ * `<graph>-r4` for every one where a step case has one of their names already; past that, each the first free.
  */
-function freeNamesOf(
+function namesOf(
 	records: Records,
 	graph: string,
-	picked: readonly Pooled[],
-): (run: string) => string {
-	const isFree = (name: string) => !records.cases.get(name);
-	const fresh = picked
-		.filter(({ case: run, entry }) => !records.cases.ofTask(graph, run, entry))
+	pool: readonly Pooled[],
+): (entry: Pooled) => string {
+	const there = records.cases.names();
+	const taken = new Set(there.map(({ name }) => name));
+	const isFree = (name: string) => !taken.has(name);
+	const heldAs = new Map(
+		there
+			.filter((each) => each.graph === graph)
+			.map(({ sourceRun, taskId, name }) => [`${sourceRun}\n${taskId}`, name]),
+	);
+	const heldName = ({ case: run, entry }: Pooled) =>
+		heldAs.get(`${run}\n${entry}`);
+	const fresh = pool
+		.filter((each) => !heldName(each))
 		.map(({ case: run }) => namingsOf(graph, run));
 	const scheme = [1, 2].find((k) => fresh.every((named) => isFree(named(k))));
-	return (run) => {
-		const named = namingsOf(graph, run);
-		if (scheme) return named(scheme);
-		for (let k = 1; ; k++) if (isFree(named(k))) return named(k);
-	};
+	const names = new Map(
+		pool.map((each) => {
+			const named = namingsOf(graph, each.case);
+			let k = scheme ?? 1;
+			while (!scheme && !isFree(named(k))) k++;
+			return [each.entry, heldName(each) ?? named(k)] as const;
+		}),
+	);
+	return ({ entry }) => names.get(entry) ?? "";
 }
 
 /** What a replay of the chosen cases won't reproduce (§6, §7), each said once with the cases it holds for. */

@@ -25,6 +25,7 @@ import {
 } from "./experiment-state";
 import { finalStepOf } from "./final-step";
 import { comparisonOf } from "./verdict";
+import { confirmingOn, isGrowing, wantedOf } from "./waves";
 
 /** A model call's raw answer printed up to here among a case's lines; the call alone shows it whole. */
 const SHOWN_MOST = 4_000;
@@ -94,7 +95,10 @@ export function caseOf(
 	const samples = on(version);
 	if (!samples.length) return undefined;
 	const original = originalIn(records, experiment);
-	const reference = experiment.setup.cases.test?.includes(name)
+	const isConfirming =
+		confirmingOn(experiment.setup, version).has(name) &&
+		!wantedOf(experiment.setup, version).has(name);
+	const reference = isConfirming
 		? original
 		: referenceOf(records, experiment, version);
 	const comparison =
@@ -164,9 +168,8 @@ function holding(
 }
 
 /**
- * Where a sample was made: another experiment's, kept; `finish`'s, on the conversations held back or made anew to
- * confirm on; the original's before
- * any version of its case was tried, on a case `start` replays, `start`'s; else `try`'s.
+ * Where a sample was made: another experiment's, kept; `finish`'s, on the cases that confirm a version or made anew to;
+ * `start`'s, the original's before any version of its case, in an experiment whose cases were chosen there; else `try`'s.
  */
 function madeWhere(
 	records: Records,
@@ -185,16 +188,23 @@ function madeWhere(
 			: when;
 		return `from ${madeIn} ${said.replace(/^(?:from|replayed in) /, "")}`;
 	}
-	if (setup.fresh?.includes(id) || setup.cases.test?.includes(caseName))
+	const isTried = (each: string) => wantedOf(setup, each).has(caseName);
+	const isConfirmed = (each: string) =>
+		confirmingOn(setup, each).has(caseName) && !isTried(each);
+	if (
+		setup.fresh?.includes(id) ||
+		setup.cases.test?.includes(caseName) ||
+		(isGrowing(setup) && setup.versions.some(isConfirmed))
+	)
 		return `replayed in finish ${when}`;
 	const firstTried = records.experiments
 		.held(n)
 		.filter((each) => each.caseName === caseName && each.version !== original)
 		.flatMap((each) => records.samples.get(each.sampleId)?.at ?? [])
 		.sort()[0];
-	const isStarts =
-		!setup.asked?.[original] || setup.cases.tuning[0] === caseName;
-	return version === original && isStarts && (!firstTried || at < firstTried)
+	return version === original &&
+		!isGrowing(setup) &&
+		(!firstTried || at < firstTried)
 		? `from start ${when}`
 		: `replayed in try ${when}`;
 }

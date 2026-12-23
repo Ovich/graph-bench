@@ -30,7 +30,7 @@ import type {
 	SampleRecord,
 	VersionRecord,
 } from "../records";
-import { FIX_AT_LOAD, Versions, type VersionsAt } from "../versions";
+import { FIX_AT_LOAD, Versions } from "../versions";
 import { mostKeptGraphOf } from "./draft";
 import {
 	experimentOfVersion,
@@ -58,6 +58,7 @@ import {
 	versionLine,
 } from "./verdict";
 import { experimentOfWords } from "./version-numbers";
+import { confirmingOn, isGrowing, wantedOf } from "./waves";
 import { Work } from "./work";
 import { nextVersionOn } from "./work-folder";
 
@@ -215,7 +216,8 @@ function lookUnheldAnswer(
 	const { records } = context;
 	const record = records.versions.get(version) as VersionRecord;
 	const log = Versions.serverLogOf(records, record);
-	const [firstCase = ""] = experiment.setup.cases.tuning;
+	const { tuning, order = [] } = experiment.setup.cases;
+	const [firstCase = ""] = tuning.length ? tuning : order;
 	const hasLog = existsSync(log);
 	// fixed, it is another commit: tried again from its folder, as the caller reaches it, as try says it (V8-7)
 	const again = gbenchLine(
@@ -278,10 +280,16 @@ function heldBackLines(
 	version: string,
 ): string[] {
 	// on the conversations held back, and those made anew to confirm where none was
-	const test = new Set(setup.cases.test ?? []);
+	const isOwn = isGrowing(setup);
+	const test = new Set(
+		isOwn
+			? setup.versions.flatMap((each) => [...confirmingOn(setup, each).keys()])
+			: setup.cases.test,
+	);
+	const tried = isOwn ? wantedOf(setup, version) : new Map<string, number>();
 	const held = [
-		...samplesOf(records, n, version).filter(({ caseName }) =>
-			test.has(caseName),
+		...samplesOf(records, n, version).filter(
+			({ caseName }) => test.has(caseName) && !tried.has(caseName),
 		),
 		...samplesOf(records, n, version, true),
 	];
@@ -291,7 +299,7 @@ function heldBackLines(
 	const [first] = names;
 	return first
 		? [
-				`  ${test.size ? "held back" : "none held back"}: ${plural(held.length, test.size ? "replay" : "new replay")} of ${plural(threads, "conversation")}, made by finish: ${shortList(names)}; one is read with ${gbenchLine("show", `${version}/${first}`)}`,
+				`  ${isOwn ? "to confirm" : test.size ? "held back" : "none held back"}: ${plural(held.length, test.size ? "replay" : "new replay")} of ${plural(threads, "conversation")}, made by finish: ${shortList(names)}; one is read with ${gbenchLine("show", `${version}/${first}`)}`,
 			]
 		: [];
 }
@@ -304,6 +312,7 @@ function standsAnswer(
 	const { records } = context;
 	const state = stateOf(records, experiment);
 	const { address, phase, question, cases, goodEnough, samples } = state;
+	const { order } = experiment.setup.cases;
 	const setAside = setAsideIn(experiment);
 	const versions = state.versions.filter(
 		(each) => !each.original && !setAside.has(each.name),
@@ -319,7 +328,7 @@ function standsAnswer(
 		"show",
 		[
 			`${address} ${Overview.stateWordOf(records, phase, stage)}: ${question}`,
-			`  works on ${state.workOn}, ${cases.test ? `${plural(cases.tuning.threads, "conversation")}, ${cases.test.threads} held back` : plural(cases.tuning.count, "case")}`,
+			`  works on ${state.workOn}, ${cases.test ? `${plural(cases.tuning.threads, "conversation")}, ${cases.test.threads} held back` : `${plural(cases.tuning.count, "case")}${order ? ` of ${order.length} recorded` : ""}`}`,
 			...(state.rubrics.length > 1
 				? rubricLines(state).map((each) => `  ${each}`)
 				: [
@@ -356,7 +365,6 @@ function versionAnswer(
 	version: string,
 ): VerbAnswer {
 	const { records } = context;
-	const at: VersionsAt = Versions.at(context);
 	// T122: an ended experiment takes no try: its show is the next line, its version read at its last comparison
 	const isEnded = experiment.state === "ended";
 	// m10: an ended experiment's version goes on into one of its cases, never back at the experiment's show

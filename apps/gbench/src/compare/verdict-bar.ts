@@ -7,7 +7,12 @@ import {
 	tuningConfidence,
 } from "@graph-bench/contracts";
 import { Cases } from "../cases";
-import type { ComparisonSetup, DrawnPair, Records } from "../records";
+import type {
+	ComparisonRecord,
+	ComparisonSetup,
+	DrawnPair,
+	Records,
+} from "../records";
 import type { Asked } from "./comparison-for";
 import { drawnPairs } from "./drawn-pairs";
 import { isByJudge } from "./judge-files";
@@ -46,7 +51,7 @@ export function looksBefore(
 /**
  * The comparisons of the same versions that gave these cases a chance already: on fresh samples, each try at confirming
  * the version; else those whose judges read one of these samples, by a criterion of this one, under this rubric; one that
- * a later one holds whole, cases added, was judged no second time.
+ * a later one holds whole, cases or replays added, was judged no second time.
  */
 function judgingsBefore(
 	records: ReadForBar,
@@ -71,30 +76,43 @@ function judgingsBefore(
 			setup.pairs.some((pair) => read.has(pair.b)) &&
 			records.comparisons.judgements(n).some(isByJudge),
 	);
-	const pairs = [
-		...drawn.map(({ setup }) => setup.pairs),
-		drawnPairs(samples.a, samples.b, false),
-	];
+	// the pairs there are now are those one drawn already holds, until the replays still to come are in
+	const now = drawnPairs(samples.a, samples.b, false);
+	const pairs = drawn.map(({ setup }) => setup.pairs);
 	return drawn.filter(
 		(_, at) =>
-			!pairs.slice(at + 1).some((later) => isWithCasesAdded(later, pairs[at])),
+			!isHeldBy(now, pairs[at]) &&
+			!pairs.slice(at + 1).some((later) => isGrownTo(later, pairs[at])),
 	);
 }
 
-/** The same pairs, beside those of other cases: the answers there were stand, so nothing was judged again. */
-function isWithCasesAdded(
-	later: readonly DrawnPair[],
-	before: readonly DrawnPair[] = [],
-): boolean {
-	const cases = new Set(before.map((pair) => pair.case));
-	const held = new Set(before.map(({ a, b }) => `${a}\n${b}`));
-	const onThem = later.filter((pair) => cases.has(pair.case));
-	return (
-		later.length > before.length &&
-		onThem.length === before.length &&
-		onThem.every(({ a, b }) => held.has(`${a}\n${b}`))
+type Sides = Pick<DrawnPair, "a" | "b">;
+
+const isHeldBy = (later: readonly Sides[], before: readonly Sides[] = []) => {
+	const there = new Set(later.map(({ a, b }) => `${a}\n${b}`));
+	return before.every(({ a, b }) => there.has(`${a}\n${b}`));
+};
+
+/** The same pairs, beside others: the answers there were stand, so nothing was judged again. */
+const isGrownTo = (later: readonly Sides[], before: readonly Sides[] = []) =>
+	later.length > before.length && isHeldBy(later, before);
+
+/** The comparisons but those a later one took on, with more cases or replays: that one says all they said. */
+export const notOutgrown = (
+	comparisons: readonly ComparisonRecord[],
+): ComparisonRecord[] =>
+	comparisons.filter(
+		({ n, setup }) =>
+			!comparisons.some(
+				(later) =>
+					later.n > n &&
+					later.setup.a === setup.a &&
+					later.setup.b === setup.b &&
+					later.setup.set === setup.set &&
+					later.setup.rubric === setup.rubric &&
+					isGrownTo(later.setup.pairs, setup.pairs),
+			),
 	);
-}
 
 /** `n`: the comparison drawn, its own number never an earlier look of itself. */
 export function verdictBarOf(
@@ -105,14 +123,21 @@ export function verdictBarOf(
 	const { experiment, set } = asked;
 	const tried = experiment.versions.filter((each) => !each.original).length;
 	const isTest = set === "test";
+	const drawnNow = drawnPairs(asked.samples.a, asked.samples.b, false);
 	const earlier = (
-		isTest ? looksBefore(records, asked) : judgingsBefore(records, asked)
+		isTest
+			? looksBefore(records, asked).filter(
+					({ setup }) =>
+						setup.rubric !== experiment.rubric ||
+						!isGrownTo(drawnNow, setup.pairs),
+				)
+			: judgingsBefore(records, asked)
 	).filter((each) => each.n !== n);
 	const first = isTest
 		? CONFIDENCE
 		: // questions changed are another try at reading better by chance
 			tuningConfidence(
-				experiment.cases.test !== undefined,
+				experiment.isConfirmable ?? experiment.cases.test !== undefined,
 				tried + experiment.rubric - 1,
 			);
 	const confidence = 1 - (1 - first) / 2 ** earlier.length;
