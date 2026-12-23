@@ -33,13 +33,8 @@ function dayAndTimeOf(iso: string): string {
 }
 
 /** The sentence every time left is told by: `about 15 min left: 19 replays to go at 1.3 a minute (the last 5 min)`. */
-const timeLeftSentence = ({
-	words,
-	how,
-}: {
-	words: string;
-	how: string;
-}) => `${words}: ${how}`;
+const timeLeftSentence = ({ words, how }: { words: string; how: string }) =>
+	`${words}: ${how}`;
 
 /** The second line in a box: done `4 min · 23:12–23:16`, under way `21 min so far · since 23:28`; short in a narrow box. */
 export function StageTime({ times, now }: { times: StageTimes; now: number }) {
