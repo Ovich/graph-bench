@@ -461,19 +461,6 @@ function experimentShown(
 	const judgingNow = isUnderway
 		? lineJudgingStage(records, drawn, selfChecks, shown)
 		: undefined;
-	const versions = shown.map((each) =>
-		halt && each.name === haltedName && each.stage
-			? { ...each, stage: { ...each.stage, halt } }
-			: each,
-	);
-	// what is under way changes the best once it is done, never on the way
-	const best = bestOf(
-		versions,
-		comparisons,
-		state.rubric.criteria,
-		atWork ? Work.before(records) : Number.POSITIVE_INFINITY,
-	);
-	const ended = endedAs(records, state);
 	// V2-29: judge files waiting, said on the stage the page shows and the brief prints, one source
 	const judgeFiles =
 		state.phase === "running"
@@ -484,6 +471,20 @@ function experimentShown(
 				waiting: `${judgeFiles} judge file${judgeFiles === 1 ? "" : "s"} waiting: gbench judge`,
 			}
 		: {};
+	// D2-2: the version its line stopped at says the files waiting too: its next line follows from them
+	const versions = shown.map((each) =>
+		halt && each.name === haltedName && each.stage
+			? { ...each, stage: { ...each.stage, halt, ...waiting } }
+			: each,
+	);
+	// what is under way changes the best once it is done, never on the way
+	const best = bestOf(
+		versions,
+		comparisons,
+		state.rubric.criteria,
+		atWork ? Work.before(records) : Number.POSITIVE_INFINITY,
+	);
+	const ended = endedAs(records, state);
 	const draw = records.calibrations.of(state.n).at(-1);
 	const toLabel = (draw?.pairs ?? []).filter((pair) =>
 		draw?.criteria.some((each) => pair.labels[each] === undefined),

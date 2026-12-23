@@ -91,3 +91,21 @@ test("V5-m3: what stopped a line says who acts next in a plain sentence", () => 
 	);
 	expect(textOf("person")).toBe("no key Next: your agent waits for your yes.");
 });
+
+test("D2-2: a line stopped with its judge files waiting says them as its next, in the experiment's words", () => {
+	const said = renderToStaticMarkup(
+		<HaltWords
+			halt={{
+				cause: "12 files to judge and no judging agent asked for them in 60 s",
+				who: "agent",
+			}}
+			waiting="12 judge files waiting: gbench judge"
+		/>,
+	)
+		.replace(/<[^>]*>/g, " ")
+		.replaceAll(/\s+/g, " ")
+		.trim();
+	expect(said).toBe(
+		"12 files to judge and no judging agent asked for them in 60 s Next: 12 judge files waiting: gbench judge",
+	);
+});
