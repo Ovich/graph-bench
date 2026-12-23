@@ -11,6 +11,7 @@ import {
 	type PairJudgement,
 	partlyReadTexts,
 	scoreRangeWordsOf,
+	scoreSpanWordsOf,
 	scoreWordOf,
 	spreadWordsOf,
 	standingWordOf,
