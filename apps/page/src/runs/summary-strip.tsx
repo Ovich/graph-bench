@@ -36,6 +36,8 @@ export function SummaryStrip(props: {
 	channelsChanged?: string[];
 	/** Cache shows the read share in its own figures (prototype `cache-stats`): the strip leaves it out there. */
 	withoutCacheShare?: boolean;
+	/** Why the run has no Store tab (L-c); absent while it has one or its store is unread. */
+	storeAbsence?: string;
 }) {
 	const { run } = props;
 	const stopFlag = stopFlagWordsOf(run);
@@ -164,6 +166,12 @@ export function SummaryStrip(props: {
 					)}
 				</b>
 			</span>
+			{props.storeAbsence && (
+				<span>
+					<i>store</i>
+					<b data-testid="run-store">{props.storeAbsence}</b>
+				</span>
+			)}
 			{run.error && (
 				<span className="err-text">
 					<i>error</i>
