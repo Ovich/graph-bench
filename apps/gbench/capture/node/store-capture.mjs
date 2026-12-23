@@ -461,6 +461,26 @@ async function beforeNotReadOf(store, call, op, [namespace, key]) {
 	);
 }
 
+/** On replay, a write's before is not read as the app's was not (H-1): the seed holds what the app read, the replay's
+ * own reads and writes since; a key outside all of them is said `beforeNotRead`, so its changes match the app's. */
+function replayBeforeNotRead(seed, root, op, [namespace, key]) {
+	if (op !== "put" && op !== "delete") return false;
+	return (
+		isMiss(seed, "get", [namespace, key]) &&
+		!root.known.has(itemAddress(namespace, key))
+	);
+}
+
+/** On replay, what a call read or wrote is known to the rest of its root call. */
+function replayKnown(root, op, args, result) {
+	const touched =
+		op === "put" || op === "delete"
+			? [{ namespace: args[0], key: args[1] }]
+			: (READS[op]?.(args, result) ?? []);
+	for (const { namespace, key } of touched)
+		root.known.set(itemAddress(namespace, key), true);
+}
+
 /** After a read: what it returned, taken. */
 const READS = {
 	get: ([namespace, key], result) => [{ namespace, key, item: result }],
@@ -599,8 +619,9 @@ function patchBatchedStore(Batched) {
 				try {
 					await previousQueued;
 					try {
-						if (!seed)
-							beforeNotRead = await beforeNotReadOf(this.store, call, op, args);
+						beforeNotRead = seed
+							? replayBeforeNotRead(seed, root, op, args)
+							: await beforeNotReadOf(this.store, call, op, args);
 					} catch (error) {
 						hookErrorSaid(
 							`store ${op}, before`,
@@ -617,7 +638,7 @@ function patchBatchedStore(Batched) {
 					if (!seed) {
 						heldAfter(call, op, args, result);
 						if (READS[op]) partialTaken(call, READS[op](args, result));
-					}
+					} else replayKnown(root, op, args, result);
 					writeLine({
 						type: "store",
 						entry: call.entry,

@@ -157,7 +157,8 @@ test.skipIf(skipped !== undefined)(
 			/^started by graph-bench .*, nested in intake_js\/r1$/m,
 		);
 
-		// the first run changed the store; the second leaves it as it found it, so the third is its duplicate
+		// H-1: the runs change only profile_writes, which no run reads; the hook never reads a write's before, so the three
+		// runs start on one seed: one case each graph, the others its duplicates
 		await capSet(session, 1);
 		for (const _ of [2, 3])
 			expect(
@@ -170,17 +171,17 @@ test.skipIf(skipped !== undefined)(
 		await until("the entries tagged", 15_000, async () => {
 			pool = (await session.gbench("record")).out;
 			return (
-				/intake_js: .*tags user u1 2/.test(pool) &&
-				/profile_reading_js: .*tags user u1 2/.test(pool)
+				/intake_js: .*tags user u1 1/.test(pool) &&
+				/profile_reading_js: .*tags user u1 1/.test(pool)
 			);
 		});
-		expect(pool).toContain("intake_js: 2 kept (2 server)");
+		expect(pool).toContain("intake_js: 1 kept (1 server)");
 		expect(pool).toContain(
-			"profile_reading_js: 2 kept (2 server) · inside intake_js",
+			"profile_reading_js: 1 kept (1 server) · inside intake_js",
 		);
 		await Bun.sleep(3_000);
-		// 4 entries, the program given the same input and seed for a run's intake and its nested profile read: run once for both
-		expect(readFileSync(tagged, "utf8").length).toBe(2);
+		// 6 entries, the program given the same input and seed for every intake and its nested profile read: run once
+		expect(readFileSync(tagged, "utf8").length).toBe(1);
 	},
 	FLOW_TEST_LIMIT_MS,
 );

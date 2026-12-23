@@ -93,17 +93,25 @@ test.skipIf(skipped !== undefined)(
 			await Versions.pinOriginal(at, "HEAD");
 			const sender = replaySender(records, at, { safe: [] });
 			const target = await sender.check(found, "original");
-			// four replays at once: the case's own seed, two holding w-0 with another text, one without it
-			const seedOf = (k: number) => ({
-				...seed,
-				items: seed.items.flatMap((item) =>
-					item.key !== "w-0" || k === 1
-						? [item]
-						: k === 4
-							? []
-							: [{ ...item, value: { text: `seed ${k}` } }],
-				),
-			});
+			// four replays at once: the case's own seed, which never read w-0 (H-1: nor did the app), two holding w-0 with
+			// another text, one holding its namespace whole without it
+			const writes = ["profile_writes", "u1"];
+			const seedOf = (k: number) =>
+				k === 1
+					? seed
+					: k === 4
+						? { ...seed, namespaces: [...seed.namespaces, writes] }
+						: {
+								...seed,
+								items: [
+									...seed.items,
+									{
+										namespace: writes,
+										key: "w-0",
+										value: { text: `seed ${k}` },
+									},
+								],
+							};
 			const samples = await Promise.all(
 				[1, 2, 3, 4].map((k) =>
 					sender.replay(
@@ -133,11 +141,8 @@ test.skipIf(skipped !== undefined)(
 					.sort((one, other) => one.seq - other.seq),
 			);
 			expect(samples[0]?.store?.changes).toEqual(appStore.changes);
-			expect(changes(1)).toContainEqual([
-				"w-0",
-				"remove",
-				{ field: "duty", text: "Stocked shelves" },
-			]);
+			// the app removed w-0 without reading it: its before not read, never guessed (H-1)
+			expect(changes(1)).toContainEqual(["w-0", "remove", undefined]);
 			// test 8: each its own seed, none another's writes
 			expect(changes(2)).toContainEqual(["w-0", "remove", { text: "seed 2" }]);
 			expect(changes(3)).toContainEqual(["w-0", "remove", { text: "seed 3" }]);
