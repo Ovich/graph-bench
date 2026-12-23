@@ -26,6 +26,7 @@ import { useThemeToggle } from "../theme";
 import { ActivityPanel } from "./activity-panel";
 import { SILENCE_SAID_AFTER_MS } from "./bench-connection";
 import { ExperimentsPane, isCallLabsAddress } from "./experiments-pane";
+import { FrameBar } from "./frame-bar";
 import { GatheredBanner } from "./gathered-banner";
 import { notServedGraphsOf } from "./graph-mark-words";
 import { GraphScreen } from "./graph-screen";
@@ -55,7 +56,7 @@ import "./app-shell.css";
 import { Loading } from "../lib/loading";
 import { useRailFolded } from "./use-rail-folded";
 
-/** The page's frame: the rail (project, recording, the Experiments entry, graphs), one header line (graph, run, tools, the run's facts), the tool, the foot (Activity, the address). */
+/** The page's frame: the rail (project, recording, the Experiments entry, graphs), the budget's bar over the panes, one header line (graph, run, tools, the run's facts), the tool, the foot (Activity, the address). */
 export function AppShell() {
 	const liveSeq = useLiveSeq();
 	const { lastState, disconnected, silentMs, answeredAt, pollNow } =
@@ -263,6 +264,10 @@ export function AppShell() {
 				onGraphs={opened.openGraphs}
 				agentAt={agentAt}
 				beat={beat}
+			/>
+			<FrameBar
+				benchAnswered={lastState !== null}
+				spending={lastState?.spending}
 			/>
 			{graphPlace && (
 				<RunHeader

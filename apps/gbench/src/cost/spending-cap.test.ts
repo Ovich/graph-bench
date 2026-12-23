@@ -53,7 +53,9 @@ test("no cap: a paid send refused with the line that sets one; a $0 send goes; b
 	expect(capGate(records, null, "an unpriced send")?.refused).toContain(
 		"no price known",
 	);
-	expect((await budget([])).text).toStartWith("no spending cap set");
+	expect((await budget([])).text).toStartWith(
+		"no cap set: nothing paid is sent",
+	);
 });
 
 test("C3 #15: budget with no cap says plainly what goes free, never 'its asks, go'", async () => {
@@ -71,7 +73,7 @@ test("a cap is dollars in the person's words; $0 refuses every priced send, a $0
 	expect((await budget(["lots"], "yes")).exit).toBe(EXIT.refused);
 	const zero = await budget(["$0"], "nothing paid yet");
 	expect(zero.exit).toBe(EXIT.done);
-	expect(zero.text).toContain("cap $0.00 · spent $0.00 · left $0.00");
+	expect(zero.text).toContain("$0.00 of $0.00 · near the cap · left $0.00");
 	expect(capGate(records, 0.01, "a round")?.refused).toContain(
 		"over the project's cap",
 	);

@@ -1,0 +1,42 @@
+/* BudgetLine: the project's budget, one quiet line in the frame's top-right corner (sequential-testing#D16); near the cap
+   (80 % and more) the --wait tone, over it the --err tone, each with its words */
+.budget-line {
+	display: inline-flex;
+	align-items: center;
+	min-height: 24px;
+	padding: 0 6px;
+	border: 0;
+	border-radius: var(--r);
+	background: none;
+	color: var(--mute);
+	font: var(--t2) var(--sans);
+	white-space: nowrap;
+	cursor: help;
+}
+.budget-line:hover {
+	background: var(--hov);
+}
+.budget-line.near {
+	color: var(--wait);
+}
+.budget-line.over {
+	color: var(--err);
+	font-weight: 500;
+}
+.budget-short {
+	display: none;
+}
+@media (max-width: 600px) {
+	.budget-long {
+		display: none;
+	}
+	.budget-short {
+		display: inline;
+	}
+}
+/* in the tip: where the spend went, the person's words for the cap */
+.budget-aside {
+	display: block;
+	color: var(--mute);
+	font-size: var(--t1);
+}
