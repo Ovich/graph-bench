@@ -18,7 +18,7 @@ import {
 	waveNameOf,
 	waveTallyWordsOf,
 } from "@graph-bench/contracts";
-import { Cases, tagValueOf } from "../cases";
+import { Cases, experimentLabellingOf, tagValueOf } from "../cases";
 import { Compare } from "../compare";
 import { plural } from "../lib/plural";
 import type {
@@ -60,8 +60,8 @@ export interface WaveMeasured {
 export interface RoundFacts {
 	version: string;
 	record: RoundRecord;
-	/** The worked conversations, each with its cases and tag. */
-	conversations: readonly WaveConversation[];
+	/** The worked conversations, each with its cases, tag and label. */
+	conversations: readonly (WaveConversation & { label?: string })[];
 	/** Waves 1…n, by conversation key (`setup.waves`). */
 	plan: readonly (readonly string[])[];
 	replaysPerCase: number;
@@ -285,9 +285,10 @@ export function roundViewOf(facts: RoundFacts): RoundView {
 		} = measured?.judgments ?? {};
 		return {
 			wave,
-			conversations: conversations.map(({ key, tag }) => ({
+			conversations: conversations.map(({ key, tag, label }) => ({
 				key,
 				...(tag ? { tag } : {}),
+				...(label ? { label } : {}),
 			})),
 			cases,
 			replays: { done: replays, of: replaysCount },
@@ -505,6 +506,22 @@ function conversationsIn(
 	);
 }
 
+/** Those conversations, each with its label (`Cases`' labelling: its first case's description, else its tag and turns). */
+function labelledConversationsIn(
+	records: Records,
+	experiment: ExperimentRecord,
+): (WaveConversation & { label?: string })[] {
+	const labelOf = new Map(
+		experimentLabellingOf(records, experiment).conversationHeads.map(
+			({ key, label }) => [key, label],
+		),
+	);
+	return conversationsIn(records, experiment).map((each) => {
+		const label = labelOf.get(each.key);
+		return label ? { ...each, label } : each;
+	});
+}
+
 const isoOf = (ms: number | undefined) =>
 	ms === undefined ? undefined : new Date(ms).toISOString();
 
@@ -644,7 +661,7 @@ export function roundViewIn(
 	const facts: Omit<RoundFacts, "measured"> = {
 		version,
 		record,
-		conversations: conversationsIn(records, experiment),
+		conversations: labelledConversationsIn(records, experiment),
 		plan,
 		replaysPerCase: setup.replays,
 		judgmentsPerPair: setup.rubric.criteria.reduce(

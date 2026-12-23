@@ -2303,6 +2303,8 @@ test("SQ6 P4 parity: a stopped round's wave tallies and its not-replayed words, 
 		({ name }) => name === "v1",
 	)?.round;
 	expect(round?.stopped?.afterWave).toBe(1);
+	// each conversation by its label, the case labels' (SQ7)
+	expect(round?.waves[1]?.conversations[0]?.label).toEqual(expect.any(String));
 	const tallies = (round?.waves ?? []).flatMap(({ tally }) =>
 		tally ? [tally.words] : [],
 	);
