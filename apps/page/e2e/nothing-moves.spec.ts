@@ -245,15 +245,18 @@ for (const viewport of SIZES) {
 			// before any replay is in, every case and every pair is there
 			await expect(panel.locator("[data-pair]")).toHaveCount(18);
 			await page.waitForTimeout(400);
-			// how far it is, under the version's name and in its row of the list, where that is in sight
+			// how far it is, under the version's name and in its row of the list, where that is in sight; T150: no time left
+			// before 2 are in, said so
 			await expect(
 				page.locator('[data-component="StageLine"]:visible'),
-			).toHaveText("replaying v1 · 0 of 18 replays");
+			).toHaveText("replaying v1 · 0 of 18 replays, estimating…");
 			// in its row of the list and at the experiment's head, where they are in sight: the same words
 			await expect(
 				page.locator('[data-component="StageTrack"]:visible'),
 			).toHaveText(
-				Array(width > 900 ? 2 : 0).fill("replaying v1 · 0 of 18 replays"),
+				Array(width > 900 ? 2 : 0).fill(
+					"replaying v1 · 0 of 18 replays, estimating…",
+				),
 			);
 			const order = panel.getByLabel("order the cases by");
 			if (width === 1920) {
@@ -296,7 +299,8 @@ for (const viewport of SIZES) {
 			expect(watched.halves).toEqual([]);
 			// each state in its turn, never one twice
 			const states = watched.said.map(
-				(each) => /^replaying|^judging|judged$/.exec(each)?.[0] ?? each,
+				// T149: judged, the finished track's total may follow
+				(each) => /^replaying|^judging|judged\b/.exec(each)?.[0] ?? each,
 			);
 			expect(states.filter((each, at) => each !== states[at - 1])).toEqual([
 				"replaying",
