@@ -38,7 +38,6 @@ import {
 	placeAbove,
 	usePanelShares,
 	useRoom,
-	useVersionFolded,
 } from "./panes";
 import { questionsOf, verdictsOf } from "./questions";
 import { HaltWords } from "./stage";
@@ -255,13 +254,9 @@ export function ExperimentPage(props: {
 	const name = nameIn(experiment, version) ?? detail?.b;
 
 	const open = panesOpen(props.place);
-	// beside a case, the versions are a menu of their names, and the version's panel may fold to a strip
+	// beside a case, the versions are a menu of their names
 	const hasMenu = open.length === 3 && room > 1;
-	const [isFolded, setFolded] = useVersionFolded();
-	const isVersionFolded = hasMenu && isFolded;
-	const panes = panesAt(props.place, room).filter(
-		(each) => !(isVersionFolded && each === "version"),
-	);
+	const panes = panesAt(props.place, room);
 	const { shares, lineAfter } = usePanelShares(panes.length);
 	const lookFirst = usePanelTurn(frame, open.length, {
 		...(name === undefined ? {} : { versions: name }),
@@ -337,7 +332,6 @@ export function ExperimentPage(props: {
 				onPair={onPair}
 				onClose={() => goTo({ experiment: experiment.n })}
 				onAddress={onAddress}
-				{...(hasMenu ? { onFold: () => setFolded(true) } : {})}
 			/>
 		) : problem ? (
 			<>
@@ -465,7 +459,7 @@ export function ExperimentPage(props: {
 				ref={frame}
 				style={
 					{
-						"--xp-tracks": `${hasMenu ? "72px " : ""}${isVersionFolded ? "44px " : ""}${shares
+						"--xp-tracks": `${hasMenu ? "72px " : ""}${shares
 							.map((share) => `minmax(0, ${share}fr)`)
 							.join(" 9px ")}`,
 					} as CSSProperties
@@ -478,20 +472,6 @@ export function ExperimentPage(props: {
 						onPlace={openVersion}
 						onList={() => goTo(version, {}, "versions")}
 					/>
-				)}
-				{isVersionFolded && (
-					<div className="xp-fold-strip" data-component="VersionFold">
-						<button
-							type="button"
-							title={`Open ${name}'s panel`}
-							aria-label={`open ${name}'s panel`}
-							data-testid="version-unfold"
-							onClick={() => setFolded(false)}
-						>
-							▸
-						</button>
-						<code>{name}</code>
-					</div>
 				)}
 				{open.map((pane) => {
 					const at = panes.indexOf(pane);
