@@ -35,7 +35,7 @@ const isProblem = (value: unknown): value is { problem: string } =>
 	typeof value === "object" && value !== null && "problem" in value;
 
 /** The pause before a failed runs read is read again, live seqs or not: never an endless "reading runs…". */
-export const RUNS_RETRY_PAUSE_MS = 2_000;
+const RUNS_RETRY_PAUSE_MS = 2_000;
 
 /** The pause before the one quiet retry of a structure its server did not give (D1-6). */
 const STRUCTURE_RETRY_PAUSE_MS = 500;
