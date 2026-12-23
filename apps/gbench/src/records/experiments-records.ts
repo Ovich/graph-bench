@@ -34,6 +34,27 @@ export interface ExperimentSetup {
 	setAside?: string[];
 	/** Sequential testing: the thread keys of waves 1…n, fixed at `start` (seqtest §2.3); wave 0 is each one's first case. */
 	waves?: { conversations: string[][] };
+	/** Sequential testing: each version's round in waves, by version name (seqtest §2.9). */
+	rounds?: Record<string, RoundRecord>;
+}
+
+/** A version's round in waves as recorded: its quick look, each wave judged, each try, and its stop (seqtest §2.9). */
+interface RoundRecord {
+	/** The cases of wave 0, each worked conversation's first. */
+	wave0: string[];
+	/** Each wave judged: the comparison drawn after it, when, and in which round. */
+	done: { wave: number; comparison: number; at: string; round: number }[];
+	tries: { at: string; endedAt?: string; quick?: true; full?: true }[];
+	/** Final for a plain `try`; only `--full` continues it. */
+	stopped?: {
+		afterWave: number;
+		why: "futility" | "guard";
+		guard?: string;
+		at: string;
+	};
+	/** With `--full`: the wave after which better was out of reach, the round going on. */
+	outOfReachAfter?: number;
+	continuedFull?: true;
 }
 
 export interface ExperimentRecord {
@@ -147,6 +168,22 @@ export function experimentWritesOf(database: Database, now: () => string) {
 					JSON.stringify(setup),
 					n,
 				]);
+			},
+			/** A version's round in waves, recorded anew (seqtest §2.9); the rest of the setup as it is. */
+			round: (n: number, version: string, round: RoundRecord) => {
+				database
+					.transaction(() => {
+						const setup = reads.experiments.get(n)?.setup;
+						if (!setup) return;
+						database.run("UPDATE experiments SET setup = ? WHERE n = ?", [
+							JSON.stringify({
+								...setup,
+								rounds: { ...setup.rounds, [version]: round },
+							}),
+							n,
+						]);
+					})
+					.immediate();
 			},
 			/** What the person wants to see, worded anew. */
 			question: (n: number, words: string) => {

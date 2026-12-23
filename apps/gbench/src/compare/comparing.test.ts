@@ -16,6 +16,7 @@ import type {
 	RubricCriterion,
 	StoreLine,
 } from "@graph-bench/contracts";
+import { roundStandingWordOf } from "@graph-bench/contracts";
 import { selfCommand } from "../lib/self-command";
 import { type ComparisonRecord, Records, type SampleRecord } from "../records";
 import { marksOf } from "./checks";
@@ -1096,4 +1097,123 @@ test("T143b: drawn before T143, a pair shown with its store read is reused only 
 	expect(reaskedWithout(["storeReads"])).toEqual([
 		{ question: "tone", asked: 12, of: 12 },
 	]);
+});
+
+/** sequential-testing §2.6–2.7: a round's waves on c1…c6, two replays a case; wave 0 the first replay of every case. */
+function inWaves() {
+	const bench = benchWith([pairwise]);
+	bench.experiment.replays = 2;
+	withEveryCase(bench);
+	const replayed = (names: string[]) => {
+		for (const name of names) {
+			bench.add(
+				sampleOf(`exp:1/${name}/original/2`, { draft: `plain ${name} 2` }),
+			);
+			bench.add(sampleOf(`exp:1/${name}/v2/2`, { draft: `warm ${name} 2` }));
+		}
+	};
+	const drawWave = (
+		k: number,
+		counted: string[],
+		more: Partial<JudgedExperiment> = {},
+	) =>
+		Compare.drawn(
+			{ records: bench.records },
+			{ ...bench.experiment, ...more },
+			{
+				a: "original",
+				b: "v2",
+				wave: { k, of: 3, complete: k === 3, counted },
+			},
+		);
+	return { bench, replayed, drawWave };
+}
+
+test("SQ4: wave 1 keeps wave 0's answers; the bar stays the same for wave 1, wave 3 and a later round that only continues", () => {
+	const { bench, replayed, drawWave } = inWaves();
+	const quick = drawWave(0, CASES);
+	expect(quick.setup.wave).toEqual({
+		k: 0,
+		of: 3,
+		complete: false,
+		counted: CASES,
+	});
+	answerEvery(quick, picksV2);
+	bench.verdicts(quick);
+	replayed(["c1", "c2"]);
+	const first = drawWave(1, ["c1", "c2"]);
+	expect(first.n).toBe(quick.n + 1);
+	// only the new pairs go to judges, both orders: wave 0's answers carried
+	expect(
+		Compare.waitingFiles(bench.records, first).reduce(
+			(sum, { left }) => sum + left,
+			0,
+		),
+	).toBe(4);
+	answerEvery(first, picksV2);
+	bench.verdicts(first);
+	// the round stops after wave 1; a later one continues it: waves 2 and 3
+	replayed(["c3", "c4"]);
+	const second = drawWave(2, ["c1", "c2", "c3", "c4"]);
+	answerEvery(second, picksV2);
+	bench.verdicts(second);
+	replayed(["c5", "c6"]);
+	const last = drawWave(3, CASES);
+	for (const each of [quick, first, second, last]) {
+		expect(each.setup.confidence).toBe(quick.setup.confidence);
+		expect(each.setup.judging).toBeUndefined();
+	}
+	answerEvery(last, picksV2);
+	expect(bench.verdicts(last)[0]?.standing).toBe("better");
+});
+
+test("SQ4: a stopped round judged again with new answers counts one judging, its waves together; a stopped version stays tried", () => {
+	const { bench, replayed, drawWave } = inWaves();
+	const quick = drawWave(0, CASES);
+	answerEvery(quick, picksV2);
+	bench.verdicts(quick);
+	replayed(["c1", "c2"]);
+	const first = drawWave(1, ["c1", "c2"]);
+	answerEvery(first, picksV2);
+	bench.verdicts(first);
+	// the same question reworded under the same rubric: no answer carries
+	const again = drawWave(1, ["c1", "c2"], {
+		criteria: [{ ...pairwise, asks: "Which reads kinder?" }],
+	});
+	expect(again.n).toBe(first.n + 1);
+	expect(again.setup.judging).toBe(2);
+	expect(again.setup.confidence).toBeGreaterThan(first.setup.confidence);
+	expect(again.setup.tried).toBe(first.setup.tried);
+});
+
+test("SQ4: a partial comparison reads its counted conversations alone, never better or worse: not a verdict, can't tell once stopped", () => {
+	const { bench, replayed, drawWave } = inWaves();
+	const quick = drawWave(0, CASES);
+	answerEvery(quick, picksV2);
+	const [all] = bench.verdicts(quick);
+	expect(all).toMatchObject({
+		partial: true,
+		n: 6,
+		standing: "no clear difference",
+	});
+	expect(all?.winRate?.low).toBeGreaterThan(0.5);
+	expect(all && roundStandingWordOf(all)).toBe("not a verdict");
+	expect(all && roundStandingWordOf(all, { why: "futility" })).toBe(
+		"can't tell",
+	);
+	replayed(["c1", "c2"]);
+	const first = drawWave(1, ["c1", "c2"]);
+	// nothing of wave 1 answered yet: no conversation of it counted
+	expect(Compare.stateOf(bench.records, first.n)?.wave?.counted).toEqual([]);
+	answerEvery(first, picksV2);
+	const [two] = bench.verdicts(first);
+	expect(Compare.stateOf(bench.records, first.n)?.wave).toEqual({
+		k: 1,
+		of: 3,
+		complete: false,
+		counted: ["c1", "c2"],
+	});
+	expect(two).toMatchObject({ partial: true, n: 2, standing: "too few cases" });
+	expect(two?.winRate).toBeUndefined();
+	expect(two && roundStandingWordOf(two)).toBe("can't tell");
 });

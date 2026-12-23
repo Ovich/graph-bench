@@ -2,7 +2,7 @@
 // read back, one row per judged item and criterion. What they mean is `compare/`'s; this is only their rows. A judgement is
 // never replaced: the first answer for an item stands.
 import type { Database } from "bun:sqlite";
-import type { RubricCriterion } from "@graph-bench/contracts";
+import type { ComparisonWave, RubricCriterion } from "@graph-bench/contracts";
 
 export type JudgedSide = "a" | "b";
 
@@ -121,6 +121,11 @@ export interface ComparisonSetup {
 	readTexts: { sample: string; readings: string[]; text: string }[];
 	/** Each pair's `### store read` as shown before its outputs (T55), kept for a smaller hand-out to show it too (T97 #6). */
 	storeReads?: { pair: string; text: string }[];
+	/**
+	 * Drawn after wave `k` of `of` of a round (sequential-testing §2.6): `counted`, the conversations whose every pair it
+	 * holds; of them, those whose pairs are all judged are all its verdicts read while it is not `complete`.
+	 */
+	wave?: ComparisonWave;
 }
 
 export interface ComparisonRecord {

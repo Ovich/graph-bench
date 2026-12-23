@@ -21,7 +21,7 @@ import { answersIn, answersNameOf } from "./judge-files";
 import { pairAnswersOf } from "./pair-answers";
 import { handOutSmaller } from "./partly-read";
 import { byChanceOf } from "./verdict-bar";
-import { heldToSpread, verdictsOf } from "./verdicts";
+import { heldToSpread, judgedConversationsOf, verdictsOf } from "./verdicts";
 
 /**
  * The answers its judges wrote since the last read, recorded, those read partly handed out again smaller (T49); how many
@@ -246,6 +246,14 @@ export function comparisonState(
 			: {}),
 		leftOut: setup.leftOut,
 		checksFailed: setup.checksFailed,
+		...(setup.wave
+			? {
+					wave: {
+						...setup.wave,
+						counted: judgedConversationsOf(setup, judgements),
+					},
+				}
+			: {}),
 	};
 }
 
