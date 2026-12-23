@@ -2232,3 +2232,43 @@ test("L-6, L-13 parity: a nested run and the run it is nested in lead to each ot
 		),
 	).toEqual([["r1", { graph: "intake", run: "r1" }]]);
 }, 30_000);
+
+test("L-7 parity: a graph the app captured runs of, its attached server down, is served by the app in show as in the page's menu, never its server's can't-reach", async () => {
+	const { records, folder } = nestedProject();
+	for (const list of [records.servers, records.graphs] as const)
+		(list.upsert as (row: object) => void)({
+			url: "http://localhost:2024",
+			graphId: "profile_reading",
+			language: "python",
+			state: "cant-reach",
+		});
+	const context: InstanceContext = {
+		folder,
+		clock: () => new Date(),
+		authHeader: undefined,
+		records,
+		defaultServers: [],
+		runningServers: () => Promise.resolve([]),
+	};
+	const shown = await verbRoutes.show(context, {
+		verb: "show",
+		args: ["profile_reading"],
+		flags: {},
+		folder,
+	});
+	expect(shown.text.split("\n")[0]).toBe(
+		"profile_reading  python  served by the app (no graph server)",
+	);
+	expect(shown.text).not.toContain("can't reach");
+	expect(shown.text).not.toContain("localhost:2024");
+	// the page's menu puts it under the app by the same count, never in its down server's state
+	const graph = stateOf({
+		records,
+		discovery: Discovery.open(records, context),
+		instance: { port: 0, startedAt: "", version: "" },
+	})
+		.servers.flatMap((each) => each.graphs)
+		.find((each) => each.graph_id === "profile_reading");
+	expect(graph?.appRunCount).toBeGreaterThan(0);
+	expect(graph?.state).not.toBe("cant-reach");
+}, 30_000);

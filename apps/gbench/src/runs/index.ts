@@ -22,6 +22,7 @@ export { findVerb } from "./find-verb";
 export { nestedInOf } from "./run-nesting";
 export { showVerb } from "./run-show";
 export { resumeVerb, runVerb, waitVerb } from "./run-verbs";
+export { isServedByApp } from "./served-by-app";
 
 /** One watch tick for a server that is up: outside runs (D19). */
 function observe(context: InstanceContext, url: string): Promise<void> {
