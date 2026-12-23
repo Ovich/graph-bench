@@ -22,6 +22,7 @@ import {
 	useToolList,
 } from "../lib/tool-page";
 import { useReadJson } from "../lib/use-read-json";
+import { APP_RUN_NOTE, isAppStartedRun } from "../runs/app-run";
 import { ChannelPane } from "./channel-pane";
 import {
 	type ChannelRow,
@@ -55,6 +56,12 @@ interface StateToolProps {
 	pickedCall?: string;
 }
 
+/** A run with no checkpoint: an app run says what Graph says of it (L-9). */
+export const noStateWordsOf = (run: Pick<RunDetail, "startedBy">): string =>
+	isAppStartedRun(run)
+		? APP_RUN_NOTE
+		: "No checkpoint was recorded for this run.";
+
 export function StateTool(props: StateToolProps) {
 	const { run } = props;
 	const reading = useReadJson<RunStateView>(
@@ -72,7 +79,7 @@ export function StateTool(props: StateToolProps) {
 	if (!reading.value.hasState)
 		return (
 			<div className="empty" data-testid="state-none">
-				No checkpoint was recorded for this run.
+				{noStateWordsOf(run)}
 			</div>
 		);
 	return <StateOfRun {...props} view={reading.value} />;

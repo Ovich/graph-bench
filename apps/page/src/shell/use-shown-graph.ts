@@ -33,6 +33,23 @@ export const isStructureAsked = (
 	!isAppServer(server) &&
 	(shownGraph?.state ?? "up") === "up";
 
+/** Why the graph is not drawn, or undefined while it is drawn or drawing: never "drawing…" with no structure asked (L-9). */
+export function notDrawnOf(graph: {
+	isStateRead: boolean;
+	server: AgentServerState | undefined;
+	shownGraph: Pick<GraphState, "state"> | undefined;
+	structureProblem?: string;
+}): string | undefined {
+	if (!graph.isStateRead) return undefined;
+	if (!graph.server) return "The graph is drawn once its server is attached.";
+	if (!isStructureAsked(graph.server, graph.shownGraph))
+		return "The graph is drawn once its server answers.";
+	return (
+		graph.structureProblem &&
+		`The graph's structure can't be read now: ${graph.structureProblem}.`
+	);
+}
+
 /** The place's run is still being read: a named run not yet answered, or the graph's runs not yet listed (experience-fixes#D13). */
 export function isRunReading(read: {
 	isShown: boolean;
@@ -86,11 +103,12 @@ export function useShownGraph(options: {
 	}, [place, shownRun]);
 	const openedCall = place?.call;
 	const calls = useRunCalls(graphId, runName, openedCall, liveSeq);
-	const notDrawn =
-		options.lastState && !server
-			? "The graph is drawn once its server is attached."
-			: view.structureProblem &&
-				`The graph's structure can't be read now: ${view.structureProblem}.`;
+	const notDrawn = notDrawnOf({
+		isStateRead,
+		server,
+		shownGraph,
+		structureProblem: view.structureProblem,
+	});
 	// A graph newly shown opens on the tool `openingToolOf` names, once per graph, as its run is known (an app run's at
 	// once: it needs none); a tool named for it (the hash of the graph the page loaded on, Back's, the human's while the
 	// graph waited for its first run, a call opened) is kept where it shows the run.

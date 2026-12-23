@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { AgentServerState } from "@graph-bench/contracts";
-import { isRunReading, isStructureAsked } from "./use-shown-graph";
+import { isRunReading, isStructureAsked, notDrawnOf } from "./use-shown-graph";
 
 const server = {
 	url: "http://localhost:2024",
@@ -36,4 +36,44 @@ test("V2-27: a run named that the newest list does not hold is read, never 'no r
 			runReadFor: "r2",
 		}),
 	).toBe(false);
+});
+
+test("L-9: a graph whose server is attached and not up says why it is not drawn, never 'drawing…' forever", () => {
+	const down = {
+		url: "http://localhost:8123",
+		graphs: [],
+	} as unknown as AgentServerState;
+	expect(
+		notDrawnOf({
+			isStateRead: true,
+			server: down,
+			shownGraph: { state: "cant-reach" },
+		}),
+	).toBe("The graph is drawn once its server answers.");
+	expect(
+		notDrawnOf({ isStateRead: true, server: undefined, shownGraph: undefined }),
+	).toBe("The graph is drawn once its server is attached.");
+	expect(
+		notDrawnOf({
+			isStateRead: true,
+			server: down,
+			shownGraph: { state: "up" },
+		}),
+	).toBeUndefined();
+	expect(
+		notDrawnOf({
+			isStateRead: true,
+			server: down,
+			shownGraph: { state: "up" },
+			structureProblem: "503",
+		}),
+	).toBe("The graph's structure can't be read now: 503.");
+	// the state not read yet: nothing said
+	expect(
+		notDrawnOf({
+			isStateRead: false,
+			server: undefined,
+			shownGraph: undefined,
+		}),
+	).toBeUndefined();
 });

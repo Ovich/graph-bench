@@ -8,7 +8,7 @@ import { ClientTool, type StateWriteLink } from "../client";
 import { CostTool } from "../cost";
 import { GraphTool } from "../graph";
 import { Loading } from "../lib/loading";
-import { RunFailedBanner } from "../runs";
+import { APP_RUN_NOTE, RunFailedBanner } from "../runs";
 import { StateTool } from "../state";
 import { type RunStore, StoreTool } from "../store";
 import type { PageTool } from "./page-tools";
@@ -281,7 +281,7 @@ function NoRunYet(props: { graphId: string; tool: PageTool }) {
 function AppRunNote() {
 	return (
 		<div className="empty" data-component="app-run-note">
-			No graph drawing or state for an app run.
+			{APP_RUN_NOTE}
 		</div>
 	);
 }
