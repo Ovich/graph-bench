@@ -94,7 +94,7 @@ jobs:
           - os: ubuntu-latest
             bin: gbench
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 40
     defaults:
       run:
         shell: bash
@@ -106,6 +106,15 @@ jobs:
         with:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
+      - name: TEMP 10x the env-file refusal from source, coldest first
+        if: runner.os == 'Windows'
+        timeout-minutes: 20
+        run: |
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            bun test apps/gbench/src/instance/env-file-isolation.test.ts -t "from source without the flag" 2>&1 | tee loop.out
+            [ "${PIPESTATUS[0]}" -eq 0 ] || exit 1
+            grep -qE '^ *1 pass' loop.out || exit 1
+          done
       - name: build the page and the binary
         run: |
           bun run build
