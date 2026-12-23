@@ -59,11 +59,14 @@ export async function serverFailureLines(
 /** Node's sign-off after an uncaught error, never the error itself. */
 const RUNTIME_SIGN_OFF = /^Node\.js v\d/;
 
-/** V7-4: the error a server's log ends on: its last line saying an error, else its last line; none where it holds none. */
+/**
+ * V7-4: the error a server's log ends on: its last line saying an error, else its last line; none where it holds none.
+ * Quoted as a clause of a line of its own, a source line's closing `;` is left out (V8-7).
+ */
 export function lastErrorLineOf(log: string): string | undefined {
 	const said = logLinesOf(log).filter((line) => !RUNTIME_SIGN_OFF.test(line));
 	const line = said.findLast((each) => ERROR_LINE.test(each)) ?? said.at(-1);
-	return line && shortened(line);
+	return line && shortened(line.replace(/;+$/, ""));
 }
 
 /** C3-3: the last `count` lines a server's log holds since it started, each shortened; none where it can't be read. */

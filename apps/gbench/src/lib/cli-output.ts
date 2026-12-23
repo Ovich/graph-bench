@@ -46,8 +46,10 @@ export function nextLinesBeyond(
 	const beyond = answer.next.filter(
 		(line) => line.trim() !== typedCommand.trim(),
 	);
-	// what is refused is fixed and typed again: that line alone is still the next one
-	return beyond.length ? beyond : answer.next;
+	// what is refused is fixed and typed again: that line is still the next one, after a hint saying the fix (V8-7)
+	return beyond.some((line) => lineKindOf(oneLine(line)).kind !== "hint")
+		? beyond
+		: answer.next;
 }
 
 /**

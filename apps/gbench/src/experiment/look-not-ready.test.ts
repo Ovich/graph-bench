@@ -56,7 +56,8 @@ test("a look typed by its commit, its server ending at load: the next line tries
 	} as VerbRequest);
 	expect(again.exit).toBe(EXIT.failed);
 	expect(again.next).toEqual([
-		`fix the code its log names, commit, then gbench try ../broken --only ${firstCase}`,
+		"fix the code its log names and commit, then:",
+		`gbench try ../broken --only ${firstCase}`,
 	]);
 });
 
@@ -84,7 +85,8 @@ test("a look whose server ends at load: its short commit on every line, exit 1 w
 	);
 	expect(looked.text).toEndWith(`${commit}.log`);
 	expect(looked.next).toEqual([
-		`fix the code its log names, commit, then gbench try ../broken --only ${firstCase}`,
+		"fix the code its log names and commit, then:",
+		`gbench try ../broken --only ${firstCase}`,
 	]);
 	const shown = await showAnyVerb(shop.context, {
 		verb: "show",
@@ -98,7 +100,6 @@ test("a look whose server ends at load: its short commit on every line, exit 1 w
 		"no replay kept: its server never answered; its log: ",
 	);
 	expect(shown.text).toContain(`${commit}.log`);
-	expect(shown.next[0]).toStartWith(
-		"fix the code its log names, commit, then gbench try ",
-	);
+	// V8-7: the same fix and line as try's, its folder as the caller reaches it
+	expect(shown.next).toEqual(looked.next);
 });

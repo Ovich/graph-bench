@@ -17,7 +17,7 @@ import {
 	labelledOtherwise,
 	storeViewLines,
 } from "../compare";
-import { gbenchLine } from "../lib/command-lines";
+import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
@@ -29,7 +29,7 @@ import type {
 	SampleRecord,
 	VersionRecord,
 } from "../records";
-import { Versions, type VersionsAt } from "../versions";
+import { FIX_AT_LOAD, Versions, type VersionsAt } from "../versions";
 import { mostKeptGraphOf } from "./draft";
 import {
 	experimentOfVersion,
@@ -215,10 +215,10 @@ function lookUnheldAnswer(
 	const log = Versions.serverLogOf(records, record);
 	const [firstCase = ""] = experiment.setup.cases.tuning;
 	const hasLog = existsSync(log);
-	// fixed, it is another commit: tried again from its folder
+	// fixed, it is another commit: tried again from its folder, as the caller reaches it, as try says it (V8-7)
 	const again = gbenchLine(
 		"try",
-		hasLog ? record.worktree : version,
+		hasLog ? pathFromCaller(context, record.worktree) : version,
 		"--only",
 		firstCase,
 	);
@@ -229,7 +229,7 @@ function lookUnheldAnswer(
 			[version, record.why].filter(Boolean).join(" · "),
 			`  no replay kept${hasLog ? `: its server never answered; its log: ${log}` : ""}`,
 		].join("\n"),
-		[hasLog ? `fix the code its log names, commit, then ${again}` : again],
+		hasLog ? [FIX_AT_LOAD, again] : [again],
 		EXIT.done,
 	);
 }

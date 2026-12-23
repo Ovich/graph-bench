@@ -58,7 +58,11 @@ export type {
 	StoppedServer,
 	VersionsAt,
 } from "./version-lifecycle";
-export { VersionRefused, VersionServerEnded } from "./version-refused";
+export {
+	FIX_AT_LOAD,
+	VersionRefused,
+	VersionServerEnded,
+} from "./version-refused";
 export type { Served, VersionHook } from "./version-server";
 
 export const Versions = {

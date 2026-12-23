@@ -10,6 +10,9 @@ export class VersionRefused extends Error {
 	}
 }
 
+/** V7-4, V8-7: what a server that ended at load asks before the same line runs again: the hint over its `next:` line. */
+export const FIX_AT_LOAD = "fix the code its log names and commit, then:";
+
 /** V7-4: its server ended before it answered, its code failing at load: a failure (exit 1), the line no use until it is fixed. */
 export class VersionServerEnded extends VersionRefused {
 	constructor(why: string) {

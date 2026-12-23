@@ -167,6 +167,12 @@ test("the typed line again is kept while it still runs; once it failed another c
 	]);
 	expect(next(EXIT.failed, "gbench show")).toEqual(["gbench show"]);
 	expect(next(EXIT.refused)).toEqual(["gbench try ../v7"]);
+	// V8-7: a hint saying the fix is no other line to run: the typed one stays the next, after it
+	const fixFirst = {
+		...answer(EXIT.failed),
+		next: ["fix the code its log names and commit, then:", "gbench try ../v7"],
+	};
+	expect(nextLinesBeyond(fixFirst, "gbench try ../v7")).toEqual(fixFirst.next);
 });
 
 test("CLI decision 2: next: runs as printed, the person's yes is an ask:, a value to write a fill:, the rest a hint:", () => {

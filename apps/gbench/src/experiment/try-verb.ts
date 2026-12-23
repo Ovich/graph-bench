@@ -15,7 +15,7 @@ import type {
 	Records,
 	VersionRecord,
 } from "../records";
-import { VersionServerEnded, Versions } from "../versions";
+import { FIX_AT_LOAD, VersionServerEnded, Versions } from "../versions";
 import { originalIn, triedText } from "./experiment-state";
 import { REPLAYS } from "./replays";
 import { replaysText } from "./replays-text";
@@ -236,9 +236,7 @@ async function measured(
 		if (error instanceof VersionServerEnded)
 			throw new Stopped(
 				error.message,
-				[
-					`fix the code its log names, commit, then ${asked.lineOf(pathFromCaller(context, version.worktree))}`,
-				],
+				[FIX_AT_LOAD, asked.lineOf(pathFromCaller(context, version.worktree))],
 				EXIT.failed,
 			);
 		throw error;

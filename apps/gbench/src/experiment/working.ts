@@ -13,7 +13,12 @@ import type {
 	Records,
 } from "../records";
 import { ReplayEnded } from "../replay";
-import { VersionRefused, VersionServerEnded, Versions } from "../versions";
+import {
+	FIX_AT_LOAD,
+	VersionRefused,
+	VersionServerEnded,
+	Versions,
+} from "../versions";
 import { finalStepOf } from "./final-step";
 import { Overview } from "./overview";
 import type { RateLimitWaits } from "./rate-limit-room";
@@ -142,7 +147,7 @@ const doneInTurn = (
 						context,
 						kind,
 						error.message,
-						[`fix the code its log names, commit, then ${line}`],
+						[FIX_AT_LOAD, line],
 						EXIT.failed,
 					);
 				if (error instanceof ReplayEnded || error instanceof VersionRefused)
