@@ -5,6 +5,7 @@ import { type CaptureState, capturesTheStore } from "../capture";
 import { budgetBriefLine, budgetVerb } from "../cost";
 import { attachVerb, briefVerb, detachVerb } from "../discovery";
 import {
+	experimentBriefLines,
 	finishVerbOf,
 	inOwnNumbers,
 	judgeVerbOf,
@@ -39,7 +40,7 @@ const isHookedHere = (answer: VerbAnswer): boolean =>
 
 /** T116d: the rest of the status in one read: the instance, the pool, the running experiment, the budget left. */
 const briefStatusLines = (records: Records): string[] => [
-	...Overview.briefLines(records),
+	...experimentBriefLines(records),
 	...Recording.poolBriefLines(records),
 	budgetBriefLine(records),
 ];

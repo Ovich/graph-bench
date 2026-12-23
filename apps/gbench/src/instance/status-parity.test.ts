@@ -735,6 +735,7 @@ test("round 2: the switch and its line never disagree for a poll: a switch turne
 test("round 2 parity: the stage's words and judge files waiting as the brief says them (V2-28, V2-29); can't tell in the CLI's word (V2-30)", async () => {
 	const { shopWith } = await import("../experiment/shop.fixture");
 	const { Overview } = await import("../experiment/overview");
+	const { experimentBriefLines } = await import("../experiment/brief-lines");
 	const { Compare } = await import("../compare");
 	const shop = shopWith({ conversations: 24 });
 	const line = shop.start();
@@ -744,7 +745,7 @@ test("round 2 parity: the stage's words and judge files waiting as the brief say
 		if (running && Compare.filesToJudge(shop.records, running.n).length) break;
 	}
 	const stage = Overview.of(shop.records).experiments[0]?.stage;
-	const brief = Overview.briefLines(shop.records);
+	const brief = experimentBriefLines(shop.records);
 	parity(
 		brief,
 		"the stage's words and waiting",
@@ -796,7 +797,7 @@ test("SH3-3 parity: the stage the page reads is the brief's, in the experiment's
 	const { shopWith, FILE, answerJudgeFile } = await import(
 		"../experiment/shop.fixture"
 	);
-	const { Overview } = await import("../experiment/overview");
+	const { experimentBriefLines } = await import("../experiment/brief-lines");
 	const { Halts } = await import("../experiment/halts");
 	const { judgeVerbOf } = await import("../experiment/judge-verb");
 	const { Compare } = await import("../compare");
@@ -823,7 +824,7 @@ test("SH3-3 parity: the stage the page reads is the brief's, in the experiment's
 	const shown = page.experiments.find((each) => each.n === 2);
 	expect(shown?.stage.halt).toBeUndefined();
 	parity(
-		Overview.briefLines(shop.records),
+		experimentBriefLines(shop.records),
 		"the running experiment's stage, in its own numbering",
 		shown?.stage.words,
 	);
@@ -1112,6 +1113,7 @@ test("D1-2 parity: a try stopped on judge files no agent took stands on the vers
 	const { shopWith } = await import("../experiment/shop.fixture");
 	const { showExperiment } = await import("../experiment/show-verb");
 	const { Overview } = await import("../experiment/overview");
+	const { experimentBriefLines } = await import("../experiment/brief-lines");
 	const { Halts } = await import("../experiment/halts");
 	const shop = shopWith({ conversations: 24 });
 	await shop.judged(shop.start());
@@ -1131,7 +1133,7 @@ test("D1-2 parity: a try stopped on judge files no agent took stands on the vers
 	// one state word: the page's stage says stopped, show's head the same
 	expect(shown.split("\n")[0]).toMatch(/^exp:1 stopped: /);
 	// the brief says it in the same word, with the cause the page's stage holds
-	const brief = Overview.briefLines(shop.records).join("\n");
+	const brief = experimentBriefLines(shop.records).join("\n");
 	expect(brief).toContain("experiment exp:1 stopped: ");
 	expect(brief).toContain(`${experiment?.stage?.halt?.cause}`);
 	// V5-m12: stopped said once, by the state word
@@ -1614,7 +1616,7 @@ test("C3-2-13 parity: a version that gave the original's outputs: show and the p
 
 test("V5-9 parity: a start that gave up on its judge files, no judging agent: the list row says them waiting as bare gbench and the experiment page do", async () => {
 	const { shopWith } = await import("../experiment/shop.fixture");
-	const { Overview } = await import("../experiment/overview");
+	const { experimentBriefLines } = await import("../experiment/brief-lines");
 	const { experimentsOverviewResponse } = await import("./experiments-route");
 	const shop = shopWith({ conversations: 24 });
 	// no judging agent: start stops after the shop's wait, its files left to judge
@@ -1639,7 +1641,7 @@ test("V5-9 parity: a start that gave up on its judge files, no judging agent: th
 	// the experiment page reads the same experiment's stage
 	expect(listed).toEqual(line.stage);
 	parity(
-		Overview.briefLines(shop.records),
+		experimentBriefLines(shop.records),
 		"the stage and its judge files waiting, after start gave up",
 		`${listed?.words} · ${listed?.waiting}`,
 	);
@@ -1686,6 +1688,7 @@ test("T144, V5-m6, T150 parity: judging's count, rate and time left, from the re
 		"../experiment/shop.fixture"
 	);
 	const { Overview } = await import("../experiment/overview");
+	const { experimentBriefLines } = await import("../experiment/brief-lines");
 	const { judgeVerbOf } = await import("../experiment/judge-verb");
 	const { Compare } = await import("../compare");
 	const { experimentsOverviewResponse } = await import("./experiments-route");
@@ -1733,7 +1736,7 @@ test("T144, V5-m6, T150 parity: judging's count, rate and time left, from the re
 		expect(left?.how).toMatch(/^\d+ judgments? to go at [\d.]+ a minute \(/);
 		// V5-m6: the CLI read half a minute after the page, at the same count, says the same
 		setSystemTime(new Date(Date.now() + 30_000));
-		const brief = Overview.briefLines(shop.records).find((line) =>
+		const brief = experimentBriefLines(shop.records).find((line) =>
 			line.startsWith("experiment exp:"),
 		);
 		const escaped = (text = "") =>
@@ -1838,6 +1841,7 @@ test("F-status: bare gbench exits 5 while an attached server can't be reached, a
 test("CL-1 parity: a version mid-replay is named one way, the experiment's own: bare gbench, the page's experiment and its version's stage track, show exp:N, a held line's said words, the version's show", async () => {
 	const { shopWith, FILE } = await import("../experiment/shop.fixture");
 	const { Overview } = await import("../experiment/overview");
+	const { experimentBriefLines } = await import("../experiment/brief-lines");
 	const { experimentsOverviewResponse } = await import("./experiments-route");
 	const { inOwnNumbers } = await import("../experiment");
 	const shop = shopWith({ conversations: 6 });
@@ -1875,7 +1879,7 @@ test("CL-1 parity: a version mid-replay is named one way, the experiment's own: 
 			words.startsWith("replaying v1 · 0 ")
 		)
 			return;
-		brief = Overview.briefLines(shop.records);
+		brief = experimentBriefLines(shop.records);
 		page = experimentsOverviewResponse(shop.records);
 		experimentShow = showOf(["exp:2"]);
 		void heldLine(
@@ -1922,6 +1926,7 @@ test("W-3b parity: a stage of replays counts those in, never those in flight; on
 	const { setSystemTime } = await import("bun:test");
 	const { shopWith } = await import("../experiment/shop.fixture");
 	const { Overview } = await import("../experiment/overview");
+	const { experimentBriefLines } = await import("../experiment/brief-lines");
 	const { experimentsOverviewResponse } = await import("./experiments-route");
 	const shop = shopWith({ conversations: 6 });
 	await shop.judged(shop.start());
@@ -1970,7 +1975,7 @@ test("W-3b parity: a stage of replays counts those in, never those in flight; on
 		};
 		expect(page.experiments[0]?.stage.words.startsWith(words)).toBe(true);
 		// the brief: the page's words, then the stage's time so far (T149)
-		const brief = Overview.briefLines(shop.records).find((each) =>
+		const brief = experimentBriefLines(shop.records).find((each) =>
 			each.startsWith("experiment exp:"),
 		);
 		expect({

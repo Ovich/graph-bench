@@ -9,6 +9,7 @@ import { calibratedOf } from "./labels";
 import { purgeExperiment } from "./purge-experiment";
 import { casesAsRecorded, replaysOf } from "./replay-pairs";
 
+export { experimentBriefLines } from "./brief-lines";
 export { finishVerbOf } from "./finish-verb";
 export { Halts } from "./halts";
 export { judgeVerbOf } from "./judge-verb";

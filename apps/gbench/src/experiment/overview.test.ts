@@ -4,6 +4,7 @@ import { expect, setSystemTime, test } from "bun:test";
 import { EXIT, type OverviewExperiment } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { budgetBriefLine } from "../cost";
+import { experimentBriefLines } from "./brief-lines";
 import { Halts } from "./halts";
 import { Overview } from "./overview";
 import { type Shop, shopWith } from "./shop.fixture";
@@ -341,7 +342,7 @@ test("T51: a version better only on a question that must not get worse is never 
 
 test("T116d: the brief's status lines: the instance idle, the running experiment's stage and judge files waiting, the budget left", async () => {
 	const shop = await shopStarted();
-	expect(Overview.briefLines(shop.records)).toEqual([
+	expect(experimentBriefLines(shop.records)).toEqual([
 		"instance: idle",
 		"experiment exp:1 running: original replayed",
 	]);
@@ -357,12 +358,12 @@ test("T116d: the brief's status lines: the instance idle, the running experiment
 		tries++
 	) {
 		await Bun.sleep(10);
-		waiting = Overview.briefLines(shop.records);
+		waiting = experimentBriefLines(shop.records);
 	}
 	// read as the judge files are drawn: the fixture's records keep their own clock
 	const drawnAt = seen(shop).stage?.times?.at(-1)?.startedAt as string;
 	setSystemTime(new Date(Date.parse(drawnAt) + 1_000));
-	waiting = Overview.briefLines(shop.records);
+	waiting = experimentBriefLines(shop.records);
 	setSystemTime();
 	expect(waiting[0]).toBe("instance: busy · exp:1, below");
 	// T150: no estimate before 2 are in; T149: the time so far since its judge files were drawn
@@ -386,7 +387,7 @@ test("judging's stall is told from its records alone: a process reading them 30 
 		setSystemTime(
 			new Date(Date.parse(drawnAt as string) + 30 * 60_000 + 1_000),
 		);
-		expect(Overview.briefLines(shop.records)[1]).toContain(
+		expect(experimentBriefLines(shop.records)[1]).toContain(
 			"judging v1 · 0 of 72 judgments · stalled 30 min on the judging agent: gbench judge",
 		);
 		expect(seen(shop).stage?.since).toBe(drawnAt);
@@ -403,7 +404,7 @@ test("V5-m12: bare gbench's experiment line says stopped once: in its state word
 		text: "2 judge files and no judging agent asked",
 		next: ["gbench judge"],
 	});
-	const [, line = ""] = Overview.briefLines(shop.records);
+	const [, line = ""] = experimentBriefLines(shop.records);
 	expect(line).toBe(
 		"experiment exp:1 stopped: original replayed · 2 judge files and no judging agent asked",
 	);

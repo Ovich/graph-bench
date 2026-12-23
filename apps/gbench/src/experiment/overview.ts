@@ -13,12 +13,7 @@ import {
 	standingWordOf,
 } from "@graph-bench/contracts";
 import { Compare } from "../compare";
-import {
-	type ComparisonRecord,
-	type ExperimentRecord,
-	type Records,
-	versionNumbersOf,
-} from "../records";
+import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { stateOf } from "./experiment-state";
 import { Halts } from "./halts";
 import { heldReplays } from "./held-replays";
@@ -26,7 +21,6 @@ import { roundOf } from "./round";
 import { isJudgesStop } from "./scored";
 import { setupsOf } from "./setups";
 import { endedStage, lineJudgingStage, stageOf } from "./stage";
-import { soFarWords } from "./stage-times";
 import { standingAt, standingOf } from "./version-standing";
 import { Work } from "./work";
 
@@ -377,6 +371,41 @@ function experimentShown(
 	};
 }
 
+/** Changes when what the overview says may have: the records, what a line is doing, or a minute more of it (in flight, stalled). */
+const changeMarkOf = (records: Records): string =>
+	`${records.project.recordsFolder}\n${records.changeMark()}\n${Work.isUnderway(records)} ${Work.doing(records)}${Work.isUnderway(records) ? ` ${Math.floor(Date.now() / 60_000)}` : ""}`;
+
+/**
+ * What one experiment shown is told from: the change mark, and while a line is under way what only this process holds of it
+ * (its replays in flight, its next try) and the clock its pace and stall are read on, so a kept one never says a word
+ * worked out afresh would not.
+ */
+const shownMarkOf = (records: Records): string =>
+	Work.isUnderway(records)
+		? `${changeMarkOf(records)}\n${JSON.stringify(Work.inFlight(records))} ${Work.nextTry(records)} ${Date.now()}`
+		: changeMarkOf(records);
+
+/** The experiments shown since `mark`, by number. */
+let keptShown: { mark: string; byNumber: Map<number, OverviewExperiment> } = {
+	mark: "",
+	byNumber: new Map(),
+};
+
+function experimentOf(
+	records: Records,
+	n: number,
+): OverviewExperiment | undefined {
+	const mark = shownMarkOf(records);
+	if (keptShown.mark !== mark) keptShown = { mark, byNumber: new Map() };
+	const kept = keptShown.byNumber.get(n);
+	if (kept) return kept;
+	const record = records.experiments.get(n);
+	if (!record) return undefined;
+	const shown = experimentShown(records, record);
+	keptShown.byNumber.set(n, shown);
+	return shown;
+}
+
 export const Overview = {
 	of: (records: Records): ExperimentsOverview => {
 		const setups = setupsOf(records);
@@ -401,7 +430,7 @@ export const Overview = {
 	): string => (phase === "running" && stage?.halt ? "stopped" : phase),
 	/** Where an experiment stands, in the words the page shows: its stage under way, what stopped it, or how it ended. */
 	stageIn: (records: Records, experiment: ExperimentRecord): ExperimentStage =>
-		experimentShown(records, experiment).stage as ExperimentStage,
+		experimentOf(records, experiment.n)?.stage as ExperimentStage,
 	/** How `finish` ended it, in its stage's words (`finished · v2 confirmed`); none while it runs or once another start stopped it. */
 	finishedWordsOf: (
 		records: Records,
@@ -416,41 +445,12 @@ export const Overview = {
 		const running = records.experiments
 			.list()
 			.findLast((each) => stateOf(records, each).phase === "running");
-		return running && experimentShown(records, running).stage;
-	},
-	/**
-	 * The brief's lines of the experiment side (T116d): `instance: idle` or `instance: busy · exp:3, below`, then the
-	 * running experiment's stage and its judge files waiting, `experiment exp:3 running: judging v2 · 40 of 72 judgments · 4
-	 * judge files waiting`.
-	 */
-	briefLines: (records: Records): string[] => {
-		const running = records.experiments.running();
-		const stage = running && Overview.stageNow(records);
-		const busy = Work.isUnderway(records);
-		// SH3-3: the experiment's own numbering, as show says its versions (T16)
-		const { shown } = versionNumbersOf(records, running);
-		return [
-			// the stage itself is the experiment's line: said once
-			busy
-				? `instance: busy · ${running ? `exp:${running.n}, below` : Work.doing(records) || "an experiment's line"}`
-				: "instance: idle",
-			...(running
-				? [
-						[
-							// V5-m12: halted, `stopped` is said once, by the state word; its words and cause follow bare
-							`experiment exp:${running.n} ${Overview.stateWordOf("running", stage)}: ${stage?.halt ? stage.words.replace(/, stopped$/, "") : (stage?.words ?? "nothing under way")}${busy ? soFarWords(stage?.times) : ""}`,
-							...(stage?.halt ? [stage.halt.cause] : []),
-							...(stage?.waiting ? [stage.waiting] : []),
-						]
-							.map(shown)
-							.join(" · "),
-					]
-				: []),
-		];
+		return running && experimentOf(records, running.n)?.stage;
 	},
 	/** Changes when what it says may have: the records, what a line is doing, or a minute more of it (in flight, stalled). */
-	markOf: (records: Records): string =>
-		`${records.project.recordsFolder}\n${records.changeMark()}\n${Work.isUnderway(records)} ${Work.doing(records)}${Work.isUnderway(records) ? ` ${Math.floor(Date.now() / 60_000)}` : ""}`,
+	markOf: changeMarkOf,
+	/** Experiment `n` as `of` lists it, worked out alone and kept while nothing it is told from changed: a verb reading one pays for one. */
+	experimentOf,
 	/** An experiment in its line alone. */
 	lineOf: ({
 		n,
