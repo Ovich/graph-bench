@@ -153,3 +153,34 @@ test("C3-2-13: outputs identical to the original's on some cases: the line says 
 		"same on says-when: the version&#x27;s outputs are identical to the original&#x27;s on 8 of 8 cases: the change did not reach the output",
 	);
 });
+
+test("D3-1: every judged line's tooltip carries the original's spread against itself, in the CLI's words; the row stays brief", () => {
+	const better: OverviewVerdict = {
+		reading: "says-what-they-did",
+		grader: "pairwise",
+		standing: "better",
+		n: 6,
+		moved: { up: 6, down: 0 },
+		winRate: { value: 1, low: 0.785, high: 1 },
+		spread: { low: 0.285, high: 0.715 },
+	};
+	const row = renderToStaticMarkup(<VerdictLine isBrief verdicts={[better]} />);
+	expect(row).toContain(
+		'title="6 of 6 cases better on says-what-they-did, sure (+57 to +100) · the original against itself −43 to +43"',
+	);
+	expect(row).toContain(
+		">6 of 6 cases better on says-what-they-did, sure</span>",
+	);
+	const near = {
+		...better,
+		standing: "no clear difference" as const,
+		winRate: { value: 0.5, low: 0.46, high: 0.54 },
+	};
+	expect(renderToStaticMarkup(<VerdictLine verdicts={[near]} />)).toContain(
+		"within ±10 of no change (−8 to +8) · the original against itself −43 to +43",
+	);
+	// inside the spread, its words already name it: said once
+	expect(renderToStaticMarkup(<VerdictLine verdicts={[aim]} />)).not.toContain(
+		"the original against itself",
+	);
+});
