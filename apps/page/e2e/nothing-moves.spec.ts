@@ -958,8 +958,8 @@ for (const [width, height] of [
 				expect(seen.results).toContain("Confidence interval");
 				if (width === 1536)
 					expect(seen.results).toMatch(/[+−]?\d+ to [+−]?\d+/);
-				// one unit beside those held back: conversations, as every verb counts them
-				expect(seen.cases[0]).toMatch(/\d+ conversations \(\+\d+ held back\)/);
+				// of those recorded, as show counts them
+				expect(seen.cases[0]).toMatch(/\d+ of \d+ cases/);
 				expect(seen.cases[1]).toMatch(/\d+ cases · \d+ replays? each/);
 				expect(seen.results).toContain("To improve");
 				expect(seen.results).toContain("Must not get worse");

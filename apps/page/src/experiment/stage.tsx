@@ -97,7 +97,9 @@ export function StageTrack({
 	/** The experiment's line over its versions: the count without its time left, which the version's own line says (T150). */
 	isBrief?: boolean;
 }) {
-	const late = lateWords(stage, useNow(5_000));
+	const lateWhole = lateWords(stage, useNow(5_000));
+	// whose files they are, each version's own line says
+	const late = isBrief ? lateWhole?.replace(/ \([^)]*\)/, "") : lateWhole;
 	const left = isBrief && stage.times?.at(-1)?.left;
 	const words = left ? stage.words.replace(`, ${left.words}`, "") : stage.words;
 	return (

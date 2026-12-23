@@ -140,8 +140,8 @@ test("the recorded cases and a checked experiment's setup, at 1920 and 1536, lig
 				await page.keyboard.press("Enter");
 				await expect(steps, at).toBeVisible();
 				await expect(page).toHaveURL(/#setup:experiments\/intake\.yaml$/);
-				await expect(page.locator('[data-component="CaseMix"]')).toContainText(
-					"0 cases · 8 short",
+				await expect(steps).toContainText(
+					"14 recorded cases of 9 conversations",
 				);
 				await expect(
 					page.locator('[data-component="Crumbs"] [aria-current="page"]'),

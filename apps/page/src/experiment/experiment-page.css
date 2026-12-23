@@ -777,9 +777,15 @@ small.xp-room > .xp-score-interval {
 	gap: 8px;
 	align-items: baseline;
 	justify-content: space-between;
+	/* as tall before its replay is in, with no `run` to open */
+	min-height: 22px;
 	margin-bottom: 6px;
 	color: var(--mute);
 	font-size: var(--t2);
+}
+/* `Not replayed yet.`: an output's own line, so that the first one in moves nothing */
+.xp .side > .xp-faint {
+	line-height: 1.55;
 }
 .xp .side header b {
 	font: 600 var(--t2) var(--mono);

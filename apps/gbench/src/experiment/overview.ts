@@ -444,8 +444,12 @@ function experimentShown(
 		isUnderway && state.versions.some(({ name }) => namedNow.includes(name));
 	// W-16: in progress, the versions its line names; D4-6: naming none yet (another line taking over, its version being
 	// made), none is: each reads as its records stand, a stopped one stopped (W-5: never back to the start)
+	// the original replayed beside a version is that version's work: its row says it, the original's own holds still
 	const isAtWork = (version: string) =>
-		isUnderway && isNaming && namedNow.includes(version);
+		isUnderway &&
+		isNaming &&
+		namedNow.includes(version) &&
+		(version !== originalName || namedNow.length === 1);
 	const standings = state.versions.map(({ name, original }) => {
 		const isNamed = isNaming ? namedNow.includes(name) : undefined;
 		return standingOf(

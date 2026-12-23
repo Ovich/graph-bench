@@ -22,7 +22,7 @@ Every gbench command runs with the test-home rule: GBENCH_HOME set to a temp fol
    - each line prints the judging-agent line once;
    - `judge` waits and never ends early;
    - a reader change re-asks with 0 replays (the stand-in gets 0 new requests);
-   - the held-back count is one number in every verb and on the page.
+   - `try --cases 2`, then `--cases 4`: only the two new cases are replayed; the cases run on, of those recorded, are one number in every verb and on the page.
 5. 429 through a 429 proxy: retry-after is honoured; a try gives up after 3; no cost is charged.
 6. Labs: `lab --new`, `resend`, `show lab:<n>`.
 7. Purge:

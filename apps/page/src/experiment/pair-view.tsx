@@ -522,7 +522,7 @@ function ContextDiffs(props: { a?: SampleView; b?: SampleView }) {
 
 /**
  * The steps whose outputs can be read: the one improved and the one finally seen, where the replay was to run on to it;
- * with no such step, every one it ran.
+ * with no such step, every one it ran. Before either side is replayed, both have their place.
  */
 const stepsShown = (
 	{ a, b }: PairDetail,
@@ -530,7 +530,9 @@ const stepsShown = (
 	improved: string | undefined,
 	final: string | undefined,
 ): readonly string[] =>
-	improved && final && [a, b].some((each) => each?.through === final)
+	improved &&
+	final &&
+	((!a && !b) || [a, b].some((each) => each?.through === final))
 		? [improved, final]
 		: ran;
 
