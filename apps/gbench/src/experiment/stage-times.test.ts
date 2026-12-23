@@ -8,6 +8,7 @@ import { durationWords } from "@graph-bench/contracts";
 import { experimentsOverviewResponse } from "../instance/experiments-route";
 import { localTimeText } from "../lib/local-time";
 import { Records } from "../records";
+import { experimentBriefLines } from "./brief-lines";
 import { Overview } from "./overview";
 import { type Shop, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
@@ -91,7 +92,7 @@ test("T149, T150: the stage under way: its count, time so far, start and time le
 			seen.push({
 				times,
 				show: showOf(shop),
-				brief: Overview.briefLines(shop.records).join("\n"),
+				brief: experimentBriefLines(shop.records).join("\n"),
 				doing: Work.doing(shop.records),
 				again: Overview.stageNow(again)?.times?.at(-1),
 			});

@@ -3,6 +3,7 @@
 // finish has its held-back check done.
 import { expect, test } from "bun:test";
 import { Compare } from "../compare";
+import { experimentBriefLines } from "./brief-lines";
 import { Overview } from "./overview";
 import { shopWith } from "./shop.fixture";
 
@@ -24,7 +25,7 @@ test("V2-28, V2-29: the original's replays all in read replayed while start wait
 		/^\d+ judge files waiting: gbench judge$/,
 	);
 	// the brief's line is the stage's words and its waiting, one source
-	expect(Overview.briefLines(shop.records).join("\n")).toContain(
+	expect(experimentBriefLines(shop.records).join("\n")).toContain(
 		`experiment exp:1 running: ${experiment?.stage?.words} · ${experiment?.stage?.waiting}`,
 	);
 	await shop.judged(line);
@@ -68,7 +69,7 @@ test("SH3-3: a stop for no judging agent is gone once the files are answered and
 		"gbench try b",
 		stopped,
 	);
-	const said = () => Overview.briefLines(shop.records).join("\n");
+	const said = () => experimentBriefLines(shop.records).join("\n");
 	expect(said()).toContain("no judging agent asked");
 	// a judging agent comes afterwards: the files handed out and answered, read in
 	const { answerJudgeFile } = await import("./shop.fixture");
@@ -130,7 +131,7 @@ test("W-5: a version's round never takes the stage backwards: the last version's
 /** The running experiment's stage words, as the page reads them, said alike by bare gbench's brief. */
 function stageWordsBoth(shop: ReturnType<typeof shopWith>): string {
 	const words = Overview.of(shop.records).experiments[0]?.stage?.words ?? "";
-	expect(Overview.briefLines(shop.records).join("\n")).toContain(words);
+	expect(experimentBriefLines(shop.records).join("\n")).toContain(words);
 	return words;
 }
 

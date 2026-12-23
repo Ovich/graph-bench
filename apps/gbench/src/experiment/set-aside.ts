@@ -146,7 +146,7 @@ function underWayOf(
 	{ n }: ExperimentRecord,
 	names: readonly string[],
 ): string[] {
-	const shown = Overview.of(records).experiments.find((each) => each.n === n);
+	const shown = Overview.experimentOf(records, n);
 	return names.filter((name) =>
 		shown?.versions.some((each) => each.name === name && each.progress),
 	);

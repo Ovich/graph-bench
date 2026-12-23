@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Compare } from "../compare";
 import type { ExperimentRecord } from "../records";
+import { experimentBriefLines } from "./brief-lines";
 import { replaysInOf } from "./held-replays";
 import { Overview } from "./overview";
 import { roundOf } from "./round";
@@ -253,7 +254,7 @@ test("parity: bare gbench, show exp:N --json and the page's stage carry the roun
 	}).toEqual({ page: counts, show: counts });
 	// the bare status says the page's stage words, which count the round's judgments
 	expect(
-		Overview.briefLines(shop.records).find((each) =>
+		experimentBriefLines(shop.records).find((each) =>
 			each.startsWith("experiment exp:1"),
 		),
 	).toContain(page.experiments[0]?.stage.words);
