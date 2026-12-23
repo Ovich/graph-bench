@@ -44,6 +44,8 @@ export interface ReadCall {
 	joined?: CaptureJoin;
 	captured?: CapturedCall;
 	request?: CapturedRequest;
+	/** L-6: `<graph>/<run>` of the nested run the hook saw make the call, when it is not the run read. */
+	nestedRun?: string;
 }
 
 /** What a captured call's bytes say, read once: its request, and its answer as a stored response and usage. */
@@ -251,6 +253,7 @@ export function readCallsOf(
 		),
 	);
 	const streamCalls = records.calls.of(run);
+	const nestedRunField = nestedRunOfCall(records, held);
 	const read = streamCalls.map((record): ReadCall => {
 		if (record.kind !== "model") return { record };
 		const captured =
@@ -262,6 +265,7 @@ export function readCallsOf(
 			joined: "captured",
 			captured,
 			request: derived.request,
+			...nestedRunField(captured),
 		};
 	});
 	const lastSeq = Math.max(0, ...streamCalls.map((call) => call.seq));
@@ -282,9 +286,34 @@ export function readCallsOf(
 				joined: "seen by the hook only",
 				captured,
 				request: derived.request,
+				...nestedRunField(captured),
 			};
 		}),
 	];
+}
+
+/**
+ * L-6: a captured call's nested run, read once per invocation: the run of the entry the hook saw make it, when that run is
+ * not the one read (a root entry joining a server run is that run).
+ */
+function nestedRunOfCall(
+	records: Records,
+	held: Pick<RunRow, "runId"> | undefined,
+): (captured: CapturedCall) => Pick<ReadCall, "nestedRun"> {
+	const byEntry = new Map<string, string | undefined>();
+	const addressOf = (entry: string) => {
+		const runId = records.entries.get(entry)?.runId;
+		const run =
+			runId && runId !== held?.runId ? records.runs.ofRunId(runId) : undefined;
+		return run && `${run.graphId}/${run.name}`;
+	};
+	return (captured) => {
+		const { entry } = captured.last;
+		if (!entry) return {};
+		if (!byEntry.has(entry)) byEntry.set(entry, addressOf(entry));
+		const nestedRun = byEntry.get(entry);
+		return nestedRun ? { nestedRun } : {};
+	};
 }
 
 /** The API's own error for the run's first failed call that the capture explains (`400 invalid_request_error: …`), else undefined. */

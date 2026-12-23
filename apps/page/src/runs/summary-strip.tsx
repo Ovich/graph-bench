@@ -1,15 +1,21 @@
 // The run summary strip (see-graph#D27): status, duration, started by; calls counted (calls#D15); its cost and cache share (cost-cache#D21).
 import {
 	type CallRow,
+	type NestedIn,
 	type RunDetail,
 	shownStatusOf,
 } from "@graph-bench/contracts";
-import { CallNumbers, notAllExactWordsOf, stopFlagWordsOf } from "../calls";
+import {
+	CallNumbers,
+	notAllExactWordsOf,
+	type OpenRun,
+	stopFlagWordsOf,
+} from "../calls";
 import { runCostWordsOf } from "../cost";
 import { percentOf } from "../lib/amount-words";
 import { DenseDollars } from "../lib/dense-dollars";
 import { localTimeOf } from "../lib/local-time";
-import { runOriginOf } from "./run-origin";
+import { runOriginOf, startedWordOf } from "./run-origin";
 
 /** Only a run still going says "so far" (redesign#D18); one that ended with no end time recorded has no time to say. */
 const isGoing = (run: RunDetail) =>
@@ -38,6 +44,8 @@ export function SummaryStrip(props: {
 	withoutCacheShare?: boolean;
 	/** Why the run has no Store tab (L-c); absent while it has one or its store is unread. */
 	storeAbsence?: string;
+	/** L-6: opens the run a nested run is nested in, at its call. */
+	onOpenRun?: OpenRun;
 }) {
 	const { run } = props;
 	const stopFlag = stopFlagWordsOf(run);
@@ -90,7 +98,13 @@ export function SummaryStrip(props: {
 			</span>
 			<span>
 				<i>started by</i>
-				<b data-testid="started-by">{runOriginOf(run)}</b>
+				<b data-testid="started-by">
+					{run.nestedIn && props.onOpenRun ? (
+						<NestedInLink nestedIn={run.nestedIn} onOpenRun={props.onOpenRun} />
+					) : (
+						runOriginOf(run)
+					)}
+				</b>
 			</span>
 			<span>
 				<i>calls</i>
@@ -179,5 +193,30 @@ export function SummaryStrip(props: {
 				</span>
 			)}
 		</div>
+	);
+}
+
+/** L-6: a nested run's origin, the run it is nested in a way to it, at the call there it made first. */
+function NestedInLink(props: { nestedIn: NestedIn; onOpenRun: OpenRun }) {
+	const { nestedIn } = props;
+	const call = nestedIn.call?.split("/").at(-1);
+	return (
+		<>
+			{startedWordOf(nestedIn)}, nested in{" "}
+			<button
+				type="button"
+				className="nested-in-link"
+				data-testid="nested-in-link"
+				title={
+					nestedIn.call
+						? `opens ${nestedIn.call}, its first call made in this run`
+						: `opens ${nestedIn.graphId}/${nestedIn.name}`
+				}
+				onClick={() => props.onOpenRun(nestedIn.graphId, nestedIn.name, call)}
+			>
+				{nestedIn.graphId}/{nestedIn.name}
+				{call && ` · ${call}`}
+			</button>
+		</>
 	);
 }

@@ -239,6 +239,7 @@ export function rowOf(
 				}),
 		node: call.node,
 		...labelOfRow(call),
+		...(read?.nestedRun ? { nestedRun: read.nestedRun } : {}),
 		path: call.path.length ? call.path : [call.node],
 		step: call.step,
 		...namedOf(call),

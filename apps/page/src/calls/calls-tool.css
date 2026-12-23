@@ -99,3 +99,18 @@
 	color: var(--ink);
 	font: var(--t2) var(--sans);
 }
+/* L-6: the opened call was made in a nested run: the way to it, above the call */
+.nested-run-link {
+	display: block;
+	margin: 6px 10px 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--acc);
+	font: var(--t2) var(--mono);
+	cursor: pointer;
+	text-align: left;
+}
+.nested-run-link:hover {
+	text-decoration: underline;
+}
