@@ -6,6 +6,7 @@ import type {
 	CaseInterval,
 	CriterionStanding,
 	GuardrailState,
+	VerdictUnit,
 } from "./comparison";
 import type { Decision } from "./decision";
 import type { ExperimentPhase, ExperimentState } from "./experiment";
@@ -27,9 +28,11 @@ export interface OverviewVerdict {
 	guardrail?: GuardrailState;
 	/** What it counts (its conversations) and how many of them went up and down: the verdict told in a line. */
 	n?: number;
-	/** The cases those conversations hold: where as many as `n`, each is one case, counted as cases (as the CLI's). */
+	/** The cases those conversations hold. */
 	cases?: number;
 	moved?: { up: number; down: number };
+	/** What `n` counts (CriterionVerdict's): the page says it in the CLI's unit. */
+	unit?: VerdictUnit;
 	/** V5-4: how many of what it counts a result needs, for why too few can't tell (CriterionVerdict's). */
 	needed?: number;
 	/** T14: the original against itself on it, and whether its result lies inside that (CriterionVerdict's). */

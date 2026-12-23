@@ -46,6 +46,7 @@ function comparisonShown(
 						standing: each.standing,
 						n: each.n,
 						cases: each.cases,
+						...(each.unit ? { unit: each.unit } : {}),
 						moved: each.moved,
 						needed: each.needed,
 						...(each.winRate ? { winRate: each.winRate } : {}),

@@ -7,7 +7,6 @@ import {
 	type StandingWord,
 	scoreOf,
 	standingWordOf,
-	tooFewReasonOf,
 	valueReachOf,
 } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
@@ -30,7 +29,7 @@ const RESULTS: Record<StandingWord, Result> = {
 };
 
 /** A result in one word and a mark, in colour once it is settled, the CLI's word (contracts' standingWordOf); one not judged
- * yet says so; one on too few cases can't tell, as show says it (V5-4), its reason in tooFewWordsOf. */
+ * yet says so; one on too few cases can't tell, as show says it (V5-4), its reason in contracts' tooFewWordsOf. */
 export function resultOf(
 	verdict: Pick<OverviewVerdict, "standing" | "guardrail" | "withinSpread">,
 ): Result {
@@ -55,24 +54,6 @@ export function noResultWordsOf(
 	return NO_RESULT.has(verdict.standing) && word === "can't tell"
 		? `${word} · ${verdict.standing}`
 		: undefined;
-}
-
-/** V5-4: why a result on too few cases can't tell, in show's words (`0 of 6 cases up, 0 down; a result needs 7`); none
- * for any other, or without its counts. */
-export function tooFewWordsOf(
-	verdict: Pick<
-		OverviewVerdict,
-		"standing" | "n" | "cases" | "moved" | "needed" | "winRate" | "difference"
-	>,
-): string | undefined {
-	const { standing, n, cases, moved, needed } = verdict;
-	if (standing !== "too few cases" || n === undefined || !moved || !needed)
-		return undefined;
-	const unit = n === cases ? "case" : "conversation";
-	return tooFewReasonOf(
-		{ ...verdict, n, moved, needed },
-		n === 1 ? unit : `${unit}s`,
-	);
 }
 
 /** `12 cases`, `9 cases from 2 conversations` where some share one. */

@@ -656,7 +656,7 @@ test("the interval is read as the record says, never from the bar alone", () => 
 			moved: { up: 0, down: 6 },
 		}),
 	).toBe("6 cases got worse and 0 better, too many to be chance: worse");
-	expect(told({ standing: "too few cases", n: 2 })).toBe(
+	expect(told({ standing: "too few cases", n: 2, unit: "conversation" })).toBe(
 		"5 of 2 conversations up, 1 down; a result needs 6: can't tell",
 	);
 	expect(toldOf(tone)).toBe(

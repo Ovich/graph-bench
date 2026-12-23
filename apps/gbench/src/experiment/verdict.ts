@@ -5,7 +5,6 @@ import {
 	type CriterionVerdict,
 	disagreedCountOf,
 	disagreedCountWords,
-	identicalOutputsWordsOf,
 	judgeText,
 	missingText,
 	partlyReadTexts,
@@ -13,8 +12,8 @@ import {
 	SAME_BAND,
 	type StandingWord,
 	standingWordOf,
-	tooFewReasonOf,
 	tooLongText,
+	verdictWordsOf,
 } from "@graph-bench/contracts";
 import {
 	Compare,
@@ -101,37 +100,22 @@ export const comparisonOf = (
 	);
 };
 
-/** What a verdict counts in: conversations held back, or made anew to confirm, always (m11: as finish names them); else
- * cases where each conversation is one. */
-const unitOf = (
-	{ n, cases }: CriterionVerdict,
-	{ look, isFresh }: Pick<ComparisonState, "look" | "isFresh">,
-) => {
-	const unit =
-		n === cases && look === undefined && !isFresh ? "case" : "conversation";
-	return n === 1 ? unit : `${unit}s`;
-};
-
-/** A question's verdict in show's words; C3-2-13: with how many cases the version gave the original's outputs on. */
-function questionText(
+/** A question's verdict in show's words, the page's sentence (contracts' verdictWordsOf). */
+const questionText = (
 	verdict: CriterionVerdict,
-	state: ComparisonState,
-): string {
-	const { identical, identicalCases } = verdict;
-	if (!identicalCases) return movedText(verdict, state);
-	const sameOutputs = identicalOutputsWordsOf(identicalCases);
-	return identical !== undefined
-		? sameOutputs
-		: `${movedText(verdict, state)} · ${sameOutputs}`;
-}
+	{ confidence }: ComparisonState,
+): string =>
+	verdictWordsOf(verdict, {
+		counted: (unit) => movedText(verdict, unit, confidence),
+	});
 
-/** How far a question's verdict moved, on how many, and what more would settle it. */
-function movedText(verdict: CriterionVerdict, state: ComparisonState): string {
-	const { confidence } = state;
-	const { moved, n, standing, identical } = verdict;
-	const unit = unitOf(verdict, state);
-	if (identical !== undefined) return "the same output on every case";
-	if (standing === "too few cases") return tooFewReasonOf(verdict, unit);
+/** How far a question's verdict moved, on how many of `unit`, and what more would settle it. */
+function movedText(
+	verdict: CriterionVerdict,
+	unit: string,
+	confidence: number,
+): string {
+	const { moved, n, standing } = verdict;
 	if (standing === "not judged yet") return "not judged yet";
 	const down = `${moved.down} of ${n} down`;
 	if (verdict.withinSpread && standingWordOf(verdict) !== "same")

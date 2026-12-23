@@ -25,7 +25,9 @@ import {
 	type StoreOp,
 	type StoreView,
 	spendKeptWordsOf,
+	tooFewWordsOf,
 	tryCostWordsOf,
+	verdictWordsOf,
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { folderWith as folderWith2, NOW } from "../calls/capture-fixture-files";
@@ -1553,11 +1555,10 @@ test("V5-4 parity: a result on too few cases, said by show and on the page (/api
 		page.experiments[0]?.comparisons.findLast(
 			(each) => each.b === "v1" && !each.set,
 		)?.verdicts ?? [];
-	const { resultOf, tooFewWordsOf } = (await import(
+	const { resultOf } = (await import(
 		pageExperimentAt("verdict-figures.ts")
 	)) as {
 		resultOf: (verdict: OverviewVerdict) => { word: string };
-		tooFewWordsOf: (verdict: OverviewVerdict) => string | undefined;
 	};
 	const few = verdicts.filter((each) => each.standing === "too few cases");
 	expect(few.length).toBeGreaterThan(0);
@@ -1579,6 +1580,72 @@ test("V5-4 parity: a result on too few cases, said by show and on the page (/api
 		expect(tooFewWordsOf(verdict)).toEndWith("; a result needs 6");
 	}
 }, 60_000);
+
+test("item-4 parity: a verdict on conversations held back counts conversations on the page's line as show counts them, in the unit its comparison's state gives", async () => {
+	const { shopWith } = await import("../experiment/shop.fixture");
+	const { experimentsOverviewResponse } = await import("./experiments-route");
+	const { aimWordsOf } = (await import(
+		pageExperimentAt("verdict-line.tsx")
+	)) as { aimWordsOf: (verdict: OverviewVerdict) => string | undefined };
+	const shop = shopWith({ conversations: 24 });
+	await shop.judged(shop.start());
+	const worktree = shop.worktree("a", "Monday it comes, thank you");
+	await shop.judged(shop.tryIt(worktree));
+	const finished = await shop.judged(shop.finish(worktree));
+	// m11: show counts those held back in conversations
+	expect(finished.text).toContain(
+		"says when: better · 8 of 8 conversations up",
+	);
+	const page = (await experimentsOverviewResponse(shop.records).json()) as {
+		experiments: {
+			comparisons: { b: string; set?: string; verdicts: OverviewVerdict[] }[];
+		}[];
+	};
+	const comparisons = page.experiments[0]?.comparisons ?? [];
+	const heldBack = comparisons
+		.find((each) => each.b === "v1" && each.set === "test")
+		?.verdicts.find((each) => each.reading === "says when");
+	const workedOn = comparisons
+		.find((each) => each.b === "v1" && !each.set)
+		?.verdicts.find((each) => each.reading === "says when");
+	expect(heldBack?.unit).toBe("conversation");
+	expect(workedOn?.unit).toBe("case");
+	// before: the page said `8 of 8 cases better` wherever n and the cases were as many
+	expect(aimWordsOf(heldBack as OverviewVerdict)).toStartWith(
+		"8 of 8 conversations better on says-when, sure",
+	);
+}, 60_000);
+
+test("item-4 parity: every output the same, said in show's words on the page's line, brief or whole", async () => {
+	const { aimWordsOf } = (await import(
+		pageExperimentAt("verdict-line.tsx")
+	)) as {
+		aimWordsOf: (verdict: OverviewVerdict, isBrief?: boolean) => string;
+	};
+	const tied = {
+		reading: "kind",
+		grader: "pairwise",
+		standing: "tied",
+		n: 6,
+		cases: 6,
+		unit: "case",
+		moved: { up: 0, down: 0 },
+		identicalCases: { count: 6, of: 6 },
+	} as const;
+	const cli = verdictWordsOf(tied, { counted: () => "" });
+	expect(cli).toBe(identicalOutputsWordsOf({ count: 6, of: 6 }));
+	expect(aimWordsOf(tied)).toBe(`same on kind: ${cli}`);
+	// before: `same on kind: the outputs were identical`
+	expect(aimWordsOf(tied, true)).toBe(
+		"same on kind: the same output on every case",
+	);
+	expect(
+		verdictWordsOf(
+			{ ...tied, identicalCases: undefined },
+			{ counted: () => "" },
+		),
+	).toBe("the same output on every case");
+});
 
 test("C3-2-13 parity: a version that gave the original's outputs: show and the page's verdict (/api/experiments) carry the same count, said in the one sentence", async () => {
 	const { shopWith, MODEL } = await import("../experiment/shop.fixture");

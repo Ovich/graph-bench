@@ -92,6 +92,76 @@ export function tooFewReasonOf(
 	return `${counted}; a result needs ${needed}`;
 }
 
+/**
+ * What a verdict counts in, as its comparison's state decides it (compare/comparison-state.ts): cases where each
+ * conversation is one, on the cases worked on; conversations held back for a look or made anew to confirm, always.
+ */
+export type VerdictUnit = "case" | "conversation";
+
+/** `cases`, `conversation`: the unit, as many as the verdict counts; one that names none counts cases. */
+export const unitWordsOf = ({
+	n,
+	unit = "case",
+}: {
+	n: number;
+	unit?: VerdictUnit;
+}): string => (n === 1 ? unit : `${unit}s`);
+
+/** What a question's verdict is told from, show's and the page's alike. */
+interface QuestionTold {
+	standing: CriterionStanding;
+	n?: number;
+	unit?: VerdictUnit;
+	moved?: { up: number; down: number };
+	needed?: number;
+	winRate?: unknown;
+	difference?: unknown;
+	identicalCases?: { count: number; of: number };
+}
+
+/** V5-4: why a result on too few cases can't tell, in the unit it counts (`0 of 6 cases up, 0 down; a result needs 7`);
+ * none for any other, or without its counts. */
+export function tooFewWordsOf(verdict: QuestionTold): string | undefined {
+	const { standing, n, moved, needed } = verdict;
+	if (standing !== "too few cases" || n === undefined || !moved || !needed)
+		return undefined;
+	return tooFewReasonOf(
+		{ ...verdict, n, moved, needed },
+		unitWordsOf({ n, unit: verdict.unit }),
+	);
+}
+
+/**
+ * A question's verdict in the one sentence show and the page both say (NEW-19, V5-4, C3-2-13): every output the same, too
+ * few cases and why, else `counted` as each says what moved, in the unit it counts; whole, with the cases the version gave
+ * the original's outputs on, `brief` without them. `told` frames what is said without a count (the page: `same on kind: `).
+ */
+export function verdictWordsOf(
+	verdict: QuestionTold,
+	{
+		brief = false,
+		counted,
+		told = (said) => said,
+	}: {
+		brief?: boolean;
+		counted: (unit: string) => string;
+		told?: (said: string) => string;
+	},
+): string {
+	const { identicalCases } = verdict;
+	const sameOutputs =
+		identicalCases && !brief
+			? identicalOutputsWordsOf(identicalCases)
+			: undefined;
+	if (verdict.standing === "tied")
+		return told(sameOutputs ?? "the same output on every case");
+	const tooFew = tooFewWordsOf(verdict);
+	const moved = tooFew
+		? told(tooFew)
+		: counted(unitWordsOf({ n: verdict.n ?? 0, unit: verdict.unit }));
+	return sameOutputs ? `${moved} · ${sameOutputs}` : moved;
+}
+
 /** How the second version stands against the first on one criterion; on fewer cases than it needs, "too few cases" (node-replay#D16). */
 export type CriterionStanding =
 	| "better"
@@ -224,6 +294,8 @@ export interface CriterionVerdict {
 	n: number;
 	/** Those cases, and how many of what it counts a verdict needs. */
 	cases: number;
+	/** What `n` counts, as its comparison's state decides it; none on a verdict read outside one (`Compare.readOn`). */
+	unit?: VerdictUnit;
 	needed: number;
 	/** Of those counted, how many went up and how many down on it. */
 	moved: { up: number; down: number };
