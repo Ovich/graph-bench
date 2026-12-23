@@ -51,8 +51,11 @@ const briefWithVersion: VerbHandler = async (context, request) => {
 	const saidOnce = Records.takeSaidOnce(context.records.project.recordsFolder);
 	// m8: judge files waiting, the judging agent's line comes first; D5-2: after a no-progress stop, the line that goes on
 	const first = Overview.nextLineOf(Overview.stageNow(context.records));
+	// doc 1374: the runs recording now, the page's "N runs live"; a line only while one runs
+	const runsLive = Runs.live(context.records);
 	return {
 		...answer,
+		data: { ...(answer.data as object), runsLive },
 		...(first
 			? { next: [first, ...answer.next.filter((each) => each !== first)] }
 			: {}),
@@ -61,6 +64,7 @@ const briefWithVersion: VerbHandler = async (context, request) => {
 			`graph-bench ${GBENCH_VERSION} · ${storeCaptureStatusOf(context, isHookedHere(answer))}`,
 			...(saidOnce ? [saidOnce] : []),
 			answer.text,
+			...Runs.liveLines(runsLive),
 			...briefStatusLines(context.records),
 		].join("\n"),
 		// the person's Activity: what was read, never the CLI's version line (V2-18)

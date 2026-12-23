@@ -201,3 +201,22 @@ test("waiting on an app's run reads its capture: its server gone, it waits for t
 	capture.read();
 	expect(await waited).toBe("success");
 });
+
+test("doc 1374: Activity says each app run's start and end, its row naming the run so the page links it", () => {
+	const capture = liveCapture();
+	capture.start();
+	capture.write(rootInvoke, nestedInvoke);
+	capture.read();
+	capture.write(rootEnded(NOW - 500));
+	capture.read();
+	const rows = capture.records.activity
+		.tail(10)
+		.filter((row) => row.text.startsWith("run "));
+	expect(rows.map((row) => [row.graphId, row.run, row.text])).toEqual([
+		["intake", "r1", "run intake/r1 started"],
+		["profile_reading", "r1", "run profile_reading/r1 started"],
+		["intake", "r1", "run intake/r1 ended (success)"],
+		["profile_reading", "r1", "run profile_reading/r1 ended (success)"],
+	]);
+	expect(rows.every((row) => row.kind === "event" && !row.act)).toBe(true);
+});
