@@ -4,6 +4,7 @@
 import { existsSync } from "node:fs";
 import {
 	EXIT,
+	type ExperimentStage,
 	questionWordOf,
 	TO_JUDGE,
 	type VerbAnswer,
@@ -331,7 +332,7 @@ function standsAnswer(
 			`  ${plural(samples.own, "replay")}${samples.reused ? `, ${samples.reused} reused` : ""} · ${moneyText(state.spent)} · ${leftText(records)}`,
 			// T149, T150: each stage begun, timed by its records; the one under way its time left and how it was told
 			...(stood.times ?? []).map((each) => `  ${stageTimeLine(each)}`),
-			...(stage && Work.isUnderway(records) ? [`  now: ${stage.words}`] : []),
+			...nowLines(records, stage),
 			...(stage?.halt ? [`  stopped: ${stage.halt.cause}`] : []),
 			// V5-m1: the judge files waiting, in the stage's words the brief and the page say
 			...(stage?.waiting ? [`  ${stage.waiting}`] : []),
@@ -459,6 +460,18 @@ function originalAnswer(
 		],
 		EXIT.done,
 	);
+}
+
+/**
+ * What runs now, while it runs: the stage's words while a line is at work; V8-9: none at work, that nothing is under way
+ * (the state word stays the experiment's, D1-2); none once it ended, or where a stop says why.
+ */
+function nowLines(
+	records: Records,
+	stage: ExperimentStage | undefined,
+): string[] {
+	if (stage && Work.isUnderway(records)) return [`  now: ${stage.words}`];
+	return stage && !stage.halt ? ["  now: nothing under way"] : [];
 }
 
 /** V6-1: while questions wait on their judges, what stopped the line and the judge files waiting, in bare show's words. */

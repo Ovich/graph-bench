@@ -57,6 +57,8 @@ test("the goal, each version with one word a question, what was sent and what is
 		"  original replays · done · <took> · from <hh:mm>",
 		"  v2 replays · done · <took> · from <hh:mm>",
 		"  judging · done · <took> · from <hh:mm>",
+		// V8-9: running, no line at work
+		"  now: nothing under way",
 	]);
 	expect(answer.next).toEqual(["gbench show v2"]);
 	const waits: string[] = [];
@@ -257,4 +259,13 @@ test("V6: show <version> --against original carries each question's reason as sh
 				.findLast(Boolean);
 		expect(against).toContain(`  ${name}: ${word} · ${text}`);
 	}
+});
+
+test("V8-9: after a line ends (try --until replays), show says nothing is under way, never only the stage's count as if it ran", async () => {
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	await shop.tryIt(shop.worktree("a", "it comes Monday"), { until: "replays" });
+	const lines = show(shop).text.split("\n");
+	expect(lines).toContain("  now: nothing under way");
+	expect(lines.filter((each) => each.startsWith("  now: "))).toHaveLength(1);
 });
