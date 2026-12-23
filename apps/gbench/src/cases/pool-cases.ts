@@ -24,8 +24,9 @@ import { proposedMix, tagValueOf } from "./proposed-mix";
 import type { RecordedCases } from "./recorded-cases";
 import {
 	isUnder,
+	searchOutsideSeedHint,
+	seedDeclaredIn,
 	seedMissLines,
-	undeclaredSearchHint,
 } from "./seed-placeholders";
 
 /** T113: what a replay sends without, said by the dry run and by show: the configurable's keys left out at capture,
@@ -377,6 +378,8 @@ function toldOf(
 	const tell = (why: string, name: string) =>
 		byReason.set(why, [...(byReason.get(why) ?? []), name]);
 	const outside = new Set<string>();
+	// V8-5: what the seed in force declares already is told to be recorded again, never to be declared
+	const declarations = seedDeclaredIn(records);
 	for (const pooled of picked) {
 		const entry = records.entries.get(pooled.entry);
 		if (!entry) continue;
@@ -412,7 +415,7 @@ function toldOf(
 				.map((op) => [JSON.stringify(op.namespace), op.namespace]),
 		);
 		for (const namespace of searchedOutside.values())
-			tell(undeclaredSearchHint(namespace), pooled.case);
+			tell(searchOutsideSeedHint(declarations, namespace), pooled.case);
 		for (const [namespace, size] of namespaceSizes(taken.items))
 			if (size > LARGE_NAMESPACE_ITEMS)
 				tell(

@@ -189,7 +189,7 @@ test("19, the draft: start <graph> writes experiments/<graph>.yaml from what is 
 	);
 	const old = await start("experiments/intake.yaml", { check: true });
 	expect([old.exit, old.next]).toEqual([
-		EXIT.stillRunning,
+		EXIT.refused,
 		["gbench start experiments/intake.yaml --dry-run"],
 	]);
 });

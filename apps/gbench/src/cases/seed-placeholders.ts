@@ -47,6 +47,28 @@ export function seedNamespaceOf(
 export const undeclaredSearchHint = (namespace: readonly string[]) =>
 	`a version's search on ${JSON.stringify(namespace)} may need items the original never read: declare it under store.seed`;
 
+/** V8-5: the same search under a prefix the seed in force declares, its run recorded before it was: recorded again, seeded. */
+const recordedBeforeDeclaredHint = (namespace: readonly string[]) =>
+	`a version's search on ${JSON.stringify(namespace)} may need items the original never read: store.seed declares it since this was recorded; record it again to seed it`;
+
+/** The project's `store.seed` declarations in force, from its gbench.json; none where gbench.json is refused. */
+export function seedDeclaredIn(records: Records): string[][] {
+	try {
+		return Versions.placeOf(records.project.folder).config.store?.seed ?? [];
+	} catch {
+		return [];
+	}
+}
+
+/** What a search outside the seed a run took is told: declare it, or, the seed in force declaring it already, record again. */
+export const searchOutsideSeedHint = (
+	declarations: readonly (readonly string[])[],
+	namespace: readonly string[],
+) =>
+	declarations.some((declared) => isUnder(namespace, literalOf(declared)))
+		? recordedBeforeDeclaredHint(namespace)
+		: undeclaredSearchHint(namespace);
+
 /** A seed's placeholders filled with a run's own values, a namespace that names a value it lacks kept as it is: as the
  * hook's private store reads its seed file (replay-store.mjs `seedOnInvocation`). */
 export function seedResolved<Seed extends CaseSeed>(
@@ -81,13 +103,7 @@ export function seedMissLines(
 	records: Records,
 	entries: readonly EntryRecord[],
 ): string[] {
-	let declarations: string[][];
-	try {
-		declarations =
-			Versions.placeOf(records.project.folder).config.store?.seed ?? [];
-	} catch {
-		return [];
-	}
+	const declarations = seedDeclaredIn(records);
 	const roots = [
 		...new Map(
 			entries.map((entry) => [

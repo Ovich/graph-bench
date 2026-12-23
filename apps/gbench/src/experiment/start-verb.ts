@@ -102,15 +102,11 @@ export const startVerbOf =
 		const path = isTakenFromRoot ? fromRoot : resolve(context.folder, given);
 		const typed = isTakenFromRoot ? pathFromCaller(context, path) : asTyped;
 		const line = gbenchLine("start", typed);
-		// CLI decision 3: one preview spelling; the old one says the new and exits 3, run it
+		// CLI decision 3: one preview spelling; the old one is refused as a renamed option is (V8-6), saying the new
 		if (request.flags.check === true)
-			return answerOf(
-				context,
-				"start",
-				"--check is now --dry-run",
-				[`${line} --dry-run`],
-				EXIT.stillRunning,
-			);
+			return refused(context, "start", "--check is now --dry-run", [
+				`${line} --dry-run`,
+			]);
 		if (!existsSync(path))
 			return drafted(context, typed, path, goal.join(" ").trim());
 		const answer =

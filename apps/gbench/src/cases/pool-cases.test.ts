@@ -357,6 +357,57 @@ test("T94 #1: partial snapshots of one namespace union their items, never listed
 	);
 });
 
+test("V8-5: a search under a prefix gbench.json declares now, recorded before it was, is told to record again, never to declare it", () => {
+	const made = poolWith([
+		[
+			line({
+				type: "invoke",
+				entry: "e1",
+				root_run_id: "e1",
+				graph: "intake",
+				input: { userId: "u1" },
+				configurable: {},
+				dataVersion: "4",
+			}),
+			line({
+				type: "store",
+				entry: "e1",
+				node: "read",
+				step: 1,
+				seq: 1,
+				op: "search",
+				namespace: ["documents"],
+				limit: 2,
+				result: [],
+			}),
+		],
+	]);
+	const undeclared = pooledCases(
+		made.records,
+		"intake",
+		{ from: "intake" },
+		asked,
+	);
+	const name = undeclared.cases[0]?.name;
+	expect(undeclared.told).toContain(
+		`a version's search on ["documents"] may need items the original never read: declare it under store.seed (${name})`,
+	);
+	writeFileSync(
+		join(made.folder, "gbench.json"),
+		JSON.stringify({ store: { seed: [["documents"]] } }),
+	);
+	const declared = pooledCases(
+		made.records,
+		"intake",
+		{ from: "intake" },
+		asked,
+	);
+	expect(declared.told.join("\n")).not.toContain("declare it under store.seed");
+	expect(declared.told).toContain(
+		`a version's search on ["documents"] may need items the original never read: store.seed declares it since this was recorded; record it again to seed it (${name})`,
+	);
+});
+
 test("T101: a declared prefix the store could not list is said by the dry run: only touched keys are seeded", () => {
 	const unlistable = `store.seed ["documents","{userId}"]: this store can't list, so only touched keys are seeded`;
 	const made = folderWith();
