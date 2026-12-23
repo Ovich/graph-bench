@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { git } from "../lib/git-fixture";
+import { processIsAlive } from "../lib/process-alive";
 import { type CaseRecord, Records } from "../records";
 import { Versions, type VersionsAt } from "../versions";
 import { checkReplay, isDrawn } from "./replay-check";
@@ -79,7 +80,7 @@ async function projectServing(name: string, mode: string) {
 				refusalIn: () => undefined,
 			},
 		});
-	return { records, check };
+	return { records, check, repo, home: join(root, `${name}-home`) };
 }
 
 test("on a stopped version its server is started and waited for, its graphs read once they load: the case can be replayed there", async () => {
@@ -138,5 +139,46 @@ test("C3-3: a server of this instance still running, as given, but slow to answe
 	expect(again).toMatchObject({ reused: true, pid: first.pid });
 	expect(existsSync(join(Versions.logsOf(records), "original.1.log"))).toBe(
 		false,
+	);
+}, 90_000);
+
+test("C3-3: a server whose every answer is held past a read's own bound is checked, its graphs read as one request waited on, never refused as not answering", async () => {
+	const { check } = await projectServing("held", "held 0");
+	const target = await check();
+	expect(target.assistantId).toBe("a1");
+	expect(target.steps).toEqual(["plan", "write"]);
+}, 60_000);
+
+test("C3-3: a server an earlier bench process started, left running as a killed instance leaves it, is taken over: stopped and started anew, never reused", async () => {
+	const { records, repo, home } = await projectServing("earlier", "");
+	const earlier = Bun.spawnSync(
+		[bun, `${fixtures}/served-by-earlier-bench.ts`, repo, home],
+		{ stdout: "pipe", stderr: "pipe", windowsHide: true, timeout: 60_000 },
+	);
+	const left = JSON.parse(
+		earlier.stdout.toString().trim().split("\n").at(-1) ?? "{}",
+	) as {
+		pid: number;
+		port: number;
+	};
+	expect(processIsAlive(left.pid)).toBe(true);
+	const said: string[] = [];
+	const served = await Versions.serve(
+		{ records, folder: repo, say: (line) => said.push(line) } as VersionsAt,
+		"original",
+		{
+			hook: {
+				nodeFile: "",
+				nodeOptionsFor: () => "",
+				refusalIn: () => undefined,
+			},
+			readyLimitS: 30,
+		},
+	);
+	expect(served.reused).toBe(false);
+	expect(served.pid).not.toBe(left.pid);
+	expect(processIsAlive(left.pid)).toBe(false);
+	expect(said).toContain(
+		"original: its server was started by an earlier bench, whose replays may still run on it: started again",
 	);
 }, 90_000);

@@ -100,15 +100,18 @@ function refuseMissingRequires(at: VersionsAt, found: CaseRecord): void {
 	}
 }
 
+/**
+ * C3-3: the graphs read as one request waited on for the check's bound, never a connect's handshake of 1.5 s reads over
+ * three hosts: its server was waited on by `Versions.serve` already, and a server whose loop is held by runs (an
+ * earlier line's) or a bench held by its own work answers such reads late, which a short bound took for silence.
+ */
 async function assistantOf(
 	connection: ServerConnection,
 	graph: string,
 	versionName: string,
 ): Promise<string> {
-	const connected = await AgentServer.connect(connection.url);
-	// tried again while the server warms, then refused by serverReadsOf with this cause
-	if (!connected.ok) throw new Error(`it does not answer (${connected.why})`);
-	const graphs = await connected.graphs();
+	// tried again while the server warms, then refused by serverReadsOf with its cause
+	const graphs = await AgentServer.graphs(connection);
 	const served = graphs.find((each) => each.graph_id === graph);
 	if (!served)
 		throw new ReplayEnded(

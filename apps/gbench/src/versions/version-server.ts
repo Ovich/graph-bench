@@ -233,11 +233,20 @@ export async function serveVersion(
 		copiedFilesOf(root, setting.source, setting.inRepo).every(
 			(each) => !each.isOurs || each.state === "same",
 		) && records.meta.get(hookKey(root)) === hookedWith(pid ?? 0, setting.hook);
+	const isAlive = Boolean(port && pid && processIsAlive(pid));
+	// C3-3: a server another bench process started (one killed mid-line, or before an upgrade) is taken over, never
+	// reused: that line's replays may still run on it, holding its loop, their hook lines under the ids sent again now
+	const isEarlierBenchs =
+		isAlive &&
+		!startedHere.has(pid as number) &&
+		isRecordedStart(records, root, pid as number);
+	if (isEarlierBenchs)
+		setting.say(
+			`${version.name}: its server was started by an earlier bench, whose replays may still run on it: started again`,
+		);
 	// C3-3: a server of its own still running as given is busy when slow to answer `/ok`, never gone: waited on, not
 	// started again (a restart only loads its graphs and schemas anew)
-	const isOwnAsGiven = Boolean(
-		port && pid && processIsAlive(pid) && isAsGiven(),
-	);
+	const isOwnAsGiven = isAlive && !isEarlierBenchs && isAsGiven();
 	const isServing =
 		isOwnAsGiven &&
 		(await answersOkWithin(port as number, setting.readyLimitMs));
@@ -257,7 +266,7 @@ export async function serveVersion(
 			...(version.log ? { log: version.log } : {}),
 		};
 	// a server up and answering, started again: say which of its files changed since, the cause of its new port
-	if (port && pid && processIsAlive(pid))
+	if (isAlive && !isEarlierBenchs)
 		for (const { path } of copiedFilesOf(
 			root,
 			setting.source,
@@ -286,6 +295,18 @@ export async function serveVersion(
 		...(await startServed(records, version, root, setting)),
 		installed,
 	};
+}
+
+/** The worktree's server as recorded at its start, that PID still the process started then (not a later program's). */
+function isRecordedStart(records: Records, root: string, pid: number): boolean {
+	const [startedPid, since] = (records.meta.get(startedKey(root)) ?? "")
+		.split(" ")
+		.map(Number);
+	return (
+		startedPid === pid &&
+		since !== undefined &&
+		isSameProcess(pid, since, startTimesOf(pid))
+	);
 }
 
 /** T59a: when a worktree last served a version, kept by its path: one unused for long is dropped at a start. */

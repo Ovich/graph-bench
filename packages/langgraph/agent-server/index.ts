@@ -60,8 +60,16 @@ export class AssistantsRefused extends Error {
 	constructor(
 		readonly why: "needs-credentials" | "failed",
 		readonly status: number,
+		/** No answer at all: in time, or a connection at all. */
+		unanswered?: "timeout" | "refused",
 	) {
-		super(`/assistants/search answered ${status}`);
+		super(
+			unanswered === "timeout"
+				? "/assistants/search: no answer in time"
+				: unanswered === "refused"
+					? "/assistants/search: the connection was refused"
+					: `/assistants/search answered ${status}`,
+		);
 	}
 }
 
@@ -246,7 +254,8 @@ function connectedTo(
 	return { ok: true, info, connection, graphs: () => graphs(connection) };
 }
 
-/** Every graph the server serves, one per `graph_id`, read from `/assistants/search` page by page. */
+/** Every graph the server serves, one per `graph_id`, read from `/assistants/search` page by page, each page waited on
+ * the connection's `readLimitMs` (default `REQUEST_TIMEOUT_MS`). */
 async function graphs(connection: ServerConnection): Promise<Graph[]> {
 	const byGraphId = new Map<string, Graph>();
 	for (let page = 0; page < ASSISTANTS_PAGES_MAX; page++) {
@@ -261,8 +270,10 @@ async function graphs(connection: ServerConnection): Promise<Graph[]> {
 					offset: page * ASSISTANTS_PAGE_SIZE,
 				}),
 			},
+			connection.readLimitMs,
 		);
-		if (fetched.kind === "failed") throw new AssistantsRefused("failed", 0);
+		if (fetched.kind === "failed")
+			throw new AssistantsRefused("failed", 0, fetched.why);
 		const { response } = fetched;
 		if (response.status === 401 || response.status === 403)
 			throw new AssistantsRefused("needs-credentials", response.status);

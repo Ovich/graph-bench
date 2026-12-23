@@ -126,6 +126,7 @@ const route = async (request: Request): Promise<Response> => {
 	if (mode === "never-ready") return new Response("starting", { status: 503 });
 	if (mode === "slow-schemas") return slowSchemas(path);
 	if (mode === "busy-ok") return busyOk(path);
+	if (mode === "held") return held(path);
 	if (mode !== "warming" || path === "/ok") return Response.json({ ok: true });
 	if (path === "/info") return Response.json({ langgraph_js_version: "0.0.0" });
 	if (path === "/assistants/search")
@@ -165,6 +166,13 @@ const busyOk = async (path: string): Promise<Response> => {
 	if (path === "/ok" && okAnswered) await Bun.sleep(3_000);
 	if (path === "/ok") okAnswered = true;
 	return Response.json({ ok: true });
+};
+/** C3-3: a server whose loop is held by runs it was left with (an earlier line's): every answer past a read's own 1.5 s
+ * bound, under a ready probe's 2 s. */
+const HELD_MS = 1_800;
+const held = async (path: string): Promise<Response> => {
+	await Bun.sleep(HELD_MS);
+	return path === "/ok" ? Response.json({ ok: true }) : slowSchemas(path);
 };
 // on ::1 as `langgraph dev` serves at localhost, never every interface (FIX11)
 Bun.serve({ port: Number(port), hostname: "::1", fetch: route });
