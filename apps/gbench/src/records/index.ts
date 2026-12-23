@@ -869,14 +869,17 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 							last: number | null;
 							open: number | null;
 							ended: string | null;
+							which: string | null;
 						},
 						[string]
 					>(
-						"SELECT COUNT(*) AS held, MAX(rowid) AS last, SUM(ended_at IS NULL) AS open, MAX(ended_at) AS ended FROM runs WHERE by_bench = 1 AND started_at >= ?",
+						`SELECT COUNT(*) AS held, MAX(rowid) AS last, SUM(ended_at IS NULL) AS open, MAX(ended_at) AS ended,
+						group_concat(run_id || ':' || IFNULL(ended_at, ''), ' ') AS which FROM runs WHERE by_bench = 1 AND started_at >= ?`,
 					)
 					.get(since);
 				return {
-					stamp: `${row?.held ?? 0}:${row?.last ?? 0}`,
+					// which runs and how each ended: a run deleted and another made in its place moves it too
+					stamp: `${row?.held ?? 0}:${row?.last ?? 0}:${row?.which ?? ""}`,
 					open: row?.open ?? 0,
 					...(row?.ended ? { lastEndedAt: row.ended } : {}),
 				};

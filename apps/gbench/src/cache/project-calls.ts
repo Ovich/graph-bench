@@ -183,11 +183,15 @@ function movedSince(
 	before: ProjectMarks,
 	now: ProjectMarks,
 ): { keys: Set<string>; runIds: Set<string> } | undefined {
+	// every row added since is a row more: none was deleted, as many rows more as the newest moved on
+	const onlyAdded = (
+		was: { held: number; last: number },
+		is: { held: number; last: number },
+	) => is.held >= was.held && is.held - was.held === is.last - was.last;
 	const isAdded =
-		now.calls.held >= before.calls.held &&
-		now.runs.held >= before.runs.held &&
-		now.captured.held >= before.captured.held &&
-		now.calls.held - before.calls.held === now.calls.last - before.calls.last &&
+		onlyAdded(before.calls, now.calls) &&
+		onlyAdded(before.runs, now.runs) &&
+		onlyAdded(before.captured, now.captured) &&
 		now.calls.ended - before.calls.ended <= now.calls.held - before.calls.held;
 	if (!isAdded) return undefined;
 	return {
