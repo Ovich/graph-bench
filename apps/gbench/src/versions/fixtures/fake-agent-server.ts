@@ -4,7 +4,7 @@
 // compiling a graph on its first read (SH-MJ1). With `answers` it is one whose graph `shop` (nodes plan, write, send) replies
 // in the name its run's config gives, and replies nothing to a run without one; an input's `fail` makes its run throw that,
 // and a thread's history is its last run's one final state (T83).
-const [port, mode] = process.argv.slice(2);
+const [port, mode, slowMs] = process.argv.slice(2);
 if (mode === "crash") {
 	console.error("fake server: cannot load graph agent_js");
 	process.exit(1);
@@ -124,6 +124,8 @@ const route = async (request: Request): Promise<Response> => {
 		if (answer) return answer;
 	}
 	if (mode === "never-ready") return new Response("starting", { status: 503 });
+	if (mode === "slow-schemas") return slowSchemas(path);
+	if (mode === "busy-ok") return busyOk(path);
 	if (mode !== "warming" || path === "/ok") return Response.json({ ok: true });
 	if (path === "/info") return Response.json({ langgraph_js_version: "0.0.0" });
 	if (path === "/assistants/search")
@@ -137,6 +139,32 @@ const route = async (request: Request): Promise<Response> => {
 	if (path === "/assistants/a1/schemas")
 		return Response.json({ state_schema: { properties: { topic: {} } } });
 	return new Response("no such route", { status: 404 });
+};
+/** C3-3: a TS server whose graph's schemas take `slowMs` on every read (a TypeScript compile in a worker), its `/ok` at once. */
+const slowSchemas = async (path: string): Promise<Response> => {
+	if (path === "/ok") return Response.json({ ok: true });
+	if (path === "/info") return Response.json({ langgraph_js_version: "0.0.0" });
+	if (path === "/assistants/search")
+		return Response.json([{ graph_id: "agent_js", assistant_id: "a1" }]);
+	if (path === "/assistants/a1/graph")
+		return Response.json({
+			nodes: [{ id: "__start__" }, { id: "plan" }, { id: "write" }],
+			edges: [],
+		});
+	if (path === "/assistants/a1/schemas") {
+		console.error("Cannot find module '../blocks/examples/classic-icons.typ'");
+		await Bun.sleep(Number(slowMs ?? 9_000));
+		return Response.json({ state_schema: { properties: { topic: {} } } });
+	}
+	return new Response("no such route", { status: 404 });
+};
+/** C3-3: a server busy once it is up (a TypeScript compile beside it): its first `/ok` at once, every later one past a
+ * probe's bound. */
+let okAnswered = false;
+const busyOk = async (path: string): Promise<Response> => {
+	if (path === "/ok" && okAnswered) await Bun.sleep(3_000);
+	if (path === "/ok") okAnswered = true;
+	return Response.json({ ok: true });
 };
 // on ::1 as `langgraph dev` serves at localhost, never every interface (FIX11)
 Bun.serve({ port: Number(port), hostname: "::1", fetch: route });

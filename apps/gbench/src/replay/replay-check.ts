@@ -44,7 +44,7 @@ export async function checkReplay(
 	if (refusal)
 		throw new ReplayEnded({ kind: "refused" }, `${versionName}: ${refusal}`);
 	const connection = { url: served.url, headers: {} };
-	const read = serverReadsOf(at, versionName, served);
+	const read = serverReadsOf(versionName, served);
 	// one request waited on: a JS server infers an Annotation graph's schemas in a new worker on each read until one
 	// ends, so a short bound sent again stacked them, gigabytes on a client's workspace (T34)
 	const checking = { ...connection, readLimitMs: served.readyLimitMs };
@@ -66,7 +66,7 @@ export async function checkReplay(
  * just before: a read that fails is tried again for the version's ready wait. What still fails
  * is refused with its cause and the version's log, never thrown past the verb.
  */
-function serverReadsOf(at: VersionsAt, versionName: string, served: Served) {
+function serverReadsOf(versionName: string, served: Served) {
 	const deadline = performance.now() + served.readyLimitMs;
 	return async <T>(what: string, read: () => Promise<T>): Promise<T> => {
 		for (;;) {
@@ -78,7 +78,8 @@ function serverReadsOf(at: VersionsAt, versionName: string, served: Served) {
 					await Bun.sleep(WARMING_PAUSE_MS);
 					continue;
 				}
-				const log = Versions.named(at, versionName).log;
+				// C3-3: the log of the server read, never what the version's record holds by then (another start's)
+				const { log } = served;
 				throw new ReplayEnded(
 					{ kind: "refused" },
 					`${versionName}'s server at ${served.url} failed reading ${what}: ${(error as Error).message}${log ? `; its log: ${log}` : ""}`,

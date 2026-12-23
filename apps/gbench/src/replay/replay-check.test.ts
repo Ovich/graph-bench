@@ -2,7 +2,13 @@
 // `/ok` before its first graph read does); a server that fails to start is refused with its cause and its log.
 
 import { afterAll, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { git } from "../lib/git-fixture";
@@ -103,3 +109,34 @@ test("a node is found in the drawing by its first two levels; a subgraph drawn w
 	expect(isDrawn(sent, ["research", "think"])).toBe(true);
 	expect(isDrawn(sent, ["review", "think"])).toBe(false);
 });
+
+test("C3-3: a server whose schemas take seconds is started once: every case after the first is checked on it, never on a server started again", async () => {
+	const { check, records } = await projectServing(
+		"slow-schemas",
+		"slow-schemas 4000",
+	);
+	const first = await check();
+	const second = await check();
+	const third = await check();
+	expect(second.served).toMatchObject({ reused: true, pid: first.served.pid });
+	expect(third.served).toMatchObject({ reused: true, pid: first.served.pid });
+	expect(existsSync(join(Versions.logsOf(records), "original.1.log"))).toBe(
+		false,
+	);
+}, 90_000);
+
+test("C3-3: a server of this instance still running, as given, but slow to answer /ok is busy, not gone: reused, never started again", async () => {
+	const { records } = await projectServing("busy-ok", "busy-ok");
+	const at = { records, folder: records.project.folder } as VersionsAt;
+	const hook = {
+		nodeFile: "",
+		nodeOptionsFor: () => "",
+		refusalIn: () => undefined,
+	};
+	const first = await Versions.serve(at, "original", { hook, readyLimitS: 30 });
+	const again = await Versions.serve(at, "original", { hook, readyLimitS: 30 });
+	expect(again).toMatchObject({ reused: true, pid: first.pid });
+	expect(existsSync(join(Versions.logsOf(records), "original.1.log"))).toBe(
+		false,
+	);
+}, 90_000);
