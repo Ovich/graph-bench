@@ -1,6 +1,6 @@
 // The experiments as the page and the index list them: a version's result, what became of it, how far the one under way is,
 // and the best so far.
-import { expect, test } from "bun:test";
+import { expect, setSystemTime, test } from "bun:test";
 import { EXIT, type OverviewExperiment } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { budgetBriefLine } from "../cost";
@@ -356,12 +356,38 @@ test("T116d: the brief's status lines: the instance idle, the running experiment
 		await Bun.sleep(10);
 		waiting = Overview.briefLines(shop.records);
 	}
+	// read as the judge files are drawn: the fixture's records keep their own clock
+	const drawnAt = seen(shop).stage?.times?.at(-1)?.startedAt as string;
+	setSystemTime(new Date(Date.parse(drawnAt) + 1_000));
+	waiting = Overview.briefLines(shop.records);
+	setSystemTime();
 	expect(waiting[0]).toBe("instance: busy · exp:1, below");
 	// T150: no estimate before 2 are in; T149: the time so far since its judge files were drawn
 	expect(waiting[1]).toMatch(
 		/^experiment exp:1 running: judging v1 · 0 of 72 judgments, estimating… · (under a minute|\d+ min|\d+ h( \d+ min)?) so far · 4 judge files waiting: gbench judge$/,
 	);
 	expect(waiting).toHaveLength(2);
+	await shop.judged(trying);
+}, 20_000);
+
+test("judging's stall is told from its records alone: a process reading them 30 min after the judge files were drawn says it at once", async () => {
+	const shop = await shopStarted();
+	const trying = shop.tryIt(shop.worktree("a", SOONER));
+	let drawnAt: string | undefined;
+	for (let tries = 0; tries < 200 && !drawnAt; tries++) {
+		await Bun.sleep(10);
+		drawnAt = seen(shop).stage?.times?.find((each) => each.at === 3)?.startedAt;
+	}
+	try {
+		// the first read of this count in this process, 30 min on: no move remembered, the records' time alone
+		setSystemTime(new Date(Date.parse(drawnAt as string) + 30 * 60_000 + 1_000));
+		expect(Overview.briefLines(shop.records)[1]).toContain(
+			"judging v1 · 0 of 72 judgments · stalled 30 min on the judging agent: gbench judge",
+		);
+		expect(seen(shop).stage?.since).toBe(drawnAt);
+	} finally {
+		setSystemTime();
+	}
 	await shop.judged(trying);
 }, 20_000);
 

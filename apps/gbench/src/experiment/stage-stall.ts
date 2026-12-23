@@ -25,13 +25,14 @@ export function replaysStalledWords(
 
 /**
  * ` · stalled 6 min on the judging agent: gbench judge`, as of the count's last move: none in for three times what each
- * judgment took at its recent rate (T150's `perMinute`), and never under 5 min.
+ * judgment took at its recent rate (T150's `perMinute`), and never under 5 min; none where the records hold no time.
  */
 export function judgingStalledWords(
-	since: string,
+	since: string | undefined,
 	now = Date.now(),
 	perMinute?: number,
 ): string {
+	if (since === undefined) return "";
 	const eachMs = perMinute ? 60_000 / perMinute : 0;
 	const standingMs = now - Date.parse(since);
 	return standingMs < Math.max(FLOOR_MS, TIMES_THE_PACE * eachMs)

@@ -1649,7 +1649,10 @@ test("T144, V5-m6, T150 parity: judging's count, rate and time left, from the re
 		files = running ? Compare.filesToJudge(shop.records, running.n) : [];
 	}
 	await judgeVerbOf({ answerMs: 500, startMs: 100 })(shop.context);
-	const t0 = Date.now();
+	// read from the judge files drawn, on the fixture's clock its records keep
+	const t0 = Date.parse(
+		Overview.stageNow(shop.records)?.times?.at(-1)?.startedAt as string,
+	);
 	const said: string[] = [];
 	try {
 		// a judge file answered every 40 s, the stage read at each: the rate comes once a minute of answers tells it
