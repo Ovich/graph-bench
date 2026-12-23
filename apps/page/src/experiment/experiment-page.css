@@ -188,7 +188,7 @@ small.xp-room > .xp-score-interval {
 	grid-template-columns: var(--xp-tracks);
 	grid-template-rows: minmax(0, 1fr);
 	min-height: 0;
-	/* what slides in comes from past the edge */
+	/* nothing a panel holds spills past the panels' edge */
 	overflow: clip;
 }
 .xp-panel {
