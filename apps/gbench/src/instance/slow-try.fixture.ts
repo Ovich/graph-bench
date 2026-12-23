@@ -104,7 +104,13 @@ console.log("ready");
 
 const told = console[Symbol.asyncIterator]();
 await told.next();
-const line = shop.tryIt(shop.worktree("sooner", "Monday it comes, thank you"));
+// its replays first (--until replays), then judged whole: one comparison, as the page's specs watch it. SQ9/SQ11 switch
+// this back to a plain try in waves once "nothing moves" holds across waves (hollow pairs at final size).
+const line = (async () => {
+	const made = shop.worktree("sooner", "Monday it comes, thank you");
+	await shop.tryIt(made, { until: "replays" });
+	return await shop.tryIt("v1");
+})();
 const both = Promise.all([line, judging()]);
 await told.next();
 held.resolve();

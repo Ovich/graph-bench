@@ -105,17 +105,6 @@ const roundOfVersion = (
 ): RoundRecord | undefined =>
 	records.experiments.get(n)?.setup.rounds?.[version];
 
-const replaysSummed = (one: ReplaysDone, other: ReplaysDone): ReplaysDone => ({
-	cost: one.cost + other.cost,
-	sent: one.sent + other.sent,
-	of: one.of + other.of,
-	before: one.before + other.before,
-	reused: one.reused + other.reused,
-	crashed: [...one.crashed, ...other.crashed],
-	lost: [...one.lost, ...other.lost],
-	unanswered: one.unanswered + other.unanswered,
-});
-
 /** The experiment as the records hold it now, asking `replays` a case from here on. */
 function askingReplays(
 	records: Records,
@@ -148,7 +137,10 @@ export function outOfReachBeforeOf(
 	return conversations < least ? { conversations, needed: least } : undefined;
 }
 
-/** A round judged whole, asked more replays a case: those missing sent on every case at once, then read whole again. */
+/**
+ * Replays sent on every case at once, then read whole: a round judged whole asked more replays a case, or `--until
+ * replays`, which asks no judge to read a wave by.
+ */
 async function moreReplays(
 	context: VerbContext<Records>,
 	ways: Ways,
@@ -192,7 +184,11 @@ export async function roundRun(
 	}
 	if (!lackingOf(records, experiment, [name], asked.replays))
 		return { kind: "complete" };
-	if (recorded?.done.some(({ wave }) => wave === plan.waves.length))
+	// no judge to read a wave by: every replay missing at once, no round begun; a later try reads them whole
+	if (
+		asked.isReplaysOnly ||
+		recorded?.done.some(({ wave }) => wave === plan.waves.length)
+	)
 		return await moreReplays(context, ways, version, experiment, asked);
 	const before = outOfReachBeforeOf(records, experiment, name, asked);
 	if (before) return { kind: "out of reach", ...before };
@@ -265,7 +261,6 @@ async function wavesRun(
 	const judged = round().done.map(({ wave }) => wave);
 	const first = judged.length ? Math.max(...judged) + 1 : 0;
 	const last = asked.isQuick ? 0 : of;
-	let replayed: ReplaysDone | undefined;
 	for (let wave = first; wave <= last; wave++) {
 		const done = await versionReplayed(context, ways, version, {
 			experiment: records.experiments.get(n) as ExperimentRecord,
@@ -273,9 +268,7 @@ async function wavesRun(
 			cases: casesOfWave(plan, wave),
 			replays: wave === 0 ? 1 : asked.replays,
 		});
-		replayed = replayed ? replaysSummed(replayed, done) : done;
 		const experiment = askingReplays(records, n, asked.replays);
-		if (asked.isReplaysOnly) continue;
 		if (done.sent)
 			context.say?.(
 				`  ${name}: ${wave === 0 ? "quick look" : `wave ${wave} of ${of}`} replayed; its outputs wait for the judging agent`,
@@ -332,8 +325,6 @@ async function wavesRun(
 		});
 		return { kind: "stopped", stop, afterWave: wave, isNew: true, plan };
 	}
-	if (asked.isReplaysOnly && replayed)
-		return { kind: "replayed", done: replayed };
 	if (asked.isQuick) {
 		const comparison = records.comparisons.get(
 			round().done.find(({ wave }) => wave === 0)?.comparison ?? 0,
