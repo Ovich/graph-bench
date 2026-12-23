@@ -133,6 +133,40 @@ test("T50: what stopped its line stands, with its cause and next line, on the ex
 	});
 });
 
+test("V9-1: an --only look that fails keeps its failure to the look: the experiment's state and halt stay its own, a look gone well clears none", async () => {
+	const shop = await shopStarted();
+	const before = seen(shop).stage;
+	const look = { only: "r2" };
+	Halts.note(
+		shop.records,
+		"try",
+		"gbench try ../v9-scratch --only r2",
+		{
+			exit: EXIT.failed,
+			text: "f045446 not ready: its server ended before it answered",
+			next: ["gbench try ../v9-scratch --only r2"],
+		},
+		look,
+	);
+	expect(seen(shop).stage).toEqual(before);
+	const stopped = {
+		exit: EXIT.failed,
+		text: "v2's server stopped after 7 of 18 replays",
+		next: ["gbench try v2"],
+	};
+	Halts.note(shop.records, "try", "gbench try v2", stopped);
+	const halt = seen(shop).stage?.halt;
+	expect(halt?.cause).toBe("v2's server stopped after 7 of 18 replays");
+	Halts.note(
+		shop.records,
+		"try",
+		"gbench try ../a --only r2",
+		{ exit: EXIT.done, text: "a · it says: Monday", next: [] },
+		look,
+	);
+	expect(seen(shop).stage?.halt).toEqual(halt);
+});
+
 test("D2-2: a line stopped with its judge files waiting: the halted version's stage says them, as the experiment's does, its next `gbench judge`", async () => {
 	const shop = shopWith({ conversations: 24 });
 	await shop.judged(shop.start());

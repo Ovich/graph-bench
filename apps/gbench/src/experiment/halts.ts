@@ -1,7 +1,12 @@
 // What last stopped an experiment's line (T50): a refusal, a stop or an error `start`, `try` or `finish` answered, kept in
 // the records until one of them answers again, so the page and `show` say it with its cause after the line is gone and
 // after the bench started again.
-import { EXIT, type VerbAnswer, type VerbName } from "@graph-bench/contracts";
+import {
+	EXIT,
+	type VerbAnswer,
+	type VerbName,
+	type VerbRequest,
+} from "@graph-bench/contracts";
 import { lineKindOf } from "../lib/command-lines";
 import type { Records } from "../records";
 
@@ -23,14 +28,19 @@ const goesOn = (exit: VerbAnswer["exit"]) =>
 	exit === EXIT.done || exit === EXIT.stillRunning;
 
 export const Halts = {
-	/** Each answer of a line's verb: kept when it stopped there, cleared when one went on. */
+	/**
+	 * Each answer of a line's verb: kept when it stopped there, cleared when one went on. V9-1: an `--only` look is no line
+	 * of the experiment's: its failure is the look's (`show <commit>` reads it), the experiment's state its own.
+	 */
 	note(
 		records: Records,
 		verb: VerbName,
 		command: string,
 		{ exit, text, next }: Pick<VerbAnswer, "exit" | "text" | "next">,
+		flags: VerbRequest["flags"] = {},
 	): void {
 		if (!LINE_VERBS.includes(verb)) return;
+		if (verb === "try" && flags.only !== undefined) return;
 		const halt: Halt | undefined = goesOn(exit)
 			? undefined
 			: {
