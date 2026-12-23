@@ -30,6 +30,8 @@ interface Underway {
 	last: Promise<unknown>;
 	/** What is being done now, in words; a rate limit's next try, epoch ms. */
 	doing: string;
+	/** Since when `doing` says what it says, epoch ms: words that never move tell a stuck line (C3-4). */
+	doingSince: number;
 	nextTry?: number;
 	/** Replays sent and not back yet, and when one last came back (or the first went out), epoch ms (W-3b). */
 	replays: ReplaysInFlight;
@@ -44,6 +46,8 @@ interface Underway {
 	};
 	/** The newest comparison there was when what is under way began: a later one is its own. */
 	before: number;
+	/** The line under way, as typed, and when it began, epoch ms: a judging agent that asked since is there (C3-4). */
+	began?: { line: string; at: number };
 	/** When each judge file was handed out: another lead is not given it meanwhile. */
 	handed: HandedOut;
 	/** The project's records as last asked through: one closed and opened again (an upgrade) is written through the new. */
@@ -58,6 +62,7 @@ function underwayIn(records: Records): Underway {
 		lines: new Map(),
 		last: Promise.resolve(),
 		doing: "",
+		doingSince: 0,
 		replays: NONE_IN_FLIGHT,
 		before: 0,
 		handed: new Map(JSON.parse(records.meta.get(HANDED_OUT_KEY) ?? "[]")),
@@ -93,6 +98,7 @@ export const Work = {
 		if (same) return same;
 		const answer = now.last.then(() => {
 			now.ended = undefined;
+			now.began = { line: line.trim(), at: Date.now() };
 			now.before = records.comparisons.newest(1)[0]?.n ?? 0;
 			return work();
 		});
@@ -112,6 +118,7 @@ export const Work = {
 		const ended = now.last.then(() => {
 			now.lines.delete(asked);
 			if (!now.lines.size) {
+				now.began = undefined;
 				now.doing = "";
 				now.replays = NONE_IN_FLIGHT;
 			}
@@ -123,6 +130,7 @@ export const Work = {
 	/** Says what is being done now; read by the judging agent while it waits. */
 	says: (records: Records, doing: string, nextTry?: number) => {
 		const now = underwayIn(records);
+		if (doing !== now.doing) now.doingSince = Date.now();
 		now.doing = doing;
 		now.nextTry = nextTry;
 	},
@@ -143,6 +151,10 @@ export const Work = {
 		underwayIn(records).nextTry,
 	before: (records: Records): number => underwayIn(records).before,
 	doing: (records: Records): string => underwayIn(records).doing,
+	/** Since when what is being done says what it says, epoch ms. */
+	doingSince: (records: Records): number => underwayIn(records).doingSince,
+	/** The line under way and when it began; undefined while none runs. */
+	began: (records: Records): Underway["began"] => underwayIn(records).began,
 	ended: (records: Records): Underway["ended"] => underwayIn(records).ended,
 	/** As a bench started anew finds the project: nothing under way, no line ended. */
 	forget: (records: Records): void => RecordsOf.forgetMemory(records, UNDERWAY),

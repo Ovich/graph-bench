@@ -157,11 +157,15 @@ export async function judged(
 			heardAt = Date.now();
 		}
 		Work.says(records, `${name}: ${plural(files.length, "file")} to judge`);
-		const isTaken = files.some(({ path }) => handed.has(path));
-		const absent = Date.now() - Math.max(heardAt, Work.judgeAskedAt(records));
-		if (!isTaken && absent > wait.takenMs)
+		const now = Date.now();
+		const isTaken = files.some(({ path }) => Compare.isOut(path, handed, now));
+		const askedAt = Work.judgeAskedAt(records);
+		// C3-4: one that asked during this line is there, only busy (its judges of an earlier set coming back): the answer wait
+		const isHeardInLine = askedAt >= (Work.began(records)?.at ?? now);
+		const absentMostMs = isHeardInLine ? wait.answerMs : wait.takenMs;
+		if (!isTaken && now - Math.max(heardAt, askedAt) > absentMostMs)
 			throw new Stopped(
-				`${plural(files.length, "file")} to judge and no judging agent asked for them in ${Math.round(wait.takenMs / 1000)} s`,
+				`${plural(files.length, "file")} to judge and no judging agent asked for them in ${durationText(absentMostMs)}`,
 				[
 					againLine,
 					`start the judging agent beside the same line, in a shell of its own: ${judgingAgentLine()}`,
@@ -177,6 +181,12 @@ export async function judged(
 		await Bun.sleep(wait.pollMs);
 	}
 }
+
+/** `60 s` under two minutes, `25 min` from there. */
+const durationText = (ms: number): string =>
+	ms < 120_000
+		? `${Math.round(ms / 1000)} s`
+		: `${Math.round(ms / 60_000)} min`;
 
 /** A line's stop on judge files no agent asked for or answered (the two `judged` throws): over once none waits (SH3-3, V5-1). */
 export const isJudgesStop = (cause: string): boolean =>

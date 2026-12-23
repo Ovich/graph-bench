@@ -265,3 +265,88 @@ test("V5-1: the line stopped for no judging agent, its files answered afterwards
 	expect(after.next).toEqual(["gbench show"]);
 	expect(performance.now() - began).toBeLessThan(2_000);
 }, 60_000);
+
+test("C3-4: a judging agent that asked during the line, slow to ask again, is never taken for none: the line waits for it", async () => {
+	const shop = shopWith();
+	shop.ways.wait = { pollMs: 5, takenMs: 300, answerMs: 4_000 };
+	const line = shop.start();
+	await Bun.sleep(20);
+	// the judging agent asked at the line's start, then is busy (its judges of an earlier set coming back) past the 60 s
+	Work.judgeAsked(shop.records);
+	await Bun.sleep(700);
+	const answer = await shop.judged(line);
+	expect(answer.text).not.toContain("no judging agent asked");
+	expect(answer.exit).toBe(0);
+});
+
+test("C3-4: an agent takes files and dies: another asks, waits out the lease, and is given the same files", async () => {
+	const shop = shopWith();
+	shop.ways.wait = { pollMs: 5, takenMs: 4_000, answerMs: 20 * 60_000 };
+	const line = shop.start();
+	const taken = (
+		(await judgeVerbOf({ answerMs: 2_000, startMs: 100 })(shop.context))
+			.data as { files: string[] }
+	).files;
+	// within the lease: still with the judges
+	const early = await judgeVerbOf({ answerMs: 50, startMs: 100 })(shop.context);
+	expect(early.exit).toBe(3);
+	setSystemTime(new Date(Date.now() + 11 * 60_000));
+	const again = await judgeVerbOf({ answerMs: 2_000, startMs: 100 })(
+		shop.context,
+	);
+	expect((again.data as { files: string[] }).files).toEqual(taken);
+	for (const file of taken) answerJudgeFile(file);
+	expect((await line).exit).toBe(0);
+});
+
+test("C3-4: files given up are said so while another line runs, never 'still with the judges'", async () => {
+	const shop = shopWith();
+	const judge = judgeVerbOf({ answerMs: 2_000, startMs: 100 });
+	const line = shop.start();
+	for (let times = 1; times <= 3; times++) {
+		await judge(shop.context);
+		setSystemTime(new Date(Date.now() + 11 * 60_000));
+	}
+	expect((await line).exit).toBe(1);
+	const held = Work.done(shop.context, "gbench try a", () =>
+		Bun.sleep(1_500).then(
+			() => ({ text: "done", exit: 0, next: [] }) as unknown as VerbAnswer,
+		),
+	);
+	const answer = await judgeVerbOf({ answerMs: 500, startMs: 100 })(
+		shop.context,
+	);
+	expect(answer.text).not.toContain("still with the judges");
+	expect(answer.text).toContain("given up");
+	expect(answer.exit).toBe(1);
+	await held;
+});
+
+test("C3-4: a line stuck on its server, nothing moving for 10 min: judge says the server is failing and ends, never waits on it", async () => {
+	const shop = shopWith();
+	let release = () => {};
+	const held = Work.done(shop.context, "gbench try a", async () => {
+		Work.says(shop.records, "v8: starting its server");
+		await new Promise<void>((done) => {
+			release = done;
+		});
+		return { text: "done", exit: 0, next: [] } as unknown as VerbAnswer;
+	});
+	await Bun.sleep(10);
+	// a minute in: slow is not stuck, the judge only waited
+	const slow = await judgeVerbOf({ answerMs: 50, startMs: 60_000 })(
+		shop.context,
+	);
+	expect(slow.exit).toBe(3);
+	setSystemTime(new Date(Date.now() + 62 * 60_000));
+	const stuck = await judgeVerbOf({ answerMs: 50, startMs: 60_000 })(
+		shop.context,
+	);
+	expect(stuck.exit).toBe(1);
+	expect(stuck.text).toContain("v8: starting its server");
+	expect(stuck.text).toContain("62 min");
+	expect(stuck.text).toContain("gbench doctor");
+	expect(stuck.next).toContain("gbench doctor");
+	release();
+	await held;
+});
