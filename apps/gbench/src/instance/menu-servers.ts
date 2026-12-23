@@ -10,6 +10,7 @@ import { Capture, captureFieldsOf } from "../capture";
 import type { AttachedGraphs } from "../discovery";
 import { checkoutNameOf } from "../lib/repository";
 import type { Records, RunCountOfGraph } from "../records";
+import { isServedByApp } from "../runs";
 
 /** What the menu's servers are read from: the records and attached servers, per checkout where several are served. */
 interface MenuServersOptions {
@@ -152,7 +153,7 @@ function appCapturedStateOf(
 	counted: RunCountOfGraph | undefined,
 	state: GraphServingState,
 ): GraphServingState | undefined {
-	if (!counted?.fromApp || state === "up") return state;
+	if (!isServedByApp(counted, state)) return state;
 	return records.recordings.current() ? "up" : undefined;
 }
 

@@ -59,6 +59,7 @@ import {
 	THREAD_GONE_WORDS,
 	threadGone,
 } from "./run-words";
+import { isServedByApp } from "./served-by-app";
 
 function runLine(
 	run: RunFacts & { parent?: RunParent },
@@ -134,6 +135,9 @@ const SERVING_WORDS: Record<GraphServingState, string> = {
 	"not-attached": "no attached server serves it",
 };
 
+/** L-7: a graph the app captured runs of, no server serving it now. */
+const APP_SERVED_WORDS = "served by the app (no graph server)";
+
 async function graphAnswer(
 	runs: FolderRuns,
 	context: InstanceContext,
@@ -148,11 +152,22 @@ async function graphAnswer(
 		runs.records,
 		runs.records.runs.list({ graphId, limit: SHOW_RUNS_MAX }),
 	);
+	// L-7: the app's runs, no server serving it now: said as the page's menu groups it, never its server's state
+	const isAppServed = isServedByApp(
+		runs.records.runs
+			.countsByGraph()
+			.find((counted) => counted.graphId === graphId),
+		row.state,
+	);
 	const text = [
-		`${graphId}  ${row.url}  ${row.language}  ${SERVING_WORDS[row.state]}`,
+		isAppServed
+			? `${graphId}  ${row.language}  ${APP_SERVED_WORDS}`
+			: `${graphId}  ${row.url}  ${row.language}  ${SERVING_WORDS[row.state]}`,
 		drawing
 			? drawingText(drawing)
-			: `structure: can't be read from ${row.url} now`,
+			: isAppServed
+				? "structure: none read, no graph server serves it"
+				: `structure: can't be read from ${row.url} now`,
 		graphRuns.length ? "runs, newest first:" : "no runs yet",
 		...graphRuns.map((run) =>
 			runLine(run, context.records.checkouts.haveRunsOfSeveral()),
@@ -167,7 +182,7 @@ async function graphAnswer(
 			[await firstRunLineOf(runs, graphId)],
 			EXIT.done,
 			{
-				graph: row,
+				graph: isAppServed ? { ...row, servedBy: "app" } : row,
 				structure: drawing,
 				runs: graphRuns,
 			},
