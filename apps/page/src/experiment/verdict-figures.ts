@@ -4,6 +4,8 @@ import {
 	type CriterionStanding,
 	type CriterionVerdict,
 	type OverviewVerdict,
+	type RoundStop,
+	roundStandingWordOf,
 	type StandingWord,
 	scoreOf,
 	standingWordOf,
@@ -51,6 +53,31 @@ export function outcomeResultOf(word: string): {
 		return { word, mark: "·", tone: "plain" };
 	if (word.startsWith("quick look")) return { word, tone: "plain" };
 	return { word, mark: "~", tone: "plain" };
+}
+
+/** A question read on a round's waves so far, under the bar's `least` (sequential-testing §2.6): too few to tell. */
+export const isTooFewOf = (
+	verdict: Pick<CriterionVerdict, "standing" | "partial" | "n" | "needed">,
+): boolean =>
+	verdict.standing === "too few cases" ||
+	(verdict.partial === true && verdict.n < verdict.needed);
+
+/** A question's result in one word on its row, the round's word while it runs in waves (sequential-testing §2.6): never
+ * better or worse before its last wave; under `least` can't tell; running, `· not a verdict`, uncoloured; stopped, can't
+ * tell. A comparison of whole versions reads as `resultOf`. */
+export function questionResultOf(
+	verdict: CriterionVerdict,
+	stop?: RoundStop,
+): Result {
+	if (!verdict.partial || verdict.standing === "not judged yet")
+		return resultOf(verdict);
+	if (isTooFewOf(verdict)) return RESULTS["can't tell"];
+	const {
+		word,
+		mark = "·",
+		tone,
+	} = outcomeResultOf(roundStandingWordOf(verdict, stop));
+	return { word, mark, tone };
 }
 
 /** The standings that are no result yet (SH3-10, V5-4). */

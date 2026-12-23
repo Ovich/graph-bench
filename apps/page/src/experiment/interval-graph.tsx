@@ -8,6 +8,7 @@ import {
 	type CriterionVerdict,
 	casesByWay,
 	type MainResult,
+	type RoundStop,
 	tooFewWordsOf,
 	unitWordsOf,
 } from "@graph-bench/contracts";
@@ -18,10 +19,11 @@ import { bandPlacesOf, NoiseBand } from "./noise-band";
 import {
 	figureOf,
 	intervalWordsOf,
+	isTooFewOf,
 	outcomeResultOf,
+	questionResultOf,
 	type ResultTone,
 	rangeWordsOf,
-	resultOf,
 } from "./verdict-figures";
 import "./interval-graph.css";
 
@@ -29,13 +31,16 @@ import "./interval-graph.css";
 const WIDEST_INTERVAL = "−100 to +100";
 
 /** How the interval is read, true to the record: the result it says, and why where the line alone would say otherwise. */
-export function readingOf(verdict: CriterionVerdict): {
+export function readingOf(
+	verdict: CriterionVerdict,
+	stop?: RoundStop,
+): {
 	said: string;
 	word: string;
 	tone: string;
 } {
 	const { standing, moved, n } = verdict;
-	const { word, tone } = resultOf(verdict);
+	const { word, tone } = questionResultOf(verdict, stop);
 	const { line } = bandPlacesOf(verdict);
 	const isTouching = !line || (line.low <= 50 && line.high >= 50);
 	const unit = unitWordsOf(verdict);
@@ -102,9 +107,10 @@ export function criterionTipOf(
 	cases: readonly CaseSummary[],
 	a: string,
 	b: string,
+	stop?: RoundStop,
 ): NoiseTipSays {
-	const { said, word } = readingOf(verdict);
-	const { mark } = resultOf(verdict);
+	const { said, word } = readingOf(verdict, stop);
+	const { mark } = questionResultOf(verdict, stop);
 	const went = casesByWay(cases, verdict.reading);
 	const counted = went.worse.length + went.same.length + went.better.length;
 	return {
@@ -112,7 +118,7 @@ export function criterionTipOf(
 		rows: [
 			[
 				"result",
-				verdict.standing === "too few cases"
+				isTooFewOf(verdict)
 					? `can't tell · too few ${unitWordsOf({ ...verdict, n: 2 })}`
 					: `${figureOf(verdict)} (${intervalWordsOf(verdict)})`,
 			],
@@ -158,10 +164,11 @@ export function CriterionInterval(props: {
 	tip: NoiseTipSays;
 	/** Pressed, the cases behind it, as before its tip came. */
 	onCases: () => void;
+	roundStop?: RoundStop | undefined;
 }) {
 	const { verdict, isMain } = props;
-	const isTooFew = verdict.standing === "too few cases";
-	const { tone } = resultOf(verdict);
+	const isTooFew = isTooFewOf(verdict);
+	const { tone } = questionResultOf(verdict, props.roundStop);
 	const graph = (
 		<NoiseBand
 			source={verdict}
@@ -200,7 +207,7 @@ const scoredOf = (main: MainResult) => ({
 });
 
 /** A list's main question read too early: fewer judged than a result needs. */
-const isTooFewOf = ({ n, needed }: MainResult): boolean => n < needed;
+const isMainTooFewOf = ({ n, needed }: MainResult): boolean => n < needed;
 
 /** A list row's tip: the main question's result, its noise band, how it reads, its scale. */
 function mainTipOf(main: MainResult): NoiseTipSays {
@@ -211,7 +218,7 @@ function mainTipOf(main: MainResult): NoiseTipSays {
 		rows: [
 			[
 				"result",
-				isTooFewOf(main)
+				isMainTooFewOf(main)
 					? `can't tell · too few conversations: ${main.n} judged, a result needs ${main.needed}`
 					: `${figureOf(scored)} (${intervalWordsOf(scored)})`,
 			],
@@ -245,7 +252,7 @@ export function VersionInterval({ main }: { main: MainResult }) {
 	const { tone } = outcomeResultOf(main.word);
 	return (
 		<NoiseTip tip={mainTipOf(main)} className="interval-mark">
-			{isTooFewOf(main) ? (
+			{isMainTooFewOf(main) ? (
 				<span className="interval-few">too few conversations</span>
 			) : (
 				<NoiseBand source={scoredOf(main)} tone={tone} />
@@ -259,7 +266,7 @@ export function ExperimentInterval({ main }: { main: MainResult }) {
 	const { tone } = outcomeResultOf(main.word);
 	return (
 		<NoiseTip tip={mainTipOf(main)} className="interval-mark list-interval">
-			{isTooFewOf(main) ? (
+			{isMainTooFewOf(main) ? (
 				<>
 					<MainWord word="can't tell" />
 					<span className="xp-faint"> · too few</span>

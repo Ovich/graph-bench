@@ -262,3 +262,65 @@ test("the Chart column stands between Best and Results, 240 to 360; with too lit
 	expect(tight[2]).toBeGreaterThanOrEqual(240);
 	expect(tight.reduce((sum, each) => sum + each, 0)).toBeLessThanOrEqual(1300);
 });
+
+test("§2.6: a round's wave read so far never says better or worse: under `least` too few, no line; running, not a verdict, uncoloured; stopped, can't tell", () => {
+	const gridOf = (
+		verdicts: CriterionVerdict[],
+		roundStop?: { afterWave: number; why: "futility" },
+	) =>
+		renderToStaticMarkup(
+			<CriterionGrid
+				detail={{
+					...detail,
+					conversations: 7,
+					comparison: { ...detail.comparison, verdicts },
+				}}
+				roundStop={roundStop}
+				choice={{
+					filter: { all: true },
+					order: { by: { name: true }, lowestFirst: true },
+					isUnderWay: false,
+					byCase: [],
+					onFilter: () => {},
+					onOrder: () => {},
+				}}
+				onShow={() => {}}
+			/>,
+		);
+	const wave1 = { partial: true as const, n: 3 };
+	const early = gridOf([
+		main({
+			...wave1,
+			standing: "no clear difference",
+			winRate: scored(40, -10, 90),
+		}),
+		{ ...guard(0, -0.13, 0.13), ...wave1 },
+	]);
+	// the main row: too few, how many of how many; the guard reads no loss seen nowhere
+	expect(textOf(early)).toContain(
+		"can't tell · too few cases too few conversations · 3 of 7 judged",
+	);
+	expect(textOf(early)).not.toContain("no loss seen");
+	expect(early).not.toContain("noise-band-line");
+	const running = gridOf([
+		main({
+			partial: true,
+			standing: "no clear difference",
+			winRate: scored(57, -30, 144),
+		}),
+	]);
+	expect(textOf(running)).toContain("· not a verdict");
+	expect(running).toContain('class="noise-band plain main"');
+	const stopped = gridOf(
+		[
+			main({
+				partial: true,
+				standing: "no clear difference",
+				winRate: scored(10, -40, 60),
+			}),
+		],
+		{ afterWave: 1, why: "futility" },
+	);
+	expect(textOf(stopped)).toContain("~ can't tell");
+	expect(textOf(stopped)).not.toContain("not a verdict");
+});

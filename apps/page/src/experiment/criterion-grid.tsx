@@ -10,6 +10,7 @@ import {
 	type ComparisonState,
 	type CriterionVerdict,
 	casesByWay,
+	type RoundStop,
 	type Way,
 } from "@graph-bench/contracts";
 import { type ReactNode, useState } from "react";
@@ -34,7 +35,9 @@ import { resultDetailsOf } from "./result-details";
 import {
 	besideWordsOf,
 	figureOf,
+	isTooFewOf,
 	noResultWordsOf,
+	questionResultOf,
 	resultOf,
 	scoreToldOf,
 } from "./verdict-figures";
@@ -122,7 +125,7 @@ const INTERVAL_LEAST = 200;
 const INTERVAL_NARROW = 100;
 
 function columnsOf(
-	{ detail, choice, onShow, onBeside }: GridProps,
+	{ detail, choice, onShow, onBeside, roundStop }: GridProps,
 	form: Form,
 ): GridColumn<CriterionVerdict>[] {
 	const isNarrow = form !== "whole";
@@ -147,10 +150,12 @@ function columnsOf(
 		return words && <span className="xp-faint">{words}</span>;
 	};
 	const resultCell = whole((verdict) => {
-		// V5-4: too few cases once every answer is in, never while they come
+		// V5-4: too few cases once every answer is in, never while they come; a round's wave under `least` as well (§2.6)
 		const noResult = noResultCell(verdict);
 		if (noResult) return noResult;
-		const { word, mark, tone } = resultOf(verdict);
+		if (isTooFewOf(verdict))
+			return <span className="xp-faint">can't tell · too few cases</span>;
+		const { word, mark, tone } = questionResultOf(verdict, roundStop);
 		return (
 			<span
 				className={tone === "plain" ? "xp-faint" : `xp-${tone}`}
@@ -233,9 +238,13 @@ function columnsOf(
 				"A change from −100 to +100, 0 none: how much more often judges prefer this version than not, or its difference in grade or pass rate over how far it can move",
 			holds: "num",
 			room: 58,
-			cell: whole((verdict) => (
-				<span title={scoreToldOf(verdict, a, b)}>{figureOf(verdict)}</span>
-			)),
+			// a round's wave under `least`: no figure, as no interval and no mark (sequential-testing §2.6)
+			cell: whole(
+				(verdict) =>
+					!(verdict.partial && isTooFewOf(verdict)) && (
+						<span title={scoreToldOf(verdict, a, b)}>{figureOf(verdict)}</span>
+					),
+			),
 		},
 		{
 			key: "interval",
@@ -252,7 +261,8 @@ function columnsOf(
 								verdict={verdict}
 								isMain={isMain}
 								conversations={detail.conversations}
-								tip={criterionTipOf(verdict, cases, a, b)}
+								roundStop={roundStop}
+								tip={criterionTipOf(verdict, cases, a, b, roundStop)}
 								onCases={() => {
 									choice.onFilter({ all: true }, worstFirst(verdict.reading));
 									onShow();
@@ -294,6 +304,8 @@ interface GridProps {
 	onShow: () => void;
 	/** The same version read against the one it was built on. */
 	onBeside?: () => void;
+	/** Its round stopped early: a wave's partial result can't tell rather than is not a verdict (sequential-testing §2.6). */
+	roundStop?: RoundStop | undefined;
 }
 
 export function CriterionGrid(props: GridProps) {

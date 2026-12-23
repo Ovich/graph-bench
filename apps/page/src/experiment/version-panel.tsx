@@ -331,6 +331,7 @@ export function VersionPanel(props: {
 			<div className="xp-block">
 				<CriterionGrid
 					detail={detail}
+					roundStop={readable[at]?.round?.stopped}
 					choice={props.choice}
 					onShow={() => intoView(cases.current)}
 					{...(comparison?.beside
