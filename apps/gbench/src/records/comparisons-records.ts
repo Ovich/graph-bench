@@ -4,7 +4,7 @@
 import type { Database } from "bun:sqlite";
 import type { RubricCriterion } from "@graph-bench/contracts";
 import { parsesKept } from "../lib/parses-kept";
-import { keptUntilChangedOf } from "./change-mark";
+import { keptUntilChangedOf } from "./change-topics";
 
 export type JudgedSide = "a" | "b";
 
@@ -181,7 +181,10 @@ const comparisonOf = (row: ComparisonRow): ComparisonRecord => ({
 
 export function comparisonReadsOf(database: Database) {
 	// P-2: a setup is up to megabytes of JSON, read by every comparison's state beside it: parsed once per change
-	const kept = keptUntilChangedOf(database);
+	const keptOf = keptUntilChangedOf(database);
+	// G-2: kept while the experiments' tables stand, whatever a recording writes meanwhile
+	const kept = <T>(key: string, read: () => T): T =>
+		keptOf(key, read, "experiments");
 	const comparisonsOf = (experiment: number): ComparisonRecord[] =>
 		kept(`comparisons of ${experiment}`, () =>
 			database

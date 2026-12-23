@@ -23,7 +23,11 @@ import {
 } from "../records";
 import { runCostOf, usageCostOf } from "./call-pricing";
 import { PROJECT_PRICES_FILE } from "./consts";
-import { type PriceTable, priceTableOf } from "./price-table";
+import {
+	type PriceTable,
+	priceTableOf,
+	projectPricesStampOf,
+} from "./price-table";
 
 /** The line that sets a cap, as the refusals give it. */
 export const CAP_LINE = "gbench budget <dollars> --ok '<their words>'";
@@ -216,8 +220,26 @@ function spentSince(records: Records, since: string): ProjectSpending["spent"] {
 
 /** The cap and its spend; undefined while no cap is set. */
 export function spendingOf(records: Records): ProjectSpending | undefined {
-	// P-2: the poll and the experiments overview each read it; summed once per change of the records
-	return records.keptUntilChanged("spending", () => spendingNow(records));
+	// P-2: the poll and the experiments overview each read it; summed once per change of what it is read from
+	return records.keptUntilChanged(
+		"spending",
+		() => spendingNow(records),
+		() => spendMarkOf(records),
+	);
+}
+
+/**
+ * G-2: what the spend is read from: its tables, the bench's runs since the cap, and, while one of them may still take
+ * calls (open, or its captures not yet settled), every write; a recording of the app's runs moves none of it.
+ */
+function spendMarkOf(records: Records): string {
+	const since = capOf(records)?.since ?? "";
+	const bench = records.runs.benchRunsSince(since);
+	const isSettling =
+		bench.open > 0 ||
+		(bench.lastEndedAt !== undefined &&
+			Date.now() - Date.parse(bench.lastEndedAt) <= CAPTURES_SETTLED_MS);
+	return `${records.markOf("spend")}|${since}|${bench.stamp}|${isSettling ? records.changeMark() : ""}|${projectPricesStampOf(records.project.folder)}`;
 }
 
 function spendingNow(records: Records): ProjectSpending | undefined {

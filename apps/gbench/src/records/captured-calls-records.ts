@@ -181,6 +181,23 @@ export function capturedCallReadsOf(database: Database) {
 		 * What changed in one run's captured calls, as `ofRun` reads them (its run id's, its entries' below), from the
 		 * indexes alone: a call added or removed moves it (P-2: the project's calls read again only for the runs it moved).
 		 */
+		/**
+		 * G-2: the runs whose captured calls grew after the rowid given, by run id: each call's LangGraph run, and its entry's
+		 * run with every run its entry is nested in (`ofRun` reads an entry's descendants too).
+		 */
+		runIdsWithCapturedAfter: (rowid: number): Set<string> =>
+			new Set(
+				database
+					.query<{ run: string | null }, [number, number]>(
+						`SELECT DISTINCT run_id AS run FROM captured_calls WHERE rowid > ?
+						UNION SELECT entry FROM (WITH RECURSIVE above(entry) AS (
+							SELECT DISTINCT entry FROM captured_calls WHERE rowid > ? AND entry IS NOT NULL
+							UNION SELECT e.parent_entry FROM entries e JOIN above a ON e.entry = a.entry WHERE e.parent_entry IS NOT NULL
+						) SELECT entry FROM above)`,
+					)
+					.all(rowid, rowid)
+					.flatMap((row) => (row.run === null ? [] : [row.run])),
+			),
 		changeStampOfRun: (runId: string): string =>
 			database
 				.query<{ stamp: string }, [string, string]>(

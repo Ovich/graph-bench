@@ -22,7 +22,8 @@ function ofRun(
 ): CacheRun {
 	return cacheRunOf(
 		run,
-		projectCallsOf(context.records, usageOfCall),
+		// G-2: the calls near the run, never every run's
+		projectCallsOf(context.records, usageOfCall, run),
 		Cost.pricer(context),
 		options.node,
 	);

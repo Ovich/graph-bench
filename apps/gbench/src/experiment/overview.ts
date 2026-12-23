@@ -593,17 +593,28 @@ function experimentShown(
 	};
 }
 
+/** What a line is doing, and a minute more of it while in flight (a stall is said by the minute). */
+const workMarkOf = (records: Records): string =>
+	`${Work.isUnderway(records)} ${Work.doing(records)}${Work.isUnderway(records) ? ` ${Math.floor(Date.now() / 60_000)}` : ""}`;
+
+/** Every experiment as the list shows it, newest first. */
+const experimentsShown = (records: Records): OverviewExperiment[] =>
+	records.experiments
+		.list()
+		.map((each) => experimentShown(records, each))
+		.sort((one, other) => other.n - one.n);
+
 export const Overview = {
 	of: (records: Records): ExperimentsOverview => {
 		const setups = setupsOf(records);
 		return {
-			experiments: records.experiments
-				.list()
-				.map((each) => experimentShown(records, each))
-				.sort((one, other) => other.n - one.n),
+			experiments: experimentsShown(records),
 			...(setups.length ? { setups } : {}),
 		};
 	},
+	/** G-2: the experiments alone, read from their own tables; the setups apart, their spend read from the records. */
+	experimentsOf: experimentsShown,
+	setupsOf,
 	/** How many lines `of` lists, experiments and setups alike, counted without reading them: the rail's count (D1-11). */
 	lineCount: (records: Records): number =>
 		records.experiments.count() + records.setups.count(),
@@ -685,7 +696,10 @@ export const Overview = {
 	},
 	/** Changes when what it says may have: the records, what a line is doing, or a minute more of it (in flight, stalled). */
 	markOf: (records: Records): string =>
-		`${records.project.recordsFolder}\n${records.changeMark()}\n${Work.isUnderway(records)} ${Work.doing(records)}${Work.isUnderway(records) ? ` ${Math.floor(Date.now() / 60_000)}` : ""}`,
+		`${records.project.recordsFolder}\n${records.changeMark()}\n${workMarkOf(records)}`,
+	/** G-2: as `markOf`, the experiments' own tables for the records: what a recording writes moves none of it. */
+	experimentsMarkOf: (records: Records): string =>
+		`${records.project.recordsFolder}\n${records.markOf("experiments")}\n${workMarkOf(records)}`,
 	/** An experiment in its line alone. */
 	lineOf: ({
 		n,

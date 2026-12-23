@@ -239,9 +239,38 @@ export function readCallsOf(
 	records: Records,
 	run: { graphId: string; name: string },
 ): ReadCall[] {
-	const held = records.runs.factsOf(run);
 	// what the hook wrote since the last tick is read first, so a `show` right after a run sees its last call
 	CaptureIntake.readNow(records, { folder: records.project.captureFolder });
+	const held = records.runs.factsOf(run);
+	// a running run's calls change in place as they stream: read each time
+	if (!held?.endedAt) return readCallsNow(records, run, held);
+	// G-2: an ended run's calls read once per change of them: its summary, cost, cache and calls each read them, and a
+	// recording moves only its own runs
+	const stamp = [
+		records.calls.changeStampOf(run),
+		held ? records.captured.changeStampOfRun(held.runId) : "",
+		held?.startedAt ?? "",
+	].join("|");
+	const key = `${records.project.recordsFolder}\n${run.graphId}/${run.name}`;
+	const kept = keptReads.get(key);
+	if (kept?.stamp === stamp) return kept.read;
+	const read = readCallsNow(records, run, held);
+	keptReads.delete(key);
+	keptReads.set(key, { stamp, read });
+	if (keptReads.size > READS_KEPT_MOST)
+		keptReads.delete(keptReads.keys().next().value as string);
+	return read;
+}
+
+/** The runs whose calls were read last, with what they stood at: more than a page shows at once (20 runs, one opened). */
+const READS_KEPT_MOST = 48;
+const keptReads = new Map<string, { stamp: string; read: ReadCall[] }>();
+
+function readCallsNow(
+	records: Records,
+	run: { graphId: string; name: string },
+	held: RunFacts | undefined,
+): ReadCall[] {
 	// capture off, the common case: no query for captured bodies, the stream's calls as they are
 	const joined =
 		records.captured.count() === 0 ? [] : joinedCallsOf(records, run);

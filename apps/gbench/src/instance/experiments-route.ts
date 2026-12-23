@@ -22,37 +22,42 @@ function casesOf(records: Records, { setup }: ExperimentRecord) {
 	return [...side("tuning"), ...side("test")];
 }
 
-/** The overview as last worked out, and the records' change mark it was worked out at. */
-let keptOverview: { mark: string; overview: ExperimentsOverview } | undefined;
+/** The experiments as last worked out, and the mark of their own tables they were worked out at (G-2). */
+let keptExperiments:
+	| { mark: string; experiments: ExperimentsOverview["experiments"] }
+	| undefined;
 
-/** `GET /api/experiments`: `ExperimentsOverview`, worked out again only when the records changed. */
+/**
+ * `GET /api/experiments`: `ExperimentsOverview`. The experiments worked out again only when their own tables moved or a
+ * line's work did (G-2: a recording's writes never), the setups and the pool, read from what a recording moves, each time.
+ */
 export function experimentsOverviewResponse(records: Records): Response {
-	const mark = Overview.markOf(records);
-	if (keptOverview?.mark !== mark) {
-		// store-capture §3a: the pool, one row per served graph, beside the experiments
-		const pool = Recording.poolGraphsOf(records);
-		keptOverview = {
+	const mark = Overview.experimentsMarkOf(records);
+	if (keptExperiments?.mark !== mark)
+		keptExperiments = {
 			mark,
-			overview: inOwnNumbers(records, {
-				...Overview.of(records),
-				...(pool.length ? { pool } : {}),
-			}),
+			experiments: inOwnNumbers(records, Overview.experimentsOf(records)),
 		};
-	}
-	return Response.json(keptOverview.overview);
+	const setups = Overview.setupsOf(records);
+	// store-capture §3a: the pool, one row per served graph, beside the experiments
+	const pool = Recording.poolGraphsOf(records);
+	return Response.json({
+		experiments: keptExperiments.experiments,
+		...(setups.length ? { setups } : {}),
+		...(pool.length ? { pool } : {}),
+	} satisfies ExperimentsOverview);
 }
 
-/** Each experiment of the overview with its versions in its own numbering (T16). */
-function inOwnNumbers(records: Records, overview: ExperimentsOverview) {
-	return {
-		...overview,
-		experiments: overview.experiments.map((each) =>
-			JSON.parse(
-				Experiment.versionNumbers(records, each.n).shown(JSON.stringify(each)),
-			),
+/** Each experiment with its versions in its own numbering (T16). */
+const inOwnNumbers = (
+	records: Records,
+	experiments: ExperimentsOverview["experiments"],
+): ExperimentsOverview["experiments"] =>
+	experiments.map((each) =>
+		JSON.parse(
+			Experiment.versionNumbers(records, each.n).shown(JSON.stringify(each)),
 		),
-	};
-}
+	);
 
 /** `GET /api/experiments/:n/setup`: `SetupView`, what an experiment is made of. */
 export function setupResponse(

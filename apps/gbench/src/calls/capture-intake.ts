@@ -242,6 +242,19 @@ function keepStoreLine(
 /** The options the instance's intake started with, per capture folder: a verb's one read keys and tells calls the same way. */
 const started = new Map<string, CaptureIntakeOptions>();
 
+/** G-2: each file's size, settled offset and process state at its last read, by records folder and file name. */
+const lastReads = new Map<string, string>();
+/** More files than a project's capture folder holds at once (one per process and day): the oldest goes first. */
+const LAST_READS_MOST = 2_000;
+
+const sizeOf = (path: string): number | undefined => {
+	try {
+		return statSync(path).size;
+	} catch {
+		return undefined;
+	}
+};
+
 /** One file's read since its recorded offset: the bytes, and where each complete line begins. */
 function newLinesOf(path: string, from: number) {
 	const size = statSync(path).size;
@@ -263,7 +276,12 @@ function newLinesOf(path: string, from: number) {
 		});
 		lineStart = at + 1;
 	}
-	return { lines, start, endOfCompleteLines: start + lineStart };
+	return {
+		lines,
+		start,
+		endOfCompleteLines: start + lineStart,
+		endOfFile: size,
+	};
 }
 
 /** Reads the folder's files once; returns how many calls were kept. */
@@ -293,6 +311,12 @@ function readCaptureFiles(
 		const pid = pidOfCaptureFile(name);
 		const gone =
 			Number.isInteger(pid) && (options.isGone ?? pidIsGone)(pid, path);
+		// G-2: a file grown by nothing since its last read, its process as it was, reads as it did: left unread (a page's read
+		// asks the folder again on every run it reads)
+		const size = sizeOf(path);
+		const readStamp = `${size}:${held}:${gone}`;
+		const readKey = `${records.project.recordsFolder}\n${name}`;
+		if (size !== undefined && lastReads.get(readKey) === readStamp) continue;
 		let read: ReturnType<typeof newLinesOf>;
 		try {
 			read = newLinesOf(path, held);
@@ -386,6 +410,9 @@ function readCaptureFiles(
 		for (const incomplete of fold.endedCalls(gone)) keep(incomplete);
 		const settled = fold.settledBefore(read.endOfCompleteLines);
 		if (settled !== held) records.captured.setFileOffset(name, settled);
+		lastReads.set(readKey, `${read.endOfFile}:${settled}:${gone}`);
+		if (lastReads.size > LAST_READS_MOST)
+			lastReads.delete(lastReads.keys().next().value as string);
 	}
 	options.touchedRoots?.(roots, ended);
 	return kept;
@@ -433,7 +460,8 @@ function startCaptureIntake(records: Records, options: CaptureIntakeOptions) {
 	const tick = () => {
 		try {
 			options.beforeRead?.();
-			readCaptureFiles(records, options);
+			// G-2: a tick's rows written as one transaction, never one commit (and one disk sync) per line
+			records.transaction(() => readCaptureFiles(records, options));
 		} catch {
 			// a file the hook is writing, read half: the next tick reads it whole
 		}
@@ -451,11 +479,13 @@ export const CaptureIntake = {
 		// an app's calls make its runs, which only its own intake does: left for it, their place in the file kept
 		const isApp = records.graphs.list().some(({ url }) => url === APP_RUNS_URL);
 		if (isApp && !started.has(folder)) return;
-		readCaptureFiles(records, { folder, ...(clock ? { clock } : {}) });
+		records.transaction(() =>
+			readCaptureFiles(records, { folder, ...(clock ? { clock } : {}) }),
+		);
 	},
 	/** One read, for the verbs that must see what the hook just wrote. */
 	readNow: (records: Records, options: CaptureIntakeOptions) =>
-		readCaptureFiles(records, options),
+		records.transaction(() => readCaptureFiles(records, options)),
 	applyRetention,
 	seededEntriesIn,
 };

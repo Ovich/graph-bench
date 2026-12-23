@@ -35,6 +35,25 @@ export const GROUPED_BY_PROCESS_LABEL =
 const appLanguageOf = (folder: string): "js" | "python" =>
 	existsSync(join(folder, "package.json")) ? "js" : "python";
 
+/** G-2: how long a checkout's version, read with three git runs, is taken again for the app's next runs. */
+const APP_COMMIT_KEPT_MS = 5_000;
+const APP_COMMITS_KEPT_MOST = 32;
+const appCommits = new Map<string, { commit: string; at: number }>();
+
+/** The checkout's version as `commitOf` reads it, read once per few seconds: a recording makes runs by the dozen. */
+function commitNowOf(folder: string): string {
+	const kept = appCommits.get(folder);
+	if (kept && performance.now() - kept.at < APP_COMMIT_KEPT_MS)
+		return kept.commit;
+	const commit = commitOf(folder);
+	appCommits.delete(folder);
+	appCommits.set(folder, { commit, at: performance.now() });
+	// no cache without a bound: a project has a few checkouts
+	if (appCommits.size > APP_COMMITS_KEPT_MOST)
+		appCommits.delete(appCommits.keys().next().value as string);
+	return commit;
+}
+
 /** A new run row of an app's graph, under the next name; the graph's row made where none is, a server's kept as it is. */
 function createAppRun(
 	records: Records,
@@ -66,8 +85,9 @@ function createAppRun(
 			language: appLanguageOf(folder),
 			state: "up",
 		});
+	// G-2: the names alone, never each run's input and final state
 	const names = records.runs
-		.list({ graphId: run.graphId, limit: RUNS_SCAN_MAX })
+		.heads({ graphId: run.graphId, limit: RUNS_SCAN_MAX })
 		.map((each) => each.name);
 	records.runs.create({
 		graphId: run.graphId,
@@ -80,7 +100,7 @@ function createAppRun(
 		...(run.seeded ? { input: run.seeded.input } : {}),
 		byBench: run.byBench ?? false,
 		worktree: folder,
-		commit: commitOf(folder),
+		commit: commitNowOf(folder),
 		branch: branchOf(folder),
 		status: run.status ?? "success",
 		startedAt: run.startedAt,

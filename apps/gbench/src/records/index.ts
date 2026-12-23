@@ -30,7 +30,13 @@ import {
 	capturedCallWritesOf,
 } from "./captured-calls-records";
 import { caseReadsOf, caseWritesOf } from "./cases-records";
-import { changeMarkOf, keptUntilChangedOf } from "./change-mark";
+import { changeMarkOf } from "./change-mark";
+import {
+	type ChangeTopic,
+	keptUntilChangedOf,
+	markOfTopic,
+	TABLE_MARKS,
+} from "./change-topics";
 import {
 	attachedReadsOf,
 	attachedWritesOf,
@@ -123,7 +129,12 @@ export type {
 	CalibrationPairRecord,
 	CalibrationSetRecord,
 } from "./calibrations-records";
-export type { CallChange, CallCreation, CallRecord } from "./calls-records";
+export type {
+	CallChange,
+	CallCreation,
+	CallRecord,
+	ProjectMarks,
+} from "./calls-records";
 export type {
 	CapturedCallCreation,
 	CapturedCallRecord,
@@ -586,6 +597,30 @@ const factsOf = (
 	...(row.case_name ? { caseName: row.case_name } : {}),
 });
 
+/**
+ * G-2: a list's filter written for the options given, so the runs' indexes order and filter it: one `? IS NULL OR` for
+ * an option not given reads every run.
+ */
+function runsWhere(
+	options: { graphId?: string; recording?: number },
+	alias = "",
+): { where: string; values: (string | number)[] } {
+	const conditions = [
+		...(options.graphId === undefined
+			? []
+			: [{ sql: `${alias}graph_id = ?`, value: options.graphId }]),
+		...(options.recording === undefined
+			? []
+			: [{ sql: `${alias}recording = ?`, value: options.recording }]),
+	];
+	return {
+		where: conditions.length
+			? `WHERE ${conditions.map((each) => each.sql).join(" AND ")}`
+			: "",
+		values: conditions.map((each) => each.value),
+	};
+}
+
 /** A run's columns but its heavy ones (input, final state, config): what a list reads. */
 const RUN_FACT_COLUMNS = `graph_id, name, thread_id, run_id, started_by, by_bench, label, worktree, commit_sha,
 	status, thread_status, started_at, ended_at, interrupt, error, last_event_id, recording, started_at_node, case_name, branch`;
@@ -823,6 +858,41 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 					.get(runId);
 				return row ? runOf(blocks)(row) : undefined;
 			},
+			/** G-2: what the bench's own runs stand at, from the start of `since`: how many, the newest, those still open. */
+			benchRunsSince: (
+				since: string,
+			): { stamp: string; open: number; lastEndedAt?: string } => {
+				const row = database
+					.query<
+						{
+							held: number;
+							last: number | null;
+							open: number | null;
+							ended: string | null;
+						},
+						[string]
+					>(
+						"SELECT COUNT(*) AS held, MAX(rowid) AS last, SUM(ended_at IS NULL) AS open, MAX(ended_at) AS ended FROM runs WHERE by_bench = 1 AND started_at >= ?",
+					)
+					.get(since);
+				return {
+					stamp: `${row?.held ?? 0}:${row?.last ?? 0}`,
+					open: row?.open ?? 0,
+					...(row?.ended ? { lastEndedAt: row.ended } : {}),
+				};
+			},
+			/** G-2: the runs that were under way at some time between `from` and `to` (ISO), newest first: their facts. */
+			headsBetween: (from: string, to: string): RunFacts[] =>
+				database
+					.query<
+						Omit<RunRecord, "input" | "run_values" | "config">,
+						[string, string]
+					>(
+						`SELECT ${RUN_FACT_COLUMNS} FROM runs WHERE started_at <= ? AND (ended_at IS NULL OR ended_at >= ?)
+						ORDER BY started_at DESC, rowid DESC`,
+					)
+					.all(to, from)
+					.map(factsOf),
 			/** As `ofRunId`, the run's facts alone: its input and values unread (P-2). */
 			factsOfRunId: (runId: string): RunFacts | undefined => {
 				const row = database
@@ -1001,10 +1071,7 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 				limit: number;
 			}): RunListingRow[] =>
 				database
-					.query<
-						StoredListing,
-						[string | null, string | null, number | null, number | null, number]
-					>(
+					.query<StoredListing, (string | number)[]>(
 						`SELECT r.graph_id, r.name, r.thread_id, r.run_id, r.status, r.thread_status, r.started_at, r.ended_at, r.recording,
 							r.by_bench, r.started_by, r.started_at_node, r.interrupt, r.worktree, r.commit_sha, r.branch,
 							CASE WHEN r.started_by IN ('app', 'seeded') THEN (SELECT COUNT(*) FROM (SELECT id FROM captured_calls WHERE run_id = r.run_id UNION SELECT id FROM captured_calls WHERE entry IN (WITH RECURSIVE below(entry) AS (
@@ -1012,16 +1079,10 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 							) SELECT entry FROM below)))
 								ELSE (SELECT COUNT(*) FROM calls c WHERE c.graph_id = r.graph_id AND c.run_name = r.name AND c.kind = 'model') END AS model_calls,
 							CASE WHEN r.started_by IN ('app', 'seeded') THEN (SELECT group_concat(node, char(31)) FROM (SELECT node FROM (SELECT id, node, started_at FROM captured_calls WHERE run_id = r.run_id UNION SELECT id, node, started_at FROM captured_calls WHERE entry = r.run_id) WHERE node IS NOT NULL ORDER BY started_at, id)) END AS nodes
-						FROM runs r WHERE (? IS NULL OR r.graph_id = ?) AND (? IS NULL OR r.recording = ?)
+						FROM runs r ${runsWhere(options, "r.").where}
 						ORDER BY r.started_at DESC, r.rowid DESC LIMIT ?`,
 					)
-					.all(
-						options.graphId ?? null,
-						options.graphId ?? null,
-						options.recording ?? null,
-						options.recording ?? null,
-						options.limit,
-					)
+					.all(...runsWhere(options, "r.").values, options.limit)
 					.map(listingOf),
 			/** As `list`, each run's heavy fields left unread: a final state is tens of kB, and the page's poll serves none of it. */
 			heads: (options: {
@@ -1032,18 +1093,12 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 				database
 					.query<
 						Omit<RunRecord, "input" | "run_values" | "config">,
-						[string | null, string | null, number | null, number | null, number]
+						(string | number)[]
 					>(
 						`SELECT ${RUN_FACT_COLUMNS}
-						FROM runs WHERE (? IS NULL OR graph_id = ?) AND (? IS NULL OR recording = ?) ORDER BY started_at DESC, rowid DESC LIMIT ?`,
+						FROM runs ${runsWhere(options).where} ORDER BY started_at DESC, rowid DESC LIMIT ?`,
 					)
-					.all(
-						options.graphId ?? null,
-						options.graphId ?? null,
-						options.recording ?? null,
-						options.recording ?? null,
-						options.limit,
-					)
+					.all(...runsWhere(options).values, options.limit)
 					.map((row) => ({ ...factsOf(row), config: "not read" })),
 		},
 		tasks: {
@@ -1157,8 +1212,10 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 		seq: newestSeq,
 		/** Changes on every write, this connection's (`total_changes()`) or another's (`PRAGMA data_version`): the live feed's trigger (see-graph#D25). */
 		changeMark: (): string => changeMarkOf(database),
-		/** P-2: a read a view repeats, made once until the next write (`records/change-mark.ts`). */
+		/** P-2: a read a view repeats, made once until what it is read from is written (`records/change-topics.ts`). */
 		keptUntilChanged,
+		/** G-2: what a topic's writes stand at (`records/change-topics.ts`). */
+		markOf: (topic: ChangeTopic): string => markOfTopic(database, topic),
 		calls: callReadsOf(database),
 		captured: capturedCallReadsOf(database),
 		state: stateReadsOf(database),
@@ -1204,6 +1261,9 @@ function open(folder: string, options: RecordsOptions) {
 	try {
 		database.run(`PRAGMA busy_timeout = ${RECORDS_BUSY_TIMEOUT_MS}`);
 		database.run("PRAGMA journal_mode = WAL");
+		// G-2: under WAL a commit syncs at the checkpoint, never on each write; a crash keeps the database whole, losing at most
+		// the last commits, which the intake reads again from the capture files
+		database.run("PRAGMA synchronous = NORMAL");
 		foundVersion = createVersion(database, path);
 	} catch (error) {
 		database.close();
@@ -1226,6 +1286,7 @@ function open(folder: string, options: RecordsOptions) {
 	database.run(HOOK_STATUSES_TABLE);
 	database.run(SETUPS_TABLE);
 	database.run(RUN_DOLLARS_TABLE);
+	database.run(TABLE_MARKS);
 	const added = addMissingColumns(database);
 	// a recording made before its checkout was named is the project folder's
 	if (added.has("recordings.checkout"))

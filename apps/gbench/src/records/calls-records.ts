@@ -112,6 +112,13 @@ function recordOf(
 	return record as unknown as CallRecord;
 }
 
+/** What the project's calls, runs and captured calls stand at: the newest row of each and how many it holds. */
+export interface ProjectMarks {
+	calls: { last: number; held: number; ended: number };
+	runs: { last: number; held: number };
+	captured: { last: number; held: number };
+}
+
 export function callReadsOf(database: Database) {
 	const blocks = blocksOf(database);
 	return {
@@ -151,6 +158,43 @@ export function callReadsOf(database: Database) {
 		 * What changed in the project's calls and runs, as one string, from the indexes alone: a call or run added or
 		 * removed, a call ended in place. The project's calls are read again only when it moves (the cache's facts).
 		 */
+		/** G-2: the runs whose calls rows were added after the rowid given, by `<graph>/<run>`. */
+		runsWithCallsAfter: (rowid: number): Set<string> =>
+			new Set(
+				database
+					.query<{ run: string }, [number]>(
+						"SELECT DISTINCT graph_id || '/' || run_name AS run FROM calls WHERE rowid > ?",
+					)
+					.all(rowid)
+					.map((row) => row.run),
+			),
+		/** The newest calls, runs and captured calls rows and how many each holds: what `changeStampOfProject` says, by part. */
+		projectMarks: (): ProjectMarks => {
+			const calls = database
+				.query<{ last: number | null; held: number; ended: number | null }, []>(
+					"SELECT MAX(rowid) AS last, COUNT(*) AS held, SUM(state = 'ended') AS ended FROM calls",
+				)
+				.get();
+			const runs = database
+				.query<{ last: number | null; held: number }, []>(
+					"SELECT MAX(rowid) AS last, COUNT(*) AS held FROM runs",
+				)
+				.get();
+			const captured = database
+				.query<{ last: number | null; held: number }, []>(
+					"SELECT MAX(rowid) AS last, COUNT(*) AS held FROM captured_calls",
+				)
+				.get();
+			return {
+				calls: {
+					last: calls?.last ?? 0,
+					held: calls?.held ?? 0,
+					ended: calls?.ended ?? 0,
+				},
+				runs: { last: runs?.last ?? 0, held: runs?.held ?? 0 },
+				captured: { last: captured?.last ?? 0, held: captured?.held ?? 0 },
+			};
+		},
 		changeStampOfProject: (): string => {
 			const calls = database
 				.query<{ last: number | null; held: number; ended: number | null }, []>(
