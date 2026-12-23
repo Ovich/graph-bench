@@ -43,6 +43,22 @@ export const filesToJudge = (records: Records, experiment: number): string[] =>
 		waitingFiles(records, record).map(({ path }) => path),
 	);
 
+/** D4-9: how many of an experiment's files wait for their judge, by the version each judges, most first. */
+export function filesToJudgeByVersion(
+	records: Records,
+	experiment: number,
+): { version: string; files: number }[] {
+	const counted = new Map<string, number>();
+	for (const record of newestOf(records, experiment)) {
+		const files = waitingFiles(records, record).length;
+		if (files)
+			counted.set(record.setup.b, (counted.get(record.setup.b) ?? 0) + files);
+	}
+	return [...counted]
+		.map(([version, files]) => ({ version, files }))
+		.sort((one, other) => other.files - one.files);
+}
+
 /** The newest comparison of each two versions on each set: an older one is never asked again. */
 function newestOf(records: Records, experiment: number): ComparisonRecord[] {
 	const newest = new Map<string, ComparisonRecord>();

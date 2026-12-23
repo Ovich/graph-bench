@@ -69,3 +69,16 @@ test("D4-2, V8-1: replays in flight, none in: their time as of the read grows, t
 		replaysPaceWords({ ...pace, eachMs: 3 * MINUTE }, T0 + 8 * MINUTE),
 	).toBe(" · 7 in flight for 8 min");
 });
+
+test("D4-9: judge files of several versions waiting say how many each, so a stopped line's own count is found in them", async () => {
+	const { judgeFilesWaitingWords } = await import("./overview");
+	expect(judgeFilesWaitingWords([{ version: "v2", files: 4 }])).toBe(
+		"4 judge files waiting: gbench judge",
+	);
+	expect(
+		judgeFilesWaitingWords([
+			{ version: "v2", files: 92 },
+			{ version: "v1", files: 3 },
+		]),
+	).toBe("95 judge files waiting (92 of v2, 3 of v1): gbench judge");
+});

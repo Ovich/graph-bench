@@ -208,6 +208,21 @@ function stageOf(
 	};
 }
 
+/**
+ * V2-29: `4 judge files waiting: gbench judge`; D4-9: files of several versions, how many each, so the count a stopped
+ * line says of its own version is found in it: `95 judge files waiting (92 of v2, 3 of v1): gbench judge`.
+ */
+export function judgeFilesWaitingWords(
+	byVersion: readonly { version: string; files: number }[],
+): string {
+	const files = byVersion.reduce((sum, each) => sum + each.files, 0);
+	const split =
+		byVersion.length > 1
+			? ` (${byVersion.map(({ version, files }) => `${files} of ${version}`).join(", ")})`
+			: "";
+	return `${files} judge file${files === 1 ? "" : "s"} waiting${split}: gbench judge`;
+}
+
 /** D3-4: at judging, some of its judgments still to come. */
 const isJudgingLeft = ({ at, done = 0, of = 0 }: ExperimentStage) =>
 	at === 3 && done < of;
@@ -486,12 +501,10 @@ function experimentShown(
 	// V2-29: judge files waiting, said on the stage the page shows and the brief prints, one source
 	const judgeFiles =
 		state.phase === "running"
-			? Compare.filesToJudge(records, state.n).length
-			: 0;
-	const waiting = judgeFiles
-		? {
-				waiting: `${judgeFiles} judge file${judgeFiles === 1 ? "" : "s"} waiting: gbench judge`,
-			}
+			? Compare.filesToJudgeByVersion(records, state.n)
+			: [];
+	const waiting = judgeFiles.length
+		? { waiting: judgeFilesWaitingWords(judgeFiles) }
 		: {};
 	// D2-2: the version its line stopped at says the files waiting too: its next line follows from them; D3-4: so does
 	// one whose judges are still to answer with no line at work on it (a line's own judging says its count, never a wait)
