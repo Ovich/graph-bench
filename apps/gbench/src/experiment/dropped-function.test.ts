@@ -1,6 +1,6 @@
 // T137: replays that fail early on a function the capture dropped say so, the error tied to the dropped path.
 import { expect, test } from "bun:test";
-import { callablePathsOf, droppedFunctionWords } from "./replays";
+import { callablePathsOf, droppedFunctionWords } from "./dropped-function";
 
 test("T137: 'frame.endWith is not a function' is tied to the dropped input.handed.frame.endWith, with the fix", () => {
 	expect(

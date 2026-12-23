@@ -151,6 +151,7 @@ export { RecordsNotCopied, type UpgradeCopy } from "./copy-before-upgrade";
 export {
 	type EntryRecord,
 	entryRunOf,
+	functionPathsOf,
 } from "./entries-records";
 export type {
 	ExperimentRecord,

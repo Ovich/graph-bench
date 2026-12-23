@@ -13,6 +13,7 @@ import {
 	type CaseRecord,
 	type CaseSeed,
 	type EntryRecord,
+	functionPathsOf,
 	type Records,
 	type RunFacts,
 	runIdsOf,
@@ -430,9 +431,7 @@ function toldOf(
 			);
 		if (entry.notHermetic) tell(notHermeticWords(records, entry), pooled.case);
 		// T137: a function the input carried is what a replay can't give back: a likely blocker, said first
-		const functions = Object.entries(entry.droppedKinds ?? {})
-			.filter(([, kind]) => kind === "function")
-			.map(([path]) => path);
+		const functions = functionPathsOf(entry.droppedKinds);
 		for (const path of functions)
 			tell(
 				`${LIKELY_BLOCKER}${path} was a function: a replay can't call it; pass data instead ${REPLAYABLE_GRAPHS_HINT}`,
