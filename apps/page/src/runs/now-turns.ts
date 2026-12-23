@@ -4,7 +4,7 @@
 import type { RunListing, RunStatus } from "@graph-bench/contracts";
 
 /** The open link lands on Now while a run started this recently (doc 1374, Stefan's choice (2)). */
-export const LANDS_ON_NOW_WITHIN_MS = 120_000;
+const LANDS_ON_NOW_WITHIN_MS = 120_000;
 
 /** A run under way: started and not ended. */
 export const isRunInProgress = (run: { status: RunStatus }): boolean =>
