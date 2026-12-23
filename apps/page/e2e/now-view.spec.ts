@@ -224,6 +224,13 @@ test("the open link lands on Now while a run started in the last 2 min, else as 
 	served.runs = [...liveTurnOf(), ...EARLIER];
 	await page.goto(instance.url);
 	await expect(page.getByTestId("now-view")).toBeVisible();
+	// a page opened at an address stays there, however many reads come after, runs arriving or not
+	await page.goto("about:blank");
+	await page.goto(`${instance.url}#experiments`);
+	await expect(page.getByTestId("experiments-entry")).toHaveClass(/\bon\b/);
+	await page.waitForTimeout(1_500);
+	await expect(page.getByTestId("now-view")).toHaveCount(0);
+	expect(await page.evaluate(() => location.hash)).toBe("#experiments");
 	served.runs = EARLIER;
 	await page.goto("about:blank");
 	await page.goto(instance.url);

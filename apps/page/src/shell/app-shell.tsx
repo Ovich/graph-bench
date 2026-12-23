@@ -191,10 +191,12 @@ export function AppShell() {
 	useEffect(() => {
 		const key = atLoad.current;
 		if (!lastState) return;
-		// doc 1374: a page opened at no address lands on Now while recording is on and runs are arriving
-		if (key === undefined && !nowLandingTaken.current) {
+		// doc 1374: a page opened at no address lands on Now while recording is on and runs are arriving; decided once, at
+		// the first state read (the key read below is cleared after, so a later pass is no page opened at no address)
+		if (!nowLandingTaken.current) {
 			nowLandingTaken.current = true;
-			if (isLandingOnNowAt(lastState, Date.now())) show(NOW_PLACE);
+			if (key === undefined && isLandingOnNowAt(lastState, Date.now()))
+				show(NOW_PLACE);
 		}
 		if (key === undefined) return;
 		atLoad.current = undefined;
