@@ -328,33 +328,3 @@
 	font-size: var(--t2);
 	line-height: 1.5;
 }
-/* VersionFold: the version's panel folded beside a case, its name and the button that opens it again */
-.xp-fold-strip {
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
-	align-items: center;
-	min-width: 0;
-	padding: 12px 0;
-	background: var(--bg);
-}
-.xp-fold-strip button,
-.xp-fold-button {
-	min-width: 28px;
-	min-height: 28px;
-}
-.xp-fold-strip button {
-	border: 0;
-	border-radius: var(--r);
-	background: none;
-	color: var(--acc);
-	cursor: pointer;
-}
-.xp-fold-strip code {
-	font-weight: 600;
-	writing-mode: vertical-rl;
-	transform: rotate(180deg);
-}
-.xp-fold-button {
-	white-space: nowrap;
-}

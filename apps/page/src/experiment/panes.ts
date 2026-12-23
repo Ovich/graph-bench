@@ -98,20 +98,6 @@ const storageOf = (): Storage | undefined => {
 	}
 };
 
-const VERSION_FOLDED_KEY = "gbench.experiment.versionFolded";
-
-/** Beside a case, the version's panel folded to a strip (T50), kept as the person left it. */
-export function useVersionFolded(): [boolean, (folded: boolean) => void] {
-	const [isFolded, setFolded] = useState(
-		() => storageOf()?.getItem(VERSION_FOLDED_KEY) === "1",
-	);
-	const keep = useCallback((folded: boolean) => {
-		setFolded(folded);
-		storageOf()?.setItem(VERSION_FOLDED_KEY, folded ? "1" : "0");
-	}, []);
-	return [isFolded, keep];
-}
-
 /** Each panel's share, and what makes the line after one of them move: the pointer, ← and →, twice for where it began. */
 export function usePanelShares(count: number) {
 	const [held, setHeld] = useState<Record<number, number[]>>({});
