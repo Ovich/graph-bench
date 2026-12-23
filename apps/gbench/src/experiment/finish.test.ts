@@ -43,7 +43,8 @@ test("held back: the version and the original replayed there, confirmed, the rep
 	expect(page).toContain("# Customers learn when their order arrives");
 	expect(page).toContain("confirmed on the 8 conversations held back");
 	expect(page).toContain("- the person: see, work_on, final");
-	// the same line again, and the same with no version: the same answer, nothing sent
+	// the same line again, and the same with no version: the same answer, nothing sent, nothing drawn
+	const drawn = shop.records.comparisons.of(1).length;
 	expect((await shop.finish(worktree)).text).toBe(answer.text);
 	// m6: with no version, what was learnt: the version confirmed named, never its confirmation again
 	const learnt = await shop.finish();
@@ -56,7 +57,7 @@ test("held back: the version and the original replayed there, confirmed, the rep
 	expect(learnt.text).not.toContain("cost nothing");
 	expect(learnt.text).not.toContain("better again");
 	expect(shop.sent).toHaveLength(before + 48);
-	expect(shop.records.comparisons.of(1)).toHaveLength(3);
+	expect(shop.records.comparisons.of(1)).toHaveLength(drawn);
 	// T122: ended, show v1 reads finish's comparison, and its next runs: the experiment, never a refused try
 	const shown = showExperiment(shop.context, {
 		verb: "show",
@@ -143,7 +144,7 @@ test("another look asks for more evidence, whatever the version; too few convers
 	expect(finishedIn(second).finished.isConfirmed).toBe(false);
 });
 
-test("few conversations, none held back: said first, told before a version is judged, and finish opens on it", async () => {
+test("few conversations, none held back: said first; a second version stops before its first replay, told before it is judged with --full, and finish opens on it", async () => {
 	const shop = shopWith({ conversations: 6 });
 	const said: string[] = [];
 	shop.context.say = (line) => said.push(line);
@@ -158,7 +159,16 @@ test("few conversations, none held back: said first, told before a version is ju
 	const again = await shop.start({ "dry-run": true });
 	expect(again.text.split("\n")[0]).toStartWith(`${first}; 1 was tried.`);
 	const worktree = shop.worktree("b", FIRST);
-	const second = await shop.judged(shop.tryIt(worktree));
+	// a plain round stops before its first replay: better out of reach after 2 versions
+	const before = shop.sent.length;
+	const stopped = await shop.tryIt(worktree);
+	expect(stopped.exit).toBe(0);
+	expect(stopped.text).toContain(
+		"better out of reach: 6 conversations, a result needs 7",
+	);
+	expect(shop.sent).toHaveLength(before);
+	// --full: replayed and judged all the same, so finish has a version to open on
+	const second = await shop.judged(shop.tryIt(worktree, { full: true }));
 	expect(second.exit).toBe(0);
 	expect(said.join("\n")).toContain(
 		"6 conversations can't read it as better any more: after 2 versions that takes 7. A worse can still be told",
@@ -175,16 +185,23 @@ test("few conversations, none held back: said first, told before a version is ju
 	expect(page).toContain(`: ${why}.**`);
 });
 
-test("1, 2 or 5 conversations: replayed, judged and read, never a result, and finish confirms nothing", async () => {
+test("1, 2 or 5 conversations: a plain round stops before its first replay; with --full replayed, judged and read, never a result, and finish confirms nothing", async () => {
 	for (const conversations of [1, 2, 5]) {
 		const shop = shopWith({ conversations });
 		const said: string[] = [];
 		shop.context.say = (line) => said.push(line);
 		expect((await shop.judged(shop.start())).exit).toBe(0);
 		const worktree = shop.worktree("a", FIRST);
-		const tried = await shop.judged(shop.tryIt(worktree));
-		expect(tried.exit).toBe(0);
 		const there = `${conversations} conversation${conversations === 1 ? "" : "s"}`;
+		// a plain round stops before its first replay; --full replays and judges all the same
+		const before = shop.sent.length;
+		const stopped = await shop.tryIt(worktree);
+		expect(stopped.text).toContain(
+			`better out of reach: ${there}, a result needs 6`,
+		);
+		expect(shop.sent).toHaveLength(before);
+		const tried = await shop.judged(shop.tryIt(worktree, { full: true }));
+		expect(tried.exit).toBe(0);
 		expect(said.join("\n")).toContain(
 			`${there} can't read it as better, nor as worse: that takes 6`,
 		);
@@ -271,7 +288,8 @@ test("questions changed on the way: the result under the first ones is told wher
 test("no version: it ends with what was learnt, each version's result, what none won", async () => {
 	const shop = shopWith();
 	await shop.judged(shop.start());
-	await shop.judged(shop.tryIt(shop.worktree("a", "late")));
+	// --full: read worse whole, not stopped once better is out of reach
+	await shop.judged(shop.tryIt(shop.worktree("a", "late"), { full: true }));
 	const answer = await shop.finish();
 	expect(answer.exit).toBe(0);
 	expect(answer.text).toContain("exp:1 ended: Customers learn when");

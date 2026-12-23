@@ -25,7 +25,8 @@ test("the same line after another commit, while the first is measured: each is a
 	shop.commit(folder, "late");
 	const [one, other] = await Promise.all([
 		first,
-		shop.tryIt(folder),
+		// --full: every replay there, not stopped once better is out of reach
+		shop.tryIt(folder, { full: true }),
 		shop.judging(),
 	]);
 	expect(one.text).toStartWith(`v1 · it says: ${FIRST}`);

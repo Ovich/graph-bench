@@ -127,6 +127,45 @@ function askingReplays(
 	return { ...held, setup };
 }
 
+/**
+ * A plain round's stop before wave 0, nothing sent (sequential-testing §2.5): fewer conversations than a result needs at
+ * the bar a comparison drawn now would have; none once a wave of it is judged, or with `--full`, `--quick` or `--until`.
+ */
+export function outOfReachBeforeOf(
+	records: Records,
+	experiment: ExperimentRecord,
+	version: string,
+	asked: Pick<RoundAsked, "isQuick" | "isFull" | "isReplaysOnly">,
+): { conversations: number; needed: number } | undefined {
+	if (asked.isFull || asked.isQuick || asked.isReplaysOnly) return undefined;
+	if (experiment.setup.rounds?.[version]?.done.length) return undefined;
+	const { conversations, least } = Compare.evidenceFor(
+		{ records },
+		judgedNow(records, experiment),
+		{ a: originalIn(records, experiment), b: version },
+	);
+	return conversations < least ? { conversations, needed: least } : undefined;
+}
+
+/** A round judged whole, asked more replays a case: those missing sent on every case at once, then read whole again. */
+async function moreReplays(
+	context: VerbContext<Records>,
+	ways: Ways,
+	version: VersionRecord,
+	experiment: ExperimentRecord,
+	asked: RoundAsked,
+): Promise<RoundEnd> {
+	const done = await versionReplayed(context, ways, version, {
+		experiment,
+		againLine: asked.againLine,
+		replays: asked.replays,
+	});
+	askingReplays(context.records, experiment.n, asked.replays);
+	return asked.isReplaysOnly
+		? { kind: "replayed", done }
+		: { kind: "complete" };
+}
+
 /** The version's round, run from where its record leaves it; how it ended. */
 export async function roundRun(
 	context: VerbContext<Records>,
@@ -152,16 +191,16 @@ export async function roundRun(
 	}
 	if (!lackingOf(records, experiment, [name], asked.replays))
 		return { kind: "complete" };
+	if (recorded?.done.some(({ wave }) => wave === plan.waves.length))
+		return await moreReplays(context, ways, version, experiment, asked);
+	const before = outOfReachBeforeOf(records, experiment, name, asked);
+	if (before) return { kind: "out of reach", ...before };
 	const original = originalIn(records, experiment);
 	const bar = () =>
 		Compare.evidenceFor({ records }, judgedNow(records, experiment), {
 			a: original,
 			b: name,
 		});
-	const isPlain = !asked.isFull && !asked.isQuick && !asked.isReplaysOnly;
-	const { conversations, least } = bar();
-	if (isPlain && !recorded?.done.length && conversations < least)
-		return { kind: "out of reach", conversations, needed: least };
 	const at = () => context.clock().toISOString();
 	let round: RoundRecord = {
 		...(recorded ?? { wave0: plan.wave0, done: [], tries: [] }),

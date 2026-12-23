@@ -14,7 +14,10 @@ const JUDGE_LINE = "gbench judge";
 /** C3-2-10: files handed out so long with no answer are past the judges' own time: `gbench judge` says why. */
 const JUDGES_UNHEARD_MS = 5 * 60_000;
 
-/** Work still to come, read from the records (no line run since the bench started): replays missing, a version unjudged. */
+/**
+ * Work still to come, read from the records (no line run since the bench started): replays missing, a version unjudged.
+ * A version run in waves lacks its later waves by design: its next try sends them, never a judge waiting now.
+ */
 const isWorkLeft = (
 	records: Records,
 	experiment: ExperimentRecord,
@@ -23,8 +26,9 @@ const isWorkLeft = (
 	const compared = new Set(
 		records.comparisons.of(n).map(({ setup }) => setup.b),
 	);
+	const unwaved = setup.versions.filter((name) => !setup.rounds?.[name]);
 	return (
-		lackingOf(records, experiment, setup.versions, setup.replays) > 0 ||
+		lackingOf(records, experiment, unwaved, setup.replays) > 0 ||
 		setup.versions.some(
 			(name) => !records.versions.get(name)?.original && !compared.has(name),
 		)

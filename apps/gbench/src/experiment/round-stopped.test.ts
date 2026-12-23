@@ -23,7 +23,10 @@ test("SQ4: a version whose round stopped stays among those tried: the next versi
 	expect(experimentOf(shop).setup.rounds?.[first]?.stopped?.why).toBe(
 		"futility",
 	);
-	await shop.judged(shop.tryIt(shop.worktree("b", "it comes Monday")));
+	// --full: past the stop before wave 0 that 6 conversations now meet, so the bar it was drawn at is there to read
+	await shop.judged(
+		shop.tryIt(shop.worktree("b", "it comes Monday"), { full: true }),
+	);
 	const [, second = ""] = experimentOf(shop).setup.versions.slice(1);
 	const drawn = shop.records.comparisons
 		.of(1)

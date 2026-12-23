@@ -56,7 +56,10 @@ test("V5-5: three versions, one set aside: the dry run asks again what start ask
 	reader("output.reply ?? output");
 	shop.write(`${FILE}  read: ./readers/own.mjs\n`);
 	await shop.judged(shop.start());
-	await shop.judged(shop.tryIt(shop.worktree("a", "it comes, thank you")));
+	// --full: every replay there, not stopped once better is out of reach
+	await shop.judged(
+		shop.tryIt(shop.worktree("a", "it comes, thank you"), { full: true }),
+	);
 	await shop.judged(
 		shop.tryIt(shop.worktree("b", "Monday it comes, thank you")),
 	);
@@ -141,7 +144,10 @@ test("V5-m15: two versions re-asked in one start: the progress counts every judg
 	reader("output.reply ?? output");
 	shop.write(`${FILE}  read: ./readers/own.mjs\n`);
 	await shop.judged(shop.start());
-	await shop.judged(shop.tryIt(shop.worktree("a", "it comes, thank you")));
+	// --full: every replay there, not stopped once better is out of reach
+	await shop.judged(
+		shop.tryIt(shop.worktree("a", "it comes, thank you"), { full: true }),
+	);
 	await shop.judged(
 		shop.tryIt(shop.worktree("b", "Monday it comes, thank you")),
 	);

@@ -93,7 +93,10 @@ test("cut off in the middle of its replays, the same line sends only what is mis
 	shop.ways.onReplay = () => {
 		if (!left--) throw new Error("the bench ended");
 	};
-	await expect(shop.tryIt(worktree)).rejects.toThrow("the bench ended");
+	// --full and judged: cut off past the quick look, in the middle of wave 1's replays
+	await expect(
+		shop.judged(shop.tryIt(worktree, { full: true })),
+	).rejects.toThrow("the bench ended");
 	const before = shop.sent.length;
 	expect(before).toBeGreaterThanOrEqual(18 + 7);
 	expect(before).toBeLessThan(36);
@@ -217,7 +220,8 @@ test("two lines at once: the second waits its turn; the same line twice is one; 
 	const [one, same, other, files, others] = await Promise.all([
 		shop.tryIt(a),
 		shop.tryIt(a),
-		shop.tryIt(b),
+		// --full: read worse on every case, not stopped once better is out of reach
+		shop.tryIt(b, { full: true }),
 		shop.judging(),
 		shop.judging(),
 	]);
@@ -291,13 +295,15 @@ test("--only looks at one case, once, with no judge and no verdict; --until repl
 	expect((await shop.tryIt("v1")).exit).toBe(0);
 });
 
-test("a version whose code fails: the failures count, against it; one that never runs is stopped early", async () => {
+test("a version whose code fails: the failures count, against it; one that never runs is stopped within its quick look", async () => {
 	const shop = shopWith();
 	await shop.judged(shop.start());
 	const answer = await shop.tryIt(shop.worktree("a", null));
 	expect(answer.exit).toBe(1);
 	expect(answer.text).toContain("replays all failed: Error: no reply.txt");
-	expect(shop.sent.length).toBeLessThan(18 + 10);
+	// the quick look's 6 cases, each first failure sent once more (T54): no wave past it
+	expect(shop.sent.length).toBeLessThanOrEqual(18 + 6 * 2);
+	expect(shop.records.experiments.get(1)?.setup.rounds?.v1?.done).toEqual([]);
 });
 
 test("files not committed: the commit is what runs, and the first line names it and them", async () => {
@@ -387,7 +393,8 @@ test("too few to read better is said only where judges are asked, at the very ba
 		// the verdict stands, however many are tried since
 		expect(await said(shop.tryIt("v1"))).toBeUndefined();
 		const other = shop.worktree("b", "it comes late, no reason");
-		expect(await said(shop.tryIt(other))).toBe(two);
+		// --full: a version read worse whole, not stopped once better is out of reach
+		expect(await said(shop.tryIt(other, { full: true }))).toBe(two);
 		const stands = await shop.tryIt("v1");
 		expect(saysOf(stands)["says when"]).toBe("better");
 		expect(await said(shop.tryIt("v1"))).toBeUndefined();
@@ -395,7 +402,7 @@ test("too few to read better is said only where judges are asked, at the very ba
 		expect(await said(shop.tryIt("v1", { replays: "6" }))).toBe(again);
 		expect(await said(shop.tryIt("v1"))).toBeUndefined();
 		// as many are asked of every version from then on
-		expect(await said(shop.tryIt("v2"))).toBe(both);
+		expect(await said(shop.tryIt("v2", { full: true }))).toBe(both);
 		// its judges never came: the same line says it again, at the bar it was drawn with
 		heard.length = 0;
 		const cut = shop.tryIt("v1", { replays: "7" });
@@ -823,7 +830,10 @@ test("C3-2-13: a version whose outputs are the original's on every case says so:
 	await shop.judged(shop.start());
 	// a commit that changes reply.txt, not what is said: the model named is the one already used
 	const same = await shop.judged(
-		shop.tryIt(shop.worktree("a", `thank you, it comes Monday by ${MODEL}`)),
+		// --full: read on every case, not stopped once better is out of reach
+		shop.tryIt(shop.worktree("a", `thank you, it comes Monday by ${MODEL}`), {
+			full: true,
+		}),
 	);
 	expect(same.exit).toBe(0);
 	expect(same.text).toContain(

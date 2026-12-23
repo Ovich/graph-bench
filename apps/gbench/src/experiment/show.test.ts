@@ -25,7 +25,8 @@ async function shopWithTwo() {
 	await shop.judged(
 		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
 	);
-	await shop.judged(shop.tryIt(shop.worktree("b", "it comes")));
+	// --full: read worse whole, not stopped once better is out of reach
+	await shop.judged(shop.tryIt(shop.worktree("b", "it comes"), { full: true }));
 	return shop;
 }
 

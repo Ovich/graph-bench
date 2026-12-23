@@ -33,6 +33,7 @@ import { replaysText } from "./replays-text";
 import {
 	judgmentsAPairOf,
 	notReplayedOf,
+	outOfReachBeforeOf,
 	type RoundEnd,
 	roundRun,
 	roundTallyOf,
@@ -216,8 +217,14 @@ async function tried(
 	// T116c: the judging agent's line, once, wherever this line judges
 	if (!only && !asked.isReplaysOnly) context.say?.(judgingAgentBeside());
 	const replays = Math.max(asked.replays ?? 0, running.setup.replays);
-	// a plain round says it as its stop before wave 0 (sequential-testing §2.5)
-	if (!only && (asked.isQuick || asked.isFull || asked.isReplaysOnly))
+	// a plain round stopped before wave 0 says it as its answer instead (sequential-testing §2.5)
+	const isStopped =
+		experiment.setup.rounds?.[name]?.stopped !== undefined && !asked.isFull;
+	if (
+		!only &&
+		!isStopped &&
+		!outOfReachBeforeOf(records, experiment, name, asked)
+	)
 		tellTooFew(context, experiment, name, replays);
 	return withBeside(
 		beside,
