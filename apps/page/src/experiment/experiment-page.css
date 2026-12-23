@@ -636,6 +636,42 @@ small.xp-room > .xp-score-interval {
 	background: var(--bg2);
 	line-height: 1.25;
 }
+.xp .pid {
+	position: sticky;
+	left: 0;
+	z-index: 1;
+	display: flex;
+	align-items: center;
+	align-self: stretch;
+	padding-left: 10px;
+	background: inherit;
+	color: var(--faint);
+	text-align: left;
+}
+/* room for its mark, whether it has one or not: a name never breaks anew */
+.xp .xp-case-head .pid {
+	padding-right: 18px;
+	border-radius: var(--r);
+	color: var(--ink);
+}
+.xp .pid code {
+	overflow-wrap: anywhere;
+}
+.xp .xp-case-head .pid code {
+	font-weight: 500;
+}
+.xp-unstable {
+	position: absolute;
+	right: 4px;
+	color: var(--wait);
+	cursor: help;
+}
+.xp .xp-case-head .delta {
+	grid-column: -2 / -1;
+	padding-right: 10px;
+	text-align: right;
+	white-space: nowrap;
+}
 /* CaseLabel (sequential-testing §4.1 item 6): the head in two lines in every state, its business case on the second, one
    line cut with an ellipsis; a click opens the case */
 .xp .xp-case-head {
@@ -681,54 +717,18 @@ small.xp-room > .xp-score-interval {
 .xp-conversation-head:first-child {
 	margin-top: 0;
 }
-.xp-conversation-head > b {
+.xp .xp-conversation-head > b {
 	min-width: 0;
 	color: var(--ink);
 	font-weight: 600;
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
-.xp-conversation-head > span {
+.xp-conversation-turns {
 	flex: none;
 }
 .xp-conversation-head + .xp-case {
 	margin-top: 0;
-}
-.xp .pid {
-	position: sticky;
-	left: 0;
-	z-index: 1;
-	display: flex;
-	align-items: center;
-	align-self: stretch;
-	padding-left: 10px;
-	background: inherit;
-	color: var(--faint);
-	text-align: left;
-}
-/* room for its mark, whether it has one or not: a name never breaks anew */
-.xp .xp-case-head .pid {
-	padding-right: 18px;
-	border-radius: var(--r);
-	color: var(--ink);
-}
-.xp .pid code {
-	overflow-wrap: anywhere;
-}
-.xp .xp-case-head .pid code {
-	font-weight: 500;
-}
-.xp-unstable {
-	position: absolute;
-	right: 4px;
-	color: var(--wait);
-	cursor: help;
-}
-.xp .xp-case-head .delta {
-	grid-column: -2 / -1;
-	padding-right: 10px;
-	text-align: right;
-	white-space: nowrap;
 }
 .xp .prow {
 	/* T51: a pair's row ends at its last cell: the difference's column is its case's alone */
