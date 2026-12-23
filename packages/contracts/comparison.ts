@@ -391,6 +391,9 @@ export interface ComparisonState {
 	cases: number;
 	threads: number;
 	files: JudgeFileState[];
+	/** W-15: the judgments in, of those its files ask (each file's answers counted up to its items): every one in once
+	 * `done` reaches `of`. */
+	judgments: { done: number; of: number };
 	verdicts: CriterionVerdict[];
 	/** The number of the rubric that judged it, and of the one in force: never read again under another. */
 	rubric: number;

@@ -147,6 +147,7 @@ export const detail = {
 		cases: 3,
 		threads: 2,
 		files: [],
+		judgments: { done: 0, of: 0 },
 		verdicts: [tone, length],
 		confidence: 0.95,
 		rubric: 1,

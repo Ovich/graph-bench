@@ -7,6 +7,7 @@ import {
 	type CriterionVerdict,
 	casesText,
 	insideSpreadWordsOf,
+	type JudgeFileState,
 	type JudgeStanding,
 	missingText,
 	type PairJudgement,
@@ -194,6 +195,17 @@ const unitOf = (
 		? "case"
 		: "conversation";
 
+/** The judgments in, of those the files ask: none to ask when checks alone judge it. */
+const judgmentsOf = (
+	files: readonly JudgeFileState[],
+): ComparisonState["judgments"] => ({
+	done: files.reduce(
+		(sum, file) => sum + Math.min(file.answered, file.items),
+		0,
+	),
+	of: files.reduce((sum, file) => sum + file.items, 0),
+});
+
 export function comparisonState(
 	records: ReadForState,
 	{ n, setup, at }: ComparisonRecord,
@@ -209,6 +221,18 @@ export function comparisonState(
 		judgements.map((each) => `${each.from}\n${each.item}`),
 	);
 	const handedSmaller = handedSmallerOf(setup);
+	// T143: the items answered by identical hand-outs at the draw are no judge's work: never counted as files to judge
+	const files = setup.files
+		.filter((file) => !file.reused)
+		.map((file) => ({
+			path: file.path,
+			answers: file.answers,
+			reading: file.reading,
+			items: file.items.length,
+			answered: file.items.filter((item) =>
+				answered.has(`${answersNameOf(file)}\n${item.id}`),
+			).length,
+		}));
 	return {
 		n,
 		address: `compare:${n}`,
@@ -219,18 +243,8 @@ export function comparisonState(
 		at,
 		pairs: setup.pairs.length,
 		...countsOf(setup),
-		// T143: the items answered by identical hand-outs at the draw are no judge's work: never counted as files to judge
-		files: setup.files
-			.filter((file) => !file.reused)
-			.map((file) => ({
-				path: file.path,
-				answers: file.answers,
-				reading: file.reading,
-				items: file.items.length,
-				answered: file.items.filter((item) =>
-					answered.has(`${answersNameOf(file)}\n${item.id}`),
-				).length,
-			})),
+		files,
+		judgments: judgmentsOf(files),
 		verdicts: spreadOf(records, setup, verdictsOf(setup, judgements)).map(
 			(verdict) => ({ ...verdict, unit: unitOf(verdict, setup) }),
 		),

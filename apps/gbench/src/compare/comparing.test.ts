@@ -669,6 +669,12 @@ test("T49: an answer read partly is not counted; its item is handed out again in
 		items: rest.length,
 		answered: rest.length,
 	});
+	// W-15: the page reads every judgment in from this alone: those in, of every item its files ask, the smaller one's too
+	expect(state?.judgments).toEqual({
+		done: rest.length,
+		of: (state?.files ?? []).reduce((sum, each) => sum + each.items, 0),
+	});
+	expect(state?.judgments.done).toBeLessThan(state?.judgments.of ?? 0);
 	const record = bench.records.comparisons.get(drawn.n);
 	const moved = record?.setup.files.find((each) => each.path === smaller?.path);
 	if (moved?.grader !== "pairwise") throw new Error("no smaller file");
