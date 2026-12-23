@@ -24,7 +24,7 @@ const STORE_SEED = [
 const SERVED_USERS = ["u1", "u2"];
 
 /** How the bench runs in the scratch project: from source, its .env (the stand-in's key) never read into gbench. */
-export const gbenchLine = (repo: string) => [
+export const gbenchArgv = (repo: string) => [
 	process.execPath,
 	"--no-env-file",
 	join(repo, "apps", "gbench", "src", "main.ts"),
@@ -196,7 +196,7 @@ export async function startJsStack(
 	const server = started(
 		"js-server",
 		[
-			...gbenchLine(repo),
+			...gbenchArgv(repo),
 			"record",
 			"--ok",
 			"the dev field records",
@@ -227,7 +227,7 @@ export async function startJsStack(
 	);
 	if (server.pid) pids.push(server.pid);
 	const stop = () => {
-		Bun.spawnSync([...gbenchLine(repo), "--stop"], {
+		Bun.spawnSync([...gbenchArgv(repo), "--stop"], {
 			cwd: project,
 			env: { ...shell, ...home },
 			windowsHide: true,
@@ -244,7 +244,7 @@ export async function startJsStack(
 		throw new Error(`the JS example did not answer: ${error}; see ${logs}`);
 	}
 	await seedServedStore(url);
-	Bun.spawnSync([...gbenchLine(repo), "attach", url], {
+	Bun.spawnSync([...gbenchArgv(repo), "attach", url], {
 		cwd: project,
 		env: { ...shell, ...home },
 		windowsHide: true,

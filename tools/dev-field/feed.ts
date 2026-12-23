@@ -10,7 +10,7 @@ import { devHomeEnv, sendEnv } from "./examples-mode";
 import { type Context, RUN_ADDRESS, type Step } from "./feed-steps";
 import { experimentFeed, storeFeed } from "./js-feeds";
 import {
-	gbenchLine,
+	gbenchArgv,
 	type JsStack,
 	jsProjectOf,
 	jsStackAnswers,
@@ -279,7 +279,7 @@ export async function runFeed(
 	const py: FeedPlace = {
 		cwd: join(repo, "examples", "py-graph"),
 		// `capture on` writes the example's .env: gbench never reads it (it refuses to run once it has)
-		gbench: gbenchLine(repo),
+		gbench: gbenchArgv(repo),
 		env: { ...process.env, ...devHomeEnv(devHome), ...sendEnv() },
 		appEnv: {},
 	};
@@ -297,7 +297,7 @@ export async function runFeed(
 		} = process.env;
 		js = {
 			cwd: jsProjectOf(devHome),
-			gbench: gbenchLine(repo),
+			gbench: gbenchArgv(repo),
 			env: {
 				...shell,
 				...devHomeEnv(devHome),
