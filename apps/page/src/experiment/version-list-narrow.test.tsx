@@ -9,8 +9,8 @@ const PHONE = 314;
 
 test("the heads stand by name with room, by number with less, and narrow where even numbers leave what changed under its least", () => {
 	expect(criterionHeadsOf(1200, true, experiment.questions)).toBe("named");
-	// SQ10: beside the main question's Confidence interval, 150 px
-	expect(criterionHeadsOf(550, true, experiment.questions)).toBe("numbered");
+	// SQ10: numbered, the main question's Confidence interval goes under the row; named, it is a column of 150 px
+	expect(criterionHeadsOf(400, true, experiment.questions)).toBe("numbered");
 	expect(criterionHeadsOf(PHONE, true, experiment.questions)).toBe("narrow");
 	// before it is measured: as it always stood
 	expect(criterionHeadsOf(undefined, true, experiment.questions)).toBe("named");

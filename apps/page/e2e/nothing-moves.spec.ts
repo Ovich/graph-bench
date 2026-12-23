@@ -418,7 +418,8 @@ for (const viewport of SIZES.slice(0, 2))
 			expect(list.line).toEqual([
 				"|nothing better yet",
 				"|bar",
-				"v1|▲ clear-to-trade-recruiter",
+				// SQ10 P6: the held-back confirmations finish may still make, as show exp:N says them
+				"v1|▲ clear-to-trade-recruiterconfirmations left: 1",
 			]);
 		} finally {
 			shop.stop();

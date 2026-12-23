@@ -122,7 +122,7 @@ const WIDEST_RESULT = "can't tell · not judged yet";
 /** The Confidence interval column, the widest, taking the rest (sequential-testing §4.1 item 3); narrow, its words over
  * its graph. */
 const INTERVAL_LEAST = 200;
-const INTERVAL_NARROW = 100;
+const INTERVAL_NARROW = 80;
 
 function columnsOf(
 	{ detail, choice, onShow, onBeside, roundStop }: GridProps,

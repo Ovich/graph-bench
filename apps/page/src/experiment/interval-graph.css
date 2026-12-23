@@ -53,8 +53,11 @@
 		gap: 0;
 		align-items: stretch;
 	}
-	.interval-words {
+	/* the words in the small size, the main question's too, so the narrowest cell holds them whole */
+	.interval-words,
+	.interval-cell.main .interval-words {
 		justify-items: start;
+		font-size: var(--t1);
 		line-height: 17px;
 	}
 	.interval-cell .noise-band {
