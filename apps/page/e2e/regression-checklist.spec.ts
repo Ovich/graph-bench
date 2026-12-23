@@ -245,6 +245,98 @@ test("15: each criterion's standing and the cases counted equal the CLI's; at 19
 	expect(await inView('[data-component="CaseGrid"]')).toBe(true);
 });
 
+/** The cases' marks' words (mark-tips.ts), said only in each mark's own tip: no legend line anywhere. */
+const LEGEND_WORDS = [
+	"how much better",
+	"its replays answered very differently",
+	"the two judgments of a pair picked differently",
+];
+const UNSTABLE_TIP =
+	"± unstable: its replays answered very differently, so one alone is not reliable";
+const DISAGREED_TIP =
+	"judgments disagreed: the two judgments of a pair picked differently, so it is not reliable";
+
+/** Focus that the keyboard brought: a Tab first, so the page reads the next focus as the keyboard's. */
+async function focusByKeyboard(page: Page, selector: string) {
+	await page.keyboard.press("Tab");
+	await page.locator(selector).first().focus();
+}
+
+test("21: the cases' marks have no legend line, in the cases nor in a pair; Δ, ± and the dashed outline each say it in their own tip, by focus and by hover; ± says its word where there is room", async ({
+	page,
+}) => {
+	test.setTimeout(90_000);
+	// the seeded cases are all steady: the first is read as unstable, the rest as recorded
+	await page.route("**/api/comparisons/1", async (route) => {
+		const response = await route.fetch();
+		const detail = (await response.json()) as {
+			cases: { unstable: boolean }[];
+		};
+		if (detail.cases[0]) detail.cases[0].unstable = true;
+		await route.fulfill({ response, json: detail });
+	});
+	await page.setViewportSize({ width: 1536, height: 730 });
+	await page.goto(linkOf());
+	await goTo(page, "exp:1/compare:1");
+	const tip = page.getByRole("tooltip");
+	const cases = page.locator('[data-component="NodeCases"]');
+	await expect(cases.locator(".xp-unstable")).toBeVisible({ timeout: 30_000 });
+	for (const words of LEGEND_WORDS)
+		await expect(cases).not.toContainText(words);
+
+	await focusByKeyboard(page, ".xp-case-head .delta .term");
+	await expect(tip).toHaveText(
+		/^Δ how much better v1 is than original on \S+, in that case: −1 to \+1, above 0 better$/,
+	);
+	await focusByKeyboard(page, ".xp-unstable");
+	await expect(tip).toHaveText(UNSTABLE_TIP);
+	await focusByKeyboard(page, ".prow:has(.xp-split)");
+	await expect(tip).toContainText(DISAGREED_TIP);
+	await page.keyboard.press("Escape");
+	await expect(tip).toHaveCount(0);
+
+	await page.locator(".xp-case-head .delta .term").first().hover();
+	await expect(tip).toContainText("Δ how much better v1 is than original");
+	await page.locator(".xp-unstable").first().hover();
+	await expect(tip).toHaveText(UNSTABLE_TIP);
+	await page.locator(".prow .xp-split").first().hover();
+	await expect(tip).toContainText(DISAGREED_TIP);
+
+	// `± unstable` where there is room, the mark alone at 390; a case's head as tall either way, unstable or not
+	const heads = page.locator('[data-component="CaseGrid"] .xp-case-head');
+	const unstableHead = page.locator(".xp-case-head:has(.xp-unstable)");
+	const steadyHead = page.locator(".xp-case-head:not(:has(.xp-unstable))");
+	for (const [width, isSaid] of [
+		[1536, true],
+		[820, true],
+		[390, false],
+	] as const) {
+		await page.setViewportSize({ width, height: 800 });
+		await expect(heads.first()).toBeVisible();
+		const word = page.locator(".xp-unstable .xp-unstable-word").first();
+		if (isSaid) await expect(word).toBeVisible();
+		else await expect(word).toBeHidden();
+		const [unstable, steady] = await Promise.all([
+			unstableHead.first().boundingBox(),
+			steadyHead.first().boundingBox(),
+		]);
+		expect({ width, height: unstable?.height }).toEqual({
+			width,
+			height: steady?.height,
+		});
+	}
+
+	// a pair open: no legend line over it; its dashed outline says it in its own tip
+	await page.setViewportSize({ width: 1536, height: 730 });
+	await page.locator(".prow:has(.xp-split)").first().click();
+	const judges = page.locator('[data-component="JudgesWords"]');
+	await expect(judges).toBeVisible({ timeout: 15_000 });
+	for (const words of LEGEND_WORDS)
+		await expect(page.locator(".xp")).not.toContainText(words);
+	await judges.locator(".xp-split").first().hover();
+	await expect(tip).toContainText(DISAGREED_TIP);
+});
+
 test("20: at 1920 and 1536 nothing scrolls sideways, no word is cut, the keys reach every control with a visible focus, 4.5:1", async ({
 	page,
 }) => {
@@ -505,96 +597,4 @@ test("19: the index, on this home's hub at its own port, lists the project; at 8
 		});
 		expect({ width, overlaps }).toEqual({ width, overlaps: [] });
 	}
-});
-
-/** The cases' marks' words (mark-tips.ts), said only in each mark's own tip: no legend line anywhere. */
-const LEGEND_WORDS = [
-	"how much better",
-	"its replays answered very differently",
-	"the two judgments of a pair picked differently",
-];
-const UNSTABLE_TIP =
-	"± unstable: its replays answered very differently, so one alone is not reliable";
-const DISAGREED_TIP =
-	"judgments disagreed: the two judgments of a pair picked differently, so it is not reliable";
-
-/** Focus that the keyboard brought: a Tab first, so the page reads the next focus as the keyboard's. */
-async function focusByKeyboard(page: Page, selector: string) {
-	await page.keyboard.press("Tab");
-	await page.locator(selector).first().focus();
-}
-
-test("21: the cases' marks have no legend line, in the cases nor in a pair; Δ, ± and the dashed outline each say it in their own tip, by focus and by hover; ± says its word where there is room", async ({
-	page,
-}) => {
-	test.setTimeout(90_000);
-	// the seeded cases are all steady: the first is read as unstable, the rest as recorded
-	await page.route("**/api/comparisons/1", async (route) => {
-		const response = await route.fetch();
-		const detail = (await response.json()) as {
-			cases: { unstable: boolean }[];
-		};
-		if (detail.cases[0]) detail.cases[0].unstable = true;
-		await route.fulfill({ response, json: detail });
-	});
-	await page.setViewportSize({ width: 1536, height: 730 });
-	await page.goto(linkOf());
-	await goTo(page, "exp:1/compare:1");
-	const tip = page.getByRole("tooltip");
-	const cases = page.locator('[data-component="NodeCases"]');
-	await expect(cases.locator(".xp-unstable")).toBeVisible({ timeout: 30_000 });
-	for (const words of LEGEND_WORDS)
-		await expect(cases).not.toContainText(words);
-
-	await focusByKeyboard(page, ".xp-case-head .delta .term");
-	await expect(tip).toHaveText(
-		/^Δ how much better v1 is than original on \S+, in that case: −1 to \+1, above 0 better$/,
-	);
-	await focusByKeyboard(page, ".xp-unstable");
-	await expect(tip).toHaveText(UNSTABLE_TIP);
-	await focusByKeyboard(page, ".prow:has(.xp-split)");
-	await expect(tip).toContainText(DISAGREED_TIP);
-	await page.keyboard.press("Escape");
-	await expect(tip).toHaveCount(0);
-
-	await page.locator(".xp-case-head .delta .term").first().hover();
-	await expect(tip).toContainText("Δ how much better v1 is than original");
-	await page.locator(".xp-unstable").first().hover();
-	await expect(tip).toHaveText(UNSTABLE_TIP);
-	await page.locator(".prow .xp-split").first().hover();
-	await expect(tip).toContainText(DISAGREED_TIP);
-
-	// `± unstable` where there is room, the mark alone at 390; a case's head as tall either way, unstable or not
-	const heads = page.locator('[data-component="CaseGrid"] .xp-case-head');
-	const unstableHead = page.locator(".xp-case-head:has(.xp-unstable)");
-	const steadyHead = page.locator(".xp-case-head:not(:has(.xp-unstable))");
-	for (const [width, isSaid] of [
-		[1536, true],
-		[820, true],
-		[390, false],
-	] as const) {
-		await page.setViewportSize({ width, height: 800 });
-		await expect(heads.first()).toBeVisible();
-		const word = page.locator(".xp-unstable .xp-unstable-word").first();
-		if (isSaid) await expect(word).toBeVisible();
-		else await expect(word).toBeHidden();
-		const [unstable, steady] = await Promise.all([
-			unstableHead.first().boundingBox(),
-			steadyHead.first().boundingBox(),
-		]);
-		expect({ width, height: unstable?.height }).toEqual({
-			width,
-			height: steady?.height,
-		});
-	}
-
-	// a pair open: no legend line over it; its dashed outline says it in its own tip
-	await page.setViewportSize({ width: 1536, height: 730 });
-	await page.locator(".prow:has(.xp-split)").first().click();
-	const judges = page.locator('[data-component="JudgesWords"]');
-	await expect(judges).toBeVisible({ timeout: 15_000 });
-	for (const words of LEGEND_WORDS)
-		await expect(page.locator(".xp")).not.toContainText(words);
-	await judges.locator(".xp-split").first().hover();
-	await expect(tip).toContainText(DISAGREED_TIP);
 });
