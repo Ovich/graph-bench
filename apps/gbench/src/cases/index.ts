@@ -28,6 +28,7 @@ export {
 } from "./pool-cases";
 export { proposedMix, tagValueOf } from "./proposed-mix";
 export { type RecordedCases, recordedCases } from "./recorded-cases";
+export { recordedResultsOf } from "./recorded-result";
 export {
 	seedMissLines,
 	seedResolved,

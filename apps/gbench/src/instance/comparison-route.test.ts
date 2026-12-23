@@ -66,6 +66,11 @@ test("a version replayed and not judged: its cases and both outputs, no result; 
 		shop.cases().sort(),
 	);
 	expect(detail.conversations).toBe(shop.cases().length);
+	// each case's label tip: what it was asked, whole, and the original's recorded output, shortened (§4.1 item 6)
+	expect(detail.cases[0]).toMatchObject({
+		input: expect.stringContaining("question of"),
+		recordedOutput: expect.stringContaining("it comes Monday"),
+	});
 	// every question is there, its answers to come
 	expect(
 		detail.pairs.every(
