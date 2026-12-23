@@ -13,7 +13,7 @@ import {
 import type { RunRow } from "../records";
 import { cacheLensOf } from "./cache-lens";
 import { cacheRunOf } from "./cache-reading";
-import { projectCallsOf } from "./project-calls";
+import { projectCallsOf, readAheadProjectCalls } from "./project-calls";
 
 function ofRun(
 	context: CostContext,
@@ -58,4 +58,8 @@ function facts(context: CostContext, run: RunRow): RunFacts {
 	);
 }
 
-export const Cache = { ofRun, show, facts };
+/** P-2: the project's calls read ahead after a start, a slice at a time, for the first run the page opens. */
+const readAhead = (context: CostContext): Promise<void> =>
+	readAheadProjectCalls(context.records, usageOfCall);
+
+export const Cache = { ofRun, show, facts, readAhead };

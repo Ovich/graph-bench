@@ -14,3 +14,36 @@ export const changeMarkOf = (database: Database): string => {
 			.get()?.changes ?? 0;
 	return `${mine}:${othersMarkOf(database)}`;
 };
+
+/** A read kept while the records stand as they were: dropped on the next write, this connection's or another's. */
+type KeptUntilChanged = <T>(key: string, read: () => T) => T;
+
+const keptOfDatabase = new WeakMap<
+	Database,
+	{ mark: string; kept: Map<string, unknown> }
+>();
+
+/**
+ * P-2: the reads one view repeats (an experiment's comparisons, parsed; its samples' heads; the spend) made once per
+ * change of the records, every view after it reading them from memory. What is kept is shared: never changed in place.
+ */
+export const keptUntilChangedOf =
+	(database: Database): KeptUntilChanged =>
+	<T>(key: string, read: () => T): T => {
+		const mark = changeMarkOf(database);
+		let held = keptOfDatabase.get(database);
+		if (held?.mark !== mark) {
+			held = { mark, kept: new Map() };
+			keptOfDatabase.set(database, held);
+		}
+		if (held.kept.has(key)) return held.kept.get(key) as T;
+		const value = read();
+		// the read itself may write (a reprice): kept under the mark it leaves
+		const after = changeMarkOf(database);
+		if (after !== held.mark) {
+			held = { mark: after, kept: new Map() };
+			keptOfDatabase.set(database, held);
+		}
+		held.kept.set(key, value);
+		return value;
+	};

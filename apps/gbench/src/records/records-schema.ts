@@ -192,7 +192,13 @@ export function addMissingColumns(database: Database): Set<string> {
 	return added;
 }
 
-/** Run once every column is there (an old database gains some in place): a project of thousands of labs is read by these. */
+/**
+ * Run once every column is there (an old database gains some in place): a project of thousands of labs is read by these;
+ * P-2: a sample's calls are counted on `sample_calls_by_sample`, never by walking their requests' rows; a run found by its
+ * id (a nested run's outer one, per listed run) on `runs_by_run_id`, never by reading every run; an entry's nested
+ * entries (a run's captured calls) on `entries_by_parent`; what samples cost since on `samples_spent`, never by
+ * reading their nodes.
+ */
 export const RECORDS_INDEXES = `
 CREATE INDEX IF NOT EXISTS runs_by_recording ON runs (recording, started_at);
 CREATE INDEX IF NOT EXISTS captured_calls_by_entry ON captured_calls (entry);
@@ -200,4 +206,8 @@ CREATE INDEX IF NOT EXISTS variants_by_lab ON variants (lab);
 CREATE INDEX IF NOT EXISTS variants_by_parent ON variants (parent);
 CREATE INDEX IF NOT EXISTS tries_unpriced ON tries (variant) WHERE status = 'answered' AND cost IS NULL;
 CREATE INDEX IF NOT EXISTS entries_untagged ON entries (started_at) WHERE replay IS NULL AND tags_hash IS NULL;
+CREATE INDEX IF NOT EXISTS sample_calls_by_sample ON sample_calls (sample_id);
+CREATE INDEX IF NOT EXISTS runs_by_run_id ON runs (run_id);
+CREATE INDEX IF NOT EXISTS entries_by_parent ON entries (parent_entry);
+CREATE INDEX IF NOT EXISTS samples_spent ON samples (at, cost);
 `;

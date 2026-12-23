@@ -54,7 +54,7 @@ function streamMessageIdOf(call: CallRecord): string | undefined {
 
 /** The run's model calls, joined: the stream's in their order, each with its captured call when there is one, then the captured calls alone. */
 export function joinedCallsOf(records: Records, run: CallsRun): JoinedCall[] {
-	const held = records.runs.get(run);
+	const held = records.runs.factsOf(run);
 	const streamCalls = records.calls
 		.of(run)
 		.filter((call) => call.kind === "model" && call.n !== undefined);

@@ -86,16 +86,53 @@ const canRead = (entry: ProjectCall, other: ProjectCall, hash: string) =>
 			(other.sentAt ?? 0) + carried.lifetimeMs >= (entry.sentAt ?? 0),
 	);
 
+/** What the project's calls say once per read of them (P-2): each write's prefixes, the double writes; never per answer. */
+interface ProjectWrites {
+	/** The calls carrying each prefix, by model and hash: those a call could have read it from. */
+	carriers: Map<string, ProjectCall[]>;
+	written: Map<ProjectCall, ProjectCall["prefixes"]>;
+	groups?: ProjectCall[][];
+}
+
+const writesOfProject = new WeakMap<ProjectCall[], ProjectWrites>();
+
+const carriedKey = (model: string | undefined, hash: string) =>
+	`${model}:${hash}`;
+
+function projectWritesOf(project: ProjectCall[]): ProjectWrites {
+	const kept = writesOfProject.get(project);
+	if (kept) return kept;
+	const carriers = new Map<string, ProjectCall[]>();
+	for (const other of project)
+		for (const hash of new Set(other.prefixes.map((each) => each.hash))) {
+			const key = carriedKey(other.call.model, hash);
+			const its = carriers.get(key);
+			if (its) its.push(other);
+			else carriers.set(key, [other]);
+		}
+	const writes: ProjectWrites = { carriers, written: new Map() };
+	writesOfProject.set(project, writes);
+	return writes;
+}
+
 /** The prefixes the call's write holds: past the longest one it could read, every one when it read nothing. */
 function writtenPrefixesOf(entry: ProjectCall, project: ProjectCall[]) {
 	if (usageOutcomeOf(entry) !== "written") return [];
 	if (entry.usage.read === 0) return entry.prefixes;
+	const writes = projectWritesOf(project);
+	const kept = writes.written.get(entry);
+	if (kept) return kept;
+	// only a call carrying the same prefix on the same model can be the one it read from (`canRead`)
 	const read = entry.prefixes.findLastIndex((prefix) =>
-		project.some((other) => canRead(entry, other, prefix.hash)),
+		(writes.carriers.get(carriedKey(entry.call.model, prefix.hash)) ?? []).some(
+			(other) => canRead(entry, other, prefix.hash),
+		),
 	);
 	// it read what no recorded call explains (another client's, a tool set): only its longest part is surely written
-	if (read < 0) return entry.prefixes.slice(-1);
-	return entry.prefixes.slice(read + 1);
+	const written =
+		read < 0 ? entry.prefixes.slice(-1) : entry.prefixes.slice(read + 1);
+	writes.written.set(entry, written);
+	return written;
 }
 
 const idOf = (entry: ProjectCall) =>
@@ -107,6 +144,12 @@ const idOf = (entry: ProjectCall) =>
  * prefix's is dropped.
  */
 function doubleWriteGroupsOf(project: ProjectCall[]): ProjectCall[][] {
+	const writes = projectWritesOf(project);
+	writes.groups ??= doubleWriteGroupsNow(project);
+	return writes.groups;
+}
+
+function doubleWriteGroupsNow(project: ProjectCall[]): ProjectCall[][] {
 	const byPrefix = new Map<
 		string,
 		{ blocks: number; writers: ProjectCall[] }

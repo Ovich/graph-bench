@@ -30,7 +30,7 @@ import {
 	capturedCallWritesOf,
 } from "./captured-calls-records";
 import { caseReadsOf, caseWritesOf } from "./cases-records";
-import { changeMarkOf } from "./change-mark";
+import { changeMarkOf, keptUntilChangedOf } from "./change-mark";
 import {
 	attachedReadsOf,
 	attachedWritesOf,
@@ -98,6 +98,7 @@ import {
 	RECORDS_INDEXES,
 	RECORDS_TABLES,
 } from "./records-schema";
+import { RUN_DOLLARS_TABLE, runDollarsWritesOf } from "./run-dollars-records";
 import {
 	recentSaidOnce,
 	sayInActivity,
@@ -569,6 +570,10 @@ const factsOf = (
 	...(row.case_name ? { caseName: row.case_name } : {}),
 });
 
+/** A run's columns but its heavy ones (input, final state, config): what a list reads. */
+const RUN_FACT_COLUMNS = `graph_id, name, thread_id, run_id, started_by, by_bench, label, worktree, commit_sha,
+	status, thread_status, started_at, ended_at, interrupt, error, last_event_id, recording, started_at_node, case_name, branch`;
+
 /** A run as stored: its input and values are frames over blocks (recording-storage#1241). */
 const runOf =
 	(blocks: Blocks) =>
@@ -688,6 +693,7 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 	const folder = at.project;
 	const blocks = blocksOf(database);
 	const entryReads = entryReadsOf(database);
+	const keptUntilChanged = keptUntilChangedOf(database);
 	/** Rows after `seq`, oldest first, at most `limit`. */
 	const activitySince = (seq: number, limit: number): ActivityRow[] =>
 		database
@@ -761,13 +767,15 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 						.flatMap((row) => row.checkout || []),
 				]),
 			],
-			/** Whether the runs come from more than one: only then is where each ran worth saying. */
+			/** Whether the runs come from more than one: only then is where each ran worth saying. P-2: asked per listed run, read once per change. */
 			haveRunsOfSeveral: (): boolean =>
-				(database
-					.query<{ count: number }, [string]>(
-						"SELECT COUNT(*) AS count FROM (SELECT DISTINCT COALESCE(NULLIF(worktree, ''), ?) FROM runs LIMIT 2)",
-					)
-					.get(folder)?.count ?? 0) > 1,
+				keptUntilChanged(`runs of several ${folder}`, () =>
+					(database
+						.query<{ count: number }, [string]>(
+							"SELECT COUNT(*) AS count FROM (SELECT DISTINCT COALESCE(NULLIF(worktree, ''), ?) FROM runs LIMIT 2)",
+						)
+						.get(folder)?.count ?? 0) > 1,
+				),
 		},
 		runs: {
 			get: (run: RunRef): RunRow | undefined => {
@@ -778,6 +786,18 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 					.get(run.graphId, run.name);
 				return row ? runOf(blocks)(row) : undefined;
 			},
+			/** As `get`, the run's facts alone: its input and values unread (P-2: a run's calls read per answer need none). */
+			factsOf: (run: RunRef): RunFacts | undefined => {
+				const row = database
+					.query<
+						Omit<RunRecord, "input" | "run_values" | "config">,
+						[string, string]
+					>(
+						`SELECT ${RUN_FACT_COLUMNS} FROM runs WHERE graph_id = ? AND name = ?`,
+					)
+					.get(run.graphId, run.name);
+				return row ? factsOf(row) : undefined;
+			},
 			/** The run the server, or an app's invoke (app-project#1261), gave this id. */
 			ofRunId: (runId: string): RunRow | undefined => {
 				const row = database
@@ -785,14 +805,23 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 					.get(runId);
 				return row ? runOf(blocks)(row) : undefined;
 			},
-			/** The runs the bench started itself (`gbench run`), started at or after `since`. */
-			byBenchSince: (since: string): RunRow[] =>
+			/** As `ofRunId`, the run's facts alone: its input and values unread (P-2). */
+			factsOfRunId: (runId: string): RunFacts | undefined => {
+				const row = database
+					.query<Omit<RunRecord, "input" | "run_values" | "config">, [string]>(
+						`SELECT ${RUN_FACT_COLUMNS} FROM runs WHERE run_id = ?`,
+					)
+					.get(runId);
+				return row ? factsOf(row) : undefined;
+			},
+			/** The runs the bench started itself (`gbench run`), started at or after `since`: their facts, input and values unread. */
+			byBenchSince: (since: string): RunFacts[] =>
 				database
-					.query<RunRecord, [string]>(
-						"SELECT * FROM runs WHERE by_bench = 1 AND started_at >= ? ORDER BY started_at",
+					.query<Omit<RunRecord, "input" | "run_values" | "config">, [string]>(
+						`SELECT ${RUN_FACT_COLUMNS} FROM runs WHERE by_bench = 1 AND started_at >= ? ORDER BY started_at`,
 					)
 					.all(since)
-					.map(runOf(blocks)),
+					.map(factsOf),
 			/**
 			 * T71: the rows a seeded run may have been kept as before the intake marked them the bench's: a root entry's row,
 			 * not the bench's, whose calls a version server's process made (its capture file under `versions/`, by pid).
@@ -917,7 +946,7 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 								SELECT entry FROM entries WHERE entry = r.run_id UNION SELECT e.entry FROM entries e JOIN below b ON e.parent_entry = b.entry
 							) SELECT entry FROM below)))
 								ELSE (SELECT COUNT(*) FROM calls c WHERE c.graph_id = r.graph_id AND c.run_name = r.name AND c.kind = 'model') END AS model_calls,
-							CASE WHEN r.started_by IN ('app', 'seeded') THEN (SELECT group_concat(node, char(31)) FROM (SELECT node FROM (SELECT * FROM captured_calls WHERE run_id = r.run_id UNION SELECT * FROM captured_calls WHERE entry = r.run_id) WHERE node IS NOT NULL ORDER BY started_at, id)) END AS nodes
+							CASE WHEN r.started_by IN ('app', 'seeded') THEN (SELECT group_concat(node, char(31)) FROM (SELECT node FROM (SELECT id, node, started_at FROM captured_calls WHERE run_id = r.run_id UNION SELECT id, node, started_at FROM captured_calls WHERE entry = r.run_id) WHERE node IS NOT NULL ORDER BY started_at, id)) END AS nodes
 						FROM runs r WHERE (? IS NULL OR r.graph_id = ?) AND (? IS NULL OR r.recording = ?)
 						ORDER BY r.started_at DESC, r.rowid DESC LIMIT ?`,
 					)
@@ -940,8 +969,7 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 						Omit<RunRecord, "input" | "run_values" | "config">,
 						[string | null, string | null, number | null, number | null, number]
 					>(
-						`SELECT graph_id, name, thread_id, run_id, started_by, by_bench, label, worktree, commit_sha,
-							status, thread_status, started_at, ended_at, interrupt, error, last_event_id, recording, started_at_node, case_name, branch
+						`SELECT ${RUN_FACT_COLUMNS}
 						FROM runs WHERE (? IS NULL OR graph_id = ?) AND (? IS NULL OR recording = ?) ORDER BY started_at DESC, rowid DESC LIMIT ?`,
 					)
 					.all(
@@ -1064,6 +1092,8 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 		seq: newestSeq,
 		/** Changes on every write, this connection's (`total_changes()`) or another's (`PRAGMA data_version`): the live feed's trigger (see-graph#D25). */
 		changeMark: (): string => changeMarkOf(database),
+		/** P-2: a read a view repeats, made once until the next write (`records/change-mark.ts`). */
+		keptUntilChanged,
 		calls: callReadsOf(database),
 		captured: capturedCallReadsOf(database),
 		state: stateReadsOf(database),
@@ -1130,6 +1160,7 @@ function open(folder: string, options: RecordsOptions) {
 	database.run(ENTRIES_TABLES);
 	database.run(HOOK_STATUSES_TABLE);
 	database.run(SETUPS_TABLE);
+	database.run(RUN_DOLLARS_TABLE);
 	const added = addMissingColumns(database);
 	// a recording made before its checkout was named is the project folder's
 	if (added.has("recordings.checkout"))
@@ -1312,6 +1343,7 @@ function open(folder: string, options: RecordsOptions) {
 		...comparisonWritesOf(database, now),
 		...calibrationWritesOf(database, now),
 		...decisionWritesOf(database, now),
+		...runDollarsWritesOf(database),
 		/** T92: `work`'s writes all made or none, as a gather carries a checkout's spend with its journal. */
 		transaction: <T>(work: () => T): T => database.transaction(work)(),
 		/** `gbench purge --all` (capture-hook#D14): every record of this folder but the servers and graphs it is attached to; the capture files' offsets stay, so a purged call is never read again. */

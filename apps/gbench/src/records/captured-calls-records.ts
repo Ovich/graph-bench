@@ -175,6 +175,19 @@ export function capturedCallReadsOf(database: Database) {
 					"SELECT COUNT(*) AS count FROM captured_calls",
 				)
 				.get()?.count ?? 0,
+		/**
+		 * What changed in one run's captured calls, as `ofRun` reads them (its run id's, its entries' below), from the
+		 * indexes alone: a call added or removed moves it (P-2: the project's calls read again only for the runs it moved).
+		 */
+		changeStampOfRun: (runId: string): string =>
+			database
+				.query<{ stamp: string }, [string, string]>(
+					`SELECT (SELECT COUNT(*) || ':' || IFNULL(MAX(rowid), 0) FROM captured_calls WHERE run_id = ?) || '/' ||
+					(SELECT COUNT(*) || ':' || IFNULL(MAX(rowid), 0) FROM captured_calls WHERE entry IN (WITH RECURSIVE below(entry) AS (
+						SELECT entry FROM entries WHERE entry = ? UNION SELECT e.entry FROM entries e JOIN below b ON e.parent_entry = b.entry
+					) SELECT entry FROM below)) AS stamp`,
+				)
+				.get(runId, runId)?.stamp ?? "",
 		/** How many captured calls one LangGraph run has, from the run id's index alone. */
 		countOfRun: (runId: string): number =>
 			database

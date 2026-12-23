@@ -2,6 +2,7 @@
 // every model call it made. What a sample means is `replay/`'s; this is only its rows.
 import type { Database } from "bun:sqlite";
 import type { StoreView } from "@graph-bench/contracts";
+import { keptUntilChangedOf } from "./change-mark";
 
 /** A question put to one model call behind a sample, and its answer. */
 interface CallQuestion {
@@ -146,6 +147,7 @@ const HEADS = `SELECT id, case_name, version, commit_sha, through, cost, at, ms,
 	(SELECT COUNT(*) FROM sample_calls WHERE sample_id = samples.id) AS calls FROM samples`;
 
 export function sampleReadsOf(database: Database) {
+	const kept = keptUntilChangedOf(database);
 	const callsOf = (id: string): SampleCallRecord[] =>
 		database
 			.query<CallRow, [string]>(
@@ -188,12 +190,14 @@ export function sampleReadsOf(database: Database) {
 			/** The samples named, those found. */
 			headsNamed: (ids: string[]): SampleHead[] =>
 				ids.length
-					? database
-							.query<HeadRow, string[]>(
-								`${HEADS} WHERE id IN (${ids.map(() => "?").join(", ")})`,
-							)
-							.all(...ids)
-							.map(headOf)
+					? kept(`sample heads ${ids.join(" ")}`, () =>
+							database
+								.query<HeadRow, string[]>(
+									`${HEADS} WHERE id IN (${ids.map(() => "?").join(", ")})`,
+								)
+								.all(...ids)
+								.map(headOf),
+						)
 					: [],
 			/** The newest samples whose nodes (a name or an output) hold the text, case ignored: their ids and nodes. */
 			holding: (

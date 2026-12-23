@@ -387,6 +387,14 @@ export function entryReadsOf(database: Database) {
 			/** A replay's entries: its store lines become the sample's store. */
 			ofReplay: (replay: string): EntryRecord[] =>
 				entriesWhere("replay = ?", replay),
+			/** The run whose node invoked the entry `ofRun` gives, as only its id: nothing of either entry parsed (P-2). */
+			outerRunIdOf: (runId: string): string | undefined =>
+				database
+					.query<{ outer: string | null }, [string]>(
+						`SELECT (SELECT p.run_id FROM entries p WHERE p.entry = e.parent_entry) AS outer FROM entries e
+						WHERE e.run_id = ? ORDER BY e.parent_entry IS NOT NULL, e.started_at LIMIT 1`,
+					)
+					.get(runId)?.outer ?? undefined,
 			/** The entry a run row is: its own, or the server run's root entry. */
 			ofRun: (runId: string): EntryRecord | undefined =>
 				entriesWhere(
