@@ -23,6 +23,7 @@ import {
 	hasMessagesField,
 	placeholderPathOf,
 } from "./discovery/graph-input";
+import { Work } from "./experiment/work";
 import { type InstanceContext, verbRoutes } from "./instance/verb-routes";
 import { Lab, labVerb, resendVerb } from "./lab";
 import { sendCheckOf } from "./lab/lab-sending";
@@ -920,10 +921,22 @@ test("T68c: at the root of a repository of several servers, refused with one nex
 	}
 });
 
-test("T86: purge --versions while an experiment runs ends on lines that run: gbench finish, then the same purge", async () => {
+test("T86, D5-1: purge --versions while a line is at work on the experiment ends on lines that run: gbench finish, then the same purge", async () => {
 	const context = emptyProject();
 	const { n } = context.records.experiments.add("warmer", setupOf());
+	let release = () => {};
+	const atWork = Work.done(
+		context,
+		"gbench try ../a",
+		() =>
+			new Promise((done) => {
+				release = () => done({ exit: EXIT.done, text: "", next: [] });
+			}),
+	);
+	await Bun.sleep(0);
 	const refused = await routed(context, "purge", [], { versions: true });
+	release();
+	await atWork;
 	expect([refused.exit, refused.next]).toEqual([
 		EXIT.refused,
 		["gbench finish", "gbench purge --versions"],

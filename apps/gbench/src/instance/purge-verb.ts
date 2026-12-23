@@ -288,8 +288,9 @@ async function purgedVersions(
 			"--versions takes no target and no --all: it removes the versions' worktrees the bench made",
 			[gbenchLine("purge", "--versions")],
 		);
+	// D5-1: the version servers are up only while a line is at work; an experiment with none is no reason to wait
 	const running = context.records.experiments.running();
-	if (running)
+	if (running && Experiment.isAtWork(context.records))
 		return refused(
 			context,
 			"purge",

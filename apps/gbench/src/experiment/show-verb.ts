@@ -316,7 +316,7 @@ function standsAnswer(
 		context,
 		"show",
 		[
-			`${address} ${Overview.stateWordOf(phase, stage)}: ${question}`,
+			`${address} ${Overview.stateWordOf(records, phase, stage)}: ${question}`,
 			`  works on ${state.workOn}, ${cases.test ? `${plural(cases.tuning.threads, "conversation")}, ${cases.test.threads} held back` : plural(cases.tuning.count, "case")}`,
 			...(state.rubrics.length > 1
 				? rubricLines(state).map((each) => `  ${each}`)

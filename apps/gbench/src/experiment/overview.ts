@@ -93,6 +93,9 @@ const UNITS = {
 	4: "replays",
 } as const;
 
+/** What a stage left short with no line at work on it ends on: the page's word for it, and show's head (D5-1). */
+const STOPPED_SHORT = ", stopped";
+
 /** A standing in the words the page and the CLI both say: `replaying v21 · 7 of 18 replays`, `judging v21 · 40 of 72 judgments`. */
 function stageWordsOf(
 	{ at, done, of, doing }: Standing,
@@ -114,7 +117,7 @@ function stageWordsOf(
 			: at === 4
 				? `held-back check · ${count}`
 				: `replaying ${at === 1 ? "the original" : version} · ${count}`;
-	return `${words}${doing === "waiting on the rate limit" ? " · waiting on the rate limit" : ""}${isUnderway ? "" : ", stopped"}`;
+	return `${words}${doing === "waiting on the rate limit" ? " · waiting on the rate limit" : ""}${isUnderway ? "" : STOPPED_SHORT}`;
 }
 
 /** When the count under way last moved, from its records alone: its newest item in, else when the stage started. */
@@ -586,13 +589,21 @@ export const Overview = {
 	lineCount: (records: Records): number =>
 		records.experiments.count() + records.setups.count(),
 	/**
-	 * D1-2: the experiment's state word, one for show's head, the brief and the page's stage: `stopped` while its line
-	 * stands halted (nothing runs), else its phase.
+	 * D1-2, V8-9, D5-1: the experiment's state word, one for show's head and the brief, true to the page's stage: `running`
+	 * only while a line is at work on it; with none, `stopped` while its line stands halted or its stage was left short
+	 * (the page's `, stopped`), else `idle`; once ended, its phase.
 	 */
 	stateWordOf: (
+		records: Records,
 		phase: ExperimentLine["phase"],
 		stage: ExperimentStage | undefined,
-	): string => (phase === "running" && stage?.halt ? "stopped" : phase),
+	): string => {
+		if (phase !== "running") return phase;
+		if (Work.isUnderway(records) && !stage?.halt) return "running";
+		return stage?.halt || stage?.words.endsWith(STOPPED_SHORT)
+			? "stopped"
+			: "idle";
+	},
 	/** Where an experiment stands, in the words the page shows: its stage under way, what stopped it, or how it ended. */
 	stageIn: (records: Records, experiment: ExperimentRecord): ExperimentStage =>
 		experimentShown(records, experiment).stage as ExperimentStage,
@@ -623,6 +634,7 @@ export const Overview = {
 		const busy = Work.isUnderway(records);
 		// SH3-3: the experiment's own numbering, as show says its versions (T16)
 		const { shown } = versionNumbersOf(records, running);
+		const stateWord = Overview.stateWordOf(records, "running", stage);
 		return [
 			// the stage itself is the experiment's line: said once
 			busy
@@ -632,7 +644,7 @@ export const Overview = {
 				? [
 						[
 							// V5-m12: halted, `stopped` is said once, by the state word; its words and cause follow bare
-							`experiment exp:${running.n} ${Overview.stateWordOf("running", stage)}: ${stage?.halt ? stage.words.replace(/, stopped$/, "") : (stage?.words ?? "nothing under way")}${busy ? soFarWords(stage?.times) : ""}`,
+							`experiment exp:${running.n} ${stateWord}: ${stateWord === "stopped" ? stage?.words.replace(/, stopped$/, "") : (stage?.words ?? "nothing under way")}${busy ? soFarWords(stage?.times) : ""}`,
 							...(stage?.halt ? [stage.halt.cause] : []),
 							...(stage?.waiting ? [stage.waiting] : []),
 						]
