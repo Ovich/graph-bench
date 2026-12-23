@@ -2,7 +2,7 @@
 // verdict; one case whole. `show exp:<n>` reads an earlier experiment.
 import {
 	EXIT,
-	standingWordOf,
+	questionWordOf,
 	TO_JUDGE,
 	type VerbAnswer,
 	type VerbRequest,
@@ -42,6 +42,7 @@ import {
 	leftText,
 	nextOfVerdict,
 	pageOf,
+	questionReasonsOf,
 	type VersionVerdict,
 	verdictLines,
 	verdictOf,
@@ -562,15 +563,26 @@ function againstAnswer(
 	const { records } = context;
 	const original = originalIn(records, experiment);
 	const between = comparisonOf(records, experiment, against, version);
+	const betweenState = between && Compare.stateOf(records, between.n);
+	// V6: judged against each other, each question carries its reason as show <version> says it
+	const reasonOf =
+		between && betweenState
+			? questionReasonsOf(records, between, betweenState)
+			: undefined;
+	const direct = new Map(
+		(betweenState?.verdicts ?? []).map((each) => [
+			each.reading,
+			[questionWordOf(each), reasonOf?.(each)].filter(Boolean).join(" · "),
+		]),
+	);
 	const on = (a: string, b: string) => {
 		const record = comparisonOf(records, experiment, a, b);
 		return new Map(
 			(record ? (Compare.stateOf(records, record.n)?.verdicts ?? []) : []).map(
-				(each) => [each.reading, standingWordOf(each)],
+				(each) => [each.reading, questionWordOf(each)],
 			),
 		);
 	};
-	const direct = on(against, version);
 	const [one, other] = [on(original, version), on(original, against)];
 	const names = [...new Set([...one.keys(), ...other.keys()])];
 	if (!names.length && !between)

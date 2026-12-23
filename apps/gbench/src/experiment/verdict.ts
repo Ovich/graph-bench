@@ -256,6 +256,24 @@ function casesLost(records: Records, comparison: ComparisonRecord): CaseLost[] {
 		.map(({ questions: _, ...each }) => each);
 }
 
+/** Each question's reason in show's words, after its word: how far it moved, the A/A line and, T146, how often a pair's
+ * two judgments disagreed; one source for a version's verdict and two versions side by side. */
+export function questionReasonsOf(
+	records: Records,
+	comparison: ComparisonRecord,
+	state: ComparisonState,
+): (verdict: CriterionVerdict) => string {
+	const pairs = pairRowsOf(records, comparison);
+	return (verdict) =>
+		[
+			questionText(verdict, state),
+			Compare.spreadText(verdict),
+			disagreedCountWords(disagreedCountOf(pairs, verdict.reading)),
+		]
+			.filter(Boolean)
+			.join(" · ");
+}
+
 export function verdictOf(
 	records: Records,
 	at: VersionsAt,
@@ -288,7 +306,7 @@ export function verdictOf(
 		)
 		.reduce((sum, each) => sum + each.cost, 0);
 	const what = records.versions.get(version)?.why;
-	const pairs = pairRowsOf(records, comparison);
+	const reasonOf = questionReasonsOf(records, comparison, state);
 	return {
 		version,
 		...(what ? { what } : {}),
@@ -304,14 +322,7 @@ export function verdictOf(
 			return {
 				name: verdict.reading,
 				says,
-				// T146: beside the A/A line, how often a pair's two judgments disagreed
-				text: [
-					questionText(verdict, state),
-					Compare.spreadText(verdict),
-					disagreedCountWords(disagreedCountOf(pairs, verdict.reading)),
-				]
-					.filter(Boolean)
-					.join(" · "),
+				text: reasonOf(verdict),
 				...(finalStep && verdict.nodes.includes(finalStep)
 					? { isFinal: true as const }
 					: {}),

@@ -121,7 +121,7 @@ test("two versions side by side: judged against each other where one was built o
 	]);
 	await shop.judged(shop.tryIt(shop.worktree("c", "Monday", "a")));
 	expect(show(shop, "v3", { against: "v1" }).text).toContain(
-		"v3 against v1\n  says when: can't tell\n  kind: worse",
+		"v3 against v1\n  says when: can't tell · 0 of 6 cases up, 0 down\n  kind: worse · 6 of 6 cases down",
 	);
 	expect(show(shop, "v3", { against: "v8" }).exit).toBe(0);
 });
@@ -237,4 +237,23 @@ test("V6-1: a version not judged yet reads to judge, never a verdict word; while
 	}
 	await shop.judging();
 	expect(show(shop, "v1").text).not.toContain("to judge");
+});
+
+test("V6: show <version> --against original carries each question's reason as show <version> says it, never a bare word", async () => {
+	const shop = await shopWithTwo();
+	const own = show(shop, "v2").text.split("\n");
+	const against = show(shop, "v2", { against: "original" }).text.split("\n");
+	expect(against[0]).toBe("v2 against original");
+	for (const name of ["says when", "kind", "length"]) {
+		const line = own.find((each) => each.includes(` ${name}: `)) ?? "";
+		const [, label = "", text = ""] =
+			/^ {2}(\S.*?)? {2,}[^:]+: (.*)$/.exec(line) ?? [];
+		const word =
+			label ||
+			own
+				.slice(0, own.indexOf(line))
+				.map((each) => /^ {2}(\S.*?) {2,}/.exec(each)?.[1])
+				.findLast(Boolean);
+		expect(against).toContain(`  ${name}: ${word} · ${text}`);
+	}
 });
