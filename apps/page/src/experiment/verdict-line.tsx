@@ -8,6 +8,7 @@ import {
 	insideSpreadWordsOf,
 	type OverviewVerdict,
 	SAME_BAND,
+	spreadResultWordsOf,
 	spreadWordsOf,
 } from "@graph-bench/contracts";
 import { identifierOf } from "./criterion-name";
@@ -92,6 +93,14 @@ const tooFewGuardsOf = (open: readonly OverviewVerdict[]): string[] =>
 			: [];
 	});
 
+/** D4-3: each guard's spread against the original, as show says it: `keeps-the-facts: the original against itself −43 to
+ * +43, 0 inside it`. */
+const guardSpreadsOf = (judged: readonly OverviewVerdict[]): string[] =>
+	judged.flatMap((each) => {
+		const spread = spreadResultWordsOf(each);
+		return spread ? [`${identifierOf(each.reading)}: ${spread}`] : [];
+	});
+
 /** What became of the questions that must not get worse, counted in the words the grid and show say them (V5-4):
  * `facts got worse`, `2 no loss seen, 1 can't tell`; whole with why those on too few cases can't. */
 function guardWordsOf(
@@ -114,8 +123,9 @@ function guardWordsOf(
 		counted.set(word, (counted.get(word) ?? 0) + 1);
 	}
 	const why = isBrief ? [] : tooFewGuardsOf(judged);
+	const spreads = isBrief ? [] : guardSpreadsOf(judged);
 	return {
-		words: `must not get worse: ${[...counted].map(([word, n]) => `${n} ${word}`).join(", ")}${why.length ? ` (${why.join("; ")})` : ""}`,
+		words: `must not get worse: ${[...counted].map(([word, n]) => `${n} ${word}`).join(", ")}${why.length ? ` (${why.join("; ")})` : ""}${spreads.map((each) => ` · ${each}`).join("")}`,
 		isWorse: false,
 	};
 }

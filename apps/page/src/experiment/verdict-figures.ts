@@ -129,13 +129,20 @@ export const besideWordsOf = (
 		? undefined
 		: `Against ${parent}, the version it was built on: ${there}.`;
 
-/** A mark's tooltip: `kind: can't tell. Score 47 %, confidence interval 34 to 60 %.` */
-export const toldOf = (verdict: OverviewVerdict): string =>
-	`${identifierOf(verdict.reading)}: ${resultOf(verdict).word}.${
+/** A mark's tooltip: `kind: can't tell. Score 47 %, confidence interval 34 to 60 %.`; D4-4: on too few cases no score
+ * or interval, as show and the grid give none (§2.6), why it can't tell in their place. */
+export function toldOf(verdict: OverviewVerdict): string {
+	const named = `${identifierOf(verdict.reading)}: ${resultOf(verdict).word}`;
+	if (verdict.standing === "too few cases") {
+		const tooFew = tooFewWordsOf(verdict);
+		return tooFew ? `${named}, ${tooFew}.` : `${named}.`;
+	}
+	return `${named}.${
 		figureOf(verdict)
 			? ` Score ${figureOf(verdict)}, confidence interval ${intervalWordsOf(verdict)}.`
 			: ""
 	}`;
+}
 
 const STANDING_TOLD: Record<string, string> = {
 	better: "Better, beyond what chance would give.",

@@ -207,6 +207,30 @@ export function standingWordOf(
 	return isNearNone(verdict) ? "same" : "can't tell";
 }
 
+/**
+ * T14, D4-3: the original's spread after a result, as show and the page's tooltips both say it: `the original against
+ * itself −12 to +15`; one inside it names its figure, `+4 inside it`; T51 a result inside it that can't tell, `can't tell:
+ * +4 is inside the −12 to +15 the original scores against itself` (W-8, W-9); none before the spread is read.
+ */
+export function spreadResultWordsOf(
+	verdict: Parameters<typeof standingWordOf>[0] &
+		Scored & { spread?: { low: number; high: number } },
+): string | undefined {
+	const { spread, withinSpread } = verdict;
+	if (!spread) return undefined;
+	const inside =
+		withinSpread &&
+		standingWordOf(verdict) === "can't tell" &&
+		insideSpreadWordsOf(verdict);
+	if (inside) return `can't tell: ${inside}`;
+	const interval = verdict.winRate ?? verdict.difference;
+	const figure =
+		withinSpread && interval
+			? `, ${scoreWordOf(verdict, interval.value)} inside it`
+			: "";
+	return `${spreadWordsOf(verdict)}${figure}`;
+}
+
 /** V6-1: a question no judgment has reached yet, as show, the experiment's version line and the page say it: no verdict word. */
 export const TO_JUDGE = "to judge";
 
