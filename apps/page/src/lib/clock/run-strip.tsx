@@ -1,6 +1,7 @@
 // The whole run in one strip: every call where it ran, calls that overlapped one above the other, and a frame on the
 // stretch the rows below show. Drawn only when the rows do not all fit: otherwise the rows are the picture.
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef } from "react";
+import { useWidthBeforePaint } from "../measured-before-paint";
 import { type ClockWindow, clockWords, spanWords, ticksOf } from "./window";
 import "./clock.css";
 
@@ -30,16 +31,7 @@ function lanesOf(items: StripItem[]): number[] {
 
 export function useWidth<E extends HTMLElement>() {
 	const ref = useRef<E>(null);
-	const [width, setWidth] = useState(0);
-	useLayoutEffect(() => {
-		const element = ref.current;
-		if (!element) return;
-		const measure = () => setWidth(element.clientWidth);
-		measure();
-		const resized = new ResizeObserver(measure);
-		resized.observe(element);
-		return () => resized.disconnect();
-	}, []);
+	const width = useWidthBeforePaint(ref) ?? 0;
 	return { ref, width };
 }
 

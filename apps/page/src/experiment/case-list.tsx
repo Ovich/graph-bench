@@ -15,12 +15,15 @@ import {
 	type ReactNode,
 	type RefObject,
 	useEffect,
-	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
 } from "react";
 import { countOf } from "../lib/amount-words";
+import {
+	useMeasuredBeforePaint,
+	useWidthBeforePaint,
+} from "../lib/measured-before-paint";
 import {
 	AS_RECORDED,
 	type CaseFilter,
@@ -356,21 +359,12 @@ export function CaseList(props: {
 	const list = useRef<HTMLDivElement>(null);
 	const bandBox = useRef<HTMLDivElement>(null);
 	// the band's height, which a pair brought into view keeps clear of, and the cases' width, which says names or numbers
-	const [band, setBand] = useState(0);
-	const [room, setRoom] = useState<number>();
-	useLayoutEffect(() => {
-		const [over, under] = [bandBox.current, list.current];
-		if (!over || !under) return;
-		const measure = () => {
-			setBand(over.offsetHeight);
-			setRoom(under.clientWidth);
-		};
-		measure();
-		const watch = new ResizeObserver(measure);
-		watch.observe(over);
-		watch.observe(under);
-		return () => watch.disconnect();
-	}, []);
+	const band =
+		useMeasuredBeforePaint(
+			() => bandBox.current,
+			(over) => over.offsetHeight,
+		) ?? 0;
+	const room = useWidthBeforePaint(list);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the pair shown is brought into view once it, whose it is, or the room of the band over it changes.
 	useEffect(() => {
 		inSight(
@@ -688,18 +682,14 @@ function CasesBand(props: {
  */
 function SidewaysBar({ of }: { of: RefObject<HTMLDivElement | null> }) {
 	const bar = useRef<HTMLDivElement>(null);
-	const [wide, setWide] = useState(0);
-	useEffect(() => {
-		const list = of.current;
-		if (!list) return;
-		const measure = () =>
-			setWide(list.scrollWidth > list.clientWidth + 1 ? list.scrollWidth : 0);
-		const watch = new ResizeObserver(measure);
-		watch.observe(list);
-		if (list.firstElementChild) watch.observe(list.firstElementChild);
-		measure();
-		return () => watch.disconnect();
-	}, [of]);
+	// the cases grow wider than the list without the list changing size: their first one is watched too
+	const wide =
+		useMeasuredBeforePaint(
+			() => of.current,
+			(list) =>
+				list.scrollWidth > list.clientWidth + 1 ? list.scrollWidth : 0,
+			(list) => [list, list.firstElementChild],
+		) ?? 0;
 	useSideways(of, bar, wide > 0);
 	if (!wide) return null;
 	return (

@@ -1,13 +1,8 @@
 // The list while something opened from it is shown beside it or under it: whether the run needs its strip is decided from
 // the list as it is closed, so opening never moves it; the opened row is brought into view once the layout has settled,
 // a row of context around it; closing puts the list back where it was and the focus on the row.
-import {
-	type RefObject,
-	useEffect,
-	useLayoutEffect,
-	useRef,
-	useState,
-} from "react";
+import { type RefObject, useEffect, useRef } from "react";
+import { useMeasuredBeforePaint } from "../../measured-before-paint";
 
 const ROW = 26;
 const FRAMES_MAX = 20;
@@ -18,20 +13,13 @@ export function useOverflowsClosed(
 	rowCount: number,
 	otherHeight: number,
 ): boolean {
-	const [overflows, setOverflows] = useState(
-		rowCount * ROW > (globalThis.innerHeight ?? Number.POSITIVE_INFINITY),
+	const room = useMeasuredBeforePaint(
+		() => scroller.current?.closest<HTMLElement>(".splitbox"),
+		(box) => box.clientHeight,
 	);
-	useLayoutEffect(() => {
-		const box = scroller.current?.closest<HTMLElement>(".splitbox");
-		if (!box) return;
-		const measure = () =>
-			setOverflows(rowCount * ROW + otherHeight > box.clientHeight);
-		measure();
-		const resized = new ResizeObserver(measure);
-		resized.observe(box);
-		return () => resized.disconnect();
-	}, [scroller, rowCount, otherHeight]);
-	return overflows;
+	return room === undefined
+		? rowCount * ROW > (globalThis.innerHeight ?? Number.POSITIVE_INFINITY)
+		: rowCount * ROW + otherHeight > room;
 }
 
 export function useOpenedRow(

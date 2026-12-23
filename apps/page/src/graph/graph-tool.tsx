@@ -18,6 +18,7 @@ import {
 import { countOf } from "../lib/amount-words";
 import { clockWords } from "../lib/clock";
 import { type GraphOpened, graphKeyOf, useKept } from "../lib/kept";
+import { useMeasuredBeforePaint } from "../lib/measured-before-paint";
 import { Fact, ToolPage } from "../lib/tool-page";
 import {
 	countedNodesOf,
@@ -79,20 +80,14 @@ export function GraphTool(props: {
 	);
 	const pane = useRef<HTMLDivElement>(null);
 	/** Changes when the room does, by enough to lay the drawing out again. */
-	const [roomKey, setRoomKey] = useState("");
-	useEffect(() => {
-		const tool = pane.current?.parentElement;
-		if (!tool) return;
-		const resized = new ResizeObserver(() =>
-			setRoomKey(
+	const roomKey =
+		useMeasuredBeforePaint(
+			() => pane.current?.parentElement,
+			(tool) =>
 				[tool.clientWidth, tool.clientHeight]
 					.map((each) => Math.round(each / 120))
 					.join("x"),
-			),
-		);
-		resized.observe(tool);
-		return () => resized.disconnect();
-	}, []);
+		) ?? "";
 	const moment = atEnd ? undefined : moments[position];
 	const links = useMemo(
 		() => (props.run ? linkCalls(props.run, calls) : undefined),

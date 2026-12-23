@@ -7,7 +7,7 @@ import type {
 import { useRef, useState } from "react";
 import { countOf, dollarsOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn, type GridRow } from "../lib/data-grid";
-import { useWidthBeforePaint } from "../lib/width-before-paint";
+import { useWidthBeforePaint } from "../lib/measured-before-paint";
 import {
 	type CriterionHeads,
 	criterionColumnsOf,

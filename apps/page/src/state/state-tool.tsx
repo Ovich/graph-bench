@@ -8,11 +8,12 @@ import type {
 	RunStateView,
 	StateSnapshot,
 } from "@graph-bench/contracts";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef } from "react";
 import type { FromClient } from "../attention";
 import { callsOfStep, linkCalls } from "../calls";
 import { countOf } from "../lib/amount-words";
 import { type StateOpened, stateKeyOf, useKept } from "../lib/kept";
+import { useWidthBeforePaint } from "../lib/measured-before-paint";
 import { NameCell, useNameColumn } from "../lib/name-cell";
 import {
 	Fact,
@@ -319,15 +320,8 @@ function ChannelTable(props: {
 	);
 	const column = useNameColumn(names, [], width, [], true);
 	// as many numbers as fit the steps' room, the picked one always
-	const [stepsWidth, setStepsWidth] = useState(0);
 	const stepsHead = useRef<HTMLSpanElement>(null);
-	useEffect(() => {
-		const head = stepsHead.current;
-		if (!head) return;
-		const watch = new ResizeObserver(() => setStepsWidth(head.clientWidth));
-		watch.observe(head);
-		return () => watch.disconnect();
-	}, []);
+	const stepsWidth = useWidthBeforePaint(stepsHead) ?? 0;
 	const every = tickEvery(
 		steps.length,
 		stepsWidth,
