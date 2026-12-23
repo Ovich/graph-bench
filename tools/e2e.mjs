@@ -13,6 +13,7 @@ import { createConnection } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { removeRealKeyFromThisProcess } from "./real-key.mjs";
+import { scratchBenchHomeForThisProcess } from "./scratch-home.mjs";
 import { stopLeftovers } from "./test-leftovers.mjs";
 
 const [basePort, ...asked] = process.argv.slice(2);
@@ -21,6 +22,8 @@ if (!basePort)
 const root = resolve(import.meta.dirname, "..");
 // the person's key in this machine's environment reaches nothing this script starts (T142)
 removeRealKeyFromThisProcess();
+// nor runs in the person's bench home: a scratch one unless one is named, the person's own refused (C3-1)
+scratchBenchHomeForThisProcess();
 const base = Number(basePort);
 const logs = mkdtempSync(join(tmpdir(), "gbench-e2e-logs-"));
 const PACED = [
@@ -187,11 +190,10 @@ async function serve(stub, pace, { js, py }) {
 
 /** One run of `bun test` or Playwright; its passed, failed and skipped counts. */
 function run(command, args, env) {
-	// the tests take a home of their own; the key is gone from this script's environment already
-	const { GBENCH_HOME: _home, ...shell } = process.env;
+	// the tests take a home of their own, the scratch one by default; the key is gone from this script's environment already
 	const ran = spawnSync(command, args, {
 		cwd: root,
-		env: { ...shell, GBENCH_NO_HUB: "1", ...CAPPED, ...env },
+		env: { ...process.env, GBENCH_NO_HUB: "1", ...CAPPED, ...env },
 		encoding: "utf8",
 		timeout: 1_500_000,
 		maxBuffer: 1e9,
