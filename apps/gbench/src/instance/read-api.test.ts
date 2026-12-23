@@ -236,6 +236,8 @@ test("a run's store answers as show --store reads it: its seed, its writes again
 	);
 	Calls.captured.readNow(made.records, {
 		...made.intake,
+		rootsClosed: (closings: Parameters<typeof Runs.closeEntryRuns>[1]) =>
+			Runs.closeEntryRuns(made.records, closings),
 		keptEntry: (invoked) => Runs.keepEntry(made.records, made.folder, invoked),
 	});
 	const run = made.records.runs.ofRunId("e1");

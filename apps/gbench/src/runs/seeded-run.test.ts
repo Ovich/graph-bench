@@ -424,6 +424,8 @@ function twelveSeededRuns(keptAsBench: boolean) {
 		...made.intake,
 		keptCall: (call: Parameters<typeof Runs.keepAppRun>[2]) =>
 			Runs.keepAppRun(records, made.folder, call, false),
+		rootsClosed: (closings: Parameters<typeof Runs.closeEntryRuns>[1]) =>
+			Runs.closeEntryRuns(records, closings),
 		keptEntry: (
 			line: Parameters<typeof Runs.keepEntry>[2],
 			_file: string,

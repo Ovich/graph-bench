@@ -75,6 +75,8 @@ function projectWith(lines: string[], pid = 5) {
 		...made.intake,
 		keptCall: (call: Parameters<typeof Runs.keepAppRun>[2]) =>
 			Runs.keepAppRun(made.records, made.folder, call, false),
+		rootsClosed: (closings: Parameters<typeof Runs.closeEntryRuns>[1]) =>
+			Runs.closeEntryRuns(made.records, closings),
 		keptEntry: (invoked: Parameters<typeof Runs.keepEntry>[2]) =>
 			Runs.keepEntry(made.records, made.folder, invoked),
 		keptOutput: (said: Parameters<typeof Runs.keepEntryOutput>[1]) =>

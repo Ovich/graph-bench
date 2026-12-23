@@ -93,6 +93,8 @@ async function projectWithKeptIntakes(): Promise<void> {
 		Calls.captured.readNow(records, {
 			folder: kept,
 			isGone: () => true,
+			rootsClosed: (closings: Parameters<typeof Runs.closeEntryRuns>[1]) =>
+				Runs.closeEntryRuns(records, closings),
 			keptEntry: (invoke: Parameters<typeof Runs.keepEntry>[2]) =>
 				Runs.keepEntry(records, folder, invoke),
 		});

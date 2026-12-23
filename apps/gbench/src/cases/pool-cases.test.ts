@@ -66,6 +66,8 @@ function readIn(
 		...made.intake,
 		keptCall: (call: Parameters<typeof Runs.keepAppRun>[2]) =>
 			Runs.keepAppRun(made.records, made.folder, call, false),
+		rootsClosed: (closings: Parameters<typeof Runs.closeEntryRuns>[1]) =>
+			Runs.closeEntryRuns(made.records, closings),
 		keptEntry: (invoke: Parameters<typeof Runs.keepEntry>[2]) =>
 			Runs.keepEntry(made.records, made.folder, invoke),
 	});
