@@ -157,17 +157,12 @@ function missingOf({
 	];
 }
 
-/**
- * T14: a version's verdicts held to the original's own spread, read from the newest A/A comparison of the experiment
- * (the original against itself, under the same questions); a self-check and one confirming on other cases as they are.
- */
-function spreadOf(
+/** The newest A/A comparison beside a comparison: its first version against itself, under the same questions (T14). */
+export const originalItselfOf = (
 	records: Pick<Records, "comparisons">,
-	{ experiment, a, b, set, rubric, selfCheck }: ComparisonRecord["setup"],
-	verdicts: CriterionVerdict[],
-): CriterionVerdict[] {
-	if (selfCheck || set || a === b) return verdicts;
-	const itself = records.comparisons
+	{ experiment, a, rubric }: ComparisonRecord["setup"],
+): ComparisonRecord | undefined =>
+	records.comparisons
 		.of(experiment)
 		.findLast(
 			({ setup }) =>
@@ -177,6 +172,19 @@ function spreadOf(
 				!setup.set &&
 				setup.rubric === rubric,
 		);
+
+/**
+ * T14: a version's verdicts held to the original's own spread, read from the newest A/A comparison of the experiment
+ * (the original against itself, under the same questions); a self-check and one confirming on other cases as they are.
+ */
+function spreadOf(
+	records: Pick<Records, "comparisons">,
+	setup: ComparisonRecord["setup"],
+	verdicts: CriterionVerdict[],
+): CriterionVerdict[] {
+	const { a, b, set, selfCheck } = setup;
+	if (selfCheck || set || a === b) return verdicts;
+	const itself = originalItselfOf(records, setup);
 	return itself
 		? heldToSpread(
 				verdicts,
