@@ -2058,9 +2058,10 @@ test("T146 parity: where a pair's two judgments disagreed, show v1 counts it per
 	expect(pairAnswerOf(reading, detail.a, detail.b).title).toContain(
 		`${disagreed}`,
 	);
+	// V6-3: the two picks said once, in the one order, never also as a list that reads like a ranking
 	expect(
 		show(`v1/${split.case}`).find((each) => each.includes(" kind: ")),
-	).toContain(` · ${disagreed}`);
+	).toMatch(new RegExp(`^ {2}kind: ${disagreed}( · |$)`));
 }, 60_000);
 
 test("W-8, W-9 parity: a result inside the original's own spread, said by show and the version's line on the page in one set of words", async () => {
