@@ -37,6 +37,11 @@ test("--dry-run: the cases, the split, what they can settle and what it costs; n
 		"  better: says when · must not worsen: kind, length",
 		"  costs about $0.018 for the original, then $0.018 a version; never more than the budget: left $50.00",
 		"  6 cases of the 6 worked conversations × 3 replays = 18 a version, the 6 conversations held back apart, replays 4 at a time, up to 8 (adaptive)",
+		// SQ14: the round in waves, what each part sends, the looks left at those held back (sequential-testing §3.2)
+		"  replays: a quick look (1 case a conversation, once), then 2 waves of 3 conversations; a version that can't win stops after the wave that shows it (--full: no early stop)",
+		"  1 conversation → several cases → 3 replays each",
+		"  quick look 6 replays · 24 judgments · ~$0.0060; waves up to 12 replays · 48 judgments · ~$0.012",
+		"  confirmations left: 1",
 		`  write, send run for real on ${commit.slice(0, 7)}, the original, and on each version`,
 		"  about 4 judges a version, twice that for one built on another",
 	]);
@@ -80,6 +85,21 @@ test("under 6 conversations it runs all the same: what they can't settle, what t
 	});
 	expect(answer.text).toStartWith("4 conversations to work on: ");
 	expect(answer.text).toContain("shop/write · 8 cases from 4 conversations");
+	// SQ14: fewer than the bar's least: said beside the round, none held back stood in for (sequential-testing §3.2)
+	const round = answer.text
+		.split("\n")
+		.filter((line) =>
+			/^ {2}(better can't|replays: a quick|1 conversation →|quick look|none held|confirmations)/.test(
+				line,
+			),
+		);
+	expect(round).toEqual([
+		"  better can't be reached with 4 conversations at this bar",
+		"  replays: a quick look (1 case a conversation, once), then 1 wave of 4 conversations; a version that can't win stops after the wave that shows it (--full: no early stop)",
+		"  1 conversation → several cases → 3 replays each",
+		"  quick look 4 replays · 16 judgments · ~$0.0040; waves up to 20 replays · 80 judgments · ~$0.020",
+		"  none held back: new replays stand in",
+	]);
 });
 
 test("what installs its packages in the bench's copy is said; packages nothing says how to install are a fault before anything is paid", async () => {
