@@ -10,7 +10,7 @@ import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import { closestName } from "../lib/verb-table";
 import type { Records } from "../records";
-import { Versions } from "../versions";
+import { VersionRefused, Versions } from "../versions";
 import { placeholderOf } from "./experiment-file";
 import { nearGraphOf, noCaseLines } from "./store-plan";
 
@@ -143,14 +143,18 @@ function mostKeptOf(
 	return graph && most?.count ? { graph, count: most.count } : undefined;
 }
 
-/** Bare `start` (T85): the graph with the most kept runs, proposed as a line, never drafted; none where the project can't be read. */
+/**
+ * Bare `start` (T85): the graph with the most kept runs, proposed as a line, never drafted; none where gbench.json is
+ * refused (its own line says why). Any other failure is the caller's to say.
+ */
 export function mostKeptGraphOf(
 	context: VerbContext<Records>,
 ): ReturnType<typeof mostKeptOf> {
 	try {
 		return mostKeptOf(keptByGraph(context));
-	} catch {
-		return undefined;
+	} catch (error) {
+		if (error instanceof VersionRefused) return undefined;
+		throw error;
 	}
 }
 
