@@ -15,14 +15,14 @@ import { inOwnNumbers } from "./version-numbers";
 
 setDefaultTimeout(120_000);
 
-test("a look whose server ends at load: its short commit on every line, exit 1 with the error, show <commit> reads it", async () => {
+/** A shop with v1 tried, and a commit whose server, as versions/ serves it, ends at load. */
+async function brokenLook() {
 	const shop = shopWith({ conversations: 24 });
 	await shop.judged(shop.start());
 	await shop.judged(shop.tryIt(shop.worktree("a", "Monday it comes")));
 	const firstCase = shop.cases()[0] as string;
 	const broken = shop.worktree("broken", "it breaks", "a");
 	const commit = git(broken, "rev-parse", "--short=7", "HEAD");
-	// its server, as versions/ serves it, ends at load
 	shop.ways.sender = (records) => {
 		const version = records.versions
 			.list()
@@ -34,6 +34,34 @@ test("a look whose server ends at load: its short commit on every line, exit 1 w
 			`${version.name} not ready: its server ended before it answered: Error: broken on purpose; its log: ${log}`,
 		);
 	};
+	return { shop, firstCase, broken, commit };
+}
+
+test("a look typed by its commit, its server ending at load: the next line tries its folder, where the fix is committed", async () => {
+	const { shop, firstCase, commit } = await brokenLook();
+	// it was made from its folder first, then typed by its commit
+	await inOwnNumbers(tryVerbOf(shop.ways))(shop.context, {
+		verb: "try",
+		args: [resolve(shop.folder, "../broken")],
+		typed: "../broken",
+		flags: { only: firstCase },
+		folder: shop.folder,
+	} as VerbRequest);
+	const again = await inOwnNumbers(tryVerbOf(shop.ways))(shop.context, {
+		verb: "try",
+		args: [resolve(shop.folder, commit)],
+		typed: commit,
+		flags: { only: firstCase },
+		folder: shop.folder,
+	} as VerbRequest);
+	expect(again.exit).toBe(EXIT.failed);
+	expect(again.next).toEqual([
+		`fix the code its log names, commit, then gbench try ../broken --only ${firstCase}`,
+	]);
+});
+
+test("a look whose server ends at load: its short commit on every line, exit 1 with the error, show <commit> reads it", async () => {
+	const { shop, firstCase, broken, commit } = await brokenLook();
 	const said: string[] = [];
 	const looked = await inOwnNumbers(tryVerbOf(shop.ways))(
 		{ ...shop.context, say: (line) => said.push(line) },
