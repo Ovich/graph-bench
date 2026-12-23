@@ -5,7 +5,7 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { Compare } from "../compare";
-import { gbenchLine } from "../lib/command-lines";
+import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
@@ -15,7 +15,7 @@ import type {
 	Records,
 	VersionRecord,
 } from "../records";
-import { Versions } from "../versions";
+import { VersionServerEnded, Versions } from "../versions";
 import { originalIn, triedText } from "./experiment-state";
 import { REPLAYS } from "./replays";
 import { replaysText } from "./replays-text";
@@ -204,6 +204,17 @@ async function measured(
 		experiment: joinedNow,
 		againLine: line,
 		...(only ? { only, replays: asked.replays ?? 1 } : { replays }),
+	}).catch((error: unknown) => {
+		// V7-4: its code failed at load; fixed, it is another commit: tried again from the folder it was committed in
+		if (error instanceof VersionServerEnded)
+			throw new Stopped(
+				error.message,
+				[
+					`fix the code its log names, commit, then ${asked.lineOf(pathFromCaller(context, version.worktree))}`,
+				],
+				EXIT.failed,
+			);
+		throw error;
 	});
 	// asked of every version from here on, once they are there: more than the budget holds changes nothing
 	const held = records.experiments.get(n) as ExperimentRecord;
