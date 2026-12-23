@@ -11,7 +11,8 @@ import { servePage } from "./page-server";
 
 const [port, pace] = process.argv.slice(2, 4).map(Number) as [number, number];
 const isMixed = process.argv[4] === "mixed";
-const shop = shopWith({ conversations: 12 });
+// its records timed from now, as a live line's are: a stage's time and stall are told from them (stage-stall.ts)
+const shop = shopWith({ conversations: 12, clockFrom: Date.now() });
 // its criteria named as long as a real project's: the page's specs read whether their names fit
 shop.write(
 	FILE.replace("says when:", "clear-to-trade-recruiter:")
