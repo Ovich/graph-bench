@@ -33,7 +33,6 @@ import { VersionRefused, Versions } from "../versions";
 import { drafted, mostKeptGraphOf } from "./draft";
 import {
 	experimentAddress,
-	experimentOfFile,
 	judgedOf,
 	originalIn,
 	samplesOf,
@@ -45,13 +44,11 @@ import {
 	questionsOf,
 } from "./final-step";
 import { offerLabels } from "./labels";
-import { Overview } from "./overview";
 import { permissionsMissing } from "./permissions";
 import {
 	firstTriedFault,
 	type Plan,
 	planLines,
-	planOf,
 	recordAgainLines,
 	recordMoreHints,
 } from "./plan";
@@ -69,6 +66,7 @@ import {
 import { setAsideIn } from "./set-aside";
 import { setupNoted } from "./setups";
 import { splitOf } from "./split";
+import { FINISHED_NEXT, plannedOf } from "./start-planned";
 import { leftText, line, parentIn } from "./verdict";
 import { nextVersionOn, workFolderOf } from "./work-folder";
 import { lackingOf, type Ways, withReplays, working } from "./working";
@@ -126,69 +124,6 @@ export const startVerbOf =
 				}
 			: answer;
 	};
-
-/** What an experiment of this file holds already, when nothing it is made of changed. */
-function heldBy(
-	records: Records,
-	path: string,
-	read?: ExperimentFile,
-): ExperimentRecord | undefined {
-	const found = experimentOfFile(records, path);
-	const before = found?.setup.file.read;
-	return !before ||
-		!read ||
-		(Bun.deepEquals(before.workOn, read.workOn) &&
-			Bun.deepEquals(before.final, read.final) &&
-			Bun.deepEquals(before.cases, read.cases) &&
-			before.original === read.original)
-		? found
-		: undefined;
-}
-
-/** The file read against the project, the cases its experiment holds kept; `only`, those a dry run chose. */
-function plannedOf(
-	{ records, folder }: VerbContext<Records>,
-	path: string,
-	only?: readonly string[],
-) {
-	const first = planOf(records, folder, path, undefined, only);
-	const held = "plan" in first && heldBy(records, path, first.plan.read);
-	if (!held) return { planned: first, held: undefined, finished: undefined };
-	const finished = finishedText(records, held);
-	// T141: its pin went with it; measured from elsewhere now, it is another experiment (SH3-11), said
-	if (
-		finished &&
-		"plan" in first &&
-		!Versions.isSameCommit(held.setup.original, first.plan.original)
-	)
-		return {
-			planned: planOf(records, folder, path, undefined, only, held.n),
-			held: undefined,
-			finished: undefined,
-		};
-	return {
-		planned: planOf(records, folder, path, held.setup),
-		held,
-		finished,
-	};
-}
-
-/** m7, SH3-11: one finish ended, a version confirmed or nothing, is never reopened by its file; one another start stopped goes on. */
-function finishedText(
-	records: Records,
-	held: ExperimentRecord,
-): string | undefined {
-	const finished =
-		held.state === "ended"
-			? Overview.finishedWordsOf(records, held)
-			: undefined;
-	return finished
-		? `${experimentAddress(held.n)} ended: ${finished}; its file starts it no more: another experiment takes other cases, steps or original`
-		: undefined;
-}
-
-/** What shows the ended experiment, and how to start another. */
-const FINISHED_NEXT = ["gbench show", "gbench start --help"];
 
 /** What the original's replays cost, what each version does, and what is left. */
 function costLine(
