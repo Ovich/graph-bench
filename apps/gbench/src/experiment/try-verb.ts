@@ -44,6 +44,7 @@ import {
 	verdictLines,
 	verdictOf,
 } from "./verdict";
+import { Work } from "./work";
 import { lackingOf, type Ways, working } from "./working";
 
 export const tryVerbOf =
@@ -153,7 +154,7 @@ async function tried(
 	asked: TryAsked,
 ): Promise<VerbAnswer> {
 	const { records } = context;
-	const running = experimentToTry(context);
+	const running = await experimentToTry(context);
 	const { only } = asked;
 	const { tuning } = running.setup.cases;
 	const typed = asked.version();
@@ -166,6 +167,7 @@ async function tried(
 		),
 	);
 	const { name } = version;
+	Work.pickedUpBy(asked.lineOf(name));
 	if (only && !tuning.includes(only))
 		throw new Stopped(
 			`--only ${only}: no case to work on; they are ${tuning.join(", ")}`,
@@ -176,7 +178,7 @@ async function tried(
 	for (const each of [...beside, headOf(version)]) context.say?.(each);
 	// T116c: the judging agent's line, once, wherever this line judges
 	if (!only && !asked.isReplaysOnly) context.say?.(judgingAgentBeside());
-	const replays = Math.max(asked.replays ?? 0, running.setup.replays);
+	const replays = asked.replays ?? running.setup.replays;
 	if (!only) tellTooFew(context, experiment, name, replays);
 	return withBeside(
 		beside,
@@ -220,7 +222,7 @@ async function measured(
 	const { only } = asked;
 	const { n, setup } = joinedNow;
 	const { tuning } = setup.cases;
-	const replays = Math.max(asked.replays ?? 0, setup.replays);
+	const replays = asked.replays ?? setup.replays;
 	const { name } = version;
 	const line = asked.lineOf(name);
 	const undoIfNoneHeld = only

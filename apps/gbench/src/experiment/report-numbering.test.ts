@@ -14,7 +14,7 @@ async function secondTried() {
 	await shop.judged(shop.start());
 	const first = shop.worktree("a", "Monday it comes, thank you");
 	await shop.judged(shop.tryIt(first));
-	await shop.judged(shop.finish(first));
+	await shop.judged(shop.confirm(first));
 	const other = join(shop.folder, "other.yaml");
 	writeFileSync(other, FILE);
 	await shop.judged(shop.start({}, other));
@@ -27,7 +27,7 @@ async function secondTried() {
 
 test("a second experiment's report and comparison.md say its v1, never the kept v2", async () => {
 	const { shop, second, report } = await secondTried();
-	await shop.judged(shop.finish(second));
+	await shop.judged(shop.confirm(second));
 	expect(report()).not.toMatch(/\bv2\b/);
 	expect(report()).toMatch(/\*\*v1\b/);
 	// the original against itself measures the noise; the others name the version

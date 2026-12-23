@@ -29,7 +29,7 @@ import { progressText, type ReplaysDone, replaysInOf } from "./replays-text";
 import { noProgressStop, quietMsOf } from "./stage-stall";
 import { linePaceWordsOf } from "./stage-times";
 import { Stopped } from "./stopped";
-import type { ReplaysInFlight } from "./work";
+import { LineLeft, Work } from "./work";
 
 /** Replays in flight at most unless gbench.json's `replay."at once"` says; the room starts under it and rises to it while
  * the model's API answers every one (T45, T148). */
@@ -220,8 +220,8 @@ export async function replayed(
 	asked: ReplaysAsked,
 	sender: ReplaySender,
 	say: (doing: string, nextTry?: number) => void = () => {},
-	inFlightNow: (inFlight: ReplaysInFlight) => void = () => {},
 ): Promise<ReplaysDone> {
+	await Work.back(records, asked.n, asked.versions);
 	const missing = replaysMissing(records, asked);
 	const of =
 		asked.cases.length *
@@ -280,6 +280,7 @@ export async function replayed(
 		...new Map(toSend.map((each) => [keyOf(each), each])).values(),
 	];
 	for (const [at, each] of toCheck.entries()) {
+		Work.goesOn();
 		// C3-3: what the line waits on before its first replay, said as it goes
 		say(
 			`${each.version}: checking ${each.found.name} on its server before any replay, case ${at + 1} of ${toCheck.length}`,
@@ -299,14 +300,11 @@ export async function replayed(
 	// why a case failed in an earlier line: the same again, and another time would only pay once more
 	const failedBefore = records.experiments.get(asked.n)?.setup.failedSo ?? {};
 	const room = new RateLimitRoom(asked.atOnce, asked.rateLimitWaits);
-	/** Each version's replays out now: the servers a stalled line names (V8-1). */
-	const outOf = new Map<string, number>();
-	const outNow = (version: string, more: number) => {
-		const out = (outOf.get(version) ?? 0) + more;
-		if (out > 0) outOf.set(version, out);
-		else outOf.delete(version);
-		inFlightNow({ count: room.inFlight, versions: [...outOf.keys()] });
-	};
+	// left for another line: what is out is kept once back, nothing more is sent
+	void Work.whenLeft().then(() => {
+		stopped ??= new LineLeft();
+		room.wake();
+	});
 	/** When the last one came in, else when sending began: none in since (C3-3). */
 	let lastInMs = Date.now();
 	/** `, 2 at once` once a limit or a clean stretch changed how many are sent together (T148). */
@@ -365,7 +363,7 @@ export async function replayed(
 							stopped ??= noProgressStop(records, asked.againLine, {
 								error,
 								quietMs: quietMsOf(lastInMs, undefined),
-								versions: [...new Set([...outOf.keys(), each.version])],
+								versions: Work.inFlight(records).versions,
 								inFlight: room.inFlight,
 							});
 							return SENT_AGAIN;
@@ -407,7 +405,10 @@ export async function replayed(
 				)}${atOnceNow()}`,
 			);
 			room.sent();
-			outNow(each.version, 1);
+			const back = Work.sent(records, id, {
+				n: asked.n,
+				version: each.version,
+			});
 			let isClean = false;
 			try {
 				const sample = await sendOne(each, id);
@@ -457,7 +458,7 @@ export async function replayed(
 					pastCap(records, queue, sender, asked);
 			} finally {
 				room.back({ isClean });
-				outNow(each.version, -1);
+				back();
 			}
 		}
 	};

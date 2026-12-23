@@ -1,12 +1,13 @@
-// `gbench finish [<version>]`: the version confirmed on the conversations held back from the start, and at the final step, and
-// the report written; a confirmed one ends the experiment. With no version the experiment ends with what was learnt. The same
-// line again goes on, and once it is done says the same.
+// `gbench finish [<version>] [--confirm]`: the version's report on what is in, nothing sent; `--confirm` replays and judges
+// it on the conversations held back from the start, and at the final step, a confirmed one ending the experiment. With no
+// version the experiment ends with what was learnt. The same line again goes on, and once it is done says the same.
 import { resolve } from "node:path";
 import {
 	EXIT,
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
+import { Cases } from "../cases";
 import { Compare } from "../compare";
 import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
@@ -41,7 +42,9 @@ import {
 	versionReplayed,
 	withBeside,
 } from "./trying";
-import { line as lineOf, pageOf } from "./verdict";
+import { comparisonOf, line as lineOf, pageOf } from "./verdict";
+import { judgingIn, replaysStandingOf } from "./version-standing";
+import { Work } from "./work";
 import { nextVersionOn } from "./work-folder";
 import { type Ways, working } from "./working";
 
@@ -53,7 +56,12 @@ export const finishVerbOf =
 	): Promise<VerbAnswer> => {
 		const [path] = request.args;
 		const typed = request.typed ?? path;
-		const line = gbenchLine("finish", ...(typed ? [typed] : []));
+		const isConfirming = request.flags.confirm === true;
+		const line = gbenchLine(
+			"finish",
+			...(typed ? [typed] : []),
+			...(isConfirming ? ["--confirm"] : []),
+		);
 		if (!typed)
 			return working(context, "finish", line, async () => ended(context), {
 				wait: request.flags.wait,
@@ -67,7 +75,10 @@ export const finishVerbOf =
 			context,
 			"finish",
 			line,
-			async () => finished(context, ways, version()),
+			async () =>
+				isConfirming
+					? confirmedOn(context, ways, version())
+					: finished(context, version()),
 			{ key, wait: request.flags.wait },
 		);
 	};
@@ -124,51 +135,110 @@ function ended(context: VerbContext<Records>): VerbAnswer {
 	);
 }
 
-/** What an experiment that ended on this version came to, while none runs: read again, nothing sent. */
-function finishedBefore(
+/** The version as it stands, nothing sent: its verdict on what is in, what confirmed it, or that nothing did. */
+async function finished(
 	context: VerbContext<Records>,
 	asked: VersionAsked,
-): { experiment: ExperimentRecord; finished: Finished } | undefined {
+): Promise<VerbAnswer> {
 	const { records } = context;
-	if (records.experiments.running()) return undefined;
-	const name =
-		"name" in asked ? asked.name : Versions.heldAs(records, asked.commit)?.name;
-	const experiment = name && experimentOfVersion(records, name);
-	if (!name || !experiment) return undefined;
-	const confirming = confirmingOf(records, experiment, name);
-	if (!confirming || Compare.waitingFiles(records, confirming).length)
-		return undefined;
-	const finished = finishedOf(records, Versions.at(context), experiment, name);
-	return finished && { experiment, finished };
+	const at = Versions.at(context);
+	const version = versionOf(context, asked, (twin) =>
+		gbenchLine("finish", twin),
+	);
+	const { name } = version;
+	const experiment =
+		experimentOfVersion(records, name) ?? records.experiments.list()[0];
+	if (!experiment)
+		throw new Stopped("no experiment to finish", ["gbench start --help"]);
+	const stands = standsOn(records, experiment, name);
+	const result = finishedOf(records, at, experiment, name, stands);
+	const beside = besideIt(version, asked);
+	if (result) {
+		decided(records, experiment, result);
+		if (result.isConfirmed) records.experiments.state(experiment.n, "ended");
+		return withBeside(beside, finishedAnswer(context, experiment, result));
+	}
+	decided(records, experiment, {
+		version: name,
+		isConfirmed: false,
+		why: stands.why,
+	});
+	const path = writeReport(records, experiment, undefined);
+	return withBeside(
+		beside,
+		answerOf(
+			context,
+			"finish",
+			[
+				`${headOf(version)} · not confirmed: ${stands.why}`,
+				lineOf("report", path),
+			].join("\n"),
+			[gbenchLine("try", name)],
+			EXIT.done,
+			{ report: path },
+		),
+	);
 }
 
-async function finished(
+/** `141 of 141 replays, 1511 of 1718 judgments; the 8 conversations held back not checked`, and what checks them. */
+function standsOn(
+	records: Records,
+	experiment: ExperimentRecord,
+	name: string,
+): Unsettled {
+	const { cases } = experiment.setup;
+	const replays = replaysStandingOf(records, experiment, name, cases.tuning, 2);
+	const judged = comparisonOf(
+		records,
+		experiment,
+		originalIn(records, experiment),
+		name,
+	);
+	const judging = judgingIn(records, judged ? [judged] : [], 0);
+	const heldBack = Cases.countedOf(
+		Cases.named(records, cases.test ?? []),
+	).threads;
+	return {
+		why: `${replays.done} of ${plural(replays.of, "replay")}, ${judging.done} of ${plural(judging.of, "judgment")}; ${heldBack ? `the ${plural(heldBack, "conversation")} held back not checked` : "not checked on new replays"}`,
+		toSettle: `${gbenchLine("finish", name, "--confirm")} replays and judges it on ${heldBack ? "them" : "new ones"}`,
+	};
+}
+
+/** Asked for: the version replayed and judged on what confirms it, then its report. */
+async function confirmedOn(
 	context: VerbContext<Records>,
 	ways: Ways,
 	asked: VersionAsked,
 ): Promise<VerbAnswer> {
 	const { records } = context;
-	const before = finishedBefore(context, asked);
 	const at = Versions.at(context);
-	if (before)
-		return withBeside(
-			besideIt(Versions.named(at, before.finished.version), asked),
-			finishedAnswer(context, before.experiment, before.finished),
-		);
-	const running = experimentToTry(context);
 	const version = versionOf(context, asked, (twin) =>
-		gbenchLine("finish", twin),
+		gbenchLine("finish", twin, "--confirm"),
 	);
 	const { name } = version;
-	const line = gbenchLine("finish", name);
-	const experiment = joined(records, running, name);
+	const before = experimentOfVersion(records, name);
 	const beside = besideIt(version, asked);
+	const isDone =
+		before?.state === "ended" &&
+		confirmingOf(records, before, name) !== undefined &&
+		!records.experiments.running();
+	const held = isDone && finishedOf(records, at, before, name);
+	if (held) return withBeside(beside, finishedAnswer(context, before, held));
+	const line = gbenchLine("finish", name, "--confirm");
+	Work.pickedUpBy(line);
+	const experiment = joined(records, await experimentToTry(context), name);
 	for (const each of [...beside, headOf(version), judgingAgentBeside()])
 		context.say?.(each);
-	// what `try` does of it first, where it was not done
-	const replays = { experiment, againLine: line };
-	await versionReplayed(context, ways, version, replays);
-	await versionJudged(context, ways, at, experiment, name, line);
+	// what it is to confirm: where nothing of it was judged, what `try` does comes first
+	if (
+		!comparisonOf(records, experiment, originalIn(records, experiment), name)
+	) {
+		await versionReplayed(context, ways, version, {
+			experiment,
+			againLine: line,
+		});
+		await versionJudged(context, ways, at, experiment, name, line);
+	}
 	const unsettled = await confirmed(context, ways, experiment, name, line);
 	const result = finishedOf(
 		records,
@@ -194,7 +264,7 @@ async function confirmed(
 	const drawn = confirmingOf(records, experiment, name);
 	if (drawn) {
 		// asked again, it is the same look
-		await judged(records, [drawn], line, ways.wait);
+		await judged(context, [drawn], line, ways.wait);
 		return undefined;
 	}
 	const set = confirmingSet(experiment);
@@ -254,7 +324,12 @@ function unsettledOf(
 function decided(
 	records: Records,
 	{ n }: ExperimentRecord,
-	{ version, isConfirmed, why, held }: Finished,
+	{
+		version,
+		isConfirmed,
+		why,
+		held,
+	}: Pick<Finished, "version" | "isConfirmed" | "why" | "held">,
 ): void {
 	const kind = isConfirmed ? "confirmed" : "not confirmed";
 	const comparison = held ? { comparison: held.comparison } : {};

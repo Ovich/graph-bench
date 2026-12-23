@@ -24,7 +24,7 @@ async function twoExperiments() {
 	await shop.judged(
 		shop.tryIt(shop.worktree("a2", "it comes Monday, thanks", "a")),
 	);
-	await shop.judged(shop.finish(firstWork));
+	await shop.judged(shop.confirm(firstWork));
 	shop.record(24);
 	shop.write(FILE.replace("recording:1", "recording:2"));
 	await shop.judged(shop.start());

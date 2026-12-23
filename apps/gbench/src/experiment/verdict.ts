@@ -84,7 +84,7 @@ export interface VersionVerdict {
 	cost: number;
 }
 
-/** The version's newest comparison with another, under the questions in force. */
+/** The version's newest comparison with another: under the questions in force, else those it was last judged on. */
 export const comparisonOf = (
 	records: Records,
 	{ n, setup }: Pick<ExperimentRecord, "n" | "setup">,
@@ -96,10 +96,9 @@ export const comparisonOf = (
 		.filter(
 			(each) => each.setup.a === a && each.setup.b === b && !each.setup.set,
 		);
-	// one set aside is read on the questions it was last judged on
 	return (
 		its.findLast((each) => each.setup.rubric === rubricsOf(setup).length) ??
-		(setup.setAside?.includes(b) ? its.at(-1) : undefined)
+		its.at(-1)
 	);
 };
 

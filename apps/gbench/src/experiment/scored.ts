@@ -25,13 +25,13 @@ export const judgingAgentBeside = (): string =>
 	`  the judging agent, beside this line in a shell of its own: ${judgingAgentLine()}`;
 
 /**
- * C3-2-10: judge files asked for and never answered: the likeliest why, said by the line and `gbench judge` alike (and
+ * C3-2-10: judge files asked for and never answered: what may be behind it, said by the line and `gbench judge` alike (and
  * so by the page's halt words, which show the line's cause), with the judging agent's prompt for the main session.
  */
 export function judgesUnheardWhy(folder: string): string {
 	const home = benchHomeOf();
 	const command = `${isOwnHome(home) ? "" : `GBENCH_HOME=${home} `}${invokedCommand()} judge`;
-	return `a judging agent launched from inside another agent can't launch judges; launch it from your main session: Judge for ${folder}: \`${command}\``;
+	return `the judging agent may have ended, or can't launch judges; launch one from your main session: Judge for ${folder}: \`${command}\``;
 }
 
 export interface JudgesWait {
@@ -102,6 +102,7 @@ export async function scored(
 	againLine: string,
 	wait?: JudgesWait,
 ): Promise<ComparisonRecord[]> {
+	Work.goesOn();
 	const reasked = reaskedLines({ records }, experiment, asked);
 	const drawn = asked.map((each) =>
 		Compare.drawn({ records }, experiment, each),
@@ -109,16 +110,20 @@ export async function scored(
 	// T49, T55: said once, by the line that draws them again
 	notes?.push(...reasked);
 	for (const text of drawn.flatMap(unreadTexts)) say?.(`  ${text}`);
-	return await judged(records, drawn, againLine, wait);
+	return await judged({ records, notes }, drawn, againLine, wait);
 }
 
-/** Comparisons drawn already, once their judges were all heard. */
+/** Comparisons drawn already, once their judges were all heard, or the files left given up: then on what is in. */
 export async function judged(
-	records: Records,
+	{ records, notes }: Pick<VerbContext<Records>, "records" | "notes">,
 	drawn: ComparisonRecord[],
 	againLine: string,
 	wait: JudgesWait = JUDGES_WAIT,
 ): Promise<ComparisonRecord[]> {
+	Work.judgesFor(
+		records,
+		drawn.map(({ n }) => n),
+	);
 	const name = drawn.at(-1)?.setup.b;
 	const handed = Work.handed(records);
 	// given up in an earlier line that said so: this one asks anew
@@ -144,11 +149,10 @@ export async function judged(
 					isSaid: true,
 				});
 			Work.keepHanded(records);
-			throw new Stopped(
-				`${givenUpText(given.map(({ path }) => path))}. The other answers are kept; ${againLine} hands them to three more`,
-				["gbench show"],
-				EXIT.failed,
+			notes?.push(
+				`${givenUpText(given.map(({ path }) => path))}. Read on the answers there are; ${againLine} hands them to three more`,
 			);
+			return drawn;
 		}
 		const answersLeft = files.reduce((sum, each) => sum + each.left, 0);
 		if (answersLeft < left) {
@@ -181,7 +185,8 @@ export async function judged(
 				[againLine],
 				EXIT.stillRunning,
 			);
-		await Bun.sleep(wait.pollMs);
+		await Promise.race([Bun.sleep(wait.pollMs), Work.whenLeft()]);
+		Work.goesOn();
 	}
 }
 

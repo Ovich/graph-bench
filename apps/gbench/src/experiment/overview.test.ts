@@ -369,7 +369,7 @@ test("a version being finished: how far its replays held back are, then their ju
 		if (progress) told.add(`${progress.doing} ${progress.done}/${progress.of}`);
 	};
 	shop.ways.onReplay = tell;
-	const line = shop.finish(made);
+	const line = shop.confirm(made);
 	const watching = setInterval(tell, 1);
 	await shop.judged(line);
 	clearInterval(watching);

@@ -66,7 +66,7 @@ Once a day, `gbench doctor` asks npm whether a newer version is out. It sends no
 ```sh
 gbench start experiment.yaml   # replay your code as it is, and try the judges on it
 gbench try ../my-work          # the last commit of that folder: replayed, judged, better or not
-gbench finish v2               # confirm it on conversations no version was tried on
+gbench finish v2 --confirm     # check it on conversations no version was tried on, and write the report
 ```
 
 `experiment.yaml` says what you want to see, which step to improve, and what to ask of its answers; `gbench start --help` shows one whole. The bench serves each version itself, from a copy of its commit with the packages of your lockfile, so your folder is never touched. The judges are fresh Claude agents that the skill launches, on your Claude subscription. The replays call your models with your project's own key, within the budget you set: `gbench budget 5 --ok 'up to $5'`.

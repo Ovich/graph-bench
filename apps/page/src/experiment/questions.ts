@@ -43,10 +43,6 @@ export const verdictsOf = ({
 		deltas: [],
 	}));
 
-/** Every answer on it is in: before that it has no result, no score and no interval. */
-export const isWhole = ({ answered, standing }: CriterionVerdict): boolean =>
-	standing !== "not judged yet" && answered.count >= answered.of;
-
 /**
  * Questions in their groups, each named: what must not get worse apart, always; the others, to improve, by step where they
  * are asked at two, what one finally sees first; those first asked last. Questions all to improve need no group's name.

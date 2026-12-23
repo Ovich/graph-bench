@@ -22,12 +22,16 @@ test("the same line after another commit, while the first is measured: each is a
 	await shop.judged(shop.start());
 	const folder = shop.worktree("work", FIRST);
 	const first = shop.tryIt(folder);
+	await Bun.sleep(5);
 	shop.commit(folder, "late");
-	const [one, other] = await Promise.all([
+	const [left, other] = await Promise.all([
 		first,
-		shop.tryIt(folder),
-		shop.judging(),
+		shop.judged(shop.tryIt(folder)),
 	]);
+	// its folder holds another commit by now: its own name picks it up
+	expect(left.exit).toBe(0);
+	expect(left.next).toEqual(["gbench try v1"]);
+	const one = await shop.judged(shop.tryIt("v1"));
 	expect(one.text).toStartWith(`v1 · it says: ${FIRST}`);
 	expect(other.text).toStartWith("v2 · it says: late");
 	const outputs = (version: string) => [
@@ -62,7 +66,7 @@ test("its folder and its branch gone, an earlier version is replayed again and f
 	git(shop.folder, "branch", "-D", "work");
 	git(shop.folder, "reflog", "expire", "--expire=now", "--all");
 	git(shop.folder, "gc", "-q", "--prune=now");
-	const answer = await shop.judged(shop.finish("v1"));
+	const answer = await shop.judged(shop.confirm("v1"));
 	expect(answer.text).toContain("confirmed on the 8 conversations held back");
 });
 
@@ -121,7 +125,7 @@ test("the folder offered is one this checkout tried from: never another checkout
 	expect(nextVersionOn(other.context, "original").line).not.toContain("mine");
 });
 
-test("an experiment another checkout runs is not ended by a start here: refused, naming it, its folder and when it last did something, until it is finished there", async () => {
+test("an experiment another checkout runs ends as it is at a start here, said with its folder and when it last did something; started again there it goes on", async () => {
 	const shop = shopWith();
 	const there = shop.worktree("theirs", FIRST);
 	const path = join(there, "experiment.yaml");
@@ -135,26 +139,21 @@ test("an experiment another checkout runs is not ended by a start here: refused,
 	const start = startVerbOf(shop.ways);
 	const theirs = { ...shop.context, folder: there };
 	expect((await shop.judged(start(theirs, from(there)))).exit).toBe(0);
-	const refused = await shop.start();
-	expect(refused.exit).toBe(2);
-	expect(refused.text).toMatch(
-		/^exp:1 runs from another checkout, .*theirs: "Customers learn when their order arrives"; it last did something at 2026-12-19 \d\d:\d\d\. One runs at a time, and starting here would end it$/,
-	);
-	expect(refused.next).toEqual([
-		expect.stringMatching(
-			/^once nobody works on it there, end it, free: gbench finish, run in .*theirs$/,
-		),
-	]);
+	const said = `  exp:1 runs from another checkout, ${there}: "Customers learn when their order arrives"; it last did something at `;
 	const checked = await shop.start({ "dry-run": true });
-	expect(checked.text).toContain(
-		"started now it is refused: exp:1 runs from another checkout",
+	expect(checked.text.replaceAll("\\", "/")).toContain(
+		said.replaceAll("\\", "/"),
 	);
-	expect(checked.next).toEqual(refused.next);
-	expect(shop.records.experiments.running()?.n).toBe(1);
-	// from there it goes on, and once it is finished this one starts
+	expect(checked.text).not.toContain("refused");
+	const here = await shop.judged(shop.start());
+	expect(here.text).toContain("exp:2 started");
+	expect(here.text).toContain("It ends as it is when this one starts");
+	expect(shop.records.experiments.running()?.n).toBe(2);
+	// from there it goes on, nothing sent again
+	const sent = shop.sent.length;
 	expect((await shop.judged(start(theirs, from(there)))).exit).toBe(0);
-	await shop.finish();
-	expect((await shop.judged(shop.start())).text).toContain("exp:2 started");
+	expect(shop.records.experiments.running()?.n).toBe(1);
+	expect(shop.sent).toHaveLength(sent);
 	// a checkout that is gone holds nothing; exp:2 stopped by exp:1 started again there, its line in the activity (SH3-11)
 	shop.records.experiments.state(2, "ended");
 	shop.records.experiments.state(1, "running");

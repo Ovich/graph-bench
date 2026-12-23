@@ -64,9 +64,15 @@ export function replaysStandingOf(
 	}: { isFresh?: boolean; doing?: VersionProgress["doing"] } = {},
 ): Standing {
 	const names = new Set(set);
-	const held = heldReplays(records, experiment, isFresh).filter(
-		(each) => each.version === version && names.has(each.caseName),
-	);
+	// no more a case than are asked now: fewer may be, once more are in
+	const held = [
+		...Map.groupBy(
+			heldReplays(records, experiment, isFresh).filter(
+				(each) => each.version === version && names.has(each.caseName),
+			),
+			({ caseName }) => caseName,
+		).values(),
+	].flatMap((its) => its.slice(0, experiment.setup.replays));
 	return {
 		at,
 		doing,

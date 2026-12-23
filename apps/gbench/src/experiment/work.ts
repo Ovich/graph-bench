@@ -1,7 +1,8 @@
-// What the bench is doing for a project's experiment, one thing at a time: the line that asked waits for it, a second line
-// waits its turn, and the same line typed again joins it. Work goes on though its line was cut off; after the bench itself
-// ended, the same line starts it again from the records. Only the judge files handed out are stored: a bench started again
-// never hands one out again before its judge had its time.
+// What the bench is doing for a project's experiment: the line at work. The same line typed again joins it; any other
+// begins at once and the one at work is left as it is: it sends and waits for nothing more, what it has out is kept when it
+// comes back, and typed again it goes on from the records. Work goes on though its caller was cut off. The judge files
+// handed out are stored: a bench started again never hands one out again before its judge had its time.
+import { AsyncLocalStorage } from "node:async_hooks";
 import type { VerbAnswer } from "@graph-bench/contracts";
 import type { HandedOut } from "../compare";
 import type { VerbContext } from "../lib/verb-handler";
@@ -14,20 +15,47 @@ export interface ReplaysInFlight {
 	versions: readonly string[];
 }
 
-const NONE_IN_FLIGHT: ReplaysInFlight = { count: 0, versions: [] };
+/** A replay sent and not back yet. */
+interface ReplayOut {
+	/** Its experiment and version. */
+	n: number;
+	version: string;
+	/** Once it came back and what came of it is kept. */
+	back: Promise<void>;
+}
+
+/** A line at work, until it ends or another is typed. */
+interface Line {
+	/** What it asks, the line and its key. */
+	asked: string;
+	answer: Promise<VerbAnswer>;
+	isLeft: boolean;
+	/** What picks it up, once it knows its version's name: its folder may hold another commit by then. */
+	again?: string;
+	/** Another line was typed: this one's caller is answered now. */
+	leave: () => void;
+	/** Resolved when it is left. */
+	left: Promise<void>;
+}
+
+/** Thrown where a line left stops: nobody reads it, its caller was answered when it was left. */
+export class LineLeft extends Error {}
+
+/** The line whose work this is: what one left still says or finds moves nothing of the next. */
+const lineOf = new AsyncLocalStorage<Line>();
+const isLeft = (): boolean => lineOf.getStore()?.isLeft === true;
 
 interface Underway {
-	/** What each line under way or waiting asks, by the line. */
-	lines: Map<string, Promise<VerbAnswer>>;
-	/** The end of the last one: the next starts after it. */
-	last: Promise<unknown>;
+	line?: Line;
 	/** What is being done now, in words; a rate limit's next try, epoch ms. */
 	doing: string;
 	/** Since when `doing` says what it says, epoch ms: words that never move tell a stuck line (C3-4). */
 	doingSince: number;
 	nextTry?: number;
-	/** Replays sent and not back yet (W-3b). */
-	replays: ReplaysInFlight;
+	/** Replays sent and not back yet, by id (W-3b): those of a line left too, until they are back. */
+	out: Map<string, ReplayOut>;
+	/** The versions each replay stage has servers up for: a server two of them use outlives the first to end. */
+	serving: Set<readonly string[]>;
 	/** How the last line ended, and when, until another starts: a judging agent stays for one that did not end done. */
 	ended?: {
 		line: string;
@@ -57,11 +85,10 @@ const UNDERWAY = "experiment work";
 
 function underwayIn(records: Records): Underway {
 	const underway = RecordsOf.memoryOf<Underway>(records, UNDERWAY, () => ({
-		lines: new Map(),
-		last: Promise.resolve(),
 		doing: "",
 		doingSince: 0,
-		replays: NONE_IN_FLIGHT,
+		out: new Map(),
+		serving: new Set(),
 		before: 0,
 		handed: new Map(JSON.parse(records.meta.get(HANDED_OUT_KEY) ?? "[]")),
 		records,
@@ -79,6 +106,8 @@ const JUDGE_ASKED_KEY = "judge_asked_at";
 const JUDGE_ENDED_KEY = "judge_ended_at";
 /** The line under way, as typed, kept in the records until it ends: a bench that ended under it finds it cut off (J-1). */
 const LINE_UNDER_WAY_KEY = "line_under_way";
+/** The comparisons the last line asked the judges of, kept: files of versions left behind are handed to nobody. */
+const JUDGED_FOR_KEY = "judged_for_line";
 /** How long after a bench starts a line it finds cut off is waited for: the line typed again rejoins it (J-1). */
 const CUT_OFF_WAIT_MS = 10 * 60_000;
 
@@ -109,11 +138,14 @@ export const Work = {
 	 */
 	cutOff: (records: Records): string | undefined => {
 		const now = underwayIn(records);
-		if (now.lines.size || Date.now() - now.heldSince >= CUT_OFF_WAIT_MS)
+		if (now.line || Date.now() - now.heldSince >= CUT_OFF_WAIT_MS)
 			return undefined;
 		return records.meta.get(LINE_UNDER_WAY_KEY) || undefined;
 	},
-	/** `work` done after what is under way, its answer given to every line that asks the same; `key` tells it from another of the same line. */
+	/**
+	 * `work` begun at once, its answer given to every line that asks the same; `key` tells it from another of the same line.
+	 * One at work that asks something else is left; `leftAnswer`: what this line answers when that happens to it.
+	 */
 	done(
 		{
 			records,
@@ -123,64 +155,154 @@ export const Work = {
 		line: string,
 		work: () => Promise<VerbAnswer>,
 		key = "",
+		leftAnswer?: (again: string) => VerbAnswer,
 	): Promise<VerbAnswer> {
 		const now = underwayIn(records);
 		const asked = `${line} ${key}`;
-		const same = now.lines.get(asked);
-		if (same) return same;
-		const answer = now.last.then(() => {
-			now.ended = undefined;
-			now.began = {
-				line: line.trim(),
-				at: Date.now(),
-				recordedAt: clock().getTime(),
-			};
-			now.records.meta.set(LINE_UNDER_WAY_KEY, line.trim());
-			now.before = records.comparisons.newest(1)[0]?.n ?? 0;
+		if (now.line?.asked === asked) return now.line.answer;
+		now.line?.leave();
+		const typed = line.trim();
+		const answer = Promise.withResolvers<VerbAnswer>();
+		const left = Promise.withResolvers<void>();
+		const own: Line = {
+			asked,
+			answer: answer.promise,
+			isLeft: false,
+			left: left.promise,
+			leave: () => {
+				// read before anything of the next line moves it
+				if (leftAnswer) answer.resolve(leftAnswer(own.again ?? typed));
+				own.isLeft = true;
+				left.resolve();
+			},
+		};
+		now.line = own;
+		now.ended = undefined;
+		now.doing = "";
+		now.doingSince = Date.now();
+		now.nextTry = undefined;
+		now.began = {
+			line: typed,
+			at: Date.now(),
+			recordedAt: clock().getTime(),
+		};
+		records.meta.set(LINE_UNDER_WAY_KEY, typed);
+		records.meta.set(JUDGED_FOR_KEY, "[]");
+		now.before = records.comparisons.newest(1)[0]?.n ?? 0;
+		const worked = lineOf.run(own, async () => {
+			await Promise.resolve();
+			Work.goesOn();
 			return work();
 		});
-		now.lines.set(asked, answer);
-		now.last = answer.then(
-			({ exit, text, next }) => {
-				now.ended = {
-					line: line.trim(),
-					exit,
-					why: text.split("\n")[0] as string,
-					at: performance.now(),
-					next: next ?? [],
-				};
-			},
-			() => {},
-		);
-		const ended = now.last.then(() => {
-			now.lines.delete(asked);
-			if (!now.lines.size) {
+		worked.then(answer.resolve, answer.reject);
+		const ended = worked
+			.then(
+				({ exit, text, next }) => {
+					if (now.line !== own) return;
+					now.ended = {
+						line: typed,
+						exit,
+						why: text.split("\n")[0] as string,
+						at: performance.now(),
+						next: next ?? [],
+					};
+				},
+				() => {},
+			)
+			.then(() => {
+				if (now.line !== own) return;
 				now.records.meta.set(LINE_UNDER_WAY_KEY, "");
+				now.line = undefined;
 				now.began = undefined;
 				now.doing = "";
-				now.replays = NONE_IN_FLIGHT;
-			}
-		});
-		holdFor?.(ended);
-		return answer;
+			});
+		// a stop waits for the replays it has out alone, never for its judges
+		holdFor?.(ended, false);
+		return answer.promise;
 	},
-	isUnderway: (records: Records): boolean => underwayIn(records).lines.size > 0,
+	/** Inside a line's work: throws once another line was typed, so that one left does nothing more. */
+	goesOn: (): void => {
+		if (isLeft()) throw new LineLeft();
+	},
+	/** The line that picks this one up, by its version's name. */
+	pickedUpBy: (again: string): void => {
+		const line = lineOf.getStore();
+		if (line) line.again = again;
+	},
+	/** Resolved when the line whose work this is is left; never outside a line. */
+	whenLeft: (): Promise<void> =>
+		lineOf.getStore()?.left ?? new Promise(() => {}),
+	isUnderway: (records: Records): boolean =>
+		underwayIn(records).line !== undefined,
 	/** Says what is being done now; read by the judging agent while it waits. */
 	says: (records: Records, doing: string, nextTry?: number) => {
+		if (isLeft()) return;
 		const now = underwayIn(records);
 		if (doing !== now.doing) now.doingSince = Date.now();
 		now.doing = doing;
 		now.nextTry = nextTry;
 	},
-	/** The replays in flight now, and the versions they wait on. */
-	replaysInFlight: (records: Records, inFlight: ReplaysInFlight) => {
-		underwayIn(records).replays = inFlight;
+	/** A replay sent: out until the function given back is called, once what came of it is kept. */
+	sent: (
+		records: Records,
+		id: string,
+		{ n, version }: Pick<ReplayOut, "n" | "version">,
+	): (() => void) => {
+		const { out } = underwayIn(records);
+		const { promise, resolve } = Promise.withResolvers<void>();
+		out.set(id, { n, version, back: promise });
+		return () => {
+			out.delete(id);
+			resolve();
+		};
 	},
-	inFlight: (records: Records): ReplaysInFlight => underwayIn(records).replays,
+	/** The replays of these versions still out, a line's that was left, back and kept: none is sent twice. */
+	back: async (
+		records: Records,
+		n: number,
+		versions: readonly string[],
+	): Promise<void> => {
+		const its = [...underwayIn(records).out.values()].filter(
+			(each) => each.n === n && versions.includes(each.version),
+		);
+		await Promise.all(its.map(({ back }) => back));
+	},
+	/** The replays in flight now, and the versions they wait on. */
+	inFlight: (records: Records): ReplaysInFlight => {
+		const out = [...underwayIn(records).out.values()];
+		return {
+			count: out.length,
+			versions: [...new Set(out.map(({ version }) => version))],
+		};
+	},
+	/** These versions' servers in use, until the function given back is called: it says which no other line uses. */
+	serves: (records: Records, versions: readonly string[]) => {
+		const { serving } = underwayIn(records);
+		serving.add(versions);
+		return (): { isLast: boolean; free: string[] } => {
+			serving.delete(versions);
+			const used = new Set([...serving].flat());
+			return {
+				isLast: !serving.size,
+				free: versions.filter((name) => !used.has(name)),
+			};
+		};
+	},
+	/** The line at work asks the judges of these comparisons. */
+	judgesFor: (records: Records, comparisons: readonly number[]): void =>
+		records.meta.set(JUDGED_FOR_KEY, JSON.stringify(comparisons)),
+	/** The comparisons the last line asked the judges of: what is left of others waits for its line; undefined, never kept. */
+	judgedFor: (records: Records): number[] | undefined =>
+		JSON.parse(records.meta.get(JUDGED_FOR_KEY) || "null") ?? undefined,
 	nextTry: (records: Records): number | undefined =>
 		underwayIn(records).nextTry,
 	before: (records: Records): number => underwayIn(records).before,
 	doing: (records: Records): string => underwayIn(records).doing,
+	/** Its versions' servers are starting, or its cases checked on them: no replay is sent yet. */
+	isBeforeReplays: (records: Records): boolean => {
+		const { doing, out } = underwayIn(records);
+		return !out.size && /: (starting its server|checking )/.test(doing);
+	},
 	/** Since when what is being done says what it says, epoch ms. */
 	doingSince: (records: Records): number => underwayIn(records).doingSince,
 	/** The line under way and when it began; undefined while none runs. */

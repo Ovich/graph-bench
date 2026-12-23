@@ -31,7 +31,7 @@ const verdict = {
 	],
 } as CriterionVerdict;
 
-test("a case counts its pairs and takes its delta from the verdict, once every pair has its answer", () => {
+test("a case counts its pairs and takes its delta from the verdict, on the answers in", () => {
 	const [one, two] = caseSummariesOf(
 		[
 			row("p1", "c1", { a: 4, b: 2 }, 0.5),
@@ -50,7 +50,7 @@ test("a case counts its pairs and takes its delta from the verdict, once every p
 		pairs: 1,
 		unstable: false,
 	});
-	// one of its pairs still with the judges: no difference yet, though the verdict has one of the others
+	// one of its pairs still with the judges: its difference is of the others, as the verdict counts it
 	const half = row("p2", "c1", { a: 3, b: 4 }, 1);
 	const [waiting] = caseSummariesOf(
 		[
@@ -66,7 +66,7 @@ test("a case counts its pairs and takes its delta from the verdict, once every p
 		],
 		[verdict],
 	);
-	expect(waiting?.deltas).toEqual([]);
+	expect(waiting?.deltas).toEqual([{ reading: "tone", delta: -1.5 }]);
 });
 
 test("a case whose own samples spread two grade points or more, or whose picks go both ways, is unstable", () => {

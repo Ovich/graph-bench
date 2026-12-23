@@ -166,7 +166,7 @@ test("a version finished with: both outputs of the final step; replays made to c
 	).json()) as PairDetail;
 	expect(pair.b?.nodes.map(({ node }) => node)).toEqual(["write", "send"]);
 	expect(pair.b?.through).toBe("send");
-	await shop.judged(shop.finish("v1"));
+	await shop.judged(shop.confirm("v1"));
 	expect((await replays()).pairs).toEqual(before.pairs);
 	const [confirming] = shop.records.comparisons.newest(1);
 	const detail = (await comparisonDetailResponse(

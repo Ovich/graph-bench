@@ -38,7 +38,7 @@ test("V2-20: after finish confirms a version, its held-back check is done, never
 	await shop.judged(shop.start());
 	const worktree = shop.worktree("a", FIRST);
 	await shop.judged(shop.tryIt(worktree));
-	await shop.judged(shop.finish(worktree));
+	await shop.judged(shop.confirm(worktree));
 	const v1 = Overview.of(shop.records).experiments[0]?.versions.find(
 		(each) => each.name === "v1",
 	);

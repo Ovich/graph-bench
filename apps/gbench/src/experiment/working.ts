@@ -1,5 +1,5 @@
-// One line's work on the running experiment: done in its turn, its refusals and stops said as answers, the versions'
-// servers stopped once nothing uses them.
+// One line's work on the running experiment: begun at once, its refusals and stops said as answers, the versions' servers
+// stopped once nothing uses them.
 
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { Cases } from "../cases";
@@ -34,7 +34,7 @@ import {
 import type { ReplaysDone } from "./replays-text";
 import type { JudgesWait } from "./scored";
 import { Stopped } from "./stopped";
-import { Work } from "./work";
+import { LineLeft, Work } from "./work";
 
 /** How the work reaches the world; a test gives its own. */
 export interface Ways {
@@ -62,10 +62,10 @@ export function waitMsOf(wait: unknown): number | { refused: string } {
 }
 
 const stageWords = (records: Records) =>
-	Overview.stageNow(records)?.words ?? "its turn comes after the line before";
+	Overview.stageNow(records)?.words ?? "at its start";
 
 /**
- * The work done in its turn, its refusals and stops said as answers; `key` tells it from another asked with the same
+ * The work done, its refusals and stops said as answers; `key` tells it from another asked with the same
  * line. Held `--wait` minutes (8 when not given, 90 s with 0), saying where it is each minute (T116b); past the bound, how far it
  * is, exit 3: the same line joins the work again (CLI decision 6).
  */
@@ -106,17 +106,14 @@ export async function working(
 		);
 	});
 	try {
-		return await Promise.race([
-			doneInTurn(context, kind, line, work, key),
-			goesOn,
-		]);
+		return await Promise.race([done(context, kind, line, work, key), goesOn]);
 	} finally {
 		clearTimeout(bound);
 		clearInterval(progress);
 	}
 }
 
-const doneInTurn = (
+const done = (
 	context: VerbContext<Records>,
 	kind: string,
 	line: string,
@@ -130,6 +127,7 @@ const doneInTurn = (
 			try {
 				return await work();
 			} catch (error) {
+				if (error instanceof LineLeft) throw error;
 				if (error instanceof Stopped)
 					return answerOf(
 						context,
@@ -161,6 +159,16 @@ const doneInTurn = (
 			}
 		},
 		key,
+		// another line was typed: this one's work stays as it is, however far
+		(again) =>
+			answerOf(
+				context,
+				kind,
+				`left as it is, another line was typed: ${stageWords(context.records)}; ${again} picks it up`,
+				[again],
+				EXIT.done,
+				{ left: true },
+			),
 	);
 
 /** The cases an experiment works on, or those it holds back; or one of them. */
@@ -240,6 +248,7 @@ export async function withReplays(
 	};
 	const sender = given?.(records, reach) ?? replaySender(records, at, reach);
 	keepLineBegan(records, experiment.n);
+	const served = Work.serves(records, versions);
 	try {
 		return await replayed(
 			records,
@@ -259,9 +268,16 @@ export async function withReplays(
 			},
 			sender,
 			(doing, nextTry) => Work.says(records, doing, nextTry),
-			(inFlight) => Work.replaysInFlight(records, inFlight),
 		);
+	} catch (error) {
+		// whatever ended a line left is nobody's news, and undoes nothing of the next
+		Work.goesOn();
+		throw error;
 	} finally {
-		if (!given) await Versions.stop(at, "all").catch(() => []);
+		// a server the line typed since uses stays up
+		const { isLast, free } = served();
+		if (!given)
+			for (const each of isLast ? ["all"] : free)
+				await Versions.stop(at, each).catch(() => []);
 	}
 }

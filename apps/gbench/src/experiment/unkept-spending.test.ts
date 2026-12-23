@@ -106,9 +106,13 @@ test("a replay's cost counts though it failed; the same failure in the next line
 	const [before, cameBack] = [spent(), shop.sent.length];
 	// beside the replays that came back, a cent each
 	const paid = () => sent * 0.5 + (shop.sent.length - cameBack) * 0.01;
-	const first = await shop.tryIt(tried);
-	expect(first.exit).toBe(3);
-	expect(first.next).toEqual(["gbench try v1"]);
+	shop.context.notes = [];
+	// a replay lost is no reason to stop: said, the others judged
+	const first = await shop.judged(shop.tryIt(tried));
+	expect(first.exit).toBe(0);
+	expect(shop.context.notes.at(-1)).toMatch(
+		/^\d replays? failed, not by the version's doing, and counts? for nothing: .*; gbench try v1 sends them again$/,
+	);
 	expect(sent).toBeGreaterThan(0);
 	expect(spent() - before).toBeCloseTo(paid());
 	const again = await shop.tryIt(tried);

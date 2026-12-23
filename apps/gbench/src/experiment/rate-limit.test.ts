@@ -96,14 +96,14 @@ test("limited past its most waiting: the experiment pauses, nothing failed, the 
 		expect.stringMatching(/^gbench start /),
 		"gbench judge",
 	]);
-	// the bench started anew: the records say the original's replays are still to come
+	// the bench started anew, no line cut off by it: nothing says one goes on, and no judge waits for it
 	Work.forget(shop.records);
 	const afterRestart = await judgeVerbOf({ answerMs: 2_000, startMs: 50 })(
 		shop.context,
 	);
 	expect(afterRestart).toMatchObject({
-		exit: 3,
-		text: "waiting for the line's next files: no line is running; run gbench judge again once the experiment's line runs",
+		exit: 0,
+		text: "nothing left to judge",
 	});
 });
 

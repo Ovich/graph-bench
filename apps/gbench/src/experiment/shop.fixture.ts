@@ -112,6 +112,8 @@ export interface Shop {
 	) => Promise<VerbAnswer>;
 	/** With no worktree: the experiment ends with what was learnt. */
 	finish: (worktree?: string) => Promise<VerbAnswer>;
+	/** `finish <version> --confirm`. */
+	confirm: (worktree: string) => Promise<VerbAnswer>;
 	/** A judging agent until nothing is left: the files it was given. */
 	judging: () => Promise<string[]>;
 	/** Both at once, as an agent sends them. */
@@ -245,6 +247,8 @@ export function shopWith({
 		tryIt: (made, flags) =>
 			tryVerbOf(ways)(context, request("try", made, flags)),
 		finish: (made) => finishVerbOf(ways)(context, request("finish", made)),
+		confirm: (made) =>
+			finishVerbOf(ways)(context, request("finish", made, { confirm: true })),
 		judging,
 		record: (count, threadOf) => {
 			records.recordings.stop();

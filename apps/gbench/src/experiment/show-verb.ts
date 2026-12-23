@@ -42,7 +42,7 @@ import {
 import { confirmingOf } from "./finished";
 import { Overview } from "./overview";
 import { shortList } from "./plan";
-import { rubricLines } from "./rubric-history";
+import { rubricLines, rubricsOf } from "./rubric-history";
 import { judgedOnOf, setAsideIn, setAsideLines } from "./set-aside";
 import { callShownLines, caseOf, shownLines } from "./show-case";
 import { stageTimeLine } from "./stage-times";
@@ -396,10 +396,13 @@ function versionAnswer(
 	).filter(([, { of }]) => of);
 	const differ = record ? labelledOtherwise(records, record) : {};
 	const isWaiting =
-		record !== undefined && Compare.waitingFiles(records, record).length > 0;
-	const judgedOn = setAsideIn(experiment).has(version)
-		? judgedOnOf(records, experiment, version)
-		: undefined;
+		record !== undefined &&
+		(Work.judgedFor(records)?.includes(record.n) ?? true) &&
+		Compare.waitingFiles(records, record).length > 0;
+	const isSetAside = setAsideIn(experiment).has(version);
+	const judgedOn = judgedOnOf(records, experiment, version);
+	const isEarlier =
+		judgedOn !== undefined && judgedOn < rubricsOf(experiment.setup).length;
 	const [head = "", ...rest] = verdictLines(records, verdict);
 	const next = isWaiting
 		? { line: "gbench judge" }
@@ -411,9 +414,14 @@ function versionAnswer(
 			context,
 			"show",
 			[
-				judgedOn === undefined
-					? head
-					: `${head} · set aside, its results from questions ${judgedOn}`,
+				[
+					head,
+					...(isSetAside || isEarlier
+						? [
+								`${isSetAside ? "set aside, " : ""}its results from questions ${judgedOn}`,
+							]
+						: []),
+				].join(" · "),
 				...rest,
 				...judgingLines(records, experiment, verdict),
 				...heldBackLines(records, experiment, version),

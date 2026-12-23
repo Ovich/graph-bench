@@ -33,8 +33,8 @@ interface Watched {
 	said: string[];
 	/** Every state a cell was in, in turn. */
 	cell: string[];
-	/** A result shown while its answers were not all in. */
-	halves: string[];
+	/** A result shown before any case counted. */
+	unfounded: string[];
 	/** On the experiments' list: the best version, then the bar or the result, in turn. */
 	line: string[];
 	frames: number;
@@ -47,7 +47,7 @@ function watch(selector: string) {
 		strays: [],
 		said: [],
 		cell: [],
-		halves: [],
+		unfounded: [],
 		line: [],
 		frames: 0,
 	};
@@ -133,13 +133,9 @@ function watch(selector: string) {
 				(cell) => cell.textContent ?? "",
 			);
 			const counted = counts.slice(0, 3).map(Number);
-			// SH3-10: a question not judged yet says so in the CLI's words, which is no result: never a half
-			if (
-				result &&
-				result !== NOT_JUDGED_WORDS &&
-				counted.reduce((sum, n) => sum + n, 0) < 6
-			)
-				watched.halves.push(`${name}: ${result}`);
+			// SH3-10: a question not judged yet says so in the CLI's words, which is no result: one is read from its first answer on
+			if (result && result !== NOT_JUDGED_WORDS && counted.every((n) => !n))
+				watched.unfounded.push(`${name}: ${result}`);
 		}
 		// T50: how far it is, in the stage's words under the version's head
 		const standing = root.querySelector('[data-component="StageLine"]');
@@ -303,7 +299,7 @@ for (const viewport of SIZES) {
 			const watched = await watchedIn(page);
 			expectStill(watched);
 			if (isBeside) expectStill(await watchedIn(beside));
-			expect(watched.halves).toEqual([]);
+			expect(watched.unfounded).toEqual([]);
 			// each state in its turn, never one twice
 			const states = watched.said.map(
 				// T149: judged, the finished track's total may follow

@@ -39,7 +39,7 @@ test("waits for files, is given each once, and ends when nothing is left", async
 	expect(ended.text).toContain("taken and not answered");
 	// C3-2-10: asked for and never answered: the likeliest why, and the judging agent's prompt from the main session
 	expect(ended.text).toContain(
-		`a judging agent launched from inside another agent can't launch judges; launch it from your main session: Judge for ${shop.folder}: \``,
+		`the judging agent may have ended, or can't launch judges; launch one from your main session: Judge for ${shop.folder}: \``,
 	);
 	for (const file of files) answerJudgeFile(file);
 	expect((await shop.judged(shop.start())).exit).toBe(0);
@@ -59,7 +59,7 @@ test("C3-2-10: files handed out and unanswered past the judges' time: gbench jud
 	);
 	expect(unheard.exit).toBe(3);
 	expect(unheard.text).toContain(
-		`still with the judges; no judge answered in 6 min: a judging agent launched from inside another agent can't launch judges; launch it from your main session: Judge for ${shop.folder}: \``,
+		`still with the judges; no judge answered in 6 min: the judging agent may have ended, or can't launch judges; launch one from your main session: Judge for ${shop.folder}: \``,
 	);
 	expect(unheard.text).not.toContain("no judging agent asked");
 	await line;
@@ -94,39 +94,33 @@ test("with nothing under way it ends; a refusal before it came is an earlier lin
 	expect(performance.now() - judgeBegan).toBeLessThan(1_500);
 });
 
-test("V5-10b: judge launched beside a start then refused stops at once, exit 0, with the refusal's own next", async () => {
-	const shop = shopWith({ conversations: 24 });
+test("V5-10b, V5-10: a line refused after the judge came stops it at once with the refusal's own next; one refused before is an earlier line's", async () => {
+	const shop = shopWith();
 	await shop.judged(shop.start());
-	await shop.finish();
+	const nowhere = () => shop.start({ wait: "soon" });
+	const refusal = async () =>
+		working(shop.context, "start", "gbench start a.yaml", async () => ({
+			...(await nowhere()),
+			text: "refused: over the budget",
+			next: ["gbench budget 5"],
+		}));
 	const judgeBegan = performance.now();
 	const waiting = judgeVerbOf({ answerMs: 5_000, startMs: 3_000 })(
 		shop.context,
 	);
 	await Bun.sleep(30);
-	const refused = await shop.start();
+	const refused = await refusal();
 	expect(refused.exit).toBe(2);
 	const stopped = await waiting;
 	expect(stopped.exit).toBe(0);
-	expect(stopped.text).toContain("was refused: exp:1 ended: finished");
-	expect(stopped.next).toEqual(refused.next);
-	expect(stopped.next).not.toContain(Work.ended(shop.records)?.line);
+	expect(stopped.text).toContain("was refused: refused: over the budget");
+	expect(stopped.next).toEqual(["gbench budget 5"]);
 	expect(performance.now() - judgeBegan).toBeLessThan(2_500);
-}, 60_000);
-
-test("V5-10: a start refused before the judge came is an earlier line's: nothing left to judge, exit 0, never the refused line as next", async () => {
-	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
-	await shop.finish();
-	const refused = await shop.start();
-	expect(refused.exit).toBe(2);
-	expect(refused.text).toContain("its file starts it no more");
 	const answer = await judgeVerbOf({ answerMs: 2_000, startMs: 100 })(
 		shop.context,
 	);
 	expect(answer).toMatchObject({ exit: 0, text: "nothing left to judge" });
-	expect(answer.next.some((line) => line.startsWith("gbench start"))).toBe(
-		false,
-	);
+	expect(answer.next).not.toContain("gbench start a.yaml");
 }, 60_000);
 
 test("T116c: a judge started before its line has files waits for them, then judges; nothing pending and no line running, nothing left", async () => {
@@ -170,13 +164,14 @@ test("T116c: every line that judges says the judging agent's line once at its st
 	const worktree = shop.worktree("a", "Monday");
 	await shop.judged(shop.tryIt(worktree));
 	expect(count()).toBe(3);
-	await shop.judged(shop.finish(worktree));
+	await shop.judged(shop.confirm(worktree));
 	expect(count()).toBe(4);
 });
 
-test("files no judge answers are handed out three times, ten minutes apart, then given up by name: the line ends, exit 1, and so does the judging agent", async () => {
+test("files no judge answers are handed out three times, ten minutes apart, then given up by name: the line answers on what is in, saying so, and the judging agent ends, exit 1", async () => {
 	const shop = shopWith();
 	const judge = judgeVerbOf({ answerMs: 2_000, startMs: 100 });
+	shop.context.notes = [];
 	const line = shop.start();
 	let files: string[] = [];
 	for (let times = 1; times <= 3; times++) {
@@ -185,12 +180,13 @@ test("files no judge answers are handed out three times, ten minutes apart, then
 		setSystemTime(new Date(Date.now() + 11 * 60_000));
 	}
 	const ended = await line;
-	expect(ended.exit).toBe(1);
-	expect(ended.text).toStartWith(
-		`${files.length} judge files given up, each handed to three judges with no answer that can be read: ${files.join(", ")}. The other answers are kept; gbench start `,
+	expect(ended.exit).toBe(0);
+	expect(ended.text).toStartWith("exp:1 started");
+	const [note = ""] = shop.context.notes;
+	expect(note).toStartWith(
+		`${files.length} judge files given up, each handed to three judges with no answer that can be read: ${files.join(", ")}. Read on the answers there are; gbench start `,
 	);
-	expect(ended.text).toEndWith(" hands them to three more");
-	expect(ended.next).toEqual(["gbench show"]);
+	expect(note).toEndWith(" hands them to three more");
 	// nothing is handed out behind it
 	const after = await judge(shop.context);
 	expect(after).toMatchObject({ exit: 1, next: ["gbench show"] });
@@ -311,7 +307,7 @@ test("C3-4: an agent takes files and dies: another asks, waits out the lease, an
 	expect((await line).exit).toBe(0);
 });
 
-test("C3-4: files given up are said so while another line runs, never 'still with the judges'", async () => {
+test("C3-4: files an earlier line gave up are not said while another line runs: its own are waited for", async () => {
 	const shop = shopWith();
 	const judge = judgeVerbOf({ answerMs: 2_000, startMs: 100 });
 	const line = shop.start();
@@ -319,7 +315,7 @@ test("C3-4: files given up are said so while another line runs, never 'still wit
 		await judge(shop.context);
 		setSystemTime(new Date(Date.now() + 11 * 60_000));
 	}
-	expect((await line).exit).toBe(1);
+	expect((await line).exit).toBe(0);
 	const held = Work.done(shop.context, "gbench try a", () =>
 		Bun.sleep(1_500).then(
 			() => ({ text: "done", exit: 0, next: [] }) as unknown as VerbAnswer,
@@ -329,8 +325,8 @@ test("C3-4: files given up are said so while another line runs, never 'still wit
 		shop.context,
 	);
 	expect(answer.text).not.toContain("still with the judges");
-	expect(answer.text).toContain("given up");
-	expect(answer.exit).toBe(1);
+	expect(answer.text).toStartWith("waiting for the line's next files");
+	expect(answer.exit).toBe(3);
 	await held;
 });
 

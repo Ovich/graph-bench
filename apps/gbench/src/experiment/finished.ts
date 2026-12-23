@@ -19,6 +19,7 @@ import { originalIn } from "./experiment-state";
 import { isFirstAsked, underFirst } from "./first-asked";
 import { rubricsOf } from "./rubric-history";
 import { comparisonOf, type VersionVerdict, verdictOf } from "./verdict";
+import { judgingIn } from "./version-standing";
 
 export interface Finished extends Confirmation {
 	version: string;
@@ -172,9 +173,12 @@ export function finishedOf(
 	]);
 	const first = underFirst(setup, state);
 	const held = verdictOf(records, at, experiment, version, confirming);
+	// what confirms it may be judged in part: its count beside what it says, as show's stage has it
+	const { done, of } = judgingIn(records, [confirming], 0);
 	return {
 		...common,
-		...now,
+		isConfirmed: now.isConfirmed,
+		why: `${now.why}${done < of ? ` · ${done} of ${of} judgments` : ""}`,
 		...(held
 			? {
 					held: {

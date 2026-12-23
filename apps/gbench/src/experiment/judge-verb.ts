@@ -6,32 +6,14 @@ import { Compare } from "../compare";
 import { plural } from "../lib/plural";
 import { answerOf } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
-import type { ExperimentRecord, Records } from "../records";
+import type { Records } from "../records";
 import { givenUpText, isJudgesStop, judgesUnheardWhy } from "./scored";
 import { stuckMinutes } from "./stage-stall";
 import { Work } from "./work";
-import { lackingOf } from "./working";
 
 const JUDGE_LINE = "gbench judge";
 /** C3-2-10: files handed out so long with no answer are past the judges' own time: `gbench judge` says why. */
 const JUDGES_UNHEARD_MS = 5 * 60_000;
-
-/** Work still to come, read from the records (no line run since the bench started): replays missing, a version unjudged. */
-const isWorkLeft = (
-	records: Records,
-	experiment: ExperimentRecord,
-): boolean => {
-	const { n, setup } = experiment;
-	const compared = new Set(
-		records.comparisons.of(n).map(({ setup }) => setup.b),
-	);
-	return (
-		lackingOf(records, experiment, setup.versions, setup.replays) > 0 ||
-		setup.versions.some(
-			(name) => !records.versions.get(name)?.original && !compared.has(name),
-		)
-	);
-};
 
 /** Whether the line under way, or the last one, handed judge files out: a comparison of its own with one of them handed. */
 const isJudgedForLine = (
@@ -87,7 +69,10 @@ export const judgeVerbOf =
 		for (;;) {
 			Work.judgeAsked(records);
 			const running = records.experiments.running();
-			const waiting = running ? Compare.filesToJudge(records, running.n) : [];
+			// the last line's own: what a version left behind lacks is asked of nobody until its line is typed again
+			const waiting = running
+				? Compare.filesToJudge(records, running.n, Work.judgedFor(records))
+				: [];
 			const handed = Work.handed(records);
 			const files = Compare.handOut(waiting, handed, Date.now());
 			if (files.length) Work.keepHanded(records);
@@ -136,14 +121,12 @@ export const judgeVerbOf =
 							EXIT.done,
 						),
 					);
-				// T116c: nothing left once nothing is pending and no line runs: the last line ended done, or, with none
-				// since the bench started or its judges stop over (V5-1), the records say so (T45); a line paused
-				// or failed is waited for
-				const isLeft = running !== undefined && isWorkLeft(records, running);
+				// T116c: nothing left once nothing is pending and no line runs: the last line ended done, or its judges stop is
+				// over (V5-1), or none ran since the bench started, none cut off by it; a line paused or failed is waited for
 				const isDone =
 					ended && !isStopOver
 						? ended.exit === EXIT.done
-						: !isLeft && cutOff === undefined;
+						: cutOff === undefined;
 				// D2-11: the person's Activity says it only where this line's files went to the judges
 				if (isDone)
 					return ends({

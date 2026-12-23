@@ -22,13 +22,19 @@ import {
 	type VersionsAt,
 } from "../versions";
 import { readExperimentFile } from "./experiment-file";
-import { judgedOf, originalIn, samplesOf } from "./experiment-state";
+import {
+	experimentAddress,
+	judgedOf,
+	originalIn,
+	samplesOf,
+} from "./experiment-state";
+import { fileTaken, isSameExperiment, reopened } from "./file-taken";
 import { offerLabels } from "./labels";
 import { referencesNow } from "./plan";
 import { scriptPlacesOf, withPrograms } from "./question-programs";
 import type { ReplaysDone } from "./replays-text";
 import { scored } from "./scored";
-import { refuseSetAside } from "./set-aside";
+import { judgedOnOf, setAsideIn } from "./set-aside";
 import { Stopped } from "./stopped";
 import { parentIn } from "./verdict";
 import { keepWorkFolder } from "./work-folder";
@@ -115,26 +121,19 @@ const startLineOf = (context: VerbContext<Records>): string => {
 		: "gbench start --help";
 };
 
-/** What a file asks: all of it but the words that are for reading, and who stands behind each line. */
-const askedBy = ({
-	see: _see,
-	goodEnough: _until,
-	howItGetsThere: _how,
-	by: _by,
-	...asked
-}: ExperimentFile) => asked;
-
 /**
- * The running experiment, its file as it was last started. An edit that asks nothing anew is taken as it is; any other is
- * started first.
+ * The running experiment, else the newest goes on, its file as it is now: questions changed are asked from here on, and
+ * which versions were not asked them is said. A file that now asks for another experiment changes nothing of this one.
  */
-export function experimentToTry(
+export async function experimentToTry(
 	context: VerbContext<Records>,
-): ExperimentRecord {
-	const { records } = context;
-	const running = records.experiments.running();
-	if (!running)
-		throw new Stopped("no experiment is running", [startLineOf(context)]);
+): Promise<ExperimentRecord> {
+	const { records, folder, notes } = context;
+	const [newest] = records.experiments.list();
+	if (!newest)
+		throw new Stopped("there is no experiment yet", [startLineOf(context)]);
+	const running =
+		records.experiments.running() ?? (await reopened(context, newest));
 	const { path, read } = running.setup.file;
 	const now = existsSync(path)
 		? readExperimentFile(readFileSync(path, "utf8"))
@@ -147,33 +146,31 @@ export function experimentToTry(
 				) as ExperimentFile)
 			: undefined;
 	if (given && Bun.deepEquals(given, read)) return running;
-	if (
-		!given ||
-		!Bun.deepEquals(askedBy(asPinned(context, given, running)), askedBy(read))
-	)
-		throw new Stopped(
-			`${path}, or a check or a reader it names, changed since it was started: what it asks now has to be asked of every version`,
-			[gbenchLine("start", pathFromCaller(context, path))],
+	const startLine = gbenchLine("start", pathFromCaller(context, path));
+	if (!given || !isSameExperiment(folder, running.setup, given)) {
+		notes?.push(
+			`${given ? `${path} asks for other cases, steps or original now, which is another experiment: ${startLine}` : `${path} can't be read as it is now`}; ${experimentAddress(running.n)} goes on as it was started`,
 		);
-	records.experiments.setup(running.n, {
-		...running.setup,
-		file: { path, read: given },
+		return running;
+	}
+	const { experiment, changes } = fileTaken(context, running, {
+		path,
+		read: given,
+		references: referencesNow(path, given),
 	});
-	records.experiments.question(running.n, given.see);
-	return records.experiments.running() as ExperimentRecord;
-}
-
-/** X-1: `original:` another name for the commit the experiment is measured from (`main`, then its sha) asks nothing anew. */
-function asPinned(
-	{ folder }: VerbContext<Records>,
-	given: ExperimentFile,
-	{ setup }: ExperimentRecord,
-): ExperimentFile {
-	const { original: _named, ...rest } = given;
-	const { original } = setup.file.read;
-	return Versions.namesCommit(folder, given.original ?? "HEAD", setup.original)
-		? { ...rest, ...(original === undefined ? {} : { original }) }
-		: given;
+	const setAside = setAsideIn(experiment);
+	const original = originalIn(records, experiment);
+	const behind = experiment.setup.versions.filter(
+		(name) =>
+			name !== original &&
+			!setAside.has(name) &&
+			judgedOnOf(records, experiment, name) !== undefined,
+	);
+	if (changes.length)
+		notes?.push(
+			`the questions changed (${changes.map(({ name }) => name).join(", ")}): not asked yet of ${[original, ...behind].join(", ")}; ${startLine} asks them, on the replays kept`,
+		);
+	return experiment;
 }
 
 /** The experiment with the version in it. */
@@ -183,10 +180,14 @@ export function joined(
 	name: string,
 	only?: string,
 ): ExperimentRecord {
-	refuseSetAside({ setup }, name);
 	const isCheapLook = only !== undefined && !setup.versions.includes(name);
+	const { setAside, ...rest } = setup;
 	records.experiments.setup(n, {
-		...setup,
+		...rest,
+		// tried again, it is set aside no more
+		...(setAside
+			? { setAside: only ? setAside : setAside.filter((each) => each !== name) }
+			: {}),
 		...(setup.versions.includes(name) || isCheapLook
 			? {}
 			: { versions: [...setup.versions, name] }),
@@ -212,12 +213,24 @@ export async function versionReplayed(
 		versions: [original, version.name],
 	});
 	refuseProjectsError(records, asked.experiment, version.name, original, done);
-	if (done.lost.length)
-		throw new Stopped(
-			`${headOf(version)}\n  ${plural(done.lost.length, "replay")} failed, not by the version's doing, and count for nothing: ${done.lost[0]}`,
-			[asked.againLine],
-			EXIT.stillRunning,
-		);
+	if (done.lost.length) {
+		const lost = `${plural(done.lost.length, "replay")} failed, not by the version's doing, and count for nothing: ${done.lost[0]}`;
+		// with none in there is nothing to judge
+		if (
+			!samplesOf(
+				records,
+				asked.experiment.n,
+				version.name,
+				asked.set === "fresh",
+			).length
+		)
+			throw new Stopped(
+				`${headOf(version)}\n  ${lost}`,
+				[asked.againLine],
+				EXIT.stillRunning,
+			);
+		context.notes?.push(`${lost}; ${asked.againLine} sends them again`);
+	}
 	return done;
 }
 

@@ -2,6 +2,7 @@
 // and watch over the same records; the record switch and the capture folder are the project's (T15b). Says who still uses it when one leaves, and who a stop would cut.
 import { existsSync } from "node:fs";
 import type { RecordingSwitch, VerbName } from "@graph-bench/contracts";
+import { Work } from "../experiment/work";
 import { Recording } from "../recording";
 import { Records } from "../records";
 import { Runs } from "../runs";
@@ -34,7 +35,14 @@ interface KnownCheckout {
 
 /** The records' key of the checkouts in use, so an instance that replaces this one goes on watching for them. */
 const IN_USE_KEY = "checkouts_in_use";
-const WAITING_VERBS: readonly VerbName[] = ["wait", "judge"];
+/** They send nothing themselves, or, an experiment's lines, only while a replay is out (`sending`). */
+const WAITING_VERBS: readonly VerbName[] = [
+	"wait",
+	"judge",
+	"start",
+	"try",
+	"finish",
+];
 const RUNS_LOOKED_AT = 50;
 
 export class Checkouts {
@@ -86,9 +94,11 @@ export class Checkouts {
 				folder,
 				records: Records.at(this.page.records, folder),
 				checkouts: this,
-				holdFor: (work) => {
+				holdFor: (work, isSending = true) => {
 					this.page.holdFor?.(work);
-					void this.during(checkout, true, () => work).catch(() => undefined);
+					void this.during(checkout, isSending, () => work).catch(
+						() => undefined,
+					);
 				},
 			},
 			isInUse: false,
@@ -198,7 +208,11 @@ export class Checkouts {
 	sending(): string[] {
 		// a run it follows is a line under way too: replaced, its recorded calls would be cut (T16, V1-6)
 		return this.inUse().flatMap(([folder, checkout]) =>
-			checkout.sending || runUnderWay(checkout.context) ? [folder] : [],
+			checkout.sending ||
+			Work.inFlight(checkout.context.records).count ||
+			runUnderWay(checkout.context)
+				? [folder]
+				: [],
 		);
 	}
 

@@ -5,6 +5,7 @@ import {
 	type ExperimentStage,
 	type ExperimentState,
 	type ExperimentsOverview,
+	hasResult,
 	type OverviewComparison,
 	type OverviewExperiment,
 	type OverviewVersion,
@@ -50,9 +51,8 @@ function comparisonShown(
 		a: setup.a,
 		b: setup.b,
 		...(setup.set ? { set: setup.set } : {}),
-		verdicts: verdicts.map(({ reading, grader, answered, ...each }) =>
-			// half its answers are no result
-			answered.count < answered.of
+		verdicts: verdicts.map(({ reading, grader, ...each }) =>
+			!hasResult(each)
 				? { reading, grader, standing: "not judged yet" }
 				: {
 						reading,
@@ -149,6 +149,8 @@ function paceWordsOf(
 			leftWords
 		);
 	const { doneAt, startedAt } = standing.timed;
+	// its server still starting is no replay late
+	if (Work.isBeforeReplays(records)) return "";
 	const lastInMs = doneAt.at(-1) ?? startedAt;
 	const inFlight = Work.inFlight(records);
 	// V8-1: every server its replays out wait on, the original's too; with none out, its own
@@ -271,7 +273,7 @@ function endedAs(
 /**
  * The version confirmed, else the one better on most questions to improve, those it is worse on taken off; the newest of
  * two alike.
- * Each by its last comparison judged whole, up to that one: half a version's answers make none the best.
+ * Each by its last comparison with an answer on every question, up to that one.
  */
 function bestOf(
 	versions: readonly OverviewVersion[],
@@ -349,7 +351,10 @@ function haltOn(
 	if (!halt || halt.verb === "start" || phase !== "running" || isUnderway)
 		return undefined;
 	if (halt.at < opened) return undefined;
-	if (isJudgesStop(halt.cause) && !Compare.filesToJudge(records, n).length)
+	if (
+		isJudgesStop(halt.cause) &&
+		!Compare.filesToJudge(records, n, Work.judgedFor(records)).length
+	)
 		return undefined;
 	return {
 		cause: halt.cause,
@@ -424,6 +429,9 @@ function experimentShown(
 		.of(state.n)
 		.filter((each) => isSelfCheck(each));
 	const halt = haltOn(records, state, isUnderway);
+	// a version left behind has files too: only the last line's are with the judges
+	const judgedFor = Work.judgedFor(records);
+	const isAsked = (n: number) => judgedFor?.includes(n) ?? true;
 	const replayLinesBegan = (record.setup.replayLinesBegan ?? []).map((at) =>
 		Date.parse(at),
 	);
@@ -481,7 +489,10 @@ function experimentShown(
 			// W-16: one not in the line under way stands as when none runs; in progress only while its judges still answer
 			const isWorkedOn =
 				isAtWork(name) ||
-				(isUnderway && standing?.at === 3 && standing.done < standing.of);
+				(isUnderway &&
+					standing?.at === 3 &&
+					standing.done < standing.of &&
+					drawn.some(({ n, setup }) => setup.b === name && isAsked(n)));
 			const progress = isWorkedOn &&
 				standing && {
 					doing: standing.doing,
@@ -529,7 +540,7 @@ function experimentShown(
 	// V2-29: judge files waiting, said on the stage the page shows and the brief prints, one source
 	const judgeFiles =
 		state.phase === "running"
-			? Compare.filesToJudgeByVersion(records, state.n)
+			? Compare.filesToJudgeByVersion(records, state.n, judgedFor)
 			: [];
 	const waiting = judgeFiles.length
 		? { waiting: judgeFilesWaitingWords(judgeFiles) }
@@ -595,7 +606,7 @@ function experimentShown(
 
 /** What a line is doing, and a minute more of it while in flight (a stall is said by the minute). */
 const workMarkOf = (records: Records): string =>
-	`${Work.isUnderway(records)} ${Work.doing(records)}${Work.isUnderway(records) ? ` ${Math.floor(Date.now() / 60_000)}` : ""}`;
+	`${Work.isUnderway(records)} ${Work.doing(records)} ${Work.judgedFor(records)}${Work.isUnderway(records) ? ` ${Math.floor(Date.now() / 60_000)}` : ""}`;
 
 /** Every experiment as the list shows it, newest first. */
 const experimentsShown = (records: Records): OverviewExperiment[] =>

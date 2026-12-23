@@ -1,5 +1,5 @@
 // Each case of a comparison over its pairs (node-replay T13, research recs 1 and 2): the paired difference per reading as
-// `rates` gives it, once every pair has its answer, and how far the case's own samples spread, flagged unstable past a threshold. Worked out on the instance for the page (AGENTS.md rule 0f).
+// `rates` gives it, on the answers in, and how far the case's own samples spread, flagged unstable past a threshold. Worked out on the instance for the page (AGENTS.md rule 0f).
 import type {
 	CaseSummary,
 	CriterionVerdict,
@@ -49,7 +49,7 @@ function spreadOf(rows: PairRow[]): CaseSummary["spread"] {
 	return widest;
 }
 
-/** Each case of the pairs, in their order, with its paired differences from the verdicts, each once all its pairs have it, and what they count it with. */
+/** Each case of the pairs, in their order, with its paired differences from the verdicts, the same cases they count, and what they count it with. */
 export function caseSummariesOf(
 	rows: PairRow[],
 	verdicts: CriterionVerdict[],
@@ -58,20 +58,13 @@ export function caseSummariesOf(
 	return [...Map.groupBy(rows, (row) => row.case)].map(([name, held]) => {
 		const spread = spreadOf(held);
 		const conversation = conversations[name];
-		const pending = new Set(
-			held.flatMap(({ readings }) =>
-				readings.filter((each) => each.pending).map(({ reading }) => reading),
-			),
-		);
 		return {
 			case: name,
 			...(conversation ? { conversation } : {}),
 			pairs: held.length,
 			deltas: verdicts.flatMap((verdict) => {
 				const found = verdict.deltas.find((each) => each.case === name);
-				return found && !pending.has(verdict.reading)
-					? [{ reading: verdict.reading, delta: found.delta }]
-					: [];
+				return found ? [{ reading: verdict.reading, delta: found.delta }] : [];
 			}),
 			spread,
 			unstable: spread.value >= UNSTABLE_SPREAD,

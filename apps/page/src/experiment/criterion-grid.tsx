@@ -1,6 +1,6 @@
 // What a comparison says, question by question: the result in a word, the cases that got worse, stayed the same or got
 // better, the score and its confidence interval; a number opens the cases behind it. Every question is there from the first
-// replay on: the numbers count up, the rest waits until all its answers are in. What you finally see comes first, then what
+// replay on: the numbers count up, the rest is of the cases in. What you finally see comes first, then what
 // is being improved, then what must not get worse. Where the panel has less room than the grid whole needs (1536 wide: 610
 // px, 574 with a pair open), the interval's words stand under the score over a small graph, and a name goes over lines at
 // its pieces; with still less, a name's number stands for it; with the least, the small graph goes without its header
@@ -10,6 +10,7 @@ import {
 	type ComparisonState,
 	type CriterionVerdict,
 	casesByWay,
+	hasResult,
 	type Way,
 } from "@graph-bench/contracts";
 import { type ReactNode, useState } from "react";
@@ -19,13 +20,7 @@ import { type CaseOrder, sameFilter } from "./case-filters";
 import type { CaseChoice } from "./case-list";
 import { CriterionName, identifierOf, pieceWidthOf } from "./criterion-name";
 import { IntervalGraph, IntervalTip } from "./interval-graph";
-import {
-	groupsOf,
-	isWhole,
-	numbersOf,
-	questionsOf,
-	verdictsOf,
-} from "./questions";
+import { groupsOf, numbersOf, questionsOf, verdictsOf } from "./questions";
 import { resultDetailsOf } from "./result-details";
 import {
 	besideWordsOf,
@@ -69,7 +64,7 @@ function Count(props: {
 	return (
 		<button
 			type="button"
-			className={`xp-count${way === "same" || !isWhole(verdict) ? " xp-faint" : told ? " xp-err" : ""}`}
+			className={`xp-count${way === "same" || !hasResult(verdict) ? " xp-faint" : told ? " xp-err" : ""}`}
 			aria-pressed={isShown}
 			aria-label={`${identifierOf(on)}: ${count} ${way}`}
 			title={told || undefined}
@@ -97,7 +92,8 @@ export function besideOf(
 	const than = beside?.verdicts.find(
 		({ reading }) => reading === verdict.reading,
 	);
-	if (!beside || !than || !isWhole(verdict) || !isWhole(than)) return undefined;
+	if (!beside || !than || !hasResult(verdict) || !hasResult(than))
+		return undefined;
 	return besideWordsOf(
 		resultOf(verdict).word,
 		resultOf(than).word,
@@ -132,11 +128,11 @@ export function criterionColumnsOf(
 	const { judges, cases, comparison, a, b } = detail;
 	const questions = questionsOf(detail);
 	const numberOf = numbersOf(detail.experiment.rubric.criteria);
-	/** Nothing of it before all its answers are in: half of them read as a result is worse than none. */
-	const whole =
+	/** Nothing of it before an answer is in. */
+	const withResult =
 		(cell: (verdict: CriterionVerdict) => ReactNode) =>
 		(verdict: CriterionVerdict) =>
-			isWhole(verdict) && cell(verdict);
+			hasResult(verdict) && cell(verdict);
 	const countOf = (way: Way) => (verdict: CriterionVerdict) => (
 		<Count {...{ way, verdict, detail, choice, onShow }} />
 	);
@@ -155,9 +151,8 @@ export function criterionColumnsOf(
 	const scored =
 		(cell: (verdict: CriterionVerdict) => ReactNode) =>
 		(verdict: CriterionVerdict) =>
-			verdict.standing !== "too few cases" && whole(cell)(verdict);
-	const resultCell = whole((verdict) => {
-		// V5-4: too few cases once every answer is in, never while they come
+			verdict.standing !== "too few cases" && withResult(cell)(verdict);
+	const resultCell = withResult((verdict) => {
 		const noResult = noResultCell(verdict);
 		if (noResult) return noResult;
 		const { word, mark, tone } = resultOf(verdict);
@@ -206,9 +201,8 @@ export function criterionColumnsOf(
 			key: "result",
 			head: "Result",
 			room: 116,
-			// SH3-10, V5-4, V6-1: one not judged yet, or on too few cases, in the CLI's words; a result read on half its answers
-			// still waits. Its cell holds room for the widest of them from the first replay on, so that nothing beside it
-			// moves as they change
+			// SH3-10, V5-4, V6-1: one not judged yet, or on too few cases, in the CLI's words. Its cell holds room for the
+			// widest of them from the first replay on, so that nothing beside it moves as they change
 			cell: (verdict) => (
 				<span className="xp-room" data-room={WIDEST_RESULT}>
 					{verdict.standing === "not judged yet"
@@ -277,7 +271,7 @@ export function criterionColumnsOf(
 						least: 100,
 						room: 140,
 					}),
-			cell: whole((verdict) => (
+			cell: withResult((verdict) => (
 				<IntervalGraph
 					verdict={verdict}
 					says={<IntervalTip verdict={verdict} cases={cases} a={a} b={b} />}

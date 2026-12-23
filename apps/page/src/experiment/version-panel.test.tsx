@@ -474,10 +474,17 @@ test("a question read otherwise against the version it was built on has a mark t
 	expect(listOf(experiment)).not.toContain("the version it was built on");
 });
 
-test("half its answers are no result: the numbers count up in grey, its result, score and interval wait", () => {
-	const html = gridOf([{ ...tone, answered: { count: 3, of: 12 } }]);
-	expect(textOf(html)).toEndWith("Confidence interval 1 tone 1 1 0");
-	expect(html.match(/class="xp-count xp-faint"/g)).toHaveLength(2);
+test("a question answered in part reads as its result on what is in; none answered: no result", () => {
+	const deltas = [{ case: "r1", delta: 1 }];
+	const partly = { ...tone, deltas, answered: { count: 3, of: 12 } };
+	expect(textOf(gridOf([partly]))).toBe(textOf(gridOf([tone])));
+	const none: CriterionVerdict = {
+		...partly,
+		deltas: [],
+		answered: { count: 0, of: 12 },
+		standing: "not judged yet",
+	};
+	expect(textOf(gridOf([none]))).toContain("to judge");
 });
 
 test("a criterion is an identifier, never broken, as wide as its one line; its tooltip says what is asked and how it is answered", () => {
@@ -693,16 +700,18 @@ test("the graph larger: a dot a case, the highest pile kept in it, whose each si
 	expect(textOf(many)).toContain("score, their average: +66");
 });
 
-test("V5-4: a question on too few cases reads the CLI's `can't tell · too few cases` once every answer is in, nothing before", () => {
+test("V5-4: a question on too few cases reads the CLI's `can't tell · too few cases` as soon as a case counts", () => {
 	const few: CriterionVerdict = {
 		...tone,
+		deltas: [{ case: "r1", delta: 1 }],
 		standing: "too few cases",
 		withinSpread: undefined,
 		guardrail: undefined,
 	};
-	expect(textOf(gridOf([few]))).toContain("can&#x27;t tell · too few cases");
-	const coming = { ...few, answered: { count: 1, of: 8 } };
-	expect(textOf(gridOf([coming]))).not.toContain("too few cases");
+	for (const answered of [few.answered, { count: 1, of: 8 }])
+		expect(textOf(gridOf([{ ...few, answered }]))).toContain(
+			"can&#x27;t tell · too few cases",
+		);
 });
 
 test("D4-4: a question on too few cases has no score, and its result says why in its tooltip, as the CLI and the list do", () => {

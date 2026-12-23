@@ -37,9 +37,13 @@ export function waitingFiles(
 	);
 }
 
-/** Every file of an experiment that waits for its judge. */
-export const filesToJudge = (records: Records, experiment: number): string[] =>
-	newestOf(records, experiment).flatMap((record) =>
+/** Every file of an experiment that waits for its judge; of the comparisons `of` alone, when said. */
+export const filesToJudge = (
+	records: Records,
+	experiment: number,
+	of?: readonly number[],
+): string[] =>
+	newestOf(records, experiment, of).flatMap((record) =>
 		waitingFiles(records, record).map(({ path }) => path),
 	);
 
@@ -47,9 +51,10 @@ export const filesToJudge = (records: Records, experiment: number): string[] =>
 export function filesToJudgeByVersion(
 	records: Records,
 	experiment: number,
+	of?: readonly number[],
 ): { version: string; files: number }[] {
 	const counted = new Map<string, number>();
-	for (const record of newestOf(records, experiment)) {
+	for (const record of newestOf(records, experiment, of)) {
 		const files = waitingFiles(records, record).length;
 		if (files)
 			counted.set(record.setup.b, (counted.get(record.setup.b) ?? 0) + files);
@@ -60,13 +65,17 @@ export function filesToJudgeByVersion(
 }
 
 /** The newest comparison of each two versions on each set: an older one is never asked again. */
-function newestOf(records: Records, experiment: number): ComparisonRecord[] {
+function newestOf(
+	records: Records,
+	experiment: number,
+	of?: readonly number[],
+): ComparisonRecord[] {
 	const newest = new Map<string, ComparisonRecord>();
 	for (const record of records.comparisons.of(experiment)) {
 		const { a, b, set } = record.setup;
 		newest.set([a, b, set].join("\n"), record);
 	}
-	return [...newest.values()];
+	return [...newest.values()].filter(({ n }) => !of || of.includes(n));
 }
 
 /** The files free to hand out now, marked as handed. */

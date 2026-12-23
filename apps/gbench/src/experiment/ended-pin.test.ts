@@ -1,6 +1,6 @@
 // T141: a pin belongs to its experiment. Once finish ended it, a new start of the same file is measured from the file's
-// `original:`, else HEAD, and the dry run says so; with nothing committed since, SH3-11 holds: the dry run says start refuses.
-import { expect, setDefaultTimeout, spyOn, test } from "bun:test";
+// `original:`, else HEAD, and the dry run says so; with nothing committed since, the experiment goes on.
+import { expect, setDefaultTimeout, test } from "bun:test";
 import { git } from "../lib/git-fixture";
 import { Overview } from "./overview";
 import { shopWith } from "./shop.fixture";
@@ -38,22 +38,12 @@ test("start, finish for free, a commit: the dry run names HEAD, not the ended pi
 	);
 });
 
-test("finish ended it and nothing committed since: the dry run says start refuses, in start's words", async () => {
+test("finish ended it and nothing committed since: the same experiment goes on", async () => {
 	const shop = shopWith({ conversations: 24 });
 	await shop.judged(shop.start());
 	await shop.finish();
 	const checked = await shop.start({ "dry-run": true });
-	expect(checked.text).toContain(
-		"started now it is refused: exp:1 ended: finished; its file starts it no more",
-	);
-	expect(checked.next[0]).toBe("gbench show");
-	// the one ended experiment read, never the page's whole overview
-	const wholeOverview = spyOn(Overview, "of");
-	const again = await shop.start();
-	expect(wholeOverview).not.toHaveBeenCalled();
-	wholeOverview.mockRestore();
-	expect(again.exit).toBe(2);
-	expect(again.text).toStartWith(
-		"exp:1 ended: finished; its file starts it no more",
-	);
+	expect(checked.text).not.toContain("refused");
+	expect((await shop.start()).text).toStartWith("exp:1 goes on");
+	expect(shop.records.experiments.running()?.n).toBe(1);
 });

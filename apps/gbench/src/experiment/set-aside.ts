@@ -1,6 +1,6 @@
 // `gbench set-aside <version>… [--undo]`: versions that led nowhere set aside, and brought back. One set aside keeps its
 // replays and its last results, and is read as before; it is never judged again when the questions, a reader or a check
-// change, never the best, never confirmed. A version built on it keeps its comparison with it, and its replays.
+// change, never the best; `try` of it brings it back. A version built on it keeps its comparison with it, and its replays.
 import {
 	EXIT,
 	type VerbAnswer,
@@ -11,9 +11,7 @@ import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, Records } from "../records";
 import { originalIn } from "./experiment-state";
-import { Overview } from "./overview";
 import { rubricsOf } from "./rubric-history";
-import { Stopped } from "./stopped";
 
 /** The versions an experiment set aside. */
 export const setAsideIn = ({ setup }: Pick<ExperimentRecord, "setup">) =>
@@ -31,18 +29,6 @@ export function judgedOnOf(
 		.findLast(
 			({ setup }) => setup.a === original && setup.b === version && !setup.set,
 		)?.setup.rubric;
-}
-
-/** `try` or `finish` of a version set aside: refused, with the line that brings it back. */
-export function refuseSetAside(
-	experiment: Pick<ExperimentRecord, "setup">,
-	version: string,
-): void {
-	if (setAsideIn(experiment).has(version))
-		throw new Stopped(
-			`${version} is set aside: it is neither judged again nor confirmed while it is`,
-			[gbenchLine("set-aside", version, "--undo")],
-		);
 }
 
 /** `set aside: v3, v4`, or nothing. */
@@ -84,14 +70,6 @@ export async function setAsideVerb(
 			context,
 			"set-aside",
 			`the original is not set aside: every version is measured against it`,
-			["gbench show"],
-		);
-	const underWay = isUndo ? [] : underWayOf(records, experiment, names);
-	if (underWay.length)
-		return refused(
-			context,
-			"set-aside",
-			`${underWay.join(", ")} ${underWay.length > 1 ? "are" : "is"} being replayed or judged now: set aside once that line has ended`,
 			["gbench show"],
 		);
 	const now = new Set(before);
@@ -137,17 +115,5 @@ export async function setAsideVerb(
 		[behind.length ? line : gbenchLine("show", names[0] as string)],
 		EXIT.done,
 		{ setAside: left, judgedAgain: behind },
-	);
-}
-
-/** Those of the versions a line is replaying or judging now. */
-function underWayOf(
-	records: Records,
-	{ n }: ExperimentRecord,
-	names: readonly string[],
-): string[] {
-	const shown = Overview.of(records).experiments.find((each) => each.n === n);
-	return names.filter((name) =>
-		shown?.versions.some((each) => each.name === name && each.progress),
 	);
 }

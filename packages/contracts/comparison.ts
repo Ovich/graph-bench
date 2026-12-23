@@ -231,6 +231,15 @@ export function spreadResultWordsOf(
 	return `${spreadWordsOf(verdict)}${figure}`;
 }
 
+/** A case of it counts, or every answer is in: before that it has no result, no score and no interval; then, what is in's. */
+export const hasResult = ({
+	answered,
+	deltas,
+	standing,
+}: Pick<CriterionVerdict, "answered" | "deltas" | "standing">): boolean =>
+	standing !== "not judged yet" &&
+	(deltas.length > 0 || answered.count >= answered.of);
+
 /** V6-1: a question no judgment has reached yet, as show, the experiment's version line and the page say it: no verdict word. */
 export const TO_JUDGE = "to judge";
 

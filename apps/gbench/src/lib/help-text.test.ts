@@ -115,7 +115,7 @@ test("CLI decision 1: record's first word that is not its own starts the app's c
 test("finish's help says that ending with no version is free (T16)", () => {
 	const parsed = parseCommand(["finish", "--help"]);
 	expect("entry" in parsed && verbHelpText(parsed.entry)).toContain(
-		"With none it ends the experiment for free",
+		"With no version the experiment ends for free",
 	);
 });
 

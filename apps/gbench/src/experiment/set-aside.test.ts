@@ -39,7 +39,7 @@ async function threeVersions() {
 	return { shop, setAside, show, head };
 }
 
-test("set aside: out of show's list, read as before, judged no more at a change of questions, never the best, neither tried nor finished", async () => {
+test("set aside: out of show's list, read as before, judged no more at a change of questions, never the best; tried again, it is back", async () => {
 	const { shop, setAside, show, head } = await threeVersions();
 	const aside = await setAside(["v2"]);
 	expect(aside.exit).toBe(0);
@@ -70,14 +70,9 @@ test("set aside: out of show's list, read as before, judged no more at a change 
 	expect(shown?.find(({ name }) => name === "v2")?.setAside).toEqual({
 		rubric: 1,
 	});
-	for (const line of [shop.tryIt("v2"), shop.finish("v2")]) {
-		const refused = await line;
-		expect(refused.exit).toBe(2);
-		expect(refused.text).toBe(
-			"v2 is set aside: it is neither judged again nor confirmed while it is",
-		);
-		expect(refused.next).toEqual(["gbench set-aside v2 --undo"]);
-	}
+	expect((await shop.judged(shop.tryIt("v2"))).exit).toBe(0);
+	expect(show().text).not.toContain("set aside: v2");
+	expect(head(show("v2"))).not.toContain("questions 1");
 });
 
 test("brought back: what is judged again, from the replays kept, by the line given; back in the list", async () => {
@@ -150,18 +145,13 @@ test("a parent set aside: the version built on it keeps its comparison with it, 
 	expect(verdict.data).toMatchObject({ verdict: { parent: "v1" } });
 });
 
-test("one being replayed or judged now is set aside once its line has ended; another goes at once", async () => {
+test("one being judged now is set aside at once, its line going on", async () => {
 	const { shop, setAside } = await threeVersions();
 	shop.ways.wait = { pollMs: 5, takenMs: 4_000, answerMs: 4_000 };
 	const line = shop.tryIt("v2", { replays: "4" });
 	await Bun.sleep(300);
-	const refused = await setAside(["v2"]);
-	expect(refused.exit).toBe(2);
-	expect(refused.text).toBe(
-		"v2 is being replayed or judged now: set aside once that line has ended",
-	);
-	expect((await setAside(["v1"])).exit).toBe(0);
+	expect((await setAside(["v2"])).text).toStartWith("set aside now: v2.");
 	await shop.judging();
-	await line;
-	expect((await setAside(["v2"])).text).toStartWith("set aside now: v1, v2.");
+	expect((await line).exit).toBe(0);
+	expect(shop.records.experiments.get(1)?.setup.setAside).toEqual(["v2"]);
 });

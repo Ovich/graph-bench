@@ -38,8 +38,9 @@ export interface VerbContext<R> {
 		/** The checkout a server is attached from. */
 		ownerOf(url: string): string | undefined;
 	};
-	/** The instance stays up until this work ends, its verb answered or not; absent outside an instance. */
-	holdFor?: (work: Promise<unknown>) => void;
+	/** The instance stays up until this work ends, its verb answered or not; absent outside an instance. `isSending`: a
+	 * stop asked meanwhile waits for it, unless false. */
+	holdFor?: (work: Promise<unknown>, isSending?: boolean) => void;
 }
 
 export type VerbHandler<R> = (
