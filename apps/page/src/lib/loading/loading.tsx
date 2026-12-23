@@ -16,17 +16,42 @@ export function loadingAtAfter(elapsedMs: number): LoadingStage {
 	return elapsedMs < LONG_MS ? "shown" : "long";
 }
 
+/** The clock a read's stages are counted by: the page's own, or a test's. */
+interface LoadingClock {
+	now: () => number;
+	/** Calls `fire` after `ms`; what it returns cancels it. */
+	after: (ms: number, fire: () => void) => () => void;
+}
+
+const pageClock: LoadingClock = {
+	now: () => Date.now(),
+	after: (ms, fire) => {
+		const timer = setTimeout(fire, ms);
+		return () => clearTimeout(timer);
+	},
+};
+
+/**
+ * Tells each stage a read reaches, counted from now, as `loadingAtAfter` times it: checked at the moments it can change.
+ * What it returns stops it.
+ */
+export function followLoadingStages(
+	onStage: (stage: LoadingStage) => void,
+	clock: LoadingClock = pageClock,
+): () => void {
+	const startedAt = clock.now();
+	const cancels = [SHOWN_MS, LONG_MS].map((ms) =>
+		clock.after(ms, () => onStage(loadingAtAfter(clock.now() - startedAt))),
+	);
+	return () => {
+		for (const cancel of cancels) cancel();
+	};
+}
+
 /** The stage, counted from the read's start: the loader's mount. */
 function useLoadingStage(): LoadingStage {
 	const [stage, setStage] = useState<LoadingStage>("wait");
-	useEffect(() => {
-		const shown = setTimeout(() => setStage("shown"), SHOWN_MS);
-		const long = setTimeout(() => setStage("long"), LONG_MS);
-		return () => {
-			clearTimeout(shown);
-			clearTimeout(long);
-		};
-	}, []);
+	useEffect(() => followLoadingStages(setStage), []);
 	return stage;
 }
 
