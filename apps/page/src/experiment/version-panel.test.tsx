@@ -28,7 +28,7 @@ import {
 	tone,
 	versionNamed,
 } from "./experiment.fixture";
-import { IntervalTip, readingOf } from "./interval-graph";
+import { readingOf } from "./interval-graph";
 import { groupsOf } from "./questions";
 import {
 	figureOf,
@@ -75,7 +75,9 @@ const listOf = (held: OverviewExperiment, shown?: string) =>
 test("the versions newest first, a mark a question against the original, what became of each, how many comparisons it is in", () => {
 	const html = listOf(experiment, "v2");
 	const [head, v3, v2, original] = rowsOf(html);
-	expect(textOf(head ?? "")).toBe("Version What changed tone length");
+	expect(textOf(head ?? "")).toBe(
+		"Version What changed Confidence interval tone length",
+	);
 	expect(textOf(v3 ?? "")).toBe(
 		"v3 warmer, and shorter ▲ 5 of 6 cases better on tone, sure · must not get worse: 1 got worse confirmed ▲ ▼",
 	);
@@ -415,7 +417,7 @@ const gridOf = (verdicts: CriterionVerdict[], filter?: CaseFilter) =>
 test("the results: one word a question in colour once settled, its score, its interval; what must not get worse apart", () => {
 	const html = gridOf([tone, length]);
 	expect(textOf(html)).toBe(
-		"Criterion Result Worse Same Better Score Confidence interval To improve 1 tone ▲ better 1 1 0 +66 Must not get worse 2 length ▼ worse −50",
+		"Criterion Result Worse Same Better Score Confidence interval To improve 1 tone ▲ better 1 1 0 +66 +8 to +100 Must not get worse 2 length ▼ worse −50 −78 to −22",
 	);
 	expect(
 		(
@@ -670,30 +672,6 @@ test("the interval is read as the record says, never from the bar alone", () => 
 	expect(toldOf(tone)).toBe(
 		"tone: better. Score +66, confidence interval +8 to +100.",
 	);
-});
-
-test("the graph larger: a dot a case, the highest pile kept in it, whose each side is, what the score averages", () => {
-	const tipOf = (held: readonly CaseSummary[]) =>
-		renderToStaticMarkup(
-			<IntervalTip verdict={tone} cases={held} a="original" b="v3" />,
-		);
-	const html = tipOf(cases);
-	expect(html.match(/<u style="/g)).toHaveLength(3);
-	expect(textOf(html)).toContain(
-		"original better no difference v3 better a case score, the average of their 2 conversations: +66 confidence interval: +8 to +100",
-	);
-	const many = tipOf(
-		Array.from({ length: 40 }, (_, at) => ({
-			...(cases[0] as CaseSummary),
-			case: `c${at}`,
-			conversation: `t${at}`,
-		})),
-	);
-	const highest = Math.max(
-		...[...many.matchAll(/bottom:([\d.]+)px/g)].map(([, at]) => Number(at)),
-	);
-	expect(highest).toBeLessThan(96);
-	expect(textOf(many)).toContain("score, their average: +66");
 });
 
 test("V5-4: a question on too few cases reads the CLI's `can't tell · too few cases` once every answer is in, nothing before", () => {

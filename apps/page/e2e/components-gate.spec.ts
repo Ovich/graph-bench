@@ -113,7 +113,7 @@ const PLACES = {
 		"ComparisonsRun",
 		"CodeDiff",
 		"CriterionGrid",
-		"IntervalTip",
+		"NoiseBand",
 		"NodeCases",
 		"CaseOrder",
 		"CaseFilters",
@@ -483,8 +483,9 @@ test("the shell and the tools carry every named component", async ({
 		"title",
 		/^all · /,
 	);
-	await page.locator(".interval-graph").first().hover();
-	await expect(page.locator('[data-component="IntervalTip"]')).toBeVisible();
+	// SQ10: the Confidence interval explains itself in its NoiseTip, its noise band filled while the tip shows
+	await page.locator(".interval-mark").first().hover();
+	await expect(page.locator('[data-component="NoiseTip"]')).toBeVisible();
 	await seen(page, "experiments");
 	await goTo(page, "exp:1/compare:1/p1");
 	await expect(page.getByTestId("panel-case")).toContainText("p1");

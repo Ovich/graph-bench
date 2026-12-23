@@ -41,8 +41,12 @@
 .pl-none {
 	color: var(--faint);
 }
-.pl-result + .pl-result {
+.pl-result + .pl-result,
+.pl-confirmations {
 	margin-left: 12px;
+}
+.pl-confirmations {
+	color: var(--mute);
 }
 .pl-result .better {
 	color: var(--ok);
@@ -86,6 +90,7 @@
 		grid-template-areas:
 			"question question at"
 			"question question ended"
+			"chart chart chart"
 			"best results results";
 		row-gap: 2px;
 		padding-block: 6px;
@@ -96,7 +101,11 @@
 	[data-component="ProjectList"] .dg-row > :nth-child(2) {
 		grid-area: best;
 	}
+	/* the main question's chart on a line of its own, the card's whole width (D1-10) */
 	[data-component="ProjectList"] .dg-row > :nth-child(3) {
+		grid-area: chart;
+	}
+	[data-component="ProjectList"] .dg-row > :nth-child(4) {
 		grid-area: results;
 		display: flex;
 		flex-wrap: wrap;
@@ -118,11 +127,11 @@
 		white-space: normal;
 		overflow-wrap: anywhere;
 	}
-	[data-component="ProjectList"] .dg-row > :nth-child(4) {
+	[data-component="ProjectList"] .dg-row > :nth-child(5) {
 		grid-area: at;
 		align-self: start;
 	}
-	[data-component="ProjectList"] .dg-row > :nth-child(5) {
+	[data-component="ProjectList"] .dg-row > :nth-child(6) {
 		grid-area: ended;
 		align-self: start;
 		text-align: right;
