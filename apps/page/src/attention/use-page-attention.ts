@@ -36,8 +36,8 @@ async function activityPageAfter(since: number): Promise<ActivityRow[]> {
  */
 export function usePageAttention(
 	liveSeq: number,
-	/** Where a page with nothing newer to show opens; absent while that is not known. */
-	landing?: PageAddress,
+	/** Where a page with no place opens, from the rows read (the newest place, G-1); undefined while not known. */
+	landingOf: (rows: ActivityRow[]) => PageAddress | undefined,
 	addressAtLoad?: PageAddress,
 ): PageAttention {
 	const [page, setPage] = useState<PageState>(() => {
@@ -51,13 +51,18 @@ export function usePageAttention(
 	});
 	const [rows, setRows] = useState<ActivityRow[]>([]);
 	const feed = useRef<ReturnType<typeof ActivityFeed.open> | null>(null);
-	// that is where the page lands only once Activity, read first, names no newer place
+	// the page lands only once Activity is read: its acts weigh in the newest place
 	const [caughtUp, setCaughtUp] = useState(false);
 
+	const landing =
+		caughtUp && page.shown === undefined ? landingOf(rows) : undefined;
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the landing's words, not its object, say when it changed.
 	useEffect(() => {
-		if (caughtUp && page.shown === undefined && landing)
-			setPage((current) => Attention.show(current, landing));
-	}, [caughtUp, landing, page.shown]);
+		if (landing)
+			setPage((current) =>
+				current.shown ? current : Attention.show(current, landing),
+			);
+	}, [JSON.stringify(landing)]);
 
 	useEffect(() => {
 		const opened = ActivityFeed.open({

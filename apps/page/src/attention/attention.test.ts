@@ -85,14 +85,11 @@ test("no act moves the page, whatever it shows and whatever the act names", () =
 	}
 });
 
-test("a page opened with no place lands once, on the newest act", () => {
+test("G-1: the rows from before the page opened mark it and land it nowhere: where it lands is the shell's newest place", () => {
 	const [run, lab, made] = acts(1);
-	const landed = Attention.catchUp(empty, [run, lab, made] as ActivityRow[]);
-	expect(landed.shown).toEqual({ lab: "judge-1" });
-	expect(acts(10).reduce(Attention.read, landed).shown).toBe(landed.shown);
-	expect(Attention.catchUp(empty, [run, lab] as ActivityRow[]).shown).toEqual({
-		lab: "probe",
-	});
+	const caught = Attention.catchUp(empty, [run, lab, made] as ActivityRow[]);
+	expect(caught.shown).toBeUndefined();
+	expect(caught.lastSeq).toBe(made?.seq);
 });
 
 test("a page still empty lands on the first act, then stays", () => {
