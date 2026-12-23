@@ -1,7 +1,9 @@
 import type { NestedIn, RunSummary } from "@graph-bench/contracts";
 
 /** Who started a run, in the words the summary strip and the picker both say: `app`, `seeded`, `graph-bench` (T83). */
-const startedWordOf = (run: Pick<RunSummary, "byBench" | "startedBy">) =>
+export const startedWordOf = (
+	run: Pick<RunSummary, "byBench" | "startedBy">,
+) =>
 	run.byBench && run.startedBy !== "seeded" ? "graph-bench" : run.startedBy;
 
 /** A nested run says its outermost run's origin and the run it is nested in, as the CLI's show does (T16, T127). */

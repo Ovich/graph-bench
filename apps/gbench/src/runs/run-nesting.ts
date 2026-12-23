@@ -1,10 +1,15 @@
 // T127 (V2-6): a served graph's run nested in another's node, read as the CLI's show reads it (run-show's startedLine,
 // T16): the run it is nested in, and the outermost run's origin, which it takes. The page says one origin from it.
-import type { NestedIn } from "@graph-bench/contracts";
+// L-6, L-13: the two lead to each other: the parent's call made in the nested run, and each nested run's parent.
+import type { NestedIn, RunParent } from "@graph-bench/contracts";
+import { Calls } from "../calls";
 import type { Records, RunFacts } from "../records";
 
 /** The run whose node invoked this one; undefined for a run nested in none. P-2: read per listed run, ids and facts only. */
-const outerRunOf = (records: Records, runId: string): RunFacts | undefined => {
+export const outerRunOf = (
+	records: Records,
+	runId: string,
+): RunFacts | undefined => {
 	const outer = records.entries.outerRunIdOf(runId);
 	return outer === undefined ? undefined : records.runs.factsOfRunId(outer);
 };
@@ -32,4 +37,36 @@ export function nestedInOf(
 		startedBy: root.startedBy,
 		byBench: root.byBench,
 	};
+}
+
+/** L-13: the run a nested run sits in, as a list's row names it; undefined for a run nested in none. */
+export function runParentOf(
+	records: Records,
+	runId: string,
+): RunParent | undefined {
+	const outer = outerRunOf(records, runId);
+	return outer && { graph: outer.graphId, run: outer.name };
+}
+
+/**
+ * L-6: the outer run's first call made in this run or in a run nested in it, `<graph>/<run>/<0001>`, read from the outer
+ * run's calls as its Calls list numbers them; undefined for a run nested in none or with no call there.
+ */
+export function parentCallOf(
+	records: Records,
+	runId: string,
+): string | undefined {
+	const outer = outerRunOf(records, runId);
+	const entry = records.entries.ofRun(runId);
+	if (!outer || !entry) return undefined;
+	const inside = new Set(
+		records.entries.treeOf(entry).flatMap((each) => {
+			const runId = records.entries.get(each)?.runId;
+			const run = runId ? records.runs.ofRunId(runId) : undefined;
+			return run ? [`${run.graphId}/${run.name}`] : [];
+		}),
+	);
+	return Calls.rows({ records }, outer).find(
+		(row) => row.nestedRun && inside.has(row.nestedRun),
+	)?.address;
 }

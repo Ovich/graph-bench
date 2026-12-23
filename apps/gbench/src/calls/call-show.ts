@@ -112,6 +112,7 @@ function rowLine(row: CallRow): string {
 				`in ${tokensOf(row.inputTokens)} / out ${tokensOf(row.outputTokens)}`,
 				...row.tags,
 				...(row.capture ? [`capture ${row.capture}`] : []),
+				...(row.nestedRun ? [`in ${row.nestedRun}`] : []),
 				row.stopAbnormal
 					? stopWordOf(row.stopReason)
 					: `stop ${row.stopReason ?? "—"}`,

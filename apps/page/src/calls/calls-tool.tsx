@@ -33,12 +33,11 @@ import {
 	ToolRow,
 	useToolList,
 } from "../lib/tool-page";
-import { CallView } from "./call-view";
 import { captureOffWordsOf } from "./capture-off-words";
+import { NestedRunLink, OpenedCallView, type OpenRun } from "./opened-call";
 import { stopCellWordsOf } from "./stop-words";
 import type { OpenedCall } from "./use-run-calls";
 import "./calls-tool.css";
-import { Loading } from "../lib/loading";
 import { Live } from "../lib/pulse";
 
 const pathOf = (row: CallRow) => row.path.join(" › ") || row.node;
@@ -109,6 +108,8 @@ export function CallsTool(props: {
 	onOpenLab?: (name: string) => void;
 	/** Opens the Client tool, where the run's custom events are. */
 	onOpenClient?: () => void;
+	/** L-6: opens another run, a nested run a call was made in. */
+	onOpenRun?: OpenRun;
 }) {
 	const [kinds, setKinds] = useState<ReadonlySet<string>>(new Set());
 	const [node, setNode] = useState<string>();
@@ -185,8 +186,16 @@ export function CallsTool(props: {
 			pane={{
 				label: "the call opened",
 				title: ({ row }) => <CallTitle row={row} />,
-				body: () => (
-					<OpenedCallView opened={props.opened} onOpenLab={props.onOpenLab} />
+				body: ({ row }) => (
+					<>
+						{row.nestedRun && props.onOpenRun && (
+							<NestedRunLink
+								nestedRun={row.nestedRun}
+								onOpenRun={props.onOpenRun}
+							/>
+						)}
+						<OpenedCallView opened={props.opened} onOpenLab={props.onOpenLab} />
+					</>
 				),
 			}}
 		>
@@ -563,6 +572,7 @@ function remarksOf(row: CallRow): Remark[] {
 		...(row.stopAbnormal
 			? [{ words: stopCellWordsOf(row), tone: "warn" as const }]
 			: []),
+		...(row.nestedRun ? [{ words: `in ${row.nestedRun}` }] : []),
 		...(row.streamed === false ? [{ words: "not streamed" }] : []),
 		...(asked.length
 			? [
@@ -701,36 +711,4 @@ function CallsRow(props: {
 			</span>
 		</ToolRow>
 	);
-}
-
-/** The call asked for, or the state of its reading: never another call's content, never a wait without an end (V4-2). */
-export function OpenedCallView(props: {
-	opened?: OpenedCall;
-	/** The page already says what the cache gave this call (Cache). */
-	withoutCache?: boolean;
-	onOpenLab?: (name: string) => void;
-}) {
-	const opened = props.opened ?? { reading: "pending" };
-	switch (opened.reading) {
-		case "done":
-			return (
-				<CallView
-					call={opened.detail}
-					onOpenLab={props.onOpenLab}
-					withoutCache={props.withoutCache}
-				/>
-			);
-		case "pending":
-			return <Loading testId="call-reading" what="reading the call…" />;
-		case "failed":
-			return (
-				<div className="f call-reading" data-testid="call-read-failed">
-					the call could not be read ({opened.problem}); trying again
-				</div>
-			);
-		default: {
-			const unknownReading: never = opened;
-			throw new Error(`an unknown reading: ${String(unknownReading)}`);
-		}
-	}
 }

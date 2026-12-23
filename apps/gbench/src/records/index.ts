@@ -224,6 +224,17 @@ interface RunRef {
 /** `RunRow.startedBy` of a run built from an app project's captured calls (app-project#1261). */
 export const APP_STARTED_BY = "app";
 
+/** A graph's recorded runs, counted: all of them, those the app's invocations made (L-7), those nested in another graph's
+ * run by that graph, and when the newest began. */
+export interface RunCountOfGraph {
+	graphId: string;
+	count: number;
+	fromApp: number;
+	/** By the graph whose run each is nested in: `{ application: 12 }`. */
+	nestedIn: Record<string, number>;
+	lastRunAt: string;
+}
+
 /** `RunRow.startedBy` of a `run --seed` run and the graphs nested in it, made from the bench server's hook lines (T83). */
 export const SEEDED_STARTED_BY = "seeded";
 
@@ -873,13 +884,33 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 						"SELECT COUNT(*) AS count FROM runs WHERE graph_id = ?",
 					)
 					.get(graphId)?.count ?? 0,
-			/** The graphs that have runs, by name, and how many. */
-			countsByGraph: (): { graphId: string; count: number }[] =>
-				database
-					.query<{ graphId: string; count: number }, []>(
-						"SELECT graph_id AS graphId, COUNT(*) AS count FROM runs GROUP BY graph_id ORDER BY graph_id",
+			/** The graphs that have runs, by name, how many, and how many of them the app's invocations made (L-7). */
+			countsByGraph: (): RunCountOfGraph[] => {
+				const nested = Map.groupBy(
+					database
+						.query<{ graphId: string; inGraph: string; count: number }, []>(
+							`SELECT r.graph_id AS graphId, p.graph_id AS inGraph, COUNT(*) AS count FROM runs r
+							JOIN entries e ON e.entry = r.run_id JOIN entries p ON p.entry = e.parent_entry GROUP BY r.graph_id, p.graph_id`,
+						)
+						.all(),
+					(row) => row.graphId,
+				);
+				return database
+					.query<Omit<RunCountOfGraph, "nestedIn">, []>(
+						`SELECT graph_id AS graphId, COUNT(*) AS count, SUM(started_by = '${APP_STARTED_BY}') AS fromApp,
+						MAX(started_at) AS lastRunAt FROM runs GROUP BY graph_id ORDER BY graph_id`,
 					)
-					.all(),
+					.all()
+					.map((counted) => ({
+						...counted,
+						nestedIn: Object.fromEntries(
+							(nested.get(counted.graphId) ?? []).map((row) => [
+								row.inGraph,
+								row.count,
+							]),
+						),
+					}));
+			},
 			/** Newest first; one graph's, one recording's, one checkout's, when given. */
 			list: (options: {
 				graphId?: string;

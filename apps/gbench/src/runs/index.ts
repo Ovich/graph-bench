@@ -8,6 +8,7 @@ import { addressedRunsOf } from "./addressed-runs";
 import { keepAppRun, keepEntry, keepEntryOutput } from "./app-runs";
 import { folderRunsOf } from "./folder-runs";
 import { BLANK_THREAD_WHY, isBlankThread } from "./run-names";
+import { parentCallOf } from "./run-nesting";
 import { runStoreOf } from "./run-store";
 
 export { findVerb } from "./find-verb";
@@ -26,6 +27,8 @@ function rejoinRunning(context: InstanceContext): void {
 }
 
 export const Runs = {
+	/** L-6: the outer run's first call made in a nested run, its address; none for a run nested in none. */
+	parentCallOf,
 	/** A run's store as the hook kept it: its entry and StoreView; none recorded without the hook. */
 	storeOf: runStoreOf,
 	/** A recording's stop (recording#D4): its runs still running cut; how many. */

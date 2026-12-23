@@ -133,3 +133,15 @@
 	color: var(--acc);
 	font: 500 11px var(--sans);
 }
+/* L-6: a nested run's origin leads to the run it is nested in */
+.sumstrip .nested-in-link {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--acc);
+	font: inherit;
+	cursor: pointer;
+}
+.sumstrip .nested-in-link:hover {
+	text-decoration: underline;
+}
