@@ -118,15 +118,10 @@ function stageWordsOf(
 	return `${words}${doing === "waiting on the rate limit" ? " · waiting on the rate limit" : ""}${isUnderway ? "" : ", stopped"}`;
 }
 
-/** When each count under way last moved, by records, experiment, version and stage: the page says a line that stalls. */
-const moves = new Map<string, { done: number; at: string }>();
-
-function sinceOf(key: string, done: number): string {
-	const last = moves.get(key);
-	if (last?.done === done) return last.at;
-	const at = new Date().toISOString();
-	moves.set(key, { done, at });
-	return at;
+/** When the count under way last moved, from its records alone: its newest item in, else when the stage started. */
+function lastMoveOf({ timed }: Standing): string | undefined {
+	const at = timed.doneAt.at(-1) ?? timed.startedAt;
+	return at === undefined ? undefined : new Date(at).toISOString();
 }
 
 /**
@@ -136,7 +131,6 @@ function sinceOf(key: string, done: number): string {
  */
 function paceWordsOf(
 	records: Records,
-	key: string,
 	standing: Standing,
 	version: string,
 	{
@@ -146,7 +140,7 @@ function paceWordsOf(
 ): string {
 	if (standing.at === 3)
 		return (
-			judgingStalledWords(sinceOf(key, standing.done), Date.now(), perMinute) ||
+			judgingStalledWords(lastMoveOf(standing), Date.now(), perMinute) ||
 			leftWords
 		);
 	const inFlight = Work.inFlight(records);
@@ -158,14 +152,13 @@ function paceWordsOf(
 
 function stageOf(
 	records: Records,
-	n: number,
 	standing: Standing,
 	version: string,
 	isUnderway: boolean,
 	originalReplays?: Standing,
 ): ExperimentStage {
 	const nextTry = Work.nextTry(records);
-	const key = `${records.project.recordsFolder}/${n}/${version}/${standing.at}`;
+	const since = isUnderway ? lastMoveOf(standing) : undefined;
 	// T149: each stage of the track begun so far, timed by its records; T150: the one under way its time left
 	const timed = [
 		...(originalReplays && standing.at !== 1 ? [originalReplays] : []),
@@ -190,14 +183,13 @@ function stageOf(
 			isUnderway
 				? paceWordsOf(
 						records,
-						key,
 						standing,
 						version,
 						timed.at(-1) ?? { paceWords: "" },
 					)
 				: undefined,
 		),
-		...(isUnderway ? { since: sinceOf(key, standing.done) } : {}),
+		...(since ? { since } : {}),
 		...(times.some((each) => each.startedAt) ? { times } : {}),
 		...(isUnderway && nextTry && standing.doing === "waiting on the rate limit"
 			? { nextTry: new Date(nextTry).toISOString() }
@@ -343,7 +335,6 @@ function endedStage(
  */
 function lineJudgingStage(
 	records: Records,
-	n: number,
 	drawn: readonly ComparisonRecord[],
 	selfChecks: readonly ComparisonRecord[],
 	judged: readonly OverviewVersion[],
@@ -358,7 +349,7 @@ function lineJudgingStage(
 		Work.before(records),
 	);
 	return isLeft(judging)
-		? stageOf(records, n, judging, names.join(", "), true)
+		? stageOf(records, judging, names.join(", "), true)
 		: undefined;
 }
 
@@ -450,7 +441,6 @@ function experimentShown(
 				!setAside
 					? stageOf(
 							records,
-							state.n,
 							standing,
 							name,
 							isWorkedOn,
@@ -475,7 +465,7 @@ function experimentShown(
 	);
 	const atWork = shown.findLast((each) => each.progress);
 	const judgingNow = isUnderway
-		? lineJudgingStage(records, state.n, drawn, selfChecks, shown)
+		? lineJudgingStage(records, drawn, selfChecks, shown)
 		: undefined;
 	const versions = shown.map((each) =>
 		halt && each.name === haltedName && each.stage
@@ -566,6 +556,15 @@ export const Overview = {
 	/** Where an experiment stands, in the words the page shows: its stage under way, what stopped it, or how it ended. */
 	stageIn: (records: Records, experiment: ExperimentRecord): ExperimentStage =>
 		experimentShown(records, experiment).stage as ExperimentStage,
+	/** How `finish` ended it, in its stage's words (`finished · v2 confirmed`); none while it runs or once another start stopped it. */
+	finishedWordsOf: (
+		records: Records,
+		experiment: ExperimentRecord,
+	): string | undefined => {
+		const state = stateOf(records, experiment);
+		const ended = endedAs(records, state);
+		return ended === "finished" ? endedStage(state, ended)?.words : undefined;
+	},
 	/** Where the running experiment stands, in the words the page shows; none when none runs. */
 	stageNow: (records: Records): ExperimentStage | undefined => {
 		const running = records.experiments

@@ -196,8 +196,10 @@ test("W-3: judging with no judgment in for minutes says stalled, waiting on the 
 		const running = shop.records.experiments.running();
 		if (running && Compare.filesToJudge(shop.records, running.n).length) break;
 	}
-	// the count first seen now: stalled is as of its last move
-	const t0 = Date.now();
+	// stalled is as of the count's last move in the records: here its judge files drawn, on the fixture's clock
+	const t0 = Date.parse(
+		Overview.stageNow(shop.records)?.times?.at(-1)?.startedAt as string,
+	);
 	setSystemTime(new Date(t0));
 	try {
 		expect(stageWordsBoth(shop)).toMatch(
