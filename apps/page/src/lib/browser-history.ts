@@ -17,23 +17,28 @@ export function keyInAddress(): string | undefined {
 	}
 }
 
-/** Whether the person has pressed or typed anything on the page since it loaded: before, the page moves on its own. */
-let isAsked = false;
+/** The key as the URL's hash carries it, readable: `/`, `?`, `=` and `:` stay as typed (L-5); `keyInAddress` reads it back. */
+export const hashOfKey = (key: string): string =>
+	encodeURI(key).replaceAll("#", "%23");
+
+/** Whether the person has pressed or typed anything on the page since the last entry was written: before, the page moves on its own. */
+let isAskedSinceWritten = false;
 if (typeof window !== "undefined")
 	for (const kind of ["pointerdown", "keydown"])
 		window.addEventListener(
 			kind,
 			() => {
-				isAsked = true;
+				isAskedSinceWritten = true;
 			},
-			{ capture: true, once: true },
+			{ capture: true },
 		);
 
 /**
- * `place` is written to the URL's hash whenever its key changes: pushed once the person has moved the page, so Back
- * returns; where the page moves on its own before (its landing), the entry is replaced, so Back leaves it (V2-16). Changes made in
- * one tick are one entry. The URL keeps its path and query. A hash that changes by itself (Back, Forward, an address
- * typed over another) is read by `placeOfKey` and given to `onRestore`; one it cannot read is left as it is. Where
+ * `place` is written to the URL's hash whenever its key changes: pushed when the person has pressed or typed since the
+ * last entry, so Back returns; where the page moves on its own (its landing, a run or a tool it settles on after the
+ * person's move, L-5), the entry is replaced, so Back leaves it (V2-16). Changes made in one tick are one entry. The URL
+ * keeps its path and query. A hash that changes by itself (Back, Forward, an address typed over another) is read by
+ * `placeOfKey` and given to `onRestore`; one it cannot read is left as it is.
  */
 export function useBrowserHistory<Place>(
 	place: Place,
@@ -64,16 +69,19 @@ export function useBrowserHistory<Place>(
 			const now = latest.current;
 			const nowKey = now.keyOf(now.place);
 			if (nowKey === written.current) return;
-			const url = `${location.pathname}${location.search}#${encodeURIComponent(nowKey)}`;
-			if (written.current === null || !isAsked)
+			const url = `${location.pathname}${location.search}#${hashOfKey(nowKey)}`;
+			if (written.current === null || !isAskedSinceWritten)
 				history.replaceState(null, "", url);
 			else history.pushState(null, "", url);
+			isAskedSinceWritten = false;
 			written.current = nowKey;
 		}, 0);
 	}, [key]);
 
 	useEffect(() => {
 		const onPop = () => {
+			// what the page settles on after Back or Forward replaces the entry it came to
+			isAskedSinceWritten = false;
 			const now = latest.current;
 			const read = keyInAddress();
 			const back = read === undefined ? undefined : now.placeOfKey(read);

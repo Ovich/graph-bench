@@ -341,7 +341,10 @@ test("reads that fail keep the run on screen", async ({ page }) => {
 });
 
 // A reload lands where the hash says, its tool too, held as it was; never on the newest act (experience-fixes#D16, v2-F14).
-test("a reload keeps the place and tool the hash names", async ({ page }) => {
+// L-5: the run the page chose is in the hash, as the address bar says it, so a reload keeps that run.
+test("a reload keeps the place, run and tool the hash names", async ({
+	page,
+}) => {
 	const { gbench } = scratchBench("gbench-e2e-reload-");
 	// The newest act is the jump graph's run: a page that follows lands there.
 	const newestAct: ActivityRow = {
@@ -355,7 +358,7 @@ test("a reload keeps the place and tool the hash names", async ({ page }) => {
 		text: "r1 ended",
 	};
 	const hashPlace = () =>
-		page.evaluate(() => JSON.parse(decodeURIComponent(location.hash.slice(1))));
+		page.evaluate(() => decodeURIComponent(location.hash.slice(1)));
 	try {
 		const opened = JSON.parse(gbench("--json").stdout) as {
 			data: { url: string };
@@ -366,9 +369,10 @@ test("a reload keeps the place and tool the hash names", async ({ page }) => {
 		await page.getByTestId(`sidebar-graph-${GRAPH}`).click();
 		await page.getByTestId("tool-tab-cost").click();
 		await expect(page.getByTestId("address-bar")).toContainText(`${GRAPH}/r2`);
-		await expect
-			.poll(hashPlace)
-			.toEqual({ address: { graphId: GRAPH }, tool: "cost" });
+		await expect.poll(hashPlace).toEqual(`${GRAPH}/r2?tool=cost`);
+		expect(await page.evaluate(() => location.hash)).toBe(
+			`#${GRAPH}/r2?tool=cost`,
+		);
 
 		const activityRead = page.waitForResponse("**/api/activity*");
 		await page.reload();
@@ -380,10 +384,7 @@ test("a reload keeps the place and tool the hash names", async ({ page }) => {
 			"true",
 		);
 		await expect(page.getByTestId("graph-name")).toHaveText(GRAPH);
-		expect(await hashPlace()).toEqual({
-			address: { graphId: GRAPH },
-			tool: "cost",
-		});
+		expect(await hashPlace()).toEqual(`${GRAPH}/r2?tool=cost`);
 	} finally {
 		// a forwarded read still in flight must not fail the test when the bench stops
 		await page.unrouteAll({ behavior: "ignoreErrors" });
@@ -446,10 +447,7 @@ test("an experiment's address holds no tool; an address typed over another is re
 			location.hash = encodeURIComponent(typed);
 		}, key);
 	const experiment = "exp:1/setup";
-	const run = JSON.stringify({
-		address: { graphId: GRAPH, run: "r2" },
-		tool: "calls",
-	});
+	const run = `${GRAPH}/r2?tool=calls`;
 	try {
 		// the experiment is in the records: a link to one that is not keeps the page where it is
 		const seeded = spawnSync(
