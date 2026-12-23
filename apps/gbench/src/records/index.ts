@@ -1026,6 +1026,14 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 						options.limit,
 					)
 					.map(runOf(blocks)),
+			/** Every run of one thread, newest first: the thread's alone read, never its graph's. */
+			ofThread: (thread: { graphId: string; threadId: string }): RunRow[] =>
+				database
+					.query<RunRecord, [string, string]>(
+						"SELECT * FROM runs WHERE graph_id = ? AND thread_id = ? ORDER BY started_at DESC, rowid DESC",
+					)
+					.all(thread.graphId, thread.threadId)
+					.map(runOf(blocks)),
 			/** The app's root runs captured after `mark` (a runs rowid), oldest first, and the mark to read from next: what
 			 * arrived since the last brief, whatever their start time (L-e). */
 			appCapturedSince: (

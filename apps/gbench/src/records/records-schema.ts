@@ -213,4 +213,7 @@ CREATE INDEX IF NOT EXISTS entries_by_parent ON entries (parent_entry);
 CREATE INDEX IF NOT EXISTS samples_spent ON samples (at, cost);
 CREATE INDEX IF NOT EXISTS runs_by_start ON runs (started_at);
 CREATE INDEX IF NOT EXISTS runs_by_graph_start ON runs (graph_id, started_at);
+CREATE INDEX IF NOT EXISTS runs_by_thread ON runs (thread_id, graph_id, started_at);
+CREATE INDEX IF NOT EXISTS runs_counted ON runs (graph_id, started_by, started_at, run_id);
+CREATE INDEX IF NOT EXISTS entries_nested ON entries (entry, parent_entry, graph_id);
 `;

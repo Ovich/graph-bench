@@ -506,6 +506,7 @@ export const NEVER_HOME_PATHS: Readonly<Record<string, readonly string[]>> = {
 	outside_reads: ["path"],
 	judgements: ["from_file"],
 	entries: ["root", "root_seq"],
+	root_marks: ["root"],
 };
 
 /**

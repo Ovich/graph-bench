@@ -147,7 +147,41 @@ const isoOf = (epochMs: number) => new Date(epochMs).toISOString();
 const sha256 = (text: string) =>
 	createHash("sha256").update(text).digest("hex");
 
+/** An entry without what it was given: its input and `configurable`, most of its row, are parsed for no list. */
+type EntryHead = Omit<EntryRecord, "input" | "configurable">;
+
 const entryOf = (row: EntryRow): EntryRecord => ({
+	...headOf(row),
+	input: row.input === null ? undefined : JSON.parse(row.input),
+	configurable: JSON.parse(row.configurable),
+});
+
+/** The columns `headOf` reads. */
+const HEAD_COLUMNS = [
+	"entry",
+	"root",
+	"parent_entry",
+	"root_seq",
+	"run_id",
+	"thread_id",
+	"graph_id",
+	"origin",
+	"dropped",
+	"dropped_kinds",
+	"recursion_limit",
+	"secret_shaped",
+	"replay",
+	"data_version",
+	"started_at",
+	"tags",
+	"tags_hash",
+	"tags_program",
+	"tags_rule",
+	"not_hermetic",
+	"seed_resolved",
+] as const;
+
+const headOf = (row: Omit<EntryRow, "input" | "configurable">): EntryHead => ({
 	entry: row.entry,
 	root: row.root,
 	...(row.parent_entry ? { parentEntry: row.parent_entry } : {}),
@@ -156,8 +190,6 @@ const entryOf = (row: EntryRow): EntryRecord => ({
 	...(row.thread_id ? { thread: row.thread_id } : {}),
 	graph: row.graph_id,
 	origin: row.origin,
-	input: row.input === null ? undefined : JSON.parse(row.input),
-	configurable: JSON.parse(row.configurable),
 	...(row.dropped ? { dropped: JSON.parse(row.dropped) } : {}),
 	...(row.dropped_kinds ? { droppedKinds: JSON.parse(row.dropped_kinds) } : {}),
 	...(row.recursion_limit !== null && row.recursion_limit !== undefined
@@ -333,8 +365,13 @@ export function entryReadsOf(database: Database) {
 	/** Two entries with the same input on the same seed are one case, whatever thread they ran on: the seed hashed with
 	 * the run's own thread and run id named by their placeholders (T89). */
 	const keptHashesOf = caseHashesOf(database);
-	const hashesOf = (entry: EntryRecord): CaseHashes =>
-		keptHashesOf(entry, () => {
+	const hashesOf = (
+		at: Pick<EntryRecord, "entry" | "root">,
+		/** The whole entry, read only when its hashes are worked out. */
+		read: () => EntryRecord,
+	): CaseHashes =>
+		keptHashesOf(at, () => {
+			const entry = read();
 			let isSettled = true;
 			const seed = seedOf(entry, () => {
 				isSettled = false;
@@ -351,7 +388,11 @@ export function entryReadsOf(database: Database) {
 		entries: {
 			get,
 			seedOf: (entry: EntryRecord): EntrySeed => seedOf(entry),
-			hashesOf,
+			hashesOf: (entry: EntryRecord): CaseHashes =>
+				hashesOf(entry, () => entry),
+			/** The hashes of an entry read without its input, which is read only when they are worked out. */
+			hashesOfHead: (head: EntryHead): CaseHashes =>
+				hashesOf(head, () => get(head.entry) as EntryRecord),
 			/** The runs of the entries nested in a root run's call tree (T105: a failed seeded root fails them too). */
 			nestedRunsOf: (runId: string): string[] =>
 				database
@@ -491,7 +532,7 @@ type EntryReads = ReturnType<typeof entryReadsOf>;
 function casesOf(database: Database, reads: EntryReads, graph: string) {
 	const rows = database
 		.query<
-			EntryRow & {
+			Omit<EntryRow, "input" | "configurable"> & {
 				case_name: string;
 				parent_graph: string | null;
 				kept_at: string | null;
@@ -500,22 +541,22 @@ function casesOf(database: Database, reads: EntryReads, graph: string) {
 			},
 			[string]
 		>(
-			`SELECT e.*, r.name AS case_name, r.ended_at AS kept_at, p.graph_id AS parent_graph, r.branch, r.commit_sha FROM entries e
+			`SELECT ${HEAD_COLUMNS.map((column) => `e.${column}`).join(", ")}, r.name AS case_name, r.ended_at AS kept_at, p.graph_id AS parent_graph, r.branch, r.commit_sha FROM entries e
 			JOIN runs r ON r.run_id = e.run_id AND r.graph_id = e.graph_id
 			LEFT JOIN entries p ON p.entry = e.parent_entry
 			WHERE e.graph_id = ? AND e.replay IS NULL AND r.status = 'success' ORDER BY e.started_at DESC, e.rowid DESC`,
 		)
 		.all(graph);
-	const newest = new Map<string, EntryRecord>();
-	const history: { entry: EntryRecord; countedAs: EntryRecord }[] = [];
+	const newest = new Map<string, EntryHead>();
+	const history: { entry: EntryHead; countedAs: EntryHead }[] = [];
 	const kept: {
 		row: (typeof rows)[number];
-		entry: EntryRecord;
-		hashes: ReturnType<EntryReads["entries"]["hashesOf"]>;
+		entry: EntryHead;
+		hashes: CaseHashes;
 	}[] = [];
 	for (const row of rows) {
-		const entry = entryOf(row);
-		const hashes = reads.entries.hashesOf(entry);
+		const entry = headOf(row);
+		const hashes = reads.entries.hashesOfHead(entry);
 		const same = `${hashes.inputHash}/${hashes.snapshotHash}`;
 		const countedAs = newest.get(same);
 		if (countedAs) history.push({ entry, countedAs });
@@ -574,8 +615,8 @@ export function casesFoldedOnce(database: Database, reads: EntryReads): number {
 			"thread-templated",
 		]).changes > 0;
 	if (!isFirst) return 0;
-	const literalHashOf = (entry: EntryRecord) =>
-		seedHashOf(reads.entries.seedOf(entry));
+	const literalHashOf = ({ entry }: EntryHead) =>
+		seedHashOf(reads.entries.seedOf(reads.entries.get(entry) as EntryRecord));
 	const literalsOf = new Map<string, Set<string>>();
 	let folded = 0;
 	for (const { graph_id } of database

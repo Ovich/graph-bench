@@ -1,7 +1,6 @@
 // The records as `StateSource` (graph-bench-state#D1, #D17): the tables runs/ and discovery/ write, read only.
 import { Cost } from "../cost";
 import { type Records, SEEDED_STARTED_BY } from "../records";
-import { RUNS_SCAN_MAX } from "./consts";
 import type {
 	CheckpointState,
 	GraphSchemas,
@@ -74,8 +73,7 @@ export function stateSourceOf(context: { records: Records }): StateSource {
 			(thread) => `${thread.graphId}/${thread.threadId}`,
 			(thread) =>
 				records.runs
-					.list({ graphId: thread.graphId, limit: RUNS_SCAN_MAX })
-					.filter((run) => run.threadId === thread.threadId)
+					.ofThread(thread)
 					.sort((left, right) => left.startedAt.localeCompare(right.startedAt))
 					.map((run) => {
 						const cost = Cost.ofRun(context, run);
