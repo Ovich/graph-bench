@@ -1,4 +1,4 @@
-/* The cases kept (prototype setup-progress): one grid, a row a served graph, what is known of its cases under it once pressed. */
+/* The recorded cases (prototype setup-progress): one grid, a row a served graph, what is known of its cases under it once pressed. */
 .xp-overview {
 	padding: 18px 20px 60px;
 }
@@ -146,7 +146,7 @@
 		grid-area: last;
 	}
 	[data-component="CasePoolGrid"] .dg-row > :nth-child(3):not(:empty)::before {
-		content: "last kept ";
+		content: "last recorded ";
 		color: var(--faint);
 	}
 	[data-component="CasePoolGrid"] .dg-row > :nth-child(4) {

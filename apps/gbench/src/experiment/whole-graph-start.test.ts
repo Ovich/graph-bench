@@ -154,7 +154,7 @@ test("19, the draft: start <graph> writes experiments/<graph>.yaml from what is 
 	const drafted = await start("intake");
 	expect(drafted.exit).toBe(EXIT.done);
 	expect(drafted.text.split("\n")[0]).toBe(
-		"drafted experiments/intake.yaml, untracked, in your checkout: graph intake (2 kept), store touched (documents), may pay for claude-haiku-5-5",
+		"drafted experiments/intake.yaml, untracked, in your checkout: graph intake (2 recorded), store touched (documents), may pay for claude-haiku-5-5",
 	);
 	expect(drafted.text).toContain(
 		"fill: see, what the person wants to see, in their words",
@@ -216,7 +216,7 @@ test("T85: bare start's proposal falls back only on a gbench.json it can't read;
 });
 
 test("19, the draft: only the graph named is drafted, none kept of it refused with the one that has some; none kept at all, the lines that keep a first one", async () => {
-	// T85: never another graph than the one named; bare start proposes the one with the most kept as a line
+	// T85: never another graph than the one named; bare start proposes the one with the most recorded as a line
 	const {
 		folder: one,
 		start: startOne,
@@ -225,11 +225,11 @@ test("19, the draft: only the graph named is drafted, none kept of it refused wi
 	const application = await startOne("application");
 	expect(application.exit).toBe(EXIT.refused);
 	expect(application.text.split("\n")).toEqual([
-		"no kept run of application: nothing to draft from",
+		"no recorded case of application: nothing to draft from",
 		// C3 #12: recording is on (the fixture's): said, never asked again; the input form the graph takes first
 		"recording is on: use the app to make some, or run one: gbench show application --input-example",
 		"fill: gbench run application --input-file <input.json> --seed <file|run>, for a graph that reads its store, in a state the app hasn't reached",
-		"or another graph: intake has 1 kept, gbench start intake drafts it",
+		"or another graph: intake has 1 recorded, gbench start intake drafts it",
 	]);
 	expect(existsSync(join(one, "experiments"))).toBe(false);
 	const bare = await startVerbOf()(context, {
@@ -239,14 +239,14 @@ test("19, the draft: only the graph named is drafted, none kept of it refused wi
 		folder: one,
 	} as never);
 	expect([bare.text, bare.next]).toEqual([
-		"start takes the experiment's file, or a graph to draft one for; intake has the most kept, 1",
+		"start takes the experiment's file, or a graph to draft one for; intake has the most recorded, 1",
 		["gbench start intake", "gbench start --help"],
 	]);
 	expect(existsSync(join(one, "experiments"))).toBe(false);
 	const none = await projectWith([]).start("intake");
 	expect(none.text).toBe(
 		[
-			"no kept run of intake: nothing to draft from",
+			"no recorded case of intake: nothing to draft from",
 			"recording is on: use the app to make some, or run one: gbench show intake --input-example",
 			"fill: gbench run intake --input-file <input.json> --seed <file|run>, for a graph that reads its store, in a state the app hasn't reached",
 		].join("\n"),
@@ -265,7 +265,7 @@ test("19, the draft: only the graph named is drafted, none kept of it refused wi
 		invoked("e2", "u2", "3"),
 	]).start("intake");
 	expect(stale.text.split("\n").slice(0, 3)).toEqual([
-		'2 kept of intake, all stale: kept under dataVersion "3", gbench.json declares "4"; a store kept under another is never replayed',
+		'2 recorded of intake, all stale: recorded under dataVersion "3", gbench.json declares "4"; a store recorded under another is never replayed',
 		'fill: "dataVersion": "3" in gbench.json, if the store holds what it held then; else record them again',
 		"recording is on: use the app to make some, or run one: gbench show intake --input-example",
 	]);
@@ -273,7 +273,7 @@ test("19, the draft: only the graph named is drafted, none kept of it refused wi
 		[(invoked("e1", "u1")[0] as string).replace(',"dataVersion":"4"', "")],
 	]).start("intake");
 	expect(beforeAny.text.split("\n")[0]).toBe(
-		'1 kept of intake, all stale: kept under no dataVersion, gbench.json declares "4"; a store kept under another is never replayed',
+		'1 recorded of intake, all stale: recorded under no dataVersion, gbench.json declares "4"; a store recorded under another is never replayed',
 	);
 	expect(beforeAny.text).not.toContain('fill: "dataVersion"');
 	// T85: only stale of the graph asked: answered for it, never another drafted; one with kept runs named as another way
@@ -287,9 +287,9 @@ test("19, the draft: only the graph named is drafted, none kept of it refused wi
 	]);
 	const asked = await startOther("intake");
 	expect(asked.exit).toBe(EXIT.refused);
-	expect(asked.text).toStartWith("1 kept of intake, all stale: ");
+	expect(asked.text).toStartWith("1 recorded of intake, all stale: ");
 	expect(asked.text.split("\n").at(-1)).toBe(
-		"or another graph: application has 1 kept, gbench start application drafts it",
+		"or another graph: application has 1 recorded, gbench start application drafts it",
 	);
 	expect(existsSync(join(other, "experiments"))).toBe(false);
 });
@@ -358,7 +358,7 @@ test("18: --dry-run names the exact cases it would pin and each reason: stale, o
 	);
 	const dry = await start("experiments/intake.yaml", { "dry-run": true });
 	expect(dry.text).toContain(
-		"intake · 2 cases chosen of 3 kept from 2 of 2 conversations, by the application thread · 1 case cannot be replayed\n  r1, r2\n",
+		"intake · 2 cases chosen of 3 recorded, from 2 of 2 conversations, by the application thread · 1 case cannot be replayed\n  r1, r2\n",
 	);
 	expect(dry.text).toContain(
 		'\n  r3: recorded under dataVersion "3", the original declares "4": stale; record it again\n',
@@ -444,7 +444,7 @@ test("T69: the original's committed gbench.json declaring another dataVersion wi
 	expect((dry.data as { cases: string[] }).cases).toEqual(["r1", "r2"]);
 });
 
-test("T85: a dataVersion declared the first time: the dry run says the cases kept before it are stale, and why", async () => {
+test("T85: a dataVersion declared the first time: the dry run says the recorded cases before it are stale, and why", async () => {
 	const beforeAny = (lines: string[]) => [
 		(lines[0] as string).replace(',"dataVersion":"4"', ""),
 		...lines.slice(1),
@@ -458,7 +458,7 @@ test("T85: a dataVersion declared the first time: the dry run says the cases kep
 		() => {},
 	);
 	expect(dry.text).toContain(
-		`\n  stale: 2 kept before dataVersion "4" was declared, never replayed: a store kept under none is not known to hold what "4" says; record them again\n`,
+		`\n  stale: 2 recorded before dataVersion "4" was declared, never replayed: a store recorded under none is not known to hold what "4" says; record them again\n`,
 	);
 	expect((dry.data as { cases: string[] }).cases).toEqual(["r3"]);
 });
@@ -504,7 +504,7 @@ test("V1-12, V1-13: a graph's name comes from the shell as a path and is drafted
 		"documents",
 	);
 	expect(drafted.text).toStartWith(
-		"drafted experiments/intake.yaml, untracked, in your checkout: graph intake (1 kept)",
+		"drafted experiments/intake.yaml, untracked, in your checkout: graph intake (1 recorded)",
 	);
 	// T85: the agent's goal is its proposal, under agent:; the person's see is left for their words
 	expect(drafted.text).toContain(
@@ -546,7 +546,7 @@ test("V1-16, V1-18, V1-19, V1-20: an unserved graph, a tag or a tag key no case 
 	expect(
 		await dryWith("from: intake,", "from: intake, tags: [stage:none],"),
 	).toContain(
-		"cases › tags: none of the 2 cases kept of intake has stage:none; their tags: none",
+		"cases › tags: none of the 2 recorded cases of intake has stage:none; their tags: none",
 	);
 	expect(
 		await dryWith("from: intake,", "from: intake, balance: color,"),
@@ -596,7 +596,7 @@ test("V1-14, V2-6, V2-7: start pins the dry run's list and says the pool grew; e
 	context.say = (each) => said.push(each);
 	const started = await start("experiments/intake.yaml");
 	expect(said).toContain(
-		"intake · 3 cases chosen of 4 kept from 3 of 4 conversations, by the application thread",
+		"intake · 3 cases chosen of 4 recorded, from 3 of 4 conversations, by the application thread",
 	);
 	expect(said).toContain("  r1, r2, r3");
 	expect(said).toContain(
@@ -675,7 +675,7 @@ test("T39: start run from a subfolder prints each path as it resolves from there
 	);
 });
 
-test("T70: --dry-run runs a whole graph's reader on every case kept, its store with the run's own calls; one that gives nothing is told by count", async () => {
+test("T70: --dry-run runs a whole graph's reader on every recorded case, its store with the run's own calls; one that gives nothing is told by count", async () => {
 	const wrote = (entry: string) =>
 		line({
 			type: "store",
@@ -831,11 +831,11 @@ test("T131: with no balance tag, at most picks across conversations before a sec
 	expect(across).toContain("picked across conversations");
 	// T131 reopened: the key the cases were grouped by is named
 	expect(across).toContain(
-		"intake · 3 cases chosen of 6 kept from 3 of 3 conversations, by the application thread",
+		"intake · 3 cases chosen of 6 recorded, from 3 of 3 conversations, by the application thread",
 	);
 	// PK-1: a cap below the conversations says how many it leaves out, and the at most that takes one of each
 	expect(await dryWith("cases: { from: intake, at most: 2 }")).toContain(
-		"intake · 2 cases chosen of 6 kept from 2 of 3 conversations, by the application thread\n  r1, r4\n  the mix: picked across conversations\n  the original",
+		"intake · 2 cases chosen of 6 recorded, from 2 of 3 conversations, by the application thread\n  r1, r4\n  the mix: picked across conversations\n  the original",
 	);
 	expect(await dryWith("cases: { from: intake, at most: 2 }")).toContain(
 		"  at most: 2 leaves 1 of 3 conversations out; at most: 3 takes one of each\n",

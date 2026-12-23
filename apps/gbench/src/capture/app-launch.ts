@@ -323,7 +323,7 @@ export async function recordAppAnswer(
 		lifeless,
 		(pid, unbound) =>
 			say(
-				`app pid ${pid ?? "-"} · Node ${node ?? "not found"} · store capture ${store}${kept ? ` · keeps your ${kept}` : ""} · kept: ${pool.map(({ graph, kept }) => `${graph} ${kept}`).join(", ") || "no served graph"}${unbound ? ` · its tree outlives a killed record (${unbound})` : ""}`,
+				`app pid ${pid ?? "-"} · Node ${node ?? "not found"} · store capture ${store}${kept ? ` · keeps your ${kept}` : ""} · cases recorded: ${pool.map(({ graph, kept }) => `${graph} ${kept}`).join(", ") || "no served graph"}${unbound ? ` · its tree outlives a killed record (${unbound})` : ""}`,
 			),
 		say,
 	);

@@ -107,7 +107,7 @@ test("record's pool line tells it under its graph", async () => {
 		{ folder, clock: () => new Date(NOW), authHeader: undefined, records },
 		{ verb: "record", args: [], flags: {}, folder: "" },
 	);
-	expect(said.text).toContain(`  intake: 3 kept`);
+	expect(said.text).toContain(`  intake: 3 recorded`);
 	expect(said.text).toContain(`\n    ${MISSED}`);
 });
 

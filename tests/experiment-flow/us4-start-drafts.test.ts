@@ -87,7 +87,7 @@ test("start <graph> from the shell drafts experiments/<graph>.yaml with the goal
 			"Profiles true to documents",
 		);
 		expect(drafted.out).toContain(
-			"drafted experiments/intake.yaml, untracked, in your checkout: graph intake (1 kept)",
+			"drafted experiments/intake.yaml, untracked, in your checkout: graph intake (1 recorded)",
 		);
 		expect(drafted.out).toContain(
 			"next: gbench start experiments/intake.yaml --dry-run",

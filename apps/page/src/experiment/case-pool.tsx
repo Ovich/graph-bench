@@ -1,6 +1,6 @@
-// The cases kept, by served graph (store-capture §3a, prototype setup-progress): the pool an experiment chooses from, filling
-// while recording is on. A row a graph: how many kept, when last, how many stale; pressed, its tags, whatever their keys, and
-// where its cases came from. With none kept, what to do next.
+// The recorded cases, by served graph (store-capture §3a, prototype setup-progress): the pool an experiment chooses from, filling
+// while recording is on. A row a graph: how many recorded, when last, how many stale; pressed, its tags, whatever their keys, and
+// where its cases came from. With none recorded, what to do next.
 import {
 	type PoolGraph,
 	type RecordingSwitch,
@@ -119,7 +119,7 @@ const columns = (now: number): GridColumn<PoolLine>[] => [
 	},
 	{
 		key: "kept",
-		head: "Kept",
+		head: "Recorded",
 		title: "Entries: an identical input with an identical seed is one",
 		holds: "num",
 		width: 84,
@@ -129,7 +129,7 @@ const columns = (now: number): GridColumn<PoolLine>[] => [
 	},
 	{
 		key: "last",
-		head: "Last kept",
+		head: "Last recorded",
 		holds: "num",
 		width: 100,
 		cell: ({ graph: { lastKept } }) =>
@@ -151,14 +151,14 @@ const columns = (now: number): GridColumn<PoolLine>[] => [
 	},
 ];
 
-/** No case kept yet: recording off, or on with nothing kept; each says what to do. */
+/** No case recorded yet: recording off, or on with nothing recorded; each says what to do. */
 function PoolEmpty(props: {
 	recording?: RecordingSwitch;
 	now: number;
 	pool: readonly PoolGraph[];
 }) {
 	const { recording } = props;
-	// T51: runs there are, none a case: how many, and why, never "no run kept yet"
+	// T51: runs there are, none a case: how many, and why, never "nothing recorded yet"
 	const unkept = props.pool.flatMap(({ graph, unkept }) =>
 		unkept ? [`${graph}: ${unkeptWordsOf(unkept)}`] : [],
 	);
@@ -168,20 +168,20 @@ function PoolEmpty(props: {
 				<>
 					<b>
 						Recording for {sinceWords(recording.since, props.now)} ·{" "}
-						{unkept.length ? unkept.join(" · ") : "no run kept yet"}
+						{unkept.length ? unkept.join(" · ") : "nothing recorded yet"}
 					</b>
 					<span>
 						Use your app, started through the bench by your agent, or run a
-						graph on its server: each run is kept.
+						graph on its server: each run is recorded.
 					</span>
 				</>
 			) : (
 				<>
-					<b>Nothing kept yet: recording is off</b>
+					<b>Nothing recorded yet: recording is off</b>
 					<span>
 						Press <span className="pool-word">record</span>, or ask your agent.
-						Then each run of your graphs is kept, from your app started through
-						the bench or from a graph server.
+						Then each run of your graphs is recorded, from your app started
+						through the bench or from a graph server.
 					</span>
 				</>
 			)}
@@ -201,7 +201,7 @@ export function CasePool(props: {
 	return (
 		<section className="pool" data-component="CasePool" data-testid="case-pool">
 			<h2 className="xp-section">
-				Cases kept{" "}
+				Recorded cases{" "}
 				<small>
 					real inputs and outputs recorded from your runs; experiments replay
 					some of them
@@ -210,7 +210,7 @@ export function CasePool(props: {
 			{props.pool.some(({ kept }) => kept > 0) ? (
 				<DataGrid
 					component="CasePoolGrid"
-					label="cases kept"
+					label="recorded cases"
 					columns={columns(now)}
 					groups={[{ rows: poolLinesOf(props.pool) }]}
 					keyOf={({ graph }) => graph.graph}

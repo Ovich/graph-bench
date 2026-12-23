@@ -1,4 +1,4 @@
-// The cases kept, a line a graph; pressed, its tags whatever their keys, and where its cases came from.
+// The recorded cases, a line a graph; pressed, its tags whatever their keys, and where its cases came from.
 import { expect, test } from "bun:test";
 import type { PoolGraph } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -26,9 +26,9 @@ test("at rest a line says its graph, how many kept, when last, and how many stal
 		<CasePool pool={poolAt(14)} now={Date.parse("2026-12-18T11:00:00.000Z")} />,
 	);
 	expect(textOf(html)).toEndWith(
-		"Graph Kept Last kept intake 14 2 min 1 stale application 2 31 min profile_reading 2 31 min",
+		"Graph Recorded Last recorded intake 14 2 min 1 stale application 2 31 min profile_reading 2 31 min",
 	);
-	// a case kept simply makes the count grow
+	// a case recorded simply makes the count grow
 	expect(html).not.toContain("pool-grew");
 });
 

@@ -183,9 +183,9 @@ test.skipIf(skipped !== undefined)(
 				/profile_reading_js: .*tags user u1 1/.test(pool)
 			);
 		});
-		expect(pool).toContain("intake_js: 1 kept (1 server)");
+		expect(pool).toContain("intake_js: 1 recorded (1 server)");
 		expect(pool).toContain(
-			"profile_reading_js: 1 kept (1 server) · inside intake_js",
+			"profile_reading_js: 1 recorded (1 server) · inside intake_js",
 		);
 		await Bun.sleep(3_000);
 		// 6 entries, the program given the same input and seed for every intake and its nested profile read: run once

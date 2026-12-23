@@ -234,6 +234,9 @@
 
 /* ×910: an older hook's errors, folded: quiet, never red */
 .rechookold {
+	flex-basis: 100%;
+	white-space: normal;
+	overflow-wrap: anywhere;
 	font-size: 11px;
 	color: var(--mute);
 }

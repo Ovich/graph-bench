@@ -164,7 +164,7 @@ export function planOf(
 	)
 		return {
 			refused: [
-				`no kept run of ${read.workOn.graph}`,
+				`no recorded case of ${read.workOn.graph}`,
 				...noCaseLines(records, read.workOn.graph),
 			].join("\n"),
 			next: [],
@@ -712,7 +712,7 @@ function caseFaults(
 		found.at(
 			"cases",
 			[
-				`none of the ${plural(of ?? 0, "case")} kept of ${workOn.graph} fits`,
+				`none of the ${plural(of ?? 0, "recorded case")} of ${workOn.graph} fits`,
 				...(lacking ?? []),
 				...refused.slice(0, 3).map((each) => `${each.source}: ${each.why}`),
 			].join("; "),
@@ -736,7 +736,7 @@ function caseFaults(
 	if (unknown.length) found.at("disputed", `no case ${unknown.join(", ")}`);
 }
 
-/** A whole graph's `cases:` naming what its pool can't hold: a graph not served, a tag no case kept has. */
+/** A whole graph's `cases:` naming what its pool can't hold: a graph not served, a tag no recorded case has. */
 function poolFaults(
 	found: Faults,
 	graph: string,
@@ -763,7 +763,7 @@ function poolFaults(
 	if (!inside) return false;
 	found.at(
 		"cases",
-		`none of the ${plural(pool.length, "case")} kept of ${graph} has ${named}; ${inside === "tags" ? "their tags" : "their tag keys"}: ${[...(their ?? [])].join(", ") || "none"}`,
+		`none of the ${plural(pool.length, "recorded case")} of ${graph} has ${named}; ${inside === "tags" ? "their tags" : "their tag keys"}: ${[...(their ?? [])].join(", ") || "none"}`,
 		inside,
 	);
 	return true;
@@ -783,7 +783,7 @@ function safeToReplayFaults(
 		if (safeToReplay !== "all")
 			found.at(
 				"safe to replay",
-				`all, once replaying ${workOn.graph} writes and sends nothing for real but to its store, which is private${outside.length ? `; its kept runs reached outside: ${outside.join(", ")}` : ""}`,
+				`all, once replaying ${workOn.graph} writes and sends nothing for real but to its store, which is private${outside.length ? `; its recorded runs reached outside: ${outside.join(", ")}` : ""}`,
 			);
 		return;
 	}
@@ -1080,10 +1080,10 @@ export function planLines(
 	return [
 		...fewLines(plan, tried),
 		...plan.facts,
-		`${stepText(read.workOn)} · ${plural(count, "case")}${of === undefined ? "" : ` chosen of ${of} kept`}${
+		`${stepText(read.workOn)} · ${plural(count, "case")}${of === undefined ? "" : ` chosen of ${of} recorded`}${
 			// T131 reopened: a whole graph's cases named by what they were grouped by
 			!read.workOn.step
-				? ` from ${recorded.conversations ? `${recorded.conversations.chosen} of ${plural(recorded.conversations.of, "conversation")}` : plural(threads, "conversation")}, by the application thread`
+				? `${of === undefined ? "" : ","} from ${recorded.conversations ? `${recorded.conversations.chosen} of ${plural(recorded.conversations.of, "conversation")}` : plural(threads, "conversation")}, by the application thread`
 				: threads < count
 					? ` from ${plural(threads, "conversation")}`
 					: ""

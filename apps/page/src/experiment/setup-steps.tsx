@@ -54,7 +54,7 @@ function StepWords(props: {
 			return (
 				<>
 					<code>{file}</code>, drafted from{" "}
-					{countOf(setup.drafted.kept, "case")} kept of {setup.graph}
+					{countOf(setup.drafted.kept, "recorded case")} of {setup.graph}
 					{setup.drafted.models.length > 0 && (
 						<>
 							{" "}
@@ -92,7 +92,7 @@ function StepWords(props: {
 							{short
 								.map(
 									(each) =>
-										`${labelOf(checked.balance?.key ?? "", each)} ${each.chosen} of ${each.wanted}`,
+										`${labelOf(checked.balance?.key ?? "", each)} by ${each.wanted - each.chosen}`,
 								)
 								.join(", ")}
 						</span>
@@ -124,27 +124,24 @@ function StepWords(props: {
 	}
 }
 
-/** Per value of the balance key: chosen of those wanted, a bar scaled to the wanted; every short value with its fix. */
+/** The cases picked, spread evenly over the balance key's values: per value how many, a bar against its even share. */
 function CaseMix(props: {
-	graph: string;
 	balance: NonNullable<NonNullable<ExperimentSetup["checked"]>["balance"]>;
 }) {
 	const { key, values } = props.balance;
-	const wanted = new Set(values.map((each) => each.wanted));
-	const short = values.filter(isShort);
+	const picked = values.reduce((sum, { chosen }) => sum + chosen, 0);
 	return (
 		<div className="sp-mix" data-component="CaseMix">
 			<h4>
-				<code>balance: {key}</code>
-				{wanted.size === 1 && ` · ${[...wanted][0]} wanted of each value`}
+				{countOf(picked, "case")}, spread evenly by <code>{key}</code>
 			</h4>
 			<div className="sp-mix-grid">
 				{values.map((each) => (
 					<div key={each.value} className="sp-mix-row">
-						<code>{labelOf(key, each)}</code>
+						<code>{each.value}</code>
 						<span
 							className="sp-bar"
-							title={`${each.chosen} chosen of ${each.wanted} wanted, ${each.kept} kept`}
+							title={`an even share is ${countOf(each.wanted, "case")}`}
 						>
 							<i
 								style={{
@@ -153,29 +150,21 @@ function CaseMix(props: {
 							/>
 						</span>
 						<span>
-							<span className={isShort(each) ? "sp-short" : undefined}>
-								{each.chosen} of {each.wanted}
-							</span>{" "}
-							<span className="sp-faint">· {each.kept} kept</span>
+							{countOf(each.chosen, "case")}
+							{isShort(each) && (
+								<span className="sp-short">
+									{" "}
+									· {each.wanted - each.chosen} short
+								</span>
+							)}
 						</span>
 					</div>
 				))}
 			</div>
-			{short.length > 0 && (
-				<ul className="sp-fixes">
-					<li>
-						{short.map((each, at) => (
-							<span key={each.value}>
-								{at > 0 && " · "}
-								<b>{labelOf(key, each)}</b> {each.wanted - each.chosen} more
-							</span>
-						))}
-					</li>
-					<li>
-						keep using your app with recording on, or ask your agent to seed a
-						state and run {props.graph} on it
-					</li>
-				</ul>
+			{values.some(isShort) && (
+				<p className="sp-more">
+					more would come from new conversations recorded with your app
+				</p>
 			)}
 		</div>
 	);
@@ -221,7 +210,7 @@ export function SetupSteps(props: { setup: ExperimentSetup; now: number }) {
 				</li>
 			</ol>
 			{balance ? (
-				<CaseMix graph={setup.graph} balance={balance} />
+				<CaseMix balance={balance} />
 			) : (
 				!setup.checked && (
 					<div className="sp-faint sp-words">

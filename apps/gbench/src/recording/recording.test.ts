@@ -413,7 +413,9 @@ test("store-capture §5: a gbench.json refused leaves no hook.json, and the brie
 	writeFileSync(join(folder, "gbench.json"), '{\n  "tags": [\n}');
 	const status = (await recordVerb(context, request([]))).text;
 	expect(status).toContain("gbench.json is not JSON at line 3: ");
-	expect(status).toContain("cases kept, by served graph:\n  intake: none kept");
+	expect(status).toContain(
+		"cases recorded, by served graph:\n  intake: no case recorded",
+	);
 });
 
 test("Activity says recording in the page's words: the project, all its checkouts, never a recording's number (T15b)", async () => {
@@ -555,7 +557,7 @@ test("T51: a graph with runs and no case says how many and why, the page's words
 			commit: "",
 		});
 	expect(poolLines(records)).toContain(
-		"  intake: 2 runs, none kept as a case (its server runs without the capture hook)",
+		"  intake: 2 runs, none usable as a case (its server runs without the capture hook)",
 	);
 });
 

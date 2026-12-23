@@ -1,4 +1,4 @@
-// Setup shown on the page (prototype setup-progress): the cases kept by graph filling from the first kept run, then an
+// Setup shown on the page (prototype setup-progress): the recorded cases by graph filling from the first recorded run, then an
 // experiment `start --dry-run` drafted, its next step on its line and all of them on its own page, until it starts.
 import { expect, test } from "bun:test";
 import type {
@@ -32,7 +32,7 @@ const shown = (overview: Partial<ExperimentsOverview>) =>
 		/>,
 	);
 
-test("no pool in the records: the screen as before it, no section of cases kept", () => {
+test("no pool in the records: the screen as before it, no section of recorded cases", () => {
 	expect(textOf(shown({}))).toBe(
 		"No experiments yet Tell your agent what you want to see get better.",
 	);
@@ -41,7 +41,7 @@ test("no pool in the records: the screen as before it, no section of cases kept"
 
 test("none kept: recording off, then on, each says what to do next", () => {
 	const off = renderToStaticMarkup(<CasePool pool={poolAt(0)} now={NOW} />);
-	expect(textOf(off)).toContain("Nothing kept yet: recording is off");
+	expect(textOf(off)).toContain("Nothing recorded yet: recording is off");
 	expect(textOf(off)).toContain("Press record , or ask your agent.");
 	const on = renderToStaticMarkup(
 		<CasePool
@@ -50,7 +50,7 @@ test("none kept: recording off, then on, each says what to do next", () => {
 			recording={{ on: true, since: "2026-12-18T10:16:00.000Z" }}
 		/>,
 	);
-	expect(textOf(on)).toContain("Recording for 44 min · no run kept yet");
+	expect(textOf(on)).toContain("Recording for 44 min · nothing recorded yet");
 	expect(textOf(on)).toContain(
 		"Use your app, started through the bench by your agent, or run a graph on its server",
 	);
@@ -60,7 +60,7 @@ test("none kept: recording off, then on, each says what to do next", () => {
 	);
 });
 
-test("T51: runs there, none a case: how many and why, never no run kept yet", () => {
+test("T51: runs there, none a case: how many and why, never nothing recorded yet", () => {
 	const [row] = poolAt(0);
 	const on = renderToStaticMarkup(
 		<CasePool
@@ -75,15 +75,15 @@ test("T51: runs there, none a case: how many and why, never no run kept yet", ()
 		/>,
 	);
 	expect(textOf(on)).toContain(
-		"Recording for 44 min · intake: 20 runs, none kept as a case (store capture idle: no hook.json in /a)",
+		"Recording for 44 min · intake: 20 runs, none usable as a case (store capture idle: no hook.json in /a)",
 	);
-	expect(textOf(on)).not.toContain("no run kept yet");
+	expect(textOf(on)).not.toContain("nothing recorded yet");
 });
 
 test("filling: the draft offered from the graph that holds the most, the graphs with their counts under it", () => {
 	const three = textOf(shown({ pool: poolAt(3) }));
 	expect(three).toContain(
-		"Tell your agent what you want to see get better. It drafts one from the 3 cases kept of intake. Cases kept",
+		"Tell your agent what you want to see get better. It drafts one from the 3 recorded cases of intake. Recorded cases",
 	);
 	expect(three).toEndWith(
 		"intake 3 2 min application 2 31 min profile_reading 2 31 min",
@@ -140,7 +140,7 @@ test("opened once drafted: each step in the CLI's words, the mix to come", () =>
 		renderToStaticMarkup(<SetupSteps setup={setupAt(1)} now={NOW} />),
 	);
 	expect(text).toBe(
-		"✓ drafted experiments/intake.yaml , drafted from 14 cases kept of intake · may pay for claude-haiku-5-5 · 17 min " +
+		"✓ drafted experiments/intake.yaml , drafted from 14 recorded cases of intake · may pay for claude-haiku-5-5 · 17 min " +
 			"● questions 0 of 2 written: better and must not worsen still hold their placeholders " +
 			"○ checked your agent checks it once the questions are written " +
 			"○ budget once checked, what it costs: your yes to a budget, given through your agent " +
@@ -154,16 +154,13 @@ test("opened once checked: every short value named, on the step and in the mix, 
 	);
 	const text = textOf(html);
 	expect(text).toContain(
-		'✓ checked 13 chosen of 14 · short: stage:empty 5 of 8, stage:full 0 of 8 · 1 stale, not replayed · 1 read outside the seed, in ["preferences"]',
+		'✓ checked 13 chosen of 14 · short: stage:empty by 3, stage:full by 8 · 1 stale, not replayed · 1 read outside the seed, in ["preferences"]',
 	);
 	expect(text).toContain(
 		"● budget needs about $0.40: your yes to a budget, given through your agent",
 	);
 	expect(text).toContain(
-		"balance: stage · 8 wanted of each value stage:empty 5 of 8 · 5 kept stage:partial 8 of 8 · 9 kept stage:full 0 of 8 · 0 kept",
-	);
-	expect(text).toContain(
-		"stage:empty 3 more · stage:full 8 more keep using your app with recording on, or ask your agent to seed a state and run intake on it",
+		"13 cases, spread evenly by stage empty 5 cases · 3 short partial 8 cases full 0 cases · 8 short more would come from new conversations recorded with your app",
 	);
 	// bars scaled to the wanted count
 	expect(html).toContain('style="width:62.5%"');
@@ -184,13 +181,15 @@ test("V2-17: stale cases are never offered for a draft: said stale, with how to 
 	const said = textOf(shown({ pool: allStale }));
 	expect(said).not.toContain("It drafts one");
 	expect(said).toContain(
-		"The 3 cases kept of intake are stale, recorded before the graph's data changed shape: run the graph again while recording to keep cases it can replay.",
+		"The 3 recorded cases of intake are stale, from before the graph's data changed shape: run the graph again while recording to keep cases it can replay.",
 	);
 	const [intake, ...rest] = poolAt(3);
 	const some = textOf(
 		shown({ pool: [{ ...(intake as PoolGraph), stale: 3 }, ...rest] }),
 	);
-	expect(some).toContain("It drafts one from the 2 cases kept of application.");
+	expect(some).toContain(
+		"It drafts one from the 2 recorded cases of application.",
+	);
 });
 
 test("V5-m4: a draft from an ended experiment's file says it is a new experiment from it, with its start line", () => {
