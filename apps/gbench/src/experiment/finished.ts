@@ -98,7 +98,8 @@ const SET_WORDS = {
 	fresh: "new replays of the cases worked on",
 } as const;
 
-/** `v3 against v2 on the cases worked on: kind (compare:9)`, for each comparison of it that reads worse somewhere. */
+/** `v3 against v2 on the cases worked on: kind`, for each comparison of it that reads worse somewhere; V6-4: versions named,
+ * never the comparison's internal id. */
 function worseOf(
 	records: Records,
 	experiment: ExperimentRecord,
@@ -121,7 +122,7 @@ function worseOf(
 			const { a, b, set = "tuning" } = each.setup;
 			return worse.length
 				? [
-						`${b} against ${a} on ${SET_WORDS[set]}: ${worse.map(({ reading }) => reading).join(", ")} (compare:${each.n})`,
+						`${b} against ${a} on ${SET_WORDS[set]}: ${worse.map(({ reading }) => reading).join(", ")}`,
 					]
 				: [];
 		});

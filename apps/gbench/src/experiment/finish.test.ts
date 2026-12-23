@@ -261,8 +261,13 @@ test("questions changed on the way: the result under the first ones is told wher
 	expect(answer.text).toContain(
 		"but           confirmed under the questions first asked · better again: says when",
 	);
+	// V6-4: versions named, never an internal comparison id, in the answer and the person's report alike
 	expect(answer.text).toContain(
-		"reads worse   v1 against original on the cases worked on: facts (compare:",
+		"reads worse   v1 against original on the cases worked on: facts\n",
+	);
+	expect(answer.text).not.toContain("compare:");
+	expect(readFileSync(finishedIn(answer).report, "utf8")).not.toMatch(
+		/\(compare:\d+\)/,
 	);
 	// both were asked in one look
 	const looks = shop.records.comparisons
