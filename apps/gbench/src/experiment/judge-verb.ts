@@ -32,6 +32,22 @@ const isWorkLeft = (
 	);
 };
 
+/** Whether the line under way, or the last one, handed judge files out: a comparison of its own with one of them handed. */
+const isJudgedForLine = (
+	records: Records,
+	handed: ReturnType<typeof Work.handed>,
+): boolean => {
+	const before = Work.before(records);
+	return records.comparisons
+		.newest(COMPARISONS_A_LINE_DRAWS)
+		.some(
+			({ n, setup }) =>
+				n > before && setup.files.some(({ path }) => handed.has(path)),
+		);
+};
+/** The most comparisons one line draws that `isJudgedForLine` reads: one a version and the original's own. */
+const COMPARISONS_A_LINE_DRAWS = 50;
+
 /** V5-10: a refusal before the judge came is an earlier line's, never its stop: nothing it would start, run again it is refused again. */
 const ownEnded = (
 	ended: ReturnType<typeof Work.ended>,
@@ -116,8 +132,12 @@ export const judgeVerbOf =
 				const isLeft = running !== undefined && isWorkLeft(records, running);
 				const isDone =
 					ended && !isStopOver ? ended.exit === EXIT.done : !isLeft;
+				// D2-11: the person's Activity says it only where this line's files went to the judges
 				if (isDone)
-					return said("nothing left to judge", ["gbench show"], EXIT.done);
+					return {
+						...said("nothing left to judge", ["gbench show"], EXIT.done),
+						...(isJudgedForLine(records, handed) ? {} : { unsaid: true }),
+					};
 			}
 			// T116c: a judge started before its line's files waits for them, ending only at its own bound
 			if (now - began >= waits.answerMs) {
