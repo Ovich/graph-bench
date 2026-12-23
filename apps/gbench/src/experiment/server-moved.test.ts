@@ -119,3 +119,72 @@ test("C3-3: a server started again at every check stops the line after two resta
 	expect(tried.text).toContain("schemas read in 9 s");
 	expect(shop.sent.length).toBe(sentBefore);
 });
+
+test("IS-4, W-3b, W-5: replays held before their version's server restarts stay counted while the line goes on after it; a line stopped on a server gone, started again, never counts back", async () => {
+	const { Overview } = await import("./overview");
+	const shop = shopWith({ conversations: 12 });
+	await shop.judged(shop.start());
+	const given = shop.ways.sender;
+	if (!given) throw new Error("the shop has no sender");
+	const stage = () => Overview.of(shop.records).experiments[0]?.stage;
+	/** The stage's count of v1's replays, read before each replay is sent, across both lines. */
+	const counted: number[] = [];
+	const readCount = () => {
+		const now = stage();
+		if (now?.words.startsWith("replaying v1")) counted.push(now.done ?? 0);
+	};
+	// the first line: its server restarts on another port at the 4th replay, then goes for good at the 9th
+	let replays = 0;
+	let port = 9000;
+	let isRestarted = false;
+	let isGone = false;
+	shop.ways.sender = (records, reach) => {
+		const inner = given(records, reach);
+		return {
+			...inner,
+			check: async (found, version) => {
+				if (isGone) port++;
+				const url = `http://localhost:${port}`;
+				const reused = !isRestarted && !isGone;
+				isRestarted = false;
+				return {
+					...(await inner.check(found, version)),
+					served: { url, port, pid: port, reused },
+					connection: { url, headers: {} },
+				} as never;
+			},
+			replay: async (target, found, id) => {
+				readCount();
+				replays++;
+				if (replays === 4) {
+					port++;
+					isRestarted = true;
+				}
+				if (replays === 9) isGone = true;
+				if (isGone || target.connection.url !== `http://localhost:${port}`)
+					throw new ReplayEnded(
+						{ kind: "unreachable" },
+						`v1's server at ${target.connection.url} does not answer: nothing listens there`,
+					);
+				return inner.replay(target, found, id);
+			},
+		};
+	};
+	const folder = shop.worktree("work", "Monday");
+	const first = await shop.tryIt(folder);
+	expect(first.exit).not.toBe(0);
+	const heldAtStop = stage()?.done ?? 0;
+	// those held before the restart (3) and after it, all counted, the line stopped short of the whole
+	expect(heldAtStop).toBeGreaterThan(3);
+	expect(heldAtStop).toBeLessThan(stage()?.of ?? 0);
+	expect(stage()?.words).toContain(`${heldAtStop} of ${stage()?.of} replays`);
+	const firstLine = counted.length;
+	// the second line, on a server that stays up: from where the first left it, only up
+	shop.ways.sender = given;
+	shop.ways.onReplay = readCount;
+	const second = await shop.judged(shop.tryIt(folder));
+	expect(second.text).toStartWith("v1 · it says: Monday");
+	expect(counted.length).toBeGreaterThan(firstLine);
+	expect(counted[firstLine]).toBe(heldAtStop);
+	expect(counted).toEqual([...counted].sort((a, b) => a - b));
+});
