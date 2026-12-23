@@ -12,8 +12,8 @@ import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, Records } from "../records";
 import { originalIn } from "./experiment-state";
 import { Overview } from "./overview";
-import { Stopped } from "./replays";
 import { rubricsOf } from "./rubric-history";
+import { Stopped } from "./stopped";
 
 /** The versions an experiment set aside. */
 export const setAsideIn = ({ setup }: Pick<ExperimentRecord, "setup">) =>

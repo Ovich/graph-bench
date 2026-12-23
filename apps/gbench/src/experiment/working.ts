@@ -25,10 +25,10 @@ import {
 	replayed,
 	replaySender,
 	replaysMissing,
-	Stopped,
 } from "./replays";
 import type { ReplaysDone } from "./replays-text";
 import type { JudgesWait } from "./scored";
+import { Stopped } from "./stopped";
 import { Work } from "./work";
 
 /** How the work reaches the world; a test gives its own. */

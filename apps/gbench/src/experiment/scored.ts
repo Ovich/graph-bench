@@ -7,8 +7,8 @@ import { invokedCommand } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ComparisonRecord, Records } from "../records";
-import { Stopped } from "./replays";
 import { whatChanged } from "./rubric-history";
+import { Stopped } from "./stopped";
 import { Work } from "./work";
 
 /**
