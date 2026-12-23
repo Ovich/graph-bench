@@ -1568,6 +1568,9 @@ test("SQ13 P7 parity (sequential-testing#D16): the budget, no cap, under, near a
 		return words;
 	};
 	expect(await said()).toBe("no cap set");
+	// a $0 cap: nothing paid is sent, never near it
+	setCap(context.records, 0, "nothing paid", "2026-12-22T19:00:00.000Z");
+	expect(await said()).toBe("$0.00 of $0.00 · nothing paid is sent");
 	setCap(context.records, 5, "five dollars", "2026-12-22T20:00:00.000Z");
 	countUnkept(context.records, "experiments", 0.38);
 	expect(await said()).toBe("$0.38 of $5.00");

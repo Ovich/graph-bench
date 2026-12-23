@@ -434,6 +434,13 @@ export function budgetLineWordsOf({
 			narrow: `${spentText} · over cap`,
 			state: "over",
 		};
+	// a $0 cap sends nothing paid, as gbench budget says where none is set: at the cap's tone, never "near" it
+	if (cap === 0)
+		return {
+			words: `${of} · nothing paid is sent`,
+			narrow: `${spentText} · nothing paid`,
+			state: "near",
+		};
 	if (spent >= cap * NEAR_CAP_SHARE)
 		return {
 			words: `${of} · near the cap`,
