@@ -14,6 +14,7 @@ import {
 	reasonInNames,
 	SAME_BAND,
 	type StandingWord,
+	scoreRangeWordsOf,
 	standingWordOf,
 	TO_JUDGE,
 	tooFewReasonOf,
@@ -150,8 +151,11 @@ function movedText(verdict: CriterionVerdict, state: ComparisonState): string {
 	if (verdict.withinSpread && standingWordOf(verdict) !== "same")
 		return `${moved.up} of ${n} ${unit} up, ${moved.down} down`;
 	switch (standingWordOf(verdict)) {
-		case "better":
-			return `${moved.up} of ${n} ${unit} up, ${moved.down} down`;
+		case "better": {
+			// V6-2: its score and interval, as compare and the page say them
+			const range = scoreRangeWordsOf(verdict);
+			return `${moved.up} of ${n} ${unit} up, ${moved.down} down${range ? ` · ${range}` : ""}`;
+		}
 		case "same":
 			return `${moved.up} of ${n} ${unit} up, ${moved.down} down · within ±${SAME_BAND} of no change`;
 		case "worse":

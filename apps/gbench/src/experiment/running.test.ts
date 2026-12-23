@@ -45,12 +45,13 @@ test("from the file to a verdict: replays and judges, what is better and what ca
 		length: "no loss seen",
 	});
 	expect(answer.text).toContain(`v1 · it says: ${FIRST}`);
-	expect(answer.text).toContain(
-		"better        says when: 6 of 6 cases up, 0 down",
+	// V6-2: a better result carries its score and interval, in the one score unit compare and the page say them in
+	expect(answer.text).toMatch(
+		/better {8}says when: 6 of 6 cases up, 0 down · score \+\d+, interval [+−]\d+ to \+\d+/,
 	);
 	expect(answer.text).toContain(
-		// T14: inside the original's own spread it reads as the same, nothing it could hide
-		"no loss seen  kind: 0 of 6 cases up, 0 down · the original against itself -43 to +43, this inside it",
+		// T14: inside the original's own spread it reads as the same, nothing it could hide; V6-2: its figure named
+		"no loss seen  kind: 0 of 6 cases up, 0 down · the original against itself −43 to +43, 0 inside it",
 	);
 	expect(answer.text).toContain("cost          $0.18 · left $49.64");
 	expect(answer.text).toContain(
@@ -672,7 +673,7 @@ test("disputed cases: the result with and without them", async () => {
 	const verdict = await shop.tryIt(join(shop.folder, "..", "a"));
 	// six cases read as better, five cannot
 	expect(verdict.text).toMatch(
-		/says when: 6 of 6 cases up, 0 down · the original against itself -43 to \+43 · without the disputed cases: can't tell/,
+		/says when: 6 of 6 cases up, 0 down · score \+100, interval \+57 to \+100 · the original against itself −43 to \+43 · without the disputed cases: can't tell/,
 	);
 });
 
