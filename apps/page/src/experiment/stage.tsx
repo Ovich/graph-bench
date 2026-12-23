@@ -185,16 +185,18 @@ const WHO = {
 	person: "your agent waits for your yes.",
 } as const;
 
-/** What stopped it, its cause whole and who acts next; at a version's head and a pair's. */
+/** What stopped it, its cause whole and who acts next; at a version's head and a pair's. Its judge files waiting, the next
+ * is theirs, in the words the experiment's line and the CLI give (D2-2). */
 export const HaltWords = ({
 	halt,
-}: {
+	waiting,
+}: Pick<ExperimentStage, "waiting"> & {
 	halt: NonNullable<ExperimentStage["halt"]>;
 }) => (
 	<span data-component="HaltWords">
 		<span className="stage-cause">{halt.cause}</span>
 		<br />
-		<b className="stage-who">Next:</b> {WHO[halt.who]}
+		<b className="stage-who">Next:</b> {waiting ?? WHO[halt.who]}
 	</span>
 );
 
@@ -204,7 +206,7 @@ export function StageLine({ stage }: { stage: ExperimentStage }) {
 	return (
 		<p className="stage-line" data-component="StageLine">
 			{stage.halt ? (
-				<HaltWords halt={stage.halt} />
+				<HaltWords halt={stage.halt} waiting={stage.waiting} />
 			) : (
 				<>
 					{/* T150: the time left a word to point at, its tip how it is computed */}

@@ -130,6 +130,22 @@ test("T50: what stopped its line stands, with its cause and next line, on the ex
 	});
 });
 
+test("D2-2: a line stopped with its judge files waiting: the halted version's stage says them, as the experiment's does, its next `gbench judge`", async () => {
+	const shop = shopWith({ conversations: 24 });
+	await shop.judged(shop.start());
+	// no judging agent beside it: the line stops, its files left waiting
+	const stopped = await shop.tryIt(shop.worktree("a", SOONER));
+	expect(stopped.exit).toBe(4);
+	Halts.note(shop.records, "try", "gbench try v1", stopped);
+	const experiment = seen(shop);
+	expect(experiment.stage?.waiting).toMatch(
+		/^\d+ judge files? waiting: gbench judge$/,
+	);
+	const halted = versionIn(shop, "v1")?.stage;
+	expect(halted?.halt?.cause).toContain("no judging agent asked");
+	expect(halted?.waiting).toBe(experiment.stage?.waiting);
+}, 60_000);
+
 test("the version under way says how far its replays are, then its judges; nothing once the line has ended", async () => {
 	const shop = await shopStarted();
 	const told: string[] = [];
