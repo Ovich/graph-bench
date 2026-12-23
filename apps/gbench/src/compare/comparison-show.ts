@@ -36,7 +36,10 @@ export function showComparisonAnswer(
 			context,
 			"show",
 			comparisonLines(state, judgesOf(context.records, record)).join("\n"),
-			state.pairs ? [gbenchLine("show", `${state.address}/p1`)] : [],
+			// its first pair: a wave's are named by their place in the round, so p1 may be one it has not drawn (#D27)
+			record.setup.pairs[0]
+				? [gbenchLine("show", `${state.address}/${record.setup.pairs[0].id}`)]
+				: [],
 			EXIT.done,
 			{ comparison: state },
 		);
