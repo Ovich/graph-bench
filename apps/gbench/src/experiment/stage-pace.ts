@@ -1,6 +1,9 @@
-// How long a count under way has left, the one way every "time left" is told (T150): replays and judging, the CLI's try line,
-// its show, the bare status and the page alike. Told from the times its records hold, never this process's memory, so a new
+// How a count under way is going, the one way it is told: replays and judging, the CLI's try line, its show, the bare status
+// and the page alike. Its time left (T150), told from the times its records hold, never this process's memory, so a new
 // process says the same; as of the last one in, never of the read, so a read later at the same count says the same (V5-m6).
+// Its replays in flight a minute with none back (W-3b), and whether it has stalled (W-3): none of its replays back, or no
+// judgment in, for far longer than they took, never under a floor, with what it waits on and the line that helps: slow is
+// told from stuck.
 import type { StageTimeLeft } from "@graph-bench/contracts";
 import { plural } from "../lib/plural";
 import type { ReplaysInFlight } from "./work";
@@ -76,4 +79,41 @@ export function inFlightWords(
 	return count && standingMs >= STANDING_MS
 		? ` · ${count} in flight for ${Math.floor(standingMs / 60_000)} min`
 		: "";
+}
+
+/** Never stalled sooner: a whole graph's replay, or a judging agent's first files, can take minutes. */
+const FLOOR_MS = 5 * 60_000;
+/** Stalled past so many times what each replay back took. */
+const TIMES_THE_PACE = 3;
+
+const minutesOf = (ms: number) => Math.floor(ms / 60_000);
+
+/** ` · stalled 16 min on v7's server: gbench doctor`: none back for three times what each took, and never under 5 min. */
+export function replaysStalledWords(
+	{ count, sinceMs, startedMs, back }: ReplaysInFlight,
+	server: string,
+	now = Date.now(),
+): string | undefined {
+	const eachMs = back ? (sinceMs - startedMs) / back : 0;
+	const standingMs = now - sinceMs;
+	return count && standingMs >= Math.max(FLOOR_MS, TIMES_THE_PACE * eachMs)
+		? ` · stalled ${minutesOf(standingMs)} min on ${server}'s server: gbench doctor`
+		: undefined;
+}
+
+/**
+ * ` · stalled 6 min on the judging agent: gbench judge`, as of the count's last move: none in for three times what each
+ * judgment took at its recent rate (T150's `perMinute`), and never under 5 min; none where the records hold no time.
+ */
+export function judgingStalledWords(
+	since: string | undefined,
+	now = Date.now(),
+	perMinute?: number,
+): string {
+	if (since === undefined) return "";
+	const eachMs = perMinute ? 60_000 / perMinute : 0;
+	const standingMs = now - Date.parse(since);
+	return standingMs < Math.max(FLOOR_MS, TIMES_THE_PACE * eachMs)
+		? ""
+		: ` · stalled ${minutesOf(standingMs)} min on the judging agent: gbench judge`;
 }
