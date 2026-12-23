@@ -2347,3 +2347,26 @@ test("SQ6 P4 parity: a stopped round's wave tallies and its not-replayed words, 
 	);
 	expect(shown).toContain("· decided the stop");
 }, 60_000);
+
+test("SQ10 P6 parity: the held-back confirmations left, said alike by show exp:N's head and the page's experiments list (/api/experiments)", async () => {
+	const { showExperiment } = await import("../experiment/show-verb");
+	const { confirmationsLeftWordsOf } = await import("@graph-bench/contracts");
+	const { experimentsOverviewResponse } = await import("./experiments-route");
+	const { shopWith } = await import("../experiment/shop.fixture");
+	const shop = shopWith({});
+	await shop.judged(shop.start());
+	const page = (await experimentsOverviewResponse(shop.records).json()) as {
+		experiments: { confirmationsLeft?: number }[];
+	};
+	const left = page.experiments[0]?.confirmationsLeft;
+	// the shop's held-back conversations allow one confirmation, none taken yet
+	expect(left).toBe(1);
+	const shown = showExperiment(shop.context, {
+		verb: "show",
+		args: ["exp:1"],
+		flags: {},
+		folder: shop.folder,
+	}).text;
+	// the page's list says the same words (project-list.tsx's Results, contracts' confirmationsLeftWordsOf)
+	expect(shown).toContain(confirmationsLeftWordsOf(left));
+}, 60_000);

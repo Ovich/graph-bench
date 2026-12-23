@@ -114,7 +114,7 @@ test("filling: a row a served graph, its count, where from, its tags, stale, whe
 test("drafted: a line of its own, its goal in ink or its file, setup 1 of 4 and the next step", () => {
 	const html = shown({ pool: poolAt(14), setups: [setupAt(1)] });
 	expect(textOf(html)).toContain(
-		"Experiment Best Results Last intake should place every result the CV states, nothing invented setup 1 of 4 next: write its questions 17 min",
+		"Experiment Best Confidence interval Results Last intake should place every result the CV states, nothing invented setup 1 of 4 next: write its questions 17 min",
 	);
 	expect(html).toContain(
 		'data-component="ExperimentLine" data-testid="setup-line"',

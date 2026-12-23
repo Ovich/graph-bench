@@ -1,0 +1,128 @@
+/* NoiseBand (sequential-testing §4.1 item 3): the axis, no change a tick, the interval a thin line with the score its tick,
+   an arrowhead where it runs past an end; the noise band two short brackets, filled only while its mark's tip shows */
+.noise-band {
+	position: relative;
+	display: block;
+	min-width: 64px;
+	height: 16px;
+}
+.noise-band > * {
+	position: absolute;
+}
+.noise-band-axis {
+	inset: 7.5px 0 auto;
+	height: 1px;
+	background: var(--line2);
+}
+/* the two marks: 8 px tall, 3 px serifs, --faint at 3:1 at least in both themes */
+.noise-band-marks {
+	top: 4px;
+	height: 8px;
+	transition: background-color 0.15s;
+}
+.noise-band-marks::before,
+.noise-band-marks::after {
+	content: "";
+	position: absolute;
+	inset: 0 auto;
+	box-sizing: border-box;
+	width: 3px;
+	border: 1px solid var(--faint);
+}
+.noise-band-marks::before {
+	left: 0;
+	border-right: 0;
+}
+.noise-band-marks::after {
+	right: 0;
+	border-left: 0;
+}
+/* the fill only while the tip of the mark it stands in shows (NoiseTip names its tip then) */
+.noise-tip-mark[aria-describedby] .noise-band-marks {
+	background: color-mix(in srgb, var(--faint) 18%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+	.noise-band-marks {
+		transition: none;
+	}
+}
+.noise-band-zero {
+	top: 2px;
+	left: 50%;
+	width: 1px;
+	height: 12px;
+	margin-left: -0.5px;
+	background: var(--faint);
+}
+.noise-band-line {
+	top: 7px;
+	height: 2px;
+	border-radius: 1px;
+	background: var(--mute);
+	color: var(--mute);
+}
+/* past an end: the line stops at the axis's end with an arrowhead, 6 × 8 (main 7 × 11) */
+.noise-band-line.past-low::before,
+.noise-band-line.past-high::after {
+	content: "";
+	position: absolute;
+	top: 50%;
+	width: 6px;
+	height: 8px;
+	margin-top: -4px;
+	background: currentColor;
+}
+.noise-band-line.past-low::before {
+	left: 0;
+	clip-path: polygon(0 50%, 100% 0, 100% 100%);
+}
+.noise-band-line.past-high::after {
+	right: 0;
+	clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.noise-band-score {
+	top: 2px;
+	width: 2px;
+	height: 12px;
+	margin-left: -1px;
+	background: var(--ink);
+}
+.noise-band.ok :is(.noise-band-line, .noise-band-score) {
+	background: var(--ok);
+	color: var(--ok);
+}
+.noise-band.err :is(.noise-band-line, .noise-band-score) {
+	background: var(--err);
+	color: var(--err);
+}
+/* the main question's row: its graph 20 px, the line 3 px */
+.noise-band.main {
+	height: 20px;
+}
+.noise-band.main .noise-band-axis {
+	top: 9.5px;
+}
+.noise-band.main .noise-band-marks {
+	top: 6px;
+}
+.noise-band.main .noise-band-zero {
+	top: 1px;
+	height: 18px;
+}
+.noise-band.main .noise-band-line {
+	top: 8.5px;
+	height: 3px;
+	border-radius: 1.5px;
+}
+.noise-band.main .noise-band-line.past-low::before,
+.noise-band.main .noise-band-line.past-high::after {
+	width: 7px;
+	height: 11px;
+	margin-top: -5.5px;
+}
+.noise-band.main .noise-band-score {
+	top: 1px;
+	width: 3px;
+	height: 18px;
+	margin-left: -1.5px;
+}

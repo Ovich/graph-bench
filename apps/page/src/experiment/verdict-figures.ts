@@ -7,7 +7,6 @@ import {
 	type StandingWord,
 	scoreOf,
 	standingWordOf,
-	valueReachOf,
 } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
 import { identifierOf } from "./criterion-name";
@@ -91,18 +90,28 @@ const signed = (score: number): string => {
 };
 
 /** `+48`, `−10`, `0`; "" before it is judged. */
-export function figureOf(verdict: OverviewVerdict): string {
+export function figureOf(verdict: Scored): string {
 	const interval = verdict.winRate ?? verdict.difference;
 	return interval ? signed(scoreIn(verdict, interval.value)) : "";
 }
 
-/** `−10 to +100`; "" before it is judged. */
-export function intervalWordsOf(verdict: OverviewVerdict): string {
-	const interval = verdict.winRate ?? verdict.difference;
-	if (!interval) return "";
+/** What a range is scored by: the interval's kind and the question's grader. */
+type Scored = Pick<OverviewVerdict, "winRate" | "difference" | "grader">;
+
+/** A range on the question's own scale in the one score unit, held at ±100: `−22 to +24`. */
+export function rangeWordsOf(
+	verdict: Scored,
+	{ low, high }: { low: number; high: number },
+): string {
 	const bound = (value: number) =>
 		Number.isFinite(value) ? signed(scoreIn(verdict, value)) : "?";
-	return `${bound(interval.low)} to ${bound(interval.high)}`;
+	return `${bound(low)} to ${bound(high)}`;
+}
+
+/** `−10 to +100`; "" before it is judged. */
+export function intervalWordsOf(verdict: Scored): string {
+	const interval = verdict.winRate ?? verdict.difference;
+	return interval ? rangeWordsOf(verdict, interval) : "";
 }
 
 /** What a score comes from, in one sentence: `v2 preferred in 74 % of comparisons.`, `Passed: 75 % in original, 90 % in v2.` */
@@ -169,30 +178,6 @@ const STANDING_TOLD: Record<string, string> = {
 export const standingSentenceOf = (
 	verdict: Pick<OverviewVerdict, "standing" | "guardrail">,
 ): string => STANDING_TOLD[standingTold(verdict)] ?? standingTold(verdict);
-
-type Scaled = Pick<CriterionVerdict, "winRate" | "difference" | "grader">;
-
-const within = (share: number) => Math.max(0, Math.min(100, share * 100));
-
-/** Where a case's difference stands on the question's scale, 0 to 100, none of it at 50. */
-export const placeOn = ({ winRate, grader }: Scaled, delta: number): number =>
-	within((delta / (winRate ? 1 : valueReachOf(grader)) + 1) / 2);
-
-/** Where the score and its interval stand on that scale; none before it is judged. */
-export function placesOf(
-	verdict: Scaled,
-): { value: number; low: number; high: number } | undefined {
-	const { winRate, difference } = verdict;
-	const interval = winRate ?? difference;
-	if (!interval) return undefined;
-	const place = (value: number) =>
-		winRate ? within(value) : placeOn(verdict, value);
-	return {
-		value: place(interval.value),
-		low: place(interval.low),
-		high: place(interval.high),
-	};
-}
 
 /** `17 Dec`. */
 const dayOf = (at: string): string =>
