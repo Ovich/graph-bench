@@ -91,12 +91,14 @@ function watch(selector: string) {
 		for (const each of root.querySelectorAll<HTMLElement>(
 			"[data-case], [data-pair]",
 		)) {
-			const { case: of, pair } = each.dataset;
-			const key = of ? `case ${of}` : `pair ${pair}`;
+			// a quick look's case stands twice: under the quick look's band with its one pair, under its wave's with the others
+			const { case: of, pair, wave } = each.dataset;
+			const key = of ? `case ${of}${wave ? ` @${wave}` : ""}` : `pair ${pair}`;
 			put(key, each);
 			if (pair)
 				[...each.children].forEach((cell, at) => {
-					put(`${key}, cell ${at}`, cell);
+					// with the judges, one box over the row's cells (SQ11): the cells under it are where they were
+					if (!cell.classList.contains("pend")) put(`${key}, cell ${at}`, cell);
 				});
 		}
 		root.querySelectorAll(".dg").forEach((grid, nth) => {
@@ -134,9 +136,11 @@ function watch(selector: string) {
 			);
 			const counted = counts.slice(0, 3).map(Number);
 			// SH3-10: a question not judged yet says so in the CLI's words, which is no result: never a half
+			// a wave's partial result says too few, or not a verdict, honestly (sequential-testing §2.6): no half either
 			if (
 				result &&
 				result !== NOT_JUDGED_WORDS &&
+				!/too few|not a verdict/.test(result) &&
 				counted.reduce((sum, n) => sum + n, 0) < 6
 			)
 				watched.halves.push(`${name}: ${result}`);
@@ -316,7 +320,15 @@ for (const viewport of SIZES) {
 				"judging",
 				"judged",
 			]);
-			expect(watched.cell).toEqual(["ab out to-come", "ab to-come", "answer"]);
+			// hollow until replayed, one box with the judges, then its answer
+			// a check's answer can come before the judges' (each cell to come, then): never back, never twice
+			expect(
+				watched.cell.filter((each) => each !== "noise-tip-mark ab to-come"),
+			).toEqual([
+				"noise-tip-mark ab out to-come",
+				"noise-tip-mark ab to-come pend",
+				"answer",
+			]);
 			expect(await panel.evaluate((each) => each.scrollTop)).toBe(scrolled);
 			await expect(order.locator("option:checked")).toHaveText(
 				width === 820 ? "name" : "recorded",
@@ -348,7 +360,10 @@ for (const viewport of SIZES) {
 					"clear-to-trade-recruiter",
 				);
 				expect(await names()).not.toEqual(recorded);
-				expect((await names()).toSorted()).toEqual(recorded.toSorted());
+				// in the pick's order a quick look's case stands under two bands; by its results, once
+				expect((await names()).toSorted()).toEqual(
+					[...new Set(recorded)].toSorted(),
+				);
 				// a pair opened narrows the panel and its title takes a second line: it stays whole
 				await page.setViewportSize({ width: 1200, height: 730 });
 				await page.waitForTimeout(400);
