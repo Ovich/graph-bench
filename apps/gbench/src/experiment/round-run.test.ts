@@ -58,6 +58,10 @@ test("SQ5a: a version that can't win stops after the deciding wave, exit 0; its 
 	// the quick look's 6, then wave 1's 3 conversations' 9 cases filled to 3, the quick look's 3 reused
 	expect(sentOf(shop, name)).toHaveLength(6 + 9 * 3 - 3);
 	expect(answer.text).toContain("better out of reach after wave 1");
+	expect(answer.next).toEqual([
+		"stopped: better out of reach · commit a new idea, then gbench try",
+		`gbench show ${name} --not-won`,
+	]);
 	// held back untouched
 	const { test: heldBack = [] } = experimentOf(shop).setup.cases;
 	expect(heldBack.length).toBeGreaterThan(0);

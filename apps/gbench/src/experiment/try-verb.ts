@@ -389,7 +389,7 @@ function roundAnswer(
 				? [notReplayedWordsOf({ version: name, ...left, after: "stop" }).answer]
 				: []),
 		],
-		[stopHintOf(stop), gbenchLine("show", name)],
+		[stopHintOf(stop), gbenchLine("show", name, "--not-won")],
 		{
 			stopped: {
 				afterWave,
