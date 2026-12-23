@@ -933,7 +933,7 @@ test("SH3-13 parity: a hooked server with no capture file yet, its capture line 
 		mkdirSync(loaded, { recursive: true });
 		writeFileSync(join(loaded, String(process.pid)), "");
 		const { lines, status } = await both(context, [server.url]);
-		const { serverCaptureWordsOf } = (await import(
+		const { captureStatusWordsOf } = (await import(
 			join(
 				import.meta.dir,
 				"..",
@@ -942,10 +942,10 @@ test("SH3-13 parity: a hooked server with no capture file yet, its capture line 
 				"page",
 				"src",
 				"shell",
-				"server-capture-words.ts",
+				"server-status-words.ts",
 			)
 		)) as {
-			serverCaptureWordsOf: (server: {
+			captureStatusWordsOf: (server: {
 				capture?: string;
 			}) => string | undefined;
 		};
@@ -956,7 +956,7 @@ test("SH3-13 parity: a hooked server with no capture file yet, its capture line 
 			instance: { port: 0, startedAt: "", version: "" },
 		}).servers.find((each) => each.url === server.url);
 		expect(served?.capture).toBe("loaded");
-		const page = serverCaptureWordsOf(served ?? {});
+		const page = captureStatusWordsOf(served ?? {});
 		const cli = status.servers[server.url]?.capture;
 		expect(cli).toStartWith(page as string);
 		parity(lines, "a hooked server's capture line", cli);
@@ -1407,7 +1407,7 @@ test("V3-2c parity: a server set for capture on this build's hook whose process 
 		const server = serveAgent("agent");
 		stops.push(server.stop);
 		const { lines, status } = await both(context, [server.url]);
-		const { serverCaptureWordsOf } = (await import(
+		const { captureStatusWordsOf } = (await import(
 			join(
 				import.meta.dir,
 				"..",
@@ -1416,10 +1416,10 @@ test("V3-2c parity: a server set for capture on this build's hook whose process 
 				"page",
 				"src",
 				"shell",
-				"server-capture-words.ts",
+				"server-status-words.ts",
 			)
 		)) as {
-			serverCaptureWordsOf: (server: {
+			captureStatusWordsOf: (server: {
 				capture?: string;
 			}) => string | undefined;
 		};
@@ -1429,7 +1429,7 @@ test("V3-2c parity: a server set for capture on this build's hook whose process 
 			instance: { port: 0, startedAt: "", version: "" },
 		}).servers.find((each) => each.url === server.url);
 		expect(served?.capture).toBe("not-loaded");
-		const page = serverCaptureWordsOf(served ?? {});
+		const page = captureStatusWordsOf(served ?? {});
 		const cli = status.servers[server.url]?.capture;
 		expect(cli).toStartWith(page as string);
 		parity(lines, "a server that never loaded the hook", cli);
