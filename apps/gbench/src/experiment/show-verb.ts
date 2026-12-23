@@ -234,12 +234,14 @@ function heldBackLines(
 		: [];
 }
 
-/** Each version's round in waves (sequential-testing §3.6), from the RoundView the page reads. */
+/** Each version's round in waves (sequential-testing §3.6), from the RoundView the page reads; none set aside. */
 function roundLinesIn(records: Records, { n }: ExperimentRecord): string[] {
 	const clockOf = (iso: string) => localTimeText(iso).slice(11);
 	return (Overview.experimentOf(records, n)?.versions ?? []).flatMap(
-		({ name, round }) =>
-			round ? roundShowLinesOf(round, name, Date.now(), clockOf) : [],
+		({ name, round, setAside }) =>
+			round && !setAside
+				? roundShowLinesOf(round, name, Date.now(), clockOf)
+				: [],
 	);
 }
 

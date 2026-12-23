@@ -19,7 +19,10 @@ const REWORDED = FILE.replace(
 async function threeVersions() {
 	const shop = shopWith();
 	await shop.judged(shop.start());
-	await shop.judged(shop.tryIt(shop.worktree("a", "it comes, thank you")));
+	// --full: read whole, not stopped once better is out of reach
+	await shop.judged(
+		shop.tryIt(shop.worktree("a", "it comes, thank you"), { full: true }),
+	);
 	await shop.judged(shop.tryIt(shop.worktree("b", FIRST)));
 	const setAside = (names: string[], undo = false) =>
 		setAsideVerb(shop.context, {
@@ -123,7 +126,10 @@ test("the original is never set aside, nor a version not in the experiment", asy
 test("a parent set aside: the version built on it keeps its comparison with it, judged again with it at a change of questions", async () => {
 	const shop = shopWith();
 	await shop.judged(shop.start());
-	await shop.judged(shop.tryIt(shop.worktree("a", "it comes, thank you")));
+	// --full: read whole, not stopped once better is out of reach
+	await shop.judged(
+		shop.tryIt(shop.worktree("a", "it comes, thank you"), { full: true }),
+	);
 	const child = shop.worktree("b", FIRST, "a");
 	await shop.judged(shop.tryIt(child));
 	await setAsideVerb(shop.context, {

@@ -201,7 +201,22 @@ function wavedRoundOf(
 	// the version it was built on, drawn once the round is complete
 	const sent = replaysCountOf(records, experiment, version, tuning);
 	const replays = { ...sent, of: sent.done };
-	if (!view.judgments.of) return { waves: [{ cases: tuning, replays }] };
+	// a line drawing again after the round (start re-asking a changed question): its own judgments alone, one count
+	const isDrawingAgain =
+		judged.drawnBefore > 0 &&
+		judged.comparisons.some(({ n }) => n > judged.drawnBefore);
+	if (isDrawingAgain)
+		return {
+			waves: [
+				{
+					cases: tuning,
+					replays,
+					judgments: judgmentsCountOf(records, judged),
+				},
+			],
+			confirming,
+		};
+	if (!view.judgments.done) return { waves: [{ cases: tuning, replays }] };
 	const beside = judged.comparisons.filter(({ setup }) => !setup.wave);
 	const besideCount = judgmentsCountOf(records, {
 		...judged,
@@ -213,9 +228,10 @@ function wavedRoundOf(
 			{
 				cases: tuning,
 				replays,
+				// its waves all judged: what they asked is what came in, whatever a later --replays plans
 				judgments: {
 					done: view.judgments.done + besideCount.done,
-					of: view.judgments.of + besideCount.of,
+					of: view.judgments.done + besideCount.of,
 					timed: judgingTimedOf(records, judged.comparisons),
 				},
 			},

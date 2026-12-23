@@ -46,6 +46,12 @@ test("the goal, each version with one word a question, what was sent and what is
 			/ · (under a minute|\d+ min|\d+ h( \d+ min)?) · from \d\d:\d\d/g,
 			" · <took> · from <hh:mm>",
 		)
+		// SQ6: each round's lines, timed alike
+		.replace(
+			/round started \d\d:\d\d · (under a minute|\d+ min|\d+ h( \d+ min)?)/g,
+			"round started <hh:mm> · <took>",
+		)
+		.replace(/ · \d\d:\d\d–\d\d:\d\d/g, " · <hh:mm>–<hh:mm>")
 		.split("\n");
 	expect(untimed).toEqual([
 		// SQ6: the confirmations the conversations held back still allow, on the experiment line (sequential-testing §3.6)
@@ -54,6 +60,16 @@ test("the goal, each version with one word a question, what was sent and what is
 		"  asks says when, kind, length",
 		"  v1 · it says: Monday it comes, thank you · better says when · no loss seen kind, length",
 		"  v2 · it says: it comes · worse says when, kind · no loss seen length",
+		// each version's round in waves (sequential-testing §3.6)
+		"  v1 · round started <hh:mm> · <took>",
+		"    quick look · 6 conversations · 6 replays · 24 judgments · won 6 of 6 · <hh:mm>–<hh:mm>",
+		"    wave 1 · 3 conversations · 6 replays · 24 judgments · won 3 of 3 · <hh:mm>–<hh:mm>",
+		"    wave 2 · 3 conversations · 6 replays · 24 judgments · won 3 of 3 · <hh:mm>–<hh:mm>",
+		"  v2 · round started <hh:mm> · <took>",
+		"    quick look · 6 conversations · 6 replays · 24 judgments · not won: 6 of 6 judged · <hh:mm>–<hh:mm>",
+		"    wave 1 · 3 conversations · 6 replays · 24 judgments · not won: 3 of 3 judged · <hh:mm>–<hh:mm>",
+		"    wave 2 · 3 conversations · 6 replays · 24 judgments · not won: 3 of 3 judged · <hh:mm>–<hh:mm>",
+		"    --full: no early stop; better was out of reach after the quick look",
 		"  54 replays · $0.54 · left $49.46",
 		"  original replays · done · <took> · from <hh:mm>",
 		"  v2 replays · done · <took> · from <hh:mm>",
