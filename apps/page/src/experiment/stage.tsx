@@ -1,6 +1,6 @@
 // Where an experiment or a version stands (prototype live-story, T50): one track of five stages, the one under way filled
-// by its share, then its words; at a version's head the five named, and under them two lines kept for what is under way or
-// what stopped it, its cause and who acts. The words are the instance's, the same the CLI prints.
+// by its share, then its words; at a version's head the five named, what stopped one, its cause and who acts, or what is
+// late on it, in its tip (sequential-testing §4.1: no line under them). The words are the instance's, the same the CLI prints.
 import {
 	type ExperimentStage,
 	STAGE_ORDER,
@@ -9,13 +9,7 @@ import {
 } from "@graph-bench/contracts";
 import { useId, useRef } from "react";
 import { useNow } from "../lib/clock";
-import {
-	StageTime,
-	StageTipWords,
-	totalWords,
-	useTappedTip,
-	WordsWithTimeLeft,
-} from "./stage-time";
+import { StageTime, StageTipWords, useTappedTip } from "./stage-time";
 import "./stage.css";
 
 /** The track's boxes: every stage but the end. */
@@ -118,11 +112,12 @@ export function StageTrack({
 	);
 }
 
-/** The five stages named, at a version's head, each with how far it is. */
+/** The five stages named, at a version's head, each with how far it is; the one stopped or late says why in its tip. */
 export function StageSteps(props: { stage: ExperimentStage; version: string }) {
 	const { stage } = props;
 	// T149: each box its time, ticking a minute at a time while one runs; its tip on hover, Tab or a tap
 	const now = useNow(60_000);
+	const late = lateWords(stage, useNow(5_000));
 	const tips = useId();
 	const steps = useRef<HTMLDivElement>(null);
 	const isOpen = useTappedTip(steps);
@@ -174,6 +169,14 @@ export function StageSteps(props: { stage: ExperimentStage; version: string }) {
 								version={props.version}
 								now={now}
 							/>
+							{place === "halt" && stage.halt && (
+								<p className="stage-tip-why">
+									<HaltWords halt={stage.halt} />
+								</p>
+							)}
+							{place === "now" && late && (
+								<p className="stage-tip-why">{late}</p>
+							)}
 						</span>
 					</div>
 				);
@@ -188,7 +191,7 @@ const WHO = {
 	person: "your agent waits for your yes.",
 } as const;
 
-/** What stopped it, its cause whole and who acts next; at a version's head and a pair's. */
+/** What stopped it, its cause whole and who acts next; in a stage's tip, the verdict chip's and at a pair's halt. */
 export const HaltWords = ({
 	halt,
 }: {
@@ -200,25 +203,3 @@ export const HaltWords = ({
 		<b className="stage-who">Next:</b> {WHO[halt.who]}
 	</span>
 );
-
-/** Three lines kept under the steps, always: what is under way, or what stopped it; nothing moves when it comes. */
-export function StageLine({ stage }: { stage: ExperimentStage }) {
-	const late = lateWords(stage, useNow(5_000));
-	return (
-		<p className="stage-line" data-component="StageLine">
-			{stage.halt ? (
-				<HaltWords halt={stage.halt} />
-			) : (
-				<>
-					{/* T150: the time left a word to point at, its tip how it is computed */}
-					<WordsWithTimeLeft stage={stage} />
-					{late && <span className="xp-faint"> · {late}</span>}
-					{/* T149: the finished track's total */}
-					{totalWords(stage) && (
-						<span className="xp-faint">{totalWords(stage)}</span>
-					)}
-				</>
-			)}
-		</p>
-	);
-}

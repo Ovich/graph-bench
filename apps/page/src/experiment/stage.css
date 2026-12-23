@@ -165,7 +165,8 @@
 		display: inline;
 	}
 }
-/* StageTip (T149, T150): a stage's times whole, on hover, Tab and a tap; the time left's how it is computed */
+/* StageTip (T149, T150): a stage's times whole, on hover, Tab and a tap; the time left's how it is computed; what stopped
+ * it, or is late on it */
 .stage-tip {
 	position: absolute;
 	z-index: 5;
@@ -215,31 +216,13 @@
 	border-top: 1px solid var(--line);
 	color: var(--mute);
 }
-:is(.stage-steps > div:focus-visible, .stage-steps > div.open, .time-left)
-	> .stage-tip {
+:is(.stage-steps > div:focus-visible, .stage-steps > div.open) > .stage-tip {
 	display: block;
 }
 @media (hover: hover) {
 	.stage-steps > div:hover > .stage-tip {
 		display: block;
 	}
-}
-/* TimeLeft (T150): the line's time left, pointed at for how it is computed */
-.time-left {
-	position: relative;
-	display: inline-block;
-	padding: 0;
-	border: 0;
-	background: none;
-	color: inherit;
-	font: inherit;
-	border-radius: 3px;
-	text-decoration: underline dotted var(--faint);
-	text-underline-offset: 3px;
-	cursor: help;
-}
-.time-left .stage-tip {
-	top: calc(1.5em + 4px);
 }
 /* the phone: the five stacked, one a row, the name left, count and time right, the bar under it; nothing cut */
 @media (max-width: 640px) {
@@ -274,15 +257,7 @@
 		max-width: calc(100% - 20px);
 	}
 }
-/* StageLine: three lines kept, so a halt arriving moves nothing under it */
-.stage-line {
-	position: relative;
-	min-height: 4.5em;
-	margin: 0 0 12px;
-	color: var(--mute);
-	font-size: var(--t2);
-	line-height: 1.5;
-}
+/* HaltWords: what stopped it, in a stage's tip, the verdict chip's and a pair's halt */
 .stage-cause {
 	color: var(--err);
 }
