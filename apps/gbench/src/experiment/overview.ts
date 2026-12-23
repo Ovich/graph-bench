@@ -483,12 +483,12 @@ function experimentShown(
 			}
 		: {};
 	// D2-2: the version its line stopped at says the files waiting too: its next line follows from them; D3-4: so does
-	// one whose judges are still to answer
+	// one whose judges are still to answer with no line at work on it (a line's own judging says its count, never a wait)
 	const versions = shown.map((each) => {
 		if (!each.stage) return each;
 		if (halt && each.name === haltedName)
 			return { ...each, stage: { ...each.stage, halt, ...waiting } };
-		return isJudgingLeft(each.stage)
+		return !each.progress && isJudgingLeft(each.stage)
 			? { ...each, stage: { ...each.stage, ...waiting } }
 			: each;
 	});
