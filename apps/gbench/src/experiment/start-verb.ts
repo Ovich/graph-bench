@@ -181,11 +181,10 @@ function finishedText(
 	records: Records,
 	held: ExperimentRecord,
 ): string | undefined {
-	const shown =
-		held.state === "ended" &&
-		Overview.of(records).experiments.find((each) => each.n === held.n);
-	return shown && shown.ended === "finished"
-		? `${experimentAddress(held.n)} ended: ${shown.stage?.words ?? "finished"}; its file starts it no more: another experiment takes other cases, steps or original`
+	const finished =
+		held.state === "ended" ? Overview.finishedWordsOf(records, held) : undefined;
+	return finished
+		? `${experimentAddress(held.n)} ended: ${finished}; its file starts it no more: another experiment takes other cases, steps or original`
 		: undefined;
 }
 

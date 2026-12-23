@@ -1,6 +1,6 @@
 // T141: a pin belongs to its experiment. Once finish ended it, a new start of the same file is measured from the file's
 // `original:`, else HEAD, and the dry run says so; with nothing committed since, SH3-11 holds: the dry run says start refuses.
-import { expect, setDefaultTimeout, test } from "bun:test";
+import { expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { git } from "../lib/git-fixture";
 import { Overview } from "./overview";
 import { shopWith } from "./shop.fixture";
@@ -47,7 +47,11 @@ test("finish ended it and nothing committed since: the dry run says start refuse
 		"started now it is refused: exp:1 ended: finished; its file starts it no more",
 	);
 	expect(checked.next[0]).toBe("gbench show");
+	// the one ended experiment read, never the page's whole overview
+	const wholeOverview = spyOn(Overview, "of");
 	const again = await shop.start();
+	expect(wholeOverview).not.toHaveBeenCalled();
+	wholeOverview.mockRestore();
 	expect(again.exit).toBe(2);
 	expect(again.text).toStartWith(
 		"exp:1 ended: finished; its file starts it no more",
