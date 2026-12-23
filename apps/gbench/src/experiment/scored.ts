@@ -160,8 +160,11 @@ export async function judged(
 		const now = Date.now();
 		const isTaken = files.some(({ path }) => Compare.isOut(path, handed, now));
 		const askedAt = Work.judgeAskedAt(records);
-		// C3-4: one that asked during this line is there, only busy (its judges of an earlier set coming back): the answer wait
-		const isHeardInLine = askedAt >= (Work.began(records)?.at ?? now);
+		// C3-4: one that asked during this line is there, only busy (its judges of an earlier set coming back): the answer wait;
+		// J-1: so is one still in its loop since an earlier line, never told nothing was left
+		const isHeardInLine =
+			askedAt >= (Work.began(records)?.at ?? now) ||
+			Work.isJudgeInLoop(records, wait.answerMs);
 		const absentMostMs = isHeardInLine ? wait.answerMs : wait.takenMs;
 		if (!isTaken && now - Math.max(heardAt, askedAt) > absentMostMs)
 			throw new Stopped(

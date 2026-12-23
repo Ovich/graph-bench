@@ -46,6 +46,8 @@ interface Underway {
 	handed: HandedOut;
 	/** The project's records as last asked through: one closed and opened again (an upgrade) is written through the new. */
 	records: Records;
+	/** When this bench first held the project, epoch ms: a line it finds cut off is waited for so long after (J-1). */
+	heldSince: number;
 }
 
 /** By project: each checkout has a records object of its own. */
@@ -61,6 +63,7 @@ function underwayIn(records: Records): Underway {
 		before: 0,
 		handed: new Map(JSON.parse(records.meta.get(HANDED_OUT_KEY) ?? "[]")),
 		records,
+		heldSince: Date.now(),
 	}));
 	underway.records = records;
 	return underway;
@@ -70,6 +73,12 @@ const HANDED_OUT_KEY = "judge_files_handed_out";
 
 /** When a judging agent last asked for files (`gbench judge`), epoch ms: kept in the records, every checkout's lines read it. */
 const JUDGE_ASKED_KEY = "judge_asked_at";
+/** When `gbench judge` last told its agent to stop (nothing left, or a stop), epoch ms: one that asked since is still in its loop. */
+const JUDGE_ENDED_KEY = "judge_ended_at";
+/** The line under way, as typed, kept in the records until it ends: a bench that ended under it finds it cut off (J-1). */
+const LINE_UNDER_WAY_KEY = "line_under_way";
+/** How long after a bench starts a line it finds cut off is waited for: the line typed again rejoins it (J-1). */
+const CUT_OFF_WAIT_MS = 10 * 60_000;
 
 export const Work = {
 	/** A judging agent is there: `gbench judge` asked now, or still waits. */
@@ -79,6 +88,29 @@ export const Work = {
 	/** When a judging agent last asked, epoch ms; 0 when none ever did. */
 	judgeAskedAt: (records: Records): number =>
 		Number(records.meta.get(JUDGE_ASKED_KEY) ?? 0),
+	/** `gbench judge` told its agent to stop: an ask before it is no agent in its loop any more. */
+	judgeToldToEnd(records: Records): void {
+		records.meta.set(JUDGE_ENDED_KEY, String(Date.now()));
+	},
+	/**
+	 * J-1: a judging agent still in its loop: it asked within `withinMs` and was not told to stop since, though busy with
+	 * its judges of the last wave.
+	 */
+	isJudgeInLoop: (records: Records, withinMs: number): boolean => {
+		const askedAt = Number(records.meta.get(JUDGE_ASKED_KEY) ?? 0);
+		const toldAt = Number(records.meta.get(JUDGE_ENDED_KEY) ?? 0);
+		return askedAt > toldAt && Date.now() - askedAt < withinMs;
+	},
+	/**
+	 * J-1: the line that was under way when the bench ended, as typed, while none runs and this bench started not long
+	 * ago: typed again it goes on and hands out more judge files; undefined otherwise.
+	 */
+	cutOff: (records: Records): string | undefined => {
+		const now = underwayIn(records);
+		if (now.lines.size || Date.now() - now.heldSince >= CUT_OFF_WAIT_MS)
+			return undefined;
+		return records.meta.get(LINE_UNDER_WAY_KEY) || undefined;
+	},
 	/** `work` done after what is under way, its answer given to every line that asks the same; `key` tells it from another of the same line. */
 	done(
 		{
@@ -101,6 +133,7 @@ export const Work = {
 				at: Date.now(),
 				recordedAt: clock().getTime(),
 			};
+			now.records.meta.set(LINE_UNDER_WAY_KEY, line.trim());
 			now.before = records.comparisons.newest(1)[0]?.n ?? 0;
 			return work();
 		});
@@ -120,6 +153,7 @@ export const Work = {
 		const ended = now.last.then(() => {
 			now.lines.delete(asked);
 			if (!now.lines.size) {
+				now.records.meta.set(LINE_UNDER_WAY_KEY, "");
 				now.began = undefined;
 				now.doing = "";
 				now.replays = NONE_IN_FLIGHT;
