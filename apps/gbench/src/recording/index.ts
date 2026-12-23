@@ -163,7 +163,8 @@ function summaries(records: Records): RecordingSummary[] {
 }
 
 /** Turns recording on: a new recording opens, unless one is open. `"the page"`: its Record switch, stamped so in the on
- * line (V4-7b) unless words already turned it on. */
+ * line (V4-7b) unless words already turned it on; else `record on`, whose own row says it: the on line folds into it,
+ * one act in Activity (D3-2). */
 function start(context: InstanceContext, by?: "the page"): RecordingRecord {
 	const { records } = context;
 	const already = records.recordings.current();
@@ -175,6 +176,7 @@ function start(context: InstanceContext, by?: "the page"): RecordingRecord {
 			kind: "event",
 			act: true,
 			text: `${onWordsOf(records.project)}: its runs are kept`,
+			...(by ? {} : { saidByVerb: true as const }),
 		});
 	return opened;
 }

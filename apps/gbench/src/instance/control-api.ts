@@ -159,13 +159,14 @@ function failedAnswer(
 /** How far back a read looks for its own words before it is a row again. */
 const ROWS_A_READ_LOOKS_BACK = 200;
 
-/** D2-11: the Activity's newest row with these words, nothing acted since it: a read that says them again is no new row. */
+/** D2-11: the Activity's newest row with these words, nothing acted since it: a read that says them again is no new row;
+ * D3-2: nor one whose words a row since says first, more after them (`record on`'s line, then the status read). */
 function isToldSinceLastAct(
 	{ records }: InstanceContext,
 	text: string,
 ): boolean {
 	for (const row of records.activity.tail(ROWS_A_READ_LOOKS_BACK).reverse()) {
-		if (row.text === text) return true;
+		if (row.text === text || row.text.startsWith(`${text} · `)) return true;
 		if (row.act) return false;
 	}
 	return false;
