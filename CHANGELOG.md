@@ -62,7 +62,7 @@
 - The brief writes the running experiment in its own numbering, as `show` does.
 - A count of one sample says "1 sample".
 - Only what changed is asked again. A judgment handed out exactly as one already answered in the same experiment (same question, case, outputs, order and round) takes that answer, answers from before this release included where everything they were drawn from was recorded. After a reader changes, only the items whose output changed are asked again. The dry run, `start`, `try` and `finish` say it as one count: "reader changed: N judgments asked again on the kept replays, M replays". A reader changed alone that asks nothing again keeps the set of questions; a changed check is a new set.
-- Every stage under way says its time left, from the records: replays from their pace, judging from its rate over the last minutes ("~50/min, about 6 min left"). A stage that stalls says so in its own words, "stalled 16 min on v7's server: gbench doctor" or "stalled 6 min on the judging agent: gbench judge", in bare `gbench` and on the page alike. Replays count those back, and those in flight beside them once none came back for a minute.
+- Every stage under way says its time left, from the records: replays from their pace, judging from its rate over the last minutes ("about 6 min left"). A stage that stalls says so in its own words, "stalled 16 min on v7's server: gbench doctor" or "stalled 6 min on the judging agent: gbench judge", in bare `gbench` and on the page alike. Replays count those back, and those in flight beside them once none came back for a minute. The stall clock and a stage's start come from the records, so a restart of the bench does not reset them.
 - A stage never goes backwards: a version all in stays at its last stage ("v2 judged"). A version not in the line under way keeps where its records stand.
 - A version mid-replay is named one way in bare `gbench`, `show exp:<n>`, a held line and the page.
 - A version's head says "judges asked <when>" until every judge file is answered. `show exp:<n>` puts judge files waiting, and `gbench judge`, first. One line judging several versions heads its stage with every judgment it asked.
@@ -81,6 +81,9 @@
 - A first run under a cap says it has no price yet, so the cap counts it after it runs.
 - `start` with no kept run says whether recording is on, and offers the run the graph's input takes first. With recording off, its lines ask `record on --ok`, then `record -- <app>`.
 - `gbench show` with no experiment yet is a plain read, exit 0, with the start line. Strategic verbs end on what comes next. A JS project not installed is told its install.
+- `start` after an ended experiment reads that experiment alone, not every experiment of the project.
+- Bare `start` drafts its proposal from the graphs only when `gbench.json` is refused. Any other failure is said, never passed over.
+- A judge file, the smaller file it is handed out again in, and its fingerprint show the judges the same lines.
 - Smaller words: "1 answered sample", "2 faults on 1 line", one name for a draw's new cases, bare `gbench` says "stopped" once, and `start --help` shows `final` and `work_on` under `agent:`.
 
 ### Stability and speed
@@ -96,6 +99,8 @@
 - A run that fails on its server's missing model key names it, and says to put it in `.env` and restart. `doctor` says it too.
 - `run --thread` with an id that is not a UUID is refused before anything is sent, with `show <graph>` next. The server refused it before.
 - A notice said once (a gather, a version server, disk freed…) is said by the first bare `gbench` or `doctor`, and kept as an Activity row.
+- A one-time notice is never lost when two readers take it at once: the CLI's line, its Activity row and the banner each keep it.
+- After an upgrade, a down mark an older build left is cleared once its server answers.
 - A busy bench never marks an answering server down.
 - `attach` takes `localhost`, `127.0.0.1` and `[::1]` on the same port as one server.
 - Command lines the bench prints are in the form gbench was invoked with (`npx …` or `gbench`), on the page too.
@@ -114,6 +119,8 @@
 - Nothing is cut off or moves at 1536 or 1920 px wide.
 - The Store view.
 - One loader everywhere a pane reads: the graph mark after 150 ms, and one line at 10 s ("this is taking long: `gbench` shows why"). Cells and menus keep a dash.
+- Each stage box of an experiment's track has a quiet time line: how long it took, or its time left, shorter in a narrow box. Its tip, on hover, Tab or tap, says how the time left is computed. A finished track shows its total. On a phone the stages are rows. Nothing moves as the times change.
+- The loader's mark and its 10 s line appear on time, never a moment early.
 - Motion means two things only: reading (the loader) and live (the pulse). Other animations are gone.
 - The gathered banner shows the last day's notices. Closing it hides them on the page alone; the CLI's line is untouched.
 - The keyboard: a tip on focus, what is opened has the keys, the first `j` opens a row.
