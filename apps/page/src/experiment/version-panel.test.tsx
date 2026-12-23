@@ -30,7 +30,13 @@ import {
 } from "./experiment.fixture";
 import { IntervalTip, readingOf } from "./interval-graph";
 import { groupsOf } from "./questions";
-import { figureOf, intervalWordsOf, resultOf, toldOf } from "./verdict-figures";
+import {
+	figureOf,
+	intervalWordsOf,
+	resultOf,
+	toldOf,
+	tooFewWordsOf,
+} from "./verdict-figures";
 import {
 	placeOf,
 	VersionList,
@@ -697,6 +703,21 @@ test("V5-4: a question on too few cases reads the CLI's `can't tell · too few c
 	expect(textOf(gridOf([few]))).toContain("can&#x27;t tell · too few cases");
 	const coming = { ...few, answered: { count: 1, of: 8 } };
 	expect(textOf(gridOf([coming]))).not.toContain("too few cases");
+});
+
+test("D4-4: a question on too few cases has no score, and its result says why in its tooltip, as the CLI and the list do", () => {
+	const few: CriterionVerdict = {
+		...tone,
+		standing: "too few cases",
+		withinSpread: undefined,
+		guardrail: undefined,
+	};
+	const html = gridOf([few]);
+	expect(textOf(html)).toBe(
+		"Criterion Result Worse Same Better Score Confidence interval 1 tone can&#x27;t tell · too few cases 1 1 0",
+	);
+	expect(html).toContain(`title="${tooFewWordsOf(few)}"`);
+	expect(tooFewWordsOf(few)).toContain("a result needs");
 });
 
 test("D4-5: a version whose replays are still coming in opens at its replays, its real count, never at an earlier comparison's pairs", () => {

@@ -34,6 +34,7 @@ import {
 	noResultWordsOf,
 	resultOf,
 	scoreToldOf,
+	tooFewWordsOf,
 } from "./verdict-figures";
 
 /** `3/3` as people read it: `3 of 3 replays`. */
@@ -139,11 +140,22 @@ export function criterionColumnsOf(
 	const countOf = (way: Way) => (verdict: CriterionVerdict) => (
 		<Count {...{ way, verdict, detail, choice, onShow }} />
 	);
-	/** SH3-10, V5-4: no result yet, in the CLI's words. */
+	/** SH3-10, V5-4: no result yet, in the CLI's words; D4-4: on too few cases, why in its tooltip, as the list says it. */
 	const noResultCell = (verdict: CriterionVerdict) => {
 		const words = noResultWordsOf(verdict);
-		return words && <span className="xp-faint">{words}</span>;
+		return (
+			words && (
+				<span className="xp-faint" title={tooFewWordsOf(verdict)}>
+					{words}
+				</span>
+			)
+		);
 	};
+	/** D4-4: a question on too few cases has no score, as the CLI and the list give none. */
+	const scored =
+		(cell: (verdict: CriterionVerdict) => ReactNode) =>
+		(verdict: CriterionVerdict) =>
+			verdict.standing !== "too few cases" && whole(cell)(verdict);
 	const resultCell = whole((verdict) => {
 		// V5-4: too few cases once every answer is in, never while they come
 		const noResult = noResultCell(verdict);
@@ -237,7 +249,7 @@ export function criterionColumnsOf(
 				? (verdict) => (
 						// its room held from the first replay on, whatever the font: nothing beside it moves once it is said
 						<small className="xp-room" data-room={WIDEST_INTERVAL}>
-							{whole(() => (
+							{scored(() => (
 								<span
 									className="xp-score-interval"
 									title={`${scoreToldOf(verdict, a, b)}\nConfidence interval: ${intervalWordsOf(verdict)}`}
@@ -248,7 +260,7 @@ export function criterionColumnsOf(
 							))(verdict)}
 						</small>
 					)
-				: whole((verdict) => (
+				: scored((verdict) => (
 						<span title={scoreToldOf(verdict, a, b)}>{figureOf(verdict)}</span>
 					)),
 		},
