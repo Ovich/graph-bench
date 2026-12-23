@@ -886,7 +886,6 @@
 	}
 }
 /* the main question's row, the Confidence interval its main element: 42 px (sequential-testing §4.1 item 3) */
-[data-component="CriterionGrid"]
-	.dg-row:has(.interval-cell.main, .interval-few) {
+[data-component="CriterionGrid"] .dg-row:has(.interval-slot.main) {
 	min-height: 42px;
 }

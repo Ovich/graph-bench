@@ -123,6 +123,8 @@ export const experimentLineColumns = (now: number): ListColumn[] => [
 		givesWay: 2,
 		least: 240,
 		most: 360,
+		// as wide with no result yet as with one: nothing moves when it comes (nothing-moves)
+		room: 360,
 		cell: ({ main }) =>
 			main ? (
 				<ExperimentInterval main={main} />

@@ -242,18 +242,26 @@ function columnsOf(
 			head: <IntervalHead needed={mainQuestion?.needed} />,
 			fills: true,
 			least: isNarrow ? INTERVAL_NARROW : INTERVAL_LEAST,
-			cell: whole((verdict) => (
-				<CriterionInterval
-					verdict={verdict}
-					isMain={verdict.reading === mainQuestion?.reading}
-					conversations={detail.conversations}
-					tip={criterionTipOf(verdict, cases, a, b)}
-					onCases={() => {
-						choice.onFilter({ all: true }, worstFirst(verdict.reading));
-						onShow();
-					}}
-				/>
-			)),
+			// the main question's row as tall from the first replay on as with its result: nothing moves when it comes
+			cell: (verdict) => {
+				const isMain = verdict.reading === mainQuestion?.reading;
+				return (
+					<span className={`interval-slot${isMain ? " main" : ""}`}>
+						{whole(() => (
+							<CriterionInterval
+								verdict={verdict}
+								isMain={isMain}
+								conversations={detail.conversations}
+								tip={criterionTipOf(verdict, cases, a, b)}
+								onCases={() => {
+									choice.onFilter({ all: true }, worstFirst(verdict.reading));
+									onShow();
+								}}
+							/>
+						))(verdict)}
+					</span>
+				);
+			},
 		},
 		{
 			key: "beside",
