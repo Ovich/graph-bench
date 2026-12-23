@@ -31,7 +31,12 @@ import {
 import { IntervalTip, readingOf } from "./interval-graph";
 import { groupsOf } from "./questions";
 import { figureOf, intervalWordsOf, resultOf, toldOf } from "./verdict-figures";
-import { VersionList, VersionsPanel, versionsListed } from "./version-list";
+import {
+	placeOf,
+	VersionList,
+	VersionsPanel,
+	versionsListed,
+} from "./version-list";
 import { VersionMenu } from "./version-menu";
 import { sidesOf, VersionPanel } from "./version-panel";
 
@@ -692,4 +697,29 @@ test("V5-4: a question on too few cases reads the CLI's `can't tell · too few c
 	expect(textOf(gridOf([few]))).toContain("can&#x27;t tell · too few cases");
 	const coming = { ...few, answered: { count: 1, of: 8 } };
 	expect(textOf(gridOf([coming]))).not.toContain("too few cases");
+});
+
+test("D4-5: a version whose replays are still coming in opens at its replays, its real count, never at an earlier comparison's pairs", () => {
+	const replaying = versionNamed("v2", {
+		why: "warmer words",
+		result: 6,
+		stage: {
+			at: 2,
+			words: "replaying v2 · 380 of 480 replays",
+			done: 380,
+			of: 480,
+			unit: "replays",
+		},
+	});
+	expect(placeOf(experiment, replaying)).toEqual({
+		experiment: 1,
+		version: "v2",
+	});
+	// its replays all in, at its result again
+	expect(
+		placeOf(experiment, {
+			...replaying,
+			stage: { at: 3, words: "judging v2", done: 0, of: 60 },
+		}),
+	).toEqual({ experiment: 1, comparison: 6 });
 });
