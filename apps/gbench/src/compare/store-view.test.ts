@@ -333,3 +333,32 @@ test("H-1: a write before the app read the item is `write … · before not read
 		'add ["profile_writes","person","u1"] "w-3": 1',
 	]);
 });
+
+test("G-8: the calls line counts every call by op, past the 40 listed, so the operations add up beside the items the changes count", () => {
+	const ns = ["profile_writes", "u1"];
+	const view = storeViewOf({ namespaces: [], items: [] }, [
+		...Array.from({ length: 30 }, (_, n) => ({
+			...head,
+			seq: n + 1,
+			op: "put",
+			namespace: ns,
+			key: `w-${n % 8}`,
+			value: n,
+			beforeNotRead: n < 8 ? true : undefined,
+		})),
+		...Array.from({ length: 15 }, (_, n) => ({
+			...head,
+			seq: 31 + n,
+			op: "get",
+			namespace: ns,
+			key: `w-${n % 2}`,
+			result: null,
+		})),
+	] as StoreLine[]);
+	const lines = storeViewLines(view);
+	expect(lines).toContain("calls (45): 30 put, 15 get");
+	expect(lines).toContain("  … 5 more calls");
+	expect(lines.find((line) => line.startsWith("changes ("))).toBe(
+		"changes (8): 8 written",
+	);
+});

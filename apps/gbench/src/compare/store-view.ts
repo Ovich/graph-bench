@@ -5,6 +5,7 @@ import {
 	BEFORE_NOT_READ,
 	changeKindsText,
 	LARGE_NAMESPACE_ITEMS,
+	opKindsText,
 	type StoreChange,
 	type StoreItem,
 	type StoreLine,
@@ -267,6 +268,11 @@ export function storeViewLines(view: StoreView): string[] {
 			]
 				.filter(Boolean)
 				.join(" "),
+		).map((line, at) =>
+			// G-8: every call counted, by op, whatever is listed
+			at === 0 && view.ops.length
+				? `calls (${view.ops.length}): ${opKindsText(view.ops)}`
+				: line,
 		),
 		...(callsLeft > 0 ? [`  … ${callsLeft} more calls`] : []),
 		...section("changes", view.changes, changeLine).map((line, at) =>

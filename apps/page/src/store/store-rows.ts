@@ -4,6 +4,7 @@
 import {
 	BEFORE_NOT_READ,
 	changeKindsText,
+	opKindsText,
 	type RunTask,
 	type StoreOp,
 	type StoreView,
@@ -358,6 +359,8 @@ export function storeCountsOf(view: StoreView) {
 		changed: view.changes.length,
 		changeKinds: changeKindsText(view.changes),
 		operations: view.ops.length,
+		// G-8: what the operations are, so they add up beside the items the changes and the chips count
+		opKinds: opKindsText(view.ops),
 		misses: view.ops.filter((op) => op.miss).length,
 		searchedOutside: view.searchedOutside?.length ?? 0,
 	};

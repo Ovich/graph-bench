@@ -83,7 +83,11 @@ test('its facts (SH3-14): its changes by kind, never "of" a count read as the st
 		'data-testid="store-written">3</b> changes: 1 added, 1 edited, 1 removed',
 	);
 	expect(markup).not.toContain("changed of");
-	expect(markup).toContain("<b>6</b> operations");
+	// G-8: the operations by op, so they add up beside the items the chips count, said as items
+	expect(markup).toContain(
+		'<b data-testid="store-operations">6</b> operations: 2 get, 2 put, 1 search, 1 delete',
+	);
+	expect(markup).toContain('<span class="f">items</span>');
 	expect(markup).toContain('class="fact warn"');
 	expect(markup).toContain("<b>1</b> miss");
 	expect(markup).toContain("seeded from <b>c-0412</b>");

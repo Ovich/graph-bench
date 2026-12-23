@@ -161,6 +161,7 @@ function StoreOfRun(props: StoreToolProps & { view: StoreView }) {
 			extra={
 				<>
 					<KindChips
+						lead={byItem ? "items" : "operations"}
 						kinds={kindCountsOf(listed.map(kindOf))}
 						pressed={kinds}
 						onToggle={(kind) =>
@@ -297,7 +298,8 @@ function StoreFacts(props: {
 			/>
 			<Fact
 				value={counts.operations}
-				label={counts.operations === 1 ? "operation" : "operations"}
+				label={`${counts.operations === 1 ? "operation" : "operations"}${counts.opKinds ? `: ${counts.opKinds}` : ""}`}
+				testId="store-operations"
 			/>
 			{counts.misses > 0 && (
 				<Fact

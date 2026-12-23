@@ -286,6 +286,19 @@ export interface StoreChange {
 	after?: unknown;
 }
 
+/**
+ * The store calls counted by op (G-8): `8 put, 4 get, 2 search`, most first; the CLI's `calls (n):` line and the Store
+ * tool's operations fact say it alike, so the operations add up beside the items the changes count.
+ */
+export const opKindsText = (ops: readonly Pick<StoreOp, "op">[]): string => {
+	const counts = new Map<string, number>();
+	for (const { op } of ops) counts.set(op, (counts.get(op) ?? 0) + 1);
+	return [...counts]
+		.sort(([, one], [, other]) => other - one)
+		.map(([op, count]) => `${count} ${op}`)
+		.join(", ");
+};
+
 /** What a write whose before the app never read says, in the CLI's changes and the page's Store tool alike (H-1). */
 export const BEFORE_NOT_READ = "before not read";
 

@@ -34,6 +34,8 @@ test("the lead facts (SH3-14): 3 changes, by kind as the CLI's `changes (3)` lin
 		changed: 3,
 		changeKinds: "1 added, 1 edited, 1 removed",
 		operations: 6,
+		// G-8: what the operations are, so they add up beside the items the changes count
+		opKinds: "2 get, 2 put, 1 search, 1 delete",
 		misses: 1,
 		searchedOutside: 0,
 	});
