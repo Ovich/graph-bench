@@ -4,7 +4,12 @@ import { expect, test } from "bun:test";
 import type { StoreLine } from "@graph-bench/contracts";
 import type { SampleRecord } from "../records";
 import { samplesRead } from "./sample-reading";
-import { caseStoreView, storeViewLines, storeViewOf } from "./store-view";
+import {
+	caseStoreView,
+	storeChangesText,
+	storeViewLines,
+	storeViewOf,
+} from "./store-view";
 
 const head = {
 	type: "store",
@@ -278,5 +283,53 @@ test("V4-5: an item taken under a subtree, its namespace never named alone, is c
 		"seed: 2 namespaces, 2 items",
 		'  ["profile","u1"] 1 item',
 		'  ["profile","thread","conv-2"] 1 item',
+	]);
+});
+
+test("H-1: a write before the app read the item is `write … · before not read`, never a guessed add; a delete alike", () => {
+	const ns = ["profile_writes", "person", "u1"];
+	const view = storeViewOf({ namespaces: [], items: [] }, [
+		{
+			...head,
+			seq: 1,
+			op: "put",
+			namespace: ns,
+			key: "w-1",
+			value: { text: "a" },
+			beforeNotRead: true,
+		},
+		{
+			...head,
+			seq: 2,
+			op: "put",
+			namespace: ns,
+			key: "w-1",
+			value: { text: "b" },
+		},
+		{
+			...head,
+			seq: 3,
+			op: "delete",
+			namespace: ns,
+			key: "w-2",
+			beforeNotRead: true,
+		},
+		{ ...head, seq: 4, op: "put", namespace: ns, key: "w-3", value: 1 },
+	] as StoreLine[]);
+	expect(view.changes).toEqual([
+		{
+			namespace: ns,
+			key: "w-1",
+			change: "write",
+			beforeNotRead: true,
+			after: { text: "b" },
+		},
+		{ namespace: ns, key: "w-2", change: "remove", beforeNotRead: true },
+		{ namespace: ns, key: "w-3", change: "add", after: 1 },
+	]);
+	expect(storeChangesText(view).split("\n").slice(1)).toEqual([
+		'write ["profile_writes","person","u1"] "w-1": {"text":"b"} · before not read',
+		'remove ["profile_writes","person","u1"] "w-2" · before not read',
+		'add ["profile_writes","person","u1"] "w-3": 1',
 	]);
 });

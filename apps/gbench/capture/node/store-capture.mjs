@@ -439,20 +439,17 @@ function partialTaken(call, reads) {
 		});
 }
 
-/** Before a store call: its declared prefix walked at first touch; a write's own item taken before it, so an overwrite
- * reads as an edit. */
-async function takenBefore(store, call, op, [namespace, key]) {
+/** Before a store call: its declared prefix walked at first touch, the one call the hook makes to the app's store, and
+ * only for a prefix the person declared in gbench.json `store.seed` (H-1: recording observes, never calls). A write's
+ * before-value is never read by the hook: `true` when the app itself read neither the item nor its namespace whole. */
+async function beforeNotReadOf(store, call, op, [namespace, key]) {
 	const declared = declaredScopeOf(namespace, call.root);
 	if (declared) await declaredWalked(store, call, declared);
-	if (op !== "put" && op !== "delete") return;
-	if (
-		call.root.known.has(itemAddress(namespace, key)) ||
-		isCovered(call.root, namespace)
-	)
-		return;
-	partialTaken(call, [
-		{ namespace, key, item: await store.get(namespace, key) },
-	]);
+	if (op !== "put" && op !== "delete") return false;
+	return (
+		!call.root.known.has(itemAddress(namespace, key)) &&
+		!isCovered(call.root, namespace)
+	);
 }
 
 /** After a read: what it returned, taken. */
@@ -589,10 +586,12 @@ function patchBatchedStore(Batched) {
 			return insideStoreCall.run(true, async () => {
 				const { seed } = root;
 				let pending;
+				let beforeNotRead = false;
 				try {
 					await previousQueued;
 					try {
-						if (!seed) await takenBefore(this.store, call, op, args);
+						if (!seed)
+							beforeNotRead = await beforeNotReadOf(this.store, call, op, args);
 					} catch (error) {
 						writeStatus("hook_error", { error: String(error) });
 					}
@@ -614,6 +613,7 @@ function patchBatchedStore(Batched) {
 						seq,
 						op,
 						...fieldsOf(args, result),
+						...(beforeNotRead ? { beforeNotRead: true } : {}),
 						...(seed && isMiss(seed, op, args)
 							? { miss: true, ...keyedByOf(args, root.configurable) }
 							: {}),

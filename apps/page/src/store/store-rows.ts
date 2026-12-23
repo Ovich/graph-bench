@@ -2,6 +2,7 @@
 // the seed, at which steps, by which node; a search, which names no item, one row per namespace and query. Or one row per
 // operation, in the order they ran. A read that found nothing is a read.
 import {
+	BEFORE_NOT_READ,
 	changeKindsText,
 	type RunTask,
 	type StoreOp,
@@ -59,6 +60,8 @@ export interface StoreRow {
 	/** A search, which names no item: its query, when it had one, and what the last one found. */
 	search?: { query?: string; found: number };
 	kind: StoreKind;
+	/** Written or removed before the app read it (H-1): what it replaced is not known, never shown as absent. */
+	beforeNotRead?: true;
 	/** In the seed, with its value there. */
 	had: boolean;
 	before?: unknown;
@@ -153,9 +156,14 @@ export function storeRowsOf(view: StoreView): StoreRow[] {
 		const has = change ? change.change !== "remove" : had;
 		const after = change && change.change !== "remove" ? change.after : before;
 		const kind: StoreKind = change
-			? ({ add: "added", edit: "edited", remove: "removed" } as const)[
-					change.change
-				]
+			? (
+					{
+						add: "added",
+						edit: "edited",
+						remove: "removed",
+						write: "written",
+					} as const
+				)[change.change]
 			: writers.length > 0
 				? "written"
 				: missed
@@ -166,6 +174,7 @@ export function storeRowsOf(view: StoreView): StoreRow[] {
 			namespace: first.namespace,
 			key: first.key,
 			kind,
+			...(change?.beforeNotRead ? { beforeNotRead: true as const } : {}),
 			had,
 			...(had ? { before } : {}),
 			has,
@@ -215,8 +224,15 @@ export function rowWordsOf(row: StoreRow): RowWords {
 		case "added":
 			return { mark: "+", text: "added", rest: briefWords(row.after) };
 		case "removed":
-			return { mark: "−", text: "removed", rest: briefWords(row.before) };
+			return row.beforeNotRead
+				? { mark: "−", text: `removed · ${BEFORE_NOT_READ}` }
+				: { mark: "−", text: "removed", rest: briefWords(row.before) };
 		case "written":
+			if (row.beforeNotRead)
+				return {
+					text: `written · ${BEFORE_NOT_READ}`,
+					rest: briefWords(row.after),
+				};
 			return !row.had &&
 				row.ops.filter(writes).every((op) => op.op === "delete")
 				? NOTHING_THERE

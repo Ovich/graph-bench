@@ -30,7 +30,19 @@ class NoSearchStore extends OrderedStore {
     return super.batch(operations);
   }
 }
-const store = asked.scenario === "nosearch" ? new NoSearchStore() : new OrderedStore();
+/** An app's store whose `profile_writes` namespaces are write-only, as the client's (H-1): a get or search there throws. */
+class WriteOnlyStore extends OrderedStore {
+  async batch(operations: Parameters<InMemoryStore["batch"]>[0]) {
+    for (const op of operations) {
+      const namespace = "namespacePrefix" in op ? op.namespacePrefix : "value" in op ? [] : "namespace" in op ? op.namespace : [];
+      if (namespace[0] === "profile_writes")
+        throw new Error(`the store serves no ${"key" in op ? "get" : "search"} on the namespace ${namespace.join("/")}`);
+    }
+    return super.batch(operations);
+  }
+}
+const store =
+  asked.scenario === "nosearch" ? new NoSearchStore() : asked.scenario === "writeonly" ? new WriteOnlyStore() : new OrderedStore();
 for (let n = 0; n < Number(asked.profiles ?? 5); n += 1)
   await store.put(["profiles", `p${n}`], "cv", { person: `p${n}`, text: `cv of p${n}` });
 await store.put(["profile", "u1"], "note", { text: "likes logistics" });
@@ -102,6 +114,14 @@ SCENARIOS.nosearch = async () => {
   await store.put(["documents", "person", "u1"], "summary", { text: "summed up" });
   const read = await inner.invoke({});
   return [cv ? "cv found" : "cv nothing", ...read.notes];
+};
+/** Writes to a write-only namespace (H-1): a put, the same key again, a delete of a key never written. */
+SCENARIOS.writeonly = async () => {
+  const store = storeOf();
+  await store.put(["profile_writes", "person", "u1"], "w-1", { field: "duty", text: "Stocked shelves" });
+  await store.put(["profile_writes", "person", "u1"], "w-1", { field: "duty", text: "Trained pickers" });
+  await store.delete(["profile_writes", "person", "u1"], "w-2");
+  return ["written"];
 };
 SCENARIOS.nested = async () => (await inner.invoke({})).notes;
 SCENARIOS.secret = async () => ["kept"];
