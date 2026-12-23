@@ -8,10 +8,16 @@ import { Capture } from "../capture";
 import { Cost, capGate, countUnkept, priceItText } from "../cost";
 import { plural } from "../lib/plural";
 import { REPLAYABLE_GRAPHS_HINT } from "../lib/replayable-graphs-hint";
-import type { CaseRecord, HeldSample, Records, SampleRecord } from "../records";
+import {
+	type CaseRecord,
+	type HeldSample,
+	type Records,
+	replayIdOf,
+	type SampleRecord,
+} from "../records";
 import { Replay, ReplayEnded, type ReplayTarget } from "../replay";
 import { Versions, type VersionsAt } from "../versions";
-import { experimentAddress, ownPrefix } from "./experiment-state";
+import { ownPrefix } from "./experiment-state";
 import { onServerNow, ServerStarts } from "./line-servers";
 import {
 	atOnceFirst,
@@ -369,7 +375,11 @@ export async function replayed(
 				continue;
 			}
 			const each = queue.shift() as ToReplay;
-			const id = `${experimentAddress(asked.n)}/${each.found.name}/${each.version}/${each.k}`;
+			const id = replayIdOf(asked.n, {
+				caseName: each.found.name,
+				version: each.version,
+				k: each.k,
+			});
 			say(
 				`${names.join(", ")}: ${progressText(
 					done,

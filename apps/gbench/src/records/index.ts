@@ -64,6 +64,7 @@ import {
 	experimentReadsOf,
 	experimentWritesOf,
 } from "./experiments-records";
+export { replayAddressOf, replayIdOf } from "./experiments-records";
 import {
 	dropEmptyHomes,
 	earlierBenchesOf,

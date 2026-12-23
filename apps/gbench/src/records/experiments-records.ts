@@ -51,6 +51,18 @@ export interface HeldSample {
 	sampleId: string;
 }
 
+/** The id a replay of experiment `n` is kept by: `exp:<n>/<case>/<version>/<k>` (the page's foot shows it so). */
+export const replayIdOf = (
+	n: number,
+	{ caseName, version, k }: Omit<HeldSample, "sampleId">,
+): string => `exp:${n}/${caseName}/${version}/${k}`;
+
+/** The address `show` reads a replay held by experiment `n` by: `exp:<n>/<version>/<case>/<k>`, whoever made it. */
+export const replayAddressOf = (
+	n: number,
+	{ caseName, version, k }: Omit<HeldSample, "sampleId">,
+): string => `exp:${n}/${version}/${caseName}/${k}`;
+
 interface Row {
 	n: number;
 	question: string;
