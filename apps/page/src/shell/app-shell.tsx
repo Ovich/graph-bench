@@ -37,7 +37,7 @@ import {
 	historyPlaceOfKey,
 } from "./history-place";
 import { AddressBar, AddressField, GraphSwitcher } from "./keyboard-places";
-import { landingGraphOf } from "./landing-graph";
+import { landingGraphOf } from "./landing-place";
 import { NoGraphYet } from "./no-graph-yet";
 import { addressFrom } from "./page-address";
 import { type PageTool, usePageTool } from "./page-tools";
