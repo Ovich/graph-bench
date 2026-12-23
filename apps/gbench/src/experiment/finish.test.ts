@@ -84,7 +84,7 @@ test("held back: the version and the original replayed there, confirmed, the rep
 	// ended: a new commit there is refused, and is no version yet
 	// the looks taken are counted wherever those conversations are held back again
 	expect((await shop.start({ "dry-run": true })).text).toContain(
-		"8 conversations held back: 3 confirmations, 1 taken: 2 left",
+		"8 conversations held back: 3 confirmations, 1 taken by exp:1's finish: 2 left",
 	);
 	const other = shop.worktree("b", "late");
 	expect((await shop.finish(other)).text).toContain("no experiment is running");
@@ -92,6 +92,43 @@ test("held back: the version and the original replayed there, confirmed, the rep
 		"original",
 		"v1",
 	]);
+});
+
+test("the held-back pool is the graph's: a later experiment's dry run names the finish that took its one confirmation, and how many more refresh it", async () => {
+	const shop = shopWith({ conversations: 12 });
+	await shop.judged(shop.start());
+	const worktree = shop.worktree("a", FIRST);
+	await shop.judged(shop.tryIt(worktree));
+	await shop.judged(shop.finish(worktree));
+	const later = join(shop.folder, "later.yaml");
+	writeFileSync(later, FILE);
+	const dry = await shop.start({ "dry-run": true }, later);
+	expect(dry.exit).toBe(0);
+	expect(dry.text).toContain(
+		"6 conversations held back: one confirmation, taken by exp:1's finish: none left",
+	);
+	// a third of 20 is 7, the fewest a second look reads on
+	expect(dry.next).toContain(
+		"record 8 more conversations to refresh the held-back set",
+	);
+});
+
+test("a narrow setup: the dry run says how many more conversations read smaller changes, from the same bound", async () => {
+	const shop = shopWith({ conversations: 12 });
+	const dry = await shop.start({ "dry-run": true });
+	expect(dry.text).toContain(
+		"with 6 conversations, only a change of ±43 or more can read better or worse",
+	);
+	expect(dry.next).toContain(
+		"record 6 more conversations to read smaller changes (now only ±43 or more, every conversation up)",
+	);
+	// 18: a third held back, 12 worked on read ±19
+	const wide = shopWith({ conversations: 18 });
+	expect(
+		(await wide.start({ "dry-run": true })).next.some((each) =>
+			each.includes("to read smaller changes"),
+		),
+	).toBe(false);
 });
 
 test("none held back: new replays of the same cases, said to prove less, and kept out of every later verdict", async () => {

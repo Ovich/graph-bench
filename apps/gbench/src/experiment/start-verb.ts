@@ -53,6 +53,7 @@ import {
 	planLines,
 	planOf,
 	recordAgainLines,
+	recordMoreHints,
 } from "./plan";
 import { atOnceFirst } from "./rate-limit-room";
 import { atOnceOf, REPLAYS } from "./replays";
@@ -397,7 +398,11 @@ function dryRun(
 			? []
 			: over && (elsewhere || finished)
 				? over.next
-				: [...recordAgainLines(plan.recorded.refused), line],
+				: [
+						...recordAgainLines(plan.recorded.refused),
+						line,
+						...recordMoreHints(plan),
+					],
 		EXIT.done,
 		{
 			cases: plan.recorded.cases.map(({ name }) => name),

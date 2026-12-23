@@ -466,23 +466,23 @@ test("a question changed asks about itself alone: what judges answered on the sa
 	);
 });
 
-test("the looks at what is held back: how many there are, how many are taken and left", () => {
-	const said = (heldBack: number, looksTaken: number) =>
+test("the looks at what is held back: how many there are, how many are taken and left, and by which experiment's finish", () => {
+	const said = (heldBack: number, looksTakenBy: number[]) =>
 		Compare.settlesText({
 			workedOn: 12,
 			heldBack,
-			looksTaken,
+			looksTakenBy,
 			canWin: false,
 		}).split(" · ")[1];
-	expect(said(6, 0)).toBe("6 conversations held back: one confirmation");
-	expect(said(6, 1)).toBe(
-		"6 conversations held back: one confirmation, taken: none left",
+	expect(said(6, [])).toBe("6 conversations held back: one confirmation");
+	expect(said(6, [3])).toBe(
+		"6 conversations held back: one confirmation, taken by exp:3's finish: none left",
 	);
-	expect(said(8, 1)).toBe(
-		"8 conversations held back: 3 confirmations, 1 taken: 2 left",
+	expect(said(8, [3])).toBe(
+		"8 conversations held back: 3 confirmations, 1 taken by exp:3's finish: 2 left",
 	);
-	expect(said(8, 4)).toBe(
-		"8 conversations held back: 3 confirmations, 3 taken: none left",
+	expect(said(8, [3, 2, 3, 4])).toBe(
+		"8 conversations held back: 3 confirmations, 3 taken by exp:2's finish, exp:3's finish, exp:4's finish: none left",
 	);
 });
 

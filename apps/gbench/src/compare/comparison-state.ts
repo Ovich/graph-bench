@@ -252,8 +252,11 @@ export function comparisonState(
 }
 
 const percent = (share: number) => `${Math.round(share * 100)} %`;
-const signed = (value: number, digits: number) =>
-	`${value > 0 ? "+" : ""}${value.toFixed(digits)}`;
+/** `+0.25`, `-0.50`; float noise and −0 read `0.00`, never `-0.00`. */
+const signed = (value: number, digits: number) => {
+	const shown = Number(value.toFixed(digits)) || 0;
+	return `${shown > 0 ? "+" : ""}${shown.toFixed(digits)}`;
+};
 
 /** `97.5 %`. */
 const percentText = (share = CONFIDENCE) =>
