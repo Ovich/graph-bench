@@ -17,6 +17,8 @@ interface GraphView {
 	run?: RunDetail;
 	/** The run name the last read asked, answered or not (V2-27): another name asked since is still being read. */
 	runReadFor?: string;
+	/** Why the last read of this graph's runs failed; gone once one answers (it is read again meanwhile). */
+	runsReadFailed?: { graphId: string; problem: string };
 	resumedFrom?: RunDetail["interrupt"];
 }
 
@@ -31,6 +33,9 @@ async function readJson<T>(path: string): Promise<T | { problem: string }> {
 }
 const isProblem = (value: unknown): value is { problem: string } =>
 	typeof value === "object" && value !== null && "problem" in value;
+
+/** The pause before a failed runs read is read again, live seqs or not: never an endless "reading runs…". */
+export const RUNS_RETRY_PAUSE_MS = 2_000;
 
 /** The pause before the one quiet retry of a structure its server did not give (D1-6). */
 const STRUCTURE_RETRY_PAUSE_MS = 500;
@@ -69,6 +74,8 @@ export function useGraphView(
 ): GraphView & {
 	/** The shown graph's runs are read: until then a run of it may still come (experience-fixes#D13). */
 	runsRead: boolean;
+	/** Why the shown graph's runs could not be read, while they are read again. */
+	runsProblem?: string;
 	xray: GraphXray;
 	setXray: (xray: GraphXray) => void;
 } {
@@ -101,6 +108,8 @@ export function useGraphView(
 	const asked = useRef({ graphId, runName });
 	asked.current = { graphId, runName };
 	const runsRead = useRef({ inFlight: false, isDue: false, isMounted: true });
+	// a failed runs read asks again after a pause, as a live seq would
+	const [runsRetry, setRunsRetry] = useState(0);
 	useEffect(() => {
 		runsRead.current.isMounted = true;
 		return () => {
@@ -122,13 +131,24 @@ export function useGraphView(
 			}
 			reading.inFlight = false;
 		})();
-	}, [graphId, runName, liveSeq]);
+	}, [graphId, runName, liveSeq, runsRetry]);
 	async function readRunsOf(graphId: string, runName: string | undefined) {
 		const list = await readJson<RunSummary[]>(
 			`/api/runs?graph=${encodeURIComponent(graphId)}`,
 		);
-		// the list could not be read: what is shown stays
-		if (isProblem(list)) return;
+		// the list could not be read: what is shown stays, the failure said, and it is read again
+		if (isProblem(list)) {
+			if (!runsRead.current.isMounted || asked.current.graphId !== graphId)
+				return;
+			setView((held) => ({
+				...held,
+				runsReadFailed: { graphId, problem: list.problem },
+			}));
+			setTimeout(() => {
+				if (runsRead.current.isMounted) setRunsRetry((at) => at + 1);
+			}, RUNS_RETRY_PAUSE_MS);
+			return;
+		}
 		const name = runName ?? list[0]?.name;
 		const run = name
 			? await readJson<RunDetail>(
@@ -155,6 +175,7 @@ export function useGraphView(
 		setView((held) => {
 			const listed = {
 				...held,
+				runsReadFailed: undefined,
 				runs: list,
 				runsGraphId: graphId,
 				runReadFor: runName,
@@ -190,6 +211,10 @@ export function useGraphView(
 		run: runIsAsked ? view.run : undefined,
 		resumedFrom: runIsAsked ? view.resumedFrom : undefined,
 		runsRead: runsAreAsked,
+		runsProblem:
+			view.runsReadFailed?.graphId === graphId
+				? view.runsReadFailed?.problem
+				: undefined,
 		served,
 		xray,
 		setXray,
