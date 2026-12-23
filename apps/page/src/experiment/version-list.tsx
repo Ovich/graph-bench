@@ -4,9 +4,10 @@ import type {
 	OverviewExperiment,
 	OverviewVersion,
 } from "@graph-bench/contracts";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { countOf, dollarsOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn, type GridRow } from "../lib/data-grid";
+import { useWidthBeforePaint } from "../lib/width-before-paint";
 import {
 	type CriterionHeads,
 	criterionColumnsOf,
@@ -249,17 +250,8 @@ export function VersionList(props: {
 	const { listed, earlier } = versionsListed(experiment.versions, props.shown);
 	const isAlone = props.shown === undefined;
 	// the list's own width decides, never the window's: under what the names need, their numbers stand
-	const [room, setRoom] = useState<number>();
 	const place = useRef<HTMLDivElement>(null);
-	useLayoutEffect(() => {
-		const box = place.current;
-		if (!box) return;
-		const measure = () => setRoom(box.clientWidth);
-		measure();
-		const watch = new ResizeObserver(measure);
-		watch.observe(box);
-		return () => watch.disconnect();
-	}, []);
+	const room = useWidthBeforePaint(place);
 	const heads = criterionHeadsOf(room, isAlone, experiment.questions);
 	return (
 		<div ref={place}>

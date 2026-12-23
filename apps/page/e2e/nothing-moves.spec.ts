@@ -785,11 +785,21 @@ test("a version set aside stays in its place in the list, greyed, its marks kept
 		await shop.isDone();
 		const row = page.getByTestId("version-v1");
 		await expect(row).toContainText("▲");
+		// where the row stands in a frame drawn, never between a change and the frame that lays it out (a read in between
+		// saw the panel's narrow layout at the list's full width: a row 26 px taller, CI 51278280385)
 		const where = () =>
-			row.evaluate((each) => {
-				const { left, top, width, height } = each.getBoundingClientRect();
-				return [left, top, width, height].map(Math.round).join(" ");
-			});
+			row.evaluate(
+				(each) =>
+					new Promise<string>((done) =>
+						requestAnimationFrame(() =>
+							requestAnimationFrame(() => {
+								const { left, top, width, height } =
+									each.getBoundingClientRect();
+								done([left, top, width, height].map(Math.round).join(" "));
+							}),
+						),
+					),
+			);
 		const before = await where();
 		const marks = await row.locator(".dg-mark").allTextContents();
 		shop.go();
