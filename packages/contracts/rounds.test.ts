@@ -1,0 +1,280 @@
+// The words of a sequenced round (sequential-testing §3, §4), exact, the same on the CLI and the page.
+import { expect, test } from "bun:test";
+import {
+	budgetLineWordsOf,
+	caseLabelFallbackOf,
+	conversationLabelOf,
+	decidedStopWordsOf,
+	fullPastOutOfReachWordsOf,
+	guardVetoWordsOf,
+	judgedBeforeWavesWordsOf,
+	notReplayedWordsOf,
+	outOfReachBeforeWordsOf,
+	outOfReachTipOf,
+	quickLookWordsOf,
+	roundTimeWordsOf,
+	roundWavesWordsOf,
+	stopHintOf,
+	stopWordsOf,
+	tooFewJudgedWordsOf,
+	unreachableAtBarWordsOf,
+	waveJudgedWordsOf,
+	waveNameOf,
+	waveSpanOf,
+	waveTallyWordsOf,
+} from ".";
+
+test("waves are named: wave 0 the quick look, wave 2 of 3, a span with an en dash", () => {
+	expect(waveNameOf(0)).toBe("quick look");
+	expect(waveNameOf(1)).toBe("wave 1");
+	expect(waveNameOf(2, 3)).toBe("wave 2 of 3");
+	expect(waveSpanOf(2, 3)).toBe("waves 2–3");
+	expect(waveSpanOf(3, 3)).toBe("wave 3");
+});
+
+test("a wave's tally: so far while the round is open; won n of n, else not won, once it closed", () => {
+	expect(waveTallyWordsOf({ won: 3, of: 3, roundOpen: true })).toBe(
+		"won 3 of 3 so far · not a verdict yet",
+	);
+	expect(waveTallyWordsOf({ won: 5, of: 7, roundOpen: true })).toBe(
+		"won 5 of 7 so far · not a verdict yet",
+	);
+	expect(waveTallyWordsOf({ won: 1, of: 3, roundOpen: false })).toBe(
+		"not won: 2 of 3 judged",
+	);
+	expect(waveTallyWordsOf({ won: 6, of: 7, roundOpen: false })).toBe(
+		"not won: 1 of 7 judged",
+	);
+	expect(waveTallyWordsOf({ won: 2, of: 2, roundOpen: false })).toBe(
+		"won 2 of 2",
+	);
+});
+
+test("said after each wave", () => {
+	const soFar = (won: number, of: number) =>
+		waveTallyWordsOf({ won, of, roundOpen: true });
+	expect(
+		waveJudgedWordsOf({
+			version: "v2",
+			wave: 0,
+			waves: 3,
+			tally: soFar(5, 7),
+		}),
+	).toBe("v2 · quick look · won 5 of 7 so far · not a verdict yet");
+	expect(
+		waveJudgedWordsOf({
+			version: "v2",
+			wave: 1,
+			waves: 3,
+			tally: soFar(3, 3),
+		}),
+	).toBe("v2 · wave 1 of 3 · won 3 of 3 so far · not a verdict yet");
+});
+
+test("the stop line and its hint, for futility and for a breached guard", () => {
+	const reached = { afterWave: 1, counted: 3, worked: 7, won: 1 };
+	expect(stopWordsOf({ why: "futility", ...reached })).toBe(
+		"better out of reach after wave 1 (3 of 7 conversations): stopped for futility · not won: 2 of 3 judged",
+	);
+	expect(
+		stopWordsOf({ why: "guard", guard: "facts-kept-intact", ...reached }),
+	).toBe(
+		"facts-kept-intact breached after wave 1 whatever the rest gives (3 of 7 conversations): stopped · not won: 2 of 3 judged",
+	);
+	expect(
+		stopWordsOf({ why: "futility", ...reached, afterWave: 0, counted: 7 }),
+	).toBe(
+		"better out of reach after the quick look (7 of 7 conversations): stopped for futility · not won: 6 of 7 judged",
+	);
+	expect(stopHintOf({ why: "futility" })).toBe(
+		"stopped: better out of reach · commit a new idea, then gbench try",
+	);
+	expect(stopHintOf({ why: "guard", guard: "facts-kept-intact" })).toBe(
+		"stopped: facts-kept-intact breached · commit a new idea, then gbench try",
+	);
+});
+
+test("out of reach before wave 0, and at the bar", () => {
+	expect(outOfReachBeforeWordsOf({ conversations: 7, needed: 8 })).toBe(
+		"better out of reach: 7 conversations, a result needs 8",
+	);
+	expect(unreachableAtBarWordsOf(7)).toBe(
+		"better can't be reached with 7 conversations at this bar",
+	);
+});
+
+test("the out-of-reach tips: the chip's and the stage's", () => {
+	expect(outOfReachTipOf({ version: "v2", afterWave: 1, left: 4 })).toEqual({
+		tip: "v2 can't beat the original any more: even if the 4 conversations left all went v2's way, the interval's low end would stay at or under 0.",
+		stageTip:
+			"After wave 1, no completion of the 4 conversations left could make v2 read better.",
+	});
+	expect(
+		outOfReachTipOf({ version: "v1", afterWave: 2, left: 1 }).stageTip,
+	).toBe(
+		"After wave 2, no completion of the 1 conversation left could make v1 read better.",
+	);
+});
+
+test("the quick look: its answer, its activity, its chip", () => {
+	expect(
+		quickLookWordsOf({
+			version: "v2",
+			replays: 7,
+			judgments: 56,
+			won: 5,
+			of: 7,
+		}),
+	).toEqual({
+		answer:
+			"v2 · quick look · 7 replays · 56 judgments · won 5 of 7 so far · not a verdict",
+		activity: "v2: quick look · 7 replays · won 5 of 7 so far · not a verdict",
+		chip: "quick look · not a verdict",
+	});
+});
+
+test("not replayed: after a stop, after the quick look", () => {
+	expect(
+		notReplayedWordsOf({
+			version: "v2",
+			first: 2,
+			last: 3,
+			conversations: 4,
+			replays: 32,
+			judgments: 256,
+			after: "stop",
+		}),
+	).toEqual({
+		answer:
+			"not replayed: waves 2–3 · 4 conversations · 32 replays and 256 judgments not sent · optional: gbench try v2 --full",
+		show: "waves 2–3 · 4 conversations · not replayed yet · a later round can add them, optional: gbench try v2 --full",
+	});
+	expect(
+		notReplayedWordsOf({
+			version: "v2",
+			first: 1,
+			last: 3,
+			conversations: 7,
+			replays: 56,
+			judgments: 448,
+			after: "quick look",
+		}),
+	).toEqual({
+		answer:
+			"not replayed: waves 1–3 · 56 replays · a later try continues from the quick look",
+		show: "waves 1–3 · 7 conversations · not replayed yet · a later try continues from the quick look",
+	});
+});
+
+test("the deciding wave's tag, --full past a stop, a complete round's waves", () => {
+	expect(decidedStopWordsOf({})).toBe("decided the stop");
+	expect(decidedStopWordsOf({ continuedFull: true })).toBe(
+		"decided the stop · continued with --full",
+	);
+	expect(fullPastOutOfReachWordsOf(1)).toBe(
+		"--full: no early stop; better was out of reach after wave 1",
+	);
+	expect(roundWavesWordsOf({ lastWave: 3, replays: 63, judgments: 504 })).toBe(
+		"waves: quick look, 1–3 judged · 63 replays · 504 judgments",
+	);
+	expect(roundWavesWordsOf({ lastWave: 1, replays: 9, judgments: 72 })).toBe(
+		"waves: quick look, 1 judged · 9 replays · 72 judgments",
+	);
+});
+
+test("a version judged whole before waves, and a guard breached on a complete round", () => {
+	expect(judgedBeforeWavesWordsOf()).toBe("judged before waves");
+	expect(guardVetoWordsOf("facts-kept-intact")).toBe(
+		"facts-kept-intact breached: finish will refuse; commit a fix, then gbench try",
+	);
+});
+
+test("too few conversations judged for a result", () => {
+	expect(tooFewJudgedWordsOf({ judged: 3, worked: 7, needed: 6 })).toEqual({
+		words: "too few conversations · 3 of 7 judged",
+		tip: "a result needs 6",
+	});
+});
+
+test("the round's time: started so far, judged, quick look", () => {
+	const clockOf = (iso: string) => iso.slice(11, 16);
+	const now = Date.parse("2026-12-23T14:16:00Z");
+	expect(
+		roundTimeWordsOf({ startedAt: "2026-12-23T13:41:00Z" }, now, clockOf),
+	).toBe("started 13:41 · 35 min so far");
+	expect(
+		roundTimeWordsOf(
+			{ startedAt: "2026-12-23T13:41:00Z", endedAt: "2026-12-23T14:32:00Z" },
+			now,
+			clockOf,
+		),
+	).toBe("judged 14:32 · 51 min");
+	expect(
+		roundTimeWordsOf(
+			{
+				startedAt: "2026-12-23T13:41:00Z",
+				endedAt: "2026-12-23T13:49:00Z",
+				quick: true,
+			},
+			now,
+			clockOf,
+		),
+	).toBe("quick look 13:49 · 8 min");
+});
+
+test("the budget line: under, near, over, no cap; and its narrow forms", () => {
+	expect(budgetLineWordsOf({ spent: 0.38, cap: 5 })).toEqual({
+		words: "$0.38 of $5.00",
+		narrow: "$0.38",
+		state: "under",
+	});
+	expect(budgetLineWordsOf({ spent: 4.1, cap: 5 })).toEqual({
+		words: "$4.10 of $5.00 · near the cap",
+		narrow: "$4.10 · near cap",
+		state: "near",
+	});
+	expect(budgetLineWordsOf({ spent: 5.2, cap: 5 })).toEqual({
+		words: "$5.20 of $5.00 · over the cap",
+		narrow: "$5.20 · over cap",
+		state: "over",
+	});
+	expect(budgetLineWordsOf({ spent: 0.38 })).toEqual({
+		words: "no cap set",
+		narrow: "$0.38 · no cap",
+		state: "no cap",
+	});
+});
+
+test("a case's label when none is described: its tag, its turn, its input's first 40 characters", () => {
+	const input =
+		"I have worked as a hotel receptionist for six years and now want to move up";
+	expect(caseLabelFallbackOf({ tag: "hotel", turn: 3, input })).toBe(
+		'hotel · turn 3 · "I have worked as a hotel receptionist fo…"',
+	);
+	expect(caseLabelFallbackOf({ turn: 1, input })).toBe(
+		'turn 1 · "I have worked as a hotel receptionist fo…"',
+	);
+	expect(caseLabelFallbackOf({ turn: 2, input: "  short\n input " })).toBe(
+		'turn 2 · "short input"',
+	);
+});
+
+test("a conversation's label: its first case's description, else its tag and turns, else its key", () => {
+	expect(
+		conversationLabelOf({
+			key: "dec20-7a10",
+			description: "Hotel receptionist moving to front-office manager",
+			tag: "hotel",
+			turns: 9,
+		}),
+	).toBe("Hotel receptionist moving to front-office manager");
+	expect(
+		conversationLabelOf({ key: "dec20-7a10", tag: "hotel", turns: 9 }),
+	).toBe("hotel · 9 turns");
+	expect(conversationLabelOf({ key: "dec20-7a10", tag: "it", turns: 1 })).toBe(
+		"it · 1 turn",
+	);
+	expect(conversationLabelOf({ key: "dec20-7a10", turns: 9 })).toBe(
+		"dec20-7a10",
+	);
+});
