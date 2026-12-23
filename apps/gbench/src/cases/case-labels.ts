@@ -24,6 +24,8 @@ type ConversationHead = NonNullable<
 interface CaseLabelling {
 	/** A case's label, by name; none for a case not given. */
 	labelOf: (name: string) => string | undefined;
+	/** What a case was asked, its input's first text whole; none for a case not given or whose input holds no text. */
+	askedOf: (name: string) => string | undefined;
 	/** Each conversation of the cases, its cases in turn order, in the order its first case was recorded. */
 	conversationHeads: ConversationHead[];
 }
@@ -111,7 +113,14 @@ export function caseLabellingOf(
 			cases: held.map(({ name }) => name),
 		};
 	});
-	return { labelOf: (name) => labels.get(name), conversationHeads };
+	const asked = new Map(
+		cases.map((found) => [found.name, askedTextOf(found.input)]),
+	);
+	return {
+		labelOf: (name) => labels.get(name),
+		askedOf: (name) => asked.get(name) || undefined,
+		conversationHeads,
+	};
 }
 
 /** An experiment's labelling: every case it holds, worked on and held back, by its file's balance key. */

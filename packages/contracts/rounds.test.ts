@@ -16,6 +16,7 @@ import {
 	outOfReachTipOf,
 	partialQuestionWordsOf,
 	quickLookWordsOf,
+	recordedOutputShortOf,
 	replayUnitsWordsOf,
 	roundPlanWordsOf,
 	roundSendsWordsOf,
@@ -398,4 +399,13 @@ test("SQ5b: a question read on a round's waves so far, never better nor worse (Â
 	expect(moreConversationsHintOf(4)).toBe(
 		"more conversations would settle it: record 4 more",
 	);
+});
+
+test("a case's recorded output in its label's tip: on one line, cut at a word under 96 characters, with an ellipsis", () => {
+	const output =
+		"Thank you for writing. The parcel left our shop on Friday and the courier says it reaches you on Monday morning.";
+	expect(recordedOutputShortOf(output)).toBe(
+		"Thank you for writing. The parcel left our shop on Friday and the courier says it reaches youâ€¦",
+	);
+	expect(recordedOutputShortOf("  it comes\n Monday ")).toBe("it comes Monday");
 });

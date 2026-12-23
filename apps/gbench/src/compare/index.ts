@@ -36,7 +36,12 @@ import {
 import { filesToJudge, handOut, isGivenUp, waitingFiles } from "./judging";
 import { givesOn, readSizeText } from "./question-tries";
 import { roundStopOf } from "./round-stop";
-import { readerError, readerFileOf, samplesRead } from "./sample-reading";
+import {
+	nodeOutputText,
+	readerError,
+	readerFileOf,
+	samplesRead,
+} from "./sample-reading";
 import {
 	CONVERSATIONS_SPLIT,
 	confirmationsLeftOf,
@@ -221,6 +226,8 @@ export const Compare = {
 		samples: readonly SampleRecord[],
 	) => readSizeText(question, samples, { ...places, self: selfCommand() }),
 	readsReferences,
+	/** A step's output as a judge reads it without a reader: its last AI message's text, else the output as text. */
+	nodeOutputText,
 	/** A sample as a judge of these steps reads it, through the reader an experiment names for them, when it names one. */
 	asRead: (
 		records: Records,
