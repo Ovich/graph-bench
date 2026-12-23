@@ -164,7 +164,7 @@ function Opened() {
 test("its panel has every question and every case from the start, its replays to open; its result in the CLI's words, to judge (SH3-10, V6-1)", () => {
 	const html = renderToStaticMarkup(<Opened />);
 	expect(textOf(html)).toBe(
-		"v4 ‹ 3 of 3 › × against original 1 comparison ▾ not judged Criterion Result Worse Same Better Score Confidence interval To improve 1 tone to judge Must not get worse 2 length to judge Cases 2 cases from 1 conversation · 3 replays show all · 3 by recorded name ↑ Δ how much better v4 is than original on tone , in that case: −1 to +1, above 0 better ± unstable: its replays answered very differently, so one alone is not reliable judgments disagreed: the two judgments of a pair picked differently, so it is not reliable case · pair original → v4 tone length Δ c1 p1 not judged yet not judged yet p2 not judged yet not judged yet c2 p3 not replayed yet not replayed yet",
+		"v4 ‹ 3 of 3 › × against original 1 comparison ▾ 30 pairs to label not judged Criterion Result Worse Same Better Score Confidence interval To improve 1 tone to judge Must not get worse 2 length to judge Cases 2 cases from 1 conversation · 3 replays show all · 3 by recorded name ↑ Δ how much better v4 is than original on tone , in that case: −1 to +1, above 0 better ± unstable: its replays answered very differently, so one alone is not reliable judgments disagreed: the two judgments of a pair picked differently, so it is not reliable case · pair original → v4 tone length Δ c1 p1 not judged yet not judged yet p2 not judged yet not judged yet c2 p3 not replayed yet not replayed yet",
 	);
 	expect(html.match(/class="ab out to-come"/g)).toHaveLength(2);
 	expect(html.match(/class="ab to-come" title="not judged yet"/g)).toHaveLength(
@@ -311,13 +311,16 @@ test("one version: what it changed, what it is read against, its code; nothing o
 	});
 	const said = textOf(html);
 	expect(said).toStartWith(
-		"v3 warmer, and shorter confirmed ‹ 2 of 2 › × against original original · held back v2 Code · 1 file 3 comparisons ▾ judged 18 Dec, 11:00",
+		"v3 warmer, and shorter confirmed ‹ 2 of 2 › × against original original · held back v2 Code · 1 file 3 comparisons ▾ 30 pairs to label judged 18 Dec, 11:00",
 	);
 	for (const caveat of ["tried", "by chance", "missing", "Replayed with"]) {
 		expect(said).not.toContain(caveat);
 		expect(html).toContain(caveat);
 	}
-	expect(said).not.toContain("to label");
+	// D2-1: none offered yet, their place kept, unread, for when they are
+	expect(html).toContain(
+		'<span class="xp-to-come" aria-hidden="true">30 pairs to label</span>',
+	);
 	expect(textOf(panelOf({}, { toLabel: 12 }))).toContain("12 pairs to label");
 });
 

@@ -183,11 +183,17 @@ function expectStill({ places, strays, frames }: Watched) {
 }
 
 /** The slow shop on its page; `go`: its version is tried, and, told again, its replays come in. */
-async function shopServed(isMixed: boolean) {
+async function shopServed(isMixed: boolean, { withLabels = false } = {}) {
 	const port = await freePort();
 	const server: ChildProcess = spawn(
 		"bun",
-		[fixture, String(port), String(PACE_MS), ...(isMixed ? ["mixed"] : [])],
+		[
+			fixture,
+			String(port),
+			String(PACE_MS),
+			...(isMixed ? ["mixed"] : []),
+			...(withLabels ? ["labels"] : []),
+		],
 		{
 			windowsHide: true,
 			stdio: ["pipe", "pipe", "inherit"],
@@ -798,7 +804,8 @@ for (const [width, height] of [
 	}) => {
 		test.setTimeout(150_000);
 		await page.setViewportSize({ width, height });
-		const shop = await shopServed(false);
+		// D2-1: the pairs to label offered while the second version judges, as a real project's draw
+		const shop = await shopServed(false, { withLabels: true });
 		try {
 			await page.goto(`${shop.address}#exp:1`);
 			shop.go();
@@ -854,10 +861,22 @@ for (const [width, height] of [
 								`${getComputedStyle(link).textDecorationLine} ${getComputedStyle(link).color}`,
 						),
 						standing: root.querySelector(".xp-standing")?.textContent ?? "",
+						// D2-1: the pairs to label, offered once a version is judged
+						toLabel:
+							[...root.querySelectorAll(".xp-sub .xp-link")]
+								.map((link) => link.textContent ?? "")
+								.find((words) => words.endsWith("to label")) ?? "",
 					};
 				});
 			};
 			const judging = await read();
+			// D2-1: the pairs to label offered now, as when a version is judged: the head holds their place already
+			shop.go();
+			await shop.until("labelled");
+			await expect(panel.getByText(/^\d+ pairs? to label$/)).toBeVisible();
+			const labelled = await read();
+			expect(judging.toLabel).toBe("");
+			expect(labelled.rows).toEqual(judging.rows);
 			await panel.getByRole("button", { name: "previous version" }).click();
 			await expect(standing).toContainText(/^judged \S/);
 			const judged = await read();
@@ -870,6 +889,7 @@ for (const [width, height] of [
 			expect(judging.links.length).toBeGreaterThan(0);
 			expect(new Set([...judging.links, ...judged.links]).size).toBe(1);
 			expect(judged.links[0]).toMatch(/^none /);
+			expect(judged.toLabel).toMatch(/^\d+ pairs? to label$/);
 		} finally {
 			shop.stop();
 		}
