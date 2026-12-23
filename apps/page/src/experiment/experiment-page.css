@@ -781,8 +781,13 @@
 	grid-template-columns: 1fr 1fr;
 	gap: 1px;
 	padding: 1px;
-	background: var(--wait);
+	/* the ring and the hairline drawn, never a fill: each half's words stand on the row's own ground (4.5:1) */
+	background: none;
+	box-shadow: inset 0 0 0 1px var(--wait);
 	line-height: 16px;
+}
+.xp .ab.xp-split .half + .half {
+	box-shadow: -1px 0 0 var(--wait);
 }
 .xp .ab.xp-split .half {
 	border-radius: 2px;
