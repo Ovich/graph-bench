@@ -297,7 +297,7 @@ export function criterionColumnsOf(
 	];
 }
 
-export interface GridProps {
+interface GridProps {
 	detail: ComparisonDetail;
 	/** Which cases are listed under it. */
 	choice: CaseChoice;
