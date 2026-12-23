@@ -552,6 +552,15 @@ test("the keyboard: a tip on focus, what opened has the keys, the first j opens 
 	await showGraph(page, "agent_js");
 	await goTo(page, "agent_js/ok");
 	await page.getByTestId("tool-tab-state").click();
+	// Settled before the first Tab: the State tool's rows read (rows arriving can scroll their pane, and any scroll puts a
+	// tip away) and the cap drawn with its spend read, the figure the keyboard reaches; else the cap, reached within the
+	// first stops, could be passed while either still came
+	await expect(
+		page.locator('[data-component="state-channel-row"]').first(),
+	).toBeVisible();
+	await expect(
+		page.locator('[data-component="SpendingCap"][tabindex="0"]'),
+	).toBeVisible();
 	// D1-3: Tab from the page's top; the budget, a server's row, a tool tab and the address bar say their words in a tip
 	await page.locator("body").click({ position: { x: 600, y: 5 } });
 	const tipped = new Set<string>();
