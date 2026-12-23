@@ -1537,8 +1537,11 @@ test("V5-4 parity: a result on too few cases, said by show and on the page (/api
 	const { experimentsOverviewResponse } = await import("./experiments-route");
 	const shop = shopWith({ conversations: 5 });
 	await shop.judged(shop.start());
+	// --full: past the stop before wave 0 that 5 conversations meet, so there is a result to read
 	await shop.judged(
-		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
+		shop.tryIt(shop.worktree("a", "Monday it comes, thank you"), {
+			full: true,
+		}),
 	);
 	const shown = showExperiment(shop.context, {
 		verb: "show",
@@ -1552,7 +1555,8 @@ test("V5-4 parity: a result on too few cases, said by show and on the page (/api
 		}[];
 	};
 	const verdicts =
-		page.experiments[0]?.comparisons.findLast(
+		// newest first: the round's whole read, not a wave's on the way
+		page.experiments[0]?.comparisons.find(
 			(each) => each.b === "v1" && !each.set,
 		)?.verdicts ?? [];
 	const { resultOf } = (await import(
@@ -1654,8 +1658,11 @@ test("C3-2-13 parity: a version that gave the original's outputs: show and the p
 	const shop = shopWith();
 	await shop.judged(shop.start());
 	// reply.txt changed, the words said not: the version's outputs are the original's
+	// --full: read on every case, not stopped once better is out of reach
 	await shop.judged(
-		shop.tryIt(shop.worktree("a", `thank you, it comes Monday by ${MODEL}`)),
+		shop.tryIt(shop.worktree("a", `thank you, it comes Monday by ${MODEL}`), {
+			full: true,
+		}),
 	);
 	const shown = showExperiment(shop.context, {
 		verb: "show",
@@ -1669,7 +1676,8 @@ test("C3-2-13 parity: a version that gave the original's outputs: show and the p
 		}[];
 	};
 	const verdicts =
-		page.experiments[0]?.comparisons.findLast(
+		// newest first: the round's whole read, not a wave's on the way
+		page.experiments[0]?.comparisons.find(
 			(each) => each.b === "v1" && !each.set,
 		)?.verdicts ?? [];
 	const same = verdicts.filter((each) => each.identicalCases);

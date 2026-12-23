@@ -348,12 +348,15 @@ test("a version confirmed is the best whatever else reads better; what was found
 test("T51: a version better only on a question that must not get worse is never the best", async () => {
 	const shop = await shopStarted();
 	// says when as the original's (Monday as far in), kinder: better on kind alone
+	// --full: read whole, not stopped once better is out of reach on says when
 	await shop.judged(
-		shop.tryIt(shop.worktree("a", "thank, sorry, comes Monday")),
+		shop.tryIt(shop.worktree("a", "thank, sorry, comes Monday"), {
+			full: true,
+		}),
 	);
-	const kind = seen(shop).comparisons[0]?.verdicts.find(
-		({ reading }) => reading === "kind",
-	);
+	const kind = seen(shop)
+		.comparisons.findLast(({ b }) => b === "v1")
+		?.verdicts.find(({ reading }) => reading === "kind");
 	expect(kind?.standing).toBe("better");
 	expect(seen(shop).best).toBeUndefined();
 });
