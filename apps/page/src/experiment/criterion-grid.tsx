@@ -3,7 +3,8 @@
 // replay on: the numbers count up, the rest waits until all its answers are in. What you finally see comes first, then what
 // is being improved, then what must not get worse. Where the panel has less room than the grid whole needs (1536 wide: 610
 // px, 574 with a pair open), the interval's words stand under the score over a small graph, and a name goes over lines at
-// its pieces; with still less, a name's number stands for it: nothing cut, nothing sideways (T46).
+// its pieces; with still less, a name's number stands for it; with the least, the small graph goes without its header
+// (D2-9): nothing cut, nothing sideways (T46).
 import {
 	type ComparisonDetail,
 	type ComparisonState,
@@ -104,9 +105,10 @@ export function besideOf(
 }
 
 /** How the grid stands in its room: whole; narrow, the interval's words under the score and a name over lines; numbered,
- * besides, a name's number in its place. */
-type Form = "whole" | "narrow" | "numbered";
-const FORMS: readonly Form[] = ["whole", "narrow", "numbered"];
+ * besides, a name's number in its place; tightest, besides, the small graph without its header (D2-9: it stays in the
+ * others). */
+type Form = "whole" | "narrow" | "numbered" | "tightest";
+const FORMS: readonly Form[] = ["whole", "narrow", "numbered", "tightest"];
 
 /** A name's number before it and its cell's room around it. */
 const NAME_AROUND = 34;
@@ -116,8 +118,8 @@ const WIDEST_RESULT = "can't tell · too few cases";
 const SCORE_WITH_INTERVAL = 84;
 /** The widest interval the narrow form says under the score: its cell holds room for it before any is there. */
 const WIDEST_INTERVAL = "−100 to +100";
-/** The "≠" mark's cell: its 20 px button and a mark cell's 5 px padding on each side. */
-const BESIDE_MARK = 30;
+/** The "≠" mark's cell: its 18 px button and a mark cell's 5 px padding on each side. */
+const BESIDE_MARK = 28;
 /** The small graph of the narrow form: the interval and no difference, read at a glance. */
 const SMALL_GRAPH = 52;
 
@@ -182,7 +184,9 @@ export function criterionColumnsOf(
 					asked={questions.get(reading)}
 					n={numberOf(reading)}
 					isBreakable={form === "narrow"}
-					numberIs={form === "numbered" ? "alone" : "before"}
+					numberIs={
+						form === "numbered" || form === "tightest" ? "alone" : "before"
+					}
 				/>
 			),
 		},
@@ -250,8 +254,8 @@ export function criterionColumnsOf(
 		},
 		{
 			key: "interval",
-			// D2-9: its header stays in every form, over two lines above the small graph
-			head: "Confidence interval",
+			// D2-9: its header stays but in the tightest form, over two lines above the small graph
+			...(form !== "tightest" && { head: "Confidence interval" }),
 			...(isNarrow
 				? // a mark's padding, the header over two lines taking the least room it can
 					{ width: SMALL_GRAPH, holds: "mark" as const }
@@ -323,7 +327,7 @@ export function CriterionGrid(props: GridProps) {
 		FORMS.find((each) => {
 			const need = measured[each];
 			return need === undefined || width === 0 || need <= width + 1;
-		}) ?? "numbered";
+		}) ?? "tightest";
 	return (
 		<div ref={ref} className={`xp-results ${form}`}>
 			<DataGrid

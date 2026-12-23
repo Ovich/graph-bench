@@ -18,10 +18,10 @@ const props = {
 	onBeside: () => {},
 };
 /** The "≠" button's width (`.xp button.xp-beside`) and a mark cell's padding on each side (`.dg-row > .dg-mark`). */
-const BESIDE_BUTTON = 20;
+const BESIDE_BUTTON = 18;
 const MARK_PADDING = 5;
 
-for (const form of ["whole", "narrow", "numbered"] as const)
+for (const form of ["whole", "narrow", "numbered", "tightest"] as const)
 	test(`D2-9: ${form}, the "≠" has the room of its button and the mark cell's padding: never cut`, () => {
 		const beside = criterionColumnsOf(props, form).find(
 			({ key }) => key === "beside",
@@ -39,3 +39,10 @@ for (const form of ["whole", "narrow", "numbered"] as const)
 		);
 		expect(interval?.head).toBe("Confidence interval");
 	});
+
+test("D2-9: with the least room (a pair open), the small graph goes without its header: nothing sideways", () => {
+	const interval = criterionColumnsOf(props, "tightest").find(
+		({ key }) => key === "interval",
+	);
+	expect(interval?.head).toBeUndefined();
+});

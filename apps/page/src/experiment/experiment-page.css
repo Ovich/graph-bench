@@ -370,7 +370,7 @@ small.xp-room > .xp-score-interval {
 }
 /* a question that reads otherwise against the version it was built on */
 .xp button.xp-beside {
-	width: 20px;
+	width: 18px;
 	height: 20px;
 	padding: 0;
 	border-radius: var(--r);
