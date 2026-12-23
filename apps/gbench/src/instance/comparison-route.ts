@@ -9,13 +9,14 @@ import {
 	type ExperimentState,
 	type PairDetail,
 	type RubricCriterion,
+	recordedOutputShortOf,
 	type SampleCallView,
 	type SampleRun,
 	type SampleView,
 	standingWordOf,
 	type VersionDiff,
 } from "@graph-bench/contracts";
-import { experimentLabellingOf } from "../cases";
+import { experimentLabellingOf, recordedResultsOf } from "../cases";
 import {
 	Compare,
 	caseSummariesOf,
@@ -39,8 +40,8 @@ const asRecorded = (
 };
 
 /**
- * The cases with their business-case labels, and the heads of their conversations, each in its wave where the round's
- * plan names one (sequential-testing #D17, §4.1 item 6).
+ * The cases with their business-case labels, what each was asked and the original's recorded output, and the heads of
+ * their conversations, each in its wave where the round's plan names one (sequential-testing #D17, §4.1 item 6).
  */
 function labelled(
 	records: Records,
@@ -62,10 +63,25 @@ function labelled(
 			const wave = waveOf.get(head.key);
 			return wave === undefined ? head : { ...head, wave };
 		});
+	const recordedOf = recordedResultsOf(
+		records,
+		cases.flatMap((each) => records.cases.get(each.case) ?? []),
+	);
 	return {
 		cases: cases.map((each) => {
 			const label = labelling.labelOf(each.case);
-			return label ? { ...each, label } : each;
+			const input = labelling.askedOf(each.case);
+			const recorded = recordedOf.has(each.case)
+				? Compare.nodeOutputText(recordedOf.get(each.case))
+				: "";
+			return {
+				...each,
+				...(label ? { label } : {}),
+				...(input ? { input } : {}),
+				...(recorded
+					? { recordedOutput: recordedOutputShortOf(recorded) }
+					: {}),
+			};
 		}),
 		...(conversationHeads.length ? { conversationHeads } : {}),
 	};

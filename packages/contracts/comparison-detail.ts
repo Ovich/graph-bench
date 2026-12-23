@@ -132,6 +132,9 @@ export interface CaseSummary {
 	/** The round's wave it was replayed in, and its business-case label (sequential-testing#D17). */
 	wave?: number;
 	label?: string;
+	/** What it was asked, whole, and the original's recorded output (`recordedOutputShortOf`): its label's tip (§4.1 item 6). */
+	input?: string;
+	recordedOutput?: string;
 }
 
 /** A conversation a round left out, or held back for `finish`, labelled with its cases: what those bands list. */
