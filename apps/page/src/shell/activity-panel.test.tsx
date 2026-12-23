@@ -10,6 +10,7 @@ const footOf = (rows: ActivityRow[]) =>
 			rows={rows}
 			newSeen={{}}
 			onGo={() => {}}
+			onGoNewest={() => {}}
 			beat={0}
 			stopped={false}
 			address={null}
@@ -63,6 +64,7 @@ test("D2-11: the foot's newest act is a description: one line, a long one may en
 				rows={rows}
 				newSeen={{}}
 				onGo={() => {}}
+				onGoNewest={() => {}}
 				beat={0}
 				stopped={false}
 				address={null}

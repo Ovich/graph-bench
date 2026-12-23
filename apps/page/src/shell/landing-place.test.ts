@@ -53,7 +53,7 @@ test("L-a: an address that names nothing lands on the newest recorded run, even 
 			{ graphId: "research", name: "r2" },
 		],
 	);
-	expect(landingPlaceOf(state, { addressGone: true })).toEqual({
+	expect(landingPlaceOf(state, { isNewestRunAsked: true })).toEqual({
 		graphId: "profile_reading",
 		run: "r7",
 	});
@@ -68,7 +68,7 @@ test("L-a: nothing served and runs recorded under a server that is down: the new
 		graphId: "profile_reading",
 		run: "seeded-3",
 	});
-	expect(landingPlaceOf(state, { addressGone: true })).toEqual({
+	expect(landingPlaceOf(state, { isNewestRunAsked: true })).toEqual({
 		graphId: "profile_reading",
 		run: "seeded-3",
 	});
@@ -81,11 +81,26 @@ test("a fresh page lands on the first served graph (D13); with no run recorded, 
 	);
 	expect(landingPlaceOf(state)).toEqual({ graphId: "research" });
 	expect(
-		landingPlaceOf(stateWith(state.servers, []), { addressGone: true }),
+		landingPlaceOf(stateWith(state.servers, []), { isNewestRunAsked: true }),
 	).toEqual({ graphId: "research" });
 });
 
 test("nothing read, or nothing served nor recorded: no landing (the page waits)", () => {
 	expect(landingPlaceOf(null)).toBeUndefined();
 	expect(landingPlaceOf(stateWith([], []))).toBeUndefined();
+});
+
+test("L-4: the newest run asked (n with an act naming no run) is a live one first, else the newest recorded", () => {
+	const state = {
+		servers: [server("http://b", true, [graph("research", "up")])],
+		notAttached: [],
+		runs: [
+			{ graphId: "profile_reading", name: "r9", status: "success" },
+			{ graphId: "application", name: "r4", status: "running" },
+		],
+	} as unknown as InstanceState;
+	expect(landingPlaceOf(state, { isNewestRunAsked: true })).toEqual({
+		graphId: "application",
+		run: "r4",
+	});
 });

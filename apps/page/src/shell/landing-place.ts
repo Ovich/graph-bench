@@ -1,7 +1,8 @@
 // Where the page lands, in one place so another rule (the "live-now" landing being prototyped) can replace it whole.
 // A fresh page: the first live graph by name, by the brief's rule (graph-bench-large-state#D13, graph-bench-field-fixes#D1,
 // field-fixes-2#D1): its server up and still listing it; never one "not served now". An address that names nothing
-// (a link or a hash kept from records since gone): the newest recorded run (L-a), as is a page with nothing served.
+// (a link or a hash kept from records since gone, L-a) and `n` when the newest act names no run (L-4): the newest run,
+// a live one else the newest recorded, as is a page with nothing served.
 import type { AgentServerState, InstanceState } from "@graph-bench/contracts";
 import type { GraphPlace } from "../attention";
 
@@ -20,14 +21,18 @@ export function landingGraphOf(
 /** The place the page lands on; undefined while the state is unread or nothing is served nor recorded (the page waits). */
 export function landingPlaceOf(
 	state: InstanceState | null,
-	opened: { addressGone?: boolean } = {},
+	/** The newest run first: an address gone, or `n` with an act that names no run. */
+	opened: { isNewestRunAsked?: boolean } = {},
 ): GraphPlace | undefined {
 	if (!state) return undefined;
-	const newest = state.runs[0];
+	const newest =
+		state.runs.find(
+			(run) => run.status === "running" || run.status === "pending",
+		) ?? state.runs[0];
 	const newestRun = newest && { graphId: newest.graphId, run: newest.name };
 	const served = landingGraphOf(state.servers);
 	const servedGraph = served ? { graphId: served } : undefined;
-	if (opened.addressGone) return newestRun ?? servedGraph;
+	if (opened.isNewestRunAsked) return newestRun ?? servedGraph;
 	const notAttached = state.notAttached[0]?.graph_id;
 	return (
 		servedGraph ??

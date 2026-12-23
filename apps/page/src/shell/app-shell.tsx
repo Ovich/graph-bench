@@ -118,6 +118,13 @@ export function AppShell() {
 		if (!isLabPlace(place) && place.call && tool !== "cost" && tool !== "cache")
 			setTool("calls");
 	};
+	/** L-4: the newest act names no run (a graph attached, say): the newest run instead, as the page lands. */
+	const goToNewest = (place: PageAddress) =>
+		goTo(
+			isLabPlace(place) || place.run
+				? place
+				: (landingPlaceOf(lastState, { isNewestRunAsked: true }) ?? place),
+		);
 	const projectName = lastState?.project.name ?? "";
 	const opened = useOpenedPlace();
 	// where the agent is, and a ring each time the records change: an act, or a reply come in for a send under way
@@ -146,7 +153,7 @@ export function AppShell() {
 		);
 		if ("problem" in reading) {
 			// L-a: an address kept from records since gone lands on the newest recorded run, said quietly at the bar
-			const instead = landingPlaceOf(lastState, { addressGone: true });
+			const instead = landingPlaceOf(lastState, { isNewestRunAsked: true });
 			if (instead) {
 				keepSaid.current = true;
 				show(instead);
@@ -400,6 +407,7 @@ export function AppShell() {
 				rows={rows}
 				newSeen={page.newSeen}
 				onGo={goTo}
+				onGoNewest={goToNewest}
 				beat={beat}
 				stopped={disconnected}
 				address={

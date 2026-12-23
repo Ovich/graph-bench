@@ -154,6 +154,8 @@ export function ActivityPanel(props: {
 	newSeen: Record<string, true>;
 	/** The human goes where an act was. */
 	onGo: (place: PageAddress) => void;
+	/** `n` and the newest line: where the newest act was, its run found when it names none (L-4). */
+	onGoNewest: (place: PageAddress) => void;
 	/** A ring for each act the page learns of. */
 	beat: number;
 	stopped: boolean;
@@ -167,7 +169,7 @@ export function ActivityPanel(props: {
 	const newest = useCalm(lines.at(-1), LINE_STANDS_MS);
 	const place = newest && placeOf(newest.row);
 	const go = useRef<() => void>(() => undefined);
-	go.current = () => place && props.onGo(place);
+	go.current = () => place && props.onGoNewest(place);
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
 			if (event.defaultPrevented || !isPageKey(event)) return;
@@ -210,7 +212,7 @@ export function ActivityPanel(props: {
 						data-long=""
 						title={`go there (${NEWEST_ACT_KEY})`}
 						data-testid="activity-last"
-						onClick={() => props.onGo(place)}
+						onClick={() => props.onGoNewest(place)}
 					>
 						{timesOf(newest, props.rows)}
 						{wordsOf(newest.row)}
