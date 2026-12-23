@@ -33,6 +33,14 @@ export interface PairReadingSummary {
 	pending?: true;
 }
 
+/** `+1.5`, `−0.25`, `0`: a paired difference signed, short: the page's Δ and `show <version> --not-won`. */
+export function deltaWords(delta: number): string {
+	const shown = Number.isInteger(delta)
+		? String(Math.abs(delta))
+		: Math.abs(delta).toFixed(2).replace(/0$/, "");
+	return delta > 0 ? `+${shown}` : delta < 0 ? `−${shown}` : "0";
+}
+
 /** A share of the picks as who it went to: the second version, the first, or a tie. */
 const pickedOf = (bShare: number, a: string, b: string) =>
 	bShare > 0.5 ? b : bShare < 0.5 ? a : "a tie";

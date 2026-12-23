@@ -2,14 +2,15 @@
 // the criterion's name in the one band over all the cases (`CasesBand`). Every case is on the same tracks, so they line up
 // down the page. A cell says how
 // far it is: an outline, not replayed; plain, not judged; then its answer. A row opens its pair.
-import type {
-	CaseSummary,
-	PairReadingSummary,
-	PairRow,
+import {
+	type CaseSummary,
+	deltaWords,
+	type PairReadingSummary,
+	type PairRow,
 } from "@graph-bench/contracts";
 import { memo } from "react";
 import { UnderscoreBreaks } from "../lib/word-breaks";
-import { deltaOf, deltaWords } from "./case-filters";
+import { deltaOf } from "./case-filters";
 import { identifierOf } from "./criterion-name";
 import { pairAnswerOf } from "./pair-answer";
 
