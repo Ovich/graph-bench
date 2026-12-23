@@ -358,7 +358,7 @@ export function VersionsPanel(props: {
 			</div>
 			{experiment.phase === "running" && experiment.stage && (
 				<div className="xp-stage-line">
-					<StageTrack stage={experiment.stage} />
+					<StageTrack stage={experiment.stage} isBrief />
 				</div>
 			)}
 			{isAsking && (

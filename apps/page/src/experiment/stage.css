@@ -149,7 +149,6 @@
 	display: block;
 	min-width: 0;
 	overflow: hidden;
-	text-overflow: ellipsis;
 	color: var(--faint);
 	font-size: var(--t1);
 	line-height: calc(var(--t2) * 1.5);

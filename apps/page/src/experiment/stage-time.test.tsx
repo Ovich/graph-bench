@@ -4,7 +4,7 @@ import { expect, test } from "bun:test";
 import type { ExperimentStage, StageTimes } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { localTimeOf } from "../lib/local-time";
-import { StageLine, StageSteps } from "./stage";
+import { StageLine, StageSteps, StageTrack } from "./stage";
 
 const MINUTE = 60_000;
 const now = Date.now();
@@ -82,6 +82,14 @@ test("T150: the line's time left is a word to point at: its tip says how it is c
 	expect(html).toContain("replaying v3 · 38 of 57 replays, ");
 	// its tip is drawn only once pointed at, reached or tapped: the line's own words stay the stage's words
 	expect(html).not.toContain(LEFT.how);
+});
+
+test("T150: the experiment's brief track above its versions says the count without the time left: the version's line says it", () => {
+	const brief = renderToStaticMarkup(<StageTrack stage={running} isBrief />);
+	expect(brief).toContain(">replaying v3 · 38 of 57 replays<");
+	expect(renderToStaticMarkup(<StageTrack stage={running} />)).toContain(
+		"replaying v3 · 38 of 57 replays, about 15 min left",
+	);
 });
 
 test("T149: the finished track stays, every box done with its time, and the line says its total", () => {

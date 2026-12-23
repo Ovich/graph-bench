@@ -78,8 +78,17 @@ const Track = ({ stage }: { stage: ExperimentStage }) => (
 );
 
 /** The track and its words, in a line: the experiments list, the experiment's head, a version's row. */
-export function StageTrack({ stage }: { stage: ExperimentStage }) {
+export function StageTrack({
+	stage,
+	isBrief = false,
+}: {
+	stage: ExperimentStage;
+	/** The experiment's line over its versions: the count without its time left, which the version's own line says (T150). */
+	isBrief?: boolean;
+}) {
 	const late = lateWords(stage, useNow(5_000));
+	const left = isBrief && stage.times?.at(-1)?.left;
+	const words = left ? stage.words.replace(`, ${left.words}`, "") : stage.words;
 	return (
 		<span
 			className={`stage${toneOf(stage)}`}
@@ -90,9 +99,7 @@ export function StageTrack({ stage }: { stage: ExperimentStage }) {
 			<span className="stage-words" data-room={roomOf(stage)}>
 				{/* one span, words and lateness together: the room beside it is the only other item of its grid */}
 				<span>
-					{stage.halt
-						? `stopped · ${shortCauseOf(stage.halt.cause)}`
-						: stage.words}
+					{stage.halt ? `stopped · ${shortCauseOf(stage.halt.cause)}` : words}
 					{late && !stage.nextTry && (
 						<span className="xp-faint"> · {late}</span>
 					)}

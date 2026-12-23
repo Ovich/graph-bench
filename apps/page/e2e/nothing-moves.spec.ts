@@ -254,8 +254,9 @@ for (const viewport of SIZES) {
 			await expect(
 				page.locator('[data-component="StageTrack"]:visible'),
 			).toHaveText(
+				// the experiment's brief line over its versions leaves the time left to the version's own line (T150)
 				Array(width > 900 ? 2 : 0).fill(
-					"replaying v1 · 0 of 18 replays, estimating…",
+					/^replaying v1 · 0 of 18 replays(, estimating…)?$/,
 				),
 			);
 			const order = panel.getByLabel("order the cases by");

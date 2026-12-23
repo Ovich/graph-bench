@@ -65,7 +65,8 @@ function timedDone(startedAt: string, endedAt: string) {
 		tookMs >= 60 * MINUTE
 			? durationWords(tookMs)
 			: `${boxDurationOf(tookMs)} · ${hhmm(startedAt)}–${hhmm(endedAt)}`;
-	return { long, short: long };
+	// a narrow box keeps the duration alone, its range in the tip
+	return { long, short: boxDurationOf(tookMs) };
 }
 
 /** In a box, where room is short: `<1 min` in its first minute, else as the CLI says it. */
