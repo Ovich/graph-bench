@@ -7,9 +7,10 @@ import type {
 	ComparisonDetail,
 	PairRow,
 } from "@graph-bench/contracts";
+import { conversationHeadWordsOf } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CaseGrid } from "./case-grid";
-import { caseLabelTipOf, conversationHeadWordsOf } from "./case-label";
+import { caseLabelTipOf } from "./case-label";
 import { CaseList, useCaseChoice } from "./case-list";
 
 const LABEL = "Hotel receptionist moving to front-office manager · turn 3";

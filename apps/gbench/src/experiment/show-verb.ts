@@ -656,6 +656,7 @@ function caseAnswer(
 			EXIT.done,
 			{
 				...(shown.label ? { label: shown.label } : {}),
+				...(shown.conversation ? { conversation: shown.conversation } : {}),
 				sample: shown.sample,
 				...(shown.against ? { against: shown.against } : {}),
 				answers: shown.answers,

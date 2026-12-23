@@ -572,3 +572,21 @@ export function partialQuestionWordsOf({
 /** A complete round that can't tell: `more conversations would settle it: record 4 more`, its `hint:` aside. */
 export const moreConversationsHintOf = (more: number): string =>
 	`more conversations would settle it: record ${more} more`;
+
+/**
+ * A conversation's heading after its label, as the page's ConversationHead and `show <version>/<case>` both say it:
+ * ` · 9 turns · recorded 20 Dec` (sequential-testing §4.1 item 6); each part only where it is known.
+ */
+export function conversationHeadWordsOf({
+	turns,
+	recordedAt,
+}: {
+	turns?: number;
+	recordedAt?: string;
+}): string {
+	const turnsWords = turns === undefined ? "" : ` · ${countOf(turns, "turn")}`;
+	const recorded = recordedAt
+		? ` · recorded ${new Date(recordedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`
+		: "";
+	return `${turnsWords}${recorded}`;
+}
