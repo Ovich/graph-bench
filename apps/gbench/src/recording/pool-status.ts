@@ -4,7 +4,7 @@
 import { type PoolGraph, unkeptWordsOf } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { Capture } from "../capture";
-import { seedMissLines } from "../cases";
+import { seedDeclaredIn, seedMissLines } from "../cases";
 import { Project } from "../project";
 import {
 	type HookErrors,
@@ -135,6 +135,19 @@ export function hookErrorsOf(records: {
 	return records.hookStatuses.errorsSince(
 		records.recordings.current()?.startedAt,
 	);
+}
+
+/**
+ * `the hook lists ["documents"], ["profile","{userId}"] once per run (declared in gbench.json)` (H-1): the one call the hook
+ * makes to the app's store, said by the record banner and doctor alike; none with nothing declared.
+ */
+export function declaredWalkWords(records: {
+	project: { folder: string };
+}): string | undefined {
+	const declared = seedDeclaredIn(records);
+	return declared.length
+		? `the hook lists ${declared.map((prefix) => JSON.stringify(prefix)).join(", ")} once per run (declared in gbench.json)`
+		: undefined;
 }
 
 /** Doctor's line of the hooks' errors, what fails and what to do (L-d); none without one. */

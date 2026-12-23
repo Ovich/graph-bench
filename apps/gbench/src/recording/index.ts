@@ -33,6 +33,7 @@ import {
 } from "../records";
 import { Versions } from "../versions";
 import {
+	declaredWalkWords,
 	hookErrorsLine,
 	hookErrorsOf,
 	poolBriefLines,
@@ -254,8 +255,9 @@ function offLine(records: Records): string {
  * the hook keeps no store when it cannot; or off with the recording kept last. */
 function statusLine(records: Records, idle = storeIdleOf(records)): string {
 	const on = onSinceOf(records);
+	const walk = declaredWalkWords(records);
 	return on
-		? `${on}${idle ? ` · store capture idle: ${idle}` : ""}`
+		? `${on}${idle ? ` · store capture idle: ${idle}` : walk ? ` · ${walk}` : ""}`
 		: offLine(records);
 }
 
@@ -438,7 +440,13 @@ export const recordVerbWith =
 			return answerOf(
 				context,
 				"record",
-				`${onSinceOf(context.records)} · every run is kept until: gbench record off`,
+				[
+					onSinceOf(context.records),
+					declaredWalkWords(context.records),
+					"every run is kept until: gbench record off",
+				]
+					.filter(Boolean)
+					.join(" · "),
 				// C3 #15: the line that turns it off is in the text, never the next step
 				[],
 				EXIT.done,
@@ -511,6 +519,7 @@ export const Recording = {
 	statusLine,
 	storeIdleOf,
 	hookErrorsOf,
+	declaredWalkWords,
 	hookErrorsLine,
 	notRecordedAnswer,
 };
