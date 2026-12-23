@@ -26,8 +26,11 @@ import { heldReplays } from "./held-replays";
 import { roundOf } from "./round";
 import { isJudgesStop } from "./scored";
 import { setupsOf } from "./setups";
-import { inFlightWords } from "./stage-pace";
-import { judgingStalledWords, replaysStalledWords } from "./stage-stall";
+import {
+	inFlightWords,
+	judgingStalledWords,
+	replaysStalledWords,
+} from "./stage-pace";
 import { soFarWords, stageTimesOf } from "./stage-times";
 import {
 	isLeft,
