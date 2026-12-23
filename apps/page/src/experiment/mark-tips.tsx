@@ -1,6 +1,7 @@
 // What the cases' marks mean, each said in its own mark's tip and nowhere else (no legend lines, as the approved
 // sequential-testing prototype has it): Δ, how much better the version is than the one it is read against in that case;
 // ±, a case whose replays answered very differently; the dashed outline, an answer whose two judgments disagreed (T146).
+import { Explained } from "../lib/explained";
 import { identifierOf } from "./criterion-name";
 
 /** Δ's tip: `Δ how much better v5 is than original on holds_more_value, in that case: −1 to +1, above 0 better`. */
@@ -14,3 +15,32 @@ export const UNSTABLE_TIP =
 /** The dashed outline's tip: an answer whose two judgments disagreed. */
 export const DISAGREED_TIP =
 	"judgments disagreed: the two judgments of a pair picked differently, so it is not reliable";
+
+/** A pair's answer in the judges' words: what stands behind it in its `title`; where its two judgments disagreed, the
+ * dashed outline, and a tip saying what it answered and what the outline means. */
+export function JudgesAnswer(props: {
+	words: string;
+	title: string;
+	isSplit: boolean;
+	/** Its row opens the judges' reasons: the tip is told with that row's focus. */
+	reasons: readonly unknown[];
+	tone: string;
+}) {
+	if (!props.isSplit)
+		return (
+			<code className={props.tone} title={props.title}>
+				{props.words}
+			</code>
+		);
+	return (
+		<Explained
+			isInControl={props.reasons.length > 0}
+			isToldFirst
+			says={
+				<span className="tip-lines">{`${props.title}\n${DISAGREED_TIP}`}</span>
+			}
+		>
+			<code className={`${props.tone} xp-split`}>{props.words}</code>
+		</Explained>
+	);
+}
