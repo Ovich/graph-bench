@@ -3,12 +3,15 @@
 // on one line. While replays and answers come in nothing moves.
 import type {
 	CaseSummary,
+	LabelledConversation,
 	PairReadingSummary,
 	PairRow,
+	RoundView,
 	RubricCriterion,
 } from "@graph-bench/contracts";
 import {
 	type CSSProperties,
+	type ReactNode,
 	type RefObject,
 	useEffect,
 	useLayoutEffect,
@@ -35,8 +38,8 @@ import {
 	identifierOf,
 	identifierWidthOf,
 } from "./criterion-name";
-import { MarksKey } from "./marks-key";
 import { casesWordsOf } from "./verdict-figures";
+import { HeldBackBand, NotReplayedBand, WaveBand } from "./wave-band";
 
 /** One of several, each in its words. */
 function Pick<Choice>(props: {
@@ -339,6 +342,10 @@ export function CaseList(props: {
 	choice: CaseChoice;
 	shown?: string;
 	onPair: (pair: string) => void;
+	/** The version's round in waves: its cases under a band a wave, in the pick's order (§4.1 item 8). */
+	round?: RoundView | undefined;
+	/** The conversations held back for finish. */
+	heldBack?: readonly LabelledConversation[] | undefined;
 }) {
 	const { pairs, a, b, cases, shown } = props;
 	const { order, byCase } = props.choice;
@@ -429,7 +436,6 @@ export function CaseList(props: {
 					)}
 				</span>
 			</div>
-			<MarksKey a={a} b={b} deltaOn={deltaOn} />
 			<CasesBand
 				box={bandBox}
 				list={list}
@@ -441,25 +447,119 @@ export function CaseList(props: {
 				b={b}
 			/>
 			<div className="plist" data-component="CasePick" ref={list}>
-				{byCase.map(([name, rows]) => (
-					<CaseGrid
-						key={name}
-						name={name}
-						rows={rows}
-						summary={summaryOf.get(name)}
-						deltaOn={deltaOn}
-						a={a}
-						b={b}
-						isAsked={props.isAsked}
-						isCompact={isCompact}
-						{...(rows.some(({ id }) => id === shown) ? { shown } : {})}
-						onPair={props.onPair}
-					/>
-				))}
+				{(props.round?.waves.length && "recorded" in order.by
+					? bandedOf(props.round, pairs, cases, byCase, b)
+					: byCase.map((grid): Banded => ({ grid }))
+				).map((part) => {
+					if ("band" in part) return part.band;
+					const [name, rows] = part.grid;
+					return (
+						<CaseGrid
+							key={`${name}@${part.wave ?? ""}`}
+							name={name}
+							rows={rows}
+							summary={summaryOf.get(name)}
+							deltaOn={deltaOn}
+							a={a}
+							b={b}
+							isAsked={props.isAsked}
+							isCompact={isCompact}
+							{...(part.wave === undefined ? {} : { wave: part.wave })}
+							{...(rows.some(({ id }) => id === shown) ? { shown } : {})}
+							onPair={props.onPair}
+						/>
+					);
+				})}
+				{props.heldBack && props.heldBack.length > 0 && (
+					<HeldBackBand conversations={props.heldBack} />
+				)}
 			</div>
 			<SidewaysBar of={list} />
 		</section>
 	);
+}
+
+/** What the cases' list holds in turn: a band, or a case's grid with the pairs of one wave. */
+type Banded =
+	| { band: ReactNode }
+	| { grid: [string, PairRow[]]; wave?: number };
+
+/** A pair's place in its version's round: `p12` → 12. */
+const placeOfPair = ({ id }: { id: string }) => Number(id.slice(1)) || 0;
+
+/**
+ * The cases in the pick's order, under a band a wave: the quick look's band over each conversation's first case with its
+ * one pair, then each wave's over its conversations' cases with their other pairs; the waves a stop or a quick look left
+ * folded under one band, their pairs hollow there, never listed (prototype WaveBand).
+ */
+function bandedOf(
+	round: RoundView,
+	pairs: readonly PairRow[],
+	cases: readonly CaseSummary[],
+	byCase: readonly [string, PairRow[]][],
+	version: string,
+): Banded[] {
+	const kept = new Map(byCase);
+	// the quick look's pair of each of its cases: its first draw, the lowest place
+	const quick = new Set(round.waves.find(({ wave }) => wave === 0)?.cases);
+	const quickPairOf = new Map<string, string>();
+	for (const pair of [...pairs].sort(
+		(one, other) => placeOfPair(other) - placeOfPair(one),
+	))
+		if (quick.has(pair.case)) quickPairOf.set(pair.case, pair.id);
+	const placed = new Set<string>();
+	const parts: Banded[] = [];
+	for (const wave of round.waves) {
+		if (wave.state === "not replayed") continue;
+		parts.push({
+			band: <WaveBand key={`wave ${wave.wave}`} wave={wave} round={round} />,
+		});
+		for (const name of wave.cases) {
+			const rows = (kept.get(name) ?? []).filter(
+				({ id }) => (id === quickPairOf.get(name)) === (wave.wave === 0),
+			);
+			if (wave.wave !== 0) placed.add(name);
+			if (rows.length) parts.push({ grid: [name, rows], wave: wave.wave });
+		}
+	}
+	const left = round.waves.filter(({ state }) => state === "not replayed");
+	if (left.length) {
+		const labelOf = new Map(cases.map((each) => [each.case, each.label]));
+		const conversations = left.flatMap((wave) =>
+			wave.conversations.map((conversation) => {
+				const its = cases.filter(
+					(each) =>
+						wave.cases.includes(each.case) &&
+						(each.conversation ?? each.case) === conversation.key,
+				);
+				return {
+					key: conversation.key,
+					label: conversation.label ?? conversation.key,
+					cases: its.map((each) => ({
+						case: each.case,
+						label: labelOf.get(each.case) ?? each.case,
+					})),
+				};
+			}),
+		);
+		for (const wave of left) for (const name of wave.cases) placed.add(name);
+		parts.push({
+			band: (
+				<NotReplayedBand
+					key="not replayed"
+					waves={left}
+					round={round}
+					version={version}
+					conversations={conversations}
+				/>
+			),
+		});
+	}
+	// a case no wave names (judged before waves): after the bands, as it is
+	for (const [name, rows] of byCase)
+		if (!placed.has(name) && !round.waves.some((w) => w.cases.includes(name)))
+			parts.push({ grid: [name, rows] });
+	return parts;
 }
 
 /** Two boxes that go sideways together: either moved, the other follows. */

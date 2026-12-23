@@ -709,10 +709,15 @@ small.xp-room > .xp-score-interval {
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
-/* still to be replayed */
+/* still to be replayed: hollow, the cell at its final size (sequential-testing §4.1 item 8) */
 .xp .ab.out {
 	background: none;
-	box-shadow: inset 0 0 0 1px var(--faint);
+	box-shadow: inset 0 0 0 1px var(--plain-edge);
+}
+/* with the judges on every question: one hollow box over the row's cells */
+.xp .ab.pend {
+	background: none;
+	box-shadow: inset 0 0 0 1px var(--plain-edge);
 }
 .xp .ab.to-come {
 	color: var(--faint);
@@ -727,13 +732,44 @@ small.xp-room > .xp-score-interval {
 	/* toward the ink: 4.5:1 on its fill in both themes */
 	color: color-mix(in srgb, var(--err) 85%, var(--ink));
 }
-/* an answer that changed with the order the outputs were shown in: 2 px, so the dashes read in both themes (W-14) */
-.xp .xp-split {
+/* an answer whose two judgments disagreed: the cell in halves, one pick each, a thin --wait ring and a hairline between
+   (sequential-testing §4.1 item 7, #D15) */
+.xp .ab.xp-split {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 1px;
+	padding: 1px;
+	background: var(--wait);
+	line-height: 16px;
+}
+.xp .ab.xp-split .half {
+	border-radius: 2px;
+	background: var(--plain);
+	color: var(--mute);
+	overflow: hidden;
+}
+.xp .ab.xp-split .half.b {
+	background: var(--better-fill);
+	color: var(--ok);
+}
+.xp .ab.xp-split .half.a {
+	background: var(--worse-fill);
+	color: color-mix(in srgb, var(--err) 85%, var(--ink));
+}
+/* the pick's name beside its mark where the window is wide; the mark alone below */
+.xp .ab.xp-split .half-name {
+	display: none;
+}
+@media (min-width: 1536px) {
+	.xp .ab.xp-split .half-name {
+		display: inline;
+	}
+}
+/* in the pair's own view: its answer dashed, 2 px, so the dashes read in both themes (W-14) */
+.xp code.xp-split {
 	outline: 2px dashed var(--wait);
 	outline-offset: -2px;
 	border-radius: 3px;
-}
-.xp code.xp-split {
 	padding: 1px 5px;
 	margin-left: -5px;
 }

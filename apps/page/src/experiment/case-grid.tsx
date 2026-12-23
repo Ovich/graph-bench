@@ -5,25 +5,31 @@
 import {
 	type CaseSummary,
 	deltaWords,
+	disagreedPicksOf,
 	type PairReadingSummary,
 	type PairRow,
 } from "@graph-bench/contracts";
 import { memo } from "react";
+import { NoiseTip } from "../lib/noise-tip";
 import { UnderscoreBreaks } from "../lib/word-breaks";
 import { deltaOf } from "./case-filters";
 import { identifierOf } from "./criterion-name";
 import { pairAnswerOf } from "./pair-answer";
 
-/** A case whose own samples spread: a mark beside its name. */
+/** A case whose own samples spread: a mark beside its name, its tip saying why. */
 const Unstable = ({ spread }: Pick<CaseSummary, "spread">) => (
-	<span
+	<NoiseTip
 		className="xp-unstable"
-		role="img"
-		aria-label="unstable"
-		title={`Unstable: its replays got very different answers${spread.reading ? ` on ${identifierOf(spread.reading)}` : ""}. One replay alone is not reliable.`}
+		label="unstable: its replays answered very differently"
+		tip={{
+			title: "± unstable",
+			says: [
+				`Its replays got very different answers${spread.reading ? ` on ${identifierOf(spread.reading)}` : ""}. One replay alone is not reliable.`,
+			],
+		}}
 	>
 		±
-	</span>
+	</NoiseTip>
 );
 
 function Delta({
@@ -38,14 +44,48 @@ function Delta({
 	const delta = on === undefined ? undefined : deltaOf(summary, on);
 	if (on === undefined || delta === undefined) return null;
 	return (
-		<span
+		<NoiseTip
 			className={delta > 0 ? "xp-ok" : delta < 0 ? "xp-err" : undefined}
-			title={`${b} against the original on ${identifierOf(on)}, in this case: above 0 better, below 0 worse.`}
+			tip={{
+				title: `Δ ${deltaWords(delta)}`,
+				says: [
+					`How much better ${b} is than the original on ${identifierOf(on)}, in this case: −1 to +1, above 0 better, below 0 worse.`,
+				],
+			}}
 		>
 			Δ {deltaWords(delta)}
-		</span>
+		</NoiseTip>
 	);
 }
+
+/** The split cell's halves: one judgment's pick each, the mark alone where cells are narrow (§4.1 item 7). */
+const PICK_HALVES: Record<"a" | "b" | "t", string> = { a: "▼", b: "▲", t: "=" };
+
+function SplitHalves({
+	picks,
+	a,
+	b,
+}: {
+	picks: readonly [string, string];
+	a: string;
+	b: string;
+}) {
+	return picks.map((pick) => {
+		const side = pick === b ? "b" : pick === a ? "a" : "t";
+		return (
+			<span key={pick} className={`half ${side}`}>
+				{PICK_HALVES[side]}
+				<span className="half-name"> {side === "t" ? "tie" : pick}</span>
+			</span>
+		);
+	});
+}
+
+/** `+50`: a split pair counted as the average of its two picks, on −100…+100. */
+const averageWords = (bShare: number) => {
+	const value = Math.round((2 * bShare - 1) * 100);
+	return value > 0 ? `+${value}` : String(value).replace(/^-/, "−");
+};
 
 function Cell(props: {
 	row: PairRow;
@@ -58,29 +98,83 @@ function Cell(props: {
 	isCompact: boolean;
 }) {
 	const { row, reading, a, b } = props;
-	// how far it is, in words where they fit (T50): never the version's answer before it has one
+	// how far it is (T50), each at its final size: hollow until replayed, never the version's answer before it has one
 	if (row.toReplay)
 		return (
-			<span className="ab out to-come" title="Not replayed yet">
-				{!props.isCompact && "not replayed yet"}
-			</span>
+			<NoiseTip
+				isInRow
+				className="ab out to-come"
+				label="not replayed yet"
+				tip={{
+					title: "not replayed yet",
+					says: [
+						"Hollow: the cell at its final size, no answer yet. Its wave is replayed only if better is still in reach.",
+					],
+				}}
+			/>
 		);
 	if (reading.pending) {
 		const words = props.isAsked ? "with the judges" : "not judged yet";
 		return (
-			<span className="ab to-come" title={words}>
+			<NoiseTip
+				isInRow
+				className="ab to-come"
+				label={words}
+				tip={{ title: words, says: [toComeSaysOf(props.isAsked)] }}
+			>
 				{!props.isCompact && words}
-			</span>
+			</NoiseTip>
 		);
 	}
 	const { words, short, lean, isSplit, title } = pairAnswerOf(reading, a, b);
+	const picks = isSplit ? disagreedPicksOf(reading, a, b) : undefined;
+	if (picks) {
+		const disagreed = `judgments disagreed: ${picks.join(" and ")}`;
+		return (
+			<NoiseTip
+				isInRow
+				className={`ab ${lean} xp-split`}
+				label={disagreed}
+				tip={{
+					title: identifierOf(reading.reading),
+					says: [
+						`the two judgments disagreed: ${picks.join(" and ")} (the judge changed its pick when the outputs were swapped) · counted as their average, ${averageWords(reading.bShare ?? 0.5)}`,
+					],
+				}}
+			>
+				<SplitHalves picks={picks} a={a} b={b} />
+			</NoiseTip>
+		);
+	}
 	return (
 		<span
-			className={`ab ${lean}${isSplit ? " xp-split" : ""}`}
+			className={`ab ${lean}`}
 			title={props.isCompact ? `${words}\n${title}` : title}
 		>
 			{props.isCompact ? short : words}
 		</span>
+	);
+}
+
+/** A pair replayed and not answered yet: with the judges, or waiting for them to be asked. */
+const toComeSaysOf = (isAsked: boolean) =>
+	isAsked
+		? "with the judges: its answers come in as the judges write them."
+		: "not judged yet: its judges are asked once the wave's replays are in.";
+
+/** A pair with the judges on every question: one hollow box over its cells, "with the judges" (§4.1 item 8). */
+function ToComeBox(props: { isAsked: boolean; questions: number }) {
+	const words = props.isAsked ? "with the judges" : "not judged yet";
+	return (
+		<NoiseTip
+			isInRow
+			className="ab to-come pend"
+			style={{ gridColumn: `span ${props.questions}` }}
+			label={words}
+			tip={{ title: words, says: [toComeSaysOf(props.isAsked)] }}
+		>
+			{words}
+		</NoiseTip>
 	);
 }
 
@@ -97,6 +191,8 @@ export const CaseGrid = memo(function CaseGrid(props: {
 	/** The pair open, when it is one of these. */
 	shown?: string;
 	onPair: (pair: string) => void;
+	/** The wave these of its pairs were replayed in, under that wave's band: a quick look's case shows again in its wave. */
+	wave?: number;
 }) {
 	const { name, rows, summary, a, b } = props;
 	return (
@@ -105,6 +201,7 @@ export const CaseGrid = memo(function CaseGrid(props: {
 			aria-label={name}
 			data-component="CaseGrid"
 			data-case={name}
+			data-wave={props.wave}
 		>
 			<div className="xp-case-head">
 				<span className="pid">
@@ -127,14 +224,23 @@ export const CaseGrid = memo(function CaseGrid(props: {
 					onClick={() => props.onPair(row.id)}
 				>
 					<span className="pid">{row.id}</span>
-					{row.readings.map((reading) => (
-						<Cell
-							key={reading.reading}
-							{...{ row, reading, a, b }}
+					{!row.toReplay &&
+					row.readings.length > 1 &&
+					row.readings.every(({ pending }) => pending) ? (
+						<ToComeBox
 							isAsked={props.isAsked}
-							isCompact={props.isCompact}
+							questions={row.readings.length}
 						/>
-					))}
+					) : (
+						row.readings.map((reading) => (
+							<Cell
+								key={reading.reading}
+								{...{ row, reading, a, b }}
+								isAsked={props.isAsked}
+								isCompact={props.isCompact}
+							/>
+						))
+					)}
 				</button>
 			))}
 		</section>

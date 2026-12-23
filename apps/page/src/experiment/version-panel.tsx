@@ -350,6 +350,8 @@ export function VersionPanel(props: {
 					choice={props.choice}
 					shown={props.pair}
 					onPair={props.onPair}
+					round={readable[at]?.round}
+					heldBack={detail.heldBack}
 				/>
 			</div>
 		</>

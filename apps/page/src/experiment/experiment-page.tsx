@@ -28,7 +28,6 @@ import {
 	experimentAddressOf,
 	openedIn,
 } from "./experiment-places";
-import { MarksKey } from "./marks-key";
 import { PairView } from "./pair-view";
 import { type OpenRows, usePanelTurn } from "./panel-turn";
 import {
@@ -49,32 +48,21 @@ import "./experiment-page.css";
 import { Loading } from "../lib/loading";
 
 /** The place to read: a version once its judges are asked is its comparison, the same pair of it open. */
-/** Over a pair: what stopped its version's line, with who acts; what its case's marks mean (T50). */
+/** Over a pair: what stopped its version's line, with who acts. */
 function PairHead(props: {
 	experiment: OverviewExperiment;
 	detail: ComparisonDetail;
-	row?: PairRow | undefined;
 }) {
-	const { experiment, detail, row } = props;
+	const { experiment, detail } = props;
 	const halt =
 		experiment.phase === "running"
 			? experiment.versions.find((each) => each.name === detail.b)?.stage?.halt
 			: undefined;
-	const summary = detail.cases.find((each) => each.case === row?.case);
+	if (!halt) return null;
 	return (
-		<>
-			{halt && (
-				<p className="pair-halt">
-					<HaltWords halt={halt} />
-				</p>
-			)}
-			{/* said from its first replay on: nothing under it moves when its judges answer */}
-			<MarksKey
-				a={detail.a}
-				b={detail.b}
-				deltaOn={summary?.deltas[0]?.reading ?? verdictsOf(detail)[0]?.reading}
-			/>
-		</>
+		<p className="pair-halt">
+			<HaltWords halt={halt} />
+		</p>
 	);
 }
 
@@ -393,7 +381,7 @@ export function ExperimentPage(props: {
 					/>
 				</header>
 			)}
-			{detail && <PairHead experiment={experiment} detail={detail} row={row} />}
+			{detail && <PairHead experiment={experiment} detail={detail} />}
 			{detail && read ? (
 				<PairView
 					key={pair}
