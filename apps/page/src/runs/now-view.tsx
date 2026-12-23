@@ -2,7 +2,7 @@
 // them in call order, the newest turn on top. A row opens its run in today's tools. The only motion is the live pulse.
 import { type RunListing, shownStatusOf } from "@graph-bench/contracts";
 import { useState } from "react";
-import { countOf } from "../lib/amount-words";
+import { countOf, dollarsOf } from "../lib/amount-words";
 import { useNow } from "../lib/clock";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
 import { localTimeOf } from "../lib/local-time";
@@ -91,6 +91,14 @@ function columnsOf(nowMs: number): GridColumn<NowRow>[] {
 			holds: "num",
 			givesWay: 1,
 			cell: ({ run }) => countOf(run.calls, "call"),
+		},
+		{
+			key: "cost",
+			head: "cost",
+			holds: "num",
+			givesWay: 1,
+			// kept once its captures settled; "…" until then
+			cell: ({ run }) => (run.cost === undefined ? "…" : dollarsOf(run.cost)),
 		},
 	];
 }

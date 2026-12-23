@@ -19,6 +19,7 @@ import {
 	priceTableOf,
 	projectPricesStampOf,
 } from "./price-table";
+import { settledRunDollarsOf } from "./spending-cap";
 
 export { budgetBriefLine, budgetVerb } from "./budget-verb";
 export { usageOfCall } from "./call-pricing";
@@ -168,4 +169,6 @@ export const Cost = {
 	},
 	/** Changes when the project's price file does, so a kept cost can be told stale. */
 	pricesStamp: projectPricesStampOf,
+	/** doc 1374: a listed run's dollars once its captures settled, kept in the records; none before. */
+	settledRunDollarsOf,
 };

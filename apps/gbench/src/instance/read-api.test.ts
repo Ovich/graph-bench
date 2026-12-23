@@ -182,6 +182,40 @@ test("a graph's runs list prices a settled run and leaves a running run's price 
 	expect(own).toHaveProperty("readShare");
 });
 
+test("doc 1374: the poll gives a run's dollars once its captures settled, kept in the records; none just ended, none running", () => {
+	const { records } = folderWith();
+	const ended = (name: string, endedMsAgo: number | undefined) => {
+		records.runs.create({
+			graphId: "application",
+			name,
+			threadId: "t",
+			runId: `run-${name}`,
+			startedBy: "app",
+			byBench: false,
+			worktree: "",
+			commit: "",
+			status: endedMsAgo === undefined ? "running" : "success",
+		});
+		if (endedMsAgo !== undefined)
+			records.runs.update(
+				{ graphId: "application", name },
+				{ endedAt: new Date(Date.now() - endedMsAgo).toISOString() },
+			);
+	};
+	ended("r1", 10 * 60_000);
+	ended("r2", 5_000);
+	ended("r3", undefined);
+	const costOf = (name: string) =>
+		stateOf({
+			records,
+			discovery: { assistantOf: () => undefined },
+			instance: { port: 0, startedAt: "", version: "" },
+		}).runs.find((run) => run.name === name)?.cost;
+	expect(costOf("r1")).toBe(0);
+	expect(costOf("r2")).toBeUndefined();
+	expect(costOf("r3")).toBeUndefined();
+});
+
 test("the poll counts the experiments for the rail, and says nothing while there is none (GP1 GUI-14)", () => {
 	const { records } = folderWith();
 	const poll = () =>
