@@ -186,8 +186,9 @@ test("SQ5b: a stopped version keeps its round at a re-ask: start judges what it 
 	});
 	reader('"says: " + (output.reply ?? output)');
 	const dry = (await shop.start({ "dry-run": true })).text;
+	// train's words for a re-ask (V5-5): none of the stopped version's replays is asked for
 	expect(dry).toMatch(
-		/reader changed: re-asking \d+ of \d+ judgments on the kept replays.*, 0 replays/,
+		/reader changed: \d+ of \d+ judgments asked again on the replays already kept; no new replays/,
 	);
 	const sent = shop.sent.length;
 	const before = shop.records.comparisons.of(1).length;

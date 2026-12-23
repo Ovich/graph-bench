@@ -171,7 +171,9 @@ test("IS-4, W-3b, W-5: replays held before their version's server restarts stay 
 		};
 	};
 	const folder = shop.worktree("work", "Monday");
-	const first = await shop.tryIt(folder);
+	// --until replays: every replay of the set in one line, counted whole as this watches it (a round in waves counts
+	// each wave on its own)
+	const first = await shop.tryIt(folder, { until: "replays" });
 	expect(first.exit).not.toBe(0);
 	const heldAtStop = stage()?.done ?? 0;
 	// those held before the restart (3) and after it, all counted, the line stopped short of the whole
@@ -182,7 +184,7 @@ test("IS-4, W-3b, W-5: replays held before their version's server restarts stay 
 	// the second line, on a server that stays up: from where the first left it, only up
 	shop.ways.sender = given;
 	shop.ways.onReplay = readCount;
-	const second = await shop.judged(shop.tryIt(folder));
+	const second = await shop.judged(shop.tryIt(folder, { until: "replays" }));
 	expect(second.text).toStartWith("v1 · it says: Monday");
 	expect(counted.length).toBeGreaterThan(firstLine);
 	expect(counted[firstLine]).toBe(heldAtStop);
