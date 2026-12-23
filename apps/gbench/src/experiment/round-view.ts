@@ -683,10 +683,11 @@ export function mainResultOf(
 ): MainResult | undefined {
 	const verdict = mainVerdictOf(records, comparison);
 	if (!verdict) return undefined;
-	const { reading, winRate, difference, spread, n, needed } = verdict;
+	const { reading, grader, winRate, difference, spread, n, needed } = verdict;
 	return {
 		version: comparison.setup.b,
 		question: reading,
+		grader,
 		...(winRate ? { winRate } : {}),
 		...(difference ? { difference } : {}),
 		...(spread ? { spread } : {}),

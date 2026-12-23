@@ -75,6 +75,8 @@ export interface RoundView {
 export interface MainResult {
 	version: string;
 	question: string;
+	/** How the question is answered: what a difference is scaled by to −100…+100 (`scoreOf`). */
+	grader?: CriterionGrader;
 	winRate?: CaseInterval;
 	difference?: CaseInterval;
 	/** The noise band: the original against itself on it. */
