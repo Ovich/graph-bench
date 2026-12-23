@@ -1,0 +1,44 @@
+/* LiveNow (doc 1374): the header line's right end; a quiet word when nothing runs. */
+.live-now {
+	display: inline-flex;
+	flex: none;
+	gap: 7px;
+	align-items: center;
+	margin-left: 8px;
+	padding: 3px 9px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	background: none;
+	color: var(--ink);
+	font: var(--t2) var(--sans);
+	cursor: pointer;
+}
+.live-now:hover {
+	background: var(--hov);
+}
+.live-now.quiet {
+	border-color: transparent;
+	color: var(--mute);
+}
+.live-now .still {
+	display: inline-block;
+	flex: none;
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: var(--line2);
+}
+.live-now .still.rec {
+	background: var(--err);
+}
+.live-now-short {
+	display: none;
+}
+@container hd (max-width: 560px) {
+	.live-now-long {
+		display: none;
+	}
+	.live-now-short {
+		display: inline;
+	}
+}
