@@ -27,8 +27,6 @@ export function RunHeader(props: {
 	onOpenCall: (number: string) => void;
 	liveSeq: number;
 	tool: PageTool;
-	/** Whether a tool's tab is shown: Store only for a run with store calls. */
-	isOffered: (tool: PageTool) => boolean;
 	onTool: (tool: PageTool) => void;
 	onGraphs: () => void;
 	runPicker: ReactNode;
@@ -56,20 +54,18 @@ export function RunHeader(props: {
 			<span className="hd-sep">/</span>
 			{props.runPicker}
 			<div className="tabs" role="tablist" data-component="tool-tabs">
-				{PAGE_TOOLS.map(
-					(each, index) =>
-						props.isOffered(each.tool) && (
-							<ToolTab
-								key={each.tool}
-								tool={each.tool}
-								label={each.label}
-								toolKey={index + 1}
-								isOn={props.tool === each.tool}
-								mark={marks[each.tool]}
-								onTool={props.onTool}
-							/>
-						),
-				)}
+				{/* L-8: every tool's tab from first paint, whatever is read yet */}
+				{PAGE_TOOLS.map((each, index) => (
+					<ToolTab
+						key={each.tool}
+						tool={each.tool}
+						label={each.label}
+						toolKey={index + 1}
+						isOn={props.tool === each.tool}
+						mark={marks[each.tool]}
+						onTool={props.onTool}
+					/>
+				))}
 			</div>
 			<span className="grow" />
 			{run && (
