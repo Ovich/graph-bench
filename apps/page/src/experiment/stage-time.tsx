@@ -1,24 +1,16 @@
 // A stage's times on the page (T149, T150; prototype stage-timers): the second quiet line in each box, the tip with its
 // times whole, the time left said with how it is computed, the finished track's total. All from the instance's `times`:
 // the page computes no rate, so it and the CLI say the same.
-import type {
-	ExperimentStage,
-	StageKind,
-	StageTimes,
+import {
+	durationWords,
+	type ExperimentStage,
+	type StageKind,
+	type StageTimes,
 } from "@graph-bench/contracts";
 import { type RefObject, useEffect, useId, useState } from "react";
 import { localTimeOf } from "../lib/local-time";
 
 const MINUTE = 60_000;
-
-/** `under a minute`, `21 min`, `1 h 5 min`: as the CLI says a stage took. */
-export function durationWords(ms: number): string {
-	const minutes = Math.round(ms / MINUTE);
-	if (minutes < 1) return "under a minute";
-	return minutes < 60
-		? `${minutes} min`
-		: `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`;
-}
 
 const hhmm = (iso: string) => localTimeOf(iso, "minutes");
 

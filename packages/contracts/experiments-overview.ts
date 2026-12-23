@@ -156,6 +156,15 @@ export interface StageTimes {
 	left?: StageTimeLeft;
 }
 
+/** `under a minute`, `21 min`, `1 h 5 min`: how long a stage or a round took, or has so far; the CLI's and the page's. */
+export function durationWords(ms: number): string {
+	const minutes = Math.round(ms / 60_000);
+	if (minutes < 1) return "under a minute";
+	return minutes < 60
+		? `${minutes} min`
+		: `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`;
+}
+
 export interface OverviewVersion {
 	name: string;
 	original: boolean;
