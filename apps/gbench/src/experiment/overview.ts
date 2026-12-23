@@ -143,16 +143,22 @@ function paceWordsOf(
 		);
 	const { doneAt, startedAt } = standing.timed;
 	const lastInMs = doneAt.at(-1) ?? startedAt;
+	const inFlight = Work.inFlight(records);
+	// V8-1: every server its replays out wait on, the original's too; with none out, its own
+	const waitedOn = inFlight.versions.length ? inFlight.versions : [version];
 	return replaysPaceWords({
 		leftWords,
-		inFlight: Work.inFlight(records).count,
+		inFlight: inFlight.count,
+		servers: waitedOn.map((each) => ({
+			version: each,
+			log: records.versions.get(each)?.log,
+		})),
 		lastInMs,
 		lineBeganMs: Work.began(records)?.at,
 		eachMs:
 			doneAt.length && startedAt !== undefined
 				? ((lastInMs as number) - startedAt) / doneAt.length
 				: 0,
-		serverLog: records.versions.get(version)?.log,
 	});
 }
 

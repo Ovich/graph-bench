@@ -10,9 +10,11 @@ import { type Records, Records as RecordsOf } from "../records";
 /** Replays sent and not back yet; how long none came in is the records' (D4-2: a failed one sent again is no return). */
 export interface ReplaysInFlight {
 	count: number;
+	/** The versions they wait on, each once: every server a stalled line names (V8-1). */
+	versions: readonly string[];
 }
 
-const NONE_IN_FLIGHT: ReplaysInFlight = { count: 0 };
+const NONE_IN_FLIGHT: ReplaysInFlight = { count: 0, versions: [] };
 
 interface Underway {
 	/** What each line under way or waiting asks, by the line. */
@@ -170,9 +172,9 @@ export const Work = {
 		now.doing = doing;
 		now.nextTry = nextTry;
 	},
-	/** How many replays are in flight now. */
-	replaysInFlight: (records: Records, count: number) => {
-		underwayIn(records).replays = { count };
+	/** The replays in flight now, and the versions they wait on. */
+	replaysInFlight: (records: Records, inFlight: ReplaysInFlight) => {
+		underwayIn(records).replays = inFlight;
 	},
 	inFlight: (records: Records): ReplaysInFlight => underwayIn(records).replays,
 	nextTry: (records: Records): number | undefined =>

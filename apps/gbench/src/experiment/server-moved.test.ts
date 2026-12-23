@@ -189,7 +189,7 @@ test("IS-4, W-3b, W-5: replays held before their version's server restarts stay 
 	expect(counted).toEqual([...counted].sort((a, b) => a - b));
 });
 
-test("V8-1: a server up that answers nothing in time stops the line as no progress, exit 4, its log named, never a failure with a stack", async () => {
+test("V8-1, C3-3: a server up that answers nothing in time stops the line as no progress in its minute lines' words, exit 4, never a failure with a stack nor an internal code", async () => {
 	const shop = shopWith();
 	await shop.judged(shop.start());
 	const given = shop.ways.sender;
@@ -212,9 +212,11 @@ test("V8-1: a server up that answers nothing in time stops the line as no progre
 	};
 	const tried = await shop.tryIt(shop.worktree("work", "Monday"));
 	expect(tried.exit).toBe(4);
-	expect(tried.text).toContain(
-		"no progress: /threads: no answer in time (TimeoutError): v1's server is up and answers nothing; its log: C:/h/versions/logs/v1.log; what came in is kept",
+	// C3-3: the minute lines' words, N and K said; the request's own cause and code left to the instance's log
+	expect(tried.text).toMatch(
+		/^no progress for \d+ min( · its server's log: [^·]+)? · \d+ in flight: v1's server is up and answers nothing; what came in is kept, and gbench try .+ goes on/,
 	);
+	expect(tried.text).not.toContain("TimeoutError");
 	expect(tried.text).not.toContain("the instance's log");
 });
 

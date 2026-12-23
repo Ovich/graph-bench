@@ -1,5 +1,4 @@
 // The control API's verb answer (see-graph#D11): the verb's handler, then its Activity row (the text's first line).
-import { join } from "node:path";
 import {
 	EXIT,
 	type VerbAnswer,
@@ -9,7 +8,7 @@ import {
 import { Halts } from "../experiment";
 import { labLinkedBy } from "../lab";
 import { notRunnableLine, runnableLine } from "../lib/command-lines";
-import { appendRotated } from "../lib/logged-command";
+import { instanceLogIn, logToInstance } from "../lib/instance-log";
 import { answerOf } from "../lib/verb-answers";
 import { goesOn } from "../lib/verb-table";
 import { isImportedWhy } from "../records";
@@ -122,17 +121,17 @@ function sentWordsOf(
 	return `“${variant.why}”: ${tries} ${tries === 1 ? "sample" : "samples"} on ${of}`;
 }
 
-/** The instance's own log, beside its records: what a verb could not do, with its stack (SH-MJ1); rotated as a version's log (T59b). */
+/** The instance's own log, beside its records: what a verb could not do, with its stack (SH-MJ1). */
 export const instanceLogOf = ({ records }: InstanceContext) =>
-	join(records.project.recordsFolder, "instance.log");
+	instanceLogIn(records.project.recordsFolder);
 
-function logged(context: InstanceContext, what: string, error: unknown): void {
-	const cause = error instanceof Error ? (error.stack ?? error.message) : error;
-	appendRotated(
-		instanceLogOf(context),
-		`${context.clock().toISOString()} ${what}: ${cause}\n`,
+const logged = (context: InstanceContext, what: string, error: unknown) =>
+	logToInstance(
+		context.records.project.recordsFolder,
+		context.clock(),
+		what,
+		error,
 	);
-}
 
 /**
  * A verb that threw what it does not answer: its cause in the answer and in the instance log, exit 1, never a bare 500

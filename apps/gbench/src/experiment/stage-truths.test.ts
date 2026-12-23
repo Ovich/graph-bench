@@ -134,7 +134,7 @@ function stageWordsBoth(shop: ReturnType<typeof shopWith>): string {
 	return words;
 }
 
-test("W-3, D4-2, V8-1: replays none in for far longer than they took say no progress and the log that helps; slow is not stuck", async () => {
+test("W-3, D4-2, V8-1, C3-3: replays none in for far longer than they took say no progress and the log that helps before the run limit; slow is not stuck", async () => {
 	const { setSystemTime } = await import("bun:test");
 	// the records' clock the system's: a replay in at a moved clock is in at that time
 	const shop = shopWith({ conversations: 6, clock: () => new Date() });
@@ -161,7 +161,7 @@ test("W-3, D4-2, V8-1: replays none in for far longer than they took say no prog
 	setSystemTime(new Date(t0));
 	const line = shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
 	try {
-		// the first took 2 min: stalled is past three times that, 6 min with none back
+		// the first in after 2 min, the others held: none in since
 		await inFlightOf(1);
 		setSystemTime(new Date(t0 + 2 * 60_000));
 		gates.shift()?.();
@@ -171,14 +171,15 @@ test("W-3, D4-2, V8-1: replays none in for far longer than they took say no prog
 		expect(stageWordsBoth(shop)).toBe(
 			"replaying v1 · 1 of 18 replays · 4 in flight for 1 min",
 		);
-		setSystemTime(new Date(t0 + 6 * 60_000));
+		setSystemTime(new Date(t0 + 4 * 60_000));
 		expect(stageWordsBoth(shop)).toBe(
-			"replaying v1 · 1 of 18 replays · 4 in flight for 4 min",
+			"replaying v1 · 1 of 18 replays · 4 in flight for 2 min",
 		);
-		setSystemTime(new Date(t0 + 9 * 60_000));
-		// V8-1: none in past 5 min, those out still counted: no progress, with the server's log to read
+		// C3-3, V8-1: none in for 3 min, a while before a replay's run limit would end the line: no progress, the server's
+		// log to read, those out still counted
+		setSystemTime(new Date(t0 + 5 * 60_000));
 		expect(stageWordsBoth(shop)).toMatch(
-			/^replaying v1 · 1 of 18 replays, no progress for 7 min( · its server's log: .+)? · 4 in flight$/,
+			/^replaying v1 · 1 of 18 replays, no progress for 3 min( · its server's log: .+)? · 4 in flight$/,
 		);
 	} finally {
 		setSystemTime();
