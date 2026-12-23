@@ -4,8 +4,23 @@
 import { expect, test } from "bun:test";
 import { rmSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { Cache } from "../cache";
 import { Records } from "../records";
-import { stateOf } from "./read-api";
+import { experimentsOverviewResponse } from "./experiments-route";
+import {
+	activityResponse,
+	cacheResponse,
+	callsResponse,
+	clientResponse,
+	costResponse,
+	recordingsResponse,
+	runDetailResponse,
+	runsResponse,
+	stateOf,
+	stateViewResponse,
+	storeResponse,
+} from "./read-api";
+import type { InstanceContext } from "./verb-routes";
 
 const FIXTURE_SCRIPT = join(
 	import.meta.dir,
@@ -59,6 +74,129 @@ test.skipIf(process.env.GBENCH_SLOW !== "1")(
 			);
 			expect(cold).toBeLessThan(COLD_BUDGET_MS);
 			expect(median(timings)).toBeLessThan(WARM_BUDGET_MS);
+		} finally {
+			records.close();
+			rmSync(home, { recursive: true, force: true });
+		}
+	},
+	BUILD_AND_MEASURE_LIMIT_MS,
+);
+
+const CLIENT_FIXTURE_SCRIPT = join(
+	import.meta.dir,
+	"..",
+	"..",
+	"..",
+	"..",
+	"tools",
+	"dev-field",
+	"client-sized-store.ts",
+);
+
+/**
+ * P-2: each route's bound on the first client's shape (tools/dev-field/client-sized-store.ts), about 3× what it took there
+ * on 2026-12-23 and far under what it took before (10 to 76 s on the client's own records): `first`, the first read after a
+ * start, the project's calls read ahead; `poll`, the median of the reads after a write elsewhere in the records.
+ */
+const CLIENT_ROUTE_BOUNDS_MS: Record<string, { first: number; poll: number }> =
+	{
+		state: { first: 800, poll: 300 },
+		experiments: { first: 700, poll: 550 },
+		"activity since=0": { first: 100, poll: 100 },
+		recordings: { first: 100, poll: 100 },
+		"runs of a recording": { first: 150, poll: 150 },
+		"run detail": { first: 100, poll: 100 },
+		calls: { first: 200, poll: 100 },
+		cache: { first: 100, poll: 100 },
+		cost: { first: 100, poll: 100 },
+		client: { first: 100, poll: 100 },
+		store: { first: 100, poll: 100 },
+		"state view": { first: 100, poll: 100 },
+	};
+
+test.skipIf(process.env.GBENCH_SLOW !== "1")(
+	"P-2: on a store the first client's shape, every page route answers its first read and its polls within its bound",
+	async () => {
+		const built = Bun.spawnSync(["bun", CLIENT_FIXTURE_SCRIPT], {
+			windowsHide: true,
+		});
+		if (built.exitCode !== 0) throw new Error(built.stderr.toString());
+		const { home, folder, opened } = JSON.parse(built.stdout.toString()) as {
+			home: string;
+			folder: string;
+			opened: { graphId: string; name: string };
+		};
+		// the first start after an upgrade prices the cap's runs once and keeps them: this test is every start after it
+		const upgraded = Records.open(folder, { home, clock: () => new Date() });
+		stateOf({
+			records: upgraded,
+			discovery: { assistantOf: () => undefined },
+			instance: { port: 0, startedAt: "", version: "" },
+		});
+		upgraded.close();
+		const records = Records.open(folder, { home, clock: () => new Date() });
+		try {
+			await Cache.readAhead({ records });
+			const [recording] = (await recordingsResponse(records).json()) as {
+				id: number;
+			}[];
+			const runParams = { graphId: opened.graphId, run: opened.name };
+			const routes: Record<string, () => Response | unknown> = {
+				state: () =>
+					stateOf({
+						records,
+						discovery: { assistantOf: () => undefined },
+						instance: { port: 0, startedAt: "", version: "" },
+					}),
+				experiments: () => experimentsOverviewResponse(records),
+				"activity since=0": () =>
+					activityResponse(
+						{ records } as InstanceContext,
+						new URL("http://bench/api/activity?since=0"),
+					),
+				recordings: () => recordingsResponse(records),
+				"runs of a recording": () =>
+					runsResponse(
+						records,
+						new URL(`http://bench/api/runs?recording=${recording?.id}`),
+					),
+				"run detail": () =>
+					runDetailResponse(records, opened.graphId, opened.name),
+				calls: () => callsResponse(records, runParams),
+				cache: () =>
+					cacheResponse(records, runParams, new URL("http://bench/")),
+				cost: () => costResponse(records, runParams),
+				client: () => clientResponse(records, runParams),
+				store: () => storeResponse(records, runParams),
+				"state view": () => stateViewResponse(records, runParams),
+			};
+			const timed = async (read: () => Response | unknown) => {
+				const started = performance.now();
+				const answer = read();
+				if (answer instanceof Response) {
+					expect(answer.ok).toBe(true);
+					await answer.text();
+				}
+				return performance.now() - started;
+			};
+			const over: string[] = [];
+			for (const [route, read] of Object.entries(routes)) {
+				const first = await timed(read);
+				const polls: number[] = [];
+				for (let poll = 0; poll < POLLS_MEASURED; poll++) {
+					records.meta.set("client-sized poll", String(poll));
+					polls.push(await timed(read));
+				}
+				const bound = CLIENT_ROUTE_BOUNDS_MS[route] ?? { first: 0, poll: 0 };
+				console.log(
+					`${route}: first ${Math.round(first)} ms, poll median ${Math.round(median(polls))} ms`,
+				);
+				if (first > bound.first || median(polls) > bound.poll)
+					over.push(
+						`${route} ${Math.round(first)}/${Math.round(median(polls))} ms`,
+					);
+			}
+			expect(over).toEqual([]);
 		} finally {
 			records.close();
 			rmSync(home, { recursive: true, force: true });
