@@ -30,7 +30,8 @@ const PLACES = {
 		// pinned in rail-capture.test.tsx
 		"record-toggle",
 		"experiments-nav",
-		"SpendingCap",
+		"FrameBar",
+		"BudgetLine",
 		"server-row",
 		"capture-status",
 		"graph-row",
@@ -552,15 +553,13 @@ test("the keyboard: a tip on focus, what opened has the keys, the first j opens 
 	await showGraph(page, "agent_js");
 	await goTo(page, "agent_js/ok");
 	await page.getByTestId("tool-tab-state").click();
-	// The cap drawn with its spend read: the figure the keyboard reaches ("No budget" is words alone)
-	await expect(
-		page.locator('[data-component="SpendingCap"][tabindex="0"]'),
-	).toBeVisible();
+	// The budget in the frame's corner, read: a control the keyboard reaches (sequential-testing#D16)
+	await expect(page.locator('[data-component="BudgetLine"]')).toBeVisible();
 	// D1-3: Tab from the page's top; the budget, a server's row, a tool tab and the address bar say their words in a tip.
 	// Tabbed until each has been reached, never a fixed count: how many stops lie between them depends on how many rows
 	// the State tool has read by then, and a walk cut short missed whichever came last (the cap, or the address bar)
 	const tippedNames = [
-		"SpendingCap",
+		"BudgetLine",
 		"server-row",
 		"tool-tab-calls",
 		"address-bar",

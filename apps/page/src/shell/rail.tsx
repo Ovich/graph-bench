@@ -12,7 +12,6 @@ import {
 	OLDER_HOOK_WORDS,
 } from "@graph-bench/contracts";
 import { isLabPlace, type PageAddress } from "../attention";
-import { SpendingCapLine } from "../cost";
 import { countOf } from "../lib/amount-words";
 import { useNow } from "../lib/clock";
 import { useKeyboardTip } from "../lib/explained";
@@ -137,8 +136,6 @@ export function Rail(props: {
 					</a>
 				)}
 			</div>
-			{/* the project's own, so under its name: never beside one screen's entry */}
-			{!reading && <SpendingCapLine spending={props.state?.spending} />}
 			<button
 				type="button"
 				className={
