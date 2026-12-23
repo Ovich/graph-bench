@@ -324,8 +324,13 @@ test("20: at 1920 and 1536 nothing scrolls sideways, no word is cut, the keys re
 		}, colorScheme);
 		await page.waitForTimeout(400);
 		const low = await page.evaluate(() => {
-			const rgb = (color: string) =>
-				(color.match(/[\d.]+/g) ?? []).map(Number) as number[];
+			// a color-mix() is computed as `color(srgb r g b)`, its channels 0 to 1: read as 0 to 255 like rgb()'s
+			const rgb = (color: string) => {
+				const channels = (color.match(/[\d.]+/g) ?? []).map(Number);
+				if (!color.startsWith("color(srgb")) return channels;
+				const [r = 0, g = 0, b = 0, a = 1] = channels;
+				return [r * 255, g * 255, b * 255, a];
+			};
 			const lum = ([r = 0, g = 0, b = 0]: number[]) => {
 				const c = [r, g, b].map((v) => {
 					const s = v / 255;
