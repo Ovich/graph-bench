@@ -79,10 +79,6 @@ const CODE_FRAME = /^(?:>\s*)?\d*\s*\|/;
 /** The frame's line the error points at, its gutter (`> 1 | `) matched to be left out. */
 const MARKED_FRAME_LINE = /^>\s*\d+\s*\|\s?/;
 
-/** C3-3: the last `count` lines a server's log holds since it started, each shortened; none where it can't be read. */
-export const serverLogTail = (log: string, count: number): string[] =>
-	logLinesOf(log).slice(-count).map(shortened);
-
 /** The log's lines since its server started, its header (`# <time> <command>`) left out; none where it can't be read. */
 function logLinesOf(log: string | undefined): string[] {
 	if (!log) return [];

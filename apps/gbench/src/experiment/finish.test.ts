@@ -141,16 +141,11 @@ test("another look asks for more evidence, whatever the version; too few convers
 test("1, 2 or 5 conversations: replayed, judged and read, never a result, and finish confirms nothing", async () => {
 	for (const conversations of [1, 2, 5]) {
 		const shop = shopWith({ conversations });
-		const said: string[] = [];
-		shop.context.say = (line) => said.push(line);
 		expect((await shop.startBefore()).exit).toBe(0);
 		const worktree = shop.worktree("a", FIRST);
 		const tried = await shop.judged(shop.tryIt(worktree));
 		expect(tried.exit).toBe(0);
 		const there = `${conversations} conversation${conversations === 1 ? "" : "s"}`;
-		expect(said.join("\n")).toContain(
-			`${there} can't read it as better, nor as worse: that takes 6`,
-		);
 		// won on every one of them, and still no result
 		expect(tried.text).toContain(
 			`can't tell    says when: ${conversations} of ${conversations} case${conversations === 1 ? "" : "s"} up, 0 down; a result needs 6`,

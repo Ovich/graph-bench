@@ -7,7 +7,6 @@ import {
 	type JudgeStanding,
 	missingText,
 	spreadWordsOf,
-	tooLongText,
 } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
 import {
@@ -82,7 +81,6 @@ export function comparisonDetailsOf({
 			(each) =>
 				`${missingText(each)}: ${[...each.cases, ...each.short].join(", ")}${each.why ? ` (${each.why})` : ""}`,
 		),
-		...(comparison.tooLong ?? []).map(tooLongText),
 		comparison.leftOut.length > 0 &&
 			`${countOf(comparison.leftOut.length, "output")} not judged: ${[...new Set(comparison.leftOut.map((each) => each.why))].join("; ")}.`,
 		!comparison.selfCheck &&

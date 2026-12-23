@@ -33,7 +33,7 @@ import { experimentAddress, stepText } from "./experiment-state";
 import type { FileLines } from "./file-lines";
 import { finalStepOf, questionsOf } from "./final-step";
 import { scriptPlacesOf, withPrograms } from "./question-programs";
-import { FIRST_TRIED, isAgreed } from "./replays";
+import { isAgreed } from "./replays";
 import {
 	emptyStoreRefusal,
 	noCaseLines,
@@ -519,7 +519,7 @@ function triedLines(
 			!read.workOn.step &&
 			!own.some(({ nodes: there }) => there.some((each) => each.isFinalState));
 		const finalOnReplays = isFinalUnkept
-			? `; final state checked on replays only (the first ${FIRST_TRIED}, try stopping there if it gives nothing on them)`
+			? `; final state checked on replays only`
 			: "";
 		if (without.length < own.length || !read.workOn.step) {
 			// T130: a run that wrote only what its seed already held changed nothing: said for what it is, never "gives nothing"
@@ -562,34 +562,6 @@ function triedLines(
 		);
 		return [];
 	});
-}
-
-/**
- * T70b: what stops a line once an experiment's first replays are held: a whole graph's reader or check that gives nothing on
- * any of them, as the dry run could only warn of it. A step's was refused by the dry run already.
- */
-export function firstTriedFault(
-	records: Records,
-	{ path, read, references }: Pick<Plan, "path" | "read" | "references">,
-): ((samples: readonly SampleRecord[]) => string | undefined) | undefined {
-	if (read.workOn.step) return undefined;
-	const places = scriptPlacesOf(records, path);
-	return (samples) => {
-		for (const question of questionsOf(read)) {
-			const { check, reader } = question;
-			if (!check && !reader) continue;
-			const own =
-				check && Compare.readsReferences(places, check)
-					? samples.filter(
-							({ caseName }) => references && caseName in references,
-						)
-					: samples;
-			const without = Compare.givesOn(places, question, own, references);
-			if (own.length && without.length === own.length)
-				return `${check ? `check ${check}` : `reader ${reader}`} gives nothing on the first ${plural(own.length, "replay")}: fix it; nothing more sent`;
-		}
-		return undefined;
-	};
 }
 
 /** Each case's outputs as recorded, from the step worked on to the final one, as a replay of it would be read. */

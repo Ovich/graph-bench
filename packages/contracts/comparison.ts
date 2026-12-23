@@ -348,13 +348,6 @@ export interface JudgeFileState {
 	answered: number;
 }
 
-/** `v2: 24 replays ran too long`. */
-export const tooLongText = (each: {
-	version: string;
-	replays: number;
-}): string =>
-	`${each.version}: ${each.replays} ${each.replays === 1 ? "replay" : "replays"} ran too long`;
-
 /**
  * T49: `3 answers read partly: …`, and per question the items never read whole, with the `read:` that would let its
  * judges read less.
@@ -413,8 +406,6 @@ export interface ComparisonState {
 	beside?: { version: string; n: number; verdicts: CriterionVerdict[] };
 	/** Cases the verdicts lack: by version, not replayed whole; by criterion, neither side usable, `why`. */
 	missing?: MissingCases[];
-	/** Replays of a version that ran past the time limit until then: not counted, though later ones took their place. */
-	tooLong?: { version: string; replays: number }[];
 	/** A version's samples that failed, of those compared, and each reason: they count as the worst there is. */
 	failures?: { version: string; failed: number; of: number; why: string[] }[];
 	/** Answers a judge gave without reading its file whole: not counted, their items handed out again smaller (T49). */

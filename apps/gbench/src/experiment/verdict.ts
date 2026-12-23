@@ -18,7 +18,6 @@ import {
 	standingWordOf,
 	TO_JUDGE,
 	tooFewReasonOf,
-	tooLongText,
 } from "@graph-bench/contracts";
 import {
 	Compare,
@@ -470,7 +469,6 @@ export function sureLines(
 				: [],
 		),
 		...(state.missing ?? []).map(missingText),
-		...(state.tooLong ?? []).map(tooLongText),
 		...(state.failures ?? []).map(
 			(each, _, all) =>
 				`${all.length === 1 ? `fails on ${each.version} only` : `${each.version} failed on`} (${each.failed} of ${plural(each.of, "replay")}): ${[...new Set(each.why)].slice(0, 2).join("; ")}`,

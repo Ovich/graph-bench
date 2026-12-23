@@ -77,16 +77,13 @@ export interface ExperimentStage {
 	waiting?: string;
 	/**
 	 * What stopped it where it stands: a refusal, a stop or an error, as its line answered; that answer's next line, and who
-	 * acts on it: the person (a yes, an `ask:` line) or their agent; `at`, ISO, when it stopped (D2-6: the stopped box's tip);
-	 * `goesOn` when that next line goes on from where it stopped, as typed (a no-progress stop's): it is the Next, before
-	 * any judge files waiting (D5-2).
+	 * acts on it: the person (a yes, an `ask:` line) or their agent; `at`, ISO, when it stopped (D2-6: the stopped box's tip).
 	 */
 	halt?: {
 		cause: string;
 		next?: string;
 		who: "agent" | "person";
 		at?: string;
-		goesOn?: true;
 	};
 	/** The track's stages begun so far, each timed by its records (T149): the page's second line in each stage box. */
 	times?: StageTimes[];

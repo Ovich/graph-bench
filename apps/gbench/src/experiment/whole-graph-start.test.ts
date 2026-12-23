@@ -695,7 +695,7 @@ test("T70: --dry-run runs a whole graph's reader on every recorded case, its sto
 	const dry = await start("experiments/intake.yaml", { "dry-run": true });
 	expect(dry.exit).toBe(EXIT.done);
 	expect(dry.text).toContain(
-		"reader probe gives nothing on 6 of 6 as recorded: r1, r2, r3, r4, r5, r6 (reader probe answered null, expected a text or { leftOut }); final state checked on replays only (the first 2, try stopping there if it gives nothing on them)",
+		"reader probe gives nothing on 6 of 6 as recorded: r1, r2, r3, r4, r5, r6 (reader probe answered null, expected a text or { leftOut }); final state checked on replays only",
 	);
 	const calls = readFileSync(given, "utf8").trim().split("\n");
 	expect(calls).toHaveLength(6);
@@ -707,66 +707,6 @@ test("T70: --dry-run runs a whole graph's reader on every recorded case, its sto
 			after: { skills: [] },
 		},
 	]);
-});
-
-test("T70b: a whole graph's reader that gives nothing on the first 2 replays stops the try there: nothing more sent, the spend kept", async () => {
-	const { folder, records, start, ways, context } = projectWith(
-		[1, 2, 3, 4, 5, 6].map((n) => invoked(`e${n}`, `u${n}`)),
-	);
-	await start("intake");
-	const path = join(folder, "experiments", "intake.yaml");
-	writeFileSync(path, `${filled(readFileSync(path, "utf8"))}  read: nothing\n`);
-	const readers = join(records.project.recordsFolder, "readers");
-	mkdirSync(readers, { recursive: true });
-	writeFileSync(join(readers, "nothing.mjs"), "export default () => null;");
-	const dry = await start("experiments/intake.yaml", { "dry-run": true });
-	expect(dry.exit).toBe(EXIT.done);
-	setCap(records, 5, "go on", new Date(NOW).toISOString());
-	const sent: string[] = [];
-	ways.sender = () => ({
-		check: async (_, version) => ({ version }) as never,
-		replay: async (_, found, id) => {
-			sent.push(id);
-			return {
-				id,
-				caseName: found.name,
-				version: id.split("/")[2] as string,
-				commit: "",
-				nodes: [{ node: "read", output: "a profile" }],
-				sources: found.input,
-				calls: [],
-				cost: 0.01,
-				cache: { read: 0, write: 0 },
-				ms: 1,
-			};
-		},
-		estimate: () => ({ cost: 0.01, unpricedModels: [] }),
-	});
-	expect((await start("experiments/intake.yaml")).exit).toBe(EXIT.done);
-	const made = join(folder, "..", "a");
-	git(folder, "worktree", "add", "-q", "-b", "a", made);
-	writeFileSync(join(made, "prompt.txt"), "only what it says");
-	git(made, "add", ".");
-	git(made, "commit", "-qm", "only what it says");
-	const tryIt = () =>
-		tryVerbOf(ways)(context, {
-			verb: "try",
-			args: [made],
-			typed: made,
-			flags: { cases: "4" },
-			folder,
-		} as never);
-	const stopped = await tryIt();
-	expect(stopped.text).toContain(
-		"reader nothing gives nothing on the first 2 replays: fix it; nothing more sent",
-	);
-	expect(sent).toHaveLength(2);
-	const [experiment] = records.experiments.list();
-	expect(records.experiments.held(experiment?.n ?? 0)).toHaveLength(2);
-	expect(spendingOf(records)?.spent.experiments).toBeCloseTo(0.02);
-	// the same line again sends nothing more while the reader still gives nothing
-	expect((await tryIt()).text).toContain("nothing more sent");
-	expect(sent).toHaveLength(2);
 });
 
 test("T131: a case-tags script changed is re-tagged by the next dry run, said: re-tagged N cases (case-tags changed)", async () => {

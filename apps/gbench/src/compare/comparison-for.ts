@@ -161,18 +161,6 @@ function missingOf({
 	);
 }
 
-/** The replays of each version that ran past the time limit on this set. */
-function tooLongOf(
-	records: Records,
-	{ experiment, set, a, b }: Asked,
-): NonNullable<ComparisonRecord["setup"]["tooLong"]> {
-	const { tooLong = {} } = records.experiments.get(experiment.n)?.setup ?? {};
-	return [...new Set([a, b])].flatMap((version) => {
-		const replays = tooLong[`${set}/${version}`];
-		return replays ? [{ version, replays }] : [];
-	});
-}
-
 const shaOf = (value: unknown) =>
 	createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 12);
 
@@ -280,7 +268,6 @@ function drawAskedOf(records: Records, asked: Asked, n: number): DrawAsked {
 		bar: verdictBarOf(records, { ...asked, cases: Object.keys(threads) }, n),
 		threads,
 		missing: missingOf(asked),
-		tooLong: tooLongOf(records, asked),
 		folder: judgesFolderOf(records.project, n),
 		scripts: scriptsOf(records, experiment.n),
 		answered: answeredHandOutsOf(records, experiment.n),

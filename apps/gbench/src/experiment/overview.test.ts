@@ -171,33 +171,6 @@ test("V9-1: an --only look that fails keeps its failure to the look: the experim
 	expect(seen(shop).stage?.halt).toEqual(halt);
 });
 
-test("D5-2: a no-progress stop's next is the line that goes on, in show and the brief, the page told it goes on; its judge files still said", async () => {
-	const { showExperiment: show } = await import("./show-verb");
-	const shop = shopWith({ conversations: 24 });
-	await shop.start();
-	// an earlier line's judge files left waiting
-	await shop.tryIt(shop.worktree("a", SOONER));
-	const goesOn = "gbench try v1 --until replays --replays 80";
-	Halts.note(shop.records, "try", goesOn, {
-		exit: EXIT.noProgress,
-		text: `no progress for 4 min · its server's log: C:/h/v1.log · 7 in flight: v1's server is up and answers nothing; what came in is kept, and ${goesOn} goes on`,
-		next: [goesOn],
-	});
-	const stage = seen(shop).stage;
-	expect(stage?.waiting).toMatch(
-		/judge files? waiting(?: \(.*\))?: gbench judge$/,
-	);
-	expect(stage?.halt).toMatchObject({ next: goesOn, goesOn: true });
-	const shown = show(shop.context, {
-		verb: "show",
-		args: [],
-		flags: {},
-		folder: shop.folder,
-	});
-	expect(shown.next[0]).toBe(goesOn);
-	expect(Overview.nextLineOf(stage)).toBe(goesOn);
-}, 60_000);
-
 test("D2-2: a line stopped with its judge files waiting: the halted version's stage says them, as the experiment's does, its next `gbench judge`", async () => {
 	const shop = shopWith({ conversations: 24 });
 	await shop.start();
@@ -471,29 +444,6 @@ test("T116d: the brief's status lines: the instance idle, the running experiment
 	await shop.judged(trying);
 }, 20_000);
 
-test("judging's stall is told from its records alone: a process reading them 30 min after the judge files were drawn says it at once", async () => {
-	const shop = await shopStarted();
-	const trying = shop.tryIt(shop.worktree("a", SOONER));
-	let drawnAt: string | undefined;
-	for (let tries = 0; tries < 200 && !drawnAt; tries++) {
-		await Bun.sleep(10);
-		drawnAt = seen(shop).stage?.times?.find((each) => each.at === 3)?.startedAt;
-	}
-	try {
-		// the first read of this count in this process, 30 min on: no move remembered, the records' time alone
-		setSystemTime(
-			new Date(Date.parse(drawnAt as string) + 30 * 60_000 + 1_000),
-		);
-		expect(Overview.briefLines(shop.records)[1]).toContain(
-			"judging v1 · 0 of 96 judgments · stalled 30 min on the judging agent: gbench judge",
-		);
-		expect(seen(shop).stage?.since).toBe(drawnAt);
-	} finally {
-		setSystemTime();
-	}
-	await shop.judged(trying);
-}, 20_000);
-
 test("V5-m12: bare gbench's experiment line says stopped once: in its state word, the cause after it", async () => {
 	const shop = await shopStarted();
 	Halts.note(shop.records, "try", "gbench try v1", {
@@ -506,4 +456,17 @@ test("V5-m12: bare gbench's experiment line says stopped once: in its state word
 		"experiment exp:1 stopped: no version tried yet · 2 judge files and no judging agent asked",
 	);
 	expect(line.match(/stopped/g)).toHaveLength(1);
+});
+
+test("D4-9: judge files of several versions waiting say how many each, so a stopped line's own count is found in them", async () => {
+	const { judgeFilesWaitingWords } = await import("./overview");
+	expect(judgeFilesWaitingWords([{ version: "v2", files: 4 }])).toBe(
+		"4 judge files waiting: gbench judge",
+	);
+	expect(
+		judgeFilesWaitingWords([
+			{ version: "v2", files: 92 },
+			{ version: "v1", files: 3 },
+		]),
+	).toBe("95 judge files waiting (92 of v2, 3 of v1): gbench judge");
 });

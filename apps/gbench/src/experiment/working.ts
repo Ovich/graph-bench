@@ -133,8 +133,6 @@ const done = (
 						error.exit,
 						{ stopped: error.message },
 					);
-				if (error instanceof ReplayEnded && error.wasSent)
-					return answerOf(context, kind, error.message, [line], EXIT.failed);
 				// V7-4: its code failed at load: the same line fails again until the code is fixed
 				if (error instanceof VersionServerEnded)
 					return answerOf(
@@ -212,7 +210,6 @@ export async function withReplays(
 		replaysOf,
 		set = "tuning",
 		onFirstOfEach,
-		faultOnFirstTried,
 	}: {
 		experiment: ExperimentRecord;
 		versions: readonly string[];
@@ -224,7 +221,6 @@ export async function withReplays(
 		/** Which cases, and whether on replays no comparison has read. */
 		set?: CaseSet;
 		onFirstOfEach?: () => void;
-		faultOnFirstTried?: ReplaysAsked["faultOnFirstTried"];
 	},
 ): Promise<ReplaysDone> {
 	const { records } = context;
@@ -254,7 +250,6 @@ export async function withReplays(
 				atOnce: atOnceOf(context.folder),
 				...(rateLimitWaits ? { rateLimitWaits } : {}),
 				...(onFirstOfEach ? { onFirstOfEach } : {}),
-				...(faultOnFirstTried ? { faultOnFirstTried } : {}),
 			},
 			sender,
 			(doing, nextTry) => Work.says(records, doing, nextTry),

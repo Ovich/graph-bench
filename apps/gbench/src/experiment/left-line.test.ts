@@ -125,7 +125,7 @@ test("left mid-replay: no more is sent, what is out is kept once back, and the s
 	// the new line replays and is judged while the other's is still out
 	expect((await other).text).toStartWith("v2 · ");
 	expect(gate.out).toBe(1);
-	expect(Work.inFlight(shop.records)).toEqual({ count: 1, versions: ["v1"] });
+	expect(Work.inFlight(shop.records)).toBe(1);
 	// picked up while it is still out: it is waited for, never sent again
 	const again = shop.judged(shop.tryIt("v1"));
 	await Bun.sleep(100);
@@ -135,7 +135,7 @@ test("left mid-replay: no more is sent, what is out is kept once back, and the s
 	const its = shop.sent.filter((id) => id.includes("/v1/"));
 	expect(its).toHaveLength(18);
 	expect(new Set(its).size).toBe(18);
-	expect(Work.inFlight(shop.records).count).toBe(0);
+	expect(Work.inFlight(shop.records)).toBe(0);
 });
 
 test("finish leaves the line at work too, and the experiment it ended goes on when tried again", async () => {

@@ -8,13 +8,6 @@ import type { HandedOut } from "../compare";
 import type { VerbContext } from "../lib/verb-handler";
 import { LINE_MARKS, type Records, Records as RecordsOf } from "../records";
 
-/** Replays sent and not back yet; how long none came in is the records' (D4-2: a failed one sent again is no return). */
-export interface ReplaysInFlight {
-	count: number;
-	/** The versions they wait on, each once: every server a stalled line names (V8-1). */
-	versions: readonly string[];
-}
-
 /** A replay sent and not back yet. */
 interface ReplayOut {
 	/** Its experiment and version. */
@@ -49,8 +42,6 @@ interface Underway {
 	line?: Line;
 	/** What is being done now, in words; a rate limit's next try, epoch ms. */
 	doing: string;
-	/** Since when `doing` says what it says, epoch ms: words that never move tell a stuck line (C3-4). */
-	doingSince: number;
 	nextTry?: number;
 	/** Replays sent and not back yet, by id (W-3b): those of a line left too, until they are back. */
 	out: Map<string, ReplayOut>;
@@ -86,7 +77,6 @@ const UNDERWAY = "experiment work";
 function underwayIn(records: Records): Underway {
 	const underway = RecordsOf.memoryOf<Underway>(records, UNDERWAY, () => ({
 		doing: "",
-		doingSince: 0,
 		out: new Map(),
 		serving: new Set(),
 		before: 0,
@@ -169,7 +159,6 @@ export const Work = {
 		now.line = own;
 		now.ended = undefined;
 		now.doing = "";
-		now.doingSince = Date.now();
 		now.nextTry = undefined;
 		now.began = {
 			line: typed,
@@ -228,7 +217,6 @@ export const Work = {
 	says: (records: Records, doing: string, nextTry?: number) => {
 		if (isLeft()) return;
 		const now = underwayIn(records);
-		if (doing !== now.doing) now.doingSince = Date.now();
 		now.doing = doing;
 		now.nextTry = nextTry;
 	},
@@ -257,14 +245,8 @@ export const Work = {
 		);
 		await Promise.all(its.map(({ back }) => back));
 	},
-	/** The replays in flight now, and the versions they wait on. */
-	inFlight: (records: Records): ReplaysInFlight => {
-		const out = [...underwayIn(records).out.values()];
-		return {
-			count: out.length,
-			versions: [...new Set(out.map(({ version }) => version))],
-		};
-	},
+	/** How many replays are in flight now. */
+	inFlight: (records: Records): number => underwayIn(records).out.size,
 	/** These versions' servers in use, until the function given back is called: it says which no other line uses. */
 	serves: (records: Records, versions: readonly string[]) => {
 		const { serving } = underwayIn(records);
@@ -288,13 +270,11 @@ export const Work = {
 		underwayIn(records).nextTry,
 	before: (records: Records): number => underwayIn(records).before,
 	doing: (records: Records): string => underwayIn(records).doing,
-	/** Its versions' servers are starting, or its cases checked on them: no replay is sent yet. */
+	/** Its versions' servers are starting: no replay is sent yet. */
 	isBeforeReplays: (records: Records): boolean => {
 		const { doing, out } = underwayIn(records);
-		return !out.size && /: (starting its server|checking )/.test(doing);
+		return !out.size && /: starting its server/.test(doing);
 	},
-	/** Since when what is being done says what it says, epoch ms. */
-	doingSince: (records: Records): number => underwayIn(records).doingSince,
 	/** The line under way and when it began; undefined while none runs. */
 	began: (records: Records): Underway["began"] => underwayIn(records).began,
 	ended: (records: Records): Underway["ended"] => underwayIn(records).ended,

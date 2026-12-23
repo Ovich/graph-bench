@@ -41,9 +41,8 @@ import {
 } from "./file-taken";
 import { finalStepOf, finalUseLine, finalUseOf } from "./final-step";
 import { offerLabels } from "./labels";
-import { firstTriedFault, referencesNow } from "./plan";
+import { referencesNow } from "./plan";
 import { scriptPlacesOf, withPrograms } from "./question-programs";
-import { FIRST_TRIED } from "./replays";
 import type { ReplaysDone } from "./replays-text";
 import { scored } from "./scored";
 import { judgedOnOf, setAsideIn } from "./set-aside";
@@ -316,10 +315,9 @@ export async function versionReplayed(
 	const { records } = context;
 	const original = originalIn(records, asked.experiment);
 	const done = await withReplays(context, ways, {
-		// a line stopped on them is stopped there again, until what reads them is mended
-		...(samplesOf(records, asked.experiment.n, original).length > FIRST_TRIED
+		...(samplesOf(records, asked.experiment.n, original).length
 			? {}
-			: firstReplaysOf(context, asked.experiment)),
+			: finalUseSaid(context, asked.experiment)),
 		...asked,
 		versions:
 			asked.set === undefined &&
@@ -327,9 +325,10 @@ export async function versionReplayed(
 				? [version.name]
 				: [original, version.name],
 	});
-	refuseProjectsError(records, asked.experiment, version.name, original, done);
-	if (done.lost.length) {
-		const lost = `${plural(done.lost.length, "replay")} failed, not by the version's doing, and count for nothing: ${done.lost[0]}`;
+	const [first] = done.lost;
+	if (first) {
+		const lost = `${plural(done.lost.length, "replay")} never came back, not counted: ${first.why}`;
+		const putRight = done.lost.find((each) => each.putRight)?.putRight;
 		// with none in there is nothing to judge
 		if (
 			!samplesOf(
@@ -341,41 +340,29 @@ export async function versionReplayed(
 		)
 			throw new Stopped(
 				`${headOf(version)}\n  ${lost}`,
-				[asked.againLine],
-				EXIT.stillRunning,
+				[...(putRight ? [putRight] : []), asked.againLine],
+				EXIT.failed,
 			);
-		context.notes?.push(`${lost}; ${asked.againLine} sends them again`);
+		context.notes?.push(
+			`${lost}; ${putRight ? `${putRight}; then ` : ""}${asked.againLine} sends ${done.lost.length === 1 ? "it" : "them"} again`,
+		);
 	}
 	return done;
 }
 
-/** The very first replays of an experiment: a reader that gives nothing on them stops it there, and how far the step worked on reaches the final one is said. */
-function firstReplaysOf(
+/** On an experiment's very first replays: how far the step worked on reaches the final one, said once each case has one. */
+const finalUseSaid = (
 	{ records, say }: VerbContext<Records>,
 	experiment: ExperimentRecord,
-): Pick<
-	Parameters<typeof withReplays>[2],
-	"faultOnFirstTried" | "onFirstOfEach"
-> {
-	const { path, read } = experiment.setup.file;
-	const references = referencesNow(path, read);
-	const faultOnFirstTried = firstTriedFault(records, {
-		path,
-		read,
-		...(references ? { references } : {}),
-	});
-	return {
-		...(faultOnFirstTried ? { faultOnFirstTried } : {}),
-		...(finalStepOf(read)
-			? {
-					onFirstOfEach: () => {
-						const use = finalUseOf(records, experiment);
-						if (use) say?.(line("final step", finalUseLine(use)));
-					},
-				}
-			: {}),
-	};
-}
+): Pick<Parameters<typeof withReplays>[2], "onFirstOfEach"> =>
+	finalStepOf(experiment.setup.file.read)
+		? {
+				onFirstOfEach: () => {
+					const use = finalUseOf(records, experiment);
+					if (use) say?.(line("final step", finalUseLine(use)));
+				},
+			}
+		: {};
 
 /** The questions and references an experiment judges by, as its file holds them now. */
 export const judgedNow = (records: Records, experiment: ExperimentRecord) =>
@@ -408,28 +395,4 @@ export async function versionJudged(
 	);
 	offerLabels(records, experiment);
 	return compared;
-}
-
-/** The same error on the original: the project's, nothing a version can win or lose on. */
-function refuseProjectsError(
-	records: Records,
-	{ n }: ExperimentRecord,
-	version: string,
-	original: string,
-	{ crashed }: ReplaysDone,
-): void {
-	const before = new Set(
-		samplesOf(records, n, original).flatMap((each) => each.failed ?? []),
-	);
-	// the version's own failures only: the original's just replayed are in `crashed` too, and match themselves (T54)
-	const shared = crashed.find(
-		({ id, why }) =>
-			records.samples.get(id)?.version === version && before.has(why),
-	);
-	if (shared)
-		throw new Stopped(
-			`${version} and the original fail the same way, so it is the project's: ${shared.why}`,
-			[],
-			EXIT.failed,
-		);
 }

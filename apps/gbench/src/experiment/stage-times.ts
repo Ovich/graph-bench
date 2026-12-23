@@ -96,7 +96,7 @@ export function stageTimesOf(
 		linesBegan?: readonly number[];
 	},
 	isUnderway: boolean,
-): { times: StageTimes; paceWords: string; perMinute?: number } {
+): { times: StageTimes; paceWords: string } {
 	const isAllIn = of > 0 && done >= of;
 	const lastAt = timed.doneAt.at(-1);
 	const { startedAt } = timed;
@@ -147,7 +147,6 @@ export function stageTimesOf(
 			...(lines > 1 ? { lines } : {}),
 		},
 		paceWords: left ? paceWordsOf(left) : "",
-		...(left?.perMinute ? { perMinute: left.perMinute } : {}),
 	};
 }
 

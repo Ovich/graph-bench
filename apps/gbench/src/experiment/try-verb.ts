@@ -4,7 +4,7 @@ import {
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { CONVERSATIONS_LEAST, Compare } from "../compare";
+import { Compare } from "../compare";
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
@@ -24,7 +24,7 @@ import {
 	casesThere,
 	casesTyped,
 } from "./cases-picked";
-import { originalIn, referenceOf, triedText } from "./experiment-state";
+import { originalIn, referenceOf } from "./experiment-state";
 import { shortList } from "./plan";
 import { REPLAYS } from "./replays";
 import { crashedText, replaysText } from "./replays-text";
@@ -55,7 +55,7 @@ import {
 } from "./verdict";
 import { casesAskedOf, wantedOf } from "./waves";
 import { LineLeft, Work } from "./work";
-import { lackingOf, type Ways, working } from "./working";
+import { type Ways, working } from "./working";
 
 export const tryVerbOf =
 	(ways: Ways = {}) =>
@@ -127,37 +127,6 @@ export const tryVerbOf =
 		);
 	};
 
-/**
- * Said before anything is paid for, never refused: these conversations can read no better, or not any more. Only where
- * judges are asked: a verdict given stands, at the bar it was read at.
- */
-function tellTooFew(
-	context: VerbContext<Records>,
-	experiment: ExperimentRecord,
-	name: string,
-): void {
-	const { records } = context;
-	const of = { a: referenceOf(records, experiment, name), b: name };
-	const asked = judgedNow(records, experiment);
-	const { conversations, ...now } = Compare.evidenceFor({ records }, asked, of);
-	const standing = lackingOf(records, experiment, [name])
-		? undefined
-		: Compare.standing({ records }, asked, of);
-	if (standing && !Compare.waitingFiles(records, standing).length) return;
-	const bar = standing?.setup ?? now;
-	if (!conversations || conversations >= bar.least) return;
-	const there = `  ${plural(conversations, "conversation")} can't read it as better`;
-	const why = [
-		...(asked.isConfirmable ? [] : [`after ${triedText(bar)}`]),
-		...(bar.judging ? [`judged ${bar.judging} times on these outputs`] : []),
-	].join(", ");
-	context.say?.(
-		conversations < CONVERSATIONS_LEAST
-			? `${there}, nor as worse: that takes ${CONVERSATIONS_LEAST}. Its outputs, and what its checks pass, can still be read`
-			: `${there} any more: ${why}${bar.judging ? "," : ""} that takes ${bar.least}. A worse can still be told`,
-	);
-}
-
 interface TryAsked extends CasesAsked {
 	version: () => VersionAsked;
 	/** The same line, the version by its name. */
@@ -202,7 +171,6 @@ async function tried(
 	for (const each of [...beside, headOf(version)]) context.say?.(each);
 	// T116c: the judging agent's line, once, wherever this line judges
 	if (!only && !asked.isReplaysOnly) context.say?.(judgingAgentBeside());
-	if (!only) tellTooFew(context, experiment, name);
 	return withBeside(
 		beside,
 		await measured(context, ways, asked, version, {

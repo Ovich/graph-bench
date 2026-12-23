@@ -1,7 +1,7 @@
-// Before any spend (node-replay §3 replay `check`): the run holds what the graph's replay requires, the version serves the
-// graph and its node, and the case's fields are in the version's state schema (else: drift, record again on it). Its
-// server loads the store hook; a whole graph's case with a seed is refused where the hook can't take the store
-// (store-capture §5, CLI decision 12).
+// One look at a version before any spend, whatever the number of its cases (runs-cases-waves#D10): the runs hold what the
+// graph's replay requires, and the version serves the graph and its steps, one gone being refused: LangGraph would skip it
+// without an error. A state field the cases hold and the version lacks is said, never refused. Its server loads the store
+// hook; cases with a seed are refused where the hook can't take the store (store-capture §5, CLI decision 12).
 import {
 	AgentServer,
 	type GraphSchemas,
@@ -19,7 +19,7 @@ import {
 import { WARMING_PAUSE_MS } from "./consts";
 import { ReplayEnded } from "./replay-ended";
 
-/** Where a checked case is replayed: the version's served graph. */
+/** Where a version's cases are replayed: its served graph. */
 export interface ReplayTarget {
 	version: VersionRecord;
 	served: Served;
@@ -29,17 +29,17 @@ export interface ReplayTarget {
 	steps: string[];
 }
 
-export async function checkReplay(
+export async function checkVersion(
 	at: VersionsAt,
-	found: CaseRecord,
 	versionName: string,
+	cases: readonly CaseRecord[],
 	{ hook, through }: { hook: VersionHook; through?: string },
 ): Promise<ReplayTarget> {
 	const version = Versions.named(at, versionName);
-	refuseMissingRequires(at, found);
+	for (const found of cases) refuseMissingRequires(at, found);
 	const served = await Versions.serve(at, versionName, { hook });
 	const refusal =
-		found.seed?.namespaces.length &&
+		cases.some(({ seed }) => seed?.namespaces.length) &&
 		hook.refusalIn(Versions.servedFolderOf(at, versionName));
 	if (refusal)
 		throw new ReplayEnded({ kind: "refused" }, `${versionName}: ${refusal}`);
@@ -48,15 +48,22 @@ export async function checkReplay(
 	// one request waited on: a JS server infers an Annotation graph's schemas in a new worker on each read until one
 	// ends, so a short bound sent again stacked them, gigabytes on a client's workspace (T34)
 	const checking = { ...connection, readLimitMs: served.readyLimitMs };
+	// an experiment's cases are one graph's
+	const [{ graph }] = cases as [CaseRecord];
 	const assistantId = await read("its graphs", () =>
-		assistantOf(checking, found.graph, versionName),
+		assistantOf(checking, graph, versionName),
 	);
 	const steps = await read("its graph's nodes", () =>
-		stepsHolding(checking, assistantId, found, versionName, through),
+		stepsHolding(checking, assistantId, cases, versionName, through),
 	);
-	await read("its state schema", () =>
-		refuseDrift(checking, assistantId, found, versionName),
+	const lacking = await read("its state schema", () =>
+		fieldsLacking(checking, assistantId, cases),
 	);
+	if (lacking.length) {
+		const said = `${versionName}'s ${graph} has no state field ${lacking.join(", ")}, which its cases hold: replayed without`;
+		at.notes?.push(said);
+		at.say?.(said);
+	}
 	return { version, served, connection, assistantId, steps };
 }
 
@@ -122,39 +129,42 @@ async function assistantOf(
 }
 
 /**
- * The version's steps, once the node is among them (`<parent>:<node>` one subgraph down, `<parent>:<subgraph>` deeper), and a later step at the top:
- * refused where either is missing.
+ * The version's steps, once every case's node is among them (`<parent>:<node>` one subgraph down, `<parent>:<subgraph>`
+ * deeper), and a later step at the top: refused where one is missing.
  */
 async function stepsHolding(
 	connection: ServerConnection,
 	assistantId: string,
-	found: CaseRecord,
+	cases: readonly CaseRecord[],
 	versionName: string,
 	through: string | undefined,
 ): Promise<string[]> {
 	const topIds = (await AgentServer.graph(connection, assistantId)).nodes.map(
 		(each) => each.id,
 	);
+	const topSteps = topIds.filter((id) => !id.startsWith("__"));
 	// a whole graph's case runs every node of the graph (store-capture §3)
-	if (Cases.isWholeGraph(found))
-		return topIds.filter((id) => !id.startsWith("__"));
-	const path = [...enclosingOf(found).map(({ node }) => node), found.node];
-	const ids = found.parent
+	const ofStep = cases.filter((found) => !Cases.isWholeGraph(found));
+	if (!ofStep.length) return topSteps;
+	const insideIds = ofStep.some(({ parent }) => parent)
 		? (
 				await AgentServer.graph(connection, assistantId, { xray: true })
 			).nodes.map((each) => each.id)
-		: topIds;
-	if (!isDrawn(ids, path))
-		throw new ReplayEnded(
-			{ kind: "refused" },
-			`not replayable: ${versionName}'s ${found.graph} has no node ${path.slice(0, 2).join(":")}`,
-		);
+		: [];
+	for (const found of ofStep) {
+		const path = [...enclosingOf(found).map(({ node }) => node), found.node];
+		if (!isDrawn(found.parent ? insideIds : topIds, path))
+			throw new ReplayEnded(
+				{ kind: "refused" },
+				`not replayable: ${versionName}'s ${found.graph} has no node ${path.slice(0, 2).join(":")}`,
+			);
+	}
 	if (through !== undefined && !topIds.includes(through))
 		throw new ReplayEnded(
 			{ kind: "refused" },
-			`not replayable: ${versionName}'s ${found.graph} has no step ${through}; its steps: ${topIds.filter((id) => !id.startsWith("__")).join(", ")}`,
+			`not replayable: ${versionName}'s ${cases[0]?.graph} has no step ${through}; its steps: ${topSteps.join(", ")}`,
 		);
-	return topIds.filter((id) => !id.startsWith("__"));
+	return topSteps;
 }
 
 /**
@@ -174,51 +184,47 @@ export function isDrawn(
 	);
 }
 
-/** A field of the case not in the version's state schema: drift, named. A schema of no known shape is not checked. */
-async function refuseDrift(
+/** The fields the cases hold and the version's schemas lack, each once: a step's of its state, a whole graph's of its input. A schema of no known shape is not checked. */
+async function fieldsLacking(
 	connection: ServerConnection,
 	assistantId: string,
-	found: CaseRecord,
-	versionName: string,
-): Promise<void> {
+	cases: readonly CaseRecord[],
+): Promise<string[]> {
 	const top = await AgentServer.schemas(connection, assistantId);
-	const checked: { values: unknown; schema: unknown }[] = [
-		{
-			values: found.parent ? found.parent.values : found.input,
-			schema: top.state_schema,
-		},
-	];
-	// each enclosing subgraph's state, and the node's own graph's, against that subgraph's schema
-	const enclosing = enclosingOf(found);
-	if (enclosing.length) {
-		const inner = await AgentServer.subgraphSchemas(
-			connection,
-			assistantId,
-		).catch(() => ({}) as Record<string, GraphSchemas>);
-		for (const depth of enclosing.keys()) {
-			const namespace = enclosing
-				.slice(0, depth + 1)
-				.map(({ node }) => node)
-				.join("|");
-			const schema = inner[namespace]?.state_schema;
-			const below = enclosing[depth + 1];
-			if (schema)
-				checked.push({ values: below ? below.values : found.input, schema });
-		}
-	}
-	for (const { values, schema } of checked) {
-		const known = propertiesOf(schema);
-		const field =
-			known &&
-			typeof values === "object" &&
-			values !== null &&
-			Object.keys(values).find((key) => !known.has(key));
-		if (field)
-			throw new ReplayEnded(
-				{ kind: "refused" },
-				`schema drift: ${found.name}'s field ${field} is not in ${versionName}'s ${found.graph} state; record the case again on ${versionName}`,
-			);
-	}
+	const inner = cases.some((found) => enclosingOf(found).length)
+		? await AgentServer.subgraphSchemas(connection, assistantId).catch(
+				() => ({}) as Record<string, GraphSchemas>,
+			)
+		: {};
+	const lacking = cases.flatMap((found) => {
+		// each enclosing subgraph's state, and the node's own graph's, against that subgraph's schema
+		const enclosing = enclosingOf(found);
+		const held = [
+			Cases.isWholeGraph(found)
+				? { values: found.input, schema: top.input_schema }
+				: {
+						values: found.parent?.values ?? found.input,
+						schema: top.state_schema,
+					},
+			...enclosing.map((_, depth) => ({
+				values: enclosing[depth + 1]?.values ?? found.input,
+				schema:
+					inner[
+						enclosing
+							.slice(0, depth + 1)
+							.map(({ node }) => node)
+							.join("|")
+					]?.state_schema,
+			})),
+		];
+		return held.flatMap(({ values, schema }) => {
+			const known = propertiesOf(schema);
+			return known && typeof values === "object" && values !== null
+				? Object.keys(values).filter((key) => !known.has(key))
+				: [];
+		});
+	});
+	return [...new Set(lacking)];
 }
 
 function propertiesOf(schema: unknown): Set<string> | undefined {

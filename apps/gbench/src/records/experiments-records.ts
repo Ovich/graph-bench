@@ -48,12 +48,6 @@ export interface ExperimentSetup {
 	rubrics?: Rubric[];
 	/** The replays of cases worked on that were made to confirm a version, by sample id: no verdict of a `try` reads them. */
 	fresh?: string[];
-	/** How many of its replays ran past the time limit, by `<set>/<version>`. */
-	tooLong?: Record<string, number>;
-	/** `<case>/<version>`, once each time a replay of it ran past the limit. */
-	/** Why a case's replay last failed on a version, not by its doing, by `<case>/<version>`. */
-	failedSo?: Record<string, string>;
-	hung?: string[];
 	/** The versions set aside: kept and read, never judged again, never the best (`gbench set-aside`). */
 	setAside?: string[];
 	/** ISO, by the records' clock: when each line that sent replays began; a stage done over several says so (V8-8). */

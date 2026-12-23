@@ -215,9 +215,8 @@ const WHO = {
 	person: "your agent waits for your yes.",
 } as const;
 
-/** The words that name a log and its path, the path up to the next ` · `, `; ` or the end. */
-const LOG_NAMED =
-	/(its server's log|their servers' logs|its log): (.+?)(?= · |; |$)/g;
+/** The words that name a log and its path, the path up to the next `; `, `, ending:` or the end. */
+const LOG_NAMED = /(its log): (.+?)(?=; |, ending:|$)/g;
 
 /** D5-2: a cause with its log paths in the tooltip of the words that name them, the panel's body kept short. */
 function CauseWords({ cause }: { cause: string }) {
@@ -238,7 +237,7 @@ function CauseWords({ cause }: { cause: string }) {
 }
 
 /** What stopped it, its cause whole and who acts next; at a version's head and a pair's. Its judge files waiting, the next
- * is theirs, in the words the experiment's line and the CLI give (D2-2); D5-2: a line that goes on as typed is the next. */
+ * is theirs, in the words the experiment's line and the CLI give (D2-2). */
 export const HaltWords = ({
 	halt,
 	waiting,
@@ -248,12 +247,7 @@ export const HaltWords = ({
 	<span data-component="HaltWords">
 		<CauseWords cause={halt.cause} />
 		<br />
-		<b className="stage-who">Next:</b>{" "}
-		{halt.goesOn && halt.next ? (
-			<code>{halt.next}</code>
-		) : (
-			(waiting ?? WHO[halt.who])
-		)}
+		<b className="stage-who">Next:</b> {waiting ?? WHO[halt.who]}
 	</span>
 );
 

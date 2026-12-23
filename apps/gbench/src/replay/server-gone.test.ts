@@ -1,4 +1,4 @@
-// A replay that meets no server where its version's was (T17): not the version's doing, said with where the server was,
+// A replay that meets no server where its version's was (T17): it never came back, said with where the server was,
 // whether its process lives, and how its log ends.
 import { expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
@@ -55,7 +55,7 @@ test("a replay meeting nothing on its server's port says where it was, that its 
 		priceOf: () => 0,
 	});
 	await expect(replayed).rejects.toMatchObject({
-		end: { kind: "unreachable" },
+		end: { kind: "lost" },
 	});
 	await expect(replayed).rejects.toBeInstanceOf(ReplayEnded);
 	await expect(replayed).rejects.toThrow(

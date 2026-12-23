@@ -337,35 +337,6 @@ test("C3-4: files an earlier line gave up are not said while another line runs: 
 	await held;
 });
 
-test("C3-4: a line stuck on its server, nothing moving for 10 min: judge says the server is failing and ends, never waits on it", async () => {
-	const shop = shopWith();
-	let release = () => {};
-	const held = Work.done(shop.context, "gbench try a", async () => {
-		Work.says(shop.records, "v8: starting its server");
-		await new Promise<void>((done) => {
-			release = done;
-		});
-		return { text: "done", exit: 0, next: [] } as unknown as VerbAnswer;
-	});
-	await Bun.sleep(10);
-	// a minute in: slow is not stuck, the judge only waited
-	const slow = await judgeVerbOf({ answerMs: 50, startMs: 60_000 })(
-		shop.context,
-	);
-	expect(slow.exit).toBe(3);
-	setSystemTime(new Date(Date.now() + 62 * 60_000));
-	const stuck = await judgeVerbOf({ answerMs: 50, startMs: 60_000 })(
-		shop.context,
-	);
-	expect(stuck.exit).toBe(1);
-	expect(stuck.text).toContain("v8: starting its server");
-	expect(stuck.text).toContain("62 min");
-	expect(stuck.text).toContain("gbench doctor");
-	expect(stuck.next).toContain("gbench doctor");
-	release();
-	await held;
-});
-
 test("J-1: wave 1 answered, the line still at work, the list empty: judge waits for the line's next files, exit 3, never nothing left; wave 2 is handed to it", async () => {
 	const shop = shopWith();
 	let wave2 = () => {};

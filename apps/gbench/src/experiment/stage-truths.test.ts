@@ -135,7 +135,7 @@ function stageWordsBoth(shop: ReturnType<typeof shopWith>): string {
 	return words;
 }
 
-test("W-3, D4-2, V8-1, C3-3: replays none in for far longer than they took say no progress and the log that helps before the run limit; slow is not stuck", async () => {
+test("W-3b, D4-2: replays out with none in for a minute say how many and for how long, growing with the clock", async () => {
 	const { setSystemTime } = await import("bun:test");
 	// the records' clock the system's: a replay in at a moved clock is in at that time
 	const shop = shopWith({ conversations: 6, clock: () => new Date() });
@@ -176,12 +176,6 @@ test("W-3, D4-2, V8-1, C3-3: replays none in for far longer than they took say n
 		expect(stageWordsBoth(shop)).toBe(
 			"replaying v1 · 1 of 18 replays · 4 in flight for 2 min",
 		);
-		// C3-3, V8-1: none in for 3 min, a while before a replay's run limit would end the line: no progress, the server's
-		// log to read, those out still counted
-		setSystemTime(new Date(t0 + 5 * 60_000));
-		expect(stageWordsBoth(shop)).toMatch(
-			/^replaying v1 · 1 of 18 replays, no progress for 3 min( · its server's log: .+)? · 4 in flight$/,
-		);
 	} finally {
 		setSystemTime();
 		for (;;) {
@@ -193,39 +187,6 @@ test("W-3, D4-2, V8-1, C3-3: replays none in for far longer than they took say n
 			if (settled) break;
 		}
 	}
-}, 60_000);
-
-test("W-3: judging with no judgment in for minutes says stalled, waiting on the judging agent, and its line", async () => {
-	const { setSystemTime } = await import("bun:test");
-	const shop = shopWith({ conversations: 6 });
-	await shop.start();
-	const line = shop.tryIt(shop.worktree("a", FIRST));
-	for (let i = 0; i < 300; i++) {
-		await Bun.sleep(20);
-		const running = shop.records.experiments.running();
-		if (running && Compare.filesToJudge(shop.records, running.n).length) break;
-	}
-	// stalled is as of the count's last move in the records: here its judge files drawn, on the fixture's clock
-	const t0 = Date.parse(
-		Overview.stageNow(shop.records)?.times?.at(-1)?.startedAt as string,
-	);
-	setSystemTime(new Date(t0));
-	try {
-		expect(stageWordsBoth(shop)).toMatch(
-			/^judging v1 · 0 of \d+ judgments, estimating…$/,
-		);
-		setSystemTime(new Date(t0 + 4 * 60_000));
-		expect(stageWordsBoth(shop)).toMatch(
-			/^judging v1 · 0 of \d+ judgments, estimating…$/,
-		);
-		setSystemTime(new Date(t0 + 6 * 60_000));
-		expect(stageWordsBoth(shop)).toMatch(
-			/^judging v1 · 0 of \d+ judgments · stalled 6 min on the judging agent: gbench judge$/,
-		);
-	} finally {
-		setSystemTime();
-	}
-	await shop.judged(line);
 }, 60_000);
 
 /** Every stage the page and bare gbench read now: the experiment's, and each of its versions'. */

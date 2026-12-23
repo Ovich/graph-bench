@@ -12,7 +12,6 @@ import {
 	scoreRangeWordsOf,
 	scoreSpanWordsOf,
 	spreadResultWordsOf,
-	tooLongText,
 } from "@graph-bench/contracts";
 import { plural } from "../lib/plural";
 import {
@@ -247,7 +246,6 @@ export function comparisonState(
 		...(setup.set === "fresh" ? { isFresh: true as const } : {}),
 		...(beside ? { beside } : {}),
 		...(missing.length ? { missing } : {}),
-		...(setup.tooLong ? { tooLong: setup.tooLong } : {}),
 		...(setup.failed ? { failures: failuresOf(setup) } : {}),
 		...(handedSmaller ? { handedSmaller } : {}),
 		...(setup.unreadWhole
@@ -450,10 +448,6 @@ export function comparisonLines(
 		),
 		...(state.missing ?? []).map(
 			(each) => `  ${missingText(each)}${each.why ? ` (${each.why})` : ""}`,
-		),
-		...(state.tooLong ?? []).map(
-			(each) =>
-				`  ${tooLongText(each)}: not counted, though later ones took their place`,
 		),
 		...(state.failures ?? []).map(
 			(each) =>

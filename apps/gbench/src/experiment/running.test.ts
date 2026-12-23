@@ -309,15 +309,6 @@ test("--only looks at one case, once, with no judge and no verdict; --until repl
 	expect((await shop.tryIt("v1")).exit).toBe(0);
 });
 
-test("a version whose code fails: the failures count, against it; one that never runs is stopped early", async () => {
-	const shop = shopWith();
-	await shop.start();
-	const answer = await shop.tryIt(shop.worktree("a", null));
-	expect(answer.exit).toBe(1);
-	expect(answer.text).toContain("replays all failed: Error: no reply.txt");
-	expect(shop.sent.length).toBeLessThan(18 + 10);
-});
-
 test("files not committed: the commit is what runs, and the first line names it and them", async () => {
 	const shop = shopWith();
 	const said: string[] = [];
@@ -359,32 +350,6 @@ test("another commit of a version's very code is refused, and the line that adds
 	expect(more.exit).toBe(0);
 	expect(shop.sent.length - sent).toBe(6 * 2 * 18);
 	expect((await shop.tryIt("v1", { replays: "0" })).exit).toBe(2);
-});
-
-test("too few to read better is said before judges are asked, at the very bar the verdict then has; more replays or cases judge nothing again, so raise nothing", async () => {
-	const shop = shopWith();
-	const heard: string[] = [];
-	shop.context.say = (line) => heard.push(line);
-	await shop.start();
-	const few = () => heard.splice(0).find((each) => /can't read it/.test(each));
-	const barOf = () => {
-		const { setup } = shop.records.comparisons
-			.of(1)
-			.findLast((each) => each.setup.b === "v1") as ComparisonRecord;
-		return { least: setup.least, judging: setup.judging };
-	};
-	await shop.judged(shop.tryIt(shop.worktree("a", FIRST), { cases: "5" }));
-	expect(few()).toContain(
-		"5 conversations can't read it as better, nor as worse: that takes 6",
-	);
-	expect(barOf()).toEqual({ least: 6, judging: undefined });
-	const more = await shop.judged(shop.tryIt("v1", { cases: "6" }));
-	expect(few()).toBeUndefined();
-	expect(saysOf(more)["says when"]).toBe("better");
-	const again = await shop.judged(shop.tryIt("v1", { replays: "6" }));
-	expect(few()).toBeUndefined();
-	expect(saysOf(again)["says when"]).toBe("better");
-	expect(barOf()).toEqual({ least: 6, judging: undefined });
 });
 
 test("half the pairs or more give a question nothing to read: told by question, the others judged", async () => {
@@ -736,66 +701,6 @@ test("T55: a reader set on the whole file after judging reads every question fro
 	expect(
 		drawn.setup.readTexts?.every(({ text }) => text.startsWith("read: ")),
 	).toBe(true);
-});
-
-const CUT =
-	"SyntaxError: Expected ':' after property name in JSON at position 5800";
-
-/** The original's 4th replay of one case fails `times` times, as the client's cut JSON did (T54). */
-function originalFails(shop: ReturnType<typeof shopWith>, times: number) {
-	const sent: string[] = [];
-	shop.ways.onReplay = (id) => {
-		const [, caseName = "", version, k] = id.split("/");
-		if (version !== "original" || k !== "4") return;
-		if (sent.length && !sent.includes(id)) return;
-		sent.push(id);
-		if (sent.length > times) return;
-		const sample = {
-			id,
-			caseName,
-			version,
-			commit: shop.records.versions.get("original")?.commit ?? "",
-			nodes: [],
-			sources: null,
-			calls: [],
-			cost: 0,
-			cache: { read: 0, write: 0 },
-			ms: 1,
-			failed: CUT,
-		};
-		throw new ReplayEnded({ kind: "crashed", sample }, CUT);
-	};
-	return sent;
-}
-
-test("T54: a replay failing once where its case fails nowhere else is sent again live, and the second answer kept", async () => {
-	const shop = shopWith();
-	await shop.start();
-	const sent = originalFails(shop, 1);
-	const answer = await shop.judged(
-		shop.tryIt(shop.worktree("a", FIRST), { replays: "4" }),
-	);
-	expect(sent).toHaveLength(2);
-	expect(sent[0]).toBe(sent[1] as string);
-	expect(shop.records.samples.get(sent[0] as string)?.failed).toBeUndefined();
-	expect(answer.text).not.toContain("fail");
-	expect(answer.exit).toBe(0);
-});
-
-test("T54: failing again, it counts on its own side only, never as the project's", async () => {
-	const shop = shopWith();
-	await shop.start();
-	const sent = originalFails(shop, 2);
-	const answer = await shop.judged(
-		shop.tryIt(shop.worktree("a", FIRST), { replays: "4" }),
-	);
-	expect(sent).toHaveLength(2);
-	expect(shop.records.samples.get(sent[0] as string)?.failed).toBe(CUT);
-	expect(answer.text).not.toContain("fail the same way");
-	expect(answer.text).toContain(
-		`fails on original only (1 of 24 replays): ${CUT}`,
-	);
-	expect(answer.exit).toBe(0);
 });
 
 test("T123: after a reader changed, the dry run's judgments asked again are those start asks again, one number", async () => {

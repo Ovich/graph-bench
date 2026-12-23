@@ -23,11 +23,7 @@ import { Halts } from "./halts";
 import { heldReplays } from "./held-replays";
 import { isJudgesStop } from "./scored";
 import { setupsHeld, setupsOf } from "./setups";
-import {
-	isNoProgressStop,
-	judgingStalledWords,
-	replaysPaceWords,
-} from "./stage-stall";
+import { inFlightWords } from "./stage-pace";
 import { soFarWords, stageNameOf, stageTimesOf } from "./stage-times";
 import { comparisonOf } from "./verdict";
 import {
@@ -119,44 +115,22 @@ function lastMoveOf({ timed }: Standing): string | undefined {
 }
 
 /**
- * How the count under way goes, after it: its time left, told from the records' times (T150), judging's rate first
- * (T144); for replays, as of the read, no progress, or the time left and those in flight (D4-2).
+ * How the count under way goes, after it: its time left, told from the records' times (T150); for replays, those in
+ * flight too, as of the read (D4-2).
  */
 function paceWordsOf(
 	records: Records,
 	standing: Standing,
-	version: string,
-	{
-		paceWords: leftWords,
-		perMinute,
-	}: { paceWords: string; perMinute?: number },
+	leftWords: string,
 ): string {
-	if (standing.at === 3)
-		return (
-			judgingStalledWords(lastMoveOf(standing), Date.now(), perMinute) ||
-			leftWords
-		);
-	const { doneAt, startedAt } = standing.timed;
+	if (standing.at === 3) return leftWords;
 	// its server still starting is no replay late
 	if (Work.isBeforeReplays(records)) return "";
-	const lastInMs = doneAt.at(-1) ?? startedAt;
-	const inFlight = Work.inFlight(records);
-	// V8-1: every server its replays out wait on, the original's too; with none out, its own
-	const waitedOn = inFlight.versions.length ? inFlight.versions : [version];
-	return replaysPaceWords({
-		leftWords,
-		inFlight: inFlight.count,
-		servers: waitedOn.map((each) => ({
-			version: each,
-			log: records.versions.get(each)?.log,
-		})),
-		lastInMs,
-		lineBeganMs: Work.began(records)?.at,
-		eachMs:
-			doneAt.length && startedAt !== undefined
-				? ((lastInMs as number) - startedAt) / doneAt.length
-				: 0,
-	});
+	const { doneAt, startedAt = 0 } = standing.timed;
+	const quietMs =
+		Date.now() -
+		Math.max(doneAt.at(-1) ?? startedAt, Work.began(records)?.at ?? 0);
+	return leftWords + inFlightWords(Work.inFlight(records), quietMs);
 }
 
 function stageOf(
@@ -200,12 +174,7 @@ function stageOf(
 			version,
 			isUnderway,
 			isUnderway
-				? paceWordsOf(
-						records,
-						standing,
-						version,
-						timed.at(-1) ?? { paceWords: "" },
-					)
+				? paceWordsOf(records, standing, timed.at(-1)?.paceWords ?? "")
 				: undefined,
 		),
 		...(since ? { since } : {}),
@@ -353,9 +322,6 @@ function haltOn(
 		...(halt.next ? { next: halt.next } : {}),
 		who: halt.who ?? "agent",
 		at: halt.at,
-		...(halt.next && isNoProgressStop(halt.cause)
-			? { goesOn: true as const }
-			: {}),
 	};
 }
 
@@ -622,7 +588,7 @@ function experimentShown(
 	};
 }
 
-/** What a line is doing, and a minute more of it while in flight (a stall is said by the minute). */
+/** What a line is doing, and a minute more of it while in flight (how long they have been out is said by the minute). */
 const workMarkOf = (records: Records): string =>
 	`${Work.isUnderway(records)} ${Work.doing(records)} ${Work.judgedFor(records)}${Work.isUnderway(records) ? ` ${Math.floor(Date.now() / 60_000)}` : ""}`;
 
@@ -664,15 +630,11 @@ export const Overview = {
 			: "idle";
 	},
 	/**
-	 * The line next where it stands, show's and the brief's first: D5-2 the line that goes on after a no-progress stop,
-	 * else V2-29 the judging agent's while judge files wait; none else.
+	 * The line next where it stands, show's and the brief's first: V2-29 the judging agent's while judge files wait; none
+	 * else.
 	 */
 	nextLineOf: (stage: ExperimentStage | undefined): string | undefined =>
-		stage?.halt?.goesOn
-			? stage.halt.next
-			: stage?.waiting
-				? "gbench judge"
-				: undefined,
+		stage?.waiting ? "gbench judge" : undefined,
 	/** Where an experiment stands, in the words the page shows: its stage under way, what stopped it, or how it ended. */
 	stageIn: (records: Records, experiment: ExperimentRecord): ExperimentStage =>
 		experimentShown(records, experiment).stage as ExperimentStage,
@@ -723,7 +685,7 @@ export const Overview = {
 				: []),
 		];
 	},
-	/** Changes when what it says may have: the records, what a line is doing, or a minute more of it (in flight, stalled). */
+	/** Changes when what it says may have: the records, what a line is doing, or a minute more of it. */
 	markOf: (records: Records): string =>
 		`${records.project.recordsFolder}\n${records.changeMark()}\n${workMarkOf(records)}`,
 	/** G-2: as `markOf`, the experiments' own tables for the records: what a recording writes moves none of it. */

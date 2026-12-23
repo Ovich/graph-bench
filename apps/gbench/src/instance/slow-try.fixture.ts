@@ -13,7 +13,7 @@ import { servePage } from "./page-server";
 const [port, pace] = process.argv.slice(2, 4).map(Number) as [number, number];
 const flags = process.argv.slice(4);
 const isMixed = flags.includes("mixed");
-// its records timed from now, as a live line's are: a stage's time and stall are told from them (stage-stall.ts)
+// its records timed from now, as a live line's are: a stage's time is told from them (stage-pace.ts)
 const shop = shopWith({ conversations: 12, clockFrom: Date.now() });
 // its criteria named as long as a real project's: the page's specs read whether their names fit
 shop.write(

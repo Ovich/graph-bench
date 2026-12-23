@@ -13,7 +13,7 @@ import {
 	servedGraphIdsOf,
 	writeHookSettings,
 } from "./project-config";
-import { serverFailureLines, serverLogTail } from "./server-failure";
+import { serverFailureLines } from "./server-failure";
 import {
 	changesBetween,
 	diffBetween,
@@ -126,6 +126,4 @@ export const Versions = {
 	dataVersionAt,
 	/** V1-51: what a run that failed on a bench server adds: its log's first error, how those servers get their environment. */
 	failureLinesOf: serverFailureLines,
-	/** C3-3: a server log's last lines, its header left out. */
-	logTailOf: serverLogTail,
 };

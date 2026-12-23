@@ -6,6 +6,7 @@
 import { EXIT } from "@graph-bench/contracts";
 import { Capture } from "../capture";
 import { Cost, capGate, countUnkept, priceItText } from "../cost";
+import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import {
 	type CaseRecord,
@@ -16,9 +17,7 @@ import {
 } from "../records";
 import { Replay, ReplayEnded, type ReplayTarget } from "../replay";
 import { Versions, type VersionsAt } from "../versions";
-import { droppedFunctionsOf, droppedFunctionWords } from "./dropped-function";
 import { ownPrefix } from "./experiment-state";
-import { onServerNow, ServerStarts } from "./line-servers";
 import {
 	atOnceFirst,
 	RATE_LIMIT_WAITING,
@@ -26,10 +25,8 @@ import {
 	type RateLimitWaits,
 } from "./rate-limit-room";
 import { progressText, type ReplaysDone, replaysInOf } from "./replays-text";
-import { noProgressStop, quietMsOf } from "./stage-stall";
 import { linePaceWordsOf } from "./stage-times";
 import { Stopped } from "./stopped";
-import { isGrowing } from "./waves";
 import { LineLeft, Work } from "./work";
 
 /** Replays in flight at most unless gbench.json's `replay."at once"` says; the room starts under it and rises to it while
@@ -39,16 +36,15 @@ const AT_ONCE_MOST = 8;
 export const atOnceOf = (folder: string): number =>
 	Versions.placeOf(folder).config.replayAtOnce ?? AT_ONCE_MOST;
 
-/** So many failures in a row, and no sample: going on would only spend. */
+/** So many of a version's replays failed in a row, whatever the cause: going on would only spend (runs-cases-waves#D10). */
 const FAILURES_MOST = 3;
-/** The replays a whole graph's readers and checks are first tried on, sent one after another, before any other (T70b). */
-export const FIRST_TRIED = 2;
 /** How many replays a case an experiment asks of a version, unless `try --replays` says more. */
 export const REPLAYS = 3;
 
 /** What replays are sent through: a version's own server, or a stand-in in a test. */
 export interface ReplaySender {
-	check(found: CaseRecord, version: string): Promise<ReplayTarget>;
+	/** The one look at a version, for all its cases. */
+	check(version: string, cases: readonly CaseRecord[]): Promise<ReplayTarget>;
 	replay(
 		target: ReplayTarget,
 		found: CaseRecord,
@@ -69,8 +65,8 @@ export function replaySender(
 	{ through, safe }: ReplayReach,
 ): ReplaySender {
 	return {
-		check: (found, version) =>
-			Replay.check(at, found, version, {
+		check: (version, cases) =>
+			Replay.check(at, version, cases, {
 				hook: Capture.versionHook(),
 				...(through ? { through } : {}),
 			}),
@@ -103,16 +99,10 @@ interface ToReplay {
 	k: number;
 	/** A sample of another experiment, held as it is. */
 	reused?: string;
-	/** Sent again on its version's server as it is now, the first send having met none. */
-	isSentAgain?: boolean;
-	/** Failed once where its case failed nowhere else: sent again live, this second failure the one that counts (T54). */
-	isRetried?: boolean;
 	/** The rate limits it met, and when the first was. */
 	limited?: { times: number; sinceMs: number };
 }
 
-/** Why a replay met no server, kept so the next line that meets it again says so instead of trying once more. */
-const SERVER_GONE = "its version's server was gone";
 /** A replay put back in the queue, to be sent again: no sample, and no failure. */
 const SENT_AGAIN = Symbol("sent again");
 
@@ -128,8 +118,6 @@ export interface ReplaysAsked {
 	isFresh?: boolean;
 	/** Told once every case has its first replay, before any other is sent. */
 	onFirstOfEach?: () => void;
-	/** What stops the line once the first `FIRST_TRIED` samples are held, a reader that gives nothing on them (T70b). */
-	faultOnFirstTried?: (samples: readonly SampleRecord[]) => string | undefined;
 	mayPayFor: readonly string[];
 	/** The line that asked, run again to go on. */
 	againLine: string;
@@ -148,10 +136,7 @@ export function replaysMissing(
 		replaysOf,
 		through,
 		isFresh = false,
-	}: Omit<
-		ReplaysAsked,
-		"mayPayFor" | "againLine" | "atOnce" | "faultOnFirstTried"
-	>,
+	}: Omit<ReplaysAsked, "mayPayFor" | "againLine" | "atOnce">,
 ): ToReplay[] {
 	const held = records.experiments.held(n);
 	const fresh = new Set(records.experiments.get(n)?.setup.fresh);
@@ -218,6 +203,20 @@ export const costOf = (
 	}, 0);
 };
 
+/** The cases taking turns, one replay each. */
+function inTurns(missing: readonly ToReplay[]): ToReplay[] {
+	const turns = new Map<string, number>();
+	return missing
+		.map((each) => {
+			const its = `${each.found.name}\n${each.version}`;
+			const turn = (turns.get(its) ?? 0) + 1;
+			turns.set(its, turn);
+			return { each, turn };
+		})
+		.sort((one, other) => one.turn - other.turn)
+		.map(({ each }) => each);
+}
+
 export async function replayed(
 	records: Records,
 	asked: ReplaysAsked,
@@ -253,68 +252,46 @@ export async function replayed(
 				sampleId: reused,
 			});
 		}
-	const toSend = missing.filter((each) => !each.reused);
+	const toSend = inTurns(missing.filter((each) => !each.reused));
 	if (!toSend.length) {
 		asked.onFirstOfEach?.();
 		return done;
 	}
-	// T70b: judged once, when the first tried are held; an earlier line's already, before anything is sent
-	let isFirstTriedJudged = !asked.faultOnFirstTried;
-	const firstTriedStop = (): Stopped | undefined => {
-		const first = isFirstTriedJudged ? [] : firstTriedOf(records, asked);
-		if (first.length < FIRST_TRIED) return undefined;
-		isFirstTriedJudged = true;
-		const fault = asked.faultOnFirstTried?.(first);
-		return fault ? new Stopped(fault, [asked.againLine]) : undefined;
-	};
-	const stoppedBefore = firstTriedStop();
-	if (stoppedBefore) throw stoppedBefore;
 	refuseOverCap(records, toSend, sender);
 	const names = [...new Set(toSend.map((each) => each.version))];
-	say(`${names.join(", ")}: starting its server`);
 	const targets = new Map<string, ReplayTarget>();
-	const keyOf = ({ found, version }: ToReplay) => `${found.name}\n${version}`;
-	const starts = new ServerStarts();
-	/** A case checked on its version, and every case of that version sent to the server this check found. */
-	const checked = async (each: ToReplay) => {
-		const target = await sender.check(each.found, each.version);
-		starts.count(each.version, target);
-		targets.set(keyOf(each), target);
-		onServerNow(targets, toSend, keyOf, each.version, target);
-	};
-	const toCheck = [
-		...new Map(toSend.map((each) => [keyOf(each), each])).values(),
-	];
-	for (const [at, each] of toCheck.entries()) {
+	// one look a version, kept while its server runs: this line
+	for (const version of names) {
 		Work.goesOn();
-		// C3-3: what the line waits on before its first replay, said as it goes
-		say(
-			`${each.version}: checking ${each.found.name} on its server before any replay, case ${at + 1} of ${toCheck.length}`,
+		say(`${version}: starting its server`);
+		const its = toSend.filter((each) => each.version === version);
+		targets.set(
+			version,
+			await sender.check(version, [...new Set(its.map(({ found }) => found))]),
 		);
-		await checked(each);
 	}
-	/** Its version checked again (its server started anew where it was gone), then sent again, once. */
-	const sentAgain = async (each: ToReplay): Promise<typeof SENT_AGAIN> => {
-		await checked(each);
-		queue.unshift({ ...each, isSentAgain: true });
-		return SENT_AGAIN;
-	};
 	const firsts = asked.onFirstOfEach ? toSend.filter(({ k }) => k === 1) : [];
 	const queue: ToReplay[] = [];
 	let stopped: Error | undefined;
-	let failedInARow = 0;
-	/** Why each replay of a version failed, in the order they came in; undefined for one that did not. */
-	const ends = new Map<string, (string | undefined)[]>();
-	// why a case failed in an earlier line: the same again, and another time would only pay once more
-	const failedBefore = records.experiments.get(asked.n)?.setup.failedSo ?? {};
+	/** The replays of each version that failed since its last that did not. */
+	const inARow = new Map<string, number>();
+	/** One more failed: what stops the line at the third in a row, saying why and what to open or run next. */
+	const failedOnce = (version: string, why: string, next: string[]): void => {
+		const times = (inARow.get(version) ?? 0) + 1;
+		inARow.set(version, times);
+		if (times >= FAILURES_MOST)
+			stopped ??= new Stopped(
+				`${version} stopped, ${times} replays in a row failed: ${why}`,
+				next,
+				EXIT.failed,
+			);
+	};
 	const room = new RateLimitRoom(asked.atOnce, asked.rateLimitWaits);
 	// left for another line: what is out is kept once back, nothing more is sent
 	void Work.whenLeft().then(() => {
 		stopped ??= new LineLeft();
 		room.wake();
 	});
-	/** When the last one came in, else when sending began: none in since (C3-3). */
-	let lastInMs = Date.now();
 	/** `, 2 at once` once a limit or a clean stretch changed how many are sent together (T148). */
 	const atOnceNow = () =>
 		room.atOnce === atOnceFirst(asked.atOnce) ? "" : `, ${room.atOnce} at once`;
@@ -339,55 +316,26 @@ export async function replayed(
 			);
 		return SENT_AGAIN;
 	};
-	/** Sent, and what came of it: a sample, why none counts, or back in the queue. */
+	/** Sent, and what came of it: a sample, one that never came back, or back in the queue. */
 	const sendOne = (each: ToReplay, id: string) =>
 		sender
-			.replay(targets.get(keyOf(each)) as ReplayTarget, each.found, id)
-			.catch(
-				async (
-					error,
-				): Promise<
-					| Awaited<ReturnType<ReplaySender["replay"]>>
-					| string
-					| typeof SENT_AGAIN
-					| undefined
-				> => {
-					if (!(error instanceof ReplayEnded)) throw error;
-					const { end } = error;
-					if (end.kind === "crashed") return end.sample;
-					// what it sent before it ended is paid all the same, mid-stream too (V1-5)
-					countUnkept(records, "experiments", error.spent);
-					done.cost += error.spent;
-					switch (end.kind) {
-						case "unreachable":
-							return each.isSentAgain
-								? serverGone(records, asked, each, error, failedBefore)
-								: sentAgain(each);
-						case "limited":
-							return limitedAgain(each, id, end.retryAfterMs);
-						case "tooLong":
-							return hungAgain(records, asked, each, id);
-						case "unanswered":
-							stopped ??= noProgressStop(records, asked.againLine, {
-								error,
-								quietMs: quietMsOf(lastInMs, undefined),
-								versions: Work.inFlight(records).versions,
-								inFlight: room.inFlight,
-							});
-							return SENT_AGAIN;
-						case "unsafe":
-							throw error;
-					}
-					if (error.reason) keptReason(records, asked.n, each, error.reason);
-					if (error.reason && failedBefore[failedKey(each)] === error.reason)
-						stopped ??= new Stopped(
-							`${error.message}. A second time for the same reason, and each is paid: solve that first, then ${asked.againLine}`,
-							["gbench show"],
-							EXIT.failed,
-						);
-					return error.message;
-				},
-			);
+			.replay(targets.get(each.version) as ReplayTarget, each.found, id)
+			.catch((error) => {
+				if (!(error instanceof ReplayEnded)) throw error;
+				const { end } = error;
+				if (end.kind === "crashed") return end.sample;
+				// what it sent before it ended is paid all the same, mid-stream too (V1-5)
+				countUnkept(records, "experiments", error.spent);
+				done.cost += error.spent;
+				if (end.kind === "limited")
+					return limitedAgain(each, id, end.retryAfterMs);
+				if (end.kind !== "lost") throw error;
+				const { putRight } = end;
+				return { why: error.message, ...(putRight ? { putRight } : {}) };
+			});
+	const isAlone = asked.versions.length === 1;
+	const isOriginal = (version: string) =>
+		records.versions.get(version)?.original === true;
 	const worker = async () => {
 		while (!stopped) {
 			if (!queue.length || !room.hasRoom()) {
@@ -421,31 +369,16 @@ export async function replayed(
 			try {
 				const sample = await sendOne(each, id);
 				if (sample === SENT_AGAIN) continue;
-				if (typeof sample === "string" || !sample) {
-					failedInARow++;
-					done.lost.push(sample || `${id} ran past the time limit`);
-					if (failedInARow >= FAILURES_MOST)
-						stopped ??= new Stopped(
-							`${failedInARow} replays in a row failed, not by the version's doing: ${done.lost.at(-1)}`,
-							[asked.againLine],
-							EXIT.stillRunning,
-						);
+				if ("why" in sample) {
+					done.lost.push(sample);
+					failedOnce(each.version, sample.why, [
+						...(sample.putRight ? [sample.putRight] : []),
+						asked.againLine,
+					]);
 					continue;
 				}
 				isClean = true;
-				if (
-					sample.failed &&
-					!each.isRetried &&
-					isFirstFailureOf(records, asked, each.found.name)
-				) {
-					// paid, never kept: a one-off on one side is no result until it fails again
-					countUnkept(records, "experiments", sample.cost);
-					done.cost += sample.cost;
-					queue.unshift({ ...each, isRetried: true });
-					continue;
-				}
 				records.samples.add(sample);
-				lastInMs = Date.now();
 				records.experiments.hold(asked.n, {
 					caseName: each.found.name,
 					version: each.version,
@@ -457,20 +390,15 @@ export async function replayed(
 				done.cost += sample.cost;
 				done.unanswered += unansweredOf(sample);
 				if (sample.failed) done.crashed.push({ id, why: sample.failed });
-				const its = ends.get(each.version) ?? [];
-				ends.set(each.version, [...its, sample.failed]);
-				failedInARow = 0;
-				// the original's own crash is a result: what a version may be there to fix
-				const isOriginal = records.versions.get(each.version)?.original;
+				// beside a version the original's crash is a result: what the version may be there to fix
+				if (sample.failed && (isAlone || !isOriginal(each.version)))
+					failedOnce(each.version, `${id}: ${sample.failed}`, [
+						gbenchLine("show", `${each.version}/${each.found.name}`),
+					]);
+				else inARow.delete(each.version);
 				stopped ??=
-					(isOriginal
-						? undefined
-						: neverRuns(ends.get(each.version) ?? [], () =>
-								droppedFunctionsOf(records, asked.cases),
-							)) ??
 					unagreedModel(sample, asked) ??
 					unpricedCall(records, sample) ??
-					firstTriedStop() ??
 					pastCap(records, queue, sender, asked);
 			} finally {
 				room.back({ isClean });
@@ -484,17 +412,11 @@ export async function replayed(
 			stopped ??= error;
 			room.wake();
 		});
-	// each version's very first alone: what its calls say of models and prices stops the line before any other is sent (T48);
-	// a whole graph's first tried each alone, so a reader giving nothing on them stops it before any other is sent (T70b)
+	// each version's very first alone: what its calls say of models and prices stops the line before any other is sent (T48)
 	const ordered = [...new Set([...firsts, ...toSend])];
-	const alone = [
-		...new Set([
-			...(asked.faultOnFirstTried ? ordered.slice(0, FIRST_TRIED) : []),
-			...names.flatMap(
-				(name) => ordered.find(({ version }) => version === name) ?? [],
-			),
-		]),
-	];
+	const alone = names.flatMap(
+		(name) => ordered.find(({ version }) => version === name) ?? [],
+	);
 	const otherFirsts = firsts.filter((each) => !alone.includes(each));
 	const rounds = [
 		...alone.map((each) => [each]),
@@ -511,35 +433,7 @@ export async function replayed(
 	return done;
 }
 
-/** The first samples held of the versions asked that did not fail: what a whole graph's readers are first tried on. */
-const firstTriedOf = (
-	records: Records,
-	{ n, versions }: Pick<ReplaysAsked, "n" | "versions">,
-): SampleRecord[] =>
-	records.experiments
-		.held(n)
-		.filter((each) => versions.includes(each.version))
-		.flatMap(({ sampleId }) => records.samples.get(sampleId) ?? [])
-		.filter((sample) => !sample.failed)
-		.slice(0, FIRST_TRIED);
-
 /** A replay made to confirm a version: no verdict of a `try` reads it. */
-/** No replay of the case, on any version this line sends to, has failed in the experiment yet. */
-function isFirstFailureOf(
-	records: Records,
-	{ n, versions }: Pick<ReplaysAsked, "n" | "versions">,
-	caseName: string,
-): boolean {
-	return !records.experiments
-		.held(n)
-		.some(
-			(each) =>
-				each.caseName === caseName &&
-				versions.includes(each.version) &&
-				records.samples.get(each.sampleId)?.failed,
-		);
-}
-
 function keptFresh(records: Records, n: number, id: string): void {
 	const setup = records.experiments.get(n)?.setup;
 	if (setup)
@@ -548,94 +442,6 @@ function keptFresh(records: Records, n: number, id: string): void {
 			fresh: [...(setup.fresh ?? []), id],
 		});
 }
-
-/** A case that ran past the time limit on a version once before: it counts as failed, or the same line would never end. */
-function hungAgain(
-	records: Records,
-	{ n, through, isFresh }: ReplaysAsked,
-	{ found, version }: ToReplay,
-	id: string,
-): (Omit<SampleRecord, "at"> & { failed: string }) | undefined {
-	const setup = records.experiments.get(n)?.setup;
-	if (!setup) return undefined;
-	const isConfirming =
-		setup.cases.test?.includes(found.name) ||
-		(isGrowing(setup) && !setup.cases.tuning.includes(found.name));
-	const set = isFresh ? "fresh" : isConfirming ? "test" : "tuning";
-	const key = `${set}/${version}`;
-	const hung = setup.hung ?? [];
-	const before = hung.includes(`${found.name}/${version}`);
-	records.experiments.setup(n, {
-		...setup,
-		hung: [...hung, `${found.name}/${version}`],
-		tooLong: { ...setup.tooLong, [key]: (setup.tooLong?.[key] ?? 0) + 1 },
-	});
-	if (!before) return undefined;
-	return {
-		id,
-		caseName: found.name,
-		version,
-		commit: records.versions.get(version)?.commit ?? "",
-		...(through ? { through } : {}),
-		sources: found.input,
-		nodes: [],
-		calls: [],
-		cost: 0,
-		cache: { read: 0, write: 0 },
-		ms: 0,
-		failed: "ran past the time limit, twice on this case",
-	};
-}
-
-const failedKey = ({ found, version }: ToReplay) => `${found.name}/${version}`;
-
-/** Met no server twice, its server started anew between: the line stops, saying why; the same line again only once. */
-function serverGone(
-	records: Records,
-	asked: ReplaysAsked,
-	each: ToReplay,
-	error: ReplayEnded,
-	failedBefore: Record<string, string>,
-): never {
-	const again = failedBefore[failedKey(each)] === SERVER_GONE;
-	keptReason(records, asked.n, each, SERVER_GONE);
-	throw new Stopped(
-		again
-			? `${error.message}. The second line in a row to meet it gone: read its log, then ${asked.againLine}`
-			: `${error.message}. Its server is started again by ${asked.againLine}`,
-		again ? ["gbench show"] : [asked.againLine],
-		EXIT.failed,
-	);
-}
-
-/** Why a case failed on a version, kept for the next line that replays it. */
-function keptReason(
-	records: Records,
-	n: number,
-	failed: ToReplay,
-	reason: string,
-): void {
-	const setup = records.experiments.get(n)?.setup;
-	if (setup)
-		records.experiments.setup(n, {
-			...setup,
-			failedSo: { ...setup.failedSo, [failedKey(failed)]: reason },
-		});
-}
-
-const neverRuns = (
-	ends: readonly (string | undefined)[],
-	functionsOf: () => readonly string[],
-): Stopped | undefined => {
-	if (ends.length < FAILURES_MOST || ends.some((why) => !why)) return undefined;
-	const why = ends.at(-1) ?? "";
-	const tied = droppedFunctionWords(why, functionsOf());
-	return new Stopped(
-		`its first ${ends.length} replays all failed: ${why}${tied ? `\n${tied}` : ""}`,
-		[],
-		EXIT.failed,
-	);
-};
 
 /** A model named by its family is agreed under every date of it. */
 export const isAgreed = (model: string, mayPayFor: readonly string[]) =>
