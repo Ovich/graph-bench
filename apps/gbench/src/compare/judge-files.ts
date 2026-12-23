@@ -8,6 +8,7 @@ import {
 	mkdirSync,
 	readdirSync,
 	readFileSync,
+	statSync,
 	writeFileSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -361,27 +362,56 @@ function singleJudgements(
 		});
 }
 
+/**
+ * P-2: what each file's answers gave, by the file as drawn, kept while its answers file stands as it was (size and time):
+ * every view of a running experiment reads every judge's file, and most have not moved since the last.
+ */
+const readOfFile = new WeakMap<
+	JudgeFileRecord,
+	{ stamp: string; answers?: JudgementRecord[]; partly?: string[] }
+>();
+
+/** The file's answers as last read, worked out again only when its answers file changed; none while there is none. */
+function keptRead<T>(
+	file: JudgeFileRecord,
+	which: "answers" | "partly",
+	read: (text: string) => T[],
+): T[] {
+	const stat = statSync(file.answers, { throwIfNoEntry: false });
+	if (!stat) return [];
+	const stamp = `${stat.size}:${stat.mtimeMs}`;
+	let kept = readOfFile.get(file);
+	if (kept?.stamp !== stamp) {
+		kept = { stamp };
+		readOfFile.set(file, kept);
+	}
+	const held = kept[which] as T[] | undefined;
+	if (held) return held;
+	const value = read(readFileSync(file.answers, "utf8"));
+	(kept as Record<string, unknown>)[which] = value;
+	return value;
+}
+
 /** What a judge wrote beside its file, as judgements: whole lines of its own items only, others as if not written. */
 export function answersIn(file: JudgeFileRecord): JudgementRecord[] {
-	if (!existsSync(file.answers)) return [];
-	const text = readFileSync(file.answers, "utf8");
-	return file.grader === "pairwise"
-		? pairwiseJudgements(file, text)
-		: singleJudgements(file, text);
+	return keptRead(file, "answers", (text) =>
+		file.grader === "pairwise"
+			? pairwiseJudgements(file, text)
+			: singleJudgements(file, text),
+	);
 }
 
 /** The items of a file its judge answered without reading the file whole (T49): none of them counted. */
 export function partlyReadIn(file: JudgeFileRecord): string[] {
-	if (!existsSync(file.answers)) return [];
 	const ids = new Set<string>(file.items.map((item) => item.id));
-	return [
+	return keptRead(file, "partly", (text) => [
 		...new Set(
-			jsonLines(readFileSync(file.answers, "utf8"))
+			jsonLines(text)
 				.filter((said) => !isReadWhole(said))
 				.map((said) =>
 					String(file.grader === "pairwise" ? said.pair : said.reply),
 				)
 				.filter((id) => ids.has(id)),
 		),
-	];
+	]);
 }

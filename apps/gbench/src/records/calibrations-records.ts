@@ -50,9 +50,20 @@ interface Row {
 	at: string;
 }
 
+/** P-2: each draw's body as last parsed, with its text (megabytes): parsed again only once its text changed. */
+const parsedBodies = new Map<number, { text: string; body: Body }>();
+
+const bodyParsedOf = (row: Row): Body => {
+	const parsed = parsedBodies.get(row.n);
+	if (parsed?.text === row.body) return parsed.body;
+	const body = JSON.parse(row.body) as Body;
+	parsedBodies.set(row.n, { text: row.body, body });
+	return body;
+};
+
 const recordOf = (row: Row): CalibrationSetRecord =>
 	({
-		...JSON.parse(row.body),
+		...bodyParsedOf(row),
 		n: row.n,
 		experiment: row.experiment,
 		at: row.at,

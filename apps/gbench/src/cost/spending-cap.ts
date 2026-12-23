@@ -1,6 +1,7 @@
 // The project's spending cap (node-replay#D17): one cap the person sets, no period, standing until raised; every paid
 // send asks `capGate` before it goes: an experiment's replays and questions, a lab's changed send, a run
 // gbench starts. Spent counts from when a cap was first set, split by where it went. Free sends never ask.
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 import type { ProjectSpending } from "@graph-bench/contracts";
 import { EXIT } from "@graph-bench/contracts";
@@ -12,6 +13,7 @@ import {
 	type CallRecord,
 	type Records,
 	Records as RecordsOf,
+	type RunFacts,
 	type RunRow,
 	SPEND_RESET_KEY,
 	SPENDING_CAP_KEY,
@@ -21,7 +23,7 @@ import {
 } from "../records";
 import { runCostOf, usageCostOf } from "./call-pricing";
 import { PROJECT_PRICES_FILE } from "./consts";
-import { priceTableOf } from "./price-table";
+import { type PriceTable, priceTableOf } from "./price-table";
 
 /** The line that sets a cap, as the refusals give it. */
 export const CAP_LINE = "gbench budget <dollars> --ok '<their words>'";
@@ -48,14 +50,42 @@ export function setCap(
 const ENDED_RUN_DOLLARS = (records: Pick<Records, "project">) =>
 	`ended run dollars ${records.project.folder}`;
 
-/** An ended run's dollars, by its runId, do not change once its captured calls are in: read once per instance after
- * that, until a purge deletes some (T93). */
-const endedRunDollarsOf = (records: Records): Map<string, number> =>
-	RecordsOf.memoryOf(records, ENDED_RUN_DOLLARS(records), () => new Map());
+/** The prices a run's dollars were worked out at: the table's date and every row, the project's own included. */
+const pricesMarkOf = ({ read, models }: PriceTable): string =>
+	createHash("sha256")
+		.update(JSON.stringify({ read, models }))
+		.digest("hex")
+		.slice(0, 16);
+
+/**
+ * An ended run's dollars, by its runId, do not change once its captured calls are in: kept in the records at the prices
+ * they were worked out at (P-2: a start reads them back, never prices every run again), until a purge deletes some (T93).
+ */
+const endedRunDollarsOf = (
+	records: Records,
+	prices: string,
+): Map<string, number> => {
+	const kept = RecordsOf.memoryOf(
+		records,
+		ENDED_RUN_DOLLARS(records),
+		(): { prices?: string; dollars: Map<string, number> } => ({
+			dollars: new Map(),
+		}),
+	);
+	if (kept.prices !== prices) {
+		kept.prices = prices;
+		kept.dollars = records.runDollars.pricedAt(prices);
+	}
+	return kept.dollars;
+};
 
 /** A purge deleted captured calls or runs: every ended run's dollars read again from what is left (T93). */
-export const forgetEndedRunDollars = (records: Pick<Records, "project">) =>
+export const forgetEndedRunDollars = (
+	records: Pick<Records, "project" | "runDollars">,
+) => {
+	records.runDollars.forget();
 	RecordsOf.forgetMemory(records, ENDED_RUN_DOLLARS(records));
+};
 
 /**
  * How long after a run's end its captured calls may still come in (the hook writes, the instance reads them): its
@@ -66,18 +96,22 @@ const CAPTURES_SETTLED_MS = 120_000;
 /** Runs a run's estimate looks back over for one that was priced. */
 const PRICED_RUN_LOOKBACK = 10;
 
-const isSettled = (run: RunRow): boolean =>
+const isSettled = (run: RunFacts): boolean =>
 	run.endedAt !== undefined &&
 	Date.now() - Date.parse(run.endedAt) > CAPTURES_SETTLED_MS;
 
-function runDollars(records: Records, run: RunRow): number {
-	const kept = endedRunDollarsOf(records);
+function runDollars(records: Records, run: RunFacts): number {
+	const table = priceTableOf(records.project.folder);
+	const prices = pricesMarkOf(table);
+	const kept = endedRunDollarsOf(records, prices);
 	const known = kept.get(run.runId);
 	if (known !== undefined) return known;
 	const calls = Calls.read(records, run).map((read) => read.record);
-	const dollars =
-		runCostOf(priceTableOf(records.project.folder), calls).cost ?? 0;
-	if (isSettled(run)) kept.set(run.runId, dollars);
+	const dollars = runCostOf(table, calls).cost ?? 0;
+	if (isSettled(run)) {
+		kept.set(run.runId, dollars);
+		records.runDollars.keep(run.runId, dollars, prices);
+	}
 	return dollars;
 }
 
@@ -182,6 +216,11 @@ function spentSince(records: Records, since: string): ProjectSpending["spent"] {
 
 /** The cap and its spend; undefined while no cap is set. */
 export function spendingOf(records: Records): ProjectSpending | undefined {
+	// P-2: the poll and the experiments overview each read it; summed once per change of the records
+	return records.keptUntilChanged("spending", () => spendingNow(records));
+}
+
+function spendingNow(records: Records): ProjectSpending | undefined {
 	const cap = capOf(records);
 	if (!cap) return undefined;
 	const spent = spentSince(records, cap.since);

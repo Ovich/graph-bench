@@ -8,7 +8,7 @@ import type {
 	CallRecord,
 	CapturedCallRecord,
 	Records,
-	RunRow,
+	RunFacts,
 } from "../records";
 import { pathOfNamespace } from "./call-fold";
 import { CaptureIntake } from "./capture-intake";
@@ -178,7 +178,7 @@ function overlayOf(
 function hookOnlyRecordOf(
 	captured: CapturedCall,
 	derived: Derived,
-	where: { n: number; seq: number; run: RunRow | undefined },
+	where: { n: number; seq: number; run: RunFacts | undefined },
 ): CallRecord {
 	const call = captured.last;
 	const failure = failureOf(call, derived);
@@ -237,7 +237,7 @@ export function readCallsOf(
 	records: Records,
 	run: { graphId: string; name: string },
 ): ReadCall[] {
-	const held = records.runs.get(run);
+	const held = records.runs.factsOf(run);
 	// what the hook wrote since the last tick is read first, so a `show` right after a run sees its last call
 	CaptureIntake.readNow(records, { folder: records.project.captureFolder });
 	// capture off, the common case: no query for captured bodies, the stream's calls as they are

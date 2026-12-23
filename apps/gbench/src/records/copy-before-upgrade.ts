@@ -54,13 +54,14 @@ export function copyBeforeUpgrade(
 	let partial: string | undefined;
 	let records: Database | undefined;
 	try {
-		const state = stateOf(path);
 		records = new Database(path, { readonly: true, strict: true });
 		records.run(`PRAGMA busy_timeout = ${RECORDS_BUSY_TIMEOUT_MS}`);
 		const fromSchema = schemaOf(records);
 		if (fromSchema === undefined) return undefined;
 		const lost = rowsIn(records, lostFrom(fromSchema));
 		if (!Object.keys(lost).length) return undefined;
+		// P-2: the bytes hashed only for an upgrade that loses rows, never at every open (hundreds of MB)
+		const state = stateOf(path);
 		for (let n = 1; ; n++) {
 			const copy = join(
 				dirname(path),

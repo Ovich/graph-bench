@@ -3,6 +3,7 @@
 // never replaced: the first answer for an item stands.
 import type { Database } from "bun:sqlite";
 import type { RubricCriterion } from "@graph-bench/contracts";
+import { keptUntilChangedOf } from "./change-mark";
 
 export type JudgedSide = "a" | "b";
 
@@ -162,68 +163,92 @@ interface JudgementRow {
 	at: string | null;
 }
 
-const comparisonOf = (row: ComparisonRow): ComparisonRecord => ({
-	n: row.n,
-	setup: JSON.parse(row.setup),
-	at: row.at,
-});
+/**
+ * P-2: each comparison's setup as last parsed, with the text it was parsed from: a write elsewhere in the records parses
+ * none again, only a setup whose text changed. The same text always parses the same, whichever records it came from.
+ */
+const parsedSetups = new Map<
+	number,
+	{ text: string; setup: ComparisonSetup }
+>();
+
+const comparisonOf = (row: ComparisonRow): ComparisonRecord => {
+	const parsed = parsedSetups.get(row.n);
+	if (parsed?.text === row.setup)
+		return { n: row.n, setup: parsed.setup, at: row.at };
+	const setup = JSON.parse(row.setup) as ComparisonSetup;
+	parsedSetups.set(row.n, { text: row.setup, setup });
+	return { n: row.n, setup, at: row.at };
+};
 
 export function comparisonReadsOf(database: Database) {
+	// P-2: a setup is up to megabytes of JSON, read by every comparison's state beside it: parsed once per change
+	const kept = keptUntilChangedOf(database);
+	const comparisonsOf = (experiment: number): ComparisonRecord[] =>
+		kept(`comparisons of ${experiment}`, () =>
+			database
+				.query<ComparisonRow, [number]>(
+					"SELECT * FROM comparisons WHERE experiment = ? ORDER BY n",
+				)
+				.all(experiment)
+				.map(comparisonOf),
+		);
 	return {
 		comparisons: {
-			get: (n: number): ComparisonRecord | undefined => {
-				const row = database
-					.query<ComparisonRow, [number]>(
-						"SELECT * FROM comparisons WHERE n = ?",
-					)
-					.get(n);
-				return row ? comparisonOf(row) : undefined;
-			},
+			get: (n: number): ComparisonRecord | undefined =>
+				kept(`comparison ${n}`, () => {
+					const row = database
+						.query<ComparisonRow, [number]>(
+							"SELECT * FROM comparisons WHERE n = ?",
+						)
+						.get(n);
+					return row ? comparisonOf(row) : undefined;
+				}),
 			/** The newest comparisons, newest first: those the judges may still be answering. */
 			newest: (most: number): ComparisonRecord[] =>
-				database
-					.query<ComparisonRow, [number]>(
-						"SELECT * FROM comparisons ORDER BY n DESC LIMIT ?",
-					)
-					.all(most)
-					.map(comparisonOf),
+				kept(`newest comparisons ${most}`, () =>
+					database
+						.query<ComparisonRow, [number]>(
+							"SELECT * FROM comparisons ORDER BY n DESC LIMIT ?",
+						)
+						.all(most)
+						.map(comparisonOf),
+				),
 			/** Every look at test cases, of any experiment, oldest first. */
 			onTest: (): ComparisonRecord[] =>
-				database
-					.query<ComparisonRow, []>(
-						"SELECT * FROM comparisons WHERE json_extract(setup, '$.set') = 'test' ORDER BY n",
-					)
-					.all()
-					.map(comparisonOf),
+				kept("comparisons on test", () =>
+					database
+						.query<ComparisonRow, []>(
+							"SELECT * FROM comparisons WHERE json_extract(setup, '$.set') = 'test' ORDER BY n",
+						)
+						.all()
+						.map(comparisonOf),
+				),
 			/** The samples an experiment's comparisons have read. */
 			readSamples: (experiment: number): Set<string> =>
 				new Set(
-					comparisonReadsOf(database)
-						.comparisons.of(experiment)
-						.flatMap(({ setup }) => setup.pairs.flatMap(({ a, b }) => [a, b])),
+					comparisonsOf(experiment).flatMap(({ setup }) =>
+						setup.pairs.flatMap(({ a, b }) => [a, b]),
+					),
 				),
 			/** An experiment's comparisons, oldest first. */
-			of: (experiment: number): ComparisonRecord[] =>
-				database
-					.query<ComparisonRow, [number]>(
-						"SELECT * FROM comparisons WHERE experiment = ? ORDER BY n",
-					)
-					.all(experiment)
-					.map(comparisonOf),
+			of: comparisonsOf,
 			judgements: (n: number): JudgementRecord[] =>
-				database
-					.query<JudgementRow, [number]>(
-						"SELECT from_file, item, reading, value, why, at FROM judgements WHERE comparison = ? ORDER BY rowid",
-					)
-					.all(n)
-					.map((row) => ({
-						from: row.from_file,
-						item: row.item,
-						reading: row.reading,
-						value: row.value,
-						...(row.why === null ? {} : { why: row.why }),
-						...(row.at === null ? {} : { at: row.at }),
-					})),
+				kept(`judgements ${n}`, () =>
+					database
+						.query<JudgementRow, [number]>(
+							"SELECT from_file, item, reading, value, why, at FROM judgements WHERE comparison = ? ORDER BY rowid",
+						)
+						.all(n)
+						.map((row) => ({
+							from: row.from_file,
+							item: row.item,
+							reading: row.reading,
+							value: row.value,
+							...(row.why === null ? {} : { why: row.why }),
+							...(row.at === null ? {} : { at: row.at }),
+						})),
+				),
 		},
 	};
 }
