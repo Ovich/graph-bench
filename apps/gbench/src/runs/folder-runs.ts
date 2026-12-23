@@ -18,7 +18,12 @@ import { countUnkeptRun, streamDollars } from "../cost";
 import { type AttachedGraphs, Discovery } from "../discovery";
 import { branchOf } from "../lib/repository";
 import type { VerbContext } from "../lib/verb-handler";
-import { graphMarkNow, type Records, Records as RecordsOf } from "../records";
+import {
+	graphMarkNow,
+	isHookRun,
+	type Records,
+	Records as RecordsOf,
+} from "../records";
 import { type NodeStart, seededThreadOf } from "./node-seed";
 import {
 	commitOf,
@@ -367,6 +372,17 @@ export class FolderRuns {
 		run: { graphId: string; name: string },
 		forMs: number,
 	): Promise<WaitOutcome> {
+		const held = this.records.runs.get(run);
+		// L-1: an app's run is read from its capture, never from a server: its calls are its progress
+		if (held && isHookRun(held))
+			return waitForRun(
+				{
+					status: () => this.records.runs.get(run)?.status,
+					parts: () => this.records.captured.countOfRunTree(held.runId),
+					unreachable: () => false,
+				},
+				forMs,
+			);
 		return waitForRun(
 			{
 				status: () => this.records.runs.get(run)?.status,
@@ -385,7 +401,8 @@ export class FolderRuns {
 			checkout: this.context.folder,
 			limit: RUNS_SCAN_MAX,
 		})) {
-			if (terminal.includes(run.status)) continue;
+			// L-1: an app's run is no server's to ask: the intake closes it from its root's end, or its process's
+			if (terminal.includes(run.status) || isHookRun(run)) continue;
 			void this.settleLeftRunning({ ...run, byBench: run.byBench });
 		}
 	}
