@@ -171,3 +171,36 @@ test("V5-m1: show exp:<n> says its judge files waiting and gbench judge, in the 
 	await shop.judged(trying);
 	expect(show(shop, "exp:1").text).not.toContain("judge file");
 });
+
+test("C3-7: show original reads like a version: its replays kept, its cases, where one is read; never the experiment's status", async () => {
+	const shop = await shopWithTwo();
+	const answer = show(shop, "original");
+	const [head, cases] = answer.text.split("\n");
+	expect(head).toMatch(
+		/^original · 18 replays kept; one is read with gbench show original\/r\d+$/,
+	);
+	expect(cases).toStartWith("  cases: ");
+	expect(answer.text).not.toContain("exp:1 running");
+	expect(answer.next).toEqual(["gbench show v2"]);
+});
+
+test("C3-7: a long output is shown whole in show <version>/<case>; a call's answer cut there names the line that shows it whole", async () => {
+	const shop = shopWith();
+	await shop.judged(shop.start());
+	const long = `it comes Monday ${"and then some more words ".repeat(180)}`;
+	// replayed only: what is shown of an output needs no judge
+	await shop.tryIt(shop.worktree("long", long), { until: "replays" });
+	const [name = ""] = shop.cases();
+	const text = show(shop, `v1/${name}`).text;
+	// what was read, and the final step's output, whole; a call's raw answer cut only with the line that shows it whole
+	expect(text).not.toContain("(--json)");
+	const [read = "", ...rest] = text.split(/characters more/);
+	expect(read).toContain(long.trim().slice(-60));
+	expect(rest).toHaveLength(1);
+	expect(text).toMatch(
+		new RegExp(`characters more, whole with gbench show v1/${name}/1/1$`),
+	);
+	const call = show(shop, `v1/${name}/1/1`).text;
+	expect(call).not.toContain("characters more");
+	expect(call).toContain(long.trim().slice(-60));
+});

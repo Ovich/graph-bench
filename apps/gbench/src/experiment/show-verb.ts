@@ -303,7 +303,7 @@ function versionAnswer(
 			)
 		: gbenchLine("try", version);
 	if (version === originalIn(records, experiment))
-		return standsAnswer(context, experiment);
+		return originalAnswer(context, experiment, version);
 	const verdict = verdictOf(
 		records,
 		at,
@@ -361,6 +361,36 @@ function versionAnswer(
 		),
 		...(record ? pageOf(context, record) : {}),
 	};
+}
+
+/** C3-7: the original read like a version: its replays kept, its cases, those held back; the newest version next. */
+function originalAnswer(
+	context: VerbContext<Records>,
+	experiment: ExperimentRecord,
+	original: string,
+): VerbAnswer {
+	const { records } = context;
+	const samples = samplesOf(records, experiment.n, original);
+	const cases = [...new Set(samples.map(({ caseName }) => caseName))];
+	const setAside = setAsideIn(experiment);
+	const newest = stateOf(records, experiment)
+		.versions.filter((each) => !each.original && !setAside.has(each.name))
+		.at(-1);
+	return answerOf(
+		context,
+		"show",
+		[
+			`${original} · ${keptText(original, samples)}`,
+			...(cases.length ? [`  cases: ${shortList(cases)}`] : []),
+			...heldBackLines(records, experiment, original),
+		].join("\n"),
+		[
+			newest
+				? gbenchLine("show", newest.name)
+				: `gbench show exp:${experiment.n}`,
+		],
+		EXIT.done,
+	);
 }
 
 /** `show <version>/<case> --store` (CLI decision 11): the replay's store against its case's seed, beside the original's. */
