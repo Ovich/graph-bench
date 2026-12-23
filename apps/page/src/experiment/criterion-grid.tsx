@@ -110,8 +110,8 @@ const FORMS: readonly Form[] = ["whole", "narrow", "numbered"];
 
 /** A name's number before it and its cell's room around it. */
 const NAME_AROUND = 34;
-/** The widest a result says, a question not judged yet in the CLI's words: its column holds room for it throughout. */
-const WIDEST_RESULT = "can't tell · not judged yet";
+/** The widest a result says, a question on too few cases in the CLI's words: its column holds room for it throughout. */
+const WIDEST_RESULT = "can't tell · too few cases";
 /** The score's column in the narrow form, the interval's words under it. */
 const SCORE_WITH_INTERVAL = 84;
 /** The widest interval the narrow form says under the score: its cell holds room for it before any is there. */
@@ -188,7 +188,7 @@ function columnsOf(
 			key: "result",
 			head: "Result",
 			room: 116,
-			// SH3-10, V5-4: one not judged yet, or on too few cases, in the CLI's words; a result read on half its answers
+			// SH3-10, V5-4, V6-1: one not judged yet, or on too few cases, in the CLI's words; a result read on half its answers
 			// still waits. Its cell holds room for the widest of them from the first replay on, so that nothing beside it
 			// moves as they change
 			cell: (verdict) => (

@@ -86,6 +86,10 @@ test("V5-4: a result on too few cases says the CLI's can't tell and its reason, 
 		winRate: { value: 0.5, low: 0.1, high: 0.9 },
 	};
 	expect(noResultWordsOf(few)).toBe("can't tell · too few cases");
+	// V6-1: one no judgment reached yet says so, never a verdict word
+	expect(noResultWordsOf({ ...few, standing: "not judged yet" })).toBe(
+		"to judge",
+	);
 	expect(noResultWordsOf({ ...few, guardrail: "breached" })).toBeUndefined();
 	expect(resultOf(few)).toEqual({
 		word: "can't tell",

@@ -168,6 +168,17 @@ export function standingWordOf(
 	return isNearNone(verdict) ? "same" : "can't tell";
 }
 
+/** V6-1: a question no judgment has reached yet, as show, the experiment's version line and the page say it: no verdict word. */
+export const TO_JUDGE = "to judge";
+
+/** A question's word: its verdict's, or `to judge` while not judged yet. */
+export type QuestionWord = StandingWord | typeof TO_JUDGE;
+
+export const questionWordOf = (
+	verdict: Parameters<typeof standingWordOf>[0],
+): QuestionWord =>
+	verdict.standing === "not judged yet" ? TO_JUDGE : standingWordOf(verdict);
+
 /** Cases missing for a version (`v2`) or on a criterion, or short of samples, of those there are. */
 export interface MissingCases {
 	who: string;
