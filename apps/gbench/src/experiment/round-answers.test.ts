@@ -37,7 +37,12 @@ const show = (shop: Shop, version: string) =>
 
 interface RoundData {
 	outcome: { kind: string; word: string; final: boolean };
-	waves: { wave: number; state: string; conversations: number }[];
+	waves: {
+		wave: number;
+		state: string;
+		conversations: number;
+		cases: { case: string; label?: string }[];
+	}[];
 	stopped: { afterWave: number; why: string } | null;
 	next: { kind: string; line: string };
 	round: { waves: unknown[] };
@@ -92,6 +97,14 @@ test("SQ5b: a futility stop: its line, the questions read so far, what was not s
 		[2, "not replayed"],
 	]);
 	expect(dataOf(answer).round.waves).toHaveLength(3);
+	// §3.7: every case of the round, each with its label (SQ7's, as show --not-won gives it)
+	const cases = dataOf(answer).waves.flatMap((wave) => wave.cases);
+	expect(cases).toHaveLength(6 + 18);
+	for (const each of cases)
+		expect(each).toEqual({
+			case: expect.any(String),
+			label: expect.any(String),
+		});
 	// the same line again, and show: the same answer, nothing sent
 	const again = await shop.tryIt("v1");
 	expect(again.text).toBe(answer.text);
@@ -209,4 +222,71 @@ test("SQ5b: a stopped version keeps its round at a re-ask: start judges what it 
 	const shown = show(shop, "v1");
 	expect(shown.text.split("\n")[1]).toBe(stopped.text.split("\n")[1]);
 	expect(shown.next).toEqual(stopped.next);
+});
+
+test("SQ5b: a complete round that can't tell says how many more conversations would settle it (its hint, §3.5)", async () => {
+	const { readFileSync, writeFileSync } = await import("node:fs");
+	const { judgeVerbOf } = await import("./judge-verb");
+	const { answerJudgeFile } = await import("./shop.fixture");
+	const { Compare } = await import("../compare");
+	const shop = await started();
+	/** Judges that prefer the version on half the worked conversations and see nothing between the two on the rest (3 up,
+	 * 3 even: no clear difference, one more conversation or so would settle it); the shop's judges on the other questions. */
+	const threads = [
+		...new Set(
+			shop.records.experiments.get(1)?.setup.waves?.conversations.flat() ?? [],
+		),
+	].sort();
+	const losers = threads.slice(0, 3);
+	const answerMixed = (path: string) => {
+		const text = readFileSync(path, "utf8");
+		if (!text.includes("criterion: says when:")) return answerJudgeFile(path);
+		const drawn = shop.records.comparisons
+			.of(1)
+			.find(({ setup }) => setup.files.some((file) => file.path === path));
+		const file = drawn?.setup.files.find((each) => each.path === path);
+		const lines = [...text.matchAll(/^(p-[0-9a-f]{8})$/gm)].map(([, id]) => {
+			const item = file?.items.find((each) => each.id === id);
+			const pair = drawn?.setup.pairs.find(
+				(each) =>
+					"pair" in (item ?? {}) && each.id === (item as { pair: string }).pair,
+			);
+			const thread = pair ? (drawn?.setup.threads[pair.case] ?? pair.case) : "";
+			const isWon = !losers.includes(thread);
+			const versionFirst =
+				(item as { first?: string } | undefined)?.first === "b";
+			return JSON.stringify({
+				pair: id,
+				read: "whole",
+				why: "by its conversation",
+				pick: isWon ? (versionFirst ? "A" : "B") : "tie",
+			});
+		});
+		writeFileSync(path.replace(/\.txt$/, ".jsonl"), lines.join("\n"));
+	};
+	const judging = async () => {
+		const judge = judgeVerbOf({ answerMs: 2_000, startMs: 150, pollMs: 5 });
+		for (;;) {
+			const answer = await judge(shop.context);
+			const { files } = (answer.data ?? {}) as { files?: string[] };
+			for (const file of files ?? []) answerMixed(file);
+			if (!files && answer.exit === 0) return;
+		}
+	};
+	const [answer] = await Promise.all([
+		shop.tryIt(shop.worktree("a", BETTER), { full: true }),
+		judging(),
+	]);
+	const data = dataOf(answer);
+	expect(data.outcome).toMatchObject({ kind: "verdict", word: "can't tell" });
+	const comparison = shop.records.comparisons
+		.of(1)
+		.findLast(({ setup }) => setup.b === "v1" && setup.a === "original");
+	const state = Compare.stateOf(shop.records, comparison?.n ?? 0);
+	const main = state?.verdicts.find(({ guardrail }) => !guardrail);
+	const { more } = Compare.doubtOf(main as never, state?.confidence ?? 0.95);
+	expect(more).toBeGreaterThan(0);
+	expect(answer.next[0]).toBe(
+		`more conversations would settle it: record ${more} more`,
+	);
 });
