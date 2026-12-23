@@ -930,7 +930,7 @@ test("T86, D5-1: purge --versions while a line is at work on the experiment ends
 		"gbench try ../a",
 		() =>
 			new Promise((done) => {
-				release = () => done({ exit: EXIT.done, text: "", next: [] });
+				release = () => done({ exit: EXIT.done, text: "", next: [] } as never);
 			}),
 	);
 	await Bun.sleep(0);
