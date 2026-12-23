@@ -133,3 +133,10 @@
 	color: var(--acc);
 	font: 500 11px var(--sans);
 }
+/* doc 1374: a run in progress heads the picker's list, tinted */
+.run-menu .rrr.live {
+	background: color-mix(in srgb, var(--sel) 60%, transparent);
+}
+.run-menu .rrlive {
+	margin-bottom: 4px;
+}

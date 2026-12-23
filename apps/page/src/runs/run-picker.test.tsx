@@ -177,3 +177,23 @@ test("a recording on now carries the live pulse; one ended, the still grey dot (
 	expect(html.match(/class="pulse off"/g)).toHaveLength(1);
 	expect(html).not.toContain("sonar");
 });
+
+test("doc 1374: a run in progress is tinted, pulses, says since when, its cost not known yet", () => {
+	const row = renderToStaticMarkup(
+		<GraphRunRow
+			run={{
+				...runOf("r235", { byBench: false, startedBy: "app" }, "running"),
+				endedAt: undefined,
+				cost: 0.012,
+			}}
+			current={false}
+			hasCode={false}
+			onPick={() => {}}
+		/>,
+	);
+	expect(row).toContain('class="rrr live"');
+	expect(row).toContain('data-testid="pulse"');
+	expect(row).toMatch(/since \d\d:\d\d/);
+	expect(row).toContain("…");
+	expect(row).not.toContain("$0.012");
+});
