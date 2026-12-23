@@ -5,7 +5,8 @@ import {
 	type OverviewVerdict,
 	questionWordOf,
 	type StandingWord,
-	scoreOf,
+	scoreSpanWordsOf,
+	scoreWordOf,
 	standingWordOf,
 	tooFewReasonOf,
 	valueReachOf,
@@ -74,34 +75,16 @@ export function tooFewWordsOf(
 export const casesWordsOf = (cases: number, conversations: number): string =>
 	`${countOf(cases, "case")}${conversations === cases ? "" : ` from ${countOf(conversations, "conversation")}`}`;
 
-/** A real minus sign, never a hyphen (GP1 GUI-7). */
-const withMinus = (text: string) => text.replace(/^-/, "−");
-
-/** A value of the verdict's interval in the one score unit (contracts' `scoreOf`). */
-const scoreIn = (
-	{ winRate, grader }: Pick<OverviewVerdict, "winRate" | "grader">,
-	value: number,
-): number => scoreOf(grader, Boolean(winRate), value);
-
-/** `+48`, `−10`; a small change never written as none: `+0.4`. */
-const signed = (score: number): string => {
-	const shown = Math.round(score) || Number(score.toPrecision(1));
-	return shown > 0 ? `+${shown}` : withMinus(String(shown));
-};
-
-/** `+48`, `−10`, `0`; "" before it is judged. */
+/** `+48`, `−10`, `0`; "" before it is judged (V6-2: the contracts' score words, as show and compare say them). */
 export function figureOf(verdict: OverviewVerdict): string {
 	const interval = verdict.winRate ?? verdict.difference;
-	return interval ? signed(scoreIn(verdict, interval.value)) : "";
+	return interval ? scoreWordOf(verdict, interval.value) : "";
 }
 
 /** `−10 to +100`; "" before it is judged. */
 export function intervalWordsOf(verdict: OverviewVerdict): string {
 	const interval = verdict.winRate ?? verdict.difference;
-	if (!interval) return "";
-	const bound = (value: number) =>
-		Number.isFinite(value) ? signed(scoreIn(verdict, value)) : "?";
-	return `${bound(interval.low)} to ${bound(interval.high)}`;
+	return interval ? scoreSpanWordsOf(verdict, interval) : "";
 }
 
 /** What a score comes from, in one sentence: `v2 preferred in 74 % of comparisons.`, `Passed: 75 % in original, 90 % in v2.` */
