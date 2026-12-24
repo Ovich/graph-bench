@@ -1,18 +1,28 @@
 // An experiment's conversations as the page and `show` say them: those recorded for it, how many its versions ran on, and each with
 // its replays while the original stands alone.
 import type {
+	CaseRecorded,
 	ConversationThere,
 	OverviewExperiment,
 } from "@graph-bench/contracts";
 import {
+	type CasePlace,
+	casePlaceOf,
+	casesRecorded,
 	conversationsPlayed,
 	conversationsThere,
+	inOrderRecorded,
 	lackingTexts,
 } from "../cases";
-import type { ExperimentRecord, Records } from "../records";
-import { casesFoundOf, noCaseNext, untaggedWhy } from "./cases-picked";
+import { type ExperimentRecord, Records } from "../records";
+import {
+	casesFoundOf,
+	casesThere,
+	noCaseNext,
+	untaggedWhy,
+} from "./cases-picked";
 import { originalIn, samplesOf } from "./experiment-state";
-import { casesUsed, wantedOf } from "./waves";
+import { casesAskedOf, casesUsed, wantedOf } from "./waves";
 
 type Shown = Pick<
 	OverviewExperiment,
@@ -32,6 +42,77 @@ export const conversationsOf = (
 		() => readConversations(records, experiment),
 		experiment.ended ? "experiments" : "records",
 	);
+
+export interface CaseSoFar {
+	case: string;
+	/** Absent once its record is gone. */
+	recorded?: CaseRecorded;
+}
+
+/** Every case the original was asked to run on or can be, one a conversation, in the order they came. */
+export const casesSoFar = (
+	records: Records,
+	experiment: ExperimentRecord,
+): CaseSoFar[] =>
+	records.keptUntilChanged(
+		`cases so far of exp:${experiment.n}`,
+		() => {
+			const context = { records, folder: records.project.folder };
+			const original = originalIn(records, experiment);
+			const names = [
+				...new Set([
+					...casesAskedOf(experiment.setup, original),
+					...casesThere(context, experiment, original).order,
+				]),
+			];
+			const places = placesOf(records, experiment, names);
+			const recorded = casesRecorded(records, [...places.values()]);
+			return names
+				.map((name) => ({ name, startedAt: places.get(name)?.startedAt }))
+				.sort(inOrderRecorded)
+				.map(({ name }): CaseSoFar => {
+					const its = recorded.get(name);
+					return { case: name, ...(its ? { recorded: its } : {}) };
+				});
+		},
+		experiment.ended ? "experiments" : "records",
+	);
+
+/** Where these cases were taken: one no line asked for yet is read whole from its run, once, as a run over never changes. */
+function placesOf(
+	records: Records,
+	experiment: ExperimentRecord,
+	names: readonly string[],
+): Map<string, CasePlace> {
+	const read = Records.memoryOf(
+		records,
+		"places of cases not asked for",
+		() => new Map<string, CasePlace>(),
+	);
+	const keyOf = (name: string) => `${experiment.n}/${name}`;
+	const pinned = new Map(
+		names.flatMap((name): [string, CasePlace][] => {
+			const found = records.cases.get(name);
+			return found ? [[name, casePlaceOf(found)]] : [];
+		}),
+	);
+	const unread = names.filter(
+		(name) => !pinned.has(name) && !read.has(keyOf(name)),
+	);
+	if (unread.length)
+		for (const each of casesFoundOf(
+			{ records, folder: records.project.folder },
+			experiment,
+			unread,
+		).cases)
+			read.set(keyOf(each.name), casePlaceOf(each));
+	return new Map(
+		names.flatMap((name): [string, CasePlace][] => {
+			const place = pinned.get(name) ?? read.get(keyOf(name));
+			return place ? [[name, place]] : [];
+		}),
+	);
+}
 
 function readConversations(
 	records: Records,
