@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { git } from "../lib/git-fixture";
 import { processIsAlive } from "../lib/process-alive";
+import { endProcessTree } from "../lib/process-tree";
 import { type CaseRecord, Records } from "../records";
 import { Versions, type VersionsAt } from "../versions";
 import { checkVersion, isDrawn } from "./replay-check";
@@ -168,18 +169,26 @@ test("C3-3: a server whose every answer is held past a read's own bound is check
 	expect(target.steps).toEqual(["plan", "write"]);
 }, 60_000);
 
-test("C3-3: a server an earlier bench process started, left running as a killed instance leaves it, is taken over: stopped and started anew, never reused", async () => {
-	const { records, repo, home } = await projectServing("earlier", "");
+/** A server another bench process started and left running, as one killed does. */
+function leftByKilledBench(
+	repo: string,
+	home: string,
+): { pid: number; port: number } {
 	const earlier = Bun.spawnSync(
 		[bun, `${fixtures}/served-by-earlier-bench.ts`, repo, home],
 		{ stdout: "pipe", stderr: "pipe", windowsHide: true, timeout: 60_000 },
 	);
-	const left = JSON.parse(
+	return JSON.parse(
 		earlier.stdout.toString().trim().split("\n").at(-1) ?? "{}",
 	) as {
 		pid: number;
 		port: number;
 	};
+}
+
+test("C3-3: a server an earlier bench process started, left running as a killed instance leaves it, is taken over: stopped and started anew, never reused", async () => {
+	const { records, repo, home } = await projectServing("earlier", "");
+	const left = leftByKilledBench(repo, home);
 	expect(processIsAlive(left.pid)).toBe(true);
 	const said: string[] = [];
 	const served = await Versions.serve(
@@ -200,4 +209,52 @@ test("C3-3: a server an earlier bench process started, left running as a killed 
 	expect(said).toContain(
 		"original: its server was started by an earlier bench, whose replays may still run on it: started again",
 	);
+}, 90_000);
+
+test("S20.2: the servers a killed bench left are ended as the next one starts, before any of the project starts again", async () => {
+	const { records, check, notes, repo, home } = await projectServing(
+		"killed",
+		"slow-schemas 0",
+	);
+	const left = leftByKilledBench(repo, home);
+	expect(processIsAlive(left.pid)).toBe(true);
+	const ending = Versions.endServersLeft(records);
+	const { served } = await check();
+	expect(served.reused).toBe(false);
+	expect(processIsAlive(left.pid)).toBe(false);
+	expect(notes).toEqual([]);
+	await ending;
+	expect(processIsAlive(served.pid)).toBe(true);
+	// those of its own stay up
+	await Versions.endServersLeft(records);
+	expect((await check()).served).toMatchObject({
+		reused: true,
+		pid: served.pid,
+	});
+}, 90_000);
+
+test("S20.2: a kept server's PID given to a later program: not waited on, not ended, the version's server started again", async () => {
+	const { records, check, notes } = await projectServing(
+		"later-program",
+		"slow-schemas 0",
+	);
+	const first = (await check()).served;
+	const later = Bun.spawn([bun, "-e", "setInterval(() => {}, 1000)"], {
+		windowsHide: true,
+	});
+	await endProcessTree(first.pid);
+	records.versions.serving("original", {
+		port: first.port,
+		pid: later.pid,
+		copied: [],
+	});
+	const startedMs = performance.now();
+	const again = (await check()).served;
+	expect(performance.now() - startedMs).toBeLessThan(30_000);
+	expect(again.pid).not.toBe(later.pid);
+	expect(processIsAlive(later.pid)).toBe(true);
+	expect(notes).toEqual([
+		"original: its server had ended since it was last used: started again",
+	]);
+	later.kill();
 }, 90_000);

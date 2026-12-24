@@ -166,10 +166,14 @@ export function writeSeedFile(
 	writeFileSync(seedFileOf(records, replay), JSON.stringify(seed));
 }
 
-/** What a worktree's server was started with: its PID and the hook it loads; reused only with the same. */
-const hookKey = (root: string) => `hooked:${root}`;
-const hookedWith = (pid: number, { nodeFile }: VersionHook) =>
-	`${pid} ${nodeFile}`;
+/** What a worktree's server was started with: its PID, the hook it loads, what gbench.json said; reused only with the same. */
+const startedWithKey = (root: string) => `hooked:${root}`;
+const startedWith = (pid: number, { hook, config, source }: ServeSetting) =>
+	[
+		pid,
+		hook.nodeFile,
+		JSON.stringify([config.versions.serve, hookSettingsOf(source.from).seed]),
+	].join(" ");
 
 /** A server this instance started: its version's name and port, and when it started, until it is stopped. */
 export interface StartedServer {
@@ -224,6 +228,30 @@ export async function endServersForInstanceStop(
 	return running.map(({ pid }) => pid);
 }
 
+/** The servers a killed bench left, by project, until they are ended: none starts beside them. */
+const leftServersEnding = new Map<string, Promise<unknown>>();
+
+/**
+ * S20.2: the instance starting ends the version servers one killed before it left up, each by the PID and the start time
+ * written down; a server of the project's waits for it.
+ */
+export function endServersLeft(records: Records): Promise<void> {
+	const project = records.project.recordsFolder;
+	const ending = (async () => {
+		for (const version of records.versions.list())
+			if (version.pid !== undefined && !startedHere.has(version.pid))
+				await stopVersion(records, version).catch(() => {});
+	})().finally(() => leftServersEnding.delete(project));
+	leftServersEnding.set(project, ending);
+	return ending;
+}
+
+/** A version's server is kept up for the project's next line. */
+export const isKeepingServers = (records: Records): boolean =>
+	[...startedHere.values()].some(
+		(each) => each.project === records.project.recordsFolder,
+	);
+
 /** Where a version's code runs: the original's own worktree, or the one every other version is put in, in its turn. */
 export const runFolderOf = (
 	{ project }: Pick<Records, "project">,
@@ -237,14 +265,26 @@ export async function serveVersion(
 	version: VersionRecord,
 	setting: ServeSetting,
 ): Promise<Served> {
-	const { port, pid } = version;
+	await leftServersEnding.get(records.project.recordsFolder);
+	// read again: what the wait ended is no server of its any more
+	const { port, pid } = records.versions.get(version.name) ?? version;
 	const root = runFolderOf(records, version);
 	records.meta.set(usedKey(root), new Date().toISOString());
 	const isAsGiven = () =>
 		copiedFilesOf(root, setting.source, setting.inRepo).every(
 			(each) => !each.isOurs || each.state === "same",
-		) && records.meta.get(hookKey(root)) === hookedWith(pid ?? 0, setting.hook);
-	const isAlive = Boolean(port && pid && processIsAlive(pid));
+		) &&
+		records.meta.get(startedWithKey(root)) === startedWith(pid ?? 0, setting);
+	const isAlive =
+		port !== undefined &&
+		pid !== undefined &&
+		processIsAlive(pid) &&
+		// kept between two lines, its PID may be a later program's by now
+		((await answersOk(port)) || isRecordedStart(records, root, pid));
+	if (pid && !isAlive)
+		setting.say(
+			`${version.name}: its server had ended since it was last used: started again`,
+		);
 	// C3-3: a server another bench process started (one killed mid-line, or before an upgrade) is taken over, never
 	// reused: that line's replays may still run on it, holding its loop, their hook lines under the ids sent again now
 	const isEarlierBenchs =
@@ -404,7 +444,7 @@ async function startServed(
 		log,
 		environment,
 	);
-	records.meta.set(hookKey(root), hookedWith(started.pid, setting.hook));
+	records.meta.set(startedWithKey(root), startedWith(started.pid, setting));
 	const since = Date.now();
 	recordStart(records, root, started.pid, since);
 	const serving = { port: freePort, pid: started.pid, copied, log };

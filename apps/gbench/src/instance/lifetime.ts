@@ -18,6 +18,8 @@ export interface InstanceUse {
 	openPages: number;
 	verbsInProgress: number;
 	serversAttached: boolean;
+	/** A version's server is kept up for the next line (runs-cases-waves S20.2): an agent reads between two. */
+	versionsServed: boolean;
 	/** The last up check of any attached server, or the attach of one that never answered. */
 	lastServerAnswerMs: number | undefined;
 	/** The instance's start, or the last verb or page, whichever is latest. */
@@ -30,7 +32,7 @@ export function isIdle(
 	durations: IdleDurations,
 ): boolean {
 	if (use.openPages > 0 || use.verbsInProgress > 0) return false;
-	if (use.serversAttached)
+	if (use.serversAttached && !use.versionsServed)
 		return (
 			nowMs - Math.max(use.lastServerAnswerMs ?? nowMs, use.lastUseMs) >=
 			durations.serversSilentMs
@@ -55,6 +57,7 @@ function start(
 		onIdle(): void;
 		/** Whether any checkout has a server attached; the context's own when not given. */
 		serversAttached?(): boolean;
+		versionsServed?(): boolean;
 	},
 	durations: IdleDurations = {
 		serversSilentMs: IDLE_AFTER_SERVERS_SILENT_MS,
@@ -69,6 +72,7 @@ function start(
 		openPages: 0,
 		verbsInProgress: 0,
 		serversAttached: false,
+		versionsServed: false,
 		lastServerAnswerMs: undefined,
 		lastUseMs: now(),
 	};
@@ -77,6 +81,7 @@ function start(
 	};
 	const check = () => {
 		use.serversAttached = serversAttached();
+		use.versionsServed = on.versionsServed?.() ?? false;
 		// D20: a server attached but never answering counts from its attach
 		if (use.serversAttached && use.lastServerAnswerMs === undefined)
 			use.lastServerAnswerMs = now();

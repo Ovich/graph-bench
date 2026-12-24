@@ -12,6 +12,7 @@ const unused: InstanceUse = {
 	openPages: 0,
 	verbsInProgress: 0,
 	serversAttached: true,
+	versionsServed: false,
 	lastServerAnswerMs: 0,
 	lastUseMs: 0,
 };
@@ -19,6 +20,12 @@ const unused: InstanceUse = {
 test("servers silent 2 min, no page, no verb: idle", () => {
 	expect(isIdle(unused, 119_999, durations)).toBe(false);
 	expect(isIdle(unused, 120_000, durations)).toBe(true);
+});
+
+test("S20.2: a version's server kept for the next line, it ends 10 min after the last use, not 2", () => {
+	const keeping = { ...unused, versionsServed: true };
+	expect(isIdle(keeping, 599_999, durations)).toBe(false);
+	expect(isIdle(keeping, 600_000, durations)).toBe(true);
 });
 
 test("servers silent, but used since: idle 2 min after the last use", () => {

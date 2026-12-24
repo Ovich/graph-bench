@@ -894,6 +894,7 @@ function serveStarted(
 	// the blocks upgrade cleared the rows (recording-storage#1241), kept in its copy: their lab folders are kept beside it
 	if (verbContext.records.clearedBeforeBlocks)
 		moveLabsAside(verbContext.records);
+	void Versions.endServersLeft(verbContext.records);
 	dropUnusedOnDisk(verbContext);
 	recountSeededRuns(verbContext.records);
 	verbContext.records.saySeedsFromReadsOnce();
@@ -925,6 +926,7 @@ function serveStarted(
 			checkouts
 				.contexts()
 				.some((each) => !Discovery.open(each.records, each).isEmpty()),
+		versionsServed: () => Versions.isKeepingServers(verbContext.records),
 		onIdle: () => {
 			checkouts.leaveAll();
 			const current = readInstanceRecord(canonical);
