@@ -18,6 +18,7 @@ import {
 import { Replay, ReplayEnded, type ReplayTarget } from "../replay";
 import { Versions, type VersionsAt } from "../versions";
 import { ownPrefix } from "./experiment-state";
+import { noteStep } from "./now-doing";
 import {
 	atOnceFirst,
 	RATE_LIMIT_WAITING,
@@ -320,6 +321,7 @@ export async function replayed(
 	for (const version of names) {
 		Work.goesOn();
 		Work.steps(records, "getting ready");
+		noteStep(records, "getting ready", { n: asked.n, versions: [version] });
 		say(`${version}: starting its server`);
 		const its = toSend.filter((each) => each.version === version);
 		targets.set(
@@ -408,6 +410,7 @@ export async function replayed(
 		caseName: found.name,
 		k,
 	});
+	const its = { n: asked.n, versions: names };
 	/** Those still to send, in their order. */
 	const unsent = new Set<ToReplay>();
 	const goesNext = () => {
@@ -420,6 +423,7 @@ export async function replayed(
 				if (!queue.length && !room.waiting) return;
 				if (room.waiting) {
 					Work.steps(records, "waiting on the rate limit");
+					noteStep(records, "waiting on the rate limit", its);
 					say(
 						`${names.join(", ")}: ${RATE_LIMIT_WAITING}: ${plural(queue.length + room.waiting, "replay")} queued, ${room.atOnce} at once`,
 						room.nextTry(),
@@ -442,6 +446,7 @@ export async function replayed(
 			);
 			room.sent();
 			const back = Work.sent(records, id, placeOf(each));
+			noteStep(records, "replaying", its);
 			unsent.delete(each);
 			goesNext();
 			let isClean = false;

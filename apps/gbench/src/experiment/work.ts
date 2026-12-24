@@ -61,6 +61,8 @@ interface Underway {
 	doing: string;
 	nextTry?: number;
 	step?: LineStep;
+	/** The words its line's steps were noted in the Activity by. */
+	noted: Set<string>;
 	/** The replay sent once one of those out is back. */
 	next?: Omit<ReplayOut, "at" | "back">;
 	/** Replays sent and not back yet, by id (W-3b): those of a line left too, until they are back. */
@@ -109,6 +111,7 @@ const nothingUnderway = (
 	out: new Map(),
 	sent: 0,
 	serving: new Set(),
+	noted: new Set(),
 	before: 0,
 	handed: new Map(JSON.parse(records.meta.get(LINE_MARKS.handedOut) ?? "[]")),
 	heldSince: Date.now(),
@@ -201,6 +204,7 @@ export const Work = {
 		now.nextTry = undefined;
 		now.next = undefined;
 		now.step = { what: "getting ready", since: Date.now() };
+		now.noted = new Set();
 		now.began = {
 			line: typed,
 			at: Date.now(),
@@ -270,6 +274,13 @@ export const Work = {
 		if (isLeft()) return;
 		const now = underwayIn(records);
 		if (now.step?.what !== what) now.step = { what, since: Date.now() };
+	},
+	/** Whether a line works and these words of its steps are its first: the Activity says each once a line. */
+	isFirstNote: (records: Records, words: string): boolean => {
+		const { line, noted } = underwayIn(records);
+		if (isLeft() || !line || noted.has(words)) return false;
+		noted.add(words);
+		return true;
 	},
 	step: (records: RecordsReader): LineStep | undefined =>
 		underwaySeen(records).step,

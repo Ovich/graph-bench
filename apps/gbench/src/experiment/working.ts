@@ -14,6 +14,7 @@ import {
 	Versions,
 } from "../versions";
 import { finalStepOf } from "./final-step";
+import { noteStep } from "./now-doing";
 import { Overview } from "./overview";
 import type { RateLimitWaits } from "./rate-limit-room";
 import {
@@ -120,6 +121,7 @@ const done = (
 		context,
 		line,
 		async () => {
+			noteStep(context.records, "getting ready");
 			try {
 				return await work();
 			} catch (error) {
