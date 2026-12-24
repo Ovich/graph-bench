@@ -93,7 +93,7 @@ const FILE_FORM = `  person:                        # decided by the person; any
     final: <graph>/<step>        # optional: the step whose output they finally see
     work_on: <graph>/<step>      # the step to improve; <graph> alone: the whole graph, its final state judged
     cases: { from: [<graph>, recording:<n>] }  # optional: else what the graph plays from now on, <graph>; recording:<n>, thread:<id> or <graph>/<run> takes what was recorded before (gbench record lists the recordings); tags: [<key>:<value>] says which may be drawn, for a whole graph
-    better:                      # the questions, there from the start or written once you have seen answers: which of two is better, each named in three words or more; a question that holds a comma or a colon goes in quotes
+    better:                      # the criteria, there from the start or written once you have seen answers: which of two is better, each named in three words or more; a criterion that holds a comma or a colon goes in quotes
       tells arrival sooner: "Which reply tells the customer sooner when the order arrives?"
     must not worsen:             # or yes or no, a grade 1 to 5, a check: a program
       promises only keepable: { yes or no: "Does it promise only what the shop can keep?" }
@@ -101,7 +101,7 @@ const FILE_FORM = `  person:                        # decided by the person; any
       reply length fits: { check: words 10-45 }
       delivery day first: { check: ./checks/day-first.mjs }
     read: ./readers/reply.mjs    # optional: what a judge reads of the step, where its output as it is isn't enough
-    at the final step: { better: …, must not worsen: …, read: ./readers/sent.mjs }   # its own questions and its own reader
+    at the final step: { better: …, must not worsen: …, read: ./readers/sent.mjs }   # its own criteria and its own reader
     references: ./references.yaml  # optional: what a good answer holds; read by checks alone
     good enough: <when to stop>
     how it gets there: <how a change at work_on is seen at final, where try finds no case using it>
@@ -115,7 +115,7 @@ const FILE_FORM = `  person:                        # decided by the person; any
   a reader: a file beside this one too: export default ({ nodes, sources }) => the text a judge reads, or ({ leftOut: "<why>" })
     nodes holds the one step it is named for: work_on's, or final's under "at the final step"; export const nodes = ["<step>", …] gives it others of the replay
     try runs each reader and each check on what its cases recorded, free, and says where one gives nothing
-  a check or a reader changed is another question, asked of a version when it is tried again
+  a check or a reader changed is another criterion, asked of a version when it is tried again
   references: a YAML file, <case>: <anything the check reads>, one entry a case`;
 
 /** start, try and finish: how long one call holds its long work. */
@@ -163,7 +163,7 @@ const verbTable: VerbEntry[] = [
 			"  --cases <n> | '<case>,<case>' | all   which cases: n in all, one of each thread: those the version has, whoever chose them, then every one it has not met, those of other versions first, the rest in an order nobody chose; or the cases named, beside the ones it has. It names them before it sends anything. Fewer there than n: it takes those, and the same line takes more once they are played. Again with more, only what is missing is sent and judged, and the result is over all of it. Not given: those it was last asked, else those the experiment has used so far",
 			"  --replays <n>   n a case in all, 3 when not given: so many pairs a case. Again with more, only what is missing is sent. With 1 the original is not judged against itself",
 			"  --against <version>   judged against that version, whatever its result, on the cases both ran on, instead of the original",
-			"  the original is replayed on a case once, for every version; from the first case on it is judged against itself too, two replays of a case against each other, which says how far it moves by chance and decides nothing. gbench try original replays it alone, the judging agent beside it once questions are asked: its answers read before any change",
+			"  the original is replayed on a case once, for every version; from the first case on it is judged against itself too, two replays of a case against each other, which says how far it moves by chance and decides nothing. gbench try original replays it alone, the judging agent beside it once criteria are written: its answers read before any change",
 			"  --only <case>   one replay of one case, and one of the original where it has none, no judge: a cheap try before it",
 			WAIT_HELP,
 		].join("\n"),
@@ -201,8 +201,8 @@ const verbTable: VerbEntry[] = [
 		readsAddress: true,
 		exits: [EXIT.done, EXIT.failed, EXIT.refused, EXIT.serverUnreachable],
 		usage: [
-			"gbench show   the experiment: where it stands, each version with a word a question",
-			"  <version>   its verdict: each question better, worse, same or can't tell, one that must not get worse by the same rule, what could still hide, how sure it is, the cases to look at",
+			"gbench show   the experiment: where it stands, each version with a word a criterion",
+			"  <version>   its verdict: each criterion better, worse, same or can't tell, one that must not get worse by the same rule, what could still hide, how sure it is, the cases to look at",
 			"  <version>/<case>[/<replay>[/<call>]]   one case: both outputs, what the judges read and why they chose, each model call's raw answer; with no replay named, the one that lost on the most questions; with a call, that call alone, what it was sent too",
 			"  <version> --against <version>   the two, judged against each other where one was built on the other",
 			"  <version>/<case>[/<replay>] --against <version>   the case as it was judged against that version, whatever it is judged against now; --calls beside it too",

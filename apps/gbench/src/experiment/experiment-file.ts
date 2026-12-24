@@ -56,9 +56,9 @@ const SHARED: readonly Line[] = [
 	"must not worsen",
 ];
 const QUESTION_FORM =
-	"a question in plain words, { yes or no: … }, { grade: …, 1: …, … 5: … } or { check: … }";
+	"a criterion in plain words, { yes or no: … }, { grade: …, 1: …, … 5: … } or { check: … }";
 /** What a comma or a colon does to a question written bare. */
-const QUOTE_IT = "a question that holds a comma or a colon goes in quotes";
+const QUOTE_IT = "a criterion that holds a comma or a colon goes in quotes";
 /** The kinds of question written as a map, by their key. */
 const GRADERS_TYPED = ["yes or no", "grade", "check"] as const;
 const CASES_FORM =
@@ -322,7 +322,7 @@ class FileReader {
 				if (named.has(name))
 					this.fault(
 						[by[name] ?? "agent", ...path, name],
-						"another question has this name",
+						"another criterion has this name",
 					);
 				else named.add(name);
 	}
@@ -411,7 +411,7 @@ class FileReader {
 	): RubricCriterion[] {
 		if (map === null) return [];
 		if (!isMap(map)) {
-			this.fault(path, `questions, each a name and ${QUESTION_FORM}`);
+			this.fault(path, `criteria, each a name and ${QUESTION_FORM}`);
 			return [];
 		}
 		return Object.entries(map).flatMap(([name, value]) => {
@@ -429,7 +429,7 @@ class FileReader {
 						.filter((line, at, all) => all.indexOf(line) === at)
 						.map((line) => ({
 							line,
-							why: `${isUnfilled(name) ? "a question" : name}: not written yet`,
+							why: `${isUnfilled(name) ? "a criterion" : name}: not written yet`,
 						})),
 				);
 				return [];
@@ -458,7 +458,7 @@ class FileReader {
 		if (kinds.length === 1 && grades.some((key) => value[key] === null))
 			return this.fault(
 				keys,
-				"put the question in quotes: a comma ends it otherwise",
+				"put the criterion in quotes: a comma ends it otherwise",
 			);
 		if (kinds.length !== 1 || !isText(asks))
 			return this.fault(keys, QUESTION_FORM);

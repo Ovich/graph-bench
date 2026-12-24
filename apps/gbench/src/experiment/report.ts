@@ -267,7 +267,7 @@ function reportText(
 		`Worked on ${stepText(read.workOn)}, measured from \`${from}\`; the version is \`${records.versions.get(version)?.commit.slice(0, 7) ?? ""}\` on ${records.versions.get(version)?.ref ?? ""}.`,
 		"",
 		row(
-			"question",
+			"criterion",
 			"asked",
 			`on the cases worked on${references ? `, against ${references.workedOn}` : ""}`,
 			`on ${finished.on}${references ? `, against ${references.held}` : ""}`,

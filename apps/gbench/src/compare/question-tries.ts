@@ -64,6 +64,6 @@ export function readSizeText(
 	const size = `each output is ~${Math.max(1, Math.round(mean / 1000))} kB as recorded`;
 	// C3-2-9: the size says what it means for the judges, who read a pair of outputs in one file
 	return 2 * mean > JUDGE_FILE_MOST_BYTES
-		? `"${name}": ${size}, too large for a judge to read a pair whole: name a read: for this question`
+		? `"${name}": ${size}, too large for a judge to read a pair whole: name a read: for this criterion`
 		: `"${name}": ${size}, small enough for a judge to read a pair whole`;
 }

@@ -253,7 +253,7 @@ export function judgingSumOf(
 	return [
 		{ says: "replays judged", count: judged.length },
 		{
-			says: "questions a judge answers",
+			says: "criteria a judge answers",
 			count: questions.length,
 			by: "times",
 		},

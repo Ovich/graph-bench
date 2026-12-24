@@ -120,7 +120,7 @@ agent:
 		"9: better › says when: grade says what each of 1 to 5 means",
 		"10: better › bad/name: a name of words, digits or -",
 		"12: must not worsen › kind: yes or no takes nothing beside it",
-		expect.stringMatching(/^13: must not worsen › other: a question in plain/),
+		expect.stringMatching(/^13: must not worsen › other: a criterion in plain/),
 		"14: disputed: [<case>, …]",
 	]);
 });
@@ -136,7 +136,7 @@ test("what is missing is said where it would stand; a name asked twice, a key gi
 	expect(file?.better).toEqual([]);
 	const twice = WHOLE.replace("    tone:\n", "    says when:\n");
 	expect(faultsIn(twice)).toEqual([
-		"16: must not worsen › says when: another question has this name",
+		"16: must not worsen › says when: another criterion has this name",
 	]);
 	expect(faultsIn(`${WHOLE}  read: another\n`)).toEqual([
 		"29: agent › read: given twice",
@@ -163,13 +163,13 @@ test("a comma or a colon in a question written bare: the fault says to quote it;
 	const asking = (question: string) =>
 		WHOLE.replace("Does it promise only what the shop can keep?", question);
 	expect(faultsIn(asking("answered, dont_know or left open?"))).toEqual([
-		"15: must not worsen › facts: put the question in quotes: a comma ends it otherwise",
+		"15: must not worsen › facts: put the criterion in quotes: a comma ends it otherwise",
 	]);
 	const [broken] = readExperimentFile(
 		WHOLE.replace("Which reply tells", "Which is better: the reply that tells"),
 	).faults;
 	expect(broken?.why).toContain(
-		"a question that holds a comma or a colon goes in quotes",
+		"a criterion that holds a comma or a colon goes in quotes",
 	);
 	const { file, faults } = readExperimentFile(
 		asking('"answered, dont_know: or left open?"'),

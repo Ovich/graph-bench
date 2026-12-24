@@ -766,7 +766,7 @@ const judgingSum = (
 
 const SIGN = { times: "×", less: "−", more: "+", is: "=", part: " " } as const;
 
-/** How the replays judged lead to the judgments (runs-cases-waves#D39): `24 replays judged`, `× 4 questions a judge answers`. */
+/** How the replays judged lead to the judgments (runs-cases-waves#D39): `24 replays judged`, `× 4 criteria a judge answers`. */
 const sumLines = (sum: readonly SumLine[]): string[] =>
 	labelled("judging", sum, ({ says, count, by }) =>
 		by ? `${SIGN[by]} ${count} ${says}` : `${count} ${says}`,

@@ -214,7 +214,7 @@ const sumOf = (replays: number): SumLine[] => {
 	const carried = replays > 6 ? 36 : 0;
 	return [
 		{ says: "replays judged", count: replays },
-		{ says: "questions a judge answers", count: 3, by: "times" },
+		{ says: "criteria a judge answers", count: 3, by: "times" },
 		{ says: "each better, worse or same takes 2", count: 2, by: "times" },
 		...(again
 			? [

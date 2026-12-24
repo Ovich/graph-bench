@@ -349,7 +349,7 @@ test("D39: show <version> --judging: from the replays judged to the judgments, a
 	expect(plain.text).not.toContain("  judging ");
 	const { text, data } = show(shop, "v2", { judging: true });
 	expect(text).toMatch(/\n {2}judging {7}18 replays judged\n/);
-	expect(text).toContain("× 2 questions a judge answers");
+	expect(text).toContain("× 2 criteria a judge answers");
 	expect(text).toContain(`= ${given} judgments`);
 	const { judging } = data as { judging: { says: string; count: number }[] };
 	expect(judging).toEqual((plain.data as { judging: [] }).judging);
