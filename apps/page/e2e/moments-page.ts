@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { Page } from "@playwright/test";
+import { type Page, test } from "@playwright/test";
 import { momentAnswerOf } from "./experiment-moments";
 
 const entry = resolve(import.meta.dirname, "../../gbench/src/main.ts");
@@ -12,6 +12,10 @@ export const VIEWPORTS = [
 	{ width: 1920, height: 950 },
 	{ width: 1536, height: 730 },
 ];
+
+/** Where a picture goes: the folder asked for, else the test's own. */
+export const pictureOf = (name: string): string =>
+	join(process.env.GBENCH_PICTURES ?? test.info().outputPath(), `${name}.png`);
 
 export async function openedOn(
 	page: Page,
@@ -81,7 +85,7 @@ export const overOf = (page: Page) =>
 				.map(nameOf),
 			...[
 				...document.querySelectorAll(
-					'[data-component="VersionList"] .dg-row > *, [data-component="CriterionGrid"] .dg-row > *, [data-component="CasesIn"] .dg-row > *',
+					'[data-component="VersionList"] .dg-row > *, [data-component="CriterionGrid"] .dg-row > *',
 				),
 			]
 				.filter(over)

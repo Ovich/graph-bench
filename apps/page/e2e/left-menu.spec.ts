@@ -1,6 +1,6 @@
 import type { GraphState, InstanceState } from "@graph-bench/contracts";
 import { expect, type Page, test } from "@playwright/test";
-import { openedOn, VIEWPORTS } from "./moments-page";
+import { openedOn, pictureOf, VIEWPORTS } from "./moments-page";
 
 // The left menu as drawn (runs-cases-waves#D21), at its least and its most, light and dark: its edge drags, keeps where it
 // is let go, and pressed twice fits the longest name; no name, count or line is cut.
@@ -104,11 +104,9 @@ test("the menu's edge drags from 208 to 420 px and stays, pressed twice it fits 
 					expect(await cutIn(page)).toEqual([]);
 					await page.mouse.move(viewport.width / 2, 20);
 					await page.screenshot({
-						path: test
-							.info()
-							.outputPath(
-								`menu-${width}-${viewport.width}x${viewport.height}-${colorScheme}.png`,
-							),
+						path: pictureOf(
+							`menu-${width}-${viewport.width}x${viewport.height}-${colorScheme}`,
+						),
 					});
 				}
 			}

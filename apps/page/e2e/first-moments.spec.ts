@@ -5,7 +5,7 @@ import {
 	firstMoment,
 	MOMENTS,
 } from "../src/experiment/first-moments.fixture";
-import { openedOn, overOf, VIEWPORTS } from "./moments-page";
+import { openedOn, overOf, pictureOf, VIEWPORTS } from "./moments-page";
 
 // The eight moments of an experiment before its first version (runs-cases-waves#D36), at the two sizes that decide, light
 // and dark: one screen, the original open on it, nothing cut, nothing sideways; what each says its unit test holds.
@@ -74,11 +74,9 @@ test("each moment before a version, from the project with no experiment on: the 
 						await expect(page.getByTestId("now-line"), at).toBeVisible();
 						await expect.poll(() => overOf(page), { message: at }).toEqual([]);
 						await page.screenshot({
-							path: test
-								.info()
-								.outputPath(
-									`${name}-${viewport.width}x${viewport.height}-${colorScheme}.png`,
-								),
+							path: pictureOf(
+								`${name}-${viewport.width}x${viewport.height}-${colorScheme}`,
+							),
 						});
 					}
 				}
