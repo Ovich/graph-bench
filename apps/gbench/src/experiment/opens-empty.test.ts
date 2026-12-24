@@ -201,7 +201,7 @@ test("one count of the conversations, in start, try, show and on the page: a pic
 	shop.record(8);
 	const v1 = shop.worktree("a", SOONER);
 	const alone = await shop.judged(shop.tryIt(v1, { cases: "r4" }));
-	expect(alone.next.join("\n")).toContain("7 conversations there");
+	expect(alone.text).toContain("partial: 1 of 8 cases, picked. ");
 	const started = await shop.start();
 	expect(started.text.split("\n")[0]).toEndWith(
 		" · 8 conversations, 1 picked by name",

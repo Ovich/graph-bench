@@ -77,6 +77,8 @@ export interface CaseShown {
 	reference: string;
 	sample: SampleRecord;
 	against?: SampleRecord;
+	/** Which of the reference's replays that is, as `show` numbers them. */
+	againstReplay?: number;
 	answers: PairJudgement[];
 	comparison?: ComparisonRecord;
 	pair?: DrawnPair;
@@ -138,7 +140,13 @@ export function caseOf(
 		made: madeWhere(records, experiment, sample),
 		reference,
 		sample,
-		...(against ? { against } : {}),
+		...(against
+			? {
+					against,
+					againstReplay:
+						on(reference).findIndex(({ id }) => id === against.id) + 1,
+				}
+			: {}),
 		answers: found?.answers ?? [],
 		...(comparison ? { comparison } : {}),
 		...(found ? { pair: found.pair } : {}),
@@ -356,7 +364,8 @@ export function shownLines(
 	shown: CaseShown,
 	experiment: ExperimentRecord,
 ): string[] {
-	const { sample, against, reference, version, replay, of } = shown;
+	const { sample, against, againstReplay, reference, version, replay, of } =
+		shown;
 	const read = (of: SampleRecord) =>
 		block(readOf(records, shown, of, experiment));
 	return [
@@ -366,6 +375,13 @@ export function shownLines(
 		`  ${version}`,
 		...read(sample),
 		...finalLines(shown, experiment),
+		// whose they are, and where the other side's are: both outputs stand above, one side's calls below
+		...(sample.calls.length ? [`  calls of ${version}`] : []),
+		...(sample.calls.length && against?.calls.length
+			? [
+					`    those of ${reference}: ${gbenchLine("show", `${reference}/${shown.case}/${againstReplay}`)}`,
+				]
+			: []),
 		...sample.calls.flatMap((call, at) =>
 			callLines(
 				call,

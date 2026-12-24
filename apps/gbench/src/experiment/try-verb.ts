@@ -23,6 +23,7 @@ import {
 	casesThere,
 	casesTyped,
 } from "./cases-picked";
+import { nextOfPartial, partialText } from "./cases-tried";
 import { originalIn, referenceOf } from "./experiment-state";
 import {
 	firstReadLine,
@@ -51,7 +52,6 @@ import {
 	withBeside,
 } from "./trying";
 import {
-	nextOfVerdict,
 	pageOf,
 	sharedLineOf,
 	type VersionVerdict,
@@ -330,7 +330,8 @@ async function measured(
 			{ version: name },
 		);
 	const verdict = verdictOf(records, experiment, name) as VersionVerdict;
-	const next = nextOfVerdict(context, verdict);
+	const next = nextOfPartial(context, experiment, verdict);
+	const partial = partialText(records, experiment, name);
 	const judgedOn = records.comparisons.get(
 		verdict.comparison,
 	) as ComparisonRecord;
@@ -342,8 +343,10 @@ async function measured(
 				...verdictLines(records, verdict),
 				...selfCheckLines,
 				...(next.how ? [`  ${next.how}`] : []),
+				// last, where an agent decides what to do
+				...(partial ? [`  ${partial}`] : []),
 			].join("\n"),
-			[...moreOnPicked(context, experiment, name), next.line],
+			[...next.lines, ...moreOnPicked(experiment, name)],
 			EXIT.done,
 			{ verdict },
 		),
@@ -351,17 +354,12 @@ async function measured(
 	};
 }
 
-/** On picked cases alone, how to do more: more replays of them, or others, which are counted. */
-function moreOnPicked(
-	context: VerbContext<Records>,
-	experiment: ExperimentRecord,
-	name: string,
-): string[] {
+/** On picked cases alone, how to run them more often. */
+function moreOnPicked(experiment: ExperimentRecord, name: string): string[] {
 	const picked = pickedOf(experiment.setup, name);
 	if (casesAskedOf(experiment.setup, name).length > picked.length) return [];
-	const others = casesThere(context, experiment, name).order;
 	return [
-		`more on ${picked.length > 1 ? "them" : "it"}: ${gbenchLine("try", name, "--cases", picked.join(","), "--replays", "<n>")}${others.length ? ` · others: ${gbenchLine("try", name, "--cases", "<n>")}, ${plural(others.length, "conversation")} there` : ""}`,
+		`more on ${picked.length > 1 ? "them" : "it"}: ${gbenchLine("try", name, "--cases", picked.join(","), "--replays", "<n>")}`,
 	];
 }
 

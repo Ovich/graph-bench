@@ -52,8 +52,8 @@ test("the goal, each version with one word a question, what was sent and what is
 		"exp:1 idle: Customers learn when their order arrives",
 		"  works on shop/write, 6 of 12 cases",
 		"  asks says when, kind, length",
-		"  v1 · it says: Monday it comes, thank you · better says when · no loss seen kind, length",
-		"  v2 · it says: it comes · worse says when, kind · no loss seen length",
+		"  v1 · it says: Monday it comes, thank you · better says when · no loss seen kind, length · partial · 6 of 12 cases",
+		"  v2 · it says: it comes · worse says when, kind · no loss seen length · partial · 6 of 12 cases",
 		"  54 replays · $0.54 · left $49.46",
 		"  original replays · done · <took> · from <hh:mm>",
 		"  v2 replays · done · <took> · from <hh:mm>",
@@ -136,7 +136,7 @@ test("a version's verdict again, and one case: both outputs, what each judge cho
 		/^http:\/\/localhost:47100\/#exp:1\/compare:\d+\/p\d+$/,
 	);
 	shop.context.pageUrl = undefined;
-	expect(verdict.next[0]).toBe("gbench show v2 --diff");
+	expect(verdict.next.at(-1)).toBe("gbench show v2 --diff");
 	const [name = ""] = shop.cases();
 	const one = show(shop, `v2/${name}`);
 	// T54: where each sample was made
@@ -153,7 +153,7 @@ test("a version's verdict again, and one case: both outputs, what each judge cho
 		"length: original passes (6 words, 2-12 asked) · v2 passes (3 words, 2-12 asked)",
 	);
 	expect(one.text).toContain(
-		"\n  original\n    thank you, it comes Monday (1)\n  v2\n    it comes (1)\n  original at send\n    thank you, it comes Monday (1), the shop\n  v2 at send\n    it comes (1), the shop\n  call 1 write · claude-haiku-5-5 ",
+		"\n  original\n    thank you, it comes Monday (1)\n  v2\n    it comes (1)\n  original at send\n    thank you, it comes Monday (1), the shop\n  v2 at send\n    it comes (1), the shop\n  calls of v2\n    those of original: gbench show original/r1/1\n  call 1 write · claude-haiku-5-5 ",
 	);
 	expect(one.next).toEqual(["gbench try ../b", "gbench show v2"]);
 	expect(one.data).toHaveProperty("sample.calls");
@@ -280,7 +280,8 @@ test("V6-1: a version not judged yet reads not judged, never a verdict word; whi
 	const stands = show(shop, "exp:1").text.split("\n");
 	const notJudged = stands
 		.find((each) => each.startsWith("  v1 · "))
-		?.split(" · not judged ")[1];
+		?.split(" · not judged ")[1]
+		?.split(" · partial")[0];
 	expect(notJudged).toBeTruthy();
 	const cause = stands.find((each) => each.startsWith("  stopped: "));
 	expect(cause).toContain("no judging agent asked");
