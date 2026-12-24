@@ -236,6 +236,14 @@ async function shopServed(
 	};
 }
 
+/** On a version once it has started, whether the page went to it by itself (runs-cases-waves#D40) or came after it. */
+const versionOpened = async (page: Page, address: string, name: string) => {
+	await expect(page.getByTestId(`version-${name}`)).toBeAttached({
+		timeout: 30_000,
+	});
+	await page.goto(`${address}#exp:1/${name}`);
+};
+
 const SIZES = [
 	{ width: 1920, height: 950 },
 	{ width: 1536, height: 730 },
@@ -255,7 +263,7 @@ for (const viewport of SIZES) {
 			await page.goto(`${shop.address}#exp:1`);
 			await expect(page.getByTestId("experiment-page")).toBeVisible();
 			shop.go();
-			await page.getByTestId("version-v1").click({ timeout: 20_000 });
+			await versionOpened(page, shop.address, "v1");
 			const panel = page.getByTestId("panel-version");
 			// before any replay is in, every case and every pair is there
 			await expect(panel.locator("[data-pair]")).toHaveCount(18);
@@ -424,7 +432,7 @@ test("a version's panel at its narrowest: its cases and its results go sideways 
 		shop.go();
 		shop.go();
 		await shop.isDone();
-		await page.getByTestId("version-v1").click();
+		await versionOpened(page, shop.address, "v1");
 		const panel = page.getByTestId("panel-version");
 		await expect(panel.locator("[data-pair]")).toHaveCount(18);
 		// dragged to its narrowest, then by the keyboard as far as it goes
@@ -568,7 +576,7 @@ for (const [width, height] of [
 			shop.go();
 			shop.go();
 			await shop.isDone();
-			await page.getByTestId("version-v1").click();
+			await versionOpened(page, shop.address, "v1");
 			const panel = page.getByTestId("panel-version");
 			await expect(panel.locator("[data-pair]")).toHaveCount(18);
 			/** Scrolled down into the cases: the band at the panel's top once scrolled past its place, each column over its cells. */
@@ -670,7 +678,7 @@ test("a narrow list of versions names its criteria by their numbers, the same th
 		shop.go();
 		shop.go();
 		await shop.isDone();
-		await page.getByTestId("version-v1").click();
+		await versionOpened(page, shop.address, "v1");
 		const heads = page.locator(
 			'[data-pane="versions"] .dg-head [data-criterion]',
 		);
@@ -745,7 +753,7 @@ for (const [width, height] of [
 			await shop.isDone();
 			shop.go();
 			await shop.until("second");
-			await page.getByTestId("version-v2").click({ timeout: 30_000 });
+			await versionOpened(page, shop.address, "v2");
 			const panel = page.getByTestId("panel-version");
 			const standing = panel.locator(".xp-standing");
 			// W-15: judges asked, none answered yet: started, never judged
@@ -838,7 +846,7 @@ for (const [width, height] of [
 			shop.go();
 			shop.go();
 			await shop.isDone();
-			await page.getByTestId("version-v1").click();
+			await versionOpened(page, shop.address, "v1");
 			const panel = page.getByTestId("panel-version");
 			await expect(panel.locator("[data-pair]")).toHaveCount(18);
 			const read = () =>
@@ -966,7 +974,7 @@ test("a second line on a version: its cases go on top once, marked, over those d
 		shop.go();
 		shop.go();
 		await shop.isDone();
-		await page.getByTestId("version-v1").click();
+		await versionOpened(page, shop.address, "v1");
 		const panel = page.getByTestId("panel-version");
 		await expect(panel.locator("[data-pair]")).toHaveCount(18);
 		const rest = panel.locator(".untried");
@@ -1046,7 +1054,7 @@ test("twelve criteria, a pair open at 1536: every case's cell in sight, its answ
 		shop.go();
 		shop.go();
 		await shop.isDone();
-		await page.getByTestId("version-v1").click();
+		await versionOpened(page, shop.address, "v1");
 		const panel = page.getByTestId("panel-version");
 		await expect(panel.locator("[data-pair]")).toHaveCount(18);
 		await panel.locator("[data-pair]").nth(1).click();

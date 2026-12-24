@@ -194,14 +194,14 @@ test("runs-cases-waves#D43: the graph is there at 0, 1, 2 and 6 picked cases, wh
 		[at(1, { winRate: { value: 0.8, low: 0, high: 1 } })],
 		partly(1),
 	);
-	expect(textOf(one)).toBe("v2 warmer words ~ can&#x27;t tell on 1 of 16");
+	expect(textOf(one)).toBe("v2 warmer words ~ can&#x27;t tell 1 of 16");
 	expect(one).toContain('title="on 1 of 16 cases"');
 	expect(one).toContain('class="cut-low cut-high" style="left:0%;width:100%"');
 	const two = rowWith([at(2)], partly(2));
-	expect(textOf(two)).toBe("v2 warmer words ~ can&#x27;t tell on 2 of 16");
+	expect(textOf(two)).toBe("v2 warmer words ~ can&#x27;t tell 2 of 16");
 	expect(two).toMatch(/<i class="[^"]*" style="left:30%;width:70%"/);
 	const six = rowWith([{ ...tone, n: 6, cases: 6 }], partly(6));
-	expect(textOf(six)).toBe("v2 warmer words ▲ better on 6 of 16");
+	expect(textOf(six)).toBe("v2 warmer words ▲ better 6 of 16");
 	expect(six).toMatch(/<b style/);
 	for (const row of [none, one, two, six])
 		expect(row).not.toMatch(/too few|needs|first look/);

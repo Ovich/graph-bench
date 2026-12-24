@@ -577,13 +577,39 @@ export function pickedMomentOf(count: number): (path: string) => unknown {
 	};
 	const picked = (its: ComparisonDetail): ComparisonDetail => ({
 		...its,
+		untried: judged(PICKED_OF, false)
+			.cases.slice(tried.cases.length)
+			.map(({ case: name, recorded }) => ({
+				case: name,
+				original: "replayed" as const,
+				...(recorded ? { recorded } : {}),
+			})),
 		cases: its.cases.map((each) => ({ ...each, picked: true as const })),
 	});
+	const stage: Stage = {
+		...judgedStage("v1", of, of),
+		...(isAtWork
+			? {
+					words: "judging v1",
+					done: doing.done,
+					times: [
+						timed(2, "v1 replays", of, 6),
+						{
+							at: 3,
+							name: "judging",
+							done: doing.done,
+							of,
+							startedAt: minute(12),
+						},
+					],
+				}
+			: {}),
+	};
 	const its: OverviewExperiment = {
 		...underSix,
 		cases: PICKED_OF,
 		recorded: PICKED_OF,
-		...(isAtWork ? { doing: { ...doing, on: "v1" } } : {}),
+		...(isAtWork ? { doing: { ...doing, on: "v1" }, stage } : {}),
 		versions: [
 			versionNamed("original", { stage: originalStage }),
 			versionNamed("v1", {
@@ -596,23 +622,7 @@ export function pickedMomentOf(count: number): (path: string) => unknown {
 					unjudged: tried.cases.length - count,
 				},
 				...(isAtWork ? { progress: doing } : {}),
-				stage: isAtWork
-					? {
-							...judgedStage("v1", of, of),
-							words: "judging v1",
-							done: doing.done,
-							times: [
-								timed(2, "v1 replays", of, 6),
-								{
-									at: 3,
-									name: "judging",
-									done: doing.done,
-									of,
-									startedAt: minute(12),
-								},
-							],
-						}
-					: judgedStage("v1", of, of),
+				stage,
 			}),
 		],
 		comparisons: count

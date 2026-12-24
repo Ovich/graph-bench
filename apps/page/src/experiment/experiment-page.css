@@ -954,7 +954,7 @@
 .xp-top > .xp-in-round {
 	flex-shrink: 1000;
 }
-/* on how many cases a first look rests, and beside the interval's name in the results */
+/* on how many of the cases a result rests, and beside the interval's name in the results */
 :is(.xp-looked-on, .on-part) {
 	color: var(--mute);
 	font: 400 var(--t2) var(--sans);
@@ -965,14 +965,22 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
+/* the space before it is its own, so that with no room it takes none */
 .xp-top > .xp-looked-on {
 	flex-shrink: 1000;
+	margin-left: -12px;
+	text-indent: 12px;
 }
 /* the two on one line: the row is as high before as after */
 .xp-result-line {
 	display: flex;
 	gap: 6px;
 	align-items: center;
+	white-space: nowrap;
+}
+/* its word stays on one line beside the count, which gives way */
+.xp-result-line > .xp-tag:has(+ .xp-looked-on) {
+	flex: none;
 	white-space: nowrap;
 }
 /* a case not tried: one line, dashed as what is to come is; nothing of it to press */
