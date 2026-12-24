@@ -17,6 +17,7 @@ import { OriginalGrid } from "./original-grid";
 import { OriginalSteps } from "./original-steps";
 import { mainQuestionOf, questionsOf } from "./questions";
 import { Shadow } from "./shadow";
+import { isOnEarlierRubric } from "./verdict-figures";
 import { CloseButton, Standing } from "./version-panel";
 
 const OriginalHead = (props: {
@@ -130,6 +131,7 @@ export function OriginalPanel(props: {
 						a="original"
 						b="original"
 						disputed={detail.experiment.disputed}
+						isOnEarlierRubric={isOnEarlierRubric(detail.comparison)}
 						now={experiment.now}
 						questions={questions}
 						mainQuestion={mainQuestionOf(detail)}

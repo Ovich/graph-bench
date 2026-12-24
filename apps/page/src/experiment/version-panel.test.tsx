@@ -223,6 +223,59 @@ test("a version judged before the questions changed is tagged, one read against 
 	);
 });
 
+test("judged again on a changed rubric: its row says how many are being judged, its result kept and said to be of the earlier one", () => {
+	const row = rowWith([tone], {
+		earlierQuestions: true,
+		progress: { doing: "judging", done: 3, of: 9 },
+		inRound: ["r1", "r2", "r3"],
+		stands: ["judged", "replayed", "replayed", "not tried"],
+	});
+	expect(textOf(row)).toBe("v2 warmer words earlier rubric 2 judging ▲ better");
+});
+
+test("figures of an earlier rubric are said to be that at the head of the table and of the cases, the original's too; of the one in force nothing is said", () => {
+	const saidOn = (rubricNow: number) => {
+		const its = {
+			...detail,
+			comparison: { ...detail.comparison, rubric: 1, rubricNow },
+		} as ComparisonDetail;
+		const [original = versionNamed("original")] = experiment.versions;
+		return [
+			<VersionPanel
+				key="v"
+				onAddress={() => {}}
+				{...turns}
+				experiment={experiment}
+				detail={its}
+				choice={choiceOf()}
+			/>,
+			<OriginalPanel
+				key="o"
+				{...turns}
+				experiment={experiment}
+				original={original}
+				detail={{ ...its, a: "original", b: "original" }}
+				choice={choiceOf()}
+			/>,
+		].map((panel) => {
+			const html = renderToStaticMarkup(panel);
+			const [, table = "", list = ""] =
+				/data-component="CriterionGrid"(.*?)data-line.*class="cases-h"(.*?)data-component="CasePick"/s.exec(
+					html,
+				) ?? [];
+			return [table, list].map((head) => head.includes("earlier rubric"));
+		});
+	};
+	expect(saidOn(2)).toEqual([
+		[true, true],
+		[true, true],
+	]);
+	expect(saidOn(1)).toEqual([
+		[false, false],
+		[false, false],
+	]);
+});
+
 test("a version with the judges keeps its row and its result; judged for the first time, that it is judging", () => {
 	const row = rowWith([tone], {
 		progress: { doing: "judging", done: 3, of: 8 },

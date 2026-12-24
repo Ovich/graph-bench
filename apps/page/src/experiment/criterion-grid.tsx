@@ -37,9 +37,11 @@ import { resultDetailsOf } from "./result-details";
 import {
 	besideWordsOf,
 	figureOf,
+	isOnEarlierRubric,
 	resultOf,
 	scoreToldOf,
 } from "./verdict-figures";
+import { EarlierRubricPart } from "./verdict-parts";
 
 /** `3/3` as people read it: `3 of 3 replays`. */
 const ofWords = (told: string) =>
@@ -280,7 +282,14 @@ export function criterionColumnsOf(
 			: []),
 		{
 			key: "result",
-			head: "Result",
+			head: isOnEarlierRubric(comparison) ? (
+				<>
+					Result
+					<EarlierRubricPart />
+				</>
+			) : (
+				"Result"
+			),
 			room: 116,
 			...(form === "uncounted"
 				? { least: RESULT_LEAST, givesWay: 1, isTwoLines: true }
