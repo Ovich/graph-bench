@@ -7,6 +7,7 @@ import { invokedCommand } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ComparisonRecord, Records } from "../records";
+import { ASKED_LATELY_MS, noteStep } from "./now-doing";
 import { whatChanged } from "./rubric-history";
 import { Stopped } from "./stopped";
 import { Work } from "./work";
@@ -124,6 +125,10 @@ export async function judged(
 		drawn.map(({ n }) => n),
 	);
 	const name = drawn.at(-1)?.setup.b;
+	const its = drawn[0] && {
+		n: drawn[0].setup.experiment,
+		versions: drawn.map(({ setup }) => setup.b),
+	};
 	const handed = Work.handed(records);
 	// given up in an earlier line that said so: this one asks anew
 	const saidBefore = [...handed].filter(([, { isSaid }]) => isSaid);
@@ -137,7 +142,11 @@ export async function judged(
 		const files = drawn.flatMap((record) =>
 			Compare.waitingFiles(records, record),
 		);
-		if (!files.length) return drawn;
+		if (!files.length) {
+			// all answered between two looks: they were judged all the same
+			if (its && Number.isFinite(left)) noteStep(records, "judging", its);
+			return drawn;
+		}
 		const given = files.filter(({ path }) =>
 			Compare.isGivenUp(path, handed, Date.now()),
 		);
@@ -163,6 +172,14 @@ export async function judged(
 		const now = Date.now();
 		const isTaken = files.some(({ path }) => Compare.isOut(path, handed, now));
 		const askedAt = Work.judgeAskedAt(records);
+		if (its)
+			noteStep(
+				records,
+				isTaken || Work.isJudgeInLoop(records, ASKED_LATELY_MS)
+					? "judging"
+					: "waiting for a judge",
+				its,
+			);
 		// C3-4: one that asked during this line is there, only busy (its judges of an earlier set coming back): the answer wait;
 		// J-1: so is one still in its loop since an earlier line, never told nothing was left
 		const isHeardInLine =

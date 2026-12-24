@@ -6,6 +6,7 @@ import {
 	type ExperimentState,
 	type ExperimentsOverview,
 	hasResult,
+	type NowDoing,
 	type OverviewComparison,
 	type OverviewExperiment,
 	type OverviewVersion,
@@ -836,6 +837,12 @@ const withConversations = (
 	});
 
 export const Overview = {
+	/** What goes on on an experiment now, as the page is told it (S40.2). */
+	nowOf: (records: Records, record: ExperimentRecord): NowDoing | undefined =>
+		nowDoing(records, record, {
+			...experimentShown(records, record),
+			...conversationsOf(records, record),
+		}),
 	of: (records: Records): ExperimentsOverview => {
 		const setups = setupsOf(records);
 		return {

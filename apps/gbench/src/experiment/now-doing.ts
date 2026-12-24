@@ -3,8 +3,14 @@
 // in memory and its records, for the page alone: no command waits for it.
 import type { NowDoing, OverviewExperiment } from "@graph-bench/contracts";
 import { Compare } from "../compare";
-import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
+import {
+	type ComparisonRecord,
+	type ExperimentRecord,
+	type Records,
+	versionNumbersOf,
+} from "../records";
 import { originalIn } from "./experiment-state";
+import { durationWords } from "./stage-times";
 import { Work } from "./work";
 
 type Shown = Pick<OverviewExperiment, "versions" | "playing">;
@@ -80,18 +86,69 @@ export function nowDoing(
 		: undefined;
 }
 
-/** The versions its line names, the original beside another left out; none while it knows none. */
+/** What it does, on what: `replaying v1`, `waiting for a judge · v1`; the Activity's, and the head of what `show` says. */
+const stepWords = ({ what, on }: Pick<NowDoing, "what" | "on">): string => {
+	if (!on || what === "playing") return what;
+	if (what === "getting ready") return `getting ${on} ready`;
+	return what === "replaying" || what === "judging"
+		? `${what} ${on}`
+		: `${what} · ${on}`;
+};
+
+/** What goes on, since when and how far, in one line. */
+export function nowWords(now: NowDoing): string {
+	const { since, done, of, line, what } = now;
+	return [
+		stepWords(now),
+		...(of === undefined
+			? []
+			: [
+					`${done} of ${of} ${what.includes("judg") ? "replays judged" : "replays"}`,
+				]),
+		`for ${durationWords(Date.now() - Date.parse(since))}`,
+		...(what === "waiting for a judge" && !line
+			? ["its replays are kept"]
+			: []),
+	].join(" · ");
+}
+
+/** A step of the line at work, in the Activity as it begins, once a line, in the words the page and `show` say it by. */
+export function noteStep(
+	records: Records,
+	what: NowDoing["what"],
+	of?: { n: number; versions: readonly string[] },
+): void {
+	const experiment = of && records.experiments.get(of.n);
+	const { shown } = versionNumbersOf(records, experiment);
+	const on =
+		experiment && besideOriginal(records, experiment, of.versions, shown);
+	const text = stepWords({ what, ...(on ? { on } : {}) });
+	if (Work.isFirstNote(records, text))
+		records.activity.add({ kind: "event", act: false, text });
+}
+
+/** These versions by name, the original beside another left out. */
+function besideOriginal(
+	records: Records,
+	experiment: ExperimentRecord,
+	versions: readonly string[],
+	nameOf: (kept: string) => string,
+): string {
+	const original = originalIn(records, experiment);
+	const others = versions.filter((name) => name !== original);
+	return [...new Set(others.length ? others : versions)].map(nameOf).join(", ");
+}
+
+/** The versions its line names; none while it knows none. */
 function namedNow(
 	records: Records,
 	experiment: ExperimentRecord,
 	nameOf: (kept: string) => string,
 ): string {
-	const original = originalIn(records, experiment);
 	const named = Work.namedNow(records).filter((name) =>
 		experiment.setup.versions.includes(name),
 	);
-	const others = named.filter((name) => name !== original);
-	return (others.length ? others : named).map(nameOf).join(", ");
+	return besideOriginal(records, experiment, named, nameOf);
 }
 
 /** The replays judged of those these comparisons judge, and whether anybody asks for what is left. */
@@ -104,9 +161,6 @@ function judgingNow(
 	const versions = asked.filter(({ setup }) => !setup.selfCheck);
 	// beside one version the original's own judging is not counted; beside several it is, once, as their stage says
 	const counted = versions.length === 1 ? versions : asked;
-	const names = (versions.length ? versions : asked).map(({ setup }) =>
-		nameOf(setup.b),
-	);
 	const replays = counted.flatMap((each) =>
 		Compare.replaysJudged(records, each),
 	);
@@ -115,7 +169,12 @@ function judgingNow(
 	);
 	return {
 		...askedNow(records, asked),
-		on: [...new Set(names)].join(", "),
+		on: besideOriginal(
+			records,
+			experiment,
+			asked.map(({ setup }) => setup.b),
+			nameOf,
+		),
 		done: replays.filter(({ isJudged }) => isJudged).length,
 		of: replays.length,
 		replays: placesOf(records, experiment).flatMap(
@@ -134,19 +193,23 @@ function askedNow(
 ): Pick<NowDoing, "what" | "since"> {
 	const handed = Work.handed(records);
 	const now = Date.now();
-	const drawnAt = Math.max(...asked.map(({ at }) => Date.parse(at)));
+	const step = Work.step(records);
+	// when its files were there: this line's own moment, else, its line ended, as they were drawn
+	const filesAt =
+		step?.what === "judging"
+			? step.since
+			: Math.max(...asked.map(({ at }) => Date.parse(at)));
 	const waiting = asked.flatMap((each) => Compare.waitingFiles(records, each));
 	const isAsked =
 		!waiting.length ||
 		Work.isJudgeInLoop(records, ASKED_LATELY_MS) ||
 		waiting.some(({ path }) => Compare.isOut(path, handed, now));
-	const lineAt = Work.began(records)?.at ?? 0;
 	if (!isAsked)
 		return {
 			what: "waiting for a judge",
-			since: iso(Math.max(drawnAt, Work.judgeAskedAt(records))),
+			since: iso(Math.max(filesAt, Work.judgeAskedAt(records))),
 		};
-	// from the first file a judge was given, where that is later than the files were written, on this line
+	// from the first file a judge was given, where that is later
 	const firstHanded = Math.min(
 		...asked.flatMap((each) =>
 			Compare.judgeFilesOf(records, each).flatMap(
@@ -157,7 +220,7 @@ function askedNow(
 	return {
 		what: "judging",
 		since: iso(
-			Math.max(drawnAt, lineAt, Number.isFinite(firstHanded) ? firstHanded : 0),
+			Math.max(filesAt, Number.isFinite(firstHanded) ? firstHanded : 0),
 		),
 	};
 }

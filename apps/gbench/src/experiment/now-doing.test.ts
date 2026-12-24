@@ -1,10 +1,11 @@
 // S40.2: what goes on on an experiment, since when and how far, from the moment its line is typed: getting ready, each
 // replay out and the next one, its judges, those nobody asks for, its app being played; nothing at rest.
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
-import type { NowDoing } from "@graph-bench/contracts";
+import type { NowDoing, VerbRequest } from "@graph-bench/contracts";
 import { judgeVerbOf } from "./judge-verb";
 import { Overview } from "./overview";
 import { answerJudgeFile, type Shop, shopWith } from "./shop.fixture";
+import { showExperiment } from "./show-verb";
 
 // git runs several times a version
 setDefaultTimeout(60_000);
@@ -147,4 +148,52 @@ test("the feed moves as a line begins, sends and ends, with nothing recorded mea
 	await shop.judged(line);
 	marks.add(Overview.markOf(shop.records));
 	expect(marks.size).toBe(3);
+});
+
+/** The Activity's rows of a line's steps, and `show`'s line of what goes on. */
+const rowsOf = ({ records }: Shop): string[] =>
+	records.activity.tail(100).map(({ text }) => text);
+const nowLineOf = ({ context, folder }: Shop): string | undefined =>
+	showExperiment(context, {
+		verb: "show",
+		args: ["exp:1"],
+		flags: {},
+		folder,
+	} as VerbRequest)
+		.text.split("\n")
+		.find((each) => each.startsWith("  now: "));
+
+test("the page, the Activity and show say one thing from the typed line on, each step once in the Activity", async () => {
+	const shop = await startedWith(2);
+	const before = rowsOf(shop).length;
+	const shown: (string | undefined)[] = [];
+	shop.ways.onReplay = () => {
+		shown.push(nowLineOf(shop));
+	};
+	const line = shop.tryIt(shop.worktree("a", SOONER), { cases: "2" });
+	expect(nowLineOf(shop)).toBe("  now: getting ready · for under a minute");
+	await until(shop, "waiting for a judge");
+	expect(nowLineOf(shop)).toBe(
+		"  now: waiting for a judge · v1 · 0 of 6 replays judged · for under a minute",
+	);
+	await shop.judged(line);
+	expect(shown[0]).toStartWith("  now: replaying ");
+	expect(nowLineOf(shop)).toBe("  now: nothing under way");
+	expect(rowsOf(shop).slice(before)).toEqual([
+		"getting ready",
+		"getting original ready",
+		"getting v1 ready",
+		"replaying v1",
+		"waiting for a judge · v1",
+		"judging v1",
+	]);
+});
+
+test("a line that ended with nobody to judge: show says what waits, and that its replays are kept", async () => {
+	const shop = await startedWith(1);
+	shop.ways.wait = { pollMs: 5, takenMs: 50, answerMs: 50 };
+	await shop.tryIt(shop.worktree("a", SOONER), { cases: "1" });
+	expect(nowLineOf(shop)).toMatch(
+		/^ {2}now: waiting for a judge · v1 · 0 of 3 replays judged · for .+ · its replays are kept$/,
+	);
 });
