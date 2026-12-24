@@ -51,7 +51,7 @@ export interface JudgedExperiment {
 	) => ReadonlyMap<string, number>;
 	/** What each wave of `b` added, on the cases a comparison of it reads: the order its pairs are named in. */
 	askedByWave?: (of: Pick<Sides, "b" | "isConfirming">) => AskedByWave;
-	/** The cases a version was given by name before it drew them: judged, never counted. */
+	/** The cases a version was given by name before it drew them. */
 	pickedBy?: (version: string) => readonly string[];
 	references?: Record<string, unknown>;
 	/** The samples it holds of a version. */

@@ -27,7 +27,7 @@ export function replaysOf(
 	| {
 			against: string;
 			pairs: ReplayPair[];
-			/** Those its verdict will count; the picked ones' when alone. */
+			/** Those its verdict will count. */
 			conversations: number;
 			picked: string[];
 	  }
@@ -84,11 +84,10 @@ export function replaysOf(
 			}),
 		);
 	const picked = pickedOf(setup, version);
-	const counted = cases.filter(({ name }) => !picked.includes(name));
 	return {
 		against,
 		pairs,
-		conversations: Cases.countedOf(counted.length ? counted : cases).threads,
+		conversations: Cases.countedOf(cases).threads,
 		picked,
 	};
 }

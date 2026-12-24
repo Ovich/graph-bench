@@ -9,7 +9,6 @@ import {
 	type OverviewComparison,
 	type OverviewExperiment,
 	type OverviewVersion,
-	type ReplaysWent,
 	standingWordOf,
 	type VersionStop,
 } from "@graph-bench/contracts";
@@ -83,8 +82,7 @@ function verdictsShown(
 					cases: each.cases,
 					moved: each.moved,
 					needed: each.needed,
-					...(each.replays ? { replays: each.replays } : {}),
-					...(each.picked ? { picked: wentOf(each.picked) } : {}),
+					...(each.went ? { went: each.went } : {}),
 					...(each.noVerdict ? { noVerdict: each.noVerdict } : {}),
 					...(each.winRate ? { winRate: each.winRate } : {}),
 					...(each.difference ? { difference: each.difference } : {}),
@@ -96,12 +94,6 @@ function verdictsShown(
 				},
 	);
 }
-
-const wentOf = ({ better, same, worse }: ReplaysWent): ReplaysWent => ({
-	better,
-	same,
-	worse,
-});
 
 function comparisonShown(
 	records: RecordsReader,

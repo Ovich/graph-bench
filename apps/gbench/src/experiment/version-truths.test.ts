@@ -154,7 +154,7 @@ test("V1-18, V1-22: while others are replayed after a picked case, the cases lis
 	};
 	await shop.tryIt("v1", { cases: "8" }).catch(() => {});
 	await reading;
-	expect([...said]).toEqual(["9 cases, 8, 1 picked"]);
+	expect([...said]).toEqual(["9 cases, 9, 1 picked"]);
 });
 
 test("V1-19, V1-23, V1-22: a confirmation is one box from its first replay to its last judgment, the boxes before it still; then its cases are counted and it has its band", async () => {

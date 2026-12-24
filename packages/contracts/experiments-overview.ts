@@ -32,7 +32,9 @@ export interface OverviewVerdict {
 	moved?: { up: number; down: number };
 	/** V5-4: how many of what it counts a result needs, for why too few can't tell (CriterionVerdict's). */
 	needed?: number;
-	/** Under six conversations, how its replays went; the picked cases' beside; why there is no verdict (CriterionVerdict's). */
+	/** How its replays went; why there is no verdict (CriterionVerdict's). */
+	went?: ReplaysWent;
+	/** Sent no more (CriterionVerdict's). */
 	replays?: ReplaysWent;
 	picked?: ReplaysWent;
 	noVerdict?: string;
@@ -162,7 +164,7 @@ export interface WaveCase {
 	case: string;
 	from: number;
 	to: number;
-	/** Picked by name before this version drew it: worked on, never counted. */
+	/** Picked by name before this version drew it. */
 	picked?: true;
 }
 

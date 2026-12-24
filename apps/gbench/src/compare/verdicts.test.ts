@@ -193,6 +193,9 @@ test("worse is read at 95 % whatever the bar, better at the bar: judging again w
 const pairwiseOf = (
 	cases: Record<string, { replays: number; lost: number }>,
 	picked: string[] = [],
+	threads: Record<string, string> = Object.fromEntries(
+		Object.keys(cases).map((of) => [of, of]),
+	),
 ) => {
 	const pairs = Object.entries(cases).flatMap(([of, { replays, lost }]) =>
 		Array.from({ length: replays }, (_, k) => ({
@@ -211,7 +214,7 @@ const pairwiseOf = (
 			selfCheck: false,
 			rubric: 1,
 			confidence: 0.95,
-			threads: Object.fromEntries(Object.keys(cases).map((of) => [of, of])),
+			threads,
 			...(picked.length ? { picked } : {}),
 			criteria: [
 				{ name: "tone", asks: "Warmer?", grader: "pairwise", nodes: ["r"] },
@@ -241,7 +244,7 @@ const pairwiseOf = (
 const won = { replays: 3, lost: 0 };
 const caseWon = (at: number) => [`c${at}`, won] as const;
 
-test("under six conversations a question says how many replays went better and worse; from the sixth, its interval's word", () => {
+test("under six conversations a question says how its replays went; from the sixth, its interval's word, the counts beside", () => {
 	const five = pairwiseOf({
 		...Object.fromEntries([0, 1, 2, 3].map(caseWon)),
 		c4: { replays: 3, lost: 1 },
@@ -249,35 +252,66 @@ test("under six conversations a question says how many replays went better and w
 	expect(five).toMatchObject({
 		n: 5,
 		standing: "too few cases",
-		replays: { better: 14, same: 0, worse: 1 },
+		went: { better: 14, same: 0, worse: 1 },
 	});
 	expect(fewWordsOf(five as NonNullable<typeof five>)).toBe(
-		"14 replays better, 1 worse",
+		"worse 1 · same 0 · better 14 · 15 replays",
 	);
 	const six = pairwiseOf(Object.fromEntries([0, 1, 2, 3, 4, 5].map(caseWon)));
-	expect(six).toMatchObject({ n: 6, standing: "better" });
-	expect(six?.replays).toBeUndefined();
+	expect(six).toMatchObject({
+		n: 6,
+		standing: "better",
+		went: { better: 18, same: 0, worse: 0 },
+	});
 });
 
-test("a case picked by name counts in no verdict, its replays told beside; alone, they are all there is", () => {
-	const others = Object.fromEntries([0, 1, 2, 3, 4, 5].map(caseWon));
-	const picked = { replays: 10, lost: 9 };
-	const beside = pairwiseOf({ ...others, r156: picked }, ["r156"]);
-	const without = pairwiseOf(others);
-	expect(beside).toMatchObject({
-		n: 6,
-		cases: 6,
-		moved: { up: 6, down: 0 },
-		standing: "better",
-		winRate: without?.winRate,
-		picked: { better: 1, same: 0, worse: 9 },
-	});
-	expect(beside?.deltas.map((each) => each.case)).not.toContain("r156");
-	expect(pairwiseOf({ r156: picked }, ["r156"])).toMatchObject({
-		n: 0,
-		standing: "too few cases",
-		replays: { better: 1, same: 0, worse: 9 },
-		picked: { better: 1, same: 0, worse: 9 },
+test("picked cases count as any other, each replay by its own way: no number falls as cases are added, every sum is the replays judged", () => {
+	// JOBAPP's v3: two picked ones first, then six more; no case goes one way with all its replays
+	const picked = { p1: { replays: 3, lost: 1 }, p2: { replays: 3, lost: 1 } };
+	const more = {
+		c1: { replays: 3, lost: 2 },
+		c2: { replays: 3, lost: 2 },
+		c3: { replays: 3, lost: 1 },
+		c4: won,
+		c5: won,
+		c6: { replays: 3, lost: 2 },
+	};
+	const names = Object.keys(picked);
+	const looks = [2, 3, 5, 8].map((count) =>
+		pairwiseOf(
+			Object.fromEntries(
+				Object.entries({ ...picked, ...more }).slice(0, count),
+			),
+			names,
+		),
+	);
+	expect(looks.map((each) => each?.went)).toEqual([
+		{ better: 4, same: 0, worse: 2 },
+		{ better: 5, same: 0, worse: 4 },
+		{ better: 8, same: 0, worse: 7 },
+		{ better: 15, same: 0, worse: 9 },
+	]);
+	expect(looks.map((each) => each?.n)).toEqual([2, 3, 5, 8]);
+	const last = looks.at(-1);
+	expect(last).toMatchObject({ cases: 8, moved: { up: 5, down: 3 } });
+	expect(last?.deltas.map((each) => each.case)).toContain("p1");
+	// a record from before says them picked, and reads as one that doesn't
+	expect(last).toEqual(pairwiseOf({ ...picked, ...more }));
+	expect(last).not.toContainAnyKeys(["picked", "replays"]);
+});
+
+test("two picked cases of one conversation count as one, their replays all in", () => {
+	const threads = { p1: "one", p2: "one", c1: "two" };
+	const cases = {
+		p1: won,
+		p2: { replays: 3, lost: 2 },
+		c1: { replays: 2, lost: 1 },
+	};
+	expect(pairwiseOf(cases, ["p1", "p2"], threads)).toMatchObject({
+		n: 2,
+		cases: 3,
+		moved: { up: 1, down: 0 },
+		went: { better: 5, same: 0, worse: 3 },
 	});
 });
 

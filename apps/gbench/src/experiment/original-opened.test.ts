@@ -102,13 +102,3 @@ test("while a later wave is judged, its cases of the original are with their jud
 			!judgedBefore.has(row.case),
 		);
 });
-
-test("under six conversations the original isn't judged: a row a replay", async () => {
-	const shop = await triedOn("3");
-	const { pairs, cases } = await opened(shop);
-	expect(pairs.map(({ replays }) => replays)).toEqual(
-		cases.flatMap(() => [[1], [2], [3]]),
-	);
-	expect(pairs.every(({ readings }) => readings.length === 0)).toBe(true);
-	expect(cases.every(({ deltas }) => deltas.length === 0)).toBe(true);
-});
