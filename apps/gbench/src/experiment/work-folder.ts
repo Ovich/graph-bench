@@ -30,17 +30,17 @@ export function keepProposedFolder(context: VerbContext<Records>): void {
 	);
 }
 
-/** The folder of a version this checkout's agent tried, its next ones written there too; never a checkout a person works in. */
+/**
+ * The folder of a version this checkout's agent tried, its next ones written there too, typed from inside it or not;
+ * never the repository's main checkout, which a person works in.
+ */
 export function keepWorkFolder(
 	{ records, folder: typedIn }: VerbContext<Records>,
 	tried: string,
 ): void {
 	const folder = Versions.workFolders.ownerOf(records, typedIn);
 	const checkout = checkoutOf(tried);
-	const isTheirs =
-		!checkout ||
-		checkout.root === checkout.main ||
-		checkout.root === checkoutOf(folder)?.root;
+	const isTheirs = !checkout || checkout.root === checkout.main;
 	if (!isTheirs) Versions.workFolders.keepTriedFrom(records, tried, folder);
 }
 
