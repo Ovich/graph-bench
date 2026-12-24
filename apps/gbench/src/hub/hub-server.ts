@@ -43,18 +43,23 @@ const text = (body: string, status: number) =>
 
 /** How long the opening page waits on a start: as long as a command takes to reach its instance, and a margin. */
 const OPENING_LIMIT_MS = INSTANCE_REACH_LIMIT_MS + 10_000;
-/** Where the opening page's bundle is served, read once to write a project into it. */
+/** Where the opening page's bundle is served, read once an address to write a project into it. */
 const OPENING_PAGE = "/_hub/opening";
 
 export function serveHubPage(options: HubServerOptions) {
 	const { benchHome, deps } = options;
-	let opening: string | undefined;
+	const openingBundles = new WeakMap<Bun.Server<undefined>, string>();
 	/** The opening page with the project written in, so that its first paint names it. */
-	// Read from the hub's own address, never the request's Host: a DNS-rebinding page would get its HTML cached (T96 #5).
-	const openingPage = async (project: Omit<OpeningProject, "limitMs">) => {
-		opening ??= await (
-			await fetch(`http://127.0.0.1:${server.port}${OPENING_PAGE}`)
-		).text();
+	// Read from the server asked, one for each loopback address: only the one that served a page serves its scripts (OP-1).
+	// By that server's own address, never the request's Host: a DNS-rebinding page would get its HTML cached (T96 #5).
+	const openingPage = async (
+		project: Omit<OpeningProject, "limitMs">,
+		asked: Bun.Server<undefined>,
+	) => {
+		const opening =
+			openingBundles.get(asked) ??
+			(await (await fetch(new URL(OPENING_PAGE, asked.url))).text());
+		openingBundles.set(asked, opening);
 		const data = JSON.stringify({ ...project, limitMs: OPENING_LIMIT_MS });
 		return new Response(
 			opening.replace(
@@ -64,7 +69,7 @@ export function serveHubPage(options: HubServerOptions) {
 			{ headers: { "content-type": "text/html; charset=utf-8" } },
 		);
 	};
-	const server: Bun.Server<undefined> = serveLoopback({
+	return serveLoopback({
 		port: options.port,
 		development: false,
 		routes: {
@@ -82,7 +87,10 @@ export function serveHubPage(options: HubServerOptions) {
 			"/api/projects": async () =>
 				Response.json(await listProjects(benchHome, deps)),
 			"/api/experiments": () => Response.json(projectsExperiments(benchHome)),
-			"/open/:key": async (request: Bun.BunRequest<string>) => {
+			"/open/:key": async (
+				request: Bun.BunRequest<string>,
+				asked: Bun.Server<undefined>,
+			) => {
 				const home = new URL(request.url).searchParams.get("home");
 				if (home && home !== homeMarkOf(benchHome))
 					return text(
@@ -97,7 +105,7 @@ export function serveHubPage(options: HubServerOptions) {
 				if ("redirect" in outcome)
 					return Response.redirect(outcome.redirect, 302);
 				if ("notFound" in outcome) return text(outcome.notFound, 404);
-				return openingPage(outcome.opening);
+				return openingPage(outcome.opening, asked);
 			},
 			"/api/purge": {
 				POST: jsonPostOnly(async (request: Request) => {
@@ -148,5 +156,4 @@ export function serveHubPage(options: HubServerOptions) {
 			return text("not found", 404);
 		},
 	});
-	return server;
 }
