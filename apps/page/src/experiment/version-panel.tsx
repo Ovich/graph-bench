@@ -435,6 +435,7 @@ export function VersionPanel(props: {
 						threads={detail.conversations}
 						a={a}
 						b={name}
+						disputed={detail.experiment.disputed}
 						unanswered={unansweredIn(experiment, detail)}
 						questions={questions}
 						mainQuestion={mainQuestionOf(detail)}

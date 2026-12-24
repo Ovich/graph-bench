@@ -1,5 +1,5 @@
-// What the instance answers of four experiments, each at another moment: nothing recorded; conversations coming in, the
-// original run on two; three conversations judged, one more picked; eight judged, one more picked, the original against
+// What the instance answers of its experiments, each at another moment: nothing recorded; cases played, the original run on
+// two; the original with its judges; judged, the first version to come; three conversations judged, one more picked; eight judged, one more picked, the original against
 // itself, a version still replayed. Every count comes from the same replays.
 import type {
 	ComparisonDetail,
@@ -363,7 +363,6 @@ const nothingRecorded: OverviewExperiment = {
 	n: 8,
 	question: "The follow-up names the job",
 	recorded: 0,
-	conversations: [],
 	spent: 0,
 };
 
@@ -377,8 +376,49 @@ const noneACase: OverviewExperiment = {
 	},
 };
 
+const originalJudging: OverviewExperiment = {
+	...beforeAnyVersion,
+	n: 10,
+	cases: 8,
+	recorded: 8,
+	questions: experiment.questions,
+	versions: [
+		versionNamed("original", {
+			progress: { doing: "judging", done: 9, of: 24, startedAt: minute(40) },
+			stage: {
+				at: 3,
+				words: "judging original · 9 of 24 judgments",
+				done: 9,
+				of: 24,
+				unit: "judgments",
+				start: { startedAt: minute(-2), endedAt: minute(0) },
+				times: [
+					timed(1, "original replays", 24, 0),
+					{
+						at: 3,
+						name: "judging",
+						done: 9,
+						of: 24,
+						startedAt: minute(40),
+						left: { words: "about 2 min left", how: "15 judgments to go" },
+					},
+				],
+			},
+		}),
+	],
+};
+
+const originalJudged: OverviewExperiment = {
+	...originalJudging,
+	n: 11,
+	versions: [versionNamed("original", { itself, stage: originalStage })],
+	nextToCome: "v1",
+};
+
 export const overview: ExperimentsOverview = {
 	experiments: [
+		originalJudged,
+		originalJudging,
 		noneACase,
 		nothingRecorded,
 		beforeAnyVersion,
@@ -452,45 +492,50 @@ const replaysOf = (
 	};
 };
 
-/** Its replays of a case: a row each, or, judged against each other, the first two in one. */
-const ownRows = (rows: readonly PairRow[], isJudged: boolean): PairRow[] =>
-	[...Map.groupBy(rows, (each) => each.case).values()].flatMap((its) =>
-		its.flatMap(({ id, case: name, readings }, at): PairRow[] => {
-			if (isJudged && at === 1) return [];
-			const isPair = isJudged && at === 0;
-			return [
-				{
-					id,
-					case: name,
-					replays: isPair ? [1, 2] : [at + 1],
-					readings: isPair ? readings : [],
-				},
-			];
-		}),
-	);
-
-/** The original by itself: a replay a row, two of a case judged against each other from the sixth conversation. */
+/** The original by itself, its replays of a case two and two as its judges have them, the one left over after them: its
+ * answers in, still to come, or none asked while it has no question. */
 const original = (
 	count: number,
-	verdicts?: CriterionVerdict[],
-	waiting: readonly string[] = [],
+	{ asked, verdicts, waiting = [], played = 0 }: OriginalAt = {},
 ): ComparisonDetail => {
-	const { pairs, cases, conversations } = judged(count, false);
+	const { pairs, cases, conversations } = judged(count + played, false);
 	const { comparison, ...rest } = detail;
+	const rubric = { ...rest.experiment.rubric, criteria: [] };
+	const readingsOf = ({ readings }: PairRow): PairRow["readings"] =>
+		asked === "judged"
+			? readings
+			: asked === "judging"
+				? readings.map(({ reading, grader }) => ({
+						reading,
+						grader,
+						pending: true as const,
+					}))
+				: [];
 	return {
 		...rest,
+		...(asked ? {} : { experiment: { ...rest.experiment, rubric } }),
 		a: "original",
 		b: "original",
 		versions: {},
 		conversations,
 		cases: cases.map((each) => ({
 			...each,
-			deltas: verdicts ? each.deltas : [],
+			deltas: asked === "judged" ? each.deltas : [],
 		})),
-		pairs: ownRows(pairs, verdicts !== undefined).map((row) => ({
-			...row,
-			...(waiting.includes(row.id) ? { toReplay: true as const } : {}),
-		})),
+		pairs: pairs.slice(0, count * REPLAYS).flatMap((row, at): PairRow[] => {
+			const nth = at % REPLAYS;
+			if (nth === 1) return [];
+			return [
+				{
+					id: row.id,
+					case: row.case,
+					replays: nth ? [3] : [1, 2],
+					readings: nth ? [] : readingsOf(row),
+					...(waiting.includes(row.id) ? { toReplay: true as const } : {}),
+				},
+			];
+		}),
+		...(asked === "judged" ? { answers: { length: { yes: 19, of: 24 } } } : {}),
 		...(verdicts
 			? {
 					comparison: {
@@ -504,6 +549,15 @@ const original = (
 			: {}),
 	};
 };
+interface OriginalAt {
+	/** Its judges are at it, or done; none where there is no question yet. */
+	asked?: "judging" | "judged";
+	verdicts?: CriterionVerdict[];
+	/** The rows with a replay still to come. */
+	waiting?: readonly string[];
+	/** Cases played since, no replay of them asked. */
+	played?: number;
+}
 
 const details: Record<string, ComparisonDetail> = {
 	"/api/comparisons/21": comparedAs(21, underSix, few, fewVerdicts),
@@ -515,9 +569,22 @@ const details: Record<string, ComparisonDetail> = {
 	),
 	"/api/experiments/1/versions/v4": replaysOf(fromSix, "v4", many, 12),
 	"/api/experiments/2/versions/v2": replaysOf(underSix, "v2", few, 4),
-	"/api/experiments/1/versions/original": original(8, itself),
-	"/api/experiments/2/versions/original": original(3),
-	"/api/experiments/7/versions/original": original(2, undefined, ["p6"]),
+	"/api/experiments/1/versions/original": original(8, {
+		asked: "judged",
+		verdicts: itself,
+	}),
+	"/api/experiments/2/versions/original": original(3, { asked: "judging" }),
+	"/api/experiments/7/versions/original": original(2, {
+		waiting: ["p6"],
+		played: 1,
+	}),
+	"/api/experiments/8/versions/original": original(0),
+	"/api/experiments/9/versions/original": original(0),
+	"/api/experiments/10/versions/original": original(8, { asked: "judging" }),
+	"/api/experiments/11/versions/original": original(8, {
+		asked: "judged",
+		verdicts: itself,
+	}),
 };
 
 const replayOf = (id: string, name: string, on: string): SampleView =>

@@ -430,7 +430,6 @@ test("V1-14, V2-6: refused, it keeps the draft as its file is now; right, it ope
 	const { folder, records, start } = projectWith([invoked("e1", "u1")]);
 	const path = join(folder, "experiments", "intake.yaml");
 	await start("intake");
-	const drafted = Overview.of(records).setups?.[0]?.drafted;
 	const text = readFileSync(path, "utf8").replace(
 		"work_on: intake",
 		"work_on: application",
@@ -440,7 +439,6 @@ test("V1-14, V2-6: refused, it keeps the draft as its file is now; right, it ope
 	expect(Overview.of(records).setups?.[0]).toMatchObject({
 		done: 1,
 		graph: "application",
-		drafted: drafted ?? {},
 	});
 	writeFileSync(path, filled(text).replace("application", "intake"));
 	const started = await start("experiments/intake.yaml");

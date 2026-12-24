@@ -6,6 +6,7 @@ import {
 	type ComparisonState,
 	type CriterionAsked,
 	type CriterionVerdict,
+	type HeldRubric,
 	type OverviewExperiment,
 	type OverviewVerdict,
 	type OverviewVersion,
@@ -32,6 +33,7 @@ import {
 } from "./experiment.fixture";
 import { placeRead } from "./experiment-page";
 import { IntervalTip, readsAs } from "./interval-tips";
+import { Rubric } from "./question-grid";
 import { groupsOf } from "./questions";
 import { figureOf, intervalWordsOf, resultOf, toldOf } from "./verdict-figures";
 import {
@@ -376,13 +378,33 @@ test("the panel over them: what it asks, its key figures, its cases and rubric a
 			experiment={{ ...experiment, final: "agent/send" }}
 			onPlace={() => {}}
 			onShown={() => {}}
-			onAddress={() => {}}
 		/>,
 	);
 	expect(textOf(html)).toContain(
 		"Is the reply warmer? write → send 2 versions 6 of 6 cases $0.42 Rubric",
 	);
 	expect(html).not.toContain("Which reads warmer?<");
+	// how many cases there are is read, not pressed: they stand on this screen (runs-cases-waves#D24)
+	expect(html).toContain("<span>6 of 6 cases</span>");
+});
+
+test("the rubric in force; the sets before it by number, when each began in its tip, and none alone", () => {
+	const rubricOf = (earlier?: HeldRubric[]) =>
+		renderToStaticMarkup(
+			<Rubric
+				questions={experiment.questions}
+				earlier={earlier}
+				steps={{ workOn: "agent/write" }}
+			/>,
+		);
+	const html = rubricOf([
+		{ n: 1, at: experiment.at, criteria: [], changes: [] },
+	]);
+	expect(textOf(html)).toStartWith("rubric 1 in force Question Asks");
+	expect(html).toMatch(/title="Used from [^"]+"[^>]*>rubric 1</);
+	expect(html).toMatch(/aria-pressed="true"[^>]*>in force</);
+	expect(html).toContain("Which reads warmer?");
+	expect(rubricOf()).not.toContain("in force");
 });
 
 test("the cases' count is of the conversations there are, and how it ended in a word once it has", () => {
@@ -393,7 +415,6 @@ test("the cases' count is of the conversations there are, and how it ended in a 
 					experiment={{ ...experiment, ...more }}
 					onPlace={() => {}}
 					onShown={() => {}}
-					onAddress={() => {}}
 				/>,
 			),
 		);
@@ -883,7 +904,13 @@ test("no verdict on a question: not judged, and why in its tooltip", () => {
 	expect(html).toContain("its reader found nothing in any output of v3");
 });
 
-function Cases({ picked }: { picked: readonly string[] }) {
+function Cases({
+	picked,
+	disputed,
+}: {
+	picked: readonly string[];
+	disputed: readonly string[];
+}) {
 	const held = cases.map((each) =>
 		picked.includes(each.case)
 			? { ...each, picked: true as const, unstable: true }
@@ -894,6 +921,7 @@ function Cases({ picked }: { picked: readonly string[] }) {
 			pairs={detail.pairs}
 			cases={held}
 			threads={picked.length ? 1 : 2}
+			disputed={disputed}
 			a="original"
 			b="v3"
 			unanswered="not judged yet"
@@ -903,8 +931,16 @@ function Cases({ picked }: { picked: readonly string[] }) {
 		/>
 	);
 }
-const casesOf = (picked: readonly string[]) =>
-	renderToStaticMarkup(<Cases picked={picked} />);
+const casesOf = (picked: readonly string[], disputed: readonly string[] = []) =>
+	renderToStaticMarkup(<Cases picked={picked} disputed={disputed} />);
+
+test("a case where what the right answer is is unclear is marked beside its name", () => {
+	expect(casesOf([], ["c2"])).toMatch(
+		/data-case="c2"(?:(?!data-case).)*>disputed</,
+	);
+	expect(casesOf([], ["c2"]).match(/>disputed</g)).toHaveLength(1);
+	expect(casesOf([])).not.toContain("disputed");
+});
 
 test("a picked case is marked, and out of the count once others are counted", () => {
 	const one = casesOf(["c3"]);

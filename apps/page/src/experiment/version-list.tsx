@@ -12,10 +12,10 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { countOf, dollarsOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn, type GridRow } from "../lib/data-grid";
 import { Live } from "../lib/pulse";
-import { type ExperimentPlace, setupAddressOf } from "./experiment-places";
+import type { ExperimentPlace } from "./experiment-places";
 import { ListedInterval } from "./interval-graph";
 import { IntervalHead } from "./interval-tips";
-import { QuestionGrid } from "./question-grid";
+import { Rubric } from "./question-grid";
 import { decidingOf } from "./questions";
 import { StageTrack } from "./stage";
 import { stepOf } from "./steps";
@@ -362,9 +362,8 @@ export function VersionsPanel(props: {
 	shown?: string;
 	onPlace: (place: ExperimentPlace) => void;
 	onShown: () => void;
-	onAddress: (address: string) => void;
 }) {
-	const { experiment, onAddress } = props;
+	const { experiment } = props;
 	const [isAsking, setAsking] = useState(false);
 	const { step, final } = experiment;
 	const tried = experiment.versions.filter((each) => !each.original).length;
@@ -392,18 +391,7 @@ export function VersionsPanel(props: {
 					</code>
 				)}
 				<span>{countOf(tried, "version")}</span>
-				{experiment.recorded > 0 ? (
-					<button
-						type="button"
-						className="xp-link"
-						title="The recorded cases its versions ran on"
-						onClick={() => onAddress(setupAddressOf(experiment.n))}
-					>
-						{casesWordsOf(experiment)}
-					</button>
-				) : (
-					<span>{casesWordsOf(experiment)}</span>
-				)}
+				<span>{casesWordsOf(experiment)}</span>
 				<span title="Cost of the replays">{dollarsOf(experiment.spent)}</span>
 				{experiment.questions.length > 0 ? (
 					<button
@@ -419,15 +407,14 @@ export function VersionsPanel(props: {
 				)}
 			</div>
 			{isAsking && (
-				<div className="xp-block">
-					<QuestionGrid
-						questions={experiment.questions}
-						steps={{
-							workOn: step,
-							...(final ? { final } : {}),
-						}}
-					/>
-				</div>
+				<Rubric
+					questions={experiment.questions}
+					earlier={experiment.earlierRubrics}
+					steps={{
+						workOn: step,
+						...(final ? { final } : {}),
+					}}
+				/>
 			)}
 			<VersionList
 				experiment={experiment}

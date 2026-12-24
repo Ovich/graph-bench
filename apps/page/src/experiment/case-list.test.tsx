@@ -187,6 +187,7 @@ function Listed({
 			pairs={of}
 			cases={cases}
 			threads={1}
+			disputed={[]}
 			a="original"
 			b={b}
 			unanswered={unanswered}

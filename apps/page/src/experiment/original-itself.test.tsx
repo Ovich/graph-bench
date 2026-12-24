@@ -229,7 +229,6 @@ test("what comes next stands over the original only once the bench says so, dash
 				experiment={{ ...beforeAnyVersion, ...more }}
 				onPlace={nothing}
 				onShown={nothing}
-				onAddress={nothing}
 			/>,
 		);
 	expect(listOf({})).not.toContain("comes next");

@@ -168,9 +168,7 @@ export function drafted(
 		...(goal ? { goal } : {}),
 		at,
 		done: 1,
-		drafted: { at },
-		questions: { written: 0, of: 1, better: 0, mustNotWorsen: 0 },
-		budget: {},
+		questions: { written: 0, of: 1 },
 	});
 	return answerOf(
 		context,

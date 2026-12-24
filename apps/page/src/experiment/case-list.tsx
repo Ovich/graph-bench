@@ -362,8 +362,9 @@ const countedWordsOf = (
 		? `${casesWordsOf(cases - picked, conversations)}, ${picked} picked`
 		: `${casesWordsOf(cases, conversations)}${picked ? ", picked" : ""}`;
 
-/** The room `picked` takes after a case's name. */
+/** The room `picked` takes after a case's name, and `disputed`. */
 const PICKED_WORD = 56;
+const DISPUTED_WORD = 66;
 /** A case's paired difference, and the room between two columns. */
 const DELTA = 58;
 const GAP = 6;
@@ -378,6 +379,8 @@ export function CaseList(props: {
 	threads: number;
 	a: string;
 	b: string;
+	/** Those where what the right answer is is unclear. */
+	disputed: readonly string[];
 	/** What its pairs with no answer yet say. */
 	unanswered: Unanswered;
 	questions: ReadonlyMap<string, RubricCriterion>;
@@ -421,7 +424,8 @@ export function CaseList(props: {
 	const picked = cases.filter((each) => each.picked);
 	const first = Math.max(
 		nameWidthOf(cases.map((each) => each.case)) +
-			(picked.length ? PICKED_WORD : 0),
+			(picked.length ? PICKED_WORD : 0) +
+			(props.disputed.length ? DISPUTED_WORD : 0),
 		leadWidthOf(a, b),
 	);
 	const answersLeast = isOriginal
@@ -538,6 +542,7 @@ export function CaseList(props: {
 								b={b}
 								unanswered={props.unanswered}
 								isCompact={isCompact}
+								isDisputed={props.disputed.includes(name)}
 								{...(rows.some(({ id }) => id === shown) ? { shown } : {})}
 								onPair={props.onPair}
 							/>
