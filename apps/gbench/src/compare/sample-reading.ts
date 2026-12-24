@@ -178,7 +178,7 @@ const readerTextsOf = (
 		]),
 	);
 
-/** How long a page waits for a reader: a server's answer is cut at ten. */
+/** How long a page waits for a reader on one replay. */
 const PAGE_READER_LIMIT_MS = 5_000;
 
 /** A sample through the project's reader `name`, for the page: nothing the bench does waits for it. */
