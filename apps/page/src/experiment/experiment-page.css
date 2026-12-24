@@ -948,8 +948,15 @@
 	font-size: var(--t2);
 	white-space: nowrap;
 }
-.dg .xp-partly {
-	display: block;
+/* the word and how many cases it rests on, one line: the row is as high before as after */
+.xp-result {
+	display: flex;
+	gap: 6px;
+	align-items: center;
+	white-space: nowrap;
+}
+.xp-result .xp-partly {
+	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
