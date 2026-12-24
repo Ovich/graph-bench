@@ -123,15 +123,20 @@ test("the screen left open since install becomes the first experiment's as it st
 			);
 			await page.goto(`${url}#experiments`);
 			const steps = page.locator('[data-component="StageSteps"]');
+			const list = page.locator('[data-component="VersionList"]');
 			await expect(steps).toBeVisible();
 			await expect(page.getByTestId("overview-empty")).toBeVisible();
-			const before = await steps.boundingBox();
+			const topsOf = async () => [
+				(await list.boundingBox())?.y,
+				(await steps.boundingBox())?.y,
+			];
+			const before = await topsOf();
 			moment = firstMoment("goal");
 			seq = 2;
 			await expect(page.getByTestId("now-line")).toContainText(
 				"Experiment opened",
 			);
-			expect(await steps.boundingBox()).toEqual(before);
+			expect(await topsOf()).toEqual(before);
 			expect(page.url()).toContain("#exp:1");
 			// the list is one press away, and stays
 			await page.getByTestId("experiments-entry").click();

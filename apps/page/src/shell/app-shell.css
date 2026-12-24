@@ -137,7 +137,7 @@ body:has(.app) {
 	display: contents;
 }
 .rail .rectog {
-	margin-left: auto;
+	margin-left: 4px;
 	height: 24px;
 	padding: 0 4px;
 	gap: 6px;
@@ -156,7 +156,6 @@ body:has(.app) {
 	border-color: transparent;
 }
 .rail .rechookerr {
-	flex-basis: 100%;
 	padding: 0 8px;
 	font: var(--t2) var(--sans);
 }
