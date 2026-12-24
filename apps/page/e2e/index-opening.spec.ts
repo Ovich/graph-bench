@@ -72,7 +72,8 @@ for (const [viewport, colorScheme, place] of [
 				windowsHide: true,
 				stdio: "ignore",
 			});
-			const hub = `http://127.0.0.1:${port}`;
+			// as a person opens it, a browser taking it to ::1 first (OP-1)
+			const hub = `http://localhost:${port}`;
 			await expect
 				.poll(
 					() =>
@@ -97,7 +98,7 @@ for (const [viewport, colorScheme, place] of [
 			await expect(state).toContainText(main);
 			// the head says where the index really is
 			await expect(page.locator('[data-component="hub-header"]')).toContainText(
-				`127.0.0.1:${port}`,
+				`localhost:${port}`,
 			);
 			await opened;
 			const sideways = await page.evaluate(

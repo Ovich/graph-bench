@@ -206,6 +206,51 @@ test("an open never sizes the home: a running bench's page at once, however larg
 	expect(sized).toEqual([]);
 });
 
+/** Whether this machine has an IPv6 loopback, where a browser takes `localhost` first. */
+const hasIpv6Loopback = (() => {
+	try {
+		void Bun.serve({
+			hostname: "::1",
+			port: 0,
+			fetch: () => new Response(),
+		}).stop(true);
+		return true;
+	} catch {
+		return false;
+	}
+})();
+
+for (const address of ["127.0.0.1", "[::1]"])
+	test.skipIf(address === "[::1]" && !hasIpv6Loopback)(
+		`OP-1: opened on ${address}, the opening page's every script and stylesheet is served there`,
+		async () => {
+			forgetSizes();
+			const home = testHome();
+			const project = home.project("iota", { pid: null });
+			const index = serveHubPage({
+				benchHome: home.benchHome,
+				port: 0,
+				deps: deps(),
+				onStopAsked: () => {},
+			});
+			const at = `http://${address}:${index.port}`;
+			try {
+				const page = await (await fetch(`${at}/open/${project.key}`)).text();
+				const assets = [
+					...page.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g),
+				].map(([, path = ""]) => new URL(path, `${at}/open/`).href);
+				expect(assets.some((each) => each.endsWith(".js"))).toBe(true);
+				expect(assets.some((each) => each.endsWith(".css"))).toBe(true);
+				const statuses = await Promise.all(
+					assets.map(async (each) => [each, (await fetch(each)).status]),
+				);
+				expect(statuses).toEqual(assets.map((each) => [each, 200]));
+			} finally {
+				await index.stop(true);
+			}
+		},
+	);
+
 test("the opening page is read from the hub's own address, never from the request's Host (a rebinding page's HTML never served)", async () => {
 	forgetSizes();
 	const home = testHome();
