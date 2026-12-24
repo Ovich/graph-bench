@@ -214,14 +214,14 @@ test("15: each criterion's standing and the cases counted equal the CLI's; at 19
 	await expect(grid).toBeVisible({ timeout: 30_000 });
 	// biome-ignore lint/performance/useDomNodeTextContent: the page's text as the person sees it: what is hidden is no part of it
 	const shownText = oneSpace(await page.locator("body").innerText());
-	// the CLI's line a criterion counts its replays, "<name> (<grader>, <node>): v1 worse 1 · same 0 · better 8 · 9 replays"
+	// the CLI's line a criterion counts its replays, "better <name>: worse 1 · same 0 · better 8 · 9 replays"
 	// (runs-cases-waves#D38); the page has the same counts in its row, none of them held back for how few they are
 	const criteria = gbench("show", "exp:1/compare:1")
 		.out.split("\n")
 		.map(oneSpace)
 		.flatMap((line) => {
 			const [, name, worse, same, better] =
-				/^(\S+) \((?:pairwise|programmatic|rule)[^)]*\): .*?worse (\d+) · same (\d+) · better (\d+) · \d+ replays?/.exec(
+				/(\S+): .*?worse (\d+) · same (\d+) · better (\d+) · \d+ replays?/.exec(
 					line,
 				) ?? [];
 			return name

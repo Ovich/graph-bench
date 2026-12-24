@@ -978,8 +978,8 @@
 	align-items: center;
 	white-space: nowrap;
 }
-/* its word stays on one line beside the count, which gives way */
-.xp-result-line > .xp-tag:has(+ .xp-looked-on) {
+/* its word stays on one line beside what follows, which gives way */
+.xp-result-line > .xp-tag:not(:last-child) {
 	flex: none;
 	white-space: nowrap;
 }

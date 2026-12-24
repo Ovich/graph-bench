@@ -71,6 +71,9 @@ import "./experiment-page.css";
 import { Loading } from "../lib/loading";
 
 /** The place to read: a version once its judges are asked is its comparison, the same pair of it open. */
+/** So long after the page went to a version by itself, a press on its row still means to open it (runs-cases-waves#D40). */
+const WENT_BY_ITSELF_MS = 1000;
+
 /** Over a pair: what stopped its version's line, with who acts. Its case's marks say what they mean in their own tips. */
 function PairHead(props: {
 	experiment: OverviewExperiment;
@@ -487,11 +490,13 @@ export function ExperimentPage(props: {
 	/** A version by its name alone: from its first replays, before there is anything to read of it. */
 	const openByName = (its: string) =>
 		openVersion({ experiment: experiment.n, version: its });
+	const wentAt = useRef(Number.NEGATIVE_INFINITY);
 	const offered = useVersionStarted(
 		experiment,
 		name,
 		() => caseOpen !== undefined || isTextField(document.activeElement),
 		(started) => {
+			wentAt.current = performance.now();
 			nextIsAnEntry();
 			openByName(started);
 		},
@@ -709,7 +714,11 @@ export function ExperimentPage(props: {
 					conversation={conversation}
 					onAnswers={openAnswers}
 					onPlace={openVersion}
-					onShown={closeDeepest}
+					// pressed as the page went to it by itself: the press meant to open it
+					onShown={() => {
+						if (performance.now() - wentAt.current > WENT_BY_ITSELF_MS)
+							closeDeepest();
+					}}
 					onAddress={onAddress}
 				/>
 			),
