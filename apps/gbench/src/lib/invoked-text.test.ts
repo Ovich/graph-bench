@@ -42,7 +42,10 @@ test("a line led by gbench as before; prose and the header's name stay", () => {
 	expect(invokedText("next: gbench show agent", NPX)).toBe(
 		`next: ${NPX} show agent`,
 	);
+	// `--version`'s answer names the bench, and `gbench 2024` types a server's port
+	expect(invokedText("gbench 2024", NPX)).toBe(`${NPX} 2024`);
 	for (const prose of [
+		"gbench 0.3.0",
 		"  capture on · hook of an older gbench",
 		"graph-bench 0.3.0 · store capture: on",
 		"records from a newer gbench (0.4.0)",

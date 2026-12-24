@@ -58,11 +58,11 @@ export function invokedCommand(env = process.env): string {
 
 /**
  * A printed line's `gbench` command as the agent invoked it, so it runs as printed: a `next:`, an `ask:` or a `fill:`,
- * one after its `cd '<folder>'; ` too.
+ * one after its `cd '<folder>'; ` too. `gbench 0.3.0` is no command: the bench's name and its version.
  */
 export const invokedLine = (line: string, command = invokedCommand()): string =>
 	line.replace(
-		/^((?:\s*(?:ask|fill|next|hint): )?(?:cd (?:'[^']*'|\S+); )?)gbench(?= |$)/,
+		/^((?:\s*(?:ask|fill|next|hint): )?(?:cd (?:'[^']*'|\S+); )?)gbench(?= (?!\d+\.\d)|$)/,
 		`$1${command}`,
 	);
 
