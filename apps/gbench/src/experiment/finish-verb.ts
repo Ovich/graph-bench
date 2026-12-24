@@ -28,6 +28,7 @@ import {
 	originalIn,
 	referenceOf,
 } from "./experiment-state";
+import { selfCheckIn } from "./file-taken";
 import { confirmingOf, type Finished, finishedOf } from "./finished";
 import { changedSince } from "./first-asked";
 import { REPLAYS } from "./replays";
@@ -298,8 +299,16 @@ async function confirmed(
 		drawn?.setup.pairs.some((pair) => pair.case === each),
 	);
 	if (drawn && isOnAll) {
-		// asked again, it is the same look
-		await judged(context, [drawn], line, ways.wait);
+		// asked again, it is the same look, beside the original against itself there
+		const itself = records.comparisons
+			.of(experiment.n)
+			.findLast(({ setup }) => setup.selfCheck && setup.isConfirming);
+		await judged(
+			context,
+			[...(itself ? [itself] : []), drawn],
+			line,
+			ways.wait,
+		);
 		return;
 	}
 	const wanted = confirmingOn(experiment.setup, name);
@@ -324,7 +333,7 @@ async function confirmed(
 			...asked,
 			criteria: [...asked.criteria, ...changedSince(experiment.setup)],
 		},
-		[of],
+		[...selfCheckIn(records, experiment, true), of],
 		line,
 		ways.wait,
 	);

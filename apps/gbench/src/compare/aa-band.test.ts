@@ -72,10 +72,18 @@ function selfCheckOf(bWins: number, { isSwapped = false, pairs = 1 } = {}) {
 	return { setup, verdicts: verdictsOf(setup, judgements) };
 }
 
+const casesOf = ({ setup }: ReturnType<typeof selfCheckOf>) =>
+	new Set(setup.pairs.map((pair) => pair.case));
+
 /** Its verdict with its band at the width of its own values. */
 const drawnOf = (...asked: Parameters<typeof selfCheckOf>) => {
 	const itself = selfCheckOf(...asked);
-	return besideSpread(itself.verdicts, itself, asked[1]?.pairs ?? 1);
+	return besideSpread(
+		itself.verdicts,
+		itself,
+		asked[1]?.pairs ?? 1,
+		casesOf(itself),
+	);
 };
 
 test("C3-5: an original against itself whose second draws won 9 of 10 by chance still has a band around no change", () => {
@@ -117,7 +125,7 @@ test("runs-cases-waves#D15: a version keeps its word inside that band, which is 
 		standing: "worse" as const,
 		winRate: { value: 0.3, low: 0.12, high: 0.48 },
 	}));
-	const [beside] = besideSpread(worse, itself, 1);
+	const [beside] = besideSpread(worse, itself, 1, casesOf(itself));
 	expect(beside).toMatchObject({ standing: "worse" });
 	expect(beside?.spread?.low).toBeLessThan(0.3);
 });
@@ -125,7 +133,12 @@ test("runs-cases-waves#D15: a version keeps its word inside that band, which is 
 test("the band is drawn at the width of a result's own replays: √3 narrower at 3 a case against 1 pair, √2 at 10 against 5", () => {
 	const halfAt = (replays: number, pairs: number) => {
 		const itself = selfCheckOf(5, { pairs });
-		const [drawn] = besideSpread(itself.verdicts, itself, replays);
+		const [drawn] = besideSpread(
+			itself.verdicts,
+			itself,
+			replays,
+			casesOf(itself),
+		);
 		const { low = 0, high = 0 } = drawn?.spread ?? {};
 		return (high - low) / 2;
 	};
@@ -145,6 +158,27 @@ test("no band under six conversations", () => {
 		itself.verdicts,
 		{ setup: five, verdicts: itself.verdicts },
 		3,
+		casesOf(itself),
 	);
 	expect(drawn?.spread).toBeUndefined();
+});
+
+test("V1-22: the band comes from the cases read alone, and stands beside a question not judged yet", () => {
+	const itself = selfCheckOf(5);
+	const unread = itself.verdicts.map(({ winRate: _, ...each }) => ({
+		...each,
+		standing: "not judged yet" as const,
+	}));
+	const drawnOn = (cases: number) =>
+		besideSpread(
+			unread,
+			itself,
+			1,
+			new Set([...casesOf(itself)].slice(0, cases)),
+		)[0]?.spread;
+	expect(drawnOn(5)).toBeUndefined();
+	const [six, all] = [drawnOn(6), drawnOn(10)];
+	expect((six?.high ?? 0) - (six?.low ?? 0)).toBeGreaterThan(
+		(all?.high ?? 0) - (all?.low ?? 0),
+	);
 });

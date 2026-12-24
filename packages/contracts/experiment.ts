@@ -30,7 +30,7 @@ export interface ExperimentState {
 	by: Record<string, DecidedBy>;
 	/** The cases where it is unclear what is right. */
 	disputed: string[];
-	/** The cases its versions were asked to run on so far, those that only confirm one aside. */
+	/** The cases its versions were asked to run on so far, those that confirm one with them. */
 	cases: CountedCases;
 	/** Its versions, in the order they joined, the original first. */
 	versions: {

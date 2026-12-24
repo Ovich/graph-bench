@@ -358,7 +358,10 @@ export async function versionReplayed(
 			? [version.name]
 			: [original, version.name];
 	const stoppedAt = ({ version: name, stop }: VersionStopped) => {
-		if (!isLook) Halts.versionStopped(records, n, name, stop, context.clock());
+		// the original's stop on a version's line is that version's too: nothing of it is sent
+		if (!isLook)
+			for (const each of new Set([name, version.name]))
+				Halts.versionStopped(records, n, each, stop, context.clock());
 	};
 	const done = await withReplays(context, ways, {
 		...(samplesOf(records, asked.experiment.n, original).length

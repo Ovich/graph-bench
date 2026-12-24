@@ -131,7 +131,8 @@ export interface StageTimes {
 	startedAt?: string;
 	/** ISO: its last one in, once all are. */
 	endedAt?: string;
-	/** Replays reused from an earlier experiment, none of this one's time: the box says `reused` (D2-6). */
+	/** Replays reused from an earlier experiment, none of this one's time: the box says `reused` (D2-6); judgments, all of
+	 * them the answers the same outputs had before. */
 	reused?: number;
 	/** ISO, at the original's replays beside a version: the first of them sent, when none was sent for that version. */
 	reusedFrom?: string;

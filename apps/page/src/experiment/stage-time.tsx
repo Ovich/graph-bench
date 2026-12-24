@@ -109,7 +109,12 @@ export function StageTipWords(props: {
 		waveCountOf(wave),
 	]);
 	if (times?.reused)
-		rows.push(["reused", `${times.reused} from other experiments`]);
+		rows.push([
+			"reused",
+			times.at === 3
+				? `${times.reused}, the same outputs judged before`
+				: `${times.reused} from other experiments`,
+		]);
 	if (times?.startedAt) rows.push(["started", dayAndTimeOf(times.startedAt)]);
 	// V8-8: begun on an earlier line, the line at work's own start
 	if (times?.lineStartedAt)

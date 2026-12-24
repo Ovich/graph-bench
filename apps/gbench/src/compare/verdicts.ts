@@ -556,16 +556,20 @@ export function besideSpread(
 		verdicts: readonly CriterionVerdict[];
 	},
 	replays: number,
+	/** The verdicts' cases: what moves on others is no noise of theirs. */
+	cases: ReadonlySet<string>,
 ): CriterionVerdict[] {
 	const narrower = Math.sqrt(replays / pairsACase(itself.setup));
 	return verdicts.map((verdict) => {
 		const aa = itself.verdicts.find((each) => each.reading === verdict.reading);
-		const counted = aa && countedOf(itself.setup, aa.deltas);
-		if (
-			!counted ||
-			counted.length < CONVERSATIONS_LEAST ||
-			verdict.standing === "too few cases"
-		)
+		const counted =
+			aa &&
+			countedOf(
+				itself.setup,
+				aa.deltas.filter((each) => cases.has(each.case)),
+			);
+		// one no judge has said anything of has its band too: only few answers have none (runs-cases-waves#D5)
+		if (!counted || counted.length < CONVERSATIONS_LEAST || verdict.replays)
 			return verdict;
 		const { confidence } = itself.setup;
 		if (verdict.grader === "pairwise")

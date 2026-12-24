@@ -31,7 +31,7 @@ export function judgingIn(
 ): Standing {
 	const counted = comparisons
 		.map((comparison) => {
-			const files = Compare.stateOf(records, comparison.n)?.files ?? [];
+			const files = Compare.judgeFilesOf(records, comparison);
 			return {
 				done: files.reduce((sum, file) => sum + file.answered, 0),
 				of: files.reduce((sum, file) => sum + file.items, 0),
@@ -40,6 +40,19 @@ export function judgingIn(
 			};
 		})
 		.filter((each) => each.isNew || isLeft(each));
+	// V1-20: with nothing asked of a judge, those kept from before are its judging
+	const kept = counted.every(({ of }) => !of)
+		? counted.flatMap(({ comparison }) => Compare.itemsOf(comparison)).length
+		: 0;
+	if (kept)
+		return {
+			at: 3,
+			doing: "judging",
+			done: kept,
+			of: kept,
+			timed: { doneAt: [], reused: kept },
+			track: [],
+		};
 	return {
 		at: 3,
 		doing: "judging",
@@ -187,20 +200,44 @@ export function standingOf(
 	const worked = replaysIn(wanted, isOriginal ? 1 : 2);
 	// all in, they stand until its judges are asked
 	if (isLeft(worked) || !its.length) return worked;
+	const before = isNamed ? Work.before(records) : 0;
+	const { workedOn = [], toConfirm = [] } = Object.groupBy(its, (each) =>
+		each.setup.isConfirming ? "toConfirm" : "workedOn",
+	);
 	// those it is judged in are drawn together, the original against itself too: one count
-	const judging = {
-		...judgingIn(records, its, isNamed ? Work.before(records) : 0),
-		track: [worked],
-	};
-	if (isLeft(judging) || isOriginal) return judging.of ? judging : worked;
-	// what confirms it is replayed by `finish` alone: no other line has any of these in
-	const confirming = {
-		...replaysIn(confirmingOn(setup, version), 4),
-		track: [worked, judging],
-	};
-	if (confirming.done && isLeft(confirming)) return confirming;
-	// what confirms it all in: its confirmation is done (V2-20), never left at judging
-	if (confirming.done && !isNamed) return confirming;
-	// W-5: all in, the line naming it or not, it stands at its last stage until the next begins
-	return judging.of ? judging : worked;
+	const judging = { ...judgingIn(records, workedOn, before), track: [worked] };
+	// W-5: until its judges are asked, it stands at its replays
+	const isAsked = workedOn.some(({ n }) => n > before) || isLeft(judging);
+	const isConfirmingNow = isNamed === true && Work.isConfirming(records);
+	if (isLeft(judging) || isOriginal || (isNamed && !isConfirmingNow))
+		return isAsked ? judging : worked;
+	// what confirms it is one stage (V1-19): its replays, then its judges, those before it as they stood
+	const replayed = replaysIn(confirmingOn(setup, version), 4);
+	if (!(isConfirmingNow ? replayed.of : replayed.done))
+		return isAsked ? judging : worked;
+	const track = [
+		worked,
+		{
+			...judgingIn(
+				records,
+				workedOn.filter(({ setup: { selfCheck } }) => !selfCheck),
+				0,
+			),
+			track: [],
+		},
+	];
+	const confirming = judgingIn(records, toConfirm, before);
+	return isLeft(replayed) || !toConfirm.some(({ n }) => n > before)
+		? { ...replayed, track }
+		: {
+				...confirming,
+				at: 4,
+				timed: {
+					...confirming.timed,
+					...(replayed.timed.startedAt === undefined
+						? {}
+						: { stageFrom: replayed.timed.startedAt }),
+				},
+				track,
+			};
 }

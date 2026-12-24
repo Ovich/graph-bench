@@ -13,9 +13,10 @@ const STAGES = 5;
 const shareOf = ({ done = 0, of = 0 }: ExperimentStage) =>
 	of ? (100 * done) / of : 0;
 
-/** Its count all in, nothing stopping it: done, as the CLI says it ("v1 judged", T123 V2-20). */
-const isAllIn = ({ halt, done = 0, of = 0 }: ExperimentStage) =>
-	!halt && of > 0 && done >= of;
+/** Its count all in, nothing stopping it: done, as the CLI says it ("v1 judged", T123 V2-20). At judging, or confirming, with nothing to
+ * ask, every output the same on both sides, it is too. */
+const isAllIn = ({ at, halt, done = 0, of = 0 }: ExperimentStage) =>
+	!halt && (of > 0 || at >= 3) && done >= of;
 
 /** D4-1: a stage before the one it stands at whose own count is still coming in (the original's replays beside a
  * version's, `try --replays N`): its count from its times, as show's stage line says it. */

@@ -4,7 +4,7 @@ import { Cases } from "../cases";
 import type { JudgedExperiment } from "../compare";
 import type { ExperimentRecord, Records, SampleRecord } from "../records";
 import { rubricsOf } from "./rubric-history";
-import { casesDrawn, confirmingOn, pickedOf, wantedOf } from "./waves";
+import { casesUsed, confirmingOn, pickedOf, wantedOf } from "./waves";
 
 export const experimentAddress = (n: number): string => `exp:${n}`;
 
@@ -85,7 +85,7 @@ export function stateOf(
 		...(read.goodEnough ? { goodEnough: read.goodEnough } : {}),
 		by: read.by,
 		disputed: read.disputed,
-		cases: Cases.countedOf(Cases.named(records, casesDrawn(setup))),
+		cases: Cases.countedOf(Cases.named(records, casesUsed(setup))),
 		versions: versions.map((name) => {
 			const { commit = "", original = false } =
 				records.versions.get(name) ?? {};

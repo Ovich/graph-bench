@@ -10,8 +10,8 @@ import { calibratedOf } from "./labels";
 import { itselfOf } from "./original-alone";
 import { originalReplaysOf } from "./original-replays";
 import { purgeExperiment } from "./purge-experiment";
-import { casesAsRecorded, pairsSince, replaysOf } from "./replay-pairs";
-import { casesDrawn } from "./waves";
+import { pairsSince, replaysOf } from "./replay-pairs";
+import { casesDrawn, casesUsed } from "./waves";
 import { Work } from "./work";
 
 export { finishVerbOf } from "./finish-verb";
@@ -50,9 +50,9 @@ export const Experiment = {
 	/** Those asked since its newest comparison was drawn, a later wave under way. */
 	pairsSince,
 	casesDrawn,
-	casesAsRecorded: (records: Records, n: number): string[] => {
+	casesUsed: (records: Records, n: number): string[] => {
 		const record = records.experiments.get(n);
-		return record ? casesAsRecorded(record) : [];
+		return record ? casesUsed(record.setup) : [];
 	},
 	/** Experiment `n`'s own numbering of its versions (T16): as it shows them, and as they are kept. */
 	versionNumbers: (records: Records, n: number) =>

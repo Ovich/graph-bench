@@ -25,6 +25,24 @@ test("T123 (V2-20): judging with every judgment in reads done, and says no last 
 	const track = renderToStaticMarkup(<StageTrack stage={judged} />);
 	expect(track).not.toContain('class="now"');
 	expect(track).not.toContain("last progress");
+	// V1-20: kept from before, or nothing to ask, it is judged too
+	const boxWith = (count: { done: number; of: number; reused?: number }) =>
+		renderToStaticMarkup(
+			<StageSteps
+				stage={{
+					...judged,
+					...count,
+					times: [{ at: 3, name: "judging", ...count }],
+				}}
+				version="v1"
+			/>,
+		);
+	expect(boxWith({ done: 72, of: 72, reused: 72 })).toMatch(
+		/<div class="done"[^>]*><b>judging<\/b><span class="count">reused<\/span>/,
+	);
+	expect(boxWith({ done: 0, of: 0 })).toMatch(
+		/<div class="done"[^>]*><b>judging<\/b><span class="count">done<\/span>/,
+	);
 	// under way, it is under way
 	const under = renderToStaticMarkup(
 		<StageSteps

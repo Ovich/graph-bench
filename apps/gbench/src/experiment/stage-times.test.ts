@@ -93,6 +93,7 @@ test("D2-6: replays reused from an earlier experiment: their stage says how many
 		{
 			at: 1,
 			name: "original replays",
+			doing: "replaying",
 			done: held.length,
 			of: held.length,
 			timed,
@@ -209,6 +210,7 @@ test("V8-8: a stage begun on an earlier line counts its time so far from this li
 		{
 			at: 2,
 			name: "v1 replays",
+			doing: "replaying",
 			done: 4,
 			of: 4,
 			timed: {

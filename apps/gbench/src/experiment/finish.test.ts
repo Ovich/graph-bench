@@ -60,7 +60,8 @@ test("confirmed on cases no version ran on: the version and the original replaye
 	expect(learnt.text).not.toContain("cost nothing");
 	expect(learnt.text).not.toContain("better again");
 	expect(shop.sent).toHaveLength(before + 48);
-	expect(shop.records.comparisons.of(1)).toHaveLength(3);
+	// the original against itself too, there as on the cases worked on: its band (V1-22)
+	expect(shop.records.comparisons.of(1)).toHaveLength(4);
 	// T122: ended, show v1 reads finish's comparison, and its next runs: the experiment, never a refused try
 	const shown = showExperiment(shop.context, {
 		verb: "show",
@@ -143,7 +144,7 @@ test("questions changed on the way: the result under the first ones is told wher
 	// both were asked in one look
 	const looks = shop.records.comparisons
 		.of(1)
-		.filter(({ setup }) => setup.isConfirming);
+		.filter(({ setup }) => setup.isConfirming && !setup.selfCheck);
 	expect(looks).toHaveLength(1);
 });
 

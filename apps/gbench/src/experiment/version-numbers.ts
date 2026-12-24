@@ -1,6 +1,7 @@
 // The verbs' side of an experiment's own version numbers (T16, T51; the numbering itself is records/version-numbers.ts):
 // which experiment a verb's words are read in, and a verb read and answered in that experiment's numbering.
 import {
+	EXIT,
 	type VerbAnswer,
 	type VerbName,
 	type VerbRequest,
@@ -13,6 +14,7 @@ import {
 	versionNumbersOf,
 } from "../records";
 import { Halts } from "./halts";
+import { Work } from "./work";
 
 const BARE = /^(v\d+)(?:\/|$)/;
 
@@ -100,6 +102,7 @@ export const inOwnNumbers =
 			]),
 		);
 		const notes: string[] = [];
+		const sentBefore = Work.sentCount(records);
 		const answer = await handler(
 			{
 				...context,
@@ -113,8 +116,10 @@ export const inOwnNumbers =
 				flags,
 			},
 		).finally(() => context.notes?.push(...notes.map(numbers().shown)));
-		// in the kept names, as every record: `shown` twice would name another version
-		Halts.note(records, request.verb, answer, request.flags);
+		// in the kept names, as every record: `shown` twice would name another version. A line refused before it sent anything
+		// stopped nothing: the experiment and its versions stand as they did (V1-16)
+		if (answer.exit !== EXIT.refused || Work.sentCount(records) > sentBefore)
+			Halts.note(records, request.verb, answer, request.flags);
 		const { shown } = numbers();
 		return {
 			...answer,

@@ -38,13 +38,14 @@ export function looksBefore(
 		return found ? Cases.inputOf(found) : name;
 	};
 	const inputs = new Set(cases.map(inputOf));
-	return records.comparisons
-		.confirming()
-		.filter(({ setup }) =>
+	return records.comparisons.confirming().filter(
+		({ setup }) =>
+			// the original against itself looks at no version
+			!setup.selfCheck &&
 			[...new Set(setup.pairs.map((pair) => pair.case))].some((name) =>
 				inputs.has(inputOf(name)),
 			),
-		);
+	);
 }
 
 /**
@@ -117,7 +118,8 @@ export function verdictBarOf(
 	asked: BarAsked,
 	n: number,
 ): Bar {
-	const { experiment, isConfirming } = asked;
+	const { experiment } = asked;
+	const isConfirming = asked.isConfirming && asked.a !== asked.b;
 	const tried = experiment.versions.filter((each) => !each.original).length;
 	const drawnNow = drawnPairs(asked.samples.a, asked.samples.b, false);
 	const earlier = (

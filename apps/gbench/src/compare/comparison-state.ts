@@ -177,29 +177,29 @@ function replaysACase(
 
 /**
  * T14: a version's verdicts beside the original's own spread, read from the newest A/A comparison judged of the experiment (the
- * original against itself, under the same questions), and that one's beside its own; one confirming on other cases as it is.
+ * original against itself on the same cases, under the same questions), whatever it is judged against; and that one's beside
+ * its own.
  */
 function spreadOf(
 	records: Pick<Records, "comparisons" | "experiments">,
 	setup: ComparisonRecord["setup"],
 	verdicts: CriterionVerdict[],
 ): CriterionVerdict[] {
-	const { experiment, a, isConfirming, rubric, selfCheck } = setup;
+	const { experiment, isConfirming, rubric, selfCheck } = setup;
+	const cases = new Set(setup.pairs.map((pair) => pair.case));
 	if (selfCheck)
 		return besideSpread(
 			verdicts,
 			{ setup, verdicts },
 			replaysACase(records, setup),
+			cases,
 		);
-	if (isConfirming) return verdicts;
 	const againstItself = records.comparisons
 		.of(experiment)
 		.filter(
 			({ setup }) =>
 				setup.selfCheck &&
-				setup.a === a &&
-				setup.b === a &&
-				!setup.isConfirming &&
+				setup.isConfirming === isConfirming &&
 				setup.rubric === rubric,
 		);
 	// one still being judged moves no band there is
@@ -218,6 +218,7 @@ function spreadOf(
 					),
 				},
 				pairsACase(setup),
+				cases,
 			)
 		: verdicts;
 }

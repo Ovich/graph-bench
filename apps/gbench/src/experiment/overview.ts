@@ -61,7 +61,12 @@ function verdictsShown(
 	const verdicts = Compare.stateOf(records, n)?.verdicts ?? [];
 	return verdicts.map(({ reading, grader, ...each }) =>
 		!hasResult(each)
-			? { reading, grader, standing: "not judged yet" }
+			? {
+					reading,
+					grader,
+					standing: "not judged yet",
+					...(each.spread ? { spread: each.spread } : {}),
+				}
 			: {
 					reading,
 					grader,
@@ -108,12 +113,8 @@ function comparisonShown(
 	};
 }
 
-const UNITS = {
-	1: "replays",
-	2: "replays",
-	3: "judgments",
-	4: "replays",
-} as const;
+const unitOf = ({ doing }: Pick<Standing, "doing">) =>
+	doing === "judging" ? "judgments" : "replays";
 
 /** What a stage left short with no line at work on it ends on: the page's word for it, and show's head (D5-1). */
 const STOPPED_SHORT = ", stopped";
@@ -126,15 +127,17 @@ function stageWordsOf(
 	paceWords = "",
 ): string {
 	// all in is done, the line under way or not (V2-28): it waits on what comes next, never replays what is in. A version's
-	// own replays keep their count until its judges are asked, a moment later: a word between the two would only flash
-	const isAboutToJudge = isUnderway && at === 2;
+	// own replays, and those that confirm it, keep their count until its judges are asked, a moment later: a word between
+	// the two would only flash
+	const isAboutToJudge =
+		isUnderway && (at === 2 || (at === 4 && doing !== "judging"));
 	if (done === of && (of > 0 || !isUnderway) && !isAboutToJudge)
 		return at === 3
 			? `${version} judged`
 			: at === 4
 				? "confirmation done"
 				: `${version} replayed`;
-	const count = `${done} of ${of} ${UNITS[at]}${done === of ? "" : paceWords}`;
+	const count = `${done} of ${of} ${unitOf({ doing })}${done === of ? "" : paceWords}`;
 	const words =
 		at === 3
 			? `judging ${version} · ${count}`
@@ -159,7 +162,7 @@ function paceWordsOf(
 	standing: Standing,
 	leftWords: string,
 ): string {
-	if (standing.at === 3) return leftWords;
+	if (standing.doing === "judging") return leftWords;
 	// its server still starting is no replay late
 	if (Work.isBeforeReplays(records)) return "";
 	const { doneAt, startedAt = 0 } = standing.timed;
@@ -206,7 +209,7 @@ function stageOf(
 		at: standing.at,
 		done: standing.done,
 		of: standing.of,
-		unit: UNITS[standing.at],
+		unit: unitOf(standing),
 		words: stageWordsOf(
 			standing,
 			version,
@@ -239,9 +242,9 @@ export function judgeFilesWaitingWords(
 	return `${files} judge file${files === 1 ? "" : "s"} waiting${split}: gbench judge`;
 }
 
-/** D3-4: at judging, some of its judgments still to come. */
-const isJudgingLeft = ({ at, done = 0, of = 0 }: ExperimentStage) =>
-	at === 3 && done < of;
+/** D3-4: some of its judgments still to come. */
+const isJudgingLeft = ({ unit, done = 0, of = 0 }: ExperimentStage) =>
+	unit === "judgments" && done < of;
 
 /** The comparison that confirmed a version, while that is what was last found of it. */
 function confirmationIn(
@@ -520,6 +523,7 @@ function experimentShown(
 						referenceOf(records, record, name),
 						name,
 					);
+			const stopped = Halts.stopOf(records, state.n, name);
 			const waves = addedByWave(record.setup, name);
 			const against = referenceOf(records, record, name);
 			const itself = original ? itselfOf(records, record) : undefined;
@@ -535,8 +539,8 @@ function experimentShown(
 			const isWorkedOn =
 				isAtWork(name) ||
 				(isUnderway &&
-					standing?.at === 3 &&
-					standing.done < standing.of &&
+					standing?.doing === "judging" &&
+					isLeft(standing) &&
 					drawn.some(({ n, setup }) => setup.b === name && isAsked(n)));
 			const progress = isWorkedOn &&
 				standing && {
@@ -547,7 +551,6 @@ function experimentShown(
 						? {}
 						: { startedAt: new Date(lineBegan).toISOString() }),
 				};
-			const stopped = Halts.stopOf(records, state.n, name);
 			const confirmation = confirmationIn(state, name);
 			// D3-4: one past its replays, its judges not yet answering, still stands at judging
 			const stage =
@@ -556,6 +559,7 @@ function experimentShown(
 					standing.track.length ||
 					original ||
 					progress ||
+					stopped ||
 					name === haltedName)
 					? stageOf(
 							records,
@@ -586,7 +590,9 @@ function experimentShown(
 					? { earlierQuestions: true as const }
 					: {}),
 				...(itself ? { itself: verdictsShown(records, itself) } : {}),
-				...(isUnjudged && !original && (replayed.has(name) || progress)
+				...(isUnjudged &&
+				!original &&
+				(replayed.has(name) || progress || stopped)
 					? { unjudged: true as const }
 					: {}),
 				...(decided ? { decided } : {}),

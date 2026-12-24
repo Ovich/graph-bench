@@ -100,6 +100,20 @@ export const ListedInterval = (props: {
 /** Its cell holds room for the widest interval before any is there: nothing beside it moves. */
 const WIDEST_INTERVAL = "−100 to +100";
 
+/** The conversations judged of those it is read on: the picked cases' while it has no others. */
+const judgedOf = (
+	{ n, picked }: CriterionVerdict,
+	cases: readonly CaseSummary[],
+): number =>
+	picked && cases.every((each) => each.picked)
+		? new Set(
+				picked.deltas.map(
+					({ case: name }) =>
+						cases.find((each) => each.case === name)?.conversation ?? name,
+				),
+			).size
+		: n;
+
 /** A question's interval in the results: its words, then the graph; under six conversations how many are judged. */
 export function IntervalCell(props: {
 	verdict: CriterionVerdict;
@@ -132,7 +146,8 @@ export function IntervalCell(props: {
 		>
 			{isFew ? (
 				<span className="too-few">
-					too few conversations · {verdict.n} of {props.conversations} judged
+					too few conversations · {judgedOf(verdict, props.cases)} of{" "}
+					{props.conversations} judged
 				</span>
 			) : (
 				<>

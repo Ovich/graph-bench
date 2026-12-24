@@ -45,6 +45,8 @@ interface Underway {
 	nextTry?: number;
 	/** Replays sent and not back yet, by id (W-3b): those of a line left too, until they are back. */
 	out: Map<string, ReplayOut>;
+	/** How many replays this bench ever sent for the project. */
+	sent: number;
 	/** The versions each replay stage has servers up for: a server two of them use outlives the first to end. */
 	serving: Set<readonly string[]>;
 	/** How the last line ended, and when, until another starts: a judging agent stays for one that did not end done. */
@@ -78,6 +80,7 @@ function underwayIn(records: Records): Underway {
 	const underway = RecordsOf.memoryOf<Underway>(records, UNDERWAY, () => ({
 		doing: "",
 		out: new Map(),
+		sent: 0,
 		serving: new Set(),
 		before: 0,
 		handed: new Map(JSON.parse(records.meta.get(LINE_MARKS.handedOut) ?? "[]")),
@@ -228,7 +231,9 @@ export const Work = {
 		id: string,
 		{ n, version }: Pick<ReplayOut, "n" | "version">,
 	): (() => void) => {
-		const { out } = underwayIn(records);
+		const now = underwayIn(records);
+		const { out } = now;
+		now.sent++;
 		const { promise, resolve } = Promise.withResolvers<void>();
 		out.set(id, { n, version, back: promise });
 		return () => {
@@ -247,6 +252,8 @@ export const Work = {
 		);
 		await Promise.all(its.map(({ back }) => back));
 	},
+	/** How many were ever sent: more after a line than before it, that line sent some. */
+	sentCount: (records: Records): number => underwayIn(records).sent,
 	/** How many replays are in flight now. */
 	inFlight: (records: Records): number => underwayIn(records).out.size,
 	/** These versions' servers in use, until the function given back is called: it says which no other line uses. */
@@ -284,6 +291,9 @@ export const Work = {
 		const { doing, out } = underwayIn(records);
 		return !out.size && /: starting its server/.test(doing);
 	},
+	/** The line at work is the one that confirms a version. */
+	isConfirming: (records: Records): boolean =>
+		/ finish .*--confirm/.test(underwayIn(records).began?.line ?? ""),
 	/** The line under way and when it began; undefined while none runs. */
 	began: (records: Records): Underway["began"] => underwayIn(records).began,
 	ended: (records: Records): Underway["ended"] => underwayIn(records).ended,

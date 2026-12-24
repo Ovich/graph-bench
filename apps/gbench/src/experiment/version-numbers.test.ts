@@ -12,6 +12,7 @@ const experiment = (n: number, versions: string[]) =>
 const one = experiment(1, ["v1", "v2"]);
 const two = experiment(2, ["v3", "v4"]);
 const records = {
+	project: { recordsFolder: "no folder" },
 	versions: {
 		get: (name: string) => ({
 			original: name === "original",

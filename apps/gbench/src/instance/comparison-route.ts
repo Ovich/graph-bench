@@ -41,7 +41,7 @@ const asRecorded = (
 	experiment: number,
 	cases: CaseSummary[],
 ): CaseSummary[] => {
-	const inOrder = Experiment.casesAsRecorded(records, experiment);
+	const inOrder = Experiment.casesUsed(records, experiment);
 	const at = new Map(inOrder.map((name, index) => [name, index]));
 	const rank = (name: string) => at.get(name) ?? inOrder.length;
 	const places = casesRecorded(
@@ -258,12 +258,14 @@ export function comparisonDetailResponse(
 	const experiment = Experiment.numbered(records, record.setup.experiment);
 	if (!experiment)
 		return missing(`no experiment ${record.setup.experiment} for compare:${n}`);
+	const since = Experiment.pairsSince(records, record);
+	// a wave at work: the cases are those of the version by now, not the judged ones alone
+	const asked = since.length
+		? Experiment.replaysOf(records, record.setup.experiment, record.setup.b)
+		: undefined;
 	const pairs = [
 		...pairRowsOf(records, record),
-		...rowsToRead(
-			Experiment.pairsSince(records, record),
-			record.setup.criteria,
-		),
+		...rowsToRead(since, record.setup.criteria),
 	];
 	const firstAsked = comparison.verdicts
 		.map(({ reading }) => reading)
@@ -280,10 +282,10 @@ export function comparisonDetailResponse(
 				pairs,
 				comparison.verdicts,
 				record.setup.threads,
-				record.setup.picked,
+				asked?.picked ?? record.setup.picked,
 			),
 		),
-		conversations: comparison.threads,
+		conversations: asked?.conversations ?? comparison.threads,
 		couldHide: couldHideIn(comparison),
 		...(firstAsked.length ? { firstAsked } : {}),
 	};

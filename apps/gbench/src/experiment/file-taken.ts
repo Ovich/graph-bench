@@ -24,7 +24,7 @@ import {
 import { questionsOf } from "./final-step";
 import type { Plan } from "./plan";
 import { rubricsOf } from "./rubric-history";
-import { pickedOf, wantedOf } from "./waves";
+import { confirmingOn, pickedOf, wantedOf } from "./waves";
 import { Work } from "./work";
 
 /** Whether a file still asks for this experiment: the same step, final step and original. Its questions may differ, and
@@ -45,25 +45,29 @@ export function isSameExperiment(
 
 /**
  * The original against itself, once a case, for every version measured from it: how far chance alone moves it, on what is
- * counted. None under six conversations, where nothing is read from an interval, nor before each has two replays of it.
+ * counted; of what confirms a version, on that. None under six conversations, where nothing is read from an interval, nor before each has two replays of it.
  */
 export function selfCheckIn(
 	records: Records,
 	experiment: ExperimentRecord,
+	isConfirming = false,
 ): Sides[] {
 	const original = originalIn(records, experiment);
 	const byCase = Map.groupBy(
 		samplesOf(records, experiment.n, original),
 		({ caseName }) => caseName,
 	);
-	const asked = wantedOf(experiment.setup, original);
+	const asked = (isConfirming ? confirmingOn : wantedOf)(
+		experiment.setup,
+		original,
+	);
 	const picked = pickedOf(experiment.setup, original);
 	const twice = [...byCase].flatMap(([name, its]) =>
 		asked.has(name) && !picked.includes(name) && its.length > 1 ? [name] : [],
 	);
 	return Cases.countedOf(Cases.named(records, twice)).threads >=
 		CONVERSATIONS_LEAST
-		? [{ a: original, b: original }]
+		? [{ a: original, b: original, isConfirming }]
 		: [];
 }
 

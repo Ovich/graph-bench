@@ -30,6 +30,14 @@ export const casesDrawn = (setup: Pick<Asking, "asked">): string[] => [
 	...new Set(wavesInOrder(setup).flatMap(({ cases }) => cases)),
 ];
 
+/** Those an experiment's versions ran on, worked on and then to confirm one. */
+export const casesUsed = (setup: Asking): string[] => [
+	...new Set([
+		...casesDrawn(setup),
+		...setup.versions.flatMap((each) => [...confirmingOn(setup, each).keys()]),
+	]),
+];
+
 /** The cases a count drew and those named by hand, on any version's line, each in the order they were asked. */
 export function casesByHow(setup: Pick<Asking, "asked">): {
 	drawn: string[];
@@ -64,12 +72,16 @@ export const casesAskedOf = (setup: Asking, version: string): string[] => [
 	...wantedOf(setup, version).keys(),
 ];
 
-/** By case, how many replays confirm a version: on cases no version had run on. */
+/** By case, how many replays confirm a version, on cases no version had run on; of the original, those of all it confirms. */
 export const confirmingOn = (
 	setup: Asking,
 	version: string,
 ): ReadonlyMap<string, number> =>
-	wantedIn(setup.asked?.[version]?.confirm ?? []);
+	wantedIn(
+		(version === setup.versions[0] ? setup.versions : [version]).flatMap(
+			(each) => setup.asked?.[each]?.confirm ?? [],
+		),
+	);
 
 /** What each wave added: its cases, each with the replays it had before and those it was brought to. */
 export function addedByWave(setup: Asking, version: string): WaveCase[][] {

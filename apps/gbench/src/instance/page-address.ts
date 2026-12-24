@@ -23,8 +23,7 @@ export function replayInShowOrder(records: Records, typed: string): string {
 	const [, before = "", n, name = "", version = "", k] =
 		KEPT_REPLAY.exec(typed) ?? [];
 	const isCase = (word: string) =>
-		n !== undefined &&
-		Experiment.casesAsRecorded(records, Number(n)).includes(word);
+		n !== undefined && Experiment.casesUsed(records, Number(n)).includes(word);
 	return isCase(name) && !isCase(version)
 		? `${before}${version}/${name}/${k}`
 		: typed;

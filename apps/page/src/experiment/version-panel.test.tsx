@@ -770,6 +770,35 @@ test("under six conversations the results count replays: a number opens the case
 		"Criterion Result Worse Same Better Score Confidence interval tone 8 better, 1 worse 1 1 8 too few conversations · 2 of 2 judged",
 	);
 	expect(html).not.toContain("NoiseBand");
+	// V1-17: a picked case alone is what it is read on
+	const [first = cases[0] as (typeof cases)[number]] = cases;
+	const alone = renderToStaticMarkup(
+		<CriterionGrid
+			detail={{
+				...detail,
+				conversations: 1,
+				cases: [{ ...first, picked: true }],
+				comparison: {
+					...detail.comparison,
+					verdicts: [
+						{
+							...few,
+							n: 0,
+							picked: {
+								better: 8,
+								same: 1,
+								worse: 1,
+								deltas: [{ case: first.case, delta: 0.8 }],
+							},
+						},
+					],
+				},
+			}}
+			choice={choiceOf()}
+			onShow={() => {}}
+		/>,
+	);
+	expect(textOf(alone)).toContain("too few conversations · 1 of 1 judged");
 	const kept = (filter: CaseFilter, held = cases) =>
 		pairsKept(filter, detail.pairs, held).map((each) => each.case);
 	// c1 all better, c2 all worse, c3 a quarter

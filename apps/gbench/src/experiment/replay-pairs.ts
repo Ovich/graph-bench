@@ -1,11 +1,11 @@
 // A version's replays beside those of what it is judged against, case by case: every pair a comparison of the two will have, those still to be
 // replayed too, so that nothing moves from the first replay to the last answer.
 import { Cases } from "../cases";
-import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
+import type { ComparisonRecord, Records } from "../records";
 import { originalIn, referenceOf } from "./experiment-state";
 import { heldReplays } from "./held-replays";
 import { comparisonOf } from "./standing-comparison";
-import { casesDrawn, confirmingOn, pickedOf, wantedOf } from "./waves";
+import { pickedOf, wantedOf } from "./waves";
 
 export interface ReplayPair {
 	/** The one a comparison of them all gives it. */
@@ -15,14 +15,6 @@ export interface ReplayPair {
 	a?: string;
 	b?: string;
 }
-
-/** An experiment's cases, those worked on and then those that confirm a version. */
-export const casesAsRecorded = ({ setup }: ExperimentRecord): string[] => [
-	...new Set([
-		...casesDrawn(setup),
-		...setup.versions.flatMap((each) => [...confirmingOn(setup, each).keys()]),
-	]),
-];
 
 export function replaysOf(
 	records: Records,

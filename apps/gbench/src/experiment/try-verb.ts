@@ -35,7 +35,7 @@ import { REPLAYS } from "./replays";
 import { crashedText, replaysText } from "./replays-text";
 import { judgesLines, judgingAgentBeside, unreadTexts } from "./scored";
 import { caseLines } from "./show-case";
-import { Stopped } from "./stopped";
+import { Stopped, VersionStopped } from "./stopped";
 import {
 	besideIt,
 	type CasesAsked,
@@ -277,8 +277,9 @@ async function measured(
 					replaysOf: (_: string, each: string) => wanted.get(each) ?? 0,
 				}),
 	}).catch((error: unknown) => {
-		// a line left keeps what it asked, for whoever picks it up
-		if (!(error instanceof LineLeft)) undoIfNoneHeld?.();
+		// a line left keeps what it asked, for whoever picks it up; so does one whose replays were sent and failed, its version stopped
+		if (!(error instanceof LineLeft || error instanceof VersionStopped))
+			undoIfNoneHeld?.();
 		// V7-4: its code failed at load; fixed, it is another commit: tried again from the folder it was committed in
 		if (error instanceof VersionServerEnded)
 			throw new Stopped(
