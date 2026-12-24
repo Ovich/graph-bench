@@ -133,10 +133,13 @@ function personsTurn(
 	};
 }
 
-/** The budget the first version's line was refused for want of, `$2.40` where the bench says how much; none otherwise. */
+/** The budget a version's line was refused for want of, `$2.40` where the bench says how much; none where the original's own
+ * replays wait for it. */
 export function budgetAwaited({
 	stage,
+	yourTurn,
 }: OverviewExperiment): { dollars?: string } | undefined {
+	if (yourTurn) return undefined;
 	const { who, next = "" } = stage?.halt ?? {};
 	const found =
 		who === "person" ? /\bbudget (?:(\d[\d.]*)|<)/.exec(next) : null;

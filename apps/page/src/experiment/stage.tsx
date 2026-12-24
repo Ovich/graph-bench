@@ -254,7 +254,7 @@ function StageBox(props: {
 			<span className="count">
 				{count ?? "—"}
 				{/* not begun, or left by a stop: no time goes on */}
-				{place && (
+				{place && !props.waitsFor && (
 					<StageTime
 						times={at ? times : stage.start}
 						isStopped={place === "halt"}

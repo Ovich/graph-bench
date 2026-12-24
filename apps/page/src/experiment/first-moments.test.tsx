@@ -298,6 +298,27 @@ test("the budget spent part way: the strip keeps the count and says what the res
 	expect(goingOnIn(experiment, Date.now()).row).toBe(
 		"3 of 12 cases, waiting for a budget",
 	);
+	// its line refused: the same two lines in its box, so none of what is under it moves, and v1 waits for none of it
+	const halt = {
+		cause: "over the project's budget: 2 replays to go",
+		next: "gbench budget 0.10",
+		who: "person" as const,
+	};
+	const refused = {
+		...experiment,
+		stage: { at: 1 as const, words: "", halt },
+		versions: experiment.versions.map((each) => ({
+			...each,
+			...(each.stage ? { stage: { ...each.stage, halt } } : {}),
+		})),
+	};
+	const strip = wordsOf(
+		renderToStaticMarkup(
+			<OriginalSteps experiment={refused} original={refused.versions[0]} />,
+		),
+	);
+	expect(strip).toContain("original replays 5 of 9 replays waits for a budget");
+	expect(strip.match(/waits for a budget/g)).toHaveLength(1);
 });
 
 test("the first version's line stopped for the person: their turn, in the same line, what waits and what it needs", () => {
