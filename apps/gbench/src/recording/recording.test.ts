@@ -19,7 +19,6 @@ import {
 	NOW,
 } from "../calls/capture-fixture-files";
 import { CaptureIntake } from "../calls/capture-intake";
-import { stepCasesSaid } from "../cases";
 import { stateOf } from "../instance/read-api";
 import { folderHash } from "../lib/folder-hash";
 import { freeLoopbackPort } from "../lib/free-port";
@@ -30,7 +29,7 @@ import { FolderRuns } from "../runs/folder-runs";
 import { RECORDING_FLAG_FILE, Recording, recordVerbWith } from ".";
 import { poolLines } from "./pool-status";
 
-const recordVerb = recordVerbWith(Runs.cutRecording, stepCasesSaid);
+const recordVerb = recordVerbWith(Runs.cutRecording, () => undefined);
 
 const clock = () => new Date("2026-12-10T10:00:00Z");
 
