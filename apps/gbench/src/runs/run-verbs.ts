@@ -2,6 +2,7 @@
 
 import {
 	EXIT,
+	isAppServer,
 	type ReplaySeedFile,
 	resumeLineOf,
 	type VerbAnswer,
@@ -105,6 +106,24 @@ export function knownGraph(
 					: "gbench doctor",
 		],
 	);
+}
+
+/** A graph the app alone runs: gbench has no server to start it on, said before a price or a server is asked. */
+function refusedAsApps(
+	runs: FolderRuns,
+	context: InstanceContext,
+	kind: string,
+	graphId: string,
+): VerbAnswer | undefined {
+	const row = runs.discovery.graphRow(graphId);
+	return row && isAppServer(row)
+		? refused(
+				context,
+				kind,
+				`${graphId} is run by your app and no graph server serves it: gbench can't start it`,
+				[gbenchLine("show", graphId)],
+			)
+		: undefined;
 }
 
 async function unreachableAnswer(
@@ -557,6 +576,12 @@ export const runVerb: VerbHandler = async (context, request) => {
 	const graph = knownGraph(runs, context, "run", request.args[0]);
 	if (!("graphId" in graph) || "exit" in graph) return graph as VerbAnswer;
 	const { graphId } = graph;
+	// a seeded run is on a server the bench starts itself
+	const apps =
+		request.flags.seed === undefined
+			? refusedAsApps(runs, context, "run", graphId)
+			: undefined;
+	if (apps) return apps;
 	if (await stillUnreachable(runs, graphId))
 		return unreachableAnswer(runs, context, "run", graphId);
 	const label =
@@ -1329,6 +1354,8 @@ export const resumeVerb: VerbHandler = async (context, request) => {
 		return refused(context, "resume", "which thread?", [
 			"gbench show '@interrupted'",
 		]);
+	const apps = refusedAsApps(runs, context, "resume", thread.graphId);
+	if (apps) return apps;
 	if (await stillUnreachable(runs, thread.graphId))
 		return unreachableAnswer(runs, context, "resume", thread.graphId);
 	const threadRef = `${thread.graphId}/thread:${thread.threadId}`;

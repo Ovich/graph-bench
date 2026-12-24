@@ -20,7 +20,7 @@ import { poolLines } from "../recording/pool-status";
 import { hookErrorsText, Records, runOriginOf } from "../records";
 import { storeOfRecords } from "../replay/replay-once";
 import { Versions } from "../versions";
-import { Runs, showVerb } from ".";
+import { Runs, resumeVerb, runVerb, showVerb } from ".";
 import { runStoreOf } from "./run-store";
 
 const line = (fields: object) =>
@@ -1258,6 +1258,40 @@ test("T134: an app entry's output is its run's values, as a server run's state i
 		output: { notes: ["hook"] },
 	});
 	expect(runOf("e2")?.values).toEqual({ from: "server" });
+});
+
+test("a graph only the app runs is refused by run and resume as that, before any price or server is asked", async () => {
+	const { records, folder } = projectWith([invoke("e1", "intake")]);
+	const context = { records, folder, clock: () => new Date() } as never;
+	const answers = [
+		await runVerb(context, {
+			verb: "run",
+			args: ["intake"],
+			flags: { input: "{}" },
+			folder,
+		}),
+		await resumeVerb(context, {
+			verb: "resume",
+			args: ["intake/r1"],
+			flags: {},
+			folder,
+		}),
+	];
+	for (const answer of answers) {
+		expect(answer.text).toBe(
+			"intake is run by your app and no graph server serves it: gbench can't start it",
+		);
+		expect(answer.exit).toBe(2);
+		expect(answer.next).toEqual(["gbench show intake"]);
+	}
+	// on a store given to it, it runs on a server the bench starts
+	const seeded = await runVerb(context, {
+		verb: "run",
+		args: ["intake"],
+		flags: { input: "{}", seed: "seed.json" },
+		folder,
+	});
+	expect(seeded.text).not.toContain("no graph server serves it");
 });
 
 test("a run of the app's is shown, and its graph, with no request sent: `app:` is no server, and a machine may be named app", async () => {

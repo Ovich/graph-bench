@@ -265,15 +265,21 @@ export function servePage(options: PageServerOptions) {
 					const served = checkouts
 						.contexts()
 						.map((each) => Discovery.open(each.records, each));
-					const drawing = await Discovery.structure(
+					const holder =
 						served.find((each) => each.graphRow(graphId)?.state === "up") ??
-							served.find((each) => each.graphRow(graphId)) ??
-							(served[0] as (typeof served)[number]),
+						served.find((each) => each.graphRow(graphId));
+					const drawing = await Discovery.structure(
+						holder ?? (served[0] as (typeof served)[number]),
 						graphId,
 						{ xray },
 					).catch(() => null);
 					if (drawing === undefined)
-						return new Response(`no graph ${graphId}`, { status: 404 });
+						return new Response(
+							holder
+								? `no graph server serves ${graphId}`
+								: `no graph ${graphId}`,
+							{ status: 404 },
+						);
 					if (drawing === null)
 						return new Response(`${graphId}'s server did not answer`, {
 							status: 502,
