@@ -14,6 +14,7 @@ import {
 	scoreRangeWordsOf,
 	scoreSpanWordsOf,
 	spreadWordsOf,
+	standingWordOf,
 } from "@graph-bench/contracts";
 import { plural } from "../lib/plural";
 import {
@@ -343,12 +344,18 @@ const DELTAS_SHOWN = 5;
 const ofCases = (count: number, { n }: CriterionVerdict) =>
 	`${count} of ${plural(n, "case")}`;
 
-/** Beside the standing: the cases it is worse on under a "better", the change that a "no clear difference" could hide. */
+/** What it came to, in the words show and the page say it; one with nothing read says that. */
+const cameToText = (verdict: CriterionVerdict): string =>
+	verdict.standing === "no clear difference"
+		? standingWordOf(verdict)
+		: verdict.standing;
+
+/** Beside the word: the cases it is worse on under a "better", the change that a "can't tell" could hide. */
 function beyondText(verdict: CriterionVerdict): string {
 	const { standing, winRate, difference, moved } = verdict;
 	if (standing === "better")
 		return `, worse on ${ofCases(moved.down, verdict)}`;
-	if (standing !== "no clear difference") return "";
+	if (standingWordOf(verdict) !== "can't tell") return "";
 	const interval = winRate ?? difference;
 	// V6-2: in the one score unit
 	return interval
@@ -377,7 +384,7 @@ function verdictLines(
 			`  ${verdict.reading} (${verdict.grader}, ${nodes}): ${verdict.identical} pairs identical · same · ${scoreRangeWordsOf(verdict)}`,
 		];
 	const said = [
-		`  ${verdict.reading} (${verdict.grader}, ${nodes}): ${state.selfCheck ? "" : `${b} ${verdict.standing}${beyondText(verdict)}`}`,
+		`  ${verdict.reading} (${verdict.grader}, ${nodes}): ${state.selfCheck ? "" : `${b} ${cameToText(verdict)}${beyondText(verdict)}`}`,
 		...figures,
 		verdict.grader === "programmatic" || !verdict.answered.of
 			? undefined
