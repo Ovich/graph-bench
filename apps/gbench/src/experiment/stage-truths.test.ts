@@ -88,7 +88,7 @@ test("SH3-3: a stop for no judging agent is gone once the files are answered and
 	expect(said()).toContain("v1 judged");
 }, 60_000);
 
-test("W-5: a version's round never takes the stage backwards: the last version's end, then its replays, then its judges; the version listed from its round's start", async () => {
+test("W-5: a version's round never takes the stage backwards: the last version's end, then its replays, then its judges, no word between the two; the version listed from its round's start", async () => {
 	const shop = shopWith({ conversations: 12 });
 	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
@@ -104,6 +104,8 @@ test("W-5: a version's round never takes the stage backwards: the last version's
 		if (said.at(-1) !== words) said.push(words);
 	};
 	shop.ways.onReplay = look;
+	// what the line says between its last replay and its judges is said while neither is under way
+	shop.context.say = look;
 	const watching = setInterval(look, 1);
 	const line = shop.judged(shop.tryIt(shop.worktree("b", "Monday it comes")));
 	look();
@@ -111,13 +113,9 @@ test("W-5: a version's round never takes the stage backwards: the last version's
 	clearInterval(watching);
 	look();
 	const rank = (words: string) =>
-		[
-			/^v1 judged/,
-			/^replaying v2/,
-			/^v2 replayed/,
-			/^judging v2/,
-			/^v2 judged/,
-		].findIndex((each) => each.test(words));
+		[/^v1 judged/, /^replaying v2/, /^judging v2/, /^v2 judged/].findIndex(
+			(each) => each.test(words),
+		);
 	expect(said.filter((words) => rank(words) < 0)).toEqual([]);
 	const ranks = said.map(rank);
 	expect(ranks).toEqual([...ranks].sort((a, b) => a - b));

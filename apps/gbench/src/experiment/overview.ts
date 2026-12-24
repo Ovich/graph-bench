@@ -116,14 +116,16 @@ function stageWordsOf(
 	isUnderway: boolean,
 	paceWords = "",
 ): string {
-	// all in is done, the line under way or not (V2-28): it waits on what comes next, never replays what is in
-	if (done === of && (of > 0 || !isUnderway))
+	// all in is done, the line under way or not (V2-28): it waits on what comes next, never replays what is in. A version's
+	// own replays keep their count until its judges are asked, a moment later: a word between the two would only flash
+	const isAboutToJudge = isUnderway && at === 2;
+	if (done === of && (of > 0 || !isUnderway) && !isAboutToJudge)
 		return at === 3
 			? `${version} judged`
 			: at === 4
 				? "confirmation done"
 				: `${version} replayed`;
-	const count = `${done} of ${of} ${UNITS[at]}${paceWords}`;
+	const count = `${done} of ${of} ${UNITS[at]}${done === of ? "" : paceWords}`;
 	const words =
 		at === 3
 			? `judging ${version} · ${count}`
