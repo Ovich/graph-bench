@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import type { ActivityRow } from "@graph-bench/contracts";
 import { expect, type Page, test } from "@playwright/test";
 import { momentAnswerOf } from "./experiment-moments";
 
@@ -598,4 +599,74 @@ test("a version's boxes are level, one bar or several; what stopped a version st
 		},
 		longestSaid,
 	);
+});
+
+test("the Activity open: the agent's acts in bold with the bar, a reading plain; a long line has the free room, whole on hover past it (V1-55, V1-56)", async ({
+	page,
+}) => {
+	test.setTimeout(90_000);
+	const refusal =
+		"over the project's cap: 17 replays (est. $0.0011) with $0.023 spent passes the $0.020 cap, which only the person raises";
+	const said = (
+		seq: number,
+		text: string,
+		more: Partial<ActivityRow> = {},
+	): ActivityRow => ({
+		seq,
+		at: `2026-12-24T08:27:0${seq}.000Z`,
+		kind: "verb",
+		act: false,
+		text,
+		...more,
+	});
+	const rows = [
+		said(1, "interview/r16 ran in the app", { kind: "event" }),
+		said(2, "exp:7 · v5 · 10 replays kept"),
+		said(3, refusal),
+		said(4, `${refusal}; ${refusal}`),
+		said(5, "exp:7 · v6 · the day first · on 7 cases, 3 replays", {
+			act: true,
+		}),
+	];
+	await openedOn(page, async (url) => {
+		await page.route("**/api/activity*", (route) =>
+			route.fulfill({
+				json:
+					new URL(route.request().url()).searchParams.get("since") === "0"
+						? rows
+						: [],
+			}),
+		);
+		for (const colorScheme of ["light", "dark"] as const)
+			for (const viewport of VIEWPORTS) {
+				await page.emulateMedia({ colorScheme });
+				await page.setViewportSize(viewport);
+				await page.goto(`${url}#exp:1/v3`);
+				await page.reload();
+				await page.getByTestId("activity-toggle").click();
+				const lines = page.getByTestId("activity-rows").locator(".line");
+				await expect(lines).toHaveCount(rows.length);
+				expect(
+					await lines.evaluateAll((all) =>
+						all.map((each) => [
+							getComputedStyle(each).fontWeight,
+							getComputedStyle(each.parentElement as Element).boxShadow !==
+								"none",
+							each.scrollWidth > each.clientWidth + 1,
+						]),
+					),
+				).toEqual([
+					["400", false, false],
+					["400", false, false],
+					["400", false, false],
+					["400", false, true],
+					["600", true, false],
+				]);
+				await lines.nth(3).hover();
+				await expect(
+					page.locator('[data-component="cell-overflow"]'),
+				).toHaveText(`${refusal}; ${refusal}`);
+				await page.mouse.move(0, 0);
+			}
+	});
 });

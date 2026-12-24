@@ -215,10 +215,11 @@ function onSinceOf(records: {
 }
 
 /** Turns recording off: what the hook wrote last is read in, then the open recording closes, a run of it still running
- * cut (recording#D4). */
+ * cut (recording#D4). `"the page"`: its Record switch; else `record off`, whose own row says it (V1-55). */
 function stop(
 	context: InstanceContext,
 	cutRunning: CutRunning,
+	by?: "the page",
 ): { recording: RecordingRecord; cut: number } | undefined {
 	const { records } = context;
 	records.meta.set(BY_PAGE_KEY, "");
@@ -236,6 +237,7 @@ function stop(
 		kind: "event",
 		act: true,
 		text: `recording off for ${records.project.name} (all its checkouts): ${closed.runCount} run${closed.runCount === 1 ? "" : "s"} kept${cut ? `, ${cut} cut by stop` : ""}; nothing new is kept`,
+		...(by ? {} : { saidByVerb: true as const }),
 	});
 	return { recording: closed, cut };
 }

@@ -230,7 +230,7 @@ export class Checkouts {
 	record(isOn: boolean): void {
 		const [context] = this.contexts() as [InstanceContext];
 		if (isOn) Recording.start(context, "the page");
-		else Recording.stop(context, Runs.cutRecording);
+		else Recording.stop(context, Runs.cutRecording, "the page");
 	}
 }
 

@@ -65,4 +65,12 @@ test("a lab verb is an act when its answer says it acted, whatever its exit; nev
 	expect(isAct("resend", answered(0))).toBe(false);
 	expect(isAct("lab", answered(2))).toBe(false);
 	expect(isAct("run", answered(0))).toBe(true);
+	// V1-55: the agent's own acts on an experiment, done or under way still; never a refusal nor a reading
+	for (const verb of ["start", "try", "finish"] as const) {
+		expect(isAct(verb, answered(0))).toBe(true);
+		expect(isAct(verb, answered(3))).toBe(true);
+		expect(isAct(verb, answered(2))).toBe(false);
+	}
+	expect(isAct("show", answered(0))).toBe(false);
+	expect(isAct("judge", answered(0))).toBe(false);
 });

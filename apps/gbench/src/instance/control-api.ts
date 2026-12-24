@@ -15,7 +15,14 @@ import { isImportedWhy } from "../records";
 import { type InstanceContext, verbRoutes } from "./verb-routes";
 
 /** The verbs whose answer is an act (see-graph#D28) when it did not fail or refuse, read by its exit. */
-const actingVerbs = new Set<VerbName>(["attach", "run", "resume"]);
+const actingVerbs = new Set<VerbName>([
+	"attach",
+	"run",
+	"resume",
+	"start",
+	"try",
+	"finish",
+]);
 const actingExits = new Set([0, 3, 6]);
 
 /** Whether an answer is an act, where the page says the agent is: a verb that says it acted (a lab written, a send made, call-labs D35 (5)), or one of `actingVerbs` by its exit. */
@@ -184,8 +191,10 @@ export function noteInActivity(
 	activity.addSaidOnce();
 	const act = isAct(verb, answer);
 	const text = answer.said ?? sentWords ?? activitySummaryOf(verb, answer);
-	// D2-11: a read again and again says once what it says, and an answer that tells nothing says nothing
-	if (!answer.unsaid && (act || !isToldSinceLastAct(context, text)))
+	// D2-11: a read again and again says once what it says, V1-55: as a line that joins its own work does, and an answer
+	// that tells nothing says nothing
+	const isNew = (act && !goesOn(verb)) || !isToldSinceLastAct(context, text);
+	if (!answer.unsaid && isNew)
 		activity.add({
 			kind: "verb",
 			act,
