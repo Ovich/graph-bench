@@ -13,6 +13,7 @@ import {
 import type { RunRow } from "../records";
 import { cacheLensOf } from "./cache-lens";
 import { cacheRunOf } from "./cache-reading";
+import { callsAroundIn } from "./calls-index";
 import { projectCallsOf, readAheadProjectCalls } from "./project-calls";
 
 function ofRun(
@@ -23,7 +24,7 @@ function ofRun(
 	return cacheRunOf(
 		run,
 		// G-2: the calls near the run, never every run's
-		projectCallsOf(context.records, usageOfCall, run),
+		callsAroundIn(projectCallsOf(context.records, usageOfCall, run)),
 		Cost.pricer(context),
 		options.node,
 	);
