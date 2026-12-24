@@ -11,7 +11,7 @@ import { casesIn } from "./case-cover";
 import { useExperimentsInstance } from "./instance-context";
 import "./more-cases.css";
 
-/** Under so many cases judged, a result is a first look. */
+/** What a first wave comes up to: with fewer judged, six more are offered. */
 export const FIRST_WAVE = 6;
 
 interface Offer {
@@ -61,8 +61,7 @@ export function moreCasesOf(
 					sentence: `Judge ${name} on ${left} more ${left === 1 ? "case" : "cases"}`,
 				}
 			: undefined;
-	const isFirstLook = judged < FIRST_WAVE;
-	const isSix = isFirstLook && open > FIRST_WAVE;
+	const isSix = judged < FIRST_WAVE && open > FIRST_WAVE;
 	const count = isSix ? FIRST_WAVE : open;
 	const more = isSix
 		? "six more"
@@ -72,9 +71,7 @@ export function moreCasesOf(
 		head: isSix
 			? `Run ${name} on more cases`
 			: `Run ${name} on ${more} ${count === 1 ? "case" : "cases"}`,
-		why: isFirstLook
-			? `${name} has seen only ${judged} of your ${stands.length} cases.${takes ? ` ${capital(more)} ${count === 1 ? "takes" : "take"} ${takes}.` : ""}`
-			: `${count === 1 ? "It" : "They"} would tell how firm the result is.${takes ? ` ${capital(takes)}.` : ""}`,
+		why: `${name} has run on ${judged} of your ${stands.length} cases.${takes ? ` ${capital(more)} ${count === 1 ? "takes" : "take"} ${takes}.` : ""}`,
 		sentence: `Run ${name} on ${more} ${count === 1 ? "case" : "cases"} and judge ${count === 1 ? "it" : "them"}`,
 	};
 }

@@ -159,6 +159,18 @@ test("D40: a version started while something is read is offered on the line, bes
 	expect(
 		offered(atWork({ at: 2, done: 0, of: 18, unit: "replays" }, "replaying")),
 	).toBe("Replaying v3: 0 of 18 replays v4 has started go to v4");
+	// the one at work: said once
+	expect(
+		offered({
+			...atWork({ at: 2, done: 1, of: 6, unit: "replays" }, "replaying"),
+			versions: [
+				...experiment.versions,
+				versionNamed("v4", {
+					progress: { doing: "replaying", done: 1, of: 6 },
+				}),
+			],
+		}),
+	).toBe("Replaying v4: 1 of 6 replays go to v4");
 	expect(offered({ ...experiment, phase: "ended" })).toBe(
 		"v4 has started go to v4",
 	);

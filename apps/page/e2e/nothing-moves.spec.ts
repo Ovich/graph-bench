@@ -861,7 +861,7 @@ for (const [width, height] of [
 				const seen = await read();
 				// what it changed, how many cases it was tried on, then its word (runs-cases-waves#D37)
 				expect(seen.inList).toMatch(
-					/^v1it says.*\d+ of \d+\W*(better|worse|can't tell|first look)$/,
+					/^v1it says.*\d+ of \d+\W*(better|worse|can't tell)$/,
 				);
 				expect(seen.resultsOver).toBeLessThanOrEqual(1);
 				expect(seen.cut).toEqual([]);

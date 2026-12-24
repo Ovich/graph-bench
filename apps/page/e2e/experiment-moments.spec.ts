@@ -170,7 +170,7 @@ test("under six cases a press on a count shows the cases that have such a replay
 	await openedOn(page, async (url) => {
 		await page.goto(`${url}#exp:2`);
 		const row = page.getByTestId("version-v1");
-		await expect(row).toContainText("first look");
+		await expect(row).toContainText("can't tell");
 		await expect(
 			page.locator('[data-component="NoiseBand"]'),
 			"no band before the original is read against itself",

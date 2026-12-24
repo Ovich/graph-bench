@@ -106,8 +106,8 @@ function WhatChanged(props: {
 	);
 }
 
-/** Its result in one word; under six cases judged none is said, it is a first look (runs-cases-waves#D37). It stays while
- * more of its cases run. Read against another version than the original, it says which beside it. */
+/** Its result in one word, from its first case judged on, however few (runs-cases-waves#D43). It stays while more of its cases
+ * run. Read against another version than the original, it says which beside it. */
 export function ResultWord({ experiment, version }: Shown) {
 	if (version.original) return null;
 	const verdict = decidingOf(resultVerdictsOf(experiment, version));

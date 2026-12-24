@@ -13,7 +13,6 @@ import { IntervalTip } from "./interval-tips";
 import {
 	figureOf,
 	intervalWordsOf,
-	isOneCase,
 	placesOf,
 	resultOf,
 	spreadPlacesOf,
@@ -59,7 +58,7 @@ const NoiseBand = ({ verdict }: { verdict: Verdict }) => {
 	);
 };
 
-/** The graph: its axis always, the noise band where there is one, the interval from the second case on; the band by
+/** The graph: its axis always, the noise band where there is one, the interval from the first case on; the band by
  * itself for the original, which has no result. */
 export function IntervalPlot(props: {
 	verdict: Verdict | undefined;
@@ -70,7 +69,7 @@ export function IntervalPlot(props: {
 	title?: string | undefined;
 }) {
 	const { verdict } = props;
-	const hasBar = verdict && !props.isBandAlone && !isOneCase(verdict);
+	const hasBar = verdict && !props.isBandAlone;
 	const places = hasBar ? placesOf(verdict) : undefined;
 	return (
 		<span
@@ -129,7 +128,7 @@ export function IntervalCell(props: {
 			onPress={props.onCases}
 		>
 			<span className="interval-words" data-room={WIDEST_INTERVAL}>
-				{!isBandAlone && isOneCase(verdict) ? "needs 2 cases" : words}
+				{words}
 			</span>
 			<IntervalPlot
 				verdict={verdict}
