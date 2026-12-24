@@ -136,14 +136,14 @@ export function firstMoment(moment: Moment, now = Date.now()): FirstMoment {
 			: moment === "judge"
 				? { doing: "judging", done: 4, of: 9, startedAt: ago(14) }
 				: undefined;
-	/** Two are out at once; while judging, its first case's pair is in. */
+	/** Two are out at once; while judging, four are judged: its first case's, and the first replay of the next. */
 	const unfinished: NonNullable<NowDoing["replays"]> = [1, 2, 3].flatMap(
 		(replay) =>
 			CONVERSATIONS.flatMap(({ name }, at) => {
 				const nth = (replay - 1) * 3 + at;
 				const is =
 					moment === "judge"
-						? at > 0 || replay > 2
+						? at > 1 || (at === 1 && replay > 1)
 							? "to judge"
 							: undefined
 						: (["running", "running", "next"] as const)[nth - replaysIn];
@@ -173,12 +173,13 @@ export function firstMoment(moment: Moment, now = Date.now()): FirstMoment {
 				...(progress ? { progress } : {}),
 				...(stage
 					? {
-							stands: CONVERSATIONS.map(() =>
-								progress
+							stands: CONVERSATIONS.map((_, at) =>
+								// none has its third replay yet
+								moment === "replay"
 									? "in this wave"
-									: isAt("ready")
+									: isAt("ready") || (moment === "judge" && at === 0)
 										? "judged"
-										: "not judged",
+										: "replayed",
 							),
 						}
 					: {}),
@@ -223,8 +224,8 @@ export function firstMoment(moment: Moment, now = Date.now()): FirstMoment {
 	const answerOn = (at: number, k: number, replays: number[]) =>
 		criteria.map(({ name }, on): PairReadingSummary => {
 			const [a, b] = replays.map((replay) => ANSWERS[at]?.[on]?.[replay - 1]);
-			// its first case's pair is judged first
-			const isIn = moment !== "judge" || (at === 0 && k === 0);
+			// its first case is judged first
+			const isIn = moment !== "judge" || at === 0;
 			return {
 				reading: name,
 				grader: "yes or no",
@@ -243,6 +244,11 @@ export function firstMoment(moment: Moment, now = Date.now()): FirstMoment {
 						case: name,
 						replays,
 						...(replays.every(isIn) ? {} : { toReplay: true as const }),
+						...(replays.filter(isIn).length === 1 && replays.length === 2
+							? { oneOfTwo: "in" as const }
+							: moment === "judge" && at === 1 && k === 0
+								? { oneOfTwo: "judged" as const }
+								: {}),
 						readings: answerOn(at, k, replays),
 					};
 				}),

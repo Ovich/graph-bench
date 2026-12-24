@@ -87,7 +87,7 @@ test("what it came to: nothing better, yet while it goes on; confirmed where no 
 				},
 			]),
 		);
-	expect(held([better])).toContain("▲ confirmed 6 of 6 cases");
+	expect(held([better])).toContain("▲ confirmed 6 cases");
 	expect(held([better, worse])).toContain("▲ confirmed, ▼ worse on 1");
 	expect(held([better])).not.toContain("better on");
 	// what its confirmation came to otherwise, after its count
@@ -126,7 +126,7 @@ test("V1-46: no version ran on the conversations there are: they are counted, an
 		"nothing better 1 case · 2 criteria",
 	);
 	expect(textOf(listed([{ ...there, recorded: 3, questions: [] }]))).toContain(
-		"no rubric yet 0 of 3 cases 12 min",
+		"no rubric yet 3 cases 12 min",
 	);
 });
 

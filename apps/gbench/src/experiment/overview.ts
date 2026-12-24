@@ -838,7 +838,7 @@ const withConversations = (
 				versions: each.versions.map((version, at) => {
 					const kept = record.setup.versions[at];
 					if (!kept) return version;
-					const stands = caseStandsOf(records, record, kept, version.inRound);
+					const stands = caseStandsOf(records, record, kept, version);
 					const perCase = perCaseOf(records, record, kept);
 					return {
 						...version,

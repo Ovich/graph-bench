@@ -408,16 +408,16 @@ function CountWords(props: {
 	const { stands, version, picked } = props;
 	const judged = casesIn(stands, "judged");
 	if (judged === stands.length) return props.whole;
-	const counted = (["judged", "in this wave", "not judged"] as const).flatMap(
-		(stand) => {
-			const count = casesIn(stands, stand);
-			return count
-				? [
-						`${count} ${standWords(stand, version)}${stand === "judged" && picked && !stands.includes("in this wave") ? `, ${ofThemPicked(picked, judged)}` : ""}`,
-					]
-				: [];
-		},
-	);
+	const counted = (
+		["judged", "in this wave", "replayed", "not judged"] as const
+	).flatMap((stand) => {
+		const count = casesIn(stands, stand);
+		return count
+			? [
+					`${count} ${standWords(stand, version)}${stand === "judged" && picked && !stands.includes("in this wave") && !stands.includes("replayed") ? `, ${ofThemPicked(picked, judged)}` : ""}`,
+				]
+			: [];
+	});
 	const open = casesIn(stands, "not tried");
 	return (
 		<>

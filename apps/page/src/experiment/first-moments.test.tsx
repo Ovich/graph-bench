@@ -129,19 +129,37 @@ test("the cases, a row for the first two replays and one for the third: each say
 		"3 replaying",
 		"1 · 2 in, not judged",
 		"3 not replayed yet",
-		"1 · 2 replaying",
+		"1 · 2 1 of 2 in",
 		"3 not replayed yet",
 	]);
 	expect(new Set(rowsAt("ask").map((each) => each.slice(-14)))).toEqual(
 		new Set(["in, not judged"]),
 	);
-	expect(rowsAt("judge").slice(1)).toEqual([
-		"3 with the judges",
-		"1 · 2 with the judges",
+	expect(rowsAt("judge").slice(2)).toEqual([
+		"1 · 2 1 of 2 judged",
 		"3 with the judges",
 		"1 · 2 with the judges",
 		"3 with the judges",
 	]);
+});
+
+test("what the original's rows say adds up to the count in the line, replaying and judging (D39)", () => {
+	const saidAt = (moment: Moment, whole: RegExp) =>
+		[
+			...htmlAt(moment).matchAll(
+				/<button[^>]*data-pair="\w+"[^>]*>(.*?)<\/button>/gs,
+			),
+		].reduce((sum, [, row]) => {
+			const said = wordsOf(row).replace(/^(1 · 2|3) /, "");
+			if (/^1 of 2 /.test(said)) return sum + 1;
+			if (!whole.test(said)) return sum;
+			return sum + (wordsOf(row).startsWith("1 · 2") ? 2 : 1);
+		}, 0);
+	const [, inLine] = /: (\d) of 9 replays/.exec(lineAt("replay")) ?? [];
+	expect(saidAt("replay", /^in, not judged$/)).toBe(Number(inLine));
+	const [, judgedInLine] = /: (\d) of 9 replays/.exec(lineAt("judge")) ?? [];
+	expect(saidAt("judge", /^(?!with the judges)/)).toBe(Number(judgedInLine));
+	expect(saidAt("ask", /^in, not judged$/)).toBe(9);
 });
 
 /** The left side by itself: the original's row under its name, a letter a square: judged, running, or not yet. */
@@ -162,8 +180,8 @@ test("covering one side, the other says what goes on: the original's row at the 
 		play: "oon · recording: 2 cases, 1 running",
 		budget: "ooo · Your turn 3 cases, waiting for a budget",
 		replay: "nnn · replaying: 5 of 9 replays",
-		ask: "lll · 9 replays, no rubric yet",
-		judge: "nnn · judging: 4 of 9 replays",
+		ask: "rrr · 9 replays, no rubric yet",
+		judge: "drr · judging: 4 of 9 replays",
 		ready: "ddd · judged on 3 of 3 cases",
 	});
 	const right = (moment: Moment) =>

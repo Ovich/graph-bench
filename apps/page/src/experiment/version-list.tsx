@@ -19,7 +19,7 @@ import {
 	NO_EXPERIMENT,
 	ORIGINAL_WORDS,
 } from "./before-first-version";
-import { CaseCover, casesIn } from "./case-cover";
+import { CaseCover, casesIn, standWords } from "./case-cover";
 import type { ExperimentPlace } from "./experiment-places";
 import { ListedInterval } from "./interval-graph";
 import { IntervalHead } from "./interval-tips";
@@ -134,19 +134,29 @@ export function ResultWord({ experiment, version }: Shown) {
 	);
 }
 
-/** `2 running`, `8 of 12`: how many of the cases it is judged on. */
+/** `2 running`, `2 replayed` while they wait for their judge, `8 of 12`: how many of the cases it is judged on. */
 function CasesTried({ experiment, version }: Shown) {
 	const { stands, name } = version;
 	// its row is as high before any stand is known
 	if (!stands) return <span className="cases-tried" />;
 	const running = casesIn(stands, "in this wave");
+	// in short, its row as high: the squares and the head of its cases say "not judged" beside it
+	const waiting = version.inRound?.length ? casesIn(stands, "replayed") : 0;
 	return (
 		<span className="cases-tried">
 			<CaseCover version={name} stands={stands} cases={experiment.everyCase} />
-			<small>
+			<small
+				title={
+					waiting && !running
+						? `${waiting} ${standWords("replayed", name)}`
+						: undefined
+				}
+			>
 				{running
 					? `${running} running`
-					: `${casesIn(stands, "judged")} of ${stands.length}`}
+					: waiting
+						? `${waiting} replayed`
+						: `${casesIn(stands, "judged")} of ${stands.length}`}
 			</small>
 		</span>
 	);
@@ -395,16 +405,13 @@ export function VersionList(props: {
 	);
 }
 
-/** `9 of 10 cases`: the conversations its versions ran on, of those there are; those there are once it ended with none run
- * on; `no case yet` before any is recorded. At its head and in the list of experiments. */
+/** `12 cases`: those there are; `no case yet` before any is recorded. On how many each version ran its own row says. At its
+ * head and in the list of experiments. */
 export const casesWordsOf = ({
-	cases,
 	recorded,
 	phase,
-}: OverviewExperiment): string =>
-	recorded
-		? `${cases || phase !== "ended" ? `${cases} of ` : ""}${countOf(recorded, "case")}`
-		: noneWordsOf("case", phase);
+}: Pick<OverviewExperiment, "recorded" | "phase">): string =>
+	recorded ? countOf(recorded, "case") : noneWordsOf("case", phase);
 
 /** The panel: what the experiment asks, its key figures, its versions. */
 export function VersionsPanel(props: {

@@ -1,6 +1,11 @@
 // Of every case of an experiment, those a version was tried on and those it wasn't, with what the original has on each: the
 // page's list and `show` count and say the same (runs-cases-waves#D28).
-import type { CaseStand, PerCase, UntriedCase } from "@graph-bench/contracts";
+import type {
+	CaseStand,
+	OverviewVersion,
+	PerCase,
+	UntriedCase,
+} from "@graph-bench/contracts";
 import { pairRowsOf } from "../compare";
 import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
@@ -13,7 +18,7 @@ import { itselfOf } from "./original-alone";
 import { originalReplaysOf } from "./original-replays";
 import { isJudged, workedOnBy } from "./standing-comparison";
 import { nextOfVerdict, type VersionVerdict } from "./verdict";
-import { casesAskedOf, confirmingOn, pickedOf } from "./waves";
+import { casesAskedOf, confirmingOn, pickedOf, wantedOf } from "./waves";
 import { nextVersionOn } from "./work-folder";
 
 /** In the order they came, whatever the version; one asked of it is tried, its replays in or not. */
@@ -52,13 +57,13 @@ export function untriedOf(
 	});
 }
 
-/** The cases asked of a version whose replays are in, and those of them it was judged on. What was judged stays counted: on
+/** The cases a version has replays in of, with how many, and those of them it was judged on. What was judged stays counted: on
  * an earlier rubric, or before a wave brought the case more replays, it is judged (runs-cases-waves#D4). */
 const replayedAndJudged = (
 	records: Records,
 	experiment: ExperimentRecord,
 	version: string,
-): { replayed: Set<string>; judged: Set<string> } =>
+): { replayed: ReadonlyMap<string, number>; judged: Set<string> } =>
 	records.keptUntilChanged(
 		`cases judged of exp:${experiment.n}/${version}`,
 		() => {
@@ -77,10 +82,13 @@ const replayedAndJudged = (
 				),
 			);
 			return {
-				replayed: new Set(
-					samplesOf(records, experiment.n, version).map(
-						({ caseName }) => caseName,
-					),
+				replayed: new Map(
+					[
+						...Map.groupBy(
+							samplesOf(records, experiment.n, version),
+							({ caseName }) => caseName,
+						),
+					].map(([name, its]) => [name, its.length]),
 				),
 				judged: new Set(answered),
 			};
@@ -129,7 +137,10 @@ export function caseStandsOf(
 	records: Records,
 	experiment: ExperimentRecord,
 	version: string,
-	inRound: readonly string[] = [],
+	{
+		inRound = [],
+		progress,
+	}: Pick<OverviewVersion, "inRound" | "progress"> = {},
 ): CaseStand[] | undefined {
 	const every = casesSoFar(records, experiment);
 	const isOriginal = version === originalIn(records, experiment);
@@ -139,17 +150,27 @@ export function caseStandsOf(
 		untriedOf(records, experiment, version).map((each) => each.case),
 	);
 	const confirming = confirmingOn(experiment.setup, version);
+	const wanted = wantedOf(experiment.setup, version);
+	/** Of a case the line at work runs: some of its replays are to come. */
+	const isRunning = (name: string) => {
+		const count = replayed.get(name) ?? 0;
+		const asked = wanted.get(name) ?? confirming.get(name) ?? 1;
+		return !count || (progress?.doing !== "judging" && count < asked);
+	};
 	const isItselfJudged =
 		isOriginal && itselfOf(records, experiment) !== undefined;
 	return every.map((each): CaseStand => {
 		// before its wave: judged, it stays so while the others of the wave go on, and while more replays of it come
 		if (judged.has(each.case)) return "judged";
-		if (inRound.includes(each.case)) return "in this wave";
+		if (inRound.includes(each.case))
+			return isRunning(each.case) ? "in this wave" : "replayed";
 		if (untried.has(each.case)) return "not tried";
 		return confirming.has(each.case) ||
 			(isItselfJudged && replayed.has(each.case))
 			? "judged"
-			: "not judged";
+			: replayed.has(each.case)
+				? "replayed"
+				: "not judged";
 	});
 }
 

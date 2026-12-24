@@ -181,9 +181,14 @@ export interface WaveCase {
 	picked?: true;
 }
 
-/** Where a version stands on a case: judged by the questions in force; run by the line at work; asked of it and not judged,
- * its replays in or not; or never tried (runs-cases-waves#D37). */
-export type CaseStand = "judged" | "in this wave" | "not judged" | "not tried";
+/** Where a version stands on a case: judged by the questions in force; run by the line at work; replayed, its judge to come;
+ * asked of it, no replay in; or never tried (runs-cases-waves#D37). */
+export type CaseStand =
+	| "judged"
+	| "in this wave"
+	| "replayed"
+	| "not judged"
+	| "not tried";
 
 /** What a version's replays took so far, a case of it: the time some of them were out, whatever ran at once, and their cost. */
 export interface PerCase {

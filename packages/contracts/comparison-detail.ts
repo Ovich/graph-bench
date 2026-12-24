@@ -110,6 +110,8 @@ export interface PairRow {
 	onLaterRubric?: true;
 	/** The original's own, by their place in the case, from 1: the two judged against each other, or one left over. */
 	replays?: number[];
+	/** Of those two, how far one is ahead of the other: in while the other is to come, judged while the other is not yet. */
+	oneOfTwo?: "in" | "judged";
 	readings: PairReadingSummary[];
 }
 

@@ -122,9 +122,11 @@ const standsOf = (cases: number, tried: Tried): CaseStand[] =>
 		tried.went.some(([place]) => place === at)
 			? "judged"
 			: tried.round?.cases.includes(at)
-				? "in this wave"
+				? tried.round.isWithJudges
+					? "replayed"
+					: "in this wave"
 				: tried.unjudged?.includes(at)
-					? "not judged"
+					? "replayed"
 					: "not tried",
 	);
 
