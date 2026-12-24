@@ -4,6 +4,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import type { VerbRequest } from "@graph-bench/contracts";
 import type { VersionRecord } from "../records";
 import { Halts } from "./halts";
+import { Overview } from "./overview";
 import { type Shop, shopWith } from "./shop.fixture";
 import { isExperimentAddress, showExperiment } from "./show-verb";
 
@@ -126,7 +127,9 @@ test("V8-9, D5-1: a line ended short of its stage, nothing at work: show heads s
 test("a version's verdict again, and one case: both outputs, what each judge chose and why, the model's raw answer", async () => {
 	const shop = await shopWithTwo();
 	const verdict = show(shop, "v2");
-	expect(verdict.text).toContain("worse         says when: 6 of 6 cases down");
+	expect(verdict.text).toContain(
+		"worse         says when (judge): worse 18 · same 0 · better 0 · 18 replays",
+	);
 	// served by a bench, an answer carries the place the person opens
 	shop.context.pageUrl = "http://localhost:47100/";
 	expect(show(shop, "v2").page).toMatch(
@@ -171,15 +174,15 @@ test("two versions side by side: judged against each other where a try asked it,
 	const apart = show(shop, "v2", { against: "v1" });
 	expect(apart.text.split("\n")).toEqual([
 		"v2 against v1, each judged against the original alone",
-		"  says when: v2 worse · v1 better",
-		"  kind: v2 worse · v1 no loss seen",
-		"  length: v2 no loss seen · v1 no loss seen",
+		"  says when (judge): v2 worse · v1 better",
+		"  kind (judge): v2 worse · v1 no loss seen",
+		"  length (check): v2 no loss seen · v1 no loss seen",
 	]);
 	await shop.judged(
 		shop.tryIt(shop.worktree("c", "Monday", "a"), { against: "v1" }),
 	);
 	expect(show(shop, "v3", { against: "v1" }).text).toContain(
-		"v3 against v1\n  says when: can't tell · 0 of 6 cases up, 0 down\n  kind: worse · 6 of 6 cases down",
+		"v3 against v1\n  says when (judge): can't tell · worse 0 · same 18 · better 0 · 18 replays\n  kind (judge): worse · worse 18 · same 0 · better 0 · 18 replays",
 	);
 	expect(show(shop, "v3", { against: "v8" }).exit).toBe(2);
 });
@@ -236,7 +239,7 @@ test("C3-7: show original reads like a version: its replays kept, its cases, whe
 	const shop = await shopWithTwo();
 	const answer = show(shop, "original");
 	expect(answer.text).toMatch(
-		/^exp:1 · original · on 6 cases, 3 replays, against itself\n {2}says when: the original against itself −\d+ to \+\d+\n/,
+		/^exp:1 · original · on 6 cases, 3 replays, against itself\n {2}says when \(judge\): the original against itself −\d+ to \+\d+\n/,
 	);
 	expect(answer.text).toMatch(
 		/\n {2}18 replays kept; one is read with gbench show original\/r\d+\n {2}cases: r1/,
@@ -290,7 +293,11 @@ test("V6-1: a version not judged yet reads not judged, never a verdict word; whi
 	for (const address of ["v1", "exp:1/v1"]) {
 		const answer = show(shop, address);
 		const lines = answer.text.split("\n");
-		expect(answer.text).not.toMatch(/can't tell|not judged yet|better|worse/);
+		// the check's answers are in: it alone has a result
+		const waited = lines.filter((each) => !each.includes("length (check): "));
+		expect(waited.join("\n")).not.toMatch(
+			/can't tell|not judged yet|better|worse/,
+		);
 		expect(lines).toContain(`  ${"not judged".padEnd(14)}${notJudged}`);
 		expect(lines).toContain(cause as string);
 		expect(lines).toContain(waiting as string);
@@ -306,7 +313,7 @@ test("V6: show <version> --against original carries each question's reason as sh
 	const against = show(shop, "v2", { against: "original" }).text.split("\n");
 	expect(against[0]).toBe("v2 against original");
 	for (const name of ["says when", "kind", "length"]) {
-		const line = own.find((each) => each.includes(` ${name}: `)) ?? "";
+		const line = own.find((each) => each.includes(` ${name} (`)) ?? "";
 		const [, label = "", text = ""] =
 			/^ {2}(\S.*?)? {2,}[^:]+: (.*)$/.exec(line) ?? [];
 		const word =
@@ -315,7 +322,8 @@ test("V6: show <version> --against original carries each question's reason as sh
 				.slice(0, own.indexOf(line))
 				.map((each) => /^ {2}(\S.*?) {2,}/.exec(each)?.[1])
 				.findLast(Boolean);
-		expect(against).toContain(`  ${name}: ${word} · ${text}`);
+		const by = name === "length" ? "check" : "judge";
+		expect(against).toContain(`  ${name} (${by}): ${word} · ${text}`);
 	}
 });
 
@@ -326,4 +334,31 @@ test("V8-9: after a line ends, show says nothing is under way, never only the st
 	const lines = show(shop).text.split("\n");
 	expect(lines).toContain("  now: nothing under way");
 	expect(lines.filter((each) => each.startsWith("  now: "))).toHaveLength(1);
+});
+
+test("D39: show <version> --judging: from the replays judged to the judgments, a line each, as the page has them; without it, nothing of it", async () => {
+	const shop = await shopWithTwo();
+	const { records } = shop;
+	const [comparison] = records.comparisons
+		.of(1)
+		.filter(({ setup }) => setup.b === "v2" && setup.a === "original");
+	const given = records.comparisons
+		.judgements(comparison?.n ?? 0)
+		.filter(({ from }) => from.endsWith(".jsonl")).length;
+	const plain = show(shop, "v2");
+	expect(plain.text).not.toContain("  judging ");
+	const { text, data } = show(shop, "v2", { judging: true });
+	expect(text).toMatch(/\n {2}judging {7}18 replays judged\n/);
+	expect(text).toContain("× 2 questions a judge answers");
+	expect(text).toContain(`= ${given} judgments`);
+	const { judging } = data as { judging: { says: string; count: number }[] };
+	expect(judging).toEqual((plain.data as { judging: [] }).judging);
+	const stage = Overview.of(records)
+		.experiments[0]?.versions.find(({ name }) => name === "v2")
+		?.stage?.times?.find(({ at }) => at === 3);
+	expect(stage).toMatchObject({ done: 18, of: 18 });
+	expect(stage?.sum).toEqual(judging);
+	expect(show(shop, "original", { judging: true }).text).toMatch(
+		/ {2}judging {7}12 replays judged\n/,
+	);
 });

@@ -9,7 +9,6 @@ import {
 	type OverviewComparison,
 	type OverviewExperiment,
 	type OverviewVersion,
-	type ReplaysWent,
 	standingWordOf,
 	type VersionStop,
 } from "@graph-bench/contracts";
@@ -83,8 +82,7 @@ function verdictsShown(
 					cases: each.cases,
 					moved: each.moved,
 					needed: each.needed,
-					...(each.replays ? { replays: each.replays } : {}),
-					...(each.picked ? { picked: wentOf(each.picked) } : {}),
+					...(each.went ? { went: each.went } : {}),
 					...(each.noVerdict ? { noVerdict: each.noVerdict } : {}),
 					...(each.winRate ? { winRate: each.winRate } : {}),
 					...(each.difference ? { difference: each.difference } : {}),
@@ -96,12 +94,6 @@ function verdictsShown(
 				},
 	);
 }
-
-const wentOf = ({ better, same, worse }: ReplaysWent): ReplaysWent => ({
-	better,
-	same,
-	worse,
-});
 
 function comparisonShown(
 	records: RecordsReader,
@@ -122,12 +114,12 @@ function comparisonShown(
 }
 
 const unitOf = ({ doing }: Pick<Standing, "doing">) =>
-	doing === "judging" ? "judgments" : "replays";
+	doing === "judging" ? "replays judged" : "replays";
 
 /** What a stage left short with no line at work on it ends on: the page's word for it, and show's head (D5-1). */
 const STOPPED_SHORT = ", stopped";
 
-/** A standing in the words the page and the CLI both say: `replaying v21 · 7 of 18 replays`, `judging v21 · 40 of 72 judgments`. */
+/** A standing in the words the page and the CLI both say: `replaying v21 · 7 of 18 replays`, `judging v21 · 18 of 24 replays judged`. */
 function stageWordsOf(
 	{ at, done, of, doing }: Standing,
 	version: string,
@@ -295,9 +287,9 @@ export function judgeFilesWaitingWords(
 	return `${files} judge file${files === 1 ? "" : "s"} waiting${split}: gbench judge`;
 }
 
-/** D3-4: some of its judgments still to come. */
+/** D3-4: some of its replays still to judge. */
 const isJudgingLeft = ({ unit, done = 0, of = 0 }: ExperimentStage) =>
-	unit === "judgments" && done < of;
+	unit === "replays judged" && done < of;
 
 /** The comparison that confirmed a version, while that is what was last found of it. */
 function confirmationIn(
@@ -844,7 +836,7 @@ export const Overview = {
 	},
 	/**
 	 * The brief's lines of the experiment side (T116d): `instance: idle` or `instance: busy · exp:3, below`, then the
-	 * running experiment's stage and its judge files waiting, `experiment exp:3 running: judging v2 · 40 of 72 judgments · 4
+	 * running experiment's stage and its judge files waiting, `experiment exp:3 running: judging v2 · 18 of 24 replays judged · 4
 	 * judge files waiting`.
 	 */
 	briefLines: (records: Records): string[] => {

@@ -5,6 +5,7 @@ import type {
 	CriterionVerdict,
 	PairReadingSummary,
 	PairRow,
+	Way,
 } from "@graph-bench/contracts";
 
 /** A spread from here on marks the case unstable: two grade points apart, a check both passing and failing. */
@@ -49,6 +50,9 @@ function spreadOf(rows: PairRow[]): CaseSummary["spread"] {
 	return widest;
 }
 
+const wayOf = (delta: number): Way =>
+	delta > 0 ? "better" : delta < 0 ? "worse" : "same";
+
 /** Each case of the pairs, in their order, with its paired differences from the verdicts, the same cases they count, and what they count it with. */
 export function caseSummariesOf(
 	rows: PairRow[],
@@ -56,21 +60,21 @@ export function caseSummariesOf(
 	conversations: Record<string, string> = {},
 	picked: readonly string[] = [],
 ): CaseSummary[] {
+	const main = verdicts.find(({ guardrail }) => !guardrail);
 	return [...Map.groupBy(rows, (row) => row.case)].map(([name, held]) => {
 		const spread = spreadOf(held);
 		const conversation = conversations[name];
+		const onGoal = main?.deltas.find((each) => each.case === name)?.delta;
 		return {
 			case: name,
 			...(conversation ? { conversation } : {}),
 			pairs: held.length,
 			deltas: verdicts.flatMap((verdict) => {
-				const found = [
-					...verdict.deltas,
-					...(verdict.picked?.deltas ?? []),
-				].find((each) => each.case === name);
+				const found = verdict.deltas.find((each) => each.case === name);
 				return found ? [{ reading: verdict.reading, delta: found.delta }] : [];
 			}),
 			spread,
+			...(onGoal === undefined ? {} : { goal: wayOf(onGoal) }),
 			unstable: spread.value >= UNSTABLE_SPREAD,
 			...(picked.includes(name) ? { picked: true as const } : {}),
 		};

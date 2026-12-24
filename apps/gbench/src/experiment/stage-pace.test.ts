@@ -14,10 +14,16 @@ test("T150: estimating until 2 are in", () => {
 	).toEqual({ words: "estimating…", how: "told once 2 replays are in" });
 	expect(
 		timeLeftOf(
-			{ startedAt: T0, doneAt: at(1), toGo: 56, unit: "judgment" },
+			{
+				startedAt: T0,
+				doneAt: at(1),
+				toGo: 56,
+				unit: "answer",
+				replaysToGo: 19,
+			},
 			T0 + 1.5 * MINUTE,
 		),
-	).toEqual({ words: "estimating…", how: "told once 2 judgments are in" });
+	).toEqual({ words: "estimating…", how: "told once 2 answers are in" });
 });
 
 test("T150: since the stage started while that is shorter than 5 min", () => {

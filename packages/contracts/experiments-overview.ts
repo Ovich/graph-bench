@@ -32,7 +32,9 @@ export interface OverviewVerdict {
 	moved?: { up: number; down: number };
 	/** V5-4: how many of what it counts a result needs, for why too few can't tell (CriterionVerdict's). */
 	needed?: number;
-	/** Under six conversations, how its replays went; the picked cases' beside; why there is no verdict (CriterionVerdict's). */
+	/** How its replays went; why there is no verdict (CriterionVerdict's). */
+	went?: ReplaysWent;
+	/** Sent no more (CriterionVerdict's). */
 	replays?: ReplaysWent;
 	picked?: ReplaysWent;
 	noVerdict?: string;
@@ -95,8 +97,8 @@ export interface ExperimentStage {
 	at: 0 | 1 | 2 | 3 | 4 | 5;
 	done?: number;
 	of?: number;
-	/** What `done` and `of` count. */
-	unit?: "cases" | "replays" | "judgments";
+	/** What `done` and `of` count; `judgments` is sent no more (runs-cases-waves#D39), it goes once the page reads it no more. */
+	unit?: "cases" | "replays" | "replays judged" | "judgments";
 	words: string;
 	/** While under way: when `done` last moved; a rate limit's next try. */
 	since?: string;
@@ -127,7 +129,8 @@ export interface ExperimentStage {
 export interface StageTimeLeft {
 	/** `about 15 min left`, `under a minute left`, `estimating…` before 2 are in. */
 	words: string;
-	/** `19 replays to go at 1.3 a minute (the last 5 min)`, `told once 2 replays are in`. */
+	/** `19 replays to go at 1.3 a minute (the last 5 min)`, `6 replays to judge, at 12 answers a minute (the last 5 min)`,
+	 * `told once 2 replays are in`. */
 	how: string;
 }
 
@@ -142,8 +145,8 @@ export interface StageTimes {
 	startedAt?: string;
 	/** ISO: its last one in, once all are. */
 	endedAt?: string;
-	/** Replays reused from an earlier experiment, none of this one's time: the box says `reused` (D2-6); judgments, all of
-	 * them the answers the same outputs had before. */
+	/** Replays reused from an earlier experiment, none of this one's time: the box says `reused` (D2-6); of judging, all of
+	 * them, their answers those the same outputs had before. */
 	reused?: number;
 	/** ISO: the first of its replays sent, when none was sent for this version. */
 	reusedFrom?: string;
@@ -155,6 +158,17 @@ export interface StageTimes {
 	waves?: { done: number; of: number }[];
 	/** Done over more than one line, how many: no one duration is said across them (V8-8). */
 	lines?: number;
+	/** Of judging, where a judge is asked: how the replays judged lead to the judgments in (runs-cases-waves#D39). */
+	sum?: SumLine[];
+}
+
+/** A line of a sum that adds up, printed as it is, in its order. */
+export interface SumLine {
+	/** `replays judged`, `new, by 10 judges`. */
+	says: string;
+	count: number;
+	/** What it does to the lines above, none on the first: `is` is what they come to, `part` a share of that. */
+	by?: "times" | "less" | "more" | "is" | "part";
 }
 
 /** A case as one wave added it: the replays asked of it before, and those it was brought to. */
@@ -162,7 +176,7 @@ export interface WaveCase {
 	case: string;
 	from: number;
 	to: number;
-	/** Picked by name before this version drew it: worked on, never counted. */
+	/** Picked by name before this version drew it. */
 	picked?: true;
 }
 

@@ -49,7 +49,7 @@ const JUDGES_WAIT: JudgesWait = {
 };
 
 /**
- * V5-5: the judgments a change of the questions asks again on the kept replays, by what changed, one line each: the one
+ * V5-5: the kept replays a change of the questions has judged again, by what changed, one line each: the one
  * count try and finish say as they draw them again.
  */
 function reaskedLines(
@@ -59,10 +59,10 @@ function reaskedLines(
 ): string[] {
 	const byWhat = new Map<
 		string,
-		{ asked: number; of: number; names: Set<string> }
+		{ asked: Set<string>; of: Set<string>; names: Set<string> }
 	>();
 	for (const each of asked)
-		for (const { was, now, ...count } of Compare.notCountedNow(
+		for (const { was, now, replays } of Compare.notCountedNow(
 			{ records },
 			experiment,
 			each,
@@ -70,16 +70,22 @@ function reaskedLines(
 			const what = Bun.deepEquals(JSON.parse(JSON.stringify(now)), was)
 				? "judged before whole reads"
 				: whatChanged(was, now);
-			const told = byWhat.get(what) ?? { asked: 0, of: 0, names: new Set() };
-			told.asked += count.asked;
-			told.of += count.of;
+			const told = byWhat.get(what) ?? {
+				asked: new Set(),
+				of: new Set(),
+				names: new Set(),
+			};
+			// a replay is another beside another version
+			for (const which of ["asked", "of"] as const)
+				for (const replay of replays[which])
+					told[which].add(`${each.a}/${each.b}\n${replay}`);
 			told.names.add(now.name);
 			byWhat.set(what, told);
 		}
 	return [...byWhat].map(
 		([what, { asked: again, of, names }]) =>
 			// C3-8: in plain words, the new replays said apart
-			`${what}: ${again} of ${plural(of, "judgment")} asked again on the replays already kept${again < of ? " (the rest unchanged)" : ""}; no new replays (${[...names].join(", ")})`,
+			`${what}: ${again.size} of ${plural(of.size, "replay")} judged again${again.size < of.size ? " (the rest unchanged)" : ""}; no new replays (${[...names].join(", ")})`,
 	);
 }
 

@@ -174,6 +174,8 @@ test("V1-30, V1-31, V1-33: a further wave at work: started from its first moment
 	await shop.judged(shop.tryIt(shop.worktree("a", SOONER), { cases: "3" }));
 	const before = boxSeen(shop, "v1", 3)?.of ?? 0;
 	expect(before).toBeGreaterThan(0);
+	const ofOriginal = boxSeen(shop, "original", 3)?.of ?? 0;
+	expect(ofOriginal).toBeGreaterThan(0);
 	const { starting, replaying } = watched(shop, () => versionSeen(shop, "v1"));
 	const judges = shop.ways.wait;
 	shop.ways.wait = NO_JUDGE;
@@ -192,7 +194,7 @@ test("V1-30, V1-31, V1-33: a further wave at work: started from its first moment
 	expect(asked?.done).toBe(before);
 	expect(asked?.of).toBeGreaterThan(before);
 	// the original against itself is its own box's, at work too
-	expect(boxSeen(shop, "original", 3)?.done).toBe(0);
+	expect(boxSeen(shop, "original", 3)?.done).toBe(ofOriginal);
 	shop.ways.wait = judges;
 	await shop.judged(shop.tryIt("v1", { cases: "10" }));
 	const after = boxSeen(shop, "v1", 3);
@@ -223,7 +225,8 @@ test("V1-31: a confirmation's total is the same while it is judged and once it i
 	const asked = new Set<number>();
 	const watching = setInterval(() => {
 		const { stage } = versionSeen(shop, "v1") ?? {};
-		if (stage?.at === 4 && stage.unit === "judgments") asked.add(stage.of ?? 0);
+		if (stage?.at === 4 && stage.unit === "replays judged")
+			asked.add(stage.of ?? 0);
 	}, 1);
 	try {
 		await shop.judged(shop.confirm("v1", "8"));

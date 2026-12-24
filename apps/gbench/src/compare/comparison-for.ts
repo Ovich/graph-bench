@@ -2,6 +2,7 @@
 // on changed, drawn again while no judge answered it, else a new one. What the experiment's judges already answered,
 // handed out alike (the same question, the same outputs shown in the same order), is kept: a changed question or reader
 // asks judges only about what it changed (T143).
+
 import { createHash } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -35,6 +36,7 @@ import {
 	judgesFolderOf,
 	writeJudgeFile,
 } from "./judge-files";
+import { replaysAskedAgain } from "./replays-judged";
 import { verdictBarOf } from "./verdict-bar";
 
 /** An experiment as its comparisons are judged: its questions, its versions, its cases by name. */
@@ -51,7 +53,7 @@ export interface JudgedExperiment {
 	) => ReadonlyMap<string, number>;
 	/** What each wave of `b` added, on the cases a comparison of it reads: the order its pairs are named in. */
 	askedByWave?: (of: Pick<Sides, "b" | "isConfirming">) => AskedByWave;
-	/** The cases a version was given by name before it drew them: judged, never counted. */
+	/** The cases a version was given by name before it drew them. */
 	pickedBy?: (version: string) => readonly string[];
 	references?: Record<string, unknown>;
 	/** The samples it holds of a version. */
@@ -88,14 +90,12 @@ export function askedOf(
 	experiment: JudgedExperiment,
 	{ a, b, isConfirming = false }: Sides,
 ): Asked {
-	const picked = a === b ? (experiment.pickedBy?.(a) ?? []) : [];
 	const wanted = experiment.askedOn(a, { b, isConfirming });
-	// a version against itself says how far chance moves what is counted, where two replays were asked of it: others it has
-	// there are what confirms a version, read apart
+	// a version against itself is read where two replays were asked of it: others it has there are what confirms a version,
+	// read apart
 	const names = new Set(
 		namesOn(experiment, { a, b, isConfirming }).filter(
-			(name) =>
-				a !== b || ((wanted.get(name) ?? 0) > 1 && !picked.includes(name)),
+			(name) => a !== b || (wanted.get(name) ?? 0) > 1,
 		),
 	);
 	const on = (version: string) =>
@@ -272,7 +272,11 @@ export function reaskOf(
 	{ records }: Context,
 	asked: Asked,
 	question: RubricCriterion,
-): { asked: number; of: number } {
+): {
+	asked: number;
+	of: number;
+	replays: ReturnType<typeof replaysAskedAgain>;
+} {
 	const { setup } = drawComparison({
 		...drawAskedOf(records, asked, 0),
 		criteria: [question],
@@ -282,6 +286,7 @@ export function reaskOf(
 	return {
 		asked: itemsIn(setup.files.filter((file) => !file.reused)),
 		of: itemsIn(setup.files),
+		replays: replaysAskedAgain(setup),
 	};
 }
 

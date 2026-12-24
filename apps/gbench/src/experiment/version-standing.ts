@@ -1,7 +1,11 @@
 // Where a version stands in its round, from its records: its replays, then its judges, then the same on what confirms it;
 // each count with its times and the stages it went through (T149). The overview words and times them.
 import { isDeepStrictEqual } from "node:util";
-import type { OverviewVersion, VersionProgress } from "@graph-bench/contracts";
+import type {
+	OverviewVersion,
+	SumLine,
+	VersionProgress,
+} from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import type {
 	ComparisonRecord,
@@ -20,6 +24,8 @@ import { Work } from "./work";
  * the stages it went through to get there (T149).
  */
 export type Standing = VersionProgress & {
+	/** Of its judging: how the replays judged lead to the judgments in. */
+	sum?: SumLine[];
 	at: 1 | 2 | 3 | 4;
 	timed: StageTimed;
 	track: Standing[];
@@ -27,22 +33,6 @@ export type Standing = VersionProgress & {
 
 export const isLeft = ({ done, of }: Pick<VersionProgress, "done" | "of">) =>
 	done < of;
-
-/** Everything a comparison asks its judges, what earlier ones answered too: the pair or replay each is on, and whether it is in. */
-function judgmentsOf(
-	records: RecordsReader,
-	comparison: ComparisonRecord,
-): { on: string; isIn: boolean }[] {
-	const answered = new Set(
-		records.comparisons
-			.judgements(comparison.n)
-			.map(({ from, item }) => `${from}\n${item}`),
-	);
-	return Compare.itemsOf(comparison).map(({ from, item, on }) => ({
-		on,
-		isIn: answered.has(`${from}\n${item}`),
-	}));
-}
 
 /** Those of the same two that asked judges what this one counts, itself among them: a wave each, on a question it asks
  * still; what confirms a version is one alone. */
@@ -88,23 +78,33 @@ const keptTimedOf = (
 	return { startedAt: Math.min(...drawnAt), doneAt: drawnAt, reused };
 };
 
-/** The judgments of these comparisons, one count: a version's newest holds what every wave before it was judged on. */
+/** The replays judged in these comparisons, one count: a version's newest holds what every wave before it was judged on. */
 export function judgingIn(
 	records: RecordsReader,
 	comparisons: readonly ComparisonRecord[],
 ): Standing {
-	const asked = comparisons.flatMap((each) => judgmentsOf(records, each));
+	const replays = comparisons.flatMap((each) =>
+		Compare.replaysJudged(records, each),
+	);
+	const answers = comparisons.map((each) => Compare.judgmentsIn(records, each));
+	const asked = answers.reduce((sum, { of }) => sum + of, 0);
+	const sum = comparisons.flatMap(
+		(each) => Compare.judgingSumOf(records, each) ?? [],
+	);
 	const timedBy = comparisons.flatMap((each) => askedByWave(records, each));
 	return {
 		at: 3,
 		doing: "judging",
-		done: asked.filter(({ isIn }) => isIn).length,
-		of: asked.length,
-		timed:
-			timedBy.length || !asked.length
+		done: replays.filter(({ isJudged }) => isJudged).length,
+		of: replays.length,
+		timed: {
+			...(timedBy.length || !asked
 				? wavesTimedOf(records, timedBy)
 				: // V1-20: with nothing asked of a judge, those kept from before are its judging, in as it was drawn
-					keptTimedOf(comparisons, asked.length),
+					keptTimedOf(comparisons, replays.length)),
+			answersToGo: asked - answers.reduce((all, { done }) => all + done, 0),
+		},
+		...(sum.length ? { sum } : {}),
 		track: [],
 	};
 }
@@ -181,19 +181,20 @@ export function byWaveOf(
 		const { setup } = judgedIn;
 		const seen = new Map<string, number>();
 		const placeOfPair = new Map<string, string>();
-		for (const { id, case: name, a, b } of setup.pairs) {
+		for (const { id, case: name } of setup.pairs) {
 			const at = seen.get(name) ?? 0;
 			seen.set(name, at + 1);
-			const place = `${name}\n${isOriginal ? 2 * at + 1 : at}`;
-			for (const each of [id, a, b]) placeOfPair.set(each, place);
+			placeOfPair.set(id, `${name}\n${isOriginal ? 2 * at + 1 : at}`);
 		}
-		const items = judgmentsOf(records, judgedIn).map(({ on, isIn }) => ({
-			place: placeOfPair.get(on) ?? "",
-			isIn,
-		}));
+		const replays = Compare.replaysJudged(records, judgedIn).map(
+			({ pair, isJudged }) => ({
+				place: placeOfPair.get(pair) ?? "",
+				isJudged,
+			}),
+		);
 		return counted(
-			items.filter(({ isIn }) => isIn).map(({ place }) => place),
-			items.map(({ place }) => place),
+			replays.filter(({ isJudged }) => isJudged).map(({ place }) => place),
+			replays.map(({ place }) => place),
 		);
 	};
 	if (isOriginal) return { 1: replaysIn(version), 3: judged() };

@@ -27,7 +27,7 @@ import { filesToCome } from "./judge-turns";
 import { pairAnswersOf } from "./pair-answers";
 import { handOutSmaller } from "./partly-read";
 import { byChanceOf } from "./verdict-bar";
-import { besideSpread, countedApart, pairsACase, verdictsOf } from "./verdicts";
+import { besideSpread, pairsACase, verdictsOf } from "./verdicts";
 
 /**
  * The answers its judges wrote since the last read, recorded, those read partly handed out again smaller (T49); how many
@@ -68,16 +68,13 @@ export const verdictsRead = (
 		filesToCome(records, comparison),
 	);
 
-/** The cases compared and the threads they come from, as the draw counted them: those picked by name when alone. */
+/** The cases compared and the threads they come from, as the draw counted them. */
 function countsOf(setup: ComparisonRecord["setup"]): {
 	cases: number;
 	threads: number;
 } {
 	const { pairs, threads } = setup;
-	const { counted } = countedApart(setup, pairs);
-	const names = [
-		...new Set((counted.length ? counted : pairs).map((pair) => pair.case)),
-	];
+	const names = [...new Set(pairs.map((pair) => pair.case))];
 	return {
 		cases: names.length,
 		threads: new Set(names.map((name) => threads[name])).size,
@@ -342,10 +339,10 @@ const percentText = (share = CONFIDENCE) =>
 
 const DELTAS_SHOWN = 5;
 
-/** Under six conversations its replays are all there is to say: no score, no interval (runs-cases-waves#D5). */
+/** Under six conversations its replays are all there is to say: no score, no interval (runs-cases-waves#D7). */
 const isFew = ({ standing }: CriterionVerdict) => standing === "too few cases";
 
-/** `better`, or, under six conversations, `8 replays better, 1 worse`. */
+/** `better`, or, under six conversations, `worse 1 · same 0 · better 8 · 9 replays`. */
 const standingText = (verdict: CriterionVerdict) =>
 	isFew(verdict) ? fewWordsOf(verdict) : verdict.standing;
 
@@ -419,7 +416,7 @@ function verdictLines(
 		.slice(0, DELTAS_SHOWN)
 		.map(({ case: of, delta }) => `${of} ${signed(delta, 2)}`);
 	return [
-		said.join(" · ").replace(": · ", ": "),
+		said.join(" · ").replace(":  · ", ": "),
 		...(verdict.failsNow
 			? [
 					`    passed before, fails now on ${plural(verdict.failsNow.length, "case")}: ${verdict.failsNow.map((each) => `${each.case} ${each.before} → ${each.now}`).join(", ")}`,

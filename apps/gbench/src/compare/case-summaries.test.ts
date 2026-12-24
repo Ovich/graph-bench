@@ -100,6 +100,30 @@ test("a case whose own samples spread two grade points or more, or whose picks g
 	});
 });
 
+test("each case says how it went on the first question to improve, by its mean, never by the most of its replays", () => {
+	const verdictOf = (reading: string, deltas: number[], guardrail?: object) =>
+		({
+			reading,
+			guardrail,
+			deltas: deltas.map((delta, at) => ({ case: `c${at + 1}`, delta })),
+		}) as unknown as CriterionVerdict;
+	const pairs = ["c1", "c2", "c3", "c4"].map((of, at) =>
+		row(`p${at}`, of, { a: 3, b: 3 }, 0.5),
+	);
+	const cases = caseSummariesOf(pairs, [
+		verdictOf("polite", [-1, -1, -1, -1], {}),
+		// two replays a little better, one much worse: worse
+		verdictOf("tone", [0.4, 0, -0.2]),
+		verdictOf("short", [-1, -1, -1, -1]),
+	]);
+	expect(cases.map(({ goal }) => goal)).toEqual([
+		"better",
+		"same",
+		"worse",
+		undefined,
+	]);
+});
+
 /** Shares that cancel out only when they are added in one order, so a list worked out otherwise would show. */
 const SHARES = [0, 1 / 3, 0.1, 0.5, 0.7, 2 / 3, 1];
 
