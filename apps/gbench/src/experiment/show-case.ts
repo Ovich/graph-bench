@@ -5,7 +5,7 @@ import {
 	type PairJudgement,
 	reasonInNames,
 } from "@graph-bench/contracts";
-import { Compare, ordersOf, pairAnswersOf, readTextsOf } from "../compare";
+import { answersByPair, Compare, ordersOf, readTextsOf } from "../compare";
 import { gbenchLine } from "../lib/command-lines";
 import { localTimeText } from "../lib/local-time";
 import { moneyText } from "../lib/money-text";
@@ -84,6 +84,17 @@ export interface CaseShown {
 	pair?: DrawnPair;
 }
 
+/** A version's replays of a case, in the order `show` numbers them. */
+export const replaysOn = (
+	records: Records,
+	{ n }: Pick<ExperimentRecord, "n">,
+	version: string,
+	name: string,
+): SampleRecord[] =>
+	samplesOf(records, n, version, name).sort(
+		(one, other) => numberOf(one) - numberOf(other),
+	);
+
 export function caseOf(
 	records: Records,
 	experiment: ExperimentRecord,
@@ -91,10 +102,7 @@ export function caseOf(
 	name: string,
 	replay?: number,
 ): CaseShown | undefined {
-	const on = (of: string) =>
-		samplesOf(records, experiment.n, of, name).sort(
-			(one, other) => numberOf(one) - numberOf(other),
-		);
+	const on = (of: string) => replaysOn(records, experiment, of, name);
 	const samples = on(version);
 	if (!samples.length) return undefined;
 	const original = originalIn(records, experiment);
@@ -108,12 +116,12 @@ export function caseOf(
 		version === original
 			? undefined
 			: holding(records, experiment, reference, version, name);
+	const byPair = comparison && answersByPair(records, comparison);
 	const pairs = (comparison?.setup.pairs ?? [])
 		.filter((pair) => pair.case === name)
 		.map((pair) => ({
 			pair,
-			answers:
-				(comparison && pairAnswersOf(records, comparison, pair.id)) ?? [],
+			answers: byPair?.get(pair.id) ?? [],
 		}));
 	const worst = [...pairs].sort(
 		(one, other) => lossesOf(other.answers) - lossesOf(one.answers),

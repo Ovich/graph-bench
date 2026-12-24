@@ -21,9 +21,9 @@ import {
 	standingWordOf,
 } from "@graph-bench/contracts";
 import {
+	answersByPair,
 	Compare,
 	judgesOf,
-	pairAnswersOf,
 	pairRowsOf,
 	shareOf,
 } from "../compare";
@@ -285,13 +285,14 @@ function withoutCases(
 function casesLost(records: Records, comparison: ComparisonRecord): CaseLost[] {
 	const { a, b, pairs } = comparison.setup;
 	const byCase = Map.groupBy(pairs, (pair) => pair.case);
+	const byPair = answersByPair(records, comparison);
 	return [...byCase]
 		.flatMap(([of, held]) => {
 			const losses = new Map<string, { lost: number; why?: string }>();
 			for (const pair of held) {
-				const answers = (
-					pairAnswersOf(records, comparison, pair.id) ?? []
-				).filter(({ reading }) => !isFirstAsked(reading));
+				const answers = (byPair.get(pair.id) ?? []).filter(
+					({ reading }) => !isFirstAsked(reading),
+				);
 				for (const [reading, its] of Map.groupBy(
 					answers,
 					(each) => each.reading,

@@ -60,7 +60,12 @@ export { isComparisonAddress, showComparisonAnswer } from "./comparison-show";
 export { type Confirmation, confirmationOf } from "./confirmation";
 export { pairNamesOf } from "./drawn-pairs";
 export type { HandedOut } from "./judge-turns";
-export { ordersOf, pairAnswersOf, pairRowsOf } from "./pair-answers";
+export {
+	answersByPair,
+	ordersOf,
+	pairAnswersOf,
+	pairRowsOf,
+} from "./pair-answers";
 export { readableReplayOf } from "./readable-replay";
 export { CONVERSATIONS_LEAST } from "./settles";
 export { caseStoreView, storeViewLines, storeViewOf } from "./store-view";
