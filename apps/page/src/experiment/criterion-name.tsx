@@ -1,5 +1,5 @@
 // A criterion by its name, written the same wherever it stands: an identifier, its words joined by hyphens, never broken
-// over two lines; where a band has no room for it, its number stands instead. Pointed at, reached by Tab or touched, the whole question and how it is answered. The records keep
+// over two lines but where a band says so. Pointed at, reached by Tab or touched, the whole question and how it is answered. The records keep
 // the name as the experiment's file has it.
 import {
 	type CriterionAsked,
@@ -62,26 +62,19 @@ export function CriterionName(props: {
 	asked?: CriterionAsked | undefined;
 	/** In a row that is itself pressed: the row has the keyboard. */
 	isInRow?: boolean;
-	/** Its number, said in its place where there is no room for it. */
-	n?: number | undefined;
 	/** It may go over lines, at its pieces only. */
 	isBreakable?: boolean;
 }) {
-	const { name, asked, n } = props;
-	const shown =
-		n !== undefined ? (
-			<span className="criterion-n">{n}</span>
-		) : props.isBreakable ? (
-			piecesOf(name).map((piece, at) => (
+	const { name, asked } = props;
+	const shown = props.isBreakable
+		? piecesOf(name).map((piece, at) => (
 				// biome-ignore lint/suspicious/noArrayIndexKey: a name's pieces keep their order
 				<Fragment key={at}>
 					{piece}
 					<wbr />
 				</Fragment>
 			))
-		) : (
-			identifierOf(name)
-		);
+		: identifierOf(name);
 	const asks = asked && questionWordsOf(asked);
 	return (
 		<span

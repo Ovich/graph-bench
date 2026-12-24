@@ -399,3 +399,30 @@ test("the original's replays each: those of a row counted, not the rows", () => 
 		]),
 	).toBe(" · 3 replays each");
 });
+
+test("F47: the criteria keep their names and the answers their words at any number of them; past the panel's room the cases go sideways", async () => {
+	const long = "answers-the-question-asked";
+	const many = pairs.map((each) => ({
+		...each,
+		readings: [1, 2, 3, 4].flatMap((at) =>
+			each.readings.map((reading) => ({
+				...reading,
+				reading: `${long}-${reading.reading}-${at}`,
+			})),
+		),
+	}));
+	const html = renderToStaticMarkup(<Listed of={many} />);
+	const band = html.slice(0, html.indexOf('class="plist"'));
+	expect(band.replace(/<[^>]*>/g, "")).toContain(`${long}-tone-4`);
+	const cells = [
+		...html.matchAll(/class="ab [bat][^"]*"[^>]*>(?:<[^>]*>)*([^<]+)/g),
+	].map(([, words]) => words);
+	expect(new Set(cells)).toContain("better");
+	expect(new Set(cells)).toContain("✓ → ✕");
+	expect(
+		cells.filter((words) => /^[▲▼=]|^[+−]?\d+$/.test(words ?? "")),
+	).toEqual([]);
+	// each at its least room, known without the panel's
+	const wide = Number(/--wide:(\d+)px/.exec(html)?.[1]);
+	expect(wide).toBeGreaterThan(12 * 80);
+});

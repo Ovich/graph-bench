@@ -236,6 +236,14 @@ async function shopServed(
 	};
 }
 
+/** The page as it stands, kept where pictures are asked for. */
+const pictured = async (page: Page, name: string) => {
+	if (process.env.GBENCH_PICTURES)
+		await page.screenshot({
+			path: join(process.env.GBENCH_PICTURES, `${name}.png`),
+		});
+};
+
 const SIZES = [
 	{ width: 1920, height: 950 },
 	{ width: 1536, height: 730 },
@@ -610,7 +618,6 @@ for (const [width, height] of [
 							cells.every(
 								(left, at) => Math.abs(left - (heads[at] ?? -99)) < 0.5,
 							),
-						numbers: band.querySelectorAll(".criterion-n.alone").length,
 						head: each.querySelector<HTMLElement>(".xp-case-head")
 							?.offsetHeight,
 					};
@@ -622,7 +629,6 @@ for (const [width, height] of [
 				expect(await bandRead()).toMatchObject({
 					isAtTop: true,
 					isAligned: true,
-					numbers: 0,
 					head: 24,
 				});
 				await panel.locator("[data-pair]").nth(1).click();
@@ -631,7 +637,6 @@ for (const [width, height] of [
 				expect(await bandRead()).toMatchObject({
 					isAtTop: true,
 					isAligned: true,
-					numbers: 0,
 				});
 				await page.getByRole("button", { name: "close the case" }).click();
 				await page.waitForTimeout(300);
@@ -645,7 +650,6 @@ for (const [width, height] of [
 			expect(await bandRead()).toMatchObject({
 				isAtTop: true,
 				isAligned: true,
-				numbers: 0,
 				...(width === 1536 ? { isPast: true } : {}),
 			});
 		} finally {
@@ -653,7 +657,7 @@ for (const [width, height] of [
 		}
 	});
 
-test("a narrow list of versions names its criteria by their numbers, the same the results table gives them", async ({
+test("the first Tab skips the menu; Esc back up to the experiments puts the keyboard on the one left", async ({
 	page,
 }) => {
 	test.setTimeout(120_000);
@@ -661,7 +665,7 @@ test("a narrow list of versions names its criteria by their numbers, the same th
 	const shop = await shopServed(false);
 	try {
 		await page.goto(`${shop.address}#exp:1`);
-		// V2-9: the first Tab stop skips the menu and its graphs, straight to the content
+		// V2-9: straight to the content, past the menu and its graphs
 		await expect(page.getByTestId("skip-to-content")).toBeAttached();
 		await page.keyboard.press("Tab");
 		await expect(page.getByTestId("skip-to-content")).toBeFocused();
@@ -671,51 +675,7 @@ test("a narrow list of versions names its criteria by their numbers, the same th
 		shop.go();
 		await shop.isDone();
 		await page.getByTestId("version-v1").click();
-		const heads = page.locator(
-			'[data-pane="versions"] .dg-head [data-criterion]',
-		);
-		const headsNow = () =>
-			heads.evaluateAll((all) =>
-				all.map((each) => [
-					(each as HTMLElement).dataset.criterion,
-					each.textContent,
-				]),
-			);
-		// as the list opens, names this long have no room whole on one line (T27): their numbers
-		const opened = await headsNow();
-		const grip = page.locator(".xp-grip");
-		await grip.focus();
-		// widened, their identifiers, whole
-		for (let at = 0; at < 40; at++) await page.keyboard.press("ArrowRight");
-		await page.waitForTimeout(300);
-		const named = await headsNow();
-		expect(named.every(([, text]) => !/^\d+$/.test(text ?? ""))).toBe(true);
-		await grip.focus();
-		for (let at = 0; at < 70; at++) await page.keyboard.press("ArrowLeft");
-		await page.waitForTimeout(300);
-		const numbered = await headsNow();
-		const inPanel = await page
-			.locator(
-				'[data-pane="version"] [data-component="CriterionGrid"] [data-criterion]',
-			)
-			.evaluateAll((all) =>
-				Object.fromEntries(
-					all.map((each) => [
-						(each as HTMLElement).dataset.criterion,
-						each.querySelector(".criterion-n")?.textContent,
-					]),
-				),
-			);
-		expect(numbered.length).toBe(named.length);
-		for (const [name, text] of numbered) {
-			expect(text).toMatch(/^\d+$/);
-			expect([name, text]).toEqual([name, inPanel[name ?? ""]]);
-		}
-		// as wide again, the same heads again
-		await grip.dblclick();
-		await page.waitForTimeout(300);
-		expect(await headsNow()).toEqual(opened);
-		// V2-7: Esc back up to the experiments' list puts the keyboard on the experiment's row again
+		// V2-7
 		for (let at = 0; at < 3; at++) {
 			if (await page.getByTestId("experiment-line-1").isVisible()) break;
 			await page.keyboard.press("Escape");
@@ -950,13 +910,10 @@ test("a second line on a version: its cases go on top once, marked, over those d
 	test.setTimeout(120_000);
 	await page.setViewportSize({ width: 1536, height: 730 });
 	const shop = await shopServed(false, { withMore: true });
-	const pictured = async (name: string) => {
-		if (!process.env.GBENCH_PICTURES) return;
+	const inBoth = async (name: string) => {
 		for (const colorScheme of ["dark", "light"] as const) {
 			await page.emulateMedia({ colorScheme });
-			await page.screenshot({
-				path: join(process.env.GBENCH_PICTURES, `${name}-${colorScheme}.png`),
-			});
+			await pictured(page, `${name}-${colorScheme}`);
 		}
 	};
 	try {
@@ -978,7 +935,7 @@ test("a second line on a version: its cases go on top once, marked, over those d
 		const nowLine = page.getByTestId("now-line");
 		await expect(nowLine).toContainText("on 6 of 12 cases");
 		await rest.last().scrollIntoViewIfNeeded();
-		await pictured("cases-not-tried");
+		await inBoth("cases-not-tried");
 		await panel.evaluate((each) => {
 			each.scrollTop = 0;
 		});
@@ -1013,7 +970,7 @@ test("a second line on a version: its cases go on top once, marked, over those d
 		).toEqual(order.slice(0, 4));
 		await page.evaluate(watch, '[data-pane="version"]');
 		await inRound.first().scrollIntoViewIfNeeded();
-		await pictured("cases-in-this-round");
+		await inBoth("cases-in-this-round");
 		await expect(nowLine).toContainText("Judging");
 		const { places } = await watchedIn(page);
 		expect(await inOrder()).toEqual(order);
@@ -1033,56 +990,127 @@ test("a second line on a version: its cases go on top once, marked, over those d
 	}
 });
 
-test("twelve criteria, a pair open at 1536: every case's cell in sight, its answer short, nothing sideways", async ({
-	page,
-}) => {
-	test.setTimeout(120_000);
-	await page.setViewportSize({ width: 1536, height: 730 });
-	const shop = await shopServed(true);
-	try {
-		// the shop's four criteria three times over, as a real project's twelve
-		const thrice = <Each extends { reading: string }>(all: Each[]) =>
-			[1, 2, 3].flatMap((at) =>
-				all.map((each) => ({ ...each, reading: `${each.reading}-${at}` })),
-			);
-		await page.route("**/api/comparisons/*", async (route) => {
-			const answer = await route.fetch();
-			const detail = await answer.json();
-			for (const pair of detail.pairs) pair.readings = thrice(pair.readings);
-			await route.fulfill({ response: answer, json: detail });
+for (const [width, height] of [
+	[1920, 950],
+	[1536, 730],
+] as const)
+	for (const count of [7, 10])
+		test(`F47: ${count} criteria at ${width} wide: names and answers in words, past the panel's room sideways in their own box, the case's name held`, async ({
+			page,
+		}) => {
+			test.setTimeout(120_000);
+			await page.setViewportSize({ width, height });
+			const shop = await shopServed(true);
+			try {
+				// the shop's four over again under long names, as a real project's
+				const manyOf = <Each extends { reading: string }>(all: Each[]) =>
+					Array.from({ length: count }, (_, at) => {
+						const each = all[at % all.length] as Each;
+						return at < all.length
+							? each
+							: { ...each, reading: `answers-what-was-asked-of-it-${at}` };
+					});
+				await page.route("**/api/comparisons/*", async (route) => {
+					const answer = await route.fetch();
+					const detail = await answer.json();
+					for (const pair of detail.pairs)
+						if (pair.readings.length) pair.readings = manyOf(pair.readings);
+					await route.fulfill({ response: answer, json: detail });
+				});
+				await page.goto(`${shop.address}#exp:1`);
+				shop.go();
+				shop.go();
+				await shop.isDone();
+				await page.getByTestId("version-v1").click();
+				const panel = page.getByTestId("panel-version");
+				await expect(panel.locator("[data-pair]")).toHaveCount(18);
+				await panel.locator(".cases-h").evaluate((head) => {
+					head.scrollIntoView({ block: "start" });
+				});
+				const read = () =>
+					panel.evaluate(async (each) => {
+						const list = each.querySelector(".plist") as HTMLElement;
+						const band = each.querySelector(
+							'[data-component="CasesBand"]',
+						) as HTMLElement;
+						const row = each.querySelector("[data-pair]") as HTMLElement;
+						const cells = [...row.querySelectorAll<HTMLElement>(".ab")];
+						const names = [
+							...band.querySelectorAll<HTMLElement>("[data-criterion]"),
+						];
+						list.scrollLeft = list.scrollWidth;
+						await new Promise((done) => setTimeout(done, 200));
+						const box = list.getBoundingClientRect();
+						const last = cells.at(-1)?.getBoundingClientRect();
+						const seen = {
+							cells: cells.length,
+							inNumbers: [
+								...names.map((name) => name.textContent ?? ""),
+								...[...each.querySelectorAll(".prow > .ab")].map(
+									(cell) => cell.textContent ?? "",
+								),
+							].filter((words) => /^([▲▼=]|[+−-]?\d+)$/.test(words)),
+							cut: [...cells, ...names].filter(
+								(one) =>
+									one.scrollWidth > one.clientWidth + 1 && one.clientWidth,
+							).length,
+							// each name over its own cells, scrolled to the end too
+							isAligned: cells.every((cell, at) => {
+								const head = names[at]?.closest(".xp-band-grid > span");
+								return (
+									head &&
+									Math.abs(
+										head.getBoundingClientRect().left -
+											cell.getBoundingClientRect().left,
+									) < 1
+								);
+							}),
+							isLastInSight: (last?.right ?? 9e9) <= box.right + 1,
+							isNameHeld: [
+								".xp-case-head .pid",
+								".case-said",
+								".prow .pid",
+							].every((held) => {
+								const left = list
+									.querySelector(held)
+									?.getBoundingClientRect().left;
+								return left === undefined || Math.abs(left - box.left) < 1;
+							}),
+							panelOver: each.scrollWidth - each.clientWidth,
+							pageOver:
+								document.documentElement.scrollWidth -
+								document.documentElement.clientWidth,
+						};
+						list.scrollLeft = 0;
+						return seen;
+					});
+				const isRight = {
+					cells: count,
+					inNumbers: [],
+					cut: 0,
+					isAligned: true,
+					isLastInSight: true,
+					isNameHeld: true,
+					panelOver: 0,
+					pageOver: 0,
+				};
+				for (const colorScheme of ["light", "dark"] as const) {
+					await page.emulateMedia({ colorScheme });
+					await page.waitForTimeout(200);
+					expect(await read()).toEqual(isRight);
+					await pictured(page, `f47-${count}-${width}-${colorScheme}`);
+					await panel.locator("[data-pair]").nth(1).click();
+					await expect(page.getByTestId("panel-case")).toBeVisible();
+					await page.waitForTimeout(300);
+					expect(await read()).toEqual(isRight);
+					await pictured(page, `f47-${count}-${width}-pair-${colorScheme}`);
+					await page.getByRole("button", { name: "close the case" }).click();
+					await page.waitForTimeout(300);
+				}
+			} finally {
+				shop.stop();
+			}
 		});
-		await page.goto(`${shop.address}#exp:1`);
-		shop.go();
-		shop.go();
-		await shop.isDone();
-		await page.getByTestId("version-v1").click();
-		const panel = page.getByTestId("panel-version");
-		await expect(panel.locator("[data-pair]")).toHaveCount(18);
-		await panel.locator("[data-pair]").nth(1).click();
-		await expect(page.getByTestId("panel-case")).toBeVisible();
-		await page.waitForTimeout(300);
-		const seen = await panel.evaluate((each) => {
-			const list = each.querySelector(".plist") as HTMLElement;
-			const row = each.querySelector("[data-pair]") as HTMLElement;
-			return {
-				cells: row.querySelectorAll(".ab").length,
-				isSideways: list.scrollWidth > list.clientWidth + 1,
-				short: [...row.querySelectorAll(".ab")].every(
-					(cell) => !(cell.textContent ?? "").includes(" "),
-				),
-				titled: (row.querySelector(".ab") as HTMLElement).title.length > 0,
-			};
-		});
-		expect(seen).toEqual({
-			cells: 12,
-			isSideways: false,
-			short: true,
-			titled: true,
-		});
-	} finally {
-		shop.stop();
-	}
-});
 
 test("the bench stopped: the experiment open stays in place, dimmed, under the banner; before its first answer the rail claims nothing", async ({
 	page,

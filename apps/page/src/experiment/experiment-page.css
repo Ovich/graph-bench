@@ -591,6 +591,11 @@
 	font-weight: 500;
 	line-height: 1.25;
 }
+/* a word longer than its column goes on anywhere */
+.xp-band-grid :is(.criterion, .criterion > .term) {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
 .xp-band-grid .criterion > .term {
 	text-decoration: underline dotted 1px var(--mark);
 }
@@ -947,6 +952,14 @@
 	contain-intrinsic-height: auto 26px;
 	margin-top: 4px;
 	color: var(--mute);
+}
+/* no answers to go sideways for: it stays as the cases do, in the width in sight */
+.xp .xp-case.untried {
+	position: sticky;
+	left: 0;
+	grid-template-columns: var(--first) minmax(0, 1fr);
+	width: 100cqi;
+	min-width: 0;
 }
 .xp .untried .prow {
 	grid-column: 1 / -1;

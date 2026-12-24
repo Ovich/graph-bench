@@ -318,7 +318,6 @@ export function answersOf(
 				reading,
 				asked,
 				words: "",
-				short: "",
 				lean: "none",
 				isPicked: isPick,
 				isSplit: false,

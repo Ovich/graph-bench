@@ -38,7 +38,12 @@ import {
 	readingsOf,
 	sameFilter,
 } from "./case-filters";
-import { CaseGrid, ON_LATER_RUBRIC, type Unanswered } from "./case-grid";
+import {
+	CaseGrid,
+	ON_LATER_RUBRIC,
+	PICKED,
+	type Unanswered,
+} from "./case-grid";
 import {
 	type CaseGroup,
 	GroupBand,
@@ -318,35 +323,32 @@ const nameWidthOf = (names: readonly string[]): number =>
 /** The widest answer a cell can hold, known before any is in, so that none that comes in moves a column. */
 const widestAnswerOf = (
 	{ grader }: PairReadingSummary,
-	a: string,
-	b: string,
+	picked: readonly string[],
 ): string =>
 	grader === "pairwise"
-		? [a, b, "tie"].reduce((one, other) =>
-				other.length > one.length ? other : one,
-			)
+		? picked.reduce((one, other) => (other.length > one.length ? other : one))
 		: grader === "single"
 			? "4.5 · 4.5"
 			: "88 % → 88 %";
 /** A cell's room around its answer, a head's around its name. */
 const ANSWER_AROUND = 12;
 const NAME_AROUND = 8;
+/** The widest one word of a criterion's name makes its column: a longer one goes over lines. */
+const NAME_MOST = 117;
 /** The narrowest the cells are: their widest answer. */
 const answersLeastOf = (
 	readings: readonly PairReadingSummary[],
-	a: string,
-	b: string,
+	/** What a cell says of a judges' pick. */
+	picked: readonly string[],
 ): number =>
 	Math.max(
 		0,
 		...readings.map(
 			(reading) =>
-				Math.ceil(widestAnswerOf(reading, a, b).length * ANSWER_CHARACTER) +
+				Math.ceil(widestAnswerOf(reading, picked).length * ANSWER_CHARACTER) +
 				ANSWER_AROUND,
 		),
 	);
-/** The narrowest a cell is with its answer short: `−100`, `▲`. */
-const COMPACT_LEAST = Math.ceil(4 * ANSWER_CHARACTER) + 1;
 /** ` · 3 replays each`, where every case has as many; nothing where they have not. */
 export const replaysWordsOf = (
 	pairs: readonly Pick<PairRow, "case" | "replays">[],
@@ -454,20 +456,15 @@ export function CaseList(props: {
 	const { untried = [], inRound = [], stands } = props;
 	const list = useRef<HTMLDivElement>(null);
 	const bandBox = useRef<HTMLDivElement>(null);
-	// the band's height, which a pair brought into view keeps clear of, and the cases' width, which says names or numbers
+	// the band's height, which a pair brought into view keeps clear of
 	const [band, setBand] = useState(0);
-	const [room, setRoom] = useState<number>();
 	useLayoutEffect(() => {
-		const [over, under] = [bandBox.current, list.current];
-		if (!over || !under) return;
-		const measure = () => {
-			setBand(over.offsetHeight);
-			setRoom(under.clientWidth);
-		};
+		const over = bandBox.current;
+		if (!over) return;
+		const measure = () => setBand(over.offsetHeight);
 		measure();
 		const watch = new ResizeObserver(measure);
 		watch.observe(over);
-		watch.observe(under);
 		return () => watch.disconnect();
 	}, []);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the pair shown is brought into view once it, whose it is, or the room of the band over it changes.
@@ -487,23 +484,17 @@ export function CaseList(props: {
 			(picked.length ? PICKED_WORD : 0),
 		leadWidthOf(a, b),
 	);
-	const answersLeast = isOriginal
-		? answersLeastOf(readings, REPLAY_PICKED.a, REPLAY_PICKED.b)
-		: answersLeastOf(readings, a, b);
-	const named = names.map((name) =>
-		Math.max(answersLeast, pieceWidthOf(name) + NAME_AROUND),
+	const answersLeast = answersLeastOf(
+		readings,
+		Object.values(isOriginal ? REPLAY_PICKED : PICKED),
 	);
-	// the criteria named where they fit, over lines at their hyphens; else their numbers; else, their answers short too
-	const fits = (leasts: number[]) =>
-		room === undefined || room >= casesWide(first, leasts);
-	const numbered = names.map(() => answersLeast);
-	const isNumbered = !fits(named);
-	const isCompact = isNumbered && !fits(numbered);
-	const leasts = isCompact
-		? names.map(() => COMPACT_LEAST)
-		: isNumbered
-			? numbered
-			: named;
+	// names and answers in words however many the criteria: past the panel's room the cases go sideways (F47)
+	const leasts = names.map((name) =>
+		Math.max(
+			answersLeast,
+			Math.min(pieceWidthOf(name), NAME_MOST) + NAME_AROUND,
+		),
+	);
 	const summaryOf = useMemo(
 		() => new Map(cases.map((each) => [each.case, each])),
 		[cases],
@@ -599,7 +590,6 @@ export function CaseList(props: {
 				list={list}
 				names={names}
 				questions={props.questions}
-				isNumbered={isNumbered}
 				deltaOn={deltaOn}
 				a={a}
 				b={b}
@@ -620,7 +610,6 @@ export function CaseList(props: {
 								a={a}
 								b={b}
 								unanswered={props.unanswered}
-								isCompact={isCompact}
 								isInRound={stand === "in this round"}
 								{...(rows.some(({ id }) => id === shown) ? { shown } : {})}
 								onPair={props.onPair}
@@ -661,15 +650,14 @@ function useSideways(
 
 /**
  * The criteria's names once over all the cases, on their tracks: at the panel's top while the cases are in sight, sideways
- * with them, by their bar, the keyboard or a sideways wheel over it. A name goes over lines at its hyphens; where its column
- * can't hold even that, its place in the results; the name and the question in the tooltip.
+ * with them, by their bar, the keyboard or a sideways wheel over it. A name goes over lines at its hyphens, a word
+ * longer than its column anywhere; the name whole and the question in the tooltip.
  */
 function CasesBand(props: {
 	box: RefObject<HTMLDivElement | null>;
 	list: RefObject<HTMLDivElement | null>;
 	names: readonly string[];
 	questions: ReadonlyMap<string, RubricCriterion>;
-	isNumbered: boolean;
 	/** The criterion the cases' paired difference is on, when they go by one. */
 	deltaOn?: string | undefined;
 	a: string;
@@ -706,12 +694,12 @@ function CasesBand(props: {
 							{sidesWordsOf(props.a, props.b)}
 						</small>
 					</span>
-					{props.names.map((name, at) => (
+					{props.names.map((name) => (
 						<span key={name}>
 							<CriterionName
 								name={name}
 								asked={props.questions.get(name)}
-								{...(props.isNumbered ? { n: at + 1 } : { isBreakable: true })}
+								isBreakable
 							/>
 						</span>
 					))}

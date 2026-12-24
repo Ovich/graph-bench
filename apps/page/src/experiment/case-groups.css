@@ -12,6 +12,11 @@
 .xp .plist > .case-band:first-child {
 	margin-top: 0;
 }
+/* over the cases, in sight while they go sideways */
+.xp .plist > :is(.case-band, .case-band-told) {
+	position: sticky;
+	left: 0;
+}
 .case-band-told {
 	margin: 6px 10px;
 	color: var(--mute);
