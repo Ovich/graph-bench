@@ -135,6 +135,18 @@ test("a version replayed and not judged: its cases and both outputs, no result; 
 	expect(same.judgements.length).toBeGreaterThan(0);
 });
 
+test("the original before any replay: every case recorded is one of its own, counted as such", async () => {
+	const shop = shopWith();
+	await shop.start();
+	const { cases, conversations } = (await versionReplaysResponse(
+		shop.records,
+		"1",
+		"original",
+	).json()) as ComparisonDetail;
+	expect(cases.length).toBeGreaterThan(1);
+	expect(conversations).toBe(cases.length);
+});
+
 test("a version finished with: both outputs of the final step; replays made to confirm it are no pair of its replays; the questions first asked are named", async () => {
 	const atFinal = `  at the final step:
     read: sent
