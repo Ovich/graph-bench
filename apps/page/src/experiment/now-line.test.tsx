@@ -45,6 +45,9 @@ test("played while recording is on: how many are new, its clock from the stretch
 	expect(textOf({ ...played, recorded: 7 })).toContain(
 		"none new yet · playing for",
 	);
+	expect(textOf({ ...played, cases: 0, recorded: 0 })).toBe(
+		"Recording cases none yet · playing for 2:10",
+	);
 });
 
 test("the stretch over: the new cases wait, with no dot; none new, nothing is said, nor once it ended", () => {
