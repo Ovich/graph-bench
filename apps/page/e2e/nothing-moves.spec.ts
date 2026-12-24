@@ -976,6 +976,8 @@ test("a second line on a version: its cases go on top once, marked, over those d
 		]);
 		// read, not pressed
 		await expect(rest.locator("button")).toHaveCount(0);
+		const nowLine = page.getByTestId("now-line");
+		await expect(nowLine).toHaveText("Done: v1 on 6 of 12 cases");
 		await rest.last().scrollIntoViewIfNeeded();
 		await pictured("cases-not-tried");
 		await panel.evaluate((each) => {
@@ -1008,6 +1010,7 @@ test("a second line on a version: its cases go on top once, marked, over those d
 		await pictured("cases-in-this-round");
 		await shop.until("more done");
 		await expect(inRound).toHaveCount(0);
+		await expect(nowLine).toHaveText("Done: v1 on 10 of 12 cases");
 		await page.waitForTimeout(700);
 		const { places } = await watchedIn(page);
 		expect(await inOrder()).toEqual(order);

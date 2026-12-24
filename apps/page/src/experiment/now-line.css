@@ -12,6 +12,10 @@
 .xp .now-line.rest {
 	background: var(--wait-bg);
 }
+/* a round ended: nothing goes on, nothing waits */
+.xp .now-line.done {
+	background: var(--card);
+}
 .now-line > span:last-child {
 	color: var(--mute);
 }
