@@ -28,6 +28,7 @@ import { Tag } from "./verdict-parts";
 import {
 	DecidedTag,
 	isBeforeResult,
+	PartlyWords,
 	placeOf,
 	ResultWord,
 	stageOf,
@@ -176,6 +177,7 @@ function VersionResult(props: {
 			{version.decided?.kind !== "confirmed" && !isBeforeResult(version) && (
 				<ResultWord experiment={experiment} version={version} />
 			)}
+			<PartlyWords version={version} />
 		</>
 	);
 }
@@ -210,6 +212,7 @@ const OriginalHead = (props: {
 		<header className="xp-top" data-component="VersionHead" tabIndex={-1}>
 			<code>original</code>
 			<h2>the code as it was</h2>
+			<PartlyWords version={props.version} />
 			<span className="xp-steps">
 				<CloseButton what="original" onClose={props.onClose} />
 			</span>
@@ -249,6 +252,10 @@ export function VersionPanel(props: {
 }) {
 	const { experiment, detail, onAddress } = props;
 	const { comparison, a, b: name } = detail;
+	/** One judgment is in: from then on its pairs are offered to label. */
+	const isAnyAnswered = comparison?.verdicts.some(
+		({ answered }) => answered.count > 0,
+	);
 	const [openCode, setOpenCode] = useState<string>();
 	const cases = useRef<HTMLDivElement>(null);
 	const version = detail.versions.b;
@@ -361,7 +368,7 @@ export function VersionPanel(props: {
 								shown={comparison?.n}
 								onComparison={openComparison}
 							/>
-							{experiment.toLabel && !shown?.unjudged ? (
+							{experiment.toLabel && isAnyAnswered ? (
 								<button
 									type="button"
 									className="xp-link"
@@ -429,11 +436,12 @@ export function VersionPanel(props: {
 				</div>
 			)}
 			<div ref={cases}>
-				{detail.cases.length ? (
+				{detail.cases.length || detail.untried?.length ? (
 					<CaseList
 						pairs={detail.pairs}
 						cases={detail.cases}
 						threads={detail.conversations}
+						untried={detail.untried}
 						a={a}
 						b={name}
 						disputed={detail.experiment.disputed}

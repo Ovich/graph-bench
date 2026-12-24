@@ -35,6 +35,7 @@ import type {
 } from "../records";
 import { FIX_AT_LOAD, Versions } from "../versions";
 import { casesThere, noCaseNext } from "./cases-picked";
+import { restLineOf, untriedText } from "./cases-tried";
 import { conversationsOf } from "./conversations-there";
 import { mostKeptGraphOf } from "./draft";
 import {
@@ -613,12 +614,21 @@ function versionAnswer(
 			: found?.isConfirmed
 				? { line: gbenchLine("finish") }
 				: nextOfVerdict(context, verdict);
+	const untried = untriedText(records, experiment, version);
+	const restLine =
+		isWaiting || found?.isConfirmed
+			? undefined
+			: restLineOf(context, experiment, version);
+	// the newest one's first, unless it lost something to look into (runs-cases-waves#D28)
+	const isRestFirst =
+		experiment.setup.versions.at(-1) === version && !verdict.lost.length;
 	return {
 		...answerOf(
 			context,
 			"show",
 			[
 				[head, ...(isEarlier ? [EARLIER_RUBRIC] : [])].join(" · "),
+				...(untried ? [`  ${untried}`] : []),
 				...(found ? outcomeLines(found) : []),
 				...stoppedLines(records, experiment, version),
 				...underHeld,
@@ -633,7 +643,11 @@ function versionAnswer(
 					),
 				]),
 			].join("\n"),
-			[next.line],
+			[
+				...(restLine && isRestFirst ? [restLine] : []),
+				next.line,
+				...(restLine && !isRestFirst ? [restLine] : []),
+			],
 			EXIT.done,
 			{ verdict },
 		),

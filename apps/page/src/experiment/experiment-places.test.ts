@@ -1,7 +1,12 @@
 // The addresses the bench prints, each opening its place; how many panels show one, and where Escape goes from it.
 import { expect, test } from "bun:test";
 import { experiment, versionNamed } from "./experiment.fixture";
-import { pairAfter, placeRead, rowOfPlace } from "./experiment-page";
+import {
+	pairAfter,
+	placeFollowed,
+	placeRead,
+	rowOfPlace,
+} from "./experiment-page";
 import {
 	experimentAddressOf,
 	experimentsPlaceOf,
@@ -98,6 +103,28 @@ test("the address of a version's replays is its comparison's once its judges are
 	// one there is nothing of is asked for by its name, and said not to be there
 	const none = { experiment: 1, version: "v9" };
 	expect(placeRead(experiment, none)).toEqual(none);
+});
+
+test("F40: left open on a version's result, the page goes on with its next, judged on other questions too; an earlier one opened on purpose stays, as does a pair being read", () => {
+	const withResult = (result: number) => ({
+		...experiment,
+		versions: [versionNamed("v1", { result })],
+	});
+	const place = { experiment: 1, comparison: 2 };
+	const first = placeFollowed(withResult(2), place, undefined);
+	expect(first.read).toEqual(place);
+	const reading = { ...place, pair: "p3" };
+	expect(placeFollowed(withResult(4), reading, first.soFar).read).toEqual(
+		reading,
+	);
+	const next = placeFollowed(withResult(4), place, first.soFar);
+	expect(next.read.comparison).toBe(4);
+	// a pair pressed there opens there, never back on the one the address names
+	expect(placeFollowed(withResult(4), reading, next.soFar).read).toEqual({
+		...reading,
+		comparison: 4,
+	});
+	expect(placeFollowed(withResult(4), place, undefined).read).toEqual(place);
 });
 
 test("as deep as the address says: the versions, one beside them, then its case beside it, the versions out of sight", () => {

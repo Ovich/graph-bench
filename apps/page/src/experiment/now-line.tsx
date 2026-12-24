@@ -60,8 +60,12 @@ export function goingOnIn(
 	const fresh = recorded - cases;
 	if (playing && !(playing.until && Date.parse(playing.until) <= now))
 		return {
-			what: "Recording more cases",
-			far: fresh ? `${fresh} new so far` : "none new yet",
+			...(recorded
+				? {
+						what: "Recording more cases",
+						far: fresh ? `${fresh} new so far` : "none new yet",
+					}
+				: { what: "Recording cases", far: "none yet" }),
 			clock: { says: "playing for", since: playing.since },
 		};
 	return fresh > 0

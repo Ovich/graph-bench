@@ -24,7 +24,7 @@ import { isNotThere, ReadProblem } from "../lib/read-problem";
 import { isTextField } from "../lib/text-field";
 import { useRetriedRead } from "../lib/use-read-json";
 import { useVersionedRead } from "../lib/versioned-read";
-import type { Unanswered } from "./case-grid";
+import { ON_LATER_RUBRIC, type Unanswered } from "./case-grid";
 import { useCaseChoice } from "./case-list";
 import { CaseAsked } from "./case-recorded";
 import {
@@ -111,6 +111,48 @@ export function placeRead(
 }
 
 const pairNumberOf = (id: string) => Number(id.slice(1));
+
+/** What a place left open was read from: the version whose result it was as it opened, and its comparison by now. */
+interface ReadSoFar {
+	of: string;
+	resultOf?: string | undefined;
+	comparison?: number | undefined;
+}
+
+/** Where a page left open reads from: opened on a version's result, it goes on with that version's result, on whichever
+ * questions the next is judged; with a pair open, it stays where it was read (F40). */
+export function placeFollowed(
+	experiment: OverviewExperiment,
+	place: ExperimentPlace,
+	before: ReadSoFar | undefined,
+): { read: ExperimentPlace; soFar: ReadSoFar } {
+	const of = `${openedIn(place)}`;
+	const { comparison } = place;
+	const soFar: ReadSoFar =
+		before?.of === of
+			? before
+			: {
+					of,
+					resultOf:
+						comparison === undefined
+							? undefined
+							: experiment.versions.find(({ result }) => result === comparison)
+									?.name,
+				};
+	const isPairOpen = caseOpenIn(place) !== undefined;
+	const now =
+		comparison === undefined
+			? undefined
+			: isPairOpen
+				? soFar.comparison
+				: experiment.versions.find(({ name }) => name === soFar.resultOf)
+						?.result;
+	const read = placeRead(
+		experiment,
+		now === undefined ? place : { ...place, comparison: now },
+	);
+	return { read, soFar: { ...soFar, comparison: read.comparison } };
+}
 
 /** The row a place opens: a pair's, also by a replay's own name from before it was one of two (`p2` of `p1`); or the first
  * of the case it names (F21). */
@@ -227,6 +269,9 @@ function useKept<Read>(of: string, read: Read | undefined): Read | undefined {
 	return read ?? (kept.current?.of === of ? kept.current.read : undefined);
 }
 
+/** How long after a read the bench did not answer it is asked again. */
+const RETRY_MS = 2_000;
+
 const Note = (props: { children: ReactNode }) => (
 	<p className="xp-faint">{props.children}</p>
 );
@@ -261,10 +306,11 @@ export function ExperimentPage(props: {
 		version.version === undefined
 			? undefined
 			: versionMissOf(experiment, version.version);
+	const soFar = useRef<ReadSoFar>(undefined);
+	const followed = placeFollowed(experiment, place, soFar.current);
+	soFar.current = followed.soFar;
 	const path =
-		opened === undefined || versionMiss
-			? undefined
-			: pathOf(placeRead(experiment, place));
+		opened === undefined || versionMiss ? undefined : pathOf(followed.read);
 	const { reading, retry } = useRetriedRead<ComparisonDetail>(
 		path,
 		props.liveSeq,
@@ -279,7 +325,24 @@ export function ExperimentPage(props: {
 				? ahead.current.detail
 				: undefined,
 	);
-	const problem = reading && "problem" in reading ? reading.problem : undefined;
+	/** One that is there and didn't answer takes nothing away: what was read stands until the next read (F40). */
+	const problem =
+		reading &&
+		"problem" in reading &&
+		(!lastRead || isNotThere(reading.problem))
+			? reading.problem
+			: undefined;
+	const isUnanswered =
+		reading !== undefined &&
+		("problem" in reading
+			? !isNotThere(reading.problem)
+			: reading.failed !== undefined);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: each answer that fails is asked again once.
+	useEffect(() => {
+		if (!isUnanswered) return;
+		const again = setTimeout(retry, RETRY_MS);
+		return () => clearTimeout(again);
+	}, [reading, isUnanswered, retry]);
 	const inOrder = useMemo(
 		() => lastRead && decidingFirst(lastRead),
 		[lastRead],
@@ -647,18 +710,20 @@ function MissingVersion(props: {
 
 /** How far a pair is, beside its name: `wave 2 · judged`, `with the judges`, `failed`. */
 const pairStateOf = (
-	{ toReplay, readings }: PairRow,
+	{ toReplay, onLaterRubric, readings }: PairRow,
 	its: { wave: number | undefined; unanswered: Unanswered; hasFailed: boolean },
 ): string =>
 	toReplay
 		? "not replayed yet"
 		: its.hasFailed
 			? "failed"
-			: !readings.length
-				? NOT_JUDGED
-				: readings.some(({ pending }) => pending)
-					? its.unanswered
-					: `wave ${its.wave ?? 1} · judged`;
+			: onLaterRubric
+				? ON_LATER_RUBRIC
+				: !readings.length
+					? NOT_JUDGED
+					: readings.some(({ pending }) => pending)
+						? its.unanswered
+						: `wave ${its.wave ?? 1} · judged`;
 
 /** The version a place is of. */
 const nameIn = (

@@ -104,6 +104,8 @@ export interface PairRow {
 	case: string;
 	/** A replay of it is still to come. */
 	toReplay?: true;
+	/** Not of the comparison read: a later one judged it, on questions changed since. It counts in nothing here. */
+	onLaterRubric?: true;
 	/** The original's own, by their place in the case, from 1: the two judged against each other, or one left over. */
 	replays?: number[];
 	readings: PairReadingSummary[];
@@ -140,6 +142,12 @@ export interface CaseSummary {
 	picked?: true;
 	/** Absent once its record is gone. */
 	recorded?: CaseRecorded;
+}
+
+/** A case of the experiment a version was not tried on. */
+export interface UntriedCase extends Pick<CaseSummary, "case" | "recorded"> {
+	/** What the original has on it; absent while it ran on none of it, and for the original itself. */
+	original?: "judged" | "replayed";
 }
 
 /** Which way a conversation went on a question. */
@@ -195,6 +203,9 @@ export interface ComparisonDetail {
 	cases: CaseSummary[];
 	/** The original against itself alone: what it answered on each question that doesn't compare two sides. */
 	answers?: Record<string, OwnAnswers>;
+	/** The experiment's other cases, in the order they were recorded: `b` was asked to run on none of them, and nothing here
+	 * counts them (runs-cases-waves#D28). */
+	untried?: UntriedCase[];
 	/** The conversations those cases come from: what a result counts. */
 	conversations: number;
 	/** For each question that must not worsen and reads neither better nor worse: how many of those counted could be down. */
