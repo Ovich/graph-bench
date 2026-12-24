@@ -95,7 +95,7 @@ export function replaysAnswerOf(
 ): PairAnswer {
 	const [one = "", other = ""] = replays.map(replayNameOf);
 	if (!other) return loneAnswerOf(reading, one);
-	const answer = pairAnswerOf(reading, one, other);
+	const answer = pairAnswerOf(reading, one, other, ", ");
 	const isApart = answer.lean === "a" || answer.lean === "b";
 	const isNamed = isApart && reading.bShare !== undefined;
 	return {
@@ -124,6 +124,8 @@ export function pairAnswerOf(
 	{ reading, grader, bShare, ...on }: PairReadingSummary,
 	a: string,
 	b: string,
+	/** What stands between the two answers: of the same code twice, neither comes first. */
+	between = " → ",
 ): PairAnswer {
 	if (bShare !== undefined) {
 		const lean = leanBy(bShare - 0.5);
@@ -138,7 +140,7 @@ export function pairAnswerOf(
 	const [before, now] = [gradeWords(on.a, grader), gradeWords(on.b, grader)];
 	const isUnanswered = on.a === undefined && on.b === undefined;
 	return {
-		words: isUnanswered ? "—" : `${before} → ${now}`,
+		words: isUnanswered ? "—" : `${before}${between}${now}`,
 		lean:
 			on.a === undefined || on.b === undefined ? "none" : leanBy(on.b - on.a),
 		isSplit: false,

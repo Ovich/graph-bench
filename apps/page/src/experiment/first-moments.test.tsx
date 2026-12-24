@@ -91,7 +91,8 @@ test("the head's line: the person's turn with what to say to the agent, what goe
 		replay: "Replaying the original: 5 of 9 replays for 0:20",
 		ask: "Next: the rubric Your agent writes the criteria from the outputs below. You can read them and change them.",
 		judge: "Judging: 4 of 9 replays for 0:14",
-		ready: "Done: the original is judged on 3 cases Next is v1: one change.",
+		ready:
+			"Done: the original is judged on 3 cases. Next is v1: your agent makes one change.",
 	});
 	// how much is the person's to say, never the bench's
 	expect(htmlAt("budget")).toContain(
@@ -374,7 +375,7 @@ test("its cases: counted as they are played, not replayed yet, in and not judged
 	expect(casesAt("play")?.match(/· not replayed yet/g)).toHaveLength(2);
 	expect(casesAt("replay")).toStartWith("3 cases · 3 replays each ");
 	expect(casesAt("ask")?.match(/in, not judged/g)).toHaveLength(6);
-	expect(casesAt("ready")).toContain("1 · 2 differs: no → yes");
+	expect(casesAt("ready")).toContain("1 · 2 differs: no, yes");
 	expect(wordsOf(htmlAt("judge"))).toContain(
 		"says-the-date judge being judged",
 	);

@@ -181,8 +181,8 @@ export function beforeFirstVersion(
 			};
 		return nextToCome
 			? {
-					what: `Done: the original is judged on ${countOf(cases || recorded, "case")}`,
-					far: `Next is ${nextToCome}: one change.`,
+					what: `Done: the original is judged on ${countOf(cases || recorded, "case")}.`,
+					far: `Next is ${nextToCome}: your agent makes one change.`,
 					row: judgedWordsOf(experiment),
 				}
 			: undefined;
