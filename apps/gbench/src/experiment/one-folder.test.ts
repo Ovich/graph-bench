@@ -94,6 +94,8 @@ test("building on an older version is a branch in the same folder; a folder alre
 	expect(address).toBe(`gbench://${shop.records.project.name}/exp:1/v1`);
 	const held = shop.records.versions.get("v1")?.commit.slice(0, 7);
 	expect(next).toEqual([
+		// tried on six of the twelve there: the rest first (runs-cases-waves#D28)
+		"gbench try v1 --cases all",
 		`git -C ../shop-shop-work switch -c shop-shop-work-2 ${held}`,
 	]);
 	// SH-2, runs-cases-waves#D8: only the budget is the person's

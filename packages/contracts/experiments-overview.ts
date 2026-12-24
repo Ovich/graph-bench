@@ -166,6 +166,17 @@ export interface WaveCase {
 	picked?: true;
 }
 
+/** A version judged on some of the experiment's cases alone, by the questions in force: what is missing, told apart as
+ * who asks for more does another thing for each (runs-cases-waves#D28). */
+export interface PartlyJudged {
+	judged: number;
+	of: number;
+	/** To replay and judge. */
+	untried: number;
+	/** To judge alone. */
+	unjudged: number;
+}
+
 export interface OverviewVersion {
 	name: string;
 	original: boolean;
@@ -193,6 +204,8 @@ export interface OverviewVersion {
 	stage?: ExperimentStage;
 	/** What each line that added cases or replays added, once there are several. */
 	waves?: WaveCase[][];
+	/** Absent once every case of the experiment is judged for it; with no rubric, and before any judge was asked. */
+	partly?: PartlyJudged;
 }
 
 /** An experiment in one line, as a list of them shows it. */

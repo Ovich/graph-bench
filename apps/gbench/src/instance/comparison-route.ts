@@ -179,6 +179,15 @@ function sidesOf(
 	} satisfies Partial<ComparisonDetail>;
 }
 
+const untriedField = (
+	records: Records,
+	n: number,
+	version: string,
+): Pick<ComparisonDetail, "untried"> => {
+	const untried = Experiment.untriedOf(records, n, version);
+	return untried.length ? { untried } : {};
+};
+
 /** What could still hide under a question that must not worsen, where its cases settled nothing. */
 const couldHideIn = ({
 	verdicts,
@@ -278,6 +287,7 @@ export function comparisonDetailResponse(
 				asked?.picked ?? record.setup.picked,
 			),
 		),
+		...untriedField(records, record.setup.experiment, record.setup.b),
 		conversations: asked?.conversations ?? comparison.threads,
 		couldHide: couldHideIn(comparison),
 		...(firstAsked.length ? { firstAsked } : {}),
@@ -406,6 +416,7 @@ export function versionReplaysResponse(
 			records,
 			caseSummariesOf(rows, comparison?.verdicts ?? [], undefined, picked),
 		),
+		...untriedField(records, Number(n), version ?? ""),
 		conversations,
 	};
 	return Response.json(detail);
