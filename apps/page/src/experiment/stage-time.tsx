@@ -38,7 +38,7 @@ const timeLeftSentence = ({ words, how }: { words: string; how: string }) =>
 	`${words}: ${how}`;
 
 /** V8-8: when a box under way counts its time so far from: this line's start where it began on an earlier one. */
-const soFarFrom = ({ startedAt, lineStartedAt }: StageTimes) =>
+const soFarFrom = ({ startedAt, lineStartedAt }: Partial<StageTimes>) =>
 	lineStartedAt ?? startedAt;
 
 /** The second line in a box, whole and short: done `4 min · 23:12–23:16`, under way `since 23:28`, the original's reused
@@ -92,7 +92,7 @@ const STARTS_WHEN = (version: string) => [
 export function StageTipWords(props: {
 	name: string;
 	count: string | undefined;
-	times: StageTimes | undefined;
+	times: Partial<StageTimes> | undefined;
 	at: number;
 	version: string;
 	now: number;

@@ -53,6 +53,25 @@ test("T123 (V2-20): judging with every judgment in reads done, and says no last 
 	expect(under).toMatch(/<div class="now"[^>]*><b>judging<\/b>/);
 });
 
+test("the start's box says done; its tip when it started, ended and what it took, a confirmation open too", () => {
+	const stage: ExperimentStage = {
+		...judged,
+		start: {
+			startedAt: "2026-12-22T10:00:00.000Z",
+			endedAt: "2026-12-22T10:02:00.000Z",
+		},
+	};
+	for (const confirmation of [undefined, { judgments: 264 }]) {
+		const [box = ""] = renderToStaticMarkup(
+			<StageSteps stage={stage} version="v1" confirmation={confirmation} />,
+		).split("<b>original replays</b>");
+		expect(box).toContain('<b>start</b><span class="count">done</span>');
+		expect(box.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).toMatch(
+			/start · done started \w{3} 22 Dec, \d\d:00 ended \w{3} 22 Dec, \d\d:02 took 2 min/,
+		);
+	}
+});
+
 test("V2-29: judge files waiting are said on the track, the brief's words, never a stalled 'last progress'", () => {
 	const waiting: ExperimentStage = {
 		at: 3,

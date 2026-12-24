@@ -80,6 +80,10 @@
 	padding-block: 4px;
 	white-space: normal;
 }
+/* with a line under them they take no more height than the others: the row stays as high as they come in */
+.dg-row:has(> .dg-under) > .dg-two {
+	padding-block: 0;
+}
 .dg-words {
 	display: -webkit-box;
 	overflow: hidden;

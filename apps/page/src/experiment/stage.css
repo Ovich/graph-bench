@@ -66,10 +66,11 @@
 /* StageSteps: the five named at a version's head */
 .stage-steps {
 	display: grid;
-	/* as wide as each has to say, none under its longest word */
+	/* as wide as each has to say, none under its longest word while the panel has the room */
 	grid-template-columns:
-		minmax(36px, 0.8fr) minmax(58px, 0.95fr) minmax(54px, 1.2fr)
-		minmax(72px, 1.55fr) minmax(90px, 1fr);
+		minmax(min(36px, 11%), 0.8fr) minmax(min(58px, 18%), 0.95fr)
+		minmax(min(54px, 17%), 1.2fr) minmax(min(72px, 22%), 1.55fr)
+		minmax(min(90px, 28%), 1fr);
 	gap: 2px;
 	margin: 4px 0 8px;
 	font-size: var(--t2);

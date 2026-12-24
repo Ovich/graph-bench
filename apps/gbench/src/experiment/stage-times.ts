@@ -1,7 +1,11 @@
 // When each stage of the track started and ended, and how long the one under way has left, from the times its records hold
 // (T149, T150): a replay's sample its time in and how long it took, a judge's answer when it was read in, judge files when
 // they were drawn. A time the records lack (older ones) is left out, never guessed.
-import type { StageTimes, VersionProgress } from "@graph-bench/contracts";
+import type {
+	ExperimentStage,
+	StageTimes,
+	VersionProgress,
+} from "@graph-bench/contracts";
 import { answersNameOf } from "../compare/judge-files";
 import { localTimeText } from "../lib/local-time";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
@@ -49,6 +53,23 @@ export function replaysTimedOf(
 		...(sentAt.length ? { startedAt: Math.min(...sentAt) } : {}),
 		doneAt,
 		...(reused ? { reused } : {}),
+	};
+}
+
+/** A version's start: its line's, until the first replay it sent, the original's beside it among them. */
+export function startTimesOf(
+	own: StageTimed | undefined,
+	beside: StageTimed | undefined,
+	linesBegan: readonly number[],
+): ExperimentStage["start"] {
+	const sentAt = own?.startedAt;
+	if (sentAt === undefined) return undefined;
+	const began = linesBegan.findLast((at) => at <= sentAt);
+	if (began === undefined) return undefined;
+	const besideAt = beside?.startedAt ?? sentAt;
+	return {
+		startedAt: iso(began),
+		endedAt: iso(besideAt < began ? sentAt : Math.min(besideAt, sentAt)),
 	};
 }
 

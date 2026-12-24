@@ -27,7 +27,12 @@ import { itselfOf } from "./original-alone";
 import { isJudgesStop } from "./scored";
 import { setupsHeld, setupsOf } from "./setups";
 import { inFlightWords } from "./stage-pace";
-import { soFarWords, stageNameOf, stageTimesOf } from "./stage-times";
+import {
+	soFarWords,
+	stageNameOf,
+	stageTimesOf,
+	startTimesOf,
+} from "./stage-times";
 import {
 	comparisonOf,
 	comparisonsShown,
@@ -205,6 +210,11 @@ function stageOf(
 		...its,
 		...(byWave[its.at] ? { waves: byWave[its.at] } : {}),
 	}));
+	const start = startTimesOf(
+		[...standing.track, standing].find(({ at }) => at <= 2)?.timed,
+		originalReplays?.timed,
+		linesBegan,
+	);
 	return {
 		at: standing.at,
 		done: standing.done,
@@ -221,6 +231,7 @@ function stageOf(
 		...(since ? { since } : {}),
 		// D2-6: replays all reused are timed by none of this experiment's, and still said
 		...(times.some((each) => each.startedAt || each.reused) ? { times } : {}),
+		...(start ? { start } : {}),
 		...(isUnderway && nextTry && standing.doing === "waiting on the rate limit"
 			? { nextTry: new Date(nextTry).toISOString() }
 			: {}),

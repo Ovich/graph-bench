@@ -244,27 +244,19 @@
 	display: flex;
 	flex: 1;
 	flex-wrap: wrap;
-	gap: 6px 16px;
+	/* at 1536 a version's confirmation beside its first side leaves them all one line: none goes down as it comes */
+	gap: 6px 14px;
 	align-items: center;
 	min-width: 0;
 }
 .xp-to-come {
 	visibility: hidden;
 }
-/* the pairs to label, then the room kept on their line, which never widens the panel */
-.xp-to-label {
-	display: inline-flex;
-	gap: 26px;
-	min-width: 0;
-	white-space: nowrap;
-	overflow: clip;
-	overflow-clip-margin: 4px;
-}
 .xp-standing {
 	flex: none;
 	line-height: 28px;
 	color: var(--mute);
-	min-width: 204px;
+	min-width: 180px;
 	text-align: right;
 	white-space: nowrap;
 }

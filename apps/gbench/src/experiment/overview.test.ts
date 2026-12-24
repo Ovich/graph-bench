@@ -83,6 +83,7 @@ test("what an experiment is, each version's result against the original, and its
 			unit: "judgments",
 			words: "v2 judged",
 			// T149: its stages timed by its records
+			start: { startedAt: expect.any(String), endedAt: expect.any(String) },
 			times: expect.any(Array),
 		},
 	});

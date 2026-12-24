@@ -77,6 +77,7 @@ const judgedStage = (
 	done: judgments,
 	of: judgments,
 	unit: "judgments",
+	start: { startedAt: minute(-2), endedAt: minute(0) },
 	times: [
 		timed(1, "original replays", replays, 0),
 		timed(2, `${version} replays`, replays, 6),

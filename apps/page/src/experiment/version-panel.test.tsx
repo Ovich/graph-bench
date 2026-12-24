@@ -259,7 +259,7 @@ function Opened() {
 test("its panel has every question and every case from the start, its replays to open; its result in the CLI's words, not judged (SH3-10, V6-1)", () => {
 	const html = renderToStaticMarkup(<Opened />);
 	expect(textOf(html)).toBe(
-		"v4 · not judged ‹ 3 of 3 › × against original 88 comparisons ▾ 30 pairs to label original · confirmation not judged Criterion Result Worse Same Better Score Confidence interval tone not judged Must not get worse length not judged Cases 2 cases from 1 conversation show all · 3 by recorded name ↑ case · pair original → v4 tone length Δ c1 p1 not judged yet not judged yet p2 not judged yet not judged yet c2 p3 not replayed yet not replayed yet",
+		"v4 · not judged ‹ 3 of 3 › × against original 8 comparisons ▾ 30 pairs to label not judged Criterion Result Worse Same Better Score Confidence interval tone not judged Must not get worse length not judged Cases 2 cases from 1 conversation show all · 3 by recorded name ↑ case · pair original → v4 tone length Δ c1 p1 not judged yet not judged yet p2 not judged yet not judged yet c2 p3 not replayed yet not replayed yet",
 	);
 	expect(html.match(/class="ab out to-come"/g)).toHaveLength(2);
 	expect(html.match(/class="ab to-come" title="not judged yet"/g)).toHaveLength(
@@ -267,9 +267,7 @@ test("its panel has every question and every case from the start, its replays to
 	);
 	expect(html).toMatch(/aria-pressed="true" data-pair="p2"/);
 	// its place is kept, and nobody sees it
-	expect(html).toMatch(
-		/class="xp-to-come" aria-hidden="true">88 comparisons ▾/,
-	);
+	expect(html).toMatch(/class="xp-to-come" aria-hidden="true">8 comparisons ▾/);
 });
 
 test("a long run: the newest ten, any confirmed and the one open wherever they stand, the rest behind how many they are", () => {

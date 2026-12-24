@@ -16,6 +16,7 @@ import {
 	replaysTimedOf,
 	stageTimeLine,
 	stageTimesOf,
+	startTimesOf,
 } from "./stage-times";
 import { Work } from "./work";
 
@@ -52,6 +53,15 @@ test("T149: each stage done carries its start and how long it took, in show and 
 	const [original] = times as [
 		StageTimes & { startedAt: string; endedAt: string },
 	];
+	// its start is its line's, until the first replay it sent
+	const { start } =
+		(
+			Overview.of(shop.records).experiments[0] as OverviewExperiment
+		).versions.find(({ name }) => name === "v1")?.stage ?? {};
+	expect(start?.endedAt).toBe(original.startedAt);
+	expect(Date.parse(start?.startedAt ?? "")).toBeLessThanOrEqual(
+		Date.parse(original.startedAt),
+	);
 	expect(showOf(shop)).toContain(
 		`  original replays · done · ${durationWords(Date.parse(original.endedAt) - Date.parse(original.startedAt))} · from ${clockOf(original.startedAt)}`,
 	);
@@ -257,3 +267,20 @@ test("T149: a time the records lack (older ones) is not said, never guessed", as
 		`  judging · done · from ${clockOf(judging?.startedAt as string)}`,
 	);
 }, 60_000);
+
+test("a version's start: from its line's, never a later one's, to the first replay it sent; none where nothing was sent or the line isn't known", () => {
+	const at = (ms: number) => ({ startedAt: ms, doneAt: [] });
+	const said = (startedAt: number, endedAt: number) => ({
+		startedAt: new Date(startedAt).toISOString(),
+		endedAt: new Date(endedAt).toISOString(),
+	});
+	expect(startTimesOf(at(500), at(400), [100, 300, 900])).toEqual(
+		said(300, 400),
+	);
+	// the original's replays are an earlier line's
+	expect(startTimesOf(at(500), at(200), [100, 300, 900])).toEqual(
+		said(300, 500),
+	);
+	expect(startTimesOf(at(500), undefined, [600])).toBeUndefined();
+	expect(startTimesOf({ doneAt: [] }, at(400), [100])).toBeUndefined();
+});

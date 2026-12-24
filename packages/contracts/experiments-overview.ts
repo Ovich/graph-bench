@@ -110,6 +110,8 @@ export interface ExperimentStage {
 	};
 	/** The track's stages begun so far, each timed by its records (T149): the page's second line in each stage box. */
 	times?: StageTimes[];
+	/** ISO: the line that first replayed it began, and its first replay sent; absent where the records lack them. */
+	start?: { startedAt: string; endedAt: string };
 }
 
 /** How long a count under way has left, and how that was told (T150): the page's tooltip says `how`. */

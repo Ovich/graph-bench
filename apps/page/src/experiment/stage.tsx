@@ -145,6 +145,7 @@ const confirmingStage = (
 ): ExperimentStage => ({
 	at: 5,
 	words: stage.words,
+	...(stage.start ? { start: stage.start } : {}),
 	times: [
 		{
 			at: 4,
@@ -232,7 +233,7 @@ export function StageSteps(props: {
 							<StageTipWords
 								name={name}
 								count={count}
-								times={times}
+								times={at ? times : stage.start}
 								at={at}
 								version={props.version}
 								now={now}

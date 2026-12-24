@@ -427,7 +427,7 @@ test("a version's confirmation comes: the pairs to label stay on their line, not
 							const topOf = (at: string) =>
 								panel.querySelector(at)?.getBoundingClientRect().top ?? 0;
 							return {
-								label: topOf(".xp-to-label button"),
+								label: topOf(".xp-sides > div > button:last-of-type"),
 								stage: topOf(".stage-steps"),
 							};
 						}),
