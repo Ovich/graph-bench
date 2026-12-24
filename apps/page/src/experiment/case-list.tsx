@@ -19,6 +19,8 @@ import {
 	useState,
 } from "react";
 import { countOf } from "../lib/amount-words";
+import { Explained } from "../lib/explained";
+import { FactsTip } from "../lib/facts-tip";
 import {
 	AS_RECORDED,
 	type CaseFilter,
@@ -446,11 +448,32 @@ export function CaseList(props: {
 			}
 		>
 			<div className="cases-h">
-				<h3>Cases</h3>
-				<span
-					className="xp-faint"
-					title="A pair is one replay of a case on each version. Each conversation counts once in a result, however many cases and pairs it has."
-				>
+				<h3>
+					<Explained
+						says={
+							<FactsTip
+								component="CasesTip"
+								title="Cases"
+								facts={[
+									{
+										name: "units",
+										says: "1 conversation, 1 case, several replays. Each conversation counts once in a result.",
+									},
+									{
+										name: "a row",
+										says:
+											a === b
+												? "one pair: two replays of the original"
+												: `one pair: a replay of ${a === "original" ? "the original" : a} against one of ${b}`,
+									},
+								]}
+							/>
+						}
+					>
+						Cases
+					</Explained>
+				</h3>
+				<span className="xp-faint">
 					{countedWordsOf(caseCount, picked.length, props.threads)}
 					{replaysWordsOf(pairs)}
 				</span>

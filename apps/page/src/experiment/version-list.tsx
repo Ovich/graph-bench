@@ -140,7 +140,7 @@ export function ResultWord(props: {
  * how far a version is stands across the two. */
 const INTERVAL = { least: 90, width: 150 };
 /** Beside a stage said in one line across the two; in a narrow list as wide as what it says itself. */
-const RESULT = { width: 165 };
+const RESULT = { width: 185 };
 const NARROW_RESULT = { width: 130 };
 const WHAT_LEAST = 140;
 /** Under this width what a version changed is read on a line of its own (D1-8). */

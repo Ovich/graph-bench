@@ -147,8 +147,10 @@
 		gap: 0;
 		align-items: stretch;
 	}
+	/* their line is there before they are */
 	.interval-cell .interval-words {
 		justify-items: start;
+		min-height: 17px;
 		line-height: 17px;
 	}
 	.interval-cell .interval-graph {

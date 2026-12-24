@@ -562,6 +562,9 @@
 	font-weight: 500;
 	line-height: 1.25;
 }
+.xp-band-grid .criterion > .term {
+	text-decoration: underline dotted 1px var(--mark);
+}
 .xp .xp-band-grid > .pid {
 	/* T51: the lead over which side each answer is, two lines, never run together */
 	flex-direction: column;

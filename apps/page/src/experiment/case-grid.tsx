@@ -3,10 +3,11 @@
 // the criterion's name in the one band over all the cases (`CasesBand`). Every case is on the same tracks, so they line up
 // down the page. A cell says how
 // far it is: an outline, not replayed; plain, not judged; then its answer. A row opens its pair.
-import type {
-	CaseSummary,
-	PairReadingSummary,
-	PairRow,
+import {
+	type CaseSummary,
+	NOT_JUDGED,
+	type PairReadingSummary,
+	type PairRow,
 } from "@graph-bench/contracts";
 import { memo } from "react";
 import { Explained } from "../lib/explained";
@@ -164,7 +165,11 @@ export const CaseGrid = memo(function CaseGrid(props: {
 					onClick={() => props.onPair(row.id)}
 				>
 					<span className="pid">{row.id}</span>
-					{row.readings.length === 0 && row.toReplay && <ToReplay />}
+					{row.readings.length === 0 && (
+						<span className="ab out to-come">
+							{row.toReplay ? "not replayed yet" : NOT_JUDGED}
+						</span>
+					)}
 					{row.readings.map((reading) => (
 						<Cell
 							key={reading.reading}

@@ -44,8 +44,9 @@ test("runs came in and none is a case: why, and what comes next", () => {
 		},
 	});
 	expect(textOf(html)).toEndWith(
-		"Cases no case yet 2 runs came in without their model calls next: gbench capture on, then play the app",
+		"Cases no case yet 2 runs came in without their model calls next: gbench capture on , then play the app",
 	);
+	expect(html).toContain("<code>gbench capture on</code>, then play the app");
 });
 
 test("the conversations as they come in: first words, runs, the original's replays where it ran, a press opening them", () => {

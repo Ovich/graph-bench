@@ -26,7 +26,7 @@
 }
 .stage-track {
 	display: grid;
-	grid-template-columns: repeat(5, 16px);
+	grid-template-columns: repeat(5, 14px);
 	gap: 2px;
 }
 .stage-track i,
