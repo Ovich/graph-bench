@@ -142,9 +142,10 @@ const INTERVAL = { least: 90, width: 150 };
 /** Beside a stage said in one line across the two; in a narrow list as wide as what it says itself. */
 const RESULT = { width: 185 };
 const NARROW_RESULT = { width: 130 };
-const WHAT_LEAST = 140;
+/** `must not get worse: 1 got worse` in one line. */
+const WHAT_LEAST = 204;
 /** Under this width what a version changed is read on a line of its own (D1-8). */
-const NARROW = 520;
+const NARROW = 560;
 
 /** The versions' columns; narrow, what each changed goes under its row at the list's whole width. */
 export function versionColumnsOf(

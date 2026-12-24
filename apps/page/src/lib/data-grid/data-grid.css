@@ -51,6 +51,7 @@
 /* what stands across a row's columns (a version's stage) says all of it, on a second line where it must (V2-12) */
 .dg-row > .dg-across {
 	padding-block: 4px;
+	padding-right: 0;
 	overflow: visible;
 	white-space: normal;
 }
