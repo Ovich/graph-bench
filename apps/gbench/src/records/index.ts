@@ -5,10 +5,9 @@ import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type {
+	ActivityMark,
 	ActivityRow,
 	ExperimentsDropped,
-	GraphMark,
-	MarkCause,
 	RunCheckpoint,
 	RunInterrupt,
 	RunOrigin,
@@ -109,6 +108,7 @@ import {
 } from "./recordings-records";
 import {
 	addMissingColumns,
+	FINISHED_RUN,
 	RECORDS_INDEXES,
 	RECORDS_TABLES,
 } from "./records-schema";
@@ -258,7 +258,7 @@ interface RunRef {
 export const APP_STARTED_BY = "app";
 
 /** A graph's recorded runs, counted: all of them, those the app's invocations made (L-7), those nested in another graph's
- * run by that graph, and when the newest began. */
+ * run by that graph, when the newest began, and whether the last finished one failed. */
 export interface RunCountOfGraph {
 	graphId: string;
 	count: number;
@@ -266,6 +266,8 @@ export interface RunCountOfGraph {
 	/** By the graph whose run each is nested in: `{ application: 12 }`. */
 	nestedIn: Record<string, number>;
 	lastRunAt: string;
+	/** Its last finished run ended in error or timeout (F17). */
+	lastRunFailed: boolean;
 }
 
 /** `RunRow.startedBy` of a `run --seed` run and the graphs nested in it, made from the bench server's hook lines (T83). */
@@ -809,7 +811,6 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 					command: string | null;
 					text: string;
 					said_by_verb: number | null;
-					mark_cause: string | null;
 				},
 				[number, number]
 			>("SELECT * FROM activity WHERE seq > ? ORDER BY seq LIMIT ?")
@@ -822,16 +823,14 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 				graphId: orUndefined(row.graph_id),
 				run: orUndefined(row.run),
 				lab: orUndefined(row.lab),
-				// NULL leaves the graph's mark, '' clears it (see-graph#D28).
+				// NULL leaves the graph's mark, '' clears it (see-graph#D28); so does an older build's `down`, a failed run's
+				// or a silent server's: the graph's runs say it now (F17)
 				mark:
 					row.mark === null
 						? undefined
-						: row.mark === ""
+						: row.mark === "" || row.mark === "down"
 							? null
-							: (row.mark as GraphMark),
-				...(row.mark_cause === null
-					? {}
-					: { markCause: row.mark_cause as MarkCause }),
+							: (row.mark as ActivityMark),
 				command: orUndefined(row.command),
 				...(row.said_by_verb === 1 ? { saidByVerb: true as const } : {}),
 				text: row.text,
@@ -1022,13 +1021,22 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 					(row) => row.graphId,
 				);
 				return database
-					.query<Omit<RunCountOfGraph, "nestedIn">, []>(
+					.query<
+						Omit<RunCountOfGraph, "nestedIn" | "lastRunFailed"> & {
+							lastFinished: RunStatus | null;
+						},
+						[]
+					>(
 						`SELECT graph_id AS graphId, COUNT(*) AS count, SUM(started_by = '${APP_STARTED_BY}') AS fromApp,
-						MAX(started_at) AS lastRunAt FROM runs GROUP BY graph_id ORDER BY graph_id`,
+						MAX(started_at) AS lastRunAt,
+						(SELECT status FROM runs AS finished WHERE finished.graph_id = runs.graph_id AND ${FINISHED_RUN}
+							ORDER BY ended_at DESC, rowid DESC LIMIT 1) AS lastFinished
+						FROM runs GROUP BY graph_id ORDER BY graph_id`,
 					)
 					.all()
-					.map((counted) => ({
+					.map(({ lastFinished, ...counted }) => ({
 						...counted,
+						lastRunFailed: lastFinished !== null && lastFinished !== "success",
 						nestedIn: Object.fromEntries(
 							(nested.get(counted.graphId) ?? []).map((row) => [
 								row.inGraph,
@@ -1263,35 +1271,6 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 						) ?? {};
 				return verbs.find((verb) => verb === command?.split(" ")[1]);
 			},
-			/** The seqs of the rows that mark a graph since its mark was last cleared (see-graph#D28). */
-			markSeqsOf: (graphId: string): number[] => {
-				const marking = database
-					.query<{ seq: number; mark: string }, [string]>(
-						"SELECT seq, mark FROM activity WHERE graph_id = ? AND mark IS NOT NULL ORDER BY seq",
-					)
-					.all(graphId);
-				const lastClear = marking.findLastIndex((row) => row.mark === "");
-				return marking.slice(lastClear + 1).map((row) => row.seq);
-			},
-			/** The newest row that sets a graph's mark ('' read as null: cleared), its cause and words (SH3-4). */
-			lastMarkOf: (graphId: string) => {
-				const row = database
-					.query<
-						{ mark: string; mark_cause: string | null; text: string },
-						[string]
-					>(
-						"SELECT mark, mark_cause, text FROM activity WHERE graph_id = ? AND mark IS NOT NULL ORDER BY seq DESC LIMIT 1",
-					)
-					.get(graphId);
-				if (!row) return undefined;
-				return {
-					mark: row.mark === "" ? null : (row.mark as GraphMark),
-					...(row.mark_cause === null
-						? {}
-						: { markCause: row.mark_cause as MarkCause }),
-					text: row.text,
-				};
-			},
 			/** The newest `limit` rows, oldest first. */
 			tail: (limit: number): ActivityRow[] =>
 				activitySince(Math.max(0, newestSeq() - limit), limit),
@@ -1523,7 +1502,7 @@ function open(folder: string, options: RecordsOptions) {
 			add: (entry: ActivityEntry): number =>
 				Number(
 					database.run(
-						"INSERT INTO activity (at, kind, act, graph_id, run, lab, mark, command, text, said_by_verb, mark_cause) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+						"INSERT INTO activity (at, kind, act, graph_id, run, lab, mark, command, text, said_by_verb) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 						[
 							now(),
 							entry.kind,
@@ -1535,7 +1514,6 @@ function open(folder: string, options: RecordsOptions) {
 							entry.command ?? null,
 							entry.text,
 							entry.saidByVerb ? 1 : null,
-							entry.markCause ?? null,
 						],
 					).lastInsertRowid,
 				),

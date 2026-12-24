@@ -18,7 +18,6 @@ test("before the state answers, the rail says nothing of reading and draws no pl
 			onCallLabsShown={false}
 			onCallLabs={() => {}}
 			marks={{}}
-			markCauses={{}}
 			onShow={() => {}}
 			onGraphs={() => {}}
 			beat={0}

@@ -1,6 +1,6 @@
 // The instance follows every run it knows that still runs (D2, D17, D18, D19): its stream's parts into the records,
 // and at its end what the thread says (status, interrupt), so a verb only reads the records and waits.
-import type { GraphMark, RunStatus } from "@graph-bench/contracts";
+import type { ActivityMark, RunStatus } from "@graph-bench/contracts";
 import {
 	payloadOf,
 	pendingInterruptOf,
@@ -132,21 +132,20 @@ export function errorText(data: unknown): string {
 	return JSON.stringify(data);
 }
 
-/** The mark a run's end sets on its graph (D28): interrupted, down on an error, cleared on success. */
+/** The mark a run's end sets on its graph (D28): interrupted, else what its other runs leave; a failure is read from the runs themselves (F17). */
 function endingMark(
 	status: RunStatus,
-	whatRemains: () => GraphMark | null,
-): GraphMark | null {
+	whatRemains: () => ActivityMark | null,
+): ActivityMark | null {
 	switch (status) {
-		case "error":
-		case "timeout":
-			return "down";
 		case "interrupted":
 			return "interrupted";
 		case "running":
 		case "pending":
 			return "running";
 		case "success":
+		case "error":
+		case "timeout":
 		case "unknown":
 		case "cut":
 			return whatRemains();
@@ -518,14 +517,15 @@ function isStreamDrop(error: unknown): boolean {
 
 /**
  * The graph's mark as a run of it starts (v4-F14): a row's mark is the graph's whole mark, which the page shows as it
- * comes, so a start keeps a stronger mark another thread holds (down, interrupted) and is `running` otherwise.
+ * comes, so a start keeps the stronger mark of another thread that waits (interrupted) and is `running` otherwise.
  */
 export function graphMarkWithRunning(
 	records: Records,
 	starting: { graphId: string; name: string; threadId?: string },
-): GraphMark {
-	const now = graphMarkNow(records, starting);
-	return now === "down" || now === "interrupted" ? now : "running";
+): ActivityMark {
+	return graphMarkNow(records, starting) === "interrupted"
+		? "interrupted"
+		: "running";
 }
 
 /** The server's own run duration, `created_at` → `updated_at`, never negative; undefined when it gives either not. */

@@ -553,8 +553,8 @@ export interface GraphState {
 	state?: GraphServingState;
 	/** When `state` last changed (ISO). */
 	since?: string;
-	/** The Activity seqs that mark this graph (see-graph#D28): the page decides the mark. */
-	markSources?: number[];
+	/** Its last finished run failed (error or timeout; F17): its red dot, gone at the next success. */
+	lastRunFailed?: true;
 	/** How many runs the records hold for it, the sidebar's `3r` (calls#D22). */
 	runCount?: number;
 	/** L-7: how many of them the app's invocations made: the menu lists the graph under the app while no server serves it. */
@@ -709,9 +709,7 @@ export interface ActivityRow {
 	/** The lab a `lab` or `resend` act names, its graph and run then absent (call-labs#D15, D35 (5)). */
 	lab?: string;
 	/** The mark the row sets on its graph (see-graph#D28); null clears it; absent leaves it. */
-	mark?: GraphMark | null;
-	/** Why the row's `down` mark: absent, its last run failed (see-graph#D28); `server-silent`, its server did not answer (V3-13). */
-	markCause?: MarkCause;
+	mark?: ActivityMark | null;
 	/** A verb row's command as the agent ran it (`gbench run review_js --input '@example'`); `text` is then its result (v4-F16). */
 	command?: string;
 	/** An event the verb row that follows already says (an attach's per-graph rows): Activity reads them as that verb's one line (experience-fixes#D16, v2-F2). */
@@ -719,11 +717,11 @@ export interface ActivityRow {
 	text: string;
 }
 
-/** A graph's mark in the sidebar, the strongest first (see-graph#D4). */
-export type GraphMark = "down" | "interrupted" | "running" | "new";
+/** A mark an Activity row sets on its graph, the strongest first (see-graph#D4). */
+export type ActivityMark = "interrupted" | "running" | "new";
 
-/** A `down` mark set by its server's silence, not by a failed run (V3-13): the page says the cause, as the CLI's server line does. */
-export type MarkCause = "server-silent";
+/** A graph's mark in the sidebar, `failed` read from its runs (`lastRunFailed`), never from Activity (F17); `graphMarkOf` says which shows. */
+export type GraphMark = "failed" | ActivityMark;
 
 /** One message of `GET /api/live` (SSE): the records' newest seq. */
 export interface LiveMessage {

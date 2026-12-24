@@ -43,7 +43,6 @@ export function usePageAttention(
 	const [page, setPage] = useState<PageState>(() => {
 		const opened: PageState = {
 			marks: {},
-			markCauses: {},
 			newSeen: storedNewSeen(),
 		};
 		if (!addressAtLoad) return opened;
