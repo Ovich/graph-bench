@@ -1061,12 +1061,16 @@
 	min-height: 21px;
 }
 .cases-tried small {
-	/* "12 replayed" */
-	min-width: 68px;
+	/* "12 replayed", or the column where that is narrower */
+	flex: 0 1 auto;
+	width: 68px;
+	min-width: 56px;
+}
+.xp-what small {
+	flex: none;
 }
 .xp-what small,
 .cases-tried small {
-	flex: none;
 	color: var(--mute);
 	font: var(--t2) var(--sans);
 }
