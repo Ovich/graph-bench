@@ -286,6 +286,39 @@ test("1 replay a case: judged, no noise band, nothing blocked; more replays are 
 	).toMatchObject({ from: 1, to: 3 });
 }, 20_000);
 
+test("--cases '<case>' --replays 6 raises that case alone, the version and the original, and it still counts as one case", async () => {
+	const shop = shopOf();
+	await shop.start();
+	const v1 = shop.worktree("v1", sooner);
+	const three = await shop.judged(
+		shop.tryIt(v1, { cases: "r7,r8,r9", replays: "3" }),
+	);
+	const raised = await shop.judged(
+		shop.tryIt("v1", { cases: "r8", replays: "6" }),
+	);
+	expect(raised.exit).toBe(0);
+	for (const version of ["original", "v1"])
+		expect(
+			[...sentOf(shop, version)].map(([name, sent]) => [name, sent.length]),
+		).toEqual([
+			["r7", 3],
+			["r8", 6],
+			["r9", 3],
+		]);
+	expect(judgmentsIn(shop, "original", "v1")).toMatchObject([
+		{ cases: 3, pairs: 12 },
+	]);
+	expect(raised.text).toContain("partial: 3 of 12 cases");
+	// three more replays of a case are no more cases: as sure as before, no surer
+	for (const [answer, replays] of [
+		[three, 9],
+		[raised, 12],
+	] as const)
+		expect(answer.text).toContain(
+			`better ${replays} · ${replays} replays · score +100, interval −43 to +100`,
+		);
+}, 20_000);
+
 test("a wave left by another line is picked up where it was", async () => {
 	const shop = shopOf();
 	await shop.start();
