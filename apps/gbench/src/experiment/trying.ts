@@ -410,8 +410,17 @@ export async function versionReplayed(
 	}: Pick<VersionStopped, "version" | "stop">) => {
 		// the original's stop on a version's line is that version's too: nothing of it is sent
 		if (!isLook)
-			for (const each of new Set([name, version.name]))
-				Halts.versionStopped(records, n, each, stop, context.clock());
+			for (const each of new Set([name, version.name])) {
+				const { fixFirst, ...its } = stop;
+				// what puts one right is no word of the other's
+				Halts.versionStopped(
+					records,
+					n,
+					each,
+					each === name && fixFirst ? { ...its, fixFirst } : its,
+					context.clock(),
+				);
+			}
 	};
 	const done = await withReplays(context, ways, {
 		...(samplesOf(records, asked.experiment.n, original).length
@@ -447,6 +456,7 @@ export async function versionReplayed(
 					words: ["server didn't start", error.errorName]
 						.filter(Boolean)
 						.join(": "),
+					fixFirst: error.fixFirst,
 				},
 			});
 		throw error;

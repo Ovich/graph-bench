@@ -45,7 +45,7 @@ import {
 	samplesOf,
 	stateOf,
 } from "./experiment-state";
-import { confirmingOf } from "./finished";
+import { confirmingOf, type Finished, finishedOf } from "./finished";
 import { Halts } from "./halts";
 import {
 	firstReadLine,
@@ -56,6 +56,7 @@ import {
 } from "./original-alone";
 import { Overview } from "./overview";
 import { replaysOf } from "./replay-pairs";
+import { heldLines, outcomeLines } from "./report";
 import { rubricLines, rubricsOf } from "./rubric-history";
 import { shortList } from "./short-list";
 import { callShownLines, caseOf, shownLines } from "./show-case";
@@ -496,6 +497,33 @@ function standsAnswer(
 	);
 }
 
+/** V1-59: what `finish` found of a version, by the questions in force; none before it answered. */
+const foundByFinish = (
+	records: Records,
+	experiment: ExperimentRecord,
+	version: string,
+): Finished | undefined =>
+	records.decisions.of(experiment.n).some((each) => each.version === version)
+		? finishedOf(records, experiment, version)
+		: undefined;
+
+/** What a version whose server didn't start waits for, as `try` said it (V1-61): its code fixed, another commit of its folder. */
+function afterNotStarted(
+	context: VerbContext<Records>,
+	{ n, state }: ExperimentRecord,
+	version: string,
+): string[] | undefined {
+	const { records } = context;
+	const { fixFirst } = Halts.stopOf(records, n, version) ?? {};
+	if (!fixFirst || state === "ended") return undefined;
+	if (!fixFirst.includes(FIX_AT_LOAD))
+		return [...fixFirst, gbenchLine("try", version)];
+	const { worktree = "" } = records.versions.get(version) ?? {};
+	return Versions.isCheckout(worktree)
+		? [...fixFirst, gbenchLine("try", pathFromCaller(context, worktree))]
+		: undefined;
+}
+
 function versionAnswer(
 	context: VerbContext<Records>,
 	experiment: ExperimentRecord,
@@ -525,7 +553,9 @@ function versionAnswer(
 			context,
 			"show",
 			unjudgedLines(records, experiment, version).join("\n"),
-			[firstReadLine(records, experiment, version)],
+			afterNotStarted(context, experiment, version) ?? [
+				firstReadLine(records, experiment, version),
+			],
 			EXIT.done,
 		);
 	if (!verdict)
@@ -538,7 +568,7 @@ function versionAnswer(
 				...stoppedLines(records, experiment, version),
 				...confirmingLines(records, experiment, version),
 			].join("\n"),
-			[tryLine],
+			afterNotStarted(context, experiment, version) ?? [tryLine],
 			EXIT.done,
 		);
 	const record = records.comparisons.get(verdict.comparison);
@@ -561,18 +591,24 @@ function versionAnswer(
 		record !== undefined &&
 		record.setup.rubric < rubricsOf(experiment.setup).length;
 	const [head = "", ...rest] = verdictLines(records, verdict);
+	const found = foundByFinish(records, experiment, version);
 	const next = isWaiting
 		? { line: "gbench judge" }
 		: isEnded
 			? { line: tryLine }
-			: nextOfVerdict(context, verdict);
+			: found?.isConfirmed
+				? { line: gbenchLine("finish") }
+				: nextOfVerdict(context, verdict);
 	return {
 		...answerOf(
 			context,
 			"show",
 			[
 				[head, ...(isEarlier ? [EARLIER_QUESTIONS] : [])].join(" · "),
+				...(found ? outcomeLines(found) : []),
 				...stoppedLines(records, experiment, version),
+				// ended, its result below is already the one there
+				...(found && !isEnded ? heldLines(found) : []),
 				...rest,
 				...judgingLines(records, experiment, verdict),
 				...confirmingLines(records, experiment, version),

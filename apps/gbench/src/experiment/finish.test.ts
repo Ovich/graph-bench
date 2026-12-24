@@ -48,15 +48,29 @@ test("confirmed on cases no version ran on: the version and the original replaye
 	expect(page).toContain("- the person: see, work_on, final");
 	// the same line again, and the same with no version: the same answer, nothing sent
 	expect((await shop.confirm(worktree)).text).toBe(answer.text);
+	// V1-59: show says what finish found, its result there, and goes on to the end of it
+	const confirmedShown = showExperiment(shop.context, {
+		verb: "show",
+		args: ["v1"],
+		flags: {},
+		folder: shop.folder,
+	});
+	expect(confirmedShown.text).toContain(
+		"\n  confirmed on 8 conversations no version had run on · better again: says when · held: kind, length\n",
+	);
+	expect(confirmedShown.text).toContain(
+		"new cases     says when: better · 8 of 8 conversations up",
+	);
+	expect(confirmedShown.next).toEqual(["gbench finish"]);
 	// m6: with no version, what was learnt: the version confirmed named, never its confirmation again
 	const learnt = await shop.finish();
 	expect(learnt.text).toStartWith(
 		"exp:1 ended: Customers learn when their order arrives\n  v1 confirmed on 8 conversations no version had run on: gbench show v1",
 	);
 	expect(shop.records.experiments.get(1)?.state).toBe("ended");
-	expect(learnt.text).toContain(
-		"ended with nothing replayed: finishing sent nothing",
-	);
+	// V1-58: said of finishing alone, never as if the experiment had replayed nothing
+	expect(learnt.text).toEndWith("\n  finishing sent nothing");
+	expect(learnt.text).not.toContain("nothing replayed");
 	expect(learnt.text).not.toContain("cost nothing");
 	expect(learnt.text).not.toContain("better again");
 	expect(shop.sent).toHaveLength(before + 48);
@@ -73,6 +87,9 @@ test("confirmed on cases no version ran on: the version and the original replaye
 	expect(
 		(shown.data as { verdict: { comparison: number } }).verdict.comparison,
 	).toBe(last?.n as number);
+	expect(shown.text).toContain(
+		"\n  confirmed on 8 conversations no version had run on · ",
+	);
 	// m10: never a circle: the experiment points at the version, the version on into one of its cases
 	const stands = showExperiment(shop.context, {
 		verb: "show",
@@ -188,6 +205,16 @@ test("not confirmed: what is next is a case it lost", async () => {
 	expect(answer.next).toEqual([
 		`gbench show v1/${finished.held?.lost[0]?.case}`,
 	]);
+	const shown = showExperiment(shop.context, {
+		verb: "show",
+		args: ["v1"],
+		flags: {},
+		folder: shop.folder,
+	});
+	expect(shown.text).toContain(
+		"\n  not confirmed on 8 conversations no version had run on · ",
+	);
+	expect(shown.next).not.toContain("gbench finish");
 });
 
 test("T15: finish with no version ends the experiment free, and says so; its help says so too", async () => {
@@ -196,9 +223,7 @@ test("T15: finish with no version ends the experiment free, and says so; its hel
 	const before = shop.sent.length;
 	const ended = await shop.finish();
 	expect(ended.exit).toBe(0);
-	expect(ended.text).toContain(
-		"ended with nothing replayed: finishing sent nothing",
-	);
+	expect(ended.text).toEndWith("\n  finishing sent nothing");
 	// final-walk: one figure for what it cost, the experiment's, never "cost nothing" beside it
 	expect(ended.text).toMatch(/\n {2}cost +\$/);
 	expect(ended.text).not.toContain("cost nothing");

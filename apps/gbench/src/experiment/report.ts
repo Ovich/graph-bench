@@ -77,6 +77,34 @@ const firstText = ({ first }: Finished): string | undefined =>
 	first &&
 	`${first.isConfirmed ? "confirmed" : "not confirmed"} under the questions first asked · ${first.why}`;
 
+/** Whether it is confirmed, on what, and why; by the questions first asked too, where they say otherwise. */
+export const outcomeLines = (finished: Finished): string[] => {
+	const first = firstText(finished);
+	return [`  ${outcomeOf(finished)}`, ...(first ? [line("but", first)] : [])];
+};
+
+const askedLines = (
+	label: string,
+	{ questions, beside }: VersionVerdict,
+	isFinal?: boolean,
+) =>
+	labelled(
+		label,
+		questions.filter(
+			(each) => isFinal === undefined || Boolean(each.isFinal) === isFinal,
+		),
+		(each) => questionLine(each, beside, true),
+	);
+
+const finalStepLines = (held: VersionVerdict) =>
+	askedLines("final step", held, true);
+const newCasesLines = (held: VersionVerdict) =>
+	askedLines("new cases", held, false);
+
+/** Each question on what confirms it, the final step's first. */
+export const heldLines = ({ held }: Finished): string[] =>
+	held ? [...finalStepLines(held), ...newCasesLines(held)] : [];
+
 /** A version's verdict on what confirms it, the final step first; what it was on the cases worked on, beside. */
 export function finishedLines(
 	records: Records,
@@ -85,18 +113,6 @@ export function finishedLines(
 ): string[] {
 	const { version, what, held, workedOn, worse } = finished;
 	const { cost, goodEnough, finalUse } = workedOn;
-	const asked = (
-		label: string,
-		{ questions, beside }: VersionVerdict,
-		isFinal?: boolean,
-	) =>
-		labelled(
-			label,
-			questions.filter(
-				(each) => isFinal === undefined || Boolean(each.isFinal) === isFinal,
-			),
-			(each) => questionLine(each, beside, true),
-		);
 	const identicalIn = ({ identical }: VersionVerdict) =>
 		labelled("", identical, (each) => each);
 	const record = held && records.comparisons.get(held.comparison);
@@ -104,7 +120,7 @@ export function finishedLines(
 	return [
 		[version, what, outcomeOf(finished)].filter(Boolean).join(" · "),
 		...(first ? [line("but", first)] : []),
-		...(held ? asked("final step", held, true) : []),
+		...(held ? finalStepLines(held) : []),
 		...(finalUse
 			? [
 					line(
@@ -115,12 +131,12 @@ export function finishedLines(
 			: []),
 		...(held
 			? [
-					...asked("new cases", held, false),
+					...newCasesLines(held),
 					...identicalIn(held),
 					...rightLines(records, held),
 				]
 			: []),
-		...asked("worked on", workedOn),
+		...askedLines("worked on", workedOn),
 		...identicalIn(workedOn),
 		...labelled("reads worse", worse, (each) => each),
 		...(record ? sureOf(records, record) : []),

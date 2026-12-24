@@ -77,7 +77,12 @@ export const Halts = {
 		records: Records,
 		n: number,
 		version: string,
-		{ kind, words, needs }: Pick<VersionStop, "kind" | "words" | "needs">,
+		{
+			kind,
+			words,
+			needs,
+			fixFirst,
+		}: Pick<VersionStop, "kind" | "words" | "needs" | "fixFirst">,
 		at: Date,
 	): void {
 		const began = Work.began(records);
@@ -85,6 +90,7 @@ export const Halts = {
 			kind,
 			words: `stopped · ${words}`,
 			...(needs === undefined ? {} : { needs }),
+			...(fixFirst?.length ? { fixFirst } : {}),
 			...(began ? { startedAt: new Date(began.recordedAt).toISOString() } : {}),
 			at: at.toISOString(),
 		};

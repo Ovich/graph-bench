@@ -34,9 +34,14 @@ export class VersionNotReady extends VersionRefused {
 		return /\b\w+(?:Error|Exception)\b|\bERR_\w+/.exec(said)?.[0];
 	}
 
+	/** What to do before a line tries it again; none where the same line may do. */
+	get fixFirst(): string[] {
+		return this.next;
+	}
+
 	/** The line that tries it again, under what to do first. */
 	nextBefore(line: string): string[] {
-		return [...this.next, line];
+		return [...this.fixFirst, line];
 	}
 }
 
@@ -53,7 +58,7 @@ export class VersionServerEnded extends VersionNotReady {
 		super(version, why);
 	}
 
-	override nextBefore(line: string): string[] {
-		return this.isItsCode ? [FIX_AT_LOAD, line] : [line];
+	override get fixFirst(): string[] {
+		return this.isItsCode ? [FIX_AT_LOAD] : [];
 	}
 }

@@ -395,6 +395,32 @@ test("show of one finished with nothing: no case, no question, neither still to 
 	]);
 });
 
+test("V1-60: an ended experiment keeps the count it ended with, its recording still open", async () => {
+	const shop = shopOf({ conversations: 2 });
+	shop.write(
+		ASKING.replace("agent:", "agent:\n  cases: { from: recording:1 }"),
+	);
+	await shop.start();
+	const sizes = () => ({
+		shown: showExperiment(shop.context, {
+			...SHOW,
+			args: ["exp:1"],
+		}).text.split("\n")[1],
+		page: Overview.of(shop.records).experiments[0]?.recorded,
+	});
+	await shop.finish();
+	const ended = sizes();
+	expect(ended.page).toBe(2);
+	// the same recording goes on
+	recordConversations(shop.records, 3, { first: 2 });
+	// another experiment's work has the ended one read again
+	shop.records.experiments.setup(
+		1,
+		shop.records.experiments.get(1)?.setup as never,
+	);
+	expect(sizes()).toEqual(ended);
+});
+
 test("V1-46: show of one finished with a conversation and no question: the one there is", async () => {
 	const shop = shopOf({ conversations: 1 });
 	shop.write(GOAL);

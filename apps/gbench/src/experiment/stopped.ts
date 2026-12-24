@@ -28,7 +28,7 @@ export class OverCap extends Stopped {
 export class VersionStopped extends Stopped {
 	constructor(
 		readonly version: string,
-		readonly stop: Pick<VersionStop, "kind" | "words">,
+		readonly stop: Pick<VersionStop, "kind" | "words" | "fixFirst">,
 		why: string,
 		next: string[],
 	) {

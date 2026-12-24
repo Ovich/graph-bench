@@ -77,6 +77,8 @@ export interface VersionStop {
 	words: string;
 	/** Over the cap: the cap, in dollars, that takes what was asked of it to its end. */
 	needs?: number;
+	/** Its server didn't start: what to do before a line tries it again, `fix the code its log names and commit, then:`. */
+	fixFirst?: string[];
 	/** ISO: when its line began. */
 	startedAt?: string;
 	at: string;

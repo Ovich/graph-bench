@@ -110,7 +110,7 @@ export const finishVerbOf =
 	};
 
 /** Ending sends nothing: the experiment's cost line above stays the one figure (final-walk, v4). */
-const ENDED_FREE = "  ended with nothing replayed: finishing sent nothing";
+const ENDED_FREE = "  finishing sent nothing";
 
 /** It ends with no version confirmed by this line: what each one showed. */
 async function ended(context: VerbContext<Records>): Promise<VerbAnswer> {
