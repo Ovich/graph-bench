@@ -115,13 +115,47 @@ export function placeRead(
 
 /** What a place left open was read from: the version whose result it was as it opened, and its comparison by now. */
 interface ReadSoFar {
+	/** By version, the side the person read it against last: it stays, whatever a later wave is against (D43). */
+	sides: Readonly<Record<string, string>>;
 	of: string;
 	resultOf?: string | undefined;
 	comparison?: number | undefined;
 }
 
+/** The comparison of the same version on the side it was read against, its newest there; as it is, never read before. */
+function onSideRead(
+	{ comparisons }: OverviewExperiment,
+	comparison: number,
+	sides: ReadSoFar["sides"],
+): number {
+	const there = comparisons.find(({ n }) => n === comparison);
+	const side = there && sides[there.b];
+	if (!side || there.a === side) return comparison;
+	const kept = comparisons.find(
+		({ a, b, isConfirming }) => b === there.b && a === side && !isConfirming,
+	);
+	return kept?.n ?? comparison;
+}
+
+/** Where a place pressed opens: another version on the side it was read against; the one open, `current`, where it says. */
+export function openedFrom(
+	experiment: OverviewExperiment,
+	place: ExperimentPlace,
+	soFar: ReadSoFar | undefined,
+	current: string | undefined,
+): ExperimentPlace {
+	const { comparison } = place;
+	return comparison === undefined || nameIn(experiment, place) === current
+		? place
+		: {
+				...place,
+				comparison: onSideRead(experiment, comparison, soFar?.sides ?? {}),
+			};
+}
+
 /** Where a page left open reads from: opened on a version's result, it goes on with that version's result, on whichever
- * questions the next is judged; with a pair open, it stays where it was read (F40). */
+ * questions the next is judged, against the side it was read against (D43); with a pair open, it stays where it was read
+ * (F40). */
 export function placeFollowed(
 	experiment: OverviewExperiment,
 	place: ExperimentPlace,
@@ -129,17 +163,19 @@ export function placeFollowed(
 ): { read: ExperimentPlace; soFar: ReadSoFar } {
 	const of = `${openedIn(place)}`;
 	const { comparison } = place;
-	const soFar: ReadSoFar =
-		before?.of === of
-			? before
-			: {
-					of,
-					resultOf:
-						comparison === undefined
-							? undefined
-							: experiment.versions.find(({ result }) => result === comparison)
-									?.name,
-				};
+	const isSame = before?.of === of;
+	const sides = before?.sides ?? {};
+	const soFar: ReadSoFar = isSame
+		? before
+		: {
+				of,
+				sides,
+				resultOf:
+					comparison === undefined
+						? undefined
+						: experiment.versions.find(({ result }) => result === comparison)
+								?.name,
+			};
 	const isPairOpen = caseOpenIn(place) !== undefined;
 	const now =
 		comparison === undefined
@@ -148,11 +184,28 @@ export function placeFollowed(
 				? soFar.comparison
 				: experiment.versions.find(({ name }) => name === soFar.resultOf)
 						?.result;
-	const read = placeRead(
+	const newest = placeRead(
 		experiment,
 		now === undefined ? place : { ...place, comparison: now },
 	);
-	return { read, soFar: { ...soFar, comparison: read.comparison } };
+	// a comparison opened by itself is the person's choice of a side
+	const isChosen = comparison !== undefined && !isSame;
+	const read =
+		newest.comparison === undefined || isChosen
+			? newest
+			: {
+					...newest,
+					comparison: onSideRead(experiment, newest.comparison, sides),
+				};
+	const shown = experiment.comparisons.find(({ n }) => n === read.comparison);
+	return {
+		read,
+		soFar: {
+			...soFar,
+			comparison: read.comparison,
+			sides: shown ? { ...sides, [shown.b]: shown.a } : sides,
+		},
+	};
 }
 
 /** The row a place opens: a pair's, or the first of the case it names (F21). */
@@ -398,14 +451,15 @@ export function ExperimentPage(props: {
 	const latest = useRef("");
 	latest.current = experimentAddressOf(props.place);
 	/** Another version, or this one against another: read before it is shown. A case open is closed, as it was this one's. */
-	const turnTo = async (next: ExperimentPlace) => {
+	const turnTo = async (pressed: ExperimentPlace) => {
+		const next = openedFrom(experiment, pressed, soFar.current, name);
 		const from = latest.current;
 		const to = pathOf(next);
 		const read = await readJson<ComparisonDetail>(to);
 		// gone elsewhere meanwhile
 		if (latest.current !== from) return;
 		if ("value" in read) ahead.current = { path: to, detail: read.value };
-		openVersion(next);
+		goToVersion(next);
 	};
 	/** The original's replays of a conversation, the first of them opened: its pairs are read for it. */
 	const openAnswers = async (there: ConversationThere) => {
@@ -424,7 +478,9 @@ export function ExperimentPage(props: {
 		ahead.current = { path: to, detail: read.value };
 		goTo({ ...original, caseName: first.case }, { versions: there.id });
 	};
-	const openVersion = (next: ExperimentPlace) => {
+	const openVersion = (pressed: ExperimentPlace) =>
+		goToVersion(openedFrom(experiment, pressed, soFar.current, name));
+	const goToVersion = (next: ExperimentPlace) => {
 		const opening = nameIn(experiment, next);
 		goTo(next, opening === undefined ? {} : { versions: opening });
 	};
