@@ -5,6 +5,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { VerbRequest } from "@graph-bench/contracts";
 import { git } from "../lib/git-fixture";
+import { recordVerbWith } from "../recording";
 import type { ExperimentRecord } from "../records";
 import { casesThere } from "./cases-picked";
 import { Overview } from "./overview";
@@ -311,6 +312,46 @@ test("runs kept without their model calls are no case, in start, try, show and o
 	expect((await shop.start()).text).toContain(" · 3 conversations\n");
 	expect(page()?.recorded).toBe(3);
 	expect(page()?.noCase).toBeUndefined();
+});
+
+test("V1-57: gbench record counts a graph's runs as start does, and gives start's reason and line", async () => {
+	const shop = shopOf({ conversations: 0 });
+	writeFileSync(
+		join(shop.folder, "langgraph.json"),
+		JSON.stringify({ graphs: { shop: "./shop.py:graph" } }),
+	);
+	const recorded = async () => {
+		const { text, next } = await recordVerbWith(() => 0)(shop.context, {
+			...SHOW,
+			verb: "record",
+		});
+		const line = text.split("\n").find((each) => each.startsWith("  shop: "));
+		return { line, next };
+	};
+	const why =
+		"4 runs came in without their model calls, which capture keeps: none can be replayed";
+	shop.record(4, (n) => `customer-${n % 2}`, undefined, true);
+	expect(await recorded()).toMatchObject({
+		line: `  shop: 4 runs, no case of shop yet; ${why}`,
+		next: ["gbench capture on", "gbench record off", expect.any(String)],
+	});
+	// one the bench ran itself has its calls
+	shop.record(1);
+	const one = `  shop: 5 runs, 1 conversation of shop/write; ${why}`;
+	expect((await recorded()).line).toBe(one);
+
+	shop.write(GOAL.replace("agent:", "agent:\n  cases: { from: shop }"));
+	await shop.start();
+	// the experiment takes what is played since: none of those
+	expect((await recorded()).line).toBe(
+		"  shop: 5 runs, no case of shop/write yet",
+	);
+	shop.record(2, (n) => `later-${n}`);
+	expect((await shop.start()).text).toContain(" · 2 conversations\n");
+	expect(await recorded()).toMatchObject({
+		line: "  shop: 7 runs, 2 conversations of shop/write",
+		next: ["gbench record off", expect.any(String)],
+	});
 });
 
 test("show before a version: no question yet and the conversations, the page's own; none, how to have some", async () => {

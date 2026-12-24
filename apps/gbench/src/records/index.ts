@@ -1110,6 +1110,23 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 					)
 					.all()
 					.map((row) => row.graph_id),
+			/** A graph's steps by name: those a model call was kept of, and every one that ran. */
+			stepsOf: (graphId: string): { calling: string[]; ran: string[] } => ({
+				calling: database
+					.query<{ node: string }, [string, string]>(
+						`SELECT node FROM calls WHERE graph_id = ? AND kind = 'model'
+						UNION SELECT c.node FROM captured_calls c JOIN runs r ON r.run_id = c.run_id WHERE r.graph_id = ? AND c.node IS NOT NULL
+						ORDER BY node`,
+					)
+					.all(graphId, graphId)
+					.map(({ node }) => node),
+				ran: database
+					.query<{ node: string }, [string]>(
+						"SELECT DISTINCT node FROM task_io WHERE graph_id = ? ORDER BY node",
+					)
+					.all(graphId)
+					.map(({ node }) => node),
+			}),
 			/** The selector's rows (recording#D7): stored fields and the model calls counted in the database, nothing parsed. */
 			listings: (options: {
 				graphId?: string;

@@ -9,6 +9,7 @@ import {
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
+import { lackingTexts } from "../cases";
 import { Compare } from "../compare";
 import { Discovery } from "../discovery";
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
@@ -22,7 +23,6 @@ import { Versions } from "../versions";
 import {
 	casesThere,
 	conversationsText,
-	lackingTexts,
 	noneTaggedText,
 	playNext,
 } from "./cases-picked";

@@ -20,7 +20,11 @@ import {
 import { Calls } from "../calls";
 import { Capture, thisBuildsHook } from "../capture";
 import { codeWords } from "../lib/code-words";
-import { gbenchLine, RECORD_ON_LINE } from "../lib/command-lines";
+import {
+	CAPTURE_ON_LINE,
+	gbenchLine,
+	RECORD_ON_LINE,
+} from "../lib/command-lines";
 import { idsApart } from "../lib/ids-apart";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext, VerbHandler } from "../lib/verb-handler";
@@ -38,6 +42,7 @@ import {
 	poolBriefLines,
 	poolGraphsOf,
 	poolLines,
+	stepCasesByGraph,
 } from "./pool-status";
 import {
 	retagForChangedProgram,
@@ -469,16 +474,21 @@ export const recordVerbWith =
 		}
 		const recordings = summaries(context.records);
 		const storeIdle = storeIdleOf(context.records);
+		const ofSteps = stepCasesByGraph(context.records);
 		return answerOf(
 			context,
 			"record",
 			[
 				briefLine(context.records, storeIdle),
-				...poolLines(context.records),
+				...poolLines(context.records, ofSteps),
 				...(recordings.length ? ["recordings, newest first:"] : []),
 				...recordings.map(recordingLine),
 			].join("\n"),
 			[
+				// V1-57: what makes the runs to come usable
+				...([...ofSteps.values()].some(({ callsUnkept }) => callsUnkept)
+					? [CAPTURE_ON_LINE]
+					: []),
 				context.records.recordings.current()
 					? gbenchLine("record", "off")
 					: RECORD_ON_LINE,

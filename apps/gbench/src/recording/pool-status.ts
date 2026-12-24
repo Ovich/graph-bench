@@ -10,6 +10,8 @@ import {
 	seedMissLines,
 	thisBuildsHook,
 } from "../capture";
+import { stepCasesSaid } from "../cases";
+import { plural } from "../lib/plural";
 import { Project } from "../project";
 import {
 	earlierHookErrorsText,
@@ -220,8 +222,20 @@ export function poolBriefLines(records: Records): string[] {
 	];
 }
 
+/** By served graph with runs and no whole-graph case: what its runs hold for an experiment on a step, as `start` counts it. */
+export const stepCasesByGraph = (records: Records) =>
+	new Map(
+		poolGraphsOf(records).flatMap(({ graph, unkept }) => {
+			const said = unkept && stepCasesSaid(records, graph);
+			return said ? [[graph, said] as const] : [];
+		}),
+	);
+
 /** The pool's lines for `gbench record`: a graph a line, with what it keeps. */
-export function poolLines(records: Records): string[] {
+export function poolLines(
+	records: Records,
+	ofSteps = stepCasesByGraph(records),
+): string[] {
 	const rows = poolGraphsOf(records);
 	if (!rows.length) return [];
 
@@ -231,8 +245,11 @@ export function poolLines(records: Records): string[] {
 		...Calls.captured.unnamedGraphLines(records),
 		"cases recorded, by served graph:",
 		...rows.flatMap((row) => {
-			if (!row.kept)
-				return `  ${row.graph}: ${row.unkept ? unkeptWordsOf(row.unkept) : "no case recorded"}`;
+			if (row.unkept) {
+				const said = ofSteps.get(row.graph);
+				return `  ${row.graph}: ${said ? `${plural(row.unkept.runs, "run")}, ${said.text}` : unkeptWordsOf(row.unkept)}`;
+			}
+			if (!row.kept) return `  ${row.graph}: no case recorded`;
 			const from = fromWords(row);
 			const tags = tagWords(row);
 			const pool = records.poolOf(row.graph);

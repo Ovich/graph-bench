@@ -4,9 +4,13 @@ import type {
 	ConversationThere,
 	OverviewExperiment,
 } from "@graph-bench/contracts";
-import { conversationsPlayed, conversationsThere } from "../cases";
+import {
+	conversationsPlayed,
+	conversationsThere,
+	lackingTexts,
+} from "../cases";
 import type { ExperimentRecord, Records } from "../records";
-import { casesFoundOf, lackingTexts, playNext } from "./cases-picked";
+import { casesFoundOf, playNext } from "./cases-picked";
 import { originalIn, samplesOf } from "./experiment-state";
 import { casesUsed, wantedOf } from "./waves";
 
