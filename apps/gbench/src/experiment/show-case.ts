@@ -34,7 +34,7 @@ const SHOWN_MOST = 4_000;
  * Text indented under its label, whole; C3-7: cut at SHOWN_MOST only where `wholeAt` names the exact line that shows it
  * whole (a call's answer within its case).
  */
-const block = (text: string, wholeAt?: string): string[] => {
+export const block = (text: string, wholeAt?: string): string[] => {
 	const shown =
 		wholeAt && text.length > SHOWN_MOST
 			? `${text.slice(0, SHOWN_MOST)}\n… ${text.length - SHOWN_MOST} characters more, whole with ${wholeAt}`
@@ -288,7 +288,7 @@ function answerWords(of: PairJudgement | undefined, value?: number): string {
 }
 
 /** A call's raw answer: its texts as they are, anything else it holds as JSON. */
-function rawAnswer(response: unknown): string {
+export function rawAnswer(response: unknown): string {
 	const { parts, content } = (response ?? {}) as {
 		parts?: unknown;
 		content?: unknown;

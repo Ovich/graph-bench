@@ -9,8 +9,8 @@ import {
 import { askLine, gbenchLine, runnableLine } from "./command-lines";
 import { dollarsOf } from "./money-text";
 
-/** `switch` takes no value; `text` takes the next argument. */
-type FlagKind = "switch" | "text";
+/** `switch` takes no value; `text` takes the next argument; `text or none` takes it where it is no flag. */
+type FlagKind = "switch" | "text" | "text or none";
 
 interface VerbEntry {
 	verb: string;
@@ -206,6 +206,8 @@ const verbTable: VerbEntry[] = [
 			"  <version>/<case>[/<replay>[/<call>]]   one case: both outputs, what the judges read and why they chose, each model call's raw answer; with no replay named, the one that lost on the most questions; with a call, that call alone, what it was sent too",
 			"  <version> --against <version>   the two, judged against each other where one was built on the other",
 			"  <version>[/<case>[/<replay>]] --diff   only the lines that differ from what it is judged against, a case at a time, the replay it lost most; a case, all its replays; before any judging too",
+			"  <version>[/<case>] --no ['<question>']   the cases behind each no to a yes or no question, a replay beside the other side's, with the reason; every such question where none is named",
+			"  <version>/<case>[/<replay>] --calls [all]   its model calls beside the other side's: those answered otherwise, from the line they first differ on; all, every answer whole, in the order they ran",
 			"  <version>/<case>[/<replay>] --store   a whole graph's replay: the seed it started on, its store calls, changes and misses, the original's beside it",
 			"  original   its answers, a case at a time, and what it came to against itself; original/<case>[/<replay>] one of them",
 			"  exp:<n> | compare:<n>[/p<k>]   an earlier experiment, one of its comparisons",
@@ -253,6 +255,8 @@ const verbTable: VerbEntry[] = [
 			out: "text",
 			find: "text",
 			diff: "switch",
+			no: "text or none",
+			calls: "text or none",
 			varies: "switch",
 			count: "text",
 			answers: "switch",
@@ -786,6 +790,10 @@ export function parseCommand(
 			continue;
 		}
 		const value = rest[at + 1];
+		if (kind === "text or none" && (!value || value.startsWith("--"))) {
+			flags[name] = true;
+			continue;
+		}
 		if (value === undefined || (value.startsWith("--") && value !== "-"))
 			return {
 				refused: `${word} needs a value`,

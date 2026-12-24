@@ -146,3 +146,17 @@ test("F13: record's help says its hook loads in Node apps only, and what a Pytho
 	expect(help).toContain("Node apps only");
 	expect(help).toContain("gbench capture on --dry-run");
 });
+
+test("D30: --no and --calls take the word after them, or none", () => {
+	const flagsOf = (...words: string[]) => {
+		const parsed = parseCommand(["show", "v1", ...words]);
+		return "refused" in parsed ? parsed.refused : parsed.flags;
+	};
+	expect(flagsOf("--no")).toEqual({ no: true });
+	expect(flagsOf("--no", "says the date", "--max", "500")).toEqual({
+		no: "says the date",
+		max: "500",
+	});
+	expect(flagsOf("--calls", "--json")).toEqual({ calls: true, json: true });
+	expect(flagsOf("--calls", "all")).toEqual({ calls: "all" });
+});

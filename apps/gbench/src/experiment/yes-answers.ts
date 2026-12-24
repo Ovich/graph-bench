@@ -1,0 +1,256 @@
+// A yes or no question by its answers (runs-cases-waves#D30): how many of each side's replays are a yes, each counted
+// once, and `gbench show <version> --no`: the cases behind each no, a replay beside the other side's.
+import { EXIT, reasonInNames, type VerbAnswer } from "@graph-bench/contracts";
+import { answersByPair } from "../compare";
+import { gbenchLine } from "../lib/command-lines";
+import { answerOf, refused } from "../lib/verb-answers";
+import type { VerbContext } from "../lib/verb-handler";
+import type {
+	ComparisonRecord,
+	DrawnPair,
+	ExperimentRecord,
+	Records,
+} from "../records";
+import {
+	charsAsked,
+	maxRefused,
+	openingWordsOf,
+	type Part,
+	partsWithin,
+	widerLine,
+} from "./answer-parts";
+import { originalIn, referenceOf } from "./experiment-state";
+import { shortList } from "./short-list";
+import { replaysOn } from "./show-case";
+import { comparisonOf } from "./standing-comparison";
+
+const SIDES = ["a", "b"] as const;
+type Side = (typeof SIDES)[number];
+
+/** What a replay was answered: once or more, always the same, else both ways. */
+interface Answer {
+	is: "yes" | "no" | "both ways";
+	why?: string;
+}
+
+/** A question's answers on each side, by replay. */
+interface YesAnswers {
+	question: string;
+	of: Record<Side, Map<string, Answer>>;
+}
+
+/** Each yes or no question of a comparison, its answers by replay: one in several pairs is there once, one that crashed or
+ * was not judged is not. */
+export function yesAnswersOf(
+	records: Pick<Records, "comparisons">,
+	comparison: ComparisonRecord,
+): YesAnswers[] {
+	const { criteria, pairs, a, b } = comparison.setup;
+	const asked = criteria.filter(({ grader }) => grader === "yes or no");
+	if (!asked.length) return [];
+	const byPair = answersByPair(records, comparison);
+	return asked.map(({ name }) => {
+		const of: YesAnswers["of"] = { a: new Map(), b: new Map() };
+		for (const pair of pairs)
+			for (const each of byPair.get(pair.id) ?? []) {
+				if (each.reading !== name || each.failed) continue;
+				const is = each.value === 1 ? "yes" : "no";
+				const why = each.why && reasonInNames(each.why, undefined, a, b);
+				for (const side of SIDES) {
+					if (each.side !== side && each.side !== "both") continue;
+					const before = of[side].get(pair[side]);
+					of[side].set(
+						pair[side],
+						before && before.is !== is
+							? { is: "both ways" }
+							: { is, ...(why ? { why } : {}) },
+					);
+				}
+			}
+		return { question: name, of };
+	});
+}
+
+/** How many of a side's replays were answered so, of those answered one way; those answered both ways said apart. */
+function countWords(answers: Map<string, Answer>, is: "yes" | "no"): string {
+	const all = [...answers.values()];
+	const both = all.filter((each) => each.is === "both ways").length;
+	return [
+		`${all.filter((each) => each.is === is).length} of ${all.length - both}`,
+		...(both ? [`${both} answered both ways`] : []),
+	].join(", ");
+}
+
+/** `yes: v1 11 of 21 · original 11 of 21`; none before one is judged. */
+export const yesWordsOf = (
+	{ of }: YesAnswers,
+	names: Record<Side, string>,
+): string | undefined =>
+	of.b.size
+		? `yes: ${names.b} ${countWords(of.b, "yes")} · ${names.a} ${countWords(of.a, "yes")}`
+		: undefined;
+
+const isNo = (answer: Answer | undefined): boolean =>
+	answer !== undefined && answer.is !== "yes";
+
+const isBehindNo = (
+	of: YesAnswers["of"],
+	pair: Pick<DrawnPair, Side>,
+): boolean => SIDES.some((side) => isNo(of[side].get(pair[side])));
+
+/** Whether the version has one. */
+export const hasNo = ({ of }: YesAnswers): boolean =>
+	[...of.b.values()].some(isNo);
+
+/** `show <version>[/<case>] --no [<question>]`. */
+export function noAnswer(
+	context: VerbContext<Records>,
+	experiment: ExperimentRecord,
+	version: string,
+	{
+		name,
+		question,
+		max,
+	}: {
+		name?: string;
+		/** `true`: every one of them. */
+		question: string | true;
+		max?: string | boolean | undefined;
+	},
+): VerbAnswer {
+	const { records } = context;
+	const asked = name ? `${version}/${name}` : version;
+	const words = [
+		"show",
+		asked,
+		"--no",
+		...(question === true ? [] : [question]),
+	];
+	const chars = charsAsked(max);
+	if (chars === undefined) return maxRefused(context, max, words);
+	if (version === originalIn(records, experiment))
+		return refused(
+			context,
+			"show",
+			"the original is what the others are set beside: --no reads a version",
+			[gbenchLine("show", asked)],
+		);
+	const reference = referenceOf(records, experiment, version);
+	const comparison = comparisonOf(records, experiment, reference, version);
+	if (!comparison)
+		return refused(context, "show", `${version} is not judged yet`, [
+			gbenchLine("show", version),
+		]);
+	const every = yesAnswersOf(records, comparison);
+	const its = every.filter(
+		(each) => question === true || each.question === question,
+	);
+	const [first] = every;
+	if (!first)
+		return refused(
+			context,
+			"show",
+			`${version} is asked no yes or no question: --no reads those alone`,
+			[gbenchLine("show", version)],
+		);
+	if (!its.length)
+		return refused(
+			context,
+			"show",
+			`"${question}" is no yes or no question of ${version}: they are ${every.map((each) => each.question).join(", ")}`,
+			[gbenchLine("show", asked, "--no", first.question)],
+		);
+	const pairs = comparison.setup.pairs.filter(
+		(pair) => name === undefined || pair.case === name,
+	);
+	const versionOf = { a: reference, b: version };
+	const addresses = new Map<string, string>();
+	for (const each of new Set(pairs.map((pair) => pair.case)))
+		for (const its of Object.values(versionOf))
+			for (const [at, { id }] of replaysOn(
+				records,
+				experiment,
+				its,
+				each,
+			).entries())
+				addresses.set(id, `${its}/${each}/${at + 1}`);
+	const noes: string[] = [];
+	const parts = its.flatMap(({ question: asks, of }): Part[] => {
+		const here = (side: Side) =>
+			new Map(
+				pairs.flatMap((pair) => {
+					const answer = of[side].get(pair[side]);
+					return answer ? [[pair[side], answer] as const] : [];
+				}),
+			);
+		const head = `${asks}: no on ${version} ${countWords(here("b"), "no")}, ${reference} ${countWords(here("a"), "no")}`;
+		const sideWords = (side: Side, id: string) => {
+			const { is = "not answered", why = "" } = of[side].get(id) ?? {};
+			return `${addresses.get(id) ?? versionOf[side]} ${is}${is === "no" && why ? `: "${why}"` : ""}`;
+		};
+		const behind = pairs.filter((pair) => isBehindNo(of, pair));
+		noes.push(
+			...behind.flatMap(({ b }) =>
+				isNo(of.b.get(b)) ? (addresses.get(b) ?? []) : [],
+			),
+		);
+		const cases = [...Map.groupBy(behind, (pair) => pair.case)].map(
+			([of, held]): Part => ({
+				address: `${version}/${of}`,
+				head: `${of}${openingWordsOf(records, of)}`,
+				lines: held.map(
+					(pair) => `  ${sideWords("b", pair.b)}  |  ${sideWords("a", pair.a)}`,
+				),
+			}),
+		);
+		const [one = { address: asked, head: "", lines: [] }, ...others] = cases;
+		return [
+			{ ...one, head: [head, one.head].filter(Boolean).join("\n") },
+			...others,
+		];
+	});
+	const { lines, whole } = partsWithin(parts, chars);
+	const left = [...new Set(parts.slice(whole).map(({ address }) => address))];
+	const [firstNo] = noes;
+	return {
+		...answerOf(
+			context,
+			"show",
+			[
+				...lines,
+				...(left.length ? [`… not whole here: ${shortList(left)}`] : []),
+			].join("\n"),
+			[
+				...(left.length ? [widerLine(words, chars)] : []),
+				firstNo
+					? gbenchLine("show", firstNo, "--calls")
+					: gbenchLine("show", version),
+			],
+			EXIT.done,
+			{
+				version,
+				against: reference,
+				questions: its.map(({ question: asks, of }) => ({
+					question: asks,
+					noes: pairs
+						.filter((pair) => !left.includes(`${version}/${pair.case}`))
+						.filter((pair) => isBehindNo(of, pair))
+						.map((pair) => ({
+							case: pair.case,
+							...Object.fromEntries(
+								SIDES.map((side) => [
+									side,
+									{
+										replay: addresses.get(pair[side]),
+										...of[side].get(pair[side]),
+									},
+								]),
+							),
+						})),
+				})),
+				...(left.length ? { left } : {}),
+			},
+		),
+		truncated: left.length > 0,
+	};
+}

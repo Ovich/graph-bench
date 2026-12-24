@@ -60,6 +60,7 @@ import { replaysOf } from "./replay-pairs";
 import { heldLines, outcomeLines } from "./report";
 import { rubricLines, rubricsOf } from "./rubric-history";
 import { shortList } from "./short-list";
+import { callsAnswer } from "./show-calls";
 import { callShownLines, caseOf, shownLines } from "./show-case";
 import { diffAnswer } from "./show-diff";
 import { stageTimeLine } from "./stage-times";
@@ -80,6 +81,7 @@ import { experimentOfWords } from "./version-numbers";
 import { confirmingOn, wantedOf } from "./waves";
 import { Work } from "./work";
 import { nextVersionOn } from "./work-folder";
+import { noAnswer } from "./yes-answers";
 
 const EXPERIMENT = /^exp:(\d+)$/;
 /** SH3-1: `exp:<n>/<version>[/…]`, a version read in that experiment, whichever one a bare name would find. */
@@ -106,7 +108,7 @@ function inItsExperiment(
 			: gbenchLine("show", `exp:${experiment.n}/${address}`);
 	const line = (each: string) => {
 		const [, address = "", flags = ""] =
-			/^gbench show '?([^'\s]+)'?( --diff.*)?$/.exec(each) ?? [];
+			/^gbench show '?([^'\s]+)'?( --(?:diff|no|calls).*)?$/.exec(each) ?? [];
 		const whole = address ? own(address) : undefined;
 		return whole ? `${whole}${flags}` : each;
 	};
@@ -217,6 +219,38 @@ export function showExperiment(
 							: { max: request.flags.max }),
 					})
 				: noReplayAnswer(context, tried, version, name ?? "", k),
+		);
+	}
+	const { no, calls, max } = request.flags;
+	if (no || calls) {
+		const k = replay ? Number(replay) : undefined;
+		const isThere = name
+			? caseOf(records, tried, version, name, k)
+			: samplesOf(records, tried.n, version).length;
+		if (!isThere)
+			return mine(noReplayAnswer(context, tried, version, name ?? "", k));
+		if (no)
+			return mine(
+				noAnswer(context, tried, version, {
+					...(name ? { name } : {}),
+					question: no,
+					max,
+				}),
+			);
+		return mine(
+			name && calls
+				? callsAnswer(
+						context,
+						tried,
+						{ version, name, ...(k ? { replay: k } : {}) },
+						{ calls, max },
+					)
+				: refused(
+						context,
+						"show",
+						"--calls reads one replay beside the other side's: name its case",
+						[gbenchLine("show", version)],
+					),
 		);
 	}
 	if (name && request.flags.store === true)
@@ -642,7 +676,12 @@ function versionAnswer(
 					),
 				]),
 			].join("\n"),
-			next,
+			[
+				...next,
+				...(!isWaiting && verdict.questions.some(({ hasNo }) => hasNo)
+					? [gbenchLine("show", version, "--no")]
+					: []),
+			],
 			EXIT.done,
 			{ verdict },
 		),
