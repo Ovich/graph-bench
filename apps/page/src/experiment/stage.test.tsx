@@ -410,7 +410,7 @@ test("V1-49: the original with no line at work on it is under way nowhere: its r
 					stage={{ at: 1, words: "", ...stage }}
 					isAtRest={isAtRest}
 					app={null}
-					conversations={null}
+					cases={null}
 					toCome={{ replays: "", judging: "" }}
 				/>,
 			).matchAll(

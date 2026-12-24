@@ -53,16 +53,16 @@ function AppStep({ instance }: { instance: InstanceState | null }) {
 	);
 }
 
-function ConversationsStep({ experiment }: { experiment: OverviewExperiment }) {
+function CasesStep({ experiment }: { experiment: OverviewExperiment }) {
 	const { recorded, playing } = experiment;
 	const now = playing?.now?.length;
 	if (!recorded && !now)
-		return <StepToCome name="conversations" says="from your app" />;
+		return <StepToCome name="cases" says="recorded runs of your app" />;
 	return (
 		<StepThere
-			name="conversations"
+			name="cases"
 			count={`${recorded} recorded`}
-			{...(now ? { isNow: true, says: `${now} being played` } : {})}
+			{...(now ? { isNow: true, says: `${now} running` } : {})}
 		/>
 	);
 }
@@ -78,7 +78,7 @@ export function OriginalSteps(props: {
 			stage={original && stageOf(original)}
 			isAtRest={!original?.progress}
 			app={<AppStep instance={useExperimentsInstance()} />}
-			conversations={<ConversationsStep experiment={experiment} />}
+			cases={<CasesStep experiment={experiment} />}
 			toCome={{
 				replays:
 					yourTurn?.kind === "budget" ? "waits for a budget" : REPLAYS_WORDS,

@@ -45,10 +45,12 @@ export function BeforeAfter(props: {
 		<div className="ch-ba" data-testid="changes-before-after">
 			{column(
 				0,
-				props.turn > 1 ? `before · turn ${props.turn - 1}` : "before",
+				props.turn > 1
+					? `before · run ${props.turn - 1} of its thread`
+					: "before",
 				props.before,
 			)}
-			{column(1, `after · turn ${props.turn}`, props.after)}
+			{column(1, `after · run ${props.turn} of its thread`, props.after)}
 		</div>
 	);
 }

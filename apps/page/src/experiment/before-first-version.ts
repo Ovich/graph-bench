@@ -40,14 +40,14 @@ export function areOriginalReplaysIn(experiment: OverviewExperiment): boolean {
 	return stage !== undefined && isDoneAt(stage, ORIGINAL_REPLAYS);
 }
 
-/** `3 recorded, 1 being played`. */
-export const conversationsWordsOf = ({
+/** `2 recorded, 1 running`. */
+export const recordedWordsOf = ({
 	recorded,
 	playing,
 }: OverviewExperiment): string =>
 	[
 		`${recorded} recorded`,
-		playing?.now?.length && `${playing.now.length} being played`,
+		playing?.now?.length && `${playing.now.length} running`,
 	]
 		.filter(Boolean)
 		.join(", ");
@@ -60,7 +60,7 @@ function personsTurn(
 		return {
 			isYourTurn: true,
 			what: "Tell your agent it may keep your app's calls whole.",
-			far: "The conversations played were kept without them, and none can be replayed.",
+			far: "What was recorded was kept without them, and none can be replayed.",
 			ask: `You may turn on exact capture for this project: ${address}`,
 		};
 	const { cases, dollars, isSpent } = yourTurn;
@@ -97,7 +97,7 @@ export function beforeFirstVersion(
 			what: "Experiment opened",
 			far: noCase
 				? "No case yet."
-				: "No conversation yet. They come from your app, played by your agent or used by you.",
+				: "No case yet. A case is one recorded run of your app, started by your agent or by you.",
 		};
 	if (areOriginalReplaysIn(experiment)) {
 		if (!questions.length)

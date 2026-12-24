@@ -257,8 +257,8 @@ export interface ConversationThere {
 export interface PlayingStretch {
 	since: string;
 	until?: string;
-	/** Being played now, from the moment each reaches the graph: its first words, its turns so far. */
-	now?: { opens: string; turns: number }[];
+	/** Running now, from the moment each reaches the graph: what it opens with. */
+	now?: { opens: string }[];
 }
 
 /** What nobody but the person can give, before a first version (runs-cases-waves#D36): a budget, with what the original's

@@ -52,9 +52,9 @@ test("played while recording is on: how many are new, its clock from the stretch
 			...played,
 			...noneTried,
 			recorded: 2,
-			playing: { ...played.playing, now: [{ opens: "Hello", turns: 2 }] },
+			playing: { ...played.playing, now: [{ opens: "Hello" }] },
 		}),
-	).toBe("Recording conversations 2 recorded, 1 being played · for 2:10");
+	).toBe("Recording your app 2 recorded, 1 running · for 2:10");
 });
 
 test("the stretch over: the new cases wait, with no dot; none new, nothing is said, nor once it ended", () => {
@@ -81,7 +81,7 @@ test("it is over at its moment, without another read", () => {
 			until: new Date(NOW).toISOString(),
 		},
 	};
-	expect(goingOnIn(its, NOW - 1)?.what).toBe("Recording conversations");
+	expect(goingOnIn(its, NOW - 1)?.what).toBe("Recording your app");
 	expect(goingOnIn(its, NOW)?.what).toBe("3 new cases");
 });
 

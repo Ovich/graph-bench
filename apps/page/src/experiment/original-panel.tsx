@@ -47,11 +47,11 @@ const OriginalHead = (props: {
 	</>
 );
 
-/** A conversation at the graph now: its row, before it is a case. */
+/** A run at the graph now: its row, before it is a case. */
 const PlayingRows = ({ experiment }: { experiment: OverviewExperiment }) =>
-	experiment.playing?.now?.map(({ opens, turns }) => (
+	experiment.playing?.now?.map(({ opens }) => (
 		<Shadow key={opens} what={`“${opens}”`}>
-			· being played · {countOf(turns, "turn")} so far
+			· running now
 		</Shadow>
 	));
 
@@ -65,14 +65,12 @@ function NoCase({ experiment }: { experiment: OverviewExperiment }) {
 			<div className="cases-h">
 				<h3>Cases</h3>
 				<span className="xp-faint">
-					{now
-						? `${now} being played`
-						: !isToCome && noneWordsOf("case", phase)}
+					{now ? `${now} running` : !isToCome && noneWordsOf("case", phase)}
 				</span>
 			</div>
 			{noCase && <p className="xp-faint">{noCase.why}</p>}
 			{isToCome && !now && (
-				<Shadow what="A conversation from your app">
+				<Shadow what="A recorded run of your app">
 					comes here, one row each.
 				</Shadow>
 			)}

@@ -75,8 +75,8 @@ test("the head's line: the person's turn with what to say to the agent, what goe
 	).toEqual({
 		installed:
 			"Your turn Tell your agent what should get better in your app. Such as “the bot should say when the order arrives”. copy for your agent",
-		goal: "Experiment opened No conversation yet. They come from your app, played by your agent or used by you.",
-		play: "Recording conversations 2 recorded, 1 being played · for 1:40",
+		goal: "Experiment opened No case yet. A case is one recorded run of your app, started by your agent or by you.",
+		play: "Recording your app 2 recorded, 1 running · for 1:40",
 		budget:
 			"Your turn Tell your agent how much it may spend. Replays run your app again and cost money: about $0.020 for these 3 cases. copy for your agent",
 		replay: "Replaying the original: 5 of 9 for 20 s",
@@ -93,15 +93,13 @@ test("the head's line: the person's turn with what to say to the agent, what goe
 test("the strip, from the app to v1: what is done and how far; to come, what it is or waits for", () => {
 	expect(stepsAt("installed")).toEqual([
 		"done · your app · connected",
-		"next · conversations · from your app",
+		"next · cases · recorded runs of your app",
 		"next · original replays · each one run again, 3 times",
 		"next · judging · is each answer good?",
 		"next · v1 · one change, on the same cases",
 	]);
 	expect(stepsAt("goal")).toEqual(stepsAt("installed"));
-	expect(stepsAt("play")[1]).toBe(
-		"now · conversations · 2 recorded 1 being played",
-	);
+	expect(stepsAt("play")[1]).toBe("now · cases · 2 recorded 1 running");
 	expect(stepsAt("budget")[2]).toBe(
 		"next · original replays · waits for a budget",
 	);
@@ -172,16 +170,16 @@ test("at most two kinds of shadow at once, each gone once something stands there
 		);
 	const questions =
 		"The questions to judge by come here, such as “does it say the date?”";
-	const conversation = "A conversation from your app comes here, one row each.";
+	const run = "A recorded run of your app comes here, one row each.";
 	expect(shadowsAt("installed")).toEqual([
 		"What should get better comes here",
 		questions,
-		conversation,
+		run,
 	]);
-	expect(shadowsAt("goal")).toEqual([questions, conversation]);
+	expect(shadowsAt("goal")).toEqual([questions, run]);
 	expect(shadowsAt("play")).toEqual([
 		questions,
-		"“Can I still change the address?” · being played · 2 turns so far",
+		"“Can I still change the address?” · running now",
 	]);
 	expect(shadowsAt("ask")).toEqual([questions]);
 	expect(shadowsAt("judge")).toEqual([]);
@@ -194,9 +192,9 @@ test("at most two kinds of shadow at once, each gone once something stands there
 test("its cases: counted as they are played, not replayed yet, in and not judged, then its answers, a difference said in words", () => {
 	const casesAt = (moment: Moment) =>
 		/ Cases (.*)$/.exec(wordsOf(htmlAt(moment)))?.[1];
-	expect(casesAt("play")).toStartWith("2 cases, 1 being played ");
+	expect(casesAt("play")).toStartWith("2 cases, 1 running ");
 	expect(casesAt("budget")).toContain(
-		"“Where is my order?” · 3 turns · recorded",
+		"“Where is my order?” · 3 runs in its thread · recorded",
 	);
 	expect(casesAt("budget")?.match(/· not replayed yet/g)).toHaveLength(3);
 	expect(casesAt("replay")).toStartWith("3 cases · 3 replays each ");

@@ -358,7 +358,7 @@ export function OriginalStages(props: {
 	isAtRest: boolean;
 	/** The app's box, once the original's code started there or did not have to. */
 	app: ReactNode;
-	conversations: ReactNode;
+	cases: ReactNode;
 	/** What its replays and its judging are, or wait for, until each begins. */
 	toCome: { replays: string; judging: string };
 	/** The version to come, while there is none. */
@@ -384,7 +384,7 @@ export function OriginalStages(props: {
 			{["now", "halt"].includes(placeOf(stage, 0)) && stage !== NOT_BEGUN
 				? boxOf(0)
 				: props.app}
-			{props.conversations}
+			{props.cases}
 			{boxOf(ORIGINAL_REPLAYS, toCome.replays)}
 			{boxOf(JUDGING, toCome.judging)}
 			{props.next}

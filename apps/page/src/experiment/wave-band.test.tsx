@@ -113,7 +113,7 @@ test("the original's cases are one list: one bar and one count a step, no word o
 		<OriginalStages
 			isAtRest
 			app={null}
-			conversations={null}
+			cases={null}
 			toCome={{ replays: "", judging: "" }}
 			stage={{
 				at: 5,

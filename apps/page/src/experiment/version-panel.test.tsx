@@ -1031,7 +1031,7 @@ test("the original opened: the code as it was, its four steps, its own answers w
 	const said = textOf(html);
 	expect(said).toStartWith("original the code as it was × judged");
 	expect(said).toMatch(
-		/judged 18 Dec, 11:00 your app not seen yet conversations 6 recorded original replays done/,
+		/judged 18 Dec, 11:00 your app not seen yet cases 6 recorded original replays done/,
 	);
 	// a version is there: none is to come
 	expect(said).not.toMatch(/confirmation|better|one change/);

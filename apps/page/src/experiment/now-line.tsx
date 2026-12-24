@@ -11,8 +11,8 @@ import { Live } from "../lib/pulse";
 import { CopyForAgent } from "./agent-ask";
 import {
 	beforeFirstVersion,
-	conversationsWordsOf,
 	isBeforeFirstVersion,
+	recordedWordsOf,
 } from "./before-first-version";
 import { experimentAddressOf } from "./experiment-places";
 import { useExperimentsInstance } from "./instance-context";
@@ -102,8 +102,8 @@ export function goingOnIn(
 	if (isPlaying)
 		return isFirst
 			? {
-					what: "Recording conversations",
-					far: conversationsWordsOf(experiment),
+					what: "Recording your app",
+					far: recordedWordsOf(experiment),
 					clock: { says: "for", since: playing.since },
 				}
 			: {

@@ -542,7 +542,7 @@ export function CaseList(props: {
 								.filter(Boolean)
 								.join(" · ")
 						: `${countedWordsOf(caseCount, picked.length, props.threads)}${replaysWordsOf(counted)}${untried.length ? ` · ${untried.length} not tried by ${isOriginal ? "the original" : b}` : ""}`}
-					{props.playing ? `, ${props.playing} being played` : ""}
+					{props.playing ? `, ${props.playing} running` : ""}
 					{laterCount > 0 && ` · ${laterCount} more ${ON_LATER_RUBRIC}`}
 				</span>
 				<span className="picks">

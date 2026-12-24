@@ -159,7 +159,7 @@ export function firstMoment(moment: Moment, now = Date.now()): FirstMoment {
 			? {
 					playing: {
 						since: ago(100),
-						now: [{ opens: "Can I still change the address?", turns: 2 }],
+						now: [{ opens: "Can I still change the address?" }],
 					},
 				}
 			: {}),
