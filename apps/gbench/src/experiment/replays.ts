@@ -26,7 +26,7 @@ import {
 } from "./rate-limit-room";
 import { progressText, type ReplaysDone, replaysInOf } from "./replays-text";
 import { linePaceWordsOf } from "./stage-times";
-import { Stopped, VersionStopped } from "./stopped";
+import { OverCap, Stopped, VersionStopped } from "./stopped";
 import { LineLeft, Work } from "./work";
 
 /** Replays in flight at most unless gbench.json's `replay."at once"` says; the room starts under it and rises to it while
@@ -178,19 +178,50 @@ export function replaysMissing(
 	);
 }
 
-/** What the replays missing may cost, as the cases' recorded calls did. */
-export const costOf = (
-	missing: readonly ToReplay[],
+/** What a replay may cost, in dollars. */
+type PriceOfReplay = (each: Pick<ToReplay, "found" | "version">) => number;
+
+/**
+ * V1-53: a version's replays at its own price once it has some: as its case's recorded calls cost, times how much dearer
+ * or cheaper its replays came to than theirs; none in, as recorded. A crash, cut short, says nothing of a price.
+ */
+function ownPricesOf(
+	records: Records,
+	n: number,
 	sender: Pick<ReplaySender, "estimate">,
-): number => {
-	const prices = new Map<string, number>();
-	return missing.reduce((sum, { found, reused }) => {
-		if (reused) return sum;
-		if (!prices.has(found.name))
-			prices.set(found.name, sender.estimate(found).cost);
-		return sum + (prices.get(found.name) ?? 0);
-	}, 0);
-};
+): PriceOfReplay {
+	const held = records.experiments.held(n);
+	const recorded = new Map<string, number>();
+	const recordedOf = (found: CaseRecord) => {
+		const known = recorded.get(found.name) ?? sender.estimate(found).cost;
+		recorded.set(found.name, known);
+		return known;
+	};
+	const paidOn = (version: string): PriceOfReplay => {
+		const its = records.samples
+			.headsNamed(
+				held.flatMap((each) =>
+					each.version === version ? [each.sampleId] : [],
+				),
+			)
+			.filter(({ isFailed, cost }) => !isFailed && cost > 0);
+		const paid = its.reduce((sum, { cost }) => sum + cost, 0);
+		if (!paid) return ({ found }) => recordedOf(found);
+		const asRecorded = its.reduce((sum, { caseName }) => {
+			const found = records.cases.get(caseName);
+			return sum + (found ? recordedOf(found) : 0);
+		}, 0);
+		return asRecorded
+			? ({ found }) => (recordedOf(found) * paid) / asRecorded
+			: () => paid / its.length;
+	};
+	const prices = new Map<string, PriceOfReplay>();
+	return (each) => {
+		const own = prices.get(each.version) ?? paidOn(each.version);
+		prices.set(each.version, own);
+		return own(each);
+	};
+}
 
 /** The cases taking turns, one replay each. */
 function inTurns(missing: readonly ToReplay[]): ToReplay[] {
@@ -263,7 +294,7 @@ export async function replayed(
 		asked.onFirstOfEach?.();
 		return done;
 	}
-	refuseOverCap(records, toSend, sender);
+	refuseOverCap(records, asked.n, toSend, sender);
 	const names = [...new Set(toSend.map((each) => each.version))];
 	const targets = new Map<string, ReplayTarget>();
 	// one look a version, kept while its server runs: this line
@@ -279,6 +310,8 @@ export async function replayed(
 	const firsts = asked.onFirstOfEach ? toSend.filter(({ k }) => k === 1) : [];
 	const queue: ToReplay[] = [];
 	let stopped: Error | undefined;
+	/** The cap is reached: nothing more is sent, and what the rest needs is reckoned once all are back. */
+	let isOverCap = false;
 	/** The replays of each version that failed since its last that did not: the error of each that crashed. */
 	const inARow = new Map<string, (string | undefined)[]>();
 	/** One more failed: what stops the line at the third in a row, saying why and what to open or run next. */
@@ -348,7 +381,7 @@ export async function replayed(
 	const isOriginal = (version: string) =>
 		records.versions.get(version)?.original === true;
 	const worker = async () => {
-		while (!stopped) {
+		while (!stopped && !isOverCap) {
 			if (!queue.length || !room.hasRoom()) {
 				if (!queue.length && !room.waiting) return;
 				if (room.waiting)
@@ -409,9 +442,9 @@ export async function replayed(
 					);
 				else inARow.delete(each.version);
 				stopped ??=
-					unagreedModel(sample, asked) ??
-					unpricedCall(records, sample) ??
-					pastCap(records, queue, sender, asked);
+					unagreedModel(sample, asked) ?? unpricedCall(records, sample);
+				if (!stopped && isPastCap(records, asked.n, queue, sender))
+					isOverCap = true;
 			} finally {
 				room.back({ isClean });
 				back();
@@ -438,10 +471,12 @@ export async function replayed(
 	for (const round of rounds) {
 		queue.push(...round);
 		await Promise.all(Array.from({ length: asked.atOnce }, oneOfThem));
-		if (stopped) break;
+		if (stopped || isOverCap) break;
 		if (round === otherFirsts) asked.onFirstOfEach?.();
 	}
-	if (stopped) throw stopped;
+	const stop =
+		stopped ?? (isOverCap ? overCapAtEnd(records, asked, sender) : undefined);
+	if (stop) throw stop;
 	return done;
 }
 
@@ -488,8 +523,26 @@ function unpricedCall(
 const unansweredOf = ({ calls }: Omit<SampleRecord, "at">): number =>
 	calls.filter(({ usage }) => usage === null).length;
 
+/** Asked for beyond the estimate: replays of one version differ, and the person is asked once. */
+const ROOM_ASKED = 1.1;
+
+/** The cap held against all these replays: refused where it doesn't take them, with the cap that does. */
+function overCapFor(
+	records: Records,
+	n: number,
+	toSend: readonly ToReplay[],
+	sender: ReplaySender,
+	what: string,
+	models: readonly string[] = [],
+) {
+	const priceOf = ownPricesOf(records, n, sender);
+	const dollars = toSend.reduce((sum, each) => sum + priceOf(each), 0);
+	return capGate(records, dollars, what, { models }, dollars * ROOM_ASKED);
+}
+
 function refuseOverCap(
 	records: Records,
+	n: number,
 	toSend: readonly ToReplay[],
 	sender: ReplaySender,
 ): void {
@@ -498,33 +551,62 @@ function refuseOverCap(
 			toSend.flatMap(({ found }) => sender.estimate(found).unpricedModels),
 		),
 	];
-	const over = capGate(
+	const over = overCapFor(
 		records,
-		costOf(toSend, sender),
+		n,
+		toSend,
+		sender,
 		plural(toSend.length, "replay"),
-		{ models },
+		models,
 	);
+	if (!over) return;
 	const [unpriced] = models;
-	if (over)
-		throw new Stopped(
-			unpriced
-				? `${over.refused}. ${priceItText(records, unpriced)}`
-				: over.refused,
-			unpriced ? [] : over.next,
-		);
+	if (unpriced)
+		throw new Stopped(`${over.refused}. ${priceItText(records, unpriced)}`, []);
+	throw over.needs === undefined
+		? new Stopped(over.refused, over.next)
+		: new OverCap(over.refused, over.next, over.needs, false);
 }
 
-/** The cap reached while it ran: a replay cost more than the recorded calls said. */
-function pastCap(
+/** Whether the cap is reached for the next one while it runs: a replay cost more than was reckoned. */
+function isPastCap(
 	records: Records,
-	queue: readonly ToReplay[],
+	n: number,
+	[next]: readonly ToReplay[],
 	sender: ReplaySender,
-	{ againLine }: ReplaysAsked,
-): Stopped | undefined {
-	const [next] = queue;
-	const over =
-		next && capGate(records, sender.estimate(next.found).cost, "the next one");
-	return over
-		? new Stopped(`${over.refused} more`, [...over.next, againLine])
-		: undefined;
+): boolean {
+	return (
+		next !== undefined &&
+		capGate(records, ownPricesOf(records, n, sender)(next), "the next one") !==
+			undefined
+	);
+}
+
+/** The cap reached, once every replay in flight is back and paid: what the rest needs, asked for once (V1-53). */
+function overCapAtEnd(
+	records: Records,
+	asked: ReplaysAsked,
+	sender: ReplaySender,
+): Stopped {
+	const left = replaysMissing(records, asked).filter(({ reused }) => !reused);
+	const over = overCapFor(
+		records,
+		asked.n,
+		left,
+		sender,
+		`${plural(left.length, "replay")} to go`,
+	);
+	// those in flight came back cheaper than reckoned: the rest fits after all, and the line goes on when typed again
+	return over?.needs === undefined
+		? new Stopped(
+				`${plural(left.length, "replay")} to go, within the project's cap again: ${asked.againLine} goes on`,
+				[asked.againLine],
+				EXIT.stillRunning,
+			)
+		: new OverCap(
+				`${over.refused} more`,
+				[...over.next, asked.againLine],
+				over.needs,
+				true,
+			);
 }

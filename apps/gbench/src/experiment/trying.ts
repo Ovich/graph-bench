@@ -54,7 +54,7 @@ import { scriptPlacesOf, withPrograms } from "./question-programs";
 import { REPLAYS } from "./replays";
 import type { ReplaysDone } from "./replays-text";
 import { scored } from "./scored";
-import { Stopped, VersionStopped } from "./stopped";
+import { OverCap, Stopped, VersionStopped } from "./stopped";
 import { storeLines } from "./store-plan";
 import { line } from "./verdict";
 import { casesDrawn, wantedIn, wavesOf } from "./waves";
@@ -421,6 +421,24 @@ export async function versionReplayed(
 		versions,
 	}).catch((error: unknown) => {
 		if (error instanceof VersionStopped) stoppedAt(error);
+		// refused before anything was sent, only a version it had stopped already takes the new figure
+		if (
+			error instanceof OverCap &&
+			!isLook &&
+			(error.isUnderway ||
+				Halts.stopOf(records, n, version.name)?.kind === "over the cap")
+		)
+			Halts.versionStopped(
+				records,
+				n,
+				version.name,
+				{
+					kind: "over the cap",
+					words: "over the project's cap",
+					needs: error.needs,
+				},
+				context.clock(),
+			);
 		if (error instanceof VersionNotReady)
 			stoppedAt({
 				version: error.version,

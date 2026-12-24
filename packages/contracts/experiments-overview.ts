@@ -71,10 +71,12 @@ export interface VersionProgress {
 
 /** What stopped a version's replays, said until a later line of it goes through. */
 export interface VersionStop {
-	/** Its replays failed in a row or never came back, or its server didn't start. */
-	kind: "failed" | "gone" | "not started";
-	/** `stopped · failed 3 in a row, TypeError`, `stopped · 3 replays in a row never came back`, `stopped · server didn't start: ImportError`. */
+	/** Its replays failed in a row or never came back, its server didn't start, or the project's cap was reached. */
+	kind: "failed" | "gone" | "not started" | "over the cap";
+	/** `stopped · failed 3 in a row, TypeError`, `stopped · 3 replays in a row never came back`, `stopped · server didn't start: ImportError`, `stopped · over the project's cap`. */
 	words: string;
+	/** Over the cap: the cap, in dollars, that takes what was asked of it to its end. */
+	needs?: number;
 	/** ISO: when its line began. */
 	startedAt?: string;
 	at: string;

@@ -12,6 +12,18 @@ export class Stopped extends Error {
 	}
 }
 
+/** Work the project's cap stopped: `needs`, the cap that takes it to its end; `isUnderway`, some of it was sent. */
+export class OverCap extends Stopped {
+	constructor(
+		why: string,
+		next: string[],
+		readonly needs: number,
+		readonly isUnderway: boolean,
+	) {
+		super(why, next);
+	}
+}
+
 /** A version whose replays failed in a row or never came back; `stop`: that, in the few words its row has room for. */
 export class VersionStopped extends Stopped {
 	constructor(

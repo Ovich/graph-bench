@@ -139,6 +139,8 @@ export interface Shop {
 		onReplay?: (id: string) => void;
 		/** Why a case crashes on a version; none: it runs. */
 		crashOn?: Said;
+		/** What a replay of a version costs; `PRICE`, as recorded, unless told. */
+		costOf?: (version: string) => number;
 		/** What the last step makes of a reply, and whether it was seen using its words; as it sends it, unless told. */
 		sendOf?: (reply: string) => { output: unknown; isUsing: boolean };
 	};
@@ -216,6 +218,7 @@ export function shopWith({
 			...(through ? { through } : {}),
 			onReplay: (id) => ways.onReplay?.(id),
 			crashOn: (...on) => ways.crashOn?.(...on),
+			paidOn: (version) => ways.costOf?.(version) ?? PRICE,
 			sendOf: (reply) =>
 				ways.sendOf?.(reply) ?? { output: `${reply}, the shop`, isUsing: true },
 		});
@@ -432,11 +435,13 @@ function senderOf(
 		through,
 		onReplay,
 		crashOn,
+		paidOn,
 		sendOf,
 	}: {
 		through?: string;
 		onReplay: (id: string) => void;
 		crashOn: Said;
+		paidOn: (version: string) => number;
 		sendOf: (reply: string) => { output: unknown; isUsing: boolean };
 	},
 ): ReplaySender {
@@ -482,7 +487,7 @@ function senderOf(
 						step: "write",
 						model,
 						usage: {},
-						cost: model.endsWith("-next") ? null : PRICE,
+						cost: model.endsWith("-next") ? null : paidOn(version),
 						cache: { read: 0, write: 0 },
 						response: { content: reply },
 					},
@@ -500,7 +505,7 @@ function senderOf(
 							]
 						: []),
 				],
-				cost: PRICE,
+				cost: paidOn(version),
 				cache: { read: 0, write: 0 },
 				ms: 1,
 			};

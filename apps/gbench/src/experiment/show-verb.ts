@@ -20,6 +20,7 @@ import {
 	labelledOtherwise,
 	storeViewLines,
 } from "../compare";
+import { raiseLine, spendingOf } from "../cost";
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
@@ -45,6 +46,7 @@ import {
 	stateOf,
 } from "./experiment-state";
 import { confirmingOf } from "./finished";
+import { Halts } from "./halts";
 import {
 	firstReadLine,
 	itselfOf,
@@ -233,7 +235,12 @@ export function showExperiment(
 		typeof against === "string"
 			? againstAnswer(context, tried, version, against)
 			: {
-					...versionAnswer(context, tried, version),
+					...goingOnFromCap(
+						context,
+						tried,
+						version,
+						versionAnswer(context, tried, version),
+					),
 					// V1-59: the version's own address, not the project's; V6-5: its experiment's, so it reads back to it
 					address: `gbench://${context.records.project.name}/exp:${tried.n}/${version}`,
 				},
@@ -274,6 +281,24 @@ function namingNothing(
 	return {
 		says: `${upTo} has no "${part}": ${wanted ? `after it comes ${wanted}, or nothing` : "nothing comes after a model call"}`,
 		works: upTo,
+	};
+}
+
+/** V1-54: of a version the project's cap stopped, what goes on first: the person's yes while the cap is too low, then its line. */
+function goingOnFromCap(
+	{ records }: VerbContext<Records>,
+	{ n, state }: ExperimentRecord,
+	version: string,
+	answer: VerbAnswer,
+): VerbAnswer {
+	const stop = Halts.stopOf(records, n, version);
+	if (state === "ended" || stop?.needs === undefined) return answer;
+	const cap = spendingOf(records)?.cap.dollars ?? 0;
+	const tryLine = gbenchLine("try", version);
+	const first = [...(cap < stop.needs ? [raiseLine(stop.needs)] : []), tryLine];
+	return {
+		...answer,
+		next: [...first, ...answer.next.filter((line) => line !== tryLine)],
 	};
 }
 
