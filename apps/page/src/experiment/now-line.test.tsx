@@ -142,12 +142,20 @@ test("a version's replays say on which cases: how many of all, then how many mor
 			),
 		}).replace(" for 1:15", "");
 	};
-	const round = (of: number, judged = 0): CaseStand[] => [
-		...Array<CaseStand>(judged).fill("judged"),
-		...Array<CaseStand>(of).fill("in this wave"),
-		...Array<CaseStand>(12 - of - judged).fill("not tried"),
-	];
-	expect(on({ stands: round(2) })).toBe(
+	const round = (
+		of: number,
+		judged = 0,
+	): Pick<OverviewVersion, "stands" | "inRound"> => ({
+		stands: [
+			...Array<CaseStand>(judged).fill("judged"),
+			...Array<CaseStand>(of).fill("in this wave"),
+			...Array<CaseStand>(12 - of - judged).fill("not tried"),
+		],
+		inRound: Array.from({ length: of }, (_, at) => `r${at}`),
+	});
+	expect(on(round(2))).toBe("Replaying v3 on 2 of 12 cases: 7 of 24 replays");
+	// more replays of cases that stay judged
+	expect(on({ ...round(0, 2), inRound: ["r1", "r2"] })).toBe(
 		"Replaying v3 on 2 of 12 cases: 7 of 24 replays",
 	);
 	const added = (from: number) => [{ case: "r1", from, to: from + 3 }];
@@ -155,11 +163,11 @@ test("a version's replays say on which cases: how many of all, then how many mor
 		{ done: 6, of: 6 },
 		{ done: 1, of: 18 },
 	];
-	expect(
-		on({ stands: round(6, 2), waves: [added(0), added(0)] }, { waves }),
-	).toBe("Replaying v3 on six more cases: 1 of 18 replays");
+	expect(on({ ...round(6, 2), waves: [added(0), added(0)] }, { waves })).toBe(
+		"Replaying v3 on six more cases: 1 of 18 replays",
+	);
 	// more replays of cases it ran before are no more cases
-	expect(on({ stands: round(6), waves: [added(0), added(3)] })).toStartWith(
+	expect(on({ ...round(6), waves: [added(0), added(3)] })).toStartWith(
 		"Replaying v3 on 6 of 12 cases:",
 	);
 });

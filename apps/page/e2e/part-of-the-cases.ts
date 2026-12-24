@@ -117,12 +117,12 @@ const PICKED = [0, 1];
 
 const standsOf = (cases: number, tried: Tried): CaseStand[] =>
 	Array.from({ length: cases }, (_, at) =>
-		tried.round?.cases.includes(at)
-			? "in this wave"
-			: tried.unjudged?.includes(at)
-				? "not judged"
-				: tried.went.some(([place]) => place === at)
-					? "judged"
+		tried.went.some(([place]) => place === at)
+			? "judged"
+			: tried.round?.cases.includes(at)
+				? "in this wave"
+				: tried.unjudged?.includes(at)
+					? "not judged"
 					: "not tried",
 	);
 

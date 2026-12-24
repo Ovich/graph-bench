@@ -409,7 +409,7 @@ function CountWords(props: {
 			const count = casesIn(stands, stand);
 			return count
 				? [
-						`${count} ${stand}${stand === "judged" && picked && !stands.includes("in this wave") ? `, ${ofThemPicked(picked, judged)}` : ""}`,
+						`${count} ${standWords(stand, version)}${stand === "judged" && picked && !stands.includes("in this wave") ? `, ${ofThemPicked(picked, judged)}` : ""}`,
 					]
 				: [];
 		},

@@ -12,9 +12,11 @@ export const casesIn = (stands: Stands, stand: CaseStand): number =>
 const nameOf = (version: string) =>
 	version === "original" ? "the original" : version;
 
-/** `not tried by v1`: a stand as it is said of a version. */
-export const standWords = (stand: CaseStand, version: string): string =>
-	stand === "not tried" ? `not tried by ${nameOf(version)}` : stand;
+/** `not tried by v1`: a stand as it is said of a version; one of the wave at work, still to be judged, runs. */
+export function standWords(stand: CaseStand, version: string): string {
+	if (stand === "not tried") return `not tried by ${nameOf(version)}`;
+	return stand === "in this wave" ? "running" : stand;
+}
 
 const CLASSES: Record<CaseStand, string> = {
 	judged: "done",

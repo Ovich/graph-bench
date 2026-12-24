@@ -146,11 +146,11 @@ test("the head has a square a case, always at its place, and the count in words;
 		<Listed stands={STANDS} untried={untried} inRound={["r2"]} />,
 	);
 	expect(html).toContain(
-		'aria-label="2 judged, 1 in this wave, 1 not judged, 2 not tried by v1"',
+		'aria-label="2 judged, 1 running, 1 not judged, 2 not tried by v1"',
 	);
 	const text = textOf(html);
 	expect(text).toContain(
-		"2 judged · 1 in this wave · 1 not judged · 2 not tried by v1",
+		"2 judged · 1 running · 1 not judged · 2 not tried by v1",
 	);
 	expect(
 		[...html.matchAll(/<h4 class="case-band"[^>]*>(.*?)<\/h4>/g)].map(

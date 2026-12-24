@@ -57,7 +57,13 @@ export const GroupBand = (props: {
 	count: number;
 }) => (
 	<h4 className="case-band" data-component="CaseBand" data-stand={props.stand}>
-		{capital(standWords(props.stand, props.version))} · {props.count}
+		{capital(
+			// a case keeps its group until its wave ends, judged or running
+			props.stand === "in this wave"
+				? props.stand
+				: standWords(props.stand, props.version),
+		)}{" "}
+		· {props.count}
 	</h4>
 );
 

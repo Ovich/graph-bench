@@ -44,8 +44,10 @@ export interface GoingOn {
 const SMALL = "no one two three four five six seven eight nine ten".split(" ");
 
 /** ` on 2 of 12 cases`, then ` on six more cases`: those the line at work runs of the version. */
-function casesRunOf({ original, stands, waves = [] }: OverviewVersion): string {
-	const count = casesIn(stands ?? [], "in this wave");
+function casesRunOf(version: OverviewVersion): string {
+	const { original, stands, inRound = [], waves = [] } = version;
+	// the wave's own, those of it judged by now too
+	const count = inRound.length;
 	if (original || !stands || !count) return "";
 	const areNew =
 		waves.length > 1 && waves.at(-1)?.every(({ from }) => from === 0);
