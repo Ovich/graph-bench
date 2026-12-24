@@ -12,7 +12,7 @@ import { closestName } from "../lib/verb-table";
 import type { Records } from "../records";
 import { Versions } from "../versions";
 import { placeholderOf } from "./experiment-file";
-import { nearGraphOf, noCaseLines } from "./store-plan";
+import { nearGraphOf } from "./store-plan";
 
 /** Where drafts are written, in the checkout. */
 const DRAFTS = "experiments";
@@ -129,7 +129,6 @@ export function drafted(
 	if (isPathLike(typed)) return missingFile(context, typed, resolved);
 	const { records, folder } = context;
 	const served = Versions.servedGraphIdsOf(folder);
-	const kept = keptByGraph(context);
 	if (!served.includes(typed)) {
 		const guess = nearGraphOf(typed, served);
 		return refused(
@@ -146,25 +145,7 @@ export function drafted(
 			],
 		);
 	}
-	// T85: only the graph named is ever drafted; none kept of it, why, and the graph that has some as another way
 	const graph = typed;
-	if (!kept.get(graph)?.count) {
-		const most = mostKeptOf(kept);
-		return refused(
-			context,
-			"start",
-			[
-				`no recorded case of ${graph}: nothing to draft from`,
-				...noCaseLines(records, graph),
-				...(most
-					? [
-							`or another graph: ${most.graph} has ${most.count} recorded, ${gbenchLine("start", most.graph)} drafts it`,
-						]
-					: []),
-			].join("\n"),
-			[],
-		);
-	}
 	const path = join(draftsFolderOf(folder), `${graph}.yaml`);
 	const file = Versions.benchFileOf(folder, DRAFTS, `${graph}.yaml`);
 	const shown = pathFromCaller(context, path);
@@ -176,7 +157,7 @@ export function drafted(
 			[gbenchLine("start", shown)],
 			EXIT.stillRunning,
 		);
-	const ofGraph = kept.get(graph) as ReturnType<typeof keptOf>;
+	const ofGraph = keptOf(records, graph);
 	mkdirSync(draftsFolderOf(folder), { recursive: true });
 	writeFileSync(path, draftText(graph, ofGraph, goal, shown));
 	const at = new Date().toISOString();
@@ -187,19 +168,16 @@ export function drafted(
 		...(goal ? { goal } : {}),
 		at,
 		done: 1,
-		drafted: { at, kept: ofGraph.count, models: ofGraph.models },
+		drafted: { at },
 		questions: { written: 0, of: 1, better: 0, mustNotWorsen: 0 },
 		budget: {},
 	});
-	const others = [...kept].filter(
-		([name, each]) => name !== graph && each.count,
-	);
 	return answerOf(
 		context,
 		"start",
 		[
-			`drafted ${shown}, untracked, in your checkout: graph ${graph} (${ofGraph.count} recorded${others.length ? `; also recorded: ${others.map(([name, each]) => `${name} ${each.count}`).join(", ")}` : ""})${ofGraph.touched.length ? `, store touched (${ofGraph.touched.join(", ")})` : ""}${ofGraph.models.length ? `, may pay for ${ofGraph.models.join(", ")}` : ""}`,
-			"fill: its questions, under better and must not worsen",
+			`drafted ${shown}, untracked, in your checkout: graph ${graph} (${ofGraph.count || "nothing"} recorded${ofGraph.count ? "" : " yet"})${ofGraph.touched.length ? `, store touched (${ofGraph.touched.join(", ")})` : ""}${ofGraph.models.length ? `, may pay for ${ofGraph.models.join(", ")}` : ""}`,
+			"its questions, under better and must not worsen, can wait: it opens without",
 			goal
 				? "see: your goal stands under agent:, a proposal, until the person says it in their words under person:"
 				: "fill: see, what the person wants to see, in their words",
@@ -232,11 +210,12 @@ function draftText(
 		goal
 			? "  # see: what the person wants to see, in their words, once they say it; the agent's proposal stands under agent: until then"
 			: `  see: ${quoted(placeholderOf("what the person wants to see, in their words"))}`,
-		`  may pay for: [${models.join(", ")}]`,
+		models.length
+			? `  may pay for: [${models.join(", ")}]`
+			: "  # may pay for: [<model>, …], the models its replays may call; gbench try names those that were played",
 		"agent:",
 		...(goal ? [`  see: ${quoted(goal)}`] : []),
 		`  work_on: ${graph}`,
-		`  cases: { from: ${graph} }`,
 		`  safe to replay: ${outside.length ? quoted(placeholderOf(`all, once replaying writes and sends nothing for real; reached outside: ${outside.join(", ")}`)) : "all"}`,
 		"  better:",
 		`    ${quoted(placeholderOf("a name"))}: ${quoted(placeholderOf("which of two is better, a question in plain words"))}`,

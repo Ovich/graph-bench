@@ -126,25 +126,6 @@ const headBytesOf = (question: RubricCriterion, answers: string): number =>
 			: singleFileOf(question, [], answers),
 	) + 200;
 
-const filesFor = (grader: RubricCriterion["grader"], pairs: number): number => {
-	switch (grader) {
-		case "pairwise":
-			return 2 * Math.ceil(pairs / PAIRS_PER_FILE);
-		case "single":
-		case "yes or no":
-			return Math.ceil((2 * pairs) / OUTPUTS_PER_FILE);
-		case "programmatic":
-			return 0;
-	}
-};
-
-/** About how many judges a comparison of so many pairs asks: a file each. */
-export const judgesFor = (
-	questions: readonly Pick<RubricCriterion, "grader">[],
-	pairs: number,
-): number =>
-	questions.reduce((sum, { grader }) => sum + filesFor(grader, pairs), 0);
-
 /** The grade of a sample that failed: there is no output to read. */
 const LOWEST_GRADE = 1;
 

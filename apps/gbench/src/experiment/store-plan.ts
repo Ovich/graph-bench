@@ -4,27 +4,12 @@
 import type { ExperimentFile } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { Capture } from "../capture";
-import type { CasesFound } from "../cases";
-import { Discovery } from "../discovery";
 import { closestName } from "../lib/verb-table";
-import type { Records } from "../records";
+import type { CaseRecord, Records } from "../records";
 import { Versions } from "../versions";
 
 /** The newest runs looked through for those recorded without the hook. */
 const RUNS_LOOKED = 50;
-
-/**
- * The lines that keep a first case of a graph: recording on, said so with the run the graph's input takes first
- * (C3 #12); off, the app under `record --`, which turns it on; then the seeded run, for a graph that reads its store.
- */
-export const noCaseLines = (records: Records, graph: string): string[] => [
-	...(records.recordings.current()
-		? [
-				`recording is on: use the app to make some, or run one: ${Discovery.knownFirstRunLine(records, graph)}`,
-			]
-		: ["fill: gbench record -- <your app's start command>"]),
-	`fill: gbench run ${graph} --input-file <input.json> --seed <file|run>, for a graph that reads its store, in a state the app hasn't reached`,
-];
 
 /** A whole graph is replayed as its served graph: one langgraph.json doesn't serve is a fault. */
 export function unservedText(
@@ -51,10 +36,10 @@ export const nearGraphOf = (
  * 22.15, LangGraph bundled), they would read an empty store, and nothing is replayed (CLI decision 12).
  */
 export function emptyStoreRefusal(
-	found: CasesFound,
+	cases: readonly CaseRecord[],
 	folder: string,
 ): string | undefined {
-	return found.cases.some((each) => each.seed?.namespaces.length)
+	return cases.some((each) => each.seed?.namespaces.length)
 		? Capture.storeHookRefusal(folder)
 		: undefined;
 }

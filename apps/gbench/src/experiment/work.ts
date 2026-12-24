@@ -208,6 +208,8 @@ export const Work = {
 		const line = lineOf.getStore();
 		if (line) line.again = again;
 	},
+	/** That line, or as it was typed while its version has no name; none outside a line. */
+	pickUpLine: (): string | undefined => lineOf.getStore()?.again,
 	/** Resolved when the line whose work this is is left; never outside a line. */
 	whenLeft: (): Promise<void> =>
 		lineOf.getStore()?.left ?? new Promise(() => {}),

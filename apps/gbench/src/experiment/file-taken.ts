@@ -27,13 +27,8 @@ import { rubricsOf } from "./rubric-history";
 import { pickedOf, wantedOf } from "./waves";
 import { Work } from "./work";
 
-/** Which cases a file covers; how they are balanced and how many at most, an older file says to no effect. */
-const casesSaid = ({ cases: { from, tags } }: ExperimentFile) => ({
-	from,
-	tags,
-});
-
-/** Whether a file still asks for this experiment: the same step, final step, cases and original; its questions may differ. */
+/** Whether a file still asks for this experiment: the same step, final step and original. Its questions may differ, and
+ * which cases it takes: that decides what is drawn from then on. */
 export function isSameExperiment(
 	folder: string,
 	{ file, original }: ExperimentSetup,
@@ -43,7 +38,6 @@ export function isSameExperiment(
 	return (
 		Bun.deepEquals(before.workOn, read.workOn) &&
 		Bun.deepEquals(before.final, read.final) &&
-		Bun.deepEquals(casesSaid(before), casesSaid(read)) &&
 		(before.original === read.original ||
 			Versions.namesCommit(folder, read.original ?? "HEAD", original))
 	);

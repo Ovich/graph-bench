@@ -94,6 +94,7 @@ export const experiment: OverviewExperiment = {
 	},
 	step: "agent/write",
 	cases: 6,
+	recorded: 6,
 	spent: 0.42,
 	questions,
 	versions: [
@@ -262,11 +263,7 @@ const drafted: ExperimentSetup = {
 	goal: "intake should place every result the CV states, nothing invented",
 	at: "2026-12-18T10:43:00.000Z",
 	done: 1,
-	drafted: {
-		at: "2026-12-18T10:43:00.000Z",
-		kept: 14,
-		models: ["claude-haiku-5-5"],
-	},
+	drafted: { at: "2026-12-18T10:43:00.000Z" },
 	questions: { written: 0, of: 2, better: 1, mustNotWorsen: 1 },
 	budget: {},
 };

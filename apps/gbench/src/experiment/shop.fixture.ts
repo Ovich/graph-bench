@@ -2,6 +2,7 @@
 // conversations, a sender that "replays" what a commit's `reply.txt` says, and judges that answer by a fixed rule. No
 // server, no model, $0.
 
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -122,8 +123,12 @@ export interface Shop {
 	judging: () => Promise<string[]>;
 	/** Both at once, as an agent sends them. */
 	judged: (line: Promise<VerbAnswer>) => Promise<VerbAnswer>;
-	/** More conversations, in a recording of their own. */
-	record: (count: number, threadOf?: (n: number) => string) => void;
+	/** More conversations, in a recording of their own; `commit`, the one they were played on. */
+	record: (
+		count: number,
+		threadOf?: (n: number) => string,
+		commit?: string,
+	) => void;
 	/** The cases its versions were asked to run on, by name. */
 	cases: () => string[];
 	/** The ids replayed so far, in order. */
@@ -153,11 +158,24 @@ export interface ShopMade {
 
 const PRICE = 0.01;
 
+const threads = new Map<number, string>();
+/** The thread of the n-th conversation, which a count takes as the n-th: the draw's order is by a hash of its name. */
+function threadInOrder(n: number): string {
+	const made = threads.get(n);
+	if (made || n > 255) return made ?? `thread-${n}`;
+	for (let tried = 0; ; tried++) {
+		const name = `thread-${n}-${tried}`;
+		if (createHash("sha256").update(name).digest()[0] !== n) continue;
+		threads.set(n, name);
+		return name;
+	}
+}
+
 export function shopWith({
 	conversations = 12,
 	dollars = 50,
 	silent = [],
-	threadOf = (n) => `thread-${n}`,
+	threadOf = threadInOrder,
 	firstOnTie = false,
 	clockFrom = Date.parse("2026-12-19T10:00:00Z"),
 	clock: clockGiven,
@@ -269,12 +287,13 @@ export function shopWith({
 				request("finish", made, { confirm: true, ...(cases ? { cases } : {}) }),
 			),
 		judging,
-		record: (count, threadOf) => {
+		record: (count, threadOf, commit) => {
 			records.recordings.stop();
 			const first = records.runs.list({ limit: 1_000 }).length;
 			recordConversations(records, count, {
 				first,
 				...(threadOf ? { threadOf } : {}),
+				...(commit ? { commit } : {}),
 			});
 		},
 		cases: () => {
@@ -301,15 +320,17 @@ export function recordConversations(
 	{
 		graph = "shop",
 		silent = [],
-		threadOf = (n: number) => `thread-${n}`,
+		threadOf = threadInOrder,
 		first = 0,
 		config = CONFIG,
+		commit = "",
 	}: Pick<ShopMade, "silent" | "threadOf"> & {
 		graph?: string;
 		/** What they ran with; null: nothing. */
 		config?: Record<string, unknown> | null;
 		/** How many runs there are before. */
 		first?: number;
+		commit?: string;
 	} = {},
 ): void {
 	records.recordings.start();
@@ -318,6 +339,7 @@ export function recordConversations(
 		recordRun(records, { graphId: graph, name: `r${n}` }, threadOf(n), {
 			isCalling: !silent.includes(n),
 			config,
+			commit,
 		});
 }
 
@@ -328,7 +350,12 @@ function recordRun(
 	{
 		isCalling,
 		config,
-	}: { isCalling: boolean; config: Record<string, unknown> | null },
+		commit,
+	}: {
+		isCalling: boolean;
+		config: Record<string, unknown> | null;
+		commit: string;
+	},
 ): void {
 	records.runs.create({
 		...run,
@@ -337,7 +364,8 @@ function recordRun(
 		startedBy: "graph-bench",
 		byBench: true,
 		worktree: "",
-		commit: "",
+		commit,
+		input: { topic: `question of ${run.name}` },
 		...(config ? { config } : {}),
 	});
 	records.runs.update(run, { status: "success" } as never);

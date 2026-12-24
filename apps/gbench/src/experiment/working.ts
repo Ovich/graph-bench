@@ -128,7 +128,7 @@ const done = (
 						context,
 						kind,
 						error.message,
-						error.next.length ? error.next : [line],
+						error.next.length ? error.next : [Work.pickUpLine() ?? line],
 						error.exit,
 						{ stopped: error.message },
 					);
@@ -146,7 +146,7 @@ const done = (
 						context,
 						kind,
 						error.message,
-						error.next.length ? error.next : [line],
+						error.next.length ? error.next : [Work.pickUpLine() ?? line],
 					);
 				throw error;
 			}

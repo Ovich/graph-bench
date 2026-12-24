@@ -127,41 +127,22 @@ test("the folder offered is one this checkout tried from: never another checkout
 	expect(nextVersionOn(other.context, "original").line).not.toContain("mine");
 });
 
-test("an experiment another checkout runs ends as it is at a start here, said with its folder and when it last did something; started again there it goes on", async () => {
+test("an experiment another checkout runs ends at a start here, said", async () => {
 	const shop = shopWith();
 	const there = shop.worktree("theirs", FIRST);
-	const path = join(there, "experiment.yaml");
-	writeFileSync(path, FILE);
-	const from = (folder: string, flags = {}) => ({
-		verb: "start" as const,
-		args: [join(folder, "experiment.yaml")],
-		flags,
-		folder,
-	});
+	writeFileSync(join(there, "experiment.yaml"), FILE);
 	const theirs = { ...shop.context, folder: there };
-	expect((await startVerb(theirs, from(there))).exit).toBe(0);
-	const said = `  exp:1 runs from another checkout, ${there}: "Customers learn when their order arrives"; it last did something at `;
-	const here = await shop.start();
-	expect(here.text.replaceAll("\\", "/")).toContain(said.replaceAll("\\", "/"));
-	expect(here.text).toContain("exp:2 started");
-	expect(here.text).toContain("It ends as it is when this one starts");
-	expect(shop.records.experiments.running()?.n).toBe(2);
-	// from there it goes on, nothing sent again
-	const sent = shop.sent.length;
-	expect((await startVerb(theirs, from(there))).exit).toBe(0);
-	expect(shop.records.experiments.running()?.n).toBe(1);
-	expect(shop.sent).toHaveLength(sent);
-	// a checkout that is gone holds nothing; exp:2 stopped by exp:1 started again there, its line in the activity (SH3-11)
-	shop.records.experiments.state(2, "ended");
-	shop.records.experiments.state(1, "running");
-	shop.records.activity.add({
-		kind: "verb",
-		act: true,
-		command: "gbench start",
-		text: "",
+	const opened = await startVerb(theirs, {
+		verb: "start",
+		args: [join(there, "experiment.yaml")],
+		flags: {},
+		folder: there,
 	});
-	git(shop.folder, "worktree", "remove", "--force", there);
-	expect((await shop.start()).exit).toBe(0);
+	expect(opened.exit).toBe(0);
+	const here = await shop.start();
+	expect(here.text).toStartWith("exp:2 opened");
+	expect(here.text).toContain("\n  exp:1 ends, its results kept\n");
+	expect(shop.records.experiments.running()?.n).toBe(2);
 });
 
 test("T72: a project in a subfolder of its repository works beside the repository, never inside the person's tree", () => {

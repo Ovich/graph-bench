@@ -183,13 +183,31 @@ export interface ExperimentLine {
 	stage?: ExperimentStage;
 }
 
+/** A conversation an experiment can take: one case of it, at one of its places (runs-cases-waves#D6). */
+export interface ConversationThere {
+	id: string;
+	/** Its first words. */
+	said: string;
+	/** Who or what it is, where the project's case tags group it (`group:nurse-12`). */
+	title?: string;
+	/** Its places: the runs of the graph recorded in it so far. */
+	runs: number;
+	/** Its cases a line asked for already, by name. */
+	cases: string[];
+	/** The original's replays there, where it was asked for some. */
+	replays?: { done: number; of: number };
+}
+
 /** An experiment with its versions and comparisons, every result on it. */
 export interface OverviewExperiment extends ExperimentLine {
 	/** The step it works on, and the one finally seen. */
 	step: string;
 	final?: string;
-	/** The cases its versions were asked to run on. */
+	/** The conversations its versions were asked to run on, of those there are: `9 of 10 cases`. */
 	cases: number;
+	recorded: number;
+	/** Each of them, in the order they came; until a version joins. */
+	conversations?: ConversationThere[];
 	spent: number;
 	/** The questions in force. */
 	questions: RubricCriterion[];
@@ -251,12 +269,14 @@ export interface ExperimentSetup {
 	/** The experiment file, as the agent types it: `experiments/intake.yaml`. */
 	file: string;
 	graph: string;
+	/** The step it works on, once its file names one. */
+	step?: string;
 	/** Its `see:`, once written. */
 	goal?: string;
 	/** When `start` last read it. */
 	at: string;
 	done: 1 | 2 | 3;
-	drafted: { at: string; kept: number; models: string[] };
+	drafted: { at: string };
 	questions: {
 		written: number;
 		of: number;

@@ -1,14 +1,13 @@
-// What `start` says before anything is spent: the file held against what was recorded, every fault at its line; which
-// cases there are; what they can read, and what one costs; what it would ask the person.
+// What `start` holds a file against before it opens, every fault at its line, and what it says; then what a first `try`
+// looks at of the cases it asks for, before anything is spent.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { RECORD_ON_LINE } from "../lib/command-lines";
 import { git } from "../lib/git-fixture";
 import { Versions } from "../versions";
+import { everyCaseChecked } from "./cases-checked.fixture";
 import { permissionsMissing } from "./permissions";
-import { planOf } from "./plan";
 import { FILE, MODEL, shopWith } from "./shop.fixture";
 import { startVerb } from "./start-verb";
 
@@ -24,56 +23,24 @@ const check = async (
 	return { shop, answer: await shop.start() };
 };
 
-test("start: every case there is, what they can read and what one costs; nothing sent, no case kept", async () => {
-	const { shop, answer } = await check({ conversations: 13, silent: [13] });
+test("start opens on the goal, the step and today's commit: what is asked, nothing sent, no case kept", async () => {
+	const { shop, answer } = await check({ conversations: 12 });
 	expect(answer.exit).toBe(0);
 	const { commit = "" } = Versions.refNamed(shop.folder, "main") ?? {};
-	expect(answer.text.split("\n").slice(0, 10)).toEqual([
-		"exp:1 started: Customers learn when their order arrives",
-		"shop/write · 12 recorded cases · 1 run left out, no model called there",
-		"  r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12: each try says how many of them, or which",
-		`  the original: this checkout's HEAD, branch main · ${commit.slice(0, 7)} "the shop"`,
-		"  with 12 conversations, only a change of ±19 or more can read better or worse",
+	expect(answer.text.split("\n").slice(0, 2)).toEqual([
+		`exp:1 opened · measured from ${commit.slice(0, 7)}, today's commit · 12 conversations`,
 		"  better: says when · must not worsen: kind, length",
-		"  a case costs about $0.0030 a version (3 replays), and as much for the original the first time: --cases 8 about $0.048, then $0.024 for each other version; never more than the budget: left $50.00",
-		`  write, send run for real on ${commit.slice(0, 7)}, the original, and on each version`,
-		"  about 8 judges a version with --cases 8; the original is judged against itself too, once on each case",
-		"  nothing replayed yet: each try says on how many of its 12 cases, --cases <n>, or which",
 	]);
 	expect(shop.sent).toEqual([]);
 	expect(shop.records.cases.list()).toEqual([]);
 });
 
-test("one conversation or five: started all the same, and said that no result comes of so few; cases counted by conversation where some hold several", async () => {
-	for (const conversations of [1, 5]) {
-		const { answer } = await check({ conversations });
-		expect(answer.exit).toBe(0);
-		expect(answer.text).toContain(
-			`shop/write · ${conversations} recorded case${conversations > 1 ? "s" : ""}\n`,
-		);
-	}
+test("several places of one conversation are one conversation", async () => {
 	const { answer } = await check({
 		conversations: 8,
 		threadOf: (n) => `t${n % 4}`,
 	});
-	expect(answer.text).toContain(
-		"shop/write · 8 recorded cases from 4 conversations",
-	);
-});
-
-test("at most and balance, in a file written before: read, to no effect, and said", async () => {
-	const { answer } = await check(
-		{},
-		FILE.replace("recording:1 }", "recording:1, balance: stage, at most: 4 }"),
-	);
-	expect(answer.exit).toBe(0);
-	expect(answer.text).toContain("shop/write · 12 recorded cases");
-	expect(answer.text).toContain(
-		"  at most: 4 changes nothing any more: an experiment has every recorded case",
-	);
-	expect(answer.text).toContain(
-		"  balance: stage changes nothing any more: cases are taken across conversations",
-	);
+	expect(answer.text.split("\n")[0]).toEndWith(" · 4 conversations");
 });
 
 test("what installs its packages in the bench's copy is said; packages nothing says how to install are a fault before anything is paid", async () => {
@@ -107,63 +74,65 @@ test("what installs its packages in the bench's copy is said; packages nothing s
 	);
 });
 
-test("every fault against what was recorded, at once and at its line", async () => {
-	const { answer } = await check(
+test("every fault at once and at its line; what only a case shows waits for the first try, which sends nothing either", async () => {
+	const { shop, answer } = await check(
 		undefined,
-		FILE.replace("shop/send", "shop/post")
+		FILE.replace("shop/send", "store/send")
 			.replace("words 2-12", "wordz 10-45")
-			.replace("[write, send]", "[send]")
-			.replace("claude-haiku-5-5", "claude-opus-5-5")
-			.concat("  disputed: [r99]\n  read: nothing-there\n"),
+			.concat("  read: nothing-there\n"),
 	);
 	expect(answer.exit).toBe(2);
 	expect(answer.next).toHaveLength(1);
 	const lines = answer.text.split("\n");
-	expect(lines[0]).toBe("experiment.yaml: 6 faults");
-	expect(lines.slice(1).map((line) => line.trim().slice(0, 60))).toEqual([
-		expect.stringContaining("line 3: final: no step post in shop; its steps: "),
+	expect(lines[0]).toBe("experiment.yaml: 3 faults");
+	expect(lines.slice(1).map((line) => line.trim())).toEqual([
+		expect.stringContaining(
+			"line 3: final: store/send is in another graph than shop/write",
+		),
 		expect.stringContaining(
 			"line 11: must not worsen › length: check wordz: no",
 		),
-		expect.stringContaining("line 12: may pay for: write called claude-haiku"),
-		expect.stringContaining("line 13: safe to replay: write runs at every"),
-		expect.stringContaining("line 14: disputed: no case r99"),
-		expect.stringContaining("line 15: read: "),
+		expect.stringContaining("line 14: read: "),
 	]);
+	shop.write(
+		FILE.replace("[write, send]", "[send]").replace(MODEL, "claude-opus-5-5"),
+	);
+	expect((await shop.start()).exit).toBe(0);
+	const tried = await shop.tryIt(shop.worktree("a", "Monday"));
+	expect(tried.exit).toBe(2);
+	expect(tried.text.split("\n").map((line) => line.trim())).toEqual([
+		"experiment.yaml: 2 faults",
+		expect.stringContaining(
+			`line 12: may pay for: write, send called ${MODEL}: list it if replays may`,
+		),
+		expect.stringContaining("line 13: safe to replay: write runs at every"),
+	]);
+	expect(shop.sent).toEqual([]);
+	expect(shop.cases()).toEqual([]);
 });
 
-test("two faults at one place in the file: one line, both reasons in it", async () => {
+test("a step that ran in nothing recorded may be new: told, with those that did, and it opens", async () => {
 	const { answer } = await check(
 		undefined,
-		FILE.replace("[write, send]", '"<fill: the steps safe to run again>"'),
+		FILE.replace("shop/write", "shop/nowhere"),
 	);
-	const at13 = answer.text
-		.split("\n")
-		.filter((line) => line.includes("line 13:"));
-	expect(at13).toHaveLength(1);
-	expect(at13[0]).toContain("fill: the steps safe to run again; ");
+	expect(answer.exit).toBe(0);
+	expect(answer.text).toContain(
+		"\n  nowhere ran in nothing recorded of shop; the steps that did: plan, write, send\n",
+	);
 });
 
 test("a graph, a recording or a file that is not there says what there is", async () => {
 	const why = async (text: string) =>
 		(await check(undefined, text)).answer.text;
 	expect(await why(FILE.replaceAll("shop/", "store/"))).toContain(
-		"line 4: work_on: no recorded run of store; the graphs with recorded runs: shop",
+		"line 4: work_on: store: its name isn't a served graph id",
 	);
 	expect(await why(FILE.replace("recording:1", "recording:7"))).toContain(
 		"line 6: cases › from: recording:7 holds no run of shop; its recordings: recording:1",
 	);
 	expect(await why(FILE.concat("  references: held.yaml\n"))).toContain(
 		"line 14: references: held.yaml: ",
-	);
-	const shop = shopWith();
-	writeFileSync(
-		join(shop.folder, "held.yaml"),
-		"r1: [Monday]\nr77: [Friday]\n",
-	);
-	shop.write(FILE.concat("  references: held.yaml\n"));
-	expect((await shop.start()).text).toContain(
-		"held.yaml: no case r77; the cases: r1, ",
 	);
 });
 
@@ -175,7 +144,7 @@ test("a recording that is not there, beside one that is", async () => {
 	);
 });
 
-test("a thread the file names and nobody recorded, or that never came to the step, is a fault; the start of an id does for it", async () => {
+test("a thread the file names and nobody recorded is a fault; the start of an id does for it", async () => {
 	const id = (n: number) => `00${n % 2}${String(n).padStart(5, "0")}-aaaa-bbbb`;
 	const shop = shopWith({ conversations: 7, threadOf: id });
 	const told = async (...ids: string[]) => {
@@ -195,35 +164,19 @@ test("a thread the file names and nobody recorded, or that never came to the ste
 	expect(unknown.text).toContain(
 		"line 6: cases › from: no thread 0099-none; its threads: thread:",
 	);
-	shop.records.runs.create({
-		graphId: "shop",
-		name: "r99",
-		runId: "run-r99",
-		threadId: "idle-thread",
-		startedBy: "graph-bench",
-		byBench: true,
-		worktree: "",
-		commit: "",
-	});
-	expect((await told(...all, "idle-thread")).text).toContain(
-		"line 6: cases › from: thread idle-thread holds no input of write",
-	);
 });
 
 test("what versions are measured from is said; no such branch is a fault, and a version's own commit is told", async () => {
 	const shop = shopWith();
 	await shop.start();
-	const worktree = shop.worktree("a", "Monday it comes");
-	await shop.judged(shop.tryIt(worktree));
+	await shop.judged(shop.tryIt(shop.worktree("a", "Monday it comes")));
 	const commit = shop.records.versions.get("v1")?.commit.slice(0, 7);
-	const line = (text: string) =>
-		text.split("\n").find((each) => each.includes("the original: "));
-	expect(line((await shop.start()).text)).toMatch(
-		/^ {2}the original: pinned when it started · [0-9a-f]{7} "the shop"$/,
-	);
 	shop.write(`${FILE}  original: a\n`);
-	expect(line((await shop.start()).text)).toBe(
-		`  the original: a · ${commit} "it says: Monday it comes" · this is v1's own commit: versions would be measured against v1; name another with original: <branch or commit>`,
+	const own = (await shop.start()).text;
+	// not on this folder's branch: no count of commits since
+	expect(own).toStartWith(`exp:2 opened · measured from ${commit} · `);
+	expect(own).toContain(
+		"\n  the original is v1's own commit: versions would be measured against v1; name another with original: <branch or commit>\n",
 	);
 	shop.write(`${FILE}  original: no-such\n`);
 	const wrong = await shop.start();
@@ -231,16 +184,7 @@ test("what versions are measured from is said; no such branch is a fault, and a 
 	expect(wrong.text).toContain(
 		"line 14: original: no branch or commit no-such",
 	);
-	// another file, started from the version's own worktree with no original named
-	const inside = join(worktree, "other.yaml");
-	writeFileSync(inside, FILE);
-	const standing = planOf(shop.records, worktree, inside);
-	expect("plan" in standing && standing.plan.told[0]).toContain(
-		"this checkout's HEAD, branch a",
-	);
-	expect("plan" in standing && standing.plan.told[0]).toContain(
-		"this is v1's own commit",
-	);
+	expect(shop.records.experiments.running()?.n).toBe(2);
 });
 
 test("references that leave cases out, or that no check reads, are told and stop nothing", async () => {
@@ -259,17 +203,17 @@ test("references that leave cases out, or that no check reads, are told and stop
 		);
 		return shop.start();
 	};
-	const told = await reading("{ nodes }");
-	expect(told.exit).toBe(0);
-	expect(told.text).toContain(
+	expect((await reading("{ nodes }")).exit).toBe(0);
+	expect(everyCaseChecked(shop.context).join("\n")).toContain(
 		"held.yaml: 2 of 12 cases covered, not r3, r4, r5, r6, r7, r8, r9, r10, r11, r12; no check here reads it",
 	);
-	expect((await reading("{ nodes, reference }")).text).not.toContain(
+	await reading("{ nodes, reference }");
+	expect(everyCaseChecked(shop.context).join("\n")).not.toContain(
 		"no check here reads it",
 	);
 });
 
-test("each step has its own reader; each reader and check is tried on what was recorded, before anything is paid for", async () => {
+test("each step has its own reader; each reader and check is tried on what its cases recorded, before anything is paid for", async () => {
 	const shop = shopWith();
 	const { recordsFolder } = shop.records.project;
 	const script = (folder: "readers" | "checks", name: string, body: string) => {
@@ -292,14 +236,13 @@ test("each step has its own reader; each reader and check is tried on what was r
 		"last",
 		'export default ({ nodes: [{ node, output }] }) => node === "send" ? output.sent : ({ leftOut: "not what is sent" });',
 	);
-	const right = await checked(AT_FINAL);
-	expect(right.exit).toBe(0);
-	expect(right.text).not.toContain("gives nothing");
-	// the final step read by the reader of the other one: no version could ever be judged on it
-	const wrong = await checked(AT_FINAL.replace("last", "own"));
-	expect(wrong.exit).toBe(2);
-	expect(wrong.text).toContain(
-		"line 15: at the final step › read: reader own gives nothing on any of the 12 outputs recorded, so no version can be judged on it; r12: reader own answered null, expected a text",
+	const said = () => everyCaseChecked(shop.context).join("\n");
+	expect((await checked(AT_FINAL)).exit).toBe(0);
+	expect(said()).not.toContain("gives nothing");
+	// the final step read by the reader of the other one: told before a replay is paid for
+	expect((await checked(AT_FINAL.replace("last", "own"))).exit).toBe(0);
+	expect(said()).toContain(
+		"reader own gives nothing on 12 of 12 as recorded: r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12 (reader own answered null, expected a text or { leftOut })",
 	);
 	// its file does not load, or is no function; what is wrong elsewhere is told with it
 	script("readers", "own", "export default 3;");
@@ -313,31 +256,21 @@ test("each step has its own reader; each reader and check is tried on what was r
 		"own",
 		"export default ({ nodes: [{ output }] }) => output.reply;",
 	);
-	// a check that breaks on one case is told, with the case; on every one it is a fault
+	// a check that breaks on a case is told, with the case
 	const named = FILE.replace("check: words 2-12", "check: topical");
-	const check = (when: string) =>
-		script(
-			"checks",
-			"topical",
-			`export const nodes = ["write"]; export default ({ sources }) => { if (${when}) throw new Error("no topic"); return { pass: true }; };`,
-		);
-	check('sources.topic.endsWith("r3")');
-	const some = await checked("", named);
-	expect(some.exit).toBe(0);
-	expect(some.text).toContain(
+	script(
+		"checks",
+		"topical",
+		'export const nodes = ["write"]; export default ({ sources }) => { if (sources.topic.endsWith("r3")) throw new Error("no topic"); return { pass: true }; };',
+	);
+	expect((await checked("", named)).exit).toBe(0);
+	expect(said()).toContain(
 		"check topical gives nothing on 1 of 12 as recorded: r3 (topical throws: Error: no topic)",
 	);
-	check("true");
-	const every = await checked("", named);
-	expect(every.exit).toBe(2);
-	expect(every.text).toContain(
-		"line 11: must not worsen › length: check topical gives nothing on any of the 12 outputs recorded, so no version can be judged on it; r12: topical throws: Error: no topic",
-	);
-	expect((await shop.start()).exit).toBe(2);
 	expect(shop.sent).toEqual([]);
 });
 
-test("what keeps a question from any result is said first, and the line runs: nothing to win, a final step never seen after", async () => {
+test("what keeps a question from any result is said, and it opens: nothing to win, a final step never seen after", async () => {
 	const shop = shopWith();
 	shop.write(
 		FILE.replace(/ {2}better:\n.*\n/, "").replace("shop/send", "shop/plan"),
@@ -348,12 +281,10 @@ test("what keeps a question from any result is said first, and the line runs: no
 	];
 	const told = await shop.start();
 	expect(told.exit).toBe(0);
-	expect(told.text.split("\n").slice(1, 3)).toEqual(facts);
-	expect(told.text).toContain("\n  must not worsen: kind, length\n");
-	const said: string[] = [];
-	shop.context.say = (line) => said.push(line);
-	expect((await shop.start()).exit).toBe(0);
-	expect(said.slice(0, 2)).toEqual(facts);
+	expect(told.text.split("\n").slice(1, 4)).toEqual([
+		"  must not worsen: kind, length",
+		...facts.map((each) => `  ${each}`),
+	]);
 });
 
 test("a check and a reader named by a path are files beside the experiment's, wherever the line is run", async () => {
@@ -384,31 +315,32 @@ test("a check and a reader named by a path are files beside the experiment's, wh
 	expect(right.text).not.toContain("gives nothing");
 });
 
-test("nothing recorded yet: every other fault is told all the same, and that the rest is right once it is", async () => {
+test("nothing recorded yet: every fault of the file is told all the same, and once right it opens", async () => {
 	const shop = shopWith({ conversations: 0 });
 	writeFileSync(join(shop.folder, "held.yaml"), "- not by case\n");
+	writeFileSync(
+		join(shop.folder, "langgraph.json"),
+		JSON.stringify({ graphs: { shop: "./shop.ts:graph" } }),
+	);
+	const file = FILE.replace("  cases: { from: recording:1 }\n", "");
 	shop.write(
-		`${FILE.replace("words 2-12", "wordz 1")}  read: none-such\n  references: held.yaml\n  original: nowhere\n`,
+		`${file.replace("words 2-12", "wordz 1")}  read: none-such\n  references: held.yaml\n  original: nowhere\n`,
 	);
 	const wrong = await shop.start();
 	expect(wrong.text.split("\n")).toEqual([
-		"experiment.yaml: 5 faults",
-		expect.stringContaining("line 4: work_on: no recorded run of shop"),
-		expect.stringContaining("line 11: must not worsen › length: check wordz"),
+		"experiment.yaml: 4 faults",
+		expect.stringContaining("line 10: must not worsen › length: check wordz"),
 		expect.stringContaining(
-			"line 14: read: reader none-such: name its file beside this one, ./readers/none-such.mjs",
+			"line 13: read: reader none-such: name its file beside this one, ./readers/none-such.mjs",
 		),
-		expect.stringContaining("line 15: references: held.yaml: what each case"),
-		expect.stringContaining("line 16: original: no branch or commit nowhere"),
+		expect.stringContaining("line 14: references: held.yaml: what each case"),
+		expect.stringContaining("line 15: original: no branch or commit nowhere"),
 	]);
-	shop.write(FILE);
+	shop.write(file);
 	const right = await shop.start();
-	expect(right.exit).toBe(2);
-	expect(right.text).toContain("experiment.yaml: 1 fault\n");
-	expect(right.text).toContain(
-		"nothing else is wrong in it; readers and checks not tried yet, as nothing is recorded: record conversations of shop, then the same line",
-	);
-	expect(right.next[0]).toBe("gbench record on");
+	expect(right.exit).toBe(0);
+	expect(right.text).toContain("\n  no case yet, recording is on\n");
+	expect(right.next).toEqual(["play the app: recording is on"]);
 });
 
 test("what would stop to ask the person: the rules Claude Code lacks, from its settings; none where it asks nothing; git only for the work folder, only what making a version needs (T72, T72b)", async () => {
@@ -479,7 +411,7 @@ test("what would stop to ask the person: the rules Claude Code lacks, from its s
 	);
 	expect(text).not.toMatch(/prompts off|settings\.json/);
 	// a file refused tells them all the same
-	shop.write(FILE.replace("shop/write", "shop/nowhere"));
+	shop.write(FILE.replace("words 2-12", "wordz"));
 	const refused = await startVerb(shop.context, {
 		verb: "start",
 		args: [shop.path],
@@ -537,22 +469,11 @@ test("what would stop to ask the person: the rules Claude Code lacks, from its s
 test("the uncommitted files of the folder are named, the experiment's own aside: the original is the last commit", async () => {
 	const shop = shopWith();
 	writeFileSync(join(shop.folder, "reply.txt"), "not committed");
-	const said: string[] = [];
-	shop.context.say = (each) => said.push(each);
-	await shop.start();
-	const line =
-		"1 file not committed: reply.txt. The original is the last commit, without it";
-	expect(said).toContainEqual(expect.stringContaining(line));
-	await shop.start();
-	expect(said.join("\n")).toContain(line);
-});
-
-test("the steps that run for real are those a replay comes to: the one worked on alone, where it is the final one", async () => {
-	const shop = shopWith();
-	shop.write(FILE.replace("final: shop/send", "final: shop/write"));
-	expect((await shop.start()).text).toMatch(
-		/\n {2}write runs for real on [0-9a-f]{7}, the original, and on each version\n/,
+	expect((await shop.start()).text).toContain(
+		"\n  1 file not committed: reply.txt. The original is the last commit, without it\n",
 	);
+	// it opened on that commit: what changes here since is no question any more
+	expect((await shop.start()).text).not.toContain("not committed");
 });
 
 test("questions at the step worked on and at the final step: a line for each, the step named", async () => {
@@ -565,7 +486,7 @@ test("questions at the step worked on and at the final step: a line for each, th
 	);
 });
 
-test("a recording from before nested tasks were kept: its step calls and cases counted, said per case, the recording line next (T16)", async () => {
+test("a recording from before nested tasks were kept: said with the case (T16)", async () => {
 	const shop = shopWith({ conversations: 13 });
 	const r1 = { graphId: "shop", name: "r1" };
 	for (const section of [2, 3]) {
@@ -586,22 +507,18 @@ test("a recording from before nested tasks were kept: its step calls and cases c
 			input: {},
 		});
 	}
-	shop.write(FILE);
-	const answer = await shop.start();
+	await shop.start();
+	const answer = await shop.tryIt(shop.worktree("a", "Monday"), {
+		cases: "r99",
+	});
 	expect(answer.text).toContain(
-		"shop/write · 13 recorded cases · 2 step calls in 1 case cannot be replayed\n",
+		"13 conversations of shop/write; 1 case cannot be replayed, r1: recorded before nested tasks were kept: record again",
 	);
-	expect(answer.text).toContain(
-		"\n  r1 (2 step calls): recorded before nested tasks were kept: record again\n",
-	);
-	expect(answer.next[0]).toBe(RECORD_ON_LINE);
 });
 
 test("V5-m8: the count heading a file's faults is the lines listed under it, two faults on one line said as such", async () => {
 	const shop = shopWith();
-	shop.write(
-		FILE.replace(`may pay for: [${MODEL}]`, "may pay for: [<fill: models>]"),
-	);
+	shop.write(FILE.replace(/see: .*/, 'see: "<fill: what>, <fill: for whom>"'));
 	const lines = (await shop.start()).text.split("\n");
 	const listed = lines.filter((line) => /^ {2}line \d+:/.test(line));
 	expect(listed).toHaveLength(1);

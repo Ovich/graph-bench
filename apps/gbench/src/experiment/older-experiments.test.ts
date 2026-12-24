@@ -81,7 +81,7 @@ test("records of schema 9: the runs and labs stay, no experiment is left, and on
 	expect(refs()).toEqual(held);
 
 	const sent = shop.sent.length;
-	expect((await shop.start()).text).toStartWith("exp:3 started");
+	expect((await shop.start()).text).toStartWith("exp:3 opened");
 	const tried = await shop.judged(
 		shop.tryIt(shop.worktree("b", "it comes Monday, thank you")),
 	);

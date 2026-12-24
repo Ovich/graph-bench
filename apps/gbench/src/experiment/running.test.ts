@@ -29,10 +29,7 @@ test("from the file to a verdict: replays and judges, what is better and what ca
 	const shop = shopWith();
 	const started = await shop.start();
 	expect(started.exit).toBe(0);
-	expect(started.text).toContain("exp:1 started: Customers learn when");
-	expect(started.text).toContain(
-		"nothing replayed yet: each try says on how many of its 12 cases, --cases <n>, or which",
-	);
+	expect(started.text).toStartWith("exp:1 opened · measured from ");
 	expect(started.next).toEqual([
 		expect.stringMatching(
 			/^git worktree add \.\.\/shop-shop-work -b shop-shop-work [0-9a-f]{7}$/,
@@ -189,9 +186,6 @@ test("T116b: --wait is 8 minutes unsaid, 90 s with 0, whole minutes else; anythi
 
 test("T47: what a line did not send, already in from an earlier one, is named", async () => {
 	const shop = shopWith();
-	expect((await shop.start()).text).toContain(
-		"a version (3 replays), and as much for the original the first time",
-	);
 	await shop.start();
 	const worktree = shop.worktree("a", FIRST);
 	let left = 7;
@@ -420,9 +414,6 @@ test("the budget is the project's: over it nothing is sent, and the line that ra
 	// refused, it asked nothing of the experiment
 	expect(poor.cases()).toEqual([]);
 	const none = shopWith({ dollars: 0 });
-	const checked = await none.start();
-	expect(checked.exit).toBe(0);
-	expect(checked.text).toContain("no budget set");
 	expect((await none.start()).exit).toBe(0);
 	const refused = await none.tryIt(none.worktree("a", FIRST));
 	expect(refused.exit).toBe(2);
@@ -560,32 +551,29 @@ test("a check and a reader edited ask another question: told, then asked again o
 	expect(shop.sent).toHaveLength(sent);
 });
 
-test("another step or other cases are another experiment: what was replayed is used again, the first stays to read", async () => {
+test("another step is another experiment, which ends the first; other cases are the same one", async () => {
 	const shop = shopWith({ conversations: 13 });
 	await shop.start();
 	const worktree = shop.worktree("a", FIRST);
 	await shop.judged(shop.tryIt(worktree));
-	shop.write(
-		FILE.replace(
-			"{ from: recording:1 }",
-			`{ from: [${Array.from({ length: 12 }, (_, n) => `thread:thread-${n + 1}`).join(", ")}] }`,
-		),
-	);
-	const answer = await shop.start();
-	expect(answer.text).toContain("exp:2 started");
-	expect(shop.records.experiments.get(1)?.state).toBe("ended");
 	const sent = shop.sent.length;
+	shop.write(FILE.replace("recording:1", "shop"));
+	expect((await shop.start()).text).toStartWith("exp:1 goes on");
 	await shop.judged(shop.tryIt(worktree));
 	expect(shop.sent).toHaveLength(sent);
+	shop.write(FILE.replace("shop/write", "shop/send"));
+	const answer = await shop.start();
+	expect(answer.text).toStartWith("exp:2 opened");
+	expect(answer.text).toContain("\n  exp:1 ends, its results kept\n");
+	expect(shop.records.experiments.get(1)?.state).toBe("ended");
 });
 
-test("an earlier file started again is measured from the commit it was pinned to, whatever was pinned since", async () => {
+test("each experiment says the commit it was measured from, whichever is pinned now", async () => {
 	const shop = shopWith();
 	const originalNow = () => shop.records.versions.get("original")?.commit;
 	await shop.start();
 	const first = originalNow() as string;
-	const worktree = shop.worktree("a", FIRST);
-	const before = await shop.judged(shop.tryIt(worktree));
+	await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
 	// main goes on, and another experiment is measured from there
 	shop.commit(shop.folder, "it comes Monday, sorry");
 	const other = join(shop.folder, "other.yaml");
@@ -593,24 +581,20 @@ test("an earlier file started again is measured from the commit it was pinned to
 	await shop.start({}, other);
 	const second = originalNow() as string;
 	expect(second).not.toBe(first);
-	const sent = shop.sent.length;
-
-	const said = `the original: pinned when it started · ${first.slice(0, 7)} "the shop"`;
-	expect((await shop.start()).text).toContain(said);
-	const back = await shop.start();
-	expect(back.text).toStartWith("exp:1 goes on");
-	expect(back.text).toContain(said);
-	expect(originalNow()).toBe(first);
-	const again = await shop.judged(shop.tryIt(worktree));
-	expect(saysOf(again)).toEqual(saysOf(before));
-	// what there was is what it is: nothing sent, nothing judged anew
-	expect(shop.sent).toHaveLength(sent);
-	// each says its own, whichever is pinned now
 	const measuredFrom = (n: number) => {
 		const record = shop.records.experiments.get(n) as ExperimentRecord;
 		return stateOf(shop.records, record).versions[0]?.commit;
 	};
 	expect([measuredFrom(1), measuredFrom(2)]).toEqual([first, second]);
+	// the first file again: the first stays ended, a third opens from today's commit
+	expect((await shop.start()).text).toStartWith(
+		`exp:3 opened · measured from ${second.slice(0, 7)}, today's commit`,
+	);
+	expect([measuredFrom(1), measuredFrom(2), measuredFrom(3)]).toEqual([
+		first,
+		second,
+		second,
+	]);
 });
 
 test("disputed cases: the result with and without them", async () => {

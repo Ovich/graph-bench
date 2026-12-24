@@ -27,14 +27,11 @@ export function setupNoted(
 		path,
 		file: relative(folder, path).replaceAll("\\", "/"),
 		graph: file?.workOn.graph ?? before?.graph ?? "",
+		...(file?.workOn.step ? { step: file.workOn.step } : {}),
 		...(file?.see && !file.see.includes("<fill:") ? { goal: file.see } : {}),
 		at,
 		done: written && !unfilled ? 2 : 1,
-		drafted: {
-			at: before?.drafted.at ?? at,
-			kept: before?.drafted.kept ?? 0,
-			models: file?.mayPayFor ?? before?.drafted.models ?? [],
-		},
+		drafted: { at: before?.drafted.at ?? at },
 		questions: {
 			written,
 			of: Math.max(written, before?.questions.of ?? 1),

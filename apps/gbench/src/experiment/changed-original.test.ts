@@ -13,7 +13,7 @@ setDefaultTimeout(60_000);
 
 const FIRST = "Monday it comes, thank you";
 
-test("a changed original: start says it starts exp:2 and exp:1 ends; exp:1's verdicts and pairs stay its own", async () => {
+test("a changed original: start opens exp:2 and says exp:1 ends; exp:1's verdicts and pairs stay its own", async () => {
 	const shop = shopWith();
 	const first = git(shop.folder, "rev-parse", "HEAD");
 	shop.write(`${FILE}  original: ${first}\n`);
@@ -45,10 +45,11 @@ test("a changed original: start says it starts exp:2 and exp:1 ends; exp:1's ver
 	shop.commit(shop.folder, "it comes Monday, sorry");
 	const second = git(shop.folder, "rev-parse", "HEAD");
 	shop.write(`${FILE}  original: ${second}\n`);
-	const said = `your file's original (${second.slice(0, 7)}) differs from exp:1's (${first.slice(0, 7)}): this starts exp:2; exp:1 ends`;
 	const started = await shop.start();
-	expect(started.text).toContain(said);
-	expect(started.text).toContain("exp:2 started");
+	expect(started.text).toStartWith(
+		`exp:2 opened · measured from ${second.slice(0, 7)}, today's commit`,
+	);
+	expect(started.text).toContain("\n  exp:1 ends, its results kept\n");
 	expect(shop.records.experiments.get(1)?.state).toBe("ended");
 	expect(shop.records.experiments.get(1)?.setup.original).toBe(first);
 	expect(shop.records.experiments.get(2)?.setup.original).toBe(second);
@@ -110,9 +111,7 @@ test("the same commit under another name (main, then its sha): the same experime
 	expect(tried.text).not.toContain("changed since it was started");
 	const sent = shop.sent.length;
 	const again = await shop.start();
-	expect(again.text).toContain("pinned when it started");
 	expect(again.text).toStartWith("exp:1 goes on");
-	expect(again.text).not.toContain("differs from");
 	expect(shop.records.experiments.list().map(({ n }) => n)).toEqual([1]);
 	expect(shop.records.experiments.get(1)?.setup.original).toBe(commit);
 	// nothing replayed anew: the same original's replays are its own

@@ -3,7 +3,8 @@
 // its pinned seed. Hides the checkpoints, tasks, calls and entries it is read from.
 // Never imports replay/.
 import type { CaseRecord, Records } from "../records";
-import { inputOf, threadsOf } from "./threads";
+import { saidIn } from "./conversations";
+import { conversationOf, inputOf, threadsOf } from "./threads";
 
 export {
 	type CaseRefusal,
@@ -14,16 +15,20 @@ export {
 	parentTaskOf,
 } from "./case-extraction";
 export {
+	addressesWithNoRun,
 	type CaseSource,
 	caseSourcesOf,
 	FROM_FORM,
 	sourceText,
 } from "./case-sources";
 export { type CasesFound, casesAsked } from "./cases-asked";
-export type { ListedCase } from "./fair-order";
+export {
+	type ConversationPlayed,
+	conversationsPlayed,
+} from "./conversations";
+export { drawOrder, type ListedCase } from "./fair-order";
 export { firstWordsOf } from "./first-words";
 export {
-	orderNow,
 	type PoolAsked,
 	type PooledCases,
 	pooledCases,
@@ -43,6 +48,8 @@ export const Cases = {
 		found.seed !== undefined,
 	inputOf,
 	threadsOf,
+	conversationOf,
+	saidIn,
 	/** How many cases, and how many a verdict counts them as. */
 	countedOf: (cases: readonly CaseRecord[]) => ({
 		count: cases.length,
@@ -51,4 +58,9 @@ export const Cases = {
 	/** The cases of these names, those there are. */
 	named: (records: Records, names: readonly string[]): CaseRecord[] =>
 		names.flatMap((name) => records.cases.get(name) ?? []),
+	/** Kept in the records from here on, each with its seed: what every replay of them starts on. */
+	pinned: (records: Records, found: readonly CaseRecord[]): void => {
+		for (const { added: _, ...each } of found)
+			if (!records.cases.get(each.name)) records.cases.add(each);
+	},
 };

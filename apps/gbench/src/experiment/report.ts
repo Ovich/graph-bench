@@ -31,15 +31,16 @@ import {
 	versionLine,
 } from "./verdict";
 
-/** Beside the file: `experiment.yaml` → `experiment.report.md`; a file kept relative is the project's, never the
+/** Beside the file: `experiment.yaml` → `experiment.report.md`. */
+export const reportBeside = (path: string): string =>
+	path.replace(/\.[^.\\/]+$/, "").concat(".report.md");
+
+/** A file kept relative is the project's, never the
  * working folder's (a seeded experiment's). */
 export const reportPathOf = (
 	{ project }: Pick<Records, "project">,
 	{ setup }: ExperimentRecord,
-): string =>
-	resolve(project.folder, setup.file.path)
-		.replace(/\.[^.\\/]+$/, "")
-		.concat(".report.md");
+): string => reportBeside(resolve(project.folder, setup.file.path));
 
 /** `the person: see, work_on · the agent: cases, says when`. */
 function decidedText({ by }: ExperimentFile): string {

@@ -10,7 +10,7 @@ import { caseStoreView, storeViewLines, storeViewOf } from "../compare";
 import { recordVerbWith } from "../recording";
 import { type CaseRecord, seedTemplated } from "../records";
 import { Runs } from "../runs";
-import { pooledCases } from ".";
+import { wholePool } from "./pool.fixture";
 import { seedNamespaceOf, seedResolved } from "./seed-placeholders";
 
 const invocation = {
@@ -91,12 +91,7 @@ const MISSED =
 
 test("start tells a placeholder that resolved to nothing, the default seed taken", () => {
 	const { records } = poolWithSeedMisses();
-	const found = pooledCases(
-		records,
-		"intake",
-		{ from: "intake" },
-		{ isKept: false },
-	);
+	const found = wholePool(records, "intake", { from: "intake" });
 	expect(found.cases).toHaveLength(3);
 	expect(found.told).toContain(MISSED);
 });
@@ -123,12 +118,7 @@ test("what the hook resolved is never counted missing, though the record dropped
 		),
 		invoked("e2", { n: 2 }),
 	]);
-	const found = pooledCases(
-		records,
-		"intake",
-		{ from: "intake" },
-		{ isKept: false },
-	);
+	const found = wholePool(records, "intake", { from: "intake" });
 	expect(found.told).toContain(
 		'store.seed ["documents","{configurable.run_id}"]: configurable.run_id missing in 1 of 2 runs (default seed taken)',
 	);
@@ -165,12 +155,7 @@ test("T82: an offer's seed, taken under its thread, names it by its placeholder;
 			],
 		],
 	);
-	const found = pooledCases(
-		records,
-		"intake",
-		{ from: "intake" },
-		{ isKept: false },
-	);
+	const found = wholePool(records, "intake", { from: "intake" });
 	const templated = ["profile", "thread", "{configurable.thread_id}"];
 	expect(found.cases[0]?.seed).toMatchObject({
 		namespaces: [templated],

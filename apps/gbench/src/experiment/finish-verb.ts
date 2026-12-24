@@ -8,20 +8,20 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { Compare } from "../compare";
-import { gbenchLine, RECORD_ON_LINE } from "../lib/command-lines";
+import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { Versions } from "../versions";
+import { casesChecked } from "./cases-checked";
 import {
 	CASES_FORM,
-	type CasesThere,
 	type CasesTyped,
 	casesPicked,
-	casesPinned,
-	casesThere,
 	casesTyped,
+	casesUnmet,
+	playNext,
 } from "./cases-picked";
 import {
 	experimentOfVersion,
@@ -50,7 +50,7 @@ import {
 	withWave,
 } from "./trying";
 import { comparisonOf, line as lineOf, pageOf } from "./verdict";
-import { casesDrawn, confirmingOn, wantedOf } from "./waves";
+import { confirmingOn, wantedOf } from "./waves";
 import { Work } from "./work";
 import { nextVersionOn } from "./work-folder";
 import { type Ways, working } from "./working";
@@ -229,8 +229,8 @@ async function confirmedOn(
 }
 
 /**
- * What confirms a version: recorded cases no version of its experiment has run on, those of conversations none was run on
- * first; so many as the line says, more once typed again with more.
+ * What confirms a version: conversations no version of its experiment ran on, so many as the line says, more once typed
+ * again with more.
  */
 function confirmingAsked(
 	context: VerbContext<Records>,
@@ -240,50 +240,21 @@ function confirmingAsked(
 ): ExperimentRecord {
 	const { records } = context;
 	const { n, setup } = experiment;
-	const its = [...confirmingOn(setup, name).keys()];
-	if (cases === undefined && its.length) return experiment;
-	const own = new Set(its);
-	const ranOn = new Set([
-		...casesDrawn(setup),
-		...records.experiments.held(n).map(({ caseName }) => caseName),
-	]);
-	const there = casesThere(context, experiment);
-	const isUsed = ({ name: each }: { name: string }) =>
-		ranOn.has(each) && !own.has(each);
-	const usedConversations = new Set(
-		there.listed.filter(isUsed).map(({ conversation }) => conversation),
-	);
-	const conversationOf = new Map(
-		there.listed.map((each) => [each.name, each.conversation]),
-	);
-	const isSeen = (each: string) =>
-		usedConversations.has(conversationOf.get(each) ?? "");
-	const free = there.order.filter(
-		(each) => !isUsed({ name: each }) && !own.has(each),
-	);
-	const order = [
-		...its,
-		...free.filter((each) => !isSeen(each)),
-		...free.filter(isSeen),
-	];
-	const unused: CasesThere = {
-		...there,
-		order,
-		listed: there.listed.filter((each) => !isUsed(each)),
-	};
+	if (cases === undefined && confirmingOn(setup, name).size) return experiment;
+	const unmet = casesUnmet(context, experiment, name);
 	const again = gbenchLine("finish", name, "--confirm", "--cases", "<n>");
-	if (!free.length && !own.size)
+	if (!unmet.order.length)
 		throw new Stopped(
-			`every recorded case of ${there.of} was run on by a version of exp:${n}: none is left to confirm ${name} on; record new conversations, then the same line takes them`,
-			[RECORD_ON_LINE, again],
+			`no conversation of ${unmet.of} is left to confirm ${name} on: a version of exp:${n} ran on each; the same line takes those played from now on`,
+			[playNext(records), again],
 		);
 	if (cases === undefined)
 		throw new Stopped(
-			`on how many cases? ${plural(order.length, "recorded case")} of ${there.of} no version of exp:${n} has run on: --cases <n> takes n in all, --cases all every one`,
+			`on how many cases? ${plural(unmet.order.length, "conversation")} of ${unmet.of} no version of exp:${n} ran on: --cases <n> takes n in all, --cases all every one`,
 			[again],
 		);
-	const names = casesPicked(unused, cases);
-	casesPinned(context, experiment, names);
+	const names = casesPicked(unmet, cases);
+	casesChecked(context, experiment, names);
 	const asked = setup.asked?.[name] ?? { waves: [] };
 	records.experiments.setup(n, {
 		...setup,

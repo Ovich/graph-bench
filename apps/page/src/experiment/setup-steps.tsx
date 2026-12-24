@@ -1,7 +1,7 @@
 // An experiment drafted, not started (prototype setup-progress): on its line in the list, the next of its three steps; on
 // its own page, each step in the CLI's own words.
 import type { ExperimentSetup } from "@graph-bench/contracts";
-import { budgetOf, countOf } from "../lib/amount-words";
+import { budgetOf } from "../lib/amount-words";
 import { lastWordsOf } from "./verdict-figures";
 import "./setup-steps.css";
 
@@ -46,14 +46,8 @@ function StepWords(props: {
 		case "drafted":
 			return (
 				<>
-					<code>{file}</code>, drafted from{" "}
-					{countOf(setup.drafted.kept, "recorded case")} of {setup.graph}
-					{setup.drafted.models.length > 0 && (
-						<>
-							{" "}
-							· may pay for <code>{setup.drafted.models.join(", ")}</code>
-						</>
-					)}{" "}
+					<code>{file}</code> · {setup.graph}
+					{setup.step && ` · ${setup.step}`}{" "}
 					<span className="sp-faint">
 						· {lastWordsOf(setup.drafted.at, now)}
 					</span>

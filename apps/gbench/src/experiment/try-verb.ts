@@ -17,10 +17,10 @@ import type {
 	VersionRecord,
 } from "../records";
 import { FIX_AT_LOAD, VersionServerEnded } from "../versions";
+import { casesChecked } from "./cases-checked";
 import {
 	CASES_FORM,
 	casesPicked,
-	casesPinned,
 	casesThere,
 	casesTyped,
 } from "./cases-picked";
@@ -156,7 +156,7 @@ async function tried(
 	const only = asked.only
 		? casesPicked(casesThere(context, running), [asked.only])[0]
 		: undefined;
-	if (only) casesPinned(context, running, [only]);
+	if (only) casesChecked(context, running, [only]);
 	const against = referenceAsked(records, running, name, asked.against);
 	const { cases, replays } = asked;
 	const experiment = joined(context, running, name, {
@@ -231,7 +231,9 @@ function casesOfLine(
 ): string[] {
 	const all = casesAskedOf(experiment.setup, name);
 	if (cases === undefined) return all;
-	const its = new Set(casesPicked(casesThere(context, experiment), cases));
+	const its = new Set(
+		casesPicked(casesThere(context, experiment, name), cases),
+	);
 	return all.filter((each) => its.has(each));
 }
 

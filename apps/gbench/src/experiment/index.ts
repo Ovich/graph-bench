@@ -16,7 +16,7 @@ import { Work } from "./work";
 export { finishVerbOf } from "./finish-verb";
 export { Halts } from "./halts";
 export { judgeVerbOf } from "./judge-verb";
-export { Overview } from "./overview";
+export { type ExperimentShown, Overview } from "./overview";
 export { isExperimentAddress, showExperiment } from "./show-verb";
 export { startVerb } from "./start-verb";
 export { tryVerbOf } from "./try-verb";

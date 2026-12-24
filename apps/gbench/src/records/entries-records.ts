@@ -65,6 +65,12 @@ interface TaggedBy {
 /** A pool entry with what the pool shows of its run: whose graph it ran inside, the checkout and commit it ran at. */
 type PoolEntryShown = PoolEntry & {
 	entry: string;
+	/** Its own thread, or its run's; empty for none. */
+	thread: string;
+	/** The conversation it was in: its root application entry's thread, else that root's run (T131); never anything of the
+	 * nested call's own config or input. */
+	rootThread: string;
+	recording?: number;
 	/** `fixes@1a2b3c4` (T15b): every checkout's runs are one pool, a case from changed code is told by it. */
 	code: string;
 	parentGraph?: string;
@@ -73,6 +79,15 @@ type PoolEntryShown = PoolEntry & {
 	keptAt: string;
 	notHermetic?: true;
 };
+
+/** The run a pool entry is, as one is asked for: its start is the invocation's. */
+export interface PoolRun {
+	graphId: string;
+	name: string;
+	threadId: string;
+	startedAt: string;
+	recording?: number;
+}
 
 interface EntryRow {
 	entry: string;
@@ -524,8 +539,14 @@ type EntryReads = ReturnType<typeof entryReadsOf>;
 /**
  * A graph's entries kept with a run that succeeded, none of a replay, one per case: an identical input on an identical
  * seed counted once, the newest kept, the others its history (T89), each with the one it was counted as; newest first.
+ * Of those `isAsked` alone: one asked for never stands behind one that was not.
  */
-function casesOf(database: Database, reads: EntryReads, graph: string) {
+function casesOf(
+	database: Database,
+	reads: EntryReads,
+	graph: string,
+	isAsked: (run: PoolRun) => boolean = () => true,
+) {
 	const rows = database
 		.query<
 			Omit<EntryRow, "input" | "configurable"> & {
@@ -534,15 +555,29 @@ function casesOf(database: Database, reads: EntryReads, graph: string) {
 				kept_at: string | null;
 				branch: string | null;
 				commit_sha: string;
+				recording: number | null;
+				thread: string;
+				root_thread: string;
 			},
 			[string]
 		>(
-			`SELECT ${HEAD_COLUMNS.map((column) => `e.${column}`).join(", ")}, r.name AS case_name, r.ended_at AS kept_at, p.graph_id AS parent_graph, r.branch, r.commit_sha FROM entries e
+			`SELECT ${HEAD_COLUMNS.map((column) => `e.${column}`).join(", ")}, r.name AS case_name, r.ended_at AS kept_at, p.graph_id AS parent_graph, r.branch, r.commit_sha, r.recording,
+			COALESCE(NULLIF(e.thread_id, ''), r.thread_id) AS thread, COALESCE(NULLIF(t.thread_id, ''), t.run_id, NULLIF(e.thread_id, ''), e.entry) AS root_thread FROM entries e
 			JOIN runs r ON r.run_id = e.run_id AND r.graph_id = e.graph_id
 			LEFT JOIN entries p ON p.entry = e.parent_entry
+			LEFT JOIN entries t ON t.entry = e.root
 			WHERE e.graph_id = ? AND e.replay IS NULL AND r.status = 'success' ORDER BY e.started_at DESC, e.rowid DESC`,
 		)
-		.all(graph);
+		.all(graph)
+		.filter((row) =>
+			isAsked({
+				graphId: graph,
+				name: row.case_name,
+				threadId: row.thread,
+				startedAt: row.started_at,
+				...(row.recording === null ? {} : { recording: row.recording }),
+			}),
+		);
 	const newest = new Map<string, EntryHead>();
 	const history: { entry: EntryHead; countedAs: EntryHead }[] = [];
 	const kept: {
@@ -564,18 +599,22 @@ function casesOf(database: Database, reads: EntryReads, graph: string) {
 	return { kept, history };
 }
 
-/** The pool (store-capture §3a): a graph's cases, oldest first. */
+/** The pool (store-capture §3a): a graph's cases, those of the runs asked for, oldest first. */
 export function poolOf(
 	database: Database,
 	reads: EntryReads,
 	graph: string,
+	isAsked?: (run: PoolRun) => boolean,
 ): PoolEntryShown[] {
-	return casesOf(database, reads, graph)
+	return casesOf(database, reads, graph, isAsked)
 		.kept.reverse()
 		.map(({ row, entry, hashes }) => {
 			return {
 				case: row.case_name,
 				entry: entry.entry,
+				thread: row.thread,
+				rootThread: row.root_thread,
+				...(row.recording === null ? {} : { recording: row.recording }),
 				code: codeWords({
 					commit: row.commit_sha,
 					...(row.branch ? { branch: row.branch } : {}),

@@ -10,17 +10,13 @@ export interface StepName {
 	step: string;
 }
 
-/** `cases: { from, tags? }`: which recorded cases are the experiment's, all of them (store-capture §3a; CLI decisions 8, 9). */
+/** `cases: { from?, tags? }`: which recorded cases are the experiment's, all of them (store-capture §3a; CLI decisions 8, 9). */
 export interface CasesFromPool {
-	/** An address: a graph's pool (`intake`), a recording (`recording:3`), a thread (`thread:<id>`), or a list of runs (`intake/r4`); it absorbs
-	 * `{ recordings }` and `{ threads }`. */
+	/** One address or a list of them: the graph (`intake`), what is played of it once the experiment is open, and what a file
+	 * with no `from` means (runs-cases-waves#D1); a recording (`recording:3`), a thread (`thread:<id>`), a run (`intake/r4`). */
 	from: string | string[];
 	/** All must match. */
 	tags?: string[];
-	/** A tag key whose values the order the cases are taken in goes round. */
-	balance?: string;
-	/** `at most`, in a file written before each try said how many: read, and nothing is made of it. */
-	atMost?: number;
 }
 
 /** `work_on: <graph> | <graph>/<step>`: no step, the whole graph. */

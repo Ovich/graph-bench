@@ -28,6 +28,7 @@ async function twoExperiments() {
 		}),
 	);
 	await shop.judged(shop.confirm(firstWork, "8"));
+	await shop.finish();
 	shop.record(24);
 	shop.write(FILE.replace("recording:1", "recording:2"));
 	await shop.start();

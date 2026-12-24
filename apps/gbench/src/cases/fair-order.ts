@@ -1,6 +1,9 @@
-// The one order an experiment's recorded cases are taken in, so the first of them, however many, stand for them all: one of
-// each conversation before a second of any (the verdict's unit is the conversation), the newest first: the likeliest to run
-// on the code as it is now.
+// The one order an experiment takes its recorded cases in (runs-cases-waves#D6): what a verdict counts is the
+// conversation, so one case of each, at one of its places; the conversations and the place by a hash of their names, which
+// nobody chose and which more of them coming in never turns round.
+import { createHash } from "node:crypto";
+import type { CaseRecord, Records } from "../records";
+import { conversationOf } from "./threads";
 
 /** A case that can be replayed, before any of it is pinned: enough to choose it by. */
 export interface ListedCase {
@@ -8,9 +11,10 @@ export interface ListedCase {
 	name: string;
 	/** The run it was recorded in. */
 	run: string;
-	tags: readonly string[];
 	/** What a verdict counts it as. */
 	conversation: string;
+	/** Its conversation's name where the project's case tags group it, a person or a source (T14). */
+	group?: string;
 	startedAt: string;
 	/** What the cases recorded of one input on one seed share; a step's has none. */
 	sameAs?: string;
@@ -20,31 +24,76 @@ export interface ListedCase {
 export const tagValueOf = (tags: readonly string[], key: string): string =>
 	tags.find((tag) => tag.startsWith(`${key}:`))?.slice(key.length + 1) ?? "";
 
-/** Those not used yet, in the order that goes on from `used`: a list cut anywhere and gone on from there is the same list. */
-export function inFairOrder(
-	cases: readonly ListedCase[],
-	used: ReadonlySet<string> = new Set(),
-): ListedCase[] {
-	const newestFirst = [...cases].sort(
-		(one, other) =>
-			other.startedAt.localeCompare(one.startedAt) ||
-			other.name.localeCompare(one.name, "en", { numeric: true }),
+/** What an identical input on an identical seed shares: the pool counts them once, as the newest (T89). */
+export const sameOf = ({
+	inputHash,
+	snapshotHash,
+}: {
+	inputHash: string;
+	snapshotHash: string;
+}): string => `${inputHash}\n${snapshotHash}`;
+
+const mixed = (name: string) => createHash("sha256").update(name).digest("hex");
+const byMixed = (one: string, other: string) =>
+	mixed(one) < mixed(other) ? -1 : 1;
+
+/** What a line's draw starts from, each a list of cases by name. */
+export interface DrawnBefore {
+	/** Taken first, whatever their conversation. */
+	first: readonly string[];
+	/** Taken after those, one a conversation. */
+	drawn?: readonly string[];
+	/** Their conversations are drawn no more. */
+	never?: readonly string[];
+}
+
+/**
+ * The cases a count takes, by name: those drawn before, as they were taken, so that every version meets the same ones,
+ * then one place of each conversation not met yet.
+ */
+export function drawOrder(
+	records: Records,
+	listed: readonly ListedCase[],
+	{ first, drawn = [], never = [] }: DrawnBefore,
+): string[] {
+	const conversationsOf = conversationsByName(records, listed);
+	const met = new Set([...first, ...never].flatMap(conversationsOf));
+	const again = drawn.filter((name) => {
+		const its = conversationsOf(name);
+		if (its.some((each) => met.has(each))) return false;
+		for (const each of its) met.add(each);
+		return true;
+	});
+	const others = [
+		...Map.groupBy(
+			listed.filter(({ conversation }) => !met.has(conversation)),
+			({ conversation }) => conversation,
+		),
+	]
+		.sort(([one], [other]) => byMixed(one, other))
+		.map(([, places]) => places.map(({ name }) => name).sort(byMixed)[0] ?? "");
+	return [...first, ...again, ...others];
+}
+
+/** A case's conversation, and the one its input was recorded on again since (T89: the same case on another thread). */
+function conversationsByName(
+	records: Records,
+	listed: readonly ListedCase[],
+): (name: string) => string[] {
+	const byName = new Map(listed.map((each) => [each.name, each.conversation]));
+	const bySame = new Map(
+		listed.flatMap(({ sameAs, conversation }) =>
+			sameAs ? [[sameAs, conversation]] : [],
+		),
 	);
-	const left = newestFirst.filter(({ name }) => !used.has(name));
-	const takenOf = new Map<string, number>();
-	const count = ({ conversation }: ListedCase) =>
-		takenOf.set(conversation, (takenOf.get(conversation) ?? 0) + 1);
-	for (const each of newestFirst) if (used.has(each.name)) count(each);
-	const ordered: ListedCase[] = [];
-	for (let round = 0; left.length; round++)
-		for (;;) {
-			const at = left.findIndex(
-				({ conversation }) => (takenOf.get(conversation) ?? 0) <= round,
-			);
-			const [next] = at < 0 ? [] : left.splice(at, 1);
-			if (!next) break;
-			count(next);
-			ordered.push(next);
-		}
-	return ordered;
+	const againOf = ({ taskId, seed }: CaseRecord) => {
+		const entry = seed && records.entries.get(taskId);
+		return entry && bySame.get(sameOf(records.entries.hashesOf(entry)));
+	};
+	return (name) => {
+		const there = byName.get(name);
+		if (there) return [there];
+		const held = records.cases.get(name);
+		return held ? [conversationOf(held), againOf(held) ?? []].flat() : [];
+	};
 }

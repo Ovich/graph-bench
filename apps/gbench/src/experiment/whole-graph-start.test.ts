@@ -1,6 +1,6 @@
 // From kept invocations to a whole graph's experiment (store-capture §6, §15; spec tests 18 and the draft part of 19):
-// `start <graph>` drafts the file, its placeholders refused by line, `start <file>` names the exact cases and every reason a
-// replay won't reproduce, `start` pins that list; `--check` says its new spelling; a missing path is never drafted.
+// `start <graph>` drafts the file, its placeholders refused by line, a try says every reason a replay of its cases won't
+// reproduce; `--check` says its new spelling; a missing path is never drafted.
 
 import { expect, test } from "bun:test";
 import {
@@ -16,17 +16,17 @@ import { join, resolve } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { callLines } from "../calls/capture-fixture-files";
-import { setCap } from "../cost/spending-cap";
 import { git } from "../lib/git-fixture";
 import type { VerbContext } from "../lib/verb-handler";
 import { Recording, recordVerbWith } from "../recording";
 import { poolLines } from "../recording/pool-status";
 import { Records } from "../records";
 import { Runs } from "../runs";
+import { everyCaseChecked } from "./cases-checked.fixture";
 import { mostKeptGraphOf } from "./draft";
 import { Overview } from "./overview";
 import { startVerb } from "./start-verb";
-import type { Ways } from "./working";
+import { experimentToTry } from "./trying";
 
 const NOW = Date.parse("2026-12-21T10:00:00Z");
 const line = (fields: object) =>
@@ -102,7 +102,6 @@ function projectWith(invocations: string[][]) {
 		});
 	};
 	keep(invocations);
-	const ways: Ways = {};
 	const context: VerbContext<Records> = {
 		folder,
 		clock,
@@ -122,11 +121,22 @@ function projectWith(invocations: string[][]) {
 			flags,
 			folder,
 		} as never);
-	return { folder, records, start, keep, ways, context };
+	/** What a try says before it asks for any case: its file taken, a tags script changed said. */
+	const taken = async () => {
+		const notes: string[] = [];
+		await experimentToTry({ ...context, notes });
+		return notes;
+	};
+	return { folder, records, start, taken, keep, context };
 }
 
+/** The draft written whole, on what was recorded before it opens. */
 const filled = (text: string) =>
 	text
+		.replace(
+			"  safe to replay:",
+			"  cases: { from: recording:1 }\n  safe to replay:",
+		)
 		.replace(
 			'"<fill: what the person wants to see, in their words>"',
 			"Profiles that say only what the documents say",
@@ -154,9 +164,7 @@ test("19, the draft: start <graph> writes experiments/<graph>.yaml from what is 
 		join(folder, "experiments", "intake.yaml"),
 		"utf8",
 	);
-	expect(draft).toContain(
-		"  work_on: intake\n  cases: { from: intake }\n  safe to replay: all\n",
-	);
+	expect(draft).toContain("  work_on: intake\n  safe to replay: all\n");
 	const dry = await start("experiments/intake.yaml");
 	expect(dry.exit).toBe(EXIT.refused);
 	expect(dry.text).toContain(
@@ -199,69 +207,40 @@ test("T85: bare start's proposal: records it can't read are said, never swallowe
 	);
 });
 
-test("19, the draft: only the graph named is drafted, none kept of it refused with the one that has some; none kept at all, the lines that keep a first one", async () => {
+test("19, the draft: only the graph named is drafted, with nothing recorded of it too", async () => {
 	// T85: never another graph than the one named; bare start proposes the one with the most recorded as a line
-	const {
-		folder: one,
-		start: startOne,
-		context,
-	} = projectWith([invoked("e1", "u1")]);
-	const application = await startOne("application");
-	expect(application.exit).toBe(EXIT.refused);
-	expect(application.text.split("\n")).toEqual([
-		"no recorded case of application: nothing to draft from",
-		// C3 #12: recording is on (the fixture's): said, never asked again; the input form the graph takes first
-		"recording is on: use the app to make some, or run one: gbench show application --input-example",
-		"fill: gbench run application --input-file <input.json> --seed <file|run>, for a graph that reads its store, in a state the app hasn't reached",
-		"or another graph: intake has 1 recorded, gbench start intake drafts it",
-	]);
-	expect(existsSync(join(one, "experiments"))).toBe(false);
+	const { folder, start, context } = projectWith([invoked("e1", "u1")]);
 	const bare = await startVerb(context, {
 		verb: "start",
 		args: [],
 		flags: {},
-		folder: one,
+		folder,
 	} as never);
 	expect([bare.text, bare.next]).toEqual([
 		"start takes the experiment's file, or a graph to draft one for; intake has the most recorded, 1",
 		["gbench start intake", "gbench start --help"],
 	]);
-	expect(existsSync(join(one, "experiments"))).toBe(false);
-	const none = await projectWith([]).start("intake");
-	expect(none.text).toBe(
-		[
-			"no recorded case of intake: nothing to draft from",
-			"recording is on: use the app to make some, or run one: gbench show intake --input-example",
-			"fill: gbench run intake --input-file <input.json> --seed <file|run>, for a graph that reads its store, in a state the app hasn't reached",
-		].join("\n"),
+	expect(existsSync(join(folder, "experiments"))).toBe(false);
+	const drafted = await start("application");
+	expect(drafted.exit).toBe(EXIT.done);
+	expect(drafted.text.split("\n")[0]).toBe(
+		"drafted experiments/application.yaml, untracked, in your checkout: graph application (nothing recorded yet)",
 	);
-	expect(none.next).toEqual([]);
-	// C3 #12: recording off, the app under record is what turns it on
-	const off = projectWith([]);
-	off.records.recordings.stop();
-	expect((await off.start("intake")).text.split("\n").slice(1, 2)).toEqual([
-		"fill: gbench record -- <your app's start command>",
-	]);
-	// T85: none kept of the graph asked: answered for it, never another drafted; one with kept runs named as another way
-	const { folder: other, start: startOther } = projectWith([
-		invoked("e2", "u2").map((each) =>
-			each
-				.replaceAll('"graph":"intake"', '"graph":"application"')
-				.replaceAll('"graph_id":"intake"', '"graph_id":"application"'),
-		),
-	]);
-	const asked = await startOther("intake");
-	expect(asked.exit).toBe(EXIT.refused);
-	expect(asked.text).toStartWith(
-		"no recorded case of intake: nothing to draft from",
+	const path = join(folder, "experiments", "application.yaml");
+	const draft = readFileSync(path, "utf8");
+	expect(draft).toContain("  # may pay for: [<model>, …]");
+	expect(existsSync(join(folder, "experiments", "intake.yaml"))).toBe(false);
+	writeFileSync(
+		path,
+		filled(draft).replace("  cases: { from: recording:1 }\n", ""),
 	);
-	expect(asked.text.split("\n").at(-1)).toBe(
-		"or another graph: application has 1 recorded, gbench start application drafts it",
-	);
-	expect(existsSync(join(other, "experiments"))).toBe(false);
+	const opened = await start("experiments/application.yaml");
+	expect(opened.text).toStartWith("exp:1 opened · measured from ");
+	expect(opened.text).toContain("\n  no case yet, recording is on\n");
+	expect(opened.next).toEqual(["play the app: recording is on"]);
 });
 
-test("18: start names the exact cases there are and each reason: outside traffic (a TCP connection too), a semantic query, an unnamed graph", async () => {
+test("18: each reason a replay won't reproduce a case is told before it is sent: outside traffic (a TCP connection too), a semantic query, an unnamed graph", async () => {
 	const outside = (entry: string, kind: string, host: string) =>
 		line({
 			type: "outside_read",
@@ -272,7 +251,7 @@ test("18: start names the exact cases there are and each reason: outside traffic
 			host,
 			...(kind === "http" ? { path: "/v1" } : {}),
 		});
-	const { folder, records, start } = projectWith([
+	const { folder, records, start, context } = projectWith([
 		invoked("e1", "u1", [outside("e1", "tcp", "db.internal:5432")]),
 		invoked("e2", "u2", [
 			line({
@@ -315,19 +294,17 @@ test("18: start names the exact cases there are and each reason: outside traffic
 	);
 	writeFileSync(
 		path,
-		filled(readFileSync(path, "utf8")).replace(
+		readFileSync(path, "utf8").replace(
 			'"<fill: all, once replaying writes and sends nothing for real; reached outside: read → db.internal:5432>"',
 			"all",
 		),
 	);
 	const dry = await start("experiments/intake.yaml");
-	expect(dry.text).toContain(
-		"intake · 2 recorded cases from 2 conversations, by the application thread\n  r2, r1: each try",
-	);
-	expect(dry.text).toContain(
+	const told = everyCaseChecked(context).join("\n");
+	expect(told).toContain(
 		"outside traffic, replayed against the world as it is now: read → db.internal:5432 (r1)",
 	);
-	expect(dry.text).toContain(
+	expect(told).toContain(
 		'semantic query not reproduced (search ["documents","u2"] "skills"): the private store has no vectors (r2)',
 	);
 	expect(dry.text).toContain(
@@ -336,11 +313,9 @@ test("18: start names the exact cases there are and each reason: outside traffic
 	expect(dry.text).toContain(
 		'a run of graph "Unnamed" (not in langgraph.json): name it, compile({ name: "<its langgraph.json id>" })',
 	);
-	expect(dry.text).toContain("\n  intake runs for real on ");
 	expect(poolLines(records)).toContain(
 		'a run of graph "Unnamed" (not in langgraph.json): name it, compile({ name: "<its langgraph.json id>" })',
 	);
-	expect(dry.text).toContain("\n  r2, r1: each try says");
 });
 
 test("T85: gbench record <n> shows each case's tags, as the tags program gave them", async () => {
@@ -420,56 +395,39 @@ test("V1-16, V1-18, V1-19, V1-20: an unserved graph, a tag or a tag key no case 
 	expect(await startedWith("work_on: intake", "work_on: nope")).toContain(
 		`work_on: nope: ${served}`,
 	);
-	const from = await startedWith("from: intake", "from: nope");
-	expect(from).toContain(`cases › from: nope: ${served}`);
-	expect(from).not.toContain("thread:");
-	expect(
-		await startedWith("from: intake", "from: intake, tags: [stage:none]"),
-	).toContain(
-		"cases › tags: none of the 2 recorded cases of intake has stage:none; their tags: none",
+	expect(await startedWith("recording:1", "application")).toContain(
+		"cases › from: application is another graph than work_on intake; its recordings: recording:1",
 	);
 	expect(
-		await startedWith("from: intake", "from: intake, balance: color"),
+		await startedWith("recording:1", "recording:1, tags: [stage:none]"),
 	).toContain(
-		"balance: color changes nothing any more: cases are taken across conversations",
+		"\n  no case yet, recording is on\n  none of the 2 conversations there is tagged stage:none\n",
 	);
 });
 
-test("V1-14, V2-6, V2-7: start takes what was recorded since the draft too; refused, it keeps the draft as its file is now", async () => {
-	const { folder, records, start, keep, context } = projectWith([
-		invoked("e1", "u1"),
-		invoked("e2", "u2"),
-	]);
+test("V1-14, V2-6: refused, it keeps the draft as its file is now; right, it opens and drops it", async () => {
+	const { folder, records, start } = projectWith([invoked("e1", "u1")]);
 	const path = join(folder, "experiments", "intake.yaml");
 	await start("intake");
-	// the person's agent names another model, its questions not written yet
+	const drafted = Overview.of(records).setups?.[0]?.drafted;
 	const text = readFileSync(path, "utf8").replace(
-		"may pay for: [claude-haiku-5-5]",
-		"may pay for: [claude-haiku-5-5, claude-sonnet-5]",
+		"work_on: intake",
+		"work_on: application",
 	);
 	writeFileSync(path, text);
 	expect((await start("experiments/intake.yaml")).exit).toBe(EXIT.refused);
 	expect(Overview.of(records).setups?.[0]).toMatchObject({
 		done: 1,
-		drafted: { models: ["claude-haiku-5-5", "claude-sonnet-5"] },
+		graph: "application",
+		drafted: drafted ?? {},
 	});
-	writeFileSync(path, filled(text));
-	keep([invoked("e3", "u3"), invoked("e4", "u4")]);
-	setCap(records, 1, "go on", new Date(NOW).toISOString());
-	const said: string[] = [];
-	context.say = (each) => said.push(each);
+	writeFileSync(path, filled(text).replace("application", "intake"));
 	const started = await start("experiments/intake.yaml");
-	expect(said).toContain(
-		"intake · 4 recorded cases from 4 conversations, by the application thread",
-	);
-	expect(said).toContain(
-		"  r4, r3, r2, r1: each try says how many of them, or which",
-	);
-	expect(started.text).toStartWith("exp:1 started: ");
-	expect(started.text).toContain("nothing replayed yet");
+	expect(started.text).toStartWith("exp:1 opened · ");
+	expect(Overview.of(records).setups).toBeUndefined();
 });
 
-test("T24b V1-30: a graph's name cut short gets did-you-mean and its line; work_on and from both wrong, both told", async () => {
+test("T24b V1-30: a graph's name cut short gets did-you-mean and its line; so does the file's", async () => {
 	const { folder, start } = projectWith([invoked("e1", "u1")]);
 	const short = await start("app");
 	expect([short.text.split(";")[0], short.next]).toEqual([
@@ -480,16 +438,14 @@ test("T24b V1-30: a graph's name cut short gets did-you-mean and its line; work_
 	const path = join(folder, "experiments", "intake.yaml");
 	writeFileSync(
 		path,
-		filled(readFileSync(path, "utf8"))
-			.replace("work_on: intake", "work_on: intakx")
-			.replace("from: intake", "from: intakx"),
+		filled(readFileSync(path, "utf8")).replace(
+			"work_on: intake",
+			"work_on: intakx",
+		),
 	);
 	const dry = await start("experiments/intake.yaml");
 	expect(dry.text).toContain(
 		"work_on: intakx: its name isn't a served graph id: did you mean intake?",
-	);
-	expect(dry.text).toContain(
-		"cases › from: intakx: its name isn't a served graph id: did you mean intake?",
 	);
 });
 
@@ -529,7 +485,7 @@ test("T39: start run from a subfolder prints each path as it resolves from there
 	);
 });
 
-test("T70: start runs a whole graph's reader on every recorded case, its store with the run's own calls; one that gives nothing is told by count", async () => {
+test("T70: a try runs a whole graph's reader on what its cases recorded, its store with the run's own calls; one that gives nothing is told by count", async () => {
 	const wrote = (entry: string) =>
 		line({
 			type: "store",
@@ -542,7 +498,7 @@ test("T70: start runs a whole graph's reader on every recorded case, its store w
 			key: entry,
 			value: { skills: [] },
 		});
-	const { folder, records, start } = projectWith(
+	const { folder, records, start, context } = projectWith(
 		[1, 2, 3, 4, 5, 6].map((n) => invoked(`e${n}`, `u${n}`, [wrote(`e${n}`)])),
 	);
 	await start("intake");
@@ -556,25 +512,24 @@ test("T70: start runs a whole graph's reader on every recorded case, its store w
 		join(readers, "probe.mjs"),
 		`import { appendFileSync } from "node:fs"; export default ({ store }) => { appendFileSync(${JSON.stringify(given)}, JSON.stringify(store.changes) + "\\n"); return null; };`,
 	);
-	const dry = await start("experiments/intake.yaml");
-	expect(dry.exit).toBe(EXIT.done);
-	expect(dry.text).toContain(
-		"reader probe gives nothing on 6 of 6 as recorded: r1, r2, r3, r4, r5, r6 (reader probe answered null, expected a text or { leftOut }); final state checked on replays only",
+	expect((await start("experiments/intake.yaml")).exit).toBe(EXIT.done);
+	expect(everyCaseChecked(context).join("\n")).toContain(
+		"reader probe gives nothing on 6 of 6 as recorded: r5, r4, r1, r2, r3, r6 (reader probe answered null, expected a text or { leftOut }); final state checked on replays only",
 	);
 	const calls = readFileSync(given, "utf8").trim().split("\n");
 	expect(calls).toHaveLength(6);
 	expect(JSON.parse(calls[0] ?? "")).toEqual([
 		{
 			namespace: ["profiles"],
-			key: "e1",
+			key: "e5",
 			change: "add",
 			after: { skills: [] },
 		},
 	]);
 });
 
-test("T131: a case-tags script changed is re-tagged by the next dry run, said: re-tagged N cases (case-tags changed)", async () => {
-	const { folder, records, start } = projectWith([
+test("T131: cases a changed case-tags script tags otherwise are re-tagged by the next try, said once", async () => {
+	const { folder, records, start, taken } = projectWith([
 		invoked("e1", "u1"),
 		invoked("e2", "u2"),
 	]);
@@ -589,142 +544,20 @@ test("T131: a case-tags script changed is re-tagged by the next dry run, said: r
 	await start("intake");
 	const path = join(folder, "experiments", "intake.yaml");
 	writeFileSync(path, filled(readFileSync(path, "utf8")));
-	const dry = () => start("experiments/intake.yaml");
-	expect((await dry()).text).not.toContain("re-tagged");
+	await start("experiments/intake.yaml");
+	expect(await taken()).toEqual([]);
 	// the same size, another content: the script's bytes decide, never its time
 	tagsWith('() => ["lang:fr"]');
-	const again = (await dry()).text;
-	expect(again).toContain("\n  re-tagged 2 cases (case-tags changed)");
+	expect(await taken()).toEqual(["re-tagged 2 cases (case-tags changed)"]);
 	expect(records.entries.kept().map((each) => each.tags)).toEqual([
 		["lang:fr"],
 		["lang:fr"],
 	]);
-	expect((await dry()).text).not.toContain("re-tagged");
-});
-
-test("T131: with no balance tag, the first of the order are across conversations before a second of one; an older file's at most changes nothing, said", async () => {
-	const onThread = (lines: string[], thread: string) =>
-		lines.map((each, at) =>
-			at === 0 ? JSON.stringify({ ...JSON.parse(each), thread }) : each,
-		);
-	const { folder, start } = projectWith([
-		onThread(invoked("e1", "u1"), "t1"),
-		onThread(invoked("e2", "u2"), "t1"),
-		onThread(invoked("e3", "u3"), "t1"),
-		onThread(invoked("e4", "u4"), "t2"),
-		onThread(invoked("e5", "u5"), "t2"),
-		onThread(invoked("e6", "u6"), "t3"),
-	]);
-	await start("intake");
-	const path = join(folder, "experiments", "intake.yaml");
-	const text = filled(readFileSync(path, "utf8"));
-	const startedWith = async (cases: string) => {
-		writeFileSync(path, text.replace(/cases: \{[^}]*\}/, cases));
-		return (await start("experiments/intake.yaml")).text;
-	};
-	const across = await startedWith("cases: { from: intake, at most: 3 }");
-	// T131 reopened: the key the cases were grouped by is named
-	expect(across).toContain(
-		"intake · 6 recorded cases from 3 conversations, by the application thread\n  r6, r5, r3, r4, r2, r1: each try",
-	);
-	expect(across).toContain("at most: 3 changes nothing any more");
-});
-
-test("T131 reopened: a re-tag the bench's own read made before the start is still said by it, once", async () => {
-	const { folder, records, start } = projectWith([
-		invoked("e1", "u1"),
-		invoked("e2", "u2"),
-	]);
-	const tagsWith = (body: string) =>
-		writeFileSync(join(folder, "case-tags.mjs"), `export default ${body};`);
-	tagsWith('() => ["lang:en"]');
-	writeFileSync(
-		join(folder, "gbench.json"),
-		JSON.stringify({ tags: "./case-tags.mjs" }),
-	);
-	Recording.tagEntries(records, new Set());
-	await start("intake");
-	const path = join(folder, "experiments", "intake.yaml");
-	writeFileSync(path, filled(readFileSync(path, "utf8")));
-	tagsWith('() => ["lang:fr"]');
-	// the instance's own tick saw the script change first
+	expect(await taken()).toEqual([]);
+	// the instance's own tick saw the script change first: still said, once
+	tagsWith('() => ["lang:es"]');
 	await Bun.sleep(5_100);
 	Recording.tagEntries(records, new Set());
-	expect(records.entries.kept().map((each) => each.tags)).toEqual([
-		["lang:fr"],
-		["lang:fr"],
-	]);
-	const dry = () => start("experiments/intake.yaml");
-	expect((await dry()).text).toContain(
-		"\n  re-tagged 2 cases (case-tags changed)",
-	);
-	expect((await dry()).text).not.toContain("re-tagged");
+	expect(await taken()).toEqual(["re-tagged 2 cases (case-tags changed)"]);
+	expect(await taken()).toEqual([]);
 }, 30_000);
-
-test("V5-7: a tags script changed is said re-tagged by the next start, once", async () => {
-	const { folder, records, start } = projectWith([
-		invoked("e1", "u1"),
-		invoked("e2", "u2"),
-		invoked("e3", "u1"),
-	]);
-	const tagsUnder = (key: string) =>
-		writeFileSync(
-			join(folder, "case-tags.mjs"),
-			`export default ({ input }) => ["${key}:" + input.userId];`,
-		);
-	tagsUnder("user");
-	writeFileSync(
-		join(folder, "gbench.json"),
-		JSON.stringify({ tags: "./case-tags.mjs" }),
-	);
-	Recording.tagEntries(records, new Set());
-	await start("intake");
-	const path = join(folder, "experiments", "intake.yaml");
-	const text = filled(readFileSync(path, "utf8"));
-	const startedBalancedBy = async (key: string) => {
-		writeFileSync(
-			path,
-			text.replace(
-				/cases: \{[^}]*\}/,
-				`cases: { from: intake, balance: ${key}, at most: 24 }`,
-			),
-		);
-		return (await start("experiments/intake.yaml")).text;
-	};
-	expect(await startedBalancedBy("user")).not.toContain("re-tagged");
-	tagsUnder("who");
-	const retagged = await startedBalancedBy("who");
-	// V5-7 minor: said beside the cases it changed, never after the questions where a cut answer loses it
-	expect(retagged).toMatch(
-		/re-tagged 3 cases \(case-tags changed\)\n[\s\S]*\n {2}better:/,
-	);
-	expect(await startedBalancedBy("who")).not.toContain("re-tagged");
-});
-
-test("V5-7 minor: a start refused after a tags script changed keeps the re-tag for the next answer that says it", async () => {
-	const { folder, records, start } = projectWith([
-		invoked("e1", "u1"),
-		invoked("e2", "u2"),
-	]);
-	const tagsWith = (body: string) =>
-		writeFileSync(join(folder, "case-tags.mjs"), `export default ${body};`);
-	tagsWith('() => ["lang:en"]');
-	writeFileSync(
-		join(folder, "gbench.json"),
-		JSON.stringify({ tags: "./case-tags.mjs" }),
-	);
-	Recording.tagEntries(records, new Set());
-	await start("intake");
-	const dry = () => start("experiments/intake.yaml");
-	tagsWith('() => ["lang:fr"]');
-	// the draft's placeholders refuse it
-	const refused = await dry();
-	expect(refused.exit).toBe(EXIT.refused);
-	expect(refused.text).not.toContain("re-tagged");
-	const path = join(folder, "experiments", "intake.yaml");
-	writeFileSync(path, filled(readFileSync(path, "utf8")));
-	expect((await dry()).text).toContain(
-		"\n  re-tagged 2 cases (case-tags changed)",
-	);
-	expect((await dry()).text).not.toContain("re-tagged");
-});

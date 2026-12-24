@@ -70,6 +70,7 @@ import {
 	ENTRIES_TABLES,
 	entryReadsOf,
 	entryWritesOf,
+	type PoolRun,
 	poolOf,
 } from "./entries-records";
 import {
@@ -174,6 +175,7 @@ export { RecordsNotCopied, type UpgradeCopy } from "./copy-before-upgrade";
 export {
 	type EntryRecord,
 	entryRunOf,
+	type PoolRun,
 } from "./entries-records";
 export type {
 	AskedOfVersion,
@@ -635,7 +637,7 @@ const factsOf = (
  * an option not given reads every run.
  */
 function runsWhere(
-	options: { graphId?: string; recording?: number },
+	options: { graphId?: string; recording?: number; ranStep?: string },
 	alias = "",
 ): { where: string; values: (string | number)[] } {
 	const conditions = [
@@ -645,6 +647,14 @@ function runsWhere(
 		...(options.recording === undefined
 			? []
 			: [{ sql: `${alias}recording = ?`, value: options.recording }]),
+		...(options.ranStep === undefined
+			? []
+			: [
+					{
+						sql: `EXISTS (SELECT 1 FROM task_io t WHERE t.graph_id = ${alias || "runs."}graph_id AND t.run_name = ${alias || "runs."}name AND t.node = ?)`,
+						value: options.ranStep,
+					},
+				]),
 	];
 	return {
 		where: conditions.length
@@ -1100,14 +1110,6 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 					)
 					.all()
 					.map((row) => row.graph_id),
-			/** Whether one of a graph's newest `scan` runs took an input: answered in the database, no run's state read. */
-			hasRecordedInput: (graphId: string, scan: number): boolean =>
-				database
-					.query<{ found: number }, [string, number]>(
-						`SELECT 1 AS found FROM (SELECT input FROM runs WHERE graph_id = ? ORDER BY started_at DESC, rowid DESC LIMIT ?)
-						WHERE input IS NOT NULL AND input != 'null' LIMIT 1`,
-					)
-					.get(graphId, scan) !== null,
 			/** The selector's rows (recording#D7): stored fields and the model calls counted in the database, nothing parsed. */
 			listings: (options: {
 				graphId?: string;
@@ -1132,6 +1134,8 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 			heads: (options: {
 				graphId?: string;
 				recording?: number;
+				/** Those where a step of this name ran. */
+				ranStep?: string;
 				limit: number;
 			}): RunHead[] =>
 				database
@@ -1267,7 +1271,8 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 		/** What the capture hooks said went wrong or fell short (T101). */
 		hookStatuses: hookStatusesOf(database),
 		/** A graph's pool (store-capture §3a). */
-		poolOf: (graph: string) => poolOf(database, entryReads, graph),
+		poolOf: (graph: string, isAsked?: (run: PoolRun) => boolean) =>
+			poolOf(database, entryReads, graph, isAsked),
 		...recordingReadsOf(database, at),
 		...labReadsOf(database),
 		...versionReadsOf(database),

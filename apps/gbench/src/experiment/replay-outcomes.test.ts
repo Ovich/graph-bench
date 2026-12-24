@@ -6,7 +6,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { EXIT } from "@graph-bench/contracts";
 import { ReplayEnded } from "../replay";
-import { casesPinned } from "./cases-picked";
+import { casesChecked } from "./cases-checked";
 import { Overview } from "./overview";
 import { type Shop, shopWith } from "./shop.fixture";
 import { Work } from "./work";
@@ -99,7 +99,7 @@ test("beside a version the original's crash is a result, sent once; tried alone,
 	const [experiment] = alone.records.experiments.list();
 	if (!experiment) throw new Error("no experiment");
 	const names = shop.cases();
-	casesPinned(alone.context, experiment, names);
+	casesChecked(alone.context, experiment, names);
 	const replays = withReplays(alone.context, alone.ways, {
 		experiment,
 		versions: ["original"],

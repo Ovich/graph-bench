@@ -9,6 +9,7 @@ import {
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
+import { Recording } from "../recording";
 import type {
 	ComparisonRecord,
 	ExperimentRecord,
@@ -18,12 +19,15 @@ import type {
 	Wave,
 } from "../records";
 import { type Committed, VersionRefused, Versions } from "../versions";
+import { casesChecked } from "./cases-checked";
 import {
+	type CasesThere,
 	type CasesTyped,
 	casesPicked,
-	casesPinned,
 	casesThere,
 	casesThereText,
+	noneTaggedText,
+	playNext,
 } from "./cases-picked";
 import { readExperimentFile } from "./experiment-file";
 import {
@@ -42,12 +46,13 @@ import {
 } from "./file-taken";
 import { finalStepOf, finalUseLine, finalUseOf } from "./final-step";
 import { offerLabels } from "./labels";
-import { referencesNow } from "./plan";
+import { planOf, referencesNow } from "./plan";
 import { scriptPlacesOf, withPrograms } from "./question-programs";
 import { REPLAYS } from "./replays";
 import type { ReplaysDone } from "./replays-text";
 import { scored } from "./scored";
 import { Stopped } from "./stopped";
+import { storeLines } from "./store-plan";
 import { line } from "./verdict";
 import { casesDrawn, wantedIn, wavesOf } from "./waves";
 import { keepWorkFolder } from "./work-folder";
@@ -134,6 +139,14 @@ const startLineOf = (context: VerbContext<Records>): string => {
 		: "gbench start --help";
 };
 
+/** T131: the cases a changed case-tags script tags otherwise, before any is drawn by its tags; said once. */
+function retagged({ records, notes }: VerbContext<Records>): void {
+	Recording.retagForChangedProgram(records);
+	const count = Recording.takeRetaggedUnsaid(records);
+	if (count)
+		notes?.push(`re-tagged ${plural(count, "case")} (case-tags changed)`);
+}
+
 /**
  * The running experiment, else the newest goes on, its file as it is now: questions changed are asked from here on, and
  * which versions were not asked them is said. A file that now asks for another experiment changes nothing of this one.
@@ -147,31 +160,36 @@ export async function experimentToTry(
 		throw new Stopped("there is no experiment yet", [startLineOf(context)]);
 	const running =
 		records.experiments.running() ?? (await reopened(context, newest));
+	retagged(context);
 	const { path, read } = running.setup.file;
-	const now = existsSync(path)
-		? readExperimentFile(readFileSync(path, "utf8"))
-		: undefined;
-	const isAsked = running.setup.rubric.criteria.length > 0;
-	// as the records keep it: plain JSON
-	const given =
-		now?.file && !now.faults.length && !(isAsked && now.unfilled.length)
-			? (JSON.parse(
-					JSON.stringify(withPrograms(now.file, scriptPlacesOf(records, path))),
-				) as ExperimentFile)
-			: undefined;
-	if (given && Bun.deepEquals(given, read)) return running;
-	const startLine = gbenchLine("start", pathFromCaller(context, path));
-	if (!given || !isSameExperiment(folder, running.setup, given)) {
+	if (!existsSync(path)) {
 		notes?.push(
-			`${given ? `${path} asks for other cases, steps or original now, which is another experiment: ${startLine}` : `${path} can't be read as it is now`}; ${experimentAddress(running.n)} goes on as it was started`,
+			`${path} is gone; ${experimentAddress(running.n)} goes on as it was last read`,
 		);
 		return running;
 	}
-	const { experiment, changes } = fileTaken(context, running, {
-		path,
-		read: given,
-		references: referencesNow(path, given),
-	});
+	const { file, faults, unfilled } = readExperimentFile(
+		readFileSync(path, "utf8"),
+	);
+	const isAsked = running.setup.rubric.criteria.length > 0;
+	const given =
+		file && !faults.length && !(isAsked && unfilled.length)
+			? (JSON.parse(
+					JSON.stringify(withPrograms(file, scriptPlacesOf(records, path))),
+				) as ExperimentFile)
+			: undefined;
+	if (given && Bun.deepEquals(given, read)) return running;
+	const planned = planOf(records, folder, path, running.setup);
+	// nothing is sent on questions that are being changed (runs-cases-waves#D3)
+	if ("refused" in planned) throw new Stopped(planned.refused, planned.next);
+	const { plan } = planned;
+	if (!isSameExperiment(folder, running.setup, plan.read)) {
+		notes?.push(
+			`${path} asks for another step or original now, which is another experiment: ${gbenchLine("start", pathFromCaller(context, path))}; ${experimentAddress(running.n)} goes on as it was opened`,
+		);
+		return running;
+	}
+	const { experiment, changes } = fileTaken(context, running, plan);
 	const original = originalIn(records, experiment);
 	const behind = experiment.setup.versions.filter(
 		(name) =>
@@ -205,6 +223,20 @@ export function withWave(
 		: [...waves];
 }
 
+/** Why there is no case to run on, a line each: none asked for, none that can be, none kept with its store. */
+const noCaseText = (
+	{ records }: VerbContext<Records>,
+	experiment: ExperimentRecord,
+	there: CasesThere,
+): string =>
+	[
+		casesThereText(there),
+		noneTaggedText(records, experiment) ?? [],
+		storeLines(experiment.setup.file.read, records),
+	]
+		.flat()
+		.join("\n");
+
 /**
  * The setup with what is asked of a version from here on. A count names the first cases of the one order, the same for
  * every version; without any it runs on the cases it was last asked, else on those the experiment has used so far.
@@ -219,19 +251,27 @@ function askedOfIt(
 	const before = wavesOf(setup, name);
 	const had = [...wantedIn(before).keys()];
 	const there =
-		cases === undefined ? undefined : casesThere(context, experiment);
+		cases === undefined ? undefined : casesThere(context, experiment, name);
 	const names = there
 		? casesPicked(there, cases as CasesTyped)
 		: had.length
 			? had
 			: casesDrawn(setup);
 	if (!names.length) {
-		const all = casesThere(context, experiment);
+		const all = there ?? casesThere(context, experiment, name);
+		if (!all.order.length)
+			throw new Stopped(noCaseText(context, experiment, all), [
+				playNext(context.records),
+			]);
 		throw new Stopped(
-			`on how many cases? ${casesThereText(all)}: --cases <n> takes n in all, the same first ones for every version; --cases 'r4,r12' takes those; --cases all, every one`,
+			`on how many cases? ${casesThereText(all)}: --cases <n> takes n in all, the same first ones for every version; --cases 'r4,r12' takes those; --cases all, one of each conversation`,
 			[gbenchLine("try", name, "--cases", "<n>")],
 		);
 	}
+	if (typeof cases === "number" && names.length < cases)
+		context.notes?.push(
+			`${plural(names.length, "conversation")} there, not ${cases}: the same line takes more once they are in`,
+		);
 	// picked up with nothing said, it is what it was asked
 	const isAsBefore = !there && had.length > 0 && replays === undefined;
 	const waves = isAsBefore
@@ -245,7 +285,7 @@ function askedOfIt(
 				},
 				context.clock(),
 			);
-	casesPinned(context, experiment, names);
+	casesChecked(context, experiment, names);
 	const { confirm } = setup.asked?.[name] ?? {};
 	return {
 		...setup,

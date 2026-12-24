@@ -93,8 +93,8 @@ const FILE_FORM = `  person:                        # decided by the person; any
   agent:                         # decided by you; a line moves up when the person decides it
     final: <graph>/<step>        # optional: the step whose output they finally see
     work_on: <graph>/<step>      # the step to improve; <graph> alone: the whole graph, its final state judged
-    cases: { from: recording:<n> }  # from: <graph> (its recorded cases), recording:<n>, thread:<id>, <graph>/<run>, or a list (gbench record lists the recordings); a graph's narrowed by tags: [<key>:<value>]
-    better:                      # which of two is better, each named in three words or more; a question that holds a comma or a colon goes in quotes
+    cases: { from: [<graph>, recording:<n>] }  # optional: else what the graph plays from now on, <graph>; recording:<n>, thread:<id> or <graph>/<run> takes what was recorded before (gbench record lists the recordings); tags: [<key>:<value>] says which may be drawn, for a whole graph
+    better:                      # the questions, there from the start or written once you have seen answers: which of two is better, each named in three words or more; a question that holds a comma or a colon goes in quotes
       tells arrival sooner: "Which reply tells the customer sooner when the order arrives?"
     must not worsen:             # or yes or no, a grade 1 to 5, a check: a program
       promises only keepable: { yes or no: "Does it promise only what the shop can keep?" }
@@ -114,7 +114,7 @@ const FILE_FORM = `  person:                        # decided by the person; any
     sources: what the step was given; reference: the case's own entry in the references
   a reader: a file beside this one too: export default ({ nodes, sources }) => the text a judge reads, or ({ leftOut: "<why>" })
     nodes holds the one step it is named for: work_on's, or final's under "at the final step"; export const nodes = ["<step>", …] gives it others of the replay
-    start runs each reader and each check on the recorded outputs, free, and says where one gives nothing
+    try runs each reader and each check on what its cases recorded, free, and says where one gives nothing
   a check or a reader changed is another question, asked of a version when it is tried again
   references: a YAML file, <case>: <anything the check reads>, one entry a case`;
 
@@ -134,10 +134,10 @@ const verbTable: VerbEntry[] = [
 			EXIT.noProgress,
 		],
 		usage: [
-			"gbench start <file>   start the experiment a file says: the file checked against what was recorded, every fault at its line; then it is open, with every recorded case of its graph or step, nothing sent: gbench try says on how many",
-			"gbench start <graph> [<the person's goal>]   draft experiments/<graph>.yaml from its recorded cases, untracked, each value to write a <fill: …>",
-			"  the same line again goes on; after an edit, the questions changed are asked of a version when it is tried again, on the replays kept; another step, original or where its cases are from is another experiment; cases recorded since are there by themselves",
-			"  it says the cases there are, what can't be replayed and why, what would leave a question without an answer, how small a change they can read, what a case costs, what may stop to ask the person",
+			"gbench start <file>   open the experiment a file says, on a goal and a graph or its step: no case, no question needed, nothing sent; every fault of the file at its line. What the graph plays from then on, recording on, is its cases, one a conversation: gbench try says on how many",
+			"gbench start <graph> [<the person's goal>]   draft experiments/<graph>.yaml, untracked, recorded or not, each value to write a <fill: …>",
+			"  versions are measured from today's commit, or the file's original:. The same line again goes on from the same one; another step, final or original, or any start after gbench finish, opens a new experiment; other questions or cases don't",
+			"  it says the conversations there are, what is asked, the latest recording, what may stop to ask the person",
 			WAIT_HELP,
 			FILE_FORM,
 		].join("\n"),
@@ -160,7 +160,7 @@ const verbTable: VerbEntry[] = [
 			"  the bench replays the commit from a copy of its own: go on editing meanwhile; files not committed are named in the answer, not measured",
 			'  its packages: the lockfile\'s install, or gbench.json { "versions": { "install": "<command>" } }; "none" installs nothing',
 			"  to go on from an older version, git switch -c <branch> <its commit> in the same folder",
-			"  --cases <n> | '<case>,<case>' | all   which cases: n in all, the same ones for every version: those used so far first, then the newest recorded, spread over the conversations; or those named, beside the ones it has. Again with more, only what is missing is sent and judged, and the result is over all of it. Not given: those it was last asked, else those the experiment has used so far",
+			"  --cases <n> | '<case>,<case>' | all   which cases: n conversations in all, one case of each, the same ones for every version: those drawn so far first, then others in an order nobody chose; or the cases named, beside the ones it has. Fewer there than n: it takes those, and the same line takes more once they are played. Again with more, only what is missing is sent and judged, and the result is over all of it. Not given: those it was last asked, else those the experiment has used so far",
 			"  --replays <n>   n a case in all, 3 when not given: so many pairs a case. Again with more, only what is missing is sent. With 1 the original is not judged against itself",
 			"  --against <version>   judged against that version, whatever its result, on the cases both ran on, instead of the original",
 			"  the original is replayed on a case once, for every version; from the sixth conversation it is judged against itself too, which draws how far it moves by chance and decides nothing. gbench try original replays it alone: its answers read before any change",

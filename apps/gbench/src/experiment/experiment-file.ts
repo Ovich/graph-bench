@@ -62,7 +62,7 @@ const QUOTE_IT = "a question that holds a comma or a colon goes in quotes";
 /** The kinds of question written as a map, by their key. */
 const GRADERS_TYPED = ["yes or no", "grade", "check"] as const;
 const CASES_FORM =
-	"{ from: <graph>, tags: [<key>:<value>, …] }, only from needed";
+	"{ from: <graph>, tags: [<key>:<value>, …] }, neither needed";
 const TAG = /^[^:\s]+:\S+$/;
 const NAME = /^[\p{L}\p{N}-]+( [\p{L}\p{N}-]+)*$/u;
 
@@ -238,9 +238,13 @@ class FileReader {
 			);
 		const [casesGiven] = held.get("cases") ?? [];
 		if (casesGiven) by.cases = casesGiven.by;
-		else this.fault(["person", "cases"], `missing: ${CASES_FORM}`);
-		const cases =
-			casesGiven && this.casesOf([casesGiven.by, "cases"], casesGiven.value);
+		const cases = casesGiven
+			? this.casesOf(
+					[casesGiven.by, "cases"],
+					casesGiven.value,
+					workOn?.graph ?? "",
+				)
+			: { from: workOn?.graph ?? "" };
 		const questions = (path: readonly string[], map: unknown) =>
 			this.questionsOf(path, map, workOn?.step ?? workOn?.graph ?? "*", by);
 		const better = (held.get("better") ?? []).flatMap(({ by: who, value }) =>
@@ -354,13 +358,15 @@ class FileReader {
 		return found;
 	}
 
-	/** `cases: { from, tags? }`, and an older file's `balance` and `at most`, read to no effect; the spellings `from` absorbed, each refused with its new one. */
+	/** `cases: { from?, tags? }`, no `from` the graph worked on (runs-cases-waves#D1); an older file's `balance` and `at most`
+	 * read to no effect; the spellings `from` absorbed, each refused with its new one. */
 	private casesOf(
 		path: readonly string[],
 		value: unknown,
+		graph: string,
 	): ExperimentCases | undefined {
 		if (!isMap(value)) return this.fault(path, CASES_FORM);
-		const { recording, threads, from, tags, balance } = value;
+		const { recording, threads, from = graph, tags } = value;
 		if (recording !== undefined || threads !== undefined) {
 			const addresses = [
 				...[recording ?? []].flat().map((n) => `recording:${n}`),
@@ -386,19 +392,11 @@ class FileReader {
 				: [tags].flat().map((each) => String(each).trim());
 		if (tagsRead.some((each) => !TAG.test(each)))
 			return this.fault([...path, "tags"], "[<key>:<value>, …]");
-		const atMost = value["at most"];
-		if (
-			atMost !== undefined &&
-			!(Number.isInteger(atMost) && Number(atMost) > 0)
-		)
-			return this.fault([...path, "at most"], "a count, 1 or more");
 		return {
 			from: Array.isArray(from)
 				? from.map((each) => String(each).trim())
 				: String(from).trim(),
 			...(tagsRead.length ? { tags: tagsRead } : {}),
-			...(balance === undefined ? {} : { balance: String(balance).trim() }),
-			...(atMost === undefined ? {} : { atMost: Number(atMost) }),
 		};
 	}
 

@@ -22,6 +22,7 @@ import { CaptureIntake } from "../calls/capture-intake";
 import { stateOf } from "../instance/read-api";
 import { folderHash } from "../lib/folder-hash";
 import { freeLoopbackPort } from "../lib/free-port";
+import { parseCommand } from "../lib/verb-table";
 import { Records } from "../records";
 import { Runs } from "../runs";
 import { FolderRuns } from "../runs/folder-runs";
@@ -70,6 +71,18 @@ test("off by default; on, off, on makes two recordings, the capture flag followi
 	await recordVerb(context, request(["on"]));
 	expect(records.recordings.list()).toHaveLength(2);
 	expect((await recordVerb(context, request(["sideways"]))).exit).toBe(2);
+});
+
+test("record on asks for no leave: one line, whatever was recorded before, and it records", async () => {
+	const { context } = freshProject();
+	await recordVerb(context, request(["on"]));
+	await recordVerb(context, request(["off"]));
+	const on = await recordVerb(context, request(["on"]));
+	expect(on.exit).toBe(0);
+	expect(`${on.text} ${on.next.join(" ")}`).not.toContain("--ok");
+	expect(Recording.switchOf(context.records).on).toBe(true);
+	const parsed = parseCommand(["record", "on"]);
+	expect("entry" in parsed && parsed.args).toEqual(["on"]);
 });
 
 test("C3 #15: record on and off end on what comes next, never the line that undoes them", async () => {

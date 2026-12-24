@@ -284,23 +284,17 @@ test("T72: a check asked otherwise since has one right row, under the name in fo
 	);
 });
 
-test("ended, a version confirmed or not: start on its file goes on with it, nothing sent twice", async () => {
+test("ended, then started again: another experiment, on the replays there are, nothing sent twice", async () => {
 	const shop = shopWith({ conversations: 24 });
 	await shop.start();
 	const worktree = shop.worktree("a", FIRST);
 	await shop.judged(shop.tryIt(worktree));
-	await shop.judged(shop.confirm(worktree, "8"));
 	await shop.finish();
-	expect(shop.records.experiments.get(1)?.state).toBe("ended");
 	const sent = shop.sent.length;
-	const again = await shop.start();
-	expect(again.exit).toBe(0);
-	expect(again.text).toStartWith("exp:1 goes on");
-	expect(shop.records.experiments.running()?.n).toBe(1);
-	expect(shop.records.decisions.of(1).at(-1)?.kind).toBe("confirmed");
-	await shop.finish();
-	expect((await shop.start()).exit).toBe(0);
+	expect((await shop.start()).text).toStartWith("exp:2 opened");
+	await shop.judged(shop.tryIt(worktree));
 	expect(shop.sent).toHaveLength(sent);
+	expect(shop.records.experiments.get(1)?.state).toBe("ended");
 });
 
 test("finish takes a version only with --confirm: refused, show says where it stands", async () => {

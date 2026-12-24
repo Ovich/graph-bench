@@ -4,7 +4,6 @@
 import {
 	type CasesFromPool,
 	LARGE_NAMESPACE_ITEMS,
-	type PoolEntry,
 	type StoreItem,
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
@@ -14,12 +13,11 @@ import {
 	type CaseSeed,
 	type EntryRecord,
 	type Records,
-	type RunFacts,
 	runIdsOf,
 	seedTemplated,
 } from "../records";
-import { type CaseSource, caseSourcesOf, sourceText } from "./case-sources";
-import { inFairOrder, type ListedCase, tagValueOf } from "./fair-order";
+import { caseSourcesOf, isRunOf, type WhileOpen } from "./case-sources";
+import { type ListedCase, sameOf, tagValueOf } from "./fair-order";
 import type { RecordedCases } from "./recorded-cases";
 import {
 	isUnder,
@@ -37,7 +35,7 @@ export const secretShapedLine = (paths: readonly string[]): string =>
 const RUNS_READ = 5_000;
 
 export interface PooledCases extends RecordedCases {
-	/** Every case that can be replayed, in the one order they are taken in; `cases` holds those looked into or pinned. */
+	/** Every case that can be replayed, the oldest first; `cases` holds those looked into. */
 	listed: ListedCase[];
 	/** What a replay of the cases looked into does not reproduce, a line each: told, never refused. */
 	told: string[];
@@ -45,139 +43,51 @@ export interface PooledCases extends RecordedCases {
 	outside: string[];
 }
 
-export interface PoolAsked {
-	/** Kept in the records, the seed pinned; else only told. */
-	isKept: boolean;
-	/** These cases alone, by name; else the first `LOOKED_INTO` of the order. */
+export interface PoolAsked extends WhileOpen {
+	/** The cases looked into, by name, their seeds and their runs read whole; none, only listed. */
 	only?: readonly string[];
 }
 
-/** How many cases are looked into when none is named, their seeds and their runs read whole: enough to tell what a replay lacks. */
-const LOOKED_INTO = 24;
-
-type Pooled = PoolEntry & { entry: string; startedAt: string };
+type Pooled = ReturnType<Records["poolOf"]>[number];
 
 export function pooledCases(
 	records: Records,
 	graph: string,
 	pick: CasesFromPool,
-	asked: PoolAsked,
+	{ only = [], ...open }: PoolAsked,
 ): PooledCases {
 	const sources = caseSourcesOf(pick.from) ?? [];
-	const heads = records.runs.heads({ graphId: graph, limit: RUNS_READ });
-	const runOf = new Map(heads.map((run) => [run.name, run]));
-	const missing = sources.flatMap((source) =>
-		source.kind === "graph" && source.graph !== graph
-			? [`${source.graph} is another graph than work_on ${graph}`]
-			: [],
+	const pool = records.poolOf(graph, (run) =>
+		sources.some((source) => isRunOf(source, run, open)),
 	);
-	const pool = records
-		.poolOf(graph)
-		.filter((entry) =>
-			sources.some((source) => isFromSource(source, entry, runOf, records)),
-		);
-	for (const source of sources)
-		if (
-			source.kind !== "graph" &&
-			!pool.some((entry) => isFromSource(source, entry, runOf, records))
-		)
-			missing.push(`${sourceText(source)} holds no recorded case of ${graph}`);
 	const tagged = pool.filter((entry) =>
 		(pick.tags ?? []).every((tag) => entry.tags.includes(tag)),
 	);
-	// T131: a conversation is its group, else its root application entry's thread, as Cases.threadsOf counts them
-	const conversationKeyOf = (entry: Pooled) =>
-		tagValueOf(entry.tags, "group") ||
-		conversationOf(records, records.entries.get(entry.entry)) ||
-		entry.entry;
 	const nameOf = namesOf(records, graph, tagged);
-	const listed = inFairOrder(
-		tagged.map((entry) => ({
+	const listed = tagged.map((entry): ListedCase => {
+		const group = tagValueOf(entry.tags, "group");
+		return {
 			name: nameOf(entry),
 			run: entry.case,
-			tags: entry.tags,
-			conversation: conversationKeyOf(entry),
+			// T131: its group, else its root application entry's thread, as `conversationOf` reads the case it makes
+			conversation: group || entry.rootThread,
+			...(group ? { group } : {}),
 			startedAt: entry.startedAt,
 			sameAs: sameOf(entry),
-		})),
-	);
-	const looked = new Set(
-		asked.only ?? listed.slice(0, LOOKED_INTO).map(({ name }) => name),
-	);
+		};
+	});
+	const looked = new Set(only);
 	const picked = tagged.filter((entry) => looked.has(nameOf(entry)));
 	const found: PooledCases = {
-		cases: picked.map((entry) =>
-			caseOf(records, graph, entry, asked.isKept, nameOf(entry)),
-		),
+		cases: picked.map((entry) => caseOf(records, graph, entry, nameOf(entry))),
 		listed,
 		refused: [],
 		silent: [],
-		runs: [],
-		missing,
 		told: [],
 		outside: [],
 	};
-	toldOf(records, found, picked, runOf);
+	if (picked.length) toldOf(records, graph, found, picked);
 	return found;
-}
-
-/** What an identical input on an identical seed shares: the pool counts them once, as the newest. */
-const sameOf = ({
-	inputHash,
-	snapshotHash,
-}: Pick<PoolEntry, "inputHash" | "snapshotHash">) =>
-	`${inputHash}\n${snapshotHash}`;
-
-/**
- * An experiment's order as the pool counts its cases now: those its versions ran on first, as they were taken, whatever was
- * recorded since; one whose input was recorded again (T89: the same case on another thread) stands for that one too. Then
- * the others, the newest first.
- */
-export function orderNow(
-	records: Records,
-	graph: string,
-	used: readonly string[],
-	listed: readonly ListedCase[],
-): string[] {
-	const names = new Set(listed.map(({ name }) => name));
-	const bySame = new Map(
-		listed.flatMap((each) => (each.sameAs ? [[each.sameAs, each]] : [])),
-	);
-	const standing = new Set(used);
-	for (const name of used) {
-		if (names.has(name)) continue;
-		const run = records.runs.get({
-			graphId: graph,
-			name: records.cases.get(name)?.sourceRun ?? name,
-		});
-		const entry = run && records.entries.ofRun(run.runId);
-		const now = entry && bySame.get(sameOf(records.entries.hashesOf(entry)));
-		if (now) standing.add(now.name);
-	}
-	return [...used, ...inFairOrder(listed, standing).map(({ name }) => name)];
-}
-
-/** Whether an entry is one an address of `from` names. */
-function isFromSource(
-	source: CaseSource,
-	entry: Pooled,
-	runOf: ReadonlyMap<string, RunFacts>,
-	records: Records,
-): boolean {
-	switch (source.kind) {
-		case "graph":
-			return source.graph === entry.graph;
-		case "recording":
-			return runOf.get(entry.case)?.recording === source.n;
-		case "thread": {
-			const thread =
-				records.entries.get(entry.entry)?.thread ??
-				runOf.get(entry.case)?.threadId;
-			return Boolean(thread?.startsWith(source.id));
-		}
-		case "run":
-			return source.graph === entry.graph && source.run === entry.case;
-	}
 }
 
 /** The store as the invocation started on it, and what that covers: each namespace whole, each searched prefix's subtree,
@@ -208,24 +118,12 @@ function seedOf(records: Records, entry: EntryRecord): CaseSeed {
 		runIdsOf(entry),
 	);
 }
-/** The case of a pool entry: held already when an experiment pinned it, else drafted, and pinned when kept. */
-/** T131: an entry's conversation is its root application entry's thread, else that root's run id; never the nested
- * call's own config or anything of its input. */
-function conversationOf(
-	records: Records,
-	entry: EntryRecord | undefined,
-): string | undefined {
-	if (!entry) return undefined;
-	const root =
-		entry.root === entry.entry ? entry : records.entries.get(entry.root);
-	return root?.thread ?? root?.runId ?? entry.thread;
-}
 
+/** The case of a pool entry: held already when an experiment pinned it, else drafted. */
 function caseOf(
 	records: Records,
 	graph: string,
 	pooled: Pooled,
-	isKept: boolean,
 	name: string,
 ): CaseRecord {
 	const held = records.cases.ofTask(graph, pooled.case, pooled.entry);
@@ -233,15 +131,13 @@ function caseOf(
 	const entry = records.entries.get(pooled.entry) as EntryRecord;
 	const run = records.runs.get({ graphId: graph, name: pooled.case });
 	const group = tagValueOf(pooled.tags, "group");
-	const draft: Omit<CaseRecord, "added"> = {
+	return {
 		name,
 		graph,
 		node: graph,
 		namespace: "",
 		sourceRun: pooled.case,
-		...(conversationOf(records, entry)
-			? { thread: conversationOf(records, entry) }
-			: {}),
+		thread: pooled.rootThread,
 		taskId: entry.entry,
 		step: 0,
 		input: entry.input,
@@ -255,9 +151,8 @@ function caseOf(
 		seed: seedOf(records, entry),
 		...(group ? { group } : {}),
 		...(entry.recursionLimit ? { recursionLimit: entry.recursionLimit } : {}),
+		added: "",
 	};
-	if (isKept) records.cases.add(draft);
-	return { ...draft, added: "" };
 }
 
 /** The names a scheme gives a run: `r4`, then `<graph>-r4`, then `<graph>-r4-<k>`. */
@@ -304,10 +199,15 @@ function namesOf(
 /** What a replay of the chosen cases won't reproduce (§6, §7), each said once with the cases it holds for. */
 function toldOf(
 	records: Records,
+	graph: string,
 	found: PooledCases,
 	picked: readonly Pooled[],
-	runOf: ReadonlyMap<string, RunFacts>,
 ): void {
+	const runOf = new Map(
+		records.runs
+			.heads({ graphId: graph, limit: RUNS_READ })
+			.map((run) => [run.name, run]),
+	);
 	const byReason = new Map<string, string[]>();
 	const tell = (why: string, name: string) =>
 		byReason.set(why, [...(byReason.get(why) ?? []), name]);

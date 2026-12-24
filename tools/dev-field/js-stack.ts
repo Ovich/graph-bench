@@ -198,8 +198,6 @@ export async function startJsStack(
 		[
 			...gbenchLine(repo),
 			"record",
-			"--ok",
-			"the dev field records",
 			"--",
 			"npx",
 			"@langchain/langgraph-cli",

@@ -6,7 +6,7 @@ import type {
 	SetupView,
 } from "@graph-bench/contracts";
 import { Cases } from "../cases";
-import { Experiment, Overview } from "../experiment";
+import { Experiment, type ExperimentShown, Overview } from "../experiment";
 import { Recording } from "../recording";
 import type { Records } from "../records";
 
@@ -14,12 +14,13 @@ const missing = (what: string) => new Response(what, { status: 404 });
 
 /** The experiments as last worked out, and the mark of their own tables they were worked out at (G-2). */
 let keptExperiments:
-	| { mark: string; experiments: ExperimentsOverview["experiments"] }
+	| { mark: string; experiments: ExperimentShown[] }
 	| undefined;
 
 /**
  * `GET /api/experiments`: `ExperimentsOverview`. The experiments worked out again only when their own tables moved or a
- * line's work did (G-2: a recording's writes never), the setups and the pool, read from what a recording moves, each time.
+ * line's work did (G-2: a recording's writes never); their conversations, the setups and the pool, which a recording moves,
+ * read apart.
  */
 export function experimentsOverviewResponse(records: Records): Response {
 	const mark = Overview.experimentsMarkOf(records);
@@ -32,7 +33,10 @@ export function experimentsOverviewResponse(records: Records): Response {
 	// store-capture §3a: the pool, one row per served graph, beside the experiments
 	const pool = Recording.poolGraphsOf(records);
 	return Response.json({
-		experiments: keptExperiments.experiments,
+		experiments: Overview.withConversations(
+			records,
+			keptExperiments.experiments,
+		),
 		...(setups.length ? { setups } : {}),
 		...(pool.length ? { pool } : {}),
 	} satisfies ExperimentsOverview);
@@ -41,8 +45,8 @@ export function experimentsOverviewResponse(records: Records): Response {
 /** Each experiment with its versions in its own numbering (T16). */
 const inOwnNumbers = (
 	records: Records,
-	experiments: ExperimentsOverview["experiments"],
-): ExperimentsOverview["experiments"] =>
+	experiments: readonly ExperimentShown[],
+): ExperimentShown[] =>
 	experiments.map((each) =>
 		JSON.parse(
 			Experiment.versionNumbers(records, each.n).shown(JSON.stringify(each)),

@@ -141,7 +141,7 @@ test("opened once drafted: each step in the CLI's words", () => {
 		renderToStaticMarkup(<SetupSteps setup={setupAt(1)} now={NOW} />),
 	);
 	expect(text).toBe(
-		"✓ drafted experiments/intake.yaml , drafted from 14 recorded cases of intake · may pay for claude-haiku-5-5 · 17 min " +
+		"✓ drafted experiments/intake.yaml · intake · 17 min " +
 			"● questions 0 of 2 written: better and must not worsen still hold their placeholders " +
 			"○ budget your yes to a budget, given through your agent " +
 			"then your agent starts it",

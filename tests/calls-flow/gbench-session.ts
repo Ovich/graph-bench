@@ -42,7 +42,8 @@ interface VerbResult {
  * never holds them. `bare` runs one verb without them.
  */
 export function gbenchSession(send: Record<string, string> = {}) {
-	const scratch = mkdtempSync(join(tmpdir(), "gb-calls-flow-"));
+	// short, and the bench's home in it: a version's Python packages pass Windows' 260 characters under longer ones
+	const scratch = mkdtempSync(join(tmpdir(), "gb-"));
 	const home = join(scratch, "home");
 	const folder = join(scratch, "folder");
 	mkdirSync(home, { recursive: true });
@@ -53,7 +54,7 @@ export function gbenchSession(send: Record<string, string> = {}) {
 		...inherited,
 		HOME: home,
 		USERPROFILE: home,
-		GBENCH_HOME: join(home, ".graph-bench"),
+		GBENCH_HOME: join(scratch, "b"),
 		GBENCH_NO_HUB: "1",
 		NO_COLOR: "1",
 		COLUMNS: "200",

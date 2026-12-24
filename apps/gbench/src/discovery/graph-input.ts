@@ -291,27 +291,7 @@ export async function firstRunLine(
 	graphId: string,
 ): Promise<string> {
 	const example = await inputExample(discovery, records, graphId);
-	const line = example.found
+	return example.found
 		? gbenchLine("run", graphId, "--input", "@example")
 		: gbenchLine("show", graphId, "--input-example");
-	firstRunLinesSeen.set(graphId, line);
-	return line;
-}
-
-/** The last first-run line found per graph, so the read API answers without asking the server (fixes#D7, v2-F4). */
-const firstRunLinesSeen = new Map<string, string>();
-
-/**
- * A graph's first-run line as last found by the brief, attach or show, read without the network (fixes#D7, v2-F4):
- * a recorded input makes `'@example'` buildable; never found yet, the skeleton's verb, which always runs.
- */
-export function knownFirstRunLine(
-	records: Pick<Records, "runs">,
-	graphId: string,
-): string {
-	const recorded = records.runs.hasRecordedInput(graphId, RECORDED_INPUTS_SCAN);
-	return recorded
-		? gbenchLine("run", graphId, "--input", "@example")
-		: (firstRunLinesSeen.get(graphId) ??
-				gbenchLine("show", graphId, "--input-example"));
 }

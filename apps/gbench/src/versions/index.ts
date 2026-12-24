@@ -15,6 +15,7 @@ import {
 import { serverFailureLines } from "./server-failure";
 import {
 	changesBetween,
+	commitsSince,
 	diffBetween,
 	freeBranch,
 	isBuiltOn,
@@ -73,6 +74,7 @@ export const Versions = {
 	heldAs: versionHeldAs,
 	isCheckout,
 	isBuiltOn,
+	commitsSince,
 	freeBranch,
 	refNamed,
 	/** What its packages are installed with in the bench's copy, or why they cannot be. */

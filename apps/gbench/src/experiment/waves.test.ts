@@ -59,12 +59,11 @@ test("start opens the experiment, nothing replayed; a try with no case said and 
 	const started = await shop.start();
 	expect(started.exit).toBe(0);
 	expect(shop.sent).toEqual([]);
-	expect(started.text).toContain("nothing replayed yet");
 	const v1 = shop.worktree("v1", sooner);
 	const asked = await shop.tryIt(v1, { cases: undefined as never });
 	expect(asked.exit).toBe(2);
 	expect(asked.text).toContain(
-		"on how many cases? 12 recorded cases of shop/write: --cases <n>",
+		"on how many cases? 12 conversations of shop/write: --cases <n>",
 	);
 	expect(shop.sent).toEqual([]);
 	expect(experimentOf(shop.records).setup.versions).toEqual(["original"]);
@@ -138,7 +137,7 @@ test("the page: a wave each, the progress of each, one comparison", async () => 
 	expect(shown?.cases).toBe(3);
 }, 20_000);
 
-test("names, then a number: the names exactly, then so many in all, those used first; the answer says which were picked", async () => {
+test("names, then a number: the names exactly, then so many conversations beside theirs; the answer says which were picked", async () => {
 	const shop = shopOf();
 	await shop.start();
 	const v1 = shop.worktree("v1", sooner);
@@ -152,7 +151,7 @@ test("names, then a number: the names exactly, then so many in all, those used f
 	await shop.judged(shop.tryIt("v1", { cases: "4" }));
 	const { setup } = experimentOf(shop.records);
 	expect(new Set(casesAskedOf(setup, "v1"))).toEqual(
-		new Set([...late, ...order.slice(0, 2)]),
+		new Set([...late, ...order.slice(0, 4)]),
 	);
 	expect(pickedOf(setup, "v1").sort()).toEqual([...late].sort());
 	expect(new Set(shop.sent).size).toBe(shop.sent.length);
@@ -320,7 +319,7 @@ test("finish --confirm: on cases no version has run on, so many as said; none le
 	const asked = await shop.confirm("v1");
 	expect(asked.exit).toBe(2);
 	expect(asked.text).toContain(
-		"on how many cases? 7 recorded cases of shop/write no version of exp:1 has run on",
+		"on how many cases? 7 conversations of shop/write no version of exp:1 ran on",
 	);
 	const sentBefore = shop.sent.length;
 	const confirmed = await shop.judged(shop.confirm("v1", "6"));
@@ -339,29 +338,7 @@ test("finish --confirm: on cases no version has run on, so many as said; none le
 	const v2 = shop.worktree("v2", "Monday, thank you");
 	await shop.judged(shop.tryIt(v2, { cases: "all" }));
 	const none = await shop.confirm("v2", "3");
-	expect(none.text).toContain(
-		"every recorded case of shop/write was run on by a version of exp:1",
+	expect(none.text).toBe(
+		"no conversation of shop/write is left to confirm v2 on: a version of exp:1 ran on each; the same line takes those played from now on",
 	);
-	expect(none.text).toContain("record new conversations");
 }, 30_000);
-
-test("the newest first; cases recorded since come after those used, the same number the same cases for every version", async () => {
-	const shop = shopOf({ conversations: 3 });
-	shop.write(
-		(await Bun.file(shop.path).text()).replace(
-			"from: recording:1",
-			"from: shop",
-		),
-	);
-	await shop.start();
-	const v1 = shop.worktree("v1", sooner);
-	await shop.judged(shop.tryIt(v1, { cases: "3" }));
-	shop.record(2);
-	const more = await shop.judged(shop.tryIt("v1", { cases: "4" }));
-	expect(more.text).toContain("on 4 cases, 3 replays, against the original");
-	expect(shop.sent).toHaveLength(24);
-	expect(shop.cases()).toEqual(["r1", "r2", "r3", "r4"]);
-	const v2 = shop.worktree("v2", "Monday, thank you");
-	await shop.judged(shop.tryIt(v2, { cases: "4" }));
-	expect([...sentOf(shop, "v2").keys()].sort()).toEqual(shop.cases());
-}, 20_000);

@@ -14,7 +14,7 @@ import {
 } from "../calls/capture-fixture-files";
 import { CaptureIntake } from "../calls/capture-intake";
 import { thisBuildsHook } from "../capture";
-import { pooledCases } from "../cases";
+import { wholePool } from "../cases/pool.fixture";
 import { Recording } from "../recording";
 import { poolLines } from "../recording/pool-status";
 import { hookErrorsText, Records, runOriginOf } from "../records";
@@ -884,14 +884,7 @@ test("T111: the T101 rebuild seeds a get that found nothing as absent, a nested 
 	const { records } = projectWith(clientShape());
 	records.saySeedsFromReadsOnce();
 	const [pooled] = records.poolOf("application");
-	const found = pooledCases(
-		records,
-		"application",
-		{ from: "application" },
-		{
-			isKept: false,
-		},
-	);
+	const found = wholePool(records, "application", { from: "application" });
 	expect(pooled?.entry).toBe("e1");
 	// the nested profile_reading's get of "gone" found nothing: the same get on replay is no miss
 	expect(found.cases[0]?.seed?.absent).toContainEqual({

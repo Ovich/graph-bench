@@ -1,12 +1,25 @@
-// Which recorded cases a line asks for (`--cases`): so many of them, those named, or all. An experiment
-// holds every recorded case its file covers; a case is pinned, its seed with it, only once a line asks for it.
-import { casesAsked, type ListedCase, orderNow } from "../cases";
+// Which recorded cases a line asks for (`--cases`): so many conversations, the cases named, or one of every conversation.
+import {
+	type CasesFound,
+	casesAsked,
+	conversationsPlayed,
+	drawOrder,
+	type ListedCase,
+} from "../cases";
+import { RECORD_ON_LINE } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
-import type { ExperimentRecord, Records } from "../records";
+import type { CaseRecord, ExperimentRecord, Records } from "../records";
+import { Versions } from "../versions";
 import { stepText } from "./experiment-state";
 import { Stopped } from "./stopped";
-import { casesDrawn } from "./waves";
+import {
+	casesAskedOf,
+	casesByHow,
+	casesDrawn,
+	confirmingOn,
+	pickedOf,
+} from "./waves";
 
 /** A count of all, `all`, or names. */
 export type CasesTyped = number | "all" | readonly string[];
@@ -30,52 +43,159 @@ export function casesTyped(typed: string): CasesTyped | undefined {
 export interface CasesThere {
 	order: string[];
 	listed: ListedCase[];
+	/** Those its versions were asked to run on already, still there to be named whatever was recorded since. */
+	met: string[];
 	/** The graph, or its step. */
 	of: string;
+	/** Those that cannot be replayed, and the runs where the step called no model. */
+	refused: CasesFound["refused"];
+	silent: string[];
 }
+
+/** What fills an experiment: its graph's runs from now on (runs-cases-waves#D1). */
+export const playNext = (records: Records): string =>
+	records.recordings.current()
+		? "play the app: recording is on"
+		: `${RECORD_ON_LINE}, then play the app`;
 
 type Context = Pick<VerbContext<Records>, "records" | "folder">;
 
-const foundFor = (
+/** What was recorded for the experiment since it opened, or where its file says; `only`, those looked into. */
+export const casesFoundOf = (
 	{ records, folder }: Context,
-	{ setup }: ExperimentRecord,
-	{ only, isKept }: { only: readonly string[]; isKept: boolean },
-) => {
+	{ opened, setup }: ExperimentRecord,
+	only: readonly string[] = [],
+): CasesFound => {
 	const { workOn, cases } = setup.file.read;
-	return casesAsked(records, folder, workOn, cases, {
-		isKept,
-		only,
-	});
+	return casesAsked(records, folder, workOn, cases, { openedAt: opened, only });
 };
 
-/** Every case the experiment can take now: those its versions ran on, then the newest. */
+/**
+ * Every case a line can take now: one a conversation, those its version was asked first, then those a count drew for
+ * another, so that every version meets the same ones. The conversation of a case named by hand is drawn for no version
+ * but one that had drawn it before (runs-cases-waves#D5).
+ */
 export function casesThere(
 	context: Context,
 	experiment: ExperimentRecord,
+	version?: string,
 ): CasesThere {
-	const { records } = context;
 	const { setup } = experiment;
-	const { read } = setup.file;
-	const { listed } = foundFor(context, experiment, { only: [], isKept: false });
+	const { listed, refused, silent } = casesFoundOf(context, experiment);
+	const picked = version === undefined ? [] : pickedOf(setup, version);
+	const own = version === undefined ? [] : casesAskedOf(setup, version);
+	const { drawn, named } = casesByHow(setup);
+	const first = own.filter((name) => !picked.includes(name));
 	return {
-		order: orderNow(records, read.workOn.graph, casesDrawn(setup), listed),
+		order: drawOrder(context.records, listed, {
+			first,
+			drawn,
+			never: named.filter((name) => !first.includes(name)),
+		}),
 		listed,
-		of: stepText(read.workOn),
+		met: casesDrawn(setup),
+		of: stepText(setup.file.read.workOn),
+		refused,
+		silent,
 	};
 }
 
-/** `214 recorded cases of 96 conversations`. */
-export const casesThereText = ({ listed, of }: CasesThere): string => {
-	const conversations = new Set(listed.map((each) => each.conversation)).size;
-	return `${plural(listed.length, "recorded case")} of ${of}${conversations < listed.length ? `, from ${plural(conversations, "conversation")}` : ""}`;
+/** The cases that can confirm a version: those it is confirmed on already, then one of each conversation no version met. */
+export function casesUnmet(
+	context: Context,
+	experiment: ExperimentRecord,
+	version: string,
+): CasesThere {
+	const { records } = context;
+	const { n, setup } = experiment;
+	const there = casesThere(context, experiment);
+	const first = [...confirmingOn(setup, version).keys()];
+	const order = drawOrder(records, there.listed, {
+		first,
+		never: [
+			...there.met,
+			...records.experiments.held(n).map(({ caseName }) => caseName),
+		].filter((name) => !first.includes(name)),
+	});
+	const its = new Set(order);
+	const conversations = new Set(
+		there.listed
+			.filter(({ name }) => its.has(name))
+			.map(({ conversation }) => conversation),
+	);
+	return {
+		...there,
+		order,
+		listed: there.listed.filter((each) => conversations.has(each.conversation)),
+		met: first,
+	};
+}
+
+/** None of its conversations carries the tags the file asks for: said, or nobody would know why there is no case. */
+export function noneTaggedText(
+	records: Records,
+	{ opened, setup }: ExperimentRecord,
+): string | undefined {
+	const { workOn, cases } = setup.file.read;
+	const { tags = [], ...untagged } = cases;
+	if (workOn.step || !tags.length) return undefined;
+	const { length } = conversationsPlayed(records, workOn, untagged, {
+		openedAt: opened,
+	});
+	return length
+		? `none of the ${plural(length, "conversation")} there is tagged ${tags.join(", ")}`
+		: undefined;
+}
+
+/** `9 conversations of shop/write`; none yet, why, as far as what was recorded says. */
+export const casesThereText = ({
+	order,
+	of,
+	refused,
+	silent,
+}: CasesThere): string => {
+	const [first] = refused;
+	return [
+		order.length
+			? `${plural(order.length, "conversation")} of ${of}`
+			: `no case of ${of} yet`,
+		...(silent.length
+			? [`${plural(silent.length, "run")} called no model there`]
+			: []),
+		...(first
+			? [
+					`${plural(refused.length, "case")} cannot be replayed, ${first.source}: ${first.why}`,
+				]
+			: []),
+	].join("; ");
 };
+
+/** `3 of 8 were played on 5f2de22a, not on the original's 9b81f20`; none where all were on it, or nobody knows. */
+export function playedElsewhereText(
+	records: Records,
+	{ setup }: ExperimentRecord,
+	cases: readonly CaseRecord[],
+): string | undefined {
+	const elsewhere = cases.flatMap(({ graph, sourceRun }) => {
+		const { commit } =
+			records.runs.factsOf({ graphId: graph, name: sourceRun }) ?? {};
+		// what was not committed there is not told apart: the experiment's own file is such a change
+		const [sha] = /^[0-9a-f]{7,40}/.exec(commit ?? "") ?? [];
+		return sha && !Versions.isSameCommit(sha, setup.original)
+			? [sha.slice(0, 7)]
+			: [];
+	});
+	return elsewhere.length
+		? `${elsewhere.length} of ${cases.length} ${elsewhere.length === 1 ? "was" : "were"} played on ${[...new Set(elsewhere)].join(", ")}, not on the original's ${setup.original.slice(0, 7)}`
+		: undefined;
+}
 
 /** The cases typed: a count takes the first ones of the order, a name exactly its own. */
 export function casesPicked(there: CasesThere, typed: CasesTyped): string[] {
-	const { order, listed, of } = there;
+	const { order, listed, met, of } = there;
 	if (typed === "all") return order;
 	if (typeof typed === "number") return order.slice(0, typed);
-	const its = new Set(order);
+	const its = new Set([...met, ...listed.map(({ name }) => name)]);
 	const byWord = typed.map((word) => ({
 		word,
 		names: its.has(word)
@@ -89,15 +209,4 @@ export function casesPicked(there: CasesThere, typed: CasesTyped): string[] {
 			[`gbench show ${of.split("/")[0]}`],
 		);
 	return [...new Set(byWord.flatMap(({ names }) => names))];
-}
-
-/** Kept in the records from here on, each with its seed: what every replay of them starts on. */
-export function casesPinned(
-	context: Context,
-	experiment: ExperimentRecord,
-	names: readonly string[],
-): void {
-	const missing = names.filter((name) => !context.records.cases.get(name));
-	if (missing.length)
-		foundFor(context, experiment, { only: missing, isKept: true });
 }

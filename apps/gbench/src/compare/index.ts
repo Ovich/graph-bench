@@ -12,7 +12,6 @@ import {
 	scriptMarkOf,
 } from "../records";
 import { checkFileOf, readsReferences, rubricCheckFault } from "./checks";
-import { judgesFor } from "./comparison-draw";
 import {
 	askedOf,
 	comparisonFor,
@@ -47,7 +46,7 @@ import {
 } from "./judging";
 import { givesOn, readSizeText } from "./question-tries";
 import { readerError, readerFileOf, samplesRead } from "./sample-reading";
-import { doubtOf, smallestChangeText } from "./settles";
+import { doubtOf } from "./settles";
 import { notOutgrown, verdictBarOf } from "./verdict-bar";
 import { verdictsOf } from "./verdicts";
 
@@ -165,9 +164,6 @@ export const Compare = {
 	formerJudgesFolder: formerJudgesHomeOf,
 	/** One comparison's hand-outs and answers. */
 	comparisonFolder: judgesFolderOf,
-	/** T14: the smallest change these cases can read, in the score unit. */
-	smallestChangeText,
-	judgesFor,
 	doubtOf,
 	notOutgrown,
 	/** What is wrong with a check or a reader a file names, run on nothing. */

@@ -275,6 +275,15 @@ export const isBuiltOn = (folder: string, commit: string): boolean =>
 	gitOutput(folder, "merge-base", "--is-ancestor", commit, "HEAD") !==
 	undefined;
 
+/** How many commits a folder's branch holds since this one; none where it doesn't hold it. */
+export const commitsSince = (
+	folder: string,
+	commit: string,
+): number | undefined =>
+	isBuiltOn(folder, commit)
+		? Number(gitOutput(folder, "rev-list", "--count", `${commit}..HEAD`))
+		: undefined;
+
 /** A branch name there is none of yet: `name`, else `name-2`, `name-3`. */
 export function freeBranch(repoRoot: string, name: string): string {
 	const held = new Set(

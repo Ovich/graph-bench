@@ -38,7 +38,7 @@ test("schema 11 with an experiment at work and a draft: none of them on 12, the 
 		graph: "agent",
 		at: clock().toISOString(),
 		done: 1,
-		drafted: { at: clock().toISOString(), kept: 1, models: [] },
+		drafted: { at: clock().toISOString() },
 		questions: { written: 0, of: 1, better: 0, mustNotWorsen: 0 },
 		budget: {},
 	});

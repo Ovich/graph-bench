@@ -69,13 +69,12 @@ test("recorded without what its graph needs: refused by its path, and nothing sa
 	recordConversations(shop.records, 6, { config: null });
 	writeFileSync(join(shop.folder, "held.json"), '{ "r1": ["Monday"] }');
 	shop.write(THREADS.concat("  references: held.json\n  disputed: [r1]\n"));
-	const { exit, text } = await shop.start();
+	expect((await shop.start()).exit).toBe(0);
+	const { exit, text } = await shop.tryIt(shop.worktree("a", "Monday"));
 	expect(exit).toBe(2);
-	expect(text.split("\n").slice(1)).toEqual([
-		expect.stringContaining(
-			"cases: no input of write can be replayed; r6: recorded without configurable.shop, which shop needs",
-		),
-	]);
+	expect(text).toBe(
+		"no case of shop/write yet; 6 cases cannot be replayed, r6: recorded without configurable.shop, which shop needs",
+	);
 	// a graph that asks for none: a run truly recorded without is a case like any
 	writeFileSync(join(shop.folder, "gbench.json"), "{}");
 	expect((await shop.start()).exit).toBe(0);

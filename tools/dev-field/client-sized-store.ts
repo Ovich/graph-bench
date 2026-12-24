@@ -311,7 +311,6 @@ function addExperiment(records: Records, at: number) {
 				rubric: 1,
 				confidence: 0.9,
 				threads: Object.fromEntries(cases.map((each) => [each, each])),
-				least: 5,
 				tried: made,
 				criteria: CRITERIA,
 				folder: `compare-${number}`,

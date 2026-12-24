@@ -19,6 +19,7 @@ import {
 	type Records,
 	versionNumbersOf,
 } from "../records";
+import { conversationsOf } from "./conversations-there";
 import { referenceOf, stateOf } from "./experiment-state";
 import { Halts } from "./halts";
 import { heldReplays } from "./held-replays";
@@ -37,6 +38,12 @@ import {
 } from "./version-standing";
 import { addedByWave, wantedOf } from "./waves";
 import { Work } from "./work";
+
+/** An experiment as its own tables say it. */
+export type ExperimentShown = Omit<
+	OverviewExperiment,
+	"recorded" | "conversations"
+>;
 
 const isSelfCheck = ({ setup }: ComparisonRecord) => setup.a === setup.b;
 
@@ -392,7 +399,7 @@ function lineJudgingStage(
 function experimentShown(
 	records: Records,
 	record: ExperimentRecord,
-): OverviewExperiment {
+): ExperimentShown {
 	const state = stateOf(records, record);
 	const standing = Compare.notOutgrown(records.comparisons.of(state.n));
 	const drawn = standing.filter((each) => !isSelfCheck(each));
@@ -599,7 +606,7 @@ function experimentShown(
 		},
 		step: state.workOn,
 		...(state.final ? { final: state.final } : {}),
-		cases: state.cases.count,
+		cases: state.cases.threads,
 		spent: state.spent,
 		questions: state.rubric.criteria,
 		versions,
@@ -613,22 +620,33 @@ const workMarkOf = (records: Records): string =>
 	`${Work.isUnderway(records)} ${Work.doing(records)} ${Work.judgedFor(records)}${Work.isUnderway(records) ? ` ${Math.floor(Date.now() / 60_000)}` : ""}`;
 
 /** Every experiment as the list shows it, newest first. */
-const experimentsShown = (records: Records): OverviewExperiment[] =>
+const experimentsShown = (records: Records): ExperimentShown[] =>
 	records.experiments
 		.list()
 		.map((each) => experimentShown(records, each))
 		.sort((one, other) => other.n - one.n);
 
+/** Each with its conversations, which what is recorded moves and no command waits for (AGENTS.md rule 0f). */
+const withConversations = (
+	records: Records,
+	experiments: readonly ExperimentShown[],
+): OverviewExperiment[] =>
+	experiments.flatMap((each) => {
+		const record = records.experiments.get(each.n);
+		return record ? [{ ...each, ...conversationsOf(records, record) }] : [];
+	});
+
 export const Overview = {
 	of: (records: Records): ExperimentsOverview => {
 		const setups = setupsOf(records);
 		return {
-			experiments: experimentsShown(records),
+			experiments: withConversations(records, experimentsShown(records)),
 			...(setups.length ? { setups } : {}),
 		};
 	},
 	/** G-2: the experiments alone, read from their own tables; the setups apart, their spend read from the records. */
 	experimentsOf: experimentsShown,
+	withConversations,
 	setupsOf,
 	/** How many lines `of` lists, experiments and setups alike, counted without reading them: the rail's count (D1-11). */
 	lineCount: (records: Records): number =>
@@ -721,7 +739,7 @@ export const Overview = {
 		best,
 		doing,
 		stage,
-	}: OverviewExperiment): ExperimentLine => ({
+	}: ExperimentLine): ExperimentLine => ({
 		n,
 		question,
 		phase,

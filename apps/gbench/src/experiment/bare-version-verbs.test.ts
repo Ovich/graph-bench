@@ -22,6 +22,7 @@ async function secondRunning() {
 	const worktree = shop.worktree("a", FIRST);
 	await shop.judged(shop.tryIt(worktree));
 	await shop.judged(shop.confirm(worktree));
+	await shop.finish();
 	shop.record(24);
 	shop.write(FILE.replace("recording:1", "recording:2"));
 	await shop.start();

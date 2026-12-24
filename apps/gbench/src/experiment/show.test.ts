@@ -4,7 +4,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import type { VerbRequest } from "@graph-bench/contracts";
 import type { VersionRecord } from "../records";
 import { Halts } from "./halts";
-import { FILE, type Shop, shopWith } from "./shop.fixture";
+import { type Shop, shopWith } from "./shop.fixture";
 import { isExperimentAddress, showExperiment } from "./show-verb";
 
 // git runs several times a version
@@ -186,12 +186,7 @@ test("two versions side by side: judged against each other where a try asked it,
 
 test("a version of an experiment that ended is still shown, by its own questions; one tried in none reads with no replay kept", async () => {
 	const shop = await shopWithTwo();
-	shop.write(
-		FILE.replace("work_on: shop/write", "work_on: shop/write").replace(
-			"{ from: recording:1 }",
-			`{ from: [${Array.from({ length: 12 }, (_, n) => `thread:thread-${n + 1}`).join(", ")}] }`,
-		),
-	);
+	await shop.finish();
 	await shop.start();
 	expect(isExperimentAddress(shop.records, "v2")).toBe(true);
 	expect(isExperimentAddress(shop.records, "shop/r1")).toBe(false);

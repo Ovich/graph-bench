@@ -24,18 +24,20 @@ export function inputOf(found: CaseRecord): string {
 	return `${graph}/${node}/${createHash("sha256").update(asked).digest("hex")}`;
 }
 
+/** The conversation a case was recorded in: its group (a person, a source; T14), else its thread, else its run alone. */
+export const conversationOf = ({
+	group,
+	thread,
+	graph,
+	sourceRun,
+}: CaseRecord): string => group || thread || `${graph}/${sourceRun}`;
+
 /**
  * What each case counts as, by name: cases of one thread, the turns of one conversation, or of one recorded input are
  * not independent and count as one, joined through either. A run with no thread stands for itself.
  */
 export function threadsOf(cases: readonly CaseRecord[]): Map<string, string> {
-	// T14: a group (a person, a source) is the unit before a thread
-	const keys = new Map(
-		cases.map(({ name, graph, thread, sourceRun, group }) => [
-			name,
-			group ? `group:${group}` : (thread ?? `${graph}/${sourceRun}`),
-		]),
-	);
+	const keys = new Map(cases.map((each) => [each.name, conversationOf(each)]));
 	// a whole graph's case is its conversation alone, its root's thread (T131 reopened): never joined by its input
 	for (const same of Map.groupBy(
 		cases.filter((each) => !each.seed),
