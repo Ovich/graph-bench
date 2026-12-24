@@ -34,7 +34,7 @@ async function promising(): Promise<Shop> {
 test("under a yes or no question's result, how many are a yes on each side; under no other; the nos are offered next", async () => {
 	const { text, next } = show(await promising(), "v1");
 	expect(text).toMatch(
-		/ facts: .*\n {18}yes: v1 0 of 18 · original 18 of 18\n/,
+		/ facts \(judge\): .*\n {18}yes: v1 0 of 18 · original 18 of 18\n/,
 	);
 	expect(text.match(/yes: /g)).toHaveLength(1);
 	expect(next).toContain("gbench show v1 --no");

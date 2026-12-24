@@ -205,6 +205,7 @@ const verbTable: VerbEntry[] = [
 			"  <version>   its verdict: each question better, worse, can't tell or no loss seen (one that must not worsen, no case down), what could still hide, how sure it is, the cases to look at",
 			"  <version>/<case>[/<replay>[/<call>]]   one case: both outputs, what the judges read and why they chose, each model call's raw answer; with no replay named, the one that lost on the most questions; with a call, that call alone, what it was sent too",
 			"  <version> --against <version>   the two, judged against each other where one was built on the other",
+			"  <version>/<case>[/<replay>] --against <version>   the case as it was judged against that version, whatever it is judged against now; --calls beside it too",
 			"  <version>[/<case>[/<replay>]] --diff   only the lines that differ from what it is judged against, a case at a time, the replay it lost most; a case, all its replays; before any judging too",
 			"  <version>[/<case>] --no ['<criterion>']   the cases behind each no to a yes or no criterion, a replay beside the other side's, with the reason; every such criterion where none is named",
 			"  <version>/<case>[/<replay>] --calls [all]   its model calls beside the other side's: those answered otherwise, from the line they first differ on; all, every answer whole, in the order they ran",

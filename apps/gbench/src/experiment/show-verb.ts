@@ -63,7 +63,13 @@ import { heldLines, outcomeLines } from "./report";
 import { rubricLines, rubricsOf } from "./rubric-history";
 import { shortList } from "./short-list";
 import { callsAnswer } from "./show-calls";
-import { callShownLines, caseOf, shownLines } from "./show-case";
+import {
+	type CaseShown,
+	callShownLines,
+	caseOf,
+	judgedAgainst,
+	shownLines,
+} from "./show-case";
 import { diffAnswer } from "./show-diff";
 import { stageTimeLine } from "./stage-times";
 import { comparisonOf, newestComparisonOf } from "./standing-comparison";
@@ -113,7 +119,9 @@ function inItsExperiment(
 			: gbenchLine("show", `exp:${experiment.n}/${address}`);
 	const line = (each: string) => {
 		const [, address = "", flags = ""] =
-			/^gbench show '?([^'\s]+)'?( --(?:diff|no|calls).*)?$/.exec(each) ?? [];
+			/^gbench show '?([^'\s]+)'?( --(?:diff|no|calls|against).*)?$/.exec(
+				each,
+			) ?? [];
 		const whole = address ? own(address) : undefined;
 		return whole ? `${whole}${flags}` : each;
 	};
@@ -227,6 +235,20 @@ export function showExperiment(
 		);
 	}
 	const { no, calls, max } = request.flags;
+	const beside =
+		typeof request.flags.against === "string"
+			? versionAgainst(context, tried, version, request.flags.against)
+			: undefined;
+	if (typeof beside === "object") return mine(beside);
+	if (beside && (no || request.flags.store === true))
+		return mine(
+			refused(
+				context,
+				"show",
+				`--${no ? "no" : "store"} reads ${version} beside what it is judged against: --against goes with a version, a case or --calls`,
+				[gbenchLine("show", typed, ...(no ? ["--no"] : ["--store"]))],
+			),
+		);
 	if (no || calls) {
 		const k = replay ? Number(replay) : undefined;
 		const isThere = name
@@ -247,7 +269,12 @@ export function showExperiment(
 				? callsAnswer(
 						context,
 						tried,
-						{ version, name, ...(k ? { replay: k } : {}) },
+						{
+							version,
+							name,
+							...(k ? { replay: k } : {}),
+							...(beside ? { against: beside } : {}),
+						},
 						{ calls, max },
 					)
 				: refused(
@@ -262,19 +289,14 @@ export function showExperiment(
 		return mine(storeAnswer(context, tried, version, name, Number(replay)));
 	if (name)
 		return mine(
-			caseAnswer(
-				context,
-				tried,
-				version,
-				name,
-				Number(replay),
-				call ? Number(call) : undefined,
-			),
+			caseAnswer(context, tried, version, name, Number(replay), {
+				...(call ? { call: Number(call) } : {}),
+				...(beside ? { against: beside } : {}),
+			}),
 		);
-	const { against } = request.flags;
 	return mine(
-		typeof against === "string"
-			? againstAnswer(context, tried, version, against)
+		beside
+			? againstAnswer(context, tried, version, beside)
 			: {
 					...goingOnFromCap(
 						context,
@@ -887,7 +909,7 @@ function caseAnswer(
 	version: string,
 	name: string,
 	replay: number,
-	call?: number,
+	{ call, against }: { call?: number; against?: string } = {},
 ): VerbAnswer {
 	const { records } = context;
 	const shown = caseOf(
@@ -896,6 +918,7 @@ function caseAnswer(
 		version,
 		name,
 		Number.isNaN(replay) ? undefined : replay,
+		against,
 	);
 	if (!shown)
 		return noReplayAnswer(
@@ -906,6 +929,8 @@ function caseAnswer(
 			Number.isNaN(replay) ? undefined : replay,
 		);
 	const address = `${version}/${name}/${shown.replay}`;
+	if (against && !shown.answers.length)
+		return notJudgedAgainst(context, experiment, shown);
 	if (call !== undefined) {
 		const lines = callShownLines(shown, call);
 		return lines
@@ -949,6 +974,25 @@ function caseAnswer(
 	};
 }
 
+/** `v2/r1/1 is not judged against v1; it is against original`: no answer of that comparison, those there named (F45). */
+function notJudgedAgainst(
+	context: VerbContext<Records>,
+	experiment: ExperimentRecord,
+	shown: CaseShown,
+): VerbAnswer {
+	const { version, case: name, replay, reference } = shown;
+	const address = `${version}/${name}/${replay}`;
+	const there = judgedAgainst(context.records, experiment, shown);
+	return refused(
+		context,
+		"show",
+		`${address} is not judged against ${reference}${there.length ? `; it is against ${there.join(", ")}` : ", nor against another yet"}`,
+		there.length
+			? there.map((each) => gbenchLine("show", address, "--against", each))
+			: [gbenchLine("show", address)],
+	);
+}
+
 /** One question of `show <version> --against <version>` as `--json` carries it: its words as the line says them, and its
  * counts (V8-4); each side's when the two were judged against the original alone. */
 type AgainstQuestion = { question: string; by: "judge" | "check" } & (
@@ -956,24 +1000,32 @@ type AgainstQuestion = { question: string; by: "judge" | "check" } & (
 	| { sides: Record<string, string | null> }
 );
 
+/** The version `--against` names. V8-2: `exp:<n>/v1` is the one `v1` is, read in this experiment; another one's is refused. */
+function versionAgainst(
+	context: VerbContext<Records>,
+	experiment: ExperimentRecord,
+	version: string,
+	typed: string,
+): string | VerbAnswer {
+	const [, of] = IN_EXPERIMENT.exec(typed) ?? [];
+	return of && Number(of) !== experiment.n
+		? refused(
+				context,
+				"show",
+				`--against reads a version of exp:${experiment.n}, beside ${version}; ${typed} is exp:${of}'s`,
+				[gbenchLine("show", `exp:${experiment.n}/${version}`)],
+			)
+		: versionIn(typed);
+}
+
 /** Two versions side by side: judged against each other where they were, else each against the original. */
 function againstAnswer(
 	context: VerbContext<Records>,
 	experiment: ExperimentRecord,
 	version: string,
-	typedAgainst: string,
+	against: string,
 ): VerbAnswer {
 	const { records } = context;
-	// V8-2: `--against exp:<n>/v1` is the version `--against v1` is, read in this experiment; another one's is refused
-	const [, of] = IN_EXPERIMENT.exec(typedAgainst) ?? [];
-	if (of && Number(of) !== experiment.n)
-		return refused(
-			context,
-			"show",
-			`--against reads a version of exp:${experiment.n}, beside ${version}; ${typedAgainst} is exp:${of}'s`,
-			[gbenchLine("show", `exp:${experiment.n}/${version}`)],
-		);
-	const against = versionIn(typedAgainst);
 	const original = originalIn(records, experiment);
 	// V7-3: judged against each other either way round, read the same: the one judged against the other says its words
 	const forward = comparisonOf(records, experiment, against, version);

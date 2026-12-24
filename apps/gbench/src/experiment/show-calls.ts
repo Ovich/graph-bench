@@ -184,7 +184,18 @@ export const callParts = (shown: CaseShown, isAll: boolean): Part[] =>
 export function callsAnswer(
 	context: VerbContext<Records>,
 	experiment: ExperimentRecord,
-	{ version, name, replay }: { version: string; name: string; replay?: number },
+	{
+		version,
+		name,
+		replay,
+		against,
+	}: {
+		version: string;
+		name: string;
+		replay?: number;
+		/** Whom to set it beside, where it isn't what the version is judged against now. */
+		against?: string;
+	},
 	{ calls, max }: { calls: string | true; max?: string | boolean | undefined },
 ): VerbAnswer {
 	const { records } = context;
@@ -204,9 +215,23 @@ export function callsAnswer(
 			"the original is what the others are set beside: --calls reads a version's",
 			[gbenchLine("show", typed)],
 		);
-	const shown = caseOf(records, experiment, version, name, replay) as CaseShown;
+	const shown = caseOf(
+		records,
+		experiment,
+		version,
+		name,
+		replay,
+		against,
+	) as CaseShown;
 	const address = `${version}/${name}/${shown.replay}`;
-	const words = ["show", address, "--calls", ...(isAll ? ["all"] : [])];
+	const beside = against ? ["--against", against] : [];
+	const words = [
+		"show",
+		address,
+		...beside,
+		"--calls",
+		...(isAll ? ["all"] : []),
+	];
 	const chars = charsAsked(max);
 	if (chars === undefined) return maxRefused(context, max, words);
 	if (!shown.against)
@@ -230,8 +255,10 @@ export function callsAnswer(
 			].join("\n"),
 			[
 				...(left.length ? [widerLine(words, chars)] : []),
-				...(isAll ? [] : [gbenchLine("show", address, "--calls", "all")]),
-				gbenchLine("show", address),
+				...(isAll
+					? []
+					: [gbenchLine("show", address, ...beside, "--calls", "all")]),
+				gbenchLine("show", address, ...beside),
 			],
 			EXIT.done,
 			{
