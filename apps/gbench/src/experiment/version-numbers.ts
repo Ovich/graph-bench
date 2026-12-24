@@ -146,7 +146,12 @@ export const inOwnNumbers =
 				...(request.typed === undefined ? {} : { typed: kept(request.typed) }),
 				flags,
 			},
-		).finally(() => context.notes?.push(...notes.map(numbers().shown)));
+			// under the answer's head, among its lines
+		).finally(() =>
+			context.notes?.push(
+				...notes.map((note) => `  ${numbers().shown(note).trimStart()}`),
+			),
+		);
 		// in the kept names, as every record: `shown` twice would name another version. A line refused before it sent anything
 		// stopped nothing: the experiment and its versions stand as they did (V1-16)
 		if (answer.exit !== EXIT.refused || Work.sentCount(records) > sentBefore)

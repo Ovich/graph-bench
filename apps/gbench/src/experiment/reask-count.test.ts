@@ -2,9 +2,12 @@
 import { expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { VerbRequest } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { Overview } from "./overview";
 import { FILE, shopWith } from "./shop.fixture";
+import { tryVerbOf } from "./try-verb";
+import { inOwnNumbers } from "./version-numbers";
 
 test("m2: after a reader changed, start says so and judges nothing; try and the progress count the same judgments", async () => {
 	const shop = shopWith();
@@ -85,6 +88,27 @@ test("T143: a reader change that alters one version's outputs alone re-asks thos
 	expect(asked).toBeGreaterThan(0);
 	expect(asked).toBeLessThan(of);
 	expect(progress).toBe(asked);
+}, 60_000);
+
+test("a question reworded: what is asked again stands under the answer's head, indented as its other lines", async () => {
+	const shop = shopWith();
+	await shop.start();
+	await shop.judged(shop.tryIt(shop.worktree("a", "Monday it comes")));
+	shop.write(FILE.replace("the order arrives?", "it comes?"));
+	await shop.start();
+	const notes: string[] = [];
+	await shop.judged(
+		inOwnNumbers(tryVerbOf(shop.ways))({ ...shop.context, notes }, {
+			verb: "try",
+			args: ["v1"],
+			typed: "v1",
+			flags: {},
+			folder: shop.folder,
+		} as VerbRequest),
+	);
+	expect(notes).toEqual([
+		expect.stringMatching(/^ {2}reworded: \d+ of \d+ judgments asked again/),
+	]);
 }, 60_000);
 
 test("V5-m13: a reader edit that re-asks nothing is no change of the questions: no new set, the bar where it was", async () => {
