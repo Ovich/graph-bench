@@ -9,7 +9,6 @@ import {
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { conversationsPlayed } from "../cases";
 import { Compare } from "../compare";
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { localTimeText } from "../lib/local-time";
@@ -18,7 +17,12 @@ import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, Records } from "../records";
 import { Versions } from "../versions";
-import { noneTaggedText, playNext } from "./cases-picked";
+import {
+	casesThere,
+	lackingTexts,
+	noneTaggedText,
+	playNext,
+} from "./cases-picked";
 import { drafted, mostKeptGraphOf } from "./draft";
 import { readExperimentFile } from "./experiment-file";
 import { experimentAddress, originalIn, samplesOf } from "./experiment-state";
@@ -138,13 +142,12 @@ async function started(
 		);
 	}
 	const { plan } = planned;
-	const { workOn, cases } = plan.read;
+	const { workOn } = plan.read;
 	const { experiment, changes, ended } = held
 		? { ...(await takenAgain(context, held, plan)), ended: undefined }
 		: await begun(context, plan);
-	const conversations = conversationsPlayed(records, workOn, cases, {
-		openedAt: experiment.opened,
-	}).length;
+	const { order, lacking } = casesThere(context, experiment);
+	const conversations = order.length;
 	const newest = experiment.setup.versions.findLast(
 		(name) => samplesOf(records, experiment.n, name).length,
 	);
@@ -156,7 +159,7 @@ async function started(
 	);
 	const untagged = conversations
 		? undefined
-		: noneTaggedText(records, experiment);
+		: noneTaggedText(context, experiment);
 	const nextVersion = nextVersionOn(context, originalIn(records, experiment));
 	return answerOf(
 		context,
@@ -175,6 +178,9 @@ async function started(
 				: [
 						`  no case yet, recording is ${records.recordings.current() ? "on" : "off"}`,
 					]),
+			...(conversations
+				? []
+				: lackingTexts(lacking).map((each) => `  ${each}`)),
 			...(untagged ? [`  ${untagged}`] : []),
 			...(questionsOf(plan.read).length
 				? askedLines(plan.read)
@@ -187,13 +193,11 @@ async function started(
 			...(dropped.length ? [`  asked no more: ${dropped.join(", ")}`] : []),
 			...(conversations ? [] : latestRecordingLines(records, workOn.graph)),
 			...plan.told.map((each) => `  ${each}`),
-			...permissionLines(context, request, workOn.graph),
 			...(conversations && !newest ? [`  ${nextVersion.how}`] : []),
-			...versionCopiesSaidOnce(records),
 		].join("\n"),
 		[
 			!conversations
-				? playNext(records)
+				? playNext(records, lacking)
 				: newest
 					? gbenchLine(changed.length ? "try" : "show", newest)
 					: nextVersion.line,
@@ -228,20 +232,10 @@ function latestRecordingLines(records: Records, graph: string): string[] {
 	});
 	const conversations = new Set(runs.map((run) => run.threadId || run.name));
 	const commits = new Set(
-		runs.map(({ commit }) => commit.slice(0, 7)).filter(Boolean),
+		runs.flatMap(({ commit }) => /^[0-9a-f]{7}/.exec(commit) ?? []),
 	);
 	return [
 		`  the latest recording: ${latest.id}, ${localTimeText(latest.startedAt)}, ${plural(conversations.size, "conversation")}${commits.size ? ` on ${[...commits].join(", ")}` : ""}`,
-	];
-}
-
-/** T72: said once a project, at the start that made the first: the versions' copies are worktrees of the person's repository. */
-function versionCopiesSaidOnce(records: Records): string[] {
-	const said = "said:version-worktrees";
-	if (records.meta.get(said)) return [];
-	records.meta.set(said, "yes");
-	return [
-		`  versions live as git worktrees of your repo under ${join(records.project.recordsFolder, "versions")}; the bench removes each one unused for 14 days that no running experiment needs`,
 	];
 }
 

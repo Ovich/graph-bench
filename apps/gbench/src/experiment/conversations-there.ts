@@ -1,4 +1,4 @@
-// An experiment's conversations as the page shows them: those recorded for it, how many its versions ran on, and each with
+// An experiment's conversations as the page and `show` say them: those recorded for it, how many its versions ran on, and each with
 // its replays while the original stands alone.
 import type {
 	ConversationThere,
@@ -6,10 +6,11 @@ import type {
 } from "@graph-bench/contracts";
 import { Cases, conversationsPlayed } from "../cases";
 import type { ExperimentRecord, Records } from "../records";
+import { casesFoundOf, lackingTexts, playNext } from "./cases-picked";
 import { originalIn, samplesOf } from "./experiment-state";
 import { casesDrawn, wantedOf } from "./waves";
 
-type Shown = Pick<OverviewExperiment, "recorded" | "conversations">;
+type Shown = Pick<OverviewExperiment, "recorded" | "conversations" | "noCase">;
 
 /**
  * Read apart from the experiments' own tables, as what is recorded moves it: worked out again once the records changed, or
@@ -29,15 +30,19 @@ function readConversations(
 	records: Records,
 	experiment: ExperimentRecord,
 ): Shown {
-	const { setup, opened, ended } = experiment;
-	const { workOn, cases } = setup.file.read;
-	const there = conversationsPlayed(records, workOn, cases, {
-		openedAt: opened,
-		...(ended ? { endedAt: ended } : {}),
-	});
+	const { setup } = experiment;
+	const { graph } = setup.file.read.workOn;
+	const { listed, ...lacking } = casesFoundOf(
+		{ records, folder: records.project.folder },
+		experiment,
+	);
+	const there = conversationsPlayed(records, graph, listed);
+	const itsConversation = new Map(
+		listed.map(({ name, conversation }) => [name, conversation]),
+	);
 	const casesOf = Map.groupBy(
 		Cases.named(records, casesDrawn(setup)),
-		Cases.conversationOf,
+		(each) => itsConversation.get(each.name) ?? Cases.conversationOf(each),
 	);
 	const recorded = new Set([...there.map(({ id }) => id), ...casesOf.keys()])
 		.size;
@@ -48,8 +53,12 @@ function readConversations(
 		samplesOf(records, experiment.n, original),
 		({ caseName }) => caseName,
 	);
+	const why = lackingTexts(lacking).join("; ");
 	return {
 		recorded,
+		...(why && !recorded
+			? { noCase: { why, next: playNext(records, lacking) } }
+			: {}),
 		conversations: there.map((each): ConversationThere => {
 			const names = (casesOf.get(each.id) ?? []).map(({ name }) => name);
 			const of = sum(names.map((name) => wanted.get(name) ?? 0));

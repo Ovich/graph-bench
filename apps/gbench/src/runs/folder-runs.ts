@@ -27,7 +27,7 @@ import {
 } from "../records";
 import { type NodeStart, seededThreadOf } from "./node-seed";
 import {
-	commitOf,
+	commitNowOf,
 	commitOfSoon,
 	labelsOfThread,
 	nodeRunStartOf,
@@ -455,7 +455,7 @@ export class FolderRuns {
 	/**
 	 * From when a server's outside runs are kept: its attach (D19: one that ended before is not imported), or the open
 	 * recording's start when later (recording#D3). Fixed, never the last look's time: a turn sent while its thread's
-	 * earlier one was read is seen some looks later, and is kept (runs-cases-waves#D3).
+	 * earlier one was read is seen some looks later, and is kept (runs-cases-waves#D1).
 	 */
 	private keptFromMs(url: string, recordingSince: string): number {
 		const attachedAt = this.attachedAt(url);
@@ -588,9 +588,10 @@ export class FolderRuns {
 			startedBy,
 			byBench: Boolean(adopted),
 			input: (run.kwargs as { input?: unknown } | undefined)?.input,
-			// the checkout its server is attached from; which commit that server runs is not known
+			// the checkout its server is attached from, as it was when the run came in: what the app is taken to run on
+			// (runs-cases-waves, rule 11)
 			worktree: this.context.folder,
-			commit: adopted ? commitOf(this.context.folder) : "",
+			commit: commitNowOf(this.context.folder),
 			branch: branchOf(this.context.folder),
 			status: ended ? (run.status as RunStatus) : "running",
 		});

@@ -90,10 +90,15 @@ export function readNow(
 	}
 }
 
-/** The version asked, made where its commit is none yet; `onTwin`: what to run where another version has its very code. */
+/**
+ * The version asked, made where its commit is none yet; `onTwin`: what to run where another version of the experiment has
+ * its very code. One of another experiment is that version, as its own commit is.
+ */
 export function versionOf(
 	context: VerbContext<Records>,
 	asked: VersionAsked,
+	/** The experiment's versions. */
+	versions: readonly string[],
 	onTwin: (version: string) => string,
 ): VersionRecord {
 	const at = Versions.at(context);
@@ -103,20 +108,22 @@ export function versionOf(
 		keepWorkFolder(context, asked.folder);
 		return version;
 	} catch (error) {
-		if (error instanceof VersionRefused && error.twin)
+		if (!(error instanceof VersionRefused && error.twin)) throw error;
+		if (versions.includes(error.twin))
 			throw new VersionRefused(error.message, [onTwin(error.twin)]);
-		throw error;
+		keepWorkFolder(context, asked.folder);
+		return Versions.named(at, error.twin);
 	}
 }
 
 /** `v2 is 3f2a1bc "the day first"; not in it, 1 file not committed: graph.ts`: what a line measures, where its folder holds more. */
 export function besideIt(
-	{ name, why }: VersionRecord,
+	{ name, why, commit }: VersionRecord,
 	asked: VersionAsked,
 ): string[] {
 	if ("name" in asked || !asked.uncommitted.length) return [];
 	return [
-		`${name} is ${asked.commit.slice(0, 7)} "${why ?? ""}"; not in it, ${Versions.uncommittedText(asked.uncommitted)}`,
+		`${name} is ${commit.slice(0, 7)} "${why ?? ""}"; not in it, ${Versions.uncommittedText(asked.uncommitted)}`,
 	];
 }
 
@@ -225,14 +232,14 @@ export function withWave(
 
 /** Why there is no case to run on, a line each: none asked for, none that can be, none kept with its store. */
 const noCaseText = (
-	{ records }: VerbContext<Records>,
+	context: VerbContext<Records>,
 	experiment: ExperimentRecord,
 	there: CasesThere,
 ): string =>
 	[
 		casesThereText(there),
-		noneTaggedText(records, experiment) ?? [],
-		storeLines(experiment.setup.file.read, records),
+		noneTaggedText(context, experiment) ?? [],
+		storeLines(experiment.setup.file.read, context.records),
 	]
 		.flat()
 		.join("\n");
@@ -261,7 +268,7 @@ function askedOfIt(
 		const all = there ?? casesThere(context, experiment, name);
 		if (!all.order.length)
 			throw new Stopped(noCaseText(context, experiment, all), [
-				playNext(context.records),
+				playNext(context.records, all.lacking),
 			]);
 		throw new Stopped(
 			`on how many cases? ${casesThereText(all)}: --cases <n> takes n in all, the same first ones for every version; --cases 'r4,r12' takes those; --cases all, one of each conversation`,

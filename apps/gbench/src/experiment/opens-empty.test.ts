@@ -3,6 +3,7 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { VerbRequest } from "@graph-bench/contracts";
 import { git } from "../lib/git-fixture";
 import type { ExperimentRecord } from "../records";
 import { casesThere } from "./cases-picked";
@@ -10,10 +11,12 @@ import { Overview } from "./overview";
 import {
 	FILE,
 	MODEL,
+	recordConversations,
 	type Shop,
 	type ShopMade,
 	shopWith,
 } from "./shop.fixture";
+import { showExperiment } from "./show-verb";
 import { casesAskedOf } from "./waves";
 
 // git runs several times a version
@@ -41,6 +44,8 @@ agent:
 const ASKING = FILE.replace("  cases: { from: recording:1 }\n", "");
 const SOONER = "thank you, Monday it comes";
 
+const SHOW = { verb: "show", args: [], flags: {}, folder: "" } as VerbRequest;
+
 const running = ({ records }: Shop) =>
 	records.experiments.running() as ExperimentRecord;
 const askedOf = (shop: Shop, version: string) =>
@@ -50,19 +55,21 @@ const conversationsOf = ({ records }: Shop, names: readonly string[]) =>
 	new Set(names.map((name) => records.cases.get(name)?.thread)).size;
 
 test("rule 1: a goal and a step are enough: it opens on today's commit, no case and no question, nothing sent", async () => {
-	const shop = shopOf({ conversations: 3 });
+	const shop = shopOf({ conversations: 0 });
+	shop.record(3, undefined, `${headOf(shop)}+0a1b2c3d`);
 	shop.records.recordings.stop();
 	shop.write(GOAL);
 	const { text, next, exit } = await shop.start();
 	expect(exit).toBe(0);
-	expect(text.split("\n").slice(0, 3)).toEqual([
+	// section 3's answer, no line more
+	expect(
+		text.replace(/\d{4}-\d\d-\d\d \d\d:\d\d/, "<when>").split("\n"),
+	).toEqual([
 		`exp:1 opened · measured from ${headOf(shop).slice(0, 7)}, today's commit`,
 		"  no case yet, recording is off",
 		"  no question yet: replays run, nothing is judged",
+		`  the latest recording: 2, <when>, 3 conversations on ${headOf(shop).slice(0, 7)}`,
 	]);
-	expect(text).toMatch(
-		/\n {2}the latest recording: 1, \d{4}-\d\d-\d\d \d\d:\d\d, 3 conversations\n/,
-	);
 	expect(next).toEqual(["gbench record on, then play the app"]);
 	expect(shop.sent).toEqual([]);
 	expect(running(shop).setup.rubric.criteria).toEqual([]);
@@ -244,6 +251,102 @@ test("the page: the conversations as they come, their first words, their cases a
 	await shop.finish();
 	shop.record(4, (n) => `later-${n}`);
 	expect(shown()).toMatchObject({ cases: 1, recorded: 2 });
+});
+
+test("runs kept without their model calls are no case, in start, try, show and on the page: why, and what to type; those kept with them are", async () => {
+	const shop = shopOf({ conversations: 1 });
+	shop.write(GOAL);
+	await shop.start();
+	shop.record(4, (n) => `customer-${n % 2}`, undefined, true);
+	const why =
+		"4 runs came in without their model calls, which capture keeps: none can be replayed";
+	const next = "gbench capture on, then play the app";
+	const again = await shop.start();
+	expect(again.text).toContain("  no case yet, recording is on\n");
+	expect(again.text).toContain(`\n  ${why}\n`);
+	expect(again.next).toEqual([next]);
+	const tried = await shop.tryIt(shop.worktree("a", SOONER), { cases: "2" });
+	expect(tried.text).toContain(`no case of shop/write yet; ${why}`);
+	expect(tried.text).not.toContain("called no model");
+	expect(tried.next).toEqual([next]);
+	const stands = showExperiment(shop.context, SHOW);
+	expect(stands.text).toContain("  works on shop/write, no case yet\n");
+	expect(stands.text).toContain(`\n  ${why}\n`);
+	expect(stands.next).toContain(next);
+	const page = () => Overview.of(shop.records).experiments[0];
+	expect(page()).toMatchObject({
+		recorded: 0,
+		conversations: [],
+		noCase: { why, next },
+	});
+
+	shop.record(3);
+	expect((await shop.start()).text).toContain(" · 3 conversations\n");
+	expect(page()?.recorded).toBe(3);
+	expect(page()?.noCase).toBeUndefined();
+});
+
+test("show before a version: no question yet and the conversations, the page's own; none, how to have some", async () => {
+	const shop = shopOf({ conversations: 1 });
+	shop.write(GOAL);
+	await shop.start();
+	const empty = showExperiment(shop.context, SHOW);
+	expect(empty.text.split("\n").slice(1, 3)).toEqual([
+		"  works on shop/write, no case yet",
+		"  no question yet",
+	]);
+	expect(empty.next).toEqual(["play the app: recording is on"]);
+
+	shop.record(3, (n) => `customer-${n % 2}`);
+	const some = showExperiment(shop.context, SHOW);
+	const [page] = Overview.of(shop.records).experiments;
+	expect(some.text.split("\n").slice(1, 5)).toEqual([
+		`  works on shop/write, ${page?.recorded} cases`,
+		"  no question yet",
+		...(page?.conversations ?? []).map(
+			({ said, runs }) => `  "${said}" · ${runs} run${runs > 1 ? "s" : ""}`,
+		),
+	]);
+	expect(page?.conversations).toHaveLength(2);
+	expect(some.next[0]).toStartWith("git worktree add ");
+});
+
+test("one count everywhere: the same words asked on two threads are one case, in start, try, show and on the page", async () => {
+	const shop = shopOf({ conversations: 1 });
+	shop.write(ASKING);
+	await shop.start();
+	recordConversations(shop.records, 4, {
+		first: 1,
+		askedOf: (n) => (n > 3 ? "the same words" : `question ${n}`),
+	});
+	expect((await shop.start()).text).toContain(" · 3 conversations\n");
+	expect(showExperiment(shop.context, SHOW).text).toContain(", 3 cases\n");
+	expect(Overview.of(shop.records).experiments[0]?.recorded).toBe(3);
+	expect(casesThere(shop.context, running(shop)).order).toHaveLength(3);
+});
+
+test("a folder whose code is a version's of an earlier experiment is that version, asked what the line asks; one of this experiment's is refused", async () => {
+	const shop = shopOf({ conversations: 3 });
+	shop.write(FILE);
+	await shop.start();
+	const first = shop.worktree("a", SOONER);
+	await shop.judged(shop.tryIt(first, { cases: "2" }));
+	await shop.finish();
+	await shop.start();
+	const same = shop.worktree("b", SOONER);
+	git(same, "commit", "--amend", "-qm", "said again", "--date", "2000-01-01");
+	const tried = await shop.judged(
+		shop.tryIt(same, { cases: "r2", replays: "3" }),
+	);
+	expect(tried.exit).toBe(0);
+	expect(askedOf(shop, "v1")).toEqual(["r2"]);
+
+	const other = shop.worktree("c", SOONER);
+	git(other, "commit", "--amend", "-qm", "and again", "--date", "2001-01-01");
+	const refused = await shop.tryIt(other, { cases: "r3", replays: "3" });
+	expect(refused.exit).toBe(2);
+	expect(refused.text).toContain("has committed the very code of v1");
+	expect(refused.next).toEqual(["gbench try v1 --cases r3 --replays 3"]);
 });
 
 test("a file refused stays on the page as it was written, its step with it", async () => {

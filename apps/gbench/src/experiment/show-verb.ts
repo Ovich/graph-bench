@@ -3,6 +3,7 @@
 
 import { existsSync } from "node:fs";
 import {
+	type ConversationThere,
 	EXIT,
 	type ExperimentStage,
 	questionWordOf,
@@ -31,7 +32,8 @@ import type {
 	VersionRecord,
 } from "../records";
 import { FIX_AT_LOAD, Versions } from "../versions";
-import { casesThere } from "./cases-picked";
+import { casesThere, playNext } from "./cases-picked";
+import { conversationsOf } from "./conversations-there";
 import { mostKeptGraphOf } from "./draft";
 import {
 	experimentOfVersion,
@@ -305,6 +307,26 @@ function confirmingLines(
 		: [];
 }
 
+/** `  "I ran the kitchen of a 40-seat…" · 9 runs · 3 replays`, as the page's list says it. */
+const conversationLine = ({
+	title,
+	said,
+	runs,
+	replays,
+}: ConversationThere): string =>
+	`  ${[
+		...(title ? [title] : []),
+		`"${said}"`,
+		plural(runs, "run"),
+		...(replays?.done
+			? [
+					replays.done < replays.of
+						? `${replays.done} of ${plural(replays.of, "replay")}`
+						: plural(replays.done, "replay"),
+				]
+			: []),
+	].join(" · ")}`;
+
 /** Where it stands: the goal, each version with one word a question, what is under way. */
 function standsAnswer(
 	context: VerbContext<Records>,
@@ -320,17 +342,32 @@ function standsAnswer(
 	const stood = Overview.stageIn(records, experiment);
 	const newest = versions.at(-1);
 	const firstNext = Overview.nextLineOf(stage);
+	const {
+		recorded,
+		conversations = [],
+		noCase,
+	} = conversationsOf(records, experiment);
+	// a conversation is a case (runs-cases-waves#D6): those its versions ran on, of those there are, as the page counts
+	const casesText = !recorded
+		? "no case yet"
+		: cases.threads && cases.threads < recorded
+			? `${cases.threads} of ${recorded} cases`
+			: plural(recorded, "case");
 	return answerOf(
 		context,
 		"show",
 		[
 			`${address} ${Overview.stateWordOf(records, phase, stage)}: ${question}`,
-			`  works on ${state.workOn}, ${plural(cases.count, "case")}`,
+			`  works on ${state.workOn}, ${casesText}`,
 			...(state.rubrics.length > 1
 				? rubricLines(state).map((each) => `  ${each}`)
 				: [
-						`  asks ${state.rubric.criteria.map(({ name }) => name).join(", ")}`,
+						state.rubric.criteria.length
+							? `  asks ${state.rubric.criteria.map(({ name }) => name).join(", ")}`
+							: "  no question yet",
 					]),
+			...(noCase ? [`  ${noCase.why}`] : []),
+			...conversations.map(conversationLine),
 			...versions.map(({ name }) => versionLine(records, experiment, name)),
 			...(goodEnough ? [`  good enough: ${goodEnough}`] : []),
 			...confirmingLines(records, experiment, original),
@@ -347,7 +384,9 @@ function standsAnswer(
 			newest
 				? `gbench show ${newest.name}`
 				: phase === "running"
-					? nextVersionOn(context, original).line
+					? recorded
+						? nextVersionOn(context, original).line
+						: (noCase?.next ?? playNext(records))
 					: "gbench start --help",
 		],
 		EXIT.done,

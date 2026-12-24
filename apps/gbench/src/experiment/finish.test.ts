@@ -251,7 +251,7 @@ test("T48: finish goes on past a call the API refused; the replays it made are s
 	}
 });
 
-test("T72: a check asked otherwise since has one right row, under the name in force; how sure in words; the versions' worktrees said at the first start", async () => {
+test("T72: a check asked otherwise since has one right row, under the name in force; how sure in words", async () => {
 	const shop = shopWith({ conversations: 24 });
 	mkdirSync(join(shop.folder, "checks"), { recursive: true });
 	writeFileSync(
@@ -264,13 +264,9 @@ test("T72: a check asked otherwise since has one right row, under the name in fo
 			`    names: { check: ./checks/names.mjs ${arg} }\n    length:`,
 		);
 	shop.write(withCheck("a"));
-	const first = await shop.start();
-	expect(first.text).toContain(
-		"versions live as git worktrees of your repo under ",
-	);
+	await shop.start();
 	shop.write(withCheck("b"));
-	const again = await shop.start();
-	expect(again.text).not.toContain("versions live as git worktrees");
+	await shop.start();
 	const worktree = shop.worktree("a", FIRST);
 	await shop.judged(shop.tryIt(worktree));
 	const answer = await shop.judged(shop.confirm(worktree, "8"));

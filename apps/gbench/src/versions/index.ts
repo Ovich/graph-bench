@@ -28,7 +28,7 @@ import {
 	committedIn,
 	dropUnusedFolders,
 	dropVersionsFolder,
-	packagesOf,
+	packagesLacking,
 	pinOriginal,
 	removeFolders,
 	replayRequiresOf,
@@ -77,8 +77,8 @@ export const Versions = {
 	commitsSince,
 	freeBranch,
 	refNamed,
-	/** What its packages are installed with in the bench's copy, or why they cannot be. */
-	packagesOf,
+	/** Why its packages cannot be installed in the bench's copy. */
+	packagesLacking,
 	pinOriginal,
 	serve,
 	/** The folder a version's server runs in. */

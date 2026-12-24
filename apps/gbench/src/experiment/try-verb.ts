@@ -141,15 +141,19 @@ async function tried(
 	const { records } = context;
 	const running = await experimentToTry(context);
 	const typed = asked.version();
-	const version = versionOf(context, typed, (twin) =>
-		gbenchLine(
-			"try",
-			twin,
-			"--replays",
-			String(
-				Math.max(...wantedOf(running.setup, twin).values(), REPLAYS) + REPLAYS,
-			),
-		),
+	const isAskedMore = Boolean(asked.only || asked.cases || asked.replays);
+	const version = versionOf(context, typed, running.setup.versions, (twin) =>
+		isAskedMore
+			? asked.lineOf(twin)
+			: gbenchLine(
+					"try",
+					twin,
+					"--replays",
+					String(
+						Math.max(...wantedOf(running.setup, twin).values(), REPLAYS) +
+							REPLAYS,
+					),
+				),
 	);
 	const { name } = version;
 	Work.pickedUpBy(asked.lineOf(name));

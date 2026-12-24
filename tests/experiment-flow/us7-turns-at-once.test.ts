@@ -1,4 +1,4 @@
-// Three people played by a script that sends each turn the moment the last one answered (runs-cases-waves#D3): every run
+// Three people played by a script that sends each turn the moment the last one answered (runs-cases-waves#D1): every run
 // the server made is kept, each once, whichever thread is busy when the bench looks. Each example, stand-in model, $0.
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";

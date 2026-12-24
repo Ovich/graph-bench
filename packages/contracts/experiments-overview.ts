@@ -208,6 +208,8 @@ export interface OverviewExperiment extends ExperimentLine {
 	recorded: number;
 	/** Each of them, in the order they came; until a version joins. */
 	conversations?: ConversationThere[];
+	/** None is a case though runs came in: why, and what to type. */
+	noCase?: { why: string; next: string };
 	spent: number;
 	/** The questions in force. */
 	questions: RubricCriterion[];

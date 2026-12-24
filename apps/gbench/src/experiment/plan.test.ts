@@ -43,7 +43,7 @@ test("several places of one conversation are one conversation", async () => {
 	expect(answer.text.split("\n")[0]).toEndWith(" · 4 conversations");
 });
 
-test("what installs its packages in the bench's copy is said; packages nothing says how to install are a fault before anything is paid", async () => {
+test("packages nothing says how to install are a fault before anything is paid", async () => {
 	const shop = shopWith();
 	const files = {
 		"langgraph.json":
@@ -67,11 +67,7 @@ test("what installs its packages in the bench's copy is said; packages nothing s
 	writeFileSync(join(shop.folder, "package-lock.json"), "{}");
 	expect((await shop.start()).exit).toBe(2);
 	committed({ "package-lock.json": "{}" });
-	const right = await shop.start();
-	expect(right.exit).toBe(0);
-	expect(right.text).toContain(
-		"\n  its packages, in the bench's copy: npm ci (package-lock.json)\n",
-	);
+	expect((await shop.start()).exit).toBe(0);
 });
 
 test("every fault at once and at its line; what only a case shows waits for the first try, which sends nothing either", async () => {
@@ -118,7 +114,7 @@ test("a step that ran in nothing recorded may be new: told, with those that did,
 	);
 	expect(answer.exit).toBe(0);
 	expect(answer.text).toContain(
-		"\n  nowhere ran in nothing recorded of shop; the steps that did: plan, write, send\n",
+		"\n  nowhere ran in nothing recorded of shop; the steps that did: plan, write, send",
 	);
 });
 
@@ -398,31 +394,24 @@ test("what would stop to ask the person: the rules Claude Code lacks, from its s
 	expect(rules).not.toContain("Bash(git -C ../app-work:*)");
 	// told as something to pass on, never as something to allow itself
 	const shop = shopWith();
-	const said = startVerb(shop.context, {
-		verb: "start",
-		args: [shop.path],
-		flags: {},
-		folder: shop.folder,
-		agentConfig: configFolder,
-	});
-	const { text } = await said;
+	const started = () =>
+		startVerb(shop.context, {
+			verb: "start",
+			args: [shop.path],
+			flags: {},
+			folder: shop.folder,
+			agentConfig: configFolder,
+		});
+	shop.write(FILE.replace("words 2-12", "wordz"));
+	const { text, exit } = await started();
+	expect(exit).toBe(2);
 	expect(text).toContain(
-		"to go on alone, these need the person's leave, in their settings: Bash(gbench:*), Bash(git worktree add:*), Bash(git -C ../shop-shop-work add:*), Bash(git -C ../shop-shop-work commit:*)",
+		"to go on alone, these need the person's leave, in their settings: Bash(gbench:*), Bash(git worktree add:*), Bash(git -C ../shop-work add:*), Bash(git -C ../shop-work commit:*)",
 	);
 	expect(text).not.toMatch(/prompts off|settings\.json/);
-	// a file refused tells them all the same
-	shop.write(FILE.replace("words 2-12", "wordz"));
-	const refused = await startVerb(shop.context, {
-		verb: "start",
-		args: [shop.path],
-		flags: {},
-		folder: shop.folder,
-		agentConfig: configFolder,
-	});
-	expect(refused.exit).toBe(2);
-	expect(refused.text).toContain(
-		"to go on alone, these need the person's leave",
-	);
+	// opened, the answer says the experiment alone (runs-cases-waves, section 3)
+	shop.write(FILE);
+	expect((await started()).text).not.toContain("the person's leave");
 	expect(missing({ allow: rules })).toEqual([]);
 	// a folder above it opens it too, however its home is written; another's does not
 	expect(

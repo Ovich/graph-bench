@@ -161,7 +161,7 @@ type RunEnding = {
 
 /**
  * The run, ended on the server, when a later one was sent on its thread: what the thread says is then the later one's,
- * busy while it answers (runs-cases-waves#D3).
+ * busy while it answers (runs-cases-waves#D1).
  */
 async function endedBeforeNextTurn(
 	server: ServerConnection,

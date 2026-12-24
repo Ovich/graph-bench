@@ -50,7 +50,7 @@ test("the goal, each version with one word a question, what was sent and what is
 	expect(untimed).toEqual([
 		// V8-9, D5-1: no line at work, nothing left stopped: idle, never running
 		"exp:1 idle: Customers learn when their order arrives",
-		"  works on shop/write, 6 cases",
+		"  works on shop/write, 6 of 12 cases",
 		"  asks says when, kind, length",
 		"  v1 · it says: Monday it comes, thank you · better says when · no loss seen kind, length",
 		"  v2 · it says: it comes · worse says when, kind · no loss seen length",

@@ -128,6 +128,8 @@ export interface Shop {
 		count: number,
 		threadOf?: (n: number) => string,
 		commit?: string,
+		/** Played in an app whose capture is off: no model call of them is kept. */
+		isCaptureOff?: boolean,
 	) => void;
 	/** The cases its versions were asked to run on, by name. */
 	cases: () => string[];
@@ -287,13 +289,14 @@ export function shopWith({
 				request("finish", made, { confirm: true, ...(cases ? { cases } : {}) }),
 			),
 		judging,
-		record: (count, threadOf, commit) => {
+		record: (count, threadOf, commit, isCaptureOff) => {
 			records.recordings.stop();
 			const first = records.runs.list({ limit: 1_000 }).length;
 			recordConversations(records, count, {
 				first,
 				...(threadOf ? { threadOf } : {}),
 				...(commit ? { commit } : {}),
+				...(isCaptureOff ? { isCaptureOff } : {}),
 			});
 		},
 		cases: () => {
@@ -324,6 +327,8 @@ export function recordConversations(
 		first = 0,
 		config = CONFIG,
 		commit = "",
+		isCaptureOff = false,
+		askedOf = (n) => `question of r${n}`,
 	}: Pick<ShopMade, "silent" | "threadOf"> & {
 		graph?: string;
 		/** What they ran with; null: nothing. */
@@ -331,13 +336,18 @@ export function recordConversations(
 		/** How many runs there are before. */
 		first?: number;
 		commit?: string;
+		isCaptureOff?: boolean;
+		/** What the n-th asked; its own words unless told. */
+		askedOf?: (n: number) => string;
 	} = {},
 ): void {
 	records.recordings.start();
 	// the last first: r1 is the newest of them, so a count takes r1, r2, r3
 	for (let n = first + count; n > first; n--)
 		recordRun(records, { graphId: graph, name: `r${n}` }, threadOf(n), {
-			isCalling: !silent.includes(n),
+			isCalling: !silent.includes(n) && !isCaptureOff,
+			byBench: !isCaptureOff,
+			topic: askedOf(n),
 			config,
 			commit,
 		});
@@ -349,10 +359,14 @@ function recordRun(
 	threadId: string,
 	{
 		isCalling,
+		byBench,
+		topic,
 		config,
 		commit,
 	}: {
 		isCalling: boolean;
+		byBench: boolean;
+		topic: string;
 		config: Record<string, unknown> | null;
 		commit: string;
 	},
@@ -361,15 +375,15 @@ function recordRun(
 		...run,
 		runId: `run-${run.name}`,
 		threadId,
-		startedBy: "graph-bench",
-		byBench: true,
+		startedBy: byBench ? "graph-bench" : "unknown",
+		byBench,
 		worktree: "",
 		commit,
-		input: { topic: `question of ${run.name}` },
+		input: { topic },
 		...(config ? { config } : {}),
 	});
 	records.runs.update(run, { status: "success" } as never);
-	const asked = { topic: `question of ${run.name}` };
+	const asked = { topic };
 	const states = [{}, asked, { ...asked, reply: "x" }];
 	["plan", "write", "send"].forEach((node, step) => {
 		records.state.addCheckpoint(run, {

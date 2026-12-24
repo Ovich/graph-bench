@@ -1,4 +1,4 @@
-// Turns sent the moment the last one answered (runs-cases-waves#D3): each run of a thread is kept, and each reads its own
+// Turns sent the moment the last one answered (runs-cases-waves#D1): each run of a thread is kept, and each reads its own
 // end, whatever the thread does when the bench looks. A stand-in server whose thread moves only as a run ends, as
 // Python's does.
 import { afterAll, beforeEach, expect, test } from "bun:test";

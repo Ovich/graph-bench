@@ -63,7 +63,7 @@ export function planOf(
 		held?.original ?? read.original ?? "HEAD",
 	);
 	if (!named) originalFault(found, read, held?.original);
-	const packages = packagesLines(found, folder, named?.commit);
+	packagesFault(found, folder, named?.commit);
 	if (found.faults.length) return faultyFile(path, found.faults);
 	const questions = questionsOf(read);
 	return {
@@ -83,7 +83,6 @@ export function planOf(
 				...(named && !held && !read.original
 					? uncommittedLines(folder, path)
 					: []),
-				...packages,
 				...storeLines(read, records),
 			],
 		},
@@ -133,21 +132,19 @@ function uncommittedLines(folder: string, path: string): string[] {
 		: [];
 }
 
-/** What the bench's copy of a commit installs; packages nothing says how to install are a fault: no server would start. */
-function packagesLines(
+/** Packages of a commit that nothing says how to install are a fault: no server would start in the bench's copy. */
+function packagesFault(
 	found: Faults,
 	folder: string,
 	commit: string | undefined,
-): string[] {
-	if (!commit) return [];
+): void {
+	if (!commit) return;
 	try {
-		const { installs, lacking } = Versions.packagesOf(folder, commit);
+		const lacking = Versions.packagesLacking(folder, commit);
 		if (lacking) found.at("work_on", lacking);
-		return installs ? [`its packages, in the bench's copy: ${installs}`] : [];
 	} catch (error) {
 		if (!(error instanceof VersionRefused)) throw error;
 		found.at("work_on", error.message);
-		return [];
 	}
 }
 

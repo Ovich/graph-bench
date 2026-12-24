@@ -165,8 +165,11 @@ async function confirmedOn(
 	cases: CasesTyped | undefined,
 ): Promise<VerbAnswer> {
 	const { records } = context;
-	const version = versionOf(context, asked, (twin) =>
-		gbenchLine("finish", twin, "--confirm"),
+	const version = versionOf(
+		context,
+		asked,
+		records.experiments.running()?.setup.versions ?? [],
+		(twin) => gbenchLine("finish", twin, "--confirm"),
 	);
 	const { name } = version;
 	const before = experimentOfVersion(records, name);
@@ -246,7 +249,7 @@ function confirmingAsked(
 	if (!unmet.order.length)
 		throw new Stopped(
 			`no conversation of ${unmet.of} is left to confirm ${name} on: a version of exp:${n} ran on each; the same line takes those played from now on`,
-			[playNext(records), again],
+			[playNext(records, unmet.lacking), again],
 		);
 	if (cases === undefined)
 		throw new Stopped(

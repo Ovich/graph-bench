@@ -36,12 +36,24 @@ export const conversationOf = ({
  * What each case counts as, by name: cases of one thread, the turns of one conversation, or of one recorded input are
  * not independent and count as one, joined through either. A run with no thread stands for itself.
  */
-export function threadsOf(cases: readonly CaseRecord[]): Map<string, string> {
-	const keys = new Map(cases.map((each) => [each.name, conversationOf(each)]));
-	// a whole graph's case is its conversation alone, its root's thread (T131 reopened): never joined by its input
+export const threadsOf = (cases: readonly CaseRecord[]): Map<string, string> =>
+	conversationsJoined(
+		cases.map((each) => ({
+			name: each.name,
+			conversation: conversationOf(each),
+			// a whole graph's case is its conversation alone, its root's thread (T131 reopened): never joined by its input
+			...(each.seed ? {} : { input: inputOf(each) }),
+		})),
+	);
+
+/** The same, of cases known by their conversation and by what their input is told from the others by. */
+export function conversationsJoined(
+	cases: readonly { name: string; conversation: string; input?: string }[],
+): Map<string, string> {
+	const keys = new Map(cases.map((each) => [each.name, each.conversation]));
 	for (const same of Map.groupBy(
-		cases.filter((each) => !each.seed),
-		inputOf,
+		cases.filter(({ input }) => input !== undefined),
+		({ input }) => input,
 	).values()) {
 		const joined = new Set(same.map(({ name }) => keys.get(name)));
 		const [kept = ""] = joined;

@@ -13,7 +13,7 @@ import {
 	READY_LIMIT_DEFAULT_S,
 } from "./consts";
 import { type CopySource, copySourceOf } from "./copied-files";
-import { installText, packagesInCommit } from "./packages";
+import { packagesInCommit } from "./packages";
 import { projectPlaceOf } from "./project-config";
 import {
 	checkoutOf,
@@ -239,19 +239,19 @@ export function versionServedFolder(at: VersionsAt, name: string): string {
 	return join(runFolderOf(at.records, versionNamed(at, name)), inRepo);
 }
 
-/** What puts a commit's packages in the bench's copy, as a line says it; or why nothing can. */
-export function packagesOf(
+/** Why nothing can put a commit's packages in the bench's copy; none where something does. */
+export function packagesLacking(
 	folder: string,
 	commit: string,
-): { installs?: string; lacking?: string } {
+): string | undefined {
 	const place = projectPlaceOf(folder);
 	const repoRoot = repoRootOf(folder);
-	const { install, ...needed } = packagesInCommit(place.config, {
+	const needed = packagesInCommit(place.config, {
 		repoRoot,
 		commit,
 		inRepo: relative(repoRoot, place.folder).replaceAll("\\", "/"),
 	});
-	return install ? { installs: installText(install) } : needed;
+	return needed.install ? undefined : needed.lacking;
 }
 
 /** A server `stop` ended: a version's current one, or one superseded that no version records any more (GUI-3). */

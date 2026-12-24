@@ -35,8 +35,6 @@ export const secretShapedLine = (paths: readonly string[]): string =>
 const RUNS_READ = 5_000;
 
 export interface PooledCases extends RecordedCases {
-	/** Every case that can be replayed, the oldest first; `cases` holds those looked into. */
-	listed: ListedCase[];
 	/** What a replay of the cases looked into does not reproduce, a line each: told, never refused. */
 	told: string[];
 	/** The hosts and nodes those cases reached outside the process, `node → host`. */
@@ -83,6 +81,7 @@ export function pooledCases(
 		listed,
 		refused: [],
 		silent: [],
+		callsUnkept: [],
 		told: [],
 		outside: [],
 	};

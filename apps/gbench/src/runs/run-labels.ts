@@ -23,6 +23,25 @@ export const commitOf = (folder: string): string =>
 		) as Reads),
 	);
 
+/** G-2: how long a checkout's version, read with three git runs, is taken again for the app's next runs. */
+const APP_COMMIT_KEPT_MS = 5_000;
+const APP_COMMITS_KEPT_MOST = 32;
+const commitsRead = new Map<string, { commit: string; at: number }>();
+
+/** The checkout's version as `commitOf` reads it, read once per few seconds: a recording makes runs by the dozen. */
+export function commitNowOf(folder: string): string {
+	const kept = commitsRead.get(folder);
+	if (kept && performance.now() - kept.at < APP_COMMIT_KEPT_MS)
+		return kept.commit;
+	const commit = commitOf(folder);
+	commitsRead.delete(folder);
+	commitsRead.set(folder, { commit, at: performance.now() });
+	// no cache without a bound: a project has a few checkouts
+	if (commitsRead.size > APP_COMMITS_KEPT_MOST)
+		commitsRead.delete(commitsRead.keys().next().value as string);
+	return commit;
+}
+
 /** `commitOf`, read without holding the instance. */
 export const commitOfSoon = async (folder: string): Promise<string> =>
 	versionOf(

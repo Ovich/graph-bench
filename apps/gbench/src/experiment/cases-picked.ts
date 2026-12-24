@@ -2,11 +2,10 @@
 import {
 	type CasesFound,
 	casesAsked,
-	conversationsPlayed,
 	drawOrder,
 	type ListedCase,
 } from "../cases";
-import { RECORD_ON_LINE } from "../lib/command-lines";
+import { CAPTURE_ON_LINE, RECORD_ON_LINE } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
 import type { CaseRecord, ExperimentRecord, Records } from "../records";
@@ -47,27 +46,40 @@ export interface CasesThere {
 	met: string[];
 	/** The graph, or its step. */
 	of: string;
-	/** Those that cannot be replayed, and the runs where the step called no model. */
-	refused: CasesFound["refused"];
-	silent: string[];
+	/** What came in and is no case. */
+	lacking: Lacking;
 }
 
-/** What fills an experiment: its graph's runs from now on (runs-cases-waves#D1). */
-export const playNext = (records: Records): string =>
-	records.recordings.current()
-		? "play the app: recording is on"
-		: `${RECORD_ON_LINE}, then play the app`;
+type Lacking = Pick<CasesFound, "refused" | "silent" | "callsUnkept">;
+
+/** What fills an experiment: its graph's runs from now on (runs-cases-waves#D1), kept with what a replay needs. */
+export const playNext = (
+	records: Records,
+	{ callsUnkept }: Partial<Lacking> = {},
+): string => {
+	const lines = [
+		...(callsUnkept?.length ? [CAPTURE_ON_LINE] : []),
+		...(records.recordings.current() ? [] : [RECORD_ON_LINE]),
+	];
+	return lines.length
+		? `${lines.join(", then ")}, then play the app`
+		: "play the app: recording is on";
+};
 
 type Context = Pick<VerbContext<Records>, "records" | "folder">;
 
 /** What was recorded for the experiment since it opened, or where its file says; `only`, those looked into. */
 export const casesFoundOf = (
 	{ records, folder }: Context,
-	{ opened, setup }: ExperimentRecord,
+	{ opened, ended, setup }: ExperimentRecord,
 	only: readonly string[] = [],
 ): CasesFound => {
 	const { workOn, cases } = setup.file.read;
-	return casesAsked(records, folder, workOn, cases, { openedAt: opened, only });
+	return casesAsked(records, folder, workOn, cases, {
+		openedAt: opened,
+		...(ended ? { endedAt: ended } : {}),
+		only,
+	});
 };
 
 /**
@@ -81,7 +93,10 @@ export function casesThere(
 	version?: string,
 ): CasesThere {
 	const { setup } = experiment;
-	const { listed, refused, silent } = casesFoundOf(context, experiment);
+	const { listed, refused, silent, callsUnkept } = casesFoundOf(
+		context,
+		experiment,
+	);
 	const picked = version === undefined ? [] : pickedOf(setup, version);
 	const own = version === undefined ? [] : casesAskedOf(setup, version);
 	const { drawn, named } = casesByHow(setup);
@@ -95,8 +110,7 @@ export function casesThere(
 		listed,
 		met: casesDrawn(setup),
 		of: stepText(setup.file.read.workOn),
-		refused,
-		silent,
+		lacking: { refused, silent, callsUnkept },
 	};
 }
 
@@ -133,32 +147,43 @@ export function casesUnmet(
 
 /** None of its conversations carries the tags the file asks for: said, or nobody would know why there is no case. */
 export function noneTaggedText(
-	records: Records,
+	{ records, folder }: Context,
 	{ opened, setup }: ExperimentRecord,
 ): string | undefined {
 	const { workOn, cases } = setup.file.read;
 	const { tags = [], ...untagged } = cases;
 	if (workOn.step || !tags.length) return undefined;
-	const { length } = conversationsPlayed(records, workOn, untagged, {
+	const { listed } = casesAsked(records, folder, workOn, untagged, {
 		openedAt: opened,
 	});
-	return length
-		? `none of the ${plural(length, "conversation")} there is tagged ${tags.join(", ")}`
+	const { size } = new Set(listed.map(({ conversation }) => conversation));
+	return size
+		? `none of the ${plural(size, "conversation")} there is tagged ${tags.join(", ")}`
 		: undefined;
 }
 
 /** `9 conversations of shop/write`; none yet, why, as far as what was recorded says. */
-export const casesThereText = ({
-	order,
-	of,
-	refused,
-	silent,
-}: CasesThere): string => {
-	const [first] = refused;
-	return [
+export const casesThereText = ({ order, of, lacking }: CasesThere): string =>
+	[
 		order.length
 			? `${plural(order.length, "conversation")} of ${of}`
 			: `no case of ${of} yet`,
+		...lackingTexts(lacking),
+	].join("; ");
+
+/** Why runs that came in are no case, by what they lack. */
+export function lackingTexts({
+	refused,
+	silent,
+	callsUnkept,
+}: Lacking): string[] {
+	const [first] = refused;
+	return [
+		...(callsUnkept.length
+			? [
+					`${plural(callsUnkept.length, "run")} came in without ${callsUnkept.length === 1 ? "its" : "their"} model calls, which capture keeps: none can be replayed`,
+				]
+			: []),
 		...(silent.length
 			? [`${plural(silent.length, "run")} called no model there`]
 			: []),
@@ -167,8 +192,8 @@ export const casesThereText = ({
 					`${plural(refused.length, "case")} cannot be replayed, ${first.source}: ${first.why}`,
 				]
 			: []),
-	].join("; ");
-};
+	];
+}
 
 /** `3 of 8 were played on 5f2de22a, not on the original's 9b81f20`; none where all were on it, or nobody knows. */
 export function playedElsewhereText(
