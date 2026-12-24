@@ -7,7 +7,6 @@ import {
 	standingWordOf,
 } from "@graph-bench/contracts";
 import { Compare, type Confirmation, confirmationOf } from "../compare";
-import { plural } from "../lib/plural";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { casesCountedText } from "./cases-picked";
 import { referenceOf } from "./experiment-state";
