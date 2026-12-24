@@ -151,8 +151,6 @@ test.skipIf(process.platform === "win32")(
 				"bun",
 				entry,
 				"record",
-				"--ok",
-				"yes",
 				"bun",
 				"-e",
 				"process.on('SIGTERM', () => { console.log('app got SIGTERM'); process.exit(0) }); console.log('ready'); setInterval(() => {}, 1000)",
@@ -162,7 +160,8 @@ test.skipIf(process.platform === "win32")(
 		const reader = ran.stdout.getReader();
 		let out = "";
 		const until = Date.now() + 30_000;
-		while (!out.includes("ready") && Date.now() < until)
+		// its own line: a refusal says the whole command back, these words in it
+		while (!/^ready$/m.test(out) && Date.now() < until)
 			out += new TextDecoder().decode((await reader.read()).value);
 		ran.kill("SIGTERM");
 		for (;;) {
@@ -170,7 +169,7 @@ test.skipIf(process.platform === "win32")(
 			if (done) break;
 			out += new TextDecoder().decode(value);
 		}
-		expect(out).toContain("app got SIGTERM");
+		expect(out).toMatch(/^app got SIGTERM$/m);
 		expect(await ran.exited).toBe(0);
 	},
 	60_000,
