@@ -638,7 +638,7 @@ function overCapAtEnd(
 	// those in flight came back cheaper than reckoned: the rest fits after all, and the line goes on when typed again
 	return over?.needs === undefined
 		? new Stopped(
-				`${plural(left.length, "replay")} to go, within the project's cap again: ${asked.againLine} goes on`,
+				`${plural(left.length, "replay")} to go, within the project's budget again: ${asked.againLine} goes on`,
 				[asked.againLine],
 				EXIT.stillRunning,
 			)

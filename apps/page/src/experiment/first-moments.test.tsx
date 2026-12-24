@@ -253,7 +253,7 @@ test("the first version's line stopped for the person: their turn, in the same l
 	});
 	const saidOf = (at: typeof experiment) => goingOnIn(at, Date.now());
 	const refused = stoppedBy(
-		"over the project's cap: 6 replays (est. $0.060); nothing sent",
+		"over the project's budget: 6 replays (est. $0.060); nothing sent",
 		"gbench budget 2.40 --ok '<their words>'",
 	);
 	expect(saidOf(refused)).toEqual({
@@ -265,7 +265,7 @@ test("the first version's line stopped for the person: their turn, in the same l
 		turnOf: "v1",
 	});
 	expect(
-		saidOf(stoppedBy("no spending cap set", "gbench budget <dollars> --ok ''")),
+		saidOf(stoppedBy("no budget set", "gbench budget <dollars> --ok ''")),
 	).toMatchObject({
 		what: "Tell your agent how much it may spend.",
 		far: "v1 waits: its replays need a budget.",

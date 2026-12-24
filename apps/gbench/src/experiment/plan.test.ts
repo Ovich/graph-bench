@@ -285,7 +285,7 @@ test("what keeps a question from any result is said, and it opens: nothing to wi
 	);
 	const facts = [
 		"plan never ran after write in what is recorded: what is improved there may never be seen at the end",
-		"nothing is asked under better: a version can be worse here, or lose nothing, never better",
+		"nothing is asked under better: a version is only checked for getting worse, nothing says what it is to improve",
 	];
 	const told = await shop.start();
 	expect(told.exit).toBe(0);

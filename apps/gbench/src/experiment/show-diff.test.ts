@@ -100,7 +100,7 @@ test("one side crashed: said with its cause, never its whole other side as remov
 	await shop.tryIt(shop.worktree("a", "Monday it comes"));
 	const { text } = read(shop, "v1");
 	expect(text).toContain(
-		"v1 failed: TypeError: no day; the original answered on its side",
+		"v1 failed: TypeError: no day; the original gave an output",
 	);
 });
 
@@ -109,7 +109,7 @@ test("judged: the replay it lost most, then a case's replays, one replay; on the
 	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", "it comes")));
 	const { text, next } = read(shop, "v1");
-	expect(text).toContain(", the one it lost most · 0 lines the same");
+	expect(text).toContain(", the one it was worst on · 0 lines the same");
 	expect(text).toContain("  + it comes");
 	const name = next[0]?.split("/")[1];
 	const its = read(shop, `v1/${name}`).text;
@@ -119,7 +119,7 @@ test("judged: the replay it lost most, then a case's replays, one replay; on the
 		),
 	);
 	expect(its.match(/^replay \d of 3/gm)).toHaveLength(3);
-	expect(its.match(/the one it lost most/g)).toHaveLength(1);
+	expect(its.match(/the one it was worst on/g)).toHaveLength(1);
 	expect(read(shop, `exp:1/v1/${name}/2`).text).toContain("replay 2 of 3");
 	// the version's own show, which lost, says to read it so
 	expect(read(shop, "v1", { diff: false }).next).toEqual([

@@ -530,7 +530,7 @@ function stepsAnswer(
 			{
 				kind: "state-steps",
 				address,
-				summary: `${at}: no node ${options.node} ran; its nodes: ${knownNodes.join(", ") || "none"}`,
+				summary: `${at}: no step ${options.node} ran; its steps: ${knownNodes.join(", ") || "none"}`,
 				lines: [],
 				next: knownNodes
 					.slice(0, 3)

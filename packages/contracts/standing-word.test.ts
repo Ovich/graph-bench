@@ -4,22 +4,39 @@ import { replaysWentWords, scoreWordOf, standingWordOf } from ".";
 
 const NONE = "no clear difference";
 
-test("a question that must not worsen reads no loss seen only with no case down; a loss not clear can't tell", () => {
-	const word = (
-		guardrail?: Parameters<typeof standingWordOf>[0]["guardrail"],
-	) => standingWordOf({ standing: NONE, ...(guardrail ? { guardrail } : {}) });
-	expect(word("no drop seen")).toBe("no loss seen");
-	expect(word("drop not clear")).toBe("can't tell");
-	expect(word("cannot break")).toBe("can't tell");
-	expect(word("breached")).toBe("worse");
-	expect(word()).toBe("can't tell");
+test("a criterion that must not get worse reads by the rule of any other: its interval's, whatever its cases did", () => {
+	const word = (standing: Parameters<typeof standingWordOf>[0]["standing"]) =>
+		standingWordOf({
+			standing,
+			guardrail: true,
+			went: { better: 2, same: 1, worse: 3 },
+		});
+	expect(word("worse")).toBe("worse");
+	expect(word("better")).toBe("better");
+	expect(word(NONE)).toBe("can't tell");
+	expect(word("nothing to read")).toBe("can't tell");
+	expect(word("tied")).toBe("same");
+});
+
+test("equal on every replay is same, however wide its interval, whether it must not get worse or is to improve", () => {
+	const wide = { value: 0.5, low: 0.1, high: 0.9 };
+	const word = (better: number, worse: number, guardrail?: true) =>
+		standingWordOf({
+			standing: NONE,
+			grader: "pairwise",
+			winRate: wide,
+			went: { better, same: 5, worse },
+			...(guardrail ? { guardrail } : {}),
+		});
+	expect([word(0, 0), word(0, 0, true)]).toEqual(["same", "same"]);
+	expect([word(1, 1), word(0, 1, true)]).toEqual(["can't tell", "can't tell"]);
+	expect(standingWordOf({ standing: NONE })).toBe("can't tell");
 	expect(
-		standingWordOf({ standing: "better", guardrail: "no drop seen" }),
-	).toBe("better");
-	expect(
-		standingWordOf({ standing: "nothing to read", guardrail: "no drop seen" }),
+		standingWordOf({
+			standing: "not judged yet",
+			went: { better: 0, same: 2, worse: 0 },
+		}),
 	).toBe("can't tell");
-	expect(standingWordOf({ standing: "tied" })).toBe("same");
 });
 
 test("T51: same only on an interval within the band of no change", () => {

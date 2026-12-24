@@ -171,7 +171,7 @@ export function rubricCheckFault(
 		return `check ${name}: its default export is not a function ({ nodes, sources, arg, reference }) => ({ pass, why }) or ({ right, of, why })`;
 	return isNodesDeclared(probed.nodes)
 		? undefined
-		: `check ${name}: declares no nodes: export const nodes = ["<node>", …] or "*"`;
+		: `check ${name}: declares no steps: export const nodes = ["<step>", …] or "*"`;
 }
 
 const isCount = (value: unknown): value is number =>

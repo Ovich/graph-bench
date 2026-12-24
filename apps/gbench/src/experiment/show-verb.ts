@@ -17,6 +17,7 @@ import {
 } from "@graph-bench/contracts";
 import { inFewWords } from "../cases";
 import {
+	answeredBy,
 	Compare,
 	judgesOf,
 	labelledOtherwise,
@@ -76,7 +77,6 @@ import { diffAnswer } from "./show-diff";
 import { stageTimeLine } from "./stage-times";
 import { comparisonOf, newestComparisonOf } from "./standing-comparison";
 import {
-	answeredBy,
 	askedText,
 	caseOfOriginalPageOf,
 	EARLIER_RUBRIC,
@@ -344,7 +344,7 @@ function namingNothing(
 	);
 	if (pair)
 		return {
-			says: `${part} is a pair of ${version}, of ${pair.case}: it comes right after the version`,
+			says: `${part} compares two replays of ${pair.case}: it comes right after the version`,
 			works: `exp:${n}/${version}/${part}`,
 		};
 	const wanted = ["a replay's number", "a model call's number"][at];
@@ -686,7 +686,7 @@ function versionAnswer(
 		? ["gbench judge"]
 		: isEnded
 			? [tryLine]
-			: found?.isConfirmed
+			: found?.kind === "confirmed"
 				? [gbenchLine("finish")]
 				: nextOfPartial(context, experiment, verdict).lines;
 	return {
@@ -766,7 +766,7 @@ const judgingSum = (
 
 const SIGN = { times: "×", less: "−", more: "+", is: "=", part: " " } as const;
 
-/** How the replays judged lead to the judgments (runs-cases-waves#D39): `24 replays judged`, `× 4 questions a judge answers`. */
+/** How the replays judged lead to the judgments (runs-cases-waves#D39): `24 replays judged`, `× 4 criteria a judge answers`. */
 const sumLines = (sum: readonly SumLine[]): string[] =>
 	labelled("judging", sum, ({ says, count, by }) =>
 		by ? `${SIGN[by]} ${count} ${says}` : `${count} ${says}`,

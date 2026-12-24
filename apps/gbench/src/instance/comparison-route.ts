@@ -194,10 +194,8 @@ const couldHideIn = ({ verdicts }: ComparisonState): Record<string, number> =>
 	Object.fromEntries(
 		verdicts
 			.filter(
-				(verdict) =>
-					verdict.guardrail &&
-					verdict.standing === "no clear difference" &&
-					standingWordOf(verdict) !== "worse",
+				({ guardrail, standing }) =>
+					guardrail && standing === "no clear difference",
 			)
 			.map((verdict) => [verdict.reading, Compare.couldHideOf(verdict)]),
 	);
@@ -418,7 +416,8 @@ export async function pairDetailResponse(
 	const since = record && Experiment.pairsSince(records, record);
 	const asked = since?.find((each) => each.id === pairId);
 	const of = pair ?? asked;
-	if (!record || !of) return missing(`no pair ${pairId} in compare:${n}`);
+	if (!record || !of)
+		return missing(`compare:${n} compares no two replays named ${pairId}`);
 	return pairResponse(
 		records,
 		record.setup.experiment,
@@ -524,7 +523,7 @@ export async function replayPairResponse(
 export function sampleRunResponse(records: Records, url: URL): Response {
 	const id = url.searchParams.get("id") ?? "";
 	const sample = records.samples.get(id);
-	if (!sample) return missing(`no sample ${id}`);
+	if (!sample) return missing(`no replay ${id}`);
 	const found = records.cases.get(sample.caseName);
 	const run: SampleRun = {
 		sample: sampleViewOf(sample),

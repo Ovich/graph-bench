@@ -181,7 +181,7 @@ test("V1-19, V1-23, V1-22: a confirmation is one box from its first replay to it
 	expect(seenAt).toEqual(["replays", "replays judged"]);
 	expect(boxes()).toBe(before);
 	const { stage, confirmation } = versionSeen(shop, "v1") ?? {};
-	expect(stage).toMatchObject({ at: 4, words: "confirmation done" });
+	expect(stage).toMatchObject({ at: 4, words: "confirmation · confirmed" });
 	const box = boxOf(shop, "v1", 4);
 	const { at = "", judgedAt = "" } =
 		seen(shop).comparisons.find(({ n }) => n === confirmation) ?? {};
@@ -301,7 +301,7 @@ test("V1-34: a version refused before anything of it ran leaves no row, by try o
 		"v2",
 		new ReplayEnded(
 			{ kind: "refused", stepGoneFrom: "v2" },
-			"not replayable: v2's shop has no node write; its steps: plan, send",
+			"not replayable: v2's shop has no step write; its steps: plan, send",
 		),
 	);
 	const lost = shop.worktree("b", LATER);
@@ -311,7 +311,7 @@ test("V1-34: a version refused before anything of it ran leaves no row, by try o
 	]) {
 		const refused = await line();
 		expect(refused.exit).toBe(EXIT.refused);
-		expect(refused.text).toContain("has no node write");
+		expect(refused.text).toContain("has no step write");
 		expect([JSON.stringify(seen(shop)), shownOf(shop, "exp:1")]).toEqual(
 			before,
 		);

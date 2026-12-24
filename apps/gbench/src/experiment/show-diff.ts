@@ -79,9 +79,7 @@ function apartOf(
 	const [one, other] = [crash(reference, against), crash(version, sample)];
 	if (one && other) return `${other}; ${one}`;
 	const crashed = one ?? other;
-	return (
-		crashed && `${crashed}; ${one ? version : reference} answered on its side`
-	);
+	return crashed && `${crashed}; ${one ? version : reference} gave an output`;
 }
 
 /** What a reader gives is text already; an output is read for the texts it holds. */
@@ -136,7 +134,7 @@ function partOf(
 	const unchanged = `nothing changed${alsoIn.length ? `, but in replay ${alsoIn.join(", ")}` : ""}`;
 	return {
 		head: [
-			`replay ${shown.replay} of ${shown.of}${isMostLost && shown.of > 1 ? ", the one it lost most" : ""}`,
+			`replay ${shown.replay} of ${shown.of}${isMostLost && shown.of > 1 ? ", the one it was worst on" : ""}`,
 			apart ?? (isSame ? unchanged : `${plural(same, "line")} the same`),
 		].join(" · "),
 		lines: texts.flatMap(({ readings, changed }) =>

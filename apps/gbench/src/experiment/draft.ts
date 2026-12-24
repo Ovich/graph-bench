@@ -216,7 +216,7 @@ function draftText(
 			: "  # may pay for: [<model>, …], the models its replays may call; gbench try names those that were played",
 		`  safe to replay: ${outside.length ? quoted(placeholderOf(`all, once replaying writes and sends nothing for real; reached outside: ${outside.join(", ")}`)) : "all"}`,
 		"  better:",
-		`    ${quoted(placeholderOf("a name"))}: ${quoted(placeholderOf("which of two is better, a question in plain words"))}`,
+		`    ${quoted(placeholderOf("a name"))}: ${quoted(placeholderOf("which of two is better, a criterion in plain words"))}`,
 		"",
 	].join("\n");
 }

@@ -5,6 +5,7 @@
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import type { RubricCriterion } from "@graph-bench/contracts";
+import { plural } from "../lib/plural";
 import type {
 	ComparisonSetup,
 	DrawnPair,
@@ -240,7 +241,7 @@ function givenPairs<T>(
 	const gaveOf = (id: string) => {
 		const sample = state.byId.get(id);
 		const given: Given<T> = !sample
-			? { nothing: "no sample" }
+			? { nothing: "no replay" }
 			: sample.failed
 				? { nothing: sample.failed }
 				: givenOf(sample);
@@ -322,7 +323,7 @@ function readablePairs(
 		{ ...state.asked.scripts, name: question.reader },
 	);
 	const givenOf = (id: string): Given<string> => {
-		const text = read.get(id) ?? { leftOut: "no sample" };
+		const text = read.get(id) ?? { leftOut: "no replay" };
 		if (typeof text !== "string")
 			// with no reader, a step that gave no output on this case
 			return question.reader
@@ -656,7 +657,9 @@ function drawChecks(
 		return typeof mark === "string" ? [mark] : [];
 	});
 	if (failed || broke.length)
-		state.checksFailed.push(failed ?? `${broke[0]} (${broke.length} samples)`);
+		state.checksFailed.push(
+			failed ?? `${broke[0]} (${plural(broke.length, "replay")})`,
+		);
 	const givenOf = (id: string): Given<CheckMark> => {
 		const mark = marks.get(id);
 		return mark && typeof mark === "object"

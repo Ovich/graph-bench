@@ -115,7 +115,7 @@ type Form = "whole" | "cases first" | "close" | "uncounted";
 const FORMS: readonly Form[] = ["whole", "cases first", "close", "uncounted"];
 
 /** The widest a result says: its column holds room for it throughout. */
-const WIDEST_RESULT = "= no loss seen";
+const WIDEST_RESULT = "~ can't tell";
 /** The least the interval's cell is read in: its words beside its graph; its graph alone, under its head's words. */
 const INTERVAL_LEAST: Record<Form, number> = {
 	whole: 190,

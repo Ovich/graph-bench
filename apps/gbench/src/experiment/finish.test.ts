@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { setCap } from "../cost/spending-cap";
 import { parseCommand, verbHelpText } from "../lib/verb-table";
 import type { Finished } from "./finished";
+import { Overview } from "./overview";
 import { FILE, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 
@@ -108,7 +109,7 @@ test("confirmed on cases no version ran on: the version and the original replaye
 	expect(shop.records.experiments.running()?.n).toBe(1);
 });
 
-test("nothing asked to win: confirmed where no loss is seen on the new conversations, not where it can't tell", async () => {
+test("nothing asked under better: confirmed where every one is better or the same on the new cases, not where one is worse", async () => {
 	const finishedWith = async (reply: string) => {
 		const shop = shopWith({ conversations: 24 });
 		shop.write(FILE.replace(/ {2}better:\n.*\n/, ""));
@@ -121,7 +122,7 @@ test("nothing asked to win: confirmed where no loss is seen on the new conversat
 		"· confirmed on 8 cases no version had run on · held: kind, length",
 	);
 	expect(await finishedWith("it comes")).toEndWith(
-		"· not confirmed on 8 cases no version had run on · got worse: kind",
+		"· not confirmed on 8 cases no version had run on · worse: kind",
 	);
 });
 
@@ -145,9 +146,15 @@ test("a version is confirmed on however few cases, and nothing holds it back or 
 	shop.context.say = (line) => told.push(line);
 	const two = await shop.judged(shop.confirm(worktree, "2"));
 	expect(two.text.split("\n")[0]).toEndWith(
-		"· not confirmed on 2 cases no version had run on · no clear difference: says when",
+		"· can't tell on 2 cases no version had run on · says when: worse 0 · same 0 · better 6 · 6 replays · score +100, interval −100 to +100",
 	);
 	expect(two.text).toContain("interval −100 to +100");
+	const v1 = Overview.experimentsOf(shop.records)[0]?.versions.at(-1);
+	expect(v1?.decided?.kind).toBe("can't tell");
+	expect(v1?.stage).toMatchObject({
+		words: "confirmation · can't tell",
+		cameTo: "can't tell",
+	});
 	const five = await shop.judged(shop.confirm(worktree, "5"));
 	expect(five.text.split("\n")[0]).toContain(
 		"· confirmed on 5 cases no version had run on · better again: says when",
@@ -186,13 +193,13 @@ test("SH-8: a confirmed version's show calls each part as finish does: the final
 test("questions changed on the way: the result under the first ones is told where it is another; what reads worse is named", async () => {
 	const shop = shopWith({ conversations: 24 });
 	await shop.start();
-	shop.write(FILE.replace("kind: Which", "facts: Which"));
+	shop.write(FILE.replace("says when: Which", "facts: Which"));
 	await shop.start();
 	const worktree = shop.worktree("a", "Monday, 10 % off, thank you");
 	await shop.judged(shop.tryIt(worktree));
 	const answer = await shop.judged(shop.confirm(worktree, "8"));
 	expect(answer.text).toContain(
-		"not confirmed on 8 cases no version had run on · got worse: facts",
+		"not confirmed on 8 cases no version had run on · worse: facts",
 	);
 	expect(answer.text).toContain(
 		"but           confirmed under the first rubric · better again: says when",
@@ -212,6 +219,29 @@ test("questions changed on the way: the result under the first ones is told wher
 	expect(looks).toHaveLength(1);
 });
 
+test("one that must not get worse and did: the version is confirmed all the same, the worse named beside it, in finish, show, the list and the report", async () => {
+	const shop = shopWith({ conversations: 24 });
+	shop.write(FILE.replace("kind: Which", "facts: Which"));
+	await shop.start();
+	const worktree = shop.worktree("a", "Monday, 10 % off, thank you");
+	await shop.judged(shop.tryIt(worktree));
+	const answer = await shop.judged(shop.confirm(worktree, "8"));
+	const said =
+		"confirmed on 8 cases no version had run on · better again: says when · worse: facts";
+	expect(answer.text).toContain(`· ${said}`);
+	expect(answer.next).toEqual(["gbench show v1"]);
+	const shown = showExperiment(shop.context, {
+		verb: "show",
+		args: ["v1"],
+		flags: {},
+		folder: shop.folder,
+	});
+	expect(shown.text).toContain(`\n  ${said}`);
+	expect(shown.next).toEqual(["gbench finish"]);
+	expect(readFileSync(finishedIn(answer).report, "utf8")).toContain(said);
+	expect(shop.records.decisions.of(1).at(-1)?.kind).toBe("confirmed");
+});
+
 test("no version: it ends with what was learnt, each version's result, what none won", async () => {
 	const shop = shopWith();
 	await shop.start();
@@ -221,7 +251,7 @@ test("no version: it ends with what was learnt, each version's result, what none
 	expect(answer.text).toContain("exp:1 ended: Customers learn when");
 	expect(answer.text).toContain("no version was confirmed");
 	expect(answer.text).toContain("v1 · it says: late · worse");
-	expect(answer.text).toContain("never won     says when");
+	expect(answer.text).toContain("never better  says when");
 	expect(shop.records.experiments.get(1)?.state).toBe("ended");
 	expect(readFileSync(finishedIn(answer).report, "utf8")).toContain(
 		"no version was confirmed",
@@ -247,7 +277,7 @@ test("not confirmed: what is next is a case it lost", async () => {
 	await shop.judged(shop.tryIt(worktree));
 	const answer = await shop.judged(shop.confirm(worktree, "8"));
 	const { finished } = finishedIn(answer);
-	expect(finished.isConfirmed).toBe(false);
+	expect(finished.kind).toBe("not confirmed");
 	expect(finished.held?.lost.length).toBeGreaterThan(0);
 	expect(answer.next).toEqual([
 		`gbench show v1/${finished.held?.lost[0]?.case}`,

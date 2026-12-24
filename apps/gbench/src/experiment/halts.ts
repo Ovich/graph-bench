@@ -35,7 +35,7 @@ const stopKeyOf = (n: number, version: string) => `exp:${n}/${version}`;
 const goesOn = (exit: VerbAnswer["exit"]) =>
 	exit === EXIT.done || exit === EXIT.stillRunning;
 
-/** `stopped · over the project's cap, a budget of $2.20 takes it to its end`: what stopped a version, and the cap it needs. */
+/** `stopped · over the project's budget, a budget of $2.20 takes it to its end`: what stopped a version, and the cap it needs. */
 export const stopTextOf = ({ words, needs }: VersionStop): string =>
 	needs === undefined
 		? words

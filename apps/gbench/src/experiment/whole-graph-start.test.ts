@@ -152,7 +152,7 @@ const filled = (text: string) =>
 			"Profiles that say only what the documents say",
 		)
 		.replace(
-			'"<fill: a name>": "<fill: which of two is better, a question in plain words>"',
+			'"<fill: a name>": "<fill: which of two is better, a criterion in plain words>"',
 			"true to the documents: Which profile says only what its documents say?",
 		);
 

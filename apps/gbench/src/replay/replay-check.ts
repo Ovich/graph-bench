@@ -57,7 +57,7 @@ export async function checkVersion(
 	const assistantId = await read("its graphs", () =>
 		assistantOf(checking, graph, versionName),
 	);
-	const steps = await read("its graph's nodes", () =>
+	const steps = await read("its graph's steps", () =>
 		stepsHolding(checking, assistantId, cases, versionName, through),
 	);
 	const lacking = await read("its state schema", () =>
@@ -176,7 +176,7 @@ async function stepsHolding(
 		if (!isDrawn(found.parent ? insideIds : topIds, path))
 			throw new ReplayEnded(
 				{ kind: "refused", stepGoneFrom: versionName },
-				`not replayable: ${versionName}'s ${found.graph} has no node ${path.slice(0, 2).join(":")}; its steps: ${topSteps.join(", ")}`,
+				`not replayable: ${versionName}'s ${found.graph} has no step ${path.slice(0, 2).join(":")}; its steps: ${topSteps.join(", ")}`,
 			);
 	}
 	if (through !== undefined && !topIds.includes(through))

@@ -595,7 +595,7 @@ test("T15b: the checkouts' earlier records gathered into the project at its firs
 	expect(shown.text).not.toContain("gathered");
 	const brief = await gbench(two);
 	expect(brief.text).toMatch(
-		/records of 2 checkouts gathered into this project on \d{4}-\d\d-\d\d \d\d:\d\d: (one|graph) kept, (one|graph) dropped \(their spend since the cap was set counted on it\); copies in /,
+		/records of 2 checkouts gathered into this project on \d{4}-\d\d-\d\d \d\d:\d\d: (one|graph) kept, (one|graph) dropped \(their spend since the budget was set counted on it\); copies in /,
 	);
 	expect(brief.text).toContain(
 		join(

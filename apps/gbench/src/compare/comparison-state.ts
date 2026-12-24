@@ -14,6 +14,7 @@ import {
 	scoreRangeWordsOf,
 	scoreSpanWordsOf,
 	spreadWordsOf,
+	standingWordOf,
 } from "@graph-bench/contracts";
 import { plural } from "../lib/plural";
 import {
@@ -343,35 +344,23 @@ const DELTAS_SHOWN = 5;
 const ofCases = (count: number, { n }: CriterionVerdict) =>
 	`${count} of ${plural(n, "case")}`;
 
-/** Beside the standing: the cases lost under a "better", the change that a "no clear difference" could hide. */
+/** What it came to, in the words show and the page say it; one with nothing read says that. */
+const cameToText = (verdict: CriterionVerdict): string =>
+	verdict.standing === "no clear difference"
+		? standingWordOf(verdict)
+		: verdict.standing;
+
+/** Beside the word: the cases it is worse on under a "better", the change that a "can't tell" could hide. */
 function beyondText(verdict: CriterionVerdict): string {
 	const { standing, winRate, difference, moved } = verdict;
-	if (standing === "better") return `, ${ofCases(moved.down, verdict)} lost`;
-	if (standing !== "no clear difference") return "";
+	if (standing === "better")
+		return `, worse on ${ofCases(moved.down, verdict)}`;
+	if (standingWordOf(verdict) !== "can't tell") return "";
 	const interval = winRate ?? difference;
 	// V6-2: in the one score unit
 	return interval
 		? `: ${scoreSpanWordsOf(verdict, interval)} would look the same`
 		: "";
-}
-
-/** What a guardrail's cases say, and what would breach it. */
-function guardrailText(verdict: CriterionVerdict): string {
-	const { guardrail, moved, breaksFrom, n } = verdict;
-	const down = `${ofCases(moved.down, verdict)} down${moved.up ? `, ${moved.up} up` : ""}`;
-	const would = breaksFrom ? `, ${breaksFrom} down would breach it` : "";
-	switch (guardrail) {
-		case "breached":
-			return `guardrail breached: ${down}`;
-		case "no drop seen":
-			return `guardrail: no drop seen in ${plural(n, "case")}${would}`;
-		case "drop not clear":
-			return `guardrail: ${down}, not clear${would}`;
-		case "cannot break":
-			return `guardrail cannot break on ${plural(n, "case")}${moved.down ? `, ${moved.down} down` : ""}`;
-		default:
-			return "guardrail not checked";
-	}
 }
 
 function verdictLines(
@@ -392,15 +381,15 @@ function verdictLines(
 	].filter(Boolean);
 	if (verdict.identical !== undefined)
 		return [
-			`  ${verdict.reading} (${verdict.grader}, ${nodes}): ${verdict.identical} pairs identical · tied · ${scoreRangeWordsOf(verdict)}`,
+			`  ${verdict.reading} (${answeredBy(verdict)}, ${nodes}): ${plural(verdict.identical, "replay")} with the same output · same · ${scoreRangeWordsOf(verdict)}`,
 		];
 	const said = [
-		`  ${verdict.reading} (${verdict.grader}, ${nodes}): ${state.selfCheck ? "" : `${b} ${verdict.standing}${beyondText(verdict)}`}`,
+		`  ${verdict.reading} (${answeredBy(verdict)}, ${nodes}): ${state.selfCheck ? "" : `${b} ${cameToText(verdict)}${beyondText(verdict)}`}`,
 		...figures,
 		verdict.grader === "programmatic" || !verdict.answered.of
 			? undefined
 			: `${verdict.answered.count}/${verdict.answered.of} answered`,
-		verdict.guardrail && guardrailText(verdict),
+		verdict.guardrail && "must not get worse",
 		spreadWordsOf(verdict),
 		verdict.selfCheck &&
 			`${verdict.selfCheck.measure} ${verdict.selfCheck.agreement ? `${verdict.selfCheck.agreement.count}/${verdict.selfCheck.agreement.of} ` : ""}${verdict.selfCheck.state}`,
@@ -449,7 +438,7 @@ function triedLines({
 	const chance =
 		lookText({ look, lookedIn }) ??
 		(judging
-			? `judging ${judging} of the same samples`
+			? `judging ${judging} of the same replays`
 			: `about ${byChance} reads better on a criterion by chance`);
 	const since = triedSince
 		? ` · ${plural(triedSince, "version")} tried since`
@@ -467,13 +456,32 @@ function triedLines({
 	];
 }
 
-/** `27 pairs · 9 cases from 2 threads`; the pairs alone when every case is a thread of its own; `1 pair` at one (V9-3). */
+/** `27 replays`, each beside one of the other side; of the original against itself, `9 times two replays`. */
 export const pairsText = ({
+	pairs,
+	isItself,
+}: {
+	pairs: number;
+	isItself: boolean;
+}) =>
+	isItself ? `${plural(pairs, "time")} two replays` : plural(pairs, "replay");
+
+export type AnsweredBy = "judge" | "check";
+
+/** Who answers a criterion, as it is said beside its name. */
+export const answeredBy = ({
+	grader,
+}: Pick<CriterionVerdict, "grader">): AnsweredBy =>
+	grader === "programmatic" ? "check" : "judge";
+
+/** `27 replays · 9 cases from 2 threads`; the replays alone when every case is a thread of its own. */
+export const comparedText = ({
 	pairs,
 	cases,
 	threads,
-}: Pick<ComparisonState, "pairs" | "cases" | "threads">) =>
-	`${plural(pairs, "pair")}${threads < cases ? ` · ${casesText(cases, threads)}` : ""}`;
+	selfCheck,
+}: Pick<ComparisonState, "pairs" | "cases" | "threads" | "selfCheck">) =>
+	`${pairsText({ pairs, isItself: selfCheck })}${threads < cases ? ` · ${casesText(cases, threads)}` : ""}`;
 
 /** The judge files whose answers are not all in. */
 export const filesWaiting = ({ files }: Pick<ComparisonState, "files">) =>
@@ -490,7 +498,7 @@ export function comparisonLines(
 			state.address,
 			`exp:${state.experiment}`,
 			state.selfCheck ? `self-check of ${state.a}` : `${state.a} vs ${state.b}`,
-			`${state.rubricNow > 1 ? `rubric ${state.rubric} of ${state.rubricNow} · ` : ""}${pairsText(state)}`,
+			`${state.rubricNow > 1 ? `rubric ${state.rubric} of ${state.rubricNow} · ` : ""}${comparedText(state)}`,
 			state.files.length
 				? `judges: ${state.files.length - waiting.length} of ${state.files.length} files in`
 				: "no judge",
@@ -503,7 +511,7 @@ export function comparisonLines(
 		),
 		...(state.failures ?? []).map(
 			(each) =>
-				`  ${each.version} failed on ${each.failed} of ${plural(each.of, "sample")}, each the worst there is where the other side answered: ${[...Map.groupBy(each.why, (why) => why)].map(([why, held]) => `${why}${held.length > 1 ? ` (${held.length})` : ""}`).join("; ")}`,
+				`  ${each.version} failed on ${each.failed} of ${plural(each.of, "replay")}, each the worst there is where the other side gave an output: ${[...Map.groupBy(each.why, (why) => why)].map(([why, held]) => `${why}${held.length > 1 ? ` (${held.length})` : ""}`).join("; ")}`,
 		),
 		...triedLines(state),
 		...state.checksFailed.map((failed) => `  check failed: ${failed}`),
@@ -527,7 +535,7 @@ export function comparisonLines(
 
 const sideWords = (each: PairJudgement): string => {
 	if (each.settled) return "settled";
-	if (each.failed && each.side === "pair") return "a failed sample";
+	if (each.failed && each.side === "pair") return "a failed replay";
 	if (each.shownFirst) return `${each.shownFirst} shown first`;
 	return each.side === "both" ? "a, b" : each.side;
 };
@@ -561,7 +569,7 @@ export function pairLines(
 	const answers = pairAnswersOf(records, comparison, pairId);
 	if (!pair || !answers) return undefined;
 	const picked = (value: number) =>
-		value === 1 ? setup.a : value === 0 ? setup.b : "tie";
+		`${setup.b} ${value === 1 ? "worse" : value === 0 ? "better" : "same"}`;
 	const shown = pairAddressesOf(records, comparison, pair);
 	return [
 		`compare:${comparison.n}/${pair.id} · case ${pair.case} · ${setup.a} ${shown.a} · ${setup.b} ${shown.b}`,

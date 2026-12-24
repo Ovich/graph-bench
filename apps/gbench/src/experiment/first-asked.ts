@@ -66,7 +66,7 @@ export function underFirst(
 	});
 	// those a version was to win on: what it was judged better on then, nobody asked
 	return confirmationOf(
-		found.filter(({ guardrail }) => guardrail === undefined),
+		found.filter(({ guardrail }) => !guardrail),
 		found,
 	);
 }

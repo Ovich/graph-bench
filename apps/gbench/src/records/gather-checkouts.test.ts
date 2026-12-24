@@ -158,7 +158,7 @@ test("the client's home: its repository's projects gathered by git's common dir,
 	records.close();
 	// T56: what it did kept in the project's home, said by the first reader only
 	expect(Records.takeSaidOnce(homeOf(main))).toBe(
-		`records of 4 checkouts gathered into this project on ${localTimeText(clock().toISOString())}: draft-fixtures kept, two, graph, ${basename(main)} dropped (their spend since the cap was set counted on it); copies in ${join(homeOf(main), "checkout-copies")}`,
+		`records of 4 checkouts gathered into this project on ${localTimeText(clock().toISOString())}: draft-fixtures kept, two, graph, ${basename(main)} dropped (their spend since the budget was set counted on it); copies in ${join(homeOf(main), "checkout-copies")}`,
 	);
 	expect(Records.takeSaidOnce(homeOf(main))).toBeUndefined();
 	// the checkouts' capture folders stay, retired (no switch, no hook.json); their records and instance records go

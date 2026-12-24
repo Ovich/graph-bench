@@ -11,6 +11,13 @@ interface DecisionRow {
 	at: string;
 }
 
+/** One found while there were two words: what could not be told was "not confirmed", its reason says which it was. */
+const kindNow = ({ kind, reason }: DecisionRow): Decision["kind"] =>
+	kind === "not confirmed" &&
+	/^(no clear difference|can't tell|nothing to read)\b/.test(reason)
+		? "can't tell"
+		: kind;
+
 export function decisionReadsOf(database: Database) {
 	return {
 		decisions: {
@@ -24,7 +31,7 @@ export function decisionReadsOf(database: Database) {
 					.map((row) => ({
 						n: row.n,
 						version: row.version,
-						kind: row.kind,
+						kind: kindNow(row),
 						reason: row.reason,
 						...(row.comparison === null ? {} : { comparison: row.comparison }),
 						at: row.at,

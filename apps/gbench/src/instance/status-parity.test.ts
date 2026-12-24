@@ -1149,7 +1149,7 @@ test("SH3-10 parity: a comparison before judging, each question's result on the 
 		["judge", "check"]
 			.map((by) => line.split(` ${reading} (${by}): `)[1])
 			.find(Boolean);
-	/** The label show says a question under (`not judged`, `no loss seen`), and its text after the name. */
+	/** The label show says a question under (`not judged`, `same`), and its text after the name. */
 	const cliOf = (reading: string) => {
 		const at = shown.findIndex(
 			(each) =>

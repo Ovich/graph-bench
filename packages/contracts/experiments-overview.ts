@@ -5,7 +5,6 @@
 import type {
 	CaseInterval,
 	CriterionStanding,
-	GuardrailState,
 	ReplaysWent,
 } from "./comparison";
 import type { Decision } from "./decision";
@@ -25,7 +24,8 @@ export interface OverviewVerdict {
 	standing: CriterionStanding;
 	winRate?: CaseInterval;
 	difference?: CaseInterval;
-	guardrail?: GuardrailState;
+	/** It must not get worse. */
+	guardrail?: true;
 	/** What it counts (its conversations) and how many of them went up and down: the verdict told in a line. */
 	n?: number;
 	/** The cases those conversations hold: where as many as `n`, each is one case, counted as cases (as the CLI's). */
@@ -122,6 +122,8 @@ export interface ExperimentStage {
 	judgments?: { done: number; of: number };
 	/** While a further wave is replayed, what the judging of those before it came to: its box keeps it. */
 	judged?: Pick<StageTimes, "done" | "of" | "waves">;
+	/** What the confirmation came to, once it is judged and `finish` read it. */
+	cameTo?: Decision["kind"];
 }
 
 /** How long a count under way has left, and how that was told (T150): the page's tooltip says `how`. */
@@ -236,7 +238,8 @@ export interface ExperimentLine {
 	/** Its best version so far, and the questions it is better or worse on; none while nothing reads better. */
 	best?: {
 		version: string;
-		confirmed?: true;
+		/** What confirming it came to, last. */
+		decided?: Decision["kind"];
 		results: {
 			criterion: string;
 			standing: "better" | "worse";

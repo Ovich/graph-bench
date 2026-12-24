@@ -445,7 +445,7 @@ export async function versionReplayed(
 				version.name,
 				{
 					kind: "over the cap",
-					words: "over the project's cap",
+					words: "over the project's budget",
 					needs: error.needs,
 				},
 				context.clock(),

@@ -376,7 +376,7 @@ test("pairs both ways round with the win rate's interval and each case's differe
 	expect(tone?.winRate?.value).toBe(1);
 	// 6 of 6 at 95 %: t(5) 2.571 over 6, as a rate
 	expect(tone?.winRate?.low).toBeCloseTo(1 - 2.571 / 12, 3);
-	expect(tone?.guardrail).toBe("no drop seen");
+	expect(tone?.guardrail).toBe(true);
 	expect(tone?.deltas).toHaveLength(6);
 	expect(facts?.difference?.value).toBe(2);
 	expect(facts?.standing).toBe("better");
@@ -391,8 +391,10 @@ test("pairs both ways round with the win rate's interval and each case's differe
 	const { records } = bench;
 	const shown = (address: string) =>
 		showComparisonAnswer({ records } as never, address).text;
-	expect(shown("compare:1")).toContain("tone (pairwise, draft): v2 better");
-	expect(shown("compare:1/p1")).toContain("tone · a shown first: v2 · stub");
+	expect(shown("compare:1")).toContain("tone (judge, draft): v2 better");
+	expect(shown("compare:1/p1")).toContain(
+		"tone · a shown first: v2 better · stub",
+	);
 	const [row] = pairRowsOf(records, drawn);
 	expect(row?.readings).toEqual([
 		{
@@ -412,14 +414,13 @@ test("pairs both ways round with the win rate's interval and each case's differe
 	]);
 });
 
-test("worse on every case breaches what must not worsen; a judge that picks by place contradicts itself on every pair", () => {
+test("worse on every case is worse; a judge that picks by place contradicts itself on every pair", () => {
 	const bench = benchWith([pairwise]);
 	withEveryCase(bench);
 	const drawn = bench.draw();
 	answerEvery(drawn, (first) => (first === "a" ? "A" : "B"));
 	const [tone] = bench.verdicts(drawn);
 	expect(tone?.standing).toBe("worse");
-	expect(tone?.guardrail).toBe("breached");
 	expect(tone?.deltas.map((each) => each.delta)).toEqual(CASES.map(() => -1));
 	const other = benchWith([pairwise]);
 	withEveryCase(other);
@@ -895,7 +896,7 @@ test("T55: judgments drawn through another reading than now are not counted: dra
 	expect(
 		readFileSync(join(again.setup.folder, "comparison.md"), "utf8"),
 	).toContain(
-		`# compare-${again.n}: original against v2, the cases worked on, 6 pairs\n\n- tone (pairwise, nodes draft): read through the reader own`,
+		`# compare-${again.n}: original against v2, the cases worked on, 6 replays\n\n- tone (judge, draft): read through the reader own`,
 	);
 });
 

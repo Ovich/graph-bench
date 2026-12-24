@@ -143,7 +143,7 @@ test("a run with recording off counts on the budget, and the next is held to it"
 	});
 	expect(refused.exit).toBe(2);
 	expect(refused.text).toContain(
-		"over the project's cap: a run of shop (priced as its last run gbench started, not kept)",
+		"over the project's budget: a run of shop (priced as its last run gbench started, not kept)",
 	);
 });
 

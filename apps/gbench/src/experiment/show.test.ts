@@ -53,8 +53,8 @@ test("the goal, each version with one word a question, what was sent and what is
 		"exp:1 idle: Customers learn when their order arrives",
 		"  works on shop/write, 6 of 12 cases",
 		"  asks says when, kind, length",
-		"  v1 · it says: Monday it comes, thank you · better says when · no loss seen kind, length · partial · 6 of 12 cases",
-		"  v2 · it says: it comes · worse says when, kind · no loss seen length · partial · 6 of 12 cases",
+		"  v1 · it says: Monday it comes, thank you · better says when · same kind, length · partial · 6 of 12 cases",
+		"  v2 · it says: it comes · worse says when, kind · same length · partial · 6 of 12 cases",
 		"  54 replays · $0.54 · left $49.46",
 		"  original replays · done · <took> · from <hh:mm>",
 		"  v2 replays · done · <took> · from <hh:mm>",
@@ -175,14 +175,14 @@ test("two versions side by side: judged against each other where a try asked it,
 	expect(apart.text.split("\n")).toEqual([
 		"v2 against v1, each judged against the original alone",
 		"  says when (judge): v2 worse · v1 better",
-		"  kind (judge): v2 worse · v1 no loss seen",
-		"  length (check): v2 no loss seen · v1 no loss seen",
+		"  kind (judge): v2 worse · v1 same",
+		"  length (check): v2 same · v1 same",
 	]);
 	await shop.judged(
 		shop.tryIt(shop.worktree("c", "Monday", "a"), { against: "v1" }),
 	);
 	expect(show(shop, "v3", { against: "v1" }).text).toContain(
-		"v3 against v1\n  says when (judge): can't tell · worse 0 · same 18 · better 0 · 18 replays · score 0, interval −43 to +43\n  kind (judge): worse · worse 18 · same 0 · better 0 · 18 replays · score −100, interval −100 to −57",
+		"v3 against v1\n  says when (judge): same · worse 0 · same 18 · better 0 · 18 replays · score 0, interval −43 to +43\n  kind (judge): worse · worse 18 · same 0 · better 0 · 18 replays · score −100, interval −100 to −57",
 	);
 	expect(show(shop, "v3", { against: "v8" }).exit).toBe(2);
 });
@@ -349,7 +349,7 @@ test("D39: show <version> --judging: from the replays judged to the judgments, a
 	expect(plain.text).not.toContain("  judging ");
 	const { text, data } = show(shop, "v2", { judging: true });
 	expect(text).toMatch(/\n {2}judging {7}18 replays judged\n/);
-	expect(text).toContain("× 2 questions a judge answers");
+	expect(text).toContain("× 2 criteria a judge answers");
 	expect(text).toContain(`= ${given} judgments`);
 	const { judging } = data as { judging: { says: string; count: number }[] };
 	expect(judging).toEqual((plain.data as { judging: [] }).judging);

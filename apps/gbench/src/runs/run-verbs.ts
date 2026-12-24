@@ -322,7 +322,7 @@ function waitAnswer(
 		outcome === "success" || outcome === "error" || outcome === "interrupted";
 	// fixes#D12: the cache's share on the end line, and its lens after the run's
 	const cache = ended && row ? cacheEndOf(context, row) : NO_CACHE_END;
-	const ran = `${nodes.length ? `\n  nodes: ${nodesText(nodes)}` : ""}${
+	const ran = `${nodes.length ? `\n  steps: ${nodesText(nodes)}` : ""}${
 		ended && row
 			? `\n  ${countsLine(Calls.summary(context, run))} · cost ${costText(Cost.ofRun(context, row).cost)}${cache.words}`
 			: ""
@@ -524,7 +524,7 @@ function runCapGate(
 	const isCapped = Boolean(spendingOf(records));
 	if (estimate.isFirst && !unpricedOk?.trim() && !isCapped)
 		return {
-			refused: `a first run of ${graphId} has no price yet and may pay; with no spending cap set it goes only on the person's yes; nothing sent`,
+			refused: `a first run of ${graphId} has no price yet and may pay; with no budget set it goes only on the person's yes; nothing sent`,
 			next: [`${sameRun} --ok '<their words>'`, CAP_LINE],
 		};
 	const over = runCapRefusal(records, graphId, estimate, unpricedOk, sameRun);
@@ -537,7 +537,7 @@ function runCapGate(
 	return {
 		hold,
 		unpricedFirst: {
-			text: `this first run of ${graphId} has no price yet, so the spending cap can't count it before it runs; it counts it after`,
+			text: `this first run of ${graphId} has no price yet, so the budget can't count it before it runs; it counts it after`,
 			// T117d: kept as said only once the run started; one that never did leaves it to the next
 			said: () => records.meta.set(saidKey, "1"),
 		},
@@ -782,19 +782,19 @@ async function nodeRun(
 		request.flags["interrupt-before"] !== undefined ||
 		request.flags["interrupt-after"] !== undefined
 	)
-		return refuse("--node stops after the node; --continue runs on");
+		return refuse("--node stops after the step; --continue runs on");
 	const typed = request.inputText ?? request.flags.input;
 	if (typeof typed === "string" && typed.startsWith("@"))
 		return refuse(
-			"--node takes the node's own input: --input-file <path> or --input '<json>'",
+			"--node takes the step's own input: --input-file <path> or --input '<json>'",
 		);
 	if (typeof typed !== "string")
-		return refuse("--node needs the node's input: --input-file <path>");
+		return refuse("--node needs the step's input: --input-file <path>");
 	const input = jsonOf(typed);
 	const isObject = (value: unknown) =>
 		typeof value === "object" && value !== null && !Array.isArray(value);
 	if (!input.ok || !isObject(input.value))
-		return refuse("--node needs a JSON object as the node's input");
+		return refuse("--node needs a JSON object as the step's input");
 	const seed =
 		request.stateText === undefined ? undefined : jsonOf(request.stateText);
 	if (seed && (!seed.ok || !isObject(seed.value)))

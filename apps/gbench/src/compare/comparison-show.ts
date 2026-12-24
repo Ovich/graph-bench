@@ -44,14 +44,17 @@ export function showComparisonAnswer(
 	const pair = record.setup.pairs.find((each) => each.id === pairId);
 	const lines = pairLines(context.records, record, pairId);
 	if (!pair || !lines)
-		return refused(context, "show", `${state.address} has no pair ${pairId}`, [
-			gbenchLine("show", state.address),
-		]);
+		return refused(
+			context,
+			"show",
+			`${state.address} compares no two replays named ${pairId}`,
+			[gbenchLine("show", state.address)],
+		);
 	if (beyond)
 		return refused(
 			context,
 			"show",
-			`${state.address}/${pairId} has no "${beyond}": nothing comes after a pair`,
+			`${state.address}/${pairId} has no "${beyond}": nothing comes after the two replays`,
 			[gbenchLine("show", `${state.address}/${pairId}`)],
 		);
 	return answerOf(

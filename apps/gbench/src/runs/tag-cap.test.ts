@@ -25,20 +25,22 @@ test("free samples go with no cap; under one every send does only where it leave
 	expect(bench.asked.get("c1x")).toBe(3);
 	const none = await bench.resend({ n: "1" }, ["c1x"]);
 	expect(none.exit).toBe(2);
-	expect(none.text).toContain("no spending cap set: a changed send of v:c1x");
+	expect(none.text).toContain("no budget set: a changed send of v:c1x");
 	expect(none.next).toEqual(["gbench budget <dollars> --ok '<their words>'"]);
 	await capped(bench, "0");
 	const zero = await bench.resend({ n: "1" }, ["c1x"]);
 	expect(zero.exit).toBe(2);
-	expect(zero.text).toContain("over the project's cap");
+	expect(zero.text).toContain("over the project's budget");
 	expect(bench.asked.get("c1x")).toBe(3);
 	await bench.lab("c2x");
 	const held = await bench.resend({ n: "1" }, ["c2x"]);
 	expect(held.exit).toBe(2);
-	expect(held.text).toContain("over the project's cap: a send of v:c2x");
+	expect(held.text).toContain("over the project's budget: a send of v:c2x");
 	const batch = await bench.resend({ tag: "t", n: "1" });
 	expect(batch.exit).toBe(2);
-	expect(batch.text).toContain("over the project's cap: the sends of 2 labs (");
+	expect(batch.text).toContain(
+		"over the project's budget: the sends of 2 labs (",
+	);
 	expect(bench.asked.get("c2x")).toBeUndefined();
 	await capped(bench, "1");
 	const asked = await bench.resend({ ask: "why?" }, ["v:c1x/t:1"]);
@@ -49,7 +51,7 @@ test("free samples go with no cap; under one every send does only where it leave
 	const again = await bench.resend({ ask: "why?" }, ["v:c1x/t:1"]);
 	expect(again.exit).toBe(2);
 	expect(again.text).toContain(
-		"over the project's cap: a question to v:c1x/t:1, priced at its max_tokens",
+		"over the project's budget: a question to v:c1x/t:1, priced at its max_tokens",
 	);
 	await capped(bench, "1");
 	expect((await bench.resend({ n: "1" }, ["c1x"])).exit).toBe(0);

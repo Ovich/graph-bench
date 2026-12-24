@@ -261,7 +261,7 @@ test("a version that gives nothing on some cases where the original answered cou
 		);
 		// it broke on the original too
 		expect(setup.checksFailed).toEqual([
-			expect.stringMatching(/^shape throws: TypeError.*\(6 samples\)$/),
+			expect.stringMatching(/^shape throws: TypeError.*\(6 replays\)$/),
 		]);
 		const { missing, failures } = comparisonState(
 			{
@@ -274,9 +274,9 @@ test("a version that gives nothing on some cases where the original answered cou
 			{ n: 1, at: "", setup },
 		);
 		expect(missing?.map(missingText)).toEqual([
-			"tone: 2 of 12 cases missing, neither side usable",
-			"facts: 2 of 12 cases missing, neither side usable",
-			"shape: 2 of 12 cases missing, neither side usable",
+			"tone: 2 of 12 cases not tried, neither side usable",
+			"facts: 2 of 12 cases not tried, neither side usable",
+			"shape: 2 of 12 cases not tried, neither side usable",
 		]);
 		expect(failures).toMatchObject([{ version: "new", failed: 9, of: 36 }]);
 	}

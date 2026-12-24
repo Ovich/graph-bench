@@ -39,7 +39,7 @@ export function resultDetailsOf(
 	beside?: ComparisonState["beside"],
 	couldHide?: number,
 ): string[] {
-	const { n, cases, breaksFrom, guardrail } = verdict;
+	const { n, cases, guardrail } = verdict;
 	const { down } = verdict.moved;
 	const than = beside?.verdicts.find(
 		(each) => each.reading === verdict.reading,
@@ -54,8 +54,7 @@ export function resultDetailsOf(
 		count < of && `${count} of ${of} judge answers in.`,
 		interval && `Confidence interval: ${interval}.`,
 		spreadSentenceOf(verdict),
-		guardrail &&
-			`Must not get worse${breaksFrom ? `: ${breaksFrom} ${breaksFrom === 1 ? "case" : "cases"} worse would show that it did` : ""}.`,
+		guardrail && "Must not get worse.",
 		judge && of > 0 && judgeTold(judge),
 		than && `Against ${beside?.version}: ${resultOf(than).word}.`,
 	].filter((line): line is string => Boolean(line));

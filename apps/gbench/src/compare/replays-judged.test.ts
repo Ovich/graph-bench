@@ -149,10 +149,10 @@ test("with ties, identical answers and some carried over, the lines add up to th
 	addsUp(told);
 	expect(told.lines).toEqual([
 		"4 replays judged",
-		"2 questions a judge answers",
+		"2 criteria a judge answers",
 		"2 each better, worse or same takes 2",
 		// p4 side by side both ways, and three of the four that said the same
-		"5 same answer twice, judged once",
+		"5 same output twice, judged once",
 		"11 judgments",
 		"2 carried over",
 		"9 new, by 3 judges",
@@ -220,7 +220,7 @@ test("the original against itself: two replays side by side are read together, o
 	expect(told.judged).toEqual([true, true]);
 	expect(told.lines).toEqual([
 		"2 replays judged",
-		"2 questions a judge answers",
+		"2 criteria a judge answers",
 		"2 each read twice",
 		"2 side by side, two of its replays read together",
 		"6 judgments",
@@ -253,7 +253,7 @@ test("three replays of the original: the third, with none to stand beside, is ju
 	expect(told.judged).toEqual([true, true, true]);
 	expect(told.lines).toEqual([
 		"3 replays judged",
-		"2 questions a judge answers",
+		"2 criteria a judge answers",
 		"2 each read twice",
 		"2 side by side, two of its replays read together",
 		"1 left over in its case, read once",

@@ -113,11 +113,11 @@ test("a version replayed and not judged: its cases and both outputs, no result; 
 	expect(judged).toMatchObject({ a: "original", b: "v1" });
 	expect(judged.comparison?.verdicts.length).toBeGreaterThan(0);
 	expect(judged.conversations).toBe(detail.conversations);
-	// what must not worsen and lost nothing: the word of the record, and what could still hide under it
+	// what must not get worse, every replay the same: the word of any other, and what could still hide under it
 	const length = judged.comparison?.verdicts.find(
 		({ reading }) => reading === "length",
 	);
-	expect(length && standingWordOf(length)).toBe("no loss seen");
+	expect(length && standingWordOf(length)).toBe("same");
 	expect(judged.couldHide?.length).toBeGreaterThan(0);
 	expect(judged.couldHide).not.toHaveProperty("says when");
 	// a pair is named the same in both, and holds the same two outputs

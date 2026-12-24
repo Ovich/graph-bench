@@ -99,25 +99,8 @@ export type CriterionStanding =
 	/** NEW-19: every pair identical, tied without a judge. */
 	| "tied";
 
-/**
- * A guardrail, never "held": the cases say a drop is clear, or that none was seen, or that some went down but not clearly
- * more than up; `cannot break` where even every case down would not be clear; `not checked` with no case.
- */
-export type GuardrailState =
-	| "breached"
-	| "no drop seen"
-	| "drop not clear"
-	| "cannot break"
-	| "not checked";
-
 /** A verdict in one word, as the CLI, the report and the page say it. */
-export type StandingWord =
-	| "better"
-	| "worse"
-	| "same"
-	/** A question that must not worsen, no case down on it: the best it can read, whatever could still hide. */
-	| "no loss seen"
-	| "can't tell";
+export type StandingWord = "better" | "worse" | "same" | "can't tell";
 
 /** T51: how near no change, either way in the score unit, an interval must lie to read "same". */
 export const SAME_BAND = 10;
@@ -142,23 +125,28 @@ export function isNearNone({
 	);
 }
 
+/** Replays were judged, and none went better or worse. */
+const isEverySame = (went: ReplaysWent | undefined): boolean =>
+	went !== undefined && went.same > 0 && !went.better && !went.worse;
+
 /**
  * The word for a question's verdict, from its interval alone: the original's spread changes none (runs-cases-waves#D15).
- * One not judged yet, or with nothing to read, can't tell. Same only on identical outputs or an interval near no change (T51).
+ * One that must not get worse reads by the same rule. One not judged yet, or with nothing to read, can't tell. Same where no
+ * replay went better or worse, or on an interval near no change (T51).
  */
 export function standingWordOf(
 	verdict: {
 		standing: CriterionStanding;
-		guardrail?: GuardrailState;
+		went?: ReplaysWent;
+		/** That it must not get worse changes nothing here. */
+		guardrail?: true;
 	} & Parameters<typeof isNearNone>[0],
 ): StandingWord {
-	const { standing, guardrail } = verdict;
+	const { standing, went } = verdict;
 	if (standing === "tied") return "same";
-	if (standing === "worse" || guardrail === "breached") return "worse";
-	if (standing === "better") return "better";
+	if (standing === "worse" || standing === "better") return standing;
 	if (standing !== "no clear difference") return "can't tell";
-	if (guardrail === "no drop seen") return "no loss seen";
-	return isNearNone(verdict) ? "same" : "can't tell";
+	return isEverySame(went) || isNearNone(verdict) ? "same" : "can't tell";
 }
 
 /** A case of it counts, or every answer is in: before that it has no result, no score and no interval; then, what is in's. */
@@ -190,7 +178,7 @@ export interface MissingCases {
 	why?: string;
 }
 
-/** `3 of 9 cases missing, 1 short of samples`; `2 of 9 cases missing, neither side usable`. */
+/** `3 of 9 cases not tried, 1 short of replays`; `2 of 9 cases not tried, neither side usable`. */
 const missingWords = ({
 	cases,
 	short,
@@ -198,15 +186,15 @@ const missingWords = ({
 	why,
 }: Omit<MissingCases, "who">): string =>
 	[
-		cases.length && `${cases.length} of ${of} cases missing`,
+		cases.length && `${cases.length} of ${of} cases not tried`,
 		short.length &&
-			`${short.length}${cases.length ? "" : ` of ${of} cases`} short of samples`,
+			`${short.length}${cases.length ? "" : ` of ${of} cases`} short of replays`,
 		why && "neither side usable",
 	]
 		.filter(Boolean)
 		.join(", ");
 
-/** `v2: 3 of 9 cases missing`. */
+/** `v2: 3 of 9 cases not tried`. */
 export const missingText = ({ who, ...each }: MissingCases): string =>
 	`${who}: ${missingWords(each)}`;
 
@@ -253,9 +241,8 @@ export interface CriterionVerdict {
 	/** Each side's mean grade (single) or pass rate (programmatic). */
 	sides?: { a: number; b: number };
 	standing: CriterionStanding;
-	guardrail?: GuardrailState;
-	/** How many of those counted must go down to breach it, as many going up as did; none when it cannot. */
-	breaksFrom?: number;
+	/** It must not get worse; it reads by the rule of any other. */
+	guardrail?: true;
 	selfCheck?: SelfCheckMeasure;
 	/** Per case, the second version minus the first, lowest first (win share −1 to 1, grade points, or pass rate). */
 	deltas: { case: string; delta: number }[];

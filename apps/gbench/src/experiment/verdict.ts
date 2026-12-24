@@ -1,11 +1,13 @@
 // What a version's comparisons say, as the agent reads it (the evaluations design): each question under its word
-// (better, worse, can't tell, no loss seen, same); how sure that is; the cases to look at; what it cost. No overall winner.
+// (better, worse, can't tell, same); how sure that is; the cases to look at; what it cost. No overall winner.
 import {
 	type ComparisonState,
 	type CriterionVerdict,
+	decisionWords,
 	disagreedCountOf,
 	disagreedCountWords,
 	identicalOutputsWordsOf,
+	isNearNone,
 	judgeText,
 	missingText,
 	NOT_JUDGED,
@@ -20,6 +22,8 @@ import {
 	standingWordOf,
 } from "@graph-bench/contracts";
 import {
+	type AnsweredBy,
+	answeredBy,
 	answersByPair,
 	Compare,
 	judgesOf,
@@ -48,13 +52,6 @@ import { nextVersionOn } from "./work-folder";
 import { hasNo, yesAnswersOf, yesWordsOf } from "./yes-answers";
 
 /** Who answers a question: a judge that reads the outputs, or a check, a script. */
-type AnsweredBy = "judge" | "check";
-
-export const answeredBy = ({
-	grader,
-}: Pick<CriterionVerdict, "grader">): AnsweredBy =>
-	grader === "programmatic" ? "check" : "judge";
-
 /** `says when (judge)`: a question's name where its result is said. */
 export const askedText = ({ name, by }: { name: string; by: AnsweredBy }) =>
 	`${name} (${by})`;
@@ -252,6 +249,7 @@ function movedText(verdict: CriterionVerdict): string {
 		range,
 		word === "same" &&
 			identical === undefined &&
+			isNearNone(verdict) &&
 			`within ±${SAME_BAND} of no change`,
 	]
 		.filter(Boolean)
@@ -545,7 +543,7 @@ const toLookAt = (lost: readonly CaseLost[]): CaseLost[] =>
 	].filter((each) => each !== undefined);
 
 const lostText = ({ case: of, question, lost, of: replays, why }: CaseLost) =>
-	`${of} loses ${lost} of ${replays} on ${question}${why ? `: "${why}"` : ""}`;
+	`${of} is worse on ${question} in ${lost} of ${replays}${why ? `: "${why}"` : ""}`;
 
 /** `left $4.40`, of the project's budget. */
 export function leftText(records: Records): string {
@@ -684,7 +682,6 @@ export function verdictLines(
 		...under("better"),
 		...under("worse"),
 		...under("can't tell"),
-		...under("no loss seen"),
 		...under("same"),
 		// V6-1: the questions no judgment reached yet, named together, as the experiment's version line names them
 		...labelled(
@@ -769,14 +766,7 @@ export function versionLine(
 		(record && Compare.stateOf(records, record.n)?.verdicts) ?? [];
 	const byWord = Map.groupBy(verdicts, questionWordOf);
 	const says = (
-		[
-			"better",
-			"worse",
-			"can't tell",
-			"no loss seen",
-			"same",
-			NOT_JUDGED,
-		] as const
+		["better", "worse", "can't tell", "same", NOT_JUDGED] as const
 	).flatMap((word) => {
 		const its = byWord.get(word);
 		return its
@@ -794,7 +784,8 @@ export function versionLine(
 	const stop = Halts.stopOf(records, n, version);
 	const isEarlier = askedThen && askedThen !== asked;
 	const outcome =
-		finished && `${finished.kind}${isEarlier ? ` by rubric ${askedThen}` : ""}`;
+		finished &&
+		`${decisionWords(finished.kind)}${isEarlier ? ` by rubric ${askedThen}` : ""}`;
 	return `  ${[
 		version,
 		what,

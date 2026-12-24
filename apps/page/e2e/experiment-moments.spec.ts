@@ -560,7 +560,7 @@ test("the Activity open: the agent's acts in bold with the bar, a reading plain;
 }) => {
 	test.setTimeout(90_000);
 	const refusal =
-		"over the project's cap: 17 replays (est. $0.0011) with $0.023 spent passes the $0.020 cap, which only the person raises";
+		"over the project's budget: 17 replays (est. $0.0011) with $0.023 spent passes the $0.020 budget, which only the person raises";
 	const failed = String.raw`v2 not ready: ModuleNotFoundError: No module named 'src.interview.not_there'; its log: C:\Users\someone\AppData\Local\Temp\bench\home\projects\c27c0cae20872858\versions\crewdesk-c27c0cae\server-logs\48a8496.log`;
 	const said = (
 		seq: number,

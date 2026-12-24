@@ -71,12 +71,10 @@ function lookText({
 	];
 }
 
-const outcomeOf = ({ isConfirmed, why, on }: Finished) =>
-	`${isConfirmed ? "confirmed" : "not confirmed"} on ${on} · ${why}`;
+const outcomeOf = ({ kind, why, on }: Finished) => `${kind} on ${on} · ${why}`;
 
 const firstText = ({ first }: Finished): string | undefined =>
-	first &&
-	`${first.isConfirmed ? "confirmed" : "not confirmed"} under the first rubric · ${first.why}`;
+	first && `${first.kind} under the first rubric · ${first.why}`;
 
 /** Whether it is confirmed, on what, and why; by the questions first asked too, where they say otherwise. */
 export const outcomeLines = (finished: Finished): string[] => {
@@ -185,7 +183,7 @@ export function learntLines(
 		`  no version was confirmed${experiment.setup.rubrics && experiment.setup.rubrics.length > 1 ? " by the rubric in force" : ""}`,
 		...versions.map((name) => versionLine(records, experiment, name)),
 		...(versions.length && never.length
-			? [line("never won", never.join(", "))]
+			? [line("never better", never.join(", "))]
 			: []),
 		...labelled(
 			"reads worse",
@@ -267,7 +265,7 @@ function reportText(
 		`Worked on ${stepText(read.workOn)}, measured from \`${from}\`; the version is \`${records.versions.get(version)?.commit.slice(0, 7) ?? ""}\` on ${records.versions.get(version)?.ref ?? ""}.`,
 		"",
 		row(
-			"question",
+			"criterion",
 			"asked",
 			`on the cases worked on${references ? `, against ${references.workedOn}` : ""}`,
 			`on ${finished.on}${references ? `, against ${references.held}` : ""}`,

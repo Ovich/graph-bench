@@ -213,12 +213,12 @@ A full walk splits the groups among two or three verifiers, each walking CLI and
 
 ## F-budget-cap: the project's spending cap
 
-- **Covers:** `budget <dollars> --ok '<words>'`, a send over the cap refused, the page's cap line.
+- **Covers:** `budget <dollars> --ok '<words>'`, a send over the budget refused, the page's budget line.
 - **Env:** prepared · **Fixtures:** exp-judging, lab.
 - **Steps:**
   1. `gbench budget`; then a `resend` or `try` whose estimate is over what is left.
   2. The `next: gbench budget …` line as printed, then the refused line again.
-  3. The page's cap line beside the CLI's.
+  3. The page's budget line beside the CLI's.
 - **Judge:** over the cap: exit 2, nothing sent (the stand-in's requests counted), the budget line as `next:`. After it, the same line goes on. The page's figure is the CLI's.
 - **Surfaces:** `apps/gbench/src/cost/**`, `apps/gbench/src/lab/send-room.ts`, `apps/gbench/src/lab/free-sends.ts`, `apps/gbench/src/experiment/rate-limit-room.ts`, `apps/page/src/cost/spending-cap-line.tsx`
 - **Scripted:** none.

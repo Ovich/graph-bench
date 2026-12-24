@@ -188,7 +188,7 @@ export function contextDiffAnswer(
 		return refused(
 			context,
 			"show",
-			`${address} has no earlier call ${against === "node" ? `of node ${call.node} ` : ""}on its run or thread to diff against`,
+			`${address} has no earlier call ${against === "node" ? `of step ${call.node} ` : ""}on its run or thread to diff against`,
 			against === "node"
 				? [gbenchLine("show", address, "--context-diff", "--against", "run")]
 				: [gbenchLine("show", address)],

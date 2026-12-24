@@ -275,11 +275,11 @@ test("a run given by --input-file counts on the cap as any other, and the next o
 	};
 	const none = await priced();
 	expect(none.next.exit).toBe(EXIT.refused);
-	expect(none.next.text).toContain("no spending cap set: a run of g");
+	expect(none.next.text).toContain("no budget set: a run of g");
 	const over = await priced("0.75");
 	expect(over.told).toContain("recordings $0.50");
 	expect(over.next.exit).toBe(EXIT.refused);
-	expect(over.next.text).toContain("over the project's cap: a run of g");
+	expect(over.next.text).toContain("over the project's budget: a run of g");
 	expect((await priced("5")).next.exit).toBe(EXIT.stillRunning);
 });
 

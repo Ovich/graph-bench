@@ -120,7 +120,7 @@ export function finalUseOf(
 	if (seen)
 		return {
 			text: isProgram
-				? `${text}, a program: only its output tells what it uses`
+				? `${text}, a script: only its output tells what it uses`
 				: text,
 		};
 	const before = Map.groupBy(original, (each) => each.caseName);

@@ -23,7 +23,7 @@ test("told once each case ran once, before the other replays; its question is th
 	);
 	expect(told).toEqual([
 		{
-			line: "  final step    6 of 6 cases where what write writes reaches send, a program: only its output tells what it uses",
+			line: "  final step    6 of 6 cases where what write writes reaches send, a script: only its output tells what it uses",
 			sent: 12,
 		},
 	]);

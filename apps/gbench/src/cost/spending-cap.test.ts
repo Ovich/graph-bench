@@ -45,15 +45,13 @@ test("no cap: a paid send refused with the line that sets one; a $0 send goes; b
 	const { records, budget } = bench();
 	const refused = capGate(records, 0.02, "a run");
 	expect(refused?.exit).toBe(EXIT.refused);
-	expect(refused?.refused).toStartWith(
-		"no spending cap set: a run (est. $0.020)",
-	);
+	expect(refused?.refused).toStartWith("no budget set: a run (est. $0.020)");
 	expect(refused?.next).toEqual([CAP_LINE]);
 	expect(capGate(records, 0, "a $0 sample")).toBeUndefined();
 	expect(capGate(records, null, "an unpriced send")?.refused).toContain(
 		"no price known",
 	);
-	expect((await budget([])).text).toStartWith("no spending cap set");
+	expect((await budget([])).text).toStartWith("no budget set");
 });
 
 test("C3 #15: budget with no cap says plainly what goes free, never 'its asks, go'", async () => {
@@ -71,9 +69,9 @@ test("a cap is dollars in the person's words; $0 refuses every priced send, a $0
 	expect((await budget(["lots"], "yes")).exit).toBe(EXIT.refused);
 	const zero = await budget(["$0"], "nothing paid yet");
 	expect(zero.exit).toBe(EXIT.done);
-	expect(zero.text).toContain("cap $0.00 · spent $0.00 · left $0.00");
+	expect(zero.text).toContain("budget $0.00 · spent $0.00 · left $0.00");
 	expect(capGate(records, 0.01, "a round")?.refused).toContain(
-		"over the project's cap",
+		"over the project's budget",
 	);
 	expect(capGate(records, 0, "a $0 round")).toBeUndefined();
 	expect(capGate(records, null, "an unpriced send")).toBeDefined();
@@ -81,7 +79,7 @@ test("a cap is dollars in the person's words; $0 refuses every priced send, a $0
 	expect(capGate(records, 0.05, "a round")).toBeUndefined();
 	const over = capGate(records, 0.06, "a round");
 	expect(over?.refused).toContain(
-		"passes the $0.050 cap, which only the person raises, to $0.06 for this; nothing sent",
+		"passes the $0.050 budget, which only the person raises, to $0.06 for this; nothing sent",
 	);
 	expect(over?.next).toEqual(["gbench budget 0.06 --ok '<their words>'"]);
 });
@@ -122,7 +120,7 @@ test("a send naming a model with no price is refused, naming it, until the perso
 		sendLine: "gbench run shop --input-file in.json",
 	});
 	expect(stopped?.refused).toBe(
-		"a run calls house-model-7, with no price: it would pass the cap as $0; nothing sent",
+		"a run calls house-model-7, with no price: it would pass the budget as $0; nothing sent",
 	);
 	expect(stopped?.next[0]).toContain('add "house-model-7"');
 	expect(stopped?.next[0]).toContain(join(".graph-bench", "prices.json"));
@@ -197,7 +195,7 @@ test("FIX10 NEW-11: a run's cost counts on the cap once its calls come in, even 
 	const estimate = runEstimateOf(records, "g");
 	expect(estimate).toMatchObject({ dollars: spent, from: "g/r1" });
 	expect(capGate(records, estimate.dollars, "a run of g")?.refused).toContain(
-		"over the project's cap",
+		"over the project's budget",
 	);
 });
 
