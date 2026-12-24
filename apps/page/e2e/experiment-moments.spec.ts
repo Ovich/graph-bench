@@ -677,3 +677,57 @@ test("the Activity open: the agent's acts in bold with the bar, a reading plain;
 			}
 	});
 });
+
+test("SH-11: a stop after judged waves: in the red box the stopped wave's segment is red, those done before it green", async ({
+	page,
+}) => {
+	test.setTimeout(90_000);
+	const inWaves = (answer: string) =>
+		answer.replace(
+			'"name":"v2 replays","done":4,"of":12,',
+			'"name":"v2 replays","done":4,"of":12,"waves":[{"done":3,"of":3},{"done":1,"of":9}],',
+		);
+	await openedOn(
+		page,
+		async (url) => {
+			for (const colorScheme of ["light", "dark"] as const)
+				for (const viewport of VIEWPORTS) {
+					await page.emulateMedia({ colorScheme });
+					await page.setViewportSize(viewport);
+					await page.goto(`${url}#exp:2/v2`);
+					await page.reload();
+					const segments = page.locator(
+						'.stage-steps .halt [data-component="WaveSegments"] button',
+					);
+					await expect(segments).toHaveCount(2);
+					const drawn = await segments.evaluateAll((all) => {
+						const colourOf = (token: string) => {
+							const swatch = document.createElement("i");
+							swatch.style.color = `var(${token})`;
+							document.body.append(swatch);
+							const { color } = getComputedStyle(swatch);
+							swatch.remove();
+							return color;
+						};
+						const [judged, stopped] = all.map((each) =>
+							getComputedStyle(each, "::before"),
+						);
+						return {
+							judged: judged?.backgroundColor === colourOf("--ok"),
+							stopped: stopped?.backgroundImage.includes(colourOf("--err")),
+							grounds: all.map(
+								(each) => getComputedStyle(each).backgroundColor,
+							),
+						};
+					});
+					const none = "rgba(0, 0, 0, 0)";
+					expect(drawn).toEqual({
+						judged: true,
+						stopped: true,
+						grounds: [none, none],
+					});
+				}
+		},
+		inWaves,
+	);
+});

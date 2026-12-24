@@ -129,13 +129,13 @@
 .stage-steps .done .count {
 	color: var(--ok);
 }
-.stage-steps .now {
+.stage-steps > .now {
 	background: var(--sel);
 }
 .stage-steps .now .count {
 	color: var(--acc);
 }
-.stage-steps.waiting .now {
+.stage-steps.waiting > .now {
 	background: var(--wait-bg);
 }
 .stage-steps.waiting .now .count {

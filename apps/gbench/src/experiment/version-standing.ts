@@ -1,5 +1,6 @@
 // Where a version stands in its round, from its records: its replays, then its judges, then the same on what confirms it;
 // each count with its times and the stages it went through (T149). The overview words and times them.
+import { isDeepStrictEqual } from "node:util";
 import type { OverviewVersion, VersionProgress } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
@@ -39,21 +40,41 @@ function judgmentsOf(
 	}));
 }
 
-/** The last of the same two that asked its judges something: a wave of replies judged before keeps its time. */
-const lastAsked = (
+/** Those of the same two that asked judges what this one counts, itself among them: a wave each, on a question it asks
+ * still; what confirms a version is one alone. */
+const askedByWave = (
 	records: Records,
 	{ n, setup }: ComparisonRecord,
-): ComparisonRecord | undefined =>
-	records.comparisons
+): ComparisonRecord[] => {
+	const asked = records.comparisons
 		.of(setup.experiment)
-		.findLast(
+		.filter(
 			(each) =>
 				each.n <= n &&
 				each.setup.a === setup.a &&
 				each.setup.b === setup.b &&
 				each.setup.isConfirming === setup.isConfirming &&
-				each.setup.files.some(({ reused }) => !reused),
+				each.setup.files.some(({ reused }) => !reused) &&
+				each.setup.criteria.some((one) =>
+					setup.criteria.some((other) => isDeepStrictEqual(one, other)),
+				),
 		);
+	return setup.isConfirming ? asked.slice(-1) : asked;
+};
+
+/** The judging of these waves, from the first one's judge files; the pace of what is left, from the last one's. */
+const wavesTimedOf = (
+	records: Records,
+	asked: readonly ComparisonRecord[],
+): StageTimed => {
+	const timed = judgingTimedOf(records, asked);
+	const last = judgingTimedOf(records, asked.slice(-1));
+	return asked.length > 1 &&
+		timed.startedAt !== undefined &&
+		last.startedAt !== undefined
+		? { ...timed, stageFrom: timed.startedAt, startedAt: last.startedAt }
+		: timed;
+};
 
 const keptTimedOf = (
 	comparisons: readonly ComparisonRecord[],
@@ -69,7 +90,7 @@ export function judgingIn(
 	comparisons: readonly ComparisonRecord[],
 ): Standing {
 	const asked = comparisons.flatMap((each) => judgmentsOf(records, each));
-	const timedBy = comparisons.flatMap((each) => lastAsked(records, each) ?? []);
+	const timedBy = comparisons.flatMap((each) => askedByWave(records, each));
 	return {
 		at: 3,
 		doing: "judging",
@@ -77,7 +98,7 @@ export function judgingIn(
 		of: asked.length,
 		timed:
 			timedBy.length || !asked.length
-				? judgingTimedOf(records, timedBy)
+				? wavesTimedOf(records, timedBy)
 				: // V1-20: with nothing asked of a judge, those kept from before are its judging, in as it was drawn
 					keptTimedOf(comparisons, asked.length),
 		track: [],

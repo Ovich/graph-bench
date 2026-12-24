@@ -120,7 +120,7 @@ test("an experiment's draft, at 1920 and 1536, light and dark", async ({
 	}
 });
 
-test("the list is read as it opens and at each return to it, never at a live seq; an experiment still is", async ({
+test("SH-12: the list left open follows what goes on, one read at a time; an experiment open too", async ({
 	page,
 }) => {
 	test.setTimeout(90_000);
@@ -153,35 +153,28 @@ test("the list is read as it opens and at each return to it, never at a live seq
 				body: `retry: 300\ndata: {"seq":${++seq}}\n\n`,
 			}),
 		);
-		let reads = 0;
-		await page.route("**/api/experiments", (route) => {
+		// slower than the stream: a read asked while one is under way waits for it
+		let [reads, atOnce, mostAtOnce] = [0, 0, 0];
+		let shown = experiment;
+		await page.route("**/api/experiments", async (route) => {
 			reads++;
-			return route.fulfill({
-				json: { ...overview, experiments: [experiment] },
-			});
+			mostAtOnce = Math.max(mostAtOnce, ++atOnce);
+			await new Promise((next) => setTimeout(next, 700));
+			atOnce--;
+			await route.fulfill({ json: { ...overview, experiments: [shown] } });
 		});
 		await page.goto(`${opened.data.url}#experiments`);
-		await expect(page.getByTestId("experiment-line-1")).toBeVisible();
-		await page.waitForTimeout(500);
-		const [readsAtRest, seqAtRest] = [reads, seq];
-		await expect
-			.poll(() => seq, { timeout: 20_000 })
-			.toBeGreaterThan(seqAtRest + 2);
-		expect(reads).toBe(readsAtRest);
-		await page.getByTestId("experiment-line-1").click();
+		const line = page.getByTestId("experiment-line-1");
+		await expect(line).not.toContainText("changed meanwhile");
+		shown = { ...experiment, question: "changed meanwhile" };
+		await expect(line).toContainText("changed meanwhile");
+		await line.click();
 		await expect(page.getByTestId("experiment-page")).toBeVisible();
-		// once as it opens, then at each live seq
+		const readsOpened = reads;
 		await expect
 			.poll(() => reads, { timeout: 20_000 })
-			.toBeGreaterThan(readsAtRest + 2);
-		await page.locator('[data-component="Crumbs"] button').first().click();
-		await expect(page.getByTestId("experiment-line-1")).toBeVisible();
-		await page.waitForTimeout(500);
-		const [readsBack, seqBack] = [reads, seq];
-		await expect
-			.poll(() => seq, { timeout: 20_000 })
-			.toBeGreaterThan(seqBack + 2);
-		expect(reads).toBe(readsBack);
+			.toBeGreaterThan(readsOpened + 2);
+		expect(mostAtOnce).toBe(1);
 	} finally {
 		await page.unrouteAll({ behavior: "ignoreErrors" });
 		gbench("--stop");

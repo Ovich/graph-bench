@@ -462,6 +462,7 @@ export function unansweredIn(
 	return unansweredOf({
 		isAsked: comparison !== undefined,
 		isHalted: shown !== undefined && stageOf(shown)?.halt !== undefined,
+		isUnderway: shown?.progress !== undefined,
 	});
 }
 

@@ -80,9 +80,8 @@ export const overviewAnswerOf = <Overview,>(
 		: { overview, at: (counted?.at ?? 0) + 1 };
 
 /**
- * The overview, read for what is open: at each live seq while an experiment or a draft is, never while the list is, which
- * is read once as it opens and again at each return to it. What was read before stands meanwhile; `isFresh` once an
- * answer came since `open` last changed, so what is missing from it is truly gone.
+ * The overview, read at each live seq, one read at a time, and as something opens. What was read before stands meanwhile;
+ * `isFresh` once an answer came since `open` last changed, so what is missing from it is truly gone.
  */
 function useOverview(open: string | undefined, liveSeq: number) {
 	const turn = useRef<{
@@ -91,15 +90,11 @@ function useOverview(open: string | undefined, liveSeq: number) {
 		before?: ExperimentsOverview;
 	}>({ open, nth: 0 });
 	const held = useRef<ExperimentsOverview>(undefined);
-	const at = useRef("");
-	const isTurned = turn.current.open !== open;
-	if (isTurned)
+	if (turn.current.open !== open)
 		turn.current = { open, nth: turn.current.nth + 1, before: held.current };
-	if (isTurned || open !== undefined || !held.current)
-		at.current = `${turn.current.nth}:${liveSeq}`;
 	const { reading, retry } = useRetriedRead<ExperimentsOverview>(
 		OVERVIEW_PATH,
-		at.current,
+		`${turn.current.nth}:${liveSeq}`,
 	);
 	if (reading && "value" in reading) held.current = reading.value;
 	const isFresh =
@@ -212,7 +207,7 @@ const LINE = '[data-component="ExperimentLine"]';
 function NoExperiments() {
 	const dropped = useExperimentsInstance()?.experiments?.dropped;
 	return (
-		<div className="xp xp-empty" data-testid="overview-empty">
+		<div className="xp-empty" data-testid="overview-empty">
 			<b>No experiments yet</b>
 			{dropped && (
 				<span data-testid="experiments-dropped">
@@ -232,19 +227,22 @@ export function Experiments(props: {
 	now?: number;
 }) {
 	const { experiments, setups = [] } = props.overview;
-	if (experiments.length + setups.length === 0) return <NoExperiments />;
 	return (
 		<div className="xp xp-list" data-testid="experiments-screen">
 			<h1>Experiments</h1>
-			<ProjectList
-				experiments={experiments}
-				setups={setups}
-				now={props.now}
-				onExperiment={(each) =>
-					props.onLab(experimentAddressOf(openingPlaceOf(each)))
-				}
-				onDraft={({ file }) => props.onLab(draftAddressOf(file))}
-			/>
+			{experiments.length + setups.length === 0 ? (
+				<NoExperiments />
+			) : (
+				<ProjectList
+					experiments={experiments}
+					setups={setups}
+					now={props.now}
+					onExperiment={(each) =>
+						props.onLab(experimentAddressOf(openingPlaceOf(each)))
+					}
+					onDraft={({ file }) => props.onLab(draftAddressOf(file))}
+				/>
+			)}
 		</div>
 	);
 }

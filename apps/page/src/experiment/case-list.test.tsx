@@ -248,10 +248,11 @@ test("while replays and answers come in the cases stay as recorded; a cell is an
 		html.match(
 			/class="ab out to-come" title="Not replayed yet">not replayed yet/g,
 		),
-	).toHaveLength(3);
+	).toHaveLength(1);
+	// one a pair, over all its questions, until the first of them is answered
 	expect(
 		html.match(/class="ab to-come" title="with the judges">with the judges/g),
-	).toHaveLength(6);
+	).toHaveLength(2);
 	expect(html).toContain(
 		'title="tone: Judges graded original 3 of 5, v2 3 of 5."',
 	);
@@ -261,13 +262,13 @@ test("while replays and answers come in the cases stay as recorded; a cell is an
 });
 
 test("D2-4: a pair not answered says whether its judges have it, or, its line stopped, that it waits to be judged", () => {
-	expect(unansweredOf({ isAsked: false, isHalted: false })).toBe(
-		"not judged yet",
-	);
-	expect(unansweredOf({ isAsked: true, isHalted: false })).toBe(
-		"with the judges",
-	);
-	expect(unansweredOf({ isAsked: true, isHalted: true })).toBe(
+	const [isAsked, isHalted, isUnderway] = [true, true, true];
+	const none = { isAsked: false, isHalted: false, isUnderway: false };
+	expect(unansweredOf(none)).toBe("not judged yet");
+	expect(unansweredOf({ ...none, isHalted })).toBe("not judged yet");
+	expect(unansweredOf({ ...none, isUnderway })).toBe("with the judges");
+	expect(unansweredOf({ ...none, isAsked })).toBe("with the judges");
+	expect(unansweredOf({ ...none, isAsked, isHalted })).toBe(
 		"waiting to be judged",
 	);
 	const under = pairs.map(
@@ -286,6 +287,21 @@ test("D2-4: a pair not answered says whether its judges have it, or, its line st
 		'class="ab to-come" title="waiting to be judged">waiting to be judged',
 	);
 	expect(html).not.toContain("with the judges");
+});
+
+test("a pair answered on some of its questions has a cell each: those to come stand in their own", () => {
+	const [pair] = pairs as [PairRow];
+	const half = {
+		...pair,
+		readings: pair.readings.map((reading, at) => ({
+			...reading,
+			...(at ? { pending: true as const } : {}),
+		})),
+	};
+	const html = renderToStaticMarkup(<Listed of={[half]} />);
+	expect(
+		html.match(/class="ab to-come" title="with the judges">with the judges/g),
+	).toHaveLength(pair.readings.length - 1);
 });
 
 test("V1-13: replays a case, only where every case has as many: 3, 5 and 4 are never 4 each", () => {

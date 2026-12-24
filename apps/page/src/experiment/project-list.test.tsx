@@ -168,7 +168,7 @@ test("with none, what to do next", () => {
 		<Experiments overview={{ experiments: [] }} onLab={() => {}} />,
 	);
 	expect(textOf(shown)).toBe(
-		"No experiments yet Tell your agent what you want to see get better.",
+		"Experiments No experiments yet Tell your agent what you want to see get better.",
 	);
 });
 
