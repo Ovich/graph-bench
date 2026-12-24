@@ -25,7 +25,7 @@ import { isNotThere, ReadProblem } from "../lib/read-problem";
 import { isTextField } from "../lib/text-field";
 import { useRetriedRead } from "../lib/use-read-json";
 import { useVersionedRead } from "../lib/versioned-read";
-import type { Unanswered } from "./case-grid";
+import { ON_LATER_RUBRIC, type Unanswered } from "./case-grid";
 import { useCaseChoice } from "./case-list";
 import { CaseAsked } from "./case-recorded";
 import {
@@ -767,16 +767,18 @@ function MissingVersion(props: {
 
 /** How far a pair is, beside its name: `wave 2 · judged`, `with the judges`, `failed`. */
 const pairStateOf = (
-	{ toReplay, readings }: PairRow,
+	{ toReplay, onLaterRubric, readings }: PairRow,
 	its: { wave: number | undefined; unanswered: Unanswered; hasFailed: boolean },
 ): string =>
 	toReplay
 		? "not replayed yet"
 		: its.hasFailed
 			? "failed"
-			: !readings.length || readings.some(({ pending }) => pending)
-				? its.unanswered
-				: `wave ${its.wave ?? 1} · judged`;
+			: onLaterRubric
+				? ON_LATER_RUBRIC
+				: !readings.length || readings.some(({ pending }) => pending)
+					? its.unanswered
+					: `wave ${its.wave ?? 1} · judged`;
 
 /** Each case's first pair, in the order they are listed. */
 const firstOfEach = (pairs: ComparisonDetail["pairs"]) =>

@@ -195,7 +195,13 @@ const couldHideIn = ({
 			]),
 	);
 
-type Replays = { id: string; case: string; a?: string; b?: string };
+type Replays = {
+	id: string;
+	case: string;
+	a?: string;
+	b?: string;
+	onLaterRubric?: true;
+};
 
 /** The original's replays as rows: two judged against each other with the judges' answers, one left over with none. */
 function rowsOfOriginal(
@@ -231,11 +237,14 @@ const rowsToRead = (
 		id: each.id,
 		case: each.case,
 		...(each.a && each.b ? {} : { toReplay: true as const }),
-		readings: criteria.map(({ name, grader }) => ({
-			reading: name,
-			grader,
-			pending: true as const,
-		})),
+		...(each.onLaterRubric ? { onLaterRubric: true as const } : {}),
+		readings: each.onLaterRubric
+			? []
+			: criteria.map(({ name, grader }) => ({
+					reading: name,
+					grader,
+					pending: true as const,
+				})),
 	}));
 
 /** `GET /api/comparisons/:n`: `ComparisonDetail`. */
@@ -251,7 +260,7 @@ export function comparisonDetailResponse(
 		return missing(`no experiment ${record.setup.experiment} for compare:${n}`);
 	const since = Experiment.pairsSince(records, record);
 	// a wave at work: the cases are those of the version by now, not the judged ones alone
-	const asked = since.length
+	const asked = since.some((each) => !each.onLaterRubric)
 		? Experiment.replaysOf(records, record.setup.experiment, record.setup.b)
 		: undefined;
 	const pairs = [

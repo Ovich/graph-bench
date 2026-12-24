@@ -68,6 +68,9 @@ export const unansweredOf = ({
 	return isAsked || isUnderway ? "with the judges" : "not judged yet";
 };
 
+/** A pair the comparison read has none of: judged since, on questions changed. */
+export const ON_LATER_RUBRIC = "judged on the later rubric";
+
 /** A pair with none of its questions answered: one cell over them all. */
 const PairToCome = ({
 	row,
@@ -76,7 +79,9 @@ const PairToCome = ({
 	row: PairRow;
 	unanswered: Unanswered;
 }) =>
-	row.toReplay ? (
+	row.onLaterRubric ? (
+		<span className="ab out to-come">{ON_LATER_RUBRIC}</span>
+	) : row.toReplay ? (
 		<span className="ab out to-come" title="Not replayed yet">
 			not replayed yet
 		</span>

@@ -158,6 +158,14 @@ test("F40: a new wave judged on questions changed since: no case leaves the vers
 	];
 	expect(await counted(reads)).toEqual([7]);
 	expect(await counted(originals)).toEqual([7]);
+	// judged by now, on other questions: said so of each, in no count of this one
+	const { pairs, conversations, comparison } = await detailOf(shop, before);
+	const later = pairs.filter((each) => each.onLaterRubric);
+	expect([pairs.length, later.length, conversations]).toEqual([21, 18, 1]);
+	expect(later.every(({ readings }) => !readings.length)).toBe(true);
+	expect(comparison?.threads).toBe(1);
+	const [other] = pairs.filter((each) => !each.onLaterRubric);
+	expect(other?.readings.some(({ pending }) => pending)).toBe(false);
 });
 
 test("SH-13: while a line is judged, a question answered in one order alone is counted by no reader, as its pairs say they are with the judges", async () => {

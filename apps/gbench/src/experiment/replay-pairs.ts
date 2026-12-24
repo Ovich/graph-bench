@@ -5,6 +5,7 @@ import { pairNamesOf } from "../compare";
 import type { ComparisonRecord, Records } from "../records";
 import { originalIn, referenceOf } from "./experiment-state";
 import { heldReplays } from "./held-replays";
+import { isJudged } from "./standing-comparison";
 import { addedByWave, pickedOf, wantedOf, wavesAsShown } from "./waves";
 
 export interface ReplayPair {
@@ -14,6 +15,8 @@ export interface ReplayPair {
 	/** Each side's replay; none, it is still to come: the original's own have no other side. */
 	a?: string;
 	b?: string;
+	/** Asked since a comparison was drawn, and judged in a later one, on other questions. */
+	onLaterRubric?: true;
 }
 
 export function replaysOf(
@@ -94,13 +97,35 @@ export function replaysOf(
  * questions takes none of them away: a page may read this one still (F40). */
 export function pairsSince(
 	records: Records,
-	{ setup }: ComparisonRecord,
+	{ n, setup }: ComparisonRecord,
 ): ReplayPair[] {
 	const { experiment } = setup;
 	const replays = replaysOf(records, experiment, setup.b);
 	if (!replays || setup.isConfirming || replays.against !== setup.a) return [];
+	const later = records.comparisons
+		.of(experiment)
+		.filter(
+			(each) =>
+				each.n > n &&
+				each.setup.a === setup.a &&
+				each.setup.b === setup.b &&
+				!each.setup.isConfirming &&
+				each.setup.rubric !== setup.rubric &&
+				isJudged(records, each),
+		);
+	const isJudgedLater = ({ a, b }: ReplayPair) =>
+		later.some((each) =>
+			each.setup.pairs.some((pair) => pair.a === a && pair.b === b),
+		);
 	const drawn = Map.groupBy(setup.pairs, (each) => each.case);
 	return [...Map.groupBy(replays.pairs, (each) => each.case)].flatMap(
-		([name, pairs]) => pairs.slice(drawn.get(name)?.length ?? 0),
+		([name, pairs]) =>
+			pairs
+				.slice(drawn.get(name)?.length ?? 0)
+				.map((pair) =>
+					isJudgedLater(pair)
+						? { ...pair, onLaterRubric: true as const }
+						: pair,
+				),
 	);
 }

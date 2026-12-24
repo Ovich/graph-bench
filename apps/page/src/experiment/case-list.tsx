@@ -34,7 +34,7 @@ import {
 	readingsOf,
 	sameFilter,
 } from "./case-filters";
-import { CaseGrid, type Unanswered } from "./case-grid";
+import { CaseGrid, ON_LATER_RUBRIC, type Unanswered } from "./case-grid";
 import { CriterionName, identifierOf, pieceWidthOf } from "./criterion-name";
 import { deltaTipOf } from "./mark-tips";
 import { REPLAY_PICKED } from "./pair-answer";
@@ -443,7 +443,9 @@ export function CaseList(props: {
 				isOriginal || "recorded" in order.by
 				? props.mainQuestion
 				: undefined;
-	const caseCount = new Set(pairs.map((row) => row.case)).size;
+	const counted = pairs.filter((row) => !row.onLaterRubric);
+	const caseCount = new Set(counted.map((row) => row.case)).size;
+	const laterCount = new Set(pairs.map((row) => row.case)).size - caseCount;
 	return (
 		<section
 			data-component="NodeCases"
@@ -489,7 +491,8 @@ export function CaseList(props: {
 				</h3>
 				<span className="xp-faint">
 					{countedWordsOf(caseCount, picked.length, props.threads)}
-					{replaysWordsOf(pairs)}
+					{replaysWordsOf(counted)}
+					{laterCount > 0 && ` · ${laterCount} more ${ON_LATER_RUBRIC}`}
 				</span>
 				<span className="picks">
 					<ShowPick choice={props.choice} pairs={pairs} cases={cases} />
