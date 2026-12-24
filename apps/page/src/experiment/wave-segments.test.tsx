@@ -94,7 +94,7 @@ test("a wave the original isn't judged on says so, never 0 of 0", () => {
 			}}
 		/>,
 	);
-	expect(html).toContain('aria-label="Wave 1 · 20 of 20 judgments"');
+	expect(html).toContain('aria-label="Wave 1 · 20 of 20 replays judged"');
 	expect(html).toContain('aria-label="Wave 2 · not judged"');
 	expect(html).toContain("<dt>wave 2</dt><dd>not judged</dd>");
 	expect(html).not.toContain("0 of 0");

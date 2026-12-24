@@ -402,9 +402,10 @@ export function VersionPanel(props: {
 						timed?.isConfirming && timed.judgedAt
 							? {
 									// what an earlier confirmation was judged on counts too
-									judgments:
+									replays:
 										shown?.stage?.times?.find(({ at }) => at === 4)?.done ??
-										judgmentsOf(comparison),
+										comparison?.pairs ??
+										0,
 									...timed,
 								}
 							: undefined
@@ -468,9 +469,6 @@ export function unansweredIn(
 		isUnderway: shown?.progress !== undefined,
 	});
 }
-
-const judgmentsOf = (comparison: ComparisonDetail["comparison"]): number =>
-	(comparison?.files ?? []).reduce((sum, { answered }) => sum + answered, 0);
 
 /** What a side is, in one sentence. */
 function sideToldOf(

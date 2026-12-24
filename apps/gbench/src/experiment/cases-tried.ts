@@ -1,11 +1,6 @@
 // Of every case of an experiment, those a version was tried on and those it wasn't, with what the original has on each: the
 // page's list and `show` count and say the same (runs-cases-waves#D28).
-import type {
-	CaseStand,
-	PartlyJudged,
-	PerCase,
-	UntriedCase,
-} from "@graph-bench/contracts";
+import type { CaseStand, PerCase, UntriedCase } from "@graph-bench/contracts";
 import { CONVERSATIONS_LEAST, pairRowsOf } from "../compare";
 import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
@@ -94,6 +89,17 @@ const replayedAndJudged = (
 		},
 		"experiments",
 	);
+
+/** A version judged on some of the experiment's cases alone, by the questions in force: what is missing, told apart as
+ * who asks for more does another thing for each (runs-cases-waves#D28). */
+interface PartlyJudged {
+	judged: number;
+	of: number;
+	/** To replay and judge. */
+	untried: number;
+	/** To judge alone. */
+	unjudged: number;
+}
 
 /** How far short of every case a version's judging is. The original is its own reference: only its cases can lack. */
 export function partlyJudged(

@@ -1,11 +1,15 @@
 // What goes on in an experiment, in one line of its head whatever is open under it: its graph played while recording is
 // on, its replays, its judges; at rest, the round last judged, or, no version tried yet, the cases to replay. The clock ticks here, from the start the
 // bench gives.
-import type { OverviewExperiment } from "@graph-bench/contracts";
+import type {
+	OverviewExperiment,
+	OverviewVersion,
+} from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
 import { clockWords, useNow } from "../lib/clock";
 import { Live } from "../lib/pulse";
 import { CopyForAgent } from "./agent-ask";
+import { casesIn } from "./case-cover";
 import { useAskFor } from "./more-cases";
 import { roundDone } from "./round-done";
 import "./now-line.css";
@@ -21,7 +25,21 @@ interface GoingOn {
 	ask?: { sentence: string; version: string };
 }
 
-/** `Replaying the original: 4 of 9`, `Judging: 12 of 40`: what the line at work does, as its stage says it. */
+const SMALL = "no one two three four five six seven eight nine ten".split(" ");
+
+/** ` on 2 of 12 cases`, then ` on six more cases`: those the line at work runs of the version. */
+function casesRunOf({ original, stands, waves = [] }: OverviewVersion): string {
+	const count = casesIn(stands ?? [], "in this round");
+	if (original || !stands || !count) return "";
+	const areNew =
+		waves.length > 1 && waves.at(-1)?.every(({ from }) => from === 0);
+	return areNew
+		? ` on ${SMALL[count] ?? count} more ${count === 1 ? "case" : "cases"}`
+		: ` on ${count} of ${countOf(stands.length, "case")}`;
+}
+
+/** `Replaying v1 on 2 of 12 cases: 3 of 6 replays`, `Judging: 12 of 24 replays judged`: what the line at work does, as its
+ * stage says it (runs-cases-waves#D35, #D39). */
 function atWork({
 	versions,
 	stage,
@@ -44,9 +62,16 @@ function atWork({
 			? "Judging"
 			: at === 4
 				? `Confirming ${name}`
-				: `Replaying ${name}`;
+				: `Replaying ${name}${casesRunOf(version)}`;
+	// of several waves, how far the last is
+	const count = (doing.doing !== "judging" && its?.waves?.at(-1)) || {
+		done,
+		of,
+	};
+	const unit =
+		stage.unit ?? (doing.doing === "judging" ? "replays judged" : "replays");
 	return {
-		what: `${what}: ${done} of ${of}`,
+		what: `${what}: ${count.done} of ${count.of} ${unit}`,
 		far:
 			doing.doing === "waiting on the rate limit"
 				? "waiting on the rate limit"

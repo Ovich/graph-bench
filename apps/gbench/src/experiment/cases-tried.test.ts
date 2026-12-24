@@ -5,6 +5,7 @@ import {
 	comparisonDetailResponse,
 	versionReplaysResponse,
 } from "../instance/comparison-route";
+import { partlyJudged } from "./cases-tried";
 import { Overview } from "./overview";
 import { FILE, recordConversations, type Shop, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
@@ -190,10 +191,20 @@ test("an experiment that ended: still told, with no line to try them", async () 
 	expect(said.next.join("\n")).not.toContain("--cases");
 });
 
-const partlyOf = (shop: Shop, version: string) =>
-	Overview.of(shop.records).experiments[0]?.versions.find(
-		({ name }) => name === version,
-	)?.partly;
+/** What is said of a result on some of the cases, with nothing said once it is on all. */
+const partlyOf = (shop: Shop, version: string) => {
+	const experiment = shop.records.experiments.get(1);
+	return (
+		experiment &&
+		partlyJudged(
+			shop.records,
+			experiment,
+			version === "original"
+				? (experiment.setup.versions[0] ?? version)
+				: version,
+		)
+	);
+};
 
 test("judged in part: how many of all, those not tried and those only to judge apart; nothing once all are, until one more is recorded", async () => {
 	const shop = await onOneOfSeven();

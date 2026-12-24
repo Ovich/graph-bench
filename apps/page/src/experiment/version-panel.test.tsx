@@ -185,7 +185,12 @@ test("a version judged before the questions changed is tagged, one read against 
 test("a version with the judges keeps its row and its result; judged for the first time, that it is judging", () => {
 	const row = rowWith([tone], {
 		progress: { doing: "judging", done: 3, of: 8 },
-		stage: { at: 3, done: 3, of: 8, words: "judging v2 · 3 of 8 judgments" },
+		stage: {
+			at: 3,
+			done: 3,
+			of: 8,
+			words: "judging v2 · 3 of 8 replays judged",
+		},
 	});
 	expect(textOf(row)).toBe("v2 warmer words ▲ better");
 	const none = {
@@ -508,8 +513,8 @@ test("judges still at work, replays that failed and a check that broke are said 
 									at: 3,
 									done: 3,
 									of: 8,
-									unit: "judgments",
-									words: "judging v3 · 3 of 8 judgments",
+									unit: "replays judged",
+									words: "judging v3 · 3 of 8 replays judged",
 								},
 							}
 						: each,
@@ -518,11 +523,11 @@ test("judges still at work, replays that failed and a check that broke are said 
 		),
 	);
 	// T50: the five stages named at its head, the one under way with its count, and its words under them
-	expect(said).toContain("judging 3 of 8 judgments");
+	expect(said).toContain("judging 3 of 8 replays judged");
 	// W-15: a round still judging says when it started, never judged yet
 	expect(said).toContain("started 18 Dec, 11:00");
 	expect(said).not.toContain("judged 18 Dec");
-	expect(said).toContain("judging · 3 of 8 judgments");
+	expect(said).toContain("judging · 3 of 8 replays judged");
 	expect(said).toContain("2 of 30 failed");
 	expect(said).toContain("original: 1 of 30 failed");
 	expect(said).toContain("a check did not run");
@@ -1051,7 +1056,12 @@ test("D4-5: a try ended with no judge at work on it, nothing of it judged: it op
 	const ended = versionNamed("v2", {
 		result: 6,
 		unjudged: true,
-		stage: { at: 3, words: "judging v2 · 0 of 60 judgments", done: 0, of: 60 },
+		stage: {
+			at: 3,
+			words: "judging v2 · 0 of 60 replays judged",
+			done: 0,
+			of: 60,
+		},
 	});
 	expect(placeOf(experiment, ended)).toEqual({ experiment: 1, version: "v2" });
 	// its judges at work on it: at its comparison, its pairs with the judges

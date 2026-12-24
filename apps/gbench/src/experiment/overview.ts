@@ -21,12 +21,7 @@ import {
 	type RecordsReader,
 	versionNumbersOf,
 } from "../records";
-import {
-	caseStandsOf,
-	partialMarkOf,
-	partlyJudged,
-	perCaseOf,
-} from "./cases-tried";
+import { caseStandsOf, partialMarkOf, perCaseOf } from "./cases-tried";
 import { conversationsOf, everyCaseOf } from "./conversations-there";
 import { originalIn, referenceOf, stateOf } from "./experiment-state";
 import { Halts } from "./halts";
@@ -784,12 +779,10 @@ const withConversations = (
 				versions: each.versions.map((version, at) => {
 					const kept = record.setup.versions[at];
 					if (!kept) return version;
-					const partly = partlyJudged(records, record, kept);
 					const stands = caseStandsOf(records, record, kept, version.inRound);
 					const perCase = perCaseOf(records, record, kept);
 					return {
 						...version,
-						...(partly ? { partly } : {}),
 						...(stands ? { stands } : {}),
 						...(perCase ? { perCase } : {}),
 					};

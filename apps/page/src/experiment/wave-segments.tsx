@@ -1,7 +1,6 @@
 // A version's waves in its stages (each line that asked for more cases or more replays is one): how much of each is in, and
 // the cases it brought, found from there.
 import type { PairRow, WaveCase } from "@graph-bench/contracts";
-import { countOf } from "../lib/amount-words";
 import "./wave-segments.css";
 
 /** The wave that brought a pair, from 1; 0 where none is known to. */
@@ -44,8 +43,7 @@ export function showWave(
 export const waveCountOf = (
 	{ done, of }: { done: number; of: number },
 	unit?: string,
-): string =>
-	of ? `${done} of ${unit ? countOf(of, unit) : of}` : "not judged";
+): string => (of ? `${done} of ${of}${unit ? ` ${unit}` : ""}` : "not judged");
 
 /** One segment a wave in a stage's bar, filled by how much of it is in; pressed, its cases. Its count is in the
  * stage's own tip. */

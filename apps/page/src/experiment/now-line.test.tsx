@@ -1,8 +1,10 @@
 // The line that says what goes on in an experiment: played while recording is on, replayed, judged, new cases at rest.
 import { expect, test } from "bun:test";
 import type {
+	CaseStand,
 	ExperimentStage,
 	OverviewExperiment,
+	OverviewVersion,
 	VersionProgress,
 } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -95,13 +97,53 @@ test("a line at work comes first: its start, the original's replays, a version's
 		textOf(
 			atWork({ at: 1, ...count, times: times(1) }, "replaying", "original"),
 		),
-	).toBe("Replaying the original: 4 of 9 for 1:15");
+	).toBe("Replaying the original: 4 of 9 replays for 1:15");
 	expect(
 		textOf(
 			atWork({ at: 2, ...count, times: times(2) }, "waiting on the rate limit"),
 		),
-	).toBe("Replaying v3: 4 of 9 waiting on the rate limit · for 1:15");
+	).toBe("Replaying v3: 4 of 9 replays waiting on the rate limit · for 1:15");
 	expect(textOf(atWork({ at: 3, ...count, times: times(3) }, "judging"))).toBe(
-		"Judging: 4 of 9 for 1:15",
+		"Judging: 4 of 9 replays judged for 1:15",
+	);
+});
+
+test("a version's replays say on which cases: how many of all, then how many more, with that round's own count (runs-cases-waves#D35)", () => {
+	const on = (version: Partial<OverviewVersion>, times = {}) => {
+		const its = atWork(
+			{
+				at: 2,
+				done: 7,
+				of: 24,
+				times: [{ at: 2, name: "", done: 7, of: 24, ...times }],
+			},
+			"replaying",
+		);
+		return textOf({
+			...its,
+			versions: its.versions.map((each) =>
+				each.name === "v3" ? { ...each, ...version } : each,
+			),
+		});
+	};
+	const round = (of: number, judged = 0): CaseStand[] => [
+		...Array<CaseStand>(judged).fill("judged"),
+		...Array<CaseStand>(of).fill("in this round"),
+		...Array<CaseStand>(12 - of - judged).fill("not tried"),
+	];
+	expect(on({ stands: round(2) })).toBe(
+		"Replaying v3 on 2 of 12 cases: 7 of 24 replays",
+	);
+	const added = (from: number) => [{ case: "r1", from, to: from + 3 }];
+	const waves = [
+		{ done: 6, of: 6 },
+		{ done: 1, of: 18 },
+	];
+	expect(
+		on({ stands: round(6, 2), waves: [added(0), added(0)] }, { waves }),
+	).toBe("Replaying v3 on six more cases: 1 of 18 replays");
+	// more replays of cases it ran before are no more cases
+	expect(on({ stands: round(6), waves: [added(0), added(3)] })).toStartWith(
+		"Replaying v3 on 6 of 12 cases:",
 	);
 });

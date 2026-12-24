@@ -98,7 +98,7 @@ export interface ExperimentStage {
 	done?: number;
 	of?: number;
 	/** What `done` and `of` count. */
-	unit?: "cases" | "replays" | "judgments";
+	unit?: "cases" | "replays" | "replays judged" | "judgments";
 	words: string;
 	/** While under way: when `done` last moved; a rate limit's next try. */
 	since?: string;
@@ -133,6 +133,15 @@ export interface StageTimeLeft {
 	how: string;
 }
 
+/** A line of the sum from the replays judged to the judgments they took, printed as it is, top to bottom
+ * (runs-cases-waves#D39). */
+export interface SumLine {
+	says: string;
+	count: number;
+	/** None on the first line; `is`, the total; `part`, of that total. */
+	by?: "times" | "less" | "more" | "is" | "part";
+}
+
 /** One stage of the track as its records time it (T149); a time not recorded (older records) is absent, never guessed. */
 export interface StageTimes {
 	at: 1 | 2 | 3 | 4;
@@ -155,6 +164,8 @@ export interface StageTimes {
 	lineStartedAt?: string;
 	/** The same count by wave, once there are several. */
 	waves?: { done: number; of: number }[];
+	/** Judging's alone: its judgments, as a sum. */
+	sum?: SumLine[];
 	/** Done over more than one line, how many: no one duration is said across them (V8-8). */
 	lines?: number;
 }
@@ -166,17 +177,6 @@ export interface WaveCase {
 	to: number;
 	/** Picked by name before this version drew it: worked on, never counted. */
 	picked?: true;
-}
-
-/** A version judged on some of the experiment's cases alone, by the questions in force: what is missing, told apart as
- * who asks for more does another thing for each (runs-cases-waves#D28). */
-export interface PartlyJudged {
-	judged: number;
-	of: number;
-	/** To replay and judge. */
-	untried: number;
-	/** To judge alone. */
-	unjudged: number;
 }
 
 /** Where a version stands on a case: judged by the questions in force; run by the line at work; asked of it and not judged,
@@ -219,8 +219,6 @@ export interface OverviewVersion {
 	waves?: WaveCase[][];
 	/** The cases the line at work on it runs, by name (runs-cases-waves#D33); absent at rest. */
 	inRound?: string[];
-	/** Absent once every case of the experiment is judged for it; with no rubric, and before any judge was asked. */
-	partly?: PartlyJudged;
 	/** By the place of each in the experiment's `everyCase`; absent while the version has no replay and none is sent. */
 	stands?: CaseStand[];
 	perCase?: PerCase;

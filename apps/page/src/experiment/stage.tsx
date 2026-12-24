@@ -129,8 +129,8 @@ const namesOf = (version: string) => [
 /** Those the original goes through by itself. */
 const ORIGINAL_STAGES = [0, 1, 3];
 
-/** `13 of 16 replays` while they come in, then `16 replays`; `reused` where none was sent for this version; `18
- * judgments so far` while a further wave is replayed: how many it takes is known once its replays are in. */
+/** `13 of 16 replays` while they come in, then `16 replays`; `reused` where none was sent for this version; the
+ * replays judged so far while a further wave is replayed. */
 function countOf(
 	stage: ExperimentStage,
 	at: number,
@@ -143,12 +143,10 @@ function countOf(
 			: place === "halt"
 				? "not started"
 				: "done";
-	const unit = at === 3 ? "judgments" : "replays";
+	const unit = at === 3 ? "replays judged" : "replays";
 	const { judged } = stage;
 	if (at === 3 && judged && stage.at < at)
-		return judged.done < judged.of
-			? `${judged.done} of ${judged.of} ${unit}`
-			: `${judged.done.toLocaleString("en")} ${unit} so far`;
+		return `${judged.done} of ${Math.max(judged.of, stage.of ?? 0)} ${unit}`;
 	const coming = isStarting(stage) ? undefined : stillComingOf(stage, at);
 	if (coming) return `${coming.done} of ${coming.of} ${unit}`;
 	if (place === "done")
@@ -156,7 +154,7 @@ function countOf(
 			? "done"
 			: isReused(times)
 				? "reused"
-				: `${times.of.toLocaleString("en")} ${unit}`;
+				: `${at === 3 ? `${times.of} of ` : ""}${times.of.toLocaleString("en")} ${unit}`;
 	return place
 		? `${stage.done ?? 0} of ${stage.of ?? 0} ${stage.unit ?? unit}`
 		: undefined;
@@ -187,7 +185,8 @@ const confirmingStage = (
 
 /** The comparison that confirmed a version, as its box says it. */
 export interface ConfirmationOpen {
-	judgments: number;
+	/** The replays it was judged on. */
+	replays: number;
 	startedAt?: string | undefined;
 	judgedAt?: string | undefined;
 }
@@ -228,7 +227,7 @@ export function StageSteps(props: {
 				const place = isLeft ? "" : standing;
 				const count =
 					confirmation && at === 4
-						? `${confirmation.judgments.toLocaleString("en")} judgments`
+						? `${confirmation.replays.toLocaleString("en")} replays judged`
 						: countOf(stage, at, isLeft && at === 0 ? "halt" : standing);
 				const times = stage.times?.find((each) => each.at === at);
 				const waves =
@@ -261,7 +260,7 @@ export function StageSteps(props: {
 							<WaveSegments
 								waves={waves}
 								isMoreToCome={!times}
-								unit={at === 3 ? "judgment" : "replay"}
+								unit={at === 3 ? "replays judged" : "replays"}
 								onWave={props.onWave}
 							/>
 						) : (
