@@ -112,7 +112,11 @@ import {
 	RECORDS_INDEXES,
 	RECORDS_TABLES,
 } from "./records-schema";
-import { RUN_DOLLARS_TABLE, runDollarsWritesOf } from "./run-dollars-records";
+import {
+	RUN_DOLLARS_TABLE,
+	runDollarsReadsOf,
+	runDollarsWritesOf,
+} from "./run-dollars-records";
 import {
 	recentSaidOnce,
 	sayInActivity,
@@ -1318,6 +1322,7 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 		...comparisonReadsOf(database),
 		...calibrationReadsOf(database),
 		...decisionReadsOf(database),
+		...runDollarsReadsOf(database),
 		meta: {
 			get: (key: string): string | undefined =>
 				database
@@ -1330,7 +1335,11 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 	};
 }
 
-type RecordsReader = ReturnType<typeof readsOf>;
+/**
+ * What a project's records give whoever only reads them, a stopped project's on the index too; those a bench holds open
+ * are one, and more. A function typed on it writes nothing, unless `Records.canWrite` says it may (F8).
+ */
+export type RecordsReader = ReturnType<typeof readsOf>;
 
 function open(folder: string, options: RecordsOptions) {
 	const path = recordsPath(folder, options.home);
@@ -1743,8 +1752,13 @@ function captureFolder(
 	return join(recordsFolderOf(folder, options), "capture");
 }
 
+/** Whether these are open for writing: the project's bench holds them, no mere reader. */
+const canWrite = (records: RecordsReader): records is Records =>
+	"transaction" in records;
+
 export const Records = {
 	open,
+	canWrite,
 	at,
 	ofProject,
 	memoryOf,

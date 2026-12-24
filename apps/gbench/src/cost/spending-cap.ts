@@ -13,6 +13,7 @@ import {
 	type CallRecord,
 	type Records,
 	Records as RecordsOf,
+	type RecordsReader,
 	type RunFacts,
 	type RunRow,
 	SPEND_RESET_KEY,
@@ -34,7 +35,7 @@ export const CAP_LINE = "gbench budget <dollars> --ok '<their words>'";
 
 type Cap = ProjectSpending["cap"];
 
-export function capOf(records: Pick<Records, "meta">): Cap | undefined {
+export function capOf(records: Pick<RecordsReader, "meta">): Cap | undefined {
 	const kept = records.meta.get(SPENDING_CAP_KEY);
 	return kept ? (JSON.parse(kept) as Cap) : undefined;
 }
@@ -61,21 +62,32 @@ const pricesMarkOf = ({ read, models }: PriceTable): string =>
 		.digest("hex")
 		.slice(0, 16);
 
+interface PricedDollars {
+	prices?: string;
+	dollars: Map<string, number>;
+}
+
+/** What a mere reader worked out, for as long as it reads: a purge is told to the project's own bench alone (F8). */
+const pricedByReader = new WeakMap<RecordsReader, PricedDollars>();
+
+function pricedDollarsOf(records: RecordsReader): PricedDollars {
+	const none = (): PricedDollars => ({ dollars: new Map() });
+	if (RecordsOf.canWrite(records))
+		return RecordsOf.memoryOf(records, ENDED_RUN_DOLLARS(records), none);
+	const kept = pricedByReader.get(records) ?? none();
+	pricedByReader.set(records, kept);
+	return kept;
+}
+
 /**
  * An ended run's dollars, by its runId, do not change once its captured calls are in: kept in the records at the prices
  * they were worked out at (P-2: a start reads them back, never prices every run again), until a purge deletes some (T93).
  */
 const endedRunDollarsOf = (
-	records: Records,
+	records: RecordsReader,
 	prices: string,
 ): Map<string, number> => {
-	const kept = RecordsOf.memoryOf(
-		records,
-		ENDED_RUN_DOLLARS(records),
-		(): { prices?: string; dollars: Map<string, number> } => ({
-			dollars: new Map(),
-		}),
-	);
+	const kept = pricedDollarsOf(records);
 	if (kept.prices !== prices) {
 		kept.prices = prices;
 		kept.dollars = records.runDollars.pricedAt(prices);
@@ -104,7 +116,7 @@ const isSettled = (run: RunFacts): boolean =>
 	run.endedAt !== undefined &&
 	Date.now() - Date.parse(run.endedAt) > CAPTURES_SETTLED_MS;
 
-function runDollars(records: Records, run: RunFacts): number {
+function runDollars(records: RecordsReader, run: RunFacts): number {
 	const table = priceTableOf(records.project.folder);
 	const prices = pricesMarkOf(table);
 	const kept = endedRunDollarsOf(records, prices);
@@ -114,7 +126,8 @@ function runDollars(records: Records, run: RunFacts): number {
 	const dollars = runCostOf(table, calls).cost ?? 0;
 	if (isSettled(run)) {
 		kept.set(run.runId, dollars);
-		records.runDollars.keep(run.runId, dollars, prices);
+		if (RecordsOf.canWrite(records))
+			records.runDollars.keep(run.runId, dollars, prices);
 	}
 	return dollars;
 }
@@ -122,7 +135,7 @@ function runDollars(records: Records, run: RunFacts): number {
 type Spent = ProjectSpending["spent"];
 type Unkept = Partial<Omit<Spent, "total">>;
 
-const unkeptOf = ({ meta }: Pick<Records, "meta">): Unkept =>
+const unkeptOf = ({ meta }: Pick<RecordsReader, "meta">): Unkept =>
 	JSON.parse(meta.get(SPENT_UNKEPT_KEY) ?? "{}") as Unkept;
 
 /** Dollars paid with nothing of it kept, counted on the cap from when one is set. */
@@ -182,25 +195,36 @@ export function recountSeededRuns(records: Records): void {
 	);
 }
 
-/** What was spent since `since`, by where it went. */
-/** T25, money never lost (T48): a kept call answered with its counts but no cost is priced from the table as it is now,
- * on the call and its sample, before anything is counted. */
-function repriceSamples(records: Records): void {
+/**
+ * T25, money never lost (T48): a kept call answered with its counts but no cost is priced from the table as it is now,
+ * on the call and its sample, before anything is counted. What a mere reader prices is written nowhere: the dollars of
+ * those made since `since`, to add (F8).
+ */
+function repriceSamples(records: RecordsReader, since: string): number {
 	const unpriced = records.samples.unpricedCalls();
-	if (!unpriced.length) return;
+	if (!unpriced.length) return 0;
 	const table = priceTableOf(records.project.folder);
-	for (const { sampleId, n, model, usage } of unpriced) {
+	let unwritten = 0;
+	for (const { sampleId, at, n, model, usage } of unpriced) {
 		const { cost } = usageCostOf(table, model, usage as Usage);
-		if (cost !== null) records.samples.reprice(sampleId, n, cost);
+		if (cost === null) continue;
+		if (RecordsOf.canWrite(records)) records.samples.reprice(sampleId, n, cost);
+		else if (at >= since) unwritten += cost;
 	}
+	return unwritten;
 }
 
-function spentSince(records: Records, since: string): ProjectSpending["spent"] {
-	repriceSamples(records);
+/** What was spent since `since`, by where it went. */
+function spentSince(
+	records: RecordsReader,
+	since: string,
+): ProjectSpending["spent"] {
+	const repriced = repriceSamples(records, since);
 	const unkept = unkeptOf(records);
 	const experiments =
 		(unkept.experiments ?? 0) +
 		records.samples.spentSince(since) +
+		repriced +
 		Number(records.meta.get(SPENT_ON_DROPPED_KEY) ?? 0);
 	const labs = (unkept.labs ?? 0) + records.tries.spentSince(Date.parse(since));
 	const recordings = records.runs
@@ -218,7 +242,9 @@ function spentSince(records: Records, since: string): ProjectSpending["spent"] {
 }
 
 /** The cap and its spend; undefined while no cap is set. */
-export function spendingOf(records: Records): ProjectSpending | undefined {
+export function spendingOf(
+	records: RecordsReader,
+): ProjectSpending | undefined {
 	// P-2: the poll and the experiments overview each read it; summed once per change of what it is read from
 	return records.keptUntilChanged(
 		"spending",
@@ -231,7 +257,7 @@ export function spendingOf(records: Records): ProjectSpending | undefined {
  * G-2: what the spend is read from: its tables, the bench's runs since the cap, and, while one of them may still take
  * calls (open, or its captures not yet settled), every write; a recording of the app's runs moves none of it.
  */
-function spendMarkOf(records: Records): string {
+function spendMarkOf(records: RecordsReader): string {
 	const since = capOf(records)?.since ?? "";
 	const bench = records.runs.benchRunsSince(since);
 	const isSettling =
@@ -241,7 +267,7 @@ function spendMarkOf(records: Records): string {
 	return `${records.markOf("spend")}|${since}|${bench.stamp}|${isSettling ? records.changeMark() : ""}|${projectPricesStampOf(records.project.folder)}`;
 }
 
-function spendingNow(records: Records): ProjectSpending | undefined {
+function spendingNow(records: RecordsReader): ProjectSpending | undefined {
 	const cap = capOf(records);
 	if (!cap) return undefined;
 	const spent = spentSince(records, cap.since);

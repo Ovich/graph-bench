@@ -1,21 +1,31 @@
-// The index's experiments: every home's read as its records are, with no bench started and nothing written; a home it
-// cannot read is left out.
+// The index's experiments: every home's read as its records are, with no bench started and nothing written; what it cannot
+// read is said, never shown as none (F8).
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { setCap } from "../cost/spending-cap";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
+import type { Usage } from "@graph-bench/contracts";
+import { callLines, tagsOf } from "../calls/capture-fixture-files";
+import { CaptureIntake } from "../calls/capture-intake";
+import { setCap, spendingOf } from "../cost/spending-cap";
+import { MODEL, shopWith } from "../experiment/shop.fixture";
 import { Records } from "../records";
 import { setupOf } from "../records/recorded-fixture";
-import { projectsExperiments } from "./experiments";
+import { projectsExperiments, runningExperimentOf } from "./experiments";
 import { projectsFolder } from "./projects";
 import { testHome } from "./test-homes";
 
-test("each project's experiments and budget, its bench off or its folder gone; records of a newer gbench, and of an older one, are left out", () => {
+/** Records that did not open: neither half is said to be none. */
+const UNOPENED = {
+	experiments: [],
+	unreadable: { budget: expect.any(String), experiments: expect.any(String) },
+};
+
+test("each project's experiments and budget, its bench off or its folder gone; records of a newer gbench, and of an older one, are said unread", () => {
 	const home = testHome();
 	const off = home.project("alpha");
 	const gone = home.project("gamma", { gone: true });
-	home.project("delta", { newer: true });
+	const newer = home.project("delta", { newer: true });
 	// an older build's: what experiments it holds are not read, and go once its bench opens them
 	const older = home.project("beta");
 	const its = Records.open(older.folder, {
@@ -54,6 +64,8 @@ test("each project's experiments and budget, its bench off or its folder gone; r
 			budget: { spent: 0, dollars: 5 },
 		},
 		[gone.key]: { experiments: [] },
+		[newer.key]: UNOPENED,
+		[older.key]: UNOPENED,
 	});
 	expect(readFileSync(file).equals(before)).toBe(true);
 	// asked again, the same is given back without being worked out
@@ -64,4 +76,145 @@ test("each project's experiments and budget, its bench off or its folder gone; r
 	writer.run("DELETE FROM experiments");
 	writer.close();
 	expect(projectsExperiments(home.benchHome)[off.key]?.experiments).toEqual([]);
+});
+
+/** Long ended by now: what its calls cost is kept once worked out. */
+const AFTER_THE_CAP = "2026-12-20T10:00:00.000Z";
+
+/**
+ * A stopped project as real use leaves it: a cap, runs ended since with calls streamed and captured, an experiment whose
+ * version was judged against the original, and a replay's call that had no price yet.
+ */
+async function stoppedShop() {
+	const shop = shopWith();
+	await shop.start();
+	await shop.judged(
+		shop.tryIt(shop.worktree("monday", "it comes Monday, thank you")),
+	);
+	expect(shop.records.comparisons.newest(1)[0]?.setup.files.length).toBe(4);
+	const { records } = shop;
+	const { captureFolder, recordsFolder } = records.project;
+	for (const name of ["streamed", "captured"])
+		records.runs.create({
+			graphId: "shop",
+			name,
+			threadId: name,
+			runId: name,
+			startedBy: "graph-bench",
+			byBench: true,
+			worktree: "",
+			commit: "",
+			status: "success",
+			startedAt: AFTER_THE_CAP,
+			endedAt: AFTER_THE_CAP,
+		});
+	records.calls.add(
+		{ graphId: "shop", name: "streamed" },
+		{
+			kind: "model",
+			n: 1,
+			node: "write",
+			path: ["write"],
+			step: 1,
+			model: MODEL,
+			usage: { input_tokens: 9000, output_tokens: 50, total_tokens: 9050 },
+			state: "ended",
+			source: "live",
+		},
+	);
+	mkdirSync(captureFolder, { recursive: true });
+	writeFileSync(
+		join(captureFolder, "7.jsonl"),
+		`${callLines(
+			7,
+			1,
+			Date.parse(AFTER_THE_CAP),
+			tagsOf("write", { run_id: "captured", thread_id: "captured" }),
+			{ request: JSON.stringify({ model: MODEL }) },
+		).join("\n")}\n`,
+	);
+	CaptureIntake.readNow(records, { folder: captureFolder });
+	expect(records.captured.count()).toBe(1);
+	const file = join(recordsFolder, "records.sqlite");
+	const written = (sql: string) => {
+		const raw = new Database(file);
+		expect(raw.run(sql).changes).toBeGreaterThan(0);
+		raw.close();
+	};
+	shop.records.close();
+	const usage: Usage = {
+		input: 70_000,
+		read: 0,
+		written: 0,
+		plain: 70_000,
+		output: 10,
+		split: "not reported",
+		inferenceGeo: null,
+		reported: "whole",
+		outputFrom: "usage",
+	};
+	written(
+		`INSERT INTO sample_calls (sample_id, n, node, step, model, usage, cost, cache_read, cache_write)
+		 SELECT MIN(id), 9, 'write', 'write', '${MODEL}', '${JSON.stringify(usage)}', NULL, 0, 0 FROM samples`,
+	);
+	return {
+		shop,
+		file,
+		written,
+		benchHome: dirname(dirname(recordsFolder)),
+		key: basename(recordsFolder),
+	};
+}
+
+test("F8: a stopped project with a cap, ended runs and a judged experiment: its budget is the figure its own page shows, kept yet or not, and nothing is written", async () => {
+	const { shop, file, benchHome, key } = await stoppedShop();
+	const before = readFileSync(file);
+	const shown = projectsExperiments(benchHome)[key];
+	expect(shown?.unreadable).toBeUndefined();
+	expect(shown?.experiments).toMatchObject([{ n: 1, phase: "running" }]);
+	expect(runningExperimentOf(benchHome, key)).toBe(1);
+	expect(readFileSync(file).equals(before)).toBe(true);
+	// its own bench, which prices what had none and keeps each run's dollars
+	shop.reopened(() => {});
+	expect(shop.records.samples.unpricedCalls()).toHaveLength(1);
+	const own = spendingOf(shop.records);
+	expect(shop.records.samples.unpricedCalls()).toHaveLength(0);
+	expect(own?.spent.recordings).toBeGreaterThan(0);
+	const budget = { spent: own?.spent.total, dollars: own?.cap.dollars };
+	shop.records.close();
+	expect(shown?.budget?.spent).toBeCloseTo(budget.spent as number, 10);
+	expect(shown?.budget?.dollars).toBe(50);
+	expect(projectsExperiments(benchHome)[key]?.budget?.spent).toBeCloseTo(
+		budget.spent as number,
+		10,
+	);
+});
+
+test("F8: a budget that can't be read is said so, its experiments still shown", async () => {
+	const { benchHome, key, written } = await stoppedShop();
+	written("UPDATE meta SET value = '{' WHERE key = 'spending_cap'");
+	const shown = projectsExperiments(benchHome)[key];
+	expect(shown?.unreadable).toEqual({ budget: expect.any(String) });
+	expect(shown?.budget).toBeUndefined();
+	expect(shown?.experiments).toMatchObject([{ n: 1, phase: "running" }]);
+});
+
+test("F8: experiments that can't be read are said so, the budget still shown, and the project opens on its plain page", async () => {
+	const { benchHome, key, written } = await stoppedShop();
+	written("UPDATE experiments SET setup = '{'");
+	const shown = projectsExperiments(benchHome)[key];
+	expect(shown?.unreadable).toEqual({ experiments: expect.any(String) });
+	expect(shown?.budget?.dollars).toBe(50);
+	expect(runningExperimentOf(benchHome, key)).toBeUndefined();
+});
+
+test("F8: records damaged on disk are said unread, never none", () => {
+	const home = testHome();
+	const { key } = home.project("alpha");
+	writeFileSync(
+		join(projectsFolder(home.benchHome), key, "records.sqlite"),
+		"not a database, though a file of that name".repeat(40),
+	);
+	expect(projectsExperiments(home.benchHome)[key]).toEqual(UNOPENED);
+	expect(runningExperimentOf(home.benchHome, key)).toBeUndefined();
 });

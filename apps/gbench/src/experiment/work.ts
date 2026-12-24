@@ -6,7 +6,12 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import type { VerbAnswer } from "@graph-bench/contracts";
 import type { HandedOut } from "../compare";
 import type { VerbContext } from "../lib/verb-handler";
-import { LINE_MARKS, type Records, Records as RecordsOf } from "../records";
+import {
+	LINE_MARKS,
+	type Records,
+	Records as RecordsOf,
+	type RecordsReader,
+} from "../records";
 
 /** A replay sent and not back yet. */
 interface ReplayOut {
@@ -84,20 +89,30 @@ interface Underway {
 /** By project: each checkout has a records object of its own. */
 const UNDERWAY = "experiment work";
 
+const nothingUnderway = (
+	records: Pick<RecordsReader, "meta">,
+): Omit<Underway, "records"> => ({
+	doing: "",
+	out: new Map(),
+	sent: 0,
+	serving: new Set(),
+	before: 0,
+	handed: new Map(JSON.parse(records.meta.get(LINE_MARKS.handedOut) ?? "[]")),
+	heldSince: Date.now(),
+});
+
 function underwayIn(records: Records): Underway {
 	const underway = RecordsOf.memoryOf<Underway>(records, UNDERWAY, () => ({
-		doing: "",
-		out: new Map(),
-		sent: 0,
-		serving: new Set(),
-		before: 0,
-		handed: new Map(JSON.parse(records.meta.get(LINE_MARKS.handedOut) ?? "[]")),
+		...nothingUnderway(records),
 		records,
-		heldSince: Date.now(),
 	}));
 	underway.records = records;
 	return underway;
 }
+
+/** What a view shows of it: for a mere reader nothing is under way, and nothing is remembered of its records (F8). */
+const underwaySeen = (records: RecordsReader): Omit<Underway, "records"> =>
+	RecordsOf.canWrite(records) ? underwayIn(records) : nothingUnderway(records);
 
 /** How long after a bench starts a line it finds cut off is waited for: the line typed again rejoins it (J-1). */
 const CUT_OFF_WAIT_MS = 10 * 60_000;
@@ -224,8 +239,8 @@ export const Work = {
 	/** Resolved when the line whose work this is is left; never outside a line. */
 	whenLeft: (): Promise<void> =>
 		lineOf.getStore()?.left ?? new Promise(() => {}),
-	isUnderway: (records: Records): boolean =>
-		underwayIn(records).line !== undefined,
+	isUnderway: (records: RecordsReader): boolean =>
+		underwaySeen(records).line !== undefined,
 	/** Says what is being done now; read by the judging agent while it waits. */
 	says: (records: Records, doing: string, nextTry?: number) => {
 		if (isLeft()) return;
@@ -264,7 +279,7 @@ export const Work = {
 	/** How many were ever sent: more after a line than before it, that line sent some. */
 	sentCount: (records: Records): number => underwayIn(records).sent,
 	/** How many replays are in flight now. */
-	inFlight: (records: Records): number => underwayIn(records).out.size,
+	inFlight: (records: RecordsReader): number => underwaySeen(records).out.size,
 	/** These versions' servers in use, until the function given back is called: it says which no other line uses. */
 	serves: (records: Records, versions: readonly string[]) => {
 		const { serving } = underwayIn(records);
@@ -285,36 +300,37 @@ export const Work = {
 	judgesFor: (records: Records, comparisons: readonly number[]): void =>
 		records.meta.set(LINE_MARKS.judgedFor, JSON.stringify(comparisons)),
 	/** The comparisons the last line asked the judges of: what is left of others waits for its line; undefined, never kept. */
-	judgedFor: (records: Records): number[] | undefined =>
+	judgedFor: (records: RecordsReader): number[] | undefined =>
 		JSON.parse(records.meta.get(LINE_MARKS.judgedFor) || "null") ?? undefined,
-	nextTry: (records: Records): number | undefined =>
-		underwayIn(records).nextTry,
-	before: (records: Records): number => underwayIn(records).before,
-	doing: (records: Records): string => underwayIn(records).doing,
+	nextTry: (records: RecordsReader): number | undefined =>
+		underwaySeen(records).nextTry,
+	before: (records: RecordsReader): number => underwaySeen(records).before,
+	doing: (records: RecordsReader): string => underwaySeen(records).doing,
 	/** The versions the line at work names now, `v2, original: 3 of 18 …`, and the one it works on; none while it knows none. */
-	namedNow: (records: Records): string[] => {
-		const { line, doing } = underwayIn(records);
+	namedNow: (records: RecordsReader): string[] => {
+		const { line, doing } = underwaySeen(records);
 		if (!line) return [];
 		const named = (doing.split(": ")[0] ?? "").split(", ");
 		return [...new Set([...named, line.version ?? ""])].filter(Boolean);
 	},
-	isOn: (records: Records, version: string): boolean =>
+	isOn: (records: RecordsReader, version: string): boolean =>
 		Work.namedNow(records).includes(version),
 	/** Its versions' servers are starting: no replay is sent yet. */
-	isBeforeReplays: (records: Records): boolean => {
-		const { doing, out } = underwayIn(records);
+	isBeforeReplays: (records: RecordsReader): boolean => {
+		const { doing, out } = underwaySeen(records);
 		return !out.size && /: starting its server/.test(doing);
 	},
 	/** The line at work is the one that confirms a version. */
-	isConfirming: (records: Records): boolean =>
-		/ finish .*--confirm/.test(underwayIn(records).began?.line ?? ""),
+	isConfirming: (records: RecordsReader): boolean =>
+		/ finish .*--confirm/.test(underwaySeen(records).began?.line ?? ""),
 	/** The line under way and when it began; undefined while none runs. */
-	began: (records: Records): Underway["began"] => underwayIn(records).began,
+	began: (records: RecordsReader): Underway["began"] =>
+		underwaySeen(records).began,
 	ended: (records: Records): Underway["ended"] => underwayIn(records).ended,
 	/** As a bench started anew finds the project: nothing under way, no line ended. */
 	forget: (records: Records): void => RecordsOf.forgetMemory(records, UNDERWAY),
 	/** When each judge file was handed out; changed, it is kept with `keepHanded`. */
-	handed: (records: Records) => underwayIn(records).handed,
+	handed: (records: RecordsReader) => underwaySeen(records).handed,
 	/** The hand-outs written to the records open now: a bench started again never hands one out again before its judge had its time. */
 	keepHanded: (records: Records): void => {
 		const { handed, records: openNow } = underwayIn(records);

@@ -8,7 +8,12 @@ import type {
 } from "@graph-bench/contracts";
 import { answersNameOf } from "../compare/judge-files";
 import { localTimeText } from "../lib/local-time";
-import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
+import type {
+	ComparisonRecord,
+	ExperimentRecord,
+	Records,
+	RecordsReader,
+} from "../records";
 import type { heldReplays } from "./held-replays";
 import { paceWordsOf, timeLeftOf } from "./stage-pace";
 import { Work } from "./work";
@@ -30,7 +35,7 @@ export interface StageTimed {
  * this one opened and is none of its stage's time.
  */
 export function replaysTimedOf(
-	records: Records,
+	records: RecordsReader,
 	{ opened }: Pick<ExperimentRecord, "opened">,
 	held: readonly Pick<ReturnType<typeof heldReplays>[number], "sampleId">[],
 ): StageTimed {
@@ -88,7 +93,7 @@ export function startTimesOf(
 
 /** Judging's times: from its judge files drawn, each item its judge answered when first read in. */
 export function judgingTimedOf(
-	records: Records,
+	records: RecordsReader,
 	drawn: readonly ComparisonRecord[],
 ): StageTimed {
 	if (!drawn.length) return { doneAt: [] };

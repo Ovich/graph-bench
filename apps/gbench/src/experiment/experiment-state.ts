@@ -1,7 +1,12 @@
 // An experiment as it stands: its file's lines, its cases, what its replays cost. One runs at a time.
 import type { ExperimentState, WorkOn } from "@graph-bench/contracts";
 import type { JudgedExperiment } from "../compare";
-import type { ExperimentRecord, Records, SampleRecord } from "../records";
+import type {
+	ExperimentRecord,
+	Records,
+	RecordsReader,
+	SampleRecord,
+} from "../records";
 import { rubricsOf } from "./rubric-history";
 import {
 	addedByWave,
@@ -19,7 +24,7 @@ export const ownPrefix = (n: number): string => `${experimentAddress(n)}/`;
 
 /** The version the others are measured from. */
 export const originalIn = (
-	records: Records,
+	records: RecordsReader,
 	{ setup }: Pick<ExperimentRecord, "setup">,
 ): string =>
 	setup.versions.find((name) => records.versions.get(name)?.original) ??
@@ -27,7 +32,7 @@ export const originalIn = (
 
 /** What a version is judged against: the original, or the version its last `try` named. */
 export const referenceOf = (
-	records: Records,
+	records: RecordsReader,
 	experiment: Pick<ExperimentRecord, "setup">,
 	version: string,
 ): string =>
@@ -59,7 +64,7 @@ export const stepText = ({ graph, step }: WorkOn) =>
 	step ? `${graph}/${step}` : graph;
 
 /** What its own replays cost, and how many it holds of its own and reused. */
-function spendOf(records: Records, { n }: ExperimentRecord) {
+function spendOf(records: RecordsReader, { n }: ExperimentRecord) {
 	const held = records.experiments.held(n);
 	const own = records.samples.headsNamed(
 		held
@@ -73,7 +78,7 @@ function spendOf(records: Records, { n }: ExperimentRecord) {
 }
 
 export function stateOf(
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 ): ExperimentState {
 	const { n, setup } = experiment;

@@ -18,6 +18,7 @@ import {
 	type ComparisonRecord,
 	type ExperimentRecord,
 	type Records,
+	type RecordsReader,
 	versionNumbersOf,
 } from "../records";
 import { conversationsOf } from "./conversations-there";
@@ -61,7 +62,7 @@ const isSelfCheck = ({ setup }: ComparisonRecord) => setup.a === setup.b;
 
 /** What a comparison came to on each question, as the page and the index show it. */
 function verdictsShown(
-	records: Records,
+	records: RecordsReader,
 	{ n }: ComparisonRecord,
 ): OverviewComparison["verdicts"] {
 	const verdicts = Compare.stateOf(records, n)?.verdicts ?? [];
@@ -102,7 +103,7 @@ const wentOf = ({ better, same, worse }: ReplaysWent): ReplaysWent => ({
 });
 
 function comparisonShown(
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 	{ comparison, tookOn }: ReturnType<typeof comparisonsShown>[number],
 ): OverviewComparison {
@@ -164,7 +165,7 @@ function lastMoveOf({ timed }: Standing): string | undefined {
  * flight too, as of the read (D4-2).
  */
 function paceWordsOf(
-	records: Records,
+	records: RecordsReader,
 	standing: Standing,
 	leftWords: string,
 ): string {
@@ -179,7 +180,7 @@ function paceWordsOf(
 }
 
 function stageOf(
-	records: Records,
+	records: RecordsReader,
 	standing: Standing,
 	version: string,
 	isUnderway: boolean,
@@ -319,7 +320,7 @@ function decidedOn(
  * experiment opened since says it was `start`.
  */
 function endedAs(
-	records: Records,
+	records: RecordsReader,
 	{ n, ended }: ExperimentState,
 ): ExperimentLine["ended"] {
 	if (!ended) return undefined;
@@ -410,7 +411,7 @@ function bestOf(
 
 /** What stopped its line last, while it runs and nothing is under way: `try` or `finish` refused, stopped or failed. */
 function haltOn(
-	records: Records,
+	records: RecordsReader,
 	{ n, phase, opened }: ExperimentState,
 	isUnderway: boolean,
 ): ExperimentStage["halt"] {
@@ -452,7 +453,7 @@ function endedStage(
  * judgment it asked, the original against itself once, under the names of all it judges; none for one version alone.
  */
 function lineJudgingStage(
-	records: Records,
+	records: RecordsReader,
 	judgedIn: ReadonlyMap<string, ComparisonRecord>,
 	originalName: string | undefined,
 	judged: readonly OverviewVersion[],
@@ -473,7 +474,7 @@ function lineJudgingStage(
 }
 
 function experimentShown(
-	records: Records,
+	records: RecordsReader,
 	record: ExperimentRecord,
 ): ExperimentShown {
 	const state = stateOf(records, record);
@@ -748,7 +749,7 @@ const workMarkOf = (records: Records): string =>
 	`${Work.isUnderway(records)} ${Work.doing(records)} ${Work.judgedFor(records)}${Work.isUnderway(records) ? ` ${Math.floor(Date.now() / 60_000)}` : ""}`;
 
 /** Every experiment as the list shows it, newest first. */
-const experimentsShown = (records: Records): ExperimentShown[] =>
+const experimentsShown = (records: RecordsReader): ExperimentShown[] =>
 	records.experiments
 		.list()
 		.map((each) => experimentShown(records, each))

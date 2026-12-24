@@ -9,7 +9,7 @@ import {
 	type VersionStop,
 } from "@graph-bench/contracts";
 import { lineKindOf } from "../lib/command-lines";
-import { LINE_MARKS, type Records } from "../records";
+import { LINE_MARKS, type Records, type RecordsReader } from "../records";
 import { Work } from "./work";
 
 const LINE_VERBS: readonly VerbName[] = ["start", "try", "finish"];
@@ -26,7 +26,7 @@ interface Halt {
 /** By `exp:<n>/<version>`, in the project's kept names. */
 type VersionStops = Record<string, VersionStop>;
 
-const stopsIn = (records: Pick<Records, "meta">): VersionStops =>
+const stopsIn = (records: Pick<RecordsReader, "meta">): VersionStops =>
 	JSON.parse(records.meta.get(LINE_MARKS.versionStops) || "{}");
 
 const stopKeyOf = (n: number, version: string) => `exp:${n}/${version}`;
@@ -68,7 +68,7 @@ export const Halts = {
 		if (halt || Halts.last(records))
 			records.meta.set(LINE_MARKS.halt, halt ? JSON.stringify(halt) : "");
 	},
-	last(records: Pick<Records, "meta">): Halt | undefined {
+	last(records: Pick<RecordsReader, "meta">): Halt | undefined {
 		const kept = records.meta.get(LINE_MARKS.halt);
 		return kept ? (JSON.parse(kept) as Halt) : undefined;
 	},
@@ -116,7 +116,7 @@ export const Halts = {
 	},
 	/** What stopped a version's last line; none while a line is at work on it. */
 	stopOf: (
-		records: Records,
+		records: RecordsReader,
 		n: number,
 		version: string,
 	): VersionStop | undefined =>

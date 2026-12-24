@@ -2,7 +2,7 @@
 // the node it is written as, the run's configurable and start; or a whole graph's invocation from the pool, its input and
 // its pinned seed. Hides the checkpoints, tasks, calls and entries it is read from.
 // Never imports replay/.
-import type { CaseRecord, Records } from "../records";
+import type { CaseRecord, Records, RecordsReader } from "../records";
 import { inputOf, threadsOf } from "./threads";
 
 export {
@@ -53,7 +53,7 @@ export const Cases = {
 		threads: new Set(threadsOf(cases).values()).size,
 	}),
 	/** The cases of these names, those there are. */
-	named: (records: Records, names: readonly string[]): CaseRecord[] =>
+	named: (records: RecordsReader, names: readonly string[]): CaseRecord[] =>
 		names.flatMap((name) => records.cases.get(name) ?? []),
 	/** These names in the order their cases were recorded, the first of them first; one that is kept no more goes last. */
 	asRecorded: (records: Records, names: readonly string[]): string[] => {

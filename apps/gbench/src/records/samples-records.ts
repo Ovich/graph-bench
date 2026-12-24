@@ -211,6 +211,8 @@ export function sampleReadsOf(database: Database) {
 			/** Calls answered with their counts but kept with no cost (T48): their model was priced after, or not then. */
 			unpricedCalls: (): {
 				sampleId: string;
+				/** When its sample was made. */
+				at: string;
 				n: number;
 				model: string | null;
 				usage: unknown;
@@ -219,17 +221,19 @@ export function sampleReadsOf(database: Database) {
 					.query<
 						{
 							sample_id: string;
+							at: string;
 							n: number;
 							model: string | null;
 							usage: string;
 						},
 						[]
 					>(
-						"SELECT sample_id, n, model, usage FROM sample_calls WHERE cost IS NULL AND usage IS NOT NULL AND usage != 'null'",
+						"SELECT sample_id, (SELECT at FROM samples WHERE id = sample_id) AS at, n, model, usage FROM sample_calls WHERE cost IS NULL AND usage IS NOT NULL AND usage != 'null'",
 					)
 					.all()
 					.map((row) => ({
 						sampleId: row.sample_id,
+						at: row.at,
 						n: row.n,
 						model: row.model,
 						usage: JSON.parse(row.usage),
