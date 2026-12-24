@@ -181,7 +181,7 @@ test("two versions side by side: judged against each other where a try asked it,
 		shop.tryIt(shop.worktree("c", "Monday", "a"), { against: "v1" }),
 	);
 	expect(show(shop, "v3", { against: "v1" }).text).toContain(
-		"v3 against v1\n  says when: can't tell · worse 0 · same 18 · better 0 · 18 replays\n  kind: worse · worse 18 · same 0 · better 0 · 18 replays",
+		"v3 against v1\n  says when: can't tell · worse 0 · same 18 · better 0 · 18 replays · score 0, interval −43 to +43\n  kind: worse · worse 18 · same 0 · better 0 · 18 replays · score −100, interval −100 to −57",
 	);
 	expect(show(shop, "v3", { against: "v8" }).exit).toBe(2);
 });

@@ -1,5 +1,5 @@
 // What a version's comparisons say, as the agent reads it (the evaluations design): each question under its word
-// (better, worse, can't tell, no loss seen, same), with what could still hide; how sure that is; the cases to look at; what it cost. No overall winner.
+// (better, worse, can't tell, no loss seen, same); how sure that is; the cases to look at; what it cost. No overall winner.
 import {
 	type ComparisonState,
 	type CriterionVerdict,
@@ -221,7 +221,7 @@ export function unreadTogether<T extends { name: string; text: string }>(
 
 /** How a question's replays went, its score and its interval, whatever its word (runs-cases-waves#D43). */
 function movedText(verdict: CriterionVerdict): string {
-	const { went, standing, identical, noVerdict, guardrail } = verdict;
+	const { went, standing, identical, noVerdict } = verdict;
 	if (noVerdict) return noVerdict;
 	if (standing === "not judged yet") return "";
 	const range = scoreRangeWordsOf(verdict);
@@ -235,9 +235,6 @@ function movedText(verdict: CriterionVerdict): string {
 		word === "same" &&
 			identical === undefined &&
 			`within ±${SAME_BAND} of no change`,
-		word === "can't tell" &&
-			guardrail &&
-			`up to ${plural(Compare.couldHideOf(verdict), "case")} down could hide`,
 	]
 		.filter(Boolean)
 		.join(" · ");
@@ -529,7 +526,7 @@ export function leftText(records: Records): string {
 	return `left ${moneyText(spending.left)}`;
 }
 
-/** `kind: 2 of 12 down, up to 4 could hide · against v2: worse`. */
+/** `kind: worse 6 · same 7 · better 11 · 24 replays · … · against v2: worse`. */
 export const questionLine = (
 	each: QuestionSays,
 	beside?: string,

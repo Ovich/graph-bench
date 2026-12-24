@@ -59,7 +59,8 @@ test("a pair keeps its name for good: more cases, then more replays, take the ne
 	expect(Object.keys(first).sort()).toEqual(["p1", "p2", "p3", "p4"]);
 	expect(await pairsNamed(shop, "replays")).toEqual(first);
 	for (const [cases, replays, last] of [
-		["4", "2", 12],
+		// six in all, those two among them
+		["6", "2", 12],
 		["r8", "3", 13],
 	] as const) {
 		const before = await pairsNamed(shop, "comparison");
