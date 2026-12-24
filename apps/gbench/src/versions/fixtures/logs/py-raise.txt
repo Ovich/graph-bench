@@ -1,0 +1,97 @@
+# 2026-12-24T08:12:51.780Z uv run --with "langgraph-cli[inmem]" langgraph dev --no-browser --no-reload --host 127.0.0.1 --port 22377
+INFO:langgraph_api.cli:
+
+        Welcome to
+
+\u2566  \u250c\u2500\u2510\u250c\u2510\u250c\u250c\u2500\u2510\u2554\u2550\u2557\u252c\u2500\u2510\u250c\u2500\u2510\u250c\u2500\u2510\u252c \u252c
+\u2551  \u251c\u2500\u2524\u2502\u2502\u2502\u2502 \u252c\u2551 \u2566\u251c\u252c\u2518\u251c\u2500\u2524\u251c\u2500\u2518\u251c\u2500\u2524
+\u2569\u2550\u255d\u2534 \u2534\u2518\u2514\u2518\u2514\u2500\u2518\u255a\u2550\u255d\u2534\u2514\u2500\u2534 \u2534\u2534  \u2534 \u2534
+
+- \U0001f680 API: [36mhttp://127.0.0.1:22377[0m
+- \U0001f3a8 Studio UI: [36mhttps://smith.langchain.com/studio/?baseUrl=http://127.0.0.1:22377[0m
+- \U0001f4da API Docs: [36mhttp://127.0.0.1:22377/docs[0m
+
+This in-memory server is designed for development and testing.
+For production use, please use LangSmith Deployment.
+
+
+2026-12-24T08:12:56.993054Z [info     ] Using auth of type=noop        [langgraph_api.auth.middleware] api_variant=local_dev langgraph_api_version=0.20.7 thread_name=MainThread
+2026-12-24T08:12:57.286591Z [info     ] Starting LangGraph runtime with langgraph-api=0.20.7 [langgraph_api.runtime.lifespan] api_variant=local_dev langgraph_api_version=0.20.7 thread_name=asyncio_0 version=0.20.7
+2026-12-24T08:12:57.366655Z [info     ] Initializing gRPC client pool  [langgraph_api.grpc.client] api_variant=local_dev langgraph_api_version=0.20.7 pool_size=5 server_address=127.0.0.1:22407 thread_name=asyncio_0
+2026-12-24T08:12:57.369799Z [info     ] gRPC client pool initialized with 5 clients [langgraph_api.grpc.client] api_variant=local_dev langgraph_api_version=0.20.7 thread_name=asyncio_0
+2026-12-24T08:12:57.370056Z [info     ] Waiting for gRPC server to be ready [langgraph_api.grpc.client] api_variant=local_dev interval_seconds=0.5 langgraph_api_version=0.20.7 max_attempts=540 thread_name=asyncio_0 timeout_seconds=270.0
+2026-12-24T08:12:57.371917Z [info     ] gRPC server is ready           [langgraph_api.grpc.client] api_variant=local_dev attempt=1 elapsed_seconds=0.002 langgraph_api_version=0.20.7 thread_name=asyncio_0
+2026-12-24T08:12:57.372741Z [info     ] OTel metrics reporter initialized [langgraph_api.metrics_otlp] api_variant=local_dev backends=['prometheus'] langgraph_api_version=0.20.7 max_emitting_tier=2 metric_prefix=lg_api_ thread_name=MainThread
+2026-12-24T08:12:57.375342Z [info     ] In-memory runtime, skipping metadata loop [langgraph_api.metadata] api_variant=local_dev langgraph_api_version=0.20.7 thread_name=MainThread
+2026-12-24T08:12:57.375456Z [info     ] Using default store backend.   [langgraph_api.runtime.lifespan] api_variant=local_dev langgraph_api_version=0.20.7 thread_name=asyncio_0
+2026-12-24T08:12:57.375710Z [info     ] Starting OTLP metrics collector loop [langgraph_api.metrics_collector] api_variant=local_dev interval_secs=60 langgraph_api_version=0.20.7 thread_name=asyncio_1
+2026-12-24T08:12:57.378321Z [info     ] This is a noop license middleware. No license check is performed. [langgraph_license.validation] api_variant=local_dev langgraph_api_version=0.20.7 thread_name=asyncio_2
+2026-12-24T08:12:57.378531Z [info     ] Caching importlib.metadata.packages_distributions() [langgraph_api.graph] api_variant=local_dev langgraph_api_version=0.20.7 thread_name=MainThread
+2026-12-24T08:12:57.379290Z [info     ] Worker stats                   [langgraph_api.metrics_collector] active=0 api_variant=local_dev available=1 langgraph_api_version=0.20.7 max=1 thread_name=asyncio_1
+2026-12-24T08:12:57.387728Z [info     ] Importing graph profiling      [langgraph_api.timing.timer] api_variant=local_dev elapsed_seconds=0.00860370002919808 graph_id=small langgraph_api_version=0.20.7 module=None name=_graph_from_spec path=./src/interview/graph.py thread_name=asyncio_0
+ValueError('no such mode')
+2026-12-24T08:12:57.389642Z [error    ] Graph 'small' failed to load: ValueError: no such mode [langgraph_api.runtime.lifespan] action=fix_user_graph api_variant=local_dev error_boundary=user_graph error_message='ValueError: no such mode' error_type=ValueError graph_id=small langgraph_api_version=0.20.7 location=./src/interview/graph.py summary='ValueError: ValueError: no such mode' thread_name=asyncio_2 user_traceback='Traceback (most recent call last):\n  File "C:\\Users\\dev\\AppData\\Local\\Temp\\w2\\real\\runs\\py-raise-1798099969585\\home\\.graph-bench\\projects\\5d3d17d7825ce996\\versions\\replayed\\.venv\\Lib\\site-packages\\langgraph_api\\graph.py", line 672, in collect_graphs_from_env\n    graph = await run_in_executor(None, _graph_from_spec, spec)\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File "C:\\Users\\dev\\AppData\\Local\\Temp\\w2\\real\\runs\\py-raise-1798099969585\\home\\.graph-bench\\projects\\5d3d17d7825ce996\\versions\\replayed\\.venv\\Lib\\site-packages\\langgraph_api\\utils\\config.py", line 145, in run_in_executor\n    return await asyncio.get_running_loop().run_in_executor(\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    ...<2 lines>...\n    )\n    ^\n  File "C:\\Users\\dev\\AppData\\Roaming\\uv\\python\\cpython-3.13-windows-x86_64-none\\Lib\\concurrent\\futures\\thread.py", line 59, in run\n    result = self.fn(*self.args, **self.kwargs)\n  File "C:\\Users\\dev\\AppData\\Local\\Temp\\w2\\real\\runs\\py-raise-1798099969585\\home\\.graph-bench\\projects\\5d3d17d7825ce996\\versions\\replayed\\.venv\\Lib\\site-packages\\langgraph_api\\utils\\config.py", line 136, in wrapper\n    return func(*args, **kwargs)\n  File "C:\\Users\\dev\\AppData\\Local\\Temp\\w2\\real\\runs\\py-raise-1798099969585\\home\\.graph-bench\\projects\\5d3d17d7825ce996\\versions\\replayed\\.venv\\Lib\\site-packages\\langgraph_api\\timing\\timer.py", line 101, in wrapper\n    return func(*args, **kwargs)\n  File "C:\\Users\\dev\\AppData\\Local\\Temp\\w2\\real\\runs\\py-raise-1798099969585\\home\\.graph-bench\\projects\\5d3d17d7825ce996\\versions\\replayed\\.venv\\Lib\\site-packages\\langgraph_api\\graph.py", line 807, in _graph_from_spec\n    modspec.loader.exec_module(module)\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File "<frozen importlib._bootstrap_external>", line 1023, in exec_module\n  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed\n  File "C:\\Users\\dev\\AppData\\Local\\Temp\\w2\\real\\runs\\py-raise-1798099969585\\home\\.graph-bench\\projects\\5d3d17d7825ce996\\versions\\replayed\\src/interview/graph.py", line 3, in <module>\n    raise ValueError("no such mode")\nValueError: no such mode\n'
+2026-12-24T08:12:57.390367Z [info     ] Shutting down remote graphs    [langgraph_api.graph] api_variant=local_dev langgraph_api_version=0.20.7 thread_name=MainThread
+2026-12-24T08:12:57.428425Z [info     ] Closing gRPC client pool (5 clients) [langgraph_api.grpc.client] api_variant=local_dev langgraph_api_version=0.20.7 thread_name=asyncio_0
+2026-12-24T08:12:57.431721Z [error    ] Traceback (most recent call last):
+  File "C:\home\.graph-bench\projects\5d3d17d7825ce996\versions\replayed\.venv\Lib\site-packages\langgraph_api\graph.py", line 672, in collect_graphs_from_env
+    graph = await run_in_executor(None, _graph_from_spec, spec)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\home\.graph-bench\projects\5d3d17d7825ce996\versions\replayed\.venv\Lib\site-packages\langgraph_api\utils\config.py", line 145, in run_in_executor
+    return await asyncio.get_running_loop().run_in_executor(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+    )
+    ^
+  File "C:\Users\dev\AppData\Roaming\uv\python\cpython-3.13-windows-x86_64-none\Lib\concurrent\futures\thread.py", line 59, in run
+    result = self.fn(*self.args, **self.kwargs)
+  File "C:\home\.graph-bench\projects\5d3d17d7825ce996\versions\replayed\.venv\Lib\site-packages\langgraph_api\utils\config.py", line 136, in wrapper
+    return func(*args, **kwargs)
+  File "C:\home\.graph-bench\projects\5d3d17d7825ce996\versions\replayed\.venv\Lib\site-packages\langgraph_api\timing\timer.py", line 101, in wrapper
+    return func(*args, **kwargs)
+  File "C:\home\.graph-bench\projects\5d3d17d7825ce996\versions\replayed\.venv\Lib\site-packages\langgraph_api\graph.py", line 807, in _graph_from_spec
+    modspec.loader.exec_module(module)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "<frozen importlib._bootstrap_external>", line 1023, in exec_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+  File "C:\home\.graph-bench\projects\5d3d17d7825ce996\versions\replayed\src/interview/graph.py", line 3, in <module>
+    raise ValueError("no such mode")
+ValueError: no such mode
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\home\.graph-bench\projects\5d3d17d7825ce996\versions\replayed\.venv\Lib\site-packages\starlette\routing.py", line 675, in lifespan
+    async with self.lifespan_context(app) as maybe_state:
+               ~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "C:\Users\dev\AppData\Roaming\uv\python\cpython-3.13-windows-x86_64-none\Lib\contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\home\.graph-bench\projects\5d3d17d7825ce996\versions\replayed\.venv\Lib\site-packages\langgraph_api\timing\timer.py", line 240, in combined_lifespan
+    await stack.enter_async_context(ls(app))
+  File "C:\Users\dev\AppData\Roaming\uv\python\cpython-3.13-windows-x86_64-none\Lib\contextlib.py", line 668, in enter_async_context
+    result = await _enter(cm)
+             ^^^^^^^^^^^^^^^^
+  File "C:\Users\dev\AppData\Roaming\uv\python\cpython-3.13-windows-x86_64-none\Lib\contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\home\.graph-bench\projects\5d3d17d7825ce996\versions\replayed\.venv\Lib\site-packages\langgraph_api\runtime\lifespan.py", line 41, in lifespan
+    _lifespan(
+    ~~~~~~~~~^
+        app,
+        ^^^^
+    ...<2 lines>...
+        taskset=taskset,
+        ^^^^^^^^^^^^^^^^
+    ),
+    ^
+  File "C:\Users\dev\AppData\Roaming\uv\python\cpython-3.13-windows-x86_64-none\Lib\contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\home\.graph-bench\projects\5d3d17d7825ce996\versions\replayed\.venv\Lib\site-packages\langgraph_api\runtime\lifespan.py", line 237, in _lifespan
+    await graph.collect_graphs_from_env(True)
+  File "C:\home\.graph-bench\projects\5d3d17d7825ce996\versions\replayed\.venv\Lib\site-packages\langgraph_api\graph.py", line 674, in collect_graphs_from_env
+    raise GraphLoadError(spec, exc) from exc
+langgraph_api.utils.errors.GraphLoadError: Failed to load graph 'small' from ./src/interview/graph.py: no such mode
+ [uvicorn.error] api_variant=local_dev langgraph_api_version=0.20.7 thread_name=MainThread
+2026-12-24T08:12:57.431986Z [error    ] Application startup failed. Exiting. [uvicorn.error] api_variant=local_dev langgraph_api_version=0.20.7 thread_name=MainThread

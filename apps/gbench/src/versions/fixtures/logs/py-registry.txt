@@ -1,0 +1,11 @@
+# 2026-12-24T08:13:23.119Z uv run --with "langgraph-cli[inmem]" langgraph dev --no-browser --no-reload --host 127.0.0.1 --port 51764
+  × No solution found when resolving dependencies for split (markers:
+  │ python_full_version >= '3.15' and platform_python_implementation !=
+  │ 'PyPy'):
+  ╰─▶ Because named-not-there-w2 was not found in the package registry and
+      your project depends on named-not-there-w2, we can conclude that your
+      project's requirements are unsatisfiable.
+
+      hint: While the active Python version is 3.13, the resolution failed for
+      other Python versions supported by your project. Consider limiting your
+      project's supported Python versions using `requires-python`.

@@ -46,9 +46,11 @@ import {
 } from "./project-config";
 import {
 	endedOnItsAddressFile,
+	installErrorIn,
 	isItsOwnModule,
 	lastErrorLineOf,
 	missingModuleIn,
+	saysPackageAbsent,
 } from "./server-failure";
 import {
 	isRecordedStart,
@@ -580,10 +582,12 @@ async function install(
 	const exitCode = await exitOf(started.child, installLimitMs);
 	if (exitCode === 0) return true;
 	if (exitCode === undefined) await endProcessTree(started.pid);
-	throw new VersionRefused(
-		`${name}'s install, ${installText(needed.install)}, ${exitCode === undefined ? `ran past ${installLimitMs / 1000} s` : `exited ${exitCode}`}; its log: ${log}`,
-		[INSTALL_HINT],
-	);
+	const cause = exitCode === undefined ? undefined : installErrorIn(log);
+	const why = `${name}'s install, ${installText(needed.install)}, ${exitCode === undefined ? `ran past ${installLimitMs / 1000} s` : `exited ${exitCode}`}${cause ? `: ${cause}` : ""}; its log: ${log}`;
+	// a package the registry doesn't have is the version's own to put right: no other install brings it
+	if (cause && saysPackageAbsent(cause))
+		throw new VersionServerEnded(name, why);
+	throw new VersionNotReady(name, why, [INSTALL_HINT]);
 }
 
 /** Where another install than the lockfile's is said. */

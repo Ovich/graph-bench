@@ -3,7 +3,7 @@
 // three ways to give it to those servers, never the log alone; and, while one starts, what its log says of why it never
 // answered (a module missing, the error it ended on). Reads the log's text only.
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import { join, win32 } from "node:path";
 import { oneLine } from "../lib/command-lines";
 import { isMissingSetting, missingVariableOf } from "../lib/missing-setting";
 
@@ -57,8 +57,22 @@ export async function serverFailureLines(
 	];
 }
 
-/** Node's sign-off after an uncaught error, never the error itself. */
-const RUNTIME_SIGN_OFF = /^Node\.js v\d/;
+/** What Node and uvicorn close on after an error, never the error itself. */
+const SIGN_OFF = /^Node\.js v\d|\bApplication startup failed\. Exiting\./;
+/** V1-50: uv's reason for starting nothing: the package absent, else the line it marks. Its hints come after. */
+const uvErrorIn = (said: readonly string[]): string | undefined =>
+	said.map(packageAbsentClauseOf).find(Boolean) ??
+	said.find((line) => line.startsWith("× "));
+/** uv wraps its reason over several lines, drawn as a tree: the clause that names the package, alone. */
+const packageAbsentClauseOf = (line: string): string | undefined =>
+	/\S+ was not found in the package registry\b/.exec(line)?.[0];
+/** What LangGraph's JS server writes before an error, `error:   ▪ `. */
+const LEVEL_MARK = /^error:\s+▪\s+/;
+/** langgraph_api's own line for a graph that did not load, the error in it, whole tracebacks and its sign-off after it. */
+const GRAPH_NOT_LOADED =
+	/\bGraph '[^']*' failed to load: (.+?)(?:\s+\[langgraph_api\b.*)?$/;
+const graphLoadErrorIn = (said: readonly string[]): string | undefined =>
+	said.map((line) => GRAPH_NOT_LOADED.exec(line)?.[1]).find(Boolean);
 
 /**
  * V7-4: the error a server's log ends on: its last line saying an error, else its last line; none where it holds none.
@@ -66,7 +80,7 @@ const RUNTIME_SIGN_OFF = /^Node\.js v\d/;
  */
 export function lastErrorLineOf(log: string): string | undefined {
 	const line = endingLineOf(log);
-	return line && shortened(line.replace(/;+$/, ""));
+	return line && shortened(line.replace(LEVEL_MARK, "").replace(/;+$/, ""));
 }
 
 /**
@@ -79,7 +93,9 @@ export const endedOnItsAddressFile = (log: string): boolean =>
 	ADDRESS_FILE_HELD.test(endingLineOf(log) ?? "");
 
 function endingLineOf(log: string): string | undefined {
-	const said = logLinesOf(log).filter((line) => !RUNTIME_SIGN_OFF.test(line));
+	const said = logLinesOf(log).filter((line) => !SIGN_OFF.test(line));
+	const own = uvErrorIn(said) ?? graphLoadErrorIn(said);
+	if (own) return own;
 	const prose = said.filter((line) => !CODE_FRAME.test(line));
 	const marked = said.findLast((line) => MARKED_FRAME_LINE.test(line));
 	return (
@@ -111,6 +127,20 @@ function logLinesOf(log: string | undefined): string[] {
 const shortened = (line: string): string =>
 	line.length > SHOWN_CHARS ? `${line.slice(0, SHOWN_CHARS - 1)}…` : line;
 
+/** An installer's own words for a package its registry doesn't have: npm's and pnpm's, yarn's, uv's. */
+const PACKAGE_ABSENT =
+	/\b404 Not Found\b|\bis not in the npm registry\b|https?:\S+: Not found\b|\bnot found in the package registry\b/;
+export const saysPackageAbsent = (said: string): boolean =>
+	PACKAGE_ABSENT.test(said);
+
+/** The error an install's log says: the package absent where it says one, else its first line of an error. */
+export function installErrorIn(log: string): string | undefined {
+	const said = logLinesOf(log).filter((line) => !/ code E\w+$/.test(line));
+	const line =
+		said.find(saysPackageAbsent) ?? said.find((each) => ERROR_LINE.test(each));
+	return line && shortened(packageAbsentClauseOf(line) ?? line);
+}
+
 const MODULE_MISSING =
 	/^.*(?:ModuleNotFoundError: |Cannot find (?:module|package) ['"]|No module named ['"]).*$/m;
 /** A server that says so and nothing more for so long is not coming: one that only notes it goes on starting. */
@@ -126,8 +156,10 @@ export function missingModuleIn(
 		if (size !== read.size) read = { size, at: performance.now() };
 		if (!isOver && performance.now() - read.at < SILENT_AFTER_MS)
 			return undefined;
-		const [line] = MODULE_MISSING.exec(readFileSync(log, "utf8")) ?? [];
-		return line && oneLine(line).trim().slice(0, 300);
+		const [said] = MODULE_MISSING.exec(readFileSync(log, "utf8")) ?? [];
+		const loading = said && graphLoadErrorIn(logLinesOf(log));
+		const line = loading && MODULE_MISSING.test(loading) ? loading : said;
+		return line && oneLine(line).trim().replace(LEVEL_MARK, "").slice(0, 300);
 	};
 }
 
@@ -139,9 +171,12 @@ export function isItsOwnModule(
 	line: string,
 	folders: readonly string[],
 ): boolean {
-	const [, name = ""] = /['"]([^'"]+)['"]/.exec(line) ?? [];
+	const [, name = ""] =
+		/(?:No module named|Cannot find (?:module|package)) ['"]([^'"]+)/.exec(
+			line,
+		) ?? [];
 	if (/[\\/]node_modules[\\/]/.test(name)) return false;
-	if (/^(?:\.|file:)/.test(name) || isAbsolute(name)) return true;
+	if (/^(?:\.|file:)/.test(name) || win32.isAbsolute(name)) return true;
 	if (line.includes("No module named")) {
 		const [top = ""] = name.split(".");
 		return folders.some((folder) =>

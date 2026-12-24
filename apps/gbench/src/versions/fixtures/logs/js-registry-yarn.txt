@@ -1,0 +1,14 @@
+yarn install v1.22.22
+[1/4] Resolving packages...
+error Error: https://registry.yarnpkg.com/named-not-there-w2: Not found
+    at params.callback [as _callback] (C:\Users\dev\AppData\Local\npm-cache\_npx\c80f0d1db4abac6f\node_modules\yarn\lib\cli.js:66680:18)
+    at self.callback (C:\Users\dev\AppData\Local\npm-cache\_npx\c80f0d1db4abac6f\node_modules\yarn\lib\cli.js:141410:22)
+    at Request.emit (node:events:514:28)
+    at Request.<anonymous> (C:\Users\dev\AppData\Local\npm-cache\_npx\c80f0d1db4abac6f\node_modules\yarn\lib\cli.js:142382:10)
+    at Request.emit (node:events:514:28)
+    at IncomingMessage.<anonymous> (C:\Users\dev\AppData\Local\npm-cache\_npx\c80f0d1db4abac6f\node_modules\yarn\lib\cli.js:142304:12)
+    at IncomingMessage.wrapper (node:events:639:12)
+    at IncomingMessage.emit (node:events:526:24)
+    at endReadableNT (node:internal/streams/readable:1757:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:90:21)
+info Visit https://yarnpkg.com/en/docs/cli/install for documentation about this command.

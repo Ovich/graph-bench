@@ -1,3 +1,5 @@
+import { saysPackageAbsent } from "./server-failure";
+
 /** What a version verb cannot do, and the line to try instead: the verb answers it as a refusal, exit 2. */
 export class VersionRefused extends Error {
 	constructor(
@@ -28,6 +30,7 @@ export class VersionNotReady extends VersionRefused {
 		const [said = ""] = this.message.split("; its log: ");
 		if (/\bCannot find (?:module|package)\b/.test(said))
 			return "module not found";
+		if (saysPackageAbsent(said)) return "package not found";
 		return /\b\w+(?:Error|Exception)\b|\bERR_\w+/.exec(said)?.[0];
 	}
 
