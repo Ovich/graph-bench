@@ -183,7 +183,7 @@ export const findVerb: VerbHandler<Records> = async (context, request) => {
 			];
 	if (nodeHits.length)
 		lines.push(
-			`${nodeHits.length} sample node${nodeHits.length === 1 ? "" : "s"} hold${nodeHits.length === 1 ? "s" : ""} "${typed}"`,
+			`${nodeHits.length} replayed step${nodeHits.length === 1 ? "" : "s"} hold${nodeHits.length === 1 ? "s" : ""} "${typed}"`,
 			...nodeHits
 				.slice(0, HITS_SHOWN)
 				.map((hit) => `  ${hit.sample}  ${hit.node}  ${hit.excerpt}`),

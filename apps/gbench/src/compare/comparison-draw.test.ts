@@ -261,7 +261,7 @@ test("a version that gives nothing on some cases where the original answered cou
 		);
 		// it broke on the original too
 		expect(setup.checksFailed).toEqual([
-			expect.stringMatching(/^shape throws: TypeError.*\(6 samples\)$/),
+			expect.stringMatching(/^shape throws: TypeError.*\(6 replays\)$/),
 		]);
 		const { missing, failures } = comparisonState(
 			{

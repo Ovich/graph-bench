@@ -560,8 +560,8 @@ const verbTable: VerbEntry[] = [
 		verb: "find",
 		exits: [EXIT.done, EXIT.refused],
 		usage: [
-			'gbench find "<text>" [--in <recording> | <graph_id>/<run>] [--node <n>]   the calls whose answer holds the text, else whose request does; the newest recording by default; then the samples whose node (its name or its output) holds it',
-			"  --node <n>   only that node's calls and sample outputs",
+			'gbench find "<text>" [--in <recording> | <graph_id>/<run>] [--node <n>]   the calls whose answer holds the text, else whose request does; the newest recording by default; then the replayed steps whose name or output holds it',
+			"  --node <n>   only that step's calls and replayed outputs",
 		].join("\n"),
 		flags: { in: "text", node: "text" },
 		answeredBy: "find",

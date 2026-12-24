@@ -430,7 +430,7 @@ function triedLines({
 	const chance =
 		lookText({ look, lookedIn }) ??
 		(judging
-			? `judging ${judging} of the same samples`
+			? `judging ${judging} of the same replays`
 			: `about ${byChance} reads better on a criterion by chance`);
 	const since = triedSince
 		? ` · ${plural(triedSince, "version")} tried since`
@@ -484,7 +484,7 @@ export function comparisonLines(
 		),
 		...(state.failures ?? []).map(
 			(each) =>
-				`  ${each.version} failed on ${each.failed} of ${plural(each.of, "sample")}, each the worst there is where the other side answered: ${[...Map.groupBy(each.why, (why) => why)].map(([why, held]) => `${why}${held.length > 1 ? ` (${held.length})` : ""}`).join("; ")}`,
+				`  ${each.version} failed on ${each.failed} of ${plural(each.of, "replay")}, each the worst there is where the other side answered: ${[...Map.groupBy(each.why, (why) => why)].map(([why, held]) => `${why}${held.length > 1 ? ` (${held.length})` : ""}`).join("; ")}`,
 		),
 		...triedLines(state),
 		...state.checksFailed.map((failed) => `  check failed: ${failed}`),
@@ -508,7 +508,7 @@ export function comparisonLines(
 
 const sideWords = (each: PairJudgement): string => {
 	if (each.settled) return "settled";
-	if (each.failed && each.side === "pair") return "a failed sample";
+	if (each.failed && each.side === "pair") return "a failed replay";
 	if (each.shownFirst) return `${each.shownFirst} shown first`;
 	return each.side === "both" ? "a, b" : each.side;
 };
