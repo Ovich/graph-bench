@@ -305,7 +305,10 @@ test("the original's own work beside a version: 7 of 18 on its row until its rep
 test("under six conversations `show compare:<n>` says how the replays went, as every other place: no score, no interval, no guardrail", async () => {
 	const shop = await started();
 	await shop.judged(shop.tryIt(shop.worktree("a", SOONER), { cases: "3" }));
-	const { text } = showComparisonAnswer(shop.context, "compare:1");
+	// the first is the original against itself
+	const itself = showComparisonAnswer(shop.context, "compare:1").text;
+	expect(itself).toContain("says when (pairwise, write): 6/6 answered");
+	const { text } = showComparisonAnswer(shop.context, "compare:2");
 	expect(text).toContain(
 		"says when (pairwise, write): v1 9 replays better, 0 worse",
 	);
