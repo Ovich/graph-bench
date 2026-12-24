@@ -34,7 +34,7 @@ const reading =
 /** `kind: worse 2 · same 3 · better 4 · 9 replays · score +11, interval −20 to +36`. */
 const numbersOf = (verdict: CriterionVerdict): string =>
 	`${verdict.reading}: ${
-		[verdict.went && replaysWentWords(verdict.went), scoreRangeWordsOf(verdict)]
+		[replaysWentWords(verdict), scoreRangeWordsOf(verdict)]
 			.filter(Boolean)
 			.join(" · ") || "no answer yet"
 	}`;
