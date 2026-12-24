@@ -1,8 +1,9 @@
 // A node's output as the person reads it: a messages list as a transcript (role, text, tool calls as chips, tool
-// results folded), its raw JSON behind a toggle; plain text as text; anything else structured in the one JSON viewer the
-// State and Calls tools have, with its folds, copy and raw. Never the stored shape first.
+// results folded), its raw JSON behind a toggle; plain text and a flat output's few texts as text; anything else structured,
+// and JSON in a text, in the one JSON viewer the State and Calls tools have, with its folds, copy and raw. Never the stored shape first.
 import { useState } from "react";
 import { JsonViewer } from "../lib/json-viewer";
+import { jsonInText } from "../lib/read-json";
 import "./readable-output.css";
 
 type Role = "user" | "assistant" | "system" | "tool";
@@ -186,24 +187,27 @@ function besideIt(value: unknown): Record<string, unknown> | undefined {
 
 /** A text this long is read as a paragraph, never in a tree's narrow value column (T50). */
 const PROSE_LEAST = 60;
-const PROSE_DEPTH = 4;
 
-/** Its text fields by their path, when one of them is prose: a structured output read as its words first. */
-function proseFieldsOf(
-	value: unknown,
-	path = "",
-	depth = 0,
-): { path: string; text: string }[] {
-	if (typeof value === "string") return [{ path, text: value }];
-	if (depth >= PROSE_DEPTH || typeof value !== "object" || value === null)
-		return [];
-	return Object.entries(value).flatMap(([key, each]) =>
-		proseFieldsOf(
-			each,
-			Array.isArray(value) ? `${path}[${key}]` : path ? `${path}.${key}` : key,
-			depth + 1,
-		),
+/** JSON a text is, or holds from a line of its own on: never a mark in brackets its words end on. */
+const holdsJson = (text: string) =>
+	/(^|\n)\s*[[{]/.test(text) && jsonInText(text) !== null;
+
+const isNesting = (value: unknown) =>
+	typeof value === "object" && value !== null && Object.keys(value).length > 0;
+
+/** The texts of a flat output by their key, when one of them is prose: read as its words first. One with more nested in it, or JSON in a text, has none: a tree says where each stands (F18). */
+function proseFieldsOf(output: object): { path: string; text: string }[] {
+	const values = Object.entries(output);
+	if (values.some(([, each]) => isNesting(each))) return [];
+	const fields = values.flatMap(([key, text]) =>
+		typeof text === "string"
+			? [{ path: Array.isArray(output) ? `[${key}]` : key, text }]
+			: [],
 	);
+	return fields.some(({ text }) => text.length >= PROSE_LEAST) &&
+		!fields.some(({ text }) => holdsJson(text))
+		? fields
+		: [];
 }
 
 /** A structured output's texts, each under its path; the only one there is, alone. */
@@ -227,7 +231,7 @@ export function ReadableOutput(props: { output: unknown; name?: string }) {
 	const { output, name = "output" } = props;
 	const messages = conversationIn(output);
 	const beside = besideIt(output);
-	if (typeof output === "string")
+	if (typeof output === "string" && !holdsJson(output))
 		return (
 			<div className="xd-readable">
 				<div className="xd-text">{output}</div>
@@ -244,9 +248,9 @@ export function ReadableOutput(props: { output: unknown; name?: string }) {
 				<code className="xd-scalar">{String(output)}</code>
 			</div>
 		);
-	const fields = messages ? [] : proseFieldsOf(output);
-	const isProse = fields.some(({ text }) => text.length >= PROSE_LEAST);
-	if (!messages && !isProse)
+	const fields =
+		messages || typeof output !== "object" ? [] : proseFieldsOf(output);
+	if (!messages && !fields.length)
 		return (
 			<div className="xd-readable">
 				<JsonViewer value={output} path={name} openDepth={3} />

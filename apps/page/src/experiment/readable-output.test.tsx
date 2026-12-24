@@ -98,6 +98,37 @@ test("a structured answer's words are read once: a lone text with no key over it
 	expect(two).toContain(">note<");
 });
 
+const LONG =
+	"Electrician to network engineer, moving on. Worked six years on it.";
+const htmlOf = (output: unknown) =>
+	renderToStaticMarkup(<ReadableOutput output={output} />);
+
+test("F18: an output with more nested in it is read in the JSON viewer, never as a list of paths", () => {
+	const nested = htmlOf({
+		handed: { conversation: [{ content: LONG }, { content: "yes" }] },
+	});
+	expect(nested).toContain('data-testid="json-viewer"');
+	expect(nested).not.toContain("ProseFields");
+	expect(nested).not.toContain(">handed.conversation[0].content<");
+	// nothing in it is no nesting: the text stays prose
+	expect(htmlOf({ summary: LONG, tags: [], notes: {} })).toContain(
+		"ProseFields",
+	);
+});
+
+test("F18: a text that holds JSON, alone or after a line, shows it as a tree, the line kept", () => {
+	const text = `--- application\n${JSON.stringify({ person: { role: LONG } })}`;
+	for (const output of [text, { sent: text }]) {
+		const html = htmlOf(output);
+		expect(html).toContain('data-testid="json-viewer"');
+		expect(html).toContain('<span class="jv-str">&quot;--- application&quot;<');
+		expect(html).toContain('<span class="jv-key">person</span>');
+	}
+	// words that end on a mark in brackets are words
+	expect(htmlOf("It comes Monday, see [1]")).not.toContain("json-viewer");
+	expect(htmlOf({ sent: `${LONG} [1]` })).toContain("ProseFields");
+});
+
 test("the labels page reads an output as the case panel does: a step's fields as what they hold, a text as it is", () => {
 	const html = (text: string) => renderToStaticMarkup(<Answer text={text} />);
 	const sent = html(JSON.stringify({ sent: "It comes Monday.\n\nThe shop" }));
