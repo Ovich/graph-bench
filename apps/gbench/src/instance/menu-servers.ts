@@ -84,7 +84,6 @@ function serversOf(
 			name: graph.graphId,
 			...optionalState(appState),
 			since: graph.since,
-			markSources: records.activity.markSeqsOf(graph.graphId),
 			...runCountFields(counts.get(graph.graphId)),
 		});
 		servers.set(graph.url, server);
@@ -139,7 +138,6 @@ export function notAttachedOf(
 			assistant_id: counted.graphId,
 			name: counted.graphId,
 			...optionalState(appCapturedStateOf(records, counted, "not-attached")),
-			markSources: records.activity.markSeqsOf(counted.graphId),
 			...runCountFields(counted),
 		}));
 }
@@ -162,12 +160,12 @@ const optionalState = (
 ): Pick<GraphState, "state"> => (state ? { state } : {});
 
 /** A graph's run counts as the menu reads them: all its runs, those the app made (L-7), those nested in another graph's
- * run, by that graph, and when the newest began; each absent with none. */
+ * run, by that graph, when the newest began, and whether the last finished one failed; each absent with none. */
 const runCountFields = (
 	counted: RunCountOfGraph | undefined,
 ): Pick<
 	GraphState,
-	"runCount" | "appRunCount" | "nestedRunCounts" | "lastRunAt"
+	"runCount" | "appRunCount" | "nestedRunCounts" | "lastRunAt" | "lastRunFailed"
 > => ({
 	runCount: counted?.count ?? 0,
 	...(counted?.fromApp ? { appRunCount: counted.fromApp } : {}),
@@ -175,4 +173,5 @@ const runCountFields = (
 		? { nestedRunCounts: counted.nestedIn }
 		: {}),
 	...(counted ? { lastRunAt: counted.lastRunAt } : {}),
+	...(counted?.lastRunFailed ? { lastRunFailed: true as const } : {}),
 });

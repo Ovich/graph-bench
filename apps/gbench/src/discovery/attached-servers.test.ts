@@ -74,7 +74,7 @@ function recordsInMemory(): DiscoveryRecords {
 			},
 		},
 		state: { setSchemas: () => undefined },
-		activity: { add: () => 0, lastMarkOf: () => undefined },
+		activity: { add: () => 0 },
 	};
 }
 
@@ -434,7 +434,6 @@ test("T91: the start probe leaves another folder's server alone, though [::1]:20
 		{},
 		() => 0,
 		["127.0.0.1:2999", "[::1]:2999"],
-		() => false,
 		() => null,
 		"/here",
 		async () => [elsewhere],
@@ -516,7 +515,7 @@ test("V3-3: a check answered after another marked the server down records it bac
 	expect(texts.at(-1)).toBe(`${url} back`);
 });
 
-test("V3-13: the down mark a server's silence sets says so (markCause server-silent), so the page never reads it as a failed run", async () => {
+test("F17: a server's silence is a row on its graph, never a mark", async () => {
 	const server = Bun.serve({
 		hostname: "127.0.0.1",
 		port: 0,
@@ -528,14 +527,9 @@ test("V3-13: the down mark a server's silence sets says so (markCause server-sil
 	scratchServers.push(server);
 	const url = `http://127.0.0.1:${server.port}`;
 	const records = recordsInMemory();
-	const rows: Array<{ graphId?: string; mark?: unknown; markCause?: unknown }> =
-		[];
+	const rows: Array<{ graphId?: string; mark?: unknown }> = [];
 	records.activity.add = (row) =>
-		rows.push({
-			graphId: row.graphId,
-			mark: row.mark,
-			markCause: row.markCause,
-		});
+		rows.push({ graphId: row.graphId, mark: row.mark });
 	records.servers.upsert({ url, language: "js", state: "up" });
 	records.graphs.upsert({
 		graphId: "ran_js",
@@ -545,9 +539,5 @@ test("V3-13: the down mark a server's silence sets says so (markCause server-sil
 	});
 	const discovery = new AttachedServers(records, {}, () => Date.now());
 	expect((await discovery.check(url)).kind).toBe("unhealthy");
-	expect(rows).toContainEqual({
-		graphId: "ran_js",
-		mark: "down",
-		markCause: "server-silent",
-	});
+	expect(rows).toEqual([{ graphId: "ran_js", mark: undefined }]);
 });

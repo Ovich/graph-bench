@@ -180,13 +180,6 @@ export class Checkouts {
 		return this.inUse().length > 1;
 	}
 
-	isUpElsewhere(folder: string, graphId: string): boolean {
-		return this.inUse().some(
-			([other, { context }]) =>
-				other !== folder && context.records.graphs.get(graphId)?.state === "up",
-		);
-	}
-
 	/** The checkout a server is attached from. */
 	ownerOf(url: string): string | undefined {
 		return this.contexts().find(({ records }) =>

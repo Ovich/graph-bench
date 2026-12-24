@@ -368,7 +368,7 @@ span.rail-flag.waiting {
 .gmark.interrupted {
 	background: var(--wait);
 }
-.gmark.down {
+.gmark.failed {
 	background: var(--err);
 }
 .gmark.new {

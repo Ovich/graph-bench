@@ -37,7 +37,6 @@ const railOf = (server: AgentServerState, more: Partial<InstanceState> = {}) =>
 			onCallLabsShown={false}
 			onCallLabs={() => {}}
 			marks={{}}
-			markCauses={{}}
 			onShow={() => {}}
 			onGraphs={() => {}}
 			beat={0}
@@ -152,7 +151,6 @@ test("T126 V2-4: an app project's footer says the CLI's store capture and app pr
 			onCallLabsShown={false}
 			onCallLabs={() => {}}
 			marks={{}}
-			markCauses={{}}
 			onShow={() => {}}
 			onGraphs={() => {}}
 			beat={0}
@@ -190,7 +188,7 @@ test("T126 V2-2: the app gone says the recording line's 'no hooked app running',
 	expect(html).not.toContain("restarting…");
 });
 
-test("T126 V2-17, IS-3: a graph whose server is down says its server's silence in the graphs tooltip, never 'not served' nor 'failed'; the server what it served when last seen, as the CLI says", () => {
+test("T126 V2-17, IS-3: a graph whose server is down wears no mark of its silence (F17), never 'not served' nor 'failed'; the server says what it served when last seen, as the CLI says", () => {
 	const url = "http://localhost:2025";
 	const down: AgentServerState = {
 		...serverOf(undefined),
@@ -235,16 +233,15 @@ test("T126 V2-17, IS-3: a graph whose server is down says its server's silence i
 			onExperiments={() => {}}
 			onCallLabsShown={false}
 			onCallLabs={() => {}}
-			marks={{ intake: "down" }}
-			markCauses={{}}
+			marks={{}}
 			onShow={() => {}}
 			onGraphs={() => {}}
 			beat={0}
 		/>,
 	);
-	expect(html).toContain("intake: its server did not answer");
 	expect(html).not.toContain("not served now");
-	expect(html).not.toContain("intake: failed");
+	expect(html).not.toContain('data-testid="mark-intake"');
+	expect(html).not.toContain("last run failed");
 	expect(html).toMatch(
 		/data-testid="server-last-seen"[^>]*>last seen serving 1 graph \(2026-12-22 22:35\)</,
 	);

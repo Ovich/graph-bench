@@ -1,7 +1,7 @@
 // What one Activity row does to the page, pure: it marks a graph. It never changes the place
 // shown (the human, 2026-12-14): a page opened with no place lands once, on the newest place (the shell's landing,
 // G-1: the newest run, or the agent's last act when newer); after that only the human moves it.
-import type { ActivityRow, GraphMark, MarkCause } from "@graph-bench/contracts";
+import type { ActivityMark, ActivityRow } from "@graph-bench/contracts";
 
 /** Where the page is: a graph's place, or the Experiments screen's (call-labs#D26). */
 export type PageAddress = GraphPlace | LabPlace;
@@ -33,9 +33,7 @@ export const isLabPlace = (address: PageAddress): address is LabPlace =>
 
 export interface PageState {
 	shown?: PageAddress;
-	marks: Record<string, GraphMark>;
-	/** The marks' causes where the row that set them named one: a down mark its server's silence set (V3-13). */
-	markCauses: Record<string, MarkCause>;
+	marks: Record<string, ActivityMark>;
 	/** The newest Activity row read: a row at or before it is stale (a re-read, a late answer) and does nothing. */
 	lastSeq?: number;
 	/** The graphs whose `new` mark the human has seen: a later `new` for them is no mark (D40 (6), v4-F4). */
@@ -56,17 +54,11 @@ function marked(page: PageState, row: ActivityRow): PageState {
 	if (row.graphId === undefined || row.mark === undefined) return read;
 	// A row's mark is the graph's whole mark now, its writer having kept the strongest (D4): shown as it comes (v4-F14).
 	const { [row.graphId]: _was, ...marks } = page.marks;
-	const { [row.graphId]: _wasCaused, ...markCauses } = page.markCauses;
 	const mark =
 		row.mark === "new" && page.newSeen[row.graphId] ? null : row.mark;
 	return seen({
 		...read,
 		marks: mark === null ? marks : { ...marks, [row.graphId]: mark },
-		// the cause goes with the mark that row set: a later mark without one is no longer the silence's
-		markCauses:
-			mark === null || row.markCause === undefined
-				? markCauses
-				: { ...markCauses, [row.graphId]: row.markCause },
 	});
 }
 

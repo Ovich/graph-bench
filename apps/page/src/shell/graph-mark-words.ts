@@ -1,21 +1,29 @@
-// A graph's mark in words, one rule for its rail row and the graphs tooltip (V3-1, T126 V2-17): the mark's cause read
-// from the graph's serving state, as the CLI says it, so a graph up beside a CLI `up` is never said "down".
+// A graph's mark and its words, one rule for its rail row, the graphs tooltip and the switcher (V3-1, T126 V2-17).
 import type {
+	ActivityMark,
 	GraphMark,
 	GraphState,
 	InstanceState,
-	MarkCause,
 } from "@graph-bench/contracts";
 
-/** A down mark its server's silence set, in words (V5-3, V3-13). */
-const SERVER_SILENT_WORDS = "its server did not answer";
-
-const MARK_WORDS_WHILE_SERVED: Record<GraphMark, string> = {
-	// a served graph's down mark is its last run's error (see-graph#D28): the server answers
-	down: "last run failed",
+const MARK_WORDS: Record<GraphMark, string> = {
+	failed: "last run failed",
 	interrupted: "waiting",
 	running: "running",
 	new: "new",
+};
+
+/**
+ * A graph's mark, the strongest: a thread that waits for a person, a run going now, then its last finished run failed, as
+ * its runs say, till one succeeds (F17); else what Activity marks. Its server's silence is the server's to say, never the graph's mark.
+ */
+export const graphMarkOf = (
+	graph: Pick<GraphState, "graph_id" | "lastRunFailed">,
+	marks: Record<string, ActivityMark>,
+): GraphMark | undefined => {
+	const marked = marks[graph.graph_id];
+	const isGoingOn = marked === "interrupted" || marked === "running";
+	return graph.lastRunFailed && !isGoingOn ? "failed" : marked;
 };
 
 /** The graphs the CLI says their servers do not serve now, from each server's `not served now: a, b (<url>)` line. */
@@ -29,29 +37,10 @@ export function notServedGraphsOf(state: InstanceState | null): Set<string> {
 	);
 }
 
-/**
- * What a graph's mark says: "not served now" while its server answers without listing it; its server's silence while
- * that server is down, never "not served" (IS-3); else the mark's own cause.
- */
-export function graphMarkWordsOf(
+/** What a graph's mark says, and "not served now" beside it while its server answers without listing it (IS-3). */
+export const graphMarkWordsOf = (
 	mark: GraphMark,
-	graph: Pick<GraphState, "name" | "state" | "runCount">,
+	graph: Pick<GraphState, "name">,
 	notServed: Set<string>,
-	/** The cause the row that set the mark named (V3-13): its server's silence is said so, whatever the state read last. */
-	markCause?: MarkCause,
-): string {
-	if (notServed.has(graph.name)) return "not served now";
-	const isServerAnswering =
-		graph.state === undefined ||
-		graph.state === "up" ||
-		graph.state === "reloading";
-	if (!isServerAnswering) return SERVER_SILENT_WORDS;
-	// V5-3: a graph with no run has no failed run: its down mark is its server's silence (D12); V3-13: so is one its
-	// silence set, the graph's runs whatever they were
-	if (
-		mark === "down" &&
-		(graph.runCount === 0 || markCause === "server-silent")
-	)
-		return SERVER_SILENT_WORDS;
-	return MARK_WORDS_WHILE_SERVED[mark];
-}
+): string =>
+	`${MARK_WORDS[mark]}${notServed.has(graph.name) ? " · not served now" : ""}`;

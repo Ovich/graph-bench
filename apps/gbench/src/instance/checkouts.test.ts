@@ -135,34 +135,6 @@ test("the checkouts in use outlive a replacement, not a stop; a removed one is l
 	expect(started).toEqual([two]);
 });
 
-test("a graph one checkout's server lost is up elsewhere while another's has it; alone, or once both lost it, it is not", () => {
-	const { one, two, make } = project();
-	const checkouts = make();
-	checkouts.resume(one);
-	const give = (folder: string, state: "up" | "cant-reach") =>
-		checkouts
-			.contexts()
-			.find((each) => each.folder === folder)
-			?.records.graphs.upsert({
-				graphId: "agent",
-				url: `http://${folder === one ? 1 : 2}`,
-				language: "js",
-				state,
-			});
-	give(one, "up");
-	expect(checkouts.isUpElsewhere(one, "agent")).toBe(false);
-	checkouts.resume(two);
-	give(two, "up");
-	expect(checkouts.isUpElsewhere(one, "agent")).toBe(true);
-	give(two, "cant-reach");
-	expect(checkouts.isUpElsewhere(one, "agent")).toBe(false);
-	give(two, "up");
-	// a checkout that stopped using the bench counts for nothing, whatever its rows say
-	checkouts.leaveAll();
-	checkouts.resume(one);
-	expect(checkouts.isUpElsewhere(one, "agent")).toBe(false);
-});
-
 test("T15b: one record switch for the project, whichever checkout turns it on", async () => {
 	const { one, two, make } = project();
 	const checkouts = make();

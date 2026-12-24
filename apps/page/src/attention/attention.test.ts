@@ -15,10 +15,9 @@ const row = (fields: Partial<ActivityRow>): ActivityRow => ({
 const reading: PageState = {
 	shown: { graphId: "agent_js" },
 	marks: {},
-	markCauses: {},
 	newSeen: {},
 };
-const empty: PageState = { marks: {}, markCauses: {}, newSeen: {} };
+const empty: PageState = { marks: {}, newSeen: {} };
 
 test.each([
 	[
@@ -47,14 +46,14 @@ test.each([
 	],
 	[
 		"a stronger mark replaces",
-		row({ kind: "event", graphId: "agent_js", mark: "down" }),
-		{ ...reading, marks: { agent_js: "interrupted" } },
-		{ agent_js: "down" },
+		row({ kind: "event", graphId: "agent_js", mark: "interrupted" }),
+		{ ...reading, marks: { agent_js: "running" } },
+		{ agent_js: "interrupted" },
 	],
 	[
 		"a clear clears",
 		row({ kind: "event", graphId: "agent_js", mark: null }),
-		{ ...reading, marks: { agent_js: "down" } },
+		{ ...reading, marks: { agent_js: "running" } },
 		{},
 	],
 	["a row with no graph marks nothing", row({ act: true }), reading, {}],
@@ -105,22 +104,22 @@ test("a page still empty lands on the first act, then stays", () => {
 });
 
 test("a fresh page's marks are the rows' last, an old new mark seen stays cleared (v2-F15, F16)", () => {
-	const page = Attention.catchUp(
-		{ marks: {}, markCauses: {}, newSeen: { agent_js: true } },
-		[
-			row({
-				seq: 1,
-				kind: "event",
-				act: true,
-				graphId: "agent_js",
-				mark: "new",
-			}),
-			row({ seq: 2, act: true, graphId: "review_js", mark: "running" }),
-			row({ seq: 3, act: true, graphId: "review_js", mark: "interrupted" }),
-			row({ seq: 4, kind: "event", graphId: "review_py", mark: "down" }),
-		],
-	);
-	expect(page.marks).toEqual({ review_js: "interrupted", review_py: "down" });
+	const page = Attention.catchUp({ marks: {}, newSeen: { agent_js: true } }, [
+		row({
+			seq: 1,
+			kind: "event",
+			act: true,
+			graphId: "agent_js",
+			mark: "new",
+		}),
+		row({ seq: 2, act: true, graphId: "review_js", mark: "running" }),
+		row({ seq: 3, act: true, graphId: "review_js", mark: "interrupted" }),
+		row({ seq: 4, kind: "event", graphId: "review_py", mark: "running" }),
+	]);
+	expect(page.marks).toEqual({
+		review_js: "interrupted",
+		review_py: "running",
+	});
 });
 
 test("the human goes to a graph: its new mark is seen", () => {
@@ -138,7 +137,7 @@ test("the human goes to a graph: its new mark is seen", () => {
 test("a stale row, read again or late, changes nothing", () => {
 	const page = Attention.read(
 		reading,
-		row({ seq: 5, graphId: "review_js", mark: "down" }),
+		row({ seq: 5, graphId: "review_js", mark: "running" }),
 	);
 	const again = row({ seq: 4, graphId: "review_js", mark: "running" });
 	expect(Attention.read(page, again)).toBe(page);
@@ -162,43 +161,10 @@ test("where the agent is: the newest act that names a place, an event never", ()
 	const rows = [
 		...acts(1),
 		row({ seq: 6, act: true }),
-		row({ seq: 7, kind: "event", graphId: "review_py", mark: "down" }),
+		row({ seq: 7, kind: "event", graphId: "review_py", mark: "running" }),
 	];
 	const newest = newestActOf(rows);
 	expect(newest?.seq).toBe(5);
 	expect(newest && placeOf(newest)).toEqual({ graphId: "agent_js", run: "r9" });
 	expect(newestActOf([])).toBeUndefined();
-});
-
-test("V3-13: a down mark keeps its cause: its server's silence until a later mark of the graph says otherwise", () => {
-	const silent = Attention.read(
-		empty,
-		row({
-			seq: 1,
-			kind: "event",
-			graphId: "agent_js",
-			mark: "down",
-			markCause: "server-silent",
-		}),
-	);
-	expect(silent.marks).toEqual({ agent_js: "down" });
-	expect(silent.markCauses).toEqual({ agent_js: "server-silent" });
-	// a failed run's down mark (D28) carries no cause: the silence is no longer the mark's
-	const failed = Attention.read(
-		silent,
-		row({ seq: 2, kind: "event", graphId: "agent_js", mark: "down" }),
-	);
-	expect(failed.markCauses).toEqual({});
-	// the server back: the mark cleared, its cause with it
-	const back = Attention.read(
-		silent,
-		row({ seq: 2, kind: "event", graphId: "agent_js", mark: null }),
-	);
-	expect(back.markCauses).toEqual({});
-	// a row that leaves the mark leaves its cause
-	const left = Attention.read(
-		silent,
-		row({ seq: 2, kind: "event", graphId: "agent_js" }),
-	);
-	expect(left.markCauses).toEqual({ agent_js: "server-silent" });
 });

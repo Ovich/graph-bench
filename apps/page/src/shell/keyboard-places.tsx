@@ -1,16 +1,15 @@
 // The graph switcher (`g`) and the address field (`/`) of the prototype v17's p-find (see-graph#D27). Read-only: they only move the page.
-import type { GraphMark, GraphState, MarkCause } from "@graph-bench/contracts";
+import type { ActivityMark, GraphState } from "@graph-bench/contracts";
 import { useState } from "react";
 import type { PageAddress } from "../attention";
 import { useKeyboardTip } from "../lib/explained";
-import { graphMarkWordsOf } from "./graph-mark-words";
+import { graphMarkOf, graphMarkWordsOf } from "./graph-mark-words";
 import { addressFrom, type HeldPlaces } from "./page-address";
 
 export function GraphSwitcher(props: {
 	graphs: GraphState[];
-	marks: Record<string, GraphMark>;
-	/** Each mark's cause, where its row named one (V3-13). */
-	markCauses: Record<string, MarkCause>;
+	/** What Activity marks on the graphs. */
+	marks: Record<string, ActivityMark>;
 	/** The graphs the CLI says no server serves now: their mark says so (V3-1). */
 	notServed: Set<string>;
 	onGo: (graphId: string) => void;
@@ -52,29 +51,27 @@ export function GraphSwitcher(props: {
 					}}
 					onKeyDown={(event) => switcherKeys[event.key]?.()}
 				/>
-				{shown.map((graph, index) => (
-					<button
-						type="button"
-						key={graph.graph_id}
-						className={index === chosen ? "pal-row on" : "pal-row"}
-						data-testid={`switcher-${graph.graph_id}`}
-						onClick={() => go(graph.graph_id)}
-					>
-						<span className="mono">{graph.graph_id}</span>
-						<span className="f">{graph.state ?? ""}</span>
-						{props.marks[graph.graph_id] && (
-							<span
-								className={`gmark ${props.marks[graph.graph_id]}`}
-								title={graphMarkWordsOf(
-									props.marks[graph.graph_id] as GraphMark,
-									graph,
-									props.notServed,
-									props.markCauses[graph.graph_id],
-								)}
-							/>
-						)}
-					</button>
-				))}
+				{shown.map((graph, index) => {
+					const mark = graphMarkOf(graph, props.marks);
+					return (
+						<button
+							type="button"
+							key={graph.graph_id}
+							className={index === chosen ? "pal-row on" : "pal-row"}
+							data-testid={`switcher-${graph.graph_id}`}
+							onClick={() => go(graph.graph_id)}
+						>
+							<span className="mono">{graph.graph_id}</span>
+							<span className="f">{graph.state ?? ""}</span>
+							{mark && (
+								<span
+									className={`gmark ${mark}`}
+									title={graphMarkWordsOf(mark, graph, props.notServed)}
+								/>
+							)}
+						</button>
+					);
+				})}
 				{shown.length === 0 && (
 					<div className="pal-none">
 						{props.graphs.length

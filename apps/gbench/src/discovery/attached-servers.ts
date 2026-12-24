@@ -1,10 +1,9 @@
 // Discovery's own memory over the records (plan §3 discovery): the servers, their graphs and their reachability.
 
 import {
+	type ActivityMark,
 	APP_RUNS_URL,
-	type GraphMark,
 	isAppServer,
-	type MarkCause,
 } from "@graph-bench/contracts";
 import {
 	AgentServer,
@@ -87,16 +86,8 @@ export interface DiscoveryRecords {
 			run?: string;
 			text: string;
 			/** The mark the row sets on its graph (D28); null clears it. */
-			mark?: GraphMark | null;
-			/** Why its down mark: its server's silence (V3-13); absent, a failed run. */
-			markCause?: MarkCause;
+			mark?: ActivityMark | null;
 		}): number;
-		/** The newest row that sets a graph's mark (null: cleared), its cause and words; none when no row ever did (SH3-4). */
-		lastMarkOf(
-			graphId: string,
-		):
-			| { mark: GraphMark | null; markCause?: MarkCause; text: string }
-			| undefined;
 	};
 }
 
@@ -236,8 +227,6 @@ function probeOutcomeOf(why: Unreachable["why"]): ProbeOutcome {
 /** The servers and graphs one instance attached, their state kept in the records and in memory. */
 export class AttachedServers {
 	private readonly reachabilityByUrl = new Map<string, Reachability>();
-	/** The servers this bench has seen answer: its first answer from each settles what an earlier bench left (SH3-4). */
-	private readonly answeredOnce = new Set<string>();
 	/** The check under way of each server, and which question it is. */
 	private readonly checks = new Map<
 		string,
@@ -258,10 +247,10 @@ export class AttachedServers {
 		private readonly headers: Record<string, string>,
 		private readonly now: () => number,
 		private readonly defaultServers: readonly string[] = DEFAULT_SERVERS,
-		private readonly isUpElsewhere: (graphId: string) => boolean = () => false,
 		/** The mark its recorded runs give a graph: waiting, running, or none. */
-		private readonly runsMarkOf: (graphId: string) => GraphMark | null = () =>
-			null,
+		private readonly runsMarkOf: (
+			graphId: string,
+		) => ActivityMark | null = () => null,
 		/** The project's folder in this checkout, and the dev servers running on the machine. */
 		private readonly folder = "",
 		private readonly running: () => Promise<RunningServer[]> = runningServers,
@@ -458,15 +447,8 @@ export class AttachedServers {
 		});
 		const attached: AttachedGraph[] = [];
 		const newlyAttached = new Set<string>();
-		// SH3-4: graphs the watch marked down (a restart's first look that did not reach their server) are up again here
-		const cameBack = new Set<string>();
 		for (const graph of attachable) {
 			const known = this.graphRow(graph.graph_id);
-			if (
-				known?.state &&
-				markOf(reachabilityFromRecord(known.state)) === "down"
-			)
-				cameBack.add(graph.graph_id);
 			const row: AttachedGraph = {
 				graphId: graph.graph_id,
 				url: server.url,
@@ -485,19 +467,13 @@ export class AttachedServers {
 		const firstGraphId = byGraphId[0]?.graphId;
 		for (const each of byGraphId) {
 			const isNew = newlyAttached.has(each.graphId);
-			const isBack = cameBack.has(each.graphId);
-			if (!isNew && !isBack && each.graphId !== firstGraphId) continue;
+			if (!isNew && each.graphId !== firstGraphId) continue;
 			this.records.activity.add({
 				kind: "event",
 				act: each.graphId === firstGraphId,
 				graphId: each.graphId,
 				text: `attached ${each.graphId} from ${server.url}${how}`,
-				// a graph back up clears what its silence marked: its runs' mark, or none (as the watch's own "back" does)
-				...(isNew
-					? { mark: this.runsMarkOf(each.graphId) ?? "new" }
-					: isBack
-						? { mark: this.runsMarkOf(each.graphId) }
-						: {}),
+				...(isNew ? { mark: this.runsMarkOf(each.graphId) ?? "new" } : {}),
 				...SAID_BY_VERB,
 			});
 		}
@@ -738,10 +714,6 @@ export class AttachedServers {
 				: reached;
 		this.reachabilityByUrl.set(url, next);
 		if (next.kind !== previous.kind) this.recordChange(url, previous, next);
-		else if (next.kind === "up" && outcome === "answered")
-			this.clearSilenceLeftBefore(url);
-		if (next.kind === "up" && outcome === "answered")
-			this.answeredOnce.add(url);
 		if (read?.kind === "read" && probed.ok)
 			this.reconcile(url, probed.info.language, read.graphs, previous);
 		return next;
@@ -815,40 +787,6 @@ export class AttachedServers {
 		return undefined;
 	}
 
-	/**
-	 * SH3-4: at this bench's first answer from a server it found recorded up, a down mark its graphs still carry from an
-	 * earlier bench's look that missed it (a restart while the server ran) is cleared, as the "back" that bench never saw
-	 * would have: to the graph's runs' mark, or none. A failed run's mark is the graph's own and stays.
-	 */
-	private clearSilenceLeftBefore(url: string) {
-		if (this.answeredOnce.has(url)) return;
-		const silences = silenceTextsOf(url);
-		for (const graph of this.graphRows())
-			if (graph.url === url && graph.state !== "gone") {
-				const last = this.records.activity.lastMarkOf(graph.graphId);
-				if (last?.mark !== "down") continue;
-				// V3-13's cause says it; a row from a build before it, only by its words
-				const silent =
-					last.markCause === undefined
-						? silences.has(last.text)
-						: last.markCause === SERVER_SILENCE.markCause;
-				if (!silent) continue;
-				this.records.activity.add({
-					kind: "event",
-					act: false,
-					graphId: graph.graphId,
-					text: changeText(
-						url,
-						{ kind: "cant-reach" } as Reachability,
-						{
-							kind: "up",
-						} as Reachability,
-					),
-					mark: this.runsMarkOf(graph.graphId),
-				});
-			}
-	}
-
 	private recordChange(
 		url: string,
 		previous: Reachability,
@@ -865,23 +803,17 @@ export class AttachedServers {
 		const graphs = this.graphRows().filter(
 			(graph) => graph.url === url && graph.state !== "gone",
 		);
-		// one row per graph, so each is marked (R2); a server with no graph (needs credentials) gets one row
+		// one row per graph (R2), none of them a mark: a server's silence is the server's to say (F17); a server with no graph (needs credentials) gets one row
 		if (graphs.length === 0)
 			this.records.activity.add({ kind: "event", act: false, text });
 		for (const graph of graphs) {
-			// answering again clears what the server's silence marked, never a thread that waits or a run under way
-			const mark =
-				next.kind === "up" ? this.runsMarkOf(graph.graphId) : markOf(next);
 			this.records.activity.add({
 				kind: "event",
 				act: false,
 				graphId: graph.graphId,
 				text,
-				// the mark is the project's graph's: not down while another checkout's server has it up
-				...(mark === undefined ||
-				(mark === "down" && this.isUpElsewhere(graph.graphId))
-					? {}
-					: { mark, ...(mark === "down" ? SERVER_SILENCE : {}) }),
+				// answering again says what its runs left it: an older build's silence hid a thread that waits
+				...(next.kind === "up" ? { mark: this.runsMarkOf(graph.graphId) } : {}),
 			});
 		}
 	}
@@ -983,42 +915,6 @@ export class AttachedServers {
 	}
 }
 
-/** A reachability change's down mark is its server's silence, never a failed run (V3-13). */
-const SERVER_SILENCE: { markCause: MarkCause } = { markCause: "server-silent" };
-
-/** The words a down mark of a server's silence was recorded with, this build's and older builds' (rows before V3-13 carry no cause). */
-function silenceTextsOf(url: string): Set<string> {
-	const thisBuilds = (
-		[
-			"cant-reach",
-			"unhealthy",
-			"not-agent-server",
-			"needs-credentials",
-		] as const
-	).map((kind) =>
-		changeText(url, { kind: "up" } as Reachability, { kind } as Reachability),
-	);
-	const olderBuilds = [
-		`can't reach ${url}`,
-		`${url} not back · if it does not come back on its own, ask your agent to start it again`,
-	];
-	return new Set([...thisBuilds, ...olderBuilds]);
-}
-
-/** The mark a server that stops answering sets on its graphs (D12, D28): down, none while reloading. */
-function markOf(next: Reachability): GraphMark | undefined {
-	switch (next.kind) {
-		case "up":
-		case "reloading":
-			return undefined;
-		case "cant-reach":
-		case "unhealthy":
-		case "not-agent-server":
-		case "needs-credentials":
-			return "down";
-	}
-}
-
 export function changeText(
 	url: string,
 	previous: Reachability,
@@ -1065,7 +961,6 @@ export function openDiscovery(
 		defaultServers?: readonly string[];
 		runningServers?: () => Promise<RunningServer[]>;
 		folder?: string;
-		checkouts?: { isUpElsewhere(folder: string, graphId: string): boolean };
 	},
 ): AttachedServers {
 	const known = discoveryByRecords.get(records);
@@ -1078,8 +973,6 @@ export function openDiscovery(
 		headers,
 		() => opts.clock().getTime(),
 		opts.defaultServers,
-		(graphId) =>
-			opts.checkouts?.isUpElsewhere(opts.folder ?? "", graphId) ?? false,
 		(graphId) => graphMarkNow(records, { graphId, name: "" }),
 		opts.folder,
 		async () => {

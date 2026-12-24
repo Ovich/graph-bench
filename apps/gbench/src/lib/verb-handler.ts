@@ -33,8 +33,6 @@ export interface VerbContext<R> {
 	/** The checkouts using the bench, when an instance serves them. */
 	checkouts?: {
 		several(): boolean;
-		/** Whether another checkout in use than `folder` has the graph up: it is the project's, so it is served still. */
-		isUpElsewhere(folder: string, graphId: string): boolean;
 		/** The checkout a server is attached from. */
 		ownerOf(url: string): string | undefined;
 	};

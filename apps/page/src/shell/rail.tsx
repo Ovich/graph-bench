@@ -1,14 +1,13 @@
 // The rail: what does not change with the run. The project and its recording, the Experiments entry, the graphs, the
 // servers. Below 1024 px it narrows to its icons; nothing in it goes away (the graphs open with `g`).
 import {
+	type ActivityMark,
 	type AgentServerState,
 	type CliStatus,
-	type GraphMark,
 	type GraphServingState,
 	type GraphState,
 	type InstanceState,
 	isAppServer,
-	type MarkCause,
 	OLDER_HOOK_WORDS,
 } from "@graph-bench/contracts";
 import { isLabPlace, type PageAddress } from "../attention";
@@ -20,7 +19,11 @@ import { releaseFocusAfterPointer } from "../lib/page-key";
 import { Pulse } from "../lib/pulse";
 import { UnderscoreBreaks } from "../lib/underscore-breaks";
 import { RecordBar } from "../recording";
-import { graphMarkWordsOf, notServedGraphsOf } from "./graph-mark-words";
+import {
+	graphMarkOf,
+	graphMarkWordsOf,
+	notServedGraphsOf,
+} from "./graph-mark-words";
 import {
 	graphsOnce,
 	graphsShown,
@@ -70,9 +73,8 @@ export function Rail(props: {
 	/** The call labs are shown (node-replay T11: the scratch pad, browsable again). */
 	onCallLabsShown: boolean;
 	onCallLabs: () => void;
-	marks: Record<string, GraphMark>;
-	/** Each mark's cause, where its row named one (V3-13). */
-	markCauses: Record<string, MarkCause>;
+	/** What Activity marks on the graphs. */
+	marks: Record<string, ActivityMark>;
 	shownGraph?: string;
 	onShow: (graphId: string) => void;
 	onGraphs: () => void;
@@ -96,13 +98,13 @@ export function Rail(props: {
 	const notAttached = menu.notAttached;
 	// the narrow rail has one icon for every graph: it wears the strongest of their marks
 	const graphMarks = graphsShown(props.state).flatMap((graph) => {
-		const mark = props.marks[graph.graph_id];
+		const mark = graphMarkOf(graph, props.marks);
 		return mark && mark !== "new" ? [{ graph, mark }] : [];
 	});
 	// T126 V2-17, V3-1: a graph its server does not serve now is said so, in the CLI's words; one served, its mark's cause
 	const notServed = notServedGraphsOf(props.state);
-	const strongest = (["down", "interrupted", "running"] as const).find((mark) =>
-		graphMarks.some((each) => each.mark === mark),
+	const strongest = (["interrupted", "running", "failed"] as const).find(
+		(mark) => graphMarks.some((each) => each.mark === mark),
 	);
 	return (
 		<nav className="rail" data-component="sidebar-servers">
@@ -192,7 +194,7 @@ export function Rail(props: {
 						"graphs (g)",
 						...graphMarks.map(
 							(each) =>
-								`${each.graph.name}: ${graphMarkWordsOf(each.mark, each.graph, notServed, props.markCauses[each.graph.graph_id])}`,
+								`${each.graph.name}: ${graphMarkWordsOf(each.mark, each.graph, notServed)}`,
 						),
 					].join("\n")}
 					onClick={props.onGraphs}
@@ -525,16 +527,10 @@ function GraphRow(props: {
 }) {
 	const { graph, rail } = props;
 	// a graph that never ran is in no need of a mark
-	const held = rail.marks[graph.graph_id];
+	const held = graphMarkOf(graph, rail.marks);
 	const mark = held === "new" && !graph.runCount ? undefined : held;
 	const markWords =
-		mark &&
-		graphMarkWordsOf(
-			mark,
-			graph,
-			notServedGraphsOf(rail.state),
-			rail.markCauses[graph.graph_id],
-		);
+		mark && graphMarkWordsOf(mark, graph, notServedGraphsOf(rail.state));
 	const agentHere =
 		rail.agentAt &&
 		!isLabPlace(rail.agentAt) &&
@@ -558,7 +554,7 @@ function GraphRow(props: {
 			{agentHere && (
 				<Pulse beat={rail.beat} off={rail.disconnected} title={AGENT_HERE} />
 			)}
-			{/* down says itself by the red dot, not attached by the line over it; the rarer states keep their word */}
+			{/* can't reach is said by its server's line over it, not attached by the line over it; the rarer states keep their word */}
 			{graph.state &&
 				!["up", "cant-reach", "not-attached"].includes(graph.state) && (
 					<span className="gstate">{graphStateShort[graph.state]}</span>

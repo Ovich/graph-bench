@@ -1,10 +1,10 @@
-// A graph's mark over its server's comings and goings: down while it is silent, then what its recorded runs say: a thread
+// A graph's mark over its server's comings and goings: never its server's silence, only what its recorded runs say: a thread
 // that waits is never hidden by a server that answers again, this checkout's or another's.
 import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { GraphMark } from "@graph-bench/contracts";
+import type { ActivityMark } from "@graph-bench/contracts";
 import { Records } from "../records";
 import { openDiscovery } from "./attached-servers";
 import { CANT_REACH_AFTER_MS, MISSES_BEFORE_DOWN } from "./consts";
@@ -51,7 +51,7 @@ function attached() {
 			});
 			records.runs.update(run, change);
 		},
-		mark: (): GraphMark | null | undefined =>
+		mark: (): ActivityMark | null | undefined =>
 			records.activity
 				.tail(100)
 				.filter((row) => row.graphId === "review" && row.mark !== undefined)
@@ -80,7 +80,7 @@ test("a server that answers again: a thread that waits marks its graph still, a 
 		run("r1", change);
 		server.stop(true);
 		await silent(url);
-		expect(mark()).toBe("down");
+		expect(mark()).toBe("new");
 		serve(port);
 		expect((await discovery.check(url)).kind).toBe("up");
 		expect(mark()).toBe(expected);

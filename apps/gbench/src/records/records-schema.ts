@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS checkpoints (
 CREATE TABLE IF NOT EXISTS activity (
 	seq INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, kind TEXT NOT NULL, act INTEGER NOT NULL,
 	graph_id TEXT, run TEXT, lab TEXT, mark TEXT, command TEXT, text TEXT NOT NULL,
-	said_by_verb INTEGER, mark_cause TEXT
+	said_by_verb INTEGER
 );
 CREATE TABLE IF NOT EXISTS calls (
 	graph_id TEXT NOT NULL, run_name TEXT NOT NULL, seq INTEGER NOT NULL, kind TEXT NOT NULL, n INTEGER,
@@ -146,7 +146,6 @@ const ADDED_COLUMNS: readonly {
 	{ table: "activity", column: "command", type: "TEXT" },
 	{ table: "activity", column: "lab", type: "TEXT" }, // a lab's act names its lab apart from any graph (call-labs#D15)
 	{ table: "activity", column: "said_by_verb", type: "INTEGER" }, // experience-fixes#D16
-	{ table: "activity", column: "mark_cause", type: "TEXT" }, // V3-13: a down mark its server's silence set
 	{ table: "calls", column: "raw_input", type: "TEXT" }, // a v2 database (call-labs#D13, #D34)
 	{ table: "servers", column: "attached_at", type: "TEXT" }, // a server's attach source (field-019#D7)
 	{ table: "servers", column: "attached_by", type: "TEXT" },
@@ -189,13 +188,16 @@ export function addMissingColumns(database: Database): Set<string> {
 	return added;
 }
 
+/** A run that ended by itself, well or not: one going on, waiting, cut or lost says nothing of how its graph does (F17). */
+export const FINISHED_RUN = "status IN ('success', 'error', 'timeout')";
+
 /**
  * Run once every column is there (an old database gains some in place): a project of thousands of labs is read by these;
  * P-2: a sample's calls are counted on `sample_calls_by_sample`, never by walking their requests' rows; a run found by its
  * id (a nested run's outer one, per listed run) on `runs_by_run_id`, never by reading every run; an entry's nested
  * entries (a run's captured calls) on `entries_by_parent`; what samples cost since on `samples_spent`, never by
  * reading their nodes; G-2: the newest runs, of the project or one graph, on `runs_by_start` and `runs_by_graph_start`,
- * never by sorting every run.
+ * never by sorting every run; F17: a graph's last finished run on `runs_finished`.
  */
 export const RECORDS_INDEXES = `
 CREATE INDEX IF NOT EXISTS runs_by_recording ON runs (recording, started_at);
@@ -210,6 +212,7 @@ CREATE INDEX IF NOT EXISTS entries_by_parent ON entries (parent_entry);
 CREATE INDEX IF NOT EXISTS samples_spent ON samples (at, cost);
 CREATE INDEX IF NOT EXISTS runs_by_start ON runs (started_at);
 CREATE INDEX IF NOT EXISTS runs_by_graph_start ON runs (graph_id, started_at);
+CREATE INDEX IF NOT EXISTS runs_finished ON runs (graph_id, ended_at) WHERE ${FINISHED_RUN};
 CREATE INDEX IF NOT EXISTS runs_by_thread ON runs (thread_id, graph_id, started_at);
 CREATE INDEX IF NOT EXISTS runs_counted ON runs (graph_id, started_by, started_at, run_id);
 CREATE INDEX IF NOT EXISTS entries_nested ON entries (entry, parent_entry, graph_id);

@@ -41,7 +41,6 @@ const railWith = (agentRuns: number, shownGraph?: string) => {
 			onCallLabsShown={false}
 			onCallLabs={() => {}}
 			marks={{}}
-			markCauses={{}}
 			shownGraph={shownGraph}
 			onShow={() => {}}
 			onGraphs={() => {}}
