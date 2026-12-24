@@ -946,7 +946,7 @@ for (const [width, height] of [
 		}
 	});
 
-test("a second line on a version: its cases go on top once, marked, over those done and those not tried; from there to its result nothing moves", async ({
+test("a second line on a version: its cases go on top once, marked, over those done and those not tried; nothing moves while it runs, and at its end they stay in their order", async ({
 	page,
 }) => {
 	test.setTimeout(120_000);
@@ -971,13 +971,14 @@ test("a second line on a version: its cases go on top once, marked, over those d
 		await expect(panel.locator("[data-pair]")).toHaveCount(18);
 		const rest = panel.locator(".untried");
 		await expect(rest).toHaveCount(6);
-		await expect(panel.locator(".wave-band")).toContainText([
-			"6 cases not tried by v1",
-		]);
+		const bands = panel.locator('[data-component="CaseBand"]');
+		await expect(bands).toHaveText(["Judged · 6", "Not tried by v1 · 6"]);
+		const offer = panel.locator('[data-component="MoreCases"]');
+		await expect(offer).toContainText("Run v1 on the other 6 cases");
 		// read, not pressed
 		await expect(rest.locator("button")).toHaveCount(0);
 		const nowLine = page.getByTestId("now-line");
-		await expect(nowLine).toHaveText("Done: v1 on 6 of 12 cases");
+		await expect(nowLine).toContainText("on 6 of 12 cases");
 		await rest.last().scrollIntoViewIfNeeded();
 		await pictured("cases-not-tried");
 		await panel.evaluate((each) => {
@@ -987,11 +988,18 @@ test("a second line on a version: its cases go on top once, marked, over those d
 		const inRound = panel.locator(".xp-case.in-round");
 		await expect(inRound).toHaveCount(4);
 		await expect(rest).toHaveCount(2);
+		await expect(bands).toHaveText([
+			"In this round · 4",
+			"Judged · 6",
+			"Not tried by v1 · 2",
+		]);
+		await expect(offer).toHaveCount(0);
+		await expect(nowLine).toContainText("on four more cases");
 		await expect(
 			page
 				.getByTestId("version-v1")
 				.locator("xpath=ancestor-or-self::*[@data-line][1]"),
-		).toContainText("4 in this round");
+		).toContainText("4 running");
 		await page.waitForTimeout(300);
 		const inOrder = () =>
 			panel
@@ -1008,10 +1016,7 @@ test("a second line on a version: its cases go on top once, marked, over those d
 		await page.evaluate(watch, '[data-pane="version"]');
 		await inRound.first().scrollIntoViewIfNeeded();
 		await pictured("cases-in-this-round");
-		await shop.until("more done");
-		await expect(inRound).toHaveCount(0);
-		await expect(nowLine).toHaveText("Done: v1 on 10 of 12 cases");
-		await page.waitForTimeout(700);
+		await expect(nowLine).toContainText("Judging");
 		const { places } = await watchedIn(page);
 		expect(await inOrder()).toEqual(order);
 		const cases = Object.entries(places).filter(([key]) =>
@@ -1019,6 +1024,12 @@ test("a second line on a version: its cases go on top once, marked, over those d
 		);
 		expect(cases.length).toBeGreaterThan(40);
 		expect(cases.filter(([, at]) => at.length > 1)).toEqual([]);
+		await shop.until("more done");
+		await expect(inRound).toHaveCount(0);
+		await expect(nowLine).toContainText("on 10 of 12 cases");
+		await expect(bands).toHaveText(["Judged · 10", "Not tried by v1 · 2"]);
+		await expect(offer).toHaveCount(1);
+		expect(await inOrder()).toEqual(order);
 	} finally {
 		shop.stop();
 	}

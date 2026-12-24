@@ -70,18 +70,18 @@ const timed = (
 const judgedStage = (
 	version: string,
 	replays: number,
-	judgments: number,
+	judged: number,
 ): Stage => ({
 	at: 3,
 	words: `${version} judged`,
-	done: judgments,
-	of: judgments,
-	unit: "judgments",
+	done: judged,
+	of: judged,
+	unit: "replays judged",
 	start: { startedAt: minute(-2), endedAt: minute(0) },
 	times: [
 		timed(1, "original replays", replays, 0),
 		timed(2, `${version} replays`, replays, 6),
-		timed(3, "judging", judgments, 12),
+		timed(3, "judging", judged, 12),
 	],
 });
 
@@ -90,7 +90,7 @@ const originalStage: Stage = {
 	words: "original judged",
 	done: 40,
 	of: 40,
-	unit: "judgments",
+	unit: "replays judged",
 	times: [timed(1, "original replays", 27, 0), timed(3, "judging", 40, 6)],
 };
 
@@ -170,15 +170,13 @@ function judged(count: number, isPicked: boolean) {
 		recorded: recordedAt(at),
 		...(isPicked && at === count - 1 ? { picked: true as const } : {}),
 	}));
-	const counted = pairs.slice(0, (count - (isPicked ? 1 : 0)) * REPLAYS);
 	const went = (is: (change: number) => boolean) =>
-		counted.filter(({ readings }) => is((readings[0]?.bShare ?? 0) - 0.5))
-			.length;
+		pairs.filter(({ readings }) => is((readings[0]?.bShare ?? 0) - 0.5)).length;
 	return {
 		pairs,
 		cases,
-		conversations: count - (isPicked ? 1 : 0),
-		replays: {
+		conversations: count,
+		went: {
 			better: went((change) => change > 0),
 			same: went((change) => change === 0),
 			worse: went((change) => change < 0),
@@ -201,19 +199,25 @@ const fewVerdicts: CriterionVerdict[] = [
 		deltas,
 		n: few.conversations,
 		standing: "too few cases",
-		replays: few.replays,
+		cases: few.conversations,
+		went: few.went,
 	},
 	{
 		...length,
 		deltas,
 		guardrail: "not checked",
 		standing: "too few cases",
-		replays: { better: 0, same: 7, worse: 2 },
+		went: { better: 0, same: 9, worse: 3 },
 	},
 ];
 const manyVerdicts: CriterionVerdict[] = [
-	{ ...tone, deltas, spread: { low: 0.41, high: 0.58 } },
-	{ ...length, deltas, spread: { low: -0.12, high: 0.12 } },
+	{ ...tone, deltas, went: many.went, spread: { low: 0.41, high: 0.58 } },
+	{
+		...length,
+		deltas,
+		went: { better: 0, same: 21, worse: 6 },
+		spread: { low: -0.12, high: 0.12 },
+	},
 ];
 const itself: CriterionVerdict[] = [
 	{ ...tone, deltas, spread: { low: 0.44, high: 0.56 } },
@@ -233,7 +237,7 @@ const underSix: OverviewExperiment = {
 		versionNamed("v1", {
 			why: "asks for the start date first",
 			result: 21,
-			stage: judgedStage("v1", 12, 36),
+			stage: judgedStage("v1", 12, 12),
 		}),
 		versionNamed("v2", {
 			why: "asks for the start date alone",
@@ -305,20 +309,20 @@ const fromSix: OverviewExperiment = {
 			why: "says the day",
 			result: 11,
 			earlierQuestions: true,
-			stage: judgedStage("v1", 27, 81),
+			stage: judgedStage("v1", 27, 27),
 		}),
 		versionNamed("v2", {
 			why: "says the day and what it depends on, the notice they must give with it",
 			result: 12,
 			against: "v1",
-			stage: judgedStage("v2", 27, 81),
+			stage: judgedStage("v2", 27, 27),
 		}),
 		versionNamed("v3", {
 			why: "opens on the day",
 			result: 13,
 			decided: { kind: "confirmed", reason: "held on the rest" },
 			confirmation: 14,
-			stage: { ...judgedStage("v3", 1027, 2284), at: 5, words: "v3 confirmed" },
+			stage: { ...judgedStage("v3", 1027, 1027), at: 5, words: "v3 confirmed" },
 		}),
 		versionNamed("v4", {
 			why: "opens on the day, shorter",
@@ -391,7 +395,7 @@ export const overview: ExperimentsOverview = {
 const comparedAs = (
 	n: number,
 	of: OverviewExperiment,
-	{ replays: _, ...held }: ReturnType<typeof judged>,
+	{ went: _, ...held }: ReturnType<typeof judged>,
 	verdicts: CriterionVerdict[],
 ): ComparisonDetail => {
 	const { a = "original", b = "" } =

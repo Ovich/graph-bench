@@ -222,8 +222,11 @@ export function criterionColumnsOf(
 			head: (
 				<>
 					Criterion
-					{replays > 0 && !isItself && (
-						<span className="on-part"> {nounOf(replays, "replay")}</span>
+					{!isItself && (
+						<span className="on-part">
+							{" "}
+							{replays ? nounOf(replays, "replay") : "in replays"}
+						</span>
 					)}
 				</>
 			),
