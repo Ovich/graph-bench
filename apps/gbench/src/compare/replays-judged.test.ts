@@ -229,6 +229,49 @@ test("the original against itself: two replays side by side are read together, o
 	]);
 });
 
+test("three replays of the original: the third, with none to stand beside, is judged by itself, read once, and counted", () => {
+	const setup = {
+		selfCheck: true as const,
+		pairs: [{ id: "p1", case: "r1", a: "o1", b: "o2" }],
+		alone: [{ case: "r1", sample: "o3" }],
+		files: [
+			toneFile("tone-1", ["p1"]),
+			toneFile("tone-2", ["p1"]),
+			trueFile("true-1", { one: ["o1"], two: ["o2"], three: ["o3"] }),
+			trueFile("true-1-again", { one: ["o1"], two: ["o2"] }, {
+				again: true,
+			} as never),
+		],
+	};
+	expect(judging(setup, { unanswered: ["three"] }).judged).toEqual([
+		true,
+		true,
+		false,
+	]);
+	const told = judging(setup);
+	addsUp(told);
+	expect(told.judged).toEqual([true, true, true]);
+	expect(told.lines).toEqual([
+		"3 replays judged",
+		"2 questions a judge answers",
+		"2 each read twice",
+		"2 side by side, two of its replays read together",
+		"1 left over in its case, read once",
+		"2 left over in its case, no other beside it",
+		"7 judgments",
+		"0 carried over",
+		"7 new, by 4 judges",
+	]);
+	// side by side alone, no judge is given it
+	const beside = judging({
+		...setup,
+		criteria: [TONE] as never,
+		files: setup.files.slice(0, 2),
+	});
+	expect(beside.judged).toEqual([true, true]);
+	addsUp(beside);
+});
+
 test("a file handed to a second judge, or left to a smaller one, took two judges", () => {
 	const setup = {
 		pairs: pairsOf(1),

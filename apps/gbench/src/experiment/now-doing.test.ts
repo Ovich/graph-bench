@@ -4,7 +4,7 @@ import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import type { NowDoing, VerbRequest } from "@graph-bench/contracts";
 import { judgeVerbOf } from "./judge-verb";
 import { Overview } from "./overview";
-import { answerJudgeFile, type Shop, shopWith } from "./shop.fixture";
+import { answerJudgeFile, FILE, type Shop, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 
 // git runs several times a version
@@ -196,4 +196,29 @@ test("a line that ended with nobody to judge: show says what waits, and that its
 	expect(nowLineOf(shop)).toMatch(
 		/^ {2}now: waiting for a judge · v1 · 0 of 3 replays judged · for .+ · its replays are kept$/,
 	);
+});
+
+test("the original's own replays: three a case, each to judge and counted, the third too, in show as on the page", async () => {
+	const shop = shopWith({ conversations: 3 });
+	open.push(shop);
+	shop.write(
+		FILE.replace(
+			"    kind:",
+			"    facts: { yes or no: Does it promise only what it can keep? }\n    kind:",
+		),
+	);
+	await shop.start();
+	const line = shop.tryIt("original", { cases: "3" });
+	const waiting = await until(shop, "waiting for a judge");
+	expect(waiting).toMatchObject({ on: "original", done: 0, of: 9 });
+	expect(waiting?.replays?.map((each) => each.replay).sort()).toEqual([
+		1, 1, 1, 2, 2, 2, 3, 3, 3,
+	]);
+	expect(nowLineOf(shop)).toContain(" · 0 of 9 replays judged · ");
+	expect(Overview.of(shop.records).experiments[0]?.stage).toMatchObject({
+		done: 0,
+		of: 9,
+	});
+	await shop.judged(line);
+	expect(nowOf(shop)).toBeUndefined();
 });
