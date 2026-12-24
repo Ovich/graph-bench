@@ -34,7 +34,7 @@ test("a changed send of an unpriced model is refused naming it, next: its price 
 		["house-model-7"],
 	);
 	expect(stopped?.why).toBe(
-		"a changed send of v:house-lab-2 calls house-model-7, with no price: it would pass the cap as $0; nothing sent",
+		"a changed send of v:house-lab-2 calls house-model-7, with no price: it would pass the budget as $0; nothing sent",
 	);
 	expect(stopped?.next[0]).toContain('add "house-model-7"');
 	expect(stopped?.next[1]).toBe(
@@ -65,7 +65,7 @@ test("with no budget set a lab's first samples and its asks go; a budget spent h
 	for (const kind of ["free", "ask"] as const) {
 		expect(paidSendRefusal(none, kind, 0.02, "a send")).toBeUndefined();
 		expect(paidSendRefusal(spent, kind, 0.02, "a send")?.why).toContain(
-			"over the project's cap: a send (est. $0.020)",
+			"over the project's budget: a send (est. $0.020)",
 		);
 	}
 });

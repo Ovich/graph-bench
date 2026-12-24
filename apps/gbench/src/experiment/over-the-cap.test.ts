@@ -40,7 +40,7 @@ const askedIn = (next: readonly string[]) =>
 test("V1-53: asked once, for the wave to its end at this version's own price; with it the same line goes through", async () => {
 	const { shop, made, stopped } = await stoppedByTheCap();
 	expect(stopped.exit).toBe(2);
-	expect(stopped.text).toContain("over the project's cap: ");
+	expect(stopped.text).toContain("over the project's budget: ");
 	const spent = spendingOf(shop.records)?.spent.total ?? 0;
 	const sent = shop.sent.filter((id) => id.includes("/v1/")).length;
 	const asked = askedIn(stopped.next);
@@ -58,15 +58,15 @@ test("V1-53: asked once, for the wave to its end at this version's own price; wi
 test("V1-54: show <version> says the cap stopped it and asks the line's figure first; raised, the try line; through, neither", async () => {
 	const { shop, made, stopped } = await stoppedByTheCap();
 	const shown = show(shop, "v1");
-	expect(shown.text).toContain("stopped · over the project's cap");
+	expect(shown.text).toContain("stopped · over the project's budget");
 	expect(shown.next).toEqual([stopped.next[0] ?? "", "gbench try v1"]);
-	expect(show(shop).text).toContain("stopped · over the project's cap");
+	expect(show(shop).text).toContain("stopped · over the project's budget");
 	// one figure: the line's cause, which the page shows, the version's own words, its ask
 	const figure = `$${askedIn(stopped.next).toFixed(2)}`;
 	expect(stopped.text).toContain(`only the person raises, to ${figure} `);
 	for (const address of [undefined, "v1"])
 		expect(show(shop, address).text).toContain(
-			`over the project's cap, a budget of ${figure} takes it to its end`,
+			`over the project's budget, a budget of ${figure} takes it to its end`,
 		);
 	// the original is whole: nothing stopped it
 	expect(show(shop, "original").text).not.toContain("stopped");

@@ -217,7 +217,7 @@ const verbTable: VerbEntry[] = [
 			"  <graph_id> [--input-example | --read schema]   its server, nodes and edges, runs; a first input, or a skeleton to fill; its whole input schema",
 			"  <graph_id>/<run> [--checkpoints] [--read <path,…>]   a run's nodes per namespace, its interrupt or error; its checkpoints; values at paths",
 			"  '@interrupted'   the threads waiting on a resume",
-			"  --max <tokens>   cap the output at a line boundary, saying what was left",
+			"  --max <tokens>   cut the output at a line boundary, saying what was left",
 			"  <graph_id>/<run>/<call>[:<block>] [--read <path,…>] [--full]   a model call (0001…): header, parameters, context, response (whole; the request cut, --full keeps it whole); one block of it",
 			"  <graph_id>/<run>/<call>:response | :system   the answer's text, the system prompt, whole",
 			"  <graph_id>/<run>/<call> --context-diff [--against run]   its messages against the previous call of its node (or run, else the thread's run before)",
@@ -293,8 +293,8 @@ const verbTable: VerbEntry[] = [
 		verb: "budget",
 		exits: [EXIT.done, EXIT.refused],
 		usage: [
-			"gbench budget <dollars> --ok '<their words>'   the project's one spending cap, in the person's words; no period, it stands until raised; 0 allowed",
-			"gbench budget   the cap, what is spent and left: experiments, labs, recordings",
+			"gbench budget <dollars> --ok '<their words>'   the project's one budget, in the person's words; no period, it stands until raised; 0 allowed",
+			"gbench budget   what it is, what is spent and left: experiments, labs, recordings",
 			"  checked before every paid send: an experiment's replays, a lab's send, gbench run; none set, or an estimate over what is left: refused, nothing sent",
 			"  with none set, only these go: a lab's first 3 samples of its original context, and questions asked of a try (resend --ask). What is left pays for any experiment, with no new agreement",
 		].join("\n"),
@@ -304,7 +304,7 @@ const verbTable: VerbEntry[] = [
 			typed === undefined || dollarsOf(typed) === undefined || isOkGiven(flags)
 				? undefined
 				: {
-						why: "a cap is the person's: --ok '<their words>' quotes them",
+						why: "a budget is the person's: --ok '<their words>' quotes them",
 						next: [askLine("budget", typed.replace(/^\$/, ""))],
 					},
 	},
@@ -432,7 +432,7 @@ const verbTable: VerbEntry[] = [
 		usage:
 			"gbench resume <thread> [--value <text|json> | --value-file <path> | --value -]   resume an interrupted thread\n" +
 			"  --config-file <path|->   the run's configurable (a JSON object); without it, the thread's newest run's\n" +
-			"  --ok '<their words>'   resume it though its graph's last run named a model with no price (they count as $0), the person's yes in their words; held on the spending cap as any run\n" +
+			"  --ok '<their words>'   resume it though its graph's last run named a model with no price (they count as $0), the person's yes in their words; held to the budget as any run\n" +
 			JSON_RULES,
 		flags: {
 			value: "text",

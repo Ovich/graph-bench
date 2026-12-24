@@ -167,7 +167,7 @@ test("T110: a resume over the cap is refused, nothing sent; two at once near it:
 	const asked = streamsAsked;
 	const over = await resume(context);
 	expect(over.exit).toBe(2);
-	expect(over.text).toContain("over the project's cap");
+	expect(over.text).toContain("over the project's budget");
 	expect(streamsAsked).toBe(asked);
 	setCap(records, dollars * 1.5, "one run", new Date().toISOString());
 	const [first, second] = await Promise.all([resume(context), resume(context)]);
@@ -195,7 +195,7 @@ test("T110: a graph's first run under a cap holds nothing, no price known: said 
 			inputText: "{}",
 		});
 	const said =
-		"this first run of fresh has no price yet, so the spending cap can't count it before it runs; it counts it after";
+		"this first run of fresh has no price yet, so the budget can't count it before it runs; it counts it after";
 	expect((await run()).text).toContain(said);
 	expect((await run()).text).not.toContain(said);
 });
@@ -214,7 +214,7 @@ test("T117d: a first run that never started leaves the cap's line to the next on
 			inputText: "{}",
 		});
 	const said =
-		"this first run of fresh has no price yet, so the spending cap can't count it";
+		"this first run of fresh has no price yet, so the budget can't count it";
 	isStartRefused = true;
 	const refused = await run();
 	isStartRefused = false;

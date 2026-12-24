@@ -1,5 +1,5 @@
 // T119: a gather carries a dropped checkout's spend made since the kept cap was set, as the cap counts it; what it spent
-// before is not counted, as the gather's line says ("their spend since the cap was set counted on it").
+// before is not counted, as the gather's line says ("their spend since the budget was set counted on it").
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";

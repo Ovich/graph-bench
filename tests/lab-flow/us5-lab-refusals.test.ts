@@ -1,5 +1,5 @@
 // US5 (call-labs#D29): a failed call's lab has no baseline and is refused until its files change; on a research
-// write call's lab with no spending cap set, past the original context's 3 free samples, a fourth and a changed
+// write call's lab with no budget set, past the original context's 3 free samples, a fourth and a changed
 // variant are refused (exit 2, next: the cap, node-replay#D8, #D17), and sprint 5's --budget is refused (§6).
 import { afterAll, expect, test } from "bun:test";
 import {
@@ -78,7 +78,7 @@ for (const example of servedExamples) {
 
 			const fourth = await session.gbench("resend", name, "--n", "1");
 			expect(fourth.code).toBe(2);
-			expect(fourth.out).toContain("no spending cap set");
+			expect(fourth.out).toContain("no budget set");
 			expect(fourth.out).toContain(
 				"gbench budget <dollars> --ok '<their words>'",
 			);
@@ -86,7 +86,7 @@ for (const example of servedExamples) {
 			changeSystemFile(folder, "Keep to the topic.");
 			const changed = await session.gbench("resend", name, "--n", "1");
 			expect(changed.code).toBe(2);
-			expect(changed.out).toContain("no spending cap set");
+			expect(changed.out).toContain("no budget set");
 
 			const budgeted = await session.gbench(
 				"resend",

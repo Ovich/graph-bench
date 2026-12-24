@@ -524,7 +524,7 @@ function runCapGate(
 	const isCapped = Boolean(spendingOf(records));
 	if (estimate.isFirst && !unpricedOk?.trim() && !isCapped)
 		return {
-			refused: `a first run of ${graphId} has no price yet and may pay; with no spending cap set it goes only on the person's yes; nothing sent`,
+			refused: `a first run of ${graphId} has no price yet and may pay; with no budget set it goes only on the person's yes; nothing sent`,
 			next: [`${sameRun} --ok '<their words>'`, CAP_LINE],
 		};
 	const over = runCapRefusal(records, graphId, estimate, unpricedOk, sameRun);
@@ -537,7 +537,7 @@ function runCapGate(
 	return {
 		hold,
 		unpricedFirst: {
-			text: `this first run of ${graphId} has no price yet, so the spending cap can't count it before it runs; it counts it after`,
+			text: `this first run of ${graphId} has no price yet, so the budget can't count it before it runs; it counts it after`,
 			// T117d: kept as said only once the run started; one that never did leaves it to the next
 			said: () => records.meta.set(saidKey, "1"),
 		},

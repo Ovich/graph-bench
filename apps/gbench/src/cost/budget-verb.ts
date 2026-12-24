@@ -21,7 +21,7 @@ export function budgetBriefLine(records: Records): string {
 	const spending = spendingOf(records);
 	return spending
 		? `budget: ${moneyText(spending.left)} left of ${moneyText(spending.cap.dollars)} · ${spendKeptWordsOf(spending)}`
-		: `budget: no cap set, nothing paid is sent: ${CAP_LINE}`;
+		: `budget: none set, nothing paid is sent: ${CAP_LINE}`;
 }
 
 function shownAnswer(context: VerbContext<Records>): VerbAnswer {
@@ -30,7 +30,7 @@ function shownAnswer(context: VerbContext<Records>): VerbAnswer {
 		return answerOf(
 			context,
 			"budget",
-			"no spending cap set: nothing paid is sent (an experiment's replays, a lab's changed sends, runs gbench starts) until the person sets one; free meanwhile: a lab's first 3 samples of its original context, and questions asked of a try (gbench resend --ask)",
+			"no budget set: nothing paid is sent (an experiment's replays, a lab's changed sends, runs gbench starts) until the person sets one; free meanwhile: a lab's first 3 samples of its original context, and questions asked of a try (gbench resend --ask)",
 			[CAP_LINE],
 			EXIT.done,
 			{ cap: null },
@@ -43,7 +43,7 @@ function shownAnswer(context: VerbContext<Records>): VerbAnswer {
 		context,
 		"budget",
 		[
-			`cap ${moneyText(cap.dollars)} · spent ${moneyText(spent.total)} · left ${moneyText(left)} · ${spendKeptWordsOf(spending)}`,
+			`budget ${moneyText(cap.dollars)} · spent ${moneyText(spent.total)} · left ${moneyText(left)} · ${spendKeptWordsOf(spending)}`,
 			`  experiments ${moneyText(spent.experiments)}${carried ? ` (${moneyText(carried)} carried from experiments an upgrade dropped)` : ""}${estimated ? ` (${moneyText(estimated)} estimated: calls answered without token counts)` : ""}${unanswered ? ` (${plural(unanswered, "call")} never answered, refused by the API or the run cut: not billed)` : ""} · labs ${moneyText(spent.labs)} · recordings ${moneyText(spent.recordings)}`,
 			`set ${localTimeText(cap.at)}: "${cap.ok}"${cap.since === cap.at ? "" : ` · counted since ${localTimeText(cap.since)}`}`,
 		].join("\n"),
@@ -64,7 +64,7 @@ export async function budgetVerb(
 		return refused(
 			context,
 			"budget",
-			`a cap is dollars, 0 or more: not ${typed}`,
+			`a budget is dollars, 0 or more: not ${typed}`,
 			[CAP_LINE],
 		);
 	const withoutOk = okRefusalOf("budget", request.args, request.flags);

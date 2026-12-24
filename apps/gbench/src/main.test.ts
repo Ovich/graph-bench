@@ -117,7 +117,7 @@ test("T73: a line lacking the person's yes is refused before any instance starts
 	const home = mkdtempSync(join(tmpdir(), "gbench-ok-"));
 	for (const [typed, said] of [
 		[["purge", "--all"], "it is the person's to ask for"],
-		[["budget", "5"], "a cap is the person's"],
+		[["budget", "5"], "a budget is the person's"],
 	] as const) {
 		const run = Bun.spawnSync(
 			["bun", `${import.meta.dir}/main.ts`, ...typed, "--json"],

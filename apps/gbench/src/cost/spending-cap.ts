@@ -408,7 +408,7 @@ export const priceItText = (
 ): string =>
 	`price it: add "${model}": { "input": <$ a million tokens>, "output": <$>, "cache_read": <$>, "write_5m": <$>, "write_1h": <$> } under "models" in ${join(project.folder, PROJECT_PRICES_FILE)}`;
 
-/** A send naming a model with no price, refused: it would pass the cap as $0 (node-replay T14, from T13). */
+/** A send naming a model with no price, refused: it would pass the budget as $0 (node-replay T14, from T13). */
 function unpricedRefusal(
 	records: Pick<Records, "project">,
 	what: string,
@@ -418,7 +418,7 @@ function unpricedRefusal(
 	if (!model || unpriced.ok?.trim()) return undefined;
 	const named = unpriced.models.join(", ");
 	return {
-		refused: `${what} calls ${named}, with no price: it would pass the cap as $0; nothing sent`,
+		refused: `${what} calls ${named}, with no price: it would pass the budget as $0; nothing sent`,
 		next: [
 			priceItText(records, model),
 			`${unpriced.sendLine ?? "the same command"} --ok '<their words>'`,
@@ -449,7 +449,7 @@ export function capGate(
 	const spending = spendingOf(records);
 	if (!spending)
 		return {
-			refused: `no spending cap set: ${what} (${estimateWords}) is paid, and nothing paid is sent before the person sets one`,
+			refused: `no budget set: ${what} (${estimateWords}) is paid, and nothing paid is sent before the person sets one`,
 			next: [CAP_LINE],
 			exit: EXIT.refused,
 		};
@@ -461,7 +461,7 @@ export function capGate(
 	const heldWords =
 		held > 0 ? ` and ${moneyText(held)} held by runs under way` : "";
 	return {
-		refused: `over the project's cap: ${what} (${estimateWords}) with ${moneyText(spending.spent.total)} spent${heldWords} passes the ${moneyText(spending.cap.dollars)} cap, which only the person raises, to $${needs.toFixed(2)} for this; nothing sent`,
+		refused: `over the project's budget: ${what} (${estimateWords}) with ${moneyText(spending.spent.total)} spent${heldWords} passes the ${moneyText(spending.cap.dollars)} budget, which only the person raises, to $${needs.toFixed(2)} for this; nothing sent`,
 		next: [raiseLine(needs)],
 		exit: EXIT.refused,
 		needs,
