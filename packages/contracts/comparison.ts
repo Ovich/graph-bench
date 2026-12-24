@@ -3,7 +3,7 @@
 import type { Way } from "./comparison-detail";
 import { type CriterionGrader, scoreOf } from "./rubric";
 
-/** A mean over the cases and its 95 % interval, never zero-width; a difference's is unbounded (±Infinity) on one case. */
+/** A mean over the cases and its 95 % interval, never zero-width; the whole scale on one case. */
 export interface CaseInterval {
 	value: number;
 	low: number;
@@ -12,13 +12,6 @@ export interface CaseInterval {
 
 /** The usual confidence of a verdict's interval. */
 export const CONFIDENCE = 0.95;
-
-/**
- * The fewest cases a verdict is read on at a confidence, those of one thread or one input counting as one: so many that winning
- * them all by luck, 1 in 2^n, is as rare as the interval promises on one side. 6 at 95 %, 7 at 97.5 %, 8 at 98.75 %.
- */
-export const leastCasesAt = (confidence: number): number =>
-	Math.ceil(Math.log2(2 / (1 - confidence)) - 1e-9);
 
 /** `12 cases`, or `9 cases from 2 threads` when a thread, or one input, gives several: a verdict counts the threads. */
 export const casesText = (cases: number, counted: number): string =>
@@ -77,28 +70,21 @@ export const identicalOutputsWordsOf = (
 /** Replays, each beside the one it is paired with, by which way they went; one with no answer yet is in none. */
 export type ReplaysWent = Record<Way, number>;
 
-/** Under six conversations, what a question says in place of a word: how its replays went; why there is none where nothing
- * was read. */
-export const fewWordsOf = ({
-	went,
-	noVerdict,
-}: Pick<CriterionVerdict, "went" | "noVerdict">): string =>
-	noVerdict ?? (went ? replaysWentWords(went) : "nothing to read on any case");
-
 /** `worse 6 · same 7 · better 11 · 24 replays`: the sum is every replay judged. */
 export function replaysWentWords({ better, worse, same }: ReplaysWent): string {
 	const all = better + worse + same;
 	return `worse ${worse} · same ${same} · better ${better} · ${all} ${all === 1 ? "replay" : "replays"}`;
 }
 
-/** How the second version stands against the first on one criterion; on fewer cases than it needs, "too few cases" (node-replay#D16). */
+/** How the second version stands against the first on one criterion, by its interval alone, on any number of cases (runs-cases-waves#D43). */
 export type CriterionStanding =
 	| "better"
 	| "worse"
 	| "no clear difference"
-	| "too few cases"
+	/** Every answer is in and none of a case counts. */
+	| "nothing to read"
 	| "not judged yet"
-	/** NEW-19: every pair identical, tied without a judge: no win rate, no interval. */
+	/** NEW-19: every pair identical, tied without a judge. */
 	| "tied";
 
 /**
@@ -146,7 +132,7 @@ export function isNearNone({
 
 /**
  * The word for a question's verdict, from its interval alone: the original's spread changes none (runs-cases-waves#D15).
- * One not judged yet, or on too few cases, can't tell. Same only on identical outputs or an interval near no change (T51).
+ * One not judged yet, or with nothing to read, can't tell. Same only on identical outputs or an interval near no change (T51).
  */
 export function standingWordOf(
 	verdict: {
@@ -237,9 +223,8 @@ export interface CriterionVerdict {
 	answered: { count: number; of: number };
 	/** What the verdict counts: the threads its cases come from, of those with an answer on both sides. */
 	n: number;
-	/** Those cases, more than `n` where several are of one conversation, and how many of what it counts a verdict needs. */
+	/** Those cases, more than `n` where several are of one conversation. */
 	cases: number;
-	needed: number;
 	/** Of those counted, how many went up and how many down on it. */
 	moved: { up: number; down: number };
 	/** A check's: every case that passed before and fails now, at least in part. */
@@ -274,7 +259,7 @@ export interface CriterionVerdict {
 	yes?: { count: number; of: number };
 	/**
 	 * T14: how far the original against itself moves on it by chance, in `winRate`'s or `difference`'s unit, at the width of
-	 * as many replays as this result has; drawn, it decides nothing. None under six conversations.
+	 * as many replays as this result has; drawn, it decides nothing. None on one case.
 	 */
 	spread?: { low: number; high: number };
 }

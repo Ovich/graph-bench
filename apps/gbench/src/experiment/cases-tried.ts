@@ -1,7 +1,7 @@
 // Of every case of an experiment, those a version was tried on and those it wasn't, with what the original has on each: the
 // page's list and `show` count and say the same (runs-cases-waves#D28).
 import type { PartlyJudged, UntriedCase } from "@graph-bench/contracts";
-import { CONVERSATIONS_LEAST, pairRowsOf } from "../compare";
+import { pairRowsOf } from "../compare";
 import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
@@ -124,9 +124,6 @@ const isConfirmed = (
 	records.decisions.of(n).findLast((each) => each.version === version)?.kind ===
 	"confirmed";
 
-/** A first look, never a result (runs-cases-waves#D29). */
-const isTooFew = ({ judged }: PartlyJudged) => judged < CONVERSATIONS_LEAST;
-
 /** `2 of 16 cases`. */
 const judgedOf = ({ judged, of }: PartlyJudged) =>
 	`${judged} of ${plural(of, "case")}`;
@@ -159,8 +156,7 @@ export function partialMarkOf(
 }
 
 /**
- * `partial: 2 of 16 cases, both picked. Too few to tell. 14 more ready: the original is judged on them`, from six cases the
- * count alone; none once it is judged on all. Whoever reads a result on some cases must be told that others are there.
+ * `partial: 2 of 16 cases, both picked. 14 more ready: the original is judged on them`; none once it is judged on all. Whoever reads a result on some cases must be told that others are there.
  */
 export function partialText(
 	records: Records,
@@ -184,14 +180,17 @@ export function partialText(
 		...(recorded ? [`${recorded} just recorded`] : []),
 		...(partly.unjudged ? [`${partly.unjudged} replayed, not judged`] : []),
 	].join("; ");
-	return `partial: ${judgedOf(partly)}${pickedAmong(experiment, version)}. ${isTooFew(partly) ? "Too few to tell. " : ""}${lacks}`;
+	return `partial: ${judgedOf(partly)}${pickedAmong(experiment, version)}. ${lacks}`;
 }
+
+/** How many more cases a version tried on few is offered at first. */
+const MORE_AT_FIRST = 6;
 
 const itOrThem = (count: number) => (count === 1 ? "it" : "them");
 
 /**
- * The line that tries a version on more: a first wave of six while it was asked fewer, then every one left; those a line named
- * by hand, by their names (runs-cases-waves#D29).
+ * The line that tries a version on more: `MORE_AT_FIRST` more while it was asked fewer than that, then every one left; those
+ * a line named by hand, by their names (runs-cases-waves#D29).
  */
 export function restLineOf(
 	context: Pick<VerbContext<Records>, "records" | "folder">,
@@ -209,17 +208,16 @@ export function restLineOf(
 	const { order } = casesThere(context, experiment, version);
 	const drawn = new Set(order);
 	const { setup } = experiment;
-	const isFirstWave =
-		casesAskedOf(setup, version).length < CONVERSATIONS_LEAST &&
-		order.length > CONVERSATIONS_LEAST;
+	const asked = casesAskedOf(setup, version).length;
+	const more = asked + MORE_AT_FIRST;
 	const against = setup.asked?.[version]?.against;
 	return gbenchLine(
 		"try",
 		version,
 		"--cases",
 		untried.some((each) => drawn.has(each.case))
-			? isFirstWave
-				? String(CONVERSATIONS_LEAST)
+			? asked < MORE_AT_FIRST && order.length > more
+				? String(more)
 				: "all"
 			: untried.map((each) => each.case).join(","),
 		...(against ? ["--against", against] : []),
@@ -227,7 +225,7 @@ export function restLineOf(
 }
 
 /**
- * What follows a verdict on some of the cases, in order. Too few to tell: more cases. Then what it lost, to look into before
+ * What follows a verdict on some of the cases, in order: what it lost, to look into before
  * another is written; the rest where it gained; else the next version, then the rest. An older version's rest comes last.
  */
 export function nextOfPartial(
@@ -241,8 +239,6 @@ export function nextOfPartial(
 	if (!rest) return { lines: [line], ...(how ? { how } : {}) };
 	if (experiment.setup.versions.at(-1) !== version)
 		return { lines: [line, rest] };
-	const partly = partlyJudged(context.records, experiment, version);
-	if (partly && isTooFew(partly)) return { lines: [rest, line] };
 	if (lost.length) {
 		const built = nextVersionOn(context, version);
 		return { lines: [line, built.line, rest], how: built.how };
