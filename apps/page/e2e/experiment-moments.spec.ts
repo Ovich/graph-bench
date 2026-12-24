@@ -92,8 +92,12 @@ test("before a version the original is open by itself, its cases as they are pla
 		const panel = page.getByTestId("panel-version");
 		await expect(panel).toContainText("your app as it is today");
 		await expect(panel.locator("[data-case]")).toHaveCount(3);
-		await expect(panel.locator("[data-case]").last()).not.toContainText(
-			"replay",
+		// the one no replay was asked for stands with those not tried, as a version's do (runs-cases-waves#D37)
+		await expect(panel.locator('[data-stand="not tried"]')).toHaveText(
+			"Not tried by the original · 1",
+		);
+		await expect(panel.locator("[data-case]").last()).toContainText(
+			"not replayed, not judged",
 		);
 		const first = panel.locator('[data-pair="p1"]');
 		await first.focus();
@@ -491,17 +495,23 @@ test("a version's boxes are level, one bar or several; a version stopped is no h
 							const inset = segment
 								? Number.parseFloat(getComputedStyle(segment, "::before").top)
 								: 0;
-							return [
-								top(box.querySelector("b")),
-								top(box.querySelector(".count")),
-								top(segment ?? box.querySelector("i")) + inset,
-							].join(" ");
+							const bar = segment ?? box.querySelector("i");
+							return {
+								name: top(box.querySelector("b")),
+								count: top(box.querySelector(".count")),
+								isToCome: box.classList.contains("next"),
+								...(bar ? { bar: top(bar) + inset } : {}),
+							};
 						}),
 					);
-					expect(
-						new Set(levels).size,
-						`${place} ${viewport.width}: ${levels.join(" | ")}`,
-					).toBe(1);
+					// one to come has no bar yet (runs-cases-waves#D36)
+					for (const { isToCome, bar } of levels)
+						expect(bar === undefined, place).toBe(isToCome);
+					for (const part of ["name", "count", "bar"] as const)
+						expect(
+							new Set(levels.flatMap((each) => each[part] ?? [])).size,
+							`${part} ${place} ${viewport.width}: ${levels.map((each) => each[part]).join(" | ")}`,
+						).toBe(1);
 				}
 			}
 			await page.setViewportSize({ width: 1920, height: 950 });

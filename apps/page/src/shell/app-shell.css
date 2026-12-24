@@ -74,7 +74,8 @@ body:has(.app) {
 .app a:focus-visible,
 .app summary:focus-visible,
 .app select:focus-visible,
-.app input:focus-visible {
+.app input:focus-visible,
+.app [role="separator"]:focus-visible {
 	outline: 2px solid var(--acc);
 	outline-offset: 1px;
 }
