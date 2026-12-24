@@ -41,7 +41,7 @@ import {
 	finalUseOf,
 } from "./final-step";
 import { isFirstAsked } from "./first-asked";
-import { Halts } from "./halts";
+import { Halts, stopTextOf } from "./halts";
 import { rubricsOf } from "./rubric-history";
 import { comparisonOf } from "./standing-comparison";
 import { casesAskedOf, pickedOf, wantedOf } from "./waves";
@@ -742,6 +742,7 @@ export function versionLine(
 	const askedThen = finished?.comparison
 		? records.comparisons.get(finished.comparison)?.setup.rubric
 		: undefined;
+	const stop = Halts.stopOf(records, n, version);
 	const isEarlier = askedThen && askedThen !== asked;
 	const outcome =
 		finished &&
@@ -755,7 +756,7 @@ export function versionLine(
 		...says,
 		record && record.setup.rubric < asked ? EARLIER_QUESTIONS : undefined,
 		against && `against ${against}`,
-		Halts.stopOf(records, n, version)?.words,
+		stop && stopTextOf(stop),
 		outcome,
 	]
 		.filter(Boolean)

@@ -11,7 +11,7 @@ import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { originalIn } from "./experiment-state";
-import { Halts } from "./halts";
+import { Halts, stopTextOf } from "./halts";
 import { comparisonOf } from "./standing-comparison";
 import { headOnCases, unreadTogether } from "./verdict";
 import { casesAskedOf, pickedOf, wantedOf } from "./waves";
@@ -81,7 +81,7 @@ export const stoppedLines = (
 	version: string,
 ): string[] => {
 	const stop = Halts.stopOf(records, n, version);
-	return stop ? [`  ${stop.words}`] : [];
+	return stop ? [`  ${stopTextOf(stop)}`] : [];
 };
 
 /** What the original alone came to, in lines. */

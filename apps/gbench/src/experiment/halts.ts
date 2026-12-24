@@ -34,6 +34,12 @@ const stopKeyOf = (n: number, version: string) => `exp:${n}/${version}`;
 const goesOn = (exit: VerbAnswer["exit"]) =>
 	exit === EXIT.done || exit === EXIT.stillRunning;
 
+/** `stopped · over the project's cap, a budget of $2.20 takes it to its end`: what stopped a version, and the cap it needs. */
+export const stopTextOf = ({ words, needs }: VersionStop): string =>
+	needs === undefined
+		? words
+		: `${words}, a budget of $${needs.toFixed(2)} takes it to its end`;
+
 export const Halts = {
 	/**
 	 * Each answer of a line's verb: kept when it stopped there, cleared when one went on. V9-1: an `--only` look is no line

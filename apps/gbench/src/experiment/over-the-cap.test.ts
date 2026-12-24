@@ -61,6 +61,13 @@ test("V1-54: show <version> says the cap stopped it and asks the line's figure f
 	expect(shown.text).toContain("stopped · over the project's cap");
 	expect(shown.next).toEqual([stopped.next[0] ?? "", "gbench try v1"]);
 	expect(show(shop).text).toContain("stopped · over the project's cap");
+	// one figure: the line's cause, which the page shows, the version's own words, its ask
+	const figure = `$${askedIn(stopped.next).toFixed(2)}`;
+	expect(stopped.text).toContain(`only the person raises, to ${figure} `);
+	for (const address of [undefined, "v1"])
+		expect(show(shop, address).text).toContain(
+			`over the project's cap, a budget of ${figure} takes it to its end`,
+		);
 	// the original is whole: nothing stopped it
 	expect(show(shop, "original").text).not.toContain("stopped");
 	setCap(

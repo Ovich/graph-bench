@@ -435,7 +435,7 @@ export function capGate(
 	const heldWords =
 		held > 0 ? ` and ${moneyText(held)} held by runs under way` : "";
 	return {
-		refused: `over the project's cap: ${what} (${estimateWords}) with ${moneyText(spending.spent.total)} spent${heldWords} passes the ${moneyText(spending.cap.dollars)} cap, which only the person raises; nothing sent`,
+		refused: `over the project's cap: ${what} (${estimateWords}) with ${moneyText(spending.spent.total)} spent${heldWords} passes the ${moneyText(spending.cap.dollars)} cap, which only the person raises, to $${needs.toFixed(2)} for this; nothing sent`,
 		next: [raiseLine(needs)],
 		exit: EXIT.refused,
 		needs,
