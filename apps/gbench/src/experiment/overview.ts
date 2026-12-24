@@ -520,7 +520,7 @@ function experimentShown(
 						referenceOf(records, record, name),
 						name,
 					);
-			const waves = original ? [] : addedByWave(record.setup, name);
+			const waves = addedByWave(record.setup, name);
 			const against = referenceOf(records, record, name);
 			const itself = original ? itselfOf(records, record) : undefined;
 			const isUnjudged = comparisons
@@ -564,15 +564,13 @@ function experimentShown(
 							isWorkedOn,
 							originalReplaysOf(name),
 							replayLinesBegan,
-							original
-								? {}
-								: byWaveOf(
-										records,
-										record,
-										name,
-										originalReplaysOf(name) && originalName,
-										newestComparisonOf(records, record, against, name),
-									),
+							byWaveOf(
+								records,
+								record,
+								name,
+								originalReplaysOf(name) && originalName,
+								newestComparisonOf(records, record, against, name),
+							),
 							wavesOf(record.setup, name)[0]?.at,
 						)
 					: undefined;

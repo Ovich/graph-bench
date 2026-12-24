@@ -3,6 +3,7 @@
 import type { OverviewVersion, VersionProgress } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
+import { originalIn } from "./experiment-state";
 import { heldReplays } from "./held-replays";
 import { RATE_LIMIT_WAITING } from "./rate-limit-room";
 import { judgingTimedOf, replaysTimedOf, type StageTimed } from "./stage-times";
@@ -80,7 +81,8 @@ export function replaysStandingOf(
 	};
 }
 
-/** By stage, how much of each wave is in, once a version has several: the original on its cases, its own, its judges. */
+/** By stage, how much of each wave is in, once a version has several: the original on its cases, its own, its judges.
+ * The original's own replays are the first stage; judged two by two, a pair is of the wave its second replay came in. */
 export function byWaveOf(
 	records: Records,
 	experiment: ExperimentRecord,
@@ -90,6 +92,7 @@ export function byWaveOf(
 ): Partial<Record<Standing["at"], { done: number; of: number }[]>> {
 	const waves = addedByWave(experiment.setup, version);
 	if (waves.length < 2) return {};
+	const isOriginal = version === originalIn(records, experiment);
 	const placeOf = new Map<string, number>(
 		waves.flatMap((added, wave) =>
 			added.flatMap(({ case: name, from, to }) =>
@@ -125,7 +128,8 @@ export function byWaveOf(
 		for (const { id, case: name, a, b } of setup.pairs) {
 			const at = seen.get(name) ?? 0;
 			seen.set(name, at + 1);
-			for (const each of [id, a, b]) placeOfPair.set(each, `${name}\n${at}`);
+			const place = `${name}\n${isOriginal ? 2 * at + 1 : at}`;
+			for (const each of [id, a, b]) placeOfPair.set(each, place);
 		}
 		const answered = new Set(
 			records.comparisons
@@ -141,6 +145,7 @@ export function byWaveOf(
 			items.map(({ place }) => place),
 		);
 	};
+	if (isOriginal) return { 1: replaysIn(version), 3: judged() };
 	return {
 		...(original ? { 1: replaysIn(original) } : {}),
 		2: replaysIn(version),

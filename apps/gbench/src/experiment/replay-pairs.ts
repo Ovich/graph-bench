@@ -7,7 +7,7 @@ import { heldReplays } from "./held-replays";
 import { comparisonOf } from "./standing-comparison";
 import { casesDrawn, confirmingOn, pickedOf, wantedOf } from "./waves";
 
-interface ReplayPair {
+export interface ReplayPair {
 	/** The one a comparison of them all gives it. */
 	id: string;
 	case: string;

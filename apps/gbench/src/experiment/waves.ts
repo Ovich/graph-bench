@@ -45,16 +45,13 @@ export function casesByHow(setup: Pick<Asking, "asked">): {
 	return { drawn: of(drawn), named: of(named) };
 }
 
-/** The waves a version runs on: its own, and, the original, those of whatever is judged against it. */
+/** The waves a version runs on, in the order they were asked: its own, and, the original, those of whatever is judged against it. */
 function wavesRunBy(setup: Asking, version: string): Wave[] {
 	const [original, ...others] = setup.versions;
 	if (version !== original) return wavesOf(setup, version);
-	return [
-		...wavesOf(setup, version),
-		...others
-			.filter((each) => !setup.asked?.[each]?.against)
-			.flatMap((each) => wavesOf(setup, each)),
-	];
+	return [version, ...others.filter((each) => !setup.asked?.[each]?.against)]
+		.flatMap((each) => wavesOf(setup, each))
+		.sort((one, other) => one.at.localeCompare(other.at));
 }
 
 /** By case, how many replays a version is asked in all on the cases worked on. */
@@ -78,7 +75,7 @@ export const confirmingOn = (
 export function addedByWave(setup: Asking, version: string): WaveCase[][] {
 	const had = new Map<string, number>();
 	const picked = new Set(pickedOf(setup, version));
-	return wavesOf(setup, version).flatMap(({ cases, replays }) => {
+	return wavesRunBy(setup, version).flatMap(({ cases, replays }) => {
 		const added = cases.flatMap((name): WaveCase[] => {
 			const from = had.get(name) ?? 0;
 			if (from >= replays) return [];

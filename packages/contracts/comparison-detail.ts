@@ -104,6 +104,8 @@ export interface PairRow {
 	case: string;
 	/** A replay of it is still to come. */
 	toReplay?: true;
+	/** The original's own, by their place in the case, from 1: the two judged against each other, or one left over. */
+	replays?: number[];
 	readings: PairReadingSummary[];
 }
 
