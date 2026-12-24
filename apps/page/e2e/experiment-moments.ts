@@ -335,8 +335,24 @@ const nothingRecorded: OverviewExperiment = {
 	spent: 0,
 };
 
+const noneACase: OverviewExperiment = {
+	...nothingRecorded,
+	n: 9,
+	question: "The reply thanks them once",
+	noCase: {
+		why: "2 runs came in without their model calls",
+		next: "gbench capture on, then play the app",
+	},
+};
+
 export const overview: ExperimentsOverview = {
-	experiments: [nothingRecorded, beforeAnyVersion, underSix, fromSix],
+	experiments: [
+		noneACase,
+		nothingRecorded,
+		beforeAnyVersion,
+		underSix,
+		fromSix,
+	],
 	setups: [setupAt(2)],
 };
 

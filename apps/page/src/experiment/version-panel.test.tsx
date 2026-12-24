@@ -809,6 +809,7 @@ function Cases({ picked }: { picked: readonly string[] }) {
 			b="v3"
 			unanswered="not judged yet"
 			questions={new Map()}
+			asked={[]}
 			choice={useCaseChoice("v3", detail.pairs, held)}
 			onPair={() => {}}
 		/>
@@ -888,7 +889,8 @@ test("the original opened: the code as it was against itself, its three stages, 
 	expect(html).toContain("NoiseBand");
 	expect(said).not.toContain("better");
 	expect(said).toContain("tone Must not get worse length");
-	expect(said).toContain("case · pair its replays");
+	// the questions named over its cases
+	expect(said).toContain("case · pair its replays tone length Δ");
 });
 
 test("a version's first stage is its start", () => {

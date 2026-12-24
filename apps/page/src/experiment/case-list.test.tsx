@@ -133,9 +133,13 @@ const NO_QUESTIONS = new Map();
 function Listed({
 	of = pairs,
 	unanswered = "with the judges",
+	b = "v2",
+	asked = [],
 }: {
 	of?: PairRow[];
 	unanswered?: ReturnType<typeof unansweredOf>;
+	b?: string;
+	asked?: string[];
 }) {
 	return (
 		<CaseList
@@ -143,9 +147,10 @@ function Listed({
 			cases={cases}
 			threads={1}
 			a="original"
-			b="v2"
+			b={b}
 			unanswered={unanswered}
 			questions={NO_QUESTIONS}
+			asked={asked}
 			choice={useCaseChoice("compare:1", of, cases)}
 			shown="p1"
 			onPair={() => {}}
@@ -182,7 +187,7 @@ test("each case is a grid: its name and its paired difference on its head line, 
 	// the questions named once, in the band over every case, their difference's column with them
 	expect(html.match(/data-component="CriterionName"/g)).toHaveLength(3);
 	expect(html).toMatch(
-		/data-component="CasesBand".*case · pair.*CriterionName.*>Δ<\/span>.*data-case=/,
+		/data-component="CasesBand".*case · pair.*CriterionName.*>Δ<\/button>.*data-case=/,
 	);
 	expect(html).toMatch(/aria-pressed="true" data-pair="p1"/);
 	// T51: the lead and its sides apart, never "pairoriginal"
@@ -255,4 +260,28 @@ test("V1-13: replays a case, only where every case has as many: 3, 5 and 4 are n
 	expect(replaysWordsOf(rowsOf(1))).toBe(" · 1 replay each");
 	expect(replaysWordsOf(rowsOf(3, 5, 4))).toBe("");
 	expect(replaysWordsOf([])).toBe("");
+});
+
+test("the original's cases: the questions named over them, a replay a row by its place in its case, whatever is shown", () => {
+	const replays = ["p1", "p2", "p3"].map((id, at) => ({
+		id,
+		case: at < 2 ? "c1" : "c2",
+		readings: [],
+	}));
+	const html = renderToStaticMarkup(
+		<Listed of={replays} b="original" asked={["tone", "length"]} />,
+	);
+	expect(
+		[...html.matchAll(/data-criterion="(\w+)"/g)].map(([, name]) => name),
+	).toEqual(["tone", "length"]);
+	expect(
+		[...html.matchAll(/data-pair="(p\d)"><span class="pid">(\d)</g)].map(
+			([, id, number]) => [id, number],
+		),
+	).toEqual([
+		["p3", "1"],
+		["p1", "1"],
+		["p2", "2"],
+	]);
+	expect(html).toMatch(/>Δ<\/button>/);
 });

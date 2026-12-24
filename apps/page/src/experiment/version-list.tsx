@@ -138,12 +138,12 @@ export function ResultWord(props: {
 
 /** The interval's column and the result's, as wide before a result as with the widest: nothing moves as they come in, and
  * how far a version is stands across the two. */
-const INTERVAL = { least: 90, width: 150 };
+const INTERVAL = { width: 133 };
+const NARROW_INTERVAL = { fills: true, least: 90 };
 /** Beside a stage said in one line across the two; in a narrow list as wide as what it says itself. */
-const RESULT = { width: 185 };
+const RESULT = { width: 181 };
 const NARROW_RESULT = { width: 130 };
-/** `must not get worse: 1 got worse` in one line. */
-const WHAT_LEAST = 204;
+const WHAT_LEAST = 168;
 /** Under this width what a version changed is read on a line of its own (D1-8). */
 const NARROW = 560;
 
@@ -179,9 +179,7 @@ export function versionColumnsOf(
 		{
 			key: "interval",
 			head: <IntervalHead />,
-			...(isNarrow
-				? { fills: true, least: INTERVAL.least }
-				: { givesWay: 1, ...INTERVAL }),
+			...(isNarrow ? NARROW_INTERVAL : INTERVAL),
 			cell: (version) => {
 				const { original, itself = [] } = version;
 				const verdict = decidingOf(

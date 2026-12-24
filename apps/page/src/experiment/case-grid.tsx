@@ -122,6 +122,8 @@ export const CaseGrid = memo(function CaseGrid(props: {
 	a: string;
 	b: string;
 	unanswered: Unanswered;
+	/** The original's rows are its replays: each one's place, by its id. */
+	replayNumbers?: ReadonlyMap<string, number> | undefined;
 	isCompact: boolean;
 	/** The pair open, when it is one of these. */
 	shown?: string;
@@ -164,7 +166,9 @@ export const CaseGrid = memo(function CaseGrid(props: {
 					data-pair={row.id}
 					onClick={() => props.onPair(row.id)}
 				>
-					<span className="pid">{row.id}</span>
+					<span className="pid">
+						{props.replayNumbers?.get(row.id) ?? row.id}
+					</span>
 					{row.readings.length === 0 && (
 						<span className="ab out to-come">
 							{row.toReplay ? "not replayed yet" : NOT_JUDGED}

@@ -704,6 +704,10 @@
 	background: none;
 	box-shadow: inset 0 0 0 1px var(--faint);
 }
+/* the original's, over every question: none is asked of one replay */
+.xp .prow > .pid + .ab:last-child {
+	grid-column: 2 / -1;
+}
 .xp .ab.to-come {
 	color: var(--faint);
 	font-family: var(--sans);

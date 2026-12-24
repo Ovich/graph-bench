@@ -100,6 +100,7 @@ test("each moment at 1920 and 1536, light and dark: nothing cut, nothing sideway
 		const moments = [
 			["list", "#experiments", page.getByTestId("experiment-line-1")],
 			["nothing-recorded", "#exp:8", page.getByTestId("experiment-page")],
+			["none-a-case", "#exp:9", page.getByTestId("experiment-page")],
 			["coming-in", "#exp:7", page.getByTestId("coming-case").first()],
 			["answers", "#exp:7/original/p1", answers],
 			["under-six-list", "#exp:2", page.getByTestId("version-v1")],
@@ -129,6 +130,13 @@ test("each moment at 1920 and 1536, light and dark: nothing cut, nothing sideway
 						await expect(results, at).toBeInViewport({ ratio: 1 });
 					// the grids fit again on the frame after the window's own
 					await expect.poll(() => overOf(page), { message: at }).toEqual([]);
+					if (moment === "from-six" && viewport.width === 1920)
+						expect(
+							await page
+								.locator('[data-component="VersionList"] .dg-head .term')
+								.evaluate((head) => head.getBoundingClientRect().height),
+							`${at}: the interval's name on one line`,
+						).toBeLessThan(24);
 					await page.screenshot({
 						path: test
 							.info()

@@ -18,7 +18,7 @@ import { CodeDiff } from "./code-diff";
 import { CONFIRMING_WORD, ComparisonsRun } from "./comparisons-run";
 import { CriterionGrid } from "./criterion-grid";
 import type { ExperimentPlace } from "./experiment-places";
-import { questionsOf } from "./questions";
+import { questionsOf, verdictsOf } from "./questions";
 import { comparisonDetailsOf } from "./result-details";
 import { StageSteps } from "./stage";
 import { boxDurationOf } from "./stage-time";
@@ -435,6 +435,7 @@ export function VersionPanel(props: {
 					b={name}
 					unanswered={unansweredIn(experiment, detail)}
 					questions={questions}
+					asked={verdictsOf(detail).map(({ reading }) => reading)}
 					choice={props.choice}
 					shown={props.pair}
 					onPair={props.onPair}

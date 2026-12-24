@@ -35,6 +35,7 @@ import {
 } from "./case-filters";
 import { CaseGrid, type Unanswered } from "./case-grid";
 import { CriterionName, identifierOf, pieceWidthOf } from "./criterion-name";
+import { deltaTipOf } from "./mark-tips";
 import { casesWordsOf } from "./verdict-figures";
 import { inWaves, type Wave, WaveBand } from "./wave-band";
 
@@ -365,6 +366,8 @@ export function CaseList(props: {
 	/** What its pairs with no answer yet say. */
 	unanswered: Unanswered;
 	questions: ReadonlyMap<string, RubricCriterion>;
+	/** The questions its results stand on, by name: over cases with no answer of their own, the original's. */
+	asked: readonly string[];
 	choice: CaseChoice;
 	shown?: string;
 	onPair: (pair: string) => void;
@@ -396,7 +399,11 @@ export function CaseList(props: {
 			band,
 		);
 	}, [shown, b, band]);
+	const isOriginal = a === b;
 	const readings = pairs[0]?.readings ?? [];
+	const names = readings.length
+		? readings.map(({ reading }) => reading)
+		: props.asked;
 	const picked = cases.filter((each) => each.picked);
 	const first = Math.max(
 		nameWidthOf(cases.map((each) => each.case)) +
@@ -404,23 +411,35 @@ export function CaseList(props: {
 		leadWidthOf(a, b),
 	);
 	const answersLeast = answersLeastOf(readings, a, b);
-	const named = readings.map(({ reading }) =>
-		Math.max(answersLeast, pieceWidthOf(reading) + NAME_AROUND),
+	const named = names.map((name) =>
+		Math.max(answersLeast, pieceWidthOf(name) + NAME_AROUND),
 	);
 	// the criteria named where they fit, over lines at their hyphens; else their numbers; else, their answers short too
 	const fits = (leasts: number[]) =>
 		room === undefined || room >= casesWide(first, leasts);
-	const numbered = readings.map(() => answersLeast);
+	const numbered = names.map(() => answersLeast);
 	const isNumbered = !fits(named);
 	const isCompact = isNumbered && !fits(numbered);
 	const leasts = isCompact
-		? readings.map(() => COMPACT_LEAST)
+		? names.map(() => COMPACT_LEAST)
 		: isNumbered
 			? numbered
 			: named;
 	const summaryOf = useMemo(
 		() => new Map(cases.map((each) => [each.case, each])),
 		[cases],
+	);
+	/** The original's rows are its replays, each told by its place among its case's. */
+	const replayNumbers = useMemo(
+		() =>
+			isOriginal
+				? new Map(
+						[...Map.groupBy(pairs, (row) => row.case).values()].flatMap(
+							(rows) => rows.map(({ id }, at) => [id, at + 1] as const),
+						),
+					)
+				: undefined,
+		[pairs, isOriginal],
 	);
 	const deltaOn =
 		"delta" in order.by
@@ -461,10 +480,9 @@ export function CaseList(props: {
 									},
 									{
 										name: "a row",
-										says:
-											a === b
-												? "one pair: two replays of the original"
-												: `one pair: a replay of ${a === "original" ? "the original" : a} against one of ${b}`,
+										says: isOriginal
+											? "one replay of the original"
+											: `one pair: a replay of ${a === "original" ? "the original" : a} against one of ${b}`,
 									},
 								]}
 							/>
@@ -487,10 +505,10 @@ export function CaseList(props: {
 			<CasesBand
 				box={bandBox}
 				list={list}
-				readings={readings.map(({ reading }) => reading)}
+				names={names}
 				questions={props.questions}
 				isNumbered={isNumbered}
-				deltaOn={deltaOn}
+				deltaOn={deltaOn ?? (isOriginal ? names[0] : undefined)}
 				a={a}
 				b={b}
 			/>
@@ -508,6 +526,7 @@ export function CaseList(props: {
 								a={a}
 								b={b}
 								unanswered={props.unanswered}
+								replayNumbers={replayNumbers}
 								isCompact={isCompact}
 								{...(rows.some(({ id }) => id === shown) ? { shown } : {})}
 								onPair={props.onPair}
@@ -553,7 +572,7 @@ function useSideways(
 function CasesBand(props: {
 	box: RefObject<HTMLDivElement | null>;
 	list: RefObject<HTMLDivElement | null>;
-	readings: readonly string[];
+	names: readonly string[];
 	questions: ReadonlyMap<string, RubricCriterion>;
 	isNumbered: boolean;
 	/** The criterion the cases' paired difference is on, when they go by one. */
@@ -592,24 +611,21 @@ function CasesBand(props: {
 							{sidesWordsOf(props.a, props.b)}
 						</small>
 					</span>
-					{props.readings.map((reading, at) => (
-						<span key={reading}>
+					{props.names.map((name, at) => (
+						<span key={name}>
 							<CriterionName
-								name={reading}
-								asked={props.questions.get(reading)}
+								name={name}
+								asked={props.questions.get(name)}
 								{...(props.isNumbered ? { n: at + 1 } : { isBreakable: true })}
 							/>
 						</span>
 					))}
-					<span
-						className="delta"
-						title={
-							deltaOn === undefined
-								? undefined
-								: `${props.b} against ${props.a} on ${identifierOf(deltaOn)}, what the cases go by: above 0 better, below 0 worse.`
-						}
-					>
-						{deltaOn !== undefined && "Δ"}
+					<span className="delta">
+						{deltaOn !== undefined && (
+							<Explained says={deltaTipOf(props.a, props.b, deltaOn)}>
+								Δ
+							</Explained>
+						)}
 					</span>
 				</div>
 			</div>

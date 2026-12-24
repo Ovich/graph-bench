@@ -301,6 +301,19 @@ test("21: the cases' marks have no legend line, in the cases nor in a pair; Δ, 
 
 	await page.locator(".xp-case-head .delta .term").first().hover();
 	await expect(tip).toContainText("Δ how much better v1 is than original");
+	// over them all, in the band: pointed at, by the keyboard, pressed
+	const overAll = page.locator('[data-component="CasesBand"] .delta .term');
+	await page.locator(".xp-unstable").first().hover();
+	await expect(tip).toHaveText(UNSTABLE_TIP);
+	await overAll.hover();
+	await expect(tip).toContainText("Δ how much better v1 is than original");
+	await focusByKeyboard(page, '[data-component="CasesBand"] .delta .term');
+	await expect(tip).toContainText("Δ how much better v1 is than original");
+	await page.keyboard.press("Escape");
+	await expect(tip).toHaveCount(0);
+	await page.mouse.move(0, 0);
+	await overAll.click();
+	await expect(tip).toContainText("Δ how much better v1 is than original");
 	await page.locator(".xp-unstable").first().hover();
 	await expect(tip).toHaveText(UNSTABLE_TIP);
 	await page.locator(".prow .xp-split").first().hover();

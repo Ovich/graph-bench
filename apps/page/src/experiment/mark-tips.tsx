@@ -4,9 +4,12 @@
 import { Explained } from "../lib/explained";
 import { identifierOf } from "./criterion-name";
 
-/** Δ's tip: `Δ how much better v5 is than original on holds_more_value, in that case: −1 to +1, above 0 better`. */
+/** Δ's tip: `Δ how much better v5 is than original on holds_more_value, in that case: −1 to +1, above 0 better`; the original's, between
+ * two of its replays. */
 export const deltaTipOf = (a: string, b: string, on: string) =>
-	`Δ how much better ${b} is than ${a} on ${identifierOf(on)}, in that case: −1 to +1, above 0 better`;
+	a === b
+		? `Δ how far two replays of ${a} stand apart on ${identifierOf(on)}, in that case: −1 to +1`
+		: `Δ how much better ${b} is than ${a} on ${identifierOf(on)}, in that case: −1 to +1, above 0 better`;
 
 /** ±'s tip. */
 export const UNSTABLE_TIP =
