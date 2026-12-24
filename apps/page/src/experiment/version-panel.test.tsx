@@ -336,7 +336,7 @@ function Opened({ held = withReplays }: { held?: OverviewExperiment }) {
 test("its panel has every question and every case from the start, its replays to open; its result in the CLI's words, not judged (SH3-10, V6-1)", () => {
 	const html = renderToStaticMarkup(<Opened />);
 	expect(textOf(html)).toBe(
-		"v4 · not judged ‹ 3 of 3 › × against original 1 comparison ▾ 30 pairs to label not judged Criterion in replays Result Worse Same Better Score Confidence interval tone · not judged Must not get worse length · not judged Cases 2 cases, counted as 1 show all · 3 by recorded name ↑ case · pair original → v4 tone length Δ c1 p1 not judged yet p2 not judged yet c2 p3 not replayed yet",
+		"v4 · not judged ‹ 3 of 3 › × against original 1 comparison ▾ 30 pairs to label not judged v4 against original Criterion in replays Result Worse Same Better Score Confidence interval tone · not judged Must not get worse length · not judged Cases 2 cases, counted as 1 show all · 3 by recorded name ↑ case · pair original → v4 tone length Δ c1 p1 not judged yet p2 not judged yet c2 p3 not replayed yet",
 	);
 	expect(html.match(/class="ab out to-come"/g)).toHaveLength(1);
 	expect(html.match(/class="ab to-come" title="not judged yet"/g)).toHaveLength(
