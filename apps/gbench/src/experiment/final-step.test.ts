@@ -28,7 +28,7 @@ test("told once each case ran once, before the other replays; its question is th
 		},
 	]);
 	expect(answer.text.split("\n")[1]).toBe(
-		"  final step    facts (judge): worse · worse 18 · same 0 · better 0 · 18 replays",
+		"  final step    facts (judge): worse · worse 18 · same 0 · better 0 · 18 replays · score −100, interval −100 to −57",
 	);
 	expect(answer.text).toContain("better        says when");
 	expect(answer.text).not.toContain("reaches send");

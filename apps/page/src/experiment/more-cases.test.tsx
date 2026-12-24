@@ -54,19 +54,23 @@ test("from six, or with no more than six left: the others", () => {
 	});
 });
 
-test("begun and not judged, with no other left: judging it; gone while a round runs, once all are judged, before any is, and on an ended one", () => {
+test("begun and not judged, with no other left: judging it; gone while a wave of any version runs, once all are judged, before any is, and on an ended one", () => {
 	expect(offerOf(on({ judged: 8, "not judged": 1 }))?.sentence).toBe(
 		"Judge v1 on 1 more case",
 	);
 	const some = { judged: 8, "not tried": 4 };
 	for (const version of [
-		on(some, { progress: { doing: "replaying", done: 1, of: 12 } }),
 		on({ judged: 12 }),
 		on({ "not judged": 2, "not tried": 10 }),
 		versionNamed("v1"),
 	])
 		expect(offerOf(version)).toBeUndefined();
 	expect(moreCasesOf({ ...running, phase: "ended" }, on(some))).toBeUndefined();
+	const progress = { doing: "replaying" as const, done: 1, of: 12 };
+	for (const name of ["v1", "v3"])
+		expect(
+			moreCasesOf({ ...running, doing: { ...progress, on: name } }, on(some)),
+		).toBeUndefined();
 });
 
 test("the box shows the sentence, and copies it with where the version is", () => {

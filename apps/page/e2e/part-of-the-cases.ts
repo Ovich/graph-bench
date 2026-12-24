@@ -1,6 +1,6 @@
 // What the instance answers of a shop's experiment whose versions are tried on part of its cases, at each moment of the
-// drawing (runs-cases-waves#D37): v1 on two picked cases, judged, on six more, judged; then v2 tried too; and the results
-// the drawing doesn't show. Every count comes from the same replays.
+// drawing (runs-cases-waves#D37): v1 on two picked cases, one judged, both, then six more; then v2 tried too, then v3; and the
+// results the drawing doesn't show. Every count comes from the same replays.
 import type {
 	CaseStand,
 	CaseSummary,
@@ -26,6 +26,8 @@ import {
 const AT = "2026-12-24T18:00:00.000Z";
 const minute = (nth: number) =>
 	new Date(Date.parse(AT) + nth * 60_000).toISOString();
+const secondsAgo = (count: number) =>
+	new Date(Date.now() - count * 1000).toISOString();
 const REPLAYS = 3;
 
 const QUESTIONS: RubricCriterion[] = [
@@ -91,7 +93,7 @@ interface Tried {
 	went: readonly (readonly [at: number, how: keyof typeof WENT])[];
 	standing: CriterionVerdict["standing"];
 	/** By place, those of the wave at work: so many of their replays in. */
-	round?: { cases: readonly number[]; done: number };
+	round?: { cases: readonly number[]; done: number; isWithJudges?: true };
 	/** Replayed, and with no judge yet. */
 	unjudged?: readonly number[];
 	/** Judged against another version than the original. */
@@ -103,6 +105,7 @@ interface Moment {
 	cases: number;
 	v1: Tried;
 	v2?: Tried;
+	v3?: Tried;
 	/** What a case of it took. */
 	perCase?: OverviewVersion["perCase"];
 }
@@ -124,6 +127,7 @@ const standsOf = (cases: number, tried: Tried): CaseStand[] =>
 
 const intervalOf = (deltas: readonly number[]) => {
 	const n = deltas.length;
+	if (n === 1) return { value: ((deltas[0] ?? 0) + 1) / 2, low: 0, high: 1 };
 	const mean = deltas.reduce((sum, each) => sum + each, 0) / n;
 	const spread = Math.sqrt(
 		deltas.reduce((sum, each) => sum + (each - mean) ** 2, 0) / (n - 1),
@@ -150,7 +154,6 @@ function verdictsOf({ went, standing }: Tried): CriterionVerdict[] {
 		nodes: ["write"],
 		n,
 		cases: n,
-		needed: 6,
 		deltas: went.map(([at, how]) => ({
 			case: caseNamed(at),
 			delta: deltaOf(how),
@@ -266,10 +269,10 @@ function versionOf(
 			: [],
 	);
 	const progress = round && {
-		doing: "replaying" as const,
+		doing: round.isWithJudges ? ("judging" as const) : ("replaying" as const),
 		done: round.done,
 		of: coming,
-		startedAt: minute(9),
+		startedAt: secondsAgo(22),
 	};
 	return versionNamed(name, {
 		why,
@@ -280,47 +283,72 @@ function versionOf(
 		...(perCase ? { perCase } : {}),
 		...(round ? { inRound: round.cases.map(caseNamed) } : {}),
 		...(progress ? { progress } : {}),
-		stage: round
+		stage: round?.isWithJudges
 			? {
-					at: 2,
-					words: `replaying ${name}`,
+					at: 3,
+					words: `judging ${name}`,
 					done: judged + round.done,
 					of: judged + coming,
-					unit: "replays",
-					...(judged ? { judged: { done: judged, of: judged } } : {}),
-					start: { startedAt: minute(-2), endedAt: minute(0) },
-					times: [
-						timed(1, "original replays", cases * REPLAYS, 0),
-						{
-							at: 2,
-							name: `${name} replays`,
-							done: judged + round.done,
-							of: judged + coming,
-							startedAt: new Date(Date.now() - 22_000).toISOString(),
-							...(judged
-								? {
-										waves: [
-											{ done: judged, of: judged },
-											{ done: round.done, of: coming },
-										],
-									}
-								: {}),
-						},
-					],
-				}
-			: {
-					at: 3,
-					words: `${name} judged`,
-					done: judged,
-					of: judged,
 					unit: "replays judged",
 					start: { startedAt: minute(-2), endedAt: minute(0) },
 					times: [
 						timed(1, "original replays", cases * REPLAYS, 0),
-						timed(2, `${name} replays`, judged + unjudged.length * REPLAYS, 3),
-						{ ...timed(3, "judging", judged, 6), sum: sumOf(judged) },
+						timed(2, `${name} replays`, judged + coming, 3),
+						{
+							at: 3,
+							name: "judging",
+							done: judged + round.done,
+							of: judged + coming,
+							startedAt: secondsAgo(6),
+						},
 					],
-				},
+				}
+			: round
+				? {
+						at: 2,
+						words: `replaying ${name}`,
+						done: judged + round.done,
+						of: judged + coming,
+						unit: "replays",
+						...(judged ? { judged: { done: judged, of: judged } } : {}),
+						start: { startedAt: minute(-2), endedAt: minute(0) },
+						times: [
+							timed(1, "original replays", cases * REPLAYS, 0),
+							{
+								at: 2,
+								name: `${name} replays`,
+								done: judged + round.done,
+								of: judged + coming,
+								startedAt: secondsAgo(22),
+								...(judged
+									? {
+											waves: [
+												{ done: judged, of: judged },
+												{ done: round.done, of: coming },
+											],
+										}
+									: {}),
+							},
+						],
+					}
+				: {
+						at: 3,
+						words: `${name} judged`,
+						done: judged,
+						of: judged,
+						unit: "replays judged",
+						start: { startedAt: minute(-2), endedAt: minute(0) },
+						times: [
+							timed(1, "original replays", cases * REPLAYS, 0),
+							timed(
+								2,
+								`${name} replays`,
+								judged + unjudged.length * REPLAYS,
+								3,
+							),
+							{ ...timed(3, "judging", judged, 6), sum: sumOf(judged) },
+						],
+					},
 	});
 }
 
@@ -354,6 +382,7 @@ function detailOf(
 			const toReplay =
 				!how &&
 				round !== undefined &&
+				!round.isWithJudges &&
 				nth - went.length * REPLAYS >= round.done;
 			return {
 				id: `p${nth + 1}`,
@@ -453,6 +482,14 @@ const GOAL_SAID = "Replies say when the order arrives";
 const perCase = { ms: 9_000, dollars: 0.002 };
 const first: Tried = { went: FIRST, standing: "no clear difference" };
 const eight: Tried = { went: EIGHT, standing: "better" };
+const CANT_TELL: Tried = {
+	went: EIGHT.map(([at]) => [
+		at,
+		(["somewhat", "slightly", "level"] as const)[at % 3] ?? "level",
+	]),
+	standing: "no clear difference",
+	against: "v1",
+};
 const NEXT = [2, 3, 4, 5, 6, 7];
 
 export const MOMENTS: Record<string, Moment> = {
@@ -463,6 +500,15 @@ export const MOMENTS: Record<string, Moment> = {
 			went: [],
 			standing: "not judged yet",
 			round: { cases: [0, 1], done: 3 },
+		},
+	},
+	one: {
+		question: GOAL_SAID,
+		cases: 12,
+		v1: {
+			went: [[0, "better"]],
+			standing: "no clear difference",
+			round: { cases: [1], done: 0, isWithJudges: true },
 		},
 	},
 	first: { question: GOAL_SAID, cases: 12, v1: first, perCase },
@@ -483,6 +529,25 @@ export const MOMENTS: Record<string, Moment> = {
 				[5, "somewhat"],
 			],
 			standing: "no clear difference",
+		},
+		perCase,
+	},
+	none: {
+		question: GOAL_SAID,
+		cases: 12,
+		v1: eight,
+		v2: CANT_TELL,
+		perCase,
+	},
+	reading: {
+		question: GOAL_SAID,
+		cases: 12,
+		v1: eight,
+		v2: CANT_TELL,
+		v3: {
+			went: [],
+			standing: "not judged yet",
+			round: { cases: [0, 1], done: 1 },
 		},
 		perCase,
 	},
@@ -542,6 +607,7 @@ export const MOMENTS: Record<string, Moment> = {
 const WHY = {
 	v1: "The reply opens with the delivery date",
 	v2: "The reply names the carrier",
+	v3: "The reply says what to do if it is late",
 };
 
 /** The experiment's number at each moment. */
@@ -549,7 +615,7 @@ export const numberOf = (moment: string): number =>
 	Object.keys(MOMENTS).indexOf(moment) + 1;
 
 const experimentOf = (key: string, moment: Moment): OverviewExperiment => {
-	const { question, cases, v1, v2 } = moment;
+	const { question, cases, v1, v2, v3 } = moment;
 	const n = numberOf(key);
 	const versions = [
 		versionNamed("original", {
@@ -565,6 +631,7 @@ const experimentOf = (key: string, moment: Moment): OverviewExperiment => {
 		}),
 		versionOf("v1", WHY.v1, moment, v1, n * 10 + 1),
 		...(v2 ? [versionOf("v2", WHY.v2, moment, v2, n * 10 + 2)] : []),
+		...(v3 ? [versionOf("v3", WHY.v3, moment, v3, n * 10 + 3)] : []),
 	];
 	const doing = versions.find((each) => each.progress);
 	const { best: _, ...held } = experiment;
@@ -617,7 +684,7 @@ export function partAnswerOf(path: string): unknown {
 	if (path === "/api/experiments") return overview;
 	for (const [key, moment] of Object.entries(MOMENTS)) {
 		const n = numberOf(key);
-		for (const name of ["v1", "v2"] as const) {
+		for (const name of ["v1", "v2", "v3"] as const) {
 			const tried = moment[name];
 			if (
 				tried &&

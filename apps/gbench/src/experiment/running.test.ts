@@ -48,7 +48,7 @@ test("from the file to a verdict: replays and judges, what is better and what ca
 		/better {8}says when \(judge\): worse 0 · same 0 · better 18 · 18 replays · score \+\d+, interval [+−]\d+ to \+\d+/,
 	);
 	expect(answer.text).toContain(
-		"no loss seen  kind (judge): worse 0 · same 18 · better 0 · 18 replays · up to 3 cases down could hide",
+		"no loss seen  kind (judge): worse 0 · same 18 · better 0 · 18 replays · score 0, interval −43 to +43",
 	);
 	expect(answer.text).toContain("cost          $0.18 · left $49.64");
 	expect(answer.text).toContain(
@@ -627,15 +627,15 @@ test("each experiment says the commit it was measured from, whichever is pinned 
 test("disputed cases: the result with and without them", async () => {
 	const shop = shopWith();
 	await shop.start();
-	await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
+	await shop.judged(shop.tryIt(shop.worktree("a", FIRST), { cases: "4" }));
 	const [disputed] = shop.cases();
 	shop.write(`${FILE}  disputed: [${disputed}]\n`);
 	const answer = await shop.start();
 	expect(answer.text).not.toContain("asked again");
 	const verdict = await shop.tryIt(join(shop.folder, "..", "a"));
-	// six cases read as better, five cannot
+	// all won, four cases read as better; three leave the interval across none
 	expect(verdict.text).toMatch(
-		/says when \(judge\): worse 0 · same 0 · better 18 · 18 replays · score \+100, interval \+57 to \+100 · without the disputed cases: can't tell/,
+		/says when \(judge\): worse 0 · same 0 · better 12 · 12 replays · score \+100, interval \+20 to \+100 · without the disputed cases: can't tell/,
 	);
 });
 

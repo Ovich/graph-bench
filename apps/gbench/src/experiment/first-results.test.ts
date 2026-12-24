@@ -58,7 +58,7 @@ const seen = (shop: Shop) => {
 const versionSeen = (shop: Shop, version: string) =>
 	seen(shop).versions.find(({ name }) => name === version);
 
-test("rule 4: named before the version drew it, a case is picked; drawn, then named, it still counts", () => {
+test("rule 4: a case is picked where it was named for this very version: drawn by a count it is not, whoever named it before", () => {
 	const wave = (at: string, cases: string[], picked?: true): Wave => ({
 		at,
 		cases,
@@ -69,14 +69,15 @@ test("rule 4: named before the version drew it, a case is picked; drawn, then na
 		versions: ["original", "v1", "v2", "v3"],
 		asked: {
 			v1: { waves: [wave("1", ["r1", "r2"]), wave("2", ["r2", "r9"], true)] },
-			// drawn by v2 before anybody named it, by v3 after
+			// a count drew it for v2 before anybody named it, for v3 after
 			v2: { waves: [wave("1", ["r9"])] },
 			v3: { waves: [wave("3", ["r1", "r2", "r9"])] },
 		},
 	};
 	expect(pickedOf(setup, "v1")).toEqual(["r9"]);
 	expect(pickedOf(setup, "v2")).toEqual([]);
-	expect(pickedOf(setup, "v3").sort()).toEqual(["r2", "r9"]);
+	expect(pickedOf(setup, "v3")).toEqual([]);
+	expect(pickedOf(setup, "original")).toEqual([]);
 	expect(addedByWave(setup, "v1").at(-1)).toEqual([
 		{ case: "r9", from: 0, to: 3, picked: true },
 	]);

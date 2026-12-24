@@ -44,15 +44,19 @@ const takesWords = (perCase: PerCase | undefined, count: number) =>
 const capital = (words: string) =>
 	`${words.charAt(0).toUpperCase()}${words.slice(1)}`;
 
-/** None while a line is at work on it, before it is judged on any case, and once it is on all. */
+/** None while a line is at work on any version, before it is judged on any case, and once it is on all. */
 export function moreCasesOf(
-	{ phase, stage }: Pick<OverviewExperiment, "phase" | "stage">,
-	{ name, original, stands = [], progress, perCase }: OverviewVersion,
+	{
+		phase,
+		stage,
+		doing,
+	}: Pick<OverviewExperiment, "phase" | "stage" | "doing">,
+	{ name, original, stands = [], perCase }: OverviewVersion,
 ): Offer | undefined {
 	const judged = casesIn(stands, "judged");
 	const left = casesIn(stands, "not judged");
 	const open = casesIn(stands, "not tried");
-	if (original || phase !== "running" || progress || !judged) return undefined;
+	if (original || phase !== "running" || doing || !judged) return undefined;
 	if (!open)
 		return left && !stage?.halt
 			? {
