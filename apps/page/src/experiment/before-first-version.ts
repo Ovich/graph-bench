@@ -106,8 +106,8 @@ export const recordingWordsOf = ({
 
 function personsTurn(
 	yourTurn: NonNullable<OverviewExperiment["yourTurn"]>,
-	/** `3 cases`. */
-	recorded: string,
+	/** `3 cases`, `3 of 12 cases`: those its replays are of. */
+	waiting: string,
 ): GoingOn {
 	if (yourTurn.kind === "capture")
 		return {
@@ -129,7 +129,7 @@ function personsTurn(
 		}.`,
 		// how much is the person's to write
 		ask: { sentence: "You may spend up to $… to replay the original" },
-		row: `${recorded}, waiting for a budget`,
+		row: `${waiting}, waiting for a budget`,
 	};
 }
 
@@ -147,11 +147,12 @@ export function budgetAwaited({
 export function personsTurnIn(
 	experiment: OverviewExperiment,
 ): GoingOn | undefined {
-	const { yourTurn, stage } = experiment;
-	const { name, original } = newestOf(experiment);
-	const nextToCome = experiment.nextToCome ?? (original ? "v1" : name);
+	const { yourTurn, stage, cases, recorded } = experiment;
 	if (yourTurn)
-		return personsTurn(yourTurn, countOf(experiment.recorded, "case"));
+		return personsTurn(
+			yourTurn,
+			`${cases && cases < recorded ? `${cases} of ` : ""}${countOf(recorded, "case")}`,
+		);
 	if (stage?.halt?.who !== "person") return undefined;
 	const budget = budgetAwaited(experiment);
 	if (!budget)
@@ -162,10 +163,19 @@ export function personsTurnIn(
 			row: "waiting for your yes",
 		};
 	const { dollars } = budget;
+	const needs = `a budget${dollars ? ` of ${dollars}` : ""}`;
+	if (!isBeforeFirstVersion(experiment))
+		return {
+			isYourTurn: true,
+			what: `Tell your agent how much ${dollars ? "more " : ""}it may spend.`,
+			far: `The next replays need ${needs}.`,
+			ask: { sentence: "You may spend up to $… to go on" },
+		};
+	const { nextToCome = "v1" } = experiment;
 	return {
 		isYourTurn: true,
 		what: `Tell your agent how much ${dollars ? "more " : ""}it may spend.`,
-		far: `${nextToCome} waits: its replays need a budget${dollars ? ` of ${dollars}` : ""}.`,
+		far: `${nextToCome} waits: its replays need ${needs}.`,
 		ask: { sentence: `You may spend up to $… to try ${nextToCome}` },
 		// the turn is v1's, on its own row
 		row: judgedWordsOf(experiment),
@@ -173,9 +183,14 @@ export function personsTurnIn(
 	};
 }
 
-/** Over with no version judged: what it came to. */
-export function endedWithoutResult(experiment: OverviewExperiment): GoingOn {
+/** Over: what it came to, where a version was judged. */
+export function endedWords(
+	experiment: OverviewExperiment,
+	done: Pick<GoingOn, "what"> | undefined,
+): GoingOn {
 	const { name, original } = newestOf(experiment);
+	if (done) return { what: done.what.replace(/^Done/, "Ended"), far: "" };
+	if (!isBeforeFirstResult(experiment)) return { what: "Ended", far: "" };
 	return {
 		what: "Ended",
 		far: original ? "No version was tried." : `${name} was not judged.`,
@@ -211,12 +226,10 @@ export function beforeFirstResult(experiment: OverviewExperiment): GoingOn {
 				? "No case yet."
 				: "No case yet. A case is one recorded run of your app, started by your agent or by you.",
 		};
-	const cause = experiment.stage?.halt?.cause;
-	if (cause)
+	const stopped = stoppedByAgents(experiment);
+	if (stopped)
 		return {
-			what: "Stopped",
-			// `v1 stopped, 3 replays in a row failed`: said once
-			far: shortCauseOf(cause).replace(/^\S+ stopped, /, ""),
+			...stopped,
 			row: nextToCome ? judgedWordsOf(experiment) : "stopped",
 		};
 	if (nextToCome)
@@ -230,12 +243,37 @@ export function beforeFirstResult(experiment: OverviewExperiment): GoingOn {
 		: versionAtRest(experiment);
 }
 
+/** A line stopped, its cause what the agent looks at; none where that was a budget given since: nothing stands in its way. */
+export function stoppedByAgents({
+	stage,
+}: OverviewExperiment): GoingOn | undefined {
+	const { cause, next } = stage?.halt ?? {};
+	if (!cause || (!next && /\bbudget\b/.test(cause))) return undefined;
+	return {
+		what: "Stopped",
+		// `v1 stopped, 3 replays in a row failed`: said once
+		far: shortCauseOf(cause).replace(/^\S+ stopped, /, ""),
+	};
+}
+
+/** A version was judged and nothing else can be said of the newest result: its rubric changed since. */
+export function afterFirstResult({ versions }: OverviewExperiment): GoingOn {
+	return versions.some(({ earlierQuestions }) => earlierQuestions)
+		? {
+				what: "The rubric changed",
+				far: "The results below are on the earlier one. Next: judging on the new one.",
+			}
+		: {
+				what: `Done: ${versions.findLast(({ result }) => result)?.name ?? "a version"} is judged.`,
+				far: "",
+			};
+}
+
 /** The original's replays, or their judging, not begun or left part way. */
 function originalAtRest(experiment: OverviewExperiment): GoingOn {
 	const { recorded, cases, questions } = experiment;
-	const stopped = stoppedPartWay(originalStageOf(experiment));
-	if (stopped)
-		return { ...stopped, row: `${stopped.what.toLowerCase()}: ${stopped.far}` };
+	const partWay = leftPartWay(originalStageOf(experiment), "the original's");
+	if (partWay) return partWay;
 	if (!areOriginalReplaysIn(experiment)) {
 		const fresh = recorded - cases;
 		const waiting =
@@ -263,8 +301,8 @@ function originalAtRest(experiment: OverviewExperiment): GoingOn {
 /** The same of a version tried, none judged yet. */
 function versionAtRest(experiment: OverviewExperiment): GoingOn {
 	const { name: version, stage } = newestOf(experiment);
-	const stopped = stoppedPartWay(stage);
-	if (stopped) return { version, ...stopped };
+	const partWay = leftPartWay(stage, `${version}'s`);
+	if (partWay) return { version, ...partWay };
 	return experiment.questions.length
 		? {
 				version,
@@ -278,19 +316,23 @@ function versionAtRest(experiment: OverviewExperiment): GoingOn {
 			};
 }
 
-/** What was begun and left with some of it to do. */
-function stoppedPartWay(
+/** Begun and left with some of it to do: that comes next. */
+function leftPartWay(
 	stage: OverviewVersion["stage"],
-): Pick<GoingOn, "what" | "far"> | undefined {
+	whose: string,
+): GoingOn | undefined {
 	const { at, done = 0, of = 0 } = stage ?? {};
 	if (done >= of) return undefined;
+	const count = `${done} of ${countOf(of, "replay")}`;
 	return at === JUDGING
 		? {
 				what: "Judging stopped",
-				far: `${done} of ${countOf(of, "replay")} judged`,
+				far: `${count} judged`,
+				row: `judging stopped: ${count} judged`,
 			}
 		: {
-				what: "Replays stopped",
-				far: `${done} of ${countOf(of, "replay")} in`,
+				what: `Next: ${whose} ${done ? `other ${countOf(of - done, "replay")}` : countOf(of, "replay")}`,
+				far: `${done} of ${of} are in, nothing runs now.`,
+				row: `${count} in, the others come next`,
 			};
 }

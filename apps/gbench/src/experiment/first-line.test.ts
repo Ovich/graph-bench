@@ -3,6 +3,7 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
 import type { OverviewExperiment } from "@graph-bench/contracts";
+import { setCap } from "../cost/spending-cap";
 import { Halts } from "./halts";
 import { Overview } from "./overview";
 import { FILE, type Shop, type ShopMade, shopWith } from "./shop.fixture";
@@ -130,5 +131,64 @@ test("left part way: what stopped it, a version tried before any rubric, then it
 	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 60_000 };
 	Halts.note(shop.records, "try", await page.during(shop.tryIt("v1")));
 	expect(page.pause()).toStartWith("Waiting for a judge ");
+	expect(page.lines).not.toContain("nothing");
+});
+
+test("the budget spent part way: whose turn it is on the cases asked for; given, what is left of them comes next, not the cases never asked for", async () => {
+	const shop = shopOf({ conversations: 1 });
+	const page = said(shop);
+	shop.write(GOAL);
+	await shop.start();
+	shop.record(12);
+	const capAt = (dollars: number, inMs = 0) =>
+		setCap(
+			shop.records,
+			dollars,
+			"go on",
+			new Date(Date.now() + inMs).toISOString(),
+		);
+	const look = shop.ways.onReplay;
+	shop.ways.onReplay = (id) => {
+		look?.(id);
+		if (shop.sent.length === 5) capAt(0.01);
+	};
+	Halts.note(
+		shop.records,
+		"try",
+		await page.during(shop.tryIt("original", { cases: "3" })),
+	);
+	expect(page.pause()).toStartWith("Tell your agent how much more it may");
+	expect(page.pause()).toEndWith("(3 of 12 cases, waiting for a budget)");
+	capAt(50, 1_000);
+	expect(page.pause()).toMatch(
+		/^Next: the original's other \d replays? \d of 9 are in, nothing runs now\. \(\d of 9 replays in, the others come next\)$/,
+	);
+	expect(page.lines).not.toContain("nothing");
+});
+
+test("after a first result too: the rubric changed, a line stopped, the experiment ended", async () => {
+	const shop = shopOf({ conversations: 1 });
+	const page = said(shop);
+	shop.write(ASKING);
+	await shop.start();
+	shop.record(4);
+	const v1 = shop.worktree("a", SOONER);
+	await page.during(shop.judged(shop.tryIt(v1, { cases: "3" })));
+	expect(page.pause()).toStartWith("Done: v1 on 3 of 4 cases");
+	shop.write(ASKING.replace("customer sooner", "customer first"));
+	await page.during(shop.start());
+	expect(page.pause()).toBe(
+		"The rubric changed The results below are on the earlier one. Next: judging on the new one.",
+	);
+	shop.ways.crashOn = () => "the shop is closed";
+	Halts.note(
+		shop.records,
+		"try",
+		await page.during(shop.tryIt(shop.worktree("b", "Monday, thank you"))),
+	);
+	expect(page.pause()).toBe("Stopped 3 replays in a row failed");
+	shop.ways.crashOn = undefined;
+	Halts.note(shop.records, "finish", await page.during(shop.finish()));
+	expect(page.pause()).toStartWith("Ended");
 	expect(page.lines).not.toContain("nothing");
 });

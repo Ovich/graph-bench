@@ -75,6 +75,8 @@ export function OriginalSteps(props: {
 }) {
 	const { experiment, original } = props;
 	const { questions, yourTurn, nextToCome } = experiment;
+	const waitsForBudget =
+		yourTurn?.kind === "budget" ? "waits for a budget" : undefined;
 	return (
 		<OriginalStages
 			stage={original && stageOf(original)}
@@ -85,13 +87,15 @@ export function OriginalSteps(props: {
 			app={<AppStep instance={useExperimentsInstance()} />}
 			cases={<CasesStep experiment={experiment} />}
 			toCome={{
-				replays:
-					yourTurn?.kind === "budget" ? "waits for a budget" : REPLAYS_WORDS,
+				replays: waitsForBudget ?? REPLAYS_WORDS,
 				judging:
 					areOriginalReplaysIn(experiment) && !questions.length
 						? "waits for the rubric"
 						: "is each output good?",
 			}}
+			replaysWaitFor={
+				areOriginalReplaysIn(experiment) ? undefined : waitsForBudget
+			}
 			next={
 				isBeforeFirstVersion(experiment) &&
 				experiment.phase === "running" && (

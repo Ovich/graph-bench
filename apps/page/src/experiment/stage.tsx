@@ -218,6 +218,8 @@ function StageBox(props: {
 	isJudgeAwaited?: boolean | undefined;
 	/** What it is, or waits for, until it begins. */
 	toCome?: string | undefined;
+	/** Begun, what the rest of it waits for. */
+	waitsFor?: string | undefined;
 	/** A wave's segment pressed. */
 	onWave?: ((n: number) => void) | undefined;
 	shared: ReturnType<typeof useStageBoxes>["shared"];
@@ -258,6 +260,7 @@ function StageBox(props: {
 						isStopped={place === "halt"}
 					/>
 				)}
+				{props.waitsFor && <span className="stage-time">{props.waitsFor}</span>}
 			</span>
 			{waves ? (
 				<WaveSegments
@@ -370,19 +373,22 @@ export function OriginalStages(props: {
 	cases: ReactNode;
 	/** What its replays and its judging are, or wait for, until each begins. */
 	toCome: { replays: string; judging: string };
+	/** What its replays wait for, where some are in. */
+	replaysWaitFor?: string | undefined;
 	/** The version to come, while there is none. */
 	next?: ReactNode;
 }) {
 	const { isAtRest, toCome } = props;
 	const stage = props.stage ? inOneList(props.stage) : NOT_BEGUN;
 	const { steps, shared } = useStageBoxes();
-	const boxOf = (at: number, says?: string) => (
+	const boxOf = (at: number, says?: string, waitsFor?: string) => (
 		<StageBox
 			{...{ stage, at, isAtRest, shared }}
 			names={ORIGINAL_NAMES}
 			version="original"
 			isJudgeAwaited={props.isJudgeAwaited}
 			toCome={says}
+			waitsFor={waitsFor}
 		/>
 	);
 	return (
@@ -395,7 +401,7 @@ export function OriginalStages(props: {
 				? boxOf(0)
 				: props.app}
 			{props.cases}
-			{boxOf(ORIGINAL_REPLAYS, toCome.replays)}
+			{boxOf(ORIGINAL_REPLAYS, toCome.replays, props.replaysWaitFor)}
 			{boxOf(JUDGING, toCome.judging)}
 			{props.next}
 		</div>
