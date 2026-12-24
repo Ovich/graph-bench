@@ -27,6 +27,7 @@ import {
 	type CriterionVerdict,
 	type FailsNow,
 	type GuardrailState,
+	type OwnAnswers,
 	type ReplaysWent,
 	type RubricCriterion,
 	type SelfCheckMeasure,
@@ -403,20 +404,56 @@ const withinReach = (grader: RubricCriterion["grader"]) => {
 		Number.isFinite(bound) ? Math.max(-reach, Math.min(reach, bound)) : bound;
 };
 
-/** Of the replays judged on a yes or no question, those that are a yes: a crash was judged by nobody. */
-function yesOf(input: QuestionAnswers): { count: number; of: number } {
+/** What each replay was first answered, those of one that crashed left out: nobody judged it. */
+function firstAnswersOf(input: QuestionAnswers): number[] {
 	const crashed = new Set(
 		input.judgements
 			.filter((each) => each.from === "failed")
 			.map((each) => each.item),
 	);
-	const judged = [...sampleValues(input, false)].filter(
-		([sample]) => !crashed.has(sample),
+	return [...sampleValues(input, false)].flatMap(([sample, value]) =>
+		crashed.has(sample) ? [] : [value],
 	);
+}
+
+/** Of the replays judged on a yes or no question, those that are a yes. */
+function yesOf(input: QuestionAnswers): { count: number; of: number } {
+	const answers = firstAnswersOf(input);
 	return {
-		count: judged.filter(([, value]) => value === 1).length,
-		of: judged.length,
+		count: answers.filter((value) => value === 1).length,
+		of: answers.length,
 	};
+}
+
+/** What a version against itself answered on each question that compares no two sides, on the answers there are. */
+export function ownAnswersOf(
+	setup: ComparisonSetup,
+	judgements: readonly JudgementRecord[],
+): Record<string, OwnAnswers> {
+	return Object.fromEntries(
+		setup.criteria.flatMap((question): [string, OwnAnswers][] => {
+			const { name, grader } = question;
+			const answers = firstAnswersOf({
+				setup,
+				question,
+				judgements: judgements.filter((each) => each.reading === name),
+			});
+			if (grader === "pairwise" || !answers.length) return [];
+			const of = answers.length;
+			// a check may give a share between the two: no count of passes says it
+			const isYesOrNo =
+				grader !== "single" &&
+				answers.every((each) => each === 0 || each === 1);
+			return [
+				[
+					name,
+					isYesOrNo
+						? { yes: answers.filter(Boolean).length, of }
+						: { mean: mean(answers), of },
+				],
+			];
+		}),
+	);
 }
 
 function gradedVerdict(input: QuestionAnswers) {

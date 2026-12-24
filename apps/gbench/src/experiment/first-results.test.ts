@@ -145,7 +145,12 @@ test("rule 5: five conversations give counts, the sixth a word", async () => {
 	);
 	expect(five.text).toContain("\n  says when: 15 replays better, 0 worse");
 	expect(five.text).not.toMatch(/better {2,}|can't tell/);
-	expect(versionSeen(shop, "original")?.itself).toBeUndefined();
+	const itself = versionSeen(shop, "original")?.itself;
+	expect(itself?.map(({ reading, spread }) => [reading, spread])).toEqual([
+		["says when", undefined],
+		["kind", undefined],
+		["length", undefined],
+	]);
 	const six = await shop.judged(shop.tryIt("v1", { cases: "6" }));
 	expect(six.text).toMatch(/better +says when: 6 of 6 cases up/);
 	expect(versionSeen(shop, "original")?.itself?.[0]?.spread).toBeDefined();
@@ -220,7 +225,7 @@ test("rule 7: a changed question is asked of the version tried; the others keep 
 	expect(seen(shop).best?.version).toBe("v1");
 });
 
-test("rule 8: the original alone: its answers with no question; against itself from the sixth conversation, and how often a yes or no question holds", async () => {
+test("rule 8: the original alone: its answers with no question; against itself once one is asked, and how often a yes or no question holds", async () => {
 	const shop = await started(NO_QUESTION);
 	const alone = await shop.tryIt("original", { cases: "2" });
 	expect(alone.text).toBe(
@@ -243,12 +248,12 @@ test("rule 8: the original alone: its answers with no question; against itself f
 		b: "original",
 		conversations: 2,
 		// r2 was recorded before r1: its pairs are named first
-		pairs: [4, 5, 6, 1, 2, 3].map((at) => ({ id: `p${at}`, readings: [] })),
+		pairs: [4, 6, 1, 3].map((at) => ({ id: `p${at}`, readings: [] })),
 	});
 	const pair = (await (
 		await replayPairResponse(shop.records, "1", "original", "p1")
 	).json()) as { a?: unknown; b?: unknown };
-	expect([pair.a !== undefined, pair.b]).toEqual([true, undefined]);
+	expect([pair.a, pair.b].every(Boolean)).toBe(true);
 
 	shop.write(
 		FILE.replace(
@@ -257,8 +262,12 @@ test("rule 8: the original alone: its answers with no question; against itself f
 		),
 	);
 	const five = await shop.judged(shop.tryIt("original", { cases: "5" }));
-	expect(linesOf(five)[0]).toEndWith(
-		"nothing judged: itself against itself takes 6 conversations at 2 replays",
+	expect(linesOf(five)[0]).toBe(
+		"exp:1 · original · on 5 cases, 3 replays, against itself",
+	);
+	expect(five.text).toMatch(/facts: yes in 10 of 10 judged/);
+	expect(linesOf(five)[1]).toBe(
+		"  says when: judged on 5 cases, too few to say how far it moves by chance",
 	);
 	const twelve = await shop.judged(shop.tryIt("original", { cases: "12" }));
 	expect(linesOf(twelve)[0]).toBe(

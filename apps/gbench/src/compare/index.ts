@@ -44,6 +44,7 @@ import { givesOn, readSizeText } from "./question-tries";
 import { readerError, readerFileOf, samplesRead } from "./sample-reading";
 import { doubtOf } from "./settles";
 import { notOutgrown, verdictBarOf } from "./verdict-bar";
+import { ownAnswersOf } from "./verdicts";
 
 export {
 	type CalibratedExperiment,
@@ -234,6 +235,9 @@ export const Compare = {
 		const record = records.comparisons.get(n);
 		return record ? comparisonState(records, record) : undefined;
 	},
+	/** What a version against itself answered on each question that compares no two sides. */
+	ownAnswersOf: (records: RecordsReader, { n, setup }: ComparisonRecord) =>
+		ownAnswersOf(setup, records.comparisons.judgements(n)),
 	/**
 	 * One tick of the instance's judge watch: the answers judges wrote since, recorded for every recent comparison whose
 	 * files are not all in, so the page fills in as they finish. Returns the comparisons that gained answers.

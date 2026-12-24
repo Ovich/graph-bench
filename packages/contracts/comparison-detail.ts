@@ -167,6 +167,12 @@ export function casesByWay(
 	return went;
 }
 
+/** What the original answered by itself on a question: how many of its replays a yes or a pass, or their mean grade; each
+ * replay once, by its first answer. */
+export type OwnAnswers =
+	| { yes: number; of: number }
+	| { mean: number; of: number };
+
 /**
  * One version beside another, every case both were run on: `GET /api/comparisons/:n`, or, before any judge was asked,
  * `GET /api/experiments/:n/versions/:version`, the version beside the original as their replays come in: every case and
@@ -187,6 +193,8 @@ export interface ComparisonDetail {
 	pairs: PairRow[];
 	/** Each case of the pairs, in the order they were recorded. */
 	cases: CaseSummary[];
+	/** The original against itself alone: what it answered on each question that doesn't compare two sides. */
+	answers?: Record<string, OwnAnswers>;
 	/** The conversations those cases come from: what a result counts. */
 	conversations: number;
 	/** For each question that must not worsen and reads neither better nor worse: how many of those counted could be down. */

@@ -9,7 +9,7 @@ import { experimentOfVersion, ownPrefix, stateOf } from "./experiment-state";
 import { isFirstAsked } from "./first-asked";
 import { calibratedOf } from "./labels";
 import { itselfOf } from "./original-alone";
-import { originalReplaysOf } from "./original-replays";
+import { originalAnswersOf, originalReplaysOf } from "./original-replays";
 import { purgeExperiment } from "./purge-experiment";
 import { pairsSince, replaysOf } from "./replay-pairs";
 import { casesUsed } from "./waves";
@@ -45,8 +45,10 @@ export const Experiment = {
 	},
 	/** A version's replays beside those of what it is judged against, case by case, those to come too, before any judge; the original's alone. */
 	replaysOf,
-	/** The original's, two judged against each other together. */
+	/** The original's, two and two against each other. */
 	originalReplaysOf,
+	/** What the original answered alone, by question. */
+	originalAnswersOf,
 	/** Every case there is for an experiment, asked for by a line or not, in the order they came. */
 	casesSoFar: (records: Records, n: number) => {
 		const record = records.experiments.get(n);

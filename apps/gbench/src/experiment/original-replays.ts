@@ -1,13 +1,17 @@
-// The original's replays as they are read, case by case: two judged against each other together, or with their judges;
-// then those left over, one by one (runs-cases-waves#D8).
+// The original's replays as they are read, case by case: two and two, judged against each other or to be, then the one left
+// over (runs-cases-waves#D8).
+import type { OwnAnswers } from "@graph-bench/contracts";
+import { Compare } from "../compare";
 import type { ComparisonRecord, DrawnPair, Records } from "../records";
 import { itselfOf } from "./original-alone";
 import { type ReplayPair, replaysOf } from "./replay-pairs";
 import { newestComparisonOf } from "./standing-comparison";
 
 interface OriginalReplay extends ReplayPair {
-	/** By their place in the case, from 1: two judged against each other, or one. */
+	/** By their place in the case, from 1: two read against each other, or one. */
 	replays: number[];
+	/** The name each has by itself: an address of either opens the two. */
+	names: string[];
 	/** The comparison of the original against itself they are in, and which of its pairs they are. */
 	judgedIn?: { comparison: ComparisonRecord; pair: DrawnPair };
 }
@@ -31,7 +35,24 @@ function pairsJudged(
 	);
 }
 
-/** Two together keep the id of the first, `p1` of `p1` and `p2`: one open stays so once it is judged. */
+/** What the original answered alone, by question, on every answer there is: those of a wave its judges are still at too. */
+export function originalAnswersOf(
+	records: Records,
+	n: number,
+): Record<string, OwnAnswers> {
+	const experiment = records.experiments.get(n);
+	const judged = experiment && itselfOf(records, experiment);
+	if (!judged) return {};
+	const { a, b, rubric } = judged.setup;
+	const newest = newestComparisonOf(records, experiment, a, b);
+	return Compare.ownAnswersOf(
+		records,
+		// answers to other questions never stand beside the verdicts shown
+		newest?.setup.rubric === rubric ? newest : judged,
+	);
+}
+
+/** Two together go by the name of the first, `p1` of `p1` and `p2`, from before they are in to after they are judged. */
 export function originalReplaysOf(
 	records: Records,
 	n: number,
@@ -41,20 +62,26 @@ export function originalReplaysOf(
 	const judged = pairsJudged(records, n);
 	return [...Map.groupBy(replays, (each) => each.case).values()].flatMap(
 		(its) => {
-			const numberOf = new Map(its.map(({ a }, at) => [a, at + 1]));
-			const seconds = new Set<number>();
+			const taken = new Set<number>();
 			return its.flatMap((each, at): OriginalReplay[] => {
-				if (seconds.has(at + 1)) return [];
+				if (taken.has(at)) return [];
 				const judgedIn = judged.get(each.a ?? "");
-				const second = judgedIn && numberOf.get(judgedIn.pair.b);
-				if (!second) return [{ ...each, replays: [at + 1] }];
-				seconds.add(second);
+				// the judges took the replays there were two by two: one that never came back moves the next ones up
+				const second = judgedIn
+					? its.findIndex(({ a }) => a === judgedIn.pair.b)
+					: judged.has(its[at + 1]?.a ?? "")
+						? -1
+						: at + 1;
+				const beside = its[second];
+				if (!beside) return [{ ...each, replays: [at + 1], names: [each.id] }];
+				taken.add(second);
 				return [
 					{
 						...each,
-						b: judgedIn.pair.b,
-						replays: [at + 1, second],
-						judgedIn,
+						...(beside.a ? { b: beside.a } : {}),
+						replays: [at + 1, second + 1],
+						names: [each.id, beside.id],
+						...(judgedIn ? { judgedIn } : {}),
 					},
 				];
 			});

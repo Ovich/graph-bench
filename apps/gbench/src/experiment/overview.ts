@@ -22,7 +22,7 @@ import {
 	versionNumbersOf,
 } from "../records";
 import { conversationsOf } from "./conversations-there";
-import { referenceOf, stateOf } from "./experiment-state";
+import { originalIn, referenceOf, stateOf } from "./experiment-state";
 import { Halts } from "./halts";
 import { heldReplays } from "./held-replays";
 import { isForJudges, itselfOf } from "./original-alone";
@@ -39,6 +39,7 @@ import {
 	comparisonOf,
 	comparisonsShown,
 	comparisonTimesOf,
+	isJudged,
 	newestComparisonOf,
 } from "./standing-comparison";
 import {
@@ -755,6 +756,30 @@ const experimentsShown = (records: RecordsReader): ExperimentShown[] =>
 		.map((each) => experimentShown(records, each))
 		.sort((one, other) => other.n - one.n);
 
+/**
+ * The name of the version to come, while the original stands alone: once it is judged, or replayed where no judge is to be
+ * asked, there is something to measure a version from.
+ */
+function nextToComeOf(
+	records: Records,
+	record: ExperimentRecord,
+): string | undefined {
+	if (record.ended || record.setup.versions.length > 1) return undefined;
+	const original = originalIn(records, record);
+	const itself = itselfOf(records, record);
+	const replays = replaysStandingOf(
+		records,
+		record,
+		original,
+		wantedOf(record.setup, original),
+		1,
+	);
+	const isReady = isForJudges(records, record, original)
+		? itself !== undefined && isJudged(records, itself)
+		: replays.done > 0 && !isLeft(replays);
+	return isReady ? versionNumbersOf(records, record).next : undefined;
+}
+
 /** Each with its conversations, which what is recorded moves and no command waits for (AGENTS.md rule 0f). */
 const withConversations = (
 	records: Records,
@@ -762,7 +787,15 @@ const withConversations = (
 ): OverviewExperiment[] =>
 	experiments.flatMap((each) => {
 		const record = records.experiments.get(each.n);
-		return record ? [{ ...each, ...conversationsOf(records, record) }] : [];
+		if (!record) return [];
+		const nextToCome = nextToComeOf(records, record);
+		return [
+			{
+				...each,
+				...conversationsOf(records, record),
+				...(nextToCome ? { nextToCome } : {}),
+			},
+		];
 	});
 
 export const Overview = {

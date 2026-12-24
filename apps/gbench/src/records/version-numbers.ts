@@ -11,9 +11,14 @@ interface VersionNumbers {
 	shown(text: string): string;
 	/** A typed version, or an address beginning with one (`v2/r3`, `exp:2/v2/r3`, `8016cab/r1`), as it is kept. */
 	kept(typed: string): string;
+	/** The name the next version tried takes. */
+	next: string;
 }
 
-const AS_IS: VersionNumbers = { shown: (text) => text, kept: (typed) => typed };
+const AS_IS = {
+	shown: (text: string) => text,
+	kept: (typed: string) => typed,
+};
 /** `v2`, `exp:2/v2/r3`, `8016cab/r1`, and a page's address of one, `gbench://shop/exp:2/v2` (V6-5). */
 const TYPED =
 	/^((?:gbench:\/\/[^/]+\/)?(?:exp:\d+\/)?)(v\d+|[0-9a-f]{7})(?=\/|$)/;
@@ -54,10 +59,13 @@ export function versionNumbersOf(
 			return commit ? [[kept, commit.slice(0, SHORT_COMMIT)]] : [];
 		}),
 	]);
-	if (![...shownOf].some(([kept, shown]) => kept !== shown)) return AS_IS;
+	const next = `v${tried.length + 1}`;
+	if (![...shownOf].some(([kept, shown]) => kept !== shown))
+		return { ...AS_IS, next };
 	const keptOf = new Map([...shownOf].map(([kept, shown]) => [shown, kept]));
 	const names = new RegExp(`\\b(${[...shownOf.keys()].join("|")})\\b`, "g");
 	return {
+		next,
 		// a path names a file as it is on disk, kept names and all (`…\logs\v13.log`): left as it is
 		shown: (text) =>
 			text
