@@ -16,6 +16,9 @@ export const INSTANCE_START_LIMIT_MS = INSTANCE_BUSY_WAIT_MS;
  * by `call()`, each wait taking what is left (T38). */
 export const INSTANCE_WAITS_LIMIT_MS =
 	INSTANCE_BUSY_WAIT_MS + INSTANCE_STOP_LIMIT_MS;
+/** How long a command waits, from its first wait on, for a bench upgrading its records (UP-1): agents' tools cut a command
+ * at 2 minutes. */
+export const INSTANCE_UPGRADE_WAIT_MS = 90_000;
 /** The longest a command takes to reach its instance: its waits, then a replacement of its own (a stop, a start). */
 export const INSTANCE_REACH_LIMIT_MS =
 	INSTANCE_WAITS_LIMIT_MS +

@@ -15,6 +15,8 @@ import type { SaidOnceNotice } from "@graph-bench/contracts";
 
 /** The lines the next bare `gbench` or `doctor` says. */
 const SAID_ONCE_FILE = "said-once.txt";
+/** The lines the next answer of any verb says (UP-2). */
+const ANY_ANSWER_FILE = "said-once-any-answer.txt";
 /** The lines the instance makes Activity rows of, one JSON `{ at, text }` a line. */
 const ACTIVITY_INBOX_FILE = "said-once-activity.txt";
 /** The lines the page's banner shows, one JSON `{ at, text }` a line, kept a day. */
@@ -24,8 +26,19 @@ const BANNER_KEPT_MS = 24 * 60 * 60 * 1000;
 
 /** A line for the next CLI reader of the project's `recordsFolder`, after those not said yet; an Activity row and the
  * page's banner's for a day too. */
-export function sayOnce(recordsFolder: string, line: string): void {
-	appendFileSync(join(recordsFolder, SAID_ONCE_FILE), `${line}\n`);
+export function sayOnce(
+	recordsFolder: string,
+	line: string,
+	/** `any answer`: too much to leave for a bare `gbench` or `doctor`, the next verb says it, whichever (UP-2). */
+	sayer: "brief or doctor" | "any answer" = "brief or doctor",
+): void {
+	appendFileSync(
+		join(
+			recordsFolder,
+			sayer === "any answer" ? ANY_ANSWER_FILE : SAID_ONCE_FILE,
+		),
+		`${line}\n`,
+	);
 	const said = sayInActivity(recordsFolder, line);
 	appendFileSync(join(recordsFolder, BANNER_FILE), `${JSON.stringify(said)}\n`);
 }
@@ -97,8 +110,21 @@ function claimFile(path: string): string | undefined {
 }
 
 /** The lines not said yet in the project's `recordsFolder`, taken by one CLI reader only: none after its first. */
-export function takeSaidOnce(recordsFolder: string): string | undefined {
-	const taken = claimFile(join(recordsFolder, SAID_ONCE_FILE));
+export const takeSaidOnce = (recordsFolder: string): string | undefined =>
+	[
+		takeSaidByAnyAnswer(recordsFolder),
+		takeLinesOf(join(recordsFolder, SAID_ONCE_FILE)),
+	]
+		.filter(Boolean)
+		.join("\n") || undefined;
+
+/** Of those, the lines any verb's answer says. */
+export const takeSaidByAnyAnswer = (
+	recordsFolder: string,
+): string | undefined => takeLinesOf(join(recordsFolder, ANY_ANSWER_FILE));
+
+function takeLinesOf(path: string): string | undefined {
+	const taken = claimFile(path);
 	if (taken === undefined) return undefined;
 	const text = readFileSync(taken, "utf8");
 	rmSync(taken, { force: true });

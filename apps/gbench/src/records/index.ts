@@ -117,6 +117,7 @@ import {
 	recentSaidOnce,
 	sayInActivity,
 	sayOnce,
+	takeSaidByAnyAnswer,
 	takeSaidForActivity,
 	takeSaidOnce,
 } from "./said-once";
@@ -1803,6 +1804,7 @@ export const Records = {
 		dropVersionsFolder: (folder: string) => number,
 	) => dropEmptyHomes(key, benchHomeOf(options.home), dropVersionsFolder),
 	/** T56, T59a, T151b: what the bench did on its own, said by the first bare gbench or doctor; undefined after. */
+	takeSaidByAnyAnswer,
 	takeSaidOnce,
 	sayOnce,
 	sayInActivity,

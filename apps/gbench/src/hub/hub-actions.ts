@@ -12,7 +12,12 @@ import type {
 	VerbAnswer,
 } from "@graph-bench/contracts";
 import { OPEN_AT_PARAM } from "@graph-bench/contracts";
-import { InstanceBusy, InstanceSending, InstanceTooNew } from "../instance";
+import {
+	InstanceBusy,
+	InstanceSending,
+	InstanceTooNew,
+	InstanceUpgrading,
+} from "../instance";
 import { folderSize } from "../lib/folder-size";
 import { parseOlderThan } from "../lib/older-than";
 import { Records, RecordsTooNew } from "../records";
@@ -56,7 +61,7 @@ const openings = new Map<
 function failureOf(error: unknown): { failed: string; next?: string } {
 	const failed = error instanceof Error ? error.message : String(error);
 	// T12: a busy bench is waited for, never stopped
-	if (error instanceof InstanceBusy)
+	if (error instanceof InstanceBusy || error instanceof InstanceUpgrading)
 		return { failed, next: "open it again once it is done" };
 	if (error instanceof InstanceTooNew)
 		return {

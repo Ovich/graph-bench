@@ -2,7 +2,12 @@
 // (field-019#D18): joined once it answers, never replaced by a second instance on another port.
 import { processIsAlive } from "../lib/process-alive";
 import { portIsFree } from "./folder-port";
-import { busyWithOf, type InstanceRecord } from "./instance-record";
+import {
+	busyWithOf,
+	type InstanceRecord,
+	type UpgradeAtWork,
+	upgradeWords,
+} from "./instance-record";
 
 /** A live instance on its port that did not answer within the bound: busy, and the command was not sent (T38). */
 export class InstanceBusy extends Error {
@@ -16,6 +21,15 @@ export class InstanceBusy extends Error {
 	) {
 		super(
 			`instance busy (${pid === null ? "another gbench is starting it" : `pid ${pid}`})${port === null ? "" : ` on :${port}`}${busyWith ? `, ${busyWith}` : ""}: no answer in time; not started: run the same line again`,
+		);
+	}
+}
+
+/** The instance is upgrading its records, past this command's wait (UP-1): at work, never one that did not start. */
+export class InstanceUpgrading extends Error {
+	constructor(upgrade: UpgradeAtWork) {
+		super(
+			`the bench is ${upgradeWords(upgrade)}; the same line waits for it: run it again`,
 		);
 	}
 }

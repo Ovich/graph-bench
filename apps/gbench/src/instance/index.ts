@@ -29,7 +29,6 @@ import { Experiment } from "../experiment";
 import { waitUntil } from "../lib/bounded-wait";
 import { homeHubUrlOf } from "../lib/home-hub";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
-import { plural } from "../lib/plural";
 import { processIsAlive } from "../lib/process-alive";
 import { keepProcessAlive } from "../lib/process-fault";
 import { commandLineOf, endProcessTree } from "../lib/process-tree";
@@ -44,7 +43,6 @@ import {
 	type GatheredCheckouts,
 	Records,
 	RecordsTooNew,
-	type UpgradeCopy,
 } from "../records";
 import { Runs } from "../runs";
 import { Versions } from "../versions";
@@ -53,6 +51,7 @@ import {
 	endUnansweringInstance,
 	InstanceBusy,
 	InstanceSending,
+	InstanceUpgrading,
 	liveInstancePid,
 	PreviousInstanceWontStop,
 	type UnansweringStop,
@@ -63,6 +62,7 @@ import {
 	INSTANCE_REQUEST_TIMEOUT_MS,
 	INSTANCE_START_LIMIT_MS,
 	INSTANCE_STOP_LIMIT_MS,
+	INSTANCE_UPGRADE_WAIT_MS,
 	INSTANCE_WAITS_LIMIT_MS,
 	KEEP_HOOK_SETTINGS_EVERY_MS,
 	START_LOCK_STALE_MS,
@@ -84,6 +84,8 @@ import {
 	releaseStartLock,
 	startFaultOf,
 	takeStartLock,
+	type UpgradeAtWork,
+	upgradeAtWork,
 	writeBusyWith,
 	writeInstanceRecord,
 	writeStartFault,
@@ -95,6 +97,7 @@ import { type StopAnswer, type StopAsked, servePage } from "./page-server";
 import { moveLabsAside } from "./recorded-files";
 import { startServerWatch } from "./server-watch";
 import { dropUnusedOnDisk } from "./unused-on-disk";
+import { upgradeLines } from "./upgrade-words";
 import type { InstanceContext } from "./verb-routes";
 
 /** The hidden verb the detached child runs. */
@@ -190,8 +193,6 @@ interface RunningInstance {
 	takenPort?: number;
 	/** The older version this CLI stopped before starting its own (graph-bench-connect#D9). */
 	replacedVersion?: string;
-	/** Older records this start upgraded, kept as they were. */
-	upgradeCopy?: UpgradeCopy;
 	/** The checkouts' records this start gathered into the project's (T15b). */
 	gathered?: GatheredCheckouts;
 }
@@ -214,6 +215,33 @@ const startWaitLeft = (waitsEndAt: number) =>
 		1,
 		Math.min(INSTANCE_START_LIMIT_MS, waitsEndAt - performance.now()),
 	);
+
+/** How long a bench upgrading its records is waited for now (UP-1), in a command whose other waits end at `waitsEndAt`. */
+const upgradeWaitLeft = (waitsEndAt: number) =>
+	waitsEndAt -
+	INSTANCE_WAITS_LIMIT_MS +
+	INSTANCE_UPGRADE_WAIT_MS -
+	performance.now();
+
+/** Waits for the upgrade this folder's bench is making: true once it is over, false when it makes none. */
+async function upgradeWaited(
+	canonical: string,
+	waitsEndAt: number,
+): Promise<boolean> {
+	const upgrade = upgradeAtWork(canonical);
+	if (!upgrade) return false;
+	// killed as it upgraded, its pid another program's since: no bench is at work
+	if (commandLineOf(upgrade.pid)?.includes(SERVE_VERB) === false) {
+		writeBusyWith(canonical, null);
+		return false;
+	}
+	while (upgradeAtWork(canonical)?.pid === upgrade.pid) {
+		if (upgradeWaitLeft(waitsEndAt) <= 0) throw new InstanceUpgrading(upgrade);
+		await Bun.sleep(UPGRADE_LOOK_MS);
+	}
+	return true;
+}
+const UPGRADE_LOOK_MS = 100;
 
 /**
  * The folder's instance, of this CLI's version (graph-bench-connect#D9, #D21): equal joins; an older instance is
@@ -302,6 +330,8 @@ async function runningOrStarted(
 	const canonical = projectFolderOf(folder);
 	const running = await recordedRunning(readInstanceRecord(canonical));
 	if (running) return { record: running, started: false };
+	if (await upgradeWaited(canonical, waitsEndAt))
+		return runningInstance(folder, waitsEndAt);
 	if (!takeStartLock(canonical, START_LOCK_STALE_MS)) {
 		// Another gbench is starting this folder's instance: join it once it answers (grounding#D26), within the
 		// command's one deadline (T38); not answering by then, it is busy, even before its process is recorded (T115b)
@@ -309,6 +339,7 @@ async function runningOrStarted(
 			canonical,
 			waitUntil(
 				async () => {
+					if (upgradeAtWork(canonical)) return true;
 					const starting = readInstanceRecord(canonical);
 					return starting !== null && (await instanceAnswers(starting));
 				},
@@ -317,6 +348,7 @@ async function runningOrStarted(
 			),
 			{ isJoining: true },
 		);
+		if (upgradeAtWork(canonical)) return runningInstance(folder, waitsEndAt);
 		return {
 			record: readInstanceRecord(canonical) as InstanceRecord,
 			started: false,
@@ -341,6 +373,8 @@ async function waitedOrBusy(
 	try {
 		await waiting;
 	} catch (error) {
+		const upgrade = upgradeAtWork(canonical);
+		if (upgrade) throw new InstanceUpgrading(upgrade);
 		const record = readInstanceRecord(canonical);
 		if (record?.pid != null && processIsAlive(record.pid))
 			throw new InstanceBusy(
@@ -406,12 +440,7 @@ async function startHoldingLock(
 				);
 	// T63: the homes a person loses nothing with go, said once by whoever reads this one next
 	Records.dropEmptyHomes(canonical, {}, Versions.dropVersionsFolder);
-	// before the instance opens them, so a copy that cannot be made refuses the command, and one made is said by it
-	const upgradeCopy = Records.copyBeforeUpgrade(canonical);
-	// T151b: said by this command, and an Activity row for the page, whoever ran it
-	if (upgradeCopy)
-		for (const line of upgradeCopyLines(upgradeCopy))
-			Records.sayInActivity(dirname(upgradeCopy.path), line);
+	const isUpgrading = Records.pendingUpgrade(canonical) !== undefined;
 	const checkout = canonicalFolder(folder);
 	const record: InstanceRecord = {
 		folder: canonical,
@@ -435,26 +464,27 @@ async function startHoldingLock(
 			async () => {
 				if (await instanceAnswers(record)) return true;
 				// it ended before it answered: said with its last words, never after the whole wait
-				if (!processIsAlive(started))
-					throw new Error(
-						`the instance ended as it started${startFaultOf(canonical, started) ?? ""}`,
-					);
+				if (!processIsAlive(started)) throw startFaultOf(canonical, started);
 				return false;
 			},
 			// T117c: its own start gets its whole bound, as INSTANCE_REACH_LIMIT_MS budgets it after the waits and a stop;
 			// alive past it, busy (T102)
-			INSTANCE_START_LIMIT_MS,
+			isUpgrading
+				? Math.max(UPGRADE_SAID_WITHIN_MS, upgradeWaitLeft(waitsEndAt))
+				: INSTANCE_START_LIMIT_MS,
 			`the instance on port ${port}`,
 		),
 	);
 	return {
 		record,
 		started: true,
-		...(upgradeCopy ? { upgradeCopy } : {}),
 		...(gathered ? { gathered } : {}),
 		takenPort: port === preferredPort ? undefined : preferredPort,
 	};
 }
+
+/** By when an instance started on older records says it upgrades them. */
+const UPGRADE_SAID_WITHIN_MS = 5_000;
 
 /** The line that says an older instance was replaced (graph-bench-connect#D9). */
 const restartedLineOf = (replacedVersion: string) =>
@@ -471,47 +501,13 @@ function startedLine(running: RunningInstance): string {
 	return `bench started on 127.0.0.1:${running.record.port}${moved}; the page: ${pageUrlOf(running.record)}`;
 }
 
-/** What a person knows their records by, of the tables an upgrade drops or clears. */
-const LOST_WORDS = [
-	["runs", "run"],
-	["experiments", "experiment"],
-	["comparisons", "comparison"],
-	["grades", "grade"],
-] as const;
-
-/** The lines of an upgrade that dropped rows: where they are, as they were, and what is shown of them no more. */
-function upgradeLines({ upgradeCopy, gathered }: RunningInstance): string[] {
-	return [
-		...(gathered ? gatheredLine(gathered) : []),
-		...upgradeCopyLines(upgradeCopy),
-	];
-}
-
 /** T15b: the earlier benches a gather waits on; one done is said by whoever reads next, never here (T56). */
-const gatheredLine = (gathered: GatheredCheckouts): string[] =>
-	"waitingOn" in gathered
+const notGatheredLines = ({ gathered }: RunningInstance): string[] =>
+	gathered && "waitingOn" in gathered
 		? [
 				`records of ${gathered.waitingOn.map(({ folder, pid }) => `${folder} (its bench, pid ${pid}, still runs)`).join(", ")} not gathered into this project yet: busy sending, they were left running; start this one again once they are done`,
 			]
 		: [];
-
-function upgradeCopyLines(upgradeCopy: UpgradeCopy | undefined): string[] {
-	if (!upgradeCopy) return [];
-	const { fromSchema, path, lost } = upgradeCopy;
-	const labs = Records.labsBeforeBlocksOf(dirname(path));
-	const gone = LOST_WORDS.flatMap(([table, word]) =>
-		lost[table] ? [plural(lost[table], word)] : [],
-	);
-	const named = [gone.slice(0, -1).join(", "), gone.at(-1)]
-		.filter(Boolean)
-		.join(" and ");
-	return [
-		`records upgraded from schema ${fromSchema}; as they were: ${path}${fromSchema < 8 && existsSync(labs) ? `, their lab folders: ${labs}` : ""}`,
-		...(named
-			? [`its ${named} can't be shown any more: that file keeps them`]
-			: []),
-	];
-}
 
 async function startOrJoin(
 	folder: string,
@@ -526,8 +522,8 @@ async function startOrJoin(
 	restarted?: string;
 	/** Set when the folder's port was taken and the instance moved: the line that says so (v3-F10). */
 	portMoved?: string;
-	/** Says an upgrade that dropped rows, and where they are kept; empty for none. */
-	upgraded: string[];
+	/** Says the checkouts' records a busy bench of their own keeps from being gathered; empty for none. */
+	notGathered: string[];
 }> {
 	const running = await runningInstance(folder, waitsEndAt);
 	return {
@@ -542,7 +538,7 @@ async function startOrJoin(
 			running.takenPort === undefined
 				? undefined
 				: `port ${running.takenPort} was taken by another program: the bench moved to ${running.record.port}`,
-		upgraded: upgradeLines(running),
+		notGathered: notGatheredLines(running),
 	};
 }
 
@@ -640,13 +636,19 @@ async function call(
 			`the instance on port ${record.port} refused ${verb} (${response.status}): run gbench --stop, then gbench`,
 		);
 	const answer = await answerIn(response);
-	if (!running.started) return answer;
-	return {
-		...answer,
-		text: [startedLine(running), ...upgradeLines(running), answer.text].join(
-			"\n",
-		),
-	};
+	// UP-2: the first answer after an upgrade says what it did, whichever command started the bench
+	const upgraded = Records.takeSaidByAnyAnswer(
+		Records.recordsFolderOf(record.folder),
+	);
+	const saidFirst = [
+		...(running.started
+			? [startedLine(running), ...notGatheredLines(running)]
+			: []),
+		...(upgraded ? [upgraded] : []),
+	];
+	return saidFirst.length
+		? { ...answer, text: [...saidFirst, answer.text].join("\n") }
+		: answer;
 }
 
 /** What `gbench --stop` did: asked the instance to stop, ended its process when it no longer answered, or neither. */
@@ -815,6 +817,7 @@ export type InstanceStanding =
 			fault?: string;
 	  }
 	| { port: number; state: "busy"; pid: number; busyWith?: string }
+	| { port: number; state: "upgrading"; upgrade: UpgradeAtWork }
 	| { port: number; state: "not-running"; stoppedIdle?: true };
 
 /** Never starts one: what doctor reports. */
@@ -832,6 +835,8 @@ async function read(folder: string): Promise<InstanceStanding | null> {
 			authHeader: ping.authHeader,
 			...(ping.fault ? { fault: ping.fault } : {}),
 		};
+	const upgrade = upgradeAtWork(record.folder);
+	if (upgrade) return { port: record.port, state: "upgrading", upgrade };
 	const pid = liveInstancePid(record);
 	if (pid === null)
 		return {
@@ -873,11 +878,12 @@ export { bareBriefData } from "./bare-brief-data";
 export {
 	InstanceBusy,
 	InstanceSending,
+	InstanceUpgrading,
 	liveInstancePid,
 	notEndedWords,
 } from "./busy-instance";
 export { INSTANCE_REACH_LIMIT_MS } from "./consts";
-export { projectFolderOf } from "./instance-record";
+export { projectFolderOf, upgradeWords } from "./instance-record";
 export { compareVersions, InstanceTooNew, sameBuild } from "./instance-version";
 export { stopAnswerOf } from "./stop-answer";
 export { goesAt } from "./unused-on-disk";
@@ -892,12 +898,18 @@ export function serveInstance(canonical: string, startedFrom: string): void {
 	// said beside its record until it answers: a command it keeps waiting says what for
 	writeBusyWith(
 		canonical,
-		upgrade ? `migrating records ${upgrade}` : "starting: reading its records",
+		upgrade ? { schemas: upgrade } : "starting: reading its records",
 	);
 	// what it was busy with never outlives it
 	process.on("exit", () => writeBusyWith(canonical, null));
 	try {
+		// said by whoever starts it: a copy that cannot be made refuses the start, nothing changed
+		const upgradeCopy = Records.copyBeforeUpgrade(canonical);
 		serveStarted(canonical, startedFrom, record);
+		if (upgrade && upgradeCopy)
+			for (const line of upgradeLines(upgradeCopy, upgrade))
+				Records.sayOnce(dirname(upgradeCopy.path), line, "any answer");
+		writeBusyWith(canonical, null);
 	} catch (error) {
 		// a start it could not make is said to whoever waits on it (V2-15)
 		writeStartFault(canonical, error);
@@ -997,7 +1009,6 @@ function serveStarted(
 	checkouts.resume(startedFrom);
 	// what a server wrote while no bench ran is read at once, whichever checkout starts this one
 	const intake = startProjectIntake({ ...verbContext, folder: startedFrom });
-	writeBusyWith(canonical, null);
 	// P-2: the first run the page opens finds the project's calls read; a slice at a time, after the start's own reads
 	// (a read ahead cut by the instance's end, its records closed, reads nothing more: the next view reads them)
 	setTimeout(
