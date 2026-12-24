@@ -214,21 +214,25 @@ test("15: each criterion's standing and the cases counted equal the CLI's; at 19
 	await expect(grid).toBeVisible({ timeout: 30_000 });
 	// biome-ignore lint/performance/useDomNodeTextContent: the page's text as the person sees it: what is hidden is no part of it
 	const shownText = oneSpace(await page.locator("body").innerText());
-	// the CLI's line a criterion: "<name> (<grader>, <node>): v1 <standing> …"; the page says the same standing for it
+	// under six conversations the CLI's line a criterion counts replays, "<name> (<grader>, <node>): v1 8 replays better, 1
+	// worse", or "24 replays the same" (runs-cases-waves#D5); the page has the same counts in its row
 	const criteria = gbench("show", "exp:1/compare:1")
 		.out.split("\n")
 		.map(oneSpace)
 		.flatMap((line) => {
-			const [, name, standing] =
-				/^(\S+) \((?:pairwise|programmatic|rule)[^)]*\): \S+ (too few cases|better|worse|no loss|can't tell|held|broke)/.exec(
+			const [, name, better = "0", worse = "0", same] =
+				/^(\S+) \((?:pairwise|programmatic|rule)[^)]*\): \S+ (?:(\d+) replays? better, (\d+) worse|(\d+) replays? the same)/.exec(
 					line,
 				) ?? [];
-			return name && standing ? [{ name, standing }] : [];
+			return name ? [{ name, better, worse, same }] : [];
 		});
-	expect(criteria.length).toBeGreaterThan(0);
-	for (const { name, standing } of criteria) {
-		expect(shownText).toContain(name);
-		expect(shownText).toContain(standing);
+	expect(criteria.map(({ name }) => name)).toEqual(["clear", "short"]);
+	for (const { name, better, worse, same } of criteria) {
+		const cells = grid.locator(`[data-line="${name}"] > *`);
+		await expect(cells.nth(1)).toHaveText(`${better} better, ${worse} worse`);
+		await expect(cells.nth(2)).toHaveText(worse);
+		if (same) await expect(cells.nth(3)).toHaveText(same);
+		await expect(cells.nth(4)).toHaveText(better);
 	}
 	// the cases counted alike: "6 cases" in both
 	const cases = /(\d+ cases) from/.exec(
