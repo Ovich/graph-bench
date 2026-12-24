@@ -79,7 +79,7 @@ test("5 cases, then 10: nothing sent or judged twice, one comparison over all of
 	const [before] = judgmentsIn(shop, "original", "v1");
 	expect(before).toMatchObject({ cases: 5, pairs: 15 });
 	expect(first.text).toContain(
-		"  says when: worse 0 · same 0 · better 15 · 15 replays",
+		"  says when (judge): worse 0 · same 0 · better 15 · 15 replays",
 	);
 	const [itself] = judgmentsIn(shop, "original", "original");
 	expect(itself).toMatchObject({ cases: 5, pairs: 5 });
@@ -87,7 +87,7 @@ test("5 cases, then 10: nothing sent or judged twice, one comparison over all of
 	const second = await shop.judged(shop.tryIt("v1", { cases: "10" }));
 	expect(second.text).toContain("on 10 cases, 3 replays, against the original");
 	expect(second.text).toContain(
-		"better        says when: worse 0 · same 0 · better 30 · 30 replays",
+		"better        says when (judge): worse 0 · same 0 · better 30 · 30 replays",
 	);
 	expect(new Set(shop.sent).size).toBe(shop.sent.length);
 	expect(shop.sent).toHaveLength(2 * 10 * 3);

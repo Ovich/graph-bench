@@ -185,7 +185,11 @@ test("V8-2, V8-4: --against reads a version typed with its experiment as it read
 	expect(data.judged).toBe(true);
 	expect(data.questions).toHaveLength(bare.text.split("\n").length - 1);
 	for (const each of data.questions) {
-		expect(bare.text).toContain(`  ${each.question}: ${each.says}`);
+		expect(
+			["judge", "check"]
+				.map((by) => `  ${each.question} (${by}): ${each.says}`)
+				.filter((line) => bare.text.includes(line)),
+		).toHaveLength(1);
 		expect(each.up + each.down).toBeLessThanOrEqual(each.of);
 	}
 	// another experiment's version is no side of this one's: refused, never read as this one's

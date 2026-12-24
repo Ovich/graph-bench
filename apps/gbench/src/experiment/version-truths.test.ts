@@ -178,7 +178,7 @@ test("V1-19, V1-23, V1-22: a confirmation is one box from its first replay to it
 	} finally {
 		clearInterval(watching);
 	}
-	expect(seenAt).toEqual(["replays", "judgments"]);
+	expect(seenAt).toEqual(["replays", "replays judged"]);
 	expect(boxes()).toBe(before);
 	const { stage, confirmation } = versionSeen(shop, "v1") ?? {};
 	expect(stage).toMatchObject({ at: 4, words: "confirmation done" });

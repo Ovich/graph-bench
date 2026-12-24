@@ -20,7 +20,9 @@ interface TimedCount {
 	/** When each of its items came in. */
 	doneAt: readonly number[];
 	toGo: number;
-	unit: "replay" | "judgment";
+	unit: "replay" | "answer";
+	/** Judging, told by its answers: the replays those to go will have judged. */
+	replaysToGo?: number;
 	/** When the line at work on it began, epoch ms: a line started again is no stale count (C3-3). */
 	lineBeganAt?: number;
 	/** The same by the records' clock, its items' own: those in before it, an earlier line's, tell nothing of its pace (V8-8). */
@@ -65,7 +67,7 @@ function staleOf(
  * on it, when later) started if that is shorter; nothing before 2 are in; stale, as of `now`, once none came in for long.
  */
 export function timeLeftOf(count: TimedCount, now = Date.now()): TimeLeft {
-	const { toGo, unit } = count;
+	const { toGo, unit, replaysToGo } = count;
 	const stale = count.doneAt.length ? staleOf(count, now) : undefined;
 	if (stale) return stale;
 	// V8-8: the line's own pace, from its own start
@@ -93,7 +95,10 @@ export function timeLeftOf(count: TimedCount, now = Date.now()): TimeLeft {
 			: "since it started";
 	return {
 		words: timeLeftWords((toGo / perMinute) * 60_000),
-		how: `${plural(toGo, unit)} to go at ${rateText(perMinute)} a minute (${over})`,
+		how:
+			replaysToGo === undefined
+				? `${plural(toGo, unit)} to go at ${rateText(perMinute)} a minute (${over})`
+				: `${plural(replaysToGo, "replay")} to judge, at ${rateText(perMinute)} answers a minute (${over})`,
 	};
 }
 

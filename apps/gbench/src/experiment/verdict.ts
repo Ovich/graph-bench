@@ -47,8 +47,21 @@ import { comparisonOf } from "./standing-comparison";
 import { casesAskedOf, pickedOf, wantedOf } from "./waves";
 import { nextVersionOn } from "./work-folder";
 
+/** Who answers a question: a judge that reads the outputs, or a check, a script. */
+type AnsweredBy = "judge" | "check";
+
+export const answeredBy = ({
+	grader,
+}: Pick<CriterionVerdict, "grader">): AnsweredBy =>
+	grader === "programmatic" ? "check" : "judge";
+
+/** `says when (judge)`: a question's name where its result is said. */
+export const askedText = ({ name, by }: { name: string; by: AnsweredBy }) =>
+	`${name} (${by})`;
+
 interface QuestionSays {
 	name: string;
+	by: AnsweredBy;
 	/** None under six conversations, where its replays say it (runs-cases-waves#D7). */
 	says?: QuestionWord;
 	/** `worse 6 · same 7 · better 11 · 24 replays`; none while not judged yet. */
@@ -208,12 +221,12 @@ export function identicalTexts(
 }
 
 /** Those with no verdict for one same reason told together, that reason once. */
-export function unreadTogether<T extends { name: string; text: string }>(
-	questions: readonly (T & Pick<QuestionSays, "isUnread">)[],
-): T[] {
+export function unreadTogether<
+	T extends { name: string; by: AnsweredBy; text: string },
+>(questions: readonly (T & Pick<QuestionSays, "isUnread">)[]): T[] {
 	return [
-		...Map.groupBy(questions, ({ name, text, isUnread }) =>
-			isUnread ? text : name,
+		...Map.groupBy(questions, ({ name, by, text, isUnread }) =>
+			isUnread ? `${by} ${text}` : name,
 		).values(),
 	].map((its) => ({
 		...(its[0] as T),
@@ -409,6 +422,7 @@ export function verdictOf(
 			const other = without?.find((each) => each.reading === verdict.reading);
 			return {
 				name: verdict.reading,
+				by: answeredBy(verdict),
 				...(says ? { says } : {}),
 				text: reasonOf(verdict),
 				...(verdict.noVerdict ? { isUnread: true as const } : {}),
@@ -549,7 +563,7 @@ export const questionLine = (
 	isSaid = each.isFinal,
 ): string =>
 	[
-		`${each.name}: ${[isSaid && each.says, each.text].filter(Boolean).join(" · ")}`,
+		`${askedText(each)}: ${[isSaid && each.says, each.text].filter(Boolean).join(" · ")}`,
 		...(each.withoutDisputed
 			? [`without the disputed cases: ${each.withoutDisputed}`]
 			: []),
@@ -581,13 +595,13 @@ const notSharedLines = (
 			]
 		: [];
 
-/** `cases  8 of them count as 7, those of one conversation as one`; none where each is a conversation of its own. */
+/** `cases  9 cases, counted as 2: cases of one thread, or with the same input, count once`; none where each counts. */
 const sharedLines = ({ cases, threads }: ComparisonState): string[] =>
 	threads < cases
 		? [
 				line(
 					"cases",
-					`${cases} count as ${threads}, those of one conversation as one`,
+					`${cases} cases, counted as ${threads}: cases of one thread, or with the same input, count once`,
 				),
 			]
 		: [];

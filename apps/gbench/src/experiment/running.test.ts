@@ -45,10 +45,10 @@ test("from the file to a verdict: replays and judges, what is better and what ca
 	expect(answer.text).toContain(`v1 · it says: ${FIRST}`);
 	// V6-2: a better result carries its score and interval, in the one score unit compare and the page say them in
 	expect(answer.text).toMatch(
-		/better {8}says when: worse 0 · same 0 · better 18 · 18 replays · score \+\d+, interval [+−]\d+ to \+\d+/,
+		/better {8}says when \(judge\): worse 0 · same 0 · better 18 · 18 replays · score \+\d+, interval [+−]\d+ to \+\d+/,
 	);
 	expect(answer.text).toContain(
-		"no loss seen  kind: worse 0 · same 18 · better 0 · 18 replays · up to 3 cases down could hide",
+		"no loss seen  kind (judge): worse 0 · same 18 · better 0 · 18 replays · up to 3 cases down could hide",
 	);
 	expect(answer.text).toContain("cost          $0.18 · left $49.64");
 	expect(answer.text).toContain(
@@ -250,8 +250,8 @@ test("--against another version: judged against that one, what it loses there na
 		shop.tryIt(shop.worktree("b", "Monday it comes", "a"), { against: "v1" }),
 	);
 	expect(answer.text).toContain(" · on 6 cases, 3 replays, against v1");
-	expect(answer.text).toMatch(/can't tell +says when: /);
-	expect(answer.text).toMatch(/worse +kind: /);
+	expect(answer.text).toMatch(/can't tell +says when \(judge\): /);
+	expect(answer.text).toMatch(/worse +kind \(judge\): /);
 	expect(answer.text).toMatch(/look at +r\d+ loses 3 of 3 on kind: "by rule"/);
 	expect(answer.next[0]).toBe("gbench show v2 --diff");
 	// not said again, it is the original once more
@@ -347,7 +347,7 @@ test("half the pairs or more give a question nothing to read: told by question, 
 	const answer = await shop.judged(shop.tryIt(worktree));
 	expect(answer.exit).toBe(0);
 	expect(answer.text).toContain(
-		"can't tell    says when, kind: the reader ./readers/draft.mjs finds nothing in any output of original and v1, though they hold something (no draft)",
+		"can't tell    says when, kind (judge): the reader ./readers/draft.mjs finds nothing in any output of original and v1, though they hold something (no draft)",
 	);
 	// V1-12: once, the lines said on the way included
 	expect(
@@ -635,11 +635,11 @@ test("disputed cases: the result with and without them", async () => {
 	const verdict = await shop.tryIt(join(shop.folder, "..", "a"));
 	// six cases read as better, five cannot
 	expect(verdict.text).toMatch(
-		/says when: worse 0 · same 0 · better 18 · 18 replays · score \+100, interval \+57 to \+100 · without the disputed cases: can't tell/,
+		/says when \(judge\): worse 0 · same 0 · better 18 · 18 replays · score \+100, interval \+57 to \+100 · without the disputed cases: can't tell/,
 	);
 });
 
-test("T49 item 5: judgments made before whole reads are asked again on the kept replays, said once, nothing replayed", async () => {
+test("T49 item 5: replays judged before whole reads are judged again, said once, nothing replayed", async () => {
 	const shop = shopWith();
 	await shop.start();
 	const worktree = shop.worktree("a", FIRST);
@@ -654,7 +654,7 @@ test("T49 item 5: judgments made before whole reads are asked again on the kept 
 	await shop.judged(shop.tryIt(worktree));
 	expect(shop.context.notes).toContainEqual(
 		expect.stringMatching(
-			/^judged before whole reads: [1-9]\d* of \d+ judgments asked again on the replays already kept; no new replays \(/,
+			/^judged before whole reads: [1-9]\d* of \d+ replays judged again; no new replays \(/,
 		),
 	);
 	expect(shop.sent).toHaveLength(sent);

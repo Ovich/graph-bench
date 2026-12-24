@@ -24,6 +24,8 @@ export interface StageTimed {
 	stageFrom?: number;
 	startedAt?: number;
 	doneAt: number[];
+	/** Judging, whose items in are answers: those to come, where its count is of replays. */
+	answersToGo?: number;
 	/** Replays reused from an earlier experiment: in before this one opened, none of its time (D2-6). */
 	reused?: number;
 	/** The first sent of them all and the last in, those reused too. */
@@ -139,10 +141,11 @@ export function stageTimesOf(
 		done,
 		of,
 		timed,
+		sum,
 		lineBegan,
 		linesBegan = [],
 		besideFrom,
-	}: Pick<StageTimes, "at" | "name" | "done" | "of"> & {
+	}: Pick<StageTimes, "at" | "name" | "done" | "of" | "sum"> & {
 		doing: VersionProgress["doing"];
 		timed: StageTimed;
 		/** The original's replays beside a version: when that version was first asked, ISO. */
@@ -177,14 +180,18 @@ export function stageTimesOf(
 		everSent &&
 		((timed.reused ?? 0) >= of ||
 			(besideFrom !== undefined && everSent.to < Date.parse(besideFrom)));
-	const unit = doing === "judging" ? "judgment" : "replay";
 	const left =
 		isUnderway && !isAllIn
 			? timeLeftOf({
 					startedAt: timed.startedAt ?? lastAt ?? 0,
 					doneAt: timed.doneAt,
-					toGo: of - done,
-					unit,
+					...(doing === "judging"
+						? {
+								unit: "answer" as const,
+								toGo: timed.answersToGo ?? 0,
+								replaysToGo: of - done,
+							}
+						: { unit: "replay" as const, toGo: of - done }),
 					...(lineBegan
 						? {
 								lineBeganAt: lineBegan.at,
@@ -208,6 +215,7 @@ export function stageTimesOf(
 				? {}
 				: { lineStartedAt: iso(lineStartedAt) }),
 			...(lines > 1 ? { lines } : {}),
+			...(sum ? { sum } : {}),
 		},
 		paceWords: left ? paceWordsOf(left) : "",
 	};
@@ -288,7 +296,7 @@ export function soFarWords(
  * to 23:40`, never one duration across them. A time the records lack is not said.
  */
 export function stageTimeLine(times: StageTimes, now = Date.now()): string {
-	const { name, done, of, startedAt, endedAt, left, lines } = times;
+	const { at, name, done, of, startedAt, endedAt, left, lines } = times;
 	if (of > 0 && done >= of)
 		return [
 			`${name} · done`,
@@ -306,7 +314,7 @@ export function stageTimeLine(times: StageTimes, now = Date.now()): string {
 		].join(" · ");
 	const from = startedAt && soFarFrom({ ...times, startedAt });
 	return [
-		`${name} · ${done} of ${of}`,
+		`${name} · ${done} of ${of}${at === 3 ? " replays judged" : ""}`,
 		...(startedAt && from && left
 			? [
 					`${durationWords(now - Date.parse(from))} so far`,
