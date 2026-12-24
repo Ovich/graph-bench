@@ -42,7 +42,7 @@ import { handOut, isGivenUp, isOut } from "./judge-turns";
 import { filesToJudge, filesToJudgeByVersion, waitingFiles } from "./judging";
 import { givesOn, readSizeText } from "./question-tries";
 import { readerError, readerFileOf, samplesRead } from "./sample-reading";
-import { doubtOf } from "./settles";
+import { couldHideOf } from "./settles";
 import { notOutgrown, verdictBarOf } from "./verdict-bar";
 
 export {
@@ -62,7 +62,6 @@ export { pairNamesOf } from "./drawn-pairs";
 export type { HandedOut } from "./judge-turns";
 export { ordersOf, pairAnswersOf, pairRowsOf } from "./pair-answers";
 export { readableReplayOf } from "./readable-replay";
-export { CONVERSATIONS_LEAST } from "./settles";
 export { caseStoreView, storeViewLines, storeViewOf } from "./store-view";
 
 /** A sample's texts as the comparison's judges read them, kept at its draw. */
@@ -162,7 +161,7 @@ export const Compare = {
 	formerJudgesFolder: formerJudgesHomeOf,
 	/** One comparison's hand-outs and answers. */
 	comparisonFolder: judgesFolderOf,
-	doubtOf,
+	couldHideOf,
 	notOutgrown,
 	/** What is wrong with a check or a reader a file names, run on nothing. */
 	checkFault: (places: ScriptPlaces, check: string): string | undefined =>

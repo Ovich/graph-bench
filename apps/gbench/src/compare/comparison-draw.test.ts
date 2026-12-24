@@ -360,7 +360,7 @@ test("a reader or a check that finds nothing in any output of one side, though t
 	expect(renamed.setup.files).toEqual([]);
 	for (const verdict of renamed.verdicts)
 		expect(verdict).toMatchObject({
-			standing: "too few cases",
+			standing: "nothing to read",
 			n: 0,
 			noVerdict: expect.stringMatching(
 				/^the (reader lines|check shape) finds nothing in any output of new, though they hold something/,

@@ -125,7 +125,7 @@ test("nothing asked to win: confirmed where no loss is seen on the new conversat
 	);
 });
 
-test("too few worked on, enough unused: a version is confirmed on those alone, and never called better again", async () => {
+test("two worked on, more unused: a version is confirmed on those alone, and never called better again", async () => {
 	const shop = shopWith({ conversations: 24 });
 	await shop.start();
 	const worktree = shop.worktree("a", FIRST);
@@ -136,43 +136,25 @@ test("too few worked on, enough unused: a version is confirmed on those alone, a
 	);
 });
 
-test("SH-9: on fewer conversations than a result takes, it is said before anything is sent, and again in the answer with the line that adds up", async () => {
+test("a version is confirmed on however few cases, and nothing holds it back or tells it to take more", async () => {
 	const shop = shopWith({ conversations: 24 });
 	await shop.start();
 	const worktree = shop.worktree("a", FIRST);
 	await shop.judged(shop.tryIt(worktree));
-	const told: { line: string; sent: number }[] = [];
-	shop.context.say = (line) => {
-		if (line.includes("too few conversations"))
-			told.push({ line, sent: shop.sent.length });
-	};
-	const sent = shop.sent.length;
-	const short =
-		'5 conversations can only answer "too few conversations": a result takes 6';
-	const answer = await shop.judged(shop.confirm(worktree, "5"));
-	expect(told).toEqual([{ line: `  ${short}`, sent }]);
-	expect(shop.sent.length).toBeGreaterThan(sent);
-	expect(answer.text).toContain(
-		`\n  ${short}; the same line with more adds up\n`,
+	const told: string[] = [];
+	shop.context.say = (line) => told.push(line);
+	const two = await shop.judged(shop.confirm(worktree, "2"));
+	expect(two.text.split("\n")[0]).toEndWith(
+		"· not confirmed on 2 conversations no version had run on · no clear difference: says when",
 	);
-	expect(answer.next).toEqual(["gbench finish v1 --confirm --cases 6"]);
-	told.length = 0;
-	const more = await shop.judged(shop.confirm(worktree, "6"));
-	expect(told).toEqual([]);
-	expect(more.text).not.toContain("can only answer");
-	expect(more.text).toContain("on 6 conversations no version had run on");
-});
-
-test("SH-9: with fewer left than a result takes, how many more to record", async () => {
-	const shop = shopWith({ conversations: 10 });
-	await shop.start();
-	const worktree = shop.worktree("a", FIRST);
-	await shop.judged(shop.tryIt(worktree));
-	const answer = await shop.judged(shop.confirm(worktree, "all"));
-	expect(answer.text).toContain(
-		'  4 conversations can only answer "too few conversations": a result takes 6; no other is recorded, 2 more to record\n',
+	expect(two.text).toContain("interval −100 to +100");
+	const five = await shop.judged(shop.confirm(worktree, "5"));
+	expect(five.text.split("\n")[0]).toContain(
+		"· confirmed on 5 conversations no version had run on · better again: says when",
 	);
-	expect(answer.next[0]).not.toContain("--confirm");
+	expect([...told, two.text, five.text].join("\n")).not.toMatch(
+		/too few|first look at .* cases|a result takes|can only answer/,
+	);
 });
 
 test("SH-8: a confirmed version's show calls each part as finish does: the final step and the new cases it was confirmed on, then worked on", async () => {

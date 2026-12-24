@@ -8,7 +8,8 @@
 //     only when one half lies outside it, worse already when it does at 95 %;
 //  3. single and programmatic: per case, the second version's mean grade (pass rate) minus the first's, with a t interval
 //     whose variance is floored (intervals.ts); better only when nothing lies outside it on the other side of 0, worse already when it does not at 95 %;
-//  2–3: on fewer than six a criterion reads "too few cases" (runs-cases-waves#D7); from the sixth, by its interval alone;
+//  2–3: the interval is there from the first case, over the whole scale on one alone, and the word is the interval's by one
+//     rule at any number of cases (runs-cases-waves#D43): the floor on the spread keeps few from saying much;
 //  a case picked by name counts as any other; beside it all, how many replays went better, the same and worse, each by its
 //     own way, which decides nothing (runs-cases-waves#D38);
 //  4. per-case paired deltas, lowest first, say where it went worse;
@@ -43,7 +44,9 @@ import {
 	winRateOf,
 } from "./intervals";
 import { answersNameOf, isByJudge } from "./judge-files";
-import { CONVERSATIONS_LEAST } from "./settles";
+
+/** The fewest cases judged against themselves that say how far one moves by chance. */
+const SPREAD_CASES_LEAST = 2;
 
 /** A self-check holds at this share of agreement; 70 to 90 % is usual for a pairwise judge. */
 const POSITION_CONSISTENT_LEAST = 0.7;
@@ -61,19 +64,16 @@ const countedOf = (
 	);
 
 /**
- * The counted cases' interval and what it says, from the sixth. "Better" must pass the comparison's own bar, stricter at
+ * The counted cases' interval and what it says, on any number of them. "Better" must pass the comparison's own bar, stricter at
  * each repeat or look; "worse" stands at the usual 95 % whatever the bar, so judging again never washes it away: the interval shown is
  * the one that says so.
  */
 function readAt(
 	{ confidence }: ComparisonSetup,
-	counted: readonly number[],
 	even: number,
 	intervalAt: (confidence: number) => CaseInterval,
 ): { interval: CaseInterval; standing: CriterionStanding } {
 	const strict = intervalAt(confidence);
-	if (counted.length < CONVERSATIONS_LEAST)
-		return { interval: strict, standing: "too few cases" };
 	const usual = intervalAt(CONFIDENCE);
 	if (usual.high < even) return { interval: usual, standing: "worse" };
 	return {
@@ -299,17 +299,19 @@ function pairwiseVerdict(input: QuestionAnswers) {
 			.filter((each) => each.from === "settled")
 			.map((each) => each.item),
 	);
-	// NEW-19: every pair identical: tied, read by no judge, so no win rate and no interval
-	if (setup.pairs.length && setup.pairs.every((pair) => settled.has(pair.id)))
+	// NEW-19: every pair identical: tied, read by no judge, its interval as wide as so many cases leave it
+	if (setup.pairs.length && setup.pairs.every((pair) => settled.has(pair.id))) {
+		const deltas = [...new Set(setup.pairs.map((pair) => pair.case))].map(
+			(of) => ({ case: of, delta: 0 }),
+		);
 		return {
-			deltas: [...new Set(setup.pairs.map((pair) => pair.case))].map((of) => ({
-				case: of,
-				delta: 0,
-			})),
+			deltas,
+			winRate: winRateOf(countedOf(setup, deltas), setup.confidence),
 			replayMoves: setup.pairs.map(() => 0),
 			identical: setup.pairs.length,
 			standing: "tied" as const,
 		};
+	}
 	const byPair = pairSharesOf(input);
 	for (const pair of pairsToCome(input)) byPair.delete(pair);
 	const replayMoves = setup.pairs.flatMap((pair) => {
@@ -329,9 +331,7 @@ function pairwiseVerdict(input: QuestionAnswers) {
 	}));
 	const counted = countedOf(setup, deltas);
 	const read = counted.length
-		? readAt(setup, counted, 0.5, (confidence) =>
-				winRateOf(counted, confidence),
-			)
+		? readAt(setup, 0.5, (confidence) => winRateOf(counted, confidence))
 		: undefined;
 	const twice = [...byPair.values()].filter((values) => values.length === 2);
 	const agreement = {
@@ -384,11 +384,10 @@ export function sampleValues(
 	return values;
 }
 
-/** A bound no further than the grader's values reach. */
+/** A bound no further than the grader's values reach: one case alone gives the whole scale, in numbers JSON keeps. */
 const withinReach = (grader: RubricCriterion["grader"]) => {
 	const reach = valueReachOf(grader);
-	return (bound: number) =>
-		Number.isFinite(bound) ? Math.max(-reach, Math.min(reach, bound)) : bound;
+	return (bound: number) => Math.max(-reach, Math.min(reach, bound));
 };
 
 /** Of the replays judged on a yes or no question, those that are a yes: a crash was judged by nobody. */
@@ -420,7 +419,7 @@ function gradedVerdict(input: QuestionAnswers) {
 		return a === undefined || b === undefined ? [] : [b - a];
 	});
 	const read = counted.length
-		? readAt(input.setup, counted, 0, (confidence) => {
+		? readAt(input.setup, 0, (confidence) => {
 				const { value, low, high } = intervalOf(counted, 1, confidence);
 				return { value, low: held(low), high: held(high) };
 			})
@@ -515,12 +514,11 @@ function verdictsWorkedOut(
 			answered,
 			n: counted.length,
 			cases: deltas.length,
-			needed: CONVERSATIONS_LEAST,
 			moved,
 			standing: "not judged yet" as CriterionStanding,
-			// with every answer in and none of a case counted, no word will come
+			// with every answer in and none of a case counted, nothing will
 			...(!counted.length && answered.count >= answered.of
-				? { standing: "too few cases" as const }
+				? { standing: "nothing to read" as const }
 				: {}),
 			...read,
 			...(replayMoves.length && !setup.selfCheck
@@ -569,13 +567,8 @@ export function besideSpread(
 				itself.setup,
 				aa.deltas.filter((each) => cases.has(each.case)),
 			);
-		// one no judge has said anything of has its band too: only few answers have none
-		if (
-			!counted ||
-			counted.length < CONVERSATIONS_LEAST ||
-			(verdict.went && verdict.n < CONVERSATIONS_LEAST)
-		)
-			return verdict;
+		// one no judge has said anything of has its band too; one case alone says nothing of how far others move
+		if (!counted || counted.length < SPREAD_CASES_LEAST) return verdict;
 		const { confidence } = itself.setup;
 		if (verdict.grader === "pairwise")
 			return {
