@@ -2,7 +2,6 @@
 // its own page, each step in the CLI's own words.
 import type { ExperimentSetup } from "@graph-bench/contracts";
 import { budgetOf } from "../lib/amount-words";
-import { lastWordsOf } from "./verdict-figures";
 import "./setup-steps.css";
 
 const STEPS = ["drafted", "questions", "budget"] as const;
@@ -38,19 +37,15 @@ export const SetupGoal = ({ setup }: { setup: ExperimentSetup }) =>
 function StepWords(props: {
 	step: (typeof STEPS)[number];
 	setup: ExperimentSetup;
-	now: number;
 }) {
-	const { setup, now } = props;
+	const { setup } = props;
 	const { done, file, budget, questions } = setup;
 	switch (props.step) {
 		case "drafted":
 			return (
 				<>
 					<code>{file}</code> · {setup.graph}
-					{setup.step && ` · ${setup.step}`}{" "}
-					<span className="sp-faint">
-						· {lastWordsOf(setup.drafted.at, now)}
-					</span>
+					{setup.step && ` · ${setup.step}`}
 				</>
 			);
 		case "questions":
@@ -75,7 +70,7 @@ function StepWords(props: {
 }
 
 /** On the draft's page: the three steps, done, next or to do, then the start. */
-export function SetupSteps(props: { setup: ExperimentSetup; now: number }) {
+export function SetupSteps(props: { setup: ExperimentSetup }) {
 	const { setup } = props;
 	const markOf = (at: number) =>
 		at < setup.done
@@ -95,7 +90,7 @@ export function SetupSteps(props: { setup: ExperimentSetup; now: number }) {
 							</span>
 							<span className={`sp-name ${kind}`}>{step}</span>
 							<span className="sp-words">
-								<StepWords step={step} setup={setup} now={props.now} />
+								<StepWords step={step} setup={setup} />
 							</span>
 						</li>
 					);

@@ -62,11 +62,7 @@ test("written, then a budget given: the next step on the line, the questions alo
 });
 
 const opened = (setup: ExperimentSetup) =>
-	textOf(
-		renderToStaticMarkup(
-			<DraftPage setup={setup} onList={() => {}} now={NOW} />,
-		),
-	);
+	textOf(renderToStaticMarkup(<DraftPage setup={setup} onList={() => {}} />));
 
 test("a draft opened: the way back, its goal, then its steps, the line that starts it once ready", () => {
 	const goal =
@@ -84,11 +80,9 @@ test("a draft opened: the way back, its goal, then its steps, the line that star
 });
 
 test("opened once drafted: each step in the CLI's words", () => {
-	const text = textOf(
-		renderToStaticMarkup(<SetupSteps setup={setupAt(1)} now={NOW} />),
-	);
+	const text = textOf(renderToStaticMarkup(<SetupSteps setup={setupAt(1)} />));
 	expect(text).toBe(
-		"✓ drafted experiments/intake.yaml · intake · propose · 17 min " +
+		"✓ drafted experiments/intake.yaml · intake · propose " +
 			"● questions 0 of 2 written: better and must not worsen still hold their placeholders " +
 			"○ budget your yes to a budget, given through your agent " +
 			"then your agent starts it",
