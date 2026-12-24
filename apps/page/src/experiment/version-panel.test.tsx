@@ -466,6 +466,24 @@ test("one version: what it changed, what it is read against, its code; nothing o
 		'<span class="xp-to-come" aria-hidden="true">30 pairs to label</span>',
 	);
 	expect(textOf(panelOf({}, { toLabel: 12 }))).toContain("12 pairs to label");
+	// judges asked and none has answered: its place alone; offered from the first answer on
+	const answeredBy = (count: number) =>
+		panelOf(
+			{
+				verdicts: [
+					{ ...tone, answered: { count, of: 4 }, standing: "not judged yet" },
+					{
+						...length,
+						answered: { count: 0, of: 4 },
+						standing: "not judged yet",
+					},
+				],
+			},
+			{ comparisons, toLabel: 12 },
+		);
+	expect(textOf(answeredBy(0))).not.toContain("12 pairs to label");
+	expect(answeredBy(0)).toContain("xp-to-come");
+	expect(textOf(answeredBy(1))).toContain("12 pairs to label");
 	// F6: on a version with nothing judged none is offered, their place kept
 	expect(
 		renderToStaticMarkup(<Opened held={{ ...withReplays, toLabel: 12 }} />),
