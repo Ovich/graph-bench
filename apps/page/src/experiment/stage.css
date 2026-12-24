@@ -94,6 +94,10 @@
 .stage-steps .next b {
 	color: var(--mute);
 }
+/* the room of the bar it will have: the strip is as high with none begun */
+.stage-steps .next .count {
+	margin-bottom: 18px;
+}
 .stage-steps > div {
 	position: relative;
 	display: grid;

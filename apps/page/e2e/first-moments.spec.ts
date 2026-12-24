@@ -126,22 +126,27 @@ test("the screen left open since install becomes the first experiment's as it st
 			const list = page.locator('[data-component="VersionList"]');
 			await expect(steps).toBeVisible();
 			await expect(page.getByTestId("overview-empty")).toBeVisible();
-			const topsOf = async () => [
-				(await list.boundingBox())?.y,
-				(await steps.boundingBox())?.y,
-			];
-			const before = await topsOf();
+			const placesOf = async () => {
+				const strip = await steps.boundingBox();
+				return [(await list.boundingBox())?.y, strip?.y, strip?.height];
+			};
+			const before = await placesOf();
 			moment = firstMoment("goal");
 			seq = 2;
 			await expect(page.getByTestId("now-line")).toContainText(
 				"Experiment opened",
 			);
-			expect(await topsOf()).toEqual(before);
+			expect(await placesOf()).toEqual(before);
 			expect(page.url()).toContain("#exp:1");
+			// its first step begun, of an app no server of is up: the strip as high as with none
+			moment = firstMoment("play");
+			seq = 3;
+			await expect(steps.locator("> .now")).toBeVisible();
+			expect(await placesOf()).toEqual(before);
 			// the list is one press away, and stays
 			await page.getByTestId("experiments-entry").click();
 			await expect(page.getByTestId("experiment-line-1")).toBeVisible();
-			seq = 3;
+			seq = 4;
 			await page.waitForTimeout(600);
 			await expect(page.getByTestId("experiment-line-1")).toBeVisible();
 		},

@@ -458,6 +458,9 @@ export function versionReplaysResponse(
 		undefined,
 		picked,
 	);
+	const cases = isAlone
+		? casesOfOriginal(records, Number(n), summaries)
+		: asRecorded(records, summaries);
 	const detail: ComparisonDetail = {
 		...sidesOf(
 			records,
@@ -467,12 +470,13 @@ export function versionReplaysResponse(
 		),
 		...(comparison ? { comparison } : {}),
 		pairs: rows,
-		cases: isAlone
-			? casesOfOriginal(records, Number(n), summaries)
-			: asRecorded(records, summaries),
+		cases,
 		...(isAlone ? {} : untriedField(records, Number(n), version ?? "")),
 		...(Object.keys(answers).length ? { answers } : {}),
-		conversations,
+		// the original's list has the cases it was not asked for too, one a conversation
+		conversations:
+			conversations +
+			(isAlone ? cases.filter(({ pairs }) => pairs === 0).length : 0),
 	};
 	return Response.json(detail);
 }

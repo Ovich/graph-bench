@@ -260,7 +260,7 @@ test("rule 8: the original alone: its answers with no question; against itself o
 	).toMatchObject({
 		a: "original",
 		b: "original",
-		conversations: 2,
+		conversations: 12,
 		// r2 was recorded before r1: its pairs are named first
 		pairs: [4, 6, 1, 3].map((at) => ({ id: `p${at}`, readings: [] })),
 	});
