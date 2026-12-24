@@ -19,7 +19,7 @@ export function NestedRunLink(props: {
 			type="button"
 			className="nested-run-link"
 			data-testid="call-nested-run"
-			title="the run of the graph this call's node invoked, nested in this run"
+			title="the run of the graph this call's step invoked, nested in this run"
 			onClick={() =>
 				props.onOpenRun(
 					props.nestedRun.slice(0, cut),

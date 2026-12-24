@@ -53,7 +53,7 @@ export function SampleRunView(props: { run: SampleRun }) {
 				<span className="soft">
 					{[
 						graph,
-						`${sample.nodes.length} ${sample.nodes.length === 1 ? "node" : "nodes"}`,
+						`${sample.nodes.length} ${sample.nodes.length === 1 ? "step" : "steps"}`,
 						`${sample.calls.length} ${sample.calls.length === 1 ? "call" : "calls"}`,
 						seconds(sample.ms),
 						dollars(sample.cost),
@@ -76,8 +76,8 @@ export function SampleRunView(props: { run: SampleRun }) {
 			{sample.nodes.length ? (
 				<div className="rgrid" data-component="RunNodes">
 					<div className="rn rh">
+						<span>#</span>
 						<span>step</span>
-						<span>node</span>
 						<span>timeline</span>
 						<span className="num">time</span>
 						<span>calls</span>
@@ -102,7 +102,7 @@ export function SampleRunView(props: { run: SampleRun }) {
 									{each.node === caseNode && (
 										<span
 											className="run-tag acc"
-											title="the case's node: its recorded input, replayed"
+											title="the case's step: its recorded input, replayed"
 										>
 											case
 										</span>
@@ -114,7 +114,7 @@ export function SampleRunView(props: { run: SampleRun }) {
 				</div>
 			) : (
 				<p className="faint run-empty-line">
-					The sample kept no node's output.
+					The replay kept no step's output.
 				</p>
 			)}
 			{sample.calls.length > 0 && (
@@ -173,9 +173,9 @@ export function SampleRunScreen(props: { id: string }) {
 	if ("problem" in reading)
 		return (
 			<div className="run-empty" data-testid="sample-run-empty">
-				<b>No sample {props.id}</b>
+				<b>No replay {props.id}</b>
 				<span className="faint">
-					a sample is made when the agent replays a case on a version
+					a replay is made when your agent tries a version on a case
 				</span>
 			</div>
 		);

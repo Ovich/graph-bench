@@ -105,7 +105,7 @@ function experimentsWords(
 	].join(" · ");
 }
 
-/** What a row says of what its records would not give: never "none" nor "no cap" (F8). */
+/** What a row says of what its records would not give: never "none" nor "no budget" (F8). */
 const UNREAD = "couldn't be read";
 
 /** In cents; a spend under one is said so, never as none (F15). */
@@ -120,7 +120,7 @@ function Budget({
 	isUnread: boolean;
 }) {
 	if (!budget)
-		return <span className="hubbudget">{isUnread ? UNREAD : "no cap"}</span>;
+		return <span className="hubbudget">{isUnread ? UNREAD : "no budget"}</span>;
 	const share =
 		budget.dollars > 0 ? Math.min(1, budget.spent / budget.dollars) : 1;
 	return (

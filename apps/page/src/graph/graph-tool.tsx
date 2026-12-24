@@ -194,7 +194,7 @@ export function GraphTool(props: {
 	return (
 		<ToolPage
 			name="graph"
-			placeholder="Filter nodes"
+			placeholder="Filter steps"
 			facts={
 				<GraphFacts
 					run={shownRun}
@@ -210,7 +210,7 @@ export function GraphTool(props: {
 			opened={props.run && links ? opened.node : undefined}
 			onOpen={(node) => open(node === undefined ? {} : { node })}
 			pane={{
-				label: "the node opened",
+				label: "the step opened",
 				short: true,
 				title: (node) => (
 					<>
@@ -240,7 +240,7 @@ export function GraphTool(props: {
 							<p className="note" data-testid="outside-run-note">
 								{props.run.endedAt
 									? "An outside run: drawn from its history, root only."
-									: "An outside run: its nodes come from the server's history, root only, once it ends."}
+									: "An outside run: its steps come from the server's history, root only, once it ends."}
 							</p>
 						)}
 						{shownRun && <InterruptPanel run={shownRun} />}
@@ -362,7 +362,7 @@ function XraySwitch(props: {
 	return (
 		<span
 			className="xray"
-			title="subgraphs: each as one node, or with its insides"
+			title="subgraphs: each as one step, or with its insides"
 		>
 			<em>subgraphs</em>
 			{([0, 1] as const).map((depth) => (
@@ -621,7 +621,7 @@ function GraphFacts(props: {
 	const ran = nodes?.filter((node) => ranIds.has(node.id)).length;
 	if (!run)
 		return (
-			<Fact lead value={drawn ?? "…"} label={drawn === 1 ? "node" : "nodes"} />
+			<Fact lead value={drawn ?? "…"} label={drawn === 1 ? "step" : "steps"} />
 		);
 	const failed = run.tasks.filter((task) => task.error);
 	const running = run.endedAt
@@ -641,7 +641,7 @@ function GraphFacts(props: {
 				<Fact
 					lead
 					value={ran ?? 0}
-					label={`of ${drawn} ${drawn === 1 ? "node" : "nodes"} ${running.length > 0 ? "started" : "ran"}`}
+					label={`of ${drawn} ${drawn === 1 ? "step" : "steps"} ${running.length > 0 ? "started" : "ran"}`}
 				/>
 			)}
 			{running.length > 0 && (

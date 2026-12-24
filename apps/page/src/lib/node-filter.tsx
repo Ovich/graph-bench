@@ -42,11 +42,11 @@ export function NodeFilter(props: {
 			</span>
 			<select
 				id={id}
-				aria-label={props.label ?? "one node's calls"}
+				aria-label={props.label ?? "one step's calls"}
 				value={props.node ?? ""}
 				onChange={(event) => props.onNode(event.target.value || undefined)}
 			>
-				<option value="">{props.all ?? "All nodes"}</option>
+				<option value="">{props.all ?? "All steps"}</option>
 				{counts.map(([node, count]) => (
 					<option key={node} value={node}>
 						{node.replaceAll("/", " › ")} ({count})

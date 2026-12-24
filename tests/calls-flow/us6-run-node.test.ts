@@ -216,7 +216,7 @@ test.skipIf(skipReasonOf(js) !== undefined)(
 		const refusals: Array<[string[], string]> = [
 			[["--node", "nope", "--input", "{}"], "no step nope"],
 			[["--node", "plan", "--input", "[1]"], "JSON object"],
-			[["--node", "plan", "--input", "@last"], "node's own input"],
+			[["--node", "plan", "--input", "@last"], "step's own input"],
 			[
 				["--node", "plan", "--input", "{}", "--interrupt-after", "plan"],
 				"stops after the step",

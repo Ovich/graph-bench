@@ -267,7 +267,7 @@ function CallsFacts(props: {
 			<Fact
 				lead
 				value={model.length}
-				label={`${model.length === 1 ? "model call" : "model calls"} in ${countOf(nodes, "node")}`}
+				label={`${model.length === 1 ? "model call" : "model calls"} in ${countOf(nodes, "step")}`}
 			/>
 			{live.length > 0 && <Fact value={live.length} label="running now" />}
 			<FactLink
@@ -460,7 +460,7 @@ function CallsList(props: {
 				{placed.length > 0 && (
 					<div className="dt-head" data-testid="calls-head">
 						<span>call</span>
-						<span>node</span>
+						<span>step</span>
 						<span className="calls-model">model</span>
 						<span className="clock-head">
 							<ClockHead lane={lane} whole={!long} />

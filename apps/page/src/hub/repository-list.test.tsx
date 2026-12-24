@@ -135,7 +135,7 @@ test("V4-11: a repository's path may break after each separator only; a project 
 		"C:\\<wbr/>Users\\<wbr/>stefa\\<wbr/>AppData\\<wbr/>Local\\<wbr/>Temp\\<wbr/>app",
 	);
 	const text = html.replace(/<[^>]*>/g, " ").replaceAll(/\s+/g, " ");
-	expect(text).toContain("no cap no run none");
+	expect(text).toContain("no budget no run none");
 });
 
 test("F8: a budget and experiments that couldn't be read are said so, on the repository's row and each checkout's, never as no cap or none", () => {

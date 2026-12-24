@@ -28,7 +28,7 @@ export function CallNumbers(props: {
 			data-testid="call-numbers"
 			title={
 				props.maybe
-					? "made by this task or by one of its node that ran beside it: what the page gets does not say which"
+					? "made by this task or by one of its step that ran beside it: what the page gets does not say which"
 					: undefined
 			}
 		>

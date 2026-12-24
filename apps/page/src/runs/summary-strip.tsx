@@ -122,7 +122,7 @@ export function SummaryStrip(props: {
 					<b
 						className="run-stop-flag"
 						data-testid="run-stop-flag"
-						title="calls whose reply did not end normally"
+						title="calls whose answer did not end normally"
 					>
 						{stopFlag}
 					</b>

@@ -418,7 +418,7 @@ function ListHead(props: { name: string; what: string; steps: number[] }) {
 			<span>{props.name}</span>
 			<span>{props.what}</span>
 			<StepsHead steps={props.steps} />
-			<span className="col-by">node</span>
+			<span className="col-by">step</span>
 		</div>
 	);
 }

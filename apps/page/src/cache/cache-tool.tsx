@@ -386,7 +386,7 @@ function CacheChart(props: {
 			>
 				<div className="dt-head cache-chart-head">
 					<span>call</span>
-					<span>node</span>
+					<span>step</span>
 					<span
 						className="lane-calls"
 						title="each prompt from the same left edge, to scale by tokens"

@@ -451,7 +451,7 @@ export function RecordingRuns(props: {
 										{timeOf(run.startedAt)} <b>{run.name}</b>{" "}
 										<span className="f">
 											{run.startedAtNode
-												? "node run"
+												? "one step"
 												: turn === 0
 													? "input"
 													: "resume"}{" "}

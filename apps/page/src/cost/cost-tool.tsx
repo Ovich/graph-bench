@@ -181,7 +181,7 @@ function CostFacts(props: {
 			{largest?.cost != null && cost.perNode.length > 1 && (
 				<Fact
 					value={percentOf(largest.share)}
-					label={`${largest.path.join(" › ")}, the largest node`}
+					label={`${largest.path.join(" › ")}, the largest step`}
 				/>
 			)}
 			{kind && cost.dollars && cost.cost ? (
@@ -301,7 +301,7 @@ function CostList(props: {
 			)}
 			<div className="dt-head">
 				<span />
-				<span>node</span>
+				<span>step</span>
 				<span>dollars, 0 to {dollarsOf(scale)}</span>
 				<span className="r">cost</span>
 				<span className="r">share</span>
@@ -418,7 +418,7 @@ function CostList(props: {
 			</div>
 			{groups.length === 0 && (
 				<div className="dt-none">
-					No node or call matches <b>{props.filter}</b>.
+					No step or call matches <b>{props.filter}</b>.
 				</div>
 			)}
 		</div>

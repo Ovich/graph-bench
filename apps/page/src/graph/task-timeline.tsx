@@ -82,7 +82,7 @@ export function TaskTimeline(props: {
 			data-component="graph-timeline"
 		>
 			<div className="task-line head">
-				<span>node</span>
+				<span>step</span>
 				<ClockHead lane={lane} whole wide />
 			</div>
 			{nodes.map(([id, tasks]) => {
