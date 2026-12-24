@@ -336,7 +336,7 @@ function standsAnswer(
 ): VerbAnswer {
 	const { records } = context;
 	const state = stateOf(records, experiment);
-	const { address, phase, question, cases, goodEnough, samples } = state;
+	const { address, phase, question, goodEnough, samples } = state;
 	const versions = state.versions.filter((each) => !each.original);
 	const original = originalIn(records, experiment);
 	const stage = phase === "running" ? Overview.stageNow(records) : undefined;
@@ -345,6 +345,7 @@ function standsAnswer(
 	const newest = versions.at(-1);
 	const firstNext = Overview.nextLineOf(stage);
 	const {
+		cases,
 		recorded,
 		conversations = [],
 		noCase,
@@ -352,8 +353,8 @@ function standsAnswer(
 	// a conversation is a case (runs-cases-waves#D6): those its versions ran on, of those there are, as the page counts
 	const casesText = !recorded
 		? "no case yet"
-		: cases.threads && cases.threads < recorded
-			? `${cases.threads} of ${recorded} cases`
+		: cases && cases < recorded
+			? `${cases} of ${recorded} cases`
 			: plural(recorded, "case");
 	return answerOf(
 		context,

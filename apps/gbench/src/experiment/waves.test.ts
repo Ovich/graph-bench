@@ -134,7 +134,7 @@ test("the page: a wave each, the progress of each, one comparison", async () => 
 		true,
 	]);
 	expect(shown?.comparisons).toHaveLength(1);
-	expect(shown?.cases).toBe(3);
+	expect(Overview.of(shop.records).experiments[0]?.cases).toBe(3);
 }, 20_000);
 
 test("names, then a number: the names exactly, then so many conversations beside theirs; the answer says which were picked", async () => {

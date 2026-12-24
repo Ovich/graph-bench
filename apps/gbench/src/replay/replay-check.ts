@@ -155,13 +155,13 @@ async function stepsHolding(
 		const path = [...enclosingOf(found).map(({ node }) => node), found.node];
 		if (!isDrawn(found.parent ? insideIds : topIds, path))
 			throw new ReplayEnded(
-				{ kind: "refused" },
-				`not replayable: ${versionName}'s ${found.graph} has no node ${path.slice(0, 2).join(":")}`,
+				{ kind: "refused", stepGoneFrom: versionName },
+				`not replayable: ${versionName}'s ${found.graph} has no node ${path.slice(0, 2).join(":")}; its steps: ${topSteps.join(", ")}`,
 			);
 	}
 	if (through !== undefined && !topIds.includes(through))
 		throw new ReplayEnded(
-			{ kind: "refused" },
+			{ kind: "refused", stepGoneFrom: versionName },
 			`not replayable: ${versionName}'s ${cases[0]?.graph} has no step ${through}; its steps: ${topSteps.join(", ")}`,
 		);
 	return topSteps;

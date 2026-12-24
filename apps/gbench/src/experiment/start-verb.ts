@@ -2,7 +2,7 @@
 // no case, no question, nothing sent (runs-cases-waves#D3). What is played after is its cases. Typed again while it runs,
 // it goes on; another step, final step or original, or one that ended, and a new one opens.
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 import {
 	EXIT,
 	type RubricChange,
@@ -10,15 +10,18 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { Compare } from "../compare";
+import { Discovery } from "../discovery";
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { localTimeText } from "../lib/local-time";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, Records } from "../records";
+import { Runs } from "../runs";
 import { Versions } from "../versions";
 import {
 	casesThere,
+	conversationsText,
 	lackingTexts,
 	noneTaggedText,
 	playNext,
@@ -131,7 +134,11 @@ async function started(
 ): Promise<VerbAnswer> {
 	const { records, folder } = context;
 	const held = runningOf(context, path);
-	const planned = planOf(records, folder, path, held?.setup);
+	const planned = await (held
+		? planOf(records, folder, path, held.setup)
+		: planOf(records, folder, path, undefined, (graph) =>
+				Discovery.stepsServed(Runs.discoveryOf(context), graph),
+			));
 	if ("refused" in planned) {
 		if (!held) setupNoted(records, folder, path);
 		return refused(
@@ -146,8 +153,9 @@ async function started(
 	const { experiment, changes, ended } = held
 		? { ...(await takenAgain(context, held, plan)), ended: undefined }
 		: await begun(context, plan);
-	const { order, lacking } = casesThere(context, experiment);
-	const conversations = order.length;
+	const there = casesThere(context, experiment);
+	const { lacking } = there;
+	const conversations = there.conversations;
 	const newest = experiment.setup.versions.findLast(
 		(name) => samplesOf(records, experiment.n, name).length,
 	);
@@ -168,7 +176,7 @@ async function started(
 			[
 				`${experimentAddress(experiment.n)} ${held ? "goes on" : "opened"}`,
 				measuredFromText(folder, plan.original),
-				...(conversations ? [plural(conversations, "conversation")] : []),
+				...(conversations ? [conversationsText(there)] : []),
 			].join(" · "),
 			...(ended
 				? [`  ${experimentAddress(ended.n)} ends, its results kept`]

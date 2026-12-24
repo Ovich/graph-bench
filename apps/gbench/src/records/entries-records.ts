@@ -70,6 +70,8 @@ type PoolEntryShown = PoolEntry & {
 	/** The conversation it was in: its root application entry's thread, else that root's run (T131); never anything of the
 	 * nested call's own config or input. */
 	rootThread: string;
+	/** What the tags of that conversation's turns say, in the order they were said, whichever of them are cases. */
+	threadTags: string[];
 	recording?: number;
 	/** `fixes@1a2b3c4` (T15b): every checkout's runs are one pool, a case from changed code is told by it. */
 	code: string;
@@ -568,16 +570,23 @@ function casesOf(
 			LEFT JOIN entries t ON t.entry = e.root
 			WHERE e.graph_id = ? AND e.replay IS NULL AND r.status = 'success' ORDER BY e.started_at DESC, e.rowid DESC`,
 		)
-		.all(graph)
-		.filter((row) =>
-			isAsked({
-				graphId: graph,
-				name: row.case_name,
-				threadId: row.thread,
-				startedAt: row.started_at,
-				...(row.recording === null ? {} : { recording: row.recording }),
-			}),
-		);
+		.all(graph);
+	const threadTags = new Map<string, string[]>();
+	for (const { root_thread, tags } of rows.toReversed())
+		if (tags)
+			threadTags.set(root_thread, [
+				...(threadTags.get(root_thread) ?? []),
+				...JSON.parse(tags),
+			]);
+	const asked = rows.filter((row) =>
+		isAsked({
+			graphId: graph,
+			name: row.case_name,
+			threadId: row.thread,
+			startedAt: row.started_at,
+			...(row.recording === null ? {} : { recording: row.recording }),
+		}),
+	);
 	const newest = new Map<string, EntryHead>();
 	const history: { entry: EntryHead; countedAs: EntryHead }[] = [];
 	const kept: {
@@ -585,7 +594,7 @@ function casesOf(
 		entry: EntryHead;
 		hashes: CaseHashes;
 	}[] = [];
-	for (const row of rows) {
+	for (const row of asked) {
 		const entry = headOf(row);
 		const hashes = reads.entries.hashesOfHead(entry);
 		const same = `${hashes.inputHash}/${hashes.snapshotHash}`;
@@ -596,7 +605,7 @@ function casesOf(
 			kept.push({ row, entry, hashes });
 		}
 	}
-	return { kept, history };
+	return { kept, history, threadTags };
 }
 
 /** The pool (store-capture §3a): a graph's cases, those of the runs asked for, oldest first. */
@@ -606,29 +615,29 @@ export function poolOf(
 	graph: string,
 	isAsked?: (run: PoolRun) => boolean,
 ): PoolEntryShown[] {
-	return casesOf(database, reads, graph, isAsked)
-		.kept.reverse()
-		.map(({ row, entry, hashes }) => {
-			return {
-				case: row.case_name,
-				entry: entry.entry,
-				thread: row.thread,
-				rootThread: row.root_thread,
-				...(row.recording === null ? {} : { recording: row.recording }),
-				code: codeWords({
-					commit: row.commit_sha,
-					...(row.branch ? { branch: row.branch } : {}),
-				}),
-				graph,
-				origin: entry.origin,
-				tags: entry.tags ?? [],
-				...hashes,
-				...(row.parent_graph ? { parentGraph: row.parent_graph } : {}),
-				startedAt: entry.startedAt,
-				keptAt: row.kept_at ?? entry.startedAt,
-				...(entry.notHermetic ? { notHermetic: true as const } : {}),
-			};
-		});
+	const { kept, threadTags } = casesOf(database, reads, graph, isAsked);
+	return kept.reverse().map(({ row, entry, hashes }) => {
+		return {
+			case: row.case_name,
+			entry: entry.entry,
+			thread: row.thread,
+			rootThread: row.root_thread,
+			...(row.recording === null ? {} : { recording: row.recording }),
+			code: codeWords({
+				commit: row.commit_sha,
+				...(row.branch ? { branch: row.branch } : {}),
+			}),
+			graph,
+			origin: entry.origin,
+			tags: entry.tags ?? [],
+			threadTags: threadTags.get(row.root_thread) ?? [],
+			...hashes,
+			...(row.parent_graph ? { parentGraph: row.parent_graph } : {}),
+			startedAt: entry.startedAt,
+			keptAt: row.kept_at ?? entry.startedAt,
+			...(entry.notHermetic ? { notHermetic: true as const } : {}),
+		};
+	});
 }
 
 /** The meta mark of the case hash that names the run's own ids by placeholder (T89): the pool re-hashed once under it. */

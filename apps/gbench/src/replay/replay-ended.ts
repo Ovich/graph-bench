@@ -3,7 +3,10 @@ import type { SampleRecord } from "../records";
 /** How a replay ended with no sample that counts, or with one its version's own run failed. */
 type ReplayEnd =
 	/** It cannot be done, said before any spend, with the line to try instead: a refusal, exit 2. */
-	| { kind: "refused" }
+	| {
+			kind: "refused" /** The version whose graph has no such step (runs-cases-waves, rule 9). */;
+			stepGoneFrom?: string;
+	  }
 	/** It came to a step nobody said is safe to run: stopped before it, and every other with it. */
 	| { kind: "unsafe" }
 	/** The model's API refused it for its rate or capacity limit: sent again later, never a failure. */

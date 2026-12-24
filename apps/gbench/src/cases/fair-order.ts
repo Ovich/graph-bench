@@ -3,7 +3,7 @@
 // nobody chose and which more of them coming in never turns round.
 import { createHash } from "node:crypto";
 import type { CaseRecord, Records } from "../records";
-import { conversationOf } from "./threads";
+import { conversationOf, threadsOf } from "./threads";
 
 /** A case that can be replayed, before any of it is pinned: enough to choose it by. */
 export interface ListedCase {
@@ -13,6 +13,8 @@ export interface ListedCase {
 	run: string;
 	/** What a verdict counts it as. */
 	conversation: string;
+	/** The thread it was recorded on; none where its run had none. */
+	thread?: string;
 	/** Its conversation's name where the project's case tags group it, a person or a source (T14). */
 	group?: string;
 	startedAt: string;
@@ -75,12 +77,43 @@ export function drawOrder(
 	return [...first, ...again, ...others];
 }
 
+/**
+ * Every conversation there is, with the cases of it drawn already, by name: those that can be replayed, and those of the
+ * cases drawn that nothing lists any more. The one count of an experiment's conversations.
+ */
+export function conversationsThere(
+	records: Records,
+	listed: readonly ListedCase[],
+	drawn: readonly string[],
+): Map<string, string[]> {
+	const there = new Map(
+		listed.map(({ conversation }) => [conversation, [] as string[]]),
+	);
+	const conversationsOf = conversationsByName(records, listed);
+	const countedAs = threadsOf(
+		drawn.flatMap((name) => records.cases.get(name) ?? []),
+	);
+	for (const names of Map.groupBy(countedAs.keys(), (name) =>
+		countedAs.get(name),
+	).values()) {
+		const its = names.flatMap(conversationsOf);
+		const id = its.find((each) => there.has(each)) ?? its[0] ?? "";
+		there.set(id, [...(there.get(id) ?? []), ...names]);
+	}
+	return there;
+}
+
 /** A case's conversation, and the one its input was recorded on again since (T89: the same case on another thread). */
 function conversationsByName(
 	records: Records,
 	listed: readonly ListedCase[],
 ): (name: string) => string[] {
 	const byName = new Map(listed.map((each) => [each.name, each.conversation]));
+	const byThread = new Map(
+		listed.flatMap(({ thread, conversation }) =>
+			thread ? [[thread, conversation]] : [],
+		),
+	);
 	const bySame = new Map(
 		listed.flatMap(({ sameAs, conversation }) =>
 			sameAs ? [[sameAs, conversation]] : [],
@@ -94,6 +127,11 @@ function conversationsByName(
 		const there = byName.get(name);
 		if (there) return [there];
 		const held = records.cases.get(name);
-		return held ? [conversationOf(held), againOf(held) ?? []].flat() : [];
+		return held
+			? [
+					byThread.get(held.thread ?? "") ?? conversationOf(held),
+					againOf(held) ?? [],
+				].flat()
+			: [];
 	};
 }

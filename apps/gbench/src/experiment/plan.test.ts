@@ -8,6 +8,7 @@ import { git } from "../lib/git-fixture";
 import { Versions } from "../versions";
 import { everyCaseChecked } from "./cases-checked.fixture";
 import { permissionsMissing } from "./permissions";
+import { planOf } from "./plan";
 import { FILE, MODEL, shopWith } from "./shop.fixture";
 import { startVerb } from "./start-verb";
 
@@ -542,4 +543,26 @@ test("V5-m10: the leave list writes ~ for the agent's own home alone; the bench'
 	expect(named).toContain(
 		`Read(${whole(join(homedir(), ".graph-bench", "projects", "1a2b", "judges"))}/**)`,
 	);
+});
+
+test("a step its graph's server doesn't draw is refused with the steps it has, recorded or not; one it draws, or ran, opens (rule 9)", async () => {
+	const shop = shopWith();
+	const drawn = async () => ["plan", "write", "send", "polish"];
+	const planned = (step: string, served = drawn) => {
+		shop.write(FILE.replace("shop/write", `shop/${step}`));
+		return planOf(shop.records, shop.folder, shop.path, undefined, served);
+	};
+	expect(await planned("wrte")).toMatchObject({
+		refused:
+			"experiment.yaml: 1 fault\n  line 4: work_on: shop has no step wrte; its steps: plan, write, send, polish",
+	});
+	expect(await planned("polish")).toMatchObject({
+		plan: { read: { workOn: { step: "polish" } } },
+	});
+	// it ran, whatever the server draws now; and no server answering, it may be new
+	expect(await planned("write", async () => ["plan"])).toHaveProperty("plan");
+	expect(await planned("wrte", async () => undefined as never)).toHaveProperty(
+		"plan",
+	);
+	shop.records.close();
 });

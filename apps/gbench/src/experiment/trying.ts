@@ -22,6 +22,7 @@ import {
 	casesPicked,
 	casesThere,
 	casesThereText,
+	conversationsText,
 	noneTaggedText,
 	playNext,
 } from "./cases-picked";
@@ -153,10 +154,12 @@ function retagged({ records, notes }: VerbContext<Records>): void {
 
 /**
  * The running experiment, else the newest goes on, its file as it is now: questions changed are asked from here on, and
- * which versions were not asked them is said. A file that now asks for another experiment changes nothing of this one.
+ * which versions are not asked them is said, `asked` of this line aside. A file that now asks for
+ * another experiment changes nothing of this one.
  */
 export async function experimentToTry(
 	context: VerbContext<Records>,
+	asked: VersionAsked,
 ): Promise<ExperimentRecord> {
 	const { records, folder, notes } = context;
 	const [newest] = records.experiments.list();
@@ -183,7 +186,7 @@ export async function experimentToTry(
 				) as ExperimentFile)
 			: undefined;
 	if (given && Bun.deepEquals(given, read)) return running;
-	const planned = planOf(records, folder, path, running.setup);
+	const planned = await planOf(records, folder, path, running.setup);
 	// nothing is sent on questions that are being changed (runs-cases-waves#D3)
 	if ("refused" in planned) throw new Stopped(planned.refused, planned.next);
 	const { plan } = planned;
@@ -195,9 +198,15 @@ export async function experimentToTry(
 	}
 	const { experiment, changes } = fileTaken(context, running, plan);
 	const original = originalIn(records, experiment);
+	const isAskedNow = (name: string) =>
+		"name" in asked
+			? name === asked.name
+			: records.versions.get(name)?.commit === asked.commit;
 	const behind = experiment.setup.versions.filter(
 		(name) =>
-			name !== original && judgedOnOf(records, experiment, name) !== undefined,
+			name !== original &&
+			!isAskedNow(name) &&
+			judgedOnOf(records, experiment, name) !== undefined,
 	);
 	if (changes.length)
 		notes?.push(
@@ -274,7 +283,7 @@ function askedOfIt(
 	}
 	if (typeof cases === "number" && names.length < cases)
 		context.notes?.push(
-			`${plural(names.length, "conversation")} there, not ${cases}: the same line takes more once they are in`,
+			`${conversationsText(there as CasesThere, "there")}, not ${cases}: the same line takes more once they are in`,
 		);
 	// picked up with nothing said, it is what it was asked
 	const isAsBefore = !there && had.length > 0 && replays === undefined;

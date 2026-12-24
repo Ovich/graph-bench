@@ -2,6 +2,7 @@
 import {
 	type CasesFound,
 	casesAsked,
+	conversationsThere,
 	drawOrder,
 	type ListedCase,
 } from "../cases";
@@ -16,6 +17,7 @@ import {
 	casesAskedOf,
 	casesByHow,
 	casesDrawn,
+	casesUsed,
 	confirmingOn,
 	pickedOf,
 } from "./waves";
@@ -41,6 +43,9 @@ export function casesTyped(typed: string): CasesTyped | undefined {
 /** The recorded cases a line chooses from, in the order a count takes them. */
 export interface CasesThere {
 	order: string[];
+	/** Every conversation there is, and of those the ones a count passes over, a case of theirs being picked by name. */
+	conversations: number;
+	picked: number;
 	listed: ListedCase[];
 	/** Those its versions were asked to run on already, still there to be named whatever was recorded since. */
 	met: string[];
@@ -101,12 +106,22 @@ export function casesThere(
 	const own = version === undefined ? [] : casesAskedOf(setup, version);
 	const { drawn, named } = casesByHow(setup);
 	const first = own.filter((name) => !picked.includes(name));
+	const never = named.filter((name) => !first.includes(name));
+	const conversations = [
+		...conversationsThere(context.records, listed, casesUsed(setup)).values(),
+	];
 	return {
 		order: drawOrder(context.records, listed, {
 			first,
 			drawn,
-			never: named.filter((name) => !first.includes(name)),
+			never,
 		}),
+		conversations: conversations.length,
+		picked: conversations.filter(
+			(names) =>
+				names.some((name) => never.includes(name)) &&
+				!names.some((name) => first.includes(name)),
+		).length,
 		listed,
 		met: casesDrawn(setup),
 		of: stepText(setup.file.read.workOn),
@@ -140,6 +155,8 @@ export function casesUnmet(
 	return {
 		...there,
 		order,
+		conversations: conversations.size,
+		picked: 0,
 		listed: there.listed.filter((each) => conversations.has(each.conversation)),
 		met: first,
 	};
@@ -162,13 +179,21 @@ export function noneTaggedText(
 		: undefined;
 }
 
+/** `8 conversations`, or `8 conversations, 1 picked by name`: a picked case's is there, and a count never draws it (runs-cases-waves#D5). */
+export const conversationsText = (
+	{ conversations, picked }: Pick<CasesThere, "conversations" | "picked">,
+	/** Of what, or where, in the words that follow the count. */
+	where = "",
+): string =>
+	`${plural(conversations, "conversation")}${where && ` ${where}`}${picked ? `, ${picked} picked by name` : ""}`;
+
 /** `9 conversations of shop/write`; none yet, why, as far as what was recorded says. */
-export const casesThereText = ({ order, of, lacking }: CasesThere): string =>
+export const casesThereText = (there: CasesThere): string =>
 	[
-		order.length
-			? `${plural(order.length, "conversation")} of ${of}`
-			: `no case of ${of} yet`,
-		...lackingTexts(lacking),
+		there.conversations
+			? conversationsText(there, `of ${there.of}`)
+			: `no case of ${there.of} yet`,
+		...lackingTexts(there.lacking),
 	].join("; ");
 
 /** Why runs that came in are no case, by what they lack. */

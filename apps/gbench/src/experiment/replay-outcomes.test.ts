@@ -202,3 +202,40 @@ test("D4-6: a version stopped mid-replays reads stopped while another line takes
 	release();
 	await taking;
 });
+
+test("a version whose graph lost the step is refused; next is what it changed, never the line refused (rule 9, V1-27)", async () => {
+	const shop = shopWith();
+	await shop.start();
+	const sender = shop.ways.sender as NonNullable<typeof shop.ways.sender>;
+	const lostFrom = (gone: string) => {
+		shop.ways.sender = (...reach) => {
+			const its = sender(...reach);
+			return {
+				...its,
+				check: (version, cases) => {
+					if (version === gone)
+						throw new ReplayEnded(
+							{ kind: "refused", stepGoneFrom: gone },
+							`not replayable: ${gone}'s shop has no node write; its steps: plan, send`,
+						);
+					return its.check(version, cases);
+				},
+			};
+		};
+	};
+	const folder = shop.worktree("a", REPLY);
+	lostFrom("v1");
+	const refused = await shop.tryIt(folder);
+	expect(refused.exit).toBe(EXIT.refused);
+	expect(refused.text).toContain(
+		"its steps: plan, send\nput the step back in its graph and commit, then try it again",
+	);
+	const shortOf = (name: string) =>
+		shop.records.versions.get(name)?.commit.slice(0, 7);
+	expect(refused.next).toEqual([
+		`git diff ${shortOf("original")} ${shortOf("v1")}`,
+	]);
+	lostFrom("original");
+	expect((await shop.tryIt(folder)).next).toEqual(["gbench show shop"]);
+	shop.records.close();
+});

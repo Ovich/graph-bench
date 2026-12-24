@@ -476,6 +476,32 @@ test("a question changed is asked of a version tried again, on the replays there
 	expect(shop.records.experiments.list()).toHaveLength(1);
 });
 
+test("the version a line asks the changed question is not said to keep its earlier result (V1-28)", async () => {
+	const shop = shopWith();
+	await shop.start();
+	const folder = shop.worktree("a", FIRST);
+	await shop.judged(shop.tryIt(folder));
+	const asking = (name: string) =>
+		shop.write(
+			FILE.replace(
+				"    kind:",
+				`    ${name}: { yes or no: Does it promise only what it can keep? }\n    kind:`,
+			),
+		);
+	const changed = (name: string) =>
+		`the questions changed (${name}): each version is asked them when it is tried again, on the replays kept`;
+	asking("facts");
+	shop.context.notes = [];
+	await shop.judged(shop.tryIt("v1"));
+	expect(shop.context.notes).toContain(changed("facts"));
+	asking("claims-shown-not-asserted");
+	shop.context.notes = [];
+	// by its folder, its commit v1's: the same
+	await shop.judged(shop.tryIt(folder));
+	expect(shop.context.notes.join("\n")).not.toContain("until then");
+	shop.records.close();
+});
+
 test("try goes on with questions changed, a start not needed: the version is judged on them, the others named, read on the questions they were asked", async () => {
 	const shop = shopWith();
 	shop.context.notes = [];

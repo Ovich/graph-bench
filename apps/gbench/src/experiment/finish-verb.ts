@@ -190,7 +190,7 @@ async function confirmedOn(
 		...(cases === undefined ? [] : ["--cases", String(cases)]),
 	);
 	Work.pickedUpBy(line);
-	const running = await experimentToTry(context);
+	const running = await experimentToTry(context, { name });
 	if (version.original)
 		throw new Stopped(
 			`${name} is what a version is confirmed against: finish takes a version`,

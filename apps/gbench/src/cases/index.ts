@@ -3,7 +3,7 @@
 // its pinned seed. Hides the checkpoints, tasks, calls and entries it is read from.
 // Never imports replay/.
 import type { CaseRecord, Records } from "../records";
-import { conversationOf, inputOf, threadsOf } from "./threads";
+import { inputOf, threadsOf } from "./threads";
 
 export {
 	type CaseRefusal,
@@ -27,7 +27,7 @@ export {
 	conversationsPlayed,
 	runsRecorded,
 } from "./conversations";
-export { drawOrder, type ListedCase } from "./fair-order";
+export { conversationsThere, drawOrder, type ListedCase } from "./fair-order";
 export { firstMessageOf, inFewWords } from "./first-words";
 export {
 	type PoolAsked,
@@ -43,7 +43,6 @@ export const Cases = {
 		found.seed !== undefined,
 	inputOf,
 	threadsOf,
-	conversationOf,
 	/** How many cases, and how many a verdict counts them as. */
 	countedOf: (cases: readonly CaseRecord[]) => ({
 		count: cases.length,

@@ -186,7 +186,7 @@ test("V1-19, V1-23, V1-22: a confirmation is one box from its first replay to it
 		seen(shop).comparisons.find(({ n }) => n === confirmation) ?? {};
 	expect(box?.endedAt).toBe(judgedAt);
 	expect((box?.startedAt ?? "") < at).toBe(true);
-	expect(seen(shop).cases).toBe(16);
+	expect(Overview.of(shop.records).experiments[0]?.cases).toBe(16);
 	expect(
 		showExperiment(shop.context, {
 			verb: "show",

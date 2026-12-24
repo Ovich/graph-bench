@@ -11,7 +11,7 @@ import { itselfOf } from "./original-alone";
 import { originalReplaysOf } from "./original-replays";
 import { purgeExperiment } from "./purge-experiment";
 import { pairsSince, replaysOf } from "./replay-pairs";
-import { casesDrawn, casesUsed } from "./waves";
+import { casesUsed } from "./waves";
 import { Work } from "./work";
 
 export { finishVerbOf } from "./finish-verb";
@@ -49,7 +49,6 @@ export const Experiment = {
 	originalReplaysOf,
 	/** Those asked since its newest comparison was drawn, a later wave under way. */
 	pairsSince,
-	casesDrawn,
 	casesUsed: (records: Records, n: number): string[] => {
 		const record = records.experiments.get(n);
 		return record ? casesUsed(record.setup) : [];

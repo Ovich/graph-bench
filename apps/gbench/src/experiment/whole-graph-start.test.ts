@@ -124,7 +124,7 @@ function projectWith(invocations: string[][]) {
 	/** What a try says before it asks for any case: its file taken, a tags script changed said. */
 	const taken = async () => {
 		const notes: string[] = [];
-		await experimentToTry({ ...context, notes });
+		await experimentToTry({ ...context, notes }, { name: "v1" });
 		return notes;
 	};
 	return { folder, records, start, taken, keep, context };

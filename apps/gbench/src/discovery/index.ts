@@ -46,6 +46,23 @@ async function structure(
 		: undefined;
 }
 
+/** A served graph's steps by name, a subgraph and its own among them; none where no server answers for it. */
+async function stepsServed(
+	discovery: AttachedGraphs,
+	graphId: string,
+): Promise<string[] | undefined> {
+	const drawing = await structure(discovery, graphId).catch(() => undefined);
+	return (
+		drawing && [
+			...new Set(
+				drawing.nodes
+					.flatMap(({ id }) => id.split(":"))
+					.filter((step) => !step.startsWith("__")),
+			),
+		]
+	);
+}
+
 /**
  * What an instance's discovery lets its callers do (c1-F12): the watch's tick and the start's attach, a graph's row
  * and connection, a server's connection, a run's graph by its assistant; the rest stays inside.
@@ -83,6 +100,7 @@ export const Discovery = {
 	/** The graph's first-run line without the network, for the read API (fixes#D7, v2-F4). */
 	open,
 	structure,
+	stepsServed,
 	schemas,
 	inputExample,
 	firstRunLine,

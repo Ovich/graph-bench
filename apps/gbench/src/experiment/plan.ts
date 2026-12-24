@@ -33,13 +33,15 @@ export interface Plan {
 
 export type Planned = { plan: Plan } | { refused: string; next: string[] };
 
-export function planOf(
+export async function planOf(
 	records: Records,
 	folder: string,
 	path: string,
 	/** The experiment that goes on with this file: its original stays, whatever came since. */
 	held?: Pick<ExperimentSetup, "original" | "rubric">,
-): Planned {
+	/** A graph's steps as its server draws them; none where no server answers. */
+	stepsServed?: (graph: string) => Promise<readonly string[] | undefined>,
+): Promise<Planned> {
 	if (!existsSync(path)) return { refused: `no file ${path}`, next: [] };
 	const { file, lines, unfilled, ...given } = readExperimentFile(
 		readFileSync(path, "utf8"),
@@ -53,7 +55,7 @@ export function planOf(
 	const places = scriptPlacesOf(records, path);
 	const read = withPrograms(file, places);
 	const found = new Faults(read, lines, faults);
-	stepFaults(found, read, records, folder);
+	await stepFaults(found, read, records, folder, stepsServed);
 	questionFaults(found, read, places);
 	const lacking = addressesWithNoRun(records, read.workOn.graph, read.cases);
 	if (lacking.length) found.at("cases", lacking.join("; "), "from");
@@ -149,15 +151,17 @@ function packagesFault(
 }
 
 /**
- * The steps the file names, held against those recorded, whenever that was: one that ran in none may be new, so it is told;
- * a graph nobody serves and nobody recorded is no graph.
+ * The steps the file names, held against those recorded, whenever that was: one that ran in none may be new, so it is told,
+ * unless the graph's server draws no such step (runs-cases-waves, rule 9): then no play can bring it a case.
+ * A graph nobody serves and nobody recorded is no graph.
  */
-function stepFaults(
+async function stepFaults(
 	found: Faults,
 	{ workOn, final }: ExperimentFile,
 	records: Records,
 	folder: string,
-): void {
+	stepsServed?: Parameters<typeof planOf>[4],
+): Promise<void> {
 	const { graph, step } = workOn;
 	const runs = records.runs.list({ graphId: graph, limit: RUNS_FOR_STEPS });
 	if (!step || !runs.length) found.atIf("work_on", unservedText(folder, graph));
@@ -167,13 +171,24 @@ function stepFaults(
 			"final",
 			`${stepText(final)} is in another graph than ${stepText(workOn)}: join the two in one small graph and record its conversations`,
 		);
-	if (!runs.length) return;
 	const tasks = runs.map((run) => records.state.tasksOf(run));
 	const steps = new Set(tasks.flat().map((task) => task.node));
 	steps.delete("__start__");
 	const unknown = [step, ...(final ? [final.step] : [])].filter(
 		(each) => !steps.has(each),
 	);
+	const served = unknown.length ? await stepsServed?.(graph) : undefined;
+	if (served)
+		for (const [line, each] of [
+			["work_on", step],
+			["final", final?.graph === graph ? final.step : undefined],
+		] as const)
+			if (each && !steps.has(each) && !served.includes(each))
+				found.at(
+					line,
+					`${graph} has no step ${each}; its steps: ${served.join(", ")}`,
+				);
+	if (!runs.length) return;
 	for (const each of new Set(unknown))
 		found.facts.push(
 			`${each} ran in nothing recorded of ${graph}; the steps that did: ${[...steps].join(", ")}`,

@@ -45,7 +45,6 @@ const viewOf = (more: Partial<ExperimentState> = {}): SetupView => ({
 		versions: [],
 		rubric: questions(1, "Does every fact come from the source?"),
 		disputed: ["r44"],
-		cases: { count: 12, threads: 9 },
 		rubrics: [questions(1, "Does every fact come from the source?")],
 		spent: 0.42,
 		samples: { own: 36, reused: 55 },
@@ -64,7 +63,7 @@ const render = (view: SetupView, rubric?: number) =>
 
 test("the cases: how many were worked on and every run recorded, each with its run, a disputed one marked", () => {
 	const html = render(viewOf());
-	expect(html).toContain("<b>12</b><span>worked on</span>");
+	expect(html).toContain("<b>3</b><span>worked on</span>");
 	expect(html).toContain("<b>18</b><span>recorded runs</span>");
 	expect(html).toContain("<b>$0.42</b><span>spent</span>");
 	expect(html).toMatch(/<code>r44<\/code>(?:(?!r45).)*>disputed</);

@@ -32,19 +32,32 @@ export const conversationOf = ({
 	sourceRun,
 }: CaseRecord): string => group || thread || `${graph}/${sourceRun}`;
 
+/** The group of each thread, by its thread: the first its turns name, in the order they were said. A tag joins the threads of
+ * one person or source (T14) and never splits one: a thread is one person's, whichever of its turns are tagged. */
+function groupsByThread(cases: readonly CaseRecord[]): Map<string, string> {
+	const groups = new Map<string, string>();
+	for (const { thread, group } of cases.toSorted((one, other) =>
+		one.startedAt.localeCompare(other.startedAt),
+	))
+		if (thread && group && !groups.has(thread)) groups.set(thread, group);
+	return groups;
+}
+
 /**
  * What each case counts as, by name: cases of one thread, the turns of one conversation, or of one recorded input are
  * not independent and count as one, joined through either. A run with no thread stands for itself.
  */
-export const threadsOf = (cases: readonly CaseRecord[]): Map<string, string> =>
-	conversationsJoined(
+export function threadsOf(cases: readonly CaseRecord[]): Map<string, string> {
+	const groups = groupsByThread(cases);
+	return conversationsJoined(
 		cases.map((each) => ({
 			name: each.name,
-			conversation: conversationOf(each),
+			conversation: groups.get(each.thread ?? "") ?? conversationOf(each),
 			// a whole graph's case is its conversation alone, its root's thread (T131 reopened): never joined by its input
 			...(each.seed ? {} : { input: inputOf(each) }),
 		})),
 	);
+}
 
 /** The same, of cases known by their conversation and by what their input is told from the others by. */
 export function conversationsJoined(

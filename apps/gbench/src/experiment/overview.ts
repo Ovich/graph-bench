@@ -48,7 +48,7 @@ import { Work } from "./work";
 /** An experiment as its own tables say it. */
 export type ExperimentShown = Omit<
 	OverviewExperiment,
-	"recorded" | "conversations"
+	"cases" | "recorded" | "conversations"
 >;
 
 const isSelfCheck = ({ setup }: ComparisonRecord) => setup.a === setup.b;
@@ -664,7 +664,6 @@ function experimentShown(
 		},
 		step: state.workOn,
 		...(state.final ? { final: state.final } : {}),
-		cases: state.cases.threads,
 		spent: state.spent,
 		questions: state.rubric.criteria,
 		versions,

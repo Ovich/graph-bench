@@ -7,7 +7,7 @@ import type {
 	SetupView,
 } from "@graph-bench/contracts";
 import { useEffect, useRef, useState } from "react";
-import { countOf, dollarsOf } from "../lib/amount-words";
+import { dollarsOf } from "../lib/amount-words";
 import { DataGrid } from "../lib/data-grid";
 import { isNotThere, ReadProblem } from "../lib/read-problem";
 import { useRetriedRead } from "../lib/use-read-json";
@@ -115,12 +115,12 @@ function Figure(props: {
 }
 
 function SetupCases({ view }: { view: SetupView }) {
-	const { cases, disputed, spent } = view.experiment;
+	const { disputed, spent } = view.experiment;
 	return (
 		<div className="xw-step" data-component="SetupCases">
 			<h2>Cases</h2>
 			<div className="xw-figures">
-				<Figure value={cases.count} words="worked on" />
+				<Figure value={view.cases.length} words="worked on" />
 				<Figure value={view.recordings} words="recorded runs" />
 				<Figure value={dollarsOf(spent)} words="spent" />
 			</div>

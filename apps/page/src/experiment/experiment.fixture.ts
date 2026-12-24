@@ -194,7 +194,6 @@ export const detail = {
 		workOn: "agent/write",
 		by: {},
 		disputed: [],
-		cases: { count: 3, threads: 2 },
 		versions: [],
 		spent: 0.42,
 		samples: { own: 12, reused: 0 },

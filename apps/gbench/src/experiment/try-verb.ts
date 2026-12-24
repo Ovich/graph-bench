@@ -139,8 +139,8 @@ async function tried(
 	asked: TryAsked,
 ): Promise<VerbAnswer> {
 	const { records } = context;
-	const running = await experimentToTry(context);
 	const typed = asked.version();
+	const running = await experimentToTry(context, typed);
 	const isAskedMore = Boolean(asked.only || asked.cases || asked.replays);
 	const version = versionOf(context, typed, running.setup.versions, (twin) =>
 		isAskedMore
@@ -383,13 +383,7 @@ function moreOnPicked(
 ): string[] {
 	const picked = pickedOf(experiment.setup, name);
 	if (casesAskedOf(experiment.setup, name).length > picked.length) return [];
-	const { listed } = casesThere(context, experiment);
-	const conversationsOf = (cases: typeof listed) =>
-		new Set(cases.map(({ conversation }) => conversation));
-	const met = conversationsOf(
-		listed.filter((each) => picked.includes(each.name)),
-	);
-	const others = [...conversationsOf(listed)].filter((each) => !met.has(each));
+	const others = casesThere(context, experiment, name).order;
 	return [
 		`more on ${picked.length > 1 ? "them" : "it"}: ${gbenchLine("try", name, "--cases", picked.join(","), "--replays", "<n>")}${others.length ? ` · others: ${gbenchLine("try", name, "--cases", "<n>")}, ${plural(others.length, "conversation")} there` : ""}`,
 	];

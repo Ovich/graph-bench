@@ -56,7 +56,7 @@ export function setupResponse(
 	const record = records.experiments.get(Number(n));
 	if (!record) return missing(`no experiment ${n}`);
 	const state = Experiment.stateOf(records, record);
-	const cases = Cases.named(records, Experiment.casesDrawn(record.setup));
+	const cases = Cases.named(records, Experiment.casesUsed(records, record.n));
 	const [first] = cases;
 	const view: SetupView = {
 		experiment: state,

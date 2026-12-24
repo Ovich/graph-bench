@@ -25,6 +25,7 @@ import type { JudgesWait } from "./scored";
 import { Stopped } from "./stopped";
 import { wantedOf } from "./waves";
 import { LineLeft, Work } from "./work";
+import { lostStepLine } from "./work-folder";
 
 /** How the work reaches the world; a test gives its own. */
 export interface Ways {
@@ -136,6 +137,16 @@ const done = (
 						error.nextBefore(line),
 						EXIT.failed,
 					);
+				if (error instanceof ReplayEnded && error.end.kind === "refused") {
+					const { stepGoneFrom } = error.end;
+					if (stepGoneFrom)
+						return refused(
+							context,
+							kind,
+							`${error.message}\nput the step back in its graph and commit, then try it again`,
+							[lostStepLine(context, stepGoneFrom)],
+						);
+				}
 				if (error instanceof ReplayEnded || error instanceof VersionRefused)
 					return refused(
 						context,

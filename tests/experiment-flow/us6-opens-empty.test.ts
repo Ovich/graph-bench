@@ -63,6 +63,14 @@ agent:
 			try {
 				await gbench("attach", example.url ?? "");
 				await capSet({ gbench }, 1);
+				// the server draws the graph's steps: one it hasn't is refused before anything is played (rule 9)
+				writeFileSync(file, goal.replace(`/${step}\n`, `/${step}x\n`));
+				const refused = await gbench("start", "experiment.yaml");
+				expect(refused.code).toBe(2);
+				expect(refused.out).toMatch(
+					new RegExp(`has no step ${step}x; its steps: .*${step}`),
+				);
+				writeFileSync(file, goal);
 				const opened = await gbench("start", "experiment.yaml");
 				expect(opened.code).toBe(0);
 				expect(opened.out).toContain("exp:1 opened · measured from ");

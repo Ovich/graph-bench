@@ -4,13 +4,16 @@ import type {
 	ConversationThere,
 	OverviewExperiment,
 } from "@graph-bench/contracts";
-import { Cases, conversationsPlayed } from "../cases";
+import { conversationsPlayed, conversationsThere } from "../cases";
 import type { ExperimentRecord, Records } from "../records";
 import { casesFoundOf, lackingTexts, playNext } from "./cases-picked";
 import { originalIn, samplesOf } from "./experiment-state";
-import { casesDrawn, wantedOf } from "./waves";
+import { casesUsed, wantedOf } from "./waves";
 
-type Shown = Pick<OverviewExperiment, "recorded" | "conversations" | "noCase">;
+type Shown = Pick<
+	OverviewExperiment,
+	"cases" | "recorded" | "conversations" | "noCase"
+>;
 
 /**
  * Read apart from the experiments' own tables, as what is recorded moves it: worked out again once the records changed, or
@@ -37,16 +40,12 @@ function readConversations(
 		experiment,
 	);
 	const there = conversationsPlayed(records, graph, listed);
-	const itsConversation = new Map(
-		listed.map(({ name, conversation }) => [name, conversation]),
-	);
-	const casesOf = Map.groupBy(
-		Cases.named(records, casesDrawn(setup)),
-		(each) => itsConversation.get(each.name) ?? Cases.conversationOf(each),
-	);
-	const recorded = new Set([...there.map(({ id }) => id), ...casesOf.keys()])
-		.size;
-	if (setup.versions.length > 1) return { recorded };
+	const casesOf = conversationsThere(records, listed, casesUsed(setup));
+	const counted = {
+		cases: [...casesOf.values()].filter((names) => names.length).length,
+		recorded: casesOf.size,
+	};
+	if (setup.versions.length > 1) return counted;
 	const original = originalIn(records, experiment);
 	const wanted = wantedOf(setup, original);
 	const done = Map.groupBy(
@@ -55,12 +54,12 @@ function readConversations(
 	);
 	const why = lackingTexts(lacking).join("; ");
 	return {
-		recorded,
-		...(why && !recorded
+		...counted,
+		...(why && !counted.recorded
 			? { noCase: { why, next: playNext(records, lacking) } }
 			: {}),
 		conversations: there.map((each): ConversationThere => {
-			const names = (casesOf.get(each.id) ?? []).map(({ name }) => name);
+			const names = casesOf.get(each.id) ?? [];
 			const of = sum(names.map((name) => wanted.get(name) ?? 0));
 			const replayed = names.map((name) =>
 				Math.min(done.get(name)?.length ?? 0, wanted.get(name) ?? 0),

@@ -191,6 +191,32 @@ test("rule 4: a count passes over the conversation of a case picked by name; one
 	expect(casesThere(shop.context, running(shop), "v1").order).toContain(drawn);
 });
 
+test("one count of the conversations, in start, try, show and on the page: a picked case's is there, and said as picked (V1-10)", async () => {
+	const shop = shopOf({ conversations: 1 });
+	shop.write(ASKING);
+	await shop.start();
+	shop.record(8);
+	const v1 = shop.worktree("a", SOONER);
+	const alone = await shop.judged(shop.tryIt(v1, { cases: "r4" }));
+	expect(alone.next.join("\n")).toContain("7 conversations there");
+	const started = await shop.start();
+	expect(started.text.split("\n")[0]).toEndWith(
+		" · 8 conversations, 1 picked by name",
+	);
+	shop.context.notes = [];
+	await shop.judged(shop.tryIt(v1, { cases: "9" }));
+	expect(shop.context.notes).toContain(
+		"8 conversations there, 1 picked by name, not 9: the same line takes more once they are in",
+	);
+	expect(showExperiment(shop.context, SHOW).text).toContain(
+		"works on shop/write, 8 cases",
+	);
+	expect(Overview.of(shop.records).experiments[0]).toMatchObject({
+		cases: 8,
+		recorded: 8,
+	});
+});
+
 test("rule 7: a try reads the file as it is: a fault in it stops the line, nothing sent; right again, its questions are asked", async () => {
 	const shop = shopOf({ conversations: 1 });
 	shop.write(ASKING);

@@ -673,3 +673,42 @@ test("V5-m9: one draw names its cases one way: a run name a step's case holds al
 	const names = wholePool(records, "intake").cases.map(({ name }) => name);
 	expect(names).toEqual(["intake-r1", "intake-r2", "intake-r3"]);
 });
+
+test("a tags program that names only the first turns: each thread is one conversation, its name on every turn, whatever later turns are named", () => {
+	const turn = (thread: string, at: number) =>
+		invoked(`${thread}-${at}`, `${thread}-${at}`).map((text) => {
+			const said = JSON.parse(text);
+			return said.type === "invoke"
+				? JSON.stringify({ ...said, thread, t: NOW - 10_000 + at })
+				: text;
+		});
+	const people = ["ana", "ben", "cleo"];
+	const { records } = poolWith(
+		people.flatMap((person) => [1, 2, 3].map((at) => turn(person, at))),
+		{
+			"ana-1": ["group:Ana"],
+			"ben-1": ["group:Ben"],
+			// named late, and named twice: the first name in the order of the turns
+			"cleo-2": ["group:Cleo"],
+			"cleo-3": ["group:somebody else"],
+		},
+	);
+	const { cases, listed } = wholePool(records, "intake");
+	expect(listed).toHaveLength(9);
+	expect(new Set(listed.map(({ conversation }) => conversation))).toEqual(
+		new Set(["Ana", "Ben", "Cleo"]),
+	);
+	expect(
+		listed.every(({ conversation, group }) => group === conversation),
+	).toBe(true);
+	expect(Cases.countedOf(cases)).toEqual({ count: 9, threads: 3 });
+	expect(drawOrder(records, listed, { first: [] })).toHaveLength(3);
+	// played since, one more turn with no tag: not a fourth person
+	expect(
+		new Set(
+			wholePool(records, "intake", {
+				from: ["intake/r2", "intake/r9"],
+			}).listed.map(({ conversation }) => conversation),
+		),
+	).toEqual(new Set(["Ana", "Cleo"]));
+});

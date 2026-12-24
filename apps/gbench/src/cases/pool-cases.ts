@@ -63,12 +63,13 @@ export function pooledCases(
 	);
 	const nameOf = namesOf(records, graph, tagged);
 	const listed = tagged.map((entry): ListedCase => {
-		const group = tagValueOf(entry.tags, "group");
+		const group = tagValueOf(entry.threadTags, "group");
 		return {
 			name: nameOf(entry),
 			run: entry.case,
-			// T131: its group, else its root application entry's thread, as `conversationOf` reads the case it makes
+			// T131: its thread's group, else its root application entry's thread, as `conversationOf` reads the case it makes
 			conversation: group || entry.rootThread,
+			thread: entry.rootThread,
 			...(group ? { group } : {}),
 			startedAt: entry.startedAt,
 			sameAs: sameOf(entry),
@@ -129,7 +130,7 @@ function caseOf(
 	if (held) return held;
 	const entry = records.entries.get(pooled.entry) as EntryRecord;
 	const run = records.runs.get({ graphId: graph, name: pooled.case });
-	const group = tagValueOf(pooled.tags, "group");
+	const group = tagValueOf(pooled.threadTags, "group");
 	return {
 		name,
 		graph,

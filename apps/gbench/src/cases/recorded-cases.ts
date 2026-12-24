@@ -97,11 +97,12 @@ export function recordedCases(
 			input,
 		})),
 	);
-	found.listed = named.map(({ name, place: { sourceRun, startedAt } }) => ({
+	found.listed = named.map(({ name, place }) => ({
 		name,
-		run: sourceRun,
+		run: place.sourceRun,
 		conversation: conversations.get(name) ?? name,
-		startedAt,
+		...(place.thread ? { thread: place.thread } : {}),
+		startedAt: place.startedAt,
 	}));
 	return found;
 }
