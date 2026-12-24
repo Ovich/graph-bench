@@ -319,6 +319,7 @@ export async function replayed(
 	// one look a version, kept while its server runs: this line
 	for (const version of names) {
 		Work.goesOn();
+		Work.steps(records, "getting ready");
 		say(`${version}: starting its server`);
 		const its = toSend.filter((each) => each.version === version);
 		targets.set(
@@ -373,10 +374,12 @@ export async function replayed(
 				[asked.againLine],
 				EXIT.stillRunning,
 			);
-		else
-			void room.waitThen(ms, () =>
-				queue.push({ ...each, limited: { times, sinceMs } }),
-			);
+		else {
+			const again = { ...each, limited: { times, sinceMs } };
+			unsent.add(again);
+			goesNext();
+			void room.waitThen(ms, () => queue.push(again));
+		}
 		return SENT_AGAIN;
 	};
 	/** Sent, and what came of it: a sample, one that never came back, or back in the queue. */
@@ -399,15 +402,29 @@ export async function replayed(
 	const isAlone = asked.versions.length === 1;
 	const isOriginal = (version: string) =>
 		records.versions.get(version)?.original === true;
+	const placeOf = ({ found, version, k }: ToReplay) => ({
+		n: asked.n,
+		version,
+		caseName: found.name,
+		k,
+	});
+	/** Those still to send, in their order. */
+	const unsent = new Set<ToReplay>();
+	const goesNext = () => {
+		const [next] = unsent;
+		Work.goesNext(records, next && placeOf(next));
+	};
 	const worker = async () => {
 		while (!stopped && !isOverCap) {
 			if (!queue.length || !room.hasRoom()) {
 				if (!queue.length && !room.waiting) return;
-				if (room.waiting)
+				if (room.waiting) {
+					Work.steps(records, "waiting on the rate limit");
 					say(
 						`${names.join(", ")}: ${RATE_LIMIT_WAITING}: ${plural(queue.length + room.waiting, "replay")} queued, ${room.atOnce} at once`,
 						room.nextTry(),
 					);
+				}
 				await room.changed();
 				continue;
 			}
@@ -424,10 +441,9 @@ export async function replayed(
 				)}${atOnceNow()}`,
 			);
 			room.sent();
-			const back = Work.sent(records, id, {
-				n: asked.n,
-				version: each.version,
-			});
+			const back = Work.sent(records, id, placeOf(each));
+			unsent.delete(each);
+			goesNext();
 			let isClean = false;
 			try {
 				const sample = await sendOne(each, id);
@@ -487,6 +503,7 @@ export async function replayed(
 		otherFirsts,
 		ordered.filter((each) => !alone.includes(each) && !firsts.includes(each)),
 	];
+	for (const each of rounds.flat()) unsent.add(each);
 	for (const round of rounds) {
 		queue.push(...round);
 		await Promise.all(Array.from({ length: asked.atOnce }, oneOfThem));

@@ -25,6 +25,7 @@ import { conversationsOf, everyCaseOf } from "./conversations-there";
 import { originalIn, referenceOf, stateOf } from "./experiment-state";
 import { Halts } from "./halts";
 import { heldReplays } from "./held-replays";
+import { ASKED_LATELY_MS, nowDoing } from "./now-doing";
 import { isForJudges, itselfOf } from "./original-alone";
 import { isJudgesStop } from "./scored";
 import { setupsHeld, setupsOf } from "./setups";
@@ -764,7 +765,7 @@ function experimentShown(
 
 /** What a line is doing, and a minute more of it while in flight (how long they have been out is said by the minute). */
 const workMarkOf = (records: Records): string =>
-	`${Work.isUnderway(records)} ${Work.doing(records)} ${Work.judgedFor(records)}${Work.isUnderway(records) ? ` ${Math.floor(Date.now() / 60_000)}` : ""}`;
+	`${Work.markOf(records)} ${Work.doing(records)} ${Work.judgedFor(records)} ${Work.isJudgeInLoop(records, ASKED_LATELY_MS)}${Work.isUnderway(records) ? ` ${Math.floor(Date.now() / 60_000)}` : ""}`;
 
 /** Every experiment as the list shows it, newest first. */
 const experimentsShown = (records: RecordsReader): ExperimentShown[] =>
@@ -808,10 +809,12 @@ const withConversations = (
 		if (!record) return [];
 		const nextToCome = nextToComeOf(records, record);
 		const yourTurn = yourTurnOf(records, record);
+		const there = conversationsOf(records, record);
+		const now = nowDoing(records, record, { ...each, ...there });
 		return [
 			{
 				...each,
-				...conversationsOf(records, record),
+				...there,
 				...everyCaseOf(records, record),
 				// by their place: shown, a version may go by the experiment's own number
 				versions: each.versions.map((version, at) => {
@@ -827,6 +830,7 @@ const withConversations = (
 				}),
 				...(nextToCome ? { nextToCome } : {}),
 				...(yourTurn ? { yourTurn } : {}),
+				...(now ? { now } : {}),
 			},
 		];
 	});

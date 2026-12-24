@@ -79,11 +79,12 @@ const answersOf = (records: RecordsReader, n: number) =>
 export function replaysJudged(
 	records: RecordsReader,
 	{ n, setup }: ComparisonRecord,
-): { pair: string; isJudged: boolean }[] {
+): { pair: string; sample: string; isJudged: boolean }[] {
 	const answered = answersOf(records, n);
 	const asked = askedIn(setup);
 	return replaysRead(setup).map((replay) => ({
 		pair: replay.pair.id,
+		sample: replay.sample,
 		isJudged: askedOfReplay(asked, setup, replay).every(({ key }) =>
 			answered.has(key),
 		),
