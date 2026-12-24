@@ -56,8 +56,7 @@ const textOf = (html: string) =>
 
 test("every other case under its own: its name, whose it is, what the original has there; the head counts them all", () => {
 	const text = textOf(renderToStaticMarkup(<Listed untried={untried} />));
-	expect(text).toContain("1 of 3 cases tried");
-	expect(text).not.toContain("1 case, picked");
+	expect(text).toContain("1 case, picked · 1 replay each · 2 not tried by v1");
 	expect(text).toContain("Next: 2 cases not tried by v1 yet");
 	// a line each, those the original is judged on first
 	expect(text).toContain(
@@ -75,7 +74,7 @@ test("tried on all: the head as it was, no group; a filter by result leaves the 
 				<Listed untried={untried} filter={{ unstable: true } as CaseFilter} />,
 			),
 		),
-	).not.toContain("not tried");
+	).not.toContain("2 cases not tried");
 });
 
 test("a line at work: its cases marked, the newest wave first, and counted beside those it doesn't run; at rest no mark, the same order", () => {
