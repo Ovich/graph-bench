@@ -295,7 +295,6 @@
 	color: var(--mute);
 	font-size: var(--t2);
 }
-/* something is under way on it: said in the line itself, so that nothing under it moves */
 /* an experiment's facts, one line whatever comes into it: its step's name gives way, nothing under them moves (V1-5) */
 .xp-facts {
 	flex-wrap: nowrap;
@@ -306,21 +305,10 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
-.xp-running::before {
-	content: "";
-	display: inline-block;
-	width: 7px;
-	height: 7px;
-	margin-right: 6px;
-	border-radius: 50%;
-	background: var(--wait);
-	vertical-align: 1px;
-	animation: xp-running 1.6s infinite;
-}
-@keyframes xp-running {
-	50% {
-		opacity: 0.3;
-	}
+/* what is under way on it, its live pulse before the word: said in the line itself, so that nothing under it moves */
+.xp-running {
+	display: inline-flex;
+	gap: 6px;
 }
 .xp-against {
 	display: inline-flex;
@@ -905,9 +893,6 @@
 	}
 }
 @media (prefers-reduced-motion: reduce) {
-	.xp-running::before {
-		animation: none;
-	}
 	.xp-fold > :is(summary, .xp-fold-name)::before {
 		transition: none;
 	}

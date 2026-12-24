@@ -11,6 +11,7 @@ import type {
 import { useLayoutEffect, useRef, useState } from "react";
 import { countOf, dollarsOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn, type GridRow } from "../lib/data-grid";
+import { Live } from "../lib/pulse";
 import { ComingCases } from "./coming-cases";
 import { type ExperimentPlace, setupAddressOf } from "./experiment-places";
 import { ListedInterval } from "./interval-graph";
@@ -351,7 +352,10 @@ export function VersionsPanel(props: {
 			</header>
 			<div className="xp-sub xp-facts">
 				{experiment.doing ? (
-					<span className="xp-running">running</span>
+					<span className="xp-running">
+						<Live />
+						running
+					</span>
 				) : (
 					experiment.ended && (
 						<span className="xp-faint">{experiment.ended}</span>
