@@ -20,6 +20,7 @@ import {
 	useState,
 } from "react";
 import { countOf } from "../lib/amount-words";
+import { nextIsAnEntry } from "../lib/browser-history";
 import { readJson } from "../lib/read-json";
 import { isNotThere, ReadProblem } from "../lib/read-problem";
 import { isTextField } from "../lib/text-field";
@@ -64,6 +65,7 @@ import {
 	unansweredIn,
 	VersionPanel,
 } from "./version-panel";
+import { useVersionStarted } from "./version-started";
 import { listedIn, replaysIn } from "./wave-band";
 import "./experiment-page.css";
 import { Loading } from "../lib/loading";
@@ -426,6 +428,18 @@ export function ExperimentPage(props: {
 		const opening = nameIn(experiment, next);
 		goTo(next, opening === undefined ? {} : { versions: opening });
 	};
+	/** A version by its name alone: from its first replays, before there is anything to read of it. */
+	const openByName = (its: string) =>
+		openVersion({ experiment: experiment.n, version: its });
+	const offered = useVersionStarted(
+		experiment,
+		name,
+		() => caseOpen !== undefined || isTextField(document.activeElement),
+		(started) => {
+			nextIsAnEntry();
+			openByName(started);
+		},
+	);
 	const closeDeepest = () => {
 		const above = placeAbove(props.place, hasVersions);
 		return above ? goTo(above) : onAddress("");
@@ -680,7 +694,11 @@ export function ExperimentPage(props: {
 						: []),
 				]}
 			/>
-			<NowLine experiment={experiment} />
+			<NowLine
+				experiment={experiment}
+				offered={offered}
+				onOffered={() => offered && openByName(offered)}
+			/>
 			<div
 				className="xp-panels"
 				ref={frame}

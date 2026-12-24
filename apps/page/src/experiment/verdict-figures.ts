@@ -20,7 +20,6 @@ interface Result {
 	tone: ResultTone;
 }
 
-export const FIRST_LOOK = "first look";
 const NOT_READ: Result = { word: "not judged", mark: "·", tone: "plain" };
 
 const RESULTS: Record<StandingWord, Result> = {
@@ -32,7 +31,7 @@ const RESULTS: Record<StandingWord, Result> = {
 };
 
 /** A result in one word and a mark, in colour once it is settled, the CLI's word (contracts' standingWordOf); one not judged
- * yet says so; on too few cases for a word it is a first look (runs-cases-waves#D37); one whose reader found nothing on a side
+ * yet says so, however few its cases (runs-cases-waves#D43); one whose reader found nothing on a side
  * is not judged (runs-cases-waves#D11). */
 export function resultOf(
 	verdict: Pick<OverviewVerdict, "standing" | "guardrail" | "noVerdict">,
@@ -41,8 +40,6 @@ export function resultOf(
 	if (noVerdict) return NOT_READ;
 	if (standing === "not judged yet")
 		return { word: "judging", mark: "·", tone: "plain" };
-	if (standing === "too few cases")
-		return { word: FIRST_LOOK, mark: "", tone: "plain" };
 	return RESULTS[standingWordOf(verdict)];
 }
 
@@ -118,7 +115,7 @@ const STANDING_TOLD: Record<string, string> = {
 	worse: "Worse, beyond what chance would give.",
 	"no loss seen": "No case got worse.",
 	"no clear difference": "Inconclusive: no clear difference either way.",
-	"too few cases": "A first look.",
+	"too few cases": "Inconclusive: no clear difference either way.",
 	tied: "The outputs were identical on every pair.",
 	"not judged yet": "Not judged yet.",
 };

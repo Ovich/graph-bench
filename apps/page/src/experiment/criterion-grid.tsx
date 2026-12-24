@@ -95,9 +95,6 @@ export function besideOf(
 	);
 	if (!beside || !than || !hasResult(verdict) || !hasResult(than))
 		return undefined;
-	// a first look is no word to set beside another
-	if ([verdict, than].some(({ standing }) => standing === "too few cases"))
-		return undefined;
 	return besideWordsOf(
 		resultOf(verdict).word,
 		resultOf(than).word,

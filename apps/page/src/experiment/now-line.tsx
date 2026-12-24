@@ -11,6 +11,8 @@ import { Live } from "../lib/pulse";
 import "./now-line.css";
 
 interface GoingOn {
+	/** The version at work. */
+	version?: string;
 	what: string;
 	/** Beside it: how far. */
 	far: string;
@@ -44,6 +46,7 @@ function atWork({
 				? `Confirming ${name}`
 				: `Replaying ${name}`;
 	return {
+		version: version.name,
 		what: `${what}: ${done} of ${of}`,
 		far:
 			doing.doing === "waiting on the rate limit"
@@ -102,32 +105,46 @@ export function goingOnIn(
 		: undefined;
 }
 
-export const NowLine = (props: { experiment: OverviewExperiment }) =>
+interface NowLineProps {
+	experiment: OverviewExperiment;
+	/** A version that started while something was read, and the way to it (runs-cases-waves#D40). */
+	offered?: string | undefined;
+	onOffered?: () => void;
+}
+
+export const NowLine = (props: NowLineProps) =>
 	goingOnIn(props.experiment, Date.now())?.clock ? (
-		<Ticking experiment={props.experiment} />
+		<Ticking {...props} />
 	) : (
-		<GoingOnWords experiment={props.experiment} now={Date.now()} />
+		<GoingOnWords {...props} now={Date.now()} />
 	);
 
-const Ticking = (props: { experiment: OverviewExperiment }) => (
-	<GoingOnWords experiment={props.experiment} now={useNow(1000)} />
+const Ticking = (props: NowLineProps) => (
+	<GoingOnWords {...props} now={useNow(1000)} />
 );
 
-function GoingOnWords(props: { experiment: OverviewExperiment; now: number }) {
+function GoingOnWords(props: NowLineProps & { now: number }) {
+	const { offered } = props;
 	const goingOn = goingOnIn(props.experiment, props.now);
-	if (!goingOn) return null;
-	const { what, far, clock, isDone } = goingOn;
+	if (!goingOn && !offered) return null;
+	const { what = "", far = "", clock, isDone } = goingOn ?? {};
+	// the one offered is what goes on: said once, the way to it beside its count and its clock
+	const isItsWork = offered !== undefined && goingOn?.version === offered;
 	return (
 		<p
 			className={
-				clock ? "now-line" : isDone ? "now-line done" : "now-line rest"
+				clock
+					? "now-line"
+					: isDone || !goingOn
+						? "now-line done"
+						: "now-line rest"
 			}
 			data-component="NowLine"
 			data-testid="now-line"
 		>
 			{clock && <Live />}
 			<b>{what}</b>
-			<span>
+			<span className="far">
 				{[
 					far,
 					clock &&
@@ -136,6 +153,14 @@ function GoingOnWords(props: { experiment: OverviewExperiment; now: number }) {
 					.filter(Boolean)
 					.join(" · ")}
 			</span>
+			{offered && (
+				<span className="now-started" data-testid="version-started">
+					{!isItsWork && `${offered} has started `}
+					<button type="button" className="xp-link" onClick={props.onOffered}>
+						go to {offered}
+					</button>
+				</span>
+			)}
 		</p>
 	);
 }

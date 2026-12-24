@@ -21,7 +21,7 @@ import { QuestionGrid } from "./question-grid";
 import { decidingOf } from "./questions";
 import { StageTrack } from "./stage";
 import { stepOf } from "./steps";
-import { FIRST_LOOK, resultOf, toldOf } from "./verdict-figures";
+import { resultOf, toldOf } from "./verdict-figures";
 import { Tag } from "./verdict-parts";
 
 type Decided = NonNullable<OverviewVersion["decided"]>;
@@ -110,7 +110,7 @@ function WhatChanged(props: {
 	);
 }
 
-/** Its result in one word, from its first case judged on; under six it is a first look, on how many said beside it
+/** Its result in one word, from its first case judged on, however few; on how many of the experiment's said beside it
  * (runs-cases-waves#D43). */
 export function ResultWord(props: {
 	experiment: OverviewExperiment;
@@ -129,15 +129,14 @@ export function ResultWord(props: {
 		) : null;
 	}
 	const { word, mark, tone } = resultOf(verdict);
-	const { cases = verdict.n ?? 0 } = verdict;
-	const { judged, of } = version.partly ?? { judged: cases, of: cases };
-	const on = `on ${judged < of ? `${judged} of ` : ""}${countOf(of, "case")}`;
+	const { judged, of } = version.partly ?? { judged: 0, of: 0 };
+	const on = `on ${judged} of ${countOf(of, "case")}`;
 	return (
 		<>
 			<Tag tone={tone} title={toldOf(verdict)}>
 				{[mark, word].filter(Boolean).join(" ")}
 			</Tag>
-			{word === FIRST_LOOK && !(props.isShort && version.inRound) && (
+			{judged < of && !(props.isShort && version.inRound) && (
 				<small className="xp-looked-on" title={on}>
 					{props.isShort ? on.replace(/ cases?$/, "") : on}
 				</small>

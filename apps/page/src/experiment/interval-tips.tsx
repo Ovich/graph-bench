@@ -53,11 +53,9 @@ export const IntervalHead = ({ on }: { on?: string }) => (
 
 /** Why the word is the one it is, true to the record: from the interval, or from the count where that decided. */
 export function readsAs(verdict: CriterionVerdict): string {
-	const { moved, n, cases, needed, noVerdict, standing } = verdict;
+	const { moved, n, noVerdict, standing } = verdict;
 	if (noVerdict) return `Not judged: ${noVerdict}.`;
 	if (standing === "not judged yet") return "Not judged yet.";
-	if (standing === "too few cases")
-		return `A first look, on ${countOf(cases, "case")}: a result needs ${needed}.`;
 	if (standing === "tied")
 		return "Same: the outputs were identical on every pair.";
 	const { low = 0, high = 100 } = placesOf(verdict) ?? {};
@@ -73,7 +71,7 @@ export function readsAs(verdict: CriterionVerdict): string {
 		return `Same: the interval stays within ${SAME_BAND} of no change.`;
 	return low <= 50 && high >= 50
 		? "Can't tell: the interval reaches across 0."
-		: `Can't tell: a result needs ${needed} cases.`;
+		: "Can't tell: no more than chance would give.";
 }
 
 /** `1 worse · 0 same · 7 better, of 8`; a yes or no question's by what its answer turned to. */
@@ -150,7 +148,7 @@ export function IntervalTip(props: {
 			]}
 			{...(isItself && !spread
 				? {
-						foot: "The noise band comes once a second case of the original is judged against itself.",
+						foot: "No noise band yet.",
 					}
 				: {})}
 		/>

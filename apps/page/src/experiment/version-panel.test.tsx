@@ -155,7 +155,7 @@ const rowWith = (
 		}),
 	)[1] ?? "";
 
-/** Two cases judged: a first look. */
+/** Two cases judged: no clear difference on so few. */
 const few: CriterionVerdict = {
 	...tone,
 	standing: "too few cases",
@@ -165,9 +165,9 @@ const few: CriterionVerdict = {
 	went: { better: 8, same: 1, worse: 1 },
 };
 
-test("under six cases a version's row says it is a first look, with its interval", () => {
+test("under six cases a version's row has its result and its interval as any other", () => {
 	const row = rowWith([few]);
-	expect(textOf(row)).toBe("v2 warmer words first look on 3");
+	expect(textOf(row)).toBe("v2 warmer words ~ can&#x27;t tell");
 	expect(row).toMatch(/<[ib] (?:class|style)/);
 	// from the sixth on, the interval's word; its band beside it whatever it holds
 	const six = rowWith([{ ...tone, spread: { low: 0, high: 1 } }]);
@@ -175,7 +175,7 @@ test("under six cases a version's row says it is a first look, with its interval
 	expect(six).toContain("NoiseBand");
 });
 
-test("runs-cases-waves#D43: the graph is there at 0, 1, 2 and 6 picked cases, while judging goes on too; under six a first look, on how many of them", () => {
+test("runs-cases-waves#D43: the graph is there at 0, 1, 2 and 6 picked cases, while judging goes on too, with its result and on how many", () => {
 	const at = (cases: number, more: Partial<OverviewVerdict> = {}) => ({
 		...few,
 		n: cases,
@@ -194,17 +194,17 @@ test("runs-cases-waves#D43: the graph is there at 0, 1, 2 and 6 picked cases, wh
 		[at(1, { winRate: { value: 0.8, low: 0, high: 1 } })],
 		partly(1),
 	);
-	expect(textOf(one)).toBe("v2 warmer words first look on 1 of 16");
+	expect(textOf(one)).toBe("v2 warmer words ~ can&#x27;t tell on 1 of 16");
 	expect(one).toContain('title="on 1 of 16 cases"');
 	expect(one).toContain('class="cut-low cut-high" style="left:0%;width:100%"');
 	const two = rowWith([at(2)], partly(2));
-	expect(textOf(two)).toBe("v2 warmer words first look on 2 of 16");
+	expect(textOf(two)).toBe("v2 warmer words ~ can&#x27;t tell on 2 of 16");
 	expect(two).toMatch(/<i class="[^"]*" style="left:30%;width:70%"/);
 	const six = rowWith([{ ...tone, n: 6, cases: 6 }], partly(6));
-	expect(textOf(six)).toBe("v2 warmer words ▲ better");
+	expect(textOf(six)).toBe("v2 warmer words ▲ better on 6 of 16");
 	expect(six).toMatch(/<b style/);
 	for (const row of [none, one, two, six])
-		expect(row).not.toMatch(/too few|needs/);
+		expect(row).not.toMatch(/too few|needs|first look/);
 });
 
 test("a version judged before the questions changed is tagged, one read against another says which", () => {
@@ -633,7 +633,7 @@ test("the results: one word a question in colour once settled, its score, its in
 		}),
 	).toEqual([
 		"can't tell plain",
-		"first look plain",
+		"can't tell plain",
 		"judging plain",
 		"same plain",
 		"better ok",
@@ -876,13 +876,13 @@ test("an interval pointed at: whose it is, its result, the noise band, why it re
 	expect(tipOf({}, "v1")).toStartWith("tone · v3 against v1");
 	// the original's own: its band and no result, or that there is none yet
 	expect(tipOf({}, "original", "original")).toBe(
-		"tone · the original against itself The noise band comes once a second case of the original is judged against itself.",
+		"tone · the original against itself No noise band yet.",
 	);
 });
 
-test("under six cases: a first look, its replays, its score and its interval; on one case its point, the bar over the whole scale", () => {
+test("under six cases: its result, its replays, its score and its interval; on one case its point, the bar over the whole scale", () => {
 	expect(textOf(gridOf([few]))).toBe(
-		"Criterion 10 replays Result Worse Same Better Score Confidence interval on 3 cases tone first look 1 1 8 +60 −40 to +100",
+		"Criterion 10 replays Result Worse Same Better Score Confidence interval on 3 cases tone ~ can&#x27;t tell 1 1 8 +60 −40 to +100",
 	);
 	const one = gridOf([
 		{ ...few, n: 1, cases: 1, winRate: { value: 0.8, low: 0, high: 1 } },
