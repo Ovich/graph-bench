@@ -56,9 +56,9 @@ export function moreCasesOf(
 	if (!open)
 		return left && !stage?.halt
 			? {
-					head: `Finish ${name} on ${countOf(left, "case")}`,
+					head: `Judge ${name} on ${left} more ${left === 1 ? "case" : "cases"}`,
 					why: `Asked of ${name}, and not judged yet.`,
-					sentence: `Finish ${name} on the ${countOf(left, "case")} not judged yet: replay what is missing, and judge ${left === 1 ? "it" : "them"}`,
+					sentence: `Judge ${name} on ${left} more ${left === 1 ? "case" : "cases"}`,
 				}
 			: undefined;
 	const isFirstLook = judged < FIRST_WAVE;

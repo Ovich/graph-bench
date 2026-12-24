@@ -54,9 +54,9 @@ test("from six, or with no more than six left: the others", () => {
 	});
 });
 
-test("begun and not judged, with no other left: finishing it; gone while a round runs, once all are judged, before any is, and on an ended one", () => {
+test("begun and not judged, with no other left: judging it; gone while a round runs, once all are judged, before any is, and on an ended one", () => {
 	expect(offerOf(on({ judged: 8, "not judged": 1 }))?.sentence).toBe(
-		"Finish v1 on the 1 case not judged yet: replay what is missing, and judge it",
+		"Judge v1 on 1 more case",
 	);
 	const some = { judged: 8, "not tried": 4 };
 	for (const version of [
