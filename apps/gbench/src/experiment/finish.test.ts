@@ -251,7 +251,7 @@ test("no version: it ends with what was learnt, each version's result, what none
 	expect(answer.text).toContain("exp:1 ended: Customers learn when");
 	expect(answer.text).toContain("no version was confirmed");
 	expect(answer.text).toContain("v1 · it says: late · worse");
-	expect(answer.text).toContain("never won     says when");
+	expect(answer.text).toContain("never better  says when");
 	expect(shop.records.experiments.get(1)?.state).toBe("ended");
 	expect(readFileSync(finishedIn(answer).report, "utf8")).toContain(
 		"no version was confirmed",

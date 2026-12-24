@@ -183,7 +183,7 @@ export function learntLines(
 		`  no version was confirmed${experiment.setup.rubrics && experiment.setup.rubrics.length > 1 ? " by the rubric in force" : ""}`,
 		...versions.map((name) => versionLine(records, experiment, name)),
 		...(versions.length && never.length
-			? [line("never won", never.join(", "))]
+			? [line("never better", never.join(", "))]
 			: []),
 		...labelled(
 			"reads worse",

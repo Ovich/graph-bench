@@ -392,7 +392,7 @@ test("pairs both ways round with the win rate's interval and each case's differe
 	const shown = (address: string) =>
 		showComparisonAnswer({ records } as never, address).text;
 	expect(shown("compare:1")).toContain("tone (pairwise, draft): v2 better");
-	expect(shown("compare:1/p1")).toContain("tone · a shown first: v2 · stub");
+	expect(shown("compare:1/p1")).toContain("tone · a shown first: v2 better · stub");
 	const [row] = pairRowsOf(records, drawn);
 	expect(row?.readings).toEqual([
 		{

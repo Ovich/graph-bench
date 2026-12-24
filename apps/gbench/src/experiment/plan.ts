@@ -78,7 +78,7 @@ export async function planOf(
 				...found.facts,
 				...(questions.length && questions.every(({ guardrail }) => guardrail)
 					? [
-							"nothing is asked under better: a version can be worse here, or lose nothing, never better",
+							"nothing is asked under better: a version is only checked for getting worse, nothing says what it is to improve",
 						]
 					: []),
 				...(named && !held ? twinLines(records, named.commit) : []),

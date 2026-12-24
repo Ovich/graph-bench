@@ -548,7 +548,7 @@ const toLookAt = (lost: readonly CaseLost[]): CaseLost[] =>
 	].filter((each) => each !== undefined);
 
 const lostText = ({ case: of, question, lost, of: replays, why }: CaseLost) =>
-	`${of} loses ${lost} of ${replays} on ${question}${why ? `: "${why}"` : ""}`;
+	`${of} is worse on ${question} in ${lost} of ${replays}${why ? `: "${why}"` : ""}`;
 
 /** `left $4.40`, of the project's budget. */
 export function leftText(records: Records): string {

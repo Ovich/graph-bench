@@ -343,10 +343,11 @@ const DELTAS_SHOWN = 5;
 const ofCases = (count: number, { n }: CriterionVerdict) =>
 	`${count} of ${plural(n, "case")}`;
 
-/** Beside the standing: the cases lost under a "better", the change that a "no clear difference" could hide. */
+/** Beside the standing: the cases it is worse on under a "better", the change that a "no clear difference" could hide. */
 function beyondText(verdict: CriterionVerdict): string {
 	const { standing, winRate, difference, moved } = verdict;
-	if (standing === "better") return `, ${ofCases(moved.down, verdict)} lost`;
+	if (standing === "better")
+		return `, worse on ${ofCases(moved.down, verdict)}`;
 	if (standing !== "no clear difference") return "";
 	const interval = winRate ?? difference;
 	// V6-2: in the one score unit
@@ -373,7 +374,7 @@ function verdictLines(
 	].filter(Boolean);
 	if (verdict.identical !== undefined)
 		return [
-			`  ${verdict.reading} (${verdict.grader}, ${nodes}): ${verdict.identical} pairs identical · tied · ${scoreRangeWordsOf(verdict)}`,
+			`  ${verdict.reading} (${verdict.grader}, ${nodes}): ${verdict.identical} pairs identical · same · ${scoreRangeWordsOf(verdict)}`,
 		];
 	const said = [
 		`  ${verdict.reading} (${verdict.grader}, ${nodes}): ${state.selfCheck ? "" : `${b} ${verdict.standing}${beyondText(verdict)}`}`,
@@ -542,7 +543,7 @@ export function pairLines(
 	const answers = pairAnswersOf(records, comparison, pairId);
 	if (!pair || !answers) return undefined;
 	const picked = (value: number) =>
-		value === 1 ? setup.a : value === 0 ? setup.b : "tie";
+		`${setup.b} ${value === 1 ? "worse" : value === 0 ? "better" : "same"}`;
 	const shown = pairAddressesOf(records, comparison, pair);
 	return [
 		`compare:${comparison.n}/${pair.id} · case ${pair.case} · ${setup.a} ${shown.a} · ${setup.b} ${shown.b}`,

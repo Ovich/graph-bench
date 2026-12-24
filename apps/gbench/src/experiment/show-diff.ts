@@ -136,7 +136,7 @@ function partOf(
 	const unchanged = `nothing changed${alsoIn.length ? `, but in replay ${alsoIn.join(", ")}` : ""}`;
 	return {
 		head: [
-			`replay ${shown.replay} of ${shown.of}${isMostLost && shown.of > 1 ? ", the one it lost most" : ""}`,
+			`replay ${shown.replay} of ${shown.of}${isMostLost && shown.of > 1 ? ", the one it was worst on" : ""}`,
 			apart ?? (isSame ? unchanged : `${plural(same, "line")} the same`),
 		].join(" · "),
 		lines: texts.flatMap(({ readings, changed }) =>
