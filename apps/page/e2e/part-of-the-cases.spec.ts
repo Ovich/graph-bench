@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import type { ExperimentsOverview } from "@graph-bench/contracts";
 import { expect, type Page, test } from "@playwright/test";
 import { openedOn, overOf } from "./moments-page";
 import { MOMENTS, numberOf, partAnswerOf } from "./part-of-the-cases";
@@ -46,7 +47,7 @@ test("each moment at 1920 and 1536, light and dark: its line, nothing cut, nothi
 			for (const [moment, { cases }] of Object.entries(MOMENTS)) {
 				const at = `${moment} ${viewport.width}`;
 				await page.goto(
-					`${url}#exp:${numberOf(moment)}/${moment === "against" ? "v2" : "v1"}`,
+					`${url}#exp:${numberOf(moment)}/${["against", "none"].includes(moment) ? "v2" : "v1"}`,
 				);
 				await expect(
 					panelOf(page).locator("[data-pair]").first(),
@@ -110,4 +111,61 @@ test("two picked cases, then six more: every one counts, a row adds up to the re
 			panelOf(page).locator('[data-stand="not tried"]'),
 		).toBeInViewport();
 	});
+});
+
+test("v3 starts while a pair is read: the page stays, one line says what it does and how far it is, with the way to it; no offer of v1 meanwhile", async ({
+	page,
+}) => {
+	test.setTimeout(60_000);
+	let hasStarted = false;
+	const beforeV3 = (answer: string) => {
+		const read = JSON.parse(answer) as Partial<ExperimentsOverview>;
+		if (hasStarted || !read.experiments) return answer;
+		return JSON.stringify({
+			...read,
+			experiments: read.experiments.map(({ stage, doing, ...each }) =>
+				each.n === numberOf("reading")
+					? {
+							...each,
+							versions: each.versions.filter(({ name }) => name !== "v3"),
+						}
+					: { ...each, stage, doing },
+			),
+		});
+	};
+	await openedOn(
+		page,
+		async (url) => {
+			let seq = 1;
+			await page.route("**/api/live", (route) =>
+				route.fulfill({
+					contentType: "text/event-stream",
+					body: `retry: 300\ndata: {"seq":${seq++}}\n\n`,
+				}),
+			);
+			for (const viewport of VIEWPORTS) {
+				hasStarted = false;
+				await page.setViewportSize(viewport);
+				await page.goto("about:blank");
+				await page.goto(`${url}#exp:${numberOf("reading")}/v1/p2`);
+				await expect(page.getByTestId("panel-case")).toBeVisible();
+				hasStarted = true;
+				await expect(page.getByTestId("now-line")).toHaveText(
+					/^Replaying v3 on 2 of 12 cases: 1 of 6 replaysfor 0:\d\dgo to v3$/,
+				);
+				await expect(page).toHaveURL(/\/p2$/);
+				await expect(page.locator('[data-component="MoreCases"]')).toHaveCount(
+					0,
+				);
+				await page.screenshot({
+					path: join(
+						process.env.GBENCH_PICTURES ?? test.info().outputPath(),
+						`offered-${viewport.width}.png`,
+					),
+				});
+			}
+		},
+		beforeV3,
+		partAnswerOf,
+	);
 });
