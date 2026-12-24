@@ -49,19 +49,21 @@ export const storeCaptureHereOf = (isHooked: boolean): string => {
 
 /**
  * V4-1, V3-6: the store capture line with why a Python graph's store is never captured, where the project declares one:
- * doctor's, bare `gbench`'s header and the page's one wording. With no graph but Python's, no command takes a store here:
- * none is offered.
+ * doctor's, bare `gbench`'s header and the page's one wording. With no graph but Python's, or an app of Python alone
+ * (F13), no command takes a store here: none is offered.
  */
 export function withPythonStoreGap(
 	line: string,
 	graphs: readonly { id: string; language: string }[],
+	isPythonApp = false,
 ): string {
 	const python = graphs
 		.filter((graph) => graph.language === "python")
 		.map((graph) => graph.id);
+	if (isPythonApp) python.push("this app");
 	if (!python.length) return line;
 	const held =
-		line === NO_HOOK_HERE && python.length === graphs.length
+		line === NO_HOOK_HERE && (isPythonApp || python.length === graphs.length)
 			? "store capture: off"
 			: line;
 	return `${held} · ${pythonStoreGapOf(python)}`;

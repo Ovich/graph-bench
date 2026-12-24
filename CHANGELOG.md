@@ -79,7 +79,6 @@ An experiment no longer has a size to agree on before it starts. You open it on 
 **Apps and the store**
 
 - `gbench record <your app's command>` runs a Node app that calls its graphs itself and records each call to a graph as a run.
-- Known limit: on a Python app that line records nothing and doesn't say so yet; use `gbench capture on` there.
 - For JavaScript graphs, a recorded run now keeps what it read and wrote in the LangGraph store; `gbench show <run> --store` and the page's Store view show it.
 - A replay of a whole graph starts on that recorded store, in a private copy, and never touches the real one.
 - `gbench run <graph> --seed <file or run>` runs a graph once on a store you give it.

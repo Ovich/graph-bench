@@ -61,3 +61,20 @@ test("T39: a hooked server up, no graph call yet: the store capture line says it
 	);
 	expect(text).not.toContain("no server here loads the hook");
 });
+
+test("F13: an app of Python alone, with no langgraph.json: doctor's store line offers no gbench record; a Node app's does", async () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-python-app-"));
+	const storeLineOf = async (name: string, projectFile: string) => {
+		const folder = join(home, name);
+		mkdirSync(folder);
+		writeFileSync(join(folder, projectFile), "{}");
+		const text = doctorText(await doctor(folder, { url: SERVER, home }));
+		return text.split("\n").find((line) => line.includes("store capture:"));
+	};
+	expect(await storeLineOf("python-app", "requirements.txt")).toContain(
+		"store capture: off · the store hook captures Node graphs only, and this app is Python",
+	);
+	expect(await storeLineOf("node-app", "package.json")).toContain(
+		"gbench record <your app's command>",
+	);
+});
