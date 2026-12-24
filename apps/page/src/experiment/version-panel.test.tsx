@@ -864,14 +864,14 @@ test("the interval is read as the record says, never from the bar alone", () => 
 });
 
 test("an interval pointed at: whose it is, its result, the noise band, why it reads so, how the cases went", () => {
-	const tipOf = (more: Partial<CriterionVerdict>, a = "original", b = "v3") =>
+	const tipOf = (more: Partial<CriterionVerdict>, a = "original") =>
 		textOf(
 			renderToStaticMarkup(
 				<IntervalTip
 					verdict={{ ...tone, ...more }}
 					cases={cases}
 					a={a}
-					b={b}
+					b="v3"
 				/>,
 			),
 		);
@@ -879,10 +879,6 @@ test("an interval pointed at: whose it is, its result, the noise band, why it re
 		"tone · v3 against the original result +66 (+8 to +100) noise band −20 to +20 Between the two marks: how far the original moves against itself on these conversations. reads Better: the interval&#x27;s low end is above 0. cases 1 worse · 1 same · 0 better, of 2",
 	);
 	expect(tipOf({}, "v1")).toStartWith("tone · v3 against v1");
-	// the original's own: its band and no result, or that there is none yet
-	expect(tipOf({}, "original", "original")).toBe(
-		`tone · the original against itself A noise band needs 2 cases.`,
-	);
 });
 
 test("under six cases every column stands from the first judgment: its score, and from the second its interval (D25)", () => {

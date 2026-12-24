@@ -112,9 +112,8 @@ export function IntervalCell(props: {
 	onCases: () => void;
 }) {
 	const { verdict, a, b, isMain } = props;
-	const isItself = a === b;
 	// an answer in and more to come says nothing yet: the axis alone
-	const isBandAlone = isItself || !hasResult(verdict);
+	const isBandAlone = !hasResult(verdict);
 	const need = isBandAlone ? undefined : intervalNeedOf(verdict);
 	const words = isBandAlone || need ? "" : intervalWordsOf(verdict);
 	return (
