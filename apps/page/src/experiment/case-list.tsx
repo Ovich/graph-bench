@@ -181,6 +181,8 @@ export function useCaseChoice(
 	of: string,
 	pairs: readonly PairRow[],
 	cases: CaseSummary[],
+	/** The question a version is told by: its cases go by it at first. */
+	mainQuestion?: string,
 	/** What each wave of the version added, once there are several. */
 	added?: OverviewVersion["waves"],
 ): CaseChoice {
@@ -203,7 +205,9 @@ export function useCaseChoice(
 	const { filter = EVERY_PAIR } = held;
 	const underWay = isUnderWay(pairs);
 	if (cases.length)
-		opened.current.first ??= underWay ? AS_RECORDED : firstOrderOf(cases);
+		opened.current.first ??= underWay
+			? AS_RECORDED
+			: firstOrderOf(cases, mainQuestion);
 	const order = held.order ?? opened.current.first ?? AS_RECORDED;
 	const byOrder = JSON.stringify(order);
 	if (cases.length && opened.current.ranks?.of !== byOrder)
@@ -435,12 +439,10 @@ export function CaseList(props: {
 	const deltaOn =
 		"delta" in order.by
 			? order.by.delta
-			: isOriginal
-				? // there whatever is judged and however its cases go
-					(readings[0]?.reading ?? props.mainQuestion)
-				: "recorded" in order.by
-					? readings[0]?.reading
-					: undefined;
+			: // the original's is there however its cases go
+				isOriginal || "recorded" in order.by
+				? props.mainQuestion
+				: undefined;
 	const caseCount = new Set(pairs.map((row) => row.case)).size;
 	return (
 		<section

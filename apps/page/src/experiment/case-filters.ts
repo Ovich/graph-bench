@@ -198,14 +198,16 @@ export const isUnderWay = (pairs: readonly PairRow[]): boolean =>
 			toReplay || readings.some(({ pending }) => pending),
 	);
 
-/** Lowest paired difference first on the first reading `rates` gives one for (research rec 1). */
-export function firstOrderOf(cases: CaseSummary[]): CaseOrder {
-	const reading = cases.find((each) => each.deltas.length)?.deltas[0]?.reading;
-	return {
-		by: reading ? { delta: reading } : { name: true },
-		lowestFirst: true,
-	};
-}
+/** Lowest paired difference first on the question that decides (research rec 1); as recorded where there is none, or no
+ * case has an answer on it yet (F2). */
+export const firstOrderOf = (
+	cases: readonly CaseSummary[],
+	mainQuestion: string | undefined,
+): CaseOrder =>
+	mainQuestion !== undefined &&
+	cases.some((each) => deltaOf(each, mainQuestion) !== undefined)
+		? { by: { delta: mainQuestion }, lowestFirst: true }
+		: AS_RECORDED;
 
 export const deltaOf = (summary: CaseSummary | undefined, reading: string) =>
 	summary?.deltas.find((each) => each.reading === reading)?.delta;

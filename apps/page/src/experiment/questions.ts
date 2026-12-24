@@ -53,9 +53,39 @@ export function verdictsOf({
 	);
 }
 
-/** The question a version is told by, the first to improve. */
+/** The question that decides, of these: the first to improve, never one that must not get worse. */
+export const decidingOf = <Row extends { guardrail?: unknown }>(
+	questions: readonly Row[],
+): Row | undefined => questions.find((each) => !each.guardrail);
+
+/** The question a version is told by. */
 export const mainQuestionOf = (detail: ComparisonDetail): string | undefined =>
-	verdictsOf(detail).find((each) => !each.guardrail)?.reading;
+	decidingOf(verdictsOf(detail))?.reading;
+
+/** Its cases read on what is to improve first, the deciding question before all, then on what must not get worse, wherever
+ * each is asked (F2). */
+export function decidingFirst(detail: ComparisonDetail): ComparisonDetail {
+	const guards = new Set(
+		verdictsOf(detail).flatMap(({ guardrail, reading }) =>
+			guardrail ? [reading] : [],
+		),
+	);
+	const inOrder = <Read extends { reading: string }>(all: Read[]): Read[] => [
+		...all.filter(({ reading }) => !guards.has(reading)),
+		...all.filter(({ reading }) => guards.has(reading)),
+	];
+	return {
+		...detail,
+		pairs: detail.pairs.map((each) => ({
+			...each,
+			readings: inOrder(each.readings),
+		})),
+		cases: detail.cases.map((each) => ({
+			...each,
+			deltas: inOrder(each.deltas),
+		})),
+	};
+}
 
 /** The band of the questions a version is to be better on. */
 export const TO_IMPROVE = "To improve";

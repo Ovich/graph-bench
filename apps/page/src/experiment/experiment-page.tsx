@@ -15,6 +15,7 @@ import {
 	useCallback,
 	useEffect,
 	useLayoutEffect,
+	useMemo,
 	useRef,
 	useState,
 } from "react";
@@ -44,7 +45,12 @@ import {
 	useRoom,
 	useVersionFolded,
 } from "./panes";
-import { questionsOf, verdictsOf } from "./questions";
+import {
+	decidingFirst,
+	mainQuestionOf,
+	questionsOf,
+	verdictsOf,
+} from "./questions";
 import { HaltWords } from "./stage";
 import { finalStepOf, isAskedAt } from "./steps";
 import { Tag } from "./verdict-parts";
@@ -245,11 +251,16 @@ export function ExperimentPage(props: {
 				: undefined,
 	);
 	const problem = reading && "problem" in reading ? reading.problem : undefined;
-	const detail = problem ? undefined : lastRead;
+	const inOrder = useMemo(
+		() => lastRead && decidingFirst(lastRead),
+		[lastRead],
+	);
+	const detail = problem ? undefined : inOrder;
 	const choice = useCaseChoice(
 		of,
 		detail?.pairs ?? NO_PAIRS,
 		detail?.cases ?? NO_CASES,
+		detail && mainQuestionOf(detail),
 		experiment.versions.find(({ name }) => name === detail?.b)?.waves,
 	);
 	const listed = listedIn(choice.waves);
