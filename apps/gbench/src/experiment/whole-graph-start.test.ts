@@ -224,7 +224,7 @@ test("19, the draft: only the graph named is drafted, with nothing recorded of i
 	const drafted = await start("application");
 	expect(drafted.exit).toBe(EXIT.done);
 	expect(drafted.text.split("\n")[0]).toBe(
-		"drafted experiments/application.yaml, untracked, in your checkout: graph application (nothing recorded yet)",
+		"drafted experiments/application.yaml, untracked, in your checkout: graph application",
 	);
 	const path = join(folder, "experiments", "application.yaml");
 	const draft = readFileSync(path, "utf8");
