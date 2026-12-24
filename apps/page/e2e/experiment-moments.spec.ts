@@ -605,12 +605,13 @@ test("the letters drawn wider, as Linux sets the page's own font to whole pixels
 	page,
 }) => {
 	test.setTimeout(90_000);
-	// a quarter of a pixel a letter: the words below come out as wide here as there
-	await page.addInitScript(() => {
-		const wider = new CSSStyleSheet();
-		wider.replaceSync("* { letter-spacing: 0.25px; }");
-		document.adoptedStyleSheets = [wider];
-	});
+	// a quarter of a pixel a letter: the words below come out as wide here as there, where they are so by themselves
+	if (process.platform !== "linux")
+		await page.addInitScript(() => {
+			const wider = new CSSStyleSheet();
+			wider.replaceSync("* { letter-spacing: 0.25px; }");
+			document.adoptedStyleSheets = [wider];
+		});
 	await openedOn(
 		page,
 		async (url) => {
