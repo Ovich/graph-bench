@@ -12,14 +12,6 @@ import "./coming-cases.css";
 const replaysWordsOf = ({ done, of }: { done: number; of: number }) =>
 	`${done < of ? `${done} of ` : ""}${countOf(of, "replay")}`;
 
-/** `gbench capture on, then play the app`: its commands apart, as the page writes a command to be copied. */
-const withCommands = (next: string) =>
-	next
-		.split(/(gbench [^,]+)/)
-		.map((part) =>
-			part.startsWith("gbench ") ? <code key={part}>{part}</code> : part,
-		);
-
 export function ComingCases(props: {
 	experiment: OverviewExperiment;
 	/** The conversation whose replays are open. */
@@ -44,13 +36,7 @@ export function ComingCases(props: {
 						: noneWordsOf("case", props.experiment.phase)}
 				</span>
 			</div>
-			{noCase && (
-				<p className="no-case">
-					{noCase.why}
-					<br />
-					next: {withCommands(noCase.next)}
-				</p>
-			)}
+			{noCase && <p className="no-case">{noCase.why}</p>}
 			{conversations.map((conversation) => {
 				const { id, title, said, runs, replays } = conversation;
 				return (

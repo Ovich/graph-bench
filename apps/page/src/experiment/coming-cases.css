@@ -17,11 +17,6 @@
 	font-size: var(--t2);
 	line-height: 1.6;
 }
-.no-case > code {
-	color: var(--ink);
-	font: var(--t2) var(--mono);
-	user-select: all;
-}
 .coming-case {
 	display: grid;
 	grid-column: 1 / -1;
