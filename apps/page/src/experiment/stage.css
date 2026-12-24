@@ -11,6 +11,10 @@
 	font-size: var(--t2);
 	font-variant-numeric: tabular-nums;
 }
+/* across a row, its track in the row's middle whether its words take one line or two */
+.dg-across > .stage {
+	display: grid;
+}
 .stage.waiting {
 	color: var(--wait);
 }

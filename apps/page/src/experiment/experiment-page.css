@@ -305,6 +305,10 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
+/* as high as a stage said over two lines, from before it: a version's row never changes height as its replays end */
+.dg[data-component="VersionList"] > .dg-row:not(.dg-head, :has(> .dg-under)) {
+	min-height: 44px;
+}
 /* what is under way on it, its live pulse before the word: said in the line itself, so that nothing under it moves */
 .xp-running {
 	display: inline-flex;
