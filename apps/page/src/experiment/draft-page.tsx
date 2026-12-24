@@ -9,7 +9,6 @@ import { AfterEnded, SetupGoal, SetupSteps } from "./setup-steps";
 export function DraftPage(props: {
 	setup: ExperimentSetup;
 	onList: () => void;
-	now?: number;
 }) {
 	const { setup } = props;
 	const onList = useRef(props.onList);
@@ -46,7 +45,7 @@ export function DraftPage(props: {
 						<span>draft</span>
 						<AfterEnded setup={setup} />
 					</div>
-					<SetupSteps setup={setup} now={props.now ?? Date.now()} />
+					<SetupSteps setup={setup} />
 				</section>
 			</div>
 		</div>

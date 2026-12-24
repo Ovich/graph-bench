@@ -512,7 +512,7 @@ test("the prototype's places at 1920: a title over its line, the line over what 
 	);
 });
 
-test("a version's boxes are level, one bar or several; what stopped a version stands on one line at 1920; the noise band's hover in the page's type", async ({
+test("a version's boxes are level, one bar or several; what stopped a version is as high as a row at 1920; the noise band's hover in the page's type", async ({
 	page,
 }) => {
 	test.setTimeout(90_000);
@@ -554,14 +554,11 @@ test("a version's boxes are level, one bar or several; what stopped a version st
 			await expect(stopped).toBeVisible();
 			await expect
 				.poll(() =>
-					stopped.evaluate((words) => {
-						const range = document.createRange();
-						range.selectNodeContents(words);
-						return new Set([...range.getClientRects()].map(({ top }) => top))
-							.size;
-					}),
+					stopped.evaluate(
+						(words) => words.closest(".dg-row")?.getBoundingClientRect().height,
+					),
 				)
-				.toBe(1);
+				.toBe(32);
 			await expect.poll(() => overOf(page)).toEqual([]);
 			expect(
 				await stopped.evaluate((words) => {

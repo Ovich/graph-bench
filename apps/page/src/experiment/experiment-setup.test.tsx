@@ -86,7 +86,7 @@ test("the questions: those in force, or as an earlier set had them when it is as
 	expect(render(view, 1)).toContain("Does every fact come from the source?");
 });
 
-test("with no question yet, no head over nothing", () => {
+test("with no rubric yet, no head over nothing", () => {
 	const view = viewOf();
 	const html = render({
 		...view,
@@ -98,7 +98,7 @@ test("with no question yet, no head over nothing", () => {
 			})),
 		},
 	});
-	expect(html).not.toContain("Questions</h2>");
+	expect(html).not.toContain("Rubric</h2>");
 	expect(html).not.toContain("SetupQuestions");
 });
 

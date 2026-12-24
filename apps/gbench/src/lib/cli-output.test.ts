@@ -191,7 +191,7 @@ test("CLI decision 2: next: runs as printed, the person's yes is an ask:, a valu
 				"gbench budget 5 --ok '<their words>'",
 				"gbench run intake --input-file <input.json> --seed <file|run>",
 				"fill: gbench record -- <your app's start command>",
-				"fill: its questions, under better and must not worsen",
+				"fill: its rubric, under better and must not worsen",
 				"if your server moved: the same with its new URL",
 				"gbench show intake",
 			),
@@ -203,7 +203,7 @@ test("CLI decision 2: next: runs as printed, the person's yes is an ask:, a valu
 		fill: [
 			"gbench run intake --input-file <input.json> --seed <file|run>",
 			"gbench record -- <your app's start command>",
-			"its questions, under better and must not worsen",
+			"its rubric, under better and must not worsen",
 		],
 		next: ["gbench show intake"],
 	});

@@ -64,7 +64,7 @@ import { diffAnswer } from "./show-diff";
 import { stageTimeLine } from "./stage-times";
 import { comparisonOf, newestComparisonOf } from "./standing-comparison";
 import {
-	EARLIER_QUESTIONS,
+	EARLIER_RUBRIC,
 	identicalTexts,
 	leftText,
 	nextOfVerdict,
@@ -460,14 +460,14 @@ function standsAnswer(
 		context,
 		"show",
 		[
-			`${address} ${Overview.stateWordOf(records, phase, stage)}: ${question}`,
+			`${address} ${Overview.stateWordOf(records, state, stage)}: ${question}`,
 			`  works on ${state.workOn}, ${casesText}`,
 			...(state.rubrics.length > 1
 				? rubricLines(state).map((each) => `  ${each}`)
 				: [
 						state.rubric.criteria.length
 							? `  asks ${state.rubric.criteria.map(({ name }) => name).join(", ")}`
-							: `  ${noneWordsOf("question", phase)}`,
+							: `  ${noneWordsOf("rubric", phase)}`,
 					]),
 			...(noCase ? [`  ${noCase.why}`] : []),
 			...conversations.map(conversationLine),
@@ -617,7 +617,7 @@ function versionAnswer(
 			context,
 			"show",
 			[
-				[head, ...(isEarlier ? [EARLIER_QUESTIONS] : [])].join(" · "),
+				[head, ...(isEarlier ? [EARLIER_RUBRIC] : [])].join(" · "),
 				...(found ? outcomeLines(found) : []),
 				...stoppedLines(records, experiment, version),
 				...underHeld,

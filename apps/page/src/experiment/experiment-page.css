@@ -313,9 +313,18 @@
 		flex-wrap: wrap;
 	}
 }
-/* as high as a stage said over two lines, from before it: a version's row never changes height as its replays end */
+/* one line of 32px, as high as a stage said over two: a version's row never changes height as its replays end (F9); only
+   what it changed, where the list has no room for it in one line, makes it higher */
 .dg[data-component="VersionList"] > .dg-row:not(.dg-head, :has(> .dg-under)) {
-	min-height: 44px;
+	min-height: 32px;
+}
+.dg[data-component="VersionList"]
+	> .dg-row:not(.dg-head, :has(> .dg-under))
+	> .dg-across {
+	padding-block: 0;
+}
+.dg[data-component="VersionList"] > .dg-row:not(.dg-head) > .dg-read {
+	padding-block: 5px;
 }
 /* what is under way on it, its live pulse before the word: said in the line itself, so that nothing under it moves */
 .xp-running {
@@ -803,6 +812,11 @@
 }
 .xp .side header b {
 	font: 600 var(--t2) var(--mono);
+}
+/* a pick over two lines in a narrow pane, each as high before the judges answer (F14) */
+.xp .picked-line {
+	display: block;
+	min-height: 1lh;
 }
 .xp .reason {
 	white-space: pre-line;

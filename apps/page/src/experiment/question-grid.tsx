@@ -58,7 +58,7 @@ export function QuestionGrid(props: {
 	return (
 		<DataGrid
 			component="QuestionGrid"
-			label="questions"
+			label="rubric"
 			columns={columns}
 			groups={groupsOf(props.questions, props.steps)}
 			keyOf={({ name }) => name}

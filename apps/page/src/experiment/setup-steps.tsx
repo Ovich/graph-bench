@@ -2,13 +2,12 @@
 // its own page, each step in the CLI's own words.
 import type { ExperimentSetup } from "@graph-bench/contracts";
 import { budgetOf } from "../lib/amount-words";
-import { lastWordsOf } from "./verdict-figures";
 import "./setup-steps.css";
 
-const STEPS = ["drafted", "questions", "budget"] as const;
+const STEPS = ["drafted", "rubric", "budget"] as const;
 
 const NEXT: Record<ExperimentSetup["done"], string> = {
-	1: "next: write its questions",
+	1: "next: write its rubric",
 	2: "next: the person's yes to a budget",
 	3: "ready",
 };
@@ -38,31 +37,28 @@ export const SetupGoal = ({ setup }: { setup: ExperimentSetup }) =>
 function StepWords(props: {
 	step: (typeof STEPS)[number];
 	setup: ExperimentSetup;
-	now: number;
 }) {
-	const { setup, now } = props;
+	const { setup } = props;
 	const { done, file, budget, questions } = setup;
 	switch (props.step) {
 		case "drafted":
 			return (
 				<>
 					<code>{file}</code> · {setup.graph}
-					{setup.step && ` · ${setup.step}`}{" "}
-					<span className="sp-faint">
-						· {lastWordsOf(setup.drafted.at, now)}
-					</span>
+					{setup.step && ` · ${setup.step}`}
 				</>
 			);
-		case "questions":
+		case "rubric":
 			return done < 2 ? (
 				<>
-					{questions.written} of {questions.of} written: <code>better</code> and{" "}
-					<code>must not worsen</code> still hold their placeholders
+					{questions.written} of {questions.of} questions written:{" "}
+					<code>better</code> and <code>must not worsen</code> still hold their
+					placeholders
 				</>
 			) : (
 				<>
-					{questions.of} of {questions.of} written · {questions.better} better,{" "}
-					{questions.mustNotWorsen} must not worsen
+					{questions.of} of {questions.of} questions written ·{" "}
+					{questions.better} better, {questions.mustNotWorsen} must not worsen
 				</>
 			);
 		case "budget":
@@ -75,7 +71,7 @@ function StepWords(props: {
 }
 
 /** On the draft's page: the three steps, done, next or to do, then the start. */
-export function SetupSteps(props: { setup: ExperimentSetup; now: number }) {
+export function SetupSteps(props: { setup: ExperimentSetup }) {
 	const { setup } = props;
 	const markOf = (at: number) =>
 		at < setup.done
@@ -95,7 +91,7 @@ export function SetupSteps(props: { setup: ExperimentSetup; now: number }) {
 							</span>
 							<span className={`sp-name ${kind}`}>{step}</span>
 							<span className="sp-words">
-								<StepWords step={step} setup={setup} now={props.now} />
+								<StepWords step={step} setup={setup} />
 							</span>
 						</li>
 					);

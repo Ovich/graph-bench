@@ -173,6 +173,21 @@ test("F8: a budget and experiments that couldn't be read are said so, on the rep
 	expect(oneHalf).not.toContain("no cap");
 });
 
+test("F15: a repository's spend is said in cents, one under a cent as that: it never reads as zero", () => {
+	const budgetShown = (spent: number) =>
+		renderToStaticMarkup(
+			<RepositoryList
+				rows={repositoriesOf([entry({ key: "a", folder: "C:\\JOBAPP" })])}
+				experiments={{ a: { experiments: [], budget: { spent, dollars: 5 } } }}
+				actionsOf={() => null}
+			/>,
+		).match(/<\/i>([^<]+)<\/span>/)?.[1];
+	expect(budgetShown(0)).toBe("$0.00 of $5.00");
+	expect(budgetShown(0.0032)).toBe("&lt; $0.01 of $5.00");
+	expect(budgetShown(0.01)).toBe("$0.01 of $5.00");
+	expect(budgetShown(1.234)).toBe("$1.23 of $5.00");
+});
+
 test("F12: an experiment not ended counts as running only where its own bench is up", () => {
 	const experimentsShown = (...states: ProjectEntry["state"][]) => {
 		const html = renderToStaticMarkup(

@@ -179,13 +179,13 @@ test("rule 7: with no question replays run and nothing is judged; the first ones
 	const alone = await shop.tryIt(worktree, { cases: "6" });
 	expect(alone.exit).toBe(0);
 	expect(linesOf(alone)[0]).toBe(
-		"exp:1 · v1 · on 6 cases, 3 replays, nothing judged: no question yet",
+		"exp:1 · v1 · on 6 cases, 3 replays, nothing judged: no rubric yet",
 	);
 	expect(alone.next).toEqual(["gbench show v1 --diff"]);
 	expect(shop.records.comparisons.of(1)).toEqual([]);
-	expect(show(shop, "v1").text).toContain("no question yet");
+	expect(show(shop, "v1").text).toContain("no rubric yet");
 	const unconfirmed = await shop.confirm("v1", "2");
-	expect(unconfirmed.text).toContain("no question yet to confirm v1 by");
+	expect(unconfirmed.text).toContain("no rubric yet to confirm v1 by");
 	const sent = shop.sent.length;
 
 	shop.write(FILE);
@@ -214,8 +214,8 @@ test("rule 7: a changed question is asked of the version tried; the others keep 
 	expect(versionSeen(shop, "v1")?.earlierQuestions).toBe(true);
 	expect(versionSeen(shop, "v2")?.earlierQuestions).toBeUndefined();
 	expect(seen(shop).best).toBeUndefined();
-	expect(linesOf(show(shop, "v1"))[0]).toEndWith("· earlier questions");
-	expect(show(shop, "exp:1").text).toMatch(/v1 · .* · earlier questions/);
+	expect(linesOf(show(shop, "v1"))[0]).toEndWith("· earlier rubric");
+	expect(show(shop, "exp:1").text).toMatch(/v1 · .* · earlier rubric/);
 	await shop.judged(shop.tryIt("v1"));
 	expect(seen(shop).best?.version).toBe("v1");
 });
@@ -225,7 +225,7 @@ test("rule 8: the original alone: its answers with no question; against itself f
 	const alone = await shop.tryIt("original", { cases: "2" });
 	expect(alone.text).toBe(
 		[
-			"exp:1 · original · on 2 cases, 3 replays, nothing judged: no question yet",
+			"exp:1 · original · on 2 cases, 3 replays, nothing judged: no rubric yet",
 			'  r1  "question of r1"',
 			'  r2  "question of r2"',
 		].join("\n"),

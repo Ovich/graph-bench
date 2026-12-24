@@ -84,7 +84,7 @@ export function ExperimentSetup(props: {
 						onGo: () =>
 							onAddress(experimentAddressOf({ experiment: experiment.n })),
 					},
-					{ name: "Cases and questions" },
+					{ name: "Cases and rubric" },
 				]}
 			/>
 			<div className="xw-page">
@@ -188,7 +188,7 @@ function SetupQuestions(props: {
 	return (
 		<div className="xw-step" data-component="SetupQuestions" ref={place}>
 			<h2>
-				Questions
+				Rubric
 				{asked.length > 1 &&
 					asked.map((each) => (
 						<button

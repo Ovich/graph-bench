@@ -33,7 +33,7 @@ const shown = (overview: Partial<ExperimentsOverview>) =>
 test("drafted: a line of its own, its goal or its file, the next step, its size", () => {
 	const html = shown({ setups: [setupAt(1)] });
 	expect(textOf(html)).toContain(
-		"State Experiment Outcome Size Last draft intake should place every result the CV states, nothing invented next: write its questions 2 questions 17 min",
+		"State Experiment Outcome Size Last draft intake should place every result the CV states, nothing invented next: write its rubric 2 questions 17 min",
 	);
 	expect(html).toContain(
 		'data-component="ExperimentLine" data-testid="setup-line"',
@@ -44,7 +44,7 @@ test("drafted: a line of its own, its goal or its file, the next step, its size"
 	expect(html).not.toContain("SetupSteps");
 	const noGoal = shown({ setups: [setupAt(1, { goal: undefined })] });
 	expect(textOf(noGoal)).toContain(
-		"experiments/intake.yaml · goal not written next: write its questions",
+		"experiments/intake.yaml · goal not written next: write its rubric",
 	);
 });
 
@@ -56,17 +56,13 @@ test("written, then a budget given: the next step on the line, the questions alo
 		"ready 2 questions",
 	);
 	expect(opened(setupAt(2))).toContain(
-		"✓ questions 2 of 2 written · 1 better, 1 must not worsen ● budget your yes to a budget, given through your agent",
+		"✓ rubric 2 of 2 questions written · 1 better, 1 must not worsen ● budget your yes to a budget, given through your agent",
 	);
 	expect(opened(setupAt(3))).toContain("✓ budget $5.00 for this project");
 });
 
 const opened = (setup: ExperimentSetup) =>
-	textOf(
-		renderToStaticMarkup(
-			<DraftPage setup={setup} onList={() => {}} now={NOW} />,
-		),
-	);
+	textOf(renderToStaticMarkup(<DraftPage setup={setup} onList={() => {}} />));
 
 test("a draft opened: the way back, its goal, then its steps, the line that starts it once ready", () => {
 	const goal =
@@ -84,12 +80,10 @@ test("a draft opened: the way back, its goal, then its steps, the line that star
 });
 
 test("opened once drafted: each step in the CLI's words", () => {
-	const text = textOf(
-		renderToStaticMarkup(<SetupSteps setup={setupAt(1)} now={NOW} />),
-	);
+	const text = textOf(renderToStaticMarkup(<SetupSteps setup={setupAt(1)} />));
 	expect(text).toBe(
-		"✓ drafted experiments/intake.yaml · intake · propose · 17 min " +
-			"● questions 0 of 2 written: better and must not worsen still hold their placeholders " +
+		"✓ drafted experiments/intake.yaml · intake · propose " +
+			"● rubric 0 of 2 questions written: better and must not worsen still hold their placeholders " +
 			"○ budget your yes to a budget, given through your agent " +
 			"then your agent starts it",
 	);

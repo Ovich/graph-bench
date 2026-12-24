@@ -321,7 +321,7 @@ function decidedOn(
  */
 function endedAs(
 	records: RecordsReader,
-	{ n, ended }: ExperimentState,
+	{ n, ended }: Pick<ExperimentState, "n" | "ended">,
 ): ExperimentLine["ended"] {
 	if (!ended) return undefined;
 	const by =
@@ -783,14 +783,16 @@ export const Overview = {
 	/**
 	 * D1-2, V8-9, D5-1: the experiment's state word, one for show's head and the brief, true to the page's stage: `running`
 	 * only while a line is at work on it; with none, `stopped` while its line stands halted or its stage was left short
-	 * (the page's `, stopped`), else `idle`; once ended, its phase.
+	 * (the page's `, stopped`), else `idle`, as the page's list says one another experiment took the place of; finished,
+	 * its phase.
 	 */
 	stateWordOf: (
 		records: Records,
-		phase: ExperimentLine["phase"],
+		state: Pick<ExperimentState, "n" | "phase" | "ended">,
 		stage: ExperimentStage | undefined,
 	): string => {
-		if (phase !== "running") return phase;
+		if (endedAs(records, state) === "stopped") return "idle";
+		if (state.phase !== "running") return state.phase;
 		if (Work.isUnderway(records) && !stage?.halt) return "running";
 		return stage?.halt || stage?.words.endsWith(STOPPED_SHORT)
 			? "stopped"
@@ -832,7 +834,9 @@ export const Overview = {
 		const busy = Work.isUnderway(records);
 		// SH3-3: the experiment's own numbering, as show says its versions (T16)
 		const { shown } = versionNumbersOf(records, running);
-		const stateWord = Overview.stateWordOf(records, "running", stage);
+		const stateWord =
+			running &&
+			Overview.stateWordOf(records, { n: running.n, phase: "running" }, stage);
 		return [
 			// the stage itself is the experiment's line: said once
 			busy

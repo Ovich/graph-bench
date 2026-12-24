@@ -134,9 +134,9 @@ const verbTable: VerbEntry[] = [
 			EXIT.noProgress,
 		],
 		usage: [
-			"gbench start <file>   open the experiment a file says, on a goal and a graph or its step: no case, no question needed, nothing sent; every fault of the file at its line. What the graph plays from then on, recording on, is its cases, one a conversation: gbench try says on how many",
+			"gbench start <file>   open the experiment a file says, on a goal and a graph or its step: no case, no rubric needed, nothing sent; every fault of the file at its line. What the graph plays from then on, recording on, is its cases, one a conversation: gbench try says on how many",
 			"gbench start <graph> [<the person's goal>]   draft experiments/<graph>.yaml, untracked, recorded or not, each value to write a <fill: …>",
-			"  versions are measured from today's commit, or the file's original:. The same line again goes on from the same one; another step, final or original, or any start after gbench finish, opens a new experiment; other questions or cases don't",
+			"  versions are measured from today's commit, or the file's original:. The same line again goes on from the same one; another step, final or original, or any start after gbench finish, opens a new experiment; another rubric or other cases don't",
 			"  it says the conversations there are, what is asked, the latest recording, what may stop to ask the person",
 			WAIT_HELP,
 			FILE_FORM,

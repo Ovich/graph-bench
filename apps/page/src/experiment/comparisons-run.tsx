@@ -16,18 +16,19 @@ import { Tag } from "./verdict-parts";
 /** What a comparison that confirms its version is called. */
 export const CONFIRMING_WORD = "confirmation";
 
+/** One of them, or the one to come: nothing judged, nothing to open. */
+type ComparisonLine = Pick<OverviewComparison, "a" | "verdicts"> &
+	Partial<Pick<OverviewComparison, "n" | "at" | "isConfirming">>;
+
 const columnsOf = ({
 	questions,
-}: OverviewExperiment): GridColumn<OverviewComparison>[] => [
+}: OverviewExperiment): GridColumn<ComparisonLine>[] => [
 	{
 		key: "against",
 		head: "Against",
 		cell: ({ a }) => <code>{a}</code>,
 	},
-	...criterionColumnsOf<OverviewComparison>(
-		questions,
-		({ verdicts }) => verdicts,
-	),
+	...criterionColumnsOf<ComparisonLine>(questions, ({ verdicts }) => verdicts),
 	{
 		key: "confirming",
 		cell: ({ isConfirming }) => isConfirming && <Tag>{CONFIRMING_WORD}</Tag>,
@@ -36,42 +37,46 @@ const columnsOf = ({
 		key: "judged",
 		head: "Judged",
 		holds: "num",
-		cell: ({ at }) => <span className="xp-faint">{dayTimeOf(at)}</span>,
+		cell: ({ at }) => (
+			<span className="xp-faint">{at ? dayTimeOf(at) : "not judged"}</span>
+		),
 	},
 ];
 
 export function ComparisonsGrid(props: {
 	experiment: OverviewExperiment;
-	/** The comparisons it can be read in, as its head offers them. */
+	/** What it is compared with. */
+	against: string;
+	/** The comparisons it can be read in, as its head offers them; none before the first. */
 	sides: readonly OverviewComparison[];
-	shown: number;
+	shown?: number | undefined;
 	onComparison: (n: number) => void;
 }) {
+	const lines: readonly ComparisonLine[] = props.sides.length
+		? props.sides
+		: [{ a: props.against, verdicts: [] }];
 	return (
 		<DataGrid
 			component="ComparisonsRun"
 			label="comparisons"
 			columns={columnsOf(props.experiment)}
-			groups={[{ rows: props.sides }]}
-			keyOf={({ n }) => String(n)}
-			rowOf={({ n }) => ({
-				testId: `comparison-${n}`,
-				isShown: n === props.shown,
-				onOpen: () => props.onComparison(n),
-			})}
+			groups={[{ rows: lines }]}
+			keyOf={({ n }) => String(n ?? "to come")}
+			rowOf={({ n }) =>
+				n === undefined
+					? {}
+					: {
+							testId: `comparison-${n}`,
+							isShown: n === props.shown,
+							onOpen: () => props.onComparison(n),
+						}
+			}
 		/>
 	);
 }
 
 /** The widest its button says: its room is held, so that no link beside it moves as a comparison comes. */
 const WIDEST_COMPARISONS = "8 comparisons ▾";
-
-/** The place the button will have. */
-export const ComparisonsToCome = () => (
-	<span className="xp-to-come" aria-hidden="true">
-		{WIDEST_COMPARISONS}
-	</span>
-);
 
 /** The edge kept between the list and the window's. */
 const EDGE = 12;
@@ -106,7 +111,7 @@ export function ComparisonsRun(props: Parameters<typeof ComparisonsGrid>[0]) {
 				onMouseDown={(event) => isOpen && event.stopPropagation()}
 				onClick={() => setOpen(!isOpen)}
 			>
-				{countOf(props.sides.length, "comparison")} ▾
+				{countOf(props.sides.length || 1, "comparison")} ▾
 			</button>
 			{isOpen &&
 				createPortal(

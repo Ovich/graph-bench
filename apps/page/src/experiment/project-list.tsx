@@ -15,15 +15,15 @@ import { lastWordsOf } from "./verdict-figures";
 import { casesWordsOf } from "./version-list";
 import "./project-list.css";
 
-type StateWord = "draft" | "running" | "idle" | "stopped" | "finished";
+type StateWord = "draft" | "running" | "idle" | "finished";
 
 type Line =
 	| { kind: "experiment"; experiment: OverviewExperiment }
 	| { kind: "draft"; setup: ExperimentSetup };
 
-/** Once ended, how; before, whether something is under way on it. */
+/** Finished, or whether something is under way on it: one another experiment took the place of is idle. */
 const stateOf = ({ ended, doing }: OverviewExperiment): StateWord =>
-	ended ?? (doing ? "running" : "idle");
+	ended === "finished" ? ended : doing ? "running" : "idle";
 
 const StateMark = ({ word }: { word: StateWord }) => (
 	<span className={`pl-state ${word}`}>
@@ -39,7 +39,7 @@ function Outcome({ experiment }: { experiment: OverviewExperiment }) {
 		return (
 			<span className="pl-quiet">
 				{questions.length === 0
-					? noneWordsOf("question", phase)
+					? noneWordsOf("rubric", phase)
 					: phase === "ended"
 						? "nothing better"
 						: "nothing better yet"}
@@ -126,7 +126,7 @@ const listColumns = (now: number): ListColumn[] => [
 		key: "size",
 		head: "Size",
 		givesWay: 1,
-		width: 200,
+		width: 180,
 		least: 80,
 		cell: (experiment) => (
 			<span className="pl-quiet">{sizeWords(experiment)}</span>

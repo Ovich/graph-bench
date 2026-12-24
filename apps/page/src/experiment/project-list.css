@@ -1,4 +1,4 @@
-/* A state in a word, its mark beside it: hollow with nothing at work, half left where it stands, full at work or done. */
+/* A state in a word, its mark beside it: hollow with nothing at work, full at work or done. */
 .pl-state {
 	color: var(--state);
 	font-weight: 500;
@@ -21,18 +21,19 @@
 .pl-state.running {
 	--state: var(--acc);
 }
-:is(.pl-state.idle, .pl-state.stopped) {
+.pl-state.idle {
 	--state: var(--mute);
-}
-.pl-state.stopped i {
-	background: linear-gradient(90deg, var(--state) 50%, transparent 50%);
-	box-shadow: inset 0 0 0 1.5px var(--state);
 }
 .pl-state.finished {
 	--state: var(--ok);
 }
 .pl-quiet {
 	color: var(--mute);
+}
+/* `25 of 25 cases · 4 questions` whole, its end in the free room before the last column, every column at its place (F11) */
+[data-component="ProjectList"] .dg-row > :nth-child(5) {
+	margin-right: -8px;
+	padding-right: 0;
 }
 [data-component="ProjectList"] .better {
 	color: var(--ok);

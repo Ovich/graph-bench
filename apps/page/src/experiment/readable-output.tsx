@@ -184,8 +184,6 @@ function besideIt(value: unknown): Record<string, unknown> | undefined {
 	return Object.keys(rest).length ? rest : undefined;
 }
 
-/** A text this long is read as a paragraph, never in a tree's narrow value column (T50). */
-const PROSE_LEAST = 60;
 const PROSE_DEPTH = 4;
 
 /** Its text fields by their path, when one of them is prose: a structured output read as its words first. */
@@ -206,14 +204,21 @@ function proseFieldsOf(
 	);
 }
 
+/** A text this long is read as a paragraph, never in a tree's narrow value column (T50). */
+const PROSE_LEAST = 60;
+const isProseIn = (fields: readonly { text: string }[]) =>
+	fields.some(({ text }) => text.length >= PROSE_LEAST);
+
 /** A structured output's texts, each under its path; the only one there is, alone. */
 const ProseFields = (props: {
 	fields: readonly { path: string; text: string }[];
+	/** Under its path even alone: it stands beside something else. */
+	isNamed?: boolean;
 }) => (
 	<div className="xd-fields" data-component="ProseFields">
 		{props.fields.map(({ path, text }) => (
 			<div className="xd-field" key={path}>
-				{props.fields.length > 1 && <span>{path}</span>}
+				{(props.isNamed || props.fields.length > 1) && <span>{path}</span>}
 				<div className="xd-text xd-prose">{text}</div>
 			</div>
 		))}
@@ -245,8 +250,8 @@ export function ReadableOutput(props: { output: unknown; name?: string }) {
 			</div>
 		);
 	const fields = messages ? [] : proseFieldsOf(output);
-	const isProse = fields.some(({ text }) => text.length >= PROSE_LEAST);
-	if (!messages && !isProse)
+	const fieldsBeside = proseFieldsOf(beside);
+	if (!messages && !isProseIn(fields))
 		return (
 			<div className="xd-readable">
 				<JsonViewer value={output} path={name} openDepth={3} />
@@ -259,7 +264,11 @@ export function ReadableOutput(props: { output: unknown; name?: string }) {
 			) : messages ? (
 				<>
 					<Transcript messages={messages} />
-					{beside && <JsonViewer value={beside} path={name} openDepth={3} />}
+					{isProseIn(fieldsBeside) ? (
+						<ProseFields fields={fieldsBeside} isNamed />
+					) : (
+						beside && <JsonViewer value={beside} path={name} openDepth={3} />
+					)}
 				</>
 			) : (
 				<ProseFields fields={fields} />

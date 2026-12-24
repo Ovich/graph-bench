@@ -20,6 +20,11 @@ button.xd-raw:hover {
 	display: grid;
 	gap: 6px;
 }
+/* beside a conversation, a long text scrolls in its own height: what stands under the answers stays near (F14) */
+.xd-chat + .xd-fields {
+	max-height: 240px;
+	overflow: auto;
+}
 .xd-field {
 	display: grid;
 	gap: 1px;

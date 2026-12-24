@@ -67,7 +67,7 @@ function lookText({
 	return [
 		look === 1
 			? `the first look at these conversations: ${asked}`
-			: `look ${look} at these conversations${lookedIn.length ? `, ${lookedIn.map(experimentAddress).join(", ")} among them` : ""}: ${asked}, more than at the first, so that looking again cannot make one by chance${rubric > 1 ? "; the questions changed on the way" : ""}`,
+			: `look ${look} at these conversations${lookedIn.length ? `, ${lookedIn.map(experimentAddress).join(", ")} among them` : ""}: ${asked}, more than at the first, so that looking again cannot make one by chance${rubric > 1 ? "; the rubric changed on the way" : ""}`,
 	];
 }
 
@@ -76,7 +76,7 @@ const outcomeOf = ({ isConfirmed, why, on }: Finished) =>
 
 const firstText = ({ first }: Finished): string | undefined =>
 	first &&
-	`${first.isConfirmed ? "confirmed" : "not confirmed"} under the questions first asked · ${first.why}`;
+	`${first.isConfirmed ? "confirmed" : "not confirmed"} under the first rubric · ${first.why}`;
 
 /** Whether it is confirmed, on what, and why; by the questions first asked too, where they say otherwise. */
 export const outcomeLines = (finished: Finished): string[] => {
@@ -182,7 +182,7 @@ export function learntLines(
 		.map(({ name }) => name);
 	return [
 		`${experimentAddress(experiment.n)} ended: ${read.see}`,
-		`  no version was confirmed${experiment.setup.rubrics && experiment.setup.rubrics.length > 1 ? " by the questions in force" : ""}`,
+		`  no version was confirmed${experiment.setup.rubrics && experiment.setup.rubrics.length > 1 ? " by the rubric in force" : ""}`,
 		...versions.map((name) => versionLine(records, experiment, name)),
 		...(versions.length && never.length
 			? [line("never won", never.join(", "))]

@@ -15,11 +15,7 @@ import { calibrationAddressOf } from "./calibration-address";
 import { type Unanswered, unansweredOf } from "./case-grid";
 import { type CaseChoice, CaseList } from "./case-list";
 import { CodeDiff } from "./code-diff";
-import {
-	CONFIRMING_WORD,
-	ComparisonsRun,
-	ComparisonsToCome,
-} from "./comparisons-run";
+import { CONFIRMING_WORD, ComparisonsRun } from "./comparisons-run";
 import { CriterionGrid } from "./criterion-grid";
 import type { ExperimentPlace } from "./experiment-places";
 import { mainQuestionOf, questionsOf } from "./questions";
@@ -357,15 +353,14 @@ export function VersionPanel(props: {
 									Code · {countOf(version.changes.length, "file")}
 								</button>
 							)}
-							{comparison && (
-								<ComparisonsRun
-									experiment={experiment}
-									sides={sides}
-									shown={comparison.n}
-									onComparison={openComparison}
-								/>
-							)}
-							{experiment.toLabel ? (
+							<ComparisonsRun
+								experiment={experiment}
+								against={a}
+								sides={sides}
+								shown={comparison?.n}
+								onComparison={openComparison}
+							/>
+							{experiment.toLabel && !shown?.unjudged ? (
 								<button
 									type="button"
 									className="xp-link"
@@ -386,8 +381,6 @@ export function VersionPanel(props: {
 									</span>
 								)
 							)}
-							{/* the place they will have, after the links there are: no gap between two */}
-							{!comparison && <ComparisonsToCome />}
 						</div>
 						<Standing version={shown} comparison={timed} />
 					</div>

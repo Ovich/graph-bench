@@ -26,10 +26,10 @@ const textOf = (html: string) =>
 		.replaceAll(/\s+/g, " ")
 		.trim();
 
-test("nothing recorded, nothing asked: no case yet, no question yet, no grid; finished so, no case", () => {
+test("nothing recorded, nothing asked: no case yet, no rubric yet, no grid; finished so, no case", () => {
 	const html = panelOf({ recorded: 0, conversations: [] });
 	expect(textOf(html)).toBe(
-		"The reply says when they can start write 0 versions no case yet $0.090 no question yet Cases no case yet",
+		"The reply says when they can start write 0 versions no case yet $0.090 no rubric yet Cases no case yet",
 	);
 	expect(html).not.toContain("VersionList");
 	expect(
@@ -42,7 +42,7 @@ test("nothing recorded, nothing asked: no case yet, no question yet, no grid; fi
 			}),
 		),
 	).toBe(
-		"The reply says when they can start finished write 0 versions no case $0.090 no question Cases no case",
+		"The reply says when they can start finished write 0 versions no case $0.090 no rubric Cases no case",
 	);
 });
 
@@ -56,11 +56,11 @@ test("V1-46: finished with no version: the cases there are, none of them to come
 		ended: "finished",
 	});
 	expect(textOf(html)).toContain(
-		"0 versions 1 case $0.090 no question Cases 1 case",
+		"0 versions 1 case $0.090 no rubric Cases 1 case",
 	);
 });
 
-test("runs came in and none is a case: why, and what comes next", () => {
+test("runs came in and none is a case: why; what to type is the terminal's", () => {
 	const html = panelOf({
 		recorded: 0,
 		conversations: [],
@@ -70,15 +70,15 @@ test("runs came in and none is a case: why, and what comes next", () => {
 		},
 	});
 	expect(textOf(html)).toEndWith(
-		"Cases no case yet 2 runs came in without their model calls next: gbench capture on , then play the app",
+		"Cases no case yet 2 runs came in without their model calls",
 	);
-	expect(html).toContain("<code>gbench capture on</code>, then play the app");
+	expect(html).not.toContain("gbench ");
 });
 
 test("the conversations as they come in: first words, runs, the original's replays where it ran, a press opening them", () => {
 	const html = panelOf({ questions });
 	expect(textOf(html)).toEndWith(
-		"0 of 3 cases $0.090 Questions Cases 3 cases " +
+		"0 of 3 cases $0.090 Rubric Cases 3 cases " +
 			"“I ran the night shift for two years and now I want days” 9 runs 3 replays " +
 			"“Can you help me with my application?” 4 runs 2 of 3 replays " +
 			"“Hello” 1 run",

@@ -177,7 +177,7 @@ export function drafted(
 		"start",
 		[
 			`drafted ${shown}, untracked, in your checkout: graph ${graph}${ofGraph.count ? ` (${ofGraph.count} recorded)` : ""}${ofGraph.touched.length ? `, store touched (${ofGraph.touched.join(", ")})` : ""}${ofGraph.models.length ? `, may pay for ${ofGraph.models.join(", ")}` : ""}`,
-			"its questions, under better and must not worsen, can wait: it opens without",
+			"its rubric, under better and must not worsen, can wait: it opens without",
 			goal
 				? "see: your goal stands under agent:, a proposal, until the person says it in their words under person:"
 				: "fill: see, what the person wants to see, in their words",
