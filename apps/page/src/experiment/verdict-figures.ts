@@ -58,7 +58,7 @@ export function intervalWordsOf(verdict: OverviewVerdict): string {
 	return interval ? scoreSpanWordsOf(verdict, interval) : "";
 }
 
-/** What a score comes from, in one sentence: `v2 preferred in 74 % of comparisons.`, `Passed: 75 % in original, 90 % in v2.` */
+/** What a score comes from, in one sentence: `v2 better in 74 % of replays, the same counted half.`, `Passed: 75 % in original, 90 % in v2.` */
 export function scoreToldOf(
 	{
 		winRate,
@@ -70,7 +70,7 @@ export function scoreToldOf(
 ): string {
 	const share = (value: number) => `${Math.round(value * 100)} %`;
 	if (winRate)
-		return `${b} preferred in ${share(winRate.value)} of comparisons.`;
+		return `${b} better in ${share(winRate.value)} of replays, the same counted half.`;
 	if (!sides) return "";
 	const SIDES: Record<CriterionGrader, string> = {
 		pairwise: "",
@@ -115,9 +115,9 @@ const STANDING_TOLD: Record<string, string> = {
 	better: "Better, beyond what chance would give.",
 	worse: "Worse, beyond what chance would give.",
 	same: "Same: no replay went better or worse, or the interval stays near no change.",
-	"no clear difference": "Inconclusive: no clear difference either way.",
+	"no clear difference": "Can't tell: no more than chance would give.",
 	"nothing to read": "Nothing to read on any case.",
-	tied: "The outputs were identical on every pair.",
+	tied: "The outputs were identical on every replay.",
 	"not judged yet": "Not judged yet.",
 };
 

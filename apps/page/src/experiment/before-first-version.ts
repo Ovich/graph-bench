@@ -169,7 +169,7 @@ export function beforeFirstVersion(
 		if (!questions.length)
 			return {
 				what: "Next: the rubric",
-				far: "Your agent writes the criteria from the answers below. You can read them and change them.",
+				far: "Your agent writes the criteria from the outputs below. You can read them and change them.",
 				row: `${countOf(originalReplaysOf(experiment), "replay")}, no rubric yet`,
 			};
 		const { at, done = 0, of = 0 } = originalStageOf(experiment) ?? {};

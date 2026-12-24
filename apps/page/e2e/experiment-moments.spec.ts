@@ -800,7 +800,7 @@ test("F18: a replay's long texts and the JSON in them stay inside its card, side
 						`values squeezed, output ${at} at ${width}`,
 					).toBe(0);
 					// the third is never lost: one step on, by itself, with why nothing stands beside it
-					await page.getByRole("button", { name: "next pair" }).click();
+					await page.getByRole("button", { name: "next replay" }).click();
 					await expect(page).toHaveURL(/\/original\/p3$/);
 					await expect(heads.first()).toHaveText("original · replay 3");
 					await expect(sides.nth(1)).toContainText(

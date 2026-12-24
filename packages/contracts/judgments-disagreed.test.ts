@@ -25,20 +25,20 @@ const rowOf = (id: string, reading: PairRow["readings"][number]): PairRow => ({
 
 test("a pair's two picks, named the same whichever order said which", () => {
 	expect(disagreedPicksOf(pick(1, 0.5), "original", "v2")).toEqual([
-		"v2",
-		"a tie",
+		"v2 better",
+		"same",
 	]);
 	expect(disagreedWordsOf(pick(1, 0.5), "original", "v2")).toBe(
-		"judgments disagreed: v2 and a tie",
+		"judges disagree: v2 better and same",
 	);
 	expect(disagreedWordsOf(pick(0.5, 1), "original", "v2")).toBe(
-		"judgments disagreed: v2 and a tie",
+		"judges disagree: v2 better and same",
 	);
 	expect(disagreedWordsOf(pick(1, 0), "original", "v2")).toBe(
-		"judgments disagreed: original and v2",
+		"judges disagree: original better and v2 better",
 	);
 	expect(disagreedWordsOf(pick(0, 1), "original", "v2")).toBe(
-		"judgments disagreed: original and v2",
+		"judges disagree: original better and v2 better",
 	);
 	// the judgments agreeing: nothing to say
 	expect(disagreedWordsOf(pick(1, 1), "original", "v2")).toBeUndefined();
@@ -52,13 +52,13 @@ test("without each order's share, the two picks read from the pair's share alone
 		ordersDisagree: true as const,
 	});
 	expect(disagreedWordsOf(fromShare(0.5), "original", "v2")).toBe(
-		"judgments disagreed: original and v2",
+		"judges disagree: original better and v2 better",
 	);
 	expect(disagreedWordsOf(fromShare(0.75), "original", "v2")).toBe(
-		"judgments disagreed: v2 and a tie",
+		"judges disagree: v2 better and same",
 	);
 	expect(disagreedWordsOf(fromShare(0.25), "original", "v2")).toBe(
-		"judgments disagreed: original and a tie",
+		"judges disagree: original better and same",
 	);
 	// one judgment alone: nothing to say
 	expect(disagreedWordsOf({ bShare: 1 }, "original", "v2")).toBeUndefined();
@@ -74,7 +74,7 @@ test("a question's count: the pairs whose two judgments disagreed, of those judg
 	];
 	expect(disagreedCountOf(rows, "kind")).toEqual({ disagreed: 2, of: 3 });
 	expect(disagreedCountWords(disagreedCountOf(rows, "kind"))).toBe(
-		"the two judgments disagreed on 2 of 3 pairs",
+		"judges disagree on 2 of 3 comparisons",
 	);
 	// none disagreed: the line stays as it was
 	expect(disagreedCountWords({ disagreed: 0, of: 3 })).toBeUndefined();

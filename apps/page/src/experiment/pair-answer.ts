@@ -10,7 +10,8 @@ import { answerWords } from "./answer-words";
 import { identifierOf } from "./criterion-name";
 
 export interface PairAnswer {
-	/** `v7`, `original`, `tie`; the first version's then the second's: `4 → 5`, `✓ → ✕`. */
+	/** `better`, `worse`, `same`, the second version against the first; of two replays of the same code, the one the judges
+	 * found better, by its name; else the first version's answer, then the second's: `4 → 5`, `✓ → ✕`. */
 	words: string;
 	/** The side it leans to: the second version's, the first's, neither, not answered; of the same code twice, only that the
 	 * two are not alike. */
@@ -20,13 +21,16 @@ export interface PairAnswer {
 	title: string;
 }
 
+/** What judges say of the version read, by the side they lean to. */
+export const PICKED = { b: "better", a: "worse", t: "same" } as const;
+
 const gradeWords = (value: number | undefined, grader: CriterionGrader) =>
 	value === undefined ? "–" : answerWords(value, grader);
 
 const leanBy = (apart: number) => (apart > 0 ? "b" : apart < 0 ? "a" : "t");
 
-/** What judges picked in the pair's two judgments, as a reader says it; where they disagreed, the two picks in the words
- * the CLI says (T146). */
+/** What judges answered, asked twice, as a reader says it; where they disagree, the two answers in the words the CLI says
+ * (T146). */
 function picksTold(
 	summary: Pick<PairReadingSummary, "bShare" | "ordersDisagree" | "orders">,
 	a: string,
@@ -35,13 +39,10 @@ function picksTold(
 	const disagreed = disagreedWordsOf(summary, a, bName);
 	if (disagreed) return `${disagreed}. Not reliable.`;
 	const b = summary.bShare ?? 0.5;
-	const named = (share: number) =>
-		share > 0.5 ? bName : share < 0.5 ? a : "a tie";
-	return b === 1 || b === 0
-		? `Judges preferred ${named(b)} in both judgments.`
-		: b === 0.5
-			? "Judges called it a tie in both judgments."
-			: `Judges preferred ${named(b)} more often than ${b > 0.5 ? a : bName}.`;
+	const [better, other] = b > 0.5 ? [bName, a] : [a, bName];
+	return b === 0.5
+		? "Judges found the two the same, both times."
+		: `Judges found ${better} better${b === 1 || b === 0 ? ", both times" : ` more often than ${other}`}.`;
 }
 
 const sideTold = (
@@ -96,7 +97,12 @@ export function replaysAnswerOf(
 	if (!other) return loneAnswerOf(reading, one);
 	const answer = pairAnswerOf(reading, one, other);
 	const isApart = answer.lean === "a" || answer.lean === "b";
-	return { ...answer, lean: isApart ? "differs" : answer.lean };
+	const isNamed = isApart && reading.bShare !== undefined;
+	return {
+		...answer,
+		...(isNamed ? { words: answer.lean === "b" ? other : one } : {}),
+		lean: isApart ? "differs" : answer.lean,
+	};
 }
 
 /** The replay left over: its own answer; what is asked of two side by side is not compared there (runs-cases-waves#D29). */
@@ -123,7 +129,7 @@ export function pairAnswerOf(
 		const lean = leanBy(bShare - 0.5);
 		const isSplit = on.ordersDisagree === true;
 		return {
-			words: { b, a, t: "tie" }[lean],
+			words: PICKED[lean],
 			lean,
 			isSplit,
 			title: `${identifierOf(reading)}: ${picksTold({ bShare, ...on }, a, b)}`,

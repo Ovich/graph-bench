@@ -26,12 +26,12 @@ const listed = (
 		/>,
 	);
 const { best, ended: _, ...atRest } = experiment;
-const SIZE = `${casesWordsOf(experiment)} · ${experiment.questions.length} questions`;
+const SIZE = `${casesWordsOf(experiment)} · ${experiment.questions.length} criteria`;
 
 test("each experiment in a line: its state, its number, its goal, on how many questions it is better and worse, its size, when; no version named", () => {
 	const html = listed([{ ...atRest, best }]);
 	expect(textOf(html)).toBe(
-		`State Experiment Outcome Size Last idle exp:1 Is the reply warmer? ▲ better on 1 of ${experiment.questions.length} questions, ▼ worse on 1 ${SIZE} 12 min`,
+		`State Experiment Outcome Size Last idle exp:1 Is the reply warmer? ▲ better on 1 of ${experiment.questions.length} criteria, ▼ worse on 1 ${SIZE} 12 min`,
 	);
 	// which questions, by pointing at it
 	expect(html).toContain('title="better: tone, worse: length"');
@@ -92,7 +92,7 @@ test("what it came to: nothing better, yet while it goes on; confirmed where no 
 	expect(held([better])).not.toContain("better on");
 	// what its confirmation came to otherwise, after its count
 	expect(held([better], "not confirmed")).toContain(
-		"▲ better on 1 of 2 questions · not confirmed",
+		"▲ better on 1 of 2 criteria · not confirmed",
 	);
 	expect(held([better], "can't tell")).toContain(
 		"· confirmation: can&#x27;t tell",
@@ -105,11 +105,11 @@ test("before any conversation is recorded: no case yet, no rubric yet; finished 
 		"no rubric yet no case yet 12 min",
 	);
 	expect(textOf(listed([bare]))).toContain(
-		"nothing better yet no case yet · 2 questions",
+		"nothing better yet no case yet · 2 criteria",
 	);
 	const over = { ...bare, phase: "ended", ended: "finished" } as const;
 	expect(textOf(listed([over]))).toContain(
-		"nothing better no case · 2 questions",
+		"nothing better no case · 2 criteria",
 	);
 	expect(textOf(listed([{ ...over, questions: [] }]))).toContain(
 		"no rubric no case 12 min",
@@ -123,7 +123,7 @@ test("V1-46: no version ran on the conversations there are: they are counted, an
 		"no rubric 1 case 12 min",
 	);
 	expect(textOf(listed([over]))).toContain(
-		"nothing better 1 case · 2 questions",
+		"nothing better 1 case · 2 criteria",
 	);
 	expect(textOf(listed([{ ...there, recorded: 3, questions: [] }]))).toContain(
 		"no rubric yet 0 of 3 cases 12 min",
@@ -140,7 +140,7 @@ test("an experiment's cases are counted in the list as at its head", () => {
 	] as const) {
 		const counted = { ...atRest, ...count };
 		const words = casesWordsOf(counted);
-		expect(textOf(listed([counted]))).toContain(`${words} · 2 questions`);
+		expect(textOf(listed([counted]))).toContain(`${words} · 2 criteria`);
 		expect(
 			textOf(
 				renderToStaticMarkup(

@@ -220,7 +220,7 @@ export function criterionColumnsOf(
 			key: "score",
 			head: "Score",
 			title:
-				"A change from −100 to +100, 0 none: how much more often judges prefer this version than not, or its difference in grade or pass rate over how far it can move",
+				"A change from −100 to +100, 0 none: how much more often judges find this version better than worse, or its difference in grade or pass rate over how far it can move",
 			holds: "num",
 			room: isWide ? 52 : 44,
 			cell: withResult((verdict) => (
@@ -399,7 +399,7 @@ export function CriterionGrid(props: GridProps) {
 		>
 			<DataGrid
 				component="CriterionGrid"
-				label="results by question"
+				label="results by criterion"
 				onLeast={(need) => {
 					if (measured[form] !== need)
 						setLeast({ names, of: { ...measured, [form]: need } });

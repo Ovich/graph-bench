@@ -33,13 +33,13 @@ export interface PairReadingSummary {
 	pending?: true;
 }
 
-/** A share of the picks as who it went to: the second version, the first, or a tie. */
+/** A judge's answer by its share of the picks: the second version better, the first, or the two the same. */
 const pickedOf = (bShare: number, a: string, b: string) =>
-	bShare > 0.5 ? b : bShare < 0.5 ? a : "a tie";
+	bShare > 0.5 ? `${b} better` : bShare < 0.5 ? `${a} better` : "same";
 
-/** T146: the two picks of a pair whose two judgments disagreed, the first version's, then the second's, then a tie, whichever
+/** T146: the two answers where a pair's judges disagree, the first version's, then the second's, then the same, whichever
  * order said which (the person: that is not important); none where they agreed or it was judged once. Without each order's
- * share, read from the pair's: an even share is one pick each, any other one side and a tie. */
+ * share, read from the pair's: an even share is one better each, any other one side better and the same. */
 export function disagreedPicksOf(
 	{
 		bShare,
@@ -55,20 +55,22 @@ export function disagreedPicksOf(
 		: bShare === undefined
 			? []
 			: bShare === 0.5
-				? [a, b]
-				: [pickedOf(bShare, a, b), "a tie"];
-	const [one, other] = [a, b, "a tie"].filter((name) => picks.includes(name));
+				? [`${a} better`, `${b} better`]
+				: [pickedOf(bShare, a, b), "same"];
+	const [one, other] = [`${a} better`, `${b} better`, "same"].filter((said) =>
+		picks.includes(said),
+	);
 	return one && other ? [one, other] : undefined;
 }
 
-/** T146, the CLI's per pair and the page's split cell: `judgments disagreed: v2 and a tie`. */
+/** T146, the CLI's per pair and the page's split cell: `judges disagree: v2 better and same`. */
 export function disagreedWordsOf(
 	summary: Pick<PairReadingSummary, "bShare" | "ordersDisagree" | "orders">,
 	a: string,
 	b: string,
 ): string | undefined {
 	const picks = disagreedPicksOf(summary, a, b);
-	return picks && `judgments disagreed: ${picks.join(" and ")}`;
+	return picks && `judges disagree: ${picks.join(" and ")}`;
 }
 
 /** T146: on one question, the pairs whose two judgments disagreed, of those judged twice. */
@@ -85,7 +87,7 @@ export function disagreedCountOf(
 	};
 }
 
-/** T146, beside a question's A/A line: `the two judgments disagreed on 2 of 12 pairs`; nothing where none disagreed, or
+/** T146, beside a question's A/A line: `judges disagree on 2 of 12 comparisons`; nothing where none disagreed, or
  * none was judged twice. */
 export function disagreedCountWords({
 	disagreed,
@@ -95,7 +97,7 @@ export function disagreedCountWords({
 	of: number;
 }): string | undefined {
 	if (!disagreed) return undefined;
-	return `the two judgments disagreed on ${disagreed} of ${of} pairs`;
+	return `judges disagree on ${disagreed} of ${of} comparisons`;
 }
 
 export interface PairRow {

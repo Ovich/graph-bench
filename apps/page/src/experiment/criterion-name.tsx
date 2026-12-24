@@ -34,10 +34,10 @@ export const pieceWidthOf = (name: string): number =>
 	Math.max(0, ...piecesOf(name).map((piece) => identifierWidthOf(piece)));
 
 const ANSWERED: Record<CriterionGrader, string> = {
-	pairwise: "Judges pick one of the two",
+	pairwise: "Judges compare two replays",
 	"yes or no": "Judges answer yes or no",
 	single: "Judges grade 1 to 5",
-	programmatic: "Checked by a program",
+	programmatic: "Checked by a script",
 };
 
 /** `Checked by row-length.mjs · 30`: a project's own program by its file, with the limits it is given. */

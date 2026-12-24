@@ -38,7 +38,7 @@ import {
 	readingsOf,
 	sameFilter,
 } from "./case-filters";
-import { CaseGrid, PICKED } from "./case-grid";
+import { CaseGrid } from "./case-grid";
 import {
 	type CaseGroup,
 	GroupBand,
@@ -47,7 +47,7 @@ import {
 } from "./case-groups";
 import { CriterionName, identifierOf, pieceWidthOf } from "./criterion-name";
 import { deltaTipOf } from "./mark-tips";
-import { replayNameOf } from "./pair-answer";
+import { PICKED, replayNameOf } from "./pair-answer";
 import { ON_LATER_RUBRIC, pairStandingsOf } from "./pair-standing";
 import { casesWordsOf } from "./verdict-figures";
 import { replaysIn } from "./wave-segments";
@@ -99,7 +99,7 @@ function ShowPick(props: {
 		<span data-component="CaseFilters">
 			<Pick
 				label="show"
-				says="which pairs are shown"
+				says="which replays are shown"
 				testId="cases-shown"
 				isOn={isOn}
 				choices={choices.map(({ filter: choice, words }) => ({
@@ -307,7 +307,7 @@ function inSight(row: HTMLElement | null | undefined, band: number) {
 }
 
 /** The band's head over the cases' and the pairs' names. */
-const LEAD = "case · pair";
+const LEAD = "case · replay";
 /** A character of the names' type, of the answers' (11 px mono), and of the band's lead (12 px sans), in pixels. */
 const CHARACTER = 7.3;
 const ANSWER_CHARACTER = 6.7;
@@ -587,7 +587,7 @@ export function CaseList(props: {
 										name: "a row",
 										says: isOriginal
 											? "one replay of the original, or two judged against each other"
-											: `one pair: a replay of ${a === "original" ? "the original" : a} against one of ${b}`,
+											: `one replay of ${b}, judged against one of ${a === "original" ? "the original" : a}`,
 									},
 								]}
 							/>

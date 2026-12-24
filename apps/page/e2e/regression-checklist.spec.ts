@@ -255,13 +255,13 @@ test("15: each criterion's standing and the cases counted equal the CLI's; at 19
 /** The cases' marks' words (mark-tips.ts), said only in each mark's own tip: no legend line anywhere. */
 const LEGEND_WORDS = [
 	"how much better",
-	"its replays answered very differently",
-	"the two judgments of a pair picked differently",
+	"its replays came out very differently",
+	"asked twice, the two sides turned round",
 ];
 const UNSTABLE_TIP =
-	"± unstable: its replays answered very differently, so one alone is not reliable";
+	"± unstable: its replays came out very differently, so one alone is not reliable";
 const DISAGREED_TIP =
-	"judgments disagreed: the two judgments of a pair picked differently, so it is not reliable";
+	"judges disagree: asked twice, the two sides turned round, they answered differently, so it is not reliable";
 
 /** Focus that the keyboard brought: a Tab first, so the page reads the next focus as the keyboard's. */
 async function focusByKeyboard(page: Page, selector: string) {

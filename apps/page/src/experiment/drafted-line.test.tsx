@@ -28,7 +28,7 @@ const shown = (overview: Partial<ExperimentsOverview>) =>
 test("drafted: a line of its own, its goal or its file, the next step, its size", () => {
 	const html = shown({ setups: [setupAt(1)] });
 	expect(textOf(html)).toContain(
-		"State Experiment Outcome Size Last draft intake should place every result the CV states, nothing invented next: write its rubric 2 questions 17 min",
+		"State Experiment Outcome Size Last draft intake should place every result the CV states, nothing invented next: write its rubric 2 criteria 17 min",
 	);
 	// nothing to open: its line says it all
 	expect(html).toMatch(
@@ -44,11 +44,9 @@ test("drafted: a line of its own, its goal or its file, the next step, its size"
 
 test("written, then a budget given: the next step on the line, the questions alone its size", () => {
 	expect(textOf(shown({ setups: [setupAt(2)] }))).toContain(
-		"next: the person's yes to a budget 2 questions",
+		"next: the person's yes to a budget 2 criteria",
 	);
-	expect(textOf(shown({ setups: [setupAt(3)] }))).toContain(
-		"ready 2 questions",
-	);
+	expect(textOf(shown({ setups: [setupAt(3)] }))).toContain("ready 2 criteria");
 });
 
 test("started: an experiment's own line, opened on a press, the setup gone", () => {

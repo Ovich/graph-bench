@@ -89,7 +89,7 @@ test("the head's line: the person's turn with what to say to the agent, what goe
 		budget:
 			"Your turn Tell your agent how much it may spend. Replays run your app again and cost money: about $0.02 for these 3 cases. copy for your agent",
 		replay: "Replaying the original: 5 of 9 replays for 0:20",
-		ask: "Next: the rubric Your agent writes the criteria from the answers below. You can read them and change them.",
+		ask: "Next: the rubric Your agent writes the criteria from the outputs below. You can read them and change them.",
 		judge: "Judging: 4 of 9 replays for 0:14",
 		ready: "Done: the original is judged on 3 cases Next is v1: one change.",
 	});
@@ -104,7 +104,7 @@ test("the strip, from the app to v1: what is done and how far; to come, what it 
 		"done · your app · connected",
 		"next · cases · recorded runs of your app",
 		"next · original replays · each one run again, 3 times",
-		"next · judging · is each answer good?",
+		"next · judging · is each output good?",
 		"next · v1 · one change, on the same cases",
 	]);
 	expect(stepsAt("goal")).toEqual(stepsAt("installed"));
@@ -333,7 +333,7 @@ test("at most two kinds of shadow at once, each gone once something stands there
 			([, said]) => wordsOf(said),
 		);
 	const questions =
-		"The rubric comes here: what a good answer is held to, such as “does it say the date?”";
+		"The rubric comes here: what a good output is held to, such as “does it say the date?”";
 	const run = "A recorded run of your app comes here, one row each.";
 	expect(shadowsAt("installed")).toEqual([
 		"What should get better comes here",

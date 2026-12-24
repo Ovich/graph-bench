@@ -207,7 +207,7 @@ test("the judging step counts replays judged; its tip adds up to the judgments, 
 						sum: [
 							{ says: "replays judged", count: 24 },
 							{ says: "criteria a judge answers", count: 4, by: "times" },
-							{ says: "same answer twice, judged once", count: 14, by: "less" },
+							{ says: "same output twice, judged once", count: 14, by: "less" },
 							{ says: "judgments", count: 1178, by: "is" },
 							{ says: "carried over", count: 95, by: "part" },
 						],
@@ -225,7 +225,7 @@ test("the judging step counts replays judged; its tip adds up to the judgments, 
 	).toEqual([
 		"replays judged 24",
 		"criteria a judge answers × 4",
-		"same answer twice, judged once − 14",
+		"same output twice, judged once − 14",
 		"judgments 1,178",
 		"carried over 95",
 	]);

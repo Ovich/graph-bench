@@ -7,9 +7,9 @@ test("Δ, ± and the dashed outline each say what they mean, in the legend's wor
 		"Δ how much better v5 is than original on holds-more-value, in that case: −1 to +1, above 0 better",
 	);
 	expect(UNSTABLE_TIP).toBe(
-		"± unstable: its replays answered very differently, so one alone is not reliable",
+		"± unstable: its replays came out very differently, so one alone is not reliable",
 	);
 	expect(DISAGREED_TIP).toBe(
-		"judgments disagreed: the two judgments of a pair picked differently, so it is not reliable",
+		"judges disagree: asked twice, the two sides turned round, they answered differently, so it is not reliable",
 	);
 });

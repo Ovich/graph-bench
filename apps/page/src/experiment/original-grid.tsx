@@ -29,7 +29,7 @@ function OwnAnswer(props: {
 				? "being judged"
 				: verdict.standing === "not judged yet"
 					? NOT_JUDGED
-					: "compares two answers"}
+					: "compares two replays"}
 		</span>
 	);
 }
@@ -43,7 +43,7 @@ export function OriginalGrid(props: {
 	return (
 		<DataGrid
 			component="CriterionGrid"
-			label="the original's answers by criterion"
+			label="the original by criterion"
 			columns={[
 				{
 					key: "criterion",

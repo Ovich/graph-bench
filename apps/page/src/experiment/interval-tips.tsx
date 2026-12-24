@@ -8,7 +8,6 @@ import {
 	SAME_BAND,
 	scoreSpanWordsOf,
 } from "@graph-bench/contracts";
-import { countOf } from "../lib/amount-words";
 import { Explained } from "../lib/explained";
 import { FactsTip } from "../lib/facts-tip";
 import { identifierOf } from "./criterion-name";
@@ -42,7 +41,7 @@ export const IntervalHead = ({ on }: { on?: string }) => (
 							says: "nothing judged yet",
 						},
 					]}
-					foot="Scale: −100 every pair worse · 0 no change · +100 every pair better."
+					foot="Scale: −100 every replay worse · 0 no change · +100 every replay better."
 				/>
 			}
 		>
@@ -59,7 +58,7 @@ export function readsAs(verdict: CriterionVerdict): string {
 	if (standing === "not judged yet") return "Not judged yet.";
 	if (standing === "nothing to read") return "Nothing to read on any case.";
 	if (standing === "tied")
-		return "Same: the outputs were identical on every pair.";
+		return "Same: the outputs were identical on every replay.";
 	const { low = 0, high = 100 } = placesOf(verdict) ?? {};
 	const { word } = resultOf(verdict);
 	if (word === "better") return "Better: the interval's low end is above 0.";

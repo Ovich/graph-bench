@@ -13,7 +13,6 @@ import {
 	type ReactNode,
 	useCallback,
 	useEffect,
-	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -43,7 +42,6 @@ import { PairView } from "./pair-view";
 import { type OpenRows, usePanelTurn } from "./panel-turn";
 import { type DrawnPanels, Panels, tracksOf } from "./panels";
 import {
-	type Pane,
 	panesAt,
 	panesOpen,
 	placeAbove,
@@ -627,7 +625,7 @@ export function ExperimentPage(props: {
 					<Steps
 						at={listed.findIndex((each) => each.id === pair)}
 						of={listed.length}
-						what="pair"
+						what="replay"
 						closes="case"
 						onStep={stepPair}
 						onClose={closeDeepest}
@@ -659,7 +657,7 @@ export function ExperimentPage(props: {
 			) : pairReading && "problem" in pairReading ? (
 				<Note>{pairReading.problem}</Note>
 			) : (
-				<Loading what="reading the pair…" />
+				<Loading what="reading the replay…" />
 			)}
 		</>
 	);

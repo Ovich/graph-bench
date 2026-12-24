@@ -17,13 +17,13 @@ const ANSWERED_BY: Record<CriterionGrader, string> = {
 	pairwise: "judges, side by side",
 	single: "judges, 1 to 5",
 	"yes or no": "judges, yes or no",
-	programmatic: "a program",
+	programmatic: "a script",
 };
 
 const columns: GridColumn<RubricCriterion>[] = [
 	{
 		key: "name",
-		head: "Question",
+		head: "Criterion",
 		isKey: true,
 		givesWay: 3,
 		least: 80,
@@ -110,7 +110,7 @@ export function Rubric(props: {
 					{earlier.map(({ n, at }) =>
 						pickOf(`rubric ${n}`, n, `Used from ${dayTimeOf(at)}`),
 					)}
-					{pickOf("in force", undefined, "The questions asked now")}
+					{pickOf("in force", undefined, "The criteria used now")}
 				</div>
 			)}
 			<QuestionGrid questions={shown?.criteria ?? questions} steps={steps} />

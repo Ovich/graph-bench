@@ -9,8 +9,7 @@ import {
 	type OverviewVersion,
 	REPLAYS,
 } from "@graph-bench/contracts";
-import { useMemo, useRef } from "react";
-import { countOf } from "../lib/amount-words";
+import { useMemo } from "react";
 import { isRecordingAt, ORIGINAL_WORDS } from "./before-first-version";
 import { type CaseChoice, CaseList } from "./case-list";
 import { judgingOf } from "./now-doing";
@@ -109,7 +108,7 @@ export function OriginalPanel(props: {
 				) : (
 					experiment.phase === "running" && (
 						<Shadow what="The rubric">
-							comes here: what a good answer is held to, such as “does it say
+							comes here: what a good output is held to, such as “does it say
 							the date?”
 						</Shadow>
 					)

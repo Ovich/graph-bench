@@ -333,7 +333,7 @@ function Opened({
 test("its panel has every question and every case from the start, its replays to open; its result in the CLI's words, not judged (SH3-10, V6-1)", () => {
 	const html = renderToStaticMarkup(<Opened />);
 	expect(textOf(html)).toBe(
-		"v4 · not judged ‹ 3 of 3 › × against original 1 comparison ▾ 30 pairs to label not judged Criterion in replays By Result Worse Same Better Score Confidence interval on 0 of 2 cases tone judge · not judged Must not get worse length check · not judged Cases 2 cases, counted as 1 show all · 3 by recorded name ↑ case · pair original → v4 tone length Δ Not judged · 2 c1 p1 in, not judged p2 in, not judged c2 p3 not replayed yet",
+		"v4 · not judged ‹ 3 of 3 › × against original 1 comparison ▾ 30 pairs to label not judged Criterion in replays By Result Worse Same Better Score Confidence interval on 0 of 2 cases tone judge · not judged Must not get worse length check · not judged Cases 2 cases, counted as 1 show all · 3 by recorded name ↑ case · replay original → v4 tone length Δ Not judged · 2 c1 p1 in, not judged p2 in, not judged c2 p3 not replayed yet",
 	);
 	expect(html.match(/class="ab out to-come"/g)).toHaveLength(3);
 	expect(
@@ -458,7 +458,7 @@ test("the rubric in force; the sets before it by number, when each began in its 
 	const html = rubricOf([
 		{ n: 1, at: experiment.at, criteria: [], changes: [] },
 	]);
-	expect(textOf(html)).toStartWith("rubric 1 in force Question Asks");
+	expect(textOf(html)).toStartWith("rubric 1 in force Criterion Asks");
 	expect(html).toMatch(/title="Used from [^"]+"[^>]*>rubric 1</);
 	expect(html).toMatch(/aria-pressed="true"[^>]*>in force</);
 	expect(html).toContain("Which reads warmer?");
@@ -774,8 +774,8 @@ test("a criterion is an identifier, never broken, as wide as its one line; its t
 			return [questionWordsOf(asked), answeredWordsOf(asked)];
 		}),
 	).toEqual([
-		["Which would you rather receive?", "Judges pick one of the two"],
-		["10 to 45 words", "Checked by a program"],
+		["Which would you rather receive?", "Judges compare two replays"],
+		["10 to 45 words", "Checked by a script"],
 		// the project's own, by its file and the limits it is given
 		[undefined, "Checked by c.mjs · 30"],
 	]);
@@ -980,10 +980,10 @@ test("under six cases: its result, its replays, its score and its interval; on o
 test("who answers a question: a judge or a check, how in its tooltip", () => {
 	const html = gridOf([tone, length]);
 	expect(html).toContain(
-		'<span class="answered-by" title="Judges pick one of the two">judge</span>',
+		'<span class="answered-by" title="Judges compare two replays">judge</span>',
 	);
 	expect(html).toContain(
-		'<span class="answered-by" title="Checked by a program">check</span>',
+		'<span class="answered-by" title="Checked by a script">check</span>',
 	);
 });
 

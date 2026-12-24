@@ -234,7 +234,7 @@ const sumOf = (replays: number): SumLine[] => {
 		...(again
 			? [
 					{
-						says: "same answer twice, judged once",
+						says: "same output twice, judged once",
 						count: again,
 						by: "less" as const,
 					},
@@ -705,7 +705,7 @@ const experimentOf = (key: string, moment: Moment): OverviewExperiment => {
 				...QUESTIONS.slice(1).map(({ name, grader }) => ({
 					reading: name,
 					grader,
-					guardrail: "not checked" as const,
+					guardrail: true as const,
 					standing: "not judged yet" as const,
 					spread: { low: -0.14, high: 0.14 },
 				})),

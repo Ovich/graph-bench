@@ -115,7 +115,7 @@ export function choicesOf(
 		})),
 		{ filter: { checkFails: true }, words: "a check fails" },
 		// T146, W-14: what the split cell's outline means, in its words
-		{ filter: { ordersDisagree: true }, words: "judgments disagreed" },
+		{ filter: { ordersDisagree: true }, words: "judges disagree" },
 		{ filter: { unstable: true }, words: "unstable" },
 	];
 	return [

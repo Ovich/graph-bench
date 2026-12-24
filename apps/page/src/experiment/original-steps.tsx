@@ -90,7 +90,7 @@ export function OriginalSteps(props: {
 				judging:
 					areOriginalReplaysIn(experiment) && !questions.length
 						? "waits for the rubric"
-						: "is each answer good?",
+						: "is each output good?",
 			}}
 			next={
 				isBeforeFirstVersion(experiment) &&

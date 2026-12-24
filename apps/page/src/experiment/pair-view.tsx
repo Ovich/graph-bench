@@ -284,7 +284,7 @@ const unaskedOf = (held: readonly PairJudgement[], a: string, b: string) => {
 	const failed = held.find((each) => each.failed && each.side === "pair");
 	return (
 		failed &&
-		`${failed.value === 0.5 ? "Both failed" : `${failed.value === 1 ? b : a} failed`}: counted as the worst answer.`
+		`${failed.value === 0.5 ? "Both failed" : `${failed.value === 1 ? b : a} failed`}: counted as the worst there is.`
 	);
 };
 
@@ -356,8 +356,8 @@ export function answersOf(
 	});
 }
 
-const AGREED = "both judgments agree";
-/** `both judgments agree`, what parts it from the pick before it, a cell's room around its words, in pixels. */
+const AGREED = "same answer twice";
+/** `same answer twice`, what parts it from the pick before it, a cell's room around its words, in pixels. */
 const AGREED_WIDTH = 138;
 const PARTED = 10;
 const AROUND_WORDS = 20;
@@ -381,7 +381,9 @@ function pickedColumnOf(
 		: identifierWidthOf(LONGEST_ANSWERS);
 	if (!readings.some(isPicked))
 		return { room: answered + AROUND_WORDS, isOverTwoLines: false };
-	const name = Math.max(...[a, b, "tie"].map(identifierWidthOf));
+	const name = Math.max(
+		...[a, b, "better", "worse", "same"].map(identifierWidthOf),
+	);
 	const names = Math.max(
 		...readings.map(({ reading }) => identifierWidthOf(reading)),
 	);
@@ -420,7 +422,7 @@ export const answerColumnsOf = (
 		},
 		{
 			key: "picked",
-			head: "Picked",
+			head: "Judged",
 			room,
 			cell: (answer) => {
 				const said = <JudgesAnswer {...answer} tone={TONE_OF[answer.lean]} />;
@@ -733,7 +735,7 @@ export function PairView(props: {
 			step === final?.step
 				? pair.finalReader !== undefined
 				: isWorkedOn && pair.reader !== undefined;
-		const judged = `The step the questions are asked on${isRead ? "; shown as the judges read it" : ""}.`;
+		const judged = `The step that is judged${isRead ? "; shown as the judges read it" : ""}.`;
 		if (isWorkedOn && isJudged)
 			return {
 				words: "worked on · judged",
@@ -742,12 +744,12 @@ export function PairView(props: {
 		if (isWorkedOn)
 			return {
 				words: "worked on",
-				title: "The step the versions change. No question is asked here.",
+				title: "The step the versions change. Nothing is judged here.",
 			};
 		if (isJudged) return { words: "judged", title: judged };
 		return {
 			words: "",
-			title: "A step the replay ran through. No question is asked here.",
+			title: "A step the replay ran through. Nothing is judged here.",
 		};
 	};
 	return (

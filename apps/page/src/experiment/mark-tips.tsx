@@ -1,6 +1,6 @@
 // What the cases' marks mean, each said in its own mark's tip and nowhere else (no legend lines, as the approved
 // sequential-testing prototype has it): Δ, how much better the version is than the one it is read against in that case;
-// ±, a case whose replays answered very differently; the dashed outline, an answer whose two judgments disagreed (T146).
+// ±, a case whose replays answered very differently; the dashed outline, an answer its judges disagree on (T146).
 import { Explained } from "../lib/explained";
 import { identifierOf } from "./criterion-name";
 
@@ -13,13 +13,13 @@ export const deltaTipOf = (a: string, b: string, on: string) =>
 
 /** ±'s tip. */
 export const UNSTABLE_TIP =
-	"± unstable: its replays answered very differently, so one alone is not reliable";
+	"± unstable: its replays came out very differently, so one alone is not reliable";
 
-/** The dashed outline's tip: an answer whose two judgments disagreed. */
+/** The dashed outline's tip: an answer its judges disagree on. */
 export const DISAGREED_TIP =
-	"judgments disagreed: the two judgments of a pair picked differently, so it is not reliable";
+	"judges disagree: asked twice, the two sides turned round, they answered differently, so it is not reliable";
 
-/** A pair's answer in the judges' words: what stands behind it in its `title`; where its two judgments disagreed, the
+/** A pair's answer in the judges' words: what stands behind it in its `title`; where its judges disagree, the
  * dashed outline, and a tip saying what it answered and what the outline means. */
 export function JudgesAnswer(props: {
 	words: string;

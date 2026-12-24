@@ -82,7 +82,7 @@ function Outcome({ experiment }: { experiment: OverviewExperiment }) {
 				better > 0 && (
 					<>
 						<span className="better">▲</span> better on {better} of{" "}
-						{countOf(questions.length, "question")}
+						{countOf(questions.length, "criterion", "criteria")}
 					</>
 				)
 			)}
@@ -97,12 +97,14 @@ function Outcome({ experiment }: { experiment: OverviewExperiment }) {
 	);
 }
 
-/** `9 of 10 cases · 4 questions`: its cases as its head counts them, its questions once it has some: that it has none is its
+/** `9 of 10 cases · 4 criteria`: its cases as its head counts them, its criteria once it has some: that it has none is its
  * outcome. */
 const sizeWords = (experiment: OverviewExperiment) => {
 	const { length } = experiment.questions;
 	const cases = casesWordsOf(experiment);
-	return length ? `${cases} · ${countOf(length, "question")}` : cases;
+	return length
+		? `${cases} · ${countOf(length, "criterion", "criteria")}`
+		: cases;
 };
 
 /** A column, with what it shows of an experiment and of a draft. */
@@ -153,7 +155,9 @@ const listColumns = (now: number): ListColumn[] => [
 			<span className="pl-quiet">{sizeWords(experiment)}</span>
 		),
 		draftCell: ({ questions }) => (
-			<span className="pl-quiet">{countOf(questions.of, "question")}</span>
+			<span className="pl-quiet">
+				{countOf(questions.of, "criterion", "criteria")}
+			</span>
 		),
 	},
 	{

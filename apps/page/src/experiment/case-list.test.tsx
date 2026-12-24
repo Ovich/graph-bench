@@ -148,7 +148,7 @@ test("what can be shown, each with how many there are: what has none is not offe
 		"pick differs · 1",
 		"length differs · 1",
 		"a check fails · 1",
-		"judgments disagreed · 1",
+		"judges disagree · 1",
 		"unstable · 1",
 	]);
 	const [even] = pairs;
@@ -264,11 +264,11 @@ test("each case is a grid: its name and its paired difference on its head line, 
 	// the questions named once, in the band over every case, their difference's column with them
 	expect(html.match(/data-component="CriterionName"/g)).toHaveLength(3);
 	expect(html).toMatch(
-		/data-component="CasesBand".*case · pair.*CriterionName.*>Δ<\/button>.*data-case=/,
+		/data-component="CasesBand".*case · replay.*CriterionName.*>Δ<\/button>.*data-case=/,
 	);
 	expect(html).toMatch(/aria-pressed="true" data-pair="p1"/);
 	// T51: the lead and its sides apart, never "pairoriginal"
-	expect(html).toMatch(/case · pair(<!-- -->)? <small/);
+	expect(html).toMatch(/case · replay(<!-- -->)? <small/);
 });
 
 test("while replays and answers come in the cases stay as recorded; a cell is an outline until its answer", () => {
@@ -361,9 +361,7 @@ test("the original's cases: the questions named over them; two replays judged ag
 	expect(said("p2")).toMatch(/^\|1 · 2\|\|differs: replay 2\|$/);
 	expect(said("p4")).toBe("|3||in, not judged|");
 	expect(said("p5")).toMatch(/\|differs: replay 1\|$/);
-	expect(rows.get("p2")).toContain(
-		"Judges preferred replay 2 in both judgments.",
-	);
+	expect(rows.get("p2")).toContain("Judges found replay 2 better, both times.");
 	expect(html).not.toContain("Δ");
 });
 

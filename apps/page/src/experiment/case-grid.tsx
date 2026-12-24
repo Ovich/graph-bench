@@ -65,9 +65,6 @@ const twoByTwo = (replays: number): string[] =>
 const isToCome = ({ toReplay, readings }: PairRow) =>
 	toReplay || readings.every(({ pending }) => pending);
 
-/** A judges' pick, of the version read. */
-export const PICKED = { b: "better", a: "worse", t: "same", none: "" } as const;
-
 function Cell(props: {
 	row: PairRow;
 	reading: PairReadingSummary;
@@ -88,13 +85,8 @@ function Cell(props: {
 		? replaysAnswerOf(reading, row.replays)
 		: pairAnswerOf(reading, a, b);
 	const { lean, isSplit, title } = answer;
-	// which side was picked says how the version did; whose it was is in the tooltip (F47)
-	const words =
-		lean === "differs"
-			? `differs: ${answer.words}`
-			: reading.bShare === undefined || row.replays
-				? answer.words
-				: PICKED[lean];
+	// a judges' answer says how the version did; against which side is in the tooltip (F47)
+	const words = lean === "differs" ? `differs: ${answer.words}` : answer.words;
 	// the dashed outline says what it means in its own tip, with what the pair answered
 	if (isSplit)
 		return (
@@ -188,10 +180,7 @@ export const CaseGrid = memo(function CaseGrid(props: {
 						</span>
 						{summary?.picked && <Tag>picked</Tag>}
 						{props.isDisputed && (
-							<Tag
-								tone="wait"
-								title="It is unclear what the right answer is here"
-							>
+							<Tag tone="wait" title="It is unclear what is right here">
 								disputed
 							</Tag>
 						)}
