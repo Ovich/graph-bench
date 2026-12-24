@@ -65,9 +65,11 @@ test("the start's box says done; its tip when it started, ended and what it took
 		const [box = ""] = renderToStaticMarkup(
 			<StageSteps stage={stage} version="v1" confirmation={confirmation} />,
 		).split("<b>original replays</b>");
-		expect(box).toContain('<b>start</b><span class="count">done</span>');
+		expect(box).toMatch(
+			/<b>start<\/b><span class="count">done<span class="stage-time"[^>]*><span class="long">2 min · \d\d:00–\d\d:02</,
+		);
 		expect(box.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).toMatch(
-			/start · done started \w{3} 22 Dec, \d\d:00 ended \w{3} 22 Dec, \d\d:02 took 2 min/,
+			/start · done.* started \w{3} 22 Dec, \d\d:00 ended \w{3} 22 Dec, \d\d:02 took 2 min/,
 		);
 	}
 });
@@ -291,7 +293,7 @@ test("V1-32, V1-29: the start under way, nothing else begun; then the original's
 	expect(
 		boxesOf({ start: { startedAt: began, endedAt: began }, times }),
 	).toEqual([
-		"done · start · done",
+		"done · start · done · 1 s · hh:mm",
 		"now · original replays · 0 of 3 replays",
 		"now · v1 replays · 0 of 3 replays",
 		"judging · —",

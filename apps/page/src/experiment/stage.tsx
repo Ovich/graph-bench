@@ -252,7 +252,7 @@ export function StageSteps(props: {
 							{/* not begun, or left by a stop: no time goes on */}
 							{place && (
 								<StageTime
-									times={at || place !== "now" ? times : stage.start}
+									times={at ? times : stage.start}
 									isStopped={place === "halt"}
 								/>
 							)}

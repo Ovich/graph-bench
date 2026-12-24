@@ -104,6 +104,31 @@ test("T149: the finished track stays, every box done with its time", () => {
 	expect(html.match(/data-component="StageTime"/g)).toHaveLength(2);
 });
 
+test("F33: under a minute a box says its seconds, and one time where it began and ended in the same minute", () => {
+	const at = (seconds: number) =>
+		new Date(Date.UTC(2026, 11, 22, 10, 0, seconds)).toISOString();
+	const html = renderToStaticMarkup(
+		<StageSteps
+			stage={{
+				...running,
+				start: { startedAt: at(0), endedAt: at(2) },
+				times: [
+					{
+						...(times[0] as StageTimes),
+						startedAt: at(2),
+						endedAt: at(34),
+					},
+				],
+			}}
+			version="v3"
+		/>,
+	);
+	expect(html).toContain(`class="long">2 s · ${hhmm(at(0))}<`);
+	expect(html).toContain(`class="long">32 s · ${hhmm(at(2))}<`);
+	expect(html).toContain("took</dt><dd>32 s");
+	expect(html).not.toContain("1 min");
+});
+
 test("V8-8: a box begun on an earlier line says since when this line is at it, its tip names the earlier one; one done over several lines says from when to when, never one duration across them", () => {
 	const across: ExperimentStage = {
 		...running,

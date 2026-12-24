@@ -67,16 +67,17 @@ function timeWordsOf(times: Partial<StageTimes>): [string, string] | undefined {
 	if (!startedAt) return undefined;
 	const from = hhmm(soFarFrom(times) ?? startedAt);
 	if (!endedAt) return [`since ${from}`, `since ${from}`];
-	const range = `${from}–${hhmm(endedAt)}`;
+	const to = hhmm(endedAt);
+	const range = from === to ? from : `${from}–${to}`;
 	// V8-8: over several lines no one duration is said
 	if (lines) return [range, range];
 	const took = boxDurationOf(Date.parse(endedAt) - Date.parse(startedAt));
 	return [`${took} · ${range}`, `${took} · ${from}`];
 }
 
-/** In a box, where room is short: `<1 min` in its first minute, else as the CLI says it. */
+/** What something took: `32 s` under a minute, else as the CLI says it. */
 export const boxDurationOf = (ms: number) =>
-	ms < MINUTE / 2 ? "<1 min" : durationWords(ms);
+	ms < MINUTE ? `${Math.max(1, Math.floor(ms / 1000))} s` : durationWords(ms);
 
 /** When a stage to come starts: once the one before it is done. */
 const STARTS_WHEN = (version: string) => [
@@ -135,7 +136,7 @@ export function StageTipWords(props: {
 				"took",
 				times.lines
 					? `over ${times.lines} lines`
-					: durationWords(
+					: boxDurationOf(
 							Date.parse(times.endedAt) - Date.parse(times.startedAt),
 						),
 			],
