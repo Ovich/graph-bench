@@ -625,7 +625,7 @@
 	contain-intrinsic-height: auto calc(72px + var(--rows) * 28px);
 }
 /* always drawn: the others' room is measured from it */
-.xp-case:first-child {
+.xp .plist > :is(.xp-case:first-child, .case-band:first-child + .xp-case) {
 	content-visibility: visible;
 }
 .xp-case + .xp-case {
@@ -1018,6 +1018,10 @@
 }
 .cases-tried > .case-cover {
 	flex: 1 1 40px;
+}
+/* as wide running as judged: the columns stay as a wave ends */
+.cases-tried small {
+	min-width: 56px;
 }
 .result-word > *,
 .cases-tried small {

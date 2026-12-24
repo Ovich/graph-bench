@@ -18,21 +18,23 @@ const isAnswered = ({ toReplay, onLaterRubric, readings }: PairRow) =>
 		readings.length > 0 &&
 		!readings.some(({ pending }) => pending));
 
-/** The cases as listed, group by group, each group in the order given. */
+/** The cases as listed, group by group, each group in the order given. Where the version stands on one is said by it, as in
+ * its squares; its pairs, read on their own, may be older. */
 export function inGroups(
 	byCase: readonly CaseRows[],
 	pairs: readonly PairRow[],
 	inRound: readonly string[] = [],
+	standsByCase?: ReadonlyMap<string, CaseStand>,
 ): CaseGroup[] {
 	const unjudged = new Set(
 		pairs.filter((row) => !isAnswered(row)).map((row) => row.case),
 	);
-	const standOf = ([name]: CaseRows): CaseStand =>
-		inRound.includes(name)
-			? "in this wave"
-			: unjudged.has(name)
-				? "not judged"
-				: "judged";
+	const standOf = ([name]: CaseRows): CaseStand => {
+		if (inRound.includes(name)) return "in this wave";
+		const stand = standsByCase?.get(name);
+		if (stand === "judged" || stand === "not judged") return stand;
+		return unjudged.has(name) ? "not judged" : "judged";
+	};
 	return (["in this wave", "judged", "not judged"] as const).flatMap(
 		(stand) => {
 			const its = byCase.filter((each) => standOf(each) === stand);

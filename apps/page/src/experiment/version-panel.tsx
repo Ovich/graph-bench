@@ -25,13 +25,7 @@ import { StageSteps } from "./stage";
 import { boxDurationOf } from "./stage-time";
 import { dayTimeOf, sinceOf } from "./verdict-figures";
 import { Tag } from "./verdict-parts";
-import {
-	DecidedTag,
-	isBeforeResult,
-	placeOf,
-	ResultWord,
-	stageOf,
-} from "./version-list";
+import { DecidedTag, placeOf, ResultWord, stageOf } from "./version-list";
 import { showWave } from "./wave-segments";
 
 /** What a version can be read against: its newest comparison with each, the original first, those that confirm it last. */
@@ -173,7 +167,8 @@ function VersionResult(props: {
 	return (
 		<>
 			<DecidedTag decided={version.decided} />
-			{version.decided?.kind !== "confirmed" && !isBeforeResult(version) && (
+			{/* what is judged stays while more of its cases run (runs-cases-waves#D43) */}
+			{version.decided?.kind !== "confirmed" && !stageOf(version)?.halt && (
 				<ResultWord experiment={experiment} version={version} />
 			)}
 		</>

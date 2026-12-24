@@ -123,7 +123,8 @@ function useFitted(
 			.gridTemplateColumns.split(" ")
 			.slice(0, columns.length)
 			.map(Number.parseFloat)
-			.map((width, at) => Math.max(width, columns[at]?.room ?? 0));
+			// up to a whole pixel: the style tells less than what they take, and the last word would go to a second line
+			.map((width, at) => Math.max(Math.ceil(width), columns[at]?.room ?? 0));
 		// not drawn yet: there is nothing to measure
 		if (natural.some(Number.isNaN)) return;
 		const heads = [headsIn(box, 2), headsIn(box, 3)];

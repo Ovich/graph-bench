@@ -58,6 +58,11 @@ function watch(selector: string) {
 		if (!root) return;
 		watched.frames++;
 		const frame = root.getBoundingClientRect();
+		const offer = root.querySelector('[data-component="MoreCases"]');
+		const offerTakes = offer
+			? offer.getBoundingClientRect().height +
+				Number.parseFloat(getComputedStyle(offer).marginBottom)
+			: 0;
 		const put = (
 			key: string,
 			element: Element,
@@ -70,7 +75,17 @@ function watch(selector: string) {
 			const places = watched.places[key] ?? [];
 			watched.places[key] = places;
 			// a cell is as tall as what it holds: its row says where it stands, the cell its column
-			const down = isColumn ? [] : [top + root.scrollTop - frame.top, height];
+			const isUnder =
+				offer &&
+				offer.compareDocumentPosition(element) &
+					Node.DOCUMENT_POSITION_FOLLOWING;
+			const down = isColumn
+				? []
+				: [
+						top + root.scrollTop - frame.top - (isUnder ? offerTakes : 0),
+						height,
+					];
+			// more cases are offered over the cases once no wave runs: what is under goes down that once (runs-cases-waves#D37)
 			const at = [left, width, ...down]
 				.map((each) => each.toFixed(1))
 				.join(" ");
@@ -138,15 +153,18 @@ function watch(selector: string) {
 			.forEach((bar, at) => {
 				put(`bar ${at}`, bar);
 			});
+		root.querySelectorAll(".case-cover").forEach((cover, at) => {
+			put(`squares ${at}`, cover);
+		});
 		root.querySelectorAll(".xp-fold").forEach((fold, at) => {
 			put(`fold ${at}`, fold);
 		});
 		for (const row of root.querySelectorAll(
 			'[data-component="CriterionGrid"] [data-line]',
 		)) {
-			const [name, result, ...counts] = [...row.children].map(
-				(cell) => cell.textContent ?? "",
-			);
+			const [name, result, ...counts] = [...row.children]
+				.filter((cell) => !cell.querySelector(".answered-by"))
+				.map((cell) => cell.textContent ?? "");
 			// with the least room the counts are not drawn: nothing to hold the word against
 			if (!/Worse/.test(row.closest(".dg")?.textContent ?? "")) continue;
 			const counted = counts.slice(0, 3).map(Number);
@@ -281,16 +299,8 @@ for (const viewport of SIZES) {
 				["0 of 18 replays", "0 of 18 replays"],
 			);
 			await expect(
-				page.locator('[data-component="StageTrack"]:visible'),
-			).toHaveText(
-				// T150: the time left is its box's to say
-				width > 900
-					? [
-							"replaying v1 · 0 of 18 replays",
-							"replaying the original · 0 of 18 replays",
-						]
-					: [],
-			);
+				page.getByTestId("version-v1").locator(".cases-tried:visible"),
+			).toHaveText(width > 900 ? ["6 running"] : []);
 			const order = panel.getByLabel("order the cases by");
 			if (width === 1920) {
 				// a pair opened while it is replayed, and the cases moved to

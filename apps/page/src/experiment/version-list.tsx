@@ -215,7 +215,7 @@ export const stageOf = ({
 		: stage;
 
 /** Its replays come in, or its line stopped: how far it is stands where its result would. */
-export const isBeforeResult = (version: OverviewVersion) =>
+const isBeforeResult = (version: OverviewVersion) =>
 	stageOf(version)?.halt !== undefined ||
 	(version.progress !== undefined && !isJudging(version));
 
