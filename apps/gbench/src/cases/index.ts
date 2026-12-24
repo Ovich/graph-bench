@@ -25,6 +25,7 @@ export {
 	type ConversationPlayed,
 	casesRecorded,
 	conversationsPlayed,
+	playingStretch,
 	runsRecorded,
 } from "./conversations";
 export { conversationsThere, drawOrder, type ListedCase } from "./fair-order";

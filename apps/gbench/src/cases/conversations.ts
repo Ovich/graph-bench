@@ -4,6 +4,7 @@
 import type {
 	CaseRecorded,
 	ExperimentCases,
+	PlayingStretch,
 	WorkOn,
 } from "@graph-bench/contracts";
 import { type CaseRecord, Records } from "../records";
@@ -42,6 +43,45 @@ export const conversationsPlayed = (
 			};
 		},
 	);
+
+/** How long after a run its graph is still being played: somebody reads the answer and writes the next message. */
+const PLAYED_ON_MS = 60_000;
+/** The newest runs a stretch is told from. */
+const STRETCH_RUNS_READ = 200;
+
+/** The last stretch the graph was played in, while recording is on; one that is over says when it was. */
+export function playingStretch(
+	records: Records,
+	{ workOn, cases }: { workOn: WorkOn; cases: ExperimentCases },
+	open: WhileOpen,
+): PlayingStretch | undefined {
+	if (!records.recordings.current()) return undefined;
+	const sources = caseSourcesOf(cases.from) ?? [];
+	const its = records.runs
+		.heads({ graphId: workOn.graph, limit: STRETCH_RUNS_READ })
+		.filter((run) => sources.some((source) => isRunOf(source, run, open)))
+		.reverse();
+	let last: { since: number; until: number } | undefined;
+	for (const { startedAt, endedAt, status } of its) {
+		const since = Date.parse(startedAt);
+		const until =
+			status === "running" || status === "pending"
+				? Number.POSITIVE_INFINITY
+				: Date.parse(endedAt ?? startedAt) + PLAYED_ON_MS;
+		last =
+			last && since <= last.until
+				? { since: last.since, until: Math.max(last.until, until) }
+				: { since, until };
+	}
+	return (
+		last && {
+			since: new Date(last.since).toISOString(),
+			...(Number.isFinite(last.until)
+				? { until: new Date(last.until).toISOString() }
+				: {}),
+		}
+	);
+}
 
 /** How many runs of the graph are recorded where the cases are taken from. */
 export function runsRecorded(

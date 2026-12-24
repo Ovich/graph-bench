@@ -34,6 +34,7 @@ import {
 	experimentAddressOf,
 	openedIn,
 } from "./experiment-places";
+import { NowLine } from "./now-line";
 import { OriginalAnswers, originalRowOf } from "./original-answers";
 import { PairView } from "./pair-view";
 import { type OpenRows, usePanelTurn } from "./panel-turn";
@@ -616,6 +617,7 @@ export function ExperimentPage(props: {
 						: []),
 				]}
 			/>
+			<NowLine experiment={experiment} />
 			<div
 				className="xp-panels"
 				ref={frame}
