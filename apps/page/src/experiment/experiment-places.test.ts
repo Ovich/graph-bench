@@ -105,7 +105,7 @@ test("the address of a version's replays is its comparison's once its judges are
 	expect(placeRead(experiment, none)).toEqual(none);
 });
 
-test("F40: left open on a version's result, the page goes on with its next, judged on other questions too; an earlier one opened on purpose stays, as does a pair being read", () => {
+test("F40: left open on a version's result, the page goes on with its next, judged on other questions too; so with a pair open, the same pair; an earlier one opened on purpose stays", () => {
 	const withResult = (result: number) => ({
 		...experiment,
 		versions: [versionNamed("v1", { result })],
@@ -114,9 +114,12 @@ test("F40: left open on a version's result, the page goes on with its next, judg
 	const first = placeFollowed(withResult(2), place, undefined);
 	expect(first.read).toEqual(place);
 	const reading = { ...place, pair: "p3" };
-	expect(placeFollowed(withResult(4), reading, first.soFar).read).toEqual(
-		reading,
-	);
+	const whileRead = placeFollowed(withResult(2), reading, first.soFar);
+	expect(whileRead.read).toEqual(reading);
+	expect(placeFollowed(withResult(4), reading, whileRead.soFar).read).toEqual({
+		...reading,
+		comparison: 4,
+	});
 	const next = placeFollowed(withResult(4), place, first.soFar);
 	expect(next.read.comparison).toBe(4);
 	// a pair pressed there opens there, never back on the one the address names

@@ -952,6 +952,34 @@ test("a second line on a version: its cases go on top once, marked, over those d
 		await expect(rest.locator("button")).toHaveCount(0);
 		const nowLine = page.getByTestId("now-line");
 		await expect(nowLine).toContainText("on 6 of 12 cases");
+		// a pair of the first wave open on a page of its own, all through the second (D43)
+		const reading = await page.context().newPage();
+		await reading.setViewportSize({ width: 1536, height: 730 });
+		await reading.goto(`${shop.address}#exp:1`);
+		await reading.getByTestId("version-v1").click();
+		await reading.locator('[data-pair="p1"]').click();
+		await expect(reading).toHaveURL(/compare:\d+\/p1$/);
+		const its = reading.getByTestId("panel-version");
+		/** The table, the squares and the rows, all on as many cases. */
+		const addsUpTo = async (judged: number) => {
+			await expect(
+				its.locator('[data-component="CriterionGrid"] .dg-head'),
+			).toContainText(`on ${judged} of 12 cases`);
+			await expect(
+				its.locator('[data-component="CaseCover"] .done'),
+			).toHaveCount(judged);
+			await expect(
+				its.locator('[data-component="CaseBand"]', {
+					hasText: `Judged · ${judged}`,
+				}),
+			).toHaveCount(1);
+			await expect(reading.getByTestId("panel-case")).toContainText("replay 1");
+			await expect(its.locator('[data-pair="p1"]')).toHaveAttribute(
+				"aria-pressed",
+				"true",
+			);
+		};
+		await addsUpTo(6);
 		await rest.last().scrollIntoViewIfNeeded();
 		await inBoth("cases-not-tried");
 		await panel.evaluate((each) => {
@@ -1003,6 +1031,11 @@ test("a second line on a version: its cases go on top once, marked, over those d
 		await expect(bands).toHaveText(["Judged · 10", "Not tried by v1 · 2"]);
 		await expect(offer).toHaveCount(1);
 		expect(await inOrder()).toEqual(order);
+		await expect(reading).toHaveURL(/compare:\d+\/p1$/);
+		await addsUpTo(10);
+		// the first wave's address, opened cold
+		await reading.reload();
+		await addsUpTo(10);
 	} finally {
 		shop.stop();
 	}

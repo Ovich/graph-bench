@@ -100,7 +100,7 @@ function PairHead(props: {
 }
 
 /** Where a place is read from: a version at its result; a comparison at the one that took it on, once a new wave is judged,
- * but with a pair of it open, which is read on where it was. */
+ * a pair of it open or not: it has the same pair, by the same name, and what stands around it is over every wave (D43). */
 export function placeRead(
 	experiment: OverviewExperiment,
 	place: ExperimentPlace,
@@ -108,8 +108,7 @@ export function placeRead(
 	const later = experiment.comparisons.find(({ tookOn }) =>
 		tookOn?.includes(place.comparison ?? 0),
 	);
-	if (later && caseOpenIn(place) === undefined)
-		return { ...place, comparison: later.n };
+	if (later) return { ...place, comparison: later.n };
 	const version = experiment.versions.find(
 		({ name }) => name === place.version,
 	);
@@ -123,13 +122,12 @@ export function placeRead(
 
 const pairNumberOf = (id: string) => Number(id.slice(1));
 
-/** What a place left open was read from: the version whose result it was as it opened, and its comparison by now. */
+/** What a place left open was read from: the version whose result it was as it opened. */
 interface ReadSoFar {
 	/** By version, the side the person read it against last: it stays, whatever a later wave is against (D43). */
 	sides: Readonly<Record<string, string>>;
 	of: string;
 	resultOf?: string | undefined;
-	comparison?: number | undefined;
 }
 
 /** The comparison of the same version on the side it was read against, its newest there; as it is, never read before. */
@@ -164,8 +162,7 @@ export function openedFrom(
 }
 
 /** Where a page left open reads from: opened on a version's result, it goes on with that version's result, on whichever
- * questions the next is judged, against the side it was read against (D43); with a pair open, it stays where it was read
- * (F40). */
+ * questions the next is judged, against the side it was read against (D43), a pair open or not. */
 export function placeFollowed(
 	experiment: OverviewExperiment,
 	place: ExperimentPlace,
@@ -186,14 +183,10 @@ export function placeFollowed(
 						: experiment.versions.find(({ result }) => result === comparison)
 								?.name,
 			};
-	const isPairOpen = caseOpenIn(place) !== undefined;
 	const now =
 		comparison === undefined
 			? undefined
-			: isPairOpen
-				? soFar.comparison
-				: experiment.versions.find(({ name }) => name === soFar.resultOf)
-						?.result;
+			: experiment.versions.find(({ name }) => name === soFar.resultOf)?.result;
 	const newest = placeRead(
 		experiment,
 		now === undefined ? place : { ...place, comparison: now },
@@ -212,7 +205,6 @@ export function placeFollowed(
 		read,
 		soFar: {
 			...soFar,
-			comparison: read.comparison,
 			sides: shown ? { ...sides, [shown.b]: shown.a } : sides,
 		},
 	};
