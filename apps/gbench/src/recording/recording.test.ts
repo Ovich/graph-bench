@@ -309,8 +309,8 @@ test("a stop cuts a run in flight: its status is cut, nothing after the stop is 
 	expect(
 		records.runs.get({ graphId: "review_js", name: "r1" })?.recording,
 	).toBe(records.recordings.current()?.id);
-	const stopped = Recording.stop(context, Runs.cutRecording);
-	expect(stopped?.cut).toBe(1);
+	const closed = Recording.stop(context, Runs.cutRecording);
+	expect(closed.map(({ cut }) => cut)).toEqual([1]);
 	expect(records.runs.get({ graphId: "review_js", name: "r1" })?.status).toBe(
 		"cut",
 	);
@@ -455,6 +455,85 @@ test("store-capture §5: a gbench.json refused leaves no hook.json, and the brie
 	expect(status).toContain(
 		"cases recorded, by served graph:\n  intake: no case recorded",
 	);
+});
+
+/** Three checkouts' open recordings, as records from before recording was the project's hold them, the middle one's with a run going on. */
+function threeRecordingsOpen() {
+	const project = attachedRuns();
+	const { records, home, folder } = project;
+	const recordsFile = new Database(
+		join(
+			home,
+			".graph-bench",
+			"projects",
+			folderHash(folder),
+			"records.sqlite",
+		),
+	);
+	const ids = ["one", "two", "three"].map((checkout) =>
+		Number(
+			recordsFile.run(
+				"INSERT INTO recordings (started_at, checkout) VALUES (?, ?)",
+				["2026-12-05T06:00:00Z", join(home, checkout)],
+			).lastInsertRowid,
+		),
+	) as [number, number, number];
+	const played = (name: string, status: "success" | "running") =>
+		records.runs.create({
+			graphId: "review_js",
+			name,
+			threadId: `thread-${name}`,
+			runId: `run-${name}`,
+			startedBy: "gbench",
+			byBench: true,
+			worktree: "",
+			commit: "",
+			status,
+		});
+	played("r1", "success");
+	played("r2", "running");
+	recordsFile.run("UPDATE runs SET recording = ? WHERE name = 'r2'", [ids[1]]);
+	recordsFile.close();
+	return { ...project, ids };
+}
+
+test("F20: one off closes every open recording of the project, whichever checkout opened it, and says what each kept", async () => {
+	const { records, context, runs, ids } = threeRecordingsOpen();
+	const [one, two, three] = ids;
+	const off = await recordVerb(context, request(["off"]));
+	expect(off.text).toBe(
+		`recording: off · 3 recordings closed: rec ${three} kept 1 run; rec ${two} kept 1 run, 1 cut by stop; rec ${one} kept 0 runs`,
+	);
+	expect(off.next).toEqual([`gbench record ${three}`]);
+	expect(records.activity.tail(1)[0]?.text).toBe(
+		"recording off for project (all its checkouts): 2 runs kept, 1 cut by stop; nothing new is kept",
+	);
+	expect((await recordVerb(context, request([]))).text).toStartWith(
+		"recording: off",
+	);
+	expect(Recording.briefLine(records)).toStartWith("recording: off");
+	expect(Recording.onSinceOf(records)).toBeUndefined();
+	expect(Recording.switchOf(records)).toEqual({ on: false });
+	expect(Recording.summaries(records).map(({ live }) => live)).toEqual([
+		false,
+		false,
+		false,
+	]);
+	expect(
+		existsSync(join(records.project.captureFolder, RECORDING_FLAG_FILE)),
+	).toBe(false);
+	expect((await runs.start("review_js", {}, {})).recorded).toBe(false);
+	expect(records.runs.list({ limit: 10 })).toHaveLength(2);
+});
+
+test("F20: the page's switch closes them all too, and on opens no other while one is open", async () => {
+	const { records, context, ids } = threeRecordingsOpen();
+	await recordVerb(context, request(["on"]));
+	expect(records.recordings.list()).toHaveLength(3);
+	expect(records.recordings.current()?.id).toBe(ids[2]);
+	Recording.stop(context, Runs.cutRecording, "the page");
+	expect(Recording.switchOf(records)).toEqual({ on: false });
+	expect(records.recordings.list().every(({ endedAt }) => endedAt)).toBe(true);
 });
 
 test("Activity says recording in the page's words: the project, all its checkouts, never a recording's number (T15b)", async () => {

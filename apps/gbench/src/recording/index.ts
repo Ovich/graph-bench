@@ -26,6 +26,7 @@ import {
 	RECORD_ON_LINE,
 } from "../lib/command-lines";
 import { idsApart } from "../lib/ids-apart";
+import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext, VerbHandler } from "../lib/verb-handler";
 import {
@@ -220,44 +221,52 @@ function onSinceOf(records: {
 	return `${onWordsOf(records.project)} (${nameOf(open)}, since ${localTimeOf(open.startedAt)}${by})${idle}`;
 }
 
-/** Turns recording off: what the hook wrote last is read in, then the open recording closes, a run of it still running
- * cut (recording#D4). `"the page"`: its Record switch; else `record off`, whose own row says it (V1-55). */
+/** `, 1 cut by stop` after what a stop kept; nothing when it cut none. */
+const cutWordsOf = (cut: number): string => (cut ? `, ${cut} cut by stop` : "");
+
+/** Turns recording off: what the hook wrote last is read in, then every open recording of the project closes, whichever
+ * checkout opened it (F20), a run of theirs still running cut (recording#D4). `"the page"`: its Record switch; else
+ * `record off`, whose own row says it (V1-55). Returns those closed, newest first. */
 function stop(
 	context: InstanceContext,
 	cutRunning: CutRunning,
 	by?: "the page",
-): { recording: RecordingRecord; cut: number } | undefined {
+): RecordingRecord[] {
 	const { records } = context;
 	records.meta.set(BY_PAGE_KEY, "");
-	const open = records.recordings.current();
-	if (!open) {
+	const open = records.recordings.open();
+	if (!open.length) {
 		syncFlag(records);
-		return undefined;
+		return [];
 	}
 	// a run belongs to the recording open when it is read: one read after this closes would be in none
 	Calls.captured.readNow(records, { folder: records.project.captureFolder });
-	const cut = cutRunning(context, open.id);
-	const closed = records.recordings.stop() ?? open;
+	for (const { id } of open) cutRunning(context, id);
+	const closed = records.recordings.stop();
 	syncFlag(records);
+	const sumOf = (count: "runCount" | "cut") =>
+		closed.reduce((sum, recording) => sum + recording[count], 0);
 	records.activity.add({
 		kind: "event",
 		act: true,
-		text: `recording off for ${records.project.name} (all its checkouts): ${closed.runCount} run${closed.runCount === 1 ? "" : "s"} kept${cut ? `, ${cut} cut by stop` : ""}; nothing new is kept`,
+		text: `recording off for ${records.project.name} (all its checkouts): ${plural(sumOf("runCount"), "run")} kept${cutWordsOf(sumOf("cut"))}; nothing new is kept`,
 		...(by ? {} : { saidByVerb: true as const }),
 	});
-	return { recording: closed, cut };
+	return closed;
 }
 
 /** Why the hook keeps no store while recording, when it cannot (its flag and hook.json kept current on the way). */
 const storeIdleOf = (records: Records): string | undefined =>
 	records.recordings.current() ? syncFlag(records) : undefined;
 
+/** `rec 3 kept 2 runs`. */
+const keptWordsOf = (recording: RecordingRecord): string =>
+	`${nameOf(recording)} kept ${plural(recording.runCount, "run")}`;
+
 /** `recording: off · rec 3 kept 2 runs · nothing new is kept` (V4-7): the last recording and what it kept, none: no rec. */
 function offLine(records: Records): string {
 	const last = records.recordings.list()[0];
-	const kept = last
-		? ` · ${nameOf(last)} kept ${last.runCount} run${last.runCount === 1 ? "" : "s"}`
-		: "";
+	const kept = last ? ` · ${keptWordsOf(last)}` : "";
 	return `recording: off${kept} · nothing new is kept`;
 }
 
@@ -461,17 +470,16 @@ export const recordVerbWith =
 			);
 		}
 		if (which === "off") {
-			const stopped = stop(context, cutRunning);
+			const closed = stop(context, cutRunning);
+			const newestKept = closed.find(({ runCount }) => runCount > 0);
 			return answerOf(
 				context,
 				"record",
-				stopped
-					? `recording: off · ${nameOf(stopped.recording)} kept ${stopped.recording.runCount} run${stopped.recording.runCount === 1 ? "" : "s"}${stopped.cut ? `, ${stopped.cut} cut by stop` : ""}`
+				closed.length
+					? `recording: off · ${closed.length > 1 ? `${closed.length} recordings closed: ` : ""}${closed.map((each) => `${keptWordsOf(each)}${cutWordsOf(each.cut)}`).join("; ")}`
 					: "recording: off (it was not on)",
 				// C3 #15: what it kept, never the line that turns it on again
-				stopped?.recording.runCount
-					? [gbenchLine("record", String(stopped.recording.id))]
-					: [],
+				newestKept ? [gbenchLine("record", String(newestKept.id))] : [],
 				EXIT.done,
 				{ recording: switchOf(context.records) },
 			);

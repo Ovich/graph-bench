@@ -48,7 +48,8 @@ const SELECT_RECORDINGS = `SELECT r.id, r.checkout, r.started_at, r.ended_at, r.
 	(SELECT COUNT(*) FROM runs WHERE recording = r.id AND status = 'cut') AS cut
 	FROM recordings r`;
 
-/** The project's open recording, the one runs created now belong to; undefined when it does not record. */
+/** The project's open recording, the one runs created now belong to; undefined when it does not record. Records from
+ * before recording was the project's may hold several open, a checkout's each: the newest is the one read (F20). */
 export function currentRecordingId(database: Database): number | undefined {
 	return (
 		database
@@ -73,6 +74,14 @@ export function recordingReadsOf(database: Database, at: CheckoutOf) {
 				return id === undefined ? undefined : get(id);
 			},
 			get,
+			/** Every open one, newest first: `current` and those left open by other checkouts (F20). */
+			open: (): RecordingRecord[] =>
+				database
+					.query<StoredRecording, []>(
+						`${SELECT_RECORDINGS} WHERE r.ended_at IS NULL AND r.before = 0 ORDER BY r.id DESC`,
+					)
+					.all()
+					.map((row) => recordingOf(row, at)),
 			/** Newest first. */
 			list: (): RecordingRecord[] =>
 				database
@@ -125,15 +134,14 @@ export function recordingWritesOf(
 				);
 				return reads.recordings.get(id) as RecordingRecord;
 			},
-			/** Closes the open recording; undefined when none was open. */
-			stop: (): RecordingRecord | undefined => {
-				const open = currentRecordingId(database);
-				if (open === undefined) return undefined;
-				database.run("UPDATE recordings SET ended_at = ? WHERE id = ?", [
-					now(),
-					open,
-				]);
-				return reads.recordings.get(open);
+			/** Closes every open recording, whichever checkout opened it (F20): those closed, newest first. */
+			stop: (): RecordingRecord[] => {
+				const open = reads.recordings.open();
+				database.run(
+					"UPDATE recordings SET ended_at = ? WHERE ended_at IS NULL AND before = 0",
+					[now()],
+				);
+				return open.flatMap(({ id }) => reads.recordings.get(id) ?? []);
 			},
 		},
 	};
