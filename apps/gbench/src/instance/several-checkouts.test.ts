@@ -680,11 +680,12 @@ test("a line on a version's files is out before the command ends; a worktree is 
 	expect(answer).not.toContain(line);
 	// the version by its commit, no version of the experiment as nothing of it ran: another commit there since is another one
 	expect(answer).toMatch(/next: gbench try [0-9a-f]{7}\b/);
-	// the bench killed in the middle: not finished, and the same line is the next one
+	// the bench killed outright in the middle: not finished, and the same line is the next one
 	const cut = start(here, "try", join("..", "..", "..", "v1"), "--cases", "6");
 	for await (const chunk of cut.stderr)
 		if (decoder.decode(chunk).includes("v1 · changed")) break;
-	process.kill(record(main).pid);
+	// SIGKILL: off Windows a bench told to end by any other signal ends its servers itself, as it closes
+	process.kill(record(main).pid, "SIGKILL");
 	const told = await new Response(cut.stdout).text();
 	expect(await cut.exited).toBe(3);
 	expect(told).toContain("the same line goes on");
