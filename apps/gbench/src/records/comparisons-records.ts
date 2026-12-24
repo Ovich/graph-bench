@@ -73,8 +73,10 @@ export interface ComparisonSetup {
 	confidence: number;
 	/** What each case counts as: its thread, or one it shares an input with; cases of one count as one. */
 	threads: Record<string, string>;
-	/** The fewest of them a verdict is read on, as the confidence asks. */
-	least: number;
+	/** The cases picked by name before this version drew them: judged, told beside its verdicts, never counted. */
+	picked?: string[];
+	/** The questions with no verdict, their reader or their check having found nothing on one whole side. */
+	silent?: { reading: string; why: string }[];
 	/** Which judging of these samples under this rubric it is, from the second on. */
 	judging?: number;
 	/** The versions tried by then, the original aside. */
@@ -90,8 +92,8 @@ export interface ComparisonSetup {
 	pairs: DrawnPair[];
 	files: JudgeFileRecord[];
 	/**
-	 * The samples that count as the worst there is, no judge asked: their replay failed on the version itself, or they gave
-	 * one reading nothing to read where the version they are compared with did.
+	 * The samples that count as the worst there is, no judge asked: their replay failed on the version itself, or a
+	 * reader or a check found nothing in it where it did in the one it is paired with.
 	 */
 	failed?: { sample: string; why: string; reading?: string }[];
 	/** Each version's cases with no sample, or fewer than the `n` its rounds asked for, of those there are. */

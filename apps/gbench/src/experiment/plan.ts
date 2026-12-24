@@ -73,13 +73,18 @@ export function planOf(
 	folder: string,
 	path: string,
 	/** What an experiment of this file holds already: its original stays, whatever came since. */
-	held?: Pick<ExperimentSetup, "original">,
+	held?: Pick<ExperimentSetup, "original" | "rubric">,
 	/** T141: the experiment of this file finish ended: its pin went with it, the original is the file's or HEAD now, said. */
 	ended?: number,
 ): Planned {
 	if (!existsSync(path)) return { refused: `no file ${path}`, next: [] };
 	const given = readExperimentFile(readFileSync(path, "utf8"));
-	const { file, lines, faults } = given;
+	const { file, lines } = given;
+	const faults = [
+		...given.faults,
+		// left out while none was ever asked; then one emptied is one lost
+		...(held?.rubric.criteria.length ? given.unfilled : []),
+	];
 	if (!file) return faulty(path, faults);
 	const places = scriptPlacesOf(records, path);
 	const read = withPrograms(file, places);
@@ -161,7 +166,8 @@ export function planOf(
 			...faulty(path, found.faults),
 			next: recordAgainLines(recorded.refused),
 		};
-	if (questionsOf(read).every(({ guardrail }) => guardrail))
+	const questions = questionsOf(read);
+	if (questions.length && questions.every(({ guardrail }) => guardrail))
 		found.facts.push(
 			"nothing is asked under better: a version can be worse here, or lose nothing, never better",
 		);

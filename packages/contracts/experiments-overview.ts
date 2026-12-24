@@ -6,6 +6,7 @@ import type {
 	CaseInterval,
 	CriterionStanding,
 	GuardrailState,
+	ReplaysWent,
 } from "./comparison";
 import type { Decision } from "./decision";
 import type { ExperimentPhase, ExperimentState } from "./experiment";
@@ -31,9 +32,12 @@ export interface OverviewVerdict {
 	moved?: { up: number; down: number };
 	/** V5-4: how many of what it counts a result needs, for why too few can't tell (CriterionVerdict's). */
 	needed?: number;
-	/** T14: the original against itself on it, and whether its result lies inside that (CriterionVerdict's). */
+	/** Under six conversations, how its replays went; the picked cases' beside; why there is no verdict (CriterionVerdict's). */
+	replays?: ReplaysWent;
+	picked?: ReplaysWent;
+	noVerdict?: string;
+	/** T14: the original against itself on it, drawn at the width of its own replays (CriterionVerdict's). */
 	spread?: { low: number; high: number };
-	withinSpread?: true;
 	/** C3-2-13: the cases the version gave the original's outputs on (CriterionVerdict's). */
 	identicalCases?: { count: number; of: number };
 }
@@ -125,6 +129,8 @@ export interface WaveCase {
 	case: string;
 	from: number;
 	to: number;
+	/** Picked by name before this version drew it: worked on, never counted. */
+	picked?: true;
 }
 
 export interface OverviewVersion {
@@ -133,8 +139,13 @@ export interface OverviewVersion {
 	commit: string;
 	/** Its last commit's subject. */
 	why?: string;
-	/** The comparison its result is read from: with the original, on the cases worked on. */
+	/** The comparison its result is read from, on the cases worked on: with the original, or the version `against` names. */
 	result?: number;
+	against?: string;
+	/** Judged, and not by the questions in force: it can't be the best. */
+	earlierQuestions?: true;
+	/** The original's alone: itself against itself, each question with its `spread`. */
+	itself?: OverviewVerdict[];
 	/** It is being replayed, or was, and no judge said anything of it yet: its cases can be read. */
 	unjudged?: true;
 	/** What `finish` last found of it. */
@@ -158,6 +169,7 @@ export interface ExperimentLine {
 	/** Its best version so far, and the questions it is better or worse on; none while nothing reads better. */
 	best?: {
 		version: string;
+		confirmed?: true;
 		results: {
 			criterion: string;
 			standing: "better" | "worse";

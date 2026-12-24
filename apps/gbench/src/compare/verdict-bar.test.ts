@@ -43,7 +43,6 @@ const askedOf = (isConfirming: boolean, tried: number, rubric = 1) => ({
 test("95 % on the cases worked on, whatever the versions tried and the questions changed", () => {
 	expect(verdictBarOf(looked(0), askedOf(false, 5), 9)).toEqual({
 		confidence: 0.95,
-		least: 6,
 		tried: 5,
 		rubric: 1,
 	});
@@ -59,10 +58,6 @@ test("each look at the cases that confirm is stricter; a comparison drawn again 
 		0.95, 0.975, 0.9875,
 	]);
 	expect(bar(2, 2).look).toBe(2);
-	// the fewest cases follow: winning them all by luck stays as rare as promised
-	expect([0, 1, 2, 3].map((looks) => bar(looks, 9).least)).toEqual([
-		6, 7, 8, 9,
-	]);
 });
 
 test("looks at the same recorded inputs count across experiments, under whatever tag; those at other inputs do not", () => {

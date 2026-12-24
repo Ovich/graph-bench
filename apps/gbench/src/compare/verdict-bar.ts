@@ -1,7 +1,7 @@
 // How sure a comparison must be before it says better or worse, fixed at its draw (an earlier verdict is never read again):
 // 95 %; stricter where a "better" would come by chance more often: at each later look at the cases that confirm a version,
 // and at each judging again of the same samples. The fewest cases follow.
-import { CONFIDENCE, leastCasesAt } from "@graph-bench/contracts";
+import { CONFIDENCE } from "@graph-bench/contracts";
 import { Cases } from "../cases";
 import type {
 	ComparisonRecord,
@@ -23,7 +23,7 @@ type BarAsked = Pick<
 
 type Bar = Pick<
 	ComparisonSetup,
-	"confidence" | "least" | "tried" | "look" | "lookedIn" | "judging" | "rubric"
+	"confidence" | "tried" | "look" | "lookedIn" | "judging" | "rubric"
 >;
 
 type ReadForBar = Pick<Records, "comparisons" | "cases">;
@@ -135,7 +135,6 @@ export function verdictBarOf(
 	].filter((each) => each !== experiment.n);
 	return {
 		confidence,
-		least: leastCasesAt(confidence),
 		tried,
 		rubric: experiment.rubric,
 		...(isConfirming ? { look: earlier.length + 1 } : {}),

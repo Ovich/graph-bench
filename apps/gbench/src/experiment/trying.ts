@@ -68,7 +68,7 @@ export function readNow(
 	try {
 		const named = records.versions.get(typed);
 		const version =
-			named && !named.original && !Versions.isCheckout(folder)
+			named && !Versions.isCheckout(folder)
 				? { name: named.name }
 				: Versions.committedIn(folder);
 		return {
@@ -151,9 +151,10 @@ export async function experimentToTry(
 	const now = existsSync(path)
 		? readExperimentFile(readFileSync(path, "utf8"))
 		: undefined;
+	const isAsked = running.setup.rubric.criteria.length > 0;
 	// as the records keep it: plain JSON
 	const given =
-		now?.file && !now.faults.length
+		now?.file && !now.faults.length && !(isAsked && now.unfilled.length)
 			? (JSON.parse(
 					JSON.stringify(withPrograms(now.file, scriptPlacesOf(records, path))),
 				) as ExperimentFile)
@@ -178,7 +179,7 @@ export async function experimentToTry(
 	);
 	if (changes.length)
 		notes?.push(
-			`the questions changed (${changes.map(({ name }) => name).join(", ")}): not asked yet of ${[original, ...behind].join(", ")}; gbench try <version> asks them of one, on the replays kept`,
+			`the questions changed (${changes.map(({ name }) => name).join(", ")}): each version is asked them when it is tried again, on the replays kept${behind.length ? `; until then ${behind.join(", ")} keep${behind.length === 1 ? "s" : ""} what ${behind.length === 1 ? "it" : "they"} came to, by earlier questions` : ""}`,
 		);
 	return experiment;
 }
@@ -309,7 +310,8 @@ export async function versionReplayed(
 		...asked,
 		versions:
 			!isConfirming &&
-			referenceOf(records, asked.experiment, version.name) !== original
+			(version.name === original ||
+				referenceOf(records, asked.experiment, version.name) !== original)
 				? [version.name]
 				: [original, version.name],
 	});
@@ -353,7 +355,7 @@ export const judgedNow = (records: Records, experiment: ExperimentRecord) =>
 		referencesNow(experiment.setup.file.path, experiment.setup.file.read),
 	);
 
-/** A version judged against its reference on the cases both run on; the original, where it is that, against itself too. */
+/** A version judged against its reference on the cases both run on; the original, where it is that or run alone, against itself. */
 export async function versionJudged(
 	context: VerbContext<Records>,
 	{ wait }: Ways,
@@ -369,7 +371,7 @@ export async function versionJudged(
 		judgedNow(records, experiment),
 		[
 			...(reference === original ? selfCheckIn(records, experiment) : []),
-			{ a: reference, b: name },
+			...(name === original ? [] : [{ a: reference, b: name }]),
 		],
 		againLine,
 		wait,

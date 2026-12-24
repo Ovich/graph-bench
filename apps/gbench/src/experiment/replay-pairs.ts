@@ -4,13 +4,13 @@ import { Cases } from "../cases";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { originalIn, referenceOf } from "./experiment-state";
 import { heldReplays } from "./held-replays";
-import { casesDrawn, confirmingOn, wantedOf } from "./waves";
+import { casesDrawn, confirmingOn, pickedOf, wantedOf } from "./waves";
 
 interface ReplayPair {
 	/** The one a comparison of them all gives it. */
 	id: string;
 	case: string;
-	/** Each side's replay; none, it is still to come. */
+	/** Each side's replay; none, it is still to come: the original's own have no other side. */
 	a?: string;
 	b?: string;
 }
@@ -27,18 +27,26 @@ export function replaysOf(
 	records: Records,
 	n: number,
 	version: string,
-): { against: string; pairs: ReplayPair[]; conversations: number } | undefined {
+):
+	| {
+			against: string;
+			pairs: ReplayPair[];
+			/** Those its verdict will count; the picked ones' when alone. */
+			conversations: number;
+			picked: string[];
+	  }
+	| undefined {
 	const experiment = records.experiments.get(n);
 	if (!experiment) return undefined;
 	const { setup } = experiment;
 	const held = heldReplays(records, experiment);
 	const against = referenceOf(records, experiment, version);
 	if (
-		version === originalIn(records, experiment) ||
-		(!setup.versions.includes(version) &&
-			!held.some((each) => each.version === version))
+		!setup.versions.includes(version) &&
+		!held.some((each) => each.version === version)
 	)
 		return undefined;
+	const isAlone = version === originalIn(records, experiment);
 	const on = (name: string, side: string) =>
 		held
 			.filter((each) => each.caseName === name && each.version === side)
@@ -64,7 +72,7 @@ export function replaysOf(
 			return Array.from({ length: most }, (_, at) => ({
 				case: name,
 				a: a?.(at),
-				b: b?.(at),
+				b: isAlone ? undefined : b?.(at),
 			}));
 		})
 		.map(
@@ -75,7 +83,14 @@ export function replaysOf(
 				...(each.b ? { b: each.b } : {}),
 			}),
 		);
-	return { against, pairs, conversations: Cases.countedOf(cases).threads };
+	const picked = pickedOf(setup, version);
+	const counted = cases.filter(({ name }) => !picked.includes(name));
+	return {
+		against,
+		pairs,
+		conversations: Cases.countedOf(counted.length ? counted : cases).threads,
+		picked,
+	};
 }
 
 /** The pairs a version was asked since its newest comparison was drawn, a later wave still being replayed: none of them in it. */

@@ -185,6 +185,15 @@ const couldHideIn = ({
 
 type Replays = { id: string; case: string; a?: string; b?: string };
 
+/** Replays on their own, as rows: the original's, which nothing stands beside. */
+const rowsAlone = (replays: readonly Replays[]): PairRow[] =>
+	replays.map(({ id, case: name, a }) => ({
+		id,
+		case: name,
+		...(a ? {} : { toReplay: true as const }),
+		readings: [],
+	}));
+
 /** Pairs no judge has read, as rows: those with a replay still to come say so. */
 const rowsToRead = (
 	pairs: readonly Replays[],
@@ -228,7 +237,12 @@ export function comparisonDetailResponse(
 		judges: judgesOf(records, record),
 		pairs,
 		cases: asRecorded(
-			caseSummariesOf(pairs, comparison.verdicts, record.setup.threads),
+			caseSummariesOf(
+				pairs,
+				comparison.verdicts,
+				record.setup.threads,
+				record.setup.picked,
+			),
 			Experiment.casesAsRecorded(records, record.setup.experiment),
 		),
 		conversations: comparison.threads,
@@ -304,7 +318,10 @@ export function pairDetailResponse(
 	});
 }
 
-/** `GET /api/experiments/:n/versions/:version`: `ComparisonDetail`, its replays beside those of what it is judged against, nothing judged. */
+/**
+ * `GET /api/experiments/:n/versions/:version`: `ComparisonDetail`, its replays beside those of what it is judged against,
+ * nothing judged; the original's alone, with its `comparison` against itself once it has one.
+ */
 export function versionReplaysResponse(
 	records: Records,
 	n: string | undefined,
@@ -314,18 +331,25 @@ export function versionReplaysResponse(
 	const replays = Experiment.replaysOf(records, Number(n), version ?? "");
 	if (!experiment || !replays)
 		return missing(`no replay of ${version} in exp:${n}`);
-	const { against, pairs, conversations } = replays;
-	const rows = rowsToRead(pairs, experiment.rubric.criteria);
+	const { against, pairs, conversations, picked } = replays;
+	const isAlone = against === version;
+	const rows = isAlone
+		? rowsAlone(pairs)
+		: rowsToRead(pairs, experiment.rubric.criteria);
+	const comparison = isAlone
+		? Experiment.itself(records, Number(n))
+		: undefined;
 	const detail: ComparisonDetail = {
 		...sidesOf(
 			records,
 			experiment,
 			{ a: against, b: version ?? "" },
-			pairs.find(({ b }) => b) ?? pairs[0],
+			pairs.find(({ a, b }) => b ?? (isAlone && a)) ?? pairs[0],
 		),
+		...(comparison ? { comparison } : {}),
 		pairs: rows,
 		cases: asRecorded(
-			caseSummariesOf(rows, []),
+			caseSummariesOf(rows, [], undefined, picked),
 			Experiment.casesAsRecorded(records, Number(n)),
 		),
 		conversations,

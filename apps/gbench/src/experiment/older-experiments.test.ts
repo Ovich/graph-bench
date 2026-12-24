@@ -92,7 +92,9 @@ test("records of schema 9: the runs and labs stay, no experiment is left, and on
 		true,
 	);
 	expect(tried.exit).toBe(0);
-	expect(tried.text).toStartWith("v1 · it says: it comes Monday, thank you");
+	expect(tried.text).toStartWith(
+		"exp:3 · v1 · it says: it comes Monday, thank you",
+	);
 	// theirs is left as it was, ours is beside it
 	expect(refs()).toHaveLength(2);
 	expect(refs()).toEqual(expect.arrayContaining(held));

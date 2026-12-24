@@ -5,13 +5,14 @@ import {
 	type ComparisonState,
 	type CriterionVerdict,
 	casesText,
+	fewWordsOf,
 	type JudgeStanding,
 	missingText,
 	type PairJudgement,
 	partlyReadTexts,
 	scoreRangeWordsOf,
 	scoreSpanWordsOf,
-	spreadResultWordsOf,
+	spreadWordsOf,
 } from "@graph-bench/contracts";
 import { plural } from "../lib/plural";
 import {
@@ -23,7 +24,7 @@ import { answersIn, answersNameOf } from "./judge-files";
 import { pairAnswersOf } from "./pair-answers";
 import { handOutSmaller } from "./partly-read";
 import { byChanceOf } from "./verdict-bar";
-import { heldToSpread, verdictsOf } from "./verdicts";
+import { besideSpread, countedApart, pairsACase, verdictsOf } from "./verdicts";
 
 /**
  * The answers its judges wrote since the last read, recorded, those read partly handed out again smaller (T49); how many
@@ -48,12 +49,16 @@ const handedSmallerOf = ({ files }: ComparisonRecord["setup"]): number =>
 
 type ReadForState = Pick<Records, "comparisons" | "experiments" | "versions">;
 
-/** The cases compared and the threads they come from, as the draw counted them. */
-function countsOf({ pairs, threads }: ComparisonRecord["setup"]): {
+/** The cases compared and the threads they come from, as the draw counted them: those picked by name when alone. */
+function countsOf(setup: ComparisonRecord["setup"]): {
 	cases: number;
 	threads: number;
 } {
-	const names = [...new Set(pairs.map((pair) => pair.case))];
+	const { pairs, threads } = setup;
+	const { counted } = countedApart(setup, pairs);
+	const names = [
+		...new Set((counted.length ? counted : pairs).map((pair) => pair.case)),
+	];
 	return {
 		cases: names.length,
 		threads: new Set(names.map((name) => threads[name])).size,
@@ -157,23 +162,36 @@ function missingOf({
 	];
 }
 
+/** How many replays a case one version of an experiment holds, on these cases. */
+function replaysACase(
+	records: Pick<Records, "experiments">,
+	setup: ComparisonRecord["setup"],
+): number {
+	const { experiment, a, pairs } = setup;
+	const cases = new Set(pairs.map((pair) => pair.case));
+	const held = records.experiments
+		.held(experiment)
+		.filter((each) => each.version === a && cases.has(each.caseName));
+	return Math.max(held.length / cases.size, pairsACase(setup));
+}
+
 /**
- * T14: a version's verdicts held to the original's own spread, read from the newest A/A comparison of the experiment
- * (the original against itself, under the same questions); a self-check and one confirming on other cases as they are.
+ * T14: a version's verdicts beside the original's own spread, read from the newest A/A comparison of the experiment (the
+ * original against itself, under the same questions), and that one's beside its own; one confirming on other cases as it is.
  */
 function spreadOf(
-	records: Pick<Records, "comparisons">,
-	{
-		experiment,
-		a,
-		b,
-		isConfirming,
-		rubric,
-		selfCheck,
-	}: ComparisonRecord["setup"],
+	records: Pick<Records, "comparisons" | "experiments">,
+	setup: ComparisonRecord["setup"],
 	verdicts: CriterionVerdict[],
 ): CriterionVerdict[] {
-	if (selfCheck || isConfirming || a === b) return verdicts;
+	const { experiment, a, isConfirming, rubric, selfCheck } = setup;
+	if (selfCheck)
+		return besideSpread(
+			verdicts,
+			{ setup, verdicts },
+			replaysACase(records, setup),
+		);
+	if (isConfirming) return verdicts;
 	const itself = records.comparisons
 		.of(experiment)
 		.findLast(
@@ -185,9 +203,16 @@ function spreadOf(
 				setup.rubric === rubric,
 		);
 	return itself
-		? heldToSpread(
+		? besideSpread(
 				verdicts,
-				verdictsOf(itself.setup, records.comparisons.judgements(itself.n)),
+				{
+					setup: itself.setup,
+					verdicts: verdictsOf(
+						itself.setup,
+						records.comparisons.judgements(itself.n),
+					),
+				},
+				pairsACase(setup),
 			)
 		: verdicts;
 }
@@ -239,6 +264,7 @@ export function comparisonState(
 		at,
 		pairs: setup.pairs.length,
 		...countsOf(setup),
+		...(setup.picked ? { picked: setup.picked } : {}),
 		files: judgeFilesOf(records, comparison),
 		verdicts: spreadOf(records, setup, verdictsOf(setup, judgements)),
 		confidence,
@@ -280,21 +306,15 @@ const percentText = (share = CONFIDENCE) =>
 
 const DELTAS_SHOWN = 5;
 
-/** `better`, or `too few cases (9 cases from 2 threads, 6 needed)`. */
-const standingText = ({ standing, n, cases, needed }: CriterionVerdict) =>
-	standing === "too few cases"
-		? `${standing} (${casesText(cases, n)}, ${needed} needed)`
-		: standing;
+/** `better`, or, under six conversations, `8 replays better, 1 worse`. */
+const standingText = (verdict: CriterionVerdict) =>
+	verdict.standing === "too few cases" ? fewWordsOf(verdict) : verdict.standing;
 
 /** `3 of 10 cases`. */
 const ofCases = (count: number, { n }: CriterionVerdict) =>
 	`${count} of ${plural(n, "case")}`;
 
 /** Beside the standing: the cases lost under a "better", the change that a "no clear difference" could hide. */
-/** T14: the original's spread after a result, in show's words: the contracts', the page's tooltips the same (D4-3). */
-export const spreadText = (verdict: CriterionVerdict): string | undefined =>
-	spreadResultWordsOf(verdict);
-
 function beyondText(verdict: CriterionVerdict): string {
 	const { standing, winRate, difference, moved } = verdict;
 	if (standing === "better") return `, ${ofCases(moved.down, verdict)} lost`;
@@ -351,7 +371,7 @@ function verdictLines(
 			? undefined
 			: `${verdict.answered.count}/${verdict.answered.of} answered`,
 		verdict.guardrail && guardrailText(verdict),
-		spreadText(verdict),
+		spreadWordsOf(verdict),
 		verdict.selfCheck &&
 			`${verdict.selfCheck.measure} ${verdict.selfCheck.agreement ? `${verdict.selfCheck.agreement.count}/${verdict.selfCheck.agreement.of} ` : ""}${verdict.selfCheck.state}`,
 		judge && verdict.answered.of && `judge ${judge.standing}`,

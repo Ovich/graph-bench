@@ -188,7 +188,7 @@ test("files no judge answers are handed out three times, ten minutes apart, then
 	}
 	const ended = await line;
 	expect(ended.exit).toBe(0);
-	expect(ended.text).toStartWith("v1 · ");
+	expect(ended.text).toStartWith("exp:1 · v1 · ");
 	const [note = ""] = shop.context.notes;
 	expect(note).toStartWith(
 		`${files.length} judge files given up, each handed to three judges with no answer that can be read: ${files.join(", ")}. Read on the answers there are; gbench try `,

@@ -1,5 +1,5 @@
-// T14, T51: a result inside the original's own spread can't tell (W-8: the CLI's one word), its figure said inside that
-// spread in plain words (W-9), never better, worse or same.
+// A version's result in one line: its word from its interval alone, the original's own spread beside it, never changing it
+// (runs-cases-waves#D15); under six conversations, how its replays went.
 import { expect, test } from "bun:test";
 import type { OverviewVerdict } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -14,15 +14,14 @@ const aim: OverviewVerdict = {
 	moved: { up: 6, down: 2 },
 	winRate: { value: 0.6, low: 0.45, high: 0.75 },
 	spread: { low: 0.4, high: 0.65 },
-	withinSpread: true,
 };
 
-test("inside the A/A spread: can't tell, the CLI's word, and its figure inside the spread in plain words (T51, W-8, W-9)", () => {
+test("an interval that settles nothing can't tell, the CLI's word, the original's spread said beside it", () => {
 	const html = renderToStaticMarkup(
 		<VerdictLine verdicts={[aim]} />,
 	).replaceAll("&#x27;", "'");
 	expect(html).toContain(
-		"6 of 8 cases better on says-when, can't tell: +20 is inside the −20 to +30 the original scores against itself",
+		"6 of 8 cases better on says-when, can't tell (−10 to +50) · the original against itself −20 to +30",
 	);
 	expect(html).not.toContain("same");
 	expect(html).not.toContain("not yet sure");
@@ -53,7 +52,7 @@ test("in the list, brief: no spread or interval, the guards counted, the whole l
 	expect(html).toContain("6 of 8 cases better on says-when, can't tell</span>");
 	expect(html).toContain(">must not get worse: 1 got worse<");
 	expect(html).toContain("recruiter-would-rather-receive got worse");
-	expect(html).toContain("the −20 to +30 the original scores against itself");
+	expect(html).toContain("the original against itself −20 to +30");
 });
 
 test("T123 (V2-10): counted in conversations where they hold more cases, as the CLI counts them", () => {
@@ -73,7 +72,7 @@ test("V2-30: a result that can't tell says the CLI's word, never another", () =>
 	expect(word).toBe("can't tell");
 });
 
-test("V5-4: a result on too few cases says the CLI's can't tell and its reason, in the list row and the grid", () => {
+test("V5-4: a result on too few cases says how its replays went, in the list row and the grid", () => {
 	const few: OverviewVerdict = {
 		reading: "keeps-the-facts",
 		grader: "pairwise",
@@ -82,8 +81,7 @@ test("V5-4: a result on too few cases says the CLI's can't tell and its reason, 
 		n: 6,
 		cases: 6,
 		moved: { up: 0, down: 0 },
-		needed: 7,
-		winRate: { value: 0.5, low: 0.1, high: 0.9 },
+		replays: { better: 2, same: 0, worse: 1 },
 	};
 	expect(noResultWordsOf(few)).toBe("can't tell · too few cases");
 	// V6-1: one no judgment reached yet says so, never a verdict word
@@ -99,11 +97,11 @@ test("V5-4: a result on too few cases says the CLI's can't tell and its reason, 
 	const row = renderToStaticMarkup(<VerdictLine isBrief verdicts={[few]} />);
 	expect(row).toContain(">must not get worse: 1 can&#x27;t tell<");
 	expect(row).toContain(
-		"keeps-the-facts: can&#x27;t tell, 0 of 6 cases up, 0 down; a result needs 7",
+		"keeps-the-facts: can&#x27;t tell, 2 replays better, 1 worse",
 	);
 	const aim = { ...few, guardrail: undefined };
 	expect(renderToStaticMarkup(<VerdictLine verdicts={[aim]} />)).toContain(
-		"can&#x27;t tell on keeps-the-facts: 0 of 6 cases up, 0 down; a result needs 7",
+		"can&#x27;t tell on keeps-the-facts: 2 replays better, 1 worse",
 	);
 });
 
@@ -136,13 +134,12 @@ test("C3-2-13: outputs identical to the original's on some cases: the line says 
 		n: 6,
 		cases: 6,
 		moved: { up: 0, down: 0 },
-		needed: 7,
-		withinSpread: undefined,
+		replays: { better: 0, same: 6, worse: 0 },
 		identicalCases: { count: 4, of: 6 },
 	};
 	const html = renderToStaticMarkup(<VerdictLine verdicts={[same]} />);
 	expect(html).toContain(
-		"0 of 6 cases up, 0 down; a result needs 7 · the version&#x27;s outputs are identical to the original&#x27;s on 4 of 6 cases: the change did not reach the output",
+		"6 replays the same · the version&#x27;s outputs are identical to the original&#x27;s on 4 of 6 cases: the change did not reach the output",
 	);
 	const tied = {
 		...aim,
@@ -179,10 +176,6 @@ test("D3-1: every judged line's tooltip carries the original's spread against it
 	expect(renderToStaticMarkup(<VerdictLine verdicts={[near]} />)).toContain(
 		"within ±10 of no change (−8 to +8) · the original against itself −43 to +43",
 	);
-	// inside the spread, its words already name it: said once
-	expect(renderToStaticMarkup(<VerdictLine verdicts={[aim]} />)).not.toContain(
-		"the original against itself",
-	);
 });
 
 test("D4-3: the guards' tooltip says each one's spread against the original in show's words, the line itself kept short", () => {
@@ -195,14 +188,13 @@ test("D4-3: the guards' tooltip says each one's spread against the original in s
 		moved: { up: 2, down: 0 },
 		winRate: { value: 0.5, low: 0.3, high: 0.7 },
 		spread: { low: 0.285, high: 0.715 },
-		withinSpread: true,
 	};
 	const html = renderToStaticMarkup(
 		<VerdictLine isBrief verdicts={[aim, kept]} />,
 	);
 	const title = /title="([^"]*)"/.exec(html)?.[1] ?? "";
 	expect(title).toContain(
-		"must not get worse: 1 no loss seen · keeps-the-facts: the original against itself −43 to +43, 0 inside it",
+		"must not get worse: 1 no loss seen · keeps-the-facts: the original against itself −43 to +43",
 	);
 	expect(html).toContain(">must not get worse: 1 no loss seen<");
 });
@@ -215,11 +207,8 @@ test("D4-4: a mark on too few cases gives no score or interval, as show and the 
 		n: 6,
 		cases: 6,
 		moved: { up: 0, down: 0 },
-		needed: 7,
-		winRate: { value: 0.5, low: 0.235, high: 0.765 },
+		replays: { better: 1, same: 0, worse: 2 },
 	};
-	expect(toldOf(few)).toBe(
-		"says-when: can't tell, 0 of 6 cases up, 0 down; a result needs 7.",
-	);
+	expect(toldOf(few)).toBe("says-when: can't tell, 1 replay better, 2 worse.");
 	expect(toldOf(aim)).toContain("Score +20, confidence interval");
 });

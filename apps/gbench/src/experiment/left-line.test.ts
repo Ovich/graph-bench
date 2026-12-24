@@ -95,7 +95,7 @@ test("left mid-judging: its caller is answered, its answers read as they are, it
 	expect(next.length).toBeGreaterThan(0);
 	expect(next.filter((file) => ofV1.has(file))).toEqual([]);
 	for (const file of next) answerJudgeFile(file);
-	expect((await shop.judged(other)).text).toStartWith("v2 · ");
+	expect((await shop.judged(other)).text).toStartWith("exp:1 · v2 · ");
 	expect(
 		await judgeVerbOf({ answerMs: 2_000, startMs: 50 })(shop.context),
 	).toMatchObject({ exit: 0, text: "nothing left to judge" });
@@ -105,7 +105,7 @@ test("left mid-judging: its caller is answered, its answers read as they are, it
 		answerJudgeFile(file);
 	const again = await shop.judged(shop.tryIt("v1"));
 	expect(again.exit).toBe(0);
-	expect(again.text).toStartWith("v1 · ");
+	expect(again.text).toStartWith("exp:1 · v1 · ");
 	expect(shop.sent).toHaveLength(sent);
 	expect(
 		shop.records.comparisons.of(1).filter(({ setup }) => setup.b === "v1"),
@@ -123,7 +123,7 @@ test("left mid-replay: no more is sent, what is out is kept once back, and the s
 	expect(left.exit).toBe(0);
 	expect(left.text).toContain("replaying v1 · 0 of 18 replays");
 	// the new line replays and is judged while the other's is still out
-	expect((await other).text).toStartWith("v2 · ");
+	expect((await other).text).toStartWith("exp:1 · v2 · ");
 	expect(gate.out).toBe(1);
 	expect(Work.inFlight(shop.records)).toBe(1);
 	// picked up while it is still out: it is waited for, never sent again
@@ -149,7 +149,9 @@ test("finish leaves the line at work too, and the experiment it ended goes on wh
 	expect(shop.records.experiments.get(1)?.state).toBe("ended");
 	expect(Work.isUnderway(shop.records)).toBe(false);
 	for (const file of files) answerJudgeFile(file);
-	expect((await shop.judged(shop.tryIt("v1"))).text).toStartWith("v1 · ");
+	expect((await shop.judged(shop.tryIt("v1"))).text).toStartWith(
+		"exp:1 · v1 · ",
+	);
 });
 
 test("--replays 1: one a case for that version; the next has its own; more again later", async () => {

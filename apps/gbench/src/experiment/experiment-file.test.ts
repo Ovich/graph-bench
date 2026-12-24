@@ -129,7 +129,6 @@ test("what is missing is said where it would stand; a name asked twice, a key gi
 	expect(faultsIn("person:\n  see: x\nagent:\n  read: y\n")).toEqual([
 		"1: work_on: missing: the graph to improve, <graph>, or one step of it, <graph>/<step>",
 		"1: cases: missing: { from: <graph>, tags: [<key>:<value>, …] }, only from needed",
-		"3: better: missing: at least one question, here or under must not worsen",
 	]);
 	// nothing to win is the agent's to want: a cheaper model, and nothing lost
 	const guarded = WHOLE.replace(/^ {2}better:\n(?: {4}.*\n)+/m, "");

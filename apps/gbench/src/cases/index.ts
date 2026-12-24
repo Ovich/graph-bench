@@ -21,6 +21,7 @@ export {
 } from "./case-sources";
 export { type CasesFound, casesAsked } from "./cases-asked";
 export type { ListedCase } from "./fair-order";
+export { firstWordsOf } from "./first-words";
 export {
 	orderNow,
 	type PoolAsked,

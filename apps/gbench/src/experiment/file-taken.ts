@@ -5,7 +5,8 @@ import type {
 	Rubric,
 	RubricChange,
 } from "@graph-bench/contracts";
-import { Compare, type Sides } from "../compare";
+import { Cases } from "../cases";
+import { CONVERSATIONS_LEAST, Compare, type Sides } from "../compare";
 import type { VerbContext } from "../lib/verb-handler";
 import type {
 	ExperimentRecord,
@@ -23,7 +24,7 @@ import {
 import { questionsOf } from "./final-step";
 import type { Plan } from "./plan";
 import { rubricsOf } from "./rubric-history";
-import { wantedOf } from "./waves";
+import { pickedOf, wantedOf } from "./waves";
 import { Work } from "./work";
 
 /** Which cases a file covers; how they are balanced and how many at most, an older file says to no effect. */
@@ -48,7 +49,10 @@ export function isSameExperiment(
 	);
 }
 
-/** The original against itself, once a case, for every version measured from it; none while no case has two replays of it. */
+/**
+ * The original against itself, once a case, for every version measured from it: how far chance alone moves it, on what is
+ * counted. None under six conversations, where nothing is read from an interval, nor before each has two replays of it.
+ */
 export function selfCheckIn(
 	records: Records,
 	experiment: ExperimentRecord,
@@ -59,7 +63,12 @@ export function selfCheckIn(
 		({ caseName }) => caseName,
 	);
 	const asked = wantedOf(experiment.setup, original);
-	return [...byCase].some(([name, its]) => asked.has(name) && its.length > 1)
+	const picked = pickedOf(experiment.setup, original);
+	const twice = [...byCase].flatMap(([name, its]) =>
+		asked.has(name) && !picked.includes(name) && its.length > 1 ? [name] : [],
+	);
+	return Cases.countedOf(Cases.named(records, twice)).threads >=
+		CONVERSATIONS_LEAST
 		? [{ a: original, b: original }]
 		: [];
 }
@@ -126,12 +135,14 @@ export function fileTaken(
 			JSON.parse(JSON.stringify(rubric.criteria)),
 			setup.rubric.criteria,
 		) || isReadingTheSame(context, held, rubric, references);
+	// the first questions change none: they were there before any was judged
+	const before = (setup.rubrics ?? [setup.rubric]).filter(
+		({ criteria }) => criteria.length,
+	);
 	const taken: ExperimentSetup = {
 		...setup,
 		file: { path, read },
-		...(isSame
-			? {}
-			: { rubric, rubrics: [...(setup.rubrics ?? [setup.rubric]), rubric] }),
+		...(isSame ? {} : { rubric, rubrics: [...before, rubric] }),
 	};
 	records.experiments.setup(n, taken);
 	records.experiments.question(n, read.see);

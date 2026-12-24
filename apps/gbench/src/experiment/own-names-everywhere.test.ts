@@ -66,7 +66,7 @@ test("V7-1: in a later experiment, show original names its versions as it calls 
 	expect(original.next).toEqual(["gbench show v1"]);
 	const ran = await show("v1");
 	expect(ran.exit).toBe(0);
-	expect(ran.text).toStartWith("v1 · it says: it comes Monday");
+	expect(ran.text).toStartWith("exp:2 · v1 · it says: it comes Monday");
 });
 
 test("V6-5: a version's address names its experiment and reads back to that version", async () => {
@@ -78,13 +78,13 @@ test("V6-5: a version's address names its experiment and reads back to that vers
 	);
 	const back = await show(ofLater.address);
 	expect(back.exit).toBe(0);
-	expect(back.text).toStartWith("v1 · it says: it comes Monday");
+	expect(back.text).toStartWith("exp:2 · v1 · it says: it comes Monday");
 	const ofEarlier = await show("exp:1/v1");
 	expect(ofEarlier.address).toBe(
 		`gbench://${shop.records.project.name}/exp:1/v1`,
 	);
 	expect((await show(ofEarlier.address)).text).toStartWith(
-		`v1 · it says: ${FIRST}`,
+		`exp:1 · v1 · it says: ${FIRST}`,
 	);
 });
 

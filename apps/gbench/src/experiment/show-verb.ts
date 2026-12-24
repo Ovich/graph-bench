@@ -42,6 +42,12 @@ import {
 	stateOf,
 } from "./experiment-state";
 import { confirmingOf } from "./finished";
+import {
+	firstCaseLine,
+	itselfOf,
+	originalLines,
+	unjudgedLines,
+} from "./original-alone";
 import { Overview } from "./overview";
 import { shortList } from "./plan";
 import { rubricLines, rubricsOf } from "./rubric-history";
@@ -49,6 +55,7 @@ import { callShownLines, caseOf, shownLines } from "./show-case";
 import { stageTimeLine } from "./stage-times";
 import {
 	comparisonOf,
+	EARLIER_QUESTIONS,
 	leftText,
 	nextOfVerdict,
 	pageOf,
@@ -370,6 +377,14 @@ function versionAnswer(
 		version,
 		isEnded ? confirmingOf(records, experiment, version) : undefined,
 	);
+	if (!verdict && !experiment.setup.rubric.criteria.length)
+		return answerOf(
+			context,
+			"show",
+			unjudgedLines(records, experiment, version).join("\n"),
+			[firstCaseLine(experiment, version)],
+			EXIT.done,
+		);
 	if (!verdict)
 		return answerOf(
 			context,
@@ -405,10 +420,7 @@ function versionAnswer(
 			context,
 			"show",
 			[
-				[
-					head,
-					...(isEarlier ? [`its results from questions ${judgedOn}`] : []),
-				].join(" · "),
+				[head, ...(isEarlier ? [EARLIER_QUESTIONS] : [])].join(" · "),
 				...rest,
 				...judgingLines(records, experiment, verdict),
 				...confirmingLines(records, experiment, version),
@@ -438,6 +450,7 @@ function originalAnswer(
 	const { records } = context;
 	const samples = samplesOf(records, experiment.n, original);
 	const cases = [...new Set(samples.map(({ caseName }) => caseName))];
+	const isJudged = itselfOf(records, experiment) !== undefined;
 	const newest = stateOf(records, experiment)
 		.versions.filter((each) => !each.original)
 		.at(-1);
@@ -445,8 +458,9 @@ function originalAnswer(
 		context,
 		"show",
 		[
-			`${original} · ${keptText(original, samples)}`,
-			...(cases.length ? [`  cases: ${shortList(cases)}`] : []),
+			...originalLines(records, experiment),
+			`  ${keptText(original, samples)}`,
+			...(isJudged && cases.length ? [`  cases: ${shortList(cases)}`] : []),
 			...confirmingLines(records, experiment, original),
 		].join("\n"),
 		[

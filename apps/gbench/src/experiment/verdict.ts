@@ -5,6 +5,7 @@ import {
 	type CriterionVerdict,
 	disagreedCountOf,
 	disagreedCountWords,
+	fewWordsOf,
 	identicalOutputsWordsOf,
 	judgeText,
 	missingText,
@@ -12,12 +13,12 @@ import {
 	type QuestionWord,
 	questionWordOf,
 	reasonInNames,
+	replaysWentWords,
 	SAME_BAND,
 	type StandingWord,
 	scoreRangeWordsOf,
 	standingWordOf,
 	TO_JUDGE,
-	tooFewReasonOf,
 } from "@graph-bench/contracts";
 import {
 	Compare,
@@ -41,14 +42,17 @@ import {
 } from "./final-step";
 import { isFirstAsked } from "./first-asked";
 import { rubricsOf } from "./rubric-history";
-import { casesAskedOf, pickedOf } from "./waves";
+import { casesAskedOf, pickedOf, wantedOf } from "./waves";
 import { nextVersionOn } from "./work-folder";
 
 interface QuestionSays {
 	name: string;
-	says: QuestionWord;
-	/** `9 of 10 cases up, 0 down`; none while not judged yet. */
+	/** None under six conversations, where its replays say it (runs-cases-waves#D7). */
+	says?: QuestionWord;
+	/** `9 of 10 cases up, 0 down`, `8 replays better, 1 worse`; none while not judged yet. */
 	text: string;
+	/** The picked cases' replays, beside those counted: `8 replays better, 1 worse`. */
+	picked?: string;
 	/** Against another version it was judged beside too. */
 	againstBeside?: StandingWord;
 	/** Leaving out the disputed cases says otherwise. */
@@ -67,6 +71,7 @@ interface CaseLost {
 }
 
 export interface VersionVerdict {
+	experiment: number;
 	version: string;
 	/** Its last commit's subject. */
 	what?: string;
@@ -74,8 +79,10 @@ export interface VersionVerdict {
 	against: string;
 	/** Its comparison with that. */
 	comparison: number;
-	/** On how many cases it was asked to run; those no count brings in, by name. */
-	cases?: { asked: number; picked?: string[] };
+	/** What it was asked to run on: `8 cases, 3 replays`; none where it is what confirms it. */
+	on?: string;
+	/** The cases it was given by name, never counted. */
+	picked?: string[];
 	/** The cases it runs on that the version it is judged against does not, and the line that adds them there. */
 	notShared?: { cases: number; line: string };
 	/** Another version it was judged beside too, before it was judged against one alone, and that comparison. */
@@ -148,6 +155,47 @@ function notSharedOf(
 		: undefined;
 }
 
+/** Cases named on their line, a long list by its first ones. */
+const PICKED_NAMED = 6;
+const pickedText = (picked: readonly string[]): string =>
+	`${
+		picked.length > PICKED_NAMED
+			? `${picked.slice(0, PICKED_NAMED).join(", ")} and ${picked.length - PICKED_NAMED} more`
+			: picked.join(", ")
+	}, picked`;
+
+/** `8 cases, 3 replays`: those a version's verdict counts; picked ones alone, by name: `r156, picked, 10 replays`. */
+function runsOnText(
+	setup: ExperimentRecord["setup"],
+	version: string,
+	picked: readonly string[],
+): string {
+	const wanted = wantedOf(setup, version);
+	const counted = [...wanted.keys()].filter((name) => !picked.includes(name));
+	const replays = (counted.length ? counted : picked).map(
+		(name) => wanted.get(name) ?? 0,
+	);
+	const [fewest, most] = [Math.min(...replays), Math.max(...replays)];
+	return `${counted.length ? plural(counted.length, "case") : pickedText(picked)}, ${fewest < most ? `${fewest} to ` : ""}${plural(most, "replay")}`;
+}
+
+/** `exp:7 · v1 · the day first · on 8 cases, 3 replays`. */
+export const headOnCases = (
+	records: Records,
+	{ n, setup }: ExperimentRecord,
+	version: string,
+): string =>
+	[
+		`exp:${n}`,
+		version,
+		records.versions.get(version)?.original
+			? undefined
+			: records.versions.get(version)?.why,
+		`on ${runsOnText(setup, version, pickedOf(setup, version))}`,
+	]
+		.filter(Boolean)
+		.join(" · ");
+
 /** What a verdict counts in: conversations where it confirms (m11: as finish names them); else cases where each conversation is one. */
 const unitOf = (
 	{ n, cases }: CriterionVerdict,
@@ -173,14 +221,13 @@ function questionText(
 /** How far a question's verdict moved, on how many, and what more would settle it. */
 function movedText(verdict: CriterionVerdict, state: ComparisonState): string {
 	const { confidence } = state;
-	const { moved, n, standing, identical } = verdict;
+	const { moved, n, standing, identical, noVerdict } = verdict;
 	const unit = unitOf(verdict, state);
+	if (noVerdict) return noVerdict;
 	if (identical !== undefined) return "the same output on every case";
-	if (standing === "too few cases") return tooFewReasonOf(verdict, unit);
+	if (standing === "too few cases") return fewWordsOf(verdict);
 	if (standing === "not judged yet") return "";
 	const down = `${moved.down} of ${n} down`;
-	if (verdict.withinSpread && standingWordOf(verdict) !== "same")
-		return `${moved.up} of ${n} ${unit} up, ${moved.down} down`;
 	switch (standingWordOf(verdict)) {
 		case "better": {
 			// V6-2: its score and interval, as compare and the page say them
@@ -287,7 +334,7 @@ function casesLost(records: Records, comparison: ComparisonRecord): CaseLost[] {
 		.map(({ questions: _, ...each }) => each);
 }
 
-/** Each question's reason in show's words, after its word: how far it moved, the A/A line and, T146, how often a pair's
+/** Each question's reason in show's words, after its word: how far it moved and, T146, how often a pair's
  * two judgments disagreed; one source for a version's verdict and two versions side by side. */
 export function questionReasonsOf(
 	records: Records,
@@ -298,7 +345,6 @@ export function questionReasonsOf(
 	return (verdict) =>
 		[
 			questionText(verdict, state),
-			Compare.spreadText(verdict),
 			disagreedCountWords(disagreedCountOf(pairs, verdict.reading)),
 		]
 			.filter(Boolean)
@@ -326,6 +372,9 @@ export function verdictOf(
 	const notShared = confirming ? undefined : notSharedOf(experiment, version);
 	const { setup } = experiment;
 	const picked = pickedOf(setup, version);
+	const isCounted = comparison.setup.pairs.some(
+		(pair) => !comparison.setup.picked?.includes(pair.case),
+	);
 	const { disputed, goodEnough } = setup.file.read;
 	const without = withoutCases(records, comparison, disputed);
 	const finalStep = finalStepOf(experiment.setup.file.read);
@@ -341,6 +390,7 @@ export function verdictOf(
 	const what = records.versions.get(version)?.why;
 	const reasonOf = questionReasonsOf(records, comparison, state);
 	return {
+		experiment: experiment.n,
 		version,
 		...(what ? { what } : {}),
 		against: comparison.setup.a,
@@ -348,28 +398,30 @@ export function verdictOf(
 		...(confirming
 			? {}
 			: {
-					cases: {
-						asked: casesAskedOf(setup, version).length,
-						...(picked.length ? { picked } : {}),
-					},
+					on: runsOnText(setup, version, picked),
+					...(picked.length ? { picked } : {}),
 				}),
 		...(notShared ? { notShared } : {}),
 		...(beside ? { beside: beside.version, besideComparison: beside.n } : {}),
 		questions: state.verdicts.map((verdict) => {
-			const says = questionWordOf(verdict);
+			const isFew = verdict.standing === "too few cases" && !verdict.noVerdict;
+			const says = isFew ? undefined : questionWordOf(verdict);
 			const than = beside?.verdicts.find(
 				(each) => each.reading === verdict.reading,
 			);
 			const other = without?.find((each) => each.reading === verdict.reading);
 			return {
 				name: verdict.reading,
-				says,
+				...(says ? { says } : {}),
 				text: reasonOf(verdict),
+				...(verdict.picked && isCounted
+					? { picked: replaysWentWords(verdict.picked) }
+					: {}),
 				...(finalStep && verdict.nodes.includes(finalStep)
 					? { isFinal: true as const }
 					: {}),
 				...(than ? { againstBeside: standingWordOf(than) } : {}),
-				...(other && standingWordOf(other) !== says
+				...(other && says && standingWordOf(other) !== says
 					? { withoutDisputed: standingWordOf(other) }
 					: {}),
 			};
@@ -508,42 +560,39 @@ export const questionLine = (
 		...(each.againstBeside ? [`against ${beside}: ${each.againstBeside}`] : []),
 	].join(" · ");
 
-/** Cases named on their line, a long list by its first ones. */
-const PICKED_NAMED = 6;
-
-/**
- * `cases  8, against v1 on the 5 both run on: gbench try v1 --cases r4,r9,r12 adds the other 3 there`; those picked by
- * name said: they count, and say more of themselves than of the rest.
- */
-function casesLines(
+/** `exp:7 · v1 · the day first · on 8 cases, 3 replays, against the original`. */
+function verdictHead(
 	records: Records,
-	{ cases, against, notShared }: VersionVerdict,
-): string[] {
-	if (!cases) return [];
-	const isOriginal = records.versions.get(against)?.original;
-	const { asked, picked = [] } = cases;
-	const names =
-		picked.length > PICKED_NAMED
-			? `${picked.slice(0, PICKED_NAMED).join(", ")} and ${picked.length - PICKED_NAMED} more`
-			: picked.join(", ");
-	return [
-		line(
-			"cases",
-			`${asked}, against ${isOriginal ? "the original" : against}${
-				notShared
-					? ` on the ${asked - notShared.cases} both run on: ${notShared.line} adds the other ${notShared.cases} there`
-					: ""
-			}`,
-		),
-		...(picked.length
-			? [
-					line(
-						"",
-						`${picked.length} of them picked by hand, ${names}: they count, and say nothing of the cases not run`,
-					),
-				]
-			: []),
-	];
+	{ experiment, version, what, on, against }: VersionVerdict,
+): string {
+	const than = records.versions.get(against)?.original
+		? "the original"
+		: against;
+	return [`exp:${experiment}`, version, what, on && `on ${on}, against ${than}`]
+		.filter(Boolean)
+		.join(" · ");
+}
+
+/** `cases  on the 5 both run on: gbench try v1 --cases r4,r9,r12 adds the other 3 there`. */
+const notSharedLines = (
+	{ setup }: ExperimentRecord,
+	{ version, notShared }: VersionVerdict,
+): string[] =>
+	notShared
+		? [
+				line(
+					"cases",
+					`on the ${casesAskedOf(setup, version).length - notShared.cases} both run on: ${notShared.line} adds the other ${notShared.cases} there`,
+				),
+			]
+		: [];
+
+/** `r156, picked: 8 replays better, 1 worse`, beside what is counted; each question named once there are several. */
+function pickedLines({ questions, picked = [] }: VersionVerdict): string[] {
+	const its = questions.flatMap(({ name, picked: went }) =>
+		went ? [questions.length > 1 ? `${name} ${went}` : went] : [],
+	);
+	return its.length ? [`  ${pickedText(picked)}: ${its.join(" · ")}`] : [];
 }
 
 /** The verdict in lines; a state under which nothing stands is left out. */
@@ -551,8 +600,10 @@ export function verdictLines(
 	records: Records,
 	verdict: VersionVerdict,
 ): string[] {
-	const { version, what, beside, questions, lost, finalUse, goodEnough, cost } =
-		verdict;
+	const { beside, questions, lost, finalUse, goodEnough, cost } = verdict;
+	const experiment = records.experiments.get(
+		verdict.experiment,
+	) as ExperimentRecord;
 	const record = records.comparisons.get(
 		verdict.comparison,
 	) as ComparisonRecord;
@@ -564,8 +615,8 @@ export function verdictLines(
 			(each) => questionLine(each, beside),
 		);
 	return [
-		[version, what].filter(Boolean).join(" · "),
-		...casesLines(records, verdict),
+		verdictHead(records, verdict),
+		...notSharedLines(experiment, verdict),
 		...labelled(
 			"final step",
 			questions.filter(({ isFinal }) => isFinal),
@@ -579,6 +630,9 @@ export function verdictLines(
 					),
 				]
 			: []),
+		...questions
+			.filter((each) => !each.isFinal && !each.says)
+			.map((each) => `  ${questionLine(each, beside)}`),
 		...under("better"),
 		...under("worse"),
 		...under("can't tell"),
@@ -594,6 +648,7 @@ export function verdictLines(
 			].filter((names) => names.length),
 			(names) => names.join(", "),
 		),
+		...pickedLines(verdict),
 		...rightLines(records, verdict),
 		...sureLines(
 			records,
@@ -632,7 +687,7 @@ export function nextOfVerdict(
 		: nextVersionOn(context, version);
 }
 
-/** `v3 · the day first · better says when · worse kind · can't tell length`. */
+/** `v3 · the day first · better says when · worse kind · against v2`; under six conversations, each question's replays. */
 export function versionLine(
 	records: Records,
 	experiment: ExperimentRecord,
@@ -641,8 +696,14 @@ export function versionLine(
 	const { n, setup } = experiment;
 	const what = records.versions.get(version)?.why;
 	const record = comparisonsOf(records, experiment, version).at(-1);
-	const verdicts = record && Compare.stateOf(records, record.n)?.verdicts;
-	const byWord = Map.groupBy(verdicts ?? [], questionWordOf);
+	const verdicts =
+		(record && Compare.stateOf(records, record.n)?.verdicts) ?? [];
+	const isFew = ({ standing, noVerdict }: CriterionVerdict) =>
+		standing === "too few cases" && !noVerdict;
+	const byWord = Map.groupBy(
+		verdicts.filter((each) => !isFew(each)),
+		questionWordOf,
+	);
 	const says = (
 		["better", "worse", "can't tell", "no loss seen", "same", TO_JUDGE] as const
 	).flatMap((word) => {
@@ -651,15 +712,32 @@ export function versionLine(
 			? [`${word} ${its.map(({ reading }) => reading).join(", ")}`]
 			: [];
 	});
+	const asked = rubricsOf(setup).length;
+	const against = setup.asked?.[version]?.against;
 	const finished = records.decisions
 		.of(n)
 		.findLast((each) => each.version === version);
 	const askedThen = finished?.comparison
 		? records.comparisons.get(finished.comparison)?.setup.rubric
 		: undefined;
-	const isEarlier = askedThen && askedThen !== rubricsOf(setup).length;
+	const isEarlier = askedThen && askedThen !== asked;
 	const outcome =
 		finished &&
 		`${finished.kind}${isEarlier ? ` by questions ${askedThen}` : ""}`;
-	return `  ${[version, what, ...says, outcome].filter(Boolean).join(" · ")}`;
+	return `  ${[
+		version,
+		what,
+		...verdicts
+			.filter(isFew)
+			.map((each) => `${each.reading}: ${fewWordsOf(each)}`),
+		...says,
+		record && record.setup.rubric < asked ? EARLIER_QUESTIONS : undefined,
+		against && `against ${against}`,
+		outcome,
+	]
+		.filter(Boolean)
+		.join(" · ")}`;
 }
+
+/** What is said of a result the questions in force were not asked for (runs-cases-waves#D9). */
+export const EARLIER_QUESTIONS = "earlier questions";

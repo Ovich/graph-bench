@@ -199,9 +199,12 @@ export const isJudgesStop = (cause: string): boolean =>
 export const givenUpText = (paths: readonly string[]): string =>
 	`${plural(paths.length, "judge file")} given up, each handed to three judges with no answer that can be read: ${paths.join(", ")}`;
 
-/** `kind, facts: nothing to read on 15 of 18 pairs of original and v2, left out: no draft`, for questions half their pairs give nothing. */
+/**
+ * `kind, facts: nothing to read on 15 of 18 pairs of original and v2, left out: no draft`, for questions half their pairs
+ * give nothing; why one has no verdict, its reader or check finding nothing on a whole side.
+ */
 export function unreadTexts({ setup }: ComparisonRecord): string[] {
-	const { a, b, pairs, leftOut } = setup;
+	const { a, b, pairs, leftOut, silent = [] } = setup;
 	const said = [...Map.groupBy(leftOut, (each) => each.reading)].flatMap(
 		([question, held]) => {
 			const out = new Set(held.map((each) => each.sample));
@@ -217,7 +220,11 @@ export function unreadTexts({ setup }: ComparisonRecord): string[] {
 				: [];
 		},
 	);
-	return [...Map.groupBy(said, ({ text }) => text)].map(
+	const withoutVerdict = silent.map(({ reading, why }) => ({
+		question: reading,
+		text: why,
+	}));
+	return [...Map.groupBy([...withoutVerdict, ...said], ({ text }) => text)].map(
 		([text, held]) =>
 			`${held.map(({ question }) => question).join(", ")}: ${text}`,
 	);

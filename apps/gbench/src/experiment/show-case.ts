@@ -131,7 +131,7 @@ export function caseOf(
 		case: name,
 		replay: index + 1,
 		of: samples.length,
-		made: madeWhere(records, experiment, sample, original),
+		made: madeWhere(records, experiment, sample),
 		reference,
 		sample,
 		...(against ? { against } : {}),
@@ -165,24 +165,20 @@ function holding(
 }
 
 /**
- * Where a sample was made: another experiment's, kept; `finish`'s, on the cases that confirm a version or made anew to;
- * `start`'s, the original's before any version of its case, in an experiment whose cases were chosen there; else `try`'s.
+ * Where a sample was made: another experiment's, kept; `finish`'s, on the cases that confirm a version; else `try`'s.
  */
 function madeWhere(
 	records: Records,
 	{ n, setup }: ExperimentRecord,
 	sample: SampleRecord,
-	original: string,
 ): string {
-	const { id, version, caseName, at } = sample;
+	const { id, caseName, at } = sample;
 	const when = localTimeText(at);
 	if (!id.startsWith(ownPrefix(n))) {
 		// V7-6: another experiment's, kept: what that experiment says of it, after its name (`from exp:1 start …`)
 		const madeIn = id.split("/")[0] ?? "";
 		const its = records.experiments.get(Number(madeIn.slice("exp:".length)));
-		const said = its
-			? madeWhere(records, its, sample, originalIn(records, its))
-			: when;
+		const said = its ? madeWhere(records, its, sample) : when;
 		return `from ${madeIn} ${said.replace(/^replayed in /, "")}`;
 	}
 	const isTried = (each: string) => wantedOf(setup, each).has(caseName);

@@ -661,9 +661,13 @@ test("the interval is read as the record says, never from the bar alone", () => 
 			moved: { up: 0, down: 6 },
 		}),
 	).toBe("6 cases got worse and 0 better, too many to be chance: worse");
-	expect(told({ standing: "too few cases", n: 2 })).toBe(
-		"5 of 2 conversations up, 1 down; a result needs 6: can't tell",
-	);
+	expect(
+		told({
+			standing: "too few cases",
+			n: 2,
+			replays: { better: 5, same: 0, worse: 1 },
+		}),
+	).toBe("5 replays better, 1 worse: can't tell");
 	expect(toldOf(tone)).toBe(
 		"tone: better. Score +66, confidence interval +8 to +100.",
 	);
@@ -698,7 +702,6 @@ test("V5-4: a question on too few cases reads the CLI's `can't tell · too few c
 		...tone,
 		deltas: [{ case: "r1", delta: 1 }],
 		standing: "too few cases",
-		withinSpread: undefined,
 		guardrail: undefined,
 	};
 	for (const answered of [few.answered, { count: 1, of: 8 }])
@@ -711,7 +714,7 @@ test("D4-4: a question on too few cases has no score, and its result says why in
 	const few: CriterionVerdict = {
 		...tone,
 		standing: "too few cases",
-		withinSpread: undefined,
+		replays: { better: 1, same: 1, worse: 0 },
 		guardrail: undefined,
 	};
 	const html = gridOf([few]);
@@ -719,7 +722,7 @@ test("D4-4: a question on too few cases has no score, and its result says why in
 		"Criterion Result Worse Same Better Score Confidence interval 1 tone can&#x27;t tell · too few cases 1 1 0",
 	);
 	expect(html).toContain(`title="${tooFewWordsOf(few)}"`);
-	expect(tooFewWordsOf(few)).toContain("a result needs");
+	expect(tooFewWordsOf(few)).toBe("1 replay better, 0 worse");
 });
 
 test("D4-5: a version whose replays are still coming in opens at its replays, its real count, never at an earlier comparison's pairs", () => {

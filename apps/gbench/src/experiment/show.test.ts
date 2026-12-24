@@ -233,11 +233,12 @@ test("V5-m1: show exp:<n> says its judge files waiting and gbench judge, in the 
 test("C3-7: show original reads like a version: its replays kept, its cases, where one is read; never the experiment's status", async () => {
 	const shop = await shopWithTwo();
 	const answer = show(shop, "original");
-	const [head, cases] = answer.text.split("\n");
-	expect(head).toMatch(
-		/^original · 18 replays kept; one is read with gbench show original\/r\d+$/,
+	expect(answer.text).toMatch(
+		/^exp:1 · original · on 6 cases, 3 replays, against itself\n {2}says when: the original against itself −\d+ to \+\d+\n/,
 	);
-	expect(cases).toStartWith("  cases: ");
+	expect(answer.text).toMatch(
+		/\n {2}18 replays kept; one is read with gbench show original\/r\d+\n {2}cases: r1/,
+	);
 	expect(answer.text).not.toContain("exp:1 running");
 	expect(answer.next).toEqual(["gbench show v2"]);
 });

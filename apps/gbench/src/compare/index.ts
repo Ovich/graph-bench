@@ -29,7 +29,6 @@ import {
 	filesWaiting,
 	judgeFilesOf,
 	judgesRead,
-	spreadText,
 } from "./comparison-state";
 import {
 	answersNameOf,
@@ -171,8 +170,6 @@ export const Compare = {
 	judgesFor,
 	doubtOf,
 	notOutgrown,
-	/** T14: the original's own spread on a question, in words. */
-	spreadText,
 	/** What is wrong with a check or a reader a file names, run on nothing. */
 	checkFault: (places: ScriptPlaces, check: string): string | undefined =>
 		rubricCheckFault(places, check, selfCommand()),

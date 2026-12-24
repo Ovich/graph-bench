@@ -104,6 +104,6 @@ test("an --only look is shown by its short commit, never a full try's number, an
 	expect(shown.text).not.toMatch(/\bv\d+\b/);
 	// tried in full, it takes the next number
 	const full = await shop.judged(tryIt(shop.context, line("try", second)));
-	expect(full.text).toStartWith("v5 ");
+	expect(full.text).toStartWith("exp:1 · v5 ");
 	expect(full.text).not.toContain(second);
 });

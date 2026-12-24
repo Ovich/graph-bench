@@ -48,6 +48,8 @@ export interface JudgedExperiment {
 		version: string,
 		of: Pick<Sides, "b" | "isConfirming">,
 	) => ReadonlyMap<string, number>;
+	/** The cases a version was given by name before it drew them: judged, never counted. */
+	pickedBy?: (version: string) => readonly string[];
 	references?: Record<string, unknown>;
 	/** The samples it holds of a version. */
 	samplesOf: (version: string) => SampleRecord[];
@@ -83,7 +85,13 @@ export function askedOf(
 	experiment: JudgedExperiment,
 	{ a, b, isConfirming = false }: Sides,
 ): Asked {
-	const names = new Set(namesOn(experiment, { a, b, isConfirming }));
+	const picked = a === b ? (experiment.pickedBy?.(a) ?? []) : [];
+	// a version against itself says how far chance moves what is counted
+	const names = new Set(
+		namesOn(experiment, { a, b, isConfirming }).filter(
+			(name) => !picked.includes(name),
+		),
+	);
 	const on = (version: string) =>
 		experiment.samplesOf(version).filter(({ caseName }) => names.has(caseName));
 	const onA = on(a);
@@ -239,6 +247,9 @@ function drawAskedOf(records: Records, asked: Asked, n: number): DrawAsked {
 			: {}),
 		bar: verdictBarOf(records, { ...asked, cases: Object.keys(threads) }, n),
 		threads,
+		picked: asked.isConfirming
+			? []
+			: (experiment.pickedBy?.(asked.b) ?? []).filter((name) => threads[name]),
 		missing: missingOf(asked),
 		folder: judgesFolderOf(records.project, n),
 		scripts: scriptsOf(records, experiment.n),

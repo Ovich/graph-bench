@@ -30,20 +30,23 @@ export const casesDrawn = (setup: Pick<Asking, "asked">): string[] => [
 	...new Set(wavesInOrder(setup).flatMap(({ cases }) => cases)),
 ];
 
-/** By case, how many replays a version is asked in all on the cases worked on. */
-export function wantedOf(
-	setup: Asking,
-	version: string,
-): ReadonlyMap<string, number> {
+/** The waves a version runs on: its own, and, the original, those of whatever is judged against it. */
+function wavesRunBy(setup: Asking, version: string): Wave[] {
 	const [original, ...others] = setup.versions;
-	if (version !== original) return wantedIn(wavesOf(setup, version));
-	return wantedIn([
+	if (version !== original) return wavesOf(setup, version);
+	return [
 		...wavesOf(setup, version),
 		...others
 			.filter((each) => !setup.asked?.[each]?.against)
 			.flatMap((each) => wavesOf(setup, each)),
-	]);
+	];
 }
+
+/** By case, how many replays a version is asked in all on the cases worked on. */
+export const wantedOf = (
+	setup: Asking,
+	version: string,
+): ReadonlyMap<string, number> => wantedIn(wavesRunBy(setup, version));
 
 export const casesAskedOf = (setup: Asking, version: string): string[] => [
 	...wantedOf(setup, version).keys(),
@@ -59,25 +62,45 @@ export const confirmingOn = (
 /** What each wave added: its cases, each with the replays it had before and those it was brought to. */
 export function addedByWave(setup: Asking, version: string): WaveCase[][] {
 	const had = new Map<string, number>();
+	const picked = new Set(pickedOf(setup, version));
 	return wavesOf(setup, version).flatMap(({ cases, replays }) => {
 		const added = cases.flatMap((name): WaveCase[] => {
 			const from = had.get(name) ?? 0;
 			if (from >= replays) return [];
 			had.set(name, replays);
-			return [{ case: name, from, to: replays }];
+			return [
+				{
+					case: name,
+					from,
+					to: replays,
+					...(picked.has(name) ? { picked: true as const } : {}),
+				},
+			];
 		});
 		return added.length ? [added] : [];
 	});
 }
 
+/** By case, when these waves first took it. */
+const firstTakenIn = (waves: readonly Wave[]): Map<string, string> =>
+	waves.reduce((first, { at, cases }) => {
+		for (const name of cases)
+			if (at < (first.get(name) ?? "\uffff")) first.set(name, at);
+		return first;
+	}, new Map<string, string>());
+
 /**
- * The cases of a version that came into the experiment by name, for whichever version it was: a count takes them
- * after, as it takes all those used, and they still say more of themselves than of the rest.
+ * The cases a version works on and that no verdict of it counts: named, on any version's line, before this one drew them.
+ * One it had drawn before it was named still counts: naming a loss never erases it (runs-cases-waves#D5).
  */
 export function pickedOf(setup: Asking, version: string): string[] {
-	const isPicked = new Map<string, boolean>();
-	for (const { cases, picked } of wavesInOrder(setup))
-		for (const name of cases)
-			if (!isPicked.has(name)) isPicked.set(name, picked === true);
-	return casesAskedOf(setup, version).filter((name) => isPicked.get(name));
+	const named = firstTakenIn(
+		wavesInOrder(setup).filter(({ picked }) => picked === true),
+	);
+	return [...firstTakenIn(wavesRunBy(setup, version))].flatMap(
+		([name, drawnAt]) => {
+			const namedAt = named.get(name);
+			return namedAt !== undefined && namedAt <= drawnAt ? [name] : [];
+		},
+	);
 }

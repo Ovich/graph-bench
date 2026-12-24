@@ -187,7 +187,11 @@ function questionRows(
 ): string[] {
 	const saysIn = (verdict: VersionVerdict | undefined, name: string) => {
 		const found = verdict?.questions.find((each) => each.name === name);
-		return found ? `**${found.says}** · ${found.text}` : "not asked";
+		return found
+			? [found.says && `**${found.says}**`, found.text]
+					.filter(Boolean)
+					.join(" · ")
+			: "not asked";
 	};
 	return questionsOf(setup.file.read).map(({ name, asks, guardrail }) => {
 		const isFinal = workedOn.questions.find(

@@ -1566,7 +1566,7 @@ test("final-walk parity: the budget's spend, kept after purges or counted from $
 	expect(await said()).toBe("counted from $0 since purge --all");
 });
 
-test("V5-4 parity: a result on too few cases, said by show and on the page (/api/experiments) in the same words: can't tell and why", async () => {
+test("V5-4 parity: a result on too few cases, said by show and on the page (/api/experiments) in the same words: how its replays went", async () => {
 	const { shopWith } = await import("../experiment/shop.fixture");
 	const { showExperiment } = await import("../experiment/show-verb");
 	const { experimentsOverviewResponse } = await import("./experiments-route");
@@ -1590,35 +1590,17 @@ test("V5-4 parity: a result on too few cases, said by show and on the page (/api
 		page.experiments[0]?.comparisons.findLast(
 			(each) => each.b === "v1" && !each.set,
 		)?.verdicts ?? [];
-	const { resultOf, tooFewWordsOf } = (await import(
+	const { tooFewWordsOf } = (await import(
 		pageExperimentAt("verdict-figures.ts")
 	)) as {
-		resultOf: (verdict: OverviewVerdict) => { word: string };
 		tooFewWordsOf: (verdict: OverviewVerdict) => string | undefined;
 	};
 	const few = verdicts.filter((each) => each.standing === "too few cases");
 	expect(few.length).toBeGreaterThan(0);
-	/** The label show says a question under (`can't tell`), and its text after the name. */
-	const cliOf = (reading: string) => {
-		const at = shown.findIndex(
-			(each) =>
-				each.includes(` ${reading}: `) ||
-				(each.startsWith("  to judge ") &&
-					each.trim().split(/ {2,}/)[1]?.split(", ").includes(reading)),
-		);
-		const label = shown
-			.slice(0, at + 1)
-			.map((each) => /^ {2}(\S.*?) {2,}/.exec(each)?.[1])
-			.findLast(Boolean);
-		return { label, text: shown[at]?.split(`${reading}: `)[1] };
-	};
 	for (const verdict of few) {
-		expect({
-			reading: verdict.reading,
-			label: resultOf(verdict).word as string | undefined,
-			text: tooFewWordsOf(verdict),
-		}).toEqual({ reading: verdict.reading, ...cliOf(verdict.reading) });
-		expect(tooFewWordsOf(verdict)).toEndWith("; a result needs 6");
+		const said = tooFewWordsOf(verdict);
+		expect(said).toMatch(/^\d+ replays? (better, \d+ worse|the same)$/);
+		expect(shown).toContain(`  ${verdict.reading}: ${said}`);
 	}
 }, 60_000);
 
@@ -2098,30 +2080,6 @@ test("T146 parity: where a pair's two judgments disagreed, show v1 counts it per
 		show(`v1/${split.case}`).find((each) => each.includes(" kind: ")),
 	).toMatch(new RegExp(`^ {2}kind: ${disagreed}( · |$)`));
 }, 60_000);
-
-test("W-8, W-9 parity: a result inside the original's own spread, said by show and the version's line on the page in one set of words", async () => {
-	const { Compare } = await import("../compare");
-	const { aimWordsOf } = (await import(
-		pageExperimentAt("verdict-line.tsx")
-	)) as { aimWordsOf: (verdict: OverviewVerdict) => string | undefined };
-	const inside = {
-		reading: "holds-more-value",
-		grader: "pairwise",
-		standing: "no clear difference",
-		n: 7,
-		moved: { up: 4, down: 3 },
-		winRate: { value: 0.58, low: 0.45, high: 0.75 },
-		spread: { low: 0.51, high: 0.875 },
-		withinSpread: true,
-	} as const;
-	const cli = Compare.spreadText(inside as never);
-	expect(cli).toBe(
-		"can't tell: +16 is inside the +2 to +75 the original scores against itself",
-	);
-	expect(aimWordsOf(inside as unknown as OverviewVerdict)).toBe(
-		`4 of 7 cases better on holds-more-value, ${cli}`,
-	);
-});
 
 test("L-6, L-13 parity: a nested run and the run it is nested in lead to each other, the CLI's lines and --json as the page's reads", async () => {
 	const { records, folder } = nestedProject();

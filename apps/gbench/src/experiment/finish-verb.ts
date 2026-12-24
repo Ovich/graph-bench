@@ -185,9 +185,20 @@ async function confirmedOn(
 		...(cases === undefined ? [] : ["--cases", String(cases)]),
 	);
 	Work.pickedUpBy(line);
+	const running = await experimentToTry(context);
+	if (version.original)
+		throw new Stopped(
+			`${name} is what a version is confirmed against: finish takes a version`,
+			[gbenchLine("show", `exp:${running.n}`)],
+		);
+	if (!running.setup.rubric.criteria.length)
+		throw new Stopped(
+			`no question yet to confirm ${name} by: write them in ${running.setup.file.path}, then the same line`,
+			[line],
+		);
 	const experiment = confirmingAsked(
 		context,
-		joined(context, await experimentToTry(context), name),
+		joined(context, running, name),
 		name,
 		cases,
 	);

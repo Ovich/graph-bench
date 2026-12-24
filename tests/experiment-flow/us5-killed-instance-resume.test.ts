@@ -204,7 +204,16 @@ test.skipIf(!stub)(
 				"a version",
 			);
 			// 12 a case, one case (H-1: the invocations differ only in writes no run reads): the original's first, then v1's 12
-			const tryLine = ["try", work, "--replays", "12", "--wait", "8"];
+			const tryLine = [
+				"try",
+				work,
+				"--cases",
+				"1",
+				"--replays",
+				"12",
+				"--wait",
+				"8",
+			];
 			const cut = gbench(...tryLine);
 			let v1In = 0;
 			for (let tick = 0; tick < 300 && v1In < 4; tick++) {

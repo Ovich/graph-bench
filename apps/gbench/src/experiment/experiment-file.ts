@@ -23,6 +23,8 @@ interface FileRead {
 	file?: ExperimentFile;
 	lines: FileLines;
 	faults: FileFault[];
+	/** The questions named and not written yet, left out of `file`: a fault only once some were asked (runs-cases-waves#S10.3). */
+	unfilled: FileFault[];
 }
 
 type Given = Record<string, unknown>;
@@ -57,6 +59,8 @@ const QUESTION_FORM =
 	"a question in plain words, { yes or no: … }, { grade: …, 1: …, … 5: … } or { check: … }";
 /** What a comma or a colon does to a question written bare. */
 const QUOTE_IT = "a question that holds a comma or a colon goes in quotes";
+/** The kinds of question written as a map, by their key. */
+const GRADERS_TYPED = ["yes or no", "grade", "check"] as const;
 const CASES_FORM =
 	"{ from: <graph>, tags: [<key>:<value>, …] }, only from needed";
 const TAG = /^[^:\s]+:\S+$/;
@@ -82,6 +86,7 @@ export function readExperimentFile(text: string): FileRead {
 			faults: [
 				{ line: brokenLineOf(text), why: `not YAML: ${why}; ${QUOTE_IT}` },
 			],
+			unfilled: [],
 		};
 	}
 	const reader = new FileReader(lines);
@@ -94,19 +99,36 @@ export function readExperimentFile(text: string): FileRead {
 		})),
 	);
 	const unfilledLines = new Set(unfilled.map(({ line }) => line));
+	const ofQuestions = new Set(reader.unfilled.map(({ line }) => line));
 	return {
 		...(file ? { file } : {}),
 		lines,
 		faults: [
 			...reader.faults.filter(({ line }) => !unfilledLines.has(line)),
-			...unfilled,
+			...unfilled.filter(({ line }) => !ofQuestions.has(line)),
 		],
+		unfilled: reader.unfilled,
 	};
 }
 
 /** What a drafted file leaves to fill: `<fill: what to write>`. */
 const PLACEHOLDER = /<fill: ([^>]+)>/g;
+const placeholderStart = "<fill: ";
 export const placeholderOf = (what: string) => `<fill: ${what}>`;
+
+const isUnfilled = (value: unknown): boolean =>
+	value === null ||
+	(typeof value === "string" &&
+		(value.trim() === "" || value.includes(placeholderStart)));
+
+/** Nothing written of it, or a part of it still as drafted. */
+const isUnfilledQuestion = (value: unknown): boolean =>
+	isUnfilled(value) ||
+	(isMap(value) &&
+		(GRADERS_TYPED.some((kind) => kind in value && isUnfilled(value[kind])) ||
+			Object.values(value).some(
+				(each) => typeof each === "string" && isUnfilled(each),
+			)));
 
 /** What may stand under `at the final step`. */
 const FINAL_FORM = "better, must not worsen and read";
@@ -128,6 +150,7 @@ const guarded = (each: RubricCriterion): RubricCriterion => ({
 /** Reads one file, gathering what is wrong as it goes. */
 class FileReader {
 	readonly faults: FileFault[] = [];
+	readonly unfilled: FileFault[] = [];
 
 	constructor(private readonly lines: FileLines) {
 		for (const { keys, line } of lines.twice)
@@ -220,7 +243,6 @@ class FileReader {
 			casesGiven && this.casesOf([casesGiven.by, "cases"], casesGiven.value);
 		const questions = (path: readonly string[], map: unknown) =>
 			this.questionsOf(path, map, workOn?.step ?? workOn?.graph ?? "*", by);
-		const faultsBefore = this.faults.length;
 		const better = (held.get("better") ?? []).flatMap(({ by: who, value }) =>
 			questions([who, "better"], value),
 		);
@@ -228,17 +250,6 @@ class FileReader {
 			({ by: who, value }) => questions([who, "must not worsen"], value),
 		);
 		const atFinal = this.atFinalStep(held, final?.step, by);
-		const isAsked = [
-			better,
-			mustNotWorsen,
-			atFinal?.better ?? [],
-			atFinal?.mustNotWorsen ?? [],
-		].some((each) => each.length);
-		if (!isAsked && this.faults.length === faultsBefore)
-			this.fault(
-				["agent", "better"],
-				"missing: at least one question, here or under must not worsen",
-			);
 		this.eachNameOnce(better, mustNotWorsen, atFinal, by);
 		const read = one("read", "the name of a reader", text);
 		const optional = {
@@ -398,12 +409,31 @@ class FileReader {
 		step: string,
 		by: Record<string, DecidedBy>,
 	): RubricCriterion[] {
+		if (map === null) return [];
 		if (!isMap(map)) {
 			this.fault(path, `questions, each a name and ${QUESTION_FORM}`);
 			return [];
 		}
 		return Object.entries(map).flatMap(([name, value]) => {
 			const keys = [...path, name];
+			if (isUnfilled(name) || isUnfilledQuestion(value)) {
+				this.unfilled.push(
+					...[
+						keys,
+						...Object.keys(isMap(value) ? value : {}).map((key) => [
+							...keys,
+							key,
+						]),
+					]
+						.map((each) => this.lines.of(each))
+						.filter((line, at, all) => all.indexOf(line) === at)
+						.map((line) => ({
+							line,
+							why: `${isUnfilled(name) ? "a question" : name}: not written yet`,
+						})),
+				);
+				return [];
+			}
 			by[name] = path[0] as DecidedBy;
 			if (!NAME.test(name)) {
 				this.fault(keys, "a name of words, digits or -");
@@ -420,9 +450,7 @@ class FileReader {
 	): Pick<RubricCriterion, "asks" | "grader" | "scale" | "check"> | undefined {
 		if (isText(value)) return { asks: value.trim(), grader: "pairwise" };
 		if (!isMap(value)) return this.fault(keys, QUESTION_FORM);
-		const kinds = ["yes or no", "grade", "check"].filter(
-			(kind) => kind in value,
-		);
+		const kinds = GRADERS_TYPED.filter((kind) => kind in value);
 		const [kind = ""] = kinds;
 		const asks = value[kind];
 		const grades = Object.keys(value).filter((key) => key !== kind);

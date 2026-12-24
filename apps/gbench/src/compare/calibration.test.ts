@@ -57,7 +57,6 @@ const CASES = 40;
 const drawnOn = (cases: readonly string[]) => ({
 	rubric: 1,
 	confidence: 0.95,
-	least: 6,
 	tried: 1,
 	threads: Object.fromEntries(cases.map((name) => [name, name])),
 	leftOut: [],

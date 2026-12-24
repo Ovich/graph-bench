@@ -2,15 +2,16 @@
 // which of its two draws a self-check shows second is arbitrary, so the band is the same either way round and holds 0.
 import { expect, test } from "bun:test";
 import type { ComparisonSetup, JudgementRecord } from "../records";
-import { heldToSpread, verdictsOf } from "./verdicts";
+import { besideSpread, verdictsOf } from "./verdicts";
 
 const THREADS = 10;
 
 /**
  * The original against itself on one pairwise question, its judges consistent both ways round: on `bWins` of the cases they
  * prefer the draw shown as b, on the rest the one shown as a. `isSwapped`: the same answers, the draws labelled the other way.
+ * `pairs`: how many a case has.
  */
-function selfCheckOf(bWins: number, isSwapped = false) {
+function selfCheckOf(bWins: number, { isSwapped = false, pairs = 1 } = {}) {
 	const names = Array.from({ length: THREADS }, (_, at) => `c${at}`);
 	const file = {
 		grader: "pairwise" as const,
@@ -33,7 +34,6 @@ function selfCheckOf(bWins: number, isSwapped = false) {
 		selfCheck: true,
 		rubric: 1,
 		confidence: 0.95,
-		least: 6,
 		tried: 0,
 		threads: Object.fromEntries(names.map((name) => [name, name])),
 		criteria: [
@@ -45,12 +45,14 @@ function selfCheckOf(bWins: number, isSwapped = false) {
 			},
 		],
 		folder: "judge",
-		pairs: names.map((of, at) => ({
-			id: `p${at}`,
-			case: of,
-			a: `${of}/original/${isSwapped ? 2 : 1}`,
-			b: `${of}/original/${isSwapped ? 1 : 2}`,
-		})),
+		pairs: names.flatMap((of, at) =>
+			Array.from({ length: pairs }, (_, more) => ({
+				id: more ? `p${at}-${more}` : `p${at}`,
+				case: of,
+				a: `${of}/original/${isSwapped ? 2 : 1}`,
+				b: `${of}/original/${isSwapped ? 1 : 2}`,
+			})),
+		),
 		files: [file],
 		leftOut: [],
 		checksFailed: [],
@@ -67,11 +69,17 @@ function selfCheckOf(bWins: number, isSwapped = false) {
 			value: prefersA ? 1 : 0,
 		};
 	});
-	return verdictsOf(setup, judgements);
+	return { setup, verdicts: verdictsOf(setup, judgements) };
 }
 
+/** Its verdict with its band at the width of its own values. */
+const drawnOf = (...asked: Parameters<typeof selfCheckOf>) => {
+	const itself = selfCheckOf(...asked);
+	return besideSpread(itself.verdicts, itself, asked[1]?.pairs ?? 1);
+};
+
 test("C3-5: an original against itself whose second draws won 9 of 10 by chance still has a band around no change", () => {
-	const [itself] = selfCheckOf(9);
+	const [itself] = drawnOf(9);
 	// its own interval sits off zero: the chance mean of an A/A
 	expect(itself?.winRate?.low).toBeGreaterThan(0.5);
 	const spread = itself?.spread as { low: number; high: number };
@@ -87,7 +95,7 @@ test("C3-5: an original against itself whose second draws won 9 of 10 by chance 
 
 test("C3-5: the band is never narrower than the A/A interval's half-width on the same values", () => {
 	for (const bWins of [0, 2, 5, 7, 9, 10]) {
-		const [itself] = selfCheckOf(bWins);
+		const [itself] = drawnOf(bWins);
 		const { low, high } = itself?.winRate ?? { low: 0, high: 0 };
 		const band = itself?.spread ?? { low: 0, high: 0 };
 		expect(band.high - band.low).toBeGreaterThanOrEqual(high - low - 1e-12);
@@ -95,26 +103,48 @@ test("C3-5: the band is never narrower than the A/A interval's half-width on the
 });
 
 test("C3-5: the band is the same whichever draw is labelled second", () => {
-	const [one] = selfCheckOf(9);
-	const [other] = selfCheckOf(9, true);
+	const [one] = drawnOf(9);
+	const [other] = drawnOf(9, { isSwapped: true });
 	expect(other?.winRate?.high).toBeLessThan(0.5);
 	expect(other?.spread?.low).toBeCloseTo(one?.spread?.low as number, 9);
 	expect(other?.spread?.high).toBeCloseTo(one?.spread?.high as number, 9);
 });
 
-test("C3-5: a version is held to that band, not to the A/A's chance interval", () => {
-	const [itself] = selfCheckOf(9);
-	const worse = {
-		...(itself as NonNullable<typeof itself>),
-		selfCheck: undefined,
-		spread: undefined,
+test("runs-cases-waves#D15: a version keeps its word inside that band, which is only drawn beside it", () => {
+	const itself = selfCheckOf(9);
+	const worse = itself.verdicts.map((each) => ({
+		...each,
 		standing: "worse" as const,
 		winRate: { value: 0.3, low: 0.12, high: 0.48 },
+	}));
+	const [beside] = besideSpread(worse, itself, 1);
+	expect(beside).toMatchObject({ standing: "worse" });
+	expect(beside?.spread?.low).toBeLessThan(0.3);
+});
+
+test("the band is drawn at the width of a result's own replays: √3 narrower at 3 a case against 1 pair, √2 at 10 against 5", () => {
+	const halfAt = (replays: number, pairs: number) => {
+		const itself = selfCheckOf(5, { pairs });
+		const [drawn] = besideSpread(itself.verdicts, itself, replays);
+		const { low = 0, high = 0 } = drawn?.spread ?? {};
+		return (high - low) / 2;
 	};
-	const [held] = heldToSpread([worse], [itself as NonNullable<typeof itself>]);
-	// 0.3 lies inside 0.14 to 0.86, the original against itself: can't tell, never worse
-	expect(held).toMatchObject({
-		standing: "no clear difference",
-		withinSpread: true,
-	});
+	expect(halfAt(1, 1) / halfAt(3, 1)).toBeCloseTo(Math.sqrt(3), 9);
+	expect(halfAt(5, 5) / halfAt(10, 5)).toBeCloseTo(Math.sqrt(2), 9);
+});
+
+test("no band under six conversations", () => {
+	const itself = selfCheckOf(5);
+	const five = {
+		...itself.setup,
+		threads: Object.fromEntries(
+			Object.keys(itself.setup.threads).map((name, at) => [name, `t${at % 5}`]),
+		),
+	};
+	const [drawn] = besideSpread(
+		itself.verdicts,
+		{ setup: five, verdicts: itself.verdicts },
+		3,
+	);
+	expect(drawn?.spread).toBeUndefined();
 });

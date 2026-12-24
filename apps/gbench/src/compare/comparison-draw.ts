@@ -14,7 +14,7 @@ import type {
 	ScriptPlaces,
 } from "../records";
 import { shuffled, sideByLot } from "./by-lot";
-import { type CheckMark, marksOf } from "./checks";
+import { type CheckMark, isBuiltIn, marksOf } from "./checks";
 import { drawnPairs } from "./drawn-pairs";
 import { handedOutAsOf, replyIdOf, shownLinesOf } from "./hand-outs";
 import {
@@ -27,7 +27,7 @@ import {
 	singleFileOf,
 	slugOf,
 } from "./judge-files";
-import { isEmptyText, type SampleText, samplesRead } from "./sample-reading";
+import { heldIn, isEmptyText, samplesRead } from "./sample-reading";
 import { storeReadText } from "./store-view";
 import type { verdictBarOf } from "./verdict-bar";
 
@@ -58,8 +58,9 @@ export interface DrawAsked {
 	references?: { byCase: Record<string, unknown>; sha: string };
 	/** How sure its verdicts must be. */
 	bar: ReturnType<typeof verdictBarOf>;
-	/** What each case counts as. */
+	/** What each case counts as; those of them picked by name, never counted. */
 	threads: Record<string, string>;
+	picked?: readonly string[];
 	/** Each version's cases with no sample, or fewer than asked for. */
 	missing?: ComparisonSetup["missing"];
 	folder: string;
@@ -169,6 +170,7 @@ interface DrawState {
 	judgements: JudgementRecord[];
 	leftOut: ComparisonSetup["leftOut"];
 	checksFailed: string[];
+	silent: NonNullable<ComparisonSetup["silent"]>;
 	/** The samples that count as failed, on one reading or, their run failed, on all. */
 	failed: NonNullable<ComparisonSetup["failed"]>;
 }
@@ -186,14 +188,56 @@ function keepReadText(
 	bySample.set(text, readings);
 }
 
-/** What a sample gives a reading, or why it gives nothing a judge or a check can read. */
-type Given<T> = { is: T } | { nothing: string };
+/** What a sample gives a reading, and how its output is empty where it is, or why it gives nothing a judge or a check can read. */
+type Given<T> = { is: T; empty?: string } | { nothing: string };
+
+/** What a judge reads where an output holds no character at all. */
+const EMPTY_SHOWN = "(empty)";
 
 /**
- * The pairs of a reading with what each side gave. Where the other side answered, a version that gave nothing counts as
- * the worst there is, no judge asked, however it came to it: its run failed, its output is empty, the reader leaves it out,
- * the check breaks on it. Where the first gave nothing either, or nothing without failing, the pair proves nothing: it is
- * out, and said.
+ * Whether a question's reader or check, `by`, found nothing in any output of one version, though they hold something: a new
+ * shape it can't read is no worse answer, so the question gets no verdict (runs-cases-waves#D11), and it is said.
+ */
+function isSilentOn(
+	state: DrawState,
+	question: RubricCriterion,
+	pairs: readonly DrawnPair[],
+	by: string,
+	givenOf: (sample: string) => Given<unknown>,
+): boolean {
+	const { a, b } = state.asked;
+	const found = (["a", "b"] as const).flatMap((side) => {
+		const samples = [...new Set(pairs.map((pair) => pair[side]))].flatMap(
+			(id) => {
+				const sample = state.byId.get(id);
+				return sample && !sample.failed ? sample : [];
+			},
+		);
+		const holding = samples.filter(
+			(sample) => !isEmptyText(heldIn(sample, question.nodes)),
+		);
+		const nothings = holding.flatMap(({ id }) => {
+			const given = givenOf(id);
+			return "nothing" in given ? [given.nothing] : (given.empty ?? []);
+		});
+		return holding.length && nothings.length === holding.length
+			? [{ version: side === "a" ? a : b, why: nothings[0] }]
+			: [];
+	});
+	const [first] = found;
+	if (!first) return false;
+	state.silent.push({
+		reading: question.name,
+		why: `${by} finds nothing in any output of ${[...new Set(found.map(({ version }) => version))].join(" and ")}, though they hold something (${first.why})`,
+	});
+	return true;
+}
+
+/**
+ * The pairs of a reading with what each side gave. An output that is empty is judged as it is, on either side
+ * (runs-cases-waves#D11). Where the other side answered, a version that gave nothing counts as the worst there is, no
+ * judge asked: its run failed, the reader leaves it out, the check breaks on it. Where the first gave nothing either, or
+ * nothing without failing, or both are empty, the pair proves nothing: it is out, and said.
  */
 function givenPairs<T>(
 	state: DrawState,
@@ -235,6 +279,13 @@ function givenPairs<T>(
 	};
 	return pairs.flatMap((pair) => {
 		const [a, b] = [gaveOf(pair.a), gaveOf(pair.b)];
+		if ("is" in a.given && "is" in b.given && a.given.empty && b.given.empty) {
+			state.leftOut.push(
+				{ sample: a.id, reading: question.name, why: a.given.empty },
+				{ sample: b.id, reading: question.name, why: b.given.empty },
+			);
+			return [];
+		}
 		if ("is" in a.given && "is" in b.given)
 			return [{ pair, a: a.given.is, b: b.given.is }];
 		const bad = "nothing" in a.given ? a : b;
@@ -277,13 +328,29 @@ function readablePairs(
 		question.nodes,
 		{ ...state.asked.scripts, name: question.reader },
 	);
-	return givenPairs<string>(state, question, pairs, ({ id }) => {
-		const text: SampleText = read.get(id) ?? { leftOut: "no sample" };
-		if (typeof text !== "string") return { nothing: text.leftOut };
-		if (isEmptyText(text)) return { nothing: "an empty output" };
-		keepReadText(state, id, question.name, text);
-		return { is: text };
-	});
+	const givenOf = (id: string): Given<string> => {
+		const text = read.get(id) ?? { leftOut: "no sample" };
+		if (typeof text !== "string")
+			// with no reader, a step that gave no output on this case
+			return question.reader
+				? { nothing: text.leftOut }
+				: { is: EMPTY_SHOWN, empty: text.leftOut };
+		return {
+			is: text.trim() ? text : EMPTY_SHOWN,
+			...(isEmptyText(text) ? { empty: "an empty output" } : {}),
+		};
+	};
+	if (
+		question.reader &&
+		isSilentOn(state, question, pairs, `the reader ${question.reader}`, givenOf)
+	)
+		return [];
+	const given = givenPairs(state, question, pairs, ({ id }) => givenOf(id));
+	for (const { pair, a, b } of given) {
+		if (a !== undefined) keepReadText(state, pair.a, question.name, a);
+		if (b !== undefined) keepReadText(state, pair.b, question.name, b);
+	}
+	return given;
 }
 
 /**
@@ -563,12 +630,13 @@ function drawChecks(
 	pairs: readonly DrawnPair[],
 ) {
 	const idsOf = (side: "a" | "b") => new Set(pairs.map((pair) => pair[side]));
+	const check = question.check ?? "";
 	const { marks, failed } = marksOf(
 		[...idsOf("a").union(idsOf("b"))].flatMap((id) => {
 			const sample = state.byId.get(id);
 			return sample && !sample.failed ? sample : [];
 		}),
-		question.check ?? "",
+		check,
 		question.nodes,
 		{ ...state.asked.scripts, references: state.asked.references?.byCase },
 	);
@@ -579,16 +647,28 @@ function drawChecks(
 	});
 	if (failed || broke.length)
 		state.checksFailed.push(failed ?? `${broke[0]} (${broke.length} samples)`);
-	for (const { pair, ...sides } of givenPairs<CheckMark>(
+	const givenOf = (id: string): Given<CheckMark> => {
+		const mark = marks.get(id);
+		return mark && typeof mark === "object"
+			? { is: mark }
+			: { nothing: mark ?? failed ?? "nothing for the check to read" };
+	};
+	if (
+		!failed &&
+		isSilentOn(state, question, pairs, `the check ${check}`, givenOf)
+	)
+		return;
+	for (const { pair, ...sides } of givenPairs(
 		state,
 		question,
 		pairs,
-		({ id }) => {
-			const mark = marks.get(id);
-			return mark && typeof mark === "object"
-				? { is: mark }
-				: { nothing: mark ?? failed ?? "nothing for the check to read" };
-		},
+		(sample) => ({
+			...givenOf(sample.id),
+			// a check of the project's says itself what an empty output is worth
+			...(isBuiltIn(check) && isEmptyText(heldIn(sample, question.nodes))
+				? { empty: "an empty output" }
+				: {}),
+		}),
 	))
 		for (const side of ["a", "b"] as const) {
 			const mark = sides[side];
@@ -627,6 +707,7 @@ export function drawComparison(asked: DrawAsked): Drawn {
 		judgements: [],
 		leftOut: [],
 		checksFailed: [],
+		silent: [],
 		failed: pairs.flatMap(({ a, b }) =>
 			[a, b].flatMap((sample) => {
 				const why = byId.get(sample)?.failed;
@@ -645,6 +726,7 @@ export function drawComparison(asked: DrawAsked): Drawn {
 			...(asked.isConfirming ? { isConfirming: true as const } : {}),
 			...asked.bar,
 			threads: asked.threads,
+			...(asked.picked?.length ? { picked: [...asked.picked] } : {}),
 			criteria: asked.criteria,
 			...(asked.references ? { references: asked.references.sha } : {}),
 			folder: asked.folder,
@@ -655,6 +737,7 @@ export function drawComparison(asked: DrawAsked): Drawn {
 			leftOut: state.leftOut,
 			wholeReads: true,
 			checksFailed: state.checksFailed,
+			...(state.silent.length ? { silent: state.silent } : {}),
 			readTexts: [...state.readTexts].flatMap(([sample, byText]) =>
 				[...byText].map(([text, readings]) => ({ sample, readings, text })),
 			),

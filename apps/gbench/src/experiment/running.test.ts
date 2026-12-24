@@ -51,8 +51,7 @@ test("from the file to a verdict: replays and judges, what is better and what ca
 		/better {8}says when: 6 of 6 cases up, 0 down · score \+\d+, interval [+−]\d+ to \+\d+/,
 	);
 	expect(answer.text).toContain(
-		// T14: inside the original's own spread it reads as the same, nothing it could hide; V6-2: its figure named
-		"no loss seen  kind: 0 of 6 cases up, 0 down · the original against itself −43 to +43, 0 inside it",
+		"no loss seen  kind: 0 of 6 down, up to 3 could hide",
 	);
 	expect(answer.text).toContain("cost          $0.18 · left $49.64");
 	expect(answer.text).toContain(
@@ -236,9 +235,9 @@ test("the same line twice is one, and two judging agents share its files", async
 		shop.judging(),
 	]);
 	expect(same).toBe(one);
-	expect(one.text).toStartWith("v1 · ");
+	expect(one.text).toStartWith("exp:1 · v1 · ");
 	const other = await shop.judged(shop.tryIt(shop.worktree("b", "late")));
-	expect(other.text).toStartWith("v2 · ");
+	expect(other.text).toStartWith("exp:1 · v2 · ");
 	expect(saysOf(other)).toMatchObject({ "says when": "worse", kind: "worse" });
 	// how often chance alone would read better is said of a better alone
 	expect(one.text).toContain("that is no better would read like this");
@@ -256,14 +255,16 @@ test("--against another version: judged against that one, what it loses there na
 	const answer = await shop.judged(
 		shop.tryIt(shop.worktree("b", "Monday it comes", "a"), { against: "v1" }),
 	);
-	expect(answer.text).toContain("6, against v1");
+	expect(answer.text).toContain(" · on 6 cases, 3 replays, against v1");
 	expect(answer.text).toMatch(/can't tell +says when: /);
 	expect(answer.text).toMatch(/worse +kind: /);
 	expect(answer.text).toMatch(/look at +r\d+ loses 3 of 3 on kind: "by rule"/);
 	expect(answer.next[0]).toMatch(/^gbench show v2\/r\d+$/);
 	// not said again, it is the original once more
 	const original = await shop.judged(shop.tryIt("v2"));
-	expect(original.text).toContain("6, against the original");
+	expect(original.text).toContain(
+		" · on 6 cases, 3 replays, against the original",
+	);
 });
 
 test("--only looks at one case, once, with no judge and no verdict; --replays more", async () => {
@@ -312,7 +313,7 @@ test("files not committed: the commit is what runs, and the first line names it 
 	expect(finished.text.split("\n")[0]).toBe(first);
 	// all committed, or named by its name: nothing to say
 	expect((await shop.judged(shop.tryIt("v1"))).text).toStartWith(
-		"v1 · it says",
+		"exp:1 · v1 · it says",
 	);
 	expect((await shop.confirm("v1")).text).toStartWith("v1 · it says");
 });
@@ -351,11 +352,11 @@ test("half the pairs or more give a question nothing to read: told by question, 
 	const worktree = shop.worktree("a", FIRST);
 	const answer = await shop.judged(shop.tryIt(worktree));
 	expect(said).toContain(
-		"  says when, kind: nothing to read on 18 of 18 pairs of original and v1, left out: no draft",
+		"  says when, kind: the reader ./readers/draft.mjs finds nothing in any output of original and v1, though they hold something (no draft)",
 	);
 	expect(answer.exit).toBe(0);
 	expect(answer.text).toContain(
-		"can't tell    says when: nothing to read on any case",
+		"can't tell    says when: the reader ./readers/draft.mjs finds nothing in any output of original and v1",
 	);
 	expect(saysOf(answer).length).toBe("no loss seen");
 	const finished = await shop.judged(shop.confirm(worktree, "6"));
@@ -499,7 +500,7 @@ test("try goes on with questions changed, a start not needed: the version is jud
 	expect(next.exit).toBe(0);
 	expect(Object.keys(saysOf(next))).toContain("facts");
 	expect(shop.context.notes.at(-1)).toMatch(
-		/^the questions changed \(facts\): not asked yet of original, v1; gbench try <version> asks them of one, on the replays kept$/,
+		/^the questions changed \(facts\): each version is asked them when it is tried again, on the replays kept; until then v1 keeps what it came to, by earlier questions$/,
 	);
 	// v2's own replays alone
 	expect(shop.sent).toHaveLength(sent + 18);
@@ -509,12 +510,12 @@ test("try goes on with questions changed, a start not needed: the version is jud
 		flags: {},
 		folder: shop.folder,
 	});
-	expect(shown.text.split("\n")[0]).toEndWith("· its results from questions 1");
+	expect(shown.text.split("\n")[0]).toEndWith("· earlier questions");
 	expect(shown.text).toContain("better");
 	// other cases are another experiment: this one goes on as it was started, said
 	shop.write(FILE.replace("work_on: shop/write", "work_on: shop/plan"));
 	const other = await shop.judged(shop.tryIt("v2"));
-	expect(other.text).toStartWith("v2 · ");
+	expect(other.text).toStartWith("exp:1 · v2 · ");
 	expect(shop.context.notes.at(-1)).toContain(
 		"which is another experiment: gbench start ",
 	);
@@ -623,7 +624,7 @@ test("disputed cases: the result with and without them", async () => {
 	const verdict = await shop.tryIt(join(shop.folder, "..", "a"));
 	// six cases read as better, five cannot
 	expect(verdict.text).toMatch(
-		/says when: 6 of 6 cases up, 0 down · score \+100, interval \+57 to \+100 · the original against itself −43 to \+43 · without the disputed cases: can't tell/,
+		/says when: 6 of 6 cases up, 0 down · score \+100, interval \+57 to \+100 · without the disputed cases: can't tell/,
 	);
 });
 

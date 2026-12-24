@@ -32,8 +32,8 @@ test("the same line after another commit, while the first is measured: each is a
 	expect(left.exit).toBe(0);
 	expect(left.next).toEqual(["gbench try v1 --cases 6"]);
 	const one = await shop.judged(shop.tryIt("v1"));
-	expect(one.text).toStartWith(`v1 · it says: ${FIRST}`);
-	expect(other.text).toStartWith("v2 · it says: late");
+	expect(one.text).toStartWith(`exp:1 · v1 · it says: ${FIRST}`);
+	expect(other.text).toStartWith("exp:1 · v2 · it says: late");
 	const outputs = (version: string) => [
 		...new Set(
 			shop.sent

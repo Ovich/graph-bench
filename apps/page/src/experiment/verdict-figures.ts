@@ -2,13 +2,13 @@
 import {
 	type CriterionGrader,
 	type CriterionVerdict,
+	fewWordsOf,
 	type OverviewVerdict,
 	questionWordOf,
 	type StandingWord,
 	scoreSpanWordsOf,
 	scoreWordOf,
 	standingWordOf,
-	tooFewReasonOf,
 	valueReachOf,
 } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
@@ -33,7 +33,7 @@ const RESULTS: Record<StandingWord, Result> = {
 /** A result in one word and a mark, in colour once it is settled, the CLI's word (contracts' standingWordOf); one not judged
  * yet says so; one on too few cases can't tell, as show says it (V5-4), its reason in tooFewWordsOf. */
 export function resultOf(
-	verdict: Pick<OverviewVerdict, "standing" | "guardrail" | "withinSpread">,
+	verdict: Pick<OverviewVerdict, "standing" | "guardrail">,
 ): Result {
 	const { standing } = verdict;
 	if (standing === "not judged yet")
@@ -44,7 +44,7 @@ export function resultOf(
 /** A question with no result yet, in the CLI's words: `to judge` while no judgment reached it (V6-1), show's `can't tell`
  * and why on too few cases, `can't tell · too few cases` (V5-4); none for a result, or a guard already worse. */
 export function noResultWordsOf(
-	verdict: Pick<OverviewVerdict, "standing" | "guardrail" | "withinSpread">,
+	verdict: Pick<OverviewVerdict, "standing" | "guardrail">,
 ): string | undefined {
 	if (verdict.standing === "not judged yet") return questionWordOf(verdict);
 	const word = standingWordOf(verdict);
@@ -53,23 +53,13 @@ export function noResultWordsOf(
 		: undefined;
 }
 
-/** V5-4: why a result on too few cases can't tell, in show's words (`0 of 6 cases up, 0 down; a result needs 7`); none
- * for any other, or without its counts. */
-export function tooFewWordsOf(
-	verdict: Pick<
-		OverviewVerdict,
-		"standing" | "n" | "cases" | "moved" | "needed" | "winRate" | "difference"
-	>,
-): string | undefined {
-	const { standing, n, cases, moved, needed } = verdict;
-	if (standing !== "too few cases" || n === undefined || !moved || !needed)
-		return undefined;
-	const unit = n === cases ? "case" : "conversation";
-	return tooFewReasonOf(
-		{ ...verdict, n, moved, needed },
-		n === 1 ? unit : `${unit}s`,
-	);
-}
+/** Under six conversations, how its replays went, in show's words: `8 replays better, 1 worse`; why a question has no verdict;
+ * none for any other. */
+export const tooFewWordsOf = (
+	verdict: Pick<OverviewVerdict, "standing" | "replays" | "noVerdict">,
+): string | undefined =>
+	verdict.noVerdict ??
+	(verdict.standing === "too few cases" ? fewWordsOf(verdict) : undefined);
 
 /** `12 cases`, `9 cases from 2 conversations` where some share one. */
 export const casesWordsOf = (cases: number, conversations: number): string =>

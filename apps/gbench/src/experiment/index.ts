@@ -1,11 +1,13 @@
 // experiment (the evaluations design): one file, the person's goal and the agent's questions; its conversations split and
 // kept; the original and each version replayed, judged blind, its verdict. It never waits for the person, and tells the
 // truth instead of forbidding. compare/ judges what it hands it; lab/ never imports it (node-replay#D8).
-import type { ExperimentState } from "@graph-bench/contracts";
+import type { ComparisonState, ExperimentState } from "@graph-bench/contracts";
+import { Compare } from "../compare";
 import { type Records, versionNumbersOf } from "../records";
 import { experimentOfVersion, ownPrefix, stateOf } from "./experiment-state";
 import { isFirstAsked } from "./first-asked";
 import { calibratedOf } from "./labels";
+import { itselfOf } from "./original-alone";
 import { purgeExperiment } from "./purge-experiment";
 import { casesAsRecorded, pairsSince, replaysOf } from "./replay-pairs";
 import { casesDrawn } from "./waves";
@@ -34,7 +36,13 @@ export const Experiment = {
 	isFirstAsked,
 	/** The experiment a version is read in: the running one, else the newest that holds it. */
 	ofVersion: experimentOfVersion,
-	/** A version's replays beside those of what it is judged against, case by case, those to come too, before any judge. */
+	/** The original against itself: how far chance alone moves it; none before it was judged so. */
+	itself: (records: Records, n: number): ComparisonState | undefined => {
+		const record = records.experiments.get(n);
+		const judged = record && itselfOf(records, record);
+		return judged && Compare.stateOf(records, judged.n);
+	},
+	/** A version's replays beside those of what it is judged against, case by case, those to come too, before any judge; the original's alone. */
 	replaysOf,
 	/** Those asked since its newest comparison was drawn, a later wave under way. */
 	pairsSince,

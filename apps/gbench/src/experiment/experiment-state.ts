@@ -4,7 +4,7 @@ import { Cases } from "../cases";
 import type { JudgedExperiment } from "../compare";
 import type { ExperimentRecord, Records, SampleRecord } from "../records";
 import { rubricsOf } from "./rubric-history";
-import { casesDrawn, confirmingOn, wantedOf } from "./waves";
+import { casesDrawn, confirmingOn, pickedOf, wantedOf } from "./waves";
 
 export const experimentAddress = (n: number): string => `exp:${n}`;
 
@@ -157,6 +157,7 @@ export function judgedOf(
 		})),
 		askedOn: (version, { b, isConfirming }) =>
 			isConfirming ? confirmingOn(setup, b) : wantedOf(setup, version),
+		pickedBy: (version) => pickedOf(setup, version),
 		...(references ? { references } : {}),
 		samplesOf: (version) => samplesOf(records, n, version),
 	};

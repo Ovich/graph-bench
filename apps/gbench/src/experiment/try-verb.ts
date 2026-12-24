@@ -25,6 +25,12 @@ import {
 	casesTyped,
 } from "./cases-picked";
 import { originalIn, referenceOf } from "./experiment-state";
+import {
+	firstCaseLine,
+	isForJudges,
+	originalLines,
+	unjudgedLines,
+} from "./original-alone";
 import { REPLAYS } from "./replays";
 import { crashedText, replaysText } from "./replays-text";
 import { judgesLines, judgingAgentBeside, unreadTexts } from "./scored";
@@ -52,7 +58,7 @@ import {
 	verdictLines,
 	verdictOf,
 } from "./verdict";
-import { casesAskedOf, wantedOf } from "./waves";
+import { casesAskedOf, pickedOf, wantedOf } from "./waves";
 import { LineLeft, Work } from "./work";
 import { type Ways, working } from "./working";
 
@@ -162,7 +168,8 @@ async function tried(
 	const beside = besideIt(version, typed);
 	for (const each of [...beside, headOf(version)]) context.say?.(each);
 	// T116c: the judging agent's line, once, wherever this line judges
-	if (!only) context.say?.(judgingAgentBeside());
+	if (!only && isForJudges(records, experiment, name))
+		context.say?.(judgingAgentBeside());
 	return withBeside(
 		beside,
 		await measured(context, ways, asked, version, {
@@ -181,6 +188,10 @@ function referenceAsked(
 	against: string | undefined,
 ): string | undefined {
 	const original = originalIn(records, experiment);
+	if (against && name === original)
+		throw new Stopped(`${original} is judged against itself alone`, [
+			gbenchLine("try", name),
+		]);
 	if (!against || against === original) return undefined;
 	const others = experiment.setup.versions.filter((each) => each !== name);
 	if (others.includes(against)) return against;
@@ -286,6 +297,18 @@ async function measured(
 			EXIT.done,
 			{ version: name },
 		);
+	if (!isForJudges(records, experiment, name))
+		return answerOf(
+			context,
+			"try",
+			[
+				...unjudgedLines(records, experiment, name),
+				...(done.crashed.length ? [spent] : []),
+			].join("\n"),
+			[firstCaseLine(experiment, name)],
+			EXIT.done,
+			{ version: name },
+		);
 	const of = { a: referenceOf(records, experiment, name), b: name };
 	if (!Compare.casesOf(judgedNow(records, experiment), of).length)
 		return answerOf(
@@ -305,6 +328,22 @@ async function measured(
 	const [selfCheck] = (
 		await versionJudged(context, ways, experiment, name, line)
 	).filter(({ setup: { a, b } }) => a === b);
+	const selfCheckLines =
+		selfCheck && !checkedBefore.has(selfCheck.n)
+			? [
+					...unreadTexts(selfCheck).map((each) => `  ${each}`),
+					...judgesLines(records, selfCheck.n),
+				]
+			: [];
+	if (of.a === of.b)
+		return answerOf(
+			context,
+			"try",
+			[...originalLines(records, experiment), ...selfCheckLines].join("\n"),
+			[firstCaseLine(experiment, name)],
+			EXIT.done,
+			{ version: name },
+		);
 	const verdict = verdictOf(records, experiment, name) as VersionVerdict;
 	const next = nextOfVerdict(context, verdict);
 	const judgedOn = records.comparisons.get(
@@ -316,20 +355,35 @@ async function measured(
 			"try",
 			[
 				...verdictLines(records, verdict),
-				...(selfCheck && !checkedBefore.has(selfCheck.n)
-					? [
-							...unreadTexts(selfCheck).map((each) => `  ${each}`),
-							...judgesLines(records, selfCheck.n),
-						]
-					: []),
+				...selfCheckLines,
 				...(next.how ? [`  ${next.how}`] : []),
 			].join("\n"),
-			[next.line],
+			[...moreOnPicked(context, experiment, name), next.line],
 			EXIT.done,
 			{ verdict },
 		),
 		...pageOf(context, judgedOn),
 	};
+}
+
+/** On picked cases alone, how to do more: more replays of them, or others, which are counted. */
+function moreOnPicked(
+	context: VerbContext<Records>,
+	experiment: ExperimentRecord,
+	name: string,
+): string[] {
+	const picked = pickedOf(experiment.setup, name);
+	if (casesAskedOf(experiment.setup, name).length > picked.length) return [];
+	const { listed } = casesThere(context, experiment);
+	const conversationsOf = (cases: typeof listed) =>
+		new Set(cases.map(({ conversation }) => conversation));
+	const met = conversationsOf(
+		listed.filter((each) => picked.includes(each.name)),
+	);
+	const others = [...conversationsOf(listed)].filter((each) => !met.has(each));
+	return [
+		`more on ${picked.length > 1 ? "them" : "it"}: ${gbenchLine("try", name, "--cases", picked.join(","), "--replays", "<n>")}${others.length ? ` · others: ${gbenchLine("try", name, "--cases", "<n>")}, ${plural(others.length, "conversation")} there` : ""}`,
+	];
 }
 
 /** The experiment's comparisons every judge has answered. */

@@ -9,6 +9,7 @@ import {
 	type OverviewComparison,
 	type OverviewExperiment,
 	type OverviewVersion,
+	type ReplaysWent,
 	standingWordOf,
 } from "@graph-bench/contracts";
 import { Compare } from "../compare";
@@ -39,38 +40,55 @@ import { Work } from "./work";
 
 const isSelfCheck = ({ setup }: ComparisonRecord) => setup.a === setup.b;
 
+/** What a comparison came to on each question, as the page and the index show it. */
+function verdictsShown(
+	records: Records,
+	{ n }: ComparisonRecord,
+): OverviewComparison["verdicts"] {
+	const verdicts = Compare.stateOf(records, n)?.verdicts ?? [];
+	return verdicts.map(({ reading, grader, ...each }) =>
+		!hasResult(each)
+			? { reading, grader, standing: "not judged yet" }
+			: {
+					reading,
+					grader,
+					standing: each.standing,
+					n: each.n,
+					cases: each.cases,
+					moved: each.moved,
+					needed: each.needed,
+					...(each.replays ? { replays: each.replays } : {}),
+					...(each.picked ? { picked: wentOf(each.picked) } : {}),
+					...(each.noVerdict ? { noVerdict: each.noVerdict } : {}),
+					...(each.winRate ? { winRate: each.winRate } : {}),
+					...(each.difference ? { difference: each.difference } : {}),
+					...(each.guardrail ? { guardrail: each.guardrail } : {}),
+					...(each.spread ? { spread: each.spread } : {}),
+					...(each.identicalCases
+						? { identicalCases: each.identicalCases }
+						: {}),
+				},
+	);
+}
+
+const wentOf = ({ better, same, worse }: ReplaysWent): ReplaysWent => ({
+	better,
+	same,
+	worse,
+});
+
 function comparisonShown(
 	records: Records,
-	{ n, at, setup }: ComparisonRecord,
+	comparison: ComparisonRecord,
 ): OverviewComparison {
-	const verdicts = Compare.stateOf(records, n)?.verdicts ?? [];
+	const { n, at, setup } = comparison;
 	return {
 		n,
 		at,
 		a: setup.a,
 		b: setup.b,
 		...(setup.isConfirming ? { isConfirming: true as const } : {}),
-		verdicts: verdicts.map(({ reading, grader, ...each }) =>
-			!hasResult(each)
-				? { reading, grader, standing: "not judged yet" }
-				: {
-						reading,
-						grader,
-						standing: each.standing,
-						n: each.n,
-						cases: each.cases,
-						moved: each.moved,
-						needed: each.needed,
-						...(each.winRate ? { winRate: each.winRate } : {}),
-						...(each.difference ? { difference: each.difference } : {}),
-						...(each.guardrail ? { guardrail: each.guardrail } : {}),
-						...(each.spread ? { spread: each.spread } : {}),
-						...(each.withinSpread ? { withinSpread: each.withinSpread } : {}),
-						...(each.identicalCases
-							? { identicalCases: each.identicalCases }
-							: {}),
-					},
-		),
+		verdicts: verdictsShown(records, comparison),
 	};
 }
 
@@ -233,7 +251,7 @@ function endedAs(
 
 /**
  * The version confirmed, else the one better on most questions to improve, those it is worse on taken off; the newest of
- * two alike.
+ * two alike. One judged by earlier questions alone is not among them (runs-cases-waves#D9).
  * Each by its last comparison with an answer on every question, up to that one.
  */
 function bestOf(
@@ -243,7 +261,8 @@ function bestOf(
 	upTo: number,
 ): ExperimentLine["best"] {
 	const original = versions.find((each) => each.original)?.name;
-	const read = versions.flatMap(({ name, result, decided }) => {
+	const onQuestionsNow = versions.filter((each) => !each.earlierQuestions);
+	const read = onQuestionsNow.flatMap(({ name, result, decided }) => {
 		const whole = comparisons.filter(
 			({ n, a, b, isConfirming, verdicts }) =>
 				n <= upTo &&
@@ -298,7 +317,13 @@ function bestOf(
 			(most, each) => (most && most.score > each.score ? most : each),
 			undefined,
 		);
-	return best && { version: best.version, results: best.results };
+	return (
+		best && {
+			version: best.version,
+			...(best.isConfirmed ? { confirmed: true as const } : {}),
+			results: best.results,
+		}
+	);
 }
 
 /** What stopped its line last, while it runs and nothing is under way: `try` or `finish` refused, stopped or failed. */
@@ -423,7 +448,8 @@ function experimentShown(
 			{ name, original },
 			[
 				...drawn.filter(({ setup }) => setup.b === name),
-				...(isNamed && !original ? selfChecks : []),
+				// the original's own once it is run alone, else the version's its line names
+				...(isNamed && (!original || namedNow.length === 1) ? selfChecks : []),
 			],
 			isNamed,
 		);
@@ -444,6 +470,8 @@ function experimentShown(
 						name,
 					);
 			const waves = original ? [] : addedByWave(record.setup, name);
+			const against = referenceOf(records, record, name);
+			const itself = original ? selfChecks.at(-1) : undefined;
 			const isUnjudged = comparisons
 				.filter(({ b }) => b === name)
 				.every(({ verdicts }) =>
@@ -495,6 +523,11 @@ function experimentShown(
 				commit,
 				...(why ? { why } : {}),
 				...(result ? { result: result.n } : {}),
+				...(against === originalName ? {} : { against }),
+				...(result && result.setup.rubric < state.rubrics.length
+					? { earlierQuestions: true as const }
+					: {}),
+				...(itself ? { itself: verdictsShown(records, itself) } : {}),
 				...(isUnjudged && !original && (replayed.has(name) || progress)
 					? { unjudged: true as const }
 					: {}),

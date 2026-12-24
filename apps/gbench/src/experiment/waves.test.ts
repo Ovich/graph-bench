@@ -78,12 +78,14 @@ test("5 cases, then 10: nothing sent or judged twice, one comparison over all of
 	expect(first.exit).toBe(0);
 	expect(shop.sent).toHaveLength(2 * 5 * 3);
 	const [before] = judgmentsIn(shop, "original", "v1");
-	const [bandBefore] = judgmentsIn(shop, "original", "original");
 	expect(before).toMatchObject({ cases: 5, pairs: 15 });
-	expect(bandBefore).toMatchObject({ cases: 5, pairs: 5 });
+	expect(first.text).toContain("  says when: 15 replays better, 0 worse");
+	// five conversations settle nothing: the original is not judged against itself yet
+	expect(judgmentsIn(shop, "original", "original")).toEqual([]);
 
 	const second = await shop.judged(shop.tryIt("v1", { cases: "10" }));
-	expect(second.text).toContain("10, against the original");
+	expect(second.text).toContain("on 10 cases, 3 replays, against the original");
+	expect(second.text).toContain("better        says when: 10 of 10 cases up");
 	expect(new Set(shop.sent).size).toBe(shop.sent.length);
 	expect(shop.sent).toHaveLength(2 * 10 * 3);
 	const [after, ...others] = judgmentsIn(shop, "original", "v1");
@@ -91,11 +93,7 @@ test("5 cases, then 10: nothing sent or judged twice, one comparison over all of
 	// what the first wave's judges answered stands: only the five new cases are judged
 	expect(after).toMatchObject({ cases: 10, pairs: 30, asked: before?.asked });
 	const [band] = judgmentsIn(shop, "original", "original");
-	expect(band).toMatchObject({
-		cases: 10,
-		pairs: 10,
-		asked: bandBefore?.asked,
-	});
+	expect(band).toMatchObject({ cases: 10, pairs: 10 });
 	const { setup } = experimentOf(shop.records);
 	expect(addedByWave(setup, "v1").map((each) => each.length)).toEqual([5, 5]);
 	const comparison = shop.records.comparisons.get(after?.n ?? 0);
@@ -148,7 +146,9 @@ test("names, then a number: the names exactly, then so many in all, those used f
 	const late = order.slice(-2);
 	const named = await shop.judged(shop.tryIt(v1, { cases: late.join(",") }));
 	expect([...sentOf(shop, "v1").keys()].sort()).toEqual([...late].sort());
-	expect(named.text).toContain(`2 of them picked by hand, ${late.join(", ")}`);
+	expect(named.text).toContain(
+		` · on ${late.join(", ")}, picked, 3 replays, against the original`,
+	);
 	await shop.judged(shop.tryIt("v1", { cases: "4" }));
 	const { setup } = experimentOf(shop.records);
 	expect(new Set(casesAskedOf(setup, "v1"))).toEqual(
@@ -197,9 +197,14 @@ test("a crash of the original is a result: a version that fixes it wins the case
 		expect(answer.exit).toBe(0);
 		const { setup } = experimentOf(shop.records);
 		expect(casesAskedOf(setup, "v1")).toContain("r2");
-		const of = cases === "6" ? 6 : 1;
-		expect(answer.text).toMatch(
-			new RegExp(`kind: 1 of ${of} cases? up, 0 down`),
+		const verdict = verdictOf(shop.records, experimentOf(shop.records), "v1");
+		const kind = Compare.stateOf(
+			shop.records,
+			verdict?.comparison ?? 0,
+		)?.verdicts.find(({ reading }) => reading === "kind");
+		// named, the case is not counted: its replays say it
+		expect(cases === "6" ? kind?.moved : kind?.replays).toEqual(
+			cases === "6" ? { up: 1, down: 0 } : { better: 3, same: 0, worse: 0 },
 		);
 		expect(sentOf(shop, "v1").get("r2")).toHaveLength(3);
 		expect(answer.text).toContain("KeyError: 'x'");
@@ -224,7 +229,7 @@ test("against another version: only the cases both have, and the line that adds 
 	const { setup } = experimentOf(shop.records);
 	const others = casesAskedOf(setup, "v2").slice(3).join(",");
 	expect(answer.text).toContain(
-		`5, against v1 on the 3 both run on: gbench try v1 --cases '${others}' adds the other 2 there`,
+		`  cases         on the 3 both run on: gbench try v1 --cases '${others}' adds the other 2 there`,
 	);
 	await shop.judged(shop.tryIt("v1", { cases: others }));
 	await shop.judged(shop.tryIt("v2", { against: "v1" }));
@@ -327,9 +332,9 @@ test("finish --confirm: on cases no version has run on, so many as said; none le
 	expect(made.filter((id) => tried.has(id.split("/")[1] as string))).toEqual(
 		[],
 	);
-	expect(
-		verdictOf(shop.records, experimentOf(shop.records), "v1")?.cases,
-	).toEqual({ asked: 7 });
+	expect(verdictOf(shop.records, experimentOf(shop.records), "v1")?.on).toBe(
+		"7 cases, 3 replays",
+	);
 
 	const v2 = shop.worktree("v2", "Monday, thank you");
 	await shop.judged(shop.tryIt(v2, { cases: "all" }));
@@ -353,7 +358,7 @@ test("the newest first; cases recorded since come after those used, the same num
 	await shop.judged(shop.tryIt(v1, { cases: "3" }));
 	shop.record(2);
 	const more = await shop.judged(shop.tryIt("v1", { cases: "4" }));
-	expect(more.text).toContain("4, against the original");
+	expect(more.text).toContain("on 4 cases, 3 replays, against the original");
 	expect(shop.sent).toHaveLength(24);
 	expect(shop.cases()).toEqual(["r1", "r2", "r3", "r4"]);
 	const v2 = shop.worktree("v2", "Monday, thank you");

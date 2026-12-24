@@ -84,7 +84,9 @@ test("confirmed on cases no version ran on: the version and the original replaye
 	expect(shown.next[0]).toMatch(/^gbench show v1\/r\d+$/);
 	// ended is no end: a new commit is the next version of it
 	const other = shop.worktree("b", "late");
-	expect((await shop.judged(shop.tryIt(other))).text).toStartWith("v2 · ");
+	expect((await shop.judged(shop.tryIt(other))).text).toStartWith(
+		"exp:1 · v2 · ",
+	);
 	expect(shop.records.experiments.running()?.n).toBe(1);
 });
 

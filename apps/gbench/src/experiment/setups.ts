@@ -16,8 +16,11 @@ export function setupNoted(
 	path: string,
 ): void {
 	const before = records.setups.get(path);
-	const { file, faults } = readExperimentFile(readFileSync(path, "utf8"));
-	const unfilled = faults.filter(({ why }) => why.startsWith("fill:")).length;
+	const read = readExperimentFile(readFileSync(path, "utf8"));
+	const { file } = read;
+	const unfilled =
+		read.unfilled.length +
+		read.faults.filter(({ why }) => why.startsWith("fill:")).length;
 	const written = file ? questionsOf(file).length : 0;
 	const at = new Date().toISOString();
 	records.setups.put({
