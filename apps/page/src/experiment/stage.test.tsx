@@ -378,3 +378,20 @@ test("V1-48: each box's bar is drawn at its own count", () => {
 	).toEqual([0, 25, 0, 0, 0]);
 	expect(sharesOf(stoppedAt([replays(1, 9, 12)]))).toEqual([0, 75, 50, 0, 0]);
 });
+
+test("V1-43: a version whose server didn't start is stopped at its start", () => {
+	expect(
+		boxesOf({
+			at: 0,
+			start: { startedAt: began, endedAt: began },
+			times: [replays(2, 0, 3)],
+			halt: { cause: "stopped · server didn't start", who: "agent" },
+		}),
+	).toEqual([
+		"halt · start · not started · stopped",
+		"original replays · —",
+		"v1 replays · —",
+		"judging · —",
+		"confirmation · —",
+	]);
+});

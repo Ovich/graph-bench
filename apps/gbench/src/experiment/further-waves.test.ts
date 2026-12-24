@@ -1,6 +1,8 @@
 // What a further wave of a version leaves as it was, and what the boxes count while it works (S10.10): a pair's name, the
 // judgments so far, the original's own replays, the start.
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
+import { writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import type { ComparisonDetail } from "@graph-bench/contracts";
 import {
 	comparisonDetailResponse,
@@ -262,4 +264,45 @@ test("V1-35: a question added leaves the band of the older ones, against another
 	expect(await banded()).toEqual({ ...before, facts: undefined });
 	await shop.judged(shop.tryIt("v1"));
 	expect((await banded()).facts).toBeDefined();
+});
+
+test("V1-42: every replay reused, the start is done and the judging counts while the judges work", async () => {
+	const shop = await started();
+	const made = shop.worktree("a", SOONER);
+	await shop.judged(shop.tryIt(made, { cases: "6" }));
+	const next = join(dirname(shop.path), "next.yaml");
+	writeFileSync(next, FILE.replace("arrives\n", "arrives, again\n"));
+	expect((await shop.start({}, next)).exit).toBe(0);
+	const judging: ReturnType<typeof versionSeen>[] = [];
+	const watching = setInterval(() => {
+		const its = versionSeen(shop, "v1");
+		if (its?.progress?.doing === "judging") judging.push(its);
+	}, 1);
+	try {
+		await shop.judged(shop.tryIt(made, { cases: "6" }));
+	} finally {
+		clearInterval(watching);
+	}
+	expect(judging.length).toBeGreaterThan(0);
+	for (const each of judging) {
+		expect(each?.stage).toMatchObject({ at: 3 });
+		expect(each?.stage?.start).toBeUndefined();
+		expect(each?.stage?.words).toStartWith("judging v1 · ");
+		for (const box of [1, 2])
+			expect(
+				each?.stage?.times?.find(({ at }) => at === box)?.reusedFrom,
+			).toBeDefined();
+	}
+});
+
+test("V1-45: the original's row has its words from the line's start until it is judged", async () => {
+	const shop = await started();
+	const { starting, replaying } = watched(shop, () =>
+		versionSeen(shop, "original"),
+	);
+	await shop.judged(shop.tryIt(shop.worktree("a", SOONER), { cases: "6" }));
+	await shop.judged(shop.tryIt("v1", { cases: "9" }));
+	const all = [...Object.values(starting), ...replaying];
+	expect(all.filter((each) => !each?.progress)).toEqual([]);
+	expect(versionSeen(shop, "original")?.progress).toBeUndefined();
 });

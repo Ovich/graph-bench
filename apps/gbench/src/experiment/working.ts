@@ -7,7 +7,12 @@ import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, Records } from "../records";
 import { ReplayEnded } from "../replay";
-import { VersionRefused, VersionServerEnded, Versions } from "../versions";
+import {
+	VersionNotReady,
+	VersionRefused,
+	VersionServerEnded,
+	Versions,
+} from "../versions";
 import { finalStepOf } from "./final-step";
 import { Overview } from "./overview";
 import type { RateLimitWaits } from "./rate-limit-room";
@@ -152,7 +157,11 @@ const done = (
 						context,
 						kind,
 						error.message,
-						error.next.length ? error.next : [Work.pickUpLine() ?? line],
+						error instanceof VersionNotReady
+							? error.nextBefore(Work.pickUpLine() ?? line)
+							: error.next.length
+								? error.next
+								: [Work.pickUpLine() ?? line],
 					);
 				throw error;
 			}

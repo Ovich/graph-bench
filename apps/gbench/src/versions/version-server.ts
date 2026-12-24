@@ -46,6 +46,7 @@ import {
 } from "./project-config";
 import {
 	endedOnItsAddressFile,
+	isItsOwnModule,
 	lastErrorLineOf,
 	missingModuleIn,
 } from "./server-failure";
@@ -453,9 +454,16 @@ async function startServed(
 				`${version.name} not ready: its server ended before it answered${ended ? `: ${ended}` : ""}; its log: ${log}`,
 			);
 		}
+		const why = `${version.name} not ready: ${(error as Error).message}; its log: ${log}`;
+		// an import of its own that leads nowhere is its code failing at load: no install brings it
+		if (
+			error instanceof ModuleMissing &&
+			isItsOwnModule(error.message, [folder, root])
+		)
+			throw new VersionServerEnded(version.name, why);
 		throw new VersionNotReady(
 			version.name,
-			`${version.name} not ready: ${(error as Error).message}; its log: ${log}`,
+			why,
 			error instanceof ModuleMissing ? [INSTALL_HINT] : [],
 		);
 	}
@@ -470,6 +478,7 @@ async function startServed(
 	};
 }
 
+/** A module its log says is missing, in that line. */
 class ModuleMissing extends Error {}
 
 /** V7-4: its server ended before it answered: its code failing at load, said with the error its log ends on. */

@@ -23,10 +23,17 @@ export class VersionNotReady extends VersionRefused {
 		super(why, next);
 	}
 
-	/** The error it ended on, by its name, where it said one: `ImportError`. */
+	/** The error it ended on in a word, where it said one: `ImportError`; Node's bare `Error` says nothing, its code does. */
 	get errorName(): string | undefined {
 		const [said = ""] = this.message.split("; its log: ");
-		return /\b\w*(?:Error|Exception)\b/.exec(said)?.[0];
+		if (/\bCannot find (?:module|package)\b/.test(said))
+			return "module not found";
+		return /\b\w+(?:Error|Exception)\b|\bERR_\w+/.exec(said)?.[0];
+	}
+
+	/** The line that tries it again, under what to do first. */
+	nextBefore(line: string): string[] {
+		return [...this.next, line];
 	}
 }
 
@@ -43,8 +50,7 @@ export class VersionServerEnded extends VersionNotReady {
 		super(version, why);
 	}
 
-	/** The line that tries it again, under what to do first. */
-	nextBefore(line: string): string[] {
+	override nextBefore(line: string): string[] {
 		return this.isItsCode ? [FIX_AT_LOAD, line] : [line];
 	}
 }

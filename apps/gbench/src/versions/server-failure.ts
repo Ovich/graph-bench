@@ -2,7 +2,8 @@
 // the first error its server's log holds, and, where that is a missing key or variable, that variable by name and the
 // three ways to give it to those servers, never the log alone; and, while one starts, what its log says of why it never
 // answered (a module missing, the error it ended on). Reads the log's text only.
-import { readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { isAbsolute, join } from "node:path";
 import { oneLine } from "../lib/command-lines";
 import { isMissingSetting, missingVariableOf } from "../lib/missing-setting";
 
@@ -128,4 +129,36 @@ export function missingModuleIn(
 		const [line] = MODULE_MISSING.exec(readFileSync(log, "utf8")) ?? [];
 		return line && oneLine(line).trim().slice(0, 300);
 	};
+}
+
+/**
+ * Whether the module a line says is missing is the code's own to put right: a file by its path, a module of its own folders,
+ * or a package its package.json never names. Any other, an install may bring.
+ */
+export function isItsOwnModule(
+	line: string,
+	folders: readonly string[],
+): boolean {
+	const [, name = ""] = /['"]([^'"]+)['"]/.exec(line) ?? [];
+	if (/[\\/]node_modules[\\/]/.test(name)) return false;
+	if (/^(?:\.|file:)/.test(name) || isAbsolute(name)) return true;
+	if (line.includes("No module named")) {
+		const [top = ""] = name.split(".");
+		return folders.some((folder) =>
+			[top, `${top}.py`, `src/${top}`].some((each) =>
+				existsSync(join(folder, each)),
+			),
+		);
+	}
+	const [scope = "", rest = ""] = name.split("/");
+	const named = scope.startsWith("@") ? `${scope}/${rest}` : scope;
+	const manifests = folders
+		.map((folder) => join(folder, "package.json"))
+		.filter((path) => existsSync(path));
+	return (
+		manifests.length > 0 &&
+		!manifests.some((path) =>
+			readFileSync(path, "utf8").includes(JSON.stringify(named)),
+		)
+	);
 }

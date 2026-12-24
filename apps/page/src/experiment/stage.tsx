@@ -133,7 +133,12 @@ function countOf(
 	place: string,
 ): string | undefined {
 	const times = stage.times?.find((each) => each.at === at);
-	if (at === 0) return place === "now" ? "under way" : "done";
+	if (at === 0)
+		return place === "now"
+			? "under way"
+			: place === "halt"
+				? "not started"
+				: "done";
 	const unit = at === 3 ? "judgments" : "replays";
 	const { judged } = stage;
 	if (at === 3 && judged && stage.at < at)

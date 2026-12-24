@@ -321,7 +321,12 @@ test("V1-34: a version whose server didn't start says so in its row, with the er
 	expect(versionSeen(shop, "v2")).toMatchObject({
 		unjudged: true,
 		stopped: { words: "stopped · server didn't start: ImportError" },
-		stage: { at: 2, done: 0, of: 18 },
+		// V1-43: it stands at its start, stopped there
+		stage: {
+			at: 0,
+			words: "starting v2, stopped",
+			start: { startedAt: expect.any(String), endedAt: expect.any(String) },
+		},
 	});
 	expect(versionSeen(shop, "v1")?.stopped).toBeUndefined();
 	const { cases } = (await versionReplaysResponse(
