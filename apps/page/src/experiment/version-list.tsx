@@ -133,8 +133,9 @@ export function ResultWord(props: {
 const INTERVAL = { width: 133 };
 const NARROW_INTERVAL = { fills: true, least: 90 };
 /** Beside a stage said in one line across the two; the longest a stop says takes more, as from the replays that never came
- * back; in a narrow list as wide as what it says itself. */
-const RESULT = { width: 181, underLongStop: 229 };
+ * back, with room for the same letters set to whole pixels, as Linux draws them, a twentieth wider; in a narrow list as wide
+ * as what it says itself. */
+const RESULT = { width: 181, underLongStop: 238 };
 const LONG_STOP = 40;
 const resultWidthOf = ({ versions }: OverviewExperiment): number =>
 	versions.some(({ stopped }) => (stopped?.words.length ?? 0) > LONG_STOP)
@@ -148,9 +149,9 @@ const NARROW_RESULT = {
 	givesWay: 1,
 	isTwoLines: true,
 };
-const WHAT_LEAST = 155;
+const WHAT_LEAST = 147;
 /** With no more room than this beside its result, what a version changed is read on a line of its own (D1-8). */
-const NARROW_BESIDE_RESULT = 366;
+const NARROW_BESIDE_RESULT = 358;
 
 /** The versions' columns; narrow, what each changed goes under its row at the list's whole width. */
 export function versionColumnsOf(

@@ -106,6 +106,8 @@
 	color: var(--faint);
 	line-height: 1.5;
 	overflow-wrap: break-word;
+	/* its words may end at the box's own edge: whole at 1024 where the letters are drawn wider, as on Linux */
+	margin-right: calc(-1 * min(8px, 8%));
 }
 /* a step's count, `—` until it starts, and its time under it: two lines kept from the first frame, nothing moves (T64) */
 .stage-steps .count {
