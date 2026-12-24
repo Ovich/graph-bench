@@ -1,13 +1,21 @@
 // The original opened (runs-cases-waves#D8): its replays and its judging a wave, as a version's; its cases with the pair
 // each was judged on, then the replay left over.
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
+import { readFileSync, writeFileSync } from "node:fs";
 import type { ComparisonDetail, PairDetail } from "@graph-bench/contracts";
+import { Compare } from "../compare";
 import {
 	replayPairResponse,
 	versionReplaysResponse,
 } from "../instance/comparison-route";
 import { Overview } from "./overview";
-import { FILE, MODEL, type Shop, shopWith } from "./shop.fixture";
+import {
+	answerJudgeFile,
+	FILE,
+	MODEL,
+	type Shop,
+	shopWith,
+} from "./shop.fixture";
 
 setDefaultTimeout(60_000);
 
@@ -339,4 +347,136 @@ test("D29: its third replay is judged by itself with the others; a version besid
 	expect(askedOnce.filter((id) => id.includes("/original/"))).toHaveLength(6);
 	expect(new Set(askedOnce).size).toBe(askedOnce.length);
 	expect(askedOnce).toHaveLength(12);
+});
+
+test("at every moment of the original's replays and of its judging, what its rows count adds up to its line's own number (D39)", async () => {
+	const shop = shopWith({ conversations: 3 });
+	open.push(shop);
+	shop.write(FACTS);
+	await shop.start();
+	const counts = { in: new Set<number>(), judged: new Set<number>() };
+	const halves = new Set<string>();
+	const read = async () => {
+		const stage = originalSeen(shop)?.stage;
+		if (!stage) return;
+		const { pairs } = await opened(shop);
+		for (const { oneOfTwo } of pairs) if (oneOfTwo) halves.add(oneOfTwo);
+		const countOf = (
+			half: "in" | "judged",
+			isWhole: (row: (typeof pairs)[number]) => boolean,
+		) =>
+			pairs.reduce(
+				(sum, row) =>
+					sum +
+					(row.oneOfTwo === half
+						? 1
+						: isWhole(row)
+							? (row.replays?.length ?? 0)
+							: 0),
+				0,
+			);
+		const doneAt = (box: number) =>
+			stage.at === box
+				? stage.done
+				: stage.times?.find(({ at }) => at === box)?.done;
+		const isIn = countOf("in", ({ toReplay }) => !toReplay);
+		expect(isIn).toBe(doneAt(1) ?? 0);
+		counts.in.add(isIn);
+		if (stage.at !== 3) return;
+		const judged = countOf(
+			"judged",
+			({ readings }) => !readings.some(({ pending }) => pending),
+		);
+		expect(judged).toBe(stage.done ?? 0);
+		counts.judged.add(judged);
+	};
+	const reads: Promise<void>[] = [];
+	shop.ways.onReplay = () => reads.push(read());
+	let isOver = false;
+	const line = shop.tryIt("original", { cases: "3" }).finally(() => {
+		isOver = true;
+	});
+	while (!isOver) {
+		reads.push(read());
+		const { n = 0 } = shop.records.experiments.running() ?? {};
+		// those on one replay by itself last: then one of two is judged before the other
+		const files = Compare.filesToJudge(shop.records, n).toSorted(
+			(one, other) =>
+				Number(one.includes("facts")) - Number(other.includes("facts")),
+		);
+		for (const path of files) {
+			answerJudgeFile(path);
+			// handed in an answer at a time
+			const answers = path.replace(/\.txt$/, ".jsonl");
+			const lines = readFileSync(answers, "utf8").trim().split("\n");
+			for (const at of lines.keys()) {
+				writeFileSync(answers, lines.slice(0, at + 1).join("\n"));
+				Compare.readJudgesNow(shop.records);
+				reads.push(read());
+			}
+		}
+		await Bun.sleep(5);
+	}
+	await line;
+	reads.push(read());
+	await Promise.all(reads);
+	expect([...halves].sort()).toEqual(["in", "judged"]);
+	expect([counts.in.has(9), counts.judged.has(9)]).toEqual([true, true]);
+});
+
+/** Every square of every version, read at each moment: 0 no replay, 1 in work, 2 judged. */
+const STANDS = {
+	"not tried": 0,
+	"not judged": 0,
+	"in this wave": 1,
+	replayed: 1,
+	judged: 2,
+};
+
+test("over a whole first experiment each case's square goes from no replay to in work to judged, never back: with no rubric yet, with no judge there, through a second wave (D37)", async () => {
+	const asking = FACTS.replace("  cases: { from: recording:1 }\n", "");
+	const shop = await openedOnNothing(
+		asking.replace(/ {2}better:.*(?= {2}may pay for)/s, ""),
+	);
+	shop.record(5);
+	const squares = new Map<string, number[]>();
+	const words = new Set<string>();
+	const read = () => {
+		const [experiment] = Overview.of(shop.records).experiments;
+		for (const { name, stands = [] } of experiment?.versions ?? [])
+			for (const [at, stand] of stands.entries()) {
+				words.add(`${name} ${stand}`);
+				const its = `${name} ${experiment?.everyCase?.[at]?.case}`;
+				squares.set(its, [...(squares.get(its) ?? []), STANDS[stand]]);
+			}
+	};
+	const through = async (line: Promise<unknown>) => {
+		const watching = setInterval(read, 1);
+		try {
+			await line;
+		} finally {
+			clearInterval(watching);
+		}
+		read();
+	};
+	shop.ways.onReplay = read;
+	const judges = shop.ways.wait;
+	await through(shop.tryIt("original", { cases: "2" }));
+	expect(words).toContain("original replayed");
+	shop.write(asking);
+	await through(shop.judged(shop.tryIt("original", { cases: "2" })));
+	const made = shop.worktree("a", "Monday it comes, thank you");
+	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 200 };
+	await through(shop.tryIt(made, { cases: "2" }));
+	expect(words).toContain("v1 replayed");
+	shop.ways.wait = judges;
+	await through(shop.judged(shop.tryIt("v1", { cases: "2" })));
+	await through(shop.judged(shop.tryIt("v1", { cases: "4" })));
+	const back = [...squares].filter(([, its]) =>
+		its.some((each, at) => at > 0 && each < (its[at - 1] ?? 0)),
+	);
+	expect(back).toEqual([]);
+	expect([...squares.values()].filter((its) => its.at(-1) === 2).length).toBe(
+		8,
+	);
 });

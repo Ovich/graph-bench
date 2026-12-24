@@ -35,6 +35,7 @@ export function inGroups(
 		if (inRound.includes(name)) return "in this wave";
 		const stand = standsByCase?.get(name);
 		if (stand === "judged" || stand === "not judged") return stand;
+		if (stand === "replayed") return "not judged";
 		return unjudged.has(name) ? "not judged" : "judged";
 	};
 	return (["in this wave", "judged", "not judged"] as const).flatMap(

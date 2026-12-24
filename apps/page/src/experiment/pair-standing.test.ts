@@ -85,4 +85,23 @@ test("the original's own, two replays a row: either of them says where it is, an
 		}),
 	});
 	expect([...standings.values()]).toEqual(["replaying", "not replayed yet"]);
+	const [first] = rows;
+	const saidOf = (
+		oneOfTwo: NonNullable<PairRow["oneOfTwo"]>,
+		what: NowDoing["what"],
+	) => [
+		...pairStandingsOf(first ? [{ ...first, oneOfTwo }] : [], {
+			a: "original",
+			b: "original",
+			now: nowOf(what, {
+				on: "original",
+				case: "r1",
+				replay: 2,
+				is: what === "judging" ? "to judge" : "running",
+			}),
+		}).values(),
+	];
+	// one ahead of the other: counted, whatever the other does
+	expect(saidOf("in", "replaying")).toEqual(["1 of 2 in"]);
+	expect(saidOf("judged", "judging")).toEqual(["1 of 2 judged"]);
 });

@@ -7,7 +7,7 @@ import type {
 } from "@graph-bench/contracts";
 import { countOf, estimateOf } from "../lib/amount-words";
 import { CopyForAgent } from "./agent-ask";
-import { casesIn } from "./case-cover";
+import { casesIn, casesUnjudged } from "./case-cover";
 import { useExperimentsInstance } from "./instance-context";
 import { workIn } from "./now-doing";
 import "./more-cases.css";
@@ -52,7 +52,7 @@ export function moreCasesOf(
 ): Offer | undefined {
 	const { phase, stage } = experiment;
 	const judged = casesIn(stands, "judged");
-	const left = casesIn(stands, "not judged");
+	const left = casesUnjudged(stands);
 	const open = casesIn(stands, "not tried");
 	if (original || phase !== "running" || workIn(experiment) || !judged)
 		return undefined;

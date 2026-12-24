@@ -247,13 +247,39 @@ function rowsOfOriginal(
 			held.some(({ replays }) => replays.length > 1) ? [] : [name],
 		),
 	);
+	const judgedByPair = new Map<number, Map<string, boolean[]>>();
+	/** Of its two replays, whether each is judged: counted as the judging's own count does. */
+	const areJudged = (comparison: ComparisonRecord, pair: string) => {
+		const held =
+			judgedByPair.get(comparison.n) ??
+			new Map(
+				[
+					...Map.groupBy(
+						Compare.replaysJudged(records, comparison),
+						(each) => each.pair,
+					),
+				].map(([of, two]) => [of, two.map(({ isJudged }) => isJudged)]),
+			);
+		judgedByPair.set(comparison.n, held);
+		return held.get(pair) ?? [];
+	};
+	const isOne = (two: readonly boolean[]) =>
+		two.length === 2 && two[0] !== two[1];
 	return its.map(({ id, case: name, a, b, replays, judgedIn }) => {
 		const isAlone = replays.length === 1;
+		const isOneIn = !isAlone && isOne([Boolean(a), Boolean(b)]);
+		const isOneJudged =
+			judgedIn && isOne(areJudged(judgedIn.comparison, judgedIn.pair.id));
 		return {
 			id,
 			case: name,
 			...(a && (b || isAlone) ? {} : { toReplay: true as const }),
 			replays,
+			...(isOneIn
+				? { oneOfTwo: "in" as const }
+				: isOneJudged
+					? { oneOfTwo: "judged" as const }
+					: {}),
 			readings: judgedIn
 				? readingsOn(judgedIn.comparison, judgedIn.pair.id)
 				: onceOnly.has(name)

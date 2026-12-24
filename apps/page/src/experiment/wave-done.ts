@@ -7,7 +7,7 @@ import {
 	questionWordOf,
 } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
-import { casesIn } from "./case-cover";
+import { casesIn, casesUnjudged } from "./case-cover";
 import { FIRST_WAVE, moreCasesOf } from "./more-cases";
 
 /** The version judged last. */
@@ -53,7 +53,7 @@ export function waveDone(experiment: OverviewExperiment): WaveDone | undefined {
 	) as [number, number];
 	const [isBetter, isWorse] = [better > 0, worse > 0];
 	const open = casesIn(stands, "not tried");
-	const left = casesIn(stands, "not judged");
+	const left = casesUnjudged(stands);
 	const on =
 		judged === stands.length
 			? judged === 1

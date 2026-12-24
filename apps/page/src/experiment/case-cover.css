@@ -22,14 +22,14 @@
 .case-cover .done {
 	background: var(--mute);
 }
-.case-cover .now {
+/* in work until it is judged: a case with a replay in is never dashed again (runs-cases-waves#D37) */
+.case-cover .now,
+.case-cover .replayed {
 	border-color: var(--acc);
 	background: var(--acc);
 }
+/* no replay of it, tried or not */
 .case-cover .open,
-/* the original before a version: dashed until it is judged */
-	.original-says
-	.case-cover
-	.left {
+.case-cover .left {
 	border-style: dashed;
 }

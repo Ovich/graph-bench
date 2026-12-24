@@ -10,7 +10,9 @@ export type PairStanding =
 	| "not replayed yet"
 	| "next in this wave"
 	| "replaying"
+	| "1 of 2 in"
 	| "in, not judged"
+	| "1 of 2 judged"
 	| "with the judges"
 	| "waiting for a judge";
 
@@ -30,6 +32,8 @@ function standingOf(
 	{ now, a, b, inRound = [] }: WhatGoesOn,
 ): PairStanding {
 	if (row.onLaterRubric) return ON_LATER_RUBRIC;
+	// what its rows say adds up to the line's own count (runs-cases-waves#D39)
+	if (row.oneOfTwo) return `1 of 2 ${row.oneOfTwo}`;
 	const its = now?.replays?.filter(
 		(each) => each.case === row.case && replays.includes(each.replay),
 	);

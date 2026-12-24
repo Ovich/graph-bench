@@ -46,7 +46,10 @@ const coverOf = (shop: Shop, name: string) => {
 			(each) => each.name === name,
 		)?.stands ?? [];
 	const of = (stand: string) => stands.filter((each) => each === stand).length;
-	return { judged: of("judged"), running: of("in this wave") };
+	return {
+		judged: of("judged"),
+		running: of("in this wave") + of("replayed"),
+	};
 };
 const show = (shop: Shop, typed: string) =>
 	showExperiment(shop.context, {
@@ -202,7 +205,7 @@ test("what was judged stays counted: the rubric changes after two waves, and no 
 			its?.stands?.filter((each) => each === stand).length ?? 0;
 		return {
 			judged: of("judged"),
-			unjudged: of("not judged"),
+			unjudged: of("not judged") + of("replayed"),
 			untried: of("not tried"),
 			said: Number(/partial: (\d+) of 7/.exec(show(shop, name))?.[1] ?? 7),
 			isEarlier: its?.earlierQuestions === true,

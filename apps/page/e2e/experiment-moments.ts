@@ -722,7 +722,7 @@ export function pickedMomentOf(count: number): (path: string) => unknown {
 					at >= tried.cases.length
 						? "not tried"
 						: isAtWork && at >= count
-							? "in this wave"
+							? "replayed"
 							: "judged",
 				),
 				...(isAtWork ? { inRound: tried.cases.map((each) => each.case) } : {}),

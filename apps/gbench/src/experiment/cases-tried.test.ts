@@ -234,7 +234,7 @@ test("judged in part: how many of all, those not tried and those only to judge a
 	const v1 = Overview.of(shop.records).experiments[0]?.versions.at(-1);
 	expect([...(v1?.stands ?? [])].sort()).toEqual([
 		"judged",
-		...Array(6).fill("not judged"),
+		...Array(6).fill("replayed"),
 	]);
 	shop.ways.wait = judges;
 	await shop.judged(shop.tryIt("v1", { cases: "all" }));

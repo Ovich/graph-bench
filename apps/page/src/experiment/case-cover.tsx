@@ -6,27 +6,34 @@ import "./case-cover.css";
 /** A version's standing on every case, as the overview gives it. */
 export type Stands = readonly CaseStand[];
 
+/** Asked of a version and not judged, its replays in or not. */
+export const casesUnjudged = (stands: Stands): number =>
+	casesIn(stands, "replayed") + casesIn(stands, "not judged");
+
 export const casesIn = (stands: Stands, stand: CaseStand): number =>
 	stands.filter((each) => each === stand).length;
 
 const nameOf = (version: string) =>
 	version === "original" ? "the original" : version;
 
-/** `not tried by v1`: a stand as it is said of a version; one of the wave at work, still to be judged, runs. */
+/** `not tried by v1`: a stand as it is said of a version; one of the wave at work with replays to come runs. */
 export function standWords(stand: CaseStand, version: string): string {
 	if (stand === "not tried") return `not tried by ${nameOf(version)}`;
+	if (stand === "replayed") return "replayed, not judged";
 	return stand === "in this wave" ? "running" : stand;
 }
 
 const CLASSES: Record<CaseStand, string> = {
 	judged: "done",
 	"in this wave": "now",
+	replayed: "replayed",
 	"not judged": "left",
 	"not tried": "open",
 };
 const ORDER: CaseStand[] = [
 	"judged",
 	"in this wave",
+	"replayed",
 	"not judged",
 	"not tried",
 ];

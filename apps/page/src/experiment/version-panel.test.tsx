@@ -439,11 +439,11 @@ test("the panel over them: what it asks, its key figures, its cases and rubric a
 		/>,
 	);
 	expect(textOf(html)).toContain(
-		"Is the reply warmer? write → send 2 versions 6 of 6 cases $0.42 Rubric",
+		"Is the reply warmer? write → send 2 versions 6 cases $0.42 Rubric",
 	);
 	expect(html).not.toContain("Which reads warmer?<");
 	// how many cases there are is read, not pressed: they stand on this screen (runs-cases-waves#D24)
-	expect(html).toContain("<span>6 of 6 cases</span>");
+	expect(html).toContain("<span>6 cases</span>");
 });
 
 test("the rubric in force; the sets before it by number, when each began in its tip, and none alone", () => {
@@ -476,7 +476,8 @@ test("the cases' count is of the conversations there are, and how it ended in a 
 				/>,
 			),
 		);
-	expect(headOf({ cases: 9, recorded: 10 })).toContain("9 of 10 cases");
+	// on how many a version ran its own row says
+	expect(headOf({ cases: 9, recorded: 10 })).toContain("2 versions 10 cases");
 	// another experiment took its place: nothing is at work, as before
 	expect(headOf({ phase: "ended", ended: "stopped" })).toBe(headOf({}));
 	expect(headOf({ phase: "ended", ended: "finished" })).toContain(
