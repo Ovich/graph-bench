@@ -54,6 +54,7 @@ import {
 	replayPlacesOf,
 } from "./pair-standing";
 import { casesWordsOf } from "./verdict-figures";
+import { EarlierRubricTag } from "./verdict-parts";
 import { replaysIn } from "./wave-segments";
 
 /** One of several, each in its words. */
@@ -457,6 +458,8 @@ export function CaseList(props: {
 	everyCase?: OverviewExperiment["everyCase"];
 	/** Under the head, what could be run next. */
 	offer?: ReactNode;
+	/** What the judges said of them is of a rubric changed since. */
+	isOnEarlierRubric?: boolean;
 	/** Conversations being played, not cases yet. */
 	playing?: number | undefined;
 	/** Of the original before any replay: how many each case will have, their rows in their places already. */
@@ -623,6 +626,7 @@ export function CaseList(props: {
 					{props.playing ? `, ${props.playing} running` : ""}
 					{laterCount > 0 && ` · ${laterCount} more ${ON_LATER_RUBRIC}`}
 				</span>
+				{props.isOnEarlierRubric && <EarlierRubricTag />}
 				{hasCriteria && (
 					<span className="picks">
 						<ShowPick choice={props.choice} pairs={pairs} cases={cases} />
@@ -637,50 +641,53 @@ export function CaseList(props: {
 				)}
 			</div>
 			{props.offer}
-			{hasCriteria && (
-				<CasesBand
-					box={bandBox}
-					list={list}
-					names={names}
-					questions={props.questions}
-					deltaOn={deltaOn}
-					a={a}
-					b={b}
-				/>
-			)}
-			<div className="plist" data-component="CasePick" ref={list}>
-				{/* one list: a case that goes to another group is moved there, not drawn anew at a guessed height */}
-				{groups.flatMap(({ stand, byCase }) => [
-					stand && (
-						<GroupBand
-							key={`band: ${stand}`}
-							stand={stand}
-							version={b}
-							count={byCase.length}
-						/>
-					),
-					...byCase.map(([name, rows]) => (
-						<CaseGrid
-							key={name}
-							name={name}
-							rows={rows}
-							summary={summaryOf.get(name)}
-							deltaOn={deltaOn}
-							a={a}
-							b={b}
-							standings={standings}
-							places={places}
-							replaysToCome={rows.length ? 0 : (props.replaysToCome ?? 0)}
-							isInRound={stand === "in this wave"}
-							isDisputed={props.disputed.includes(name)}
-							{...(rows.some(({ id }) => id === shown) ? { shown } : {})}
-							onPair={props.onPair}
-						/>
-					)),
-				])}
-				{hasUntried && <UntriedGroup version={b} untried={untried} />}
+			{/* the sideways bar is the cases' alone: none under what stands over them */}
+			<div>
+				{hasCriteria && (
+					<CasesBand
+						box={bandBox}
+						list={list}
+						names={names}
+						questions={props.questions}
+						deltaOn={deltaOn}
+						a={a}
+						b={b}
+					/>
+				)}
+				<div className="plist" data-component="CasePick" ref={list}>
+					{/* one list: a case that goes to another group is moved there, not drawn anew at a guessed height */}
+					{groups.flatMap(({ stand, byCase }) => [
+						stand && (
+							<GroupBand
+								key={`band: ${stand}`}
+								stand={stand}
+								version={b}
+								count={byCase.length}
+							/>
+						),
+						...byCase.map(([name, rows]) => (
+							<CaseGrid
+								key={name}
+								name={name}
+								rows={rows}
+								summary={summaryOf.get(name)}
+								deltaOn={deltaOn}
+								a={a}
+								b={b}
+								standings={standings}
+								places={places}
+								replaysToCome={rows.length ? 0 : (props.replaysToCome ?? 0)}
+								isInRound={stand === "in this wave"}
+								isDisputed={props.disputed.includes(name)}
+								{...(rows.some(({ id }) => id === shown) ? { shown } : {})}
+								onPair={props.onPair}
+							/>
+						)),
+					])}
+					{hasUntried && <UntriedGroup version={b} untried={untried} />}
+				</div>
+				<SidewaysBar of={list} />
 			</div>
-			<SidewaysBar of={list} />
 		</section>
 	);
 }

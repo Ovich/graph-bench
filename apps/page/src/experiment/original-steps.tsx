@@ -23,9 +23,10 @@ const StepThere = (props: {
 	name: string;
 	count: string;
 	says?: string;
-	isNow?: boolean;
+	/** Done where it is neither. */
+	is?: "now" | "away";
 }) => (
-	<div className={props.isNow ? "now" : "done"}>
+	<div className={props.is ?? "done"}>
 		<b>{props.name}</b>
 		<span className="count">
 			{props.count}
@@ -35,19 +36,24 @@ const StepThere = (props: {
 	</div>
 );
 
-/** Connected, said of a server that answers alone; an app without one, by when it was last seen. */
+/** Connected, said of a server that answers alone; else when the app was last seen: a server's last answer, or a run. */
 function AppStep({ instance }: { instance: InstanceState | null }) {
-	const { servers = [], notAttached = [] } = instance ?? {};
+	const { servers = [], notAttached = [], status } = instance ?? {};
 	if (servers.some(({ up }) => up))
 		return <StepThere name="your app" count="connected" />;
-	const last = [...notAttached, ...servers.flatMap(({ graphs }) => graphs)]
-		.map(({ lastRunAt = "" }) => lastRunAt)
+	const last = [
+		...[...notAttached, ...servers.flatMap(({ graphs }) => graphs)].map(
+			({ lastRunAt = "" }) => lastRunAt,
+		),
+		...servers.map(({ url }) => status?.servers[url]?.lastSeenAt ?? ""),
+	]
 		.sort()
 		.at(-1);
 	const seen = last && lastWordsOf(last, Date.now());
 	return seen ? (
 		<StepThere
 			name="your app"
+			is="away"
 			count={`last seen ${seen}${/ (min|h)$/.test(seen) ? " ago" : ""}`}
 		/>
 	) : (
@@ -64,7 +70,7 @@ function CasesStep({ experiment }: { experiment: OverviewExperiment }) {
 		<StepThere
 			name="cases"
 			count={`${recorded} recorded`}
-			{...(now ? { isNow: true, says: `${now} running` } : {})}
+			{...(now ? { is: "now", says: `${now} running` } : {})}
 		/>
 	);
 }

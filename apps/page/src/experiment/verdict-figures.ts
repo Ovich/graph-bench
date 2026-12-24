@@ -1,5 +1,6 @@
 // A result in words and figures: its one word, its mark, its figure, its interval; and the days and times beside them.
 import {
+	type ComparisonState,
 	type CriterionGrader,
 	type CriterionVerdict,
 	type OverviewVerdict,
@@ -45,6 +46,12 @@ export function resultOf(
 /** `12 cases`, `9 cases, counted as 2` where some are of one thread or have the same input (runs-cases-waves#D41). */
 export const casesWordsOf = (cases: number, counted: number): string =>
 	`${countOf(cases, "case")}${counted === cases ? "" : `, counted as ${counted}`}`;
+
+/** Whether its figures are of a rubric changed since: they stay until the new one is judged. */
+export const isOnEarlierRubric = (
+	comparison: Pick<ComparisonState, "rubric" | "rubricNow"> | undefined,
+): boolean =>
+	comparison !== undefined && comparison.rubric < comparison.rubricNow;
 
 /** `+48`, `−10`, `0`; "" before it is judged (V6-2: the contracts' score words, as show and compare say them). */
 export function figureOf(verdict: OverviewVerdict): string {

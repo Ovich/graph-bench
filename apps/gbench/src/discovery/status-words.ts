@@ -12,7 +12,12 @@ import type { VerbContext } from "../lib/verb-handler";
 import { Project } from "../project";
 import type { Records } from "../records";
 import { openDiscovery, type ServerView } from "./attached-servers";
-import { isServedNow, lastSeenLine, notServedLine } from "./brief-serving";
+import {
+	isServedNow,
+	lastSeenAtOf,
+	lastSeenLine,
+	notServedLine,
+} from "./brief-serving";
 import { AUTH_ENV } from "./consts";
 import { notAnsweringWords, unreachableWords } from "./unreachable-words";
 
@@ -59,6 +64,7 @@ export function serverStatusOf(
 			const hook = hooked.get(server.url);
 			const notServed = notServedLine(server);
 			const lastSeen = lastSeenLine(server);
+			const lastSeenAt = lastSeenAtOf(server);
 			return [
 				server.url,
 				{
@@ -70,6 +76,7 @@ export function serverStatusOf(
 						: {}),
 					...(notServed ? { notServed } : {}),
 					...(lastSeen ? { lastSeen } : {}),
+					...(lastSeenAt ? { lastSeenAt } : {}),
 				},
 			];
 		}),

@@ -23,7 +23,7 @@ import { mainQuestionOf, questionsOf } from "./questions";
 import { comparisonDetailsOf } from "./result-details";
 import { StageSteps } from "./stage";
 import { boxDurationOf } from "./stage-time";
-import { dayTimeOf, sinceOf } from "./verdict-figures";
+import { dayTimeOf, isOnEarlierRubric, sinceOf } from "./verdict-figures";
 import { Tag } from "./verdict-parts";
 import { DecidedTag, placeOf, ResultWord, stageOf } from "./version-list";
 import { showWave } from "./wave-segments";
@@ -407,6 +407,7 @@ export function VersionPanel(props: {
 					a={a}
 					b={name}
 					disputed={detail.experiment.disputed}
+					isOnEarlierRubric={isOnEarlierRubric(detail.comparison)}
 					now={experiment.now}
 					questions={questions}
 					mainQuestion={mainQuestionOf(detail)}

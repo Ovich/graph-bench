@@ -278,6 +278,8 @@ export interface ServerStatusWords {
 	notServed?: string;
 	/** IS-3: a server not up, what it served when last seen: `last seen serving 5 graphs (22:35)`, an older day with its date (D4-8). */
 	lastSeen?: string;
+	/** ISO: its last answer, a server not up; absent where this bench had none. */
+	lastSeenAt?: string;
 }
 
 /**

@@ -9,6 +9,8 @@ import {
 import { DataGrid } from "../lib/data-grid";
 import { answeredWordsOf, CriterionName } from "./criterion-name";
 import { questionGroupsOf, questionsOf } from "./questions";
+import { isOnEarlierRubric } from "./verdict-figures";
+import { EarlierRubricPart } from "./verdict-parts";
 
 /** `9 of 14 yes`, `3.4 of 5`. */
 const answersWords = (own: OwnAnswers) =>
@@ -72,7 +74,12 @@ export function OriginalGrid(props: {
 				},
 				{
 					key: "own",
-					head: "The original",
+					head: (
+						<>
+							The original
+							{isOnEarlierRubric(detail.comparison) && <EarlierRubricPart />}
+						</>
+					),
 					fills: true,
 					cell: (verdict) => (
 						<OwnAnswer

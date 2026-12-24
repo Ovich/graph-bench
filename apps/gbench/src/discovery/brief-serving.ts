@@ -35,13 +35,13 @@ export function notServedLine(server: ServerView): string | undefined {
 		: undefined;
 }
 
-/** When this bench last had an answer from a server not up now, epoch ms; undefined when it never had one. */
-function lastAnswerAtOf(server: ServerView): number | undefined {
+/** ISO: when this bench last had an answer from a server not up now; undefined when it never had one. */
+export function lastSeenAtOf(server: ServerView): string | undefined {
 	const { reachability } = server;
 	return (reachability.kind === "reloading" ||
 		reachability.kind === "cant-reach") &&
 		reachability.lastAnswerAt > 0
-		? reachability.lastAnswerAt
+		? new Date(reachability.lastAnswerAt).toISOString()
 		: undefined;
 }
 
@@ -56,9 +56,9 @@ export function lastSeenLine(
 	if (isServedNow(server)) return undefined;
 	const seen = server.graphs.filter((graph) => graph.state !== "gone").length;
 	if (!seen) return undefined;
-	const at = lastAnswerAtOf(server);
+	const at = lastSeenAtOf(server);
 	// D4-8: today's time alone, an older day's date with it
-	return `last seen serving ${plural(seen, "graph")}${at === undefined ? "" : ` (${localTimeOfDayText(new Date(at).toISOString(), now)})`}`;
+	return `last seen serving ${plural(seen, "graph")}${at === undefined ? "" : ` (${localTimeOfDayText(at, now)})`}`;
 }
 
 /** The graph ids a `next:` may name: a served server's, not gone from it. */
@@ -75,12 +75,10 @@ export function servedGraphIds(servers: ServerView[]): string[] {
 /** D8: `--json` keeps every graph, each with `served`; IS-5: a server not up, when it was last seen answering. */
 export function withServedFlags(servers: ServerView[]) {
 	return servers.map((server) => {
-		const lastAnswerAt = lastAnswerAtOf(server);
+		const lastSeenAt = lastSeenAtOf(server);
 		return {
 			...server,
-			...(lastAnswerAt === undefined
-				? {}
-				: { lastSeenAt: new Date(lastAnswerAt).toISOString() }),
+			...(lastSeenAt === undefined ? {} : { lastSeenAt }),
 			graphs: server.graphs.map((graph) => ({
 				...graph,
 				served: isGraphServedNow(server, graph),

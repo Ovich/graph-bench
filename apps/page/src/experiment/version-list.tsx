@@ -31,7 +31,7 @@ import { Shadow } from "./shadow";
 import { StageTrack } from "./stage";
 import { stepOf } from "./steps";
 import { resultOf, toldOf } from "./verdict-figures";
-import { Tag } from "./verdict-parts";
+import { EarlierRubricTag, Tag } from "./verdict-parts";
 
 type Decided = NonNullable<OverviewVersion["decided"]>;
 
@@ -107,7 +107,7 @@ function WhatChanged(props: {
 			<span>{version.why}</span>
 			{version.against && <small>against {version.against}</small>}
 			<DecidedTag decided={version.decided} />
-			{version.earlierQuestions && <Tag>earlier rubric</Tag>}
+			{version.earlierQuestions && <EarlierRubricTag />}
 			{!version.progress && (
 				<GuardsWorse verdicts={resultVerdictsOf(props.experiment, version)} />
 			)}
@@ -134,14 +134,16 @@ export function ResultWord({ experiment, version }: Shown) {
 	);
 }
 
-/** `2 running`, `2 replayed` while they wait for their judge, `8 of 12`: how many of the cases it is judged on. */
+/** `2 running`, `2 replayed` while they wait for their judge, `8 judging` again on a changed rubric, `8 of 12`: how many of the
+ * cases it is judged on. */
 function CasesTried({ experiment, version }: Shown) {
 	const { stands, name } = version;
 	// its row is as high before any stand is known
 	if (!stands) return <span className="cases-tried" />;
 	const running = casesIn(stands, "in this wave");
 	// in short, its row as high: the squares and the head of its cases say "not judged" beside it
-	const waiting = version.inRound?.length ? casesIn(stands, "replayed") : 0;
+	const waiting = version.progress ? casesIn(stands, "replayed") : 0;
+	const isAnew = version.earlierQuestions && isJudging(version);
 	return (
 		<span className="cases-tried">
 			<CaseCover version={name} stands={stands} cases={experiment.everyCase} />
@@ -155,7 +157,7 @@ function CasesTried({ experiment, version }: Shown) {
 				{running
 					? `${running} running`
 					: waiting
-						? `${waiting} replayed`
+						? `${waiting} ${isAnew ? "judging" : "replayed"}`
 						: `${casesIn(stands, "judged")} of ${stands.length}`}
 			</small>
 		</span>

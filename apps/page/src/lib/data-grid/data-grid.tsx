@@ -105,7 +105,15 @@ function headsIn(
 			(each) => Math.ceil(drawn.measureText(each).width),
 			columns[at]?.hasHeadInOneLine ? 1 : lines,
 		);
-		const around = [style.paddingLeft, style.paddingRight]
+		// its own room, and what its parts keep between them
+		const around = [
+			style.paddingLeft,
+			style.paddingRight,
+			...[...cell.children].flatMap((part) => {
+				const its = getComputedStyle(part);
+				return [its.marginLeft, its.marginRight];
+			}),
+		]
 			.map(Number.parseFloat)
 			.reduce((sum, each) => sum + each, 0);
 		return words + around + 1;

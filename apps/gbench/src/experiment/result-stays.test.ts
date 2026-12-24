@@ -142,6 +142,10 @@ test("V1-4: while a new wave is replayed then judged, the version keeps its last
 	expect(seen(shop).comparisons.map(({ n, tookOn }) => [n, tookOn])).toEqual([
 		[after, [before]],
 	]);
+	// and there a pair left open, by the same name on the same two replays
+	const pairsOf = (n: number) => shop.records.comparisons.get(n)?.setup.pairs;
+	expect(pairsOf(before)?.length).toBe(18);
+	expect(pairsOf(after)).toEqual(expect.arrayContaining(pairsOf(before) ?? []));
 });
 
 test("F40: a new wave judged on questions changed since: no case leaves the version's list or the original's, at any moment, on whichever comparison the page still reads", async () => {
@@ -242,6 +246,84 @@ test("what was judged stays counted: the rubric changes after two waves, and no 
 		said: 7,
 		isEarlier: false,
 	});
+});
+
+/** By case, where a version stands on it. */
+const standsByCase = (shop: Shop, name: string) => {
+	const [experiment] = Overview.of(shop.records).experiments;
+	const { stands = [] } =
+		experiment?.versions.find((each) => each.name === name) ?? {};
+	return new Map(
+		stands.map((stand, at) => [experiment?.everyCase?.[at]?.case, stand]),
+	);
+};
+
+test("judged again on a changed rubric, no case added: its figures stay, on the earlier rubric; its squares and its wave count with the line, from none", async () => {
+	const shop = await started();
+	await shop.judged(shop.tryIt(shop.worktree("a", SOONER), { cases: "4" }));
+	await shop.judged(shop.tryIt("v1", { cases: "6" }));
+	const before = versionSeen(shop, "v1")?.result;
+	shop.write(FILE.replace("    kind:", "    facts:"));
+	const covers: number[] = [];
+	const read = () => {
+		const version = versionSeen(shop, "v1");
+		if (version?.progress?.doing !== "judging") return;
+		if (version.result !== before) return;
+		expect(version.earlierQuestions).toBe(true);
+		expect(version.inRound).toHaveLength(6);
+		const { judged, running } = coverOf(shop, "v1");
+		expect(judged + running).toBe(6);
+		// a case is three replays of the line's count
+		expect(judged * 3).toBeLessThanOrEqual(version.progress.done);
+		covers.push(judged);
+	};
+	await watched(shop, () => shop.judged(shop.tryIt("v1")), read);
+	expect(covers[0]).toBe(0);
+	expect(covers).toEqual([...covers].sort((one, other) => one - other));
+	expect(versionSeen(shop, "v1")?.result).toBeGreaterThan(before ?? 0);
+	expect(versionSeen(shop, "v1")?.earlierQuestions).toBeUndefined();
+	expect(coverOf(shop, "v1")).toEqual({ judged: 6, running: 0 });
+});
+
+test("the original during a further wave: a case of its squares is judged when its own replays all are, on every criterion", async () => {
+	const shop = await started();
+	await shop.judged(shop.tryIt(shop.worktree("a", SOONER), { cases: "2" }));
+	const counts = new Set<number>();
+	const read = async () => {
+		const stands = standsByCase(shop, "original");
+		const { pairs } = (await versionReplaysResponse(
+			shop.records,
+			"1",
+			"original",
+		).json()) as ComparisonDetail;
+		const judged = [...Map.groupBy(pairs, (row) => row.case)].flatMap(
+			([name, its]) =>
+				its.every(
+					({ toReplay, readings }) =>
+						!toReplay && !readings.some(({ pending }) => pending),
+				)
+					? [name]
+					: [],
+		);
+		expect(
+			[...stands].flatMap(([name, stand]) =>
+				stand === "judged" ? [name] : [],
+			),
+		).toEqual(expect.arrayContaining(judged));
+		expect(
+			[...stands.values()].filter((stand) => stand === "judged"),
+		).toHaveLength(judged.length);
+		counts.add(judged.length);
+	};
+	const reads: Promise<void>[] = [];
+	await watched(
+		shop,
+		() => shop.judged(shop.tryIt("v1", { cases: "6" })),
+		() => reads.push(read()),
+	);
+	await Promise.all(reads);
+	await read();
+	expect([counts.has(2), counts.has(6)]).toEqual([true, true]);
 });
 
 test("while a wave is judged, a case stands as judged the moment all its own replays are, the other still in the wave (prototype 1381, moment 2)", async () => {

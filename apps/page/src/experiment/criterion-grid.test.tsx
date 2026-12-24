@@ -93,6 +93,28 @@ test("a question not judged has its noise band's two marks, no interval and no w
 	expect(row).toMatch(/<span class="xp-mute">· <\/span>not judged/);
 });
 
+test("at the scale's end the interval and the noise band each say they reach it, the band before: the line stops short of its bracket", () => {
+	const wide = {
+		...tone,
+		winRate: { value: 0.5, low: 0, high: 1 },
+		spread: { low: 0, high: 1 },
+	};
+	const html = renderToStaticMarkup(
+		<CriterionGrid
+			{...props}
+			detail={
+				{
+					...detail,
+					comparison: { ...detail.comparison, verdicts: [wide] },
+				} as ComparisonDetail
+			}
+		/>,
+	);
+	expect(html).toMatch(
+		/<s [^>]*class="at-low at-high".*?<i class="cut-low cut-high"/,
+	);
+});
+
 test("nothing judged: every question has its axis from the start, the one to improve too, and no words", () => {
 	const none = { deltas: [], standing: "not judged yet" as const };
 	const html = renderToStaticMarkup(

@@ -43,6 +43,7 @@ import {
 	comparisonsShown,
 	comparisonTimesOf,
 	isJudged,
+	judgedAnewIn,
 	newestComparisonOf,
 } from "./standing-comparison";
 import {
@@ -616,9 +617,13 @@ function experimentShown(
 						name,
 					);
 			const stopped = Halts.stopOf(records, state.n, name);
-			const waves = addedByWave(record.setup, name);
-			const round = waves.at(-1);
 			const against = referenceOf(records, record, name);
+			const waves = addedByWave(record.setup, name);
+			// judged again on a changed rubric, all its cases are the line's, whichever its last wave added
+			const anew = judgedAnewIn(records, record, against, name);
+			const round = anew
+				? [...new Set(anew.setup.pairs.map((pair) => pair.case))]
+				: waves.at(-1)?.map((each) => each.case);
 			const itself = original ? itselfOf(records, record) : undefined;
 			const isUnjudged = comparisons
 				.filter(({ b }) => b === name)
@@ -707,7 +712,7 @@ function experimentShown(
 					state.versions.some((each) => !each.original && isAtWork(each.name))
 				) &&
 				!Work.isConfirming(records)
-					? { inRound: round.map((each) => each.case) }
+					? { inRound: round }
 					: {}),
 			};
 		},

@@ -234,6 +234,24 @@ test("connected is said of a server that answers alone; an app without one, by w
 	expect(seenAt(Date.now() - 30 * 3_600_000)).toBe("last seen yesterday");
 });
 
+test("the app's server stopped: last seen at its last answer, whenever its last run was, and not as a step done", () => {
+	const url = "http://127.0.0.1:4791";
+	const ago = (minutes: number) =>
+		new Date(Date.now() - minutes * 60_000).toISOString();
+	const its = {
+		servers: [{ url, up: false, graphs: [{ lastRunAt: ago(18) }] }],
+		status: { servers: { [url]: { state: "", lastSeenAt: ago(2) } } },
+	} as unknown as Partial<InstanceState>;
+	const strip = renderToStaticMarkup(
+		<ExperimentsInstance value={{ ...instance, ...its }}>
+			<Screen {...firstMoment("ready")} />
+		</ExperimentsInstance>,
+	);
+	expect(strip).toContain(
+		'<div class="away"><b>your app</b><span class="count">last seen 2 min ago</span>',
+	);
+});
+
 test("a judging of the original that stopped half way says so at its head too, never that it is done", () => {
 	const [experiment = NO_EXPERIMENT] =
 		firstMoment("ready").overview.experiments;
