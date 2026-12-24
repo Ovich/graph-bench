@@ -1,6 +1,11 @@
 // Of every case of an experiment, those a version was tried on and those it wasn't, with what the original has on each: the
 // page's list and `show` count and say the same (runs-cases-waves#D28).
-import type { PartlyJudged, UntriedCase } from "@graph-bench/contracts";
+import type {
+	CaseStand,
+	PartlyJudged,
+	PerCase,
+	UntriedCase,
+} from "@graph-bench/contracts";
 import { CONVERSATIONS_LEAST, pairRowsOf } from "../compare";
 import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
@@ -114,6 +119,68 @@ export function partlyJudged(
 		? { judged: of - untried - lacking.length, of, untried, unjudged }
 		: undefined;
 }
+
+/** Where a version stands on every case, by its place among them; none while it has no replay and no line runs it. */
+export function caseStandsOf(
+	records: Records,
+	experiment: ExperimentRecord,
+	version: string,
+	inRound: readonly string[] = [],
+): CaseStand[] | undefined {
+	const every = casesSoFar(records, experiment);
+	const isOriginal = version === originalIn(records, experiment);
+	const { replayed, judged } = replayedAndJudged(records, experiment, version);
+	if (!every.length || !(replayed.size || inRound.length)) return undefined;
+	const untried = new Set(
+		untriedOf(records, experiment, version).map((each) => each.case),
+	);
+	const confirming = confirmingOn(experiment.setup, version);
+	const isItselfJudged =
+		isOriginal && itselfOf(records, experiment) !== undefined;
+	return every.map((each): CaseStand => {
+		if (inRound.includes(each.case)) return "in this round";
+		if (untried.has(each.case)) return "not tried";
+		return judged.has(each.case) ||
+			confirming.has(each.case) ||
+			(isItselfJudged && replayed.has(each.case))
+			? "judged"
+			: "not judged";
+	});
+}
+
+/** What a case of it took so far; none before a replay of its own is in. */
+export const perCaseOf = (
+	records: Records,
+	{ n, opened }: ExperimentRecord,
+	version: string,
+): PerCase | undefined =>
+	records.keptUntilChanged(
+		`per case of exp:${n}/${version}`,
+		() => {
+			const its = records.samples
+				.headsNamed(
+					records.experiments
+						.held(n)
+						.filter((each) => each.version === version)
+						.map(({ sampleId }) => sampleId),
+				)
+				// one kept from another experiment took none of this one's time
+				.filter(({ at }) => at >= opened)
+				.map((each) => ({ ...each, to: Date.parse(each.at) }))
+				.sort((one, other) => one.to - one.ms - (other.to - other.ms));
+			if (!its.length) return undefined;
+			let ms = 0;
+			let until = 0;
+			for (const { to, ms: took } of its) {
+				ms += Math.max(0, to - Math.max(until, to - took));
+				until = Math.max(until, to);
+			}
+			const cases = new Set(its.map(({ caseName }) => caseName)).size;
+			const dollars = its.reduce((sum, { cost }) => sum + cost, 0) / cases;
+			return { ms: ms / cases, ...(dollars ? { dollars } : {}) };
+		},
+		"experiments",
+	);
 
 /** Whether `finish` confirmed it: decided, whatever it was tried on. */
 const isConfirmed = (

@@ -79,6 +79,22 @@ export const casesSoFar = (
 		experiment.ended ? "experiments" : "records",
 	);
 
+/** Them as the overview names them. */
+export const everyCaseOf = (
+	records: Records,
+	experiment: ExperimentRecord,
+): Pick<OverviewExperiment, "everyCase"> => {
+	const its = casesSoFar(records, experiment);
+	return its.length
+		? {
+				everyCase: its.map(({ case: name, recorded }) => ({
+					case: name,
+					...(recorded ? { opens: recorded.opens } : {}),
+				})),
+			}
+		: {};
+};
+
 /** Where these cases were taken: one no line asked for yet is read whole from its run, once, as a run over never changes. */
 function placesOf(
 	records: Records,

@@ -91,6 +91,11 @@ test("V1-4: while a new wave is replayed then judged, the version keeps its last
 			kept.add(JSON.stringify([version.result, seen(shop).comparisons]));
 			// D33: the four the line runs, whichever are done of them
 			expect(version.inRound?.length).toBe(4);
+			expect(
+				Overview.of(shop.records)
+					.experiments[0]?.versions.find(({ name }) => name === "v1")
+					?.stands?.filter((each) => each === "in this round"),
+			).toHaveLength(4);
 			if (version.result === before) details.push(detailOf(shop, before));
 			// show reads the judges' answers in: the last of them there, the new result is
 			const shown = show(shop, "v1");

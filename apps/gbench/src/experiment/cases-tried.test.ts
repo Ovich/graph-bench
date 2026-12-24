@@ -6,7 +6,7 @@ import {
 	versionReplaysResponse,
 } from "../instance/comparison-route";
 import { Overview } from "./overview";
-import { recordConversations, type Shop, shopWith } from "./shop.fixture";
+import { FILE, recordConversations, type Shop, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 
 setDefaultTimeout(60_000);
@@ -223,5 +223,37 @@ test("judged in part: how many of all, those not tried and those only to judge a
 	expect([partlyOf(shop, "v1"), partlyOf(shop, "original")]).toEqual([
 		{ judged: 7, of: 8, untried: 1, unjudged: 0 },
 		{ judged: 7, of: 8, untried: 1, unjudged: 0 },
+	]);
+});
+
+test("where each version stands on every case, by the case's place whatever the version, and what a case of it took (#D37)", async () => {
+	const shop = await onOneOfSeven();
+	recordConversations(shop.records, 1, { first: 7 });
+	const [its] = Overview.of(shop.records).experiments;
+	const places = its?.everyCase?.map((each) => each.case) ?? [];
+	expect(places).toHaveLength(8);
+	expect(its?.everyCase?.[0]?.opens).toStartWith("question of r");
+	const at = (name: string) => its?.versions.find((each) => each.name === name);
+	expect(at("v1")?.stands).toEqual(
+		places.map((name) => (name === "r3" ? "judged" : "not tried")),
+	);
+	expect(at("original")?.stands).toEqual(
+		places.map((name) => (name === "r8" ? "not tried" : "judged")),
+	);
+	expect(at("v1")?.perCase?.ms).toBeGreaterThan(0);
+});
+
+test("replayed and not judged is neither judged nor not tried (#D37)", async () => {
+	const shop = shopWith({ conversations: 7 });
+	open.push(shop);
+	await shop.start();
+	await shop.judged(shop.tryIt(shop.worktree("a", "Monday"), { cases: "2" }));
+	shop.write(FILE.replace("kind:", "facts:"));
+	await shop.judged(shop.tryIt("original", { cases: "7" }));
+	const v1 = Overview.of(shop.records).experiments[0]?.versions.at(-1);
+	expect([...(v1?.stands ?? [])].sort()).toEqual([
+		"not judged",
+		"not judged",
+		...Array(5).fill("not tried"),
 	]);
 });
