@@ -36,6 +36,7 @@ test("the rail counts every line the list holds: experiments and the drafted one
 			file: "warmer.experiment.md",
 			at: "2026-12-22T21:00:00.000Z",
 			done: 3,
+			budget: {},
 		} as unknown as ExperimentSetup & { path: string });
 		// a drafted one alone is a line of the list: the rail says so
 		expect(listed()).toBe(1);

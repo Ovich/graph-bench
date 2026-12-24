@@ -6,8 +6,9 @@ import type { ExperimentsOverview } from "@graph-bench/contracts";
 import { expect, test } from "@playwright/test";
 import { experiment, setupAt } from "../src/experiment/experiment.fixture";
 
-// The experiments' list with an experiment `start --dry-run` checked, at the two sizes that decide, in both themes: nothing
-// goes sideways; a draft has its line and no page (runs-cases-waves#D24), its old address lands on the list; the list is read as it opens and at each return, never live. The instance runs under a scratch HOME; its experiments answer is stood in for.
+// Setup shown on the page (prototype setup-progress): the experiments overview with an experiment `start --dry-run` checked,
+// at the two sizes that decide, in both themes: nothing goes sideways, and the draft opens and closes by the keyboard alone (Enter, then Esc), the
+// focus back on its line; the list is read as it opens and at each return, never live. The instance runs under a scratch HOME; its experiments answer is stood in for.
 const entry = resolve(import.meta.dirname, "../../gbench/src/main.ts");
 
 // scrollbars drawn, as a person sees them: Chromium headless hides them, and the room they take
@@ -59,7 +60,9 @@ test("an experiment's draft, at 1920 and 1536, light and dark", async ({
 		await page.goto(opened.data.url);
 		await page.getByTestId("experiments-entry").click();
 		const line = page.getByTestId("setup-line");
+		const steps = page.locator('[data-component="SetupSteps"]');
 		await expect(line).toContainText("next: the person's yes to a budget");
+		await expect(steps).toHaveCount(0);
 		await expect(line).toHaveAttribute("data-component", "ExperimentLine");
 		for (const colorScheme of ["light", "dark"] as const)
 			for (const viewport of [
@@ -85,15 +88,32 @@ test("an experiment's draft, at 1920 and 1536, light and dark", async ({
 						{ message: at },
 					)
 					.toEqual([]);
+				// by the keyboard alone: the draft opens at its own address, Esc goes back to its line
+				await line.focus();
+				await page.keyboard.press("Enter");
+				await expect(steps, at).toBeVisible();
+				await expect(page).toHaveURL(/#setup:experiments\/intake\.yaml$/);
+				await expect(steps).toContainText("your yes to a budget");
+				await expect(
+					page.locator('[data-component="Crumbs"] [aria-current="page"]'),
+				).toBeFocused();
+				await page.keyboard.press("Escape");
+				await expect(steps, at).toHaveCount(0);
+				await expect(line).toBeFocused();
 			}
+		// at its address: a reload keeps it, Back leaves it for the list
 		await line.click();
-		await expect(line).toBeVisible();
-		await page.goto(`${opened.data.url}#setup:experiments/intake.yaml`);
-		await expect(line).toBeVisible();
-		// started meanwhile: the list is there without it
-		shown = { ...overview, setups: [] };
+		await expect(steps).toBeVisible();
+		await expect(page).toHaveURL(/#setup:/);
 		await page.reload();
+		await expect(steps).toBeVisible();
+		await page.goBack();
+		await expect(line).toBeVisible();
+		// started meanwhile: its line opens nothing that is gone, the list is there again without it
+		shown = { ...overview, setups: [] };
+		await line.click();
 		await expect(page.getByTestId("overview-empty")).toBeVisible();
+		await expect(page).toHaveURL(/#experiments$/);
 	} finally {
 		await page.unrouteAll({ behavior: "ignoreErrors" });
 		gbench("--stop");

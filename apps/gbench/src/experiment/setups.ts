@@ -21,18 +21,26 @@ export function setupNoted(
 	const unfilled =
 		read.unfilled.length +
 		read.faults.filter(({ why }) => why.startsWith("fill:")).length;
-	const written = file ? questionsOf(file).length : 0;
+	const questions = file ? questionsOf(file) : [];
+	const guardrails = questions.filter(({ guardrail }) => guardrail).length;
+	const written = questions.length;
+	const at = new Date().toISOString();
 	records.setups.put({
 		path,
 		file: relative(folder, path).replaceAll("\\", "/"),
 		graph: file?.workOn.graph ?? before?.graph ?? "",
+		...(file?.workOn.step ? { step: file.workOn.step } : {}),
 		...(file?.see && !file.see.includes("<fill:") ? { goal: file.see } : {}),
-		at: new Date().toISOString(),
+		at,
 		done: written && !unfilled ? 2 : 1,
+		drafted: { at: before?.drafted.at ?? at },
 		questions: {
 			written,
 			of: Math.max(written, before?.questions.of ?? 1),
+			better: written - guardrails,
+			mustNotWorsen: guardrails,
 		},
+		budget: {},
 	});
 }
 
@@ -40,10 +48,22 @@ export function setupNoted(
 export const setupsHeld = (records: Records) =>
 	records.setups.list().filter(({ path }) => existsSync(path));
 
-/** The setups, newest first: ready to start once the person gave a budget. */
+/** The setups, newest first, the budget as the person gave it: ready to start once there is one. */
 export function setupsOf(records: Records): ExperimentSetup[] {
-	const hasBudget = spendingOf(records)?.cap.dollars !== undefined;
-	return setupsHeld(records).map(({ path: _path, ...setup }) =>
-		setup.done === 2 && hasBudget ? { ...setup, done: 3 } : setup,
-	);
+	const spending = spendingOf(records);
+	const given = spending?.cap.dollars;
+	return setupsHeld(records).map(({ path, ...setup }) => {
+		// V5-m4: the newest ended experiment of the same file, which this setup starts another after
+		const after = records.experiments
+			.list()
+			.find(
+				({ state, setup: { file } }) => state === "ended" && file.path === path,
+			)?.n;
+		return {
+			...setup,
+			...(setup.done === 2 && given !== undefined ? { done: 3 as const } : {}),
+			budget: given === undefined ? {} : { given },
+			...(after === undefined ? {} : { after }),
+		};
+	});
 }

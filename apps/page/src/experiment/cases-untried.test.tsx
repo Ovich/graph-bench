@@ -36,7 +36,6 @@ function Listed(props: {
 			untried={props.untried}
 			a="original"
 			b={props.b ?? "v1"}
-			disputed={[]}
 			unanswered="not judged yet"
 			questions={new Map()}
 			choice={props.filter ? { ...choice, filter: props.filter } : choice}

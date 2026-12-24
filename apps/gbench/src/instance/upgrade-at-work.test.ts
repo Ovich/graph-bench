@@ -57,7 +57,9 @@ function olderRecords(
 			graph: "agent",
 			at: new Date().toISOString(),
 			done: 1,
-			questions: { written: 0, of: 1 },
+			drafted: { at: new Date().toISOString() },
+			questions: { written: 0, of: 1, better: 0, mustNotWorsen: 0 },
+			budget: {},
 		});
 	const { recordsFolder } = records.project;
 	records.close();

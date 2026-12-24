@@ -1,5 +1,5 @@
 // Every place of the Experiments screen, read from the address the page carries in its `lab` field: every experiment, one
-// of them down to a pair, its labels, a sample's run, the call labs and one lab. The only place the
+// of them down to a pair, a draft not started, what one is made of, its labels, a sample's run, the call labs and one lab. The only place the
 // page reads or writes these text forms; an address with `:` or `/` is never a lab's name, which has neither.
 import {
 	type CalibrationPlace,
@@ -34,6 +34,10 @@ export const openedIn = ({
 export type ExperimentsPlace =
 	| { screen: "overview" }
 	| ({ screen: "experiment" } & ExperimentPlace)
+	/** One drafted and not started, by its file. */
+	| { screen: "draft"; file: string }
+	/** What an experiment is made of, at one set of its questions when named. */
+	| { screen: "setup"; experiment: number; rubric?: number }
 	| { screen: "calibration"; calibration: CalibrationPlace }
 	| { screen: "sample"; id: string }
 	| { screen: "labs" }
@@ -45,10 +49,16 @@ export const OVERVIEW_PATH = "/api/experiments";
 /** The call labs, listed (the scratch pad, node-replay#D8). */
 export const LABS_ADDRESS = "labs:";
 
-/** Addresses kept from pages there are no more: what an experiment was made of, now on its own; a draft, now its line in
- * the list (runs-cases-waves#D24). */
-const SETUP_BEFORE = /^exp:(\d+)\/setup(?:\/rubric:\d+)?$/;
-const DRAFT_BEFORE = /^setup:./;
+const SETUP = /^exp:(\d+)\/setup(?:\/rubric:(\d+))?$/;
+
+/** `exp:<n>/setup[/rubric:<k>]`: what experiment `n` is made of, at one set of its questions when named. */
+export const setupAddressOf = (experiment: number, rubric?: number): string =>
+	`exp:${experiment}/setup${rubric ? `/rubric:${rubric}` : ""}`;
+
+const DRAFT = /^setup:(.+)$/;
+
+/** `setup:experiments/intake.yaml`: the experiment that file drafts, until it is started. */
+export const draftAddressOf = (file: string): string => `setup:${file}`;
 
 const EXPERIMENT =
 	/^exp:(\d+)(?:\/(?:compare:(\d+)|([^/:]+))(?:\/(?:(p\d+)|([^/]+)))?)?$/;
@@ -68,10 +78,17 @@ export const experimentAddressOf = (place: ExperimentPlace): string => {
 };
 
 export function experimentsPlaceOf(address: string): ExperimentsPlace {
-	if (!address || DRAFT_BEFORE.test(address)) return { screen: "overview" };
+	if (!address) return { screen: "overview" };
 	if (address === LABS_ADDRESS) return { screen: "labs" };
-	const [, setupOf] = SETUP_BEFORE.exec(address) ?? [];
-	if (setupOf) return { screen: "experiment", experiment: Number(setupOf) };
+	const [, file] = DRAFT.exec(address) ?? [];
+	if (file) return { screen: "draft", file };
+	const [, setupOf, rubric] = SETUP.exec(address) ?? [];
+	if (setupOf)
+		return {
+			screen: "setup",
+			experiment: Number(setupOf),
+			...(rubric ? { rubric: Number(rubric) } : {}),
+		};
 	const calibration = calibrationPlaceOf(address);
 	if (calibration) return { screen: "calibration", calibration };
 	const [, experiment, comparison, version, pair, caseName] =
@@ -89,6 +106,8 @@ export function experimentsPlaceOf(address: string): ExperimentsPlace {
 	return { screen: "lab", name: address };
 }
 
-/** An address the hash keeps as it is: every one but the overview's own, which is none, and a lab's, which has its form. */
-export const isExperimentsAddress = (address: string): boolean =>
-	address !== "" && experimentsPlaceOf(address).screen !== "lab";
+/** An address the hash keeps as it is: every place but the overview and a lab, which have their own forms. */
+export const isExperimentsAddress = (address: string): boolean => {
+	const { screen } = experimentsPlaceOf(address);
+	return screen !== "overview" && screen !== "lab";
+};

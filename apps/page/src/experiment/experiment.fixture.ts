@@ -115,7 +115,7 @@ export const experiment: OverviewExperiment = {
 	],
 };
 
-/** An experiment before its first version: three cases played, its original alone. */
+/** An experiment before its first version: three conversations come in, the original run on two of them. */
 export const beforeAnyVersion: OverviewExperiment = {
 	n: 7,
 	question: "The reply says when they can start",
@@ -124,6 +124,23 @@ export const beforeAnyVersion: OverviewExperiment = {
 	step: "agent/write",
 	cases: 0,
 	recorded: 3,
+	conversations: [
+		{
+			id: "t1",
+			said: "I ran the night shift for two years and now I want days",
+			runs: 9,
+			cases: ["run-041"],
+			replays: { done: 3, of: 3 },
+		},
+		{
+			id: "t2",
+			said: "Can you help me with my application?",
+			runs: 4,
+			cases: ["run-042"],
+			replays: { done: 2, of: 3 },
+		},
+		{ id: "t3", said: "Hello", runs: 1, cases: [] },
+	],
 	spent: 0.09,
 	questions: [],
 	versions: [versionNamed("original")],
@@ -238,7 +255,10 @@ const drafted: ExperimentSetup = {
 	goal: "intake should place every result the CV states, nothing invented",
 	at: "2026-12-18T10:43:00.000Z",
 	done: 1,
-	questions: { written: 0, of: 2 },
+	step: "propose",
+	drafted: { at: "2026-12-18T10:43:00.000Z" },
+	questions: { written: 0, of: 2, better: 1, mustNotWorsen: 1 },
+	budget: {},
 };
 
 export const setupAt = (
@@ -248,5 +268,6 @@ export const setupAt = (
 	...drafted,
 	done,
 	...(done >= 2 && { questions: { ...drafted.questions, written: 2 } }),
+	...(done >= 3 && { budget: { given: 5 } }),
 	...more,
 });

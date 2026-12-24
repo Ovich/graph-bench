@@ -751,24 +751,6 @@
 	/* toward the ink: 4.5:1 on its fill in both themes */
 	color: color-mix(in srgb, var(--err) 85%, var(--ink));
 }
-/* each set of questions the experiment held, by number: the one shown in ink */
-.rubric-picks {
-	display: flex;
-	gap: 12px;
-	margin-bottom: 6px;
-}
-.xp .rubric-pick {
-	padding: 0;
-	border: 0;
-	background: none;
-	color: var(--mute);
-	font: var(--t2) var(--sans);
-	cursor: pointer;
-}
-.xp .rubric-pick[aria-pressed="true"] {
-	color: var(--ink);
-	font-weight: 600;
-}
 /* two replays of the same code that are not alike: neither is better */
 .xp .ab.differs {
 	color: var(--ink);
@@ -803,6 +785,12 @@
 .xp .both {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 12px;
+}
+/* the original's replays of a case, as many beside each other as are read whole */
+.xp .own-replays {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
 	gap: 12px;
 }
 .xp .both > div {

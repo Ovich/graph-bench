@@ -589,6 +589,7 @@ export function ExperimentPage(props: {
 					shown={open.length > 1 ? name : undefined}
 					onPlace={openVersion}
 					onShown={closeDeepest}
+					onAddress={onAddress}
 				/>
 			),
 		},

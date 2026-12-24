@@ -1,0 +1,68 @@
+/* What an experiment is made of, inside the experiment page's own frame. */
+.xp.xw h2 {
+	font: 600 var(--t5) var(--sans);
+	letter-spacing: -0.01em;
+}
+/* each set of questions it held, by number: the one shown in ink */
+.xp .xw-nth {
+	margin-left: 8px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--faint);
+	font: var(--t2) var(--sans);
+	cursor: pointer;
+}
+.xp .xw-nth[aria-pressed="true"] {
+	color: var(--ink);
+	font-weight: 600;
+}
+.xw-page {
+	padding: 18px 20px 48px;
+}
+/* its grids keep to its width, a wide one sideways within itself: never past the page's right edge (W-13) */
+.xw-wrap {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 32px;
+	max-width: 860px;
+}
+.xw-note {
+	display: grid;
+	gap: 8px;
+	max-width: 70ch;
+	padding: 24px 4px;
+	color: var(--faint);
+}
+.xw-step {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 14px;
+}
+.xw-figures {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 36px;
+}
+.xw-figure {
+	display: grid;
+}
+.xw-figure b {
+	font: 600 28px / 1.1 var(--sans);
+	letter-spacing: -0.02em;
+}
+.xw-figure b.muted {
+	color: var(--mute);
+}
+.xw-figure span {
+	color: var(--mute);
+	font-size: var(--t2);
+}
+@media (max-width: 640px) {
+	.xw-page {
+		padding: 12px;
+	}
+	.xw-figures {
+		gap: 20px;
+	}
+}
