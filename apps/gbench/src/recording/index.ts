@@ -26,6 +26,7 @@ import {
 	RECORD_ON_LINE,
 } from "../lib/command-lines";
 import { idsApart } from "../lib/ids-apart";
+import { localTimeOfDayText } from "../lib/local-time";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext, VerbHandler } from "../lib/verb-handler";
@@ -205,7 +206,7 @@ type CutRunning = (context: InstanceContext, recording: number) => number;
 const BY_PAGE_KEY = "recording:by-page";
 
 /**
- * `recording on for <project> (all its checkouts) (rec 3, since 12:01:05, by the page)`, and `(no hooked app
+ * `recording on for <project> (all its checkouts) (rec 3, since 12:01, by the page)`, its day before it on another one, and `(no hooked app
  * running)` while no hooked process writes its capture folder, never taken for a capture under way (T116a); off: undefined.
  */
 function onSinceOf(records: {
@@ -219,7 +220,7 @@ function onSinceOf(records: {
 		? ""
 		: " (no hooked app running)";
 	const by = records.meta.get(BY_PAGE_KEY) ? ", by the page" : "";
-	return `${onWordsOf(records.project)} (${nameOf(open)}, since ${localTimeOf(open.startedAt)}${by})${idle}`;
+	return `${onWordsOf(records.project)} (${nameOf(open)}, since ${localTimeOfDayText(open.startedAt)}${by})${idle}`;
 }
 
 /** `, 1 cut by stop` after what a stop kept; nothing when it cut none. */
