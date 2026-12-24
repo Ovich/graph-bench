@@ -27,8 +27,3 @@
 	color: var(--faint);
 	font-size: var(--t2);
 }
-/* its number, where its name has no room */
-.criterion-n {
-	color: var(--faint);
-	font: var(--t2) var(--sans);
-}

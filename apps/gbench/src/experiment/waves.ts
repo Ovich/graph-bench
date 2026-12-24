@@ -46,21 +46,6 @@ export const casesUsed = (setup: Asking): string[] => [
 	]),
 ];
 
-/** The cases a count drew and those named by hand, on any version's line, each in the order they were asked. */
-export function casesByHow(setup: Pick<Asking, "asked">): {
-	drawn: string[];
-	named: string[];
-} {
-	const { drawn = [], named = [] } = Object.groupBy(
-		wavesInOrder(setup),
-		({ picked }) => (picked ? "named" : "drawn"),
-	);
-	const of = (waves: readonly Wave[]) => [
-		...new Set(waves.flatMap(({ cases }) => cases)),
-	];
-	return { drawn: of(drawn), named: of(named) };
-}
-
 /** The waves a version runs on, in the order they were asked: its own, and, the original, those of whatever is judged against it. */
 function wavesRunBy(setup: Asking, version: string): Wave[] {
 	const [original, ...others] = setup.versions;
@@ -143,17 +128,14 @@ const firstTakenIn = (waves: readonly Wave[]): Map<string, string> =>
 	}, new Map<string, string>());
 
 /**
- * The cases a version works on and that no verdict of it counts: named, on any version's line, before this one drew them.
- * One it had drawn before it was named still counts: naming a loss never erases it (runs-cases-waves#D5).
+ * The cases a version works on that were named by hand for it, before it drew them: one a count drew is not picked, whoever
+ * named it before, nor one named after (runs-cases-waves#D43).
  */
 export function pickedOf(setup: Asking, version: string): string[] {
 	const named = firstTakenIn(
-		wavesInOrder(setup).filter(({ picked }) => picked === true),
+		wavesOf(setup, version).filter(({ picked }) => picked === true),
 	);
 	return [...firstTakenIn(wavesRunBy(setup, version))].flatMap(
-		([name, drawnAt]) => {
-			const namedAt = named.get(name);
-			return namedAt !== undefined && namedAt <= drawnAt ? [name] : [];
-		},
+		([name, takenAt]) => (named.get(name) === takenAt ? [name] : []),
 	);
 }

@@ -74,7 +74,7 @@ const itselfText = (verdict: CriterionVerdict): string =>
 		.filter(Boolean)
 		.join(" · ") ||
 	(hasResult(verdict)
-		? `judged on ${plural(verdict.deltas.length, "case")}, too few to say how far it moves by chance`
+		? `judged on ${plural(verdict.deltas.length, "case")}`
 		: "not judged yet");
 
 /** `  stopped · failed 3 in a row, TypeError`, until a later line of the version goes through. */

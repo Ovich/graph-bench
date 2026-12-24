@@ -9,7 +9,6 @@ import {
 	NOT_JUDGED,
 	type PairReadingSummary,
 	type PairRow,
-	type UntriedCase,
 } from "@graph-bench/contracts";
 import { memo } from "react";
 import { Explained } from "../lib/explained";
@@ -98,28 +97,32 @@ const PairToCome = ({
 const isToCome = ({ toReplay, readings }: PairRow) =>
 	toReplay || readings.every(({ pending }) => pending);
 
+/** A judges' pick, of the version read. */
+export const PICKED = { b: "better", a: "worse", t: "same", none: "" } as const;
+
 function Cell(props: {
 	row: PairRow;
 	reading: PairReadingSummary;
 	a: string;
 	b: string;
 	unanswered: Unanswered;
-	/** Too narrow for its words: its answer short, the words in its tooltip. */
-	isCompact: boolean;
 }) {
 	const { row, reading, a, b } = props;
-	// how far it is, in words where they fit (T50): never the version's answer before it has one
+	// how far it is, in words (T50): never the version's answer before it has one
 	if (reading.pending) {
 		return (
 			<span className="ab to-come" title={props.unanswered}>
-				{!props.isCompact && props.unanswered}
+				{props.unanswered}
 			</span>
 		);
 	}
-	const { words, short, lean, isSplit, title } = row.replays
+	const answer = row.replays
 		? replaysAnswerOf(reading, row.replays)
 		: pairAnswerOf(reading, a, b);
-	const told = props.isCompact ? `${words}\n${title}` : title;
+	const { lean, isSplit, title } = answer;
+	// which side was picked says how the version did; whose it was is in the tooltip (F47)
+	const words =
+		reading.bShare === undefined || row.replays ? answer.words : PICKED[lean];
 	// the dashed outline says what it means in its own tip, with what the pair answered
 	if (isSplit)
 		return (
@@ -127,14 +130,14 @@ function Cell(props: {
 				isInControl
 				isToldFirst
 				className={`ab ${lean} xp-split`}
-				says={<span className="tip-lines">{`${told}\n${DISAGREED_TIP}`}</span>}
+				says={<span className="tip-lines">{`${title}\n${DISAGREED_TIP}`}</span>}
 			>
-				{props.isCompact ? short : words}
+				{words}
 			</Explained>
 		);
 	return (
-		<span className={`ab ${lean}`} title={told}>
-			{props.isCompact ? short : words}
+		<span className={`ab ${lean}`} title={title}>
+			{words}
 		</span>
 	);
 }
@@ -143,11 +146,8 @@ function Cell(props: {
 export function UntriedCaseRow(props: {
 	name: string;
 	recorded?: CaseRecorded | undefined;
-	by: string;
-	/** What the original has there. */
-	original?: UntriedCase["original"];
 }) {
-	const { name, recorded, by, original } = props;
+	const { name, recorded } = props;
 	const whose = recorded?.title ?? (recorded && `“${recorded.opens}”`);
 	return (
 		<div
@@ -163,8 +163,7 @@ export function UntriedCaseRow(props: {
 				</span>
 				<span className="untried-words">
 					<span title={whose}>{whose}</span>
-					{original && <span>the original: {original}</span>}
-					<span>not tried by {by}</span>
+					<span>not replayed, not judged</span>
 				</span>
 			</div>
 		</div>
@@ -180,7 +179,6 @@ export const CaseGrid = memo(function CaseGrid(props: {
 	a: string;
 	b: string;
 	unanswered: Unanswered;
-	isCompact: boolean;
 	/** The line at work runs it (runs-cases-waves#D33). */
 	isInRound: boolean;
 	/** The pair open, when it is one of these. */
@@ -207,7 +205,9 @@ export const CaseGrid = memo(function CaseGrid(props: {
 					</span>
 					{summary?.picked && <Tag>picked</Tag>}
 				</span>
-				{props.isInRound && <span className="round-word">in this round</span>}
+				{summary?.goal && (
+					<span className={`case-went ${summary.goal}`}>{summary.goal}</span>
+				)}
 				<span className="delta">
 					<Delta summary={summary} on={props.deltaOn} a={a} b={b} />
 				</span>
@@ -236,7 +236,6 @@ export const CaseGrid = memo(function CaseGrid(props: {
 								key={reading.reading}
 								{...{ row, reading, a, b }}
 								unanswered={props.unanswered}
-								isCompact={props.isCompact}
 							/>
 						))
 					)}

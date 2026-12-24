@@ -30,13 +30,8 @@ export interface OverviewVerdict {
 	/** The cases those conversations hold: where as many as `n`, each is one case, counted as cases (as the CLI's). */
 	cases?: number;
 	moved?: { up: number; down: number };
-	/** V5-4: how many of what it counts a result needs, for why too few can't tell (CriterionVerdict's). */
-	needed?: number;
 	/** How its replays went; why there is no verdict (CriterionVerdict's). */
 	went?: ReplaysWent;
-	/** Sent no more (CriterionVerdict's). */
-	replays?: ReplaysWent;
-	picked?: ReplaysWent;
 	noVerdict?: string;
 	/** T14: the original against itself on it, drawn at the width of its own replays (CriterionVerdict's). */
 	spread?: { low: number; high: number };
@@ -97,8 +92,8 @@ export interface ExperimentStage {
 	at: 0 | 1 | 2 | 3 | 4 | 5;
 	done?: number;
 	of?: number;
-	/** What `done` and `of` count; `judgments` is sent no more (runs-cases-waves#D39), it goes once the page reads it no more. */
-	unit?: "cases" | "replays" | "replays judged" | "judgments";
+	/** What `done` and `of` count. */
+	unit?: "cases" | "replays" | "replays judged";
 	words: string;
 	/** While under way: when `done` last moved; a rate limit's next try. */
 	since?: string;
@@ -180,15 +175,15 @@ export interface WaveCase {
 	picked?: true;
 }
 
-/** A version judged on some of the experiment's cases alone, by the questions in force: what is missing, told apart as
- * who asks for more does another thing for each (runs-cases-waves#D28). */
-export interface PartlyJudged {
-	judged: number;
-	of: number;
-	/** To replay and judge. */
-	untried: number;
-	/** To judge alone. */
-	unjudged: number;
+/** Where a version stands on a case: judged by the questions in force; run by the line at work; asked of it and not judged,
+ * its replays in or not; or never tried (runs-cases-waves#D37). */
+export type CaseStand = "judged" | "in this wave" | "not judged" | "not tried";
+
+/** What a version's replays took so far, a case of it: the time some of them were out, whatever ran at once, and their cost. */
+export interface PerCase {
+	ms: number;
+	/** Absent where no price was known. */
+	dollars?: number;
 }
 
 export interface OverviewVersion {
@@ -220,8 +215,9 @@ export interface OverviewVersion {
 	waves?: WaveCase[][];
 	/** The cases the line at work on it runs, by name (runs-cases-waves#D33); absent at rest. */
 	inRound?: string[];
-	/** Absent once every case of the experiment is judged for it; with no rubric, and before any judge was asked. */
-	partly?: PartlyJudged;
+	/** By the place of each in the experiment's `everyCase`; absent while the version has no replay and none is sent. */
+	stands?: CaseStand[];
+	perCase?: PerCase;
 }
 
 /** An experiment in one line, as a list of them shows it. */
@@ -280,6 +276,9 @@ export interface OverviewExperiment extends ExperimentLine {
 	/** The conversations its versions were asked to run on, of those there are: `9 of 10 cases`. */
 	cases: number;
 	recorded: number;
+	/** Every case there is, in the order recorded, with what its conversation opens on: a place here is the same case for
+	 * every version (runs-cases-waves#D37). */
+	everyCase?: { case: string; opens?: string }[];
 	/** Each of them, in the order they came; until a version joins. */
 	conversations?: ConversationThere[];
 	playing?: PlayingStretch;

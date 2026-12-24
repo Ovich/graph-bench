@@ -9,17 +9,17 @@ const judged: ExperimentStage = {
 	words: "v1 judged",
 	done: 72,
 	of: 72,
-	unit: "judgments",
+	unit: "replays judged",
 	since: "2026-12-22T10:00:00.000Z",
 	times: [{ at: 3, name: "judging", done: 72, of: 72 }],
 };
 
-test("T123 (V2-20): judging with every judgment in reads done, and says no last progress", () => {
+test("T123 (V2-20): judging with every replay judged reads done, and says no last progress", () => {
 	const steps = renderToStaticMarkup(
 		<StageSteps stage={judged} version="v1" />,
 	);
 	expect(steps).toMatch(
-		/<div class="done"[^>]*><b>judging<\/b><span class="count">72 judgments<\/span>/,
+		/<div class="done"[^>]*><b>judging<\/b><span class="count">72 of 72 replays judged<\/span>/,
 	);
 	expect(steps).not.toContain('class="now"');
 	const track = renderToStaticMarkup(<StageTrack stage={judged} />);
@@ -61,7 +61,7 @@ test("the start's box says done; its tip when it started, ended and what it took
 			endedAt: "2026-12-22T10:02:00.000Z",
 		},
 	};
-	for (const confirmation of [undefined, { judgments: 264 }]) {
+	for (const confirmation of [undefined, { replays: 264 }]) {
 		const [box = ""] = renderToStaticMarkup(
 			<StageSteps stage={stage} version="v1" confirmation={confirmation} />,
 		).split("<b>original replays</b>");
@@ -75,10 +75,10 @@ test("the start's box says done; its tip when it started, ended and what it took
 test("V2-29: judge files waiting are said on the track, the brief's words, never a stalled 'last progress'", () => {
 	const waiting: ExperimentStage = {
 		at: 3,
-		words: "judging v1 · 0 of 48 judgments",
+		words: "judging v1 · 0 of 48 replays judged",
 		done: 0,
 		of: 48,
-		unit: "judgments",
+		unit: "replays judged",
 		since: "2026-12-22T10:00:00.000Z",
 		waiting: "3 judge files waiting: gbench judge",
 	};
@@ -140,13 +140,13 @@ test("the original's replays none was sent for: reused, from when they were", ()
 	);
 });
 
-test("what confirmed a version, opened: its judgments in its own box, the four before it only done", () => {
+test("what confirmed a version, opened: its replays judged in its own box, the four before it only done", () => {
 	const steps = renderToStaticMarkup(
 		<StageSteps
 			stage={{ ...judged, at: 5 }}
 			version="v1"
 			confirmation={{
-				judgments: 2640,
+				replays: 2640,
 				startedAt: "2026-12-22T10:00:00.000Z",
 				judgedAt: "2026-12-22T10:02:00.000Z",
 			}}
@@ -154,7 +154,7 @@ test("what confirmed a version, opened: its judgments in its own box, the four b
 	);
 	expect(steps.match(/<span class="count">done<\/span>/g)).toHaveLength(4);
 	expect(steps).toMatch(
-		/<b>confirmation<\/b><span class="count">2,640 judgments<span class="stage-time"[^>]*><span class="long">2 min · /,
+		/<b>confirmation<\/b><span class="count">2,640 replays judged<span class="stage-time"[^>]*><span class="long">2 min · /,
 	);
 });
 
@@ -310,13 +310,13 @@ test("V1-30: while a further wave is replayed the judging box keeps what is judg
 			],
 		},
 	};
-	expect(boxesOf(stage)[3]).toBe("now · judging · 18 judgments so far");
+	expect(boxesOf(stage)[3]).toBe("now · judging · 18 of 18 replays judged");
 	// a line stopped there, or none at work: nothing of it is under way
 	expect(
 		boxesOf({ ...stage, halt: { cause: "TypeError", who: "agent" } })[3],
-	).toBe("judging · 18 judgments so far");
+	).toBe("judging · 18 of 18 replays judged");
 	expect(boxesOf({ judged: { ...stage.judged, of: 60 } })[3]).toBe(
-		"now · judging · 18 of 60 judgments",
+		"now · judging · 18 of 60 replays judged",
 	);
 	const html = renderToStaticMarkup(
 		<StageSteps
@@ -329,7 +329,7 @@ test("V1-30: while a further wave is replayed the judging box keeps what is judg
 			([, button = "", told]) => [button.includes('class="done"'), told],
 		),
 	).toEqual([
-		[true, "Wave 1 · 18 of 18 judgments"],
+		[true, "Wave 1 · 18 of 18 replays judged"],
 		[false, "Wave 2 · not judged"],
 	]);
 });

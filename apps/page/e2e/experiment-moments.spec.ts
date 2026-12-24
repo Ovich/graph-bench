@@ -1,7 +1,3 @@
-import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
 import type {
 	ActivityRow,
 	ComparisonDetail,
@@ -9,88 +5,14 @@ import type {
 } from "@graph-bench/contracts";
 import { expect, type Page, test } from "@playwright/test";
 import { momentAnswerOf } from "./experiment-moments";
+import { openedOn, overOf } from "./moments-page";
 
 // An experiment at each of its moments (runs-cases-waves#D1, #D8, #D13), at the two sizes that decide, light and dark:
 // nothing cut, nothing sideways; before a version its conversations and the original's answers, then a version's result and
 // its first case in sight. The instance runs under a scratch HOME; its experiments answers are stood in for.
-const entry = resolve(import.meta.dirname, "../../gbench/src/main.ts");
 
 // scrollbars drawn, as a person sees them: Chromium headless hides them, and the room they take
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
-
-async function openedOn(
-	page: Page,
-	visit: (url: string) => Promise<void>,
-	/** The fixture's answer, as the test needs it. */
-	asAnswered = (answer: string) => answer,
-) {
-	const home = mkdtempSync(join(tmpdir(), "gbench-moments-"));
-	const project = join(home, "project");
-	mkdirSync(project);
-	const gbench = (...args: string[]) =>
-		spawnSync("bun", [entry, ...args], {
-			cwd: project,
-			windowsHide: true,
-			env: {
-				...process.env,
-				HOME: home,
-				USERPROFILE: home,
-				GBENCH_HOME: join(home, "bench-home"),
-				GBENCH_NO_HUB: "1",
-				GBENCH_NO_DISCOVER: "1",
-			},
-			encoding: "utf8",
-			timeout: 45_000,
-		});
-	try {
-		const opened = JSON.parse(gbench("--json").stdout) as {
-			data: { url: string };
-		};
-		await page.route("**/api/live", (route) =>
-			route.fulfill({
-				contentType: "text/event-stream",
-				body: 'retry: 600000\ndata: {"seq":1}\n\n',
-			}),
-		);
-		await page.route("**/api/activity*", (route) =>
-			route.fulfill({ json: [] }),
-		);
-		await page.route(/\/api\/(experiments|comparisons)/, (route) => {
-			const answer = momentAnswerOf(new URL(route.request().url()).pathname);
-			return answer
-				? route.fulfill({
-						contentType: "application/json",
-						body: asAnswered(JSON.stringify(answer)),
-					})
-				: route.fulfill({ status: 404, json: { error: "not found" } });
-		});
-		await visit(opened.data.url);
-	} finally {
-		await page.unrouteAll({ behavior: "ignoreErrors" });
-		gbench("--stop");
-	}
-}
-
-/** What the page cuts or scrolls sideways: its boxes that scroll, and its words wider than their cell with no way to read them whole. */
-const overOf = (page: Page) =>
-	page.evaluate(() => {
-		const nameOf = (box: Element) =>
-			`${box.closest("[data-component]")?.getAttribute("data-component")}: ${box.className} ${box.textContent?.slice(0, 40)}`;
-		const over = (box: Element) => box.scrollWidth > box.clientWidth + 1;
-		return [
-			...(over(document.documentElement) ? ["the page"] : []),
-			...[...document.querySelectorAll(".dg, .plist, [data-pane], .xp-list")]
-				.filter(over)
-				.map(nameOf),
-			...[
-				...document.querySelectorAll(
-					'[data-component="VersionList"] .dg-row > *, [data-component="CriterionGrid"] .dg-row > *, [data-component="CasesIn"] .dg-row > *',
-				),
-			]
-				.filter(over)
-				.map(nameOf),
-		];
-	});
 
 const VIEWPORTS = [
 	{ width: 1920, height: 950 },
@@ -183,7 +105,7 @@ test("before a version: a conversation's replays open what the original answered
 	});
 });
 
-test("the original judged against itself: a band and a segment a wave, two replays a row with the judges' answers, then the one left over; a case opens on all three, at its own address", async ({
+test("the original judged against itself: a segment a wave, two replays a row with the judges' answers, then the one left over; a case opens on all three, at its own address", async ({
 	page,
 }) => {
 	test.setTimeout(90_000);
@@ -191,8 +113,6 @@ test("the original judged against itself: a band and a segment a wave, two repla
 		await page.setViewportSize({ width: 1536, height: 730 });
 		await page.goto(`${url}#exp:1/original`);
 		const panel = page.getByTestId("panel-version");
-		const bands = panel.locator('[data-component="WaveBand"]');
-		await expect(bands).toHaveText(["Wave 2", "Wave 1"]);
 		const segments = panel.locator('[data-component="WaveSegments"]');
 		await expect(segments).toHaveCount(2);
 		await expect(panel.locator('[data-pair="p1"]')).toHaveText(
@@ -206,10 +126,11 @@ test("the original judged against itself: a band and a segment a wave, two repla
 		).toHaveCount(0);
 		await segments
 			.last()
-			.getByRole("button", { name: /^Wave 1/ })
+			.getByRole("button", { name: /^Wave 2/ })
 			.click();
-		await expect(bands.last()).toBeFocused();
-		await expect(bands.last()).toBeInViewport();
+		const added = panel.locator('[data-case="run-047"]');
+		await expect(added.locator("[data-pair]").first()).toBeFocused();
+		await expect(added).toBeInViewport();
 		// one open before it was judged with the first
 		await page.goto(`${url}#exp:1/original/p2`);
 		const sides = page.locator(
@@ -242,17 +163,17 @@ test("the original judged against itself: a band and a segment a wave, two repla
 	});
 });
 
-test("under six conversations a press on a count shows the cases that have such a replay, the picked one never in it; the original's row opens on its cases", async ({
+test("under six cases a press on a count shows the cases that have such a replay, a picked one too; the original's row opens on its cases", async ({
 	page,
 }) => {
 	test.setTimeout(90_000);
 	await openedOn(page, async (url) => {
 		await page.goto(`${url}#exp:2`);
 		const row = page.getByTestId("version-v1");
-		await expect(row).toContainText("7 better, 1 worse");
+		await expect(row).toContainText("can't tell");
 		await expect(
 			page.locator('[data-component="NoiseBand"]'),
-			"no band under six",
+			"no band before the original is read against itself",
 		).toHaveCount(0);
 		await row.click();
 		const panel = page.getByTestId("panel-version");
@@ -945,4 +866,82 @@ test("F40: another comparison takes the place of the one read, its first read fa
 			).toEqual([there]);
 			await page.goto("about:blank");
 		});
+});
+
+test("D40: left open on a version, the page opens the next as it starts, Back returns and it stays there; with a pair open it is offered on the top line", async ({
+	page,
+}) => {
+	test.setTimeout(90_000);
+	let hasStarted = false;
+	const beforeV4 = (answer: string) => {
+		const read = JSON.parse(answer) as Partial<ExperimentsOverview>;
+		if (hasStarted || !read.experiments) return answer;
+		return JSON.stringify({
+			...read,
+			experiments: read.experiments.map((each) => ({
+				...each,
+				versions: each.versions.filter(({ name }) => name !== "v4"),
+			})),
+		});
+	};
+	await openedOn(
+		page,
+		async (url) => {
+			await page.setViewportSize({ width: 1536, height: 730 });
+			// asked again at once, each answer newer: what the bench says when something changed
+			let seq = 1;
+			await page.route("**/api/live", (route) =>
+				route.fulfill({
+					contentType: "text/event-stream",
+					body: `retry: 300\ndata: {"seq":${seq++}}\n\n`,
+				}),
+			);
+			const row = page.getByTestId("version-v4");
+			const offered = page.getByTestId("version-started");
+			const openedAt = async (address: string) => {
+				hasStarted = false;
+				await page.goto("about:blank");
+				await page.goto(`${url}${address}`);
+				await expect(page.getByTestId("version-v3")).toBeAttached();
+				await expect(row).toHaveCount(0);
+			};
+
+			await openedAt("#exp:1/v3");
+			hasStarted = true;
+			await expect(page).toHaveURL(/#exp:1\/v4$/);
+			await expect(row).toHaveAttribute("aria-current", "true");
+			await row.click();
+			await expect(page, "pressed as the page goes there").toHaveURL(
+				/#exp:1\/v4$/,
+			);
+			await page.waitForTimeout(1_000);
+			await row.click();
+			await expect(page, "pressed later, it closes").toHaveURL(/#exp:1$/);
+			await page.goBack();
+			await expect(page).toHaveURL(/#exp:1\/v4$/);
+			await page.goBack();
+			await expect(page).toHaveURL(/#exp:1\/v3$/);
+			await page.waitForTimeout(1_000);
+			await expect(page, "back on v3 it stays").toHaveURL(/#exp:1\/v3$/);
+			await expect(offered).toHaveCount(0);
+
+			await openedAt("#exp:1/compare:13/p6");
+			hasStarted = true;
+			await expect(offered).toHaveText("v4 has started go to v4");
+			await expect(page).toHaveURL(/\/p6$/);
+			await page.screenshot({
+				path: test.info().outputPath("version-offered-1536.png"),
+			});
+			await page.keyboard.press("Escape");
+			await expect(page).toHaveURL(/#exp:1\/compare:13$/);
+			await page.waitForTimeout(1_000);
+			await expect(page, "a pair closed moves nothing").toHaveURL(
+				/#exp:1\/compare:13$/,
+			);
+			await offered.getByRole("button", { name: "go to v4" }).click();
+			await expect(page).toHaveURL(/#exp:1\/v4$/);
+			await expect(offered).toHaveCount(0);
+		},
+		beforeV4,
+	);
 });

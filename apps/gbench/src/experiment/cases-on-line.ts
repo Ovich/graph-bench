@@ -1,0 +1,53 @@
+// The cases a line takes, said with their names before it sends anything.
+import { Cases } from "../cases";
+import { plural } from "../lib/plural";
+import type { ExperimentRecord, Records } from "../records";
+import type { CasesTyped } from "./cases-picked";
+import { finalStepOf } from "./final-step";
+import { replaysMissing } from "./replays";
+
+/** Names listed on the line, a long list by its first ones. */
+const NAMED = 20;
+
+/**
+ * `  10 cases in all: 6 done, 4 to run: r4, r12, r15, r16`; fewer than asked, why. `wanted`: the replays asked of the
+ * version by case; `taken`: the cases this line runs.
+ */
+export function casesOnLineText(
+	records: Records,
+	{ n, setup }: Pick<ExperimentRecord, "n" | "setup">,
+	version: string,
+	{
+		wanted,
+		taken,
+		typed,
+	}: {
+		wanted: ReadonlyMap<string, number>;
+		taken: readonly string[];
+		typed?: CasesTyped | undefined;
+	},
+): string {
+	const through = finalStepOf(setup.file.read);
+	const lacking = new Set(
+		replaysMissing(records, {
+			n,
+			cases: Cases.named(records, [...wanted.keys()]),
+			versions: [version],
+			replaysOf: (_, name) => wanted.get(name) ?? 0,
+			...(through ? { through } : {}),
+		}).flatMap(({ found, reused }) => (reused ? [] : [found.name])),
+	);
+	const done = wanted.size - lacking.size;
+	const toRun = taken.filter((name) => lacking.has(name));
+	const inAll = done + toRun.length;
+	const isShort = typeof typed === "number" && inAll < typed;
+	const named =
+		toRun.length > NAMED
+			? `${toRun.slice(0, NAMED).join(", ")} and ${toRun.length - NAMED} more`
+			: toRun.join(", ");
+	const counts = [
+		...(done ? [`${done} done`] : []),
+		toRun.length ? `${toRun.length} to run: ${named}` : "none to run",
+	].join(", ");
+	return `  ${plural(inAll, "case")} in all${isShort ? `, not ${typed}, no other is recorded` : ""}: ${counts}`;
+}

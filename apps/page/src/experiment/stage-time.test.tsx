@@ -138,10 +138,10 @@ test("D2-6: a stopped judging box's tip says when it stopped and why; the check 
 	const cause = "12 files to judge and no judging agent asked for them in 60 s";
 	const halted: ExperimentStage = {
 		at: 3,
-		words: "judging v1 · 0 of 72 judgments, stopped",
+		words: "judging v1 · 0 of 72 replays judged, stopped",
 		done: 0,
 		of: 72,
-		unit: "judgments",
+		unit: "replays judged",
 		halt: { cause, who: "agent", at: iso(5) },
 		times: [
 			{ at: 1, name: "original replays", done: 18, of: 18, reused: 18 },
@@ -164,4 +164,44 @@ test("D2-6: a stopped judging box's tip says when it stopped and why; the check 
 	// the original's replays, every one reused: the box and its tip say so
 	expect(html).toMatch(/<b>original replays<\/b><span class="count">reused</);
 	expect(html).toContain("reused</dt><dd>18 from other experiments");
+});
+
+test("the judging step counts replays judged; its tip adds up to the judgments, carried over and new (runs-cases-waves#D39)", () => {
+	const html = renderToStaticMarkup(
+		<StageSteps
+			version="v3"
+			stage={{
+				at: 5,
+				words: "",
+				times: [
+					{
+						at: 3,
+						name: "judging",
+						done: 24,
+						of: 24,
+						sum: [
+							{ says: "replays judged", count: 24 },
+							{ says: "questions a judge answers", count: 4, by: "times" },
+							{ says: "same answer twice, judged once", count: 14, by: "less" },
+							{ says: "judgments", count: 1178, by: "is" },
+							{ says: "carried over", count: 95, by: "part" },
+						],
+					},
+				],
+			}}
+		/>,
+	);
+	expect(html).toContain('<span class="count">24 of 24 replays judged');
+	const [, sum = ""] = html.split('class="stage-tip-sum"');
+	expect(
+		[...sum.matchAll(/<dt>([^<]*)<\/dt><dd>([^/]*)<\/dd>/g)].map(
+			([, says, count = ""]) => `${says} ${count.replace(/<!-- -->/g, "")}`,
+		),
+	).toEqual([
+		"replays judged 24",
+		"questions a judge answers × 4",
+		"same answer twice, judged once − 14",
+		"judgments 1,178",
+		"carried over 95",
+	]);
 });

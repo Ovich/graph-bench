@@ -1,11 +1,10 @@
 // What a version's comparisons say, as the agent reads it (the evaluations design): each question under its word
-// (better, worse, can't tell, no loss seen, same), with what could still hide; how sure that is; the cases to look at; what it cost. No overall winner.
+// (better, worse, can't tell, no loss seen, same); how sure that is; the cases to look at; what it cost. No overall winner.
 import {
 	type ComparisonState,
 	type CriterionVerdict,
 	disagreedCountOf,
 	disagreedCountWords,
-	fewWordsOf,
 	identicalOutputsWordsOf,
 	judgeText,
 	missingText,
@@ -63,8 +62,7 @@ export const askedText = ({ name, by }: { name: string; by: AnsweredBy }) =>
 interface QuestionSays {
 	name: string;
 	by: AnsweredBy;
-	/** None under six conversations, where its replays say it (runs-cases-waves#D7). */
-	says?: QuestionWord;
+	says: QuestionWord;
 	/** `worse 6 · same 7 · better 11 · 24 replays`; none while not judged yet. */
 	text: string;
 	/** Against another version it was judged beside too. */
@@ -239,37 +237,25 @@ export function unreadTogether<
 	}));
 }
 
-/** How a question's replays went, and what more cases would settle it. */
-function movedText(verdict: CriterionVerdict, state: ComparisonState): string {
+/** How a question's replays went, its score and its interval, whatever its word (runs-cases-waves#D43). */
+function movedText(verdict: CriterionVerdict): string {
 	const { went, standing, identical, noVerdict } = verdict;
 	if (noVerdict) return noVerdict;
-	if (identical !== undefined) return "the same output on every case";
-	if (standing === "too few cases") return fewWordsOf(verdict);
-	if (standing === "not judged yet" || !went) return "";
-	const said = replaysWentWords(went);
-	switch (standingWordOf(verdict)) {
-		case "better": {
-			// V6-2: its score and interval, as compare and the page say them
-			const range = scoreRangeWordsOf(verdict);
-			return `${said}${range ? ` · ${range}` : ""}`;
-		}
-		case "same":
-			return `${said} · within ±${SAME_BAND} of no change`;
-		case "worse":
-			return said;
-		default: {
-			const { couldHide, more } = Compare.doubtOf(verdict, state.confidence);
-			return [
-				said,
-				...(verdict.guardrail
-					? [`up to ${plural(couldHide, "case")} down could hide`]
-					: []),
-				...(more
-					? [`${plural(more, "more conversation")} would settle it`]
-					: []),
-			].join(" · ");
-		}
-	}
+	if (standing === "not judged yet") return "";
+	const range = scoreRangeWordsOf(verdict);
+	if (!range) return "nothing to read on any case";
+	const word = standingWordOf(verdict);
+	return [
+		identical !== undefined
+			? "the same output on every case"
+			: went && replaysWentWords(went),
+		range,
+		word === "same" &&
+			identical === undefined &&
+			`within ±${SAME_BAND} of no change`,
+	]
+		.filter(Boolean)
+		.join(" · ");
 }
 
 /** The comparison read without some of its cases: what is disputed there decides nothing. */
@@ -358,12 +344,11 @@ function casesLost(records: Records, comparison: ComparisonRecord): CaseLost[] {
 export function questionReasonsOf(
 	records: Records,
 	comparison: ComparisonRecord,
-	state: ComparisonState,
 ): (verdict: CriterionVerdict) => string {
 	const pairs = pairRowsOf(records, comparison);
 	return (verdict) =>
 		[
-			movedText(verdict, state),
+			movedText(verdict),
 			disagreedCountWords(disagreedCountOf(pairs, verdict.reading)),
 		]
 			.filter(Boolean)
@@ -404,7 +389,7 @@ export function verdictOf(
 		)
 		.reduce((sum, each) => sum + each.cost, 0);
 	const what = records.versions.get(version)?.why;
-	const reasonOf = questionReasonsOf(records, comparison, state);
+	const reasonOf = questionReasonsOf(records, comparison);
 	const { a, b } = comparison.setup;
 	const yesOf = new Map(
 		yesAnswersOf(records, comparison).map((each) => [each.question, each]),
@@ -424,8 +409,7 @@ export function verdictOf(
 		...(notShared ? { notShared } : {}),
 		...(beside ? { beside: beside.version, besideComparison: beside.n } : {}),
 		questions: state.verdicts.map((verdict) => {
-			const isFew = verdict.standing === "too few cases" && !verdict.noVerdict;
-			const says = isFew ? undefined : questionWordOf(verdict);
+			const says = questionWordOf(verdict);
 			const than = beside?.verdicts.find(
 				(each) => each.reading === verdict.reading,
 			);
@@ -435,7 +419,7 @@ export function verdictOf(
 			return {
 				name: verdict.reading,
 				by: answeredBy(verdict),
-				...(says ? { says } : {}),
+				says,
 				text: reasonOf(verdict),
 				...(yes ? { yes } : {}),
 				...(answers && hasNo(answers) ? { hasNo: true as const } : {}),
@@ -444,7 +428,7 @@ export function verdictOf(
 					? { isFinal: true as const }
 					: {}),
 				...(than ? { againstBeside: standingWordOf(than) } : {}),
-				...(other && says && standingWordOf(other) !== says
+				...(other && standingWordOf(other) !== says
 					? { withoutDisputed: standingWordOf(other) }
 					: {}),
 			};
@@ -570,7 +554,7 @@ export function leftText(records: Records): string {
 	return `left ${moneyText(spending.left)}`;
 }
 
-/** `kind: 2 of 12 down, up to 4 could hide · against v2: worse`. */
+/** `kind: worse 6 · same 7 · better 11 · 24 replays · … · against v2: worse`. */
 export const questionLine = (
 	each: QuestionSays,
 	beside?: string,
@@ -767,7 +751,7 @@ export function nextOfVerdict(
 		: nextVersionOn(context, version);
 }
 
-/** `v3 · the day first · better says when · worse kind · against v2`; under six conversations, each question's replays. */
+/** `v3 · the day first · better says when · worse kind · against v2` */
 export function versionLine(
 	records: Records,
 	experiment: ExperimentRecord,
@@ -783,12 +767,7 @@ export function versionLine(
 	);
 	const verdicts =
 		(record && Compare.stateOf(records, record.n)?.verdicts) ?? [];
-	const isFew = ({ standing, noVerdict }: CriterionVerdict) =>
-		standing === "too few cases" && !noVerdict;
-	const byWord = Map.groupBy(
-		verdicts.filter((each) => !isFew(each)),
-		questionWordOf,
-	);
+	const byWord = Map.groupBy(verdicts, questionWordOf);
 	const says = (
 		[
 			"better",
@@ -819,12 +798,6 @@ export function versionLine(
 	return `  ${[
 		version,
 		what,
-		...verdicts
-			.filter(isFew)
-			.map(
-				(each) =>
-					`${each.reading}: ${fewWordsOf(each).replaceAll(" · ", ", ")}`,
-			),
 		...says,
 		record && record.setup.rubric < asked ? EARLIER_RUBRIC : undefined,
 		against && `against ${against}`,

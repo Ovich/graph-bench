@@ -20,8 +20,8 @@ import {
 	type RecordsReader,
 	versionNumbersOf,
 } from "../records";
-import { partialMarkOf, partlyJudged } from "./cases-tried";
-import { conversationsOf } from "./conversations-there";
+import { caseStandsOf, partialMarkOf, perCaseOf } from "./cases-tried";
+import { conversationsOf, everyCaseOf } from "./conversations-there";
 import { originalIn, referenceOf, stateOf } from "./experiment-state";
 import { Halts } from "./halts";
 import { heldReplays } from "./held-replays";
@@ -81,7 +81,6 @@ function verdictsShown(
 					n: each.n,
 					cases: each.cases,
 					moved: each.moved,
-					needed: each.needed,
 					...(each.went ? { went: each.went } : {}),
 					...(each.noVerdict ? { noVerdict: each.noVerdict } : {}),
 					...(each.winRate ? { winRate: each.winRate } : {}),
@@ -766,11 +765,18 @@ const withConversations = (
 			{
 				...each,
 				...conversationsOf(records, record),
+				...everyCaseOf(records, record),
 				// by their place: shown, a version may go by the experiment's own number
 				versions: each.versions.map((version, at) => {
 					const kept = record.setup.versions[at];
-					const partly = kept && partlyJudged(records, record, kept);
-					return partly ? { ...version, partly } : version;
+					if (!kept) return version;
+					const stands = caseStandsOf(records, record, kept, version.inRound);
+					const perCase = perCaseOf(records, record, kept);
+					return {
+						...version,
+						...(stands ? { stands } : {}),
+						...(perCase ? { perCase } : {}),
+					};
 				}),
 			},
 		];

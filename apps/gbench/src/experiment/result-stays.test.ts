@@ -91,6 +91,11 @@ test("V1-4: while a new wave is replayed then judged, the version keeps its last
 			kept.add(JSON.stringify([version.result, seen(shop).comparisons]));
 			// D33: the four the line runs, whichever are done of them
 			expect(version.inRound?.length).toBe(4);
+			expect(
+				Overview.of(shop.records)
+					.experiments[0]?.versions.find(({ name }) => name === "v1")
+					?.stands?.filter((each) => each === "in this wave"),
+			).toHaveLength(4);
 			if (version.result === before) details.push(detailOf(shop, before));
 			// show reads the judges' answers in: the last of them there, the new result is
 			const shown = show(shop, "v1");
@@ -151,7 +156,7 @@ test("F40: a new wave judged on questions changed since: no case leaves the vers
 	};
 	await watched(
 		shop,
-		() => shop.judged(shop.tryIt("v1", { cases: "6" })),
+		() => shop.judged(shop.tryIt("v1", { cases: "all" })),
 		read,
 	);
 	read();
@@ -354,15 +359,16 @@ test("the original's own work beside a version: 7 of 18 on its row until its rep
 	);
 });
 
-test("under six conversations `show compare:<n>` says how the replays went, as every other place: no score, no interval, no guardrail", async () => {
+test("on three cases `show compare:<n>` gives the word, the score and the interval, as on any number", async () => {
 	const shop = await started();
 	await shop.judged(shop.tryIt(shop.worktree("a", SOONER), { cases: "3" }));
 	// the first is the original against itself
 	const itself = showComparisonAnswer(shop.context, "compare:1").text;
-	expect(itself).toContain("says when (pairwise, write): 6/6 answered");
+	expect(itself).toContain(
+		"says when (pairwise, write): score 0, interval −100 to +100 · 6/6 answered",
+	);
 	const { text } = showComparisonAnswer(shop.context, "compare:2");
 	expect(text).toContain(
-		"says when (pairwise, write): v1 worse 0 · same 0 · better 9 · 9 replays",
+		"says when (pairwise, write): v1 no clear difference: −43 to +100 would look the same · worse 0 · same 0 · better 9 · 9 replays · score +100, interval −43 to +100",
 	);
-	expect(text).not.toMatch(/score|interval|guardrail/);
 });

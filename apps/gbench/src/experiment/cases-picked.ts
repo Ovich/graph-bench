@@ -18,12 +18,10 @@ import { originalIn, stepText } from "./experiment-state";
 import { Stopped } from "./stopped";
 import {
 	casesAskedOf,
-	casesByHow,
 	casesDrawn,
 	casesOfVersions,
 	casesUsed,
 	confirmingOn,
-	pickedOf,
 } from "./waves";
 
 /** A count of all, `all`, or names. */
@@ -47,9 +45,8 @@ export function casesTyped(typed: string): CasesTyped | undefined {
 /** The recorded cases a line chooses from, in the order a count takes them. */
 export interface CasesThere {
 	order: string[];
-	/** Every conversation there is, and of those the ones a count passes over, a case of theirs being picked by name. */
+	/** Every conversation there is. */
 	conversations: number;
-	picked: number;
 	listed: ListedCase[];
 	/** Those its versions were asked to run on already, still there to be named whatever was recorded since. */
 	met: string[];
@@ -90,9 +87,8 @@ export const casesFoundOf = (
 };
 
 /**
- * Every case a line can take now: one a conversation, those its version was asked first, then those a count drew for
- * another, so that every version meets the same ones. The conversation of a case named by hand is drawn for no version
- * but one that had drawn it before (runs-cases-waves#D5).
+ * Every case a line can take now: one a conversation, those its version was asked first, then those another was, so that
+ * every version meets the same ones, then the others. Whether a name or a count brought a case makes no difference.
  */
 export function casesThere(
 	context: Context,
@@ -104,28 +100,16 @@ export function casesThere(
 		context,
 		experiment,
 	);
-	const picked = version === undefined ? [] : pickedOf(setup, version);
-	const own = version === undefined ? [] : casesAskedOf(setup, version);
-	const { drawn, named } = casesByHow(setup);
-	const first = own.filter((name) => !picked.includes(name));
-	const never = named.filter((name) => !first.includes(name));
-	const conversations = [
-		...conversationsThere(context.records, listed, casesUsed(setup)).values(),
-	];
+	const drawn = casesDrawn(setup);
 	return {
 		order: drawOrder(context.records, listed, {
-			first,
+			first: version === undefined ? [] : casesAskedOf(setup, version),
 			drawn,
-			never,
 		}),
-		conversations: conversations.length,
-		picked: conversations.filter(
-			(names) =>
-				names.some((name) => never.includes(name)) &&
-				!names.some((name) => first.includes(name)),
-		).length,
+		conversations: conversationsThere(context.records, listed, casesUsed(setup))
+			.size,
 		listed,
-		met: casesDrawn(setup),
+		met: drawn,
 		of: stepText(setup.file.read.workOn),
 		lacking: { refused, silent, callsUnkept },
 	};
@@ -161,7 +145,6 @@ export function casesUnmet(
 		...there,
 		order,
 		conversations: conversations.size,
-		picked: 0,
 		listed: there.listed.filter((each) => conversations.has(each.conversation)),
 		met: first,
 	};
@@ -210,13 +193,12 @@ export function noneTaggedText(
 		: undefined;
 }
 
-/** `8 conversations`, or `8 conversations, 1 picked by name`: a picked case's is there, and a count never draws it (runs-cases-waves#D5). */
+/** `8 conversations`, those of the cases a version ran on among them. */
 export const conversationsText = (
-	{ conversations, picked }: Pick<CasesThere, "conversations" | "picked">,
+	{ conversations }: Pick<CasesThere, "conversations">,
 	/** Of what, or where, in the words that follow the count. */
 	where = "",
-): string =>
-	`${plural(conversations, "conversation")}${where && ` ${where}`}${picked ? `, ${picked} picked by name` : ""}`;
+): string => `${plural(conversations, "conversation")}${where && ` ${where}`}`;
 
 /** `9 conversations of shop/write`; none yet, why, as far as what was recorded says. */
 export const casesThereText = (there: CasesThere): string =>

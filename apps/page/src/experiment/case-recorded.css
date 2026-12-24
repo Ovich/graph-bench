@@ -1,3 +1,11 @@
+/* whose case it is and what was said there: held in sight while its answers go sideways (F47) */
+.xp :is(.case-conversation, .case-said) {
+	position: sticky;
+	left: 0;
+	z-index: 1;
+	justify-self: start;
+	max-width: 100cqi;
+}
 .case-conversation {
 	display: flex;
 	grid-column: 1 / -1;

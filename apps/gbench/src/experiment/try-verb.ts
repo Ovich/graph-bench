@@ -17,6 +17,7 @@ import type {
 } from "../records";
 import { VersionServerEnded } from "../versions";
 import { casesChecked } from "./cases-checked";
+import { casesOnLineText } from "./cases-on-line";
 import {
 	CASES_FORM,
 	casesPicked,
@@ -170,7 +171,20 @@ async function tried(
 		...(against ? { against } : {}),
 	});
 	const beside = besideIt(version, typed);
-	for (const each of [...beside, headOf(version)]) context.say?.(each);
+	for (const each of [
+		...beside,
+		headOf(version),
+		...(only
+			? []
+			: [
+					casesOnLineText(records, experiment, name, {
+						wanted: wantedOf(experiment.setup, name),
+						taken: casesOfLine(context, experiment, name, cases),
+						typed: cases,
+					}),
+				]),
+	])
+		context.say?.(each);
 	// T116c: the judging agent's line, once, wherever this line judges
 	if (!only && isForJudges(records, experiment, name))
 		context.say?.(judgingAgentBeside());

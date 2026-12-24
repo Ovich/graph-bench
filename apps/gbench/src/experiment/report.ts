@@ -66,7 +66,7 @@ function lookText({
 	const asked = `a result counts only when it is ${Number((confidence * 100).toFixed(1))} % sure`;
 	return [
 		look === 1
-			? `the first look at these conversations: ${asked}`
+			? `these cases looked at once: ${asked}`
 			: `look ${look} at these conversations${lookedIn.length ? `, ${lookedIn.map(experimentAddress).join(", ")} among them` : ""}: ${asked}, more than at the first, so that looking again cannot make one by chance${rubric > 1 ? "; the rubric changed on the way" : ""}`,
 	];
 }

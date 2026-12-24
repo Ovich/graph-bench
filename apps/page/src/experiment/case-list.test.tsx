@@ -155,7 +155,9 @@ test("what can be shown, each with how many there are: what has none is not offe
 		"a check fails · 0",
 	]);
 	// a number pressed in the results, in its words
-	expect(words({ went: "worse", on: "tone" })[1]).toBe("tone worse · 1 case");
+	expect(words({ replayWent: "better", on: "tone" })[1]).toBe(
+		"tone better · 1 case",
+	);
 });
 
 test("a question neither side answered is one dash, never two with an arrow", () => {
@@ -221,7 +223,7 @@ const orderIn = (html: string) =>
 
 test("each case is a grid: its name and its paired difference on its head line, its pairs under it, the criteria named once over all; unstable marked", () => {
 	const html = renderToStaticMarkup(<Listed />);
-	expect(html).toContain("4 cases from 1 conversation · 1 replay each");
+	expect(html).toContain("4 cases, counted as 1 · 1 replay each");
 	expect(html).not.toContain("1 pair<");
 	expect(html).toContain("Δ −1.00");
 	expect(html).toContain("Δ +0.50");
@@ -396,4 +398,31 @@ test("the original's replays each: those of a row counted, not the rows", () => 
 			row("c2", 3),
 		]),
 	).toBe(" · 3 replays each");
+});
+
+test("F47: the criteria keep their names and the answers their words at any number of them; past the panel's room the cases go sideways", async () => {
+	const long = "answers-the-question-asked";
+	const many = pairs.map((each) => ({
+		...each,
+		readings: [1, 2, 3, 4].flatMap((at) =>
+			each.readings.map((reading) => ({
+				...reading,
+				reading: `${long}-${reading.reading}-${at}`,
+			})),
+		),
+	}));
+	const html = renderToStaticMarkup(<Listed of={many} />);
+	const band = html.slice(0, html.indexOf('class="plist"'));
+	expect(band.replace(/<[^>]*>/g, "")).toContain(`${long}-tone-4`);
+	const cells = [
+		...html.matchAll(/class="ab [bat][^"]*"[^>]*>(?:<[^>]*>)*([^<]+)/g),
+	].map(([, words]) => words);
+	expect(new Set(cells)).toContain("better");
+	expect(new Set(cells)).toContain("✓ → ✕");
+	expect(
+		cells.filter((words) => /^[▲▼=]|^[+−]?\d+$/.test(words ?? "")),
+	).toEqual([]);
+	// each at its least room, known without the panel's
+	const wide = Number(/--wide:(\d+)px/.exec(html)?.[1]);
+	expect(wide).toBeGreaterThan(12 * 80);
 });

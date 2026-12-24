@@ -5,12 +5,12 @@ import {
 	type ComparisonState,
 	type CriterionVerdict,
 	casesText,
-	fewWordsOf,
 	type JudgeStanding,
 	missingText,
 	type PairJudgement,
 	partlyReadTexts,
 	type RubricCriterion,
+	replaysWentWords,
 	scoreRangeWordsOf,
 	scoreSpanWordsOf,
 	spreadWordsOf,
@@ -339,13 +339,6 @@ const percentText = (share = CONFIDENCE) =>
 
 const DELTAS_SHOWN = 5;
 
-/** Under six conversations its replays are all there is to say: no score, no interval (runs-cases-waves#D7). */
-const isFew = ({ standing }: CriterionVerdict) => standing === "too few cases";
-
-/** `better`, or, under six conversations, `worse 1 · same 0 · better 8 · 9 replays`. */
-const standingText = (verdict: CriterionVerdict) =>
-	isFew(verdict) ? fewWordsOf(verdict) : verdict.standing;
-
 /** `3 of 10 cases`. */
 const ofCases = (count: number, { n }: CriterionVerdict) =>
 	`${count} of ${plural(n, "case")}`;
@@ -389,8 +382,9 @@ function verdictLines(
 	const { a, b } = state;
 	const nodes = verdict.nodes.join(", ");
 	const figures = [
+		verdict.went && replaysWentWords(verdict.went),
 		// V6-2: in the one score unit show and the page say it in
-		isFew(verdict) ? undefined : scoreRangeWordsOf(verdict),
+		scoreRangeWordsOf(verdict),
 		verdict.sides &&
 			(verdict.grader === "programmatic"
 				? `pass ${a} ${percent(verdict.sides.a)}, ${b} ${percent(verdict.sides.b)}`
@@ -398,15 +392,15 @@ function verdictLines(
 	].filter(Boolean);
 	if (verdict.identical !== undefined)
 		return [
-			`  ${verdict.reading} (${verdict.grader}, ${nodes}): ${verdict.identical} pairs identical · tied`,
+			`  ${verdict.reading} (${verdict.grader}, ${nodes}): ${verdict.identical} pairs identical · tied · ${scoreRangeWordsOf(verdict)}`,
 		];
 	const said = [
-		`  ${verdict.reading} (${verdict.grader}, ${nodes}): ${state.selfCheck ? "" : `${b} ${standingText(verdict)}${beyondText(verdict)}`}`,
+		`  ${verdict.reading} (${verdict.grader}, ${nodes}): ${state.selfCheck ? "" : `${b} ${verdict.standing}${beyondText(verdict)}`}`,
 		...figures,
 		verdict.grader === "programmatic" || !verdict.answered.of
 			? undefined
 			: `${verdict.answered.count}/${verdict.answered.of} answered`,
-		verdict.guardrail && !isFew(verdict) && guardrailText(verdict),
+		verdict.guardrail && guardrailText(verdict),
 		spreadWordsOf(verdict),
 		verdict.selfCheck &&
 			`${verdict.selfCheck.measure} ${verdict.selfCheck.agreement ? `${verdict.selfCheck.agreement.count}/${verdict.selfCheck.agreement.of} ` : ""}${verdict.selfCheck.state}`,
@@ -450,7 +444,6 @@ function triedLines({
 	judging,
 	beside,
 	selfCheck,
-	verdicts,
 }: ComparisonState): string[] {
 	if (selfCheck) return [];
 	const chance =
@@ -462,10 +455,10 @@ function triedLines({
 		? ` · ${plural(triedSince, "version")} tried since`
 		: "";
 	const parent = beside?.verdicts.map(
-		(each) => `${each.reading} ${standingText(each)}`,
+		(each) => `${each.reading} ${each.standing}`,
 	);
 	return [
-		`  ${plural(tried, "version")} tried · ${chance}${verdicts.every(isFew) ? "" : ` · ${percentText(confidence)} intervals${confidence > CONFIDENCE ? ", worse at 95 %" : ""}`}${since}`,
+		`  ${plural(tried, "version")} tried · ${chance} · ${percentText(confidence)} intervals${confidence > CONFIDENCE ? ", worse at 95 %" : ""}${since}`,
 		...(parent
 			? [
 					`  beside ${beside?.version} (compare:${beside?.n}): ${parent.join(", ")}`,

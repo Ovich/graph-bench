@@ -146,21 +146,26 @@ test("the band is drawn at the width of a result's own replays: √3 narrower at
 	expect(halfAt(5, 5) / halfAt(10, 5)).toBeCloseTo(Math.sqrt(2), 9);
 });
 
-test("no band under six conversations", () => {
+test("a band from two cases, none on one", () => {
 	const itself = selfCheckOf(5);
-	const five = {
+	const countedAs = (threads: number) => ({
 		...itself.setup,
 		threads: Object.fromEntries(
-			Object.keys(itself.setup.threads).map((name, at) => [name, `t${at % 5}`]),
+			Object.keys(itself.setup.threads).map((name, at) => [
+				name,
+				`t${at % threads}`,
+			]),
 		),
-	};
-	const [drawn] = besideSpread(
-		itself.verdicts,
-		{ setup: five, verdicts: itself.verdicts },
-		3,
-		casesOf(itself),
-	);
-	expect(drawn?.spread).toBeUndefined();
+	});
+	const drawnOn = (threads: number) =>
+		besideSpread(
+			itself.verdicts,
+			{ setup: countedAs(threads), verdicts: itself.verdicts },
+			3,
+			casesOf(itself),
+		)[0]?.spread;
+	expect(drawnOn(1)).toBeUndefined();
+	expect(drawnOn(2)).toBeDefined();
 });
 
 test("V1-22: the band comes from the cases read alone, and stands beside a question not judged yet", () => {
@@ -176,7 +181,7 @@ test("V1-22: the band comes from the cases read alone, and stands beside a quest
 			1,
 			new Set([...casesOf(itself)].slice(0, cases)),
 		)[0]?.spread;
-	expect(drawnOn(5)).toBeUndefined();
+	expect(drawnOn(1)).toBeUndefined();
 	const [six, all] = [drawnOn(6), drawnOn(10)];
 	expect((six?.high ?? 0) - (six?.low ?? 0)).toBeGreaterThan(
 		(all?.high ?? 0) - (all?.low ?? 0),

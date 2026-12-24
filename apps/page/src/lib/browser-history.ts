@@ -33,6 +33,11 @@ if (typeof window !== "undefined")
 			{ capture: true },
 		);
 
+/** The page is about to leave, by itself, a place the person had chosen: Back returns there, as after a press of theirs. */
+export const nextIsAnEntry = (): void => {
+	isAskedSinceWritten = true;
+};
+
 /**
  * `place` is written to the URL's hash whenever its key changes: pushed when the person has pressed or typed since the
  * last entry, so Back returns; where the page moves on its own (its landing, a run or a tool it settles on after the

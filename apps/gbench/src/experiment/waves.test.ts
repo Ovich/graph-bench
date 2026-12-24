@@ -141,7 +141,7 @@ test("the page: a wave each, the progress of each, one comparison", async () => 
 	expect(Overview.of(shop.records).experiments[0]?.cases).toBe(3);
 }, 20_000);
 
-test("names, then a number: the names exactly, then so many conversations beside theirs; the answer says which were picked", async () => {
+test("names, then a number: the names exactly, then so many cases in all, theirs first; the answer says which were picked", async () => {
 	const shop = shopOf();
 	await shop.start();
 	const v1 = shop.worktree("v1", sooner);
@@ -155,7 +155,7 @@ test("names, then a number: the names exactly, then so many conversations beside
 	await shop.judged(shop.tryIt("v1", { cases: "4" }));
 	const { setup } = experimentOf(shop.records);
 	expect(new Set(casesAskedOf(setup, "v1"))).toEqual(
-		new Set([...late, ...order.slice(0, 4)]),
+		new Set([...late, ...order.slice(0, 2)]),
 	);
 	expect(pickedOf(setup, "v1").sort()).toEqual([...late].sort());
 	expect(new Set(shop.sent).size).toBe(shop.sent.length);

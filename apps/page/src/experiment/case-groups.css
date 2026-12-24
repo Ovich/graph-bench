@@ -1,0 +1,23 @@
+/* CaseBand: a group's cases start under it, a fill as every grid's group, no line */
+.xp .case-band {
+	margin: 14px 0 8px;
+	padding: 5px 10px;
+	border-radius: var(--r);
+	background: var(--bg);
+	color: var(--ink);
+	font: 600 var(--t2) / 20px var(--sans);
+	/* clear of the criteria's names, which stay over the cases */
+	scroll-margin-top: 52px;
+}
+.xp .plist > .case-band:first-child {
+	margin-top: 0;
+}
+/* over the cases, in sight while they go sideways */
+.xp .plist > :is(.case-band, .case-band-told) {
+	position: sticky;
+	left: 0;
+}
+.case-band-told {
+	margin: 6px 10px;
+	color: var(--mute);
+}

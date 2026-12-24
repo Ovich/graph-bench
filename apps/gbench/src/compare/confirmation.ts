@@ -24,7 +24,7 @@ function guardsText(guards: readonly CriterionVerdict[]): string {
 
 /**
  * Confirmed when one of the questions it rested on, those it was to win (the ones it was better on; every one, when it was
- * on none), is better again, none of them worse or on too few cases. A question that must not worsen is never rested on
+ * on none), is better again, none of them worse or with nothing to read. A question that must not worsen is never rested on
  * (T72): it held, or it got worse, and then nothing is confirmed. Another that got worse is said beside it. Where nothing was
  * asked that can be won, it is confirmed when every one held.
  */
@@ -53,11 +53,11 @@ export function confirmationOf(
 	if (empty.length)
 		return { isConfirmed: false, why: `nothing to read: ${namesOf(empty)}` };
 	const unread = guards.filter((each) => each.guardrail === "not checked");
-	const short = [...unread, ...is("too few cases")];
-	if (short.length)
+	const unsaid = [...unread, ...is("nothing to read")];
+	if (unsaid.length)
 		return {
 			isConfirmed: false,
-			why: `too few conversations to say: ${namesOf(short)}`,
+			why: `nothing to read on any case: ${namesOf(unsaid)}`,
 		};
 	if (!aims.length) {
 		const open = found.filter((each) => standingWordOf(each) === "can't tell");
