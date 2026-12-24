@@ -14,7 +14,7 @@ import {
 	type VerbRequest,
 	versionMissOf,
 } from "@graph-bench/contracts";
-import { Cases, inFewWords } from "../cases";
+import { inFewWords } from "../cases";
 import {
 	Compare,
 	judgesOf,
@@ -36,7 +36,7 @@ import type {
 	VersionRecord,
 } from "../records";
 import { FIX_AT_LOAD, Versions } from "../versions";
-import { casesThere, noCaseNext } from "./cases-picked";
+import { casesCountedText, casesThere, noCaseNext } from "./cases-picked";
 import { nextOfPartial, partialMarkOf, partialText } from "./cases-tried";
 import { conversationsOf } from "./conversations-there";
 import { mostKeptGraphOf } from "./draft";
@@ -466,12 +466,10 @@ function confirmingLines(
 		({ caseName }) => confirming.has(caseName) && !tried.has(caseName),
 	);
 	const names = [...new Set(held.map(({ caseName }) => caseName))];
-	// T123: counted in conversations, as finish counts them
-	const { threads } = Cases.countedOf(Cases.named(records, names));
 	const [first] = names;
 	return first
 		? [
-				`  to confirm: ${plural(held.length, "replay")} of ${plural(threads, "conversation")}, made by finish: ${shortList(names)}; one is read with ${gbenchLine("show", `${version}/${first}`)}`,
+				`  to confirm: ${plural(held.length, "replay")} of ${casesCountedText(records, names)}, made by finish: ${shortList(names)}; one is read with ${gbenchLine("show", `${version}/${first}`)}`,
 			]
 		: [];
 }

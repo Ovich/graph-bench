@@ -785,9 +785,12 @@ function sinceTurnOf(
 	const turn = State.turnOfText(since);
 	return (
 		turn ??
-		refused(context, "show", `--since takes turn:<n>, not ${since}`, [
-			gbenchLine("show", thread, "--changed", path, "--since", "turn:1"),
-		])
+		refused(
+			context,
+			"show",
+			`--since takes turn:<n>, the nth run of the thread, not ${since}`,
+			[gbenchLine("show", thread, "--changed", path, "--since", "turn:1")],
+		)
 	);
 }
 
@@ -976,7 +979,7 @@ function stateFormAnswer(
 			return refused(
 				context,
 				"show",
-				"--since turn:<n> reads a thread's turns: give the thread",
+				"--since turn:<n> reads a thread's runs from its nth on: give the thread",
 				[
 					gbenchLine(
 						"show",

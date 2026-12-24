@@ -162,16 +162,16 @@ A full walk splits the groups among two or three verifiers, each walking CLI and
 - **Surfaces:** `apps/gbench/src/experiment/**`, `apps/gbench/src/compare/**`, `apps/gbench/src/replay/**`, `apps/gbench/src/versions/**`, `apps/gbench/src/cases/**`, `apps/gbench/src/records/experiments-records.ts`, `apps/gbench/src/records/comparisons-records.ts`, `apps/gbench/src/instance/experiments-route.ts`, `apps/gbench/src/instance/comparison-route.ts`, `apps/gbench/src/instance/judge-watch.ts`, `packages/contracts/experiment*.ts`, `packages/contracts/comparison*.ts`, `apps/page/src/experiment/**`
 - **Scripted:** none.
 
-## F-experiment-app: an experiment on recorded app conversations
+## F-experiment-app: an experiment on recorded runs of an app
 
-- **Covers:** the client's real shape: `profile_reading_js` called from a node of the intake app under `record`, several conversations recorded, then `start`, `try`, `finish`; the store view of a root run.
+- **Covers:** the client's real shape: `profile_reading_js` called from a node of the intake app under `record`, several threads recorded, then `start`, `try`, `finish`; the store view of a root run.
 - **Env:** prepared · **Fixtures:** app-conversations, app-intake.
 - **Steps:**
   1. `gbench start <file>` on an experiment of `profile_reading_js` whose `cases:` name the recording; then `try --cases <n>`.
   2. Change the tags script; `try` with more cases.
   3. `finish <version> --confirm --cases <n>`, then `finish`, as the lines print them.
   4. `show <a root run of app-conversations> --store`; the same on the page.
-- **Judge:** the conversations are counted right, and a count takes one case of each, those drawn before first. A changed tags script re-tags and says "re-tagged N". The reader is checked on the recorded nested output (T134). "Wrote only what its seed already held" and "checked on replays only" appear where they apply. A root's store view shows its nested writes (T130). Try and finish end with a verdict as F-experiment-whole judges it.
+- **Judge:** the cases are counted right, and a count takes one case of each thread, those drawn before first. A changed tags script re-tags and says "re-tagged N". The reader is checked on the recorded nested output (T134). "Wrote only what its seed already held" and "checked on replays only" appear where they apply. A root's store view shows its nested writes (T130). Try and finish end with a verdict as F-experiment-whole judges it.
 - **Surfaces:** `apps/gbench/src/experiment/**`, `apps/gbench/src/cases/**`, `apps/gbench/src/recording/pool-tags.ts`, `apps/gbench/src/runs/app-runs.ts`, `apps/gbench/src/runs/run-nesting.ts`, `apps/gbench/src/compare/store-view.ts`, `examples/js-graph/scripts/intake-app.ts`, `examples/js-graph/src/intake/**`
 - **Scripted:** none.
 

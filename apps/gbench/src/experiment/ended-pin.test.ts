@@ -37,7 +37,7 @@ test("after finish, start opens a new one from today's commit; typed again on on
 	expect(shop.records.experiments.get(1)?.state).toBe("ended");
 	shop.commit(shop.folder, "it comes Tuesday");
 	expect((await shop.start()).text).toStartWith(
-		`exp:3 goes on · measured from ${head}, 1 commit ago · 24 conversations`,
+		`exp:3 goes on · measured from ${head}, 1 commit ago · 24 cases`,
 	);
 	expect(shop.records.experiments.running()?.n).toBe(3);
 });

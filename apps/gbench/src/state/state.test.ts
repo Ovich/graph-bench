@@ -138,7 +138,7 @@ describe("a thread of agent_py", () => {
 	test("the thread: one block per run, its turn", () => {
 		const shown = StateAnswers.thread(context, agent, thread, {});
 		expect(shown.text).toContain("2 runs");
-		expect(shown.text).toContain("agent_py/r2  turn 2");
+		expect(shown.text).toContain("agent_py/r2  run 2 of its thread");
 	});
 
 	test("--changed across turns, --since names the last writer", () => {
@@ -151,7 +151,7 @@ describe("a thread of agent_py", () => {
 		});
 		// V1-8: a turn the thread does not have is refused
 		expect(since.exit).toBe(EXIT.refused);
-		expect(since.text).toContain("no turn 3; it has 2 turns");
+		expect(since.text).toContain("no run 3; it has 2 runs");
 	});
 });
 
@@ -349,7 +349,7 @@ describe("field fixes 2: subgraph state (graph-bench-field-fixes-2)", () => {
 			.split("\n")
 			.filter((line) => line.includes("ns:refine@input:requirements"))
 			.join("\n");
-		expect(seeded).toContain("vs turn 1");
+		expect(seeded).toContain("vs run 1");
 		expect(seeded).toContain("keyed by id: 3 removed");
 		for (const key of ["r1", "r2", "r3"])
 			expect(seeded).toContain(`-[id=${key}]`);
@@ -434,7 +434,7 @@ describe("a subgraph's input step on a thread's later turn (the field project's 
 			verdict: n === 2 ? "met" : "open",
 		}));
 		const line = inputLine(fieldThread({ requirements: seeded }));
-		expect(line).toContain("vs turn 1");
+		expect(line).toContain("vs run 1");
 		expect(line).toContain(`[id=${hex32(2)}]`);
 		expect(line).not.toContain("value replaced");
 		expect(line).not.toContain("requirement 1");

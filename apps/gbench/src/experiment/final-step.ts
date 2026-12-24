@@ -109,7 +109,7 @@ export function finalUseOf(
 		return original.length
 			? {
 					text: `${step} ran on none of these cases: nothing improved here is seen there`,
-					doubt: "record conversations that come to it",
+					doubt: "record runs that come to it",
 				}
 			: undefined;
 	const text = `${seen} of ${plural(of, "case")} where what ${own} writes reaches ${step}`;

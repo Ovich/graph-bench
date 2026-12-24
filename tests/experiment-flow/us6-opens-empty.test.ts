@@ -86,7 +86,7 @@ agent:
 				}
 				const again = await gbench("start", "experiment.yaml");
 				expect(again.out).toContain("exp:1 goes on · measured from ");
-				expect(again.out).toContain(" · 2 conversations");
+				expect(again.out).toContain(" · 2 cases");
 
 				const work = join(dirname(folder), "work");
 				git(folder, "worktree", "add", "-q", work, "-b", "work", "HEAD");
@@ -100,7 +100,7 @@ agent:
 				const line = ["--cases", "3", "--replays", "1", "--wait", "8"];
 				const tried = await gbench("try", work, ...line);
 				expect(tried.out).toContain("v1");
-				expect(tried.out).toContain("2 conversations there, not 3");
+				expect(tried.out).toContain("2 cases there, not 3");
 				expect(tried.code, tried.out).toBe(0);
 				expect((await gbench("show")).out).toContain("4 replays");
 			} finally {

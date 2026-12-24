@@ -68,9 +68,7 @@ test("its folder and its branch gone, an earlier version is replayed again and f
 	git(shop.folder, "reflog", "expire", "--expire=now", "--all");
 	git(shop.folder, "gc", "-q", "--prune=now");
 	const answer = await shop.judged(shop.confirm("v1", "8"));
-	expect(answer.text).toContain(
-		"confirmed on 8 conversations no version had run on",
-	);
+	expect(answer.text).toContain("confirmed on 8 cases no version had run on");
 });
 
 test("building on an older version is a branch in the same folder; a folder already there is tried", async () => {

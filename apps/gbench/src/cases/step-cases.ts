@@ -82,4 +82,4 @@ export function stepCasesSaid(
 }
 
 const conversationsOfStep = (count: number, graph: string, step: string) =>
-	`${plural(count, "conversation")} of ${graph}/${step}`;
+	`${plural(count, "case")} of ${graph}/${step}`;

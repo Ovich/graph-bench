@@ -422,7 +422,7 @@ test("V1-16, V1-18, V1-19, V1-20: an unserved graph, a tag or a tag key no case 
 	expect(
 		await startedWith("recording:1", "recording:1, tags: [stage:none]"),
 	).toContain(
-		"\n  no case yet, recording is on\n  none of the 2 conversations there is tagged stage:none\n",
+		"\n  no case yet, recording is on\n  none of the 2 cases there is tagged stage:none\n",
 	);
 });
 
@@ -702,7 +702,7 @@ test.each([
 		const answer = await opened();
 		expect(answer.exit).toBe(EXIT.done);
 		expect(answer.text).toContain(
-			`\n  none of the 2 conversations there is tagged lang:en; case tags: ${fault}\n`,
+			`\n  none of the 2 cases there is tagged lang:en; case tags: ${fault}\n`,
 		);
 		const repair = "repair case-tags.mjs: it returns a list of key:value";
 		expect(answer.next).toEqual([repair]);
@@ -737,7 +737,7 @@ test("TAG-1: repaired, the program tags its cases again and nothing is said any 
 		["lang:en"],
 	]);
 	expect(Recording.briefLine(records)).not.toContain("case tags:");
-	expect((await opened()).text).toContain("2 conversations");
+	expect((await opened()).text).toContain("2 cases");
 	write(broken);
 	looked();
 	expect(Recording.briefLine(records)).toContain("case tags:");

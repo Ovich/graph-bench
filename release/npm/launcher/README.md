@@ -2,7 +2,7 @@
 
 A local bench for LangGraph apps, in Python or JS.
 
-It records what your graphs do, down to each model call, with its cost and its prompt cache. And it tells you whether a change of your code made the answers better: it replays your recorded conversations on the old code and on the new, and has the answers judged side by side by judges that don't know which is which.
+It records what your graphs do, down to each model call, with its cost and its prompt cache. And it tells you whether a change of your code made the answers better: it replays your recorded runs on the old code and on the new, and has the answers judged side by side by judges that don't know which is which.
 
 You rarely run it yourself. A coding agent does, with the `gbench` command: you give it a goal and a budget, it works on its own and tells you what it found. You look at a page on your machine when you want to.
 
@@ -65,8 +65,8 @@ Once a day, `gbench doctor` asks npm whether a newer version is out. It sends no
 
 ```sh
 gbench start experiment.yaml         # open the experiment on today's commit: what your graph plays from now on is its cases
-gbench try ../my-work --cases 8      # the last commit of that folder, replayed on 8 conversations and judged
-gbench finish v2 --confirm --cases 8 # check it on conversations no version was tried on
+gbench try ../my-work --cases 8      # the last commit of that folder, replayed on 8 cases and judged
+gbench finish v2 --confirm --cases 8 # check it on cases no version was tried on
 gbench finish                        # end it, and write the report
 ```
 

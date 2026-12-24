@@ -25,7 +25,7 @@ test("confirmed on cases no version ran on: the version and the original replaye
 	const answer = await shop.judged(shop.confirm(worktree, "8"));
 	expect(answer.exit).toBe(0);
 	expect(answer.text).toStartWith(
-		`v1 · it says: ${FIRST} · confirmed on 8 conversations no version had run on · better again: says when`,
+		`v1 · it says: ${FIRST} · confirmed on 8 cases no version had run on · better again: says when`,
 	);
 	expect(answer.text).toContain(
 		// m11: counted in conversations, as finish names them
@@ -44,7 +44,7 @@ test("confirmed on cases no version ran on: the version and the original replaye
 	expect(page).toStartWith(
 		"# exp:1 · Customers learn when their order arrives\n",
 	);
-	expect(page).toContain("confirmed on 8 conversations no version had run on");
+	expect(page).toContain("confirmed on 8 cases no version had run on");
 	expect(page).toContain("- the person: see, work_on, final");
 	// the same line again, and the same with no version: the same answer, nothing sent
 	expect((await shop.confirm(worktree)).text).toBe(answer.text);
@@ -56,7 +56,7 @@ test("confirmed on cases no version ran on: the version and the original replaye
 		folder: shop.folder,
 	});
 	expect(confirmedShown.text).toContain(
-		"\n  confirmed on 8 conversations no version had run on · better again: says when · held: kind, length\n",
+		"\n  confirmed on 8 cases no version had run on · better again: says when · held: kind, length\n",
 	);
 	expect(confirmedShown.text).toContain(
 		"new cases     says when (judge): better · worse 0 · same 0 · better 24 · 24 replays",
@@ -65,7 +65,7 @@ test("confirmed on cases no version ran on: the version and the original replaye
 	// m6: with no version, what was learnt: the version confirmed named, never its confirmation again
 	const learnt = await shop.finish();
 	expect(learnt.text).toStartWith(
-		"exp:1 ended: Customers learn when their order arrives\n  v1 confirmed on 8 conversations no version had run on: gbench show v1",
+		"exp:1 ended: Customers learn when their order arrives\n  v1 confirmed on 8 cases no version had run on: gbench show v1",
 	);
 	expect(shop.records.experiments.get(1)?.state).toBe("ended");
 	// V1-58: said of finishing alone, never as if the experiment had replayed nothing
@@ -88,7 +88,7 @@ test("confirmed on cases no version ran on: the version and the original replaye
 		(shown.data as { verdict: { comparison: number } }).verdict.comparison,
 	).toBe(last?.n as number);
 	expect(shown.text).toContain(
-		"\n  confirmed on 8 conversations no version had run on · ",
+		"\n  confirmed on 8 cases no version had run on · ",
 	);
 	// m10: never a circle: the experiment points at the version, the version on into one of its cases
 	const stands = showExperiment(shop.context, {
@@ -118,10 +118,10 @@ test("nothing asked to win: confirmed where no loss is seen on the new conversat
 		return (await shop.judged(shop.confirm(worktree, "8"))).text.split("\n")[0];
 	};
 	expect(await finishedWith(FIRST)).toEndWith(
-		"· confirmed on 8 conversations no version had run on · held: kind, length",
+		"· confirmed on 8 cases no version had run on · held: kind, length",
 	);
 	expect(await finishedWith("it comes")).toEndWith(
-		"· not confirmed on 8 conversations no version had run on · got worse: kind",
+		"· not confirmed on 8 cases no version had run on · got worse: kind",
 	);
 });
 
@@ -132,7 +132,7 @@ test("two worked on, more unused: a version is confirmed on those alone, and nev
 	await shop.judged(shop.tryIt(worktree, { cases: "2" }));
 	const answer = await shop.judged(shop.confirm(worktree, "8"));
 	expect(answer.text.split("\n")[0]).toEndWith(
-		"· confirmed on 8 conversations no version had run on · better: says when · held: kind, length",
+		"· confirmed on 8 cases no version had run on · better: says when · held: kind, length",
 	);
 });
 
@@ -145,12 +145,12 @@ test("a version is confirmed on however few cases, and nothing holds it back or 
 	shop.context.say = (line) => told.push(line);
 	const two = await shop.judged(shop.confirm(worktree, "2"));
 	expect(two.text.split("\n")[0]).toEndWith(
-		"· not confirmed on 2 conversations no version had run on · no clear difference: says when",
+		"· not confirmed on 2 cases no version had run on · no clear difference: says when",
 	);
 	expect(two.text).toContain("interval −100 to +100");
 	const five = await shop.judged(shop.confirm(worktree, "5"));
 	expect(five.text.split("\n")[0]).toContain(
-		"· confirmed on 5 conversations no version had run on · better again: says when",
+		"· confirmed on 5 cases no version had run on · better again: says when",
 	);
 	expect([...told, two.text, five.text].join("\n")).not.toMatch(
 		/too few|first look|a result takes|can only answer/,
@@ -192,7 +192,7 @@ test("questions changed on the way: the result under the first ones is told wher
 	await shop.judged(shop.tryIt(worktree));
 	const answer = await shop.judged(shop.confirm(worktree, "8"));
 	expect(answer.text).toContain(
-		"not confirmed on 8 conversations no version had run on · got worse: facts",
+		"not confirmed on 8 cases no version had run on · got worse: facts",
 	);
 	expect(answer.text).toContain(
 		"but           confirmed under the first rubric · better again: says when",
@@ -259,7 +259,7 @@ test("not confirmed: what is next is a case it lost", async () => {
 		folder: shop.folder,
 	});
 	expect(shown.text).toContain(
-		"\n  not confirmed on 8 conversations no version had run on · ",
+		"\n  not confirmed on 8 cases no version had run on · ",
 	);
 	expect(shown.next).not.toContain("gbench finish");
 });
@@ -318,7 +318,7 @@ test("T48: finish goes on past a call the API refused; the replays it made are s
 			folder: shop.folder,
 		});
 		expect(listed.text).toContain(
-			"  to confirm: 24 replays of 8 conversations, made by finish: ",
+			"  to confirm: 24 replays of 8 cases, made by finish: ",
 		);
 		expect(listed.text).toContain(`gbench show ${version}/`);
 	}
@@ -406,12 +406,12 @@ test("the original run first on every case: those no version ran on are left to 
 	expect(ofVersions.size).toBe(10);
 
 	const unsaid = await shop.confirm(third);
-	expect(unsaid.text).toContain("on how many cases? 14 conversations of ");
+	expect(unsaid.text).toContain("on how many cases? 14 cases of ");
 	const before = shop.sent.length;
 	const answer = await shop.judged(shop.confirm(third, "14"));
 	expect(answer.exit).toBe(0);
 	expect(answer.text.split("\n")[0]).toContain(
-		"on 14 conversations no version had run on",
+		"on 14 cases no version had run on",
 	);
 	const sent = shop.sent.slice(before);
 	const on = (version: string) =>
@@ -423,7 +423,7 @@ test("the original run first on every case: those no version ran on are left to 
 
 	const page = readFileSync(finishedIn(answer).report, "utf8");
 	expect(page).toContain(
-		"| on the cases worked on, against v2 | on 14 conversations no version had run on, against original |",
+		"| on the cases worked on, against v2 | on 14 cases no version had run on, against original |",
 	);
 	const references =
 		"\n  against       original on the new cases, v2 on those worked on\n";
@@ -435,7 +435,7 @@ test("the original run first on every case: those no version ran on are left to 
 		folder: shop.folder,
 	});
 	expect(shown.text).toContain(references);
-	expect((await shop.confirm(third, "24")).text).toContain("14 conversations");
+	expect((await shop.confirm(third, "24")).text).toContain("14 cases");
 	// the next version's line asks no judge of the original against itself on what confirmed this one
 	await shop.judged(shop.tryIt(shop.worktree("d", "soon"), { cases: "8" }));
 	const confirming = new Set(sent.map((id) => id.split("/")[1]));

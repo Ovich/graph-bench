@@ -228,7 +228,7 @@ function toldOf(
 			)
 		)
 			tell(
-				"earlier turns not replayed: replayed as its input on a new thread",
+				"earlier runs of its thread not replayed: replayed as its input on a new thread",
 				pooled.case,
 			);
 		for (const op of records.entries.storeOps(entry.entry))

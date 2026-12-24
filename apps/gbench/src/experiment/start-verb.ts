@@ -228,7 +228,7 @@ function measuredFromText(folder: string, commit: string): string {
 	return `measured from ${commit.slice(0, 7)}${when}`;
 }
 
-/** `the latest recording: 5, 23 Dec 20:54, 28 conversations on 9b81f20`: what the file may name in place of playing. */
+/** `the latest recording: 5, 23 Dec 20:54, 28 cases on 9b81f20`: what the file may name in place of playing. */
 function latestRecordingLines(records: Records, graph: string): string[] {
 	const latest = records.recordings
 		.list()
@@ -244,7 +244,7 @@ function latestRecordingLines(records: Records, graph: string): string[] {
 		runs.flatMap(({ commit }) => /^[0-9a-f]{7}/.exec(commit) ?? []),
 	);
 	return [
-		`  the latest recording: ${latest.id}, ${localTimeText(latest.startedAt)}, ${plural(conversations.size, "conversation")}${commits.size ? ` on ${[...commits].join(", ")}` : ""}`,
+		`  the latest recording: ${latest.id}, ${localTimeText(latest.startedAt)}, ${plural(conversations.size, "case")}${commits.size ? ` on ${[...commits].join(", ")}` : ""}`,
 	];
 }
 

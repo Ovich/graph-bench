@@ -1,14 +1,15 @@
 // What an experiment came to, read from the records alone: a version confirmed or not, on which conversations, by the
 // questions in force and by those first asked; or, with no version, what each one showed.
+
 import {
 	type ComparisonState,
 	type CriterionVerdict,
 	standingWordOf,
 } from "@graph-bench/contracts";
-import { Cases } from "../cases";
 import { Compare, type Confirmation, confirmationOf } from "../compare";
 import { plural } from "../lib/plural";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
+import { casesCountedText } from "./cases-picked";
 import { referenceOf } from "./experiment-state";
 import { isFirstAsked, underFirst } from "./first-asked";
 import { rubricsOf } from "./rubric-history";
@@ -20,7 +21,7 @@ import { confirmingOn } from "./waves";
 export interface Finished extends Confirmation {
 	version: string;
 	what?: string;
-	/** `6 conversations no version had run on`. */
+	/** `6 cases no version had run on`. */
 	on: string;
 	/** On what confirms it, the first questions left out. */
 	held?: VersionVerdict;
@@ -54,8 +55,7 @@ function confirmedOn(
 	version: string,
 ): string {
 	const names = [...confirmingOn(setup, version).keys()];
-	const { threads } = Cases.countedOf(Cases.named(records, names));
-	return `${plural(threads, "conversation")} no version had run on`;
+	return casesCountedText(records, names, " no version had run on");
 }
 
 const verdictsOf = (records: Records, { n }: ComparisonRecord) =>
