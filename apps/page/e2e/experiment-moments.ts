@@ -198,7 +198,7 @@ const fewVerdicts: CriterionVerdict[] = [
 		...tone,
 		deltas,
 		n: few.conversations,
-		standing: "too few cases",
+		standing: "no clear difference",
 		cases: few.conversations,
 		went: few.went,
 	},
@@ -206,7 +206,7 @@ const fewVerdicts: CriterionVerdict[] = [
 		...length,
 		deltas,
 		guardrail: "not checked",
-		standing: "too few cases",
+		standing: "no clear difference",
 		went: { better: 0, same: 9, worse: 3 },
 	},
 ];

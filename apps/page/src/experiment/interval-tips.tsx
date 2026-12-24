@@ -56,6 +56,8 @@ export function readsAs(verdict: CriterionVerdict): string {
 	const { moved, n, noVerdict, standing } = verdict;
 	if (noVerdict) return `Not judged: ${noVerdict}.`;
 	if (standing === "not judged yet") return "Not judged yet.";
+	if (standing === "nothing to read")
+		return "Can't tell: nothing to read on any case.";
 	if (standing === "tied")
 		return "Same: the outputs were identical on every pair.";
 	const { low = 0, high = 100 } = placesOf(verdict) ?? {};
