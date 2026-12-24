@@ -31,13 +31,15 @@ const headIn = (frame: Element, pane: Pane) =>
 
 /**
  * Called before a panel opens or closes, with the rows of what is being opened, it sees where the rows stand; once the
- * panels have changed, the rest is done. `depth`: how many panels deep the place is; `backTo`: the list that is asked for.
+ * panels have changed, the rest is done. `panes`: the panels open, the deepest last; `backTo`: the list that is asked for.
  */
 export function usePanelTurn(
 	frame: RefObject<HTMLElement | null>,
-	depth: number,
+	panes: readonly Pane[],
 	open: OpenRows,
 ): (opening?: OpenRows, backTo?: keyof OpenRows) => void {
+	const depth = panes.length;
+	const deepest = panes.at(-1) ?? "versions";
 	const seen = useRef<Seen>(undefined);
 	const last = useRef({ depth, open });
 	/** Where the keyboard goes once it is there: a panel's head is drawn when what it holds is read. */
@@ -83,7 +85,7 @@ export function usePanelTurn(
 		const isAnother = depth > 1 && open.versions !== was.open.versions;
 		goesTo.current =
 			isDeeper || isAnother
-				? () => headIn(box, depth === 3 ? "case" : "version")
+				? () => headIn(box, deepest)
 				: () => rowIn(box, list, was.open[list]) ?? headIn(box, list);
 		// turned from the version's own head: the keyboard is where it was
 		if (isAnother && !isDeeper) {

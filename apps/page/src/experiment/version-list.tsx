@@ -1,23 +1,22 @@
-// An experiment's versions, the left panel: what each changed, a mark a question against the original, what became of it.
-// The one shown stands beside it; one being replayed or judged says how far it is.
+// An experiment's versions, the left panel: what each changed, the question it is told by with its interval and its word,
+// what became of it. The one shown stands beside it; one being replayed says how far it is. Before any version there is no
+// grid, the conversations as they come in (runs-cases-waves#D1).
 import type {
+	ConversationThere,
 	OverviewExperiment,
+	OverviewVerdict,
 	OverviewVersion,
 } from "@graph-bench/contracts";
 import { useLayoutEffect, useRef, useState } from "react";
 import { countOf, dollarsOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn, type GridRow } from "../lib/data-grid";
-import {
-	type CriterionHeads,
-	criterionColumnsOf,
-	namesLeastOf,
-	numbersLeastOf,
-} from "./criterion-column";
+import { ComingCases } from "./coming-cases";
 import { type ExperimentPlace, setupAddressOf } from "./experiment-places";
+import { IntervalPlot } from "./interval-graph";
 import { QuestionGrid } from "./question-grid";
 import { StageTrack } from "./stage";
 import { stepOf } from "./steps";
-import { VerdictLine } from "./verdict-line";
+import { resultOf, toldOf } from "./verdict-figures";
 import { Tag } from "./verdict-parts";
 
 type Decided = NonNullable<OverviewVersion["decided"]>;
@@ -61,7 +60,9 @@ export function placeOf(
 	{ n: experiment, comparisons }: OverviewExperiment,
 	version: OverviewVersion,
 ): ExperimentPlace | undefined {
-	const { name, result, unjudged } = version;
+	const { name, original, result, unjudged } = version;
+	// the original is read by itself, on its own replays (runs-cases-waves#D8)
+	if (original) return { experiment, version: name };
 	const comparison = result ?? comparisons.find(({ b }) => b === name)?.n;
 	if (comparison !== undefined)
 		return isReplaying(version) || isUnjudgedAtRest(version)
@@ -82,53 +83,82 @@ export const openingPlaceOf = (
 /** What a version's result says, question by question; none before it has one. */
 const resultVerdictsOf = (
 	{ comparisons }: OverviewExperiment,
-	result: OverviewVersion["result"],
+	{ result }: OverviewVersion,
 ) => comparisons.find(({ n }) => n === result)?.verdicts ?? [];
 
-/** The least the columns beside the criteria take: the version's name, what it changed, how many comparisons. */
-const VERSION_LEAST = 80;
-const WHAT_LEAST = 140;
-const WHAT_NUMBERED = 100;
-const COMPARISONS = 100;
+/** The question a version is told by, the first to improve. */
+const decidingOf = (
+	verdicts: readonly OverviewVerdict[],
+): OverviewVerdict | undefined => verdicts.find((each) => !each.guardrail);
 
-/** How the criteria's heads stand in the list's own width, never the window's; as named before it is measured. */
-export function criterionHeadsOf(
-	room: number | undefined,
-	isAlone: boolean,
-	questions: OverviewExperiment["questions"],
-): CriterionHeads {
-	if (room === undefined) return "named";
-	const beside = VERSION_LEAST + WHAT_LEAST + (isAlone ? COMPARISONS : 0);
-	if (room >= beside + namesLeastOf(questions)) return "named";
-	return room >= beside + numbersLeastOf(questions) ? "numbered" : "narrow";
+const isJudging = ({ progress }: OverviewVersion) =>
+	progress?.doing === "judging";
+
+/** Its questions that must not get worse, how many did; read once no judge is at work on it. */
+function GuardsWorse({ verdicts }: { verdicts: readonly OverviewVerdict[] }) {
+	const worse = verdicts.filter(
+		(each) => each.guardrail && resultOf(each).tone === "err",
+	).length;
+	return worse ? (
+		<span className="xp-got-worse">must not get worse: {worse} got worse</span>
+	) : null;
 }
 
-/** What a version changed, how its result reads and what became of it. */
+/** What a version changed, against which when not the original, and what became of it. */
 function WhatChanged(props: {
 	experiment: OverviewExperiment;
 	version: OverviewVersion;
 }) {
-	const { why, decided, result, original } = props.version;
+	const { version } = props;
+	if (version.original)
+		return <span className="xp-faint">the code as it was</span>;
 	return (
 		<span className="xp-what">
-			<span className="xp-what-lines">
-				<span className="dg-words">{why}</span>
-				{!original && (
-					<VerdictLine
-						isBrief
-						verdicts={resultVerdictsOf(props.experiment, result)}
-					/>
-				)}
+			<span>
+				{version.why}
+				{version.against && ` · against ${version.against}`}
 			</span>
-			<DecidedTag decided={decided} />
+			<DecidedTag decided={version.decided} />
+			{version.earlierQuestions && <Tag>earlier questions</Tag>}
+			{!version.progress && (
+				<GuardsWorse verdicts={resultVerdictsOf(props.experiment, version)} />
+			)}
 		</span>
 	);
 }
 
+/** Its result in one word, or how its replays went while too few conversations are counted (runs-cases-waves#D5). */
+function ResultWord(props: {
+	experiment: OverviewExperiment;
+	version: OverviewVersion;
+}) {
+	const { version } = props;
+	if (version.original) return null;
+	if (isJudging(version)) return <Tag>· judging</Tag>;
+	const verdict = decidingOf(resultVerdictsOf(props.experiment, version));
+	if (!verdict) return version.unjudged ? <Tag>· not judged</Tag> : null;
+	const { word, mark, tone } = resultOf(verdict);
+	return (
+		<Tag tone={tone} title={toldOf(verdict)}>
+			{[mark, word].filter(Boolean).join(" ")}
+		</Tag>
+	);
+}
+
+/** The interval's column and the result's, as wide before a result as with the widest: nothing moves as they come in, and
+ * how far a version is stands across the two on one line. */
+const INTERVAL = { least: 90, width: 168 };
+const INTERVAL_NARROW = 84;
+const RESULT = { width: 150 };
+const RESULT_NARROW = { width: 136 };
+const WHAT_LEAST = 140;
+/** Under this width what a version changed is read on a line of its own (D1-8). */
+const NARROW = 520;
+
+/** The versions' columns; narrow, what each changed goes under its row at the list's whole width. */
 export function versionColumnsOf(
 	experiment: OverviewExperiment,
-	isAlone: boolean,
-	heads: CriterionHeads,
+	isNarrow: boolean,
 ): GridColumn<OverviewVersion>[] {
 	return [
 		{
@@ -136,55 +166,48 @@ export function versionColumnsOf(
 			head: "Version",
 			isKey: true,
 			stays: true,
-			...(heads === "narrow" ? { fills: true } : {}),
 			cell: ({ name, commit }) => (
 				<code title={`Commit ${commit.slice(0, 7)}`}>{name}</code>
 			),
 		},
-		// narrow, what it changed is read under the row at the list's whole width, never a word or two a line (D1-8)
-		...(heads === "narrow"
+		...(isNarrow
 			? []
 			: [
 					{
 						key: "what",
 						head: "What changed",
-						stays: true,
 						fills: true,
-						// beside numbers, what it changed gives way further
-						least: heads === "numbered" ? WHAT_NUMBERED : WHAT_LEAST,
-						most: 560,
-						isTwoLines: true,
+						least: WHAT_LEAST,
+						isRead: true,
 						cell: (version: OverviewVersion) => (
 							<WhatChanged experiment={experiment} version={version} />
 						),
 					},
 				]),
-		...criterionColumnsOf<OverviewVersion>(
-			experiment.questions,
-			({ result }) => resultVerdictsOf(experiment, result),
-			({ name, original }) => {
-				if (original) return undefined;
-				const first = experiment.versions.find((each) => each.original)?.name;
-				const beside = experiment.comparisons.find(
-					({ a, b, isConfirming }) =>
-						b === name && a !== first && !isConfirming,
+		{
+			key: "interval",
+			head: "Confidence interval",
+			...(isNarrow
+				? { fills: true, least: INTERVAL_NARROW }
+				: { givesWay: 1, ...INTERVAL }),
+			cell: (version) => {
+				const { original, itself = [] } = version;
+				const verdict = decidingOf(
+					original ? itself : resultVerdictsOf(experiment, version),
 				);
-				return beside && { version: beside.a, verdicts: beside.verdicts };
+				// before it was read against itself, the original has nothing to draw
+				if (original && !verdict?.spread) return null;
+				return <IntervalPlot verdict={verdict} isBandAlone={original} />;
 			},
-			heads,
-		),
-		// the panel beside the list says it of the one open; narrow, it gives way so what stays fits a phone's width (D1-8)
-		...(isAlone && heads !== "narrow"
-			? [
-					{
-						key: "comparisons",
-						head: "Comparisons",
-						holds: "num" as const,
-						cell: ({ name, original }: OverviewVersion) =>
-							!original && (comparisonsWith(experiment, name).length || ""),
-					},
-				]
-			: []),
+		},
+		{
+			key: "result",
+			head: "Result",
+			...(isNarrow ? RESULT_NARROW : RESULT),
+			cell: (version) => (
+				<ResultWord experiment={experiment} version={version} />
+			),
+		},
 	];
 }
 
@@ -192,17 +215,19 @@ export function versionColumnsOf(
 export const VersionTags = ({ version }: { version: OverviewVersion }) => (
 	<>
 		<DecidedTag decided={version.decided} />
-		{beforeMarks(version)}
+		{atWork(version) ??
+			(version.unjudged && <span className="xp-faint">not judged</span>)}
 	</>
 );
 
-/** What stands where a version's marks would, until its judges have said something. */
-const beforeMarks = ({ progress, stage, unjudged }: OverviewVersion) =>
-	stage && (progress || stage.halt) ? (
-		<StageTrack stage={stage} />
-	) : unjudged ? (
-		<span className="xp-faint">not judged</span>
+/** What stands where a version's result would while its replays come in, or once its line stopped; its own panel says the
+ * time left. */
+const atWork = (version: OverviewVersion) => {
+	const { progress, stage } = version;
+	return stage && (stage.halt || (progress && !isJudging(version))) ? (
+		<StageTrack stage={stage} isBrief />
 	) : undefined;
+};
 
 /** The newest versions listed before the rest wait behind "+n earlier". */
 const NEWEST = 10;
@@ -225,15 +250,9 @@ export function versionsListed(
 	return { listed, earlier: versions.length - listed.length };
 }
 
-function acrossMarks(
-	{ questions }: OverviewExperiment,
-	version: OverviewVersion,
-): Pick<GridRow, "across"> {
-	const says = beforeMarks(version);
-	const [from, to] = [questions[0], questions.at(-1)];
-	return says && from && to
-		? { across: { from: `on ${from.name}`, to: `on ${to.name}`, says } }
-		: {};
+function acrossResult(version: OverviewVersion): Pick<GridRow, "across"> {
+	const says = atWork(version);
+	return says ? { across: { from: "interval", to: "result", says } } : {};
 }
 
 export function VersionList(props: {
@@ -246,8 +265,7 @@ export function VersionList(props: {
 	const { experiment } = props;
 	const [isAll, setAll] = useState(false);
 	const { listed, earlier } = versionsListed(experiment.versions, props.shown);
-	const isAlone = props.shown === undefined;
-	// the list's own width decides, never the window's: under what the names need, their numbers stand
+	// the list's own width decides, never the window's
 	const [room, setRoom] = useState<number>();
 	const place = useRef<HTMLDivElement>(null);
 	useLayoutEffect(() => {
@@ -259,24 +277,22 @@ export function VersionList(props: {
 		watch.observe(box);
 		return () => watch.disconnect();
 	}, []);
-	const heads = criterionHeadsOf(room, isAlone, experiment.questions);
+	const isNarrow = room !== undefined && room <= NARROW;
 	return (
 		<div ref={place}>
 			<DataGrid
 				component="VersionList"
 				label="versions"
-				columns={versionColumnsOf(experiment, isAlone, heads)}
+				columns={versionColumnsOf(experiment, isNarrow)}
 				groups={[{ rows: isAll ? [...experiment.versions].reverse() : listed }]}
 				keyOf={({ name }) => name}
 				rowOf={(version) => {
-					const place = version.original
-						? undefined
-						: placeOf(experiment, version);
+					const place = placeOf(experiment, version);
 					return {
 						testId: `version-${version.name}`,
 						isShown: version.name === props.shown,
-						...acrossMarks(experiment, version),
-						...(heads === "narrow"
+						...acrossResult(version),
+						...(isNarrow
 							? {
 									under: (
 										<WhatChanged experiment={experiment} version={version} />
@@ -308,10 +324,18 @@ export function VersionList(props: {
 	);
 }
 
+/** `9 of 10 cases`: the conversations its versions ran on, of those there are. */
+const casesUsedWordsOf = ({ cases, recorded }: OverviewExperiment): string =>
+	`${cases} of ${countOf(recorded, "case")}`;
+
 /** The panel: what the experiment asks, its key figures, its versions. */
 export function VersionsPanel(props: {
 	experiment: OverviewExperiment;
 	shown?: string;
+	/** Before any version: the conversation whose replays are open. */
+	conversation?: string | undefined;
+	/** Opens what the original answered in one. */
+	onAnswers: (conversation: ConversationThere) => void;
 	onPlace: (place: ExperimentPlace) => void;
 	onShown: () => void;
 	onAddress: (address: string) => void;
@@ -320,6 +344,9 @@ export function VersionsPanel(props: {
 	const [isAsking, setAsking] = useState(false);
 	const { step, final } = experiment;
 	const tried = experiment.versions.filter((each) => !each.original).length;
+	/** With no version there is no stage to tell but the original's replays. */
+	const isUnderWay =
+		tried > 0 || !!experiment.doing || !!experiment.stage?.halt;
 	return (
 		<>
 			<header className="xp-top" data-component="ExperimentHead" tabIndex={-1}>
@@ -337,16 +364,20 @@ export function VersionsPanel(props: {
 					</code>
 				)}
 				<span>{countOf(tried, "version")}</span>
-				<button
-					type="button"
-					className="xp-link"
-					title="The recorded cases its versions ran on"
-					onClick={() => onAddress(setupAddressOf(experiment.n))}
-				>
-					{countOf(experiment.cases, "case")}
-				</button>
+				{experiment.recorded > 0 ? (
+					<button
+						type="button"
+						className="xp-link"
+						title="The recorded cases its versions ran on"
+						onClick={() => onAddress(setupAddressOf(experiment.n))}
+					>
+						{casesUsedWordsOf(experiment)}
+					</button>
+				) : (
+					<span>no case yet</span>
+				)}
 				<span title="Cost of the replays">{dollarsOf(experiment.spent)}</span>
-				{experiment.questions.length > 0 && (
+				{experiment.questions.length > 0 ? (
 					<button
 						type="button"
 						className="xp-link"
@@ -355,9 +386,11 @@ export function VersionsPanel(props: {
 					>
 						Questions
 					</button>
+				) : (
+					<span>no question yet</span>
 				)}
 			</div>
-			{experiment.phase === "running" && experiment.stage && (
+			{experiment.phase === "running" && experiment.stage && isUnderWay && (
 				<div className="xp-stage-line">
 					<StageTrack stage={experiment.stage} isBrief />
 				</div>
@@ -373,12 +406,21 @@ export function VersionsPanel(props: {
 					/>
 				</div>
 			)}
-			<VersionList
-				experiment={experiment}
-				shown={props.shown}
-				onPlace={props.onPlace}
-				onShown={props.onShown}
-			/>
+			{tried > 0 ? (
+				<VersionList
+					experiment={experiment}
+					shown={props.shown}
+					onPlace={props.onPlace}
+					onShown={props.onShown}
+				/>
+			) : (
+				<ComingCases
+					experiment={experiment}
+					shown={props.conversation}
+					onAnswers={props.onAnswers}
+					onShown={props.onShown}
+				/>
+			)}
 		</>
 	);
 }

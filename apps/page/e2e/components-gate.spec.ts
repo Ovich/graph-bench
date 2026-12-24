@@ -113,7 +113,7 @@ const PLACES = {
 		"ComparisonsRun",
 		"CodeDiff",
 		"CriterionGrid",
-		"IntervalTip",
+		"IntervalPlot",
 		"NodeCases",
 		"CaseOrder",
 		"CaseFilters",
@@ -468,12 +468,12 @@ test("the shell and the tools carry every named component", async ({
 	const number = page
 		.getByRole("button", { name: /^clear: \d+ (better|same|worse)$/ })
 		.first();
-	// the six cases seeded share one input: the number counts them as one conversation, and says both
-	await expect(number).toHaveText("1");
+	// the six cases seeded share one input: under six conversations the number counts their replays (runs-cases-waves#D8)
+	await expect(number).toHaveText("24");
 	await number.click();
 	await expect(page.getByTestId("cases-shown")).toHaveAttribute(
 		"title",
-		/1 conversation, 6 cases$/,
+		/^clear same · 6 cases$/,
 	);
 	await expect(page.locator(".xp-case")).toHaveCount(6);
 	await number.click();
@@ -481,9 +481,6 @@ test("the shell and the tools carry every named component", async ({
 		"title",
 		/^all · /,
 	);
-	await page.locator(".interval-graph").first().hover();
-	await expect(page.locator('[data-component="IntervalTip"]')).toBeVisible();
-	await seen(page, "experiments");
 	await goTo(page, "exp:1/compare:1/p1");
 	await expect(page.getByTestId("panel-case")).toContainText("p1");
 	await page.waitForTimeout(800);

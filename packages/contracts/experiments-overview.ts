@@ -292,8 +292,6 @@ export interface ExperimentSetup {
 /** `GET /api/experiments`: newest first. */
 export interface ExperimentsOverview {
 	experiments: OverviewExperiment[];
-	/** Every served graph's cases kept; absent where the records hold no pool. */
-	pool?: PoolGraph[];
 	/** Experiments drafted, not started; newest first. */
 	setups?: ExperimentSetup[];
 }

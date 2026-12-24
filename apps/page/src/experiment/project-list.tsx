@@ -13,7 +13,7 @@ import { SetupGoal, SetupNext } from "./setup-steps";
 import { lastWordsOf } from "./verdict-figures";
 import "./project-list.css";
 
-type StateWord = "draft" | "running" | "stopped" | "finished";
+type StateWord = "draft" | "running" | "idle" | "stopped" | "finished";
 
 type Line =
 	| { kind: "experiment"; experiment: OverviewExperiment }
@@ -21,7 +21,7 @@ type Line =
 
 /** Once ended, how; before, whether something is under way on it. */
 const stateOf = ({ ended, doing }: OverviewExperiment): StateWord =>
-	ended ?? (doing ? "running" : "stopped");
+	ended ?? (doing ? "running" : "idle");
 
 const StateMark = ({ word }: { word: StateWord }) => (
 	<span className={`pl-state ${word}`}>
@@ -30,51 +30,56 @@ const StateMark = ({ word }: { word: StateWord }) => (
 	</span>
 );
 
-/** On how many of its questions its best version is better and worse; a best with neither is one confirmed. */
+/** On how many of its questions its best version is better, or that it is confirmed; and on how many it is worse. */
 function Outcome({ experiment }: { experiment: OverviewExperiment }) {
 	const { best, phase, questions } = experiment;
 	if (!best)
 		return (
 			<span className="pl-quiet">
-				{phase === "ended" ? "nothing better" : "nothing better yet"}
+				{questions.length === 0
+					? "no question yet"
+					: phase === "ended"
+						? "nothing better"
+						: "nothing better yet"}
 			</span>
 		);
 	const count = (standing: "better" | "worse") =>
 		best.results.filter((each) => each.standing === standing).length;
 	const [better, worse] = [count("better"), count("worse")];
+	const isConfirmed = best.confirmed || better + worse === 0;
 	const said = best.results
 		.map(({ standing, criterion }) => `${standing}: ${criterion}`)
 		.join(", ");
 	return (
 		<span title={said || undefined}>
-			{better > 0 && (
+			{isConfirmed ? (
 				<>
-					<span className="better">▲</span> better on {better} of{" "}
-					{countOf(questions.length, "question")}
+					<span className="better">▲</span> confirmed
 				</>
+			) : (
+				better > 0 && (
+					<>
+						<span className="better">▲</span> better on {better} of{" "}
+						{countOf(questions.length, "question")}
+					</>
+				)
 			)}
-			{better > 0 && worse > 0 && ", "}
+			{(isConfirmed || better > 0) && worse > 0 && ", "}
 			{worse > 0 && (
 				<>
 					<span className="worse">▼</span> worse on {worse}
-				</>
-			)}
-			{better + worse === 0 && (
-				<>
-					<span className="better">▲</span> confirmed
 				</>
 			)}
 		</span>
 	);
 }
 
-const sizeWords = (cases: number | undefined, questions: number) =>
-	[
-		cases !== undefined && countOf(cases, "case"),
-		countOf(questions, "question"),
-	]
-		.filter(Boolean)
-		.join(" · ");
+/** `9 cases · 4 questions`; before any conversation is recorded, `no case yet`, and its questions once it has some. */
+const sizeWords = ({ cases, recorded, questions }: OverviewExperiment) => {
+	const asked = countOf(questions.length, "question");
+	if (recorded > 0) return `${countOf(cases, "case")} · ${asked}`;
+	return questions.length ? `no case yet · ${asked}` : "no case yet";
+};
 
 /** A column, with what it shows of an experiment and of a draft. */
 type ListColumn = Omit<GridColumn<Line>, "cell"> & {
@@ -116,11 +121,11 @@ const listColumns = (now: number): ListColumn[] => [
 		head: "Size",
 		givesWay: 1,
 		least: 80,
-		cell: ({ cases, questions }) => (
-			<span className="pl-quiet">{sizeWords(cases, questions.length)}</span>
+		cell: (experiment) => (
+			<span className="pl-quiet">{sizeWords(experiment)}</span>
 		),
 		draftCell: ({ questions }) => (
-			<span className="pl-quiet">{sizeWords(undefined, questions.of)}</span>
+			<span className="pl-quiet">{countOf(questions.of, "question")}</span>
 		),
 	},
 	{

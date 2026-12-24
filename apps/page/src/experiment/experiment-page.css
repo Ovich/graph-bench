@@ -273,40 +273,17 @@ small.xp-room > .xp-score-interval {
 	text-align: right;
 	white-space: nowrap;
 }
-/* what a version changed, and what became of it at the end of the same line */
+/* what a version changed and what became of it, on as many lines as they need; under them, in red, what got worse */
 .xp-what {
 	display: flex;
-	gap: 8px;
+	flex-wrap: wrap;
+	gap: 2px 8px;
 	align-items: center;
 }
-.xp-what > :first-child {
-	flex: 1;
-	min-width: 0;
-}
-/* under its row at a phone's width (D1-8): the whole of it, wrapped, never cut */
-.dg-under .dg-words {
-	display: block;
-}
-/* what it changed over its result: each on one line where both stand */
-.xp-what-lines {
-	display: grid;
-}
-.xp-what-lines:has(.xp-verdict-line) > .dg-words {
-	-webkit-line-clamp: 1;
-}
-/* what it improves, then what must not get worse, both there from the start: nothing moves when it is said; a line too
-   long wraps at a word, never cut, what it improves on the two lines it keeps (T46, T65, T64) */
-.xp-verdict-line {
-	display: grid;
-	grid-template-rows: minmax(3em, auto) minmax(1.5em, auto);
-	color: var(--mute);
+.xp-what > .xp-got-worse {
+	flex: 1 0 100%;
+	color: var(--err);
 	font-size: var(--t2);
-	line-height: 1.5;
-	overflow-wrap: break-word;
-}
-/* said between its lines to a reader that does not see them */
-.xp-verdict-dot {
-	display: none;
 }
 .xp .xp-steps button {
 	width: 26px;
@@ -649,6 +626,12 @@ small.xp-room > .xp-score-interval {
 .xp .xp-case-head .pid code {
 	font-weight: 500;
 }
+.xp .xp-case-head .pid .xp-tag {
+	flex: none;
+	margin-left: 6px;
+	line-height: 16px;
+	padding: 0 6px;
+}
 .xp .xp-unstable {
 	position: absolute;
 	right: 4px;
@@ -757,6 +740,12 @@ small.xp-room > .xp-score-interval {
 .xp .both {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 12px;
+}
+/* the original's replays of a case, as many beside each other as are read whole */
+.xp .own-replays {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
 	gap: 12px;
 }
 .xp .both > div {

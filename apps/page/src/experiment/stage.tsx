@@ -94,14 +94,15 @@ export function StageTrack({
 	isBrief = false,
 }: {
 	stage: ExperimentStage;
-	/** The experiment's line over its versions: the count without its time left, which the version's own line says (T150). */
+	/** Over or in the list of versions: the count without its time left, which the version's own line says (T150). */
 	isBrief?: boolean;
 }) {
 	const lateWhole = lateWords(stage, useNow(5_000));
 	// whose files they are, each version's own line says
 	const late = isBrief ? lateWhole?.replace(/ \([^)]*\)/, "") : lateWhole;
-	const left = isBrief && stage.times?.at(-1)?.left;
-	const words = left ? stage.words.replace(`, ${left.words}`, "") : stage.words;
+	// before the first replay is in, no time is told yet but that it is being estimated
+	const left = stage.times?.at(-1)?.left?.words ?? "estimating…";
+	const words = isBrief ? stage.words.replace(`, ${left}`, "") : stage.words;
 	return (
 		<span
 			className={`stage${toneOf(stage)}`}
@@ -122,7 +123,7 @@ export function StageTrack({
 	);
 }
 
-const NAMES = (version: string) => [
+const namesOf = (version: string) => [
 	"start",
 	"original replays",
 	`${version} replays`,
@@ -130,10 +131,15 @@ const NAMES = (version: string) => [
 	"confirmation",
 ];
 
+/** Those the original goes through by itself. */
+const ORIGINAL_STAGES = [0, 1, 3];
+
 /** The five stages named, at a version's head, each with how far it is. */
 export function StageSteps(props: {
 	stage: ExperimentStage;
 	version: string;
+	/** It is the original, run by itself. */
+	isOriginal?: boolean;
 	/** A wave's segment pressed. */
 	onWave?: (n: number) => void;
 }) {
@@ -146,11 +152,12 @@ export function StageSteps(props: {
 	return (
 		<div
 			ref={steps}
-			className={`stage-steps${toneOf(stage)}`}
+			className={`stage-steps${props.isOriginal ? " own" : ""}${toneOf(stage)}`}
 			data-component="StageSteps"
 			style={{ "--share": `${shareOf(stage)}%` } as React.CSSProperties}
 		>
-			{NAMES(props.version).map((name, at, names) => {
+			{namesOf(props.version).map((name, at, names) => {
+				if (props.isOriginal && !ORIGINAL_STAGES.includes(at)) return null;
 				const place = placeOf(stage, at);
 				const coming = stillComingOf(stage, at);
 				const count = coming

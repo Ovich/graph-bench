@@ -1,14 +1,12 @@
 // The Experiments screen: read-only but for the labels; its places are read by experiment-places.ts. Every experiment at no
 // place; one in its panels at `exp:<n>` and below; one drafted at `setup:<file>`; what one is made of at `exp:<n>/setup`; the Calibration screen, the one
 // place the person writes (node-replay#D14), at `exp:<n>/calibration`.
-import type { ExperimentsOverview, PoolGraph } from "@graph-bench/contracts";
+import type { ExperimentsOverview } from "@graph-bench/contracts";
 import { useEffect, useRef } from "react";
-import { countOf } from "../lib/amount-words";
 import { ReadProblem } from "../lib/read-problem";
 import { useRetriedRead } from "../lib/use-read-json";
 import { calibrationAddressOf } from "./calibration-address";
 import { CalibrationScreen } from "./calibration-screen";
-import { CasePool } from "./case-pool";
 import { DraftPage } from "./draft-page";
 import { ExperimentPage } from "./experiment-page";
 import {
@@ -210,10 +208,8 @@ function useKeyboardFollowsOpening(open: string | undefined) {
 /** A line of the list, its `data-line` the address of what it opens. */
 const LINE = '[data-component="ExperimentLine"]';
 
-/** No experiment yet: what to do next, naming the draft's command once cases are recorded. */
-function NoExperiments(props: { pool?: readonly PoolGraph[] }) {
-	const pool = props.pool ?? [];
-	const most = [...pool].sort((a, b) => b.kept - a.kept)[0];
+/** No experiment yet: what to do next. */
+function NoExperiments() {
 	const dropped = useExperimentsInstance()?.experiments?.dropped;
 	return (
 		<div className="xp xp-empty" data-testid="overview-empty">
@@ -225,10 +221,6 @@ function NoExperiments(props: { pool?: readonly PoolGraph[] }) {
 			)}
 			<span className="xp-faint">
 				Tell your agent what you want to see get better.
-				{most?.kept
-					? ` It drafts one from the ${countOf(most.kept, "recorded case")} of ${most.graph}.`
-					: props.pool &&
-						" An experiment chooses its cases from the cases recorded below."}
 			</span>
 		</div>
 	);
@@ -239,35 +231,19 @@ export function Experiments(props: {
 	onLab: (address: string) => void;
 	now?: number;
 }) {
-	const { experiments, setups = [], pool } = props.overview;
-	const list =
-		experiments.length + setups.length === 0 ? (
-			<NoExperiments pool={pool} />
-		) : (
-			<div
-				className={pool ? "xp" : "xp xp-list"}
-				data-testid="experiments-screen"
-			>
-				<ProjectList
-					experiments={experiments}
-					setups={setups}
-					now={props.now}
-					onExperiment={(each) =>
-						props.onLab(experimentAddressOf(openingPlaceOf(each)))
-					}
-					onDraft={({ file }) => props.onLab(draftAddressOf(file))}
-				/>
-			</div>
-		);
-	// no pool in the records: the list alone, as before there was one
-	if (!pool) return list;
+	const { experiments, setups = [] } = props.overview;
+	if (experiments.length + setups.length === 0) return <NoExperiments />;
 	return (
-		<div className="xp xp-overview" data-testid="experiments-overview">
-			<section>
-				<h2 className="xp-section">Experiments</h2>
-				{list}
-			</section>
-			<CasePool pool={pool} now={props.now} />
+		<div className="xp xp-list" data-testid="experiments-screen">
+			<ProjectList
+				experiments={experiments}
+				setups={setups}
+				now={props.now}
+				onExperiment={(each) =>
+					props.onLab(experimentAddressOf(openingPlaceOf(each)))
+				}
+				onDraft={({ file }) => props.onLab(draftAddressOf(file))}
+			/>
 		</div>
 	);
 }

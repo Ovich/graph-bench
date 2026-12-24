@@ -187,7 +187,7 @@ const ReadLines = (props: { read: readonly ReadText[] }) => (
 	</div>
 );
 
-interface Side {
+export interface Side {
 	label: string;
 	sample?: SampleView;
 	/** Its text as the judges read it, when the draw kept it. */
@@ -195,7 +195,7 @@ interface Side {
 }
 
 /** One version's output of the node shown: a card, read as one thing. */
-function PairSide(props: {
+export function PairSide(props: {
 	side: Side;
 	node: string;
 	/** The project's reader made the text judged: that is shown, the node's output behind a fold. */

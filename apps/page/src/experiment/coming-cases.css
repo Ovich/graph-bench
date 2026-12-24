@@ -1,0 +1,49 @@
+/* the conversations of an experiment without a version, a line each; its first words give way first */
+.coming-cases {
+	margin-top: 22px;
+}
+.coming-case {
+	display: grid;
+	grid-template-columns: minmax(0, 460px) 64px 110px;
+	gap: 10px;
+	align-items: center;
+	min-height: 28px;
+	padding: 0 10px;
+	border-radius: var(--r);
+	color: var(--mute);
+	font-size: var(--t2);
+}
+.coming-cases.titled > .coming-case {
+	grid-template-columns: minmax(0, 220px) minmax(0, 460px) 64px 110px;
+}
+.coming-case:hover {
+	background: var(--hov);
+}
+.coming-case.on {
+	background: var(--sel);
+}
+.coming-case > .title {
+	color: var(--ink);
+	font-weight: 500;
+}
+.coming-case > :is(.title, .said) {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.coming-case > .runs {
+	text-align: right;
+}
+.coming-case > button {
+	text-align: left;
+	white-space: nowrap;
+}
+/* a phone's width: who it is stands for its first words */
+@media (max-width: 640px) {
+	.coming-cases.titled > .coming-case {
+		grid-template-columns: minmax(0, 1fr) 64px 110px;
+	}
+	.coming-case > .title + .said {
+		display: none;
+	}
+}

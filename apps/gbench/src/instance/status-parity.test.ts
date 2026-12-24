@@ -1185,12 +1185,10 @@ test("SH3-10 parity: a comparison before judging, each question's result on the 
 		flags: {},
 		folder: shop.folder,
 	}).text.split("\n");
-	const { noResultWordsOf, resultOf } = (await import(
+	const { TO_JUDGE } = await import("@graph-bench/contracts");
+	const { resultOf } = (await import(
 		pageExperimentAt("verdict-figures.ts")
-	)) as {
-		noResultWordsOf: (verdict: object) => string;
-		resultOf: (verdict: object) => { word: string };
-	};
+	)) as { resultOf: (verdict: object) => { word: string } };
 	/** The label show says a question under (`to judge`, `no loss seen`), and its text after the name. */
 	const cliOf = (reading: string) => {
 		const at = shown.findIndex(
@@ -1212,9 +1210,7 @@ test("SH3-10 parity: a comparison before judging, each question's result on the 
 	for (const verdict of state.verdicts) {
 		const cli = cliOf(verdict.reading);
 		const page =
-			verdict.standing === "not judged yet"
-				? noResultWordsOf(verdict)
-				: resultOf(verdict).word;
+			verdict.standing === "not judged yet" ? TO_JUDGE : resultOf(verdict).word;
 		// V6-1: one not judged yet is named under show's `to judge`, the page's words the same
 		expect({ reading: verdict.reading, page }).toEqual({
 			reading: verdict.reading,
@@ -1566,7 +1562,7 @@ test("final-walk parity: the budget's spend, kept after purges or counted from $
 	expect(await said()).toBe("counted from $0 since purge --all");
 });
 
-test("V5-4 parity: a result on too few cases, said by show and on the page (/api/experiments) in the same words: how its replays went", async () => {
+test("V5-4 parity: a result on too few cases, said by show and on the page (/api/experiments) from the same counts: how its replays went", async () => {
 	const { shopWith } = await import("../experiment/shop.fixture");
 	const { showExperiment } = await import("../experiment/show-verb");
 	const { experimentsOverviewResponse } = await import("./experiments-route");
@@ -1590,15 +1586,17 @@ test("V5-4 parity: a result on too few cases, said by show and on the page (/api
 		page.experiments[0]?.comparisons.findLast(
 			(each) => each.b === "v1" && !each.set,
 		)?.verdicts ?? [];
-	const { tooFewWordsOf } = (await import(
+	const { fewWordsOf } = await import("@graph-bench/contracts");
+	const { resultOf } = (await import(
 		pageExperimentAt("verdict-figures.ts")
-	)) as {
-		tooFewWordsOf: (verdict: OverviewVerdict) => string | undefined;
-	};
+	)) as { resultOf: (verdict: OverviewVerdict) => { word: string } };
 	const few = verdicts.filter((each) => each.standing === "too few cases");
 	expect(few.length).toBeGreaterThan(0);
 	for (const verdict of few) {
-		const said = tooFewWordsOf(verdict);
+		// the page's columns say they are replays, show's line does itself
+		const { better, worse } = verdict.replays ?? {};
+		expect(resultOf(verdict).word).toBe(`${better} better, ${worse} worse`);
+		const said = fewWordsOf(verdict);
 		expect(said).toMatch(/^\d+ replays? (better, \d+ worse|the same)$/);
 		expect(shown).toContain(`  ${verdict.reading}: ${said}`);
 	}

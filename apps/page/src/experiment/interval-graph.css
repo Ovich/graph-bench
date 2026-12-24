@@ -7,6 +7,10 @@
 	height: 14px;
 	cursor: pointer;
 }
+.interval-graph.interval-plot {
+	width: 100%;
+	cursor: inherit;
+}
 .interval-graph::before {
 	content: "";
 	position: absolute;

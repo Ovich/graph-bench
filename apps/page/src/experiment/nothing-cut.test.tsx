@@ -1,26 +1,12 @@
 // T127 (V2-12): at 1920 and 1536 nothing is cut but a long description (AGENTS.md rule 0c): a graph's name in the menu,
-// a graph's name in the recorded cases, a Cases line's count words wrap to a second line rather than end in an ellipsis.
+// a Cases line's count words wrap to a second line rather than end in an ellipsis.
 import { expect, test } from "bun:test";
-import { renderToStaticMarkup } from "react-dom/server";
-import { CasePool } from "./case-pool";
-import { poolAt } from "./experiment.fixture";
 
 const css = (file: string) => Bun.file(new URL(file, import.meta.url)).text();
 const ruleOf = (sheet: string, selector: string) =>
 	new RegExp(
 		`${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\{([^}]*)\\}`,
 	).exec(sheet)?.[1] ?? "";
-
-test("a graph's name in the recorded cases wraps, never cut", async () => {
-	const html = renderToStaticMarkup(
-		<CasePool pool={poolAt(14)} now={Date.parse("2026-12-18T11:00:00.000Z")} />,
-	);
-	const name = /class="([^"]*)"[^>]*><span class="pool-name/.exec(html)?.[1];
-	expect(name).toContain("dg-read");
-	expect(ruleOf(await css("./case-pool.css"), ".pool-name code")).toContain(
-		"overflow-wrap: anywhere",
-	);
-});
 
 test("a Cases line's count words wrap, never cut", async () => {
 	const sheet = await css("./experiment-page.css");

@@ -80,9 +80,15 @@ records.close();`,
 		await expect(bands.last()).toBeFocused();
 		await expect(bands.last()).toBeInViewport();
 		await expect(page.locator(".stage-steps > .open")).toHaveCount(0);
-		const noise = page.locator('.interval-graph [data-component="NoiseBand"]');
+		const noise = page
+			.getByTestId("panel-version")
+			.locator('.interval-graph [data-component="NoiseBand"]');
 		await expect(noise.first()).toBeVisible();
-		await page.locator(".interval-graph").first().hover();
+		await page
+			.getByTestId("panel-version")
+			.locator(".interval-graph")
+			.first()
+			.hover();
 		await expect(page.locator('[data-component="IntervalTip"]')).toContainText(
 			/noise band: .+, the original against itself/,
 		);

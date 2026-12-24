@@ -13,6 +13,7 @@ import { UnderscoreBreaks } from "../lib/underscore-breaks";
 import { deltaOf, deltaWords } from "./case-filters";
 import { DISAGREED_TIP, deltaTipOf, UNSTABLE_TIP } from "./mark-tips";
 import { pairAnswerOf } from "./pair-answer";
+import { Tag } from "./verdict-parts";
 
 /** A case whose own samples spread: a mark beside its name, `± unstable` where there is room, its tip saying why. */
 const Unstable = () => (
@@ -63,6 +64,12 @@ export const unansweredOf = ({
 			? "waiting to be judged"
 			: "with the judges";
 
+const ToReplay = ({ isCompact }: { isCompact?: boolean }) => (
+	<span className="ab out to-come" title="Not replayed yet">
+		{!isCompact && "not replayed yet"}
+	</span>
+);
+
 function Cell(props: {
 	row: PairRow;
 	reading: PairReadingSummary;
@@ -74,12 +81,7 @@ function Cell(props: {
 }) {
 	const { row, reading, a, b } = props;
 	// how far it is, in words where they fit (T50): never the version's answer before it has one
-	if (row.toReplay)
-		return (
-			<span className="ab out to-come" title="Not replayed yet">
-				{!props.isCompact && "not replayed yet"}
-			</span>
-		);
+	if (row.toReplay) return <ToReplay isCompact={props.isCompact} />;
 	if (reading.pending) {
 		return (
 			<span className="ab to-come" title={props.unanswered}>
@@ -135,6 +137,7 @@ export const CaseGrid = memo(function CaseGrid(props: {
 					<code>
 						<UnderscoreBreaks name={name} />
 					</code>
+					{summary?.picked && <Tag>picked</Tag>}
 					{summary?.unstable && <Unstable />}
 				</span>
 				<span className="delta">
@@ -151,6 +154,7 @@ export const CaseGrid = memo(function CaseGrid(props: {
 					onClick={() => props.onPair(row.id)}
 				>
 					<span className="pid">{row.id}</span>
+					{row.readings.length === 0 && row.toReplay && <ToReplay />}
 					{row.readings.map((reading) => (
 						<Cell
 							key={reading.reading}

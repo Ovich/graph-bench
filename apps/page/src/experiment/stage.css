@@ -76,6 +76,9 @@
 	font-size: var(--t2);
 	font-variant-numeric: tabular-nums;
 }
+.stage-steps.own {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 .stage-steps > div {
 	position: relative;
 	display: grid;
@@ -243,7 +246,8 @@
 }
 /* the phone: the five stacked, one a row, the name left, count and time right, the bar under it; nothing cut */
 @media (max-width: 640px) {
-	.stage-steps {
+	.stage-steps,
+	.stage-steps.own {
 		grid-template-columns: minmax(0, 1fr);
 	}
 	.stage-steps > div {

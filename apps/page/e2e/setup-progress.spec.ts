@@ -4,15 +4,10 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { ExperimentsOverview } from "@graph-bench/contracts";
 import { expect, test } from "@playwright/test";
-import {
-	experiment,
-	poolAt,
-	setupAt,
-} from "../src/experiment/experiment.fixture";
+import { experiment, setupAt } from "../src/experiment/experiment.fixture";
 
-// Setup shown on the page (prototype setup-progress): the experiments overview with the recorded cases and an experiment
-// drafted, at the two sizes that decide, in both themes: nothing goes sideways, the two lists end at one
-// right edge, the graphs that hold cases first, and the draft opens and closes by the keyboard alone (Enter, then Esc), the
+// Setup shown on the page (prototype setup-progress): the experiments overview with an experiment `start --dry-run` checked,
+// at the two sizes that decide, in both themes: nothing goes sideways, and the draft opens and closes by the keyboard alone (Enter, then Esc), the
 // focus back on its line; the list is read as it opens and at each return, never live. The instance runs under a scratch HOME; its experiments answer is stood in for.
 const entry = resolve(import.meta.dirname, "../../gbench/src/main.ts");
 
@@ -21,20 +16,10 @@ test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 
 const overview: ExperimentsOverview = {
 	experiments: [],
-	// served with one that holds nothing first: it is listed last
-	pool: [
-		{
-			graph: "empty_one",
-			kept: 0,
-			from: { app: 0, server: 0 },
-			tags: {},
-		},
-		...poolAt(14),
-	],
 	setups: [setupAt(2)],
 };
 
-test("the recorded cases and a drafted experiment's setup, at 1920 and 1536, light and dark", async ({
+test("an experiment's draft, at 1920 and 1536, light and dark", async ({
 	page,
 }) => {
 	let shown = overview;
@@ -76,14 +61,9 @@ test("the recorded cases and a drafted experiment's setup, at 1920 and 1536, lig
 		await page.getByTestId("experiments-entry").click();
 		const line = page.getByTestId("setup-line");
 		const steps = page.locator('[data-component="SetupSteps"]');
-		await expect(page.getByTestId("case-pool")).toBeVisible();
 		await expect(line).toContainText("next: the person's yes to a budget");
 		await expect(steps).toHaveCount(0);
 		await expect(line).toHaveAttribute("data-component", "ExperimentLine");
-		await expect(
-			page.locator('[data-component="CasePoolGrid"] [data-line]'),
-		).toHaveText([/^intake/, /^application/, /^profile_reading/, /^empty_one/]);
-
 		for (const colorScheme of ["light", "dark"] as const)
 			for (const viewport of [
 				{ width: 1920, height: 950 },
@@ -97,7 +77,7 @@ test("the recorded cases and a drafted experiment's setup, at 1920 and 1536, lig
 					.poll(
 						() =>
 							page
-								.getByTestId("experiments-overview")
+								.getByTestId("experiments-screen")
 								.evaluate((overviewBox) =>
 									[overviewBox, ...overviewBox.querySelectorAll(".dg")]
 										.filter((box) => box.scrollWidth > box.clientWidth + 1)
@@ -108,40 +88,12 @@ test("the recorded cases and a drafted experiment's setup, at 1920 and 1536, lig
 						{ message: at },
 					)
 					.toEqual([]);
-				// one width: the recorded cases end where the experiments do
-				const ends = await page.evaluate(() => {
-					const rightOf = (selector: string) =>
-						Math.round(
-							document.querySelector(selector)?.getBoundingClientRect().right ??
-								Number.NaN,
-						);
-					return {
-						experiments: rightOf('[data-component="ProjectList"]'),
-						pool: rightOf('[data-component="CasePoolGrid"]'),
-					};
-				});
-				expect(ends.pool, at).toBe(ends.experiments);
-				// a graph's tags under its line, closed again by Esc, the focus kept on it
-				const intake = page.getByTestId("pool-row-intake");
-				await intake.focus();
-				await page.keyboard.press("Enter");
-				await expect(
-					page.locator('[data-component="PoolDetail"]'),
-					at,
-				).toContainText("partial 9");
-				await page.keyboard.press("Escape");
-				await expect(page.locator('[data-component="PoolDetail"]')).toHaveCount(
-					0,
-				);
-				await expect(intake).toBeFocused();
 				// by the keyboard alone: the draft opens at its own address, Esc goes back to its line
 				await line.focus();
 				await page.keyboard.press("Enter");
 				await expect(steps, at).toBeVisible();
 				await expect(page).toHaveURL(/#setup:experiments\/intake\.yaml$/);
-				await expect(steps).toContainText(
-					"2 of 2 written · 1 better, 1 must not worsen",
-				);
+				await expect(steps).toContainText("your yes to a budget");
 				await expect(
 					page.locator('[data-component="Crumbs"] [aria-current="page"]'),
 				).toBeFocused();

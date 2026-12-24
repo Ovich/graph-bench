@@ -1,0 +1,305 @@
+// What the instance answers of four experiments, each at another moment: nothing recorded; conversations coming in, the
+// original run on two; three conversations judged, one more picked; eight judged, one more picked, the original against
+// itself, a version still replayed. Every count comes from the same replays.
+import type {
+	ComparisonDetail,
+	CriterionVerdict,
+	ExperimentsOverview,
+	OverviewExperiment,
+	PairDetail,
+	PairRow,
+	SampleView,
+} from "@graph-bench/contracts";
+import {
+	beforeAnyVersion,
+	detail,
+	experiment,
+	length,
+	setupAt,
+	tone,
+	versionNamed,
+} from "../src/experiment/experiment.fixture";
+
+const AT = "2026-12-23T18:40:00.000Z";
+const REPLAYS = 3;
+const SAID = [
+	"I ran the night shift for two years and now I want days",
+	"Can you help me with my application?",
+	"I left my last job in June, what do I say?",
+	"I have no diploma but eleven years on the floor",
+];
+
+/** The replays of so many cases, the last picked: most read better, every seventh the same, every ninth worse. */
+function judged(count: number, isPicked: boolean) {
+	const names = Array.from({ length: count }, (_, at) => `run-0${at + 41}`);
+	const shareOf = (at: number) => (at % 9 === 8 ? 0 : at % 7 === 6 ? 0.5 : 1);
+	const pairs: PairRow[] = names.flatMap((name, of) =>
+		Array.from({ length: REPLAYS }, (_, replay) => {
+			const at = of * REPLAYS + replay;
+			return {
+				id: `p${at + 1}`,
+				case: name,
+				readings: [
+					{ reading: "tone", grader: "pairwise", bShare: shareOf(at) },
+					{
+						reading: "length",
+						grader: "programmatic",
+						a: 1,
+						b: at % 5 ? 1 : 0,
+					},
+				],
+			};
+		}),
+	);
+	const meanOf = (name: string) =>
+		pairs
+			.filter((each) => each.case === name)
+			.reduce((sum, { readings }) => sum + (readings[0]?.bShare ?? 0), 0) /
+		REPLAYS;
+	const cases: ComparisonDetail["cases"] = names.map((name, at) => ({
+		case: name,
+		conversation: `t${at + 1}`,
+		pairs: REPLAYS,
+		deltas: [
+			{ reading: "tone", delta: 2 * meanOf(name) - 1 },
+			{ reading: "length", delta: -0.33 },
+		],
+		spread: { value: 0 },
+		unstable: false,
+		...(isPicked && at === count - 1 ? { picked: true as const } : {}),
+	}));
+	const counted = pairs.slice(0, (count - (isPicked ? 1 : 0)) * REPLAYS);
+	const went = (is: (change: number) => boolean) =>
+		counted.filter(({ readings }) => is((readings[0]?.bShare ?? 0) - 0.5))
+			.length;
+	return {
+		pairs,
+		cases,
+		conversations: count - (isPicked ? 1 : 0),
+		replays: {
+			better: went((change) => change > 0),
+			same: went((change) => change === 0),
+			worse: went((change) => change < 0),
+		},
+	};
+}
+
+const deltas = [{ case: "run-041", delta: 1 }];
+const few = judged(4, true);
+const many = judged(9, true);
+const fewVerdicts: CriterionVerdict[] = [
+	{ ...tone, deltas, standing: "too few cases", replays: few.replays },
+	{
+		...length,
+		deltas,
+		guardrail: "not checked",
+		standing: "too few cases",
+		replays: { better: 0, same: 7, worse: 2 },
+	},
+];
+const manyVerdicts: CriterionVerdict[] = [
+	{ ...tone, deltas, spread: { low: 0.41, high: 0.58 } },
+	{ ...length, deltas, spread: { low: -0.12, high: 0.12 } },
+];
+const itself: CriterionVerdict[] = [
+	{ ...tone, deltas, spread: { low: 0.44, high: 0.56 } },
+	{ ...length, deltas, spread: { low: -0.1, high: 0.1 } },
+];
+
+const ended = (words: string) => ({ at: 5 as const, words });
+
+const underSix: OverviewExperiment = {
+	...experiment,
+	n: 2,
+	question: "The reply asks one thing at a time",
+	at: AT,
+	best: undefined,
+	cases: 4,
+	recorded: 10,
+	versions: [
+		versionNamed("original", { stage: ended("original replayed") }),
+		versionNamed("v1", {
+			why: "asks for the start date first",
+			result: 21,
+			stage: ended("v1 judged"),
+		}),
+	],
+	comparisons: [
+		{ n: 21, at: AT, a: "original", b: "v1", verdicts: fewVerdicts },
+	],
+};
+
+const fromSix: OverviewExperiment = {
+	...experiment,
+	n: 1,
+	question: "The reply says when they can start",
+	at: AT,
+	doing: { doing: "replaying", done: 12, of: 27, on: "v4" },
+	best: {
+		version: "v3",
+		confirmed: true,
+		results: experiment.best?.results ?? [],
+	},
+	cases: 9,
+	recorded: 10,
+	versions: [
+		versionNamed("original", { itself, stage: ended("original replayed") }),
+		versionNamed("v1", {
+			why: "says the day",
+			result: 11,
+			earlierQuestions: true,
+			stage: ended("v1 judged"),
+		}),
+		versionNamed("v2", {
+			why: "says the day and what it depends on, the notice they must give with it",
+			result: 12,
+			against: "v1",
+			stage: ended("v2 judged"),
+		}),
+		versionNamed("v3", {
+			why: "opens on the day",
+			result: 13,
+			decided: { kind: "confirmed", reason: "held on the rest" },
+			stage: ended("v3 confirmed"),
+		}),
+		versionNamed("v4", {
+			why: "opens on the day, shorter",
+			unjudged: true,
+			progress: { doing: "replaying", done: 12, of: 27 },
+			stage: {
+				at: 2,
+				done: 12,
+				of: 27,
+				unit: "replays",
+				words: "replaying v4 · 12 of 27 replays",
+			},
+		}),
+	],
+	comparisons: [
+		{ n: 13, at: AT, a: "original", b: "v3", verdicts: manyVerdicts },
+		{ n: 12, at: AT, a: "v1", b: "v2", verdicts: manyVerdicts },
+		{ n: 11, at: AT, a: "original", b: "v1", verdicts: manyVerdicts },
+	],
+};
+
+const nothingRecorded: OverviewExperiment = {
+	...beforeAnyVersion,
+	n: 8,
+	question: "The follow-up names the job",
+	recorded: 0,
+	conversations: [],
+	spent: 0,
+};
+
+export const overview: ExperimentsOverview = {
+	experiments: [nothingRecorded, beforeAnyVersion, underSix, fromSix],
+	setups: [setupAt(2)],
+};
+
+const comparedAs = (
+	n: number,
+	of: OverviewExperiment,
+	{ replays: _, ...held }: ReturnType<typeof judged>,
+	verdicts: CriterionVerdict[],
+): ComparisonDetail => {
+	const { a = "original", b = "" } =
+		of.comparisons.find((each) => each.n === n) ?? {};
+	const version = of.versions.find(({ name }) => name === b);
+	return {
+		...detail,
+		...held,
+		a,
+		b,
+		versions: {
+			b: { ...detail.versions.b, name: b, why: version?.why ?? "" },
+		},
+		comparison: { ...detail.comparison, n, a, b, verdicts },
+	};
+};
+
+/** The original by itself: a replay a pair, no answer beside another. */
+const original = (
+	count: number,
+	verdicts?: CriterionVerdict[],
+	waiting: readonly string[] = [],
+): ComparisonDetail => {
+	const { pairs, cases, conversations } = judged(count, false);
+	const { comparison, ...rest } = detail;
+	return {
+		...rest,
+		a: "original",
+		b: "original",
+		versions: {},
+		conversations,
+		cases: cases.map((each) => ({ ...each, deltas: [] })),
+		pairs: pairs.map(({ id, case: name }) => ({
+			id,
+			case: name,
+			readings: [],
+			...(waiting.includes(id) ? { toReplay: true as const } : {}),
+		})),
+		...(verdicts
+			? {
+					comparison: {
+						...comparison,
+						a: "original",
+						b: "original",
+						selfCheck: true,
+						verdicts,
+					},
+				}
+			: {}),
+	};
+};
+
+const details: Record<string, ComparisonDetail> = {
+	"/api/comparisons/21": comparedAs(21, underSix, few, fewVerdicts),
+	...Object.fromEntries(
+		[11, 12, 13].map((n) => [
+			`/api/comparisons/${n}`,
+			comparedAs(n, fromSix, many, manyVerdicts),
+		]),
+	),
+	"/api/experiments/1/versions/original": original(8, itself),
+	"/api/experiments/2/versions/original": original(3),
+	"/api/experiments/7/versions/original": original(2, undefined, ["p6"]),
+};
+
+const replayOf = (id: string, name: string, on: string): SampleView =>
+	({
+		id: `exp:1/${name}/${on}/${id}`,
+		case: name,
+		version: on,
+		commit: "7d02b11aaaa",
+		cost: 0.01,
+		ms: 2100,
+		calls: [],
+		nodes: [
+			{
+				node: "write",
+				output: `You can start on 2 February if the clinic confirms by 10 January, else on 1 March. (${on}, ${id})`,
+			},
+		],
+	}) as unknown as SampleView;
+
+const PAIR = /^(.*)\/pairs\/(p\d+)$/;
+
+/** What an experiments path answers; none for any other. */
+export function momentAnswerOf(path: string): unknown {
+	if (path === "/api/experiments") return overview;
+	if (details[path]) return details[path];
+	const [, of = "", id = ""] = PAIR.exec(path) ?? [];
+	const held = details[of];
+	const row = held?.pairs.find((each) => each.id === id);
+	if (!held || !row) return undefined;
+	const at = Number(id.slice(1)) - 1;
+	const said = SAID[Math.floor(at / REPLAYS) % SAID.length];
+	return {
+		id,
+		case: row.case,
+		sources: { messages: [{ role: "user", content: said }] },
+		...(row.toReplay ? {} : { a: replayOf(id, row.case, held.a) }),
+		...(held.a === held.b ? {} : { b: replayOf(id, row.case, held.b) }),
+		judgements: [],
+	} satisfies PairDetail;
+}

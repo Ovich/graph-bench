@@ -24,24 +24,34 @@ export function questionsOf({
 }
 
 /** Every question with what its judges said, or will: none was asked of a version only replayed. */
-export const verdictsOf = ({
+export function verdictsOf({
 	comparison,
 	experiment,
-}: ComparisonDetail): CriterionVerdict[] =>
-	comparison?.verdicts ??
-	experiment.rubric.criteria.map(({ name, grader, nodes, guardrail }) => ({
-		reading: name,
-		grader,
-		nodes,
-		answered: { count: 0, of: 0 },
-		n: 0,
-		cases: 0,
-		needed: 0,
-		moved: { up: 0, down: 0 },
-		standing: "not judged yet",
-		...(guardrail ? { guardrail: "not checked" } : {}),
-		deltas: [],
-	}));
+}: ComparisonDetail): CriterionVerdict[] {
+	const { criteria } = experiment.rubric;
+	if (!comparison)
+		return criteria.map(({ name, grader, nodes, guardrail }) => ({
+			reading: name,
+			grader,
+			nodes,
+			answered: { count: 0, of: 0 },
+			n: 0,
+			cases: 0,
+			needed: 0,
+			moved: { up: 0, down: 0 },
+			standing: "not judged yet",
+			...(guardrail ? { guardrail: "not checked" } : {}),
+			deltas: [],
+		}));
+	if (!comparison.selfCheck) return comparison.verdicts;
+	// the original against itself breaks no guard: its questions stand in the groups they have for every version
+	const guards = criteria.filter((each) => each.guardrail);
+	return comparison.verdicts.map((verdict) =>
+		guards.some(({ name }) => name === verdict.reading)
+			? { ...verdict, guardrail: "not checked" }
+			: verdict,
+	);
+}
 
 /**
  * Questions in their groups, each named: what must not get worse apart, always; the others, to improve, by step where they

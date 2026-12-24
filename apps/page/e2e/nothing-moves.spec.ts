@@ -225,7 +225,7 @@ for (const viewport of SIZES) {
 		const shop = await shopServed(width === 1536);
 		try {
 			await page.goto(`${shop.address}#exp:1`);
-			await expect(page.getByTestId("version-original")).toBeVisible();
+			await expect(page.getByTestId("experiment-page")).toBeVisible();
 			shop.go();
 			await page.getByTestId("version-v1").click({ timeout: 20_000 });
 			const panel = page.getByTestId("panel-version");
@@ -267,12 +267,13 @@ for (const viewport of SIZES) {
 			const pane = width === 1920 ? "case" : "versions";
 			const isBeside = width > 900;
 			if (isBeside) {
-				// by its name, or its number where the name has no room whole
 				await expect(
-					beside
-						.getByTestId(`panel-${pane}`)
-						.locator('[data-criterion="clear-to-trade-recruiter"]')
-						.first(),
+					pane === "case"
+						? beside
+								.getByTestId("panel-case")
+								.locator('[data-criterion="clear-to-trade-recruiter"]')
+								.first()
+						: beside.getByTestId("version-v1"),
 				).toBeAttached();
 				await beside.waitForTimeout(600);
 				await beside.evaluate(watch, `[data-pane="${pane}"]`);
@@ -354,7 +355,7 @@ for (const viewport of SIZES) {
 }
 
 for (const viewport of SIZES.slice(0, 2))
-	test(`nothing moves in the list of versions, from at rest to the result, at ${viewport.width} wide`, async ({
+	test(`nothing moves in the list of versions, from its first version to the result, at ${viewport.width} wide`, async ({
 		page,
 	}) => {
 		test.setTimeout(120_000);
@@ -363,25 +364,14 @@ for (const viewport of SIZES.slice(0, 2))
 		try {
 			const versions = page;
 			await versions.goto(`${shop.address}#exp:1`);
-			await expect(versions.getByTestId("version-original")).toBeVisible();
+			await expect(versions.getByTestId("experiment-page")).toBeVisible();
 			await versions.waitForTimeout(600);
 			// at rest it does not say that it runs
 			await expect(versions.locator(".xp")).not.toContainText("running");
-			await versions.evaluate(watch, '[data-pane="versions"]');
 			shop.go();
+			// the first version brings the list: from here on every row stays
 			await expect(versions.getByTestId("version-v1")).toBeVisible({
 				timeout: 20_000,
-			});
-			// its row has joined: from here on every row stays too
-			await versions.evaluate(() => {
-				document.body.dataset.stop = "1";
-			});
-			const joined = await watchedIn(versions);
-			const columnsIn = ({ places }: Watched) =>
-				Object.entries(places).filter(([key]) => key.includes("column"));
-			await versions.waitForTimeout(200);
-			await versions.evaluate(() => {
-				delete document.body.dataset.stop;
 			});
 			await versions.evaluate(watch, '[data-pane="versions"]');
 			shop.go();
@@ -390,9 +380,6 @@ for (const viewport of SIZES.slice(0, 2))
 			await versions.waitForTimeout(700);
 			const rows = await watchedIn(versions);
 			expectStill(rows);
-			// the columns stood there before it joined, each in one place
-			for (const [key, at] of columnsIn(joined))
-				expect([key, at]).toEqual([key, rows.places[key]]);
 		} finally {
 			shop.stop();
 		}
@@ -728,10 +715,8 @@ for (const [width, height] of [
 			shop.go();
 			shop.go();
 			await shop.isDone();
-			for (const word of ["aside", "back", "second"]) {
-				shop.go();
-				await shop.until(word);
-			}
+			shop.go();
+			await shop.until("second");
 			await page.getByTestId("version-v2").click({ timeout: 30_000 });
 			const panel = page.getByTestId("panel-version");
 			const standing = panel.locator(".xp-standing");
@@ -768,8 +753,6 @@ for (const [width, height] of [
 						gap:
 							topOf('[data-component="CriterionGrid"]') -
 							bottomOf('[data-component="StageLine"]'),
-						summaries: root.querySelectorAll('[data-component="VerdictLine"]')
-							.length,
 						// W-17: the pane as wide inside whether it scrolls or not
 						inside: [frame.left, root.clientWidth].map((n) => n.toFixed(1)),
 						// W-18: every link of the head drawn alike, away from focus and hover
@@ -797,8 +780,6 @@ for (const [width, height] of [
 			await panel.getByRole("button", { name: "previous version" }).click();
 			await expect(standing).toContainText(/^judged \S/);
 			const judged = await read();
-			expect(judging.summaries).toBe(0);
-			expect(judged.summaries).toBe(0);
 			expect(judging.rows.filter((each) => each.endsWith("none"))).toEqual([]);
 			expect(judged.rows).toEqual(judging.rows);
 			expect(judging.gap).toBeLessThanOrEqual(16);
@@ -844,12 +825,7 @@ for (const [width, height] of [
 						return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 					};
 					return {
-						inList: textOf(
-							'[data-testid="version-v1"] [data-component="VerdictLine"]',
-						),
-						atHead: textOf(
-							'[data-testid="panel-version"] [data-component="VerdictLine"]',
-						),
+						inList: textOf('[data-testid="version-v1"]'),
 						cases: [
 							textOf('[data-pane="versions"] .xp-sub'),
 							textOf('[data-testid="panel-version"] .cases-h'),
@@ -893,13 +869,8 @@ for (const [width, height] of [
 				await page.emulateMedia({ colorScheme });
 				await page.waitForTimeout(200);
 				const seen = await read();
-				// T14, T51: the shop's result lies inside the original's own spread, so it can't tell, the CLI's word (W-8)
-				// in the list, brief (T46): the spread on its tooltip, its figure inside it said plainly (W-9)
-				expect(seen.inList).toMatch(
-					/^~ .* on (?:[a-z-]+|question \d+), can't tell · must not get worse: /,
-				);
-				// W-16: the head says no result of its own, the table under it does
-				expect(seen.atHead).toBe("");
+				// the first question's word, from its interval alone, and what got worse under what it changed
+				expect(seen.inList).toMatch(/(better|worse|can't tell)$/);
 				expect(seen.resultsOver).toBeLessThanOrEqual(1);
 				expect(seen.cut).toEqual([]);
 				// 1920 has the interval's graph; 1536 its words under the score; its header stays at both (D2-9)
@@ -1016,7 +987,7 @@ test("the bench stopped: the experiment open stays in place, dimmed, under the b
 		])
 			await expect(rail).not.toContainText(claim);
 		await page.unrouteAll();
-		const list = page.getByTestId("version-original");
+		const list = page.locator('[data-component="ExperimentHead"]');
 		await expect(list).toBeVisible({ timeout: 15_000 });
 		const before = await list.boundingBox();
 		shop.stop();

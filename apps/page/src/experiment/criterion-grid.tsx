@@ -11,32 +11,32 @@ import {
 	type CriterionVerdict,
 	casesByWay,
 	hasResult,
+	TO_JUDGE,
 	type Way,
 } from "@graph-bench/contracts";
 import { type ReactNode, useState } from "react";
 import { useWidth } from "../lib/clock";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
-import { type CaseOrder, sameFilter } from "./case-filters";
+import { type CaseOrder, countedOf, sameFilter } from "./case-filters";
 import type { CaseChoice } from "./case-list";
 import { CriterionName, identifierOf, pieceWidthOf } from "./criterion-name";
-import { IntervalGraph, IntervalTip } from "./interval-graph";
+import { IntervalGraph, IntervalPlot, IntervalTip } from "./interval-graph";
 import { groupsOf, numbersOf, questionsOf, verdictsOf } from "./questions";
 import { resultDetailsOf } from "./result-details";
 import {
 	besideWordsOf,
 	figureOf,
 	intervalWordsOf,
-	noResultWordsOf,
 	resultOf,
 	scoreToldOf,
-	tooFewWordsOf,
 } from "./verdict-figures";
 
 /** `3/3` as people read it: `3 of 3 replays`. */
 const ofWords = (told: string) =>
 	told.replace(/^(\d+)\/(\d+)$/, "$1 of $2 replays");
 
-/** A number of a question's result, which opens the cases behind it; pressed again, every case. */
+/** A number of a question's result, conversations or, while too few are counted, replays (runs-cases-waves#D5): it opens
+ * the cases behind it; pressed again, every case. */
 function Count(props: {
 	way: Way;
 	verdict: CriterionVerdict;
@@ -46,12 +46,17 @@ function Count(props: {
 }) {
 	const { way, verdict, detail, choice } = props;
 	const on = verdict.reading;
-	const went = casesByWay(detail.cases, on);
-	const count = went[way].length;
-	if (!went.better.length && !went.same.length && !went.worse.length)
-		return null;
+	const { replays } = verdict;
+	const went = casesByWay(countedOf(detail.cases), on);
+	const counts = replays ?? {
+		better: went.better.length,
+		same: went.same.length,
+		worse: went.worse.length,
+	};
+	const count = counts[way];
+	if (!counts.better && !counts.same && !counts.worse) return null;
 	if (!count) return <span className="xp-zero">0</span>;
-	const filter = { went: way, on };
+	const filter = replays ? { replayWent: way, on } : { went: way, on };
 	const isShown = sameFilter(choice.filter, filter);
 	const told =
 		way === "worse" &&
@@ -94,6 +99,8 @@ export function besideOf(
 	);
 	if (!beside || !than || !hasResult(verdict) || !hasResult(than))
 		return undefined;
+	// replays counted are no word to set beside another
+	if (verdict.replays || than.replays) return undefined;
 	return besideWordsOf(
 		resultOf(verdict).word,
 		resultOf(than).word,
@@ -109,8 +116,8 @@ const FORMS: readonly Form[] = ["whole", "narrow", "numbered", "tightest"];
 
 /** A name's number before it and its cell's room around it. */
 const NAME_AROUND = 34;
-/** The widest a result says, a question on too few cases in the CLI's words: its column holds room for it throughout. */
-const WIDEST_RESULT = "can't tell · too few cases";
+/** The widest a result says: its column holds room for it throughout. */
+const WIDEST_RESULT = "88 better, 88 worse";
 /** The score's column in the narrow form, the interval's words under it. */
 const SCORE_WITH_INTERVAL = 84;
 /** The widest interval the narrow form says under the score: its cell holds room for it before any is there. */
@@ -136,37 +143,28 @@ export function criterionColumnsOf(
 	const countOf = (way: Way) => (verdict: CriterionVerdict) => (
 		<Count {...{ way, verdict, detail, choice, onShow }} />
 	);
-	/** SH3-10, V5-4: no result yet, in the CLI's words; D4-4: on too few cases, why in its tooltip, as the list says it. */
-	const noResultCell = (verdict: CriterionVerdict) => {
-		const words = noResultWordsOf(verdict);
-		return (
-			words && (
-				<span className="xp-faint" title={tooFewWordsOf(verdict)}>
-					{words}
-				</span>
-			)
-		);
-	};
-	/** D4-4: a question on too few cases has no score, as the CLI and the list give none. */
+	/** Too few conversations have replays counted, and no score (runs-cases-waves#D5); the original has none against itself. */
+	const isItself = a === b;
 	const scored =
 		(cell: (verdict: CriterionVerdict) => ReactNode) =>
 		(verdict: CriterionVerdict) =>
-			verdict.standing !== "too few cases" && withResult(cell)(verdict);
+			!isItself && !verdict.replays && withResult(cell)(verdict);
 	const resultCell = withResult((verdict) => {
-		const noResult = noResultCell(verdict);
-		if (noResult) return noResult;
 		const { word, mark, tone } = resultOf(verdict);
 		return (
 			<span
 				className={tone === "plain" ? "xp-faint" : `xp-${tone}`}
-				title={resultDetailsOf(
-					verdict,
-					judges?.[verdict.reading],
-					comparison?.beside,
-					detail.couldHide?.[verdict.reading],
-				).join("\n")}
+				title={[
+					...(verdict.noVerdict ? [verdict.noVerdict] : []),
+					...resultDetailsOf(
+						verdict,
+						judges?.[verdict.reading],
+						comparison?.beside,
+						detail.couldHide?.[verdict.reading],
+					),
+				].join("\n")}
 			>
-				{`${mark} ${word}`}
+				{[mark, word].filter(Boolean).join(" ")}
 			</span>
 		);
 	});
@@ -201,15 +199,18 @@ export function criterionColumnsOf(
 			key: "result",
 			head: "Result",
 			room: 116,
-			// SH3-10, V5-4, V6-1: one not judged yet, or on too few cases, in the CLI's words. Its cell holds room for the
-			// widest of them from the first replay on, so that nothing beside it moves as they change
-			cell: (verdict) => (
-				<span className="xp-room" data-room={WIDEST_RESULT}>
-					{verdict.standing === "not judged yet"
-						? noResultCell(verdict)
-						: resultCell(verdict)}
-				</span>
-			),
+			// SH3-10, V6-1: one not judged yet in the CLI's word. Its cell holds room for the widest it says from the first
+			// replay on, so that nothing beside it moves as it changes
+			cell: (verdict) =>
+				!isItself && (
+					<span className="xp-room" data-room={WIDEST_RESULT}>
+						{verdict.standing === "not judged yet" ? (
+							<span className="xp-faint">{TO_JUDGE}</span>
+						) : (
+							resultCell(verdict)
+						)}
+					</span>
+				),
 		},
 		// as the graph reads: worse on the left
 		{
@@ -271,16 +272,31 @@ export function criterionColumnsOf(
 						least: 100,
 						room: 140,
 					}),
-			cell: withResult((verdict) => (
-				<IntervalGraph
-					verdict={verdict}
-					says={<IntervalTip verdict={verdict} cases={cases} a={a} b={b} />}
-					onCases={() => {
-						choice.onFilter({ all: true }, worstFirst(verdict.reading));
-						onShow();
-					}}
-				/>
-			)),
+			cell: (verdict) =>
+				isItself ? (
+					verdict.spread && <IntervalPlot verdict={verdict} isBandAlone />
+				) : verdict.replays ? (
+					// under six conversations the axis alone, as in the list (runs-cases-waves#D5)
+					<IntervalPlot verdict={verdict} />
+				) : (
+					scored(() => (
+						<IntervalGraph
+							verdict={verdict}
+							says={
+								<IntervalTip
+									verdict={verdict}
+									cases={countedOf(cases)}
+									a={a}
+									b={b}
+								/>
+							}
+							onCases={() => {
+								choice.onFilter({ all: true }, worstFirst(verdict.reading));
+								onShow();
+							}}
+						/>
+					))(verdict)
+				),
 		},
 		{
 			key: "beside",

@@ -77,9 +77,7 @@ export function VersionMenu(props: {
 			</button>
 			{listed.flatMap((version) => {
 				const { name } = version;
-				const place = version.original
-					? undefined
-					: placeOf(experiment, version);
+				const place = placeOf(experiment, version);
 				return place
 					? [
 							<button

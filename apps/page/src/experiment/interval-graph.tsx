@@ -5,6 +5,7 @@ import {
 	type CaseSummary,
 	type CriterionVerdict,
 	casesByWay,
+	type OverviewVerdict,
 	scoreSpanWordsOf,
 } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
@@ -17,7 +18,7 @@ import {
 	placesOf,
 	resultOf,
 	spreadPlacesOf,
-	tooFewWordsOf,
+	toldOf,
 } from "./verdict-figures";
 import "./interval-graph.css";
 
@@ -38,7 +39,11 @@ const Bar = (props: {
 };
 
 /** Between its two marks, how far the original moves against itself: a result inside is what noise alone gives. */
-const NoiseBand = ({ verdict }: { verdict: CriterionVerdict }) => {
+const NoiseBand = ({
+	verdict,
+}: {
+	verdict: CriterionVerdict | OverviewVerdict;
+}) => {
 	const places = spreadPlacesOf(verdict);
 	return (
 		places && (
@@ -59,21 +64,19 @@ export function readingOf(verdict: CriterionVerdict): {
 	word: string;
 	tone: string;
 } {
-	const { standing, moved, n, cases } = verdict;
+	const { moved, n, cases } = verdict;
 	const { word, tone } = resultOf(verdict);
 	const { low = 0, high = 100 } = placesOf(verdict) ?? {};
 	const isTouching = low <= 50 && high >= 50;
 	const unit = n === cases ? "cases" : "conversations";
 	const said =
-		standing === "too few cases" && tone === "plain"
-			? (tooFewWordsOf(verdict) ?? "")
-			: word === "worse" && isTouching
-				? `${moved.down} ${unit} got worse and ${moved.up} better, too many to be chance`
-				: word === "no loss seen"
-					? `None of the ${n} ${unit} got worse`
-					: isTouching
-						? "The interval includes no difference"
-						: "The interval is clear of no difference";
+		word === "worse" && isTouching
+			? `${moved.down} ${unit} got worse and ${moved.up} better, too many to be chance`
+			: word === "no loss seen"
+				? `None of the ${n} ${unit} got worse`
+				: isTouching
+					? "The interval includes no difference"
+					: "The interval is clear of no difference";
 	return { said, word, tone };
 }
 
@@ -166,6 +169,27 @@ export function IntervalTip(props: {
 				{said}: <span className="word">{word}</span>
 			</p>
 		</div>
+	);
+}
+
+/** The graph alone, in a row that opens something else: its axis always; the noise band by itself for the original, which
+ * has no result. */
+export function IntervalPlot(props: {
+	verdict: CriterionVerdict | OverviewVerdict | undefined;
+	isBandAlone?: boolean;
+}) {
+	const { verdict } = props;
+	const hasBar = verdict && !props.isBandAlone && !verdict.replays;
+	const places = hasBar ? placesOf(verdict) : undefined;
+	return (
+		<span
+			className={`interval-graph interval-plot ${places && verdict ? resultOf(verdict).tone : ""}`}
+			title={places && verdict ? toldOf(verdict) : undefined}
+			data-component="IntervalPlot"
+		>
+			{verdict && <NoiseBand verdict={verdict} />}
+			{places && <Bar places={places} />}
+		</span>
 	);
 }
 

@@ -6,7 +6,6 @@ import type {
 	ExperimentState,
 	OverviewExperiment,
 	OverviewVersion,
-	PoolGraph,
 	RubricCriterion,
 } from "@graph-bench/contracts";
 
@@ -115,6 +114,38 @@ export const experiment: OverviewExperiment = {
 	],
 };
 
+/** An experiment before its first version: three conversations come in, the original run on two of them. */
+export const beforeAnyVersion: OverviewExperiment = {
+	n: 7,
+	question: "The reply says when they can start",
+	phase: "running",
+	at: AT,
+	step: "agent/write",
+	cases: 0,
+	recorded: 3,
+	conversations: [
+		{
+			id: "t1",
+			said: "I ran the night shift for two years and now I want days",
+			runs: 9,
+			cases: ["run-041"],
+			replays: { done: 3, of: 3 },
+		},
+		{
+			id: "t2",
+			said: "Can you help me with my application?",
+			runs: 4,
+			cases: ["run-042"],
+			replays: { done: 2, of: 3 },
+		},
+		{ id: "t3", said: "Hello", runs: 1, cases: [] },
+	],
+	spent: 0.09,
+	questions: [],
+	versions: [versionNamed("original")],
+	comparisons: [],
+};
+
 /** Three cases: two of one conversation that cancel out, one alone that went down. */
 export const cases: ComparisonDetail["cases"] = [
 	{ name: "c1", conversation: "t1", delta: 1 },
@@ -217,45 +248,6 @@ export const replayed: ComparisonDetail = {
 	conversations: 1,
 };
 
-/** The pool as JOBAPP's intake fills it (prototype setup-progress), at a moment: none kept, 3 kept, 14 kept. */
-export const poolAt = (kept: 0 | 3 | 14): PoolGraph[] => {
-	const at = "2026-12-18T10:58:00.000Z";
-	const nested = {
-		from: { app: 2, server: 0 },
-		tags: {},
-		lastKept: "2026-12-18T10:29:00.000Z",
-	};
-	const none = { kept: 0, from: { app: 0, server: 0 }, tags: {} };
-	if (kept === 0)
-		return ["intake", "application", "profile_reading"].map((graph) => ({
-			graph,
-			...none,
-		}));
-	return [
-		kept === 3
-			? {
-					graph: "intake",
-					kept,
-					from: { app: 3, server: 0 },
-					tags: { stage: { empty: 2, partial: 1, full: 0 } },
-					lastKept: at,
-				}
-			: {
-					graph: "intake",
-					kept,
-					from: { app: 12, server: 2 },
-					tags: {
-						stage: { empty: 5, partial: 9, full: 0 },
-						lang: { en: 11, fr: 3 },
-						turn: { 1: 10, 2: 4 },
-					},
-					lastKept: at,
-				},
-		{ graph: "application", kept: 2, ...nested },
-		{ graph: "profile_reading", kept: 2, inside: "application", ...nested },
-	];
-};
-
 /** intake's experiment as `start intake` drafted it, then at each later step. */
 const drafted: ExperimentSetup = {
 	file: "experiments/intake.yaml",
@@ -263,6 +255,7 @@ const drafted: ExperimentSetup = {
 	goal: "intake should place every result the CV states, nothing invented",
 	at: "2026-12-18T10:43:00.000Z",
 	done: 1,
+	step: "propose",
 	drafted: { at: "2026-12-18T10:43:00.000Z" },
 	questions: { written: 0, of: 2, better: 1, mustNotWorsen: 1 },
 	budget: {},

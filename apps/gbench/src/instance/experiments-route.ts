@@ -7,7 +7,6 @@ import type {
 } from "@graph-bench/contracts";
 import { Cases } from "../cases";
 import { Experiment, type ExperimentShown, Overview } from "../experiment";
-import { Recording } from "../recording";
 import type { Records } from "../records";
 
 const missing = (what: string) => new Response(what, { status: 404 });
@@ -19,8 +18,7 @@ let keptExperiments:
 
 /**
  * `GET /api/experiments`: `ExperimentsOverview`. The experiments worked out again only when their own tables moved or a
- * line's work did (G-2: a recording's writes never); their conversations, the setups and the pool, which a recording moves,
- * read apart.
+ * line's work did (G-2: a recording's writes never); their conversations, which a recording moves, and the setups read apart.
  */
 export function experimentsOverviewResponse(records: Records): Response {
 	const mark = Overview.experimentsMarkOf(records);
@@ -30,15 +28,12 @@ export function experimentsOverviewResponse(records: Records): Response {
 			experiments: inOwnNumbers(records, Overview.experimentsOf(records)),
 		};
 	const setups = Overview.setupsOf(records);
-	// store-capture §3a: the pool, one row per served graph, beside the experiments
-	const pool = Recording.poolGraphsOf(records);
 	return Response.json({
 		experiments: Overview.withConversations(
 			records,
 			keptExperiments.experiments,
 		),
 		...(setups.length ? { setups } : {}),
-		...(pool.length ? { pool } : {}),
 	} satisfies ExperimentsOverview);
 }
 

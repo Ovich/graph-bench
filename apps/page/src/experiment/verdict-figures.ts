@@ -2,9 +2,7 @@
 import {
 	type CriterionGrader,
 	type CriterionVerdict,
-	fewWordsOf,
 	type OverviewVerdict,
-	questionWordOf,
 	type StandingWord,
 	scoreSpanWordsOf,
 	scoreWordOf,
@@ -31,35 +29,25 @@ const RESULTS: Record<StandingWord, Result> = {
 };
 
 /** A result in one word and a mark, in colour once it is settled, the CLI's word (contracts' standingWordOf); one not judged
- * yet says so; one on too few cases can't tell, as show says it (V5-4), its reason in tooFewWordsOf. */
+ * yet says so; under six conversations no word is said, its replays are counted (runs-cases-waves#D5). */
 export function resultOf(
-	verdict: Pick<OverviewVerdict, "standing" | "guardrail">,
+	verdict: Pick<
+		OverviewVerdict,
+		"standing" | "guardrail" | "replays" | "noVerdict"
+	>,
 ): Result {
-	const { standing } = verdict;
+	const { standing, replays, noVerdict } = verdict;
+	if (noVerdict) return RESULTS["can't tell"];
 	if (standing === "not judged yet")
 		return { word: "judging", mark: "·", tone: "plain" };
+	if (replays)
+		return {
+			word: `${replays.better} better, ${replays.worse} worse`,
+			mark: "",
+			tone: "plain",
+		};
 	return RESULTS[standingWordOf(verdict)];
 }
-
-/** A question with no result yet, in the CLI's words: `to judge` while no judgment reached it (V6-1), show's `can't tell`
- * and why on too few cases, `can't tell · too few cases` (V5-4); none for a result, or a guard already worse. */
-export function noResultWordsOf(
-	verdict: Pick<OverviewVerdict, "standing" | "guardrail">,
-): string | undefined {
-	if (verdict.standing === "not judged yet") return questionWordOf(verdict);
-	const word = standingWordOf(verdict);
-	return verdict.standing === "too few cases" && word === "can't tell"
-		? `${word} · ${verdict.standing}`
-		: undefined;
-}
-
-/** Under six conversations, how its replays went, in show's words: `8 replays better, 1 worse`; why a question has no verdict;
- * none for any other. */
-export const tooFewWordsOf = (
-	verdict: Pick<OverviewVerdict, "standing" | "replays" | "noVerdict">,
-): string | undefined =>
-	verdict.noVerdict ??
-	(verdict.standing === "too few cases" ? fewWordsOf(verdict) : undefined);
 
 /** `12 cases`, `9 cases from 2 conversations` where some share one. */
 export const casesWordsOf = (cases: number, conversations: number): string =>
@@ -119,14 +107,12 @@ export const besideWordsOf = (
 		? undefined
 		: `Against ${beside}: ${there}.`;
 
-/** A mark's tooltip: `kind: can't tell. Score 47 %, confidence interval 34 to 60 %.`; D4-4: on too few cases no score
- * or interval, as show and the grid give none (§2.6), why it can't tell in their place. */
+/** A mark's tooltip: `kind: can't tell. Score 47 %, confidence interval 34 to 60 %.`; under six conversations no score or
+ * interval; with no verdict, why. */
 export function toldOf(verdict: OverviewVerdict): string {
 	const named = `${identifierOf(verdict.reading)}: ${resultOf(verdict).word}`;
-	if (verdict.standing === "too few cases") {
-		const tooFew = tooFewWordsOf(verdict);
-		return tooFew ? `${named}, ${tooFew}.` : `${named}.`;
-	}
+	if (verdict.noVerdict) return `${named}. ${verdict.noVerdict}`;
+	if (verdict.replays) return `${named}.`;
 	return `${named}.${
 		figureOf(verdict)
 			? ` Score ${figureOf(verdict)}, confidence interval ${intervalWordsOf(verdict)}.`
@@ -149,7 +135,7 @@ export const standingSentenceOf = (
 	verdict: Pick<OverviewVerdict, "standing" | "guardrail">,
 ): string => STANDING_TOLD[standingTold(verdict)] ?? standingTold(verdict);
 
-type Scaled = Pick<CriterionVerdict, "winRate" | "difference" | "grader">;
+type Scaled = Pick<OverviewVerdict, "winRate" | "difference" | "grader">;
 
 const within = (share: number) => Math.max(0, Math.min(100, share * 100));
 

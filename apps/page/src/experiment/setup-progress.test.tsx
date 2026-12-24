@@ -1,14 +1,13 @@
-// Setup shown on the page (prototype setup-progress): the recorded cases by graph filling from the first recorded run, then an
-// experiment `start` drafted, its next step on its line and all of them on its own page, until it starts.
+// Setup shown on the page (prototype setup-progress): an experiment drafted, its next step on its line and all of them on
+// its own page, until it starts; nothing of cases or of a price (runs-cases-waves#D1).
 import { expect, test } from "bun:test";
 import type {
 	ExperimentSetup,
 	ExperimentsOverview,
 } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
-import { CasePool } from "./case-pool";
 import { DraftPage } from "./draft-page";
-import { experiment, poolAt, setupAt } from "./experiment.fixture";
+import { experiment, setupAt } from "./experiment.fixture";
 import { Experiments } from "./experiments-screen";
 import { SetupSteps } from "./setup-steps";
 
@@ -31,72 +30,16 @@ const shown = (overview: Partial<ExperimentsOverview>) =>
 		/>,
 	);
 
-test("no pool in the records: the screen as before it, no section of recorded cases", () => {
-	expect(textOf(shown({}))).toBe(
-		"No experiments yet Tell your agent what you want to see get better.",
-	);
-	expect(shown({ experiments: [experiment] })).not.toContain("CasePool");
-});
-
-test("none kept: recording off, then on, each says what to do next", () => {
-	const off = renderToStaticMarkup(<CasePool pool={poolAt(0)} now={NOW} />);
-	expect(textOf(off)).toContain("Nothing recorded yet: recording is off");
-	expect(textOf(off)).toContain("Press record , or ask your agent.");
-	const on = renderToStaticMarkup(
-		<CasePool
-			pool={poolAt(0)}
-			now={NOW}
-			recording={{ on: true, since: "2026-12-18T10:16:00.000Z" }}
-		/>,
-	);
-	expect(textOf(on)).toContain("Recording for 44 min · nothing recorded yet");
-	expect(textOf(on)).toContain(
-		"Use your app, started through the bench by your agent, or run a graph on its server",
-	);
-	expect(on).not.toContain("CasePoolGrid");
-	expect(textOf(shown({ pool: poolAt(0) }))).toStartWith(
-		"Experiments No experiments yet Tell your agent what you want to see get better. An experiment chooses",
-	);
-});
-
-test("T51: runs there, none a case: how many and why, never nothing recorded yet", () => {
-	const [row] = poolAt(0);
-	const on = renderToStaticMarkup(
-		<CasePool
-			pool={[
-				{
-					...(row as NonNullable<typeof row>),
-					unkept: { runs: 20, why: "store capture idle: no hook.json in /a" },
-				},
-			]}
-			now={NOW}
-			recording={{ on: true, since: "2026-12-18T10:16:00.000Z" }}
-		/>,
-	);
-	expect(textOf(on)).toContain(
-		"Recording for 44 min · intake: 20 runs, none usable as a case (store capture idle: no hook.json in /a)",
-	);
-	expect(textOf(on)).not.toContain("nothing recorded yet");
-});
-
-test("filling: the draft offered from the graph that holds the most, the graphs with their counts under it", () => {
-	const three = textOf(shown({ pool: poolAt(3) }));
-	expect(three).toContain(
-		"Tell your agent what you want to see get better. It drafts one from the 3 recorded cases of intake. Recorded cases",
-	);
-	expect(three).toEndWith(
-		"intake 3 2 min application 2 31 min profile_reading 2 31 min",
-	);
-});
-
 test("drafted: a line of its own, its goal or its file, the next step, its size", () => {
-	const html = shown({ pool: poolAt(14), setups: [setupAt(1)] });
+	const html = shown({ setups: [setupAt(1)] });
 	expect(textOf(html)).toContain(
 		"State Experiment Outcome Size Last draft intake should place every result the CV states, nothing invented next: write its questions 2 questions 17 min",
 	);
 	expect(html).toContain(
 		'data-component="ExperimentLine" data-testid="setup-line"',
 	);
+	// the experiments alone on the page: no table of recorded cases under them
+	expect(html.match(/<section class="dg"/g)).toHaveLength(1);
 	// its steps are on its own page
 	expect(html).not.toContain("SetupSteps");
 	const noGoal = shown({ setups: [setupAt(1, { goal: undefined })] });
@@ -105,13 +48,17 @@ test("drafted: a line of its own, its goal or its file, the next step, its size"
 	);
 });
 
-test("questions written, then a budget given: the next step on the line", () => {
+test("written, then a budget given: the next step on the line, the questions alone its size", () => {
 	expect(textOf(shown({ setups: [setupAt(2)] }))).toContain(
-		"next: the person's yes to a budget 2 questions 17 min",
+		"next: the person's yes to a budget 2 questions",
 	);
 	expect(textOf(shown({ setups: [setupAt(3)] }))).toContain(
 		"ready 2 questions",
 	);
+	expect(opened(setupAt(2))).toContain(
+		"✓ questions 2 of 2 written · 1 better, 1 must not worsen ● budget your yes to a budget, given through your agent",
+	);
+	expect(opened(setupAt(3))).toContain("✓ budget $5.00 for this project");
 });
 
 const opened = (setup: ExperimentSetup) =>
@@ -141,28 +88,15 @@ test("opened once drafted: each step in the CLI's words", () => {
 		renderToStaticMarkup(<SetupSteps setup={setupAt(1)} now={NOW} />),
 	);
 	expect(text).toBe(
-		"✓ drafted experiments/intake.yaml · intake · 17 min " +
+		"✓ drafted experiments/intake.yaml · intake · propose · 17 min " +
 			"● questions 0 of 2 written: better and must not worsen still hold their placeholders " +
 			"○ budget your yes to a budget, given through your agent " +
 			"then your agent starts it",
 	);
 });
 
-test("opened once its questions are written: how many, then the person's yes to a budget", () => {
-	const text = textOf(
-		renderToStaticMarkup(<SetupSteps setup={setupAt(2)} now={NOW} />),
-	);
-	expect(text).toContain("✓ questions 2 of 2 written");
-	expect(text).toContain(
-		"● budget your yes to a budget, given through your agent",
-	);
-	expect(
-		textOf(renderToStaticMarkup(<SetupSteps setup={setupAt(3)} now={NOW} />)),
-	).toContain("✓ budget $5.00 for this project");
-});
-
 test("started: an experiment's own line, opened on a press, the setup gone", () => {
-	const html = shown({ pool: poolAt(14), experiments: [experiment] });
+	const html = shown({ experiments: [experiment] });
 	expect(html).toContain('data-testid="experiment-line-1"');
 	expect(html).not.toContain("setup-line");
 });

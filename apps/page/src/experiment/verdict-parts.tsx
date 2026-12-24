@@ -17,19 +17,13 @@ export const Tag = (props: {
 );
 
 /** A question's result as its mark alone, what it says in the tooltip; nothing where the question was not asked. */
-export function ResultMark(props: {
-	verdict?: OverviewVerdict;
-	/** What it reads against another version it was judged beside, when that is otherwise. */
-	beside?: string | undefined;
-}) {
-	if (!props.verdict) return null;
-	const { mark, tone } = resultOf(props.verdict);
+export function ResultMark({ verdict }: { verdict?: OverviewVerdict }) {
+	if (!verdict) return null;
+	const { mark, tone } = resultOf(verdict);
 	return (
-		<span
-			className={`xp-result ${tone}`}
-			title={[toldOf(props.verdict), props.beside].filter(Boolean).join("\n")}
-		>
-			{mark}
+		<span className={`xp-result ${tone}`} title={toldOf(verdict)}>
+			{/* replays counted have no mark of their own */}
+			{mark || "~"}
 		</span>
 	);
 }

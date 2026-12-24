@@ -68,7 +68,7 @@ test("the other places: every experiment, a setup, the labels, a sample's run, t
 test("an experiment's address opens its versions alone: none is chosen for the person", () => {
 	const alone = { experiment: 1 };
 	expect(placeRead(experiment, alone)).toEqual(alone);
-	expect(panesOpen(alone)).toEqual(["versions"]);
+	expect(panesOpen(alone, true)).toEqual(["versions"]);
 });
 
 test("the address of a version's replays is its comparison's once its judges are asked, the same pair open", () => {
@@ -97,29 +97,38 @@ test("as deep as the address says: the versions, one beside them, then its case 
 		{ experiment: 1, comparison: 3 },
 		{ experiment: 1, comparison: 3, pair: "p1" },
 	];
-	expect(places.map((place) => panesAt(place, 2))).toEqual([
+	expect(places.map((place) => panesAt(panesOpen(place, true), 2))).toEqual([
 		["versions"],
 		["versions", "version"],
 		["version", "case"],
 	]);
-	expect(places.map((place) => panesAt(place, 1))).toEqual([
+	expect(places.map((place) => panesAt(panesOpen(place, true), 1))).toEqual([
 		["versions"],
 		["version"],
 		["case"],
 	]);
 	// what is out of sight is still open: it comes back as it was
-	expect(places.map((place) => panesOpen(place).length)).toEqual([1, 2, 3]);
+	expect(places.map((place) => panesOpen(place, true).length)).toEqual([
+		1, 2, 3,
+	]);
 });
 
 test("the deepest panel closes first: the case, then the version, then the experiment", () => {
 	const version = { experiment: 1, comparison: 3 };
-	expect(placeAbove({ ...version, pair: "p1" })).toEqual(version);
-	expect(placeAbove(version)).toEqual({ experiment: 1 });
-	expect(placeAbove({ experiment: 1 })).toBeUndefined();
+	expect(placeAbove({ ...version, pair: "p1" }, true)).toEqual(version);
+	expect(placeAbove(version, true)).toEqual({ experiment: 1 });
+	expect(placeAbove({ experiment: 1 }, true)).toBeUndefined();
 	// the same of one not judged yet
 	const replayed = { experiment: 1, version: "v4" };
-	expect(placeAbove({ ...replayed, pair: "p1" })).toEqual(replayed);
-	expect(placeAbove(replayed)).toEqual({ experiment: 1 });
+	expect(placeAbove({ ...replayed, pair: "p1" }, true)).toEqual(replayed);
+	expect(placeAbove(replayed, true)).toEqual({ experiment: 1 });
+});
+
+test("before any version the original's answers open beside the cases, no version between them, and close back to them", () => {
+	const open = { experiment: 7, version: "original", pair: "p1" };
+	expect(panesOpen(open, false)).toEqual(["versions", "case"]);
+	expect(placeAbove(open, false)).toEqual({ experiment: 7 });
+	expect(placeAbove({ experiment: 7 }, false)).toBeUndefined();
 });
 
 test("a line moves the two panels beside it, neither under its least; the widths are kept by how many stand there", () => {

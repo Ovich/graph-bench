@@ -273,8 +273,9 @@ const ANSWER_CHARACTER = 6.7;
 const LEAD_CHARACTER = 6.5;
 /** The lead's room around it: the names' inset on its left, its cell's on its right. */
 const LEAD_AROUND = 14;
-/** Under the lead, which side each answer is: `original → v21`, as the cells write it. */
-const sidesWordsOf = (a: string, b: string) => `${a} → ${b}`;
+/** Under the lead, which side each answer is: `original → v21`, as the cells write it; the original alone has its replays. */
+const sidesWordsOf = (a: string, b: string) =>
+	a === b ? "its replays" : `${a} → ${b}`;
 /** The column the lead stands over, read whole in its own type: it is no case's name, a mono one's width is not its. */
 const leadWidthOf = (a: string, b: string): number =>
 	Math.ceil(Math.max(LEAD.length, sidesWordsOf(a, b).length) * LEAD_CHARACTER) +
@@ -327,6 +328,19 @@ const replaysWordsOf = (pairs: number, cases: number): string =>
 		? `${countOf(pairs / cases, "replay")} each`
 		: countOf(pairs, "replay");
 
+/** `12 cases`; with some picked for the version, those counted and those out of the count, `8 cases, 1 picked`; `1 case,
+ * picked` while there are no others (runs-cases-waves#D4). */
+const countedWordsOf = (
+	cases: number,
+	picked: number,
+	conversations: number,
+): string =>
+	picked && picked < cases
+		? `${casesWordsOf(cases - picked, conversations)}, ${picked} picked`
+		: `${casesWordsOf(cases, conversations)}${picked ? ", picked" : ""}`;
+
+/** The room `picked` takes after a case's name. */
+const PICKED_WORD = 56;
 /** The room ` unstable` takes after a case's ± (experiment-page.css keeps it beside the name). */
 const UNSTABLE_WORD = 60;
 /** A case's paired difference, and the room between two columns. */
@@ -378,8 +392,10 @@ export function CaseList(props: {
 		);
 	}, [shown, b, band]);
 	const readings = pairs[0]?.readings ?? [];
+	const picked = cases.filter((each) => each.picked);
 	const markOnly = Math.max(
-		nameWidthOf(cases.map((each) => each.case)),
+		nameWidthOf(cases.map((each) => each.case)) +
+			(picked.length ? PICKED_WORD : 0),
 		leadWidthOf(a, b),
 	);
 	const answersLeast = answersLeastOf(readings, a, b);
@@ -419,9 +435,10 @@ export function CaseList(props: {
 			className={isUnstableSaid ? "unstable-said" : undefined}
 			style={
 				{
-					"--tracks": leasts
-						.map((least) => `minmax(${least}px, 1fr)`)
-						.join(" "),
+					// with no question asked, one track for how far each replay is
+					"--tracks":
+						leasts.map((least) => `minmax(${least}px, 1fr)`).join(" ") ||
+						"minmax(0, 1fr)",
 					"--wide": `${casesWide(first, leasts)}px`,
 					"--first": `${first}px`,
 					"--delta": `${DELTA}px`,
@@ -435,7 +452,7 @@ export function CaseList(props: {
 					className="xp-faint"
 					title="A pair is one replay of a case on each version. Each conversation counts once in a result, however many cases and pairs it has."
 				>
-					{casesWordsOf(caseCount, props.threads)} ·{" "}
+					{countedWordsOf(caseCount, picked.length, props.threads)} ·{" "}
 					{replaysWordsOf(pairs.length, caseCount)}
 				</span>
 				<span className="picks">
@@ -543,7 +560,13 @@ function CasesBand(props: {
 				<div className="xp-band-grid">
 					<span className="pid">
 						{LEAD}{" "}
-						<small title="Each answer: the first version's, then the second's">
+						<small
+							title={
+								props.a === props.b
+									? undefined
+									: "Each answer: the first version's, then the second's"
+							}
+						>
 							{sidesWordsOf(props.a, props.b)}
 						</small>
 					</span>
