@@ -1,6 +1,11 @@
 // The pairs a comparison judges: the same case, a sample of each version; and the name each keeps for good.
 import type { WaveCase } from "@graph-bench/contracts";
-import type { DrawnPair, SampleRecord } from "../records";
+import type {
+	ComparisonSetup,
+	DrawnPair,
+	LeftAlone,
+	SampleRecord,
+} from "../records";
 
 /** A sample's draw number, the `<k>` its id ends on. */
 const drawOf = (sample: SampleRecord): number =>
@@ -81,3 +86,27 @@ export function drawnPairs(
 			b: second.id,
 		}));
 }
+
+/** What two by two leaves of a version's own samples: the last of a case that has an odd number of them. */
+export const leftAloneOf = (samples: readonly SampleRecord[]): LeftAlone[] =>
+	[...byCase(samples)].flatMap(([name, held]) => {
+		const last = held.length % 2 ? held.at(-1) : undefined;
+		return last ? [{ case: name, sample: last.id }] : [];
+	});
+
+/** One left alone as a pair with itself, which is how a question that reads one output at a time meets it. */
+export const withItself = ({ case: name, sample }: LeftAlone): DrawnPair => ({
+	id: sample,
+	case: name,
+	a: sample,
+	b: sample,
+});
+
+/** All a comparison's judges read: its pairs, then those left alone. */
+export const pairsRead = ({
+	pairs,
+	alone = [],
+}: Pick<ComparisonSetup, "pairs" | "alone">): DrawnPair[] => [
+	...pairs,
+	...alone.map(withItself),
+];

@@ -7,13 +7,16 @@ import { itselfOf } from "./original-alone";
 import { type ReplayPair, replaysOf } from "./replay-pairs";
 import { newestComparisonOf } from "./standing-comparison";
 
+/** One of its pairs, or a replay it had left alone, by its own id: no other side. */
+type PairJudged = Pick<DrawnPair, "id" | "a"> & { b?: string };
+
 interface OriginalReplay extends ReplayPair {
 	/** By their place in the case, from 1: two read against each other, or one. */
 	replays: number[];
 	/** The name each has by itself: an address of either opens the two. */
 	names: string[];
 	/** The comparison of the original against itself they are in, and which of its pairs they are. */
-	judgedIn?: { comparison: ComparisonRecord; pair: DrawnPair };
+	judgedIn?: { comparison: ComparisonRecord; pair: PairJudged };
 }
 
 /** By its first replay, each pair of the original against itself: the last judged, and what a later wave drew since. */
@@ -28,9 +31,12 @@ function pairsJudged(
 	const newest = newestComparisonOf(records, experiment, a, b) ?? judged;
 	return new Map(
 		[newest, judged].flatMap((comparison) =>
-			comparison.setup.pairs.map(
-				(pair) => [pair.a, { comparison, pair }] as const,
-			),
+			[
+				...comparison.setup.pairs,
+				...(comparison.setup.alone ?? []).map(
+					({ sample }): PairJudged => ({ id: sample, a: sample }),
+				),
+			].map((pair) => [pair.a, { comparison, pair }] as const),
 		),
 	);
 }
@@ -65,15 +71,26 @@ export function originalReplaysOf(
 			const taken = new Set<number>();
 			return its.flatMap((each, at): OriginalReplay[] => {
 				if (taken.has(at)) return [];
-				const judgedIn = judged.get(each.a ?? "");
+				const found = judged.get(each.a ?? "");
+				// one judged alone has another beside it since: the two are to be judged
+				const judgedIn =
+					found && (found.pair.b || !its[at + 1]) ? found : undefined;
 				// the judges took the replays there were two by two: one that never came back moves the next ones up
 				const second = judgedIn
-					? its.findIndex(({ a }) => a === judgedIn.pair.b)
-					: judged.has(its[at + 1]?.a ?? "")
+					? its.findIndex(({ a }) => a && a === judgedIn.pair.b)
+					: judged.get(its[at + 1]?.a ?? "")?.pair.b
 						? -1
 						: at + 1;
 				const beside = its[second];
-				if (!beside) return [{ ...each, replays: [at + 1], names: [each.id] }];
+				if (!beside)
+					return [
+						{
+							...each,
+							replays: [at + 1],
+							names: [each.id],
+							...(judgedIn ? { judgedIn } : {}),
+						},
+					];
 				taken.add(second);
 				return [
 					{

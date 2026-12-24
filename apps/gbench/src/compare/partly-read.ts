@@ -4,6 +4,7 @@
 import { randomBytes } from "node:crypto";
 import type { RubricCriterion } from "@graph-bench/contracts";
 import type { ComparisonRecord, JudgeFileRecord, Records } from "../records";
+import { pairsRead } from "./drawn-pairs";
 import { shownLinesOf } from "./hand-outs";
 import {
 	answersNameOf,
@@ -66,7 +67,7 @@ function shownOf(
 	const item = file.items.find((each) => each.id === id);
 	const sample = item?.samples[0];
 	const text = sample && textOf(sample);
-	const pair = setup.pairs.find(
+	const pair = pairsRead(setup).find(
 		(each) => each.a === sample || each.b === sample,
 	);
 	if (!item || text === undefined || !pair) return undefined;
@@ -114,7 +115,7 @@ const caseOf = (
 	setup: ComparisonRecord["setup"],
 	item: JudgeFileRecord["items"][number],
 ): string =>
-	setup.pairs.find((pair) =>
+	pairsRead(setup).find((pair) =>
 		"pair" in item
 			? pair.id === item.pair
 			: item.samples.includes(pair.a) || item.samples.includes(pair.b),

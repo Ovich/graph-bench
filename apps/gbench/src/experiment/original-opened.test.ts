@@ -76,7 +76,12 @@ test("a case the original was judged on: the pair with its answers and its diffe
 	expect([first?.id, left?.id, next?.id]).toEqual(["p1", "p3", "p4"]);
 	expect(first?.readings.map(({ reading }) => reading)).toEqual(questions);
 	expect(first?.readings.some(({ pending }) => pending)).toBe(false);
-	expect(left?.readings).toEqual([]);
+	// side by side it has no other, nor any answer to come
+	expect(left?.readings).toEqual([
+		{ reading: "says when", grader: "pairwise" },
+		{ reading: "kind", grader: "pairwise" },
+		{ reading: "length", grader: "programmatic", a: 1 },
+	]);
 	for (const { deltas } of cases)
 		expect(deltas.map(({ reading }) => reading)).toEqual(questions);
 	const judged = await pairOpened(shop, "p1");
@@ -87,7 +92,12 @@ test("a case the original was judged on: the pair with its answers and its diffe
 	expect(judged.read?.b.length).toBeGreaterThan(0);
 	const alone = await pairOpened(shop, "p3");
 	expect(alone.a?.id).toBe(`exp:1/${first?.case}/original/3`);
-	expect([alone.b, alone.judgements]).toEqual([undefined, []]);
+	expect(alone.b).toBeUndefined();
+	expect(alone.judgements).toMatchObject([
+		{ reading: "length", side: "a", value: 1 },
+	]);
+	// a check alone looked at it: no judge was shown a text
+	expect(alone.read).toEqual({ a: [], b: [] });
 });
 
 test("while a later wave is judged, its cases of the original are with their judges and the first ones keep their answers", async () => {
@@ -182,7 +192,11 @@ test("its rows are the same from the first replay asked to the last answer, one 
 		undefined,
 	]);
 	expect(Object.keys(waiting.answers ?? {})).toEqual(["length"]);
-	expect(left?.readings).toEqual([]);
+	expect(left?.readings).toEqual([
+		{ reading: "says when", grader: "pairwise" },
+		{ reading: "kind", grader: "pairwise" },
+		{ reading: "length", grader: "programmatic", a: 1 },
+	]);
 	expect(nextToCome(shop)).toBeUndefined();
 	shop.ways.wait = { pollMs: 5, takenMs: 4_000, answerMs: 4_000 };
 	await shop.judged(shop.tryIt("original"));
@@ -245,10 +259,10 @@ test("what it answered alone, from the first case on: yeses, checks passed and g
 	const grader = new Map(
 		comparison?.verdicts.map((each) => [each.reading, each.grader]),
 	);
-	expect(answers.facts).toEqual({ yes: 2, of: 2 });
+	expect(answers.facts).toEqual({ yes: 3, of: 3 });
 	for (const [name, by] of grader)
 		expect([name, name in answers]).toEqual([name, by !== "pairwise"]);
-	expect(Object.values(answers).every(({ of }) => of === 2)).toBe(true);
+	expect(Object.values(answers).every(({ of }) => of === 3)).toBe(true);
 	expect(comparison?.verdicts.some(({ spread }) => spread)).toBe(false);
 });
 
@@ -270,13 +284,47 @@ test("D26: judged against itself from the first case, one picked by name too; ca
 			.filter(({ path }) => given.includes(path))
 			.reduce((sum, { items }) => sum + items.length, 0);
 	};
-	// two questions side by side, each way round, and two replays read twice on a yes or no; the check asks nobody
-	expect(await askedBy({ cases: "r12" })).toBe(8);
+	// two questions side by side, each way round; on a yes or no, two replays read twice and the third once; the check asks nobody
+	expect(await askedBy({ cases: "r12" })).toBe(9);
 	const { comparison, pairs } = await opened(shop);
 	expect(comparison?.verdicts.map(({ reading }) => reading)).toHaveLength(4);
-	expect(pairs.map(({ readings }) => readings.length)).toEqual([4, 0]);
+	expect(pairs.map(({ readings }) => readings.length)).toEqual([4, 4]);
 	expect(nextToCome(shop)).toBe("v1");
-	expect(await askedBy({ cases: "1" })).toBe(8);
-	expect(await askedBy({ cases: "6" })).toBe(40);
+	expect(await askedBy({ cases: "1" })).toBe(9);
+	expect(await askedBy({ cases: "6" })).toBe(45);
+	// the third beside a fourth, and a fifth left over
 	expect(await askedBy({ cases: "1", replays: "5" })).toBe(8);
+});
+
+test("D29: its third replay is judged by itself with the others; a version beside it asks nothing again about the original's replays", async () => {
+	const shop = await openedOnNothing(FACTS);
+	shop.record(2);
+	await shop.judged(shop.tryIt("original", { cases: "2" }));
+	const { pairs } = await opened(shop);
+	const factsOn = ({ readings }: (typeof pairs)[number]) =>
+		readings.find(({ reading }) => reading === "facts");
+	expect(pairs.map(factsOn)).toEqual([
+		{ reading: "facts", grader: "yes or no", a: 1, b: 1 },
+		{ reading: "facts", grader: "yes or no", a: 1 },
+		{ reading: "facts", grader: "yes or no", a: 1, b: 1 },
+		{ reading: "facts", grader: "yes or no", a: 1 },
+	]);
+	const third = await pairOpened(shop, pairs[1]?.id ?? "");
+	expect(third.read).toMatchObject({ a: [{ readings: ["facts"] }], b: [] });
+	expect(third.judgements).toContainEqual(
+		expect.objectContaining({ reading: "facts", side: "a", value: 1 }),
+	);
+	await shop.judged(shop.tryIt(shop.worktree("a", "Monday it comes, sir")));
+	const comparisons = shop.records.comparisons.of(1);
+	expect(comparisons.map(({ setup }) => setup.b)).toEqual(["original", "v1"]);
+	const askedOnce = comparisons
+		.flatMap(({ setup }) => setup.files)
+		.flatMap((file) =>
+			file.grader === "single" && !file.reused && !file.again
+				? file.items.flatMap(({ samples }) => samples)
+				: [],
+		);
+	expect(askedOnce.filter((id) => id.includes("/original/"))).toHaveLength(6);
+	expect(new Set(askedOnce).size).toBe(askedOnce.length);
+	expect(askedOnce).toHaveLength(12);
 });

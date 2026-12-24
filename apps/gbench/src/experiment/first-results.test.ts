@@ -266,7 +266,7 @@ test("rule 8: the original alone: its answers with no question; against itself o
 	expect(linesOf(five)[0]).toBe(
 		"exp:1 · original · on 5 cases, 3 replays, against itself",
 	);
-	expect(five.text).toMatch(/facts: yes in 10 of 10 judged/);
+	expect(five.text).toMatch(/facts: yes in 15 of 15 judged/);
 	expect(linesOf(five)[1]).toBe(
 		"  says when: judged on 5 cases, too few to say how far it moves by chance",
 	);
@@ -277,11 +277,11 @@ test("rule 8: the original alone: its answers with no question; against itself o
 	expect(twelve.text).toMatch(
 		/\n {2}says when: the original against itself −\d+ to \+\d+\n/,
 	);
-	expect(twelve.text).toMatch(/facts: .* · yes in 24 of 24 judged/);
+	expect(twelve.text).toMatch(/facts: .* · yes in 36 of 36 judged/);
 	const stage = versionSeen(shop, "original")?.stage;
 	expect(stage).toMatchObject({ at: 3, words: "original judged" });
 	expect(stage?.times?.map(({ at }) => at)).toEqual([1, 3]);
-	expect(show(shop, "original").text).toContain("yes in 24 of 24 judged");
+	expect(show(shop, "original").text).toContain("yes in 36 of 36 judged");
 	expect(shop.sent).toHaveLength(36);
 	const refused = await shop.tryIt("original", { against: "v1" });
 	expect(refused.text).toContain("original is judged against itself alone");

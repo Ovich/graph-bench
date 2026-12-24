@@ -60,6 +60,11 @@ export type JudgeFileRecord =
 			reused?: true;
 	  };
 
+export interface LeftAlone {
+	case: string;
+	sample: string;
+}
+
 export interface ComparisonSetup {
 	experiment: number;
 	a: string;
@@ -90,6 +95,8 @@ export interface ComparisonSetup {
 	references?: string;
 	folder: string;
 	pairs: DrawnPair[];
+	/** Of a version against itself, the replay a case has left over: none to stand beside, judged by itself (runs-cases-waves#D29). */
+	alone?: LeftAlone[];
 	files: JudgeFileRecord[];
 	/**
 	 * The samples that count as the worst there is, no judge asked: their replay failed on the version itself, or a

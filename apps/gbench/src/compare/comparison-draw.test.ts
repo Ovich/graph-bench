@@ -121,7 +121,9 @@ test("single: at most 30 outputs a file, whichever version's first; a self-check
 	const idsOf = (file?: Of<"single">) => file?.items.map(({ id }) => id) ?? [];
 	expect(again?.again).toBe(true);
 	expect(idsOf(again)).not.toEqual(idsOf(once));
-	expect(idsOf(again).sort()).toEqual(idsOf(once).sort());
+	// a case's third has none beside it: read once (runs-cases-waves#D29)
+	const beside = once?.items.filter(({ samples: [id] }) => !id?.endsWith("/2"));
+	expect(idsOf(again).sort()).toEqual(beside?.map(({ id }) => id).sort() ?? []);
 });
 
 test("a failed sample is the worst there is on every criterion, no judge asked: its pair lost, the lowest grade, the check failed", () => {

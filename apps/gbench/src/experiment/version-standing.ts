@@ -187,6 +187,8 @@ export function byWaveOf(
 			const place = `${name}\n${isOriginal ? 2 * at + 1 : at}`;
 			for (const each of [id, a, b]) placeOfPair.set(each, place);
 		}
+		for (const { case: name, sample } of setup.alone ?? [])
+			placeOfPair.set(sample, `${name}\n${2 * (seen.get(name) ?? 0)}`);
 		const items = judgmentsOf(records, judgedIn).map(({ on, isIn }) => ({
 			place: placeOfPair.get(on) ?? "",
 			isIn,

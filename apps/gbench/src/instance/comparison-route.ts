@@ -20,6 +20,7 @@ import {
 } from "@graph-bench/contracts";
 import { Cases, casePlaceOf, casesRecorded } from "../cases";
 import {
+	aloneRowsOf,
 	Compare,
 	caseSummariesOf,
 	judgesOf,
@@ -232,7 +233,7 @@ function casesOfOriginal(
 	}));
 }
 
-/** The original's replays as rows: two against each other with the judges' answers, or each to come; one left over with none. */
+/** The original's replays as rows: two against each other with the judges' answers, or each to come; one left over with those on it alone. */
 function rowsOfOriginal(
 	records: Records,
 	n: number,
@@ -241,33 +242,44 @@ function rowsOfOriginal(
 ): PairRow[] {
 	const rowsIn = new Map<number, PairRow[]>();
 	const readingsOn = (comparison: ComparisonRecord, pair: string) => {
-		const rows = rowsIn.get(comparison.n) ?? pairRowsOf(records, comparison);
+		const rows = rowsIn.get(comparison.n) ?? [
+			...pairRowsOf(records, comparison),
+			...aloneRowsOf(records, comparison),
+		];
 		rowsIn.set(comparison.n, rows);
 		return rows.find(({ id }) => id === pair)?.readings ?? [];
 	};
-	return Experiment.originalReplaysOf(records, n, original).map(
-		({ id, case: name, a, b, replays, judgedIn }) => {
-			const isAlone = replays.length === 1;
-			return {
-				id,
-				case: name,
-				...(a && (b || isAlone) ? {} : { toReplay: true as const }),
-				replays,
-				readings: judgedIn
-					? readingsOn(judgedIn.comparison, judgedIn.pair.id)
-					: isAlone
-						? []
-						: readingsToCome(criteria),
-			};
-		},
+	const its = Experiment.originalReplaysOf(records, n, original);
+	const onceOnly = new Set(
+		[...Map.groupBy(its, (each) => each.case)].flatMap(([name, held]) =>
+			held.some(({ replays }) => replays.length > 1) ? [] : [name],
+		),
 	);
+	return its.map(({ id, case: name, a, b, replays, judgedIn }) => {
+		const isAlone = replays.length === 1;
+		return {
+			id,
+			case: name,
+			...(a && (b || isAlone) ? {} : { toReplay: true as const }),
+			replays,
+			readings: judgedIn
+				? readingsOn(judgedIn.comparison, judgedIn.pair.id)
+				: onceOnly.has(name)
+					? []
+					: readingsToCome(criteria, isAlone),
+		};
+	});
 }
 
-const readingsToCome = (criteria: readonly RubricCriterion[]) =>
+/** Side by side, a replay with no other beside it will never be asked. */
+const readingsToCome = (
+	criteria: readonly RubricCriterion[],
+	isAlone = false,
+) =>
 	criteria.map(({ name, grader }) => ({
 		reading: name,
 		grader,
-		pending: true as const,
+		...(isAlone && grader === "pairwise" ? {} : { pending: true as const }),
 	}));
 
 /** Pairs no judge has read, as rows: those with a replay still to come say so. */
@@ -392,12 +404,12 @@ function readersOf(
 const judgedOn = (
 	records: Records,
 	record: ComparisonRecord,
-	pair: DrawnPair,
+	pair: Pick<DrawnPair, "id" | "a"> & { b?: string },
 ) => ({
 	judgements: pairAnswersOf(records, record, pair.id) ?? [],
 	readByJudges: {
 		a: readTextsOf(record.setup, pair.a),
-		b: readTextsOf(record.setup, pair.b),
+		b: pair.b ? readTextsOf(record.setup, pair.b) : [],
 	},
 });
 

@@ -15,7 +15,12 @@ import type {
 } from "../records";
 import { shuffled, sideByLot } from "./by-lot";
 import { type CheckMark, isBuiltIn, marksOf } from "./checks";
-import { type AskedByWave, drawnPairs } from "./drawn-pairs";
+import {
+	type AskedByWave,
+	drawnPairs,
+	leftAloneOf,
+	withItself,
+} from "./drawn-pairs";
 import { handedOutAsOf, replyIdOf, shownLinesOf } from "./hand-outs";
 import {
 	answersNameOf,
@@ -304,9 +309,12 @@ function readablePairs(
 	state: DrawState,
 	question: RubricCriterion,
 	pairs: readonly DrawnPair[],
+	alone: readonly DrawnPair[] = [],
 ) {
 	const read = samplesRead(
-		[...new Set(pairs.flatMap((pair) => [pair.a, pair.b]))].flatMap((id) => {
+		[
+			...new Set([...pairs, ...alone].flatMap((pair) => [pair.a, pair.b])),
+		].flatMap((id) => {
 			const sample = state.byId.get(id);
 			return sample && !sample.failed ? sample : [];
 		}),
@@ -330,7 +338,9 @@ function readablePairs(
 		isSilentOn(state, question, pairs, `the reader ${question.reader}`, givenOf)
 	)
 		return [];
-	const given = givenPairs(state, question, pairs, ({ id }) => givenOf(id));
+	const given = givenPairs(state, question, [...pairs, ...alone], ({ id }) =>
+		givenOf(id),
+	);
 	for (const { pair, a, b } of given) {
 		if (a !== undefined) keepReadText(state, pair.a, question.name, a);
 		if (b !== undefined) keepReadText(state, pair.b, question.name, b);
@@ -480,6 +490,7 @@ function drawSingle(
 	state: DrawState,
 	question: RubricCriterion,
 	pairs: readonly DrawnPair[],
+	alone: readonly DrawnPair[],
 ) {
 	interface Output {
 		id: string;
@@ -487,9 +498,11 @@ function drawSingle(
 		text: string;
 		samples: string[];
 		read: [string, string][];
+		/** One left alone is read once: only what stands beside another is read again, for how steady its judges are. */
+		isReadAgain: boolean;
 	}
 	const outputs = new Map<string, Output>();
-	for (const { pair, a, b } of readablePairs(state, question, pairs))
+	for (const { pair, a, b } of readablePairs(state, question, pairs, alone))
 		for (const [sample, text] of [
 			[pair.a, a],
 			[pair.b, b],
@@ -502,7 +515,9 @@ function drawSingle(
 				text,
 				samples: [],
 				read: storeReadOfPair(state, question, pair),
+				isReadAgain: false,
 			};
+			held.isReadAgain ||= !alone.includes(pair);
 			if (!held.samples.includes(sample)) held.samples.push(sample);
 			outputs.set(id, held);
 		}
@@ -523,6 +538,7 @@ function drawSingle(
 		);
 	const isReused = (each: Output, isAgain: boolean) =>
 		answered.has(shownAs(each, isAgain));
+	const isIn = (each: Output, isAgain: boolean) => !isAgain || each.isReadAgain;
 	const kind = {
 		grader: "single" as const,
 		reading: question.name,
@@ -530,8 +546,8 @@ function drawSingle(
 	};
 	// T143: an output graded alike before, in the same round, takes that grade
 	for (const isAgain of rounds) {
-		const reused = [...outputs.values()].filter((each) =>
-			isReused(each, isAgain),
+		const reused = [...outputs.values()].filter(
+			(each) => isIn(each, isAgain) && isReused(each, isAgain),
 		);
 		if (!reused.length) continue;
 		const { path, answers, from } = reusedFileOf(
@@ -568,7 +584,9 @@ function drawSingle(
 	packedBySize(
 		byLot(
 			[...outputs.values()].filter((each) =>
-				rounds.some((isAgain) => !isReused(each, isAgain)),
+				rounds.some(
+					(isAgain) => isIn(each, isAgain) && !isReused(each, isAgain),
+				),
 			),
 		),
 		(each) => shownBytesOf(each.text) + readBytesOf(each.read),
@@ -576,7 +594,9 @@ function drawSingle(
 		OUTPUTS_PER_FILE,
 	).forEach((drawn, at) => {
 		for (const isAgain of rounds) {
-			const asked = drawn.filter((each) => !isReused(each, isAgain));
+			const asked = drawn.filter(
+				(each) => isIn(each, isAgain) && !isReused(each, isAgain),
+			);
 			if (!asked.length) continue;
 			const chunk = isAgain ? byLot(asked).flat() : asked;
 			const path = join(
@@ -613,11 +633,16 @@ function drawChecks(
 	state: DrawState,
 	question: RubricCriterion,
 	pairs: readonly DrawnPair[],
+	alone: readonly DrawnPair[],
 ) {
 	const idsOf = (side: "a" | "b") => new Set(pairs.map((pair) => pair[side]));
 	const check = question.check ?? "";
 	const { marks, failed } = marksOf(
-		[...idsOf("a").union(idsOf("b"))].flatMap((id) => {
+		[
+			...idsOf("a")
+				.union(idsOf("b"))
+				.union(new Set(alone.map((each) => each.a))),
+		].flatMap((id) => {
 			const sample = state.byId.get(id);
 			return sample && !sample.failed ? sample : [];
 		}),
@@ -646,7 +671,7 @@ function drawChecks(
 	for (const { pair, ...sides } of givenPairs(
 		state,
 		question,
-		pairs,
+		[...pairs, ...alone],
 		(sample) => ({
 			...givenOf(sample.id),
 			// a check of the project's says itself what an empty output is worth
@@ -655,7 +680,9 @@ function drawChecks(
 				: {}),
 		}),
 	))
-		for (const side of ["a", "b"] as const) {
+		for (const side of pair.a === pair.b
+			? (["a"] as const)
+			: (["a", "b"] as const)) {
 			const mark = sides[side];
 			if (mark)
 				state.judgements.push({
@@ -684,6 +711,7 @@ export function drawComparison(asked: DrawAsked): Drawn {
 		isSelfCheck,
 		asked.waves,
 	);
+	const alone = isSelfCheck ? leftAloneOf(asked.samples.a) : [];
 	const byId = new Map(
 		[...asked.samples.a, ...asked.samples.b].map((each) => [each.id, each]),
 	);
@@ -706,7 +734,12 @@ export function drawComparison(asked: DrawAsked): Drawn {
 		),
 	};
 	for (const question of asked.criteria)
-		DRAW_BY_GRADER[question.grader](state, question, pairs);
+		DRAW_BY_GRADER[question.grader](
+			state,
+			question,
+			pairs,
+			alone.map(withItself),
+		);
 	return {
 		setup: {
 			experiment: asked.experiment,
@@ -721,6 +754,7 @@ export function drawComparison(asked: DrawAsked): Drawn {
 			...(asked.references ? { references: asked.references.sha } : {}),
 			folder: asked.folder,
 			pairs,
+			...(alone.length ? { alone } : {}),
 			files: state.files,
 			...(state.failed.length ? { failed: state.failed } : {}),
 			...(asked.missing?.length ? { missing: asked.missing } : {}),
