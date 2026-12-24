@@ -11,6 +11,7 @@ import {
 	lastErrorLineOf,
 	missingModuleIn,
 	saysPackageAbsent,
+	tooLongPathOf,
 } from "./server-failure";
 import { VersionNotReady } from "./version-refused";
 
@@ -206,4 +207,32 @@ test("why a server still up answered an error: the deepest cause its log gives s
 	);
 	expect(answeredErrorIn(log, readFileSync(log).length)).toBeUndefined();
 	expect(answeredErrorIn(undefined, 0)).toBeUndefined();
+});
+
+test("a Python module said missing that is there, at a path Windows opens only with long paths on, is told by its length", () => {
+	const folder = mkdtempSync(join(tmpdir(), "gbench-long-"));
+	const site = join(folder, ".venv", "Lib", "site-packages");
+	const deep = "d".repeat(Math.max(1, 250 - join(site, "pkg").length));
+	mkdirSync(join(site, "pkg", deep), { recursive: true });
+	const module = join(site, "pkg", deep, "models.py");
+	writeFileSync(module, "");
+	writeFileSync(join(site, "pkg", "short.py"), "");
+	const missing = (name: string) =>
+		tooLongPathOf(
+			`ModuleNotFoundError: No module named '${name}'`,
+			[folder],
+			"win32",
+		);
+	expect(module.length).toBeGreaterThanOrEqual(260);
+	expect(missing(`pkg.${deep}.models`)).toBe(module);
+	// there at a path short enough, or not there at all: another cause
+	expect(missing("pkg.short")).toBeUndefined();
+	expect(missing(`pkg.${deep}.gone`)).toBeUndefined();
+	expect(
+		tooLongPathOf(
+			`ModuleNotFoundError: No module named 'pkg.${deep}.models'`,
+			[folder],
+			"linux",
+		),
+	).toBeUndefined();
 });
