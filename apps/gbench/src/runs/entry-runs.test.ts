@@ -1294,6 +1294,26 @@ test("a graph only the app runs is refused by run and resume as that, before any
 	expect(seeded.text).not.toContain("no graph server serves it");
 });
 
+test("show of a graph only the app runs offers its newest run, never a run line that is refused", async () => {
+	const { records, folder } = projectWith([invoke("e1", "intake")]);
+	const context = { records, folder, clock: () => new Date() } as never;
+	const forms: Record<string, string | boolean>[] = [
+		{},
+		{ "input-example": true },
+		{ read: "schema" },
+	];
+	for (const flags of forms) {
+		const { next, text } = await showVerb(context, {
+			verb: "show",
+			args: ["intake"],
+			flags,
+			folder,
+		});
+		expect(next).toEqual(["gbench show intake/r1"]);
+		expect(text).not.toContain("run the line");
+	}
+});
+
 test("a run of the app's is shown, and its graph, with no request sent: `app:` is no server, and a machine may be named app", async () => {
 	const { records, folder } = projectWith([invoke("e1", "intake")]);
 	const asked: string[] = [];
