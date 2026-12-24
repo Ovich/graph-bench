@@ -1,7 +1,7 @@
 // How far a pair is until it is answered: each says its own, from the replays the bench names as not finished.
 import { expect, test } from "bun:test";
 import type { NowDoing, PairRow } from "@graph-bench/contracts";
-import { pairStandingsOf } from "./pair-standing";
+import { pairStandingsOf, replayPlacesOf } from "./pair-standing";
 
 const pairOf = (id: string, name: string, more: Partial<PairRow> = {}) => ({
 	id,
@@ -85,4 +85,28 @@ test("the original's own, two replays a row: either of them says where it is, an
 		}),
 	});
 	expect([...standings.values()]).toEqual(["replaying", "not replayed yet"]);
+});
+
+test("a replay's number is its place in its case, among every pair there is; the original's two keep theirs", () => {
+	const row = (id: string, name: string, replays?: number[]): PairRow => ({
+		id,
+		case: name,
+		readings: [],
+		...(replays ? { replays } : {}),
+	});
+	expect([
+		...replayPlacesOf([
+			row("p4", "r1"),
+			row("p5", "r2"),
+			row("p16", "r1"),
+			row("p17", "r9", [1, 2]),
+			row("p18", "r9", [3]),
+		]),
+	]).toEqual([
+		["p4", [1]],
+		["p16", [2]],
+		["p5", [1]],
+		["p17", [1, 2]],
+		["p18", [3]],
+	]);
 });

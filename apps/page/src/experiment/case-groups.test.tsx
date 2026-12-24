@@ -161,7 +161,7 @@ test("the head has a square a case, always at its place, and the count in words;
 			([, words = ""]) => words.replace(/<!-- -->/g, ""),
 		),
 	).toEqual([
-		"In this wave · 1",
+		'<button class="term " type="button">In this wave</button> · 1',
 		"Judged · 2",
 		"Not judged · 1",
 		"Not tried by v1 · 2",

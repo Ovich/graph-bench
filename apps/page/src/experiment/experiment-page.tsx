@@ -37,7 +37,11 @@ import { judgingOf } from "./now-doing";
 import { NowLine } from "./now-line";
 import { OriginalPanel } from "./original-panel";
 import { replayNameOf } from "./pair-answer";
-import { type PairStanding, pairStandingsOf } from "./pair-standing";
+import {
+	type PairStanding,
+	pairStandingsOf,
+	replayPlacesOf,
+} from "./pair-standing";
 import { PairView } from "./pair-view";
 import { type OpenRows, usePanelTurn } from "./panel-turn";
 import { type DrawnPanels, Panels, tracksOf } from "./panels";
@@ -598,6 +602,10 @@ export function ExperimentPage(props: {
 			}),
 		[detail, experiment.now, versionRead?.inRound],
 	);
+	/** `replay 2`, of the original's own two `replay 1 · replay 2`. */
+	const replaysNamed = (row && replayPlacesOf(ownPairs).get(row.id))
+		?.map(replayNameOf)
+		.join(" · ");
 	const caseRecorded = detail?.cases.find(
 		(each) => each.case === row?.case,
 	)?.recorded;
@@ -607,10 +615,7 @@ export function ExperimentPage(props: {
 				<header className="xp-top" data-component="CaseHead" tabIndex={-1}>
 					{row && (
 						<code>
-							{row.case} ·{" "}
-							{(row.replays ?? [ownPairs.indexOf(row) + 1])
-								.map(replayNameOf)
-								.join(" · ")}
+							{row.case} · {replaysNamed}
 						</code>
 					)}
 					{row && (
@@ -702,7 +707,7 @@ export function ExperimentPage(props: {
 					...(caseOpen
 						? [
 								{
-									name: row ? `${row.case} ${pair}` : caseOpen,
+									name: row ? `${row.case} · ${replaysNamed}` : caseOpen,
 								},
 							]
 						: []),

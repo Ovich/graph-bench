@@ -50,19 +50,31 @@ function standingOf(
 	return "in, not judged";
 }
 
+/** The replays each pair is of, by its id: their places in their case, from 1. Of every pair there is, shown or not. */
+export const replayPlacesOf = (
+	pairs: readonly PairRow[],
+): ReadonlyMap<string, readonly number[]> =>
+	new Map(
+		Map.groupBy(pairs, (row) => row.case)
+			.values()
+			.flatMap((its) =>
+				its.map((row, at): [string, readonly number[]] => [
+					row.id,
+					row.replays ?? [at + 1],
+				]),
+			),
+	);
+
 /** Each pair's by its id. */
 export function pairStandingsOf(
 	pairs: readonly PairRow[],
 	goesOn: WhatGoesOn,
 ): ReadonlyMap<string, PairStanding> {
+	const places = replayPlacesOf(pairs);
 	return new Map(
-		Map.groupBy(pairs, (row) => row.case)
-			.values()
-			.flatMap((its) =>
-				its.map((row, at): [string, PairStanding] => [
-					row.id,
-					standingOf(row, row.replays ?? [at + 1], goesOn),
-				]),
-			),
+		pairs.map((row): [string, PairStanding] => [
+			row.id,
+			standingOf(row, places.get(row.id) ?? [], goesOn),
+		]),
 	);
 }

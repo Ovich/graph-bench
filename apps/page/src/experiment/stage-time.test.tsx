@@ -4,6 +4,7 @@ import { expect, test } from "bun:test";
 import type { ExperimentStage, StageTimes } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { localTimeOf } from "../lib/local-time";
+import { CONFIRMATION_TIP } from "./mark-tips";
 import { StageSteps, StageTrack } from "./stage";
 
 const MINUTE = 60_000;
@@ -229,4 +230,14 @@ test("the judging step counts replays judged; its tip adds up to the judgments, 
 		"judgments 1,178",
 		"carried over 95",
 	]);
+});
+
+test("the confirmation's box says in its tip what one is, and that somebody asks for it", () => {
+	const html = renderToStaticMarkup(
+		<StageSteps version="v3" stage={{ at: 3, words: "" }} />,
+	);
+	const last = html.split("<b>confirmation</b>")[1] ?? "";
+	expect(last).toContain(CONFIRMATION_TIP);
+	expect(last).toContain("once you or your agent ask for it");
+	expect(html.split(CONFIRMATION_TIP)).toHaveLength(2);
 });

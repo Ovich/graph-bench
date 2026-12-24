@@ -14,7 +14,12 @@ import { Explained } from "../lib/explained";
 import { UnderscoreBreaks } from "../lib/underscore-breaks";
 import { deltaOf, deltaWords } from "./case-filters";
 import { CaseConversation, CaseSaid } from "./case-recorded";
-import { DISAGREED_TIP, deltaTipOf, UNSTABLE_TIP } from "./mark-tips";
+import {
+	DISAGREED_TIP,
+	deltaTipOf,
+	PICKED_TIP,
+	UNSTABLE_TIP,
+} from "./mark-tips";
 import { pairAnswerOf, replaysAnswerOf } from "./pair-answer";
 import type { PairStanding } from "./pair-standing";
 import { Tag } from "./verdict-parts";
@@ -144,6 +149,8 @@ export const CaseGrid = memo(function CaseGrid(props: {
 	b: string;
 	/** How far each pair is until it is answered, by its id. */
 	standings: ReadonlyMap<string, PairStanding>;
+	/** The replays each pair is of, by its id. */
+	places: ReadonlyMap<string, readonly number[]>;
 	/** With no replay asked for yet, how many it will have. */
 	replaysToCome?: number;
 	/** The line at work runs it (runs-cases-waves#D33). */
@@ -178,7 +185,11 @@ export const CaseGrid = memo(function CaseGrid(props: {
 						<span className="xp-unstable-room">
 							{summary?.unstable && <Unstable />}
 						</span>
-						{summary?.picked && <Tag>picked</Tag>}
+						{summary?.picked && (
+							<Tag>
+								<Explained says={PICKED_TIP}>picked</Explained>
+							</Tag>
+						)}
 						{props.isDisputed && (
 							<Tag tone="wait" title="It is unclear what is right here">
 								disputed
@@ -216,7 +227,9 @@ export const CaseGrid = memo(function CaseGrid(props: {
 						data-pair={row.id}
 						onClick={() => props.onPair(row.id)}
 					>
-						<span className="pid">{row.replays?.join(" · ") ?? row.id}</span>
+						<span className="pid" title={`In the terminal: ${b}/${row.id}`}>
+							{props.places.get(row.id)?.join(" · ")}
+						</span>
 						{isToCome(row) ? (
 							<PairToCome standing={standing} />
 						) : (

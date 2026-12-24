@@ -1,8 +1,10 @@
 // A version's cases in the groups they are listed in: those of the wave at work, those judged, those not judged yet, then
 // those never tried, a line each (runs-cases-waves#D37).
 import type { CaseStand, PairRow, UntriedCase } from "@graph-bench/contracts";
+import { Explained } from "../lib/explained";
 import { standWords } from "./case-cover";
 import { UntriedCaseRow } from "./case-grid";
+import { WAVE_TIP } from "./mark-tips";
 import "./case-groups.css";
 
 type CaseRows = readonly [name: string, rows: readonly PairRow[]];
@@ -58,11 +60,11 @@ export const GroupBand = (props: {
 	count: number;
 }) => (
 	<h4 className="case-band" data-component="CaseBand" data-stand={props.stand}>
-		{capital(
-			// a case keeps its group until its wave ends, judged or running
-			props.stand === "in this wave"
-				? props.stand
-				: standWords(props.stand, props.version),
+		{/* a case keeps its group until its wave ends, judged or running */}
+		{props.stand === "in this wave" ? (
+			<Explained says={WAVE_TIP}>{capital(props.stand)}</Explained>
+		) : (
+			capital(standWords(props.stand, props.version))
 		)}{" "}
 		· {props.count}
 	</h4>

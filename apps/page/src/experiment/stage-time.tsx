@@ -8,6 +8,7 @@ import type {
 } from "@graph-bench/contracts";
 import { type RefObject, useEffect, useState } from "react";
 import { localTimeOf } from "../lib/local-time";
+import { CONFIRMATION_TIP } from "./mark-tips";
 import { waveCountOf } from "./wave-segments";
 
 const MINUTE = 60_000;
@@ -84,12 +85,14 @@ export const boxDurationOf = (ms: number) =>
 	ms < MINUTE ? `${Math.max(1, Math.floor(ms / 1000))} s` : durationWords(ms);
 
 /** When a stage to come starts: once the one before it is done. */
+/** The last box. */
+const CONFIRMATION = 4;
 const STARTS_WHEN = (version: string) => [
 	"",
 	"when it has started",
 	"when the original's replays are done",
 	`when ${version}'s replays are done`,
-	"when judging is done",
+	"once you or your agent ask for it",
 ];
 
 const SIGN: Partial<Record<NonNullable<SumLine["by"]>, string>> = {
@@ -182,6 +185,9 @@ export function StageTipWords(props: {
 			<div className="stage-tip-title">
 				{props.name} · {props.count ?? "not started"}
 			</div>
+			{props.at === CONFIRMATION && (
+				<p className="stage-tip-why">{CONFIRMATION_TIP}</p>
+			)}
 			{rows.length > 0 && (
 				<dl>
 					{rows.map(([what, said]) => (

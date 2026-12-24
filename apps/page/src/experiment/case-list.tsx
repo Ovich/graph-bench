@@ -48,7 +48,11 @@ import {
 import { CriterionName, identifierOf, pieceWidthOf } from "./criterion-name";
 import { deltaTipOf } from "./mark-tips";
 import { PICKED, replayNameOf } from "./pair-answer";
-import { ON_LATER_RUBRIC, pairStandingsOf } from "./pair-standing";
+import {
+	ON_LATER_RUBRIC,
+	pairStandingsOf,
+	replayPlacesOf,
+} from "./pair-standing";
 import { casesWordsOf } from "./verdict-figures";
 import { replaysIn } from "./wave-segments";
 
@@ -505,6 +509,7 @@ export function CaseList(props: {
 		() => pairStandingsOf(pairs, { now, a, b, inRound }),
 		[pairs, now, a, b, inRound],
 	);
+	const places = useMemo(() => replayPlacesOf(pairs), [pairs]);
 	// the original's own list holds every case from the moment it is played; once replays are asked, those left out are its rest
 	const untried = isOriginal
 		? !pairs.length
@@ -665,6 +670,7 @@ export function CaseList(props: {
 							a={a}
 							b={b}
 							standings={standings}
+							places={places}
 							replaysToCome={rows.length ? 0 : (props.replaysToCome ?? 0)}
 							isInRound={stand === "in this wave"}
 							isDisputed={props.disputed.includes(name)}

@@ -33,8 +33,8 @@ export const IntervalHead = ({ on }: { on?: string }) => (
 						},
 						{ name: "the tick", says: "the score, the result itself" },
 						{
-							name: "the two marks",
-							says: "the noise band. Between the two marks: how far the original moves against itself",
+							name: "[ ]",
+							says: "the noise band. Between the two marks: how far the original moves against itself, by chance alone. It decides nothing",
 						},
 						{
 							name: "no line",
@@ -125,13 +125,13 @@ export function IntervalTip(props: {
 				...(spread
 					? [
 							{
-								name: "noise band",
+								name: "[ ] noise band",
 								says: (
 									<>
 										<strong>{scoreSpanWordsOf(verdict, spread)}</strong>
 										<small>
 											Between the two marks: how far the original moves against
-											itself on these cases.
+											itself on these cases, by chance alone.
 										</small>
 									</>
 								),

@@ -9,7 +9,9 @@ import { createPortal } from "react-dom";
 import { countOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
 import { useDismiss } from "../lib/dismiss";
+import { Explained } from "../lib/explained";
 import { criterionColumnsOf } from "./criterion-column";
+import { CONFIRMATION_TIP } from "./mark-tips";
 import { dayTimeOf } from "./verdict-figures";
 import { Tag } from "./verdict-parts";
 
@@ -31,7 +33,14 @@ const columnsOf = ({
 	...criterionColumnsOf<ComparisonLine>(questions, ({ verdicts }) => verdicts),
 	{
 		key: "confirming",
-		cell: ({ isConfirming }) => isConfirming && <Tag>{CONFIRMING_WORD}</Tag>,
+		cell: ({ isConfirming }) =>
+			isConfirming && (
+				<Tag>
+					<Explained isInControl isToldFirst says={CONFIRMATION_TIP}>
+						{CONFIRMING_WORD}
+					</Explained>
+				</Tag>
+			),
 	},
 	{
 		key: "judged",

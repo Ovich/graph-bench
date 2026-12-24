@@ -19,6 +19,18 @@ export const UNSTABLE_TIP =
 export const DISAGREED_TIP =
 	"judges disagree: asked twice, the two sides turned round, they answered differently, so it is not reliable";
 
+/** What `picked` says beside a case. */
+export const PICKED_TIP =
+	"Chosen by name when a version was tried, not by the bench. It counts like any other case.";
+
+/** What a wave is, on the band of the one at work. */
+export const WAVE_TIP =
+	"A wave is the cases replayed and judged in one go. This one is at work now.";
+
+/** What `confirmation` says, wherever it stands. */
+export const CONFIRMATION_TIP =
+	"A last check, on demand: the version replayed on recorded cases no version has run on, to see whether its result holds there too.";
+
 /** A pair's answer in the judges' words: what stands behind it in its `title`; where its judges disagree, the
  * dashed outline, and a tip saying what it answered and what the outline means. */
 export function JudgesAnswer(props: {

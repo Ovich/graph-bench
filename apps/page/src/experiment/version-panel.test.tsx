@@ -333,7 +333,7 @@ function Opened({
 test("its panel has every question and every case from the start, its replays to open; its result in the CLI's words, not judged (SH3-10, V6-1)", () => {
 	const html = renderToStaticMarkup(<Opened />);
 	expect(textOf(html)).toBe(
-		"v4 · not judged ‹ 3 of 3 › × against original 1 comparison ▾ 30 pairs to label not judged Criterion in replays By Result Worse Same Better Score Confidence interval on 0 of 2 cases tone judge · not judged Must not get worse length check · not judged Cases 2 cases, counted as 1 show all · 3 by recorded name ↑ case · replay original → v4 tone length Δ Not judged · 2 c1 p1 in, not judged p2 in, not judged c2 p3 not replayed yet",
+		"v4 · not judged ‹ 3 of 3 › × against original 1 comparison ▾ 30 pairs to label not judged Criterion in replays By Result Worse Same Better Score Confidence interval on 0 of 2 cases tone judge · not judged Must not get worse length check · not judged Cases 2 cases, counted as 1 show all · 3 by recorded name ↑ case · replay original → v4 tone length Δ Not judged · 2 c1 1 in, not judged 2 in, not judged c2 1 not replayed yet",
 	);
 	expect(html.match(/class="ab out to-come"/g)).toHaveLength(3);
 	expect(
@@ -959,7 +959,7 @@ test("an interval pointed at: whose it is, its result, the noise band, why it re
 			),
 		);
 	expect(tipOf({ spread: { low: 0.4, high: 0.6 } })).toBe(
-		"tone · v3 against the original result +66 (+8 to +100) noise band −20 to +20 Between the two marks: how far the original moves against itself on these cases. reads Better: the interval&#x27;s low end is above 0. cases 1 worse · 1 same · 0 better, of 2",
+		"tone · v3 against the original result +66 (+8 to +100) [ ] noise band −20 to +20 Between the two marks: how far the original moves against itself on these cases, by chance alone. reads Better: the interval&#x27;s low end is above 0. cases 1 worse · 1 same · 0 better, of 2",
 	);
 	expect(tipOf({}, "v1")).toStartWith("tone · v3 against v1");
 });
@@ -1037,6 +1037,8 @@ test("a picked case is marked, counted as any other", () => {
 	expect(textOf(one)).toContain("3 cases, counted as 2, 1 of them picked");
 	expect(textOf(one)).toMatch(/c3 ± picked/);
 	expect(one.match(/>picked</g)).toHaveLength(1);
+	// what it means is told on it, by the keyboard too
+	expect(one).toContain('type="button">picked</button>');
 	expect(textOf(casesOf(["c1", "c2", "c3"]))).toContain(
 		"counted as 2, all picked",
 	);
