@@ -58,7 +58,7 @@ test("played while recording is on: how many are new, its clock from the stretch
 	).toBe("Recording your app 2 recorded, 1 running · for 2:10");
 });
 
-test("the stretch over: the new cases wait, with no dot; none new, nothing is said, nor once it ended", () => {
+test("the stretch over: the new cases wait, with no dot; none new, all of them; ended, that no version was tried", () => {
 	const over = {
 		...withNew,
 		...noneTried,
@@ -69,8 +69,76 @@ test("the stretch over: the new cases wait, with no dot; none new, nothing is sa
 		"pulse",
 	);
 	expect(textOf({ ...over, recorded: 8 })).toStartWith("1 new case ");
-	expect(textOf({ ...over, recorded: 7 })).toBe("");
-	expect(textOf({ ...over, phase: "ended" })).toBe("");
+	expect(textOf({ ...over, recorded: 7 })).toBe("7 cases not replayed yet");
+	expect(textOf({ ...over, phase: "ended" })).toBe(
+		"Ended No version was tried.",
+	);
+});
+
+test("until a first version is judged the line never leaves, nor the word in the original's row, wherever it was left", () => {
+	const original = (stage: Partial<ExperimentStage>): OverviewExperiment => ({
+		...withNew,
+		comparisons: [],
+		versions: [
+			versionNamed("original", {
+				stage: {
+					at: 1,
+					words: "",
+					times: [{ at: 1, name: "original replays", done: 9, of: 9 }],
+					...stage,
+				},
+			}),
+		],
+	});
+	const stopped = original({ done: 4, of: 9 });
+	const its = {
+		"its replays left part way": stopped,
+		"its judging left part way": original({ at: 3, done: 4, of: 9 }),
+		"rubric written": original({ done: 9, of: 9 }),
+		"no rubric": { ...original({ done: 9, of: 9 }), questions: [] },
+		"a stop with a cause": {
+			...stopped,
+			stage: {
+				at: 1 as const,
+				words: "",
+				halt: {
+					cause: "original stopped, 3 replays in a row failed: r1",
+					who: "agent" as const,
+				},
+			},
+		},
+		"another took its place": { ...stopped, phase: "ended" as const },
+	};
+	expect(
+		Object.fromEntries(
+			Object.entries(its).map(([at, each]) => [
+				at,
+				[textOf(each), goingOnIn(each, NOW)?.row],
+			]),
+		),
+	).toEqual({
+		"its replays left part way": [
+			"Replays stopped 4 of 9 replays in",
+			"replays stopped: 4 of 9 replays in",
+		],
+		"its judging left part way": [
+			"Judging stopped 4 of 9 replays judged",
+			"judging stopped: 4 of 9 replays judged",
+		],
+		"rubric written": [
+			"Next: judging the original The rubric is written, the replays below are not judged yet.",
+			"9 replays, not judged yet",
+		],
+		"no rubric": [
+			"Next: the rubric Your agent writes the criteria from the outputs below. You can read them and change them.",
+			"9 replays, no rubric yet",
+		],
+		"a stop with a cause": ["Stopped 3 replays in a row failed", "stopped"],
+		"another took its place": [
+			"Ended No version was tried.",
+			"ended, no version tried",
+		],
+	});
 });
 
 test("it is over at its moment, without another read", () => {

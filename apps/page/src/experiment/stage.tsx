@@ -67,7 +67,7 @@ const toneOf = (stage: ExperimentStage) =>
 				: "";
 
 /** A halt's cause before its first `: `, the rest at the version's head. */
-const shortCauseOf = (cause: string) => cause.split(": ")[0] ?? cause;
+export const shortCauseOf = (cause: string) => cause.split(": ")[0] ?? cause;
 
 /** What is late on it: its replays wait for a judge (V2-29), or a rate limit's next try.
  * A count that stands still is said in the stage's own words, as the CLI says it (W-3b, W-3). */

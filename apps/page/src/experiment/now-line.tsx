@@ -11,14 +11,15 @@ import { useNow } from "../lib/clock";
 import { Live } from "../lib/pulse";
 import { CopyForAgent } from "./agent-ask";
 import {
-	beforeFirstVersion,
+	beforeFirstResult,
+	endedWithoutResult,
+	isBeforeFirstResult,
 	isBeforeFirstVersion,
 	isRecordingAt,
 	personsTurnIn,
 	recordedWordsOf,
 	recordingWordsOf,
 } from "./before-first-version";
-import { casesIn } from "./case-cover";
 import { useAskFor } from "./more-cases";
 import { leftForJudgeIn, workIn } from "./now-doing";
 import { waveDone } from "./wave-done";
@@ -145,7 +146,9 @@ export function goingOnIn(
 	now: number,
 ): GoingOn | undefined {
 	const { phase, recorded, cases, playing } = experiment;
-	if (phase !== "running") return undefined;
+	const isWithoutResult = isBeforeFirstResult(experiment);
+	if (phase !== "running")
+		return isWithoutResult ? endedWithoutResult(experiment) : undefined;
 	const work = atWork(experiment);
 	if (work) return work;
 	const fresh = recorded - cases;
@@ -163,10 +166,11 @@ export function goingOnIn(
 					far: fresh ? `${fresh} new so far` : "none new yet",
 					clock: { says: "playing for", since: playing.since },
 				};
-	const turn = isFirst ? personsTurnIn(experiment) : undefined;
-	const left = leftForJudge(experiment);
-	if (turn || left || experiment.stage?.halt) return turn ?? left;
-	return isFirst ? beforeFirstVersion(experiment) : doneIn(experiment);
+	const turn = isWithoutResult ? personsTurnIn(experiment) : undefined;
+	const waits = turn ?? leftForJudge(experiment);
+	if (waits) return waits;
+	if (isWithoutResult) return beforeFirstResult(experiment);
+	return experiment.stage?.halt ? undefined : doneIn(experiment);
 }
 
 export const YourTurn = () => <span className="turn">Your turn</span>;
