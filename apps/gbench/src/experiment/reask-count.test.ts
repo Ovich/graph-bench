@@ -34,7 +34,10 @@ test("m2: after a reader changed, start says so and judges nothing; try and the 
 		const running = shop.records.experiments.running();
 		if (running && Compare.filesToJudge(shop.records, running.n).length) break;
 	}
-	const progress = Overview.of(shop.records).experiments[0]?.stage?.of;
+	// the version's judgments in its box, the original's against itself in its own
+	const progress = Overview.of(shop.records)
+		.experiments[0]?.versions.map(({ stage }) => stage?.of ?? 0)
+		.reduce((sum, of) => sum + of, 0);
 	await shop.judged(line);
 	const asked = Number(
 		/reader changed: (\d+) of \d+ judgments asked again on the replays already kept/.exec(

@@ -22,7 +22,7 @@ import {
 } from "./comparisons-run";
 import { CriterionGrid } from "./criterion-grid";
 import type { ExperimentPlace } from "./experiment-places";
-import { questionsOf, verdictsOf } from "./questions";
+import { questionsOf } from "./questions";
 import { comparisonDetailsOf } from "./result-details";
 import { StageSteps } from "./stage";
 import { boxDurationOf } from "./stage-time";
@@ -402,7 +402,13 @@ export function VersionPanel(props: {
 					isOriginal={shown?.original}
 					confirmation={
 						timed?.isConfirming && timed.judgedAt
-							? { judgments: judgmentsOf(comparison), ...timed }
+							? {
+									// what an earlier confirmation was judged on counts too
+									judgments:
+										shown?.stage?.times?.find(({ at }) => at === 4)?.done ??
+										judgmentsOf(comparison),
+									...timed,
+								}
 							: undefined
 					}
 					onWave={(n) => showWave(cases.current, n)}

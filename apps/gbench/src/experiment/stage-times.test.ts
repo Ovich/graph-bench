@@ -116,6 +116,8 @@ test("D2-6: replays reused from an earlier experiment: their stage says how many
 		done: held.length,
 		of: held.length,
 		reused: held.length,
+		// the box says since when
+		reusedFrom: expect.any(String),
 	});
 	// its own experiment sent them: none reused
 	expect(replaysTimedOf(shop.records, experiment, held).reused).toBeUndefined();

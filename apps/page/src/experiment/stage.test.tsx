@@ -253,3 +253,79 @@ test("D4-1: the original's replays still coming in beside a version's read their
 		/<div class="done"[^>]*><b>original replays<\/b><span class="count">480 replays/,
 	);
 });
+
+const boxesOf = (stage: Partial<ExperimentStage>) => {
+	const html = renderToStaticMarkup(
+		<StageSteps
+			stage={{ at: 2, words: "", done: 0, of: 3, ...stage }}
+			version="v1"
+		/>,
+	);
+	return [
+		...html.matchAll(
+			/<div class="(\w*)"[^>]*><b>([^<]+)<\/b><span class="count">([^<]+)(?:<span class="stage-time"[^>]*><span class="long">([^<]+))?/g,
+		),
+	].map(([, place, name, count, time]) =>
+		[place, name, count, time?.replace(/\d\d:\d\d/g, "hh:mm")]
+			.filter(Boolean)
+			.join(" · "),
+	);
+};
+const replays = (at: 1 | 2, done: number, of: number) => ({
+	at,
+	name: "",
+	done,
+	of,
+});
+const began = "2026-12-22T10:00:00.000Z";
+
+test("V1-32, V1-29: the start under way, nothing else begun; then the original's replays count those being sent", () => {
+	const times = [replays(1, 0, 3), replays(2, 0, 3)];
+	expect(boxesOf({ start: { startedAt: began }, times })).toEqual([
+		"now · start · under way · since hh:mm",
+		"original replays · —",
+		"v1 replays · —",
+		"judging · —",
+		"confirmation · —",
+	]);
+	expect(
+		boxesOf({ start: { startedAt: began, endedAt: began }, times }),
+	).toEqual([
+		"done · start · done",
+		"now · original replays · 0 of 3 replays",
+		"now · v1 replays · 0 of 3 replays",
+		"judging · —",
+		"confirmation · —",
+	]);
+});
+
+test("V1-30: while a further wave is replayed the judging box keeps what is judged, a bar a wave", () => {
+	const stage = {
+		judged: {
+			done: 18,
+			of: 18,
+			waves: [
+				{ done: 18, of: 18 },
+				{ done: 0, of: 0 },
+			],
+		},
+	};
+	expect(boxesOf(stage)[3]).toBe("judging · 18 so far");
+	expect(boxesOf({ judged: { ...stage.judged, of: 60 } })[3]).toBe(
+		"judging · 18 of 60 judgments",
+	);
+	const html = renderToStaticMarkup(
+		<StageSteps
+			stage={{ at: 2, words: "", done: 9, of: 18, ...stage }}
+			version="v1"
+		/>,
+	);
+	expect(
+		[...html.matchAll(/<button([^>]*)aria-label="(Wave \d · [^"]+)"/g)].map(
+			([, button = "", told]) => [button.includes('class="done"'), told],
+		),
+	).toEqual([
+		[true, "Wave 1 · 18 of 18 judgments"],
+		[false, "Wave 2 · not judged"],
+	]);
+});

@@ -10,6 +10,7 @@ import {
 	missingText,
 	type PairJudgement,
 	partlyReadTexts,
+	type RubricCriterion,
 	scoreRangeWordsOf,
 	scoreSpanWordsOf,
 	spreadWordsOf,
@@ -175,17 +176,23 @@ function replaysACase(
 	return Math.max(held.length / cases.size, pairsACase(setup));
 }
 
+/** The same question, whether or not it must not get worse: that asks its judges nothing else. */
+const isSameQuestion = (
+	{ guardrail: _, ...one }: RubricCriterion,
+	{ guardrail: __, ...other }: RubricCriterion,
+): boolean => Bun.deepEquals(one, other);
+
 /**
- * T14: a version's verdicts beside the original's own spread, read from the newest A/A comparison judged of the experiment (the
- * original against itself on the same cases, under the same questions), whatever it is judged against; and that one's beside
- * its own.
+ * T14: a version's verdicts beside the original's own spread, each read from the newest A/A comparison judged of the experiment (the
+ * original against itself on the same cases) that asked its question as it is now, whatever the version is judged against; a
+ * question added since leaves the others theirs. That one's beside its own.
  */
 function spreadOf(
 	records: Pick<Records, "comparisons" | "experiments">,
 	setup: ComparisonRecord["setup"],
 	verdicts: CriterionVerdict[],
 ): CriterionVerdict[] {
-	const { experiment, isConfirming, rubric, selfCheck } = setup;
+	const { experiment, isConfirming, selfCheck } = setup;
 	const cases = new Set(setup.pairs.map((pair) => pair.case));
 	if (selfCheck)
 		return besideSpread(
@@ -197,31 +204,43 @@ function spreadOf(
 	const againstItself = records.comparisons
 		.of(experiment)
 		.filter(
-			({ setup }) =>
-				setup.selfCheck &&
-				setup.isConfirming === isConfirming &&
-				setup.rubric === rubric,
+			({ setup }) => setup.selfCheck && setup.isConfirming === isConfirming,
 		);
 	// one still being judged moves no band there is
-	const itself =
-		againstItself.findLast(
-			(each) => !filesWaiting({ files: judgeFilesOf(records, each) }).length,
-		) ?? againstItself.at(-1);
-	return itself
-		? besideSpread(
-				verdicts,
-				{
-					setup: itself.setup,
-					verdicts: verdictsOf(
-						itself.setup,
-						records.comparisons.judgements(itself.n),
-					),
-				},
-				pairsACase(setup),
-				cases,
-			)
-		: verdicts;
+	const judged = againstItself.filter(
+		(each) => !filesWaiting({ files: judgeFilesOf(records, each) }).length,
+	);
+	const itselfOn = ({ reading }: CriterionVerdict) => {
+		const question = setup.criteria.find(({ name }) => name === reading);
+		const hasAsked = ({ setup: { criteria } }: ComparisonRecord) =>
+			question !== undefined &&
+			criteria.some((each) => isSameQuestion(each, question));
+		return judged.findLast(hasAsked) ?? againstItself.findLast(hasAsked);
+	};
+	return [...Map.groupBy(verdicts, itselfOn)]
+		.flatMap(([itself, its]) =>
+			itself
+				? besideSpread(
+						its,
+						{
+							setup: itself.setup,
+							verdicts: verdictsOf(
+								itself.setup,
+								records.comparisons.judgements(itself.n),
+							),
+						},
+						pairsACase(setup),
+						cases,
+					)
+				: its,
+		)
+		.sort((one, other) => placeIn(verdicts, one) - placeIn(verdicts, other));
 }
+
+const placeIn = (
+	verdicts: readonly CriterionVerdict[],
+	{ reading }: CriterionVerdict,
+): number => verdicts.findIndex((each) => each.reading === reading);
 
 /** Its judge files and how many of each one's items are answered. */
 export function judgeFilesOf(

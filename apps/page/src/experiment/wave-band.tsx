@@ -91,6 +91,8 @@ export const waveCountOf = (
 export const WaveSegments = (props: {
 	waves: readonly { done: number; of: number }[];
 	unit: string;
+	/** The last is replayed still: one with nothing counted is to come, not done. */
+	isMoreToCome?: boolean;
 	onWave?: (n: number) => void;
 }) => (
 	<span className="wave-segments" data-component="WaveSegments">
@@ -101,7 +103,13 @@ export const WaveSegments = (props: {
 					// biome-ignore lint/suspicious/noArrayIndexKey: a wave is its place, never moved
 					key={at}
 					type="button"
-					className={done >= of ? "done" : done ? "now" : undefined}
+					className={
+						done >= of && (of || !props.isMoreToCome)
+							? "done"
+							: done
+								? "now"
+								: undefined
+					}
 					style={
 						{
 							"--share": `${of ? (100 * done) / of : 0}%`,

@@ -23,45 +23,63 @@ export type Standing = VersionProgress & {
 export const isLeft = ({ done, of }: Pick<VersionProgress, "done" | "of">) =>
 	done < of;
 
-/** The judgments of comparisons drawn after `before` (the line's own), or still left: one count. */
+/** Everything a comparison asks its judges, what earlier ones answered too: the pair or replay each is on, and whether it is in. */
+function judgmentsOf(
+	records: Records,
+	comparison: ComparisonRecord,
+): { on: string; isIn: boolean }[] {
+	const answered = new Set(
+		records.comparisons
+			.judgements(comparison.n)
+			.map(({ from, item }) => `${from}\n${item}`),
+	);
+	return Compare.itemsOf(comparison).map(({ from, item, on }) => ({
+		on,
+		isIn: answered.has(`${from}\n${item}`),
+	}));
+}
+
+/** The last of the same two that asked its judges something: a wave of replies judged before keeps its time. */
+const lastAsked = (
+	records: Records,
+	{ n, setup }: ComparisonRecord,
+): ComparisonRecord | undefined =>
+	records.comparisons
+		.of(setup.experiment)
+		.findLast(
+			(each) =>
+				each.n <= n &&
+				each.setup.a === setup.a &&
+				each.setup.b === setup.b &&
+				each.setup.isConfirming === setup.isConfirming &&
+				each.setup.files.some(({ reused }) => !reused),
+		);
+
+const keptTimedOf = (
+	comparisons: readonly ComparisonRecord[],
+	reused: number,
+): Standing["timed"] => {
+	const drawnAt = comparisons.map(({ at }) => Date.parse(at));
+	return { startedAt: Math.min(...drawnAt), doneAt: drawnAt, reused };
+};
+
+/** The judgments of these comparisons, one count: a version's newest holds what every wave before it was judged on. */
 export function judgingIn(
 	records: Records,
 	comparisons: readonly ComparisonRecord[],
-	before: number,
 ): Standing {
-	const counted = comparisons
-		.map((comparison) => {
-			const files = Compare.judgeFilesOf(records, comparison);
-			return {
-				done: files.reduce((sum, file) => sum + file.answered, 0),
-				of: files.reduce((sum, file) => sum + file.items, 0),
-				isNew: comparison.n > before,
-				comparison,
-			};
-		})
-		.filter((each) => each.isNew || isLeft(each));
-	// V1-20: with nothing asked of a judge, those kept from before are its judging
-	const kept = counted.every(({ of }) => !of)
-		? counted.flatMap(({ comparison }) => Compare.itemsOf(comparison)).length
-		: 0;
-	if (kept)
-		return {
-			at: 3,
-			doing: "judging",
-			done: kept,
-			of: kept,
-			timed: { doneAt: [], reused: kept },
-			track: [],
-		};
+	const asked = comparisons.flatMap((each) => judgmentsOf(records, each));
+	const timedBy = comparisons.flatMap((each) => lastAsked(records, each) ?? []);
 	return {
 		at: 3,
 		doing: "judging",
-		done: counted.reduce((sum, { done }) => sum + done, 0),
-		of: counted.reduce((sum, { of }) => sum + of, 0),
-		timed: judgingTimedOf(
-			records,
-			counted.map(({ comparison }) => comparison),
-		),
+		done: asked.filter(({ isIn }) => isIn).length,
+		of: asked.length,
+		timed:
+			timedBy.length || !asked.length
+				? judgingTimedOf(records, timedBy)
+				: // V1-20: with nothing asked of a judge, those kept from before are its judging, in as it was drawn
+					keptTimedOf(comparisons, asked.length),
 		track: [],
 	};
 }
@@ -135,7 +153,7 @@ export function byWaveOf(
 		);
 	const judged = () => {
 		if (!judgedIn) return waves.map(() => ({ done: 0, of: 0 }));
-		const { setup, n } = judgedIn;
+		const { setup } = judgedIn;
 		const seen = new Map<string, number>();
 		const placeOfPair = new Map<string, string>();
 		for (const { id, case: name, a, b } of setup.pairs) {
@@ -144,14 +162,9 @@ export function byWaveOf(
 			const place = `${name}\n${isOriginal ? 2 * at + 1 : at}`;
 			for (const each of [id, a, b]) placeOfPair.set(each, place);
 		}
-		const answered = new Set(
-			records.comparisons
-				.judgements(n)
-				.map(({ from, item }) => `${from}\n${item}`),
-		);
-		const items = Compare.itemsOf(judgedIn).map(({ from, item, on }) => ({
+		const items = judgmentsOf(records, judgedIn).map(({ on, isIn }) => ({
 			place: placeOfPair.get(on) ?? "",
-			isIn: answered.has(`${from}\n${item}`),
+			isIn,
 		}));
 		return counted(
 			items.filter(({ isIn }) => isIn).map(({ place }) => place),
@@ -178,7 +191,15 @@ export function standingOf(
 		name: version,
 		original: isOriginal,
 	}: Pick<OverviewVersion, "name" | "original">,
-	its: readonly ComparisonRecord[],
+	{
+		judgedIn,
+		confirmedIn,
+	}: {
+		/** Its newest on the cases worked on, against what it is judged against; the original's, against itself. */
+		judgedIn?: ComparisonRecord | undefined;
+		/** Its newest on those that confirm it. */
+		confirmedIn?: ComparisonRecord | undefined;
+	},
 	isNamed: boolean | undefined,
 ): Standing | undefined {
 	const { setup } = experiment;
@@ -199,15 +220,14 @@ export function standingOf(
 	if (!wanted.size) return undefined;
 	const worked = replaysIn(wanted, isOriginal ? 1 : 2);
 	// all in, they stand until its judges are asked
-	if (isLeft(worked) || !its.length) return worked;
+	if (isLeft(worked) || (!judgedIn && !confirmedIn)) return worked;
 	const before = isNamed ? Work.before(records) : 0;
-	const { workedOn = [], toConfirm = [] } = Object.groupBy(its, (each) =>
-		each.setup.isConfirming ? "toConfirm" : "workedOn",
-	);
-	// those it is judged in are drawn together, the original against itself too: one count
-	const judging = { ...judgingIn(records, workedOn, before), track: [worked] };
+	const judging = {
+		...judgingIn(records, judgedIn ? [judgedIn] : []),
+		track: [worked],
+	};
 	// W-5: until its judges are asked, it stands at its replays
-	const isAsked = workedOn.some(({ n }) => n > before) || isLeft(judging);
+	const isAsked = (judgedIn?.n ?? 0) > before || isLeft(judging);
 	const isConfirmingNow = isNamed === true && Work.isConfirming(records);
 	if (isLeft(judging) || isOriginal || (isNamed && !isConfirmingNow))
 		return isAsked ? judging : worked;
@@ -215,19 +235,9 @@ export function standingOf(
 	const replayed = replaysIn(confirmingOn(setup, version), 4);
 	if (!(isConfirmingNow ? replayed.of : replayed.done))
 		return isAsked ? judging : worked;
-	const track = [
-		worked,
-		{
-			...judgingIn(
-				records,
-				workedOn.filter(({ setup: { selfCheck } }) => !selfCheck),
-				0,
-			),
-			track: [],
-		},
-	];
-	const confirming = judgingIn(records, toConfirm, before);
-	return isLeft(replayed) || !toConfirm.some(({ n }) => n > before)
+	const track = [worked, { ...judging, track: [] }];
+	const confirming = judgingIn(records, confirmedIn ? [confirmedIn] : []);
+	return isLeft(replayed) || (confirmedIn?.n ?? 0) <= before
 		? { ...replayed, track }
 		: {
 				...confirming,

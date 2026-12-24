@@ -9,7 +9,7 @@ import { shopWith } from "./shop.fixture";
 
 const FIRST = "Monday it comes, thank you";
 
-test("V2-28, V2-29: the original's replays all in read replayed while the line waits on its judges; the files waiting said on the stage, as the brief says them", async () => {
+test("V2-28, V2-29: the original's replays all in, its own judgments are counted while the line waits on its judges; the files waiting said on the stage, as the brief says them", async () => {
 	const shop = shopWith({ conversations: 24 });
 	await shop.start();
 	const line = shop.tryIt(shop.worktree("a", FIRST));
@@ -20,7 +20,7 @@ test("V2-28, V2-29: the original's replays all in read replayed while the line w
 	}
 	const [experiment] = Overview.of(shop.records).experiments;
 	const original = experiment?.versions.find((each) => each.original);
-	expect(original?.stage?.words).toBe("original replayed");
+	expect(original?.stage?.words).toStartWith("judging original · 0 of ");
 	expect(experiment?.stage?.words).toStartWith("judging v1 · 0 of ");
 	expect(experiment?.stage?.waiting).toMatch(
 		/^\d+ judge files waiting \(.*\): gbench judge$/,
@@ -113,9 +113,13 @@ test("W-5: a version's round never takes the stage backwards: the last version's
 	clearInterval(watching);
 	look();
 	const rank = (words: string) =>
-		[/^v1 judged/, /^replaying v2/, /^judging v2/, /^v2 judged/].findIndex(
-			(each) => each.test(words),
-		);
+		[
+			/^v1 judged/,
+			/^starting v2/,
+			/^replaying v2/,
+			/^judging v2/,
+			/^v2 judged/,
+		].findIndex((each) => each.test(words));
 	expect(said.filter((words) => rank(words) < 0)).toEqual([]);
 	const ranks = said.map(rank);
 	expect(ranks).toEqual([...ranks].sort((a, b) => a - b));

@@ -2,7 +2,6 @@
 // its results with the cases behind each number; the confidence interval read as the record says.
 import { expect, test } from "bun:test";
 import {
-	type CaseSummary,
 	type ComparisonDetail,
 	type ComparisonState,
 	type CriterionAsked,
@@ -772,33 +771,40 @@ test("under six conversations the results count replays: a number opens the case
 	expect(html).not.toContain("NoiseBand");
 	// V1-17: a picked case alone is what it is read on
 	const [first = cases[0] as (typeof cases)[number]] = cases;
-	const alone = renderToStaticMarkup(
-		<CriterionGrid
-			detail={{
-				...detail,
-				conversations: 1,
-				cases: [{ ...first, picked: true }],
-				comparison: {
-					...detail.comparison,
-					verdicts: [
-						{
-							...few,
-							n: 0,
-							picked: {
-								better: 8,
-								same: 1,
-								worse: 1,
-								deltas: [{ case: first.case, delta: 0.8 }],
+	const pickedOf = (conversations: number, others: typeof cases = []) =>
+		renderToStaticMarkup(
+			<CriterionGrid
+				detail={{
+					...detail,
+					conversations,
+					cases: [{ ...first, picked: true }, ...others],
+					comparison: {
+						...detail.comparison,
+						verdicts: [
+							{
+								...few,
+								n: 0,
+								picked: {
+									better: 8,
+									same: 1,
+									worse: 1,
+									deltas: [{ case: first.case, delta: 0.8 }],
+								},
 							},
-						},
-					],
-				},
-			}}
-			choice={choiceOf()}
-			onShow={() => {}}
-		/>,
+						],
+					},
+				}}
+				choice={choiceOf()}
+				onShow={() => {}}
+			/>,
+		);
+	expect(textOf(pickedOf(1))).toContain(
+		"too few conversations · 1 of 1 judged",
 	);
-	expect(textOf(alone)).toContain("too few conversations · 1 of 1 judged");
+	// V1-17: others being replayed beside it, none judged yet: what is judged stays said
+	expect(textOf(pickedOf(3, cases.slice(1)))).toContain(
+		"too few conversations · 1 of 1 judged",
+	);
 	const kept = (filter: CaseFilter, held = cases) =>
 		pairsKept(filter, detail.pairs, held).map((each) => each.case);
 	// c1 all better, c2 all worse, c3 a quarter

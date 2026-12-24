@@ -182,10 +182,20 @@ function stageOf(
 	standing: Standing,
 	version: string,
 	isUnderway: boolean,
-	originalReplays?: Standing,
-	linesBegan: readonly number[] = [],
-	byWave: ReturnType<typeof byWaveOf> = {},
-	firstAskedAt?: string,
+	{
+		originalReplays,
+		linesBegan = [],
+		byWave = {},
+		firstAskedAt,
+		judgedIn,
+	}: {
+		/** On its cases, beside it. */
+		originalReplays?: Standing | undefined;
+		linesBegan?: readonly number[];
+		byWave?: ReturnType<typeof byWaveOf>;
+		firstAskedAt?: string | undefined;
+		judgedIn?: ComparisonRecord | undefined;
+	} = {},
 ): ExperimentStage {
 	const nextTry = Work.nextTry(records);
 	const since = isUnderway ? lastMoveOf(standing) : undefined;
@@ -214,23 +224,37 @@ function stageOf(
 		[...standing.track, standing].find(({ at }) => at <= 2)?.timed,
 		originalReplays?.timed,
 		linesBegan,
+		isUnderway ? Work.began(records) : undefined,
 	);
+	const judged =
+		standing.at < 3 && judgedIn ? judgingIn(records, [judgedIn]) : undefined;
 	return {
 		at: standing.at,
 		done: standing.done,
 		of: standing.of,
 		unit: unitOf(standing),
-		words: stageWordsOf(
-			standing,
-			version,
-			isUnderway,
-			isUnderway
-				? paceWordsOf(records, standing, timed.at(-1)?.paceWords ?? "")
-				: undefined,
-		),
+		words:
+			start && !start.endedAt
+				? `starting ${version}`
+				: stageWordsOf(
+						standing,
+						version,
+						isUnderway,
+						isUnderway
+							? paceWordsOf(records, standing, timed.at(-1)?.paceWords ?? "")
+							: undefined,
+					),
 		...(since ? { since } : {}),
-		// D2-6: replays all reused are timed by none of this experiment's, and still said
-		...(times.some((each) => each.startedAt || each.reused) ? { times } : {}),
+		times,
+		...(judged?.done
+			? {
+					judged: {
+						done: judged.done,
+						of: judged.of,
+						...(byWave[3] ? { waves: byWave[3] } : {}),
+					},
+				}
+			: {}),
 		...(start ? { start } : {}),
 		...(isUnderway && nextTry && standing.doing === "waiting on the rate limit"
 			? { nextTry: new Date(nextTry).toISOString() }
@@ -414,18 +438,19 @@ function endedStage(
  */
 function lineJudgingStage(
 	records: Records,
-	drawn: readonly ComparisonRecord[],
-	selfChecks: readonly ComparisonRecord[],
+	judgedIn: ReadonlyMap<string, ComparisonRecord>,
+	originalName: string | undefined,
 	judged: readonly OverviewVersion[],
 ): ExperimentStage | undefined {
 	const names = judged
-		.filter(({ progress }) => progress && progress.doing === "judging")
+		.filter(
+			({ original, progress }) => !original && progress?.doing === "judging",
+		)
 		.map(({ name }) => name);
 	if (names.length < 2) return undefined;
 	const judging = judgingIn(
 		records,
-		[...drawn.filter(({ setup }) => names.includes(setup.b)), ...selfChecks],
-		Work.before(records),
+		[...names, originalName ?? ""].flatMap((each) => judgedIn.get(each) ?? []),
 	);
 	return isLeft(judging)
 		? stageOf(records, judging, names.join(", "), true)
@@ -437,21 +462,16 @@ function experimentShown(
 	record: ExperimentRecord,
 ): ExperimentShown {
 	const state = stateOf(records, record);
-	const standing = Compare.notOutgrown(records.comparisons.of(state.n));
-	const drawn = standing.filter((each) => !isSelfCheck(each));
-	const comparisons = comparisonsShown(
-		records,
-		records.comparisons.of(state.n).filter((each) => !isSelfCheck(each)),
-	)
+	const drawn = records.comparisons
+		.of(state.n)
+		.filter((each) => !isSelfCheck(each));
+	const comparisons = comparisonsShown(records, drawn)
 		.map((each) => comparisonShown(records, record, each))
 		.sort((one, other) => other.n - one.n);
 	const isUnderway = state.phase === "running" && Work.isUnderway(records);
 	const replayed = new Set(
 		heldReplays(records, record).map(({ version }) => version),
 	);
-	// m2: the original against itself, asked again in the same line, is judgments of that line: counted with the version at
-	// work, as try counts them
-	const selfChecks = standing.filter((each) => isSelfCheck(each));
 	const halt = haltOn(records, state, isUnderway);
 	// a version left behind has files too: only the last line's are with the judges
 	const judgedFor = Work.judgedFor(records);
@@ -460,19 +480,23 @@ function experimentShown(
 		Date.parse(at),
 	);
 	const originalName = state.versions.find((each) => each.original)?.name;
-	// the original on the cases of a version judged against it
-	const originalReplaysOf = (version: string) =>
-		originalName === undefined ||
-		version === originalName ||
-		referenceOf(records, record, version) !== originalName
-			? undefined
-			: replaysStandingOf(
-					records,
-					record,
-					originalName,
-					wantedOf(record.setup, version),
-					1,
+	const isAgainstOriginal = (version: string) =>
+		version !== originalName &&
+		referenceOf(records, record, version) === originalName;
+	// the original on a version's cases; of one judged against another, on those it was asked itself
+	const originalReplaysOf = (version: string) => {
+		if (originalName === undefined || version === originalName)
+			return undefined;
+		const its = wantedOf(record.setup, version);
+		const wanted = isAgainstOriginal(version)
+			? its
+			: new Map(
+					[...wantedOf(record.setup, originalName)].filter(([name]) =>
+						its.has(name),
+					),
 				);
+		return replaysStandingOf(records, record, originalName, wanted, 1);
+	};
 	const namedNow = isUnderway ? Work.namedNow(records) : [];
 	// W-5: a line that names no version yet (its version being made, its server starting) stands as the records do, never
 	// as if nothing were there: the stage never goes back to the start
@@ -495,25 +519,32 @@ function experimentShown(
 					1,
 				),
 			));
-	// the original against itself is its own stage once it is all in, or while nothing but the original is run
-	const isItselfItsOwn =
-		namedNow.join() === originalName ||
-		state.versions.length === 1 ||
-		!isLeft(judgingIn(records, selfChecks, 0));
-	const standings = state.versions.map(({ name, original }) => {
-		const isNamed = isNaming ? namedNow.includes(name) : undefined;
-		return standingOf(
+	// what a version was asked last on the cases worked on; the original's against itself is its own, counted in no version's
+	const judgedIn = new Map(
+		state.versions.flatMap(({ name }) => {
+			const newest = newestComparisonOf(
+				records,
+				record,
+				referenceOf(records, record, name),
+				name,
+			);
+			return newest ? [[name, newest] as const] : [];
+		}),
+	);
+	const standings = state.versions.map(({ name, original }) =>
+		standingOf(
 			records,
 			record,
 			{ name, original },
-			[
-				...drawn.filter(({ setup }) => setup.b === name),
-				// asked again in a version's line, its judgments are that line's
-				...((original ? isItselfItsOwn : isNamed) ? selfChecks : []),
-			],
-			isNamed,
-		);
-	});
+			{
+				judgedIn: judgedIn.get(name),
+				confirmedIn: drawn.findLast(
+					({ setup }) => setup.b === name && setup.isConfirming,
+				),
+			},
+			isNaming ? namedNow.includes(name) : undefined,
+		),
+	);
 	// D1-2: a halt stands on the version its line stopped at, the newest the records stand on, even with none of its
 	// count in yet (a try stopped on its judge files)
 	const haltedName =
@@ -546,13 +577,15 @@ function experimentShown(
 			const why = records.versions.get(name)?.why;
 			const decided = decidedOn(state, name);
 			const standing = standings[at];
-			// W-16: one not in the line under way stands as when none runs; in progress only while its judges still answer
+			const isJudging = standing?.doing === "judging";
+			// W-16: one not in the line under way stands as when none runs; in progress only while its judges still answer.
+			// Judged, it is done, though its line still waits for the original against itself
 			const isWorkedOn =
-				isAtWork(name) ||
+				(isAtWork(name) && !(isJudging && !isLeft(standing))) ||
 				(isUnderway &&
-					standing?.doing === "judging" &&
+					isJudging &&
 					isLeft(standing) &&
-					drawn.some(({ n, setup }) => setup.b === name && isAsked(n)));
+					isAsked(judgedIn.get(name)?.n ?? 0));
 			const progress = isWorkedOn &&
 				standing && {
 					doing: standing.doing,
@@ -572,22 +605,19 @@ function experimentShown(
 					progress ||
 					stopped ||
 					name === haltedName)
-					? stageOf(
-							records,
-							standing,
-							name,
-							isWorkedOn,
-							originalReplaysOf(name),
-							replayLinesBegan,
-							byWaveOf(
+					? stageOf(records, standing, name, isWorkedOn, {
+							originalReplays: originalReplaysOf(name),
+							linesBegan: replayLinesBegan,
+							byWave: byWaveOf(
 								records,
 								record,
 								name,
-								originalReplaysOf(name) && originalName,
-								newestComparisonOf(records, record, against, name),
+								isAgainstOriginal(name) ? originalName : undefined,
+								judgedIn.get(name),
 							),
-							wavesOf(record.setup, name)[0]?.at,
-						)
+							firstAskedAt: wavesOf(record.setup, name)[0]?.at,
+							judgedIn: judgedIn.get(name),
+						})
 					: undefined;
 			return {
 				name,
@@ -616,7 +646,7 @@ function experimentShown(
 	);
 	const atWork = shown.findLast((each) => each.progress);
 	const judgingNow = isUnderway
-		? lineJudgingStage(records, drawn, selfChecks, shown)
+		? lineJudgingStage(records, judgedIn, originalName, shown)
 		: undefined;
 	// V2-29: judge files waiting, said on the stage the page shows and the brief prints, one source
 	const judgeFiles =

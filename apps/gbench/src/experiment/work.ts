@@ -25,6 +25,8 @@ interface Line {
 	isLeft: boolean;
 	/** What picks it up, once it knows its version's name: its folder may hold another commit by then. */
 	again?: string;
+	/** The version it works on, once it knows it: its own from then on, while the original's server starts too. */
+	version?: string;
 	/** Another line was typed: this one's caller is answered now. */
 	leave: () => void;
 	/** Resolved when it is left. */
@@ -64,7 +66,13 @@ interface Underway {
 	 * The line under way, as typed, and when it began, epoch ms: a judging agent that asked since is there (C3-4); and by
 	 * the records' clock, what its items are timed by: those in before it are an earlier line's (V8-8).
 	 */
-	began?: { line: string; at: number; recordedAt: number };
+	began?: {
+		line: string;
+		at: number;
+		recordedAt: number;
+		/** Its first replay sent, by the records' clock. */
+		sentAt?: number;
+	};
 	/** When each judge file was handed out: another lead is not given it meanwhile. */
 	handed: HandedOut;
 	/** The project's records as last asked through: one closed and opened again (an upgrade) is written through the new. */
@@ -206,10 +214,10 @@ export const Work = {
 	goesOn: (): void => {
 		if (isLeft()) throw new LineLeft();
 	},
-	/** The line that picks this one up, by its version's name. */
-	pickedUpBy: (again: string): void => {
+	/** The version this line works on, and the line that picks it up by that name. */
+	worksOn: (version: string, again: string): void => {
 		const line = lineOf.getStore();
-		if (line) line.again = again;
+		if (line) Object.assign(line, { version, again });
 	},
 	/** That line, or as it was typed while its version has no name; none outside a line. */
 	pickUpLine: (): string | undefined => lineOf.getStore()?.again,
@@ -232,8 +240,9 @@ export const Work = {
 		{ n, version }: Pick<ReplayOut, "n" | "version">,
 	): (() => void) => {
 		const now = underwayIn(records);
-		const { out } = now;
+		const { out, began } = now;
 		now.sent++;
+		if (began) began.sentAt ??= began.recordedAt + Date.now() - began.at;
 		const { promise, resolve } = Promise.withResolvers<void>();
 		out.set(id, { n, version, back: promise });
 		return () => {
@@ -279,11 +288,13 @@ export const Work = {
 		underwayIn(records).nextTry,
 	before: (records: Records): number => underwayIn(records).before,
 	doing: (records: Records): string => underwayIn(records).doing,
-	/** The versions the line at work names now: `v2, original: 3 of 18 …`; none while it names none. */
-	namedNow: (records: Records): string[] =>
-		Work.isUnderway(records)
-			? (Work.doing(records).split(": ")[0] ?? "").split(", ")
-			: [],
+	/** The versions the line at work names now, `v2, original: 3 of 18 …`, and the one it works on; none while it knows none. */
+	namedNow: (records: Records): string[] => {
+		const { line, doing } = underwayIn(records);
+		if (!line) return [];
+		const named = (doing.split(": ")[0] ?? "").split(", ");
+		return [...new Set([...named, line.version ?? ""])].filter(Boolean);
+	},
 	isOn: (records: Records, version: string): boolean =>
 		Work.namedNow(records).includes(version),
 	/** Its versions' servers are starting: no replay is sent yet. */

@@ -240,7 +240,7 @@ for (const viewport of SIZES) {
 			await page.waitForTimeout(400);
 			// how far it is, in its box at the version's head and in its row of the list, where that is in sight
 			await expect(panel.locator(".stage-steps > .now > .count")).toContainText(
-				"0 of 18 replays",
+				["0 of 18 replays", "0 of 18 replays"],
 			);
 			await expect(
 				page.locator('[data-component="StageTrack"]:visible'),

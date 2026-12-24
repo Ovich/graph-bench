@@ -7,7 +7,7 @@ import {
 	versionReplaysResponse,
 } from "../instance/comparison-route";
 import { Overview } from "./overview";
-import { type Shop, shopWith } from "./shop.fixture";
+import { FILE, type Shop, shopWith } from "./shop.fixture";
 
 setDefaultTimeout(60_000);
 
@@ -27,7 +27,7 @@ const versionSeen = (shop: Shop, name: string) =>
 	Overview.experimentsOf(shop.records)[0]?.versions.find(
 		(each) => each.name === name,
 	);
-const NO_JUDGE = { pollMs: 5, takenMs: 100, answerMs: 60_000 };
+const NO_JUDGE = { pollMs: 5, takenMs: 100, answerMs: 200 };
 
 /** The pairs a version's address opens, by name: its case and its place in it. */
 async function pairsNamed(shop: Shop, address: "replays" | "comparison") {
@@ -76,4 +76,149 @@ test("a pair keeps its name for good: more cases, then more replays, take the ne
 			Array.from({ length: last }, (_, at) => `p${at + 1}`).sort(),
 		);
 	}
+});
+
+const stageSeen = (shop: Shop, name: string) => versionSeen(shop, name)?.stage;
+const boxSeen = (shop: Shop, name: string, at: number) =>
+	stageSeen(shop, name)?.times?.find((each) => each.at === at);
+
+/** What is seen as each version's server starts, and as each replay is sent. */
+function watched<Seen>(shop: Shop, see: () => Seen) {
+	const starting: Record<string, Seen> = {};
+	const replaying: Seen[] = [];
+	const { sender } = shop.ways;
+	shop.ways.sender = (...reach) => {
+		const its = sender?.(...reach) as NonNullable<
+			ReturnType<NonNullable<typeof sender>>
+		>;
+		return {
+			...its,
+			check: (name, cases) => {
+				starting[name] = see();
+				return its.check(name, cases);
+			},
+		};
+	};
+	shop.ways.onReplay = () => {
+		replaying.push(see());
+	};
+	return { starting, replaying };
+}
+
+test("V1-29, V1-32: the start is under way until the first replay is sent; then the original's box counts those being sent", async () => {
+	const shop = await started();
+	const { starting, replaying } = watched(shop, () => versionSeen(shop, "v1"));
+	await shop.judged(shop.tryIt(shop.worktree("a", SOONER), { cases: "r1" }));
+	for (const version of ["original", "v1"]) {
+		const { stage, progress } = starting[version] ?? {};
+		expect(stage?.start?.startedAt).toBeDefined();
+		expect(stage?.start?.endedAt).toBeUndefined();
+		expect(stage?.words).toBe("starting v1");
+		expect(progress?.startedAt).toBeDefined();
+	}
+	const [first] = replaying;
+	expect(first?.stage?.start?.endedAt).toBeDefined();
+	expect(first?.stage?.times?.[0]).toMatchObject({ at: 1, done: 0, of: 3 });
+	expect(boxSeen(shop, "v1", 1)).toMatchObject({
+		done: 3,
+		startedAt: expect.any(String),
+		endedAt: expect.any(String),
+	});
+});
+
+test("V1-30, V1-31, V1-33: a further wave at work: started from its first moment, what is judged stays counted, and the total asked is the total at the end", async () => {
+	const shop = await started();
+	await shop.judged(shop.tryIt(shop.worktree("a", SOONER), { cases: "3" }));
+	const before = boxSeen(shop, "v1", 3)?.of ?? 0;
+	expect(before).toBeGreaterThan(0);
+	const { starting, replaying } = watched(shop, () => versionSeen(shop, "v1"));
+	const judges = shop.ways.wait;
+	shop.ways.wait = NO_JUDGE;
+	await shop.tryIt("v1", { cases: "10" });
+	expect(starting.original?.progress?.startedAt).toBeDefined();
+	for (const seen of [starting.original, ...replaying])
+		expect(seen?.stage?.judged).toEqual({
+			done: before,
+			of: before,
+			waves: [
+				{ done: before, of: before },
+				{ done: 0, of: 0 },
+			],
+		});
+	const asked = boxSeen(shop, "v1", 3);
+	expect(asked?.done).toBe(before);
+	expect(asked?.of).toBeGreaterThan(before);
+	// the original against itself is its own box's, at work too
+	expect(boxSeen(shop, "original", 3)?.done).toBe(0);
+	shop.ways.wait = judges;
+	await shop.judged(shop.tryIt("v1", { cases: "10" }));
+	const after = boxSeen(shop, "v1", 3);
+	expect([after?.done, after?.of]).toEqual([asked?.of, asked?.of]);
+	expect(after?.waves?.map(({ of }) => of)).toEqual(
+		asked?.waves?.map(({ of }) => of),
+	);
+});
+
+test("V1-31: a confirmation's total is the same while it is judged and once it is", async () => {
+	const shop = await started({ conversations: 24 });
+	await shop.judged(shop.tryIt(shop.worktree("a", SOONER), { cases: "6" }));
+	const asked = new Set<number>();
+	const watching = setInterval(() => {
+		const { stage } = versionSeen(shop, "v1") ?? {};
+		if (stage?.at === 4 && stage.unit === "judgments") asked.add(stage.of ?? 0);
+	}, 1);
+	try {
+		await shop.judged(shop.confirm("v1", "8"));
+	} finally {
+		clearInterval(watching);
+	}
+	asked.add(boxSeen(shop, "v1", 4)?.of ?? 0);
+	expect([...asked]).toEqual([expect.any(Number)]);
+});
+
+test("a version judged against another: the original's replays are reused, from when they were sent", async () => {
+	const shop = await started();
+	await shop.judged(shop.tryIt(shop.worktree("a", SOONER), { cases: "3" }));
+	await shop.judged(
+		shop.tryIt(shop.worktree("b", "it comes, thank you, on a Monday"), {
+			cases: "3",
+			against: "v1",
+		}),
+	);
+	expect(boxSeen(shop, "v2", 1)).toMatchObject({
+		done: 9,
+		of: 9,
+		reusedFrom: boxSeen(shop, "v1", 1)?.startedAt,
+	});
+});
+
+test("V1-35: a question added leaves the band of the older ones, against another version too; it has its own once the original is judged on it", async () => {
+	const shop = await started();
+	await shop.judged(shop.tryIt(shop.worktree("a", SOONER), { cases: "8" }));
+	const later = shop.worktree("b", "it comes, thank you, on a Monday");
+	await shop.judged(shop.tryIt(later, { cases: "8", against: "v1" }));
+	const banded = async () => {
+		const { comparison } = (await comparisonDetailResponse(
+			shop.records,
+			String(versionSeen(shop, "v2")?.result),
+		).json()) as ComparisonDetail;
+		return Object.fromEntries(
+			(comparison?.verdicts ?? []).map(({ reading, spread }) => [
+				reading,
+				spread,
+			]),
+		);
+	};
+	const before = await banded();
+	expect(Object.values(before)).not.toContain(undefined);
+	shop.write(
+		FILE.replace(
+			"  may pay for:",
+			"    facts: Which reply claims nothing of its own?\n  may pay for:",
+		),
+	);
+	await shop.judged(shop.tryIt("v2", { against: "v1" }));
+	expect(await banded()).toEqual({ ...before, facts: undefined });
+	await shop.judged(shop.tryIt("v1"));
+	expect((await banded()).facts).toBeDefined();
 });

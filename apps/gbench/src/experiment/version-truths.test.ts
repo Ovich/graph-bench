@@ -216,7 +216,7 @@ test("V1-20: a version whose judgments are all kept from before is judged, and s
 	const box = boxOf(shop, "v2", 3);
 	expect(box?.of).toBeGreaterThan(0);
 	expect(box?.reused).toBe(box?.of as number);
-	expect(box?.startedAt).toBeUndefined();
+	expect(box?.startedAt).toBeDefined();
 });
 
 test("V1-22: a version against another has the original's band on its cases; the list has it for a question not judged yet", async () => {

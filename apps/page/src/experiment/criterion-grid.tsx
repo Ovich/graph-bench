@@ -248,6 +248,7 @@ export function criterionColumnsOf(
 						verdict={verdict}
 						conversations={detail.conversations}
 						cases={cases}
+						allCases={detail.cases}
 						a={a}
 						b={b}
 						isMain={verdict.reading === main}

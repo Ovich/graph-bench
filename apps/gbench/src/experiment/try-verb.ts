@@ -156,7 +156,7 @@ async function tried(
 				),
 	);
 	const { name } = version;
-	Work.pickedUpBy(asked.lineOf(name));
+	Work.worksOn(name, asked.lineOf(name));
 	const only = asked.only
 		? casesPicked(casesThere(context, running), [asked.only])[0]
 		: undefined;

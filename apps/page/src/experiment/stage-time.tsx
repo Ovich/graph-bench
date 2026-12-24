@@ -44,7 +44,7 @@ const soFarFrom = ({ startedAt, lineStartedAt }: Partial<StageTimes>) =>
 /** The second line in a box, whole and short: done `4 min · 23:12–23:16`, under way `since 23:28`, the original's reused
  * `from 14:06`, `stopped` where its line stopped. */
 export function StageTime(props: {
-	times: StageTimes | undefined;
+	times: Partial<StageTimes> | undefined;
 	isStopped: boolean;
 }) {
 	const words = props.isStopped
@@ -60,7 +60,7 @@ export function StageTime(props: {
 	);
 }
 
-function timeWordsOf(times: StageTimes): [string, string] | undefined {
+function timeWordsOf(times: Partial<StageTimes>): [string, string] | undefined {
 	const { startedAt, endedAt, reusedFrom, lines } = times;
 	if (reusedFrom)
 		return [`from ${hhmm(reusedFrom)}`, `from ${hhmm(reusedFrom)}`];

@@ -27,8 +27,13 @@ const stillComingOf = (stage: ExperimentStage, at: number) => {
 		: undefined;
 };
 
+/** Its server starts, and the original's: nothing of it is sent yet. */
+const isStarting = ({ start }: ExperimentStage) =>
+	start !== undefined && start.endedAt === undefined;
+
 /** A stage's place against where it stands: done, under way, stopped there, or to come. */
 function placeOf(stage: ExperimentStage, at: number): string {
+	if (isStarting(stage)) return at === 0 ? "now" : "";
 	if (stillComingOf(stage, at)) return stage.halt ? "" : "now";
 	if (stage.at === STAGES || at < stage.at) return "done";
 	if (at === stage.at && isAllIn(stage)) return "done";
@@ -114,15 +119,22 @@ const namesOf = (version: string) => [
 /** Those the original goes through by itself. */
 const ORIGINAL_STAGES = [0, 1, 3];
 
-/** `13 of 16 replays` while they come in, then `16 replays`; `reused` where none was sent for this version. */
+/** `13 of 16 replays` while they come in, then `16 replays`; `reused` where none was sent for this version; `18 so
+ * far` while a further wave is replayed. */
 function countOf(
 	stage: ExperimentStage,
 	at: number,
 	place: string,
 ): string | undefined {
 	const times = stage.times?.find((each) => each.at === at);
+	if (at === 0) return place === "now" ? "under way" : "done";
 	const unit = at === 3 ? "judgments" : "replays";
-	const coming = stillComingOf(stage, at);
+	const { judged } = stage;
+	if (at === 3 && judged && stage.at < at)
+		return judged.done < judged.of
+			? `${judged.done} of ${judged.of} ${unit}`
+			: `${judged.done.toLocaleString("en")} so far`;
+	const coming = place ? stillComingOf(stage, at) : undefined;
 	if (coming) return `${coming.done} of ${coming.of} ${unit}`;
 	if (place === "done")
 		return !times?.of || at === 4
@@ -200,6 +212,8 @@ export function StageSteps(props: {
 						? `${confirmation.judgments.toLocaleString("en")} judgments`
 						: countOf(stage, at, place);
 				const times = stage.times?.find((each) => each.at === at);
+				const waves =
+					times?.waves ?? (at === 3 ? stage.judged?.waves : undefined);
 				const tip = `${tips}-${at}`;
 				return (
 					<div
@@ -213,11 +227,15 @@ export function StageSteps(props: {
 						<b>{name}</b>
 						<span className="count">
 							{count ?? "—"}
-							<StageTime times={times} isStopped={place === "halt"} />
+							<StageTime
+								times={at || place !== "now" ? times : stage.start}
+								isStopped={place === "halt"}
+							/>
 						</span>
-						{times?.waves ? (
+						{waves ? (
 							<WaveSegments
-								waves={times.waves}
+								waves={waves}
+								isMoreToCome={!times}
 								unit={at === 3 ? "judgment" : "replay"}
 								onWave={props.onWave}
 							/>

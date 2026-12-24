@@ -144,7 +144,7 @@ export function finishedOf(
 	const first = underFirst(setup, state);
 	const held = verdictOf(records, experiment, version, confirming);
 	// what confirms it may be judged in part: its count beside what it says, as show's stage has it
-	const { done, of } = judgingIn(records, [confirming], 0);
+	const { done, of } = judgingIn(records, [confirming]);
 	return {
 		...common,
 		isConfirmed: now.isConfirmed,

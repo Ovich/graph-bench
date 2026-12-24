@@ -190,7 +190,7 @@ async function confirmedOn(
 		"--confirm",
 		...(cases === undefined ? [] : ["--cases", String(cases)]),
 	);
-	Work.pickedUpBy(line);
+	Work.worksOn(name, line);
 	const running = await experimentToTry(context, { name });
 	if (version.original)
 		throw new Stopped(

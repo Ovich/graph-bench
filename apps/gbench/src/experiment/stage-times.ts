@@ -56,14 +56,27 @@ export function replaysTimedOf(
 	};
 }
 
-/** A version's start: its line's, until the first replay it sent, the original's beside it among them. */
+/**
+ * A version's start: its line's, until the first replay it sent, the original's beside it among them. Until one of its own
+ * is in, that is told by the line at work on it, `atWork`.
+ */
 export function startTimesOf(
 	own: StageTimed | undefined,
 	beside: StageTimed | undefined,
 	linesBegan: readonly number[],
+	atWork?: Pick<
+		NonNullable<ReturnType<typeof Work.began>>,
+		"recordedAt" | "sentAt"
+	>,
 ): ExperimentStage["start"] {
 	const sentAt = own?.startedAt;
-	if (sentAt === undefined) return undefined;
+	if (sentAt === undefined)
+		return (
+			atWork && {
+				startedAt: iso(atWork.recordedAt),
+				...(atWork.sentAt === undefined ? {} : { endedAt: iso(atWork.sentAt) }),
+			}
+		);
 	const began = linesBegan.findLast((at) => at <= sentAt);
 	if (began === undefined) return undefined;
 	const besideAt = beside?.startedAt ?? sentAt;
@@ -156,8 +169,8 @@ export function stageTimesOf(
 	const isReused =
 		isAllIn &&
 		everSent &&
-		besideFrom !== undefined &&
-		everSent.to < Date.parse(besideFrom);
+		((timed.reused ?? 0) >= of ||
+			(besideFrom !== undefined && everSent.to < Date.parse(besideFrom)));
 	const unit = doing === "judging" ? "judgment" : "replay";
 	const left =
 		isUnderway && !isAllIn

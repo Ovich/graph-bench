@@ -110,8 +110,11 @@ export interface ExperimentStage {
 	};
 	/** The track's stages begun so far, each timed by its records (T149): the page's second line in each stage box. */
 	times?: StageTimes[];
-	/** ISO: the line that first replayed it began, and its first replay sent; absent where the records lack them. */
-	start?: { startedAt: string; endedAt: string };
+	/** ISO: the line that first replayed it began, and its first replay sent, none while it starts still; absent where the
+	 * records lack them. */
+	start?: { startedAt: string; endedAt?: string };
+	/** While a further wave is replayed, what the judging of those before it came to: its box keeps it. */
+	judged?: Pick<StageTimes, "done" | "of" | "waves">;
 }
 
 /** How long a count under way has left, and how that was told (T150): the page's tooltip says `how`. */
@@ -136,7 +139,7 @@ export interface StageTimes {
 	/** Replays reused from an earlier experiment, none of this one's time: the box says `reused` (D2-6); judgments, all of
 	 * them the answers the same outputs had before. */
 	reused?: number;
-	/** ISO, at the original's replays beside a version: the first of them sent, when none was sent for that version. */
+	/** ISO: the first of its replays sent, when none was sent for this version. */
 	reusedFrom?: string;
 	/** While under way. */
 	left?: StageTimeLeft;
