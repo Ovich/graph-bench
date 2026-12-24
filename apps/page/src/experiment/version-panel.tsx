@@ -447,7 +447,7 @@ export function unansweredIn(
 			({ items, answered }) => answered >= items,
 		),
 		isHalted: shown !== undefined && stageOf(shown)?.halt !== undefined,
-		isUnderway: shown?.progress !== undefined,
+		isJudging: shown?.progress?.doing === "judging",
 	});
 }
 

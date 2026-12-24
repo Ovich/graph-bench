@@ -314,12 +314,16 @@ export function ExperimentPage(props: {
 		[lastRead],
 	);
 	const detail = problem ? undefined : inOrder;
+	const shownVersion = experiment.versions.find(
+		({ name }) => name === detail?.b,
+	);
 	const choice = useCaseChoice(
 		of,
 		detail?.pairs ?? NO_PAIRS,
 		detail?.cases ?? NO_CASES,
 		detail && mainQuestionOf(detail),
-		experiment.versions.find(({ name }) => name === detail?.b)?.waves,
+		shownVersion?.waves,
+		shownVersion?.original === true,
 	);
 	const listed = listedIn(choice.waves);
 	const answered = detail?.comparison?.files.reduce(
@@ -659,22 +663,24 @@ function MissingVersion(props: {
 	);
 }
 
-/** How far a pair is, beside its name: `wave 2 · judged`, `with the judges`, `failed`. */
+/** How far a pair is, beside its name: `wave 2 · judged`, of the original's own `judged`, `with the judges`, `failed`. */
 const pairStateOf = (
-	{ toReplay, onLaterRubric, readings }: PairRow,
+	row: PairRow,
 	its: { wave: number | undefined; unanswered: Unanswered; hasFailed: boolean },
 ): string =>
-	toReplay
+	row.toReplay
 		? "not replayed yet"
 		: its.hasFailed
 			? "failed"
-			: onLaterRubric
+			: row.onLaterRubric
 				? ON_LATER_RUBRIC
-				: !readings.length
+				: !row.readings.length
 					? NOT_JUDGED
-					: readings.some(({ pending }) => pending)
+					: row.readings.some(({ pending }) => pending)
 						? its.unanswered
-						: `wave ${its.wave ?? 1} · judged`;
+						: row.replays
+							? "judged"
+							: `wave ${its.wave ?? 1} · judged`;
 
 /** The version a place is of. */
 const nameIn = (

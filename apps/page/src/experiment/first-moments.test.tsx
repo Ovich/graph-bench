@@ -3,6 +3,7 @@
 import { expect, test } from "bun:test";
 import type { InstanceState } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
+import { NO_EXPERIMENT } from "./before-first-version";
 import { useCaseChoice } from "./case-list";
 import {
 	type FirstMoment,
@@ -12,7 +13,7 @@ import {
 } from "./first-moments.fixture";
 import { ExperimentsInstance } from "./instance-context";
 import { NoExperimentPage } from "./no-experiment-page";
-import { NowLine } from "./now-line";
+import { goingOnIn, NowLine } from "./now-line";
 import { OriginalPanel } from "./original-panel";
 import { VersionsPanel } from "./version-list";
 
@@ -92,7 +93,7 @@ test("the head's line: the person's turn with what to say to the agent, what goe
 test("the strip, from the app to v1: what is done and how far; to come, what it is or waits for", () => {
 	expect(stepsAt("installed")).toEqual([
 		"done · your app · connected",
-		"next · conversations · from your app, by you or your agent",
+		"next · conversations · from your app",
 		"next · original replays · each one run again, 3 times",
 		"next · judging · is each answer good?",
 		"next · v1 · one change, on the same cases",
@@ -135,9 +136,33 @@ test("connected is said of a server that answers alone; an app without one, by w
 				},
 			],
 		});
-	expect(seenAt(Date.now())).toBe("last seen: now");
-	expect(seenAt(Date.now() - 4 * 60_000)).toBe("last seen: 4 min ago");
-	expect(seenAt(Date.now() - 30 * 3_600_000)).toBe("last seen: yesterday");
+	expect(seenAt(Date.now())).toBe("last seen now");
+	expect(seenAt(Date.now() - 4 * 60_000)).toBe("last seen 4 min ago");
+	expect(seenAt(Date.now() - 30 * 3_600_000)).toBe("last seen yesterday");
+});
+
+test("a judging of the original that stopped half way says so at its head too, never that it is done", () => {
+	const [experiment = NO_EXPERIMENT] =
+		firstMoment("ready").overview.experiments;
+	const versions = experiment.versions.map((each) => ({
+		...each,
+		stage: {
+			at: 3 as const,
+			done: 26,
+			of: 70,
+			unit: "judgments" as const,
+			words: "judging original · 26 of 70 judgments, stopped",
+		},
+	}));
+	const { nextToCome: _, ...left } = experiment;
+	expect(goingOnIn({ ...left, versions }, Date.now())).toEqual({
+		what: "Judging stopped",
+		far: "26 of 70 judgments",
+	});
+	// what is left of it was given up: judged on the answers there are
+	expect(goingOnIn({ ...experiment, versions }, Date.now())?.what).toStartWith(
+		"Done: the original is judged",
+	);
 });
 
 test("at most two kinds of shadow at once, each gone once something stands there; none says that anybody will do something", () => {

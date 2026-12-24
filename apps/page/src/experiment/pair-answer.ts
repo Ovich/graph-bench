@@ -123,19 +123,19 @@ export function replaysAnswerOf(
 	};
 }
 
-/** The replay left over: its own answer; what is asked of two side by side has no pair there (runs-cases-waves#D29). */
+/** The replay left over: its own answer; what is asked of two side by side is not compared there (runs-cases-waves#D29). */
 function loneAnswerOf(
 	{ reading, grader, a }: PairReadingSummary,
 	name: string,
 ): PairAnswer {
-	const none = grader === "pairwise" ? "no pair" : NOT_JUDGED;
+	const none = grader === "pairwise" ? "not compared" : NOT_JUDGED;
 	const words = a === undefined ? none : answerWords(a, grader);
 	return {
 		words,
 		short: a === undefined ? "–" : words,
 		lean: a === undefined ? "none" : "t",
 		isSplit: false,
-		title: `${identifierOf(reading)}: ${a === undefined ? none : loneTold(grader, name, a)}`,
+		title: `${identifierOf(reading)}: ${a !== undefined ? loneTold(grader, name, a) : grader === "pairwise" ? "not compared. This question compares two replays, and this one has no second beside it." : none}`,
 	};
 }
 

@@ -53,6 +53,7 @@ function Delta({
  * line stopped with nobody judging. */
 export type Unanswered =
 	| "not judged yet"
+	| typeof NOT_JUDGED
 	| "with the judges"
 	| "waiting to be judged";
 
@@ -61,18 +62,18 @@ export const unansweredOf = ({
 	isAsked,
 	isJudged,
 	isHalted,
-	isUnderway,
+	isJudging,
 }: {
 	isAsked: boolean;
 	/** Every judge file of it is answered. */
 	isJudged?: boolean;
 	isHalted: boolean;
-	isUnderway: boolean;
+	/** A line of its version waits for its judges. */
+	isJudging: boolean;
 }): Unanswered => {
 	if (isHalted) return isAsked ? "waiting to be judged" : "not judged yet";
-	return (isAsked && !isJudged) || isUnderway
-		? "with the judges"
-		: "not judged yet";
+	if (isJudging || (isAsked && !isJudged)) return "with the judges";
+	return isJudged ? NOT_JUDGED : "not judged yet";
 };
 
 /** A pair the comparison read has none of: judged since, on questions changed. */

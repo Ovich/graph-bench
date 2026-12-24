@@ -340,6 +340,17 @@ export function StageSteps(props: {
 
 const ORIGINAL_NAMES = ["your app", "original replays", "", "judging"];
 
+/** With no word of its waves: its cases are one list. */
+const inOneList = ({
+	times = [],
+	judged,
+	...stage
+}: ExperimentStage): ExperimentStage => ({
+	...stage,
+	times: times.map(({ waves: _, ...each }) => each),
+	...(judged ? { judged: { done: judged.done, of: judged.of } } : {}),
+});
+
 /** The original's own, among the steps that come before and after them (runs-cases-waves#D36). */
 export function OriginalStages(props: {
 	/** None before it is replayed. */
@@ -352,13 +363,13 @@ export function OriginalStages(props: {
 	toCome: { replays: string; judging: string };
 	/** The version to come, while there is none. */
 	next?: ReactNode;
-	onWave?: (n: number) => void;
 }) {
-	const { stage = NOT_BEGUN, isAtRest, toCome, onWave } = props;
+	const { isAtRest, toCome } = props;
+	const stage = props.stage ? inOneList(props.stage) : NOT_BEGUN;
 	const { steps, shared } = useStageBoxes();
 	const boxOf = (at: number, says?: string) => (
 		<StageBox
-			{...{ stage, at, isAtRest, onWave, shared }}
+			{...{ stage, at, isAtRest, shared }}
 			names={ORIGINAL_NAMES}
 			version="original"
 			toCome={says}

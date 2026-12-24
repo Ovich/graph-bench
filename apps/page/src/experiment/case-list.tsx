@@ -190,6 +190,8 @@ export function useCaseChoice(
 	mainQuestion?: string,
 	/** What each wave of the version added, once there are several. */
 	added?: OverviewVersion["waves"],
+	/** The original's: one list, a case come since it was opened on top (runs-cases-waves#D36). */
+	isOriginal = false,
 ): CaseChoice {
 	/** What it was opened with: its first order, and the places that order gave each case; no answer that comes in moves one. */
 	const opened = useRef<{
@@ -230,13 +232,14 @@ export function useCaseChoice(
 		);
 		// played, and none of them replayed yet
 		if (!pairs.length) for (const { case: name } of cases) kept.set(name, []);
-		const rankOf = (name: string) => ranks?.get(name) ?? ranks?.size ?? 0;
+		const rankOf = (name: string) =>
+			ranks?.get(name) ?? (isOriginal ? -1 : (ranks?.size ?? 0));
 		return inWaves(
 			[...kept].sort(([one], [other]) => rankOf(one) - rankOf(other)),
 			pairs,
-			added,
+			isOriginal ? undefined : added,
 		);
-	}, [pairs, filter, cases, ranks, added]);
+	}, [pairs, filter, cases, ranks, added, isOriginal]);
 	const choose = (more: { filter?: CaseFilter; order?: CaseOrder }) =>
 		setChosen({ ...held, ...more });
 	return {

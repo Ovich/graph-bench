@@ -108,7 +108,7 @@ test("a stage with several waves has a segment for each, filled by its own count
 	expect(stage()).not.toContain("WaveSegments");
 });
 
-test("a wave the original isn't judged on says so, never 0 of 0", () => {
+test("the original's cases are one list: one bar and one count a step, no word of its waves", () => {
 	const html = renderToStaticMarkup(
 		<OriginalStages
 			isAtRest
@@ -133,8 +133,6 @@ test("a wave the original isn't judged on says so, never 0 of 0", () => {
 			}}
 		/>,
 	);
-	expect(html).toContain('aria-label="Wave 1 · 20 of 20 judgments"');
-	expect(html).toContain('aria-label="Wave 2 · not judged"');
-	expect(html).toContain("<dt>wave 2</dt><dd>not judged</dd>");
-	expect(html).not.toContain("0 of 0");
+	expect(html).toContain("20 judgments");
+	expect(html).not.toMatch(/wave/i);
 });

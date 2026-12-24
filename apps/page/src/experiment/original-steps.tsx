@@ -46,7 +46,7 @@ function AppStep({ instance }: { instance: InstanceState | null }) {
 	return seen ? (
 		<StepThere
 			name="your app"
-			count={`last seen: ${seen}${/ (min|h)$/.test(seen) ? " ago" : ""}`}
+			count={`last seen ${seen}${/ (min|h)$/.test(seen) ? " ago" : ""}`}
 		/>
 	) : (
 		<StepToCome name="your app" says="not seen yet" />
@@ -57,12 +57,7 @@ function ConversationsStep({ experiment }: { experiment: OverviewExperiment }) {
 	const { recorded, playing } = experiment;
 	const now = playing?.now?.length;
 	if (!recorded && !now)
-		return (
-			<StepToCome
-				name="conversations"
-				says="from your app, by you or your agent"
-			/>
-		);
+		return <StepToCome name="conversations" says="from your app" />;
 	return (
 		<StepThere
 			name="conversations"
@@ -75,9 +70,8 @@ function ConversationsStep({ experiment }: { experiment: OverviewExperiment }) {
 export function OriginalSteps(props: {
 	experiment: OverviewExperiment;
 	original?: OverviewVersion | undefined;
-	onWave: (n: number) => void;
 }) {
-	const { experiment, original, onWave } = props;
+	const { experiment, original } = props;
 	const { questions, yourTurn, nextToCome } = experiment;
 	return (
 		<OriginalStages
@@ -106,7 +100,6 @@ export function OriginalSteps(props: {
 					/>
 				)
 			}
-			onWave={onWave}
 		/>
 	);
 }

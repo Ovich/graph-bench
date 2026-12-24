@@ -18,7 +18,6 @@ import { mainQuestionOf, questionsOf } from "./questions";
 import { Shadow } from "./shadow";
 import { PartlyWords } from "./version-list";
 import { CloseButton, Standing, unansweredIn } from "./version-panel";
-import { showWave } from "./wave-band";
 
 const OriginalHead = (props: {
 	experiment: OverviewExperiment;
@@ -92,7 +91,6 @@ export function OriginalPanel(props: {
 	onClose?: () => void;
 }) {
 	const { experiment, original, detail, choice } = props;
-	const cases = useRef<HTMLDivElement>(null);
 	const questions = useMemo(() => detail && questionsOf(detail), [detail]);
 	return (
 		<>
@@ -105,11 +103,7 @@ export function OriginalPanel(props: {
 				isAgainstItself={detail?.comparison !== undefined}
 				onClose={props.onClose}
 			/>
-			<OriginalSteps
-				experiment={experiment}
-				original={original}
-				onWave={(n) => showWave(cases.current, n)}
-			/>
+			<OriginalSteps experiment={experiment} original={original} />
 			<div className="xp-block">
 				{detail && questions?.size ? (
 					<OriginalGrid
@@ -124,7 +118,7 @@ export function OriginalPanel(props: {
 					)
 				)}
 			</div>
-			<div ref={cases}>
+			<div>
 				{detail?.cases.length && questions ? (
 					<CaseList
 						pairs={detail.pairs}

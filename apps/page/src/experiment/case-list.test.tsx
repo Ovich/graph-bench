@@ -284,16 +284,14 @@ test("while replays and answers come in the cases stay as recorded; a cell is an
 });
 
 test("D2-4: a pair not answered says whether its judges have it, or, its line stopped, that it waits to be judged", () => {
-	const [isAsked, isHalted, isUnderway] = [true, true, true];
-	const none = { isAsked: false, isHalted: false, isUnderway: false };
+	const [isAsked, isHalted, isJudging] = [true, true, true];
+	const none = { isAsked: false, isHalted: false, isJudging: false };
 	expect(unansweredOf(none)).toBe("not judged yet");
 	expect(unansweredOf({ ...none, isHalted })).toBe("not judged yet");
-	expect(unansweredOf({ ...none, isUnderway })).toBe("with the judges");
+	expect(unansweredOf({ ...none, isJudging })).toBe("with the judges");
 	expect(unansweredOf({ ...none, isAsked })).toBe("with the judges");
 	// judging over: a replay no judge file holds is with nobody
-	expect(unansweredOf({ ...none, isAsked, isJudged: true })).toBe(
-		"not judged yet",
-	);
+	expect(unansweredOf({ ...none, isAsked, isJudged: true })).toBe("not judged");
 	expect(unansweredOf({ ...none, isAsked, isHalted })).toBe(
 		"waiting to be judged",
 	);

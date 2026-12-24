@@ -227,7 +227,7 @@ test("the replay left over: its side, the other empty and why, no table", () => 
 	expect(html).not.toContain('data-component="JudgesWords"');
 });
 
-test("the replay left over is judged on what needs no second one: its answer alone; side by side no pair; not judged only what no judge has answered (D29)", () => {
+test("the replay left over is judged on what needs no second one: its answer alone; side by side it is not compared; not judged only what no judge has answered (D29)", () => {
 	const ofOne = (more: Partial<PairReadingSummary>) =>
 		replaysAnswerOf({ reading: "q", grader: "yes or no", ...more }, [3]);
 	expect(ofOne({ a: 1 })).toMatchObject({
@@ -237,7 +237,10 @@ test("the replay left over is judged on what needs no second one: its answer alo
 	});
 	expect(ofOne({ a: 1 }).title).toBe("q: Judges answered yes for replay 3.");
 	expect(ofOne({}).words).toBe("not judged");
-	expect(ofOne({ grader: "pairwise" }).words).toBe("no pair");
+	expect(ofOne({ grader: "pairwise" }).words).toBe("not compared");
+	expect(ofOne({ grader: "pairwise" }).title).toBe(
+		"q: not compared. This question compares two replays, and this one has no second beside it.",
+	);
 	const html = pairOf(
 		{
 			id: "p3",
@@ -250,7 +253,7 @@ test("the replay left over is judged on what needs no second one: its answer alo
 		},
 		{ a: sampleOf(3) },
 	);
-	expect(textOf(html)).toMatch(/tone no pair .*length ✓/);
+	expect(textOf(html)).toMatch(/tone not compared .*length ✓/);
 });
 
 test("what comes next stands over the original only once the bench says so, dashed, no place to open", () => {

@@ -533,7 +533,6 @@ const Both = (props: {
 	</div>
 );
 
-/** Each call of the first version beside the same call of the second, by order: what its context changed. */
 /** A call's name in the context: its label, else "call n"; never a class name. */
 const ctxNameOf = (call: SampleCallView, at: number) =>
 	callLabelOf(call) ?? `call ${at + 1}`;

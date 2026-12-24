@@ -133,7 +133,7 @@ test("before a version the original is open by itself, its cases as they are pla
 	});
 });
 
-test("the original judged against itself: a band and a segment a wave, two replays a row with the judges' answers, then the one left over; each row opens as a version's pair does, a case at its own address on its first", async ({
+test("the original judged : its cases in one list, two replays a row with the judges' answers, then the one left over; each row opens as a version's pair does, a case at its own address on its first", async ({
 	page,
 }) => {
 	test.setTimeout(90_000);
@@ -141,27 +141,19 @@ test("the original judged against itself: a band and a segment a wave, two repla
 		await page.setViewportSize({ width: 1536, height: 730 });
 		await page.goto(`${url}#exp:1/original`);
 		const panel = page.getByTestId("panel-version");
-		const bands = panel.locator('[data-component="WaveBand"]');
-		await expect(bands).toHaveText(["Wave 2", "Wave 1"]);
-		const segments = panel.locator('[data-component="WaveSegments"]');
-		await expect(segments).toHaveCount(2);
+		await expect(panel.locator('[data-pair="p1"]')).toBeVisible();
+		await expect(panel.getByText(/^Wave \d/)).toHaveCount(0);
 		await expect(panel.locator('[data-pair="p1"]')).toHaveText(
 			/^1 · 2differs: replay 2(differs: )?✓ → [✓✕]$/,
 		);
 		await expect(panel.locator('[data-pair="p3"]')).toHaveText(
-			/^3no pair[✓✕]$/,
+			/^3not compared[✓✕]$/,
 		);
 		await expect(panel.locator(".xp-case-head .delta .term")).toHaveCount(0);
 		await expect(
 			panel.locator(".xp-count, .xp-zero"),
 			"no count of better or worse against itself",
 		).toHaveCount(0);
-		await segments
-			.last()
-			.getByRole("button", { name: /^Wave 1/ })
-			.click();
-		await expect(bands.last()).toBeFocused();
-		await expect(bands.last()).toBeInViewport();
 		// one open before it was judged with the first
 		await page.goto(`${url}#exp:1/original/p2`);
 		const sides = page.locator('[data-component="PairSide"]');
@@ -179,7 +171,7 @@ test("the original judged against itself: a band and a segment a wave, two repla
 			"No second replay to judge it against.",
 		]);
 		await expect(page.locator('[data-component="JudgesWords"]')).toContainText(
-			"no pair",
+			"not compared",
 		);
 		await page.goBack();
 		await expect(sides.first()).toContainText("(original, p1)");

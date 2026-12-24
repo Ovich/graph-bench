@@ -3,7 +3,7 @@
 import type { OverviewExperiment } from "@graph-bench/contracts";
 import { countOf, dollarsOf } from "../lib/amount-words";
 import type { GoingOn } from "./now-line";
-import { isDoneAt, ORIGINAL_REPLAYS } from "./stage";
+import { isDoneAt, JUDGING, ORIGINAL_REPLAYS } from "./stage";
 
 /** What the experiment's screen shows while a project has none: its place, empty. */
 export const NO_EXPERIMENT: OverviewExperiment = {
@@ -104,6 +104,12 @@ export function beforeFirstVersion(
 			return {
 				what: "Next: the questions to judge by",
 				far: "Your agent writes them from the answers below. You can read them and change them.",
+			};
+		const { at, done = 0, of = 0 } = originalStageOf(experiment) ?? {};
+		if (!nextToCome && at === JUDGING && done < of)
+			return {
+				what: "Judging stopped",
+				far: `${done} of ${countOf(of, "judgment")}`,
 			};
 		return nextToCome
 			? {
