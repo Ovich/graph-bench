@@ -444,6 +444,65 @@ test("GP1 context: a call named by its label, never a class name; only those cha
 	expect(html).toContain("call 2, call 3, call 4");
 });
 
+test("F44: calls stand beside their own step's, the nth beside the nth: a step taken out changes no prompt after it; one that a side alone has is said so, counted apart", () => {
+	const sent = (side: string, calls: [node: string, says: string][]) => {
+		const sample = sampleOf(
+			side,
+			calls.map(([, says]) => says),
+		);
+		return {
+			...sample,
+			calls: sample.calls.map((call, at) => ({
+				...call,
+				node: calls[at]?.[0] ?? "",
+			})),
+		};
+	};
+	const foldOf = (
+		a: [node: string, says: string][],
+		b: [node: string, says: string][],
+	) =>
+		(
+			/<details[^>]*data-component="ContextDiff".*$/.exec(
+				viewOf(pairOf({ a: sent("original", a), b: sent("v4", b) })),
+			)?.[0] ?? ""
+		)
+			.split("Case input")[0]
+			?.replace(/<[^>]*>/g, " ")
+			.replace(/\s+/g, " ")
+			.trim();
+	expect(
+		foldOf(
+			[
+				["read", "one"],
+				["check", "two"],
+				["write", "three"],
+			],
+			[
+				["read", "one"],
+				["write", "three"],
+			],
+		),
+	).toBe(
+		"Prompt changes 0 of 2 calls · 1 only in the original read 1 unchanged check call 2 only in the original write 1 unchanged",
+	);
+	expect(
+		foldOf(
+			[
+				["read", "one"],
+				["write", "three"],
+			],
+			[
+				["read", "one"],
+				["read", "again"],
+				["write", "three"],
+			],
+		),
+	).toBe(
+		"Prompt changes 0 of 2 calls · 1 only in v4 read call 2 only in v4 1 unchanged write 1 unchanged",
+	);
+});
+
 test("what judges picked, said as a reader says it: in both judgments, the two disagreeing, or answered on each side", () => {
 	const told = (bShare: number, ordersDisagree?: true) =>
 		pairAnswerOf(
