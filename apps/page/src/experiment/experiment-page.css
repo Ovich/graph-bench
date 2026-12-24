@@ -942,25 +942,24 @@
 		transition: none;
 	}
 }
-/* judged on some of the cases alone: under its result, beside it at a version's head */
-.xp-partly {
-	color: var(--wait);
+/* how many cases the line at work runs, beside a version's result; in the panel's head it gives way first */
+.xp-in-round {
+	min-width: 0;
+	color: var(--acc);
 	font-size: var(--t2);
 	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
-/* the word and how many cases it rests on, one line: the row is as high before as after */
-.xp-result {
+.xp-top > .xp-in-round {
+	flex-shrink: 1000;
+}
+/* the two on one line: the row is as high before as after */
+.xp-result-line {
 	display: flex;
 	gap: 6px;
 	align-items: center;
 	white-space: nowrap;
-}
-/* it gives way first: beside it the panel's head has its buttons */
-:is(.xp-result, .xp-top) > .xp-partly {
-	flex-shrink: 1000;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
 }
 /* a case not tried: one line, dashed as what is to come is; nothing of it to press */
 .xp-case.untried {
@@ -1008,9 +1007,6 @@
 }
 .xp .in-round .xp-case-head .round-word {
 	grid-column: 2 / -2;
-	color: var(--acc);
-}
-.xp-partly.round {
 	color: var(--acc);
 }
 .agent-ask {

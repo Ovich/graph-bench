@@ -128,41 +128,20 @@ export function ResultWord(props: {
 	);
 }
 
-/** `2 in this round`, while a line is at work on it; else `partial · 1 of 12 cases`: judged on some of the experiment's cases alone; its tip, what is missing. */
-export function PartlyWords({
-	version,
+/** `2 in this round`, while a line is at work on it: how many cases it was tried on, the cases say. */
+export function InRoundWords({
+	version: { progress, inRound },
 	isShort,
 }: {
 	version: OverviewVersion;
-	/** In the list, beside its word on one line: the row stays as high (its tip has the rest). */
+	/** In the list, beside its word on one line: the row stays as high. */
 	isShort?: boolean;
 }) {
-	const { partly, progress, inRound } = version;
-	if (progress && inRound)
-		return (
-			<span className="xp-partly round" data-component="InRound">
-				{inRound.length} {isShort ? "running" : "in this round"}
-			</span>
-		);
-	if (!partly || progress) return null;
-	const { judged, of, untried, unjudged } = partly;
-	return (
-		<span
-			className="xp-partly"
-			data-component="PartlyJudged"
-			title={[
-				`${judged} of ${countOf(of, "case")} judged`,
-				untried && `${untried} not tried`,
-				unjudged && `${unjudged} replayed, not judged`,
-			]
-				.filter(Boolean)
-				.join("\n")}
-		>
-			{isShort
-				? `${judged} of ${of}`
-				: `partial · ${judged} of ${countOf(of, "case")}`}
+	return progress && inRound ? (
+		<span className="xp-in-round" data-component="InRound">
+			{inRound.length} {isShort ? "running" : "in this round"}
 		</span>
-	);
+	) : null;
 }
 
 /** The interval's column and the result's, as wide before a result as with the widest: nothing moves as they come in, and
@@ -230,9 +209,9 @@ export function versionColumnsOf(
 			head: "Result",
 			...(isNarrow ? NARROW_RESULT : RESULT),
 			cell: (version) => (
-				<span className="xp-result">
+				<span className="xp-result-line">
 					<ResultWord experiment={experiment} version={version} />
-					<PartlyWords version={version} isShort />
+					<InRoundWords version={version} isShort />
 				</span>
 			),
 		},
