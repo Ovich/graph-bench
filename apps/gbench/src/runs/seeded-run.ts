@@ -225,6 +225,7 @@ export async function startSeededRun(
 			...(run ? { run } : {}),
 		};
 	})();
+	Versions.usesServers(at.records, ended);
 	return { id, threadId, ended };
 }
 

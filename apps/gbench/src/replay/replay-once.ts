@@ -100,6 +100,8 @@ export async function replayOnce(
 			streamMode: ["events", "updates"],
 			streamSubgraphs: true,
 			streamResumable: false,
+			// given up, or its bench killed, it spends nothing more on a server that stays up (runs-cases-waves S20.2)
+			onDisconnect: "cancel",
 			metadata: { gbench_replay: id },
 			// a nested node: its subgraph runs on to its end, the parent stops after it (node-replay#D6)
 			...(isWhole ? {} : { interruptAfter: [through ?? own] }),

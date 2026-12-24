@@ -278,6 +278,9 @@ export const Work = {
 			};
 		};
 	},
+	/** A line has versions' servers in use. */
+	isServing: (records: Records): boolean =>
+		underwayIn(records).serving.size > 0,
 	/** The line at work asks the judges of these comparisons. */
 	judgesFor: (records: Records, comparisons: readonly number[]): void =>
 		records.meta.set(LINE_MARKS.judgedFor, JSON.stringify(comparisons)),

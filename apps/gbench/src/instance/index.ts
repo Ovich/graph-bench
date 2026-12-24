@@ -25,6 +25,7 @@ import {
 import { Capture } from "../capture";
 import { Cost, carrySpend, recountSeededRuns } from "../cost";
 import { AUTH_ENV, Discovery } from "../discovery";
+import { Experiment } from "../experiment";
 import { waitUntil } from "../lib/bounded-wait";
 import { homeHubUrlOf } from "../lib/home-hub";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
@@ -894,6 +895,7 @@ function serveStarted(
 	// the blocks upgrade cleared the rows (recording-storage#1241), kept in its copy: their lab folders are kept beside it
 	if (verbContext.records.clearedBeforeBlocks)
 		moveLabsAside(verbContext.records);
+	void Versions.endServersLeft(verbContext.records);
 	dropUnusedOnDisk(verbContext);
 	recountSeededRuns(verbContext.records);
 	verbContext.records.saySeedsFromReadsOnce();
@@ -925,6 +927,16 @@ function serveStarted(
 			checkouts
 				.contexts()
 				.some((each) => !Discovery.open(each.records, each).isEmpty()),
+		// with no experiment running, a version's server is a run's of the person's own
+		keptServers: {
+			areUp: () =>
+				Versions.isKeepingServers(verbContext.records) &&
+				verbContext.records.experiments.running() !== undefined,
+			areInUse: () =>
+				Experiment.isAtWork(verbContext.records) ||
+				Versions.isRunOnServers(verbContext.records),
+			stop: () => void Versions.stopServersUnused(verbContext.records),
+		},
 		onIdle: () => {
 			checkouts.leaveAll();
 			const current = readInstanceRecord(canonical);

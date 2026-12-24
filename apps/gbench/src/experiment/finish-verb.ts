@@ -28,7 +28,7 @@ import {
 	originalIn,
 	referenceOf,
 } from "./experiment-state";
-import { selfCheckIn } from "./file-taken";
+import { selfCheckIn, stopKeptServers } from "./file-taken";
 import { confirmingOf, type Finished, finishedOf } from "./finished";
 import { changedSince } from "./first-asked";
 import { REPLAYS } from "./replays";
@@ -92,7 +92,7 @@ export const finishVerbOf =
 				["gbench finish --help"],
 			);
 		if (!typed)
-			return working(context, "finish", line, async () => ended(context), {
+			return working(context, "finish", line, () => ended(context), {
 				wait: request.flags.wait,
 			});
 		const { key, version } = readNow(
@@ -113,12 +113,13 @@ export const finishVerbOf =
 const ENDED_FREE = "  ended with nothing replayed: finishing sent nothing";
 
 /** It ends with no version confirmed by this line: what each one showed. */
-function ended(context: VerbContext<Records>): VerbAnswer {
+async function ended(context: VerbContext<Records>): Promise<VerbAnswer> {
 	const { records } = context;
 	const [newest] = records.experiments.list();
 	if (!newest)
 		throw new Stopped("no experiment to finish", ["gbench start --help"]);
 	if (newest.state !== "ended") records.experiments.state(newest.n, "ended");
+	await stopKeptServers(context);
 	const experiment = records.experiments.get(newest.n) as ExperimentRecord;
 	// what was found of it last
 	const confirmed = records.decisions
