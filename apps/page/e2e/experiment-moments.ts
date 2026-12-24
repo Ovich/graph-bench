@@ -206,7 +206,7 @@ const fewVerdicts: CriterionVerdict[] = [
 	{
 		...length,
 		deltas,
-		guardrail: "not checked",
+		guardrail: true,
 		standing: "no clear difference",
 		went: { better: 0, same: 9, worse: 3 },
 	},
@@ -656,7 +656,7 @@ export function pickedMomentOf(count: number): (path: string) => unknown {
 			difference: { value: 0, low: -reach, high: reach },
 			went: { better: 0, same: count * REPLAYS, worse: 0 },
 			moved: { up: 0, down: 0 },
-			guardrail: "not checked",
+			guardrail: true,
 			standing: "no clear difference",
 		}),
 	];

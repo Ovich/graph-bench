@@ -35,8 +35,8 @@ export const length: CriterionVerdict = {
 	went: undefined,
 	winRate: undefined,
 	difference: { value: -0.5, low: -0.78, high: -0.22 },
-	standing: "no clear difference",
-	guardrail: "breached",
+	standing: "worse",
+	guardrail: true,
 	failsNow: [{ case: "r4", before: "3/3", now: "0/3" }],
 };
 

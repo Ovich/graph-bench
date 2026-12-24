@@ -273,7 +273,7 @@ export function firstMoment(moment: Moment, now = Date.now()): FirstMoment {
 							nodes: ["reply"],
 							standing: "no clear difference" as const,
 							winRate: undefined,
-							...(guardrail ? { guardrail: "not checked" as const } : {}),
+							...(guardrail ? { guardrail } : {}),
 						})),
 					},
 				}

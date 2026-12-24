@@ -13,8 +13,7 @@
 //  a case picked by name counts as any other; beside it all, how many replays went better, the same and worse, each by its
 //     own way, which decides nothing (runs-cases-waves#D38);
 //  4. per-case paired deltas, lowest first, say where it went worse;
-//  5. a guardrail is breached when its cases go down clearly more often than up (two-sided sign test, 5 %); else it says
-//     what was seen, never "held": no drop, or so many down, and how many would breach it; with no case it is not checked;
+//  5. one that must not get worse reads by the same rule as any other; where no replay went better or worse, either is "same";
 //  6. a sample whose replay failed on the version itself counts as the worst there is: its pair lost, the lowest grade, a
 //     check failed;
 //  7. self-check: pairwise by position consistency (the same pick both ways round), single by test-retest (graded within
@@ -27,7 +26,6 @@ import {
 	type CriterionStanding,
 	type CriterionVerdict,
 	type FailsNow,
-	type GuardrailState,
 	type OwnAnswers,
 	type ReplaysWent,
 	type RubricCriterion,
@@ -36,9 +34,7 @@ import {
 } from "@graph-bench/contracts";
 import type { ComparisonSetup, JudgementRecord } from "../records";
 import {
-	breaksFrom,
 	intervalOf,
-	isClearlyMore,
 	mean,
 	noChangeBandOf,
 	winRateBandOf,
@@ -81,24 +77,6 @@ function readAt(
 		interval: strict,
 		standing: strict.low > even ? "better" : "no clear difference",
 	};
-}
-
-/** A guardrail by its counted cases, with how many down would breach it. */
-function guardrailOf(
-	{ up, down }: CriterionVerdict["moved"],
-	n: number,
-): Pick<CriterionVerdict, "guardrail" | "breaksFrom"> {
-	const least = breaksFrom(n, up);
-	const state: GuardrailState = !n
-		? "not checked"
-		: isClearlyMore(down, up)
-			? "breached"
-			: breaksFrom(n, 0) === undefined
-				? "cannot break"
-				: down
-					? "drop not clear"
-					: "no drop seen";
-	return { guardrail: state, ...(least ? { breaksFrom: least } : {}) };
 }
 
 /** Every case a check passed more often on the first version's samples than on the second's. */
@@ -562,9 +540,7 @@ function verdictsWorkedOut(
 				? { went: replaysWentOf(replayMoves) }
 				: {}),
 			...(noVerdict ? { noVerdict } : {}),
-			...(guardrail && !setup.selfCheck
-				? guardrailOf(moved, counted.length)
-				: {}),
+			...(guardrail && !setup.selfCheck ? { guardrail } : {}),
 			...(setup.selfCheck ? { selfCheck } : {}),
 			...(setup.selfCheck && grader === "yes or no"
 				? { yes: yesOf(input) }

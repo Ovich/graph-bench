@@ -355,25 +355,6 @@ function beyondText(verdict: CriterionVerdict): string {
 		: "";
 }
 
-/** What a guardrail's cases say, and what would breach it. */
-function guardrailText(verdict: CriterionVerdict): string {
-	const { guardrail, moved, breaksFrom, n } = verdict;
-	const down = `${ofCases(moved.down, verdict)} down${moved.up ? `, ${moved.up} up` : ""}`;
-	const would = breaksFrom ? `, ${breaksFrom} down would breach it` : "";
-	switch (guardrail) {
-		case "breached":
-			return `guardrail breached: ${down}`;
-		case "no drop seen":
-			return `guardrail: no drop seen in ${plural(n, "case")}${would}`;
-		case "drop not clear":
-			return `guardrail: ${down}, not clear${would}`;
-		case "cannot break":
-			return `guardrail cannot break on ${plural(n, "case")}${moved.down ? `, ${moved.down} down` : ""}`;
-		default:
-			return "guardrail not checked";
-	}
-}
-
 function verdictLines(
 	state: ComparisonState,
 	verdict: CriterionVerdict,
@@ -400,7 +381,7 @@ function verdictLines(
 		verdict.grader === "programmatic" || !verdict.answered.of
 			? undefined
 			: `${verdict.answered.count}/${verdict.answered.of} answered`,
-		verdict.guardrail && guardrailText(verdict),
+		verdict.guardrail && "must not get worse",
 		spreadWordsOf(verdict),
 		verdict.selfCheck &&
 			`${verdict.selfCheck.measure} ${verdict.selfCheck.agreement ? `${verdict.selfCheck.agreement.count}/${verdict.selfCheck.agreement.of} ` : ""}${verdict.selfCheck.state}`,

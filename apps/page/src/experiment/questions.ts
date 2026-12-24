@@ -39,7 +39,7 @@ export function verdictsOf({
 			cases: 0,
 			moved: { up: 0, down: 0 },
 			standing: "not judged yet",
-			...(guardrail ? { guardrail: "not checked" } : {}),
+			...(guardrail ? { guardrail } : {}),
 			deltas: [],
 		}));
 	if (!comparison.selfCheck) return comparison.verdicts;
@@ -47,7 +47,7 @@ export function verdictsOf({
 	const guards = criteria.filter((each) => each.guardrail);
 	return comparison.verdicts.map((verdict) =>
 		guards.some(({ name }) => name === verdict.reading)
-			? { ...verdict, guardrail: "not checked" }
+			? { ...verdict, guardrail: true }
 			: verdict,
 	);
 }

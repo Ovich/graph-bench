@@ -32,7 +32,7 @@ export function confirmationOf(
 	kept: readonly CriterionVerdict[],
 	found: readonly CriterionVerdict[],
 ): Confirmation {
-	const aims = kept.filter(({ guardrail }) => guardrail === undefined);
+	const aims = kept.filter(({ guardrail }) => !guardrail);
 	const better = aims.filter(({ standing }) => standing === "better");
 	const restedOn = new Set(
 		(better.length ? better : aims).map(({ reading }) => reading),
@@ -40,10 +40,8 @@ export function confirmationOf(
 	const onIt = found.filter(({ reading }) => restedOn.has(reading));
 	const is = (standing: CriterionVerdict["standing"]) =>
 		onIt.filter((each) => each.standing === standing);
-	const guards = found.filter(({ guardrail }) => guardrail !== undefined);
-	const gotWorse = guards.filter(
-		(each) => each.guardrail === "breached" || standingWordOf(each) === "worse",
-	);
+	const guards = found.filter(({ guardrail }) => guardrail);
+	const gotWorse = guards.filter(({ standing }) => standing === "worse");
 	if (gotWorse.length)
 		return { isConfirmed: false, why: `got worse: ${namesOf(gotWorse)}` };
 	const worse = is("worse");
@@ -52,7 +50,7 @@ export function confirmationOf(
 	const empty = found.filter((each) => !each.n && !each.answered.of);
 	if (empty.length)
 		return { isConfirmed: false, why: `nothing to read: ${namesOf(empty)}` };
-	const unread = guards.filter((each) => each.guardrail === "not checked");
+	const unread = guards.filter(({ n }) => !n);
 	const unsaid = [...unread, ...is("nothing to read")];
 	if (unsaid.length)
 		return {
@@ -68,7 +66,7 @@ export function confirmationOf(
 	const again = is("better");
 	const elsewhere = found.filter(
 		({ reading, standing, guardrail }) =>
-			guardrail === undefined && standing === "worse" && !restedOn.has(reading),
+			!guardrail && standing === "worse" && !restedOn.has(reading),
 	);
 	return again.length
 		? {

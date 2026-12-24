@@ -26,7 +26,6 @@ const RESULTS: Record<StandingWord, Result> = {
 	better: { word: "better", mark: "▲", tone: "ok" },
 	worse: { word: "worse", mark: "▼", tone: "err" },
 	same: { word: "same", mark: "=", tone: "plain" },
-	"no loss seen": { word: "no loss seen", mark: "=", tone: "plain" },
 	"can't tell": { word: "can't tell", mark: "~", tone: "plain" },
 };
 
@@ -84,10 +83,12 @@ export function scoreToldOf(
 
 /** The standing as it is told in words. */
 export function standingTold(
-	verdict: Pick<OverviewVerdict, "standing" | "guardrail">,
+	verdict: Parameters<typeof standingWordOf>[0],
 ): string {
 	const word = standingWordOf(verdict);
-	return word === "no loss seen" || word === "worse" ? word : verdict.standing;
+	return word === "same" && verdict.standing !== "tied"
+		? word
+		: verdict.standing;
 }
 
 /** A question read otherwise against another version it was judged beside: `Against v3: worse.`; none
@@ -113,7 +114,7 @@ export function toldOf(verdict: OverviewVerdict): string {
 const STANDING_TOLD: Record<string, string> = {
 	better: "Better, beyond what chance would give.",
 	worse: "Worse, beyond what chance would give.",
-	"no loss seen": "No case got worse.",
+	same: "Same: no replay went better or worse, or the interval stays near no change.",
 	"no clear difference": "Inconclusive: no clear difference either way.",
 	"nothing to read": "Nothing to read on any case.",
 	tied: "The outputs were identical on every pair.",
@@ -122,7 +123,7 @@ const STANDING_TOLD: Record<string, string> = {
 
 /** What a result means, in one sentence. */
 export const standingSentenceOf = (
-	verdict: Pick<OverviewVerdict, "standing" | "guardrail">,
+	verdict: Parameters<typeof standingWordOf>[0],
 ): string => STANDING_TOLD[standingTold(verdict)] ?? standingTold(verdict);
 
 type Scaled = Pick<OverviewVerdict, "winRate" | "difference" | "grader">;

@@ -73,11 +73,7 @@ test("C3-6: guards the rows read as can't tell are never said held: each named b
 		verdict("answers-the-question", "better"),
 		verdict("nothing-beyond-the-words", "better", true),
 		{
-			...verdict(
-				"filed-where-it-belongs",
-				"no clear difference",
-				true,
-			),
+			...verdict("filed-where-it-belongs", "no clear difference", true),
 			moved: { up: 1, down: 4 },
 		},
 		{

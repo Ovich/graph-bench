@@ -1,11 +1,12 @@
 // What a version's comparisons say, as the agent reads it (the evaluations design): each question under its word
-// (better, worse, can't tell, no loss seen, same); how sure that is; the cases to look at; what it cost. No overall winner.
+// (better, worse, can't tell, same); how sure that is; the cases to look at; what it cost. No overall winner.
 import {
 	type ComparisonState,
 	type CriterionVerdict,
 	disagreedCountOf,
 	disagreedCountWords,
 	identicalOutputsWordsOf,
+	isNearNone,
 	judgeText,
 	missingText,
 	NOT_JUDGED,
@@ -252,6 +253,7 @@ function movedText(verdict: CriterionVerdict): string {
 		range,
 		word === "same" &&
 			identical === undefined &&
+			isNearNone(verdict) &&
 			`within ±${SAME_BAND} of no change`,
 	]
 		.filter(Boolean)
@@ -684,7 +686,6 @@ export function verdictLines(
 		...under("better"),
 		...under("worse"),
 		...under("can't tell"),
-		...under("no loss seen"),
 		...under("same"),
 		// V6-1: the questions no judgment reached yet, named together, as the experiment's version line names them
 		...labelled(
@@ -769,14 +770,7 @@ export function versionLine(
 		(record && Compare.stateOf(records, record.n)?.verdicts) ?? [];
 	const byWord = Map.groupBy(verdicts, questionWordOf);
 	const says = (
-		[
-			"better",
-			"worse",
-			"can't tell",
-			"no loss seen",
-			"same",
-			NOT_JUDGED,
-		] as const
+		["better", "worse", "can't tell", "same", NOT_JUDGED] as const
 	).flatMap((word) => {
 		const its = byWord.get(word);
 		return its

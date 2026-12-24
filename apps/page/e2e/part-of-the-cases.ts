@@ -189,7 +189,7 @@ function verdictsOf({ went, standing }: Tried): CriterionVerdict[] {
 				...on,
 				reading: name,
 				grader,
-				guardrail: few ? "not checked" : "no drop seen",
+				guardrail: true,
 				standing: !isAny ? "not judged yet" : "no clear difference",
 				moved: { up: 0, down: 0 },
 				spread: { low: -0.14, high: 0.14 },

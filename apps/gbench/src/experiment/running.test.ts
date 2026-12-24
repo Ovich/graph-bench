@@ -39,8 +39,8 @@ test("from the file to a verdict: replays and judges, what is better and what ca
 	expect(answer.exit).toBe(0);
 	expect(saysOf(answer)).toEqual({
 		"says when": "better",
-		kind: "no loss seen",
-		length: "no loss seen",
+		kind: "same",
+		length: "same",
 	});
 	expect(answer.text).toContain(`v1 · it says: ${FIRST}`);
 	// V6-2: a better result carries its score and interval, in the one score unit compare and the page say them in
@@ -48,7 +48,7 @@ test("from the file to a verdict: replays and judges, what is better and what ca
 		/better {8}says when \(judge\): worse 0 · same 0 · better 18 · 18 replays · score \+\d+, interval [+−]\d+ to \+\d+/,
 	);
 	expect(answer.text).toContain(
-		"no loss seen  kind (judge): worse 0 · same 18 · better 0 · 18 replays · score 0, interval −43 to +43",
+		"same          kind (judge): worse 0 · same 18 · better 0 · 18 replays · score 0, interval −43 to +43",
 	);
 	expect(answer.text).toContain("cost          $0.18 · left $49.64");
 	expect(answer.text).toContain(
@@ -250,7 +250,7 @@ test("--against another version: judged against that one, what it loses there na
 		shop.tryIt(shop.worktree("b", "Monday it comes", "a"), { against: "v1" }),
 	);
 	expect(answer.text).toContain(" · on 6 cases, 3 replays, against v1");
-	expect(answer.text).toMatch(/can't tell +says when \(judge\): /);
+	expect(answer.text).toMatch(/same +says when \(judge\): /);
 	expect(answer.text).toMatch(/worse +kind \(judge\): /);
 	expect(answer.text).toMatch(/look at +r\d+ loses 3 of 3 on kind: "by rule"/);
 	expect(answer.next[0]).toBe("gbench show v2 --diff");
@@ -353,7 +353,7 @@ test("half the pairs or more give a question nothing to read: told by question, 
 	expect(
 		[...said, answer.text].join("\n").match(/finds nothing/g),
 	).toHaveLength(1);
-	expect(saysOf(answer).length).toBe("no loss seen");
+	expect(saysOf(answer).length).toBe("same");
 	const finished = await shop.judged(shop.confirm(worktree, "6"));
 	expect(finished.text.split("\n")[0]).toEndWith(
 		"· not confirmed on 6 cases no version had run on · nothing to read: says when, kind",

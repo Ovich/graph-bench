@@ -4,6 +4,7 @@ import {
 	type CaseSummary,
 	type CriterionVerdict,
 	casesByWay,
+	isNearNone,
 	SAME_BAND,
 	scoreSpanWordsOf,
 } from "@graph-bench/contracts";
@@ -51,9 +52,9 @@ export const IntervalHead = ({ on }: { on?: string }) => (
 	</>
 );
 
-/** Why the word is the one it is, true to the record: from the interval, or from the count where that decided. */
+/** Why the word is the one it is, true to the record: from the interval, or from the replays where none moved. */
 export function readsAs(verdict: CriterionVerdict): string {
-	const { moved, n, noVerdict, standing } = verdict;
+	const { noVerdict, standing } = verdict;
 	if (noVerdict) return `Not judged: ${noVerdict}.`;
 	if (standing === "not judged yet") return "Not judged yet.";
 	if (standing === "nothing to read") return "Nothing to read on any case.";
@@ -62,14 +63,11 @@ export function readsAs(verdict: CriterionVerdict): string {
 	const { low = 0, high = 100 } = placesOf(verdict) ?? {};
 	const { word } = resultOf(verdict);
 	if (word === "better") return "Better: the interval's low end is above 0.";
-	if (word === "worse")
-		return high < 50
-			? "Worse: the interval's high end is under 0."
-			: `Worse: ${moved.down} cases got worse and ${moved.up} better, too many to be chance.`;
-	if (word === "no loss seen")
-		return `No loss seen: none of the ${n} cases got worse.`;
+	if (word === "worse") return "Worse: the interval's high end is under 0.";
 	if (word === "same")
-		return `Same: the interval stays within ${SAME_BAND} of no change.`;
+		return isNearNone(verdict)
+			? `Same: the interval stays within ${SAME_BAND} of no change.`
+			: "Same: no replay went better or worse.";
 	return low <= 50 && high >= 50
 		? "Can't tell: the interval reaches across 0."
 		: "Can't tell: no more than chance would give.";

@@ -194,10 +194,8 @@ const couldHideIn = ({ verdicts }: ComparisonState): Record<string, number> =>
 	Object.fromEntries(
 		verdicts
 			.filter(
-				(verdict) =>
-					verdict.guardrail &&
-					verdict.standing === "no clear difference" &&
-					standingWordOf(verdict) !== "worse",
+				({ guardrail, standing }) =>
+					guardrail && standing === "no clear difference",
 			)
 			.map((verdict) => [verdict.reading, Compare.couldHideOf(verdict)]),
 	);

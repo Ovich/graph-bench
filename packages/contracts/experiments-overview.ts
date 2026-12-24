@@ -5,7 +5,6 @@
 import type {
 	CaseInterval,
 	CriterionStanding,
-	GuardrailState,
 	ReplaysWent,
 } from "./comparison";
 import type { Decision } from "./decision";
@@ -25,7 +24,8 @@ export interface OverviewVerdict {
 	standing: CriterionStanding;
 	winRate?: CaseInterval;
 	difference?: CaseInterval;
-	guardrail?: GuardrailState;
+	/** It must not get worse. */
+	guardrail?: true;
 	/** What it counts (its conversations) and how many of them went up and down: the verdict told in a line. */
 	n?: number;
 	/** The cases those conversations hold: where as many as `n`, each is one case, counted as cases (as the CLI's). */

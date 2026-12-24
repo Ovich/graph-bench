@@ -721,7 +721,7 @@ test("a criterion is an identifier, never broken, as wide as its one line; its t
 	]);
 });
 
-test("a question that must not worsen and lost nothing reads no loss seen, as the CLI says it (SH3-10), in ink, its mark in grey, what could still hide in its tooltip", () => {
+test("a criterion that must not get worse and never changed reads same, as any other, in ink, its mark in grey, what could still hide in its tooltip", () => {
 	const kept: CriterionVerdict = {
 		...tone,
 		reading: "facts",
@@ -730,13 +730,15 @@ test("a question that must not worsen and lost nothing reads no loss seen, as th
 		moved: { up: 0, down: 0 },
 		winRate: { value: 0.5, low: 0.4, high: 0.6 },
 		standing: "no clear difference",
-		guardrail: "no drop seen",
+		went: { better: 0, same: 36, worse: 0 },
+		guardrail: true,
 	};
 	const wary: CriterionVerdict = {
 		...kept,
 		reading: "kind",
 		moved: { up: 0, down: 2 },
-		guardrail: "drop not clear",
+		went: { better: 0, same: 34, worse: 2 },
+		guardrail: true,
 	};
 	const html = renderToStaticMarkup(
 		<CriterionGrid
@@ -750,14 +752,14 @@ test("a question that must not worsen and lost nothing reads no loss seen, as th
 		/>,
 	);
 	expect(html).toMatch(
-		/<span title="0 of 12 cases got worse; the true loss could be up to 3[^"]*"><span class="xp-mute">= <\/span>no loss seen</,
+		/<span title="0 of 12 cases got worse; the true loss could be up to 3[^"]*"><span class="xp-mute">= <\/span>same</,
 	);
 	expect(html).toMatch(
 		/<span title="2 of 12 cases got worse; the true loss could be up to 5[^"]*"><span class="xp-mute">~ <\/span>can&#x27;t tell</,
 	);
-	expect(readsAs(kept)).toBe("No loss seen: none of the 12 cases got worse.");
+	expect(readsAs(kept)).toBe("Same: no replay went better or worse.");
 	expect(toldOf(kept)).toBe(
-		"facts: no loss seen. Score 0, confidence interval −20 to +20.",
+		"facts: same. Score 0, confidence interval −20 to +20.",
 	);
 });
 
@@ -769,7 +771,7 @@ test("the Result column holds room for its widest words from the first replay on
 	const judged = renderToStaticMarkup(
 		<CriterionGrid detail={detail} choice={choiceOf()} onShow={() => {}} />,
 	);
-	const widest = "= no loss seen";
+	const widest = "~ can&#x27;t tell";
 	expect(roomsIn(waiting)).toEqual([widest, widest]);
 	expect(roomsIn(judged)).toEqual(detail.comparison.verdicts.map(() => widest));
 });
@@ -870,14 +872,15 @@ test("the interval is read as the record says, never from the bar alone", () => 
 	expect(told({ winRate: touching, standing: "no clear difference" })).toBe(
 		"Can't tell: the interval reaches across 0.",
 	);
+	// the same of one that must not get worse, however many cases went down
 	expect(
 		told({
 			winRate: touching,
 			standing: "no clear difference",
-			guardrail: "breached",
+			guardrail: true,
 			moved: { up: 0, down: 6 },
 		}),
-	).toMatch(/^Worse: 6 \w+ got worse and 0 better, too many to be chance\.$/);
+	).toBe("Can't tell: the interval reaches across 0.");
 	expect(toldOf(tone)).toBe(
 		"tone: better. Score +66, confidence interval +8 to +100.",
 	);

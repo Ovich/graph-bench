@@ -1,5 +1,5 @@
 // The statistics a comparison's verdicts are read with (node-replay §3 compare): a mean over the cases and its 95 %
-// interval (or a stricter one), a win rate's interval, and the sign test a guardrail is held by.
+// interval (or a stricter one), and a win rate's interval.
 import { type CaseInterval, CONFIDENCE } from "@graph-bench/contracts";
 
 export const mean = (values: readonly number[]): number =>
@@ -126,24 +126,4 @@ export function winRateBandOf(
 		narrower,
 	});
 	return { low: rate(low), high: rate(high) };
-}
-
-/** The fewest of `n` that must go down to be clearly more than `up`; none when not even the rest of them would. */
-export function breaksFrom(n: number, up: number): number | undefined {
-	for (let down = up + 1; down + up <= n; down++)
-		if (isClearlyMore(down, up)) return down;
-	return undefined;
-}
-
-/** Two-sided sign test: whether `down` against `up` is clearly more than chance, at 5 %. */
-export function isClearlyMore(down: number, up: number): boolean {
-	const n = down + up;
-	if (down <= up || n === 0) return false;
-	let tail = 0;
-	let ways = 1;
-	for (let k = 0; k <= up; k++) {
-		tail += ways;
-		ways = (ways * (n - k)) / (k + 1);
-	}
-	return (2 * tail) / 2 ** n < 0.05;
 }
