@@ -1,10 +1,11 @@
 // V8-7: the error line a server's log ends on is quoted as a clause of the not-ready line: no `;` of its own doubles the
 // line's own.
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+	answeredErrorIn,
 	installErrorIn,
 	isItsOwnModule,
 	lastErrorLineOf,
@@ -183,4 +184,26 @@ test("V1-51: on real logs, an install's error is the package its registry doesn'
 		new VersionNotReady("v1", `v1's install: ${causes[0]}; its log: x`)
 			.errorName,
 	).toBe("package not found");
+});
+
+test("why a server still up answered an error: the deepest cause its log gives since then, an older one left out", () => {
+	const log = join(mkdtempSync(join(tmpdir(), "gbench-answered-")), "a.log");
+	const before = "TypeError: an older run's\n";
+	writeFileSync(
+		log,
+		`${before}Error: Failed to extract schema for "agent"\n    at getCachedStaticGraphSchema (load.mjs:93:19) {\n  [cause]: Error: Failed to find export "graph"\n      at error.js:3:1 {\n    code: 'X'\n  }\n}\ninfo:    ▪ --> GET /assistants/a/schemas 500 2s\n`,
+	);
+	expect(answeredErrorIn(log, before.length)).toBe(
+		'Error: Failed to find export "graph"',
+	);
+	const python = "Traceback (most recent call last):\n";
+	writeFileSync(
+		log,
+		`${before}${python}  File "graph.py", line 3, in state\npydantic.errors.PydanticInvalidForJsonSchema: no JSON schema for it\n`,
+	);
+	expect(answeredErrorIn(log, before.length)).toBe(
+		"pydantic.errors.PydanticInvalidForJsonSchema: no JSON schema for it",
+	);
+	expect(answeredErrorIn(log, readFileSync(log).length)).toBeUndefined();
+	expect(answeredErrorIn(undefined, 0)).toBeUndefined();
 });

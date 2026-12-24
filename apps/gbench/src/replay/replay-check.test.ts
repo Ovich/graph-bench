@@ -15,7 +15,7 @@ import { git } from "../lib/git-fixture";
 import { processIsAlive } from "../lib/process-alive";
 import { endProcessTree } from "../lib/process-tree";
 import { type CaseRecord, Records } from "../records";
-import { Versions, type VersionsAt } from "../versions";
+import { VersionServerEnded, Versions, type VersionsAt } from "../versions";
 import { checkVersion, isDrawn } from "./replay-check";
 
 const root = mkdtempSync(join(tmpdir(), "gbench-replay-check-"));
@@ -167,6 +167,28 @@ test("C3-3: a server whose every answer is held past a read's own bound is check
 	const target = await check();
 	expect(target.assistantId).toBe("a1");
 	expect(target.steps).toEqual(["plan", "write"]);
+}, 60_000);
+
+test("a server that answers but can't read its graph's schemas ends the check within seconds: the cause under its error, its log, what to fix", async () => {
+	const { check } = await projectServing("schemas-fail", "schemas-fail");
+	const beganMs = performance.now();
+	const failed = await check().catch((error) => error);
+	expect(performance.now() - beganMs).toBeLessThan(20_000);
+	expect(failed).toBeInstanceOf(VersionServerEnded);
+	expect(failed.message).toMatch(
+		/^original not ready: its server answers, but fails reading its state schema: Error: Failed to find export "graph"; its log: .*original\.log$/,
+	);
+	expect(failed.fixFirst).toEqual([
+		"fix the code its log names and commit, then:",
+	]);
+}, 60_000);
+
+test("a server whose schemas run out of time is only slow: read again until they answer", async () => {
+	const { check } = await projectServing(
+		"schemas-time-out",
+		"schemas-time-out 5",
+	);
+	expect((await check()).steps).toEqual(["plan", "write"]);
 }, 60_000);
 
 /** A server another bench process started and left running, as one killed does. */

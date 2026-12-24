@@ -3,7 +3,8 @@
 // whose graph `agent_js` (nodes plan, write) is read slower than a read's bound for its first 3 s, as a JS server
 // compiling a graph on its first read (SH-MJ1). With `answers` it is one whose graph `shop` (nodes plan, write, send) replies
 // in the name its run's config gives, and replies nothing to a run without one; an input's `fail` makes its run throw that,
-// and a thread's history is its last run's one final state (T83).
+// and a thread's history is its last run's one final state (T83). With `schemas-fail` its schemas answer 500, as LangGraph's
+// JS server does where a graph's code can't be read; with `schemas-time-out <n>`, n times for want of time, then whole.
 import { appendFileSync, existsSync } from "node:fs";
 
 const [port, mode, slowMs] = process.argv.slice(2);
@@ -139,6 +140,11 @@ const route = async (request: Request): Promise<Response> => {
 	}
 	if (mode === "never-ready") return new Response("starting", { status: 503 });
 	if (mode === "slow-schemas") return slowSchemas(path);
+	if (mode?.startsWith("schemas-") && path.endsWith("/schemas")) {
+		const failed = failedSchemas();
+		if (failed) return failed;
+	}
+	if (mode?.startsWith("schemas-")) return slowSchemas(path, 0);
 	if (mode === "busy-ok") return busyOk(path);
 	if (mode === "held") return held(path);
 	if (mode !== "warming" || path === "/ok") return Response.json({ ok: true });
@@ -156,7 +162,10 @@ const route = async (request: Request): Promise<Response> => {
 	return new Response("no such route", { status: 404 });
 };
 /** C3-3: a TS server whose graph's schemas take `slowMs` on every read (a TypeScript compile in a worker), its `/ok` at once. */
-const slowSchemas = async (path: string): Promise<Response> => {
+const slowSchemas = async (
+	path: string,
+	takesMs = Number(slowMs ?? 9_000),
+): Promise<Response> => {
 	if (path === "/ok") return Response.json({ ok: true });
 	if (path === "/info") return Response.json({ langgraph_js_version: "0.0.0" });
 	if (path === "/assistants/search")
@@ -168,10 +177,26 @@ const slowSchemas = async (path: string): Promise<Response> => {
 		});
 	if (path === "/assistants/a1/schemas") {
 		console.error("Cannot find module '../blocks/examples/classic-icons.typ'");
-		await Bun.sleep(Number(slowMs ?? 9_000));
+		await Bun.sleep(takesMs);
 		return Response.json({ state_schema: { properties: { topic: {} } } });
 	}
 	return new Response("no such route", { status: 404 });
+};
+/** A schemas read answered 500, its error and the cause under it in the log, as Node writes them. */
+let schemasFailed = 0;
+const failedSchemas = (): Response | undefined => {
+	if (mode === "schemas-time-out" && schemasFailed >= Number(slowMs))
+		return undefined;
+	schemasFailed++;
+	const cause =
+		mode === "schemas-time-out"
+			? "Schema extract worker timed out"
+			: 'Failed to find export "graph"';
+	console.error(
+		`Error: Failed to extract schema for "agent_js"\n    at getCachedStaticGraphSchema (load.mjs:93:19) {\n  [cause]: Error: ${cause}\n      at Worker (index.mjs:23:24)\n}`,
+	);
+	console.log("info:    ▪ --> GET /assistants/a1/schemas 500 1s");
+	return new Response("Internal Server Error", { status: 500 });
 };
 /** C3-3: a server busy once it is up (a TypeScript compile beside it): its first `/ok` at once, every later one past a
  * probe's bound. */
