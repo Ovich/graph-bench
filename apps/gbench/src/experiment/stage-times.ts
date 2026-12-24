@@ -117,10 +117,14 @@ export function judgingTimedOf(
 	};
 }
 
-/** The names the track's boxes carry. */
-export const stageNameOf = (at: StageTimes["at"], version: string): string =>
+/** The names the track's boxes carry: a version's first is of the side it is judged against. */
+export const stageNameOf = (
+	at: StageTimes["at"],
+	version: string,
+	against = "original",
+): string =>
 	at === 1
-		? "original replays"
+		? `${against} replays`
 		: at === 2
 			? `${version} replays`
 			: at === 3

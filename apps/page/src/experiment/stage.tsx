@@ -118,9 +118,9 @@ export function StageTrack({
 	);
 }
 
-const namesOf = (version: string) => [
+const namesOf = (version: string, against = "original") => [
 	"start",
-	"original replays",
+	`${against} replays`,
 	`${version} replays`,
 	"judging",
 	"confirmation",
@@ -195,6 +195,8 @@ export interface ConfirmationOpen {
 export function StageSteps(props: {
 	stage: ExperimentStage;
 	version: string;
+	/** The version it is judged against, where that isn't the original. */
+	against?: string | undefined;
 	/** It is the original, run by itself. */
 	isOriginal?: boolean;
 	/** No line is at work on it: what is left of a count is under way no more. */
@@ -219,7 +221,7 @@ export function StageSteps(props: {
 			className={`stage-steps${props.isOriginal ? " own" : ""}${toneOf(stage)}`}
 			data-component="StageSteps"
 		>
-			{namesOf(props.version).map((name, at, names) => {
+			{namesOf(props.version, props.against).map((name, at, names) => {
 				if (props.isOriginal && !ORIGINAL_STAGES.includes(at)) return null;
 				const standing =
 					at === 3 && isJudgingOn(stage) ? "now" : placeOf(stage, at);

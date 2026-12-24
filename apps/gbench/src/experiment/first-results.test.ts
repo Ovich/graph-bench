@@ -180,6 +180,13 @@ test("rule 6: replays are a number in all, the original's kept; --against compar
 		"says when (judge): worse 0 · same 0 · better 4 · 4 replays",
 	);
 	expect(versionSeen(shop, "v2")?.against).toBe("v1");
+	// what it is judged against is the first step: those of v1 it is compared with, not the ten there are nor the original's
+	expect(versionSeen(shop, "v2")?.stage?.times?.[0]).toMatchObject({
+		at: 1,
+		name: "v1 replays",
+		done: 4,
+		of: 4,
+	});
 	expect(show(shop, "exp:1").text).toMatch(/v2 · .* · against v1/);
 });
 

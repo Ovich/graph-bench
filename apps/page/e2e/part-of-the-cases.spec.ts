@@ -23,7 +23,7 @@ const numbersOf = (page: Page) =>
 const SAID: Record<keyof typeof MOMENTS, RegExp> = {
 	one: /^Judging: 3 of 6 replays judgedfor \d+ s$/,
 	none: /^Done: v2 against v1 on 8 of 12 cases, can't tell\.Go to the next version, or run v2 on the other 4 cases\./,
-	reading: /^Replaying v3 on 2 of 12 cases: 1 of 6 replaysfor \d+ s$/,
+	reading: /^Replaying v3 on 2 of 12 cases: 1 of 6 replaysfor \d+ sgo to v3$/,
 	start: /^Replaying v1 on 2 of 12 cases: 3 of 6 replaysfor \d+ s$/,
 	first: /^Done: v1 on 2 of 12 cases, can't tell\.10 cases not tried yet\./,
 	more: /^Replaying v1 on six more cases: 7 of 18 replaysfor \d+ s$/,

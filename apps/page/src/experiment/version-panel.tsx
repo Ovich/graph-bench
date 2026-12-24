@@ -391,6 +391,7 @@ export function VersionPanel(props: {
 				<StageSteps
 					stage={stage}
 					version={name}
+					against={shown?.against}
 					isOriginal={shown?.original}
 					isAtRest={shown?.original && !shown.progress}
 					confirmation={

@@ -238,7 +238,7 @@ test("V1-31: a confirmation's total is the same while it is judged and once it i
 	expect([...asked]).toEqual([expect.any(Number)]);
 });
 
-test("a version judged against another: the original's replays are reused, from when they were sent", async () => {
+test("a version judged against another: that one's replays are its first step, reused, from when they were sent", async () => {
 	const shop = await started();
 	await shop.judged(shop.tryIt(shop.worktree("a", SOONER), { cases: "3" }));
 	await shop.judged(
@@ -248,9 +248,10 @@ test("a version judged against another: the original's replays are reused, from 
 		}),
 	);
 	expect(boxSeen(shop, "v2", 1)).toMatchObject({
+		name: "v1 replays",
 		done: 9,
 		of: 9,
-		reusedFrom: boxSeen(shop, "v1", 1)?.startedAt,
+		reusedFrom: boxSeen(shop, "v1", 2)?.startedAt,
 	});
 });
 

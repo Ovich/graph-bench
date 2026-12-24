@@ -78,6 +78,10 @@ test("the wave at work first, then those judged, then those replayed or asked an
 		["judged", "r1", "r2", "r3"],
 		["not judged", "r4"],
 	]);
+	// one of the wave judged before it ends stays with the wave
+	expect(
+		inGroups(byCase, pairs, ["r1", "r2"], new Map([["r1", "judged"]]))[0],
+	).toEqual({ stand: "in this wave", byCase: byCase.slice(0, 2) });
 	expect(listedIn(inGroups(byCase, pairs, ["r3"])).map(({ id }) => id)).toEqual(
 		["p3", "p1", "p2", "p4"],
 	);
@@ -138,11 +142,11 @@ test("the head has a square a case, always at its place, and the count in words;
 		<Listed stands={STANDS} untried={untried} inRound={["r2"]} />,
 	);
 	expect(html).toContain(
-		'aria-label="2 judged, 1 in this wave, 1 not judged, 2 not tried by v1"',
+		'aria-label="2 judged, 1 running, 1 not judged, 2 not tried by v1"',
 	);
 	const text = textOf(html);
 	expect(text).toContain(
-		"2 judged · 1 in this wave · 1 not judged · 2 not tried by v1",
+		"2 judged · 1 running · 1 not judged · 2 not tried by v1",
 	);
 	expect(
 		[...html.matchAll(/<h4 class="case-band"[^>]*>(.*?)<\/h4>/g)].map(

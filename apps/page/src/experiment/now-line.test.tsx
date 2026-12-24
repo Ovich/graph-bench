@@ -131,7 +131,9 @@ test("a version's replays say on which cases: how many of all, then how many mor
 		...Array<CaseStand>(of).fill("in this wave"),
 		...Array<CaseStand>(12 - of - judged).fill("not tried"),
 	];
-	expect(on({ stands: round(2) })).toBe(
+	const inRound = (of: number) =>
+		Array.from({ length: of }, (_, at) => `r${at}`);
+	expect(on({ stands: round(2), inRound: inRound(2) })).toBe(
 		"Replaying v3 on 2 of 12 cases: 7 of 24 replays",
 	);
 	const added = (from: number) => [{ case: "r1", from, to: from + 3 }];
@@ -140,18 +142,22 @@ test("a version's replays say on which cases: how many of all, then how many mor
 		{ done: 1, of: 18 },
 	];
 	expect(
-		on({ stands: round(6, 2), waves: [added(0), added(0)] }, { waves }),
+		on(
+			// one of the six judged already
+			{ stands: round(5, 3), inRound: inRound(6), waves: [added(0), added(0)] },
+			{ waves },
+		),
 	).toBe("Replaying v3 on six more cases: 1 of 18 replays");
 	// more replays of cases it ran before are no more cases
-	expect(on({ stands: round(6), waves: [added(0), added(3)] })).toStartWith(
-		"Replaying v3 on 6 of 12 cases:",
-	);
+	expect(
+		on({ stands: round(6), inRound: inRound(6), waves: [added(0), added(3)] }),
+	).toStartWith("Replaying v3 on 6 of 12 cases:");
 });
 
 test("D40: a version started while something is read is offered on the line, beside what goes on, or alone", () => {
 	const offered = (its: OverviewExperiment) =>
 		renderToStaticMarkup(
-			<NowLine experiment={its} offered="v4" onOffered={() => {}} />,
+			<NowLine experiment={its} offered="v4" onVersion={() => {}} />,
 		)
 			.replace(/<[^>]+>/g, " ")
 			.replace(/\s+/g, " ")
@@ -174,4 +180,15 @@ test("D40: a version started while something is read is offered on the line, bes
 	expect(offered({ ...experiment, phase: "ended" })).toBe(
 		"v4 has started go to v4",
 	);
+});
+
+test("D43: the line about another version than the one open ends in the way to it, however long that one has run; about the one open, not", () => {
+	const its = atWork({ at: 2, done: 1, of: 6, unit: "replays" }, "replaying");
+	const on = (shown?: string) =>
+		renderToStaticMarkup(
+			<NowLine experiment={its} shown={shown} onVersion={() => {}} />,
+		);
+	expect(on("v1")).toEndWith("go to v3</button></span></p>");
+	expect(on("v3")).not.toContain("go to");
+	expect(on()).not.toContain("go to");
 });

@@ -434,3 +434,21 @@ test("V1-49: the original with no line at work on it is under way nowhere: its r
 		ownBoxes({ done: 0, of: 12, start: { startedAt: began } }, true)[0],
 	).toBe(" · start · not started · 0%");
 });
+
+test("D43: a version judged against another names that one's replays, never the original's", () => {
+	const steps = renderToStaticMarkup(
+		<StageSteps
+			stage={{
+				...judged,
+				times: [
+					{ at: 1, name: "v1 replays", done: 24, of: 24 },
+					{ at: 2, name: "v2 replays", done: 24, of: 24 },
+				],
+			}}
+			version="v2"
+			against="v1"
+		/>,
+	);
+	expect(steps).toContain('<b>v1 replays</b><span class="count">24 replays');
+	expect(steps).not.toContain("original");
+});

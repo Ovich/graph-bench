@@ -28,9 +28,12 @@ test("under six judged: six more, what they take told from its own replays; with
 	const perCase = { ms: 9_000, dollars: 0.002 };
 	expect(offerOf(on(two, { perCase }))).toEqual({
 		head: "Run v1 on more cases",
-		why: "v1 has run on 2 of your 12 cases. Six more take about a minute and $0.012 to replay.",
+		why: "v1 has run on 2 of your 12 cases. Six more take about a minute and $0.01 to replay.",
 		sentence: "Run v1 on six more cases and judge them",
 	});
+	expect(
+		offerOf(on(two, { perCase: { ms: 9_000, dollars: 0.001 } }))?.why,
+	).toEndWith("about a minute and less than $0.01 to replay.");
 	expect(offerOf(on(two, { perCase: { ms: 60_000 } }))?.why).toEndWith(
 		"Six more take about 6 minutes to replay.",
 	);

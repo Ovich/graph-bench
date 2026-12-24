@@ -116,12 +116,13 @@ const PICKED = [0, 1];
 
 const standsOf = (cases: number, tried: Tried): CaseStand[] =>
 	Array.from({ length: cases }, (_, at) =>
-		tried.round?.cases.includes(at)
-			? "in this wave"
-			: tried.unjudged?.includes(at)
-				? "not judged"
-				: tried.went.some(([place]) => place === at)
-					? "judged"
+		// judged as soon as its last replay is, the wave at work or not
+		tried.went.some(([place]) => place === at)
+			? "judged"
+			: tried.round?.cases.includes(at)
+				? "in this wave"
+				: tried.unjudged?.includes(at)
+					? "not judged"
 					: "not tried",
 	);
 
@@ -275,6 +276,12 @@ function versionOf(
 		of: coming,
 		startedAt: secondsAgo(22),
 	};
+	const beside = timed(
+		1,
+		`${tried.against ?? "original"} replays`,
+		(tried.against ? went.length : cases) * REPLAYS,
+		0,
+	);
 	return versionNamed(name, {
 		why,
 		...(went.length ? { result } : { unjudged: true as const }),
@@ -293,7 +300,7 @@ function versionOf(
 					unit: "replays judged",
 					start: { startedAt: minute(-2), endedAt: minute(0) },
 					times: [
-						timed(1, "original replays", cases * REPLAYS, 0),
+						beside,
 						timed(2, `${name} replays`, judged + coming, 3),
 						{
 							at: 3,
@@ -314,7 +321,7 @@ function versionOf(
 						...(judged ? { judged: { done: judged, of: judged } } : {}),
 						start: { startedAt: minute(-2), endedAt: minute(0) },
 						times: [
-							timed(1, "original replays", cases * REPLAYS, 0),
+							beside,
 							{
 								at: 2,
 								name: `${name} replays`,
@@ -340,7 +347,7 @@ function versionOf(
 						unit: "replays judged",
 						start: { startedAt: minute(-2), endedAt: minute(0) },
 						times: [
-							timed(1, "original replays", cases * REPLAYS, 0),
+							beside,
 							timed(
 								2,
 								`${name} replays`,

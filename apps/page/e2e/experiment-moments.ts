@@ -618,7 +618,7 @@ export function pickedMomentOf(count: number): (path: string) => unknown {
 				stands: Array.from({ length: PICKED_OF }, (_, at) =>
 					at >= tried.cases.length
 						? "not tried"
-						: isAtWork
+						: isAtWork && at >= count
 							? "in this wave"
 							: "judged",
 				),
