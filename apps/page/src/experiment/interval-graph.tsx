@@ -132,7 +132,11 @@ export function IntervalCell(props: {
 	// an answer in and more to come says nothing yet: the axis alone
 	const isBandAlone = isItself || !hasResult(verdict);
 	const words = isBandAlone || verdict.replays ? "" : intervalWordsOf(verdict);
-	const isFew = isMain && !isItself && verdict.replays !== undefined;
+	// with nothing judged fewer than six are, however many will be
+	const isFew =
+		isMain &&
+		!isItself &&
+		(verdict.replays !== undefined || verdict.standing === "not judged yet");
 	return (
 		<Explained
 			className={`interval-cell${isMain ? " deciding" : ""}`}

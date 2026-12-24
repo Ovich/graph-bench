@@ -135,8 +135,14 @@ export function ResultWord(props: {
  * how far a version is stands across the two. */
 const INTERVAL = { width: 133 };
 const NARROW_INTERVAL = { fills: true, least: 90 };
-/** Beside a stage said in one line across the two; in a narrow list as wide as what it says itself. */
-const RESULT = { width: 181 };
+/** Beside a stage said in one line across the two; the longest a stop says takes more, as from the replays that never came
+ * back; in a narrow list as wide as what it says itself. */
+const RESULT = { width: 181, underLongStop: 221 };
+const LONG_STOP = 40;
+const resultWidthOf = ({ versions }: OverviewExperiment): number =>
+	versions.some(({ stopped }) => (stopped?.words.length ?? 0) > LONG_STOP)
+		? RESULT.underLongStop
+		: RESULT.width;
 /** Always as wide whatever it holds: 130, or, where the list has less, what a word takes, a longer one over two lines. */
 const NARROW_RESULT = {
 	room: 130,
@@ -145,9 +151,9 @@ const NARROW_RESULT = {
 	givesWay: 1,
 	isTwoLines: true,
 };
-const WHAT_LEAST = 168;
-/** Under this width what a version changed is read on a line of its own (D1-8). */
-const NARROW = 560;
+const WHAT_LEAST = 160;
+/** With no more room than this beside its result, what a version changed is read on a line of its own (D1-8). */
+const NARROW_BESIDE_RESULT = 371;
 
 /** The versions' columns; narrow, what each changed goes under its row at the list's whole width. */
 export function versionColumnsOf(
@@ -193,7 +199,7 @@ export function versionColumnsOf(
 		{
 			key: "result",
 			head: "Result",
-			...(isNarrow ? NARROW_RESULT : RESULT),
+			...(isNarrow ? NARROW_RESULT : { width: resultWidthOf(experiment) }),
 			cell: (version) => (
 				<ResultWord experiment={experiment} version={version} />
 			),
@@ -279,7 +285,9 @@ export function VersionList(props: {
 		watch.observe(box);
 		return () => watch.disconnect();
 	}, []);
-	const isNarrow = room !== undefined && room <= NARROW;
+	const isNarrow =
+		room !== undefined &&
+		room <= NARROW_BESIDE_RESULT + resultWidthOf(experiment);
 	return (
 		<div ref={place}>
 			<DataGrid

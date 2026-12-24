@@ -144,8 +144,10 @@ export const CaseGrid = memo(function CaseGrid(props: {
 					<code>
 						<UnderscoreBreaks name={name} />
 					</code>
+					<span className="xp-unstable-room">
+						{summary?.unstable && <Unstable />}
+					</span>
 					{summary?.picked && <Tag>picked</Tag>}
-					{summary?.unstable && <Unstable />}
 				</span>
 				<span className="delta">
 					<Delta summary={summary} on={props.deltaOn} a={a} b={b} />

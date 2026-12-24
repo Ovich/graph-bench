@@ -293,7 +293,7 @@
 	gap: 6px 16px;
 	align-items: center;
 	min-height: 28px;
-	margin: 4px 0 14px;
+	margin: 1px 0 5px;
 	color: var(--mute);
 	font-size: var(--t2);
 }
@@ -642,9 +642,7 @@
 	color: var(--faint);
 	text-align: left;
 }
-/* room for its mark, whether it has one or not: a name never breaks anew */
 .xp .xp-case-head .pid {
-	padding-right: 18px;
 	border-radius: var(--r);
 	color: var(--ink);
 }
@@ -656,15 +654,17 @@
 }
 .xp .xp-case-head .pid .xp-tag {
 	flex: none;
-	margin-left: 6px;
 	line-height: 16px;
 	padding: 0 6px;
 }
+/* room for its mark right after its name, whether it has one or not: nothing beside it moves, a name never breaks anew */
+.xp-unstable-room {
+	flex: none;
+	width: 16px;
+	text-align: center;
+}
 .xp .xp-unstable {
-	position: absolute;
-	right: 4px;
 	color: var(--wait);
-	white-space: nowrap;
 }
 .xp .xp-case-head .delta {
 	grid-column: -2 / -1;

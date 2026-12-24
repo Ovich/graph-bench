@@ -87,4 +87,33 @@ test("a question not judged has its noise band's two marks, no interval and no w
 	expect(row).toContain('data-component="NoiseBand"');
 	expect(row).toMatch(/data-room="−100 to \+100"><\/span>/);
 	expect(row).not.toContain("<b ");
+	expect(row).toMatch(/<span class="xp-mute">· <\/span>not judged/);
+});
+
+test("nothing judged: the question to improve says how few are, however many will be; the others their axis", () => {
+	const none = { deltas: [], standing: "not judged yet" as const };
+	const html = renderToStaticMarkup(
+		<CriterionGrid
+			{...props}
+			detail={
+				{
+					...detail,
+					conversations: 8,
+					comparison: {
+						...detail.comparison,
+						verdicts: [
+							{ ...tone, ...none, n: 0, winRate: undefined },
+							{ ...length, ...none, n: 0, difference: undefined },
+						],
+					},
+				} as ComparisonDetail
+			}
+		/>,
+	);
+	const [, main = "", guard = ""] = html.split('data-line="');
+	expect(main.replace(/<[^>]*>/g, "")).toContain(
+		"too few conversations · 0 of 8 judged",
+	);
+	expect(main).not.toContain("IntervalPlot");
+	expect(guard).toContain("IntervalPlot");
 });

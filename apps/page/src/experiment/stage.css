@@ -82,8 +82,9 @@
 .stage-steps > div {
 	position: relative;
 	display: grid;
-	/* one column as wide as the box: a time line longer than it never widens what is under it */
-	grid-template-columns: minmax(0, 1fr);
+	/* one column as wide as the box: a time line longer than it never widens what is under it; the room left over goes to
+	   the count, so that names, counts and bars are each level from one box to the next */
+	grid-template: auto 1fr auto / minmax(0, 1fr);
 	gap: 2px;
 	min-width: 0;
 	padding: 6px min(8px, 8%) 3px;
@@ -117,7 +118,7 @@
 	display: block;
 	align-self: end;
 	height: 3px;
-	margin: 6px 0;
+	margin: 7px 0 8px;
 }
 .stage-steps :is(.done, .now, .halt) b {
 	color: var(--ink);

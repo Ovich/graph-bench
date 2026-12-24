@@ -20,7 +20,13 @@ import type { CaseChoice } from "./case-list";
 import { CriterionName, identifierOf } from "./criterion-name";
 import { IntervalCell } from "./interval-graph";
 import { IntervalHead } from "./interval-tips";
-import { groupsOf, questionsOf, TO_IMPROVE, verdictsOf } from "./questions";
+import {
+	groupsOf,
+	mainQuestionOf,
+	questionsOf,
+	TO_IMPROVE,
+	verdictsOf,
+} from "./questions";
 import { resultDetailsOf } from "./result-details";
 import {
 	besideWordsOf,
@@ -131,8 +137,7 @@ export function criterionColumnsOf(
 	const { judges, comparison, a, b } = detail;
 	const cases = countedOf(detail.cases);
 	const questions = questionsOf(detail);
-	/** The question a version is told by, the first to improve. */
-	const main = verdictsOf(detail).find((each) => !each.guardrail)?.reading;
+	const main = mainQuestionOf(detail);
 	/** Nothing of it before an answer is in. */
 	const withResult =
 		(cell: (verdict: CriterionVerdict) => ReactNode) =>
@@ -229,7 +234,10 @@ export function criterionColumnsOf(
 				!isItself && (
 					<span className="xp-room" data-room={WIDEST_RESULT}>
 						{verdict.standing === "not judged yet" ? (
-							<span className="xp-faint">{NOT_JUDGED}</span>
+							<>
+								<span className="xp-mute">· </span>
+								{NOT_JUDGED}
+							</>
 						) : (
 							resultCell(verdict)
 						)}

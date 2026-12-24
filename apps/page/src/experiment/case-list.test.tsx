@@ -171,10 +171,12 @@ function Listed({
 	of = pairs,
 	unanswered = "with the judges",
 	b = "v2",
+	mainQuestion,
 }: {
 	of?: PairRow[];
 	unanswered?: ReturnType<typeof unansweredOf>;
 	b?: string;
+	mainQuestion?: string;
 }) {
 	return (
 		<CaseList
@@ -185,6 +187,7 @@ function Listed({
 			b={b}
 			unanswered={unanswered}
 			questions={NO_QUESTIONS}
+			mainQuestion={mainQuestion}
 			choice={useCaseChoice("compare:1", of, cases)}
 			shown="p1"
 			onPair={() => {}}
@@ -332,6 +335,17 @@ test("the original's cases: the questions named over them; two replays judged ag
 		"Judges preferred replay 2 in both judgments.",
 	);
 	expect(html).toMatch(/>Δ<\/button>/);
+});
+
+test("the original's band has its Δ whatever is judged and however its cases go, on the question to improve", () => {
+	const html = renderToStaticMarkup(
+		<Listed
+			b="original"
+			mainQuestion="tone"
+			of={[{ id: "p1", case: "c1", replays: [1], readings: [] }]}
+		/>,
+	);
+	expect(html).toMatch(/data-component="CasesBand".*>Δ<\/button>.*data-case=/);
 });
 
 test("the original's replays each: those of a row counted, not the rows", () => {

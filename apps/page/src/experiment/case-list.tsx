@@ -368,6 +368,8 @@ export function CaseList(props: {
 	/** What its pairs with no answer yet say. */
 	unanswered: Unanswered;
 	questions: ReadonlyMap<string, RubricCriterion>;
+	/** The question a version is told by; none before one is asked. */
+	mainQuestion?: string | undefined;
 	choice: CaseChoice;
 	shown?: string;
 	onPair: (pair: string) => void;
@@ -433,9 +435,12 @@ export function CaseList(props: {
 	const deltaOn =
 		"delta" in order.by
 			? order.by.delta
-			: "recorded" in order.by
-				? readings[0]?.reading
-				: undefined;
+			: isOriginal
+				? // there whatever is judged and however its cases go
+					(readings[0]?.reading ?? props.mainQuestion)
+				: "recorded" in order.by
+					? readings[0]?.reading
+					: undefined;
 	const caseCount = new Set(pairs.map((row) => row.case)).size;
 	return (
 		<section

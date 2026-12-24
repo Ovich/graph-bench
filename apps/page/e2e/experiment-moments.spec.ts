@@ -451,3 +451,131 @@ test("a version's confirmation comes: the pairs to label stay on their line, not
 	};
 	expect(await placesAt(true)).toEqual(await placesAt(false));
 });
+
+/** The longest first words a conversation can bring, and the longest a version's stop says. */
+const longestSaid = (answer: string) =>
+	answer
+		.replaceAll(
+			'"said":"Hello"',
+			`"said":"${"I have eleven years on the floor and no diploma. ".repeat(5).trim()}"`,
+		)
+		.replaceAll(
+			"stopped · failed 3 in a row, TypeError",
+			"stopped · 3 replays in a row never came back",
+		);
+
+/** The middle of what stands at a place of the page, and where it begins, in pixels. */
+const standingOf = (page: Page, at: string) =>
+	page
+		.locator(at)
+		.first()
+		.evaluate((box) => {
+			const { top, bottom, right } = box.getBoundingClientRect();
+			return { top, right, middle: (top + bottom) / 2 };
+		});
+
+test("the prototype's places at 1920: a title over its line, the line over what it heads; a line a conversation, its runs in one column whatever was said", async ({
+	page,
+}) => {
+	test.setTimeout(90_000);
+	await openedOn(
+		page,
+		async (url) => {
+			await page.setViewportSize({ width: 1920, height: 950 });
+			const apart = async (over: string, under: string, isTop = false) => {
+				const [above, below] = [
+					await standingOf(page, over),
+					await standingOf(page, under),
+				];
+				return Math.round((isTop ? below.top : below.middle) - above.middle);
+			};
+			await page.goto(`${url}#exp:7`);
+			await expect(page.getByTestId("coming-case")).toHaveCount(3);
+			const versions = "[data-pane=versions]";
+			expect(await apart(`${versions} h1`, ".xp-facts")).toBe(29);
+			expect(await apart(".xp-facts", ".cases-h h3")).toBe(45);
+			for (const runs of await page.locator(".coming-case > .runs").all())
+				expect(
+					Math.round(
+						await runs.evaluate((box) => box.getBoundingClientRect().right),
+					),
+				).toBe(1002);
+			await page.goto(`${url}#exp:2/v1`);
+			await expect(page.locator(".stage-steps")).toBeVisible();
+			expect(await apart(".xp-facts", `${versions} .dg-head`, true)).toBe(19);
+			const version = "[data-pane=version]";
+			expect(await apart(`${version} h2`, ".xp-sides")).toBe(29);
+			expect(await apart(".xp-sides", ".stage-steps", true)).toBe(19);
+		},
+		longestSaid,
+	);
+});
+
+test("a version's boxes are level, one bar or several; what stopped a version stands on one line at 1920; the noise band's hover in the page's type", async ({
+	page,
+}) => {
+	test.setTimeout(90_000);
+	await openedOn(
+		page,
+		async (url) => {
+			for (const viewport of VIEWPORTS) {
+				await page.setViewportSize(viewport);
+				for (const place of ["#exp:1/original", "#exp:1/v3"]) {
+					await page.goto(`${url}${place}`);
+					const boxes = page.locator(".stage-steps > div");
+					await expect(boxes.first()).toBeVisible();
+					const levels = await boxes.evaluateAll((all) =>
+						all.map((box) => {
+							const top = (part: Element | null | undefined) =>
+								Math.round(part?.getBoundingClientRect().top ?? 0);
+							const segment = box.querySelector(".wave-segments button");
+							const inset = segment
+								? Number.parseFloat(getComputedStyle(segment, "::before").top)
+								: 0;
+							return [
+								top(box.querySelector("b")),
+								top(box.querySelector(".count")),
+								top(segment ?? box.querySelector("i")) + inset,
+							].join(" ");
+						}),
+					);
+					expect(
+						new Set(levels).size,
+						`${place} ${viewport.width}: ${levels.join(" | ")}`,
+					).toBe(1);
+				}
+			}
+			await page.setViewportSize({ width: 1920, height: 950 });
+			await page.goto(`${url}#exp:2/v1`);
+			const stopped = page
+				.getByTestId("version-v2")
+				.getByText("never came back", { exact: false });
+			await expect(stopped).toBeVisible();
+			await expect
+				.poll(() =>
+					stopped.evaluate((words) => {
+						const range = document.createRange();
+						range.selectNodeContents(words);
+						return new Set([...range.getClientRects()].map(({ top }) => top))
+							.size;
+					}),
+				)
+				.toBe(1);
+			await expect.poll(() => overOf(page)).toEqual([]);
+			await page.goto(`${url}#exp:1/v3`);
+			await page.locator(".interval-cell").first().hover();
+			const band = page.locator('[data-component="IntervalTip"] strong').last();
+			await expect(band).toHaveText(/^−\d+ to \+\d+$/);
+			expect(
+				await band.evaluate((words) => getComputedStyle(words).fontFamily),
+				"its minus drawn as one, not as a hyphen",
+			).toBe(
+				await page
+					.locator(".interval-words")
+					.first()
+					.evaluate((words) => getComputedStyle(words).fontFamily),
+			);
+		},
+		longestSaid,
+	);
+});

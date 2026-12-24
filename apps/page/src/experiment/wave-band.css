@@ -21,8 +21,7 @@
 	display: flex;
 	gap: 3px;
 	/* the bar where a stage's own stands, room to press around it */
-	height: 17px;
-	margin: -7px 0;
+	height: 18px;
 }
 .wave-segments button {
 	--tone: var(--acc);

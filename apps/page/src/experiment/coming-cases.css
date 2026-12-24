@@ -1,17 +1,13 @@
-/* the conversations of an experiment without a version, a line each, on the same columns; its first words run to the room
-   there is, and give way first */
+/* the conversations of an experiment without a version, a line each, on the same columns whatever was said and whether who
+   it is stands before it; both give way first */
 .coming-cases {
-	/* what the runs and the replays take, with who it is */
-	--beside: 194px;
-	--said: minmax(clamp(0px, 100% - var(--beside), 460px), max-content);
 	display: grid;
-	grid-template-columns: var(--said) 64px 110px;
+	grid-template-columns: minmax(0, 700px) 64px 110px;
 	column-gap: 10px;
-	margin-top: 22px;
+	margin-top: 18px;
 }
 .coming-cases.titled {
-	--beside: 424px;
-	grid-template-columns: minmax(0, 220px) var(--said) 64px 110px;
+	grid-template-columns: minmax(0, 230px) minmax(0, 460px) 64px 110px;
 }
 .coming-cases > :is(.cases-h, .no-case) {
 	grid-column: 1 / -1;

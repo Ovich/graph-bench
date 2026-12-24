@@ -22,7 +22,7 @@ import {
 } from "./comparisons-run";
 import { CriterionGrid } from "./criterion-grid";
 import type { ExperimentPlace } from "./experiment-places";
-import { questionsOf } from "./questions";
+import { mainQuestionOf, questionsOf } from "./questions";
 import { comparisonDetailsOf } from "./result-details";
 import { StageSteps } from "./stage";
 import { boxDurationOf } from "./stage-time";
@@ -37,7 +37,7 @@ import {
 } from "./version-list";
 import { showWave } from "./wave-band";
 
-/** What a version can be read against: its newest comparison with each, the original first, then those that confirm it. */
+/** What a version can be read against: its newest comparison with each, the original first, those that confirm it last. */
 export function sidesOf(
 	{ comparisons, versions }: OverviewExperiment,
 	version: string,
@@ -46,7 +46,7 @@ export function sidesOf(
 	const original = versions.find((each) => each.original)?.name;
 	const own = comparisons.filter(({ b }) => b === version);
 	const rank = ({ a, isConfirming }: OverviewComparison) =>
-		(a === original ? 0 : 2) + (isConfirming ? 1 : 0);
+		isConfirming ? 2 : a === original ? 0 : 1;
 	return own
 		.filter(
 			(each) =>
@@ -357,16 +357,13 @@ export function VersionPanel(props: {
 									Code · {countOf(version.changes.length, "file")}
 								</button>
 							)}
-							{comparison ? (
+							{comparison && (
 								<ComparisonsRun
 									experiment={experiment}
 									sides={sides}
 									shown={comparison.n}
 									onComparison={openComparison}
 								/>
-							) : (
-								// the place it will have
-								<ComparisonsToCome />
 							)}
 							{experiment.toLabel ? (
 								<button
@@ -389,6 +386,8 @@ export function VersionPanel(props: {
 									</span>
 								)
 							)}
+							{/* the place they will have, after the links there are: no gap between two */}
+							{!comparison && <ComparisonsToCome />}
 						</div>
 						<Standing version={shown} comparison={timed} />
 					</div>
@@ -443,6 +442,7 @@ export function VersionPanel(props: {
 					b={name}
 					unanswered={unansweredIn(experiment, detail)}
 					questions={questions}
+					mainQuestion={mainQuestionOf(detail)}
 					choice={props.choice}
 					shown={props.pair}
 					onPair={props.onPair}

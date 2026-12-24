@@ -53,6 +53,10 @@ export function verdictsOf({
 	);
 }
 
+/** The question a version is told by, the first to improve. */
+export const mainQuestionOf = (detail: ComparisonDetail): string | undefined =>
+	verdictsOf(detail).find((each) => !each.guardrail)?.reading;
+
 /** The band of the questions a version is to be better on. */
 export const TO_IMPROVE = "To improve";
 

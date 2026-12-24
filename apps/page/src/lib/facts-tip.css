@@ -10,8 +10,10 @@
 	font-weight: 600;
 }
 .facts-tip :is(code, strong) {
-	font-family: var(--mono);
 	font-weight: 600;
+}
+.facts-tip code {
+	font-family: var(--mono);
 }
 .facts-tip > b:last-child {
 	margin-bottom: 0;
