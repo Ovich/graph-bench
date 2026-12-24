@@ -794,3 +794,52 @@ test("F2: beside a guard at the final step, a version's cases open on the questi
 		guardAtFinalStep,
 	);
 });
+
+test("F18: a replay's long texts and the JSON in them stay inside its card, side by side", async ({
+	page,
+}) => {
+	test.setTimeout(90_000);
+	const unbroken = JSON.stringify({ person: { tasks: ["x".repeat(900)] } });
+	const words = "Worked six years on the night shift. ".repeat(12);
+	const outputs = [
+		{ summary: words, sent: "y".repeat(900) },
+		{
+			handed: {
+				conversation: [{ content: `--- application\n${unbroken}` }, { words }],
+			},
+		},
+	];
+	for (const [at, output] of outputs.entries())
+		await openedOn(
+			page,
+			async (url) => {
+				for (const width of [1920, 1536, 820]) {
+					await page.setViewportSize({ width, height: 900 });
+					await page.goto(`${url}#exp:1/original/p2`);
+					const sides = page.locator('[data-component="PairSide"]');
+					await expect(sides).toHaveCount(3);
+					if (at === 1)
+						for (const button of await sides.getByText("expand all").all())
+							await button.click();
+					await page.screenshot({
+						path: test.info().outputPath(`output-${at}-${width}.png`),
+					});
+					const over = await sides.evaluateAll((cards) =>
+						cards.flatMap((card) => {
+							const edge = card.getBoundingClientRect().right + 1;
+							return [...card.querySelectorAll("*")]
+								.filter((each) => each.getBoundingClientRect().right > edge)
+								.map((each) => `${each.tagName}.${each.className}`);
+						}),
+					);
+					expect(over, `output ${at} at ${width}`).toEqual([]);
+				}
+			},
+			(answer) => {
+				const read = JSON.parse(answer);
+				for (const side of [read.a, read.b])
+					for (const node of side?.nodes ?? []) node.output = output;
+				return JSON.stringify(read);
+			},
+		);
+});

@@ -11,6 +11,7 @@ import {
 	type VersionDiff,
 } from "@graph-bench/contracts";
 import { FILE, shopWith } from "../experiment/shop.fixture";
+import { freeLoopbackPort } from "../lib/free-port";
 import { git } from "../lib/git-fixture";
 import { scriptFileOf } from "../records";
 import {
@@ -21,6 +22,7 @@ import {
 	versionDiffResponse,
 	versionReplaysResponse,
 } from "./comparison-route";
+import { servePage } from "./page-server";
 
 setDefaultTimeout(30_000);
 
@@ -384,3 +386,38 @@ test("F19: every replay is read through the project's reader where a question na
 		},
 	]);
 }, 30_000);
+
+test("F19: a reader that never ends is said over both outputs by the page's server, its answer never cut before", async () => {
+	const shop = shopWith();
+	const reader = scriptFileOf(shop.records.project, "readers", "stuck");
+	mkdirSync(dirname(reader), { recursive: true });
+	writeFileSync(reader, "export default () => 'read';");
+	shop.write(FILE.replace("  better:", "  read: stuck\n  better:"));
+	await shop.start();
+	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 60_000 };
+	await shop.tryIt(shop.worktree("a", "Monday it comes, thank you"));
+	writeFileSync(reader, "export default () => { for (;;) {} };");
+	const port = freeLoopbackPort();
+	const server = servePage({
+		folder: shop.folder,
+		port,
+		secret: "test-secret",
+		verbContext: shop.context,
+		onStopAsked: () => {},
+	});
+	try {
+		const response = await fetch(
+			`http://127.0.0.1:${port}/api/experiments/1/versions/v1/pairs/p1`,
+		);
+		const { read } = (await response.json()) as PairDetail;
+		for (const side of ["a", "b"] as const)
+			expect(read?.[side]).toEqual([
+				{
+					readings: ["says when", "kind"],
+					leftOut: "reader stuck failed: took over 5 s",
+				},
+			]);
+	} finally {
+		server.stop(true);
+	}
+}, 60_000);
