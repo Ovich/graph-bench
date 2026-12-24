@@ -1,16 +1,18 @@
 // Fix round 2 (V2-28, V2-29, V2-20): the stage says what is true. A count all in is done, even while the line goes on;
 // judge files waiting are said on the stage the page shows, the same words the brief prints; a version confirmed by
-// finish has its held-back check done.
+// finish has its confirmation done.
 import { expect, test } from "bun:test";
 import { Compare } from "../compare";
 import { Overview } from "./overview";
+import { REPLAYS } from "./replays";
 import { shopWith } from "./shop.fixture";
 
 const FIRST = "Monday it comes, thank you";
 
-test("V2-28, V2-29: the original's replays all in read replayed while start waits on its judges; the files waiting said on the stage, as the brief says them", async () => {
+test("V2-28, V2-29: the original's replays all in, its own judgments are counted while the line waits on its judges; the files waiting said on the stage, as the brief says them", async () => {
 	const shop = shopWith({ conversations: 24 });
-	const line = shop.start();
+	await shop.start();
+	const line = shop.tryIt(shop.worktree("a", FIRST));
 	for (let i = 0; i < 300; i++) {
 		await Bun.sleep(20);
 		const running = shop.records.experiments.running();
@@ -18,14 +20,14 @@ test("V2-28, V2-29: the original's replays all in read replayed while start wait
 	}
 	const [experiment] = Overview.of(shop.records).experiments;
 	const original = experiment?.versions.find((each) => each.original);
-	expect(original?.stage?.words).toBe("original replayed");
-	expect(experiment?.stage?.words).toBe("original replayed");
+	expect(original?.stage?.words).toStartWith("judging original · 0 of ");
+	expect(experiment?.stage?.words).toStartWith("judging v1 · 0 of ");
 	expect(experiment?.stage?.waiting).toMatch(
-		/^\d+ judge files waiting: gbench judge$/,
+		/^\d+ judge files waiting \(.*\): gbench judge$/,
 	);
 	// the brief's line is the stage's words and its waiting, one source
 	expect(Overview.briefLines(shop.records).join("\n")).toContain(
-		`experiment exp:1 running: ${experiment?.stage?.words} · ${experiment?.stage?.waiting}`,
+		` · ${experiment?.stage?.waiting}`,
 	);
 	await shop.judged(line);
 	expect(Overview.of(shop.records).experiments[0]?.stage?.waiting).toBe(
@@ -33,16 +35,16 @@ test("V2-28, V2-29: the original's replays all in read replayed while start wait
 	);
 }, 60_000);
 
-test("V2-20: after finish confirms a version, its held-back check is done, never left at judging", async () => {
+test("V2-20: after finish confirms a version, its confirmation is done, never left at judging", async () => {
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	const worktree = shop.worktree("a", FIRST);
 	await shop.judged(shop.tryIt(worktree));
-	await shop.judged(shop.confirm(worktree));
+	await shop.judged(shop.confirm(worktree, "8"));
 	const v1 = Overview.of(shop.records).experiments[0]?.versions.find(
 		(each) => each.name === "v1",
 	);
-	expect(v1?.stage).toMatchObject({ at: 4, words: "held-back check done" });
+	expect(v1?.stage).toMatchObject({ at: 4, words: "confirmation done" });
 	expect(v1?.stage?.done).toBe(v1?.stage?.of);
 }, 60_000);
 
@@ -51,23 +53,18 @@ test("SH3-3: a stop for no judging agent is gone once the files are answered and
 	const { writeFileSync } = await import("node:fs");
 	const { join } = await import("node:path");
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
 	// a second experiment: its first version is kept as v2 and shown as its own v1
 	const other = join(shop.folder, "other.yaml");
 	writeFileSync(other, (await import("./shop.fixture")).FILE);
-	await shop.judged(shop.start({}, other));
+	await shop.start({}, other);
 	const tried = shop.tryIt(shop.worktree("b", "it comes Monday, thanks"));
 	// no judging agent: the line stops after the shop's wait, exit 4
 	const stopped = await tried;
 	expect(stopped.exit).toBe(4);
 	// as the instance's route notes each line's answer
-	(await import("./halts")).Halts.note(
-		shop.records,
-		"try",
-		"gbench try b",
-		stopped,
-	);
+	(await import("./halts")).Halts.note(shop.records, "try", stopped);
 	const said = () => Overview.briefLines(shop.records).join("\n");
 	expect(said()).toContain("no judging agent asked");
 	// a judging agent comes afterwards: the files handed out and answered, read in
@@ -91,9 +88,9 @@ test("SH3-3: a stop for no judging agent is gone once the files are answered and
 	expect(said()).toContain("v1 judged");
 }, 60_000);
 
-test("W-5: a version's round never takes the stage backwards: the last version's end, then its replays, then its judges; the version listed from its round's start", async () => {
+test("W-5: a version's round never takes the stage backwards: the last version's end, then its replays, then its judges, no word between the two; the version listed from its round's start", async () => {
 	const shop = shopWith({ conversations: 12 });
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
 	const said: string[] = [];
 	const look = () => {
@@ -107,6 +104,8 @@ test("W-5: a version's round never takes the stage backwards: the last version's
 		if (said.at(-1) !== words) said.push(words);
 	};
 	shop.ways.onReplay = look;
+	// what the line says between its last replay and its judges is said while neither is under way
+	shop.context.say = look;
 	const watching = setInterval(look, 1);
 	const line = shop.judged(shop.tryIt(shop.worktree("b", "Monday it comes")));
 	look();
@@ -116,8 +115,8 @@ test("W-5: a version's round never takes the stage backwards: the last version's
 	const rank = (words: string) =>
 		[
 			/^v1 judged/,
+			/^starting v2/,
 			/^replaying v2/,
-			/^v2 replayed/,
 			/^judging v2/,
 			/^v2 judged/,
 		].findIndex((each) => each.test(words));
@@ -134,11 +133,11 @@ function stageWordsBoth(shop: ReturnType<typeof shopWith>): string {
 	return words;
 }
 
-test("W-3, D4-2, V8-1, C3-3: replays none in for far longer than they took say no progress and the log that helps before the run limit; slow is not stuck", async () => {
+test("W-3b, D4-2: replays out with none in for a minute say how many and for how long, growing with the clock", async () => {
 	const { setSystemTime } = await import("bun:test");
 	// the records' clock the system's: a replay in at a moved clock is in at that time
 	const shop = shopWith({ conversations: 6, clock: () => new Date() });
-	await shop.judged(shop.start());
+	await shop.start();
 	const gates: (() => void)[] = [];
 	const made = shop.ways.sender;
 	shop.ways.sender = (records, reach) => {
@@ -161,7 +160,9 @@ test("W-3, D4-2, V8-1, C3-3: replays none in for far longer than they took say n
 	setSystemTime(new Date(t0));
 	const line = shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
 	try {
-		// the first in after 2 min, the others held: none in since
+		// the original's first, then v1's in after 2 min, the others held: none in since
+		await inFlightOf(1);
+		gates.shift()?.();
 		await inFlightOf(1);
 		setSystemTime(new Date(t0 + 2 * 60_000));
 		gates.shift()?.();
@@ -174,12 +175,6 @@ test("W-3, D4-2, V8-1, C3-3: replays none in for far longer than they took say n
 		setSystemTime(new Date(t0 + 4 * 60_000));
 		expect(stageWordsBoth(shop)).toBe(
 			"replaying v1 · 1 of 18 replays · 4 in flight for 2 min",
-		);
-		// C3-3, V8-1: none in for 3 min, a while before a replay's run limit would end the line: no progress, the server's
-		// log to read, those out still counted
-		setSystemTime(new Date(t0 + 5 * 60_000));
-		expect(stageWordsBoth(shop)).toMatch(
-			/^replaying v1 · 1 of 18 replays, no progress for 3 min( · its server's log: .+)? · 4 in flight$/,
 		);
 	} finally {
 		setSystemTime();
@@ -194,39 +189,6 @@ test("W-3, D4-2, V8-1, C3-3: replays none in for far longer than they took say n
 	}
 }, 60_000);
 
-test("W-3: judging with no judgment in for minutes says stalled, waiting on the judging agent, and its line", async () => {
-	const { setSystemTime } = await import("bun:test");
-	const shop = shopWith({ conversations: 6 });
-	await shop.judged(shop.start());
-	const line = shop.tryIt(shop.worktree("a", FIRST));
-	for (let i = 0; i < 300; i++) {
-		await Bun.sleep(20);
-		const running = shop.records.experiments.running();
-		if (running && Compare.filesToJudge(shop.records, running.n).length) break;
-	}
-	// stalled is as of the count's last move in the records: here its judge files drawn, on the fixture's clock
-	const t0 = Date.parse(
-		Overview.stageNow(shop.records)?.times?.at(-1)?.startedAt as string,
-	);
-	setSystemTime(new Date(t0));
-	try {
-		expect(stageWordsBoth(shop)).toMatch(
-			/^judging v1 · 0 of \d+ judgments, estimating…$/,
-		);
-		setSystemTime(new Date(t0 + 4 * 60_000));
-		expect(stageWordsBoth(shop)).toMatch(
-			/^judging v1 · 0 of \d+ judgments, estimating…$/,
-		);
-		setSystemTime(new Date(t0 + 6 * 60_000));
-		expect(stageWordsBoth(shop)).toMatch(
-			/^judging v1 · 0 of \d+ judgments · stalled 6 min on the judging agent: gbench judge$/,
-		);
-	} finally {
-		setSystemTime();
-	}
-	await shop.judged(line);
-}, 60_000);
-
 /** Every stage the page and bare gbench read now: the experiment's, and each of its versions'. */
 function stagesNow(shop: ReturnType<typeof shopWith>) {
 	const [experiment] = Overview.of(shop.records).experiments;
@@ -238,10 +200,9 @@ function stagesNow(shop: ReturnType<typeof shopWith>) {
 
 test("try --replays above the experiment's count: the stage reads k of the new total from its first replay, never done past of", async () => {
 	const shop = shopWith({ conversations: 6 });
-	await shop.judged(shop.start());
-	const before = shop.records.experiments.running()?.setup.replays ?? 0;
-	const asked = before + 3;
-	const total = shop.cases().length * asked;
+	await shop.start();
+	const asked = REPLAYS + 3;
+	const total = 6 * asked;
 	const read: string[] = [];
 	const overshoots: string[] = [];
 	const look = () => {

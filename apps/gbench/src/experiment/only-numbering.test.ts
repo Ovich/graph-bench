@@ -26,8 +26,8 @@ const shortCommitOf = (folder: string) =>
 
 async function interleaved() {
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
-	const firstCase = shop.cases()[0] as string;
+	await shop.start();
+	const firstCase = "r1";
 	const line = (verb: string, typed: string, flags = {}) =>
 		({
 			verb,
@@ -50,7 +50,10 @@ async function interleaved() {
 			next: looked.next,
 		});
 		await shop.judged(
-			tryIt(shop.context, line("try", shop.worktree(`full${at}`, reply))),
+			tryIt(
+				shop.context,
+				line("try", shop.worktree(`full${at}`, reply), { cases: "6" }),
+			),
 		);
 	}
 	return { shop, line, tryIt, looks, firstCase };
@@ -59,7 +62,9 @@ async function interleaved() {
 test("finish v<n> places the experiment's own v<n>; the --only looks never joined and the report numbers as the verbs do", async () => {
 	const { shop, line, looks } = await interleaved();
 	const finish = inOwnNumbers(finishVerbOf(shop.ways));
-	const answer = await shop.judged(finish(shop.context, line("finish", "v3")));
+	const answer = await shop.judged(
+		finish(shop.context, line("finish", "v3", { confirm: true, cases: "all" })),
+	);
 	expect(answer.text).toStartWith(`v3 · it says: ${REPLIES[2]}`);
 	expect(answer.text).not.toMatch(/look \d/);
 	const [experiment] = shop.records.experiments.list();
@@ -99,6 +104,6 @@ test("an --only look is shown by its short commit, never a full try's number, an
 	expect(shown.text).not.toMatch(/\bv\d+\b/);
 	// tried in full, it takes the next number
 	const full = await shop.judged(tryIt(shop.context, line("try", second)));
-	expect(full.text).toStartWith("v5 ");
+	expect(full.text).toStartWith("exp:1 · v5 ");
 	expect(full.text).not.toContain(second);
 });

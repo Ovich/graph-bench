@@ -181,6 +181,15 @@ const forbiddenImports: Array<{ from: string; to: string; why: string }> = [
 	},
 ];
 
+// runs-cases-waves §8: cases/ is an experiment's one way from runs to cases; a recording knows neither.
+forbiddenImports.push(
+	...["cases", "experiment"].map((feature) => ({
+		from: "apps/gbench/src/recording/",
+		to: `apps/gbench/src/${feature}`,
+		why: "recording counts runs by itself",
+	})),
+);
+
 // calls §3: calls/ is handed what it folds.
 forbiddenImports.push(
 	...["runs", "discovery", "instance"].map((feature) => ({

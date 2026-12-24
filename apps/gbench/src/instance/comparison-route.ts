@@ -8,6 +8,7 @@ import {
 	type ComparisonState,
 	type ExperimentState,
 	type PairDetail,
+	type PairRow,
 	type RubricCriterion,
 	type SampleCallView,
 	type SampleRun,
@@ -15,6 +16,7 @@ import {
 	standingWordOf,
 	type VersionDiff,
 } from "@graph-bench/contracts";
+import { Cases, casesRecorded } from "../cases";
 import {
 	Compare,
 	caseSummariesOf,
@@ -24,17 +26,25 @@ import {
 	readTextsOf,
 } from "../compare";
 import { Experiment } from "../experiment";
-import type { Records, SampleCallRecord, SampleRecord } from "../records";
+import type {
+	ComparisonRecord,
+	DrawnPair,
+	Records,
+	SampleCallRecord,
+	SampleRecord,
+} from "../records";
 import { Versions } from "../versions";
 
-/** A comparison's cases in the order they were recorded, not the draw's, which goes by name. */
-const asRecorded = (
-	cases: CaseSummary[],
-	recorded: readonly string[],
-): CaseSummary[] => {
-	const at = new Map(recorded.map((name, index) => [name, index]));
-	const rank = (name: string) => at.get(name) ?? recorded.length;
-	return cases.sort((one, other) => rank(one.case) - rank(other.case));
+/** A comparison's cases in the order they were recorded, each with where that was. */
+const asRecorded = (records: Records, cases: CaseSummary[]): CaseSummary[] => {
+	const byName = new Map(cases.map((each) => [each.case, each]));
+	const names = [...byName.keys()];
+	const places = casesRecorded(records, Cases.named(records, names));
+	return Cases.asRecorded(records, names).flatMap((name) => {
+		const summary = byName.get(name);
+		const recorded = places.get(name);
+		return summary ? { ...summary, ...(recorded ? { recorded } : {}) } : [];
+	});
 };
 
 const missing = (what: string) => new Response(what, { status: 404 });
@@ -182,6 +192,49 @@ const couldHideIn = ({
 			]),
 	);
 
+type Replays = { id: string; case: string; a?: string; b?: string };
+
+/** The original's replays as rows: two judged against each other with the judges' answers, one left over with none. */
+function rowsOfOriginal(
+	records: Records,
+	n: number,
+	original: string,
+): PairRow[] {
+	const rowsIn = new Map<number, PairRow[]>();
+	const readingsOn = (comparison: ComparisonRecord, pair: string) => {
+		const rows = rowsIn.get(comparison.n) ?? pairRowsOf(records, comparison);
+		rowsIn.set(comparison.n, rows);
+		return rows.find(({ id }) => id === pair)?.readings ?? [];
+	};
+	return Experiment.originalReplaysOf(records, n, original).map(
+		({ id, case: name, a, replays, judgedIn }) => ({
+			id,
+			case: name,
+			...(a ? {} : { toReplay: true as const }),
+			replays,
+			readings: judgedIn
+				? readingsOn(judgedIn.comparison, judgedIn.pair.id)
+				: [],
+		}),
+	);
+}
+
+/** Pairs no judge has read, as rows: those with a replay still to come say so. */
+const rowsToRead = (
+	pairs: readonly Replays[],
+	criteria: readonly RubricCriterion[],
+): PairRow[] =>
+	pairs.map((each) => ({
+		id: each.id,
+		case: each.case,
+		...(each.a && each.b ? {} : { toReplay: true as const }),
+		readings: criteria.map(({ name, grader }) => ({
+			reading: name,
+			grader,
+			pending: true as const,
+		})),
+	}));
+
 /** `GET /api/comparisons/:n`: `ComparisonDetail`. */
 export function comparisonDetailResponse(
 	records: Records,
@@ -193,7 +246,15 @@ export function comparisonDetailResponse(
 	const experiment = Experiment.numbered(records, record.setup.experiment);
 	if (!experiment)
 		return missing(`no experiment ${record.setup.experiment} for compare:${n}`);
-	const pairs = pairRowsOf(records, record);
+	const since = Experiment.pairsSince(records, record);
+	// a wave at work: the cases are those of the version by now, not the judged ones alone
+	const asked = since.length
+		? Experiment.replaysOf(records, record.setup.experiment, record.setup.b)
+		: undefined;
+	const pairs = [
+		...pairRowsOf(records, record),
+		...rowsToRead(since, record.setup.criteria),
+	];
 	const firstAsked = comparison.verdicts
 		.map(({ reading }) => reading)
 		.filter(Experiment.isFirstAsked);
@@ -203,10 +264,15 @@ export function comparisonDetailResponse(
 		judges: judgesOf(records, record),
 		pairs,
 		cases: asRecorded(
-			caseSummariesOf(pairs, comparison.verdicts, record.setup.threads),
-			Experiment.casesAsRecorded(records, record.setup.experiment),
+			records,
+			caseSummariesOf(
+				pairs,
+				comparison.verdicts,
+				record.setup.threads,
+				asked?.picked ?? record.setup.picked,
+			),
 		),
-		conversations: comparison.threads,
+		conversations: asked?.conversations ?? comparison.threads,
 		couldHide: couldHideIn(comparison),
 		...(firstAsked.length ? { firstAsked } : {}),
 	};
@@ -215,7 +281,7 @@ export function comparisonDetailResponse(
 
 const pairResponse = (
 	records: Records,
-	pair: { id: string; case: string; a?: string; b?: string },
+	pair: Replays,
 	judged: Pick<PairDetail, "judgements" | "read" | "reader" | "finalReader">,
 ): Response => {
 	const [a, b] = [pair.a, pair.b].map((id) => records.samples.get(id ?? ""));
@@ -250,6 +316,20 @@ function readersOf(
 	};
 }
 
+/** What a comparison's judges read of a pair of it, and said of it. */
+const judgedOn = (
+	records: Records,
+	record: ComparisonRecord,
+	pair: DrawnPair,
+) => ({
+	judgements: pairAnswersOf(records, record, pair.id) ?? [],
+	read: {
+		a: readTextsOf(record.setup, pair.a),
+		b: readTextsOf(record.setup, pair.b),
+	},
+	...readersOf(records, record.setup.criteria, pair),
+});
+
 /** `GET /api/comparisons/:n/pairs/:pair`: `PairDetail`. */
 export function pairDetailResponse(
 	records: Records,
@@ -258,21 +338,21 @@ export function pairDetailResponse(
 ): Response {
 	const record = records.comparisons.get(Number(n));
 	const pair = record?.setup.pairs.find((each) => each.id === pairId);
-	const judgements =
-		record && pairId ? pairAnswersOf(records, record, pairId) : undefined;
-	if (!record || !pair || !judgements)
-		return missing(`no pair ${pairId} in compare:${n}`);
-	return pairResponse(records, pair, {
-		judgements,
-		read: {
-			a: readTextsOf(record.setup, pair.a),
-			b: readTextsOf(record.setup, pair.b),
-		},
-		...readersOf(records, record.setup.criteria, pair),
-	});
+	const since = record && Experiment.pairsSince(records, record);
+	const asked = since?.find((each) => each.id === pairId);
+	if (record && !pair && asked)
+		return pairResponse(records, asked, {
+			judgements: [],
+			...readersOf(records, record.setup.criteria, asked),
+		});
+	if (!record || !pair) return missing(`no pair ${pairId} in compare:${n}`);
+	return pairResponse(records, pair, judgedOn(records, record, pair));
 }
 
-/** `GET /api/experiments/:n/versions/:version`: `ComparisonDetail`, its replays beside the original's, nothing judged. */
+/**
+ * `GET /api/experiments/:n/versions/:version`: `ComparisonDetail`, its replays beside those of what it is judged against,
+ * nothing judged; the original's alone, with its `comparison` against itself and the pairs it was judged on once it has one.
+ */
 export function versionReplaysResponse(
 	records: Records,
 	n: string | undefined,
@@ -282,36 +362,33 @@ export function versionReplaysResponse(
 	const replays = Experiment.replaysOf(records, Number(n), version ?? "");
 	if (!experiment || !replays)
 		return missing(`no replay of ${version} in exp:${n}`);
-	const { original, pairs, conversations } = replays;
-	const readings = experiment.rubric.criteria.map(({ name, grader }) => ({
-		reading: name,
-		grader,
-		pending: true as const,
-	}));
-	const rows = pairs.map((each) => ({
-		id: each.id,
-		case: each.case,
-		...(each.a && each.b ? {} : { toReplay: true as const }),
-		readings,
-	}));
+	const { against, pairs, conversations, picked } = replays;
+	const isAlone = against === version;
+	const rows = isAlone
+		? rowsOfOriginal(records, Number(n), against)
+		: rowsToRead(pairs, experiment.rubric.criteria);
+	const comparison = isAlone
+		? Experiment.itself(records, Number(n))
+		: undefined;
 	const detail: ComparisonDetail = {
 		...sidesOf(
 			records,
 			experiment,
-			{ a: original, b: version ?? "" },
-			pairs.find(({ b }) => b) ?? pairs[0],
+			{ a: against, b: version ?? "" },
+			pairs.find(({ a, b }) => b ?? (isAlone && a)) ?? pairs[0],
 		),
+		...(comparison ? { comparison } : {}),
 		pairs: rows,
 		cases: asRecorded(
-			caseSummariesOf(rows, []),
-			Experiment.casesAsRecorded(records, Number(n)),
+			records,
+			caseSummariesOf(rows, comparison?.verdicts ?? [], undefined, picked),
 		),
 		conversations,
 	};
 	return Response.json(detail);
 }
 
-/** `GET /api/experiments/:n/versions/:version/pairs/:pair`: `PairDetail`, two outputs no judge has read. */
+/** `GET /api/experiments/:n/versions/:version/pairs/:pair`: `PairDetail`, two outputs no judge has read; of the original, one, or two judged against each other. */
 export function replayPairResponse(
 	records: Records,
 	n: string | undefined,
@@ -319,6 +396,17 @@ export function replayPairResponse(
 	pairId: string | undefined,
 ): Response {
 	const experiment = Experiment.numbered(records, Number(n));
+	const judged = experiment?.versions.some(
+		(each) => each.original && each.name === version,
+	)
+		? Experiment.originalReplaysOf(records, Number(n), version ?? "").find(
+				(each) => each.id === pairId,
+			)
+		: undefined;
+	if (judged?.judgedIn) {
+		const { comparison, pair } = judged.judgedIn;
+		return pairResponse(records, judged, judgedOn(records, comparison, pair));
+	}
 	const pair = Experiment.replaysOf(
 		records,
 		Number(n),

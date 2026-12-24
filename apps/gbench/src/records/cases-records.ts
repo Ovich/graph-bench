@@ -40,7 +40,7 @@ export interface CaseRecord {
 	added: string;
 	/** A whole-graph case's store as its invocation started on it, pinned (store-capture §3a): it outlives its run. */
 	seed?: CaseSeed;
-	/** T14: its pool entry's `group:` tag (a person, a source): the cases of one group count once, and are held back whole. */
+	/** T14: its pool entry's `group:` tag (a person, a source): the cases of one group count once. */
 	group?: string;
 	/** T139: its recorded run's recursion limit, every replay of it runs under; none when the run gave none. */
 	recursionLimit?: number;
@@ -117,6 +117,21 @@ export function caseReadsOf(database: Database) {
 					.get(graph, sourceRun, taskId);
 				return row ? caseOf(row) : undefined;
 			},
+			/** Every case there is, by its name and where it comes from, nothing of it parsed. */
+			names: (): {
+				name: string;
+				graph: string;
+				sourceRun: string;
+				taskId: string;
+			}[] =>
+				database
+					.query<
+						{ name: string; graph: string; sourceRun: string; taskId: string },
+						[]
+					>(
+						"SELECT name, graph_id AS graph, source_run AS sourceRun, task_id AS taskId FROM cases",
+					)
+					.all(),
 			/** Oldest first. */
 			list: (): CaseRecord[] =>
 				database

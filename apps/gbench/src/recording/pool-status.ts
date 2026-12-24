@@ -1,10 +1,15 @@
 // The pool as kept (store-capture §3a; CLI decisions 1, 11): per served graph, how many entries are kept (an identical
-// input on an identical seed once), from the app or a graph server, stale against the working tree's `dataVersion`, their
-// tags, and the size of each namespace their seeds hold. Said by `gbench record` and given to the page's overview.
+// input on an identical seed once), from the app or a graph server, their tags,
+// and the size of each namespace their seeds hold. Said by `gbench record` and given to the page's overview.
 import { type PoolGraph, unkeptWordsOf } from "@graph-bench/contracts";
 import { Calls } from "../calls";
-import { Capture, isAnotherBuildsHook, thisBuildsHook } from "../capture";
-import { seedDeclaredIn, seedMissLines } from "../cases";
+import {
+	Capture,
+	isAnotherBuildsHook,
+	seedDeclaredIn,
+	seedMissLines,
+	thisBuildsHook,
+} from "../capture";
 import { Project } from "../project";
 import {
 	earlierHookErrorsText,
@@ -17,24 +22,10 @@ import { Versions } from "../versions";
 
 type Pooled = ReturnType<Records["poolOf"]>[number];
 
-/** The working tree's served graph ids and `dataVersion`; the graphs alone where gbench.json is refused (V1-23). */
-function servedOf(records: Records): {
-	graphs: string[];
-	dataVersion?: string;
-} {
-	try {
-		const settings = Versions.hookSettingsOf(records.project.folder);
-		return { graphs: settings.servedGraphs, dataVersion: settings.dataVersion };
-	} catch {
-		return { graphs: Versions.servedGraphIdsOf(records.project.folder) };
-	}
-}
-
 /** One row per served graph, none kept included; none at all where the project serves no graph. */
 export function poolGraphsOf(records: Records): PoolGraph[] {
-	const served = servedOf(records);
-	return served.graphs.map((graph) => {
-		const pool = records.poolOf(graph, served.dataVersion);
+	return Versions.servedGraphIdsOf(records.project.folder).map((graph) => {
+		const pool = records.poolOf(graph);
 		const tags: PoolGraph["tags"] = {};
 		for (const tag of pool.flatMap((entry) => entry.tags)) {
 			const [key, ...value] = tag.split(":");
@@ -63,7 +54,6 @@ export function poolGraphsOf(records: Records): PoolGraph[] {
 			},
 			...(inside ? { inside } : {}),
 			tags,
-			stale: pool.filter((entry) => entry.stale).length,
 			...(lastKept ? { lastKept } : {}),
 			...(runs
 				? { unkept: { runs, why: unkeptWhyOf(records, graph, runs) } }
@@ -220,7 +210,6 @@ export function poolBriefLines(records: Records): string[] {
 				const tags = tagWords(row);
 				return [
 					`pool ${row.graph}: ${row.kept} recorded (${fromWords(row)})`,
-					row.stale ? `${row.stale} stale` : "",
 					notHermetic ? `${notHermetic} not hermetic` : "",
 					tags ? `tags ${tags}` : "",
 				]
@@ -257,7 +246,6 @@ export function poolLines(records: Records): string[] {
 				`  ${row.graph}: ${row.kept} recorded (${from})`,
 				codesOf(pool),
 				row.inside ? `inside ${row.inside}` : "",
-				row.stale ? `${row.stale} stale` : "",
 				// T115: the flag in words: a read found what neither its seed nor its own writes held
 				notHermetic
 					? `${notHermetic} not hermetic (a store read found what another writer changed during the run; show <run> --store names it)`

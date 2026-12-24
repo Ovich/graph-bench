@@ -12,6 +12,7 @@ const experiment = (n: number, versions: string[]) =>
 const one = experiment(1, ["v1", "v2"]);
 const two = experiment(2, ["v3", "v4"]);
 const records = {
+	project: { recordsFolder: "no folder" },
 	versions: {
 		get: (name: string) => ({
 			original: name === "original",
@@ -31,6 +32,8 @@ const records = {
 		list: () => [two, one],
 	},
 	comparisons: { get: () => ({ setup: { experiment: 1 } }) },
+	// no line of it has stopped
+	meta: { get: () => undefined },
 } as unknown as Records;
 
 test("exp:2's first version is its v1, read and written so; exp:1's stay as they were kept", () => {

@@ -63,14 +63,8 @@ const APP = [
 	"8080",
 ];
 
-test("the app runs with the hook, its flags untouched, its output and exit code passed through; recording stays on with the person's words until record off (T116a)", () => {
-	const asked = gbench(["record", ...APP]);
-	expect(asked.status).toBe(2);
-	// the skill's one form (C3 #7): recording turned on with their words, then the app under record --
-	expect(asked.stdout).toContain("gbench record on --ok '<their words>'");
-	expect(asked.stdout).toContain("gbench record -- bun -e");
-	expect(asked.stdout).not.toContain("gbench record --ok");
-	const ran = gbench(["record", "--ok", "yes, record it", "--", ...APP]);
+test("the app runs with the hook, its flags untouched, its output and exit code passed through; recording is turned on and stays on until record off (T116a)", () => {
+	const ran = gbench(["record", "--", ...APP]);
 	const lines = ran.stdout.split("\n");
 	expect(lines[0]).toMatch(
 		/^app pid \d+ · Node v\d+.* · store capture .* · cases recorded: intake 0$/,
@@ -83,29 +77,24 @@ test("the app runs with the hook, its flags untouched, its output and exit code 
 		"app exited with code 3 · recording on until gbench record off",
 	);
 	expect(ran.status).toBe(1);
-	// T116a: on after the app ended, the person's words and since when said by record (the brief's line) and doctor
-	const words =
-		/recording on for app \(all its checkouts\) \(rec \d+, since [\d:]+, by 'yes, record it'\) \(no hooked app running\)/;
-	expect(gbench(["record"]).stdout).toMatch(words);
-	expect(gbench(["doctor"]).stdout).toMatch(words);
+	// T116a: on after the app ended, since when said by record (the brief's line) and doctor
+	const since =
+		/recording on for app \(all its checkouts\) \(rec \d+, since [\d:]+\) \(no hooked app running\)/;
+	expect(gbench(["record"]).stdout).toMatch(since);
+	expect(gbench(["doctor"]).stdout).toMatch(since);
 
-	// a restart needs no --ok
 	const again = gbench(["record", "--", ...APP]);
 	expect(again.stdout).toContain(
 		"app exited with code 3 · recording still on, as before",
 	);
-	// record off withdraws the words; the next record asks for them again
 	expect(gbench(["record", "off"]).stdout).toContain("recording: off");
 	expect(gbench(["record"]).stdout).toContain("recording: off");
-	expect(gbench(["record", ...APP]).status).toBe(2);
 }, 180_000);
 
 test("gbench run by `npx --package … gbench`: the app's own npx keeps its words' meaning, npm exec's call left out of its env (V3-8)", () => {
 	const ran = gbench(
 		[
 			"record",
-			"--ok",
-			"yes",
 			"--",
 			"bun",
 			"-e",
@@ -121,7 +110,7 @@ test("gbench run by `npx --package … gbench`: the app's own npx keeps its word
 }, 60_000);
 
 test("refused under NODE_ENV=production, nothing started", () => {
-	const ran = gbench(["record", "--ok", "yes", ...APP], {
+	const ran = gbench(["record", ...APP], {
 		NODE_ENV: "production",
 	});
 	expect(ran.status).toBe(2);
@@ -137,7 +126,7 @@ test.skipIf(process.platform !== "win32")(
 			[
 				"-NoProfile",
 				"-Command",
-				`bun '${entry}' record --ok 'yes' bun -e "console.log('ps app'); process.exit(5)"; exit $LASTEXITCODE`,
+				`bun '${entry}' record bun -e "console.log('ps app'); process.exit(5)"; exit $LASTEXITCODE`,
 			],
 			{
 				cwd: project,
@@ -198,8 +187,6 @@ test("the env file's loaders are kept, found from its folder (T44), its older ho
 	try {
 		const ran = gbench([
 			"record",
-			"--ok",
-			"yes",
 			"bun",
 			"-e",
 			"console.log('options:', process.env.NODE_OPTIONS)",
@@ -257,7 +244,7 @@ async function serverGoneWithin5s(pid: number, port: number): Promise<boolean> {
 test("gbench killed alone (taskkill /F on Windows): the app's whole tree ends with it, a grandchild holding a port through two shells and a Node between, its port free within 5 s (T43, T53)", async () => {
 	writeAppWithGrandchildServer();
 	const ran = Bun.spawn(
-		["bun", "--no-env-file", entry, "record", "--ok", "yes", "node", "app.cjs"],
+		["bun", "--no-env-file", entry, "record", "node", "app.cjs"],
 		{ cwd: project, env, stdout: "pipe", windowsHide: true },
 	);
 	const { out, match } = await outputUntil(ran, /grandchild (\d+) (\d+)/);
@@ -278,11 +265,7 @@ test.skipIf(process.platform !== "win32")(
 	async () => {
 		writeAppWithGrandchildServer();
 		const ran = Bun.spawn(
-			[
-				"bash",
-				"-c",
-				`bun --no-env-file '${entry}' record --ok yes node app.cjs`,
-			],
+			["bash", "-c", `bun --no-env-file '${entry}' record node app.cjs`],
 			{ cwd: project, env, stdout: "pipe", windowsHide: true },
 		);
 		const { match } = await outputUntil(ran, /grandchild (\d+) (\d+)/);
@@ -305,7 +288,7 @@ test.skipIf(process.platform !== "win32")(
 			[
 				"bash",
 				"-c",
-				`env cmd //c bun --no-env-file '${entry}' record --ok yes node app.cjs; true`,
+				`env cmd //c bun --no-env-file '${entry}' record node app.cjs; true`,
 			],
 			{ cwd: project, env, stdout: "pipe", windowsHide: true },
 		);
@@ -443,15 +426,13 @@ test("doctor names the top of an app tree whose gbench record is gone, with the 
 	}
 });
 
-test("gbench record killed hard: recording stays on, the person's words with it, until record off (T116a, was T96 #10's watch)", async () => {
+test("gbench record killed hard: recording stays on until record off (T116a, was T96 #10's watch)", async () => {
 	const ran = Bun.spawn(
 		[
 			"bun",
 			"--no-env-file",
 			entry,
 			"record",
-			"--ok",
-			"yes",
 			"node",
 			"-e",
 			"setInterval(() => {}, 1000)",
@@ -468,7 +449,7 @@ test("gbench record killed hard: recording stays on, the person's words with it,
 	await ran.exited;
 	// past the instance's watch, which turned it off before
 	await Bun.sleep(3_000);
-	expect(gbench(["record"]).stdout).toContain("by 'yes'");
+	expect(gbench(["record"]).stdout).toContain("recording on for app");
 	expect(gbench(["record", "off"]).stdout).toContain("recording: off");
 }, 60_000);
 
@@ -483,14 +464,10 @@ test("the run ending in a throw leaves recording on, as any end of the app (T116
 				folder: project,
 				address: "record",
 				command: ["node", "-e", ""],
-				ok: "yes",
 			},
-			async (args, flags) => {
+			async (args) => {
 				asked.push(args);
-				if (args[0] === "on") {
-					isOn = true;
-					expect(flags).toEqual({ ok: "yes" });
-				}
+				if (args[0] === "on") isOn = true;
 				if (args[0] === "off") isOn = false;
 				return {
 					kind: "record",

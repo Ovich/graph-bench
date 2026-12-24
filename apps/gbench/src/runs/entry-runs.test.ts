@@ -14,7 +14,7 @@ import {
 } from "../calls/capture-fixture-files";
 import { CaptureIntake } from "../calls/capture-intake";
 import { thisBuildsHook } from "../capture";
-import { pooledCases } from "../cases";
+import { wholePool } from "../cases/pool.fixture";
 import { Recording } from "../recording";
 import { poolLines } from "../recording/pool-status";
 import { hookErrorsText, Records, runOriginOf } from "../records";
@@ -378,14 +378,14 @@ test("CLI decision 10: a seeded run on a version server is kept as a run of its 
 	expect(readdirSync(Versions.storeSeedsFolderOf(records))).toEqual([]);
 });
 
-test("15: the pool counts an identical input on an identical seed once, the newest kept; the tags program runs once per entry; a stale entry is kept apart", () => {
+test("15: the pool counts an identical input on an identical seed once, the newest kept; the tags program runs once per entry", () => {
 	const { records, folder } = projectWith([
-		invoke("e1", "intake", { dataVersion: "3" }),
+		invoke("e1", "intake"),
 		item("a", 1),
 		snapshot("e1", ["a"]),
-		invoke("e2", "intake", { dataVersion: "3" }),
+		invoke("e2", "intake"),
 		snapshot("e2", ["a"]),
-		invoke("e3", "intake", { dataVersion: "4", input: { userId: "u2" } }),
+		invoke("e3", "intake", { input: { userId: "u2" } }),
 	]);
 	const counter = join(folder, "ran.txt");
 	writeFileSync(
@@ -403,12 +403,10 @@ export default ({ input, seed }) => { appendFileSync(${JSON.stringify(counter)},
 	Recording.tagEntries(records, new Set());
 	Recording.tagEntries(records, new Set(["e1", "e2", "e3"]));
 	Recording.tagEntries(records, new Set());
-	const pool = records.poolOf("intake", "4");
-	expect(
-		pool.map(({ case: name, tags, stale }) => [name, tags, stale]),
-	).toEqual([
-		["r2", ["user:u1", "seed:1"], true],
-		["r3", ["user:u2", "seed:0"], undefined],
+	const pool = records.poolOf("intake");
+	expect(pool.map(({ case: name, tags }) => [name, tags])).toEqual([
+		["r2", ["user:u1", "seed:1"]],
+		["r3", ["user:u2", "seed:0"]],
 	]);
 	expect(Bun.file(counter).size).toBe(2);
 });
@@ -886,11 +884,7 @@ test("T111: the T101 rebuild seeds a get that found nothing as absent, a nested 
 	const { records } = projectWith(clientShape());
 	records.saySeedsFromReadsOnce();
 	const [pooled] = records.poolOf("application");
-	const found = pooledCases(records, "application", { from: "application" }, {
-		dataVersion: undefined,
-		versionName: "the original",
-		isKept: false,
-	} as never);
+	const found = wholePool(records, "application", { from: "application" });
 	expect(pooled?.entry).toBe("e1");
 	// the nested profile_reading's get of "gone" found nothing: the same get on replay is no miss
 	expect(found.cases[0]?.seed?.absent).toContainEqual({

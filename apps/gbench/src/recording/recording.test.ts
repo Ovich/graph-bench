@@ -13,9 +13,16 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { VerbRequest } from "@graph-bench/contracts";
+import {
+	folderWith,
+	clock as intakeClock,
+	NOW,
+} from "../calls/capture-fixture-files";
+import { CaptureIntake } from "../calls/capture-intake";
 import { stateOf } from "../instance/read-api";
 import { folderHash } from "../lib/folder-hash";
 import { freeLoopbackPort } from "../lib/free-port";
+import { parseCommand } from "../lib/verb-table";
 import { Records } from "../records";
 import { Runs } from "../runs";
 import { FolderRuns } from "../runs/folder-runs";
@@ -38,17 +45,13 @@ function freshProject() {
 const request = (args: string[]): VerbRequest => ({
 	verb: "record",
 	args,
-	// CLI decision 2: recording on carries the person's words
-	flags: args[0] === "on" ? { ok: "yes, record" } : {},
+	flags: {},
 	folder: "",
 });
 
 test("off by default; on, off, on makes two recordings, the capture flag following the switch", async () => {
 	const { records, context } = freshProject();
 	const flag = join(records.project.captureFolder, RECORDING_FLAG_FILE);
-	expect(Recording.switchOf(records)).toEqual({ on: false });
-	const unasked = await recordVerb(context, { ...request(["on"]), flags: {} });
-	expect(unasked.next).toEqual(["gbench record on --ok '<their words>'"]);
 	expect(Recording.switchOf(records)).toEqual({ on: false });
 	expect((await recordVerb(context, request([]))).text).toContain(
 		"recording: off",
@@ -68,6 +71,18 @@ test("off by default; on, off, on makes two recordings, the capture flag followi
 	await recordVerb(context, request(["on"]));
 	expect(records.recordings.list()).toHaveLength(2);
 	expect((await recordVerb(context, request(["sideways"]))).exit).toBe(2);
+});
+
+test("record on asks for no leave: one line, whatever was recorded before, and it records", async () => {
+	const { context } = freshProject();
+	await recordVerb(context, request(["on"]));
+	await recordVerb(context, request(["off"]));
+	const on = await recordVerb(context, request(["on"]));
+	expect(on.exit).toBe(0);
+	expect(`${on.text} ${on.next.join(" ")}`).not.toContain("--ok");
+	expect(Recording.switchOf(context.records).on).toBe(true);
+	const parsed = parseCommand(["record", "on"]);
+	expect("entry" in parsed && parsed.args).toEqual(["on"]);
 });
 
 test("C3 #15: record on and off end on what comes next, never the line that undoes them", async () => {
@@ -99,25 +114,53 @@ test("C3 #15: record on and off end on what comes next, never the line that undo
 	expect(off.next).toEqual([`gbench record ${kept?.id}`]);
 });
 
-test("T116a: the words that turned recording on stay with it, in its answer and the brief's line; a second on keeps the first; off withdraws them", async () => {
+test("record off reads the hook's files first: the last runs written before it are in the recording it closes", async () => {
+	const { records, intake, file, folder } = folderWith();
+	const context = {
+		folder,
+		clock: intakeClock,
+		authHeader: undefined,
+		records,
+	};
+	await recordVerb(context, request(["on"]));
+	const id = records.recordings.current()?.id as number;
+	const hooked = CaptureIntake.start(records, {
+		...intake,
+		keptEntry: (invoked: Parameters<typeof Runs.keepEntry>[2]) =>
+			Runs.keepEntry(records, folder, invoked),
+	});
+	// no tick of the intake after this: only `record off` can read it
+	hooked.stop();
+	const invoked = {
+		t: NOW - 1000,
+		pid: 5,
+		type: "invoke",
+		entry: "e1",
+		root_run_id: "e1",
+		graph: "intake",
+		input: { userId: "u1" },
+		configurable: {},
+	};
+	writeFileSync(file(5), `${JSON.stringify(invoked)}\n`);
+	expect(records.runs.ofRunId("e1")).toBeUndefined();
+	const off = await recordVerb(context, request(["off"]));
+	expect(off.next).toEqual([`gbench record ${id}`]);
+	expect(records.recordings.list()).toMatchObject([{ id, runCount: 1 }]);
+	expect(records.runs.ofRunId("e1")?.graphId).toBe("intake");
+});
+
+test("on, the answer, the brief's line and doctor's say since when and until what", async () => {
 	const { records, context } = freshProject();
 	const on = await recordVerb(context, request(["on"]));
-	const words =
-		/^recording on for project \(all its checkouts\) \(rec \d+, since [\d:]+, by 'yes, record'\)/;
-	expect(on.text).toMatch(words);
+	const since =
+		/^recording on for project \(all its checkouts\) \(rec \d+, since [\d:]+\)/;
+	expect(on.text).toMatch(since);
 	expect(on.text).toContain("every run is kept until: gbench record off");
-	expect(Recording.briefLine(records)).toMatch(words);
-	expect(Recording.onSinceOf(records)).toMatch(words);
-	await recordVerb(context, {
-		...request(["on"]),
-		flags: { ok: "other words" },
-	});
-	expect(Recording.briefLine(records)).toContain("by 'yes, record'");
+	expect(Recording.briefLine(records)).toMatch(since);
+	expect(Recording.onSinceOf(records)).toMatch(since);
 	await recordVerb(context, request(["off"]));
 	expect(Recording.onSinceOf(records)).toBeUndefined();
 	expect(Recording.briefLine(records)).toStartWith("recording: off");
-	await recordVerb(context, { ...request(["on"]), flags: { ok: "again" } });
-	expect(Recording.briefLine(records)).toContain("by 'again'");
 });
 
 test("V4-7: off, the line says the last recording and the runs it kept, the one line the brief and the page say", async () => {
@@ -135,11 +178,11 @@ test("V4-7: off, the line says the last recording and the runs it kept, the one 
 		Recording.statusLine(records),
 	);
 	expect(Recording.briefLine(records)).toContain(
-		"ask the human to press Record on the page",
+		"to keep runs: gbench record on, or Record on the page",
 	);
 });
 
-test("V4-7b: the page's Record switch stamps its recording by the page; the CLI's words win when given first", async () => {
+test("V4-7b: the page's Record switch stamps its recording by the page; never one the CLI turned on", async () => {
 	const { records, context } = freshProject();
 	Recording.start(context, "the page");
 	expect(Recording.onSinceOf(records)).toMatch(/, by the page\)/);
@@ -147,7 +190,6 @@ test("V4-7b: the page's Record switch stamps its recording by the page; the CLI'
 	expect(Recording.onSinceOf(records)).toBeUndefined();
 	await recordVerb(context, request(["on"]));
 	Recording.start(context, "the page");
-	expect(Recording.onSinceOf(records)).toContain("by 'yes, record'");
 	expect(Recording.onSinceOf(records)).not.toContain("by the page");
 });
 
@@ -155,7 +197,7 @@ test("T116a: on with no hooked app running says so, never taken for a capture un
 	const { records, context } = freshProject();
 	await recordVerb(context, request(["on"]));
 	expect(Recording.briefLine(records)).toMatch(
-		/by 'yes, record'\) \(no hooked app running\)$/,
+		/since [\d:]+\) \(no hooked app running\)$/,
 	);
 	// this test's own process as the hooked app, its capture file here
 	mkdirSync(records.project.captureFolder, { recursive: true });
@@ -163,7 +205,7 @@ test("T116a: on with no hooked app running says so, never taken for a capture un
 		join(records.project.captureFolder, `${process.pid}.jsonl`),
 		"",
 	);
-	expect(Recording.briefLine(records)).toMatch(/by 'yes, record'\)$/);
+	expect(Recording.briefLine(records)).toMatch(/since [\d:]+\)$/);
 });
 
 test("record <n> --from/--to reads a local time window; a time it cannot read is refused", async () => {
@@ -348,7 +390,7 @@ test("the poll lists runs from stored rows only: no run summed, the switch besid
 	expect(state.runs[0]).not.toHaveProperty("readFromState");
 });
 
-test("store-capture §5: record on writes hook.json (served ids, seed declarations, dataVersion), rewritten when gbench.json changes; off takes it out", async () => {
+test("store-capture §5: record on writes hook.json (served ids, seed declarations), rewritten when gbench.json changes; off takes it out", async () => {
 	const { records, context, folder } = freshProject();
 	writeFileSync(
 		join(folder, "langgraph.json"),
@@ -359,7 +401,6 @@ test("store-capture §5: record on writes hook.json (served ids, seed declaratio
 	writeFileSync(
 		join(folder, "gbench.json"),
 		JSON.stringify({
-			dataVersion: "3",
 			store: { seed: [["documents", "{userId}"]] },
 		}),
 	);
@@ -368,14 +409,13 @@ test("store-capture §5: record on writes hook.json (served ids, seed declaratio
 	expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({
 		servedGraphs: ["intake", "application"],
 		seed: [["documents", "{userId}"]],
-		dataVersion: "3",
 	});
 	writeFileSync(
 		join(folder, "gbench.json"),
-		JSON.stringify({ dataVersion: "4" }),
+		JSON.stringify({ store: { seed: [["profile"]] } }),
 	);
 	Recording.keepHookSettings(records);
-	expect(JSON.parse(readFileSync(file, "utf8")).dataVersion).toBe("4");
+	expect(JSON.parse(readFileSync(file, "utf8")).seed).toEqual([["profile"]]);
 	await recordVerb(context, request(["off"]));
 	expect(existsSync(file)).toBe(false);
 });
@@ -401,11 +441,10 @@ test("store-capture §5: a gbench.json refused leaves no hook.json, and the brie
 		true,
 	);
 	// V1-21: refused once one was written, it goes: the hook goes idle (`store_idle`), as said
-	writeFileSync(
-		join(folder, "gbench.json"),
-		JSON.stringify({ dataVersion: 7 }),
+	writeFileSync(join(folder, "gbench.json"), JSON.stringify({ tags: 7 }));
+	expect(Recording.briefLine(records)).toContain(
+		"tags is the path of a program",
 	);
-	expect(Recording.briefLine(records)).toContain("dataVersion is a string");
 	expect(existsSync(join(records.project.captureFolder, "hook.json"))).toBe(
 		false,
 	);

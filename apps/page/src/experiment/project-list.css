@@ -1,4 +1,4 @@
-/* A state in a word, its mark beside it: hollow not started, half left where it stands, full at work or done. */
+/* A state in a word, its mark beside it: hollow with nothing at work, half left where it stands, full at work or done. */
 .pl-state {
 	color: var(--state);
 	font-weight: 500;
@@ -14,14 +14,14 @@
 .pl-state.draft {
 	--state: var(--wait);
 }
-.pl-state.draft i {
+:is(.pl-state.draft, .pl-state.idle) i {
 	background: none;
 	box-shadow: inset 0 0 0 1.5px var(--state);
 }
 .pl-state.running {
 	--state: var(--acc);
 }
-.pl-state.stopped {
+:is(.pl-state.idle, .pl-state.stopped) {
 	--state: var(--mute);
 }
 .pl-state.stopped i {

@@ -7,7 +7,6 @@ import {
 	type JudgeStanding,
 	missingText,
 	spreadWordsOf,
-	tooLongText,
 } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
 import {
@@ -33,7 +32,7 @@ const spreadSentenceOf = (verdict: CriterionVerdict) => {
 	return words && `${words[0]?.toUpperCase()}${words.slice(1)}.`;
 };
 
-/** What one result rests on: its cases, its interval and the original's own spread, what could still hide, its judge, the version it was built on. */
+/** What one result rests on: its cases, its interval and the original's own spread, what could still hide, its judge, another version it was judged beside. */
 export function resultDetailsOf(
 	verdict: CriterionVerdict,
 	judge?: JudgeStanding,
@@ -82,13 +81,12 @@ export function comparisonDetailsOf({
 			(each) =>
 				`${missingText(each)}: ${[...each.cases, ...each.short].join(", ")}${each.why ? ` (${each.why})` : ""}`,
 		),
-		...(comparison.tooLong ?? []).map(tooLongText),
 		comparison.leftOut.length > 0 &&
 			`${countOf(comparison.leftOut.length, "output")} not judged: ${[...new Set(comparison.leftOut.map((each) => each.why))].join("; ")}.`,
 		!comparison.selfCheck &&
 			`${countOf(tried, "version")} tried${comparison.triedSince ? `, ${comparison.triedSince} more since` : ""}.`,
 		comparison.look &&
-			`The held-back cases have been looked at ${countOf(comparison.look, "time")}.`,
+			`The cases that confirm it have been looked at ${countOf(comparison.look, "time")}.`,
 		comparison.judging &&
 			`These replays have been judged ${countOf(comparison.judging, "time")}.`,
 		!comparison.selfCheck &&

@@ -105,3 +105,18 @@ test("T131: a whole graph's cases are joined by input only on the same seed: 12 
 		]),
 	).toBe(2);
 });
+
+test("a tag never splits a thread: its turns are one conversation whichever of them are tagged, under the first group named", () => {
+	const at = (minute: number) => `2026-12-19T10:0${minute}:00.000Z`;
+	const turns = [
+		caseOf(1, { thread: "ana", startedAt: at(1), group: "ana" }),
+		caseOf(2, { thread: "ana", startedAt: at(2) }),
+		caseOf(3, { thread: "ana", startedAt: at(3), group: "somebody else" }),
+		// the same person on another thread (T14)
+		caseOf(4, { thread: "ana again", startedAt: at(4), group: "ana" }),
+		caseOf(5, { thread: "ben", startedAt: at(5) }),
+	];
+	expect(threadsIn(turns)).toBe(2);
+	expect(threadsIn(turns.toReversed())).toBe(2);
+	expect(Cases.threadsOf(turns.toReversed()).get("c3")).toBe("ana");
+});

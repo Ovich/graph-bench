@@ -3,15 +3,17 @@
 
 import { existsSync } from "node:fs";
 import {
+	type ConversationThere,
 	EXIT,
 	type ExperimentStage,
+	NOT_JUDGED,
+	noneWordsOf,
 	questionWordOf,
-	TO_JUDGE,
 	type VerbAnswer,
 	type VerbRequest,
 	versionMissOf,
 } from "@graph-bench/contracts";
-import { Cases } from "../cases";
+import { Cases, inFewWords } from "../cases";
 import {
 	Compare,
 	judgesOf,
@@ -30,24 +32,35 @@ import type {
 	SampleRecord,
 	VersionRecord,
 } from "../records";
-import { FIX_AT_LOAD, Versions, type VersionsAt } from "../versions";
+import { FIX_AT_LOAD, Versions } from "../versions";
+import { casesThere, playNext } from "./cases-picked";
+import { conversationsOf } from "./conversations-there";
 import { mostKeptGraphOf } from "./draft";
 import {
 	experimentOfVersion,
 	originalIn,
 	originalsOf,
+	referenceOf,
 	samplesOf,
 	stateOf,
 } from "./experiment-state";
 import { confirmingOf } from "./finished";
+import {
+	firstCaseLine,
+	itselfOf,
+	originalLines,
+	stoppedLines,
+	unjudgedLines,
+} from "./original-alone";
 import { Overview } from "./overview";
-import { shortList } from "./plan";
 import { rubricLines, rubricsOf } from "./rubric-history";
-import { judgedOnOf, setAsideIn, setAsideLines } from "./set-aside";
+import { shortList } from "./short-list";
 import { callShownLines, caseOf, shownLines } from "./show-case";
 import { stageTimeLine } from "./stage-times";
+import { comparisonOf, newestComparisonOf } from "./standing-comparison";
 import {
-	comparisonOf,
+	EARLIER_QUESTIONS,
+	identicalTexts,
 	leftText,
 	nextOfVerdict,
 	pageOf,
@@ -58,6 +71,7 @@ import {
 	versionLine,
 } from "./verdict";
 import { experimentOfWords } from "./version-numbers";
+import { confirmingOn, wantedOf } from "./waves";
 import { Work } from "./work";
 import { nextVersionOn } from "./work-folder";
 
@@ -215,7 +229,7 @@ function lookUnheldAnswer(
 	const { records } = context;
 	const record = records.versions.get(version) as VersionRecord;
 	const log = Versions.serverLogOf(records, record);
-	const [firstCase = ""] = experiment.setup.cases.tuning;
+	const [firstCase = ""] = casesThere(context, experiment).order;
 	const hasLog = existsSync(log);
 	// fixed, it is another commit: tried again from its folder, as the caller reaches it, as try says it (V8-7)
 	const again = gbenchLine(
@@ -231,7 +245,9 @@ function lookUnheldAnswer(
 			[version, record.why].filter(Boolean).join(" · "),
 			`  no replay kept${hasLog ? `: its server never answered; its log: ${log}` : ""}`,
 		].join("\n"),
-		hasLog ? [FIX_AT_LOAD, again] : [again],
+		hasLog && !Versions.endedOnItsAddressFile(log)
+			? [FIX_AT_LOAD, again]
+			: [again],
 		EXIT.done,
 	);
 }
@@ -269,32 +285,50 @@ function keptText(
 	return `${plural(samples.length, "replay")} kept${first ? `; one is read with ${gbenchLine("show", `${version}/${first.caseName}`)}` : ""}`;
 }
 
-/** `held back: 24 replays of 8 conversations, made by finish: seeded-hotel, r12, …; one is read with gbench show v2/seeded-hotel`
- * (T48): the replays `finish` made, by case, none where it made none; `none held back: 24 new replays of …` where none was
- * (T105, V1-57). */
-function heldBackLines(
+/** `to confirm: 24 replays of 8 conversations, made by finish: seeded-hotel, r12, …; one is read with gbench show v2/seeded-hotel`
+ * (T48): the replays `finish` made, by case, none where it made none. */
+function confirmingLines(
 	records: Records,
 	{ n, setup }: ExperimentRecord,
 	version: string,
 ): string[] {
-	// on the conversations held back, and those made anew to confirm where none was
-	const test = new Set(setup.cases.test ?? []);
-	const held = [
-		...samplesOf(records, n, version).filter(({ caseName }) =>
-			test.has(caseName),
-		),
-		...samplesOf(records, n, version, true),
-	];
+	const confirming = new Set(
+		setup.versions.flatMap((each) => [...confirmingOn(setup, each).keys()]),
+	);
+	const tried = wantedOf(setup, version);
+	const held = samplesOf(records, n, version).filter(
+		({ caseName }) => confirming.has(caseName) && !tried.has(caseName),
+	);
 	const names = [...new Set(held.map(({ caseName }) => caseName))];
-	// T123: counted in conversations, as finish and the dry run count those held back
+	// T123: counted in conversations, as finish counts them
 	const { threads } = Cases.countedOf(Cases.named(records, names));
 	const [first] = names;
 	return first
 		? [
-				`  ${test.size ? "held back" : "none held back"}: ${plural(held.length, test.size ? "replay" : "new replay")} of ${plural(threads, "conversation")}, made by finish: ${shortList(names)}; one is read with ${gbenchLine("show", `${version}/${first}`)}`,
+				`  to confirm: ${plural(held.length, "replay")} of ${plural(threads, "conversation")}, made by finish: ${shortList(names)}; one is read with ${gbenchLine("show", `${version}/${first}`)}`,
 			]
 		: [];
 }
+
+/** `  "I ran the kitchen of a 40-seat…" · 9 runs · 3 replays`, as the page's list says it. */
+const conversationLine = ({
+	title,
+	said,
+	runs,
+	replays,
+}: ConversationThere): string =>
+	`  ${[
+		...(title ? [title] : []),
+		`"${inFewWords(said)}"`,
+		plural(runs, "run"),
+		...(replays?.done
+			? [
+					replays.done < replays.of
+						? `${replays.done} of ${plural(replays.of, "replay")}`
+						: plural(replays.done, "replay"),
+				]
+			: []),
+	].join(" · ")}`;
 
 /** Where it stands: the goal, each version with one word a question, what is under way. */
 function standsAnswer(
@@ -303,34 +337,44 @@ function standsAnswer(
 ): VerbAnswer {
 	const { records } = context;
 	const state = stateOf(records, experiment);
-	const { address, phase, question, cases, goodEnough, samples } = state;
-	const setAside = setAsideIn(experiment);
-	const versions = state.versions.filter(
-		(each) => !each.original && !setAside.has(each.name),
-	);
+	const { address, phase, question, goodEnough, samples } = state;
+	const versions = state.versions.filter((each) => !each.original);
 	const original = originalIn(records, experiment);
 	const stage = phase === "running" ? Overview.stageNow(records) : undefined;
 	// T149: where it stands, its stages timed by its records, as the page's stage carries it
 	const stood = Overview.stageIn(records, experiment);
 	const newest = versions.at(-1);
 	const firstNext = Overview.nextLineOf(stage);
+	const {
+		cases,
+		recorded,
+		conversations = [],
+		noCase,
+	} = conversationsOf(records, experiment);
+	// a conversation is a case (runs-cases-waves#D6): those its versions ran on, of those there are, as the page counts
+	const casesText = !recorded
+		? noneWordsOf("case", phase)
+		: cases && cases < recorded
+			? `${cases} of ${recorded} cases`
+			: plural(recorded, "case");
 	return answerOf(
 		context,
 		"show",
 		[
 			`${address} ${Overview.stateWordOf(records, phase, stage)}: ${question}`,
-			`  works on ${state.workOn}, ${cases.test ? `${plural(cases.tuning.threads, "conversation")}, ${cases.test.threads} held back` : plural(cases.tuning.count, "case")}`,
+			`  works on ${state.workOn}, ${casesText}`,
 			...(state.rubrics.length > 1
 				? rubricLines(state).map((each) => `  ${each}`)
 				: [
-						`  asks ${state.rubric.criteria.map(({ name }) => name).join(", ")}`,
+						state.rubric.criteria.length
+							? `  asks ${state.rubric.criteria.map(({ name }) => name).join(", ")}`
+							: `  ${noneWordsOf("question", phase)}`,
 					]),
-			...versions.map(({ name }) =>
-				versionLine(records, experiment.n, original, name),
-			),
-			...setAsideLines(experiment),
+			...(noCase ? [`  ${noCase.why}`] : []),
+			...conversations.map(conversationLine),
+			...versions.map(({ name }) => versionLine(records, experiment, name)),
 			...(goodEnough ? [`  good enough: ${goodEnough}`] : []),
-			...heldBackLines(records, experiment, original),
+			...confirmingLines(records, experiment, original),
 			`  ${plural(samples.own, "replay")}${samples.reused ? `, ${samples.reused} reused` : ""} · ${moneyText(state.spent)} · ${leftText(records)}`,
 			// T149, T150: each stage begun, timed by its records; the one under way its time left and how it was told
 			...(stood.times ?? []).map((each) => `  ${stageTimeLine(each)}`),
@@ -344,7 +388,9 @@ function standsAnswer(
 			newest
 				? `gbench show ${newest.name}`
 				: phase === "running"
-					? nextVersionOn(context, original).line
+					? recorded
+						? nextVersionOn(context, original).line
+						: (noCase?.next ?? playNext(records))
 					: "gbench start --help",
 		],
 		EXIT.done,
@@ -358,7 +404,6 @@ function versionAnswer(
 	version: string,
 ): VerbAnswer {
 	const { records } = context;
-	const at: VersionsAt = Versions.at(context);
 	// T122: an ended experiment takes no try: its show is the next line, its version read at its last comparison
 	const isEnded = experiment.state === "ended";
 	// m10: an ended experiment's version goes on into one of its cases, never back at the experiment's show
@@ -373,11 +418,18 @@ function versionAnswer(
 		return originalAnswer(context, experiment, version);
 	const verdict = verdictOf(
 		records,
-		at,
 		experiment,
 		version,
 		isEnded ? confirmingOf(records, experiment, version) : undefined,
 	);
+	if (!verdict && !experiment.setup.rubric.criteria.length)
+		return answerOf(
+			context,
+			"show",
+			unjudgedLines(records, experiment, version).join("\n"),
+			[firstCaseLine(experiment, version)],
+			EXIT.done,
+		);
 	if (!verdict)
 		return answerOf(
 			context,
@@ -385,7 +437,8 @@ function versionAnswer(
 			[
 				`${version} · ${keptText(version, samplesOf(records, experiment.n, version))}`,
 				"  not judged yet",
-				...heldBackLines(records, experiment, version),
+				...stoppedLines(records, experiment, version),
+				...confirmingLines(records, experiment, version),
 			].join("\n"),
 			[tryLine],
 			EXIT.done,
@@ -395,14 +448,20 @@ function versionAnswer(
 		record ? judgesOf(records, record) : {},
 	).filter(([, { of }]) => of);
 	const differ = record ? labelledOtherwise(records, record) : {};
+	// the result stands while a new wave's files wait for their judges
+	const newest = newestComparisonOf(
+		records,
+		experiment,
+		referenceOf(records, experiment, version),
+		version,
+	);
 	const isWaiting =
-		record !== undefined &&
-		(Work.judgedFor(records)?.includes(record.n) ?? true) &&
-		Compare.waitingFiles(records, record).length > 0;
-	const isSetAside = setAsideIn(experiment).has(version);
-	const judgedOn = judgedOnOf(records, experiment, version);
+		newest !== undefined &&
+		(Work.judgedFor(records)?.includes(newest.n) ?? true) &&
+		Compare.waitingFiles(records, newest).length > 0;
 	const isEarlier =
-		judgedOn !== undefined && judgedOn < rubricsOf(experiment.setup).length;
+		record !== undefined &&
+		record.setup.rubric < rubricsOf(experiment.setup).length;
 	const [head = "", ...rest] = verdictLines(records, verdict);
 	const next = isWaiting
 		? { line: "gbench judge" }
@@ -414,17 +473,11 @@ function versionAnswer(
 			context,
 			"show",
 			[
-				[
-					head,
-					...(isSetAside || isEarlier
-						? [
-								`${isSetAside ? "set aside, " : ""}its results from questions ${judgedOn}`,
-							]
-						: []),
-				].join(" · "),
+				[head, ...(isEarlier ? [EARLIER_QUESTIONS] : [])].join(" · "),
+				...stoppedLines(records, experiment, version),
 				...rest,
 				...judgingLines(records, experiment, verdict),
-				...heldBackLines(records, experiment, version),
+				...confirmingLines(records, experiment, version),
 				...labelled.flatMap(([name, { same, of }]) => [
 					`  "${name}": the person and its judge agree on ${same} of ${of} pairs`,
 					...(differ[name] ?? []).map(
@@ -442,7 +495,7 @@ function versionAnswer(
 	};
 }
 
-/** C3-7: the original read like a version: its replays kept, its cases, those held back; the newest version next. */
+/** C3-7: the original read like a version: its replays kept, its cases, those that confirmed a version; the newest version next. */
 function originalAnswer(
 	context: VerbContext<Records>,
 	experiment: ExperimentRecord,
@@ -451,17 +504,18 @@ function originalAnswer(
 	const { records } = context;
 	const samples = samplesOf(records, experiment.n, original);
 	const cases = [...new Set(samples.map(({ caseName }) => caseName))];
-	const setAside = setAsideIn(experiment);
+	const isJudged = itselfOf(records, experiment) !== undefined;
 	const newest = stateOf(records, experiment)
-		.versions.filter((each) => !each.original && !setAside.has(each.name))
+		.versions.filter((each) => !each.original)
 		.at(-1);
 	return answerOf(
 		context,
 		"show",
 		[
-			`${original} · ${keptText(original, samples)}`,
-			...(cases.length ? [`  cases: ${shortList(cases)}`] : []),
-			...heldBackLines(records, experiment, original),
+			...originalLines(records, experiment),
+			`  ${keptText(original, samples)}`,
+			...(isJudged && cases.length ? [`  cases: ${shortList(cases)}`] : []),
+			...confirmingLines(records, experiment, original),
 		].join("\n"),
 		[
 			newest
@@ -492,7 +546,7 @@ function judgingLines(
 ): string[] {
 	if (
 		experiment.state !== "running" ||
-		!verdict.questions.some(({ says }) => says === TO_JUDGE)
+		!verdict.questions.some(({ says }) => says === NOT_JUDGED)
 	)
 		return [];
 	const { halt, waiting } = Overview.stageIn(records, experiment);
@@ -565,9 +619,7 @@ function caseAnswer(
 		Number.isNaN(replay) ? undefined : replay,
 	);
 	if (!shown) {
-		const there = [false, true].flatMap((isFresh) =>
-			samplesOf(records, experiment.n, version, isFresh),
-		);
+		const there = samplesOf(records, experiment.n, version);
 		const cases = [...new Set(there.map(({ caseName }) => caseName))];
 		// T122: a case not there: the one meant, its line the next
 		// m9: within two edits, else the case its last part names (`intake-u3` for `u3`)
@@ -615,12 +667,7 @@ function caseAnswer(
 			context,
 			"show",
 			[
-				...shownLines(
-					records,
-					shown,
-					experiment,
-					originalIn(records, experiment),
-				),
+				...shownLines(records, shown, experiment),
 				...(next?.asks ? [`  ${next.asks}`] : []),
 			].join("\n"),
 			[...(next ? [next.line] : []), `gbench show ${version}`],
@@ -721,6 +768,9 @@ function againstAnswer(
 				"says" in each
 					? `  ${each.question}: ${forward ? "" : `${judgedOne} `}${each.says}`
 					: `  ${each.question}: ${version} ${each.sides[version] ?? "not asked"} · ${against} ${each.sides[against] ?? "not asked"}`,
+			),
+			...identicalTexts(betweenState?.verdicts ?? []).map(
+				(each) => `  ${each}`,
 			),
 		].join("\n"),
 		[`gbench show ${version}`],

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { reasonInNames } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Answer } from "./calibration-screen";
-import { askedIn, ReadableOutput } from "./readable-output";
+import { ReadableOutput } from "./readable-output";
 
 test("a messages state reads as a transcript: roles, text, tool calls as chips, never the stored JSON", () => {
 	const html = renderToStaticMarkup(
@@ -74,19 +74,6 @@ test("an answer alone is read as it is: no role over it, nor the key it stands u
 	expect(more.match(/It comes Monday\./g)).toHaveLength(1);
 });
 
-test("what was asked: the last thing a person wrote in the input, itself or under a key; nothing where none did", () => {
-	const messages = [
-		{ type: "human", content: "Where is it?" },
-		{ type: "ai", content: "On its way." },
-		{ type: "human", content: "When?" },
-		{ type: "ai", content: "Monday." },
-	];
-	expect(askedIn(messages)).toBe("When?");
-	expect(askedIn({ order: 12, messages })).toBe("When?");
-	expect(askedIn({ order: 12 })).toBeUndefined();
-	expect(askedIn(null)).toBeUndefined();
-});
-
 test("a pairwise reason in A/B terms reads in the versions' names for its order", () => {
 	expect(
 		reasonInNames("A calls the tool; B ignores it", "a", "original", "v2"),
@@ -94,6 +81,21 @@ test("a pairwise reason in A/B terms reads in the versions' names for its order"
 	expect(reasonInNames("reply A ignores; B calls", "b", "original", "v2")).toBe(
 		"v2 ignores; original calls",
 	);
+});
+
+test("a structured answer's words are read once: a lone text with no key over it, the whole JSON waiting behind raw", () => {
+	const summary =
+		"Electrician to network engineer, moving on. Worked six years on it.";
+	const html = renderToStaticMarkup(<ReadableOutput output={{ summary }} />);
+	expect(html.split("Worked six years").length).toBe(2);
+	expect(html).not.toContain(">summary<");
+	expect(html).not.toContain('data-testid="json-viewer"');
+	expect(html).toContain('data-testid="raw-output-toggle"');
+	const two = renderToStaticMarkup(
+		<ReadableOutput output={{ summary, note: "two weeks" }} />,
+	);
+	expect(two).toContain(">summary<");
+	expect(two).toContain(">note<");
 });
 
 test("the labels page reads an output as the case panel does: a step's fields as what they hold, a text as it is", () => {

@@ -174,7 +174,9 @@ test.skipIf(!stub)(
 				.replace(
 					'"<fill: a name>": "<fill: which of two is better, a question in plain words>"',
 					"true to the documents: Which profile says only what its documents say?",
-				),
+				)
+				// recorded before it opens
+				.replace("agent:\n", "agent:\n  cases: { from: recording:1 }\n"),
 		);
 		const said: string[] = [];
 		try {
@@ -185,7 +187,7 @@ test.skipIf(!stub)(
 				"--wait",
 				"5",
 			);
-			expect(started.out).toContain("exp:1 started");
+			expect(started.out).toContain("exp:1 opened");
 			const work = join(scratch, "work");
 			git(folder, "worktree", "add", "-q", work, "-b", "work", "HEAD");
 			const graphFile = join(work, "src", "intake", "graph.ts");
@@ -204,7 +206,16 @@ test.skipIf(!stub)(
 				"a version",
 			);
 			// 12 a case, one case (H-1: the invocations differ only in writes no run reads): the original's first, then v1's 12
-			const tryLine = ["try", work, "--replays", "12", "--wait", "8"];
+			const tryLine = [
+				"try",
+				work,
+				"--cases",
+				"1",
+				"--replays",
+				"12",
+				"--wait",
+				"8",
+			];
 			const cut = gbench(...tryLine);
 			let v1In = 0;
 			for (let tick = 0; tick < 300 && v1In < 4; tick++) {

@@ -92,7 +92,7 @@ test.skipIf(skipped !== undefined)(
 			} as CaseRecord;
 			await Versions.pinOriginal(at, "HEAD");
 			const sender = replaySender(records, at, { safe: [] });
-			const target = await sender.check(found, "original");
+			const target = await sender.check("original", [found]);
 			// four replays at once: the case's own seed, which never read w-0 (H-1: nor did the app), two holding w-0 with
 			// another text, one holding its namespace whole without it
 			const writes = ["profile_writes", "u1"];

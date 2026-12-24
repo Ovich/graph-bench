@@ -70,8 +70,10 @@ export const invokedLine = (line: string, command = invokedCommand()): string =>
 export const askLine = (...words: string[]): string =>
 	`${gbenchLine(...words)} --ok '<their words>'`;
 
-/** Recording is the person's switch (CLI decision 2): their yes, in their words, rides on the line. */
-export const RECORD_ON_LINE = askLine("record", "on");
+/** What keeps the runs to come; it asks for nobody's yes (runs-cases-waves#D8). */
+export const RECORD_ON_LINE = gbenchLine("record", "on");
+/** What keeps the model calls of an app played: its server loads the capture hook. */
+export const CAPTURE_ON_LINE = gbenchLine("capture", "on");
 
 /** The hint in a `next:` line's place when a value cannot be printed to run (fixes#D1, w3-R9). */
 export function notRunnableLine(verb: string | undefined): string {

@@ -16,6 +16,7 @@ import {
 	replaysTimedOf,
 	stageTimeLine,
 	stageTimesOf,
+	startTimesOf,
 } from "./stage-times";
 import { Work } from "./work";
 
@@ -36,7 +37,7 @@ const timesOf = (shop: Shop, version: string) =>
 
 test("T149: each stage done carries its start and how long it took, in show and the API", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", SOONER)));
 	const times = timesOf(shop, "v1");
 	expect(times.map(({ name }) => name)).toEqual([
@@ -52,6 +53,15 @@ test("T149: each stage done carries its start and how long it took, in show and 
 	const [original] = times as [
 		StageTimes & { startedAt: string; endedAt: string },
 	];
+	// its start is its line's, until the first replay it sent
+	const { start } =
+		(
+			Overview.of(shop.records).experiments[0] as OverviewExperiment
+		).versions.find(({ name }) => name === "v1")?.stage ?? {};
+	expect(start?.endedAt).toBe(original.startedAt);
+	expect(Date.parse(start?.startedAt ?? "")).toBeLessThanOrEqual(
+		Date.parse(original.startedAt),
+	);
 	expect(showOf(shop)).toContain(
 		`  original replays · done · ${durationWords(Date.parse(original.endedAt) - Date.parse(original.startedAt))} · from ${clockOf(original.startedAt)}`,
 	);
@@ -78,7 +88,8 @@ test("T149: each stage done carries its start and how long it took, in show and 
 
 test("D2-6: replays reused from an earlier experiment: their stage says how many, no time of this one's", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
+	await shop.judged(shop.tryIt(shop.worktree("a", SOONER)));
 	const experiment = shop.records.experiments.list()[0] as ExperimentRecord;
 	const held = heldReplays(shop.records, experiment).filter(
 		(each) => each.version === "original",
@@ -86,11 +97,13 @@ test("D2-6: replays reused from an earlier experiment: their stage says how many
 	// as exp:2 reads them: every one came in before it opened
 	const later = { opened: "2999-01-01T00:00:00.000Z" };
 	const timed = replaysTimedOf(shop.records, later, held);
-	expect(timed).toEqual({ doneAt: [], reused: held.length });
+	expect(timed).toMatchObject({ doneAt: [], reused: held.length });
+	expect(timed.startedAt).toBeUndefined();
 	const { times } = stageTimesOf(
 		{
 			at: 1,
 			name: "original replays",
+			doing: "replaying",
 			done: held.length,
 			of: held.length,
 			timed,
@@ -103,6 +116,8 @@ test("D2-6: replays reused from an earlier experiment: their stage says how many
 		done: held.length,
 		of: held.length,
 		reused: held.length,
+		// the box says since when
+		reusedFrom: expect.any(String),
 	});
 	// its own experiment sent them: none reused
 	expect(replaysTimedOf(shop.records, experiment, held).reused).toBeUndefined();
@@ -110,7 +125,7 @@ test("D2-6: replays reused from an earlier experiment: their stage says how many
 
 test("T149, T150: the stage under way: its count, time so far, start and time left with how it was told, alike in show, the bare status, the try line and the API; a new process says the same", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	const seen: {
 		times?: StageTimes;
 		show: string;
@@ -137,12 +152,12 @@ test("T149, T150: the stage under way: its count, time so far, start and time le
 		}
 	};
 	await shop.judged(shop.tryIt(shop.worktree("a", SOONER)));
-	// before 2 are in: estimating
-	expect(seen[0]?.times?.left).toEqual({
+	// v1's first, after the original's: before 2 are in, estimating
+	expect(seen[1]?.times?.left).toEqual({
 		words: "estimating…",
 		how: "told once 2 replays are in",
 	});
-	expect(seen[0]?.doing).toEndWith(", estimating…");
+	expect(seen[1]?.doing).toEndWith(", estimating…");
 	const later = seen.find(
 		({ times }) => times?.left && times.left.words !== "estimating…",
 	);
@@ -207,6 +222,7 @@ test("V8-8: a stage begun on an earlier line counts its time so far from this li
 		{
 			at: 2,
 			name: "v1 replays",
+			doing: "replaying",
 			done: 4,
 			of: 4,
 			timed: {
@@ -238,7 +254,7 @@ test("T149: a time the records lack (older ones) is not said, never guessed", as
 		}),
 	).toBe("v1 replays · 1 of 24 · estimating…: told once 2 replays are in");
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", SOONER)));
 	// answers read in before their times were recorded
 	const database = new Database(
@@ -253,3 +269,20 @@ test("T149: a time the records lack (older ones) is not said, never guessed", as
 		`  judging · done · from ${clockOf(judging?.startedAt as string)}`,
 	);
 }, 60_000);
+
+test("a version's start: from its line's, never a later one's, to the first replay it sent; none where nothing was sent or the line isn't known", () => {
+	const at = (ms: number) => ({ startedAt: ms, doneAt: [] });
+	const said = (startedAt: number, endedAt: number) => ({
+		startedAt: new Date(startedAt).toISOString(),
+		endedAt: new Date(endedAt).toISOString(),
+	});
+	expect(startTimesOf(at(500), at(400), [100, 300, 900])).toEqual(
+		said(300, 400),
+	);
+	// the original's replays are an earlier line's
+	expect(startTimesOf(at(500), at(200), [100, 300, 900])).toEqual(
+		said(300, 500),
+	);
+	expect(startTimesOf(at(500), undefined, [600])).toBeUndefined();
+	expect(startTimesOf({ doneAt: [] }, at(400), [100])).toBeUndefined();
+});

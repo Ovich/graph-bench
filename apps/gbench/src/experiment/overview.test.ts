@@ -19,7 +19,7 @@ const versionIn = (shop: Shop, name: string) =>
 
 async function shopStarted() {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	return shop;
 }
 
@@ -31,12 +31,14 @@ test("what an experiment is, each version's result against the original, and its
 		phase: "running",
 		step: "shop/write",
 		final: "shop/send",
-		cases: 12,
+		cases: 0,
+		stage: { words: "no version tried yet" },
 		comparisons: [],
 	});
 	expect(seen(shop).best).toBeUndefined();
 	await shop.judged(shop.tryIt(shop.worktree("a", SOONER)));
 	await shop.judged(shop.tryIt(shop.worktree("b", COLDER, "a")));
+	await shop.judged(shop.tryIt("v2", { against: "v1" }));
 	const { versions, comparisons, best, questions } = seen(shop);
 	expect(questions.map(({ name }) => name)).toEqual([
 		"says when",
@@ -48,10 +50,12 @@ test("what an experiment is, each version's result against the original, and its
 		["v1", `it says: ${SOONER}`],
 		["v2", `it says: ${COLDER}`],
 	]);
-	// v2 was read against v1 too: its result is the one against the original
+	// v2 was last asked against v1: its result is that one
 	const result = comparisons.find(({ n }) => n === versions[2]?.result);
-	expect([result?.a, result?.b]).toEqual(["original", "v2"]);
-	expect(comparisons.some(({ a, b }) => a === "v1" && b === "v2")).toBe(true);
+	expect([result?.a, result?.b]).toEqual(["v1", "v2"]);
+	expect(comparisons.some(({ a, b }) => a === "original" && b === "v2")).toBe(
+		true,
+	);
 	expect(best).toEqual({
 		version: "v1",
 		results: [
@@ -74,11 +78,13 @@ test("what an experiment is, each version's result against the original, and its
 		best,
 		stage: {
 			at: 3,
-			done: 144,
-			of: 144,
+			// v2 against v1, its result: what it was judged on before is another's
+			done: 72,
+			of: 72,
 			unit: "judgments",
 			words: "v2 judged",
 			// T149: its stages timed by its records
+			start: { startedAt: expect.any(String), endedAt: expect.any(String) },
 			times: expect.any(Array),
 		},
 	});
@@ -91,7 +97,7 @@ test("T50: what stopped its line stands, with its cause and next line, on the ex
 		text: "v2's server stopped after 7 of 18 replays: exit 1, Cannot find module 'zod'\nits log: …",
 		next: ["gbench try v2"],
 	};
-	Halts.note(shop.records, "try", "gbench try v2", stopped);
+	Halts.note(shop.records, "try", stopped);
 	const halt = {
 		cause:
 			"v2's server stopped after 7 of 18 replays: exit 1, Cannot find module 'zod'",
@@ -101,7 +107,6 @@ test("T50: what stopped its line stands, with its cause and next line, on the ex
 		at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
 	};
 	expect(seen(shop).stage?.halt).toEqual(halt);
-	expect(versionIn(shop, "original")?.stage?.halt).toEqual(halt);
 	expect(
 		showExperiment(shop.context, {
 			verb: "show",
@@ -111,22 +116,22 @@ test("T50: what stopped its line stands, with its cause and next line, on the ex
 		}).text,
 	).toContain(`  stopped: ${halt.cause}`);
 	// a show is no line of the experiment's; a try that goes on clears it
-	Halts.note(shop.records, "show", "gbench show", stopped);
+	Halts.note(shop.records, "show", stopped);
 	expect(seen(shop).stage?.halt).toEqual(halt);
-	Halts.note(shop.records, "try", "gbench try v2", {
+	Halts.note(shop.records, "try", {
 		...stopped,
 		exit: EXIT.done,
 	});
 	expect(seen(shop).stage?.halt).toBeUndefined();
 	// a stop that waits on the person's yes says so: they act, not their agent
-	Halts.note(shop.records, "finish", "gbench finish v2", {
+	Halts.note(shop.records, "finish", {
 		exit: EXIT.refused,
-		text: "finish stopped before the held-back check: claude-haiku-5-5 has no price",
+		text: "finish stopped before the confirmation: claude-haiku-5-5 has no price",
 		next: ["gbench finish v2 --ok '<their words>'"],
 	});
 	expect(seen(shop).stage?.halt).toEqual({
 		cause:
-			"finish stopped before the held-back check: claude-haiku-5-5 has no price",
+			"finish stopped before the confirmation: claude-haiku-5-5 has no price",
 		next: "gbench finish v2 --ok '<their words>'",
 		who: "person",
 		at: expect.any(String),
@@ -140,7 +145,6 @@ test("V9-1: an --only look that fails keeps its failure to the look: the experim
 	Halts.note(
 		shop.records,
 		"try",
-		"gbench try ../v9-scratch --only r2",
 		{
 			exit: EXIT.failed,
 			text: "f045446 not ready: its server ended before it answered",
@@ -154,54 +158,28 @@ test("V9-1: an --only look that fails keeps its failure to the look: the experim
 		text: "v2's server stopped after 7 of 18 replays",
 		next: ["gbench try v2"],
 	};
-	Halts.note(shop.records, "try", "gbench try v2", stopped);
+	Halts.note(shop.records, "try", stopped);
 	const halt = seen(shop).stage?.halt;
 	expect(halt?.cause).toBe("v2's server stopped after 7 of 18 replays");
 	Halts.note(
 		shop.records,
 		"try",
-		"gbench try ../a --only r2",
 		{ exit: EXIT.done, text: "a · it says: Monday", next: [] },
 		look,
 	);
 	expect(seen(shop).stage?.halt).toEqual(halt);
 });
 
-test("D5-2: a no-progress stop's next is the line that goes on, in show and the brief, the page told it goes on; its judge files still said", async () => {
-	const { showExperiment: show } = await import("./show-verb");
-	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
-	// an earlier line's judge files left waiting
-	await shop.tryIt(shop.worktree("a", SOONER));
-	const goesOn = "gbench try v1 --until replays --replays 80";
-	Halts.note(shop.records, "try", goesOn, {
-		exit: EXIT.noProgress,
-		text: `no progress for 4 min · its server's log: C:/h/v1.log · 7 in flight: v1's server is up and answers nothing; what came in is kept, and ${goesOn} goes on`,
-		next: [goesOn],
-	});
-	const stage = seen(shop).stage;
-	expect(stage?.waiting).toMatch(/judge files? waiting: gbench judge$/);
-	expect(stage?.halt).toMatchObject({ next: goesOn, goesOn: true });
-	const shown = show(shop.context, {
-		verb: "show",
-		args: [],
-		flags: {},
-		folder: shop.folder,
-	});
-	expect(shown.next[0]).toBe(goesOn);
-	expect(Overview.nextLineOf(stage)).toBe(goesOn);
-}, 60_000);
-
 test("D2-2: a line stopped with its judge files waiting: the halted version's stage says them, as the experiment's does, its next `gbench judge`", async () => {
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	// no judging agent beside it: the line stops, its files left waiting
 	const stopped = await shop.tryIt(shop.worktree("a", SOONER));
 	expect(stopped.exit).toBe(4);
-	Halts.note(shop.records, "try", "gbench try v1", stopped);
+	Halts.note(shop.records, "try", stopped);
 	const experiment = seen(shop);
 	expect(experiment.stage?.waiting).toMatch(
-		/^\d+ judge files? waiting: gbench judge$/,
+		/^\d+ judge files? waiting(?: \(.*\))?: gbench judge$/,
 	);
 	const halted = versionIn(shop, "v1")?.stage;
 	expect(halted?.halt?.cause).toContain("no judging agent asked");
@@ -210,7 +188,7 @@ test("D2-2: a line stopped with its judge files waiting: the halted version's st
 
 test("D3-4: a version replayed, its judge files waiting and no line under way nor stopped, still shows its stage: judging, the files waiting", async () => {
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	// its line ended with its files left, no halt noted (an instance gone mid-line, a halt cleared since)
 	await shop.tryIt(shop.worktree("a", SOONER));
 	const experiment = seen(shop);
@@ -218,7 +196,9 @@ test("D3-4: a version replayed, its judge files waiting and no line under way no
 	const judging = versionIn(shop, "v1")?.stage;
 	expect(judging).toMatchObject({ at: 3, done: 0, unit: "judgments" });
 	expect(judging?.waiting).toBe(experiment.stage?.waiting);
-	expect(judging?.waiting).toMatch(/^\d+ judge files? waiting: gbench judge$/);
+	expect(judging?.waiting).toMatch(
+		/^\d+ judge files? waiting(?: \(.*\))?: gbench judge$/,
+	);
 }, 60_000);
 
 test("the version under way says how far its replays are, then its judges; nothing once the line has ended", async () => {
@@ -303,7 +283,7 @@ test("half a question's answers are no result: no mark, no best, until they are 
 	expect(seen(shop).best?.version).toBe("v1");
 });
 
-test("judged against the original and the version it was made from, one count to its end; the best changes with that end alone", async () => {
+test("judged against the original then against another version, each count whole from its start to its end; the best changes with that end alone", async () => {
 	const shop = await shopStarted();
 	await shop.judged(shop.tryIt(shop.worktree("a", COLDER)));
 	const before = seen(shop).best?.version;
@@ -320,9 +300,10 @@ test("judged against the original and the version it was made from, one count to
 	}, 1);
 	await shop.judged(shop.tryIt(shop.worktree("b", SOONER, "a")));
 	clearInterval(watching);
+	await shop.judged(shop.tryIt("v2", { against: "v1" }));
 	const drawn = seen(shop).comparisons.filter(({ b }) => b === "v2");
 	expect(drawn).toHaveLength(2);
-	// two comparisons, and one whole from the start to the end
+	// one count, whole from the start to the end
 	expect([...told].filter((each) => each.startsWith("of "))).toHaveLength(1);
 	expect([...told]).toContain(`${before}`);
 	expect([...told].filter((each) => !each.startsWith("of "))).toHaveLength(1);
@@ -340,27 +321,24 @@ test("judged against the original and the version it was made from, one count to
 	expect(seen(shop).ended).toBe("stopped");
 });
 
-test("a version can be read from before its first replay is in, as replays until a judge has answered", async () => {
+test("a version can be read from before its first replay is in, as replays until its comparison is drawn", async () => {
 	const shop = await shopStarted();
 	const told = new Set<string>();
 	const readable = () => versionIn(shop, "v1")?.unjudged ?? false;
 	shop.ways.onReplay = (id) =>
 		told.add(`${id.split("/")[2]} ${readable() ? "some in" : "none in"}`);
 	const made = shop.worktree("a", SOONER);
-	await shop.tryIt(made, { until: "replays" });
+	await shop.judged(shop.tryIt(made));
 	expect([...told]).toContain("v1 some in");
 	expect([...told]).not.toContain("v1 none in");
-	expect(versionIn(shop, "v1")).toMatchObject({ unjudged: true });
-	expect(versionIn(shop, "v1")?.result).toBeUndefined();
 	expect(versionIn(shop, "original")?.unjudged).toBeUndefined();
-	await shop.judged(shop.tryIt(made));
 	expect(versionIn(shop, "v1")?.unjudged).toBeUndefined();
 	expect(versionIn(shop, "v1")?.result).toBeDefined();
 });
 
-test("a version being finished: how far its replays held back are, then their judges; then confirmed, by both its comparisons", async () => {
+test("a version being finished: how far the replays that confirm it are, then their judges; then confirmed, by both its comparisons", async () => {
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	const made = shop.worktree("a", SOONER);
 	await shop.judged(shop.tryIt(made));
 	const told = new Set<string>();
@@ -369,11 +347,11 @@ test("a version being finished: how far its replays held back are, then their ju
 		if (progress) told.add(`${progress.doing} ${progress.done}/${progress.of}`);
 	};
 	shop.ways.onReplay = tell;
-	const line = shop.confirm(made);
+	const line = shop.confirm(made, "8");
 	const watching = setInterval(tell, 1);
 	await shop.judged(line);
 	clearInterval(watching);
-	// 8 conversations held back, 3 replays each
+	// 8 conversations no version ran on, 3 replays each
 	expect([...told].some((each) => /^replaying \d+\/24$/.test(each))).toBe(true);
 	expect([...told].some((each) => each.startsWith("judging "))).toBe(true);
 	expect(versionIn(shop, "v1")).toMatchObject({
@@ -387,13 +365,15 @@ test("a version being finished: how far its replays held back are, then their ju
 	expect(
 		comparisons
 			.filter(({ b }) => b === "v1")
-			.map(({ a, set }) => [a, set ?? "worked on"]),
+			.map(({ a, isConfirming }) => [
+				a,
+				isConfirming ? "confirms" : "worked on",
+			]),
 	).toEqual([
-		["original", "test"],
+		["original", "confirms"],
 		["original", "worked on"],
 	]);
-	expect([best?.version, phase]).toEqual(["v1", "ended"]);
-	expect(seen(shop)).toMatchObject({ ended: "finished", heldBack: 8 });
+	expect([best?.version, phase]).toEqual(["v1", "running"]);
 }, 20_000);
 
 test("a version confirmed is the best whatever else reads better; what was found of it last is said", async () => {
@@ -432,10 +412,10 @@ test("T116d: the brief's status lines: the instance idle, the running experiment
 	expect(Overview.briefLines(shop.records)).toEqual([
 		"instance: idle",
 		// V8-9, D5-1: no line at work: never running
-		"experiment exp:1 idle: original replayed",
+		"experiment exp:1 idle: no version tried yet",
 	]);
 	expect(budgetBriefLine(shop.records)).toBe(
-		"budget: $49.82 left of $50.00 · kept after purges",
+		"budget: $50.00 left of $50.00 · kept after purges",
 	);
 	// a version tried, its judges not back yet: the instance busy, the files waiting said
 	const trying = shop.tryIt(shop.worktree("a", SOONER));
@@ -456,45 +436,35 @@ test("T116d: the brief's status lines: the instance idle, the running experiment
 	expect(waiting[0]).toBe("instance: busy · exp:1, below");
 	// T150: no estimate before 2 are in; T149: the time so far since its judge files were drawn
 	expect(waiting[1]).toMatch(
-		/^experiment exp:1 running: judging v1 · 0 of 72 judgments, estimating… · (under a minute|\d+ min|\d+ h( \d+ min)?) so far · 4 judge files waiting: gbench judge$/,
+		/^experiment exp:1 running: judging v1 · 0 of 72 judgments, estimating… · (under a minute|\d+ min|\d+ h( \d+ min)?) so far · 8 judge files waiting \(4 of original, 4 of v1\): gbench judge$/,
 	);
 	expect(waiting).toHaveLength(2);
 	await shop.judged(trying);
 }, 20_000);
 
-test("judging's stall is told from its records alone: a process reading them 30 min after the judge files were drawn says it at once", async () => {
-	const shop = await shopStarted();
-	const trying = shop.tryIt(shop.worktree("a", SOONER));
-	let drawnAt: string | undefined;
-	for (let tries = 0; tries < 200 && !drawnAt; tries++) {
-		await Bun.sleep(10);
-		drawnAt = seen(shop).stage?.times?.find((each) => each.at === 3)?.startedAt;
-	}
-	try {
-		// the first read of this count in this process, 30 min on: no move remembered, the records' time alone
-		setSystemTime(
-			new Date(Date.parse(drawnAt as string) + 30 * 60_000 + 1_000),
-		);
-		expect(Overview.briefLines(shop.records)[1]).toContain(
-			"judging v1 · 0 of 72 judgments · stalled 30 min on the judging agent: gbench judge",
-		);
-		expect(seen(shop).stage?.since).toBe(drawnAt);
-	} finally {
-		setSystemTime();
-	}
-	await shop.judged(trying);
-}, 20_000);
-
 test("V5-m12: bare gbench's experiment line says stopped once: in its state word, the cause after it", async () => {
 	const shop = await shopStarted();
-	Halts.note(shop.records, "try", "gbench try v1", {
+	Halts.note(shop.records, "try", {
 		exit: EXIT.failed,
 		text: "2 judge files and no judging agent asked",
 		next: ["gbench judge"],
 	});
 	const [, line = ""] = Overview.briefLines(shop.records);
 	expect(line).toBe(
-		"experiment exp:1 stopped: original replayed · 2 judge files and no judging agent asked",
+		"experiment exp:1 stopped: no version tried yet · 2 judge files and no judging agent asked",
 	);
 	expect(line.match(/stopped/g)).toHaveLength(1);
+});
+
+test("D4-9: judge files of several versions waiting say how many each, so a stopped line's own count is found in them", async () => {
+	const { judgeFilesWaitingWords } = await import("./overview");
+	expect(judgeFilesWaitingWords([{ version: "v2", files: 4 }])).toBe(
+		"4 judge files waiting: gbench judge",
+	);
+	expect(
+		judgeFilesWaitingWords([
+			{ version: "v2", files: 92 },
+			{ version: "v1", files: 3 },
+		]),
+	).toBe("95 judge files waiting (92 of v2, 3 of v1): gbench judge");
 });

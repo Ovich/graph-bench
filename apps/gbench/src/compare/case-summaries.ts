@@ -54,6 +54,7 @@ export function caseSummariesOf(
 	rows: PairRow[],
 	verdicts: CriterionVerdict[],
 	conversations: Record<string, string> = {},
+	picked: readonly string[] = [],
 ): CaseSummary[] {
 	return [...Map.groupBy(rows, (row) => row.case)].map(([name, held]) => {
 		const spread = spreadOf(held);
@@ -63,11 +64,15 @@ export function caseSummariesOf(
 			...(conversation ? { conversation } : {}),
 			pairs: held.length,
 			deltas: verdicts.flatMap((verdict) => {
-				const found = verdict.deltas.find((each) => each.case === name);
+				const found = [
+					...verdict.deltas,
+					...(verdict.picked?.deltas ?? []),
+				].find((each) => each.case === name);
 				return found ? [{ reading: verdict.reading, delta: found.delta }] : [];
 			}),
 			spread,
 			unstable: spread.value >= UNSTABLE_SPREAD,
+			...(picked.includes(name) ? { picked: true as const } : {}),
 		};
 	});
 }

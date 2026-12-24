@@ -65,27 +65,23 @@ export interface ComparisonSetup {
 	a: string;
 	b: string;
 	selfCheck: boolean;
-	/**
-	 * What a version is confirmed on: the test cases, or, the experiment having none, samples of the tuning cases no
-	 * comparison had read; absent: its tuning cases as they are.
-	 */
-	set?: "test" | "fresh";
+	/** On the cases that confirm its version, which none had run on; absent: on those worked on. */
+	isConfirming?: true;
 	/** The number of the questions that judge it, those in force at its draw. */
 	rubric: number;
 	/** The confidence its verdicts are read at, fixed at the draw. */
 	confidence: number;
 	/** What each case counts as: its thread, or one it shares an input with; cases of one count as one. */
 	threads: Record<string, string>;
-	/** The fewest of them a verdict is read on, as the confidence asks. */
-	least: number;
-	/**
-	 * Which judging of these samples under this rubric it is, from the second on; on fresh samples, which try at
-	 * confirming the version.
-	 */
+	/** The cases picked by name before this version drew them: judged, told beside its verdicts, never counted. */
+	picked?: string[];
+	/** The questions with no verdict, their reader or their check having found nothing on one whole side. */
+	silent?: { reading: string; why: string }[];
+	/** Which judging of these samples under this rubric it is, from the second on. */
 	judging?: number;
 	/** The versions tried by then, the original aside. */
 	tried: number;
-	/** On the test cases: which look at them this was, from 1, and the other experiments that had looked. */
+	/** Where it confirms: which look at its cases this was, from 1, and the other experiments that had looked. */
 	look?: number;
 	lookedIn?: number[];
 	/** The questions judged, as they were then. */
@@ -96,8 +92,8 @@ export interface ComparisonSetup {
 	pairs: DrawnPair[];
 	files: JudgeFileRecord[];
 	/**
-	 * The samples that count as the worst there is, no judge asked: their replay failed on the version itself, or they gave
-	 * one reading nothing to read where the version they are compared with did.
+	 * The samples that count as the worst there is, no judge asked: their replay failed on the version itself, or a
+	 * reader or a check found nothing in it where it did in the one it is paired with.
 	 */
 	failed?: { sample: string; why: string; reading?: string }[];
 	/** Each version's cases with no sample, or fewer than the `n` its rounds asked for, of those there are. */
@@ -108,8 +104,6 @@ export interface ComparisonSetup {
 		of: number;
 		n: number;
 	}[];
-	/** How many replays of a version ran past the time limit until then: not counted, whether sent again or not. */
-	tooLong?: { version: string; replays: number }[];
 	leftOut: { sample: string; reading: string; why: string }[];
 	/**
 	 * Drawn under whole reads (T49): files a judge reads whole, only answers read whole counted. One drawn before is drawn
@@ -243,22 +237,15 @@ export function comparisonReadsOf(database: Database) {
 						.all(most)
 						.map(comparisonOf),
 				),
-			/** Every look at test cases, of any experiment, oldest first. */
-			onTest: (): ComparisonRecord[] =>
-				kept("comparisons on test", () =>
+			/** Every comparison that confirms a version, of any experiment, oldest first. */
+			confirming: (): ComparisonRecord[] =>
+				kept("comparisons that confirm", () =>
 					database
 						.query<ComparisonRow, []>(
-							"SELECT * FROM comparisons WHERE json_extract(setup, '$.set') = 'test' ORDER BY n",
+							"SELECT * FROM comparisons WHERE json_extract(setup, '$.isConfirming') ORDER BY n",
 						)
 						.all()
 						.map(comparisonOf),
-				),
-			/** The samples an experiment's comparisons have read. */
-			readSamples: (experiment: number): Set<string> =>
-				new Set(
-					comparisonsOf(experiment).flatMap(({ setup }) =>
-						setup.pairs.flatMap(({ a, b }) => [a, b]),
-					),
 				),
 			/** An experiment's comparisons, oldest first. */
 			of: comparisonsOf,

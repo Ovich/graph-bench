@@ -6,23 +6,30 @@ import {
 	type VerbAnswer,
 	type VerbName,
 	type VerbRequest,
+	type VersionStop,
 } from "@graph-bench/contracts";
 import { lineKindOf } from "../lib/command-lines";
-import type { Records } from "../records";
-
-const HALT_KEY = "experiment_halt";
+import { LINE_MARKS, type Records } from "../records";
+import { Work } from "./work";
 
 const LINE_VERBS: readonly VerbName[] = ["start", "try", "finish"];
 
-/** What stopped it, as its line answered: the line, its first answer line, the answer's next line. */
+/** What stopped it, in the project's kept names: the answer's first line, its next line. */
 interface Halt {
 	verb: VerbName;
-	command: string;
 	cause: string;
 	next?: string;
 	who: "agent" | "person";
 	at: string;
 }
+
+/** By `exp:<n>/<version>`, in the project's kept names. */
+type VersionStops = Record<string, VersionStop>;
+
+const stopsIn = (records: Pick<Records, "meta">): VersionStops =>
+	JSON.parse(records.meta.get(LINE_MARKS.versionStops) || "{}");
+
+const stopKeyOf = (n: number, version: string) => `exp:${n}/${version}`;
 
 const goesOn = (exit: VerbAnswer["exit"]) =>
 	exit === EXIT.done || exit === EXIT.stillRunning;
@@ -30,12 +37,12 @@ const goesOn = (exit: VerbAnswer["exit"]) =>
 export const Halts = {
 	/**
 	 * Each answer of a line's verb: kept when it stopped there, cleared when one went on. V9-1: an `--only` look is no line
-	 * of the experiment's: its failure is the look's (`show <commit>` reads it), the experiment's state its own.
+	 * of the experiment's: its failure is the look's (`show <commit>` reads it), the experiment's state its own. The answer
+	 * is the verb's own, before its versions are numbered as the experiment's: whoever reads the halt numbers it.
 	 */
 	note(
 		records: Records,
 		verb: VerbName,
-		command: string,
 		{ exit, text, next }: Pick<VerbAnswer, "exit" | "text" | "next">,
 		flags: VerbRequest["flags"] = {},
 	): void {
@@ -45,7 +52,6 @@ export const Halts = {
 			? undefined
 			: {
 					verb,
-					command,
 					cause: text.split("\n")[0] ?? "",
 					...(next[0] ? { next: lineKindOf(next[0]).line } : {}),
 					who: next.some((each) => lineKindOf(each).kind === "ask")
@@ -54,10 +60,53 @@ export const Halts = {
 					at: new Date().toISOString(),
 				};
 		if (halt || Halts.last(records))
-			records.meta.set(HALT_KEY, halt ? JSON.stringify(halt) : "");
+			records.meta.set(LINE_MARKS.halt, halt ? JSON.stringify(halt) : "");
 	},
 	last(records: Pick<Records, "meta">): Halt | undefined {
-		const kept = records.meta.get(HALT_KEY);
+		const kept = records.meta.get(LINE_MARKS.halt);
 		return kept ? (JSON.parse(kept) as Halt) : undefined;
 	},
+	/** A version's replays stopped its line. */
+	versionStopped(
+		records: Records,
+		n: number,
+		version: string,
+		{ kind, words }: Pick<VersionStop, "kind" | "words">,
+		at: Date,
+	): void {
+		const began = Work.began(records);
+		const stop: VersionStop = {
+			kind,
+			words: `stopped · ${words}`,
+			...(began ? { startedAt: new Date(began.recordedAt).toISOString() } : {}),
+			at: at.toISOString(),
+		};
+		records.meta.set(
+			LINE_MARKS.versionStops,
+			JSON.stringify({ ...stopsIn(records), [stopKeyOf(n, version)]: stop }),
+		);
+	},
+	/** A line had all it asked of these versions. */
+	versionsWentThrough(
+		records: Records,
+		n: number,
+		versions: readonly string[],
+	): void {
+		const stops = stopsIn(records);
+		const gone = versions
+			.map((each) => stopKeyOf(n, each))
+			.filter((key) => key in stops);
+		if (!gone.length) return;
+		for (const key of gone) delete stops[key];
+		records.meta.set(LINE_MARKS.versionStops, JSON.stringify(stops));
+	},
+	/** What stopped a version's last line; none while a line is at work on it. */
+	stopOf: (
+		records: Records,
+		n: number,
+		version: string,
+	): VersionStop | undefined =>
+		Work.isOn(records, version)
+			? undefined
+			: stopsIn(records)[stopKeyOf(n, version)],
 };

@@ -1,7 +1,11 @@
 // When each stage of the track started and ended, and how long the one under way has left, from the times its records hold
 // (T149, T150): a replay's sample its time in and how long it took, a judge's answer when it was read in, judge files when
 // they were drawn. A time the records lack (older ones) is left out, never guessed.
-import type { StageTimes } from "@graph-bench/contracts";
+import type {
+	ExperimentStage,
+	StageTimes,
+	VersionProgress,
+} from "@graph-bench/contracts";
 import { answersNameOf } from "../compare/judge-files";
 import { localTimeText } from "../lib/local-time";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
@@ -11,10 +15,14 @@ import { Work } from "./work";
 
 /** A stage's items in, each when it came in, and when it started; none where its records have no time. */
 export interface StageTimed {
+	/** When the stage did, where what it counts now began later: the judging of what confirms a version. */
+	stageFrom?: number;
 	startedAt?: number;
 	doneAt: number[];
 	/** Replays reused from an earlier experiment: in before this one opened, none of its time (D2-6). */
 	reused?: number;
+	/** The first sent of them all and the last in, those reused too. */
+	everSent?: { from: number; to: number };
 }
 
 /**
@@ -24,18 +32,57 @@ export interface StageTimed {
 export function replaysTimedOf(
 	records: Records,
 	{ opened }: Pick<ExperimentRecord, "opened">,
-	held: ReturnType<typeof heldReplays>,
+	held: readonly Pick<ReturnType<typeof heldReplays>[number], "sampleId">[],
 ): StageTimed {
-	const own = records.samples
-		.headsNamed(held.map(({ sampleId }) => sampleId))
-		.filter(({ at }) => at >= opened);
+	const all = records.samples.headsNamed(held.map(({ sampleId }) => sampleId));
+	const own = all.filter(({ at }) => at >= opened);
 	const doneAt = own.map(({ at }) => Date.parse(at)).sort((a, b) => a - b);
-	const sentAt = own.map(({ at, ms }) => Date.parse(at) - ms);
+	const sentAtOf = (them: typeof all) =>
+		them.map(({ at, ms }) => Date.parse(at) - ms);
+	const sentAt = sentAtOf(own);
 	const reused = held.length - own.length;
 	return {
+		...(all.length
+			? {
+					everSent: {
+						from: Math.min(...sentAtOf(all)),
+						to: Math.max(...all.map(({ at }) => Date.parse(at))),
+					},
+				}
+			: {}),
 		...(sentAt.length ? { startedAt: Math.min(...sentAt) } : {}),
 		doneAt,
 		...(reused ? { reused } : {}),
+	};
+}
+
+/**
+ * A version's start: its line's, until the first replay it sent, the original's beside it among them. Until one of its own
+ * is in, that is told by the line at work on it, `atWork`.
+ */
+export function startTimesOf(
+	own: StageTimed | undefined,
+	beside: StageTimed | undefined,
+	linesBegan: readonly number[],
+	atWork?: Pick<
+		NonNullable<ReturnType<typeof Work.began>>,
+		"recordedAt" | "sentAt"
+	>,
+): ExperimentStage["start"] {
+	const sentAt = own?.startedAt;
+	if (sentAt === undefined)
+		return (
+			atWork && {
+				startedAt: iso(atWork.recordedAt),
+				...(atWork.sentAt === undefined ? {} : { endedAt: iso(atWork.sentAt) }),
+			}
+		);
+	const began = linesBegan.findLast((at) => at <= sentAt);
+	if (began === undefined) return undefined;
+	const besideAt = beside?.startedAt ?? sentAt;
+	return {
+		startedAt: iso(began),
+		endedAt: iso(besideAt < began ? sentAt : Math.min(besideAt, sentAt)),
 	};
 }
 
@@ -71,7 +118,7 @@ export const stageNameOf = (at: StageTimes["at"], version: string): string =>
 			? `${version} replays`
 			: at === 3
 				? "judging"
-				: "held-back check";
+				: "confirmation";
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
@@ -83,23 +130,28 @@ export function stageTimesOf(
 	{
 		at,
 		name,
+		doing,
 		done,
 		of,
 		timed,
 		lineBegan,
 		linesBegan = [],
+		besideFrom,
 	}: Pick<StageTimes, "at" | "name" | "done" | "of"> & {
+		doing: VersionProgress["doing"];
 		timed: StageTimed;
+		/** The original's replays beside a version: when that version was first asked, ISO. */
+		besideFrom?: string | undefined;
 		/** The line at work on it, when it began (D4-2: its estimate stale as of the later of that and its last in; V8-8: its pace its own). */
 		lineBegan?: { at: number; recordedAt: number } | undefined;
 		/** When each line that replayed began, by the records' clock: a stage done over several says so (V8-8). */
 		linesBegan?: readonly number[];
 	},
 	isUnderway: boolean,
-): { times: StageTimes; paceWords: string; perMinute?: number } {
+): { times: StageTimes; paceWords: string } {
 	const isAllIn = of > 0 && done >= of;
 	const lastAt = timed.doneAt.at(-1);
-	const { startedAt } = timed;
+	const startedAt = timed.stageFrom ?? timed.startedAt;
 	// V8-8: begun on an earlier line (some of it in before this one began), its time so far is this line's, the earlier named
 	const lineStartedAt =
 		isUnderway &&
@@ -113,7 +165,13 @@ export function stageTimesOf(
 				linesBegan.filter((began) => began > startedAt && began <= lastAt)
 					.length
 			: 1;
-	const unit = at === 3 ? "judgment" : "replay";
+	const { everSent } = timed;
+	const isReused =
+		isAllIn &&
+		everSent &&
+		((timed.reused ?? 0) >= of ||
+			(besideFrom !== undefined && everSent.to < Date.parse(besideFrom)));
+	const unit = doing === "judging" ? "judgment" : "replay";
 	const left =
 		isUnderway && !isAllIn
 			? timeLeftOf({
@@ -135,11 +193,10 @@ export function stageTimesOf(
 			name,
 			done,
 			of,
-			...(timed.startedAt === undefined
-				? {}
-				: { startedAt: iso(timed.startedAt) }),
+			...(startedAt === undefined ? {} : { startedAt: iso(startedAt) }),
 			...(isAllIn && lastAt !== undefined ? { endedAt: iso(lastAt) } : {}),
 			...(timed.reused ? { reused: timed.reused } : {}),
+			...(isReused ? { reusedFrom: iso(everSent.from) } : {}),
 			...(left ? { left: { words: left.words, how: left.how } } : {}),
 			...(lineStartedAt === undefined
 				? {}
@@ -147,7 +204,6 @@ export function stageTimesOf(
 			...(lines > 1 ? { lines } : {}),
 		},
 		paceWords: left ? paceWordsOf(left) : "",
-		...(left?.perMinute ? { perMinute: left.perMinute } : {}),
 	};
 }
 

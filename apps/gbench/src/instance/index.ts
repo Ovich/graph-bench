@@ -970,7 +970,7 @@ function serveStarted(
 
 /**
  * How the project's capture files are taken in (T15b: every checkout's hook writes in one folder): each call, each
- * invocation, made a run of the checkout its file's process ran in, at that checkout's commit and dataVersion.
+ * invocation, made a run of the checkout its file's process ran in, at that checkout's commit.
  */
 function intakeOf({ records, folder, clock }: InstanceContext) {
 	// app-project#1261: no langgraph.json, an app project: its runs are made from its captured calls, nothing attached
@@ -1003,15 +1003,7 @@ function intakeOf({ records, folder, clock }: InstanceContext) {
 				}),
 		keptEntry: (line: InvokeLine, file: string, seeded?: SeededRoot) => {
 			const checkout = checkoutOf(file);
-			Runs.keepEntry(
-				checkout.records,
-				checkout.at,
-				{
-					...line,
-					...entryDataVersionOf(line, checkout.at),
-				},
-				seeded,
-			);
+			Runs.keepEntry(checkout.records, checkout.at, line, seeded);
 		},
 		keptOutput: (line: InvokeOutputLine, file: string) =>
 			Runs.keepEntryOutput(checkoutOf(file).records, line),
@@ -1022,23 +1014,6 @@ function intakeOf({ records, folder, clock }: InstanceContext) {
 		rootsClosed: (closings: RootClosing[], file: string) =>
 			Runs.closeEntryRuns(checkoutOf(file).records, closings),
 	};
-}
-
-/** An entry's dataVersion: the one its hook line carried, its own checkout's (T97b); an older line's, its checkout's now. */
-const entryDataVersionOf = (
-	line: InvokeLine,
-	checkout: string,
-): { dataVersion?: string } =>
-	line.dataVersion === undefined ? dataVersionIn(checkout) : {};
-
-/** The dataVersion the checkout's gbench.json declares now (T15b). */
-function dataVersionIn(checkout: string): { dataVersion?: string } {
-	try {
-		const { dataVersion } = Versions.placeOf(checkout).config;
-		return { dataVersion };
-	} catch {
-		return {};
-	}
 }
 
 /** The project's capture folder read in every second (T15b: every checkout's hook writes there), `hook.json` kept current. */

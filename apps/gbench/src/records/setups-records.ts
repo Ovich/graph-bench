@@ -1,13 +1,12 @@
-// The experiments drafted or dry-run and not started yet (store-capture §15, slice 3): one row per file, what the page
-// shows of its setup and the cases the dry run would pin. What a setup is for is `experiment/`'s; this is only its rows.
+// The experiments drafted and not started yet (store-capture §15, slice 3): one row per file, what the page
+// shows of its setup. What a setup is for is `experiment/`'s; this is only its rows.
 import type { Database } from "bun:sqlite";
 import type { ExperimentSetup } from "@graph-bench/contracts";
 
-/** A setup as kept: what the page shows, and the cases its last dry run chose, by name. */
+/** A setup as kept: what the page shows. */
 type SetupRecord = ExperimentSetup & {
 	/** The file's absolute path: the setup's key. */
 	path: string;
-	chosen?: string[];
 };
 
 export const SETUPS_TABLE = `

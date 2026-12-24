@@ -124,15 +124,7 @@ export const storeFeed = (devHome: string): Step[] => {
 			address: input.seedRefused,
 		},
 		{
-			args: [
-				"record",
-				"--ok",
-				"the dev field records",
-				"--",
-				"node",
-				"scripts/intake-app.ts",
-				"invocations=2",
-			],
+			args: ["record", "--", "node", "scripts/intake-app.ts", "invocations=2"],
 			appEnv: true,
 		},
 		{ args: ["show", "intake_js/@last"], fixture: "app-intake" },
@@ -140,8 +132,6 @@ export const storeFeed = (devHome: string): Step[] => {
 		...["conv-1", "conv-2", "conv-3"].map((thread) => ({
 			args: [
 				"record",
-				"--ok",
-				"the dev field records",
 				"--",
 				"node",
 				"scripts/intake-app.ts",
@@ -181,7 +171,7 @@ const wholeGraph = (see: string) => `person:
   may pay for: [claude-haiku-5-5]
   work_on: intake_js
 agent:
-  cases: { from: intake_js, at most: 24 }
+  cases: { from: recording:1 }
   safe to replay: all
   better:
     says what they did: "Which profile says more plainly what the person did?"
@@ -193,7 +183,7 @@ const oneCall = `person:
   may pay for: [claude-haiku-5-5]
   work_on: profile_reading_js/read_note
 agent:
-  cases: { from: profile_reading_js, at most: 24 }
+  cases: { from: recording:1 }
   safe to replay: [read_note]
   better:
     says what they did: "Which answer says more plainly what the person did?"
@@ -257,6 +247,16 @@ function workFolderMade(devHome: string, out: string, context: Context) {
 	context.worktree = folder as string;
 }
 
+/** The work folder's commit tried on every case recorded, waited for so many minutes. */
+const triedOnAll = ({ worktree = "" }: Context, wait: string) => [
+	"try",
+	worktree,
+	"--cases",
+	"all",
+	"--wait",
+	wait,
+];
+
 /** experiment: a whole-graph experiment on intake_js started, tried on a better version and on one that can't tell, and
  * finished with its verdicts (judged by the scripted judge, the can't-tell version's pairs split by order); a call
  * experiment on profile_reading_js/read_note started, judged and finished; then a whole-graph experiment started and tried, its version's judge files left waiting, ready for `gbench judge` and `finish`. Needs the
@@ -276,8 +276,7 @@ export const experimentFeed = (devHome: string): Step[] => {
 	return [
 		{
 			before: () => variedOriginalCommitted(devHome),
-			args: ["start", finished, "--wait", "5"],
-			judged: true,
+			args: ["start", finished],
 			fixture: "exp-finished",
 			pattern: /exp:\d+/,
 			after: (out, context) => workFolderMade(devHome, out, context),
@@ -289,7 +288,7 @@ export const experimentFeed = (devHome: string): Step[] => {
 					context.worktree ?? "",
 					VARIED_PROMPTS.better,
 				),
-			args: (context) => ["try", context.worktree ?? "", "--wait", "5"],
+			args: (context) => triedOnAll(context, "5"),
 			judged: true,
 		},
 		{
@@ -299,20 +298,18 @@ export const experimentFeed = (devHome: string): Step[] => {
 					context.worktree ?? "",
 					VARIED_PROMPTS.cantTell,
 				),
-			args: (context) => ["try", context.worktree ?? "", "--wait", "5"],
+			args: (context) => triedOnAll(context, "5"),
 			judged: true,
 		},
 		{ args: ["finish"] },
 		{
-			args: ["start", call, "--wait", "5"],
-			judged: true,
+			args: ["start", call],
 			fixture: "exp-call",
 			pattern: /exp:\d+/,
 		},
 		{ args: ["finish"] },
 		{
-			args: ["start", open, "--wait", "5"],
-			judged: true,
+			args: ["start", open],
 			fixture: "exp-judging",
 			pattern: /exp:\d+/,
 		},
@@ -324,7 +321,7 @@ export const experimentFeed = (devHome: string): Step[] => {
 					VARIED_PROMPTS.unjudged,
 				),
 			// nobody judges: the bench waits 90 s for a judging agent, then leaves the files for one (exit 4)
-			args: (context) => ["try", context.worktree ?? "", "--wait", "0"],
+			args: (context) => triedOnAll(context, "0"),
 			expect: [3, 4],
 		},
 	];

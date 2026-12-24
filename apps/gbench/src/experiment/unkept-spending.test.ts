@@ -1,5 +1,5 @@
-// What is paid with nothing of it kept: a replay that failed by no version's doing, a run with recording off. Each counts on
-// the budget, and the same failure a second time ends the line for good.
+// What is paid with nothing of it kept: a replay that never came back, a run with recording off. Each counts on
+// the budget.
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { budgetVerb, spendingOf } from "../cost";
 import { purgeVerb } from "../instance/purge-verb";
@@ -57,8 +57,8 @@ const server = Bun.serve({
 afterAll(() => server.stop(true));
 const url = `http://127.0.0.1:${server.port}`;
 
-test("a replay that fails by no doing of the version's says what its calls cost, and why in the same words each time", async () => {
-	runsEnd = sse("error", { error: "InternalServerError", message: "529" });
+test("a replay that never came back says what its calls cost, and why", async () => {
+	runsEnd = sse("error", { error: "InternalServerError", message: "500" });
 	const failed = await replayOnce(
 		{
 			version: { name: "v1", commit: "c" },
@@ -75,58 +75,47 @@ test("a replay that fails by no doing of the version's says what its calls cost,
 		} as never,
 		{ id: "exp:1/r4/v1/1", priceOf: () => 0.5 },
 	).catch((error) => error);
-	expect(failed.wasSent).toBe(true);
 	expect(failed).toMatchObject({
 		spent: 0.5,
-		reason: "a service was down or refused more",
+		end: { kind: "lost" },
+		message:
+			"exp:1/r4/v1/1 never came back: a service was down or refused more · InternalServerError: 500",
 	});
 });
 
-test("a replay's cost counts though it failed; the same failure in the next line ends it, exit 1, and what is left is not sent", async () => {
+test("a replay's cost counts though it never came back; the others are judged, and the same line sends it again", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	const tried = shop.worktree("a", "Monday it comes, thank you");
-	const [down] = shop.cases();
 	let sent = 0;
 	shop.ways.onReplay = (id) => {
-		if (!id.includes(`/${down}/v1/`)) return;
+		if (!id.includes("/r2/v1/")) return;
 		sent++;
 		throw Object.assign(
 			new ReplayEnded(
-				{ kind: "failed" },
-				`${id} failed on v1, not its doing: a service was down`,
+				{ kind: "lost" },
+				`${id} never came back: a service was down`,
 			),
-			{
-				spent: 0.5,
-				reason: "a service was down",
-			},
+			{ spent: 0.5 },
 		);
 	};
 	const spent = () => spendingOf(shop.records)?.spent.experiments ?? 0;
 	const [before, cameBack] = [spent(), shop.sent.length];
-	// beside the replays that came back, a cent each
-	const paid = () => sent * 0.5 + (shop.sent.length - cameBack) * 0.01;
 	shop.context.notes = [];
-	// a replay lost is no reason to stop: said, the others judged
 	const first = await shop.judged(shop.tryIt(tried));
 	expect(first.exit).toBe(0);
+	expect(sent).toBe(3);
 	expect(shop.context.notes.at(-1)).toMatch(
-		/^\d replays? failed, not by the version's doing, and counts? for nothing: .*; gbench try v1 sends them again$/,
+		/^3 replays never came back, not counted: exp:1\/r2\/v1\/\d never came back: a service was down; gbench try v1 --cases 6 sends them again$/,
 	);
-	expect(sent).toBeGreaterThan(0);
-	expect(spent() - before).toBeCloseTo(paid());
-	const again = await shop.tryIt(tried);
-	expect(again.exit).toBe(1);
-	expect(again.text).toContain(
-		"failed on v1, not its doing: a service was down. A second time for the same reason, and each is paid: solve that first, then gbench try v1",
+	// beside the replays that came back, a cent each
+	expect(spent() - before).toBeCloseTo(
+		sent * 0.5 + (shop.sent.length - cameBack) * 0.01,
 	);
-	expect(again.next).toEqual(["gbench show"]);
-	expect(spent() - before).toBeCloseTo(paid());
-	// the first replay of a line goes alone (T48): one more may be sent before the others stop
-	expect(shop.sent.length - cameBack).toBeLessThanOrEqual(15);
-	// solved: the same line goes on
 	shop.ways.onReplay = undefined as never;
+	const sentBefore = shop.sent.length;
 	expect((await shop.judged(shop.tryIt(tried))).exit).toBe(0);
+	expect(shop.sent).toHaveLength(sentBefore + 3);
 });
 
 test("a run with recording off counts on the budget, and the next is held to it", async () => {
@@ -178,7 +167,7 @@ test("recordings purged for their age still count on the budget; everything purg
 
 test("T48: a kept call answered with its counts but no cost is priced from the table when the budget is read; one estimated is said so", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	const spent = () => spendingOf(shop.records)?.spent.experiments ?? 0;
 	const before = spent();
 	const usage = (estimated: boolean) => ({
@@ -238,7 +227,7 @@ test("T48: a kept call answered with its counts but no cost is priced from the t
 
 test("T53: a call the API refused (no usage) is said once in the budget: not billed, $0", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	const before = spendingOf(shop.records)?.spent.experiments ?? 0;
 	const [name = ""] = shop.cases();
 	shop.records.samples.add({

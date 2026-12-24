@@ -3,7 +3,6 @@
 // Imports only lib/, records/ and packages/*.
 import { join } from "node:path";
 import type { Records } from "../records";
-import { dataVersionAt } from "./data-version";
 import {
 	benchFileOf,
 	benchFilesFolderOf,
@@ -13,9 +12,10 @@ import {
 	servedGraphIdsOf,
 	writeHookSettings,
 } from "./project-config";
-import { serverFailureLines, serverLogTail } from "./server-failure";
+import { endedOnItsAddressFile, serverFailureLines } from "./server-failure";
 import {
 	changesBetween,
+	commitsSince,
 	diffBetween,
 	freeBranch,
 	isBuiltOn,
@@ -28,8 +28,7 @@ import {
 	committedIn,
 	dropUnusedFolders,
 	dropVersionsFolder,
-	packagesOf,
-	parentNameOf,
+	packagesLacking,
 	pinOriginal,
 	removeFolders,
 	replayRequiresOf,
@@ -61,6 +60,7 @@ export type {
 } from "./version-lifecycle";
 export {
 	FIX_AT_LOAD,
+	VersionNotReady,
 	VersionRefused,
 	VersionServerEnded,
 } from "./version-refused";
@@ -75,10 +75,11 @@ export const Versions = {
 	heldAs: versionHeldAs,
 	isCheckout,
 	isBuiltOn,
+	commitsSince,
 	freeBranch,
 	refNamed,
-	/** What its packages are installed with in the bench's copy, or why they cannot be. */
-	packagesOf,
+	/** Why its packages cannot be installed in the bench's copy. */
+	packagesLacking,
 	pinOriginal,
 	serve,
 	/** The folder a version's server runs in. */
@@ -91,13 +92,14 @@ export const Versions = {
 	isSameCommit,
 	/** X-1: a ref another name for a commit (`main`, then its sha): the same original. */
 	namesCommit,
-	parentOf: parentNameOf,
 	logsOf: versionLogsOf,
 	/** V7-2: the log its server writes, named by its short commit (the original's `original`), as every experiment reads it. */
 	serverLogOf: (
 		records: Pick<Records, "project">,
 		version: Parameters<typeof logNameOf>[0],
 	) => join(versionLogsOf(records), `${logNameOf(version)}.log`),
+	/** Its server's log ends on langgraph's own start failing, never on the version's code. */
+	endedOnItsAddressFile,
 	/** T59a: the bench's worktrees unused for long that no unfinished experiment needs, removed at a start. */
 	dropUnusedFolders,
 	/** T63: a `versions` folder no bench serves from, its worktrees and installs, removed; the bytes freed. */
@@ -121,13 +123,10 @@ export const Versions = {
 	writeSeedFile,
 	dropSeedFile,
 	dropOldSeeds,
-	/** The project's gbench.json, read now: `dataVersion`, `store.seed`, `tags` among its keys. */
+	/** The project's gbench.json, read now: `store.seed`, `tags` among its keys. */
 	placeOf: projectPlaceOf,
 	benchFilesFolderOf,
 	benchFileOf,
-	dataVersionAt,
 	/** V1-51: what a run that failed on a bench server adds: its log's first error, how those servers get their environment. */
 	failureLinesOf: serverFailureLines,
-	/** C3-3: a server log's last lines, its header left out. */
-	logTailOf: serverLogTail,
 };

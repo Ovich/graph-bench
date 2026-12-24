@@ -32,14 +32,14 @@ const SIZE = `${experiment.cases} cases · ${experiment.questions.length} questi
 test("each experiment in a line: its state, its number, its goal, on how many questions it is better and worse, its size, when; no version named", () => {
 	const html = listed([{ ...atRest, best }]);
 	expect(textOf(html)).toBe(
-		`State Experiment Outcome Size Last stopped exp:1 Is the reply warmer? ▲ better on 1 of ${experiment.questions.length} questions, ▼ worse on 1 ${SIZE} 12 min`,
+		`State Experiment Outcome Size Last idle exp:1 Is the reply warmer? ▲ better on 1 of ${experiment.questions.length} questions, ▼ worse on 1 ${SIZE} 12 min`,
 	);
 	// which questions, by pointing at it
 	expect(html).toContain('title="better: tone, worse: length"');
 	expect(textOf(html)).not.toMatch(/\bv\d/);
 });
 
-test("the four states: draft, running while something is under way on it, stopped, finished", () => {
+test("the states: draft, running while something is under way on it, idle with nothing at work, stopped by another, finished", () => {
 	const wordsOf = (html: string) =>
 		[...html.matchAll(/class="pl-state (\w+)"/g)].map(([, word]) => word);
 	const doing = { doing: "replaying", done: 24, of: 36, on: "v3" } as const;
@@ -55,7 +55,7 @@ test("the four states: draft, running while something is under way on it, stoppe
 	expect(wordsOf(html)).toEqual([
 		"draft",
 		"running",
-		"stopped",
+		"idle",
 		"stopped",
 		"finished",
 	]);
@@ -71,6 +71,51 @@ test("what it came to: nothing better, yet while it goes on; confirmed where no 
 	expect(textOf(listed([ended]))).toContain("nothing better");
 	const confirmed = { ...ended, best: { version: "v2", results: [] } };
 	expect(textOf(listed([confirmed]))).toContain("▲ confirmed");
+	// a confirmed one says so in place of its count, what it is worse on after it
+	const [better, worse] = best?.results ?? [];
+	const held = (results: unknown[]) =>
+		textOf(
+			listed([
+				{
+					...ended,
+					best: { version: "v3", confirmed: true, results } as typeof best,
+				},
+			]),
+		);
+	expect(held([better])).toContain("▲ confirmed 6 cases");
+	expect(held([better, worse])).toContain("▲ confirmed, ▼ worse on 1");
+	expect(held([better])).not.toContain("better on");
+});
+
+test("before any conversation is recorded: no case yet, no question yet; finished with none, no case", () => {
+	const bare = { ...atRest, cases: 0, recorded: 0 };
+	expect(textOf(listed([{ ...bare, questions: [] }]))).toContain(
+		"no question yet no case yet 12 min",
+	);
+	expect(textOf(listed([bare]))).toContain(
+		"nothing better yet no case yet · 2 questions",
+	);
+	const over = { ...bare, phase: "ended", ended: "finished" } as const;
+	expect(textOf(listed([over]))).toContain(
+		"nothing better no case · 2 questions",
+	);
+	expect(textOf(listed([{ ...over, questions: [] }]))).toContain(
+		"no question no case 12 min",
+	);
+});
+
+test("V1-46: no version ran on the conversations there are: they are counted, and no question is said once", () => {
+	const there = { ...atRest, cases: 0, recorded: 1 };
+	const over = { ...there, phase: "ended", ended: "finished" } as const;
+	expect(textOf(listed([{ ...over, questions: [] }]))).toContain(
+		"no question 1 case 12 min",
+	);
+	expect(textOf(listed([over]))).toContain(
+		"nothing better 1 case · 2 questions",
+	);
+	expect(textOf(listed([{ ...there, recorded: 3, questions: [] }]))).toContain(
+		"no question yet 3 cases 12 min",
+	);
 });
 
 test("every line opens, none unfolds; two asking the same are told apart by their number (W-12)", () => {

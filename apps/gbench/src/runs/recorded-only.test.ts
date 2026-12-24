@@ -14,7 +14,7 @@ test("show <graph> with no server attached lists its recorded runs, and one nobo
 		"shop  no server attached\nits recorded runs, newest first:\n",
 	);
 	expect(answer.text.split("\n")).toHaveLength(5);
-	expect(answer.next).toEqual(["gbench show shop/r3"]);
+	expect(answer.next).toEqual(["gbench show shop/r1"]);
 	expect((await show("shpo")).text).toContain("no graph shpo attached");
 	// a run by its bare name, as a recording lists it
 	expect(await show("r2")).toMatchObject({

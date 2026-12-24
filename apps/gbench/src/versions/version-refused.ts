@@ -13,9 +13,44 @@ export class VersionRefused extends Error {
 /** V7-4, V8-7: what a server that ended at load asks before the same line runs again: the hint over its `next:` line. */
 export const FIX_AT_LOAD = "fix the code its log names and commit, then:";
 
-/** V7-4: its server ended before it answered, its code failing at load: a failure (exit 1), the line no use until it is fixed. */
-export class VersionServerEnded extends VersionRefused {
-	constructor(why: string) {
-		super(why, []);
+/** Its server didn't start: what it ended on, or that it never answered. */
+export class VersionNotReady extends VersionRefused {
+	constructor(
+		readonly version: string,
+		why: string,
+		next: string[] = [],
+	) {
+		super(why, next);
+	}
+
+	/** The error it ended on in a word, where it said one: `ImportError`; Node's bare `Error` says nothing, its code does. */
+	get errorName(): string | undefined {
+		const [said = ""] = this.message.split("; its log: ");
+		if (/\bCannot find (?:module|package)\b/.test(said))
+			return "module not found";
+		return /\b\w+(?:Error|Exception)\b|\bERR_\w+/.exec(said)?.[0];
+	}
+
+	/** The line that tries it again, under what to do first. */
+	nextBefore(line: string): string[] {
+		return [...this.next, line];
+	}
+}
+
+/**
+ * V7-4: its server ended before it answered: a failure (exit 1). Its code failing at load, the line is no use until it is
+ * fixed; the server's own start failing, the same line may do.
+ */
+export class VersionServerEnded extends VersionNotReady {
+	constructor(
+		version: string,
+		why: string,
+		private readonly isItsCode = true,
+	) {
+		super(version, why);
+	}
+
+	override nextBefore(line: string): string[] {
+		return this.isItsCode ? [FIX_AT_LOAD, line] : [line];
 	}
 }

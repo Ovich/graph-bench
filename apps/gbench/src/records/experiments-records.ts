@@ -7,31 +7,38 @@ import type {
 	Rubric,
 } from "@graph-bench/contracts";
 
+/** What one line asked of a version: these cases, each brought to so many replays in all. */
+export interface Wave {
+	/** ISO, when the line was typed. */
+	at: string;
+	cases: string[];
+	replays: number;
+	/** Named one by one, not counted from the order. */
+	picked?: true;
+}
+
+/** What is asked of one version. */
+export interface AskedOfVersion {
+	/** What it is judged against: another version, or the original when none is named. */
+	against?: string;
+	waves: Wave[];
+	/** What it is confirmed on: cases no version had run on. */
+	confirm?: Wave[];
+}
+
 /** What an experiment is made of: its file as last taken, and what it holds. */
 export interface ExperimentSetup {
 	/** Where its file is, and what it said when it was last taken. */
 	file: { path: string; read: ExperimentFile };
-	/** How many replays a case it asks of every version. */
-	replays: number;
-	/** Its cases to work on and those held back, by name. */
-	cases: { tuning: string[]; test?: string[] };
 	/** Version names, the original first. */
 	versions: string[];
+	/** What was asked of each version: the cases it has are those. The original aside, which runs on the cases of whatever is judged against it. */
+	asked?: Record<string, AskedOfVersion>;
 	/** The commit the original was when it started: what it is measured from, whatever was pinned since. */
 	original: string;
 	/** The questions in force; from their first change on, every set that held, it last. */
 	rubric: Rubric;
 	rubrics?: Rubric[];
-	/** The replays of cases worked on that were made to confirm a version, by sample id: no verdict of a `try` reads them. */
-	fresh?: string[];
-	/** How many of its replays ran past the time limit, by `<set>/<version>`. */
-	tooLong?: Record<string, number>;
-	/** `<case>/<version>`, once each time a replay of it ran past the limit. */
-	/** Why a case's replay last failed on a version, not by its doing, by `<case>/<version>`. */
-	failedSo?: Record<string, string>;
-	hung?: string[];
-	/** The versions set aside: kept and read, never judged again, never the best (`gbench set-aside`). */
-	setAside?: string[];
 	/** ISO, by the records' clock: when each line that sent replays began; a stage done over several says so (V8-8). */
 	replayLinesBegan?: string[];
 }
@@ -221,10 +228,9 @@ export function deleteExperiment(
 					AND id NOT IN (SELECT sample_id FROM experiment_samples WHERE experiment <> ?)`,
 				[`exp:${n}/%`, n],
 			);
-			for (const table of ["sample_calls", "sample_questions"])
-				database.run(
-					`DELETE FROM ${table} WHERE sample_id IN (SELECT id FROM temp.purge_samples)`,
-				);
+			database.run(
+				"DELETE FROM sample_calls WHERE sample_id IN (SELECT id FROM temp.purge_samples)",
+			);
 			const samples = database.run(
 				"DELETE FROM samples WHERE id IN (SELECT id FROM temp.purge_samples)",
 			).changes;

@@ -9,20 +9,19 @@ import { type RecordedCases, recordedCases } from "./recorded-cases";
 export type CasesFound = RecordedCases &
 	Partial<Omit<PooledCases, keyof RecordedCases>>;
 
-export function casesAsked(
+export const casesAsked = (
 	records: Records,
 	folder: string,
 	{ graph, step }: WorkOn,
 	cases: ExperimentCases,
 	asked: PoolAsked,
-): CasesFound {
-	return step
+): CasesFound =>
+	step
 		? recordedCases(
 				records,
 				folder,
 				{ graph, step },
 				caseSourcesOf(cases.from) ?? [],
-				asked.isKept,
+				asked,
 			)
 		: pooledCases(records, graph, cases, asked);
-}

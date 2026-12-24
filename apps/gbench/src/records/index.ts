@@ -52,6 +52,7 @@ import {
 } from "./comparisons-records";
 import {
 	EXPERIMENTS_DROPPED_KEY,
+	LINE_MARKS,
 	RECORDS_BUSY_TIMEOUT_MS,
 	RECORDS_SCHEMA_VERSION,
 	SPENDING_CAP_KEY,
@@ -69,6 +70,7 @@ import {
 	ENTRIES_TABLES,
 	entryReadsOf,
 	entryWritesOf,
+	type PoolRun,
 	poolOf,
 } from "./entries-records";
 import {
@@ -162,6 +164,7 @@ export type {
 export { DRAWN_ANSWER_SOURCES } from "./comparisons-records";
 export {
 	EXPERIMENTS_DROPPED_KEY,
+	LINE_MARKS,
 	SPEND_RESET_KEY,
 	SPENDING_CAP_KEY,
 	SPENT_ON_DROPPED_KEY,
@@ -172,11 +175,14 @@ export { RecordsNotCopied, type UpgradeCopy } from "./copy-before-upgrade";
 export {
 	type EntryRecord,
 	entryRunOf,
+	type PoolRun,
 } from "./entries-records";
 export type {
+	AskedOfVersion,
 	ExperimentRecord,
 	ExperimentSetup,
 	HeldSample,
+	Wave,
 } from "./experiments-records";
 export type { GatheredCheckouts } from "./gather-checkouts";
 export { GatherPaused } from "./gather-checkouts";
@@ -348,11 +354,12 @@ const EXPERIMENT_TABLES = [
 	"versions",
 	"samples",
 	"sample_calls",
-	"sample_questions",
 ];
-/** What an upgrade to schema 10 or 11 drops: every experiment and its cases, made anew from the runs. */
+/** What an upgrade from before schema 12 drops: every experiment, its cases, made anew from the runs, and the drafts. */
 const DROPPED_EXPERIMENT_TABLES = [
 	...EXPERIMENT_TABLES,
+	"experiment_setups",
+	"sample_questions",
 	"experiment_events",
 	"experiment_versions",
 	"comparison_pairs",
@@ -393,7 +400,7 @@ const STORE_TABLES = [
 
 /** The tables an upgrade from `schema` drops or clears: copied first, whatever opens the records. */
 const lostFrom = (schema: number): readonly string[] => [
-	...(schema < 11 ? DROPPED_EXPERIMENT_TABLES : []),
+	...(schema < 12 ? DROPPED_EXPERIMENT_TABLES : []),
 	...(schema < 8 ? RECORDS_PURGED_TABLES : []),
 ];
 
@@ -433,11 +440,31 @@ function keepWhatWasSpent(database: Database): void {
 	);
 }
 
+/** The last number a table gave its rows, whatever became of them; none for one that numbers nothing. */
+function lastNumberIn(database: Database, table: string): number | undefined {
+	const isNumbered = database
+		.query<{ name: string }, []>(`PRAGMA table_info(${table})`)
+		.all()
+		.some(({ name }) => name === "n");
+	const given = database
+		.query<{ seq: number }, [string]>(
+			"SELECT seq FROM sqlite_sequence WHERE name = ?",
+		)
+		.get(table)?.seq;
+	const newest = isNumbered
+		? database
+				.query<{ n: number | null }, []>(`SELECT MAX(n) AS n FROM ${table}`)
+				.get()?.n
+		: undefined;
+	return Math.max(given ?? 0, newest ?? 0) || undefined;
+}
+
 /**
  * The experiments of an older schema dropped, whatever build made them, and their cases, which `start` makes anew from the
  * runs: none is read, and the copy made first holds them.
  * Two things of theirs go on. Dollars they spent stay spent: the cap is the project's, and no one gave it anew. And the
- * next comparison takes the number after the last, as its judges' files stand in a folder named by it.
+ * next experiment and the next comparison take the number after the last, as its report and its judges' files stand
+ * under it.
  */
 function dropOlderExperiments(
 	database: Database,
@@ -461,20 +488,22 @@ function dropOlderExperiments(
 			EXPERIMENTS_DROPPED_KEY,
 			JSON.stringify({ ...upgrade, count }),
 		]);
-	const last = database
-		.query<{ seq: number }, []>(
-			"SELECT seq FROM sqlite_sequence WHERE name = 'comparisons'",
-		)
-		.get()?.seq;
+	const lastOf = ["experiments", "comparisons"].map(
+		(table) => [table, lastNumberIn(database, table)] as const,
+	);
 	for (const table of DROPPED_EXPERIMENT_TABLES)
 		database.run(`DROP TABLE IF EXISTS ${table}`);
-	if (last)
-		database.run(
-			"INSERT INTO sqlite_sequence (name, seq) VALUES ('comparisons', ?)",
-			[last],
-		);
+	for (const [table, last] of lastOf)
+		if (last)
+			database.run("INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)", [
+				table,
+				last,
+			]);
 	// a version's folder is made ready from nothing: what was copied there was told by the rows that went
 	database.run("DELETE FROM meta WHERE key LIKE 'ready:%'");
+	// no line goes on with what is gone
+	for (const mark of Object.values(LINE_MARKS))
+		database.run("DELETE FROM meta WHERE key = ?", [mark]);
 }
 
 /** What the bench recorded before blocks: cleared on the upgrade to schema 8, servers and graphs kept, one Activity row saying so. */
@@ -608,7 +637,7 @@ const factsOf = (
  * an option not given reads every run.
  */
 function runsWhere(
-	options: { graphId?: string; recording?: number },
+	options: { graphId?: string; recording?: number; ranStep?: string },
 	alias = "",
 ): { where: string; values: (string | number)[] } {
 	const conditions = [
@@ -618,6 +647,14 @@ function runsWhere(
 		...(options.recording === undefined
 			? []
 			: [{ sql: `${alias}recording = ?`, value: options.recording }]),
+		...(options.ranStep === undefined
+			? []
+			: [
+					{
+						sql: `EXISTS (SELECT 1 FROM task_io t WHERE t.graph_id = ${alias || "runs."}graph_id AND t.run_name = ${alias || "runs."}name AND t.node = ?)`,
+						value: options.ranStep,
+					},
+				]),
 	];
 	return {
 		where: conditions.length
@@ -1073,14 +1110,6 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 					)
 					.all()
 					.map((row) => row.graph_id),
-			/** Whether one of a graph's newest `scan` runs took an input: answered in the database, no run's state read. */
-			hasRecordedInput: (graphId: string, scan: number): boolean =>
-				database
-					.query<{ found: number }, [string, number]>(
-						`SELECT 1 AS found FROM (SELECT input FROM runs WHERE graph_id = ? ORDER BY started_at DESC, rowid DESC LIMIT ?)
-						WHERE input IS NOT NULL AND input != 'null' LIMIT 1`,
-					)
-					.get(graphId, scan) !== null,
 			/** The selector's rows (recording#D7): stored fields and the model calls counted in the database, nothing parsed. */
 			listings: (options: {
 				graphId?: string;
@@ -1105,6 +1134,8 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 			heads: (options: {
 				graphId?: string;
 				recording?: number;
+				/** Those where a step of this name ran. */
+				ranStep?: string;
 				limit: number;
 			}): RunHead[] =>
 				database
@@ -1239,9 +1270,9 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 		...entryReads,
 		/** What the capture hooks said went wrong or fell short (T101). */
 		hookStatuses: hookStatusesOf(database),
-		/** A graph's pool, stale against `dataVersion` (store-capture §3a). */
-		poolOf: (graph: string, dataVersion?: string) =>
-			poolOf(database, entryReads, graph, dataVersion),
+		/** A graph's pool (store-capture §3a). */
+		poolOf: (graph: string, isAsked?: (run: PoolRun) => boolean) =>
+			poolOf(database, entryReads, graph, isAsked),
 		...recordingReadsOf(database, at),
 		...labReadsOf(database),
 		...versionReadsOf(database),
@@ -1286,8 +1317,8 @@ function open(folder: string, options: RecordsOptions) {
 		database.close();
 		throw error;
 	}
-	// store-capture §3a: schema 11 drops them again, as 10 did; runs, calls and labs stay
-	if (foundVersion !== undefined && foundVersion < 11) {
+	// runs-cases-waves#D12: every experiment made before schema 12; runs, calls, recordings and labs stay
+	if (foundVersion !== undefined && foundVersion < 12) {
 		const fromSchema = foundVersion;
 		database.transaction(() =>
 			dropOlderExperiments(database, {

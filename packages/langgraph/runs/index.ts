@@ -2,6 +2,7 @@
 // threads; start a run's stream, join it again by its last event id; list and read runs; an interrupt and its resume.
 import { type ServerConnection, ServerRefused } from "../agent-server";
 import {
+	RUNS_LIST_PAGE,
 	RUNS_REQUEST_TIMEOUT_MS,
 	THREADS_SEARCH_LIMIT_DEFAULT,
 } from "./consts";
@@ -345,11 +346,23 @@ function join(
 
 export const RunStream = { start, join };
 
+/** Every run of a thread, oldest first, each once. */
 async function list(
 	server: ServerConnection,
 	threadId: string,
 ): Promise<Run[]> {
-	return (await requestJson(server, `${threadPath(threadId)}/runs`)) as Run[];
+	const runs = new Map<string, Run>();
+	for (let offset = 0; ; offset += RUNS_LIST_PAGE) {
+		const page = (await requestJson(
+			server,
+			`${threadPath(threadId)}/runs?limit=${RUNS_LIST_PAGE}&offset=${offset}`,
+		)) as Run[];
+		for (const run of page) runs.set(run.run_id, run);
+		if (page.length < RUNS_LIST_PAGE) break;
+	}
+	return [...runs.values()]
+		.reverse()
+		.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
 }
 
 async function getRun(

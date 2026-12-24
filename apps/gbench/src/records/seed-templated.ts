@@ -1,5 +1,5 @@
 // A taken seed names the run's own thread and run id by their placeholders (T82), each replay reading them as its own;
-// the case an entry is hashes it so (T89). `cases/seed-placeholders.ts` fills them again for one run.
+// the case an entry is hashes it so (T89). `capture/seed-placeholders.ts` fills them again for one run.
 import type { CaseSeed } from "./cases-records";
 import type { EntryRecord } from "./entries-records";
 

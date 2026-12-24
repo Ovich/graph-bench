@@ -186,7 +186,7 @@ test("T68, the client's shape: a gbench.json added beside the one server, then a
 	const server = join(repo, "packages", "graph-server");
 	const never = () => false;
 	const before = [repo, server].map((from) => Project.opened(from, never));
-	writeFileSync(join(server, "gbench.json"), '{ "dataVersion": "1" }');
+	writeFileSync(join(server, "gbench.json"), "{}");
 	for (const from of [repo, server])
 		expect(Project.opened(from, never)).toEqual({
 			folder: repo,

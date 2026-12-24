@@ -57,7 +57,6 @@ const CASES = 40;
 const drawnOn = (cases: readonly string[]) => ({
 	rubric: 1,
 	confidence: 0.95,
-	least: 6,
 	tried: 1,
 	threads: Object.fromEntries(cases.map((name) => [name, name])),
 	leftOut: [],
@@ -580,12 +579,4 @@ test("a question reworded is offered again on pairs never labelled; one left alo
 	expect(offered(records, experiment).n).toBe(first.n);
 	const view = calibrationView(records, experiment);
 	expect(view.agreement?.map(({ criterion }) => criterion)).toEqual(["clear"]);
-});
-
-test("nobody is asked about a conversation held back", () => {
-	const { records, experiment } = bench();
-	const heldBack = Array.from({ length: 10 }, (_, at) => caseName(at));
-	const set = offered(records, { ...experiment, heldBack });
-	expect(set.pairs.some((pair) => heldBack.includes(pair.case))).toBe(false);
-	expect(set.pairs).toHaveLength(30);
 });

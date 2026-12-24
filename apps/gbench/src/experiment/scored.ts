@@ -1,7 +1,7 @@
 // A version scored: the comparisons its verdict rests on drawn, then their judges waited for. It ends without them when
 // nobody takes the files, or no answer comes any more; the same line goes on from there.
 import { EXIT } from "@graph-bench/contracts";
-import { type CaseSet, Compare, type JudgedExperiment } from "../compare";
+import { Compare, type JudgedExperiment, type Sides } from "../compare";
 import { benchHomeOf, isOwnHome } from "../lib/bench-home";
 import { invokedCommand } from "../lib/command-lines";
 import { plural } from "../lib/plural";
@@ -20,7 +20,7 @@ function judgingAgentLine(): string {
 	return `${invokedCommand()} judge${isOwnHome(home) ? "" : `, with GBENCH_HOME=${home} in its environment`}`;
 }
 
-/** T85, T116c: said once at the start of every line that judges (start, try, finish), as the agent launches it beside. */
+/** T85, T116c: said once at the start of every line that judges (try, finish), as the agent launches it beside. */
 export const judgingAgentBeside = (): string =>
 	`  the judging agent, beside this line in a shell of its own: ${judgingAgentLine()}`;
 
@@ -48,21 +48,14 @@ const JUDGES_WAIT: JudgesWait = {
 	answerMs: 25 * 60_000,
 };
 
-export interface Compared {
-	a: string;
-	b: string;
-	set?: CaseSet;
-}
-
 /**
  * V5-5: the judgments a change of the questions asks again on the kept replays, by what changed, one line each: the one
- * count the dry run says (`lacking` the replays still to make), and start, try and finish as they draw them again.
+ * count try and finish say as they draw them again.
  */
-export function reaskedLines(
+function reaskedLines(
 	{ records }: { records: Records },
 	experiment: JudgedExperiment,
-	asked: readonly Compared[],
-	lacking = 0,
+	asked: readonly Sides[],
 ): string[] {
 	const byWhat = new Map<
 		string,
@@ -86,7 +79,7 @@ export function reaskedLines(
 	return [...byWhat].map(
 		([what, { asked: again, of, names }]) =>
 			// C3-8: in plain words, the new replays said apart
-			`${what}: ${again} of ${plural(of, "judgment")} asked again on the replays already kept${again < of ? " (the rest unchanged)" : ""}; ${lacking ? plural(lacking, "new replay") : "no new replays"} (${[...names].join(", ")})`,
+			`${what}: ${again} of ${plural(of, "judgment")} asked again on the replays already kept${again < of ? " (the rest unchanged)" : ""}; no new replays (${[...names].join(", ")})`,
 	);
 }
 
@@ -98,7 +91,7 @@ export async function scored(
 		notes,
 	}: Pick<VerbContext<Records>, "records" | "say" | "notes">,
 	experiment: JudgedExperiment,
-	asked: readonly Compared[],
+	asked: readonly Sides[],
 	againLine: string,
 	wait?: JudgesWait,
 ): Promise<ComparisonRecord[]> {
@@ -206,7 +199,10 @@ export const isJudgesStop = (cause: string): boolean =>
 export const givenUpText = (paths: readonly string[]): string =>
 	`${plural(paths.length, "judge file")} given up, each handed to three judges with no answer that can be read: ${paths.join(", ")}`;
 
-/** `kind, facts: nothing to read on 15 of 18 pairs of original and v2, left out: no draft`, for questions half their pairs give nothing. */
+/**
+ * `kind, facts: nothing to read on 15 of 18 pairs of original and v2, left out: no draft`, for questions half their pairs
+ * give nothing; one with no verdict at all says why in its place in the answer.
+ */
 export function unreadTexts({ setup }: ComparisonRecord): string[] {
 	const { a, b, pairs, leftOut } = setup;
 	const said = [...Map.groupBy(leftOut, (each) => each.reading)].flatMap(
@@ -228,4 +224,19 @@ export function unreadTexts({ setup }: ComparisonRecord): string[] {
 		([text, held]) =>
 			`${held.map(({ question }) => question).join(", ")}: ${text}`,
 	);
+}
+
+/** How far the judges agree with themselves on the original: shown the other way round, or asked twice. */
+export function judgesLines(records: Records, n: number): string[] {
+	const said = (Compare.stateOf(records, n)?.verdicts ?? []).flatMap(
+		({ reading, selfCheck }) =>
+			selfCheck?.agreement?.of
+				? [
+						`${reading} ${selfCheck.agreement.count} of ${selfCheck.agreement.of}${selfCheck.state === "fails" ? " (they contradict themselves: word it anew)" : ""}`,
+					]
+				: [],
+	);
+	return said.length
+		? [`  the judges agree with themselves: ${said.join(" · ")}`]
+		: [];
 }

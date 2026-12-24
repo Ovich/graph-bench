@@ -15,8 +15,8 @@ export const BENCH_STREAM_MODES = [
 	"events",
 	"messages-tuple",
 ] as const;
-/** Outside runs: threads read per tick (D19). */
-export const OUTSIDE_THREADS_PER_TICK = 20;
+/** Outside runs: a page of the threads that moved, read page by page (D19). */
+export const MOVED_THREADS_PAGE = 20;
 /** `show`'s run list and `@interrupted`'s length. */
 export const SHOW_RUNS_MAX = 20;
 /** The most runs scanned to name or find a run. */
@@ -32,7 +32,7 @@ export const REJOIN_PAUSE_MS = 1_000;
 export const HISTORY_STATES_MAX = 200;
 /** A run's stream must name its run within this long (D20, R21). */
 export const RUN_START_LIMIT_MS = 15_000;
-/** The records' meta key, per server URL, of the last outside-runs poll (D19, R17). */
+/** The records' meta key, per server URL, of when its threads were last looked at: one that moved since is looked at (D19, R17). */
 export const OBSERVED_SINCE_KEY = "observed_since:";
 /** The sprint that builds each later form of `show` (the roadmap: gb-cost-cache 4); none left after sprint 6 but the lens. */
 export const SPRINT_OF_FORM: Record<string, number> = {

@@ -3,7 +3,7 @@
 // slashes or PowerShell's backslashes, gets the file it meant. No server and no model: the pool is kept beforehand.
 import { expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { Calls } from "../../apps/gbench/src/calls";
 import { callLines } from "../../apps/gbench/src/calls/capture-fixture-files";
 import { git } from "../../apps/gbench/src/lib/git-fixture";
@@ -11,14 +11,15 @@ import { Records } from "../../apps/gbench/src/records";
 import { Runs } from "../../apps/gbench/src/runs";
 import { gbenchSession } from "../calls-flow/gbench-session";
 
-/** One invocation of intake kept by the app's hook: its input, and one model call. */
-function keptInvocation(folder: string, at: number): void {
+/** One invocation of intake kept by the app's hook in this bench home: its input, and one model call. */
+function keptInvocation(folder: string, benchHome: string, at: number): void {
 	const line = (fields: object) => JSON.stringify({ t: at, pid: 5, ...fields });
 	const clock = () => new Date();
-	const records = Records.open(folder, {
-		home: join(dirname(folder), "home"),
-		clock,
-	});
+	const homeBefore = process.env.GBENCH_HOME;
+	process.env.GBENCH_HOME = benchHome;
+	const records = Records.open(folder, { clock });
+	if (homeBefore === undefined) delete process.env.GBENCH_HOME;
+	else process.env.GBENCH_HOME = homeBefore;
 	const capture = records.project.captureFolder;
 	mkdirSync(capture, { recursive: true });
 	records.recordings.start();
@@ -57,7 +58,7 @@ function keptInvocation(folder: string, at: number): void {
 }
 
 test("start <graph> from the shell drafts experiments/<graph>.yaml with the goal typed after it; a mistyped path gets did-you-mean", async () => {
-	const { folder, gbench, stop } = gbenchSession();
+	const { folder, benchHome, gbench, stop } = gbenchSession();
 	writeFileSync(
 		join(folder, "langgraph.json"),
 		JSON.stringify({ graphs: { intake: "./intake.ts:graph" } }),
@@ -74,7 +75,7 @@ test("start <graph> from the shell drafts experiments/<graph>.yaml with the goal
 		"-qm",
 		"app",
 	);
-	keptInvocation(folder, Date.now() - 60_000);
+	keptInvocation(folder, benchHome, Date.now() - 60_000);
 	try {
 		const near = await gbench("start", "experiments/intak.yaml");
 		expect(near.out).toContain(
@@ -89,9 +90,7 @@ test("start <graph> from the shell drafts experiments/<graph>.yaml with the goal
 		expect(drafted.out).toContain(
 			"drafted experiments/intake.yaml, untracked, in your checkout: graph intake (1 recorded)",
 		);
-		expect(drafted.out).toContain(
-			"next: gbench start experiments/intake.yaml --dry-run",
-		);
+		expect(drafted.out).toContain("next: gbench start experiments/intake.yaml");
 		expect(
 			readFileSync(join(folder, "experiments", "intake.yaml"), "utf8"),
 		).toContain('see: "Profiles true to documents"');
@@ -100,9 +99,7 @@ test("start <graph> from the shell drafts experiments/<graph>.yaml with the goal
 		expect(typo.out).toContain(
 			"no file experiments\\intak.yaml: did you mean experiments/intake.yaml?",
 		);
-		expect(typo.out).toContain(
-			"next: gbench start experiments/intake.yaml --dry-run",
-		);
+		expect(typo.out).toContain("next: gbench start experiments/intake.yaml");
 	} finally {
 		await stop();
 	}

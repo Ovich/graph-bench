@@ -58,10 +58,9 @@ function isChangedBy(
 ): boolean {
 	const samples = samplesOf(records, experiment.n, version);
 	if (useOf(samples, step).seen) return true;
-	const original = originalIn(records, experiment);
 	const isJudgedOtherwise = records.comparisons
 		.of(experiment.n)
-		.filter(({ setup }) => setup.a === original && setup.b === version)
+		.filter(({ setup }) => setup.b === version)
 		.some(({ n }) =>
 			Compare.stateOf(records, n)?.verdicts.some(
 				({ nodes, standing }) =>

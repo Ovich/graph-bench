@@ -11,6 +11,7 @@ import {
 	type ServerConnection,
 	Runs as ServerRuns,
 	type StreamPart,
+	type Thread,
 	Threads,
 } from "@graph-bench/langgraph";
 import { Calls } from "../calls";
@@ -26,7 +27,7 @@ import {
 } from "../records";
 import { type NodeStart, seededThreadOf } from "./node-seed";
 import {
-	commitOf,
+	commitNowOf,
 	commitOfSoon,
 	labelsOfThread,
 	nodeRunStartOf,
@@ -41,8 +42,8 @@ import {
 	BENCH_STARTER,
 	BENCH_STREAM_MODES,
 	HISTORY_STATES_MAX,
+	MOVED_THREADS_PAGE,
 	OBSERVED_SINCE_KEY,
-	OUTSIDE_THREADS_PER_TICK,
 	RUN_START_LIMIT_MS,
 	RUNS_SCAN_MAX,
 } from "./consts";
@@ -446,13 +447,44 @@ export class FolderRuns {
 		await this.followed.follow(server, run, stream, true);
 	}
 
-	/** When the server's graphs were attached: the earliest `since` of its graph rows. */
 	private attachedAt(url: string): string | undefined {
-		return this.records.graphs
-			.list()
-			.filter((graph) => graph.url === url)
-			.map((graph) => graph.since)
-			.sort()[0];
+		return this.records.servers.list().find((server) => server.url === url)
+			?.attachedAt;
+	}
+
+	/**
+	 * From when a server's outside runs are kept: its attach (D19: one that ended before is not imported), or the open
+	 * recording's start when later (recording#D3). Fixed, never the last look's time: a turn sent while its thread's
+	 * earlier one was read is seen some looks later, and is kept (runs-cases-waves#D1).
+	 */
+	private keptFromMs(url: string, recordingSince: string): number {
+		const attachedAt = this.attachedAt(url);
+		return Math.max(
+			Date.parse(recordingSince),
+			attachedAt ? Date.parse(attachedAt) : 0,
+		);
+	}
+
+	/** The server's threads that moved since a time, the last moved first. */
+	private async threadsMovedSince(
+		server: ServerConnection,
+		since: string,
+	): Promise<Thread[]> {
+		const moved = new Map<string, Thread>();
+		for (let offset = 0; ; offset += MOVED_THREADS_PAGE) {
+			const page = await Threads.search(server, {
+				limit: MOVED_THREADS_PAGE,
+				offset,
+				sortBy: "updated_at",
+			});
+			const knownBefore = moved.size;
+			for (const thread of page)
+				if (Date.parse(thread.updated_at) >= Date.parse(since))
+					moved.set(thread.thread_id, thread);
+			// a page not all new: the rest moved before
+			if (moved.size - knownBefore < MOVED_THREADS_PAGE)
+				return [...moved.values()];
+		}
 	}
 
 	/** One tick for one server that is up (D19): runs on its attached graphs that no one here started are recorded. */
@@ -461,30 +493,33 @@ export class FolderRuns {
 		const nowIso = this.context.clock().toISOString();
 		// kept in the records, so a start catches up on what ran while the instance was down (R17)
 		const sinceKey = `${OBSERVED_SINCE_KEY}${url}`;
-		// the first look at this server counts from its attach, not from now: runs that ended before the attach are not
-		// imported (D19), one started between the attach and this tick is (T5, R1)
-		const since =
-			this.records.meta.get(sinceKey) ?? this.attachedAt(url) ?? nowIso;
-		const threads = (
-			await Threads.search(server, {
-				limit: OUTSIDE_THREADS_PER_TICK,
-				sortBy: "updated_at",
-			})
-		).filter((thread) => Date.parse(thread.updated_at) >= Date.parse(since));
-		// nothing moved on the server: nothing is written, so an idle bench writes nothing and no page reads again
-		if (threads.length) this.records.meta.set(sinceKey, nowIso);
+		const lastLook = this.records.meta.get(sinceKey);
+		// the first look at this server counts from its attach, not from now (T5, R1)
+		const threads = await this.threadsMovedSince(
+			server,
+			lastLook ?? this.attachedAt(url) ?? nowIso,
+		);
 		// runs whose server stopped answering past every rejoin: settled now that it answers
 		for (const left of this.followed.takeLeftForServer())
 			if (this.discovery.graphRow(left.graphId)?.url === url)
 				await this.settleLeftRunning(left);
+		let lookedUpToMs = Date.parse(nowIso);
 		for (const thread of threads) {
-			// T38: a thread whose run this bench reads now moves each second; listed once its run ends
-			if (this.followed.followsThread(thread.thread_id)) continue;
+			// T38: a thread whose run this bench reads now moves each second; listed once its run ends, so it still counts
+			// as moved then
+			if (this.followed.followsThread(thread.thread_id)) {
+				lookedUpToMs = Math.min(lookedUpToMs, Date.parse(thread.updated_at));
+				continue;
+			}
 			this.leftInterrupted(thread.thread_id, thread.status);
-			const runs = await ServerRuns.list(server, thread.thread_id);
-			for (const run of runs.slice().reverse())
-				await this.observeRun(server, url, thread.metadata, run, since);
+			for (const run of await ServerRuns.list(server, thread.thread_id))
+				await this.observeRun(server, url, thread.metadata, run);
 		}
+		// written once every thread was looked at: a list the server failed to give is asked again. Nothing moved, nothing
+		// written, so an idle bench writes nothing and no page reads again
+		const lookedUpTo = new Date(lookedUpToMs).toISOString();
+		if (threads.length && lookedUpTo !== lastLook)
+			this.records.meta.set(sinceKey, lookedUpTo);
 	}
 
 	/** A recorded interrupted thread that left `interrupted`, whoever resumed it, is no longer listed (R15, D21). */
@@ -509,7 +544,6 @@ export class FolderRuns {
 		url: string,
 		threadMetadata: Record<string, unknown>,
 		run: Run,
-		since: string,
 	) {
 		if (this.knownRunIds.has(run.run_id)) return;
 		// a server attached from two checkouts: the other one's watch kept it
@@ -525,9 +559,14 @@ export class FolderRuns {
 				? metadata.gbench_run
 				: undefined;
 		if (isOurs && !adopted) return;
-		if (!adopted && Date.parse(run.created_at) < Date.parse(since)) return;
 		// recording#D3: while the bench does not record, an outside run is not kept either
-		if (this.records.recordings.current() === undefined) return;
+		const recording = this.records.recordings.current();
+		if (recording === undefined) return;
+		if (
+			!adopted &&
+			Date.parse(run.created_at) < this.keptFromMs(url, recording.startedAt)
+		)
+			return;
 		const graphId =
 			this.discovery.graphOfAssistant(run.assistant_id) ??
 			(typeof threadMetadata.graph_id === "string"
@@ -549,9 +588,10 @@ export class FolderRuns {
 			startedBy,
 			byBench: Boolean(adopted),
 			input: (run.kwargs as { input?: unknown } | undefined)?.input,
-			// the checkout its server is attached from; which commit that server runs is not known
+			// the checkout its server is attached from, as it was when the run came in: what the app is taken to run on
+			// (runs-cases-waves, rule 11)
 			worktree: this.context.folder,
-			commit: adopted ? commitOf(this.context.folder) : "",
+			commit: commitNowOf(this.context.folder),
 			branch: branchOf(this.context.folder),
 			status: ended ? (run.status as RunStatus) : "running",
 		});

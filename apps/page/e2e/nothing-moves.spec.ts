@@ -52,7 +52,7 @@ function watch(selector: string) {
 		if (list.at(-1) !== each) list.push(each);
 	};
 	// here, not beside it: this runs in the page
-	const NOT_JUDGED_WORDS = "to judge";
+	const NOT_JUDGED_WORDS = "· not judged";
 	const root = document.querySelector<HTMLElement>(selector);
 	const see = () => {
 		if (!root) return;
@@ -129,14 +129,20 @@ function watch(selector: string) {
 			const [name, result, ...counts] = [...row.children].map(
 				(cell) => cell.textContent ?? "",
 			);
+			// with the least room the counts are not drawn: nothing to hold the word against
+			if (!/Worse/.test(row.closest(".dg")?.textContent ?? "")) continue;
 			const counted = counts.slice(0, 3).map(Number);
 			// SH3-10: a question not judged yet says so in the CLI's words, which is no result: one is read from its first answer on
 			if (result && result !== NOT_JUDGED_WORDS && counted.every((n) => !n))
 				watched.unfounded.push(`${name}: ${result}`);
 		}
-		// T50: how far it is, in the stage's words under the version's head
-		const standing = root.querySelector('[data-component="StageLine"]');
-		if (standing) add(watched.said, standing.textContent ?? "");
+		// how far it is: the stage under way in the version's boxes, once done what stands at the right of its head; the
+		// original's replays go beside the version's own and may end after them
+		const standing =
+			[...root.querySelectorAll(".stage-steps > .now > b")].at(-1) ??
+			root.querySelector(".xp-standing");
+		const said = standing?.textContent ?? "";
+		if (said && said !== "original replays") add(watched.said, said);
 		const cell = root.querySelector('[data-pair="p1"] .ab');
 		if (cell)
 			add(
@@ -225,26 +231,27 @@ for (const viewport of SIZES) {
 		const shop = await shopServed(width === 1536);
 		try {
 			await page.goto(`${shop.address}#exp:1`);
-			await expect(page.getByTestId("version-original")).toBeVisible();
+			await expect(page.getByTestId("experiment-page")).toBeVisible();
 			shop.go();
 			await page.getByTestId("version-v1").click({ timeout: 20_000 });
 			const panel = page.getByTestId("panel-version");
 			// before any replay is in, every case and every pair is there
 			await expect(panel.locator("[data-pair]")).toHaveCount(18);
 			await page.waitForTimeout(400);
-			// how far it is, under the version's name and in its row of the list, where that is in sight; T150: no time left
-			// before 2 are in, said so
-			await expect(
-				page.locator('[data-component="StageLine"]:visible'),
-			).toHaveText("replaying v1 · 0 of 18 replays, estimating…");
-			// in its row of the list and at the experiment's head, where they are in sight: the same words
+			// how far it is, in its box at the version's head and in its row of the list, where that is in sight
+			await expect(panel.locator(".stage-steps > .now > .count")).toContainText(
+				["0 of 18 replays", "0 of 18 replays"],
+			);
 			await expect(
 				page.locator('[data-component="StageTrack"]:visible'),
 			).toHaveText(
-				// the experiment's brief line over its versions leaves the time left to the version's own line (T150)
-				Array(width > 900 ? 2 : 0).fill(
-					/^replaying v1 · 0 of 18 replays(, estimating…)?$/,
-				),
+				// T150: the time left is its box's to say
+				width > 900
+					? [
+							"replaying v1 · 0 of 18 replays",
+							"replaying the original · 0 of 18 replays",
+						]
+					: [],
 			);
 			const order = panel.getByLabel("order the cases by");
 			if (width === 1920) {
@@ -267,12 +274,13 @@ for (const viewport of SIZES) {
 			const pane = width === 1920 ? "case" : "versions";
 			const isBeside = width > 900;
 			if (isBeside) {
-				// by its name, or its number where the name has no room whole
 				await expect(
-					beside
-						.getByTestId(`panel-${pane}`)
-						.locator('[data-criterion="clear-to-trade-recruiter"]')
-						.first(),
+					pane === "case"
+						? beside
+								.getByTestId("panel-case")
+								.locator('[data-criterion="clear-to-trade-recruiter"]')
+								.first()
+						: beside.getByTestId("version-v1"),
 				).toBeAttached();
 				await beside.waitForTimeout(600);
 				await beside.evaluate(watch, `[data-pane="${pane}"]`);
@@ -287,11 +295,10 @@ for (const viewport of SIZES) {
 			expect(watched.unfounded).toEqual([]);
 			// each state in its turn, never one twice
 			const states = watched.said.map(
-				// T149: judged, the finished track's total may follow
-				(each) => /^replaying|^judging|judged\b/.exec(each)?.[0] ?? each,
+				(each) => /^judged\b/.exec(each)?.[0] ?? each,
 			);
 			expect(states.filter((each, at) => each !== states[at - 1])).toEqual([
-				"replaying",
+				"v1 replays",
 				"judging",
 				"judged",
 			]);
@@ -354,7 +361,7 @@ for (const viewport of SIZES) {
 }
 
 for (const viewport of SIZES.slice(0, 2))
-	test(`nothing moves in the list of versions, from at rest to the result, at ${viewport.width} wide`, async ({
+	test(`nothing moves in the list of versions, from its first version to the result, at ${viewport.width} wide`, async ({
 		page,
 	}) => {
 		test.setTimeout(120_000);
@@ -363,25 +370,14 @@ for (const viewport of SIZES.slice(0, 2))
 		try {
 			const versions = page;
 			await versions.goto(`${shop.address}#exp:1`);
-			await expect(versions.getByTestId("version-original")).toBeVisible();
+			await expect(versions.getByTestId("experiment-page")).toBeVisible();
 			await versions.waitForTimeout(600);
 			// at rest it does not say that it runs
 			await expect(versions.locator(".xp")).not.toContainText("running");
-			await versions.evaluate(watch, '[data-pane="versions"]');
 			shop.go();
+			// the first version brings the list: from here on every row stays
 			await expect(versions.getByTestId("version-v1")).toBeVisible({
 				timeout: 20_000,
-			});
-			// its row has joined: from here on every row stays too
-			await versions.evaluate(() => {
-				document.body.dataset.stop = "1";
-			});
-			const joined = await watchedIn(versions);
-			const columnsIn = ({ places }: Watched) =>
-				Object.entries(places).filter(([key]) => key.includes("column"));
-			await versions.waitForTimeout(200);
-			await versions.evaluate(() => {
-				delete document.body.dataset.stop;
 			});
 			await versions.evaluate(watch, '[data-pane="versions"]');
 			shop.go();
@@ -390,9 +386,6 @@ for (const viewport of SIZES.slice(0, 2))
 			await versions.waitForTimeout(700);
 			const rows = await watchedIn(versions);
 			expectStill(rows);
-			// the columns stood there before it joined, each in one place
-			for (const [key, at] of columnsIn(joined))
-				expect([key, at]).toEqual([key, rows.places[key]]);
 		} finally {
 			shop.stop();
 		}
@@ -542,7 +535,7 @@ for (const [width, height] of [
 	[1920, 950],
 	[1536, 730],
 ] as const)
-	test(`the cases' one band stays at the panel's top over its columns, pair open or not, light and dark, at ${width} wide; narrow, their numbers`, async ({
+	test(`the cases' one band stays at the panel's top over its columns, pair open or not, light and dark, at ${width} wide, however narrow`, async ({
 		page,
 	}) => {
 		test.setTimeout(120_000);
@@ -603,12 +596,12 @@ for (const [width, height] of [
 			for (const colorScheme of ["light", "dark"] as const) {
 				await page.emulateMedia({ colorScheme });
 				await page.waitForTimeout(200);
-				// names this long are never broken (T27) and do not stand whole beside four columns: their numbers
+				// by their names, broken where they join two words
 				expect(await bandRead()).toMatchObject({
 					isAtTop: true,
 					isAligned: true,
-					numbers: 4,
-					head: 26,
+					numbers: 0,
+					head: 24,
 				});
 				await panel.locator("[data-pair]").nth(1).click();
 				await expect(page.getByTestId("panel-case")).toBeVisible();
@@ -616,12 +609,12 @@ for (const [width, height] of [
 				expect(await bandRead()).toMatchObject({
 					isAtTop: true,
 					isAligned: true,
-					numbers: 4,
+					numbers: 0,
 				});
 				await page.getByRole("button", { name: "close the case" }).click();
 				await page.waitForTimeout(300);
 			}
-			// dragged as narrow as it goes: their numbers, the same the results give them, still over their cells
+			// dragged as narrow as it goes: still their names, over their cells
 			const grip = page.locator(".xp-grip").first();
 			await grip.focus();
 			for (let at = 0; at < 40; at++) await page.keyboard.press("ArrowRight");
@@ -630,7 +623,7 @@ for (const [width, height] of [
 			expect(await bandRead()).toMatchObject({
 				isAtTop: true,
 				isAligned: true,
-				numbers: 4,
+				numbers: 0,
 				...(width === 1536 ? { isPast: true } : {}),
 			});
 		} finally {
@@ -712,58 +705,6 @@ test("a narrow list of versions names its criteria by their numbers, the same th
 	}
 });
 
-test("a version set aside stays in its place in the list, greyed, its marks kept, a quiet tag saying so; brought back, only its tone changes", async ({
-	page,
-}) => {
-	test.setTimeout(120_000);
-	await page.setViewportSize({ width: 1920, height: 950 });
-	const shop = await shopServed(false);
-	try {
-		await page.goto(`${shop.address}#exp:1`);
-		shop.go();
-		shop.go();
-		await shop.isDone();
-		const row = page.getByTestId("version-v1");
-		await expect(row).toContainText("▲");
-		const where = () =>
-			row.evaluate((each) => {
-				const { left, top, width, height } = each.getBoundingClientRect();
-				return [left, top, width, height].map(Math.round).join(" ");
-			});
-		const before = await where();
-		const marks = await row.locator(".dg-mark").allTextContents();
-		shop.go();
-		await shop.until("aside");
-		const tag = row.getByText("set aside", { exact: true });
-		await expect(tag).toBeVisible();
-		await expect(tag).toHaveAttribute(
-			"title",
-			"Set aside: not judged again. Its results are from questions 1.",
-		);
-		await expect(row).toHaveClass(/quiet/);
-		expect(
-			await row.evaluate(
-				(each) => getComputedStyle(each.children[0] as Element).opacity,
-			),
-		).toBe("0.5");
-		expect(await row.locator(".dg-mark").allTextContents()).toEqual(marks);
-		expect(await where()).toBe(before);
-		// opened as before
-		await row.click();
-		await expect(page.getByTestId("panel-version")).toBeVisible();
-		await page.goto(`${shop.address}#exp:1`);
-		await expect(row).toBeVisible();
-		const opened = await where();
-		shop.go();
-		await shop.until("back");
-		await expect(tag).toHaveCount(0);
-		await expect(row).not.toHaveClass(/quiet/);
-		expect(await where()).toBe(opened);
-	} finally {
-		shop.stop();
-	}
-});
-
 for (const [width, height] of [
 	[1920, 950],
 	[1536, 730],
@@ -780,10 +721,8 @@ for (const [width, height] of [
 			shop.go();
 			shop.go();
 			await shop.isDone();
-			for (const word of ["aside", "back", "second"]) {
-				shop.go();
-				await shop.until(word);
-			}
+			shop.go();
+			await shop.until("second");
 			await page.getByTestId("version-v2").click({ timeout: 30_000 });
 			const panel = page.getByTestId("panel-version");
 			const standing = panel.locator(".xp-standing");
@@ -813,15 +752,12 @@ for (const [width, height] of [
 							'[data-component="VersionHead"]',
 							".xp-sub",
 							'[data-component="StageSteps"]',
-							'[data-component="StageLine"]',
 							'[data-component="CriterionGrid"]',
 						].map(at),
-						// W-16: the table directly under the stage, no room kept for a summary
+						// W-16: the table directly under the stages, no room kept for a summary
 						gap:
 							topOf('[data-component="CriterionGrid"]') -
-							bottomOf('[data-component="StageLine"]'),
-						summaries: root.querySelectorAll('[data-component="VerdictLine"]')
-							.length,
+							bottomOf('[data-component="StageSteps"]'),
 						// W-17: the pane as wide inside whether it scrolls or not
 						inside: [frame.left, root.clientWidth].map((n) => n.toFixed(1)),
 						// W-18: every link of the head drawn alike, away from focus and hover
@@ -849,8 +785,6 @@ for (const [width, height] of [
 			await panel.getByRole("button", { name: "previous version" }).click();
 			await expect(standing).toContainText(/^judged \S/);
 			const judged = await read();
-			expect(judging.summaries).toBe(0);
-			expect(judged.summaries).toBe(0);
 			expect(judging.rows.filter((each) => each.endsWith("none"))).toEqual([]);
 			expect(judged.rows).toEqual(judging.rows);
 			expect(judging.gap).toBeLessThanOrEqual(16);
@@ -896,12 +830,7 @@ for (const [width, height] of [
 						return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 					};
 					return {
-						inList: textOf(
-							'[data-testid="version-v1"] [data-component="VerdictLine"]',
-						),
-						atHead: textOf(
-							'[data-testid="panel-version"] [data-component="VerdictLine"]',
-						),
+						inList: textOf('[data-testid="version-v1"]'),
 						cases: [
 							textOf('[data-pane="versions"] .xp-sub'),
 							textOf('[data-testid="panel-version"] .cases-h'),
@@ -945,23 +874,21 @@ for (const [width, height] of [
 				await page.emulateMedia({ colorScheme });
 				await page.waitForTimeout(200);
 				const seen = await read();
-				// T14, T51: the shop's result lies inside the original's own spread, so it can't tell, the CLI's word (W-8)
-				// in the list, brief (T46): the spread on its tooltip, its figure inside it said plainly (W-9)
+				// the first question's word, from its interval alone; at 1536 what changed goes under it
 				expect(seen.inList).toMatch(
-					/^~ .* on (?:[a-z-]+|question \d+), can't tell · must not get worse: /,
+					width === 1536
+						? /^v1\W*(better|worse|can't tell)it says/
+						: /(better|worse|can't tell)$/,
 				);
-				// W-16: the head says no result of its own, the table under it does
-				expect(seen.atHead).toBe("");
 				expect(seen.resultsOver).toBeLessThanOrEqual(1);
 				expect(seen.cut).toEqual([]);
-				// 1920 has the interval's graph; 1536 its words under the score; its header stays at both (D2-9)
+				// the interval's words beside its graph, under its header, at both (D2-9)
 				expect(seen.results).toContain("Confidence interval");
-				if (width === 1536)
-					expect(seen.results).toMatch(/[+−]?\d+ to [+−]?\d+/);
-				// one unit beside those held back: conversations, as every verb counts them
-				expect(seen.cases[0]).toMatch(/\d+ conversations \(\+\d+ held back\)/);
+				expect(seen.results).toMatch(/[+−]?\d+ to [+−]?\d+/);
+				// of those recorded, as show counts them
+				expect(seen.cases[0]).toMatch(/\d+ of \d+ cases/);
 				expect(seen.cases[1]).toMatch(/\d+ cases · \d+ replays? each/);
-				expect(seen.results).toContain("To improve");
+				expect(seen.results).not.toContain("To improve");
 				expect(seen.results).toContain("Must not get worse");
 				expect(seen.results).not.toContain("%");
 				expect(seen.broken).toEqual([]);
@@ -1068,7 +995,7 @@ test("the bench stopped: the experiment open stays in place, dimmed, under the b
 		])
 			await expect(rail).not.toContainText(claim);
 		await page.unrouteAll();
-		const list = page.getByTestId("version-original");
+		const list = page.locator('[data-component="ExperimentHead"]');
 		await expect(list).toBeVisible({ timeout: 15_000 });
 		const before = await list.boundingBox();
 		shop.stop();

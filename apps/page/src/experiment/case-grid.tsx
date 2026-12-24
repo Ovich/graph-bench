@@ -1,23 +1,27 @@
-// One case, a grid of its own: on its head line its name and its paired difference; under it its pairs, each answer under
+// One case, a grid of its own: whose conversation it is of; its name and its paired difference on one line, what was said
+// there under it; then its pairs, each answer under
 // the criterion's name in the one band over all the cases (`CasesBand`). Every case is on the same tracks, so they line up
 // down the page. A cell says how
 // far it is: an outline, not replayed; plain, not judged; then its answer. A row opens its pair.
-import type {
-	CaseSummary,
-	PairReadingSummary,
-	PairRow,
+import {
+	type CaseSummary,
+	NOT_JUDGED,
+	type PairReadingSummary,
+	type PairRow,
 } from "@graph-bench/contracts";
 import { memo } from "react";
 import { Explained } from "../lib/explained";
 import { UnderscoreBreaks } from "../lib/underscore-breaks";
 import { deltaOf, deltaWords } from "./case-filters";
+import { CaseConversation, CaseSaid } from "./case-recorded";
 import { DISAGREED_TIP, deltaTipOf, UNSTABLE_TIP } from "./mark-tips";
-import { pairAnswerOf } from "./pair-answer";
+import { pairAnswerOf, replaysAnswerOf } from "./pair-answer";
+import { Tag } from "./verdict-parts";
 
-/** A case whose own samples spread: a mark beside its name, `± unstable` where there is room, its tip saying why. */
+/** A case whose own samples spread: a mark beside its name, its tip saying why. */
 const Unstable = () => (
 	<Explained className="xp-unstable" label="unstable" says={UNSTABLE_TIP}>
-		±<span className="xp-unstable-word"> unstable</span>
+		±
 	</Explained>
 );
 
@@ -63,6 +67,12 @@ export const unansweredOf = ({
 			? "waiting to be judged"
 			: "with the judges";
 
+const ToReplay = ({ isCompact }: { isCompact?: boolean }) => (
+	<span className="ab out to-come" title="Not replayed yet">
+		{!isCompact && "not replayed yet"}
+	</span>
+);
+
 function Cell(props: {
 	row: PairRow;
 	reading: PairReadingSummary;
@@ -74,12 +84,7 @@ function Cell(props: {
 }) {
 	const { row, reading, a, b } = props;
 	// how far it is, in words where they fit (T50): never the version's answer before it has one
-	if (row.toReplay)
-		return (
-			<span className="ab out to-come" title="Not replayed yet">
-				{!props.isCompact && "not replayed yet"}
-			</span>
-		);
+	if (row.toReplay) return <ToReplay isCompact={props.isCompact} />;
 	if (reading.pending) {
 		return (
 			<span className="ab to-come" title={props.unanswered}>
@@ -87,7 +92,9 @@ function Cell(props: {
 			</span>
 		);
 	}
-	const { words, short, lean, isSplit, title } = pairAnswerOf(reading, a, b);
+	const { words, short, lean, isSplit, title } = row.replays
+		? replaysAnswerOf(reading, row.replays)
+		: pairAnswerOf(reading, a, b);
 	const told = props.isCompact ? `${words}\n${title}` : title;
 	// the dashed outline says what it means in its own tip, with what the pair answered
 	if (isSplit)
@@ -123,6 +130,7 @@ export const CaseGrid = memo(function CaseGrid(props: {
 	onPair: (pair: string) => void;
 }) {
 	const { name, rows, summary, a, b } = props;
+	const recorded = summary?.recorded;
 	return (
 		<section
 			className="xp-case"
@@ -130,17 +138,27 @@ export const CaseGrid = memo(function CaseGrid(props: {
 			data-component="CaseGrid"
 			data-case={name}
 		>
+			{recorded && <CaseConversation recorded={recorded} />}
 			<div className="xp-case-head">
 				<span className="pid">
 					<code>
 						<UnderscoreBreaks name={name} />
 					</code>
-					{summary?.unstable && <Unstable />}
+					<span className="xp-unstable-room">
+						{summary?.unstable && <Unstable />}
+					</span>
+					{summary?.picked && <Tag>picked</Tag>}
 				</span>
 				<span className="delta">
 					<Delta summary={summary} on={props.deltaOn} a={a} b={b} />
 				</span>
 			</div>
+			{recorded && (
+				<CaseSaid
+					recorded={recorded}
+					onPress={() => rows[0] && props.onPair(rows[0].id)}
+				/>
+			)}
 			{rows.map((row) => (
 				<button
 					type="button"
@@ -150,7 +168,12 @@ export const CaseGrid = memo(function CaseGrid(props: {
 					data-pair={row.id}
 					onClick={() => props.onPair(row.id)}
 				>
-					<span className="pid">{row.id}</span>
+					<span className="pid">{row.replays?.join(" · ") ?? row.id}</span>
+					{row.readings.length === 0 && (
+						<span className="ab out to-come">
+							{row.toReplay ? "not replayed yet" : NOT_JUDGED}
+						</span>
+					)}
 					{row.readings.map((reading) => (
 						<Cell
 							key={reading.reading}

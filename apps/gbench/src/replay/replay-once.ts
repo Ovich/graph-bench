@@ -29,7 +29,7 @@ import type {
 } from "../records";
 import { Versions } from "../versions";
 import { CAPTURE_SETTLE_MS, REPLAY_RUN_LIMIT_S } from "./consts";
-import { outsideCauseOf, rateLimitOf } from "./failure-cause";
+import { lostCauseOf, rateLimitOf } from "./failure-cause";
 import type { ReplayTarget } from "./replay-check";
 import { ReplayEnded } from "./replay-ended";
 import { type ReplayStart, replayStartOf } from "./replay-start";
@@ -42,6 +42,19 @@ export type CapturedOfRun = (runId: string) => CapturedCallRecord[];
 
 /** The store lines of one replay, every entry of it, in order, read now; none when its server's hook wrote none. */
 type StoreOfReplay = (replay: string) => StoreLine[];
+
+/** What a hint line of a server's failure begins with. */
+const HINT = "hint: ";
+/** A key given and refused: what to put right before the same line sends the replay again. */
+const KEY_REFUSED =
+	"put the key its server sends with right first, in the env file its langgraph.json names or the shell gbench runs in, then gbench --stop and run again";
+
+/** A replay that never came back: not counted, the same line sends it again. */
+const neverCameBack = (id: string, why: string, putRight?: string) =>
+	new ReplayEnded(
+		{ kind: "lost", ...(putRight ? { putRight } : {}) },
+		`${id} never came back: ${why}`,
+	);
 
 /** The graph's own entry: writing `{}` as it first leaves nothing of START to run (run-node#1247's double seed). */
 const ENTRY = "__start__";
@@ -73,8 +86,8 @@ export async function replayOnce(
 		? target.steps.filter((step) => step !== own && !safe.includes(step))
 		: [];
 	const { threadId, start } = isWhole
-		? await threadOfInput(target, found)
-		: await threadAtNode(target, found);
+		? await threadOfInput(target, found, id)
+		: await threadAtNode(target, found, id);
 	const fold = new SampleFold(priceOf);
 	const startedMs = performance.now();
 	const signal = AbortSignal.timeout(REPLAY_RUN_LIMIT_S * 1000);
@@ -105,34 +118,26 @@ export async function replayOnce(
 		},
 	);
 	/** A replay that leaves no sample, with what its calls cost all the same. */
-	const paid = (error: ReplayEnded, reason?: string): ReplayEnded => {
+	const paid = (error: ReplayEnded): ReplayEnded => {
 		error.spent = fold.sample().cost;
-		error.reason = reason;
 		return error;
 	};
 	try {
 		for await (const part of parts) fold.part(part);
 	} catch (error) {
-		const broke = "its server's stream broke";
 		if (!signal.aborted)
 			throw paid(
 				// V1-5: a server killed mid-stream is met here, not at the state write: said as gone wherever it is met
-				(await isServerGone(target))
-					? new ReplayEnded({ kind: "unreachable" }, serverGoneWords(target))
-					: new ReplayEnded(
-							{ kind: "failed" },
-							`${id}: ${broke}: ${(error as Error).message}`,
-						),
-				broke,
+				neverCameBack(
+					id,
+					(await isServerGone(target))
+						? serverGoneWords(target)
+						: `its server's stream broke: ${(error as Error).message}`,
+				),
 			);
 	}
 	if (signal.aborted)
-		throw paid(
-			new ReplayEnded(
-				{ kind: "tooLong" },
-				`${id} ran past ${REPLAY_RUN_LIMIT_S} s on ${target.version.name}`,
-			),
-		);
+		throw paid(neverCameBack(id, `it ran past ${REPLAY_RUN_LIMIT_S} s`));
 	// a nested node's subgraph ran on to its end: only the node's own output is kept, every call still is (node-replay#D6)
 	const parentNode = found.parent?.node;
 	const folded = fold.sample((node, namespace) =>
@@ -188,19 +193,7 @@ export async function replayOnce(
 	if (!fold.error) return sample;
 	const { name, text } = fold.error;
 	const failed = `${name ? `${name}: ` : ""}${text}`;
-	// V1-51: the server's own words, and how it gets its environment where a key or variable was missing; best effort,
-	// never in the way of the failure itself
-	const said = (
-		await Versions.failureLinesOf(target.served?.log, failed).catch(
-			(): string[] => [],
-		)
-	)
-		.map((line) => `\n${line}`)
-		.join("");
-	const cause = outsideCauseOf(fold.error, captured);
-	const next: string[] = [];
-	// T139: a replay that reached the recursion limit says so, the limit used named
-	const recursion = recursionWords(failed, found.recursionLimit);
+	const cause = lostCauseOf(fold.error, captured);
 	const limited = cause && rateLimitOf(fold.error, captured);
 	if (limited)
 		throw paid(
@@ -208,21 +201,32 @@ export async function replayOnce(
 				{ kind: "limited", retryAfterMs: limited.retryAfterMs },
 				`${id} met the model's rate limit on ${target.version.name}: ${failed}`,
 			),
-			cause,
 		);
+	// V1-51: the server's own words, and how it gets its environment where a key or variable was missing; best effort,
+	// never in the way of the failure itself
+	const lines = await Versions.failureLinesOf(target.served?.log, failed).catch(
+		(): string[] => [],
+	);
+	const hint = cause?.isKey
+		? lines.find((line) => line.startsWith(HINT))
+		: undefined;
+	const inLog = lines
+		.filter((line) => line !== hint)
+		.map((line) => `\n${line}`)
+		.join("");
 	if (cause)
 		throw paid(
-			new ReplayEnded(
-				{ kind: "failed" },
-				`${id} failed on ${target.version.name}, not its doing: ${cause} · ${failed}${said}`,
-				next,
+			neverCameBack(
+				id,
+				`${cause.why} · ${failed}${inLog}`,
+				cause.isKey ? (hint?.slice(HINT.length) ?? KEY_REFUSED) : undefined,
 			),
-			cause,
 		);
+	// T139: a replay that reached the recursion limit says so, the limit used named
+	const recursion = recursionWords(failed, found.recursionLimit);
 	throw new ReplayEnded(
 		{ kind: "crashed", sample: { ...sample, failed } },
-		`${id} failed on ${target.version.name}: ${failed}${recursion ? `\n${recursion}` : ""}${said}`,
-		next,
+		`${id} crashed on ${target.version.name}: ${failed}${recursion ? `\n${recursion}` : ""}${inLog}`,
 	);
 }
 
@@ -296,6 +300,7 @@ async function stateBefore(
 async function threadAtNode(
 	target: ReplayTarget,
 	found: CaseRecord,
+	id: string,
 ): Promise<{ threadId: string; start: ReplayStart }> {
 	const { connection } = target;
 	const top = found.parent ?? found;
@@ -336,9 +341,9 @@ async function threadAtNode(
 		return { threadId, start };
 	} catch (error) {
 		if (!(error instanceof ServerRefused)) throw error;
-		if (error.nothingListens)
-			throw new ReplayEnded({ kind: "unreachable" }, serverGoneWords(target));
-		if (error.isUnansweredInTime) throw unansweredEnd(target, error);
+		if (error.nothingListens) throw neverCameBack(id, serverGoneWords(target));
+		if (error.isUnansweredInTime)
+			throw neverCameBack(id, unansweredWords(target, error));
 		throw new ReplayEnded(
 			{ kind: "refused" },
 			`not replayable: ${target.version.name}'s server refused the case's state (${error.message})`,
@@ -361,6 +366,7 @@ async function isServerGone({ served, connection }: ReplayTarget) {
 async function threadOfInput(
 	target: ReplayTarget,
 	found: CaseRecord,
+	id: string,
 ): Promise<{ threadId: string; start: ReplayStart }> {
 	try {
 		const { thread_id: threadId } = await Threads.create(target.connection, {
@@ -369,22 +375,19 @@ async function threadOfInput(
 		return { threadId, start: { input: found.input } };
 	} catch (error) {
 		if (error instanceof ServerRefused && error.nothingListens)
-			throw new ReplayEnded({ kind: "unreachable" }, serverGoneWords(target));
+			throw neverCameBack(id, serverGoneWords(target));
 		if (error instanceof ServerRefused && error.isUnansweredInTime)
-			throw unansweredEnd(target, error);
+			throw neverCameBack(id, unansweredWords(target, error));
 		throw error;
 	}
 }
 
 /** V8-1: `/threads: no answer in time (TimeoutError): v1's server is up and answers nothing; its log: <path>`. */
-function unansweredEnd(
+function unansweredWords(
 	{ version, served }: ReplayTarget,
 	error: ServerRefused,
-): ReplayEnded {
-	return new ReplayEnded(
-		{ kind: "unanswered" },
-		`${error.message}: ${version.name}'s server is up and answers nothing${served.log ? `; its log: ${served.log}` : ""}`,
-	);
+): string {
+	return `${error.message}: ${version.name}'s server is up and answers nothing${served.log ? `; its log: ${served.log}` : ""}`;
 }
 
 /**

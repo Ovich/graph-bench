@@ -16,9 +16,11 @@ import { inOwnNumbers } from "./version-numbers";
 setDefaultTimeout(120_000);
 
 /** A shop with v1 tried, and a commit whose server, as versions/ serves it, ends at load. */
-async function brokenLook() {
+async function brokenLook(
+	logged = "Error: broken on purpose\n    at graph.ts:24",
+) {
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", "Monday it comes")));
 	const firstCase = shop.cases()[0] as string;
 	const broken = shop.worktree("broken", "it breaks", "a");
@@ -29,8 +31,9 @@ async function brokenLook() {
 			.find((each) => each.commit.startsWith(commit)) as VersionRecord;
 		const log = Versions.serverLogOf(records, version);
 		mkdirSync(dirname(log), { recursive: true });
-		writeFileSync(log, "Error: broken on purpose\n    at graph.ts:24\n");
+		writeFileSync(log, `${logged}\n`);
 		throw new VersionServerEnded(
+			version.name,
 			`${version.name} not ready: its server ended before it answered: Error: broken on purpose; its log: ${log}`,
 		);
 	};
@@ -102,4 +105,24 @@ test("a look whose server ends at load: its short commit on every line, exit 1 w
 	expect(shown.text).toContain(`${commit}.log`);
 	// V8-7: the same fix and line as try's, its folder as the caller reaches it
 	expect(shown.next).toEqual(looked.next);
+});
+
+test("a look whose server ended on langgraph's own start: show <commit> gives the line again, never says to fix the code", async () => {
+	const { shop, firstCase, broken, commit } = await brokenLook(
+		"PermissionError: [Errno 13] Permission denied: 'C:\\\\Temp\\\\langgraph-core-nvkqpz5q\\\\address'",
+	);
+	await inOwnNumbers(tryVerbOf(shop.ways))(shop.context, {
+		verb: "try",
+		args: [resolve(shop.folder, broken)],
+		typed: "../broken",
+		flags: { only: firstCase },
+		folder: shop.folder,
+	} as VerbRequest);
+	const shown = await showAnyVerb(shop.context, {
+		verb: "show",
+		args: [commit],
+		flags: {},
+		folder: shop.folder,
+	});
+	expect(shown.next).toEqual([`gbench try ../broken --only ${firstCase}`]);
 });

@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 
-// The records' tables (see-graph#D10, #D18): graphs, servers, runs, tasks, checkpoints, activity, meta; schema 2 adds calls (calls#D10); schema 3 the labs, variants, tries, reads and calls.raw_input (call-labs#D13, #D34); schema 4 the experiments, their events and verdicts, tries.experiment and activity.experiment (experiments#D13, #D21); schema 5 the state: blobs, checkpoint states, task input and result, custom events, graph schemas (graph-bench-state#D1, #D3, #D16).; schema 6 the captured model calls, exact request and response bytes from the capture hook (capture-hook#D24); schema 7 the recordings, each run naming its own (recording#D2, #D6); schema 8 the blocks, each array item stored once and referenced by frames, and a variant's sent request (recording-storage#1241); schema 9 drops the experiments' tables of before node replay (node-replay#D11); schema 10 every experiment made before it, its cases, versions and replays included, and the grades; schema 11 the store capture's tables (entries-records.ts) and captured_calls.entry, dropping the experiments again.
+// The records' tables (see-graph#D10, #D18): graphs, servers, runs, tasks, checkpoints, activity, meta; schema 2 adds calls (calls#D10); schema 3 the labs, variants, tries, reads and calls.raw_input (call-labs#D13, #D34); schema 4 the experiments, their events and verdicts, tries.experiment and activity.experiment (experiments#D13, #D21); schema 5 the state: blobs, checkpoint states, task input and result, custom events, graph schemas (graph-bench-state#D1, #D3, #D16).; schema 6 the captured model calls, exact request and response bytes from the capture hook (capture-hook#D24); schema 7 the recordings, each run naming its own (recording#D2, #D6); schema 8 the blocks, each array item stored once and referenced by frames, and a variant's sent request (recording-storage#1241); schema 9 drops the experiments' tables of before node replay (node-replay#D11); schema 10 every experiment made before it, its cases, versions and replays included, and the grades; schema 11 the store capture's tables (entries-records.ts) and captured_calls.entry, dropping the experiments again; schema 12 the experiments made before it once more, their drafts with them, an experiment's number never given twice.
 export const RECORDS_TABLES = `
 CREATE TABLE IF NOT EXISTS servers (
 	url TEXT PRIMARY KEY, language TEXT NOT NULL, state TEXT NOT NULL, since TEXT NOT NULL,
@@ -108,11 +108,8 @@ CREATE TABLE IF NOT EXISTS sample_calls (
 	usage TEXT NOT NULL, cost REAL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, request TEXT,
 	response TEXT, PRIMARY KEY (sample_id, n)
 ) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS sample_questions (
-	sample_id TEXT NOT NULL, call_n INTEGER NOT NULL, question TEXT NOT NULL, answer TEXT NOT NULL, cost REAL, at TEXT NOT NULL
-);
 CREATE TABLE IF NOT EXISTS experiments (
-	n INTEGER PRIMARY KEY, question TEXT NOT NULL, state TEXT NOT NULL, setup TEXT NOT NULL,
+	n INTEGER PRIMARY KEY AUTOINCREMENT, question TEXT NOT NULL, state TEXT NOT NULL, setup TEXT NOT NULL,
 	opened TEXT NOT NULL, ended TEXT
 );
 CREATE TABLE IF NOT EXISTS experiment_samples (

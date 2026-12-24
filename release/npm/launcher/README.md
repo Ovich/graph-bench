@@ -64,12 +64,13 @@ Once a day, `gbench doctor` asks npm whether a newer version is out. It sends no
 ## Make a step better
 
 ```sh
-gbench start experiment.yaml   # replay your code as it is, and try the judges on it
-gbench try ../my-work          # the last commit of that folder: replayed, judged, better or not
-gbench finish v2 --confirm     # check it on conversations no version was tried on, and write the report
+gbench start experiment.yaml         # open the experiment on today's commit: what your graph plays from now on is its cases
+gbench try ../my-work --cases 8      # the last commit of that folder, replayed on 8 conversations and judged
+gbench finish v2 --confirm --cases 8 # check it on conversations no version was tried on
+gbench finish                        # end it, and write the report
 ```
 
-`experiment.yaml` says what you want to see, which step to improve, and what to ask of its answers; `gbench start --help` shows one whole. The bench serves each version itself, from a copy of its commit with the packages of your lockfile, so your folder is never touched. The judges are fresh Claude agents that the skill launches, on your Claude subscription. The replays call your models with your project's own key, within the budget you set: `gbench budget 5 --ok 'up to $5'`.
+`experiment.yaml` says what you want to see, which graph or step to improve, and, once you have read answers, what to ask of them; `gbench start --help` shows one whole. The bench serves each version itself, from a copy of its commit with the packages of your lockfile, so your folder is never touched. The judges are fresh Claude agents that the skill launches, on your Claude subscription. The replays call your models with your project's own key, within the budget you set: `gbench budget 5 --ok 'up to $5'`.
 
 ## An app with no Agent Server
 
@@ -96,7 +97,7 @@ By default the bench records nothing of your model calls: it reads what the Agen
 What the bench can read and what could go wrong, plainly.
 
 - **The bench is a program you run as yourself.** `gbench` and its instance run with your user's permissions: a compromised build could read any file your user can. That is why the install is pinned, the binaries are checksummed and published with provenance, and the capture hook is readable before you install. The binary does not read a `.env` or `bunfig.toml` from your project, and its instance runs in `~/.graph-bench`, not in your project.
-- **Your API key.** The bench uses a model key only for `gbench resend` and `gbench why`, from `GBENCH_ANTHROPIC_API_KEY` in the environment of the shell that runs the send, carried with that send only; it never writes it to a file. Your server's own key stays in its env file: the hook redacts it from headers but sits inside the process that holds it.
+- **Your API key.** The bench uses a model key only for `gbench resend`, from `GBENCH_ANTHROPIC_API_KEY` in the environment of the shell that runs the send, carried with that send only; it never writes it to a file. Your server's own key stays in its env file: the hook redacts it from headers but sits inside the process that holds it.
 - **What the hook can see.** Inside your server's process it sees every model call in full, request and response, and whatever your code puts in them: user messages, customer data, secrets pasted into a prompt. It writes the bodies as they are and the headers by allowlist. A hook is code running in your server: read it (it is two short files), keep it to development, and turn it off with `gbench capture off`.
 - **What an agent or a judge reads leaves with it.** When a coding agent reads a call with `gbench show`, the prompt, the tool results and the answer become part of that agent's context, and so of whatever service the agent runs on. The same goes for an experiment's judges: each reads outputs of your graph, recorded or replayed, and what your reader adds to them. Capture a development server fed with data you would let that agent read, and `gbench purge` afterwards.
 - **Local files.** The records and captures are readable by your user only (mode `0700`/`0600` on POSIX; on Windows, your profile's own access rules). Anything else running as you can read them.

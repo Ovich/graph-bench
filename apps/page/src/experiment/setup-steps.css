@@ -2,14 +2,9 @@
 .sp-faint {
 	color: var(--faint);
 }
-.sp-short {
-	color: var(--wait);
-}
 .sp-steps {
 	display: grid;
 	max-width: 1100px;
-	grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
-	gap: 12px 32px;
 	padding: 14px 16px 16px;
 	border-radius: var(--r);
 	background: var(--bg);
@@ -65,48 +60,4 @@
 }
 .sp-steps .sp-then code {
 	color: var(--mute);
-}
-.sp-mix h4 {
-	margin: 0 0 8px;
-	color: var(--faint);
-	font: 500 var(--t2) var(--sans);
-}
-.sp-steps .sp-mix h4 code {
-	color: var(--mute);
-}
-.sp-mix-grid {
-	display: grid;
-	grid-template-columns: fit-content(150px) minmax(40px, 1fr) max-content;
-	gap: 7px 10px;
-	align-items: center;
-	font-size: var(--t2);
-}
-.sp-mix-row {
-	display: contents;
-}
-/* a long value wraps, never cut */
-.sp-steps .sp-mix-grid code {
-	overflow-wrap: anywhere;
-}
-/* the project list's budget bar: chosen against the wanted */
-.sp-bar {
-	height: 4px;
-	border-radius: 2px;
-	background: var(--line2);
-	overflow: hidden;
-}
-.sp-bar i {
-	display: block;
-	height: 100%;
-	background: var(--mute);
-}
-.sp-more {
-	margin: 10px 0 0;
-	color: var(--faint);
-	font-size: var(--t2);
-}
-@media (max-width: 1000px) {
-	.sp-steps {
-		grid-template-columns: minmax(0, 1fr);
-	}
 }

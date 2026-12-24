@@ -27,7 +27,7 @@ interface TimedCount {
 	lineRecordedAt?: number;
 }
 
-type TimeLeft = StageTimeLeft & { perMinute?: number; isStale?: true };
+type TimeLeft = StageTimeLeft & { isStale?: true };
 
 const minutesOf = (ms: number) => Math.floor(ms / 60_000);
 
@@ -94,7 +94,6 @@ export function timeLeftOf(count: TimedCount, now = Date.now()): TimeLeft {
 	return {
 		words: timeLeftWords((toGo / perMinute) * 60_000),
 		how: `${plural(toGo, unit)} to go at ${rateText(perMinute)} a minute (${over})`,
-		perMinute,
 	};
 }
 

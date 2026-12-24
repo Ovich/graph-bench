@@ -262,8 +262,13 @@ function addExperiment(records: Records, at: number) {
 	);
 	const { n } = records.experiments.add(`question ${at}`, {
 		...setupOf(CRITERIA),
-		cases: { tuning: cases },
 		versions: VERSIONS,
+		asked: Object.fromEntries(
+			VERSIONS.slice(1).map((name) => [
+				name,
+				{ waves: [{ at: "", cases, replays: REPLAYS_PER_CASE }] },
+			]),
+		),
 	});
 	const sampleOf = (caseName: string, version: string, k: number) =>
 		`exp:${n}/${caseName}/${version}/${k}`;
@@ -306,7 +311,6 @@ function addExperiment(records: Records, at: number) {
 				rubric: 1,
 				confidence: 0.9,
 				threads: Object.fromEntries(cases.map((each) => [each, each])),
-				least: 5,
 				tried: made,
 				criteria: CRITERIA,
 				folder: `compare-${number}`,

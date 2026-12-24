@@ -8,7 +8,6 @@ import {
 	readdirSync,
 	readFileSync,
 	rmSync,
-	statSync,
 	writeFileSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -57,13 +56,8 @@ interface CaptureHookPaths {
 	pythonHookFolder: string;
 }
 
-/** Where each hook writes `<pid>` as a server loads it (capture.mjs, graph_bench_capture.py): its folder is in use. */
+/** Where each hook writes `<pid>` as a server loads it (capture.mjs, graph_bench_capture.py). */
 const LOADED_RELATIVE_PATH = "loaded";
-/** Where each process that writes the hook files marks its `<pid>` while it lives (C3-1): its folder is in use. */
-const HELD_RELATIVE_PATH = "held";
-/** C3-1: how long a folder nobody marked is kept since it last changed: an older build holds nothing, and its bench may
- * be about to start a server on the folder it wrote. */
-const UNMARKED_KEPT_MS = 24 * 60 * 60 * 1000;
 
 const hookSources: [string, string][] = [
 	[NODE_APP_FRAME_RELATIVE_PATH, nodeAppFrameSource],
@@ -189,83 +183,13 @@ export function forgetHookLoad(pid: number, folder: string): void {
 	);
 }
 
-/** Whether a live process marked the folder under `marks` (`loaded`, `held`). */
-function isMarkedLive(
-	folder: string,
-	marks: string,
-	isAlive: (pid: number) => boolean,
-): boolean {
-	try {
-		return readdirSync(join(folder, marks)).some((pid) => isAlive(Number(pid)));
-	} catch {
-		// none marked it
-		return false;
-	}
-}
-
-/** When the folder or its Node hook's folder last changed, epoch ms; 0 when unreadable. */
-function changedAt(folder: string): number {
-	return Math.max(
-		...[folder, join(folder, "node")].map((each) => {
-			try {
-				return statSync(each).mtimeMs;
-			} catch {
-				return 0;
-			}
-		}),
-	);
-}
-
 /**
- * Every other build's hook folder no live process loaded or holds, nor changed within a day, removed: the current one and
- * those in use stay (T19, C3-1).
- */
-export function pruneUnusedHookFolders(
-	isAlive: (pid: number) => boolean = processIsAlive,
-	now = Date.now(),
-): string[] {
-	const current = hookFolder();
-	const home = dirname(current);
-	return readdirSync(home, { withFileTypes: true })
-		.filter((entry) => entry.isDirectory())
-		.map((entry) => join(home, entry.name))
-		.filter(
-			(folder) =>
-				folder !== current &&
-				!isMarkedLive(folder, LOADED_RELATIVE_PATH, isAlive) &&
-				// C3-1: a bench of another build in the same home starts its version servers on its own hook
-				!isMarkedLive(folder, HELD_RELATIVE_PATH, isAlive) &&
-				now - changedAt(folder) > UNMARKED_KEPT_MS,
-		)
-		.filter((folder) => {
-			try {
-				rmSync(folder, { recursive: true, force: true });
-				return true;
-			} catch {
-				// a file held open (Windows): the next start tries again
-				return false;
-			}
-		});
-}
-
-/**
- * Writes this build's hook files once, as embedded, holds them for this process while it lives (the servers it starts
- * load them, C3-1), and prunes the unused ones; the instance calls it at its start, and before each version server.
+ * Writes this build's hook files once, as embedded; the instance calls it at its start, and before each version server.
+ * Another build's folder is never removed: a project's env file may name it, and its app would fail to start.
  */
 export function writeCaptureHookFiles(): CaptureHookPaths {
 	const versionFolder = hookFolder();
 	for (const [path, source] of hookSources)
 		writeReadOnlyUnlessSame(join(versionFolder, path), source);
-	holdHookFolder(versionFolder);
-	pruneUnusedHookFolders();
 	return captureHookPaths();
-}
-
-/** This process's mark in the folder, those of processes gone cleared. */
-function holdHookFolder(versionFolder: string): void {
-	const held = join(versionFolder, HELD_RELATIVE_PATH);
-	mkdirSync(held, { recursive: true });
-	for (const pid of readdirSync(held))
-		if (!processIsAlive(Number(pid))) rmSync(join(held, pid), { force: true });
-	writeFileSync(join(held, String(process.pid)), "");
 }

@@ -124,12 +124,12 @@ test("T126 parity: recording, store capture, each server's state and capture, as
 	await verbRoutes.record(context, {
 		verb: "record",
 		args: ["on"],
-		flags: { ok: "yes, record" },
+		flags: {},
 		folder: context.folder,
 	});
 	const on = await both(context);
 	expect(on.status.recording).toBe(Recording.briefLine(context.records));
-	expect(on.status.recording).toContain("by 'yes, record'");
+	expect(on.status.recording).toContain("recording on for app");
 	parity(on.lines, "recording on", on.status.recording);
 	server.stop();
 	const gone = await both(context);
@@ -152,7 +152,7 @@ test("V4-7 parity: off after a recording, the page's line under the switch is th
 	await verbRoutes.record(context, {
 		verb: "record",
 		args: ["on"],
-		flags: { ok: "yes, record" },
+		flags: {},
 		folder: context.folder,
 	});
 	await verbRoutes.record(context, {
@@ -442,39 +442,6 @@ test("V5-m7 parity: a lab's match line, said alike by show lab: and the page's r
 const pageExperimentAt = (file: string) =>
 	join(import.meta.dir, "..", "..", "..", "page", "src", "experiment", file);
 
-test("T123 parity: those held back, in conversations, as show says them; the stage read from the one object", async () => {
-	const { shopWith } = await import("../experiment/shop.fixture");
-	const { showExperiment } = await import("../experiment/show-verb");
-	const { Overview } = await import("../experiment/overview");
-	// two cases a conversation: the count that differs between cases and conversations
-	const shop = shopWith({
-		conversations: 36,
-		threadOf: (n) => `thread-${Math.floor(n / 2)}`,
-	});
-	await shop.judged(shop.start());
-	const shown = showExperiment(shop.context, {
-		verb: "show",
-		args: [],
-		flags: {},
-		folder: shop.folder,
-	}).text;
-	const [experiment] = Overview.of(shop.records).experiments;
-	if (!experiment) throw new Error("no experiment");
-	const { heldBackWordsOf } = (await import(
-		pageExperimentAt("version-list.tsx")
-	)) as { heldBackWordsOf: (shown: typeof experiment) => string };
-	// one unit in both: the conversations worked on and those held back
-	expect(heldBackWordsOf(experiment)).toBe(
-		`${experiment.workedOn} conversations (+${experiment.heldBack} held back)`,
-	);
-	expect(shown).toContain(
-		`, ${experiment.workedOn} conversations, ${experiment.heldBack} held back\n`,
-	);
-	// the stage: one object, the instance's, read by show's "now:" line and the page's track; the original's replays all
-	// in read as done (the page's stage.test pins its track to it)
-	expect(experiment.stage?.words).toContain("replayed");
-});
-
 test("T132 parity: store capture with a gbench record app and with a hooked server: on in bare gbench, the page and doctor alike", async () => {
 	const saved = process.env.GBENCH_HOME;
 	process.env.GBENCH_HOME = mkdtempSync(join(tmpdir(), "gbench-parity-home-"));
@@ -738,7 +705,7 @@ test("round 2: the switch and its line never disagree for a poll: a switch turne
 	await verbRoutes.record(context, {
 		verb: "record",
 		args: ["on"],
-		flags: { ok: "yes, record" },
+		flags: {},
 		folder: context.folder,
 	});
 	expect(polledCliStatusOf(context, () => [], at + 100).recording).toBe(
@@ -750,7 +717,8 @@ test("round 2 parity: the stage's words and judge files waiting as the brief say
 	const { Overview } = await import("../experiment/overview");
 	const { Compare } = await import("../compare");
 	const shop = shopWith({ conversations: 24 });
-	const line = shop.start();
+	await shop.start();
+	const line = shop.tryIt(shop.worktree("a", "Monday it comes, thank you"));
 	for (let i = 0; i < 300; i++) {
 		await Bun.sleep(20);
 		const running = shop.records.experiments.running();
@@ -758,12 +726,10 @@ test("round 2 parity: the stage's words and judge files waiting as the brief say
 	}
 	const stage = Overview.of(shop.records).experiments[0]?.stage;
 	const brief = Overview.briefLines(shop.records);
-	parity(
-		brief,
-		"the stage's words and waiting",
-		`${stage?.words} · ${stage?.waiting}`,
-	);
-	expect(stage?.words).toBe("original replayed");
+	// its time so far stands between the two
+	expect(brief.join("\n")).toContain(`: ${stage?.words} · `);
+	parity(brief, "its judge files waiting", stage?.waiting);
+	expect(stage?.words).toStartWith("judging v1");
 	await shop.judged(line);
 	const { resultOf } = (await import(
 		pageExperimentAt("verdict-figures.ts")
@@ -778,7 +744,8 @@ test("m8: bare gbench with judge files waiting has the judging agent's line firs
 	const { shopWith } = await import("../experiment/shop.fixture");
 	const { Compare } = await import("../compare");
 	const shop = shopWith({ conversations: 24 });
-	const line = shop.start();
+	await shop.start();
+	const line = shop.tryIt(shop.worktree("a", "Monday it comes, thank you"));
 	for (let i = 0; i < 300; i++) {
 		await Bun.sleep(20);
 		const running = shop.records.experiments.running();
@@ -815,15 +782,15 @@ test("SH3-3 parity: the stage the page reads is the brief's, in the experiment's
 	const { Compare } = await import("../compare");
 	const { experimentsOverviewResponse } = await import("./experiments-route");
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(
 		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
 	);
 	const other = join(shop.folder, "other.yaml");
 	writeFileSync(other, FILE);
-	await shop.judged(shop.start({}, other));
+	await shop.start({}, other);
 	const stopped = await shop.tryIt(shop.worktree("b", "it comes Monday"));
-	Halts.note(shop.records, "try", "gbench try b", stopped);
+	Halts.note(shop.records, "try", stopped);
 	const handed = await judgeVerbOf({ answerMs: 500, startMs: 100 })(
 		shop.context,
 	);
@@ -1127,10 +1094,10 @@ test("D1-2 parity: a try stopped on judge files no agent took stands on the vers
 	const { Overview } = await import("../experiment/overview");
 	const { Halts } = await import("../experiment/halts");
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	// no judging agent: the try stops after the shop's wait, its files left to judge
 	const stopped = await shop.tryIt(shop.worktree("a", "it comes Monday"));
-	Halts.note(shop.records, "try", "gbench try a", stopped);
+	Halts.note(shop.records, "try", stopped);
 	const [experiment] = Overview.of(shop.records).experiments;
 	const halted = experiment?.versions.filter((each) => each.stage?.halt);
 	expect(halted?.map(({ name }) => name)).toEqual(["v1"]);
@@ -1162,13 +1129,13 @@ test("V5-2 parity: a version address its experiment doesn't hold, said alike by 
 	const { experimentsOverviewResponse } = await import("./experiments-route");
 	const { versionMissOf } = await import("@graph-bench/contracts");
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(
 		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
 	);
 	const other = join(shop.folder, "other.yaml");
 	writeFileSync(other, FILE);
-	await shop.judged(shop.start({}, other));
+	await shop.start({}, other);
 	const page = (await experimentsOverviewResponse(shop.records).json()) as {
 		experiments: Parameters<typeof versionMissOf>[0][];
 	};
@@ -1197,7 +1164,7 @@ test("SH3-10 parity: a comparison before judging, each question's result on the 
 	const { showExperiment } = await import("../experiment/show-verb");
 	const { Compare } = await import("../compare");
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	const line = shop.tryIt(shop.worktree("a", "Monday it comes, thank you"));
 	let state: ReturnType<typeof Compare.stateOf>;
 	for (let i = 0; i < 300 && !state; i++) {
@@ -1218,18 +1185,16 @@ test("SH3-10 parity: a comparison before judging, each question's result on the 
 		flags: {},
 		folder: shop.folder,
 	}).text.split("\n");
-	const { noResultWordsOf, resultOf } = (await import(
+	const { NOT_JUDGED } = await import("@graph-bench/contracts");
+	const { resultOf } = (await import(
 		pageExperimentAt("verdict-figures.ts")
-	)) as {
-		noResultWordsOf: (verdict: object) => string;
-		resultOf: (verdict: object) => { word: string };
-	};
-	/** The label show says a question under (`to judge`, `no loss seen`), and its text after the name. */
+	)) as { resultOf: (verdict: object) => { word: string } };
+	/** The label show says a question under (`not judged`, `no loss seen`), and its text after the name. */
 	const cliOf = (reading: string) => {
 		const at = shown.findIndex(
 			(each) =>
 				each.includes(` ${reading}: `) ||
-				(each.startsWith("  to judge ") &&
+				(each.startsWith("  not judged ") &&
 					each.trim().split(/ {2,}/)[1]?.split(", ").includes(reading)),
 		);
 		const label = shown
@@ -1246,9 +1211,9 @@ test("SH3-10 parity: a comparison before judging, each question's result on the 
 		const cli = cliOf(verdict.reading);
 		const page =
 			verdict.standing === "not judged yet"
-				? noResultWordsOf(verdict)
+				? NOT_JUDGED
 				: resultOf(verdict).word;
-		// V6-1: one not judged yet is named under show's `to judge`, the page's words the same
+		// V6-1: one not judged yet is named under show's `not judged`, the page's words the same
 		expect({ reading: verdict.reading, page }).toEqual({
 			reading: verdict.reading,
 			page: cli.label as string,
@@ -1599,12 +1564,12 @@ test("final-walk parity: the budget's spend, kept after purges or counted from $
 	expect(await said()).toBe("counted from $0 since purge --all");
 });
 
-test("V5-4 parity: a result on too few cases, said by show and on the page (/api/experiments) in the same words: can't tell and why", async () => {
+test("V5-4 parity: a result on too few cases, said by show and on the page (/api/experiments) from the same counts: how its replays went", async () => {
 	const { shopWith } = await import("../experiment/shop.fixture");
 	const { showExperiment } = await import("../experiment/show-verb");
 	const { experimentsOverviewResponse } = await import("./experiments-route");
 	const shop = shopWith({ conversations: 5 });
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(
 		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
 	);
@@ -1623,35 +1588,19 @@ test("V5-4 parity: a result on too few cases, said by show and on the page (/api
 		page.experiments[0]?.comparisons.findLast(
 			(each) => each.b === "v1" && !each.set,
 		)?.verdicts ?? [];
-	const { resultOf, tooFewWordsOf } = (await import(
+	const { fewWordsOf } = await import("@graph-bench/contracts");
+	const { resultOf } = (await import(
 		pageExperimentAt("verdict-figures.ts")
-	)) as {
-		resultOf: (verdict: OverviewVerdict) => { word: string };
-		tooFewWordsOf: (verdict: OverviewVerdict) => string | undefined;
-	};
+	)) as { resultOf: (verdict: OverviewVerdict) => { word: string } };
 	const few = verdicts.filter((each) => each.standing === "too few cases");
 	expect(few.length).toBeGreaterThan(0);
-	/** The label show says a question under (`can't tell`), and its text after the name. */
-	const cliOf = (reading: string) => {
-		const at = shown.findIndex(
-			(each) =>
-				each.includes(` ${reading}: `) ||
-				(each.startsWith("  to judge ") &&
-					each.trim().split(/ {2,}/)[1]?.split(", ").includes(reading)),
-		);
-		const label = shown
-			.slice(0, at + 1)
-			.map((each) => /^ {2}(\S.*?) {2,}/.exec(each)?.[1])
-			.findLast(Boolean);
-		return { label, text: shown[at]?.split(`${reading}: `)[1] };
-	};
 	for (const verdict of few) {
-		expect({
-			reading: verdict.reading,
-			label: resultOf(verdict).word as string | undefined,
-			text: tooFewWordsOf(verdict),
-		}).toEqual({ reading: verdict.reading, ...cliOf(verdict.reading) });
-		expect(tooFewWordsOf(verdict)).toEndWith("; a result needs 6");
+		// the page's columns say they are replays, show's line does itself
+		const { better, worse } = verdict.replays ?? {};
+		expect(resultOf(verdict).word).toBe(`${better} better, ${worse} worse`);
+		const said = fewWordsOf(verdict);
+		expect(said).toMatch(/^\d+ replays? (better, \d+ worse|the same)$/);
+		expect(shown).toContain(`  ${verdict.reading}: ${said}`);
 	}
 }, 60_000);
 
@@ -1660,7 +1609,7 @@ test("C3-2-13 parity: a version that gave the original's outputs: show and the p
 	const { showExperiment } = await import("../experiment/show-verb");
 	const { experimentsOverviewResponse } = await import("./experiments-route");
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	// reply.txt changed, the words said not: the version's outputs are the original's
 	await shop.judged(
 		shop.tryIt(shop.worktree("a", `thank you, it comes Monday by ${MODEL}`)),
@@ -1682,21 +1631,21 @@ test("C3-2-13 parity: a version that gave the original's outputs: show and the p
 		)?.verdicts ?? [];
 	const same = verdicts.filter((each) => each.identicalCases);
 	expect(same.map((each) => each.reading)).toEqual(["says when", "kind"]);
-	for (const verdict of same) {
+	for (const verdict of same)
 		expect(verdict.identicalCases).toEqual({ count: 6, of: 6 });
-		expect(shown).toContain(
-			`${verdict.reading}: ${identicalOutputsWordsOf(verdict.identicalCases as { count: number; of: number })}`,
-		);
-	}
+	expect(shown).toContain(
+		`\n  ${identicalOutputsWordsOf({ count: 6, of: 6 })}\n`,
+	);
 }, 60_000);
 
-test("V5-9 parity: a start that gave up on its judge files, no judging agent: the experiment page says them waiting as bare gbench does", async () => {
+test("V5-9 parity: a try that gave up on its judge files, no judging agent: the experiment page says them waiting as bare gbench does", async () => {
 	const { shopWith } = await import("../experiment/shop.fixture");
 	const { Overview } = await import("../experiment/overview");
 	const { experimentsOverviewResponse } = await import("./experiments-route");
 	const shop = shopWith({ conversations: 24 });
-	// no judging agent: start stops after the shop's wait, its files left to judge
 	await shop.start();
+	// no judging agent: the try stops after the shop's wait, its files left to judge
+	await shop.tryIt(shop.worktree("a", "Monday it comes, thank you"));
 	const page = (await experimentsOverviewResponse(shop.records).json()) as {
 		experiments: (ExperimentLine & { versions: unknown[] })[];
 	};
@@ -1708,13 +1657,13 @@ test("V5-9 parity: a start that gave up on its judge files, no judging agent: th
 		halt: undefined,
 	});
 	expect(line.stage?.waiting).toMatch(
-		/^\d+ judge files? waiting: gbench judge$/,
+		/^\d+ judge files? waiting( \(4 of original, 4 of v1\))?: gbench judge$/,
 	);
-	parity(
-		Overview.briefLines(shop.records),
-		"the stage and its judge files waiting, after start gave up",
-		`${line.stage?.words} · ${line.stage?.waiting}`,
+	const brief = Overview.briefLines(shop.records);
+	expect(brief.join("\n")).toContain(
+		`stopped: ${line.stage?.words.replace(", stopped", "")} · `,
 	);
+	parity(brief, "its judge files waiting", line.stage?.waiting);
 }, 60_000);
 
 test("V4-5 parity: the seed's counts, an item taken under a subtree among them, said alike by show --store and the page's Store facts, its list adding up to its count", async () => {
@@ -1762,7 +1711,7 @@ test("T144, V5-m6, T150 parity: judging's count, rate and time left, from the re
 	const { Compare } = await import("../compare");
 	const { experimentsOverviewResponse } = await import("./experiments-route");
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	const line = shop.tryIt(shop.worktree("a", "Monday it comes, thank you"));
 	let files: string[] = [];
 	for (let i = 0; i < 300 && !files.length; i++) {
@@ -1913,12 +1862,12 @@ test("CL-1 parity: a version mid-replay is named one way, the experiment's own: 
 	const { experimentsOverviewResponse } = await import("./experiments-route");
 	const { inOwnNumbers } = await import("../experiment");
 	const shop = shopWith({ conversations: 6 });
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", "Monday it comes")));
 	await shop.judged(shop.tryIt(shop.worktree("b", "it comes on Monday")));
 	const other = join(shop.folder, "other.yaml");
 	writeFileSync(other, FILE);
-	await shop.judged(shop.start({}, other));
+	await shop.start({}, other);
 	// the project keeps it as v3, exp:2 tried it first: v1 there (T16)
 	let brief: string[] = [];
 	let page: Response | undefined;
@@ -1996,7 +1945,9 @@ test("W-3b parity: a stage of replays counts those in, never those in flight; on
 	const { Overview } = await import("../experiment/overview");
 	const { experimentsOverviewResponse } = await import("./experiments-route");
 	const shop = shopWith({ conversations: 6 });
-	await shop.judged(shop.start());
+	await shop.start();
+	// the original's replays are in with a first version's
+	await shop.judged(shop.tryIt(shop.worktree("z", "Monday it comes")));
 	// each replay of the version waits to be let through: those let through are in, the others in flight
 	const gates: (() => void)[] = [];
 	const made = shop.ways.sender;
@@ -2033,7 +1984,7 @@ test("W-3b parity: a stage of replays counts those in, never those in flight; on
 		// T150: the time left, from the records' times of the 3 in
 		const counted = stage()?.words ?? "";
 		expect(counted).toMatch(
-			/^replaying v1 · 3 of 18 replays, (about \d+ min|under a minute) left$/,
+			/^replaying v2 · 3 of 18 replays, (about \d+ min|under a minute) left$/,
 		);
 		setSystemTime(new Date(Date.now() + 2 * 60_000));
 		// D4-2: none in for 2 min, its time left is stale and goes; those in flight for as long (no progress only at 3)
@@ -2073,7 +2024,7 @@ test("T146 parity: where a pair's two judgments disagreed, show v1 counts it per
 	const { comparisonDetailResponse } = await import("./comparison-route");
 	// judges that pick the output shown first where they see nothing between the two: `kind` ties, so its two judgments disagree
 	const shop = shopWith({ conversations: 12, firstOnTie: true });
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(
 		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
 	);
@@ -2128,30 +2079,6 @@ test("T146 parity: where a pair's two judgments disagreed, show v1 counts it per
 		show(`v1/${split.case}`).find((each) => each.includes(" kind: ")),
 	).toMatch(new RegExp(`^ {2}kind: ${disagreed}( · |$)`));
 }, 60_000);
-
-test("W-8, W-9 parity: a result inside the original's own spread, said by show and the version's line on the page in one set of words", async () => {
-	const { Compare } = await import("../compare");
-	const { aimWordsOf } = (await import(
-		pageExperimentAt("verdict-line.tsx")
-	)) as { aimWordsOf: (verdict: OverviewVerdict) => string | undefined };
-	const inside = {
-		reading: "holds-more-value",
-		grader: "pairwise",
-		standing: "no clear difference",
-		n: 7,
-		moved: { up: 4, down: 3 },
-		winRate: { value: 0.58, low: 0.45, high: 0.75 },
-		spread: { low: 0.51, high: 0.875 },
-		withinSpread: true,
-	} as const;
-	const cli = Compare.spreadText(inside as never);
-	expect(cli).toBe(
-		"can't tell: +16 is inside the +2 to +75 the original scores against itself",
-	);
-	expect(aimWordsOf(inside as unknown as OverviewVerdict)).toBe(
-		`4 of 7 cases better on holds-more-value, ${cli}`,
-	);
-});
 
 test("L-6, L-13 parity: a nested run and the run it is nested in lead to each other, the CLI's lines and --json as the page's reads", async () => {
 	const { records, folder } = nestedProject();

@@ -6,6 +6,7 @@ import type {
 	CaseInterval,
 	CriterionStanding,
 	GuardrailState,
+	ReplaysWent,
 } from "./comparison";
 import type { Decision } from "./decision";
 import type { ExperimentPhase, ExperimentState } from "./experiment";
@@ -31,9 +32,12 @@ export interface OverviewVerdict {
 	moved?: { up: number; down: number };
 	/** V5-4: how many of what it counts a result needs, for why too few can't tell (CriterionVerdict's). */
 	needed?: number;
-	/** T14: the original against itself on it, and whether its result lies inside that (CriterionVerdict's). */
+	/** Under six conversations, how its replays went; the picked cases' beside; why there is no verdict (CriterionVerdict's). */
+	replays?: ReplaysWent;
+	picked?: ReplaysWent;
+	noVerdict?: string;
+	/** T14: the original against itself on it, drawn at the width of its own replays (CriterionVerdict's). */
 	spread?: { low: number; high: number };
-	withinSpread?: true;
 	/** C3-2-13: the cases the version gave the original's outputs on (CriterionVerdict's). */
 	identicalCases?: { count: number; of: number };
 }
@@ -44,9 +48,15 @@ export interface OverviewComparison {
 	at: string;
 	a: string;
 	b: string;
-	/** What it was drawn on, to confirm on; absent: the cases worked on. */
-	set?: "test" | "fresh";
+	/** On the cases that confirm `b`, which no version had run on; absent: on those worked on. */
+	isConfirming?: true;
 	verdicts: OverviewVerdict[];
+	/** ISO: the first replay its last wave sent; where that sent none, when it was drawn. */
+	startedAt?: string;
+	/** ISO: its last judgment in, once all are. */
+	judgedAt?: string;
+	/** The earlier comparisons it replaced, each of its pairs in this one too: none of them is listed. */
+	tookOn?: number[];
 }
 
 /** How far a version's replays, or its judges' answers, are in while a line is under way. */
@@ -55,11 +65,24 @@ export interface VersionProgress {
 	doing: "replaying" | "waiting on the rate limit" | "judging";
 	done: number;
 	of: number;
+	/** ISO: when the line at work began. */
+	startedAt?: string;
+}
+
+/** What stopped a version's replays, said until a later line of it goes through. */
+export interface VersionStop {
+	/** Its replays failed in a row or never came back, or its server didn't start. */
+	kind: "failed" | "gone" | "not started";
+	/** `stopped · failed 3 in a row, TypeError`, `stopped · 3 replays in a row never came back`, `stopped · server didn't start: ImportError`. */
+	words: string;
+	/** ISO: when its line began. */
+	startedAt?: string;
+	at: string;
 }
 
 /**
- * Where an experiment, or one of its versions, stands (T50): one of five stages (0 dry run, 1 the original's replays, 2 a
- * version's replays, 3 judging, 4 the held-back check; 5 ended), how far, in words. Worked out once by the instance; the
+ * Where an experiment, or one of its versions, stands (T50): one of five stages (0 start, 1 the original's replays, 2 a
+ * version's replays, 3 judging, 4 the confirmation; 5 ended), how far, in words. Worked out once by the instance; the
  * page and the CLI's answers read these words, so they never disagree.
  */
 export interface ExperimentStage {
@@ -77,19 +100,21 @@ export interface ExperimentStage {
 	waiting?: string;
 	/**
 	 * What stopped it where it stands: a refusal, a stop or an error, as its line answered; that answer's next line, and who
-	 * acts on it: the person (a yes, an `ask:` line) or their agent; `at`, ISO, when it stopped (D2-6: the stopped box's tip);
-	 * `goesOn` when that next line goes on from where it stopped, as typed (a no-progress stop's): it is the Next, before
-	 * any judge files waiting (D5-2).
+	 * acts on it: the person (a yes, an `ask:` line) or their agent; `at`, ISO, when it stopped (D2-6: the stopped box's tip).
 	 */
 	halt?: {
 		cause: string;
 		next?: string;
 		who: "agent" | "person";
 		at?: string;
-		goesOn?: true;
 	};
 	/** The track's stages begun so far, each timed by its records (T149): the page's second line in each stage box. */
 	times?: StageTimes[];
+	/** ISO: the line that first replayed it began, and its first replay sent, none while it starts still; absent where the
+	 * records lack them. */
+	start?: { startedAt: string; endedAt?: string };
+	/** While a further wave is replayed, what the judging of those before it came to: its box keeps it. */
+	judged?: Pick<StageTimes, "done" | "of" | "waves">;
 }
 
 /** How long a count under way has left, and how that was told (T150): the page's tooltip says `how`. */
@@ -103,7 +128,7 @@ export interface StageTimeLeft {
 /** One stage of the track as its records time it (T149); a time not recorded (older records) is absent, never guessed. */
 export interface StageTimes {
 	at: 1 | 2 | 3 | 4;
-	/** `original replays`, `v3 replays`, `judging`, `held-back check`: the names the track's boxes carry. */
+	/** `original replays`, `v3 replays`, `judging`, `confirmation`: the names the track's boxes carry. */
 	name: string;
 	done: number;
 	of: number;
@@ -111,14 +136,28 @@ export interface StageTimes {
 	startedAt?: string;
 	/** ISO: its last one in, once all are. */
 	endedAt?: string;
-	/** Replays reused from an earlier experiment, none of this one's time: the box says `reused` (D2-6). */
+	/** Replays reused from an earlier experiment, none of this one's time: the box says `reused` (D2-6); judgments, all of
+	 * them the answers the same outputs had before. */
 	reused?: number;
+	/** ISO: the first of its replays sent, when none was sent for this version. */
+	reusedFrom?: string;
 	/** While under way. */
 	left?: StageTimeLeft;
 	/** ISO: under way and begun on an earlier line, when the line at work began: its time so far counts from it (V8-8). */
 	lineStartedAt?: string;
+	/** The same count by wave, once there are several. */
+	waves?: { done: number; of: number }[];
 	/** Done over more than one line, how many: no one duration is said across them (V8-8). */
 	lines?: number;
+}
+
+/** A case as one wave added it: the replays asked of it before, and those it was brought to. */
+export interface WaveCase {
+	case: string;
+	from: number;
+	to: number;
+	/** Picked by name before this version drew it: worked on, never counted. */
+	picked?: true;
 }
 
 export interface OverviewVersion {
@@ -127,17 +166,27 @@ export interface OverviewVersion {
 	commit: string;
 	/** Its last commit's subject. */
 	why?: string;
-	/** The comparison its result is read from: with the original, on the cases worked on. */
+	/** The comparison its result is read from, on the cases worked on: with the original, or the version `against` names. The
+	 * last one judged, while a new wave is at work. */
 	result?: number;
+	/** The comparison that confirmed it, against the original. */
+	confirmation?: number;
+	against?: string;
+	/** Judged, and not by the questions in force: it can't be the best. */
+	earlierQuestions?: true;
+	/** The original's alone: itself against itself, each question with its `spread`. */
+	itself?: OverviewVerdict[];
 	/** It is being replayed, or was, and no judge said anything of it yet: its cases can be read. */
 	unjudged?: true;
 	/** What `finish` last found of it. */
 	decided?: Pick<Decision, "kind" | "reason">;
 	progress?: VersionProgress;
-	/** Where it stands; absent for the original and a version never replayed. */
+	/** What stopped its last line; none while one is at work on it. */
+	stopped?: VersionStop;
+	/** Where it stands; the original too; absent while never replayed. */
 	stage?: ExperimentStage;
-	/** Set aside: judged no more, never the best; `rubric`, the questions its results are from. */
-	setAside?: { rubric?: number };
+	/** What each line that added cases or replays added, once there are several. */
+	waves?: WaveCase[][];
 }
 
 /** An experiment in one line, as a list of them shows it. */
@@ -152,6 +201,7 @@ export interface ExperimentLine {
 	/** Its best version so far, and the questions it is better or worse on; none while nothing reads better. */
 	best?: {
 		version: string;
+		confirmed?: true;
 		results: {
 			criterion: string;
 			standing: "better" | "worse";
@@ -165,18 +215,33 @@ export interface ExperimentLine {
 	stage?: ExperimentStage;
 }
 
+/** A conversation an experiment can take: one case of it, at one of its places (runs-cases-waves#D6). */
+export interface ConversationThere {
+	id: string;
+	/** What it opens on: the person's first message. */
+	said: string;
+	/** Who or what it is, where the project's case tags group it (`group:nurse-12`). */
+	title?: string;
+	/** Its places: the runs of the graph recorded in it so far. */
+	runs: number;
+	/** Its cases a line asked for already, by name. */
+	cases: string[];
+	/** The original's replays there, where it was asked for some. */
+	replays?: { done: number; of: number };
+}
+
 /** An experiment with its versions and comparisons, every result on it. */
 export interface OverviewExperiment extends ExperimentLine {
 	/** The step it works on, and the one finally seen. */
 	step: string;
 	final?: string;
-	/** Those worked on and those held back, and how many of them are held back. */
+	/** The conversations its versions were asked to run on, of those there are: `9 of 10 cases`. */
 	cases: number;
-	/** The conversations held back to confirm on (T123): the one count of them every verb says; their cases, `heldBackCases`. */
-	heldBack: number;
-	heldBackCases: number;
-	/** The conversations worked on: what the panel counts beside those held back, one unit. */
-	workedOn: number;
+	recorded: number;
+	/** Each of them, in the order they came; until a version joins. */
+	conversations?: ConversationThere[];
+	/** None is a case though runs came in: why, and what to type. */
+	noCase?: { why: string; next: string };
 	spent: number;
 	/** The questions in force. */
 	questions: RubricCriterion[];
@@ -200,8 +265,6 @@ export interface PoolGraph {
 	inside?: string;
 	/** By tag key, each value with how many entries carry it; `{}` with no tags program (CLI decision 8). */
 	tags: Record<string, Record<string, number>>;
-	/** Recorded under an older `dataVersion`: never replayed. */
-	stale: number;
 	lastKept?: string;
 	/** T51: none kept while it has runs: how many, and why none became a case. */
 	unkept?: { runs: number; why: string };
@@ -232,45 +295,30 @@ export function versionMissOf(
 		: `exp:${n} has no ${typed}: its versions: ${versions.map(({ name }) => name).join(", ")}`;
 }
 
-/** One value of the key an experiment balances its cases on: chosen of those wanted, and how many the pool keeps. */
-export interface BalanceValue {
-	value: string;
-	chosen: number;
-	wanted: number;
-	kept: number;
-}
-
 /**
- * An experiment `start <graph>` drafted or `start <file> --dry-run` checked, not started yet: its own line until `start` (store-capture §15). Its
- * four steps are drafted, questions written, checked, a budget; `done` 4 is ready to start.
+ * An experiment `start <graph>` drafted, or whose file `start` refused, not started yet: its own line until `start` (store-capture §15). Its
+ * three steps are drafted, questions written, a budget; `done` 3 is ready to start.
  */
 export interface ExperimentSetup {
 	/** The experiment file, as the agent types it: `experiments/intake.yaml`. */
 	file: string;
 	graph: string;
+	/** The step it works on, once its file names one. */
+	step?: string;
 	/** Its `see:`, once written. */
 	goal?: string;
-	/** When `start <graph>` or `start <file> --dry-run` last read it. */
+	/** When `start` last read it. */
 	at: string;
-	done: 1 | 2 | 3 | 4;
-	drafted: { at: string; kept: number; models: string[] };
+	done: 1 | 2 | 3;
+	drafted: { at: string };
 	questions: {
 		written: number;
 		of: number;
 		better: number;
 		mustNotWorsen: number;
 	};
-	/** Once checked: the cases it chose of those kept, and what it could not replay. */
-	checked?: {
-		chosen: number;
-		of: number;
-		stale: number;
-		/** Namespaces a replay read outside the seed. */
-		outside: string[];
-		balance?: { key: string; values: BalanceValue[] };
-	};
-	/** In dollars: about what it costs, once checked; what the person gave. */
-	budget: { needed?: number; given?: number };
+	/** In dollars: what the person gave. */
+	budget: { given?: number };
 	/** V5-m4: the ended experiment whose file this is: the setup is a new experiment from it, never that one. */
 	after?: number;
 }
@@ -278,9 +326,7 @@ export interface ExperimentSetup {
 /** `GET /api/experiments`: newest first. */
 export interface ExperimentsOverview {
 	experiments: OverviewExperiment[];
-	/** Every served graph's cases kept; absent where the records hold no pool. */
-	pool?: PoolGraph[];
-	/** Experiments drafted or checked, not started; newest first. */
+	/** Experiments drafted, not started; newest first. */
 	setups?: ExperimentSetup[];
 }
 
@@ -301,8 +347,6 @@ export interface SetupCase {
 	namespace: string;
 	sourceRun: string;
 	calls: number;
-	/** Worked on, or held back to confirm on. */
-	set: "tuning" | "test";
 }
 
 /** `GET /api/experiments/:n/setup`: what an experiment is made of, to look at. */
@@ -311,7 +355,7 @@ export interface SetupView {
 	/** The step its cases replay, and its graph. */
 	node?: { name: string; graph: string };
 	cases: SetupCase[];
-	/** How many recorded runs its cases come from. */
+	/** The runs recorded for it so far, whether a case was taken of them or not. */
 	recordings: number;
 }
 

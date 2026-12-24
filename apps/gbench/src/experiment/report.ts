@@ -12,6 +12,7 @@ import {
 	versionNumbersOf,
 } from "../records";
 import {
+	comparisonsOf,
 	experimentAddress,
 	originalIn,
 	stateOf,
@@ -30,15 +31,16 @@ import {
 	versionLine,
 } from "./verdict";
 
-/** Beside the file: `experiment.yaml` → `experiment.report.md`; a file kept relative is the project's, never the
+/** Beside the file: `experiment.yaml` → `experiment.report.md`. */
+export const reportBeside = (path: string): string =>
+	path.replace(/\.[^.\\/]+$/, "").concat(".report.md");
+
+/** A file kept relative is the project's, never the
  * working folder's (a seeded experiment's). */
 export const reportPathOf = (
 	{ project }: Pick<Records, "project">,
 	{ setup }: ExperimentRecord,
-): string =>
-	resolve(project.folder, setup.file.path)
-		.replace(/\.[^.\\/]+$/, "")
-		.concat(".report.md");
+): string => reportBeside(resolve(project.folder, setup.file.path));
 
 /** `the person: see, work_on · the agent: cases, says when`. */
 function decidedText({ by }: ExperimentFile): string {
@@ -51,7 +53,7 @@ function decidedText({ by }: ExperimentFile): string {
 		.join(" · ");
 }
 
-/** How much was asked of the conversations held back, and why more than the first time. */
+/** How much was asked of the cases that confirm it, and why more than the first time. */
 function lookText({
 	look,
 	lookedIn = [],
@@ -68,10 +70,8 @@ function lookText({
 	];
 }
 
-const outcomeOf = ({ isConfirmed, why, on, toSettle }: Finished) =>
-	toSettle
-		? `not confirmed: ${why}`
-		: `${isConfirmed ? "confirmed" : "not confirmed"} on ${on} · ${why}`;
+const outcomeOf = ({ isConfirmed, why, on }: Finished) =>
+	`${isConfirmed ? "confirmed" : "not confirmed"} on ${on} · ${why}`;
 
 const firstText = ({ first }: Finished): string | undefined =>
 	first &&
@@ -83,12 +83,11 @@ export function finishedLines(
 	experiment: ExperimentRecord,
 	finished: Finished,
 ): string[] {
-	const { version, what, held, workedOn, worse, provesLess, toSettle } =
-		finished;
+	const { version, what, held, workedOn, worse } = finished;
 	const { cost, goodEnough, finalUse } = workedOn;
 	const asked = (
 		label: string,
-		{ questions, parent }: VersionVerdict,
+		{ questions, beside }: VersionVerdict,
 		isFinal?: boolean,
 	) =>
 		labelled(
@@ -96,13 +95,14 @@ export function finishedLines(
 			questions.filter(
 				(each) => isFinal === undefined || Boolean(each.isFinal) === isFinal,
 			),
-			(each) => questionLine(each, parent, true),
+			(each) => questionLine(each, beside, true),
 		);
+	const identicalIn = ({ identical }: VersionVerdict) =>
+		labelled("", identical, (each) => each);
 	const record = held && records.comparisons.get(held.comparison);
 	const first = firstText(finished);
 	return [
 		[version, what, outcomeOf(finished)].filter(Boolean).join(" · "),
-		...(toSettle ? [line("to settle it", toSettle)] : []),
 		...(first ? [line("but", first)] : []),
 		...(held ? asked("final step", held, true) : []),
 		...(finalUse
@@ -115,11 +115,13 @@ export function finishedLines(
 			: []),
 		...(held
 			? [
-					...asked(provesLess ? "new replays" : "held back", held, false),
+					...asked("new cases", held, false),
+					...identicalIn(held),
 					...rightLines(records, held),
 				]
 			: []),
 		...asked("worked on", workedOn),
+		...identicalIn(workedOn),
 		...labelled("reads worse", worse, (each) => each),
 		...(record ? sureOf(records, record) : []),
 		...(goodEnough ? [line("good enough", goodEnough)] : []),
@@ -151,9 +153,8 @@ export function learntLines(
 	const versions = experiment.setup.versions.filter(
 		(name) => name !== original,
 	);
-	const comparisons = records.comparisons
-		.of(experiment.n)
-		.filter(({ setup }) => setup.a === original && !setup.set)
+	const comparisons = versions
+		.flatMap((name) => comparisonsOf(records, experiment, name))
 		.map(({ n }) => Compare.stateOf(records, n));
 	const isEverBetter = (name: string) =>
 		comparisons.some((each) =>
@@ -167,9 +168,7 @@ export function learntLines(
 	return [
 		`${experimentAddress(experiment.n)} ended: ${read.see}`,
 		`  no version was confirmed${experiment.setup.rubrics && experiment.setup.rubrics.length > 1 ? " by the questions in force" : ""}`,
-		...versions.map((name) =>
-			versionLine(records, experiment.n, original, name),
-		),
+		...versions.map((name) => versionLine(records, experiment, name)),
 		...(versions.length && never.length
 			? [line("never won", never.join(", "))]
 			: []),
@@ -196,7 +195,11 @@ function questionRows(
 ): string[] {
 	const saysIn = (verdict: VersionVerdict | undefined, name: string) => {
 		const found = verdict?.questions.find((each) => each.name === name);
-		return found ? `**${found.says}** · ${found.text}` : "not asked";
+		return found
+			? [found.says && `**${found.says}**`, found.text]
+					.filter(Boolean)
+					.join(" · ")
+			: "not asked";
 	};
 	return questionsOf(setup.file.read).map(({ name, asks, guardrail }) => {
 		const isFinal = workedOn.questions.find(
@@ -244,21 +247,16 @@ function reportText(
 		"",
 		`**${version}${what ? `, ${what}` : ""}: ${outcomeOf(finished)}.**`,
 		"",
-		...(finished.toSettle ? [`To settle it: ${finished.toSettle}.`, ""] : []),
 		...(first ? [`**${first}.**`, ""] : []),
 		`Worked on ${stepText(read.workOn)}, measured from \`${from}\`; the version is \`${records.versions.get(version)?.commit.slice(0, 7) ?? ""}\` on ${records.versions.get(version)?.ref ?? ""}.`,
 		"",
-		row(
-			"question",
-			"asked",
-			"on the cases worked on",
-			finished.provesLess ? "on new replays of them" : `on ${finished.on}`,
-		),
+		row("question", "asked", "on the cases worked on", `on ${finished.on}`),
 		row("---", "---", "---", "---"),
 		...questionRows(experiment, finished),
 		"",
 		...list("What speaks against it", [
 			...worse,
+			...finished.workedOn.identical,
 			...(finished.workedOn.finalUse
 				? [`final step: ${finished.workedOn.finalUse.text}`]
 				: []),
@@ -273,7 +271,7 @@ function reportText(
 			"Every version",
 			experiment.setup.versions
 				.filter((name) => name !== original)
-				.map((name) => versionLine(records, experiment.n, original, name)),
+				.map((name) => versionLine(records, experiment, name)),
 		),
 		...list("Who decided", decidedText(read).split(" · ")),
 		...(read.disputed.length

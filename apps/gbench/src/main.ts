@@ -398,8 +398,7 @@ async function instanceAnswer(
 		const typedLine = typedCommandLine(typed, folder);
 		if (typedLine) request.command = typedLine;
 		// key-per-send#1251: a send carries this shell's key, for that act only
-		if (verb === "resend" || verb === "why")
-			request.send = sendKeyOf(process.env);
+		if (verb === "resend") request.send = sendKeyOf(process.env);
 		return await Instance.call(folder, verb, request);
 	} catch (error) {
 		if (!(error instanceof UnreadableGivenFile)) throw error;
@@ -484,13 +483,12 @@ async function answerOf(
 				folder,
 				address,
 				command: command.command,
-				...(typeof flags.ok === "string" ? { ok: flags.ok } : {}),
 			},
-			(args, asked) =>
+			(args) =>
 				Instance.call(folder, "record", {
 					verb: "record",
 					args,
-					flags: asked,
+					flags: {},
 					folder,
 				}),
 			// the first line at once, before the app's own; out of a `--json` envelope's way

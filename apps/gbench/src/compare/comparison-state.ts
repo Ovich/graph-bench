@@ -5,14 +5,15 @@ import {
 	type ComparisonState,
 	type CriterionVerdict,
 	casesText,
+	fewWordsOf,
 	type JudgeStanding,
 	missingText,
 	type PairJudgement,
 	partlyReadTexts,
+	type RubricCriterion,
 	scoreRangeWordsOf,
 	scoreSpanWordsOf,
-	spreadResultWordsOf,
-	tooLongText,
+	spreadWordsOf,
 } from "@graph-bench/contracts";
 import { plural } from "../lib/plural";
 import {
@@ -24,7 +25,7 @@ import { answersIn, answersNameOf } from "./judge-files";
 import { pairAnswersOf } from "./pair-answers";
 import { handOutSmaller } from "./partly-read";
 import { byChanceOf } from "./verdict-bar";
-import { heldToSpread, verdictsOf } from "./verdicts";
+import { besideSpread, countedApart, pairsACase, verdictsOf } from "./verdicts";
 
 /**
  * The answers its judges wrote since the last read, recorded, those read partly handed out again smaller (T49); how many
@@ -49,12 +50,16 @@ const handedSmallerOf = ({ files }: ComparisonRecord["setup"]): number =>
 
 type ReadForState = Pick<Records, "comparisons" | "experiments" | "versions">;
 
-/** The cases compared and the threads they come from, as the draw counted them. */
-function countsOf({ pairs, threads }: ComparisonRecord["setup"]): {
+/** The cases compared and the threads they come from, as the draw counted them: those picked by name when alone. */
+function countsOf(setup: ComparisonRecord["setup"]): {
 	cases: number;
 	threads: number;
 } {
-	const names = [...new Set(pairs.map((pair) => pair.case))];
+	const { pairs, threads } = setup;
+	const { counted } = countedApart(setup, pairs);
+	const names = [
+		...new Set((counted.length ? counted : pairs).map((pair) => pair.case)),
+	];
 	return {
 		cases: names.length,
 		threads: new Set(names.map((name) => threads[name])).size,
@@ -64,17 +69,17 @@ function countsOf({ pairs, threads }: ComparisonRecord["setup"]): {
 /** The same version against the one it was made from, the newest; only beside the verdict against the original. */
 function besideOf(
 	records: Pick<Records, "comparisons" | "versions">,
-	{ experiment, a, b, set, rubric }: ComparisonRecord["setup"],
+	{ experiment, a, b, isConfirming, rubric }: ComparisonRecord["setup"],
 ): ComparisonState["beside"] {
 	const other =
-		set || a === b || !records.versions.get(a)?.original
+		isConfirming || a === b || !records.versions.get(a)?.original
 			? undefined
 			: records.comparisons.of(experiment).findLast(
 					({ setup }) =>
 						setup.b === b &&
 						setup.a !== a &&
 						setup.a !== b &&
-						!setup.set &&
+						!setup.isConfirming &&
 						// figures of two sets of questions are never side by side
 						setup.rubric === rubric,
 				);
@@ -158,33 +163,84 @@ function missingOf({
 	];
 }
 
+/** How many replays a case one version of an experiment holds, on these cases. */
+function replaysACase(
+	records: Pick<Records, "experiments">,
+	setup: ComparisonRecord["setup"],
+): number {
+	const { experiment, a, pairs } = setup;
+	const cases = new Set(pairs.map((pair) => pair.case));
+	const held = records.experiments
+		.held(experiment)
+		.filter((each) => each.version === a && cases.has(each.caseName));
+	return Math.max(held.length / cases.size, pairsACase(setup));
+}
+
+/** The same question, whether or not it must not get worse: that asks its judges nothing else. */
+const isSameQuestion = (
+	{ guardrail: _, ...one }: RubricCriterion,
+	{ guardrail: __, ...other }: RubricCriterion,
+): boolean => Bun.deepEquals(one, other);
+
 /**
- * T14: a version's verdicts held to the original's own spread, read from the newest A/A comparison of the experiment
- * (the original against itself, under the same questions); a self-check and one confirming on other cases as they are.
+ * T14: a version's verdicts beside the original's own spread, each read from the newest A/A comparison judged of the experiment (the
+ * original against itself on the same cases) that asked its question as it is now, whatever the version is judged against; a
+ * question added since leaves the others theirs. That one's beside its own.
  */
 function spreadOf(
-	records: Pick<Records, "comparisons">,
-	{ experiment, a, b, set, rubric, selfCheck }: ComparisonRecord["setup"],
+	records: Pick<Records, "comparisons" | "experiments">,
+	setup: ComparisonRecord["setup"],
 	verdicts: CriterionVerdict[],
 ): CriterionVerdict[] {
-	if (selfCheck || set || a === b) return verdicts;
-	const itself = records.comparisons
-		.of(experiment)
-		.findLast(
-			({ setup }) =>
-				setup.selfCheck &&
-				setup.a === a &&
-				setup.b === a &&
-				!setup.set &&
-				setup.rubric === rubric,
+	const { experiment, isConfirming, selfCheck } = setup;
+	const cases = new Set(setup.pairs.map((pair) => pair.case));
+	if (selfCheck)
+		return besideSpread(
+			verdicts,
+			{ setup, verdicts },
+			replaysACase(records, setup),
+			cases,
 		);
-	return itself
-		? heldToSpread(
-				verdicts,
-				verdictsOf(itself.setup, records.comparisons.judgements(itself.n)),
-			)
-		: verdicts;
+	const againstItself = records.comparisons
+		.of(experiment)
+		.filter(
+			({ setup }) => setup.selfCheck && setup.isConfirming === isConfirming,
+		);
+	// one still being judged moves no band there is
+	const judged = againstItself.filter(
+		(each) => !filesWaiting({ files: judgeFilesOf(records, each) }).length,
+	);
+	const itselfOn = ({ reading }: CriterionVerdict) => {
+		const question = setup.criteria.find(({ name }) => name === reading);
+		const hasAsked = ({ setup: { criteria } }: ComparisonRecord) =>
+			question !== undefined &&
+			criteria.some((each) => isSameQuestion(each, question));
+		return judged.findLast(hasAsked) ?? againstItself.findLast(hasAsked);
+	};
+	return [...Map.groupBy(verdicts, itselfOn)]
+		.flatMap(([itself, its]) =>
+			itself
+				? besideSpread(
+						its,
+						{
+							setup: itself.setup,
+							verdicts: verdictsOf(
+								itself.setup,
+								records.comparisons.judgements(itself.n),
+							),
+						},
+						pairsACase(setup),
+						cases,
+					)
+				: its,
+		)
+		.sort((one, other) => placeIn(verdicts, one) - placeIn(verdicts, other));
 }
+
+const placeIn = (
+	verdicts: readonly CriterionVerdict[],
+	{ reading }: CriterionVerdict,
+): number => verdicts.findIndex((each) => each.reading === reading);
 
 /** Its judge files and how many of each one's items are answered. */
 export function judgeFilesOf(
@@ -233,6 +289,7 @@ export function comparisonState(
 		at,
 		pairs: setup.pairs.length,
 		...countsOf(setup),
+		...(setup.picked ? { picked: setup.picked } : {}),
 		files: judgeFilesOf(records, comparison),
 		verdicts: spreadOf(records, setup, verdictsOf(setup, judgements)),
 		confidence,
@@ -244,10 +301,8 @@ export function comparisonState(
 		...(look === undefined
 			? { byChance: byChanceOf(confidence, tried) }
 			: { look, ...(setup.lookedIn ? { lookedIn: setup.lookedIn } : {}) }),
-		...(setup.set === "fresh" ? { isFresh: true as const } : {}),
 		...(beside ? { beside } : {}),
 		...(missing.length ? { missing } : {}),
-		...(setup.tooLong ? { tooLong: setup.tooLong } : {}),
 		...(setup.failed ? { failures: failuresOf(setup) } : {}),
 		...(handedSmaller ? { handedSmaller } : {}),
 		...(setup.unreadWhole
@@ -276,21 +331,18 @@ const percentText = (share = CONFIDENCE) =>
 
 const DELTAS_SHOWN = 5;
 
-/** `better`, or `too few cases (9 cases from 2 threads, 6 needed)`. */
-const standingText = ({ standing, n, cases, needed }: CriterionVerdict) =>
-	standing === "too few cases"
-		? `${standing} (${casesText(cases, n)}, ${needed} needed)`
-		: standing;
+/** Under six conversations its replays are all there is to say: no score, no interval (runs-cases-waves#D5). */
+const isFew = ({ standing }: CriterionVerdict) => standing === "too few cases";
+
+/** `better`, or, under six conversations, `8 replays better, 1 worse`. */
+const standingText = (verdict: CriterionVerdict) =>
+	isFew(verdict) ? fewWordsOf(verdict) : verdict.standing;
 
 /** `3 of 10 cases`. */
 const ofCases = (count: number, { n }: CriterionVerdict) =>
 	`${count} of ${plural(n, "case")}`;
 
 /** Beside the standing: the cases lost under a "better", the change that a "no clear difference" could hide. */
-/** T14: the original's spread after a result, in show's words: the contracts', the page's tooltips the same (D4-3). */
-export const spreadText = (verdict: CriterionVerdict): string | undefined =>
-	spreadResultWordsOf(verdict);
-
 function beyondText(verdict: CriterionVerdict): string {
 	const { standing, winRate, difference, moved } = verdict;
 	if (standing === "better") return `, ${ofCases(moved.down, verdict)} lost`;
@@ -330,7 +382,7 @@ function verdictLines(
 	const nodes = verdict.nodes.join(", ");
 	const figures = [
 		// V6-2: in the one score unit show and the page say it in
-		scoreRangeWordsOf(verdict),
+		isFew(verdict) ? undefined : scoreRangeWordsOf(verdict),
 		verdict.sides &&
 			(verdict.grader === "programmatic"
 				? `pass ${a} ${percent(verdict.sides.a)}, ${b} ${percent(verdict.sides.b)}`
@@ -346,8 +398,8 @@ function verdictLines(
 		verdict.grader === "programmatic" || !verdict.answered.of
 			? undefined
 			: `${verdict.answered.count}/${verdict.answered.of} answered`,
-		verdict.guardrail && guardrailText(verdict),
-		spreadText(verdict),
+		verdict.guardrail && !isFew(verdict) && guardrailText(verdict),
+		spreadWordsOf(verdict),
 		verdict.selfCheck &&
 			`${verdict.selfCheck.measure} ${verdict.selfCheck.agreement ? `${verdict.selfCheck.agreement.count}/${verdict.selfCheck.agreement.of} ` : ""}${verdict.selfCheck.state}`,
 		judge && verdict.answered.of && `judge ${judge.standing}`,
@@ -370,16 +422,16 @@ function verdictLines(
 	];
 }
 
-/** `look 3 at the test cases, exp:1 among them`; nothing on tuning cases. */
+/** `look 3 at the cases that confirm it, exp:1 among them`; nothing on those worked on. */
 const lookText = ({
 	look,
 	lookedIn = [],
 }: Pick<ComparisonState, "look" | "lookedIn">): string | undefined =>
 	look === undefined
 		? undefined
-		: `look ${look} at the test cases${lookedIn.length ? `, ${lookedIn.map((each) => `exp:${each}`).join(", ")} among them` : ""}`;
+		: `look ${look} at the cases that confirm it${lookedIn.length ? `, ${lookedIn.map((each) => `exp:${each}`).join(", ")} among them` : ""}`;
 
-/** How sure it is: the versions tried, what chance alone gives over them, the look at the test cases; the parent beside. */
+/** How sure it is: the versions tried, what chance alone gives over them, the look at the cases that confirm it; the parent beside. */
 function triedLines({
 	tried,
 	triedSince,
@@ -388,19 +440,16 @@ function triedLines({
 	byChance,
 	confidence,
 	judging,
-	isFresh,
 	beside,
 	selfCheck,
+	verdicts,
 }: ComparisonState): string[] {
 	if (selfCheck) return [];
 	const chance =
 		lookText({ look, lookedIn }) ??
 		(judging
-			? isFresh
-				? `try ${judging} at confirming it`
-				: `judging ${judging} of the same samples`
+			? `judging ${judging} of the same samples`
 			: `about ${byChance} reads better on a criterion by chance`);
-	const fresh = isFresh ? " · fresh samples of the tuning cases" : "";
 	const since = triedSince
 		? ` · ${plural(triedSince, "version")} tried since`
 		: "";
@@ -408,7 +457,7 @@ function triedLines({
 		(each) => `${each.reading} ${standingText(each)}`,
 	);
 	return [
-		`  ${plural(tried, "version")} tried · ${chance} · ${percentText(confidence)} intervals${confidence > CONFIDENCE ? ", worse at 95 %" : ""}${fresh}${since}`,
+		`  ${plural(tried, "version")} tried · ${chance}${verdicts.every(isFew) ? "" : ` · ${percentText(confidence)} intervals${confidence > CONFIDENCE ? ", worse at 95 %" : ""}`}${since}`,
 		...(parent
 			? [
 					`  beside ${beside?.version} (compare:${beside?.n}): ${parent.join(", ")}`,
@@ -450,10 +499,6 @@ export function comparisonLines(
 		),
 		...(state.missing ?? []).map(
 			(each) => `  ${missingText(each)}${each.why ? ` (${each.why})` : ""}`,
-		),
-		...(state.tooLong ?? []).map(
-			(each) =>
-				`  ${tooLongText(each)}: not counted, though later ones took their place`,
 		),
 		...(state.failures ?? []).map(
 			(each) =>

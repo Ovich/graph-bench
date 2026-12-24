@@ -18,13 +18,12 @@ import {
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
-import { Capture, isAnotherBuildsHook, thisBuildsHook } from "../capture";
+import { Capture, thisBuildsHook } from "../capture";
 import { codeWords } from "../lib/code-words";
 import { gbenchLine, RECORD_ON_LINE } from "../lib/command-lines";
 import { idsApart } from "../lib/ids-apart";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext, VerbHandler } from "../lib/verb-handler";
-import { okRefusalOf } from "../lib/verb-table";
 import {
 	type RecordingRecord,
 	type Records,
@@ -173,7 +172,7 @@ function summaries(records: Records): RecordingSummary[] {
 }
 
 /** Turns recording on: a new recording opens, unless one is open. `"the page"`: its Record switch, stamped so in the on
- * line (V4-7b) unless words already turned it on; else `record on`, whose own row says it: the on line folds into it,
+ * line (V4-7b); else `record on`, whose own row says it: the on line folds into it,
  * one act in Activity (D3-2). */
 function start(context: InstanceContext, by?: "the page"): RecordingRecord {
 	const { records } = context;
@@ -194,14 +193,11 @@ function start(context: InstanceContext, by?: "the page"): RecordingRecord {
 /** What cuts a recording's runs still running, and says how many (recording#D4): runs/', handed in by the instance. */
 type CutRunning = (context: InstanceContext, recording: number) => number;
 
-/** T116a: the person's words that turned recording on, kept with the switch until `record off` withdraws them. */
-const CONSENT_KEY = "recording:ok";
-
-/** V4-7b: set while the recording open was turned on by the page's Record switch, with no words of the person's. */
+/** V4-7b: set while the recording open was turned on by the page's Record switch. */
 const BY_PAGE_KEY = "recording:by-page";
 
 /**
- * `recording on for <project> (all its checkouts) (rec 3, since 12:01:05, by '<their words>')`, and `(no hooked app
+ * `recording on for <project> (all its checkouts) (rec 3, since 12:01:05, by the page)`, and `(no hooked app
  * running)` while no hooked process writes its capture folder, never taken for a capture under way (T116a); off: undefined.
  */
 function onSinceOf(records: {
@@ -211,31 +207,28 @@ function onSinceOf(records: {
 }): string | undefined {
 	const open = records.recordings.current();
 	if (!open) return undefined;
-	const words = records.meta.get(CONSENT_KEY);
 	const idle = Capture.hookedAppRunning(records.project.captureFolder)
 		? ""
 		: " (no hooked app running)";
-	const by = words
-		? `, by '${words}'`
-		: records.meta.get(BY_PAGE_KEY)
-			? ", by the page"
-			: "";
+	const by = records.meta.get(BY_PAGE_KEY) ? ", by the page" : "";
 	return `${onWordsOf(records.project)} (${nameOf(open)}, since ${localTimeOf(open.startedAt)}${by})${idle}`;
 }
 
-/** Turns recording off: the open recording closes, a run of it still running is cut (recording#D4). */
+/** Turns recording off: what the hook wrote last is read in, then the open recording closes, a run of it still running
+ * cut (recording#D4). */
 function stop(
 	context: InstanceContext,
 	cutRunning: CutRunning,
 ): { recording: RecordingRecord; cut: number } | undefined {
 	const { records } = context;
-	records.meta.set(CONSENT_KEY, "");
 	records.meta.set(BY_PAGE_KEY, "");
 	const open = records.recordings.current();
 	if (!open) {
 		syncFlag(records);
 		return undefined;
 	}
+	// a run belongs to the recording open when it is read: one read after this closes would be in none
+	Calls.captured.readNow(records, { folder: records.project.captureFolder });
 	const cut = cutRunning(context, open.id);
 	const closed = records.recordings.stop() ?? open;
 	syncFlag(records);
@@ -275,7 +268,7 @@ function briefLine(records: Records, idle = storeIdleOf(records)): string {
 	const status = statusLine(records, idle);
 	return records.recordings.current()
 		? status
-		: `${status}\nask the human to press Record on the page, or, with their words: ${RECORD_ON_LINE}`;
+		: `${status}\nto keep runs: ${RECORD_ON_LINE}, or Record on the page`;
 }
 
 /** The answer of a `run` or `resume` while the bench does not record (recording#D3): the run went on, nothing kept. */
@@ -287,7 +280,7 @@ function notRecordedAnswer(
 	return answerOf(
 		context,
 		verb,
-		`${started.graphId}/thread:${started.threadId}  started on its server, not kept: recording: off; what it costs counts on the budget all the same\nask the human to press Record on the page, or: ${RECORD_ON_LINE}`,
+		`${started.graphId}/thread:${started.threadId}  started on its server, not kept: recording: off; what it costs counts on the budget all the same\nto keep the next ones: ${RECORD_ON_LINE}, or Record on the page`,
 		[RECORD_ON_LINE],
 		EXIT.done,
 		{ recorded: false, graph: started.graphId, thread: started.threadId },
@@ -439,13 +432,7 @@ export const recordVerbWith =
 				[RECORD_ON_LINE, gbenchLine("record", "off")],
 			);
 		if (which === "on") {
-			const withoutOk = okRefusalOf("record", request.args, request.flags);
-			if (withoutOk)
-				return refused(context, "record", withoutOk.why, withoutOk.next);
 			start(context);
-			// T116a: the words that turned it on stay with it; a record already on keeps the first ones
-			if (!context.records.meta.get(CONSENT_KEY))
-				context.records.meta.set(CONSENT_KEY, String(request.flags.ok).trim());
 			return answerOf(
 				context,
 				"record",

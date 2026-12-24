@@ -13,7 +13,6 @@ const EXPERIMENT_READ_TABLES = [
 	"experiment_setups",
 	"samples",
 	"sample_calls",
-	"sample_questions",
 	"comparisons",
 	"judgements",
 	"calibration_draws",
@@ -24,13 +23,7 @@ const EXPERIMENT_READ_TABLES = [
 ] as const;
 
 /** The tables the spend is read from besides the runs: the experiments' samples, the labs' tries, the cap in meta. */
-const SPEND_READ_TABLES = [
-	"samples",
-	"sample_calls",
-	"sample_questions",
-	"tries",
-	"meta",
-] as const;
+const SPEND_READ_TABLES = ["samples", "sample_calls", "tries", "meta"] as const;
 
 const MARKED_TABLES = [
 	...new Set([...EXPERIMENT_READ_TABLES, ...SPEND_READ_TABLES]),

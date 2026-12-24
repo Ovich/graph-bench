@@ -10,7 +10,7 @@ import type { VerbContext } from "../lib/verb-handler";
 import type { Records } from "../records";
 import { FILE, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
-import { startVerbOf } from "./start-verb";
+import { startVerb } from "./start-verb";
 import { nextVersionOn, workFolderOf } from "./work-folder";
 
 setDefaultTimeout(30_000);
@@ -19,7 +19,7 @@ const FIRST = "Monday it comes, thank you";
 
 test("the same line after another commit, while the first is measured: each is a version of its own, measured as committed", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	const folder = shop.worktree("work", FIRST);
 	const first = shop.tryIt(folder);
 	await Bun.sleep(5);
@@ -30,10 +30,10 @@ test("the same line after another commit, while the first is measured: each is a
 	]);
 	// its folder holds another commit by now: its own name picks it up
 	expect(left.exit).toBe(0);
-	expect(left.next).toEqual(["gbench try v1"]);
+	expect(left.next).toEqual(["gbench try v1 --cases 6"]);
 	const one = await shop.judged(shop.tryIt("v1"));
-	expect(one.text).toStartWith(`v1 · it says: ${FIRST}`);
-	expect(other.text).toStartWith("v2 · it says: late");
+	expect(one.text).toStartWith(`exp:1 · v1 · it says: ${FIRST}`);
+	expect(other.text).toStartWith("exp:1 · v2 · it says: late");
 	const outputs = (version: string) => [
 		...new Set(
 			shop.sent
@@ -57,7 +57,7 @@ test("the same line after another commit, while the first is measured: each is a
 
 test("its folder and its branch gone, an earlier version is replayed again and finished with", async () => {
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	const folder = shop.worktree("work", FIRST);
 	await shop.judged(shop.tryIt(folder));
 	shop.commit(folder, "late");
@@ -66,13 +66,15 @@ test("its folder and its branch gone, an earlier version is replayed again and f
 	git(shop.folder, "branch", "-D", "work");
 	git(shop.folder, "reflog", "expire", "--expire=now", "--all");
 	git(shop.folder, "gc", "-q", "--prune=now");
-	const answer = await shop.judged(shop.confirm("v1"));
-	expect(answer.text).toContain("confirmed on the 8 conversations held back");
+	const answer = await shop.judged(shop.confirm("v1", "8"));
+	expect(answer.text).toContain(
+		"confirmed on 8 conversations no version had run on",
+	);
 });
 
 test("building on an older version is a branch in the same folder; a folder already there is tried", async () => {
 	const shop = shopWith();
-	const started = await shop.judged(shop.start());
+	const started = await shop.start();
 	const [line = ""] = started.next;
 	// the line as it is given
 	git(shop.folder, ...line.split(" ").slice(1));
@@ -101,7 +103,7 @@ test("building on an older version is a branch in the same folder; a folder alre
 
 test("the folder offered is one this checkout tried from: never another checkout's, nor one a person works in", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	// another checkout's agent made this one
 	const theirs = shop.worktree("shop-shop-work", "their words");
 	const next = async () => {
@@ -125,46 +127,22 @@ test("the folder offered is one this checkout tried from: never another checkout
 	expect(nextVersionOn(other.context, "original").line).not.toContain("mine");
 });
 
-test("an experiment another checkout runs ends as it is at a start here, said with its folder and when it last did something; started again there it goes on", async () => {
+test("an experiment another checkout runs ends at a start here, said", async () => {
 	const shop = shopWith();
 	const there = shop.worktree("theirs", FIRST);
-	const path = join(there, "experiment.yaml");
-	writeFileSync(path, FILE);
-	const from = (folder: string, flags = {}) => ({
-		verb: "start" as const,
-		args: [join(folder, "experiment.yaml")],
-		flags,
-		folder,
-	});
-	const start = startVerbOf(shop.ways);
+	writeFileSync(join(there, "experiment.yaml"), FILE);
 	const theirs = { ...shop.context, folder: there };
-	expect((await shop.judged(start(theirs, from(there)))).exit).toBe(0);
-	const said = `  exp:1 runs from another checkout, ${there}: "Customers learn when their order arrives"; it last did something at `;
-	const checked = await shop.start({ "dry-run": true });
-	expect(checked.text.replaceAll("\\", "/")).toContain(
-		said.replaceAll("\\", "/"),
-	);
-	expect(checked.text).not.toContain("refused");
-	const here = await shop.judged(shop.start());
-	expect(here.text).toContain("exp:2 started");
-	expect(here.text).toContain("It ends as it is when this one starts");
-	expect(shop.records.experiments.running()?.n).toBe(2);
-	// from there it goes on, nothing sent again
-	const sent = shop.sent.length;
-	expect((await shop.judged(start(theirs, from(there)))).exit).toBe(0);
-	expect(shop.records.experiments.running()?.n).toBe(1);
-	expect(shop.sent).toHaveLength(sent);
-	// a checkout that is gone holds nothing; exp:2 stopped by exp:1 started again there, its line in the activity (SH3-11)
-	shop.records.experiments.state(2, "ended");
-	shop.records.experiments.state(1, "running");
-	shop.records.activity.add({
-		kind: "verb",
-		act: true,
-		command: "gbench start",
-		text: "",
+	const opened = await startVerb(theirs, {
+		verb: "start",
+		args: [join(there, "experiment.yaml")],
+		flags: {},
+		folder: there,
 	});
-	git(shop.folder, "worktree", "remove", "--force", there);
-	expect((await shop.judged(shop.start())).exit).toBe(0);
+	expect(opened.exit).toBe(0);
+	const here = await shop.start();
+	expect(here.text).toStartWith("exp:2 opened");
+	expect(here.text).toContain("\n  exp:1 ends, its results kept\n");
+	expect(shop.records.experiments.running()?.n).toBe(2);
 });
 
 test("T72: a project in a subfolder of its repository works beside the repository, never inside the person's tree", () => {
@@ -186,7 +164,7 @@ test("T72: a project in a subfolder of its repository works beside the repositor
 
 test("T122: show <version>/<a case not there> says the case meant, its line the next", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", "Monday")));
 	const [name = ""] = shop.cases();
 	const shown = showExperiment(shop.context, {
@@ -202,7 +180,7 @@ test("T122: show <version>/<a case not there> says the case meant, its line the 
 
 test("m9: a case typed with another prefix is still the one meant: its last part names it", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", "Monday")));
 	const [name = ""] = shop.cases();
 	const shown = showExperiment(shop.context, {

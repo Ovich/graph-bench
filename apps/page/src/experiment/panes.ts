@@ -15,20 +15,26 @@ export const roomIn = (windowWidth: number): number =>
 	windowWidth >= TWO_FROM ? 2 : 1;
 
 /** The panels open at a place, as deep as its address says. */
-export const panesOpen = (place: ExperimentPlace): readonly Pane[] =>
-	PANES.slice(0, place.pair ? 3 : openedIn(place) === undefined ? 1 : 2);
+export function panesOpen(
+	place: ExperimentPlace,
+	hasVersions: boolean,
+): readonly Pane[] {
+	// before any version there is none to stand between the cases and the original's answers (runs-cases-waves#D8)
+	if (!hasVersions) return place.pair ? ["versions", "case"] : ["versions"];
+	return PANES.slice(0, place.pair ? 3 : openedIn(place) === undefined ? 1 : 2);
+}
 
 /** Those of them in sight: the deepest, as many as there is room for. */
-export const panesAt = (
-	place: ExperimentPlace,
-	room: number,
-): readonly Pane[] => panesOpen(place).slice(-room);
+export const panesAt = (open: readonly Pane[], room: number): readonly Pane[] =>
+	open.slice(-room);
 
 /** Where the deepest panel closes to; none once the versions are alone. */
-export function placeAbove({
-	pair,
-	...version
-}: ExperimentPlace): ExperimentPlace | undefined {
+export function placeAbove(
+	{ pair, ...version }: ExperimentPlace,
+	hasVersions: boolean,
+): ExperimentPlace | undefined {
+	if (!hasVersions)
+		return pair ? { experiment: version.experiment } : undefined;
 	if (pair) return version;
 	return openedIn(version) === undefined
 		? undefined
@@ -52,7 +58,24 @@ const LEAST_SHARE = 0.22;
 /** What an arrow key moves a line by. */
 const KEY_STEP = 0.02;
 
-const evenShares = (count: number): number[] => Array(count).fill(1 / count);
+/** From this window width on, a case is read whole in less than half. */
+const WIDE_FROM = 1200;
+
+const useIsWide = (): boolean =>
+	useSyncExternalStore(
+		onResize,
+		() => innerWidth >= WIDE_FROM,
+		() => true,
+	);
+
+/** Before the person moved the line: a version is given more than the list it was opened from; beside a case, in a wide
+ * window, what the menu of versions took of it; any other two, the same. */
+const firstShares = (panes: readonly Pane[], isWide: boolean): number[] => {
+	const [left, right] = panes;
+	if (left === "versions" && right === "version") return [0.38, 0.62];
+	if (left === "version" && right === "case" && isWide) return [0.55, 0.45];
+	return panes.map(() => 1 / panes.length);
+};
 
 /** The shares with the line after panel `line` moved by `by`; only the two panels beside it change. */
 export function sharesMoved(
@@ -68,24 +91,25 @@ export function sharesMoved(
 	);
 }
 
-export const sharesKeyOf = (count: number) =>
-	`gbench.experiment.panels.${count}`;
+export const sharesKeyOf = (panes: readonly Pane[]) =>
+	`gbench.experiment.panels.${panes.join("+")}`;
 
-/** The widths kept for so many panels, or the same for each. */
+/** The widths kept for these panels, or those they first have. */
 export function keptShares(
-	count: number,
+	panes: readonly Pane[],
+	isWide: boolean,
 	storage?: Pick<Storage, "getItem">,
 ): number[] {
 	try {
-		const held = JSON.parse(storage?.getItem(sharesKeyOf(count)) ?? "");
+		const held = JSON.parse(storage?.getItem(sharesKeyOf(panes)) ?? "");
 		const isWhole =
 			Array.isArray(held) &&
-			held.length === count &&
+			held.length === panes.length &&
 			held.every((each) => typeof each === "number" && each > 0) &&
 			Math.abs(held.reduce((sum, each) => sum + each, 0) - 1) < 0.01;
-		return isWhole ? held : evenShares(count);
+		return isWhole ? held : firstShares(panes, isWide);
 	} catch {
-		return evenShares(count);
+		return firstShares(panes, isWide);
 	}
 }
 
@@ -113,15 +137,17 @@ export function useVersionFolded(): [boolean, (folded: boolean) => void] {
 }
 
 /** Each panel's share, and what makes the line after one of them move: the pointer, ← and →, twice for where it began. */
-export function usePanelShares(count: number) {
-	const [held, setHeld] = useState<Record<number, number[]>>({});
-	const shares = held[count] ?? keptShares(count, storageOf());
+export function usePanelShares(panes: readonly Pane[]) {
+	const of = sharesKeyOf(panes);
+	const [held, setHeld] = useState<Record<string, number[]>>({});
+	const isWide = useIsWide();
+	const shares = held[of] ?? keptShares(panes, isWide, storageOf());
 	const keep = useCallback(
 		(next: number[]) => {
-			setHeld((before) => ({ ...before, [count]: next }));
-			storageOf()?.setItem(sharesKeyOf(count), JSON.stringify(next));
+			setHeld((before) => ({ ...before, [of]: next }));
+			storageOf()?.setItem(of, JSON.stringify(next));
 		},
-		[count],
+		[of],
 	);
 	const lineAfter = (line: number) => ({
 		onPointerDown: (event: React.PointerEvent<HTMLElement>) =>
@@ -146,7 +172,7 @@ export function usePanelShares(count: number) {
 			event.preventDefault();
 			keep(sharesMoved(shares, line, by));
 		},
-		onDoubleClick: () => keep(evenShares(count)),
+		onDoubleClick: () => keep(firstShares(panes, isWide)),
 	});
 	return { shares, lineAfter };
 }

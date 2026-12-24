@@ -47,7 +47,7 @@ for (const [graphId, url] of examples) {
 		// stopped after the test, a timed-out one too: its own body is abandoned there
 		stopBench = () => gbench("--stop");
 		expect(gbench("attach", url as string).exit).toBe(0);
-		expect(gbench("record", "on", "--ok", "yes").exit).toBe(0);
+		expect(gbench("record", "on").exit).toBe(0);
 		// a first run with no cap set goes only on a yes (CLI decision 2)
 		const ran = gbench(
 			"run",

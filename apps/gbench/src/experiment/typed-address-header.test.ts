@@ -7,7 +7,7 @@ setDefaultTimeout(120_000);
 
 test("SH3-12: show exp:1/v1/<case> heads its answer exp:1/v1/<case>, as typed", async () => {
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(
 		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
 	);

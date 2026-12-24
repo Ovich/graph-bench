@@ -35,6 +35,8 @@ function rejoinRunning(context: InstanceContext): void {
 }
 
 export const Runs = {
+	/** The servers attached to the folder, as its runs follow them. */
+	discoveryOf: (context: InstanceContext) => folderRunsOf(context).discovery,
 	/** L-6: the outer run's first call made in a nested run, its address; none for a run nested in none. */
 	parentCallOf,
 	/** A run's store as the hook kept it: its entry and StoreView; none recorded without the hook. */

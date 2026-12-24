@@ -1,5 +1,6 @@
 // A comparison as `show compare:<n> --json` and the page read it (node-replay §3 compare): two versions of an experiment
 // judged on the same cases, criterion by criterion, with no overall winner.
+import type { Way } from "./comparison-detail";
 import { type CriterionGrader, scoreOf } from "./rubric";
 
 /** A mean over the cases and its 95 % interval, never zero-width; a difference's is unbounded (±Infinity) on one case. */
@@ -12,10 +13,6 @@ export interface CaseInterval {
 /** The usual confidence of a verdict's interval. */
 export const CONFIDENCE = 0.95;
 
-/** The confidence tuning cases are read at: the usual; with no test cases to confirm on, its doubt shared over the versions tried. */
-export const tuningConfidence = (isChecked: boolean, tried: number): number =>
-	isChecked ? CONFIDENCE : 1 - (1 - CONFIDENCE) / Math.max(1, tried);
-
 /**
  * The fewest cases a verdict is read on at a confidence, those of one thread or one input counting as one: so many that winning
  * them all by luck, 1 in 2^n, is as rare as the interval promises on one side. 6 at 95 %, 7 at 97.5 %, 8 at 98.75 %.
@@ -27,37 +24,21 @@ export const leastCasesAt = (confidence: number): number =>
 export const casesText = (cases: number, counted: number): string =>
 	`${cases} ${cases === 1 ? "case" : "cases"}${counted === cases ? "" : ` from ${counted} thread${counted === 1 ? "" : "s"}`}`;
 
-/** `9 cases from 2 threads: a result needs 6, record 4 more conversations`; nothing when there are enough. */
-export function tooFewText(
-	cases: number,
-	counted: number,
-	needed: number,
-): string | undefined {
-	const more = needed - counted;
-	return more > 0
-		? `${casesText(cases, counted)}: a result needs ${needed}, record ${more} more conversation${more === 1 ? "" : "s"}`
-		: undefined;
-}
-
 /** `+16`, `−4` in the one score unit; a small change never written as none, `+0.4`; float noise and −0 read `0`. */
 function signedScore(score: number): string {
 	const shown = Math.round(score) || Math.round(score * 10) / 10 || 0;
 	return shown > 0 ? `+${shown}` : String(shown).replace(/^-/, "−");
 }
 
-/** What a score is read from: its grader, and whether it is a win rate. */
+/** What a score is read from: its grader; judges who pick between two give a win rate, answered yet or not. */
 interface Scored {
 	grader: CriterionGrader;
-	winRate?: CaseInterval;
 }
 
 /** V6-2: one value of a verdict's interval in the one score unit (`+48`, `−10`), `?` for an end not read. */
-export const scoreWordOf = (
-	{ grader, winRate }: Scored,
-	value: number,
-): string =>
+export const scoreWordOf = ({ grader }: Scored, value: number): string =>
 	Number.isFinite(value)
-		? signedScore(scoreOf(grader, Boolean(winRate), value))
+		? signedScore(scoreOf(grader, grader === "pairwise", value))
 		: "?";
 
 /** V6-2: two ends in the one score unit, `−43 to +43`: an interval, or the original's spread against itself. */
@@ -77,27 +58,13 @@ export const spreadWordsOf = (
 /** V6-2: a result's score and interval as show and compare say them, `score +48, interval +20 to +70`; none before it
  * is read. */
 export function scoreRangeWordsOf(
-	verdict: Scored & { difference?: CaseInterval },
+	verdict: Scored & Pick<CriterionVerdict, "winRate" | "difference">,
 ): string | undefined {
 	const interval = verdict.winRate ?? verdict.difference;
 	return (
 		interval &&
 		`score ${scoreWordOf(verdict, interval.value)}, interval ${scoreSpanWordsOf(verdict, interval)}`
 	);
-}
-
-/** W-8, W-9: a result inside the original's own spread, plainly, as show and the page both say it after `can't tell: `:
- * `+16 is inside the +2 to +75 the original scores against itself`; none before the spread or the result is read. */
-export function insideSpreadWordsOf(verdict: {
-	grader: CriterionGrader;
-	winRate?: CaseInterval;
-	difference?: CaseInterval;
-	spread?: { low: number; high: number };
-}): string | undefined {
-	const interval = verdict.winRate ?? verdict.difference;
-	const { spread } = verdict;
-	if (!interval || !spread) return undefined;
-	return `${scoreWordOf(verdict, interval.value)} is inside the ${scoreSpanWordsOf(verdict, spread)} the original scores against itself`;
 }
 
 /** C3-2-13: a verdict whose version gave the original's outputs, as show and the page both say it. */
@@ -110,25 +77,26 @@ export const identicalOutputsWordsOf = ({
 }): string =>
 	`the version's outputs are identical to the original's on ${count} of ${of} cases: the change did not reach the output`;
 
-/** V5-4: why a result on too few cases can't tell, as show and the page both say it: `0 of 6 cases up, 0 down; a result
- * needs 7`, `6 conversations; a result needs 7` before any interval, `nothing to read on any case`. `unit` as counted. */
-export function tooFewReasonOf(
-	verdict: {
-		n: number;
-		moved: { up: number; down: number };
-		needed: number;
-		winRate?: unknown;
-		difference?: unknown;
-	},
-	unit: string,
-): string {
-	const { n, moved, needed } = verdict;
-	if (!n) return "nothing to read on any case";
-	const counted =
-		verdict.winRate || verdict.difference
-			? `${moved.up} of ${n} ${unit} up, ${moved.down} down`
-			: `${n} ${unit}`;
-	return `${counted}; a result needs ${needed}`;
+/** Replays, each beside the one it is paired with, by which way they went; one with no answer yet is in none. */
+export type ReplaysWent = Record<Way, number>;
+
+/** Under six conversations, what a question says in place of a word, as show and the page both say it: `8 replays better, 1
+ * worse`; why there is none where nothing was read. */
+export const fewWordsOf = ({
+	replays,
+	noVerdict,
+}: Pick<CriterionVerdict, "replays" | "noVerdict">): string =>
+	noVerdict ??
+	(replays && replays.better + replays.same + replays.worse
+		? replaysWentWords(replays)
+		: "nothing to read on any case");
+
+/** `8 replays better, 1 worse`; none either way, `3 replays the same`. */
+export function replaysWentWords({ better, worse, same }: ReplaysWent): string {
+	const counted = (n: number) => `${n} ${n === 1 ? "replay" : "replays"}`;
+	return better + worse
+		? `${counted(better)} better, ${worse} worse`
+		: `${counted(same)} the same`;
 }
 
 /** How the second version stands against the first on one criterion; on fewer cases than it needs, "too few cases" (node-replay#D16). */
@@ -185,71 +153,49 @@ export function isNearNone({
 }
 
 /**
- * The word for a question's verdict; one not judged yet, or on too few cases, can't tell. Same only on identical outputs
- * or an interval near no change (T51); one inside the A/A spread is never better or worse, and can't tell unless that.
+ * The word for a question's verdict, from its interval alone: the original's spread changes none (runs-cases-waves#D15).
+ * One not judged yet, or on too few cases, can't tell. Same only on identical outputs or an interval near no change (T51).
  */
 export function standingWordOf(
 	verdict: {
 		standing: CriterionStanding;
 		guardrail?: GuardrailState;
-		withinSpread?: true;
 	} & Parameters<typeof isNearNone>[0],
 ): StandingWord {
-	const { standing, guardrail, withinSpread } = verdict;
+	const { standing, guardrail } = verdict;
 	if (standing === "tied") return "same";
-	if (!withinSpread && (standing === "worse" || guardrail === "breached"))
-		return "worse";
-	if (!withinSpread && standing === "better") return "better";
-	// a breached guard inside the A/A spread is never "same" (T97 #5)
-	if (standing !== "no clear difference" || guardrail === "breached")
-		return "can't tell";
+	if (standing === "worse" || guardrail === "breached") return "worse";
+	if (standing === "better") return "better";
+	if (standing !== "no clear difference") return "can't tell";
 	if (guardrail === "no drop seen") return "no loss seen";
 	return isNearNone(verdict) ? "same" : "can't tell";
-}
-
-/**
- * T14, D4-3: the original's spread after a result, as show and the page's tooltips both say it: `the original against
- * itself −12 to +15`; one inside it names its figure, `+4 inside it`; T51 a result inside it that can't tell, `can't tell:
- * +4 is inside the −12 to +15 the original scores against itself` (W-8, W-9); none before the spread is read.
- */
-export function spreadResultWordsOf(
-	verdict: Parameters<typeof standingWordOf>[0] &
-		Scored & { spread?: { low: number; high: number } },
-): string | undefined {
-	const { spread, withinSpread } = verdict;
-	if (!spread) return undefined;
-	const inside =
-		withinSpread &&
-		standingWordOf(verdict) === "can't tell" &&
-		insideSpreadWordsOf(verdict);
-	if (inside) return `can't tell: ${inside}`;
-	const interval = verdict.winRate ?? verdict.difference;
-	const figure =
-		withinSpread && interval
-			? `, ${scoreWordOf(verdict, interval.value)} inside it`
-			: "";
-	return `${spreadWordsOf(verdict)}${figure}`;
 }
 
 /** A case of it counts, or every answer is in: before that it has no result, no score and no interval; then, what is in's. */
 export const hasResult = ({
 	answered,
 	deltas,
+	picked,
 	standing,
-}: Pick<CriterionVerdict, "answered" | "deltas" | "standing">): boolean =>
+}: Pick<
+	CriterionVerdict,
+	"answered" | "deltas" | "picked" | "standing"
+>): boolean =>
 	standing !== "not judged yet" &&
-	(deltas.length > 0 || answered.count >= answered.of);
+	(deltas.length > 0 ||
+		Boolean(picked?.deltas.length) ||
+		answered.count >= answered.of);
 
 /** V6-1: a question no judgment has reached yet, as show, the experiment's version line and the page say it: no verdict word. */
-export const TO_JUDGE = "to judge";
+export const NOT_JUDGED = "not judged";
 
-/** A question's word: its verdict's, or `to judge` while not judged yet. */
-export type QuestionWord = StandingWord | typeof TO_JUDGE;
+/** A question's word: its verdict's, or `not judged` while not judged yet. */
+export type QuestionWord = StandingWord | typeof NOT_JUDGED;
 
 export const questionWordOf = (
 	verdict: Parameters<typeof standingWordOf>[0],
 ): QuestionWord =>
-	verdict.standing === "not judged yet" ? TO_JUDGE : standingWordOf(verdict);
+	verdict.standing === "not judged yet" ? NOT_JUDGED : standingWordOf(verdict);
 
 /** Cases missing for a version (`v2`) or on a criterion, or short of samples, of those there are. */
 export interface MissingCases {
@@ -305,7 +251,7 @@ export interface CriterionVerdict {
 	answered: { count: number; of: number };
 	/** What the verdict counts: the threads its cases come from, of those with an answer on both sides. */
 	n: number;
-	/** Those cases, and how many of what it counts a verdict needs. */
+	/** Those cases, none picked by name among them, and how many of what it counts a verdict needs. */
 	cases: number;
 	needed: number;
 	/** Of those counted, how many went up and how many down on it. */
@@ -330,13 +276,19 @@ export interface CriterionVerdict {
 	selfCheck?: SelfCheckMeasure;
 	/** Per case, the second version minus the first, lowest first (win share −1 to 1, grade points, or pass rate). */
 	deltas: { case: string; delta: number }[];
+	/** While it counts under six conversations: how its replays went; those on picked cases where it counts none. */
+	replays?: ReplaysWent;
+	/** The cases picked by name, told beside the verdict, which never counts them (runs-cases-waves#D5). */
+	picked?: ReplaysWent & { deltas: { case: string; delta: number }[] };
+	/** Why there is no verdict: its reader or its check found nothing in any output of one side (runs-cases-waves#D11). */
+	noVerdict?: string;
+	/** On the original against itself, a yes or no question: how many of its replays judged are a yes. */
+	yes?: { count: number; of: number };
 	/**
-	 * T14: how far the original against itself moved on it (the A/A comparison's interval), in `winRate`'s or
-	 * `difference`'s unit; none before that comparison reads one.
+	 * T14: how far the original against itself moves on it by chance, in `winRate`'s or `difference`'s unit, at the width of
+	 * as many replays as this result has; drawn, it decides nothing. None under six conversations.
 	 */
 	spread?: { low: number; high: number };
-	/** Its result lies inside that spread: what noise alone gives, never better or worse. */
-	withinSpread?: true;
 }
 
 /** A judge's file: what it holds and how far its answers are in. */
@@ -347,13 +299,6 @@ export interface JudgeFileState {
 	items: number;
 	answered: number;
 }
-
-/** `v2: 24 replays ran too long`. */
-export const tooLongText = (each: {
-	version: string;
-	replays: number;
-}): string =>
-	`${each.version}: ${each.replays} ${each.replays === 1 ? "replay" : "replays"} ran too long`;
 
 /**
  * T49: `3 answers read partly: …`, and per question the items never read whole, with the `read:` that would let its
@@ -387,34 +332,32 @@ export interface ComparisonState {
 	selfCheck: boolean;
 	at: string;
 	pairs: number;
-	/** The cases they are of, and the threads those come from. */
+	/** The cases counted, and the threads those come from; the picked ones where there are no others. */
 	cases: number;
 	threads: number;
+	/** Its cases picked by name: worked on, never counted. */
+	picked?: string[];
 	files: JudgeFileState[];
 	verdicts: CriterionVerdict[];
 	/** The number of the rubric that judged it, and of the one in force: never read again under another. */
 	rubric: number;
 	rubricNow: number;
-	/** The confidence its intervals are at: 0.95, or stricter on a later look, or with several versions and no test cases. */
+	/** The confidence its intervals are at: 0.95, or stricter on a later look or judging. */
 	confidence: number;
-	/** Which judging of the same samples by the same rubric, or try at confirming on fresh ones, from the second on: each is read stricter. */
+	/** Which judging of the same samples by the same rubric, from the second on: each is read stricter. */
 	judging?: number;
 	/** The versions tried when it was drawn, the original aside, and those tried since: an earlier verdict is never read again. */
 	tried: number;
-	/** How often one of them, no better, reads better on a criterion by chance: `1 in 13`; on the tuning cases only. */
+	/** How often one of them, no better, reads better on a criterion by chance: `1 in 13`; none where it confirms. */
 	byChance?: string;
 	triedSince?: number;
-	/** On the test cases: which look at them this was, and the other experiments that had looked. */
+	/** Where it confirms: which look at its cases this was, and the other experiments that had looked. */
 	look?: number;
 	lookedIn?: number[];
-	/** A confirmation on samples of the tuning cases no comparison had read, the experiment having no test cases. */
-	isFresh?: true;
 	/** Against the original: the same version against the one it was made from, once compared. */
 	beside?: { version: string; n: number; verdicts: CriterionVerdict[] };
 	/** Cases the verdicts lack: by version, not replayed whole; by criterion, neither side usable, `why`. */
 	missing?: MissingCases[];
-	/** Replays of a version that ran past the time limit until then: not counted, though later ones took their place. */
-	tooLong?: { version: string; replays: number }[];
 	/** A version's samples that failed, of those compared, and each reason: they count as the worst there is. */
 	failures?: { version: string; failed: number; of: number; why: string[] }[];
 	/** Answers a judge gave without reading its file whole: not counted, their items handed out again smaller (T49). */

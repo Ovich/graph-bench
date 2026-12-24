@@ -47,8 +47,7 @@ for (const example of servedExamples) {
 			const records = Records.open(folder, { clock: () => new Date() });
 			const at = { records, folder };
 			try {
-				const { commit, worktree } = await Versions.pinOriginal(at, "HEAD");
-				expect(Versions.packagesOf(folder, commit).installs).toBeDefined();
+				const { worktree } = await Versions.pinOriginal(at, "HEAD");
 				const served = await Versions.serve(at, "original", {
 					hook: Capture.versionHook(),
 				});

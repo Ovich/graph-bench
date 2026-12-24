@@ -5,14 +5,14 @@ import { plural } from "../lib/plural";
 export interface ReplaysDone {
 	cost: number;
 	sent: number;
-	/** The replays asked of the versions this line sent to, as a dry run counts them, and those an earlier line kept. */
+	/** The replays asked of the versions this line sent to, and those an earlier line kept. */
 	of: number;
 	before: number;
 	reused: number;
 	/** The replays the version's own code failed: they count. */
 	crashed: { id: string; why: string }[];
-	/** Those that count for nothing: the service, the connection, the time limit. */
-	lost: string[];
+	/** Those that never came back, and count for nothing: why, and what to put right first when it is a key. */
+	lost: { why: string; putRight?: string }[];
 	/** Model calls that never answered (refused by the API, the run cut): not billed, counted $0 (T48). */
 	unanswered: number;
 }
@@ -41,9 +41,12 @@ export const replaysText = ({
 	const unsent = [
 		...(reused ? [`${reused} reused from other experiments`] : []),
 		...(before ? [`${before} in from an earlier line`] : []),
-		...(lost.length
-			? [`${lost.length} lost, not by the version's doing: ${lost[0]}`]
-			: []),
+		...(lost[0] ? [`${lost.length} never came back: ${lost[0].why}`] : []),
 	];
 	return `${moneyText(cost)} for ${of > sent ? `${sent} of ${plural(of, "replay")}` : plural(sent, "replay")}${unsent.length ? `: ${unsent.join(", ")}` : ""}${unanswered ? `; ${plural(unanswered, "model call")} never answered (refused by the API, or the run cut): not billed, $0` : ""}`;
 };
+
+export const crashedText = (crashed: readonly { id: string; why: string }[]) =>
+	crashed.length
+		? ` · ${crashed.length} failed, and count: ${[...new Set(crashed.map(({ why }) => why))].slice(0, 2).join("; ")}`
+		: "";

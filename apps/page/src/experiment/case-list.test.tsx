@@ -11,7 +11,8 @@ import {
 	pairsKept,
 } from "./case-filters";
 import { unansweredOf } from "./case-grid";
-import { CaseList, useCaseChoice } from "./case-list";
+import { CaseList, replaysWordsOf, useCaseChoice } from "./case-list";
+import { pairAnswerOf } from "./pair-answer";
 
 const summary = (
 	name: string,
@@ -65,6 +66,31 @@ const pairs = [
 	row("p4", "c4", { a: 3, b: 3 }, { bShare: 0.5 }, { a: 1, b: 1 }),
 ];
 
+test("by name goes by number, and cases alike on a reading go as recorded, turned or not", () => {
+	const inOrder = (order: Parameters<typeof casesInOrder>[1]) =>
+		casesInOrder(
+			[summary("r24", 0, 0), summary("r5", 0, 0), summary("r11", 0, 0)],
+			order,
+		).map((each) => each.case);
+	const byName = { name: true } as const;
+	expect(inOrder({ by: byName, lowestFirst: true })).toEqual([
+		"r5",
+		"r11",
+		"r24",
+	]);
+	expect(inOrder({ by: byName, lowestFirst: false })).toEqual([
+		"r24",
+		"r11",
+		"r5",
+	]);
+	for (const lowestFirst of [true, false])
+		expect(inOrder({ by: { delta: "tone" }, lowestFirst })).toEqual([
+			"r24",
+			"r5",
+			"r11",
+		]);
+});
+
 test("cases go lowest paired difference first by default; turned, highest first; a case without one goes last either way", () => {
 	const order = firstOrderOf(cases);
 	expect(order).toEqual({ by: { delta: "tone" }, lowestFirst: true });
@@ -92,7 +118,7 @@ test("cases go lowest paired difference first by default; turned, highest first;
 		deltaWords(0.25),
 		deltaWords(0),
 		deltaWords(1.5),
-	]).toEqual(["−1", "+0.25", "0", "+1.5"]);
+	]).toEqual(["−1.00", "+0.25", "0.00", "+1.50"]);
 });
 
 test("each filter keeps its pairs: a reading differs, a check fails, judges disagree across orders, an unstable case", () => {
@@ -128,14 +154,29 @@ test("what can be shown, each with how many there are: what has none is not offe
 	expect(words({ went: "worse", on: "tone" })[1]).toBe("tone worse · 1 case");
 });
 
+test("a question neither side answered is one dash, never two with an arrow", () => {
+	const answered = (on: { a?: number; b?: number }) =>
+		pairAnswerOf(
+			{ reading: "length", grader: "programmatic", ...on },
+			"original",
+			"v1",
+		).words;
+	expect(answered({})).toBe("—");
+	expect(answered({ b: 1 })).toBe("– → ✓");
+});
+
 const NO_QUESTIONS = new Map();
 
 function Listed({
 	of = pairs,
 	unanswered = "with the judges",
+	b = "v2",
+	mainQuestion,
 }: {
 	of?: PairRow[];
 	unanswered?: ReturnType<typeof unansweredOf>;
+	b?: string;
+	mainQuestion?: string;
 }) {
 	return (
 		<CaseList
@@ -143,9 +184,10 @@ function Listed({
 			cases={cases}
 			threads={1}
 			a="original"
-			b="v2"
+			b={b}
 			unanswered={unanswered}
 			questions={NO_QUESTIONS}
+			mainQuestion={mainQuestion}
 			choice={useCaseChoice("compare:1", of, cases)}
 			shown="p1"
 			onPair={() => {}}
@@ -160,15 +202,15 @@ test("each case is a grid: its name and its paired difference on its head line, 
 	const html = renderToStaticMarkup(<Listed />);
 	expect(html).toContain("4 cases from 1 conversation · 1 replay each");
 	expect(html).not.toContain("1 pair<");
-	expect(html).toContain("Δ −1");
-	expect(html).toContain("Δ +0.5");
+	expect(html).toContain("Δ −1.00");
+	expect(html).toContain("Δ +0.50");
 	// each mark a term whose tip says what it means (mark-tips.ts); no legend line says it beside them
 	expect(
 		html.match(
-			/class="term xp-unstable" aria-label="unstable" type="button">±<span class="xp-unstable-word"> unstable<\/span>/g,
+			/class="term xp-unstable" aria-label="unstable" type="button">±<\/button>/g,
 		),
 	).toHaveLength(1);
-	expect(html).toMatch(/class="term "[^>]*><span class="xp-err">Δ −1</);
+	expect(html).toMatch(/class="term "[^>]*><span class="xp-err">Δ −1.00</);
 	expect(orderIn(html)).toEqual(["c2", "c4", "c1", "c3"]);
 	expect(html).toContain('class="term told-first ab t xp-split"');
 	for (const legend of [
@@ -182,7 +224,7 @@ test("each case is a grid: its name and its paired difference on its head line, 
 	// the questions named once, in the band over every case, their difference's column with them
 	expect(html.match(/data-component="CriterionName"/g)).toHaveLength(3);
 	expect(html).toMatch(
-		/data-component="CasesBand".*case · pair.*CriterionName.*>Δ<\/span>.*data-case=/,
+		/data-component="CasesBand".*case · pair.*CriterionName.*>Δ<\/button>.*data-case=/,
 	);
 	expect(html).toMatch(/aria-pressed="true" data-pair="p1"/);
 	// T51: the lead and its sides apart, never "pairoriginal"
@@ -244,4 +286,77 @@ test("D2-4: a pair not answered says whether its judges have it, or, its line st
 		'class="ab to-come" title="waiting to be judged">waiting to be judged',
 	);
 	expect(html).not.toContain("with the judges");
+});
+
+test("V1-13: replays a case, only where every case has as many: 3, 5 and 4 are never 4 each", () => {
+	const rowsOf = (...counts: number[]) =>
+		counts.flatMap((count, at) =>
+			Array.from({ length: count }, () => ({ case: `c${at}` })),
+		);
+	expect(replaysWordsOf(rowsOf(3, 3))).toBe(" · 3 replays each");
+	expect(replaysWordsOf(rowsOf(1))).toBe(" · 1 replay each");
+	expect(replaysWordsOf(rowsOf(3, 5, 4))).toBe("");
+	expect(replaysWordsOf([])).toBe("");
+});
+
+/** A question the original's judges answered on a pair of its replays. */
+const picked = (bShare: number) => ({
+	reading: "pick",
+	grader: "pairwise" as const,
+	bShare,
+});
+
+test("the original's cases: the questions named over them; two replays judged against each other a row, then the one left over", () => {
+	const html = renderToStaticMarkup(
+		<Listed
+			b="original"
+			of={[
+				// picked: none of it judged, and it comes first
+				{ id: "p1", case: "c3", replays: [1], readings: [] },
+				{ id: "p2", case: "c1", replays: [1, 2], readings: [picked(1)] },
+				{ id: "p4", case: "c1", replays: [3], readings: [] },
+				{ id: "p5", case: "c4", replays: [1, 2], readings: [picked(0)] },
+				{ id: "p7", case: "c4", replays: [3], readings: [] },
+			]}
+		/>,
+	);
+	const rows = new Map(
+		[...html.matchAll(/data-pair="(p\d)">(.*?)<\/button>/g)].map(
+			([, id, row = ""]) => [id, row],
+		),
+	);
+	const said = (id: string) => rows.get(id)?.replace(/<[^>]+>/g, "|");
+	expect(html).toContain('data-criterion="pick"');
+	expect(said("p1")).toMatch(/^\|1\|\|not judged\|$/);
+	expect(said("p2")).toMatch(/^\|1 · 2\|\|one\|$/);
+	expect(said("p4")).toMatch(/^\|3\|\|not judged\|$/);
+	expect(said("p5")).toMatch(/\|the other\|$/);
+	expect(rows.get("p2")).toContain(
+		"Judges preferred replay 2 in both judgments.",
+	);
+	expect(html).toMatch(/>Δ<\/button>/);
+});
+
+test("the original's band has its Δ whatever is judged and however its cases go, on the question to improve", () => {
+	const html = renderToStaticMarkup(
+		<Listed
+			b="original"
+			mainQuestion="tone"
+			of={[{ id: "p1", case: "c1", replays: [1], readings: [] }]}
+		/>,
+	);
+	expect(html).toMatch(/data-component="CasesBand".*>Δ<\/button>.*data-case=/);
+});
+
+test("the original's replays each: those of a row counted, not the rows", () => {
+	const row = (name: string, ...replays: number[]) => ({ case: name, replays });
+	expect(
+		replaysWordsOf([
+			row("c1", 1, 2),
+			row("c1", 3),
+			row("c2", 1),
+			row("c2", 2),
+			row("c2", 3),
+		]),
+	).toBe(" · 3 replays each");
 });

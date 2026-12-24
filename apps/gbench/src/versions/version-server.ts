@@ -36,7 +36,6 @@ import {
 	VERSIONS_CAPTURE_FOLDER,
 } from "./consts";
 import { type CopySource, copiedFilesOf, putFiles } from "./copied-files";
-import { dataVersionAt } from "./data-version";
 import { installText, packagesOnDisk } from "./packages";
 import {
 	type GbenchJson,
@@ -45,7 +44,12 @@ import {
 	servedEnvFileOf,
 	writeHookSettings,
 } from "./project-config";
-import { lastErrorLineOf, missingModuleIn } from "./server-failure";
+import {
+	endedOnItsAddressFile,
+	isItsOwnModule,
+	lastErrorLineOf,
+	missingModuleIn,
+} from "./server-failure";
 import {
 	isRecordedStart,
 	isStillStarted,
@@ -60,7 +64,11 @@ import {
 	unlinkLinksIn,
 } from "./version-git";
 import { logNameOf } from "./version-logs";
-import { VersionRefused, VersionServerEnded } from "./version-refused";
+import {
+	VersionNotReady,
+	VersionRefused,
+	VersionServerEnded,
+} from "./version-refused";
 
 export interface ServeSetting {
 	config: GbenchJson;
@@ -348,6 +356,7 @@ async function startServed(
 	version: VersionRecord,
 	root: string,
 	setting: ServeSetting,
+	isSecondStart = false,
 ): Promise<Omit<Served, "installed">> {
 	const folder = join(root, setting.inRepo);
 	// no version starts on the threads and the store another one's runs left
@@ -424,12 +433,37 @@ async function startServed(
 		await stopVersion(records, { ...version, ...serving });
 		if (error instanceof ServerEnded) {
 			const ended = lastErrorLineOf(log);
+			if (endedOnItsAddressFile(log)) {
+				if (!isSecondStart)
+					return startServed(
+						records,
+						version,
+						root,
+						// what it says of its files was said
+						{ ...setting, say: () => {} },
+						true,
+					);
+				throw new VersionServerEnded(
+					version.name,
+					`${version.name} not ready: its server ended twice before it answered, on langgraph's own start, not the version's code: ${ended}; its log: ${log}`,
+					false,
+				);
+			}
 			throw new VersionServerEnded(
+				version.name,
 				`${version.name} not ready: its server ended before it answered${ended ? `: ${ended}` : ""}; its log: ${log}`,
 			);
 		}
-		throw new VersionRefused(
-			`${version.name} not ready: ${(error as Error).message}; its log: ${log}`,
+		const why = `${version.name} not ready: ${(error as Error).message}; its log: ${log}`;
+		// an import of its own that leads nowhere is its code failing at load: no install brings it
+		if (
+			error instanceof ModuleMissing &&
+			isItsOwnModule(error.message, [folder, root])
+		)
+			throw new VersionServerEnded(version.name, why);
+		throw new VersionNotReady(
+			version.name,
+			why,
 			error instanceof ModuleMissing ? [INSTALL_HINT] : [],
 		);
 	}
@@ -444,6 +478,7 @@ async function startServed(
 	};
 }
 
+/** A module its log says is missing, in that line. */
 class ModuleMissing extends Error {}
 
 /** V7-4: its server ended before it answered: its code failing at load, said with the error its log ends on. */
@@ -585,20 +620,15 @@ function serverEnvironment(): NodeJS.ProcessEnv {
  */
 function hookedEnvironment(
 	records: Records,
-	{ name, commit }: VersionRecord,
+	{ name }: VersionRecord,
 	folder: string,
-	{ hook, source, say }: ServeSetting,
+	{ hook, source }: ServeSetting,
 ): NodeJS.ProcessEnv {
 	const captureFolder = versionCaptureFolderOf(records, name);
 	mkdirSync(captureFolder, { recursive: true });
 	// T69: gbench.json is the person's bench setup, read from the caller's checkout, never from the version's alone
 	const { seed } = hookSettingsOf(source.from);
-	const { dataVersion, said } = dataVersionAt(source.from, commit, name);
-	if (said) say(said);
-	writeHookSettings(captureFolder, [folder], {
-		...(seed ? { seed } : {}),
-		...(dataVersion === undefined ? {} : { dataVersion }),
-	});
+	writeHookSettings(captureFolder, [folder], seed ? { seed } : {});
 	const env = servedEnvFileOf(folder);
 	let nodeOptions: string;
 	try {

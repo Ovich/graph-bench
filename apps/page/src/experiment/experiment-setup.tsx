@@ -1,7 +1,6 @@
-// What an experiment is made of, to look at: its cases on either side and its questions, as each set of them had them. The
+// What an experiment is made of, to look at: its cases and its questions, as each set of them had them. The
 // agent's file says it; nothing here is set from the page.
 import type {
-	CountedCases,
 	ExperimentState,
 	HeldRubric,
 	SetupCase,
@@ -115,30 +114,13 @@ function Figure(props: {
 	);
 }
 
-/** One side's cases, and the conversations they come from when fewer. */
-const SideFigure = (props: { side: CountedCases; words: string }) => {
-	const { count, threads } = props.side;
-	return (
-		<Figure
-			value={count}
-			words={`${props.words}${threads < count ? ` · ${threads} ${threads === 1 ? "conversation" : "conversations"}` : ""}`}
-		/>
-	);
-};
-
-const SIDES = [
-	{ set: "tuning", name: "Worked on" },
-	{ set: "test", name: "Held back" },
-] as const;
-
 function SetupCases({ view }: { view: SetupView }) {
-	const { cases, disputed, spent } = view.experiment;
+	const { disputed, spent } = view.experiment;
 	return (
 		<div className="xw-step" data-component="SetupCases">
 			<h2>Cases</h2>
 			<div className="xw-figures">
-				<SideFigure side={cases.tuning} words="worked on" />
-				{cases.test && <SideFigure side={cases.test} words="held back" />}
+				<Figure value={view.cases.length} words="worked on" />
 				<Figure value={view.recordings} words="recorded runs" />
 				<Figure value={dollarsOf(spent)} words="spent" />
 			</div>
@@ -150,33 +132,34 @@ function SetupCases({ view }: { view: SetupView }) {
 						{
 							key: "case",
 							head: "Case",
-							givesWay: 1,
+							fills: true,
 							least: 80,
 							cell: ({ name }: SetupCase) => <code>{name}</code>,
 						},
+						...(disputed.length
+							? [
+									{
+										key: "disputed",
+										cell: ({ name }: SetupCase) =>
+											disputed.includes(name) && (
+												<Tag
+													tone="wait"
+													title="It is unclear what the right answer is here"
+												>
+													disputed
+												</Tag>
+											),
+									},
+								]
+							: []),
 						{
 							key: "calls",
 							head: "Calls",
 							holds: "num",
 							cell: ({ calls }: SetupCase) => calls,
 						},
-						{
-							key: "disputed",
-							cell: ({ name }: SetupCase) =>
-								disputed.includes(name) && (
-									<Tag
-										tone="wait"
-										title="It is unclear what the right answer is here"
-									>
-										disputed
-									</Tag>
-								),
-						},
 					]}
-					groups={SIDES.flatMap(({ set, name }) => {
-						const rows = view.cases.filter((each) => each.set === set);
-						return rows.length ? [{ name, rows }] : [];
-					})}
+					groups={[{ rows: view.cases }]}
 					keyOf={({ name }) => name}
 				/>
 			)}
@@ -191,13 +174,14 @@ function SetupQuestions(props: {
 	steps: Pick<ExperimentState, "workOn" | "final">;
 }) {
 	const { rubrics } = props;
+	const asked = rubrics.filter(({ criteria }) => criteria.length > 0);
 	const [numbered, setNumbered] = useState(props.rubric);
 	const place = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		setNumbered(props.rubric);
 		if (props.rubric) place.current?.scrollIntoView({ block: "start" });
 	}, [props.rubric]);
-	const shown = rubrics.find(({ n }) => n === numbered) ?? rubrics.at(-1);
+	const shown = asked.find(({ n }) => n === numbered) ?? asked.at(-1);
 	if (!shown) return null;
 	const heldFrom = ({ n, at }: HeldRubric) =>
 		`${n === rubrics.length ? "In force" : "Used"} from ${new Date(at).toLocaleString("sv-SE").slice(0, 16)}`;
@@ -205,8 +189,8 @@ function SetupQuestions(props: {
 		<div className="xw-step" data-component="SetupQuestions" ref={place}>
 			<h2>
 				Questions
-				{rubrics.length > 1 &&
-					rubrics.map((each) => (
+				{asked.length > 1 &&
+					asked.map((each) => (
 						<button
 							key={each.n}
 							type="button"
@@ -219,11 +203,7 @@ function SetupQuestions(props: {
 						</button>
 					))}
 			</h2>
-			<QuestionGrid
-				questions={shown.criteria}
-				steps={props.steps}
-				inForce={rubrics.at(-1)?.criteria}
-			/>
+			<QuestionGrid questions={shown.criteria} steps={props.steps} />
 		</div>
 	);
 }

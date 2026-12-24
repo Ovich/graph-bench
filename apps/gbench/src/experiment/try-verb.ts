@@ -15,22 +15,35 @@ import type {
 	Records,
 	VersionRecord,
 } from "../records";
-import { FIX_AT_LOAD, VersionServerEnded, Versions } from "../versions";
-import { originalIn, triedText } from "./experiment-state";
+import { VersionServerEnded } from "../versions";
+import { casesChecked } from "./cases-checked";
+import {
+	CASES_FORM,
+	casesPicked,
+	casesThere,
+	casesTyped,
+} from "./cases-picked";
+import { originalIn, referenceOf } from "./experiment-state";
+import {
+	firstCaseLine,
+	isForJudges,
+	originalLines,
+	unjudgedLines,
+} from "./original-alone";
 import { REPLAYS } from "./replays";
-import { replaysText } from "./replays-text";
-import { judgingAgentBeside } from "./scored";
+import { crashedText, replaysText } from "./replays-text";
+import { judgesLines, judgingAgentBeside, unreadTexts } from "./scored";
 import { caseLines } from "./show-case";
-import { CONVERSATIONS_LEAST } from "./split";
-import { crashedText } from "./start-verb";
 import { Stopped } from "./stopped";
 import {
 	besideIt,
+	type CasesAsked,
 	experimentToTry,
 	headOf,
 	joined,
 	judgedNow,
 	readNow,
+	undoneIfNoneHeld,
 	type VersionAsked,
 	versionJudged,
 	versionOf,
@@ -40,12 +53,14 @@ import {
 import {
 	nextOfVerdict,
 	pageOf,
+	sharedLineOf,
 	type VersionVerdict,
 	verdictLines,
 	verdictOf,
 } from "./verdict";
+import { casesAskedOf, pickedOf, wantedOf } from "./waves";
 import { Work } from "./work";
-import { lackingOf, type Ways, working } from "./working";
+import { type Ways, working } from "./working";
 
 export const tryVerbOf =
 	(ways: Ways = {}) =>
@@ -73,16 +88,19 @@ export const tryVerbOf =
 				"--replays: a whole number a case, in all, 1 or more",
 				[gbenchLine("try", typed)],
 			);
-		if (flags.until !== undefined && flags.until !== "replays")
-			return refused(context, "try", "--until takes replays", [
-				gbenchLine("try", typed, "--until", "replays"),
-			]);
+		const cases =
+			typeof flags.cases === "string" ? casesTyped(flags.cases) : undefined;
+		if (flags.cases !== undefined && cases === undefined)
+			return refused(context, "try", CASES_FORM, [gbenchLine("try", typed)]);
+		const against =
+			typeof flags.against === "string" ? flags.against : undefined;
 		const lineOf = (version: string) =>
 			gbenchLine(
 				"try",
 				version,
 				...(only ? ["--only", only] : []),
-				...(flags.until ? ["--until", "replays"] : []),
+				...(cases === undefined ? [] : ["--cases", String(cases)]),
+				...(against ? ["--against", against] : []),
 				...(replays ? ["--replays", String(replays)] : []),
 			);
 		const line = lineOf(typed);
@@ -99,53 +117,20 @@ export const tryVerbOf =
 				tried(context, ways, {
 					version,
 					lineOf,
-					isReplaysOnly: flags.until !== undefined,
 					...(only ? { only } : {}),
+					...(cases === undefined ? {} : { cases }),
+					...(against ? { against } : {}),
 					...(replays ? { replays } : {}),
 				}),
 			{ key, wait: flags.wait },
 		);
 	};
 
-/**
- * Said before anything is paid for, never refused: these conversations can read no better, or not any more. Only where
- * judges are asked: a verdict given stands, at the bar it was read at.
- */
-function tellTooFew(
-	context: VerbContext<Records>,
-	experiment: ExperimentRecord,
-	name: string,
-	replays: number,
-): void {
-	const { records } = context;
-	const of = { a: originalIn(records, experiment), b: name };
-	const asked = judgedNow(records, experiment);
-	const { conversations, ...now } = Compare.evidenceFor({ records }, asked, of);
-	const standing = lackingOf(records, experiment, [of.a, name], replays)
-		? undefined
-		: Compare.standing({ records }, asked, of);
-	if (standing && !Compare.waitingFiles(records, standing).length) return;
-	const bar = standing?.setup ?? now;
-	if (conversations >= bar.least) return;
-	const there = `  ${plural(conversations, "conversation")} can't read it as better`;
-	const why = [
-		...(experiment.setup.cases.test ? [] : [`after ${triedText(bar)}`]),
-		...(bar.judging ? [`judged ${bar.judging} times on these outputs`] : []),
-	].join(", ");
-	context.say?.(
-		conversations < CONVERSATIONS_LEAST
-			? `${there}, nor as worse: that takes ${CONVERSATIONS_LEAST}. Its outputs, and what its checks pass, can still be read`
-			: `${there} any more: ${why}${bar.judging ? "," : ""} that takes ${bar.least}. A worse can still be told`,
-	);
-}
-
-interface TryAsked {
+interface TryAsked extends CasesAsked {
 	version: () => VersionAsked;
 	/** The same line, the version by its name. */
 	lineOf: (version: string) => string;
 	only?: string;
-	isReplaysOnly: boolean;
-	replays?: number;
 }
 
 async function tried(
@@ -154,95 +139,134 @@ async function tried(
 	asked: TryAsked,
 ): Promise<VerbAnswer> {
 	const { records } = context;
-	const running = await experimentToTry(context);
-	const { only } = asked;
-	const { tuning } = running.setup.cases;
 	const typed = asked.version();
-	const version = versionOf(context, typed, (twin) =>
-		gbenchLine(
-			"try",
-			twin,
-			"--replays",
-			String(running.setup.replays + REPLAYS),
-		),
+	const running = await experimentToTry(context, typed);
+	const isAskedMore = Boolean(asked.only || asked.cases || asked.replays);
+	const version = versionOf(context, typed, running.setup.versions, (twin) =>
+		isAskedMore
+			? asked.lineOf(twin)
+			: gbenchLine(
+					"try",
+					twin,
+					"--replays",
+					String(
+						Math.max(...wantedOf(running.setup, twin).values(), REPLAYS) +
+							REPLAYS,
+					),
+				),
 	);
 	const { name } = version;
-	Work.pickedUpBy(asked.lineOf(name));
-	if (only && !tuning.includes(only))
-		throw new Stopped(
-			`--only ${only}: no case to work on; they are ${tuning.join(", ")}`,
-			[gbenchLine("try", name, "--only", tuning[0] ?? "")],
-		);
-	const experiment = joined(records, running, name, only);
+	Work.worksOn(name, asked.lineOf(name));
+	const only = asked.only
+		? casesPicked(casesThere(context, running), [asked.only])[0]
+		: undefined;
+	if (only) casesChecked(context, running, [only]);
+	const against = referenceAsked(records, running, name, asked.against);
+	const { cases, replays } = asked;
+	const experiment = joined(context, running, name, {
+		isLook: only !== undefined,
+		...(cases === undefined ? {} : { cases }),
+		...(replays ? { replays } : {}),
+		...(against ? { against } : {}),
+	});
 	const beside = besideIt(version, typed);
 	for (const each of [...beside, headOf(version)]) context.say?.(each);
 	// T116c: the judging agent's line, once, wherever this line judges
-	if (!only && !asked.isReplaysOnly) context.say?.(judgingAgentBeside());
-	const replays = asked.replays ?? running.setup.replays;
-	if (!only) tellTooFew(context, experiment, name, replays);
+	if (!only && isForJudges(records, experiment, name))
+		context.say?.(judgingAgentBeside());
 	return withBeside(
 		beside,
-		await measured(context, ways, asked, version, experiment),
+		await measured(context, ways, asked, version, {
+			experiment,
+			before: running,
+			...(only ? { only } : {}),
+		}),
 	);
 }
 
-/**
- * The count a case asked of every version from here on, set before the line's first replay: every stage reads its "of"
- * from it while the replays run, never the old count. What it gives back puts the old count again when nothing new is
- * held: a line refused before any replay (over the budget, its code failing at load) changes nothing.
- */
-function replaysAskedFrom(
+/** The version `--against` names, one with replays in the experiment; none for the original. */
+function referenceAsked(
 	records: Records,
-	n: number,
-	replays: number,
-): () => void {
-	const before = records.experiments.get(n) as ExperimentRecord;
-	records.experiments.setup(n, { ...before.setup, replays });
-	const heldBefore = records.experiments.held(n).length;
-	return () => {
-		if (records.experiments.held(n).length > heldBefore) return;
-		const now = records.experiments.get(n) as ExperimentRecord;
-		records.experiments.setup(n, {
-			...now.setup,
-			replays: before.setup.replays,
-		});
-	};
+	experiment: ExperimentRecord,
+	name: string,
+	against: string | undefined,
+): string | undefined {
+	const original = originalIn(records, experiment);
+	if (against && name === original)
+		throw new Stopped(`${original} is judged against itself alone`, [
+			gbenchLine("try", name),
+		]);
+	if (!against || against === original) return undefined;
+	const others = experiment.setup.versions.filter((each) => each !== name);
+	if (others.includes(against)) return against;
+	throw new Stopped(
+		`--against ${against}: it is judged against one of ${others.join(", ")}`,
+		[gbenchLine("try", name)],
+	);
 }
 
-/** The version replayed and judged: its verdict, or its replays alone. */
+/** The cases this line sends to: those it says, each to what is asked of it by now; with none said, all it was asked. */
+function casesOfLine(
+	context: VerbContext<Records>,
+	experiment: ExperimentRecord,
+	name: string,
+	cases: CasesAsked["cases"],
+): string[] {
+	const all = casesAskedOf(experiment.setup, name);
+	if (cases === undefined) return all;
+	const its = new Set(
+		casesPicked(casesThere(context, experiment, name), cases),
+	);
+	return all.filter((each) => its.has(each));
+}
+
+/** The version replayed and judged: its verdict, or the one replay `--only` asks. */
 async function measured(
 	context: VerbContext<Records>,
 	ways: Ways,
 	asked: TryAsked,
 	version: VersionRecord,
-	joinedNow: ExperimentRecord,
+	{
+		experiment: joinedNow,
+		before,
+		only,
+	}: {
+		experiment: ExperimentRecord;
+		/** As it was before this line. */
+		before: ExperimentRecord;
+		only?: string;
+	},
 ): Promise<VerbAnswer> {
 	const { records } = context;
-	const at = Versions.at(context);
-	const { only } = asked;
 	const { n, setup } = joinedNow;
-	const { tuning } = setup.cases;
-	const replays = asked.replays ?? setup.replays;
 	const { name } = version;
 	const line = asked.lineOf(name);
-	const undoIfNoneHeld = only
-		? undefined
-		: replaysAskedFrom(records, n, replays);
+	const wanted = wantedOf(setup, name);
+	const undoIfNoneHeld = undoneIfNoneHeld(records, before, name);
+	const checkedBefore = new Set(judgedWholeIn(records, n));
 	const done = await versionReplayed(context, ways, version, {
 		experiment: joinedNow,
 		againLine: line,
-		...(only ? { only, replays: asked.replays ?? 1 } : { replays }),
-	}).catch((error: unknown) => {
-		undoIfNoneHeld?.();
-		// V7-4: its code failed at load; fixed, it is another commit: tried again from the folder it was committed in
-		if (error instanceof VersionServerEnded)
-			throw new Stopped(
-				error.message,
-				[FIX_AT_LOAD, asked.lineOf(pathFromCaller(context, version.worktree))],
-				EXIT.failed,
-			);
-		throw error;
-	});
+		...(only
+			? { isLook: true, cases: [only], replaysOf: () => asked.replays ?? 1 }
+			: {
+					cases: casesOfLine(context, joinedNow, name, asked.cases),
+					replaysOf: (_: string, each: string) => wanted.get(each) ?? 0,
+				}),
+	})
+		.catch(undoIfNoneHeld)
+		.catch((error: unknown) => {
+			// V7-4: its code failed at load; fixed, it is another commit: tried again from the folder it was committed in
+			if (error instanceof VersionServerEnded)
+				throw new Stopped(
+					error.message,
+					error.nextBefore(
+						asked.lineOf(pathFromCaller(context, version.worktree)),
+					),
+					EXIT.failed,
+				);
+			throw error;
+		});
 	const experiment = records.experiments.get(n) as ExperimentRecord;
 	const spent = `  ${replaysText(done)}${crashedText(done.crashed)}`;
 	if (only)
@@ -258,23 +282,54 @@ async function measured(
 			EXIT.done,
 			{ version: name },
 		);
-	if (asked.isReplaysOnly)
+	if (!isForJudges(records, experiment, name))
+		return answerOf(
+			context,
+			"try",
+			[
+				...unjudgedLines(records, experiment, name),
+				...(done.crashed.length ? [spent] : []),
+			].join("\n"),
+			[firstCaseLine(experiment, name)],
+			EXIT.done,
+			{ version: name },
+		);
+	const of = { a: referenceOf(records, experiment, name), b: name };
+	if (!Compare.casesOf(judgedNow(records, experiment), of).length)
 		return answerOf(
 			context,
 			"try",
 			[
 				headOf(version),
 				spent,
-				`  no judge was asked: read them with gbench show ${name}/<case>; the cases: ${tuning.join(", ")}`,
+				`  nothing to judge: ${of.a} ran on none of its ${plural(wanted.size, "case")}`,
 			].join("\n"),
-			[gbenchLine("try", name)],
+			[sharedLineOf(experiment, name, of.a)],
 			EXIT.done,
 			{ version: name },
 		);
 	if (done.sent)
 		context.say?.(`${spent.trim()}; its outputs wait for the judging agent`);
-	await versionJudged(context, ways, at, experiment, name, line);
-	const verdict = verdictOf(records, at, experiment, name) as VersionVerdict;
+	const [selfCheck] = (
+		await versionJudged(context, ways, experiment, name, line)
+	).filter(({ setup: { a, b } }) => a === b);
+	const selfCheckLines =
+		selfCheck && !checkedBefore.has(selfCheck.n)
+			? [
+					...unreadTexts(selfCheck).map((each) => `  ${each}`),
+					...judgesLines(records, selfCheck.n),
+				]
+			: [];
+	if (of.a === of.b)
+		return answerOf(
+			context,
+			"try",
+			[...originalLines(records, experiment), ...selfCheckLines].join("\n"),
+			[firstCaseLine(experiment, name)],
+			EXIT.done,
+			{ version: name },
+		);
+	const verdict = verdictOf(records, experiment, name) as VersionVerdict;
 	const next = nextOfVerdict(context, verdict);
 	const judgedOn = records.comparisons.get(
 		verdict.comparison,
@@ -285,12 +340,34 @@ async function measured(
 			"try",
 			[
 				...verdictLines(records, verdict),
+				...selfCheckLines,
 				...(next.how ? [`  ${next.how}`] : []),
 			].join("\n"),
-			[next.line],
+			[...moreOnPicked(context, experiment, name), next.line],
 			EXIT.done,
 			{ verdict },
 		),
 		...pageOf(context, judgedOn),
 	};
 }
+
+/** On picked cases alone, how to do more: more replays of them, or others, which are counted. */
+function moreOnPicked(
+	context: VerbContext<Records>,
+	experiment: ExperimentRecord,
+	name: string,
+): string[] {
+	const picked = pickedOf(experiment.setup, name);
+	if (casesAskedOf(experiment.setup, name).length > picked.length) return [];
+	const others = casesThere(context, experiment, name).order;
+	return [
+		`more on ${picked.length > 1 ? "them" : "it"}: ${gbenchLine("try", name, "--cases", picked.join(","), "--replays", "<n>")}${others.length ? ` · others: ${gbenchLine("try", name, "--cases", "<n>")}, ${plural(others.length, "conversation")} there` : ""}`,
+	];
+}
+
+/** The experiment's comparisons every judge has answered. */
+const judgedWholeIn = (records: Records, n: number): number[] =>
+	records.comparisons
+		.of(n)
+		.filter((each) => !Compare.waitingFiles(records, each).length)
+		.map((each) => each.n);

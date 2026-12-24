@@ -2,16 +2,18 @@
 // its results with the cases behind each number; the confidence interval read as the record says.
 import { expect, test } from "bun:test";
 import {
-	type CaseSummary,
+	type ComparisonDetail,
 	type ComparisonState,
 	type CriterionAsked,
 	type CriterionVerdict,
 	type OverviewExperiment,
+	type OverviewVerdict,
+	type OverviewVersion,
 	questionWordsOf,
 } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { type CaseFilter, pairsKept, wentWords } from "./case-filters";
-import { type CaseChoice, useCaseChoice } from "./case-list";
+import { type CaseChoice, CaseList, useCaseChoice } from "./case-list";
 import { ComparisonsGrid } from "./comparisons-run";
 import { CriterionGrid } from "./criterion-grid";
 import {
@@ -28,20 +30,16 @@ import {
 	tone,
 	versionNamed,
 } from "./experiment.fixture";
-import { IntervalTip, readingOf } from "./interval-graph";
+import { placeRead } from "./experiment-page";
+import { IntervalTip, readsAs } from "./interval-tips";
 import { groupsOf } from "./questions";
-import {
-	figureOf,
-	intervalWordsOf,
-	resultOf,
-	toldOf,
-	tooFewWordsOf,
-} from "./verdict-figures";
+import { figureOf, intervalWordsOf, resultOf, toldOf } from "./verdict-figures";
 import {
 	openingPlaceOf,
 	placeOf,
 	VersionList,
 	VersionsPanel,
+	versionColumnsOf,
 	versionsListed,
 } from "./version-list";
 import { VersionMenu } from "./version-menu";
@@ -51,7 +49,7 @@ const choiceOf = (filter: CaseFilter = { all: true }): CaseChoice => ({
 	filter,
 	order: { by: { name: true }, lowestFirst: true },
 	isUnderWay: false,
-	byCase: [],
+	waves: [],
 	onFilter: () => {},
 	onOrder: () => {},
 });
@@ -78,28 +76,127 @@ const listOf = (held: OverviewExperiment, shown?: string) =>
 		/>,
 	);
 
-test("the versions newest first, a mark a question against the original, what became of each, how many comparisons it is in", () => {
+test("the versions newest first: what each changed and what got worse in red, its interval and its word on the question it is told by, what became of it", () => {
 	const html = listOf(experiment, "v2");
 	const [head, v3, v2, original] = rowsOf(html);
-	expect(textOf(head ?? "")).toBe("Version What changed tone length");
+	expect(textOf(head ?? "")).toBe(
+		"Version What changed Confidence interval Result",
+	);
 	expect(textOf(v3 ?? "")).toBe(
-		"v3 warmer, and shorter ▲ 5 of 6 cases better on tone, sure · must not get worse: 1 got worse confirmed ▲ ▼",
+		"v3 warmer, and shorter confirmed must not get worse: 1 got worse ▲ better",
 	);
 	expect(v3).toContain('title="held on the rest"');
+	expect(v3).toContain('class="xp-got-worse">must not get worse: 1 got worse<');
 	expect(v3).toContain(
-		"tone: better. Score +66, confidence interval +8 to +100.",
+		'title="tone: better. Score +66, confidence interval +8 to +100."',
 	);
 	expect(textOf(v2 ?? "")).toBe(
-		"v2 warmer words ▲ 5 of 6 cases better on tone, sure · must not get worse: 1 got worse ▲ ▼",
+		"v2 warmer words must not get worse: 1 got worse ▲ better",
 	);
 	expect(v2).toContain('aria-current="true"');
-	// the original is what the others are read against: nothing of its own to open
-	expect(textOf(original ?? "")).toBe("original");
-	expect(html.match(/<button[^>]*data-testid="version-/g)).toHaveLength(2);
-	// alone, how many comparisons each is in; beside an open one its panel says it
-	const alone = rowsOf(listOf(experiment));
-	expect(textOf(alone[0] ?? "")).toEndWith("length Comparisons");
-	expect(textOf(alone[1] ?? "")).toEndWith("confirmed ▲ ▼ 3");
+	expect(textOf(original ?? "")).toBe("original the code as it was");
+});
+
+test("the original's row opens on its cases; its axis is there from the start, its band once it was read against itself, its result never", () => {
+	const [, , , bare] = rowsOf(listOf(experiment));
+	expect(bare).toContain("IntervalPlot");
+	expect(bare).not.toContain("NoiseBand");
+	const itself = [{ ...tone, spread: { low: 0.4, high: 0.6 } }];
+	const held = {
+		...experiment,
+		versions: experiment.versions.map((each) =>
+			each.original ? { ...each, itself } : each,
+		),
+	};
+	const html = listOf(held);
+	const [, , , original] = rowsOf(html);
+	expect(html).toMatch(/<button[^>]*data-testid="version-original"/);
+	expect(original).toMatch(/NoiseBand" style="left:40%;width:2\d/);
+	// neither bar nor score nor word: it is no result
+	expect(original).not.toMatch(/<[ib] style/);
+	expect(textOf(original ?? "")).toBe("original the code as it was");
+	expect(placeOf(held, held.versions[0] as OverviewVersion)).toEqual({
+		experiment: 1,
+		version: "original",
+	});
+});
+
+test("V1-45: the original judged against itself says so in its row, as a version does", () => {
+	const versions = experiment.versions.map((each) =>
+		each.original
+			? {
+					...each,
+					progress: { doing: "judging" as const, done: 3, of: 8 },
+					stage: { at: 3 as const, done: 3, of: 8, words: "judging" },
+				}
+			: each,
+	);
+	const row = rowsOf(listOf({ ...experiment, versions }))[3] ?? "";
+	expect(textOf(row)).toBe("original the code as it was · judging");
+	expect(row).toContain("IntervalPlot");
+});
+
+/** The first version's row of a list where its verdicts and itself read so. */
+const rowWith = (
+	verdicts: OverviewVerdict[],
+	more: Partial<OverviewVersion> = {},
+) =>
+	rowsOf(
+		listOf({
+			...experiment,
+			versions: [
+				versionNamed("original"),
+				versionNamed("v2", { why: "warmer words", result: 6, ...more }),
+			],
+			comparisons: experiment.comparisons.map((each) => ({
+				...each,
+				verdicts,
+			})),
+		}),
+	)[1] ?? "";
+
+/** Three conversations judged: its replays counted, no word said. */
+const few: CriterionVerdict = {
+	...tone,
+	standing: "too few cases",
+	n: 2,
+	cases: 3,
+	replays: { better: 8, same: 1, worse: 1 },
+};
+
+test("under six conversations a version's row says how its replays went, with no word, no interval and no band", () => {
+	const row = rowWith([few, { ...length, replays: few.replays }]);
+	expect(textOf(row)).toBe("v2 warmer words 8 better, 1 worse");
+	expect(row).not.toContain("NoiseBand");
+	expect(row).not.toMatch(/<[ib] style/);
+	// from the sixth on, the interval's word alone, its band beside it whatever it holds
+	const six = rowWith([{ ...tone, spread: { low: 0, high: 1 } }]);
+	expect(textOf(six)).toBe("v2 warmer words ▲ better");
+	expect(six).toContain("NoiseBand");
+});
+
+test("a version judged before the questions changed is tagged, one read against another says which", () => {
+	expect(textOf(rowWith([tone], { earlierQuestions: true }))).toBe(
+		"v2 warmer words earlier questions ▲ better",
+	);
+	expect(textOf(rowWith([tone], { against: "v3" }))).toBe(
+		"v2 warmer words · against v3 ▲ better",
+	);
+});
+
+test("a version with the judges keeps its row: judging in place of its word, how far it is on its own panel", () => {
+	const row = rowWith([tone, length], {
+		progress: { doing: "judging", done: 3, of: 8 },
+		stage: { at: 3, done: 3, of: 8, words: "judging v2 · 3 of 8 judgments" },
+	});
+	expect(textOf(row)).toBe("v2 warmer words · judging");
+});
+
+test("narrow, what each changed goes under its row, the interval and the word stay", () => {
+	const keys = (isNarrow: boolean) =>
+		versionColumnsOf(experiment, isNarrow).map(({ key }) => key);
+	expect(keys(false)).toEqual(["version", "what", "interval", "result"]);
+	expect(keys(true)).toEqual(["version", "interval", "result"]);
 });
 
 const replaying = {
@@ -139,7 +236,7 @@ const withReplays: OverviewExperiment = {
 
 test("a version replayed and not judged says so where its marks would be, and opens", () => {
 	const html = listOf(withReplays, "v4");
-	expect(textOf(rowsOf(html)[1] ?? "")).toBe("v4 one warm line not judged");
+	expect(textOf(rowsOf(html)[1] ?? "")).toBe("v4 one warm line · not judged");
 	expect(html).toMatch(/<button[^>]*version-v4/);
 	// its replays still coming in: how far they are, and what is in can be read
 	const under = listOf({
@@ -160,10 +257,10 @@ test("a version replayed and not judged says so where its marks would be, and op
 	expect(under).toMatch(/<button[^>]*version-v4/);
 });
 
-function Opened() {
+function Opened({ held = withReplays }: { held?: OverviewExperiment }) {
 	return (
 		<VersionPanel
-			experiment={withReplays}
+			experiment={held}
 			detail={replayed}
 			choice={useCaseChoice("v4", replayed.pairs, replayed.cases)}
 			pair="p2"
@@ -173,10 +270,10 @@ function Opened() {
 	);
 }
 
-test("its panel has every question and every case from the start, its replays to open; its result in the CLI's words, to judge (SH3-10, V6-1)", () => {
+test("its panel has every question and every case from the start, its replays to open; its result in the CLI's words, not judged (SH3-10, V6-1)", () => {
 	const html = renderToStaticMarkup(<Opened />);
 	expect(textOf(html)).toBe(
-		"v4 ‹ 3 of 3 › × against original 1 comparison ▾ 30 pairs to label not judged Criterion Result Worse Same Better Score Confidence interval To improve 1 tone to judge Must not get worse 2 length to judge Cases 2 cases from 1 conversation · 3 replays show all · 3 by recorded name ↑ case · pair original → v4 tone length Δ c1 p1 not judged yet not judged yet p2 not judged yet not judged yet c2 p3 not replayed yet not replayed yet",
+		"v4 · not judged ‹ 3 of 3 › × against original 30 pairs to label 8 comparisons ▾ not judged Criterion Result Worse Same Better Score Confidence interval tone · not judged too few conversations · 0 of 1 judged Must not get worse length · not judged Cases 2 cases from 1 conversation show all · 3 by recorded name ↑ case · pair original → v4 tone length Δ c1 p1 not judged yet not judged yet p2 not judged yet not judged yet c2 p3 not replayed yet not replayed yet",
 	);
 	expect(html.match(/class="ab out to-come"/g)).toHaveLength(2);
 	expect(html.match(/class="ab to-come" title="not judged yet"/g)).toHaveLength(
@@ -184,7 +281,7 @@ test("its panel has every question and every case from the start, its replays to
 	);
 	expect(html).toMatch(/aria-pressed="true" data-pair="p2"/);
 	// its place is kept, and nobody sees it
-	expect(html).toMatch(/class="xp-to-come" aria-hidden="true">1 comparison ▾/);
+	expect(html).toMatch(/class="xp-to-come" aria-hidden="true">8 comparisons ▾/);
 });
 
 test("a long run: the newest ten, any confirmed and the one open wherever they stand, the rest behind how many they are", () => {
@@ -220,7 +317,7 @@ const menuOf = (held: OverviewExperiment, shown?: string) =>
 		/>,
 	);
 
-test("beside a case the same versions as a menu: names newest first, the open one marked, a dot on the one confirmed; not the original, nor one with nothing to open", () => {
+test("beside a case the same versions as a menu: names newest first, the open one marked, a dot on the one confirmed, the original last; not one with nothing to open", () => {
 	const held = {
 		...withReplays,
 		versions: [...withReplays.versions, versionNamed("v5")],
@@ -228,7 +325,7 @@ test("beside a case the same versions as a menu: names newest first, the open on
 	const html = menuOf(held, "v2");
 	expect(
 		[...html.matchAll(/data-testid="menu-(\w+)"/g)].map(([, name]) => name),
-	).toEqual(["v4", "v3", "v2"]);
+	).toEqual(["v4", "v3", "v2", "original"]);
 	expect(html).toMatch(/aria-current="true" data-testid="menu-v2"/);
 	expect(html).toMatch(/class="confirmed"[^>]*data-testid="menu-v3"/);
 	expect(html.match(/class="confirmed"/g)).toHaveLength(1);
@@ -247,57 +344,55 @@ test("the panel over them: what it asks, its key figures, its cases and question
 	const html = renderToStaticMarkup(
 		<VersionsPanel
 			experiment={{ ...experiment, final: "agent/send" }}
+			onAnswers={() => {}}
 			onPlace={() => {}}
 			onShown={() => {}}
 			onAddress={() => {}}
 		/>,
 	);
 	expect(textOf(html)).toContain(
-		"Is the reply warmer? write → send 2 versions 6 cases $0.42 Questions",
+		"Is the reply warmer? write → send 2 versions 6 of 6 cases $0.42 Questions",
 	);
 	expect(html).not.toContain("Which reads warmer?<");
 });
 
-test("how many are held back stands behind the cases' count, and how it ended in a word once it has", () => {
+test("the cases' count is of the conversations there are, and how it ended in a word once it has", () => {
 	const headOf = (more: Partial<OverviewExperiment>) =>
-		renderToStaticMarkup(
-			<VersionsPanel
-				experiment={{ ...experiment, ...more }}
-				onPlace={() => {}}
-				onShown={() => {}}
-				onAddress={() => {}}
-			/>,
+		textOf(
+			renderToStaticMarkup(
+				<VersionsPanel
+					experiment={{ ...experiment, ...more }}
+					onAnswers={() => {}}
+					onPlace={() => {}}
+					onShown={() => {}}
+					onAddress={() => {}}
+				/>,
+			),
 		);
-	// T123, one unit (round 2 batch): worked on and held back both in conversations, as every verb counts them
-	const held = { cases: 23, workedOn: 7, heldBack: 6, heldBackCases: 11 };
-	expect(headOf(held)).toContain(
-		'title="7 conversations to work on, 6 held back for the finish"',
-	);
-	expect(textOf(headOf(held))).toContain("7 conversations (+6 held back)");
-	expect(headOf({})).not.toContain("to work on");
-	expect(textOf(headOf({ phase: "ended", ended: "finished" }))).toContain(
+	expect(headOf({ cases: 9, recorded: 10 })).toContain("9 of 10 cases");
+	expect(headOf({ phase: "ended", ended: "finished" })).toContain(
 		"Is the reply warmer? finished",
 	);
 });
 
-test("what a version is read against: the original first, held back its own, an older one only when it is the one shown", () => {
+test("what a version is read against: the original first, another version, its confirmation last; an older one only when it is the one shown; the list of them has the same", () => {
 	const sides = (version: string, shown: number) =>
 		sidesOf(experiment, version, shown).map(({ n }) => n);
-	expect(sides("v3", 3)).toEqual([3, 5, 4]);
+	expect(sides("v3", 3)).toEqual([3, 4, 5]);
 	expect(sides("v2", 6)).toEqual([6]);
 	expect(sides("v2", 2)).toEqual([6, 2]);
 	const list = renderToStaticMarkup(
 		<ComparisonsGrid
 			experiment={experiment}
-			version="v2"
+			sides={sidesOf(experiment, "v2", 6)}
 			shown={6}
 			onComparison={() => {}}
 		/>,
 	);
 	expect(
 		[...list.matchAll(/comparison-(\d)"/g)].map(([, n]) => Number(n)),
-	).toEqual([6, 4, 2]);
-	expect(textOf(list)).toMatch(/original ▲ ▼ .* v3 against it ▲ ▼/);
+	).toEqual([6]);
+	expect(textOf(list)).toMatch(/original ▲ ▼/);
 });
 
 const panelOf = (
@@ -323,17 +418,27 @@ test("one version: what it changed, what it is read against, its code; nothing o
 	});
 	const said = textOf(html);
 	expect(said).toStartWith(
-		"v3 warmer, and shorter confirmed ‹ 2 of 2 › × against original original · held back v2 Code · 1 file 3 comparisons ▾ 30 pairs to label judged 18 Dec, 11:00",
+		"v3 warmer, and shorter confirmed ‹ 2 of 2 › × against original v2 original · confirmation Code · 1 file 3 comparisons ▾ judged 18 Dec, 11:00",
 	);
 	for (const caveat of ["tried", "by chance", "missing", "Replayed with"]) {
 		expect(said).not.toContain(caveat);
 		expect(html).toContain(caveat);
 	}
-	// D2-1: none offered yet, their place kept, unread, for when they are
-	expect(html).toContain(
+	// D2-1: none offered yet, their place kept, unread, for when they are; once judged there is none to come
+	expect(html).not.toContain("xp-to-come");
+	const comparisons = experiment.comparisons?.map(
+		({ judgedAt: _, ...each }) => each,
+	);
+	expect(panelOf({}, { comparisons })).toContain(
 		'<span class="xp-to-come" aria-hidden="true">30 pairs to label</span>',
 	);
 	expect(textOf(panelOf({}, { toLabel: 12 }))).toContain("12 pairs to label");
+	// before any comparison they follow the link before them, the comparisons' place after them
+	expect(
+		textOf(
+			renderToStaticMarkup(<Opened held={{ ...withReplays, toLabel: 12 }} />),
+		),
+	).toContain("against original 12 pairs to label 8 comparisons ▾");
 });
 
 test("judges still at work, replays that failed and a check that broke are said beside it", () => {
@@ -350,6 +455,9 @@ test("judges still at work, replays that failed and a check that broke are said 
 				checksFailed: ["words: no such file"],
 			},
 			{
+				comparisons: experiment.comparisons?.map(
+					({ judgedAt: _, ...each }) => each,
+				),
 				phase: "running",
 				versions: experiment.versions.map((each) =>
 					each.name === "v3"
@@ -373,13 +481,13 @@ test("judges still at work, replays that failed and a check that broke are said 
 	// W-15: a round still judging says when it started, never judged yet
 	expect(said).toContain("started 18 Dec, 11:00");
 	expect(said).not.toContain("judged 18 Dec");
-	expect(said).toContain("judging v3 · 3 of 8 judgments");
+	expect(said).toContain("judging · 3 of 8 judgments");
 	expect(said).toContain("2 of 30 failed");
 	expect(said).toContain("original: 1 of 30 failed");
 	expect(said).toContain("a check did not run");
 });
 
-test("W-16: the head is its title, its links, the stage as it stands, then the table: no summary line", () => {
+test("W-16: the head is its title, its links, the stages, then the table: no line between them", () => {
 	const judged = panelOf(
 		{},
 		{
@@ -391,12 +499,10 @@ test("W-16: the head is its title, its links, the stage as it stands, then the t
 			),
 		},
 	);
-	expect(judged).not.toContain('data-component="VerdictLine"');
 	expect(textOf(judged)).not.toContain("must not get worse:");
 	// the stage track stays once done: the same rows in the same places in every state
 	expect(judged).toContain('data-component="StageSteps"');
-	expect(judged).toContain('data-component="StageLine"');
-	expect(judged.indexOf("StageLine")).toBeLessThan(
+	expect(judged.indexOf("StageSteps")).toBeLessThan(
 		judged.indexOf("CriterionGrid"),
 	);
 });
@@ -413,7 +519,7 @@ const gridOf = (verdicts: CriterionVerdict[], filter?: CaseFilter) =>
 test("the results: one word a question in colour once settled, its score, its interval; what must not get worse apart", () => {
 	const html = gridOf([tone, length]);
 	expect(textOf(html)).toBe(
-		"Criterion Result Worse Same Better Score Confidence interval To improve 1 tone ▲ better 1 1 0 +66 Must not get worse 2 length ▼ worse −50",
+		"Criterion Result Worse Same Better Score Confidence interval tone ▲ better 1 1 0 +66 +8 to +100 Must not get worse length ▼ worse −50 −78 to −22",
 	);
 	expect(
 		(
@@ -440,7 +546,7 @@ test("the results: one word a question in colour once settled, its score, its in
 	]);
 });
 
-test("a question read otherwise against the version it was built on has a mark that goes there; none where both agree", () => {
+test("a question read otherwise against another version has a mark that goes there; none where both agree", () => {
 	const worse: CriterionVerdict = { ...tone, standing: "worse" };
 	const html = renderToStaticMarkup(
 		<CriterionGrid
@@ -459,20 +565,7 @@ test("a question read otherwise against the version it was built on has a mark t
 	);
 	expect(
 		html.match(/class="xp-beside" title="([^"]*)"/g)?.map((each) => each),
-	).toEqual([
-		'class="xp-beside" title="Against v2, the version it was built on: worse."',
-	]);
-	// the same in the list's tooltip, where its mark is
-	const list = listOf({
-		...experiment,
-		comparisons: experiment.comparisons.map((each) =>
-			each.a === "v2" ? { ...each, verdicts: [worse, length] } : each,
-		),
-	});
-	expect(list).toContain(
-		"tone: better. Score +66, confidence interval +8 to +100.\nAgainst v2, the version it was built on: worse.",
-	);
-	expect(listOf(experiment)).not.toContain("the version it was built on");
+	).toEqual(['class="xp-beside" title="Against v2: worse."']);
 });
 
 test("a question answered in part reads as its result on what is in; none answered: no result", () => {
@@ -485,7 +578,7 @@ test("a question answered in part reads as its result on what is in; none answer
 		answered: { count: 0, of: 12 },
 		standing: "not judged yet",
 	};
-	expect(textOf(gridOf([none]))).toContain("to judge");
+	expect(textOf(gridOf([none]))).toContain("not judged");
 });
 
 test("a criterion is an identifier, never broken, as wide as its one line; its tooltip says what is asked and how it is answered", () => {
@@ -508,7 +601,7 @@ test("a criterion is an identifier, never broken, as wide as its one line; its t
 	]);
 });
 
-test("a question that must not worsen and lost nothing reads no loss seen, as the CLI says it (SH3-10), in grey, what could still hide in its tooltip", () => {
+test("a question that must not worsen and lost nothing reads no loss seen, as the CLI says it (SH3-10), in ink, its mark in grey, what could still hide in its tooltip", () => {
 	const kept: CriterionVerdict = {
 		...tone,
 		reading: "facts",
@@ -537,15 +630,12 @@ test("a question that must not worsen and lost nothing reads no loss seen, as th
 		/>,
 	);
 	expect(html).toMatch(
-		/class="xp-faint" title="0 of 12 cases got worse; the true loss could be up to 3[^"]*">= no loss seen</,
+		/<span title="0 of 12 cases got worse; the true loss could be up to 3[^"]*"><span class="xp-mute">= <\/span>no loss seen</,
 	);
 	expect(html).toMatch(
-		/class="xp-faint" title="2 of 12 cases got worse; the true loss could be up to 5[^"]*">~ can&#x27;t tell</,
+		/<span title="2 of 12 cases got worse; the true loss could be up to 5[^"]*"><span class="xp-mute">~ <\/span>can&#x27;t tell</,
 	);
-	expect(readingOf(kept)).toMatchObject({
-		said: "None of the 12 cases got worse",
-		word: "no loss seen",
-	});
+	expect(readsAs(kept)).toBe("No loss seen: none of the 12 cases got worse.");
 	expect(toldOf(kept)).toBe(
 		"facts: no loss seen. Score 0, confidence interval −20 to +20.",
 	);
@@ -559,7 +649,7 @@ test("the Result column holds room for its widest words from the first replay on
 	const judged = renderToStaticMarkup(
 		<CriterionGrid detail={detail} choice={choiceOf()} onShow={() => {}} />,
 	);
-	const widest = "can&#x27;t tell · too few cases";
+	const widest = "88 better, 88 worse";
 	expect(roomsIn(waiting)).toEqual([widest, widest]);
 	expect(roomsIn(judged)).toEqual(detail.comparison.verdicts.map(() => widest));
 });
@@ -652,14 +742,12 @@ test("figures: a real minus, a small difference never written as none, an interv
 });
 
 test("the interval is read as the record says, never from the bar alone", () => {
-	const told = (more: Partial<CriterionVerdict>) => {
-		const { said, word } = readingOf({ ...tone, ...more });
-		return `${said}: ${word}`;
-	};
+	const told = (more: Partial<CriterionVerdict>) =>
+		readsAs({ ...tone, ...more });
 	const touching = { value: 0.5, low: 0.3, high: 0.7 };
-	expect(told({})).toBe("The interval is clear of no difference: better");
+	expect(told({})).toBe("Better: the interval's low end is above 0.");
 	expect(told({ winRate: touching, standing: "no clear difference" })).toBe(
-		"The interval includes no difference: can't tell",
+		"Can't tell: the interval reaches across 0.",
 	);
 	expect(
 		told({
@@ -668,69 +756,216 @@ test("the interval is read as the record says, never from the bar alone", () => 
 			guardrail: "breached",
 			moved: { up: 0, down: 6 },
 		}),
-	).toBe("6 cases got worse and 0 better, too many to be chance: worse");
-	expect(told({ standing: "too few cases", n: 2 })).toBe(
-		"5 of 2 conversations up, 1 down; a result needs 6: can't tell",
-	);
+	).toMatch(/^Worse: 6 \w+ got worse and 0 better, too many to be chance\.$/);
 	expect(toldOf(tone)).toBe(
 		"tone: better. Score +66, confidence interval +8 to +100.",
 	);
 });
 
-test("the graph larger: a dot a case, the highest pile kept in it, whose each side is, what the score averages", () => {
-	const tipOf = (held: readonly CaseSummary[]) =>
-		renderToStaticMarkup(
-			<IntervalTip verdict={tone} cases={held} a="original" b="v3" />,
+test("an interval pointed at: whose it is, its result, the noise band, why it reads so, how the cases went", () => {
+	const tipOf = (more: Partial<CriterionVerdict>, a = "original", b = "v3") =>
+		textOf(
+			renderToStaticMarkup(
+				<IntervalTip
+					verdict={{ ...tone, ...more }}
+					cases={cases}
+					a={a}
+					b={b}
+				/>,
+			),
 		);
-	const html = tipOf(cases);
-	expect(html.match(/<u style="/g)).toHaveLength(3);
-	expect(textOf(html)).toContain(
-		"original better no difference v3 better a case score, the average of their 2 conversations: +66 confidence interval: +8 to +100",
+	expect(tipOf({ spread: { low: 0.4, high: 0.6 } })).toBe(
+		"tone · v3 against the original result +66 (+8 to +100) noise band −20 to +20 Between the two marks: how far the original moves against itself on these conversations. reads Better: the interval&#x27;s low end is above 0. cases 1 worse · 1 same · 0 better, of 2",
 	);
-	const many = tipOf(
-		Array.from({ length: 40 }, (_, at) => ({
-			...(cases[0] as CaseSummary),
-			case: `c${at}`,
-			conversation: `t${at}`,
-		})),
+	expect(tipOf({}, "v1")).toStartWith("tone · v3 against v1");
+	// the original's own: its band and no result, or that there is none yet
+	expect(tipOf({}, "original", "original")).toBe(
+		`tone · the original against itself Fewer than ${tone.needed} conversations judged: too few for a noise band.`,
 	);
-	const highest = Math.max(
-		...[...many.matchAll(/bottom:([\d.]+)px/g)].map(([, at]) => Number(at)),
-	);
-	expect(highest).toBeLessThan(96);
-	expect(textOf(many)).toContain("score, their average: +66");
 });
 
-test("V5-4: a question on too few cases reads the CLI's `can't tell · too few cases` as soon as a case counts", () => {
-	const few: CriterionVerdict = {
-		...tone,
-		deltas: [{ case: "r1", delta: 1 }],
-		standing: "too few cases",
-		withinSpread: undefined,
-		guardrail: undefined,
-	};
-	for (const answered of [few.answered, { count: 1, of: 8 }])
-		expect(textOf(gridOf([{ ...few, answered }]))).toContain(
-			"can&#x27;t tell · too few cases",
-		);
-});
-
-test("D4-4: a question on too few cases has no score, and its result says why in its tooltip, as the CLI and the list do", () => {
-	const few: CriterionVerdict = {
-		...tone,
-		standing: "too few cases",
-		withinSpread: undefined,
-		guardrail: undefined,
-	};
+test("under six conversations the results count replays: a number opens the cases that have such a one", () => {
 	const html = gridOf([few]);
 	expect(textOf(html)).toBe(
-		"Criterion Result Worse Same Better Score Confidence interval 1 tone can&#x27;t tell · too few cases 1 1 0",
+		"Criterion Result Worse Same Better Score Confidence interval tone 8 better, 1 worse 1 1 8 too few conversations · 2 of 2 judged",
 	);
-	expect(html).toContain(`title="${tooFewWordsOf(few)}"`);
-	expect(tooFewWordsOf(few)).toContain("a result needs");
+	expect(html).not.toContain("NoiseBand");
+	// V1-17: a picked case alone is what it is read on
+	const [first = cases[0] as (typeof cases)[number]] = cases;
+	const pickedOf = (conversations: number, others: typeof cases = []) =>
+		renderToStaticMarkup(
+			<CriterionGrid
+				detail={{
+					...detail,
+					conversations,
+					cases: [{ ...first, picked: true }, ...others],
+					comparison: {
+						...detail.comparison,
+						verdicts: [
+							{
+								...few,
+								n: 0,
+								picked: {
+									better: 8,
+									same: 1,
+									worse: 1,
+									deltas: [{ case: first.case, delta: 0.8 }],
+								},
+							},
+						],
+					},
+				}}
+				choice={choiceOf()}
+				onShow={() => {}}
+			/>,
+		);
+	expect(textOf(pickedOf(1))).toContain(
+		"too few conversations · 1 of 1 judged",
+	);
+	// V1-17: others being replayed beside it, none judged yet: what is judged stays said
+	expect(textOf(pickedOf(3, cases.slice(1)))).toContain(
+		"too few conversations · 1 of 1 judged",
+	);
+	const kept = (filter: CaseFilter, held = cases) =>
+		pairsKept(filter, detail.pairs, held).map((each) => each.case);
+	// c1 all better, c2 all worse, c3 a quarter
+	expect(kept({ replayWent: "better", on: "tone" })).toEqual(["c1"]);
+	expect(kept({ replayWent: "worse", on: "tone" })).toEqual(["c2", "c3"]);
+	expect(kept({ replayWent: "same", on: "tone" })).toEqual([]);
+	// one picked is in no count while there are others, and the whole of it when alone
+	const picked = cases.map((each) =>
+		each.case === "c2" ? { ...each, picked: true as const } : each,
+	);
+	expect(kept({ replayWent: "worse", on: "tone" }, picked)).toEqual(["c3"]);
+	expect(
+		kept({ replayWent: "worse", on: "tone" }, [
+			picked[1] as (typeof picked)[number],
+		]),
+	).toEqual(["c2"]);
 });
 
-test("D4-5: a version whose replays are still coming in opens at its replays, its real count, never at an earlier comparison's pairs", () => {
+test("no verdict on a question: not judged, and why in its tooltip", () => {
+	const html = gridOf([
+		{ ...tone, noVerdict: "its reader found nothing in any output of v3" },
+	]);
+	expect(textOf(html)).toContain("tone · not judged");
+	expect(html).toContain("its reader found nothing in any output of v3");
+});
+
+function Cases({ picked }: { picked: readonly string[] }) {
+	const held = cases.map((each) =>
+		picked.includes(each.case)
+			? { ...each, picked: true as const, unstable: true }
+			: each,
+	);
+	return (
+		<CaseList
+			pairs={detail.pairs}
+			cases={held}
+			threads={picked.length ? 1 : 2}
+			a="original"
+			b="v3"
+			unanswered="not judged yet"
+			questions={new Map()}
+			choice={useCaseChoice("v3", detail.pairs, held)}
+			onPair={() => {}}
+		/>
+	);
+}
+const casesOf = (picked: readonly string[]) =>
+	renderToStaticMarkup(<Cases picked={picked} />);
+
+test("a picked case is marked, and out of the count once others are counted", () => {
+	const one = casesOf(["c3"]);
+	expect(textOf(one)).toContain("2 cases from 1 conversation, 1 picked");
+	expect(textOf(one)).toMatch(/c3 ± picked/);
+	expect(one.match(/>picked</g)).toHaveLength(1);
+	expect(textOf(casesOf(["c1", "c2", "c3"]))).toContain("conversation, picked");
+	expect(casesOf([])).not.toContain("picked");
+});
+
+test("the original opened: the code as it was against itself, its three stages, its bands with no result, its cases with its replays", () => {
+	const held: OverviewExperiment = {
+		...experiment,
+		versions: experiment.versions.map((each) =>
+			each.original
+				? {
+						...each,
+						stage: {
+							at: 5 as const,
+							words: "original judged",
+							times: [
+								{
+									at: 3 as const,
+									name: "judging",
+									done: 24,
+									of: 24,
+									startedAt: experiment.at,
+									endedAt: experiment.at,
+								},
+							],
+						},
+					}
+				: each,
+		),
+	};
+	const itself: ComparisonDetail = {
+		...detail,
+		a: "original",
+		b: "original",
+		versions: {},
+		comparison: {
+			...detail.comparison,
+			a: "original",
+			b: "original",
+			selfCheck: true,
+			// as it is served: against itself no question has a guard to break
+			verdicts: [
+				{ ...tone, spread: { low: 0.4, high: 0.6 } },
+				{ ...length, guardrail: undefined },
+			],
+		},
+		pairs: detail.pairs.map((each) => ({ ...each, readings: [] })),
+		cases: cases.map((each) => ({ ...each, deltas: [] })),
+	};
+	const html = renderToStaticMarkup(
+		<VersionPanel
+			experiment={held}
+			detail={itself}
+			choice={choiceOf()}
+			{...turns}
+			onAddress={() => {}}
+		/>,
+	);
+	const said = textOf(html);
+	expect(said).toStartWith(
+		"original the code as it was × against itself judged",
+	);
+	expect(html.match(/data-tapped-tip/g)).toHaveLength(3);
+	expect(said).not.toContain("confirmation");
+	expect(html).toContain("NoiseBand");
+	expect(said).not.toContain("better");
+	expect(said).toContain("tone Must not get worse length");
+	// no pair of its replays judged: no question named over its cases, no difference
+	expect(said).toEndWith("case · pair its replays Δ");
+});
+
+test("a version's first stage is its start", () => {
+	const html = panelOf(
+		{},
+		{
+			versions: experiment.versions.map((each) =>
+				each.name === "v3"
+					? { ...each, stage: { at: 5 as const, words: "v3 judged" } }
+					: each,
+			),
+		},
+	);
+	expect(textOf(html)).toContain("start done");
+	expect(textOf(html)).not.toContain("dry run");
+});
+
+test("V1-4: a judged version whose new wave is still coming in opens at the result it has", () => {
 	const replaying = versionNamed("v2", {
 		why: "warmer words",
 		result: 6,
@@ -744,19 +979,25 @@ test("D4-5: a version whose replays are still coming in opens at its replays, it
 	});
 	expect(placeOf(experiment, replaying)).toEqual({
 		experiment: 1,
+		comparison: 6,
+	});
+	// nothing of it judged yet: its replays
+	expect(placeOf(experiment, { ...replaying, unjudged: true })).toEqual({
+		experiment: 1,
 		version: "v2",
 	});
-	// its replays all in, at its result again
-	expect(
-		placeOf(experiment, {
-			...replaying,
-			stage: { at: 3, words: "judging v2", done: 0, of: 60 },
-		}),
-	).toEqual({ experiment: 1, comparison: 6 });
+});
+
+test("V1-7: a confirmed version opens on what confirmed it", () => {
+	const confirmed = versionNamed("v2", { result: 6, confirmation: 9 });
+	expect(placeOf(experiment, confirmed)).toEqual({
+		experiment: 1,
+		comparison: 9,
+	});
 });
 
 test("D4-5: a try ended with no judge at work on it, nothing of it judged: it opens at its replays, their real count, its cells not judged yet", () => {
-	// `try v1 --replays 30 --until replays` ended: a comparison drawn before it holds 3 replays a case, none answered
+	// `try v1 --replays 30` ended with no judge at work on it: a comparison drawn before it holds 3 replays a case, none answered
 	const ended = versionNamed("v2", {
 		result: 6,
 		unjudged: true,
@@ -782,4 +1023,18 @@ test("an experiment opened from the list opens at its newest version, one with n
 	expect(opening(v1, replayed)).toEqual({ experiment: 1, version: "v2" });
 	expect(opening(v1, justAsked)).toEqual({ experiment: 1, comparison: 6 });
 	expect(opening()).toEqual({ experiment: 1 });
+});
+
+test("V1-4: a page left open on a result moves to the new wave's once it is judged; a pair being read stays", () => {
+	const place = { experiment: 1, comparison: 2 };
+	expect(placeRead(experiment, place)).toEqual(place);
+	const [comparison] = experiment.comparisons;
+	if (!comparison) throw new Error("no comparison");
+	const after = {
+		...experiment,
+		comparisons: [{ ...comparison, n: 6, tookOn: [2] }],
+	};
+	expect(placeRead(after, place)).toEqual({ experiment: 1, comparison: 6 });
+	const pair = { ...place, pair: "p3" };
+	expect(placeRead(after, pair)).toEqual(pair);
 });

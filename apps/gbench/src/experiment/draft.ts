@@ -1,5 +1,5 @@
 // `gbench start <graph>` (store-capture §15 step 3, CLI decision 4): the experiment file drafted from what is kept, written
-// as `experiments/<graph>.yaml` beside the project's gbench.json, else its langgraph.json (T85), untracked, every value the agent writes left as a `<fill: …>` the dry run
+// as `experiments/<graph>.yaml` beside the project's gbench.json, else its langgraph.json (T85), untracked, every value the agent writes left as a `<fill: …>` `start`
 // names by line. A path that is no file is refused with what it may have meant, never drafted.
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, extname, join } from "node:path";
@@ -10,26 +10,21 @@ import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import { closestName } from "../lib/verb-table";
 import type { Records } from "../records";
-import { VersionRefused, Versions } from "../versions";
+import { Versions } from "../versions";
 import { placeholderOf } from "./experiment-file";
-import { nearGraphOf, noCaseLines } from "./store-plan";
+import { nearGraphOf } from "./store-plan";
 
 /** Where drafts are written, in the checkout. */
 const DRAFTS = "experiments";
 const draftsFolderOf = (folder: string) =>
 	join(Versions.benchFilesFolderOf(folder), DRAFTS);
-/** How many cases a draft asks for. */
-const DRAFT_AT_MOST = 24;
 
 /** What the pool keeps of a graph, as a draft is written from it. */
-function keptOf(records: Records, graph: string, dataVersion?: string) {
-	const pool = records
-		.poolOf(graph, dataVersion)
-		.filter((entry) => !entry.stale);
+function keptOf(records: Records, graph: string) {
+	const pool = records.poolOf(graph);
 	const models = new Set<string>();
 	const touched = new Set<string>();
 	const outside = new Set<string>();
-	const tagKeys = new Set<string>();
 	for (const entry of pool) {
 		const run = records.runs.get({ graphId: graph, name: entry.case });
 		for (const { record } of run ? Calls.read(records, run) : [])
@@ -39,14 +34,12 @@ function keptOf(records: Records, graph: string, dataVersion?: string) {
 			touched.add(namespace[0] ?? "");
 		for (const read of records.entries.outsideReads(entry.entry))
 			outside.add(`${read.node ?? "?"} → ${read.host}`);
-		for (const tag of entry.tags) tagKeys.add(tag.split(":")[0] as string);
 	}
 	return {
 		count: pool.length,
 		models: [...models],
 		touched: [...touched],
 		outside: [...outside],
-		tagKeys: [...tagKeys],
 	};
 }
 
@@ -91,45 +84,18 @@ function missingFile(
 		"start",
 		`no file ${typed}${meant ? `: did you mean ${meant}?` : ""}${graph ? `; gbench start ${graph} drafts ${pathFromCaller(context, join(draftsFolderOf(context.folder), `${graph}.yaml`))}` : ""}`,
 		[
-			...(meant ? [gbenchLine("start", meant, "--dry-run")] : []),
+			...(meant ? [gbenchLine("start", meant)] : []),
 			...(graph ? [gbenchLine("start", graph)] : []),
 		],
 	);
 }
 
-/**
- * Every entry kept of the graph stale (T85): how many and why, and, where they share a dataVersion, that declaring it
- * takes them back; none when nothing at all is kept.
- */
-function staleText(
-	records: Records,
-	graph: string,
-	dataVersion: string | undefined,
-): string[] | undefined {
-	const stale = records.poolOf(graph, dataVersion);
-	if (!stale.length) return undefined;
-	const kept = new Set(stale.map((entry) => entry.dataVersion));
-	const [only] = kept;
-	const under = (version: string | undefined) =>
-		version === undefined ? "no dataVersion" : `dataVersion "${version}"`;
-	const declared = `gbench.json declares ${dataVersion === undefined ? "none" : `"${dataVersion}"`}`;
-	return [
-		`${stale.length} recorded of ${graph}, all stale: ${kept.size === 1 ? `recorded under ${under(only)}` : `recorded under ${[...kept].map(under).join(", ")}`}, ${declared}; a store recorded under another is never replayed`,
-		...(kept.size === 1 && only !== undefined
-			? [
-					`fill: "dataVersion": "${only}" in gbench.json, if the store holds what it held then; else record them again`,
-				]
-			: []),
-	];
-}
-
-/** What the pool keeps of each served graph, against the working tree's dataVersion. */
+/** What the pool keeps of each served graph. */
 function keptByGraph({ records, folder }: VerbContext<Records>) {
-	const { dataVersion } = Versions.placeOf(folder).config;
 	return new Map(
 		Versions.servedGraphIdsOf(folder).map((graph) => [
 			graph,
-			keptOf(records, graph, dataVersion),
+			keptOf(records, graph),
 		]),
 	);
 }
@@ -144,18 +110,13 @@ function mostKeptOf(
 }
 
 /**
- * Bare `start` (T85): the graph with the most kept runs, proposed as a line, never drafted; none where gbench.json is
- * refused (its own line says why). Any other failure is the caller's to say.
+ * Bare `start` (T85): the graph with the most kept runs, proposed as a line, never drafted. A failure is the caller's to
+ * say.
  */
 export function mostKeptGraphOf(
 	context: VerbContext<Records>,
 ): ReturnType<typeof mostKeptOf> {
-	try {
-		return mostKeptOf(keptByGraph(context));
-	} catch (error) {
-		if (error instanceof VersionRefused) return undefined;
-		throw error;
-	}
+	return mostKeptOf(keptByGraph(context));
 }
 
 /** `typed` as the shell gave it; `resolved`, where it points: the shell hands a bare graph name over as a path too. */
@@ -168,9 +129,6 @@ export function drafted(
 	if (isPathLike(typed)) return missingFile(context, typed, resolved);
 	const { records, folder } = context;
 	const served = Versions.servedGraphIdsOf(folder);
-	// the working tree's dataVersion: an entry kept under another is stale, no case to draft from
-	const { dataVersion } = Versions.placeOf(folder).config;
-	const kept = keptByGraph(context);
 	if (!served.includes(typed)) {
 		const guess = nearGraphOf(typed, served);
 		return refused(
@@ -187,27 +145,7 @@ export function drafted(
 			],
 		);
 	}
-	// T85: only the graph named is ever drafted; none kept of it, why, and the graph that has some as another way
 	const graph = typed;
-	if (!kept.get(graph)?.count) {
-		const most = mostKeptOf(kept);
-		return refused(
-			context,
-			"start",
-			[
-				...(staleText(records, graph, dataVersion) ?? [
-					`no recorded case of ${graph}: nothing to draft from`,
-				]),
-				...noCaseLines(records, graph),
-				...(most
-					? [
-							`or another graph: ${most.graph} has ${most.count} recorded, ${gbenchLine("start", most.graph)} drafts it`,
-						]
-					: []),
-			].join("\n"),
-			[],
-		);
-	}
 	const path = join(draftsFolderOf(folder), `${graph}.yaml`);
 	const file = Versions.benchFileOf(folder, DRAFTS, `${graph}.yaml`);
 	const shown = pathFromCaller(context, path);
@@ -216,10 +154,10 @@ export function drafted(
 			context,
 			"start",
 			`${shown} is there already: not drafted again`,
-			[gbenchLine("start", shown, "--dry-run")],
+			[gbenchLine("start", shown)],
 			EXIT.stillRunning,
 		);
-	const ofGraph = kept.get(graph) as ReturnType<typeof keptOf>;
+	const ofGraph = keptOf(records, graph);
 	mkdirSync(draftsFolderOf(folder), { recursive: true });
 	writeFileSync(path, draftText(graph, ofGraph, goal, shown));
 	const at = new Date().toISOString();
@@ -230,19 +168,16 @@ export function drafted(
 		...(goal ? { goal } : {}),
 		at,
 		done: 1,
-		drafted: { at, kept: ofGraph.count, models: ofGraph.models },
+		drafted: { at },
 		questions: { written: 0, of: 1, better: 0, mustNotWorsen: 0 },
 		budget: {},
 	});
-	const others = [...kept].filter(
-		([name, each]) => name !== graph && each.count,
-	);
 	return answerOf(
 		context,
 		"start",
 		[
-			`drafted ${shown}, untracked, in your checkout: graph ${graph} (${ofGraph.count} recorded${others.length ? `; also recorded: ${others.map(([name, each]) => `${name} ${each.count}`).join(", ")}` : ""})${ofGraph.touched.length ? `, store touched (${ofGraph.touched.join(", ")})` : ""}${ofGraph.models.length ? `, may pay for ${ofGraph.models.join(", ")}` : ""}`,
-			"fill: its questions, under better and must not worsen",
+			`drafted ${shown}, untracked, in your checkout: graph ${graph}${ofGraph.count ? ` (${ofGraph.count} recorded)` : ""}${ofGraph.touched.length ? `, store touched (${ofGraph.touched.join(", ")})` : ""}${ofGraph.models.length ? `, may pay for ${ofGraph.models.join(", ")}` : ""}`,
+			"its questions, under better and must not worsen, can wait: it opens without",
 			goal
 				? "see: your goal stands under agent:, a proposal, until the person says it in their words under person:"
 				: "fill: see, what the person wants to see, in their words",
@@ -252,7 +187,7 @@ export function drafted(
 					]
 				: []),
 		].join("\n"),
-		[gbenchLine("start", shown, "--dry-run")],
+		[gbenchLine("start", shown)],
 		EXIT.done,
 		{ drafted: file, graph, kept: ofGraph.count },
 	);
@@ -264,27 +199,23 @@ export function drafted(
  */
 function draftText(
 	graph: string,
-	{ models, outside, tagKeys }: ReturnType<typeof keptOf>,
+	{ models, outside }: ReturnType<typeof keptOf>,
 	goal: string,
 	shown: string,
 ): string {
 	const quoted = (text: string) => JSON.stringify(text);
-	const cases = [
-		`from: ${graph}`,
-		...(tagKeys.length ? [`balance: ${tagKeys[0]}`] : []),
-		`at most: ${DRAFT_AT_MOST}`,
-	];
 	return [
-		`# drafted by gbench start ${graph}: write each value left to fill, then gbench start ${shown} --dry-run`,
+		`# drafted by gbench start ${graph}: write each value left to fill, then gbench start ${shown}`,
 		"person:",
 		goal
 			? "  # see: what the person wants to see, in their words, once they say it; the agent's proposal stands under agent: until then"
 			: `  see: ${quoted(placeholderOf("what the person wants to see, in their words"))}`,
-		`  may pay for: [${models.join(", ")}]`,
+		models.length
+			? `  may pay for: [${models.join(", ")}]`
+			: "  # may pay for: [<model>, …], the models its replays may call; gbench try names those that were played",
 		"agent:",
 		...(goal ? [`  see: ${quoted(goal)}`] : []),
 		`  work_on: ${graph}`,
-		`  cases: { ${cases.join(", ")} }`,
 		`  safe to replay: ${outside.length ? quoted(placeholderOf(`all, once replaying writes and sends nothing for real; reached outside: ${outside.join(", ")}`)) : "all"}`,
 		"  better:",
 		`    ${quoted(placeholderOf("a name"))}: ${quoted(placeholderOf("which of two is better, a question in plain words"))}`,

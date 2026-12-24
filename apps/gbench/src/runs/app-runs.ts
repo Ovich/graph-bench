@@ -23,7 +23,7 @@ import {
 	SEEDED_STARTED_BY,
 } from "../records";
 import { RUNS_SCAN_MAX } from "./consts";
-import { commitOf } from "./run-labels";
+import { commitNowOf } from "./run-labels";
 import { nextRunName } from "./run-names";
 
 /** The graph name of a call that names none. */
@@ -34,25 +34,6 @@ export const GROUPED_BY_PROCESS_LABEL =
 /** An app folder's language: a `package.json` is Node, else Python. */
 const appLanguageOf = (folder: string): "js" | "python" =>
 	existsSync(join(folder, "package.json")) ? "js" : "python";
-
-/** G-2: how long a checkout's version, read with three git runs, is taken again for the app's next runs. */
-const APP_COMMIT_KEPT_MS = 5_000;
-const APP_COMMITS_KEPT_MOST = 32;
-const appCommits = new Map<string, { commit: string; at: number }>();
-
-/** The checkout's version as `commitOf` reads it, read once per few seconds: a recording makes runs by the dozen. */
-function commitNowOf(folder: string): string {
-	const kept = appCommits.get(folder);
-	if (kept && performance.now() - kept.at < APP_COMMIT_KEPT_MS)
-		return kept.commit;
-	const commit = commitOf(folder);
-	appCommits.delete(folder);
-	appCommits.set(folder, { commit, at: performance.now() });
-	// no cache without a bound: a project has a few checkouts
-	if (appCommits.size > APP_COMMITS_KEPT_MOST)
-		appCommits.delete(appCommits.keys().next().value as string);
-	return commit;
-}
 
 /** A new run row of an app's graph, under the next name; the graph's row made where none is, a server's kept as it is. */
 function createAppRun(

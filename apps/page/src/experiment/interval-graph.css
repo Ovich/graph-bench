@@ -1,133 +1,161 @@
-/* the middle, no difference, a tick; the interval a bar over the scale; the score its own tick */
+/* the axis and no change, a tick; over them the noise band's two marks, the interval a thin line, the score its own tick */
 .interval-graph {
+	--high: 16px;
+	--line-high: 2px;
+	--tick-inset: 2px;
 	position: relative;
 	display: block;
-	width: 120px;
-	max-width: 100%;
-	height: 14px;
-	cursor: pointer;
+	min-width: 44px;
+	height: var(--high);
+	background:
+		linear-gradient(var(--faint), var(--faint)) center / 1px
+		calc(100% - 2 * var(--tick-inset)) no-repeat,
+		linear-gradient(var(--line2), var(--line2)) center / 100% 1px no-repeat;
 }
-.interval-graph::before {
-	content: "";
-	position: absolute;
-	inset: 6.5px 0 auto;
-	height: 1px;
-	background: var(--line2);
-}
-.interval-graph::after {
-	content: "";
-	position: absolute;
-	left: 50%;
-	top: 2px;
-	width: 1px;
-	height: 10px;
-	background: var(--faint);
+.interval-graph.deciding {
+	--high: 20px;
+	--line-high: 3px;
+	--tick-inset: 1px;
 }
 .interval-graph i {
+	--tone: var(--mute);
 	position: absolute;
-	top: 4px;
-	height: 6px;
-	border-radius: 3px;
-	/* 3:1 at least against the panel, in both themes (T46) */
-	background: var(--faint);
+	top: calc((var(--high) - var(--line-high)) / 2);
+	height: var(--line-high);
+	border-radius: 2px;
+	background: var(--tone);
+}
+/* past the scale's end the line stops there with an arrowhead, never drawn further */
+.interval-graph i.cut-low::before,
+.interval-graph i.cut-high::after {
+	content: "";
+	position: absolute;
+	top: 50%;
+	width: 6px;
+	height: 8px;
+	background: var(--tone);
+	transform: translateY(-50%);
+}
+.interval-graph.deciding i.cut-low::before,
+.interval-graph.deciding i.cut-high::after {
+	width: 7px;
+	height: 11px;
+}
+.interval-graph i.cut-low::before {
+	left: 0;
+	clip-path: polygon(0 50%, 100% 0, 100% 100%);
+}
+.interval-graph i.cut-high::after {
+	right: 0;
+	clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 .interval-graph b {
 	position: absolute;
-	top: 1px;
-	width: 2px;
-	height: 12px;
-	margin-left: -1px;
+	top: var(--tick-inset);
+	bottom: var(--tick-inset);
+	width: var(--line-high);
+	margin-left: calc(var(--line-high) / -2);
 	background: var(--ink);
 }
-.interval-graph.ok :is(i, b) {
+.interval-graph.ok i {
+	--tone: var(--ok);
+}
+.interval-graph.err i {
+	--tone: var(--err);
+}
+.interval-graph.ok b {
 	background: var(--ok);
 }
-.interval-graph.err :is(i, b) {
+.interval-graph.err b {
 	background: var(--err);
 }
-
-/* the same graph, larger */
-.interval-tip {
-	padding: 4px 2px 2px;
-	color: var(--mute);
-	font: var(--t2) / 1.5 var(--sans);
-}
-.interval-tip .plot {
-	position: relative;
-	height: 96px;
-	margin: 0 8px;
-	background:
-		linear-gradient(var(--line2), var(--line2)) center / 1px 100% no-repeat;
-}
-.interval-tip u {
+/* the noise band: two brackets; between them a faint fill only while its cell's tooltip is open */
+.interval-graph s {
 	position: absolute;
-	width: 7px;
-	height: 7px;
-	margin-left: -3.5px;
-	border-radius: 50%;
-	background: var(--acc);
-}
-.interval-tip i {
-	position: absolute;
-	bottom: 2px;
+	top: calc(50% - 4px);
 	height: 8px;
-	border-radius: 4px;
-	background: var(--plain-edge);
+	text-decoration: none;
+	transition: background-color 0.15s;
 }
-.interval-tip b {
+.interval-graph s::before,
+.interval-graph s::after {
+	content: "";
 	position: absolute;
+	top: 0;
 	bottom: 0;
-	width: 2px;
-	height: 12px;
-	margin-left: -1px;
-	background: var(--ink);
+	width: 3px;
+	border: 1px solid var(--faint);
 }
-.interval-tip.ok i {
-	background: var(--ok);
+.interval-graph s::before {
+	left: 0;
+	border-right: 0;
 }
-.interval-tip.err i {
-	background: var(--err);
+.interval-graph s::after {
+	right: 0;
+	border-left: 0;
 }
-.interval-tip .ends {
-	display: grid;
-	grid-template-columns: 1fr auto 1fr;
-	margin: 4px 0 12px;
-	color: var(--faint);
-	font-size: var(--t1);
+.interval-cell[aria-describedby] s {
+	background-color: color-mix(in srgb, var(--faint) 18%, transparent);
 }
-.interval-tip .ends span:last-child {
-	text-align: right;
+/* the results' cell: its words, room held for the widest, then the graph; the main question's larger */
+.term.interval-cell {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	width: 100%;
+	min-width: 0;
+	text-decoration: none;
+	cursor: pointer;
 }
-.interval-tip dl {
-	display: grid;
-	grid-template-columns: 16px 1fr;
-	gap: 3px 8px;
-	margin: 0;
+.interval-cell .interval-graph {
+	flex: 1 1 auto;
+	max-width: 340px;
 }
-.interval-tip dt {
-	display: grid;
-	place-items: center;
-	height: 18px;
+.interval-words {
+	display: inline-grid;
+	flex: none;
+	justify-items: end;
+	color: var(--mute);
+	font-size: var(--t2);
+	white-space: nowrap;
 }
-.interval-tip dt > * {
-	position: static;
-	margin: 0;
+.interval-words::after {
+	content: attr(data-room);
+	height: 0;
+	overflow: hidden;
+	visibility: hidden;
 }
-.interval-tip dt i {
-	width: 14px;
-	height: 6px;
-}
-.interval-tip dd {
-	margin: 0;
-}
-.interval-tip p {
-	margin: 10px 0 0;
+.interval-cell.deciding .interval-words {
 	color: var(--ink);
-	font-weight: 500;
+	font-size: var(--t3);
+	font-weight: 600;
 }
-.interval-tip.ok .word {
-	color: var(--ok);
+.interval-cell .too-few {
+	color: var(--faint);
+	font-size: var(--t2);
+	line-height: 1.35;
+	white-space: normal;
 }
-.interval-tip.err .word {
-	color: var(--err);
+/* with no room for both, the graph alone on its row's line: its tooltip says the words */
+.interval-room {
+	display: block;
+	container: interval / inline-size;
+}
+@container interval (max-width: 137px) {
+	.interval-cell .interval-words,
+	.interval-cell .too-few > span {
+		display: none;
+	}
+}
+/* the results: the main question's row larger than those under their band */
+[data-component="CriterionGrid"] .dg-row:not(.dg-group) {
+	min-height: 30px;
+}
+[data-component="CriterionGrid"] .dg-row:has(.interval-cell.deciding) {
+	min-height: 42px;
+}
+@media (prefers-reduced-motion: reduce) {
+	.interval-graph s {
+		transition: none;
+	}
 }

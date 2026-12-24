@@ -1,4 +1,5 @@
-/* The one grid: rows on the same tracks, told apart by space; a band for its columns' names; no line anywhere. */
+/* The one grid: rows on the same tracks, told apart by space; a band for its columns' names and one for each group's; no line
+   anywhere. */
 .dg {
 	display: grid;
 	grid-template-columns: var(--dg-fitted, var(--dg-tracks));
@@ -28,10 +29,6 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-/* set aside: in its place, read and opened as before, its words and marks faded */
-.dg-row.quiet > * {
-	opacity: 0.5;
-}
 /* a word with a tooltip has the ring of the keyboard whole around it */
 .dg-row > :has(.term) {
 	overflow: clip;
@@ -54,13 +51,21 @@
 /* what stands across a row's columns (a version's stage) says all of it, on a second line where it must (V2-12) */
 .dg-row > .dg-across {
 	padding-block: 4px;
+	padding-right: 0;
 	overflow: visible;
 	white-space: normal;
 }
 /* what a row says under its cells: a line of its own across them all, its words wrapped (D1-8) */
+.dg-row:has(> .dg-under) {
+	padding-top: 4px;
+}
+/* over it, what stands across is as high as the cells it stands for */
+.dg-row:has(> .dg-under) > .dg-across {
+	padding-block: 0;
+}
 .dg-row > .dg-under {
 	grid-column: 1 / -1;
-	padding-bottom: 6px;
+	padding-bottom: 7px;
 	white-space: normal;
 }
 .dg-key {
@@ -74,6 +79,10 @@
 .dg-row:not(.dg-head) > .dg-two {
 	padding-block: 4px;
 	white-space: normal;
+}
+/* with a line under them they take no more height than the others: the row stays as high as they come in */
+.dg-row:has(> .dg-under) > .dg-two {
+	padding-block: 0;
 }
 .dg-words {
 	display: -webkit-box;
@@ -97,11 +106,10 @@ a.dg-row {
 	outline-offset: -2px;
 }
 .dg-head,
-.dg-head:hover {
-	background: var(--bg);
-}
+.dg-head:hover,
+.dg-group,
 .dg-group:hover {
-	background: none;
+	background: var(--bg);
 }
 .dg-head,
 .dg-group {
@@ -121,8 +129,8 @@ a.dg-row {
 	white-space: normal;
 }
 .dg-group {
-	min-height: 30px;
-	padding-top: 6px;
+	min-height: 26px;
+	margin-top: 2px;
 }
 .dg-group > * {
 	grid-column: 1 / -1;

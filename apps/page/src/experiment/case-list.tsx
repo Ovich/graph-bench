@@ -3,12 +3,14 @@
 // on one line. While replays and answers come in nothing moves.
 import type {
 	CaseSummary,
+	OverviewVersion,
 	PairReadingSummary,
 	PairRow,
 	RubricCriterion,
 } from "@graph-bench/contracts";
 import {
 	type CSSProperties,
+	Fragment,
 	type RefObject,
 	useEffect,
 	useLayoutEffect,
@@ -17,6 +19,8 @@ import {
 	useState,
 } from "react";
 import { countOf } from "../lib/amount-words";
+import { Explained } from "../lib/explained";
+import { FactsTip } from "../lib/facts-tip";
 import {
 	AS_RECORDED,
 	type CaseFilter,
@@ -27,15 +31,15 @@ import {
 	firstOrderOf,
 	isUnderWay,
 	pairsKept,
+	readingsOf,
 	sameFilter,
 } from "./case-filters";
 import { CaseGrid, type Unanswered } from "./case-grid";
-import {
-	CriterionName,
-	identifierOf,
-	identifierWidthOf,
-} from "./criterion-name";
+import { CriterionName, identifierOf, pieceWidthOf } from "./criterion-name";
+import { deltaTipOf } from "./mark-tips";
+import { REPLAY_PICKED } from "./pair-answer";
 import { casesWordsOf } from "./verdict-figures";
+import { inWaves, replaysIn, type Wave, WaveBand } from "./wave-band";
 
 /** One of several, each in its words. */
 function Pick<Choice>(props: {
@@ -165,8 +169,8 @@ export interface CaseChoice {
 	order: CaseOrder;
 	/** Replays or answers are still to come. */
 	isUnderWay: boolean;
-	/** The pairs kept, grouped by case, in that order. */
-	byCase: [string, PairRow[]][];
+	/** The pairs kept, grouped by case, in that order, under the wave that brought them. */
+	waves: Wave[];
 	onFilter: (filter: CaseFilter, order?: CaseOrder) => void;
 	onOrder: (order: CaseOrder) => void;
 }
@@ -177,6 +181,8 @@ export function useCaseChoice(
 	of: string,
 	pairs: readonly PairRow[],
 	cases: CaseSummary[],
+	/** What each wave of the version added, once there are several. */
+	added?: OverviewVersion["waves"],
 ): CaseChoice {
 	/** What it was opened with: its first order, and the places that order gave each case; no answer that comes in moves one. */
 	const opened = useRef<{
@@ -208,21 +214,25 @@ export function useCaseChoice(
 			),
 		};
 	const ranks = opened.current.ranks?.at;
-	const byCase = useMemo(() => {
+	const waves = useMemo(() => {
 		const kept = Map.groupBy(
 			pairsKept(filter, pairs, cases),
 			(row) => row.case,
 		);
 		const rankOf = (name: string) => ranks?.get(name) ?? ranks?.size ?? 0;
-		return [...kept].sort(([one], [other]) => rankOf(one) - rankOf(other));
-	}, [pairs, filter, cases, ranks]);
+		return inWaves(
+			[...kept].sort(([one], [other]) => rankOf(one) - rankOf(other)),
+			pairs,
+			added,
+		);
+	}, [pairs, filter, cases, ranks, added]);
 	const choose = (more: { filter?: CaseFilter; order?: CaseOrder }) =>
 		setChosen({ ...held, ...more });
 	return {
 		filter,
 		order,
 		isUnderWay: underWay,
-		byCase,
+		waves,
 		onFilter: (next, by) =>
 			choose({ filter: next, ...(by && !underWay ? { order: by } : {}) }),
 		onOrder: (next) => choose({ order: next }),
@@ -264,8 +274,9 @@ const ANSWER_CHARACTER = 6.7;
 const LEAD_CHARACTER = 6.5;
 /** The lead's room around it: the names' inset on its left, its cell's on its right. */
 const LEAD_AROUND = 14;
-/** Under the lead, which side each answer is: `original → v21`, as the cells write it. */
-const sidesWordsOf = (a: string, b: string) => `${a} → ${b}`;
+/** Under the lead, which side each answer is: `original → v21`, as the cells write it; the original alone has its replays. */
+const sidesWordsOf = (a: string, b: string) =>
+	a === b ? "its replays" : `${a} → ${b}`;
 /** The column the lead stands over, read whole in its own type: it is no case's name, a mono one's width is not its. */
 const leadWidthOf = (a: string, b: string): number =>
 	Math.ceil(Math.max(LEAD.length, sidesWordsOf(a, b).length) * LEAD_CHARACTER) +
@@ -312,14 +323,34 @@ const answersLeastOf = (
 	);
 /** The narrowest a cell is with its answer short: `−100`, `▲`. */
 const COMPACT_LEAST = Math.ceil(4 * ANSWER_CHARACTER) + 1;
-/** `3 replays each`, or `17 replays` where the cases have not as many each. */
-const replaysWordsOf = (pairs: number, cases: number): string =>
-	cases && pairs % cases === 0
-		? `${countOf(pairs / cases, "replay")} each`
-		: countOf(pairs, "replay");
+/** ` · 3 replays each`, where every case has as many; nothing where they have not. */
+export const replaysWordsOf = (
+	pairs: readonly Pick<PairRow, "case" | "replays">[],
+): string => {
+	const counts = new Set(
+		Map.groupBy(pairs, (pair) => pair.case)
+			.values()
+			.map(replaysIn),
+	);
+	const [each] = counts;
+	return counts.size === 1 && each !== undefined
+		? ` · ${countOf(each, "replay")} each`
+		: "";
+};
 
-/** The room ` unstable` takes after a case's ± (experiment-page.css keeps it beside the name). */
-const UNSTABLE_WORD = 60;
+/** `12 cases`; with some picked for the version, those counted and those out of the count, `8 cases, 1 picked`; `1 case,
+ * picked` while there are no others (runs-cases-waves#D4). */
+const countedWordsOf = (
+	cases: number,
+	picked: number,
+	conversations: number,
+): string =>
+	picked && picked < cases
+		? `${casesWordsOf(cases - picked, conversations)}, ${picked} picked`
+		: `${casesWordsOf(cases, conversations)}${picked ? ", picked" : ""}`;
+
+/** The room `picked` takes after a case's name. */
+const PICKED_WORD = 56;
 /** A case's paired difference, and the room between two columns. */
 const DELTA = 58;
 const GAP = 6;
@@ -337,12 +368,14 @@ export function CaseList(props: {
 	/** What its pairs with no answer yet say. */
 	unanswered: Unanswered;
 	questions: ReadonlyMap<string, RubricCriterion>;
+	/** The question a version is told by; none before one is asked. */
+	mainQuestion?: string | undefined;
 	choice: CaseChoice;
 	shown?: string;
 	onPair: (pair: string) => void;
 }) {
 	const { pairs, a, b, cases, shown } = props;
-	const { order, byCase } = props.choice;
+	const { order, waves } = props.choice;
 	const list = useRef<HTMLDivElement>(null);
 	const bandBox = useRef<HTMLDivElement>(null);
 	// the band's height, which a pair brought into view keeps clear of, and the cases' width, which says names or numbers
@@ -368,28 +401,30 @@ export function CaseList(props: {
 			band,
 		);
 	}, [shown, b, band]);
-	const readings = pairs[0]?.readings ?? [];
-	const markOnly = Math.max(
-		nameWidthOf(cases.map((each) => each.case)),
+	const isOriginal = a === b;
+	// of the original, a replay left over is read on nothing
+	const readings = readingsOf(pairs);
+	const names = readings.map(({ reading }) => reading);
+	const picked = cases.filter((each) => each.picked);
+	const first = Math.max(
+		nameWidthOf(cases.map((each) => each.case)) +
+			(picked.length ? PICKED_WORD : 0),
 		leadWidthOf(a, b),
 	);
-	const answersLeast = answersLeastOf(readings, a, b);
-	const named = readings.map(({ reading }) =>
-		Math.max(answersLeast, identifierWidthOf(reading) + NAME_AROUND),
+	const answersLeast = isOriginal
+		? answersLeastOf(readings, REPLAY_PICKED.a, REPLAY_PICKED.b)
+		: answersLeastOf(readings, a, b);
+	const named = names.map((name) =>
+		Math.max(answersLeast, pieceWidthOf(name) + NAME_AROUND),
 	);
-	// `± unstable` beside a name where the criteria still fit named whole with it, the mark alone else; its room kept
-	// whether a case is unstable or not, so that none that turns unstable moves a name
-	const isUnstableSaid =
-		room === undefined || room >= casesWide(markOnly + UNSTABLE_WORD, named);
-	const first = isUnstableSaid ? markOnly + UNSTABLE_WORD : markOnly;
-	// the criteria named whole where they fit; else their numbers; else, their answers short too
+	// the criteria named where they fit, over lines at their hyphens; else their numbers; else, their answers short too
 	const fits = (leasts: number[]) =>
 		room === undefined || room >= casesWide(first, leasts);
-	const numbered = readings.map(() => answersLeast);
+	const numbered = names.map(() => answersLeast);
 	const isNumbered = !fits(named);
 	const isCompact = isNumbered && !fits(numbered);
 	const leasts = isCompact
-		? readings.map(() => COMPACT_LEAST)
+		? names.map(() => COMPACT_LEAST)
 		: isNumbered
 			? numbered
 			: named;
@@ -400,19 +435,24 @@ export function CaseList(props: {
 	const deltaOn =
 		"delta" in order.by
 			? order.by.delta
-			: "recorded" in order.by
-				? readings[0]?.reading
-				: undefined;
+			: isOriginal
+				? // there whatever is judged and however its cases go
+					(readings[0]?.reading ?? props.mainQuestion)
+				: "recorded" in order.by
+					? readings[0]?.reading
+					: undefined;
 	const caseCount = new Set(pairs.map((row) => row.case)).size;
 	return (
 		<section
 			data-component="NodeCases"
-			className={isUnstableSaid ? "unstable-said" : undefined}
 			style={
 				{
-					"--tracks": leasts
-						.map((least) => `minmax(${least}px, 1fr)`)
-						.join(" "),
+					// with no question asked, one track for how far each replay is
+					"--tracks":
+						leasts
+							// what is to improve is read first
+							.map((least, at) => `minmax(${least}px, ${at ? 1 : 1.5}fr)`)
+							.join(" ") || "minmax(0, 1fr)",
 					"--wide": `${casesWide(first, leasts)}px`,
 					"--first": `${first}px`,
 					"--delta": `${DELTA}px`,
@@ -421,13 +461,33 @@ export function CaseList(props: {
 			}
 		>
 			<div className="cases-h">
-				<h3>Cases</h3>
-				<span
-					className="xp-faint"
-					title="A pair is one replay of a case on each version. Each conversation counts once in a result, however many cases and pairs it has."
-				>
-					{casesWordsOf(caseCount, props.threads)} ·{" "}
-					{replaysWordsOf(pairs.length, caseCount)}
+				<h3>
+					<Explained
+						says={
+							<FactsTip
+								component="CasesTip"
+								title="Cases"
+								facts={[
+									{
+										name: "units",
+										says: "1 conversation, 1 case, several replays. Each conversation counts once in a result.",
+									},
+									{
+										name: "a row",
+										says: isOriginal
+											? "one replay of the original, or two judged against each other"
+											: `one pair: a replay of ${a === "original" ? "the original" : a} against one of ${b}`,
+									},
+								]}
+							/>
+						}
+					>
+						Cases
+					</Explained>
+				</h3>
+				<span className="xp-faint">
+					{countedWordsOf(caseCount, picked.length, props.threads)}
+					{replaysWordsOf(pairs)}
 				</span>
 				<span className="picks">
 					<ShowPick choice={props.choice} pairs={pairs} cases={cases} />
@@ -439,7 +499,7 @@ export function CaseList(props: {
 			<CasesBand
 				box={bandBox}
 				list={list}
-				readings={readings.map(({ reading }) => reading)}
+				names={names}
 				questions={props.questions}
 				isNumbered={isNumbered}
 				deltaOn={deltaOn}
@@ -447,20 +507,25 @@ export function CaseList(props: {
 				b={b}
 			/>
 			<div className="plist" data-component="CasePick" ref={list}>
-				{byCase.map(([name, rows]) => (
-					<CaseGrid
-						key={name}
-						name={name}
-						rows={rows}
-						summary={summaryOf.get(name)}
-						deltaOn={deltaOn}
-						a={a}
-						b={b}
-						unanswered={props.unanswered}
-						isCompact={isCompact}
-						{...(rows.some(({ id }) => id === shown) ? { shown } : {})}
-						onPair={props.onPair}
-					/>
+				{waves.map(({ n, byCase }) => (
+					<Fragment key={n ?? 0}>
+						{n !== undefined && <WaveBand n={n} byCase={byCase} />}
+						{byCase.map(([name, rows]) => (
+							<CaseGrid
+								key={name}
+								name={name}
+								rows={rows}
+								summary={summaryOf.get(name)}
+								deltaOn={deltaOn}
+								a={a}
+								b={b}
+								unanswered={props.unanswered}
+								isCompact={isCompact}
+								{...(rows.some(({ id }) => id === shown) ? { shown } : {})}
+								onPair={props.onPair}
+							/>
+						))}
+					</Fragment>
 				))}
 			</div>
 			<SidewaysBar of={list} />
@@ -494,13 +559,13 @@ function useSideways(
 
 /**
  * The criteria's names once over all the cases, on their tracks: at the panel's top while the cases are in sight, sideways
- * with them, by their bar, the keyboard or a sideways wheel over it. Where a name would take more than three lines, the
- * numbers the results give them; the name and the question in the tooltip.
+ * with them, by their bar, the keyboard or a sideways wheel over it. A name goes over lines at its hyphens; where its column
+ * can't hold even that, its place in the results; the name and the question in the tooltip.
  */
 function CasesBand(props: {
 	box: RefObject<HTMLDivElement | null>;
 	list: RefObject<HTMLDivElement | null>;
-	readings: readonly string[];
+	names: readonly string[];
 	questions: ReadonlyMap<string, RubricCriterion>;
 	isNumbered: boolean;
 	/** The criterion the cases' paired difference is on, when they go by one. */
@@ -529,29 +594,31 @@ function CasesBand(props: {
 				<div className="xp-band-grid">
 					<span className="pid">
 						{LEAD}{" "}
-						<small title="Each answer: the first version's, then the second's">
+						<small
+							title={
+								props.a === props.b
+									? undefined
+									: "Each answer: the first version's, then the second's"
+							}
+						>
 							{sidesWordsOf(props.a, props.b)}
 						</small>
 					</span>
-					{props.readings.map((reading, at) => (
-						<span key={reading}>
+					{props.names.map((name, at) => (
+						<span key={name}>
 							<CriterionName
-								name={reading}
-								asked={props.questions.get(reading)}
-								n={at + 1}
-								numberIs={props.isNumbered ? "alone" : "told"}
+								name={name}
+								asked={props.questions.get(name)}
+								{...(props.isNumbered ? { n: at + 1 } : { isBreakable: true })}
 							/>
 						</span>
 					))}
-					<span
-						className="delta"
-						title={
-							deltaOn === undefined
-								? undefined
-								: `${props.b} against ${props.a} on ${identifierOf(deltaOn)}, what the cases go by: above 0 better, below 0 worse.`
-						}
-					>
-						{deltaOn !== undefined && "Δ"}
+					<span className="delta">
+						{deltaOn !== undefined && (
+							<Explained says={deltaTipOf(props.a, props.b, deltaOn)}>
+								Δ
+							</Explained>
+						)}
 					</span>
 				</div>
 			</div>

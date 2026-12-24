@@ -1,57 +1,63 @@
-// A version's replays beside the original's, case by case: every pair a comparison of the two will have, those still to be
-// replayed too, so that nothing moves from the first replay to the last answer. What `try --until replays` leaves to read
-// together before any judge does.
+// A version's replays beside those of what it is judged against, case by case: every pair a comparison of the two will have, those still to be
+// replayed too, so that nothing moves from the first replay to the last answer.
 import { Cases } from "../cases";
-import type { ExperimentRecord, Records } from "../records";
-import { originalIn } from "./experiment-state";
+import { pairNamesOf } from "../compare";
+import type { ComparisonRecord, Records } from "../records";
+import { originalIn, referenceOf } from "./experiment-state";
 import { heldReplays } from "./held-replays";
+import { comparisonOf } from "./standing-comparison";
+import { addedByWave, pickedOf, wantedOf, wavesAsShown } from "./waves";
 
-interface ReplayPair {
+export interface ReplayPair {
 	/** The one a comparison of them all gives it. */
 	id: string;
 	case: string;
-	/** Each side's replay; none, it is still to come. */
+	/** Each side's replay; none, it is still to come: the original's own have no other side. */
 	a?: string;
 	b?: string;
 }
-
-/** An experiment's cases, worked on and then held back, in the order they were recorded. */
-export const casesAsRecorded = ({ setup }: ExperimentRecord): string[] => [
-	...setup.cases.tuning,
-	...(setup.cases.test ?? []),
-];
 
 export function replaysOf(
 	records: Records,
 	n: number,
 	version: string,
 ):
-	| { original: string; pairs: ReplayPair[]; conversations: number }
+	| {
+			against: string;
+			pairs: ReplayPair[];
+			/** Those its verdict will count; the picked ones' when alone. */
+			conversations: number;
+			picked: string[];
+	  }
 	| undefined {
 	const experiment = records.experiments.get(n);
 	if (!experiment) return undefined;
 	const { setup } = experiment;
 	const held = heldReplays(records, experiment);
-	const original = originalIn(records, experiment);
+	const against = referenceOf(records, experiment, version);
 	if (
-		version === original ||
-		(!setup.versions.includes(version) &&
-			!held.some((each) => each.version === version))
+		!setup.versions.includes(version) &&
+		!held.some((each) => each.version === version)
 	)
 		return undefined;
+	const isAlone = version === originalIn(records, experiment);
 	const on = (name: string, side: string) =>
 		held
 			.filter((each) => each.caseName === name && each.version === side)
 			.sort((one, other) => one.k - other.k);
 	// the order a comparison has its cases in, and its pairs: the first replay of the one beside the first of the other
-	const cases = Cases.named(records, setup.cases.tuning).sort((one, other) =>
+	const wanted = wantedOf(setup, version);
+	const cases = Cases.named(records, [...wanted.keys()]).sort((one, other) =>
 		one.name.localeCompare(other.name),
+	);
+	const nameOf = pairNamesOf(
+		wavesAsShown(records, addedByWave(setup, version)),
 	);
 	const pairs = cases
 		.flatMap(({ name }) => {
-			const sides = [on(name, original), on(name, version)] as const;
+			const sides = [on(name, against), on(name, version)] as const;
 			const most = Math.max(
-				setup.replays,
+				wanted.get(name) ?? 0,
 				Math.min(sides[0].length, sides[1].length),
 			);
 			const [a, b] = sides.map((its) => (at: number) => {
@@ -61,18 +67,46 @@ export function replaysOf(
 				return found?.sampleId;
 			});
 			return Array.from({ length: most }, (_, at) => ({
+				id: nameOf(name, at),
 				case: name,
 				a: a?.(at),
-				b: b?.(at),
+				b: isAlone ? undefined : b?.(at),
 			}));
 		})
 		.map(
-			(each, at): ReplayPair => ({
-				id: `p${at + 1}`,
+			(each): ReplayPair => ({
+				id: each.id,
 				case: each.case,
 				...(each.a ? { a: each.a } : {}),
 				...(each.b ? { b: each.b } : {}),
 			}),
 		);
-	return { original, pairs, conversations: Cases.countedOf(cases).threads };
+	const picked = pickedOf(setup, version);
+	const counted = cases.filter(({ name }) => !picked.includes(name));
+	return {
+		against,
+		pairs,
+		conversations: Cases.countedOf(counted.length ? counted : cases).threads,
+		picked,
+	};
+}
+
+/** The pairs a version was asked since its last judged comparison was drawn, a later wave still being replayed: none of them in it. */
+export function pairsSince(
+	records: Records,
+	{ setup }: ComparisonRecord,
+): ReplayPair[] {
+	const { experiment } = setup;
+	const own = records.experiments.get(experiment);
+	const replays = own && replaysOf(records, experiment, setup.b);
+	if (!own || !replays || setup.isConfirming) return [];
+	if (
+		replays.against !== setup.a ||
+		comparisonOf(records, own, setup.a, setup.b)?.setup.rubric !== setup.rubric
+	)
+		return [];
+	const drawn = Map.groupBy(setup.pairs, (each) => each.case);
+	return [...Map.groupBy(replays.pairs, (each) => each.case)].flatMap(
+		([name, pairs]) => pairs.slice(drawn.get(name)?.length ?? 0),
+	);
 }

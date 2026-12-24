@@ -1,18 +1,16 @@
-// An experiment `start --dry-run` drafted or checked, not started (prototype setup-progress): on its line in the
-// list, the next of its four steps; on its own page, each step in the CLI's own words and, once checked, the mix of
-// cases it chose against the one its balance wants.
-import type { BalanceValue, ExperimentSetup } from "@graph-bench/contracts";
-import { budgetOf, countOf } from "../lib/amount-words";
+// An experiment drafted, not started (prototype setup-progress): on its line in the list, the next of its three steps; on
+// its own page, each step in the CLI's own words.
+import type { ExperimentSetup } from "@graph-bench/contracts";
+import { budgetOf } from "../lib/amount-words";
 import { lastWordsOf } from "./verdict-figures";
 import "./setup-steps.css";
 
-const STEPS = ["drafted", "questions", "checked", "budget"] as const;
+const STEPS = ["drafted", "questions", "budget"] as const;
 
 const NEXT: Record<ExperimentSetup["done"], string> = {
 	1: "next: write its questions",
-	2: "next: check it",
-	3: "next: the person's yes to a budget",
-	4: "ready",
+	2: "next: the person's yes to a budget",
+	3: "ready",
 };
 
 /** On its line in the list: what comes next; ready, that word alone (T123 V2-21: results, not sentences). */
@@ -37,30 +35,19 @@ export const SetupGoal = ({ setup }: { setup: ExperimentSetup }) =>
 		</>
 	);
 
-/** A value its balance has fewer of than it wants. */
-const isShort = ({ chosen, wanted }: BalanceValue) => chosen < wanted;
-
-const labelOf = (key: string, { value }: BalanceValue) => `${key}:${value}`;
-
 function StepWords(props: {
 	step: (typeof STEPS)[number];
 	setup: ExperimentSetup;
 	now: number;
 }) {
 	const { setup, now } = props;
-	const { done, file, checked, budget, questions } = setup;
+	const { done, file, budget, questions } = setup;
 	switch (props.step) {
 		case "drafted":
 			return (
 				<>
-					<code>{file}</code>, drafted from{" "}
-					{countOf(setup.drafted.kept, "recorded case")} of {setup.graph}
-					{setup.drafted.models.length > 0 && (
-						<>
-							{" "}
-							· may pay for <code>{setup.drafted.models.join(", ")}</code>
-						</>
-					)}{" "}
+					<code>{file}</code> · {setup.graph}
+					{setup.step && ` · ${setup.step}`}{" "}
 					<span className="sp-faint">
 						· {lastWordsOf(setup.drafted.at, now)}
 					</span>
@@ -78,99 +65,16 @@ function StepWords(props: {
 					{questions.mustNotWorsen} must not worsen
 				</>
 			);
-		case "checked": {
-			if (!checked)
-				return "your agent checks it once the questions are written";
-			const short = (checked.balance?.values ?? []).filter(isShort);
-			return (
-				<>
-					{checked.chosen} chosen of {checked.of}
-					{short.length > 0 && checked.balance && (
-						<span className="sp-short">
-							{" "}
-							· short:{" "}
-							{short
-								.map(
-									(each) =>
-										`${labelOf(checked.balance?.key ?? "", each)} by ${each.wanted - each.chosen}`,
-								)
-								.join(", ")}
-						</span>
-					)}
-					{checked.stale > 0 && <> · {checked.stale} stale, not replayed</>}
-					{checked.outside.length > 0 && (
-						<>
-							{" "}
-							· {countOf(checked.outside.length, "read")} outside the seed, in{" "}
-							{checked.outside.map((namespace) => (
-								<code key={namespace}>{namespace} </code>
-							))}
-						</>
-					)}
-				</>
-			);
-		}
 		case "budget":
 			return budget.given !== undefined ? (
 				<>{budgetOf(budget.given)} for this project</>
 			) : (
-				<>
-					{budget.needed === undefined
-						? "once checked, what it costs"
-						: `needs about ${budgetOf(budget.needed)}`}
-					: your yes to a budget, given through your agent
-				</>
+				"your yes to a budget, given through your agent"
 			);
 	}
 }
 
-/** The cases picked, spread evenly over the balance key's values: per value how many, a bar against its even share. */
-function CaseMix(props: {
-	balance: NonNullable<NonNullable<ExperimentSetup["checked"]>["balance"]>;
-}) {
-	const { key, values } = props.balance;
-	const picked = values.reduce((sum, { chosen }) => sum + chosen, 0);
-	return (
-		<div className="sp-mix" data-component="CaseMix">
-			<h4>
-				{countOf(picked, "case")}, spread evenly by <code>{key}</code>
-			</h4>
-			<div className="sp-mix-grid">
-				{values.map((each) => (
-					<div key={each.value} className="sp-mix-row">
-						<code>{each.value}</code>
-						<span
-							className="sp-bar"
-							title={`an even share is ${countOf(each.wanted, "case")}`}
-						>
-							<i
-								style={{
-									width: `${Math.min(100, (100 * each.chosen) / (each.wanted || 1))}%`,
-								}}
-							/>
-						</span>
-						<span>
-							{countOf(each.chosen, "case")}
-							{isShort(each) && (
-								<span className="sp-short">
-									{" "}
-									· {each.wanted - each.chosen} short
-								</span>
-							)}
-						</span>
-					</div>
-				))}
-			</div>
-			{values.some(isShort) && (
-				<p className="sp-more">
-					more would come from new conversations recorded with your app
-				</p>
-			)}
-		</div>
-	);
-}
-
-/** On the draft's page: the four steps, done, next or to do, then the start; beside them the mix once checked. */
+/** On the draft's page: the three steps, done, next or to do, then the start. */
 export function SetupSteps(props: { setup: ExperimentSetup; now: number }) {
 	const { setup } = props;
 	const markOf = (at: number) =>
@@ -179,7 +83,6 @@ export function SetupSteps(props: { setup: ExperimentSetup; now: number }) {
 			: at === setup.done
 				? { kind: "now", mark: "●", said: "next" }
 				: { kind: "todo", mark: "○", said: "to do" };
-	const balance = setup.checked?.balance;
 	return (
 		<div className="sp-steps" data-component="SetupSteps">
 			<ol>
@@ -209,15 +112,6 @@ export function SetupSteps(props: { setup: ExperimentSetup; now: number }) {
 					</span>
 				</li>
 			</ol>
-			{balance ? (
-				<CaseMix balance={balance} />
-			) : (
-				!setup.checked && (
-					<div className="sp-faint sp-words">
-						The mix of cases shows once it is checked.
-					</div>
-				)
-			)}
 		</div>
 	);
 }

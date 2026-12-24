@@ -1,35 +1,32 @@
-// A whole graph's cases (store-capture §3, §3a, §6): chosen from its pool by `cases: { from, tags, balance, at most }`,
+// A whole graph's cases (store-capture §3, §3a, §6): all of its pool, narrowed by `cases: { from, tags }`,
 // each an invocation kept while recording was on, replayed as its input on a new thread on a private store seeded as it
-// started. Stale entries are kept apart and named; what a replay can't reproduce is told per case, never silently.
+// started. What a replay can't reproduce is told per case, never silently.
 import {
 	type CasesFromPool,
 	LARGE_NAMESPACE_ITEMS,
-	type PoolEntry,
 	type StoreItem,
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
+import {
+	isUnder,
+	searchOutsideSeedHint,
+	seedDeclaredIn,
+	seedMissLines,
+} from "../capture";
 import { REPLAYABLE_GRAPHS_HINT } from "../lib/replayable-graphs-hint";
 import {
 	type CaseRecord,
 	type CaseSeed,
 	type EntryRecord,
 	type Records,
-	type RunFacts,
 	runIdsOf,
 	seedTemplated,
 } from "../records";
-import type { CaseRefusal } from "./case-extraction";
-import { type CaseSource, caseSourcesOf, sourceText } from "./case-sources";
-import { proposedMix, tagValueOf } from "./proposed-mix";
+import { caseSourcesOf, isRunOf, type WhileOpen } from "./case-sources";
+import { type ListedCase, sameOf, tagValueOf } from "./fair-order";
 import type { RecordedCases } from "./recorded-cases";
-import {
-	isUnder,
-	searchOutsideSeedHint,
-	seedDeclaredIn,
-	seedMissLines,
-} from "./seed-placeholders";
 
-/** T113: what a replay sends without, said by the dry run and by show: the configurable's keys left out at capture,
+/** T113: what a replay sends without, said by start and by show: the configurable's keys left out at capture,
  * named, never their values. */
 export const secretShapedLine = (paths: readonly string[]): string =>
 	`configurable: ${paths.length} key${paths.length === 1 ? "" : "s"} left out at capture (secret-shaped): ${paths.map((path) => path.replace(/^configurable\./, "")).join(", ")}; a replay sends it without them`;
@@ -38,229 +35,59 @@ export const secretShapedLine = (paths: readonly string[]): string =>
 const RUNS_READ = 5_000;
 
 export interface PooledCases extends RecordedCases {
-	/** What a replay of the chosen cases does not reproduce, a line each: told, never refused. */
+	/** What a replay of the cases looked into does not reproduce, a line each: told, never refused. */
 	told: string[];
-	/** The pool's entries `from` and `tags` gave, stale ones included. */
-	of: number;
-	stale: number;
-	/** What the mix lacks (`0 picked of 2 recorded with stage:full · 8 short`). */
-	lacking: string[];
-	balance?: {
-		key: string;
-		values: { value: string; chosen: number; wanted: number; kept: number }[];
-	};
-	/** The hosts and nodes the chosen cases reached outside the process, `node → host`. */
+	/** The hosts and nodes those cases reached outside the process, `node → host`. */
 	outside: string[];
-	/** Pinning a dry run's list: how many the mix would choose now beside it. */
-	grew?: number;
-	/** PK-1: the conversations the chosen cases come from, of those the replayable entries `from` and `tags` gave. */
-	conversations: { chosen: number; of: number };
 }
 
-export interface PoolAsked {
-	/** The `dataVersion` of the version replays run at, and its name (`the original`, `v4`). */
-	dataVersion?: string;
-	/** The dataVersion is the version's committed gbench.json's, not this checkout's: recording again cannot reach it (T69). */
-	isCommitsOwn?: boolean;
-	versionName: string;
-	/** Kept in the records, the seed pinned; else only told. */
-	isKept: boolean;
-	/** The cases a dry run chose, by run: those pinned, whatever the pool kept since. */
+export interface PoolAsked extends WhileOpen {
+	/** The cases looked into, by name, their seeds and their runs read whole; none, only listed. */
 	only?: readonly string[];
 }
 
-type Pooled = PoolEntry & { entry: string; startedAt: string };
+type Pooled = ReturnType<Records["poolOf"]>[number];
 
 export function pooledCases(
 	records: Records,
 	graph: string,
 	pick: CasesFromPool,
-	asked: PoolAsked,
+	{ only = [], ...open }: PoolAsked,
 ): PooledCases {
 	const sources = caseSourcesOf(pick.from) ?? [];
-	const heads = records.runs.heads({ graphId: graph, limit: RUNS_READ });
-	const runOf = new Map(heads.map((run) => [run.name, run]));
-	const missing = sources.flatMap((source) =>
-		source.kind === "graph" && source.graph !== graph
-			? [`${source.graph} is another graph than work_on ${graph}`]
-			: [],
+	const pool = records.poolOf(graph, (run) =>
+		sources.some((source) => isRunOf(source, run, open)),
 	);
-	const pool = records
-		.poolOf(graph, asked.dataVersion)
-		.filter((entry) =>
-			sources.some((source) => isFromSource(source, entry, runOf, records)),
-		);
-	for (const source of sources)
-		if (
-			source.kind !== "graph" &&
-			!pool.some((entry) => isFromSource(source, entry, runOf, records))
-		)
-			missing.push(`${sourceText(source)} holds no recorded case of ${graph}`);
 	const tagged = pool.filter((entry) =>
 		(pick.tags ?? []).every((tag) => entry.tags.includes(tag)),
 	);
-	// T131: a conversation is its group, else its root application entry's thread, as Cases.threadsOf counts them
-	const conversationKeyOf = (entry: Pooled) =>
-		tagValueOf(entry.tags, "group") ||
-		conversationOf(records, records.entries.get(entry.entry)) ||
-		entry.entry;
-	const mix = proposedMix(tagged, pick, conversationKeyOf);
-	const pinned = asked.only && caseNow(records, graph, tagged, asked.only);
-	const chosen = new Set(pinned?.chosen ?? mix.chosen);
-	const picked = tagged.filter((entry) => chosen.has(entry.case));
-	const stale = tagged.filter((entry) => entry.stale);
-	const nameOf = freeNamesOf(records, graph, picked);
-	const found: PooledCases = {
-		cases: picked.map((entry) =>
-			caseOf(records, graph, entry, asked.isKept, nameOf),
-		),
-		refused: stale.map((entry) => staleRefusal(entry, asked)),
-		silent: [],
-		runs: [],
-		missing,
-		told: pinned?.told ?? [],
-		of: tagged.length,
-		stale: stale.length,
-		lacking: [
-			...mix.missing,
-			...staleLacking(stale, pick.balance, mix.missing, asked.dataVersion),
-		],
-		...(pick.balance ? { balance: balanceOf(tagged, pick, mix.chosen) } : {}),
-		outside: [],
-		conversations: {
-			chosen: new Set(picked.map(conversationKeyOf)).size,
-			of: new Set(tagged.filter((entry) => !entry.stale).map(conversationKeyOf))
-				.size,
-		},
-		...(asked.only
-			? { grew: mix.chosen.filter((name) => !chosen.has(name)).length }
-			: {}),
-	};
-	toldOf(records, found, picked, runOf);
-	return found;
-}
-
-/**
- * A dry run's list as the pool counts it now: a case it named that is another's history since (T89: the same case on
- * another thread) taken as that one, told; never lost.
- */
-function caseNow(
-	records: Records,
-	graph: string,
-	pool: readonly Pooled[],
-	names: readonly string[],
-): { chosen: string[]; told: string[] } {
-	const told: string[] = [];
-	const chosen = names.map((name) => {
-		if (pool.some((entry) => entry.case === name)) return name;
-		const run = records.runs.get({ graphId: graph, name });
-		const entry = run && records.entries.ofRun(run.runId);
-		if (!entry) return name;
-		const { inputHash, snapshotHash } = records.entries.hashesOf(entry);
-		const same = pool.find(
-			(each) =>
-				each.inputHash === inputHash && each.snapshotHash === snapshotHash,
-		);
-		if (!same) return name;
-		told.push(
-			`${name} is now the same case as ${same.case} (another thread): ${same.case} taken`,
-		);
-		return same.case;
+	const nameOf = namesOf(records, graph, tagged);
+	const listed = tagged.map((entry): ListedCase => {
+		const group = tagValueOf(entry.threadTags, "group");
+		return {
+			name: nameOf(entry),
+			run: entry.case,
+			// T131: its thread's group, else its root application entry's thread, as `conversationOf` reads the case it makes
+			conversation: group || entry.rootThread,
+			thread: entry.rootThread,
+			...(group ? { group } : {}),
+			startedAt: entry.startedAt,
+			sameAs: sameOf(entry),
+		};
 	});
-	return { chosen, told };
-}
-
-/** Whether an entry is one an address of `from` names. */
-function isFromSource(
-	source: CaseSource,
-	entry: Pooled,
-	runOf: ReadonlyMap<string, RunFacts>,
-	records: Records,
-): boolean {
-	switch (source.kind) {
-		case "graph":
-			return source.graph === entry.graph;
-		case "recording":
-			return runOf.get(entry.case)?.recording === source.n;
-		case "thread": {
-			const thread =
-				records.entries.get(entry.entry)?.thread ??
-				runOf.get(entry.case)?.threadId;
-			return Boolean(thread?.startsWith(source.id));
-		}
-		case "run":
-			return source.graph === entry.graph && source.run === entry.case;
-	}
-}
-
-/** `r4 recorded under dataVersion "3", the original declares "4": stale; record it again`; never advice that cannot help. */
-const staleRefusal = (
-	entry: PoolEntry,
-	{ dataVersion, versionName, isCommitsOwn }: PoolAsked,
-): CaseRefusal => ({
-	source: entry.case,
-	why: `recorded under ${entry.dataVersion === undefined ? "no dataVersion" : `dataVersion "${entry.dataVersion}"`}, ${versionName} declares ${dataVersion === undefined ? "none" : `"${dataVersion}"`}: stale; ${isCommitsOwn ? `declare "${dataVersion}" in this checkout's gbench.json and record it again` : "record it again"}`,
-});
-
-/**
- * `stale: 6 of 8 with stage:full; the mix lacks stage:full`, for each value stale entries took from the mix; every one
- * kept before a dataVersion was declared, said so and why first (T85).
- */
-function staleLacking(
-	stale: readonly PoolEntry[],
-	balance: string | undefined,
-	lacking: readonly string[],
-	dataVersion: string | undefined,
-): string[] {
-	if (!stale.length) return [];
-	const isFirstDeclared =
-		dataVersion !== undefined &&
-		stale.every((entry) => entry.dataVersion === undefined);
-	const first = isFirstDeclared
-		? [
-				`stale: ${stale.length} recorded before dataVersion "${dataVersion}" was declared, never replayed: a store recorded under none is not known to hold what "${dataVersion}" says; record them again`,
-			]
-		: [];
-	if (!balance)
-		return first.length ? first : [`stale: ${stale.length}, never replayed`];
-	const byValue = Map.groupBy(stale, (entry) =>
-		tagValueOf(entry.tags, balance),
-	);
-	return [
-		...first,
-		...[...byValue].map(([value, held]) => {
-			const tag = `${balance}:${value}`;
-			return `stale: ${held.length} with ${tag}${lacking.some((each) => each.includes(` with ${tag} · `)) ? `; the mix lacks ${tag}` : ""}`;
-		}),
-	];
-}
-
-function balanceOf(
-	tagged: readonly PoolEntry[],
-	{ balance = "" }: CasesFromPool,
-	chosen: readonly string[],
-): NonNullable<PooledCases["balance"]> {
-	const values = [
-		...new Set(
-			tagged.map((entry) => tagValueOf(entry.tags, balance)).filter(Boolean),
-		),
-	];
-	const isChosen = new Set(chosen);
-	const wanted = Math.ceil(chosen.length / Math.max(1, values.length));
-	return {
-		key: balance,
-		values: values.map((value) => {
-			const held = tagged.filter(
-				(entry) => tagValueOf(entry.tags, balance) === value,
-			);
-			return {
-				value,
-				chosen: held.filter((entry) => isChosen.has(entry.case)).length,
-				wanted,
-				kept: held.length,
-			};
-		}),
+	const looked = new Set(only);
+	const picked = tagged.filter((entry) => looked.has(nameOf(entry)));
+	const found: PooledCases = {
+		cases: picked.map((entry) => caseOf(records, graph, entry, nameOf(entry))),
+		listed,
+		refused: [],
+		silent: [],
+		callsUnkept: [],
+		told: [],
+		outside: [],
 	};
+	if (picked.length) toldOf(records, graph, found, picked);
+	return found;
 }
 
 /** The store as the invocation started on it, and what that covers: each namespace whole, each searched prefix's subtree,
@@ -291,40 +118,26 @@ function seedOf(records: Records, entry: EntryRecord): CaseSeed {
 		runIdsOf(entry),
 	);
 }
-/** The case of a pool entry: held already when an experiment pinned it, else drafted, and pinned when kept. */
-/** T131: an entry's conversation is its root application entry's thread, else that root's run id; never the nested
- * call's own config or anything of its input. */
-function conversationOf(
-	records: Records,
-	entry: EntryRecord | undefined,
-): string | undefined {
-	if (!entry) return undefined;
-	const root =
-		entry.root === entry.entry ? entry : records.entries.get(entry.root);
-	return root?.thread ?? root?.runId ?? entry.thread;
-}
 
+/** The case of a pool entry: held already when an experiment pinned it, else drafted. */
 function caseOf(
 	records: Records,
 	graph: string,
 	pooled: Pooled,
-	isKept: boolean,
-	nameOf: (run: string) => string,
+	name: string,
 ): CaseRecord {
 	const held = records.cases.ofTask(graph, pooled.case, pooled.entry);
 	if (held) return held;
 	const entry = records.entries.get(pooled.entry) as EntryRecord;
 	const run = records.runs.get({ graphId: graph, name: pooled.case });
-	const group = tagValueOf(pooled.tags, "group");
-	const draft: Omit<CaseRecord, "added"> = {
-		name: nameOf(pooled.case),
+	const group = tagValueOf(pooled.threadTags, "group");
+	return {
+		name,
 		graph,
 		node: graph,
 		namespace: "",
 		sourceRun: pooled.case,
-		...(conversationOf(records, entry)
-			? { thread: conversationOf(records, entry) }
-			: {}),
+		thread: pooled.rootThread,
 		taskId: entry.entry,
 		step: 0,
 		input: entry.input,
@@ -338,9 +151,8 @@ function caseOf(
 		seed: seedOf(records, entry),
 		...(group ? { group } : {}),
 		...(entry.recursionLimit ? { recursionLimit: entry.recursionLimit } : {}),
+		added: "",
 	};
-	if (isKept) records.cases.add(draft);
-	return { ...draft, added: "" };
 }
 
 /** The names a scheme gives a run: `r4`, then `<graph>-r4`, then `<graph>-r4-<k>`. */
@@ -351,33 +163,51 @@ const namingsOf = (graph: string, run: string) => (k: number) =>
 	);
 
 /**
- * V5-m9: the names of one draw's new cases, one scheme for them all: `r4`; `<graph>-r4` for every one where a step case
- * has one of their names already; past that, each the first free.
+ * V5-m9: the names of a pool's cases, those pinned already theirs, the others by one scheme for them all: `r4`;
+ * `<graph>-r4` for every one where a step case has one of their names already; past that, each the first free.
  */
-function freeNamesOf(
+function namesOf(
 	records: Records,
 	graph: string,
-	picked: readonly Pooled[],
-): (run: string) => string {
-	const isFree = (name: string) => !records.cases.get(name);
-	const fresh = picked
-		.filter(({ case: run, entry }) => !records.cases.ofTask(graph, run, entry))
+	pool: readonly Pooled[],
+): (entry: Pooled) => string {
+	const there = records.cases.names();
+	const taken = new Set(there.map(({ name }) => name));
+	const isFree = (name: string) => !taken.has(name);
+	const heldAs = new Map(
+		there
+			.filter((each) => each.graph === graph)
+			.map(({ sourceRun, taskId, name }) => [`${sourceRun}\n${taskId}`, name]),
+	);
+	const heldName = ({ case: run, entry }: Pooled) =>
+		heldAs.get(`${run}\n${entry}`);
+	const fresh = pool
+		.filter((each) => !heldName(each))
 		.map(({ case: run }) => namingsOf(graph, run));
 	const scheme = [1, 2].find((k) => fresh.every((named) => isFree(named(k))));
-	return (run) => {
-		const named = namingsOf(graph, run);
-		if (scheme) return named(scheme);
-		for (let k = 1; ; k++) if (isFree(named(k))) return named(k);
-	};
+	const names = new Map(
+		pool.map((each) => {
+			const named = namingsOf(graph, each.case);
+			let k = scheme ?? 1;
+			while (!scheme && !isFree(named(k))) k++;
+			return [each.entry, heldName(each) ?? named(k)] as const;
+		}),
+	);
+	return ({ entry }) => names.get(entry) ?? "";
 }
 
 /** What a replay of the chosen cases won't reproduce (§6, §7), each said once with the cases it holds for. */
 function toldOf(
 	records: Records,
+	graph: string,
 	found: PooledCases,
 	picked: readonly Pooled[],
-	runOf: ReadonlyMap<string, RunFacts>,
 ): void {
+	const runOf = new Map(
+		records.runs
+			.heads({ graphId: graph, limit: RUNS_READ })
+			.map((run) => [run.name, run]),
+	);
 	const byReason = new Map<string, string[]>();
 	const tell = (why: string, name: string) =>
 		byReason.set(why, [...(byReason.get(why) ?? []), name]);

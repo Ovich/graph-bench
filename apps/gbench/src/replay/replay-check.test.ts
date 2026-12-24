@@ -15,7 +15,7 @@ import { git } from "../lib/git-fixture";
 import { processIsAlive } from "../lib/process-alive";
 import { type CaseRecord, Records } from "../records";
 import { Versions, type VersionsAt } from "../versions";
-import { checkReplay, isDrawn } from "./replay-check";
+import { checkVersion, isDrawn } from "./replay-check";
 
 const root = mkdtempSync(join(tmpdir(), "gbench-replay-check-"));
 const fixtures = join(import.meta.dir, "..", "versions", "fixtures").replaceAll(
@@ -71,16 +71,22 @@ async function projectServing(name: string, mode: string) {
 		startedAt: clock().toISOString(),
 		calls: 1,
 	});
-	const at = { records, folder: repo } as VersionsAt;
-	const check = () =>
-		checkReplay(at, records.cases.get("c1") as CaseRecord, "original", {
-			hook: {
-				nodeFile: "",
-				nodeOptionsFor: () => "",
-				refusalIn: () => undefined,
+	const notes: string[] = [];
+	const at = { records, folder: repo, notes } as VersionsAt;
+	const check = (changed: Partial<CaseRecord> = {}) =>
+		checkVersion(
+			at,
+			"original",
+			[{ ...(records.cases.get("c1") as CaseRecord), ...changed }],
+			{
+				hook: {
+					nodeFile: "",
+					nodeOptionsFor: () => "",
+					refusalIn: () => undefined,
+				},
 			},
-		});
-	return { records, check, repo, home: join(root, `${name}-home`) };
+		);
+	return { records, check, notes, repo, home: join(root, `${name}-home`) };
 }
 
 test("on a stopped version its server is started and waited for, its graphs read once they load: the case can be replayed there", async () => {
@@ -111,7 +117,20 @@ test("a node is found in the drawing by its first two levels; a subgraph drawn w
 	expect(isDrawn(sent, ["review", "think"])).toBe(false);
 });
 
-test("C3-3: a server whose schemas take seconds is started once: every case after the first is checked on it, never on a server started again", async () => {
+test("a step that is gone is refused; a state field its cases hold and it lacks is said, and the version replayed all the same", async () => {
+	const { check, notes } = await projectServing("look", "slow-schemas 0");
+	await expect(check({ node: "review" })).rejects.toThrow(
+		"not replayable: original's agent_js has no node review",
+	);
+	expect(notes).toEqual([]);
+	const target = await check({ input: { topic: "x", tone: "warm" } });
+	expect(target.steps).toEqual(["plan", "write"]);
+	expect(notes).toEqual([
+		"original's agent_js has no state field tone, which its cases hold: replayed without",
+	]);
+}, 60_000);
+
+test("C3-3: a server whose schemas take seconds is started once: every look after the first is on it, never on a server started again", async () => {
 	const { check, records } = await projectServing(
 		"slow-schemas",
 		"slow-schemas 4000",

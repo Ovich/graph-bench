@@ -10,13 +10,13 @@ setDefaultTimeout(120_000);
 
 test("V5-2: exp:<n>/<version> it never tried is refused with its versions, exit 2, never an empty panel nor a graph", async () => {
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(
 		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
 	);
 	const other = join(shop.folder, "other.yaml");
 	writeFileSync(other, FILE);
-	await shop.judged(shop.start({}, other));
+	await shop.start({}, other);
 	const show = (address: string) =>
 		showAnyVerb(shop.context, {
 			verb: "show",

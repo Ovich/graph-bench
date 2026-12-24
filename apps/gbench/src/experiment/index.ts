@@ -1,45 +1,57 @@
 // experiment (the evaluations design): one file, the person's goal and the agent's questions; its conversations split and
 // kept; the original and each version replayed, judged blind, its verdict. It never waits for the person, and tells the
 // truth instead of forbidding. compare/ judges what it hands it; lab/ never imports it (node-replay#D8).
-import type { ExperimentState } from "@graph-bench/contracts";
+import type { ComparisonState, ExperimentState } from "@graph-bench/contracts";
+import { Compare } from "../compare";
 import { type Records, versionNumbersOf } from "../records";
 import { experimentOfVersion, ownPrefix, stateOf } from "./experiment-state";
 import { isFirstAsked } from "./first-asked";
 import { calibratedOf } from "./labels";
+import { itselfOf } from "./original-alone";
+import { originalReplaysOf } from "./original-replays";
 import { purgeExperiment } from "./purge-experiment";
-import { casesAsRecorded, replaysOf } from "./replay-pairs";
+import { pairsSince, replaysOf } from "./replay-pairs";
+import { casesUsed } from "./waves";
 import { Work } from "./work";
 
 export { finishVerbOf } from "./finish-verb";
-export { Halts } from "./halts";
 export { judgeVerbOf } from "./judge-verb";
-export { Overview } from "./overview";
-export { setAsideVerb } from "./set-aside";
+export { type ExperimentShown, Overview } from "./overview";
 export { isExperimentAddress, showExperiment } from "./show-verb";
-export { startVerbOf } from "./start-verb";
+export { startVerb } from "./start-verb";
 export { tryVerbOf } from "./try-verb";
 export {
 	bareVersionMissOf,
 	inOwnNumbers,
 	numberedCommitOf,
+	thrownInOwnNumbers,
 } from "./version-numbers";
-export { whyVerb } from "./why-verb";
 
 export const Experiment = {
 	stateOf,
 	/** The prefix of every replay id under experiment `n`, `exp:<n>/`. */
 	ownPrefix,
-	/** An experiment as its labels are read: its questions and the cases nobody is asked. */
+	/** An experiment as its labels are read: its questions. */
 	calibrated: calibratedOf,
 	/** A question as it was first asked, under a name of its own beside the one in force. */
 	isFirstAsked,
 	/** The experiment a version is read in: the running one, else the newest that holds it. */
 	ofVersion: experimentOfVersion,
-	/** A version's replays beside the original's, case by case, those to come too, before any judge. */
-	replaysOf,
-	casesAsRecorded: (records: Records, n: number): string[] => {
+	/** The original against itself: how far chance alone moves it; none before it was judged so. */
+	itself: (records: Records, n: number): ComparisonState | undefined => {
 		const record = records.experiments.get(n);
-		return record ? casesAsRecorded(record) : [];
+		const judged = record && itselfOf(records, record);
+		return judged && Compare.stateOf(records, judged.n);
+	},
+	/** A version's replays beside those of what it is judged against, case by case, those to come too, before any judge; the original's alone. */
+	replaysOf,
+	/** The original's, two judged against each other together. */
+	originalReplaysOf,
+	/** Those asked since its newest comparison was drawn, a later wave under way. */
+	pairsSince,
+	casesUsed: (records: Records, n: number): string[] => {
+		const record = records.experiments.get(n);
+		return record ? casesUsed(record.setup) : [];
 	},
 	/** Experiment `n`'s own numbering of its versions (T16): as it shows them, and as they are kept. */
 	versionNumbers: (records: Records, n: number) =>

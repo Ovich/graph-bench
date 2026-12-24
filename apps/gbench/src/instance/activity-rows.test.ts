@@ -55,7 +55,7 @@ test("D2-11: the recording's status read 7 times is one Activity row; once somet
 
 test("D3-2: one `record on` is one act in Activity: the bench's on line is said by the verb's, and the same status read after it is no new row", async () => {
 	const { ask, askWith, rowsOn } = instanceOver();
-	await askWith("record", ["on"], { ok: "yes, record" });
+	await askWith("record", ["on"], {});
 	const [bench, agent, ...more] = rowsOn();
 	expect(more).toHaveLength(0);
 	// the page folds a row said by a verb into the verb's line that follows it (v2-F2 (b))

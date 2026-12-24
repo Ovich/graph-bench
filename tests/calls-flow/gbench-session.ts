@@ -42,8 +42,10 @@ interface VerbResult {
  * never holds them. `bare` runs one verb without them.
  */
 export function gbenchSession(send: Record<string, string> = {}) {
-	const scratch = mkdtempSync(join(tmpdir(), "gb-calls-flow-"));
+	// short, and the bench's home in it: a version's Python packages pass Windows' 260 characters under longer ones
+	const scratch = mkdtempSync(join(tmpdir(), "gb-"));
 	const home = join(scratch, "home");
+	const benchHome = join(scratch, "b");
 	const folder = join(scratch, "folder");
 	mkdirSync(home, { recursive: true });
 	mkdirSync(folder, { recursive: true });
@@ -53,7 +55,7 @@ export function gbenchSession(send: Record<string, string> = {}) {
 		...inherited,
 		HOME: home,
 		USERPROFILE: home,
-		GBENCH_HOME: join(home, ".graph-bench"),
+		GBENCH_HOME: benchHome,
 		GBENCH_NO_HUB: "1",
 		NO_COLOR: "1",
 		COLUMNS: "200",
@@ -69,7 +71,7 @@ export function gbenchSession(send: Record<string, string> = {}) {
 		// by the call that starts the instance, without the send variables (key-per-send#1251)
 		if (!recording && args[0] !== "--stop") {
 			recording = true;
-			await verbOf(["record", "on", "--ok", "yes"], false);
+			await verbOf(["record", "on"], false);
 		}
 		// CLI decision 2: a graph's first run with no cap set goes on the person's yes; these runs are the stand-in's, $0
 		const typed =
@@ -94,6 +96,8 @@ export function gbenchSession(send: Record<string, string> = {}) {
 	const gbench = (...args: string[]) => verbOf(args, true);
 	return {
 		folder,
+		/** Where its records are, for a test that writes some before the first verb. */
+		benchHome,
 		gbench,
 		/** One verb without the send variables, as from a shell with no key (key-per-send#1251). */
 		bare: (...args: string[]) => verbOf(args, false),

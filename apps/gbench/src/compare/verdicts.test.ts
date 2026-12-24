@@ -1,8 +1,8 @@
 // Cases of one thread count as one in a verdict and for the fewest it needs; what a guardrail says; which bar is read.
 import { expect, test } from "bun:test";
-import { standingWordOf } from "@graph-bench/contracts";
+import { fewWordsOf } from "@graph-bench/contracts";
 import type { ComparisonSetup } from "../records";
-import { heldToSpread, verdictsOf } from "./verdicts";
+import { verdictsOf } from "./verdicts";
 
 /** `cases` cases of one check: all fail on `a` and pass on `b`, but `lost`, the other way round. */
 const readOf = (
@@ -20,7 +20,6 @@ const readOf = (
 		selfCheck: false,
 		rubric: 1,
 		confidence: 0.95,
-		least: 6,
 		tried: 1,
 		threads: Object.fromEntries(names.map((name) => [name, name])),
 		criteria: [
@@ -143,7 +142,6 @@ test("worse is read at 95 % whatever the bar, better at the bar: judging again w
 				b: "v2",
 				selfCheck: false,
 				confidence,
-				least: 8,
 				criteria: [
 					{ name: "kind", asks: "?", grader: "single", nodes: ["reply"] },
 				],
@@ -191,78 +189,145 @@ test("worse is read at 95 % whatever the bar, better at the bar: judging again w
 	expect(strict?.difference?.high).toBeLessThan(0);
 });
 
-test("T14: a result inside the original's own spread reads not yet sure (T51), never better or worse; outside it, as it was", () => {
-	// 10 cases, each passing now that failed before: better on its own
-	const better = readOf(10);
-	expect(better?.standing).toBe("better");
-	const aa = (low: number, high: number) =>
-		({ ...better, spread: { low, high } }) as typeof better;
-	const [inside] = heldToSpread(
-		[better as NonNullable<typeof better>],
-		[aa(-1, 1) as NonNullable<typeof better>],
+/** Cases of a pairwise question, each of `replays` pairs: `lost` of them the original's, the rest the version's. */
+const pairwiseOf = (
+	cases: Record<string, { replays: number; lost: number }>,
+	picked: string[] = [],
+) => {
+	const pairs = Object.entries(cases).flatMap(([of, { replays, lost }]) =>
+		Array.from({ length: replays }, (_, k) => ({
+			id: `${of}-${k}`,
+			case: of,
+			a: `a-${of}-${k}`,
+			b: `b-${of}-${k}`,
+			isLost: k < lost,
+		})),
 	);
-	expect(inside).toMatchObject({
-		standing: "no clear difference",
-		withinSpread: true,
-		spread: { low: -1, high: 1 },
+	const [verdict] = verdictsOf(
+		{
+			experiment: 1,
+			a: "original",
+			b: "v1",
+			selfCheck: false,
+			rubric: 1,
+			confidence: 0.95,
+			threads: Object.fromEntries(Object.keys(cases).map((of) => [of, of])),
+			...(picked.length ? { picked } : {}),
+			criteria: [
+				{ name: "tone", asks: "Warmer?", grader: "pairwise", nodes: ["r"] },
+			],
+			pairs,
+			files: [
+				{
+					grader: "pairwise",
+					path: "f.txt",
+					answers: "f.jsonl",
+					reading: "tone",
+					items: pairs.map(({ id }) => ({ id, pair: id, first: "a" })),
+				},
+			],
+			leftOut: [],
+			checksFailed: [],
+		} as unknown as ComparisonSetup,
+		pairs.map(({ id, isLost }) => ({
+			from: "f.jsonl",
+			item: id,
+			reading: "tone",
+			value: Number(isLost),
+		})),
+	);
+	return verdict;
+};
+const won = { replays: 3, lost: 0 };
+const caseWon = (at: number) => [`c${at}`, won] as const;
+
+test("under six conversations a question says how many replays went better and worse; from the sixth, its interval's word", () => {
+	const five = pairwiseOf({
+		...Object.fromEntries([0, 1, 2, 3].map(caseWon)),
+		c4: { replays: 3, lost: 1 },
 	});
-	const { guardrail: _, ...plain } = inside as NonNullable<typeof inside>;
-	expect(standingWordOf(plain)).toBe("can't tell");
-	// a guardrail with no drop keeps saying so
-	expect(standingWordOf(inside as NonNullable<typeof inside>)).toBe(
-		"no loss seen",
+	expect(five).toMatchObject({
+		n: 5,
+		standing: "too few cases",
+		replays: { better: 14, same: 0, worse: 1 },
+	});
+	expect(fewWordsOf(five as NonNullable<typeof five>)).toBe(
+		"14 replays better, 1 worse",
 	);
-	// T97 #5: a breached guardrail inside the spread can't tell, even when the interval is near none
-	expect(
-		standingWordOf({
-			...plain,
-			guardrail: "breached",
-			grader: "yes or no",
-			difference: { value: 0, low: 0, high: 0 },
-		} as never),
-	).toBe("can't tell");
-	const [outside] = heldToSpread(
-		[better as NonNullable<typeof better>],
-		[aa(-0.2, 0.2) as NonNullable<typeof better>],
-	);
-	expect(outside?.standing).toBe("better");
-	expect(outside?.withinSpread).toBeUndefined();
-	// no A/A read yet: nothing to hold it to
-	expect(heldToSpread([better as NonNullable<typeof better>], [])).toEqual([
-		better as NonNullable<typeof better>,
-	]);
+	const six = pairwiseOf(Object.fromEntries([0, 1, 2, 3, 4, 5].map(caseWon)));
+	expect(six).toMatchObject({ n: 6, standing: "better" });
+	expect(six?.replays).toBeUndefined();
 });
 
-test("W-8, W-9: inside the original's own spread, show says can't tell and where its figure stands, in the page's words", async () => {
-	const { spreadText } = await import("./comparison-state");
-	const inside = {
-		reading: "holds-more-value",
-		grader: "pairwise",
-		standing: "no clear difference",
-		winRate: { value: 0.58, low: 0.45, high: 0.75 },
-		spread: { low: 0.51, high: 0.875 },
-		withinSpread: true,
-	} as never;
-	expect(spreadText(inside)).toBe(
-		"can't tell: +16 is inside the +2 to +75 the original scores against itself",
-	);
-	expect(spreadText(inside)).not.toContain("not yet sure");
+test("a case picked by name counts in no verdict, its replays told beside; alone, they are all there is", () => {
+	const others = Object.fromEntries([0, 1, 2, 3, 4, 5].map(caseWon));
+	const picked = { replays: 10, lost: 9 };
+	const beside = pairwiseOf({ ...others, r156: picked }, ["r156"]);
+	const without = pairwiseOf(others);
+	expect(beside).toMatchObject({
+		n: 6,
+		cases: 6,
+		moved: { up: 6, down: 0 },
+		standing: "better",
+		winRate: without?.winRate,
+		picked: { better: 1, same: 0, worse: 9 },
+	});
+	expect(beside?.deltas.map((each) => each.case)).not.toContain("r156");
+	expect(pairwiseOf({ r156: picked }, ["r156"])).toMatchObject({
+		n: 0,
+		standing: "too few cases",
+		replays: { better: 1, same: 0, worse: 9 },
+		picked: { better: 1, same: 0, worse: 9 },
+	});
 });
 
-test("V6-2: the A/A spread and the interval in one form, the contracts' score unit with a real minus, in show and compare alike", async () => {
-	const { spreadText } = await import("./comparison-state");
-	const outside = {
-		reading: "keeps-the-facts",
-		grader: "pairwise",
-		standing: "no clear difference",
-		winRate: { value: 0.5, low: 0.3, high: 0.7 },
-		spread: { low: 0.285, high: 0.715 },
-		withinSpread: true,
-		guardrail: "no drop seen",
-	} as never;
-	expect(spreadText(outside)).toBe(
-		"the original against itself −43 to +43, 0 inside it",
+test("the original against itself: how often a yes or no question holds, over the outputs judged", () => {
+	const names = Array.from({ length: 12 }, (_, at) => `c${at}`);
+	const [verdict] = verdictsOf(
+		{
+			experiment: 1,
+			a: "original",
+			b: "original",
+			selfCheck: true,
+			rubric: 1,
+			confidence: 0.95,
+			threads: Object.fromEntries(names.map((of) => [of, of])),
+			criteria: [
+				{ name: "facts", asks: "Kept?", grader: "yes or no", nodes: ["r"] },
+			],
+			pairs: names.map((of) => ({
+				id: `p-${of}`,
+				case: of,
+				a: `${of}/1`,
+				b: `${of}/2`,
+			})),
+			files: [
+				{
+					grader: "single",
+					path: "f.txt",
+					answers: "f.jsonl",
+					reading: "facts",
+					items: names.flatMap((of) =>
+						[1, 2].map((k) => ({ id: `${of}/${k}`, samples: [`${of}/${k}`] })),
+					),
+				},
+			],
+			leftOut: [],
+			checksFailed: [],
+		} as unknown as ComparisonSetup,
+		names.flatMap((of, at) =>
+			[1, 2].map((k) => ({
+				from: "f.jsonl",
+				item: `${of}/${k}`,
+				reading: "facts",
+				value: Number(at < 8),
+			})),
+		),
 	);
+	expect(verdict?.yes).toEqual({ count: 16, of: 24 });
+});
+
+test("V6-2: the interval in the contracts' score unit, with a real minus", async () => {
 	const { scoreRangeWordsOf } = await import("@graph-bench/contracts");
 	expect(
 		scoreRangeWordsOf({
@@ -281,7 +346,6 @@ test("C3-2-13: a verdict counts the cases where the version's outputs are identi
 		selfCheck: false,
 		rubric: 1,
 		confidence: 0.95,
-		least: 7,
 		tried: 1,
 		threads: Object.fromEntries(names.map((name) => [name, name])),
 		folder: "",

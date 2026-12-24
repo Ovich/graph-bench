@@ -1,10 +1,10 @@
-// T149, T150 on the page (stage-timers prototype): each stage box's second quiet line, its tip, the time left said with
-// how it is computed, the finished track's total; all from the instance's `times`, the page computes no rate.
+// T149, T150 on the page (stage-timers prototype): each stage box's second quiet line, its tip with the time left and how
+// it is computed; all from the instance's `times`, the page computes no rate.
 import { expect, test } from "bun:test";
 import type { ExperimentStage, StageTimes } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { localTimeOf } from "../lib/local-time";
-import { StageLine, StageSteps, StageTrack } from "./stage";
+import { StageSteps, StageTrack } from "./stage";
 
 const MINUTE = 60_000;
 const now = Date.now();
@@ -43,7 +43,7 @@ const running: ExperimentStage = {
 	times,
 };
 
-test("T149: a done box says how long it took and from when to when; the running one its time so far and since when; one to come nothing", () => {
+test("T149: a done box says how long it took and from when to when; the running one since when; one to come nothing", () => {
 	const html = renderToStaticMarkup(
 		<StageSteps stage={running} version="v3" />,
 	);
@@ -51,11 +51,9 @@ test("T149: a done box says how long it took and from when to when; the running 
 	expect(html).toContain(
 		`4 min · ${hhmm(done.startedAt as string)}–${hhmm(done.endedAt as string)}`,
 	);
-	expect(html).toContain(
-		`21 min so far · since ${hhmm(now.startedAt as string)}`,
-	);
+	expect(html).toContain(`>since ${hhmm(now.startedAt as string)}<`);
 	// the short form a narrow box shows
-	expect(html).toContain(`21 min · since ${hhmm(now.startedAt as string)}`);
+	expect(html).toContain(`>4 min · ${hhmm(done.startedAt as string)}<`);
 	expect(html.match(/data-component="StageTime"/g)).toHaveLength(2);
 });
 
@@ -75,24 +73,12 @@ test("T149, T150: each box has its tip: a done one its start, end and how long; 
 	);
 });
 
-test("T150: the line's time left is a word to point at: its tip says how it is computed, the same sentence as the box's", () => {
-	const html = renderToStaticMarkup(<StageLine stage={running} />);
-	expect(html).toContain('data-component="TimeLeft"');
-	expect(html).toContain(`>${LEFT.words}</button>`);
-	expect(html).toContain("replaying v3 · 38 of 57 replays, ");
-	// its tip is drawn only once pointed at, reached or tapped: the line's own words stay the stage's words
-	expect(html).not.toContain(LEFT.how);
+test("T150: a version's row says the count without the time left: its box says it", () => {
+	const track = renderToStaticMarkup(<StageTrack stage={running} />);
+	expect(track).toContain(">replaying v3 · 38 of 57 replays<");
 });
 
-test("T150: the experiment's brief track above its versions says the count without the time left: the version's line says it", () => {
-	const brief = renderToStaticMarkup(<StageTrack stage={running} isBrief />);
-	expect(brief).toContain(">replaying v3 · 38 of 57 replays<");
-	expect(renderToStaticMarkup(<StageTrack stage={running} />)).toContain(
-		"replaying v3 · 38 of 57 replays, about 15 min left",
-	);
-});
-
-test("T149: the finished track stays, every box done with its time, and the line says its total", () => {
+test("T149: the finished track stays, every box done with its time", () => {
 	const all: StageTimes[] = [
 		{ ...(times[0] as StageTimes) },
 		{
@@ -116,12 +102,9 @@ test("T149: the finished track stays, every box done with its time, and the line
 		<StageSteps stage={finished} version="v3" />,
 	);
 	expect(html.match(/data-component="StageTime"/g)).toHaveLength(2);
-	expect(renderToStaticMarkup(<StageLine stage={finished} />)).toContain(
-		`27 min in all, since ${hhmm(all[0]?.startedAt as string)}`,
-	);
 });
 
-test("V8-8: a box begun on an earlier line counts its time so far from this line's start, its tip names the earlier one; one done over several lines says so, never one duration across them", () => {
+test("V8-8: a box begun on an earlier line says since when this line is at it, its tip names the earlier one; one done over several lines says from when to when, never one duration across them", () => {
 	const across: ExperimentStage = {
 		...running,
 		times: [
@@ -130,10 +113,11 @@ test("V8-8: a box begun on an earlier line counts its time so far from this line
 		],
 	};
 	const html = renderToStaticMarkup(<StageSteps stage={across} version="v3" />);
-	expect(html).toContain(`over 3 lines · ${hhmm(iso(37))}–${hhmm(iso(33))}`);
+	expect(html).toContain(`>${hhmm(iso(37))}–${hhmm(iso(33))}<`);
+	expect(html).toContain("took</dt><dd>over 3 lines");
 	expect(html).not.toContain("4 min · ");
-	expect(html).toContain(`6 min so far · since ${hhmm(iso(6))}`);
-	expect(html).not.toContain("21 min so far");
+	expect(html).toContain(`>since ${hhmm(iso(6))}<`);
+	expect(html).toContain("so far</dt><dd>6 min");
 	expect(html).toContain("<dt>this line</dt>");
 });
 
@@ -177,7 +161,7 @@ test("D2-6: a stopped judging box's tip says when it stopped and why; the check 
 	expect(html).toContain(`why</dt><dd>${cause}`);
 	expect(html).not.toContain("when judging is done");
 	expect(html).toContain("waits</dt><dd>on the stop at judging");
-	// the original's replays, every one reused: the box's second line and its tip say so
-	expect(html).toMatch(/class="stage-time"[^>]*><span class="long">reused</);
+	// the original's replays, every one reused: the box and its tip say so
+	expect(html).toMatch(/<b>original replays<\/b><span class="count">reused</);
 	expect(html).toContain("reused</dt><dd>18 from other experiments");
 });

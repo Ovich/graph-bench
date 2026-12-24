@@ -135,7 +135,6 @@ test("the cases behind each number are as many as it says, whatever the conversa
 			),
 			files: [],
 			threads,
-			least: 6,
 			confidence: 0.95,
 		} as unknown as ComparisonSetup;
 		// some replays have no answer: their case may be counted in nothing

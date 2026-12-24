@@ -7,9 +7,11 @@ import { showAnyVerb } from "./verb-forms";
 
 test("an address of the page is the thing it names for show, its project before it or not", async () => {
 	const shop = shopWith({ conversations: 8 });
-	await shop.judged(shop.start());
+	await shop.start();
 	const made = shop.worktree("a", "Monday it comes, thank you");
-	await shop.tryIt(made, { until: "replays" });
+	// no judging agent beside it: its replays are in, its judge files wait
+	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 60_000 };
+	await shop.tryIt(made);
 	const asked = (typed: string) => shownAs(shop.records, typed);
 	const show = async (typed: string) =>
 		await showAnyVerb(shop.context, {
@@ -19,8 +21,8 @@ test("an address of the page is the thing it names for show, its project before 
 			flags: {},
 			folder: shop.folder,
 		});
-	// replayed and not judged: the version, and a pair as its case and which of its replays
-	const [first = ""] = shop.cases().sort();
+	// replayed and not judged: the version, and a pair as its case and which of its replays, the first recorded first
+	const first = shop.cases().at(-1) ?? "";
 	expect(asked("exp:1/v1")).toBe("v1");
 	expect(asked("exp:1/v1/p2")).toBe(`v1/${first}/2`);
 	expect(asked(`exp:1/${first}/v1/3`)).toBe(`v1/${first}/3`);
@@ -46,7 +48,7 @@ test("an address of the page is the thing it names for show, its project before 
 
 test("what is no experiment's, and what another experiment would answer for, is left as it was typed", async () => {
 	const shop = shopWith({ conversations: 8 });
-	await shop.judged(shop.start());
+	await shop.start();
 	for (const typed of [
 		"shop/r1",
 		"gbench://shop/shop/r1",

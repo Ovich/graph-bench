@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import type { ExperimentStage } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
-import { HaltWords, StageLine, StageSteps, StageTrack } from "./stage";
+import { HaltWords, StageSteps, StageTrack } from "./stage";
 
 const judged: ExperimentStage = {
 	at: 3,
@@ -11,6 +11,7 @@ const judged: ExperimentStage = {
 	of: 72,
 	unit: "judgments",
 	since: "2026-12-22T10:00:00.000Z",
+	times: [{ at: 3, name: "judging", done: 72, of: 72 }],
 };
 
 test("T123 (V2-20): judging with every judgment in reads done, and says no last progress", () => {
@@ -18,12 +19,30 @@ test("T123 (V2-20): judging with every judgment in reads done, and says no last 
 		<StageSteps stage={judged} version="v1" />,
 	);
 	expect(steps).toMatch(
-		/<div class="done"[^>]*><b>judging<\/b><span class="count">done<\/span>/,
+		/<div class="done"[^>]*><b>judging<\/b><span class="count">72 judgments<\/span>/,
 	);
 	expect(steps).not.toContain('class="now"');
 	const track = renderToStaticMarkup(<StageTrack stage={judged} />);
 	expect(track).not.toContain('class="now"');
 	expect(track).not.toContain("last progress");
+	// V1-20: kept from before, or nothing to ask, it is judged too
+	const boxWith = (count: { done: number; of: number; reused?: number }) =>
+		renderToStaticMarkup(
+			<StageSteps
+				stage={{
+					...judged,
+					...count,
+					times: [{ at: 3, name: "judging", ...count }],
+				}}
+				version="v1"
+			/>,
+		);
+	expect(boxWith({ done: 72, of: 72, reused: 72 })).toMatch(
+		/<div class="done"[^>]*><b>judging<\/b><span class="count">reused<\/span>/,
+	);
+	expect(boxWith({ done: 0, of: 0 })).toMatch(
+		/<div class="done"[^>]*><b>judging<\/b><span class="count">done<\/span>/,
+	);
 	// under way, it is under way
 	const under = renderToStaticMarkup(
 		<StageSteps
@@ -32,6 +51,25 @@ test("T123 (V2-20): judging with every judgment in reads done, and says no last 
 		/>,
 	);
 	expect(under).toMatch(/<div class="now"[^>]*><b>judging<\/b>/);
+});
+
+test("the start's box says done; its tip when it started, ended and what it took, a confirmation open too", () => {
+	const stage: ExperimentStage = {
+		...judged,
+		start: {
+			startedAt: "2026-12-22T10:00:00.000Z",
+			endedAt: "2026-12-22T10:02:00.000Z",
+		},
+	};
+	for (const confirmation of [undefined, { judgments: 264 }]) {
+		const [box = ""] = renderToStaticMarkup(
+			<StageSteps stage={stage} version="v1" confirmation={confirmation} />,
+		).split("<b>original replays</b>");
+		expect(box).toContain('<b>start</b><span class="count">done</span>');
+		expect(box.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).toMatch(
+			/start · done started \w{3} 22 Dec, \d\d:00 ended \w{3} 22 Dec, \d\d:02 took 2 min/,
+		);
+	}
 });
 
 test("V2-29: judge files waiting are said on the track, the brief's words, never a stalled 'last progress'", () => {
@@ -47,37 +85,77 @@ test("V2-29: judge files waiting are said on the track, the brief's words, never
 	const track = renderToStaticMarkup(<StageTrack stage={waiting} />);
 	expect(track).toContain("3 judge files waiting: gbench judge");
 	expect(track).not.toContain("last progress");
-	const line = renderToStaticMarkup(<StageLine stage={waiting} />);
-	expect(line).toContain("3 judge files waiting: gbench judge");
+	// at its head, in the box it waits at
+	const steps = renderToStaticMarkup(
+		<StageSteps stage={waiting} version="v1" />,
+	);
+	expect(steps).toContain("waits</dt><dd>3 judge files waiting: gbench judge");
 });
 
-test("T144: judging under way holds room for its rate and time left from its first answer, so nothing moves when they come", () => {
-	const judging: ExperimentStage = {
-		at: 3,
-		words: "judging v1 · 4 of 48 judgments",
-		done: 4,
-		of: 48,
-		unit: "judgments",
+test("a version stopped says so in its row whole, in one line; at its head in the box it stopped at, with who acts next", () => {
+	const stopped: ExperimentStage = {
+		at: 2,
+		words: "replaying v2 · 13 of 16 replays, stopped",
+		done: 13,
+		of: 16,
+		unit: "replays",
+		halt: { cause: "v2 failed 3 in a row: TypeError: day", who: "agent" },
 	};
-	const room = 'data-room="judging v1 · 4 of 48 judgments, about 99 min left"';
-	expect(renderToStaticMarkup(<StageTrack stage={judging} />)).toContain(room);
-	// said, the room is the same: the count's words with the widest rate and time left
-	const paced = renderToStaticMarkup(
-		<StageTrack
+	const words = "stopped · failed 3 in a row, TypeError";
+	expect(
+		renderToStaticMarkup(<StageTrack stage={stopped} stoppedWords={words} />),
+	).toContain(words);
+	const steps = renderToStaticMarkup(
+		<StageSteps stage={stopped} version="v2" />,
+	);
+	expect(steps).toMatch(
+		/<div class="halt"[^>]*><b>v2 replays<\/b><span class="count">13 of 16 replays<span class="stage-time"[^>]*><span class="long">stopped</,
+	);
+	expect(steps).toContain("why</dt><dd>v2 failed 3 in a row: TypeError: day");
+	expect(steps).toContain(
+		"next</dt><dd>your agent fixes this, then runs the line again.",
+	);
+});
+
+test("the original's replays none was sent for: reused, from when they were", () => {
+	const steps = renderToStaticMarkup(
+		<StageSteps
 			stage={{
-				...judging,
-				words: "judging v1 · 4 of 48 judgments, about 1 min left",
+				...judged,
+				times: [
+					{
+						at: 1,
+						name: "original replays",
+						done: 9,
+						of: 9,
+						reusedFrom: "2026-12-22T10:00:00.000Z",
+					},
+				],
+			}}
+			version="v1"
+		/>,
+	);
+	expect(steps).toMatch(
+		/<b>original replays<\/b><span class="count">reused<span class="stage-time"[^>]*><span class="long">from \d\d:\d\d</,
+	);
+});
+
+test("what confirmed a version, opened: its judgments in its own box, the four before it only done", () => {
+	const steps = renderToStaticMarkup(
+		<StageSteps
+			stage={{ ...judged, at: 5 }}
+			version="v1"
+			confirmation={{
+				judgments: 2640,
+				startedAt: "2026-12-22T10:00:00.000Z",
+				judgedAt: "2026-12-22T10:02:00.000Z",
 			}}
 		/>,
 	);
-	expect(paced).toContain(room);
-	expect(paced).toContain("about 1 min left");
-	// replays and a halt hold none
-	expect(
-		renderToStaticMarkup(
-			<StageTrack stage={{ ...judging, at: 2, words: "replaying v1" }} />,
-		),
-	).not.toContain("data-room");
+	expect(steps.match(/<span class="count">done<\/span>/g)).toHaveLength(4);
+	expect(steps).toMatch(
+		/<b>confirmation<\/b><span class="count">2,640 judgments<span class="stage-time"[^>]*><span class="long">2 min · /,
+	);
 });
 
 test("V5-m3: what stopped a line says who acts next in a plain sentence", () => {
@@ -110,32 +188,20 @@ test("D2-2: a line stopped with its judge files waiting says them as its next, i
 	);
 });
 
-test("D5-2: a no-progress stop's next is the line that goes on, never the earlier judge files; its log paths in the tooltip", () => {
+test("D5-2: a halt's log path is in the tooltip of the words that name it, off the panel's body", () => {
 	const log =
 		"C:\\Users\\x\\.graph-bench-test\\projects\\p\\versions\\logs\\d17bb62.log";
 	const said = renderToStaticMarkup(
 		<HaltWords
 			halt={{
-				cause: `no progress for 4 min · its server's log: ${log} · 7 in flight: v1's server is up and answers nothing; what came in is kept, and gbench try v1 --until replays --replays 80 goes on`,
-				next: "gbench try v1 --until replays --replays 80",
-				goesOn: true,
+				cause: `v1 stopped, 3 replays in a row failed: exp:1/r3/v1/1 never came back: v1's server at http://localhost:8544 does not answer; its log: ${log}, ending:`,
 				who: "agent",
 			}}
-			waiting="3 judge files waiting: gbench judge"
 		/>,
 	);
-	const text = said
-		.replace(/<[^>]*>/g, " ")
-		.replaceAll("&#x27;", "'")
-		.replaceAll(/\s+/g, " ")
-		.trim();
-	expect(text).toEndWith("Next: gbench try v1 --until replays --replays 80");
-	expect(text).not.toContain("judge files waiting");
-	// the path off the panel's body, in the tooltip of the words that name it
+	const text = said.replace(/<[^>]*>/g, "").replaceAll("&#x27;", "'");
 	expect(text).not.toContain(log);
-	expect(text).toContain(
-		"no progress for 4 min · its server's log · 7 in flight",
-	);
+	expect(text).toContain("does not answer; its log, ending:");
 	expect(said).toContain(`title="${log}"`);
 });
 
@@ -184,6 +250,148 @@ test("D4-1: the original's replays still coming in beside a version's read their
 		/>,
 	);
 	expect(allIn).toMatch(
-		/<div class="done"[^>]*><b>original replays<\/b><span class="count">done/,
+		/<div class="done"[^>]*><b>original replays<\/b><span class="count">480 replays/,
 	);
+});
+
+const boxesOf = (stage: Partial<ExperimentStage>) => {
+	const html = renderToStaticMarkup(
+		<StageSteps
+			stage={{ at: 2, words: "", done: 0, of: 3, ...stage }}
+			version="v1"
+		/>,
+	);
+	return [
+		...html.matchAll(
+			/<div class="(\w*)"[^>]*><b>([^<]+)<\/b><span class="count">([^<]+)(?:<span class="stage-time"[^>]*><span class="long">([^<]+))?/g,
+		),
+	].map(([, place, name, count, time]) =>
+		[place, name, count, time?.replace(/\d\d:\d\d/g, "hh:mm")]
+			.filter(Boolean)
+			.join(" · "),
+	);
+};
+const replays = (at: 1 | 2, done: number, of: number) => ({
+	at,
+	name: "",
+	done,
+	of,
+});
+const began = "2026-12-22T10:00:00.000Z";
+
+test("V1-32, V1-29: the start under way, nothing else begun; then the original's replays count those being sent", () => {
+	const times = [replays(1, 0, 3), replays(2, 0, 3)];
+	expect(boxesOf({ start: { startedAt: began }, times })).toEqual([
+		"now · start · under way · since hh:mm",
+		"original replays · —",
+		"v1 replays · —",
+		"judging · —",
+		"confirmation · —",
+	]);
+	expect(
+		boxesOf({ start: { startedAt: began, endedAt: began }, times }),
+	).toEqual([
+		"done · start · done",
+		"now · original replays · 0 of 3 replays",
+		"now · v1 replays · 0 of 3 replays",
+		"judging · —",
+		"confirmation · —",
+	]);
+});
+
+test("V1-30: while a further wave is replayed the judging box keeps what is judged, a bar a wave", () => {
+	const stage = {
+		judged: {
+			done: 18,
+			of: 18,
+			waves: [
+				{ done: 18, of: 18 },
+				{ done: 0, of: 0 },
+			],
+		},
+	};
+	expect(boxesOf(stage)[3]).toBe("judging · 18 so far");
+	expect(boxesOf({ judged: { ...stage.judged, of: 60 } })[3]).toBe(
+		"judging · 18 of 60 judgments",
+	);
+	const html = renderToStaticMarkup(
+		<StageSteps
+			stage={{ at: 2, words: "", done: 9, of: 18, ...stage }}
+			version="v1"
+		/>,
+	);
+	expect(
+		[...html.matchAll(/<button([^>]*)aria-label="(Wave \d · [^"]+)"/g)].map(
+			([, button = "", told]) => [button.includes('class="done"'), told],
+		),
+	).toEqual([
+		[true, "Wave 1 · 18 of 18 judgments"],
+		[false, "Wave 2 · not judged"],
+	]);
+});
+
+const stoppedAt = (original: ExperimentStage["times"]) => ({
+	done: 9,
+	of: 18,
+	start: { startedAt: began, endedAt: began },
+	halt: { cause: "TypeError", who: "agent" as const },
+	times: [...(original ?? []), { ...replays(2, 9, 18), startedAt: began }],
+});
+
+test("V1-44: no time under a box that isn't under way or done; the original's replays a stop left are counted", () => {
+	const times = [
+		{ ...replays(1, 0, 3), reusedFrom: began },
+		{ ...replays(2, 0, 3), startedAt: began },
+	];
+	expect(boxesOf({ start: { startedAt: began }, times })).toEqual([
+		"now · start · under way · since hh:mm",
+		"original replays · —",
+		"v1 replays · —",
+		"judging · —",
+		"confirmation · —",
+	]);
+	const left = { ...replays(1, 16, 18), startedAt: began };
+	expect(boxesOf(stoppedAt([left])).slice(1, 3)).toEqual([
+		"original replays · 16 of 18 replays",
+		"halt · v1 replays · 9 of 18 replays · stopped",
+	]);
+});
+
+test("V1-48: each box's bar is drawn at its own count", () => {
+	const sharesOf = (stage: Partial<ExperimentStage>) =>
+		[
+			...renderToStaticMarkup(
+				<StageSteps
+					stage={{ at: 2, words: "", done: 9, of: 18, ...stage }}
+					version="v1"
+				/>,
+			).matchAll(/data-tapped-tip="\d" style="--share:([\d.]+)%"/g),
+		].map(([, share]) => Number(share));
+	const under = { start: { startedAt: began, endedAt: began } };
+	expect(
+		sharesOf({
+			...under,
+			done: 0,
+			of: 4,
+			times: [replays(1, 1, 4), replays(2, 0, 4)],
+		}),
+	).toEqual([0, 25, 0, 0, 0]);
+	expect(sharesOf(stoppedAt([replays(1, 9, 12)]))).toEqual([0, 75, 50, 0, 0]);
+});
+
+test("V1-43: a version whose server didn't start is stopped at its start", () => {
+	expect(
+		boxesOf({
+			at: 0,
+			start: { startedAt: began, endedAt: began },
+			times: [replays(2, 0, 3)],
+			halt: { cause: "stopped · server didn't start", who: "agent" },
+		}),
+	).toEqual([
+		"halt · start · not started · stopped",
+		"original replays · —",
+		"v1 replays · —",
+		"judging · —",
+		"confirmation · —",
+	]);
 });

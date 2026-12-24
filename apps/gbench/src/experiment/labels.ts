@@ -2,14 +2,13 @@
 import { type CalibratedExperiment, offerPairs } from "../compare";
 import type { ExperimentRecord, Records } from "../records";
 
-/** An experiment as the labels' side reads it: its questions, and the cases nobody is asked. */
+/** An experiment as the labels' side reads it. */
 export const calibratedOf = ({
 	n,
 	setup,
 }: ExperimentRecord): CalibratedExperiment => ({
 	n,
 	rubric: setup.rubric,
-	...(setup.cases.test ? { heldBack: setup.cases.test } : {}),
 });
 
 export const offerLabels = (

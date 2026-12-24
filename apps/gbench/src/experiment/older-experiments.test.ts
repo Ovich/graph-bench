@@ -1,5 +1,5 @@
 // Experiments an older build made are none of this one's: its upgrade drops them, with all that hangs on them, after a copy.
-// What was recorded stays, its cases are made anew, and an experiment starts there from 1, beside what git and the disk still hold of theirs.
+// What was recorded stays, its cases are made anew, and an experiment starts there after their last number, beside what git and the disk still hold of theirs.
 
 import { Database } from "bun:sqlite";
 import { expect, setDefaultTimeout, test } from "bun:test";
@@ -35,9 +35,9 @@ function asSchema9(file: string): void {
 	raw.close();
 }
 
-test("records of schema 9: the runs and labs stay, no experiment is left, and one starts from 1, its cases made anew, beside the dropped one's refs", async () => {
+test("records of schema 9: the runs and labs stay, no experiment is left, and one starts after their last number, its cases made anew, beside the dropped one's refs", async () => {
 	const shop = shopWith();
-	await shop.judged(shop.start());
+	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", "Monday it comes")));
 	shop.records.labs.create({
 		name: "warm",
@@ -81,24 +81,25 @@ test("records of schema 9: the runs and labs stay, no experiment is left, and on
 	expect(refs()).toEqual(held);
 
 	const sent = shop.sent.length;
-	const started = await shop.judged(shop.start());
-	expect(started.text).toStartWith("exp:1 started");
-	expect(shop.sent.length - sent).toBe(18);
+	expect((await shop.start()).text).toStartWith("exp:3 opened");
+	const tried = await shop.judged(
+		shop.tryIt(shop.worktree("b", "it comes Monday, thank you")),
+	);
+	expect(shop.sent.length - sent).toBe(36);
 	const made = shop.records.cases.list();
 	expect(made.map(({ name }) => name)).toEqual(cases);
 	expect(made.every((each) => Bun.deepEquals(each.configurable, CONFIG))).toBe(
 		true,
 	);
-	const tried = await shop.judged(
-		shop.tryIt(shop.worktree("b", "it comes Monday, thank you")),
-	);
 	expect(tried.exit).toBe(0);
-	expect(tried.text).toStartWith("v1 · it says: it comes Monday, thank you");
+	expect(tried.text).toStartWith(
+		"exp:3 · v1 · it says: it comes Monday, thank you",
+	);
 	// theirs is left as it was, ours is beside it
 	expect(refs()).toHaveLength(2);
 	expect(refs()).toEqual(expect.arrayContaining(held));
 	// a comparison's judge files stand under its number: none is one of theirs
-	const own = shop.records.comparisons.of(1).map(({ n }) => n);
+	const own = shop.records.comparisons.of(3).map(({ n }) => n);
 	expect(Math.min(...own)).toBeGreaterThan(compared?.n ?? 0);
 	shop.reopened(() => {});
 	expect(shop.records.experiments.list()).toHaveLength(1);

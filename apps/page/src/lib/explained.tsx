@@ -24,8 +24,10 @@ export type TipPlace = { left: number; top?: number; bottom?: number };
 /** Opens and closes one tip; another that opens closes it. */
 export function useTip<At>() {
 	const [at, setAt] = useState<At>();
+	const explained = useRef<Element>(null);
 	const hide = useCallback(() => setAt(undefined), []);
-	const show = (next: At) => {
+	const show = (next: At, by: Element) => {
+		explained.current = by;
 		if (putAway !== hide) putAway?.();
 		putAway = hide;
 		setAt(next);
@@ -39,10 +41,14 @@ export function useTip<At>() {
 			hide();
 		};
 		window.addEventListener("keydown", onKey, true);
-		window.addEventListener("scroll", hide, true);
+		// what scrolls elsewhere leaves it where it stands
+		const onScroll = ({ target }: Event) => {
+			if (target instanceof Node && target.contains(explained.current)) hide();
+		};
+		window.addEventListener("scroll", onScroll, true);
 		return () => {
 			window.removeEventListener("keydown", onKey, true);
-			window.removeEventListener("scroll", hide, true);
+			window.removeEventListener("scroll", onScroll, true);
 		};
 	}, [shown, hide]);
 	return { at, show, hide };
@@ -90,7 +96,7 @@ export function useKeyboardTip(says: string) {
 			"aria-describedby": at && id,
 			onFocus: (event: FocusEvent<HTMLElement>) => {
 				if (event.currentTarget.matches(":focus-visible"))
-					show(tipPlaceBy(event.currentTarget));
+					show(tipPlaceBy(event.currentTarget), event.currentTarget);
 			},
 			onBlur: hide,
 		},
@@ -120,7 +126,7 @@ export function Explained(props: {
 	const word = useRef<HTMLElement>(null);
 	const { at, show, hide } = useTip<TipPlace>();
 	const open = () => {
-		if (word.current) show(tipPlaceBy(word.current));
+		if (word.current) show(tipPlaceBy(word.current), word.current);
 	};
 	const opens = useRef(open);
 	opens.current = open;

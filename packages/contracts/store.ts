@@ -84,7 +84,7 @@ export interface InvokeLine extends CaptureLineHead {
 	secretShaped?: string[];
 	/** `metadata.gbench_replay`: absent for app and server runs. */
 	replay?: string;
-	/** The `dataVersion` the hook's file held at the invoke. */
+	/** `gbench.json`'s `dataVersion`, stamped by the hook at the invoke; the bench reads it nowhere. */
 	dataVersion?: string;
 	/** A root's, from a hook that says its end by a `RootEndedLine` (T67b); absent from an older build's. */
 	endSaid?: true;
@@ -226,15 +226,11 @@ export interface CaptureHookSettings {
 	servedGraphs: string[];
 	/** `gbench.json`'s `store.seed`. */
 	seed?: string[][];
-	/** The working tree's `gbench.json` `dataVersion` (the version's own, in a version server's folder). */
-	dataVersion?: string;
 }
 
 // ---------- the project's gbench.json, its store part (store-capture §4, §11) ----------
 
 export interface ProjectSettings {
-	/** Bumped by the project when its stored data's shape changes: a case recorded under another is stale. */
-	dataVersion?: string;
 	/** `{field}` is a value of the invocation's input; a declaration replaces the default scope for its literal prefix. */
 	store?: { seed?: string[][] };
 	/** `./case-tags.mjs`: `({ input, seed }) => string[]` of `key:value` tags, run once per entry at intake (CLI decision
@@ -249,25 +245,8 @@ export interface PoolEntry {
 	graph: string;
 	origin: RunOrigin;
 	tags: string[];
-	dataVersion?: string;
 	inputHash: string;
 	snapshotHash: string;
-	/** Recorded under another `dataVersion` than the version's under test: named at `--dry-run`, never replayed. */
-	stale?: true;
-}
-
-/** A choice of cases from the pool, as `cases: { from, tags, balance, at most }` asks it. */
-export interface PoolPick {
-	tags?: string[];
-	/** A tag key the mix is balanced across. */
-	balance?: string;
-	atMost?: number;
-}
-
-/** The mix `--dry-run` proposes: the cases chosen, and what is missing (`0 of 8 with stage:full`). */
-export interface ProposedMix {
-	chosen: string[];
-	missing: string[];
 }
 
 // ---------- what readers, checks, judges and the page get of a run's store (store-capture §5) ----------

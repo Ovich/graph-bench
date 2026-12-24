@@ -33,38 +33,17 @@
 .xp-zero {
 	color: var(--faint);
 }
-/* the results table with no room for it whole (T46): a name over two lines, broken after a hyphen; the interval's words
-   under the score */
-.xp-results.narrow .criterion,
-.xp-results.narrow .criterion > .term {
-	white-space: normal;
-	line-height: 1.3;
-}
-/* a cell as wide as the widest it says (SH3-10): a result, the narrow form's interval; its words change, nothing beside
+/* a cell as wide as the widest it says (SH3-10): a result; its words change, nothing beside
    it moves */
 .xp-room {
 	display: inline-grid;
 }
-small.xp-room {
-	font-size: var(--t1);
-}
-small.xp-room > .xp-score-interval {
-	font-size: var(--t3);
-}
 .xp-room::after {
 	content: attr(data-room);
+	min-width: 0;
 	height: 0;
 	overflow: hidden;
 	visibility: hidden;
-}
-.xp-score-interval {
-	display: inline-grid;
-	justify-items: end;
-	line-height: 1.25;
-}
-.xp-score-interval small {
-	color: var(--faint);
-	font-size: var(--t1);
 }
 .xp button {
 	border: 0;
@@ -110,6 +89,10 @@ small.xp-room > .xp-score-interval {
 /* every experiment, and what stands in its place */
 .xp-list {
 	padding: 18px 20px 40px;
+}
+.xp.xp-list > h1 {
+	margin-bottom: 10px;
+	font: 600 var(--t4) / 26px var(--sans);
 }
 .xp-note {
 	padding: 24px 20px;
@@ -255,12 +238,14 @@ small.xp-room > .xp-score-interval {
 /* what it is read against, and how far it is: as wide whatever it says, so that what stands before it never breaks anew */
 .xp-sides {
 	flex-wrap: nowrap;
+	align-items: flex-start;
 }
 .xp-sides > div {
 	display: flex;
 	flex: 1;
 	flex-wrap: wrap;
-	gap: 6px 16px;
+	/* at 1536 a version's confirmation beside its first side leaves them all one line: none goes down as it comes */
+	gap: 6px 14px;
 	align-items: center;
 	min-width: 0;
 }
@@ -269,44 +254,26 @@ small.xp-room > .xp-score-interval {
 }
 .xp-standing {
 	flex: none;
-	min-width: 204px;
+	line-height: 28px;
+	color: var(--mute);
+	min-width: 180px;
 	text-align: right;
 	white-space: nowrap;
 }
-/* what a version changed, and what became of it at the end of the same line */
+/* what a version changed and what became of it, on as many lines as they need; under them, in red, what got worse */
 .xp-what {
 	display: flex;
-	gap: 8px;
+	flex-wrap: wrap;
+	gap: 2px 8px;
 	align-items: center;
 }
-.xp-what > :first-child {
-	flex: 1;
-	min-width: 0;
+.xp-whole {
+	white-space: nowrap;
 }
-/* under its row at a phone's width (D1-8): the whole of it, wrapped, never cut */
-.dg-under .dg-words {
-	display: block;
-}
-/* what it changed over its result: each on one line where both stand */
-.xp-what-lines {
-	display: grid;
-}
-.xp-what-lines:has(.xp-verdict-line) > .dg-words {
-	-webkit-line-clamp: 1;
-}
-/* what it improves, then what must not get worse, both there from the start: nothing moves when it is said; a line too
-   long wraps at a word, never cut, what it improves on the two lines it keeps (T46, T65, T64) */
-.xp-verdict-line {
-	display: grid;
-	grid-template-rows: minmax(3em, auto) minmax(1.5em, auto);
-	color: var(--mute);
+.xp-what > .xp-got-worse {
+	flex: 1 0 100%;
+	color: var(--err);
 	font-size: var(--t2);
-	line-height: 1.5;
-	overflow-wrap: break-word;
-}
-/* said between its lines to a reader that does not see them */
-.xp-verdict-dot {
-	display: none;
 }
 .xp .xp-steps button {
 	width: 26px;
@@ -326,9 +293,34 @@ small.xp-room > .xp-score-interval {
 	gap: 6px 16px;
 	align-items: center;
 	min-height: 28px;
-	margin: 4px 0 14px;
+	margin: 1px 0 5px;
 	color: var(--mute);
 	font-size: var(--t2);
+}
+/* an experiment's facts, one line whatever comes into it: its step's name gives way, nothing under them moves (V1-5) */
+.xp-facts {
+	flex-wrap: nowrap;
+	white-space: nowrap;
+}
+.xp-facts > code {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+/* a narrow list: every word of it, over two lines */
+@media (max-width: 1200px) {
+	.xp-facts {
+		flex-wrap: wrap;
+	}
+}
+/* as high as a stage said over two lines, from before it: a version's row never changes height as its replays end */
+.dg[data-component="VersionList"] > .dg-row:not(.dg-head, :has(> .dg-under)) {
+	min-height: 44px;
+}
+/* what is under way on it, its live pulse before the word: said in the line itself, so that nothing under it moves */
+.xp-running {
+	display: inline-flex;
+	gap: 6px;
 }
 .xp-against {
 	display: inline-flex;
@@ -336,20 +328,28 @@ small.xp-room > .xp-score-interval {
 	align-items: center;
 	min-width: 0;
 }
+/* the results with less room: their columns closer */
+.xp-close .dg-row:not(.dg-group) > * {
+	padding-inline: 6px;
+}
+.xp-close .dg-row > .dg-num {
+	padding-inline: 5px;
+}
+.xp-close .dg-row > :first-child {
+	padding-left: 10px;
+}
 /* one of several to choose: a control in a frame, the one chosen filled */
 .xp-seg {
 	display: inline-flex;
 	flex-wrap: wrap;
-	gap: 2px;
-	padding: 2px;
 	border: 1px solid var(--line2);
 	border-radius: var(--r);
-	background: var(--bg);
+	background: var(--card);
+	overflow: hidden;
 }
 .xp .xp-seg button {
-	min-height: 24px;
+	min-height: 26px;
 	padding: 0 10px;
-	border-radius: var(--r);
 	color: var(--mute);
 }
 .xp .xp-seg button:hover:not([aria-pressed="true"]) {
@@ -357,12 +357,14 @@ small.xp-room > .xp-score-interval {
 	color: var(--ink);
 }
 .xp .xp-seg button[aria-pressed="true"] {
-	background: var(--card);
-	box-shadow: 0 0 0 1px var(--acc);
+	background: var(--sel);
 	color: var(--acc);
 	cursor: default;
 }
-/* a question that reads otherwise against the version it was built on */
+.xp .xp-seg button:focus-visible {
+	outline-offset: -2px;
+}
+/* a question that reads otherwise against another version */
 .xp button.xp-beside {
 	width: 18px;
 	height: 20px;
@@ -580,6 +582,9 @@ small.xp-room > .xp-score-interval {
 	font-weight: 500;
 	line-height: 1.25;
 }
+.xp-band-grid .criterion > .term {
+	text-decoration: underline dotted 1px var(--mark);
+}
 .xp .xp-band-grid > .pid {
 	/* T51: the lead over which side each answer is, two lines, never run together */
 	flex-direction: column;
@@ -595,13 +600,15 @@ small.xp-room > .xp-score-interval {
 	font-weight: 400;
 }
 .xp .xp-band-grid > .delta {
+	/* at the end, also where no question is named before it */
+	grid-column: -2 / -1;
 	padding-right: 10px;
 	text-align: right;
 }
 /* a case out of sight is not drawn; it takes the room it will */
 .xp-case {
 	content-visibility: auto;
-	contain-intrinsic-height: auto calc(26px + var(--rows) * 28px);
+	contain-intrinsic-height: auto calc(72px + var(--rows) * 28px);
 }
 /* always drawn: the others' room is measured from it */
 .xp-case:first-child {
@@ -621,7 +628,7 @@ small.xp-room > .xp-score-interval {
 }
 /* a case's head line: its name and its difference, no fill; the band over them all says the columns */
 .xp-case-head {
-	min-height: 26px;
+	min-height: 24px;
 	background: var(--bg2);
 	line-height: 1.25;
 }
@@ -637,9 +644,7 @@ small.xp-room > .xp-score-interval {
 	color: var(--faint);
 	text-align: left;
 }
-/* room for its mark, whether it has one or not: a name never breaks anew */
 .xp .xp-case-head .pid {
-	padding-right: 18px;
 	border-radius: var(--r);
 	color: var(--ink);
 }
@@ -649,21 +654,19 @@ small.xp-room > .xp-score-interval {
 .xp .xp-case-head .pid code {
 	font-weight: 500;
 }
+.xp .xp-case-head .pid .xp-tag {
+	flex: none;
+	line-height: 16px;
+	padding: 0 6px;
+}
+/* room for its mark right after its name, whether it has one or not: nothing beside it moves, a name never breaks anew */
+.xp-unstable-room {
+	flex: none;
+	width: 16px;
+	text-align: center;
+}
 .xp .xp-unstable {
-	position: absolute;
-	right: 4px;
 	color: var(--wait);
-	white-space: nowrap;
-}
-.xp .xp-unstable-word {
-	display: none;
-}
-/* where case-list.tsx finds the room (UNSTABLE_WORD): `± unstable`, kept whether the case is unstable or not */
-.xp .unstable-said .xp-case-head .pid {
-	padding-right: 78px;
-}
-.xp .unstable-said .xp-unstable-word {
-	display: inline;
 }
 .xp .xp-case-head .delta {
 	grid-column: -2 / -1;
@@ -674,6 +677,8 @@ small.xp-room > .xp-score-interval {
 .xp .prow {
 	/* T51: a pair's row ends at its last cell: the difference's column is its case's alone */
 	grid-column: 1 / -2;
+	/* reached by the keyboard, it stands clear of the band over the cases */
+	scroll-margin: 72px 0 12px;
 	min-height: 24px;
 	border-radius: var(--r);
 	background: var(--bg2);
@@ -713,6 +718,10 @@ small.xp-room > .xp-score-interval {
 	background: none;
 	box-shadow: inset 0 0 0 1px var(--faint);
 }
+/* the original's, over every question: none is asked of one replay */
+.xp .prow > .pid + .ab:last-child {
+	grid-column: 2 / -1;
+}
 .xp .ab.to-come {
 	color: var(--faint);
 	font-family: var(--sans);
@@ -740,8 +749,7 @@ small.xp-room > .xp-score-interval {
 /* the case panel */
 .xp .asked {
 	display: -webkit-box;
-	max-width: 70ch;
-	margin-bottom: 14px;
+	margin: 8px 0 14px;
 	color: var(--mute);
 	overflow: hidden;
 	white-space: pre-line;
@@ -757,6 +765,12 @@ small.xp-room > .xp-score-interval {
 .xp .both {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 12px;
+}
+/* the original's replays of a case, as many beside each other as are read whole */
+.xp .own-replays {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
 	gap: 12px;
 }
 .xp .both > div {
@@ -777,9 +791,15 @@ small.xp-room > .xp-score-interval {
 	gap: 8px;
 	align-items: baseline;
 	justify-content: space-between;
+	/* as tall before its replay is in, with no `run` to open */
+	min-height: 22px;
 	margin-bottom: 6px;
 	color: var(--mute);
 	font-size: var(--t2);
+}
+/* `Not replayed yet.`: an output's own line, so that the first one in moves nothing */
+.xp .side > .xp-faint {
+	line-height: 1.55;
 }
 .xp .side header b {
 	font: 600 var(--t2) var(--mono);
@@ -876,6 +896,9 @@ small.xp-room > .xp-score-interval {
 	}
 	.xp-list {
 		padding: 14px 14px 28px;
+	}
+	.xp-facts {
+		flex-wrap: wrap;
 	}
 	.xp-crumbs {
 		padding: 0 14px;

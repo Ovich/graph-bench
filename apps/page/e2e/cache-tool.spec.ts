@@ -43,7 +43,7 @@ test("research_js run twice: the first names its double write, the second's call
 	// stopped after the test, a timed-out one too: its own body is abandoned there
 	stopBench = () => gbench("--stop");
 	expect(gbench("attach", url as string).exit).toBe(0);
-	expect(gbench("record", "on", "--ok", "yes").exit).toBe(0);
+	expect(gbench("record", "on").exit).toBe(0);
 	// a run like one whose price is known is paid: nothing more is sent before a budget is set
 	expect(gbench("budget", "1", "--ok", "the stand-in costs nothing").exit).toBe(
 		0,

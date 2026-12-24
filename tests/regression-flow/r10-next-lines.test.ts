@@ -27,7 +27,7 @@ test.skipIf(skipped !== undefined)(
 		const { gbench } = session;
 		const said = [
 			await gbench("attach", url as string),
-			await gbench("record", "on", "--ok", "yes"),
+			await gbench("record", "on"),
 			await gbench(
 				"run",
 				"agent_js",

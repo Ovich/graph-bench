@@ -1,4 +1,4 @@
-// The case panel: what was asked, both outputs, the judges' words a line a question; under them, on demand, what the judges
+// The case panel: both outputs, the judges' words a line a question; under them, on demand, what the judges
 // read, the calls, what each was sent on one side and the other, the case's input.
 import { expect, test } from "bun:test";
 import type {
@@ -108,10 +108,11 @@ const picksOf = (reading: string, bShare: number, ordersDisagree = false) =>
 		...(ordersDisagree ? { ordersDisagree } : {}),
 	}) as const;
 
-test("what was asked and both outputs, each with its run and its commit; no id, nothing of the judges' order", () => {
+test("both outputs, each with its run and its commit; no id, nothing of the judges' order", () => {
 	const html = viewOf(pairOf());
 	const shown = shownIn(html);
-	expect(shown).toContain("Where is my order?");
+	// what was asked stands once over the pair, under the case's head (case-recorded.tsx)
+	expect(shown).not.toContain("Where is my order?");
 	expect(shown).toContain("original said");
 	expect(shown).toContain("v4 said");
 	expect(html).toContain('title="Commit a41c9e2"');

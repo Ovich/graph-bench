@@ -19,9 +19,7 @@ export type VerbName =
 	| "start"
 	| "try"
 	| "finish"
-	| "why"
 	| "judge"
-	| "set-aside"
 	| "budget";
 
 export const VERB_NAMES: readonly VerbName[] = [
@@ -40,9 +38,7 @@ export const VERB_NAMES: readonly VerbName[] = [
 	"start",
 	"try",
 	"finish",
-	"why",
 	"judge",
-	"set-aside",
 	"budget",
 ];
 

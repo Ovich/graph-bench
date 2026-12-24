@@ -1,4 +1,4 @@
-// One pair whole, the case panel: what was asked, both versions' outputs, a whole graph's store each left, the judges' words
+// One pair whole, the case panel: both versions' outputs, a whole graph's store each left, the judges' words
 // a line a question; under them, on demand, what the judges read, the model calls, what each call was sent on one side and
 // the other, the case's input.
 import {
@@ -19,7 +19,7 @@ import { contextChangeOf, FoldedDiff } from "./code-diff";
 import { CriterionName } from "./criterion-name";
 import { JudgesAnswer } from "./mark-tips";
 import { type PairAnswer, pairAnswerOf } from "./pair-answer";
-import { askedIn, ReadableOutput } from "./readable-output";
+import { ReadableOutput } from "./readable-output";
 
 /** Dollars by the page's rule for a dense place; a model with no price says so. */
 const dollars = (value: number | null) =>
@@ -187,7 +187,7 @@ const ReadLines = (props: { read: readonly ReadText[] }) => (
 	</div>
 );
 
-interface Side {
+export interface Side {
 	label: string;
 	sample?: SampleView;
 	/** Its text as the judges read it, when the draw kept it. */
@@ -195,7 +195,7 @@ interface Side {
 }
 
 /** One version's output of the node shown: a card, read as one thing. */
-function PairSide(props: {
+export function PairSide(props: {
 	side: Side;
 	node: string;
 	/** The project's reader made the text judged: that is shown, the node's output behind a fold. */
@@ -253,6 +253,8 @@ function PairSide(props: {
 interface Answer extends PairAnswer {
 	reading: string;
 	asked?: RubricCriterion | undefined;
+	/** Its two judgments picked the same. */
+	isAgreed?: boolean;
 	/** Each reason, whose it is said before it. */
 	reasons: { of?: string; why: string }[];
 }
@@ -317,6 +319,10 @@ export function answersOf(
 			asked,
 			...answer,
 			title: unaskedOf(held, a, b) ?? answer.title,
+			isAgreed:
+				each.grader === "pairwise" &&
+				!answer.isSplit &&
+				held.filter(({ shownFirst }) => shownFirst).length > 1,
 			reasons: held.flatMap((judgement) => {
 				const { why, shownFirst } = judgement;
 				const of = saidOf(judgement, a, b);
@@ -351,8 +357,16 @@ const answerColumns: GridColumn<Answer>[] = [
 	{
 		key: "picked",
 		head: "Picked",
-		room: 110,
-		cell: (answer) => <JudgesAnswer {...answer} tone={TONE_OF[answer.lean]} />,
+		// `original · both judgments agree`, held from before the judges answer
+		room: 230,
+		cell: (answer) => (
+			<>
+				<JudgesAnswer {...answer} tone={TONE_OF[answer.lean]} />
+				{answer.isAgreed && (
+					<span className="xp-faint"> · both judgments agree</span>
+				)}
+			</>
+		),
 	},
 	{
 		key: "why",
@@ -522,7 +536,7 @@ function ContextDiffs(props: { a?: SampleView; b?: SampleView }) {
 
 /**
  * The steps whose outputs can be read: the one improved and the one finally seen, where the replay was to run on to it;
- * with no such step, every one it ran.
+ * with no such step, every one it ran. Before either side is replayed, both have their place.
  */
 const stepsShown = (
 	{ a, b }: PairDetail,
@@ -530,7 +544,9 @@ const stepsShown = (
 	improved: string | undefined,
 	final: string | undefined,
 ): readonly string[] =>
-	improved && final && [a, b].some((each) => each?.through === final)
+	improved &&
+	final &&
+	((!a && !b) || [a, b].some((each) => each?.through === final))
 		? [improved, final]
 		: ran;
 
@@ -589,7 +605,6 @@ export function PairView(props: {
 	});
 	const outputOn = (at: 0 | 1) =>
 		sides[at].sample?.nodes.find((each) => each.node === node)?.output;
-	const asked = askedIn(pair.sources);
 	const improved = props.node ?? steps[0];
 	/** What a step is to the experiment: the one the versions change, the one its questions are asked on, both, or neither. */
 	const stepTold = (step: string): { words: string; title: string } => {
@@ -620,11 +635,6 @@ export function PairView(props: {
 	};
 	return (
 		<>
-			{asked && (
-				<p className="asked" title={asked}>
-					{asked}
-				</p>
-			)}
 			{steps.length > 1 && (
 				<div className="xp-seg xp-step" data-component="ReplayChain">
 					{steps.map((each) => {

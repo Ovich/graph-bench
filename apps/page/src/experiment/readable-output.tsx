@@ -164,16 +164,6 @@ function Transcript(props: { messages: ReadMessage[] }) {
 	);
 }
 
-/** The last thing a person wrote in a value that holds messages, itself or under one of its keys. */
-export function askedIn(value: unknown): string | undefined {
-	const held = isRecord(value) ? Object.values(value) : [];
-	const messages = [value, ...held].map(messagesOf).find(Boolean) ?? [];
-	return (
-		messages.findLast(({ role, text }) => role === "user" && text)?.text ||
-		undefined
-	);
-}
-
 /** The messages a value is, or holds under its one key: a conversation, read as one. */
 function conversationIn(value: unknown): ReadMessage[] | undefined {
 	const messages = messagesOf(value);
@@ -216,8 +206,22 @@ function proseFieldsOf(
 	);
 }
 
-/** A node's output readable: a conversation as one, what stands beside it and its raw JSON in the JSON viewer; text as
- * text; the rest in the JSON viewer, under the node's name. */
+/** A structured output's texts, each under its path; the only one there is, alone. */
+const ProseFields = (props: {
+	fields: readonly { path: string; text: string }[];
+}) => (
+	<div className="xd-fields" data-component="ProseFields">
+		{props.fields.map(({ path, text }) => (
+			<div className="xd-field" key={path}>
+				{props.fields.length > 1 && <span>{path}</span>}
+				<div className="xd-text xd-prose">{text}</div>
+			</div>
+		))}
+	</div>
+);
+
+/** A node's output readable: a conversation as one, what stands beside it in the JSON viewer; text as text, once, its whole
+ * JSON behind `raw`; the rest in the JSON viewer, under the node's name. */
 export function ReadableOutput(props: { output: unknown; name?: string }) {
 	const [isRaw, setRaw] = useState(false);
 	const { output, name = "output" } = props;
@@ -241,21 +245,8 @@ export function ReadableOutput(props: { output: unknown; name?: string }) {
 			</div>
 		);
 	const fields = messages ? [] : proseFieldsOf(output);
-	if (!messages && fields.some(({ text }) => text.length >= PROSE_LEAST))
-		return (
-			<div className="xd-readable">
-				<div className="xd-fields" data-component="ProseFields">
-					{fields.map(({ path, text }) => (
-						<div className="xd-field" key={path}>
-							<span>{path}</span>
-							<div className="xd-text xd-prose">{text}</div>
-						</div>
-					))}
-				</div>
-				<JsonViewer value={output} path={name} openDepth={0} />
-			</div>
-		);
-	if (!messages)
+	const isProse = fields.some(({ text }) => text.length >= PROSE_LEAST);
+	if (!messages && !isProse)
 		return (
 			<div className="xd-readable">
 				<JsonViewer value={output} path={name} openDepth={3} />
@@ -265,11 +256,13 @@ export function ReadableOutput(props: { output: unknown; name?: string }) {
 		<div className="xd-readable">
 			{isRaw ? (
 				<JsonViewer value={output} path={name} openDepth={3} />
-			) : (
+			) : messages ? (
 				<>
 					<Transcript messages={messages} />
 					{beside && <JsonViewer value={beside} path={name} openDepth={3} />}
 				</>
+			) : (
+				<ProseFields fields={fields} />
 			)}
 			<button
 				type="button"

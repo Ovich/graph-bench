@@ -2,6 +2,7 @@
 // conversations, a sender that "replays" what a commit's `reply.txt` says, and judges that answer by a fixed rule. No
 // server, no model, $0.
 
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -14,8 +15,9 @@ import { ReplayEnded } from "../replay";
 import { finishVerbOf } from "./finish-verb";
 import { judgeVerbOf } from "./judge-verb";
 import type { ReplaySender } from "./replays";
-import { startVerbOf } from "./start-verb";
+import { startVerb } from "./start-verb";
 import { tryVerbOf } from "./try-verb";
+import { casesDrawn } from "./waves";
 import type { Ways } from "./working";
 
 export const MODEL = "claude-haiku-5-5";
@@ -88,6 +90,8 @@ export function answerJudgeFile(
 	);
 }
 
+type Said = (caseName: string, version: string) => string | undefined;
+
 export interface Shop {
 	folder: string;
 	records: Records;
@@ -106,26 +110,35 @@ export interface Shop {
 		flags?: Record<string, string | boolean>,
 		file?: string,
 	) => Promise<VerbAnswer>;
+	/** With no `cases` said and none used yet, on the first six. */
 	tryIt: (
 		worktree: string,
 		flags?: Record<string, string | boolean>,
 	) => Promise<VerbAnswer>;
-	/** With no worktree: the experiment ends with what was learnt. */
-	finish: (worktree?: string) => Promise<VerbAnswer>;
-	/** `finish <version> --confirm`. */
-	confirm: (worktree: string) => Promise<VerbAnswer>;
+	/** The experiment ends with what was learnt. */
+	finish: () => Promise<VerbAnswer>;
+	/** `finish <version> --confirm`, on so many cases no version has run on. */
+	confirm: (worktree: string, cases?: string) => Promise<VerbAnswer>;
 	/** A judging agent until nothing is left: the files it was given. */
 	judging: () => Promise<string[]>;
 	/** Both at once, as an agent sends them. */
 	judged: (line: Promise<VerbAnswer>) => Promise<VerbAnswer>;
-	/** More conversations, in a recording of their own. */
-	record: (count: number, threadOf?: (n: number) => string) => void;
-	/** The cases worked on, by name. */
+	/** More conversations, in a recording of their own; `commit`, the one they were played on. */
+	record: (
+		count: number,
+		threadOf?: (n: number) => string,
+		commit?: string,
+		/** Played in an app whose capture is off: no model call of them is kept. */
+		isCaptureOff?: boolean,
+	) => void;
+	/** The cases its versions were asked to run on, by name. */
 	cases: () => string[];
 	/** The ids replayed so far, in order. */
 	sent: string[];
 	ways: Ways & {
 		onReplay?: (id: string) => void;
+		/** Why a case crashes on a version; none: it runs. */
+		crashOn?: Said;
 		/** What the last step makes of a reply, and whether it was seen using its words; as it sends it, unless told. */
 		sendOf?: (reply: string) => { output: unknown; isUsing: boolean };
 	};
@@ -147,11 +160,24 @@ export interface ShopMade {
 
 const PRICE = 0.01;
 
+const threads = new Map<number, string>();
+/** The thread of the n-th conversation, which a count takes as the n-th: the draw's order is by a hash of its name. */
+function threadInOrder(n: number): string {
+	const made = threads.get(n);
+	if (made || n > 255) return made ?? `thread-${n}`;
+	for (let tried = 0; ; tried++) {
+		const name = `thread-${n}-${tried}`;
+		if (createHash("sha256").update(name).digest()[0] !== n) continue;
+		threads.set(n, name);
+		return name;
+	}
+}
+
 export function shopWith({
 	conversations = 12,
 	dollars = 50,
 	silent = [],
-	threadOf = (n) => `thread-${n}`,
+	threadOf = threadInOrder,
 	firstOnTie = false,
 	clockFrom = Date.parse("2026-12-19T10:00:00Z"),
 	clock: clockGiven,
@@ -189,6 +215,7 @@ export function shopWith({
 		senderOf(records, sent, {
 			...(through ? { through } : {}),
 			onReplay: (id) => ways.onReplay?.(id),
+			crashOn: (...on) => ways.crashOn?.(...on),
 			sendOf: (reply) =>
 				ways.sendOf?.(reply) ?? { output: `${reply}, the shop`, isUsing: true },
 		});
@@ -243,24 +270,38 @@ export function shopWith({
 			git(worktree, "commit", "-qam", `it says: ${reply}`);
 		},
 		start: (flags, file = path) =>
-			startVerbOf(ways)(context, request("start", file, flags)),
-		tryIt: (made, flags) =>
-			tryVerbOf(ways)(context, request("try", made, flags)),
-		finish: (made) => finishVerbOf(ways)(context, request("finish", made)),
-		confirm: (made) =>
-			finishVerbOf(ways)(context, request("finish", made, { confirm: true })),
+			startVerb(context, request("start", file, flags)),
+		tryIt: (made, flags = {}) => {
+			const [newest] = records.experiments.list();
+			const isFirst = newest && !casesDrawn(newest.setup).length;
+			return tryVerbOf(ways)(
+				context,
+				request("try", made, {
+					...(isFirst && !flags.only ? { cases: "6" } : {}),
+					...flags,
+				}),
+			);
+		},
+		finish: () => finishVerbOf(ways)(context, request("finish")),
+		confirm: (made, cases) =>
+			finishVerbOf(ways)(
+				context,
+				request("finish", made, { confirm: true, ...(cases ? { cases } : {}) }),
+			),
 		judging,
-		record: (count, threadOf) => {
+		record: (count, threadOf, commit, isCaptureOff) => {
 			records.recordings.stop();
 			const first = records.runs.list({ limit: 1_000 }).length;
 			recordConversations(records, count, {
 				first,
 				...(threadOf ? { threadOf } : {}),
+				...(commit ? { commit } : {}),
+				...(isCaptureOff ? { isCaptureOff } : {}),
 			});
 		},
 		cases: () => {
-			const { tuning } = records.experiments.list()[0]?.setup.cases ?? {};
-			return tuning ?? [];
+			const [newest] = records.experiments.list();
+			return newest ? casesDrawn(newest.setup) : [];
 		},
 		judged: async (line) => (await Promise.all([line, judging()]))[0],
 		sent,
@@ -282,22 +323,33 @@ export function recordConversations(
 	{
 		graph = "shop",
 		silent = [],
-		threadOf = (n: number) => `thread-${n}`,
+		threadOf = threadInOrder,
 		first = 0,
 		config = CONFIG,
+		commit = "",
+		isCaptureOff = false,
+		askedOf = (n) => `question of r${n}`,
 	}: Pick<ShopMade, "silent" | "threadOf"> & {
 		graph?: string;
 		/** What they ran with; null: nothing. */
 		config?: Record<string, unknown> | null;
 		/** How many runs there are before. */
 		first?: number;
+		commit?: string;
+		isCaptureOff?: boolean;
+		/** What the n-th asked; its own words unless told. */
+		askedOf?: (n: number) => string;
 	} = {},
 ): void {
 	records.recordings.start();
-	for (let n = first + 1; n <= first + count; n++)
+	// the last first: r1 is the newest of them, so a count takes r1, r2, r3
+	for (let n = first + count; n > first; n--)
 		recordRun(records, { graphId: graph, name: `r${n}` }, threadOf(n), {
-			isCalling: !silent.includes(n),
+			isCalling: !silent.includes(n) && !isCaptureOff,
+			byBench: !isCaptureOff,
+			topic: askedOf(n),
 			config,
+			commit,
 		});
 }
 
@@ -307,21 +359,31 @@ function recordRun(
 	threadId: string,
 	{
 		isCalling,
+		byBench,
+		topic,
 		config,
-	}: { isCalling: boolean; config: Record<string, unknown> | null },
+		commit,
+	}: {
+		isCalling: boolean;
+		byBench: boolean;
+		topic: string;
+		config: Record<string, unknown> | null;
+		commit: string;
+	},
 ): void {
 	records.runs.create({
 		...run,
 		runId: `run-${run.name}`,
 		threadId,
-		startedBy: "graph-bench",
-		byBench: true,
+		startedBy: byBench ? "graph-bench" : "unknown",
+		byBench,
 		worktree: "",
-		commit: "",
+		commit,
+		input: { topic },
 		...(config ? { config } : {}),
 	});
 	records.runs.update(run, { status: "success" } as never);
-	const asked = { topic: `question of ${run.name}` };
+	const asked = { topic };
 	const states = [{}, asked, { ...asked, reply: "x" }];
 	["plan", "write", "send"].forEach((node, step) => {
 		records.state.addCheckpoint(run, {
@@ -369,10 +431,12 @@ function senderOf(
 	{
 		through,
 		onReplay,
+		crashOn,
 		sendOf,
 	}: {
 		through?: string;
 		onReplay: (id: string) => void;
+		crashOn: Said;
 		sendOf: (reply: string) => { output: unknown; isUsing: boolean };
 	},
 ): ReplaySender {
@@ -440,11 +504,12 @@ function senderOf(
 				cache: { read: 0, write: 0 },
 				ms: 1,
 			};
-			if (reply) return sample;
+			const crash = crashOn(found.name, version);
+			if (reply && !crash) return sample;
 			throw new ReplayEnded(
 				{
 					kind: "crashed",
-					sample: { ...sample, failed: "Error: no reply.txt" },
+					sample: { ...sample, failed: crash ?? "Error: no reply.txt" },
 				},
 				"it failed",
 			);

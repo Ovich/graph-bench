@@ -11,15 +11,16 @@ const FIRST = "Monday it comes, thank you";
 
 test("exp:1 ended, exp:2 running with its own v1 (another commit) and judge files waiting: exp:1's next lines say exp:1/…, each runs to exp:1", async () => {
 	const shop = shopWith({ conversations: 24 });
-	await shop.judged(shop.start());
+	await shop.start();
 	const worktree = shop.worktree("a", FIRST);
-	await shop.judged(shop.tryIt(worktree));
-	await shop.judged(shop.confirm(worktree));
+	await shop.judged(shop.tryIt(worktree, { cases: "8" }));
+	await shop.judged(shop.confirm(worktree, "8"));
+	await shop.finish();
 	expect(shop.records.experiments.get(1)?.state).toBe("ended");
 	// another experiment, running, its file beside the first, its own v1 another commit, its judge files left waiting
 	shop.record(24);
 	shop.write(FILE.replace("recording:1", "recording:2"));
-	await shop.judged(shop.start());
+	await shop.start();
 	expect(shop.records.experiments.running()?.n).toBe(2);
 	await shop.tryIt(shop.worktree("b", "it comes Monday"));
 	const show = async (address: string) =>

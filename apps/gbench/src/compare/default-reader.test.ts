@@ -127,7 +127,7 @@ test("T49: a whole graph's final state reads as what its run changed against the
 	expect(changedStateText(input, input)).toBe("");
 });
 
-test("T49: the dry run's size of an output as read, warned over what a judge reads whole a pair", () => {
+test("T49: start's size of an output as read, warned over what a judge reads whole a pair", () => {
 	const question: RubricCriterion = {
 		name: "reusable facts",
 		asks: "Are the facts reusable?",
@@ -191,10 +191,10 @@ const cvSample = (version: string, said: string): SampleRecord => ({
 const drawnOn = (criteria: RubricCriterion[], recordsFolder = "none") =>
 	drawComparison({
 		experiment: 1,
-		set: "tuning",
+		isConfirming: false,
 		a: "original",
 		b: "v2",
-		bar: { confidence: 0.95, least: 6, tried: 1, rubric: 1 },
+		bar: { confidence: 0.95, tried: 1, rubric: 1 },
 		threads: { c1: "t1" },
 		folder: "judge",
 		scripts: { recordsFolder, self: selfCommand() },
@@ -254,7 +254,7 @@ test("T55: a reader receives the run's store, seed, changes and misses; its read
 	expect(single).not.toContain("store read");
 });
 
-test("T57: a store-reading reader's size in the dry run grows with the seed, and the draw hands out the same text", () => {
+test("T57: a store-reading reader's size at start grows with the seed, and the draw hands out the same text", () => {
 	const home = mkdtempSync(join(tmpdir(), "gbench-store-size-"));
 	mkdirSync(join(home, "readers"));
 	writeFileSync(
@@ -292,10 +292,10 @@ test("T57: a store-reading reader's size in the dry run grows with the seed, and
 	const cv = Array.from({ length: 900 }, (_, at) => `skill ${at}`).join("\n");
 	const drawn = drawComparison({
 		experiment: 1,
-		set: "tuning",
+		isConfirming: false,
 		a: "original",
 		b: "v2",
-		bar: { confidence: 0.95, least: 6, tried: 1, rubric: 1 },
+		bar: { confidence: 0.95, tried: 1, rubric: 1 },
 		threads: { c1: "t1" },
 		folder: "judge",
 		scripts,

@@ -185,19 +185,19 @@ function taggedNow(
 }
 
 /**
- * T131: the kept cases a changed case-tags script (its bytes, never its time) tagged otherwise, re-tagged now, before a
- * dry run reads the pool; kept unsaid like those the bench's own reads re-tag, for the answer that says them.
+ * T131: the kept cases a changed case-tags script (its bytes, never its time) tagged otherwise, re-tagged now, before
+ * `start` reads the pool; kept unsaid like those the bench's own reads re-tag, for the answer that says them.
  */
 export function retagForChangedProgram(records: Records): void {
 	const program = tagsProgramOf(records.project.folder);
 	if (!program) return;
-	const stale = records.entries
+	const taggedOtherwise = records.entries
 		.kept()
 		.filter((entry) => entry.tags && entry.taggedBy?.program !== program.mark);
-	if (stale.length)
+	if (taggedOtherwise.length)
 		retaggedUnsaid(
 			records,
-			taggedNow(records, program, stale).get(PROGRAM_CHANGED) ?? 0,
+			taggedNow(records, program, taggedOtherwise).get(PROGRAM_CHANGED) ?? 0,
 		);
 }
 
@@ -209,7 +209,7 @@ export function takeRetaggedUnsaid(records: Records): number {
 }
 
 const PROGRAM_CHANGED = "tags program changed";
-/** The cases re-tagged for a changed program that no dry run has said yet (T131 reopened). */
+/** The cases re-tagged for a changed program that no answer has said yet (T131 reopened). */
 const RETAGGED_UNSAID_KEY = "retagged-unsaid";
 
 function retaggedUnsaid(records: Records, count: number): void {

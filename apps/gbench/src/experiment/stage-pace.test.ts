@@ -29,7 +29,6 @@ test("T150: since the stage started while that is shorter than 5 min", () => {
 	).toMatchObject({
 		words: "about 19 min left",
 		how: "19 replays to go at 1 a minute (since it started)",
-		perMinute: 1,
 	});
 });
 

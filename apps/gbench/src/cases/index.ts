@@ -2,8 +2,8 @@
 // the node it is written as, the run's configurable and start; or a whole graph's invocation from the pool, its input and
 // its pinned seed. Hides the checkpoints, tasks, calls and entries it is read from.
 // Never imports replay/.
-import { createHash } from "node:crypto";
 import type { CaseRecord, Records } from "../records";
+import { inputOf, threadsOf } from "./threads";
 
 export {
 	type CaseRefusal,
@@ -14,6 +14,7 @@ export {
 	parentTaskOf,
 } from "./case-extraction";
 export {
+	addressesWithNoRun,
 	type CaseSource,
 	caseSourcesOf,
 	FROM_FORM,
@@ -21,66 +22,22 @@ export {
 } from "./case-sources";
 export { type CasesFound, casesAsked } from "./cases-asked";
 export {
+	type ConversationPlayed,
+	casesRecorded,
+	conversationsPlayed,
+	runsRecorded,
+} from "./conversations";
+export { conversationsThere, drawOrder, type ListedCase } from "./fair-order";
+export { firstMessageOf, inFewWords } from "./first-words";
+export {
 	type PoolAsked,
 	type PooledCases,
 	pooledCases,
 	secretShapedLine,
 } from "./pool-cases";
-export { proposedMix } from "./proposed-mix";
 export { type RecordedCases, recordedCases } from "./recorded-cases";
-export {
-	seedDeclaredIn,
-	seedMissLines,
-	seedResolved,
-	undeclaredSearchHint,
-} from "./seed-placeholders";
 
-const UUID = /[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/gi;
-/** What the server puts beside a run's own config. */
-const SERVER_KEYS =
-	/^(__|langgraph|checkpoint|x-|(thread|run|assistant|graph)_id$)/;
-
-/** What the node was asked, whenever and under whatever tag it was recorded: its state and config but for the ids a run is given. */
-function inputOf(found: CaseRecord): string {
-	const { graph, node, input } = found;
-	// an empty state says nothing of what was asked
-	if (!input || JSON.stringify(input) === "{}")
-		return `${graph}/${found.sourceRun}/${found.taskId}`;
-	const config = Object.entries(found.configurable).filter(
-		([key]) => !SERVER_KEYS.test(key),
-	);
-	// a whole graph's case is its input on its seed (T89): the same input on another seed is another question (T131: an app's
-	// conversations, each its own items, its ids in the input taken as a run's)
-	const asked = JSON.stringify([input, config]).replace(UUID, "");
-	if (found.seed)
-		return `${graph}/${node}/${createHash("sha256").update(asked).update(JSON.stringify(found.seed)).digest("hex")}`;
-	return `${graph}/${node}/${createHash("sha256").update(asked).digest("hex")}`;
-}
-
-/**
- * What each case counts as, by name: cases of one thread, the turns of one conversation, or of one recorded input are
- * not independent and count as one, joined through either. A run with no thread stands for itself.
- */
-function threadsOf(cases: readonly CaseRecord[]): Map<string, string> {
-	// T14: a group (a person, a source) is the unit before a thread
-	const keys = new Map(
-		cases.map(({ name, graph, thread, sourceRun, group }) => [
-			name,
-			group ? `group:${group}` : (thread ?? `${graph}/${sourceRun}`),
-		]),
-	);
-	// a whole graph's case is its conversation alone, its root's thread (T131 reopened): never joined by its input
-	for (const same of Map.groupBy(
-		cases.filter((each) => !each.seed),
-		inputOf,
-	).values()) {
-		const joined = new Set(same.map(({ name }) => keys.get(name)));
-		const [kept = ""] = joined;
-		if (joined.size > 1)
-			for (const [name, key] of keys) if (joined.has(key)) keys.set(name, kept);
-	}
-	return keys;
-}
+const numbered = new Intl.Collator("en", { numeric: true });
 
 export const Cases = {
 	/** A whole graph's case, from the pool: its seed pinned, replayed as its input on a new thread (store-capture §3). */
@@ -96,4 +53,20 @@ export const Cases = {
 	/** The cases of these names, those there are. */
 	named: (records: Records, names: readonly string[]): CaseRecord[] =>
 		names.flatMap((name) => records.cases.get(name) ?? []),
+	/** These names in the order their cases were recorded, the first of them first; one that is kept no more goes last. */
+	asRecorded: (records: Records, names: readonly string[]): string[] => {
+		const recordedAt = new Map(
+			Cases.named(records, names).map((each) => [each.name, each.startedAt]),
+		);
+		return [...names].sort((one, other) => {
+			const [a, b] = [recordedAt.get(one), recordedAt.get(other)];
+			if (a !== b) return a === undefined || (b && a > b) ? 1 : -1;
+			return numbered.compare(one, other);
+		});
+	},
+	/** Kept in the records from here on, each with its seed: what every replay of them starts on. */
+	pinned: (records: Records, found: readonly CaseRecord[]): void => {
+		for (const { added: _, ...each } of found)
+			if (!records.cases.get(each.name)) records.cases.add(each);
+	},
 };

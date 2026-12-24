@@ -1,0 +1,66 @@
+/* the conversations of an experiment without a version, a line each, on the same columns whatever was said and whether who
+   it is stands before it; both give way first */
+.coming-cases {
+	display: grid;
+	grid-template-columns: minmax(0, 700px) 64px 110px;
+	column-gap: 10px;
+	margin-top: 18px;
+}
+.coming-cases.titled {
+	grid-template-columns: minmax(0, 230px) minmax(0, 460px) 64px 110px;
+}
+.coming-cases > :is(.cases-h, .no-case) {
+	grid-column: 1 / -1;
+}
+.coming-cases > .no-case {
+	color: var(--mute);
+	font-size: var(--t2);
+	line-height: 1.6;
+}
+.no-case > code {
+	color: var(--ink);
+	font: var(--t2) var(--mono);
+	user-select: all;
+}
+.coming-case {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
+	align-items: center;
+	min-height: 28px;
+	padding: 0 10px;
+	border-radius: var(--r);
+	color: var(--mute);
+	font-size: var(--t2);
+}
+.coming-case:hover {
+	background: var(--hov);
+}
+.coming-case.on {
+	background: var(--sel);
+}
+.coming-case > .title {
+	color: var(--ink);
+	font-weight: 600;
+}
+.coming-case > :is(.title, .said) {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.coming-case > .runs {
+	text-align: right;
+}
+.coming-case > button {
+	text-align: left;
+	white-space: nowrap;
+}
+/* a phone's width: who it is stands for its first words */
+@media (max-width: 640px) {
+	.coming-cases.titled {
+		grid-template-columns: minmax(0, 1fr) 64px 110px;
+	}
+	.coming-case > .title + .said {
+		display: none;
+	}
+}

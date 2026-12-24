@@ -64,13 +64,13 @@ function benchWith(criteria: RubricCriterion[], cases = CASES) {
 		criteria,
 		rubric: 1,
 		versions: [{ name: "original", original: true }, { name: "v2" }],
-		cases: { tuning: cases, test: ["held"] },
-		replays: 1,
+		askedOn: () => new Map(cases.map((name) => [name, 1])),
 		samplesOf: (version) => samples.filter((each) => each.version === version),
 	};
 	return {
 		records,
 		experiment,
+		cases,
 		add: (sample: SampleRecord) => {
 			samples.push(sample);
 			records.samples.add(sample);
@@ -157,7 +157,7 @@ function withEveryCase(
 	bench: ReturnType<typeof benchWith>,
 	replyOf = (name: string) => `warm reply ${name}`,
 ) {
-	for (const name of bench.experiment.cases.tuning) {
+	for (const name of bench.cases) {
 		bench.add(sampleOf(`exp:1/${name}/original/1`, { draft: `plain ${name}` }));
 		bench.add(sampleOf(`exp:1/${name}/v2/1`, { draft: replyOf(name) }));
 	}
@@ -466,44 +466,6 @@ test("a question changed asks about itself alone: what judges answered on the sa
 	);
 });
 
-test("the looks at what is held back: how many there are, how many are taken and left, and by which experiment's finish", () => {
-	const said = (heldBack: number, looksTakenBy: number[]) =>
-		Compare.settlesText({
-			workedOn: 12,
-			heldBack,
-			looksTakenBy,
-			canWin: false,
-		}).split(" · ")[1];
-	expect(said(6, [])).toBe("6 conversations held back: one confirmation");
-	expect(said(6, [3])).toBe(
-		"6 conversations held back: one confirmation, taken by exp:3's finish: none left",
-	);
-	expect(said(8, [3])).toBe(
-		"8 conversations held back: 3 confirmations, 1 taken by exp:3's finish: 2 left",
-	);
-	expect(said(8, [3, 2, 3, 4])).toBe(
-		"8 conversations held back: 3 confirmations, 3 taken by exp:2's finish, exp:3's finish, exp:4's finish: none left",
-	);
-});
-
-test("how many versions a few conversations are enough for, and what the next one needs", () => {
-	const said = (conversations: number, tried = 0) =>
-		Compare.fewText({ conversations, more: 3, tried }).split(
-			/, and confirming|\. From/,
-		)[0];
-	expect([6, 7, 8, 9, 10, 11].map((each) => said(each))).toEqual([
-		"6 conversations, none held back: enough for one version; a second needs 7",
-		"7 conversations, none held back: enough for 3 versions; a 4th needs 8 conversations",
-		"8 conversations, none held back: enough for 6 versions; a 7th needs 9 conversations",
-		"9 conversations, none held back: enough for 12 versions; a 13th needs 10 conversations",
-		"10 conversations, none held back: enough for 25 versions; a 26th needs 11 conversations",
-		"11 conversations, none held back: enough for 51 versions; a 52nd needs 12 conversations",
-	]);
-	expect(said(10, 2)).toBe(
-		"10 conversations, none held back: enough for 25 versions; 2 were tried",
-	);
-});
-
 test("what cases can settle: two that agree settle nothing, five are too few, six wins read better, every pair alike is tied", () => {
 	const standingOn = (count: number) => {
 		const bench = benchWith([pairwise], CASES.slice(0, count));
@@ -529,7 +491,9 @@ test("what cases can settle: two that agree settle nothing, five are too few, si
 test("a case a version has no sample of, or fewer than asked, is said with the comparison", () => {
 	const bench = benchWith([words]);
 	withEveryCase(bench);
-	const more = { replays: 2, cases: { tuning: [...CASES, "c7"], test: [] } };
+	const more = {
+		askedOn: () => new Map([...CASES, "c7"].map((name) => [name, 2])),
+	};
 	const { n } = bench.draw("original", "v2", more);
 	expect(Compare.stateOf(bench.records, n)?.missing).toEqual(
 		["original", "v2"].map((version) => ({
@@ -851,7 +815,7 @@ test("T55: judgments drawn through another reading than now are not counted: dra
 	expect(
 		readFileSync(join(again.setup.folder, "comparison.md"), "utf8"),
 	).toContain(
-		`# compare-${again.n}: original against v2, tuning cases, 6 pairs\n\n- tone (pairwise, nodes draft): read through the reader own`,
+		`# compare-${again.n}: original against v2, the cases worked on, 6 pairs\n\n- tone (pairwise, nodes draft): read through the reader own`,
 	);
 });
 
@@ -1075,7 +1039,7 @@ test("T143b: drawn before T143, a pair shown with its store read is reused only 
 	const of = { a: "original", b: "v2" };
 	const reaskedWithout = (unrecorded: "storeReads"[]) => {
 		const bench = benchWith([pairwise]);
-		for (const name of bench.experiment.cases.tuning)
+		for (const name of bench.cases)
 			for (const [version, draft] of [
 				["original", `plain ${name}`],
 				["v2", `warm reply ${name}`],

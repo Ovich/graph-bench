@@ -2,7 +2,8 @@
 // the first error its server's log holds, and, where that is a missing key or variable, that variable by name and the
 // three ways to give it to those servers, never the log alone; and, while one starts, what its log says of why it never
 // answered (a module missing, the error it ended on). Reads the log's text only.
-import { readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { isAbsolute, join } from "node:path";
 import { oneLine } from "../lib/command-lines";
 import { isMissingSetting, missingVariableOf } from "../lib/missing-setting";
 
@@ -64,24 +65,34 @@ const RUNTIME_SIGN_OFF = /^Node\.js v\d/;
  * Quoted as a clause of a line of its own, a source line's closing `;` is left out (V8-7).
  */
 export function lastErrorLineOf(log: string): string | undefined {
+	const line = endingLineOf(log);
+	return line && shortened(line.replace(/;+$/, ""));
+}
+
+/**
+ * On Windows langgraph_api reads its core's address file while the core may still hold it, and ends on the refusal
+ * (embedded_core.py `_wait_for_address` waits only for a file not there yet): a start lost to timing, never the code's.
+ */
+const ADDRESS_FILE_HELD =
+	/^PermissionError: .*langgraph-core-[^\\/]+[\\/]+address['"]?$/;
+export const endedOnItsAddressFile = (log: string): boolean =>
+	ADDRESS_FILE_HELD.test(endingLineOf(log) ?? "");
+
+function endingLineOf(log: string): string | undefined {
 	const said = logLinesOf(log).filter((line) => !RUNTIME_SIGN_OFF.test(line));
 	const prose = said.filter((line) => !CODE_FRAME.test(line));
 	const marked = said.findLast((line) => MARKED_FRAME_LINE.test(line));
-	const line =
+	return (
 		prose.findLast((each) => ERROR_LINE.test(each)) ??
 		marked?.replace(MARKED_FRAME_LINE, "") ??
-		prose.at(-1);
-	return line && shortened(line.replace(/;+$/, ""));
+		prose.at(-1)
+	);
 }
 
 /** V9-3: a code frame's line (`> 1 | throw …`, `  2 | …`, `    |   ^`): the source around an error, never the error itself. */
 const CODE_FRAME = /^(?:>\s*)?\d*\s*\|/;
 /** The frame's line the error points at, its gutter (`> 1 | `) matched to be left out. */
 const MARKED_FRAME_LINE = /^>\s*\d+\s*\|\s?/;
-
-/** C3-3: the last `count` lines a server's log holds since it started, each shortened; none where it can't be read. */
-export const serverLogTail = (log: string, count: number): string[] =>
-	logLinesOf(log).slice(-count).map(shortened);
 
 /** The log's lines since its server started, its header (`# <time> <command>`) left out; none where it can't be read. */
 function logLinesOf(log: string | undefined): string[] {
@@ -118,4 +129,36 @@ export function missingModuleIn(
 		const [line] = MODULE_MISSING.exec(readFileSync(log, "utf8")) ?? [];
 		return line && oneLine(line).trim().slice(0, 300);
 	};
+}
+
+/**
+ * Whether the module a line says is missing is the code's own to put right: a file by its path, a module of its own folders,
+ * or a package its package.json never names. Any other, an install may bring.
+ */
+export function isItsOwnModule(
+	line: string,
+	folders: readonly string[],
+): boolean {
+	const [, name = ""] = /['"]([^'"]+)['"]/.exec(line) ?? [];
+	if (/[\\/]node_modules[\\/]/.test(name)) return false;
+	if (/^(?:\.|file:)/.test(name) || isAbsolute(name)) return true;
+	if (line.includes("No module named")) {
+		const [top = ""] = name.split(".");
+		return folders.some((folder) =>
+			[top, `${top}.py`, `src/${top}`].some((each) =>
+				existsSync(join(folder, each)),
+			),
+		);
+	}
+	const [scope = "", rest = ""] = name.split("/");
+	const named = scope.startsWith("@") ? `${scope}/${rest}` : scope;
+	const manifests = folders
+		.map((folder) => join(folder, "package.json"))
+		.filter((path) => existsSync(path));
+	return (
+		manifests.length > 0 &&
+		!manifests.some((path) =>
+			readFileSync(path, "utf8").includes(JSON.stringify(named)),
+		)
+	);
 }

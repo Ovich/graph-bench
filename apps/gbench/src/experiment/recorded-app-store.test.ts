@@ -21,8 +21,8 @@ import { git } from "../lib/git-fixture";
 import type { VerbContext } from "../lib/verb-handler";
 import { Records } from "../records";
 import { Runs } from "../runs";
-import { startVerbOf } from "./start-verb";
-import type { Ways } from "./working";
+import { everyCaseChecked } from "./cases-checked.fixture";
+import { startVerb } from "./start-verb";
 
 let standIn: StandIn;
 beforeAll(async () => {
@@ -90,7 +90,6 @@ async function appRecorded({ outputs = true } = {}) {
 		keptOutput: (said: Parameters<typeof Runs.keepEntryOutput>[1]) =>
 			Runs.keepEntryOutput(records, said),
 	});
-	const ways: Ways = {};
 	const context: VerbContext<Records> = {
 		folder,
 		clock,
@@ -101,14 +100,14 @@ async function appRecorded({ outputs = true } = {}) {
 		typed: string,
 		flags: Record<string, boolean> = {},
 	): Promise<VerbAnswer> =>
-		startVerbOf(ways)(context, {
+		startVerb(context, {
 			verb: "start",
 			args: [resolve(folder, typed)],
 			typed,
 			flags,
 			folder,
 		} as never);
-	return { folder, records, start };
+	return { folder, records, start, checked: () => everyCaseChecked(context) };
 }
 
 const filled = (text: string) =>
@@ -120,11 +119,12 @@ const filled = (text: string) =>
 		.replace(
 			'"<fill: a name>": "<fill: which of two is better, a question in plain words>"',
 			"true to the notes: Which profile says only what its note says?",
-		);
+		)
+		.replace("agent:\n", "agent:\n  cases: { from: recording:1 }\n");
 
 test("T130, H-1: a recorded app case's reader gets the store changes its run wrote, a write the app never read first as `before not read`, never 'gives nothing'", async () => {
 	// recorded before T134: no output kept, so the store is all a reader reads
-	const { records, start } = await appRecorded({ outputs: false });
+	const { records, start, checked } = await appRecorded({ outputs: false });
 	// H-1: the two runs differ only in writes no run reads, so they start on one seed: one case
 	expect(records.poolOf("profile_reading_js")).toHaveLength(1);
 	await start("profile_reading_js");
@@ -142,13 +142,12 @@ test("T130, H-1: a recorded app case's reader gets the store changes its run wro
 		join(readers, "writes.mjs"),
 		`import { appendFileSync } from "node:fs"; export default ({ store }) => { appendFileSync(${JSON.stringify(given)}, JSON.stringify(store?.changes ?? null) + "\\n"); const keys = (store?.changes ?? []).map((change) => change.key); return keys.length ? "wrote " + keys.join(", ") : null; };`,
 	);
-	const dry = await start("experiments/profile_reading_js.yaml", {
-		"dry-run": true,
-	});
-	expect(dry.exit).toBe(EXIT.done);
-	expect(dry.text).not.toContain("reader writes gives nothing");
+	const started = await start("experiments/profile_reading_js.yaml");
+	expect(started.exit).toBe(EXIT.done);
+	const said = checked().join("\n");
+	expect(said).not.toContain("reader writes gives nothing");
 	// what it wrote over is never read by the hook (H-1): nothing is guessed back as its seed's
-	expect(dry.text).not.toContain("wrote only what its seed already held");
+	expect(said).not.toContain("wrote only what its seed already held");
 	const seen = readFileSync(given, "utf8").trim().split("\n");
 	expect(seen).toHaveLength(1);
 	// profile_reading_js wrote w-1 over the app's own, never read: a write, its before not read
@@ -163,7 +162,7 @@ test("T130, H-1: a recorded app case's reader gets the store changes its run wro
 }, 120_000);
 
 test("T130: a root case's recorded store changes hold what its nested graphs wrote too, as a replay of it shows", async () => {
-	const { records, start } = await appRecorded();
+	const { records, start, checked } = await appRecorded();
 	await start("intake_js");
 	const path = join(records.project.folder, "experiments", "intake_js.yaml");
 	writeFileSync(path, `${filled(readFileSync(path, "utf8"))}  read: writes\n`);
@@ -174,7 +173,8 @@ test("T130: a root case's recorded store changes hold what its nested graphs wro
 		join(readers, "writes.mjs"),
 		`import { appendFileSync } from "node:fs"; export default ({ store }) => { appendFileSync(${JSON.stringify(given)}, JSON.stringify((store?.changes ?? []).map((change) => change.change + " " + change.key)) + "\\n"); return "read"; };`,
 	);
-	await start("experiments/intake_js.yaml", { "dry-run": true });
+	await start("experiments/intake_js.yaml");
+	checked();
 	const [first] = readFileSync(given, "utf8").trim().split("\n");
 	// profile_reading_js, nested in it, wrote w-1; intake_js itself wrote w-2 and removed w-0: none read first (H-1)
 	expect(JSON.parse(first ?? "[]").sort()).toEqual([
@@ -184,8 +184,8 @@ test("T130: a root case's recorded store changes hold what its nested graphs wro
 	]);
 }, 120_000);
 
-test("T134: a recorded app case's reader reads its run's output as kept by the hook; the dry run checks it, no 'replays only'", async () => {
-	const { records, start } = await appRecorded();
+test("T134: a recorded app case's reader reads its run's output as kept by the hook; a try checks it, no 'replays only'", async () => {
+	const { records, start, checked } = await appRecorded();
 	await start("profile_reading_js");
 	const path = join(
 		records.project.folder,
@@ -200,9 +200,8 @@ test("T134: a recorded app case's reader reads its run's output as kept by the h
 		join(readers, "notes.mjs"),
 		"export default ({ nodes }) => (nodes.at(-1)?.output?.notes ?? []).join(', ') || null;",
 	);
-	const dry = await start("experiments/profile_reading_js.yaml", {
-		"dry-run": true,
-	});
-	expect(dry.text).not.toContain("reader notes gives nothing");
-	expect(dry.text).not.toContain("final state checked on replays only");
+	await start("experiments/profile_reading_js.yaml");
+	const said = checked().join("\n");
+	expect(said).not.toContain("reader notes gives nothing");
+	expect(said).not.toContain("final state checked on replays only");
 }, 120_000);

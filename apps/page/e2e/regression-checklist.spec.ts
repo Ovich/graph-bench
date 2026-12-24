@@ -157,7 +157,7 @@ records.close();`,
 	);
 	expect(seeded.status, seeded.stderr).toBe(0);
 	expect(gbench("attach", jsUrl).exit).toBe(0);
-	expect(gbench("record", "on", "--ok", "yes, the checklist").exit).toBe(0);
+	expect(gbench("record", "on").exit).toBe(0);
 	expect(gbench("budget", "1", "--ok", "the stand-in only").exit).toBe(0);
 	gbench(
 		"run",
@@ -180,7 +180,6 @@ test("12: the Record switch says the CLI's own recording line, and its POST answ
 	await page.setViewportSize(SIZES[0]);
 	await page.goto(linkOf());
 	const said = cliLine("recording on");
-	expect(said).toContain("by 'yes, the checklist'");
 	await expect(page.getByTestId("recording-line")).toHaveText(said as string);
 	const posted = page.waitForResponse((answer) =>
 		answer.url().endsWith("/api/record/off"),
@@ -197,7 +196,7 @@ test("12: the Record switch says the CLI's own recording line, and its POST answ
 		/^recording: off · rec \d+ kept \d+ runs? · nothing new is kept$/,
 	);
 	await expect(page.getByTestId("recording-line")).toHaveText(off as string);
-	expect(gbench("record", "on", "--ok", "yes, the checklist").exit).toBe(0);
+	expect(gbench("record", "on").exit).toBe(0);
 	await expect(page.getByTestId("record-toggle")).toHaveAttribute(
 		"aria-checked",
 		"true",
@@ -215,21 +214,25 @@ test("15: each criterion's standing and the cases counted equal the CLI's; at 19
 	await expect(grid).toBeVisible({ timeout: 30_000 });
 	// biome-ignore lint/performance/useDomNodeTextContent: the page's text as the person sees it: what is hidden is no part of it
 	const shownText = oneSpace(await page.locator("body").innerText());
-	// the CLI's line a criterion: "<name> (<grader>, <node>): v1 <standing> …"; the page says the same standing for it
+	// under six conversations the CLI's line a criterion counts replays, "<name> (<grader>, <node>): v1 8 replays better, 1
+	// worse", or "24 replays the same" (runs-cases-waves#D5); the page has the same counts in its row
 	const criteria = gbench("show", "exp:1/compare:1")
 		.out.split("\n")
 		.map(oneSpace)
 		.flatMap((line) => {
-			const [, name, standing] =
-				/^(\S+) \((?:pairwise|programmatic|rule)[^)]*\): \S+ (too few cases|better|worse|no loss|can't tell|held|broke)/.exec(
+			const [, name, better = "0", worse = "0", same] =
+				/^(\S+) \((?:pairwise|programmatic|rule)[^)]*\): \S+ (?:(\d+) replays? better, (\d+) worse|(\d+) replays? the same)/.exec(
 					line,
 				) ?? [];
-			return name && standing ? [{ name, standing }] : [];
+			return name ? [{ name, better, worse, same }] : [];
 		});
-	expect(criteria.length).toBeGreaterThan(0);
-	for (const { name, standing } of criteria) {
-		expect(shownText).toContain(name);
-		expect(shownText).toContain(standing);
+	expect(criteria.map(({ name }) => name)).toEqual(["clear", "short"]);
+	for (const { name, better, worse, same } of criteria) {
+		const cells = grid.locator(`[data-line="${name}"] > *`);
+		await expect(cells.nth(1)).toHaveText(`${better} better, ${worse} worse`);
+		await expect(cells.nth(2)).toHaveText(worse);
+		if (same) await expect(cells.nth(3)).toHaveText(same);
+		await expect(cells.nth(4)).toHaveText(better);
 	}
 	// the cases counted alike: "6 cases" in both
 	const cases = /(\d+ cases) from/.exec(
@@ -263,7 +266,7 @@ async function focusByKeyboard(page: Page, selector: string) {
 	await page.locator(selector).first().focus();
 }
 
-test("21: the cases' marks have no legend line, in the cases nor in a pair; Δ, ± and the dashed outline each say it in their own tip, by focus and by hover; ± says its word where there is room", async ({
+test("21: the cases' marks have no legend line, in the cases nor in a pair; Δ, ± and the dashed outline each say it in their own tip, by focus and by hover", async ({
 	page,
 }) => {
 	test.setTimeout(90_000);
@@ -298,25 +301,32 @@ test("21: the cases' marks have no legend line, in the cases nor in a pair; Δ, 
 
 	await page.locator(".xp-case-head .delta .term").first().hover();
 	await expect(tip).toContainText("Δ how much better v1 is than original");
+	// over them all, in the band: pointed at, by the keyboard, pressed
+	const overAll = page.locator('[data-component="CasesBand"] .delta .term');
+	await page.locator(".xp-unstable").first().hover();
+	await expect(tip).toHaveText(UNSTABLE_TIP);
+	await overAll.hover();
+	await expect(tip).toContainText("Δ how much better v1 is than original");
+	await focusByKeyboard(page, '[data-component="CasesBand"] .delta .term');
+	await expect(tip).toContainText("Δ how much better v1 is than original");
+	await page.keyboard.press("Escape");
+	await expect(tip).toHaveCount(0);
+	await page.mouse.move(0, 0);
+	await overAll.click();
+	await expect(tip).toContainText("Δ how much better v1 is than original");
 	await page.locator(".xp-unstable").first().hover();
 	await expect(tip).toHaveText(UNSTABLE_TIP);
 	await page.locator(".prow .xp-split").first().hover();
 	await expect(tip).toContainText(DISAGREED_TIP);
 
-	// `± unstable` where there is room, the mark alone at 390; a case's head as tall either way, unstable or not
+	// an unstable case has its mark alone, whose tip says it; its head as tall as a steady one's
 	const heads = page.locator('[data-component="CaseGrid"] .xp-case-head');
 	const unstableHead = page.locator(".xp-case-head:has(.xp-unstable)");
 	const steadyHead = page.locator(".xp-case-head:not(:has(.xp-unstable))");
-	for (const [width, isSaid] of [
-		[1536, true],
-		[820, true],
-		[390, false],
-	] as const) {
+	for (const width of [1536, 820, 390]) {
 		await page.setViewportSize({ width, height: 800 });
 		await expect(heads.first()).toBeVisible();
-		const word = page.locator(".xp-unstable .xp-unstable-word").first();
-		if (isSaid) await expect(word).toBeVisible();
-		else await expect(word).toBeHidden();
+		await expect(page.locator(".xp-unstable").first()).toHaveText("±");
 		const [unstable, steady] = await Promise.all([
 			unstableHead.first().boundingBox(),
 			steadyHead.first().boundingBox(),
@@ -444,10 +454,7 @@ test("20: at 1920 and 1536 nothing scrolls sideways, no word is cut, the keys re
 				const style = getComputedStyle(element);
 				if (style.visibility === "hidden" || Number(style.opacity) < 1)
 					continue;
-				if (
-					element.closest("[disabled], [aria-disabled='true'], .dg-row.quiet")
-				)
-					continue;
+				if (element.closest("[disabled], [aria-disabled='true']")) continue;
 				const back = backgroundOf(element);
 				if (!back.length) continue;
 				const [high, lowL] = [lum(rgb(style.color)), lum(back)].sort(
@@ -546,7 +553,7 @@ test("13: record off and on, and purges, show live: the switch, 0 runs, a purged
 	await expect(toggle).toHaveAttribute("aria-checked", "false", {
 		timeout: 15_000,
 	});
-	expect(gbench("record", "on", "--ok", "yes, the checklist").exit).toBe(0);
+	expect(gbench("record", "on").exit).toBe(0);
 	await expect(toggle).toHaveAttribute("aria-checked", "true", {
 		timeout: 15_000,
 	});

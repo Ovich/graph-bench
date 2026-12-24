@@ -5,26 +5,39 @@ import {
 	type ComparisonDetail,
 	type OverviewComparison,
 	type OverviewExperiment,
+	type OverviewVersion,
 	type VersionDiff,
 } from "@graph-bench/contracts";
 import { useMemo, useRef, useState } from "react";
 import { countOf } from "../lib/amount-words";
 import { useVersionedRead } from "../lib/versioned-read";
 import { calibrationAddressOf } from "./calibration-address";
-import { unansweredOf } from "./case-grid";
+import { type Unanswered, unansweredOf } from "./case-grid";
 import { type CaseChoice, CaseList } from "./case-list";
 import { CodeDiff } from "./code-diff";
-import { ComparisonsRun, SET_WORDS } from "./comparisons-run";
+import {
+	CONFIRMING_WORD,
+	ComparisonsRun,
+	ComparisonsToCome,
+} from "./comparisons-run";
 import { CriterionGrid } from "./criterion-grid";
 import type { ExperimentPlace } from "./experiment-places";
-import { questionsOf } from "./questions";
+import { mainQuestionOf, questionsOf } from "./questions";
 import { comparisonDetailsOf } from "./result-details";
-import { StageLine, StageSteps } from "./stage";
+import { StageSteps } from "./stage";
+import { boxDurationOf } from "./stage-time";
 import { dayTimeOf, sinceOf } from "./verdict-figures";
 import { Tag } from "./verdict-parts";
-import { DecidedTag, placeOf } from "./version-list";
+import {
+	DecidedTag,
+	isBeforeResult,
+	placeOf,
+	ResultWord,
+	stageOf,
+} from "./version-list";
+import { showWave } from "./wave-band";
 
-/** What a version can be read against: its newest comparison with each, the original first, then those held back. */
+/** What a version can be read against: its newest comparison with each, the original first, those that confirm it last. */
 export function sidesOf(
 	{ comparisons, versions }: OverviewExperiment,
 	version: string,
@@ -32,13 +45,16 @@ export function sidesOf(
 ): OverviewComparison[] {
 	const original = versions.find((each) => each.original)?.name;
 	const own = comparisons.filter(({ b }) => b === version);
-	const rank = ({ a, set }: OverviewComparison) =>
-		(a === original ? 0 : 2) + (set ? 1 : 0);
+	const rank = ({ a, isConfirming }: OverviewComparison) =>
+		isConfirming ? 2 : a === original ? 0 : 1;
 	return own
 		.filter(
 			(each) =>
 				each.n === shown ||
-				own.find(({ a, set }) => a === each.a && set === each.set) === each,
+				own.find(
+					({ a, isConfirming }) =>
+						a === each.a && isConfirming === each.isConfirming,
+				) === each,
 		)
 		.sort((one, other) => rank(one) - rank(other) || other.n - one.n);
 }
@@ -107,31 +123,63 @@ function VersionCode(props: {
 	);
 }
 
-/** Every judgment in: each judge file answered whole (none to answer when checks alone judge it). */
-const isJudgedWhole = ({
-	files,
-}: NonNullable<ComparisonDetail["comparison"]>) =>
-	files.every(({ answered, items }) => answered >= items);
-
-/** When its round started, or once every judgment is in when it was judged, always in the same room; how far it is, the
- * stage under the head says. */
-function Standing({
-	comparison,
-}: {
-	comparison: ComparisonDetail["comparison"];
+/** When its last line started while it is at work or stopped, else when it was judged and how long that took, always in the
+ * same room; how far it is, the boxes under the head say. */
+function Standing(props: {
+	version: OverviewVersion | undefined;
+	comparison: OverviewComparison | undefined;
 }) {
+	const { version, comparison } = props;
+	const now = Date.now();
+	const wordsOf = () => {
+		const startedAt =
+			version?.progress?.startedAt ?? version?.stopped?.startedAt;
+		if (startedAt) return `started ${sinceOf(startedAt, now)}`;
+		if (!comparison) {
+			const times = version?.stage?.times ?? [];
+			const itself = times.find((each) => each.at === 3 && each.endedAt);
+			// the original against itself is no comparison of the list: its own judging says when
+			if (itself?.endedAt) return `judged ${sinceOf(itself.endedAt, now)}`;
+			const replayed = times.findLast((each) => each.startedAt);
+			return replayed?.startedAt
+				? `started ${sinceOf(replayed.startedAt, now)}`
+				: "not judged";
+		}
+		const { judgedAt, startedAt: from } = comparison;
+		if (!judgedAt) return `started ${sinceOf(from ?? comparison.at, now)}`;
+		const took =
+			from && !version?.original
+				? ` · ${boxDurationOf(Date.parse(judgedAt) - Date.parse(from))}`
+				: "";
+		return `judged ${sinceOf(judgedAt, now)}${took}`;
+	};
 	return (
-		<span className="xp-standing xp-faint">
-			{comparison ? (
-				<span title={`The judges were asked on ${dayTimeOf(comparison.at)}`}>
-					{/* W-15: a round still judging started then; judged once every judgment is in */}
-					{isJudgedWhole(comparison) ? "judged" : "started"}{" "}
-					{sinceOf(comparison.at, Date.now())}
-				</span>
-			) : (
-				"not judged"
-			)}
+		<span
+			className="xp-standing"
+			title={
+				comparison && `The judges were asked on ${dayTimeOf(comparison.at)}`
+			}
+		>
+			{wordsOf()}
 		</span>
+	);
+}
+
+/** What it came to, beside its name: that it was confirmed, else its result in one word; none while its replays come in
+ * or once its line stopped, which the boxes say. */
+function VersionResult(props: {
+	experiment: OverviewExperiment;
+	version: OverviewVersion | undefined;
+}) {
+	const { experiment, version } = props;
+	if (!version) return null;
+	return (
+		<>
+			<DecidedTag decided={version.decided} />
+			{version.decided?.kind !== "confirmed" && !isBeforeResult(version) && (
+				<ResultWord experiment={experiment} version={version} />
+			)}
+		</>
 	);
 }
 
@@ -154,6 +202,29 @@ function StateTags({ comparison }: ComparisonDetail) {
 		</>
 	);
 }
+
+/** The original opened by itself, on its own replays (runs-cases-waves#D8). */
+const OriginalHead = (props: {
+	version: OverviewVersion;
+	comparison: OverviewComparison | undefined;
+	onClose: () => void;
+}) => (
+	<>
+		<header className="xp-top" data-component="VersionHead" tabIndex={-1}>
+			<code>original</code>
+			<h2>the code as it was</h2>
+			<span className="xp-steps">
+				<CloseButton what="original" onClose={props.onClose} />
+			</span>
+		</header>
+		<div className="xp-sub xp-sides">
+			<div>
+				<span>against itself</span>
+			</div>
+			<Standing version={props.version} comparison={props.comparison} />
+		</div>
+	</>
+);
 
 /** What of the cases must be in sight for them to stay where they are. */
 const SEEN = 200;
@@ -190,127 +261,157 @@ export function VersionPanel(props: {
 		const place = each.original ? undefined : placeOf(experiment, each);
 		return place ? [{ ...each, place }] : [];
 	});
+	const shown = experiment.versions.find((each) => each.name === name);
+	/** The comparison open, as the experiment's own reading times it. */
+	const timed = experiment.comparisons.find(({ n }) => n === comparison?.n);
 	const at = readable.findIndex((each) => each.name === name);
 	const sides = sidesOf(experiment, name, comparison?.n);
 	const restsOn = comparisonDetailsOf(detail).join("\n") || undefined;
+	const stage = shown && stageOf(shown);
 	const isCodeOpen = openCode === name;
 	const questions = useMemo(() => questionsOf(detail), [detail]);
 	return (
 		<>
-			<header className="xp-top" data-component="VersionHead" tabIndex={-1}>
-				<code title={version && `Commit ${version.commit.slice(0, 7)}`}>
-					{name}
-				</code>
-				{version?.why && <h2>{version.why}</h2>}
-				<DecidedTag decided={readable[at]?.decided} />
-				<StateTags {...detail} />
-				{props.onFold && (
-					<button
-						type="button"
-						className="xp-link xp-fold-button"
-						data-testid="version-fold"
-						title="Fold this panel: the case takes its width"
-						onClick={props.onFold}
-					>
-						◂ fold
-					</button>
-				)}
-				<Steps
-					at={at}
-					of={readable.length}
-					what="version"
-					onStep={(by) => {
-						const next = readable[at + by];
-						if (next) props.onTurn(next.place);
-					}}
+			{shown?.original ? (
+				<OriginalHead
+					version={shown}
+					comparison={timed}
 					onClose={props.onClose}
 				/>
-			</header>
-			<div className="xp-sub xp-sides">
-				<div>
-					<span className="xp-against">
-						against
-						<span className="xp-seg">
-							{sides.length ? (
-								sides.map((each) => (
-									<button
-										type="button"
-										key={each.n}
-										aria-pressed={each.n === comparison?.n}
-										title={[
-											sideToldOf(experiment, each),
-											...(each.n === comparison?.n && restsOn ? [restsOn] : []),
-										].join("\n")}
-										onClick={() => openComparison(each.n)}
-									>
-										{sideWordsOf(sides, each)}
-									</button>
-								))
-							) : (
-								// against itself, or read before any judge: there is no other side to choose
+			) : (
+				<>
+					<header className="xp-top" data-component="VersionHead" tabIndex={-1}>
+						<code title={version && `Commit ${version.commit.slice(0, 7)}`}>
+							{name}
+						</code>
+						{version?.why && <h2>{version.why}</h2>}
+						<VersionResult experiment={experiment} version={shown} />
+						<StateTags {...detail} />
+						{props.onFold && (
+							<button
+								type="button"
+								className="xp-link xp-fold-button"
+								data-testid="version-fold"
+								title="Fold this panel: the case takes its width"
+								onClick={props.onFold}
+							>
+								◂ fold
+							</button>
+						)}
+						<Steps
+							at={at}
+							of={readable.length}
+							what="version"
+							onStep={(by) => {
+								const next = readable[at + by];
+								if (next) props.onTurn(next.place);
+							}}
+							onClose={props.onClose}
+						/>
+					</header>
+					<div className="xp-sub xp-sides">
+						<div>
+							<span className="xp-against">
+								against
+								<span className="xp-seg">
+									{sides.length ? (
+										sides.map((each) => (
+											<button
+												type="button"
+												key={each.n}
+												aria-pressed={each.n === comparison?.n}
+												title={[
+													sideToldOf(experiment, each),
+													...(each.n === comparison?.n && restsOn
+														? [restsOn]
+														: []),
+												].join("\n")}
+												onClick={() => openComparison(each.n)}
+											>
+												{sideWordsOf(sides, each)}
+											</button>
+										))
+									) : (
+										// against itself, or read before any judge: there is no other side to choose
+										<button
+											type="button"
+											aria-pressed="true"
+											title={[
+												"Compared with the original.",
+												...(restsOn ? [restsOn] : []),
+											].join("\n")}
+										>
+											{a}
+										</button>
+									)}
+								</span>
+							</span>
+							{version && version.changes.length > 0 && (
 								<button
 									type="button"
-									aria-pressed="true"
-									title={[
-										"Compared with the original.",
-										...(restsOn ? [restsOn] : []),
-									].join("\n")}
+									className="xp-link"
+									aria-expanded={isCodeOpen}
+									title="What this version changed in the code"
+									onClick={() => setOpenCode(isCodeOpen ? undefined : name)}
 								>
-									{a}
+									Code · {countOf(version.changes.length, "file")}
 								</button>
 							)}
-						</span>
-					</span>
-					{version && version.changes.length > 0 && (
-						<button
-							type="button"
-							className="xp-link"
-							aria-expanded={isCodeOpen}
-							title="What this version changed in the code"
-							onClick={() => setOpenCode(isCodeOpen ? undefined : name)}
-						>
-							Code · {countOf(version.changes.length, "file")}
-						</button>
-					)}
-					{comparison ? (
-						<ComparisonsRun
-							experiment={experiment}
-							version={name}
-							shown={comparison.n}
-							onComparison={openComparison}
-						/>
-					) : (
-						// the place it will have
-						<span className="xp-to-come" aria-hidden="true">
-							1 comparison ▾
-						</span>
-					)}
-					{experiment.toLabel ? (
-						<button
-							type="button"
-							className="xp-link"
-							onClick={() =>
-								onAddress(calibrationAddressOf({ experiment: experiment.n }))
-							}
-						>
-							{countOf(experiment.toLabel, "pair")} to label
-						</button>
-					) : (
-						// D2-1: the place the pairs to label will have once a version is judged, a draw at its widest: the
-						// links never take a line more when they come
-						<span className="xp-to-come" aria-hidden="true">
-							{CALIBRATION_PAIRS} pairs to label
-						</span>
-					)}
-				</div>
-				<Standing comparison={comparison} />
-			</div>
-			{/* W-16: the stage as it stands, running or done, then the table: its result is the table's alone */}
-			{readable[at]?.stage && (
-				<>
-					<StageSteps stage={readable[at].stage} version={name} />
-					<StageLine stage={readable[at].stage} />
+							{comparison && (
+								<ComparisonsRun
+									experiment={experiment}
+									sides={sides}
+									shown={comparison.n}
+									onComparison={openComparison}
+								/>
+							)}
+							{experiment.toLabel ? (
+								<button
+									type="button"
+									className="xp-link"
+									onClick={() =>
+										onAddress(
+											calibrationAddressOf({ experiment: experiment.n }),
+										)
+									}
+								>
+									{countOf(experiment.toLabel, "pair")} to label
+								</button>
+							) : (
+								!timed?.judgedAt && (
+									// D2-1: the place the pairs to label will have once a version is judged, a draw at its widest:
+									// the links never take a line more when they come
+									<span className="xp-to-come" aria-hidden="true">
+										{CALIBRATION_PAIRS} pairs to label
+									</span>
+								)
+							)}
+							{/* the place they will have, after the links there are: no gap between two */}
+							{!comparison && <ComparisonsToCome />}
+						</div>
+						<Standing version={shown} comparison={timed} />
+					</div>
 				</>
+			)}
+			{/* W-16: the stage as it stands, running or done, then the table */}
+			{stage && (
+				<StageSteps
+					stage={stage}
+					version={name}
+					isOriginal={shown?.original}
+					confirmation={
+						timed?.isConfirming && timed.judgedAt
+							? {
+									// what an earlier confirmation was judged on counts too
+									judgments:
+										shown?.stage?.times?.find(({ at }) => at === 4)?.done ??
+										judgmentsOf(comparison),
+									...timed,
+								}
+							: undefined
+					}
+					onWave={(n) => showWave(cases.current, n)}
+				/>
 			)}
 			{isCodeOpen && version && (
 				<VersionCode
@@ -319,16 +420,19 @@ export function VersionPanel(props: {
 					commit={version.commit}
 				/>
 			)}
-			<div className="xp-block">
-				<CriterionGrid
-					detail={detail}
-					choice={props.choice}
-					onShow={() => intoView(cases.current)}
-					{...(comparison?.beside
-						? { onBeside: () => openComparison(comparison.beside?.n ?? 0) }
-						: {})}
-				/>
-			</div>
+			{/* the original not judged against itself has no answer to hold a table for */}
+			{(comparison || !shown?.original) && (
+				<div className="xp-block">
+					<CriterionGrid
+						detail={detail}
+						choice={props.choice}
+						onShow={() => intoView(cases.current)}
+						{...(comparison?.beside
+							? { onBeside: () => openComparison(comparison.beside?.n ?? 0) }
+							: {})}
+					/>
+				</div>
+			)}
 			<div ref={cases}>
 				<CaseList
 					pairs={detail.pairs}
@@ -336,11 +440,9 @@ export function VersionPanel(props: {
 					threads={detail.conversations}
 					a={a}
 					b={name}
-					unanswered={unansweredOf({
-						isAsked: comparison !== undefined,
-						isHalted: readable[at]?.stage?.halt !== undefined,
-					})}
+					unanswered={unansweredIn(experiment, detail)}
 					questions={questions}
+					mainQuestion={mainQuestionOf(detail)}
 					choice={props.choice}
 					shown={props.pair}
 					onPair={props.onPair}
@@ -350,31 +452,47 @@ export function VersionPanel(props: {
 	);
 }
 
+/** What a pair of it with no answer yet says. */
+export function unansweredIn(
+	{ versions }: OverviewExperiment,
+	{ b, comparison }: ComparisonDetail,
+): Unanswered {
+	const shown = versions.find(({ name }) => name === b);
+	return unansweredOf({
+		isAsked: comparison !== undefined,
+		isHalted: shown !== undefined && stageOf(shown)?.halt !== undefined,
+	});
+}
+
+const judgmentsOf = (comparison: ComparisonDetail["comparison"]): number =>
+	(comparison?.files ?? []).reduce((sum, { answered }) => sum + answered, 0);
+
 /** What a side is, in one sentence. */
 function sideToldOf(
 	{ versions }: OverviewExperiment,
-	{ a, set }: OverviewComparison,
+	{ a, isConfirming }: OverviewComparison,
 ): string {
 	const isOriginal = versions.some(
 		({ name, original }) => original && name === a,
 	);
-	if (!isOriginal) return `Compared with ${a}, the version it was built on.`;
-	return set === "test"
-		? "Compared with the original, on the conversations held back."
-		: set === "fresh"
-			? "Compared with the original, on fresh replays."
-			: "Compared with the original.";
+	if (!isOriginal) return `Compared with ${a}.`;
+	return isConfirming
+		? "Compared with the original, on conversations it had not run on."
+		: "Compared with the original.";
 }
 
-/** `original`, `original · held back`; one that isn't the newest of its kind says when it was judged. */
+/** `original`, `original · confirmation`; one that isn't the newest of its kind says when it was judged. */
 const sideWordsOf = (
 	sides: readonly OverviewComparison[],
-	{ n, a, set, at }: OverviewComparison,
+	{ n, a, isConfirming, at }: OverviewComparison,
 ): string =>
 	[
 		a,
-		...(set ? [SET_WORDS[set]] : []),
-		...(sides.some((each) => each.a === a && each.set === set && each.n > n)
+		...(isConfirming ? [CONFIRMING_WORD] : []),
+		...(sides.some(
+			(each) =>
+				each.a === a && each.isConfirming === isConfirming && each.n > n,
+		)
 			? [dayTimeOf(at)]
 			: []),
 	].join(" · ");

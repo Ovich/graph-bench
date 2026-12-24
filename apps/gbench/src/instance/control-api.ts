@@ -5,7 +5,7 @@ import {
 	type VerbName,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { Halts } from "../experiment";
+import { thrownInOwnNumbers } from "../experiment";
 import { labLinkedBy } from "../lab";
 import { notRunnableLine, runnableLine } from "../lib/command-lines";
 import { instanceLogIn, logToInstance } from "../lib/instance-log";
@@ -182,11 +182,16 @@ export async function answerVerb(
 			? { ...context, callerFolder: request.callerFolder }
 			: context,
 		request,
-	).catch((error) => failedAnswer(context, verb, error, command));
+	).catch((error) =>
+		thrownInOwnNumbers(
+			context.records,
+			request,
+			failedAnswer(context, verb, error, command),
+		),
+	);
 	try {
 		// T151b: what the bench said once, in the Activity before the verb that may say it
 		context.records.activity.addSaidOnce();
-		Halts.note(context.records, verb, command, answer, request.flags);
 		const act = isAct(verb, answer);
 		const text =
 			answer.said ??

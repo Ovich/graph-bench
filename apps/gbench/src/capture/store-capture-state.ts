@@ -38,17 +38,19 @@ export function nodeVersion(): string | undefined {
 export const storeCaptureLine = (): string =>
 	`store capture: ${storeCaptureWordsOf(nodeVersion())}`;
 
+const NO_HOOK_HERE =
+	"store capture: off (no server here loads the hook: gbench capture on, or gbench record <your app's command>)";
+
 /** The brief's and doctor's line: `on` only where a server here loads the hook, as each server's own line says (V1-39). */
 export const storeCaptureHereOf = (isHooked: boolean): string => {
 	const line = storeCaptureLine();
-	return isHooked || !line.endsWith(": on")
-		? line
-		: "store capture: off (no server here loads the hook: gbench capture on, or gbench record <your app's command>)";
+	return isHooked || !line.endsWith(": on") ? line : NO_HOOK_HERE;
 };
 
 /**
  * V4-1, V3-6: the store capture line with why a Python graph's store is never captured, where the project declares one:
- * doctor's, bare `gbench`'s header and the page's one wording.
+ * doctor's, bare `gbench`'s header and the page's one wording. With no graph but Python's, no command takes a store here:
+ * none is offered.
  */
 export function withPythonStoreGap(
 	line: string,
@@ -57,5 +59,10 @@ export function withPythonStoreGap(
 	const python = graphs
 		.filter((graph) => graph.language === "python")
 		.map((graph) => graph.id);
-	return python.length ? `${line} · ${pythonStoreGapOf(python)}` : line;
+	if (!python.length) return line;
+	const held =
+		line === NO_HOOK_HERE && python.length === graphs.length
+			? "store capture: off"
+			: line;
+	return `${held} · ${pythonStoreGapOf(python)}`;
 }

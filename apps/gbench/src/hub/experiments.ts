@@ -16,7 +16,7 @@ const kept = new Map<string, { mark: string; shown: Shown }>();
 function shownOf(records: Records): Shown {
 	const spending = spendingOf(records);
 	return {
-		experiments: Overview.of(records).experiments.map(Overview.lineOf),
+		experiments: Overview.experimentsOf(records).map(Overview.lineOf),
 		...(spending
 			? {
 					budget: {

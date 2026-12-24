@@ -86,6 +86,12 @@ const added = (at: VersionsAt, folder: string) =>
 const replayedIn = ({ records }: VersionsAt) =>
 	join(records.project.recordsFolder, "versions", "replayed");
 
+/** How many times the stand-in server was started in that worktree. */
+const startsOf = (at: VersionsAt): number =>
+	readFileSync(join(replayedIn(at), "starts.txt"), "utf8")
+		.trim()
+		.split("\n").length;
+
 function commit(folder: string, files: Record<string, string>, why: string) {
 	for (const [path, text] of Object.entries(files))
 		writeFileSync(join(folder, path), text);
@@ -289,7 +295,7 @@ describe("a version's server", () => {
 		await Versions.stop(at, "all");
 	}, 60_000);
 
-	test("T69: a version server's hook.json takes store.seed from the caller's checkout, its gbench.json uncommitted; the version's committed dataVersion, declaring another, wins, said", async () => {
+	test("T69: a version server's hook.json takes store.seed from the caller's checkout, its gbench.json uncommitted", async () => {
 		const { repo, worktree, at } = project("bench-setup");
 		await Versions.pinOriginal(at, "main");
 		const config = JSON.parse(readFileSync(join(repo, "gbench.json"), "utf8"));
@@ -297,25 +303,19 @@ describe("a version's server", () => {
 			worktree,
 			{
 				"langgraph.json": JSON.stringify({ graphs: { a: "./graph.ts:a" } }),
-				"gbench.json": JSON.stringify({ ...config, dataVersion: "3" }),
 			},
 			"served",
 		);
 		const seed = [["documents", "{userId}"]];
 		writeFileSync(
 			join(repo, "gbench.json"),
-			JSON.stringify({ ...config, dataVersion: "2", store: { seed } }),
+			JSON.stringify({ ...config, store: { seed } }),
 		);
-		const said: string[] = [];
-		at.say = (line) => said.push(line);
 		added(at, worktree);
 		await Versions.serve(at, "v1", { hook: STAND_IN_HOOK, readyLimitS: 30 });
 		const folder = Versions.captureFolderOf(at.records, "v1");
 		expect(JSON.parse(readFileSync(join(folder, "hook.json"), "utf8"))).toEqual(
-			{ servedGraphs: ["a"], seed, dataVersion: "3" },
-		);
-		expect(said).toContain(
-			`dataVersion "3", v1's committed gbench.json, not this checkout's "2"`,
+			{ servedGraphs: ["a"], seed },
 		);
 		await Versions.stop(at, "all");
 	}, 60_000);
@@ -571,6 +571,44 @@ describe("a version's server", () => {
 			`${version.name} not ready: its server ended before it answered: fake server: cannot load graph agent_js; its log: ${log}`,
 		);
 		expect(existsSync(log)).toBe(true);
+		// its code's own end: never started again
+		expect(startsOf(at)).toBe(1);
+		expect((ended as VersionServerEnded).nextBefore("gbench try v1")).toEqual([
+			"fix the code its log names and commit, then:",
+			"gbench try v1",
+		]);
+	}, 60_000);
+
+	test("a server that ends at start reading langgraph's own address file is started once more, unsaid; a second end stops, and is not the code's", async () => {
+		const once = project("race-once", "address-race-once");
+		added(once.at, once.worktree);
+		const said: string[] = [];
+		const served = await Versions.serve(
+			{ ...once.at, say: (line: string) => said.push(line) },
+			"v1",
+			{ hook: STAND_IN_HOOK, readyLimitS: 30 },
+		);
+		expect(served.reused).toBe(false);
+		expect(await portAnswers(served.port)).toBe(true);
+		expect(startsOf(once.at)).toBe(2);
+		expect(said.join("\n")).not.toContain("start");
+		await Versions.stop(once.at, "all");
+
+		const twice = project("race", "address-race");
+		const version = added(twice.at, twice.worktree);
+		const ended = await Versions.serve(twice.at, "v1", {
+			hook: STAND_IN_HOOK,
+			readyLimitS: 30,
+		}).catch((error: unknown) => error as VersionServerEnded);
+		expect(startsOf(twice.at)).toBe(2);
+		expect(ended).toBeInstanceOf(VersionServerEnded);
+		const refusal = ended as VersionServerEnded;
+		expect(refusal.message).toContain(
+			"v1 not ready: its server ended twice before",
+		);
+		expect(refusal.message).toContain("not the version's code");
+		expect(refusal.nextBefore("gbench try v1")).toEqual(["gbench try v1"]);
+		expect(Versions.named(twice.at, version.name).pid).toBeUndefined();
 	}, 60_000);
 
 	test("a server that says a module is missing is not waited for: refused with that line; one that only notes it is", async () => {
@@ -679,43 +717,8 @@ describe("a version's server", () => {
 	}, 60_000);
 });
 
-describe("the version a version was built on", () => {
-	test("the nearest of its ancestors that is one, as git shows it; none over the original", async () => {
-		const { repo, worktree, at } = project("steps");
-		const built = async (name: string, from: string, line: string) => {
-			const folder = join(root, "steps", name);
-			git(repo, "worktree", "add", "-q", "-b", name, folder, from);
-			writeFileSync(join(folder, "graph.ts"), line);
-			git(folder, "commit", "-qam", name);
-			await Bun.sleep(2);
-			return added(at, folder).name;
-		};
-		const first = git(repo, "rev-parse", "main");
-		const parentOf = (name: string) => Versions.parentOf(at, name, first);
-		const { commit: second } = added(at, worktree);
-		expect(await built("b3", "v1", "export const a = 3;\n")).toBe("v2");
-		// from main though others were made since
-		expect(await built("b4", "main", "export const a = 4;\n")).toBe("v3");
-		expect(await built("b5", "b3", "export const a = 5;\n")).toBe("v4");
-		expect(["original", "v1", "v2", "v3", "v4"].map(parentOf)).toEqual([
-			undefined,
-			undefined,
-			"v1",
-			undefined,
-			"v2",
-		]);
-		// a worktree that is gone is still an ancestor, by its commit
-		git(repo, "worktree", "remove", "--force", join(root, "steps", "b3"));
-		expect(parentOf("v4")).toBe("v2");
-		// measured from v1 itself, v2 is built on no version; another original pinned since changes nothing
-		expect(Versions.parentOf(at, "v2", second)).toBeUndefined();
-		await Versions.pinOriginal(at, second);
-		expect(parentOf("v2")).toBe("v1");
-	}, 60_000);
-});
-
 describe("a version whose folder and branch are gone", () => {
-	test("its commit is held from git's clean-up: served, its diff read, still what another was built on", async () => {
+	test("its commit is held from git's clean-up: served, its diff read", async () => {
 		const { repo, worktree, at } = project("gone");
 		const { commit: held } = added(at, worktree);
 		git(repo, "worktree", "remove", "--force", worktree);

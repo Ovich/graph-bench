@@ -1,5 +1,5 @@
-// Every comparison a version is part of, one line each, on demand: what it was read against, its marks, when. One opens in
-// its place; one of another version against this one opens that version.
+// What a version can be read against, one line each, on demand: the same as its head's "against" offers, with the marks of
+// each and when. One opens in its place.
 import type {
 	OverviewComparison,
 	OverviewExperiment,
@@ -12,34 +12,25 @@ import { useDismiss } from "../lib/dismiss";
 import { criterionColumnsOf } from "./criterion-column";
 import { dayTimeOf } from "./verdict-figures";
 import { Tag } from "./verdict-parts";
-import { comparisonsWith } from "./version-list";
 
-/** What a comparison was drawn on, when it was to confirm. */
-export const SET_WORDS = { test: "held back", fresh: "fresh replays" } as const;
+/** What a comparison that confirms its version is called. */
+export const CONFIRMING_WORD = "confirmation";
 
-const columnsOf = (
-	{ questions }: OverviewExperiment,
-	version: string,
-): GridColumn<OverviewComparison>[] => [
+const columnsOf = ({
+	questions,
+}: OverviewExperiment): GridColumn<OverviewComparison>[] => [
 	{
 		key: "against",
 		head: "Against",
-		cell: ({ a, b }) =>
-			b === version ? (
-				<code>{a}</code>
-			) : (
-				<>
-					<code>{b}</code> <span className="xp-faint">against it</span>
-				</>
-			),
+		cell: ({ a }) => <code>{a}</code>,
 	},
 	...criterionColumnsOf<OverviewComparison>(
 		questions,
 		({ verdicts }) => verdicts,
 	),
 	{
-		key: "set",
-		cell: ({ set }) => set && <Tag>{SET_WORDS[set]}</Tag>,
+		key: "confirming",
+		cell: ({ isConfirming }) => isConfirming && <Tag>{CONFIRMING_WORD}</Tag>,
 	},
 	{
 		key: "judged",
@@ -51,7 +42,8 @@ const columnsOf = (
 
 export function ComparisonsGrid(props: {
 	experiment: OverviewExperiment;
-	version: string;
+	/** The comparisons it can be read in, as its head offers them. */
+	sides: readonly OverviewComparison[];
 	shown: number;
 	onComparison: (n: number) => void;
 }) {
@@ -59,8 +51,8 @@ export function ComparisonsGrid(props: {
 		<DataGrid
 			component="ComparisonsRun"
 			label="comparisons"
-			columns={columnsOf(props.experiment, props.version)}
-			groups={[{ rows: comparisonsWith(props.experiment, props.version) }]}
+			columns={columnsOf(props.experiment)}
+			groups={[{ rows: props.sides }]}
 			keyOf={({ n }) => String(n)}
 			rowOf={({ n }) => ({
 				testId: `comparison-${n}`,
@@ -70,6 +62,16 @@ export function ComparisonsGrid(props: {
 		/>
 	);
 }
+
+/** The widest its button says: its room is held, so that no link beside it moves as a comparison comes. */
+const WIDEST_COMPARISONS = "8 comparisons ▾";
+
+/** The place the button will have. */
+export const ComparisonsToCome = () => (
+	<span className="xp-to-come" aria-hidden="true">
+		{WIDEST_COMPARISONS}
+	</span>
+);
 
 /** The edge kept between the list and the window's. */
 const EDGE = 12;
@@ -95,7 +97,8 @@ export function ComparisonsRun(props: Parameters<typeof ComparisonsGrid>[0]) {
 		<>
 			<button
 				type="button"
-				className="xp-link"
+				className="xp-link xp-room"
+				data-room={WIDEST_COMPARISONS}
 				ref={button}
 				aria-expanded={isOpen}
 				data-testid="comparisons-run"
@@ -103,11 +106,7 @@ export function ComparisonsRun(props: Parameters<typeof ComparisonsGrid>[0]) {
 				onMouseDown={(event) => isOpen && event.stopPropagation()}
 				onClick={() => setOpen(!isOpen)}
 			>
-				{countOf(
-					comparisonsWith(props.experiment, props.version).length,
-					"comparison",
-				)}{" "}
-				▾
+				{countOf(props.sides.length, "comparison")} ▾
 			</button>
 			{isOpen &&
 				createPortal(

@@ -70,7 +70,7 @@ test("a version server killed while it streams a replay gives the gone server's 
 		priceOf: () => 0,
 	});
 	await expect(replayed).rejects.toMatchObject({
-		end: { kind: "unreachable" },
+		end: { kind: "lost" },
 	});
 	await expect(replayed).rejects.toBeInstanceOf(ReplayEnded);
 	await expect(replayed).rejects.toThrow(

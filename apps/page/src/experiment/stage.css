@@ -11,6 +11,10 @@
 	font-size: var(--t2);
 	font-variant-numeric: tabular-nums;
 }
+/* across a row, its track in the row's middle whether its words take one line or two */
+.dg-across > .stage {
+	display: grid;
+}
 .stage.waiting {
 	color: var(--wait);
 }
@@ -24,19 +28,9 @@
 .stage-words {
 	overflow-wrap: break-word;
 }
-/* judging under way holds the room of its widest rate and time left (T144): nothing moves when they come */
-.stage-words[data-room] {
-	display: inline-grid;
-}
-.stage-words[data-room]::after {
-	content: attr(data-room);
-	height: 0;
-	overflow: hidden;
-	visibility: hidden;
-}
 .stage-track {
 	display: grid;
-	grid-template-columns: repeat(5, 16px);
+	grid-template-columns: repeat(5, 14px);
 	gap: 2px;
 }
 .stage-track i,
@@ -50,18 +44,20 @@
 	background: var(--ok);
 	box-shadow: none;
 }
-.stage-track i.halt,
-.stage-steps .halt i {
+.stage-track i.halt {
 	background: var(--err);
 	box-shadow: none;
 }
 .stage-track i.now,
-.stage-steps .now i {
+.stage-steps :is(.now, .halt) i {
 	--tone: var(--acc);
 	box-shadow: inset 0 0 0 1px var(--tone);
 	background: linear-gradient(var(--tone), var(--tone)) no-repeat;
 	background-size: var(--share) 100%;
 	transition: background-size 0.25s;
+}
+.stage-steps .halt i {
+	--tone: var(--err);
 }
 .waiting .stage-track i.now,
 .stage-steps.waiting .now i {
@@ -70,20 +66,28 @@
 /* StageSteps: the five named at a version's head */
 .stage-steps {
 	display: grid;
-	grid-template-columns: repeat(5, minmax(0, 1fr));
+	/* as wide as each has to say, none under its longest word while the panel has the room */
+	grid-template-columns:
+		minmax(min(36px, 11%), 0.8fr) minmax(min(58px, 18%), 0.95fr)
+		minmax(min(54px, 17%), 1.2fr) minmax(min(72px, 22%), 1.55fr)
+		minmax(min(90px, 28%), 1fr);
 	gap: 2px;
-	margin: 4px 0 12px;
+	margin: 4px 0 8px;
 	font-size: var(--t2);
 	font-variant-numeric: tabular-nums;
+}
+.stage-steps.own {
+	grid-template-columns: 0.8fr 1.3fr 1.6fr;
 }
 .stage-steps > div {
 	position: relative;
 	display: grid;
-	/* one column as wide as the box: a time line longer than it never widens what is under it */
-	grid-template-columns: minmax(0, 1fr);
-	gap: 3px;
+	/* one column as wide as the box: a time line longer than it never widens what is under it; the room left over goes to
+	   the count, so that names, counts and bars are each level from one box to the next */
+	grid-template: auto 1fr auto / minmax(0, 1fr);
+	gap: 2px;
 	min-width: 0;
-	padding: 6px 8px 7px;
+	padding: 6px min(8px, 8%) 3px;
 	background: var(--bg);
 	container: step / inline-size;
 	cursor: default;
@@ -103,22 +107,21 @@
 	line-height: 1.5;
 	overflow-wrap: break-word;
 }
-/* a step's count, `—` until it starts, wraps in a narrow column: two lines kept from the first frame, nothing moves (T64) */
+/* a step's count, `—` until it starts, and its time under it: two lines kept from the first frame, nothing moves (T64) */
 .stage-steps .count {
 	min-height: 3em;
-}
-/* T149: the time takes the count's second line only while the count keeps to one; a count that wraps hides it (the tip
-   still says it), so no box grows */
-.stage-steps > div > .count {
-	max-height: 3em;
-	overflow: hidden;
 }
 .stage-steps b {
 	font-weight: 500;
 }
 .stage-steps i {
 	display: block;
+	align-self: end;
 	height: 3px;
+	margin: 7px 0 8px;
+	/* what a stop left of it, in no colour: under way and stopped have their own */
+	background: linear-gradient(var(--faint), var(--faint)) no-repeat;
+	background-size: var(--share) 100%;
 }
 .stage-steps :is(.done, .now, .halt) b {
 	color: var(--ink);
@@ -144,15 +147,16 @@
 .stage-steps .halt .count {
 	color: var(--err);
 }
-/* StageTime (T149): the stage's time in the second line its count keeps; quiet, one line, never a taller box */
+/* StageTime (T149): the stage's time in the second line its count keeps; quiet, one line */
 .stage-time {
 	display: block;
-	min-width: 0;
-	overflow: hidden;
 	color: var(--faint);
 	font-size: var(--t1);
 	line-height: calc(var(--t2) * 1.5);
 	white-space: nowrap;
+}
+.stage-steps .now .stage-time {
+	color: var(--mute);
 }
 .stage-time .short {
 	display: none;
@@ -163,6 +167,11 @@
 	}
 	.stage-time .short {
 		display: inline;
+	}
+}
+@container step (max-width: 100px) {
+	.stage-time {
+		white-space: normal;
 	}
 }
 /* StageTip (T149, T150): a stage's times whole, on hover, Tab and a tap; the time left's how it is computed */
@@ -215,8 +224,7 @@
 	border-top: 1px solid var(--line);
 	color: var(--mute);
 }
-:is(.stage-steps > div:focus-visible, .stage-steps > div.open, .time-left)
-	> .stage-tip {
+:is(.stage-steps > div:focus-visible, .stage-steps > div.open) > .stage-tip {
 	display: block;
 }
 @media (hover: hover) {
@@ -224,26 +232,10 @@
 		display: block;
 	}
 }
-/* TimeLeft (T150): the line's time left, pointed at for how it is computed */
-.time-left {
-	position: relative;
-	display: inline-block;
-	padding: 0;
-	border: 0;
-	background: none;
-	color: inherit;
-	font: inherit;
-	border-radius: 3px;
-	text-decoration: underline dotted var(--faint);
-	text-underline-offset: 3px;
-	cursor: help;
-}
-.time-left .stage-tip {
-	top: calc(1.5em + 4px);
-}
 /* the phone: the five stacked, one a row, the name left, count and time right, the bar under it; nothing cut */
 @media (max-width: 640px) {
-	.stage-steps {
+	.stage-steps,
+	.stage-steps.own {
 		grid-template-columns: minmax(0, 1fr);
 	}
 	.stage-steps > div {
@@ -258,13 +250,11 @@
 	.stage-steps > div:last-child {
 		border-radius: 0 0 var(--r) var(--r);
 	}
-	.stage-steps .count,
-	.stage-steps > div > .count {
+	.stage-steps .count {
 		min-height: 0;
-		max-height: none;
 		text-align: right;
 	}
-	.stage-steps i {
+	.stage-steps :is(i, .wave-segments) {
 		grid-column: 1 / -1;
 	}
 	.stage-steps > div .stage-tip,
@@ -273,15 +263,6 @@
 		left: 10px;
 		max-width: calc(100% - 20px);
 	}
-}
-/* StageLine: three lines kept, so a halt arriving moves nothing under it */
-.stage-line {
-	position: relative;
-	min-height: 4.5em;
-	margin: 0 0 12px;
-	color: var(--mute);
-	font-size: var(--t2);
-	line-height: 1.5;
 }
 .stage-cause {
 	color: var(--err);
@@ -300,9 +281,6 @@
 	.stage-steps .now i {
 		transition: none;
 	}
-}
-.xp-stage-line {
-	margin: -4px 0 14px;
 }
 .pair-halt {
 	margin: 0 0 10px;

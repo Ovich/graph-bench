@@ -3,18 +3,12 @@
 
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { Cases } from "../cases";
-import type { CaseSet } from "../compare";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
-import type {
-	CaseRecord,
-	ExperimentRecord,
-	ExperimentSetup,
-	Records,
-} from "../records";
+import type { ExperimentRecord, Records } from "../records";
 import { ReplayEnded } from "../replay";
 import {
-	FIX_AT_LOAD,
+	VersionNotReady,
 	VersionRefused,
 	VersionServerEnded,
 	Versions,
@@ -34,7 +28,9 @@ import {
 import type { ReplaysDone } from "./replays-text";
 import type { JudgesWait } from "./scored";
 import { Stopped } from "./stopped";
+import { wantedOf } from "./waves";
 import { LineLeft, Work } from "./work";
+import { lostStepLine } from "./work-folder";
 
 /** How the work reaches the world; a test gives its own. */
 export interface Ways {
@@ -133,27 +129,39 @@ const done = (
 						context,
 						kind,
 						error.message,
-						error.next.length ? error.next : [line],
+						error.next.length ? error.next : [Work.pickUpLine() ?? line],
 						error.exit,
 						{ stopped: error.message },
 					);
-				if (error instanceof ReplayEnded && error.wasSent)
-					return answerOf(context, kind, error.message, [line], EXIT.failed);
-				// V7-4: its code failed at load: the same line fails again until the code is fixed
+				// V7-4: its code failed at load, or its server's own start did: what the line waits for is the error's to say
 				if (error instanceof VersionServerEnded)
 					return answerOf(
 						context,
 						kind,
 						error.message,
-						[FIX_AT_LOAD, line],
+						error.nextBefore(line),
 						EXIT.failed,
 					);
+				if (error instanceof ReplayEnded && error.end.kind === "refused") {
+					const { stepGoneFrom } = error.end;
+					if (stepGoneFrom)
+						return refused(
+							context,
+							kind,
+							`${error.message}\nput the step back in its graph and commit, then try it again`,
+							[lostStepLine(context, stepGoneFrom)],
+						);
+				}
 				if (error instanceof ReplayEnded || error instanceof VersionRefused)
 					return refused(
 						context,
 						kind,
 						error.message,
-						error.next.length ? error.next : [line],
+						error instanceof VersionNotReady
+							? error.nextBefore(Work.pickUpLine() ?? line)
+							: error.next.length
+								? error.next
+								: [Work.pickUpLine() ?? line],
 					);
 				throw error;
 			}
@@ -171,33 +179,26 @@ const done = (
 			),
 	);
 
-/** The cases an experiment works on, or those it holds back; or one of them. */
-const casesOf = (
-	records: Records,
-	{ setup }: { setup: ExperimentSetup },
-	set: CaseSet,
-	only?: string,
-): CaseRecord[] =>
-	Cases.named(
-		records,
-		(set === "test" ? setup.cases.test : setup.cases.tuning) ?? [],
-	).filter(({ name }) => !only || name === only);
-
-/** How many replays these versions lack of those asked, on the cases worked on. */
+/** How many replays these versions lack of those asked, each on the cases it was asked to run on. */
 export const lackingOf = (
 	records: Records,
-	experiment: ExperimentRecord,
+	{ n, setup }: ExperimentRecord,
 	versions: readonly string[],
-	replays: number,
 ): number => {
-	const through = finalStepOf(experiment.setup.file.read);
-	return replaysMissing(records, {
-		n: experiment.n,
-		cases: casesOf(records, experiment, "tuning"),
-		versions,
-		replays,
-		...(through ? { through } : {}),
-	}).length;
+	const through = finalStepOf(setup.file.read);
+	return versions.reduce((sum, version) => {
+		const wanted = wantedOf(setup, version);
+		return (
+			sum +
+			replaysMissing(records, {
+				n,
+				cases: Cases.named(records, [...wanted.keys()]),
+				versions: [version],
+				replaysOf: (_, name) => wanted.get(name) ?? 0,
+				...(through ? { through } : {}),
+			}).length
+		);
+	}, 0);
 };
 
 /** V8-8: when the line at work began, by the records' clock, kept once for the stages it replays. */
@@ -219,22 +220,18 @@ export async function withReplays(
 		experiment,
 		versions,
 		againLine,
-		only,
-		replays = experiment.setup.replays,
-		set = "tuning",
+		cases,
+		replaysOf,
 		onFirstOfEach,
-		faultOnFirstTried,
 	}: {
 		experiment: ExperimentRecord;
 		versions: readonly string[];
 		againLine: string;
-		/** One case alone. */
-		only?: string;
-		replays?: number;
-		/** Which cases, and whether on replays no comparison has read. */
-		set?: CaseSet;
+		/** By name. */
+		cases: readonly string[];
+		/** How many of a case in all, on a version. */
+		replaysOf: ReplaysAsked["replaysOf"];
 		onFirstOfEach?: () => void;
-		faultOnFirstTried?: ReplaysAsked["faultOnFirstTried"];
 	},
 ): Promise<ReplaysDone> {
 	const { records } = context;
@@ -254,17 +251,15 @@ export async function withReplays(
 			records,
 			{
 				n: experiment.n,
-				cases: casesOf(records, experiment, set, only),
+				cases: Cases.named(records, cases),
 				versions,
-				replays,
+				replaysOf,
 				...(through ? { through } : {}),
-				isFresh: set === "fresh",
 				mayPayFor: read.mayPayFor,
 				againLine,
 				atOnce: atOnceOf(context.folder),
 				...(rateLimitWaits ? { rateLimitWaits } : {}),
 				...(onFirstOfEach ? { onFirstOfEach } : {}),
-				...(faultOnFirstTried ? { faultOnFirstTried } : {}),
 			},
 			sender,
 			(doing, nextTry) => Work.says(records, doing, nextTry),

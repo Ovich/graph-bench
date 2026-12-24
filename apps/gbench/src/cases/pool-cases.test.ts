@@ -1,21 +1,23 @@
-// A whole graph's cases from its pool (store-capture §3a, §6; spec tests 12, 15, 16): chosen by from, tags, balance and at
-// most, what is missing said, a stale entry kept apart with its line, the chosen pinned with their seed so a purged run
+// A whole graph's cases from its pool (store-capture §3a, §6; spec tests 12, 15, 16): chosen by from and tags, what is
+// missing said, the chosen pinned with their seed so a purged run
 // leaves them whole.
 import { expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Calls } from "../calls";
 import { folderWith, NOW } from "../calls/capture-fixture-files";
+import { seedMissLines } from "../capture";
 import { Records } from "../records";
 import { setupOf } from "../records/recorded-fixture";
 import { Runs, showVerb } from "../runs";
-import { Cases, pooledCases, proposedMix, seedMissLines } from ".";
+import { addressesWithNoRun, Cases, drawOrder } from ".";
+import { wholePool } from "./pool.fixture";
 
 const line = (fields: object) =>
 	JSON.stringify({ t: NOW - 1000, pid: 5, ...fields });
 
-/** One invocation of intake: its input, its dataVersion, the document it read. */
-const invoked = (entry: string, userId: string, dataVersion = "4") => [
+/** One invocation of intake: its input, the document it read. */
+const invoked = (entry: string, userId: string) => [
 	line({
 		type: "invoke",
 		entry,
@@ -23,7 +25,6 @@ const invoked = (entry: string, userId: string, dataVersion = "4") => [
 		graph: "intake",
 		input: { userId, documentId: "d1" },
 		configurable: {},
-		dataVersion,
 	}),
 	line({
 		type: "item",
@@ -85,9 +86,7 @@ function poolWith(
 	return made;
 }
 
-const asked = { dataVersion: "4", versionName: "the original", isKept: false };
-
-test("15: tags filter, balance takes the values seen in turn, every conversation before a second of any (PK-1), at most caps it; what the mix lacks is said", () => {
+test("15: tags filter; each recorded case is there, the oldest first; an address that names nothing recorded says what there is", () => {
 	const { records } = poolWith(
 		["e1", "e2", "e3", "e4", "e5"].map((entry, at) => invoked(entry, `u${at}`)),
 		{
@@ -98,113 +97,55 @@ test("15: tags filter, balance takes the values seen in turn, every conversation
 			e5: ["domain:bank", "stage:full"],
 		},
 	);
-	const found = pooledCases(
-		records,
-		"intake",
-		{ from: "intake", tags: ["domain:shop"], balance: "stage", atMost: 4 },
-		asked,
-	);
-	expect(found.cases.map(({ sourceRun }) => sourceRun)).toEqual([
-		"r1",
-		"r2",
-		"r3",
-		"r4",
-	]);
-	expect(found.lacking).toEqual([
-		"1 picked of 1 recorded with stage:full · 1 short",
-	]);
-	expect(found.of).toBe(4);
-	expect(found.balance?.values).toEqual([
-		{ value: "early", chosen: 3, wanted: 2, kept: 3 },
-		{ value: "full", chosen: 1, wanted: 2, kept: 1 },
+	const found = wholePool(records, "intake", {
+		from: "intake",
+		tags: ["domain:shop"],
+	});
+	expect(found.listed.map(({ run }) => run)).toEqual(["r1", "r2", "r3", "r4"]);
+	expect(
+		addressesWithNoRun(records, "intake", { from: "recording:9" }),
+	).toEqual([
+		"recording:9 holds no run of intake",
+		"its recordings: recording:1",
 	]);
 	expect(
-		pooledCases(records, "intake", { from: "recording:9" }, asked).missing,
-	).toEqual(["recording:9 holds no recorded case of intake"]);
-	expect(
-		pooledCases(
-			records,
-			"intake",
-			{ from: ["intake/r2", "intake/r5"] },
-			asked,
-		).cases.map(({ sourceRun }) => sourceRun),
+		wholePool(records, "intake", {
+			from: ["intake/r2", "intake/r5"],
+		}).listed.map(({ run }) => run),
 	).toEqual(["r2", "r5"]);
 });
 
-test("15: the same input on the same seed is one entry, the newest kept; a mix with no balance is the oldest first", () => {
+test("15: the same input on the same seed is one entry, the newest kept; the oldest first", () => {
 	const { records } = poolWith([
 		invoked("e1", "u1"),
 		invoked("e2", "u1"),
 		invoked("e3", "u3"),
 	]);
-	expect(
-		pooledCases(
-			records,
-			"intake",
-			{ from: "intake", atMost: 5 },
-			asked,
-		).cases.map(({ sourceRun }) => sourceRun),
-	).toEqual(["r2", "r3"]);
-	expect(proposedMix([], { atMost: 2 })).toEqual({
-		chosen: [],
-		missing: [
-			"picked across conversations",
-			"only 0 cases recorded, at most: 2 asked",
-		],
-	});
-});
-
-test("SH3-15: a mix short of its at most says what each count is: the recorded cases, the at most asked", () => {
-	const { records } = poolWith([
-		invoked("e1", "u1"),
-		invoked("e2", "u1"),
-		invoked("e3", "u3"),
-	]);
-	expect(
-		pooledCases(records, "intake", { from: "intake", atMost: 5 }, asked)
-			.lacking,
-	).toEqual([
-		"picked across conversations",
-		"only 2 cases recorded, at most: 5 asked",
+	expect(wholePool(records, "intake").listed.map(({ run }) => run)).toEqual([
+		"r2",
+		"r3",
 	]);
 });
 
-test("12: an entry kept under another dataVersion than the version's is stale: kept apart, never chosen, refused by its line", () => {
+test("a graph called once, no thread to it: each input is a case of its own, drawn one by one (runs-cases-waves, rule 3)", () => {
 	const { records } = poolWith(
-		[invoked("e1", "u1", "3"), invoked("e2", "u2", "4")],
-		{
-			e1: ["stage:full"],
-			e2: ["stage:early"],
-		},
+		["e1", "e2", "e3"].map((entry, at) => invoked(entry, `u${at}`)),
 	);
-	const found = pooledCases(
-		records,
-		"intake",
-		{ from: "intake", balance: "stage" },
-		asked,
+	const { listed } = wholePool(records, "intake");
+	expect(new Set(listed.map(({ conversation }) => conversation)).size).toBe(3);
+	const drawn = drawOrder(records, listed, { first: [] });
+	expect(drawn.toSorted()).toEqual(listed.map(({ name }) => name).toSorted());
+	const [, second = ""] = drawn;
+	expect(drawOrder(records, listed, { first: [], drawn: [second] })[0]).toBe(
+		second,
 	);
-	expect(found.cases.map(({ sourceRun }) => sourceRun)).toEqual(["r2"]);
-	expect(found.refused).toEqual([
-		{
-			source: "r1",
-			why: 'recorded under dataVersion "3", the original declares "4": stale; record it again',
-		},
-	]);
-	expect(found.stale).toBe(1);
-	expect(found.lacking).toEqual([
-		"0 picked of 1 recorded with stage:full · 1 short",
-		"stale: 1 with stage:full; the mix lacks stage:full",
-	]);
 });
 
 test("16: a chosen case is pinned with its input and seed: the run purged, the case is whole", () => {
 	const { records } = poolWith([invoked("e1", "u1")]);
-	const [pinned] = pooledCases(
-		records,
-		"intake",
-		{ from: "intake" },
-		{ ...asked, isKept: true },
-	).cases;
+	const { cases } = wholePool(records, "intake");
+	Cases.pinned(records, cases);
+	const [pinned] = cases;
 	expect(pinned?.seed).toEqual({
 		namespaces: [["documents", "u1"]],
 		items: [
@@ -232,7 +173,6 @@ const onThread = (entry: string, thread: string, t: number) => [
 		graph: "intake",
 		input: { userId: "u1" },
 		configurable: {},
-		dataVersion: "4",
 	}),
 	line({
 		type: "item",
@@ -253,22 +193,23 @@ const onThread = (entry: string, thread: string, t: number) => [
 test("T89: the same input and seed on two threads is one case, the newest; an older home re-hashed once, said once; a started experiment keeps its cases", () => {
 	const made = poolWith([onThread("e1", "T1", NOW - 3000)]);
 	const { records } = made;
-	const [pinned] = pooledCases(
-		records,
-		"intake",
-		{ from: "intake" },
-		{ ...asked, isKept: true },
-	).cases;
+	const { cases } = wholePool(records, "intake");
+	Cases.pinned(records, cases);
+	const [pinned] = cases;
 	const started = records.experiments.add(
 		"offer?",
-		setupOf([], { cases: { tuning: [pinned?.name as string] } }),
+		setupOf([], {
+			asked: {
+				v1: {
+					waves: [{ at: "", cases: [pinned?.name as string], replays: 3 }],
+				},
+			},
+		}),
 	);
 	readIn(made, [onThread("e2", "T2", NOW - 2000)], 6);
 	expect(records.poolOf("intake").map((entry) => entry.case)).toEqual(["r2"]);
 	expect(
-		pooledCases(records, "intake", { from: "intake" }, asked).cases.map(
-			({ sourceRun }) => sourceRun,
-		),
+		wholePool(records, "intake").cases.map(({ sourceRun }) => sourceRun),
 	).toEqual(["r2"]);
 	records.sayCasesFoldedOnce();
 	expect(Records.takeSaidOnce(records.project.recordsFolder)).toBe(
@@ -276,32 +217,13 @@ test("T89: the same input and seed on two threads is one case, the newest; an ol
 	);
 	records.sayCasesFoldedOnce();
 	expect(Records.takeSaidOnce(records.project.recordsFolder)).toBeUndefined();
-	expect(records.experiments.get(started.n)?.setup.cases.tuning).toEqual([
-		pinned?.name as string,
-	]);
+	expect(
+		records.experiments.get(started.n)?.setup.asked?.v1?.waves[0]?.cases,
+	).toEqual([pinned?.name as string]);
 	expect(records.cases.get(pinned?.name as string)?.sourceRun).toBe("r1");
 });
 
-test("T89: a dry run's list naming a case now another's history takes that one at start, told; never lost", () => {
-	const made = poolWith([onThread("e1", "T1", NOW - 3000)]);
-	const { records } = made;
-	const dryRun = pooledCases(records, "intake", { from: "intake" }, asked);
-	expect(dryRun.cases.map(({ sourceRun }) => sourceRun)).toEqual(["r1"]);
-	readIn(made, [onThread("e2", "T2", NOW - 2000)], 6);
-	const started = pooledCases(
-		records,
-		"intake",
-		{ from: "intake" },
-		{ ...asked, isKept: true, only: ["r1"] },
-	);
-	expect(started.cases.map(({ sourceRun }) => sourceRun)).toEqual(["r2"]);
-	expect(started.told).toContain(
-		"r1 is now the same case as r2 (another thread): r2 taken",
-	);
-	expect(started.grew).toBe(0);
-});
-
-test("T94 #1: partial snapshots of one namespace union their items, never listed as covered; an old whole snapshot still is; an undeclared search told by the dry run", () => {
+test("T94 #1: partial snapshots of one namespace union their items, never listed as covered; an old whole snapshot still is; an undeclared search told by start", () => {
 	const item = (hash: string, namespace: string[], key: string) =>
 		line({ type: "item", hash, namespace, key, value: { key } });
 	const { records } = poolWith([
@@ -313,7 +235,6 @@ test("T94 #1: partial snapshots of one namespace union their items, never listed
 				graph: "intake",
 				input: { userId: "u1" },
 				configurable: {},
-				dataVersion: "4",
 			}),
 			item("h-note", ["profile", "u1"], "note"),
 			item("h-other", ["profile", "u1"], "other"),
@@ -356,7 +277,7 @@ test("T94 #1: partial snapshots of one namespace union their items, never listed
 		"note",
 		"other",
 	]);
-	const found = pooledCases(records, "intake", { from: "intake" }, asked);
+	const found = wholePool(records, "intake");
 	expect(found.told).toContain(
 		`a version's search on ["profiles"] may need items the original never read: declare it under store.seed (${found.cases[0]?.name})`,
 	);
@@ -372,7 +293,6 @@ test("V8-5: a search under a prefix gbench.json declares now, recorded before it
 				graph: "intake",
 				input: { userId: "u1" },
 				configurable: {},
-				dataVersion: "4",
 			}),
 			line({
 				type: "store",
@@ -387,12 +307,7 @@ test("V8-5: a search under a prefix gbench.json declares now, recorded before it
 			}),
 		],
 	]);
-	const undeclared = pooledCases(
-		made.records,
-		"intake",
-		{ from: "intake" },
-		asked,
-	);
+	const undeclared = wholePool(made.records, "intake");
 	const name = undeclared.cases[0]?.name;
 	expect(undeclared.told).toContain(
 		`a version's search on ["documents"] may need items the original never read: declare it under store.seed (${name})`,
@@ -401,19 +316,14 @@ test("V8-5: a search under a prefix gbench.json declares now, recorded before it
 		join(made.folder, "gbench.json"),
 		JSON.stringify({ store: { seed: [["documents"]] } }),
 	);
-	const declared = pooledCases(
-		made.records,
-		"intake",
-		{ from: "intake" },
-		asked,
-	);
+	const declared = wholePool(made.records, "intake");
 	expect(declared.told.join("\n")).not.toContain("declare it under store.seed");
 	expect(declared.told).toContain(
 		`a version's search on ["documents"] may need items the original never read: store.seed declares it since this was recorded; record it again to seed it (${name})`,
 	);
 });
 
-test("T101: a declared prefix the store could not list is said by the dry run: only touched keys are seeded", () => {
+test("T101: a declared prefix the store could not list is said by start: only touched keys are seeded", () => {
 	const unlistable = `store.seed ["documents","{userId}"]: this store can't list, so only touched keys are seeded`;
 	const made = folderWith();
 	writeFileSync(
@@ -434,13 +344,13 @@ test("T101: a declared prefix the store could not list is said by the dry run: o
 			}),
 		],
 	]);
-	const found = pooledCases(made.records, "intake", { from: "intake" }, asked);
+	const found = wholePool(made.records, "intake");
 	expect(found.told).toContain(
 		`${unlistable} (see the skill's replayable-graphs.md)`,
 	);
 });
 
-test("T113: the configurable keys left out at capture are named by the dry run and by show --store, never their values", async () => {
+test("T113: the configurable keys left out at capture are named by start and by show --store, never their values", async () => {
 	const [invoke, ...rest] = invoked("e1", "u1");
 	const leftOut = line({
 		...JSON.parse(invoke as string),
@@ -450,9 +360,7 @@ test("T113: the configurable keys left out at capture are named by the dry run a
 	const made = poolWith([[leftOut, ...rest]]);
 	const said =
 		"configurable: 2 keys left out at capture (secret-shaped): apiKey, llm.key; a replay sends it without them";
-	expect(
-		pooledCases(made.records, "intake", { from: "intake" }, asked).told,
-	).toContain(`${said} (r1)`);
+	expect(wholePool(made.records, "intake").told).toContain(`${said} (r1)`);
 	const shown = await showVerb(
 		{
 			records: made.records,
@@ -469,7 +377,7 @@ test("T113: the configurable keys left out at capture are named by the dry run a
 	expect(shown.text).toContain(said);
 });
 
-test("T124 (c1v1-7): a declared scope a run's seed holds nothing under is said by the dry run and the pool line: in how many runs", () => {
+test("T124 (c1v1-7): a declared scope a run's seed holds nothing under is said by start and the pool line: in how many runs", () => {
 	const declared = ["profile", "thread", "{configurable.thread_id}"];
 	const made = folderWith();
 	writeFileSync(
@@ -480,7 +388,7 @@ test("T124 (c1v1-7): a declared scope a run's seed holds nothing under is said b
 	// two runs, neither reading under ["profile","thread"]: the scope gave their seeds nothing
 	readIn(made, [invoked("e1", "u1"), invoked("e2", "u2")]);
 	const said = `store.seed ${JSON.stringify(declared)}: resolved to nothing in 2 of 2 runs (they read nothing under it)`;
-	const found = pooledCases(made.records, "intake", { from: "intake" }, asked);
+	const found = wholePool(made.records, "intake");
 	expect(found.told).toContain(said);
 	expect(
 		seedMissLines(
@@ -584,7 +492,6 @@ function appRecorded() {
 				graph: "application",
 				input: { applicationId: app },
 				configurable: {},
-				dataVersion: "4",
 			}),
 		]);
 		for (let call = 0; call < 11; call++) {
@@ -600,7 +507,6 @@ function appRecorded() {
 					graph: "profile_reading",
 					input: { domain, section: call, applicant: app },
 					configurable: {},
-					dataVersion: "4",
 				}),
 				line({
 					type: "item",
@@ -621,27 +527,22 @@ function appRecorded() {
 	return poolWith(lines, tags);
 }
 
-test("T131 reopened: 132 nested cases of 12 application threads are 12 conversations; at most 36 with balance domain spreads over all 12 and the 4 domains, said by the application thread", () => {
+test("T131 reopened: 132 nested cases of 12 application threads are 12 conversations, a count one of each", () => {
 	const { records } = appRecorded();
-	const found = pooledCases(
-		records,
-		"profile_reading",
-		{ from: "profile_reading", balance: "domain", atMost: 36 },
-		asked,
-	);
+	const found = wholePool(records, "profile_reading", {
+		from: "profile_reading",
+	});
 	const threadOf = (name: string) =>
 		records.entries.get(
 			records.runs.get({ graphId: "profile_reading", name })?.runId ?? "",
 		)?.thread;
-	const threads = new Set(
-		found.cases.map(({ sourceRun }) => threadOf(sourceRun)),
-	);
-	expect(found.cases).toHaveLength(36);
-	expect(threads.size).toBe(12);
-	expect(found.balance?.values.map(({ chosen }) => chosen)).toEqual([
-		9, 9, 9, 9,
-	]);
-	expect(Cases.countedOf(found.cases).threads).toBe(12);
+	expect(found.listed).toHaveLength(132);
+	const order = drawOrder(records, found.listed, { first: [] });
+	expect(order).toHaveLength(12);
+	const runOf = new Map(found.listed.map(({ name, run }) => [name, run]));
+	expect(
+		new Set(order.map((name) => threadOf(runOf.get(name) ?? ""))).size,
+	).toBe(12);
 }, 30_000);
 
 test("T137: a function dropped from the input is said first, a likely blocker: a replay can't call it", () => {
@@ -663,7 +564,7 @@ test("T137: a function dropped from the input is said first, a likely blocker: a
 		withFunction("e1", "u1"),
 		withFunction("e2", "u2"),
 	]);
-	const { told } = pooledCases(records, "intake", { from: "intake" }, asked);
+	const { told } = wholePool(records, "intake");
 	expect(told[0]).toBe(
 		"likely blocker: input.handed.frame.endWith was a function: a replay can't call it; pass data instead (see the skill's replayable-graphs.md) (r1, r2)",
 	);
@@ -681,12 +582,7 @@ test("T139: a case pinned from a run that gave a recursion limit carries it, kep
 		],
 		invoked("e2", "u2"),
 	]);
-	const { cases } = pooledCases(
-		records,
-		"intake",
-		{ from: "intake" },
-		{ ...asked, isKept: true },
-	);
+	const { cases } = wholePool(records, "intake");
 	const limits = Object.fromEntries(
 		cases.map((each) => [
 			each.input && (each.input as { userId: string }).userId,
@@ -694,6 +590,7 @@ test("T139: a case pinned from a run that gave a recursion limit carries it, kep
 		]),
 	);
 	expect(limits).toEqual({ u1: 60, u2: undefined });
+	Cases.pinned(records, cases);
 	const pinned = cases.find((each) => each.recursionLimit === 60);
 	expect(records.cases.get(pinned?.name as string)?.recursionLimit).toBe(60);
 });
@@ -752,7 +649,7 @@ test("T138: a not-hermetic case names its namespace and the shape: a get after t
 		outcomeReadBack("e1", "u1"),
 		outcomeReadBack("e2", "u2", false),
 	]);
-	const { told } = pooledCases(records, "intake", { from: "intake" }, asked);
+	const { told } = wholePool(records, "intake");
 	expect(told).toContain(
 		"not hermetic: store namespace [\"profile_changes\",\"u1\"]: a get after the run's own put read a value the run didn't write (written outside the graph); a replay can't reproduce it. Keep the outcome under its own key (see the skill's replayable-graphs.md) (r1)",
 	);
@@ -765,12 +662,7 @@ test("V5-m9: one draw names its cases one way: a run name a step's case holds al
 	const { records } = poolWith(
 		["e1", "e2", "e3"].map((entry, at) => invoked(entry, `u${at}`)),
 	);
-	const [drafted] = pooledCases(
-		records,
-		"intake",
-		{ from: "intake" },
-		asked,
-	).cases;
+	const [drafted] = wholePool(records, "intake").cases;
 	const { added: _added, ...stepCase } = drafted as NonNullable<typeof drafted>;
 	records.cases.add({
 		...stepCase,
@@ -778,11 +670,45 @@ test("V5-m9: one draw names its cases one way: a run name a step's case holds al
 		node: "read",
 		taskId: "t-read",
 	});
-	const names = pooledCases(
-		records,
-		"intake",
-		{ from: "intake" },
-		{ ...asked, isKept: true },
-	).cases.map(({ name }) => name);
+	const names = wholePool(records, "intake").cases.map(({ name }) => name);
 	expect(names).toEqual(["intake-r1", "intake-r2", "intake-r3"]);
+});
+
+test("a tags program that names only the first turns: each thread is one conversation, its name on every turn, whatever later turns are named", () => {
+	const turn = (thread: string, at: number) =>
+		invoked(`${thread}-${at}`, `${thread}-${at}`).map((text) => {
+			const said = JSON.parse(text);
+			return said.type === "invoke"
+				? JSON.stringify({ ...said, thread, t: NOW - 10_000 + at })
+				: text;
+		});
+	const people = ["ana", "ben", "cleo"];
+	const { records } = poolWith(
+		people.flatMap((person) => [1, 2, 3].map((at) => turn(person, at))),
+		{
+			"ana-1": ["group:Ana"],
+			"ben-1": ["group:Ben"],
+			// named late, and named twice: the first name in the order of the turns
+			"cleo-2": ["group:Cleo"],
+			"cleo-3": ["group:somebody else"],
+		},
+	);
+	const { cases, listed } = wholePool(records, "intake");
+	expect(listed).toHaveLength(9);
+	expect(new Set(listed.map(({ conversation }) => conversation))).toEqual(
+		new Set(["Ana", "Ben", "Cleo"]),
+	);
+	expect(
+		listed.every(({ conversation, group }) => group === conversation),
+	).toBe(true);
+	expect(Cases.countedOf(cases)).toEqual({ count: 9, threads: 3 });
+	expect(drawOrder(records, listed, { first: [] })).toHaveLength(3);
+	// played since, one more turn with no tag: not a fourth person
+	expect(
+		new Set(
+			wholePool(records, "intake", {
+				from: ["intake/r2", "intake/r9"],
+			}).listed.map(({ conversation }) => conversation),
+		),
+	).toEqual(new Set(["Ana", "Cleo"]));
 });

@@ -9,10 +9,8 @@ import {
 	inOwnNumbers,
 	judgeVerbOf,
 	Overview,
-	setAsideVerb,
-	startVerbOf,
+	startVerb,
 	tryVerbOf,
-	whyVerb,
 } from "../experiment";
 import { labVerb, resendVerb } from "../lab";
 import type {
@@ -82,11 +80,9 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 	record: recordVerbWith(Runs.cutRecording),
 	find: findVerb,
 	// an experiment's verbs: the versions in their words, answers and said lines numbered as the experiment numbers them
-	start: inOwnNumbers(startVerbOf()),
+	start: inOwnNumbers(startVerb),
 	try: inOwnNumbers(tryVerbOf()),
 	finish: inOwnNumbers(finishVerbOf()),
-	why: inOwnNumbers(whyVerb),
-	judge: judgeVerbOf(),
-	"set-aside": inOwnNumbers(setAsideVerb),
+	judge: inOwnNumbers(judgeVerbOf()),
 	budget: budgetVerb,
 };

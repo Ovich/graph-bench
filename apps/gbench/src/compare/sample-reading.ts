@@ -6,7 +6,7 @@
 // (store-capture §5).
 import { existsSync } from "node:fs";
 import { ChatMessages, type Part } from "@graph-bench/langgraph";
-import { probeScript, runScript } from "../lib/check-scripts";
+import { nodesIn, probeScript, runScript } from "../lib/check-scripts";
 import {
 	isScriptPath,
 	type SampleRecord,
@@ -109,9 +109,8 @@ const isFinalStateOf = (
 	entry: SampleRecord["nodes"][number],
 ) => entry.isFinalState ?? (store !== undefined && entry === nodes.at(-1));
 
-function plainText(sample: SampleRecord, wanted: string[]): SampleText {
-	const read = sample.nodes.filter(({ node }) => wanted.includes(node));
-	if (!read.length) return { leftOut: `no output of ${wanted.join(", ")}` };
+function plainText(sample: SampleRecord, wanted: string[]): string {
+	const read = nodesIn(sample.nodes, wanted) as SampleRecord["nodes"];
 	const textOf = (entry: SampleRecord["nodes"][number]) =>
 		isFinalStateOf(sample, entry)
 			? changedStateText(entry.output, sample.sources)
@@ -123,10 +122,10 @@ function plainText(sample: SampleRecord, wanted: string[]): SampleText {
 		.join("\n\n");
 }
 
-/** The nodes as text, a whole graph's final state as what it changed, then the store's changes where the run made any. */
-function withStoreChanges(sample: SampleRecord, wanted: string[]): SampleText {
+/** What a sample holds at the nodes, read without a reader: as text, a whole graph's final state as what it changed, then the store's changes where the run made any. */
+export function heldIn(sample: SampleRecord, wanted: string[]): string {
 	const read = plainText(sample, wanted);
-	return typeof read === "string" && sample.store?.changes.length
+	return sample.store?.changes.length
 		? `${read}\n\n${storeChangesText(sample.store)}`
 		: read;
 }
@@ -153,7 +152,12 @@ export function samplesRead(
 	const { name } = reader;
 	if (!name)
 		return new Map(
-			samples.map((sample) => [sample.id, withStoreChanges(sample, wanted)]),
+			samples.map((sample) => [
+				sample.id,
+				nodesIn(sample.nodes, wanted).length
+					? heldIn(sample, wanted)
+					: { leftOut: `no output of ${wanted.join(", ")}` },
+			]),
 		);
 	const ran = runScript(
 		readerFileOf(reader, name),

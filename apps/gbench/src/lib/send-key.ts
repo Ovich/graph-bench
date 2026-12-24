@@ -28,11 +28,10 @@ export const sendsLineOf = (word: LabSendsWord): string =>
 /** Why a send cannot leave, in the bench's words: no key came from the shell running it. The key alone decides. */
 export const benchKeyMissing = (
 	send: SendKey | undefined,
-	verb = "resend",
 ): string | undefined =>
 	send?.apiKey
 		? undefined
-		: `no ${BENCH_KEY_VARIABLE} in this shell (the one running gbench ${verb})`;
+		: `no ${BENCH_KEY_VARIABLE} in this shell (the one running gbench resend)`;
 
 /** The key is the person's to set, never the agent's. */
 export const KEY_HINT = `hint: the person sets ${BENCH_KEY_VARIABLE} in their shell`;

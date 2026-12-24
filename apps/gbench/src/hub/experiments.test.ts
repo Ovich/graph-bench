@@ -48,7 +48,7 @@ test("each project's experiments and budget, its bench off or its folder gone; r
 					phase: "running",
 					at: "2026-12-02T00:00:00.000Z",
 					// T50: where it stands, on the index too
-					stage: { at: 1, words: "original replays · not started" },
+					stage: { at: 1, words: "no version tried yet" },
 				},
 			],
 			budget: { spent: 0, dollars: 5 },

@@ -7,6 +7,7 @@ import { checkoutOf } from "../lib/repository";
 import type { VerbContext } from "../lib/verb-handler";
 import type { Records } from "../records";
 import { Versions } from "../versions";
+import { originalIn } from "./experiment-state";
 
 interface NextVersion {
 	/** What to run next: make the folder, take it back to the version built on, or try what it has committed. */
@@ -97,4 +98,22 @@ export function nextVersionOn(
 				how: `the next version, built on ${isOriginal ? "the original" : from}: in ${path} on a branch of its own, change it, commit, then ${tryLine} ${ASKS_ONCE}`,
 				asks: ASKS_ONCE,
 			};
+}
+
+/** What shows where a version lost a step: what it changes; for the original, its graph. */
+export function lostStepLine(
+	context: VerbContext<Records>,
+	version: string,
+): string {
+	const { records } = context;
+	const running = records.experiments.running();
+	const original = running && originalIn(records, running);
+	if (!original || version === original)
+		return gbenchLine(
+			"show",
+			...(running ? [running.setup.file.read.workOn.graph] : []),
+		);
+	const shortOf = (name: string) =>
+		Versions.named(Versions.at(context), name).commit.slice(0, 7);
+	return gitLine("diff", shortOf(original), shortOf(version));
 }

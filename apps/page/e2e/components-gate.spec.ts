@@ -113,7 +113,8 @@ const PLACES = {
 		"ComparisonsRun",
 		"CodeDiff",
 		"CriterionGrid",
-		"IntervalTip",
+		"IntervalPlot",
+		"StageSteps",
 		"NodeCases",
 		"CaseOrder",
 		"CaseFilters",
@@ -315,7 +316,7 @@ test.beforeAll(async () => {
 	const attached = gbench("attach", jsUrl);
 	expect(attached.exit, attached.said).toBe(0);
 	// Recording is off by default (recording#D1): the gate's runs are kept only once it is on.
-	expect(gbench("record", "on", "--ok", "yes").exit).toBe(0);
+	expect(gbench("record", "on").exit).toBe(0);
 	// node-replay#D17: a run priced as its graph's last one needs the project's cap; the stand-in's calls cost nothing real
 	expect(gbench("budget", "1", "--ok", "the stand-in only").exit).toBe(0);
 	// Runs, all in the stand-in's words: a thread of two turns, a failed run, custom events, an interrupt.
@@ -468,12 +469,12 @@ test("the shell and the tools carry every named component", async ({
 	const number = page
 		.getByRole("button", { name: /^clear: \d+ (better|same|worse)$/ })
 		.first();
-	// the six cases seeded share one input: the number counts them as one conversation, and says both
-	await expect(number).toHaveText("1");
+	// the six cases seeded share one input: under six conversations the number counts their replays (runs-cases-waves#D8)
+	await expect(number).toHaveText("24");
 	await number.click();
 	await expect(page.getByTestId("cases-shown")).toHaveAttribute(
 		"title",
-		/1 conversation, 6 cases$/,
+		/^clear same · 6 cases$/,
 	);
 	await expect(page.locator(".xp-case")).toHaveCount(6);
 	await number.click();
@@ -481,11 +482,8 @@ test("the shell and the tools carry every named component", async ({
 		"title",
 		/^all · /,
 	);
-	await page.locator(".interval-graph").first().hover();
-	await expect(page.locator('[data-component="IntervalTip"]')).toBeVisible();
-	await seen(page, "experiments");
 	await goTo(page, "exp:1/compare:1/p1");
-	await expect(page.getByTestId("panel-case")).toContainText("p1");
+	await expect(page.getByTestId("panel-case")).toContainText("replay 1");
 	await page.waitForTimeout(800);
 	await seen(page, "experiments");
 	// j steps to the next pair, Back to the one before, Escape out of the case
@@ -580,6 +578,19 @@ test("the keyboard: a tip on focus, what opened has the keys, the first j opens 
 			"address-bar",
 		]),
 	);
+	// a panel that scrolls elsewhere leaves the tip; what holds the control, scrolled, puts it away
+	const addressTip = page.getByRole("tooltip");
+	await page.getByTestId("address-bar").focus();
+	await expect(addressTip).toBeVisible();
+	const scrolled = (selector: string) =>
+		page.evaluate(async (at) => {
+			document.querySelector(at)?.dispatchEvent(new Event("scroll"));
+			await new Promise((done) => setTimeout(done, 100));
+		}, selector);
+	await scrolled(".split-side");
+	await expect(addressTip).toBeVisible();
+	await scrolled("body");
+	await expect(addressTip).toHaveCount(0);
 	// D1-5: rows shown, the first j opens the first call, as State's j does
 	await page.getByTestId("tool-tab-calls").click();
 	const firstCall = page.locator('[data-component="call-row"][data-call]');

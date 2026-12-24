@@ -107,8 +107,12 @@ for (const seconds of [15, 30])
 			const answers = await Promise.all(
 				Array.from({ length: COMMANDS }, () => command(folder)),
 			);
+			// what the instance answered, then the line every read ends on
 			for (const { code, said } of answers)
-				expect([code, said]).toEqual([0, "stand-in answered\n"]);
+				expect([code, said]).toEqual([
+					0,
+					expect.stringMatching(/^stand-in answered\nnext: gbench\n$/),
+				]);
 			expect(readInstanceRecord(folder)?.pid).toBe(child.pid);
 			expect(locksLeft()).toEqual([]);
 		},

@@ -128,8 +128,6 @@ agent:
 test("what is missing is said where it would stand; a name asked twice, a key given twice, a question for a final step not named", () => {
 	expect(faultsIn("person:\n  see: x\nagent:\n  read: y\n")).toEqual([
 		"1: work_on: missing: the graph to improve, <graph>, or one step of it, <graph>/<step>",
-		"1: cases: missing: { from: <graph>, tags: [<key>:<value>, …], balance: <key>, at most: <n> }, only from needed",
-		"3: better: missing: at least one question, here or under must not worsen",
 	]);
 	// nothing to win is the agent's to want: a cheaper model, and nothing lost
 	const guarded = WHOLE.replace(/^ {2}better:\n(?: {4}.*\n)+/m, "");
@@ -182,7 +180,7 @@ test("a comma or a colon in a question written bare: the fault says to quote it;
 	);
 });
 
-test("cases come from an address or a list of them, chosen by tags, balanced, at most so many; the old spellings say the new", () => {
+test("cases come from an address or a list of them, chosen by tags, balance and at most read to no effect; the old spellings say the new", () => {
 	const read = (line: string) =>
 		readExperimentFile(WHOLE.replace("{ from: recording:3 }", line));
 	expect(read("{ from: [recording:1, recording:2] }").file?.cases).toEqual({
@@ -195,8 +193,6 @@ test("cases come from an address or a list of them, chosen by tags, balanced, at
 	).toEqual({
 		from: "intake",
 		tags: ["domain:warehouse"],
-		balance: "stage",
-		atMost: 24,
 	});
 	const faultOf = (line: string) => read(line).faults.map(({ why }) => why);
 	expect(faultOf("{ recording: [1, 2] }")).toEqual([
@@ -207,9 +203,6 @@ test("cases come from an address or a list of them, chosen by tags, balanced, at
 	]);
 	expect(faultOf("{ from: a b }")).toEqual([
 		"cases › from: from: <graph>, recording:<n>, thread:<id>, <graph>/<run>, or a list of them",
-	]);
-	expect(faultOf("{ from: intake, at most: 0 }")).toEqual([
-		"cases › at most: a count, 1 or more",
 	]);
 	expect(faultOf("{ from: intake, tags: [warehouse] }")).toEqual([
 		"cases › tags: [<key>:<value>, …]",

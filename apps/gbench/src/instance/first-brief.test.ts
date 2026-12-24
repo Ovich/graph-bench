@@ -143,7 +143,7 @@ test("V1-22: the brief's envelope carries what its text says of capture: each se
 	const first = bench(folder).start();
 	await first.brief(undefined, [server.url]);
 	first.records.recordings.start();
-	writeFileSync(join(folder, "gbench.json"), '{"dataVersion": 7}');
+	writeFileSync(join(folder, "gbench.json"), '{"tags": 7}');
 	const told = await first.brief();
 	const data = told.data as {
 		servers: { url: string; capture?: { kind: string } }[];
@@ -153,7 +153,7 @@ test("V1-22: the brief's envelope carries what its text says of capture: each se
 	expect(data.servers.find(({ url }) => url === server.url)?.capture).toEqual({
 		kind: "off",
 	});
-	expect(data.recording.storeIdle).toContain("dataVersion is a string");
+	expect(data.recording.storeIdle).toContain("tags is the path of a program");
 	expect(told.text).toContain(
 		`store capture idle: ${data.recording.storeIdle}`,
 	);

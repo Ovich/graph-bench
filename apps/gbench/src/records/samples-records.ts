@@ -4,13 +4,6 @@ import type { Database } from "bun:sqlite";
 import type { StoreView } from "@graph-bench/contracts";
 import { keptUntilChangedOf, tablesMarkOf } from "./change-topics";
 
-/** A question put to one model call behind a sample, and its answer. */
-interface CallQuestion {
-	question: string;
-	answer: string;
-	cost: number | null;
-}
-
 export interface SampleCallRecord {
 	node: string;
 	/** The graph's own step it was made under, its subgraph's node or it alone. */
@@ -151,7 +144,7 @@ export function sampleReadsOf(database: Database) {
 	// kept while the samples stand, whatever a recording or a judge writes meanwhile
 	const kept = <T>(key: string, read: () => T): T =>
 		keptOf(key, read, () =>
-			tablesMarkOf(database, ["samples", "sample_calls", "sample_questions"]),
+			tablesMarkOf(database, ["samples", "sample_calls"]),
 		);
 	const callsOf = (id: string): SampleCallRecord[] =>
 		database
@@ -215,20 +208,6 @@ export function sampleReadsOf(database: Database) {
 					)
 					.all(text.toLowerCase(), most)
 					.map((row) => ({ id: row.id, nodes: JSON.parse(row.nodes) })),
-			/** What was asked of a sample's call before, and what it answered. */
-			questionsOf: (id: string, call: number): CallQuestion[] =>
-				database
-					.query<CallQuestion, [string, number]>(
-						"SELECT question, answer, cost FROM sample_questions WHERE sample_id = ? AND call_n = ? ORDER BY at",
-					)
-					.all(id, call),
-			/** Dollars the questions asked of samples' calls cost, since. */
-			questionsSpentSince: (since: string): number =>
-				database
-					.query<{ dollars: number }, [string]>(
-						"SELECT TOTAL(cost) AS dollars FROM sample_questions WHERE at >= ?",
-					)
-					.get(since)?.dollars ?? 0,
 			/** Calls answered with their counts but kept with no cost (T48): their model was priced after, or not then. */
 			unpricedCalls: (): {
 				sampleId: string;
@@ -300,12 +279,6 @@ export function sampleWritesOf(database: Database, now: () => string) {
 							id,
 						]);
 				})();
-			},
-			addQuestion: (id: string, call: number, asked: CallQuestion): void => {
-				database.run(
-					"INSERT INTO sample_questions (sample_id, call_n, question, answer, cost, at) VALUES (?, ?, ?, ?, ?, ?)",
-					[id, call, asked.question, asked.answer, asked.cost, now()],
-				);
 			},
 			add: (sample: Omit<SampleRecord, "at">) => {
 				database.transaction(() => {
