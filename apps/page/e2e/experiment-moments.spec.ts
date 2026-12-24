@@ -607,27 +607,32 @@ test("the Activity open: the agent's acts in bold with the bar, a reading plain;
 	test.setTimeout(90_000);
 	const refusal =
 		"over the project's cap: 17 replays (est. $0.0011) with $0.023 spent passes the $0.020 cap, which only the person raises";
+	const failed = String.raw`v2 not ready: ModuleNotFoundError: No module named 'src.interview.not_there'; its log: C:\Users\someone\AppData\Local\Temp\bench\home\projects\c27c0cae20872858\versions\crewdesk-c27c0cae\server-logs\48a8496.log`;
 	const said = (
 		seq: number,
 		text: string,
 		more: Partial<ActivityRow> = {},
 	): ActivityRow => ({
 		seq,
-		at: `2026-12-24T08:27:0${seq}.000Z`,
+		at: `2026-12-24T08:27:${String(seq).padStart(2, "0")}.000Z`,
 		kind: "verb",
 		act: false,
 		text,
 		...more,
 	});
-	const rows = [
-		said(1, "interview/r16 ran in the app", { kind: "event" }),
-		said(2, "exp:7 · v5 · 10 replays kept"),
-		said(3, refusal),
-		said(4, `${refusal}; ${refusal}`),
-		said(5, "exp:7 · v6 · the day first · on 7 cases, 3 replays", {
+	// more than the list shows at once: it opens at its end, as after an afternoon's work
+	const earlier = Array.from({ length: 40 }, (_, at) =>
+		said(at + 1, `interview/r${at + 1} ran in the app`, { kind: "event" }),
+	);
+	const newest = [
+		said(41, refusal),
+		said(42, "exp:7 · v6 · the day first · on 7 cases, 3 replays", {
 			act: true,
 		}),
+		said(43, failed, { act: true }),
+		said(44, "v2 · 0 replays kept"),
 	];
+	const rows = [...earlier, ...newest];
 	await openedOn(page, async (url) => {
 		await page.route("**/api/activity*", (route) =>
 			route.fulfill({
@@ -645,27 +650,29 @@ test("the Activity open: the agent's acts in bold with the bar, a reading plain;
 				await page.reload();
 				await page.getByTestId("activity-toggle").click();
 				const lines = page.getByTestId("activity-rows").locator(".line");
+				const isNarrow = viewport.width === 1536;
 				await expect(lines).toHaveCount(rows.length);
 				expect(
 					await lines.evaluateAll((all) =>
-						all.map((each) => [
-							getComputedStyle(each).fontWeight,
-							getComputedStyle(each.parentElement as Element).boxShadow !==
-								"none",
-							each.scrollWidth > each.clientWidth + 1,
-						]),
+						all
+							.slice(-4)
+							.map((each) => [
+								getComputedStyle(each).fontWeight,
+								getComputedStyle(each.parentElement as Element).boxShadow !==
+									"none",
+								each.scrollWidth > each.clientWidth + 1,
+							]),
 					),
 				).toEqual([
 					["400", false, false],
-					["400", false, false],
-					["400", false, false],
-					["400", false, true],
 					["600", true, false],
+					["600", true, isNarrow],
+					["400", false, false],
 				]);
-				await lines.nth(3).hover();
-				await expect(
-					page.locator('[data-component="cell-overflow"]'),
-				).toHaveText(`${refusal}; ${refusal}`);
+				const whole = page.locator('[data-component="cell-overflow"]');
+				await lines.nth(rows.length - 2).hover();
+				if (isNarrow) await expect(whole).toHaveText(failed);
+				else await expect(whole).toBeHidden();
 				await page.mouse.move(0, 0);
 			}
 	});
