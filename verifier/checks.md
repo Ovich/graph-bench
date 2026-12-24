@@ -86,7 +86,7 @@ Around the walk (W62–W84), each in sh and in PowerShell, as sprint 3's: a chec
 
 ## Sprint 5's checks
 
-The lab budget is gone: a changed send is counted on the project's cap (`gbench budget`), and a step below that gives or expects `--budget` on a lab reads instead as the cap's refusal (`next: gbench budget <dollars> --ok '<their words>'`) or, under it, the send.
+The lab budget is gone: a changed send is counted on the project's budget (`gbench budget`), and a step below that gives or expects `--budget` on a lab reads instead as the budget's refusal (`next: gbench budget <dollars> --ok '<their words>'`) or, under it, the send.
 
 Around the walk (W85–W112), each in sh and in PowerShell, as sprint 4's: a read runs in both shells; a check that changes state (a `lab`, a `resend`) runs once, after the walk and the lines it did not take, on a lab of its own (its `--as` a name no step uses: `ws`, `none`, `back`, `blank`, `fromcall`, `outside`, `loop`, `old`, `nokey`, `price`), or in `$S/project2`; every `next:` line it prints is run as printed in the other shells (PowerShell 7 through `$S\next.ps1`); JSON from files (`--patch <file>` or `-`), never inline. Addresses take the walk's names (`research_py/r4/0004`, `agent_js/r7`, `warm`, `warm-2`, `tools`, `cap`), typed single-quoted when they hold `[`, `:` or `/`. A lab's files are edited with `run-graph-bench` §5's helpers (sh `rep`, `crlf`, `bytesof`; PowerShell `Edit-LabText`), a copy saved first and copied back to restore. Each send is read at the tap: the lines `$S/tap/sends.jsonl` gained, and `body-tap.mjs diff` on each body (`run-graph-bench` §3, _The tap_). In a sprint 5 pass sprint 2's and 3's "not yet" lines for `lab`, `resend`, `--up-to` and `--find` no longer hold: they answer.
 

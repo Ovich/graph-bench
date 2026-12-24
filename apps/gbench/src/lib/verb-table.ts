@@ -485,7 +485,7 @@ const verbTable: VerbEntry[] = [
 			"  --missing   bring each lab to --n samples in all instead, nothing sent twice; run it again on exit 3 only. It finishes, it never draws again: for fresh samples, send without it first",
 			"  --dry   on a tag too: what would be sent, what it may cost, or why it would be refused",
 			"gbench resend v:<variant>/t:<n> --ask '<question>'   ask the try why",
-			"  priced, and held to the project's cap (gbench budget), never part of an experiment; with no cap set, only a lab's first 3 samples of its original context, and questions asked of a try, go",
+			"  priced, and held to the project's budget (gbench budget), never part of an experiment; with none set, only a lab's first 3 samples of its original context, and questions asked of a try, go",
 			"  --ok '<their words>'   send it though its recorded calls name a model with no price (they count as $0), the person's yes in their words; without it such a send is refused",
 		].join("\n"),
 		flags: {

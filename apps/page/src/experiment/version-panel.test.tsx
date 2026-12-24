@@ -526,7 +526,7 @@ test("one version: what it changed, what it is read against, its code; nothing o
 	expect(said).toStartWith(
 		"v3 warmer, and shorter confirmed ‹ 2 of 2 › × against original v2 original · confirmation Code · 1 file 3 comparisons ▾ judged 18 Dec, 11:00",
 	);
-	for (const caveat of ["tried", "by chance", "missing", "Replayed with"]) {
+	for (const caveat of ["tried", "by chance", "not tried", "Replayed with"]) {
 		expect(said).not.toContain(caveat);
 		expect(html).toContain(caveat);
 	}
