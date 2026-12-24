@@ -99,9 +99,10 @@ function commit(folder: string, files: Record<string, string>, why: string) {
 	git(folder, "commit", "-qm", why);
 }
 
+/** On ::1, where the fake server listens: `localhost` is 127.0.0.1 first on some machines, which no server answers. */
 function portAnswers(port: number): Promise<boolean> {
 	return new Promise((resolve) => {
-		const socket = connect({ port, host: "localhost" });
+		const socket = connect({ port, host: "::1" });
 		socket.once("connect", () => {
 			socket.destroy();
 			resolve(true);
