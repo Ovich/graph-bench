@@ -10,6 +10,7 @@ import {
 	type PairJudgement,
 	partlyReadTexts,
 	type RubricCriterion,
+	replaysWentWords,
 	scoreRangeWordsOf,
 	scoreSpanWordsOf,
 	spreadWordsOf,
@@ -381,6 +382,7 @@ function verdictLines(
 	const { a, b } = state;
 	const nodes = verdict.nodes.join(", ");
 	const figures = [
+		verdict.went && replaysWentWords(verdict.went),
 		// V6-2: in the one score unit show and the page say it in
 		scoreRangeWordsOf(verdict),
 		verdict.sides &&
