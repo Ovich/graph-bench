@@ -2,7 +2,11 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { ActivityRow, ComparisonDetail } from "@graph-bench/contracts";
+import type {
+	ActivityRow,
+	ComparisonDetail,
+	ExperimentsOverview,
+} from "@graph-bench/contracts";
 import { expect, type Page, test } from "@playwright/test";
 import { momentAnswerOf } from "./experiment-moments";
 
@@ -842,4 +846,89 @@ test("F18: a replay's long texts and the JSON in them stay inside its card, side
 				return JSON.stringify(read);
 			},
 		);
+});
+
+test("F40: another comparison takes the place of the one read, its first read failing, the next slow, an older answer coming last: no case leaves the list; the page goes on to it", async ({
+	page,
+}) => {
+	test.setTimeout(90_000);
+	const [BEFORE, AFTER] = [11, 90];
+	for (const isTakenOn of [true, false])
+		await openedOn(page, async (url) => {
+			let isReplaced = false;
+			let reads = 0;
+			const later = (ms: number) =>
+				new Promise((resolve) => setTimeout(resolve, ms));
+			await page.route("**/api/live", async (route) => {
+				await later(150);
+				reads += 1;
+				await route.fulfill({
+					contentType: "text/event-stream",
+					body: `retry: 50\ndata: {"seq":${reads}}\n\n`,
+				});
+			});
+			await page.route("**/api/experiments", (route) => {
+				const overview = structuredClone(
+					momentAnswerOf("/api/experiments"),
+				) as ExperimentsOverview;
+				const experiment = overview.experiments.find(({ n }) => n === 1);
+				const judged = experiment?.comparisons.find(({ n }) => n === BEFORE);
+				if (isReplaced && experiment && judged) {
+					// on the same questions it says it took the earlier one on; on others, the earlier stands beside it
+					experiment.comparisons = [
+						{
+							...judged,
+							n: AFTER,
+							...(isTakenOn ? { tookOn: [BEFORE] } : {}),
+						},
+						...experiment.comparisons.filter(
+							({ n }) => !isTakenOn || n !== BEFORE,
+						),
+					];
+					for (const version of experiment.versions)
+						if (version.result === BEFORE) version.result = AFTER;
+				}
+				return route.fulfill({ json: overview });
+			});
+			let answersAfter = 0;
+			await page.route(/\/api\/comparisons\/(11|90)$/, async (route) => {
+				const isAfter = route.request().url().endsWith(`/${AFTER}`);
+				const detail = structuredClone(
+					momentAnswerOf(`/api/comparisons/${BEFORE}`),
+				) as ComparisonDetail;
+				if (isAfter && detail.comparison) detail.comparison.n = AFTER;
+				if (isAfter) {
+					answersAfter += 1;
+					if (answersAfter === 1)
+						return route.fulfill({ status: 503, body: "busy" });
+					await later(1_500);
+				} else if (isReplaced) await later(800);
+				await route.fulfill({ json: detail }).catch(() => {});
+			});
+			await page.goto(`${url}#exp:1/compare:${BEFORE}`);
+			const cases = page.getByTestId("panel-version").locator(".xp-case");
+			await expect(cases.first()).toBeVisible();
+			const there = await cases.count();
+			await page.evaluate(() => {
+				const seen = new Set<number>();
+				Object.assign(window, { casesSeen: seen });
+				const look = () => {
+					seen.add(document.querySelectorAll(".xp-case").length);
+					requestAnimationFrame(look);
+				};
+				look();
+			});
+			isReplaced = true;
+			await expect
+				.poll(() => answersAfter, { timeout: 20_000 })
+				.toBeGreaterThan(1);
+			// the slow answer in, and the older one after it
+			await later(2_500);
+			expect(
+				await page.evaluate(() => [
+					...(window as unknown as { casesSeen: Set<number> }).casesSeen,
+				]),
+			).toEqual([there]);
+			await page.goto("about:blank");
+		});
 });

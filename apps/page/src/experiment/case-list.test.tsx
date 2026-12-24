@@ -199,6 +199,23 @@ function Listed({
 	);
 }
 
+test("F40: an earlier comparison's list has the cases judged since on other questions, said so, in no count", () => {
+	const html = renderToStaticMarkup(
+		<Listed
+			of={pairs.map((each) =>
+				each.case === "c1"
+					? each
+					: { ...each, readings: [], onLaterRubric: true as const },
+			)}
+		/>,
+	);
+	expect(orderIn(html).length).toBe(4);
+	expect(html).toContain("1 case · 1 replay each");
+	expect(html).toContain(" · 3 more judged on the later rubric");
+	expect(html).not.toContain("with the judges");
+	expect(html).not.toContain("not judged");
+});
+
 const orderIn = (html: string) =>
 	[...html.matchAll(/data-case="(c\d)"/g)].map(([, name]) => name);
 

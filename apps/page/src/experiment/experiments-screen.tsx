@@ -65,7 +65,8 @@ export function ExperimentsScreen(props: ScreenProps) {
 	);
 }
 
-/** The overview's answers counted: one more at each new value it is read as, none at a live seq alone. */
+/** The overview's answers counted: one more at each that says another thing; none at a live seq alone, which any command
+ * of the agent moves, a `show` too: what is read by this count is a comparison, slow while the bench works (F40). */
 interface OverviewAnswer<Overview> {
 	overview: Overview;
 	at: number;
@@ -77,7 +78,14 @@ export const overviewAnswerOf = <Overview,>(
 ): OverviewAnswer<Overview> =>
 	counted?.overview === overview
 		? counted
-		: { overview, at: (counted?.at ?? 0) + 1 };
+		: {
+				overview,
+				at:
+					counted &&
+					JSON.stringify(counted.overview) === JSON.stringify(overview)
+						? counted.at
+						: (counted?.at ?? 0) + 1,
+			};
 
 /**
  * The overview, read at each live seq, one read at a time, and as something opens. What was read before stands meanwhile;
