@@ -689,5 +689,27 @@ test("a line on a version's files is out before the command ends; a worktree is 
 	expect(await cut.exited).toBe(3);
 	expect(told).toContain("the same line goes on");
 	expect(told).toMatch(/next: gbench try '?\.\./);
-	await gbench(one, "--stop");
+	// SH-4: killed, it could end none of its servers: the stop does, and says so
+	const left = serverPidsIn(join(scratch, "bench-home", "projects"));
+	expect(left.map(processIsAlive)).toEqual([true, true]);
+	expect((await gbench(one, "--stop")).text).toStartWith(
+		"no instance running; 2 version servers a killed bench had left are stopped",
+	);
+	expect(left.map(processIsAlive)).toEqual([false, false]);
+	expect((await gbench(one, "--stop")).text).toBe("no instance running\n");
 }, 90_000);
+
+/** The version servers written down in the one project of a home, by PID. */
+function serverPidsIn(projects: string): number[] {
+	const [project = ""] = readdirSync(projects);
+	const records = new Database(join(projects, project, "records.sqlite"), {
+		readonly: true,
+	});
+	const rows = records
+		.query<{ pid: number }, []>(
+			"SELECT pid FROM versions WHERE pid IS NOT NULL ORDER BY name",
+		)
+		.all();
+	records.close();
+	return rows.map(({ pid }) => pid);
+}

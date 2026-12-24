@@ -650,14 +650,18 @@ async function call(
 }
 
 /** What `gbench --stop` did: asked the instance to stop, ended its process when it no longer answered, or neither. */
-export type StopOutcome =
+export type StopOutcome = (
 	| { kind: "none" }
 	| { kind: "stopped" }
 	/** This checkout's use ended; the bench stays up for the others. */
 	| { kind: "in-use"; by: CheckoutUse[] }
 	/** A replacement only: the work a stop would cut, and the checkouts it is for. */
 	| { kind: "sending"; for: string[] }
-	| UnansweringStop;
+	| UnansweringStop
+) & {
+	/** How many version servers it ended itself, their bench killed before it could. */
+	serversEnded?: number;
+};
 
 /**
  * Asks the instance to stop until its process has ended: silence is not an end, a busy one is silent too and still
@@ -699,11 +703,36 @@ async function stop(
 ): Promise<StopOutcome> {
 	const canonical = projectFolderOf(folder);
 	const record = readInstanceRecord(canonical);
-	if (!record) return { kind: "none" };
-	return stopRecorded(record, canonical, {
-		...options,
-		checkout: canonicalFolder(folder),
-	});
+	const outcome: StopOutcome = record
+		? await stopRecorded(record, canonical, {
+				...options,
+				checkout: canonicalFolder(folder),
+			})
+		: { kind: "none" };
+	// the bench that replaces one ends them as it starts
+	const isLeftToUs =
+		!options.isReplacing &&
+		(outcome.kind === "none" || outcome.kind === "ended");
+	const serversEnded = isLeftToUs ? await endServersOfKilled(canonical) : 0;
+	return serversEnded ? { ...outcome, serversEnded } : outcome;
+}
+
+/** SH-4: a killed bench ends none of its version servers, and a stop starts no bench that would: it ends them, how many. */
+async function endServersOfKilled(canonical: string): Promise<number> {
+	if (recordsRefusal(canonical)) return 0;
+	const left = Records.readFor(canonical, {}, ({ versions }) =>
+		versions
+			.list()
+			.flatMap(({ pid }) => (pid && processIsAlive(pid) ? [pid] : [])),
+	);
+	if (!left?.length) return 0;
+	const records = Records.open(canonical, { clock: () => new Date() });
+	try {
+		await Versions.endServersLeft(records);
+	} finally {
+		records.close();
+	}
+	return left.filter((pid) => !processIsAlive(pid)).length;
 }
 
 /** The instance `record` names stopped: asked, or its own recorded process ended when it lives on its port silent. */
