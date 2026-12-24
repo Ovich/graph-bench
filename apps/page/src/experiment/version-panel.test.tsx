@@ -33,6 +33,7 @@ import {
 } from "./experiment.fixture";
 import { placeRead } from "./experiment-page";
 import { IntervalTip, readsAs } from "./interval-tips";
+import { OriginalPanel } from "./original-panel";
 import { Rubric } from "./question-grid";
 import { groupsOf } from "./questions";
 import { figureOf, intervalWordsOf, resultOf, toldOf } from "./verdict-figures";
@@ -978,7 +979,7 @@ test("a picked case is marked, and out of the count once others are counted", ()
 	expect(casesOf([])).not.toContain("picked");
 });
 
-test("the original opened: the code as it was against itself, its three stages, its bands with no result, its cases with its replays", () => {
+test("the original opened: the code as it was against itself, its four steps, its own answers with no result, its cases with its replays", () => {
 	const held: OverviewExperiment = {
 		...experiment,
 		versions: experiment.versions.map((each) =>
@@ -1023,23 +1024,26 @@ test("the original opened: the code as it was against itself, its three stages, 
 		cases: cases.map((each) => ({ ...each, deltas: [] })),
 	};
 	const html = renderToStaticMarkup(
-		<VersionPanel
+		<OriginalPanel
 			experiment={held}
+			original={versionNamed("original", held.versions[0])}
 			detail={itself}
 			choice={choiceOf()}
 			{...turns}
-			onAddress={() => {}}
 		/>,
 	);
 	const said = textOf(html);
 	expect(said).toStartWith(
 		"original the code as it was × against itself judged",
 	);
-	expect(html.match(/data-tapped-tip/g)).toHaveLength(3);
-	expect(said).not.toContain("confirmation");
-	expect(html).toContain("NoiseBand");
-	expect(said).not.toContain("better");
-	expect(said).toContain("tone Must not get worse length");
+	expect(said).toMatch(
+		/judged 18 Dec, 11:00 your app not seen yet conversations 6 recorded original replays done/,
+	);
+	// a version is there: none is to come
+	expect(said).not.toMatch(/confirmation|better|one change/);
+	expect(said).toMatch(
+		/Criterion By The original tone judge .* Must not get worse length check/,
+	);
 	// no pair of its replays judged: no question named over its cases, no difference
 	expect(said).toEndWith("case · pair its replays");
 });
@@ -1070,12 +1074,12 @@ test("V1-49: the original's own panel, no line at work on it: its replays box sa
 				: each,
 		);
 		const html = renderToStaticMarkup(
-			<VersionPanel
+			<OriginalPanel
 				experiment={{ ...experiment, versions }}
+				original={versionNamed("original", versions[0])}
 				detail={{ ...detail, a: "original", b: "original", versions: {} }}
 				choice={choiceOf()}
 				{...turns}
-				onAddress={() => {}}
 			/>,
 		);
 		return /<div class="(\w*)"[^>]*><b>original replays<\/b><span class="count">7 of 27 replays(<span class="stage-time")?/

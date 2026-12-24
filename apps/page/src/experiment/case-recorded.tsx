@@ -8,7 +8,14 @@ import { dayOf, dayTimeOf } from "./verdict-figures";
 import "./case-recorded.css";
 
 /** `Electrician to network engineer · 11 turns · recorded 23 Dec`; with no name for it, what it opens on. */
-export const CaseConversation = ({ recorded }: { recorded: CaseRecorded }) => (
+export const CaseConversation = ({
+	recorded,
+	isToReplay,
+}: {
+	recorded: CaseRecorded;
+	/** No replay of it was asked for yet. */
+	isToReplay?: boolean;
+}) => (
 	<p className="case-conversation">
 		{recorded.title ? (
 			<b title={recorded.title}>{recorded.title}</b>
@@ -20,6 +27,7 @@ export const CaseConversation = ({ recorded }: { recorded: CaseRecorded }) => (
 		<span>
 			{recorded.turns ? `· ${countOf(recorded.turns, "turn")} ` : ""}· recorded{" "}
 			{dayOf(recorded.at)}
+			{isToReplay && " · not replayed yet"}
 		</span>
 	</p>
 );

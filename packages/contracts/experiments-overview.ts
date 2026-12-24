@@ -257,7 +257,15 @@ export interface ConversationThere {
 export interface PlayingStretch {
 	since: string;
 	until?: string;
+	/** Being played now, from the moment each reaches the graph: its first words, its turns so far. */
+	now?: { opens: string; turns: number }[];
 }
+
+/** What nobody but the person can give, before a first version (runs-cases-waves#D36): a budget, with what the original's
+ * replays on these cases would cost where the price is known; or the yes to keep the app's calls whole. */
+export type YourTurn =
+	| { kind: "budget"; cases: number; dollars?: number; isSpent?: true }
+	| { kind: "capture" };
 
 /** An experiment with its versions and comparisons, every result on it. */
 export interface OverviewExperiment extends ExperimentLine {
@@ -282,6 +290,7 @@ export interface OverviewExperiment extends ExperimentLine {
 	/** The name the next version takes (`v1`): the original was judged, or its replays are in where no judge is asked, and no
 	 * version joined yet; none once it ended. */
 	nextToCome?: string;
+	yourTurn?: YourTurn;
 	/** Newest first; a version compared with itself is none of them. */
 	comparisons: OverviewComparison[];
 	/** Pairs offered to the person to label, still without their labels. */

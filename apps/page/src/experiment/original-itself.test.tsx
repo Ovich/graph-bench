@@ -11,12 +11,17 @@ import type {
 } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { useCaseChoice } from "./case-list";
-import { beforeAnyVersion, detail, questions } from "./experiment.fixture";
+import {
+	beforeAnyVersion,
+	detail,
+	questions,
+	versionNamed,
+} from "./experiment.fixture";
 import { ExperimentPage } from "./experiment-page";
+import { OriginalPanel } from "./original-panel";
 import { replaysAnswerOf } from "./pair-answer";
 import { PairView } from "./pair-view";
 import { openingPlaceOf, VersionsPanel } from "./version-list";
-import { VersionPanel } from "./version-panel";
 
 const textOf = (html: string) =>
 	html
@@ -66,14 +71,13 @@ function Panel(props: {
 }) {
 	const { itself, experiment = beforeAnyVersion } = props;
 	return (
-		<VersionPanel
+		<OriginalPanel
 			experiment={experiment}
+			original={versionNamed("original")}
 			detail={itself}
 			choice={useCaseChoice("original", itself.pairs, itself.cases)}
-			onTurn={nothing}
 			onPair={nothing}
 			onClose={nothing}
-			onAddress={nothing}
 		/>
 	);
 }
@@ -163,7 +167,7 @@ test("two replays of the same code: neither better nor worse, named by their num
 			deltas: [{ reading: "tone", delta: 1 }],
 		})),
 	});
-	expect(textOf(html)).toContain("≠ replay 2");
+	expect(textOf(html)).toContain("differs: replay 2");
 	expect(html).not.toMatch(/class="ab [ab]\b/);
 	expect(html).not.toContain("Δ");
 	const [pick, check] = rows[0]?.readings ?? [];
@@ -259,7 +263,10 @@ test("what comes next stands over the original only once the bench says so, dash
 			/>,
 		);
 	expect(listOf({})).not.toContain("comes next");
-	const html = listOf({ nextToCome: "v1" });
-	expect(textOf(html)).toMatch(/v1 comes next original the code as it was/);
+	expect(listOf({ nextToCome: "v1" })).not.toContain("comes next");
+	const html = listOf({ nextToCome: "v1", questions });
+	expect(textOf(html)).toMatch(
+		/v1 comes next: one change, on the same cases original your app as it is today/,
+	);
 	expect(html).toMatch(/<div class="dg-row to-come"[^>]*version-v1/);
 });

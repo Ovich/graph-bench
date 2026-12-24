@@ -365,10 +365,10 @@ test("the original's cases: the questions named over them; two replays judged ag
 	);
 	const said = (id: string) => rows.get(id)?.replace(/<[^>]+>/g, "|");
 	expect(html).toContain('data-criterion="pick"');
-	expect(said("p1")).toMatch(/^\|1\|\|not judged\|$/);
-	expect(said("p2")).toMatch(/^\|1 · 2\|\|≠ replay 2\|$/);
-	expect(said("p4")).toMatch(/^\|3\|\|not judged\|$/);
-	expect(said("p5")).toMatch(/\|≠ replay 1\|$/);
+	expect(said("p1")).toBe("|1||in, not judged|");
+	expect(said("p2")).toMatch(/^\|1 · 2\|\|differs: replay 2\|$/);
+	expect(said("p4")).toBe("|3||in, not judged|");
+	expect(said("p5")).toMatch(/\|differs: replay 1\|$/);
 	expect(rows.get("p2")).toContain(
 		"Judges preferred replay 2 in both judgments.",
 	);

@@ -9,6 +9,8 @@ import { WaveSegments } from "./wave-band";
 import "./stage.css";
 
 const STAGES = 5;
+export const ORIGINAL_REPLAYS = 1;
+export const JUDGING = 3;
 
 const shareOf = ({ done = 0, of = 0 }: Pick<ExperimentStage, "done" | "of">) =>
 	of ? (100 * done) / of : 0;
@@ -46,6 +48,9 @@ function placeOf(stage: ExperimentStage, at: number): string {
 	if (at > stage.at) return "";
 	return stage.halt ? "halt" : "now";
 }
+
+export const isDoneAt = (stage: ExperimentStage, at: number): boolean =>
+	placeOf(stage, at) === "done";
 
 /** F10: judged a wave at a time, its judging is under way while the next one is replayed. */
 const isJudgingOn = ({ at, halt, judged }: ExperimentStage) =>
@@ -126,9 +131,6 @@ const namesOf = (version: string) => [
 	"confirmation",
 ];
 
-/** Those the original goes through by itself. */
-const ORIGINAL_STAGES = [0, 1, 3];
-
 /** `13 of 16 replays` while they come in, then `16 replays`; `reused` where none was sent for this version; `18
  * judgments so far` while a further wave is replayed: how many it takes is known once its replays are in. */
 function countOf(
@@ -192,116 +194,195 @@ export interface ConfirmationOpen {
 	judgedAt?: string | undefined;
 }
 
-/** The five stages named, at a version's head, each with how far it is. */
-export function StageSteps(props: {
-	stage: ExperimentStage;
-	version: string;
-	/** It is the original, run by itself. */
-	isOriginal?: boolean;
-	/** No line is at work on it: what is left of a count is under way no more. */
-	isAtRest?: boolean;
-	/** What confirmed it is what is open. */
-	confirmation?: ConfirmationOpen | undefined;
-	/** A wave's segment pressed. */
-	onWave?: (n: number) => void;
-}) {
-	const { confirmation } = props;
-	const stage = confirmation
-		? confirmingStage(props.stage, confirmation)
-		: props.stage;
+/** What the boxes of one strip share: the tip a tap opened, the time their tips count to. */
+function useStageBoxes() {
 	// T149: what is under way has its time so far in its tip, ticking a minute at a time
 	const now = useNow(60_000);
 	const tips = useId();
 	const steps = useRef<HTMLDivElement>(null);
 	const isOpen = useTappedTip(steps);
+	return { steps, shared: { now, tips, isOpen } };
+}
+
+/** One stage: its name, how far it is, its time and its bar; its tip, both whole. */
+function StageBox(props: {
+	stage: ExperimentStage;
+	at: number;
+	names: readonly string[];
+	version: string;
+	/** No line is at work on it: what is left of a count is under way no more. */
+	isAtRest?: boolean | undefined;
+	confirmation?: ConfirmationOpen | undefined;
+	/** What it is, or waits for, until it begins. */
+	toCome?: string | undefined;
+	/** A wave's segment pressed. */
+	onWave?: ((n: number) => void) | undefined;
+	shared: ReturnType<typeof useStageBoxes>["shared"];
+}) {
+	const { stage, at, names, confirmation, version } = props;
+	const { now, tips, isOpen } = props.shared;
+	const name = names[at] ?? "";
+	const standing =
+		at === JUDGING && isJudgingOn(stage) ? "now" : placeOf(stage, at);
+	const isLeft = props.isAtRest && standing === "now";
+	const place = isLeft ? "" : standing;
+	const count =
+		confirmation && at === 4
+			? `${confirmation.judgments.toLocaleString("en")} judgments`
+			: countOf(stage, at, isLeft && at === 0 ? "halt" : standing);
+	const times = stage.times?.find((each) => each.at === at);
+	const waves =
+		times?.waves ?? (at === JUDGING ? stage.judged?.waves : undefined);
+	const tip = `${tips}-${at}`;
+	if (props.toCome && !count)
+		return <StepToCome name={name} says={props.toCome} />;
 	return (
 		<div
-			ref={steps}
-			className={`stage-steps${props.isOriginal ? " own" : ""}${toneOf(stage)}`}
-			data-component="StageSteps"
+			className={`${place}${isOpen(at) ? " open" : ""}`}
+			// biome-ignore lint/a11y/noNoninteractiveTabindex: each stage is reached by Tab to read its times
+			tabIndex={0}
+			aria-describedby={tip}
+			data-tapped-tip={at}
+			style={{ "--share": `${boxShareOf(stage, at)}%` } as React.CSSProperties}
 		>
-			{namesOf(props.version).map((name, at, names) => {
-				if (props.isOriginal && !ORIGINAL_STAGES.includes(at)) return null;
-				const standing =
-					at === 3 && isJudgingOn(stage) ? "now" : placeOf(stage, at);
-				const isLeft = props.isAtRest && standing === "now";
-				const place = isLeft ? "" : standing;
-				const count =
-					confirmation && at === 4
-						? `${confirmation.judgments.toLocaleString("en")} judgments`
-						: countOf(stage, at, isLeft && at === 0 ? "halt" : standing);
-				const times = stage.times?.find((each) => each.at === at);
-				const waves =
-					times?.waves ?? (at === 3 ? stage.judged?.waves : undefined);
-				const tip = `${tips}-${at}`;
-				return (
-					<div
-						key={name}
-						className={`${place}${isOpen(at) ? " open" : ""}`}
-						// biome-ignore lint/a11y/noNoninteractiveTabindex: each stage is reached by Tab to read its times
-						tabIndex={0}
-						aria-describedby={tip}
-						data-tapped-tip={at}
-						style={
-							{ "--share": `${boxShareOf(stage, at)}%` } as React.CSSProperties
-						}
-					>
-						<b>{name}</b>
-						<span className="count">
-							{count ?? "—"}
-							{/* not begun, or left by a stop: no time goes on */}
-							{place && (
-								<StageTime
-									times={at ? times : stage.start}
-									isStopped={place === "halt"}
-								/>
-							)}
-						</span>
-						{waves ? (
-							<WaveSegments
-								waves={waves}
-								isMoreToCome={!times}
-								unit={at === 3 ? "judgment" : "replay"}
-								onWave={props.onWave}
-							/>
-						) : (
-							<i />
-						)}
-						<span
-							className="stage-tip"
-							role="tooltip"
-							id={tip}
-							data-component="StageTip"
-						>
-							<StageTipWords
-								name={name}
-								count={count}
-								times={at ? times : stage.start}
-								at={at}
-								version={props.version}
-								now={now}
-								{...(place === "halt" && stage.halt
-									? {
-											stopped: {
-												...stage.halt,
-												next: nextWordsOf(stage.halt, stage.waiting),
-											},
-										}
-									: {})}
-								late={
-									place === "now" && at <= stage.at
-										? lateWords(stage, now)
-										: undefined
-								}
-								waitsOn={!place && stage.halt ? names[stage.at] : undefined}
-							/>
-						</span>
-					</div>
-				);
-			})}
+			<b>{name}</b>
+			<span className="count">
+				{count ?? "—"}
+				{/* not begun, or left by a stop: no time goes on */}
+				{place && (
+					<StageTime
+						times={at ? times : stage.start}
+						isStopped={place === "halt"}
+					/>
+				)}
+			</span>
+			{waves ? (
+				<WaveSegments
+					waves={waves}
+					isMoreToCome={!times}
+					unit={at === JUDGING ? "judgment" : "replay"}
+					onWave={props.onWave}
+				/>
+			) : (
+				<i />
+			)}
+			<span
+				className="stage-tip"
+				role="tooltip"
+				id={tip}
+				data-component="StageTip"
+			>
+				<StageTipWords
+					name={name}
+					count={count}
+					times={at ? times : stage.start}
+					at={at}
+					version={version}
+					now={now}
+					{...(place === "halt" && stage.halt
+						? {
+								stopped: {
+									...stage.halt,
+									next: nextWordsOf(stage.halt, stage.waiting),
+								},
+							}
+						: {})}
+					late={
+						place === "now" && at <= stage.at
+							? lateWords(stage, now)
+							: undefined
+					}
+					waitsOn={!place && stage.halt ? names[stage.at] : undefined}
+				/>
+			</span>
 		</div>
 	);
 }
+
+/** A step that did not begin, in plain words what it is. */
+export const StepToCome = (props: { name: string; says: string }) => (
+	<div className="next">
+		<b>{props.name}</b>
+		<span className="count">{props.says}</span>
+	</div>
+);
+
+/** The five stages named, at a version's head, each with how far it is. */
+export function StageSteps(props: {
+	stage: ExperimentStage;
+	version: string;
+	/** What confirmed it is what is open. */
+	confirmation?: ConfirmationOpen | undefined;
+	/** A wave's segment pressed. */
+	onWave?: (n: number) => void;
+}) {
+	const { confirmation, version } = props;
+	const stage = confirmation
+		? confirmingStage(props.stage, confirmation)
+		: props.stage;
+	const { steps, shared } = useStageBoxes();
+	return (
+		<div
+			ref={steps}
+			className={`stage-steps${toneOf(stage)}`}
+			data-component="StageSteps"
+		>
+			{namesOf(version).map((name, at, names) => (
+				<StageBox
+					key={name}
+					{...{ stage, at, names, version, confirmation, shared }}
+					onWave={props.onWave}
+				/>
+			))}
+		</div>
+	);
+}
+
+const ORIGINAL_NAMES = ["your app", "original replays", "", "judging"];
+
+/** The original's own, among the steps that come before and after them (runs-cases-waves#D36). */
+export function OriginalStages(props: {
+	/** None before it is replayed. */
+	stage?: ExperimentStage | undefined;
+	isAtRest: boolean;
+	/** The app's box, once the original's code started there or did not have to. */
+	app: ReactNode;
+	conversations: ReactNode;
+	/** What its replays and its judging are, or wait for, until each begins. */
+	toCome: { replays: string; judging: string };
+	/** The version to come, while there is none. */
+	next?: ReactNode;
+	onWave?: (n: number) => void;
+}) {
+	const { stage = NOT_BEGUN, isAtRest, toCome, onWave } = props;
+	const { steps, shared } = useStageBoxes();
+	const boxOf = (at: number, says?: string) => (
+		<StageBox
+			{...{ stage, at, isAtRest, onWave, shared }}
+			names={ORIGINAL_NAMES}
+			version="original"
+			toCome={says}
+		/>
+	);
+	return (
+		<div
+			ref={steps}
+			className={`stage-steps own${toneOf(stage)}`}
+			data-component="StageSteps"
+		>
+			{["now", "halt"].includes(placeOf(stage, 0)) && stage !== NOT_BEGUN
+				? boxOf(0)
+				: props.app}
+			{props.conversations}
+			{boxOf(ORIGINAL_REPLAYS, toCome.replays)}
+			{boxOf(JUDGING, toCome.judging)}
+			{props.next}
+		</div>
+	);
+}
+
+/** Nothing was asked of it: no box of its own is done or under way. */
+const NOT_BEGUN: ExperimentStage = { at: 0, words: "" };
 
 // V5-m3: who acts next, said as a sentence
 const WHO = {

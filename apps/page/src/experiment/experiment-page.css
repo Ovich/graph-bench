@@ -111,15 +111,6 @@
 .xp-gone p {
 	margin: 4px 0 0;
 }
-.xp-empty {
-	display: grid;
-	gap: 4px;
-	padding: 14px 10px;
-}
-.xp-empty b {
-	font: 600 var(--t4) var(--sans);
-}
-
 /* Crumbs */
 .xp-crumbs {
 	display: flex;

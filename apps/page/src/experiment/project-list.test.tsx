@@ -3,7 +3,6 @@ import { expect, test } from "bun:test";
 import type { ExperimentSetup } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { experiment, setupAt } from "./experiment.fixture";
-import { Experiments } from "./experiments-screen";
 import { ProjectList } from "./project-list";
 import { lastWordsOf } from "./verdict-figures";
 import { casesWordsOf, VersionsPanel } from "./version-list";
@@ -158,15 +157,6 @@ test("every experiment opens, a draft and nothing unfolds; two asking the same a
 	expect(html).toContain('data-line="experiments/intake.yaml"');
 	expect(textOf(html)).toContain("exp:3 Is the reply warmer?");
 	expect(textOf(html)).toContain("exp:2 Is the reply warmer?");
-});
-
-test("with none, what to do next", () => {
-	const shown = renderToStaticMarkup(
-		<Experiments overview={{ experiments: [] }} onLab={() => {}} />,
-	);
-	expect(textOf(shown)).toBe(
-		"Experiments No experiments yet Tell your agent what you want to see get better.",
-	);
 });
 
 test("when something last came in: now, minutes, hours, yesterday, then the day", () => {

@@ -333,7 +333,7 @@ const answersLeastOf = (
 		),
 	);
 /** The widest two replays of the same code say, whatever their numbers: a case has fewer than a hundred. */
-const DIFFERS_WIDEST = `≠ ${replayNameOf(88)}`;
+const DIFFERS_WIDEST = `differs: ${replayNameOf(88)}`;
 /** The narrowest a cell is with its answer short: `−100`, `▲`. */
 const COMPACT_LEAST = Math.ceil(4 * ANSWER_CHARACTER) + 1;
 /** ` · 3 replays each`, where every case has as many; nothing where they have not. */
@@ -383,6 +383,8 @@ export function CaseList(props: {
 	inRound?: readonly string[] | undefined;
 	/** What to say to the agent for the rest of the cases. */
 	ask?: string | undefined;
+	/** Conversations being played, not cases yet. */
+	playing?: number | undefined;
 	/** Nothing more will run. */
 	isEnded?: boolean;
 	a: string;
@@ -539,6 +541,7 @@ export function CaseList(props: {
 						: untried.length
 							? `${caseCount} of ${caseCount + laterCount + untried.length} cases ${isOriginal ? "replayed" : "tried"}`
 							: `${countedWordsOf(caseCount, picked.length, props.threads)}${replaysWordsOf(counted)}`}
+					{props.playing ? `, ${props.playing} being played` : ""}
 					{laterCount > 0 && ` · ${laterCount} more ${ON_LATER_RUBRIC}`}
 				</span>
 				<span className="picks">

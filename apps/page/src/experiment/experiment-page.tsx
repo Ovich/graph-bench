@@ -34,9 +34,11 @@ import {
 	openedIn,
 } from "./experiment-places";
 import { NowLine } from "./now-line";
+import { OriginalPanel } from "./original-panel";
 import { replayNameOf } from "./pair-answer";
 import { PairView } from "./pair-view";
 import { type OpenRows, usePanelTurn } from "./panel-turn";
+import { type DrawnPanels, Panels, tracksOf } from "./panels";
 import {
 	type Pane,
 	panesAt,
@@ -223,42 +225,6 @@ export function Crumbs(props: {
 				</Fragment>
 			))}
 		</nav>
-	);
-}
-
-function Panel(props: {
-	pane: Pane;
-	/** It is kept as it stands while another takes its room. */
-	isShown: boolean;
-	/** Changes with what is shown: it is then read from its top. */
-	of: string;
-	children: ReactNode;
-}) {
-	const { isShown } = props;
-	const panel = useRef<HTMLElement>(null);
-	const scrolled = useRef(0);
-	// biome-ignore lint/correctness/useExhaustiveDependencies: another thing shown starts at its top.
-	useLayoutEffect(() => {
-		scrolled.current = 0;
-		panel.current?.scrollTo({ top: 0 });
-	}, [props.of]);
-	useLayoutEffect(() => {
-		if (isShown) panel.current?.scrollTo({ top: scrolled.current });
-	}, [isShown]);
-	return (
-		<section
-			className="xp-panel"
-			ref={panel}
-			hidden={!isShown}
-			onScroll={(event) => {
-				if (isShown) scrolled.current = event.currentTarget.scrollTop;
-			}}
-			data-pane={props.pane}
-			data-component="Panel"
-			data-testid={`panel-${props.pane}`}
-		>
-			{props.children}
-		</section>
 	);
 }
 
@@ -450,11 +416,22 @@ export function ExperimentPage(props: {
 	};
 	const onPair = useCallback((id: string) => pairPressed.current(id), []);
 
+	const shown = experiment.versions.find((each) => each.name === detail?.b);
 	const versionPanel = () =>
 		versionMiss ? (
 			<MissingVersion
 				name={version.version ?? ""}
 				miss={versionMiss}
+				onClose={() => goTo({ experiment: experiment.n })}
+			/>
+		) : detail && shown?.original ? (
+			<OriginalPanel
+				experiment={experiment}
+				original={shown}
+				detail={detail}
+				choice={choice}
+				pair={pair}
+				onPair={onPair}
 				onClose={() => goTo({ experiment: experiment.n })}
 			/>
 		) : detail ? (
@@ -580,7 +557,7 @@ export function ExperimentPage(props: {
 			)}
 		</>
 	);
-	const drawn: Record<Pane, { of: string; draw: () => ReactNode }> = {
+	const drawn: DrawnPanels = {
 		versions: {
 			of: `${experiment.n}`,
 			draw: () => (
@@ -629,9 +606,7 @@ export function ExperimentPage(props: {
 				ref={frame}
 				style={
 					{
-						"--xp-tracks": `${hasMenu ? "72px " : ""}${isVersionFolded ? "44px " : ""}${shares
-							.map((share) => `minmax(0, ${share}fr)`)
-							.join(" 9px ")}`,
+						"--xp-tracks": `${hasMenu ? "72px " : ""}${isVersionFolded ? "44px " : ""}${tracksOf(shares)}`,
 					} as CSSProperties
 				}
 			>
@@ -657,31 +632,7 @@ export function ExperimentPage(props: {
 						<code>{name}</code>
 					</div>
 				)}
-				{open.map((pane) => {
-					const at = panes.indexOf(pane);
-					return (
-						<Fragment key={pane}>
-							{at > 0 && (
-								// biome-ignore lint/a11y/useSemanticElements: a line the person moves, which no element is.
-								<div
-									className="xp-grip"
-									role="separator"
-									tabIndex={0}
-									aria-orientation="vertical"
-									aria-label={`width of the panel of ${panes[at - 1]}`}
-									aria-valuemin={0}
-									aria-valuemax={100}
-									aria-valuenow={Math.round((shares[at - 1] ?? 0) * 100)}
-									title="Drag, or press ← →, to resize. Double-click to reset."
-									{...lineAfter(at - 1)}
-								/>
-							)}
-							<Panel pane={pane} isShown={at >= 0} of={drawn[pane].of}>
-								{drawn[pane].draw()}
-							</Panel>
-						</Fragment>
-					);
-				})}
+				<Panels {...{ open, panes, shares, lineAfter, drawn }} />
 			</div>
 		</div>
 	);

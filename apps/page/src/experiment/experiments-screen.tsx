@@ -16,6 +16,7 @@ import {
 } from "./experiment-places";
 import { GoneNotice, goneWhyOf } from "./gone-notice";
 import { useExperimentsInstance } from "./instance-context";
+import { NoExperimentPage } from "./no-experiment-page";
 import { ProjectList } from "./project-list";
 import { openingPlaceOf } from "./version-list";
 import "./experiment-page.css";
@@ -182,21 +183,19 @@ function useKeyboardFollowsOpening(open: string | undefined) {
 /** A line of the list, its `data-line` the address of what it opens. */
 const LINE = '[data-component="ExperimentLine"]';
 
-/** No experiment yet: what to do next. */
+/** None yet: the screen of the first, and what an upgrade dropped. */
 function NoExperiments() {
 	const dropped = useExperimentsInstance()?.experiments?.dropped;
 	return (
-		<div className="xp-empty" data-testid="overview-empty">
-			<b>No experiments yet</b>
-			{dropped && (
-				<span data-testid="experiments-dropped">
-					{goneWhyOf(0, [], { experiments: { count: 0, dropped } })}
-				</span>
-			)}
-			<span className="xp-faint">
-				Tell your agent what you want to see get better.
-			</span>
-		</div>
+		<NoExperimentPage
+			notice={
+				dropped && (
+					<p className="xp-faint" data-testid="experiments-dropped">
+						{goneWhyOf(0, [], { experiments: { count: 0, dropped } })}
+					</p>
+				)
+			}
+		/>
 	);
 }
 
@@ -206,21 +205,18 @@ export function Experiments(props: {
 	now?: number;
 }) {
 	const { experiments, setups = [] } = props.overview;
+	if (experiments.length + setups.length === 0) return <NoExperiments />;
 	return (
 		<div className="xp xp-list" data-testid="experiments-screen">
 			<h1>Experiments</h1>
-			{experiments.length + setups.length === 0 ? (
-				<NoExperiments />
-			) : (
-				<ProjectList
-					experiments={experiments}
-					setups={setups}
-					now={props.now}
-					onExperiment={(each) =>
-						props.onLab(experimentAddressOf(openingPlaceOf(each)))
-					}
-				/>
-			)}
+			<ProjectList
+				experiments={experiments}
+				setups={setups}
+				now={props.now}
+				onExperiment={(each) =>
+					props.onLab(experimentAddressOf(openingPlaceOf(each)))
+				}
+			/>
 		</div>
 	);
 }

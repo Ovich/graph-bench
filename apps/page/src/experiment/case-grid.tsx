@@ -88,7 +88,7 @@ const PairToCome = ({
 			not replayed yet
 		</span>
 	) : row.readings.length === 0 ? (
-		<span className="ab out to-come">{NOT_JUDGED}</span>
+		<span className="ab out to-come">in, {NOT_JUDGED}</span>
 	) : (
 		<span className="ab to-come" title={unanswered}>
 			{unanswered}
@@ -119,7 +119,7 @@ function Cell(props: {
 	const { words, short, lean, isSplit, title } = row.replays
 		? replaysAnswerOf(reading, row.replays)
 		: pairAnswerOf(reading, a, b);
-	const said = lean === "differs" ? `≠ ${words}` : words;
+	const said = lean === "differs" ? `differs: ${words}` : words;
 	const told = props.isCompact ? `${words}\n${title}` : title;
 	// the dashed outline says what it means in its own tip, with what the pair answered
 	if (isSplit)
@@ -200,30 +200,34 @@ export const CaseGrid = memo(function CaseGrid(props: {
 			data-component="CaseGrid"
 			data-case={name}
 		>
-			{recorded && <CaseConversation recorded={recorded} />}
-			<div className="xp-case-head">
-				<span className="pid">
-					<code>
-						<UnderscoreBreaks name={name} />
-					</code>
-					<span className="xp-unstable-room">
-						{summary?.unstable && <Unstable />}
+			{recorded && (
+				<CaseConversation recorded={recorded} isToReplay={!rows.length} />
+			)}
+			{(rows.length > 0 || !recorded) && (
+				<div className="xp-case-head">
+					<span className="pid">
+						<code>
+							<UnderscoreBreaks name={name} />
+						</code>
+						<span className="xp-unstable-room">
+							{summary?.unstable && <Unstable />}
+						</span>
+						{summary?.picked && <Tag>picked</Tag>}
+						{props.isDisputed && (
+							<Tag
+								tone="wait"
+								title="It is unclear what the right answer is here"
+							>
+								disputed
+							</Tag>
+						)}
 					</span>
-					{summary?.picked && <Tag>picked</Tag>}
-					{props.isDisputed && (
-						<Tag
-							tone="wait"
-							title="It is unclear what the right answer is here"
-						>
-							disputed
-						</Tag>
-					)}
-				</span>
-				{props.isInRound && <span className="round-word">in this round</span>}
-				<span className="delta">
-					<Delta summary={summary} on={props.deltaOn} a={a} b={b} />
-				</span>
-			</div>
+					{props.isInRound && <span className="round-word">in this round</span>}
+					<span className="delta">
+						<Delta summary={summary} on={props.deltaOn} a={a} b={b} />
+					</span>
+				</div>
+			)}
 			{recorded && (
 				<CaseSaid
 					recorded={recorded}

@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import type { PairRow, WaveCase } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
-import { StageSteps } from "./stage";
+import { OriginalStages, StageSteps } from "./stage";
 import { inWaves, listedIn, WaveBand } from "./wave-band";
 
 const pairs: PairRow[] = ["c1", "c1", "c1", "c2", "c3"].map((name, at) => ({
@@ -110,9 +110,11 @@ test("a stage with several waves has a segment for each, filled by its own count
 
 test("a wave the original isn't judged on says so, never 0 of 0", () => {
 	const html = renderToStaticMarkup(
-		<StageSteps
-			version="original"
-			isOriginal
+		<OriginalStages
+			isAtRest
+			app={null}
+			conversations={null}
+			toCome={{ replays: "", judging: "" }}
 			stage={{
 				at: 5,
 				words: "original judged",

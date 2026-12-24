@@ -12,11 +12,17 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { countOf, dollarsOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn, type GridRow } from "../lib/data-grid";
 import { Live } from "../lib/pulse";
+import {
+	isBeforeFirstVersion,
+	NO_EXPERIMENT,
+	originalWordsOf,
+} from "./before-first-version";
 import type { ExperimentPlace } from "./experiment-places";
 import { ListedInterval } from "./interval-graph";
 import { IntervalHead } from "./interval-tips";
 import { Rubric } from "./question-grid";
 import { decidingOf } from "./questions";
+import { Shadow } from "./shadow";
 import { StageTrack } from "./stage";
 import { stepOf } from "./steps";
 import { resultOf, toldOf } from "./verdict-figures";
@@ -89,7 +95,9 @@ function WhatChanged(props: {
 }) {
 	const { version } = props;
 	if (version.original)
-		return <span className="xp-faint">the code as it was</span>;
+		return (
+			<span className="xp-faint">{originalWordsOf(props.experiment)}</span>
+		);
 	return (
 		<span className="xp-what">
 			<span>
@@ -187,30 +195,30 @@ export function versionColumnsOf(
 	experiment: OverviewExperiment,
 	isNarrow: boolean,
 ): GridColumn<OverviewVersion>[] {
+	const what: GridColumn<OverviewVersion> = {
+		key: "what",
+		head: "What changed",
+		fills: true,
+		least: WHAT_LEAST,
+		isRead: true,
+		cell: (version) => (
+			<WhatChanged experiment={experiment} version={version} />
+		),
+	};
+	const version: GridColumn<OverviewVersion> = {
+		key: "version",
+		head: "Version",
+		isKey: true,
+		stays: true,
+		cell: ({ name, commit }) => (
+			<code title={commit && `Commit ${commit.slice(0, 7)}`}>{name}</code>
+		),
+	};
+	// with nothing to compare, no result is waited for
+	if (isBeforeFirstVersion(experiment)) return [version, what];
 	return [
-		{
-			key: "version",
-			head: "Version",
-			isKey: true,
-			stays: true,
-			cell: ({ name, commit }) => (
-				<code title={commit && `Commit ${commit.slice(0, 7)}`}>{name}</code>
-			),
-		},
-		...(isNarrow
-			? []
-			: [
-					{
-						key: "what",
-						head: "What changed",
-						fills: true,
-						least: WHAT_LEAST,
-						isRead: true,
-						cell: (version: OverviewVersion) => (
-							<WhatChanged experiment={experiment} version={version} />
-						),
-					},
-				]),
+		version,
+		...(isNarrow ? [] : [what]),
 		{
 			key: "interval",
 			head: <IntervalHead />,
@@ -309,7 +317,10 @@ export function VersionList(props: {
 }) {
 	const { experiment } = props;
 	const [isAll, setAll] = useState(false);
-	const { nextToCome } = experiment;
+	// what a version is measured by is there first
+	const nextToCome = experiment.questions.length
+		? experiment.nextToCome
+		: undefined;
 	const { listed, earlier } = versionsListed(experiment.versions, props.shown);
 	const rows = isAll ? [...experiment.versions].reverse() : listed;
 	// the list's own width decides, never the window's
@@ -324,8 +335,11 @@ export function VersionList(props: {
 		watch.observe(box);
 		return () => watch.disconnect();
 	}, []);
+	const isFirst = isBeforeFirstVersion(experiment);
 	const isNarrow =
-		room !== undefined && room <= NARROW_BESIDE_RESULT + RESULT.width;
+		!isFirst &&
+		room !== undefined &&
+		room <= NARROW_BESIDE_RESULT + RESULT.width;
 	return (
 		<div ref={place}>
 			<DataGrid
@@ -344,9 +358,13 @@ export function VersionList(props: {
 							testId: `version-${nextToCome}`,
 							isToCome: true,
 							across: {
-								from: isNarrow ? "interval" : "what",
-								to: "result",
-								says: <span className="xp-faint">comes next</span>,
+								from: "what",
+								to: "what",
+								says: (
+									<span className="xp-faint">
+										comes next: one change, on the same cases
+									</span>
+								),
 							},
 						};
 					const place = placeOf(experiment, version);
@@ -408,13 +426,18 @@ export function VersionsPanel(props: {
 	const [isAsking, setAsking] = useState(false);
 	const { step, final } = experiment;
 	const tried = experiment.versions.filter((each) => !each.original).length;
+	const isFirst = isBeforeFirstVersion(experiment);
 	return (
 		<>
 			<header className="xp-top" data-component="ExperimentHead" tabIndex={-1}>
-				<h1>{experiment.question}</h1>
+				<h1>
+					{experiment.question || (
+						<Shadow what="What should get better comes here" />
+					)}
+				</h1>
 			</header>
 			<div className="xp-sub xp-facts">
-				{experiment.doing ? (
+				{experiment.doing && !isFirst ? (
 					<span className="xp-running">
 						<Live />
 						running
@@ -431,9 +454,19 @@ export function VersionsPanel(props: {
 							.join(" → ")}
 					</code>
 				)}
-				<span>{countOf(tried, "version")}</span>
-				<span>{casesWordsOf(experiment)}</span>
-				<span title="Cost of the replays">{dollarsOf(experiment.spent)}</span>
+				{isFirst ? (
+					experiment !== NO_EXPERIMENT && (
+						<span>{countOf(experiment.recorded, "case")}</span>
+					)
+				) : (
+					<>
+						<span>{countOf(tried, "version")}</span>
+						<span>{casesWordsOf(experiment)}</span>
+						<span title="Cost of the replays">
+							{dollarsOf(experiment.spent)}
+						</span>
+					</>
+				)}
 				{experiment.questions.length > 0 ? (
 					<button
 						type="button"
@@ -444,7 +477,7 @@ export function VersionsPanel(props: {
 						Rubric
 					</button>
 				) : (
-					<span>{noneWordsOf("rubric", experiment.phase)}</span>
+					!isFirst && <span>{noneWordsOf("rubric", experiment.phase)}</span>
 				)}
 			</div>
 			{isAsking && (

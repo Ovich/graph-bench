@@ -8,15 +8,26 @@ import type {
 import { countOf } from "../lib/amount-words";
 import { clockWords, useNow } from "../lib/clock";
 import { Live } from "../lib/pulse";
+import { CopyForAgent } from "./agent-ask";
+import {
+	beforeFirstVersion,
+	conversationsWordsOf,
+	isBeforeFirstVersion,
+} from "./before-first-version";
+import { experimentAddressOf } from "./experiment-places";
+import { useExperimentsInstance } from "./instance-context";
 import "./now-line.css";
 
-interface GoingOn {
+export interface GoingOn {
 	what: string;
 	/** Beside it: how far. */
 	far: string;
 	/** What its clock counts, and from when, ISO; none at rest. */
 	clock?: { says: "playing for" | "for"; since: string };
-	isDone?: true;
+	/** Nothing goes on until the person said something to their agent. */
+	isYourTurn?: true;
+	/** What to say to the agent, copied. */
+	ask?: string;
 }
 
 /** `Replaying the original: 4 of 9`, `Judging: 12 of 40`: what the line at work does, as its stage says it. */
@@ -72,62 +83,76 @@ function roundDone({
 	return {
 		what: `Done: ${last.name} on ${judged} of ${countOf(of, "case")}`,
 		far: "",
-		isDone: true,
 	};
 }
 
 export function goingOnIn(
 	experiment: OverviewExperiment,
 	now: number,
+	address = "",
 ): GoingOn | undefined {
 	const { phase, recorded, cases, playing } = experiment;
 	if (phase !== "running") return undefined;
 	const work = atWork(experiment);
 	if (work) return work;
 	const fresh = recorded - cases;
-	if (playing && !(playing.until && Date.parse(playing.until) <= now))
-		return {
-			...(recorded
-				? {
-						what: "Recording more cases",
-						far: fresh ? `${fresh} new so far` : "none new yet",
-					}
-				: { what: "Recording cases", far: "none yet" }),
-			clock: { says: "playing for", since: playing.since },
-		};
-	if (experiment.versions.some(({ original }) => !original))
-		return experiment.stage?.halt ? undefined : roundDone(experiment);
-	return fresh > 0
-		? { what: countOf(fresh, "new case"), far: "not replayed yet" }
-		: undefined;
+	const isPlaying =
+		playing && !(playing.until && Date.parse(playing.until) <= now);
+	const isFirst = isBeforeFirstVersion(experiment);
+	if (isPlaying)
+		return isFirst
+			? {
+					what: "Recording conversations",
+					far: conversationsWordsOf(experiment),
+					clock: { says: "for", since: playing.since },
+				}
+			: {
+					what: "Recording more cases",
+					far: fresh ? `${fresh} new so far` : "none new yet",
+					clock: { says: "playing for", since: playing.since },
+				};
+	if (experiment.stage?.halt) return undefined;
+	return isFirst
+		? beforeFirstVersion(experiment, address)
+		: roundDone(experiment);
 }
 
-export const NowLine = (props: { experiment: OverviewExperiment }) =>
-	goingOnIn(props.experiment, Date.now())?.clock ? (
-		<Ticking experiment={props.experiment} />
+export function NowLine(props: { experiment: OverviewExperiment }) {
+	const { experiment } = props;
+	const project = useExperimentsInstance()?.project.name;
+	const said = {
+		experiment,
+		address: `gbench://${project}/${experimentAddressOf({ experiment: experiment.n })}`,
+	};
+	return goingOnIn(experiment, Date.now())?.clock ? (
+		<Ticking {...said} />
 	) : (
-		<GoingOnWords experiment={props.experiment} now={Date.now()} />
+		<GoingOnWords {...said} now={Date.now()} />
 	);
+}
 
-const Ticking = (props: { experiment: OverviewExperiment }) => (
-	<GoingOnWords experiment={props.experiment} now={useNow(1000)} />
-);
+interface Said {
+	experiment: OverviewExperiment;
+	/** What the agent is told it by. */
+	address: string;
+}
 
-function GoingOnWords(props: { experiment: OverviewExperiment; now: number }) {
-	const goingOn = goingOnIn(props.experiment, props.now);
+const Ticking = (props: Said) => <GoingOnWords {...props} now={useNow(1000)} />;
+
+function GoingOnWords(props: Said & { now: number }) {
+	const goingOn = goingOnIn(props.experiment, props.now, props.address);
 	if (!goingOn) return null;
-	const { what, far, clock, isDone } = goingOn;
+	const { what, far, clock, isYourTurn, ask } = goingOn;
 	return (
 		<p
-			className={
-				clock ? "now-line" : isDone ? "now-line done" : "now-line rest"
-			}
+			className={`now-line${clock ? "" : isYourTurn ? " your-turn" : " rest"}`}
 			data-component="NowLine"
 			data-testid="now-line"
 		>
+			{isYourTurn && <span className="turn">Your turn</span>}
 			{clock && <Live />}
 			<b>{what}</b>
-			<span>
+			<span className="far">
 				{[
 					far,
 					clock &&
@@ -136,6 +161,7 @@ function GoingOnWords(props: { experiment: OverviewExperiment; now: number }) {
 					.filter(Boolean)
 					.join(" · ")}
 			</span>
+			{ask && <CopyForAgent sentence={ask} />}
 		</p>
 	);
 }
