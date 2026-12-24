@@ -168,7 +168,10 @@ const few: CriterionVerdict = {
 
 test("under six conversations a version's row says how its replays went, with no word, no interval and no band", () => {
 	const row = rowWith([few, { ...length, replays: few.replays }]);
-	expect(textOf(row)).toBe("v2 warmer words 8 better, 1 worse");
+	expect(textOf(row)).toBe("v2 warmer words 8 better, 1 worse · 3 cases");
+	expect(textOf(rowWith([{ ...few, n: 1, cases: 1 }]))).toBe(
+		"v2 warmer words 8 better, 1 worse · 1 case",
+	);
 	expect(row).not.toContain("NoiseBand");
 	expect(row).not.toMatch(/<[ib] style/);
 	// from the sixth on, the interval's word alone, its band beside it whatever it holds

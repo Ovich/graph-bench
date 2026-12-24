@@ -107,7 +107,7 @@ function WhatChanged(props: {
 	);
 }
 
-/** Its result in one word, or how its replays went while too few conversations are counted (runs-cases-waves#D5). */
+/** Its result in one word, or, while too few cases are counted, how its replays went and on how many (runs-cases-waves#D5). */
 export function ResultWord(props: {
 	experiment: OverviewExperiment;
 	version: OverviewVersion;
@@ -121,6 +121,9 @@ export function ResultWord(props: {
 	return (
 		<Tag tone={tone} title={toldOf(verdict)}>
 			{[mark, word].filter(Boolean).join(" ")}
+			{verdict.replays && verdict.cases
+				? ` · ${countOf(verdict.cases, "case")}`
+				: ""}
 		</Tag>
 	);
 }
