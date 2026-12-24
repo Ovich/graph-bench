@@ -188,7 +188,7 @@ const verbTable: VerbEntry[] = [
 		],
 		usage: [
 			"gbench finish [<folder> | <version> --confirm --cases <n>]   the experiment ends, with what was learnt: its report written beside its file, nothing sent, it costs nothing",
-			"  <version> --confirm   check it on recorded cases no version of the experiment has run on, and at the final step: it costs money, the version and the original are replayed there and judged (beside it, the judging agent: gbench judge); the experiment goes on",
+			"  <version> --confirm   check it on recorded cases no version of the experiment has run on, and at the final step: it costs money, the version and the original are replayed there and judged (beside it, the judging agent: gbench judge). Confirmed, not confirmed or can't tell, by the criterion it was better on; one that must not get worse and did is named beside it. The experiment goes on",
 			"  --cases <n> | '<case>,<case>' | all   how many of them, or which: those no version ran on, one of each thread; again with more, they add up. None left: play the app again, then the same line",
 			"  the same line again goes on, and once done says the same",
 			WAIT_HELP,

@@ -1,4 +1,4 @@
-// What an experiment came to, read from the records alone: a version confirmed or not, on which conversations, by the
+// What an experiment came to, read from the records alone: a version confirmed, not, or neither to tell, on which conversations, by the
 // questions in force and by those first asked; or, with no version, what each one showed.
 
 import {
@@ -147,7 +147,7 @@ export function finishedOf(
 	const { done, of } = judgingIn(records, [confirming]);
 	return {
 		...common,
-		isConfirmed: now.isConfirmed,
+		kind: now.kind,
 		why: `${now.why}${done < of ? ` · ${done} of ${of} replays judged` : ""}`,
 		...(held
 			? {
@@ -157,7 +157,7 @@ export function finishedOf(
 					},
 				}
 			: {}),
-		...(first && first.isConfirmed !== now.isConfirmed ? { first } : {}),
+		...(first && first.kind !== now.kind ? { first } : {}),
 	};
 }
 

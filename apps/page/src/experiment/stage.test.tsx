@@ -332,6 +332,14 @@ test("V1-30: while a further wave is replayed the judging box keeps what is judg
 	]);
 });
 
+test("a confirmation judged says in its box what it came to; one not read yet, that it is done", () => {
+	const at4 = (cameTo?: ExperimentStage["cameTo"]) =>
+		boxesOf({ at: 4, done: 6, of: 6, ...(cameTo ? { cameTo } : {}) })[4];
+	expect(at4()).toBe("done · confirmation · done");
+	expect(at4("confirmed")).toBe("done · confirmation · confirmed");
+	expect(at4("can't tell")).toBe("done · confirmation · can&#x27;t tell");
+});
+
 const stoppedAt = (original: ExperimentStage["times"]) => ({
 	done: 9,
 	of: 18,

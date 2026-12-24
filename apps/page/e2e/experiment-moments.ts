@@ -301,7 +301,7 @@ const fromSix: OverviewExperiment = {
 	},
 	best: {
 		version: "v3",
-		confirmed: true,
+		decided: "confirmed",
 		results: experiment.best?.results ?? [],
 	},
 	cases: 9,

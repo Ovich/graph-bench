@@ -1,5 +1,5 @@
-// T72: finish's "confirmed" rests on the questions a version was to win, never on one that must not worsen: that one held,
-// or got worse.
+// What confirms a version answers in one of three words, by the criteria it was better on alone; one that must not get worse
+// is named beside it.
 import { expect, test } from "bun:test";
 import type { CriterionVerdict } from "@graph-bench/contracts";
 import { confirmationOf } from "./confirmation";
@@ -22,44 +22,112 @@ const verdict = (
 	deltas: [],
 });
 
-test("the round-from-zero shape: the aim can't tell, a guard up: not confirmed, the guard never rests it", () => {
-	const tried = [
-		verdict("proofs-easy-to-find", "no clear difference"),
-		verdict("levels-fit-their-proofs", "better", true),
-	];
-	const heldBack = [
-		verdict("proofs-easy-to-find", "no clear difference"),
-		verdict("levels-fit-their-proofs", "better", true),
-	];
-	expect(confirmationOf(tried, heldBack)).toEqual({
-		isConfirmed: false,
-		why: "no clear difference: proofs-easy-to-find",
-	});
-});
+/** The main one as tried, and one that must not get worse. */
+const TRIED = [
+	verdict("proofs-easy-to-find", "better"),
+	verdict("levels-fit-their-proofs", "no clear difference", true),
+];
+const open = {
+	went: { better: 5, same: 6, worse: 7 },
+	winRate: { value: 0.45, low: 0.3, high: 0.6 },
+};
 
-test("an aim better again is confirmed, its guards said held; a guard that got worse confirms nothing", () => {
-	const tried = [
-		verdict("proofs-easy-to-find", "better"),
-		verdict("levels-fit-their-proofs", "no clear difference", true),
-	];
+test("the main criterion better on the new cases: confirmed", () => {
 	expect(
-		confirmationOf(tried, [
+		confirmationOf(TRIED, [
 			verdict("proofs-easy-to-find", "better"),
 			verdict("levels-fit-their-proofs", "better", true),
 		]),
 	).toEqual({
-		isConfirmed: true,
+		kind: "confirmed",
 		why: "better again: proofs-easy-to-find · held: levels-fit-their-proofs",
 	});
+});
+
+test("the main criterion worse there: not confirmed", () => {
 	expect(
-		confirmationOf(tried, [
-			verdict("proofs-easy-to-find", "better"),
+		confirmationOf(TRIED, [
+			verdict("proofs-easy-to-find", "worse"),
+			verdict("levels-fit-their-proofs", "better", true),
+		]),
+	).toEqual({ kind: "not confirmed", why: "worse: proofs-easy-to-find" });
+});
+
+test("the main criterion can't tell there, or is the same, or had nothing to read: can't tell, with its numbers and interval", () => {
+	const found = (main: CriterionVerdict) =>
+		confirmationOf(TRIED, [
+			main,
+			verdict("levels-fit-their-proofs", "better", true),
+		]);
+	const main = verdict("proofs-easy-to-find", "no clear difference");
+	expect(found({ ...main, ...open })).toEqual({
+		kind: "can't tell",
+		why: "proofs-easy-to-find: worse 7 · same 6 · better 5 · 18 replays · score −10, interval −40 to +20",
+	});
+	expect(
+		found({ ...main, ...open, went: { better: 0, same: 18, worse: 0 } }),
+	).toEqual({
+		kind: "can't tell",
+		why: "same: proofs-easy-to-find: worse 0 · same 18 · better 0 · 18 replays · score −10, interval −40 to +20",
+	});
+	expect(found(verdict("proofs-easy-to-find", "nothing to read"))).toEqual({
+		kind: "can't tell",
+		why: "nothing to read: proofs-easy-to-find",
+	});
+});
+
+test("one that must not get worse and did, or had nothing to read, is named beside confirmed", () => {
+	const beside = (guard: CriterionVerdict) =>
+		confirmationOf(TRIED, [verdict("proofs-easy-to-find", "better"), guard]);
+	expect(beside(verdict("levels-fit-their-proofs", "worse", true))).toEqual({
+		kind: "confirmed",
+		why: "better again: proofs-easy-to-find · worse: levels-fit-their-proofs",
+	});
+	expect(
+		beside({
+			...verdict("levels-fit-their-proofs", "nothing to read", true),
+			n: 0,
+		}),
+	).toEqual({
+		kind: "confirmed",
+		why: "better again: proofs-easy-to-find · nothing to read: levels-fit-their-proofs",
+	});
+});
+
+test("one that must not get worse and did turns no can't tell into another word: it is named beside it", () => {
+	expect(
+		confirmationOf(TRIED, [
+			{ ...verdict("proofs-easy-to-find", "no clear difference"), ...open },
 			verdict("levels-fit-their-proofs", "worse", true),
 		]),
 	).toEqual({
-		isConfirmed: false,
-		why: "got worse: levels-fit-their-proofs",
+		kind: "can't tell",
+		why: "proofs-easy-to-find: worse 7 · same 6 · better 5 · 18 replays · score −10, interval −40 to +20 · worse: levels-fit-their-proofs",
 	});
+});
+
+test("several main ones: one worse is not confirmed, else one better is confirmed", () => {
+	const tried = [verdict("clear", "better"), verdict("kind", "better")];
+	const kindOf = (...standings: CriterionVerdict["standing"][]) =>
+		confirmationOf(
+			tried,
+			standings.map((each, at) => verdict(["clear", "kind"][at] ?? "", each)),
+		).kind;
+	expect(kindOf("better", "worse")).toBe("not confirmed");
+	expect(kindOf("better", "no clear difference")).toBe("confirmed");
+	expect(kindOf("no clear difference", "nothing to read")).toBe("can't tell");
+});
+
+test("only criteria that must not get worse: one worse is not confirmed, all better or same confirmed, else can't tell", () => {
+	const kindOf = (...standings: CriterionVerdict["standing"][]) =>
+		confirmationOf(
+			[],
+			standings.map((each, at) => verdict(`g${at}`, each, true)),
+		).kind;
+	expect(kindOf("better", "worse")).toBe("not confirmed");
+	expect(kindOf("better", "tied")).toBe("confirmed");
+	expect(kindOf("better", "no clear difference")).toBe("can't tell");
+	expect(kindOf("better", "nothing to read")).toBe("can't tell");
 });
 
 test("C3-6: guards the rows read as can't tell are never said held: each named by its row's own word", () => {

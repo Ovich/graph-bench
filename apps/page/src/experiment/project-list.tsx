@@ -2,6 +2,7 @@
 // its state, its number, its goal, what it came to, its size and when something last came in; its versions and how far it
 // is are on its own page, which its line opens; a draft has no page, its line says it all (runs-cases-waves#D24).
 import {
+	decisionWords,
 	type ExperimentSetup,
 	noneWordsOf,
 	type OverviewExperiment,
@@ -67,7 +68,7 @@ function Outcome({ experiment }: { experiment: OverviewExperiment }) {
 	const count = (standing: "better" | "worse") =>
 		best.results.filter((each) => each.standing === standing).length;
 	const [better, worse] = [count("better"), count("worse")];
-	const isConfirmed = best.confirmed || better + worse === 0;
+	const isConfirmed = best.decided === "confirmed" || better + worse === 0;
 	const said = best.results
 		.map(({ standing, criterion }) => `${standing}: ${criterion}`)
 		.join(", ");
@@ -85,6 +86,7 @@ function Outcome({ experiment }: { experiment: OverviewExperiment }) {
 					</>
 				)
 			)}
+			{!isConfirmed && best.decided && ` · ${decisionWords(best.decided)}`}
 			{(isConfirmed || better > 0) && worse > 0 && ", "}
 			{worse > 0 && (
 				<>

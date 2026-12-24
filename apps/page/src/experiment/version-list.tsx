@@ -2,6 +2,7 @@
 // what became of it. The one shown stands beside it; one being replayed says how far it is. Before any version the original
 // stands there alone, what comes next over it once it is known (runs-cases-waves#D18).
 import {
+	decisionWords,
 	type ExperimentStage,
 	noneWordsOf,
 	type OverviewExperiment,
@@ -34,9 +35,10 @@ import { Tag } from "./verdict-parts";
 
 type Decided = NonNullable<OverviewVersion["decided"]>;
 
-const TONES: Record<Decided["kind"], "ok" | "err"> = {
+const TONES: Record<Decided["kind"], "ok" | "err" | "plain"> = {
 	confirmed: "ok",
 	"not confirmed": "err",
+	"can't tell": "plain",
 };
 
 /** What became of a version, its reason in the tooltip. */
@@ -45,7 +47,7 @@ export function DecidedTag({ decided }: { decided?: Decided }) {
 	const { kind, reason } = decided;
 	return (
 		<Tag tone={TONES[kind]} title={reason}>
-			{kind}
+			{decisionWords(kind)}
 		</Tag>
 	);
 }

@@ -375,6 +375,24 @@ test("a long run: the newest ten, any confirmed and the one open wherever they s
 	expect(listOf(experiment)).not.toContain("earlier");
 });
 
+test("what confirming a version came to, in three words; can't tell says that it is the confirmation's, beside the result", () => {
+	const rowOf = (kind: "confirmed" | "not confirmed" | "can't tell") =>
+		textOf(
+			rowsOf(
+				listOf({
+					...experiment,
+					versions: [
+						...experiment.versions,
+						versionNamed("v9", { decided: { kind, reason: "kind: score +4" } }),
+					],
+				}),
+			)[1] ?? "",
+		);
+	expect(rowOf("confirmed")).toContain("v9 confirmed");
+	expect(rowOf("not confirmed")).toContain("v9 not confirmed");
+	expect(rowOf("can't tell")).toContain("v9 confirmation: can&#x27;t tell");
+});
+
 const menuOf = (held: OverviewExperiment, shown?: string) =>
 	renderToStaticMarkup(
 		<VersionMenu

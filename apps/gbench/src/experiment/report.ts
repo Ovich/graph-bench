@@ -71,12 +71,10 @@ function lookText({
 	];
 }
 
-const outcomeOf = ({ isConfirmed, why, on }: Finished) =>
-	`${isConfirmed ? "confirmed" : "not confirmed"} on ${on} · ${why}`;
+const outcomeOf = ({ kind, why, on }: Finished) => `${kind} on ${on} · ${why}`;
 
 const firstText = ({ first }: Finished): string | undefined =>
-	first &&
-	`${first.isConfirmed ? "confirmed" : "not confirmed"} under the first rubric · ${first.why}`;
+	first && `${first.kind} under the first rubric · ${first.why}`;
 
 /** Whether it is confirmed, on what, and why; by the questions first asked too, where they say otherwise. */
 export const outcomeLines = (finished: Finished): string[] => {

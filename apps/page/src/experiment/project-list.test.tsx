@@ -78,18 +78,25 @@ test("what it came to: nothing better, yet while it goes on; confirmed where no 
 	expect(textOf(listed([confirmed]))).toContain("▲ confirmed");
 	// a confirmed one says so in place of its count, what it is worse on after it
 	const [better, worse] = best?.results ?? [];
-	const held = (results: unknown[]) =>
+	const held = (results: unknown[], decided = "confirmed") =>
 		textOf(
 			listed([
 				{
 					...ended,
-					best: { version: "v3", confirmed: true, results } as typeof best,
+					best: { version: "v3", decided, results } as typeof best,
 				},
 			]),
 		);
 	expect(held([better])).toContain("▲ confirmed 6 of 6 cases");
 	expect(held([better, worse])).toContain("▲ confirmed, ▼ worse on 1");
 	expect(held([better])).not.toContain("better on");
+	// what its confirmation came to otherwise, after its count
+	expect(held([better], "not confirmed")).toContain(
+		"▲ better on 1 of 2 questions · not confirmed",
+	);
+	expect(held([better], "can't tell")).toContain(
+		"· confirmation: can&#x27;t tell",
+	);
 });
 
 test("before any conversation is recorded: no case yet, no rubric yet; finished with none, no case", () => {

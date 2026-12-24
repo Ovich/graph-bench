@@ -3,6 +3,7 @@
 import {
 	type ComparisonState,
 	type CriterionVerdict,
+	decisionWords,
 	disagreedCountOf,
 	disagreedCountWords,
 	identicalOutputsWordsOf,
@@ -788,7 +789,8 @@ export function versionLine(
 	const stop = Halts.stopOf(records, n, version);
 	const isEarlier = askedThen && askedThen !== asked;
 	const outcome =
-		finished && `${finished.kind}${isEarlier ? ` by rubric ${askedThen}` : ""}`;
+		finished &&
+		`${decisionWords(finished.kind)}${isEarlier ? ` by rubric ${askedThen}` : ""}`;
 	return `  ${[
 		version,
 		what,

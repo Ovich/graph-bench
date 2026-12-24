@@ -1,6 +1,7 @@
 // The experiments as the page and the index list them: each with its versions, their results against the original, how far
 // the one under way is, and its best version so far. Worked out from the records alone: no reader, judge or git runs here.
 import {
+	type Decision,
 	type ExperimentLine,
 	type ExperimentStage,
 	type ExperimentState,
@@ -128,6 +129,7 @@ function stageWordsOf(
 	version: string,
 	isUnderway: boolean,
 	paceWords = "",
+	cameTo?: Decision["kind"],
 ): string {
 	// all in is done, the line under way or not (V2-28): it waits on what comes next, never replays what is in. A version's
 	// own replays, and those that confirm it, keep their count until its judges are asked, a moment later: a word between
@@ -138,7 +140,7 @@ function stageWordsOf(
 		return at === 3
 			? `${version} judged`
 			: at === 4
-				? "confirmation done"
+				? `confirmation ${cameTo ? `· ${cameTo}` : "done"}`
 				: `${version} replayed`;
 	const count = `${done} of ${of} ${unitOf({ doing })}${done === of ? "" : paceWords}`;
 	const words =
@@ -187,6 +189,7 @@ function stageOf(
 		byWave = {},
 		firstAskedAt,
 		judgedIn,
+		cameTo,
 	}: {
 		/** On its cases, beside it. */
 		originalReplays?: Standing | undefined;
@@ -194,6 +197,7 @@ function stageOf(
 		byWave?: ReturnType<typeof byWaveOf>;
 		firstAskedAt?: string | undefined;
 		judgedIn?: ComparisonRecord | undefined;
+		cameTo?: Decision["kind"] | undefined;
 	} = {},
 ): ExperimentStage {
 	const nextTry = Work.nextTry(records);
@@ -244,7 +248,9 @@ function stageOf(
 						isUnderway
 							? paceWordsOf(records, standing, timed.at(-1)?.paceWords ?? "")
 							: undefined,
+						cameTo,
 					),
+		...(standing.at === 4 && !isUnderway && cameTo ? { cameTo } : {}),
 		...(since ? { since } : {}),
 		times,
 		...(judged?.done
@@ -385,14 +391,14 @@ function bestOf(
 					{
 						version: name,
 						results,
-						isConfirmed: decided?.kind === "confirmed",
+						decided: decided?.kind,
 						score: 2 * better - results.length,
 					},
 				]
 			: [];
 	});
 	const best =
-		read.findLast((each) => each.isConfirmed) ??
+		read.findLast((each) => each.decided === "confirmed") ??
 		read.reduce<(typeof read)[number] | undefined>(
 			(most, each) => (most && most.score > each.score ? most : each),
 			undefined,
@@ -400,7 +406,7 @@ function bestOf(
 	return (
 		best && {
 			version: best.version,
-			...(best.isConfirmed ? { confirmed: true as const } : {}),
+			...(best.decided ? { decided: best.decided } : {}),
 			results: best.results,
 		}
 	);
@@ -655,6 +661,7 @@ function experimentShown(
 							),
 							firstAskedAt: wavesOf(record.setup, name)[0]?.at,
 							judgedIn: judgedIn.get(name),
+							cameTo: decided?.kind,
 						})
 					: undefined;
 			return {

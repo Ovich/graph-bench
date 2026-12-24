@@ -154,7 +154,7 @@ function countOf(
 	if (coming) return `${coming.done} of ${coming.of} ${unit}`;
 	if (place === "done")
 		return !times?.of || at === 4
-			? "done"
+			? (at === 4 && stage.cameTo) || "done"
 			: isReused(times)
 				? "reused"
 				: `${at === 3 ? `${times.of} of ` : ""}${times.of.toLocaleString("en")} ${unit}`;

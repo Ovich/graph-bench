@@ -686,7 +686,7 @@ function versionAnswer(
 		? ["gbench judge"]
 		: isEnded
 			? [tryLine]
-			: found?.isConfirmed
+			: found?.kind === "confirmed"
 				? [gbenchLine("finish")]
 				: nextOfPartial(context, experiment, verdict).lines;
 	return {

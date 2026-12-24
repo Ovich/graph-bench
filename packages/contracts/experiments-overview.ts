@@ -119,6 +119,8 @@ export interface ExperimentStage {
 	start?: { startedAt: string; endedAt?: string };
 	/** While a further wave is replayed, what the judging of those before it came to: its box keeps it. */
 	judged?: Pick<StageTimes, "done" | "of" | "waves">;
+	/** What the confirmation came to, once it is judged and `finish` read it. */
+	cameTo?: Decision["kind"];
 }
 
 /** How long a count under way has left, and how that was told (T150): the page's tooltip says `how`. */
@@ -233,7 +235,8 @@ export interface ExperimentLine {
 	/** Its best version so far, and the questions it is better or worse on; none while nothing reads better. */
 	best?: {
 		version: string;
-		confirmed?: true;
+		/** What confirming it came to, last. */
+		decided?: Decision["kind"];
 		results: {
 			criterion: string;
 			standing: "better" | "worse";

@@ -1,6 +1,6 @@
 // Fix round 2 (V2-28, V2-29, V2-20): the stage says what is true. A count all in is done, even while the line goes on;
 // judge files waiting are said on the stage the page shows, the same words the brief prints; a version confirmed by
-// finish has its confirmation done.
+// finish has what its confirmation came to.
 import { expect, test } from "bun:test";
 import { Compare } from "../compare";
 import { Overview } from "./overview";
@@ -35,7 +35,7 @@ test("V2-28, V2-29: the original's replays all in, its own judgments are counted
 	);
 }, 60_000);
 
-test("V2-20: after finish confirms a version, its confirmation is done, never left at judging", async () => {
+test("V2-20: after finish confirms a version, its confirmation says what it came to, never left at judging", async () => {
 	const shop = shopWith({ conversations: 24 });
 	await shop.start();
 	const worktree = shop.worktree("a", FIRST);
@@ -44,7 +44,7 @@ test("V2-20: after finish confirms a version, its confirmation is done, never le
 	const v1 = Overview.of(shop.records).experiments[0]?.versions.find(
 		(each) => each.name === "v1",
 	);
-	expect(v1?.stage).toMatchObject({ at: 4, words: "confirmation done" });
+	expect(v1?.stage).toMatchObject({ at: 4, words: "confirmation · confirmed" });
 	expect(v1?.stage?.done).toBe(v1?.stage?.of);
 }, 60_000);
 

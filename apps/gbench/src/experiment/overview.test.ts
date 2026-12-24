@@ -391,6 +391,15 @@ test("a version confirmed is the best whatever else reads better; what was found
 	});
 	expect(seen(shop).best?.version).toBe("v2");
 	found("v2", "not confirmed");
+	expect(versionIn(shop, "v2")?.decided?.kind).toBe("not confirmed");
+	expect(seen(shop).best?.version).toBe("v1");
+	// one kept from when there were two words reads by its reason
+	shop.records.decisions.add(1, {
+		version: "v2",
+		kind: "not confirmed",
+		reason: "no clear difference: says when",
+	});
+	expect(versionIn(shop, "v2")?.decided?.kind).toBe("can't tell");
 	expect(seen(shop).best?.version).toBe("v1");
 });
 

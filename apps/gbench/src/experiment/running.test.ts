@@ -356,7 +356,7 @@ test("half the pairs or more give a question nothing to read: told by question, 
 	expect(saysOf(answer).length).toBe("same");
 	const finished = await shop.judged(shop.confirm(worktree, "6"));
 	expect(finished.text.split("\n")[0]).toEndWith(
-		"· not confirmed on 6 cases no version had run on · nothing to read: says when, kind",
+		"· can't tell on 6 cases no version had run on · nothing to read: says when, kind",
 	);
 });
 

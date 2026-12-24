@@ -140,7 +140,7 @@ test("T49: start's size of an output as read, warned over what a judge reads who
 		'"reusable facts": each output is ~1 kB as recorded, small enough for a judge to read a pair whole',
 	);
 	expect(readSizeText(question, [wholeGraphSample(large, {})], SCRIPTS)).toBe(
-		'"reusable facts": each output is ~70 kB as recorded, too large for a judge to read a pair whole: name a read: for this question',
+		'"reusable facts": each output is ~70 kB as recorded, too large for a judge to read a pair whole: name a read: for this criterion',
 	);
 });
 

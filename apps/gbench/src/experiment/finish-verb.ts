@@ -365,12 +365,11 @@ function decided(
 	{ n }: ExperimentRecord,
 	{
 		version,
-		isConfirmed,
+		kind,
 		why,
 		held,
-	}: Pick<Finished, "version" | "isConfirmed" | "why" | "held">,
+	}: Pick<Finished, "version" | "kind" | "why" | "held">,
 ): void {
-	const kind = isConfirmed ? "confirmed" : "not confirmed";
 	const comparison = held ? { comparison: held.comparison } : {};
 	const isToldAlready = records.decisions
 		.of(n)
@@ -392,16 +391,17 @@ function finishedAnswer(
 ): VerbAnswer {
 	const { records } = context;
 	const path = writeReport(records, experiment, result);
-	const { version, isConfirmed, held, workedOn } = result;
+	const { version, kind, held, workedOn } = result;
 	const judgedOn = records.comparisons.get(
 		(held ?? workedOn).comparison,
 	) as ComparisonRecord;
 	const [lost] = held?.lost ?? [];
-	const next: { line: string; how?: string } = isConfirmed
-		? { line: `gbench show ${version}` }
-		: lost
-			? { line: `gbench show ${version}/${lost.case}` }
-			: nextVersionOn(context, version);
+	const next: { line: string; how?: string } =
+		kind === "confirmed"
+			? { line: `gbench show ${version}` }
+			: lost
+				? { line: `gbench show ${version}/${lost.case}` }
+				: nextVersionOn(context, version);
 	return {
 		...answerOf(
 			context,
