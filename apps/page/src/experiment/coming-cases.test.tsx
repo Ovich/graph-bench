@@ -55,7 +55,9 @@ test("V1-46: finished with no version: the cases there are, none of them to come
 		phase: "ended",
 		ended: "finished",
 	});
-	expect(textOf(html)).toContain("0 versions 1 case $0.090 no question Cases 1 case");
+	expect(textOf(html)).toContain(
+		"0 versions 1 case $0.090 no question Cases 1 case",
+	);
 });
 
 test("runs came in and none is a case: why, and what comes next", () => {
