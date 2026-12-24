@@ -68,8 +68,8 @@ function sidesOfSamples(landings: Landing[]): Landing[] {
 	}));
 }
 
-/** Every answer of the comparison, by pair. */
-function answersByPair(
+/** Every answer of the comparison, by pair: read once for all of them. */
+export function answersByPair(
 	records: Pick<RecordsReader, "comparisons">,
 	comparison: ComparisonRecord,
 ): Map<string, PairJudgement[]> {

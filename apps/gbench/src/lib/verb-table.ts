@@ -9,8 +9,8 @@ import {
 import { askLine, gbenchLine, runnableLine } from "./command-lines";
 import { dollarsOf } from "./money-text";
 
-/** `switch` takes no value; `text` takes the next argument. */
-type FlagKind = "switch" | "text";
+/** `switch` takes no value; `text` takes the next argument; `text or none` takes it where it is no flag. */
+type FlagKind = "switch" | "text" | "text or none";
 
 interface VerbEntry {
 	verb: string;
@@ -134,10 +134,10 @@ const verbTable: VerbEntry[] = [
 			EXIT.noProgress,
 		],
 		usage: [
-			"gbench start <file>   open the experiment a file says, on a goal and a graph or its step: no case, no rubric needed, nothing sent; every fault of the file at its line. What the graph plays from then on, recording on, is its cases, one a conversation: gbench try says on how many",
+			"gbench start <file>   open the experiment a file says, on a goal and a graph or its step: no case, no rubric needed, nothing sent; every fault of the file at its line. What the graph plays from then on, recording on, is its cases, one a thread: gbench try says on how many",
 			"gbench start <graph> [<the person's goal>]   draft experiments/<graph>.yaml, untracked, recorded or not, each value to write a <fill: …>",
 			"  versions are measured from today's commit, or the file's original:. The same line again goes on from the same one; another step, final or original, or any start after gbench finish, opens a new experiment; another rubric or other cases don't",
-			"  it says the conversations there are, what is asked, the latest recording, what may stop to ask the person",
+			"  it says the cases there are, what is asked, the latest recording, what may stop to ask the person",
 			WAIT_HELP,
 			FILE_FORM,
 		].join("\n"),
@@ -160,7 +160,7 @@ const verbTable: VerbEntry[] = [
 			"  the bench replays the commit from a copy of its own: go on editing meanwhile; files not committed are named in the answer, not measured",
 			'  its packages: the lockfile\'s install, or gbench.json { "versions": { "install": "<command>" } }; "none" installs nothing',
 			"  to go on from an older version, git switch -c <branch> <its commit> in the same folder",
-			"  --cases <n> | '<case>,<case>' | all   which cases: n in all, one of each conversation: those the version has, whoever chose them, then every one it has not met, those of other versions first, the rest in an order nobody chose; or the cases named, beside the ones it has. It names them before it sends anything. Fewer there than n: it takes those, and the same line takes more once they are played. Again with more, only what is missing is sent and judged, and the result is over all of it. Not given: those it was last asked, else those the experiment has used so far",
+			"  --cases <n> | '<case>,<case>' | all   which cases: n in all, one of each thread: those the version has, whoever chose them, then every one it has not met, those of other versions first, the rest in an order nobody chose; or the cases named, beside the ones it has. It names them before it sends anything. Fewer there than n: it takes those, and the same line takes more once they are played. Again with more, only what is missing is sent and judged, and the result is over all of it. Not given: those it was last asked, else those the experiment has used so far",
 			"  --replays <n>   n a case in all, 3 when not given: so many pairs a case. Again with more, only what is missing is sent. With 1 the original is not judged against itself",
 			"  --against <version>   judged against that version, whatever its result, on the cases both ran on, instead of the original",
 			"  the original is replayed on a case once, for every version; from the first case on it is judged against itself too, two replays of a case against each other, which says how far it moves by chance and decides nothing. gbench try original replays it alone, the judging agent beside it once questions are asked: its answers read before any change",
@@ -189,7 +189,7 @@ const verbTable: VerbEntry[] = [
 		usage: [
 			"gbench finish [<folder> | <version> --confirm --cases <n>]   the experiment ends, with what was learnt: its report written beside its file, nothing sent, it costs nothing",
 			"  <version> --confirm   check it on recorded cases no version of the experiment has run on, and at the final step: it costs money, the version and the original are replayed there and judged (beside it, the judging agent: gbench judge); the experiment goes on",
-			"  --cases <n> | '<case>,<case>' | all   how many of them, or which: those of conversations no version ran on; again with more, they add up. None left: record new conversations, then the same line",
+			"  --cases <n> | '<case>,<case>' | all   how many of them, or which: those no version ran on, one of each thread; again with more, they add up. None left: play the app again, then the same line",
 			"  the same line again goes on, and once done says the same",
 			WAIT_HELP,
 		].join("\n"),
@@ -205,7 +205,10 @@ const verbTable: VerbEntry[] = [
 			"  <version>   its verdict: each question better, worse, can't tell or no loss seen (one that must not worsen, no case down), what could still hide, how sure it is, the cases to look at",
 			"  <version>/<case>[/<replay>[/<call>]]   one case: both outputs, what the judges read and why they chose, each model call's raw answer; with no replay named, the one that lost on the most questions; with a call, that call alone, what it was sent too",
 			"  <version> --against <version>   the two, judged against each other where one was built on the other",
+			"  <version>/<case>[/<replay>] --against <version>   the case as it was judged against that version, whatever it is judged against now; --calls beside it too",
 			"  <version>[/<case>[/<replay>]] --diff   only the lines that differ from what it is judged against, a case at a time, the replay it lost most; a case, all its replays; before any judging too",
+			"  <version>[/<case>] --no ['<criterion>']   the cases behind each no to a yes or no criterion, a replay beside the other side's, with the reason; every such criterion where none is named",
+			"  <version>/<case>[/<replay>] --calls [all]   its model calls beside the other side's: those answered otherwise, from the line they first differ on; all, every answer whole, in the order they ran",
 			"  <version> --judging   how the replays judged lead to the judgments: a sum that adds up, those carried over, the new ones and their judges",
 			"  <version>/<case>[/<replay>] --store   a whole graph's replay: the seed it started on, its store calls, changes and misses, the original's beside it",
 			"  original   its answers, a case at a time, and what it came to against itself; original/<case>[/<replay>] one of them",
@@ -217,9 +220,9 @@ const verbTable: VerbEntry[] = [
 			"  --max <tokens>   cap the output at a line boundary, saying what was left",
 			"  <graph_id>/<run>/<call>[:<block>] [--read <path,…>] [--full]   a model call (0001…): header, parameters, context, response (whole; the request cut, --full keeps it whole); one block of it",
 			"  <graph_id>/<run>/<call>:response | :system   the answer's text, the system prompt, whole",
-			"  <graph_id>/<run>/<call> --context-diff [--against run]   its messages against the previous call of its node (or run, else the thread's turn before)",
+			"  <graph_id>/<run>/<call> --context-diff [--against run]   its messages against the previous call of its node (or run, else the thread's run before)",
 			"  <graph_id>/<run> --state [--all] [--node <name>] [--steps]   the channels the run changed, ranked: output or read by a model call, then input, the rest folded as other (--all lists them); then one line per step, those that wrote nothing folded (--steps unfolds); a node's input and result",
-			"  <graph_id>/<run|thread:<id>> --changed <path> [--since turn:<n>]   every step that changed a path, its writer, the change shaped by its values: appended, keyed table, text by sentence, keys, old → new",
+			"  <graph_id>/<run|thread:<id>> --changed <path> [--since turn:<n>]   every step that changed a path, from the thread's nth run on with --since, its writer, the change shaped by its values: appended, keyed table, text by sentence, keys, old → new",
 			"  <graph_id>/<run> --find '<text>'   the first step and path holding the text",
 			"  <graph_id>/<run> --check [--all-steps]   the state against its schema: 0 matches, 1 mismatches, 2 no schema",
 			"  <graph_id> --state-schema [--channel <c>]   the declared channels: type, input/output/internal",
@@ -254,6 +257,8 @@ const verbTable: VerbEntry[] = [
 			out: "text",
 			find: "text",
 			diff: "switch",
+			no: "text or none",
+			calls: "text or none",
 			judging: "switch",
 			varies: "switch",
 			count: "text",
@@ -788,6 +793,10 @@ export function parseCommand(
 			continue;
 		}
 		const value = rest[at + 1];
+		if (kind === "text or none" && (!value || value.startsWith("--"))) {
+			flags[name] = true;
+			continue;
+		}
 		if (value === undefined || (value.startsWith("--") && value !== "-"))
 			return {
 				refused: `${word} needs a value`,

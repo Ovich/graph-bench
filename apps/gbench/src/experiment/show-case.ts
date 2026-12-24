@@ -5,7 +5,7 @@ import {
 	type PairJudgement,
 	reasonInNames,
 } from "@graph-bench/contracts";
-import { Compare, ordersOf, pairAnswersOf, readTextsOf } from "../compare";
+import { answersByPair, Compare, ordersOf, readTextsOf } from "../compare";
 import { gbenchLine } from "../lib/command-lines";
 import { localTimeText } from "../lib/local-time";
 import { moneyText } from "../lib/money-text";
@@ -34,7 +34,7 @@ const SHOWN_MOST = 4_000;
  * Text indented under its label, whole; C3-7: cut at SHOWN_MOST only where `wholeAt` names the exact line that shows it
  * whole (a call's answer within its case).
  */
-const block = (text: string, wholeAt?: string): string[] => {
+export const block = (text: string, wholeAt?: string): string[] => {
 	const shown =
 		wholeAt && text.length > SHOWN_MOST
 			? `${text.slice(0, SHOWN_MOST)}\n… ${text.length - SHOWN_MOST} characters more, whole with ${wholeAt}`
@@ -84,36 +84,46 @@ export interface CaseShown {
 	pair?: DrawnPair;
 }
 
+/** A version's replays of a case, in the order `show` numbers them. */
+export const replaysOn = (
+	records: Records,
+	{ n }: Pick<ExperimentRecord, "n">,
+	version: string,
+	name: string,
+): SampleRecord[] =>
+	samplesOf(records, n, version, name).sort(
+		(one, other) => numberOf(one) - numberOf(other),
+	);
+
 export function caseOf(
 	records: Records,
 	experiment: ExperimentRecord,
 	version: string,
 	name: string,
 	replay?: number,
+	/** Whom to set it beside, where it isn't what the version is judged against now (F45). */
+	against?: string,
 ): CaseShown | undefined {
-	const on = (of: string) =>
-		samplesOf(records, experiment.n, of, name).sort(
-			(one, other) => numberOf(one) - numberOf(other),
-		);
+	const on = (of: string) => replaysOn(records, experiment, of, name);
 	const samples = on(version);
 	if (!samples.length) return undefined;
 	const original = originalIn(records, experiment);
 	const isConfirming =
 		confirmingOn(experiment.setup, version).has(name) &&
 		!wantedOf(experiment.setup, version).has(name);
-	const reference = isConfirming
-		? original
-		: referenceOf(records, experiment, version);
+	const reference =
+		against ??
+		(isConfirming ? original : referenceOf(records, experiment, version));
 	const comparison =
 		version === original
 			? undefined
 			: holding(records, experiment, reference, version, name);
+	const byPair = comparison && answersByPair(records, comparison);
 	const pairs = (comparison?.setup.pairs ?? [])
 		.filter((pair) => pair.case === name)
 		.map((pair) => ({
 			pair,
-			answers:
-				(comparison && pairAnswersOf(records, comparison, pair.id)) ?? [],
+			answers: byPair?.get(pair.id) ?? [],
 		}));
 	const worst = [...pairs].sort(
 		(one, other) => lossesOf(other.answers) - lossesOf(one.answers),
@@ -127,7 +137,7 @@ export function caseOf(
 	const sample = samples[index];
 	if (!sample) return undefined;
 	const found = pairs.find(({ pair }) => pair.b === sample.id);
-	const against = found
+	const beside = found
 		? records.samples.get(found.pair.a)
 		: version === original
 			? undefined
@@ -140,17 +150,33 @@ export function caseOf(
 		made: madeWhere(records, experiment, sample),
 		reference,
 		sample,
-		...(against
+		...(beside
 			? {
-					against,
+					against: beside,
 					againstReplay:
-						on(reference).findIndex(({ id }) => id === against.id) + 1,
+						on(reference).findIndex(({ id }) => id === beside.id) + 1,
 				}
 			: {}),
 		answers: found?.answers ?? [],
 		...(comparison ? { comparison } : {}),
 		...(found ? { pair: found.pair } : {}),
 	};
+}
+
+/** Whom a replay was judged against, an answer in: each can be read with `--against`. */
+export function judgedAgainst(
+	records: Records,
+	experiment: ExperimentRecord,
+	{ version, case: name, replay }: CaseShown,
+): string[] {
+	const others = records.comparisons
+		.of(experiment.n)
+		.flatMap(({ setup }) => (setup.b === version ? [setup.a] : []));
+	return [...new Set(others)].filter(
+		(other) =>
+			other !== version &&
+			caseOf(records, experiment, version, name, replay, other)?.answers.length,
+	);
 }
 
 /** The version's comparison with its reference that holds the case: on those worked on, else what confirmed it. */
@@ -164,7 +190,7 @@ function holding(
 	const holds = ({ setup }: ComparisonRecord) =>
 		setup.pairs.some((pair) => pair.case === name);
 	const workedOn = comparisonOf(records, experiment, reference, version);
-	return workedOn && !holds(workedOn)
+	return !workedOn || !holds(workedOn)
 		? (records.comparisons
 				.of(experiment.n)
 				.findLast(
@@ -280,7 +306,7 @@ function answerWords(of: PairJudgement | undefined, value?: number): string {
 }
 
 /** A call's raw answer: its texts as they are, anything else it holds as JSON. */
-function rawAnswer(response: unknown): string {
+export function rawAnswer(response: unknown): string {
 	const { parts, content } = (response ?? {}) as {
 		parts?: unknown;
 		content?: unknown;
@@ -370,6 +396,7 @@ export function shownLines(
 		block(readOf(records, shown, of, experiment));
 	return [
 		`${version}/${shown.case} · replay ${replay} of ${of} · ${shown.made}`,
+		...(reference === version ? [] : [`  ${version} against ${reference}`]),
 		...answerLines(shown),
 		...(against ? [`  ${reference}`, ...read(against)] : []),
 		`  ${version}`,

@@ -1,5 +1,6 @@
 // Which recorded cases a line asks for (`--cases`): so many conversations, the cases named, or one of every conversation.
 import {
+	Cases,
 	type CasesFound,
 	casesAsked,
 	conversationsThere,
@@ -189,18 +190,29 @@ export function noneTaggedText(
 	const { size } = new Set(listed.map(({ conversation }) => conversation));
 	const why = untaggedWhy(records, experiment);
 	return size
-		? `none of the ${plural(size, "conversation")} there is tagged ${tags.join(", ")}${why ? `; case tags: ${why.fault}` : ""}`
+		? `none of the ${plural(size, "case")} there is tagged ${tags.join(", ")}${why ? `; case tags: ${why.fault}` : ""}`
 		: undefined;
 }
 
-/** `8 conversations`, those of the cases a version ran on among them. */
+/** `8 cases`, one of each thread, those a version ran on among them. */
 export const conversationsText = (
 	{ conversations }: Pick<CasesThere, "conversations">,
 	/** Of what, or where, in the words that follow the count. */
 	where = "",
-): string => `${plural(conversations, "conversation")}${where && ` ${where}`}`;
+): string => `${plural(conversations, "case")}${where && ` ${where}`}`;
 
-/** `9 conversations of shop/write`; none yet, why, as far as what was recorded says. */
+/** `6 cases`; `9 cases, counted as 2` where some are of one thread, or have the same input (runs-cases-waves#D41). */
+export const casesCountedText = (
+	records: Records,
+	names: readonly string[],
+	/** Which cases, in the words that follow them. */
+	which = "",
+): string => {
+	const { count, threads } = Cases.countedOf(Cases.named(records, names));
+	return `${plural(count, "case")}${which}${threads < count ? `, counted as ${threads}` : ""}`;
+};
+
+/** `9 cases of shop/write`; none yet, why, as far as what was recorded says. */
 export const casesThereText = (there: CasesThere): string =>
 	[
 		there.conversations

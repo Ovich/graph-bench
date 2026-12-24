@@ -20,9 +20,9 @@ import {
 	standingWordOf,
 } from "@graph-bench/contracts";
 import {
+	answersByPair,
 	Compare,
 	judgesOf,
-	pairAnswersOf,
 	pairRowsOf,
 	shareOf,
 } from "../compare";
@@ -45,6 +45,7 @@ import { rubricsOf } from "./rubric-history";
 import { comparisonOf } from "./standing-comparison";
 import { casesAskedOf, pickedOf, wantedOf } from "./waves";
 import { nextVersionOn } from "./work-folder";
+import { hasNo, yesAnswersOf, yesWordsOf } from "./yes-answers";
 
 /** Who answers a question: a judge that reads the outputs, or a check, a script. */
 type AnsweredBy = "judge" | "check";
@@ -70,6 +71,10 @@ interface QuestionSays {
 	withoutDisputed?: StandingWord;
 	/** Asked at the step finally seen. */
 	isFinal?: true;
+	/** A yes or no question's: `yes: v1 11 of 21 · original 11 of 21` (runs-cases-waves#D30). */
+	yes?: string;
+	/** One of the version's replays is a no there. */
+	hasNo?: true;
 	/** No verdict: its reader or its check read nothing on a whole side; `text` says so. */
 	isUnread?: true;
 }
@@ -271,13 +276,14 @@ function withoutCases(
 function casesLost(records: Records, comparison: ComparisonRecord): CaseLost[] {
 	const { a, b, pairs } = comparison.setup;
 	const byCase = Map.groupBy(pairs, (pair) => pair.case);
+	const byPair = answersByPair(records, comparison);
 	return [...byCase]
 		.flatMap(([of, held]) => {
 			const losses = new Map<string, { lost: number; why?: string }>();
 			for (const pair of held) {
-				const answers = (
-					pairAnswersOf(records, comparison, pair.id) ?? []
-				).filter(({ reading }) => !isFirstAsked(reading));
+				const answers = (byPair.get(pair.id) ?? []).filter(
+					({ reading }) => !isFirstAsked(reading),
+				);
 				for (const [reading, its] of Map.groupBy(
 					answers,
 					(each) => each.reading,
@@ -384,6 +390,10 @@ export function verdictOf(
 		.reduce((sum, each) => sum + each.cost, 0);
 	const what = records.versions.get(version)?.why;
 	const reasonOf = questionReasonsOf(records, comparison);
+	const { a, b } = comparison.setup;
+	const yesOf = new Map(
+		yesAnswersOf(records, comparison).map((each) => [each.question, each]),
+	);
 	return {
 		experiment: experiment.n,
 		version,
@@ -404,11 +414,15 @@ export function verdictOf(
 				(each) => each.reading === verdict.reading,
 			);
 			const other = without?.find((each) => each.reading === verdict.reading);
+			const answers = yesOf.get(verdict.reading);
+			const yes = answers && yesWordsOf(answers, { a, b });
 			return {
 				name: verdict.reading,
 				by: answeredBy(verdict),
 				says,
 				text: reasonOf(verdict),
+				...(yes ? { yes } : {}),
+				...(answers && hasNo(answers) ? { hasNo: true as const } : {}),
 				...(verdict.noVerdict ? { isUnread: true as const } : {}),
 				...(finalStep && verdict.nodes.includes(finalStep)
 					? { isFinal: true as const }
@@ -554,6 +568,21 @@ export const questionLine = (
 		...(each.againstBeside ? [`against ${beside}: ${each.againstBeside}`] : []),
 	].join(" · ");
 
+/** The questions under one label, each with what stands under it. */
+const saidLines = (
+	label: string,
+	questions: readonly QuestionSays[],
+	beside: string | undefined,
+): string[] => {
+	const its = unreadTogether(questions);
+	return labelled(label, its, (each) => questionLine(each, beside)).flatMap(
+		(text, at) => {
+			const { yes } = its[at] ?? {};
+			return [text, ...(yes ? [line("", `  ${yes}`)] : [])];
+		},
+	);
+};
+
 /** `exp:7 · v1 · the day first · on 8 cases, 3 replays, against the original`. */
 function verdictHead(
 	records: Records,
@@ -634,23 +663,24 @@ export function verdictLines(
 	) as ComparisonRecord;
 	const state = Compare.stateOf(records, verdict.comparison) as ComparisonState;
 	const under = (says: StandingWord) =>
-		labelled(
+		saidLines(
 			says,
-			unreadTogether(
-				questions.filter((each) => !each.isFinal && each.says === says),
-			),
-			(each) => questionLine(each, beside),
+			questions.filter((each) => !each.isFinal && each.says === says),
+			beside,
 		);
 	const byWord = () => [
-		...labelled(
+		...saidLines(
 			"final step",
-			unreadTogether(questions.filter(({ isFinal }) => isFinal)),
-			(each) => questionLine(each, beside),
+			questions.filter(({ isFinal }) => isFinal),
+			beside,
 		),
 		...finalUseLines(finalUse, questions),
 		...questions
 			.filter((each) => !each.isFinal && !each.says)
-			.map((each) => `  ${questionLine(each, beside)}`),
+			.flatMap((each) => [
+				`  ${questionLine(each, beside)}`,
+				...(each.yes ? [`    ${each.yes}`] : []),
+			]),
 		...under("better"),
 		...under("worse"),
 		...under("can't tell"),

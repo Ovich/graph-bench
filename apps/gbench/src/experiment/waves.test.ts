@@ -63,7 +63,7 @@ test("start opens the experiment, nothing replayed; a try with no case said and 
 	const asked = await shop.tryIt(v1, { cases: undefined as never });
 	expect(asked.exit).toBe(2);
 	expect(asked.text).toContain(
-		"on how many cases? 12 conversations of shop/write: --cases <n>",
+		"on how many cases? 12 cases of shop/write: --cases <n>",
 	);
 	expect(shop.sent).toEqual([]);
 	expect(experimentOf(shop.records).setup.versions).toEqual(["original"]);
@@ -321,12 +321,12 @@ test("finish --confirm: on cases no version has run on, so many as said; none le
 	const asked = await shop.confirm("v1");
 	expect(asked.exit).toBe(2);
 	expect(asked.text).toContain(
-		"on how many cases? 7 conversations of shop/write no version of exp:1 ran on",
+		"on how many cases? 7 cases of shop/write no version of exp:1 ran on",
 	);
 	const sentBefore = shop.sent.length;
 	const confirmed = await shop.judged(shop.confirm("v1", "6"));
 	expect(confirmed.text).toContain(
-		"confirmed on 6 conversations no version had run on",
+		"confirmed on 6 cases no version had run on",
 	);
 	const made = shop.sent.slice(sentBefore);
 	expect(made).toHaveLength(2 * 6 * 3);
@@ -341,6 +341,6 @@ test("finish --confirm: on cases no version has run on, so many as said; none le
 	await shop.judged(shop.tryIt(v2, { cases: "all" }));
 	const none = await shop.confirm("v2", "3");
 	expect(none.text).toBe(
-		"no conversation of shop/write is left to confirm v2 on: a version of exp:1 ran on each; the same line takes those played from now on",
+		"no case of shop/write is left to confirm v2 on: a version of exp:1 ran on each; the same line takes those played from now on",
 	);
 }, 30_000);

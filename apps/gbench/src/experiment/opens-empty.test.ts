@@ -71,7 +71,7 @@ test("rule 1: a goal and a step are enough: it opens on today's commit, no case 
 		`exp:1 opened · measured from ${headOf(shop).slice(0, 7)}, today's commit`,
 		"  no case yet, recording is off",
 		"  no rubric yet: replays run, nothing is judged",
-		`  the latest recording: 2, <when>, 3 conversations on ${headOf(shop).slice(0, 7)}`,
+		`  the latest recording: 2, <when>, 3 cases on ${headOf(shop).slice(0, 7)}`,
 	]);
 	expect(next).toEqual(["gbench record on, then play the app"]);
 	expect(shop.sent).toEqual([]);
@@ -123,7 +123,7 @@ test("rule 2: what is played since it opened is its cases; an earlier recording 
 		await thereNow("  cases: { from: [shop, recording:1] }\n"),
 	).toHaveLength(5);
 	expect((await shop.start()).text).toMatch(
-		/^exp:1 goes on · measured from [0-9a-f]{7}, today's commit · 5 conversations\n/,
+		/^exp:1 goes on · measured from [0-9a-f]{7}, today's commit · 5 cases\n/,
 	);
 });
 
@@ -163,7 +163,7 @@ test("rule 3: fewer there than asked: it takes those and says so; the same line 
 	shop.context.notes = [];
 	await shop.judged(shop.tryIt(shop.worktree("a", SOONER), { cases: "5" }));
 	expect(shop.context.notes).toContain(
-		"3 conversations there, not 5: the same line takes more once they are in",
+		"3 cases there, not 5: the same line takes more once they are in",
 	);
 	expect(askedOf(shop, "v1")).toHaveLength(3);
 	shop.record(4);
@@ -203,11 +203,11 @@ test("one count of the conversations, in start, try, show and on the page: a pic
 	const alone = await shop.judged(shop.tryIt(v1, { cases: "r4" }));
 	expect(alone.text).toContain("partial: 1 of 8 cases, picked. ");
 	const started = await shop.start();
-	expect(started.text.split("\n")[0]).toEndWith(" · 8 conversations");
+	expect(started.text.split("\n")[0]).toEndWith(" · 8 cases");
 	shop.context.notes = [];
 	await shop.judged(shop.tryIt(v1, { cases: "9" }));
 	expect(shop.context.notes).toContain(
-		"8 conversations there, not 9: the same line takes more once they are in",
+		"8 cases there, not 9: the same line takes more once they are in",
 	);
 	expect(showExperiment(shop.context, SHOW).text).toContain(
 		"works on shop/write, 8 cases",
@@ -358,7 +358,7 @@ test("runs kept without their model calls are no case, in start, try, show and o
 	});
 
 	shop.record(3);
-	expect((await shop.start()).text).toContain(" · 3 conversations\n");
+	expect((await shop.start()).text).toContain(" · 3 cases\n");
 	expect(page()?.recorded).toBe(3);
 	expect(page()?.noCase).toBeUndefined();
 	expect(page()?.yourTurn).toBeUndefined();
@@ -390,7 +390,7 @@ test("V1-57: gbench record counts a graph's runs as start does, and gives start'
 	});
 	// one the bench ran itself has its calls
 	shop.record(1);
-	const one = `  shop: 5 runs, 1 conversation of shop/write; ${why}`;
+	const one = `  shop: 5 runs, 1 case of shop/write; ${why}`;
 	expect((await recorded()).line).toBe(one);
 
 	shop.write(GOAL.replace("agent:", "agent:\n  cases: { from: shop }"));
@@ -400,9 +400,9 @@ test("V1-57: gbench record counts a graph's runs as start does, and gives start'
 		"  shop: 5 runs, no case of shop/write yet",
 	);
 	shop.record(2, (n) => `later-${n}`);
-	expect((await shop.start()).text).toContain(" · 2 conversations\n");
+	expect((await shop.start()).text).toContain(" · 2 cases\n");
 	expect(await recorded()).toMatchObject({
-		line: "  shop: 7 runs, 2 conversations of shop/write",
+		line: "  shop: 7 runs, 2 cases of shop/write",
 		next: ["gbench record off", expect.any(String)],
 	});
 });
@@ -491,7 +491,7 @@ test("one count everywhere: the same words asked on two threads are one case, in
 		first: 1,
 		askedOf: (n) => (n > 3 ? "the same words" : `question ${n}`),
 	});
-	expect((await shop.start()).text).toContain(" · 3 conversations\n");
+	expect((await shop.start()).text).toContain(" · 3 cases\n");
 	expect(showExperiment(shop.context, SHOW).text).toContain(", 3 cases\n");
 	expect(Overview.of(shop.records).experiments[0]?.recorded).toBe(3);
 	expect(casesThere(shop.context, running(shop)).order).toHaveLength(3);

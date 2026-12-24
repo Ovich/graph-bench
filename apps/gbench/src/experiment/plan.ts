@@ -169,7 +169,7 @@ async function stepFaults(
 	if (final && final.graph !== graph)
 		found.at(
 			"final",
-			`${stepText(final)} is in another graph than ${stepText(workOn)}: join the two in one small graph and record its conversations`,
+			`${stepText(final)} is in another graph than ${stepText(workOn)}: join the two in one small graph and record its runs`,
 		);
 	const tasks = runs.map((run) => records.state.tasksOf(run));
 	const steps = new Set(tasks.flat().map((task) => task.node));

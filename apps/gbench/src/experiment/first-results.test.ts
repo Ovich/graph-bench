@@ -307,7 +307,7 @@ test("results prevent nothing: a version clearly worse is measured against, work
 	const confirmed = await shop.judged(shop.confirm("v1", "6"));
 	expect(confirmed.exit).toBe(0);
 	expect(confirmed.text).toContain(
-		"not confirmed on 6 conversations no version had run on",
+		"not confirmed on 6 cases no version had run on",
 	);
 	expect(shop.sent.filter((id) => id.split("/")[2] === "v1").length).toBe(
 		2 * 6 * 3,

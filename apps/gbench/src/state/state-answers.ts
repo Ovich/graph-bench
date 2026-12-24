@@ -95,9 +95,13 @@ function changeValuesText(old: unknown, now: unknown, address: string): string {
 	return `${valueText(old, address)} → ${valueText(now, address)}`;
 }
 
-/** A subgraph's first write against the turn before: ` vs turn N` (graph-bench-field-fixes#D11). */
+/** A subgraph's first write against the thread's run before: ` vs run N` (graph-bench-field-fixes#D11). */
 const baselineText = (baseline: ChangeBaseline | null) =>
-	baseline ? ` vs turn ${baseline.turn}` : "";
+	baseline ? ` vs run ${baseline.turn}` : "";
+
+/** `  run 3 of its thread`; nothing for the one run of its thread (runs-cases-waves#D41). */
+const runInThreadText = (nth: number, runs: number): string =>
+	runs > 1 || nth > 1 ? `  run ${nth} of its thread` : "";
 
 /** graph-bench-field-fixes#D12: the summary's channels past this are counted, not listed. */
 const SUMMARY_CHANNELS = 40;
@@ -689,7 +693,7 @@ function changedAnswer(
 			{
 				kind: "path-history",
 				address: `${address}/state:${path}`,
-				summary: `${address}: no turn ${options.sinceTurn}; it has ${turns} turn${turns === 1 ? "" : "s"}`,
+				summary: `${address}: no run ${options.sinceTurn}; it has ${turns} run${turns === 1 ? "" : "s"}`,
 				lines: [],
 				next: [
 					showLine(address, "--changed", path, "--since", `turn:${turns}`),
@@ -706,7 +710,7 @@ function changedAnswer(
 		const shaped = shapeText(shape, `${stepAt}:${path}`);
 		return {
 			text: [
-				`${stepAt}:${path}  turn ${change.turn}  ${change.change}${change.writer ? ` by ${change.writer}` : ""}${baselineText(change.baseline)}${change.handedBackFrom ? `  handed back from ${change.handedBackFrom}` : ""}  ${shaped.head}`,
+				`${stepAt}:${path}${runInThreadText(change.turn, turns)}  ${change.change}${change.writer ? ` by ${change.writer}` : ""}${baselineText(change.baseline)}${change.handedBackFrom ? `  handed back from ${change.handedBackFrom}` : ""}  ${shaped.head}`,
 				...shaped.rows,
 			].join("\n"),
 			item: {
@@ -728,8 +732,8 @@ function changedAnswer(
 	const since = options.sinceTurn;
 	const summary =
 		since !== undefined && history.changes.length === 0
-			? `${address}: ${path} not touched since turn ${since}${last ? `; last written at turn ${last.turn} by ${last.writer ?? "an unknown task"} (${runAddress(last.run)}/${last.stepRef})` : "; never written before it"}`
-			: `${address}: ${path} changed at ${history.changes.length} step${history.changes.length === 1 ? "" : "s"}${since !== undefined ? ` since turn ${since}` : ""}`;
+			? `${address}: ${path} not touched since run ${since} of its thread${last ? `; last written at run ${last.turn} by ${last.writer ?? "an unknown task"} (${runAddress(last.run)}/${last.stepRef})` : "; never written before it"}`
+			: `${address}: ${path} changed at ${history.changes.length} step${history.changes.length === 1 ? "" : "s"}${since !== undefined ? ` since run ${since} of its thread` : ""}`;
 	return answer(
 		context,
 		{
@@ -978,7 +982,7 @@ function threadAnswer(
 				: ["changed: nothing"];
 		return {
 			text: [
-				`${at}  turn ${run.turn}  ${run.status}  ${run.calls} call${run.calls === 1 ? "" : "s"}${run.tokens === null ? "" : `  ${run.tokens} tokens`}${run.costUsd === null ? "" : `  ${dollarsToFourPlacesText(run.costUsd)}`}${ms === null ? "" : `  ${(ms / 1000).toFixed(1)} s`}`,
+				`${at}${runInThreadText(run.turn, runs.length)}  ${run.status}  ${run.calls} call${run.calls === 1 ? "" : "s"}${run.tokens === null ? "" : `  ${run.tokens} tokens`}${run.costUsd === null ? "" : `  ${dollarsToFourPlacesText(run.costUsd)}`}${ms === null ? "" : `  ${(ms / 1000).toFixed(1)} s`}`,
 				`  input: ${input}`,
 				...changeLines.map((line) => `  ${line}`),
 			].join("\n"),
