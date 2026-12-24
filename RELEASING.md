@@ -59,7 +59,17 @@ Trusted publishing is set on a package that exists, so the first version is publ
 ## A release
 
 1. In a pull request, bump the root `package.json`'s `version` (e.g. `0.1.0` → `0.1.1`); merge it.
-2. Tag the merge commit and push the tag:
+2. On the commit to tag, the packages proven before GitHub does it (on Windows with Docker, two of the five):
+
+   ```sh
+   bun run pack:npm
+   bun run prove:npm            # this machine's package
+   bun run prove:npm --docker   # linux-x64
+   ```
+
+   Only GitHub proves `linux-arm64`, `darwin-x64` and `darwin-arm64`.
+
+3. Tag the merge commit and push the tag:
 
    ```sh
    git switch main && git pull
@@ -67,7 +77,7 @@ Trusted publishing is set on a package that exists, so the first version is publ
    git push origin v<x.y.z>
    ```
 
-3. The `release` workflow runs: `pack`, `prove` ×5, then `publish` if `NPM_PUBLISH` is `on`. `publish` waits in the `npm` environment for your approval (Actions → the run → Review deployments). The tarballs stay on the run as the `npm-tarballs` artifact.
+4. The `release` workflow runs: `pack`, `prove` ×5, then `publish` if `NPM_PUBLISH` is `on`. `publish` waits in the `npm` environment for your approval (Actions → the run → Review deployments). The tarballs stay on the run as the `npm-tarballs` artifact.
 
 A tag that is not `v` + the root version fails `pack`; a `prove` failing on any OS publishes nothing.
 
