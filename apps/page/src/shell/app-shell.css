@@ -597,9 +597,6 @@ span.rail-flag.waiting {
 	color: var(--ink);
 	font-size: var(--t2);
 }
-.empty .m .cmd-word {
-	white-space: nowrap;
-}
 .empty a {
 	color: var(--acc);
 	text-decoration: none;

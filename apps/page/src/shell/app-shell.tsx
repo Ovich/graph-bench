@@ -50,7 +50,6 @@ import { AddressBar, AddressField, GraphSwitcher } from "./keyboard-places";
 import { landingPlaceOf } from "./landing-place";
 import { MenuEdge } from "./menu-edge";
 import { useMenuWidth } from "./menu-width";
-import { NoGraphYet } from "./no-graph-yet";
 import { addressFrom, type HeldPlaces } from "./page-address";
 import { usePageTool } from "./page-tools";
 import { Rail } from "./rail";
@@ -438,15 +437,9 @@ export function AppShell() {
 							}
 						/>
 					)}
-					{!page.shown &&
-						(lastState ? (
-							<NoGraphYet
-								langgraphConfig={lastState.langgraphConfig}
-								status={lastState.status}
-							/>
-						) : (
-							<Loading testId="bench-reading" what="reading the bench…" />
-						))}
+					{!page.shown && (
+						<Loading testId="bench-reading" what="reading the bench…" />
+					)}
 				</main>
 				<ActivityPanel
 					rows={footRows}

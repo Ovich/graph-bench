@@ -40,7 +40,7 @@ A full walk splits the groups among two or three verifiers, each walking CLI and
 
 ## F-init-fresh: the newcomer with only the skill
 
-- **Covers:** the plugin's skill as a newcomer's agent reads it; the packed candidate's install; bare `gbench`, `doctor`, `attach`, `record`, the first run; the page's first open (no-graph-yet, start-command).
+- **Covers:** the plugin's skill as a newcomer's agent reads it; the packed candidate's install; bare `gbench`, `doctor`, `attach`, `record`, the first run; the page's first open (the experiment's frame, the person's turn).
 - **Env:** fresh · **Fixtures:** none (the env holds `fresh.project`, `fresh.plugin`, `fresh.candidate`, `fresh.install`).
 - **Steps:**
   1. Read only `fresh.plugin`'s skill (its SKILL.md and what it links), as an agent that never saw graph-bench.
@@ -104,10 +104,10 @@ A full walk splits the groups among two or three verifiers, each walking CLI and
 - **Covers:** `record --ok '<words>' -- <serve>`, `record off`, the page's Record switch and its line; a Python graph's store.
 - **Env:** prepared · **Fixtures:** store-record, store-py.
 - **Steps:**
-  1. `gbench record` alone: its line. Then on the page: the switch and its line.
+  1. `gbench record` alone: its line. Then on the page: the switch, its words on hover, the line at the menu's foot.
   2. Turn recording off and on from the CLI, then from the page; watch each side from the other.
   3. `gbench show <store-py> --store`, `doctor` and `gbench record` on the Python server serving `dev_store_py`.
-- **Judge:** C1 2, 12, 13: the words are shown; the switch shows the CLI's line (rec, since, by, "(no hooked app running)") and its POST answers 200; a change on one side shows on the other within a poll, never one poll of disagreement. `dev_store_py` proves the Python gap is said: store capture is the Node hook's alone, so `doctor`, `record` and `show --store` say plainly that a Python graph's store is not captured, never an empty store view as if nothing was read.
+- **Judge:** C1 2, 12, 13: the words are shown; the switch says on hover how long it has recorded and since when, an app that doesn't run is said at the menu's foot, and its POST answers 200; a change on one side shows on the other within a poll, never one poll of disagreement. `dev_store_py` proves the Python gap is said: store capture is the Node hook's alone, so `doctor`, `record` and `show --store` say plainly that a Python graph's store is not captured, never an empty store view as if nothing was read.
 - **Surfaces:** `apps/gbench/src/recording/**`, `apps/gbench/src/capture/**`, `apps/gbench/capture/**`, `apps/gbench/src/records/recordings-records.ts`, `apps/gbench/src/records/hook-statuses.ts`, `apps/gbench/src/instance/control-api.ts`, `apps/page/src/recording/**`, `examples/py-graph/src/dev/store.py`
 - **Scripted:** `tests/regression-flow/r02-record-words.test.ts`
 
