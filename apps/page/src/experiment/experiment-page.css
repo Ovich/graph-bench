@@ -5,7 +5,7 @@
 	font: var(--t3) / 1.5 var(--sans);
 	font-variant-numeric: tabular-nums;
 }
-.xp:is([data-testid="experiment-page"], [data-testid="draft-page"]) {
+.xp:is([data-testid="experiment-page"], [data-testid="overview-empty"]) {
 	display: flex;
 	flex: 1;
 	flex-direction: column;

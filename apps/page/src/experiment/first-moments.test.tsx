@@ -88,9 +88,9 @@ test("the head's line: the person's turn with what to say to the agent, what goe
 		play: "Recording your app 2 recorded, 1 running · for 1:40",
 		budget:
 			"Your turn Tell your agent how much it may spend. Replays run your app again and cost money: about $0.020 for these 3 cases. copy for your agent",
-		replay: "Replaying the original: 5 of 9 replays for 20 s",
+		replay: "Replaying the original: 5 of 9 replays for 0:20",
 		ask: "Next: the rubric Your agent writes the criteria from the answers below. You can read them and change them.",
-		judge: "Judging: 4 of 9 replays judged for 14 s",
+		judge: "Judging the original: 4 of 9 replays for 0:14",
 		ready: "Done: the original is judged on 3 cases Next is v1: one change.",
 	});
 	// how much is the person's to say, never the bench's
@@ -162,7 +162,7 @@ test("covering one side, the other says what goes on: the original's row at the 
 		budget: "ooo · Your turn 3 cases, waiting for a budget",
 		replay: "nnn · replaying: 5 of 9 replays",
 		ask: "lll · 9 replays, no rubric yet",
-		judge: "nnn · judging: 4 of 9 replays judged",
+		judge: "nnn · judging: 4 of 9 replays",
 		ready: "ddd · judged on 3 of 3 cases",
 	});
 	const right = (moment: Moment) =>
@@ -350,7 +350,13 @@ test("at most two kinds of shadow at once, each gone once something stands there
 test("its cases: counted as they are played, not replayed yet, in and not judged, then its answers, a difference said in words", () => {
 	const casesAt = (moment: Moment) =>
 		/ Cases (.*)$/.exec(wordsOf(htmlAt(moment)))?.[1];
-	expect(casesAt("play")).toStartWith("2 cases, 1 running ");
+	expect(casesAt("play")).toStartWith(
+		"2 cases, 1 running “Where is my order?”",
+	);
+	// nothing to choose among and no criterion to name before one is asked (1380)
+	for (const moment of MOMENTS.slice(0, MOMENTS.indexOf("judge")))
+		expect(htmlAt(moment)).not.toMatch(/CaseFilters|CaseOrder|CasesBand/);
+	expect(casesAt("judge")).toContain("case its replays says- the- date");
 	expect(casesAt("budget")).toContain(
 		"“Where is my order?” · 3 runs in its thread · recorded",
 	);

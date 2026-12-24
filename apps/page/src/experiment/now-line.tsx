@@ -7,7 +7,7 @@ import type {
 	OverviewVersion,
 } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
-import { clockWords, useNow } from "../lib/clock";
+import { useNow } from "../lib/clock";
 import { Live } from "../lib/pulse";
 import { CopyForAgent } from "./agent-ask";
 import {
@@ -54,12 +54,13 @@ function casesRunOf({ original, stands, waves = [] }: OverviewVersion): string {
 		: ` on ${count} of ${countOf(stands.length, "case")}`;
 }
 
-/** `4 of 9 replays judged`. */
-const judgedOf = ({ done = 0, of = 0 }: NowDoing) =>
-	`${done} of ${countOf(of, "replay")} judged`;
+/** `4 of 9 replays`. */
+const replaysOf = ({ done = 0, of = 0 }: Pick<NowDoing, "done" | "of">) =>
+	`${done} of ${countOf(of, "replay")}`;
+const judgedOf = (now: NowDoing) => `${replaysOf(now)} judged`;
 
-/** `Replaying v1 on 2 of 12 cases: 3 of 6 replays`, `Judging: 12 of 24 replays judged`: what the line at work or its judges
- * do (runs-cases-waves#D35, #D39). */
+/** `Replaying v1 on 2 of 12 cases: 3 of 6 replays`, `Judging v1: 3 of 6 replays`: what the line at work or its judges do
+ * (runs-cases-waves#D35, #D39). */
 function atWork(experiment: OverviewExperiment): GoingOn | undefined {
 	const now = workIn(experiment);
 	if (!now) return undefined;
@@ -76,21 +77,27 @@ function atWork(experiment: OverviewExperiment): GoingOn | undefined {
 			row: what,
 			clock,
 		};
-	if (what === "judging" || what === "waiting for a judge") {
-		const says = `${what}: ${judgedOf(now)}`;
+	if (what === "judging")
 		return {
 			...its,
-			what: `${says.charAt(0).toUpperCase()}${says.slice(1)}`,
+			what: `Judging${name ? ` ${name}` : ""}: ${replaysOf(now)}`,
 			far: "",
-			row: says,
+			row: `judging: ${replaysOf(now)}`,
 			clock,
 		};
-	}
+	if (what === "waiting for a judge")
+		return {
+			...its,
+			what: `Waiting for a judge: ${judgedOf(now)}`,
+			far: "",
+			row: `${what}: ${judgedOf(now)}`,
+			clock,
+		};
 	const { at, times = [] } = version?.stage ?? {};
 	// of several waves, how far the last is
-	const { done = 0, of = 0 } =
-		times.findLast((each) => each.at === at)?.waves?.at(-1) ?? now;
-	const far = `${done} of ${countOf(of, "replay")}`;
+	const far = replaysOf(
+		times.findLast((each) => each.at === at)?.waves?.at(-1) ?? now,
+	);
 	return {
 		...its,
 		what: `${at === 4 ? "Confirming" : "Replaying"} ${name}${version && at !== 4 ? casesRunOf(version) : ""}: ${far}`,
@@ -218,10 +225,11 @@ const Ask = (props: { n: number; sentence: string; version?: string }) => (
 
 const HOUR = 3600;
 
-/** `48 s`, `2:10`, `1 h 5 min`. */
+/** `0:22`, `2:10`, `1 h 5 min`. */
 function lastedWords(ms: number): string {
-	const seconds = Math.max(1, Math.floor(ms / 1000));
+	const seconds = Math.max(0, Math.floor(ms / 1000));
+	const minutes = Math.floor((seconds % HOUR) / 60);
 	return seconds < HOUR
-		? clockWords(seconds * 1000)
-		: `${Math.floor(seconds / HOUR)} h ${Math.floor((seconds % HOUR) / 60)} min`;
+		? `${minutes}:${String(seconds % 60).padStart(2, "0")}`
+		: `${Math.floor(seconds / HOUR)} h ${minutes} min`;
 }

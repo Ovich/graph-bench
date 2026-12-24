@@ -353,7 +353,7 @@ export function VersionList(props: {
 							over: (
 								<span className="version-name">
 									<code>{nextToCome}</code>
-									<span>one change, on the same cases</span>
+									<span className="xp-mute">one change, on the same cases</span>
 								</span>
 							),
 							across: {

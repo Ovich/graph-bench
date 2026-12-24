@@ -107,7 +107,7 @@ test("a line at work comes first, from the moment it is typed: getting ready, it
 		"Replaying v3: 4 of 9 replays waiting on the rate limit · for 1:15",
 	);
 	expect(said("judging", { ...count, on: "v1, v3" })).toBe(
-		"Judging: 4 of 9 replays judged for 1:15",
+		"Judging v1, v3: 4 of 9 replays for 1:15",
 	);
 	expect(said("waiting for a judge", count)).toBe(
 		"Waiting for a judge: 4 of 9 replays judged for 1:15",

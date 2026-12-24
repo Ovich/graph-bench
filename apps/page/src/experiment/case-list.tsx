@@ -474,17 +474,23 @@ export function CaseList(props: {
 	const { stands } = props;
 	const list = useRef<HTMLDivElement>(null);
 	const bandBox = useRef<HTMLDivElement>(null);
+	const isOriginal = a === b;
+	// of the original, a replay left over is read on nothing
+	const readings = readingsOf(pairs);
+	const names = readings.map(({ reading }) => reading);
+	/** The original's cases before a criterion: nothing to name over them, nothing to choose among. */
+	const hasCriteria = !isOriginal || names.length > 0;
 	// the band's height, which a pair brought into view keeps clear of
 	const [band, setBand] = useState(0);
 	useLayoutEffect(() => {
-		const over = bandBox.current;
+		const over = hasCriteria && bandBox.current;
 		if (!over) return;
 		const measure = () => setBand(over.offsetHeight);
 		measure();
 		const watch = new ResizeObserver(measure);
 		watch.observe(over);
 		return () => watch.disconnect();
-	}, []);
+	}, [hasCriteria]);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the pair shown is brought into view once it, whose it is, or the room of the band over it changes.
 	useEffect(() => {
 		inSight(
@@ -492,7 +498,6 @@ export function CaseList(props: {
 			band,
 		);
 	}, [shown, b, band]);
-	const isOriginal = a === b;
 	const { now, inRound } = props;
 	const standings = useMemo(
 		() => pairStandingsOf(pairs, { now, a, b, inRound }),
@@ -506,9 +511,6 @@ export function CaseList(props: {
 					({ case: name }) => !pairs.some((row) => row.case === name),
 				)
 		: (props.untried ?? []);
-	// of the original, a replay left over is read on nothing
-	const readings = readingsOf(pairs);
-	const names = readings.map(({ reading }) => reading);
 	const picked = cases.filter((each) => each.picked);
 	const first = Math.max(
 		nameWidthOf([...cases, ...untried].map((each) => each.case)) +
@@ -613,27 +615,31 @@ export function CaseList(props: {
 					{props.playing ? `, ${props.playing} running` : ""}
 					{laterCount > 0 && ` · ${laterCount} more ${ON_LATER_RUBRIC}`}
 				</span>
-				<span className="picks">
-					<ShowPick choice={props.choice} pairs={pairs} cases={cases} />
-					{cases.length > 1 && (
-						<OrderPick
-							choice={props.choice}
-							cases={cases}
-							isOriginal={isOriginal}
-						/>
-					)}
-				</span>
+				{hasCriteria && (
+					<span className="picks">
+						<ShowPick choice={props.choice} pairs={pairs} cases={cases} />
+						{cases.length > 1 && (
+							<OrderPick
+								choice={props.choice}
+								cases={cases}
+								isOriginal={isOriginal}
+							/>
+						)}
+					</span>
+				)}
 			</div>
 			{props.offer}
-			<CasesBand
-				box={bandBox}
-				list={list}
-				names={names}
-				questions={props.questions}
-				deltaOn={deltaOn}
-				a={a}
-				b={b}
-			/>
+			{hasCriteria && (
+				<CasesBand
+					box={bandBox}
+					list={list}
+					names={names}
+					questions={props.questions}
+					deltaOn={deltaOn}
+					a={a}
+					b={b}
+				/>
+			)}
 			<div className="plist" data-component="CasePick" ref={list}>
 				{/* one list: a case that goes to another group is moved there, not drawn anew at a guessed height */}
 				{groups.flatMap(({ stand, byCase }) => [
@@ -736,7 +742,7 @@ function CasesBand(props: {
 			>
 				<div className="xp-band-grid">
 					<span className="pid">
-						{LEAD}{" "}
+						{props.a === props.b ? "case" : LEAD}{" "}
 						<small
 							title={
 								props.a === props.b

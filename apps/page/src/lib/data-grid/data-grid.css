@@ -69,7 +69,8 @@
 	white-space: normal;
 }
 .dg-row.to-come {
-	outline: 1px dashed var(--faint);
+	margin-bottom: 5px;
+	outline: 1px dashed var(--line2);
 	outline-offset: -1px;
 }
 .dg-row > .dg-over {

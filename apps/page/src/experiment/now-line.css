@@ -10,7 +10,7 @@
 }
 /* nothing goes on: what is done, what is next */
 .xp .now-line.rest {
-	background: var(--card);
+	background: var(--plain);
 }
 /* it stays until the person said something to their agent */
 .xp .now-line.your-turn {

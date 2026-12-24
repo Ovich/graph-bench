@@ -1044,7 +1044,7 @@ test("the original opened: the code as it was, its four steps, its own answers w
 		/Criterion By The original tone judge .* Must not get worse length check/,
 	);
 	// no pair of its replays judged: no question named over its cases, no difference
-	expect(said).toEndWith("case · pair its replays");
+	expect(said).not.toContain("its replays");
 });
 
 test("V1-49: the original's own panel, no line at work on it: its replays box says the count and no time", () => {

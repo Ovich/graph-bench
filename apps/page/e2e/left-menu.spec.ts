@@ -60,12 +60,19 @@ const stateOf = (state: InstanceState): InstanceState => ({
 
 const widthOf = async (page: Page) =>
 	(await page.locator(".rail").boundingBox())?.width;
-/** The menu's boxes whose words are wider than they are. */
+/** The menu's boxes whose own words are wider than they are, and those that cut or scroll what they hold. */
 const cutIn = (page: Page) =>
 	page.evaluate(() =>
 		[...document.querySelectorAll(".rail *")]
 			.filter((box) => box.scrollWidth > box.clientWidth + 1)
-			.filter((box) => getComputedStyle(box).display !== "inline")
+			.filter((box) => {
+				const { display, overflowX } = getComputedStyle(box);
+				const hasWords = [...box.childNodes].some(
+					(each) =>
+						each.nodeType === Node.TEXT_NODE && each.textContent?.trim(),
+				);
+				return display !== "inline" && (hasWords || overflowX !== "visible");
+			})
 			.map((box) => box.className),
 	);
 

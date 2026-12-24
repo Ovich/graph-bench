@@ -11,39 +11,52 @@ import { openedOn, overOf, pictureOf, VIEWPORTS } from "./moments-page";
 // and dark: one screen, the original open on it, nothing cut, nothing sideways; what each says its unit test holds.
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 
-/** The project's state with what this moment has of an app and a budget. */
+/** The project's state with what this moment has of an app, of runs, of an experiment and a budget. */
 const stateAt = (
 	state: InstanceState,
-	{ hasApp, spending }: FirstMoment,
-): InstanceState => ({
-	...state,
-	project: { ...state.project, name: "shop-bot" },
-	servers: hasApp
-		? [
-				{
-					url: "http://127.0.0.1:9",
-					language: "python",
-					up: true,
-					capture: "active",
-					graphs: [{ graph_id: "support", assistant_id: "a", name: "support" }],
-				},
-			]
-		: [],
-	...(spending
-		? {
-				spending: {
-					cap: { dollars: spending.dollars, ok: "", at: "", since: "" },
-					spent: {
-						total: spending.spent,
-						experiments: spending.spent,
-						labs: 0,
-						recordings: 0,
+	{ hasApp, spending, overview }: FirstMoment,
+): InstanceState => {
+	const [experiment] = overview.experiments;
+	const { recorded = 0, playing } = experiment ?? {};
+	return {
+		...state,
+		project: { ...state.project, name: "shop-bot" },
+		...(experiment ? { experiments: { count: 1 } } : {}),
+		...(playing ? { recording: { on: true, since: playing.since } } : {}),
+		servers: hasApp
+			? [
+					{
+						url: "http://127.0.0.1:9",
+						language: "python",
+						up: true,
+						capture: "active",
+						graphs: [
+							{
+								graph_id: "support",
+								assistant_id: "a",
+								name: "support",
+								runCount: recorded,
+							},
+						],
 					},
-					left: spending.dollars - spending.spent,
-				},
-			}
-		: {}),
-});
+				]
+			: [],
+		...(spending
+			? {
+					spending: {
+						cap: { dollars: spending.dollars, ok: "", at: "", since: "" },
+						spent: {
+							total: spending.spent,
+							experiments: spending.spent,
+							labs: 0,
+							recordings: 0,
+						},
+						left: spending.dollars - spending.spent,
+					},
+				}
+			: {}),
+	};
+};
 
 test("each moment before a version, from the project with no experiment on: the original open beside its strip, nothing cut, nothing sideways", async ({
 	page,
