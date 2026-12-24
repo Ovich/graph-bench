@@ -107,6 +107,21 @@ export interface PairRow {
 	readings: PairReadingSummary[];
 }
 
+/** Where a case was recorded, as somebody reads it. */
+export interface CaseRecorded {
+	/** Who or what its conversation is, where the project's case tags group it. */
+	title?: string;
+	/** What the conversation opens on: the person's first message. */
+	opens: string;
+	/** What was said where the case was taken. */
+	said: string;
+	/** Which turn of the conversation it is, from 1, of how many recorded; none outside a conversation. */
+	turn?: number;
+	turns?: number;
+	/** ISO. */
+	at: string;
+}
+
 /** A case over its pairs (research recs 1 and 2): how the second version did on it, and how much its own samples vary. */
 export interface CaseSummary {
 	case: string;
@@ -121,6 +136,8 @@ export interface CaseSummary {
 	unstable: boolean;
 	/** Picked by name: told beside the results, never counted in one. */
 	picked?: true;
+	/** Absent once its record is gone. */
+	recorded?: CaseRecorded;
 }
 
 /** Which way a conversation went on a question. */

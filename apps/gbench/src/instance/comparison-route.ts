@@ -16,6 +16,7 @@ import {
 	standingWordOf,
 	type VersionDiff,
 } from "@graph-bench/contracts";
+import { Cases, casesRecorded } from "../cases";
 import {
 	Compare,
 	caseSummariesOf,
@@ -28,14 +29,28 @@ import { Experiment } from "../experiment";
 import type { Records, SampleCallRecord, SampleRecord } from "../records";
 import { Versions } from "../versions";
 
-/** A comparison's cases in the order they were recorded, not the draw's, which goes by name. */
+/** A comparison's cases in the order they were recorded, not the draw's, which goes by name, each with where that was. */
 const asRecorded = (
+	records: Records,
+	experiment: number,
 	cases: CaseSummary[],
-	recorded: readonly string[],
 ): CaseSummary[] => {
-	const at = new Map(recorded.map((name, index) => [name, index]));
-	const rank = (name: string) => at.get(name) ?? recorded.length;
-	return cases.sort((one, other) => rank(one.case) - rank(other.case));
+	const inOrder = Experiment.casesAsRecorded(records, experiment);
+	const at = new Map(inOrder.map((name, index) => [name, index]));
+	const rank = (name: string) => at.get(name) ?? inOrder.length;
+	const places = casesRecorded(
+		records,
+		Cases.named(
+			records,
+			cases.map((each) => each.case),
+		),
+	);
+	return cases
+		.map((each) => {
+			const recorded = places.get(each.case);
+			return recorded ? { ...each, recorded } : each;
+		})
+		.sort((one, other) => rank(one.case) - rank(other.case));
 };
 
 const missing = (what: string) => new Response(what, { status: 404 });
@@ -237,13 +252,14 @@ export function comparisonDetailResponse(
 		judges: judgesOf(records, record),
 		pairs,
 		cases: asRecorded(
+			records,
+			record.setup.experiment,
 			caseSummariesOf(
 				pairs,
 				comparison.verdicts,
 				record.setup.threads,
 				record.setup.picked,
 			),
-			Experiment.casesAsRecorded(records, record.setup.experiment),
 		),
 		conversations: comparison.threads,
 		couldHide: couldHideIn(comparison),
@@ -349,8 +365,9 @@ export function versionReplaysResponse(
 		...(comparison ? { comparison } : {}),
 		pairs: rows,
 		cases: asRecorded(
+			records,
+			Number(n),
 			caseSummariesOf(rows, [], undefined, picked),
-			Experiment.casesAsRecorded(records, Number(n)),
 		),
 		conversations,
 	};

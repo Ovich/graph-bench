@@ -61,6 +61,14 @@ test("a version replayed and not judged: its cases and both outputs, no result; 
 	expect(detail).toMatchObject({ a: "original", b: "v1" });
 	expect(detail.comparison).toBeUndefined();
 	expect(detail.versions.b?.why).toBe("it says: Monday it comes, thank you");
+	// each case as somebody reads it: what its conversation opens on, which turn of it this is, when
+	expect(detail.cases[1]?.recorded).toEqual({
+		opens: "question of r2",
+		said: "question of r2",
+		turn: 1,
+		turns: 1,
+		at: expect.any(String),
+	});
 	expect(detail.node?.name).toBe("write");
 	expect(detail.cases.map((each) => each.case).sort()).toEqual(
 		shop.cases().sort(),

@@ -5,7 +5,7 @@ import type {
 	SetupCase,
 	SetupView,
 } from "@graph-bench/contracts";
-import { Cases } from "../cases";
+import { Cases, runsRecorded } from "../cases";
 import { Experiment, type ExperimentShown, Overview } from "../experiment";
 import type { Records } from "../records";
 
@@ -70,7 +70,10 @@ export function setupResponse(
 				calls: found.calls,
 			}),
 		),
-		recordings: new Set(cases.map(({ sourceRun }) => sourceRun)).size,
+		recordings: runsRecorded(records, record.setup.file.read, {
+			openedAt: record.opened,
+			...(record.ended ? { endedAt: record.ended } : {}),
+		}),
 	};
 	return Response.json(view);
 }

@@ -212,7 +212,7 @@ export interface ExperimentLine {
 /** A conversation an experiment can take: one case of it, at one of its places (runs-cases-waves#D6). */
 export interface ConversationThere {
 	id: string;
-	/** Its first words. */
+	/** What it opens on: the person's first message. */
 	said: string;
 	/** Who or what it is, where the project's case tags group it (`group:nurse-12`). */
 	title?: string;
@@ -349,7 +349,7 @@ export interface SetupView {
 	/** The step its cases replay, and its graph. */
 	node?: { name: string; graph: string };
 	cases: SetupCase[];
-	/** How many recorded runs its cases come from. */
+	/** The runs recorded for it so far, whether a case was taken of them or not. */
 	recordings: number;
 }
 
