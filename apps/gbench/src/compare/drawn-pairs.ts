@@ -1,4 +1,5 @@
-// The pairs a comparison judges: the same case, a sample of each version.
+// The pairs a comparison judges: the same case, a sample of each version; and the name each keeps for good.
+import type { WaveCase } from "@graph-bench/contracts";
 import type { DrawnPair, SampleRecord } from "../records";
 
 /** A sample's draw number, the `<k>` its id ends on. */
@@ -14,6 +15,37 @@ const byCase = (samples: readonly SampleRecord[]) =>
 		(sample) => sample.caseName,
 	);
 
+/** What each wave added, as far as a pair's name goes. */
+export type AskedByWave = readonly (readonly Pick<
+	WaveCase,
+	"case" | "from" | "to"
+>[])[];
+
+/**
+ * A pair's name, by its case and its place in it from 0: numbered in the order they were asked, wave after wave, so one
+ * asked later takes the next number and moves no other. One nobody asked for comes after them all.
+ */
+export function pairNamesOf(
+	waves: AskedByWave,
+	replaysPerPair: 1 | 2 = 1,
+): (name: string, at: number) => string {
+	const names = new Map<string, string>();
+	const nameOf = (name: string, at: number): string => {
+		const key = `${name}\n${at}`;
+		const known = names.get(key) ?? `p${names.size + 1}`;
+		names.set(key, known);
+		return known;
+	};
+	const pairsIn = (replays: number) => Math.floor(replays / replaysPerPair);
+	for (const wave of waves)
+		for (const each of [...wave].sort((one, other) =>
+			one.case.localeCompare(other.case),
+		))
+			for (let at = pairsIn(each.from); at < pairsIn(each.to); at++)
+				nameOf(each.case, at);
+	return nameOf;
+}
+
 /**
  * The pairs judged: on each case both versions have, the k-th sample of one beside the k-th of the other. A version against
  * itself (a self-check) pairs its own samples two by two, so a case needs two.
@@ -22,23 +54,30 @@ export function drawnPairs(
 	a: readonly SampleRecord[],
 	b: readonly SampleRecord[],
 	isSelfCheck: boolean,
+	waves: AskedByWave = [],
 ): DrawnPair[] {
-	const pairs: [string, SampleRecord, SampleRecord][] = [];
+	const pairs: [string, number, SampleRecord, SampleRecord][] = [];
 	const firsts = byCase(a);
 	if (isSelfCheck)
 		for (const [of, held] of firsts)
 			for (let k = 0; k + 1 < held.length; k += 2)
-				pairs.push([of, held[k] as SampleRecord, held[k + 1] as SampleRecord]);
+				pairs.push([
+					of,
+					k / 2,
+					held[k] as SampleRecord,
+					held[k + 1] as SampleRecord,
+				]);
 	else
 		for (const [of, others] of byCase(b)) {
 			const held = firsts.get(of) ?? [];
 			for (let k = 0; k < Math.min(held.length, others.length); k++)
-				pairs.push([of, held[k] as SampleRecord, others[k] as SampleRecord]);
+				pairs.push([of, k, held[k] as SampleRecord, others[k] as SampleRecord]);
 		}
+	const nameOf = pairNamesOf(waves, isSelfCheck ? 2 : 1);
 	return pairs
 		.sort(([one], [other]) => one.localeCompare(other))
-		.map(([of, first, second], at) => ({
-			id: `p${at + 1}`,
+		.map(([of, at, first, second]) => ({
+			id: nameOf(of, at),
 			case: of,
 			a: first.id,
 			b: second.id,

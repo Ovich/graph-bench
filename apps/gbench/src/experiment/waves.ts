@@ -76,18 +76,27 @@ export const casesAskedOf = (setup: Asking, version: string): string[] => [
 export const confirmingOn = (
 	setup: Asking,
 	version: string,
-): ReadonlyMap<string, number> =>
-	wantedIn(
-		(version === setup.versions[0] ? setup.versions : [version]).flatMap(
-			(each) => setup.asked?.[each]?.confirm ?? [],
-		),
-	);
+): ReadonlyMap<string, number> => wantedIn(confirmingWavesOf(setup, version));
+
+const confirmingWavesOf = (setup: Asking, version: string): Wave[] =>
+	(version === setup.versions[0] ? setup.versions : [version])
+		.flatMap((each) => setup.asked?.[each]?.confirm ?? [])
+		.sort((one, other) => one.at.localeCompare(other.at));
 
 /** What each wave added: its cases, each with the replays it had before and those it was brought to. */
-export function addedByWave(setup: Asking, version: string): WaveCase[][] {
+export const addedByWave = (setup: Asking, version: string): WaveCase[][] =>
+	addedIn(wavesRunBy(setup, version), pickedOf(setup, version));
+
+/** The same on the cases that confirm a version. */
+export const confirmedByWave = (setup: Asking, version: string): WaveCase[][] =>
+	addedIn(confirmingWavesOf(setup, version), []);
+
+function addedIn(
+	waves: readonly Wave[],
+	picked: readonly string[],
+): WaveCase[][] {
 	const had = new Map<string, number>();
-	const picked = new Set(pickedOf(setup, version));
-	return wavesRunBy(setup, version).flatMap(({ cases, replays }) => {
+	return waves.flatMap(({ cases, replays }) => {
 		const added = cases.flatMap((name): WaveCase[] => {
 			const from = had.get(name) ?? 0;
 			if (from >= replays) return [];
@@ -97,7 +106,7 @@ export function addedByWave(setup: Asking, version: string): WaveCase[][] {
 					case: name,
 					from,
 					to: replays,
-					...(picked.has(name) ? { picked: true as const } : {}),
+					...(picked.includes(name) ? { picked: true as const } : {}),
 				},
 			];
 		});

@@ -1,11 +1,12 @@
 // A version's replays beside those of what it is judged against, case by case: every pair a comparison of the two will have, those still to be
 // replayed too, so that nothing moves from the first replay to the last answer.
 import { Cases } from "../cases";
+import { pairNamesOf } from "../compare";
 import type { ComparisonRecord, Records } from "../records";
 import { originalIn, referenceOf } from "./experiment-state";
 import { heldReplays } from "./held-replays";
 import { comparisonOf } from "./standing-comparison";
-import { pickedOf, wantedOf } from "./waves";
+import { addedByWave, pickedOf, wantedOf } from "./waves";
 
 export interface ReplayPair {
 	/** The one a comparison of them all gives it. */
@@ -49,6 +50,7 @@ export function replaysOf(
 	const cases = Cases.named(records, [...wanted.keys()]).sort((one, other) =>
 		one.name.localeCompare(other.name),
 	);
+	const nameOf = pairNamesOf(addedByWave(setup, version));
 	const pairs = cases
 		.flatMap(({ name }) => {
 			const sides = [on(name, against), on(name, version)] as const;
@@ -63,14 +65,15 @@ export function replaysOf(
 				return found?.sampleId;
 			});
 			return Array.from({ length: most }, (_, at) => ({
+				id: nameOf(name, at),
 				case: name,
 				a: a?.(at),
 				b: isAlone ? undefined : b?.(at),
 			}));
 		})
 		.map(
-			(each, at): ReplayPair => ({
-				id: `p${at + 1}`,
+			(each): ReplayPair => ({
+				id: each.id,
 				case: each.case,
 				...(each.a ? { a: each.a } : {}),
 				...(each.b ? { b: each.b } : {}),
@@ -101,7 +104,7 @@ export function pairsSince(
 	)
 		return [];
 	const drawn = Map.groupBy(setup.pairs, (each) => each.case);
-	return [...Map.groupBy(replays.pairs, (each) => each.case)]
-		.flatMap(([name, pairs]) => pairs.slice(drawn.get(name)?.length ?? 0))
-		.map((each, at) => ({ ...each, id: `w${at + 1}` }));
+	return [...Map.groupBy(replays.pairs, (each) => each.case)].flatMap(
+		([name, pairs]) => pairs.slice(drawn.get(name)?.length ?? 0),
+	);
 }

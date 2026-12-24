@@ -302,7 +302,7 @@ test("a later wave under way: its pairs beside those judged, from its first repl
 		(await pairDetailResponse(
 			shop.records,
 			`${newest()}`,
-			"w1",
+			"p7",
 		).json()) as PairDetail;
 	const earlyPairs: Promise<PairDetail>[] = [];
 	shop.ways.onReplay = () => {
@@ -315,9 +315,9 @@ test("a later wave under way: its pairs beside those judged, from its first repl
 	expect(
 		during?.pairs.slice(6).map(({ id, toReplay }) => [id, toReplay]),
 	).toEqual([
-		["w1", true],
-		["w2", true],
-		["w3", true],
+		["p7", true],
+		["p8", true],
+		["p9", true],
 	]);
 	expect(during?.cases).toHaveLength(3);
 	const pair = (await Promise.all(earlyPairs)).at(-1);
@@ -325,5 +325,7 @@ test("a later wave under way: its pairs beside those judged, from its first repl
 	expect(pair?.judgements).toEqual([]);
 	const after = await read();
 	expect(after.pairs).toHaveLength(9);
-	expect(after.pairs.some(({ id }) => id.startsWith("w"))).toBe(false);
+	expect(new Set(after.pairs.map(({ id }) => id))).toEqual(
+		new Set(during?.pairs.map(({ id }) => id)),
+	);
 });

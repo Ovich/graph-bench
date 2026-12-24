@@ -15,7 +15,7 @@ import type {
 } from "../records";
 import { shuffled, sideByLot } from "./by-lot";
 import { type CheckMark, isBuiltIn, marksOf } from "./checks";
-import { drawnPairs } from "./drawn-pairs";
+import { type AskedByWave, drawnPairs } from "./drawn-pairs";
 import { handedOutAsOf, replyIdOf, shownLinesOf } from "./hand-outs";
 import {
 	answersNameOf,
@@ -61,6 +61,8 @@ export interface DrawAsked {
 	/** What each case counts as; those of them picked by name, never counted. */
 	threads: Record<string, string>;
 	picked?: readonly string[];
+	/** What each wave of `b` added: the order its pairs are named in. */
+	waves?: AskedByWave;
 	/** Each version's cases with no sample, or fewer than asked for. */
 	missing?: ComparisonSetup["missing"];
 	folder: string;
@@ -674,7 +676,12 @@ const DRAW_BY_GRADER = {
 /** The comparison of `asked.a` and `asked.b` on their samples, drawn whole. */
 export function drawComparison(asked: DrawAsked): Drawn {
 	const isSelfCheck = asked.a === asked.b;
-	const pairs = drawnPairs(asked.samples.a, asked.samples.b, isSelfCheck);
+	const pairs = drawnPairs(
+		asked.samples.a,
+		asked.samples.b,
+		isSelfCheck,
+		asked.waves,
+	);
 	const byId = new Map(
 		[...asked.samples.a, ...asked.samples.b].map((each) => [each.id, each]),
 	);

@@ -353,7 +353,7 @@ export function pairDetailResponse(
 	const pair = record?.setup.pairs.find((each) => each.id === pairId);
 	const since = record && Experiment.pairsSince(records, record);
 	const asked = since?.find((each) => each.id === pairId);
-	if (record && asked)
+	if (record && !pair && asked)
 		return pairResponse(records, asked, {
 			judgements: [],
 			...readersOf(records, record.setup.criteria, asked),

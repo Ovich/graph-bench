@@ -11,6 +11,7 @@ import { selfCommand } from "../lib/self-command";
 import type { VerbContext } from "../lib/verb-handler";
 import {
 	type ComparisonRecord,
+	type DrawnPair,
 	type JudgementRecord,
 	type Records,
 	type SampleRecord,
@@ -23,7 +24,7 @@ import {
 	type Scripts,
 } from "./comparison-draw";
 import { judgesRead } from "./comparison-state";
-import { drawnPairs } from "./drawn-pairs";
+import { type AskedByWave, drawnPairs } from "./drawn-pairs";
 import { recordedHandOutOf } from "./hand-outs";
 import {
 	answersIn,
@@ -48,6 +49,8 @@ export interface JudgedExperiment {
 		version: string,
 		of: Pick<Sides, "b" | "isConfirming">,
 	) => ReadonlyMap<string, number>;
+	/** What each wave of `b` added, on the cases a comparison of it reads: the order its pairs are named in. */
+	askedByWave?: (of: Pick<Sides, "b" | "isConfirming">) => AskedByWave;
 	/** The cases a version was given by name before it drew them: judged, never counted. */
 	pickedBy?: (version: string) => readonly string[];
 	references?: Record<string, unknown>;
@@ -247,6 +250,7 @@ function drawAskedOf(records: Records, asked: Asked, n: number): DrawAsked {
 			: {}),
 		bar: verdictBarOf(records, { ...asked, cases: Object.keys(threads) }, n),
 		threads,
+		waves: experiment.askedByWave?.(asked) ?? [],
 		picked: asked.isConfirming
 			? []
 			: (experiment.pickedBy?.(asked.b) ?? []).filter((name) => threads[name]),
@@ -296,6 +300,10 @@ function drawnFor({ records }: Context, asked: Asked, n: number) {
 	return drawn;
 }
 
+/** Pairs whatever they are named: drawn before a pair kept its name, a comparison keeps its own. */
+const unnamed = (pairs: readonly DrawnPair[]) =>
+	pairs.map(({ case: of, a, b }) => ({ case: of, a, b }));
+
 /** Whether the comparison was drawn as it would be now: the same pairs, questions and references. */
 function isAsDrawn(asked: Asked, { setup }: ComparisonRecord): boolean {
 	const { a, b, samples, experiment } = asked;
@@ -309,7 +317,10 @@ function isAsDrawn(asked: Asked, { setup }: ComparisonRecord): boolean {
 			JSON.parse(JSON.stringify(experiment.criteria)),
 			setup.criteria,
 		) &&
-		Bun.deepEquals(drawnPairs(samples.a, samples.b, a === b), setup.pairs)
+		Bun.deepEquals(
+			unnamed(drawnPairs(samples.a, samples.b, a === b)),
+			unnamed(setup.pairs),
+		)
 	);
 }
 

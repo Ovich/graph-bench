@@ -3,7 +3,13 @@ import type { ExperimentState, WorkOn } from "@graph-bench/contracts";
 import type { JudgedExperiment } from "../compare";
 import type { ExperimentRecord, Records, SampleRecord } from "../records";
 import { rubricsOf } from "./rubric-history";
-import { confirmingOn, pickedOf, wantedOf } from "./waves";
+import {
+	addedByWave,
+	confirmedByWave,
+	confirmingOn,
+	pickedOf,
+	wantedOf,
+} from "./waves";
 
 export const experimentAddress = (n: number): string => `exp:${n}`;
 
@@ -155,6 +161,8 @@ export function judgedOf(
 		})),
 		askedOn: (version, { b, isConfirming }) =>
 			isConfirming ? confirmingOn(setup, b) : wantedOf(setup, version),
+		askedByWave: ({ b, isConfirming }) =>
+			isConfirming ? confirmedByWave(setup, b) : addedByWave(setup, b),
 		pickedBy: (version) => pickedOf(setup, version),
 		...(references ? { references } : {}),
 		samplesOf: (version) => samplesOf(records, n, version),
