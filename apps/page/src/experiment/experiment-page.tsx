@@ -111,6 +111,48 @@ export function placeRead(
 	};
 }
 
+/** What a place left open was read from: the version whose result it was as it opened, and its comparison by now. */
+interface ReadSoFar {
+	of: string;
+	resultOf?: string | undefined;
+	comparison?: number | undefined;
+}
+
+/** Where a page left open reads from: opened on a version's result, it goes on with that version's result, on whichever
+ * questions the next is judged; with a pair open, it stays where it was read (F40). */
+export function placeFollowed(
+	experiment: OverviewExperiment,
+	place: ExperimentPlace,
+	before: ReadSoFar | undefined,
+): { read: ExperimentPlace; soFar: ReadSoFar } {
+	const of = `${openedIn(place)}`;
+	const { comparison } = place;
+	const soFar: ReadSoFar =
+		before?.of === of
+			? before
+			: {
+					of,
+					resultOf:
+						comparison === undefined
+							? undefined
+							: experiment.versions.find(({ result }) => result === comparison)
+									?.name,
+				};
+	const isPairOpen = caseOpenIn(place) !== undefined;
+	const now =
+		comparison === undefined
+			? undefined
+			: isPairOpen
+				? soFar.comparison
+				: experiment.versions.find(({ name }) => name === soFar.resultOf)
+						?.result;
+	const read = placeRead(
+		experiment,
+		now === undefined ? place : { ...place, comparison: now },
+	);
+	return { read, soFar: { ...soFar, comparison: read.comparison } };
+}
+
 /** The row a place opens: a pair's, or the first of the case it names (F21). */
 export const rowOfPlace = (
 	rows: readonly PairRow[],
@@ -249,10 +291,11 @@ export function ExperimentPage(props: {
 		version.version === undefined
 			? undefined
 			: versionMissOf(experiment, version.version);
+	const soFar = useRef<ReadSoFar>(undefined);
+	const followed = placeFollowed(experiment, props.place, soFar.current);
+	soFar.current = followed.soFar;
 	const path =
-		opened === undefined || versionMiss
-			? undefined
-			: pathOf(placeRead(experiment, props.place));
+		opened === undefined || versionMiss ? undefined : pathOf(followed.read);
 	const { reading, retry } = useRetriedRead<ComparisonDetail>(
 		path,
 		props.liveSeq,
@@ -267,7 +310,13 @@ export function ExperimentPage(props: {
 				? ahead.current.detail
 				: undefined,
 	);
-	const problem = reading && "problem" in reading ? reading.problem : undefined;
+	/** One that is there and didn't answer takes nothing away: what was read stands until the next read (F40). */
+	const problem =
+		reading &&
+		"problem" in reading &&
+		(!lastRead || isNotThere(reading.problem))
+			? reading.problem
+			: undefined;
 	const inOrder = useMemo(
 		() => lastRead && decidingFirst(lastRead),
 		[lastRead],

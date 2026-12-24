@@ -6,11 +6,14 @@ import { join } from "node:path";
 import type { ComparisonDetail } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { showComparisonAnswer } from "../compare/comparison-show";
-import { comparisonDetailResponse } from "../instance/comparison-route";
+import {
+	comparisonDetailResponse,
+	versionReplaysResponse,
+} from "../instance/comparison-route";
 import { git } from "../lib/git-fixture";
 import { ReplayEnded } from "../replay";
 import { Overview } from "./overview";
-import { answerJudgeFile, type Shop, shopWith } from "./shop.fixture";
+import { answerJudgeFile, FILE, type Shop, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 
 setDefaultTimeout(60_000);
@@ -117,6 +120,44 @@ test("V1-4: while a new wave is replayed then judged, the version keeps its last
 	expect(seen(shop).comparisons.map(({ n, tookOn }) => [n, tookOn])).toEqual([
 		[after, [before]],
 	]);
+});
+
+test("F40: a new wave judged on questions changed since: no case leaves the version's list or the original's, at any moment, on whichever comparison the page still reads", async () => {
+	const shop = await started({ conversations: 7 });
+	await shop.judged(shop.tryIt("original", { cases: "7" }));
+	const made = shop.worktree("a", SOONER);
+	await shop.judged(shop.tryIt(made, { cases: "r3" }));
+	const before = versionSeen(shop, "v1")?.result as number;
+	shop.write(
+		FILE.replace(
+			"    kind:",
+			"    facts: { yes or no: Does it promise only what it can keep? }\n    kind:",
+		),
+	);
+	const reads: Promise<ComparisonDetail>[] = [];
+	const originals: Promise<ComparisonDetail>[] = [];
+	const read = () => {
+		reads.push(detailOf(shop, before));
+		originals.push(
+			versionReplaysResponse(
+				shop.records,
+				"1",
+				"original",
+			).json() as Promise<ComparisonDetail>,
+		);
+	};
+	await watched(
+		shop,
+		() => shop.judged(shop.tryIt("v1", { cases: "6" })),
+		read,
+	);
+	read();
+	expect(versionSeen(shop, "v1")?.result).toBeGreaterThan(before);
+	const counted = async (its: typeof reads) => [
+		...new Set((await Promise.all(its)).map(({ cases }) => cases.length)),
+	];
+	expect(await counted(reads)).toEqual([7]);
+	expect(await counted(originals)).toEqual([7]);
 });
 
 test("SH-13: while a line is judged, a question answered in one order alone is counted by no reader, as its pairs say they are with the judges", async () => {
