@@ -16,7 +16,7 @@ import {
 	budgetAwaited,
 	isBeforeFirstVersion,
 	NO_EXPERIMENT,
-	originalWordsOf,
+	ORIGINAL_WORDS,
 } from "./before-first-version";
 import { CaseCover, casesIn } from "./case-cover";
 import type { ExperimentPlace } from "./experiment-places";
@@ -99,12 +99,11 @@ function WhatChanged(props: {
 }) {
 	const { version } = props;
 	if (version.original)
-		return (
-			<span className="xp-faint">{originalWordsOf(props.experiment)}</span>
-		);
+		return <span className="xp-faint">{ORIGINAL_WORDS}</span>;
 	return (
 		<span className="xp-what">
 			<span>{version.why}</span>
+			{version.against && <small>against {version.against}</small>}
 			<DecidedTag decided={version.decided} />
 			{version.earlierQuestions && <Tag>earlier rubric</Tag>}
 			{!version.progress && (
@@ -115,7 +114,7 @@ function WhatChanged(props: {
 }
 
 /** Its result in one word, from its first case judged on, however few (runs-cases-waves#D43). It stays while more of its cases
- * run. Read against another version than the original, it says which beside it. */
+ * run. */
 export function ResultWord({ experiment, version }: Shown) {
 	if (version.original) return null;
 	const verdict = decidingOf(resultVerdictsOf(experiment, version));
@@ -127,12 +126,9 @@ export function ResultWord({ experiment, version }: Shown) {
 	}
 	const { word, mark, tone } = resultOf(verdict);
 	return (
-		<span className="result-word">
-			<Tag tone={tone} title={toldOf(verdict)}>
-				{[mark, word].filter(Boolean).join(" ")}
-			</Tag>
-			{version.against && <small>against {version.against}</small>}
-		</span>
+		<Tag tone={tone} title={toldOf(verdict)}>
+			{[mark, word].filter(Boolean).join(" ")}
+		</Tag>
 	);
 }
 
@@ -205,8 +201,6 @@ const INTERVAL = { fills: true, width: 133, least: 87, givesWay: 4 };
 const RESULT = { width: 118, least: 92, givesWay: 1 };
 /** The squares go over more lines before they take the interval's room. */
 const CASES = { least: 76, most: 320, givesWay: 2 };
-/** With what it is read against beside it, where one is not against the original; under it in a narrow list. */
-const RESULT_AGAINST = { ...RESULT, width: 192, givesWay: 3 };
 
 export const versionColumnsOf = (
 	experiment: OverviewExperiment,
@@ -228,6 +222,8 @@ export const versionColumnsOf = (
 				),
 			},
 		];
+	const itself =
+		experiment.versions.find(({ original }) => original)?.itself ?? [];
 	return [
 		cases,
 		{
@@ -235,19 +231,22 @@ export const versionColumnsOf = (
 			head: <IntervalHead />,
 			...INTERVAL,
 			cell: (version) => {
-				const { original, itself = [] } = version;
-				const verdict = decidingOf(
-					original ? itself : resultVerdictsOf(experiment, version),
+				const verdict = version.original
+					? undefined
+					: decidingOf(resultVerdictsOf(experiment, version));
+				// before a result, how far the original moves against itself
+				return (
+					<ListedInterval
+						verdict={verdict ?? decidingOf(itself)}
+						isBandAlone={!verdict}
+					/>
 				);
-				return <ListedInterval verdict={verdict} isBandAlone={original} />;
 			},
 		},
 		{
 			key: "result",
 			head: "Result",
-			...(experiment.versions.some(({ against }) => against)
-				? RESULT_AGAINST
-				: RESULT),
+			...RESULT,
 			cell: (version) => (
 				<ResultWord experiment={experiment} version={version} />
 			),

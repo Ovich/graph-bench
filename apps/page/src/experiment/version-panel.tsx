@@ -383,6 +383,9 @@ export function VersionPanel(props: {
 				<div className="xp-block">
 					<CriterionGrid
 						detail={detail}
+						itself={
+							experiment.versions.find(({ original }) => original)?.itself
+						}
 						choice={props.choice}
 						onShow={() => intoView(cases.current)}
 						{...(comparison?.beside

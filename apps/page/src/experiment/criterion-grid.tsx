@@ -9,6 +9,7 @@ import {
 	type CriterionVerdict,
 	hasResult,
 	NOT_JUDGED,
+	type OverviewVerdict,
 	type Way,
 } from "@graph-bench/contracts";
 import { type ReactNode, useState } from "react";
@@ -127,7 +128,7 @@ const RESULT_LEAST = 76;
 const BESIDE_MARK = 28;
 
 export function criterionColumnsOf(
-	{ detail, choice, onShow, onBeside }: GridProps,
+	{ detail, itself, choice, onShow, onBeside }: GridProps,
 	form: Form,
 ): GridColumn<CriterionVerdict>[] {
 	const { judges, comparison, a, b } = detail;
@@ -285,7 +286,11 @@ export function criterionColumnsOf(
 			cell: (verdict) => (
 				<span className="interval-room">
 					<IntervalCell
-						verdict={verdict}
+						verdict={{
+							spread: itself?.find(({ reading }) => reading === verdict.reading)
+								?.spread,
+							...verdict,
+						}}
 						cases={detail.cases}
 						a={a}
 						b={b}
@@ -329,6 +334,8 @@ export function criterionColumnsOf(
 
 interface GridProps {
 	detail: ComparisonDetail;
+	/** The original against itself: how far each question's scale moves before a result. */
+	itself?: readonly OverviewVerdict[] | undefined;
 	/** Which cases are listed under it. */
 	choice: CaseChoice;
 	/** The cases were chosen from here: they are brought into view. */

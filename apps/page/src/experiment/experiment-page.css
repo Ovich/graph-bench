@@ -1044,9 +1044,8 @@
 	color: var(--ink);
 	font-weight: 500;
 }
-/* in a narrow list what stands beside goes under: the count under its squares, the side under the result */
-.cases-tried,
-.result-word {
+/* in a narrow list the count goes under its squares */
+.cases-tried {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 2px 8px;
@@ -1064,7 +1063,7 @@
 .cases-tried small {
 	min-width: 56px;
 }
-.result-word > *,
+.xp-what small,
 .cases-tried small {
 	flex: none;
 	color: var(--mute);

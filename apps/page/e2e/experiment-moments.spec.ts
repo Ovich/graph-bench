@@ -196,7 +196,7 @@ test("under six cases a press on a count shows the cases that have such a replay
 		await expect(panel.locator(".xp-case")).toContainText("run-043");
 		await page.getByTestId("version-original").click();
 		await expect(panel.locator(".xp-case")).toHaveCount(3);
-		await expect(panel).toContainText("the code as it was");
+		await expect(panel).toContainText("your app as it is today");
 	});
 });
 

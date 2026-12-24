@@ -25,11 +25,8 @@ export const isBeforeFirstVersion = ({
 	versions,
 }: OverviewExperiment): boolean => versions.every(({ original }) => original);
 
-/** What the original is: the app now, and, with a version beside it, as it was. */
-export const originalWordsOf = (experiment: OverviewExperiment): string =>
-	isBeforeFirstVersion(experiment)
-		? "your app as it is today"
-		: "the code as it was";
+/** What the original is, before a version and beside it. */
+export const ORIGINAL_WORDS = "your app as it is today";
 
 const originalStageOf = ({ versions }: OverviewExperiment) =>
 	versions.find(({ original }) => original)?.stage;

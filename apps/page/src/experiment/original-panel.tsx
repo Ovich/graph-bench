@@ -10,7 +10,7 @@ import {
 } from "@graph-bench/contracts";
 import { useMemo, useRef } from "react";
 import { countOf } from "../lib/amount-words";
-import { originalWordsOf } from "./before-first-version";
+import { ORIGINAL_WORDS } from "./before-first-version";
 import { type CaseChoice, CaseList } from "./case-list";
 import { judgingOf } from "./now-doing";
 import { OriginalGrid } from "./original-grid";
@@ -20,7 +20,6 @@ import { Shadow } from "./shadow";
 import { CloseButton, Standing } from "./version-panel";
 
 const OriginalHead = (props: {
-	experiment: OverviewExperiment;
 	original: OverviewVersion;
 	/** Judged, or being: two replays of it against each other. */
 	comparison: OverviewComparison | undefined;
@@ -30,7 +29,7 @@ const OriginalHead = (props: {
 	<>
 		<header className="xp-top" data-component="VersionHead" tabIndex={-1}>
 			<code>original</code>
-			<h2>{originalWordsOf(props.experiment)}</h2>
+			<h2>{ORIGINAL_WORDS}</h2>
 			{props.onClose && (
 				<span className="xp-steps">
 					<CloseButton what="original" onClose={props.onClose} />
@@ -92,7 +91,6 @@ export function OriginalPanel(props: {
 	return (
 		<>
 			<OriginalHead
-				experiment={experiment}
 				original={original}
 				comparison={experiment.comparisons.find(
 					({ n }) => n === detail?.comparison?.n,

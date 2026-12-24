@@ -95,7 +95,7 @@ test("the versions newest first: what each changed and what got worse in red, it
 		"v2 warmer words must not get worse: 1 got worse ▲ better",
 	);
 	expect(v2).toContain('aria-current="true"');
-	expect(textOf(original ?? "")).toBe("original the code as it was");
+	expect(textOf(original ?? "")).toBe("original your app as it is today");
 });
 
 test("the original's row opens on its cases; its axis is there from the start, its band once it was read against itself, its result never", () => {
@@ -115,11 +115,15 @@ test("the original's row opens on its cases; its axis is there from the start, i
 	expect(original).toMatch(/NoiseBand" style="left:40%;width:2\d/);
 	// neither bar nor score nor word: it is no result
 	expect(original).not.toMatch(/<[ib] (?:class|style)/);
-	expect(textOf(original ?? "")).toBe("original the code as it was");
+	expect(textOf(original ?? "")).toBe("original your app as it is today");
 	expect(placeOf(held, held.versions[0] as OverviewVersion)).toEqual({
 		experiment: 1,
 		version: "original",
 	});
+	// a version with no result yet has that band on its axis, and nothing else
+	const waiting = rowsOf(listOf({ ...held, comparisons: [] }))[1];
+	expect(waiting).toMatch(/NoiseBand" style="left:40%;width:2\d/);
+	expect(waiting).not.toMatch(/<[ib] (?:class|style)/);
 });
 
 test("the original judged against itself: its row says what it is, its line how far (runs-cases-waves#D37)", () => {
@@ -133,7 +137,7 @@ test("the original judged against itself: its row says what it is, its line how 
 			: each,
 	);
 	const row = rowsOf(listOf({ ...experiment, versions }))[3] ?? "";
-	expect(textOf(row)).toBe("original the code as it was");
+	expect(textOf(row)).toBe("original your app as it is today");
 	expect(row).toContain("IntervalPlot");
 });
 
@@ -215,7 +219,7 @@ test("a version judged before the questions changed is tagged, one read against 
 		"v2 warmer words earlier rubric ▲ better",
 	);
 	expect(textOf(rowWith([tone], { against: "v3" }))).toBe(
-		"v2 warmer words ▲ better against v3",
+		"v2 warmer words against v3 ▲ better",
 	);
 });
 
@@ -980,7 +984,7 @@ test("a picked case is marked, counted as any other", () => {
 	expect(casesOf([])).not.toContain("picked");
 });
 
-test("the original opened: the code as it was, its four steps, its own answers with no result, its cases with its replays", () => {
+test("the original opened: the app as it is, its four steps, its own answers with no result, its cases with its replays", () => {
 	const held: OverviewExperiment = {
 		...experiment,
 		versions: experiment.versions.map((each) =>
@@ -1034,7 +1038,7 @@ test("the original opened: the code as it was, its four steps, its own answers w
 		/>,
 	);
 	const said = textOf(html);
-	expect(said).toStartWith("original the code as it was × judged");
+	expect(said).toStartWith("original your app as it is today × judged");
 	expect(said).toMatch(
 		/judged 18 Dec, 11:00 your app not seen yet cases 6 recorded original replays done/,
 	);
