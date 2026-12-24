@@ -291,15 +291,27 @@ function Opened({ held = withReplays }: { held?: OverviewExperiment }) {
 test("its panel has every question and every case from the start, its replays to open; its result in the CLI's words, not judged (SH3-10, V6-1)", () => {
 	const html = renderToStaticMarkup(<Opened />);
 	expect(textOf(html)).toBe(
-		"v4 · not judged ‹ 3 of 3 › × against original 30 pairs to label 8 comparisons ▾ not judged Criterion Result Worse Same Better Score Confidence interval tone · not judged too few conversations · 0 of 1 judged Must not get worse length · not judged Cases 2 cases from 1 conversation show all · 3 by recorded name ↑ case · pair original → v4 tone length Δ c1 p1 not judged yet p2 not judged yet c2 p3 not replayed yet",
+		"v4 · not judged ‹ 3 of 3 › × against original 1 comparison ▾ 30 pairs to label not judged Criterion Result Worse Same Better Score Confidence interval tone · not judged too few conversations · 0 of 1 judged Must not get worse length · not judged Cases 2 cases from 1 conversation show all · 3 by recorded name ↑ case · pair original → v4 tone length Δ c1 p1 not judged yet p2 not judged yet c2 p3 not replayed yet",
 	);
 	expect(html.match(/class="ab out to-come"/g)).toHaveLength(1);
 	expect(html.match(/class="ab to-come" title="not judged yet"/g)).toHaveLength(
 		2,
 	);
 	expect(html).toMatch(/aria-pressed="true" data-pair="p2"/);
-	// its place is kept, and nobody sees it
-	expect(html).toMatch(/class="xp-to-come" aria-hidden="true">8 comparisons ▾/);
+});
+
+test("F10: the comparison to come is counted from the start, its line in the list not judged and opening nothing", () => {
+	const html = renderToStaticMarkup(
+		<ComparisonsGrid
+			experiment={withReplays}
+			against="original"
+			sides={[]}
+			onComparison={() => {}}
+		/>,
+	);
+	expect(textOf(rowsOf(html)[1] ?? "")).toMatch(/^original .*not judged$/);
+	expect(rowsOf(html)[1]).not.toContain("<button");
+	expect(html).not.toContain("data-testid");
 });
 
 test("a long run: the newest ten, any confirmed and the one open wherever they stand, the rest behind how many they are", () => {
@@ -404,6 +416,7 @@ test("what a version is read against: the original first, another version, its c
 	const list = renderToStaticMarkup(
 		<ComparisonsGrid
 			experiment={experiment}
+			against="original"
 			sides={sidesOf(experiment, "v2", 6)}
 			shown={6}
 			onComparison={() => {}}
@@ -453,12 +466,12 @@ test("one version: what it changed, what it is read against, its code; nothing o
 		'<span class="xp-to-come" aria-hidden="true">30 pairs to label</span>',
 	);
 	expect(textOf(panelOf({}, { toLabel: 12 }))).toContain("12 pairs to label");
-	// before any comparison they follow the link before them, the comparisons' place after them
+	// F10: the comparison to come is counted before them
 	expect(
 		textOf(
 			renderToStaticMarkup(<Opened held={{ ...withReplays, toLabel: 12 }} />),
 		),
-	).toContain("against original 12 pairs to label 8 comparisons ▾");
+	).toContain("against original 1 comparison ▾ 12 pairs to label");
 });
 
 test("judges still at work, replays that failed and a check that broke are said beside it", () => {

@@ -47,6 +47,10 @@ function placeOf(stage: ExperimentStage, at: number): string {
 	return stage.halt ? "halt" : "now";
 }
 
+/** F10: judged a wave at a time, its judging is under way while the next one is replayed. */
+const isJudgingOn = ({ at, halt, judged }: ExperimentStage) =>
+	judged !== undefined && at < 3 && !halt;
+
 const toneOf = (stage: ExperimentStage) =>
 	stage.halt
 		? " halt"
@@ -125,8 +129,8 @@ const namesOf = (version: string) => [
 /** Those the original goes through by itself. */
 const ORIGINAL_STAGES = [0, 1, 3];
 
-/** `13 of 16 replays` while they come in, then `16 replays`; `reused` where none was sent for this version; `18 so
- * far` while a further wave is replayed. */
+/** `13 of 16 replays` while they come in, then `16 replays`; `reused` where none was sent for this version; `18
+ * judgments so far` while a further wave is replayed: how many it takes is known once its replays are in. */
 function countOf(
 	stage: ExperimentStage,
 	at: number,
@@ -144,7 +148,7 @@ function countOf(
 	if (at === 3 && judged && stage.at < at)
 		return judged.done < judged.of
 			? `${judged.done} of ${judged.of} ${unit}`
-			: `${judged.done.toLocaleString("en")} so far`;
+			: `${judged.done.toLocaleString("en")} ${unit} so far`;
 	const coming = isStarting(stage) ? undefined : stillComingOf(stage, at);
 	if (coming) return `${coming.done} of ${coming.of} ${unit}`;
 	if (place === "done")
@@ -218,7 +222,8 @@ export function StageSteps(props: {
 		>
 			{namesOf(props.version).map((name, at, names) => {
 				if (props.isOriginal && !ORIGINAL_STAGES.includes(at)) return null;
-				const standing = placeOf(stage, at);
+				const standing =
+					at === 3 && isJudgingOn(stage) ? "now" : placeOf(stage, at);
 				const isLeft = props.isAtRest && standing === "now";
 				const place = isLeft ? "" : standing;
 				const count =
@@ -283,7 +288,11 @@ export function StageSteps(props: {
 											},
 										}
 									: {})}
-								late={place === "now" ? lateWords(stage, now) : undefined}
+								late={
+									place === "now" && at <= stage.at
+										? lateWords(stage, now)
+										: undefined
+								}
 								waitsOn={!place && stage.halt ? names[stage.at] : undefined}
 							/>
 						</span>

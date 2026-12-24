@@ -310,9 +310,13 @@ test("V1-30: while a further wave is replayed the judging box keeps what is judg
 			],
 		},
 	};
-	expect(boxesOf(stage)[3]).toBe("judging · 18 so far");
+	expect(boxesOf(stage)[3]).toBe("now · judging · 18 judgments so far");
+	// a line stopped there, or none at work: nothing of it is under way
+	expect(
+		boxesOf({ ...stage, halt: { cause: "TypeError", who: "agent" } })[3],
+	).toBe("judging · 18 judgments so far");
 	expect(boxesOf({ judged: { ...stage.judged, of: 60 } })[3]).toBe(
-		"judging · 18 of 60 judgments",
+		"now · judging · 18 of 60 judgments",
 	);
 	const html = renderToStaticMarkup(
 		<StageSteps
