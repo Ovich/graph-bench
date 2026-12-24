@@ -344,16 +344,25 @@ export const replaysWordsOf = (
 		: "";
 };
 
-/** `12 cases`; with some picked for the version, those counted and those out of the count, `8 cases, 1 picked`; `1 case,
- * picked` while there are no others (runs-cases-waves#D4). */
+/** `12 cases`; how many of them were picked for the version, which count as any other (runs-cases-waves#D38): `8 cases, 2 of
+ * them picked`, `6 cases, all picked`, `1 case, picked`. */
 const countedWordsOf = (
 	cases: number,
 	picked: number,
-	conversations: number,
+	counted: number,
 ): string =>
-	picked && picked < cases
-		? `${casesWordsOf(cases - picked, conversations)}, ${picked} picked`
-		: `${casesWordsOf(cases, conversations)}${picked ? ", picked" : ""}`;
+	[
+		casesWordsOf(cases, counted),
+		...(picked
+			? [
+					picked < cases
+						? `${picked} of them picked`
+						: cases > 1
+							? "all picked"
+							: "picked",
+				]
+			: []),
+	].join(", ");
 
 /** The room `picked` takes after a case's name. */
 const PICKED_WORD = 56;

@@ -954,6 +954,20 @@
 .xp-top > .xp-in-round {
 	flex-shrink: 1000;
 }
+/* on how many cases a first look rests, and beside the interval's name in the results */
+:is(.xp-looked-on, .on-part) {
+	color: var(--mute);
+	font: 400 var(--t2) var(--sans);
+}
+.xp-looked-on {
+	min-width: 0;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.xp-top > .xp-looked-on {
+	flex-shrink: 1000;
+}
 /* the two on one line: the row is as high before as after */
 .xp-result-line {
 	display: flex;

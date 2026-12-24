@@ -155,7 +155,9 @@ test("what can be shown, each with how many there are: what has none is not offe
 		"a check fails · 0",
 	]);
 	// a number pressed in the results, in its words
-	expect(words({ went: "worse", on: "tone" })[1]).toBe("tone worse · 1 case");
+	expect(words({ replayWent: "better", on: "tone" })[1]).toBe(
+		"tone better · 1 case",
+	);
 });
 
 test("a question neither side answered is one dash, never two with an arrow", () => {
@@ -221,7 +223,7 @@ const orderIn = (html: string) =>
 
 test("each case is a grid: its name and its paired difference on its head line, its pairs under it, the criteria named once over all; unstable marked", () => {
 	const html = renderToStaticMarkup(<Listed />);
-	expect(html).toContain("4 cases from 1 conversation · 1 replay each");
+	expect(html).toContain("4 cases, counted as 1 · 1 replay each");
 	expect(html).not.toContain("1 pair<");
 	expect(html).toContain("Δ −1.00");
 	expect(html).toContain("Δ +0.50");

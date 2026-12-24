@@ -90,7 +90,7 @@ test("a question not judged has its noise band's two marks, no interval and no w
 	expect(row).toMatch(/<span class="xp-mute">· <\/span>not judged/);
 });
 
-test("nothing judged: the question to improve says how few are, however many will be; the others their axis", () => {
+test("nothing judged: every question has its axis from the start, the one to improve too, and no words", () => {
 	const none = { deltas: [], standing: "not judged yet" as const };
 	const html = renderToStaticMarkup(
 		<CriterionGrid
@@ -111,9 +111,7 @@ test("nothing judged: the question to improve says how few are, however many wil
 		/>,
 	);
 	const [, main = "", guard = ""] = html.split('data-line="');
-	expect(main.replace(/<[^>]*>/g, "")).toContain(
-		"too few conversations · 0 of 8 judged",
-	);
-	expect(main).not.toContain("IntervalPlot");
+	expect(main.replace(/<[^>]*>/g, "")).toContain("not judged");
+	expect(main).toContain("IntervalPlot");
 	expect(guard).toContain("IntervalPlot");
 });

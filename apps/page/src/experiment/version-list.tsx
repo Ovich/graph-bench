@@ -21,7 +21,7 @@ import { QuestionGrid } from "./question-grid";
 import { decidingOf } from "./questions";
 import { StageTrack } from "./stage";
 import { stepOf } from "./steps";
-import { resultOf, toldOf } from "./verdict-figures";
+import { FIRST_LOOK, resultOf, toldOf } from "./verdict-figures";
 import { Tag } from "./verdict-parts";
 
 type Decided = NonNullable<OverviewVersion["decided"]>;
@@ -110,21 +110,39 @@ function WhatChanged(props: {
 	);
 }
 
-/** Its result in one word, or how its replays went while too few conversations are counted (runs-cases-waves#D5). */
+/** Its result in one word, from its first case judged on; under six it is a first look, on how many said beside it
+ * (runs-cases-waves#D43). */
 export function ResultWord(props: {
 	experiment: OverviewExperiment;
 	version: OverviewVersion;
+	/** In the list: its count short, whole in its tooltip; the row stays as high. */
+	isShort?: boolean;
 }) {
 	const { version } = props;
-	if (isJudging(version)) return <Tag>· judging</Tag>;
-	if (version.original) return null;
-	const verdict = decidingOf(resultVerdictsOf(props.experiment, version));
-	if (!verdict) return version.unjudged ? <Tag>· not judged</Tag> : null;
+	const verdict = version.original
+		? undefined
+		: decidingOf(resultVerdictsOf(props.experiment, version));
+	if (!verdict || verdict.standing === "not judged yet") {
+		if (isJudging(version)) return <Tag>· judging</Tag>;
+		return version.unjudged && !version.original && !version.progress ? (
+			<Tag>· not judged</Tag>
+		) : null;
+	}
 	const { word, mark, tone } = resultOf(verdict);
+	const { cases = verdict.n ?? 0 } = verdict;
+	const { judged, of } = version.partly ?? { judged: cases, of: cases };
+	const on = `on ${judged < of ? `${judged} of ` : ""}${countOf(of, "case")}`;
 	return (
-		<Tag tone={tone} title={toldOf(verdict)}>
-			{[mark, word].filter(Boolean).join(" ")}
-		</Tag>
+		<>
+			<Tag tone={tone} title={toldOf(verdict)}>
+				{[mark, word].filter(Boolean).join(" ")}
+			</Tag>
+			{word === FIRST_LOOK && !(props.isShort && version.inRound) && (
+				<small className="xp-looked-on" title={on}>
+					{props.isShort ? on.replace(/ cases?$/, "") : on}
+				</small>
+			)}
+		</>
 	);
 }
 
@@ -210,7 +228,7 @@ export function versionColumnsOf(
 			...(isNarrow ? NARROW_RESULT : RESULT),
 			cell: (version) => (
 				<span className="xp-result-line">
-					<ResultWord experiment={experiment} version={version} />
+					<ResultWord experiment={experiment} version={version} isShort />
 					<InRoundWords version={version} isShort />
 				</span>
 			),

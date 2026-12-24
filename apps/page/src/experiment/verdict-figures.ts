@@ -20,6 +20,7 @@ interface Result {
 	tone: ResultTone;
 }
 
+export const FIRST_LOOK = "first look";
 const NOT_READ: Result = { word: "not judged", mark: "·", tone: "plain" };
 
 const RESULTS: Record<StandingWord, Result> = {
@@ -31,30 +32,23 @@ const RESULTS: Record<StandingWord, Result> = {
 };
 
 /** A result in one word and a mark, in colour once it is settled, the CLI's word (contracts' standingWordOf); one not judged
- * yet says so; under six conversations no word is said, its replays are counted (runs-cases-waves#D5); one whose reader found nothing on a side
+ * yet says so; on too few cases for a word it is a first look (runs-cases-waves#D37); one whose reader found nothing on a side
  * is not judged (runs-cases-waves#D11). */
 export function resultOf(
-	verdict: Pick<
-		OverviewVerdict,
-		"standing" | "guardrail" | "replays" | "noVerdict"
-	>,
+	verdict: Pick<OverviewVerdict, "standing" | "guardrail" | "noVerdict">,
 ): Result {
-	const { standing, replays, noVerdict } = verdict;
+	const { standing, noVerdict } = verdict;
 	if (noVerdict) return NOT_READ;
 	if (standing === "not judged yet")
 		return { word: "judging", mark: "·", tone: "plain" };
-	if (replays)
-		return {
-			word: `${replays.better} better, ${replays.worse} worse`,
-			mark: "",
-			tone: "plain",
-		};
+	if (standing === "too few cases")
+		return { word: FIRST_LOOK, mark: "", tone: "plain" };
 	return RESULTS[standingWordOf(verdict)];
 }
 
-/** `12 cases`, `9 cases from 2 conversations` where some share one. */
-export const casesWordsOf = (cases: number, conversations: number): string =>
-	`${countOf(cases, "case")}${conversations === cases ? "" : ` from ${countOf(conversations, "conversation")}`}`;
+/** `12 cases`, `9 cases, counted as 2` where some are of one thread or have the same input (runs-cases-waves#D41). */
+export const casesWordsOf = (cases: number, counted: number): string =>
+	`${countOf(cases, "case")}${counted === cases ? "" : `, counted as ${counted}`}`;
 
 /** `+48`, `−10`, `0`; "" before it is judged (V6-2: the contracts' score words, as show and compare say them). */
 export function figureOf(verdict: OverviewVerdict): string {
@@ -62,7 +56,7 @@ export function figureOf(verdict: OverviewVerdict): string {
 	return interval ? scoreWordOf(verdict, interval.value) : "";
 }
 
-/** `−10 to +100`; "" before it is judged. */
+/** `−10 to +100`; "" before it is judged; on one case, the whole scale. */
 export function intervalWordsOf(verdict: OverviewVerdict): string {
 	const interval = verdict.winRate ?? verdict.difference;
 	return interval ? scoreSpanWordsOf(verdict, interval) : "";
@@ -110,17 +104,13 @@ export const besideWordsOf = (
 		? undefined
 		: `Against ${beside}: ${there}.`;
 
-/** A mark's tooltip: `kind: can't tell. Score 47 %, confidence interval 34 to 60 %.`; under six conversations no score or
- * interval; with no verdict, why. */
+/** A mark's tooltip: `kind: can't tell. Score 47 %, confidence interval 34 to 60 %.`;
+ * with no verdict, why. */
 export function toldOf(verdict: OverviewVerdict): string {
 	const named = `${identifierOf(verdict.reading)}: ${resultOf(verdict).word}`;
 	if (verdict.noVerdict) return `${named}. ${verdict.noVerdict}`;
-	if (verdict.replays) return `${named}.`;
-	return `${named}.${
-		figureOf(verdict)
-			? ` Score ${figureOf(verdict)}, confidence interval ${intervalWordsOf(verdict)}.`
-			: ""
-	}`;
+	const interval = intervalWordsOf(verdict);
+	return `${named}.${figureOf(verdict) ? ` Score ${figureOf(verdict)}${interval && `, confidence interval ${interval}`}.` : ""}`;
 }
 
 const STANDING_TOLD: Record<string, string> = {
@@ -128,7 +118,7 @@ const STANDING_TOLD: Record<string, string> = {
 	worse: "Worse, beyond what chance would give.",
 	"no loss seen": "No case got worse.",
 	"no clear difference": "Inconclusive: no clear difference either way.",
-	"too few cases": "Too few cases for a result.",
+	"too few cases": "A first look.",
 	tied: "The outputs were identical on every pair.",
 	"not judged yet": "Not judged yet.",
 };

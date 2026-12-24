@@ -7,15 +7,15 @@ import {
 	type ComparisonDetail,
 	type ComparisonState,
 	type CriterionVerdict,
-	casesByWay,
 	hasResult,
 	NOT_JUDGED,
 	type Way,
 } from "@graph-bench/contracts";
 import { type ReactNode, useState } from "react";
+import { countOf as nounOf } from "../lib/amount-words";
 import { useWidth } from "../lib/clock";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
-import { type CaseOrder, countedOf, sameFilter } from "./case-filters";
+import { type CaseOrder, sameFilter } from "./case-filters";
 import type { CaseChoice } from "./case-list";
 import { CriterionName, identifierOf } from "./criterion-name";
 import { IntervalCell } from "./interval-graph";
@@ -39,28 +39,20 @@ import {
 const ofWords = (told: string) =>
 	told.replace(/^(\d+)\/(\d+)$/, "$1 of $2 replays");
 
-/** A number of a question's result, conversations or, while too few are counted, replays (runs-cases-waves#D5): it opens
- * the cases behind it; pressed again, every case. */
+/** A number of a question's result, replays, picked cases' too, so that a row adds up to those judged (runs-cases-waves#D38):
+ * it opens the cases behind it; pressed again, every case. */
 function Count(props: {
 	way: Way;
 	verdict: CriterionVerdict;
-	detail: ComparisonDetail;
 	choice: CaseChoice;
 	onShow: () => void;
 }) {
-	const { way, verdict, detail, choice } = props;
-	const on = verdict.reading;
-	const { replays } = verdict;
-	const went = casesByWay(countedOf(detail.cases), on);
-	const counts = replays ?? {
-		better: went.better.length,
-		same: went.same.length,
-		worse: went.worse.length,
-	};
-	const count = counts[way];
-	if (!counts.better && !counts.same && !counts.worse) return null;
+	const { way, verdict, choice } = props;
+	const { reading: on, went } = verdict;
+	if (!went) return null;
+	const count = went[way];
 	if (!count) return <span className="xp-zero">0</span>;
-	const filter = replays ? { replayWent: way, on } : { went: way, on };
+	const filter = { replayWent: way, on };
 	const isShown = sameFilter(choice.filter, filter);
 	const told =
 		way === "worse" &&
@@ -103,8 +95,9 @@ export function besideOf(
 	);
 	if (!beside || !than || !hasResult(verdict) || !hasResult(than))
 		return undefined;
-	// replays counted are no word to set beside another
-	if (verdict.replays || than.replays) return undefined;
+	// a first look is no word to set beside another
+	if ([verdict, than].some(({ standing }) => standing === "too few cases"))
+		return undefined;
 	return besideWordsOf(
 		resultOf(verdict).word,
 		resultOf(than).word,
@@ -112,13 +105,13 @@ export function besideOf(
 	);
 }
 
-/** How the grid stands in its room: whole; its columns closer; or without its counts and score, which the interval's words
- * and tooltip say. */
+/** How the grid stands in its room: whole; its columns closer; or without its counts
+ * and score too, which the interval's words and tooltip say. */
 type Form = "whole" | "close" | "uncounted";
 const FORMS: readonly Form[] = ["whole", "close", "uncounted"];
 
 /** The widest a result says: its column holds room for it throughout. */
-const WIDEST_RESULT = "88 better, 88 worse";
+const WIDEST_RESULT = "= no loss seen";
 /** The least the interval's cell is read in: its words beside its graph; its graph alone, under its head's words. */
 const INTERVAL_LEAST: Record<Form, number> = {
 	whole: 190,
@@ -135,9 +128,17 @@ export function criterionColumnsOf(
 	form: Form,
 ): GridColumn<CriterionVerdict>[] {
 	const { judges, comparison, a, b } = detail;
-	const cases = countedOf(detail.cases);
 	const questions = questionsOf(detail);
 	const main = mainQuestionOf(detail);
+	const verdicts = verdictsOf(detail);
+	const replays = Math.max(
+		...verdicts.map(({ went }) =>
+			went ? went.better + went.same + went.worse : 0,
+		),
+		0,
+	);
+	const judged = verdicts.find(({ reading }) => reading === main)?.cases ?? 0;
+	const every = detail.cases.length + (detail.untried?.length ?? 0);
 	/** Nothing of it before an answer is in. */
 	const withResult =
 		(cell: (verdict: CriterionVerdict) => ReactNode) =>
@@ -146,12 +147,11 @@ export function criterionColumnsOf(
 	/** The original against itself got neither better nor worse: its band alone is read. */
 	const isItself = a === b;
 	const countOf = (way: Way) => (verdict: CriterionVerdict) =>
-		!isItself && <Count {...{ way, verdict, detail, choice, onShow }} />;
-	/** Too few conversations have replays counted, and no score (runs-cases-waves#D5). */
+		!isItself && <Count {...{ way, verdict, choice, onShow }} />;
 	const scored =
 		(cell: (verdict: CriterionVerdict) => ReactNode) =>
 		(verdict: CriterionVerdict) =>
-			!isItself && !verdict.replays && withResult(cell)(verdict);
+			!isItself && withResult(cell)(verdict);
 	const resultCell = withResult((verdict) => {
 		const { word, mark, tone } = resultOf(verdict);
 		return (
@@ -181,20 +181,21 @@ export function criterionColumnsOf(
 		{
 			key: "worse",
 			head: "Worse",
-			title: "Cases that got worse",
+			title: "Replays judged worse",
 			holds: "num",
 			cell: countOf("worse"),
 		},
 		{
 			key: "same",
 			head: "Same",
+			title: "Replays judged the same",
 			holds: "num",
 			cell: countOf("same"),
 		},
 		{
 			key: "better",
 			head: "Better",
-			title: "Cases that got better",
+			title: "Replays judged better",
 			holds: "num",
 			cell: countOf("better"),
 		},
@@ -213,7 +214,17 @@ export function criterionColumnsOf(
 	return [
 		{
 			key: "criterion",
-			head: "Criterion",
+			head: (
+				<>
+					Criterion
+					{!isItself && (
+						<span className="on-part">
+							{" "}
+							{replays ? nounOf(replays, "replay") : "in replays"}
+						</span>
+					)}
+				</>
+			),
 			isKey: true,
 			stays: true,
 			// never cut, never broken: a name is read whole on its line
@@ -247,16 +258,25 @@ export function criterionColumnsOf(
 		...(form === "uncounted" ? [] : counted),
 		{
 			key: "interval",
-			head: <IntervalHead />,
+			head: (
+				<IntervalHead
+					{...(judged && !isItself
+						? {
+								on:
+									judged < every
+										? `on ${judged} of ${nounOf(every, "case")}`
+										: `on ${nounOf(every, "case")}`,
+							}
+						: {})}
+				/>
+			),
 			fills: true,
 			least: INTERVAL_LEAST[form],
 			cell: (verdict) => (
 				<span className="interval-room">
 					<IntervalCell
 						verdict={verdict}
-						conversations={detail.conversations}
-						cases={cases}
-						allCases={detail.cases}
+						cases={detail.cases}
 						a={a}
 						b={b}
 						isMain={verdict.reading === main}

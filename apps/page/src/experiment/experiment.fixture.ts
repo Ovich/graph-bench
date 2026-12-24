@@ -22,6 +22,7 @@ export const tone: CriterionVerdict = {
 	moved: { up: 5, down: 1 },
 	winRate: { value: 0.83, low: 0.54, high: 1 },
 	standing: "better",
+	went: { better: 1, same: 0, worse: 2 },
 	deltas: [],
 };
 
@@ -32,6 +33,7 @@ export const length: CriterionVerdict = {
 	nodes: ["write"],
 	answered: { count: 0, of: 0 },
 	moved: { up: 0, down: 3 },
+	went: undefined,
 	winRate: undefined,
 	difference: { value: -0.5, low: -0.78, high: -0.22 },
 	standing: "no clear difference",

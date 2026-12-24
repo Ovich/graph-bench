@@ -133,12 +133,6 @@
 	font-size: var(--t3);
 	font-weight: 600;
 }
-.interval-cell .too-few {
-	color: var(--faint);
-	font-size: var(--t2);
-	line-height: 1.35;
-	white-space: normal;
-}
 /* with no room for both, the graph alone on its row's line: its tooltip says the words */
 .interval-room {
 	display: block;
