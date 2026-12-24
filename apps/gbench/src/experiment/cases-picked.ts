@@ -11,6 +11,7 @@ import {
 import { CAPTURE_ON_LINE, RECORD_ON_LINE } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
+import { Recording } from "../recording";
 import type { CaseRecord, ExperimentRecord, Records } from "../records";
 import { Versions } from "../versions";
 import { originalIn, stepText } from "./experiment-state";
@@ -166,11 +167,36 @@ export function casesUnmet(
 	};
 }
 
+/** TAG-1: what keeps the cases of an experiment that asks for tags from having any, and its repair; none otherwise. */
+export function untaggedWhy(
+	records: Records,
+	{ setup }: ExperimentRecord,
+): { fault: string; repair: string } | undefined {
+	const { workOn, cases } = setup.file.read;
+	if (workOn.step || !cases.tags?.length) return undefined;
+	const untagged = Recording.tagsFaultOf(records);
+	return (
+		untagged && {
+			fault: untagged.fault,
+			repair: `repair ${untagged.program}: it returns a list of key:value`,
+		}
+	);
+}
+
+/** What a line with no case to run on says to do: a tags program at fault repaired first (TAG-1), else the app played. */
+export const noCaseNext = (
+	records: Records,
+	experiment: ExperimentRecord,
+	lacking?: Partial<Lacking>,
+): string =>
+	untaggedWhy(records, experiment)?.repair ?? playNext(records, lacking);
+
 /** None of its conversations carries the tags the file asks for: said, or nobody would know why there is no case. */
 export function noneTaggedText(
 	{ records, folder }: Context,
-	{ opened, setup }: ExperimentRecord,
+	experiment: ExperimentRecord,
 ): string | undefined {
+	const { opened, setup } = experiment;
 	const { workOn, cases } = setup.file.read;
 	const { tags = [], ...untagged } = cases;
 	if (workOn.step || !tags.length) return undefined;
@@ -178,8 +204,9 @@ export function noneTaggedText(
 		openedAt: opened,
 	});
 	const { size } = new Set(listed.map(({ conversation }) => conversation));
+	const why = untaggedWhy(records, experiment);
 	return size
-		? `none of the ${plural(size, "conversation")} there is tagged ${tags.join(", ")}`
+		? `none of the ${plural(size, "conversation")} there is tagged ${tags.join(", ")}${why ? `; case tags: ${why.fault}` : ""}`
 		: undefined;
 }
 

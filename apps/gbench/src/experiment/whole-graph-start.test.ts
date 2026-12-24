@@ -628,3 +628,129 @@ test("SH-5: tries typed in turn in the work folder, another checkout and the pro
 		["lang:fr"],
 	]);
 }, 30_000);
+
+/** An experiment asking for `lang:en`, its two conversations tagged by this program, none where it is not there. */
+async function askingForTags(program?: string) {
+	const project = projectWith([invoked("e1", "u1"), invoked("e2", "u2")]);
+	const { folder, records, start } = project;
+	const write = (body: string) =>
+		writeFileSync(join(folder, "case-tags.mjs"), body);
+	if (program !== undefined) write(program);
+	writeFileSync(
+		join(folder, "gbench.json"),
+		JSON.stringify({ tags: "./case-tags.mjs" }),
+	);
+	Recording.tagEntries(records, new Set());
+	await start("intake");
+	const path = join(folder, "experiments", "intake.yaml");
+	writeFileSync(
+		path,
+		filled(readFileSync(path, "utf8")).replace(
+			"recording:1",
+			"recording:1, tags: [lang:en]",
+		),
+	);
+	return {
+		...project,
+		write,
+		opened: () => start("experiments/intake.yaml"),
+		activity: () =>
+			records.activity
+				.tail(100)
+				.map(({ text }) => text)
+				.filter((text) => text.startsWith("case tags:")),
+	};
+}
+
+test.each([
+	[
+		"answers an object",
+		'export default () => ({ domain: "shop" });',
+		'case-tags.mjs answered {"domain":"shop"}, not a list of key:value: such cases have no tag',
+	],
+	[
+		"answers nothing",
+		"export default () => {};",
+		"case-tags.mjs answered nothing, not a list of key:value: such cases have no tag",
+	],
+	[
+		"throws",
+		'export default () => { throw new TypeError("no user\\nat x"); };',
+		"case-tags.mjs failed: TypeError: no user: the cases it fails on have no tag",
+	],
+	[
+		"answers an item that is no tag",
+		'export default () => ["shop", "user:one"];',
+		'case-tags.mjs answered "shop", which is no key:value: such tags are left out',
+	],
+	[
+		"is not there",
+		undefined,
+		"gbench.json names case-tags.mjs, which is not there: new cases get no tag",
+	],
+])(
+	"TAG-1: a tags program that %s is said once in the Activity, by the brief, and by the line that finds no case",
+	async (_, program, fault) => {
+		const { records, opened, activity, context } = await askingForTags(program);
+		expect(activity()).toEqual([`case tags: ${fault}`]);
+		expect(Recording.briefLine(records)).toContain(`\ncase tags: ${fault}`);
+		// more cases, or the bench opened again: not said again
+		Recording.tagEntries(records, new Set(["e1"]));
+		Recording.tagEntries(records, new Set());
+		Recording.tagEntries(Records.at(records, context.folder), new Set());
+		expect(activity()).toHaveLength(1);
+		const answer = await opened();
+		expect(answer.exit).toBe(EXIT.done);
+		expect(answer.text).toContain(
+			`\n  none of the 2 conversations there is tagged lang:en; case tags: ${fault}\n`,
+		);
+		const repair = "repair case-tags.mjs: it returns a list of key:value";
+		expect(answer.next).toEqual([repair]);
+		expect(records.entries.kept()).toHaveLength(2);
+		const [experiment] = Overview.of(records).experiments;
+		expect(experiment?.noCase).toEqual({
+			why: `case tags: ${fault}`,
+			next: repair,
+		});
+	},
+);
+
+test("TAG-1: a tags program that does not load is said with its error", async () => {
+	const { activity } = await askingForTags("export default (;");
+	expect(activity()).toHaveLength(1);
+	expect(activity()[0]).toMatch(
+		/^case tags: case-tags\.mjs failed: .+: the cases it fails on have no tag$/,
+	);
+});
+
+test("TAG-1: repaired, the program tags its cases again and nothing is said any more; its first text, broken again, is not told twice", async () => {
+	const broken = 'export default () => ({ domain: "shop" });';
+	const { folder, records, write, opened, activity } =
+		await askingForTags(broken);
+	// the next look at the program, as an instance opened then
+	const looked = () =>
+		Recording.tagEntries(Records.at(records, folder), new Set());
+	write('export default () => ["lang:en"];');
+	looked();
+	expect(records.entries.kept().map(({ tags }) => tags)).toEqual([
+		["lang:en"],
+		["lang:en"],
+	]);
+	expect(Recording.briefLine(records)).not.toContain("case tags:");
+	expect((await opened()).text).toContain("2 conversations");
+	write(broken);
+	looked();
+	expect(Recording.briefLine(records)).toContain("case tags:");
+	expect(activity()).toHaveLength(1);
+});
+
+test("TAG-1: a program at fault that an earlier bench ran in silence is said at the first look, its cases asked again once", async () => {
+	const { folder, records, activity } = await askingForTags(
+		"export default () => null;",
+	);
+	// as an earlier bench left it: the cases kept with no tag, nothing heard
+	records.meta.set("tags_program_faults", "");
+	Recording.tagEntries(Records.at(records, folder), new Set());
+	expect(activity()).toHaveLength(2);
+	expect(Recording.tagsFaultOf(records)?.program).toBe("case-tags.mjs");
+});

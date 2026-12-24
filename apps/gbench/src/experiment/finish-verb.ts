@@ -23,6 +23,7 @@ import {
 	casesTyped,
 	casesUnmet,
 	playNext,
+	untaggedWhy,
 } from "./cases-picked";
 import {
 	experimentOfVersion,
@@ -258,10 +259,15 @@ function confirmingAsked(
 	if (cases === undefined && confirmingOn(setup, name).size) return experiment;
 	const unmet = casesUnmet(context, experiment, name);
 	const again = gbenchLine("finish", name, "--confirm", "--cases", "<n>");
+	const untagged = untaggedWhy(records, experiment);
 	if (!unmet.order.length)
 		throw new Stopped(
-			`no conversation of ${unmet.of} is left to confirm ${name} on: a version of exp:${n} ran on each; the same line takes those played from now on`,
-			[playNext(records, unmet.lacking), again],
+			`no conversation of ${unmet.of} is left to confirm ${name} on: a version of exp:${n} ran on each; the same line takes those played from now on${untagged ? `; case tags: ${untagged.fault}` : ""}`,
+			[
+				...(untagged ? [untagged.repair] : []),
+				playNext(records, unmet.lacking),
+				again,
+			],
 		);
 	if (cases === undefined)
 		throw new Stopped(

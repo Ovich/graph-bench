@@ -34,7 +34,7 @@ import type {
 	VersionRecord,
 } from "../records";
 import { FIX_AT_LOAD, Versions } from "../versions";
-import { casesThere, playNext } from "./cases-picked";
+import { casesThere, noCaseNext } from "./cases-picked";
 import { conversationsOf } from "./conversations-there";
 import { mostKeptGraphOf } from "./draft";
 import {
@@ -489,7 +489,7 @@ function standsAnswer(
 				: phase === "running"
 					? recorded
 						? nextVersionOn(context, original).line
-						: (noCase?.next ?? playNext(records))
+						: (noCase?.next ?? noCaseNext(records, experiment))
 					: "gbench start --help",
 		],
 		EXIT.done,
