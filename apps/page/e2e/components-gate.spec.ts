@@ -114,6 +114,7 @@ const PLACES = {
 		"CodeDiff",
 		"CriterionGrid",
 		"IntervalPlot",
+		"StageSteps",
 		"NodeCases",
 		"CaseOrder",
 		"CaseFilters",
@@ -482,7 +483,7 @@ test("the shell and the tools carry every named component", async ({
 		/^all · /,
 	);
 	await goTo(page, "exp:1/compare:1/p1");
-	await expect(page.getByTestId("panel-case")).toContainText("p1");
+	await expect(page.getByTestId("panel-case")).toContainText("replay 1");
 	await page.waitForTimeout(800);
 	await seen(page, "experiments");
 	// j steps to the next pair, Back to the one before, Escape out of the case

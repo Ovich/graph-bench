@@ -44,10 +44,10 @@ export const firstMessageOf = (state: unknown): string =>
 export const lastMessageOf = (state: unknown): string =>
 	saidByPerson(state).at(-1) ?? onOneLine(firstTextIn(state));
 
-/** `I ran the kitchen of a…`: the first message in a few words, as a line of the CLI says it. */
-export function firstWordsOf(state: unknown): string {
-	const words = firstMessageOf(state).split(" ");
+/** `I ran the kitchen of a…`: a message in a few words, as a line of the CLI says it. */
+export function inFewWords(message: string): string {
+	const words = message.split(" ");
 	return words.length > WORDS_SHOWN
 		? `${words.slice(0, WORDS_SHOWN).join(" ")}…`
-		: words.join(" ");
+		: message;
 }

@@ -266,7 +266,7 @@ async function focusByKeyboard(page: Page, selector: string) {
 	await page.locator(selector).first().focus();
 }
 
-test("21: the cases' marks have no legend line, in the cases nor in a pair; Δ, ± and the dashed outline each say it in their own tip, by focus and by hover; ± says its word where there is room", async ({
+test("21: the cases' marks have no legend line, in the cases nor in a pair; Δ, ± and the dashed outline each say it in their own tip, by focus and by hover", async ({
 	page,
 }) => {
 	test.setTimeout(90_000);

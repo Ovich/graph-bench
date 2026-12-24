@@ -12,7 +12,7 @@ import {
 	type VerbRequest,
 	versionMissOf,
 } from "@graph-bench/contracts";
-import { Cases } from "../cases";
+import { Cases, inFewWords } from "../cases";
 import {
 	Compare,
 	judgesOf,
@@ -318,7 +318,7 @@ const conversationLine = ({
 }: ConversationThere): string =>
 	`  ${[
 		...(title ? [title] : []),
-		`"${said}"`,
+		`"${inFewWords(said)}"`,
 		plural(runs, "run"),
 		...(replays?.done
 			? [

@@ -20,7 +20,7 @@ export function ComingCases(props: {
 	/** The one open pressed again. */
 	onShown: () => void;
 }) {
-	const { conversations = [] } = props.experiment;
+	const { conversations = [], noCase } = props.experiment;
 	const isTitled = conversations.some(({ title }) => title);
 	return (
 		<section
@@ -35,6 +35,13 @@ export function ComingCases(props: {
 						: "no case yet"}
 				</span>
 			</div>
+			{noCase && (
+				<p className="no-case">
+					{noCase.why}
+					<br />
+					next: {noCase.next}
+				</p>
+			)}
 			{conversations.map((conversation) => {
 				const { id, title, said, runs, replays } = conversation;
 				return (

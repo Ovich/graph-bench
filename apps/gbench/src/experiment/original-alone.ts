@@ -5,7 +5,7 @@ import {
 	type CriterionVerdict,
 	spreadWordsOf,
 } from "@graph-bench/contracts";
-import { Cases, firstWordsOf } from "../cases";
+import { Cases, firstMessageOf, inFewWords } from "../cases";
 import { CONVERSATIONS_LEAST, Compare } from "../compare";
 import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
@@ -57,7 +57,7 @@ export function openingLines(
 	const widest = Math.max(0, ...cases.map(({ name }) => name.length));
 	return [
 		...cases.map(({ name, input }) => {
-			const words = firstWordsOf(input);
+			const words = inFewWords(firstMessageOf(input));
 			return `  ${name.padEnd(widest)}${words ? `  "${words}"` : ""}`.trimEnd();
 		}),
 		...(asked.length > LISTED ? [`  and ${asked.length - LISTED} more`] : []),

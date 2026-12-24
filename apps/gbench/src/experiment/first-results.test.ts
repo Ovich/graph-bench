@@ -3,7 +3,6 @@
 // that keeps a version from being worked on, measured against or confirmed.
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import type { VerbAnswer } from "@graph-bench/contracts";
-import { firstWordsOf } from "../cases";
 import {
 	replayPairResponse,
 	versionReplaysResponse,
@@ -297,24 +296,4 @@ test("results prevent nothing: a version clearly worse is measured against, work
 	expect(shop.sent.filter((id) => id.split("/")[2] === "v1").length).toBe(
 		2 * 6 * 3,
 	);
-});
-
-test("a conversation is known by the person's first words, else by the first text it holds", () => {
-	expect(
-		firstWordsOf({
-			locale: "en",
-			messages: [
-				{ type: "system", content: "You help." },
-				{
-					lc: 1,
-					id: ["langchain_core", "messages", "HumanMessage"],
-					kwargs: { content: "I ran the kitchen of a 40-seat bistro" },
-				},
-			],
-		}),
-	).toBe("I ran the kitchen of a…");
-	expect(firstWordsOf({ profile: { name: "Electrician, 12 years" } })).toBe(
-		"Electrician, 12 years",
-	);
-	expect(firstWordsOf({})).toBe("");
 });

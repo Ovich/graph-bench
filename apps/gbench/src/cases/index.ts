@@ -28,7 +28,7 @@ export {
 	runsRecorded,
 } from "./conversations";
 export { drawOrder, type ListedCase } from "./fair-order";
-export { firstWordsOf } from "./first-words";
+export { firstMessageOf, inFewWords } from "./first-words";
 export {
 	type PoolAsked,
 	type PooledCases,

@@ -13,8 +13,13 @@
 	--beside: 424px;
 	grid-template-columns: minmax(0, 220px) var(--said) 64px 110px;
 }
-.coming-cases > .cases-h {
+.coming-cases > :is(.cases-h, .no-case) {
 	grid-column: 1 / -1;
+}
+.coming-cases > .no-case {
+	color: var(--mute);
+	font-size: var(--t2);
+	line-height: 1.6;
 }
 .coming-case {
 	display: grid;

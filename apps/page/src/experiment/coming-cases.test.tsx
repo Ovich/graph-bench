@@ -34,6 +34,20 @@ test("nothing recorded, nothing asked: no case yet, no question yet, no grid", (
 	expect(html).not.toContain("VersionList");
 });
 
+test("runs came in and none is a case: why, and what comes next", () => {
+	const html = panelOf({
+		recorded: 0,
+		conversations: [],
+		noCase: {
+			why: "2 runs came in without their model calls",
+			next: "gbench capture on, then play the app",
+		},
+	});
+	expect(textOf(html)).toEndWith(
+		"Cases no case yet 2 runs came in without their model calls next: gbench capture on, then play the app",
+	);
+});
+
 test("the conversations as they come in: first words, runs, the original's replays where it ran, a press opening them", () => {
 	const html = panelOf({ questions });
 	expect(textOf(html)).toEndWith(
