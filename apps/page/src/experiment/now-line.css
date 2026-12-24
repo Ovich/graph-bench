@@ -16,6 +16,6 @@
 .xp .now-line.done {
 	background: var(--card);
 }
-.now-line > span:last-child {
+.now-line > b + span {
 	color: var(--mute);
 }

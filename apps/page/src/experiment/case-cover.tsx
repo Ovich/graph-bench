@@ -1,0 +1,66 @@
+// The experiment's cases as squares, one each, always at the same place, so that versions are compared at a glance: which a
+// version was judged on, which the round at work runs, which it was never tried on (runs-cases-waves#D37).
+import type { CaseStand, OverviewExperiment } from "@graph-bench/contracts";
+import "./case-cover.css";
+
+/** A version's standing on every case, as the overview gives it. */
+export type Stands = readonly CaseStand[];
+
+export const casesIn = (stands: Stands, stand: CaseStand): number =>
+	stands.filter((each) => each === stand).length;
+
+const nameOf = (version: string) =>
+	version === "original" ? "the original" : version;
+
+/** `not tried by v1`: a stand as it is said of a version. */
+export const standWords = (stand: CaseStand, version: string): string =>
+	stand === "not tried" ? `not tried by ${nameOf(version)}` : stand;
+
+const CLASSES: Record<CaseStand, string> = {
+	judged: "done",
+	"in this round": "now",
+	"not judged": "left",
+	"not tried": "open",
+};
+const ORDER: CaseStand[] = [
+	"judged",
+	"in this round",
+	"not judged",
+	"not tried",
+];
+
+export function CaseCover(props: {
+	version: string;
+	stands: Stands;
+	cases: OverviewExperiment["everyCase"];
+	/** Over the list of cases: larger than in a row. */
+	isLarge?: boolean;
+}) {
+	const { version, stands, cases = [] } = props;
+	return (
+		<span
+			className={props.isLarge ? "case-cover large" : "case-cover"}
+			data-component="CaseCover"
+			role="img"
+			aria-label={ORDER.filter((stand) => stands.includes(stand))
+				.map(
+					(stand) => `${casesIn(stands, stand)} ${standWords(stand, version)}`,
+				)
+				.join(", ")}
+		>
+			{stands.map((stand, at) => {
+				const its = cases[at];
+				const whose = its?.opens ? `“${its.opens}”` : its?.case;
+				return (
+					<i
+						key={its?.case ?? at}
+						className={CLASSES[stand]}
+						title={[whose, standWords(stand, version)]
+							.filter(Boolean)
+							.join(" · ")}
+					/>
+				);
+			})}
+		</span>
+	);
+}

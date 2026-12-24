@@ -942,17 +942,6 @@
 		transition: none;
 	}
 }
-/* judged on some of the cases alone: under its result, beside it at a version's head */
-.xp-partly {
-	color: var(--wait);
-	font-size: var(--t2);
-	white-space: nowrap;
-}
-.dg .xp-partly {
-	display: block;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
 /* a case not tried: one line, dashed as what is to come is; nothing of it to press */
 .xp-case.untried {
 	contain-intrinsic-height: auto 26px;
@@ -997,12 +986,44 @@
 	background: var(--acc);
 	content: "";
 }
-.xp .in-round .xp-case-head .round-word {
-	grid-column: 2 / -2;
-	color: var(--acc);
+/* VersionList: which version and what it changed, over its cases, its interval and its result */
+.version-name {
+	display: grid;
+	grid-template-columns: 66px minmax(0, 1fr);
+	align-items: baseline;
 }
-.xp-partly.round {
-	color: var(--acc);
+.version-name code {
+	font-weight: 600;
+}
+.cases-tried {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+}
+.cases-tried small {
+	flex: none;
+	color: var(--mute);
+	font: var(--t2) var(--sans);
+}
+.xp .xp-case-head .case-went {
+	grid-column: 2 / -2;
+	color: var(--mute);
+	font: var(--t2) var(--sans);
+}
+.xp .xp-case-head .case-went.better {
+	color: var(--ok);
+}
+.xp .xp-case-head .case-went.worse {
+	color: var(--err);
+}
+.answered-by {
+	color: var(--mute);
+	font: var(--t2) var(--sans);
+}
+.on-part {
+	margin-left: 6px;
+	color: var(--mute);
+	font-weight: 400;
 }
 .agent-ask {
 	display: inline-flex;

@@ -26,6 +26,7 @@ import { isTextField } from "../lib/text-field";
 import { useRetriedRead } from "../lib/use-read-json";
 import { useVersionedRead } from "../lib/versioned-read";
 import { ON_LATER_RUBRIC, type Unanswered } from "./case-grid";
+import { listedIn } from "./case-groups";
 import { useCaseChoice } from "./case-list";
 import { CaseAsked } from "./case-recorded";
 import {
@@ -64,7 +65,7 @@ import {
 	unansweredIn,
 	VersionPanel,
 } from "./version-panel";
-import { listedIn, replaysIn } from "./wave-band";
+import { replaysIn, waveOf } from "./wave-segments";
 import "./experiment-page.css";
 import { Loading } from "../lib/loading";
 
@@ -336,14 +337,17 @@ export function ExperimentPage(props: {
 		[lastRead],
 	);
 	const detail = problem ? undefined : inOrder;
+	const versionRead = experiment.versions.find(
+		({ name }) => name === detail?.b,
+	);
 	const choice = useCaseChoice(
 		of,
 		detail?.pairs ?? NO_PAIRS,
 		detail?.cases ?? NO_CASES,
 		detail && mainQuestionOf(detail),
-		experiment.versions.find(({ name }) => name === detail?.b)?.waves,
+		versionRead?.inRound,
 	);
-	const listed = listedIn(choice.waves);
+	const listed = listedIn(choice.groups);
 	const answered = detail?.comparison?.files.reduce(
 		(sum, file) => sum + file.answered,
 		0,
@@ -575,9 +579,7 @@ export function ExperimentPage(props: {
 					{row && !isOriginal && (
 						<Tag>
 							{pairStateOf(row, {
-								wave: choice.waves.find(({ byCase }) =>
-									byCase.some(([, rows]) => rows.includes(row)),
-								)?.n,
+								wave: waveOf(row, detail.pairs, versionRead?.waves) || 1,
 								unanswered: unansweredIn(experiment, detail),
 								hasFailed: Boolean(read?.a?.failed ?? read?.b?.failed),
 							})}
@@ -768,7 +770,7 @@ function MissingVersion(props: {
 /** How far a pair is, beside its name: `wave 2 · judged`, `with the judges`, `failed`. */
 const pairStateOf = (
 	{ toReplay, onLaterRubric, readings }: PairRow,
-	its: { wave: number | undefined; unanswered: Unanswered; hasFailed: boolean },
+	its: { wave: number; unanswered: Unanswered; hasFailed: boolean },
 ): string =>
 	toReplay
 		? "not replayed yet"
@@ -778,7 +780,7 @@ const pairStateOf = (
 				? ON_LATER_RUBRIC
 				: !readings.length || readings.some(({ pending }) => pending)
 					? its.unanswered
-					: `wave ${its.wave ?? 1} · judged`;
+					: `wave ${its.wave} · judged`;
 
 /** Each case's first pair, in the order they are listed. */
 const firstOfEach = (pairs: ComparisonDetail["pairs"]) =>

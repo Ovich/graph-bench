@@ -17,43 +17,46 @@ import {
 	resultOf,
 } from "./verdict-figures";
 
-/** The column's head: how its graph is read. */
-export const IntervalHead = () => (
-	<Explained
-		says={
-			<FactsTip
-				component="IntervalHeadTip"
-				title="Confidence interval"
-				facts={[
-					{
-						name: "the line",
-						says: "where more conversations would likely put the result; an arrowhead where it runs past the end",
-					},
-					{ name: "the tick", says: "the score, the result itself" },
-					{
-						name: "the two marks",
-						says: "the noise band. Between the two marks: how far the original moves against itself",
-					},
-					{
-						name: "no line",
-						says: "fewer than 6 conversations judged: too few to tell yet",
-					},
-				]}
-				foot="Scale: −100 every pair worse · 0 no change · +100 every pair better."
-			/>
-		}
-	>
-		Confidence interval
-	</Explained>
+/** The column's head: how its graph is read, and `on 8 of 12 cases`, what it rests on. */
+export const IntervalHead = ({ on }: { on?: string }) => (
+	<>
+		<Explained
+			says={
+				<FactsTip
+					component="IntervalHeadTip"
+					title="Confidence interval"
+					facts={[
+						{
+							name: "the line",
+							says: "where more cases would likely put the result; an arrowhead where it runs past the end",
+						},
+						{ name: "the tick", says: "the score, the result itself" },
+						{
+							name: "the two marks",
+							says: "the noise band. Between the two marks: how far the original moves against itself",
+						},
+						{
+							name: "no line",
+							says: "fewer than 2 cases judged",
+						},
+					]}
+					foot="Scale: −100 every pair worse · 0 no change · +100 every pair better."
+				/>
+			}
+		>
+			Confidence interval
+		</Explained>
+		{on && <span className="on-part"> {on}</span>}
+	</>
 );
 
 /** Why the word is the one it is, true to the record: from the interval, or from the count where that decided. */
 export function readsAs(verdict: CriterionVerdict): string {
-	const { moved, n, cases, needed, noVerdict, replays, standing } = verdict;
+	const { moved, n, cases, needed, noVerdict, standing } = verdict;
 	if (noVerdict) return `Not judged: ${noVerdict}.`;
 	if (standing === "not judged yet") return "Not judged yet.";
-	if (replays)
-		return `Fewer than ${needed} conversations judged: how many replays went better and worse.`;
+	if (standing === "too few cases")
+		return `A first look: a result needs ${needed} cases.`;
 	if (standing === "tied")
 		return "Same: the outputs were identical on every pair.";
 	const { low = 0, high = 100 } = placesOf(verdict) ?? {};
@@ -70,30 +73,30 @@ export function readsAs(verdict: CriterionVerdict): string {
 		return `Same: the interval stays within ${SAME_BAND} of no change.`;
 	return low <= 50 && high >= 50
 		? "Can't tell: the interval reaches across 0."
-		: `Can't tell: a result needs ${needed} conversations.`;
+		: `Can't tell: a result needs ${needed} cases.`;
 }
 
 /** `1 worse · 0 same · 7 better, of 8`; a yes or no question's by what its answer turned to. */
 function wentTold(
-	{ grader, reading, replays }: CriterionVerdict,
+	{ grader, reading }: CriterionVerdict,
 	cases: readonly CaseSummary[],
 ): string | undefined {
 	const by = casesByWay(cases, reading);
-	const { better, same, worse } = replays ?? {
-		better: by.better.length,
-		same: by.same.length,
-		worse: by.worse.length,
-	};
+	const [better, same, worse] = [
+		by.better.length,
+		by.same.length,
+		by.worse.length,
+	];
 	const all = better + same + worse;
 	if (!all) return undefined;
 	const [down, level, up] =
-		grader === "yes or no" && !replays
+		grader === "yes or no"
 			? ["turned no", "unchanged", "turned yes"]
 			: ["worse", "same", "better"];
 	return `${worse} ${down} · ${same} ${level} · ${better} ${up}, of ${all}`;
 }
 
-/** One question's, on the cases that count. */
+/** One question's, on its cases. */
 export function IntervalTip(props: {
 	verdict: CriterionVerdict;
 	cases: readonly CaseSummary[];
@@ -101,19 +104,18 @@ export function IntervalTip(props: {
 	b: string;
 }) {
 	const { verdict, cases, a, b } = props;
-	const { spread, replays } = verdict;
+	const { spread } = verdict;
 	const isItself = a === b;
 	const interval = intervalWordsOf(verdict);
 	const { word } = resultOf(verdict);
 	const went = isItself ? undefined : wentTold(verdict, cases);
-	const result =
-		interval && !replays ? (
-			<>
-				<strong>{figureOf(verdict)}</strong> ({interval})
-			</>
-		) : (
-			word
-		);
+	const result = interval ? (
+		<>
+			<strong>{figureOf(verdict)}</strong> ({interval})
+		</>
+	) : (
+		word
+	);
 	return (
 		<FactsTip
 			component="IntervalTip"
@@ -136,7 +138,7 @@ export function IntervalTip(props: {
 										<strong>{scoreSpanWordsOf(verdict, spread)}</strong>
 										<small>
 											Between the two marks: how far the original moves against
-											itself on these conversations.
+											itself on these cases.
 										</small>
 									</>
 								),
@@ -144,11 +146,11 @@ export function IntervalTip(props: {
 						]
 					: []),
 				...(isItself ? [] : [{ name: "reads", says: readsAs(verdict) }]),
-				...(went ? [{ name: replays ? "replays" : "cases", says: went }] : []),
+				...(went ? [{ name: "cases", says: went }] : []),
 			]}
 			{...(isItself && !spread
 				? {
-						foot: `Fewer than ${verdict.needed} conversations judged: too few for a noise band.`,
+						foot: `Fewer than ${verdict.needed} cases judged: too few for a noise band.`,
 					}
 				: {})}
 		/>

@@ -50,6 +50,12 @@ export function answeredWordsOf(asked: CriterionAsked): string {
 		: ANSWERED[asked.grader];
 }
 
+/** Who answers it, in a word: how, `answeredWordsOf` says (runs-cases-waves#D39). */
+export const answeredByOf = ({
+	grader,
+}: Pick<CriterionAsked, "grader">): "judge" | "check" =>
+	grader === "programmatic" ? "check" : "judge";
+
 export function CriterionName(props: {
 	name: string;
 	/** None once it is asked no more: the name alone. */

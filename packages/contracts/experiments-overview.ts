@@ -32,6 +32,8 @@ export interface OverviewVerdict {
 	moved?: { up: number; down: number };
 	/** V5-4: how many of what it counts a result needs, for why too few can't tell (CriterionVerdict's). */
 	needed?: number;
+	/** How the replays judged went (CriterionVerdict's). */
+	went?: ReplaysWent;
 	/** Under six conversations, how its replays went; the picked cases' beside; why there is no verdict (CriterionVerdict's). */
 	replays?: ReplaysWent;
 	picked?: ReplaysWent;

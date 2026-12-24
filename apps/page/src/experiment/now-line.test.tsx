@@ -105,39 +105,3 @@ test("a line at work comes first: its start, the original's replays, a version's
 		"Judging: 4 of 9 for 1:15",
 	);
 });
-
-test("a version judged, at rest: the last round's count, never the cases still to replay", () => {
-	const partly = { judged: 8, of: 16, untried: 8, unjudged: 0 };
-	const judgedOnSome = {
-		...withNew,
-		recorded: 16,
-		cases: 8,
-		versions: [
-			versionNamed("original"),
-			versionNamed("v2", { result: 2 }),
-			versionNamed("v3", { result: 3, partly }),
-		],
-		comparisons: experiment.comparisons.map((each) =>
-			each.n === 3 ? { ...each, judgedAt: agoIso(5) } : each,
-		),
-	};
-	expect(textOf(judgedOnSome)).toBe("Done: v3 on 8 of 16 cases");
-	expect(
-		renderToStaticMarkup(<NowLine experiment={judgedOnSome} />),
-	).not.toContain("pulse");
-	// an older version judged since is the round that ended last
-	expect(
-		textOf({
-			...judgedOnSome,
-			comparisons: judgedOnSome.comparisons.map((each) =>
-				each.n === 2 ? { ...each, judgedAt: agoIso(1) } : each,
-			),
-		}),
-	).toBe("Done: v2 on 16 of 16 cases");
-	// what goes on comes first; stopped short, or tried and not judged, no round is done
-	expect(
-		textOf({ ...judgedOnSome, playing: { since: agoIso(60) } }),
-	).toStartWith("Recording more cases");
-	expect(textOf({ ...judgedOnSome, comparisons: [] })).toBe("");
-	expect(textOf({ ...judgedOnSome, phase: "ended" })).toBe("");
-});

@@ -9,10 +9,11 @@ import {
 	type OverviewVerdict,
 	type OverviewVersion,
 } from "@graph-bench/contracts";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { countOf, dollarsOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn, type GridRow } from "../lib/data-grid";
 import { Live } from "../lib/pulse";
+import { CaseCover, casesIn } from "./case-cover";
 import { ComingCases } from "./coming-cases";
 import { type ExperimentPlace, setupAddressOf } from "./experiment-places";
 import { ListedInterval } from "./interval-graph";
@@ -110,16 +111,17 @@ function WhatChanged(props: {
 	);
 }
 
-/** Its result in one word, or how its replays went while too few conversations are counted (runs-cases-waves#D5). */
-export function ResultWord(props: {
-	experiment: OverviewExperiment;
-	version: OverviewVersion;
-}) {
-	const { version } = props;
-	if (isJudging(version)) return <Tag>· judging</Tag>;
+/** Its result in one word; under six cases judged none is said, it is a first look (runs-cases-waves#D37). It stays while
+ * more of its cases run. */
+export function ResultWord({ experiment, version }: Shown) {
 	if (version.original) return null;
-	const verdict = decidingOf(resultVerdictsOf(props.experiment, version));
-	if (!verdict) return version.unjudged ? <Tag>· not judged</Tag> : null;
+	const verdict = decidingOf(resultVerdictsOf(experiment, version));
+	if (!verdict || verdict.standing === "not judged yet") {
+		if (isJudging(version)) return <Tag>· judging</Tag>;
+		return version.unjudged && !version.progress ? (
+			<Tag>· not judged</Tag>
+		) : null;
+	}
 	const { word, mark, tone } = resultOf(verdict);
 	return (
 		<Tag tone={tone} title={toldOf(verdict)}>
@@ -128,114 +130,69 @@ export function ResultWord(props: {
 	);
 }
 
-/** `2 in this round`, while a line is at work on it; else `partial · 1 of 12 cases`: judged on some of the experiment's cases alone; its tip, what is missing. */
-export function PartlyWords({
-	version,
-	isShort,
-}: {
-	version: OverviewVersion;
-	/** In the list, whose column is no wider for it. */
-	isShort?: boolean;
-}) {
-	const { partly, progress, inRound } = version;
-	if (progress && inRound)
-		return (
-			<span className="xp-partly round" data-component="InRound">
-				{inRound.length} in this round
-			</span>
-		);
-	if (!partly || progress) return null;
-	const { judged, of, untried, unjudged } = partly;
+/** `2 running`, `8 of 12`: how many of the cases it is judged on. */
+function CasesTried({ experiment, version }: Shown) {
+	const { stands, name } = version;
+	if (!stands) return null;
+	const running = casesIn(stands, "in this round");
 	return (
-		<span
-			className="xp-partly"
-			data-component="PartlyJudged"
-			title={[
-				`${judged} of ${countOf(of, "case")} judged`,
-				untried && `${untried} not tried`,
-				unjudged && `${unjudged} replayed, not judged`,
-			]
-				.filter(Boolean)
-				.join("\n")}
-		>
-			partial · {judged} of {isShort ? of : countOf(of, "case")}
+		<span className="cases-tried">
+			<CaseCover version={name} stands={stands} cases={experiment.everyCase} />
+			<small>
+				{running
+					? `${running} running`
+					: `${casesIn(stands, "judged")} of ${stands.length}`}
+			</small>
 		</span>
 	);
 }
 
-/** The interval's column and the result's, as wide before a result as with the widest: nothing moves as they come in, and
- * how far a version is stands across the two. */
-const INTERVAL = { width: 133 };
-const NARROW_INTERVAL = { fills: true, least: 90 };
-/** Across the two, `replaying v4 · 12 of 27 replays` in one line; what stopped a version over two, as high as a row (F9). In
- * a narrow list as wide as what it says itself. */
-const RESULT = { width: 172 };
-/** Always as wide whatever it holds: 130, or, where the list has less, what a word takes, a longer one over two lines. */
-const NARROW_RESULT = {
-	room: 130,
-	most: 130,
-	least: 90,
-	givesWay: 1,
-	isTwoLines: true,
-};
-const WHAT_LEAST = 155;
-/** With no more room than this beside its result, what a version changed is read on a line of its own (D1-8). */
-const NARROW_BESIDE_RESULT = 366;
-
-/** The versions' columns; narrow, what each changed goes under its row at the list's whole width. */
-export function versionColumnsOf(
-	experiment: OverviewExperiment,
-	isNarrow: boolean,
-): GridColumn<OverviewVersion>[] {
-	return [
-		{
-			key: "version",
-			head: "Version",
-			isKey: true,
-			stays: true,
-			cell: ({ name, commit }) => (
-				<code title={`Commit ${commit.slice(0, 7)}`}>{name}</code>
-			),
-		},
-		...(isNarrow
-			? []
-			: [
-					{
-						key: "what",
-						head: "What changed",
-						fills: true,
-						least: WHAT_LEAST,
-						isRead: true,
-						cell: (version: OverviewVersion) => (
-							<WhatChanged experiment={experiment} version={version} />
-						),
-					},
-				]),
-		{
-			key: "interval",
-			head: <IntervalHead />,
-			...(isNarrow ? NARROW_INTERVAL : INTERVAL),
-			cell: (version) => {
-				const { original, itself = [] } = version;
-				const verdict = decidingOf(
-					original ? itself : resultVerdictsOf(experiment, version),
-				);
-				return <ListedInterval verdict={verdict} isBandAlone={original} />;
-			},
-		},
-		{
-			key: "result",
-			head: "Result",
-			...(isNarrow ? NARROW_RESULT : RESULT),
-			cell: (version) => (
-				<>
-					<ResultWord experiment={experiment} version={version} />
-					<PartlyWords version={version} isShort />
-				</>
-			),
-		},
-	];
+interface Shown {
+	experiment: OverviewExperiment;
+	version: OverviewVersion;
 }
+
+/** Which version, and what it changed, over its figures: however wide the list. */
+const VersionName = ({ experiment, version }: Shown) => (
+	<span className="version-name">
+		<code title={`Commit ${version.commit.slice(0, 7)}`}>{version.name}</code>
+		<WhatChanged experiment={experiment} version={version} />
+	</span>
+);
+
+/** The squares go over more lines before they take the interval's room; the result's holds the widest word. */
+const CASES = { least: 116, most: 320, givesWay: 1 };
+const INTERVAL = { fills: true, least: 90 };
+const RESULT = { width: 118 };
+
+export const versionColumnsOf = (
+	experiment: OverviewExperiment,
+): GridColumn<OverviewVersion>[] => [
+	{
+		key: "cases",
+		head: "Cases tried",
+		...CASES,
+		cell: (version) => <CasesTried experiment={experiment} version={version} />,
+	},
+	{
+		key: "interval",
+		head: <IntervalHead />,
+		...INTERVAL,
+		cell: (version) => {
+			const { original, itself = [] } = version;
+			const verdict = decidingOf(
+				original ? itself : resultVerdictsOf(experiment, version),
+			);
+			return <ListedInterval verdict={verdict} isBandAlone={original} />;
+		},
+	},
+	{
+		key: "result",
+		head: "Result",
+		...RESULT,
+		cell: (version) => <ResultWord experiment={experiment} version={version} />,
+	},
+];
 
 /** A version's state in tags, beside its name: what became of it, how far it is, that no judge was asked. */
 export const VersionTags = ({ version }: { version: OverviewVersion }) => (
@@ -289,7 +246,8 @@ export function versionsListed(
 }
 
 function acrossResult(version: OverviewVersion): Pick<GridRow, "across"> {
-	const says = atWork(version);
+	// while its replays come in, its cases say how many run
+	const says = stageOf(version)?.halt && atWork(version);
 	return says ? { across: { from: "interval", to: "result", says } } : {};
 }
 
@@ -303,26 +261,12 @@ export function VersionList(props: {
 	const { experiment } = props;
 	const [isAll, setAll] = useState(false);
 	const { listed, earlier } = versionsListed(experiment.versions, props.shown);
-	// the list's own width decides, never the window's
-	const [room, setRoom] = useState<number>();
-	const place = useRef<HTMLDivElement>(null);
-	useLayoutEffect(() => {
-		const box = place.current;
-		if (!box) return;
-		const measure = () => setRoom(box.clientWidth);
-		measure();
-		const watch = new ResizeObserver(measure);
-		watch.observe(box);
-		return () => watch.disconnect();
-	}, []);
-	const isNarrow =
-		room !== undefined && room <= NARROW_BESIDE_RESULT + RESULT.width;
 	return (
-		<div ref={place}>
+		<div>
 			<DataGrid
 				component="VersionList"
 				label="versions"
-				columns={versionColumnsOf(experiment, isNarrow)}
+				columns={versionColumnsOf(experiment)}
 				groups={[{ rows: isAll ? [...experiment.versions].reverse() : listed }]}
 				keyOf={({ name }) => name}
 				rowOf={(version) => {
@@ -331,13 +275,7 @@ export function VersionList(props: {
 						testId: `version-${version.name}`,
 						isShown: version.name === props.shown,
 						...acrossResult(version),
-						...(isNarrow
-							? {
-									under: (
-										<WhatChanged experiment={experiment} version={version} />
-									),
-								}
-							: {}),
+						over: <VersionName experiment={experiment} version={version} />,
 						...(place
 							? {
 									onOpen: () =>

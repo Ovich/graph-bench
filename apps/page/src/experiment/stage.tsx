@@ -5,7 +5,7 @@ import type { ExperimentStage, StageTimes } from "@graph-bench/contracts";
 import { type ReactNode, useId, useRef } from "react";
 import { useNow } from "../lib/clock";
 import { StageTime, StageTipWords, useTappedTip } from "./stage-time";
-import { WaveSegments } from "./wave-band";
+import { WaveSegments } from "./wave-segments";
 import "./stage.css";
 
 const STAGES = 5;

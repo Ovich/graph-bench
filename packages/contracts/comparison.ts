@@ -273,6 +273,8 @@ export interface CriterionVerdict {
 	selfCheck?: SelfCheckMeasure;
 	/** Per case, the second version minus the first, lowest first (win share −1 to 1, grade points, or pass rate). */
 	deltas: { case: string; delta: number }[];
+	/** How the replays judged went, each by its own way, picked cases' too, at any number of cases (runs-cases-waves#D38). */
+	went?: ReplaysWent;
 	/** While it counts under six conversations: how its replays went; those on picked cases where it counts none. */
 	replays?: ReplaysWent;
 	/** The cases picked by name, told beside the verdict, which never counts them (runs-cases-waves#D5). */

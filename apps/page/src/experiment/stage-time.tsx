@@ -4,7 +4,7 @@
 import type { ExperimentStage, StageTimes } from "@graph-bench/contracts";
 import { type RefObject, useEffect, useState } from "react";
 import { localTimeOf } from "../lib/local-time";
-import { waveCountOf } from "./wave-band";
+import { waveCountOf } from "./wave-segments";
 
 const MINUTE = 60_000;
 

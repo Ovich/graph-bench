@@ -9,7 +9,6 @@ import {
 	NOT_JUDGED,
 	type PairReadingSummary,
 	type PairRow,
-	type UntriedCase,
 } from "@graph-bench/contracts";
 import { memo } from "react";
 import { Explained } from "../lib/explained";
@@ -143,11 +142,8 @@ function Cell(props: {
 export function UntriedCaseRow(props: {
 	name: string;
 	recorded?: CaseRecorded | undefined;
-	by: string;
-	/** What the original has there. */
-	original?: UntriedCase["original"];
 }) {
-	const { name, recorded, by, original } = props;
+	const { name, recorded } = props;
 	const whose = recorded?.title ?? (recorded && `“${recorded.opens}”`);
 	return (
 		<div
@@ -163,8 +159,7 @@ export function UntriedCaseRow(props: {
 				</span>
 				<span className="untried-words">
 					<span title={whose}>{whose}</span>
-					{original && <span>the original: {original}</span>}
-					<span>not tried by {by}</span>
+					<span>not replayed, not judged</span>
 				</span>
 			</div>
 		</div>
@@ -207,7 +202,9 @@ export const CaseGrid = memo(function CaseGrid(props: {
 					</span>
 					{summary?.picked && <Tag>picked</Tag>}
 				</span>
-				{props.isInRound && <span className="round-word">in this round</span>}
+				{summary?.goal && (
+					<span className={`case-went ${summary.goal}`}>{summary.goal}</span>
+				)}
 				<span className="delta">
 					<Delta summary={summary} on={props.deltaOn} a={a} b={b} />
 				</span>

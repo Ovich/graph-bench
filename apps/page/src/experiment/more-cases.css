@@ -1,0 +1,39 @@
+/* MoreCases: dashed as what isn't there yet, its button the one thing to press */
+.more-cases {
+	display: flex;
+	gap: 16px;
+	align-items: center;
+	margin: 8px 0;
+	padding: 10px 14px;
+	border: 1px dashed var(--acc);
+	border-radius: var(--r);
+}
+.more-cases > div {
+	display: grid;
+	flex: 1;
+	gap: 3px;
+	min-width: 0;
+	color: var(--mute);
+}
+.more-cases b {
+	color: var(--ink);
+	font: 600 var(--t4) var(--sans);
+}
+.more-cases .tell {
+	color: var(--ink);
+}
+.more-cases .agent-ask {
+	flex: none;
+	flex-direction: column;
+	gap: 2px;
+	align-items: center;
+	margin: 0;
+}
+.xp .more-cases .agent-ask button {
+	padding: 8px 14px;
+	border-radius: var(--r);
+	background: var(--acc);
+	color: var(--bg);
+	font-weight: 600;
+	white-space: nowrap;
+}
