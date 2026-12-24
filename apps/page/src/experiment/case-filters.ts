@@ -127,6 +127,10 @@ function keepsPair(
 export const sameFilter = (one: CaseFilter, other: CaseFilter) =>
 	JSON.stringify(one) === JSON.stringify(other);
 
+/** What the pairs are read on: those of the first that is read at all. */
+export const readingsOf = (pairs: readonly PairRow[]): PairReadingSummary[] =>
+	pairs.find(({ readings }) => readings.length)?.readings ?? [];
+
 /** What can be shown of these pairs, each with how many there are: all, and only what has any, or is shown now. */
 export function choicesOf(
 	shown: CaseFilter,
@@ -134,7 +138,7 @@ export function choicesOf(
 	cases: readonly CaseSummary[],
 ): { filter: CaseFilter; words: string }[] {
 	const offered: { filter: CaseFilter; words: string }[] = [
-		...(pairs[0]?.readings ?? []).map(({ reading }) => ({
+		...readingsOf(pairs).map(({ reading }) => ({
 			filter: { differs: reading },
 			words: `${identifierOf(reading)} differs`,
 		})),

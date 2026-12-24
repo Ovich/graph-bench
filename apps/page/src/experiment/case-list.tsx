@@ -31,13 +31,15 @@ import {
 	firstOrderOf,
 	isUnderWay,
 	pairsKept,
+	readingsOf,
 	sameFilter,
 } from "./case-filters";
 import { CaseGrid, type Unanswered } from "./case-grid";
 import { CriterionName, identifierOf, pieceWidthOf } from "./criterion-name";
 import { deltaTipOf } from "./mark-tips";
+import { REPLAY_PICKED } from "./pair-answer";
 import { casesWordsOf } from "./verdict-figures";
-import { inWaves, type Wave, WaveBand } from "./wave-band";
+import { inWaves, replaysIn, type Wave, WaveBand } from "./wave-band";
 
 /** One of several, each in its words. */
 function Pick<Choice>(props: {
@@ -323,12 +325,12 @@ const answersLeastOf = (
 const COMPACT_LEAST = Math.ceil(4 * ANSWER_CHARACTER) + 1;
 /** ` · 3 replays each`, where every case has as many; nothing where they have not. */
 export const replaysWordsOf = (
-	pairs: readonly Pick<PairRow, "case">[],
+	pairs: readonly Pick<PairRow, "case" | "replays">[],
 ): string => {
 	const counts = new Set(
 		Map.groupBy(pairs, (pair) => pair.case)
 			.values()
-			.map((its) => its.length),
+			.map(replaysIn),
 	);
 	const [each] = counts;
 	return counts.size === 1 && each !== undefined
@@ -400,7 +402,8 @@ export function CaseList(props: {
 		);
 	}, [shown, b, band]);
 	const isOriginal = a === b;
-	const readings = pairs[0]?.readings ?? [];
+	// of the original, a replay left over is read on nothing
+	const readings = readingsOf(pairs);
 	const names = readings.length
 		? readings.map(({ reading }) => reading)
 		: props.asked;
@@ -410,7 +413,9 @@ export function CaseList(props: {
 			(picked.length ? PICKED_WORD : 0),
 		leadWidthOf(a, b),
 	);
-	const answersLeast = answersLeastOf(readings, a, b);
+	const answersLeast = isOriginal
+		? answersLeastOf(readings, REPLAY_PICKED.a, REPLAY_PICKED.b)
+		: answersLeastOf(readings, a, b);
 	const named = names.map((name) =>
 		Math.max(answersLeast, pieceWidthOf(name) + NAME_AROUND),
 	);
@@ -428,18 +433,6 @@ export function CaseList(props: {
 	const summaryOf = useMemo(
 		() => new Map(cases.map((each) => [each.case, each])),
 		[cases],
-	);
-	/** The original's rows are its replays, each told by its place among its case's. */
-	const replayNumbers = useMemo(
-		() =>
-			isOriginal
-				? new Map(
-						[...Map.groupBy(pairs, (row) => row.case).values()].flatMap(
-							(rows) => rows.map(({ id }, at) => [id, at + 1] as const),
-						),
-					)
-				: undefined,
-		[pairs, isOriginal],
 	);
 	const deltaOn =
 		"delta" in order.by
@@ -481,7 +474,7 @@ export function CaseList(props: {
 									{
 										name: "a row",
 										says: isOriginal
-											? "one replay of the original"
+											? "one replay of the original, or two judged against each other"
 											: `one pair: a replay of ${a === "original" ? "the original" : a} against one of ${b}`,
 									},
 								]}
@@ -526,7 +519,6 @@ export function CaseList(props: {
 								a={a}
 								b={b}
 								unanswered={props.unanswered}
-								replayNumbers={replayNumbers}
 								isCompact={isCompact}
 								{...(rows.some(({ id }) => id === shown) ? { shown } : {})}
 								onPair={props.onPair}

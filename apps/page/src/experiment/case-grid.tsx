@@ -15,7 +15,7 @@ import { UnderscoreBreaks } from "../lib/underscore-breaks";
 import { deltaOf, deltaWords } from "./case-filters";
 import { CaseConversation, CaseSaid } from "./case-recorded";
 import { DISAGREED_TIP, deltaTipOf, UNSTABLE_TIP } from "./mark-tips";
-import { pairAnswerOf } from "./pair-answer";
+import { pairAnswerOf, replaysAnswerOf } from "./pair-answer";
 import { Tag } from "./verdict-parts";
 
 /** A case whose own samples spread: a mark beside its name, its tip saying why. */
@@ -92,7 +92,9 @@ function Cell(props: {
 			</span>
 		);
 	}
-	const { words, short, lean, isSplit, title } = pairAnswerOf(reading, a, b);
+	const { words, short, lean, isSplit, title } = row.replays
+		? replaysAnswerOf(reading, row.replays)
+		: pairAnswerOf(reading, a, b);
 	const told = props.isCompact ? `${words}\n${title}` : title;
 	// the dashed outline says what it means in its own tip, with what the pair answered
 	if (isSplit)
@@ -122,8 +124,6 @@ export const CaseGrid = memo(function CaseGrid(props: {
 	a: string;
 	b: string;
 	unanswered: Unanswered;
-	/** The original's rows are its replays: each one's place, by its id. */
-	replayNumbers?: ReadonlyMap<string, number> | undefined;
 	isCompact: boolean;
 	/** The pair open, when it is one of these. */
 	shown?: string;
@@ -166,9 +166,7 @@ export const CaseGrid = memo(function CaseGrid(props: {
 					data-pair={row.id}
 					onClick={() => props.onPair(row.id)}
 				>
-					<span className="pid">
-						{props.replayNumbers?.get(row.id) ?? row.id}
-					</span>
+					<span className="pid">{row.replays?.join(" · ") ?? row.id}</span>
 					{row.readings.length === 0 && (
 						<span className="ab out to-come">
 							{row.toReplay ? "not replayed yet" : NOT_JUDGED}

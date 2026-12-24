@@ -32,7 +32,7 @@ import {
 	experimentAddressOf,
 	openedIn,
 } from "./experiment-places";
-import { OriginalAnswers } from "./original-answers";
+import { OriginalAnswers, originalRowOf } from "./original-answers";
 import { PairView } from "./pair-view";
 import { type OpenRows, usePanelTurn } from "./panel-turn";
 import {
@@ -56,7 +56,7 @@ import {
 	unansweredIn,
 	VersionPanel,
 } from "./version-panel";
-import { listedIn } from "./wave-band";
+import { listedIn, replaysIn } from "./wave-band";
 import "./experiment-page.css";
 import { Loading } from "../lib/loading";
 
@@ -256,13 +256,15 @@ export function ExperimentPage(props: {
 		(sum, file) => sum + file.answered,
 		0,
 	);
-	const row = detail?.pairs.find((each) => each.id === pair);
 	const name = nameIn(experiment, version) ?? detail?.b;
 	/** The original's cases are read whole, its replays of one beside each other: they are stepped case by case. */
 	const isOriginal =
 		detail !== undefined &&
 		experiment.versions.some((each) => each.original && each.name === name) &&
 		version.comparison === undefined;
+	const row = isOriginal
+		? originalRowOf(detail.pairs, pair)
+		: detail?.pairs.find((each) => each.id === pair);
 	const pairReading = useVersionedRead<PairDetail>(
 		detail && pair && !isOriginal
 			? `${path}/pairs/${encodeURIComponent(pair)}`
@@ -385,7 +387,7 @@ export function ExperimentPage(props: {
 				experiment={experiment}
 				detail={detail}
 				choice={choice}
-				pair={pair}
+				pair={row?.id ?? pair}
 				onTurn={turnTo}
 				onPair={onPair}
 				onClose={() => goTo({ experiment: experiment.n })}
@@ -449,7 +451,7 @@ export function ExperimentPage(props: {
 						<code>
 							{row.case} ·{" "}
 							{isOriginal
-								? countOf(ownReplays.length, "replay")
+								? countOf(replaysIn(ownReplays), "replay")
 								: `replay ${ownReplays.indexOf(row) + 1}`}
 						</code>
 					)}
@@ -543,7 +545,18 @@ export function ExperimentPage(props: {
 								},
 							]
 						: []),
-					...(pair ? [{ name: row ? `${row.case} ${pair}` : pair }] : []),
+					...(pair
+						? [
+								{
+									name:
+										isOriginal && row
+											? row.case
+											: row
+												? `${row.case} ${pair}`
+												: pair,
+								},
+							]
+						: []),
 				]}
 			/>
 			<div

@@ -48,6 +48,26 @@ test("one wave, or cases no wave brought: one list, no band", () => {
 	).toEqual(all);
 });
 
+test("the original's: two replays judged together are of the wave that brought the last of them", () => {
+	const own: PairRow[] = [
+		{ id: "p1", case: "c1", replays: [1, 2], readings: [] },
+		{ id: "p3", case: "c1", replays: [3], readings: [] },
+		{ id: "p4", case: "c1", replays: [4], readings: [] },
+	];
+	const waves = inWaves([["c1", own]], own, [
+		[asked("c1", 0, 3)],
+		[asked("c1", 3, 4)],
+	]);
+	expect(shownIn(waves)).toEqual([
+		[1, "p1", "p3"],
+		[2, "p4"],
+	]);
+	const [first] = waves;
+	expect(
+		renderToStaticMarkup(<WaveBand n={1} byCase={first?.byCase ?? []} />),
+	).toContain('title="1 case, 3 replays"');
+});
+
 test("the band says its wave and nothing else; its counts on hover", () => {
 	const html = renderToStaticMarkup(<WaveBand n={2} byCase={byCase} />);
 	expect(html).toContain('title="3 cases, 5 pairs"');
@@ -86,4 +106,33 @@ test("a stage with several waves has a segment for each, filled by its own count
 	expect(html).toContain('aria-label="Wave 2 · 2 of 9 replays"');
 	expect(html).toContain("<dt>wave 2</dt><dd>2 of 9</dd>");
 	expect(stage()).not.toContain("WaveSegments");
+});
+
+test("a wave the original isn't judged on says so, never 0 of 0", () => {
+	const html = renderToStaticMarkup(
+		<StageSteps
+			version="original"
+			isOriginal
+			stage={{
+				at: 5,
+				words: "original judged",
+				times: [
+					{
+						at: 3,
+						name: "judging",
+						done: 20,
+						of: 20,
+						waves: [
+							{ done: 20, of: 20 },
+							{ done: 0, of: 0 },
+						],
+					},
+				],
+			}}
+		/>,
+	);
+	expect(html).toContain('aria-label="Wave 1 · 20 of 20 judgments"');
+	expect(html).toContain('aria-label="Wave 2 · not judged"');
+	expect(html).toContain("<dt>wave 2</dt><dd>not judged</dd>");
+	expect(html).not.toContain("0 of 0");
 });

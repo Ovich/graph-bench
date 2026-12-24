@@ -262,26 +262,54 @@ test("V1-13: replays a case, only where every case has as many: 3, 5 and 4 are n
 	expect(replaysWordsOf([])).toBe("");
 });
 
-test("the original's cases: the questions named over them, a replay a row by its place in its case, whatever is shown", () => {
-	const replays = ["p1", "p2", "p3"].map((id, at) => ({
-		id,
-		case: at < 2 ? "c1" : "c2",
-		readings: [],
-	}));
+/** A question the original's judges answered on a pair of its replays. */
+const picked = (bShare: number) => ({
+	reading: "pick",
+	grader: "pairwise" as const,
+	bShare,
+});
+
+test("the original's cases: the questions named over them; two replays judged against each other a row, then the one left over", () => {
 	const html = renderToStaticMarkup(
-		<Listed of={replays} b="original" asked={["tone", "length"]} />,
+		<Listed
+			b="original"
+			asked={["pick", "length"]}
+			of={[
+				// picked: none of it judged, and it comes first
+				{ id: "p1", case: "c3", replays: [1], readings: [] },
+				{ id: "p2", case: "c1", replays: [1, 2], readings: [picked(1)] },
+				{ id: "p4", case: "c1", replays: [3], readings: [] },
+				{ id: "p5", case: "c4", replays: [1, 2], readings: [picked(0)] },
+				{ id: "p7", case: "c4", replays: [3], readings: [] },
+			]}
+		/>,
 	);
-	expect(
-		[...html.matchAll(/data-criterion="(\w+)"/g)].map(([, name]) => name),
-	).toEqual(["tone", "length"]);
-	expect(
-		[...html.matchAll(/data-pair="(p\d)"><span class="pid">(\d)</g)].map(
-			([, id, number]) => [id, number],
+	const rows = new Map(
+		[...html.matchAll(/data-pair="(p\d)">(.*?)<\/button>/g)].map(
+			([, id, row = ""]) => [id, row],
 		),
-	).toEqual([
-		["p3", "1"],
-		["p1", "1"],
-		["p2", "2"],
-	]);
+	);
+	const said = (id: string) => rows.get(id)?.replace(/<[^>]+>/g, "|");
+	expect(html).toContain('data-criterion="pick"');
+	expect(said("p1")).toMatch(/^\|1\|\|not judged\|$/);
+	expect(said("p2")).toMatch(/^\|1 · 2\|\|one\|$/);
+	expect(said("p4")).toMatch(/^\|3\|\|not judged\|$/);
+	expect(said("p5")).toMatch(/\|the other\|$/);
+	expect(rows.get("p2")).toContain(
+		"Judges preferred replay 2 in both judgments.",
+	);
 	expect(html).toMatch(/>Δ<\/button>/);
+});
+
+test("the original's replays each: those of a row counted, not the rows", () => {
+	const row = (name: string, ...replays: number[]) => ({ case: name, replays });
+	expect(
+		replaysWordsOf([
+			row("c1", 1, 2),
+			row("c1", 3),
+			row("c2", 1),
+			row("c2", 2),
+			row("c2", 3),
+		]),
+	).toBe(" · 3 replays each");
 });

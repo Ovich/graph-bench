@@ -89,6 +89,26 @@ function answersTold(
 		: `Judges graded ${a} ${one}, ${b} ${other}.`;
 }
 
+/** Two of the original's replays judged against each other, neither one better by its name: which picked, their numbers in
+ * the title. */
+export function replaysAnswerOf(
+	reading: PairReadingSummary,
+	[first, second]: readonly number[],
+): PairAnswer {
+	const answer = pairAnswerOf(reading, `replay ${first}`, `replay ${second}`);
+	return reading.bShare === undefined
+		? answer
+		: { ...answer, words: REPLAY_PICKED[answer.lean] };
+}
+
+/** What a cell says of two replays: as wide whatever their numbers. */
+export const REPLAY_PICKED = {
+	b: "one",
+	a: "the other",
+	t: "tie",
+	none: "",
+} as const;
+
 export function pairAnswerOf(
 	{ reading, grader, bShare, ...on }: PairReadingSummary,
 	a: string,

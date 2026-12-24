@@ -4,6 +4,7 @@
 import type { ExperimentStage, StageTimes } from "@graph-bench/contracts";
 import { type RefObject, useEffect, useState } from "react";
 import { localTimeOf } from "../lib/local-time";
+import { waveCountOf } from "./wave-band";
 
 const MINUTE = 60_000;
 
@@ -103,12 +104,10 @@ export function StageTipWords(props: {
 	waitsOn?: string | undefined;
 }) {
 	const { times, now, stopped } = props;
-	const rows = (times?.waves ?? []).map(
-		({ done, of }, at): [string, string] => [
-			`wave ${at + 1}`,
-			`${done} of ${of}`,
-		],
-	);
+	const rows = (times?.waves ?? []).map((wave, at): [string, string] => [
+		`wave ${at + 1}`,
+		waveCountOf(wave),
+	]);
 	if (times?.reused)
 		rows.push(["reused", `${times.reused} from other experiments`]);
 	if (times?.startedAt) rows.push(["started", dayAndTimeOf(times.startedAt)]);

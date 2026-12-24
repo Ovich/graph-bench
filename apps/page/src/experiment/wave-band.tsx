@@ -25,12 +25,15 @@ export function inWaves(
 		rows.forEach(({ id }, at) => {
 			place.set(id, at);
 		});
-	const waveOf = (row: PairRow) =>
-		waves.findIndex((added) =>
-			added.some(
-				(each) => each.case === row.case && (place.get(row.id) ?? 0) < each.to,
-			),
-		) + 1;
+	const waveOf = (row: PairRow) => {
+		// of the original's two judged together, the wave that brought the last
+		const last = row.replays?.at(-1) ?? (place.get(row.id) ?? 0) + 1;
+		return (
+			waves.findIndex((added) =>
+				added.some((each) => each.case === row.case && last <= each.to),
+			) + 1
+		);
+	};
 	const wave = new Map(
 		byCase.flatMap(([, rows]) => rows.map((row) => [row.id, waveOf(row)])),
 	);
@@ -45,19 +48,24 @@ export function inWaves(
 	}));
 }
 
+/** How many replays these rows are: one each, or, of the original, those each names. */
+export const replaysIn = (rows: readonly Pick<PairRow, "replays">[]): number =>
+	rows.reduce((sum, { replays }) => sum + (replays?.length ?? 1), 0);
+
 /** The pairs in the order they are listed: the one the keys step through. */
 export const listedIn = (waves: readonly Wave[]): PairRow[] =>
 	waves.flatMap(({ byCase }) => byCase.flatMap(([, rows]) => rows));
 
 export function WaveBand({ n, byCase }: { n: number; byCase: CaseRows[] }) {
-	const pairs = byCase.reduce((sum, [, rows]) => sum + rows.length, 0);
+	const rows = byCase.flatMap(([, its]) => its);
+	const unit = rows.some(({ replays }) => replays) ? "replay" : "pair";
 	return (
 		<h4
 			className="wave-band"
 			data-component="WaveBand"
 			data-wave={n}
 			tabIndex={-1}
-			title={`${countOf(byCase.length, "case")}, ${countOf(pairs, "pair")}`}
+			title={`${countOf(byCase.length, "case")}, ${countOf(replaysIn(rows), unit)}`}
 		>
 			Wave {n}
 		</h4>
@@ -71,6 +79,13 @@ export function showWave(cases: HTMLElement | null, n: number) {
 	band?.focus({ preventScroll: true });
 }
 
+/** `15 of 24 replays`; of a wave the original isn't judged on, that it isn't. */
+export const waveCountOf = (
+	{ done, of }: { done: number; of: number },
+	unit?: string,
+): string =>
+	of ? `${done} of ${unit ? countOf(of, unit) : of}` : "not judged";
+
 /** One segment a wave in a stage's bar, filled by how much of it is in; pressed, its cases. Its count is in the
  * stage's own tip. */
 export const WaveSegments = (props: {
@@ -80,7 +95,7 @@ export const WaveSegments = (props: {
 }) => (
 	<span className="wave-segments" data-component="WaveSegments">
 		{props.waves.map(({ done, of }, at) => {
-			const told = `Wave ${at + 1} · ${done} of ${countOf(of, props.unit)}`;
+			const told = `Wave ${at + 1} · ${waveCountOf({ done, of }, props.unit)}`;
 			return (
 				<button
 					// biome-ignore lint/suspicious/noArrayIndexKey: a wave is its place, never moved
