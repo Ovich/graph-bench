@@ -76,7 +76,12 @@ test("one recorded since: just recorded, to the original as well", async () => {
 	const shop = await onOneOfSeven();
 	recordConversations(shop.records, 1, { first: 7 });
 	expect((await untriedIn(shop, "v1"))?.at(-1)).toEqual(["r8", undefined]);
-	expect(await untriedIn(shop, "original")).toEqual([["r8", undefined]]);
+	// the original lists it with its own from the moment it is played, no replay asked (D18)
+	const { cases, untried } = await detailOf(shop, "original");
+	expect(untried).toBeUndefined();
+	expect(
+		cases.filter(({ pairs }) => pairs === 0).map((each) => each.case),
+	).toEqual(["r8"]);
 	expect(shown(shop, "v1").text).toContain(
 		"1 of 8 cases tried; 6 more ready: the original is judged on them; 1 just recorded",
 	);
