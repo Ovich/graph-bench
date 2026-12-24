@@ -107,16 +107,18 @@ export function besideOf(
 	);
 }
 
-/** How the grid stands in its room: whole; its columns closer, who answers left to the name's tooltip; or without its counts
- * and score too, which the interval's words and tooltip say. */
-type Form = "whole" | "close" | "uncounted";
-const FORMS: readonly Form[] = ["whole", "close", "uncounted"];
+/** How the grid stands in its room: whole; how many cases it rests on told beside "Criterion", where the names leave room,
+ * so that no head takes a second line; its columns closer, who answers left to the name's tooltip; or without its counts and
+ * score too, which the interval's words and tooltip say. */
+type Form = "whole" | "cases first" | "close" | "uncounted";
+const FORMS: readonly Form[] = ["whole", "cases first", "close", "uncounted"];
 
 /** The widest a result says: its column holds room for it throughout. */
 const WIDEST_RESULT = "= no loss seen";
 /** The least the interval's cell is read in: its words beside its graph; its graph alone, under its head's words. */
 const INTERVAL_LEAST: Record<Form, number> = {
 	whole: 190,
+	"cases first": 190,
 	close: 82,
 	uncounted: 82,
 };
@@ -130,6 +132,7 @@ export function criterionColumnsOf(
 	form: Form,
 ): GridColumn<CriterionVerdict>[] {
 	const { judges, comparison, a, b } = detail;
+	const isWide = form === "whole" || form === "cases first";
 	const questions = questionsOf(detail);
 	const main = mainQuestionOf(detail);
 	const verdicts = verdictsOf(detail);
@@ -141,6 +144,9 @@ export function criterionColumnsOf(
 	);
 	const judged = verdicts.find(({ reading }) => reading === main)?.cases ?? 0;
 	const every = detail.cases.length + (detail.untried?.length ?? 0);
+	// as long from the first replay to the last judged: the head never takes a second line on the way
+	const onCases = `on ${judged} of ${nounOf(every, "case")}`;
+	const inReplays = replays ? nounOf(replays, "replay") : "in replays";
 	/** Nothing of it before an answer is in. */
 	const withResult =
 		(cell: (verdict: CriterionVerdict) => ReactNode) =>
@@ -207,7 +213,7 @@ export function criterionColumnsOf(
 			title:
 				"A change from −100 to +100, 0 none: how much more often judges prefer this version than not, or its difference in grade or pass rate over how far it can move",
 			holds: "num",
-			room: form === "whole" ? 52 : 44,
+			room: isWide ? 52 : 44,
 			cell: scored((verdict) => (
 				<span title={scoreToldOf(verdict, a, b)}>{figureOf(verdict)}</span>
 			)),
@@ -222,11 +228,12 @@ export function criterionColumnsOf(
 					{!isItself && (
 						<span className="on-part">
 							{" "}
-							{replays ? nounOf(replays, "replay") : "in replays"}
+							{form === "whole" ? inReplays : onCases}
 						</span>
 					)}
 				</>
 			),
+			...(isItself || form === "whole" ? {} : { title: inReplays }),
 			isKey: true,
 			stays: true,
 			// never cut, never broken: a name is read whole on its line
@@ -234,7 +241,7 @@ export function criterionColumnsOf(
 				<CriterionName name={reading} asked={questions.get(reading)} />
 			),
 		},
-		...(form === "whole"
+		...(isWide
 			? [
 					{
 						key: "by",
@@ -282,16 +289,12 @@ export function criterionColumnsOf(
 			key: "interval",
 			head: (
 				<IntervalHead
-					// as long from the first replay to the last judged: the head never takes a second line on the way
-					{...(isItself
-						? {}
-						: { on: `on ${judged} of ${nounOf(every, "case")}` })}
+					{...(isItself || form !== "whole" ? {} : { on: onCases })}
 				/>
 			),
 			fills: true,
 			least: INTERVAL_LEAST[form],
-			// its head over three lines before it leaves the panel
-			...(form === "uncounted" ? { givesWay: 2 } : {}),
+			hasHeadInOneLine: form !== "uncounted",
 			cell: (verdict) => (
 				<span className="interval-room">
 					<IntervalCell
@@ -377,7 +380,12 @@ export function CriterionGrid(props: GridProps) {
 		...others,
 	];
 	return (
-		<div ref={ref} className={form === "whole" ? undefined : "xp-close"}>
+		<div
+			ref={ref}
+			className={
+				form === "whole" || form === "cases first" ? undefined : "xp-close"
+			}
+		>
 			<DataGrid
 				component="CriterionGrid"
 				label="results by question"

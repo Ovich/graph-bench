@@ -85,10 +85,14 @@ function wordIn(cell: Element): Element {
 }
 
 /** The least each head takes, its cell's room around it with it. */
-function headsIn(box: HTMLElement, lines: number): number[] {
+function headsIn(
+	box: HTMLElement,
+	columns: readonly ColumnFit[],
+	lines: number,
+): number[] {
 	const cells = box.querySelectorAll<HTMLElement>(":scope > .dg-head > span");
 	const drawn = pen();
-	return [...cells].map((cell) => {
+	return [...cells].map((cell, at) => {
 		if (!drawn || !cell.textContent) return 0;
 		const style = getComputedStyle(cell);
 		const { fontWeight, fontSize, fontFamily } = getComputedStyle(wordIn(cell));
@@ -97,7 +101,7 @@ function headsIn(box: HTMLElement, lines: number): number[] {
 		const words = headLeast(
 			cell.textContent,
 			(each) => Math.ceil(drawn.measureText(each).width),
-			lines,
+			columns[at]?.hasHeadInOneLine ? 1 : lines,
 		);
 		const around = [style.paddingLeft, style.paddingRight]
 			.map(Number.parseFloat)
@@ -127,7 +131,7 @@ function useFitted(
 			.map((width, at) => Math.max(Math.ceil(width), columns[at]?.room ?? 0));
 		// not drawn yet: there is nothing to measure
 		if (natural.some(Number.isNaN)) return;
-		const heads = [headsIn(box, 2), headsIn(box, 3)];
+		const heads = [headsIn(box, columns, 2), headsIn(box, columns, 3)];
 		const widths = fitted(columns, natural, heads, box.clientWidth);
 		onLeast?.(
 			fitted(columns, natural, heads, 0).reduce((sum, each) => sum + each, 0),

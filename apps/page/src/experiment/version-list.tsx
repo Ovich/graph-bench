@@ -131,7 +131,8 @@ export function ResultWord({ experiment, version }: Shown) {
 /** `2 running`, `8 of 12`: how many of the cases it is judged on. */
 function CasesTried({ experiment, version }: Shown) {
 	const { stands, name } = version;
-	if (!stands) return null;
+	// its row is as high before any stand is known
+	if (!stands) return <span className="cases-tried" />;
 	const running = casesIn(stands, "in this wave");
 	return (
 		<span className="cases-tried">

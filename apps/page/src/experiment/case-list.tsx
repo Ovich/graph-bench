@@ -687,6 +687,7 @@ function CasesBand(props: {
 	}, [box, list]);
 	return (
 		<div className="xp-band" ref={box} data-component="CasesBand">
+			{/* biome-ignore lint/a11y/noStaticElementInteractions: nothing to press: it follows the focus of the names in it. */}
 			<div
 				className="xp-band-track"
 				ref={track}

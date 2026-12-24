@@ -1506,9 +1506,7 @@ test("V5-4 parity: a result on five cases, said by show and on the page (/api/ex
 	for (const verdict of verdicts) {
 		const { better = 0, same = 0, worse = 0 } = verdict.went ?? {};
 		expect(better + same + worse).toBe(15);
-		const said = shown.find((each) =>
-			each.includes(` ${verdict.reading} (`),
-		);
+		const said = shown.find((each) => each.includes(` ${verdict.reading} (`));
 		expect(said).toContain(
 			`worse ${worse} · same ${same} · better ${better} · 15 replays · ${scoreRangeWordsOf(verdict)}`,
 		);

@@ -5,7 +5,7 @@ import type {
 } from "@graph-bench/contracts";
 import { expect, type Page, test } from "@playwright/test";
 import { momentAnswerOf } from "./experiment-moments";
-import { openedOn, overOf } from "./moments-page";
+import { linesOf, openedOn, overOf } from "./moments-page";
 
 // An experiment at each of its moments (runs-cases-waves#D1, #D8, #D13), at the two sizes that decide, light and dark:
 // nothing cut, nothing sideways; before a version its conversations and the original's answers, then a version's result and
@@ -212,17 +212,25 @@ test("at 1536 and 1920, a pair open or not: every column of the results, the int
 					await page.goto(`${url}${place}`);
 					const at = `${place} ${viewport.width}`;
 					const results = page.locator('[data-component="CriterionGrid"]');
-					// who answers stands in a column where the results have the room, else in the name's tooltip
-					await expect(results.locator(".dg-head > span"), at).toHaveText([
-						/^Criterion \d+ replays$/,
-						...(place.endsWith("/p6") && viewport.width === 1536 ? [] : ["By"]),
+					// who answers stands in a column where the results have the room, else in the name's tooltip; how many cases
+					// they rest on goes beside "Criterion" before any head takes a second line
+					const isNarrow = place.endsWith("/p6") && viewport.width === 1536;
+					const heads = results.locator(".dg-head > span");
+					await expect(heads, at).toHaveText([
+						/^Criterion (\d+ replays|on 6 of 9 cases)$/,
+						...(isNarrow ? [] : ["By"]),
 						"Result",
 						"Worse",
 						"Same",
 						"Better",
 						"Score",
-						"Confidence interval on 6 of 9 cases",
+						/^Confidence interval( on 6 of 9 cases)?$/,
 					]);
+					expect(
+						(await heads.allTextContents()).join().match(/on 6 of 9 cases/g),
+					).toHaveLength(1);
+					for (const head of await heads.all())
+						expect(await linesOf(head), at).toBe(1);
 					await expect.poll(() => overOf(page), { message: at }).toEqual([]);
 					const intervals = results.locator(".interval-cell");
 					await expect(intervals).toHaveCount(2);

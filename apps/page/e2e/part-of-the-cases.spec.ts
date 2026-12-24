@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import type { ExperimentsOverview } from "@graph-bench/contracts";
 import { expect, type Page, test } from "@playwright/test";
-import { openedOn, overOf } from "./moments-page";
+import { linesOf, openedOn, overOf } from "./moments-page";
 import { MOMENTS, numberOf, partAnswerOf } from "./part-of-the-cases";
 
 // A version tried on part of the cases, at each moment of the drawing and at the results it doesn't show, at the two sizes
@@ -40,6 +40,19 @@ const SAID: Record<keyof typeof MOMENTS, RegExp> = {
 	sixty: /^Done: v1 is better, on 23 of 60 cases\.37 cases not tried yet\./,
 };
 
+/** The results' heads each on one line, how many cases they rest on among them. */
+async function expectHeadsInOneLine(page: Page, at: string) {
+	const heads = panelOf(page).locator(
+		'[data-component="CriterionGrid"] .dg-head > span',
+	);
+	await expect(
+		heads.filter({ hasText: / on \d+ of \d+ cases/ }),
+		at,
+	).toHaveCount(1);
+	for (const head of await heads.all())
+		await expect.poll(() => linesOf(head), { message: at }).toBe(1);
+}
+
 test("each moment at 1920 and 1536, light and dark: its line, nothing cut, nothing sideways, a square a case", async ({
 	page,
 }) => {
@@ -64,6 +77,7 @@ test("each moment at 1920 and 1536, light and dark: its line, nothing cut, nothi
 					at,
 				).toHaveCount(cases);
 				await expect.poll(() => overOf(page), { message: at }).toEqual([]);
+				await expectHeadsInOneLine(page, at);
 				for (const colorScheme of ["light", "dark"] as const) {
 					await page.emulateMedia({ colorScheme });
 					await page.screenshot({
@@ -74,6 +88,10 @@ test("each moment at 1920 and 1536, light and dark: its line, nothing cut, nothi
 					});
 				}
 			}
+			const open = `sixty, a pair open ${viewport.width}`;
+			await page.goto(`${url}#exp:${numberOf("sixty")}/v1/p1`);
+			await expect(page.getByTestId("panel-case"), open).toBeVisible();
+			await expectHeadsInOneLine(page, open);
 		}
 	});
 });
@@ -82,6 +100,7 @@ test("two picked cases, then six more: every one counts, a row adds up to the re
 	page,
 }) => {
 	test.setTimeout(60_000);
+	await page.setViewportSize({ width: 1536, height: 730 });
 	await opened(page, async (url) => {
 		const head = panelOf(page).locator(
 			'[data-component="CriterionGrid"] .dg-head',

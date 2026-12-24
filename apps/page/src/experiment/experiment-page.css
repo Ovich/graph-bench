@@ -267,9 +267,6 @@
 	gap: 2px 8px;
 	align-items: center;
 }
-.xp-whole {
-	white-space: nowrap;
-}
 .xp-what > .xp-got-worse {
 	flex: 1 0 100%;
 	color: var(--err);
@@ -1019,7 +1016,10 @@
 .cases-tried > .case-cover {
 	flex: 1 1 40px;
 }
-/* as wide running as judged: the columns stay as a wave ends */
+/* as high before its result's tag as with it, as wide running as judged: the list stays as a wave goes on and ends */
+.cases-tried {
+	min-height: 21px;
+}
 .cases-tried small {
 	min-width: 56px;
 }
