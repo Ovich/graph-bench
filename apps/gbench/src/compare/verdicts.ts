@@ -561,6 +561,9 @@ function verdictsWorkedOut(
 			...(replayMoves.length && !setup.selfCheck
 				? { went: replaysWentOf(replayMoves) }
 				: {}),
+			...(replayMoves.length < setup.pairs.length && !setup.selfCheck
+				? { replaysAsked: setup.pairs.length }
+				: {}),
 			...(noVerdict ? { noVerdict } : {}),
 			...(guardrail && !setup.selfCheck
 				? guardrailOf(moved, counted.length)

@@ -36,7 +36,8 @@ const isStarting = ({ start }: ExperimentStage) =>
 /** How much of its own count is in, for its box's bar. */
 function boxShareOf(stage: ExperimentStage, at: number): number {
 	if (isStarting(stage)) return 0;
-	return shareOf(at === stage.at ? stage : (stillComingOf(stage, at) ?? {}));
+	if (at !== stage.at) return shareOf(stillComingOf(stage, at) ?? {});
+	return Math.max(shareOf(stage), shareOf(stage.judgments ?? {}));
 }
 
 /** A stage's place against where it stands: done, under way, stopped there, or to come. */
@@ -261,6 +262,7 @@ function StageBox(props: {
 			{waves ? (
 				<WaveSegments
 					waves={waves}
+					lastShare={at === stage.at ? shareOf(stage.judgments ?? {}) : 0}
 					isMoreToCome={!times}
 					unit={at === JUDGING ? "replays judged" : "replays"}
 					onWave={props.onWave}

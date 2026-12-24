@@ -234,7 +234,7 @@ export function unreadTogether<
 
 /** How a question's replays went, its score and its interval, whatever its word (runs-cases-waves#D43). */
 function movedText(verdict: CriterionVerdict): string {
-	const { went, standing, identical, noVerdict } = verdict;
+	const { standing, identical, noVerdict } = verdict;
 	if (noVerdict) return noVerdict;
 	if (standing === "not judged yet") return "";
 	const range = scoreRangeWordsOf(verdict);
@@ -243,7 +243,7 @@ function movedText(verdict: CriterionVerdict): string {
 	return [
 		identical !== undefined
 			? "the same output on every case"
-			: went && replaysWentWords(went),
+			: replaysWentWords(verdict),
 		range,
 		word === "same" &&
 			identical === undefined &&

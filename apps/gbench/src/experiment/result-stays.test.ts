@@ -479,3 +479,72 @@ test("on three cases `show compare:<n>` gives the word, the score and the interv
 		"says when (pairwise, write): v1 no clear difference: −43 to +100 would look the same · worse 0 · same 0 · better 9 · 9 replays · score +100, interval −43 to +100",
 	);
 });
+
+test("D38, D39: at every moment of the judging a row adds up to the replays it says, of how many until it is through, and none goes down; the step's bar moves before its count does; a second wave over the first too", async () => {
+	const shop = await started();
+	/** Of each question, its counts one after the other, in the comparison shown. */
+	const counts = new Map<string, number[]>();
+	const bars: { judgments: number; replays: number }[] = [];
+	const shownOf = () => {
+		const version = versionSeen(shop, "v1");
+		const { judgments, done = 0 } = version?.stage ?? {};
+		if (judgments) bars.push({ judgments: judgments.done, replays: done });
+		const result =
+			version?.result && Compare.stateOf(shop.records, version.result);
+		if (!result) return;
+		for (const { reading, went, replaysAsked } of result.verdicts) {
+			const { better = 0, same = 0, worse = 0 } = went ?? {};
+			const count = better + same + worse;
+			if (replaysAsked === undefined) expect(count).toBe(result.pairs);
+			else {
+				expect(replaysAsked).toBe(result.pairs);
+				expect(count).toBeLessThan(replaysAsked);
+			}
+			counts.set(reading, [...(counts.get(reading) ?? []), count]);
+			if (count && replaysAsked)
+				expect(show(shop, "v1")).toContain(
+					` · ${count} of ${replaysAsked} replays`,
+				);
+		}
+	};
+	const isRising = (numbers: number[]) =>
+		numbers.every((each, at) => at === 0 || each >= (numbers[at - 1] ?? 0));
+	/** The line's judge files answered one after another, the page and the terminal read after each. */
+	const judgedOneByOne = async (line: Promise<unknown>) => {
+		let isOver = false;
+		const ended = line.finally(() => {
+			isOver = true;
+		});
+		while (!isOver) {
+			const { n = 0 } = shop.records.experiments.running() ?? {};
+			for (const path of Compare.filesToJudge(shop.records, n)) {
+				shownOf();
+				answerJudgeFile(path);
+				Compare.readJudgesNow(shop.records);
+				shownOf();
+			}
+			await Bun.sleep(5);
+		}
+		await ended;
+		shownOf();
+	};
+	await judgedOneByOne(shop.tryIt(shop.worktree("a", SOONER), { cases: "2" }));
+	// one question was answered before another
+	expect([...counts.values()].some((its) => its.includes(0))).toBe(true);
+	expect(bars.some((each) => each.judgments > 0 && each.replays === 0)).toBe(
+		true,
+	);
+	expect(isRising(bars.map(({ judgments }) => judgments))).toBe(true);
+	await judgedOneByOne(shop.tryIt("v1", { cases: "6" }));
+	for (const its of counts.values()) expect(isRising(its)).toBe(true);
+	const last = Compare.stateOf(
+		shop.records,
+		versionSeen(shop, "v1")?.result as number,
+	);
+	expect(last?.pairs).toBe(18);
+	expect(last?.verdicts.map(({ replaysAsked }) => replaysAsked)).toEqual([
+		undefined,
+		undefined,
+		undefined,
+	]);
+});

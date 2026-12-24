@@ -451,3 +451,35 @@ test("D43: a version judged against another names that one's replays, never the 
 	expect(steps).toContain('<b>v1 replays</b><span class="count">24 replays');
 	expect(steps).not.toContain("original");
 });
+
+test("D39: judging's bar moves with every answer, its count once a replay has all of its own; of several waves, the last one's", () => {
+	const under: ExperimentStage = {
+		...judged,
+		done: 0,
+		of: 6,
+		words: "judging v1",
+		judgments: { done: 9, of: 36 },
+	};
+	const boxOf = (stage: ExperimentStage) =>
+		renderToStaticMarkup(<StageSteps stage={stage} version="v1" />)
+			.split("<b>v1 replays</b>")[1]
+			?.split("<b>confirmation</b>")[0];
+	const one = boxOf({
+		...under,
+		times: [{ at: 3, name: "judging", done: 0, of: 6 }],
+	});
+	expect(one).toContain("--share:25%");
+	expect(one).toContain("0 of 6 replays judged");
+	const waves = [
+		{ done: 6, of: 6 },
+		{ done: 0, of: 6 },
+	];
+	const two = boxOf({
+		...under,
+		done: 6,
+		of: 12,
+		times: [{ at: 3, name: "judging", done: 6, of: 12, waves }],
+	});
+	expect(two).toMatch(/class="done" style="--share:100%"/);
+	expect(two).toMatch(/class="now" style="--share:25%"/);
+});

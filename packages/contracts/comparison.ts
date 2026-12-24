@@ -70,11 +70,23 @@ export const identicalOutputsWordsOf = (
 /** Replays, each beside the one it is paired with, by which way they went; one with no answer yet is in none. */
 export type ReplaysWent = Record<Way, number>;
 
-/** `worse 6 · same 7 · better 11 · 24 replays`: the sum is every replay judged. */
-export function replaysWentWords({ better, worse, same }: ReplaysWent): string {
-	const all = better + worse + same;
-	return `worse ${worse} · same ${same} · better ${better} · ${all} ${all === 1 ? "replay" : "replays"}`;
+/** How many replays a question's result counts, as its row says it: `24 replays`; `2 of 6 replays` while, or where, not all
+ * those asked of it are answered (runs-cases-waves#D38). */
+export function replaysCountedWords({
+	went,
+	replaysAsked,
+}: Pick<CriterionVerdict, "went" | "replaysAsked">): string {
+	const count = went ? went.better + went.same + went.worse : 0;
+	const all = replaysAsked ?? count;
+	return `${replaysAsked === undefined ? "" : `${count} of `}${all} ${all === 1 ? "replay" : "replays"}`;
 }
+
+/** `worse 6 · same 7 · better 11 · 24 replays`: the sum is every replay judged on the question; none before the first. */
+export const replaysWentWords = (
+	verdict: Pick<CriterionVerdict, "went" | "replaysAsked">,
+): string | undefined =>
+	verdict.went &&
+	`worse ${verdict.went.worse} · same ${verdict.went.same} · better ${verdict.went.better} · ${replaysCountedWords(verdict)}`;
 
 /** How the second version stands against the first on one criterion, by its interval alone, on any number of cases (runs-cases-waves#D43). */
 export type CriterionStanding =
@@ -250,6 +262,8 @@ export interface CriterionVerdict {
 	/** Every replay judged on it, each by its own way, whatever its case came to (runs-cases-waves#D38); none before the first,
 	 * nor on a version against itself. */
 	went?: ReplaysWent;
+	/** How many it is asked on, where not all of them are answered on it. */
+	replaysAsked?: number;
 	/** Why there is no verdict: its reader or its check found nothing in any output of one side (runs-cases-waves#D11). */
 	noVerdict?: string;
 	/** On the original against itself, a yes or no question: how many of its replays judged are a yes. */

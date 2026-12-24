@@ -249,6 +249,9 @@ function stageOf(
 							: undefined,
 					),
 		...(since ? { since } : {}),
+		...(isUnderway && standing.judgments?.of && isLeft(standing)
+			? { judgments: standing.judgments }
+			: {}),
 		times,
 		...(judged?.done
 			? {

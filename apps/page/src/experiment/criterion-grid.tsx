@@ -10,6 +10,7 @@ import {
 	hasResult,
 	NOT_JUDGED,
 	type OverviewVerdict,
+	replaysCountedWords,
 	type Way,
 } from "@graph-bench/contracts";
 import { type ReactNode, useState } from "react";
@@ -127,6 +128,17 @@ const RESULT_LEAST = 76;
 /** The "≠" mark's cell: its 18 px button and a mark cell's 5 px padding on each side. */
 const BESIDE_MARK = 28;
 
+const replaysOf = ({ went }: Partial<CriterionVerdict> = {}): number =>
+	went ? went.better + went.same + went.worse : 0;
+
+/** What a row says of itself while its column's head can't for all of them: in the room the row has under its cell, so that
+ * nothing moves as it comes and goes. */
+const RowFoot = (props: { title?: string; children: string }) => (
+	<small className="row-foot" title={props.title}>
+		{props.children}
+	</small>
+);
+
 export function criterionColumnsOf(
 	{ detail, itself, choice, onShow, onBeside }: GridProps,
 	form: Form,
@@ -136,17 +148,19 @@ export function criterionColumnsOf(
 	const questions = questionsOf(detail);
 	const main = mainQuestionOf(detail);
 	const verdicts = verdictsOf(detail);
-	const replays = Math.max(
-		...verdicts.map(({ went }) =>
-			went ? went.better + went.same + went.worse : 0,
-		),
-		0,
-	);
-	const judged = verdicts.find(({ reading }) => reading === main)?.cases ?? 0;
 	const every = detail.cases.length + (detail.untried?.length ?? 0);
-	// as long from the first replay to the last judged: the head never takes a second line on the way
-	const onCases = `on ${judged} of ${nounOf(every, "case")}`;
-	const inReplays = replays ? nounOf(replays, "replay") : "in replays";
+	const onCasesOf = ({ cases }: Pick<CriterionVerdict, "cases">) =>
+		`on ${cases} of ${nounOf(every, "case")}`;
+	// one criterion is answered before another: the heads speak for all the rows, or each row for itself
+	const isOneCount =
+		!verdicts.some((each) => replaysOf(each)) ||
+		(verdicts.every((each) => each.replaysAsked === undefined) &&
+			new Set(verdicts.map((each) => `${replaysOf(each)} on ${each.cases}`))
+				.size === 1);
+	const replays = replaysOf(verdicts[0]);
+	const inReplays =
+		isOneCount && replays ? nounOf(replays, "replay") : "in replays";
+	const onCases = isOneCount ? onCasesOf(verdicts[0] ?? { cases: 0 }) : "";
 	/** Nothing of it before an answer is in. */
 	const withResult =
 		(cell: (verdict: CriterionVerdict) => ReactNode) =>
@@ -222,7 +236,7 @@ export function criterionColumnsOf(
 					Criterion
 					<span className="on-part">
 						{" "}
-						{form === "whole" ? inReplays : onCases}
+						{form === "whole" ? inReplays : onCases || inReplays}
 					</span>
 				</>
 			),
@@ -230,8 +244,18 @@ export function criterionColumnsOf(
 			isKey: true,
 			stays: true,
 			// never cut, never broken: a name is read whole on its line
-			cell: ({ reading }) => (
-				<CriterionName name={reading} asked={questions.get(reading)} />
+			cell: (verdict) => (
+				<span className="criterion-room">
+					<CriterionName
+						name={verdict.reading}
+						asked={questions.get(verdict.reading)}
+					/>
+					{!isOneCount && (
+						<RowFoot title={onCasesOf(verdict)}>
+							{replaysCountedWords(verdict)}
+						</RowFoot>
+					)}
+				</span>
 			),
 		},
 		...(isWide
@@ -279,7 +303,11 @@ export function criterionColumnsOf(
 		...(form === "uncounted" ? [] : counted),
 		{
 			key: "interval",
-			head: <IntervalHead {...(form === "whole" ? { on: onCases } : {})} />,
+			head: (
+				<IntervalHead
+					{...(form === "whole" && onCases ? { on: onCases } : {})}
+				/>
+			),
 			fills: true,
 			least: INTERVAL_LEAST[form],
 			hasHeadInOneLine: form !== "uncounted",
@@ -300,6 +328,7 @@ export function criterionColumnsOf(
 							onShow();
 						}}
 					/>
+					{!isOneCount && isWide && <RowFoot>{onCasesOf(verdict)}</RowFoot>}
 				</span>
 			),
 		},

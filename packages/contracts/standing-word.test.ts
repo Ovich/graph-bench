@@ -34,12 +34,19 @@ test("T51: same only on an interval within the band of no change", () => {
 });
 
 test("how a question's replays went: the sum is every replay judged", () => {
-	expect(replaysWentWords({ better: 8, same: 1, worse: 1 })).toBe(
+	expect(replaysWentWords({ went: { better: 8, same: 1, worse: 1 } })).toBe(
 		"worse 1 · same 1 · better 8 · 10 replays",
 	);
-	expect(replaysWentWords({ better: 1, same: 0, worse: 0 })).toBe(
+	expect(replaysWentWords({ went: { better: 1, same: 0, worse: 0 } })).toBe(
 		"worse 0 · same 0 · better 1 · 1 replay",
 	);
+	// not all of those asked of it answered yet, or ever
+	expect(
+		replaysWentWords({
+			went: { better: 2, same: 0, worse: 0 },
+			replaysAsked: 6,
+		}),
+	).toBe("worse 0 · same 0 · better 2 · 2 of 6 replays");
 });
 
 test("a score, a delta or a bound is rounded where it is said: float noise and −0 read 0, a small change stays", () => {

@@ -135,6 +135,7 @@
 }
 /* with no room for both, the graph alone on its row's line: its tooltip says the words */
 .interval-room {
+	position: relative;
 	display: block;
 	container: interval / inline-size;
 }
@@ -149,6 +150,30 @@
 }
 [data-component="CriterionGrid"] .dg-row:has(.interval-cell.deciding) {
 	min-height: 42px;
+}
+/* what a row says of itself, under its name and its interval: in its own free foot, so that none grows, widens or moves */
+.criterion-room {
+	position: relative;
+	display: block;
+}
+.row-foot {
+	position: absolute;
+	top: calc(50% + 4px);
+	left: 0;
+	color: var(--mute);
+	font: var(--t1) / 11px var(--sans);
+	white-space: nowrap;
+}
+[data-component="CriterionGrid"]
+	.dg-row:has(.interval-cell.deciding)
+	.row-foot {
+	top: calc(50% + 8px);
+}
+[data-component="CriterionGrid"] .dg-row > :has(.row-foot) {
+	display: grid;
+	align-self: stretch;
+	align-content: center;
+	overflow: visible;
 }
 @media (prefers-reduced-motion: reduce) {
 	.interval-graph s {

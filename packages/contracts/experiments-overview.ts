@@ -117,6 +117,9 @@ export interface ExperimentStage {
 	/** ISO: the line that first replayed it began, and its first replay sent, none while it starts still; absent where the
 	 * records lack them. */
 	start?: { startedAt: string; endedAt?: string };
+	/** While judged: the answers asked for this wave, by those in. Its bar moves with each, its count once a replay has all
+	 * of its own. */
+	judgments?: { done: number; of: number };
 	/** While a further wave is replayed, what the judging of those before it came to: its box keeps it. */
 	judged?: Pick<StageTimes, "done" | "of" | "waves">;
 }

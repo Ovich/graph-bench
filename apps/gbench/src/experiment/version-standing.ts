@@ -26,6 +26,8 @@ import { Work } from "./work";
 export type Standing = VersionProgress & {
 	/** Of its judging: how the replays judged lead to the judgments in. */
 	sum?: SumLine[];
+	/** Of its judging: the answers it asked for itself. */
+	judgments?: { done: number; of: number };
 	at: 1 | 2 | 3 | 4;
 	timed: StageTimed;
 	track: Standing[];
@@ -105,6 +107,10 @@ export function judgingIn(
 			answersToGo: asked - answers.reduce((all, { done }) => all + done, 0),
 		},
 		...(sum.length ? { sum } : {}),
+		judgments: {
+			done: answers.reduce((all, { asked: its }) => all + its.done, 0),
+			of: answers.reduce((all, { asked: its }) => all + its.of, 0),
+		},
 		track: [],
 	};
 }

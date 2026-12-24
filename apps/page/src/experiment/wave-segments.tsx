@@ -50,12 +50,18 @@ export const waveCountOf = (
 export const WaveSegments = (props: {
 	waves: readonly { done: number; of: number }[];
 	unit: string;
+	/** How far the last one's work is, in percent, where it moves before its count does. */
+	lastShare?: number;
 	/** The last is replayed still: one with nothing counted is to come, not done. */
 	isMoreToCome?: boolean;
 	onWave?: (n: number) => void;
 }) => (
 	<span className="wave-segments" data-component="WaveSegments">
 		{props.waves.map(({ done, of }, at) => {
+			const share = Math.max(
+				of ? (100 * done) / of : 0,
+				at === props.waves.length - 1 && done < of ? (props.lastShare ?? 0) : 0,
+			);
 			const told = `Wave ${at + 1} · ${waveCountOf({ done, of }, props.unit)}`;
 			return (
 				<button
@@ -65,13 +71,13 @@ export const WaveSegments = (props: {
 					className={
 						done >= of && (of || !props.isMoreToCome)
 							? "done"
-							: done
+							: share
 								? "now"
 								: undefined
 					}
 					style={
 						{
-							"--share": `${of ? (100 * done) / of : 0}%`,
+							"--share": `${share}%`,
 						} as React.CSSProperties
 					}
 					aria-label={told}

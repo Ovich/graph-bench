@@ -626,10 +626,48 @@ const gridOf = (verdicts: CriterionVerdict[], filter?: CaseFilter) =>
 		/>,
 	);
 
+test("while one criterion is answered before another each row says of how many replays and cases it is; the heads once all agree (D38)", () => {
+	const rowsAt = (
+		first: [replays: number, cases: number],
+		second: [replays: number, cases: number],
+	) =>
+		textOf(
+			gridOf(
+				[tone, length].map((each, at) => {
+					const [count, cases] = at ? second : first;
+					return {
+						...each,
+						cases,
+						went: count ? { better: count, same: 0, worse: 0 } : undefined,
+						...(count < 6 ? { replaysAsked: 6 } : {}),
+					};
+				}),
+			),
+		);
+	const apart = rowsAt([6, 2], [2, 1]);
+	expect(apart).toStartWith("Criterion in replays By");
+	expect(apart).toContain("Confidence interval tone 6 replays judge");
+	expect(apart).toContain("on 2 of 3 cases Must not get worse");
+	expect(apart).toContain("length 2 of 6 replays check");
+	expect(apart).toEndWith("on 1 of 3 cases");
+	expect(rowsAt([3, 1], [0, 0])).toContain("length 0 of 6 replays check");
+	// as far as each other, and neither through
+	expect(rowsAt([3, 1], [3, 1])).toContain("tone 3 of 6 replays judge");
+	expect(rowsAt([0, 0], [0, 0])).not.toContain("of 6 replays");
+	const whole = rowsAt([6, 2], [6, 2]);
+	expect(whole).toStartWith("Criterion 6 replays By");
+	expect(whole).toContain("Confidence interval on 2 of 3 cases tone judge");
+	expect(whole).not.toContain("of 6 replays");
+});
+
 test("the results: one word a question in colour once settled, its score, its interval; what must not get worse apart", () => {
-	const html = gridOf([{ ...tone, cases: 3 }, length]);
+	const three = { cases: 3, went: { better: 0, same: 1, worse: 2 } };
+	const html = gridOf([
+		{ ...tone, cases: 3 },
+		{ ...length, ...three },
+	]);
 	expect(textOf(html)).toBe(
-		"Criterion 3 replays By Result Worse Same Better Score Confidence interval on 3 of 3 cases tone judge ▲ better 2 0 1 +66 +8 to +100 Must not get worse length check ▼ worse −50 −78 to −22",
+		"Criterion 3 replays By Result Worse Same Better Score Confidence interval on 3 of 3 cases tone judge ▲ better 2 0 1 +66 +8 to +100 Must not get worse length check ▼ worse 2 1 0 −50 −78 to −22",
 	);
 	expect(
 		(

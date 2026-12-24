@@ -112,17 +112,24 @@ export function replaysJudged(
 	}));
 }
 
-/** What a comparison asks its judges, in answers, those taken over at the draw too: how the time left is told. */
+interface JudgmentsIn {
+	done: number;
+	of: number;
+}
+
+/** What a comparison asks its judges, in answers, those taken over at the draw too: how the time left is told; `asked`, those
+ * alone it asked for itself. */
 export function judgmentsIn(
 	records: RecordsReader,
 	{ n, setup }: ComparisonRecord,
-): { done: number; of: number } {
+): JudgmentsIn & { asked: JudgmentsIn } {
 	const answered = answersOf(records, n);
 	const { all } = askedIn(setup);
-	return {
-		done: all.filter(({ key }) => answered.has(key)).length,
-		of: all.length,
-	};
+	const inOf = (its: readonly Asked[]): JudgmentsIn => ({
+		done: its.filter(({ key }) => answered.has(key)).length,
+		of: its.length,
+	});
+	return { ...inOf(all), asked: inOf(all.filter(({ file }) => !file.reused)) };
 }
 
 /** The replays of a comparison drawn, and those of them with something to ask a judge that none was asked before. */
