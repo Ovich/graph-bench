@@ -1924,5 +1924,6 @@ export * from "./decision";
 export * from "./experiment";
 export * from "./experiment-file";
 export * from "./experiments-overview";
+export * from "./range";
 export * from "./rubric";
 export * from "./store";

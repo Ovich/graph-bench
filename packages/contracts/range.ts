@@ -1,0 +1,303 @@
+// The Runs page's read: every run of a time range in one answer per view, `GET /api/range/<view>`, and `gbench show
+// @today`. A row is what today's per-run route gives, made by the same functions, its long values cut (`light`): the
+// opened pane reads the whole thing through the per-run route.
+import type {
+	CacheCall,
+	CacheRun,
+	CallRow,
+	ChannelSchemaItem,
+	ClientReading,
+	DollarsByKind,
+	DoubleWrite,
+	MismatchItem,
+	NodeCost,
+	RunCost,
+	RunStatus,
+	SnapshotRow,
+	StateViewRun,
+} from "./index";
+import type { StoreOp, StoreView } from "./store";
+
+export const RANGE_VIEWS = [
+	"runs",
+	"client",
+	"state",
+	"calls",
+	"cost",
+	"cache",
+	"store",
+	"graph",
+] as const;
+export type RangeView = (typeof RANGE_VIEWS)[number];
+
+export const isRangeView = (name: string): name is RangeView =>
+	(RANGE_VIEWS as readonly string[]).includes(name);
+
+/**
+ * What a range is asked with, as the query of `GET /api/range/<view>`. `from` and `to` are ISO instants, `from` in the
+ * range and `to` not; no `from` is from the first run, no `to` is up to now and on.
+ */
+export interface RangeQuery {
+	from?: string;
+	to?: string;
+	/** Runs of these graphs, or holding a run of one; `graph=` once per graph. None: every graph. */
+	graph?: string[];
+	/** That thread's runs only. */
+	thread?: string;
+	/** `RangeAnswer.earlier.before` of the last part: the part before it. */
+	before?: string;
+	/** `RangeAnswer.stamp` of the last answer: only the runs that moved since. */
+	changed?: string;
+}
+
+/** One run called by another, at any depth: its rows are the outermost run's. */
+export interface RangeNestedRun {
+	graphId: string;
+	name: string;
+	status: RunStatus;
+	startedAt: string;
+	endedAt?: string;
+}
+
+/** An outermost run: what its divider says. */
+export interface RangeRun {
+	/** `<graph>/<run>`: its key in `RangeAnswer.rows`. */
+	address: string;
+	graphId: string;
+	name: string;
+	threadId: string;
+	/** As it stands (`shownStatusOf`): `interrupted` while its thread waits on its question. */
+	status: RunStatus;
+	startedAt: string;
+	endedAt?: string;
+	startedBy: string;
+	byBench: boolean;
+	label?: string;
+	/** Its first line; the API's own words when a call explains the failure, as the run's own answer says them. */
+	error?: string;
+	/** The question it waits on, its payload cut. */
+	interrupt?: unknown;
+	/** Its model calls, with those of what it called. */
+	calls: number;
+	/** Dollars, with what it called; 0 with no call, null when none is priced. */
+	cost: number | null;
+	/** How many of `calls` have no price: `cost` leaves them out. */
+	notPriced: number;
+	/** Every run it called, at any depth, oldest first. */
+	nested: RangeNestedRun[];
+	recorded: { input: boolean; output: boolean; steps: boolean };
+	/** Moves when anything of it moved. */
+	stamp: string;
+}
+
+/** A graph that ran in the range, whatever `graph` asks: a line of the graphs filter. Most runs first. */
+export interface RangeGraph {
+	graphId: string;
+	/** Its runs in the range, those called by another graph's included. */
+	runs: number;
+	/** Of those, the ones another graph's run called. */
+	nested: number;
+}
+
+/** Of the whole range as asked, never of the part sent. */
+export interface RangeTotals {
+	/** Outermost runs. */
+	runs: number;
+	/** Of those, ended in error or timeout. */
+	failed: number;
+	/** Of those, waiting on a person. */
+	waiting: number;
+	running: number;
+	/** Model calls. */
+	calls: number;
+	/** Dollars; 0 with no call, null when none is priced. */
+	cost: number | null;
+	notPriced: number;
+	/** The view's rows as the page lists them: `41 of 1,474`. */
+	rows: number;
+}
+
+/** `GET /api/range/<view>`. */
+export interface RangeAnswer<Row, Totals extends RangeTotals = RangeTotals> {
+	/** As asked; the first run's start, or this answer's time, where none was. */
+	from: string;
+	to: string;
+	/** Outermost only, oldest first. */
+	runs: RangeRun[];
+	/** By `RangeRun.address`, in run order; none for a run with nothing for this view. */
+	rows: Record<string, Row[]>;
+	/** By address: why a run has no row of this view, in a few words: `no store operation`. */
+	nothing: Record<string, string>;
+	totals: Totals;
+	graphs: RangeGraph[];
+	/** More, before the first run sent; `before` goes back as it is. */
+	earlier?: { runs: number; before: string };
+	/** With no run in the range: the newest local day that has some, `from` its midnight, `to` the next. */
+	newest?: { from: string; to: string; runs: number };
+	/** Goes back as `changed`. */
+	stamp: string;
+	/** Only the runs that moved since `changed`: joined to those held. Absent: the answer is whole, and replaces them. */
+	since?: string;
+	/** With `since`: the addresses that were in the range and are no more. */
+	gone?: string[];
+}
+
+/** A run's Client reading: the outermost run's first, then each run it called, named. */
+export interface RangeClient extends ClientReading {
+	nestedRun?: string;
+	/** What its events' `atSeconds` count from. */
+	startedAt: string;
+	endedAt?: string;
+}
+
+/** A run's channels as State lists them: the outermost run's first, then each run it called, named. */
+export interface RangeState extends StateViewRun {
+	graphId: string;
+	nestedRun?: string;
+	/** False: no step was kept; `changes` and `ranked` are what it ended with against what it was given, `steps` none. */
+	stepsRecorded: boolean;
+	/** Every channel at the run's end. */
+	end: SnapshotRow[];
+	/** Its last step against the declared schema. */
+	mismatches: MismatchItem[];
+}
+
+export interface RangeStateTotals extends RangeTotals {
+	/** The channels as declared, by graph; none for a graph whose schema was never read. */
+	channels: Record<string, ChannelSchemaItem[]>;
+}
+
+/** One node over the range, by the graph whose node it is. */
+export interface RangeNodeCost extends NodeCost {
+	graphId: string;
+}
+
+/** What the range's calls cost together: `RunCost` over all of them. */
+export interface RangeCostTotals
+	extends RangeTotals,
+		Omit<RunCost, "perNode" | "calls" | "cost" | "notPriced" | "fromState"> {
+	/** Costliest first. */
+	perNode: RangeNodeCost[];
+}
+
+/** A run's cache reading; a call's `blocks` are joined between its markers, whose places on the bar they keep. */
+export interface RangeCache extends Omit<CacheRun, "calls" | "doubleWrites"> {
+	calls: RangeCacheCall[];
+	doubleWrites: RangeDoubleWrite[];
+}
+
+export interface RangeCacheCall extends CacheCall {
+	/** `<graph>/<run>` of the run called that made it; absent for the run's own. */
+	nestedRun?: string;
+}
+
+export interface RangeDoubleWrite extends DoubleWrite {
+	/** `calls` whole, `<graph>/<run>/<0001>`: a group may span runs. */
+	addresses: string[];
+}
+
+/** One node's cache over the range. */
+export interface RangeCacheNode {
+	graphId: string;
+	path: string[];
+	calls: number;
+	/** Of its input, 0 to 1; null with no input. */
+	share: number | null;
+	read: number;
+	written: number;
+	plain: number;
+	/** Tokens written again that an earlier call had put in the cache: expired, changed before them, or in parallel. */
+	missed: number;
+	/** What reading them instead would have saved, in dollars; null when none is priced. */
+	missedCost: number | null;
+	cost: number | null;
+}
+
+export interface RangeCacheTotals
+	extends RangeTotals,
+		Pick<
+			CacheRun,
+			"share" | "read" | "written" | "plain" | "saved" | "onWrites"
+		> {
+	/** The most dollars missed first. */
+	perNode: RangeCacheNode[];
+}
+
+export interface RangeStoreOp extends StoreOp {
+	at: string;
+	/** `<graph>/<run>` of the run called that made it; absent for the run's own. */
+	nestedRun?: string;
+}
+
+/** A run's store, with what it called: one per run. */
+export interface RangeStore extends Omit<StoreView, "ops"> {
+	ops: RangeStoreOp[];
+}
+
+/** What the range's runs of one graph recorded of one node. */
+export interface RangeGraphNode {
+	/** As Graph names it, a subgraph's node after its own: `research:think`. */
+	node: string;
+	/** The graph's runs something of it was recorded in: a task, a call or a store operation. */
+	runs: number;
+	/** Of those, the ones with a task that failed there. */
+	failed: number;
+	calls: number;
+	/** Its tasks' time together, or its calls' where no task was recorded; null when neither has one. */
+	ms: number | null;
+	cost: number | null;
+	dollars?: DollarsByKind;
+	storeOps: number;
+	/** The state writes its tasks made. */
+	writes: number;
+}
+
+/** A graph of the range, drawn with no run picked. */
+export interface RangeGraphSum {
+	graphId: string;
+	/** Its runs in the range, the called ones included. */
+	runs: number;
+	/** Of those, the ones whose tasks were recorded: only there "did not run" is known. */
+	withTasks: number;
+	/** Called by another graph in every run. */
+	calledOnly: boolean;
+	nodes: RangeGraphNode[];
+	/** When its definition changed within the range (ISO), oldest first. */
+	definitionChanged: string[];
+}
+
+export interface RangeGraphTotals extends RangeTotals {
+	/** The outermost before the called, the most used first. */
+	sums: RangeGraphSum[];
+}
+
+/** Each view's row and totals. Client, State, Cache and Store read a run as one thing: a run's rows are that one. */
+export interface RangeViews {
+	runs: { row: never; totals: RangeTotals };
+	client: { row: RangeClient; totals: RangeTotals };
+	state: { row: RangeState; totals: RangeStateTotals };
+	calls: { row: CallRow; totals: RangeTotals };
+	cost: { row: CallRow; totals: RangeCostTotals };
+	cache: { row: RangeCache; totals: RangeCacheTotals };
+	store: { row: RangeStore; totals: RangeTotals };
+	/** Its runs are `runs` and their `nested`; one picked is read through its own routes. */
+	graph: { row: never; totals: RangeGraphTotals };
+}
+
+export type RangeAnswerOf<View extends RangeView> = RangeAnswer<
+	RangeViews[View]["row"],
+	RangeViews[View]["totals"]
+>;
+
+/**
+ * `GET /api/graphs/:graphId/structure?xray=0|1[&at=<ISO>]`: the graph as LangGraph's `/assistants/{id}/graph` gives it,
+ * and where it was read. `at`: the newest kept from before then, else the oldest.
+ */
+export interface GraphStructure {
+	nodes: { id: string; type?: string; data?: unknown }[];
+	edges: { source: string; target: string; conditional?: boolean }[];
+	/** Its server, just now, or the records. */
+	from: "server" | "records";
+	/** When this definition was first seen; absent when it was not kept yet. */
+	since?: string;
+}
