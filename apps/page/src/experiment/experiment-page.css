@@ -948,3 +948,22 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
+/* a case not tried: the rows it will have, dashed as every shadow is; nothing of it to press */
+.xp .untried .prow {
+	outline: 1px dashed var(--faint);
+	outline-offset: -1px;
+}
+.xp .untried .prow:hover {
+	background: var(--bg2);
+}
+.xp .untried .ab.to-come {
+	background: none;
+}
+.xp .untried :is(.pid code, .case-conversation > :first-child) {
+	color: var(--mute);
+}
+.xp .untried .of-original {
+	grid-column: 2 / -1;
+	color: var(--mute);
+	text-align: center;
+}

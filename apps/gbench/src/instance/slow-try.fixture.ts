@@ -3,7 +3,8 @@
 // is judged, tries the version when told a line, lets its replays in from the next line on, and says `done`; then tries a
 // second version whose judges never answer, says `second` (W-15, W-16: a version still judging beside one judged); `mixed`:
 // some cases are won, some lost, some even; `labels`: then, told a line, 30 pairs offered to label, as a real project's
-// draw, says `labelled` (D2-1). For the page's own specs, which watch what moves.
+// draw, says `labelled` (D2-1); `more`: once done and told a line, the first version is tried on the rest of the cases,
+// says `whole`. For the page's own specs, which watch what moves.
 import { readFileSync, writeFileSync } from "node:fs";
 import { judgeVerbOf } from "../experiment/judge-verb";
 import { answerJudgeFile, FILE, shopWith } from "../experiment/shop.fixture";
@@ -135,6 +136,13 @@ await told.next();
 held.resolve();
 await both;
 console.log("done");
+
+// the rest of the cases on the same version (runs-cases-waves#D32)
+if (flags.includes("more")) {
+	await told.next();
+	await Promise.all([shop.tryIt("v1", { cases: "all" }), judging()]);
+	console.log("whole");
+}
 
 // a second version on the first, its judges asked and never answering: still judging beside the one judged
 await told.next();

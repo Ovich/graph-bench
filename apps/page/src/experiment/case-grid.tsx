@@ -4,10 +4,12 @@
 // down the page. A cell says how
 // far it is: an outline, not replayed; plain, not judged; then its answer. A row opens its pair.
 import {
+	type CaseRecorded,
 	type CaseSummary,
 	NOT_JUDGED,
 	type PairReadingSummary,
 	type PairRow,
+	type UntriedCase,
 } from "@graph-bench/contracts";
 import { memo } from "react";
 import { Explained } from "../lib/explained";
@@ -134,6 +136,46 @@ function Cell(props: {
 		<span className={`ab ${lean}`} title={told}>
 			{props.isCompact ? short : words}
 		</span>
+	);
+}
+
+/** A case a version was not tried on: its rows to come, in the place and at the height they will have, nothing to press. */
+export function UntriedCaseGrid(props: {
+	name: string;
+	recorded?: CaseRecorded | undefined;
+	by: string;
+	/** What the original has there. */
+	original?: UntriedCase["original"];
+	replays: number;
+}) {
+	const { name, recorded, by, original } = props;
+	return (
+		<section
+			className="xp-case untried"
+			aria-label={`${name}, not tried by ${by}`}
+			data-component="UntriedCase"
+			data-case={name}
+		>
+			{recorded && <CaseConversation recorded={recorded} />}
+			<div className="xp-case-head">
+				<span className="pid">
+					<code>
+						<UnderscoreBreaks name={name} />
+					</code>
+				</span>
+				{original && (
+					<span className="of-original">the original: {original}</span>
+				)}
+			</div>
+			{recorded && <CaseSaid recorded={recorded} />}
+			{Array.from({ length: props.replays }, (_, at) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: a replay to come is its place alone
+				<div className="prow" key={at}>
+					<span className="pid" />
+					<span className="ab to-come">not tried by {by}</span>
+				</div>
+			))}
+		</section>
 	);
 }
 

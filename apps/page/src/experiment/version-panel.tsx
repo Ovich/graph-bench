@@ -440,6 +440,7 @@ export function VersionPanel(props: {
 					cases={detail.cases}
 					threads={detail.conversations}
 					untried={detail.untried}
+					isEnded={experiment.phase !== "running"}
 					a={a}
 					b={name}
 					unanswered={unansweredIn(experiment, detail)}

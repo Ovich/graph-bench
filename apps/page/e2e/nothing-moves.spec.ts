@@ -188,7 +188,10 @@ function expectStill({ places, strays, frames }: Watched) {
 }
 
 /** The slow shop on its page; `go`: its version is tried, and, told again, its replays come in. */
-async function shopServed(isMixed: boolean, { withLabels = false } = {}) {
+async function shopServed(
+	isMixed: boolean,
+	{ withLabels = false, withMore = false } = {},
+) {
 	const port = await freePort();
 	const server: ChildProcess = spawn(
 		"bun",
@@ -198,6 +201,7 @@ async function shopServed(isMixed: boolean, { withLabels = false } = {}) {
 			String(PACE_MS),
 			...(isMixed ? ["mixed"] : []),
 			...(withLabels ? ["labels"] : []),
+			...(withMore ? ["more"] : []),
 		],
 		{
 			windowsHide: true,
@@ -941,6 +945,64 @@ for (const [width, height] of [
 			shop.stop();
 		}
 	});
+
+test("the cases not tried stand as shadows under a version's result; tried, each fills its own: nothing over them, nor any of them, moves", async ({
+	page,
+}) => {
+	test.setTimeout(120_000);
+	await page.setViewportSize({ width: 1536, height: 730 });
+	const shop = await shopServed(false, { withMore: true });
+	try {
+		await page.goto(`${shop.address}#exp:1`);
+		shop.go();
+		shop.go();
+		await shop.isDone();
+		await page.getByTestId("version-v1").click();
+		const panel = page.getByTestId("panel-version");
+		await expect(panel.locator("[data-pair]")).toHaveCount(18);
+		await expect(panel.locator(".wave-band")).toHaveText([
+			"Wave 1",
+			"6 cases not tried by v1",
+		]);
+		const shadows = panel.locator(".untried");
+		await expect(shadows).toHaveCount(6);
+		// read, not pressed: no button, no pointer
+		await expect(shadows.locator("button:not(.case-said)")).toHaveCount(0);
+		if (process.env.GBENCH_PICTURES)
+			for (const colorScheme of ["dark", "light"] as const) {
+				await page.emulateMedia({ colorScheme });
+				await shadows.first().scrollIntoViewIfNeeded();
+				await page.screenshot({
+					path: join(
+						process.env.GBENCH_PICTURES,
+						`cases-not-tried-${colorScheme}.png`,
+					),
+				});
+			}
+		const inOrder = () =>
+			panel
+				.locator("[data-case]")
+				.evaluateAll((all) =>
+					all.map((each) => (each as HTMLElement).dataset.case),
+				);
+		const before = await inOrder();
+		await page.evaluate(watch, '[data-pane="version"]');
+		shop.go();
+		await shop.until("whole");
+		await expect(shadows).toHaveCount(0);
+		await expect(panel.locator("[data-pair]")).toHaveCount(36);
+		await page.waitForTimeout(700);
+		const watched = await watchedIn(page);
+		expect(await inOrder()).toEqual(before);
+		const cases = Object.entries(watched.places).filter(([key]) =>
+			/^(case|band)/.test(key),
+		);
+		expect(cases.length).toBeGreaterThan(12);
+		expect(cases.filter(([, at]) => at.length > 1)).toEqual([]);
+	} finally {
+		shop.stop();
+	}
+});
 
 test("twelve criteria, a pair open at 1536: every case's cell in sight, its answer short, nothing sideways", async ({
 	page,

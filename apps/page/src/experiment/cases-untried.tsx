@@ -1,38 +1,45 @@
-// Under a version's cases, every other case of the experiment: not tried by it, and what the original has there, so that
-// nobody records more when enough are there already (runs-cases-waves#D28).
+// Under a version's cases, the rest of the experiment's: the very rows they will be once a line runs them, as shadows, so
+// that whoever looks sees what is there and wasn't run (runs-cases-waves#D28, #D32).
 import type { UntriedCase } from "@graph-bench/contracts";
-import "./cases-untried.css";
+import { countOf } from "../lib/amount-words";
+import { UntriedCaseGrid } from "./case-grid";
 
-const nameOf = (version: string) =>
-	version === "original" ? "the original" : version;
+/** From so many cases on, more of them is no longer the first thing to do. */
+const FIRST_WAVE = 6;
+/** The nearest to a result first: those the original is judged on, those it ran on, those just recorded. */
+const NEAREST: UntriedCase["original"][] = ["judged", "replayed", undefined];
 
 export function CasesUntried(props: {
 	version: string;
 	untried: readonly UntriedCase[];
+	/** How many it was tried on. */
+	tried: number;
+	/** The replays each will have. */
+	replays: number;
+	isEnded: boolean;
 }) {
-	const by = nameOf(props.version);
+	const by = props.version === "original" ? "the original" : props.version;
+	const isNext = !props.isEnded && props.tried < FIRST_WAVE;
+	const words = `${countOf(props.untried.length, "case")} not tried by ${by}`;
 	return (
-		<section className="cases-untried" data-component="CasesUntried">
-			<h3>
-				Not tried by {by} · {props.untried.length}
-			</h3>
-			<ul>
-				{props.untried.map(({ case: name, recorded, original }) => {
-					const words = recorded?.title ?? recorded?.opens;
-					return (
-						<li key={name} data-testid="case-untried">
-							<code>{name}</code>
-							<span className="whose" title={words}>
-								{recorded?.title || !words ? words : `“${words}”`}
-							</span>
-							<span className="state">
-								{original && `the original: ${original}`}
-							</span>
-							<span className="state">not tried by {by}</span>
-						</li>
-					);
-				})}
-			</ul>
-		</section>
+		<>
+			<h4 className="wave-band" data-component="CasesUntried">
+				{isNext ? `Next: ${words} yet` : words}
+			</h4>
+			{NEAREST.flatMap((state) =>
+				props.untried
+					.filter(({ original }) => original === state)
+					.map(({ case: name, recorded }) => (
+						<UntriedCaseGrid
+							key={name}
+							name={name}
+							recorded={recorded}
+							by={by}
+							original={state}
+							replays={props.replays}
+						/>
+					)),
+			)}
+		</>
 	);
 }

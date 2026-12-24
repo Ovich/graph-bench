@@ -360,6 +360,8 @@ const PICKED_WORD = 56;
 /** A case's paired difference, and the room between two columns. */
 const DELTA = 58;
 const GAP = 6;
+/** The replays a case is asked, where none says it yet. */
+const REPLAYS_EACH = 3;
 /** How wide the cases are with each criterion at its least. */
 const casesWide = (first: number, leasts: readonly number[]) =>
 	leasts.reduce((sum, least) => sum + least + GAP, first) + DELTA + GAP;
@@ -371,6 +373,8 @@ export function CaseList(props: {
 	threads: number;
 	/** The experiment's other cases: in no count, no order and no filter of these. */
 	untried?: readonly UntriedCase[] | undefined;
+	/** Nothing more will run. */
+	isEnded?: boolean;
 	a: string;
 	b: string;
 	/** What its pairs with no answer yet say. */
@@ -416,7 +420,7 @@ export function CaseList(props: {
 	const names = readings.map(({ reading }) => reading);
 	const picked = cases.filter((each) => each.picked);
 	const first = Math.max(
-		nameWidthOf(cases.map((each) => each.case)) +
+		nameWidthOf([...cases, ...untried].map((each) => each.case)) +
 			(picked.length ? PICKED_WORD : 0),
 		leadWidthOf(a, b),
 	);
@@ -451,6 +455,8 @@ export function CaseList(props: {
 	const counted = pairs.filter((row) => !row.onLaterRubric);
 	const caseCount = new Set(counted.map((row) => row.case)).size;
 	const laterCount = new Set(pairs.map((row) => row.case)).size - caseCount;
+	const rowsEach = Math.ceil(counted.length / Math.max(1, caseCount));
+	const hasUntried = untried.length > 0 && "all" in filter;
 	return (
 		<section
 			data-component="NodeCases"
@@ -465,7 +471,7 @@ export function CaseList(props: {
 					"--wide": `${casesWide(first, leasts)}px`,
 					"--first": `${first}px`,
 					"--delta": `${DELTA}px`,
-					"--rows": Math.ceil(pairs.length / Math.max(1, caseCount)),
+					"--rows": rowsEach,
 				} as CSSProperties
 			}
 		>
@@ -520,7 +526,10 @@ export function CaseList(props: {
 			<div className="plist" data-component="CasePick" ref={list}>
 				{waves.map(({ n, byCase }) => (
 					<Fragment key={n ?? 0}>
-						{n !== undefined && <WaveBand n={n} byCase={byCase} />}
+						{/* a band each once there are two: the second's shadow has its own already, so nothing moves when it comes */}
+						{(n !== undefined || hasUntried) && byCase.length > 0 && (
+							<WaveBand n={n ?? 1} byCase={byCase} />
+						)}
 						{byCase.map(([name, rows]) => (
 							<CaseGrid
 								key={name}
@@ -538,11 +547,17 @@ export function CaseList(props: {
 						))}
 					</Fragment>
 				))}
+				{hasUntried && (
+					<CasesUntried
+						version={b}
+						untried={untried}
+						tried={caseCount}
+						replays={rowsEach || REPLAYS_EACH}
+						isEnded={props.isEnded ?? false}
+					/>
+				)}
 			</div>
 			<SidewaysBar of={list} />
-			{untried.length > 0 && "all" in filter && (
-				<CasesUntried version={b} untried={untried} />
-			)}
 		</section>
 	);
 }
