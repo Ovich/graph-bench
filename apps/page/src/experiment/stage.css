@@ -66,8 +66,10 @@
 /* StageSteps: the five named at a version's head */
 .stage-steps {
 	display: grid;
-	/* as wide as each has to say */
-	grid-template-columns: 0.8fr 0.95fr 1.2fr 1.55fr 1fr;
+	/* as wide as each has to say, none under its longest word */
+	grid-template-columns:
+		minmax(36px, 0.8fr) minmax(58px, 0.95fr) minmax(54px, 1.2fr)
+		minmax(72px, 1.55fr) minmax(90px, 1fr);
 	gap: 2px;
 	margin: 4px 0 8px;
 	font-size: var(--t2);
@@ -83,7 +85,7 @@
 	grid-template-columns: minmax(0, 1fr);
 	gap: 2px;
 	min-width: 0;
-	padding: 6px 8px 3px;
+	padding: 6px min(8px, 8%) 3px;
 	background: var(--bg);
 	container: step / inline-size;
 	cursor: default;
@@ -160,6 +162,11 @@
 	}
 	.stage-time .short {
 		display: inline;
+	}
+}
+@container step (max-width: 100px) {
+	.stage-time {
+		white-space: normal;
 	}
 }
 /* StageTip (T149, T150): a stage's times whole, on hover, Tab and a tap; the time left's how it is computed */

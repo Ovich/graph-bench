@@ -15,7 +15,11 @@ import { calibrationAddressOf } from "./calibration-address";
 import { type Unanswered, unansweredOf } from "./case-grid";
 import { type CaseChoice, CaseList } from "./case-list";
 import { CodeDiff } from "./code-diff";
-import { CONFIRMING_WORD, ComparisonsRun } from "./comparisons-run";
+import {
+	CONFIRMING_WORD,
+	ComparisonsRun,
+	ComparisonsToCome,
+} from "./comparisons-run";
 import { CriterionGrid } from "./criterion-grid";
 import type { ExperimentPlace } from "./experiment-places";
 import { questionsOf, verdictsOf } from "./questions";
@@ -362,30 +366,36 @@ export function VersionPanel(props: {
 								/>
 							) : (
 								// the place it will have
-								<span className="xp-to-come" aria-hidden="true">
-									1 comparison ▾
-								</span>
+								<ComparisonsToCome />
 							)}
-							{experiment.toLabel ? (
-								<button
-									type="button"
-									className="xp-link"
-									onClick={() =>
-										onAddress(
-											calibrationAddressOf({ experiment: experiment.n }),
-										)
-									}
-								>
-									{countOf(experiment.toLabel, "pair")} to label
-								</button>
-							) : (
-								!timed?.judgedAt && (
-									// D2-1: the place the pairs to label will have once a version is judged, a draw at its widest:
-									// the links never take a line more when they come
-									<span className="xp-to-come" aria-hidden="true">
-										{CALIBRATION_PAIRS} pairs to label
-									</span>
-								)
+							{(experiment.toLabel || !timed?.judgedAt) && (
+								<span className="xp-to-label">
+									{experiment.toLabel ? (
+										<button
+											type="button"
+											className="xp-link"
+											onClick={() =>
+												onAddress(
+													calibrationAddressOf({ experiment: experiment.n }),
+												)
+											}
+										>
+											{countOf(experiment.toLabel, "pair")} to label
+										</button>
+									) : (
+										// D2-1: the place the pairs to label will have once a version is judged, a draw at its widest:
+										// the links never take a line more when they come
+										<span className="xp-to-come" aria-hidden="true">
+											{CALIBRATION_PAIRS} pairs to label
+										</span>
+									)}
+									{!sides.some(({ isConfirming }) => isConfirming) && (
+										// the room its confirmation's side takes of the line: they never go under it as it comes
+										<span className="xp-to-come" aria-hidden="true">
+											{a} · {CONFIRMING_WORD}
+										</span>
+									)}
+								</span>
 							)}
 						</div>
 						<Standing version={shown} comparison={timed} />
@@ -435,7 +445,6 @@ export function VersionPanel(props: {
 					b={name}
 					unanswered={unansweredIn(experiment, detail)}
 					questions={questions}
-					asked={verdictsOf(detail).map(({ reading }) => reading)}
 					choice={props.choice}
 					shown={props.pair}
 					onPair={props.onPair}

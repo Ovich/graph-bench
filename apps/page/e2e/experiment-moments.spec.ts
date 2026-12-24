@@ -13,7 +13,12 @@ const entry = resolve(import.meta.dirname, "../../gbench/src/main.ts");
 // scrollbars drawn, as a person sees them: Chromium headless hides them, and the room they take
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 
-async function openedOn(page: Page, visit: (url: string) => Promise<void>) {
+async function openedOn(
+	page: Page,
+	visit: (url: string) => Promise<void>,
+	/** The fixture's answer, as the test needs it. */
+	asAnswered = (answer: string) => answer,
+) {
 	const home = mkdtempSync(join(tmpdir(), "gbench-moments-"));
 	const project = join(home, "project");
 	mkdirSync(project);
@@ -48,7 +53,10 @@ async function openedOn(page: Page, visit: (url: string) => Promise<void>) {
 		await page.route(/\/api\/(experiments|comparisons)/, (route) => {
 			const answer = momentAnswerOf(new URL(route.request().url()).pathname);
 			return answer
-				? route.fulfill({ json: answer })
+				? route.fulfill({
+						contentType: "application/json",
+						body: asAnswered(JSON.stringify(answer)),
+					})
 				: route.fulfill({ status: 404, json: { error: "not found" } });
 		});
 		await visit(opened.data.url);
@@ -231,4 +239,215 @@ test("under six conversations a press on a count shows the cases that have such 
 		await expect(panel.locator(".xp-case")).toHaveCount(3);
 		await expect(panel).toContainText("against itself");
 	});
+});
+
+/** The questions under names as long as a real experiment's. */
+const LONG_NAMES: Record<string, string> = {
+	tone: "says-when-they-start",
+	length: "says-what-is-missing",
+};
+const longNamed = (answer: string) =>
+	answer.replace(
+		/"(reading|name)":"(tone|length)"/g,
+		(_, key, name) => `"${key}":"${LONG_NAMES[name]}"`,
+	);
+
+test("at 1536 and 1920, a pair open or not: every column of the results, the interval's words beside its graph, both on their row's line", async ({
+	page,
+}) => {
+	test.setTimeout(90_000);
+	await openedOn(
+		page,
+		async (url) => {
+			for (const viewport of VIEWPORTS)
+				for (const place of ["#exp:1/v3", "#exp:1/compare:13/p6"]) {
+					await page.setViewportSize(viewport);
+					await page.goto(`${url}${place}`);
+					const at = `${place} ${viewport.width}`;
+					const results = page.locator('[data-component="CriterionGrid"]');
+					await expect(results.locator(".dg-head > span"), at).toHaveText([
+						"Criterion",
+						"Result",
+						"Worse",
+						"Same",
+						"Better",
+						"Score",
+						"Confidence interval",
+					]);
+					await expect.poll(() => overOf(page), { message: at }).toEqual([]);
+					const intervals = results.locator(".interval-cell");
+					await expect(intervals).toHaveCount(2);
+					for (const interval of await intervals.all()) {
+						const places = await interval.evaluate((cell) => {
+							const boxOf = (box: Element | null) => {
+								const { left, right, top, bottom, width } = (
+									box as Element
+								).getBoundingClientRect();
+								return { left, right, width, middle: (top + bottom) / 2 };
+							};
+							return {
+								words: boxOf(cell.querySelector(".interval-words")),
+								graph: boxOf(cell.querySelector(".interval-graph")),
+								row: boxOf(cell.closest(".dg-row")),
+							};
+						});
+						expect(places.words.width, at).toBeGreaterThan(0);
+						expect(places.words.right, at).toBeLessThan(places.graph.left);
+						expect(places.graph.width, at).toBeGreaterThan(36);
+						for (const { middle } of [places.words, places.graph])
+							expect(Math.abs(middle - places.row.middle), at).toBeLessThan(3);
+					}
+				}
+		},
+		longNamed,
+	);
+});
+
+/** The words of the list, the stage's boxes and the results broken over two lines or past the box that holds them. */
+const cutWordsOf = (page: Page) =>
+	page.evaluate(() => {
+		const cut: string[] = [];
+		for (const place of document.querySelectorAll(
+			'[data-pane]:not([hidden]) :is([data-component="ExperimentHead"], .xp-facts, [data-component="VersionList"], [data-component="CriterionGrid"], .stage-steps)',
+		)) {
+			const pane = place.closest("[data-pane]")?.getBoundingClientRect();
+			const walk = document.createTreeWalker(place, NodeFilter.SHOW_TEXT);
+			for (let text = walk.nextNode(); text; text = walk.nextNode()) {
+				const within = text.parentElement;
+				if (!within?.checkVisibility() || within.closest('[role="tooltip"]'))
+					continue;
+				const cell = within
+					.closest(".dg-row > *, .stage-steps > div")
+					?.getBoundingClientRect();
+				for (const word of (text.textContent ?? "").matchAll(/\S+/g)) {
+					const range = document.createRange();
+					range.setStart(text, word.index);
+					range.setEnd(text, word.index + word[0].length);
+					const lines = [...range.getClientRects()];
+					const right = Math.min(
+						cell?.right ?? Number.POSITIVE_INFINITY,
+						pane?.right ?? Number.POSITIVE_INFINITY,
+					);
+					if (
+						new Set(lines.map(({ top }) => top)).size > 1 ||
+						lines.some((line) => line.right > right + 1)
+					)
+						cut.push(word[0]);
+				}
+			}
+		}
+		return cut;
+	});
+
+test("at 1024 no word is cut or broken in the list, the stage's boxes and the results, a pair open or not", async ({
+	page,
+}) => {
+	test.setTimeout(90_000);
+	await openedOn(
+		page,
+		async (url) => {
+			await page.setViewportSize({ width: 1024, height: 768 });
+			for (const place of [
+				"#exp:1/v3",
+				"#exp:1/compare:14",
+				"#exp:1/compare:13/p6",
+				"#exp:2/v1",
+				"#exp:2/v2",
+				"#exp:2/v1/p2",
+			]) {
+				await page.goto(`${url}${place}`);
+				await expect(
+					page.getByTestId("panel-version").locator("[data-pair]").first(),
+				).toBeAttached();
+				await expect
+					.poll(() => cutWordsOf(page), { message: place })
+					.toEqual([]);
+				await page.screenshot({
+					path: test
+						.info()
+						.outputPath(`at-1024-${place.replace(/\W+/g, "-")}.png`),
+				});
+			}
+		},
+		longNamed,
+	);
+});
+
+test("a version opened by its address: ↓ and j go down its pairs, ↑ and k up, Enter opens the one reached; reloaded, Enter opens the first", async ({
+	page,
+}) => {
+	test.setTimeout(90_000);
+	await openedOn(page, async (url) => {
+		await page.setViewportSize({ width: 1536, height: 730 });
+		await page.goto(`${url}#exp:1/compare:13`);
+		const rows = page.getByTestId("panel-version").locator("[data-pair]");
+		await expect(rows.first()).toBeVisible();
+		await page.keyboard.press("j");
+		await expect(rows.nth(0)).toBeFocused();
+		await page.keyboard.press("ArrowDown");
+		await page.keyboard.press("j");
+		await expect(rows.nth(2)).toBeFocused();
+		await page.keyboard.press("k");
+		await expect(rows.nth(1)).toBeFocused();
+		await page.keyboard.press("ArrowUp");
+		await expect(rows.nth(0)).toBeFocused();
+		await page.keyboard.press("ArrowDown");
+		const reached = await rows.nth(1).getAttribute("data-pair");
+		await page.keyboard.press("Enter");
+		await expect(page).toHaveURL(new RegExp(`compare:13/${reached}$`));
+		await page.keyboard.press("Escape");
+		await expect(page.getByTestId("panel-case")).toHaveCount(0);
+		await expect(page).toHaveURL(/compare:13$/);
+		await page.reload();
+		await expect(rows.first()).toBeVisible();
+		const first = await rows.first().getAttribute("data-pair");
+		await page.keyboard.press("Enter");
+		await expect(page).toHaveURL(new RegExp(`compare:13/${first}$`));
+	});
+});
+
+test("a version's confirmation comes: the pairs to label stay on their line, nothing under them goes down", async ({
+	page,
+}) => {
+	test.setTimeout(90_000);
+	const placesAt = async (isConfirming: boolean) => {
+		const places: Record<string, number>[] = [];
+		await openedOn(
+			page,
+			async (url) => {
+				for (const viewport of VIEWPORTS) {
+					await page.setViewportSize(viewport);
+					await page.goto("about:blank");
+					await page.goto(`${url}#exp:1/compare:13`);
+					await expect(page.getByTestId("comparisons-run")).toHaveText(
+						isConfirming ? "2 comparisons ▾" : "1 comparison ▾",
+					);
+					places.push(
+						await page.getByTestId("panel-version").evaluate((panel) => {
+							const topOf = (at: string) =>
+								panel.querySelector(at)?.getBoundingClientRect().top ?? 0;
+							return {
+								label: topOf(".xp-to-label button"),
+								stage: topOf(".stage-steps"),
+							};
+						}),
+					);
+				}
+			},
+			(answer) => {
+				const held = JSON.parse(answer);
+				for (const each of held.experiments ?? []) {
+					if (each.n !== 1) continue;
+					each.toLabel = 29;
+					if (!isConfirming)
+						each.comparisons = each.comparisons.filter(
+							({ n }: { n: number }) => n !== 14,
+						);
+				}
+				return JSON.stringify(held);
+			},
+		);
+		return places;
+	};
+	expect(await placesAt(true)).toEqual(await placesAt(false));
 });

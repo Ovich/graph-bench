@@ -126,8 +126,9 @@ export function pairAnswerOf(
 		};
 	}
 	const [before, now] = [gradeWords(on.a, grader), gradeWords(on.b, grader)];
+	const isUnanswered = on.a === undefined && on.b === undefined;
 	return {
-		words: `${before} → ${now}`,
+		words: isUnanswered ? "—" : `${before} → ${now}`,
 		short: changeWords(on.a, on.b, grader),
 		lean:
 			on.a === undefined || on.b === undefined ? "none" : leanBy(on.b - on.a),

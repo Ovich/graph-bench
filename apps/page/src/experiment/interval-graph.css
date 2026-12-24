@@ -5,7 +5,7 @@
 	--tick-inset: 2px;
 	position: relative;
 	display: block;
-	min-width: 64px;
+	min-width: 44px;
 	height: var(--high);
 	background:
 		linear-gradient(var(--faint), var(--faint)) center / 1px
@@ -100,7 +100,7 @@
 /* the results' cell: its words, room held for the widest, then the graph; the main question's larger */
 .term.interval-cell {
 	display: flex;
-	gap: 10px;
+	gap: 8px;
 	align-items: center;
 	width: 100%;
 	min-width: 0;
@@ -136,29 +136,15 @@
 	line-height: 1.35;
 	white-space: normal;
 }
-/* with less room the words stand over the graph, which keeps the cell's width */
+/* with no room for both, the graph alone on its row's line: its tooltip says the words */
 .interval-room {
 	display: block;
 	container: interval / inline-size;
 }
-@container interval (max-width: 300px) {
-	.interval-room > .term.interval-cell {
-		flex-direction: column;
-		gap: 0;
-		align-items: stretch;
-	}
-	/* their line is there before they are */
-	.interval-cell .interval-words {
-		justify-items: start;
-		min-height: 17px;
-		line-height: 17px;
-	}
-	/* the original's says none: its graph stands beside its name */
-	.interval-cell.itself .interval-words {
+@container interval (max-width: 137px) {
+	.interval-cell .interval-words,
+	.interval-cell .too-few > span {
 		display: none;
-	}
-	.interval-cell .interval-graph {
-		flex: none;
 	}
 }
 /* the results: the main question's row larger than those under their band */

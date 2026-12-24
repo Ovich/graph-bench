@@ -166,10 +166,11 @@ export function placesOf(
 export function spreadPlacesOf(
 	verdict: Scaled & Pick<CriterionVerdict, "spread">,
 ): { low: number; high: number } | undefined {
-	const { winRate, spread } = verdict;
+	const { grader, spread } = verdict;
 	if (!spread) return undefined;
+	// a win rate's, before any answer of its own is in too
 	const place = (value: number) =>
-		winRate ? within(value) : placeOn(verdict, value);
+		grader === "pairwise" ? within(value) : placeOn(verdict, value);
 	return { low: place(spread.low), high: place(spread.high) };
 }
 

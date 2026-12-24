@@ -1,11 +1,15 @@
 .xp-tag {
 	display: inline-block;
 	padding: 0 8px;
-	border-radius: 999px;
+	border-radius: 10px;
 	background: var(--plain);
 	color: var(--mute);
 	font: 500 var(--t1) / 18px var(--sans);
 	white-space: nowrap;
+}
+/* in a column too narrow for a longer one: over two lines */
+.dg-two .xp-tag {
+	white-space: normal;
 }
 .xp-tag.tone-ok {
 	background: var(--ok-bg);

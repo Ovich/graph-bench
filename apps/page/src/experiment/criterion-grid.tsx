@@ -1,8 +1,8 @@
 // What a comparison says, question by question: the result in a word, the cases that got worse, stayed the same or got
 // better, the score and its confidence interval, the widest; a number opens the cases behind it. Every question is there
 // from the first replay on: the numbers count up, the rest is of the cases in. What is being improved comes first, larger;
-// then, under their band, what must not get worse. With no room for all of it (a pair open), the counts and the score go
-// first: a name is never cut, nothing goes sideways (T46).
+// then, under their band, what must not get worse. With less room (a pair open) all of it stands closer; with none for all of
+// it, the counts and the score go first: a name is never cut, nothing goes sideways (T46).
 import {
 	type ComparisonDetail,
 	type ComparisonState,
@@ -106,14 +106,21 @@ export function besideOf(
 	);
 }
 
-/** How the grid stands in its room: whole, or without its counts and score, which the interval's words and tooltip say. */
-type Form = "whole" | "uncounted";
-const FORMS: readonly Form[] = ["whole", "uncounted"];
+/** How the grid stands in its room: whole; its columns closer; or without its counts and score, which the interval's words
+ * and tooltip say. */
+type Form = "whole" | "close" | "uncounted";
+const FORMS: readonly Form[] = ["whole", "close", "uncounted"];
 
 /** The widest a result says: its column holds room for it throughout. */
 const WIDEST_RESULT = "88 better, 88 worse";
-/** The least the interval's cell is read in, its words over its graph. */
-const INTERVAL_LEAST = 150;
+/** The least the interval's cell is read in: its words beside its graph; its graph alone, under its head's words. */
+const INTERVAL_LEAST: Record<Form, number> = {
+	whole: 190,
+	close: 82,
+	uncounted: 82,
+};
+/** The least a result's cell is read in, its words over two lines. */
+const RESULT_LEAST = 76;
 /** The "≠" mark's cell: its 18 px button and a mark cell's 5 px padding on each side. */
 const BESIDE_MARK = 28;
 
@@ -192,7 +199,7 @@ export function criterionColumnsOf(
 			title:
 				"A change from −100 to +100, 0 none: how much more often judges prefer this version than not, or its difference in grade or pass rate over how far it can move",
 			holds: "num",
-			room: 52,
+			room: form === "whole" ? 52 : 44,
 			cell: scored((verdict) => (
 				<span title={scoreToldOf(verdict, a, b)}>{figureOf(verdict)}</span>
 			)),
@@ -213,6 +220,9 @@ export function criterionColumnsOf(
 			key: "result",
 			head: "Result",
 			room: 116,
+			...(form === "uncounted"
+				? { least: RESULT_LEAST, givesWay: 1, isTwoLines: true }
+				: {}),
 			// SH3-10, V6-1: one not judged yet in the CLI's word. Its cell holds room for the widest it says from the first
 			// replay on, so that nothing beside it moves as it changes
 			cell: (verdict) =>
@@ -226,12 +236,12 @@ export function criterionColumnsOf(
 					</span>
 				),
 		},
-		...(form === "whole" ? counted : []),
+		...(form === "uncounted" ? [] : counted),
 		{
 			key: "interval",
 			head: <IntervalHead />,
 			fills: true,
-			least: INTERVAL_LEAST,
+			least: INTERVAL_LEAST[form],
 			cell: (verdict) => (
 				<span className="interval-room">
 					<IntervalCell
@@ -318,7 +328,7 @@ export function CriterionGrid(props: GridProps) {
 		...others,
 	];
 	return (
-		<div ref={ref}>
+		<div ref={ref} className={form === "whole" ? undefined : "xp-close"}>
 			<DataGrid
 				component="CriterionGrid"
 				label="results by question"

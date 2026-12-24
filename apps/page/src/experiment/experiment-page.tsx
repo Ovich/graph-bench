@@ -111,7 +111,8 @@ const pathOf = ({
 		? `/api/experiments/${experiment}/versions/${encodeURIComponent(version ?? "")}`
 		: `/api/comparisons/${comparison}`;
 
-/** The keys that step through the pairs: ↓ or j the next, ↑ or k the one before (GP1 GUI-10). */
+/** The keys that step through the pairs: ↓ or j the next, ↑ or k the one before (GP1 GUI-10); with none open, from row to
+ * row, Enter opening the one it is on, or the first. */
 const STEP_OF_KEY: Record<string, 1 | -1> = {
 	ArrowDown: 1,
 	j: 1,
@@ -355,13 +356,27 @@ export function ExperimentPage(props: {
 		if (next) goTo({ ...version, pair: next });
 		return next !== undefined;
 	};
+	/** The keyboard on the row one step on of the pairs listed, the first where it is on none. */
+	const stepRow = (by: 1 | -1) => {
+		const rows = [
+			...(frame.current?.querySelectorAll<HTMLElement>(
+				'[data-pane="version"] [data-pair]',
+			) ?? []),
+		];
+		const next = rows[rows.findIndex((each) => each.matches(":focus")) + by];
+		next?.focus();
+		return next !== undefined;
+	};
 	const onKey = useRef<(event: KeyboardEvent) => void>(() => {});
 	onKey.current = (event) => {
 		if (event.defaultPrevented || event.metaKey || event.ctrlKey) return;
 		if (isTextField(event.target)) return;
 		if (event.key === "Escape") return closeDeepest();
 		const by = STEP_OF_KEY[event.key];
-		if (by && pair && stepPair(by)) event.preventDefault();
+		if (by && (pair ? stepPair(by) : stepRow(by))) event.preventDefault();
+		const [first] = steps;
+		if (event.key === "Enter" && event.target === document.body && !pair)
+			if (first) pairPressed.current(first.id);
 	};
 	useEffect(() => {
 		const listen = (event: KeyboardEvent) => onKey.current(event);

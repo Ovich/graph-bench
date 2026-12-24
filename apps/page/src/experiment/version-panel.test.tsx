@@ -259,7 +259,7 @@ function Opened() {
 test("its panel has every question and every case from the start, its replays to open; its result in the CLI's words, not judged (SH3-10, V6-1)", () => {
 	const html = renderToStaticMarkup(<Opened />);
 	expect(textOf(html)).toBe(
-		"v4 · not judged ‹ 3 of 3 › × against original 1 comparison ▾ 30 pairs to label not judged Criterion Result Worse Same Better Score Confidence interval tone not judged Must not get worse length not judged Cases 2 cases from 1 conversation show all · 3 by recorded name ↑ case · pair original → v4 tone length Δ c1 p1 not judged yet not judged yet p2 not judged yet not judged yet c2 p3 not replayed yet not replayed yet",
+		"v4 · not judged ‹ 3 of 3 › × against original 88 comparisons ▾ 30 pairs to label original · confirmation not judged Criterion Result Worse Same Better Score Confidence interval tone not judged Must not get worse length not judged Cases 2 cases from 1 conversation show all · 3 by recorded name ↑ case · pair original → v4 tone length Δ c1 p1 not judged yet not judged yet p2 not judged yet not judged yet c2 p3 not replayed yet not replayed yet",
 	);
 	expect(html.match(/class="ab out to-come"/g)).toHaveLength(2);
 	expect(html.match(/class="ab to-come" title="not judged yet"/g)).toHaveLength(
@@ -267,7 +267,9 @@ test("its panel has every question and every case from the start, its replays to
 	);
 	expect(html).toMatch(/aria-pressed="true" data-pair="p2"/);
 	// its place is kept, and nobody sees it
-	expect(html).toMatch(/class="xp-to-come" aria-hidden="true">1 comparison ▾/);
+	expect(html).toMatch(
+		/class="xp-to-come" aria-hidden="true">88 comparisons ▾/,
+	);
 });
 
 test("a long run: the newest ten, any confirmed and the one open wherever they stand, the rest behind how many they are", () => {
@@ -838,7 +840,6 @@ function Cases({ picked }: { picked: readonly string[] }) {
 			b="v3"
 			unanswered="not judged yet"
 			questions={new Map()}
-			asked={[]}
 			choice={useCaseChoice("v3", detail.pairs, held)}
 			onPair={() => {}}
 		/>
@@ -918,8 +919,8 @@ test("the original opened: the code as it was against itself, its three stages, 
 	expect(html).toContain("NoiseBand");
 	expect(said).not.toContain("better");
 	expect(said).toContain("tone Must not get worse length");
-	// the questions named over its cases
-	expect(said).toContain("case · pair its replays tone length Δ");
+	// no pair of its replays judged: no question named over its cases, no difference
+	expect(said).toEndWith("case · pair its replays");
 });
 
 test("a version's first stage is its start", () => {

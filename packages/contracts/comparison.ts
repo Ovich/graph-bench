@@ -30,19 +30,15 @@ function signedScore(score: number): string {
 	return shown > 0 ? `+${shown}` : String(shown).replace(/^-/, "−");
 }
 
-/** What a score is read from: its grader, and whether it is a win rate. */
+/** What a score is read from: its grader; judges who pick between two give a win rate, answered yet or not. */
 interface Scored {
 	grader: CriterionGrader;
-	winRate?: CaseInterval;
 }
 
 /** V6-2: one value of a verdict's interval in the one score unit (`+48`, `−10`), `?` for an end not read. */
-export const scoreWordOf = (
-	{ grader, winRate }: Scored,
-	value: number,
-): string =>
+export const scoreWordOf = ({ grader }: Scored, value: number): string =>
 	Number.isFinite(value)
-		? signedScore(scoreOf(grader, Boolean(winRate), value))
+		? signedScore(scoreOf(grader, grader === "pairwise", value))
 		: "?";
 
 /** V6-2: two ends in the one score unit, `−43 to +43`: an interval, or the original's spread against itself. */
@@ -62,7 +58,7 @@ export const spreadWordsOf = (
 /** V6-2: a result's score and interval as show and compare say them, `score +48, interval +20 to +70`; none before it
  * is read. */
 export function scoreRangeWordsOf(
-	verdict: Scored & { difference?: CaseInterval },
+	verdict: Scored & Pick<CriterionVerdict, "winRate" | "difference">,
 ): string | undefined {
 	const interval = verdict.winRate ?? verdict.difference;
 	return (

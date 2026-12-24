@@ -134,7 +134,7 @@ export function IntervalCell(props: {
 	const isFew = isMain && !isItself && verdict.replays !== undefined;
 	return (
 		<Explained
-			className={`interval-cell${isMain ? " deciding" : ""}${isItself ? " itself" : ""}`}
+			className={`interval-cell${isMain ? " deciding" : ""}`}
 			label={[
 				`${identifierOf(verdict.reading)}:`,
 				words
@@ -146,8 +146,8 @@ export function IntervalCell(props: {
 		>
 			{isFew ? (
 				<span className="too-few">
-					too few conversations · {judgedOf(verdict, props.cases)} of{" "}
-					{props.conversations} judged
+					too few <span>conversations </span>· {judgedOf(verdict, props.cases)}{" "}
+					of {props.conversations} judged
 				</span>
 			) : (
 				<>

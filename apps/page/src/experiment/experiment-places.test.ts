@@ -139,12 +139,14 @@ test("a line moves the two panels beside it, neither under its least; the widths
 	expect(near(sharesMoved(three, 0, -0.9))).toEqual([0.22, 0.48, 0.3]);
 	const kept = new Map([[sharesKeyOf(["version", "case"]), "[0.6,0.4]"]]);
 	const storage = { getItem: (key: string) => kept.get(key) ?? null };
-	expect(keptShares(["version", "case"], storage)).toEqual([0.6, 0.4]);
-	expect(keptShares(["versions", "version"], storage)).toEqual([0.38, 0.62]);
+	expect(keptShares(["version", "case"], true, storage)).toEqual([0.6, 0.4]);
+	expect(keptShares(["versions", "version"], true, storage)).toEqual([
+		0.38, 0.62,
+	]);
 	for (const held of ["[0.6]", "[1,1]", "nonsense", "null"])
-		expect(keptShares(["versions", "case"], { getItem: () => held })).toEqual([
-			0.5, 0.5,
-		]);
+		expect(
+			keptShares(["versions", "case"], true, { getItem: () => held }),
+		).toEqual([0.5, 0.5]);
 });
 
 test("a step goes to the pair after or before as the cases are listed, and not past either end", () => {

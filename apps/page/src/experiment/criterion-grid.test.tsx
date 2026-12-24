@@ -23,7 +23,7 @@ const props = { detail: beside, choice, onShow: () => {}, onBeside: () => {} };
 /** The "≠" button's width (`.xp button.xp-beside`) and a mark cell's padding on each side (`.dg-row > .dg-mark`). */
 const BESIDE_BUTTON = 18;
 const MARK_PADDING = 5;
-const keysOf = (of: typeof props, form: "whole" | "uncounted") =>
+const keysOf = (of: typeof props, form: "whole" | "close" | "uncounted") =>
 	criterionColumnsOf(of, form).map(({ key }) => key);
 
 test('D2-9: the "≠" has the room of its button and the mark cell\'s padding, and no column where nothing stands beside', () => {
@@ -41,7 +41,8 @@ test('D2-9: the "≠" has the room of its button and the mark cell\'s padding, a
 	}
 });
 
-test("with the least room the counts and the score go, the interval and its head stay and take what is left", () => {
+test("with less room every column stays, closer; with the least the counts and the score go, the interval and its head stay and take what is left", () => {
+	expect(keysOf(props, "close")).toEqual(keysOf(props, "whole"));
 	expect(keysOf(props, "uncounted").length).toBeLessThan(
 		keysOf(props, "whole").length,
 	);
@@ -60,4 +61,30 @@ test("a question by its name, never a number; the first alone at the top, what m
 	expect(html).not.toContain("To improve");
 	expect(html).toContain("Must not get worse");
 	expect(html).toMatch(/class="term[^"]*"[^>]*>Confidence interval</);
+});
+
+test("a question not judged has its noise band's two marks, no interval and no words", () => {
+	const unjudged = {
+		...detail,
+		comparison: {
+			...detail.comparison,
+			verdicts: [
+				tone,
+				{
+					...length,
+					difference: undefined,
+					standing: "not judged yet",
+					spread: { low: -0.1, high: 0.1 },
+				},
+			],
+		},
+	} as ComparisonDetail;
+	const html = renderToStaticMarkup(
+		<CriterionGrid {...props} detail={unjudged} />,
+	);
+	const row = html.split('data-line="length"')[1] ?? "";
+	expect(row).toContain("not judged");
+	expect(row).toContain('data-component="NoiseBand"');
+	expect(row).toMatch(/data-room="−100 to \+100"><\/span>/);
+	expect(row).not.toContain("<b ");
 });

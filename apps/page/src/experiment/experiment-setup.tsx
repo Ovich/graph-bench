@@ -174,13 +174,14 @@ function SetupQuestions(props: {
 	steps: Pick<ExperimentState, "workOn" | "final">;
 }) {
 	const { rubrics } = props;
+	const asked = rubrics.filter(({ criteria }) => criteria.length > 0);
 	const [numbered, setNumbered] = useState(props.rubric);
 	const place = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		setNumbered(props.rubric);
 		if (props.rubric) place.current?.scrollIntoView({ block: "start" });
 	}, [props.rubric]);
-	const shown = rubrics.find(({ n }) => n === numbered) ?? rubrics.at(-1);
+	const shown = asked.find(({ n }) => n === numbered) ?? asked.at(-1);
 	if (!shown) return null;
 	const heldFrom = ({ n, at }: HeldRubric) =>
 		`${n === rubrics.length ? "In force" : "Used"} from ${new Date(at).toLocaleString("sv-SE").slice(0, 16)}`;
@@ -188,8 +189,8 @@ function SetupQuestions(props: {
 		<div className="xw-step" data-component="SetupQuestions" ref={place}>
 			<h2>
 				Questions
-				{rubrics.length > 1 &&
-					rubrics.map((each) => (
+				{asked.length > 1 &&
+					asked.map((each) => (
 						<button
 							key={each.n}
 							type="button"

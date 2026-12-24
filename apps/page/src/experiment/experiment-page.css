@@ -40,6 +40,7 @@
 }
 .xp-room::after {
 	content: attr(data-room);
+	min-width: 0;
 	height: 0;
 	overflow: hidden;
 	visibility: hidden;
@@ -250,6 +251,15 @@
 .xp-to-come {
 	visibility: hidden;
 }
+/* the pairs to label, then the room kept on their line, which never widens the panel */
+.xp-to-label {
+	display: inline-flex;
+	gap: 26px;
+	min-width: 0;
+	white-space: nowrap;
+	overflow: clip;
+	overflow-clip-margin: 4px;
+}
 .xp-standing {
 	flex: none;
 	line-height: 28px;
@@ -305,6 +315,12 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
+/* a narrow list: every word of it, over two lines */
+@media (max-width: 1200px) {
+	.xp-facts {
+		flex-wrap: wrap;
+	}
+}
 /* as high as a stage said over two lines, from before it: a version's row never changes height as its replays end */
 .dg[data-component="VersionList"] > .dg-row:not(.dg-head, :has(> .dg-under)) {
 	min-height: 44px;
@@ -320,20 +336,28 @@
 	align-items: center;
 	min-width: 0;
 }
+/* the results with less room: their columns closer */
+.xp-close .dg-row:not(.dg-group) > * {
+	padding-inline: 6px;
+}
+.xp-close .dg-row > .dg-num {
+	padding-inline: 5px;
+}
+.xp-close .dg-row > :first-child {
+	padding-left: 10px;
+}
 /* one of several to choose: a control in a frame, the one chosen filled */
 .xp-seg {
 	display: inline-flex;
 	flex-wrap: wrap;
-	gap: 2px;
-	padding: 2px;
 	border: 1px solid var(--line2);
 	border-radius: var(--r);
-	background: var(--bg);
+	background: var(--card);
+	overflow: hidden;
 }
 .xp .xp-seg button {
-	min-height: 24px;
+	min-height: 26px;
 	padding: 0 10px;
-	border-radius: var(--r);
 	color: var(--mute);
 }
 .xp .xp-seg button:hover:not([aria-pressed="true"]) {
@@ -341,10 +365,12 @@
 	color: var(--ink);
 }
 .xp .xp-seg button[aria-pressed="true"] {
-	background: var(--card);
-	box-shadow: 0 0 0 1px var(--acc);
+	background: var(--sel);
 	color: var(--acc);
 	cursor: default;
+}
+.xp .xp-seg button:focus-visible {
+	outline-offset: -2px;
 }
 /* a question that reads otherwise against another version */
 .xp button.xp-beside {
@@ -657,6 +683,8 @@
 .xp .prow {
 	/* T51: a pair's row ends at its last cell: the difference's column is its case's alone */
 	grid-column: 1 / -2;
+	/* reached by the keyboard, it stands clear of the band over the cases */
+	scroll-margin: 72px 0 12px;
 	min-height: 24px;
 	border-radius: var(--r);
 	background: var(--bg2);

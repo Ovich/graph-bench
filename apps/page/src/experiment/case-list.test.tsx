@@ -12,6 +12,7 @@ import {
 } from "./case-filters";
 import { unansweredOf } from "./case-grid";
 import { CaseList, replaysWordsOf, useCaseChoice } from "./case-list";
+import { pairAnswerOf } from "./pair-answer";
 
 const summary = (
 	name: string,
@@ -128,18 +129,27 @@ test("what can be shown, each with how many there are: what has none is not offe
 	expect(words({ went: "worse", on: "tone" })[1]).toBe("tone worse · 1 case");
 });
 
+test("a question neither side answered is one dash, never two with an arrow", () => {
+	const answered = (on: { a?: number; b?: number }) =>
+		pairAnswerOf(
+			{ reading: "length", grader: "programmatic", ...on },
+			"original",
+			"v1",
+		).words;
+	expect(answered({})).toBe("—");
+	expect(answered({ b: 1 })).toBe("– → ✓");
+});
+
 const NO_QUESTIONS = new Map();
 
 function Listed({
 	of = pairs,
 	unanswered = "with the judges",
 	b = "v2",
-	asked = [],
 }: {
 	of?: PairRow[];
 	unanswered?: ReturnType<typeof unansweredOf>;
 	b?: string;
-	asked?: string[];
 }) {
 	return (
 		<CaseList
@@ -150,7 +160,6 @@ function Listed({
 			b={b}
 			unanswered={unanswered}
 			questions={NO_QUESTIONS}
-			asked={asked}
 			choice={useCaseChoice("compare:1", of, cases)}
 			shown="p1"
 			onPair={() => {}}
@@ -273,7 +282,6 @@ test("the original's cases: the questions named over them; two replays judged ag
 	const html = renderToStaticMarkup(
 		<Listed
 			b="original"
-			asked={["pick", "length"]}
 			of={[
 				// picked: none of it judged, and it comes first
 				{ id: "p1", case: "c3", replays: [1], readings: [] },

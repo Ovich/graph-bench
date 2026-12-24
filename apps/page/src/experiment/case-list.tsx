@@ -368,8 +368,6 @@ export function CaseList(props: {
 	/** What its pairs with no answer yet say. */
 	unanswered: Unanswered;
 	questions: ReadonlyMap<string, RubricCriterion>;
-	/** The questions its results stand on, by name: over cases with no answer of their own, the original's. */
-	asked: readonly string[];
 	choice: CaseChoice;
 	shown?: string;
 	onPair: (pair: string) => void;
@@ -404,9 +402,7 @@ export function CaseList(props: {
 	const isOriginal = a === b;
 	// of the original, a replay left over is read on nothing
 	const readings = readingsOf(pairs);
-	const names = readings.length
-		? readings.map(({ reading }) => reading)
-		: props.asked;
+	const names = readings.map(({ reading }) => reading);
 	const picked = cases.filter((each) => each.picked);
 	const first = Math.max(
 		nameWidthOf(cases.map((each) => each.case)) +
@@ -501,7 +497,7 @@ export function CaseList(props: {
 				names={names}
 				questions={props.questions}
 				isNumbered={isNumbered}
-				deltaOn={deltaOn ?? (isOriginal ? names[0] : undefined)}
+				deltaOn={deltaOn}
 				a={a}
 				b={b}
 			/>

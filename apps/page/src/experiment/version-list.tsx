@@ -143,7 +143,14 @@ const INTERVAL = { width: 133 };
 const NARROW_INTERVAL = { fills: true, least: 90 };
 /** Beside a stage said in one line across the two; in a narrow list as wide as what it says itself. */
 const RESULT = { width: 181 };
-const NARROW_RESULT = { width: 130 };
+/** Always as wide whatever it holds: 130, or, where the list has less, what a word takes, a longer one over two lines. */
+const NARROW_RESULT = {
+	room: 130,
+	most: 130,
+	least: 90,
+	givesWay: 1,
+	isTwoLines: true,
+};
 const WHAT_LEAST = 168;
 /** Under this width what a version changed is read on a line of its own (D1-8). */
 const NARROW = 560;

@@ -71,6 +71,16 @@ export function ComparisonsGrid(props: {
 	);
 }
 
+/** The widest its button says: its room is held, so that no link beside it moves as a comparison comes. */
+const WIDEST_COMPARISONS = "88 comparisons ▾";
+
+/** The place the button will have. */
+export const ComparisonsToCome = () => (
+	<span className="xp-to-come" aria-hidden="true">
+		{WIDEST_COMPARISONS}
+	</span>
+);
+
 /** The edge kept between the list and the window's. */
 const EDGE = 12;
 
@@ -95,7 +105,8 @@ export function ComparisonsRun(props: Parameters<typeof ComparisonsGrid>[0]) {
 		<>
 			<button
 				type="button"
-				className="xp-link"
+				className="xp-link xp-room"
+				data-room={WIDEST_COMPARISONS}
 				ref={button}
 				aria-expanded={isOpen}
 				data-testid="comparisons-run"
