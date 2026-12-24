@@ -216,7 +216,7 @@ test("15: each criterion's standing and the cases counted equal the CLI's; at 19
 	const shownText = oneSpace(await page.locator("body").innerText());
 	// the CLI's line a criterion counts its replays, "better <name>: worse 1 · same 0 · better 8 · 9 replays"
 	// (runs-cases-waves#D38); the page has the same counts in its row, none of them held back for how few they are
-	const criteria = gbench("show", "exp:1/compare:1")
+	const criteria = gbench("show", "exp:1/v1")
 		.out.split("\n")
 		.map(oneSpace)
 		.flatMap((line) => {

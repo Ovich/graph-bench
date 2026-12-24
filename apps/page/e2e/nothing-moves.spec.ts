@@ -907,11 +907,11 @@ for (const [width, height] of [
 				await page.emulateMedia({ colorScheme });
 				await page.waitForTimeout(200);
 				const seen = await read();
-				// the first question's word, from its interval alone; at 1536 what changed goes under it
+				// the first question's word, from its interval alone, and on how many of the cases; at 1536 what changed goes under it
 				expect(seen.inList).toMatch(
 					width === 1536
-						? /^v1\W*(better|worse|can't tell)it says/
-						: /(better|worse|can't tell)$/,
+						? /^v1\W*(better|worse|can't tell)6 of 12it says/
+						: /(better|worse|can't tell)6 of 12$/,
 				);
 				expect(seen.resultsOver).toBeLessThanOrEqual(1);
 				expect(seen.cut).toEqual([]);
