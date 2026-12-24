@@ -1,7 +1,7 @@
 // A result stays until the next one is there, and what stopped a version stays until it goes through (V1-4, V1-6, V1-7,
 // V1-12); with the times and counts the page's head and boxes say.
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ComparisonDetail } from "@graph-bench/contracts";
 import { Compare } from "../compare";
@@ -39,6 +39,15 @@ const seen = (shop: Shop) => {
 };
 const versionSeen = (shop: Shop, name: string) =>
 	seen(shop).versions.find((each) => each.name === name);
+/** How many of its squares stand as judged, and as in the wave at work. */
+const coverOf = (shop: Shop, name: string) => {
+	const stands =
+		Overview.of(shop.records).experiments[0]?.versions.find(
+			(each) => each.name === name,
+		)?.stands ?? [];
+	const of = (stand: string) => stands.filter((each) => each === stand).length;
+	return { judged: of("judged"), running: of("in this wave") };
+};
 const show = (shop: Shop, typed: string) =>
 	showExperiment(shop.context, {
 		verb: "show",
@@ -77,6 +86,7 @@ test("V1-4: while a new wave is replayed then judged, the version keeps its last
 	const verdictsBefore = show(shop, "v1").match(/^ {2}better .*$/m)?.[0];
 	expect(verdictsBefore).toBeDefined();
 	const doings = new Set<string>();
+	const covers: number[] = [];
 	const kept = new Set<string>();
 	const rows = new Set<number>();
 	const details: Promise<ComparisonDetail>[] = [];
@@ -91,11 +101,9 @@ test("V1-4: while a new wave is replayed then judged, the version keeps its last
 			kept.add(JSON.stringify([version.result, seen(shop).comparisons]));
 			// D33: the four the line runs, whichever are done of them
 			expect(version.inRound?.length).toBe(4);
-			expect(
-				Overview.of(shop.records)
-					.experiments[0]?.versions.find(({ name }) => name === "v1")
-					?.stands?.filter((each) => each === "in this wave"),
-			).toHaveLength(4);
+			const { judged, running } = coverOf(shop, "v1");
+			expect(judged + running).toBe(10);
+			covers.push(judged);
 			if (version.result === before) details.push(detailOf(shop, before));
 			// show reads the judges' answers in: the last of them there, the new result is
 			const shown = show(shop, "v1");
@@ -104,6 +112,9 @@ test("V1-4: while a new wave is replayed then judged, the version keeps its last
 		},
 	);
 	expect([...doings].sort()).toEqual(["judging", "replaying"]);
+	// a case once judged never goes back
+	expect(covers).toEqual([...covers].sort((one, other) => one - other));
+	expect(covers[0]).toBe(6);
 	// as it was, then, the last judgment in, the new one whole: nothing between the two
 	const [first, ...then] = kept;
 	expect(first).toBe(JSON.stringify([before, [comparison]]));
@@ -228,6 +239,48 @@ test("what was judged stays counted: the rubric changes after two waves, and no 
 		said: 7,
 		isEarlier: false,
 	});
+});
+
+test("while a wave is judged, a case stands as judged the moment all its own replays are, the other still in the wave (prototype 1381, moment 2)", async () => {
+	const shop = await started();
+	await shop.judged(shop.tryIt("original", { cases: "2" }));
+	const line = shop.tryIt(shop.worktree("a", SOONER), { cases: "2" });
+	const drawn = () =>
+		shop.records.comparisons.of(1).findLast(({ setup }) => setup.b === "v1");
+	const files = () => {
+		const its = drawn();
+		return its ? Compare.judgeFilesOf(shop.records, its) : [];
+	};
+	for (let i = 0; i < 500 && !files().length; i++) await Bun.sleep(10);
+	expect(files().length).toBeGreaterThan(0);
+	expect(coverOf(shop, "v1")).toEqual({ judged: 0, running: 2 });
+	const setup = drawn()?.setup;
+	const one = setup?.pairs[0]?.case;
+	const pairsOfOne = new Set(
+		setup?.pairs.filter((pair) => pair.case === one).map(({ id }) => id),
+	);
+	const itemsOfOne = new Set(
+		setup?.files.flatMap(({ items }) =>
+			items.flatMap((item) =>
+				"pair" in item && pairsOfOne.has(item.pair) ? [item.id] : [],
+			),
+		),
+	);
+	const whole = files().map(({ path }) => {
+		answerJudgeFile(path);
+		const answers = path.replace(/\.txt$/, ".jsonl");
+		const lines = readFileSync(answers, "utf8");
+		const itsOwn = lines
+			.split("\n")
+			.filter((each) => itemsOfOne.has(JSON.parse(each).pair));
+		writeFileSync(answers, itsOwn.join("\n"));
+		return { answers, lines };
+	});
+	Compare.readJudgesNow(shop.records);
+	expect(coverOf(shop, "v1")).toEqual({ judged: 1, running: 1 });
+	for (const { answers, lines } of whole) writeFileSync(answers, lines);
+	await shop.judged(line);
+	expect(coverOf(shop, "v1")).toEqual({ judged: 2, running: 0 });
 });
 
 test("SH-13: while a line is judged, a question answered in one order alone is counted by no reader, as its pairs say they are with the judges", async () => {

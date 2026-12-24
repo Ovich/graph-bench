@@ -12,8 +12,8 @@ const SIZES = [
 ] as const;
 
 const PICKED = [
-	{ count: 0, result: "judging", head: "2 in this wave" },
-	{ count: 1, result: "can't tell", head: "2 in this wave" },
+	{ count: 0, result: "judging", head: "2 running" },
+	{ count: 1, result: "can't tell", head: "1 judged · 1 running" },
 	{ count: 2, result: "can't tell", head: "2 judged, all picked" },
 	{ count: 6, result: "better", head: "6 judged, all picked" },
 ];

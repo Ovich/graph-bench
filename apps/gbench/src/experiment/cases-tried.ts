@@ -142,10 +142,11 @@ export function caseStandsOf(
 	const isItselfJudged =
 		isOriginal && itselfOf(records, experiment) !== undefined;
 	return every.map((each): CaseStand => {
+		// before its wave: judged, it stays so while the others of the wave go on, and while more replays of it come
+		if (judged.has(each.case)) return "judged";
 		if (inRound.includes(each.case)) return "in this wave";
 		if (untried.has(each.case)) return "not tried";
-		return judged.has(each.case) ||
-			confirming.has(each.case) ||
+		return confirming.has(each.case) ||
 			(isItselfJudged && replayed.has(each.case))
 			? "judged"
 			: "not judged";
