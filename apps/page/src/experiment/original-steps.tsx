@@ -7,6 +7,7 @@ import type {
 } from "@graph-bench/contracts";
 import {
 	areOriginalReplaysIn,
+	budgetAwaited,
 	isBeforeFirstVersion,
 } from "./before-first-version";
 import { useExperimentsInstance } from "./instance-context";
@@ -93,9 +94,11 @@ export function OriginalSteps(props: {
 					<StepToCome
 						name={nextToCome ?? "v1"}
 						says={
-							nextToCome && questions.length
-								? "comes next"
-								: "one change, on the same cases"
+							budgetAwaited(experiment)
+								? "waits for a budget"
+								: nextToCome && questions.length
+									? "comes next"
+									: "one change, on the same cases"
 						}
 					/>
 				)

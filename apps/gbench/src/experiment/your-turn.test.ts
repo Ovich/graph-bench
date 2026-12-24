@@ -69,6 +69,28 @@ test("a model with no price: the budget is asked for, no figure said", async () 
 	expect(yourTurn(shop)).toEqual({ kind: "budget", cases: 2 });
 });
 
+test("the first version's line refused for want of a budget, the original judged: the stop is the experiment's, none of it the original's; the person's until a budget is given", async () => {
+	const shop = shopOf({ conversations: 2 });
+	await shop.start();
+	await shop.judged(shop.tryIt("original", { cases: "2" }));
+	capAt(shop, 0.01);
+	const refused = await shop.tryIt(
+		shop.worktree("a", "Monday it comes, thank you"),
+	);
+	Halts.note(shop.records, "try", refused);
+	const experiment = () => Overview.of(shop.records).experiments[0];
+	expect(experiment()?.nextToCome).toBe("v1");
+	expect(experiment()?.stage?.halt).toMatchObject({
+		who: "person",
+		next: expect.stringMatching(/budget \d/),
+	});
+	expect(experiment()?.versions.map(({ stage }) => stage?.halt)).toEqual([
+		undefined,
+	]);
+	capAt(shop, 50, new Date(Date.now() + 1_000).toISOString());
+	expect(experiment()?.stage?.halt?.who).toBe("agent");
+});
+
 test("a version joined, or the experiment ended: no turn is said", async () => {
 	const shop = shopOf({ conversations: 6 });
 	await shop.start();

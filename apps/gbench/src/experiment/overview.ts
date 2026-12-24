@@ -428,11 +428,15 @@ function haltOn(
 		!Compare.filesToJudge(records, n, Work.judgedFor(records)).length
 	)
 		return undefined;
+	const { cause, at } = halt;
+	// the budget it wanted was given since: its line is the agent's to type again
+	if (Halts.isBudgets(halt) && !Halts.waitsForBudget(records, halt))
+		return { cause, who: "agent", at };
 	return {
-		cause: halt.cause,
+		cause,
 		...(halt.next ? { next: halt.next } : {}),
 		who: halt.who ?? "agent",
-		at: halt.at,
+		at,
 	};
 }
 
@@ -584,7 +588,14 @@ function experimentShown(
 		(
 			state.versions.find(
 				({ name }) => /^(\S+?)(?:'s)?(?: |$)/.exec(halt.cause)?.[1] === name,
-			) ?? state.versions.findLast((_, at) => standings[at] !== undefined)
+			) ??
+			state.versions.findLast((_, at) => {
+				const standing = standings[at];
+				// the original alone, with all it was asked in, did not stop: the first version did, before it joined
+				return (
+					standing && (state.versions.length > 1 || standing.done < standing.of)
+				);
+			})
 		)?.name;
 	const shown = state.versions.map(
 		({ name, original, commit }, at): OverviewVersion => {

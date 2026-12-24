@@ -15,6 +15,7 @@ import { ExperimentsInstance } from "./instance-context";
 import { NoExperimentPage } from "./no-experiment-page";
 import { goingOnIn, NowLine } from "./now-line";
 import { OriginalPanel } from "./original-panel";
+import { OriginalSteps } from "./original-steps";
 import { VersionsPanel } from "./version-list";
 
 const instance = {
@@ -161,6 +162,54 @@ test("a judging of the original that stopped half way says so at its head too, n
 	expect(goingOnIn({ ...experiment, versions }, Date.now())?.what).toStartWith(
 		"Done: the original is judged",
 	);
+});
+
+test("the first version's line stopped for the person: their turn, in the same line, what waits and what it needs", () => {
+	const [experiment = NO_EXPERIMENT] =
+		firstMoment("ready").overview.experiments;
+	const stoppedBy = (cause: string, next: string) => ({
+		...experiment,
+		stage: {
+			at: 3 as const,
+			words: "original judged",
+			halt: { cause, next, who: "person" as const },
+		},
+	});
+	const saidOf = (at: typeof experiment) =>
+		goingOnIn(at, Date.now(), "gbench://shop-bot/exp:1");
+	const refused = stoppedBy(
+		"over the project's cap: 6 replays (est. $0.060); nothing sent",
+		"gbench budget 2.40 --ok '<their words>'",
+	);
+	expect(saidOf(refused)).toEqual({
+		isYourTurn: true,
+		what: "Tell your agent how much more it may spend.",
+		far: "v1 waits: its replays need a budget of $2.40.",
+		ask: "You may spend up to $… to try v1: gbench://shop-bot/exp:1",
+	});
+	expect(
+		saidOf(stoppedBy("no spending cap set", "gbench budget <dollars> --ok ''")),
+	).toMatchObject({
+		what: "Tell your agent how much it may spend.",
+		far: "v1 waits: its replays need a budget.",
+	});
+	expect(
+		saidOf(stoppedBy("a model with no price", "gbench try a --ok ''")),
+	).toEqual({
+		isYourTurn: true,
+		what: "Your agent waits for your yes.",
+		far: "a model with no price",
+	});
+	expect(
+		wordsOf(renderToStaticMarkup(<OriginalSteps experiment={refused} />)),
+	).toContain("v1 waits for a budget");
+	// of the original's own replays, what the bench says of them comes first
+	expect(
+		saidOf({
+			...refused,
+			yourTurn: { kind: "budget", cases: 2, isSpent: true },
+		})?.far,
+	).toStartWith("Replays run your app again");
 });
 
 test("at most two kinds of shadow at once, each gone once something stands there; none says that anybody will do something", () => {

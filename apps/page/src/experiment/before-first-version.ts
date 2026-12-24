@@ -77,10 +77,43 @@ function personsTurn(
 	};
 }
 
-/** Said while nothing is at work on it and nothing is played. */
-export function beforeFirstVersion(
+/** The budget the first version's line was refused for want of, `$2.40` where the bench says how much; none otherwise. */
+export function budgetAwaited({
+	stage,
+}: OverviewExperiment): { dollars?: string } | undefined {
+	const { who, next = "" } = stage?.halt ?? {};
+	const found =
+		who === "person" ? /\bbudget (?:(\d[\d.]*)|<)/.exec(next) : null;
+	return found ? (found[1] ? { dollars: `$${found[1]}` } : {}) : undefined;
+}
+
+/** What only the person can give, said before anything at rest. */
+export function personsTurnIn(
 	experiment: OverviewExperiment,
 	address: string,
+): GoingOn | undefined {
+	const { yourTurn, stage, nextToCome = "v1" } = experiment;
+	if (yourTurn) return personsTurn(yourTurn, address);
+	if (stage?.halt?.who !== "person") return undefined;
+	const budget = budgetAwaited(experiment);
+	if (!budget)
+		return {
+			isYourTurn: true,
+			what: "Your agent waits for your yes.",
+			far: stage.halt.cause,
+		};
+	const { dollars } = budget;
+	return {
+		isYourTurn: true,
+		what: `Tell your agent how much ${dollars ? "more " : ""}it may spend.`,
+		far: `${nextToCome} waits: its replays need a budget${dollars ? ` of ${dollars}` : ""}.`,
+		ask: `You may spend up to $… to try ${nextToCome}: ${address}`,
+	};
+}
+
+/** Said while nothing is at work on it, nothing is played and nobody's turn is awaited. */
+export function beforeFirstVersion(
+	experiment: OverviewExperiment,
 ): GoingOn | undefined {
 	if (experiment === NO_EXPERIMENT)
 		return {
@@ -89,9 +122,7 @@ export function beforeFirstVersion(
 			far: "Such as “the bot should say when the order arrives”.",
 			ask: "Use graph-bench to make this better in my app: …",
 		};
-	const { recorded, cases, questions, yourTurn, nextToCome, noCase } =
-		experiment;
-	if (yourTurn) return personsTurn(yourTurn, address);
+	const { recorded, cases, questions, nextToCome, noCase } = experiment;
 	if (!recorded)
 		return {
 			what: "Experiment opened",

@@ -12,6 +12,7 @@ import { CopyForAgent } from "./agent-ask";
 import {
 	beforeFirstVersion,
 	isBeforeFirstVersion,
+	personsTurnIn,
 	recordedWordsOf,
 } from "./before-first-version";
 import { experimentAddressOf } from "./experiment-places";
@@ -111,10 +112,9 @@ export function goingOnIn(
 					far: fresh ? `${fresh} new so far` : "none new yet",
 					clock: { says: "playing for", since: playing.since },
 				};
-	if (experiment.stage?.halt) return undefined;
-	return isFirst
-		? beforeFirstVersion(experiment, address)
-		: roundDone(experiment);
+	const turn = isFirst ? personsTurnIn(experiment, address) : undefined;
+	if (turn || experiment.stage?.halt) return turn;
+	return isFirst ? beforeFirstVersion(experiment) : roundDone(experiment);
 }
 
 export function NowLine(props: { experiment: OverviewExperiment }) {

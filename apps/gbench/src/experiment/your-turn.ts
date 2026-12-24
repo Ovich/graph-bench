@@ -3,7 +3,6 @@
 import type { YourTurn } from "@graph-bench/contracts";
 import { Capture } from "../capture";
 import { Cost, capOf, spendingOf } from "../cost";
-import { gbenchLine } from "../lib/command-lines";
 import { type CaseRecord, type ExperimentRecord, Records } from "../records";
 import { type Estimate, Replay } from "../replay";
 import { casesFoundOf, casesThere } from "./cases-picked";
@@ -83,9 +82,9 @@ function isRefusedByBudget(
 ): boolean {
 	const halt = Halts.last(records);
 	return (
-		halt?.next?.startsWith(gbenchLine("budget")) === true &&
+		halt !== undefined &&
 		halt.at >= opened &&
-		halt.at >= (capOf(records)?.at ?? "")
+		Halts.waitsForBudget(records, halt)
 	);
 }
 
