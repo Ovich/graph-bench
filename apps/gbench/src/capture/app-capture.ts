@@ -43,6 +43,12 @@ function languagesOf(folder: string) {
 	};
 }
 
+/** An app folder whose project files are Python's alone. */
+export function isPythonAppFolder(folder: string): boolean {
+	const { node, python } = languagesOf(folder);
+	return python && !node;
+}
+
 const quoted = {
 	powershell: (value: string) => `'${value.replaceAll("'", "''")}'`,
 	bash: (value: string) => `'${value.replaceAll("'", `'\\''`)}'`,

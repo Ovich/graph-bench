@@ -45,7 +45,8 @@ export function storeCaptureStatusOf(
 	});
 	return Capture.withPythonStoreGap(
 		Capture.storeCaptureHereOf(isHooked, context.records.project.captureFolder),
-		config?.graphs ?? [],
+		context.folder,
+		config,
 	);
 }
 
