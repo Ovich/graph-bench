@@ -2,7 +2,7 @@
 // every case it has not met. The line names them before it sends anything.
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { type Shop, shopWith } from "./shop.fixture";
-import { casesAskedOf } from "./waves";
+import { casesAskedOf, pickedOf } from "./waves";
 
 // git runs several times a version
 setDefaultTimeout(60_000);
@@ -58,6 +58,9 @@ test("cases named for an earlier version are drawn for the next: 6 of its own, 1
 	expect(await casesSaidBy(() => shop.tryIt("v2", { cases: "16" }))).toBe(
 		"  16 cases in all: 16 done, none to run",
 	);
+	// ten a count drew: picked are the six named for it, whatever v1 had named
+	const [{ setup } = { setup: undefined }] = shop.records.experiments.list();
+	expect(setup && pickedOf(setup, "v2").sort()).toEqual([...own].sort());
 });
 
 test("fewer there than asked: said with the names, before anything is sent, and why", async () => {

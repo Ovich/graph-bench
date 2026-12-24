@@ -156,7 +156,7 @@ test("F40: a new wave judged on questions changed since: no case leaves the vers
 	};
 	await watched(
 		shop,
-		() => shop.judged(shop.tryIt("v1", { cases: "6" })),
+		() => shop.judged(shop.tryIt("v1", { cases: "all" })),
 		read,
 	);
 	read();
@@ -369,6 +369,6 @@ test("on three cases `show compare:<n>` gives the word, the score and the interv
 	);
 	const { text } = showComparisonAnswer(shop.context, "compare:2");
 	expect(text).toContain(
-		"says when (pairwise, write): v1 no clear difference: −43 to +100 would look the same · score +100, interval −43 to +100",
+		"says when (pairwise, write): v1 no clear difference: −43 to +100 would look the same · worse 0 · same 0 · better 9 · 9 replays · score +100, interval −43 to +100",
 	);
 });
