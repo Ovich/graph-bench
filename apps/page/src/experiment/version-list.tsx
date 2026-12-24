@@ -3,6 +3,7 @@
 // grid, the conversations as they come in (runs-cases-waves#D1).
 import type {
 	ConversationThere,
+	ExperimentStage,
 	OverviewExperiment,
 	OverviewVerdict,
 	OverviewVersion,
@@ -12,7 +13,8 @@ import { countOf, dollarsOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn, type GridRow } from "../lib/data-grid";
 import { ComingCases } from "./coming-cases";
 import { type ExperimentPlace, setupAddressOf } from "./experiment-places";
-import { IntervalPlot } from "./interval-graph";
+import { ListedInterval } from "./interval-graph";
+import { IntervalHead } from "./interval-tips";
 import { QuestionGrid } from "./question-grid";
 import { StageTrack } from "./stage";
 import { stepOf } from "./steps";
@@ -103,7 +105,9 @@ function WhatChanged(props: {
 		<span className="xp-what">
 			<span>
 				{version.why}
-				{version.against && ` · against ${version.against}`}
+				{version.against && (
+					<span className="xp-whole"> · against {version.against}</span>
+				)}
 			</span>
 			<DecidedTag decided={version.decided} />
 			{version.earlierQuestions && <Tag>earlier questions</Tag>}
@@ -115,7 +119,7 @@ function WhatChanged(props: {
 }
 
 /** Its result in one word, or how its replays went while too few conversations are counted (runs-cases-waves#D5). */
-function ResultWord(props: {
+export function ResultWord(props: {
 	experiment: OverviewExperiment;
 	version: OverviewVersion;
 }) {
@@ -133,11 +137,11 @@ function ResultWord(props: {
 }
 
 /** The interval's column and the result's, as wide before a result as with the widest: nothing moves as they come in, and
- * how far a version is stands across the two on one line. */
-const INTERVAL = { least: 90, width: 168 };
-const INTERVAL_NARROW = 84;
-const RESULT = { width: 150 };
-const RESULT_NARROW = { width: 136 };
+ * how far a version is stands across the two. */
+const INTERVAL = { least: 90, width: 150 };
+/** Beside a stage said in one line across the two; in a narrow list as wide as what it says itself. */
+const RESULT = { width: 165 };
+const NARROW_RESULT = { width: 130 };
 const WHAT_LEAST = 140;
 /** Under this width what a version changed is read on a line of its own (D1-8). */
 const NARROW = 520;
@@ -173,24 +177,22 @@ export function versionColumnsOf(
 				]),
 		{
 			key: "interval",
-			head: "Confidence interval",
+			head: <IntervalHead />,
 			...(isNarrow
-				? { fills: true, least: INTERVAL_NARROW }
+				? { fills: true, least: INTERVAL.least }
 				: { givesWay: 1, ...INTERVAL }),
 			cell: (version) => {
 				const { original, itself = [] } = version;
 				const verdict = decidingOf(
 					original ? itself : resultVerdictsOf(experiment, version),
 				);
-				// before it was read against itself, the original has nothing to draw
-				if (original && !verdict?.spread) return null;
-				return <IntervalPlot verdict={verdict} isBandAlone={original} />;
+				return <ListedInterval verdict={verdict} isBandAlone={original} />;
 			},
 		},
 		{
 			key: "result",
 			head: "Result",
-			...(isNarrow ? RESULT_NARROW : RESULT),
+			...(isNarrow ? NARROW_RESULT : RESULT),
 			cell: (version) => (
 				<ResultWord experiment={experiment} version={version} />
 			),
@@ -207,12 +209,24 @@ export const VersionTags = ({ version }: { version: OverviewVersion }) => (
 	</>
 );
 
-/** What stands where a version's result would while its replays come in, or once its line stopped; its own panel says the
- * time left. */
+/** Where a version stands: stopped there, also while another one's line is at work. */
+export const stageOf = ({
+	stage,
+	stopped,
+}: OverviewVersion): ExperimentStage | undefined =>
+	stage && stopped && !stage.halt
+		? { ...stage, halt: { cause: stopped.words, who: "agent", at: stopped.at } }
+		: stage;
+
+/** Its replays come in, or its line stopped: how far it is stands where its result would. */
+export const isBeforeResult = (version: OverviewVersion) =>
+	stageOf(version)?.halt !== undefined ||
+	(version.progress !== undefined && !isJudging(version));
+
 const atWork = (version: OverviewVersion) => {
-	const { progress, stage } = version;
-	return stage && (stage.halt || (progress && !isJudging(version))) ? (
-		<StageTrack stage={stage} isBrief />
+	const stage = stageOf(version);
+	return stage && isBeforeResult(version) ? (
+		<StageTrack stage={stage} stoppedWords={version.stopped?.words} />
 	) : undefined;
 };
 
@@ -331,17 +345,18 @@ export function VersionsPanel(props: {
 	const [isAsking, setAsking] = useState(false);
 	const { step, final } = experiment;
 	const tried = experiment.versions.filter((each) => !each.original).length;
-	/** With no version there is no stage to tell but the original's replays. */
-	const isUnderWay =
-		tried > 0 || !!experiment.doing || !!experiment.stage?.halt;
 	return (
 		<>
 			<header className="xp-top" data-component="ExperimentHead" tabIndex={-1}>
 				<h1>{experiment.question}</h1>
 			</header>
 			<div className="xp-sub">
-				{experiment.ended && (
-					<span className="xp-faint">{experiment.ended}</span>
+				{experiment.doing ? (
+					<span className="xp-running">running</span>
+				) : (
+					experiment.ended && (
+						<span className="xp-faint">{experiment.ended}</span>
+					)
 				)}
 				{step && (
 					<code title={step}>
@@ -377,11 +392,6 @@ export function VersionsPanel(props: {
 					<span>no question yet</span>
 				)}
 			</div>
-			{experiment.phase === "running" && experiment.stage && isUnderWay && (
-				<div className="xp-stage-line">
-					<StageTrack stage={experiment.stage} isBrief />
-				</div>
-			)}
 			{isAsking && (
 				<div className="xp-block">
 					<QuestionGrid

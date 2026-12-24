@@ -6,9 +6,11 @@ import type {
 	CriterionVerdict,
 	ExperimentsOverview,
 	OverviewExperiment,
+	OverviewVersion,
 	PairDetail,
 	PairRow,
 	SampleView,
+	StageTimes,
 } from "@graph-bench/contracts";
 import {
 	beforeAnyVersion,
@@ -28,6 +30,83 @@ const SAID = [
 	"I left my last job in June, what do I say?",
 	"I have no diploma but eleven years on the floor",
 ];
+
+const WHO = ["Nurse to clinic lead", "", "Cook to kitchen lead", ""];
+/** So many minutes into the hour before they were read. */
+const minute = (nth: number) =>
+	new Date(Date.parse(AT) - (60 - nth) * 60_000).toISOString();
+
+type Recorded = NonNullable<ComparisonDetail["cases"][number]["recorded"]>;
+
+/** Where the case of this place was recorded. */
+const recordedAt = (of: number): Recorded => {
+	const nth = of % SAID.length;
+	return {
+		...(WHO[nth] ? { title: WHO[nth] } : {}),
+		opens: SAID[nth] ?? "",
+		said: `From ${of + 2} February, I have a month to serve and the clinic must find someone first.`,
+		turn: 7,
+		turns: 11,
+		at: "2026-12-22T09:12:00.000Z",
+	};
+};
+
+type Stage = NonNullable<OverviewVersion["stage"]>;
+
+const timed = (
+	at: StageTimes["at"],
+	name: string,
+	of: number,
+	from: number,
+): StageTimes => ({
+	at,
+	name,
+	done: of,
+	of,
+	startedAt: minute(from),
+	endedAt: minute(from + 5),
+});
+
+const judgedStage = (
+	version: string,
+	replays: number,
+	judgments: number,
+): Stage => ({
+	at: 3,
+	words: `${version} judged`,
+	done: judgments,
+	of: judgments,
+	unit: "judgments",
+	times: [
+		timed(1, "original replays", replays, 0),
+		timed(2, `${version} replays`, replays, 6),
+		timed(3, "judging", judgments, 12),
+	],
+});
+
+const originalStage: Stage = {
+	at: 3,
+	words: "original judged",
+	done: 40,
+	of: 40,
+	unit: "judgments",
+	times: [timed(1, "original replays", 27, 0), timed(3, "judging", 40, 6)],
+};
+
+const reusedReplays = (of: number): StageTimes => ({
+	at: 1,
+	name: "original replays",
+	done: of,
+	of,
+	reusedFrom: minute(0),
+});
+
+const underWay = {
+	doing: "replaying",
+	done: 12,
+	of: 27,
+	startedAt: minute(40),
+} as const;
 
 /** The replays of so many cases, the last picked: most read better, every seventh the same, every ninth worse. */
 function judged(count: number, isPicked: boolean) {
@@ -66,6 +145,7 @@ function judged(count: number, isPicked: boolean) {
 		],
 		spread: { value: 0 },
 		unstable: false,
+		recorded: recordedAt(at),
 		...(isPicked && at === count - 1 ? { picked: true as const } : {}),
 	}));
 	const counted = pairs.slice(0, (count - (isPicked ? 1 : 0)) * REPLAYS);
@@ -88,7 +168,13 @@ const deltas = [{ case: "run-041", delta: 1 }];
 const few = judged(4, true);
 const many = judged(9, true);
 const fewVerdicts: CriterionVerdict[] = [
-	{ ...tone, deltas, standing: "too few cases", replays: few.replays },
+	{
+		...tone,
+		deltas,
+		n: few.conversations,
+		standing: "too few cases",
+		replays: few.replays,
+	},
 	{
 		...length,
 		deltas,
@@ -106,8 +192,6 @@ const itself: CriterionVerdict[] = [
 	{ ...length, deltas, spread: { low: -0.1, high: 0.1 } },
 ];
 
-const ended = (words: string) => ({ at: 5 as const, words });
-
 const underSix: OverviewExperiment = {
 	...experiment,
 	n: 2,
@@ -117,15 +201,56 @@ const underSix: OverviewExperiment = {
 	cases: 4,
 	recorded: 10,
 	versions: [
-		versionNamed("original", { stage: ended("original replayed") }),
+		versionNamed("original", { stage: originalStage }),
 		versionNamed("v1", {
 			why: "asks for the start date first",
 			result: 21,
-			stage: ended("v1 judged"),
+			stage: judgedStage("v1", 12, 36),
+		}),
+		versionNamed("v2", {
+			why: "asks for the start date alone",
+			unjudged: true,
+			stopped: {
+				kind: "failed",
+				words: "stopped · failed 3 in a row, TypeError",
+				startedAt: minute(30),
+				at: minute(34),
+			},
+			stage: {
+				at: 2,
+				words: "replaying v2 · 4 of 12 replays, stopped",
+				done: 4,
+				of: 12,
+				unit: "replays",
+				halt: {
+					cause:
+						"v2 stopped, 3 replays in a row failed: TypeError: day is not a string",
+					who: "agent",
+					at: minute(34),
+				},
+				times: [
+					reusedReplays(12),
+					{
+						at: 2,
+						name: "v2 replays",
+						done: 4,
+						of: 12,
+						startedAt: minute(30),
+					},
+				],
+			},
 		}),
 	],
 	comparisons: [
-		{ n: 21, at: AT, a: "original", b: "v1", verdicts: fewVerdicts },
+		{
+			n: 21,
+			at: AT,
+			startedAt: minute(0),
+			judgedAt: minute(17),
+			a: "original",
+			b: "v1",
+			verdicts: fewVerdicts,
+		},
 	],
 };
 
@@ -134,7 +259,7 @@ const fromSix: OverviewExperiment = {
 	n: 1,
 	question: "The reply says when they can start",
 	at: AT,
-	doing: { doing: "replaying", done: 12, of: 27, on: "v4" },
+	doing: { ...underWay, on: "v4" },
 	best: {
 		version: "v3",
 		confirmed: true,
@@ -143,43 +268,62 @@ const fromSix: OverviewExperiment = {
 	cases: 9,
 	recorded: 10,
 	versions: [
-		versionNamed("original", { itself, stage: ended("original replayed") }),
+		versionNamed("original", { itself, stage: originalStage }),
 		versionNamed("v1", {
 			why: "says the day",
 			result: 11,
 			earlierQuestions: true,
-			stage: ended("v1 judged"),
+			stage: judgedStage("v1", 27, 81),
 		}),
 		versionNamed("v2", {
 			why: "says the day and what it depends on, the notice they must give with it",
 			result: 12,
 			against: "v1",
-			stage: ended("v2 judged"),
+			stage: judgedStage("v2", 27, 81),
 		}),
 		versionNamed("v3", {
 			why: "opens on the day",
 			result: 13,
 			decided: { kind: "confirmed", reason: "held on the rest" },
-			stage: ended("v3 confirmed"),
+			confirmation: 14,
+			stage: { ...judgedStage("v3", 1027, 2284), at: 5, words: "v3 confirmed" },
 		}),
 		versionNamed("v4", {
 			why: "opens on the day, shorter",
 			unjudged: true,
-			progress: { doing: "replaying", done: 12, of: 27 },
+			progress: underWay,
 			stage: {
 				at: 2,
 				done: 12,
 				of: 27,
 				unit: "replays",
 				words: "replaying v4 · 12 of 27 replays",
+				times: [
+					reusedReplays(27),
+					{
+						at: 2,
+						name: "v4 replays",
+						done: 12,
+						of: 27,
+						startedAt: minute(40),
+						left: { words: "about 3 min left", how: "15 replays to go" },
+					},
+				],
 			},
 		}),
 	],
 	comparisons: [
-		{ n: 13, at: AT, a: "original", b: "v3", verdicts: manyVerdicts },
-		{ n: 12, at: AT, a: "v1", b: "v2", verdicts: manyVerdicts },
-		{ n: 11, at: AT, a: "original", b: "v1", verdicts: manyVerdicts },
-	],
+		{ n: 14, a: "original", b: "v3", isConfirming: true as const },
+		{ n: 13, a: "original", b: "v3" },
+		{ n: 12, a: "v1", b: "v2" },
+		{ n: 11, a: "original", b: "v1" },
+	].map((each) => ({
+		...each,
+		at: AT,
+		startedAt: minute(0),
+		judgedAt: minute(17),
+		verdicts: manyVerdicts,
+	})),
 };
 
 const nothingRecorded: OverviewExperiment = {
@@ -213,7 +357,50 @@ const comparedAs = (
 		versions: {
 			b: { ...detail.versions.b, name: b, why: version?.why ?? "" },
 		},
-		comparison: { ...detail.comparison, n, a, b, verdicts },
+		comparison: {
+			...detail.comparison,
+			n,
+			a,
+			b,
+			verdicts,
+			files: [
+				{
+					path: "",
+					answers: "",
+					reading: "tone",
+					items: 264,
+					answered: 264,
+				},
+			],
+		},
+	};
+};
+
+/** A version not judged: so many of its replays are in. */
+const replaysOf = (
+	{ versions }: OverviewExperiment,
+	name: string,
+	{ pairs, cases, conversations }: ReturnType<typeof judged>,
+	done: number,
+): ComparisonDetail => {
+	const { comparison: _, ...rest } = detail;
+	const why = versions.find((each) => each.name === name)?.why ?? "";
+	return {
+		...rest,
+		a: "original",
+		b: name,
+		versions: { b: { ...detail.versions.b, name, why } },
+		conversations,
+		cases: cases.map((each) => ({ ...each, deltas: [] })),
+		pairs: pairs.map(({ readings, ...row }, nth) => ({
+			...row,
+			readings: readings.map(({ reading, grader }) => ({
+				reading,
+				grader,
+				pending: true as const,
+			})),
+			...(nth < done ? {} : { toReplay: true as const }),
+		})),
 	};
 };
 
@@ -255,11 +442,13 @@ const original = (
 const details: Record<string, ComparisonDetail> = {
 	"/api/comparisons/21": comparedAs(21, underSix, few, fewVerdicts),
 	...Object.fromEntries(
-		[11, 12, 13].map((n) => [
+		[11, 12, 13, 14].map((n) => [
 			`/api/comparisons/${n}`,
 			comparedAs(n, fromSix, many, manyVerdicts),
 		]),
 	),
+	"/api/experiments/1/versions/v4": replaysOf(fromSix, "v4", many, 12),
+	"/api/experiments/2/versions/v2": replaysOf(underSix, "v2", few, 4),
 	"/api/experiments/1/versions/original": original(8, itself),
 	"/api/experiments/2/versions/original": original(3),
 	"/api/experiments/7/versions/original": original(2, undefined, ["p6"]),

@@ -33,38 +33,16 @@
 .xp-zero {
 	color: var(--faint);
 }
-/* the results table with no room for it whole (T46): a name over two lines, broken after a hyphen; the interval's words
-   under the score */
-.xp-results.narrow .criterion,
-.xp-results.narrow .criterion > .term {
-	white-space: normal;
-	line-height: 1.3;
-}
-/* a cell as wide as the widest it says (SH3-10): a result, the narrow form's interval; its words change, nothing beside
+/* a cell as wide as the widest it says (SH3-10): a result; its words change, nothing beside
    it moves */
 .xp-room {
 	display: inline-grid;
-}
-small.xp-room {
-	font-size: var(--t1);
-}
-small.xp-room > .xp-score-interval {
-	font-size: var(--t3);
 }
 .xp-room::after {
 	content: attr(data-room);
 	height: 0;
 	overflow: hidden;
 	visibility: hidden;
-}
-.xp-score-interval {
-	display: inline-grid;
-	justify-items: end;
-	line-height: 1.25;
-}
-.xp-score-interval small {
-	color: var(--faint);
-	font-size: var(--t1);
 }
 .xp button {
 	border: 0;
@@ -110,6 +88,10 @@ small.xp-room > .xp-score-interval {
 /* every experiment, and what stands in its place */
 .xp-list {
 	padding: 18px 20px 40px;
+}
+.xp.xp-list > h1 {
+	margin-bottom: 10px;
+	font: 600 var(--t4) / 26px var(--sans);
 }
 .xp-note {
 	padding: 24px 20px;
@@ -255,6 +237,7 @@ small.xp-room > .xp-score-interval {
 /* what it is read against, and how far it is: as wide whatever it says, so that what stands before it never breaks anew */
 .xp-sides {
 	flex-wrap: nowrap;
+	align-items: flex-start;
 }
 .xp-sides > div {
 	display: flex;
@@ -269,6 +252,8 @@ small.xp-room > .xp-score-interval {
 }
 .xp-standing {
 	flex: none;
+	line-height: 28px;
+	color: var(--mute);
 	min-width: 204px;
 	text-align: right;
 	white-space: nowrap;
@@ -279,6 +264,9 @@ small.xp-room > .xp-score-interval {
 	flex-wrap: wrap;
 	gap: 2px 8px;
 	align-items: center;
+}
+.xp-whole {
+	white-space: nowrap;
 }
 .xp-what > .xp-got-worse {
 	flex: 1 0 100%;
@@ -306,6 +294,23 @@ small.xp-room > .xp-score-interval {
 	margin: 4px 0 14px;
 	color: var(--mute);
 	font-size: var(--t2);
+}
+/* something is under way on it: said in the line itself, so that nothing under it moves */
+.xp-running::before {
+	content: "";
+	display: inline-block;
+	width: 7px;
+	height: 7px;
+	margin-right: 6px;
+	border-radius: 50%;
+	background: var(--wait);
+	vertical-align: 1px;
+	animation: xp-running 1.6s infinite;
+}
+@keyframes xp-running {
+	50% {
+		opacity: 0.3;
+	}
 }
 .xp-against {
 	display: inline-flex;
@@ -578,7 +583,7 @@ small.xp-room > .xp-score-interval {
 /* a case out of sight is not drawn; it takes the room it will */
 .xp-case {
 	content-visibility: auto;
-	contain-intrinsic-height: auto calc(26px + var(--rows) * 28px);
+	contain-intrinsic-height: auto calc(72px + var(--rows) * 28px);
 }
 /* always drawn: the others' room is measured from it */
 .xp-case:first-child {
@@ -598,7 +603,7 @@ small.xp-room > .xp-score-interval {
 }
 /* a case's head line: its name and its difference, no fill; the band over them all says the columns */
 .xp-case-head {
-	min-height: 26px;
+	min-height: 24px;
 	background: var(--bg2);
 	line-height: 1.25;
 }
@@ -637,16 +642,6 @@ small.xp-room > .xp-score-interval {
 	right: 4px;
 	color: var(--wait);
 	white-space: nowrap;
-}
-.xp .xp-unstable-word {
-	display: none;
-}
-/* where case-list.tsx finds the room (UNSTABLE_WORD): `± unstable`, kept whether the case is unstable or not */
-.xp .unstable-said .xp-case-head .pid {
-	padding-right: 78px;
-}
-.xp .unstable-said .xp-unstable-word {
-	display: inline;
 }
 .xp .xp-case-head .delta {
 	grid-column: -2 / -1;
@@ -723,8 +718,7 @@ small.xp-room > .xp-score-interval {
 /* the case panel */
 .xp .asked {
 	display: -webkit-box;
-	max-width: 70ch;
-	margin-bottom: 14px;
+	margin: 8px 0 14px;
 	color: var(--mute);
 	overflow: hidden;
 	white-space: pre-line;
@@ -891,6 +885,9 @@ small.xp-room > .xp-score-interval {
 	}
 }
 @media (prefers-reduced-motion: reduce) {
+	.xp-running::before {
+		animation: none;
+	}
 	.xp-fold > :is(summary, .xp-fold-name)::before {
 		transition: none;
 	}

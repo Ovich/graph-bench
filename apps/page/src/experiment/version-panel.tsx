@@ -5,13 +5,14 @@ import {
 	type ComparisonDetail,
 	type OverviewComparison,
 	type OverviewExperiment,
+	type OverviewVersion,
 	type VersionDiff,
 } from "@graph-bench/contracts";
 import { useMemo, useRef, useState } from "react";
 import { countOf } from "../lib/amount-words";
 import { useVersionedRead } from "../lib/versioned-read";
 import { calibrationAddressOf } from "./calibration-address";
-import { unansweredOf } from "./case-grid";
+import { type Unanswered, unansweredOf } from "./case-grid";
 import { type CaseChoice, CaseList } from "./case-list";
 import { CodeDiff } from "./code-diff";
 import { CONFIRMING_WORD, ComparisonsRun } from "./comparisons-run";
@@ -19,10 +20,17 @@ import { CriterionGrid } from "./criterion-grid";
 import type { ExperimentPlace } from "./experiment-places";
 import { questionsOf } from "./questions";
 import { comparisonDetailsOf } from "./result-details";
-import { StageLine, StageSteps } from "./stage";
+import { StageSteps } from "./stage";
+import { boxDurationOf } from "./stage-time";
 import { dayTimeOf, sinceOf } from "./verdict-figures";
 import { Tag } from "./verdict-parts";
-import { DecidedTag, placeOf } from "./version-list";
+import {
+	DecidedTag,
+	isBeforeResult,
+	placeOf,
+	ResultWord,
+	stageOf,
+} from "./version-list";
 import { showWave } from "./wave-band";
 
 /** What a version can be read against: its newest comparison with each, the original first, then those that confirm it. */
@@ -111,31 +119,63 @@ function VersionCode(props: {
 	);
 }
 
-/** Every judgment in: each judge file answered whole (none to answer when checks alone judge it). */
-const isJudgedWhole = ({
-	files,
-}: NonNullable<ComparisonDetail["comparison"]>) =>
-	files.every(({ answered, items }) => answered >= items);
-
-/** When its round started, or once every judgment is in when it was judged, always in the same room; how far it is, the
- * stage under the head says. */
-function Standing({
-	comparison,
-}: {
-	comparison: ComparisonDetail["comparison"];
+/** When its last line started while it is at work or stopped, else when it was judged and how long that took, always in the
+ * same room; how far it is, the boxes under the head say. */
+function Standing(props: {
+	version: OverviewVersion | undefined;
+	comparison: OverviewComparison | undefined;
 }) {
+	const { version, comparison } = props;
+	const now = Date.now();
+	const wordsOf = () => {
+		const startedAt =
+			version?.progress?.startedAt ?? version?.stopped?.startedAt;
+		if (startedAt) return `started ${sinceOf(startedAt, now)}`;
+		if (!comparison) {
+			const times = version?.stage?.times ?? [];
+			const itself = times.find((each) => each.at === 3 && each.endedAt);
+			// the original against itself is no comparison of the list: its own judging says when
+			if (itself?.endedAt) return `judged ${sinceOf(itself.endedAt, now)}`;
+			const replayed = times.findLast((each) => each.startedAt);
+			return replayed?.startedAt
+				? `started ${sinceOf(replayed.startedAt, now)}`
+				: "not judged";
+		}
+		const { judgedAt, startedAt: from } = comparison;
+		if (!judgedAt) return `started ${sinceOf(from ?? comparison.at, now)}`;
+		const took =
+			from && !version?.original
+				? ` · ${boxDurationOf(Date.parse(judgedAt) - Date.parse(from))}`
+				: "";
+		return `judged ${sinceOf(judgedAt, now)}${took}`;
+	};
 	return (
-		<span className="xp-standing xp-faint">
-			{comparison ? (
-				<span title={`The judges were asked on ${dayTimeOf(comparison.at)}`}>
-					{/* W-15: a round still judging started then; judged once every judgment is in */}
-					{isJudgedWhole(comparison) ? "judged" : "started"}{" "}
-					{sinceOf(comparison.at, Date.now())}
-				</span>
-			) : (
-				"not judged"
-			)}
+		<span
+			className="xp-standing"
+			title={
+				comparison && `The judges were asked on ${dayTimeOf(comparison.at)}`
+			}
+		>
+			{wordsOf()}
 		</span>
+	);
+}
+
+/** What it came to, beside its name: that it was confirmed, else its result in one word; none while its replays come in
+ * or once its line stopped, which the boxes say. */
+function VersionResult(props: {
+	experiment: OverviewExperiment;
+	version: OverviewVersion | undefined;
+}) {
+	const { experiment, version } = props;
+	if (!version) return null;
+	return (
+		<>
+			<DecidedTag decided={version.decided} />
+			{version.decided?.kind !== "confirmed" && !isBeforeResult(version) && (
+				<ResultWord experiment={experiment} version={version} />
+			)}
+		</>
 	);
 }
 
@@ -161,7 +201,8 @@ function StateTags({ comparison }: ComparisonDetail) {
 
 /** The original opened by itself, on its own replays (runs-cases-waves#D8). */
 const OriginalHead = (props: {
-	comparison: ComparisonDetail["comparison"];
+	version: OverviewVersion;
+	comparison: OverviewComparison | undefined;
 	onClose: () => void;
 }) => (
 	<>
@@ -176,7 +217,7 @@ const OriginalHead = (props: {
 			<div>
 				<span>against itself</span>
 			</div>
-			<Standing comparison={props.comparison} />
+			<Standing version={props.version} comparison={props.comparison} />
 		</div>
 	</>
 );
@@ -217,15 +258,22 @@ export function VersionPanel(props: {
 		return place ? [{ ...each, place }] : [];
 	});
 	const shown = experiment.versions.find((each) => each.name === name);
+	/** The comparison open, as the experiment's own reading times it. */
+	const timed = experiment.comparisons.find(({ n }) => n === comparison?.n);
 	const at = readable.findIndex((each) => each.name === name);
 	const sides = sidesOf(experiment, name, comparison?.n);
 	const restsOn = comparisonDetailsOf(detail).join("\n") || undefined;
+	const stage = shown && stageOf(shown);
 	const isCodeOpen = openCode === name;
 	const questions = useMemo(() => questionsOf(detail), [detail]);
 	return (
 		<>
 			{shown?.original ? (
-				<OriginalHead comparison={comparison} onClose={props.onClose} />
+				<OriginalHead
+					version={shown}
+					comparison={timed}
+					onClose={props.onClose}
+				/>
 			) : (
 				<>
 					<header className="xp-top" data-component="VersionHead" tabIndex={-1}>
@@ -233,7 +281,7 @@ export function VersionPanel(props: {
 							{name}
 						</code>
 						{version?.why && <h2>{version.why}</h2>}
-						<DecidedTag decided={shown?.decided} />
+						<VersionResult experiment={experiment} version={shown} />
 						<StateTags {...detail} />
 						{props.onFold && (
 							<button
@@ -331,28 +379,32 @@ export function VersionPanel(props: {
 									{countOf(experiment.toLabel, "pair")} to label
 								</button>
 							) : (
-								// D2-1: the place the pairs to label will have once a version is judged, a draw at its widest: the
-								// links never take a line more when they come
-								<span className="xp-to-come" aria-hidden="true">
-									{CALIBRATION_PAIRS} pairs to label
-								</span>
+								!timed?.judgedAt && (
+									// D2-1: the place the pairs to label will have once a version is judged, a draw at its widest:
+									// the links never take a line more when they come
+									<span className="xp-to-come" aria-hidden="true">
+										{CALIBRATION_PAIRS} pairs to label
+									</span>
+								)
 							)}
 						</div>
-						<Standing comparison={comparison} />
+						<Standing version={shown} comparison={timed} />
 					</div>
 				</>
 			)}
-			{/* W-16: the stage as it stands, running or done, then the table: its result is the table's alone */}
-			{shown?.stage && (
-				<>
-					<StageSteps
-						stage={shown.stage}
-						version={name}
-						isOriginal={shown.original}
-						onWave={(n) => showWave(cases.current, n)}
-					/>
-					<StageLine stage={shown.stage} />
-				</>
+			{/* W-16: the stage as it stands, running or done, then the table */}
+			{stage && (
+				<StageSteps
+					stage={stage}
+					version={name}
+					isOriginal={shown?.original}
+					confirmation={
+						timed?.isConfirming && timed.judgedAt
+							? { judgments: judgmentsOf(comparison), ...timed }
+							: undefined
+					}
+					onWave={(n) => showWave(cases.current, n)}
+				/>
 			)}
 			{isCodeOpen && version && (
 				<VersionCode
@@ -361,16 +413,19 @@ export function VersionPanel(props: {
 					commit={version.commit}
 				/>
 			)}
-			<div className="xp-block">
-				<CriterionGrid
-					detail={detail}
-					choice={props.choice}
-					onShow={() => intoView(cases.current)}
-					{...(comparison?.beside
-						? { onBeside: () => openComparison(comparison.beside?.n ?? 0) }
-						: {})}
-				/>
-			</div>
+			{/* the original not judged against itself has no answer to hold a table for */}
+			{(comparison || !shown?.original) && (
+				<div className="xp-block">
+					<CriterionGrid
+						detail={detail}
+						choice={props.choice}
+						onShow={() => intoView(cases.current)}
+						{...(comparison?.beside
+							? { onBeside: () => openComparison(comparison.beside?.n ?? 0) }
+							: {})}
+					/>
+				</div>
+			)}
 			<div ref={cases}>
 				<CaseList
 					pairs={detail.pairs}
@@ -378,10 +433,7 @@ export function VersionPanel(props: {
 					threads={detail.conversations}
 					a={a}
 					b={name}
-					unanswered={unansweredOf({
-						isAsked: comparison !== undefined,
-						isHalted: shown?.stage?.halt !== undefined,
-					})}
+					unanswered={unansweredIn(experiment, detail)}
 					questions={questions}
 					choice={props.choice}
 					shown={props.pair}
@@ -391,6 +443,21 @@ export function VersionPanel(props: {
 		</>
 	);
 }
+
+/** What a pair of it with no answer yet says. */
+export function unansweredIn(
+	{ versions }: OverviewExperiment,
+	{ b, comparison }: ComparisonDetail,
+): Unanswered {
+	const shown = versions.find(({ name }) => name === b);
+	return unansweredOf({
+		isAsked: comparison !== undefined,
+		isHalted: shown !== undefined && stageOf(shown)?.halt !== undefined,
+	});
+}
+
+const judgmentsOf = (comparison: ComparisonDetail["comparison"]): number =>
+	(comparison?.files ?? []).reduce((sum, { answered }) => sum + answered, 0);
 
 /** What a side is, in one sentence. */
 function sideToldOf(

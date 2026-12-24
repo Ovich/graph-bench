@@ -1,0 +1,46 @@
+.case-conversation {
+	display: flex;
+	grid-column: 1 / -1;
+	gap: 6px;
+	align-items: baseline;
+	min-width: 0;
+	margin: 0;
+	padding: 0 10px;
+	color: var(--mute);
+	font-size: var(--t2);
+	line-height: 20px;
+	white-space: nowrap;
+	overflow: hidden;
+}
+.case-conversation > :is(b, .opens) {
+	min-width: 0;
+	color: var(--ink);
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.case-conversation b {
+	font-weight: 600;
+}
+.case-conversation > :last-child {
+	flex: none;
+}
+.xp .case-said {
+	grid-column: 1 / -2;
+	min-width: 0;
+	/* one with the name over it */
+	margin-top: -4px;
+	padding: 0 10px;
+	border-radius: var(--r);
+	color: var(--mute);
+	font-size: var(--t2);
+	line-height: 20px;
+	text-align: left;
+	text-decoration: none;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.xp .case-said:hover {
+	background: var(--hov);
+	color: var(--ink);
+}

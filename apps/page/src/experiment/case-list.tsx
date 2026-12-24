@@ -32,11 +32,7 @@ import {
 	sameFilter,
 } from "./case-filters";
 import { CaseGrid, type Unanswered } from "./case-grid";
-import {
-	CriterionName,
-	identifierOf,
-	identifierWidthOf,
-} from "./criterion-name";
+import { CriterionName, identifierOf, pieceWidthOf } from "./criterion-name";
 import { casesWordsOf } from "./verdict-figures";
 import { inWaves, type Wave, WaveBand } from "./wave-band";
 
@@ -350,8 +346,6 @@ const countedWordsOf = (
 
 /** The room `picked` takes after a case's name. */
 const PICKED_WORD = 56;
-/** The room ` unstable` takes after a case's ± (experiment-page.css keeps it beside the name). */
-const UNSTABLE_WORD = 60;
 /** A case's paired difference, and the room between two columns. */
 const DELTA = 58;
 const GAP = 6;
@@ -402,21 +396,16 @@ export function CaseList(props: {
 	}, [shown, b, band]);
 	const readings = pairs[0]?.readings ?? [];
 	const picked = cases.filter((each) => each.picked);
-	const markOnly = Math.max(
+	const first = Math.max(
 		nameWidthOf(cases.map((each) => each.case)) +
 			(picked.length ? PICKED_WORD : 0),
 		leadWidthOf(a, b),
 	);
 	const answersLeast = answersLeastOf(readings, a, b);
 	const named = readings.map(({ reading }) =>
-		Math.max(answersLeast, identifierWidthOf(reading) + NAME_AROUND),
+		Math.max(answersLeast, pieceWidthOf(reading) + NAME_AROUND),
 	);
-	// `± unstable` beside a name where the criteria still fit named whole with it, the mark alone else; its room kept
-	// whether a case is unstable or not, so that none that turns unstable moves a name
-	const isUnstableSaid =
-		room === undefined || room >= casesWide(markOnly + UNSTABLE_WORD, named);
-	const first = isUnstableSaid ? markOnly + UNSTABLE_WORD : markOnly;
-	// the criteria named whole where they fit; else their numbers; else, their answers short too
+	// the criteria named where they fit, over lines at their hyphens; else their numbers; else, their answers short too
 	const fits = (leasts: number[]) =>
 		room === undefined || room >= casesWide(first, leasts);
 	const numbered = readings.map(() => answersLeast);
@@ -441,13 +430,14 @@ export function CaseList(props: {
 	return (
 		<section
 			data-component="NodeCases"
-			className={isUnstableSaid ? "unstable-said" : undefined}
 			style={
 				{
 					// with no question asked, one track for how far each replay is
 					"--tracks":
-						leasts.map((least) => `minmax(${least}px, 1fr)`).join(" ") ||
-						"minmax(0, 1fr)",
+						leasts
+							// what is to improve is read first
+							.map((least, at) => `minmax(${least}px, ${at ? 1 : 1.5}fr)`)
+							.join(" ") || "minmax(0, 1fr)",
 					"--wide": `${casesWide(first, leasts)}px`,
 					"--first": `${first}px`,
 					"--delta": `${DELTA}px`,
@@ -534,8 +524,8 @@ function useSideways(
 
 /**
  * The criteria's names once over all the cases, on their tracks: at the panel's top while the cases are in sight, sideways
- * with them, by their bar, the keyboard or a sideways wheel over it. Where a name would take more than three lines, the
- * numbers the results give them; the name and the question in the tooltip.
+ * with them, by their bar, the keyboard or a sideways wheel over it. A name goes over lines at its hyphens; where its column
+ * can't hold even that, its place in the results; the name and the question in the tooltip.
  */
 function CasesBand(props: {
 	box: RefObject<HTMLDivElement | null>;
@@ -584,8 +574,7 @@ function CasesBand(props: {
 							<CriterionName
 								name={reading}
 								asked={props.questions.get(reading)}
-								n={at + 1}
-								numberIs={props.isNumbered ? "alone" : "told"}
+								{...(props.isNumbered ? { n: at + 1 } : { isBreakable: true })}
 							/>
 						</span>
 					))}

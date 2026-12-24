@@ -1,48 +1,63 @@
-// D2-9: at 1536 a comparison with long question names is read in the narrow form: its "≠" (against the version it was
-// built on) is never cut, and the "Confidence interval" header stays over its small graph.
+// The results' columns by the room there is: the "≠" (against the version it was built on) is never cut and has a column
+// only where there is another version to stand beside; the interval's column takes what is left.
 import { expect, test } from "bun:test";
 import type { ComparisonDetail } from "@graph-bench/contracts";
+import { renderToStaticMarkup } from "react-dom/server";
 import type { CaseChoice } from "./case-list";
-import { criterionColumnsOf } from "./criterion-grid";
-import { detail } from "./experiment.fixture";
+import { CriterionGrid, criterionColumnsOf } from "./criterion-grid";
+import { detail, length, tone } from "./experiment.fixture";
 
 const choice = {
 	filter: { all: true },
 	order: { by: { name: true }, lowestFirst: true },
 	onFilter: () => {},
 } as unknown as CaseChoice;
-const props = {
-	detail: detail as ComparisonDetail,
-	choice,
-	onShow: () => {},
-	onBeside: () => {},
-};
+const beside = {
+	...detail,
+	comparison: {
+		...detail.comparison,
+		beside: { version: "v2", n: 4, verdicts: [tone, length] },
+	},
+} as ComparisonDetail;
+const props = { detail: beside, choice, onShow: () => {}, onBeside: () => {} };
 /** The "≠" button's width (`.xp button.xp-beside`) and a mark cell's padding on each side (`.dg-row > .dg-mark`). */
 const BESIDE_BUTTON = 18;
 const MARK_PADDING = 5;
+const keysOf = (of: typeof props, form: "whole" | "uncounted") =>
+	criterionColumnsOf(of, form).map(({ key }) => key);
 
-for (const form of ["whole", "narrow", "numbered", "tightest"] as const)
-	test(`D2-9: ${form}, the "≠" has the room of its button and the mark cell's padding: never cut`, () => {
-		const beside = criterionColumnsOf(props, form).find(
+test('D2-9: the "≠" has the room of its button and the mark cell\'s padding, and no column where nothing stands beside', () => {
+	for (const form of ["whole", "uncounted"] as const) {
+		const column = criterionColumnsOf(props, form).find(
 			({ key }) => key === "beside",
 		);
-		expect(beside?.holds).toBe("mark");
-		expect(beside?.width).toBeGreaterThanOrEqual(
+		expect(column?.holds).toBe("mark");
+		expect(column?.width).toBeGreaterThanOrEqual(
 			BESIDE_BUTTON + 2 * MARK_PADDING,
 		);
-	});
+		expect(
+			keysOf({ ...props, detail: detail as ComparisonDetail }, form),
+		).not.toContain("beside");
+	}
+});
 
-for (const form of ["whole", "narrow", "numbered"] as const)
-	test(`D2-9: ${form}, the interval's column keeps its "Confidence interval" header`, () => {
+test("with the least room the counts and the score go, the interval and its head stay and take what is left", () => {
+	expect(keysOf(props, "uncounted").length).toBeLessThan(
+		keysOf(props, "whole").length,
+	);
+	for (const form of ["whole", "uncounted"] as const) {
 		const interval = criterionColumnsOf(props, form).find(
 			({ key }) => key === "interval",
 		);
-		expect(interval?.head).toBe("Confidence interval");
-	});
+		expect(interval?.fills).toBe(true);
+		expect(interval?.head).toBeDefined();
+	}
+});
 
-test("D2-9: with the least room (a pair open), the small graph goes without its header: nothing sideways", () => {
-	const interval = criterionColumnsOf(props, "tightest").find(
-		({ key }) => key === "interval",
-	);
-	expect(interval?.head).toBeUndefined();
+test("a question by its name, never a number; the first alone at the top, what must not get worse in a band; a guard's word in ink", () => {
+	const html = renderToStaticMarkup(<CriterionGrid {...props} />);
+	expect(html).not.toContain("criterion-n");
+	expect(html).not.toContain("To improve");
+	expect(html).toContain("Must not get worse");
+	expect(html).toMatch(/class="term[^"]*"[^>]*>Confidence interval</);
 });

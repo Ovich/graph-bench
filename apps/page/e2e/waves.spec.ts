@@ -90,7 +90,7 @@ records.close();`,
 			.first()
 			.hover();
 		await expect(page.locator('[data-component="IntervalTip"]')).toContainText(
-			/noise band: .+, the original against itself/,
+			/noise band.+Between the two marks: how far the original moves against itself/,
 		);
 		expect(
 			await page

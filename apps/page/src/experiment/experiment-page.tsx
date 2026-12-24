@@ -24,7 +24,9 @@ import { isNotThere, ReadProblem } from "../lib/read-problem";
 import { isTextField } from "../lib/text-field";
 import { useRetriedRead } from "../lib/use-read-json";
 import { useVersionedRead } from "../lib/versioned-read";
+import type { Unanswered } from "./case-grid";
 import { useCaseChoice } from "./case-list";
+import { CaseAsked } from "./case-recorded";
 import {
 	type ExperimentPlace,
 	experimentAddressOf,
@@ -45,9 +47,15 @@ import {
 import { questionsOf, verdictsOf } from "./questions";
 import { HaltWords } from "./stage";
 import { finalStepOf, isAskedAt } from "./steps";
+import { Tag } from "./verdict-parts";
 import { placeOf, VersionsPanel } from "./version-list";
 import { VersionMenu } from "./version-menu";
-import { CloseButton, Steps, VersionPanel } from "./version-panel";
+import {
+	CloseButton,
+	Steps,
+	unansweredIn,
+	VersionPanel,
+} from "./version-panel";
 import { listedIn } from "./wave-band";
 import "./experiment-page.css";
 import { Loading } from "../lib/loading";
@@ -271,7 +279,7 @@ export function ExperimentPage(props: {
 	const panes = panesAt(open, room).filter(
 		(each) => !(isVersionFolded && each === "version"),
 	);
-	const { shares, lineAfter } = usePanelShares(panes.length);
+	const { shares, lineAfter } = usePanelShares(panes);
 	/** Before any version, the row of the first panel is the conversation's. */
 	const conversation = hasVersions
 		? undefined
@@ -430,14 +438,32 @@ export function ExperimentPage(props: {
 	);
 	const ownReplays =
 		detail?.pairs.filter((each) => each.case === row?.case) ?? NO_PAIRS;
+	const caseRecorded = detail?.cases.find(
+		(each) => each.case === row?.case,
+	)?.recorded;
 	const casePanel = () => (
 		<>
 			{detail && (
 				<header className="xp-top" data-component="CaseHead" tabIndex={-1}>
-					{row && <code>{row.case}</code>}
-					<span className="xp-faint">
-						{isOriginal ? countOf(ownReplays.length, "replay") : pair}
-					</span>
+					{row && (
+						<code>
+							{row.case} ·{" "}
+							{isOriginal
+								? countOf(ownReplays.length, "replay")
+								: `replay ${ownReplays.indexOf(row) + 1}`}
+						</code>
+					)}
+					{row && !isOriginal && (
+						<Tag>
+							{pairStateOf(row, {
+								wave: choice.waves.find(({ byCase }) =>
+									byCase.some(([, rows]) => rows.includes(row)),
+								)?.n,
+								unanswered: unansweredIn(experiment, detail),
+								hasFailed: Boolean(read?.a?.failed ?? read?.b?.failed),
+							})}
+						</Tag>
+					)}
 					<Steps
 						at={steps.findIndex((each) => each.id === stepped)}
 						of={steps.length}
@@ -448,6 +474,7 @@ export function ExperimentPage(props: {
 					/>
 				</header>
 			)}
+			{caseRecorded && <CaseAsked recorded={caseRecorded} />}
 			{detail && <PairHead experiment={experiment} detail={detail} />}
 			{detail && isOriginal ? (
 				<OriginalAnswers
@@ -602,6 +629,19 @@ function MissingVersion(props: {
 		</>
 	);
 }
+
+/** How far a pair is, beside its name: `wave 2 · judged`, `with the judges`, `failed`. */
+const pairStateOf = (
+	{ toReplay, readings }: PairRow,
+	its: { wave: number | undefined; unanswered: Unanswered; hasFailed: boolean },
+): string =>
+	toReplay
+		? "not replayed yet"
+		: its.hasFailed
+			? "failed"
+			: !readings.length || readings.some(({ pending }) => pending)
+				? its.unanswered
+				: `wave ${its.wave ?? 1} · judged`;
 
 /** Each case's first pair, in the order they are listed. */
 const firstOfEach = (pairs: ComparisonDetail["pairs"]) =>

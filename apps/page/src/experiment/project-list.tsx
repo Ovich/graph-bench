@@ -91,12 +91,14 @@ const listColumns = (now: number): ListColumn[] => [
 	{
 		key: "state",
 		head: "State",
+		width: 110,
 		cell: (experiment) => <StateMark word={stateOf(experiment)} />,
 		draftCell: () => <StateMark word="draft" />,
 	},
 	{
 		key: "n",
 		isKey: true,
+		width: 70,
 		// two asking the same are told apart by it, as the CLI names them (W-12)
 		cell: ({ n }) => <code>exp:{n}</code>,
 	},
@@ -112,6 +114,7 @@ const listColumns = (now: number): ListColumn[] => [
 		key: "outcome",
 		head: "Outcome",
 		givesWay: 2,
+		width: 290,
 		least: 120,
 		cell: (experiment) => <Outcome experiment={experiment} />,
 		draftCell: (setup) => <SetupNext setup={setup} />,
@@ -120,6 +123,7 @@ const listColumns = (now: number): ListColumn[] => [
 		key: "size",
 		head: "Size",
 		givesWay: 1,
+		width: 180,
 		least: 80,
 		cell: (experiment) => (
 			<span className="pl-quiet">{sizeWords(experiment)}</span>
@@ -132,7 +136,7 @@ const listColumns = (now: number): ListColumn[] => [
 		key: "at",
 		head: "Last",
 		holds: "num",
-		width: 84,
+		width: 90,
 		cell: ({ at }) => <span className="pl-quiet">{lastWordsOf(at, now)}</span>,
 		draftCell: ({ at }) => (
 			<span className="pl-quiet">{lastWordsOf(at, now)}</span>

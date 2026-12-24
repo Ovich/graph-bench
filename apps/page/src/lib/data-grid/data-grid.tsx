@@ -2,7 +2,7 @@
 // what they hold, or as they are told where that changes while it is read, and the room left over comes after the last one,
 // or to the one that fills; where there is too little they give
 // way in an order, names last, and a head goes over two lines, three at the last, never cut; a head stands as its cells do; a row is one line,
-// but for what is there to be read; what is cut is read by pointing at it, what is longer under it once pressed; the one band is its columns' names, a group's name a plain heading, and nothing is
+// but for what is there to be read; what is cut is read by pointing at it, what is longer under it once pressed; its columns' names stand in a band, each group's in one of its own, and nothing is
 // drawn between rows. Callers say the columns, the rows and which column gives way first; no width, no line.
 import {
 	type CSSProperties,
@@ -40,7 +40,7 @@ export interface GridColumn<Row> extends ColumnFit {
 }
 
 export interface GridGroup<Row> {
-	/** Its name, a heading over its rows; none, they follow the head. */
+	/** Its name, in a band over its rows; none, they follow the head. */
 	name?: ReactNode;
 	rows: readonly Row[];
 }

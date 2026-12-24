@@ -116,15 +116,11 @@ function Figure(props: {
 
 function SetupCases({ view }: { view: SetupView }) {
 	const { cases, disputed, spent } = view.experiment;
-	const { count, threads } = cases;
 	return (
 		<div className="xw-step" data-component="SetupCases">
 			<h2>Cases</h2>
 			<div className="xw-figures">
-				<Figure
-					value={count}
-					words={`cases run on${threads < count ? ` · ${countOf(threads, "conversation")}` : ""}`}
-				/>
+				<Figure value={cases.count} words="worked on" />
 				<Figure value={view.recordings} words="recorded runs" />
 				<Figure value={dollarsOf(spent)} words="spent" />
 			</div>
@@ -136,7 +132,7 @@ function SetupCases({ view }: { view: SetupView }) {
 						{
 							key: "case",
 							head: "Case",
-							givesWay: 1,
+							fills: true,
 							least: 80,
 							cell: ({ name }: SetupCase) => <code>{name}</code>,
 						},
@@ -202,11 +198,7 @@ function SetupQuestions(props: {
 						</button>
 					))}
 			</h2>
-			<QuestionGrid
-				questions={shown.criteria}
-				steps={props.steps}
-				inForce={rubrics.at(-1)?.criteria}
-			/>
+			<QuestionGrid questions={shown.criteria} steps={props.steps} />
 		</div>
 	);
 }

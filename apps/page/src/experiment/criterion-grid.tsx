@@ -1,10 +1,8 @@
 // What a comparison says, question by question: the result in a word, the cases that got worse, stayed the same or got
-// better, the score and its confidence interval; a number opens the cases behind it. Every question is there from the first
-// replay on: the numbers count up, the rest is of the cases in. What you finally see comes first, then what
-// is being improved, then what must not get worse. Where the panel has less room than the grid whole needs (1536 wide: 610
-// px, 574 with a pair open), the interval's words stand under the score over a small graph, and a name goes over lines at
-// its pieces; with still less, a name's number stands for it; with the least, the small graph goes without its header
-// (D2-9): nothing cut, nothing sideways (T46).
+// better, the score and its confidence interval, the widest; a number opens the cases behind it. Every question is there
+// from the first replay on: the numbers count up, the rest is of the cases in. What is being improved comes first, larger;
+// then, under their band, what must not get worse. With no room for all of it (a pair open), the counts and the score go
+// first: a name is never cut, nothing goes sideways (T46).
 import {
 	type ComparisonDetail,
 	type ComparisonState,
@@ -19,14 +17,14 @@ import { useWidth } from "../lib/clock";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
 import { type CaseOrder, countedOf, sameFilter } from "./case-filters";
 import type { CaseChoice } from "./case-list";
-import { CriterionName, identifierOf, pieceWidthOf } from "./criterion-name";
-import { IntervalGraph, IntervalPlot, IntervalTip } from "./interval-graph";
-import { groupsOf, numbersOf, questionsOf, verdictsOf } from "./questions";
+import { CriterionName, identifierOf } from "./criterion-name";
+import { IntervalCell } from "./interval-graph";
+import { IntervalHead } from "./interval-tips";
+import { groupsOf, questionsOf, TO_IMPROVE, verdictsOf } from "./questions";
 import { resultDetailsOf } from "./result-details";
 import {
 	besideWordsOf,
 	figureOf,
-	intervalWordsOf,
 	resultOf,
 	scoreToldOf,
 } from "./verdict-figures";
@@ -108,33 +106,26 @@ export function besideOf(
 	);
 }
 
-/** How the grid stands in its room: whole; narrow, the interval's words under the score and a name over lines; numbered,
- * besides, a name's number in its place; tightest, besides, the small graph without its header (D2-9: it stays in the
- * others). */
-type Form = "whole" | "narrow" | "numbered" | "tightest";
-const FORMS: readonly Form[] = ["whole", "narrow", "numbered", "tightest"];
+/** How the grid stands in its room: whole, or without its counts and score, which the interval's words and tooltip say. */
+type Form = "whole" | "uncounted";
+const FORMS: readonly Form[] = ["whole", "uncounted"];
 
-/** A name's number before it and its cell's room around it. */
-const NAME_AROUND = 34;
 /** The widest a result says: its column holds room for it throughout. */
 const WIDEST_RESULT = "88 better, 88 worse";
-/** The score's column in the narrow form, the interval's words under it. */
-const SCORE_WITH_INTERVAL = 84;
-/** The widest interval the narrow form says under the score: its cell holds room for it before any is there. */
-const WIDEST_INTERVAL = "−100 to +100";
+/** The least the interval's cell is read in, its words over its graph. */
+const INTERVAL_LEAST = 150;
 /** The "≠" mark's cell: its 18 px button and a mark cell's 5 px padding on each side. */
 const BESIDE_MARK = 28;
-/** The small graph of the narrow form: the interval and no difference, read at a glance. */
-const SMALL_GRAPH = 52;
 
 export function criterionColumnsOf(
 	{ detail, choice, onShow, onBeside }: GridProps,
 	form: Form,
 ): GridColumn<CriterionVerdict>[] {
-	const isNarrow = form !== "whole";
-	const { judges, cases, comparison, a, b } = detail;
+	const { judges, comparison, a, b } = detail;
+	const cases = countedOf(detail.cases);
 	const questions = questionsOf(detail);
-	const numberOf = numbersOf(detail.experiment.rubric.criteria);
+	/** The question a version is told by, the first to improve. */
+	const main = verdictsOf(detail).find((each) => !each.guardrail)?.reading;
 	/** Nothing of it before an answer is in. */
 	const withResult =
 		(cell: (verdict: CriterionVerdict) => ReactNode) =>
@@ -153,7 +144,7 @@ export function criterionColumnsOf(
 		const { word, mark, tone } = resultOf(verdict);
 		return (
 			<span
-				className={tone === "plain" ? "xp-faint" : `xp-${tone}`}
+				className={tone === "plain" ? undefined : `xp-${tone}`}
 				title={[
 					...(verdict.noVerdict ? [verdict.noVerdict] : []),
 					...resultDetailsOf(
@@ -164,54 +155,16 @@ export function criterionColumnsOf(
 					),
 				].join("\n")}
 			>
-				{[mark, word].filter(Boolean).join(" ")}
+				{mark && (
+					<span className={tone === "plain" ? "xp-mute" : undefined}>
+						{mark}{" "}
+					</span>
+				)}
+				{word}
 			</span>
 		);
 	});
-	return [
-		{
-			key: "criterion",
-			head: "Criterion",
-			isKey: true,
-			stays: true,
-			// never cut: a name is read whole on its line; narrow, over lines at its pieces, giving way before any number
-			...(form === "narrow" && {
-				givesWay: 1,
-				isTwoLines: true,
-				least:
-					Math.max(
-						...verdictsOf(detail).map(({ reading }) => pieceWidthOf(reading)),
-					) + NAME_AROUND,
-			}),
-			cell: ({ reading }) => (
-				<CriterionName
-					name={reading}
-					asked={questions.get(reading)}
-					n={numberOf(reading)}
-					isBreakable={form === "narrow"}
-					numberIs={
-						form === "numbered" || form === "tightest" ? "alone" : "before"
-					}
-				/>
-			),
-		},
-		{
-			key: "result",
-			head: "Result",
-			room: 116,
-			// SH3-10, V6-1: one not judged yet in the CLI's word. Its cell holds room for the widest it says from the first
-			// replay on, so that nothing beside it moves as it changes
-			cell: (verdict) =>
-				!isItself && (
-					<span className="xp-room" data-room={WIDEST_RESULT}>
-						{verdict.standing === "not judged yet" ? (
-							<span className="xp-faint">{TO_JUDGE}</span>
-						) : (
-							resultCell(verdict)
-						)}
-					</span>
-				),
-		},
+	const counted: GridColumn<CriterionVerdict>[] = [
 		// as the graph reads: worse on the left
 		{
 			key: "worse",
@@ -236,90 +189,92 @@ export function criterionColumnsOf(
 		{
 			key: "score",
 			head: "Score",
-			title: `A change from −100 to +100, 0 none: how much more often judges prefer this version than not, or its difference in grade or pass rate over how far it can move${isNarrow ? ". Under it, its confidence interval" : ""}`,
+			title:
+				"A change from −100 to +100, 0 none: how much more often judges prefer this version than not, or its difference in grade or pass rate over how far it can move",
 			holds: "num",
-			// narrow, room for the widest interval, `−100 to +100`, before any is there
-			room: isNarrow ? SCORE_WITH_INTERVAL : 58,
-			cell: isNarrow
-				? (verdict) => (
-						// its room held from the first replay on, whatever the font: nothing beside it moves once it is said
-						<small className="xp-room" data-room={WIDEST_INTERVAL}>
-							{scored(() => (
-								<span
-									className="xp-score-interval"
-									title={`${scoreToldOf(verdict, a, b)}\nConfidence interval: ${intervalWordsOf(verdict)}`}
-								>
-									<span>{figureOf(verdict)}</span>
-									<small>{intervalWordsOf(verdict)}</small>
-								</span>
-							))(verdict)}
-						</small>
-					)
-				: scored((verdict) => (
-						<span title={scoreToldOf(verdict, a, b)}>{figureOf(verdict)}</span>
-					)),
+			room: 46,
+			cell: scored((verdict) => (
+				<span title={scoreToldOf(verdict, a, b)}>{figureOf(verdict)}</span>
+			)),
+		},
+	];
+	return [
+		{
+			key: "criterion",
+			head: "Criterion",
+			isKey: true,
+			stays: true,
+			// never cut, never broken: a name is read whole on its line
+			cell: ({ reading }) => (
+				<CriterionName name={reading} asked={questions.get(reading)} />
+			),
 		},
 		{
-			key: "interval",
-			// D2-9: its header stays but in the tightest form, over two lines above the small graph
-			...(form !== "tightest" && { head: "Confidence interval" }),
-			...(isNarrow
-				? // a mark's padding, the header over two lines taking the least room it can
-					{ width: SMALL_GRAPH, holds: "mark" as const }
-				: {
-						// the graph shrinks before a name is cut
-						givesWay: 1,
-						least: 100,
-						room: 140,
-					}),
+			key: "result",
+			head: "Result",
+			room: 116,
+			// SH3-10, V6-1: one not judged yet in the CLI's word. Its cell holds room for the widest it says from the first
+			// replay on, so that nothing beside it moves as it changes
 			cell: (verdict) =>
-				isItself ? (
-					verdict.spread && <IntervalPlot verdict={verdict} isBandAlone />
-				) : verdict.replays ? (
-					// under six conversations the axis alone, as in the list (runs-cases-waves#D5)
-					<IntervalPlot verdict={verdict} />
-				) : (
-					scored(() => (
-						<IntervalGraph
-							verdict={verdict}
-							says={
-								<IntervalTip
-									verdict={verdict}
-									cases={countedOf(cases)}
-									a={a}
-									b={b}
-								/>
-							}
-							onCases={() => {
-								choice.onFilter({ all: true }, worstFirst(verdict.reading));
-								onShow();
-							}}
-						/>
-					))(verdict)
+				!isItself && (
+					<span className="xp-room" data-room={WIDEST_RESULT}>
+						{verdict.standing === "not judged yet" ? (
+							<span className="xp-faint">{TO_JUDGE}</span>
+						) : (
+							resultCell(verdict)
+						)}
+					</span>
 				),
 		},
+		...(form === "whole" ? counted : []),
 		{
-			key: "beside",
-			// D2-9: the button's room and the mark cell's padding: never cut
-			holds: "mark",
-			width: BESIDE_MARK,
-			cell: (verdict) => {
-				const told = besideOf(verdict, comparison?.beside);
-				return (
-					told && (
-						<button
-							type="button"
-							className="xp-beside"
-							title={told}
-							aria-label={told}
-							onClick={onBeside}
-						>
-							≠
-						</button>
-					)
-				);
-			},
+			key: "interval",
+			head: <IntervalHead />,
+			fills: true,
+			least: INTERVAL_LEAST,
+			cell: (verdict) => (
+				<span className="interval-room">
+					<IntervalCell
+						verdict={verdict}
+						conversations={detail.conversations}
+						cases={cases}
+						a={a}
+						b={b}
+						isMain={verdict.reading === main}
+						onCases={() => {
+							choice.onFilter({ all: true }, worstFirst(verdict.reading));
+							onShow();
+						}}
+					/>
+				</span>
+			),
 		},
+		...(comparison?.beside
+			? [
+					{
+						key: "beside",
+						// D2-9: the button's room and the mark cell's padding: never cut
+						holds: "mark" as const,
+						width: BESIDE_MARK,
+						cell: (verdict: CriterionVerdict) => {
+							const told = besideOf(verdict, comparison.beside);
+							return (
+								told && (
+									<button
+										type="button"
+										className="xp-beside"
+										title={told}
+										aria-label={told}
+										onClick={onBeside}
+									>
+										≠
+									</button>
+								)
+							);
+						},
+					},
+				]
+			: []),
 	];
 }
 
@@ -349,9 +304,21 @@ export function CriterionGrid(props: GridProps) {
 		FORMS.find((each) => {
 			const need = measured[each];
 			return need === undefined || width === 0 || need <= width + 1;
-		}) ?? "tightest";
+		}) ?? "uncounted";
+	const [first, ...others] = groupsOf(
+		verdictsOf(props.detail),
+		props.detail.experiment,
+		({ reading }) => props.detail.firstAsked?.includes(reading) ?? false,
+	);
+	// what is being improved needs no name over it: it comes first, larger
+	const groups = [
+		...(first
+			? [first.name === TO_IMPROVE ? { rows: first.rows } : first]
+			: []),
+		...others,
+	];
 	return (
-		<div ref={ref} className={`xp-results ${form}`}>
+		<div ref={ref}>
 			<DataGrid
 				component="CriterionGrid"
 				label="results by question"
@@ -360,11 +327,7 @@ export function CriterionGrid(props: GridProps) {
 						setLeast({ names, of: { ...measured, [form]: need } });
 				}}
 				columns={criterionColumnsOf(props, form)}
-				groups={groupsOf(
-					verdictsOf(props.detail),
-					props.detail.experiment,
-					({ reading }) => props.detail.firstAsked?.includes(reading) ?? false,
-				)}
+				groups={groups}
 				keyOf={({ reading }) => reading}
 			/>
 		</div>

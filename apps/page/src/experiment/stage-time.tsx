@@ -1,8 +1,8 @@
-// A stage's times on the page (T149, T150; prototype stage-timers): the second quiet line in each box, the tip with its
-// times whole, the time left said with how it is computed, the finished track's total. All from the instance's `times`:
-// the page computes no rate, so it and the CLI say the same.
+// A stage's times on the page (T149, T150; prototype stage-timers): the second quiet line in each box, and the tip with its
+// times whole and the time left with how it is computed. All from the instance's `times`: the page computes no rate, so it
+// and the CLI say the same.
 import type { ExperimentStage, StageTimes } from "@graph-bench/contracts";
-import { type RefObject, useEffect, useId, useState } from "react";
+import { type RefObject, useEffect, useState } from "react";
 import { localTimeOf } from "../lib/local-time";
 
 const MINUTE = 60_000;
@@ -40,55 +40,41 @@ const timeLeftSentence = ({ words, how }: { words: string; how: string }) =>
 const soFarFrom = ({ startedAt, lineStartedAt }: StageTimes) =>
 	lineStartedAt ?? startedAt;
 
-/** The second line in a box: done `4 min · 23:12–23:16`, under way `21 min so far · since 23:28`; short in a narrow box. */
-export function StageTime({ times, now }: { times: StageTimes; now: number }) {
-	const { startedAt, endedAt, left } = times;
-	const from = soFarFrom(times) ?? "";
-	// D2-6: replays all reused from an earlier experiment took none of this one's time
-	if (!startedAt)
-		return times.reused ? (
-			<span className="stage-time" data-component="StageTime">
-				<span className="long">reused</span>
-				<span className="short">reused</span>
-			</span>
-		) : null;
-	const words = endedAt
-		? timedDone(startedAt, endedAt, times.lines)
-		: left
-			? {
-					long: `${boxDurationOf(now - Date.parse(from))} so far · since ${hhmm(from)}`,
-					short: `${boxDurationOf(now - Date.parse(from))} · since ${hhmm(from)}`,
-				}
-			: undefined;
+/** The second line in a box, whole and short: done `4 min · 23:12–23:16`, under way `since 23:28`, the original's reused
+ * `from 14:06`, `stopped` where its line stopped. */
+export function StageTime(props: {
+	times: StageTimes | undefined;
+	isStopped: boolean;
+}) {
+	const words = props.isStopped
+		? ["stopped", "stopped"]
+		: props.times && timeWordsOf(props.times);
 	if (!words) return null;
+	const [long, short] = words;
 	return (
 		<span className="stage-time" data-component="StageTime">
-			<span className="long">{words.long}</span>
-			<span className="short">{words.short}</span>
+			<span className="long">{long}</span>
+			<span className="short">{short}</span>
 		</span>
 	);
 }
 
-/** A done stage: past an hour the narrow box keeps the duration alone, its range in the tip; V8-8: done over several lines,
- * how many, never one duration across them. */
-function timedDone(startedAt: string, endedAt: string, lines?: number) {
-	if (lines)
-		return {
-			long: `over ${lines} lines · ${hhmm(startedAt)}–${hhmm(endedAt)}`,
-			short: `${lines} lines`,
-		};
-	const tookMs = Date.parse(endedAt) - Date.parse(startedAt);
-	// past an hour the line keeps the duration alone, its range in the tip: it never outgrows its box
-	const long =
-		tookMs >= 60 * MINUTE
-			? durationWords(tookMs)
-			: `${boxDurationOf(tookMs)} · ${hhmm(startedAt)}–${hhmm(endedAt)}`;
-	// a narrow box keeps the duration alone, its range in the tip
-	return { long, short: boxDurationOf(tookMs) };
+function timeWordsOf(times: StageTimes): [string, string] | undefined {
+	const { startedAt, endedAt, reusedFrom, lines } = times;
+	if (reusedFrom)
+		return [`from ${hhmm(reusedFrom)}`, `from ${hhmm(reusedFrom)}`];
+	if (!startedAt) return undefined;
+	const from = hhmm(soFarFrom(times) ?? startedAt);
+	if (!endedAt) return [`since ${from}`, `since ${from}`];
+	const range = `${from}–${hhmm(endedAt)}`;
+	// V8-8: over several lines no one duration is said
+	if (lines) return [range, range];
+	const took = boxDurationOf(Date.parse(endedAt) - Date.parse(startedAt));
+	return [`${took} · ${range}`, `${took} · ${from}`];
 }
 
 /** In a box, where room is short: `<1 min` in its first minute, else as the CLI says it. */
-const boxDurationOf = (ms: number) =>
+export const boxDurationOf = (ms: number) =>
 	ms < MINUTE / 2 ? "<1 min" : durationWords(ms);
 
 /** When a stage to come starts: once the one before it is done. */
@@ -109,8 +95,10 @@ export function StageTipWords(props: {
 	at: number;
 	version: string;
 	now: number;
-	/** The line stopped at this box. */
-	stopped?: NonNullable<ExperimentStage["halt"]> | undefined;
+	/** The line stopped at this box: when, why, and who acts next. */
+	stopped?: NonNullable<ExperimentStage["halt"]> & { next: string };
+	/** What it is late on. */
+	late?: string | undefined;
 	/** The box the line stopped at, before this one to come. */
 	waitsOn?: string | undefined;
 }) {
@@ -133,7 +121,9 @@ export function StageTipWords(props: {
 				? [["stopped", dayAndTimeOf(stopped.at)] as [string, string]]
 				: []),
 			["why", stopped.cause],
+			["next", stopped.next],
 		);
+	if (props.late) rows.push(["waits", props.late]);
 	if (times?.startedAt && times.endedAt)
 		rows.push(
 			["ended", dayAndTimeOf(times.endedAt)],
@@ -212,53 +202,4 @@ export function useTappedTip(steps: RefObject<HTMLElement | null>) {
 		};
 	}, [steps]);
 	return (at: number) => open === String(at);
-}
-
-/** The line's words with their time left a word to point at: its tip the same sentence as the box's. */
-export function WordsWithTimeLeft({ stage }: { stage: ExperimentStage }) {
-	const id = useId();
-	const [isOpen, setOpen] = useState(false);
-	const left = stage.times?.at(-1)?.left;
-	const at = left ? stage.words.lastIndexOf(left.words) : -1;
-	if (!left || at < 0) return <>{stage.words}</>;
-	return (
-		<>
-			{stage.words.slice(0, at)}
-			<button
-				type="button"
-				className="time-left"
-				aria-describedby={isOpen ? id : undefined}
-				data-component="TimeLeft"
-				onClick={() => setOpen((was) => !was)}
-				onMouseEnter={() => setOpen(true)}
-				onMouseLeave={() => setOpen(false)}
-				onFocus={() => setOpen(true)}
-				onBlur={() => setOpen(false)}
-				onKeyDown={(event) => {
-					if (event.key === "Escape") setOpen(false);
-				}}
-			>
-				{left.words}
-				{/* drawn only while open: the line's words stay the stage's words */}
-				{isOpen && (
-					<span className="stage-tip" role="tooltip" id={id}>
-						{timeLeftSentence(left)}
-					</span>
-				)}
-			</button>
-			{stage.words.slice(at + left.words.length)}
-		</>
-	);
-}
-
-/** ` · 1 h 8 min in all, since 23:12`: the finished track's total, once every stage timed is done. */
-export function totalWords(stage: ExperimentStage): string {
-	const times = stage.times ?? [];
-	const first = times[0]?.startedAt;
-	const last = times.at(-1)?.endedAt;
-	const isAllDone =
-		times.length > 0 && times.every(({ endedAt }) => endedAt) && !stage.halt;
-	return isAllDone && first && last
-		? ` · ${durationWords(Date.parse(last) - Date.parse(first))} in all, since ${hhmm(first)}`
-		: "";
 }

@@ -58,7 +58,11 @@ const LEAST_SHARE = 0.22;
 /** What an arrow key moves a line by. */
 const KEY_STEP = 0.02;
 
-const evenShares = (count: number): number[] => Array(count).fill(1 / count);
+/** Before the person moved the line: a version is given more than the list it was opened from; any other two, the same. */
+const firstShares = (panes: readonly Pane[]): number[] =>
+	panes[0] === "versions" && panes[1] === "version"
+		? [0.38, 0.62]
+		: panes.map(() => 1 / panes.length);
 
 /** The shares with the line after panel `line` moved by `by`; only the two panels beside it change. */
 export function sharesMoved(
@@ -74,24 +78,24 @@ export function sharesMoved(
 	);
 }
 
-export const sharesKeyOf = (count: number) =>
-	`gbench.experiment.panels.${count}`;
+export const sharesKeyOf = (panes: readonly Pane[]) =>
+	`gbench.experiment.panels.${panes.join("+")}`;
 
-/** The widths kept for so many panels, or the same for each. */
+/** The widths kept for these panels, or those they first have. */
 export function keptShares(
-	count: number,
+	panes: readonly Pane[],
 	storage?: Pick<Storage, "getItem">,
 ): number[] {
 	try {
-		const held = JSON.parse(storage?.getItem(sharesKeyOf(count)) ?? "");
+		const held = JSON.parse(storage?.getItem(sharesKeyOf(panes)) ?? "");
 		const isWhole =
 			Array.isArray(held) &&
-			held.length === count &&
+			held.length === panes.length &&
 			held.every((each) => typeof each === "number" && each > 0) &&
 			Math.abs(held.reduce((sum, each) => sum + each, 0) - 1) < 0.01;
-		return isWhole ? held : evenShares(count);
+		return isWhole ? held : firstShares(panes);
 	} catch {
-		return evenShares(count);
+		return firstShares(panes);
 	}
 }
 
@@ -119,15 +123,16 @@ export function useVersionFolded(): [boolean, (folded: boolean) => void] {
 }
 
 /** Each panel's share, and what makes the line after one of them move: the pointer, ← and →, twice for where it began. */
-export function usePanelShares(count: number) {
-	const [held, setHeld] = useState<Record<number, number[]>>({});
-	const shares = held[count] ?? keptShares(count, storageOf());
+export function usePanelShares(panes: readonly Pane[]) {
+	const of = sharesKeyOf(panes);
+	const [held, setHeld] = useState<Record<string, number[]>>({});
+	const shares = held[of] ?? keptShares(panes, storageOf());
 	const keep = useCallback(
 		(next: number[]) => {
-			setHeld((before) => ({ ...before, [count]: next }));
-			storageOf()?.setItem(sharesKeyOf(count), JSON.stringify(next));
+			setHeld((before) => ({ ...before, [of]: next }));
+			storageOf()?.setItem(of, JSON.stringify(next));
 		},
-		[count],
+		[of],
 	);
 	const lineAfter = (line: number) => ({
 		onPointerDown: (event: React.PointerEvent<HTMLElement>) =>
@@ -152,7 +157,7 @@ export function usePanelShares(count: number) {
 			event.preventDefault();
 			keep(sharesMoved(shares, line, by));
 		},
-		onDoubleClick: () => keep(evenShares(count)),
+		onDoubleClick: () => keep(firstShares(panes)),
 	});
 	return { shares, lineAfter };
 }

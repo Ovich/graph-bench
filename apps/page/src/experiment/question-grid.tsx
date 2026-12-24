@@ -8,7 +8,7 @@ import {
 } from "@graph-bench/contracts";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
 import { answeredWordsOf, CriterionName } from "./criterion-name";
-import { groupsOf, numbersOf } from "./questions";
+import { groupsOf } from "./questions";
 
 const ANSWERED_BY: Record<CriterionGrader, string> = {
 	pairwise: "judges, side by side",
@@ -17,10 +17,7 @@ const ANSWERED_BY: Record<CriterionGrader, string> = {
 	programmatic: "a program",
 };
 
-/** A question with its number in the questions in force. */
-type Numbered = RubricCriterion & { n?: number | undefined };
-
-const columns: GridColumn<Numbered>[] = [
+const columns: GridColumn<RubricCriterion>[] = [
 	{
 		key: "name",
 		head: "Question",
@@ -31,7 +28,6 @@ const columns: GridColumn<Numbered>[] = [
 			<CriterionName
 				name={question.name}
 				asked={question}
-				n={question.n}
 				isInRow={question.scale !== undefined}
 			/>
 		),
@@ -58,20 +54,13 @@ const columns: GridColumn<Numbered>[] = [
 export function QuestionGrid(props: {
 	questions: readonly RubricCriterion[];
 	steps: Pick<ExperimentState, "workOn" | "final">;
-	/** The questions in force, whose order numbers them; these by default. */
-	inForce?: readonly RubricCriterion[];
 }) {
-	const numberOf = numbersOf(props.inForce ?? props.questions);
-	const rows = props.questions.map((each) => ({
-		...each,
-		n: numberOf(each.name),
-	}));
 	return (
 		<DataGrid
 			component="QuestionGrid"
 			label="questions"
 			columns={columns}
-			groups={groupsOf(rows, props.steps)}
+			groups={groupsOf(props.questions, props.steps)}
 			keyOf={({ name }) => name}
 			rowOf={({ scale }) =>
 				scale

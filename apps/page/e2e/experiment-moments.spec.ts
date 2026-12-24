@@ -106,7 +106,15 @@ test("each moment at 1920 and 1536, light and dark: nothing cut, nothing sideway
 			["under-six", "#exp:2/v1", firstCase],
 			["from-six-list", "#exp:1", page.getByTestId("version-v3")],
 			["from-six", "#exp:1/v3", firstCase],
+			["replaying", "#exp:1/v4", firstCase],
+			["confirmation", "#exp:1/compare:14", firstCase],
+			["stopped", "#exp:2/v2", firstCase],
 			["original", "#exp:1/original", firstCase],
+			[
+				"pair",
+				"#exp:1/compare:13/p6",
+				page.locator('[data-component="AtlasPair"]'),
+			],
 		] as const;
 		for (const colorScheme of ["light", "dark"] as const)
 			for (const viewport of VIEWPORTS) {

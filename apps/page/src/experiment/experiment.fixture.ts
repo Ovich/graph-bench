@@ -72,6 +72,7 @@ const compared = (n: number, a: string, b: string, more = {}) => ({
 	a,
 	b,
 	verdicts: [tone, length],
+	judgedAt: AT,
 	...more,
 });
 

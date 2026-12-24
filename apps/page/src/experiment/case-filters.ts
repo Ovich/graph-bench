@@ -229,10 +229,6 @@ export function casesInOrder(
 	});
 }
 
-/** `+1.5`, `−0.25`, `0`: a paired difference signed, short. */
-export function deltaWords(delta: number): string {
-	const shown = Number.isInteger(delta)
-		? String(Math.abs(delta))
-		: Math.abs(delta).toFixed(2).replace(/0$/, "");
-	return delta > 0 ? `+${shown}` : delta < 0 ? `−${shown}` : "0";
-}
+/** `+1.50`, `−0.25`, `0.00`: a paired difference signed, as wide for all, one under the other. */
+export const deltaWords = (delta: number): string =>
+	`${delta > 0 ? "+" : delta < 0 ? "−" : ""}${Math.abs(delta).toFixed(2)}`;

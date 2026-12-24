@@ -1,0 +1,48 @@
+/* a tooltip of several facts: what it is of, each fact under its name, how to read them last */
+.facts-tip {
+	color: var(--mute);
+	font: var(--t2) / 1.45 var(--sans);
+}
+.facts-tip > b {
+	display: block;
+	margin-bottom: 6px;
+	color: var(--ink);
+	font-weight: 600;
+}
+.facts-tip :is(code, strong) {
+	font-family: var(--mono);
+	font-weight: 600;
+}
+.facts-tip > b:last-child {
+	margin-bottom: 0;
+}
+.facts-tip dl {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	gap: 3px 10px;
+	margin: 0;
+}
+.facts-tip dl > div {
+	display: contents;
+}
+.facts-tip dt {
+	color: var(--faint);
+}
+.facts-tip dd {
+	margin: 0;
+	color: var(--ink);
+}
+.facts-tip small {
+	display: block;
+	color: var(--mute);
+	font-size: var(--t2);
+}
+.facts-tip > b + p {
+	margin-top: 0;
+}
+.facts-tip dl + p {
+	margin-top: 8px;
+	padding-top: 8px;
+	border-top: 1px solid var(--line);
+	color: var(--faint);
+}

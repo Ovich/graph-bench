@@ -1,16 +1,10 @@
-// Where an experiment or a version stands (prototype live-story, T50): one track of five stages, the one under way filled
-// by its share, then its words; at a version's head the five named, and under them two lines kept for what is under way or
-// what stopped it, its cause and who acts. The words are the instance's, the same the CLI prints.
-import type { ExperimentStage } from "@graph-bench/contracts";
+// How far a version is: in its row, one track of five stages and its words; at its head the five named, each with its count
+// and its times, what stopped it and who acts in the box it stopped at. The words are the instance's, the same the CLI
+// prints.
+import type { ExperimentStage, StageTimes } from "@graph-bench/contracts";
 import { type ReactNode, useId, useRef } from "react";
 import { useNow } from "../lib/clock";
-import {
-	StageTime,
-	StageTipWords,
-	totalWords,
-	useTappedTip,
-	WordsWithTimeLeft,
-} from "./stage-time";
+import { StageTime, StageTipWords, useTappedTip } from "./stage-time";
 import { WaveSegments } from "./wave-band";
 import "./stage.css";
 
@@ -22,16 +16,6 @@ const shareOf = ({ done = 0, of = 0 }: ExperimentStage) =>
 /** Its count all in, nothing stopping it: done, as the CLI says it ("v1 judged", T123 V2-20). */
 const isAllIn = ({ halt, done = 0, of = 0 }: ExperimentStage) =>
 	!halt && of > 0 && done >= of;
-
-/** The widest time left judging says after its count (T144, T150: its rate is in how it is computed): its room is held
- * before it is said. */
-const WIDEST_PACE = ", about 99 min left";
-
-/** Judging under way: room for its count's words with the widest time left, so nothing moves when it comes. */
-const roomOf = (stage: ExperimentStage): string | undefined =>
-	stage.at === 3 && !stage.halt && !isAllIn(stage)
-		? `${stage.words.split(", ")[0]}${WIDEST_PACE}`
-		: undefined;
 
 /** D4-1: a stage before the one it stands at whose own count is still coming in (the original's replays beside a
  * version's, `try --replays N`): its count from its times, as show's stage line says it. */
@@ -88,21 +72,19 @@ const Track = ({ stage }: { stage: ExperimentStage }) => (
 	</span>
 );
 
-/** The track and its words, in a line: the experiments list, the experiment's head, a version's row. */
+/** The track and its words, in a version's row: its count, without the time left, which its box says at its head (T150). */
 export function StageTrack({
 	stage,
-	isBrief = false,
+	stoppedWords,
 }: {
 	stage: ExperimentStage;
-	/** Over or in the list of versions: the count without its time left, which the version's own line says (T150). */
-	isBrief?: boolean;
+	/** What stopped it, whole in one line. */
+	stoppedWords?: string | undefined;
 }) {
-	const lateWhole = lateWords(stage, useNow(5_000));
-	// whose files they are, each version's own line says
-	const late = isBrief ? lateWhole?.replace(/ \([^)]*\)/, "") : lateWhole;
+	// whose files they are, its box says
+	const late = lateWords(stage, useNow(5_000))?.replace(/ \([^)]*\)/, "");
 	// before the first replay is in, no time is told yet but that it is being estimated
 	const left = stage.times?.at(-1)?.left?.words ?? "estimating…";
-	const words = isBrief ? stage.words.replace(`, ${left}`, "") : stage.words;
 	return (
 		<span
 			className={`stage${toneOf(stage)}`}
@@ -110,14 +92,11 @@ export function StageTrack({
 			title={stage.halt?.cause}
 		>
 			<Track stage={stage} />
-			<span className="stage-words" data-room={roomOf(stage)}>
-				{/* one span, words and lateness together: the room beside it is the only other item of its grid */}
-				<span>
-					{stage.halt ? `stopped · ${shortCauseOf(stage.halt.cause)}` : words}
-					{late && !stage.nextTry && (
-						<span className="xp-faint"> · {late}</span>
-					)}
-				</span>
+			<span className="stage-words">
+				{stage.halt
+					? (stoppedWords ?? `stopped · ${shortCauseOf(stage.halt.cause)}`)
+					: stage.words.replace(`, ${left}`, "")}
+				{late && !stage.nextTry && <span className="xp-faint"> · {late}</span>}
 			</span>
 		</span>
 	);
@@ -134,17 +113,72 @@ const namesOf = (version: string) => [
 /** Those the original goes through by itself. */
 const ORIGINAL_STAGES = [0, 1, 3];
 
+/** `13 of 16 replays` while they come in, then `16 replays`; `reused` where none was sent for this version. */
+function countOf(
+	stage: ExperimentStage,
+	at: number,
+	place: string,
+): string | undefined {
+	const times = stage.times?.find((each) => each.at === at);
+	const unit = at === 3 ? "judgments" : "replays";
+	const coming = stillComingOf(stage, at);
+	if (coming) return `${coming.done} of ${coming.of} ${unit}`;
+	if (place === "done")
+		return !times?.of || at === 4
+			? "done"
+			: isReused(times)
+				? "reused"
+				: `${times.of.toLocaleString("en")} ${unit}`;
+	return place
+		? `${stage.done ?? 0} of ${stage.of ?? 0} ${stage.unit ?? unit}`
+		: undefined;
+}
+
+const isReused = ({ reusedFrom, reused, of }: StageTimes) =>
+	reusedFrom !== undefined || (reused !== undefined && reused >= of);
+
+/** What confirmed a version, opened: the stages before it are only done, and what it took stands in its own box. */
+const confirmingStage = (
+	stage: ExperimentStage,
+	{ startedAt, judgedAt }: ConfirmationOpen,
+): ExperimentStage => ({
+	at: 5,
+	words: stage.words,
+	times: [
+		{
+			at: 4,
+			name: "confirmation",
+			done: 0,
+			of: 0,
+			...(startedAt ? { startedAt } : {}),
+			...(judgedAt ? { endedAt: judgedAt } : {}),
+		},
+	],
+});
+
+/** The comparison that confirmed a version, as its box says it. */
+export interface ConfirmationOpen {
+	judgments: number;
+	startedAt?: string | undefined;
+	judgedAt?: string | undefined;
+}
+
 /** The five stages named, at a version's head, each with how far it is. */
 export function StageSteps(props: {
 	stage: ExperimentStage;
 	version: string;
 	/** It is the original, run by itself. */
 	isOriginal?: boolean;
+	/** What confirmed it is what is open. */
+	confirmation?: ConfirmationOpen | undefined;
 	/** A wave's segment pressed. */
 	onWave?: (n: number) => void;
 }) {
-	const { stage } = props;
-	// T149: each box its time, ticking a minute at a time while one runs; its tip on hover, Tab or a tap
+	const { confirmation } = props;
+	const stage = confirmation
+		? confirmingStage(props.stage, confirmation)
+		: props.stage;
+	// T149: what is under way has its time so far in its tip, ticking a minute at a time
 	const now = useNow(60_000);
 	const tips = useId();
 	const steps = useRef<HTMLDivElement>(null);
@@ -159,14 +193,10 @@ export function StageSteps(props: {
 			{namesOf(props.version).map((name, at, names) => {
 				if (props.isOriginal && !ORIGINAL_STAGES.includes(at)) return null;
 				const place = placeOf(stage, at);
-				const coming = stillComingOf(stage, at);
-				const count = coming
-					? `${coming.done} of ${coming.of} ${coming.at === 3 ? "judgments" : "replays"}`
-					: place === "done"
-						? "done"
-						: place
-							? `${stage.done ?? 0} of ${stage.of ?? 0} ${stage.unit ?? ""}`
-							: undefined;
+				const count =
+					confirmation && at === 4
+						? `${confirmation.judgments.toLocaleString("en")} judgments`
+						: countOf(stage, at, place);
 				const times = stage.times?.find((each) => each.at === at);
 				const tip = `${tips}-${at}`;
 				return (
@@ -181,7 +211,7 @@ export function StageSteps(props: {
 						<b>{name}</b>
 						<span className="count">
 							{count ?? "—"}
-							{times && <StageTime times={times} now={now} />}
+							<StageTime times={times} isStopped={place === "halt"} />
 						</span>
 						{times?.waves ? (
 							<WaveSegments
@@ -205,7 +235,15 @@ export function StageSteps(props: {
 								at={at}
 								version={props.version}
 								now={now}
-								stopped={place === "halt" ? stage.halt : undefined}
+								{...(place === "halt" && stage.halt
+									? {
+											stopped: {
+												...stage.halt,
+												next: nextWordsOf(stage.halt, stage.waiting),
+											},
+										}
+									: {})}
+								late={place === "now" ? lateWords(stage, now) : undefined}
 								waitsOn={!place && stage.halt ? names[stage.at] : undefined}
 							/>
 						</span>
@@ -221,6 +259,13 @@ const WHO = {
 	agent: "your agent fixes this, then runs the line again.",
 	person: "your agent waits for your yes.",
 } as const;
+
+/** Who acts next on what stopped it; its judge files waiting, the next is theirs, in the words the experiment's line and
+ * the CLI give (D2-2). */
+const nextWordsOf = (
+	{ who }: NonNullable<ExperimentStage["halt"]>,
+	waiting: string | undefined,
+) => waiting ?? WHO[who];
 
 /** The words that name a log and its path, the path up to the next `; `, `, ending:` or the end. */
 const LOG_NAMED = /(its log): (.+?)(?=; |, ending:|$)/g;
@@ -243,8 +288,7 @@ function CauseWords({ cause }: { cause: string }) {
 	return <span className="stage-cause">{parts}</span>;
 }
 
-/** What stopped it, its cause whole and who acts next; at a version's head and a pair's. Its judge files waiting, the next
- * is theirs, in the words the experiment's line and the CLI give (D2-2). */
+/** What stopped it, its cause whole and who acts next, over a pair of it. */
 export const HaltWords = ({
 	halt,
 	waiting,
@@ -254,28 +298,6 @@ export const HaltWords = ({
 	<span data-component="HaltWords">
 		<CauseWords cause={halt.cause} />
 		<br />
-		<b className="stage-who">Next:</b> {waiting ?? WHO[halt.who]}
+		<b className="stage-who">Next:</b> {nextWordsOf(halt, waiting)}
 	</span>
 );
-
-/** Three lines kept under the steps, always: what is under way, or what stopped it; nothing moves when it comes. */
-export function StageLine({ stage }: { stage: ExperimentStage }) {
-	const late = lateWords(stage, useNow(5_000));
-	return (
-		<p className="stage-line" data-component="StageLine">
-			{stage.halt ? (
-				<HaltWords halt={stage.halt} waiting={stage.waiting} />
-			) : (
-				<>
-					{/* T150: the time left a word to point at, its tip how it is computed */}
-					<WordsWithTimeLeft stage={stage} />
-					{late && <span className="xp-faint"> · {late}</span>}
-					{/* T149: the finished track's total */}
-					{totalWords(stage) && (
-						<span className="xp-faint">{totalWords(stage)}</span>
-					)}
-				</>
-			)}
-		</p>
-	);
-}

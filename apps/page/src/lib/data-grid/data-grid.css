@@ -1,4 +1,5 @@
-/* The one grid: rows on the same tracks, told apart by space; a band for its columns' names; no line anywhere. */
+/* The one grid: rows on the same tracks, told apart by space; a band for its columns' names and one for each group's; no line
+   anywhere. */
 .dg {
 	display: grid;
 	grid-template-columns: var(--dg-fitted, var(--dg-tracks));
@@ -54,9 +55,12 @@
 	white-space: normal;
 }
 /* what a row says under its cells: a line of its own across them all, its words wrapped (D1-8) */
+.dg-row:has(> .dg-under) {
+	padding-top: 4px;
+}
 .dg-row > .dg-under {
 	grid-column: 1 / -1;
-	padding-bottom: 6px;
+	padding-bottom: 7px;
 	white-space: normal;
 }
 .dg-key {
@@ -93,11 +97,10 @@ a.dg-row {
 	outline-offset: -2px;
 }
 .dg-head,
-.dg-head:hover {
-	background: var(--bg);
-}
+.dg-head:hover,
+.dg-group,
 .dg-group:hover {
-	background: none;
+	background: var(--bg);
 }
 .dg-head,
 .dg-group {
@@ -117,8 +120,8 @@ a.dg-row {
 	white-space: normal;
 }
 .dg-group {
-	min-height: 30px;
-	padding-top: 6px;
+	min-height: 26px;
+	margin-top: 2px;
 }
 .dg-group > * {
 	grid-column: 1 / -1;

@@ -18,16 +18,9 @@ export const criterionColumnsOf = <Row,>(
 	questions: readonly RubricCriterion[],
 	verdictsIn: (row: Row) => readonly OverviewVerdict[],
 ): GridColumn<Row>[] =>
-	questions.map((question, at) => ({
+	questions.map((question) => ({
 		key: `on ${question.name}`,
-		head: (
-			<CriterionName
-				name={question.name}
-				asked={question}
-				n={at + 1}
-				numberIs="told"
-			/>
-		),
+		head: <CriterionName name={question.name} asked={question} />,
 		holds: "mark",
 		width: Math.max(
 			namedWidthOf(question.name),

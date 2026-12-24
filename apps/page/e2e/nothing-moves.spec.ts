@@ -134,8 +134,10 @@ function watch(selector: string) {
 			if (result && result !== NOT_JUDGED_WORDS && counted.every((n) => !n))
 				watched.unfounded.push(`${name}: ${result}`);
 		}
-		// T50: how far it is, in the stage's words under the version's head
-		const standing = root.querySelector('[data-component="StageLine"]');
+		// how far it is: the stage under way in the version's boxes, once done what stands at the right of its head
+		const standing =
+			root.querySelector(".stage-steps > .now > b") ??
+			root.querySelector(".xp-standing");
 		if (standing) add(watched.said, standing.textContent ?? "");
 		const cell = root.querySelector('[data-pair="p1"] .ab');
 		if (cell)
@@ -232,19 +234,15 @@ for (const viewport of SIZES) {
 			// before any replay is in, every case and every pair is there
 			await expect(panel.locator("[data-pair]")).toHaveCount(18);
 			await page.waitForTimeout(400);
-			// how far it is, under the version's name and in its row of the list, where that is in sight; T150: no time left
-			// before 2 are in, said so
-			await expect(
-				page.locator('[data-component="StageLine"]:visible'),
-			).toHaveText("replaying v1 · 0 of 18 replays, estimating…");
-			// in its row of the list and at the experiment's head, where they are in sight: the same words
+			// how far it is, in its box at the version's head and in its row of the list, where that is in sight
+			await expect(panel.locator(".stage-steps > .now > .count")).toContainText(
+				"0 of 18 replays",
+			);
 			await expect(
 				page.locator('[data-component="StageTrack"]:visible'),
 			).toHaveText(
-				// the experiment's brief line over its versions leaves the time left to the version's own line (T150)
-				Array(width > 900 ? 2 : 0).fill(
-					/^replaying v1 · 0 of 18 replays(, estimating…)?$/,
-				),
+				// T150: the time left is its box's to say
+				Array(width > 900 ? 1 : 0).fill("replaying v1 · 0 of 18 replays"),
 			);
 			const order = panel.getByLabel("order the cases by");
 			if (width === 1920) {
@@ -288,11 +286,10 @@ for (const viewport of SIZES) {
 			expect(watched.unfounded).toEqual([]);
 			// each state in its turn, never one twice
 			const states = watched.said.map(
-				// T149: judged, the finished track's total may follow
-				(each) => /^replaying|^judging|judged\b/.exec(each)?.[0] ?? each,
+				(each) => /^judged\b/.exec(each)?.[0] ?? each,
 			);
 			expect(states.filter((each, at) => each !== states[at - 1])).toEqual([
-				"replaying",
+				"v1 replays",
 				"judging",
 				"judged",
 			]);
@@ -590,12 +587,12 @@ for (const [width, height] of [
 			for (const colorScheme of ["light", "dark"] as const) {
 				await page.emulateMedia({ colorScheme });
 				await page.waitForTimeout(200);
-				// names this long are never broken (T27) and do not stand whole beside four columns: their numbers
+				// by their names, broken where they join two words
 				expect(await bandRead()).toMatchObject({
 					isAtTop: true,
 					isAligned: true,
-					numbers: 4,
-					head: 26,
+					numbers: 0,
+					head: 24,
 				});
 				await panel.locator("[data-pair]").nth(1).click();
 				await expect(page.getByTestId("panel-case")).toBeVisible();
@@ -603,7 +600,7 @@ for (const [width, height] of [
 				expect(await bandRead()).toMatchObject({
 					isAtTop: true,
 					isAligned: true,
-					numbers: 4,
+					numbers: 0,
 				});
 				await page.getByRole("button", { name: "close the case" }).click();
 				await page.waitForTimeout(300);
@@ -746,13 +743,12 @@ for (const [width, height] of [
 							'[data-component="VersionHead"]',
 							".xp-sub",
 							'[data-component="StageSteps"]',
-							'[data-component="StageLine"]',
 							'[data-component="CriterionGrid"]',
 						].map(at),
-						// W-16: the table directly under the stage, no room kept for a summary
+						// W-16: the table directly under the stages, no room kept for a summary
 						gap:
 							topOf('[data-component="CriterionGrid"]') -
-							bottomOf('[data-component="StageLine"]'),
+							bottomOf('[data-component="StageSteps"]'),
 						// W-17: the pane as wide inside whether it scrolls or not
 						inside: [frame.left, root.clientWidth].map((n) => n.toFixed(1)),
 						// W-18: every link of the head drawn alike, away from focus and hover
@@ -869,18 +865,21 @@ for (const [width, height] of [
 				await page.emulateMedia({ colorScheme });
 				await page.waitForTimeout(200);
 				const seen = await read();
-				// the first question's word, from its interval alone, and what got worse under what it changed
-				expect(seen.inList).toMatch(/(better|worse|can't tell)$/);
+				// the first question's word, from its interval alone; at 1536 what changed goes under it
+				expect(seen.inList).toMatch(
+					width === 1536
+						? /^v1\W*(better|worse|can't tell)it says/
+						: /(better|worse|can't tell)$/,
+				);
 				expect(seen.resultsOver).toBeLessThanOrEqual(1);
 				expect(seen.cut).toEqual([]);
-				// 1920 has the interval's graph; 1536 its words under the score; its header stays at both (D2-9)
+				// the interval's words beside its graph, under its header, at both (D2-9)
 				expect(seen.results).toContain("Confidence interval");
-				if (width === 1536)
-					expect(seen.results).toMatch(/[+−]?\d+ to [+−]?\d+/);
+				expect(seen.results).toMatch(/[+−]?\d+ to [+−]?\d+/);
 				// of those recorded, as show counts them
 				expect(seen.cases[0]).toMatch(/\d+ of \d+ cases/);
 				expect(seen.cases[1]).toMatch(/\d+ cases · \d+ replays? each/);
-				expect(seen.results).toContain("To improve");
+				expect(seen.results).not.toContain("To improve");
 				expect(seen.results).toContain("Must not get worse");
 				expect(seen.results).not.toContain("%");
 				expect(seen.broken).toEqual([]);

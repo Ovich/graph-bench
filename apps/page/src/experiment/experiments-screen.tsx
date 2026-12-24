@@ -235,6 +235,7 @@ export function Experiments(props: {
 	if (experiments.length + setups.length === 0) return <NoExperiments />;
 	return (
 		<div className="xp xp-list" data-testid="experiments-screen">
+			<h1>Experiments</h1>
 			<ProjectList
 				experiments={experiments}
 				setups={setups}

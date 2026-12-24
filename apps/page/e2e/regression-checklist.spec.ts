@@ -306,20 +306,14 @@ test("21: the cases' marks have no legend line, in the cases nor in a pair; Δ, 
 	await page.locator(".prow .xp-split").first().hover();
 	await expect(tip).toContainText(DISAGREED_TIP);
 
-	// `± unstable` where there is room, the mark alone at 390; a case's head as tall either way, unstable or not
+	// an unstable case has its mark alone, whose tip says it; its head as tall as a steady one's
 	const heads = page.locator('[data-component="CaseGrid"] .xp-case-head');
 	const unstableHead = page.locator(".xp-case-head:has(.xp-unstable)");
 	const steadyHead = page.locator(".xp-case-head:not(:has(.xp-unstable))");
-	for (const [width, isSaid] of [
-		[1536, true],
-		[820, true],
-		[390, false],
-	] as const) {
+	for (const width of [1536, 820, 390]) {
 		await page.setViewportSize({ width, height: 800 });
 		await expect(heads.first()).toBeVisible();
-		const word = page.locator(".xp-unstable .xp-unstable-word").first();
-		if (isSaid) await expect(word).toBeVisible();
-		else await expect(word).toBeHidden();
+		await expect(page.locator(".xp-unstable").first()).toHaveText("±");
 		const [unstable, steady] = await Promise.all([
 			unstableHead.first().boundingBox(),
 			steadyHead.first().boundingBox(),

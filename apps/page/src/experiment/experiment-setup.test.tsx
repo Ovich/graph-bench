@@ -62,11 +62,9 @@ const render = (view: SetupView, rubric?: number) =>
 		<ExperimentSetup view={view} rubric={rubric} onAddress={() => {}} />,
 	);
 
-test("the cases: how many and from how many conversations, each with its run, a disputed one marked", () => {
+test("the cases: how many were worked on and every run recorded, each with its run, a disputed one marked", () => {
 	const html = render(viewOf());
-	expect(html).toContain(
-		"<b>12</b><span>cases run on · 9 conversations</span>",
-	);
+	expect(html).toContain("<b>12</b><span>worked on</span>");
 	expect(html).toContain("<b>18</b><span>recorded runs</span>");
 	expect(html).toContain("<b>$0.42</b><span>spent</span>");
 	expect(html).toMatch(/<code>r44<\/code>(?:(?!r45).)*>disputed</);

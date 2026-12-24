@@ -1,4 +1,5 @@
-// One case, a grid of its own: on its head line its name and its paired difference; under it its pairs, each answer under
+// One case, a grid of its own: whose conversation it is of; its name and its paired difference on one line, what was said
+// there under it; then its pairs, each answer under
 // the criterion's name in the one band over all the cases (`CasesBand`). Every case is on the same tracks, so they line up
 // down the page. A cell says how
 // far it is: an outline, not replayed; plain, not judged; then its answer. A row opens its pair.
@@ -11,14 +12,15 @@ import { memo } from "react";
 import { Explained } from "../lib/explained";
 import { UnderscoreBreaks } from "../lib/underscore-breaks";
 import { deltaOf, deltaWords } from "./case-filters";
+import { CaseConversation, CaseSaid } from "./case-recorded";
 import { DISAGREED_TIP, deltaTipOf, UNSTABLE_TIP } from "./mark-tips";
 import { pairAnswerOf } from "./pair-answer";
 import { Tag } from "./verdict-parts";
 
-/** A case whose own samples spread: a mark beside its name, `± unstable` where there is room, its tip saying why. */
+/** A case whose own samples spread: a mark beside its name, its tip saying why. */
 const Unstable = () => (
 	<Explained className="xp-unstable" label="unstable" says={UNSTABLE_TIP}>
-		±<span className="xp-unstable-word"> unstable</span>
+		±
 	</Explained>
 );
 
@@ -125,6 +127,7 @@ export const CaseGrid = memo(function CaseGrid(props: {
 	onPair: (pair: string) => void;
 }) {
 	const { name, rows, summary, a, b } = props;
+	const recorded = summary?.recorded;
 	return (
 		<section
 			className="xp-case"
@@ -132,6 +135,7 @@ export const CaseGrid = memo(function CaseGrid(props: {
 			data-component="CaseGrid"
 			data-case={name}
 		>
+			{recorded && <CaseConversation recorded={recorded} />}
 			<div className="xp-case-head">
 				<span className="pid">
 					<code>
@@ -144,6 +148,12 @@ export const CaseGrid = memo(function CaseGrid(props: {
 					<Delta summary={summary} on={props.deltaOn} a={a} b={b} />
 				</span>
 			</div>
+			{recorded && (
+				<CaseSaid
+					recorded={recorded}
+					onPress={() => rows[0] && props.onPair(rows[0].id)}
+				/>
+			)}
 			{rows.map((row) => (
 				<button
 					type="button"

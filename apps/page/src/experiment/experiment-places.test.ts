@@ -131,18 +131,20 @@ test("before any version the original's answers open beside the cases, no versio
 	expect(placeAbove({ experiment: 7 }, false)).toBeUndefined();
 });
 
-test("a line moves the two panels beside it, neither under its least; the widths are kept by how many stand there", () => {
+test("a line moves the two panels beside it, neither under its least; the widths are kept by which panels stand there, a version first wider than its list", () => {
 	const three = [0.4, 0.3, 0.3];
 	const near = (shares: number[]) => shares.map((each) => +each.toFixed(2));
 	expect(near(sharesMoved(three, 0, 0.05))).toEqual([0.45, 0.25, 0.3]);
 	expect(near(sharesMoved(three, 1, 0.5))).toEqual([0.4, 0.38, 0.22]);
 	expect(near(sharesMoved(three, 0, -0.9))).toEqual([0.22, 0.48, 0.3]);
-	const kept = new Map([[sharesKeyOf(2), "[0.6,0.4]"]]);
+	const kept = new Map([[sharesKeyOf(["version", "case"]), "[0.6,0.4]"]]);
 	const storage = { getItem: (key: string) => kept.get(key) ?? null };
-	expect(keptShares(2, storage)).toEqual([0.6, 0.4]);
-	expect(keptShares(3, storage)).toEqual([1 / 3, 1 / 3, 1 / 3]);
+	expect(keptShares(["version", "case"], storage)).toEqual([0.6, 0.4]);
+	expect(keptShares(["versions", "version"], storage)).toEqual([0.38, 0.62]);
 	for (const held of ["[0.6]", "[1,1]", "nonsense", "null"])
-		expect(keptShares(2, { getItem: () => held })).toEqual([0.5, 0.5]);
+		expect(keptShares(["versions", "case"], { getItem: () => held })).toEqual([
+			0.5, 0.5,
+		]);
 });
 
 test("a step goes to the pair after or before as the cases are listed, and not past either end", () => {

@@ -20,6 +20,8 @@ interface Result {
 	tone: ResultTone;
 }
 
+const NOT_READ: Result = { word: "not judged", mark: "·", tone: "plain" };
+
 const RESULTS: Record<StandingWord, Result> = {
 	better: { word: "better", mark: "▲", tone: "ok" },
 	worse: { word: "worse", mark: "▼", tone: "err" },
@@ -29,7 +31,8 @@ const RESULTS: Record<StandingWord, Result> = {
 };
 
 /** A result in one word and a mark, in colour once it is settled, the CLI's word (contracts' standingWordOf); one not judged
- * yet says so; under six conversations no word is said, its replays are counted (runs-cases-waves#D5). */
+ * yet says so; under six conversations no word is said, its replays are counted (runs-cases-waves#D5); one whose reader found nothing on a side
+ * is not judged (runs-cases-waves#D11). */
 export function resultOf(
 	verdict: Pick<
 		OverviewVerdict,
@@ -37,7 +40,7 @@ export function resultOf(
 	>,
 ): Result {
 	const { standing, replays, noVerdict } = verdict;
-	if (noVerdict) return RESULTS["can't tell"];
+	if (noVerdict) return NOT_READ;
 	if (standing === "not judged yet")
 		return { word: "judging", mark: "·", tone: "plain" };
 	if (replays)
@@ -171,7 +174,7 @@ export function spreadPlacesOf(
 }
 
 /** `17 Dec`. */
-const dayOf = (at: string): string =>
+export const dayOf = (at: string): string =>
 	new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
 /** `19 Dec, 20:18`. */

@@ -56,33 +56,25 @@ export function CriterionName(props: {
 	asked?: CriterionAsked | undefined;
 	/** In a row that is itself pressed: the row has the keyboard. */
 	isInRow?: boolean;
-	/** Its place in the questions in force: said before its name, in its place where there is no room for it, or in its
-	 * tooltip alone. */
+	/** Its number, said in its place where there is no room for it. */
 	n?: number | undefined;
-	numberIs?: "before" | "alone" | "told";
 	/** It may go over lines, at its pieces only. */
 	isBreakable?: boolean;
 }) {
-	const { numberIs = "before" } = props;
 	const { name, asked, n } = props;
 	const shown =
-		numberIs === "alone" && n !== undefined ? (
-			<span className="criterion-n alone">{n}</span>
+		n !== undefined ? (
+			<span className="criterion-n">{n}</span>
+		) : props.isBreakable ? (
+			piecesOf(name).map((piece, at) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: a name's pieces keep their order
+				<Fragment key={at}>
+					{piece}
+					<wbr />
+				</Fragment>
+			))
 		) : (
-			<>
-				{n !== undefined && numberIs === "before" && (
-					<span className="criterion-n">{n}</span>
-				)}
-				{props.isBreakable
-					? piecesOf(name).map((piece, at) => (
-							// biome-ignore lint/suspicious/noArrayIndexKey: a name's pieces keep their order
-							<Fragment key={at}>
-								{piece}
-								<wbr />
-							</Fragment>
-						))
-					: identifierOf(name)}
-			</>
+			identifierOf(name)
 		);
 	const asks = asked && questionWordsOf(asked);
 	return (
@@ -96,10 +88,7 @@ export function CriterionName(props: {
 					isInControl={props.isInRow}
 					says={
 						<span className="criterion-told">
-							<code>
-								{n !== undefined && `${n} · `}
-								{identifierOf(name)}
-							</code>
+							<code>{identifierOf(name)}</code>
 							{asks && <span>{asks}</span>}
 							<small>{answeredWordsOf(asked)}</small>
 						</span>

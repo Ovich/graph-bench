@@ -92,7 +92,7 @@ test("cases go lowest paired difference first by default; turned, highest first;
 		deltaWords(0.25),
 		deltaWords(0),
 		deltaWords(1.5),
-	]).toEqual(["−1", "+0.25", "0", "+1.5"]);
+	]).toEqual(["−1.00", "+0.25", "0.00", "+1.50"]);
 });
 
 test("each filter keeps its pairs: a reading differs, a check fails, judges disagree across orders, an unstable case", () => {
@@ -160,15 +160,15 @@ test("each case is a grid: its name and its paired difference on its head line, 
 	const html = renderToStaticMarkup(<Listed />);
 	expect(html).toContain("4 cases from 1 conversation · 1 replay each");
 	expect(html).not.toContain("1 pair<");
-	expect(html).toContain("Δ −1");
-	expect(html).toContain("Δ +0.5");
+	expect(html).toContain("Δ −1.00");
+	expect(html).toContain("Δ +0.50");
 	// each mark a term whose tip says what it means (mark-tips.ts); no legend line says it beside them
 	expect(
 		html.match(
-			/class="term xp-unstable" aria-label="unstable" type="button">±<span class="xp-unstable-word"> unstable<\/span>/g,
+			/class="term xp-unstable" aria-label="unstable" type="button">±<\/button>/g,
 		),
 	).toHaveLength(1);
-	expect(html).toMatch(/class="term "[^>]*><span class="xp-err">Δ −1</);
+	expect(html).toMatch(/class="term "[^>]*><span class="xp-err">Δ −1.00</);
 	expect(orderIn(html)).toEqual(["c2", "c4", "c1", "c3"]);
 	expect(html).toContain('class="term told-first ab t xp-split"');
 	for (const legend of [

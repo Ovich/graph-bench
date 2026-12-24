@@ -53,6 +53,9 @@ export function verdictsOf({
 	);
 }
 
+/** The band of the questions a version is to be better on. */
+export const TO_IMPROVE = "To improve";
+
 /**
  * Questions in their groups, each named: what must not get worse apart, always; the others, to improve, by step where they
  * are asked at two, what one finally sees first; those first asked last. Questions all to improve need no group's name.
@@ -77,11 +80,11 @@ export function groupsOf<
 						rows: toWin.filter((each) => seen.includes(each)),
 					},
 					{
-						name: "To improve",
+						name: TO_IMPROVE,
 						rows: toWin.filter((each) => !seen.includes(each)),
 					},
 				]
-			: [{ name: "To improve", rows: toWin }]),
+			: [{ name: TO_IMPROVE, rows: toWin }]),
 		{
 			name: "Must not get worse",
 			rows: inForce.filter(({ guardrail }) => guardrail),
@@ -92,12 +95,4 @@ export function groupsOf<
 	return held.length === 1 && held[0]?.rows === toWin
 		? [{ rows: toWin }]
 		: held;
-}
-
-/** Each criterion's number, its place in the questions in force, from 1; one first asked has the number of its name now. */
-export function numbersOf(
-	criteria: readonly { name: string }[],
-): (name: string) => number | undefined {
-	const at = new Map(criteria.map(({ name }, index) => [name, index + 1]));
-	return (name) => at.get(name) ?? at.get(name.replace(/ \(first\)$/, ""));
 }
