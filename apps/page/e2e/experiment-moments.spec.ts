@@ -846,8 +846,22 @@ test("F18: a replay's long texts and the JSON in them stay inside its card, side
 					const over = await sides.evaluateAll((cards) =>
 						cards.flatMap((card) => {
 							const edge = card.getBoundingClientRect().right + 1;
+							const rightOf = (each: Element) =>
+								each.getBoundingClientRect().right;
+							// what a box scrolls sideways is seen no further than its own edge
+							const seenTo = (each: Element) => {
+								let right = rightOf(each);
+								for (
+									let box = each.parentElement;
+									box && box !== card;
+									box = box.parentElement
+								)
+									if (/auto|scroll/.test(getComputedStyle(box).overflowX))
+										right = Math.min(right, rightOf(box));
+								return right;
+							};
 							return [...card.querySelectorAll("*")]
-								.filter((each) => each.getBoundingClientRect().right > edge)
+								.filter((each) => seenTo(each) > edge)
 								.map((each) => `${each.tagName}.${each.className}`);
 						}),
 					);

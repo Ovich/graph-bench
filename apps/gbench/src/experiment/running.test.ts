@@ -253,7 +253,7 @@ test("--against another version: judged against that one, what it loses there na
 	expect(answer.text).toMatch(/can't tell +says when: /);
 	expect(answer.text).toMatch(/worse +kind: /);
 	expect(answer.text).toMatch(/look at +r\d+ loses 3 of 3 on kind: "by rule"/);
-	expect(answer.next.at(-1)).toBe("gbench show v2 --diff");
+	expect(answer.next[0]).toBe("gbench show v2 --diff");
 	// not said again, it is the original once more
 	const original = await shop.judged(shop.tryIt("v2"));
 	expect(original.text).toContain(

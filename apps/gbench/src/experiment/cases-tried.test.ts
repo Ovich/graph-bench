@@ -113,8 +113,8 @@ test("try ends on what its judging lacks, the line for the rest first; so does t
 	expect(shown(shop, "exp:1").text).toMatch(
 		/\n {2}v1 · .* · partial · 2 of 7 cases\n/,
 	);
-	expect(Overview.briefLines(shop.records).at(-1)).toEndWith(
-		" · partial · 2 of 7 cases",
+	expect(Overview.briefLines(shop.records).at(-1)).toBe(
+		"  v1 · partial · 2 of 7 cases",
 	);
 });
 
@@ -127,7 +127,7 @@ test("one a count drew is not picked; a loss to look into comes after the rest",
 	expect(shown(shop, "v1").next).toEqual([REST, "gbench show v1 --diff"]);
 });
 
-test("from six cases on, the count alone: a clear gain goes to the rest first, none to the next version, then the rest; what it lost after", async () => {
+test("from six cases on, the count alone: a clear gain goes to the rest first, none to the next version, then the rest; a loss to look into before both", async () => {
 	const rest = "gbench try v1 --cases all";
 	const gained = await triedWith("Monday it comes, thank you", "6");
 	const count =
@@ -145,7 +145,11 @@ test("from six cases on, the count alone: a clear gain goes to the rest first, n
 
 	const lost = await triedWith("we will see, sorry", "6");
 	const { next } = shown(lost.shop, "v1");
-	expect(next.slice(1)).toEqual([rest, "gbench show v1 --diff"]);
+	expect(next).toEqual([
+		"gbench show v1 --diff",
+		expect.stringMatching(/^gbench try \S*a$/),
+		rest,
+	]);
 	expect(lost.said.next).toEqual(next);
 });
 

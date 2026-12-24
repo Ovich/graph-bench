@@ -175,9 +175,10 @@ function paceWordsOf(
 	// its server still starting is no replay late
 	if (Work.isBeforeReplays(records)) return "";
 	const { doneAt, startedAt = 0 } = standing.timed;
+	// F24: a line takes its time to start its servers: no replay is out before it is sent
 	const quietMs =
 		Date.now() -
-		Math.max(doneAt.at(-1) ?? startedAt, Work.began(records)?.at ?? 0);
+		Math.max(doneAt.at(-1) ?? startedAt, Work.inFlightSince(records) ?? 0);
 	return leftWords + inFlightWords(Work.inFlight(records), quietMs);
 }
 
@@ -905,12 +906,13 @@ export const Overview = {
 						[
 							// V5-m12: halted, `stopped` is said once, by the state word; its words and cause follow bare
 							`experiment exp:${running.n} ${stateWord}: ${stateWord === "stopped" ? stage?.words.replace(/, stopped$/, "") : (stage?.words ?? "nothing under way")}${busy ? soFarWords(stage?.times) : ""}`,
-							...(partial ? [partial] : []),
 							...(stage?.halt ? [stage.halt.cause] : []),
 							...(stage?.waiting ? [stage.waiting] : []),
 						]
 							.map(shown)
 							.join(" · "),
+						// its own line: which version, and the stage above stays as the page has it
+						...(partial ? [shown(`  ${newest} · ${partial}`)] : []),
 					]
 				: []),
 		];

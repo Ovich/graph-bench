@@ -402,6 +402,23 @@ test("F19: a replay no judge read stands through the project's reader too; one t
 	expect(shownIn(unjudged)).toContain("v4 said");
 });
 
+test("a fold's two columns are named over them, the original's and the version's: no order to know by heart (F43)", () => {
+	const read = {
+		a: [{ readings: ["tone"], text: "the original as read" }],
+		b: [{ readings: ["tone"], text: "v4 as read" }],
+	};
+	const namesIn = (html: string) =>
+		[...html.matchAll(/<div class="fold-side"><code>([^<]+)</g)].map(
+			([, name]) => name,
+		);
+	const both = ["original", "v4"];
+	expect(namesIn(viewOf(pairOf({ read })))).toEqual([...both, ...both]);
+	expect(namesIn(viewOf(pairOf({ read, reader: "threads" })))).toEqual([
+		...both,
+		...both,
+	]);
+});
+
 test("the calls a fold away: the path, each call's cost and what it was sent, in its run; the case's input another", () => {
 	const html = viewOf(pairOf());
 	expect(html).toContain("Model calls");

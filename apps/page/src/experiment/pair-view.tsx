@@ -515,10 +515,20 @@ const Fold = (props: {
 		</details>
 	);
 
-const Both = (props: { children: (at: 0 | 1) => React.ReactNode }) => (
+/** The two sides of a fold beside each other, each under its name: whose it is is never left to the order. */
+const Both = (props: {
+	sides: readonly [Side, Side];
+	children: (at: 0 | 1) => React.ReactNode;
+}) => (
 	<div className="both">
-		<div>{props.children(0)}</div>
-		<div>{props.children(1)}</div>
+		{([0, 1] as const).map((at) => (
+			<div key={at}>
+				<div className="fold-side">
+					<code>{props.sides[at].label}</code>
+				</div>
+				{props.children(at)}
+			</div>
+		))}
 	</div>
 );
 
@@ -786,7 +796,7 @@ export function PairView(props: {
 			<div className="xp-folds">
 				{isReadFirst ? (
 					<Fold name={`${node}'s output`} testId="node-output">
-						<Both>
+						<Both sides={sides}>
 							{(at) => <ReadableOutput output={outputOn(at)} name={node} />}
 						</Both>
 					</Fold>
@@ -797,7 +807,9 @@ export function PairView(props: {
 							testId="judges-read"
 							isEmpty={!pair.read}
 						>
-							<Both>{(at) => <ReadLines read={sides[at].read} />}</Both>
+							<Both sides={sides}>
+								{(at) => <ReadLines read={sides[at].read} />}
+							</Both>
 						</Fold>
 					)
 				)}
@@ -810,7 +822,7 @@ export function PairView(props: {
 							)
 							.join(" · ")}
 					>
-						<Both>
+						<Both sides={sides}>
 							{(at) => {
 								const { sample } = sides[at];
 								return (
