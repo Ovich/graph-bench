@@ -121,6 +121,21 @@ test("the original's row opens on its cases; its axis is there from the start, i
 	});
 });
 
+test("V1-45: the original judged against itself says so in its row, as a version does", () => {
+	const versions = experiment.versions.map((each) =>
+		each.original
+			? {
+					...each,
+					progress: { doing: "judging" as const, done: 3, of: 8 },
+					stage: { at: 3 as const, done: 3, of: 8, words: "judging" },
+				}
+			: each,
+	);
+	const row = rowsOf(listOf({ ...experiment, versions }))[3] ?? "";
+	expect(textOf(row)).toBe("original the code as it was · judging");
+	expect(row).toContain("IntervalPlot");
+});
+
 /** The first version's row of a list where its verdicts and itself read so. */
 const rowWith = (
 	verdicts: OverviewVerdict[],

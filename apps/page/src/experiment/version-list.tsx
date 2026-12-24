@@ -120,8 +120,8 @@ export function ResultWord(props: {
 	version: OverviewVersion;
 }) {
 	const { version } = props;
-	if (version.original) return null;
 	if (isJudging(version)) return <Tag>· judging</Tag>;
+	if (version.original) return null;
 	const verdict = decidingOf(resultVerdictsOf(props.experiment, version));
 	if (!verdict) return version.unjudged ? <Tag>· not judged</Tag> : null;
 	const { word, mark, tone } = resultOf(verdict);
