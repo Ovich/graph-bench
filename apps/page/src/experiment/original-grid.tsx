@@ -29,7 +29,7 @@ function OwnAnswer(props: {
 				? "being judged"
 				: verdict.standing === "not judged yet"
 					? NOT_JUDGED
-					: "compares two answers side by side"}
+					: "compares two answers"}
 		</span>
 	);
 }
