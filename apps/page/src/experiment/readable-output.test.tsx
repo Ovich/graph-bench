@@ -72,6 +72,13 @@ test("an answer alone is read as it is: no role over it, nor the key it stands u
 		/data-testid="transcript".*data-testid="json-viewer".*turns/s,
 	);
 	expect(more.match(/It comes Monday\./g)).toHaveLength(1);
+	// F14: a long text beside it reads as a paragraph in the card's width, under its name, never in the tree's column
+	const sent = `To the customer: ${"it comes Monday, thank you. ".repeat(9)}`;
+	const long = renderToStaticMarkup(
+		<ReadableOutput output={{ messages, sent }} />,
+	);
+	expect(long).toMatch(/data-testid="transcript".*>sent<.*xd-prose">To the/s);
+	expect(long).not.toContain('data-testid="json-viewer"');
 });
 
 test("a pairwise reason in A/B terms reads in the versions' names for its order", () => {

@@ -13,10 +13,11 @@ import {
 } from "@graph-bench/contracts";
 import { countOf, denseDollarsOf } from "../lib/amount-words";
 import { callLabelOf } from "../lib/call-name";
+import { useWidth } from "../lib/clock";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
 import { StoreDiff } from "../store";
 import { contextChangeOf, FoldedDiff } from "./code-diff";
-import { CriterionName } from "./criterion-name";
+import { CriterionName, identifierWidthOf } from "./criterion-name";
 import { JudgesAnswer } from "./mark-tips";
 import { type PairAnswer, pairAnswerOf } from "./pair-answer";
 import { ReadableOutput } from "./readable-output";
@@ -253,6 +254,8 @@ export function PairSide(props: {
 interface Answer extends PairAnswer {
 	reading: string;
 	asked?: RubricCriterion | undefined;
+	/** Judges pick one of the two on it. */
+	isPicked: boolean;
 	/** Its two judgments picked the same. */
 	isAgreed?: boolean;
 	/** Each reason, whose it is said before it. */
@@ -300,6 +303,7 @@ export function answersOf(
 	return readings.map((each) => {
 		const { reading } = each;
 		const asked = questions?.get(reading);
+		const isPick = isPicked(each);
 		// half its answers say nothing yet
 		if (each.pending)
 			return {
@@ -308,6 +312,7 @@ export function answersOf(
 				words: "",
 				short: "",
 				lean: "none",
+				isPicked: isPick,
 				isSplit: false,
 				title: "",
 				reasons: [],
@@ -318,9 +323,10 @@ export function answersOf(
 			reading,
 			asked,
 			...answer,
+			isPicked: isPick,
 			title: unaskedOf(held, a, b) ?? answer.title,
 			isAgreed:
-				each.grader === "pairwise" &&
+				isPick &&
 				!answer.isSplit &&
 				held.filter(({ shownFirst }) => shownFirst).length > 1,
 			reasons: held.flatMap((judgement) => {
@@ -339,71 +345,136 @@ export function answersOf(
 	});
 }
 
-const answerColumns: GridColumn<Answer>[] = [
-	{
-		key: "criterion",
-		head: "Criterion",
-		isKey: true,
-		givesWay: 2,
-		least: 80,
-		cell: ({ reading, asked, reasons }) => (
-			<CriterionName
-				name={reading}
-				asked={asked}
-				isInRow={reasons.length > 0}
-			/>
-		),
-	},
-	{
-		key: "picked",
-		head: "Picked",
-		// `original · both judgments agree`, held from before the judges answer
-		room: 230,
-		cell: (answer) => (
-			<>
-				<JudgesAnswer {...answer} tone={TONE_OF[answer.lean]} />
-				{answer.isAgreed && (
-					<span className="xp-faint"> · both judgments agree</span>
-				)}
-			</>
-		),
-	},
-	{
-		key: "why",
-		head: "Why",
-		fills: true,
-		least: 60,
-		isRead: true,
-		cell: ({ reasons }) => (
-			<span className="xp-mute">
-				{[...new Set(reasons.map(({ why }) => why))].join(" · ")}
-			</span>
-		),
-	},
-];
+const AGREED = "both judgments agree";
+/** `both judgments agree`, what parts it from the pick before it, a cell's room around its words, in pixels. */
+const AGREED_WIDTH = 138;
+const PARTED = 10;
+const AROUND_WORDS = 20;
+/** The longest a grade, a yes or a check says of two sides. */
+const LONGEST_ANSWERS = "99 % → 99 %";
+/** With less than this for the reasons, that both agree goes under the pick (F14). */
+const WHY_ROOM = 190;
+
+const isPicked = ({ grader }: PairReadingSummary) => grader === "pairwise";
+
+/** How the pick's column stands: as wide as the longest it can say of these questions, the same before the judges answer,
+ * and over two lines where the pane has no room for one. */
+function pickedColumnOf(
+	readings: readonly PairReadingSummary[],
+	a: string,
+	b: string,
+	pane: number,
+): { room: number; isOverTwoLines: boolean } {
+	const answered = readings.every(isPicked)
+		? 0
+		: identifierWidthOf(LONGEST_ANSWERS);
+	if (!readings.some(isPicked))
+		return { room: answered + AROUND_WORDS, isOverTwoLines: false };
+	const name = Math.max(...[a, b, "tie"].map(identifierWidthOf));
+	const names = Math.max(
+		...readings.map(({ reading }) => identifierWidthOf(reading)),
+	);
+	const onOne = Math.max(answered, name + PARTED + AGREED_WIDTH) + AROUND_WORDS;
+	const isOverTwoLines = names + AROUND_WORDS + onOne + WHY_ROOM > pane;
+	return {
+		room: isOverTwoLines
+			? Math.max(answered, name, AGREED_WIDTH) + AROUND_WORDS
+			: onOne,
+		isOverTwoLines,
+	};
+}
+
+export const answerColumnsOf = (
+	readings: readonly PairReadingSummary[],
+	a: string,
+	b: string,
+	/** How wide the pane is. */
+	pane: number,
+): GridColumn<Answer>[] => {
+	const { room, isOverTwoLines } = pickedColumnOf(readings, a, b, pane);
+	return [
+		{
+			key: "criterion",
+			head: "Criterion",
+			isKey: true,
+			givesWay: 2,
+			least: 80,
+			cell: ({ reading, asked, reasons }) => (
+				<CriterionName
+					name={reading}
+					asked={asked}
+					isInRow={reasons.length > 0}
+				/>
+			),
+		},
+		{
+			key: "picked",
+			head: "Picked",
+			room,
+			cell: (answer) => {
+				const said = <JudgesAnswer {...answer} tone={TONE_OF[answer.lean]} />;
+				return isOverTwoLines && answer.isPicked ? (
+					<>
+						<span className="picked-line">{said}</span>
+						<span className="picked-line xp-faint">
+							{answer.isAgreed && AGREED}
+						</span>
+					</>
+				) : (
+					<>
+						{said}
+						{answer.isAgreed && <span className="xp-faint"> · {AGREED}</span>}
+					</>
+				);
+			},
+		},
+		{
+			key: "why",
+			head: "Why",
+			fills: true,
+			least: 60,
+			isRead: true,
+			cell: ({ reasons }) => (
+				<span className="xp-mute">
+					{[...new Set(reasons.map(({ why }) => why))].join(" · ")}
+				</span>
+			),
+		},
+	];
+};
 
 /** The judges' words, a line a question; pressed, each reason whole and whose it is. */
-const JudgesWords = (props: { answers: Answer[] }) => (
-	<DataGrid
-		component="JudgesWords"
-		label="the judges' words"
-		columns={answerColumns}
-		groups={[{ rows: props.answers }]}
-		keyOf={({ reading }) => reading}
-		rowOf={({ reasons }) =>
-			reasons.length
-				? {
-						more: reasons.map(({ of, why }) => (
-							<p key={`${of} ${why}`} className="reason">
-								{of && <span className="xp-faint">{of} · </span>}
-								{why}
-							</p>
-						)),
-					}
-				: {}
-		}
-	/>
-);
+function JudgesWords(props: {
+	readings: readonly PairReadingSummary[];
+	answers: Answer[];
+	a: string;
+	b: string;
+}) {
+	const { ref, width } = useWidth<HTMLDivElement>();
+	return (
+		<div ref={ref}>
+			<DataGrid
+				component="JudgesWords"
+				label="the judges' words"
+				columns={answerColumnsOf(props.readings, props.a, props.b, width)}
+				groups={[{ rows: props.answers }]}
+				keyOf={({ reading }) => reading}
+				rowOf={({ reasons }) =>
+					reasons.length
+						? {
+								more: reasons.map(({ of, why }) => (
+									<p key={`${of} ${why}`} className="reason">
+										{of && <span className="xp-faint">{of} · </span>}
+										{why}
+									</p>
+								)),
+							}
+						: {}
+				}
+			/>
+		</div>
+	);
+}
 
 /** What stands under the words, read on demand. */
 const Fold = (props: {
@@ -676,6 +747,9 @@ export function PairView(props: {
 			{readings.length > 0 && (
 				<JudgesWords
 					answers={answersOf(readings, pair.judgements, a, b, props.questions)}
+					readings={readings}
+					a={a}
+					b={b}
 				/>
 			)}
 			<div className="xp-folds">

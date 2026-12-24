@@ -813,6 +813,11 @@
 .xp .side header b {
 	font: 600 var(--t2) var(--mono);
 }
+/* a pick over two lines in a narrow pane, each as high before the judges answer (F14) */
+.xp .picked-line {
+	display: block;
+	min-height: 1lh;
+}
 .xp .reason {
 	white-space: pre-line;
 }
