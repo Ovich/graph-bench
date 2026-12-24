@@ -62,13 +62,13 @@ test("show says the same count, and its first line tries the rest, as printed", 
 	const shop = await onOneOfSeven();
 	const said = shown(shop, "v1");
 	expect(said.text).toContain(
-		"\n  1 of 7 cases tried; 6 more ready: the original is judged on them\n",
+		"\n  partial: 1 of 7 cases, picked. Too few to tell. 6 more ready: the original is judged on them\n",
 	);
 	expect(said.next[0]).toBe("gbench try v1 --cases all");
 	await shop.judged(shop.tryIt("v1", { cases: "all" }));
 	expect(await untriedIn(shop, "v1")).toBeUndefined();
 	const after = shown(shop, "v1");
-	expect(after.text).not.toContain("cases tried");
+	expect(after.text).not.toContain("partial");
 	expect(after.next.join("\n")).not.toContain("--cases");
 });
 
@@ -78,8 +78,91 @@ test("one recorded since: just recorded, to the original as well", async () => {
 	expect((await untriedIn(shop, "v1"))?.at(-1)).toEqual(["r8", undefined]);
 	expect(await untriedIn(shop, "original")).toEqual([["r8", undefined]]);
 	expect(shown(shop, "v1").text).toContain(
-		"1 of 8 cases tried; 6 more ready: the original is judged on them; 1 just recorded",
+		"6 more ready: the original is judged on them; 1 just recorded",
 	);
+});
+
+/** An original judged on seven, a version whose reply is this one, and its line's answer. */
+const triedWith = async (reply: string, cases: string) => {
+	const shop = shopWith({ conversations: 7 });
+	open.push(shop);
+	await shop.start();
+	await shop.judged(shop.tryIt("original", { cases: "7" }));
+	const made = shop.worktree("a", reply);
+	return { shop, said: await shop.judged(shop.tryIt(made, { cases })) };
+};
+/** A first wave, while more than six are there to draw. */
+const REST = "gbench try v1 --cases 6";
+
+test("try ends on what its judging lacks, the line for the rest first; so does the line that picks it up again", async () => {
+	const { shop, said } = await triedWith("Monday it comes, thank you", "r3,r5");
+	const partial =
+		"  partial: 2 of 7 cases, both picked. Too few to tell. 5 more ready: the original is judged on them";
+	expect(said.text.split("\n").at(-1)).toBe(partial);
+	expect(said.next[0]).toBe("gbench try v1 --cases all");
+	const again = await shop.judged(shop.tryIt("v1"));
+	expect(again.text.split("\n").at(-1)).toBe(partial);
+	expect(again.next[0]).toBe("gbench try v1 --cases all");
+	expect(shown(shop, "v1").text.split("\n")[1]).toBe(partial);
+	// where its result stands, in few words
+	expect(shown(shop, "exp:1").text).toMatch(
+		/\n {2}v1 · .* · partial · 2 of 7 cases\n/,
+	);
+	expect(Overview.briefLines(shop.records).at(-1)).toEndWith(
+		" · partial · 2 of 7 cases",
+	);
+});
+
+test("one a count drew is not picked; a loss to look into comes after the rest", async () => {
+	const { shop, said } = await triedWith("we will see, sorry", "1");
+	expect(said.text.split("\n").at(-1)).toBe(
+		"  partial: 1 of 7 cases. Too few to tell. 6 more ready: the original is judged on them",
+	);
+	expect(said.next.slice(0, 2)).toEqual([REST, "gbench show v1 --diff"]);
+	expect(shown(shop, "v1").next).toEqual([REST, "gbench show v1 --diff"]);
+});
+
+test("from six cases on, the count alone: a clear gain goes to the rest first, none to the next version, then the rest; what it lost after", async () => {
+	const rest = "gbench try v1 --cases all";
+	const gained = await triedWith("Monday it comes, thank you", "6");
+	const count =
+		"  partial: 6 of 7 cases. 1 more ready: the original is judged on it";
+	expect(gained.said.text.split("\n").at(-1)).toBe(count);
+	expect(gained.said.next[0]).toBe(rest);
+
+	const same = await triedWith("thank you: it comes Monday", "6");
+	expect(same.said.text.split("\n").at(-1)).toBe(count);
+	expect(same.said.text).toContain("\n  the next version: change ");
+	expect(same.said.next).toEqual([
+		expect.stringMatching(/^gbench try \S*a$/),
+		rest,
+	]);
+
+	const lost = await triedWith("we will see, sorry", "6");
+	const { next } = shown(lost.shop, "v1");
+	expect(next.slice(1)).toEqual([rest, "gbench show v1 --diff"]);
+	expect(lost.said.next).toEqual(next);
+});
+
+test("a replay's calls say whose they are, with the line that shows the other side's (F43)", async () => {
+	const shop = await onOneOfSeven();
+	const lines = shown(shop, "v1/r3/2").text.split("\n");
+	const at = lines.indexOf("  calls of v1");
+	expect(lines[at + 1]).toBe(
+		"    those of original: gbench show original/r3/2",
+	);
+	expect(lines[at + 2]).toStartWith("  call 1 ");
+	const its = shown(shop, "original/r3/2").text;
+	expect(its).toStartWith("original/r3 · replay 2 of 3 · ");
+	expect(its).toContain("\n  calls of original\n  call 1 ");
+});
+
+test("tried on every case, nothing is said of it", async () => {
+	const { shop, said } = await triedWith("Monday it comes, thank you", "all");
+	const brief = Overview.briefLines(shop.records).join("\n");
+	for (const text of [said.text, shown(shop, "exp:1").text, brief])
+		expect(text).not.toContain("partial");
+	expect(said.next.join("\n")).not.toContain("--cases");
 });
 
 test("one left for a newer version: its cases not tried are told, the line for them after the next version's", async () => {
@@ -87,7 +170,7 @@ test("one left for a newer version: its cases not tried are told, the line for t
 	const other = shop.worktree("b", "It comes on Monday, thanks");
 	await shop.judged(shop.tryIt(other, { cases: "7" }));
 	const said = shown(shop, "v1");
-	expect(said.text).toContain("1 of 7 cases tried");
+	expect(said.text).toContain("partial: 1 of 7 cases, picked.");
 	expect(said.next[0]).not.toContain("--cases");
 	expect(said.next.at(-1)).toBe("gbench try v1 --cases all");
 });
@@ -97,7 +180,9 @@ test("an experiment that ended: still told, with no line to try them", async () 
 	await shop.finish();
 	expect(await untriedIn(shop, "v1")).toHaveLength(6);
 	const said = shown(shop, "exp:1/v1");
-	expect(said.text).toContain("1 of 7 cases tried");
+	expect(said.text).toContain(
+		"\n  partial: 1 of 7 cases, picked. Too few to tell. 6 more ready: the original is judged on them\n",
+	);
 	expect(said.next.join("\n")).not.toContain("--cases");
 });
 
@@ -125,7 +210,7 @@ test("judged in part: how many of all, those not tried and those only to judge a
 		unjudged: 6,
 	});
 	expect(shown(shop, "v1").text).toContain(
-		"\n  7 of 7 cases tried; 6 replayed, not judged\n",
+		"\n  partial: 1 of 7 cases. Too few to tell. 6 replayed, not judged\n",
 	);
 	shop.ways.wait = judges;
 	await shop.judged(shop.tryIt("v1", { cases: "all" }));

@@ -1,8 +1,9 @@
 // Of every case of an experiment, those a version was tried on and those it wasn't, with what the original has on each: the
 // page's list and `show` count and say the same (runs-cases-waves#D28).
 import type { PartlyJudged, UntriedCase } from "@graph-bench/contracts";
-import { pairRowsOf } from "../compare";
+import { CONVERSATIONS_LEAST, pairRowsOf } from "../compare";
 import { gbenchLine } from "../lib/command-lines";
+import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, Records } from "../records";
 import { casesThere } from "./cases-picked";
@@ -12,7 +13,9 @@ import { itselfOf } from "./original-alone";
 import { originalReplaysOf } from "./original-replays";
 import { rubricsOf } from "./rubric-history";
 import { isJudged, newestComparisonOf } from "./standing-comparison";
-import { casesAskedOf, confirmingOn } from "./waves";
+import { nextOfVerdict, type VersionVerdict } from "./verdict";
+import { casesAskedOf, confirmingOn, pickedOf } from "./waves";
+import { nextVersionOn } from "./work-folder";
 
 /** In the order they came, whatever the version; one asked of it is tried, its replays in or not. */
 export function untriedOf(
@@ -112,51 +115,130 @@ export function partlyJudged(
 		: undefined;
 }
 
-/** `1 of 12 cases tried; 6 more ready: the original is judged on them; 5 just recorded`; none once it is judged on all. */
-export function untriedText(
+/** Whether `finish` confirmed it: decided, whatever it was tried on. */
+const isConfirmed = (
+	records: Records,
+	{ n }: ExperimentRecord,
+	version: string,
+): boolean =>
+	records.decisions.of(n).findLast((each) => each.version === version)?.kind ===
+	"confirmed";
+
+/** A first look, never a result (runs-cases-waves#D29). */
+const isTooFew = ({ judged }: PartlyJudged) => judged < CONVERSATIONS_LEAST;
+
+/** `2 of 16 cases`. */
+const judgedOf = ({ judged, of }: PartlyJudged) =>
+	`${judged} of ${plural(of, "case")}`;
+
+/** Beside a result, in one line of many: `partial · 2 of 16 cases`; none once it is judged on all, or confirmed. */
+export function partialMarkOf(
 	records: Records,
 	experiment: ExperimentRecord,
 	version: string,
 ): string | undefined {
-	const untried = untriedOf(records, experiment, version);
+	const partly = isConfirmed(records, experiment, version)
+		? undefined
+		: partlyJudged(records, experiment, version);
+	return partly && `partial · ${judgedOf(partly)}`;
+}
+
+/**
+ * `partial: 2 of 16 cases, both picked. Too few to tell. 14 more ready: the original is judged on them`, from six cases the
+ * count alone; none once it is judged on all. Whoever reads a result on some cases must be told that others are there.
+ */
+export function partialText(
+	records: Records,
+	experiment: ExperimentRecord,
+	version: string,
+): string | undefined {
 	const partly = partlyJudged(records, experiment, version);
-	if (!untried.length && !partly?.unjudged) return undefined;
-	const of = casesSoFar(records, experiment).length;
-	const by = Map.groupBy(untried, ({ original }) => original ?? "none");
-	const ready = by.get("judged")?.length ?? 0;
-	const replayed = by.get("replayed")?.length ?? 0;
-	const isOriginal = version === originalIn(records, experiment);
-	const recorded = isOriginal ? 0 : (by.get("none")?.length ?? 0);
-	return [
-		`${of - untried.length} of ${of} cases tried`,
+	if (!partly) return undefined;
+	const { setup } = experiment;
+	const by = Map.groupBy(
+		untriedOf(records, experiment, version),
+		({ original }) => original ?? "none",
+	);
+	const [ready = 0, replayed = 0, recorded = 0] = (
+		["judged", "replayed", "none"] as const
+	).map((has) => by.get(has)?.length);
+	const tried = casesAskedOf(setup, version).length;
+	const isPicked = pickedOf(setup, version).length === tried;
+	const picked =
+		tried === 1 ? "picked" : tried === 2 ? "both picked" : "all picked";
+	const lacks = [
 		...(ready
 			? [`${ready} more ready: the original is judged on ${itOrThem(ready)}`]
 			: []),
 		...(replayed ? [`${replayed} the original ran on, not judged`] : []),
 		...(recorded ? [`${recorded} just recorded`] : []),
-		...(partly?.unjudged ? [`${partly.unjudged} replayed, not judged`] : []),
+		...(partly.unjudged ? [`${partly.unjudged} replayed, not judged`] : []),
 	].join("; ");
+	return `partial: ${judgedOf(partly)}${isPicked ? `, ${picked}` : ""}. ${isTooFew(partly) ? "Too few to tell. " : ""}${lacks}`;
 }
 
 const itOrThem = (count: number) => (count === 1 ? "it" : "them");
 
-/** The line that tries a version on the rest: a count's, else, where a line named them by hand, by their names. */
+/**
+ * The line that tries a version on more: a first wave of six while it was drawn fewer, then every one left; those a line named
+ * by hand, by their names (runs-cases-waves#D29).
+ */
 export function restLineOf(
 	context: Pick<VerbContext<Records>, "records" | "folder">,
 	experiment: ExperimentRecord,
 	version: string,
 ): string | undefined {
-	const untried = untriedOf(context.records, experiment, version);
-	if (experiment.state === "ended" || !untried.length) return undefined;
-	const drawn = new Set(casesThere(context, experiment, version).order);
-	const against = experiment.setup.asked?.[version]?.against;
+	const { records } = context;
+	const untried = untriedOf(records, experiment, version);
+	if (
+		experiment.state === "ended" ||
+		!untried.length ||
+		isConfirmed(records, experiment, version)
+	)
+		return undefined;
+	const { order } = casesThere(context, experiment, version);
+	const drawn = new Set(order);
+	const { setup } = experiment;
+	const isFirstWave =
+		casesAskedOf(setup, version).length - pickedOf(setup, version).length <
+			CONVERSATIONS_LEAST && order.length > CONVERSATIONS_LEAST;
+	const against = setup.asked?.[version]?.against;
 	return gbenchLine(
 		"try",
 		version,
 		"--cases",
 		untried.some((each) => drawn.has(each.case))
-			? "all"
+			? isFirstWave
+				? String(CONVERSATIONS_LEAST)
+				: "all"
 			: untried.map((each) => each.case).join(","),
 		...(against ? ["--against", against] : []),
 	);
+}
+
+/**
+ * What follows a verdict on some of the cases, in order: more cases while they are too few to tell or where it gained and lost
+ * nothing, else the next version, then more cases; a loss to look into after them. An older version's rest comes last.
+ */
+export function nextOfPartial(
+	context: VerbContext<Records>,
+	experiment: ExperimentRecord,
+	verdict: VersionVerdict,
+): { lines: string[]; how?: string } {
+	const { version, questions, lost } = verdict;
+	const { line, how } = nextOfVerdict(context, verdict);
+	const rest = restLineOf(context, experiment, version);
+	if (!rest) return { lines: [line], ...(how ? { how } : {}) };
+	if (experiment.setup.versions.at(-1) !== version)
+		return { lines: [line, rest] };
+	const partly = partlyJudged(context.records, experiment, version);
+	const words = questions.map(({ says }) => says);
+	const isClearGain = words.includes("better") && !words.includes("worse");
+	if (partly && isTooFew(partly)) return { lines: [rest, line] };
+	if (isClearGain) return { lines: [rest, line], ...(how ? { how } : {}) };
+	const built = nextVersionOn(context, version);
+	return {
+		lines: [built.line, rest, ...(lost.length ? [line] : [])],
+		...(built.how ? { how: built.how } : {}),
+	};
 }

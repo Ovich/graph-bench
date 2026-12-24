@@ -21,9 +21,9 @@ import {
 	type RecordsReader,
 	versionNumbersOf,
 } from "../records";
-import { partlyJudged } from "./cases-tried";
+import { partialMarkOf, partlyJudged } from "./cases-tried";
 import { conversationsOf } from "./conversations-there";
-import { referenceOf, stateOf } from "./experiment-state";
+import { originalIn, referenceOf, stateOf } from "./experiment-state";
 import { Halts } from "./halts";
 import { heldReplays } from "./held-replays";
 import { isForJudges, itselfOf } from "./original-alone";
@@ -847,6 +847,12 @@ export const Overview = {
 		const busy = Work.isUnderway(records);
 		// SH3-3: the experiment's own numbering, as show says its versions (T16)
 		const { shown } = versionNumbersOf(records, running);
+		const newest = running?.setup.versions.at(-1);
+		// at rest, its newest version's result is what stands there
+		const partial =
+			running && newest && !busy && newest !== originalIn(records, running)
+				? partialMarkOf(records, running, newest)
+				: undefined;
 		const stateWord =
 			running &&
 			Overview.stateWordOf(records, { n: running.n, phase: "running" }, stage);
@@ -860,6 +866,7 @@ export const Overview = {
 						[
 							// V5-m12: halted, `stopped` is said once, by the state word; its words and cause follow bare
 							`experiment exp:${running.n} ${stateWord}: ${stateWord === "stopped" ? stage?.words.replace(/, stopped$/, "") : (stage?.words ?? "nothing under way")}${busy ? soFarWords(stage?.times) : ""}`,
+							...(partial ? [partial] : []),
 							...(stage?.halt ? [stage.halt.cause] : []),
 							...(stage?.waiting ? [stage.waiting] : []),
 						]
