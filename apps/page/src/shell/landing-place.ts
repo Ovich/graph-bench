@@ -1,27 +1,11 @@
 // Where the page lands and where `n` goes, one rule for both, in one place so another (the "live-now" landing) can replace
 // it whole: the newest place, the run started last across every graph (a running one by its start like any other), or
 // the agent's last lab act (a send) when it is newer than that run. An act naming a run never outranks it: app runs
-// write no Activity, so the newest act is not the newest run (G-1, G-6). With nothing recorded nor done, the first live graph by name
-// (graph-bench-large-state#D13, field-fixes#D1): its server up and still listing it; never one "not served now".
-import type {
-	ActivityRow,
-	AgentServerState,
-	InstanceState,
-} from "@graph-bench/contracts";
+// write no Activity, so the newest act is not the newest run (G-1, G-6). With nothing recorded nor
+// done, the Experiments screen, where the way to a first version begins (runs-cases-waves#D36).
+import type { ActivityRow, InstanceState } from "@graph-bench/contracts";
 import { newestActOf, type PageAddress, placeOf } from "../attention";
-/** The first served graph's id, or undefined while none is served. */
-export function landingGraphOf(
-	servers: AgentServerState[],
-): string | undefined {
-	return servers
-		.filter((server) => server.up)
-		.flatMap((server) => server.graphs)
-		.filter((graph) => graph.state !== "gone")
-		.map((graph) => graph.graph_id)
-		.sort()[0];
-}
-
-/** The newest place; undefined while the state is unread or nothing is served, recorded nor done (the page waits). */
+/** The newest place; undefined while the state is unread. */
 export function landingPlaceOf(
 	state: InstanceState | null,
 	rows: ActivityRow[],
@@ -43,8 +27,5 @@ export function landingPlaceOf(
 	)
 		return labPlace;
 	if (newestRun) return { graphId: newestRun.graphId, run: newestRun.name };
-	const served = landingGraphOf(state.servers);
-	const notAttached = state.notAttached[0]?.graph_id;
-	const graphId = served ?? notAttached;
-	return graphId ? { graphId } : undefined;
+	return { lab: "" };
 }

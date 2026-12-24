@@ -5,7 +5,7 @@
 	font: var(--t3) / 1.5 var(--sans);
 	font-variant-numeric: tabular-nums;
 }
-.xp:is([data-testid="experiment-page"], [data-testid="draft-page"]) {
+.xp:is([data-testid="experiment-page"], [data-testid="overview-empty"]) {
 	display: flex;
 	flex: 1;
 	flex-direction: column;
@@ -111,24 +111,22 @@
 .xp-gone p {
 	margin: 4px 0 0;
 }
-.xp-empty {
-	display: grid;
-	gap: 4px;
-	padding: 14px 10px;
-}
-.xp-empty b {
-	font: 600 var(--t4) var(--sans);
-}
-
 /* Crumbs */
-.xp-crumbs {
+.xp-where {
 	display: flex;
 	flex: none;
-	gap: 8px;
+	gap: 16px;
 	align-items: center;
 	height: 41px;
 	padding: 0 20px;
 	border-bottom: 1px solid var(--line);
+}
+.xp-crumbs {
+	display: flex;
+	flex: 1;
+	gap: 8px;
+	align-items: center;
+	min-width: 0;
 	color: var(--mute);
 	font-size: var(--t2);
 	white-space: nowrap;
@@ -388,6 +386,13 @@
 }
 .xp-block {
 	margin-bottom: 22px;
+}
+/* what few cases mean, over the questions: the page's own notice, within the panel */
+.xp .few-cases {
+	margin: 0 0 12px;
+	padding: 7px 12px;
+	border: 0;
+	border-radius: var(--r);
 }
 .xp-scale {
 	margin: 0;
@@ -746,6 +751,28 @@
 	/* toward the ink: 4.5:1 on its fill in both themes */
 	color: color-mix(in srgb, var(--err) 85%, var(--ink));
 }
+/* each set of questions the experiment held, by number: the one shown in ink */
+.rubric-picks {
+	display: flex;
+	gap: 12px;
+	margin-bottom: 6px;
+}
+.xp .rubric-pick {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--mute);
+	font: var(--t2) var(--sans);
+	cursor: pointer;
+}
+.xp .rubric-pick[aria-pressed="true"] {
+	color: var(--ink);
+	font-weight: 600;
+}
+/* two replays of the same code that are not alike: neither is better */
+.xp .ab.differs {
+	color: var(--ink);
+}
 /* an answer that changed with the order the outputs were shown in: 2 px, so the dashes read in both themes (W-14) */
 .xp .xp-split {
 	outline: 2px dashed var(--wait);
@@ -1004,6 +1031,18 @@
 }
 .version-name code {
 	font-weight: 600;
+}
+.original-says {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 10px;
+	align-items: center;
+	color: var(--mute);
+	font: var(--t2) var(--sans);
+}
+.original-says b {
+	color: var(--ink);
+	font-weight: 500;
 }
 /* in a narrow list what stands beside goes under: the count under its squares, the side under the result */
 .cases-tried,

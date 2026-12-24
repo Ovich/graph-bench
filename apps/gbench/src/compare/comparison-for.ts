@@ -25,7 +25,7 @@ import {
 	type Scripts,
 } from "./comparison-draw";
 import { judgesRead } from "./comparison-state";
-import { type AskedByWave, drawnPairs } from "./drawn-pairs";
+import { type AskedByWave, drawnPairs, leftAloneOf } from "./drawn-pairs";
 import { recordedHandOutOf } from "./hand-outs";
 import {
 	answersIn,
@@ -328,7 +328,8 @@ function isAsDrawn(asked: Asked, { setup }: ComparisonRecord): boolean {
 		Bun.deepEquals(
 			unnamed(drawnPairs(samples.a, samples.b, a === b)),
 			unnamed(setup.pairs),
-		)
+		) &&
+		Bun.deepEquals(a === b ? leftAloneOf(samples.a) : [], setup.alone ?? [])
 	);
 }
 

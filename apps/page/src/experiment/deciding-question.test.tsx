@@ -50,9 +50,9 @@ function Cases({ of }: { of: ComparisonDetail }) {
 			pairs={read.pairs}
 			cases={read.cases}
 			threads={2}
+			disputed={[]}
 			a="original"
 			b="v1"
-			unanswered="with the judges"
 			questions={new Map()}
 			mainQuestion={mainQuestion}
 			choice={useCaseChoice("v1", read.pairs, read.cases, mainQuestion)}

@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import type { PairRow, WaveCase } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
-import { StageSteps } from "./stage";
+import { OriginalStages, StageSteps } from "./stage";
 import { waveOf } from "./wave-segments";
 
 const pairs: PairRow[] = ["c1", "c1", "c1", "c2", "c3"].map((name, at) => ({
@@ -71,11 +71,13 @@ test("a stage with several waves has a segment for each, filled by its own count
 	expect(stage()).not.toContain("WaveSegments");
 });
 
-test("a wave the original isn't judged on says so, never 0 of 0", () => {
+test("the original's cases are one list: one bar and one count a step, no word of its waves", () => {
 	const html = renderToStaticMarkup(
-		<StageSteps
-			version="original"
-			isOriginal
+		<OriginalStages
+			isAtRest
+			app={null}
+			cases={null}
+			toCome={{ replays: "", judging: "" }}
 			stage={{
 				at: 5,
 				words: "original judged",
@@ -94,8 +96,6 @@ test("a wave the original isn't judged on says so, never 0 of 0", () => {
 			}}
 		/>,
 	);
-	expect(html).toContain('aria-label="Wave 1 · 20 of 20 replays judged"');
-	expect(html).toContain('aria-label="Wave 2 · not judged"');
-	expect(html).toContain("<dt>wave 2</dt><dd>not judged</dd>");
-	expect(html).not.toContain("0 of 0");
+	expect(html).toContain("20 replays judged");
+	expect(html).not.toMatch(/wave/i);
 });

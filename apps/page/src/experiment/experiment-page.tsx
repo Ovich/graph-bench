@@ -2,7 +2,6 @@
 // says how many stand side by side. Read-only (node-replay#D14).
 import {
 	type ComparisonDetail,
-	type ConversationThere,
 	type OverviewExperiment,
 	type PairDetail,
 	type PairRow,
@@ -19,14 +18,13 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { countOf } from "../lib/amount-words";
 import { nextIsAnEntry } from "../lib/browser-history";
 import { readJson } from "../lib/read-json";
 import { isNotThere, ReadProblem } from "../lib/read-problem";
 import { isTextField } from "../lib/text-field";
+import { useTopLineEnd } from "../lib/top-line-end";
 import { useRetriedRead } from "../lib/use-read-json";
 import { useVersionedRead } from "../lib/versioned-read";
-import { ON_LATER_RUBRIC, type Unanswered } from "./case-grid";
 import { listedIn } from "./case-groups";
 import { useCaseChoice } from "./case-list";
 import { CaseAsked } from "./case-recorded";
@@ -36,10 +34,14 @@ import {
 	experimentAddressOf,
 	openedIn,
 } from "./experiment-places";
+import { judgingOf } from "./now-doing";
 import { NowLine } from "./now-line";
-import { OriginalAnswers, originalRowOf } from "./original-answers";
+import { OriginalPanel } from "./original-panel";
+import { replayNameOf } from "./pair-answer";
+import { type PairStanding, pairStandingsOf } from "./pair-standing";
 import { PairView } from "./pair-view";
 import { type OpenRows, usePanelTurn } from "./panel-turn";
+import { type DrawnPanels, Panels, tracksOf } from "./panels";
 import {
 	type Pane,
 	panesAt,
@@ -60,14 +62,9 @@ import { finalStepOf, isAskedAt } from "./steps";
 import { Tag } from "./verdict-parts";
 import { placeOf, VersionsPanel } from "./version-list";
 import { VersionMenu } from "./version-menu";
-import {
-	CloseButton,
-	Steps,
-	unansweredIn,
-	VersionPanel,
-} from "./version-panel";
+import { CloseButton, Steps, VersionPanel } from "./version-panel";
 import { useVersionStarted } from "./version-started";
-import { replaysIn, waveOf } from "./wave-segments";
+import { waveOf } from "./wave-segments";
 import "./experiment-page.css";
 import { Loading } from "../lib/loading";
 
@@ -89,7 +86,12 @@ function PairHead(props: {
 	return (
 		halt && (
 			<p className="pair-halt">
-				<HaltWords halt={halt} waiting={stage?.waiting} />
+				<HaltWords
+					halt={halt}
+					isJudgeAwaited={
+						judgingOf(experiment, detail.b) === "waiting for a judge"
+					}
+				/>
 			</p>
 		)
 	);
@@ -116,6 +118,8 @@ export function placeRead(
 		...(caseName ? { caseName } : {}),
 	};
 }
+
+const pairNumberOf = (id: string) => Number(id.slice(1));
 
 /** What a place left open was read from: the version whose result it was as it opened, and its comparison by now. */
 interface ReadSoFar {
@@ -212,17 +216,18 @@ export function placeFollowed(
 	};
 }
 
-/** The row a place opens: a pair's, or the first of the case it names (F21). */
+/** The row a place opens: a pair's, also by a replay's own name from before it was one of two (`p2` of `p1`); or the first
+ * of the case it names (F21). */
 export const rowOfPlace = (
 	rows: readonly PairRow[],
 	{ pair, caseName }: Pick<ExperimentPlace, "pair" | "caseName">,
-	isOriginal: boolean,
 ): PairRow | undefined =>
-	caseName !== undefined
-		? rows.find((each) => each.case === caseName)
-		: isOriginal
-			? originalRowOf(rows, pair)
-			: rows.find(({ id }) => id === pair);
+	rows.find((each) => {
+		if (caseName !== undefined) return each.case === caseName;
+		if (pair === undefined) return false;
+		const past = pairNumberOf(pair) - pairNumberOf(each.id);
+		return past >= 0 && past < (each.replays?.length ?? 1);
+	});
 
 /** Where the version open is read from: its comparison, or its replays alone. */
 const pathOf = ({
@@ -257,65 +262,32 @@ export function Crumbs(props: {
 	steps: { name: ReactNode; onGo?: () => void }[];
 }) {
 	return (
-		<nav
-			className="xp-crumbs"
-			aria-label="where this is"
-			data-component="Crumbs"
-		>
-			{props.steps.map(({ name, onGo }, at) => (
-				// biome-ignore lint/suspicious/noArrayIndexKey: a place's steps keep their order
-				<Fragment key={at}>
-					{at > 0 && <span aria-hidden="true">›</span>}
-					{onGo ? (
-						<button type="button" onClick={onGo}>
-							{name}
-						</button>
-					) : at === props.steps.length - 1 ? (
-						<span aria-current="page" tabIndex={-1} data-read-whole-elsewhere>
-							{name}
-						</span>
-					) : (
-						<span>{name}</span>
-					)}
-				</Fragment>
-			))}
-		</nav>
-	);
-}
-
-function Panel(props: {
-	pane: Pane;
-	/** It is kept as it stands while another takes its room. */
-	isShown: boolean;
-	/** Changes with what is shown: it is then read from its top. */
-	of: string;
-	children: ReactNode;
-}) {
-	const { isShown } = props;
-	const panel = useRef<HTMLElement>(null);
-	const scrolled = useRef(0);
-	// biome-ignore lint/correctness/useExhaustiveDependencies: another thing shown starts at its top.
-	useLayoutEffect(() => {
-		scrolled.current = 0;
-		panel.current?.scrollTo({ top: 0 });
-	}, [props.of]);
-	useLayoutEffect(() => {
-		if (isShown) panel.current?.scrollTo({ top: scrolled.current });
-	}, [isShown]);
-	return (
-		<section
-			className="xp-panel"
-			ref={panel}
-			hidden={!isShown}
-			onScroll={(event) => {
-				if (isShown) scrolled.current = event.currentTarget.scrollTop;
-			}}
-			data-pane={props.pane}
-			data-component="Panel"
-			data-testid={`panel-${props.pane}`}
-		>
-			{props.children}
-		</section>
+		<div className="xp-where">
+			<nav
+				className="xp-crumbs"
+				aria-label="where this is"
+				data-component="Crumbs"
+			>
+				{props.steps.map(({ name, onGo }, at) => (
+					// biome-ignore lint/suspicious/noArrayIndexKey: a place's steps keep their order
+					<Fragment key={at}>
+						{at > 0 && <span aria-hidden="true">›</span>}
+						{onGo ? (
+							<button type="button" onClick={onGo}>
+								{name}
+							</button>
+						) : at === props.steps.length - 1 ? (
+							<span aria-current="page" tabIndex={-1} data-read-whole-elsewhere>
+								{name}
+							</span>
+						) : (
+							<span>{name}</span>
+						)}
+					</Fragment>
+				))}
+			</nav>
+			{useTopLineEnd()}
+		</div>
 	);
 }
 
@@ -340,11 +312,21 @@ export function ExperimentPage(props: {
 	onAddress: (address: string) => void;
 }) {
 	const { experiment, onAddress } = props;
+	/** Opened at its own address before any version: on the original, and still so as the first one joins, until the person
+	 * goes elsewhere (runs-cases-waves#D18). */
+	const [opensItself, setOpensItself] = useState(
+		() => !experiment.versions.some((each) => !each.original),
+	);
+	const original = experiment.versions.find((each) => each.original)?.name;
+	const place =
+		opensItself && original && openedIn(props.place) === undefined
+			? { experiment: experiment.n, version: original }
+			: props.place;
 	const room = useRoom();
 	const frame = useRef<HTMLDivElement>(null);
 	const [chosenStep, setChosenStep] = useState<string>();
-	const { pair: _pair, caseName, ...version } = props.place;
-	const caseOpen = caseOpenIn(props.place);
+	const { pair: _pair, caseName, ...version } = place;
+	const caseOpen = caseOpenIn(place);
 	const opened = openedIn(version);
 	/** What is open, whatever it is read from: a version stays itself once its judges are asked. */
 	const of = `${opened}`;
@@ -354,7 +336,7 @@ export function ExperimentPage(props: {
 			? undefined
 			: versionMissOf(experiment, version.version);
 	const soFar = useRef<ReadSoFar>(undefined);
-	const followed = placeFollowed(experiment, props.place, soFar.current);
+	const followed = placeFollowed(experiment, place, soFar.current);
 	soFar.current = followed.soFar;
 	const path =
 		opened === undefined || versionMiss ? undefined : pathOf(followed.read);
@@ -417,6 +399,7 @@ export function ExperimentPage(props: {
 		detail && mainQuestionOf(detail),
 		versionRead?.inRound,
 		standsByCase,
+		versionRead?.original === true,
 	);
 	const listed = listedIn(choice.groups);
 	const answered = detail?.comparison?.files.reduce(
@@ -424,23 +407,15 @@ export function ExperimentPage(props: {
 		0,
 	);
 	const name = nameIn(experiment, version) ?? detail?.b;
-	/** The original's cases are read whole, its replays of one beside each other: they are stepped case by case. */
-	const isOriginal =
-		detail !== undefined &&
-		experiment.versions.some((each) => each.original && each.name === name) &&
-		version.comparison === undefined;
-	const row = rowOfPlace(detail?.pairs ?? NO_PAIRS, props.place, isOriginal);
+	const row = rowOfPlace(detail?.pairs ?? NO_PAIRS, place);
 	/** The pair to read; by its own address before the list says there is one. */
-	const pair = row?.id ?? props.place.pair;
+	const pair = row?.id ?? place.pair;
 	const pairReading = useVersionedRead<PairDetail>(
-		detail && pair && !isOriginal
-			? `${path}/pairs/${encodeURIComponent(pair)}`
-			: "",
+		detail && pair ? `${path}/pairs/${encodeURIComponent(pair)}` : "",
 		`${answered}/${row?.toReplay ?? ""}`,
 	);
 
-	const hasVersions = experiment.versions.some((each) => !each.original);
-	const open = panesOpen(props.place, hasVersions);
+	const open = panesOpen(place);
 	// beside a case, the versions are a menu of their names, and the version's panel may fold to a strip
 	const hasMenu = open.length === 3 && room > 1;
 	const [isFolded, setFolded] = useVersionFolded();
@@ -449,15 +424,8 @@ export function ExperimentPage(props: {
 		(each) => !(isVersionFolded && each === "version"),
 	);
 	const { shares, lineAfter } = usePanelShares(panes);
-	/** Before any version, the row of the first panel is the conversation's. */
-	const conversation = hasVersions
-		? undefined
-		: experiment.conversations?.find(({ cases }) =>
-				cases.includes(row?.case ?? ""),
-			)?.id;
-	const opener = hasVersions ? name : conversation;
 	const lookFirst = usePanelTurn(frame, open, {
-		...(opener === undefined ? {} : { versions: opener }),
+		...(name === undefined ? {} : { versions: name }),
 		...(row === undefined ? {} : { version: row.id }),
 	});
 	const goTo = (
@@ -466,10 +434,11 @@ export function ExperimentPage(props: {
 		backTo?: keyof OpenRows,
 	) => {
 		lookFirst(opening, backTo);
+		setOpensItself(false);
 		onAddress(experimentAddressOf(next));
 	};
 	const latest = useRef("");
-	latest.current = experimentAddressOf(props.place);
+	latest.current = experimentAddressOf(place);
 	/** Another version, or this one against another: read before it is shown. A case open is closed, as it was this one's. */
 	const turnTo = async (pressed: ExperimentPlace) => {
 		const next = openedFrom(experiment, pressed, soFar.current, name);
@@ -480,23 +449,6 @@ export function ExperimentPage(props: {
 		if (latest.current !== from) return;
 		if ("value" in read) ahead.current = { path: to, detail: read.value };
 		goToVersion(next);
-	};
-	/** The original's replays of a conversation, the first of them opened: its pairs are read for it. */
-	const openAnswers = async (there: ConversationThere) => {
-		const from = latest.current;
-		const original = {
-			experiment: experiment.n,
-			version: experiment.versions.find((each) => each.original)?.name,
-		};
-		const to = pathOf(original);
-		const read = await readJson<ComparisonDetail>(to);
-		if (latest.current !== from || !("value" in read)) return;
-		const first = read.value.pairs.find((each) =>
-			there.cases.includes(each.case),
-		);
-		if (!first) return;
-		ahead.current = { path: to, detail: read.value };
-		goTo({ ...original, caseName: first.case }, { versions: there.id });
 	};
 	const openVersion = (pressed: ExperimentPlace) =>
 		goToVersion(openedFrom(experiment, pressed, soFar.current, name));
@@ -519,31 +471,12 @@ export function ExperimentPage(props: {
 		},
 	);
 	const closeDeepest = () => {
-		const above = placeAbove(props.place, hasVersions);
+		const above = placeAbove(place);
 		return above ? goTo(above) : onAddress("");
 	};
-	/** What the case panel steps through: the pairs listed; of the original, each case by its first replay, in the order
-	 * the conversations are listed in while no version is there. */
-	const placeListed = (each: PairRow) =>
-		(experiment.conversations ?? []).findIndex(({ cases }) =>
-			cases.includes(each.case),
-		);
-	const steps = isOriginal
-		? firstOfEach(listed).toSorted((a, b) => placeListed(a) - placeListed(b))
-		: listed;
-	const stepped = isOriginal
-		? steps.find((each) => each.case === row?.case)?.id
-		: pair;
-	/** Where a row listed opens: its pair; of the original, its case, all its replays there (F21). */
-	const placeOfRow = (id: string): ExperimentPlace => {
-		const shown = isOriginal && listed.find((each) => each.id === id);
-		return shown
-			? { ...version, caseName: shown.case }
-			: { ...version, pair: id };
-	};
 	const stepPair = (by: 1 | -1) => {
-		const next = pairAfter(steps, stepped, by);
-		if (next) goTo(placeOfRow(next));
+		const next = pairAfter(listed, pair, by);
+		if (next) goTo({ ...version, pair: next });
 		return next !== undefined;
 	};
 	/** The keyboard on the row one step on of the pairs listed, the first where it is on none. */
@@ -564,7 +497,7 @@ export function ExperimentPage(props: {
 		if (event.key === "Escape") return closeDeepest();
 		const by = STEP_OF_KEY[event.key];
 		if (by && (caseOpen ? stepPair(by) : stepRow(by))) event.preventDefault();
-		const [first] = steps;
+		const [first] = listed;
 		if (event.key === "Enter" && event.target === document.body && !caseOpen)
 			if (first) pairPressed.current(first.id);
 	};
@@ -575,20 +508,27 @@ export function ExperimentPage(props: {
 	}, []);
 	const pairPressed = useRef<(id: string) => void>(() => {});
 	pairPressed.current = (id) => {
-		const pressed = placeOfRow(id);
-		const isOpen = pressed.caseName
-			? pressed.caseName === row?.case
-			: id === pair;
-		if (isOpen) goTo(version);
-		else goTo(pressed, { version: id });
+		if (id === pair) goTo(version);
+		else goTo({ ...version, pair: id }, { version: id });
 	};
 	const onPair = useCallback((id: string) => pairPressed.current(id), []);
 
+	const shown = experiment.versions.find((each) => each.name === detail?.b);
 	const versionPanel = () =>
 		versionMiss ? (
 			<MissingVersion
 				name={version.version ?? ""}
 				miss={versionMiss}
+				onClose={() => goTo({ experiment: experiment.n })}
+			/>
+		) : detail && shown?.original ? (
+			<OriginalPanel
+				experiment={experiment}
+				original={shown}
+				detail={detail}
+				choice={choice}
+				pair={pair}
+				onPair={onPair}
 				onClose={() => goTo({ experiment: experiment.n })}
 			/>
 		) : detail ? (
@@ -647,8 +587,19 @@ export function ExperimentPage(props: {
 		`${of}/${caseOpen}`,
 		pairReading && "value" in pairReading ? pairReading.value : undefined,
 	);
-	const ownReplays =
+	const ownPairs =
 		detail?.pairs.filter((each) => each.case === row?.case) ?? NO_PAIRS;
+	const standings = useMemo(
+		() =>
+			detail &&
+			pairStandingsOf(detail.pairs, {
+				now: experiment.now,
+				a: detail.a,
+				b: detail.b,
+				inRound: versionRead?.inRound,
+			}),
+		[detail, experiment.now, versionRead?.inRound],
+	);
 	const caseRecorded = detail?.cases.find(
 		(each) => each.case === row?.case,
 	)?.recorded;
@@ -659,24 +610,24 @@ export function ExperimentPage(props: {
 					{row && (
 						<code>
 							{row.case} ·{" "}
-							{isOriginal
-								? countOf(replaysIn(ownReplays), "replay")
-								: `replay ${ownReplays.indexOf(row) + 1}`}
+							{(row.replays ?? [ownPairs.indexOf(row) + 1])
+								.map(replayNameOf)
+								.join(" · ")}
 						</code>
 					)}
-					{row && !isOriginal && (
+					{row && (
 						<Tag>
 							{pairStateOf(row, {
 								wave: waveOf(row, detail.pairs, versionRead?.waves) || 1,
-								unanswered: unansweredIn(experiment, detail),
+								standing: standings?.get(row.id),
 								hasFailed: Boolean(read?.a?.failed ?? read?.b?.failed),
 							})}
 						</Tag>
 					)}
 					<Steps
-						at={steps.findIndex((each) => each.id === stepped)}
-						of={steps.length}
-						what={isOriginal ? "case" : "pair"}
+						at={listed.findIndex((each) => each.id === pair)}
+						of={listed.length}
+						what="pair"
 						closes="case"
 						onStep={stepPair}
 						onClose={closeDeepest}
@@ -689,14 +640,6 @@ export function ExperimentPage(props: {
 				<Note>
 					{name} was not replayed on {caseName}.
 				</Note>
-			) : detail && isOriginal ? (
-				<OriginalAnswers
-					key={row?.case}
-					path={path ?? ""}
-					replays={ownReplays}
-					node={detail.node?.name}
-					onSample={onAddress}
-				/>
 			) : detail && read ? (
 				<PairView
 					key={pair}
@@ -709,7 +652,8 @@ export function ExperimentPage(props: {
 					onStep={setChosenStep}
 					onSample={onAddress}
 					readings={row?.readings}
-					isAsked={detail.comparison !== undefined}
+					isAsked={detail.comparison !== undefined && !row?.toReplay}
+					replays={row?.replays}
 					questions={questionsOf(detail)}
 				/>
 			) : pairReading && "problem" in pairReading ? (
@@ -719,22 +663,19 @@ export function ExperimentPage(props: {
 			)}
 		</>
 	);
-	const drawn: Record<Pane, { of: string; draw: () => ReactNode }> = {
+	const drawn: DrawnPanels = {
 		versions: {
 			of: `${experiment.n}`,
 			draw: () => (
 				<VersionsPanel
 					experiment={experiment}
 					shown={open.length > 1 ? name : undefined}
-					conversation={conversation}
-					onAnswers={openAnswers}
 					onPlace={openVersion}
 					// pressed as the page went to it by itself: the press meant to open it
 					onShown={() => {
 						if (performance.now() - wentAt.current > WENT_BY_ITSELF_MS)
 							closeDeepest();
 					}}
-					onAddress={onAddress}
 				/>
 			),
 		},
@@ -763,12 +704,7 @@ export function ExperimentPage(props: {
 					...(caseOpen
 						? [
 								{
-									name:
-										isOriginal && row
-											? row.case
-											: row
-												? `${row.case} ${pair}`
-												: caseOpen,
+									name: row ? `${row.case} ${pair}` : caseOpen,
 								},
 							]
 						: []),
@@ -785,9 +721,7 @@ export function ExperimentPage(props: {
 				ref={frame}
 				style={
 					{
-						"--xp-tracks": `${hasMenu ? "72px " : ""}${isVersionFolded ? "44px " : ""}${shares
-							.map((share) => `minmax(0, ${share}fr)`)
-							.join(" 9px ")}`,
+						"--xp-tracks": `${hasMenu ? "72px " : ""}${isVersionFolded ? "44px " : ""}${tracksOf(shares)}`,
 					} as CSSProperties
 				}
 			>
@@ -813,31 +747,7 @@ export function ExperimentPage(props: {
 						<code>{name}</code>
 					</div>
 				)}
-				{open.map((pane) => {
-					const at = panes.indexOf(pane);
-					return (
-						<Fragment key={pane}>
-							{at > 0 && (
-								// biome-ignore lint/a11y/useSemanticElements: a line the person moves, which no element is.
-								<div
-									className="xp-grip"
-									role="separator"
-									tabIndex={0}
-									aria-orientation="vertical"
-									aria-label={`width of the panel of ${panes[at - 1]}`}
-									aria-valuemin={0}
-									aria-valuemax={100}
-									aria-valuenow={Math.round((shares[at - 1] ?? 0) * 100)}
-									title="Drag, or press ← →, to resize. Double-click to reset."
-									{...lineAfter(at - 1)}
-								/>
-							)}
-							<Panel pane={pane} isShown={at >= 0} of={drawn[pane].of}>
-								{drawn[pane].draw()}
-							</Panel>
-						</Fragment>
-					);
-				})}
+				<Panels {...{ open, panes, shares, lineAfter, drawn }} />
 			</div>
 		</div>
 	);
@@ -864,26 +774,21 @@ function MissingVersion(props: {
 	);
 }
 
-/** How far a pair is, beside its name: `wave 2 · judged`, `with the judges`, `failed`. */
+/** How far a pair is, beside its name: `wave 2 · judged`, of the original's own `judged`, `with the judges`, `failed`. */
 const pairStateOf = (
-	{ toReplay, onLaterRubric, readings }: PairRow,
-	its: { wave: number; unanswered: Unanswered; hasFailed: boolean },
-): string =>
-	toReplay
-		? "not replayed yet"
-		: its.hasFailed
-			? "failed"
-			: onLaterRubric
-				? ON_LATER_RUBRIC
-				: !readings.length || readings.some(({ pending }) => pending)
-					? its.unanswered
-					: `wave ${its.wave} · judged`;
-
-/** Each case's first pair, in the order they are listed. */
-const firstOfEach = (pairs: ComparisonDetail["pairs"]) =>
-	pairs.filter(
-		(each, at) => pairs.findIndex(({ case: of }) => of === each.case) === at,
-	);
+	row: PairRow,
+	its: { wave: number; standing: PairStanding | undefined; hasFailed: boolean },
+): string | undefined =>
+	its.hasFailed && !row.toReplay
+		? "failed"
+		: row.toReplay ||
+				row.onLaterRubric ||
+				!row.readings.length ||
+				row.readings.some(({ pending }) => pending)
+			? its.standing
+			: row.replays
+				? "judged"
+				: `wave ${its.wave} · judged`;
 
 /** The version a place is of. */
 const nameIn = (

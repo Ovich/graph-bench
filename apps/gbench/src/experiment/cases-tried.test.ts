@@ -77,7 +77,12 @@ test("one recorded since: just recorded, to the original as well", async () => {
 	const shop = await onOneOfSeven();
 	recordConversations(shop.records, 1, { first: 7 });
 	expect((await untriedIn(shop, "v1"))?.at(-1)).toEqual(["r8", undefined]);
-	expect(await untriedIn(shop, "original")).toEqual([["r8", undefined]]);
+	// the original lists it with its own from the moment it is played, no replay asked (D18)
+	const { cases, untried } = await detailOf(shop, "original");
+	expect(untried).toBeUndefined();
+	expect(
+		cases.filter(({ pairs }) => pairs === 0).map((each) => each.case),
+	).toEqual(["r8"]);
 	expect(shown(shop, "v1").text).toContain(
 		"6 more ready: the original is judged on them; 1 just recorded",
 	);
@@ -226,6 +231,11 @@ test("judged in part: how many of all, those not tried and those only to judge a
 	expect(shown(shop, "v1").text).toContain(
 		"\n  partial: 1 of 7 cases, 1 of them picked. 6 replayed, not judged\n",
 	);
+	const v1 = Overview.of(shop.records).experiments[0]?.versions.at(-1);
+	expect([...(v1?.stands ?? [])].sort()).toEqual([
+		"judged",
+		...Array(6).fill("not judged"),
+	]);
 	shop.ways.wait = judges;
 	await shop.judged(shop.tryIt("v1", { cases: "all" }));
 	expect(partlyOf(shop, "v1")).toBeUndefined();
@@ -253,7 +263,7 @@ test("where each version stands on every case, by the case's place whatever the 
 	expect(at("v1")?.perCase?.ms).toBeGreaterThan(0);
 });
 
-test("replayed and not judged is neither judged nor not tried (#D37)", async () => {
+test("judged on an earlier rubric is judged, never not judged nor not tried (#D37)", async () => {
 	const shop = shopWith({ conversations: 7 });
 	open.push(shop);
 	await shop.start();
@@ -262,8 +272,8 @@ test("replayed and not judged is neither judged nor not tried (#D37)", async () 
 	await shop.judged(shop.tryIt("original", { cases: "7" }));
 	const v1 = Overview.of(shop.records).experiments[0]?.versions.at(-1);
 	expect([...(v1?.stands ?? [])].sort()).toEqual([
-		"not judged",
-		"not judged",
+		"judged",
+		"judged",
 		...Array(5).fill("not tried"),
 	]);
 });

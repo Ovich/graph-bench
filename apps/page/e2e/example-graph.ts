@@ -25,7 +25,7 @@ export async function needsExampleGraph(url: string | undefined, name: string) {
 }
 
 /**
- * Shows a graph from its rail row; a row folded under "<n> graphs with no run" (a server with many graphs) is unfolded
+ * Shows a graph from its rail row; a row folded ("<n> graphs with no run", "<n> not available now") is unfolded
  * first. A row moves into or out of that fold when its run count reaches or leaves 0 (a purge, a first run), on the
  * state poll after: so where it is is asked again until the click lands, never told once and trusted.
  */
@@ -34,7 +34,7 @@ export async function showGraph(page: Page, graphId: string) {
 	// the rail is drawn once the graphs are read: folded or not is told only then
 	await row.waitFor({ state: "attached" });
 	await expect(async () => {
-		const folded = page.locator("details.never:not([open])", { has: row });
+		const folded = page.locator("details.rail-fold:not([open])", { has: row });
 		if (await folded.count())
 			await folded.locator("> summary").click({ timeout: 2_000 });
 		await row.click({ timeout: 2_000 });

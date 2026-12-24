@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import type { ExperimentStage } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
-import { HaltWords, StageSteps, StageTrack } from "./stage";
+import { HaltWords, OriginalStages, StageSteps, StageTrack } from "./stage";
 
 const judged: ExperimentStage = {
 	at: 3,
@@ -65,14 +65,16 @@ test("the start's box says done; its tip when it started, ended and what it took
 		const [box = ""] = renderToStaticMarkup(
 			<StageSteps stage={stage} version="v1" confirmation={confirmation} />,
 		).split("<b>original replays</b>");
-		expect(box).toContain('<b>start</b><span class="count">done</span>');
+		expect(box).toMatch(
+			/<b>start<\/b><span class="count">done<span class="stage-time"[^>]*><span class="long">2 min · \d\d:00–\d\d:02</,
+		);
 		expect(box.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).toMatch(
-			/start · done started \w{3} 22 Dec, \d\d:00 ended \w{3} 22 Dec, \d\d:02 took 2 min/,
+			/start · done.* started \w{3} 22 Dec, \d\d:00 ended \w{3} 22 Dec, \d\d:02 took 2 min/,
 		);
 	}
 });
 
-test("V2-29: judge files waiting are said on the track, the brief's words, never a stalled 'last progress'", () => {
+test("V2-29: replays that wait for a judge say so in the box they wait at, never a stalled 'last progress'", () => {
 	const waiting: ExperimentStage = {
 		at: 3,
 		words: "judging v1 · 0 of 48 replays judged",
@@ -80,16 +82,12 @@ test("V2-29: judge files waiting are said on the track, the brief's words, never
 		of: 48,
 		unit: "replays judged",
 		since: "2026-12-22T10:00:00.000Z",
-		waiting: "3 judge files waiting: gbench judge",
 	};
-	const track = renderToStaticMarkup(<StageTrack stage={waiting} />);
-	expect(track).toContain("3 judge files waiting: gbench judge");
-	expect(track).not.toContain("last progress");
-	// at its head, in the box it waits at
 	const steps = renderToStaticMarkup(
-		<StageSteps stage={waiting} version="v1" />,
+		<StageSteps stage={waiting} version="v1" isJudgeAwaited />,
 	);
-	expect(steps).toContain("waits</dt><dd>3 judge files waiting: gbench judge");
+	expect(steps).toContain("waits</dt><dd>waiting for a judge");
+	expect(steps).not.toContain("last progress");
 });
 
 test("a version stopped says so in its row whole, in one line; at its head in the box it stopped at, with who acts next", () => {
@@ -170,21 +168,21 @@ test("V5-m3: what stopped a line says who acts next in a plain sentence", () => 
 	expect(textOf("person")).toBe("no key Next: your agent waits for your yes.");
 });
 
-test("D2-2: a line stopped with its judge files waiting says them as its next, in the experiment's words", () => {
+test("D2-2: a line stopped with its judge files waiting has a judge as its next", () => {
 	const said = renderToStaticMarkup(
 		<HaltWords
 			halt={{
 				cause: "12 files to judge and no judging agent asked for them in 60 s",
 				who: "agent",
 			}}
-			waiting="12 judge files waiting: gbench judge"
+			isJudgeAwaited
 		/>,
 	)
 		.replace(/<[^>]*>/g, " ")
 		.replaceAll(/\s+/g, " ")
 		.trim();
 	expect(said).toBe(
-		"12 files to judge and no judging agent asked for them in 60 s Next: 12 judge files waiting: gbench judge",
+		"12 files to judge and no judging agent asked for them in 60 s Next: your agent has the rest judged, with gbench judge.",
 	);
 });
 
@@ -291,7 +289,7 @@ test("V1-32, V1-29: the start under way, nothing else begun; then the original's
 	expect(
 		boxesOf({ start: { startedAt: began, endedAt: began }, times }),
 	).toEqual([
-		"done · start · done",
+		"done · start · done · 1 s · hh:mm",
 		"now · original replays · 0 of 3 replays",
 		"now · v1 replays · 0 of 3 replays",
 		"judging · —",
@@ -404,11 +402,12 @@ test("V1-49: the original with no line at work on it is under way nowhere: its r
 	const ownBoxes = (stage: Partial<ExperimentStage>, isAtRest: boolean) =>
 		[
 			...renderToStaticMarkup(
-				<StageSteps
+				<OriginalStages
 					stage={{ at: 1, words: "", ...stage }}
-					version="original"
-					isOriginal
 					isAtRest={isAtRest}
+					app={null}
+					cases={null}
+					toCome={{ replays: "", judging: "" }}
 				/>,
 			).matchAll(
 				/<div class="(\w*)"[^>]*--share:([\d.]+)%[^>]*><b>([^<]+)<\/b><span class="count">([^<]+)(<span class="stage-time")?/g,
@@ -422,17 +421,17 @@ test("V1-49: the original with no line at work on it is under way nowhere: its r
 		start: { startedAt: began, endedAt: began },
 		times: [{ ...replays(1, 9, 12), startedAt: began }],
 	};
-	expect(ownBoxes(left, false)[1]).toBe(
+	expect(ownBoxes(left, false)[0]).toBe(
 		"now · original replays · 9 of 12 replays · 75% · timed",
 	);
-	expect(ownBoxes(left, true).slice(1)).toEqual([
+	expect(ownBoxes(left, true)).toEqual([
 		" · original replays · 9 of 12 replays · 75%",
 		" · judging · — · 0%",
 	]);
 	// its line ended before its server was up
 	expect(
 		ownBoxes({ done: 0, of: 12, start: { startedAt: began } }, true)[0],
-	).toBe(" · start · not started · 0%");
+	).toBe(" · your app · not started · 0%");
 });
 
 test("D43: a version judged against another names that one's replays, never the original's", () => {

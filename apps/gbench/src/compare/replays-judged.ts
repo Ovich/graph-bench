@@ -10,6 +10,7 @@ import type {
 	JudgeFileRecord,
 	RecordsReader,
 } from "../records";
+import { withItself } from "./drawn-pairs";
 import { answersNameOf } from "./judge-files";
 import { handedIn } from "./judge-turns";
 
@@ -17,18 +18,38 @@ import { handedIn } from "./judge-turns";
 interface ReplayRead {
 	sample: string;
 	pair: DrawnPair;
+	/** Left over in its case, read by itself (runs-cases-waves#D29). */
+	isAlone?: true;
 }
 
 const replaysRead = ({
 	selfCheck,
 	pairs,
-}: Pick<ComparisonSetup, "selfCheck" | "pairs">): ReplayRead[] =>
-	pairs.flatMap((pair) =>
+	alone = [],
+	criteria,
+}: Pick<
+	ComparisonSetup,
+	"selfCheck" | "pairs" | "alone" | "criteria"
+>): ReplayRead[] => [
+	...pairs.flatMap((pair) =>
 		(selfCheck ? [pair.a, pair.b] : [pair.b]).map((sample) => ({
 			sample,
 			pair,
 		})),
-	);
+	),
+	// where judges read two side by side and no output by itself, none is given it
+	...(criteria.every(({ grader }) => grader === "programmatic") ||
+	criteria.some(
+		({ grader }) => grader !== "pairwise" && grader !== "programmatic",
+	)
+		? alone
+		: []
+	).map((each) => ({
+		sample: each.sample,
+		pair: withItself(each),
+		isAlone: true as const,
+	})),
+];
 
 /** One thing asked of a judge: its name in the records, its file. */
 interface Asked {
@@ -79,11 +100,12 @@ const answersOf = (records: RecordsReader, n: number) =>
 export function replaysJudged(
 	records: RecordsReader,
 	{ n, setup }: ComparisonRecord,
-): { pair: string; isJudged: boolean }[] {
+): { pair: string; sample: string; isJudged: boolean }[] {
 	const answered = answersOf(records, n);
 	const asked = askedIn(setup);
 	return replaysRead(setup).map((replay) => ({
 		pair: replay.pair.id,
+		sample: replay.sample,
 		isJudged: askedOfReplay(asked, setup, replay).every(({ key }) =>
 			answered.has(key),
 		),
@@ -124,6 +146,8 @@ export function replaysAskedAgain(setup: ComparisonSetup): {
 const SHORT = {
 	same: "same answer twice, judged once",
 	together: "side by side, two of its replays read together",
+	once: "left over in its case, read once",
+	noOther: "left over in its case, no other beside it",
 	failed: "on replays that failed, no judge asked",
 	unread: "not read whole by any judge",
 	nothing: "nothing to read, no judge asked",
@@ -166,13 +190,19 @@ export function judgingSumOf(
 	const short: Record<Short, number> = {
 		same: 0,
 		together: 0,
+		once: 0,
+		noOther: 0,
 		failed: 0,
 		unread: 0,
 		nothing: 0,
 	};
 	const seen = new Set<string>();
 	/** Two judgments, `on` a pair or one each on its sides: those asked, and why any is not. */
-	const take = (reading: string, ons: string[], { pair }: ReplayRead) => {
+	const take = (
+		reading: string,
+		ons: string[],
+		{ pair, isAlone }: ReplayRead,
+	) => {
 		const its = ons.flatMap((on) =>
 			asked.on(on).filter(({ file }) => file.reading === reading),
 		);
@@ -187,16 +217,22 @@ export function judgingSumOf(
 		if (lacks <= 0) return;
 		const isIn = (which: ReadonlySet<string>) =>
 			[pair.id, ...ons].some((on) => which.has(answerKey(reading, on)));
+		const leftOver = its.length ? "once" : "noOther";
+		const isSideBySide = questions.some(
+			({ name, grader }) => name === reading && grader === "pairwise",
+		);
 		const why = isIn(settled)
 			? "same"
 			: isIn(failed)
 				? "failed"
-				: !isIn(leftOut) &&
-						setup.unreadWhole?.some(
-							(each) => each.reading === reading && each.case === pair.case,
-						)
-					? "unread"
-					: "nothing";
+				: isAlone && (its.length || isSideBySide)
+					? leftOver
+					: !isIn(leftOut) &&
+							setup.unreadWhole?.some(
+								(each) => each.reading === reading && each.case === pair.case,
+							)
+						? "unread"
+						: "nothing";
 		short[why] += lacks;
 	};
 	for (const replay of judged)

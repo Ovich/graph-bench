@@ -12,13 +12,11 @@ export const casesIn = (stands: Stands, stand: CaseStand): number =>
 const nameOf = (version: string) =>
 	version === "original" ? "the original" : version;
 
-/** `running`, `not tried by v1`: a stand as it is said of a version. A case of the wave at work runs until it is judged. */
-export const standWords = (stand: CaseStand, version: string): string =>
-	stand === "not tried"
-		? `not tried by ${nameOf(version)}`
-		: stand === "in this wave"
-			? "running"
-			: stand;
+/** `not tried by v1`: a stand as it is said of a version; one of the wave at work, still to be judged, runs. */
+export function standWords(stand: CaseStand, version: string): string {
+	if (stand === "not tried") return `not tried by ${nameOf(version)}`;
+	return stand === "in this wave" ? "running" : stand;
+}
 
 const CLASSES: Record<CaseStand, string> = {
 	judged: "done",
@@ -37,20 +35,23 @@ export function CaseCover(props: {
 	version: string;
 	stands: Stands;
 	cases: OverviewExperiment["everyCase"];
+	/** Runs of the app being recorded, no case yet: a square more each, after them. */
+	recording?: readonly { opens: string }[] | undefined;
 	/** Over the list of cases: larger than in a row. */
 	isLarge?: boolean;
 }) {
-	const { version, stands, cases = [] } = props;
+	const { version, stands, cases = [], recording = [] } = props;
 	return (
 		<span
 			className={props.isLarge ? "case-cover large" : "case-cover"}
 			data-component="CaseCover"
 			role="img"
-			aria-label={ORDER.filter((stand) => stands.includes(stand))
-				.map(
+			aria-label={[
+				...ORDER.filter((stand) => stands.includes(stand)).map(
 					(stand) => `${casesIn(stands, stand)} ${standWords(stand, version)}`,
-				)
-				.join(", ")}
+				),
+				...(recording.length ? [`${recording.length} being recorded`] : []),
+			].join(", ")}
 		>
 			{stands.map((stand, at) => {
 				const its = cases[at];
@@ -65,6 +66,13 @@ export function CaseCover(props: {
 					/>
 				);
 			})}
+			{recording.map(({ opens }) => (
+				<i
+					key={`recording ${opens}`}
+					className="now"
+					title={`“${opens}” · being recorded`}
+				/>
+			))}
 		</span>
 	);
 }

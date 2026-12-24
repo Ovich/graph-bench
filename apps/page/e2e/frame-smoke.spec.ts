@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 // GB_BASE_URL is the bench's plain page address (index#1242 A).
 const baseUrl = process.env.GB_BASE_URL;
 
-test("the frame renders in both themes, shows the empty state, and says when the bench stops", async ({
+test("the frame renders in both themes, opens on the experiment's frame, and says when the bench stops", async ({
 	page,
 }) => {
 	test.skip(!baseUrl, "GB_BASE_URL is not set");
@@ -19,21 +19,13 @@ test("the frame renders in both themes, shows the empty state, and says when the
 	const html = page.locator("html");
 	await expect(page.getByTestId("app-shell")).toBeVisible();
 	await expect(html).toHaveAttribute("data-theme", "light");
-	// the smoke's folder has no langgraph.json: an app project (app-project#1261), so no server advice. Since T126 the
-	// page says the CLI's own lines (bare gbench's "app project: …" and "store capture: …"), each on a line of its own
-	const empty = page.getByTestId("empty-state");
-	await expect(empty).toContainText("app project: no run yet;");
-	await expect(page.getByTestId("empty-store-capture")).toContainText(
-		"store capture:",
+	// nothing recorded: the first of the moments before a version, the person's turn (runs-cases-waves#D36)
+	const empty = page.getByTestId("overview-empty");
+	await expect(empty).toBeVisible();
+	await expect(page.getByTestId("now-line")).toContainText(
+		"Tell your agent what should get better in your app.",
 	);
-	const [said, storeLine] = await Promise.all([
-		empty.evaluate((node) => node.firstChild?.textContent ?? ""),
-		page.getByTestId("empty-store-capture").boundingBox(),
-	]);
-	expect(said).toMatch(/^app project: /);
-	const emptyBox = await empty.boundingBox();
-	// the store capture line below the app project line, never run on after it
-	expect((storeLine?.y ?? 0) > (emptyBox?.y ?? 0)).toBe(true);
+	// the smoke's folder has no langgraph.json: an app project (app-project#1261), so no server advice
 	await expect(page.getByTestId("sources-line")).toContainText(
 		"app project: no run yet",
 	);
@@ -54,7 +46,7 @@ test("the frame renders in both themes, shows the empty state, and says when the
 	await expect(banner).toContainText("The bench is not answering since");
 	await expect(banner).not.toContainText("gbench");
 	await expect(banner.getByTestId("try-now")).toBeVisible();
-	await expect(page.getByTestId("empty-state")).toBeVisible();
+	await expect(empty).toBeVisible();
 
 	expect(consoleErrors).toEqual([]);
 });

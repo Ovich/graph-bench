@@ -186,6 +186,8 @@ export function byWaveOf(
 			seen.set(name, at + 1);
 			placeOfPair.set(id, `${name}\n${isOriginal ? 2 * at + 1 : at}`);
 		}
+		for (const { case: name, sample } of setup.alone ?? [])
+			placeOfPair.set(sample, `${name}\n${2 * (seen.get(name) ?? 0)}`);
 		const replays = Compare.replaysJudged(records, judgedIn).map(
 			({ pair, isJudged }) => ({
 				place: placeOfPair.get(pair) ?? "",

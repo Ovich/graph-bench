@@ -26,10 +26,9 @@ import {
 import { IntervalCell } from "./interval-graph";
 import { IntervalHead } from "./interval-tips";
 import {
-	groupsOf,
 	mainQuestionOf,
+	questionGroupsOf,
 	questionsOf,
-	TO_IMPROVE,
 	verdictsOf,
 } from "./questions";
 import { resultDetailsOf } from "./result-details";
@@ -152,14 +151,9 @@ export function criterionColumnsOf(
 		(cell: (verdict: CriterionVerdict) => ReactNode) =>
 		(verdict: CriterionVerdict) =>
 			hasResult(verdict) && cell(verdict);
-	/** The original against itself got neither better nor worse: its band alone is read. */
-	const isItself = a === b;
-	const countOf = (way: Way) => (verdict: CriterionVerdict) =>
-		!isItself && <Count {...{ way, verdict, choice, onShow }} />;
-	const scored =
-		(cell: (verdict: CriterionVerdict) => ReactNode) =>
-		(verdict: CriterionVerdict) =>
-			!isItself && withResult(cell)(verdict);
+	const countOf = (way: Way) => (verdict: CriterionVerdict) => (
+		<Count {...{ way, verdict, choice, onShow }} />
+	);
 	const resultCell = withResult((verdict) => {
 		const { word, mark, tone } = resultOf(verdict);
 		return (
@@ -214,7 +208,7 @@ export function criterionColumnsOf(
 				"A change from −100 to +100, 0 none: how much more often judges prefer this version than not, or its difference in grade or pass rate over how far it can move",
 			holds: "num",
 			room: isWide ? 52 : 44,
-			cell: scored((verdict) => (
+			cell: withResult((verdict) => (
 				<span title={scoreToldOf(verdict, a, b)}>{figureOf(verdict)}</span>
 			)),
 		},
@@ -225,15 +219,13 @@ export function criterionColumnsOf(
 			head: (
 				<>
 					Criterion
-					{!isItself && (
-						<span className="on-part">
-							{" "}
-							{form === "whole" ? inReplays : onCases}
-						</span>
-					)}
+					<span className="on-part">
+						{" "}
+						{form === "whole" ? inReplays : onCases}
+					</span>
 				</>
 			),
-			...(isItself || form === "whole" ? {} : { title: inReplays }),
+			...(form === "whole" ? {} : { title: inReplays }),
 			isKey: true,
 			stays: true,
 			// never cut, never broken: a name is read whole on its line
@@ -270,28 +262,23 @@ export function criterionColumnsOf(
 				: {}),
 			// SH3-10, V6-1: one not judged yet in the CLI's word. Its cell holds room for the widest it says from the first
 			// replay on, so that nothing beside it moves as it changes
-			cell: (verdict) =>
-				!isItself && (
-					<span className="xp-room" data-room={WIDEST_RESULT}>
-						{verdict.standing === "not judged yet" ? (
-							<span>
-								<span className="xp-mute">· </span>
-								{NOT_JUDGED}
-							</span>
-						) : (
-							resultCell(verdict)
-						)}
-					</span>
-				),
+			cell: (verdict) => (
+				<span className="xp-room" data-room={WIDEST_RESULT}>
+					{verdict.standing === "not judged yet" ? (
+						<span>
+							<span className="xp-mute">· </span>
+							{NOT_JUDGED}
+						</span>
+					) : (
+						resultCell(verdict)
+					)}
+				</span>
+			),
 		},
 		...(form === "uncounted" ? [] : counted),
 		{
 			key: "interval",
-			head: (
-				<IntervalHead
-					{...(isItself || form !== "whole" ? {} : { on: onCases })}
-				/>
-			),
+			head: <IntervalHead {...(form === "whole" ? { on: onCases } : {})} />,
 			fills: true,
 			least: INTERVAL_LEAST[form],
 			hasHeadInOneLine: form !== "uncounted",
@@ -367,18 +354,6 @@ export function CriterionGrid(props: GridProps) {
 			const need = measured[each];
 			return need === undefined || width === 0 || need <= width + 1;
 		}) ?? "uncounted";
-	const [first, ...others] = groupsOf(
-		verdictsOf(props.detail),
-		props.detail.experiment,
-		({ reading }) => props.detail.firstAsked?.includes(reading) ?? false,
-	);
-	// what is being improved needs no name over it: it comes first, larger
-	const groups = [
-		...(first
-			? [first.name === TO_IMPROVE ? { rows: first.rows } : first]
-			: []),
-		...others,
-	];
 	return (
 		<div
 			ref={ref}
@@ -394,7 +369,7 @@ export function CriterionGrid(props: GridProps) {
 						setLeast({ names, of: { ...measured, [form]: need } });
 				}}
 				columns={criterionColumnsOf(props, form)}
-				groups={groups}
+				groups={questionGroupsOf(props.detail)}
 				keyOf={({ reading }) => reading}
 			/>
 		</div>

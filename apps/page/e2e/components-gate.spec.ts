@@ -31,10 +31,9 @@ const PLACES = {
 		"record-toggle",
 		"experiments-nav",
 		"SpendingCap",
-		"server-row",
-		"capture-status",
 		"graph-row",
 		"sources-status",
+		"MenuEdge",
 		"top-bar",
 		"graph-switcher",
 		"run-picker",
@@ -128,20 +127,15 @@ const PLACES = {
 		"JudgesWords",
 		"CallList",
 		"ContextDiff",
-		"ExperimentSetup",
-		"SetupCases",
-		"SetupCaseGrid",
-		"SetupQuestions",
+		"Rubric",
 		"QuestionGrid",
 		"CalibrationScreen",
 		"CalibrationLabel",
 	],
-	noGraph: ["no-graph-yet", "start-command"],
 	emptyState: ["empty-state"],
 	runFailed: ["run-failed-banner"],
 	interrupted: ["interrupt-pill"],
 	notServed: ["not-served-banner"],
-	serverDown: ["server-last-seen"],
 } as const;
 
 type Place = keyof typeof PLACES;
@@ -496,10 +490,9 @@ test("the shell and the tools carry every named component", async ({
 	await page.keyboard.press("Escape");
 	await expect(page.getByTestId("panel-case")).toBeHidden();
 	await expect(page.getByTestId("address-bar")).toContainText("compare:1");
+	// the rubric opens on the experiment's own screen
 	await goTo(page, "exp:1/setup");
-	// the setup reads its experiment first ("reading exp:1…", the one loader)
-	await expect(page.getByTestId("experiment-setup")).toBeVisible();
-	await page.waitForTimeout(800);
+	await page.getByRole("button", { name: "Rubric", exact: true }).click();
 	await seen(page, "experiments");
 	await goTo(page, "exp:1/calibration");
 	await expect(
@@ -509,7 +502,7 @@ test("the shell and the tools carry every named component", async ({
 	await seen(page, "experiments");
 });
 
-test("the no-graph-yet state shows the start command the bench read", async ({
+test("with no graph and no run, the page opens on the experiment's frame, the person's turn (runs-cases-waves#D36)", async ({
 	page,
 }) => {
 	// Nothing attached and nothing done yet: the instance's own Activity says what it did, so it is stood in for as well.
@@ -524,21 +517,15 @@ test("the no-graph-yet state shows the start command the bench read", async ({
 			json: {
 				...real,
 				servers: [],
-				// nothing recorded either: a run recorded is landed on (L-a), never the empty state
+				// nothing recorded either: a run recorded is landed on (L-a)
 				notAttached: [],
 				runs: [],
-				langgraphConfig: {
-					configFile: "langgraph.json",
-					language: "js",
-					graphs: ["agent_js"],
-					startCommand: "npx @langchain/langgraph-cli dev",
-				},
 			},
 		});
 	});
 	await page.goto(linkOf());
-	await expect(page.locator('[data-component="start-command"]')).toBeVisible();
-	await seen(page, "noGraph");
+	await expect(page.getByTestId("overview-empty")).toBeVisible();
+	await expect(page.getByTestId("now-line")).toContainText("Your turn");
 	await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
@@ -551,7 +538,7 @@ test("the keyboard: a tip on focus, what opened has the keys, the first j opens 
 	await showGraph(page, "agent_js");
 	await goTo(page, "agent_js/ok");
 	await page.getByTestId("tool-tab-state").click();
-	// D1-3: Tab from the page's top; the budget, a server's row, a tool tab and the address bar say their words in a tip
+	// D1-3: Tab from the page's top; the budget, the servers' line, a tool tab and the address bar say their words in a tip
 	await page.locator("body").click({ position: { x: 600, y: 5 } });
 	const tipped = new Set<string>();
 	for (let stop = 0; stop < 80; stop++) {
@@ -573,7 +560,7 @@ test("the keyboard: a tip on focus, what opened has the keys, the first j opens 
 	expect([...tipped]).toEqual(
 		expect.arrayContaining([
 			"SpendingCap",
-			"server-row",
+			"sources",
 			"tool-tab-calls",
 			"address-bar",
 		]),
@@ -608,27 +595,21 @@ test("the keyboard: a tip on focus, what opened has the keys, the first j opens 
 	expect(await here.evaluate((on) => on.matches(":focus-visible"))).toBe(true);
 });
 
-test("a server that stops is said in its menu row as bare gbench says it, no banner over the screen (T50, T126)", async ({
+test("a server that stops is said at the menu's foot, no banner over the screen (T50, T126)", async ({
 	page,
 }) => {
 	await page.goto(linkOf());
 	await showGraph(page, "agent_js");
 	stopStarted();
-	// T126: the row says what bare gbench says of the server, never words of its own; IS-3: down, what it served when
-	// last seen, never "not served now", calmly in the row (a plain line, no error look), no banner over the screen
-	const lastSeen = page.locator('[data-component="server-last-seen"]');
-	await expect(lastSeen).toContainText(/^last seen serving \d+ graphs?/, {
-		timeout: 30_000,
-	});
-	await expect(lastSeen).not.toHaveClass(/warn|err/);
-	await expect(
-		page.locator('[data-component="server-not-served"]'),
-	).toHaveCount(0);
-	await expect(page.locator('[data-component="server-restart"]')).toHaveCount(
-		0,
+	// IS-3: down, what it served when last seen, on hover; calmly, no banner over the screen
+	const sources = page.getByTestId("sources");
+	await expect(sources).toHaveAttribute(
+		"title",
+		/stopped.*last seen serving \d+ graphs?/s,
+		{ timeout: 30_000 },
 	);
+	await expect(sources).not.toContainText("restarting");
 	await expect(page.getByTestId("graph-state-banner")).toHaveCount(0);
-	await seen(page, "serverDown");
 });
 
 test("every name of the page was found in its place", () => {

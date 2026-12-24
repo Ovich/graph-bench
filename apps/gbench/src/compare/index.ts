@@ -38,12 +38,18 @@ import {
 	judgesHomeOf,
 } from "./judge-files";
 import { handOut, isGivenUp, isOut } from "./judge-turns";
-import { filesToJudge, filesToJudgeByVersion, waitingFiles } from "./judging";
+import {
+	comparisonsToJudge,
+	filesToJudge,
+	filesToJudgeByVersion,
+	waitingFiles,
+} from "./judging";
 import { givesOn, readSizeText } from "./question-tries";
 import { judgingSumOf, judgmentsIn, replaysJudged } from "./replays-judged";
 import { readerError, readerFileOf, samplesRead } from "./sample-reading";
 import { couldHideOf } from "./settles";
 import { notOutgrown, verdictBarOf } from "./verdict-bar";
+import { ownAnswersOf } from "./verdicts";
 
 export {
 	type CalibratedExperiment,
@@ -60,7 +66,12 @@ export { isComparisonAddress, showComparisonAnswer } from "./comparison-show";
 export { type Confirmation, confirmationOf } from "./confirmation";
 export { pairNamesOf } from "./drawn-pairs";
 export type { HandedOut } from "./judge-turns";
-export { ordersOf, pairAnswersOf, pairRowsOf } from "./pair-answers";
+export {
+	aloneRowsOf,
+	ordersOf,
+	pairAnswersOf,
+	pairRowsOf,
+} from "./pair-answers";
 export { readableReplayOf } from "./readable-replay";
 export { caseStoreView, storeViewLines, storeViewOf } from "./store-view";
 
@@ -150,6 +161,7 @@ export const Compare = {
 		pairs: ComparisonRecord["setup"]["pairs"],
 	) => verdictsRead(records, comparison, { ...comparison.setup, pairs }),
 	waitingFiles,
+	comparisonsToJudge,
 	filesToJudge,
 	filesToJudgeByVersion,
 	handOut,
@@ -228,6 +240,9 @@ export const Compare = {
 		const record = records.comparisons.get(n);
 		return record ? comparisonState(records, record) : undefined;
 	},
+	/** What a version against itself answered on each question that compares no two sides. */
+	ownAnswersOf: (records: RecordsReader, { n, setup }: ComparisonRecord) =>
+		ownAnswersOf(setup, records.comparisons.judgements(n)),
 	/**
 	 * One tick of the instance's judge watch: the answers judges wrote since, recorded for every recent comparison whose
 	 * files are not all in, so the page fills in as they finish. Returns the comparisons that gained answers.

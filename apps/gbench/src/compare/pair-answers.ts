@@ -8,10 +8,12 @@ import type {
 } from "@graph-bench/contracts";
 import type {
 	ComparisonRecord,
+	DrawnPair,
 	JudgedSide,
 	JudgementRecord,
 	RecordsReader,
 } from "../records";
+import { pairsRead, withItself } from "./drawn-pairs";
 import { answersNameOf } from "./judge-files";
 
 /** Where an answer lands: its pair, and its side there (or the pair itself, for a pick). */
@@ -23,7 +25,7 @@ interface Landing {
 
 /** Where each answer of the comparison lands, and the pairs every judge's item is on, by its key (`<from>\n<item>`). */
 function landingsOf(comparison: ComparisonRecord) {
-	const { pairs, files } = comparison.setup;
+	const { pairs, alone = [], files } = comparison.setup;
 	const bySample = new Map<string, Landing[]>();
 	const land = (sample: string, landing: Landing) =>
 		bySample.set(sample, [...(bySample.get(sample) ?? []), landing]);
@@ -32,6 +34,7 @@ function landingsOf(comparison: ComparisonRecord) {
 		land(pair.a, { pair: pair.id, side: isShared ? "both" : "a" });
 		if (!isShared) land(pair.b, { pair: pair.id, side: "b" });
 	}
+	for (const { sample } of alone) land(sample, { pair: sample, side: "a" });
 	const byItem = new Map<string, Landing[]>();
 	for (const file of files)
 		for (const item of file.items) {
@@ -96,13 +99,13 @@ function answersByPair(
 	return byPair;
 }
 
-/** One pair's answers, every one; undefined when the comparison has no such pair. */
+/** One pair's answers, or those on a replay left alone, by its id, every one; undefined when the comparison has no such pair. */
 export function pairAnswersOf(
 	records: Pick<RecordsReader, "comparisons">,
 	comparison: ComparisonRecord,
 	pairId: string,
 ): PairJudgement[] | undefined {
-	if (!comparison.setup.pairs.some((each) => each.id === pairId))
+	if (!pairsRead(comparison.setup).some((each) => each.id === pairId))
 		return undefined;
 	return answersByPair(records, comparison).get(pairId) ?? [];
 }
@@ -181,14 +184,27 @@ function pendingIn(
 }
 
 /** Every pair of the comparison with its answers summed per reading, in the draw's order. */
-export function pairRowsOf(
+export const pairRowsOf = (
 	records: Pick<RecordsReader, "comparisons">,
 	comparison: ComparisonRecord,
+): PairRow[] => rowsOn(records, comparison, comparison.setup.pairs);
+
+/** The same of each replay left alone, by its id: nothing on a question side by side, which has no other to show beside it. */
+export const aloneRowsOf = (
+	records: Pick<RecordsReader, "comparisons">,
+	comparison: ComparisonRecord,
+): PairRow[] =>
+	rowsOn(records, comparison, (comparison.setup.alone ?? []).map(withItself));
+
+function rowsOn(
+	records: Pick<RecordsReader, "comparisons">,
+	comparison: ComparisonRecord,
+	pairs: readonly DrawnPair[],
 ): PairRow[] {
 	const { criteria } = comparison.setup;
 	const byPair = answersByPair(records, comparison);
 	const pending = pendingIn(records, comparison);
-	return comparison.setup.pairs.map((pair) => {
+	return pairs.map((pair) => {
 		const answers = byPair.get(pair.id) ?? [];
 		return {
 			id: pair.id,

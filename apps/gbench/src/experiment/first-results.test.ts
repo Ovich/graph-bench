@@ -262,12 +262,12 @@ test("rule 8: the original alone: its answers with no question; against itself o
 		b: "original",
 		conversations: 2,
 		// r2 was recorded before r1: its pairs are named first
-		pairs: [4, 5, 6, 1, 2, 3].map((at) => ({ id: `p${at}`, readings: [] })),
+		pairs: [4, 6, 1, 3].map((at) => ({ id: `p${at}`, readings: [] })),
 	});
 	const pair = (await (
 		await replayPairResponse(shop.records, "1", "original", "p1")
 	).json()) as { a?: unknown; b?: unknown };
-	expect([pair.a !== undefined, pair.b]).toEqual([true, undefined]);
+	expect([pair.a, pair.b].every(Boolean)).toBe(true);
 
 	shop.write(
 		FILE.replace(
@@ -279,7 +279,7 @@ test("rule 8: the original alone: its answers with no question; against itself o
 	expect(linesOf(five)[0]).toBe(
 		"exp:1 · original · on 5 cases, 3 replays, against itself",
 	);
-	expect(five.text).toMatch(/facts \(judge\): .*yes in 10 of 10 judged/);
+	expect(five.text).toMatch(/facts \(judge\): .*yes in 15 of 15 judged/);
 	expect(linesOf(five)[1]).toMatch(
 		/^ {2}says when \(judge\): the original against itself −\d+ to \+\d+$/,
 	);
@@ -290,11 +290,11 @@ test("rule 8: the original alone: its answers with no question; against itself o
 	expect(twelve.text).toMatch(
 		/\n {2}says when \(judge\): the original against itself −\d+ to \+\d+\n/,
 	);
-	expect(twelve.text).toMatch(/facts \(judge\): .* · yes in 24 of 24 judged/);
+	expect(twelve.text).toMatch(/facts \(judge\): .* · yes in 36 of 36 judged/);
 	const stage = versionSeen(shop, "original")?.stage;
 	expect(stage).toMatchObject({ at: 3, words: "original judged" });
 	expect(stage?.times?.map(({ at }) => at)).toEqual([1, 3]);
-	expect(show(shop, "original").text).toContain("yes in 24 of 24 judged");
+	expect(show(shop, "original").text).toContain("yes in 36 of 36 judged");
 	expect(shop.sent).toHaveLength(36);
 	const refused = await shop.tryIt("original", { against: "v1" });
 	expect(refused.text).toContain("original is judged against itself alone");

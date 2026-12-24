@@ -6,6 +6,7 @@ import {
 	type ExperimentState,
 	type ExperimentsOverview,
 	hasResult,
+	type NowDoing,
 	type OverviewComparison,
 	type OverviewExperiment,
 	type OverviewVersion,
@@ -25,6 +26,7 @@ import { conversationsOf, everyCaseOf } from "./conversations-there";
 import { originalIn, referenceOf, stateOf } from "./experiment-state";
 import { Halts } from "./halts";
 import { heldReplays } from "./held-replays";
+import { ASKED_LATELY_MS, nowDoing } from "./now-doing";
 import { isForJudges, itselfOf } from "./original-alone";
 import { isJudgesStop } from "./scored";
 import { setupsHeld, setupsOf } from "./setups";
@@ -39,6 +41,7 @@ import {
 	comparisonOf,
 	comparisonsShown,
 	comparisonTimesOf,
+	isJudged,
 	newestComparisonOf,
 } from "./standing-comparison";
 import {
@@ -51,6 +54,7 @@ import {
 } from "./version-standing";
 import { addedByWave, wantedOf, wavesOf } from "./waves";
 import { Work } from "./work";
+import { yourTurnOf } from "./your-turn";
 
 /** An experiment as its own tables say it. */
 export type ExperimentShown = Omit<
@@ -420,11 +424,15 @@ function haltOn(
 		!Compare.filesToJudge(records, n, Work.judgedFor(records)).length
 	)
 		return undefined;
+	const { cause, at } = halt;
+	// the budget it wanted was given since: its line is the agent's to type again
+	if (Halts.isBudgets(halt) && !Halts.waitsForBudget(records, halt))
+		return { cause, who: "agent", at };
 	return {
-		cause: halt.cause,
+		cause,
 		...(halt.next ? { next: halt.next } : {}),
 		who: halt.who ?? "agent",
-		at: halt.at,
+		at,
 	};
 }
 
@@ -579,7 +587,14 @@ function experimentShown(
 		(
 			state.versions.find(
 				({ name }) => /^(\S+?)(?:'s)?(?: |$)/.exec(halt.cause)?.[1] === name,
-			) ?? state.versions.findLast((_, at) => standings[at] !== undefined)
+			) ??
+			state.versions.findLast((_, at) => {
+				const standing = standings[at];
+				// the original alone, with all it was asked in, did not stop: the first version did, before it joined
+				return (
+					standing && (state.versions.length > 1 || standing.done < standing.of)
+				);
+			})
 		)?.name;
 	const shown = state.versions.map(
 		({ name, original, commit }, at): OverviewVersion => {
@@ -674,7 +689,14 @@ function experimentShown(
 					: {}),
 				...(waves.length > 1 ? { waves } : {}),
 				// those that confirm it are none of its list
-				...(progress && round && !original && !Work.isConfirming(records)
+				...(progress &&
+				round &&
+				// a version's line asks the original for replays on its own cases
+				!(
+					original &&
+					state.versions.some((each) => !each.original && isAtWork(each.name))
+				) &&
+				!Work.isConfirming(records)
 					? { inRound: round.map((each) => each.case) }
 					: {}),
 			};
@@ -751,7 +773,7 @@ function experimentShown(
 
 /** What a line is doing, and a minute more of it while in flight (how long they have been out is said by the minute). */
 const workMarkOf = (records: Records): string =>
-	`${Work.isUnderway(records)} ${Work.doing(records)} ${Work.judgedFor(records)}${Work.isUnderway(records) ? ` ${Math.floor(Date.now() / 60_000)}` : ""}`;
+	`${Work.markOf(records)} ${Work.doing(records)} ${Work.judgedFor(records)} ${Work.isJudgeInLoop(records, ASKED_LATELY_MS)}${Work.isUnderway(records) ? ` ${Math.floor(Date.now() / 60_000)}` : ""}`;
 
 /** Every experiment as the list shows it, newest first. */
 const experimentsShown = (records: RecordsReader): ExperimentShown[] =>
@@ -759,6 +781,31 @@ const experimentsShown = (records: RecordsReader): ExperimentShown[] =>
 		.list()
 		.map((each) => experimentShown(records, each))
 		.sort((one, other) => other.n - one.n);
+
+/**
+ * The name of the version to come, while the original stands alone: once it is judged, or replayed where no judge is to be
+ * asked, there is something to measure a version from.
+ */
+function nextToComeOf(
+	records: Records,
+	record: ExperimentRecord,
+): string | undefined {
+	if (record.ended || record.setup.versions.length > 1) return undefined;
+	const original = originalIn(records, record);
+	// one judged since on more cases is over too, not the earlier one alone
+	const newest = newestComparisonOf(records, record, original, original);
+	const replays = replaysStandingOf(
+		records,
+		record,
+		original,
+		wantedOf(record.setup, original),
+		1,
+	);
+	const isReady = isForJudges(records, record, original)
+		? newest !== undefined && isJudged(records, newest)
+		: replays.done > 0 && !isLeft(replays);
+	return isReady ? versionNumbersOf(records, record).next : undefined;
+}
 
 /** Each with its conversations, which what is recorded moves and no command waits for (AGENTS.md rule 0f). */
 const withConversations = (
@@ -768,10 +815,14 @@ const withConversations = (
 	experiments.flatMap((each) => {
 		const record = records.experiments.get(each.n);
 		if (!record) return [];
+		const nextToCome = nextToComeOf(records, record);
+		const yourTurn = yourTurnOf(records, record);
+		const there = conversationsOf(records, record);
+		const now = nowDoing(records, record, { ...each, ...there });
 		return [
 			{
 				...each,
-				...conversationsOf(records, record),
+				...there,
 				...everyCaseOf(records, record),
 				// by their place: shown, a version may go by the experiment's own number
 				versions: each.versions.map((version, at) => {
@@ -785,11 +836,20 @@ const withConversations = (
 						...(perCase ? { perCase } : {}),
 					};
 				}),
+				...(nextToCome ? { nextToCome } : {}),
+				...(yourTurn ? { yourTurn } : {}),
+				...(now ? { now } : {}),
 			},
 		];
 	});
 
 export const Overview = {
+	/** What goes on on an experiment now, as the page is told it (S40.2). */
+	nowOf: (records: Records, record: ExperimentRecord): NowDoing | undefined =>
+		nowDoing(records, record, {
+			...experimentShown(records, record),
+			...conversationsOf(records, record),
+		}),
 	of: (records: Records): ExperimentsOverview => {
 		const setups = setupsOf(records);
 		return {

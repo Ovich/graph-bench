@@ -8,7 +8,8 @@ import "./case-groups.css";
 type CaseRows = readonly [name: string, rows: readonly PairRow[]];
 
 export interface CaseGroup {
-	stand: CaseStand;
+	/** None of the original's: its cases are one list (runs-cases-waves#D36). */
+	stand?: CaseStand;
 	byCase: CaseRows[];
 }
 
@@ -58,6 +59,7 @@ export const GroupBand = (props: {
 }) => (
 	<h4 className="case-band" data-component="CaseBand" data-stand={props.stand}>
 		{capital(
+			// a case keeps its group until its wave ends, judged or running
 			props.stand === "in this wave"
 				? props.stand
 				: standWords(props.stand, props.version),

@@ -2,40 +2,53 @@
 // on, its replays, its judges; at rest, the wave last judged, or, no version tried yet, the cases to replay. The clock ticks here, from the start the
 // bench gives.
 import type {
+	NowDoing,
 	OverviewExperiment,
 	OverviewVersion,
 } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
-import { clockWords, useNow } from "../lib/clock";
+import { useNow } from "../lib/clock";
 import { Live } from "../lib/pulse";
 import { CopyForAgent } from "./agent-ask";
+import {
+	beforeFirstVersion,
+	isBeforeFirstVersion,
+	personsTurnIn,
+	recordedWordsOf,
+	recordingWordsOf,
+} from "./before-first-version";
 import { casesIn } from "./case-cover";
 import { useAskFor } from "./more-cases";
+import { leftForJudgeIn, workIn } from "./now-doing";
 import { waveDone } from "./wave-done";
 import "./now-line.css";
 
-interface GoingOn {
-	/** The version at work. */
+export interface GoingOn {
+	/** The version it is about. */
 	version?: string;
 	what: string;
+	/** The same where another version is open. */
+	fromAnother?: string;
 	/** Beside it: how far. */
 	far: string;
 	/** What its clock counts, and from when, ISO; none at rest. */
 	clock?: { says: "playing for" | "for"; since: string };
-	isDone?: true;
-	/** What the agent could be told, and of which version. */
-	ask?: { sentence: string; version: string };
+	/** Nothing goes on until the person said something to their agent. */
+	isYourTurn?: true;
+	/** What the agent could be told, and of which version; without one, of the experiment. */
+	ask?: { sentence: string; version?: string };
+	/** Before a first version, the same in the original's row: decided once, so the two sides never differ (D43). */
+	row?: string;
+	/** Whose the turn is where it isn't the original's: the version to come. */
+	turnOf?: string;
 }
 
 const SMALL = "no one two three four five six seven eight nine ten".split(" ");
 
 /** ` on 2 of 12 cases`, then ` on six more cases`: those the line at work runs of the version. */
-function casesRunOf({
-	original,
-	stands,
-	waves = [],
-	inRound = [],
-}: OverviewVersion): string {
+function casesRunOf(version: OverviewVersion): string {
+	const { original, stands, inRound = [], waves = [] } = version;
+	// the wave's own, those of it judged by now too
 	const count = inRound.length;
 	if (original || !stands || !count) return "";
 	const areNew =
@@ -45,47 +58,72 @@ function casesRunOf({
 		: ` on ${count} of ${countOf(stands.length, "case")}`;
 }
 
-/** `Replaying v1 on 2 of 12 cases: 3 of 6 replays`, `Judging: 12 of 24 replays judged`: what the line at work does, as its
- * stage says it (runs-cases-waves#D35, #D39). */
-function atWork({
-	versions,
-	stage,
-	doing,
-}: OverviewExperiment): GoingOn | undefined {
-	const version = versions.findLast((each) => each.progress);
-	if (!version || !stage || !doing) return undefined;
-	const { at, done = 0, of = 0, times = [], start } = stage;
-	const name = version.original || at === 1 ? "the original" : version.name;
-	if (start && !start.endedAt)
+/** `4 of 9 replays`. */
+const replaysOf = ({ done = 0, of = 0 }: Pick<NowDoing, "done" | "of">) =>
+	`${done} of ${countOf(of, "replay")}`;
+const judgedOf = (now: NowDoing) => `${replaysOf(now)} judged`;
+
+/** `Replaying v1 on 2 of 12 cases: 3 of 6 replays`, `Judging v1: 3 of 6 replays`: what the line at work or its judges do
+ * (runs-cases-waves#D35, #D39). */
+function atWork(experiment: OverviewExperiment): GoingOn | undefined {
+	const now = workIn(experiment);
+	if (!now) return undefined;
+	const { what, on, since } = now;
+	const clock = { says: "for" as const, since };
+	const version = experiment.versions.find(({ name }) => name === on);
+	const its = version && { version: version.name };
+	const name = version?.original ? "the original" : on;
+	if (what === "getting ready")
 		return {
-			what: `Starting ${name}`,
+			...its,
+			what: name ? `Getting ${name} ready` : "Getting ready",
 			far: "",
-			clock: { says: "for", since: start.startedAt },
+			row: what,
+			clock,
 		};
-	const its = times.findLast((each) => each.at === at);
-	const since = its?.lineStartedAt ?? its?.startedAt ?? doing.startedAt;
-	const what =
-		doing.doing === "judging"
-			? "Judging"
-			: at === 4
-				? `Confirming ${name}`
-				: `Replaying ${name}${casesRunOf(version)}`;
+	if (what === "judging")
+		return {
+			...its,
+			what: `Judging${name ? ` ${name}` : ""}: ${replaysOf(now)}`,
+			far: "",
+			row: `judging: ${replaysOf(now)}`,
+			clock,
+		};
+	if (what === "waiting for a judge")
+		return {
+			...its,
+			what: `Waiting for a judge: ${judgedOf(now)}`,
+			far: "",
+			row: `${what}: ${judgedOf(now)}`,
+			clock,
+		};
+	const { at, times = [] } = version?.stage ?? {};
 	// of several waves, how far the last is
-	const count = (doing.doing !== "judging" && its?.waves?.at(-1)) || {
-		done,
-		of,
-	};
-	const unit =
-		stage.unit ?? (doing.doing === "judging" ? "replays judged" : "replays");
+	const far = replaysOf(
+		times.findLast((each) => each.at === at)?.waves?.at(-1) ?? now,
+	);
 	return {
-		version: version.name,
-		what: `${what}: ${count.done} of ${count.of} ${unit}`,
-		far:
-			doing.doing === "waiting on the rate limit"
-				? "waiting on the rate limit"
-				: "",
-		...(since ? { clock: { says: "for", since } } : {}),
+		...its,
+		what: `${at === 4 ? "Confirming" : "Replaying"} ${name}${version && at !== 4 ? casesRunOf(version) : ""}: ${far}`,
+		...(version && !version.original && at !== 4
+			? { fromAnother: `${name} has started: ${far}` }
+			: {}),
+		row: `replaying: ${far}`,
+		far: what === "replaying" ? "" : what,
+		clock,
 	};
+}
+
+/** Its line ended with replays no judge took: nothing goes on. */
+function leftForJudge(experiment: OverviewExperiment): GoingOn | undefined {
+	const left = leftForJudgeIn(experiment);
+	return (
+		left && {
+			what: "Waiting for a judge",
+			far: judgedOf(left),
+			row: `waiting for a judge: ${judgedOf(left)}`,
+		}
+	);
 }
 
 function doneIn(experiment: OverviewExperiment): GoingOn | undefined {
@@ -93,9 +131,9 @@ function doneIn(experiment: OverviewExperiment): GoingOn | undefined {
 	if (!done) return undefined;
 	const { what, rest, sentence, version } = done;
 	return {
+		version,
 		what,
 		far: rest,
-		isDone: true,
 		...(sentence ? { ask: { sentence, version } } : {}),
 	};
 }
@@ -109,22 +147,29 @@ export function goingOnIn(
 	const work = atWork(experiment);
 	if (work) return work;
 	const fresh = recorded - cases;
-	if (playing && !(playing.until && Date.parse(playing.until) <= now))
-		return {
-			...(recorded
-				? {
-						what: "Recording more cases",
-						far: fresh ? `${fresh} new so far` : "none new yet",
-					}
-				: { what: "Recording cases", far: "none yet" }),
-			clock: { says: "playing for", since: playing.since },
-		};
-	if (experiment.versions.some(({ original }) => !original))
-		return experiment.stage?.halt ? undefined : doneIn(experiment);
-	return fresh > 0
-		? { what: countOf(fresh, "new case"), far: "not replayed yet" }
-		: undefined;
+	const isPlaying =
+		playing && !(playing.until && Date.parse(playing.until) <= now);
+	const isFirst = isBeforeFirstVersion(experiment);
+	if (isPlaying)
+		return isFirst
+			? {
+					what: "Recording your app",
+					far: recordedWordsOf(experiment),
+					row: `recording: ${recordingWordsOf(experiment)}`,
+					clock: { says: "for", since: playing.since },
+				}
+			: {
+					what: "Recording more cases",
+					far: fresh ? `${fresh} new so far` : "none new yet",
+					clock: { says: "playing for", since: playing.since },
+				};
+	const turn = isFirst ? personsTurnIn(experiment) : undefined;
+	const left = leftForJudge(experiment);
+	if (turn || left || experiment.stage?.halt) return turn ?? left;
+	return isFirst ? beforeFirstVersion(experiment) : doneIn(experiment);
 }
+
+export const YourTurn = () => <span className="turn">Your turn</span>;
 
 interface NowLineProps {
 	experiment: OverviewExperiment;
@@ -150,23 +195,19 @@ function GoingOnWords(props: NowLineProps & { now: number }) {
 	const { offered, shown } = props;
 	const goingOn = goingOnIn(props.experiment, props.now);
 	if (!goingOn && !offered) return null;
-	const { what = "", far = "", clock, isDone, ask } = goingOn ?? {};
-	// the one offered is what goes on: said once, the way to it beside its count and its clock
-	const isItsWork = offered !== undefined && goingOn?.version === offered;
-	const spokenOf = goingOn?.version ?? ask?.version;
+	const { far = "", clock, isYourTurn, ask } = goingOn ?? {};
+	const spokenOf = goingOn?.version;
 	const other = offered ?? (shown && spokenOf !== shown ? spokenOf : undefined);
+	// said once, the way to it beside its count and its clock
+	const isAboutOther = other !== undefined && other === spokenOf;
+	const what = (isAboutOther && goingOn?.fromAnother) || goingOn?.what;
 	return (
 		<p
-			className={
-				clock
-					? "now-line"
-					: isDone || !goingOn
-						? "now-line done"
-						: "now-line rest"
-			}
+			className={`now-line${clock ? "" : isYourTurn ? " your-turn" : " rest"}`}
 			data-component="NowLine"
 			data-testid="now-line"
 		>
+			{isYourTurn && <YourTurn />}
 			{clock && <Live />}
 			<b>{what}</b>
 			<span className="far">
@@ -181,7 +222,7 @@ function GoingOnWords(props: NowLineProps & { now: number }) {
 			{ask && <Ask n={props.experiment.n} {...ask} />}
 			{other && (
 				<span className="now-started" data-testid="version-started">
-					{offered && !isItsWork && `${offered} has started `}
+					{offered && !isAboutOther && `${offered} has started `}
 					<button
 						type="button"
 						className="xp-link"
@@ -195,16 +236,17 @@ function GoingOnWords(props: NowLineProps & { now: number }) {
 	);
 }
 
-const Ask = (props: { n: number; sentence: string; version: string }) => (
+const Ask = (props: { n: number; sentence: string; version?: string }) => (
 	<CopyForAgent sentence={useAskFor(props, props.version)(props.sentence)} />
 );
 
 const HOUR = 3600;
 
-/** `48 s`, `2:10`, `1 h 5 min`. */
+/** `0:22`, `2:10`, `1 h 5 min`. */
 function lastedWords(ms: number): string {
-	const seconds = Math.max(1, Math.floor(ms / 1000));
+	const seconds = Math.max(0, Math.floor(ms / 1000));
+	const minutes = Math.floor((seconds % HOUR) / 60);
 	return seconds < HOUR
-		? clockWords(seconds * 1000)
-		: `${Math.floor(seconds / HOUR)} h ${Math.floor((seconds % HOUR) / 60)} min`;
+		? `${minutes}:${String(seconds % 60).padStart(2, "0")}`
+		: `${Math.floor(seconds / HOUR)} h ${minutes} min`;
 }

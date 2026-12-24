@@ -22,6 +22,7 @@ import { CaptureIntake } from "../calls/capture-intake";
 import { stateOf } from "../instance/read-api";
 import { folderHash } from "../lib/folder-hash";
 import { freeLoopbackPort } from "../lib/free-port";
+import { localTimeText } from "../lib/local-time";
 import { parseCommand } from "../lib/verb-table";
 import { Records } from "../records";
 import { Runs } from "../runs";
@@ -153,7 +154,7 @@ test("on, the answer, the brief's line and doctor's say since when and until wha
 	const { records, context } = freshProject();
 	const on = await recordVerb(context, request(["on"]));
 	const since =
-		/^recording on for project \(all its checkouts\) \(rec \d+, since [\d:]+\)/;
+		/^recording on for project \(all its checkouts\) \(rec \d+, since [\d: -]+\)/;
 	expect(on.text).toMatch(since);
 	expect(on.text).toContain("every run is kept until: gbench record off");
 	expect(Recording.briefLine(records)).toMatch(since);
@@ -161,6 +162,16 @@ test("on, the answer, the brief's line and doctor's say since when and until wha
 	await recordVerb(context, request(["off"]));
 	expect(Recording.onSinceOf(records)).toBeUndefined();
 	expect(Recording.briefLine(records)).toStartWith("recording: off");
+});
+
+test("F29: on since an earlier day, the line says the day too", () => {
+	const { records, context } = freshProject();
+	Recording.start(context, "the page");
+	const at = localTimeText(clock().toISOString());
+	expect(at).toStartWith("2026-12-10 ");
+	expect(Recording.statusLine(records)).toContain(
+		`, since ${at}, by the page)`,
+	);
 });
 
 test("V4-7: off, the line says the last recording and the runs it kept, the one line the brief and the page say", async () => {
@@ -197,7 +208,7 @@ test("T116a: on with no hooked app running says so, never taken for a capture un
 	const { records, context } = freshProject();
 	await recordVerb(context, request(["on"]));
 	expect(Recording.briefLine(records)).toMatch(
-		/since [\d:]+\) \(no hooked app running\)$/,
+		/since [\d: -]+\) \(no hooked app running\)$/,
 	);
 	// this test's own process as the hooked app, its capture file here
 	mkdirSync(records.project.captureFolder, { recursive: true });
@@ -205,7 +216,7 @@ test("T116a: on with no hooked app running says so, never taken for a capture un
 		join(records.project.captureFolder, `${process.pid}.jsonl`),
 		"",
 	);
-	expect(Recording.briefLine(records)).toMatch(/since [\d:]+\)$/);
+	expect(Recording.briefLine(records)).toMatch(/since [\d: -]+\)$/);
 });
 
 test("record <n> --from/--to reads a local time window; a time it cannot read is refused", async () => {

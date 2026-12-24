@@ -11,8 +11,7 @@ import { casesSoFar } from "./conversations-there";
 import { originalIn, referenceOf, samplesOf } from "./experiment-state";
 import { itselfOf } from "./original-alone";
 import { originalReplaysOf } from "./original-replays";
-import { rubricsOf } from "./rubric-history";
-import { isJudged, newestComparisonOf } from "./standing-comparison";
+import { isJudged, workedOnBy } from "./standing-comparison";
 import { nextOfVerdict, type VersionVerdict } from "./verdict";
 import { casesAskedOf, confirmingOn, pickedOf } from "./waves";
 import { nextVersionOn } from "./work-folder";
@@ -53,7 +52,8 @@ export function untriedOf(
 	});
 }
 
-/** The cases asked of a version whose replays are in, and those of them every question in force is answered on. */
+/** The cases asked of a version whose replays are in, and those of them it was judged on. What was judged stays counted: on
+ * an earlier rubric, or before a wave brought the case more replays, it is judged (runs-cases-waves#D4). */
 const replayedAndJudged = (
 	records: Records,
 	experiment: ExperimentRecord,
@@ -62,35 +62,33 @@ const replayedAndJudged = (
 	records.keptUntilChanged(
 		`cases judged of exp:${experiment.n}/${version}`,
 		() => {
-			const newest = newestComparisonOf(
+			const answered = workedOnBy(
 				records,
 				experiment,
 				referenceOf(records, experiment, version),
 				version,
+			).flatMap((comparison) =>
+				[
+					...Map.groupBy(pairRowsOf(records, comparison), (row) => row.case),
+				].flatMap(([name, its]) =>
+					its.every(({ readings }) => readings.every((each) => !each.pending))
+						? [name]
+						: [],
+				),
 			);
-			const isInForce =
-				newest?.setup.rubric === rubricsOf(experiment.setup).length;
-			const rows = newest && isInForce ? pairRowsOf(records, newest) : [];
-			const byCase = Map.groupBy(rows, (row) => row.case);
 			return {
 				replayed: new Set(
 					samplesOf(records, experiment.n, version).map(
 						({ caseName }) => caseName,
 					),
 				),
-				judged: new Set(
-					[...byCase].flatMap(([name, its]) =>
-						its.every(({ readings }) => readings.every((each) => !each.pending))
-							? [name]
-							: [],
-					),
-				),
+				judged: new Set(answered),
 			};
 		},
 		"experiments",
 	);
 
-/** A version judged on some of the experiment's cases alone, by the questions in force: what is missing, told apart as
+/** A version judged on some of the experiment's cases alone: what is missing, told apart as
  * who asks for more does another thing for each (runs-cases-waves#D28). */
 interface PartlyJudged {
 	judged: number;
@@ -144,10 +142,11 @@ export function caseStandsOf(
 	const isItselfJudged =
 		isOriginal && itselfOf(records, experiment) !== undefined;
 	return every.map((each): CaseStand => {
+		// before its wave: judged, it stays so while the others of the wave go on, and while more replays of it come
+		if (judged.has(each.case)) return "judged";
 		if (inRound.includes(each.case)) return "in this wave";
 		if (untried.has(each.case)) return "not tried";
-		return judged.has(each.case) ||
-			confirming.has(each.case) ||
+		return confirming.has(each.case) ||
 			(isItselfJudged && replayed.has(each.case))
 			? "judged"
 			: "not judged";

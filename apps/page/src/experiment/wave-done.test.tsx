@@ -127,7 +127,7 @@ test("the head's line says it with what to tell the agent; what goes on comes fi
 	const htmlOf = (more: Partial<OverviewExperiment>) =>
 		renderToStaticMarkup(<NowLine experiment={{ ...its, ...more }} />);
 	const html = htmlOf({});
-	expect(html).toContain('class="now-line done"');
+	expect(html).toContain('class="now-line rest"');
 	expect(html).toContain("copy for your agent");
 	expect(html).toContain('title="Run v3 on six more cases and judge them."');
 	expect(html).not.toContain("not replayed yet");

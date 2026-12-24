@@ -43,21 +43,6 @@ const railOf = (server: AgentServerState, more: Partial<InstanceState> = {}) =>
 		/>,
 	);
 
-test("the rail's server row says its capture state in doctor's words, and says nothing while capture is on", () => {
-	expect(railOf(serverOf("active"))).not.toContain("server-capture");
-	expect(railOf(serverOf("loaded"))).toContain(
-		">capture on · no graph call since it started<",
-	);
-	expect(railOf(serverOf("bypass", "raw fetch"))).toContain(
-		">capture bypass: raw fetch<",
-	);
-	expect(railOf(serverOf("off"))).toContain(">capture off<");
-});
-
-test("a server whose state carries no capture says nothing of it", () => {
-	expect(railOf(serverOf(undefined))).not.toContain("server-capture");
-});
-
 test("the server row's tooltip says its attach source", () => {
 	const html = railOf({
 		...serverOf("active"),
@@ -76,52 +61,7 @@ test("T121: the hub button links to this home's own index alone; with none (GBEN
 	expect(linked).toContain('data-component="all-projects-link"');
 });
 
-test("T126 V2-2: a server down says the CLI's state words, never restarting…", () => {
-	const since = new Date().toISOString();
-	const url = "http://localhost:2025";
-	const down: AgentServerState = {
-		...serverOf(undefined),
-		url,
-		up: false,
-		state: "cant-reach",
-		graphs: [{ graph_id: "intake", assistant_id: "a", name: "intake", since }],
-	};
-	const said = `can't reach ${url}: stopped, moved, or (JS) one graph failed to import; see its console`;
-	const html = railOf(down, {
-		status: {
-			recording: "recording: off",
-			storeCapture: "store capture: on",
-			servers: {
-				[url]: { state: said, notServed: `not served now: intake (${url})` },
-			},
-		},
-	});
-	expect(html).toContain("can&#x27;t reach");
-	expect(html).toContain("not served now: intake");
-	expect(html).not.toContain("restarting…");
-});
-
-test("T126 V2-3: a server's capture is the CLI's words, never the page's own off", () => {
-	const url = "http://localhost:2025";
-	const html = railOf(serverOf("off"), {
-		status: {
-			recording: "recording: off",
-			storeCapture: "store capture: on",
-			servers: {
-				[url]: {
-					state: "up",
-					capture: "capture on · no graph call since it started · this build",
-				},
-			},
-		},
-	});
-	expect(html).toContain(
-		">capture on · no graph call since it started · this build<",
-	);
-	expect(html).not.toContain(">capture off<");
-});
-
-test("T126 V2-4: an app project's footer says the CLI's store capture and app project lines, no green 'calls captured'", () => {
+test("T126 V2-4: an app project's footer says the CLI's app project line, nothing of the store", () => {
 	const html = renderToStaticMarkup(
 		<Rail
 			state={
@@ -157,35 +97,7 @@ test("T126 V2-4: an app project's footer says the CLI's store capture and app pr
 		/>,
 	);
 	expect(html).toContain("app project: no run yet");
-	expect(html).toContain("store capture: off");
-	expect(html).not.toContain("calls captured");
-});
-
-test("T126 V2-2: the app gone says the recording line's 'no hooked app running', never restarting…", () => {
-	const app: AgentServerState = {
-		...serverOf(undefined),
-		url: "app:",
-		up: false,
-		state: "cant-reach",
-		graphs: [
-			{
-				graph_id: "intake",
-				assistant_id: "a",
-				name: "intake",
-				since: new Date().toISOString(),
-			},
-		],
-	};
-	const html = railOf(app, {
-		status: {
-			recording:
-				"recording on for app (all its checkouts) (rec 2, since 13:05) (no hooked app running)",
-			storeCapture: "store capture: on",
-			servers: {},
-		},
-	});
-	expect(html).toContain(">no hooked app running<");
-	expect(html).not.toContain("restarting…");
+	expect(html).not.toContain("store capture");
 });
 
 test("T126 V2-17, IS-3: a graph whose server is down wears no mark of its silence (F17), never 'not served' nor 'failed'; the server says what it served when last seen, as the CLI says", () => {
@@ -243,37 +155,8 @@ test("T126 V2-17, IS-3: a graph whose server is down wears no mark of its silenc
 	expect(html).not.toContain('data-testid="mark-intake"');
 	expect(html).not.toContain("last run failed");
 	expect(html).toMatch(
-		/data-testid="server-last-seen"[^>]*>last seen serving 1 graph \(2026-12-22 22:35\)</,
+		/title="localhost:2025: stopped[^"]*last seen serving 1 graph \(2026-12-22 22:35\)/,
 	);
-});
-
-test("V2-3: the server row's tooltip says the CLI's capture words, the row's own", () => {
-	const url = "http://localhost:2025";
-	const html = railOf(serverOf("off"), {
-		status: {
-			recording: "recording: off",
-			storeCapture: "store capture: on",
-			servers: {
-				[url]: {
-					state: "up",
-					capture: "capture on · no graph call since it started · this build",
-				},
-			},
-		},
-	});
-	expect(html).toContain(
-		'title="http://localhost:2025 · python · capture on · no graph call since it started · this build',
-	);
-	expect(html).not.toContain("· capture off");
-});
-
-// its tip on focus is the page's to show: components-gate.spec.ts (D1-3)
-test("round 2: a server row's facts are reached by the keyboard, its words the pointer's too", () => {
-	const html = railOf(serverOf("active"));
-	expect(html).toMatch(
-		/data-component="server-row"[^>]*title="http:\/\/localhost:2025 · python/,
-	);
-	expect(html).toMatch(/data-component="server-row"[^>]*tabindex="0"/);
 });
 
 test("round 2 e2e: the footer says the app project line only while no server of its own is shown", () => {
@@ -287,34 +170,4 @@ test("round 2 e2e: the footer says the app project line only while no server of 
 		},
 	});
 	expect(html).not.toContain("app project: no run yet");
-});
-
-test("V3-9: an active server on an older build's hook says the CLI's words and restart line under its row; plain active says none", () => {
-	const url = "http://localhost:2025";
-	const railSaying = (capture: string) =>
-		railOf(serverOf("active"), {
-			status: {
-				recording: "recording: off",
-				storeCapture: "store capture: off",
-				servers: { [url]: { state: "up", capture } },
-			},
-		});
-	const older =
-		"capture active; a hook from an older build: restart the server: gbench record -- npx @langchain/langgraph-cli dev --port 2025";
-	expect(railSaying(older)).toContain('data-testid="server-capture"');
-	expect(railSaying(older)).toContain(`>${older}<`);
-	expect(railSaying("capture active")).not.toContain("server-capture");
-});
-
-test("a server restarting on its own URL rings the waiting pulse, never a breathing dot (0.3.0, two motions only)", () => {
-	const since = new Date(Date.now() - 5_000).toISOString();
-	const html = railOf({
-		...serverOf("active"),
-		up: false,
-		state: "reloading",
-		graphs: [{ graph_id: "agent", name: "agent", since } as never],
-	} as AgentServerState);
-	expect(html).toContain("restarting…");
-	expect(html).toContain('class="pulse waits"');
-	expect(html).not.toContain("dot restarting");
 });

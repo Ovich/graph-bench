@@ -121,9 +121,17 @@ function Listed(props: {
 			inRound={inRound}
 			a="original"
 			b={b}
-			unanswered="not judged yet"
+			disputed={[]}
 			questions={new Map()}
-			choice={useCaseChoice("v", pairs, cases, undefined, inRound)}
+			choice={useCaseChoice(
+				"v",
+				pairs,
+				cases,
+				undefined,
+				inRound,
+				undefined,
+				b === "original",
+			)}
 			onPair={() => {}}
 		/>
 	);

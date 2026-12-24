@@ -6,7 +6,7 @@ import type {
 	GraphState,
 	InstanceState,
 } from "@graph-bench/contracts";
-import { landingGraphOf, landingPlaceOf } from "./landing-place";
+import { landingPlaceOf } from "./landing-place";
 
 const graph = (graph_id: string, state: GraphState["state"]): GraphState => ({
 	graph_id,
@@ -19,25 +19,6 @@ const server = (
 	up: boolean,
 	graphs: GraphState[],
 ): AgentServerState => ({ url, up, graphs }) as unknown as AgentServerState;
-
-test("the landing graph is the first served one, skipping a down server's and a gone one", () => {
-	const servers = [
-		server("http://a", false, [graph("agent_js", "cant-reach")]),
-		server("http://b", true, [
-			graph("b_gone", "gone"),
-			graph("research", "up"),
-		]),
-	];
-	expect(landingGraphOf(servers)).toBe("research");
-});
-
-test("no served graph: no landing graph", () => {
-	expect(
-		landingGraphOf([
-			server("http://a", false, [graph("agent_js", "cant-reach")]),
-		]),
-	).toBeUndefined();
-});
 
 type Listed = {
 	graphId: string;
@@ -114,15 +95,11 @@ test("an act newer than every run (a lab's send) is where the page lands", () =>
 	expect(landingPlaceOf(stateWith([], turn), [labAct])).toEqual({ lab: "a" });
 });
 
-test("nothing recorded nor done: the first served graph (D13), else the waiting page", () => {
-	expect(
-		landingPlaceOf(
-			stateWith([server("http://b", true, [graph("research", "up")])], []),
-			[],
-		),
-	).toEqual({ graphId: "research" });
+test("no run yet, a graph served or none: the Experiments screen, where the way to a first version begins (runs-cases-waves#D36)", () => {
+	const served = [server("http://b", true, [graph("research", "up")])];
+	expect(landingPlaceOf(stateWith(served, []), [])).toEqual({ lab: "" });
+	expect(landingPlaceOf(stateWith([], []), [])).toEqual({ lab: "" });
 	expect(landingPlaceOf(null, [])).toBeUndefined();
-	expect(landingPlaceOf(stateWith([], []), [])).toBeUndefined();
 });
 
 test("G-6: an act naming a run, however recent (a show of r156), never outranks the run started last; only a lab's does", () => {

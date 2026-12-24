@@ -1,15 +1,8 @@
-// The page's reads of the experiments and of what one is made of, on the records as they stand. The overview is worked out
+// The page's read of the experiments, on the records as they stand. The overview is worked out
 // once per change and kept (AGENTS.md rule 0f: a page open never slows a command).
-import type {
-	ExperimentsOverview,
-	SetupCase,
-	SetupView,
-} from "@graph-bench/contracts";
-import { Cases, runsRecorded } from "../cases";
+import type { ExperimentsOverview } from "@graph-bench/contracts";
 import { Experiment, type ExperimentShown, Overview } from "../experiment";
 import type { Records } from "../records";
-
-const missing = (what: string) => new Response(what, { status: 404 });
 
 /** The experiments as last worked out, and the mark of their own tables they were worked out at (G-2). */
 let keptExperiments:
@@ -47,33 +40,3 @@ const inOwnNumbers = (
 			Experiment.versionNumbers(records, each.n).shown(JSON.stringify(each)),
 		),
 	);
-
-/** `GET /api/experiments/:n/setup`: `SetupView`, what an experiment is made of. */
-export function setupResponse(
-	records: Records,
-	n: string | undefined,
-): Response {
-	const record = records.experiments.get(Number(n));
-	if (!record) return missing(`no experiment ${n}`);
-	const state = Experiment.stateOf(records, record);
-	const cases = Cases.named(records, Experiment.casesUsed(records, record.n));
-	const [first] = cases;
-	const view: SetupView = {
-		experiment: state,
-		...(first ? { node: { name: first.node, graph: first.graph } } : {}),
-		cases: cases.map(
-			(found): SetupCase => ({
-				name: found.name,
-				node: found.node,
-				namespace: found.namespace,
-				sourceRun: found.sourceRun,
-				calls: found.calls,
-			}),
-		),
-		recordings: runsRecorded(records, record.setup.file.read, {
-			openedAt: record.opened,
-			...(record.ended ? { endedAt: record.ended } : {}),
-		}),
-	};
-	return Response.json(view);
-}

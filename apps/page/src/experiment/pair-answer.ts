@@ -3,6 +3,7 @@
 import {
 	type CriterionGrader,
 	disagreedWordsOf,
+	NOT_JUDGED,
 	type PairReadingSummary,
 } from "@graph-bench/contracts";
 import { answerWords } from "./answer-words";
@@ -11,8 +12,9 @@ import { identifierOf } from "./criterion-name";
 export interface PairAnswer {
 	/** `v7`, `original`, `tie`; the first version's then the second's: `4 → 5`, `✓ → ✕`. */
 	words: string;
-	/** The side it leans to: the second version's, the first's, neither, not answered. */
-	lean: "b" | "a" | "t" | "none";
+	/** The side it leans to: the second version's, the first's, neither, not answered; of the same code twice, only that the
+	 * two are not alike. */
+	lean: "b" | "a" | "t" | "none" | "differs";
 	/** The pair's two judgments disagreed. */
 	isSplit: boolean;
 	title: string;
@@ -42,52 +44,75 @@ function picksTold(
 			: `Judges preferred ${named(b)} more often than ${b > 0.5 ? a : bName}.`;
 }
 
+const sideTold = (
+	value: number | undefined,
+	grader: CriterionGrader,
+	isFirst: boolean,
+) => {
+	if (value === undefined) return "no answer";
+	if (grader === "programmatic")
+		return value === 1
+			? "passed"
+			: value === 0
+				? "failed"
+				: `${Math.round(value * 100)} %${isFirst ? " passed" : ""}`;
+	if (grader === "yes or no")
+		return value === 1 || value === 0
+			? answerWords(value, grader)
+			: `yes in ${Math.round(value * 100)} %`;
+	return `${answerWords(value, grader)} of 5`;
+};
+
+/** `Judges answered yes for replay 3.` */
+function loneTold(grader: CriterionGrader, name: string, a: number): string {
+	const said = sideTold(a, grader, true);
+	if (grader === "programmatic") return `${said} in ${name}.`;
+	return `Judges ${grader === "yes or no" ? `answered ${said} for ${name}` : `graded ${name} ${said}`}.`;
+}
+
 /** Each side's answer in a sentence: `85 % passed in original, 86 % in v6.`, `Judges graded original 3 of 5, v6 4 of 5.` */
 function answersTold(
 	grader: CriterionGrader,
 	[a, b]: [string, string],
 	[before, now]: [number | undefined, number | undefined],
 ): string {
-	const part = (value: number | undefined, isFirst: boolean) => {
-		if (value === undefined) return "no answer";
-		if (grader === "programmatic")
-			return value === 1
-				? "passed"
-				: value === 0
-					? "failed"
-					: `${Math.round(value * 100)} %${isFirst ? " passed" : ""}`;
-		if (grader === "yes or no")
-			return value === 1 || value === 0
-				? answerWords(value, grader)
-				: `yes in ${Math.round(value * 100)} %`;
-		return `${answerWords(value, grader)} of 5`;
-	};
-	const [one, other] = [part(before, true), part(now, false)];
+	const one = sideTold(before, grader, true);
+	const other = sideTold(now, grader, false);
 	if (grader === "programmatic") return `${one} in ${a}, ${other} in ${b}.`;
 	return grader === "yes or no"
 		? `Judges answered ${one} for ${a}, ${other} for ${b}.`
 		: `Judges graded ${a} ${one}, ${b} ${other}.`;
 }
 
-/** Two of the original's replays judged against each other, neither one better by its name: which picked, their numbers in
- * the title. */
+/** How a replay is named, by its place in its case. */
+export const replayNameOf = (place: number): string => `replay ${place}`;
+
+/** Two replays of the same code: neither better nor worse by it, only alike or not (runs-cases-waves#D18). */
 export function replaysAnswerOf(
 	reading: PairReadingSummary,
-	[first, second]: readonly number[],
+	replays: readonly number[],
 ): PairAnswer {
-	const answer = pairAnswerOf(reading, `replay ${first}`, `replay ${second}`);
-	return reading.bShare === undefined
-		? answer
-		: { ...answer, words: REPLAY_PICKED[answer.lean] };
+	const [one = "", other = ""] = replays.map(replayNameOf);
+	if (!other) return loneAnswerOf(reading, one);
+	const answer = pairAnswerOf(reading, one, other);
+	const isApart = answer.lean === "a" || answer.lean === "b";
+	return { ...answer, lean: isApart ? "differs" : answer.lean };
 }
 
-/** What a cell says of two replays: as wide whatever their numbers. */
-export const REPLAY_PICKED = {
-	b: "one",
-	a: "the other",
-	t: "tie",
-	none: "",
-} as const;
+/** The replay left over: its own answer; what is asked of two side by side is not compared there (runs-cases-waves#D29). */
+function loneAnswerOf(
+	{ reading, grader, a }: PairReadingSummary,
+	name: string,
+): PairAnswer {
+	const none = grader === "pairwise" ? "not compared" : NOT_JUDGED;
+	const words = a === undefined ? none : answerWords(a, grader);
+	return {
+		words,
+		lean: a === undefined ? "none" : "t",
+		isSplit: false,
+		title: `${identifierOf(reading)}: ${a !== undefined ? loneTold(grader, name, a) : grader === "pairwise" ? "not compared. This criterion compares two replays, and this one has no second beside it." : none}`,
+	};
+}
 
 export function pairAnswerOf(
 	{ reading, grader, bShare, ...on }: PairReadingSummary,

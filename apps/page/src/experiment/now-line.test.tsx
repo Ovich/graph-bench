@@ -3,9 +3,9 @@ import { expect, test } from "bun:test";
 import type {
 	CaseStand,
 	ExperimentStage,
+	NowDoing,
 	OverviewExperiment,
 	OverviewVersion,
-	VersionProgress,
 } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { experiment, versionNamed } from "./experiment.fixture";
@@ -22,17 +22,16 @@ const textOf = (its: OverviewExperiment) =>
 const withNew: OverviewExperiment = { ...experiment, cases: 7, recorded: 10 };
 const noneTried = { versions: [versionNamed("original")] };
 
+/** With the line at work on a version, as the instance reads it, and where that version stands. */
 const atWork = (
-	stage: Omit<ExperimentStage, "words">,
-	doing: VersionProgress["doing"],
-	name = "v3",
+	what: NowDoing["what"],
+	{ stage, ...now }: Partial<NowDoing> & { stage?: Partial<ExperimentStage> },
 ): OverviewExperiment => ({
 	...withNew,
-	doing: { doing, done: 0, of: 0, on: name },
-	stage: { words: "", ...stage },
+	now: { what, on: "v3", since: agoIso(75), ...now },
 	versions: experiment.versions.map((each) =>
-		each.name === name
-			? versionNamed(name, { progress: { doing, done: 0, of: 0 } })
+		each.name === (now.on ?? "v3") && stage
+			? versionNamed(each.name, { stage: { at: 2, words: "", ...stage } })
 			: each,
 	),
 });
@@ -48,9 +47,15 @@ test("played while recording is on: how many are new, its clock from the stretch
 	expect(textOf({ ...played, recorded: 7 })).toContain(
 		"none new yet · playing for",
 	);
-	expect(textOf({ ...played, cases: 0, recorded: 0 })).toBe(
-		"Recording cases none yet · playing for 2:10",
-	);
+	// before any version, the conversations themselves
+	expect(
+		textOf({
+			...played,
+			...noneTried,
+			recorded: 2,
+			playing: { ...played.playing, now: [{ opens: "Hello" }] },
+		}),
+	).toBe("Recording your app 2 recorded, 1 running · for 2:10");
 });
 
 test("the stretch over: the new cases wait, with no dot; none new, nothing is said, nor once it ended", () => {
@@ -77,63 +82,84 @@ test("it is over at its moment, without another read", () => {
 			until: new Date(NOW).toISOString(),
 		},
 	};
-	expect(goingOnIn(its, NOW - 1)?.what).toBe("Recording more cases");
+	expect(goingOnIn(its, NOW - 1)?.what).toBe("Recording your app");
 	expect(goingOnIn(its, NOW)?.what).toBe("3 new cases");
 });
 
-test("a line at work comes first: its start, the original's replays, a version's, its judges, the rate limit", () => {
-	const since = agoIso(75);
-	const times = (at: 1 | 2 | 3) => [
-		{ at, name: "", done: 4, of: 9, startedAt: since },
-	];
+test("a line at work comes first, from the moment it is typed: getting ready, its replays, its judges, what it waits for", () => {
+	const line = { typed: "gbench try v3", at: agoIso(80) };
 	const count = { done: 4, of: 9 };
-	expect(
+	const said = (what: NowDoing["what"], now: Partial<NowDoing> = {}) =>
 		textOf({
-			...atWork({ at: 2, start: { startedAt: since } }, "replaying"),
-			playing: { since },
-		}),
-	).toBe("Starting v3 for 1:15");
-	expect(
-		textOf(
-			atWork({ at: 1, ...count, times: times(1) }, "replaying", "original"),
-		),
-	).toBe("Replaying the original: 4 of 9 replays for 1:15");
-	expect(
-		textOf(
-			atWork({ at: 2, ...count, times: times(2) }, "waiting on the rate limit"),
-		),
-	).toBe("Replaying v3: 4 of 9 replays waiting on the rate limit · for 1:15");
-	expect(textOf(atWork({ at: 3, ...count, times: times(3) }, "judging"))).toBe(
-		"Judging: 4 of 9 replays judged for 1:15",
+			...atWork(what, { line, ...now }),
+			playing: { since: agoIso(9) },
+		});
+	expect(said("getting ready")).toBe("Getting v3 ready for 1:15");
+	const { on: _, ...unnamed } = atWork("getting ready", { line }).now ?? {
+		what: "getting ready" as const,
+		since: "",
+	};
+	expect(textOf({ ...withNew, now: unnamed })).toBe("Getting ready for 1:15");
+	expect(said("replaying", { ...count, on: "original" })).toBe(
+		"Replaying the original: 4 of 9 replays for 1:15",
+	);
+	expect(said("waiting on the rate limit", count)).toBe(
+		"Replaying v3: 4 of 9 replays waiting on the rate limit · for 1:15",
+	);
+	expect(said("judging", { ...count, on: "v1, v3" })).toBe(
+		"Judging v1, v3: 4 of 9 replays for 1:15",
+	);
+	expect(said("waiting for a judge", count)).toBe(
+		"Waiting for a judge: 4 of 9 replays judged for 1:15",
+	);
+	expect(textOf(atWork("replaying", { ...count, stage: { at: 4 } }))).toBe(
+		"Confirming v3: 4 of 9 replays for 1:15",
+	);
+});
+
+test("its line ended with replays no judge took: said at rest, with no clock; what is played comes before it", () => {
+	const left = atWork("waiting for a judge", { done: 4, of: 9 });
+	expect(textOf(left)).toBe("Waiting for a judge 4 of 9 replays judged");
+	expect(renderToStaticMarkup(<NowLine experiment={left} />)).not.toContain(
+		"pulse",
+	);
+	expect(textOf({ ...left, playing: { since: agoIso(130) } })).toStartWith(
+		"Recording more cases",
 	);
 });
 
 test("a version's replays say on which cases: how many of all, then how many more, with that round's own count (runs-cases-waves#D35)", () => {
 	const on = (version: Partial<OverviewVersion>, times = {}) => {
-		const its = atWork(
-			{
-				at: 2,
-				done: 7,
-				of: 24,
-				times: [{ at: 2, name: "", done: 7, of: 24, ...times }],
-			},
-			"replaying",
-		);
+		const its = atWork("replaying", {
+			done: 7,
+			of: 24,
+			stage: { times: [{ at: 2, name: "", done: 7, of: 24, ...times }] },
+		});
 		return textOf({
 			...its,
 			versions: its.versions.map((each) =>
 				each.name === "v3" ? { ...each, ...version } : each,
 			),
-		});
+		}).replace(" for 1:15", "");
 	};
-	const round = (of: number, judged = 0): CaseStand[] => [
-		...Array<CaseStand>(judged).fill("judged"),
-		...Array<CaseStand>(of).fill("in this wave"),
-		...Array<CaseStand>(12 - of - judged).fill("not tried"),
-	];
-	const inRound = (of: number) =>
-		Array.from({ length: of }, (_, at) => `r${at}`);
-	expect(on({ stands: round(2), inRound: inRound(2) })).toBe(
+	const round = (
+		of: number,
+		judged = 0,
+	): Pick<OverviewVersion, "stands" | "inRound"> => ({
+		stands: [
+			...Array<CaseStand>(judged).fill("judged"),
+			...Array<CaseStand>(of).fill("in this wave"),
+			...Array<CaseStand>(12 - of - judged).fill("not tried"),
+		],
+		inRound: Array.from({ length: of }, (_, at) => `r${at}`),
+	});
+	// one of the two judged already
+	expect(on({ ...round(1, 1), inRound: ["r1", "r2"], waves: [] })).toStartWith(
+		"Replaying v3 on 2 of 12 cases:",
+	);
+	expect(on(round(2))).toBe("Replaying v3 on 2 of 12 cases: 7 of 24 replays");
+	// more replays of cases that stay judged
+	expect(on({ ...round(0, 2), inRound: ["r1", "r2"] })).toBe(
 		"Replaying v3 on 2 of 12 cases: 7 of 24 replays",
 	);
 	const added = (from: number) => [{ case: "r1", from, to: from + 3 }];
@@ -141,17 +167,13 @@ test("a version's replays say on which cases: how many of all, then how many mor
 		{ done: 6, of: 6 },
 		{ done: 1, of: 18 },
 	];
-	expect(
-		on(
-			// one of the six judged already
-			{ stands: round(5, 3), inRound: inRound(6), waves: [added(0), added(0)] },
-			{ waves },
-		),
-	).toBe("Replaying v3 on six more cases: 1 of 18 replays");
+	expect(on({ ...round(6, 2), waves: [added(0), added(0)] }, { waves })).toBe(
+		"Replaying v3 on six more cases: 1 of 18 replays",
+	);
 	// more replays of cases it ran before are no more cases
-	expect(
-		on({ stands: round(6), inRound: inRound(6), waves: [added(0), added(3)] }),
-	).toStartWith("Replaying v3 on 6 of 12 cases:");
+	expect(on({ ...round(6), waves: [added(0), added(3)] })).toStartWith(
+		"Replaying v3 on 6 of 12 cases:",
+	);
 });
 
 test("D40: a version started while something is read is offered on the line, beside what goes on, or alone", () => {
@@ -162,33 +184,41 @@ test("D40: a version started while something is read is offered on the line, bes
 			.replace(/<[^>]+>/g, " ")
 			.replace(/\s+/g, " ")
 			.trim();
-	expect(
-		offered(atWork({ at: 2, done: 0, of: 18, unit: "replays" }, "replaying")),
-	).toBe("Replaying v3: 0 of 18 replays v4 has started go to v4");
+	expect(offered(atWork("replaying", { done: 0, of: 18 }))).toBe(
+		"Replaying v3: 0 of 18 replays for 1:15 v4 has started go to v4",
+	);
 	// the one at work: said once
 	expect(
 		offered({
-			...atWork({ at: 2, done: 1, of: 6, unit: "replays" }, "replaying"),
-			versions: [
-				...experiment.versions,
-				versionNamed("v4", {
-					progress: { doing: "replaying", done: 1, of: 6 },
-				}),
-			],
+			...atWork("replaying", { on: "v4", done: 1, of: 6 }),
+			versions: [...experiment.versions, versionNamed("v4")],
 		}),
-	).toBe("Replaying v4: 1 of 6 replays go to v4");
+	).toBe("v4 has started: 1 of 6 replays for 1:15 go to v4");
 	expect(offered({ ...experiment, phase: "ended" })).toBe(
 		"v4 has started go to v4",
 	);
 });
 
 test("D43: the line about another version than the one open ends in the way to it, however long that one has run; about the one open, not", () => {
-	const its = atWork({ at: 2, done: 1, of: 6, unit: "replays" }, "replaying");
-	const on = (shown?: string) =>
+	const on = (what: NowDoing["what"], shown?: string) =>
 		renderToStaticMarkup(
-			<NowLine experiment={its} shown={shown} onVersion={() => {}} />,
+			<NowLine
+				experiment={atWork(what, { done: 1, of: 6 })}
+				shown={shown}
+				onVersion={() => {}}
+			/>,
+		)
+			.replace(/<[^>]+>/g, " ")
+			.replace(/\s+/g, " ")
+			.trim();
+	expect(on("replaying", "v1")).toBe(
+		"v3 has started: 1 of 6 replays for 1:15 go to v3",
+	);
+	expect(on("judging", "v1")).toBe(
+		"Judging v3: 1 of 6 replays for 1:15 go to v3",
+	);
+	for (const shown of ["v3", undefined])
+		expect(on("replaying", shown)).toBe(
+			"Replaying v3: 1 of 6 replays for 1:15",
 		);
-	expect(on("v1")).toEndWith("go to v3</button></span></p>");
-	expect(on("v3")).not.toContain("go to");
-	expect(on()).not.toContain("go to");
 });

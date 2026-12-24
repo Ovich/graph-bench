@@ -36,6 +36,16 @@
 	background: var(--tone);
 	transform: translateY(-50%);
 }
+/* past both ends anything is possible: no line that would read as a full one, dots between the two heads */
+.interval-graph i.cut-low.cut-high {
+	background:
+		repeating-linear-gradient(
+			90deg,
+			var(--tone) 0 var(--line-high),
+			transparent 0 calc(3 * var(--line-high))
+		)
+		center / calc(100% - 20px) 100% no-repeat;
+}
 .interval-graph.deciding i.cut-low::before,
 .interval-graph.deciding i.cut-high::after {
 	width: 7px;
@@ -139,8 +149,7 @@
 	container: interval / inline-size;
 }
 @container interval (max-width: 137px) {
-	.interval-cell .interval-words,
-	.interval-cell .too-few > span {
+	.interval-cell .interval-words {
 		display: none;
 	}
 }

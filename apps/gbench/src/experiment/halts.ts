@@ -8,7 +8,8 @@ import {
 	type VerbRequest,
 	type VersionStop,
 } from "@graph-bench/contracts";
-import { lineKindOf } from "../lib/command-lines";
+import { capOf } from "../cost";
+import { gbenchLine, lineKindOf } from "../lib/command-lines";
 import { LINE_MARKS, type Records, type RecordsReader } from "../records";
 import { Work } from "./work";
 
@@ -72,6 +73,14 @@ export const Halts = {
 		const kept = records.meta.get(LINE_MARKS.halt);
 		return kept ? (JSON.parse(kept) as Halt) : undefined;
 	},
+	/** The budget refused it. */
+	isBudgets: ({ next }: Pick<Halt, "next">): boolean =>
+		next?.startsWith(gbenchLine("budget")) === true,
+	/** The budget refused it, and none was given since. */
+	waitsForBudget: (
+		records: Pick<RecordsReader, "meta">,
+		halt: Pick<Halt, "next" | "at">,
+	): boolean => Halts.isBudgets(halt) && halt.at >= (capOf(records)?.at ?? ""),
 	/** A version's replays stopped its line. */
 	versionStopped(
 		records: Records,

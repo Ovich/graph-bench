@@ -1,0 +1,11 @@
+.shadow {
+	margin: 6px 0;
+	padding: 8px 10px;
+	border: 1px dashed var(--line2);
+	border-radius: var(--r);
+	color: var(--faint);
+}
+.shadow b {
+	color: var(--mute);
+	font-weight: 600;
+}

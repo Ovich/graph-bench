@@ -1,5 +1,5 @@
-// L-7: the graphs the app captured runs of, while no server serves them, are the app's in the menu: their own group,
-// above the servers down; a graph a server serves now stays under it.
+// L-7: the graphs the app captured runs of, while no server serves them, are available in the menu, as those a server
+// serves.
 import { expect, test } from "bun:test";
 import {
 	type AgentServerState,
@@ -7,7 +7,7 @@ import {
 	type GraphState,
 } from "@graph-bench/contracts";
 import { localTimeOf } from "../lib/local-time";
-import { menuGroupsOf, runCountWordsOf } from "./graphs-once";
+import { graphFactsOf, graphMenuOf } from "./graphs-once";
 
 const graph = (graph_id: string, appRunCount?: number): GraphState => ({
 	graph_id,
@@ -28,71 +28,47 @@ const server = (
 	state: up ? "up" : "cant-reach",
 	graphs,
 });
-const namesOf = (groups: ReturnType<typeof menuGroupsOf>) => [
-	...groups.servers.map((each) => [
-		each.url,
-		each.graphs.map((one) => one.graph_id),
-	]),
-	["not attached", groups.notAttached.map((one) => one.graph_id)],
-];
-
-test("L-7: a down server's graphs the app ran, and those no server gives that it ran, are under the app, first", () => {
-	const groups = menuGroupsOf(
-		[
-			server("http://localhost:2024", false, [
-				graph("application", 3),
-				graph("cv_phase"),
-			]),
-			server("http://localhost:2034", true, [graph("settle", 2)]),
-		],
-		[graph("intake", 2), { ...graph("review"), state: "not-attached" }],
+const listedOf = (...menu: Parameters<typeof graphMenuOf>) =>
+	Object.values(graphMenuOf(...menu)).map((graphs) =>
+		graphs.map((one: GraphState) => one.graph_id),
 	);
-	expect(namesOf(groups)).toEqual([
-		[APP_RUNS_URL, ["application", "intake"]],
-		["http://localhost:2034", ["settle"]],
-		["http://localhost:2024", ["cv_phase"]],
-		["not attached", ["review"]],
-	]);
-	// under the app, a graph keeps the state the bench gives it: the app's, never its server's
-	expect(groups.servers[0]?.graphs.map((one) => one.state)).toEqual([
-		"cant-reach",
-		"cant-reach",
-	]);
+
+test("L-7: a down server's graphs the app ran, and those no server gives that it ran, are available; the others are not", () => {
+	expect(
+		listedOf(
+			[
+				server("http://localhost:2024", false, [
+					graph("application", 3),
+					graph("cv_phase"),
+				]),
+				server("http://localhost:2034", true, [graph("settle", 2)]),
+			],
+			[graph("intake", 2), { ...graph("review"), state: "not-attached" }],
+		),
+	).toEqual([["application", "settle", "intake"], [], ["cv_phase", "review"]]);
 });
 
-test("L-7: the app's own group takes them in, after its own graphs; nothing the app ran, nothing moves", () => {
+test("a graph the app and a server give is listed once; one its server no longer lists is not available", () => {
 	const app = server(APP_RUNS_URL, true, [
 		{ ...graph("strategy", 1), state: "up" },
 	]);
-	const down = server("http://localhost:2024", false, [
-		graph("application", 1),
+	const up = server("http://localhost:2024", true, [
+		{ ...graph("strategy"), state: "up" },
+		{ ...graph("old"), state: "gone" },
 	]);
-	expect(namesOf(menuGroupsOf([app, down], []))).toEqual([
-		[APP_RUNS_URL, ["strategy", "application"]],
-		["http://localhost:2024", []],
-		["not attached", []],
-	]);
-	const plain = server("http://localhost:2024", false, [graph("cv_phase")]);
-	expect(menuGroupsOf([plain], []).servers).toEqual([plain]);
+	expect(listedOf([app, up], [])).toEqual([["strategy"], [], ["old"]]);
 });
 
-test("a graph's run count says how many of its runs are nested in another graph's run, by that graph", () => {
+test("several callers are each named; an app-captured graph says when the app's last capture of it was (L-7)", () => {
 	expect(
-		runCountWordsOf({ runCount: 47, nestedRunCounts: { application: 12 } }),
-	).toBe("47 runs · 12 nested in application");
-	expect(
-		runCountWordsOf({
-			runCount: 5,
-			nestedRunCounts: { application: 2, section_review: 1 },
+		graphFactsOf({
+			name: "strategy",
+			runCount: 25,
+			nestedRunCounts: { brief: 13, application: 12 },
 		}),
-	).toBe("5 runs · 2 nested in application, 1 in section_review");
-	expect(runCountWordsOf({ runCount: 1 })).toBe("1 run");
-});
-
-test("L-7: an app-captured graph's count says when the app's last capture of it was", () => {
+	).toBe("strategy: 25 runs\n13 times called by brief, 12 by application");
 	const at = "2026-12-23T10:42:52.000Z";
 	expect(
-		runCountWordsOf({ runCount: 47, appRunCount: 40, lastRunAt: at }),
-	).toBe(`47 runs · last captured ${localTimeOf(at)}`);
-	expect(runCountWordsOf({ runCount: 3, lastRunAt: at })).toBe("3 runs");
+		graphFactsOf({ name: "a", runCount: 1, appRunCount: 1, lastRunAt: at }),
+	).toBe(`a: 1 run\nlast captured ${localTimeOf(at)}`);
 });

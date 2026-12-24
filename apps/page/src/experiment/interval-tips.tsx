@@ -104,10 +104,9 @@ export function IntervalTip(props: {
 }) {
 	const { verdict, cases, a, b } = props;
 	const { spread } = verdict;
-	const isItself = a === b;
 	const interval = intervalWordsOf(verdict);
 	const { word } = resultOf(verdict);
-	const went = isItself ? undefined : wentTold(verdict, cases);
+	const went = wentTold(verdict, cases);
 	const result = interval ? (
 		<>
 			<strong>{figureOf(verdict)}</strong> ({interval})
@@ -121,13 +120,11 @@ export function IntervalTip(props: {
 			title={
 				<>
 					<code>{identifierOf(verdict.reading)}</code> ·{" "}
-					{isItself
-						? "the original against itself"
-						: `${b} against ${a === "original" ? "the original" : a}`}
+					{`${b} against ${a === "original" ? "the original" : a}`}
 				</>
 			}
 			facts={[
-				...(isItself ? [] : [{ name: "result", says: result }]),
+				{ name: "result", says: result },
 				...(spread
 					? [
 							{
@@ -144,14 +141,9 @@ export function IntervalTip(props: {
 							},
 						]
 					: []),
-				...(isItself ? [] : [{ name: "reads", says: readsAs(verdict) }]),
+				{ name: "reads", says: readsAs(verdict) },
 				...(went ? [{ name: "cases", says: went }] : []),
 			]}
-			{...(isItself && !spread
-				? {
-						foot: "No noise band yet.",
-					}
-				: {})}
 		/>
 	);
 }

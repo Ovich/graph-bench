@@ -5,19 +5,13 @@ import type {
 } from "@graph-bench/contracts";
 import { expect, type Page, test } from "@playwright/test";
 import { momentAnswerOf } from "./experiment-moments";
-import { linesOf, openedOn, overOf } from "./moments-page";
+import { linesOf, openedOn, overOf, VIEWPORTS } from "./moments-page";
 
 // An experiment at each of its moments (runs-cases-waves#D1, #D8, #D13), at the two sizes that decide, light and dark:
 // nothing cut, nothing sideways; before a version its conversations and the original's answers, then a version's result and
 // its first case in sight. The instance runs under a scratch HOME; its experiments answers are stood in for.
-
 // scrollbars drawn, as a person sees them: Chromium headless hides them, and the room they take
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
-
-const VIEWPORTS = [
-	{ width: 1920, height: 950 },
-	{ width: 1536, height: 730 },
-];
 
 test("each moment at 1920 and 1536, light and dark: nothing cut, nothing sideways, a version's result and its first case in sight", async ({
 	page,
@@ -31,13 +25,21 @@ test("each moment at 1920 and 1536, light and dark: nothing cut, nothing sideway
 		const results = page
 			.getByTestId("panel-version")
 			.locator('[data-component="CriterionGrid"]');
-		const answers = page.locator('[data-component="OriginalAnswers"]');
+		const pair = page.locator('[data-component="AtlasPair"]');
+		const played = page
+			.getByTestId("panel-version")
+			.locator("[data-case]")
+			.first();
 		const moments = [
 			["list", "#experiments", page.getByTestId("experiment-line-1")],
 			["nothing-recorded", "#exp:8", page.getByTestId("experiment-page")],
 			["none-a-case", "#exp:9", page.getByTestId("experiment-page")],
-			["coming-in", "#exp:7", page.getByTestId("coming-case").first()],
-			["answers", "#exp:7/original/p1", answers],
+			["played", "#exp:7", played],
+			["played-pair", "#exp:7/original/p1", pair],
+			["original-judging", "#exp:10", firstCase],
+			["original-judged", "#exp:11", firstCase],
+			["original-pair", "#exp:11/original/p1", pair],
+			["left-over", "#exp:11/original/p3", pair],
 			["under-six-list", "#exp:2", page.getByTestId("version-v1")],
 			["under-six", "#exp:2/v1", firstCase],
 			["from-six-list", "#exp:1", page.getByTestId("version-v3")],
@@ -46,11 +48,7 @@ test("each moment at 1920 and 1536, light and dark: nothing cut, nothing sideway
 			["confirmation", "#exp:1/compare:14", firstCase],
 			["stopped", "#exp:2/v2", firstCase],
 			["original", "#exp:1/original", firstCase],
-			[
-				"pair",
-				"#exp:1/compare:13/p6",
-				page.locator('[data-component="AtlasPair"]'),
-			],
+			["pair", "#exp:1/compare:13/p6", pair],
 		] as const;
 		for (const colorScheme of ["light", "dark"] as const)
 			for (const viewport of VIEWPORTS) {
@@ -82,30 +80,45 @@ test("each moment at 1920 and 1536, light and dark: nothing cut, nothing sideway
 	});
 });
 
-test("before a version: a conversation's replays open what the original answered, by the keyboard too, Esc back to its line", async ({
+test("before a version the original is open by itself, its cases as they are played; a pair opened by the keyboard, Esc back to its row, then to the list", async ({
 	page,
 }) => {
 	test.setTimeout(90_000);
 	await openedOn(page, async (url) => {
 		await page.goto(`${url}#experiments`);
-		await expect(page.getByTestId("experiment-line-7")).toBeVisible();
-		await expect(page.getByText("Recorded cases")).toHaveCount(0);
-		await page.goto(`${url}#exp:7`);
-		await expect(page.locator('[data-component="VersionList"]')).toHaveCount(0);
-		await expect(page.getByTestId("coming-case")).toHaveCount(3);
-		const replays = page.locator('button[data-line="t1"]');
-		await replays.focus();
+		await page.getByTestId("experiment-line-7").click();
+		const row = page.getByTestId("version-original");
+		await expect(row).toHaveAttribute("aria-current", "true");
+		const panel = page.getByTestId("panel-version");
+		await expect(panel).toContainText("your app as it is today");
+		await expect(panel.locator("[data-case]")).toHaveCount(3);
+		await expect(panel.locator("[data-case]").last()).not.toContainText(
+			"replay",
+		);
+		const first = panel.locator('[data-pair="p1"]');
+		await first.focus();
 		await page.keyboard.press("Enter");
-		const answers = page.locator('[data-component="OriginalAnswers"]');
-		await expect(answers).toContainText("(original, p1)");
-		await expect(page).toHaveURL(/#exp:7\/original\/[^/]+$/);
+		const sides = page.locator('[data-component="PairSide"]');
+		await expect(sides).toContainText([
+			"original · replay 1",
+			"original · replay 2",
+		]);
+		await expect(sides.first()).toContainText("(original, p1)");
+		await expect(page).toHaveURL(/#exp:7\/original\/p1$/);
 		await page.keyboard.press("Escape");
-		await expect(answers).toHaveCount(0);
-		await expect(replays).toBeFocused();
+		await expect(sides).toHaveCount(0);
+		await expect(first).toBeFocused();
+		await page.keyboard.press("Escape");
+		await expect(panel).toHaveCount(0);
+		await expect(row).toBeFocused();
+		// its own address opens it too, whatever comes next
+		await page.goto(`${url}#exp:11`);
+		await expect(panel).toContainText("your app as it is today");
+		await expect(page.getByTestId("version-v1")).toContainText("comes next");
 	});
 });
 
-test("the original judged against itself: a segment a wave, two replays a row with the judges' answers, then the one left over; a case opens on all three, at its own address", async ({
+test("the original judged : its cases in one list, two replays a row with the judges' answers, then the one left over; each row opens as a version's pair does, a case at its own address on its first", async ({
 	page,
 }) => {
 	test.setTimeout(90_000);
@@ -113,51 +126,46 @@ test("the original judged against itself: a segment a wave, two replays a row wi
 		await page.setViewportSize({ width: 1536, height: 730 });
 		await page.goto(`${url}#exp:1/original`);
 		const panel = page.getByTestId("panel-version");
-		const segments = panel.locator('[data-component="WaveSegments"]');
-		await expect(segments).toHaveCount(2);
+		await expect(panel.locator('[data-pair="p1"]')).toBeVisible();
+		await expect(panel.getByText(/^Wave \d/)).toHaveCount(0);
 		await expect(panel.locator('[data-pair="p1"]')).toHaveText(
-			/^1 · 2one✓ → [✓✕]$/,
+			/^1 · 2differs: replay 2(differs: )?✓ → [✓✕]$/,
 		);
-		await expect(panel.locator('[data-pair="p3"]')).toHaveText("3not judged");
-		await expect(panel.locator(".xp-case-head .delta .term")).toHaveCount(8);
+		await expect(panel.locator('[data-pair="p3"]')).toHaveText(
+			/^3not compared[✓✕]$/,
+		);
+		await expect(panel.locator(".xp-case-head .delta .term")).toHaveCount(0);
 		await expect(
 			panel.locator(".xp-count, .xp-zero"),
 			"no count of better or worse against itself",
 		).toHaveCount(0);
-		await segments
-			.last()
-			.getByRole("button", { name: /^Wave 2/ })
-			.click();
-		const added = panel.locator('[data-case="run-047"]');
-		await expect(added.locator("[data-pair]").first()).toBeFocused();
-		await expect(added).toBeInViewport();
 		// one open before it was judged with the first
 		await page.goto(`${url}#exp:1/original/p2`);
-		const sides = page.locator(
-			'[data-component="OriginalAnswers"] [data-component="PairSide"]',
-		);
-		await expect(sides).toHaveCount(3);
-		await expect(sides).toContainText(["replay 1", "replay 2", "replay 3"]);
+		const sides = page.locator('[data-component="PairSide"]');
+		await expect(sides).toContainText([
+			"original · replay 1",
+			"original · replay 2",
+		]);
 		await expect(sides.nth(1)).toContainText("(original, p2)");
-		// a case has its own address (F21): the keys move from one to the next, Back returns, a second press closes it
-		const caseIn = () => page.url().split("/").at(-1);
+		await expect(page.locator('[data-component="JudgesWords"]')).toBeVisible();
+		// the one left over is a pair with one side: its own answers, none side by side
 		await page.keyboard.press("ArrowDown");
-		await expect(page).toHaveURL(/#exp:1\/original\/(?!p\d+$)[^/]+$/);
-		const second = caseIn();
-		await expect(sides).toHaveCount(3);
-		await page.keyboard.press("ArrowUp");
-		await expect(page).not.toHaveURL(new RegExp(`/${second}$`));
-		await page.goBack();
-		await expect(page).toHaveURL(new RegExp(`/${second}$`));
-		await expect(page.locator(".xp-crumbs [aria-current]")).toHaveText(
-			`${second}`,
+		await expect(page).toHaveURL(/#exp:1\/original\/p3$/);
+		await expect(sides).toContainText([
+			"original · replay 3",
+			"No second replay to judge it against.",
+		]);
+		await expect(page.locator('[data-component="JudgesWords"]')).toContainText(
+			"not compared",
 		);
+		await page.goBack();
+		await expect(sides.first()).toContainText("(original, p1)");
 		await page.goto(`${url}#exp:1/original/nobody`);
 		await expect(
 			page.getByText("original was not replayed on nobody."),
 		).toBeVisible();
-		await page.goto(`${url}#exp:1/original/${second}`);
-		await expect(sides).toHaveCount(3);
+		await page.goto(`${url}#exp:1/original/run-042`);
+		await expect(sides.first()).toContainText("(original, p4)");
 		await page.keyboard.press("Escape");
 		await expect(page).toHaveURL(/#exp:1\/original$/);
 	});
@@ -179,12 +187,16 @@ test("under six cases a press on a count shows the cases that have such a replay
 		const panel = page.getByTestId("panel-version");
 		await expect(panel.locator(".xp-case")).toHaveCount(4);
 		await expect(panel.getByText("picked", { exact: true })).toHaveCount(1);
+		await expect(panel.locator(".few-cases")).toContainText("Only 3 cases.");
+		await expect(panel.locator(".interval-words").first()).toHaveText(
+			/^\S+ to/,
+		);
 		await panel.getByRole("button", { name: "tone: 1 worse" }).click();
 		await expect(panel.locator(".xp-case")).toHaveCount(1);
 		await expect(panel.locator(".xp-case")).toContainText("run-043");
 		await page.getByTestId("version-original").click();
 		await expect(panel.locator(".xp-case")).toHaveCount(3);
-		await expect(panel).toContainText("against itself");
+		await expect(panel).toContainText("the code as it was");
 	});
 });
 
@@ -446,17 +458,7 @@ test("the prototype's places at 1920: a title over its line, the line over what 
 				];
 				return Math.round((isTop ? below.top : below.middle) - above.middle);
 			};
-			await page.goto(`${url}#exp:7`);
-			await expect(page.getByTestId("coming-case")).toHaveCount(3);
 			const versions = "[data-pane=versions]";
-			expect(await apart(`${versions} h1`, ".xp-facts")).toBe(29);
-			expect(await apart(".xp-facts", ".cases-h h3")).toBe(45);
-			for (const runs of await page.locator(".coming-case > .runs").all())
-				expect(
-					Math.round(
-						await runs.evaluate((box) => box.getBoundingClientRect().right),
-					),
-				).toBe(1002);
 			await page.goto(`${url}#exp:2/v1`);
 			await expect(page.locator(".stage-steps")).toBeVisible();
 			expect(await apart(".xp-facts", `${versions} .dg-head`, true)).toBe(19);
@@ -779,6 +781,17 @@ test("F18: a replay's long texts and the JSON in them stay inside its card, side
 						}),
 					);
 					expect(over, `output ${at} at ${width}`).toEqual([]);
+					// however deep, a value is read in words, the tree going sideways for it
+					expect(
+						await sides.locator(".jv-tree .jv-str").evaluateAll(
+							(values) =>
+								values.filter((each) => {
+									const { width, height } = each.getBoundingClientRect();
+									return width < 100 && height > 60;
+								}).length,
+						),
+						`values squeezed, output ${at} at ${width}`,
+					).toBe(0);
 				}
 			},
 			(answer) => {

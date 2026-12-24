@@ -1,0 +1,23 @@
+.menu-edge {
+	position: absolute;
+	inset: 0 auto 0 calc(var(--rail) - 4px);
+	z-index: 6;
+	width: 8px;
+	cursor: col-resize;
+	touch-action: none;
+	outline: none;
+}
+.menu-edge::after {
+	content: "";
+	position: absolute;
+	inset: 0 auto 0 3px;
+	width: 2px;
+}
+.menu-edge:hover::after,
+.menu-edge:active::after,
+.menu-edge:focus-visible::after {
+	background: var(--acc);
+}
+.app.folded .menu-edge {
+	display: none;
+}

@@ -7,6 +7,7 @@ import type {
 	ComparisonDetail,
 	CriterionVerdict,
 	ExperimentsOverview,
+	NowDoing,
 	OverviewExperiment,
 	OverviewVersion,
 	PairRow,
@@ -116,7 +117,6 @@ const PICKED = [0, 1];
 
 const standsOf = (cases: number, tried: Tried): CaseStand[] =>
 	Array.from({ length: cases }, (_, at) =>
-		// judged as soon as its last replay is, the wave at work or not
 		tried.went.some(([place]) => place === at)
 			? "judged"
 			: tried.round?.cases.includes(at)
@@ -621,6 +621,39 @@ const WHY = {
 export const numberOf = (moment: string): number =>
 	Object.keys(MOMENTS).indexOf(moment) + 1;
 
+/** What goes on on the version at work: three replays out, the rest of its wave after them. */
+function nowOf(
+	name: string,
+	progress: NonNullable<OverviewVersion["progress"]>,
+	{ cases, done, isWithJudges }: NonNullable<Tried["round"]>,
+): NowDoing {
+	const replays = cases
+		.flatMap((at) =>
+			Array.from({ length: REPLAYS }, (_, replay) => ({
+				on: name,
+				case: caseNamed(at),
+				replay: replay + 1,
+			})),
+		)
+		.slice(done)
+		.map((each, at) => ({
+			...each,
+			is: isWithJudges
+				? ("to judge" as const)
+				: at < 3
+					? ("running" as const)
+					: ("next" as const),
+		}));
+	return {
+		what: isWithJudges ? "judging" : "replaying",
+		on: name,
+		since: progress.startedAt ?? "",
+		done: progress.done,
+		of: progress.of,
+		replays: isWithJudges ? replays : replays.slice(0, 4),
+	};
+}
+
 const experimentOf = (key: string, moment: Moment): OverviewExperiment => {
 	const { question, cases, v1, v2, v3 } = moment;
 	const n = numberOf(key);
@@ -640,7 +673,8 @@ const experimentOf = (key: string, moment: Moment): OverviewExperiment => {
 		...(v2 ? [versionOf("v2", WHY.v2, moment, v2, n * 10 + 2)] : []),
 		...(v3 ? [versionOf("v3", WHY.v3, moment, v3, n * 10 + 3)] : []),
 	];
-	const doing = versions.find((each) => each.progress);
+	const round = v3?.round ?? v2?.round ?? v1.round;
+	const atWork = versions.find((each) => each.progress);
 	const { best: _, ...held } = experiment;
 	return {
 		...held,
@@ -657,8 +691,11 @@ const experimentOf = (key: string, moment: Moment): OverviewExperiment => {
 			opens: opensOf(at),
 		})),
 		versions,
-		...(doing?.progress && doing.stage
-			? { doing: { ...doing.progress, on: doing.name }, stage: doing.stage }
+		...(round && atWork?.progress && atWork.stage
+			? {
+					now: nowOf(atWork.name, atWork.progress, round),
+					stage: atWork.stage,
+				}
 			: {}),
 		comparisons: (["v2", "v1"] as const).flatMap((name, at) => {
 			const its = name === "v1" ? v1 : v2;

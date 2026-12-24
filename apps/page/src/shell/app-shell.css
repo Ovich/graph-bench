@@ -7,7 +7,8 @@ body:has(.app) {
 }
 .app {
 	display: grid;
-	grid-template-columns: 208px minmax(0, 1fr);
+	position: relative;
+	grid-template-columns: var(--rail) minmax(0, 1fr);
 	grid-template-rows: auto minmax(0, 1fr) auto;
 	height: 100vh;
 	overflow: hidden;
@@ -37,13 +38,6 @@ body:has(.app) {
 }
 .dot.some-down {
 	background: var(--wait);
-}
-.dot.down {
-	background: var(--err);
-}
-.srv-restart {
-	color: var(--wait);
-	white-space: nowrap;
 }
 /* the checkouts' servers, under the graphs */
 .rail-checkouts {
@@ -140,18 +134,18 @@ body:has(.app) {
 	color: var(--ink);
 }
 .rail .recbar {
-	padding: 0;
+	display: contents;
 }
 .rail .rectog {
-	width: 100%;
-	height: 30px;
-	padding: 0 10px 0 6px;
-	gap: 9px;
+	margin-left: auto;
+	height: 24px;
+	padding: 0 4px;
+	gap: 6px;
 	border-color: transparent;
 	border-radius: var(--r);
 	background: none;
 	color: var(--mute);
-	font: var(--t3) var(--sans);
+	font: var(--t2) var(--sans);
 }
 .rail .rectog:hover {
 	background: var(--line);
@@ -161,8 +155,10 @@ body:has(.app) {
 	color: var(--ink);
 	border-color: transparent;
 }
-.rail .rect .f {
-	margin-left: 4px;
+.rail .rechookerr {
+	flex-basis: 100%;
+	padding: 0 8px;
+	font: var(--t2) var(--sans);
 }
 .rail-x {
 	position: relative;
@@ -244,7 +240,7 @@ span.rail-flag.waiting {
 .rail-graphs {
 	display: none;
 }
-/* the graphs' own group: its heading, the switch that records their runs, the servers and their graphs */
+/* the graphs' own group: its heading, the switch that records their runs, the graphs */
 .rail-group {
 	display: flex;
 	flex-direction: column;
@@ -255,14 +251,27 @@ span.rail-flag.waiting {
 	border-top: 1px solid var(--line);
 }
 .rail-head {
-	margin: 0 0 4px;
+	margin: 0;
 	padding: 0 8px;
 	font: 600 var(--t1) var(--sans);
 	letter-spacing: 0.06em;
 	text-transform: uppercase;
 	color: var(--faint);
 }
-.rail-servers {
+.rail-graphs-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 8px;
+	min-height: 24px;
+}
+.rail-checkouts h2 {
+	margin-bottom: 4px;
+}
+.rail-list h3 {
+	margin: 12px 0 4px;
+}
+.rail-list {
 	flex: 1;
 	min-height: 0;
 	overflow: auto;
@@ -274,30 +283,6 @@ span.rail-flag.waiting {
 	font-size: var(--t2);
 	line-height: 1.6;
 	color: var(--faint);
-}
-.srv {
-	display: flex;
-	gap: 8px;
-	align-items: center;
-	padding: 14px 10px 5px 8px;
-	font: var(--t1) var(--sans);
-	color: var(--faint);
-}
-.srv-url {
-	flex: 1;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.rail .sst {
-	padding: 0 8px 4px 23px;
-	font: var(--t1) / 1.45 var(--sans);
-	color: var(--faint);
-	overflow-wrap: anywhere;
-}
-.rail .sst.warn {
-	color: var(--wait);
 }
 .rail button.g {
 	display: flex;
@@ -336,23 +321,23 @@ span.rail-flag.waiting {
 .rail .g .gstate {
 	font: var(--t1) var(--sans);
 }
-.never > summary {
-	padding: 6px 10px 6px 23px;
+.rail-fold > summary {
+	padding: 6px 10px 6px 8px;
 	font: var(--t2) var(--sans);
 	color: var(--faint);
 	cursor: pointer;
 	list-style: none;
 }
-.never > summary::-webkit-details-marker {
+.rail-fold > summary::-webkit-details-marker {
 	display: none;
 }
-.never > summary::after {
+.rail-fold > summary::after {
 	content: " ▸";
 }
-.never[open] > summary::after {
+.rail-fold[open] > summary::after {
 	content: " ▾";
 }
-.never > summary:hover {
+.rail-fold > summary:hover {
 	color: var(--ink);
 }
 .gmark {
@@ -430,6 +415,9 @@ span.rail-flag.waiting {
 .hd-graph:hover {
 	background: var(--hov);
 	color: var(--ink);
+}
+.hd > .budget {
+	margin-left: 12px;
 }
 .hd-sep,
 .hd-chev {
@@ -608,9 +596,6 @@ span.rail-flag.waiting {
 	background: var(--card);
 	color: var(--ink);
 	font-size: var(--t2);
-}
-.empty .m .cmd-word {
-	white-space: nowrap;
 }
 .empty a {
 	color: var(--acc);
@@ -879,9 +864,7 @@ button.cl:hover {
 	.rail-words,
 	.rail .c,
 	.rail .rect,
-	/* round 2: the recording line is the open rail's, never a syllable per line in 48 px */
-		.rail .recline,
-	.rail-servers,
+	.rail-list,
 	.rail-checkouts,
 	.srvsum > span {
 		display: none;

@@ -1,7 +1,11 @@
 // The cases list (node-replay T13): cases ordered by their paired difference, lowest first, and turned, as recorded while
 // answers come in; each a grid of its own, its unstable mark; what can be shown of them, each with its count.
 import { expect, test } from "bun:test";
-import type { CaseSummary, PairRow } from "@graph-bench/contracts";
+import type {
+	CaseSummary,
+	OverviewExperiment,
+	PairRow,
+} from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
 	casesInOrder,
@@ -10,7 +14,6 @@ import {
 	firstOrderOf,
 	pairsKept,
 } from "./case-filters";
-import { unansweredOf } from "./case-grid";
 import { CaseList, replaysWordsOf, useCaseChoice } from "./case-list";
 import { pairAnswerOf } from "./pair-answer";
 
@@ -173,14 +176,27 @@ test("a question neither side answered is one dash, never two with an arrow", ()
 
 const NO_QUESTIONS = new Map();
 
+/** Every pair of them with a judge. */
+const withJudges = (of: PairRow[]): OverviewExperiment["now"] => ({
+	what: "judging",
+	on: "v2",
+	since: "",
+	replays: of.map((each) => ({
+		on: "v2",
+		case: each.case,
+		replay: 1,
+		is: "to judge",
+	})),
+});
+
 function Listed({
 	of = pairs,
-	unanswered = "with the judges",
+	now = withJudges(of),
 	b = "v2",
 	mainQuestion = "tone",
 }: {
 	of?: PairRow[];
-	unanswered?: ReturnType<typeof unansweredOf>;
+	now?: OverviewExperiment["now"];
 	b?: string;
 	mainQuestion?: string;
 }) {
@@ -189,9 +205,10 @@ function Listed({
 			pairs={of}
 			cases={cases}
 			threads={1}
+			disputed={[]}
 			a="original"
 			b={b}
-			unanswered={unanswered}
+			now={now}
 			questions={NO_QUESTIONS}
 			mainQuestion={mainQuestion}
 			choice={useCaseChoice("compare:1", of, cases, mainQuestion)}
@@ -254,7 +271,7 @@ test("each case is a grid: its name and its paired difference on its head line, 
 	expect(html).toMatch(/case · pair(<!-- -->)? <small/);
 });
 
-test("while replays and answers come in the cases stay as recorded; a cell is an outline, then plain, then its answer", () => {
+test("while replays and answers come in the cases stay as recorded; a cell is an outline until its answer", () => {
 	const under = pairs.map((each): PairRow => {
 		const readings = each.readings.map((reading) => ({
 			...reading,
@@ -269,12 +286,14 @@ test("while replays and answers come in the cases stay as recorded; a cell is an
 	// T50: in words where they fit, never the version's answer before it has one
 	expect(
 		html.match(
-			/class="ab out to-come" title="Not replayed yet">not replayed yet/g,
+			/class="ab out to-come" title="not replayed yet">not replayed yet/g,
 		),
 	).toHaveLength(1);
 	// one a pair, over all its questions, until the first of them is answered
 	expect(
-		html.match(/class="ab to-come" title="with the judges">with the judges/g),
+		html.match(
+			/class="ab out to-come" title="with the judges">with the judges/g,
+		),
 	).toHaveLength(2);
 	expect(html).toContain(
 		'title="tone: Judges graded original 3 of 5, v2 3 of 5."',
@@ -282,34 +301,6 @@ test("while replays and answers come in the cases stay as recorded; a cell is an
 	// only what no answer moves can be chosen to order them by
 	expect(html).toContain(">recorded</option>");
 	expect(html).not.toContain(">spread</option>");
-});
-
-test("D2-4: a pair not answered says whether its judges have it, or, its line stopped, that it waits to be judged", () => {
-	const [isAsked, isHalted, isUnderway] = [true, true, true];
-	const none = { isAsked: false, isHalted: false, isUnderway: false };
-	expect(unansweredOf(none)).toBe("not judged yet");
-	expect(unansweredOf({ ...none, isHalted })).toBe("not judged yet");
-	expect(unansweredOf({ ...none, isUnderway })).toBe("with the judges");
-	expect(unansweredOf({ ...none, isAsked })).toBe("with the judges");
-	expect(unansweredOf({ ...none, isAsked, isHalted })).toBe(
-		"waiting to be judged",
-	);
-	const under = pairs.map(
-		(each): PairRow => ({
-			...each,
-			readings: each.readings.map((reading) => ({
-				...reading,
-				pending: true as const,
-			})),
-		}),
-	);
-	const html = renderToStaticMarkup(
-		<Listed of={under} unanswered="waiting to be judged" />,
-	);
-	expect(html).toContain(
-		'class="ab to-come" title="waiting to be judged">waiting to be judged',
-	);
-	expect(html).not.toContain("with the judges");
 });
 
 test("a pair answered on some of its questions has a cell each: those to come stand in their own", () => {
@@ -366,25 +357,14 @@ test("the original's cases: the questions named over them; two replays judged ag
 	);
 	const said = (id: string) => rows.get(id)?.replace(/<[^>]+>/g, "|");
 	expect(html).toContain('data-criterion="pick"');
-	expect(said("p1")).toMatch(/^\|1\|\|not judged\|$/);
-	expect(said("p2")).toMatch(/^\|1 · 2\|\|one\|$/);
-	expect(said("p4")).toMatch(/^\|3\|\|not judged\|$/);
-	expect(said("p5")).toMatch(/\|the other\|$/);
+	expect(said("p1")).toBe("|1||in, not judged|");
+	expect(said("p2")).toMatch(/^\|1 · 2\|\|differs: replay 2\|$/);
+	expect(said("p4")).toBe("|3||in, not judged|");
+	expect(said("p5")).toMatch(/\|differs: replay 1\|$/);
 	expect(rows.get("p2")).toContain(
 		"Judges preferred replay 2 in both judgments.",
 	);
-	expect(html).toMatch(/>Δ<\/button>/);
-});
-
-test("the original's band has its Δ whatever is judged and however its cases go, on the question to improve", () => {
-	const html = renderToStaticMarkup(
-		<Listed
-			b="original"
-			mainQuestion="tone"
-			of={[{ id: "p1", case: "c1", replays: [1], readings: [] }]}
-		/>,
-	);
-	expect(html).toMatch(/data-component="CasesBand".*>Δ<\/button>.*data-case=/);
+	expect(html).not.toContain("Δ");
 });
 
 test("the original's replays each: those of a row counted, not the rows", () => {

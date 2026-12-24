@@ -14,6 +14,16 @@ export function waitingFiles(
 	);
 }
 
+/** The comparisons of an experiment with a file that waits for its judge; of those `of` alone, when said. */
+export const comparisonsToJudge = (
+	records: RecordsReader,
+	experiment: number,
+	of?: readonly number[],
+): ComparisonRecord[] =>
+	newestOf(records, experiment, of).filter(
+		(record) => waitingFiles(records, record).length,
+	);
+
 /** Every file of an experiment that waits for its judge; of the comparisons `of` alone, when said. */
 export const filesToJudge = (
 	records: RecordsReader,

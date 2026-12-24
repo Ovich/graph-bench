@@ -68,6 +68,11 @@
 	padding-bottom: 7px;
 	white-space: normal;
 }
+.dg-row.to-come {
+	margin-bottom: 5px;
+	outline: 1px dashed var(--line2);
+	outline-offset: -1px;
+}
 .dg-row > .dg-over {
 	grid-column: 1 / -1;
 	padding-top: 8px;

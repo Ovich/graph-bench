@@ -1,8 +1,7 @@
 // An experiment's versions, the left panel: what each changed, the question it is told by with its interval and its word,
-// what became of it. The one shown stands beside it; one being replayed says how far it is. Before any version there is no
-// grid, the conversations as they come in (runs-cases-waves#D1).
+// what became of it. The one shown stands beside it; one being replayed says how far it is. Before any version the original
+// stands there alone, what comes next over it once it is known (runs-cases-waves#D18).
 import {
-	type ConversationThere,
 	type ExperimentStage,
 	noneWordsOf,
 	type OverviewExperiment,
@@ -13,13 +12,21 @@ import { useState } from "react";
 import { countOf, dollarsOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn, type GridRow } from "../lib/data-grid";
 import { Live } from "../lib/pulse";
+import {
+	budgetAwaited,
+	isBeforeFirstVersion,
+	NO_EXPERIMENT,
+	originalWordsOf,
+} from "./before-first-version";
 import { CaseCover, casesIn } from "./case-cover";
-import { ComingCases } from "./coming-cases";
-import { type ExperimentPlace, setupAddressOf } from "./experiment-places";
+import type { ExperimentPlace } from "./experiment-places";
 import { ListedInterval } from "./interval-graph";
 import { IntervalHead } from "./interval-tips";
-import { QuestionGrid } from "./question-grid";
+import { workIn } from "./now-doing";
+import { goingOnIn, YourTurn } from "./now-line";
+import { Rubric } from "./question-grid";
 import { decidingOf } from "./questions";
+import { Shadow } from "./shadow";
 import { StageTrack } from "./stage";
 import { stepOf } from "./steps";
 import { resultOf, toldOf } from "./verdict-figures";
@@ -58,12 +65,11 @@ export function placeOf(
 	return unjudged ? { experiment, version: name } : undefined;
 }
 
-/** Where an experiment opens from the list: at its newest version there is something to read of, else on its versions alone. */
+/** Where an experiment opens from the list: at its newest version there is something to read of, the original before any. */
 export const openingPlaceOf = (
 	experiment: OverviewExperiment,
 ): ExperimentPlace =>
 	experiment.versions
-		.filter(({ original }) => !original)
 		.map((version) => placeOf(experiment, version))
 		.findLast((place) => place !== undefined) ?? { experiment: experiment.n };
 
@@ -93,7 +99,9 @@ function WhatChanged(props: {
 }) {
 	const { version } = props;
 	if (version.original)
-		return <span className="xp-faint">the code as it was</span>;
+		return (
+			<span className="xp-faint">{originalWordsOf(props.experiment)}</span>
+		);
 	return (
 		<span className="xp-what">
 			<span>{version.why}</span>
@@ -146,6 +154,39 @@ function CasesTried({ experiment, version }: Shown) {
 	);
 }
 
+/** The original before a first version, under its name: its cases, and what the head's line says goes on, in short. */
+function OriginalSays({ experiment, version }: Shown) {
+	const { everyCase = [], playing } = experiment;
+	const goingOn = goingOnIn(experiment, Date.now());
+	const stands = version.stands ?? everyCase.map(() => "not tried" as const);
+	const recording = goingOn?.clock ? playing?.now : undefined;
+	return (
+		<span className="original-says" data-component="OriginalSays">
+			{(stands.length > 0 || recording) && (
+				<CaseCover
+					version="original"
+					{...{ stands, recording }}
+					cases={everyCase}
+				/>
+			)}
+			{goingOn?.clock && <Live />}
+			{goingOn?.isYourTurn && !goingOn.turnOf && <YourTurn />}
+			{goingOn ? <b>{goingOn.row}</b> : atWork(version)}
+		</span>
+	);
+}
+
+/** What comes after the original: its place, and what it waits for. */
+const ToCome = ({ experiment }: Pick<Shown, "experiment">) =>
+	budgetAwaited(experiment) ? (
+		<span className="original-says">
+			<YourTurn />
+			<b>waits for a budget</b>
+		</span>
+	) : (
+		<span className="xp-faint">comes next</span>
+	);
+
 interface Shown {
 	experiment: OverviewExperiment;
 	version: OverviewVersion;
@@ -169,34 +210,50 @@ const RESULT_AGAINST = { ...RESULT, width: 192, givesWay: 3 };
 
 export const versionColumnsOf = (
 	experiment: OverviewExperiment,
-): GridColumn<OverviewVersion>[] => [
-	{
+): GridColumn<OverviewVersion>[] => {
+	const cases: GridColumn<OverviewVersion> = {
 		key: "cases",
 		head: "Cases tried",
 		...CASES,
 		cell: (version) => <CasesTried experiment={experiment} version={version} />,
-	},
-	{
-		key: "interval",
-		head: <IntervalHead />,
-		...INTERVAL,
-		cell: (version) => {
-			const { original, itself = [] } = version;
-			const verdict = decidingOf(
-				original ? itself : resultVerdictsOf(experiment, version),
-			);
-			return <ListedInterval verdict={verdict} isBandAlone={original} />;
+	};
+	// with nothing to compare, no result is waited for
+	if (isBeforeFirstVersion(experiment))
+		return [
+			{
+				key: "says",
+				fills: true,
+				cell: (version) => (
+					<OriginalSays experiment={experiment} version={version} />
+				),
+			},
+		];
+	return [
+		cases,
+		{
+			key: "interval",
+			head: <IntervalHead />,
+			...INTERVAL,
+			cell: (version) => {
+				const { original, itself = [] } = version;
+				const verdict = decidingOf(
+					original ? itself : resultVerdictsOf(experiment, version),
+				);
+				return <ListedInterval verdict={verdict} isBandAlone={original} />;
+			},
 		},
-	},
-	{
-		key: "result",
-		head: "Result",
-		...(experiment.versions.some(({ against }) => against)
-			? RESULT_AGAINST
-			: RESULT),
-		cell: (version) => <ResultWord experiment={experiment} version={version} />,
-	},
-];
+		{
+			key: "result",
+			head: "Result",
+			...(experiment.versions.some(({ against }) => against)
+				? RESULT_AGAINST
+				: RESULT),
+			cell: (version) => (
+				<ResultWord experiment={experiment} version={version} />
+			),
+		},
+	];
+};
 
 /** A version's state in tags, beside its name: what became of it, how far it is, that no judge was asked. */
 export const VersionTags = ({ version }: { version: OverviewVersion }) => (
@@ -249,6 +306,13 @@ export function versionsListed(
 	return { listed, earlier: versions.length - listed.length };
 }
 
+/** The row the next version will take, over the original, until it joins: a name and nothing to open. */
+const versionToCome = (name: string): OverviewVersion => ({
+	name,
+	original: false,
+	commit: "",
+});
+
 function acrossResult(version: OverviewVersion): Pick<GridRow, "across"> {
 	// while its replays come in, its cases say how many run
 	const says = stageOf(version)?.halt && atWork(version);
@@ -264,16 +328,41 @@ export function VersionList(props: {
 }) {
 	const { experiment } = props;
 	const [isAll, setAll] = useState(false);
+	// what a version is measured by is there first
+	const nextToCome = experiment.questions.length
+		? experiment.nextToCome
+		: undefined;
 	const { listed, earlier } = versionsListed(experiment.versions, props.shown);
+	const rows = isAll ? [...experiment.versions].reverse() : listed;
 	return (
 		<div>
 			<DataGrid
 				component="VersionList"
 				label="versions"
 				columns={versionColumnsOf(experiment)}
-				groups={[{ rows: isAll ? [...experiment.versions].reverse() : listed }]}
+				groups={[
+					{
+						rows: nextToCome ? [versionToCome(nextToCome), ...rows] : rows,
+					},
+				]}
 				keyOf={({ name }) => name}
 				rowOf={(version) => {
+					if (version.name === nextToCome)
+						return {
+							testId: `version-${nextToCome}`,
+							isToCome: true,
+							over: (
+								<span className="version-name">
+									<code>{nextToCome}</code>
+									<span className="xp-mute">one change, on the same cases</span>
+								</span>
+							),
+							across: {
+								from: "says",
+								to: "says",
+								says: <ToCome experiment={experiment} />,
+							},
+						};
 					const place = placeOf(experiment, version);
 					return {
 						testId: `version-${version.name}`,
@@ -320,25 +409,25 @@ export const casesWordsOf = ({
 export function VersionsPanel(props: {
 	experiment: OverviewExperiment;
 	shown?: string;
-	/** Before any version: the conversation whose replays are open. */
-	conversation?: string | undefined;
-	/** Opens what the original answered in one. */
-	onAnswers: (conversation: ConversationThere) => void;
 	onPlace: (place: ExperimentPlace) => void;
 	onShown: () => void;
-	onAddress: (address: string) => void;
 }) {
-	const { experiment, onAddress } = props;
+	const { experiment } = props;
 	const [isAsking, setAsking] = useState(false);
 	const { step, final } = experiment;
 	const tried = experiment.versions.filter((each) => !each.original).length;
+	const isFirst = isBeforeFirstVersion(experiment);
 	return (
 		<>
 			<header className="xp-top" data-component="ExperimentHead" tabIndex={-1}>
-				<h1>{experiment.question}</h1>
+				<h1>
+					{experiment.question || (
+						<Shadow what="What should get better comes here" />
+					)}
+				</h1>
 			</header>
 			<div className="xp-sub xp-facts">
-				{experiment.doing ? (
+				{workIn(experiment) && !isFirst ? (
 					<span className="xp-running">
 						<Live />
 						running
@@ -355,20 +444,19 @@ export function VersionsPanel(props: {
 							.join(" → ")}
 					</code>
 				)}
-				<span>{countOf(tried, "version")}</span>
-				{experiment.recorded > 0 ? (
-					<button
-						type="button"
-						className="xp-link"
-						title="The recorded cases its versions ran on"
-						onClick={() => onAddress(setupAddressOf(experiment.n))}
-					>
-						{casesWordsOf(experiment)}
-					</button>
+				{isFirst ? (
+					experiment !== NO_EXPERIMENT && (
+						<span>{countOf(experiment.recorded, "case")}</span>
+					)
 				) : (
-					<span>{casesWordsOf(experiment)}</span>
+					<>
+						<span>{countOf(tried, "version")}</span>
+						<span>{casesWordsOf(experiment)}</span>
+						<span title="Cost of the replays">
+							{dollarsOf(experiment.spent)}
+						</span>
+					</>
 				)}
-				<span title="Cost of the replays">{dollarsOf(experiment.spent)}</span>
 				{experiment.questions.length > 0 ? (
 					<button
 						type="button"
@@ -379,35 +467,25 @@ export function VersionsPanel(props: {
 						Rubric
 					</button>
 				) : (
-					<span>{noneWordsOf("rubric", experiment.phase)}</span>
+					!isFirst && <span>{noneWordsOf("rubric", experiment.phase)}</span>
 				)}
 			</div>
 			{isAsking && (
-				<div className="xp-block">
-					<QuestionGrid
-						questions={experiment.questions}
-						steps={{
-							workOn: step,
-							...(final ? { final } : {}),
-						}}
-					/>
-				</div>
-			)}
-			{tried > 0 ? (
-				<VersionList
-					experiment={experiment}
-					shown={props.shown}
-					onPlace={props.onPlace}
-					onShown={props.onShown}
-				/>
-			) : (
-				<ComingCases
-					experiment={experiment}
-					shown={props.conversation}
-					onAnswers={props.onAnswers}
-					onShown={props.onShown}
+				<Rubric
+					questions={experiment.questions}
+					earlier={experiment.earlierRubrics}
+					steps={{
+						workOn: step,
+						...(final ? { final } : {}),
+					}}
 				/>
 			)}
+			<VersionList
+				experiment={experiment}
+				shown={props.shown}
+				onPlace={props.onPlace}
+				onShown={props.onShown}
+			/>
 		</>
 	);
 }

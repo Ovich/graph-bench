@@ -26,6 +26,10 @@
 	border-color: var(--acc);
 	background: var(--acc);
 }
-.case-cover .open {
+.case-cover .open,
+/* the original before a version: dashed until it is judged */
+	.original-says
+	.case-cover
+	.left {
 	border-style: dashed;
 }

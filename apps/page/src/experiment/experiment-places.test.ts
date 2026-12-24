@@ -8,12 +8,10 @@ import {
 	rowOfPlace,
 } from "./experiment-page";
 import {
-	draftAddressOf,
 	experimentAddressOf,
 	experimentsPlaceOf,
 	isExperimentsAddress,
 	LABS_ADDRESS,
-	setupAddressOf,
 } from "./experiment-places";
 import {
 	keptShares,
@@ -55,20 +53,8 @@ test("an experiment, a comparison of it and a pair open at what the bench prints
 	}
 });
 
-test("the other places: every experiment, a setup, the labels, a sample's run, the labs; a lab's bare name stays a lab", () => {
+test("the other places: every experiment, the labels, a sample's run, the labs; a lab's bare name stays a lab", () => {
 	expect(experimentsPlaceOf("").screen).toBe("overview");
-	expect(experimentsPlaceOf(setupAddressOf(1, 2))).toEqual({
-		screen: "setup",
-		experiment: 1,
-		rubric: 2,
-	});
-	// a draft by its file, whatever its name holds
-	const file = "experiments/a b/exp:1 100%.yaml";
-	expect(experimentsPlaceOf(draftAddressOf(file))).toEqual({
-		screen: "draft",
-		file,
-	});
-	expect(isExperimentsAddress(draftAddressOf(file))).toBe(true);
 	expect(experimentsPlaceOf("exp:2/calibration").screen).toBe("calibration");
 	const id = "exp:1/c1/v2/3";
 	expect(experimentsPlaceOf(id)).toEqual({ screen: "sample", id });
@@ -81,10 +67,23 @@ test("the other places: every experiment, a setup, the labels, a sample's run, t
 	expect(isExperimentsAddress("")).toBe(false);
 });
 
+test("an address kept from a page there is no more lands: a setup's on its experiment, a draft's on the list", () => {
+	for (const setup of ["exp:3/setup", "exp:3/setup/rubric:2"]) {
+		expect(experimentsPlaceOf(setup)).toEqual({
+			screen: "experiment",
+			experiment: 3,
+		});
+		expect(isExperimentsAddress(setup)).toBe(true);
+	}
+	const draft = "setup:experiments/a b/exp:1 100%.yaml";
+	expect(experimentsPlaceOf(draft)).toEqual({ screen: "overview" });
+	expect(isExperimentsAddress(draft)).toBe(true);
+});
+
 test("an experiment's address opens its versions alone: none is chosen for the person", () => {
 	const alone = { experiment: 1 };
 	expect(placeRead(experiment, alone)).toEqual(alone);
-	expect(panesOpen(alone, true)).toEqual(["versions"]);
+	expect(panesOpen(alone)).toEqual(["versions"]);
 });
 
 test("the address of a version's replays is its comparison's once its judges are asked, the same pair open", () => {
@@ -135,29 +134,25 @@ test("as deep as the address says: the versions, one beside them, then its case 
 		{ experiment: 1, comparison: 3 },
 		{ experiment: 1, comparison: 3, pair: "p1" },
 	];
-	expect(places.map((place) => panesAt(panesOpen(place, true), 2))).toEqual([
+	expect(places.map((place) => panesAt(panesOpen(place), 2))).toEqual([
 		["versions"],
 		["versions", "version"],
 		["version", "case"],
 	]);
-	expect(places.map((place) => panesAt(panesOpen(place, true), 1))).toEqual([
+	expect(places.map((place) => panesAt(panesOpen(place), 1))).toEqual([
 		["versions"],
 		["version"],
 		["case"],
 	]);
 	// what is out of sight is still open: it comes back as it was
-	expect(places.map((place) => panesOpen(place, true).length)).toEqual([
-		1, 2, 3,
-	]);
+	expect(places.map((place) => panesOpen(place).length)).toEqual([1, 2, 3]);
 });
 
 test("F21: a case open by its name is as deep as a pair, and closes to the same place", () => {
 	const original = { experiment: 1, version: "original" };
 	const place = { ...original, caseName: "r264" };
-	expect(panesOpen(place, true)).toEqual(["versions", "version", "case"]);
-	expect(panesOpen(place, false)).toEqual(["versions", "case"]);
-	expect(placeAbove(place, true)).toEqual(original);
-	expect(placeAbove(place, false)).toEqual({ experiment: 1 });
+	expect(panesOpen(place)).toEqual(["versions", "version", "case"]);
+	expect(placeAbove(place)).toEqual(original);
 	// a version judged since is read at its comparison, the same case open
 	expect(
 		placeRead(
@@ -172,20 +167,13 @@ test("F21: a case open by its name is as deep as a pair, and closes to the same 
 
 test("the deepest panel closes first: the case, then the version, then the experiment", () => {
 	const version = { experiment: 1, comparison: 3 };
-	expect(placeAbove({ ...version, pair: "p1" }, true)).toEqual(version);
-	expect(placeAbove(version, true)).toEqual({ experiment: 1 });
-	expect(placeAbove({ experiment: 1 }, true)).toBeUndefined();
+	expect(placeAbove({ ...version, pair: "p1" })).toEqual(version);
+	expect(placeAbove(version)).toEqual({ experiment: 1 });
+	expect(placeAbove({ experiment: 1 })).toBeUndefined();
 	// the same of one not judged yet
 	const replayed = { experiment: 1, version: "v4" };
-	expect(placeAbove({ ...replayed, pair: "p1" }, true)).toEqual(replayed);
-	expect(placeAbove(replayed, true)).toEqual({ experiment: 1 });
-});
-
-test("before any version the original's answers open beside the cases, no version between them, and close back to them", () => {
-	const open = { experiment: 7, version: "original", pair: "p1" };
-	expect(panesOpen(open, false)).toEqual(["versions", "case"]);
-	expect(placeAbove(open, false)).toEqual({ experiment: 7 });
-	expect(placeAbove({ experiment: 7 }, false)).toBeUndefined();
+	expect(placeAbove({ ...replayed, pair: "p1" })).toEqual(replayed);
+	expect(placeAbove(replayed)).toEqual({ experiment: 1 });
 });
 
 test("a line moves the two panels beside it, neither under its least; the widths are kept by which panels stand there, a version first wider than its list", () => {
@@ -214,19 +202,18 @@ test("a step goes to the pair after or before as the cases are listed, and not p
 	expect(pairAfter(pairs, "p4", -1)).toBeUndefined();
 });
 
-test("F21: a case's own address opens its first row, on the original or a version; a pair's still opens that pair", () => {
+test("F21: a case's own address opens its first row, on the original or a version; a pair's still opens that pair, a replay's the two it was judged in", () => {
 	const rows = [
 		{ id: "p1", case: "c1", replays: [1, 2], readings: [] },
 		{ id: "p3", case: "c1", replays: [3], readings: [] },
 		{ id: "p4", case: "c2", replays: [1], readings: [] },
 	];
-	const at = (place: { pair?: string; caseName?: string }, isOriginal = true) =>
-		rowOfPlace(rows, place, isOriginal)?.id;
+	const at = (place: { pair?: string; caseName?: string }) =>
+		rowOfPlace(rows, place)?.id;
 	expect(at({ caseName: "c2" })).toBe("p4");
-	expect(at({ caseName: "c1" }, false)).toBe("p1");
+	expect(at({ caseName: "c1" })).toBe("p1");
 	expect(at({ caseName: "c9" })).toBeUndefined();
 	expect(at({ pair: "p2" })).toBe("p1");
-	expect(at({ pair: "p2" }, false)).toBeUndefined();
-	expect(at({ pair: "p3" }, false)).toBe("p3");
+	expect(at({ pair: "p3" })).toBe("p3");
 	expect(at({})).toBeUndefined();
 });

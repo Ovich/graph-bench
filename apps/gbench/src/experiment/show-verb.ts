@@ -7,6 +7,7 @@ import {
 	EXIT,
 	type ExperimentStage,
 	NOT_JUDGED,
+	type NowDoing,
 	noneWordsOf,
 	questionWordOf,
 	type SumLine,
@@ -50,6 +51,7 @@ import {
 } from "./experiment-state";
 import { confirmingOf, type Finished, finishedOf } from "./finished";
 import { Halts } from "./halts";
+import { nowWords } from "./now-doing";
 import {
 	firstReadLine,
 	itselfOf,
@@ -495,7 +497,7 @@ function standsAnswer(
 			`  ${plural(samples.own, "replay")}${samples.reused ? `, ${samples.reused} reused` : ""} · ${moneyText(state.spent)} · ${leftText(records)}`,
 			// T149, T150: each stage begun, timed by its records; the one under way its time left and how it was told
 			...(stood.times ?? []).map((each) => `  ${stageTimeLine(each)}`),
-			...nowLines(records, stage),
+			...nowLines(records, stage, stage && Overview.nowOf(records, experiment)),
 			...(stage?.halt ? [`  stopped: ${stage.halt.cause}`] : []),
 			// V5-m1: the judge files waiting, in the stage's words the brief and the page say
 			...(stage?.waiting ? [`  ${stage.waiting}`] : []),
@@ -712,13 +714,19 @@ const sumLines = (sum: readonly SumLine[]): string[] =>
 	);
 
 /**
- * What runs now, while it runs: the stage's words while a line is at work; V8-9: none at work, that nothing is under way
+ * What goes on now, as the page is told it (S40.2); of replays and judging the stage's words, their time left with them; V8-9: none at work, that nothing is under way
  * (the state word stays the experiment's, D1-2); none once it ended, or where a stop says why.
  */
 function nowLines(
 	records: Records,
 	stage: ExperimentStage | undefined,
+	now: NowDoing | undefined,
 ): string[] {
+	const isTimed =
+		now?.what === "replaying" ||
+		now?.what === "judging" ||
+		now?.what === "waiting on the rate limit";
+	if (now && !isTimed) return [`  now: ${nowWords(now)}`];
 	if (stage && Work.isUnderway(records)) return [`  now: ${stage.words}`];
 	return stage && !stage.halt ? ["  now: nothing under way"] : [];
 }

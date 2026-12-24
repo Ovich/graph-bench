@@ -20,7 +20,12 @@ import { StoreDiff } from "../store";
 import { contextChangeOf, FoldedDiff } from "./code-diff";
 import { CriterionName, identifierWidthOf } from "./criterion-name";
 import { JudgesAnswer } from "./mark-tips";
-import { type PairAnswer, pairAnswerOf } from "./pair-answer";
+import {
+	type PairAnswer,
+	pairAnswerOf,
+	replayNameOf,
+	replaysAnswerOf,
+} from "./pair-answer";
 import { ReadableOutput } from "./readable-output";
 
 /** Dollars by the page's rule for a dense place; a model with no price says so. */
@@ -206,8 +211,8 @@ export function PairSide(props: {
 	node: string;
 	/** The project's reader made the text judged: that is shown, the node's output behind a fold. */
 	isReadFirst: boolean;
-	/** A replay is judged once both sides are in: before that, one missing is still to come. */
-	isJudged: boolean;
+	/** Why it has no replay. */
+	noSample: string;
 	onSample?: (id: string) => void;
 }) {
 	const { label, sample, read } = props.side;
@@ -230,13 +235,7 @@ export function PairSide(props: {
 					</button>
 				)}
 			</header>
-			{!sample && (
-				<p className="xp-faint">
-					{props.isJudged
-						? "This replay is gone from the records."
-						: "Not replayed yet."}
-				</p>
-			)}
+			{!sample && <p className="xp-faint">{props.noSample}</p>}
 			{sample?.failed && (
 				<p className="xp-err" data-testid="sample-failed">
 					failed · {sample.failed}
@@ -275,6 +274,7 @@ const TONE_OF: Record<PairAnswer["lean"], string> = {
 	a: "xp-err",
 	t: "xp-faint",
 	none: "xp-faint",
+	differs: "",
 };
 
 /** Two outputs alike, or one that failed: why no judge was asked. */
@@ -307,6 +307,8 @@ export function answersOf(
 	a: string,
 	b: string,
 	questions?: ReadonlyMap<string, RubricCriterion>,
+	/** Two replays of the same code, by their places. */
+	replays?: readonly number[],
 ): Answer[] {
 	return readings.map((each) => {
 		const { reading } = each;
@@ -325,7 +327,9 @@ export function answersOf(
 				reasons: [],
 			};
 		const held = judgements.filter(({ reading }) => reading === each.reading);
-		const answer = pairAnswerOf(each, a, b);
+		const answer = replays
+			? replaysAnswerOf(each, replays)
+			: pairAnswerOf(each, a, b);
 		return {
 			reading,
 			asked,
@@ -528,7 +532,6 @@ const Both = (props: {
 	</div>
 );
 
-/** Each call of the first version beside the same call of the second, by order: what its context changed. */
 /** A call's name in the context: its label, else "call n"; never a class name. */
 const ctxNameOf = (call: SampleCallView, at: number) =>
 	callLabelOf(call) ?? `call ${at + 1}`;
@@ -676,8 +679,15 @@ export function PairView(props: {
 	/** Its judges were asked: both sides were there. */
 	isAsked?: boolean;
 	questions?: ReadonlyMap<string, RubricCriterion>;
+	/** Two replays of the same code, or one left over, by their places in the case (runs-cases-waves#D23). */
+	replays?: readonly number[] | undefined;
 }) {
-	const { pair, a, b, onSample, final, readings = [] } = props;
+	const { pair, onSample, final, replays, readings = [] } = props;
+	/** What each side is called in the judges' words and under them; its own head says whose replay it is. */
+	const [a = "", b = ""] = replays?.map(replayNameOf) ?? [props.a, props.b];
+	const headOf = (version: string, name: string) =>
+		[version, ...(replays && name ? [name] : [])].join(" · ");
+	const isLeftOver = replays?.length === 1;
 	const ran = nodesOf(pair);
 	const steps = stepsShown(pair, ran, props.node, final?.step);
 	const node =
@@ -689,12 +699,12 @@ export function PairView(props: {
 	const isFinal = node === final?.step;
 	const sides: [Side, Side] = [
 		{
-			label: a,
+			label: headOf(props.a, a),
 			read: pair.read?.a ?? [],
 			...(pair.a ? { sample: pair.a } : {}),
 		},
 		{
-			label: b,
+			label: headOf(props.b, b),
 			read: pair.read?.b ?? [],
 			...(pair.b ? { sample: pair.b } : {}),
 		},
@@ -768,7 +778,13 @@ export function PairView(props: {
 						side={isReadFirst ? readHere(sides[at]) : sides[at]}
 						node={node}
 						isReadFirst={isReadFirst}
-						isJudged={props.isAsked ?? false}
+						noSample={
+							at === 1 && isLeftOver
+								? "No second replay to judge it against."
+								: props.isAsked
+									? "This replay is gone from the records."
+									: "Not replayed yet."
+						}
 						{...(onSample ? { onSample } : {})}
 					/>
 				))}
@@ -782,7 +798,14 @@ export function PairView(props: {
 			)}
 			{readings.length > 0 && (
 				<JudgesWords
-					answers={answersOf(readings, pair.judgements, a, b, props.questions)}
+					answers={answersOf(
+						readings,
+						pair.judgements,
+						a,
+						b,
+						props.questions,
+						replays,
+					)}
 					readings={readings}
 					a={a}
 					b={b}
@@ -812,8 +835,8 @@ export function PairView(props: {
 					<Fold
 						name="Model calls"
 						fact={sides
-							.flatMap(({ label, sample }) =>
-								sample ? [`${label} ${dollars(sample.cost)}`] : [],
+							.flatMap(({ sample }, at) =>
+								sample ? [`${[a, b][at]} ${dollars(sample.cost)}`] : [],
 							)
 							.join(" · ")}
 					>

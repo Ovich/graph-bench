@@ -72,7 +72,10 @@ test("begun and not judged, with no other left: judging it; gone while a wave of
 	const progress = { doing: "replaying" as const, done: 1, of: 12 };
 	for (const name of ["v1", "v3"])
 		expect(
-			moreCasesOf({ ...running, doing: { ...progress, on: name } }, on(some)),
+			moreCasesOf(
+				{ ...running, now: { what: "replaying", on: name, since: "" } },
+				on(some),
+			),
 		).toBeUndefined();
 });
 

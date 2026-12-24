@@ -1,5 +1,5 @@
 // The Experiments screen: read-only but for the labels; its places are read by experiment-places.ts. Every experiment at no
-// place; one in its panels at `exp:<n>` and below; one drafted at `setup:<file>`; what one is made of at `exp:<n>/setup`; the Calibration screen, the one
+// place; one in its panels at `exp:<n>` and below; the Calibration screen, the one
 // place the person writes (node-replay#D14), at `exp:<n>/calibration`.
 import type { ExperimentsOverview } from "@graph-bench/contracts";
 import { useEffect, useRef } from "react";
@@ -7,25 +7,23 @@ import { ReadProblem } from "../lib/read-problem";
 import { useRetriedRead } from "../lib/use-read-json";
 import { calibrationAddressOf } from "./calibration-address";
 import { CalibrationScreen } from "./calibration-screen";
-import { DraftPage } from "./draft-page";
 import { ExperimentPage } from "./experiment-page";
 import {
-	draftAddressOf,
 	type ExperimentPlace,
 	experimentAddressOf,
 	experimentsPlaceOf,
 	OVERVIEW_PATH,
 } from "./experiment-places";
-import { ExperimentSetupScreen } from "./experiment-setup";
 import { GoneNotice, goneWhyOf } from "./gone-notice";
 import { useExperimentsInstance } from "./instance-context";
+import { NoExperimentPage } from "./no-experiment-page";
 import { ProjectList } from "./project-list";
 import { openingPlaceOf } from "./version-list";
 import "./experiment-page.css";
 import { Loading } from "../lib/loading";
 
 interface ScreenProps {
-	/** The screen's address: `""`, an experiment's, its setup's, its labels'. */
+	/** The screen's address: `""`, an experiment's, its labels'. */
 	lab: string;
 	liveSeq: number;
 	onLab: (lab: string) => void;
@@ -47,20 +45,10 @@ export function ExperimentsScreen(props: ScreenProps) {
 				}
 			/>
 		);
-	if (place.screen === "setup")
-		return (
-			<ExperimentSetupScreen
-				experiment={place.experiment}
-				rubric={place.rubric}
-				liveSeq={props.liveSeq}
-				onAddress={props.onLab}
-			/>
-		);
 	return (
 		<OverviewScreen
 			{...props}
 			{...(place.screen === "experiment" ? { place } : {})}
-			{...(place.screen === "draft" ? { draft: place.file } : {})}
 		/>
 	);
 }
@@ -112,17 +100,20 @@ function useOverview(open: string | undefined, liveSeq: number) {
 	return { reading, retry, isFresh };
 }
 
-/** Every experiment, or the one opened, started or a draft: all read from the one overview, so one opens at once. */
-function OverviewScreen(
-	props: ScreenProps & { place?: ExperimentPlace; draft?: string },
-) {
-	const { place, draft, onLab } = props;
+/** Every experiment, or the one opened: all read from the one overview, so one opens at once. */
+function OverviewScreen(props: ScreenProps & { place?: ExperimentPlace }) {
+	const { onLab } = props;
 	const instance = useExperimentsInstance();
-	const open = place
-		? experimentAddressOf({ experiment: place.experiment })
-		: draft && draftAddressOf(draft);
+	const open =
+		props.place && experimentAddressOf({ experiment: props.place.experiment });
 	useKeyboardFollowsOpening(open);
 	const { reading, retry, isFresh } = useOverview(open, props.liveSeq);
+	const first = useFirstOpened(
+		open,
+		reading && "value" in reading ? reading.value.experiments : undefined,
+		onLab,
+	);
+	const place = props.place ?? first;
 	/** The open experiment reads at the overview's answers, never beside them: after a purge the answer closes it
 	 * before it asks for a comparison the purge removed (a 404 in the console, sv1 #39138). */
 	const answered = useRef<OverviewAnswer<ExperimentsOverview>>(undefined);
@@ -141,12 +132,7 @@ function OverviewScreen(
 				onRetry={retry}
 			/>
 		);
-	const { experiments, setups } = reading.value;
-	if (draft) {
-		const setup = setups?.find(({ file }) => file === draft);
-		if (setup) return <DraftPage setup={setup} onList={() => onLab("")} />;
-		return isFresh ? <ToList onLab={onLab} /> : loading;
-	}
+	const { experiments } = reading.value;
 	if (!place) return <Experiments overview={reading.value} onLab={onLab} />;
 	// a comparison says whose it is, whatever experiment its address names
 	const experiment =
@@ -172,11 +158,24 @@ function OverviewScreen(
 	);
 }
 
-/** A draft started or whose file is gone meanwhile: the list says what became of it. */
-function ToList({ onLab }: Pick<ScreenProps, "onLab">) {
-	const go = useRef(onLab);
-	useEffect(() => go.current(""), []);
-	return null;
+/** Left open with no experiment, the screen becomes the first one's as it starts: the same places, now filled, never a list of
+ * one in between (runs-cases-waves#D36). */
+function useFirstOpened(
+	open: string | undefined,
+	experiments: ExperimentsOverview["experiments"] | undefined,
+	onLab: (lab: string) => void,
+): ExperimentPlace | undefined {
+	const wasNone = useRef(false);
+	if (open !== undefined) wasNone.current = false;
+	else if (experiments?.length === 0) wasNone.current = true;
+	const [started] = experiments ?? [];
+	const place =
+		wasNone.current && started ? openingPlaceOf(started) : undefined;
+	const address = place && experimentAddressOf(place);
+	useEffect(() => {
+		if (address !== undefined) onLab(address);
+	}, [address, onLab]);
+	return place;
 }
 
 /** The keyboard follows what opens: an experiment opened from its row by the keyboard has it on where one is, its
@@ -211,21 +210,19 @@ function useKeyboardFollowsOpening(open: string | undefined) {
 /** A line of the list, its `data-line` the address of what it opens. */
 const LINE = '[data-component="ExperimentLine"]';
 
-/** No experiment yet: what to do next. */
+/** None yet: the screen of the first, and what an upgrade dropped. */
 function NoExperiments() {
 	const dropped = useExperimentsInstance()?.experiments?.dropped;
 	return (
-		<div className="xp-empty" data-testid="overview-empty">
-			<b>No experiments yet</b>
-			{dropped && (
-				<span data-testid="experiments-dropped">
-					{goneWhyOf(0, [], { experiments: { count: 0, dropped } })}
-				</span>
-			)}
-			<span className="xp-faint">
-				Tell your agent what you want to see get better.
-			</span>
-		</div>
+		<NoExperimentPage
+			notice={
+				dropped && (
+					<p className="xp-faint" data-testid="experiments-dropped">
+						{goneWhyOf(0, [], { experiments: { count: 0, dropped } })}
+					</p>
+				)
+			}
+		/>
 	);
 }
 
@@ -235,22 +232,18 @@ export function Experiments(props: {
 	now?: number;
 }) {
 	const { experiments, setups = [] } = props.overview;
+	if (experiments.length + setups.length === 0) return <NoExperiments />;
 	return (
 		<div className="xp xp-list" data-testid="experiments-screen">
 			<h1>Experiments</h1>
-			{experiments.length + setups.length === 0 ? (
-				<NoExperiments />
-			) : (
-				<ProjectList
-					experiments={experiments}
-					setups={setups}
-					now={props.now}
-					onExperiment={(each) =>
-						props.onLab(experimentAddressOf(openingPlaceOf(each)))
-					}
-					onDraft={({ file }) => props.onLab(draftAddressOf(file))}
-				/>
-			)}
+			<ProjectList
+				experiments={experiments}
+				setups={setups}
+				now={props.now}
+				onExperiment={(each) =>
+					props.onLab(experimentAddressOf(openingPlaceOf(each)))
+				}
+			/>
 		</div>
 	);
 }

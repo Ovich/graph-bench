@@ -1,10 +1,8 @@
 // The graphs are the project's, the servers each checkout's: one graph however many servers give it, up while one does.
-import {
-	type AgentServerState,
-	APP_RUNS_URL,
-	type GraphState,
-	type InstanceState,
-	isAppServer,
+import type {
+	AgentServerState,
+	GraphState,
+	InstanceState,
 } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
 import { localTimeOf } from "../lib/local-time";
@@ -32,66 +30,79 @@ export function serverOfGraph(
 	return servers.find((each) => once && each.graphs.includes(once));
 }
 
-/** L-7: a graph the app captured runs of, while no server serves it: the app's in the menu. */
-const isTheAppsNow = (graph: GraphState, server?: AgentServerState): boolean =>
-	(graph.appRunCount ?? 0) > 0 && !server?.up;
-
 /**
- * The menu's groups (L-7): the app first, holding its own graphs and those it captured runs of that no server serves
- * now (in the app's state, as the bench gives it); then the servers up, then those down; what is left, not attached.
+ * The left menu's graphs (runs-cases-waves#D21): those that ran on their own most of the time, those other graphs called,
+ * each most runs first and once; those neither a server up serves nor the app ran (L-7), apart. None available, all are
+ * in sight: that no server runs is the sources' to say.
  */
-export function menuGroupsOf(
+export function graphMenuOf(
 	servers: AgentServerState[],
 	notAttached: GraphState[],
-): { servers: AgentServerState[]; notAttached: GraphState[] } {
-	const others = servers.filter((server) => !isAppServer(server));
-	const moved = [
-		...others.flatMap((server) =>
-			server.graphs.filter((graph) => isTheAppsNow(graph, server)),
-		),
-		...notAttached.filter((graph) => isTheAppsNow(graph)),
-	];
-	if (moved.length === 0) return { servers, notAttached };
-	const app = servers.find(isAppServer);
-	const theApp: AgentServerState = {
-		url: APP_RUNS_URL,
-		language: app?.language ?? others[0]?.language ?? "js",
-		up: true,
-		state: "up",
-		graphs: [...(app?.graphs ?? []), ...moved],
-	};
-	const left = others.map((server) => ({
-		...server,
-		graphs: server.graphs.filter((graph) => !moved.includes(graph)),
-	}));
+): { own: GraphState[]; called: GraphState[]; notAvailable: GraphState[] } {
+	const served = new Set(
+		servers
+			.filter((server) => server.up)
+			.flatMap(({ graphs }) =>
+				graphs.filter(({ state }) => state !== "gone").map((g) => g.graph_id),
+			),
+	);
+	const isAvailable = ({ graph_id, appRunCount = 0 }: GraphState) =>
+		served.has(graph_id) || appRunCount > 0;
+	const all = [
+		...graphsOnce(servers),
+		...notAttached.filter((graph) => !served.has(graph.graph_id)),
+	].sort((one, other) => (other.runCount ?? 0) - (one.runCount ?? 0));
+	const available = all.filter(isAvailable);
+	const listed = available.length ? available : all;
 	return {
-		servers: [
-			theApp,
-			...left.filter((server) => server.up),
-			...left.filter((server) => !server.up),
-		],
-		notAttached: notAttached.filter((graph) => !moved.includes(graph)),
+		own: listed.filter((graph) => !isMostlyCalled(graph)),
+		called: listed.filter(isMostlyCalled),
+		notAvailable: all.filter((graph) => !listed.includes(graph)),
 	};
 }
 
-/** A graph's run count in the menu's words, those nested in another graph's run said by that graph; an app-captured
- * graph's last capture. */
-export function runCountWordsOf(
+type CountedRuns = Pick<GraphState, "runCount" | "nestedRunCounts">;
+
+const callsOf = ({ nestedRunCounts = {} }: CountedRuns): number =>
+	Object.values(nestedRunCounts).reduce((sum, count) => sum + count, 0);
+
+const isMostlyCalled = (graph: CountedRuns): boolean =>
+	callsOf(graph) * 2 > (graph.runCount ?? 0);
+
+/** `280 times called by orders, 8 on its own`; none for a graph no other calls. */
+function callersOf(graph: CountedRuns): string | undefined {
+	const callers = Object.entries(graph.nestedRunCounts ?? {});
+	const [first, ...others] = callers;
+	if (!first) return undefined;
+	const own = (graph.runCount ?? 0) - callsOf(graph);
+	const [caller, count] = first;
+	if (own <= 0 && !others.length) return `called by ${caller}`;
+	const isCalled = isMostlyCalled(graph);
+	const called = [
+		`${count} ${isCalled ? "times " : ""}called by ${caller}`,
+		...others.map(([other, calls]) => `${calls} by ${other}`),
+	];
+	return (
+		isCalled
+			? [...called, ...(own > 0 ? [`${own} on its own`] : [])]
+			: [`${own} times on its own`, ...called]
+	).join(", ");
+}
+
+/** A graph in the menu, on hover: its runs, who calls it, an app-captured one's last capture (L-7). */
+export function graphFactsOf(
 	graph: Pick<
 		GraphState,
-		"runCount" | "nestedRunCounts" | "appRunCount" | "lastRunAt"
+		"name" | "runCount" | "nestedRunCounts" | "appRunCount" | "lastRunAt"
 	>,
 ): string {
-	const nested = Object.entries(graph.nestedRunCounts ?? {}).map(
-		([inGraph, count], index) =>
-			`${count}${index === 0 ? " nested" : ""} in ${inGraph}`,
-	);
 	return [
-		countOf(graph.runCount ?? 0, "run"),
-		...(nested.length ? [nested.join(", ")] : []),
-		// L-7: an app-captured graph's freshness is its last capture
-		...(graph.appRunCount && graph.lastRunAt
-			? [`last captured ${localTimeOf(graph.lastRunAt)}`]
-			: []),
-	].join(" · ");
+		`${graph.name}: ${countOf(graph.runCount ?? 0, "run")}`,
+		callersOf(graph),
+		graph.appRunCount &&
+			graph.lastRunAt &&
+			`last captured ${localTimeOf(graph.lastRunAt)}`,
+	]
+		.filter(Boolean)
+		.join("\n");
 }

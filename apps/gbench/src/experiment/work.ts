@@ -15,13 +15,21 @@ import {
 
 /** A replay sent and not back yet. */
 interface ReplayOut {
-	/** Its experiment and version. */
+	/** Its experiment, its version, its case, and which of the case's it is. */
 	n: number;
 	version: string;
+	caseName: string;
+	k: number;
 	/** When it was sent, epoch ms. */
 	at: number;
 	/** Once it came back and what came of it is kept. */
 	back: Promise<void>;
+}
+
+/** What a line does now; since when, epoch ms. */
+export interface LineStep {
+	what: "getting ready" | "replaying" | "waiting on the rate limit" | "judging";
+	since: number;
 }
 
 /** A line at work, until it ends or another is typed. */
@@ -52,6 +60,11 @@ interface Underway {
 	/** What is being done now, in words; a rate limit's next try, epoch ms. */
 	doing: string;
 	nextTry?: number;
+	step?: LineStep;
+	/** The words its line's steps were noted in the Activity by. */
+	noted: Set<string>;
+	/** The replay sent once one of those out is back. */
+	next?: Omit<ReplayOut, "at" | "back">;
 	/** Replays sent and not back yet, by id (W-3b): those of a line left too, until they are back. */
 	out: Map<string, ReplayOut>;
 	/** How many replays this bench ever sent for the project. */
@@ -98,6 +111,7 @@ const nothingUnderway = (
 	out: new Map(),
 	sent: 0,
 	serving: new Set(),
+	noted: new Set(),
 	before: 0,
 	handed: new Map(JSON.parse(records.meta.get(LINE_MARKS.handedOut) ?? "[]")),
 	heldSince: Date.now(),
@@ -188,6 +202,9 @@ export const Work = {
 		now.ended = undefined;
 		now.doing = "";
 		now.nextTry = undefined;
+		now.next = undefined;
+		now.step = { what: "getting ready", since: Date.now() };
+		now.noted = new Set();
 		now.began = {
 			line: typed,
 			at: Date.now(),
@@ -221,6 +238,8 @@ export const Work = {
 				now.records.meta.set(LINE_MARKS.underWay, "");
 				now.line = undefined;
 				now.began = undefined;
+				now.step = undefined;
+				now.next = undefined;
 				now.doing = "";
 			});
 		// a stop waits for the replays it has out alone, never for its judges
@@ -250,18 +269,44 @@ export const Work = {
 		now.doing = doing;
 		now.nextTry = nextTry;
 	},
+	/** What the line at work does from now on; its time counts from the first word of it. */
+	steps: (records: Records, what: LineStep["what"]): void => {
+		if (isLeft()) return;
+		const now = underwayIn(records);
+		if (now.step?.what !== what) now.step = { what, since: Date.now() };
+	},
+	/** Whether a line works and these words of its steps are its first: the Activity says each once a line. */
+	isFirstNote: (records: Records, words: string): boolean => {
+		const { line, noted } = underwayIn(records);
+		if (isLeft() || !line || noted.has(words)) return false;
+		noted.add(words);
+		return true;
+	},
+	step: (records: RecordsReader): LineStep | undefined =>
+		underwaySeen(records).step,
+	/** Which replay goes once one of those out is back; none, all are sent. */
+	goesNext: (records: Records, next: Underway["next"]): void => {
+		if (!isLeft()) underwayIn(records).next = next;
+	},
+	next: (records: RecordsReader): Underway["next"] =>
+		underwaySeen(records).next,
+	/** The replays sent and not back yet. */
+	outNow: (records: RecordsReader): ReplayOut[] => [
+		...underwaySeen(records).out.values(),
+	],
 	/** A replay sent: out until the function given back is called, once what came of it is kept. */
 	sent: (
 		records: Records,
 		id: string,
-		{ n, version }: Pick<ReplayOut, "n" | "version">,
+		each: Omit<ReplayOut, "at" | "back">,
 	): (() => void) => {
 		const now = underwayIn(records);
 		const { out, began } = now;
 		now.sent++;
+		Work.steps(records, "replaying");
 		if (began) began.sentAt ??= began.recordedAt + Date.now() - began.at;
 		const { promise, resolve } = Promise.withResolvers<void>();
-		out.set(id, { n, version, at: Date.now(), back: promise });
+		out.set(id, { ...each, at: Date.now(), back: promise });
 		return () => {
 			out.delete(id);
 			resolve();
@@ -304,14 +349,27 @@ export const Work = {
 	isServing: (records: Records): boolean =>
 		underwayIn(records).serving.size > 0,
 	/** The line at work asks the judges of these comparisons. */
-	judgesFor: (records: Records, comparisons: readonly number[]): void =>
-		records.meta.set(LINE_MARKS.judgedFor, JSON.stringify(comparisons)),
+	judgesFor: (records: Records, comparisons: readonly number[]): void => {
+		records.meta.set(LINE_MARKS.judgedFor, JSON.stringify(comparisons));
+		Work.steps(records, "judging");
+	},
 	/** The comparisons the last line asked the judges of: what is left of others waits for its line; undefined, never kept. */
 	judgedFor: (records: RecordsReader): number[] | undefined =>
 		JSON.parse(records.meta.get(LINE_MARKS.judgedFor) || "null") ?? undefined,
 	nextTry: (records: RecordsReader): number | undefined =>
 		underwaySeen(records).nextTry,
 	before: (records: RecordsReader): number => underwaySeen(records).before,
+	/** Changes with what is at work, its step, and which replays are out. */
+	markOf: (records: RecordsReader): string => {
+		const { line, step, next, out } = underwaySeen(records);
+		return [
+			line !== undefined,
+			step?.what,
+			step?.since,
+			...out.keys(),
+			next && [next.version, next.caseName, next.k],
+		].join(" ");
+	},
 	doing: (records: RecordsReader): string => underwaySeen(records).doing,
 	/** The versions the line at work names now, `v2, original: 3 of 18 …`, and the one it works on; none while it knows none. */
 	namedNow: (records: RecordsReader): string[] => {

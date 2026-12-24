@@ -129,3 +129,16 @@ export function groupsOf<
 		? [{ rows: toWin }]
 		: held;
 }
+
+/** Every question in the groups its table shows: what is to improve needs no name over it, it comes first. */
+export function questionGroupsOf(
+	detail: ComparisonDetail,
+): GridGroup<CriterionVerdict>[] {
+	const [first, ...others] = groupsOf(
+		verdictsOf(detail),
+		detail.experiment,
+		({ reading }) => detail.firstAsked?.includes(reading) ?? false,
+	);
+	if (!first) return [];
+	return [first.name === TO_IMPROVE ? { rows: first.rows } : first, ...others];
+}

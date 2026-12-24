@@ -1,6 +1,6 @@
 // A project's experiments, one flat list: those drafted and not started first, then every one, newest first. A line says
 // its state, its number, its goal, what it came to, its size and when something last came in; its versions and how far it
-// is are on its own page, which any line opens.
+// is are on its own page, which its line opens; a draft has no page, its line says it all (runs-cases-waves#D24).
 import {
 	type ExperimentSetup,
 	noneWordsOf,
@@ -9,8 +9,8 @@ import {
 import type { ReactNode } from "react";
 import { countOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
-import { draftAddressOf, experimentAddressOf } from "./experiment-places";
-import { SetupGoal, SetupNext } from "./setup-steps";
+import { experimentAddressOf } from "./experiment-places";
+import { workIn } from "./now-doing";
 import { lastWordsOf } from "./verdict-figures";
 import { casesWordsOf } from "./version-list";
 import "./project-list.css";
@@ -21,9 +21,28 @@ type Line =
 	| { kind: "experiment"; experiment: OverviewExperiment }
 	| { kind: "draft"; setup: ExperimentSetup };
 
+/** What a draft waits for; ready, that word alone (T123 V2-21: results, not sentences). */
+const DRAFT_NEXT: Record<ExperimentSetup["done"], string> = {
+	1: "next: write its rubric",
+	2: "next: the person's yes to a budget",
+	3: "ready",
+};
+
+/** A draft's goal once written, else its file and that the goal is not. */
+const DraftGoal = ({ goal, file }: ExperimentSetup) =>
+	goal ?? (
+		<>
+			<code>{file}</code> <span className="pl-quiet">· goal not written</span>
+		</>
+	);
+
 /** Finished, or whether something is under way on it: one another experiment took the place of is idle. */
-const stateOf = ({ ended, doing }: OverviewExperiment): StateWord =>
-	ended === "finished" ? ended : doing ? "running" : "idle";
+const stateOf = (experiment: OverviewExperiment): StateWord =>
+	experiment.ended === "finished"
+		? experiment.ended
+		: workIn(experiment)
+			? "running"
+			: "idle";
 
 const StateMark = ({ word }: { word: StateWord }) => (
 	<span className={`pl-state ${word}`}>
@@ -111,7 +130,7 @@ const listColumns = (now: number): ListColumn[] => [
 		fills: true,
 		least: 200,
 		cell: ({ question }) => question,
-		draftCell: (setup) => <SetupGoal setup={setup} />,
+		draftCell: (setup) => <DraftGoal {...setup} />,
 	},
 	{
 		key: "outcome",
@@ -120,7 +139,7 @@ const listColumns = (now: number): ListColumn[] => [
 		width: 290,
 		least: 120,
 		cell: (experiment) => <Outcome experiment={experiment} />,
-		draftCell: (setup) => <SetupNext setup={setup} />,
+		draftCell: ({ done }) => DRAFT_NEXT[done],
 	},
 	{
 		key: "size",
@@ -154,10 +173,10 @@ const columns = (now: number): GridColumn<Line>[] =>
 			line.kind === "draft" ? draftCell?.(line.setup) : cell(line.experiment),
 	}));
 
-/** A line's key is its experiment's or its draft's address: the keyboard finds it again by it. */
+/** A line's key is its experiment's address, or its draft's file: the keyboard finds it again by it. */
 const keyOf = (line: Line) =>
 	line.kind === "draft"
-		? draftAddressOf(line.setup.file)
+		? line.setup.file
 		: experimentAddressOf({ experiment: line.experiment.n });
 
 export function ProjectList(props: {
@@ -165,7 +184,6 @@ export function ProjectList(props: {
 	/** Drafted, not started. */
 	setups?: readonly ExperimentSetup[];
 	onExperiment: (experiment: OverviewExperiment) => void;
-	onDraft: (setup: ExperimentSetup) => void;
 	now?: number;
 }) {
 	const { experiments, setups = [], now = Date.now() } = props;
@@ -188,7 +206,7 @@ export function ProjectList(props: {
 			rowOf={(line) => ({
 				component: "ExperimentLine",
 				...(line.kind === "draft"
-					? { testId: "setup-line", onOpen: () => props.onDraft(line.setup) }
+					? { testId: "setup-line" }
 					: {
 							testId: `experiment-line-${line.experiment.n}`,
 							onOpen: () => props.onExperiment(line.experiment),

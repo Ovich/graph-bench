@@ -21,12 +21,12 @@ const numbersOf = (page: Page) =>
 
 /** What the head's line says at each moment. */
 const SAID: Record<keyof typeof MOMENTS, RegExp> = {
-	one: /^Judging: 3 of 6 replays judgedfor \d+ s$/,
+	one: /^Judging v1: 3 of 6 replaysfor \d+:\d\d$/,
 	none: /^Done: v2 against v1 on 8 of 12 cases, can't tell\.Go to the next version, or run v2 on the other 4 cases\./,
-	reading: /^Replaying v3 on 2 of 12 cases: 1 of 6 replaysfor \d+ sgo to v3$/,
-	start: /^Replaying v1 on 2 of 12 cases: 3 of 6 replaysfor \d+ s$/,
+	reading: /^v3 has started: 1 of 6 replaysfor \d+:\d\dgo to v3$/,
+	start: /^Replaying v1 on 2 of 12 cases: 3 of 6 replaysfor \d+:\d\d$/,
 	first: /^Done: v1 on 2 of 12 cases, can't tell\.10 cases not tried yet\./,
-	more: /^Replaying v1 on six more cases: 7 of 18 replaysfor \d+ s$/,
+	more: /^Replaying v1 on six more cases: 7 of 18 replaysfor \d+:\d\d$/,
 	eight: /^Done: v1 is better, on 8 of 12 cases\.4 cases not tried yet\./,
 	two: /^Done: v2 on 2 of 12 cases, can't tell\./,
 	against:
@@ -145,13 +145,13 @@ test("v3 starts while a pair is read: the page stays, one line says what it does
 		if (hasStarted || !read.experiments) return answer;
 		return JSON.stringify({
 			...read,
-			experiments: read.experiments.map(({ stage, doing, ...each }) =>
+			experiments: read.experiments.map(({ stage, now, ...each }) =>
 				each.n === numberOf("reading")
 					? {
 							...each,
 							versions: each.versions.filter(({ name }) => name !== "v3"),
 						}
-					: { ...each, stage, doing },
+					: { ...each, stage, now },
 			),
 		});
 	};
@@ -173,7 +173,7 @@ test("v3 starts while a pair is read: the page stays, one line says what it does
 				await expect(page.getByTestId("panel-case")).toBeVisible();
 				hasStarted = true;
 				await expect(page.getByTestId("now-line")).toHaveText(
-					/^Replaying v3 on 2 of 12 cases: 1 of 6 replaysfor \d+ sgo to v3$/,
+					/^v3 has started: 1 of 6 replaysfor \d+:\d\dgo to v3$/,
 				);
 				await expect(page).toHaveURL(/\/p2$/);
 				await expect(page.locator('[data-component="MoreCases"]')).toHaveCount(

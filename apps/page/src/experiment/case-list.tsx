@@ -38,12 +38,7 @@ import {
 	readingsOf,
 	sameFilter,
 } from "./case-filters";
-import {
-	CaseGrid,
-	ON_LATER_RUBRIC,
-	PICKED,
-	type Unanswered,
-} from "./case-grid";
+import { CaseGrid, PICKED } from "./case-grid";
 import {
 	type CaseGroup,
 	GroupBand,
@@ -52,7 +47,8 @@ import {
 } from "./case-groups";
 import { CriterionName, identifierOf, pieceWidthOf } from "./criterion-name";
 import { deltaTipOf } from "./mark-tips";
-import { REPLAY_PICKED } from "./pair-answer";
+import { replayNameOf } from "./pair-answer";
+import { ON_LATER_RUBRIC, pairStandingsOf } from "./pair-standing";
 import { casesWordsOf } from "./verdict-figures";
 import { replaysIn } from "./wave-segments";
 
@@ -131,13 +127,16 @@ function ShowPick(props: {
 function OrderPick({
 	choice: { order, isUnderWay: isMoving, onOrder },
 	cases,
+	isOriginal,
 }: {
 	choice: CaseChoice;
 	cases: readonly CaseSummary[];
+	/** Against itself it has no difference to go by. */
+	isOriginal: boolean;
 }) {
-	const readings = [
-		...new Set(cases.flatMap((each) => each.deltas.map((d) => d.reading))),
-	];
+	const readings = isOriginal
+		? []
+		: [...new Set(cases.flatMap((each) => each.deltas.map((d) => d.reading)))];
 	const choices: { choice: CaseOrder["by"]; words: string }[] = [
 		{ choice: AS_RECORDED.by, words: "recorded" },
 		...(isMoving
@@ -202,6 +201,8 @@ export function useCaseChoice(
 	inRound?: readonly string[],
 	/** Where the version stands on each case. */
 	standsByCase?: ReadonlyMap<string, CaseStand>,
+	/** The original's: one list, a case come since it was opened on top (runs-cases-waves#D36). */
+	isOriginal = false,
 ): CaseChoice {
 	/** What it was opened with: its first order, and the places that order gave each case; no answer that comes in moves one. */
 	const opened = useRef<{
@@ -239,21 +240,28 @@ export function useCaseChoice(
 	const ranks = opened.current.ranks?.at;
 	if (inRound?.length) opened.current.round = inRound;
 	const { round } = opened.current;
-	const groups = useMemo(() => {
-		const kept = Map.groupBy(
+	const groups = useMemo((): CaseGroup[] => {
+		const kept: Map<string, PairRow[]> = Map.groupBy(
 			pairsKept(filter, pairs, cases),
 			(row) => row.case,
 		);
-		const rankOf = (name: string) =>
-			(ranks?.get(name) ?? ranks?.size ?? 0) -
-			(round?.includes(name) ? cases.length + 1 : 0);
-		return inGroups(
-			[...kept].sort(([one], [other]) => rankOf(one) - rankOf(other)),
-			pairs,
-			inRound,
-			standsByCase,
+		// played, and none of them replayed yet
+		if (!pairs.length) for (const { case: name } of cases) kept.set(name, []);
+		const rankOf = (name: string) => {
+			const rank = ranks?.get(name);
+			if (isOriginal) return rank ?? -1;
+			return (
+				(rank ?? ranks?.size ?? 0) -
+				(round?.includes(name) ? cases.length + 1 : 0)
+			);
+		};
+		const byCase = [...kept].sort(
+			([one], [other]) => rankOf(one) - rankOf(other),
 		);
-	}, [pairs, filter, cases, ranks, round, inRound, standsByCase]);
+		return isOriginal
+			? [{ byCase }]
+			: inGroups(byCase, pairs, inRound, standsByCase);
+	}, [pairs, filter, cases, ranks, round, inRound, standsByCase, isOriginal]);
 	const choose = (more: { filter?: CaseFilter; order?: CaseOrder }) =>
 		setChosen({ ...held, ...more });
 	return {
@@ -352,6 +360,8 @@ const answersLeastOf = (
 				ANSWER_AROUND,
 		),
 	);
+/** The widest two replays of the same code say, whatever their numbers: a case has fewer than a hundred. */
+const DIFFERS_WIDEST = `differs: ${replayNameOf(88)}`;
 /** ` · 3 replays each`, where every case has as many; nothing where they have not. */
 export const replaysWordsOf = (
 	pairs: readonly Pick<PairRow, "case" | "replays">[],
@@ -420,8 +430,9 @@ function CountWords(props: {
 	);
 }
 
-/** The room `picked` takes after a case's name. */
+/** The room `picked` takes after a case's name, and `disputed`. */
 const PICKED_WORD = 56;
+const DISPUTED_WORD = 66;
 /** A case's paired difference, and the room between two columns. */
 const DELTA = 58;
 const GAP = 6;
@@ -443,10 +454,14 @@ export function CaseList(props: {
 	everyCase?: OverviewExperiment["everyCase"];
 	/** Under the head, what could be run next. */
 	offer?: ReactNode;
+	/** Conversations being played, not cases yet. */
+	playing?: number | undefined;
 	a: string;
 	b: string;
-	/** What its pairs with no answer yet say. */
-	unanswered: Unanswered;
+	/** Those where what the right answer is is unclear. */
+	disputed: readonly string[];
+	/** What goes on in the experiment: its pairs with no answer yet say it. */
+	now?: OverviewExperiment["now"];
 	questions: ReadonlyMap<string, RubricCriterion>;
 	/** The question a version is told by; none before one is asked. */
 	mainQuestion?: string | undefined;
@@ -456,20 +471,26 @@ export function CaseList(props: {
 }) {
 	const { pairs, a, b, cases, shown } = props;
 	const { order, groups, filter } = props.choice;
-	const { untried = [], inRound = [], stands } = props;
+	const { stands } = props;
 	const list = useRef<HTMLDivElement>(null);
 	const bandBox = useRef<HTMLDivElement>(null);
+	const isOriginal = a === b;
+	// of the original, a replay left over is read on nothing
+	const readings = readingsOf(pairs);
+	const names = readings.map(({ reading }) => reading);
+	/** The original's cases before a criterion: nothing to name over them, nothing to choose among. */
+	const hasCriteria = !isOriginal || names.length > 0;
 	// the band's height, which a pair brought into view keeps clear of
 	const [band, setBand] = useState(0);
 	useLayoutEffect(() => {
-		const over = bandBox.current;
+		const over = hasCriteria && bandBox.current;
 		if (!over) return;
 		const measure = () => setBand(over.offsetHeight);
 		measure();
 		const watch = new ResizeObserver(measure);
 		watch.observe(over);
 		return () => watch.disconnect();
-	}, []);
+	}, [hasCriteria]);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the pair shown is brought into view once it, whose it is, or the room of the band over it changes.
 	useEffect(() => {
 		inSight(
@@ -477,19 +498,29 @@ export function CaseList(props: {
 			band,
 		);
 	}, [shown, b, band]);
-	const isOriginal = a === b;
-	// of the original, a replay left over is read on nothing
-	const readings = readingsOf(pairs);
-	const names = readings.map(({ reading }) => reading);
+	const { now, inRound } = props;
+	const standings = useMemo(
+		() => pairStandingsOf(pairs, { now, a, b, inRound }),
+		[pairs, now, a, b, inRound],
+	);
+	// the original's own list holds every case from the moment it is played; once replays are asked, those left out are its rest
+	const untried = isOriginal
+		? !pairs.length
+			? []
+			: cases.filter(
+					({ case: name }) => !pairs.some((row) => row.case === name),
+				)
+		: (props.untried ?? []);
 	const picked = cases.filter((each) => each.picked);
 	const first = Math.max(
 		nameWidthOf([...cases, ...untried].map((each) => each.case)) +
-			(picked.length ? PICKED_WORD : 0),
+			(picked.length ? PICKED_WORD : 0) +
+			(props.disputed.length ? DISPUTED_WORD : 0),
 		leadWidthOf(a, b),
 	);
 	const answersLeast = answersLeastOf(
 		readings,
-		Object.values(isOriginal ? REPLAY_PICKED : PICKED),
+		isOriginal ? [DIFFERS_WIDEST] : Object.values(PICKED),
 	);
 	// names and answers in words however many the criteria: past the panel's room the cases go sideways (F47)
 	const leasts = names.map((name) =>
@@ -502,19 +533,22 @@ export function CaseList(props: {
 		() => new Map(cases.map((each) => [each.case, each])),
 		[cases],
 	);
-	const deltaOn =
-		"delta" in order.by
+	// two replays of the same code have no difference to go by
+	const deltaOn = isOriginal
+		? undefined
+		: "delta" in order.by
 			? order.by.delta
-			: // the original's is there however its cases go
-				isOriginal || "recorded" in order.by
+			: "recorded" in order.by
 				? props.mainQuestion
 				: undefined;
 	const counted = pairs.filter((row) => !row.onLaterRubric);
-	const caseCount = new Set(counted.map((row) => row.case)).size;
-	const laterCount = new Set(pairs.map((row) => row.case)).size - caseCount;
+	const caseCount = pairs.length
+		? new Set(counted.map((row) => row.case)).size
+		: cases.length;
+	const laterCount = pairs.length
+		? new Set(pairs.map((row) => row.case)).size - caseCount
+		: 0;
 	const hasUntried = untried.length > 0 && "all" in filter;
-	// the original's own cases are all in one group until one it never ran on is there
-	const hasBands = !isOriginal || hasUntried || inRound.length > 0;
 	return (
 		<section
 			data-component="NodeCases"
@@ -578,29 +612,38 @@ export function CaseList(props: {
 								?.scrollIntoView({ block: "start", behavior: "smooth" })
 						}
 					/>
+					{props.playing ? `, ${props.playing} running` : ""}
 					{laterCount > 0 && ` · ${laterCount} more ${ON_LATER_RUBRIC}`}
 				</span>
-				<span className="picks">
-					<ShowPick choice={props.choice} pairs={pairs} cases={cases} />
-					{cases.length > 1 && (
-						<OrderPick choice={props.choice} cases={cases} />
-					)}
-				</span>
+				{hasCriteria && (
+					<span className="picks">
+						<ShowPick choice={props.choice} pairs={pairs} cases={cases} />
+						{cases.length > 1 && (
+							<OrderPick
+								choice={props.choice}
+								cases={cases}
+								isOriginal={isOriginal}
+							/>
+						)}
+					</span>
+				)}
 			</div>
 			{props.offer}
-			<CasesBand
-				box={bandBox}
-				list={list}
-				names={names}
-				questions={props.questions}
-				deltaOn={deltaOn}
-				a={a}
-				b={b}
-			/>
+			{hasCriteria && (
+				<CasesBand
+					box={bandBox}
+					list={list}
+					names={names}
+					questions={props.questions}
+					deltaOn={deltaOn}
+					a={a}
+					b={b}
+				/>
+			)}
 			<div className="plist" data-component="CasePick" ref={list}>
 				{/* one list: a case that goes to another group is moved there, not drawn anew at a guessed height */}
 				{groups.flatMap(({ stand, byCase }) => [
-					hasBands && (
+					stand && (
 						<GroupBand
 							key={`band: ${stand}`}
 							stand={stand}
@@ -617,8 +660,9 @@ export function CaseList(props: {
 							deltaOn={deltaOn}
 							a={a}
 							b={b}
-							unanswered={props.unanswered}
+							standings={standings}
 							isInRound={stand === "in this wave"}
+							isDisputed={props.disputed.includes(name)}
 							{...(rows.some(({ id }) => id === shown) ? { shown } : {})}
 							onPair={props.onPair}
 						/>
@@ -698,7 +742,7 @@ function CasesBand(props: {
 			>
 				<div className="xp-band-grid">
 					<span className="pid">
-						{LEAD}{" "}
+						{props.a === props.b ? "case" : LEAD}{" "}
 						<small
 							title={
 								props.a === props.b

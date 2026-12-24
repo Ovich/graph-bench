@@ -165,6 +165,7 @@ export type {
 	JudgedSide,
 	JudgeFileRecord,
 	JudgementRecord,
+	LeftAlone,
 } from "./comparisons-records";
 export { DRAWN_ANSWER_SOURCES } from "./comparisons-records";
 export {
