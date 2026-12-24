@@ -63,7 +63,9 @@ export function selfCheckIn(
 	);
 	const picked = pickedOf(experiment.setup, original);
 	const twice = [...byCase].flatMap(([name, its]) =>
-		asked.has(name) && !picked.includes(name) && its.length > 1 ? [name] : [],
+		(asked.get(name) ?? 0) > 1 && !picked.includes(name) && its.length > 1
+			? [name]
+			: [],
 	);
 	return Cases.countedOf(Cases.named(records, twice)).threads >=
 		CONVERSATIONS_LEAST

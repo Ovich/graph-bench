@@ -101,9 +101,35 @@ const finalStepLines = (held: VersionVerdict) =>
 const newCasesLines = (held: VersionVerdict) =>
 	askedLines("new cases", held, false);
 
-/** Each question on what confirms it, the final step's first. */
-export const heldLines = ({ held }: Finished): string[] =>
-	held ? [...finalStepLines(held), ...newCasesLines(held)] : [];
+/** What it is judged against on what confirms it and on the cases worked on, where the two differ: their words don't compare. */
+const referencesApart = ({ held, workedOn }: Finished) =>
+	held && held.against !== workedOn.against
+		? { held: held.against, workedOn: workedOn.against }
+		: undefined;
+
+const referencesLines = (finished: Finished): string[] => {
+	const apart = referencesApart(finished);
+	return apart
+		? [
+				line(
+					"against",
+					`${apart.held} on the new cases, ${apart.workedOn} on those worked on`,
+				),
+			]
+		: [];
+};
+
+/** Each question on what confirms it, the final step's first, under what it is judged against there where that differs. */
+export const heldLines = (finished: Finished): string[] => {
+	const { held } = finished;
+	return held
+		? [
+				...referencesLines(finished),
+				...finalStepLines(held),
+				...newCasesLines(held),
+			]
+		: [];
+};
 
 /** A version's verdict on what confirms it, the final step first; what it was on the cases worked on, beside. */
 export function finishedLines(
@@ -120,6 +146,7 @@ export function finishedLines(
 	return [
 		[version, what, outcomeOf(finished)].filter(Boolean).join(" · "),
 		...(first ? [line("but", first)] : []),
+		...referencesLines(finished),
 		...(held ? finalStepLines(held) : []),
 		...(finalUse
 			? [
@@ -257,6 +284,7 @@ function reportText(
 	}
 	const { version, what, held, worse } = finished;
 	const first = firstText(finished);
+	const references = referencesApart(finished);
 	const record = held && records.comparisons.get(held.comparison);
 	return [
 		`# ${experimentAddress(experiment.n)} · ${read.see}`,
@@ -266,7 +294,12 @@ function reportText(
 		...(first ? [`**${first}.**`, ""] : []),
 		`Worked on ${stepText(read.workOn)}, measured from \`${from}\`; the version is \`${records.versions.get(version)?.commit.slice(0, 7) ?? ""}\` on ${records.versions.get(version)?.ref ?? ""}.`,
 		"",
-		row("question", "asked", "on the cases worked on", `on ${finished.on}`),
+		row(
+			"question",
+			"asked",
+			`on the cases worked on${references ? `, against ${references.workedOn}` : ""}`,
+			`on ${finished.on}${references ? `, against ${references.held}` : ""}`,
+		),
 		row("---", "---", "---", "---"),
 		...questionRows(experiment, finished),
 		"",

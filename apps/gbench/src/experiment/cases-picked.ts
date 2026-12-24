@@ -13,12 +13,13 @@ import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
 import type { CaseRecord, ExperimentRecord, Records } from "../records";
 import { Versions } from "../versions";
-import { stepText } from "./experiment-state";
+import { originalIn, stepText } from "./experiment-state";
 import { Stopped } from "./stopped";
 import {
 	casesAskedOf,
 	casesByHow,
 	casesDrawn,
+	casesOfVersions,
 	casesUsed,
 	confirmingOn,
 	pickedOf,
@@ -129,7 +130,7 @@ export function casesThere(
 	};
 }
 
-/** The cases that can confirm a version: those it is confirmed on already, then one of each conversation no version met. */
+/** The cases that can confirm a version: those it is confirmed on already, then one of each conversation no version met: the original is none. */
 export function casesUnmet(
 	context: Context,
 	experiment: ExperimentRecord,
@@ -142,8 +143,11 @@ export function casesUnmet(
 	const order = drawOrder(records, there.listed, {
 		first,
 		never: [
-			...there.met,
-			...records.experiments.held(n).map(({ caseName }) => caseName),
+			...casesOfVersions(setup),
+			...records.experiments
+				.held(n)
+				.filter((each) => each.version !== originalIn(records, experiment))
+				.map(({ caseName }) => caseName),
 		].filter((name) => !first.includes(name)),
 	});
 	const its = new Set(order);

@@ -189,7 +189,7 @@ const verbTable: VerbEntry[] = [
 		usage: [
 			"gbench finish [<folder> | <version> --confirm --cases <n>]   the experiment ends, with what was learnt: its report written beside its file, nothing sent, it costs nothing",
 			"  <version> --confirm   check it on recorded cases no version of the experiment has run on, and at the final step: it costs money, the version and the original are replayed there and judged (beside it, the judging agent: gbench judge); the experiment goes on",
-			"  --cases <n> | '<case>,<case>' | all   how many of them, or which: those of conversations never run on first; again with more, they add up. None left: record new conversations, then the same line",
+			"  --cases <n> | '<case>,<case>' | all   how many of them, or which: those of conversations no version ran on; again with more, they add up. None left: record new conversations, then the same line",
 			"  the same line again goes on, and once done says the same",
 			WAIT_HELP,
 		].join("\n"),

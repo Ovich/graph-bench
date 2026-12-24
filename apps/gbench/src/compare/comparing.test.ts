@@ -366,7 +366,9 @@ test("the original against itself: a pair the other way round, a grade and an an
 			bench.add(
 				sampleOf(`exp:1/${name}/original/${k}`, { draft: `text ${name} ${k}` }),
 			);
-	const drawn = bench.draw("original", "original");
+	const drawn = bench.draw("original", "original", {
+		askedOn: () => new Map(bench.cases.map((name) => [name, 2])),
+	});
 	expect(namesIn(drawn)).toContain("single-facts-1-again.txt");
 	answerEvery(
 		drawn,

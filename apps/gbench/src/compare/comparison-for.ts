@@ -89,10 +89,13 @@ export function askedOf(
 	{ a, b, isConfirming = false }: Sides,
 ): Asked {
 	const picked = a === b ? (experiment.pickedBy?.(a) ?? []) : [];
-	// a version against itself says how far chance moves what is counted
+	const wanted = experiment.askedOn(a, { b, isConfirming });
+	// a version against itself says how far chance moves what is counted, where two replays were asked of it: others it has
+	// there are what confirms a version, read apart
 	const names = new Set(
 		namesOn(experiment, { a, b, isConfirming }).filter(
-			(name) => !picked.includes(name),
+			(name) =>
+				a !== b || ((wanted.get(name) ?? 0) > 1 && !picked.includes(name)),
 		),
 	);
 	const on = (version: string) =>

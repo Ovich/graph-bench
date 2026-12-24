@@ -335,3 +335,66 @@ test("finish takes a version only with --confirm: refused, show says where it st
 	expect(refused.text).toContain("only with --confirm; gbench show <version>");
 	expect(shop.records.experiments.running()?.n).toBe(1);
 });
+
+test("the original run first on every case: those no version ran on are left to confirm one, its replays there used, the report and show naming both references", async () => {
+	const shop = shopWith({ conversations: 24 });
+	await shop.start();
+	await shop.judged(shop.tryIt("original", { cases: "24", replays: "1" }));
+	expect(shop.sent).toHaveLength(24);
+	const all = shop.cases();
+	const picked = all.slice(-2);
+	await shop.judged(
+		shop.tryIt(shop.worktree("a", "late"), { cases: picked.join(",") }),
+	);
+	await shop.judged(shop.tryIt(shop.worktree("b", "Monday"), { cases: "8" }));
+	const third = shop.worktree("c", FIRST);
+	await shop.judged(shop.tryIt(third, { cases: "8", against: "v2" }));
+	const ofVersions = new Set(
+		shop.sent
+			.map((id) => id.split("/"))
+			.flatMap(([, name = "", version]) =>
+				version === "original" ? [] : [name],
+			),
+	);
+	expect(ofVersions.size).toBe(10);
+
+	const unsaid = await shop.confirm(third);
+	expect(unsaid.text).toContain("on how many cases? 14 conversations of ");
+	const before = shop.sent.length;
+	const answer = await shop.judged(shop.confirm(third, "14"));
+	expect(answer.exit).toBe(0);
+	expect(answer.text.split("\n")[0]).toContain(
+		"on 14 conversations no version had run on",
+	);
+	const sent = shop.sent.slice(before);
+	const on = (version: string) =>
+		sent.filter((id) => id.split("/")[2] === version);
+	expect(sent.some((id) => ofVersions.has(id.split("/")[1] ?? ""))).toBe(false);
+	// the original's one replay of each is there: two more bring it to three
+	expect([on("original").length, on("v3").length]).toEqual([28, 42]);
+	expect(new Set(shop.sent).size).toBe(shop.sent.length);
+
+	const page = readFileSync(finishedIn(answer).report, "utf8");
+	expect(page).toContain(
+		"| on the cases worked on, against v2 | on 14 conversations no version had run on, against original |",
+	);
+	const references =
+		"\n  against       original on the new cases, v2 on those worked on\n";
+	expect(answer.text).toContain(references);
+	const shown = showExperiment(shop.context, {
+		verb: "show",
+		args: ["v3"],
+		flags: {},
+		folder: shop.folder,
+	});
+	expect(shown.text).toContain(references);
+	expect((await shop.confirm(third, "24")).text).toContain("14 conversations");
+	// the next version's line asks no judge of the original against itself on what confirmed this one
+	await shop.judged(shop.tryIt(shop.worktree("d", "soon"), { cases: "8" }));
+	const confirming = new Set(sent.map((id) => id.split("/")[1]));
+	const workedOn = shop.records.comparisons
+		.of(1)
+		.filter(({ setup }) => setup.selfCheck && !setup.isConfirming)
+		.flatMap(({ setup }) => setup.pairs.map((pair) => pair.case));
+	expect(workedOn.filter((name) => confirming.has(name))).toEqual([]);
+});
