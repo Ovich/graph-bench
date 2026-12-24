@@ -80,6 +80,10 @@ const stateWords = (entry: ProjectEntry) =>
 /** What `gbench projects` says of a project with no run (V4-11). */
 const NO_RUN = "no run";
 
+/**
+ * How many experiments these hold, and how many run: one not ended, where its own bench is up (F12). The records alone
+ * never say it: a stopped bench's is not ended either.
+ */
 function experimentsWords(
 	held: ProjectsExperiments,
 	entries: readonly ProjectEntry[],
@@ -89,7 +93,10 @@ function experimentsWords(
 		({ key }) => held[key]?.unreadable?.experiments,
 	);
 	if (!lines.length) return isAnyUnread ? UNREAD : "none";
-	const running = lines.filter(({ phase }) => phase === "running").length;
+	const running = entries
+		.filter(isAtWork)
+		.flatMap(({ key }) => held[key]?.experiments ?? [])
+		.filter(({ phase }) => phase === "running").length;
 	return [
 		lines.length,
 		...(running ? [`${running} running`] : []),

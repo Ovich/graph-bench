@@ -4,12 +4,13 @@ import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ComparisonDetail } from "@graph-bench/contracts";
+import { Compare } from "../compare";
 import { showComparisonAnswer } from "../compare/comparison-show";
 import { comparisonDetailResponse } from "../instance/comparison-route";
 import { git } from "../lib/git-fixture";
 import { ReplayEnded } from "../replay";
 import { Overview } from "./overview";
-import { type Shop, shopWith } from "./shop.fixture";
+import { answerJudgeFile, type Shop, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 
 setDefaultTimeout(60_000);
@@ -116,6 +117,47 @@ test("V1-4: while a new wave is replayed then judged, the version keeps its last
 	expect(seen(shop).comparisons.map(({ n, tookOn }) => [n, tookOn])).toEqual([
 		[after, [before]],
 	]);
+});
+
+test("SH-13: while a line is judged, a question answered in one order alone is counted by no reader, as its pairs say they are with the judges", async () => {
+	const shop = await started();
+	const line = shop.tryIt(shop.worktree("a", SOONER), { cases: "6" });
+	const toJudge = () =>
+		Compare.filesToJudge(
+			shop.records,
+			shop.records.experiments.running()?.n ?? 0,
+		);
+	// the original beside itself, then v1: the line asks both at once
+	for (let i = 0; i < 300 && !toJudge().length; i++) await Bun.sleep(10);
+	const firstOrders = toJudge().filter((path) =>
+		path.endsWith("pairwise-kind-1-1.txt"),
+	);
+	expect(firstOrders.length).toBeGreaterThan(0);
+	firstOrders.forEach((path) => {
+		answerJudgeFile(path);
+	});
+	Compare.readJudgesNow(shop.records);
+	const kindOf = <Of extends { reading: string }>(its?: readonly Of[]) =>
+		its?.find(({ reading }) => reading === "kind");
+	const { comparisons } = seen(shop);
+	const v1 = comparisons.find(({ b }) => b === "v1");
+	const { comparison, pairs } = await detailOf(shop, v1?.n ?? 0);
+	expect(
+		pairs.every(({ readings }) => kindOf(readings)?.pending === true),
+	).toBe(true);
+	expect(kindOf(comparison?.verdicts)?.answered.count).toBeGreaterThan(0);
+	expect(kindOf(comparison?.verdicts)).toMatchObject({
+		n: 0,
+		standing: "not judged yet",
+	});
+	expect(kindOf(v1?.verdicts)?.standing).toBe("not judged yet");
+	expect(show(shop, "v1")).not.toMatch(/kind .*(same|better|worse)/);
+	expect(showComparisonAnswer(shop.context, `compare:${v1?.n}`).text).toMatch(
+		/kind .*not judged yet/,
+	);
+	await shop.judged(line);
+	const after = seen(shop).comparisons.find(({ b }) => b === "v1");
+	expect(kindOf(after?.verdicts)).toMatchObject({ n: 6 });
 });
 
 test("V1-6: a version that failed 3 in a row says it stopped, with the error's name, whatever other lines do, until one of its own goes through", async () => {

@@ -161,7 +161,7 @@ async function startOrJoinAnswer(
 		versionLine,
 		...(instance.restarted ? [instance.restarted] : []),
 		...(instance.portMoved ? [instance.portMoved] : []),
-		...instance.upgraded,
+		...instance.notGathered,
 		// the human's link: by way of the index it answers when this bench has ended since, and starts it again
 		`page ${hub && "url" in hub ? openUrlOf(hub.url, folder) : instance.url}${instance.started ? "" : " (joined)"}`,
 		`instance port ${instance.port}`,

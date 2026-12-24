@@ -2,7 +2,8 @@
 // A human believes these numbers, so every rule is here:
 //  1. a case counts once: the mean of its pairs (or of its samples); cases of one thread, or of one recorded input,
 //     count as one, their mean;
-//  2. pairwise: each pair is the mean of its picks in both orders, as the second version's share; its win rate over the
+//  2. pairwise: each pair is the mean of its picks in both orders, as the second version's share, counted once both are
+//     in, or on the one it has when the other never comes (SH-13); its win rate over the
 //     cases with the t interval of 3, from how far the cases differ, at 95 % or the stricter bar it was drawn with; better
 //     only when one half lies outside it, worse already when it does at 95 %;
 //  3. single and programmatic: per case, the second version's mean grade (pass rate) minus the first's, with a t interval
@@ -151,6 +152,8 @@ export interface QuestionAnswers {
 	setup: ComparisonSetup;
 	question: RubricCriterion;
 	judgements: JudgementRecord[];
+	/** The judge files whose answers are still to come, by path; none said, none is. */
+	filesToCome?: ReadonlySet<string>;
 }
 
 /** Which way each replay went, from how far it moved from the one it is paired with. */
@@ -250,6 +253,28 @@ export function pairSharesOf(input: QuestionAnswers): Map<string, number[]> {
 	return byPair;
 }
 
+/** The pairs whose other order is still to come: one order alone counts nothing, a tie or not (SH-13). */
+function pairsToCome(input: QuestionAnswers): Set<string> {
+	const { filesToCome, judgements } = input;
+	if (!filesToCome?.size) return new Set();
+	const answered = new Set(
+		judgements.map((each) => `${each.from}\n${each.item}`),
+	);
+	return new Set(
+		filesOf(input)
+			.filter(({ path }) => filesToCome.has(path))
+			.flatMap((file) =>
+				file.grader === "pairwise"
+					? file.items
+							.filter(
+								({ id }) => !answered.has(`${answersNameOf(file)}\n${id}`),
+							)
+							.map(({ pair }) => pair)
+					: [],
+			),
+	);
+}
+
 /**
  * C3-2-13: the cases whose every pair gave the same output on both sides on this question: a pairwise pair settled so, or
  * a graded pair's two samples read as one reply. Undefined where none is, or on a version compared with itself.
@@ -298,6 +323,7 @@ function pairwiseVerdict(input: QuestionAnswers) {
 			standing: "tied" as const,
 		};
 	const byPair = pairSharesOf(input);
+	for (const pair of pairsToCome(input)) byPair.delete(pair);
 	const replayMoves = setup.pairs.flatMap((pair) => {
 		const shares = byPair.get(pair.id);
 		return shares ? [1 - 2 * mean(shares)] : [];
@@ -454,23 +480,26 @@ const VERDICT_BY_GRADER = {
 export function verdictsOf(
 	setup: ComparisonSetup,
 	judgements: readonly JudgementRecord[],
+	filesToCome: ReadonlySet<string> = new Set(),
 ): CriterionVerdict[] {
 	const held = verdictsKept.get(judgements);
-	if (held?.setup === setup) return held.verdicts;
-	const verdicts = verdictsWorkedOut(setup, judgements);
-	verdictsKept.set(judgements, { setup, verdicts });
+	const toCome = [...filesToCome].join("\n");
+	if (held?.setup === setup && held.toCome === toCome) return held.verdicts;
+	const verdicts = verdictsWorkedOut(setup, judgements, filesToCome);
+	verdictsKept.set(judgements, { setup, toCome, verdicts });
 	return verdicts;
 }
 
-/** The verdicts last worked out of the answers read: the same setup and answers, kept as read, give the same. */
+/** The verdicts last worked out of the answers read: the same setup, answers and files to come, kept as read, give the same. */
 const verdictsKept = new WeakMap<
 	readonly JudgementRecord[],
-	{ setup: ComparisonSetup; verdicts: CriterionVerdict[] }
+	{ setup: ComparisonSetup; toCome: string; verdicts: CriterionVerdict[] }
 >();
 
 function verdictsWorkedOut(
 	whole: ComparisonSetup,
 	judgements: readonly JudgementRecord[],
+	filesToCome: ReadonlySet<string>,
 ): CriterionVerdict[] {
 	const apart = countedApart(whole, whole.pairs);
 	const setup = { ...whole, pairs: apart.counted };
@@ -480,6 +509,7 @@ function verdictsWorkedOut(
 			setup,
 			question,
 			judgements: judgements.filter((each) => each.reading === name),
+			filesToCome,
 		};
 		const answered = answeredOf(input);
 		const noVerdict = whole.silent?.find((each) => each.reading === name)?.why;

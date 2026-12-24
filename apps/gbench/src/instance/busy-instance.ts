@@ -1,8 +1,14 @@
 // A recorded instance whose process lives and holds its port but does not answer yet, a slow read of its records
 // (field-019#D18): joined once it answers, never replaced by a second instance on another port.
 import { processIsAlive } from "../lib/process-alive";
+import { isSameProcess } from "../lib/process-table";
 import { portIsFree } from "./folder-port";
-import { busyWithOf, type InstanceRecord } from "./instance-record";
+import {
+	busyWithOf,
+	type InstanceRecord,
+	type UpgradeAtWork,
+	upgradeWords,
+} from "./instance-record";
 
 /** A live instance on its port that did not answer within the bound: busy, and the command was not sent (T38). */
 export class InstanceBusy extends Error {
@@ -16,6 +22,15 @@ export class InstanceBusy extends Error {
 	) {
 		super(
 			`instance busy (${pid === null ? "another gbench is starting it" : `pid ${pid}`})${port === null ? "" : ` on :${port}`}${busyWith ? `, ${busyWith}` : ""}: no answer in time; not started: run the same line again`,
+		);
+	}
+}
+
+/** The instance is upgrading its records, past this command's wait (UP-1): at work, never one that did not start. */
+export class InstanceUpgrading extends Error {
+	constructor(upgrade: UpgradeAtWork) {
+		super(
+			`the bench is ${upgradeWords(upgrade)}; the same line waits for it: run it again`,
 		);
 	}
 }
@@ -44,6 +59,26 @@ export class PreviousInstanceWontStop extends Error {
 			`the previous instance (pid ${pid}, ${previous}) won't stop: ${reason}`,
 		);
 	}
+}
+
+/**
+ * Whether the process the system lists for a pid is still the folder's bench: by its command line; where the system hides
+ * that (Windows, its own processes), by its start (UP-5). The pid was the bench's at `since`, so only the bench can have
+ * it and have started by then, whatever a slow spawn put between the two; 2 s more, the system's start being to the
+ * second. Not listed, or neither readable: not the bench.
+ */
+export function isBenchProcess(
+	listed: { pid: number; startedMs: number; command: string } | undefined,
+	/** `since`: when the record or the note naming the pid was written, epoch ms. */
+	bench: { folder: string; since: number },
+	serveVerb: string,
+): boolean {
+	if (!listed) return false;
+	const { pid, startedMs, command } = listed;
+	return command
+		? command.includes(serveVerb) &&
+				command.includes(bench.folder.replace(/\s+/g, " "))
+		: isSameProcess(pid, bench.since, new Map([[pid, startedMs]]));
 }
 
 /** The recorded pid when its process lives and the recorded port is bound: the instance, answering or not. */

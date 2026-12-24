@@ -494,7 +494,7 @@ test("the command that upgrades older records says where they are kept; one that
 	expect(refused.exit).toBe(2);
 	expect(refused.text).toContain("records not opened, nothing changed");
 	rmSync(`${copy}.partial`, { recursive: true });
-	const line = `records upgraded from schema 9; as they were: ${copy}\nits 3 experiments, 1 comparison and 2 grades can't be shown any more: that file keeps them`;
+	const line = `records upgraded, schema 9 → 12: 3 experiments made before it are removed; runs, calls, recordings and labs stay, and what the experiments cost still counts on the budget\nthe records as they were: ${copy}, kept until `;
 	// a verb says it as the bare command does, once
 	expect((await gbench(here, "record")).text).toContain(line);
 	expect((await gbench(here)).text).not.toContain("as they were");

@@ -29,6 +29,7 @@ import {
 	filesWaiting,
 	judgeFilesOf,
 	judgesRead,
+	verdictsRead,
 } from "./comparison-state";
 import {
 	answersNameOf,
@@ -37,19 +38,12 @@ import {
 	judgesFolderOf,
 	judgesHomeOf,
 } from "./judge-files";
-import {
-	filesToJudge,
-	filesToJudgeByVersion,
-	handOut,
-	isGivenUp,
-	isOut,
-	waitingFiles,
-} from "./judging";
+import { handOut, isGivenUp, isOut } from "./judge-turns";
+import { filesToJudge, filesToJudgeByVersion, waitingFiles } from "./judging";
 import { givesOn, readSizeText } from "./question-tries";
 import { readerError, readerFileOf, samplesRead } from "./sample-reading";
 import { doubtOf } from "./settles";
 import { notOutgrown, verdictBarOf } from "./verdict-bar";
-import { verdictsOf } from "./verdicts";
 
 export {
 	type CalibratedExperiment,
@@ -65,7 +59,7 @@ export type { JudgedExperiment, Sides } from "./comparison-for";
 export { isComparisonAddress, showComparisonAnswer } from "./comparison-show";
 export { type Confirmation, confirmationOf } from "./confirmation";
 export { pairNamesOf } from "./drawn-pairs";
-export type { HandedOut } from "./judging";
+export type { HandedOut } from "./judge-turns";
 export { ordersOf, pairAnswersOf, pairRowsOf } from "./pair-answers";
 export { CONVERSATIONS_LEAST } from "./settles";
 export { caseStoreView, storeViewLines, storeViewOf } from "./store-view";
@@ -151,9 +145,9 @@ export const Compare = {
 	/** A comparison's answers read on some of its pairs alone. */
 	readOn: (
 		records: Records,
-		{ n, setup }: ComparisonRecord,
+		comparison: ComparisonRecord,
 		pairs: ComparisonRecord["setup"]["pairs"],
-	) => verdictsOf({ ...setup, pairs }, records.comparisons.judgements(n)),
+	) => verdictsRead(records, comparison, { ...comparison.setup, pairs }),
 	waitingFiles,
 	filesToJudge,
 	filesToJudgeByVersion,

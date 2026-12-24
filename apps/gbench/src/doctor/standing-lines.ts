@@ -3,7 +3,7 @@
 import { NO_CALL_SINCE_START } from "@graph-bench/contracts";
 import type { CaptureWriter } from "../capture";
 import { hookBuildWords, isAnotherBuildsHook, olderHookLine } from "../capture";
-import type { InstanceStanding } from "../instance";
+import { type InstanceStanding, upgradeWords } from "../instance";
 
 /** The instance as it stands: running (and how fast it answered), busy and with what, or not running; a fault it kept. */
 export function instanceLines(instance: InstanceStanding | null): string[] {
@@ -21,6 +21,8 @@ export function instanceLines(instance: InstanceStanding | null): string[] {
 			return [
 				`${at}  busy (pid ${instance.pid}${instance.busyWith ? `, ${instance.busyWith}` : ""}): alive on its port, not answering yet`,
 			];
+		case "upgrading":
+			return [`${at}  ${upgradeWords(instance.upgrade)}`];
 		case "not-running":
 			// T108b: said only where its record says it stopped itself, idle (graph-bench-connect#D3)
 			return [

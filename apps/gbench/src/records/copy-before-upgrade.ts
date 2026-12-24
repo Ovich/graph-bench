@@ -26,8 +26,8 @@ export interface UpgradeCopy {
 
 /** The records are left in their older schema: no copy of what the upgrade would drop could be made. */
 export class RecordsNotCopied extends Error {
-	constructor(path: string, why: string) {
-		super(
+	static at(path: string, why: string): RecordsNotCopied {
+		return new RecordsNotCopied(
 			`records not opened, nothing changed: what their upgrade would drop could not be copied first (${why}): ${path}`,
 		);
 	}
@@ -83,7 +83,7 @@ export function copyBeforeUpgrade(
 		}
 	} catch (error) {
 		discard(partial);
-		throw new RecordsNotCopied(
+		throw RecordsNotCopied.at(
 			path,
 			error instanceof Error ? error.message : String(error),
 		);

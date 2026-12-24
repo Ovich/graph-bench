@@ -10,6 +10,7 @@ import { GatherPaused, RecordsNotCopied } from "../records";
 import {
 	InstanceBusy,
 	InstanceSending,
+	InstanceUpgrading,
 	PreviousInstanceWontStop,
 } from "./busy-instance";
 import { InstanceTooNew } from "./instance-version";
@@ -62,7 +63,7 @@ export function verbFailureAnswer(
 			next: [sameLine],
 			exit: EXIT.stillRunning,
 		};
-	if (error instanceof InstanceSending)
+	if (error instanceof InstanceSending || error instanceof InstanceUpgrading)
 		return stillRunning(address, error.message, [sameLine]);
 	// IS-2: the one the person upgraded from would not end, even by force: the line that ends its tree, then this one
 	if (error instanceof PreviousInstanceWontStop)
