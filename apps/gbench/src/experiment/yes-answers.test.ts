@@ -70,7 +70,7 @@ test("--no of a question that isn't one of yes or no, or where none is asked: re
 		next: ["gbench show v1 --no facts"],
 	});
 	expect(other.text).toContain(
-		'"kind" is no yes or no question of v1: they are facts',
+		'"kind" is no yes or no criterion of v1: they are facts',
 	);
 	expect(show(shop, "original", { no: true }).exit).toBe(2);
 	const none = shopWith({ conversations: 8 });
@@ -79,7 +79,7 @@ test("--no of a question that isn't one of yes or no, or where none is asked: re
 	expect(show(none, "v1").text).not.toContain("yes: ");
 	const refused = show(none, "v1", { no: true });
 	expect(refused.exit).toBe(2);
-	expect(refused.text).toContain("v1 is asked no yes or no question");
+	expect(refused.text).toContain("v1 has no yes or no criterion");
 });
 
 test("a replay in two pairs counts once; judged twice with two answers, it is said and counted on neither side; a crash is no answer", () => {

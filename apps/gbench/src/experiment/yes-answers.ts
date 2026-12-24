@@ -150,14 +150,14 @@ export function noAnswer(
 		return refused(
 			context,
 			"show",
-			`${version} is asked no yes or no question: --no reads those alone`,
+			`${version} has no yes or no criterion: --no reads those alone`,
 			[gbenchLine("show", version)],
 		);
 	if (!its.length)
 		return refused(
 			context,
 			"show",
-			`"${question}" is no yes or no question of ${version}: they are ${every.map((each) => each.question).join(", ")}`,
+			`"${question}" is no yes or no criterion of ${version}: they are ${every.map((each) => each.question).join(", ")}`,
 			[gbenchLine("show", asked, "--no", first.question)],
 		);
 	const pairs = comparison.setup.pairs.filter(
