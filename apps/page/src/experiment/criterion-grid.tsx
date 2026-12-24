@@ -282,14 +282,10 @@ export function criterionColumnsOf(
 			key: "interval",
 			head: (
 				<IntervalHead
-					{...(judged && !isItself
-						? {
-								on:
-									judged < every
-										? `on ${judged} of ${nounOf(every, "case")}`
-										: `on ${nounOf(every, "case")}`,
-							}
-						: {})}
+					// as long from the first replay to the last judged: the head never takes a second line on the way
+					{...(isItself
+						? {}
+						: { on: `on ${judged} of ${nounOf(every, "case")}` })}
 				/>
 			),
 			fills: true,

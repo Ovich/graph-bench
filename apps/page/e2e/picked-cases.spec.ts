@@ -58,6 +58,11 @@ for (const { count, result, head } of PICKED)
 					await expect(
 						page.locator('[data-component="NodeCases"]'),
 					).toContainText(head);
+					await expect(page.getByTestId("now-line")).toContainText(
+						count < 2
+							? `Judging: ${count * 3} of 6`
+							: `Done: v1 on ${count} of 16 cases`,
+					);
 					expect(await page.locator(".xp-panels").textContent()).not.toMatch(
 						/too few|first look|needs \d/i,
 					);

@@ -216,7 +216,7 @@ test("15: each criterion's standing and the cases counted equal the CLI's; at 19
 	const shownText = oneSpace(await page.locator("body").innerText());
 	// the CLI's line a criterion counts its replays, "better <name> (judge): worse 1 · same 0 · better 8 · 9 replays"
 	// (runs-cases-waves#D38); the page has the same counts in its row, after who answers and its result
-	const criteria = gbench("show", "exp:1/compare:1")
+	const criteria = gbench("show", "exp:1/v1")
 		.out.split("\n")
 		.map(oneSpace)
 		.flatMap((line) => {
@@ -239,7 +239,7 @@ test("15: each criterion's standing and the cases counted equal the CLI's; at 19
 	expect(criteria.map(({ name }) => name)).toEqual(["clear", "short"]);
 	for (const { name, by, worse, same, better } of criteria) {
 		const cells = grid.locator(`[data-line="${name}"] > *`);
-		await expect(cells.nth(1)).toHaveText(by);
+		await expect(cells.nth(1)).toHaveText(by as string);
 		for (const [at, words] of [worse, same, better].entries())
 			await expect(cells.nth(at + 3)).toHaveText(words as string);
 	}

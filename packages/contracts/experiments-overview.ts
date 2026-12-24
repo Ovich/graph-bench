@@ -30,8 +30,6 @@ export interface OverviewVerdict {
 	/** The cases those conversations hold: where as many as `n`, each is one case, counted as cases (as the CLI's). */
 	cases?: number;
 	moved?: { up: number; down: number };
-	/** V5-4: how many of what it counts a result needs, for why too few can't tell (CriterionVerdict's). */
-	needed?: number;
 	/** How its replays went; why there is no verdict (CriterionVerdict's). */
 	went?: ReplaysWent;
 	noVerdict?: string;

@@ -115,7 +115,7 @@ const STANDING_TOLD: Record<string, string> = {
 	worse: "Worse, beyond what chance would give.",
 	"no loss seen": "No case got worse.",
 	"no clear difference": "Inconclusive: no clear difference either way.",
-	"too few cases": "Inconclusive: no clear difference either way.",
+	"nothing to read": "Nothing to read on any case.",
 	tied: "The outputs were identical on every pair.",
 	"not judged yet": "Not judged yet.",
 };

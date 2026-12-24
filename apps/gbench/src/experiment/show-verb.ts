@@ -944,9 +944,7 @@ function againstAnswer(
 	const betweenState = between && Compare.stateOf(records, between.n);
 	// V6: judged against each other, each question carries its reason as show <version> says it
 	const reasonOf =
-		between && betweenState
-			? questionReasonsOf(records, between, betweenState)
-			: undefined;
+		between && betweenState ? questionReasonsOf(records, between) : undefined;
 	const direct = (betweenState?.verdicts ?? []).map(
 		(each): AgainstQuestion => ({
 			question: each.reading,
