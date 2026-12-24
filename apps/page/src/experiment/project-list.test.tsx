@@ -104,6 +104,18 @@ test("before any conversation is recorded: no case yet, no question yet; finishe
 	);
 });
 
+test("V1-46: no version ran on the conversations there are: they are counted, and no question is said once", () => {
+	const there = { ...atRest, cases: 0, recorded: 1 };
+	const over = { ...there, phase: "ended", ended: "finished" } as const;
+	expect(textOf(listed([{ ...over, questions: [] }]))).toContain(
+		"no question 1 case 12 min",
+	);
+	expect(textOf(listed([over]))).toContain("nothing better 1 case · 2 questions");
+	expect(textOf(listed([{ ...there, recorded: 3, questions: [] }]))).toContain(
+		"no question yet 3 cases 12 min",
+	);
+});
+
 test("every line opens, none unfolds; two asking the same are told apart by their number (W-12)", () => {
 	const html = listed(
 		[

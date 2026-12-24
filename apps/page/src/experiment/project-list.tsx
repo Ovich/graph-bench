@@ -75,13 +75,17 @@ function Outcome({ experiment }: { experiment: OverviewExperiment }) {
 	);
 }
 
-/** `9 cases · 4 questions`; before any conversation is recorded, `no case yet`, and its questions once it has some. */
+/** `9 cases · 4 questions`: those its versions ran on, or, none did, those there are, as `show` counts them; `no case yet`
+ * before any is recorded. Its questions once it has some: that it has none is its outcome. */
 const sizeWords = (experiment: OverviewExperiment) => {
-	const { cases, recorded, questions } = experiment;
-	const asked = countOf(questions.length, "question");
-	if (recorded > 0) return `${countOf(cases, "case")} · ${asked}`;
-	const none = noneWordsOf("case", experiment.phase);
-	return questions.length ? `${none} · ${asked}` : none;
+	const { cases, recorded, questions, phase } = experiment;
+	const played =
+		recorded > 0
+			? countOf(cases || recorded, "case")
+			: noneWordsOf("case", phase);
+	return questions.length
+		? `${played} · ${countOf(questions.length, "question")}`
+		: played;
 };
 
 /** A column, with what it shows of an experiment and of a draft. */

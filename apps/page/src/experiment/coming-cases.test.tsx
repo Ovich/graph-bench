@@ -46,6 +46,18 @@ test("nothing recorded, nothing asked: no case yet, no question yet, no grid; fi
 	);
 });
 
+test("V1-46: finished with no version: the cases there are, none of them to come", () => {
+	const [one] = beforeAnyVersion.conversations ?? [];
+	const html = panelOf({
+		cases: 0,
+		recorded: 1,
+		conversations: [one!],
+		phase: "ended",
+		ended: "finished",
+	});
+	expect(textOf(html)).toContain("0 versions 1 case $0.090 no question Cases 1 case");
+});
+
 test("runs came in and none is a case: why, and what comes next", () => {
 	const html = panelOf({
 		recorded: 0,

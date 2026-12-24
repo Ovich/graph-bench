@@ -335,9 +335,13 @@ export function VersionList(props: {
 	);
 }
 
-/** `9 of 10 cases`: the conversations its versions ran on, of those there are. */
-const casesUsedWordsOf = ({ cases, recorded }: OverviewExperiment): string =>
-	`${cases} of ${countOf(recorded, "case")}`;
+/** `9 of 10 cases`: the conversations its versions ran on, of those there are; those there are once it ended with none run on. */
+const casesUsedWordsOf = ({
+	cases,
+	recorded,
+	phase,
+}: OverviewExperiment): string =>
+	`${cases || phase !== "ended" ? `${cases} of ` : ""}${countOf(recorded, "case")}`;
 
 /** The panel: what the experiment asks, its key figures, its versions. */
 export function VersionsPanel(props: {
