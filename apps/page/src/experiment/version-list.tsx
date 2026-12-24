@@ -115,7 +115,7 @@ function WhatChanged(props: {
 export function ResultWord(props: {
 	experiment: OverviewExperiment;
 	version: OverviewVersion;
-	/** In the list: its count short, whole in its tooltip; the row stays as high. */
+	/** In the list: its count alone, whole in its tooltip; the row stays as high. */
 	isShort?: boolean;
 }) {
 	const { version } = props;
@@ -138,7 +138,7 @@ export function ResultWord(props: {
 			</Tag>
 			{judged < of && !(props.isShort && version.inRound) && (
 				<small className="xp-looked-on" title={on}>
-					{props.isShort ? on.replace(/ cases?$/, "") : on}
+					{props.isShort ? `${judged} of ${of}` : on}
 				</small>
 			)}
 		</>
