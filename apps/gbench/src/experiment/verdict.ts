@@ -22,6 +22,8 @@ import {
 	standingWordOf,
 } from "@graph-bench/contracts";
 import {
+	type AnsweredBy,
+	answeredBy,
 	answersByPair,
 	Compare,
 	judgesOf,
@@ -50,13 +52,6 @@ import { nextVersionOn } from "./work-folder";
 import { hasNo, yesAnswersOf, yesWordsOf } from "./yes-answers";
 
 /** Who answers a question: a judge that reads the outputs, or a check, a script. */
-type AnsweredBy = "judge" | "check";
-
-export const answeredBy = ({
-	grader,
-}: Pick<CriterionVerdict, "grader">): AnsweredBy =>
-	grader === "programmatic" ? "check" : "judge";
-
 /** `says when (judge)`: a question's name where its result is said. */
 export const askedText = ({ name, by }: { name: string; by: AnsweredBy }) =>
 	`${name} (${by})`;

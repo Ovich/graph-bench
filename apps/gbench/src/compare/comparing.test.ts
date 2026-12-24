@@ -391,7 +391,7 @@ test("pairs both ways round with the win rate's interval and each case's differe
 	const { records } = bench;
 	const shown = (address: string) =>
 		showComparisonAnswer({ records } as never, address).text;
-	expect(shown("compare:1")).toContain("tone (pairwise, draft): v2 better");
+	expect(shown("compare:1")).toContain("tone (judge, draft): v2 better");
 	expect(shown("compare:1/p1")).toContain(
 		"tone · a shown first: v2 better · stub",
 	);
@@ -896,7 +896,7 @@ test("T55: judgments drawn through another reading than now are not counted: dra
 	expect(
 		readFileSync(join(again.setup.folder, "comparison.md"), "utf8"),
 	).toContain(
-		`# compare-${again.n}: original against v2, the cases worked on, 6 pairs\n\n- tone (pairwise, nodes draft): read through the reader own`,
+		`# compare-${again.n}: original against v2, the cases worked on, 6 replays\n\n- tone (judge, draft): read through the reader own`,
 	);
 });
 

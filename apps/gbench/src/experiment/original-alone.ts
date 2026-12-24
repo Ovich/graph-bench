@@ -7,7 +7,7 @@ import {
 	spreadWordsOf,
 } from "@graph-bench/contracts";
 import { Cases, firstMessageOf, inFewWords } from "../cases";
-import { Compare } from "../compare";
+import { answeredBy, Compare } from "../compare";
 import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import type {
@@ -19,7 +19,7 @@ import type {
 import { originalIn } from "./experiment-state";
 import { Halts, stopTextOf } from "./halts";
 import { comparisonOf } from "./standing-comparison";
-import { answeredBy, askedText, headOnCases, unreadTogether } from "./verdict";
+import { askedText, headOnCases, unreadTogether } from "./verdict";
 import { casesAskedOf, wantedOf } from "./waves";
 
 /** The original against itself, under the questions in force or those last asked. */

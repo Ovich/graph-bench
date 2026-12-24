@@ -24,7 +24,7 @@ import {
 	drawComparison,
 	type Scripts,
 } from "./comparison-draw";
-import { judgesRead } from "./comparison-state";
+import { answeredBy, judgesRead, pairsText } from "./comparison-state";
 import { type AskedByWave, drawnPairs, leftAloneOf } from "./drawn-pairs";
 import { recordedHandOutOf } from "./hand-outs";
 import {
@@ -215,8 +215,8 @@ function readingText(question: RubricCriterion, isWhole: boolean): string {
 	if (question.check) return `the check ${question.check}`;
 	if (question.reader) return `read through the reader ${question.reader}`;
 	return isWhole
-		? "the default reading: the state the run changed, then the store items the pair's runs read, then the store changes"
-		: "the default reading: each node's last AI message, else its output";
+		? "the default reading: the state the run changed, then the store items the two runs read, then the store changes"
+		: "the default reading: each step's last AI message, else its output";
 }
 
 /** The comparison's setup in a few lines: the two versions, its cases, each question with what its judges read. */
@@ -226,11 +226,11 @@ const setupText = (
 	isWhole: boolean,
 ): string =>
 	[
-		`# compare-${n}: ${a} against ${b}, ${isConfirming ? "the cases that confirm it" : "the cases worked on"}, ${pairs.length} pairs`,
+		`# compare-${n}: ${a} against ${b}, ${isConfirming ? "the cases that confirm it" : "the cases worked on"}, ${pairsText({ pairs: pairs.length, isItself: a === b })}`,
 		"",
 		...criteria.map(
 			(each) =>
-				`- ${each.name} (${each.grader}, nodes ${each.nodes.join(", ")}): ${readingText(each, isWhole)}`,
+				`- ${each.name} (${answeredBy(each)}, ${each.nodes.join(", ")}): ${readingText(each, isWhole)}`,
 		),
 		"",
 	].join("\n");

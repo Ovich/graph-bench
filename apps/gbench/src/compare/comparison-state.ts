@@ -381,10 +381,10 @@ function verdictLines(
 	].filter(Boolean);
 	if (verdict.identical !== undefined)
 		return [
-			`  ${verdict.reading} (${verdict.grader}, ${nodes}): ${verdict.identical} pairs identical · same · ${scoreRangeWordsOf(verdict)}`,
+			`  ${verdict.reading} (${answeredBy(verdict)}, ${nodes}): ${plural(verdict.identical, "replay")} with the same output · same · ${scoreRangeWordsOf(verdict)}`,
 		];
 	const said = [
-		`  ${verdict.reading} (${verdict.grader}, ${nodes}): ${state.selfCheck ? "" : `${b} ${cameToText(verdict)}${beyondText(verdict)}`}`,
+		`  ${verdict.reading} (${answeredBy(verdict)}, ${nodes}): ${state.selfCheck ? "" : `${b} ${cameToText(verdict)}${beyondText(verdict)}`}`,
 		...figures,
 		verdict.grader === "programmatic" || !verdict.answered.of
 			? undefined
@@ -456,13 +456,32 @@ function triedLines({
 	];
 }
 
-/** `27 pairs · 9 cases from 2 threads`; the pairs alone when every case is a thread of its own; `1 pair` at one (V9-3). */
+/** `27 replays`, each beside one of the other side; of the original against itself, `9 times two replays`. */
 export const pairsText = ({
+	pairs,
+	isItself,
+}: {
+	pairs: number;
+	isItself: boolean;
+}) =>
+	isItself ? `${plural(pairs, "time")} two replays` : plural(pairs, "replay");
+
+export type AnsweredBy = "judge" | "check";
+
+/** Who answers a criterion, as it is said beside its name. */
+export const answeredBy = ({
+	grader,
+}: Pick<CriterionVerdict, "grader">): AnsweredBy =>
+	grader === "programmatic" ? "check" : "judge";
+
+/** `27 replays · 9 cases from 2 threads`; the replays alone when every case is a thread of its own. */
+export const comparedText = ({
 	pairs,
 	cases,
 	threads,
-}: Pick<ComparisonState, "pairs" | "cases" | "threads">) =>
-	`${plural(pairs, "pair")}${threads < cases ? ` · ${casesText(cases, threads)}` : ""}`;
+	selfCheck,
+}: Pick<ComparisonState, "pairs" | "cases" | "threads" | "selfCheck">) =>
+	`${pairsText({ pairs, isItself: selfCheck })}${threads < cases ? ` · ${casesText(cases, threads)}` : ""}`;
 
 /** The judge files whose answers are not all in. */
 export const filesWaiting = ({ files }: Pick<ComparisonState, "files">) =>
@@ -479,7 +498,7 @@ export function comparisonLines(
 			state.address,
 			`exp:${state.experiment}`,
 			state.selfCheck ? `self-check of ${state.a}` : `${state.a} vs ${state.b}`,
-			`${state.rubricNow > 1 ? `rubric ${state.rubric} of ${state.rubricNow} · ` : ""}${pairsText(state)}`,
+			`${state.rubricNow > 1 ? `rubric ${state.rubric} of ${state.rubricNow} · ` : ""}${comparedText(state)}`,
 			state.files.length
 				? `judges: ${state.files.length - waiting.length} of ${state.files.length} files in`
 				: "no judge",

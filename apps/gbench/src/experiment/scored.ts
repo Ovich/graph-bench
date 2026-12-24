@@ -223,7 +223,7 @@ export const givenUpText = (paths: readonly string[]): string =>
 	`${plural(paths.length, "judge file")} given up, each handed to three judges with no answer that can be read: ${paths.join(", ")}`;
 
 /**
- * `kind, facts: nothing to read on 15 of 18 pairs of original and v2, left out: no draft`, for questions half their pairs
+ * `kind, facts: nothing to read on 15 of 18 replays of v2 against original, left out: no draft`, for questions half their pairs
  * give nothing; one with no verdict at all says why in its place in the answer.
  */
 export function unreadTexts({ setup }: ComparisonRecord): string[] {
@@ -237,7 +237,7 @@ export function unreadTexts({ setup }: ComparisonRecord): string[] {
 				? [
 						{
 							question,
-							text: `nothing to read on ${lost.length} of ${pairs.length} pairs of ${a} and ${b}, left out: ${why.join("; ")}`,
+							text: `nothing to read on ${lost.length} of ${plural(pairs.length, "replay")} of ${b} against ${a === b ? "itself" : a}, left out: ${why.join("; ")}`,
 						},
 					]
 				: [];

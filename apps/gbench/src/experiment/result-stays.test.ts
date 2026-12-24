@@ -365,10 +365,10 @@ test("on three cases `show compare:<n>` gives the word, the score and the interv
 	// the first is the original against itself
 	const itself = showComparisonAnswer(shop.context, "compare:1").text;
 	expect(itself).toContain(
-		"says when (pairwise, write): score 0, interval −100 to +100 · 6/6 answered",
+		"says when (judge, write): score 0, interval −100 to +100 · 6/6 answered",
 	);
 	const { text } = showComparisonAnswer(shop.context, "compare:2");
 	expect(text).toContain(
-		"says when (pairwise, write): v1 can't tell: −43 to +100 would look the same · worse 0 · same 0 · better 9 · 9 replays · score +100, interval −43 to +100",
+		"says when (judge, write): v1 can't tell: −43 to +100 would look the same · worse 0 · same 0 · better 9 · 9 replays · score +100, interval −43 to +100",
 	);
 });

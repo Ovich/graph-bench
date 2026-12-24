@@ -274,9 +274,9 @@ test("a version that gives nothing on some cases where the original answered cou
 			{ n: 1, at: "", setup },
 		);
 		expect(missing?.map(missingText)).toEqual([
-			"tone: 2 of 12 cases missing, neither side usable",
-			"facts: 2 of 12 cases missing, neither side usable",
-			"shape: 2 of 12 cases missing, neither side usable",
+			"tone: 2 of 12 cases not tried, neither side usable",
+			"facts: 2 of 12 cases not tried, neither side usable",
+			"shape: 2 of 12 cases not tried, neither side usable",
 		]);
 		expect(failures).toMatchObject([{ version: "new", failed: 9, of: 36 }]);
 	}

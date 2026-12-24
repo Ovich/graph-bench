@@ -17,6 +17,7 @@ import {
 } from "@graph-bench/contracts";
 import { inFewWords } from "../cases";
 import {
+	answeredBy,
 	Compare,
 	judgesOf,
 	labelledOtherwise,
@@ -76,7 +77,6 @@ import { diffAnswer } from "./show-diff";
 import { stageTimeLine } from "./stage-times";
 import { comparisonOf, newestComparisonOf } from "./standing-comparison";
 import {
-	answeredBy,
 	askedText,
 	caseOfOriginalPageOf,
 	EARLIER_RUBRIC,
@@ -344,7 +344,7 @@ function namingNothing(
 	);
 	if (pair)
 		return {
-			says: `${part} is a pair of ${version}, of ${pair.case}: it comes right after the version`,
+			says: `${part} compares two replays of ${pair.case}: it comes right after the version`,
 			works: `exp:${n}/${version}/${part}`,
 		};
 	const wanted = ["a replay's number", "a model call's number"][at];

@@ -63,6 +63,7 @@ export { caseSummariesOf } from "./case-summaries";
 export { shareOf } from "./checks";
 export type { JudgedExperiment, Sides } from "./comparison-for";
 export { isComparisonAddress, showComparisonAnswer } from "./comparison-show";
+export { type AnsweredBy, answeredBy } from "./comparison-state";
 export { type Confirmation, confirmationOf } from "./confirmation";
 export { pairNamesOf } from "./drawn-pairs";
 export type { HandedOut } from "./judge-turns";

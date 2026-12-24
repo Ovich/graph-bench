@@ -166,7 +166,7 @@ export interface MissingCases {
 	why?: string;
 }
 
-/** `3 of 9 cases missing, 1 short of replays`; `2 of 9 cases missing, neither side usable`. */
+/** `3 of 9 cases not tried, 1 short of replays`; `2 of 9 cases not tried, neither side usable`. */
 const missingWords = ({
 	cases,
 	short,
@@ -174,7 +174,7 @@ const missingWords = ({
 	why,
 }: Omit<MissingCases, "who">): string =>
 	[
-		cases.length && `${cases.length} of ${of} cases missing`,
+		cases.length && `${cases.length} of ${of} cases not tried`,
 		short.length &&
 			`${short.length}${cases.length ? "" : ` of ${of} cases`} short of replays`,
 		why && "neither side usable",
@@ -182,7 +182,7 @@ const missingWords = ({
 		.filter(Boolean)
 		.join(", ");
 
-/** `v2: 3 of 9 cases missing`. */
+/** `v2: 3 of 9 cases not tried`. */
 export const missingText = ({ who, ...each }: MissingCases): string =>
 	`${who}: ${missingWords(each)}`;
 

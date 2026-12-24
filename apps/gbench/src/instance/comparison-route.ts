@@ -416,7 +416,8 @@ export async function pairDetailResponse(
 	const since = record && Experiment.pairsSince(records, record);
 	const asked = since?.find((each) => each.id === pairId);
 	const of = pair ?? asked;
-	if (!record || !of) return missing(`no pair ${pairId} in compare:${n}`);
+	if (!record || !of)
+		return missing(`compare:${n} compares no two replays named ${pairId}`);
 	return pairResponse(
 		records,
 		record.setup.experiment,
