@@ -163,7 +163,7 @@ const verbTable: VerbEntry[] = [
 			"  --cases <n> | '<case>,<case>' | all   which cases: n conversations in all, one case of each, the same ones for every version: those drawn so far first, then others in an order nobody chose; or the cases named, beside the ones it has. Fewer there than n: it takes those, and the same line takes more once they are played. Again with more, only what is missing is sent and judged, and the result is over all of it. Not given: those it was last asked, else those the experiment has used so far",
 			"  --replays <n>   n a case in all, 3 when not given: so many pairs a case. Again with more, only what is missing is sent. With 1 the original is not judged against itself",
 			"  --against <version>   judged against that version, whatever its result, on the cases both ran on, instead of the original",
-			"  the original is replayed on a case once, for every version; from the sixth conversation it is judged against itself too, which draws how far it moves by chance and decides nothing. gbench try original replays it alone: its answers read before any change",
+			"  the original is replayed on a case once, for every version; from the first case on it is judged against itself too, two replays of a case against each other, which says how far it moves by chance and decides nothing. gbench try original replays it alone, the judging agent beside it once questions are asked: its answers read before any change",
 			"  --only <case>   one replay of one case, and one of the original where it has none, no judge: a cheap first look",
 			WAIT_HELP,
 		].join("\n"),

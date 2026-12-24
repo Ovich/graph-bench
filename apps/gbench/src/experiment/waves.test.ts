@@ -79,8 +79,8 @@ test("5 cases, then 10: nothing sent or judged twice, one comparison over all of
 	const [before] = judgmentsIn(shop, "original", "v1");
 	expect(before).toMatchObject({ cases: 5, pairs: 15 });
 	expect(first.text).toContain("  says when: 15 replays better, 0 worse");
-	// five conversations settle nothing: the original is not judged against itself yet
-	expect(judgmentsIn(shop, "original", "original")).toEqual([]);
+	const [itself] = judgmentsIn(shop, "original", "original");
+	expect(itself).toMatchObject({ cases: 5, pairs: 5 });
 
 	const second = await shop.judged(shop.tryIt("v1", { cases: "10" }));
 	expect(second.text).toContain("on 10 cases, 3 replays, against the original");
@@ -92,7 +92,7 @@ test("5 cases, then 10: nothing sent or judged twice, one comparison over all of
 	// what the first wave's judges answered stands: only the five new cases are judged
 	expect(after).toMatchObject({ cases: 10, pairs: 30, asked: before?.asked });
 	const [band] = judgmentsIn(shop, "original", "original");
-	expect(band).toMatchObject({ cases: 10, pairs: 10 });
+	expect(band).toMatchObject({ cases: 10, pairs: 10, asked: itself?.asked });
 	const { setup } = experimentOf(shop.records);
 	expect(addedByWave(setup, "v1").map((each) => each.length)).toEqual([5, 5]);
 	const comparison = shop.records.comparisons.get(after?.n ?? 0);
