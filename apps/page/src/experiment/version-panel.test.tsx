@@ -950,6 +950,51 @@ test("the original opened: the code as it was against itself, its three stages, 
 	expect(said).toEndWith("case · pair its replays Δ");
 });
 
+test("V1-49: the original's own panel, no line at work on it: its replays box says the count and no time", () => {
+	const boxIn = (progress?: OverviewVersion["progress"]) => {
+		const versions = experiment.versions.map((each) =>
+			each.original
+				? {
+						...each,
+						...(progress ? { progress } : {}),
+						stage: {
+							at: 1 as const,
+							words: "original replays",
+							done: 7,
+							of: 27,
+							times: [
+								{
+									at: 1 as const,
+									name: "original replays",
+									done: 7,
+									of: 27,
+									startedAt: experiment.at,
+								},
+							],
+						},
+					}
+				: each,
+		);
+		const html = renderToStaticMarkup(
+			<VersionPanel
+				experiment={{ ...experiment, versions }}
+				detail={{ ...detail, a: "original", b: "original", versions: {} }}
+				choice={choiceOf()}
+				{...turns}
+				onAddress={() => {}}
+			/>,
+		);
+		return /<div class="(\w*)"[^>]*><b>original replays<\/b><span class="count">7 of 27 replays(<span class="stage-time")?/
+			.exec(html)
+			?.slice(1);
+	};
+	expect(boxIn({ doing: "replaying", done: 7, of: 27 })).toEqual([
+		"now",
+		'<span class="stage-time"',
+	]);
+	expect(boxIn()).toEqual(["", undefined as unknown as string]);
+});
+
 test("a version's first stage is its start", () => {
 	const html = panelOf(
 		{},

@@ -12,6 +12,7 @@ import { DataGrid, type GridColumn } from "../lib/data-grid";
 import { draftAddressOf, experimentAddressOf } from "./experiment-places";
 import { SetupGoal, SetupNext } from "./setup-steps";
 import { lastWordsOf } from "./verdict-figures";
+import { casesWordsOf } from "./version-list";
 import "./project-list.css";
 
 type StateWord = "draft" | "running" | "idle" | "stopped" | "finished";
@@ -75,17 +76,12 @@ function Outcome({ experiment }: { experiment: OverviewExperiment }) {
 	);
 }
 
-/** `9 cases · 4 questions`: those its versions ran on, or, none did, those there are, as `show` counts them; `no case yet`
- * before any is recorded. Its questions once it has some: that it has none is its outcome. */
+/** `9 of 10 cases · 4 questions`: its cases as its head counts them, its questions once it has some: that it has none is its
+ * outcome. */
 const sizeWords = (experiment: OverviewExperiment) => {
-	const { cases, recorded, questions, phase } = experiment;
-	const played =
-		recorded > 0
-			? countOf(cases || recorded, "case")
-			: noneWordsOf("case", phase);
-	return questions.length
-		? `${played} · ${countOf(questions.length, "question")}`
-		: played;
+	const { length } = experiment.questions;
+	const cases = casesWordsOf(experiment);
+	return length ? `${cases} · ${countOf(length, "question")}` : cases;
 };
 
 /** A column, with what it shows of an experiment and of a draft. */
@@ -130,7 +126,7 @@ const listColumns = (now: number): ListColumn[] => [
 		key: "size",
 		head: "Size",
 		givesWay: 1,
-		width: 180,
+		width: 200,
 		least: 80,
 		cell: (experiment) => (
 			<span className="pl-quiet">{sizeWords(experiment)}</span>

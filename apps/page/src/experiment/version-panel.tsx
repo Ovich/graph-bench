@@ -399,6 +399,7 @@ export function VersionPanel(props: {
 					stage={stage}
 					version={name}
 					isOriginal={shown?.original}
+					isAtRest={shown?.original && !shown.progress}
 					confirmation={
 						timed?.isConfirming && timed.judgedAt
 							? {
