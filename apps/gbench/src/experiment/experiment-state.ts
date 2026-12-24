@@ -113,10 +113,16 @@ export function samplesOf(
 	records: Records,
 	n: number,
 	version: string,
+	/** One case's alone. */
+	caseName?: string,
 ): SampleRecord[] {
 	return records.experiments
 		.held(n)
-		.filter((each) => each.version === version)
+		.filter(
+			(each) =>
+				each.version === version &&
+				(caseName === undefined || each.caseName === caseName),
+		)
 		.flatMap((each) => {
 			const sample = records.samples.get(each.sampleId);
 			return sample ? [sample] : [];

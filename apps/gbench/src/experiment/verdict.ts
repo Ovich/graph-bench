@@ -687,14 +687,13 @@ export const pageOf = (
 			}
 		: {};
 
-/** What follows a verdict: the case it loses most on, else the next version, built on it. */
+/** What follows a verdict: where it lost, what it wrote otherwise (runs-cases-waves, section 3), else the next version, built on it. */
 export function nextOfVerdict(
 	context: VerbContext<Records>,
 	{ version, lost }: VersionVerdict,
 ): { line: string; how?: string; asks?: string } {
-	const [first] = lost;
-	return first
-		? { line: `gbench show ${version}/${first.case}` }
+	return lost.length
+		? { line: gbenchLine("show", version, "--diff") }
 		: nextVersionOn(context, version);
 }
 

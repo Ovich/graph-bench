@@ -125,11 +125,14 @@ export function unjudgedLines(
 	];
 }
 
-/** The first of its cases, whole. */
-export function firstCaseLine(
-	{ setup }: ExperimentRecord,
+/** What to read first of replays not judged: what a version wrote otherwise; of the original, its first case whole. */
+export function firstReadLine(
+	records: Records,
+	experiment: ExperimentRecord,
 	version: string,
 ): string {
-	const [first] = casesAskedOf(setup, version);
+	if (version !== originalIn(records, experiment))
+		return gbenchLine("show", version, "--diff");
+	const [first] = casesAskedOf(experiment.setup, version);
 	return gbenchLine("show", first ? `${version}/${first}` : version);
 }

@@ -1,4 +1,4 @@
-// `gbench show [<version>[/<case>[/<replay>[/<call>]]]] [--against <version>]`: where the running experiment stands; a version's
+// `gbench show [<version>[/<case>[/<replay>[/<call>]]]] [--against <version> | --diff]`: where the running experiment stands; a version's
 // verdict; one case whole. `show exp:<n>` reads an earlier experiment.
 
 import { existsSync } from "node:fs";
@@ -46,7 +46,7 @@ import {
 } from "./experiment-state";
 import { confirmingOf } from "./finished";
 import {
-	firstCaseLine,
+	firstReadLine,
 	itselfOf,
 	originalLines,
 	stoppedLines,
@@ -57,6 +57,7 @@ import { replaysOf } from "./replay-pairs";
 import { rubricLines, rubricsOf } from "./rubric-history";
 import { shortList } from "./short-list";
 import { callShownLines, caseOf, shownLines } from "./show-case";
+import { diffAnswer } from "./show-diff";
 import { stageTimeLine } from "./stage-times";
 import { comparisonOf, newestComparisonOf } from "./standing-comparison";
 import {
@@ -100,8 +101,10 @@ function inItsExperiment(
 			? undefined
 			: gbenchLine("show", `exp:${experiment.n}/${address}`);
 	const line = (each: string) => {
-		const [, address = ""] = /^gbench show '?([^'\s]+)'?$/.exec(each) ?? [];
-		return (address ? own(address) : undefined) ?? each;
+		const [, address = "", flags = ""] =
+			/^gbench show '?([^'\s]+)'?( --diff.*)?$/.exec(each) ?? [];
+		const whole = address ? own(address) : undefined;
+		return whole ? `${whole}${flags}` : each;
 	};
 	// V7-6: the show lines its words hold too (`one is read with gbench show original/r1`)
 	const text = answer.text.replace(
@@ -153,6 +156,13 @@ export function showExperiment(
 	if (!experiment && !n) return noExperimentYet(context);
 	if (!experiment)
 		return refused(context, "show", `no exp:${n}`, ["gbench start --help"]);
+	const isDiff = request.flags.diff === true;
+	if (isDiff && (!typed || (n && !inOne) || request.flags.against))
+		return diffOfNoVersion(
+			context,
+			experiment,
+			n && !inOne ? undefined : typed,
+		);
 	if (!typed || (n && !inOne))
 		return inItsExperiment(
 			records,
@@ -188,6 +198,23 @@ export function showExperiment(
 				gbenchLine("show", nothing.works),
 			]),
 		);
+	if (isDiff) {
+		const k = replay ? Number(replay) : undefined;
+		const isThere = name
+			? caseOf(records, tried, version, name, k)
+			: samplesOf(records, tried.n, version).length;
+		return mine(
+			isThere
+				? diffAnswer(context, tried, version, {
+						...(name ? { name } : {}),
+						...(k ? { replay: k } : {}),
+						...(request.flags.max === undefined
+							? {}
+							: { max: request.flags.max }),
+					})
+				: noReplayAnswer(context, tried, version, name ?? "", k),
+		);
+	}
 	if (name && request.flags.store === true)
 		return mine(storeAnswer(context, tried, version, name, Number(replay)));
 	if (name)
@@ -473,7 +500,7 @@ function versionAnswer(
 			context,
 			"show",
 			unjudgedLines(records, experiment, version).join("\n"),
-			[firstCaseLine(experiment, version)],
+			[firstReadLine(records, experiment, version)],
 			EXIT.done,
 		);
 	if (!verdict)
@@ -648,6 +675,61 @@ function storeAnswer(
 	);
 }
 
+/** `v1 has no replay 9 of r1; its cases: …`, or that it has none yet, with the line of what is there. */
+function noReplayAnswer(
+	context: VerbContext<Records>,
+	experiment: ExperimentRecord,
+	version: string,
+	name: string,
+	replay: number | undefined,
+): VerbAnswer {
+	const { records } = context;
+	const there = samplesOf(records, experiment.n, version);
+	const cases = [...new Set(there.map(({ caseName }) => caseName))];
+	// T122: a case not there: the one meant, its line the next
+	// m9: within two edits, else the case its last part names (`intake-u3` for `u3`)
+	const lastPart = name.split(/[-_/]/).at(-1) ?? name;
+	const guess = cases.includes(name)
+		? undefined
+		: (closestName(name, cases) ??
+			cases.find((each) => each === lastPart || each.endsWith(`-${lastPart}`)));
+	return refused(
+		context,
+		"show",
+		there.length
+			? `${version} has no replay ${replay ? `${replay} ` : ""}of ${name}${guess ? `: did you mean ${guess}?` : ""}; its cases: ${shortList(cases)}`
+			: `${version} has no replay yet`,
+		[gbenchLine("show", guess ? `${version}/${guess}` : version)],
+	);
+}
+
+/** `--diff` with no one version to read, or a second one named: refused with the newest version's, or the one typed. */
+function diffOfNoVersion(
+	context: VerbContext<Records>,
+	experiment: ExperimentRecord,
+	typed: string | undefined,
+): VerbAnswer {
+	const { records } = context;
+	const original = originalIn(records, experiment);
+	const version =
+		typed ??
+		experiment.setup.versions.filter((name) => name !== original).at(-1);
+	return inItsExperiment(
+		records,
+		experiment,
+		refused(
+			context,
+			"show",
+			"--diff reads one version beside what it is judged against",
+			[
+				version
+					? gbenchLine("show", version, "--diff")
+					: gbenchLine("show", `exp:${experiment.n}`),
+			],
+		),
+	);
+}
+
 function caseAnswer(
 	context: VerbContext<Records>,
 	experiment: ExperimentRecord,
@@ -664,27 +746,14 @@ function caseAnswer(
 		name,
 		Number.isNaN(replay) ? undefined : replay,
 	);
-	if (!shown) {
-		const there = samplesOf(records, experiment.n, version);
-		const cases = [...new Set(there.map(({ caseName }) => caseName))];
-		// T122: a case not there: the one meant, its line the next
-		// m9: within two edits, else the case its last part names (`intake-u3` for `u3`)
-		const lastPart = name.split(/[-_/]/).at(-1) ?? name;
-		const guess = cases.includes(name)
-			? undefined
-			: (closestName(name, cases) ??
-				cases.find(
-					(each) => each === lastPart || each.endsWith(`-${lastPart}`),
-				));
-		return refused(
+	if (!shown)
+		return noReplayAnswer(
 			context,
-			"show",
-			there.length
-				? `${version} has no replay ${Number.isNaN(replay) ? "" : `${replay} `}of ${name}${guess ? `: did you mean ${guess}?` : ""}; its cases: ${shortList(cases)}`
-				: `${version} has no replay yet`,
-			[gbenchLine("show", guess ? `${version}/${guess}` : version)],
+			experiment,
+			version,
+			name,
+			Number.isNaN(replay) ? undefined : replay,
 		);
-	}
 	const address = `${version}/${name}/${shown.replay}`;
 	if (call !== undefined) {
 		const lines = callShownLines(shown, call);

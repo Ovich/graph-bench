@@ -45,8 +45,12 @@ const block = (text: string, wholeAt?: string): string[] => {
 const asText = (value: unknown): string =>
 	typeof value === "string" ? value : JSON.stringify(value, null, 2);
 
+/** The reference's replay of the same number, as a comparison will pair them; its first where it has fewer. */
+const besideOf = (its: readonly SampleRecord[], index: number) =>
+	its[index] ?? its[0];
+
 /** On how many questions the second version lost this pair. */
-function lossesOf(answers: readonly PairJudgement[]): number {
+export function lossesOf(answers: readonly PairJudgement[]): number {
 	let lost = 0;
 	for (const its of Map.groupBy(answers, (each) => each.reading).values()) {
 		const picks = its.filter((each) => each.side === "pair");
@@ -86,9 +90,9 @@ export function caseOf(
 	replay?: number,
 ): CaseShown | undefined {
 	const on = (of: string) =>
-		samplesOf(records, experiment.n, of)
-			.filter((each) => each.caseName === name)
-			.sort((one, other) => numberOf(one) - numberOf(other));
+		samplesOf(records, experiment.n, of, name).sort(
+			(one, other) => numberOf(one) - numberOf(other),
+		);
 	const samples = on(version);
 	if (!samples.length) return undefined;
 	const original = originalIn(records, experiment);
@@ -125,7 +129,7 @@ export function caseOf(
 		? records.samples.get(found.pair.a)
 		: version === original
 			? undefined
-			: on(reference)[0];
+			: besideOf(on(reference), index);
 	return {
 		version,
 		case: name,
@@ -204,10 +208,19 @@ function readOf(
 				read.length > 1 ? `(${readings.join(", ")})\n${text}` : text,
 			)
 			.join("\n");
+	return outputsOf(records, { n, setup }, [sample]).get(sample.id) ?? "";
+}
+
+/** The output of the step worked on in each sample, by id, as a judge will read it. */
+export function outputsOf(
+	records: Records,
+	{ n, setup }: Pick<ExperimentRecord, "n" | "setup">,
+	samples: readonly SampleRecord[],
+): Map<string, string> {
 	const { workOn, read: reader } = setup.file.read;
 	return Compare.asRead(
 		records,
-		sample,
+		samples,
 		[workOn.step ?? workOn.graph],
 		reader ? { experiment: n, reader } : undefined,
 	);
