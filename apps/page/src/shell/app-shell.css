@@ -258,12 +258,12 @@ span.rail-flag.waiting {
 	text-transform: uppercase;
 	color: var(--faint);
 }
+/* the switch on a line of its own: nothing goes down as it says how long */
 .rail-graphs-head {
 	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 4px 8px;
-	min-height: 24px;
+	flex-direction: column;
+	gap: 4px;
+	align-items: flex-start;
 }
 .rail-checkouts h2 {
 	margin-bottom: 4px;

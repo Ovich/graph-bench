@@ -82,7 +82,8 @@ function atWork(experiment: OverviewExperiment): GoingOn | undefined {
 	if (what === "judging")
 		return {
 			...its,
-			what: `Judging${name ? ` ${name}` : ""}: ${replaysOf(now)}`,
+			// before a version there is the original alone to judge
+			what: `Judging${name && !isBeforeFirstVersion(experiment) ? ` ${name}` : ""}: ${replaysOf(now)}`,
 			far: "",
 			row: `judging: ${replaysOf(now)}`,
 			clock,

@@ -90,7 +90,7 @@ test("the head's line: the person's turn with what to say to the agent, what goe
 			"Your turn Tell your agent how much it may spend. Replays run your app again and cost money: about $0.020 for these 3 cases. copy for your agent",
 		replay: "Replaying the original: 5 of 9 replays for 0:20",
 		ask: "Next: the rubric Your agent writes the criteria from the answers below. You can read them and change them.",
-		judge: "Judging the original: 4 of 9 replays for 0:14",
+		judge: "Judging: 4 of 9 replays for 0:14",
 		ready: "Done: the original is judged on 3 cases Next is v1: one change.",
 	});
 	// how much is the person's to say, never the bench's
