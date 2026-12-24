@@ -48,6 +48,8 @@ export interface GridGroup<Row> {
 /** What a row does and how it stands. */
 export interface GridRow {
 	isShown?: boolean;
+	/** Its place is held for what isn't there yet: a dashed outline. */
+	isToCome?: boolean;
 	onOpen?: () => void;
 	href?: string;
 	/** Read under the row once it is pressed, closed again by Esc; a row with it opens nothing else. */
@@ -230,6 +232,7 @@ function Line<Row>(props: {
 }) {
 	const {
 		isShown,
+		isToCome,
 		onOpen,
 		href,
 		more,
@@ -273,7 +276,7 @@ function Line<Row>(props: {
 		</>
 	);
 	const own = {
-		className: `dg-row${isShown ? " on" : ""}`,
+		className: `dg-row${isShown ? " on" : ""}${isToCome ? " to-come" : ""}`,
 		"data-line": props.name,
 		"data-component": component,
 		"data-testid": testId,

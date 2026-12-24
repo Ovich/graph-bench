@@ -135,7 +135,6 @@ test("an experiment's cases are counted in the list as at its head", () => {
 				renderToStaticMarkup(
 					<VersionsPanel
 						experiment={counted}
-						onAnswers={() => {}}
 						onPlace={() => {}}
 						onShown={() => {}}
 						onAddress={() => {}}

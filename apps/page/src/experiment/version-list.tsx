@@ -1,8 +1,7 @@
 // An experiment's versions, the left panel: what each changed, the question it is told by with its interval and its word,
-// what became of it. The one shown stands beside it; one being replayed says how far it is. Before any version there is no
-// grid, the conversations as they come in (runs-cases-waves#D1).
+// what became of it. The one shown stands beside it; one being replayed says how far it is. Before any version the original
+// stands there alone, what comes next over it once it is known (runs-cases-waves#D18).
 import {
-	type ConversationThere,
 	type ExperimentStage,
 	noneWordsOf,
 	type OverviewExperiment,
@@ -13,7 +12,6 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { countOf, dollarsOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn, type GridRow } from "../lib/data-grid";
 import { Live } from "../lib/pulse";
-import { ComingCases } from "./coming-cases";
 import { type ExperimentPlace, setupAddressOf } from "./experiment-places";
 import { ListedInterval } from "./interval-graph";
 import { IntervalHead } from "./interval-tips";
@@ -57,12 +55,11 @@ export function placeOf(
 	return unjudged ? { experiment, version: name } : undefined;
 }
 
-/** Where an experiment opens from the list: at its newest version there is something to read of, else on its versions alone. */
+/** Where an experiment opens from the list: at its newest version there is something to read of, the original before any. */
 export const openingPlaceOf = (
 	experiment: OverviewExperiment,
 ): ExperimentPlace =>
 	experiment.versions
-		.filter(({ original }) => !original)
 		.map((version) => placeOf(experiment, version))
 		.findLast((place) => place !== undefined) ?? { experiment: experiment.n };
 
@@ -159,7 +156,7 @@ export function versionColumnsOf(
 			isKey: true,
 			stays: true,
 			cell: ({ name, commit }) => (
-				<code title={`Commit ${commit.slice(0, 7)}`}>{name}</code>
+				<code title={commit && `Commit ${commit.slice(0, 7)}`}>{name}</code>
 			),
 		},
 		...(isNarrow
@@ -250,6 +247,13 @@ export function versionsListed(
 	return { listed, earlier: versions.length - listed.length };
 }
 
+/** The row the next version will take, over the original, until it joins: a name and nothing to open. */
+const versionToCome = (name: string): OverviewVersion => ({
+	name,
+	original: false,
+	commit: "",
+});
+
 function acrossResult(version: OverviewVersion): Pick<GridRow, "across"> {
 	const says = atWork(version);
 	return says ? { across: { from: "interval", to: "result", says } } : {};
@@ -264,7 +268,9 @@ export function VersionList(props: {
 }) {
 	const { experiment } = props;
 	const [isAll, setAll] = useState(false);
+	const { nextToCome } = experiment;
 	const { listed, earlier } = versionsListed(experiment.versions, props.shown);
+	const rows = isAll ? [...experiment.versions].reverse() : listed;
 	// the list's own width decides, never the window's
 	const [room, setRoom] = useState<number>();
 	const place = useRef<HTMLDivElement>(null);
@@ -285,9 +291,23 @@ export function VersionList(props: {
 				component="VersionList"
 				label="versions"
 				columns={versionColumnsOf(experiment, isNarrow)}
-				groups={[{ rows: isAll ? [...experiment.versions].reverse() : listed }]}
+				groups={[
+					{
+						rows: nextToCome ? [versionToCome(nextToCome), ...rows] : rows,
+					},
+				]}
 				keyOf={({ name }) => name}
 				rowOf={(version) => {
+					if (version.name === nextToCome)
+						return {
+							testId: `version-${nextToCome}`,
+							isToCome: true,
+							across: {
+								from: isNarrow ? "interval" : "what",
+								to: "result",
+								says: <span className="xp-faint">comes next</span>,
+							},
+						};
 					const place = placeOf(experiment, version);
 					return {
 						testId: `version-${version.name}`,
@@ -340,10 +360,6 @@ export const casesWordsOf = ({
 export function VersionsPanel(props: {
 	experiment: OverviewExperiment;
 	shown?: string;
-	/** Before any version: the conversation whose replays are open. */
-	conversation?: string | undefined;
-	/** Opens what the original answered in one. */
-	onAnswers: (conversation: ConversationThere) => void;
 	onPlace: (place: ExperimentPlace) => void;
 	onShown: () => void;
 	onAddress: (address: string) => void;
@@ -413,21 +429,12 @@ export function VersionsPanel(props: {
 					/>
 				</div>
 			)}
-			{tried > 0 ? (
-				<VersionList
-					experiment={experiment}
-					shown={props.shown}
-					onPlace={props.onPlace}
-					onShown={props.onShown}
-				/>
-			) : (
-				<ComingCases
-					experiment={experiment}
-					shown={props.conversation}
-					onAnswers={props.onAnswers}
-					onShown={props.onShown}
-				/>
-			)}
+			<VersionList
+				experiment={experiment}
+				shown={props.shown}
+				onPlace={props.onPlace}
+				onShown={props.onShown}
+			/>
 		</>
 	);
 }

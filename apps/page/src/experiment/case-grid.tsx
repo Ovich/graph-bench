@@ -112,6 +112,7 @@ function Cell(props: {
 	const { words, short, lean, isSplit, title } = row.replays
 		? replaysAnswerOf(reading, row.replays)
 		: pairAnswerOf(reading, a, b);
+	const said = lean === "differs" ? `≠ ${words}` : words;
 	const told = props.isCompact ? `${words}\n${title}` : title;
 	// the dashed outline says what it means in its own tip, with what the pair answered
 	if (isSplit)
@@ -122,12 +123,12 @@ function Cell(props: {
 				className={`ab ${lean} xp-split`}
 				says={<span className="tip-lines">{`${told}\n${DISAGREED_TIP}`}</span>}
 			>
-				{props.isCompact ? short : words}
+				{props.isCompact ? short : said}
 			</Explained>
 		);
 	return (
 		<span className={`ab ${lean}`} title={told}>
-			{props.isCompact ? short : words}
+			{props.isCompact ? short : said}
 		</span>
 	);
 }

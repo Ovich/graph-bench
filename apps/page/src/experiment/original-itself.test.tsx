@@ -1,0 +1,239 @@
+// The original against itself, on the screen a version is read on, from `start` on (runs-cases-waves#D18): cases first,
+// then replays, then answers; two replays of the same code, so nothing better or worse; then what comes next.
+import { expect, test } from "bun:test";
+import type {
+	ComparisonDetail,
+	OverviewExperiment,
+	PairDetail,
+	PairRow,
+	SampleView,
+} from "@graph-bench/contracts";
+import { renderToStaticMarkup } from "react-dom/server";
+import { useCaseChoice } from "./case-list";
+import { beforeAnyVersion, detail, questions } from "./experiment.fixture";
+import { ExperimentPage } from "./experiment-page";
+import { replaysAnswerOf } from "./pair-answer";
+import { PairView } from "./pair-view";
+import { openingPlaceOf, VersionsPanel } from "./version-list";
+import { VersionPanel } from "./version-panel";
+
+const textOf = (html: string) =>
+	html
+		.replace(/<[^>]*>/g, " ")
+		.replaceAll(/\s+/g, " ")
+		.trim();
+const nothing = () => {};
+
+const recorded = (said: string) => ({
+	opens: said,
+	said,
+	at: "2026-12-18T11:00:00.000Z",
+});
+/** The original as it is served before anything is replayed: two cases played, nothing asked of them. */
+const played: ComparisonDetail = {
+	a: "original",
+	b: "original",
+	experiment: detail.experiment,
+	versions: {},
+	pairs: [],
+	cases: ["c1", "c2"].map((name) => ({
+		case: name,
+		pairs: 0,
+		deltas: [],
+		spread: { value: 0 },
+		unstable: false,
+		recorded: recorded(`said in ${name}`),
+	})),
+	conversations: 2,
+};
+const rows: PairRow[] = [
+	{
+		id: "p1",
+		case: "c1",
+		replays: [1, 2],
+		readings: [
+			{ reading: "tone", grader: "pairwise", bShare: 1 },
+			{ reading: "length", grader: "programmatic", a: 1, b: 0 },
+		],
+	},
+	{ id: "p3", case: "c1", replays: [3], readings: [] },
+];
+
+function Panel(props: {
+	itself: ComparisonDetail;
+	experiment?: OverviewExperiment;
+}) {
+	const { itself, experiment = beforeAnyVersion } = props;
+	return (
+		<VersionPanel
+			experiment={experiment}
+			detail={itself}
+			choice={useCaseChoice("original", itself.pairs, itself.cases)}
+			onTurn={nothing}
+			onPair={nothing}
+			onClose={nothing}
+			onAddress={nothing}
+		/>
+	);
+}
+const panelOf = (
+	itself: Partial<ComparisonDetail>,
+	experiment: Partial<OverviewExperiment> = {},
+) =>
+	renderToStaticMarkup(
+		<Panel
+			itself={{ ...played, ...itself }}
+			experiment={{ ...beforeAnyVersion, ...experiment }}
+		/>,
+	);
+
+test("from the list and at its own address an experiment without a version opens on the original", () => {
+	expect(openingPlaceOf(beforeAnyVersion)).toEqual({
+		experiment: 7,
+		version: "original",
+	});
+	const html = renderToStaticMarkup(
+		<ExperimentPage
+			experiment={beforeAnyVersion}
+			place={{ experiment: 7 }}
+			liveSeq={0}
+			onAddress={nothing}
+		/>,
+	);
+	expect(html).toContain('data-testid="panel-version"');
+	expect(html).toMatch(/data-testid="version-original"[^>]*aria-current/);
+});
+
+test("the cases played stand under the questions before any replay, each with what was said", () => {
+	const html = panelOf({});
+	expect(html).toContain('data-component="CriterionGrid"');
+	expect(textOf(html)).toContain("Cases 2 cases");
+	expect(html.match(/data-component="CaseGrid"/g)).toHaveLength(2);
+	expect(textOf(html)).toContain("“said in c2”");
+	expect(html).not.toContain("data-pair=");
+});
+
+test("none played yet: said so, with why where runs came in; no question, no grid of them", () => {
+	const none = { cases: [], conversations: 0 };
+	const said = textOf(
+		panelOf(
+			{
+				...none,
+				experiment: {
+					...detail.experiment,
+					rubric: { ...detail.experiment.rubric, criteria: [] },
+				},
+			},
+			{
+				noCase: {
+					why: "2 runs came in without their model calls",
+					next: "gbench capture on",
+				},
+			},
+		),
+	);
+	expect(said).toEndWith(
+		"Cases no case yet 2 runs came in without their model calls",
+	);
+	expect(said).not.toContain("Criterion");
+});
+
+test("a question's result is the original's own count; none where sides are compared", () => {
+	const html = panelOf({
+		pairs: rows,
+		answers: { length: { yes: 9, of: 14 } },
+	});
+	const [, tone, , length] = html
+		.split('<div class="dg-row')
+		.slice(1)
+		.map(textOf);
+	expect(length).toContain("9 of 14 yes");
+	expect(tone).not.toMatch(/\d of \d/);
+	expect(
+		textOf(panelOf({ pairs: rows, answers: { tone: { mean: 3.4, of: 5 } } })),
+	).toContain("3.4 of 5");
+});
+
+test("two replays of the same code: neither better nor worse, named by their number, marked where they differ; no Δ", () => {
+	const html = panelOf({
+		pairs: rows,
+		cases: played.cases.map((each) => ({
+			...each,
+			deltas: [{ reading: "tone", delta: 1 }],
+		})),
+	});
+	expect(textOf(html)).toContain("≠ replay 2");
+	expect(html).not.toMatch(/class="ab [ab]\b/);
+	expect(html).not.toContain("Δ");
+	const [pick, check] = rows[0]?.readings ?? [];
+	expect(replaysAnswerOf(pick!, [3, 4])).toMatchObject({
+		words: "replay 4",
+		short: "≠",
+		lean: "differs",
+	});
+	expect(replaysAnswerOf(check!, [1, 2]).lean).toBe("differs");
+	expect(replaysAnswerOf({ ...check!, b: 1 }, [1, 2])).toMatchObject({
+		lean: "t",
+		short: "=",
+	});
+});
+
+const sampleOf = (k: number): SampleView => ({
+	id: `exp:7/c1/original/${k}`,
+	case: "c1",
+	version: "original",
+	commit: "7d02b11aaaa",
+	nodes: [{ node: "write", output: `answer ${k}` }],
+	calls: [],
+	cost: 0.001,
+	cache: { read: 0, write: 0 },
+	ms: 1200,
+	at: "2026-12-18T11:00:00.000Z",
+});
+const pairOf = (row: PairRow | undefined, pair: Partial<PairDetail>) =>
+	renderToStaticMarkup(
+		<PairView
+			pair={{ id: "p1", case: "c1", sources: {}, judgements: [], ...pair }}
+			a="original"
+			b="original"
+			replays={row?.replays}
+			node="write"
+			readings={row?.readings}
+			isAsked
+			questions={new Map(questions.map((each) => [each.name, each]))}
+		/>,
+	);
+
+test("a pair opened: its two replays by number, over the judges' table that names them so", () => {
+	const html = pairOf(rows[0], { a: sampleOf(1), b: sampleOf(2) });
+	const said = textOf(html);
+	expect(said).toContain("original · replay 1");
+	expect(said).toContain("original · replay 2");
+	expect(said).toContain("tone replay 2");
+	expect(html).toContain('data-component="JudgesWords"');
+	expect(html).not.toMatch(/<code class="xp-(ok|err)"/);
+});
+
+test("the replay left over: its side, the other empty and why, no table", () => {
+	const html = pairOf(rows[1], { a: sampleOf(3) });
+	const said = textOf(html);
+	expect(said).toContain("original · replay 3");
+	expect(said).toContain("No second replay to judge it against.");
+	expect(html).not.toContain('data-component="JudgesWords"');
+});
+
+test("what comes next stands over the original only once the bench says so, dashed, no place to open", () => {
+	const listOf = (more: Partial<OverviewExperiment>) =>
+		renderToStaticMarkup(
+			<VersionsPanel
+				experiment={{ ...beforeAnyVersion, ...more }}
+				onPlace={nothing}
+				onShown={nothing}
+				onAddress={nothing}
+			/>,
+		);
+	expect(listOf({})).not.toContain("comes next");
+	const html = listOf({ nextToCome: "v1" });
+	expect(textOf(html)).toMatch(/v1 comes next original the code as it was/);
+	expect(html).toMatch(/<div class="dg-row to-come"[^>]*version-v1/);
+});

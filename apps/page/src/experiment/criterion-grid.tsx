@@ -10,6 +10,7 @@ import {
 	casesByWay,
 	hasResult,
 	NOT_JUDGED,
+	type OwnAnswers,
 	type Way,
 } from "@graph-bench/contracts";
 import { type ReactNode, useState } from "react";
@@ -111,6 +112,13 @@ export function besideOf(
 		beside.version,
 	);
 }
+
+/** The original's own count on a question: `9 of 14 yes`, `3.4 of 5`; none where two sides are compared. */
+const ownAnswersWords = (own: OwnAnswers | undefined) =>
+	own &&
+	("yes" in own
+		? `${own.yes} of ${own.of} yes`
+		: `${own.mean.toFixed(1)} of ${own.of}`);
 
 /** How the grid stands in its room: whole; its columns closer; or without its counts and score, which the interval's words
  * and tooltip say. */
@@ -231,7 +239,9 @@ export function criterionColumnsOf(
 			// SH3-10, V6-1: one not judged yet in the CLI's word. Its cell holds room for the widest it says from the first
 			// replay on, so that nothing beside it moves as it changes
 			cell: (verdict) =>
-				!isItself && (
+				isItself ? (
+					ownAnswersWords(detail.answers?.[verdict.reading])
+				) : (
 					<span className="xp-room" data-room={WIDEST_RESULT}>
 						{verdict.standing === "not judged yet" ? (
 							<span>

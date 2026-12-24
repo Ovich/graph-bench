@@ -37,7 +37,7 @@ import {
 import { CaseGrid, type Unanswered } from "./case-grid";
 import { CriterionName, identifierOf, pieceWidthOf } from "./criterion-name";
 import { deltaTipOf } from "./mark-tips";
-import { REPLAY_PICKED } from "./pair-answer";
+import { replayNameOf } from "./pair-answer";
 import { casesWordsOf } from "./verdict-figures";
 import { inWaves, replaysIn, type Wave, WaveBand } from "./wave-band";
 
@@ -116,13 +116,16 @@ function ShowPick(props: {
 function OrderPick({
 	choice: { order, isUnderWay: isMoving, onOrder },
 	cases,
+	isOriginal,
 }: {
 	choice: CaseChoice;
 	cases: readonly CaseSummary[];
+	/** Against itself it has no difference to go by. */
+	isOriginal: boolean;
 }) {
-	const readings = [
-		...new Set(cases.flatMap((each) => each.deltas.map((d) => d.reading))),
-	];
+	const readings = isOriginal
+		? []
+		: [...new Set(cases.flatMap((each) => each.deltas.map((d) => d.reading)))];
 	const choices: { choice: CaseOrder["by"]; words: string }[] = [
 		{ choice: AS_RECORDED.by, words: "recorded" },
 		...(isMoving
@@ -219,10 +222,14 @@ export function useCaseChoice(
 		};
 	const ranks = opened.current.ranks?.at;
 	const waves = useMemo(() => {
-		const kept = Map.groupBy(
+		const kept: Map<string, PairRow[]> = Map.groupBy(
 			pairsKept(filter, pairs, cases),
 			(row) => row.case,
 		);
+		// played, and no replay of it asked yet
+		if ("all" in filter)
+			for (const { case: name } of cases)
+				if (!kept.has(name)) kept.set(name, []);
 		const rankOf = (name: string) => ranks?.get(name) ?? ranks?.size ?? 0;
 		return inWaves(
 			[...kept].sort(([one], [other]) => rankOf(one) - rankOf(other)),
@@ -325,6 +332,8 @@ const answersLeastOf = (
 				ANSWER_AROUND,
 		),
 	);
+/** The widest two replays of the same code say, whatever their numbers: a case has fewer than a hundred. */
+const DIFFERS_WIDEST = `≠ ${replayNameOf(88)}`;
 /** The narrowest a cell is with its answer short: `−100`, `▲`. */
 const COMPACT_LEAST = Math.ceil(4 * ANSWER_CHARACTER) + 1;
 /** ` · 3 replays each`, where every case has as many; nothing where they have not. */
@@ -416,7 +425,7 @@ export function CaseList(props: {
 		leadWidthOf(a, b),
 	);
 	const answersLeast = isOriginal
-		? answersLeastOf(readings, REPLAY_PICKED.a, REPLAY_PICKED.b)
+		? answersLeastOf(readings, DIFFERS_WIDEST, DIFFERS_WIDEST)
 		: answersLeastOf(readings, a, b);
 	const named = names.map((name) =>
 		Math.max(answersLeast, pieceWidthOf(name) + NAME_AROUND),
@@ -436,14 +445,15 @@ export function CaseList(props: {
 		() => new Map(cases.map((each) => [each.case, each])),
 		[cases],
 	);
-	const deltaOn =
-		"delta" in order.by
+	// two replays of the same code have no difference to go by
+	const deltaOn = isOriginal
+		? undefined
+		: "delta" in order.by
 			? order.by.delta
-			: // the original's is there however its cases go
-				isOriginal || "recorded" in order.by
+			: "recorded" in order.by
 				? props.mainQuestion
 				: undefined;
-	const caseCount = new Set(pairs.map((row) => row.case)).size;
+	const caseCount = cases.length;
 	return (
 		<section
 			data-component="NodeCases"
@@ -494,7 +504,11 @@ export function CaseList(props: {
 				<span className="picks">
 					<ShowPick choice={props.choice} pairs={pairs} cases={cases} />
 					{cases.length > 1 && (
-						<OrderPick choice={props.choice} cases={cases} />
+						<OrderPick
+							choice={props.choice}
+							cases={cases}
+							isOriginal={isOriginal}
+						/>
 					)}
 				</span>
 			</div>
@@ -509,8 +523,9 @@ export function CaseList(props: {
 				b={b}
 			/>
 			<div className="plist" data-component="CasePick" ref={list}>
-				{waves.map(({ n, byCase }) => (
-					<Fragment key={n ?? 0}>
+				{waves.map(({ n, byCase }, at) => (
+					// biome-ignore lint/suspicious/noArrayIndexKey: a wave is its place, never moved
+					<Fragment key={at}>
 						{n !== undefined && <WaveBand n={n} byCase={byCase} />}
 						{byCase.map(([name, rows]) => (
 							<CaseGrid

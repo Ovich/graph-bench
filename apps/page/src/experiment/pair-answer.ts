@@ -15,8 +15,9 @@ export interface PairAnswer {
 	/** The same where cells are narrow: a pick as `▲` (the second version), `▼` (the first) or `=`; an answer as the second
 	 * side's change on the first, in its own points: `+15`, `−1`. */
 	short: string;
-	/** The side it leans to: the second version's, the first's, neither, not answered. */
-	lean: "b" | "a" | "t" | "none";
+	/** The side it leans to: the second version's, the first's, neither, not answered; of the same code twice, only that the
+	 * two are not alike. */
+	lean: "b" | "a" | "t" | "none" | "differs";
 	/** The pair's two judgments disagreed. */
 	isSplit: boolean;
 	title: string;
@@ -89,25 +90,23 @@ function answersTold(
 		: `Judges graded ${a} ${one}, ${b} ${other}.`;
 }
 
-/** Two of the original's replays judged against each other, neither one better by its name: which picked, their numbers in
- * the title. */
+/** How a replay is named, by its place in its case. */
+export const replayNameOf = (place: number): string => `replay ${place}`;
+
+/** Two replays of the same code: neither better nor worse by it, only alike or not (runs-cases-waves#D18). */
 export function replaysAnswerOf(
 	reading: PairReadingSummary,
-	[first, second]: readonly number[],
+	replays: readonly number[],
 ): PairAnswer {
-	const answer = pairAnswerOf(reading, `replay ${first}`, `replay ${second}`);
-	return reading.bShare === undefined
-		? answer
-		: { ...answer, words: REPLAY_PICKED[answer.lean] };
+	const [one = "", other = ""] = replays.map(replayNameOf);
+	const answer = pairAnswerOf(reading, one, other);
+	const isApart = answer.lean === "a" || answer.lean === "b";
+	return {
+		...answer,
+		lean: isApart ? "differs" : answer.lean,
+		short: isApart ? "≠" : answer.lean === "t" ? "=" : answer.short,
+	};
 }
-
-/** What a cell says of two replays: as wide whatever their numbers. */
-export const REPLAY_PICKED = {
-	b: "one",
-	a: "the other",
-	t: "tie",
-	none: "",
-} as const;
 
 export function pairAnswerOf(
 	{ reading, grader, bShare, ...on }: PairReadingSummary,

@@ -39,13 +39,15 @@ export function inWaves(
 	);
 	const ns = [...new Set(wave.values())].sort((one, other) => one - other);
 	if (!ns.some(Boolean)) return whole;
-	return ns.map((n) => ({
+	const unasked = byCase.filter(([, rows]) => !rows.length);
+	const asked: Wave[] = ns.map((n) => ({
 		...(n ? { n } : {}),
 		byCase: byCase.flatMap(([name, rows]): CaseRows[] => {
 			const its = rows.filter(({ id }) => wave.get(id) === n);
 			return its.length ? [[name, its]] : [];
 		}),
 	}));
+	return unasked.length ? [...asked, { byCase: unasked }] : asked;
 }
 
 /** How many replays these rows are: one each, or, of the original, those each names. */

@@ -261,6 +261,9 @@ export interface OverviewExperiment extends ExperimentLine {
 	questions: RubricCriterion[];
 	/** In the order they joined, the original first. */
 	versions: OverviewVersion[];
+	/** The name the next version takes (`v1`): the original was judged, or its replays are in where no judge is asked, and no
+	 * version joined yet; none once it ended. */
+	nextToCome?: string;
 	/** Newest first; a version compared with itself is none of them. */
 	comparisons: OverviewComparison[];
 	/** Pairs offered to the person to label, still without their labels. */

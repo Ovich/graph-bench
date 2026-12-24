@@ -3,6 +3,7 @@
 import {
 	CALIBRATION_PAIRS,
 	type ComparisonDetail,
+	noneWordsOf,
 	type OverviewComparison,
 	type OverviewExperiment,
 	type OverviewVersion,
@@ -414,8 +415,7 @@ export function VersionPanel(props: {
 					commit={version.commit}
 				/>
 			)}
-			{/* the original not judged against itself has no answer to hold a table for */}
-			{(comparison || !shown?.original) && (
+			{questions.size > 0 && (
 				<div className="xp-block">
 					<CriterionGrid
 						detail={detail}
@@ -428,23 +428,38 @@ export function VersionPanel(props: {
 				</div>
 			)}
 			<div ref={cases}>
-				<CaseList
-					pairs={detail.pairs}
-					cases={detail.cases}
-					threads={detail.conversations}
-					a={a}
-					b={name}
-					unanswered={unansweredIn(experiment, detail)}
-					questions={questions}
-					mainQuestion={mainQuestionOf(detail)}
-					choice={props.choice}
-					shown={props.pair}
-					onPair={props.onPair}
-				/>
+				{detail.cases.length ? (
+					<CaseList
+						pairs={detail.pairs}
+						cases={detail.cases}
+						threads={detail.conversations}
+						a={a}
+						b={name}
+						unanswered={unansweredIn(experiment, detail)}
+						questions={questions}
+						mainQuestion={mainQuestionOf(detail)}
+						choice={props.choice}
+						shown={props.pair}
+						onPair={props.onPair}
+					/>
+				) : (
+					<NoCase experiment={experiment} />
+				)}
 			</div>
 		</>
 	);
 }
+
+/** None played yet, or runs came in and none of them is a case: why. */
+const NoCase = ({ experiment }: { experiment: OverviewExperiment }) => (
+	<>
+		<div className="cases-h">
+			<h3>Cases</h3>
+			<span className="xp-faint">{noneWordsOf("case", experiment.phase)}</span>
+		</div>
+		{experiment.noCase && <p className="xp-faint">{experiment.noCase.why}</p>}
+	</>
+);
 
 /** What a pair of it with no answer yet says. */
 export function unansweredIn(

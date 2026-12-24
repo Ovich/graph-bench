@@ -348,24 +348,13 @@ test("the original's cases: the questions named over them; two replays judged ag
 	const said = (id: string) => rows.get(id)?.replace(/<[^>]+>/g, "|");
 	expect(html).toContain('data-criterion="pick"');
 	expect(said("p1")).toMatch(/^\|1\|\|not judged\|$/);
-	expect(said("p2")).toMatch(/^\|1 · 2\|\|one\|$/);
+	expect(said("p2")).toMatch(/^\|1 · 2\|\|≠ replay 2\|$/);
 	expect(said("p4")).toMatch(/^\|3\|\|not judged\|$/);
-	expect(said("p5")).toMatch(/\|the other\|$/);
+	expect(said("p5")).toMatch(/\|≠ replay 1\|$/);
 	expect(rows.get("p2")).toContain(
 		"Judges preferred replay 2 in both judgments.",
 	);
-	expect(html).toMatch(/>Δ<\/button>/);
-});
-
-test("the original's band has its Δ whatever is judged and however its cases go, on the question to improve", () => {
-	const html = renderToStaticMarkup(
-		<Listed
-			b="original"
-			mainQuestion="tone"
-			of={[{ id: "p1", case: "c1", replays: [1], readings: [] }]}
-		/>,
-	);
-	expect(html).toMatch(/data-component="CasesBand".*>Δ<\/button>.*data-case=/);
+	expect(html).not.toContain("Δ");
 });
 
 test("the original's replays each: those of a row counted, not the rows", () => {

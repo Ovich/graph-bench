@@ -744,6 +744,10 @@
 	/* toward the ink: 4.5:1 on its fill in both themes */
 	color: color-mix(in srgb, var(--err) 85%, var(--ink));
 }
+/* two replays of the same code that are not alike: neither is better */
+.xp .ab.differs {
+	color: var(--ink);
+}
 /* an answer that changed with the order the outputs were shown in: 2 px, so the dashes read in both themes (W-14) */
 .xp .xp-split {
 	outline: 2px dashed var(--wait);

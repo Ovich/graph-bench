@@ -374,7 +374,6 @@ test("the panel over them: what it asks, its key figures, its cases and rubric a
 	const html = renderToStaticMarkup(
 		<VersionsPanel
 			experiment={{ ...experiment, final: "agent/send" }}
-			onAnswers={() => {}}
 			onPlace={() => {}}
 			onShown={() => {}}
 			onAddress={() => {}}
@@ -392,7 +391,6 @@ test("the cases' count is of the conversations there are, and how it ended in a 
 			renderToStaticMarkup(
 				<VersionsPanel
 					experiment={{ ...experiment, ...more }}
-					onAnswers={() => {}}
 					onPlace={() => {}}
 					onShown={() => {}}
 					onAddress={() => {}}
@@ -980,7 +978,7 @@ test("the original opened: the code as it was against itself, its three stages, 
 	expect(said).not.toContain("better");
 	expect(said).toContain("tone Must not get worse length");
 	// no pair of its replays judged: no question named over its cases, no difference
-	expect(said).toEndWith("case · pair its replays Δ");
+	expect(said).toEndWith("case · pair its replays");
 });
 
 test("V1-49: the original's own panel, no line at work on it: its replays box says the count and no time", () => {

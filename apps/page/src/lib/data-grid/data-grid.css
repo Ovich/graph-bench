@@ -68,6 +68,10 @@
 	padding-bottom: 7px;
 	white-space: normal;
 }
+.dg-row.to-come {
+	outline: 1px dashed var(--faint);
+	outline-offset: -1px;
+}
 .dg-key {
 	font-weight: 500;
 }
