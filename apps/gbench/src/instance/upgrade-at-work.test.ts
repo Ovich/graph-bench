@@ -11,6 +11,7 @@ import { instanceLines } from "../doctor/standing-lines";
 import { folderHash } from "../lib/folder-hash";
 import { scratchRepository } from "../lib/git-fixture";
 import { processIsAlive } from "../lib/process-alive";
+import { processTable } from "../lib/process-table";
 import { Records } from "../records";
 import { setupOf } from "../records/recorded-fixture";
 import { Instance, verbFailureAnswer } from ".";
@@ -298,3 +299,36 @@ test("UP-3: a bench whose port is not open yet is neither stopped nor doubled, w
 		opening.kill();
 	}
 }, 60_000);
+
+/** A process the system gives no command line of, to a person who is no administrator: Windows' own. */
+const unreadable = () =>
+	processTable().find(
+		({ pid, command }) => pid > 4 && !command && processIsAlive(pid),
+	);
+
+test.skipIf(process.platform !== "win32" || !unreadable())(
+	"UP-5: after a crash the recorded pid is a system process's, its command line hidden: the bench is gone, and starts",
+	async () => {
+		const { folder } = olderRecords({ experiments: 0, drafts: 0 }, 0);
+		const { pid, startedMs } = unreadable() as {
+			pid: number;
+			startedMs: number;
+		};
+		const recorded = {
+			folder,
+			port: 47_496,
+			secret: "s",
+			pid,
+			// the bench had that pid before the system's process took it
+			startedAt: new Date(startedMs - 60_000).toISOString(),
+		};
+		writeInstanceRecord(recorded);
+		const stop = await said(folder, "--stop");
+		expect(stop.text).toContain("no instance running");
+		expect(stop.exit).toBe(EXIT.done);
+		writeInstanceRecord(recorded);
+		expect((await said(folder, "show", "@interrupted")).exit).toBe(0);
+		expect(readInstanceRecord(folder)?.pid).not.toBe(pid);
+	},
+	60_000,
+);

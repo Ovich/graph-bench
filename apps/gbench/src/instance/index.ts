@@ -31,6 +31,7 @@ import { homeHubUrlOf } from "../lib/home-hub";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
 import { processIsAlive } from "../lib/process-alive";
 import { keepProcessAlive } from "../lib/process-fault";
+import { processTable } from "../lib/process-table";
 import { commandLineOf, endProcessTree } from "../lib/process-tree";
 import { checkoutOf, mainFolderOf } from "../lib/repository";
 import { isCompiled, selfCommand } from "../lib/self-command";
@@ -52,6 +53,7 @@ import {
 	InstanceBusy,
 	InstanceSending,
 	InstanceUpgrading,
+	isBenchProcess,
 	liveInstancePid,
 	PreviousInstanceWontStop,
 	type UnansweringStop,
@@ -223,14 +225,12 @@ const upgradeWaitLeft = (waitsEndAt: number) =>
 	INSTANCE_UPGRADE_WAIT_MS -
 	performance.now();
 
-/** Whether this process is the folder's bench, by its command line; one that can't be read counts as it. */
-function isBenchOf(canonical: string, pid: number): boolean {
-	const line = commandLineOf(pid);
-	return (
-		line === null ||
-		(line.includes(SERVE_VERB) && line.includes(canonical.replace(/\s+/g, " ")))
+const isBenchOf = (folder: string, pid: number, since: number): boolean =>
+	isBenchProcess(
+		processTable([pid]).find((row) => row.pid === pid),
+		{ folder, since },
+		SERVE_VERB,
 	);
-}
 
 /** The recorded bench while its port is not open yet, its records being opened (UP-3): never stopped, nor a second one
  * started beside it; an earlier build upgrades them without a word. */
@@ -238,7 +238,7 @@ const openingPidOf = (record: InstanceRecord): number | null =>
 	record.pid !== null &&
 	processIsAlive(record.pid) &&
 	portIsFree(record.port) &&
-	isBenchOf(record.folder, record.pid)
+	isBenchOf(record.folder, record.pid, Date.parse(record.startedAt ?? ""))
 		? record.pid
 		: null;
 
@@ -250,7 +250,7 @@ async function upgradeWaited(
 	const upgrade = upgradeAtWork(canonical);
 	if (!upgrade) return false;
 	// killed as it upgraded, its pid another program's since: no bench is at work
-	if (!isBenchOf(canonical, upgrade.pid)) {
+	if (!isBenchOf(canonical, upgrade.pid, upgrade.since)) {
 		writeBusyWith(canonical, null);
 		return false;
 	}
