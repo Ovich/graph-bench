@@ -35,7 +35,7 @@ import type {
 } from "../records";
 import { FIX_AT_LOAD, Versions } from "../versions";
 import { casesThere, noCaseNext } from "./cases-picked";
-import { restLineOf, untriedText } from "./cases-tried";
+import { nextOfPartial, partialMarkOf, partialText } from "./cases-tried";
 import { conversationsOf } from "./conversations-there";
 import { mostKeptGraphOf } from "./draft";
 import {
@@ -69,7 +69,6 @@ import {
 	EARLIER_RUBRIC,
 	identicalTexts,
 	leftText,
-	nextOfVerdict,
 	pageOf,
 	questionReasonsOf,
 	type VersionVerdict,
@@ -473,7 +472,14 @@ function standsAnswer(
 					]),
 			...(noCase ? [`  ${noCase.why}`] : []),
 			...conversations.map(conversationLine),
-			...versions.map(({ name }) => versionLine(records, experiment, name)),
+			...versions.map(({ name }) =>
+				[
+					versionLine(records, experiment, name),
+					partialMarkOf(records, experiment, name),
+				]
+					.filter(Boolean)
+					.join(" · "),
+			),
 			...(goodEnough ? [`  good enough: ${goodEnough}`] : []),
 			...confirmingLines(records, experiment, original),
 			`  ${plural(samples.own, "replay")}${samples.reused ? `, ${samples.reused} reused` : ""} · ${moneyText(state.spent)} · ${leftText(records)}`,
@@ -607,28 +613,21 @@ function versionAnswer(
 	const [head = "", ...rest] = verdictLines(records, verdict, {
 		isUnderHeld: underHeld.length > 0,
 	});
+	const partial = partialText(records, experiment, version);
 	const next = isWaiting
-		? { line: "gbench judge" }
+		? ["gbench judge"]
 		: isEnded
-			? { line: tryLine }
+			? [tryLine]
 			: found?.isConfirmed
-				? { line: gbenchLine("finish") }
-				: nextOfVerdict(context, verdict);
-	const untried = untriedText(records, experiment, version);
-	const restLine =
-		isWaiting || found?.isConfirmed
-			? undefined
-			: restLineOf(context, experiment, version);
-	// the newest one's first, unless it lost something to look into (runs-cases-waves#D28)
-	const isRestFirst =
-		experiment.setup.versions.at(-1) === version && !verdict.lost.length;
+				? [gbenchLine("finish")]
+				: nextOfPartial(context, experiment, verdict).lines;
 	return {
 		...answerOf(
 			context,
 			"show",
 			[
 				[head, ...(isEarlier ? [EARLIER_RUBRIC] : [])].join(" · "),
-				...(untried ? [`  ${untried}`] : []),
+				...(partial ? [`  ${partial}`] : []),
 				...(found ? outcomeLines(found) : []),
 				...stoppedLines(records, experiment, version),
 				...underHeld,
@@ -643,11 +642,7 @@ function versionAnswer(
 					),
 				]),
 			].join("\n"),
-			[
-				...(restLine && isRestFirst ? [restLine] : []),
-				next.line,
-				...(restLine && !isRestFirst ? [restLine] : []),
-			],
+			next,
 			EXIT.done,
 			{ verdict },
 		),

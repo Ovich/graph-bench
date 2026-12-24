@@ -122,8 +122,9 @@ test("rules 4 and 5: one picked case says how its replays went, no word on it; h
 		`exp:1 · v1 · it says: ${SOONER} · on r2, picked, 3 replays, against the original`,
 		"  says when: 3 replays better, 0 worse",
 	]);
-	expect(answer.next[0]).toBe(
-		"more on it: gbench try v1 --cases r2 --replays '<n>' · others: gbench try v1 --cases '<n>', 11 conversations there",
+	expect(answer.next[0]).toBe("gbench try v1 --cases 6");
+	expect(answer.next.at(-1)).toBe(
+		"more on it: gbench try v1 --cases r2 --replays '<n>'",
 	);
 	expect(
 		seen(shop).comparisons[0]?.verdicts.find(
