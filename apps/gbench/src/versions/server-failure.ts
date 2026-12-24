@@ -2,7 +2,7 @@
 // the first error its server's log holds, and, where that is a missing key or variable, that variable by name and the
 // three ways to give it to those servers, never the log alone; and, while one starts, what its log says of why it never
 // answered (a module missing, the error it ended on). Reads the log's text only.
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, win32 } from "node:path";
 import { oneLine } from "../lib/command-lines";
 import { isMissingSetting, missingVariableOf } from "../lib/missing-setting";
@@ -184,6 +184,42 @@ export function missingModuleIn(
 		const line = loading && MODULE_MISSING.test(loading) ? loading : said;
 		return line && oneLine(line).trim().replace(LEVEL_MARK, "").slice(0, 300);
 	};
+}
+
+/** The longest path a Windows program opens where the system's long paths are off, its closing NUL counted. */
+const WINDOWS_PATH_LIMIT = 260;
+
+/**
+ * The file of a Python module a line says is missing, where it is there at a path Windows opens only with its long paths
+ * on: a version's packages sit deep under the bench's home. None for any other cause.
+ */
+export function tooLongPathOf(
+	line: string,
+	folders: readonly string[],
+	platform: NodeJS.Platform = process.platform,
+): string | undefined {
+	const [, module] = /No module named ['"]([^'"]+)/.exec(line) ?? [];
+	if (platform !== "win32" || !module) return undefined;
+	const path = module.split(".");
+	const name = path.pop() as string;
+	return folders
+		.flatMap((folder) => [
+			join(folder, ".venv", "Lib", "site-packages"),
+			join(folder, "src"),
+			folder,
+		])
+		.map((root) => join(root, ...path))
+		.filter((parent) => existsSync(parent))
+		.flatMap((parent) =>
+			readdirSync(parent)
+				.filter((each) => each === name || each.startsWith(`${name}.`))
+				.map((each) =>
+					each === name
+						? join(parent, each, "__init__.py")
+						: join(parent, each),
+				),
+		)
+		.find((file) => file.length >= WINDOWS_PATH_LIMIT && existsSync(file));
 }
 
 /**

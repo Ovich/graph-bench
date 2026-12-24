@@ -52,6 +52,7 @@ import {
 	lastErrorLineOf,
 	missingModuleIn,
 	saysPackageAbsent,
+	tooLongPathOf,
 } from "./server-failure";
 import {
 	isRecordedStart,
@@ -529,8 +530,19 @@ async function startServed(
 		);
 	} catch (error) {
 		await stopVersion(records, { ...version, ...serving });
+		const ended =
+			error instanceof ServerEnded ? lastErrorLineOf(log) : undefined;
+		const tooLong = tooLongPathOf(ended ?? (error as Error).message, [
+			folder,
+			root,
+		]);
+		if (tooLong)
+			throw new VersionNotReady(
+				version.name,
+				`${version.name} not ready: ${ended ?? (error as Error).message}: it is there, at a path of ${tooLong.length} characters, too long for this Windows; its log: ${log}`,
+				[PATH_HINT],
+			);
 		if (error instanceof ServerEnded) {
-			const ended = lastErrorLineOf(log);
 			if (endedOnItsAddressFile(log)) {
 				if (!isSecondStart)
 					return startServed(
@@ -685,6 +697,10 @@ async function install(
 		throw new VersionServerEnded(name, why);
 	throw new VersionNotReady(name, why, [INSTALL_HINT]);
 }
+
+/** What puts a path too long for Windows right. */
+const PATH_HINT =
+	"turn on Windows' long paths (LongPathsEnabled), then the line again; or start over under a shorter GBENCH_HOME, whose records are its own";
 
 /** Where another install than the lockfile's is said. */
 const INSTALL_HINT =
