@@ -104,7 +104,9 @@ export type RunStart = {
 	interruptAfter?: string[];
 	/** run-config#1254: the run's config, its `configurable` as the case gives it; T139: its recursion limit as recorded. */
 	config?: { configurable: Record<string, unknown>; recursion_limit?: number };
-	/** Ends the stream's read; the run itself goes on (`on_disconnect: continue`). */
+	/** What becomes of the run once nobody reads its stream: it goes on, unless this says cancel. */
+	onDisconnect?: "cancel" | "continue";
+	/** Ends the stream's read; the run itself does as `onDisconnect` says. */
 	signal?: AbortSignal;
 } & (
 	| { input: unknown }
@@ -313,7 +315,7 @@ function start(
 		stream_mode: run.streamMode,
 		stream_subgraphs: run.streamSubgraphs,
 		stream_resumable: run.streamResumable,
-		on_disconnect: "continue",
+		on_disconnect: run.onDisconnect ?? "continue",
 		metadata: run.metadata,
 		...(run.interruptBefore ? { interrupt_before: run.interruptBefore } : {}),
 		...(run.interruptAfter ? { interrupt_after: run.interruptAfter } : {}),

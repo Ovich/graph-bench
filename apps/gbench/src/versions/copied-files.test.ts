@@ -201,6 +201,51 @@ test("git-ignored files are cleared at each switch to another commit, and the ca
 	await Versions.stop(ofOne, "all");
 }, 60_000);
 
+test("SH-1: gbench.json's copy, typed in a checkout's work folder: from that checkout, its files and no other's", async () => {
+	const { one, two, worktree, give, at, original } = project();
+	give(one, "one");
+	give(two, "two");
+	const work = worktree("work");
+	Versions.workFolders.propose(at(one).records, work, one);
+	const ofWork = at(work);
+	const typedThere = await serve(ofWork);
+	expect(readFileSync(join(original().worktree, ENV), "utf8")).toBe(
+		"MARK=one\n",
+	);
+	expect(existsSync(join(original().worktree, CASES, "one.json"))).toBe(true);
+	expect(ofWork.notes).toEqual([]);
+	expect((await serve(at(one))).pid).toBe(typedThere.pid);
+	// tried by another checkout since: that one's
+	Versions.workFolders.keepTriedFrom(at(two).records, work, two);
+	await serve(at(work));
+	expect(readFileSync(join(original().worktree, ENV), "utf8")).toBe(
+		"MARK=two\n",
+	);
+}, 60_000);
+
+test("a folder is a checkout's own while it is the one proposed to it or last tried from, no other", () => {
+	const { one, two, worktree, at } = project();
+	const { records } = at(one);
+	const { ownerOf, propose, keepTriedFrom } = Versions.workFolders;
+	const [proposed, first, second] = [
+		worktree("proposed"),
+		worktree("first"),
+		worktree("second"),
+	];
+	expect(ownerOf(records, proposed)).toBe(proposed);
+	propose(records, proposed, one);
+	keepTriedFrom(records, first, one);
+	keepTriedFrom(records, second, one);
+	expect(ownerOf(records, proposed)).toBe(one);
+	expect(ownerOf(records, second)).toBe(one);
+	expect(ownerOf(records, first)).toBe(first);
+	expect(ownerOf(records, two)).toBe(two);
+	expect(ownerOf(records, one)).toBe(one);
+	// the checkout gone, the folder speaks for itself
+	git(two, "worktree", "remove", "--force", one);
+	expect(ownerOf(records, second)).toBe(second);
+});
+
 /** T40, the client's shape: the server in packages/graph-server naming its .env, gbench.json and the untracked .env only
  * in a worktree, the records an earlier worktree's; the .env's loader in apps/api/dev, named from the server's folder
  * (T44), marking that it ran; the server started from the copy's root, through `before` first. */

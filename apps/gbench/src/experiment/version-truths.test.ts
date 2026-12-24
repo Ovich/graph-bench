@@ -14,7 +14,7 @@ import {
 } from "../instance/comparison-route";
 import { git } from "../lib/git-fixture";
 import { ReplayEnded } from "../replay";
-import { VersionServerEnded } from "../versions";
+import { VersionNotReady, VersionServerEnded } from "../versions";
 import { finishVerbOf } from "./finish-verb";
 import { Halts } from "./halts";
 import { Overview } from "./overview";
@@ -258,13 +258,39 @@ const refusing = (shop: Shop, version: string, error: Error) => {
 		shop.ways.sender = sender as NonNullable<typeof sender>;
 	};
 };
-const shownOf = (shop: Shop, address: string) =>
+const shown = (shop: Shop, address: string) =>
 	showExperiment(shop.context, {
 		verb: "show",
 		args: [address],
 		flags: {},
 		folder: shop.folder,
-	}).text;
+	});
+const shownOf = (shop: Shop, address: string) => shown(shop, address).text;
+const nextOf = (shop: Shop, address: string) => shown(shop, address).next;
+
+test("V1-61: a version whose original didn't start, or whose install failed, is not asked for another commit", async () => {
+	const shop = await started();
+	refusing(
+		shop,
+		"v1",
+		new VersionNotReady("v1", "v1 not ready: its install failed", [
+			"another install is named in gbench.json",
+		]),
+	);
+	await shop.tryIt(shop.worktree("a", SOONER), { cases: "6" });
+	expect(nextOf(shop, "v1")).toEqual([
+		"another install is named in gbench.json",
+		"gbench try v1 --cases 6",
+	]);
+	const other = await started();
+	refusing(
+		other,
+		"original",
+		new VersionServerEnded("original", "original not ready: its server ended"),
+	);
+	await other.tryIt(other.worktree("a", SOONER), { cases: "6" });
+	expect(nextOf(other, "v1")).toEqual(["gbench try v1"]);
+});
 
 test("V1-34: a version refused before anything of it ran leaves no row, by try or finish; put right, it takes its place", async () => {
 	const shop = await started({ conversations: 24 });
@@ -338,4 +364,11 @@ test("V1-34: a version whose server didn't start says so in its row, with the er
 	expect(shownOf(shop, "v2")).toContain(
 		"  stopped · server didn't start: ImportError",
 	);
+	// V1-61: what try said to do, never the same commit again
+	expect(failed.next[0]).toBe("fix the code its log names and commit, then:");
+	expect(nextOf(shop, "v2")).toEqual([
+		"fix the code its log names and commit, then:",
+		"gbench try ../b --cases 6",
+	]);
+	expect(nextOf(shop, "v2")).toEqual(failed.next);
 });

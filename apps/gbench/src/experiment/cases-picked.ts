@@ -4,19 +4,22 @@ import {
 	casesAsked,
 	conversationsThere,
 	drawOrder,
+	type Lacking,
 	type ListedCase,
+	lackingTexts,
 } from "../cases";
 import { CAPTURE_ON_LINE, RECORD_ON_LINE } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
 import type { CaseRecord, ExperimentRecord, Records } from "../records";
 import { Versions } from "../versions";
-import { stepText } from "./experiment-state";
+import { originalIn, stepText } from "./experiment-state";
 import { Stopped } from "./stopped";
 import {
 	casesAskedOf,
 	casesByHow,
 	casesDrawn,
+	casesOfVersions,
 	casesUsed,
 	confirmingOn,
 	pickedOf,
@@ -54,8 +57,6 @@ export interface CasesThere {
 	/** What came in and is no case. */
 	lacking: Lacking;
 }
-
-type Lacking = Pick<CasesFound, "refused" | "silent" | "callsUnkept">;
 
 /** What fills an experiment: its graph's runs from now on (runs-cases-waves#D1), kept with what a replay needs. */
 export const playNext = (
@@ -129,7 +130,7 @@ export function casesThere(
 	};
 }
 
-/** The cases that can confirm a version: those it is confirmed on already, then one of each conversation no version met. */
+/** The cases that can confirm a version: those it is confirmed on already, then one of each conversation no version met: the original is none. */
 export function casesUnmet(
 	context: Context,
 	experiment: ExperimentRecord,
@@ -142,8 +143,11 @@ export function casesUnmet(
 	const order = drawOrder(records, there.listed, {
 		first,
 		never: [
-			...there.met,
-			...records.experiments.held(n).map(({ caseName }) => caseName),
+			...casesOfVersions(setup),
+			...records.experiments
+				.held(n)
+				.filter((each) => each.version !== originalIn(records, experiment))
+				.map(({ caseName }) => caseName),
 		].filter((name) => !first.includes(name)),
 	});
 	const its = new Set(order);
@@ -195,30 +199,6 @@ export const casesThereText = (there: CasesThere): string =>
 			: `no case of ${there.of} yet`,
 		...lackingTexts(there.lacking),
 	].join("; ");
-
-/** Why runs that came in are no case, by what they lack. */
-export function lackingTexts({
-	refused,
-	silent,
-	callsUnkept,
-}: Lacking): string[] {
-	const [first] = refused;
-	return [
-		...(callsUnkept.length
-			? [
-					`${plural(callsUnkept.length, "run")} came in without ${callsUnkept.length === 1 ? "its" : "their"} model calls, which capture keeps: none can be replayed`,
-				]
-			: []),
-		...(silent.length
-			? [`${plural(silent.length, "run")} called no model there`]
-			: []),
-		...(first
-			? [
-					`${plural(refused.length, "case")} cannot be replayed, ${first.source}: ${first.why}`,
-				]
-			: []),
-	];
-}
 
 /** `3 of 8 were played on 5f2de22a, not on the original's 9b81f20`; none where all were on it, or nobody knows. */
 export function playedElsewhereText(

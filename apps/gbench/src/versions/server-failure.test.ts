@@ -1,10 +1,16 @@
 // V8-7: the error line a server's log ends on is quoted as a clause of the not-ready line: no `;` of its own doubles the
 // line's own.
 import { expect, test } from "bun:test";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isItsOwnModule, lastErrorLineOf } from "./server-failure";
+import {
+	installErrorIn,
+	isItsOwnModule,
+	lastErrorLineOf,
+	missingModuleIn,
+	saysPackageAbsent,
+} from "./server-failure";
 import { VersionNotReady } from "./version-refused";
 
 test("V8-7: a source line ending on `;` is quoted without it", () => {
@@ -103,4 +109,78 @@ test("V1-43: why a server didn't start, in a word; the line that tries again aft
 			"gbench try v1",
 		),
 	).toEqual(["another install", "gbench try v1"]);
+});
+
+/** Whole logs of real servers and installs that failed, their folders renamed: `<language>-<what was wrong>`. */
+const realLog = (name: string) =>
+	join(import.meta.dir, "fixtures", "logs", `${name}.txt`);
+
+/** A checkout as the real ones were: the code under `src`, its packages named. */
+function realCheckout(): string {
+	const folder = mkdtempSync(join(tmpdir(), "gbench-real-checkout-"));
+	mkdirSync(join(folder, "src"));
+	writeFileSync(
+		join(folder, "package.json"),
+		JSON.stringify({ dependencies: { "@langchain/langgraph": "1" } }),
+	);
+	return folder;
+}
+
+test("V1-43: on real logs, a module missing is quoted as the error it is, and told the version's own from a package", () => {
+	const folder = realCheckout();
+	const missingIn = (name: string) => {
+		const line = missingModuleIn(realLog(name))(true) ?? "";
+		return [line, isItsOwnModule(line, [folder])] as const;
+	};
+	expect(missingIn("py-own")).toEqual([
+		"ModuleNotFoundError: No module named 'src.interview.not_there'",
+		true,
+	]);
+	expect(missingIn("py-package")).toEqual([
+		"ModuleNotFoundError: No module named 'named_not_there'",
+		false,
+	]);
+	const [own, isOwn] = missingIn("js-own");
+	expect(own).toStartWith(
+		"Error [ERR_MODULE_NOT_FOUND]: Cannot find module 'C:",
+	);
+	expect(isOwn).toBe(true);
+	const [absent, isAbsentOwn] = missingIn("js-package");
+	expect(absent).toStartWith(
+		"Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'named-not-there-w2' imported from ",
+	);
+	expect(isAbsentOwn).toBe(true);
+	for (const name of ["py-relative", "py-raise", "py-registry", "js-raise"])
+		expect(missingModuleIn(realLog(name))(true)).toBeUndefined();
+});
+
+test("V1-50: on real logs, the cause is the error that ended it, never the server's or uv's last words", () => {
+	expect(
+		["py-relative", "py-raise", "py-registry", "js-raise"].map((name) =>
+			lastErrorLineOf(realLog(name)),
+		),
+	).toEqual([
+		"ImportError: attempted relative import with no known parent package",
+		"ValueError: no such mode",
+		"named-not-there-w2 was not found in the package registry",
+		"Error: no such mode",
+	]);
+});
+
+test("V1-51: on real logs, an install's error is the package its registry doesn't have", () => {
+	const causes = ["js-registry-npm", "js-registry-yarn"].map((name) =>
+		installErrorIn(realLog(name)),
+	);
+	expect(causes).toEqual([
+		"npm error 404 Not Found - GET https://registry.npmjs.org/named-not-there-w2/-/named-not-there-w2-1.0.0.tgz - Not found",
+		"error Error: https://registry.yarnpkg.com/named-not-there-w2: Not found",
+	]);
+	expect(causes.map((cause) => saysPackageAbsent(cause ?? ""))).toEqual([
+		true,
+		true,
+	]);
+	expect(
+		new VersionNotReady("v1", `v1's install: ${causes[0]}; its log: x`)
+			.errorName,
+	).toBe("package not found");
 });

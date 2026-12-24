@@ -20,7 +20,11 @@ import {
 import { Calls } from "../calls";
 import { Capture, thisBuildsHook } from "../capture";
 import { codeWords } from "../lib/code-words";
-import { gbenchLine, RECORD_ON_LINE } from "../lib/command-lines";
+import {
+	CAPTURE_ON_LINE,
+	gbenchLine,
+	RECORD_ON_LINE,
+} from "../lib/command-lines";
 import { idsApart } from "../lib/ids-apart";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext, VerbHandler } from "../lib/verb-handler";
@@ -38,6 +42,8 @@ import {
 	poolBriefLines,
 	poolGraphsOf,
 	poolLines,
+	type StepCasesSaid,
+	stepCasesByGraph,
 } from "./pool-status";
 import {
 	retagForChangedProgram,
@@ -215,10 +221,11 @@ function onSinceOf(records: {
 }
 
 /** Turns recording off: what the hook wrote last is read in, then the open recording closes, a run of it still running
- * cut (recording#D4). */
+ * cut (recording#D4). `"the page"`: its Record switch; else `record off`, whose own row says it (V1-55). */
 function stop(
 	context: InstanceContext,
 	cutRunning: CutRunning,
+	by?: "the page",
 ): { recording: RecordingRecord; cut: number } | undefined {
 	const { records } = context;
 	records.meta.set(BY_PAGE_KEY, "");
@@ -236,6 +243,7 @@ function stop(
 		kind: "event",
 		act: true,
 		text: `recording off for ${records.project.name} (all its checkouts): ${closed.runCount} run${closed.runCount === 1 ? "" : "s"} kept${cut ? `, ${cut} cut by stop` : ""}; nothing new is kept`,
+		...(by ? {} : { saidByVerb: true as const }),
 	});
 	return { recording: closed, cut };
 }
@@ -399,7 +407,10 @@ function recordingRunsAnswer(
 
 /** `gbench record [on|off|<id>]` (recording#D1): the same switch as the page's Record button; a recording's runs. */
 export const recordVerbWith =
-	(cutRunning: CutRunning): VerbHandler<Records> =>
+	(
+		cutRunning: CutRunning,
+		stepCasesSaid: StepCasesSaid,
+	): VerbHandler<Records> =>
 	async (context, request) => {
 		const which = request.args[0];
 		if (
@@ -467,16 +478,21 @@ export const recordVerbWith =
 		}
 		const recordings = summaries(context.records);
 		const storeIdle = storeIdleOf(context.records);
+		const ofSteps = stepCasesByGraph(context.records, stepCasesSaid);
 		return answerOf(
 			context,
 			"record",
 			[
 				briefLine(context.records, storeIdle),
-				...poolLines(context.records),
+				...poolLines(context.records, ofSteps),
 				...(recordings.length ? ["recordings, newest first:"] : []),
 				...recordings.map(recordingLine),
 			].join("\n"),
 			[
+				// V1-57: what makes the runs to come usable
+				...([...ofSteps.values()].some(({ callsUnkept }) => callsUnkept)
+					? [CAPTURE_ON_LINE]
+					: []),
 				context.records.recordings.current()
 					? gbenchLine("record", "off")
 					: RECORD_ON_LINE,

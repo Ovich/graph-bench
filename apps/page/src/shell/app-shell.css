@@ -760,7 +760,8 @@ code.whole {
 }
 .cl {
 	display: grid;
-	grid-template-columns: 64px 44px minmax(0, 1fr) minmax(0, 40%);
+	/* the line has the room its outcome leaves (V1-56) */
+	grid-template-columns: 64px 44px minmax(0, 1fr) fit-content(40%);
 	gap: 10px;
 	padding: 2px 14px;
 	font: var(--t2) / 20px var(--mono);

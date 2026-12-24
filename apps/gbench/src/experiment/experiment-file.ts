@@ -176,6 +176,8 @@ class FileReader {
 				this.fault([section], "only person: and agent: stand at the margin");
 				continue;
 			}
+			// a block left to its comment, as a draft leaves the person's: nothing decided there yet
+			if (lines === null) continue;
 			if (!isMap(lines)) {
 				this.fault([section], "holds lines, each a name and what it says");
 				continue;

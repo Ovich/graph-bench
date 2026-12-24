@@ -16,12 +16,14 @@ import { join, resolve } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { callLines } from "../calls/capture-fixture-files";
+import { stepCasesSaid } from "../cases";
 import { git } from "../lib/git-fixture";
 import type { VerbContext } from "../lib/verb-handler";
 import { Recording, recordVerbWith } from "../recording";
 import { poolLines } from "../recording/pool-status";
 import { Records } from "../records";
 import { Runs } from "../runs";
+import { Versions } from "../versions";
 import { everyCaseChecked } from "./cases-checked.fixture";
 import { mostKeptGraphOf } from "./draft";
 import { Overview } from "./overview";
@@ -122,9 +124,17 @@ function projectWith(invocations: string[][]) {
 			folder,
 		} as never);
 	/** What a try says before it asks for any case: its file taken, a tags script changed said. */
-	const taken = async () => {
+	const taken = async (typedIn = folder) => {
 		const notes: string[] = [];
-		await experimentToTry({ ...context, notes }, { name: "v1" });
+		await experimentToTry(
+			{
+				...context,
+				folder: typedIn,
+				records: Records.at(records, typedIn),
+				notes,
+			},
+			{ name: "v1" },
+		);
 		return notes;
 	};
 	return { folder, records, start, taken, keep, context };
@@ -164,7 +174,10 @@ test("19, the draft: start <graph> writes experiments/<graph>.yaml from what is 
 		join(folder, "experiments", "intake.yaml"),
 		"utf8",
 	);
-	expect(draft).toContain("  work_on: intake\n  safe to replay: all\n");
+	// the person said nothing of the models: they stand with what the agent decides
+	expect(draft).toContain(
+		"agent:\n  work_on: intake\n  may pay for: [claude-haiku-5-5]\n  safe to replay: all\n",
+	);
 	const dry = await start("experiments/intake.yaml");
 	expect(dry.exit).toBe(EXIT.refused);
 	expect(dry.text).toContain(
@@ -228,7 +241,7 @@ test("19, the draft: only the graph named is drafted, with nothing recorded of i
 	);
 	const path = join(folder, "experiments", "application.yaml");
 	const draft = readFileSync(path, "utf8");
-	expect(draft).toContain("  # may pay for: [<model>, …]");
+	expect(draft).toMatch(/\nagent:\n[\s\S]*\n {2}# may pay for: \[<model>, …\]/);
 	expect(existsSync(join(folder, "experiments", "intake.yaml"))).toBe(false);
 	writeFileSync(
 		path,
@@ -333,12 +346,15 @@ test("T85: gbench record <n> shows each case's tags, as the tags program gave th
 	);
 	// a changed program tags every kept entry at its first look
 	Recording.tagEntries(records, new Set());
-	const listed = await recordVerbWith(Runs.cutRecording)(context, {
-		verb: "record",
-		args: ["1"],
-		flags: {},
-		folder,
-	});
+	const listed = await recordVerbWith(Runs.cutRecording, stepCasesSaid)(
+		context,
+		{
+			verb: "record",
+			args: ["1"],
+			flags: {},
+			folder,
+		},
+	);
 	expect(listed.text).toMatch(/\n {6}r1 .* tags user:u1, lang:en\n/);
 	expect(listed.text).toMatch(/\n {6}r2 .* tags user:u2, lang:en$/);
 });
@@ -365,10 +381,15 @@ test("V1-12, V1-13: a graph's name comes from the shell as a path and is drafted
 	expect(drafted.text).toContain(
 		"see: your goal stands under agent:, a proposal, until the person says it in their words under person:",
 	);
-	expect(
-		readFileSync(join(folder, "experiments", "intake.yaml"), "utf8"),
-	).toContain(
+	const path = join(folder, "experiments", "intake.yaml");
+	const draft = readFileSync(path, "utf8");
+	expect(draft).toContain(
 		'agent:\n  see: "Profiles true to documents"\n  work_on: intake\n',
+	);
+	// the person's block holds its comment alone, and the file opens so
+	expect(draft).toMatch(/\nperson:\n {2}# see: [^\n]*\nagent:\n/);
+	expect((await start("experiments/intake.yaml")).text).toStartWith(
+		"exp:1 opened",
 	);
 	// PowerShell hands the path over with backslashes
 	const typo = await start("experiments\\intak.yaml");
@@ -560,4 +581,50 @@ test("T131: cases a changed case-tags script tags otherwise are re-tagged by the
 	Recording.tagEntries(records, new Set());
 	expect(await taken()).toEqual(["re-tagged 2 cases (case-tags changed)"]);
 	expect(await taken()).toEqual([]);
+}, 30_000);
+
+test("SH-5: tries typed in turn in the work folder, another checkout and the project's re-tag nothing while the script says the same; a script changed is taken once", async () => {
+	const { folder, records, start, taken } = projectWith([
+		invoked("e1", "u1"),
+		invoked("e2", "u2"),
+	]);
+	const script = (at: string, lang: string, end = "\n") =>
+		writeFileSync(
+			join(at, "case-tags.mjs"),
+			`// the language${end}export default () => ["lang:${lang}"];${end}`,
+		);
+	script(folder, "en");
+	writeFileSync(
+		join(folder, "gbench.json"),
+		JSON.stringify({ tags: "./case-tags.mjs" }),
+	);
+	git(folder, "add", ".");
+	git(folder, "commit", "-qm", "tags");
+	const [work, other] = ["work", "other"].map((name) => {
+		const made = resolve(folder, "..", name);
+		git(folder, "worktree", "add", "-q", "-b", name, made);
+		// as git writes it on Windows
+		script(made, "en", "\r\n");
+		return made;
+	}) as [string, string];
+	Versions.workFolders.propose(records, work, folder);
+	Recording.tagEntries(records, new Set());
+	await start("intake");
+	const path = join(folder, "experiments", "intake.yaml");
+	writeFileSync(path, filled(readFileSync(path, "utf8")));
+	await start("experiments/intake.yaml");
+	for (const typedIn of [work, folder, other, work, folder])
+		expect(await taken(typedIn)).toEqual([]);
+
+	// the work folder's own copy, changed there or not, is not the one read
+	script(work, "de");
+	expect(await taken(work)).toEqual([]);
+	script(folder, "fr");
+	expect(await taken(work)).toEqual(["re-tagged 2 cases (case-tags changed)"]);
+	expect(await taken(folder)).toEqual([]);
+	expect(await taken(work)).toEqual([]);
+	expect(records.entries.kept().map(({ tags }) => tags)).toEqual([
+		["lang:fr"],
+		["lang:fr"],
+	]);
 }, 30_000);

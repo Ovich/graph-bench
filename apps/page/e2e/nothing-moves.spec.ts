@@ -58,8 +58,15 @@ function watch(selector: string) {
 		if (!root) return;
 		watched.frames++;
 		const frame = root.getBoundingClientRect();
-		const put = (key: string, element: Element, isColumn = false) => {
-			const { left, top, width, height } = element.getBoundingClientRect();
+		const put = (
+			key: string,
+			element: Element,
+			isColumn = false,
+			/** Its room is up to this one's end. */
+			last = element,
+		) => {
+			const { left, top, height } = element.getBoundingClientRect();
+			const width = last.getBoundingClientRect().right - left;
 			const places = watched.places[key] ?? [];
 			watched.places[key] = places;
 			// a cell is as tall as what it holds: its row says where it stands, the cell its column
@@ -91,9 +98,20 @@ function watch(selector: string) {
 			const { case: of, pair } = each.dataset;
 			const key = of ? `case ${of}` : `pair ${pair}`;
 			put(key, each);
-			if (pair)
-				[...each.children].forEach((cell, at) => {
-					put(`${key}, cell ${at}`, cell);
+			if (!pair) continue;
+			// one cell over its questions gives way to theirs, in the very same room
+			const [name, first] = each.children;
+			if (name) put(`${key}, its name`, name);
+			if (first)
+				put(
+					`${key}, its answers`,
+					first,
+					false,
+					each.lastElementChild ?? first,
+				);
+			if (each.children.length > 2)
+				[...each.children].slice(1).forEach((cell, at) => {
+					put(`${key}, answer ${at + 1}`, cell);
 				});
 		}
 		root.querySelectorAll(".dg").forEach((grid, nth) => {

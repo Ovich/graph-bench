@@ -1,47 +1,8 @@
 // A file's change as unified hunks (call-labs#D22): lines kept, removed and added, three lines of context.
 
+import { diffLines } from "../lib/line-diff";
+
 const CONTEXT_LINES = 3;
-
-type DiffLine = { mark: " " | "-" | "+"; text: string };
-
-function diffLines(before: string[], after: string[]): DiffLine[] {
-	const rows = before.length;
-	const columns = after.length;
-	// the longest common subsequence's lengths, from the end
-	const common: number[][] = Array.from({ length: rows + 1 }, () =>
-		new Array<number>(columns + 1).fill(0),
-	);
-	for (let row = rows - 1; row >= 0; row--)
-		for (let column = columns - 1; column >= 0; column--)
-			(common[row] as number[])[column] =
-				before[row] === after[column]
-					? (common[row + 1]?.[column + 1] ?? 0) + 1
-					: Math.max(
-							common[row + 1]?.[column] ?? 0,
-							common[row]?.[column + 1] ?? 0,
-						);
-	const lines: DiffLine[] = [];
-	let row = 0;
-	let column = 0;
-	while (row < rows || column < columns) {
-		if (row < rows && column < columns && before[row] === after[column]) {
-			lines.push({ mark: " ", text: before[row] ?? "" });
-			row++;
-			column++;
-		} else if (
-			row < rows &&
-			(column >= columns ||
-				(common[row + 1]?.[column] ?? 0) >= (common[row]?.[column + 1] ?? 0))
-		) {
-			lines.push({ mark: "-", text: before[row] ?? "" });
-			row++;
-		} else {
-			lines.push({ mark: "+", text: after[column] ?? "" });
-			column++;
-		}
-	}
-	return lines;
-}
 
 /** `--- a/<file>`, `+++ b/<file>`, then each hunk with its `@@` line. */
 export function unifiedDiff(

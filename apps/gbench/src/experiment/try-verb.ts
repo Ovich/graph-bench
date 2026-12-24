@@ -25,7 +25,7 @@ import {
 } from "./cases-picked";
 import { originalIn, referenceOf } from "./experiment-state";
 import {
-	firstCaseLine,
+	firstReadLine,
 	isForJudges,
 	originalLines,
 	unjudgedLines,
@@ -290,7 +290,7 @@ async function measured(
 				...unjudgedLines(records, experiment, name),
 				...(done.crashed.length ? [spent] : []),
 			].join("\n"),
-			[firstCaseLine(experiment, name)],
+			[firstReadLine(records, experiment, name)],
 			EXIT.done,
 			{ version: name },
 		);
@@ -325,7 +325,7 @@ async function measured(
 			context,
 			"try",
 			[...originalLines(records, experiment), ...selfCheckLines].join("\n"),
-			[firstCaseLine(experiment, name)],
+			[firstReadLine(records, experiment, name)],
 			EXIT.done,
 			{ version: name },
 		);

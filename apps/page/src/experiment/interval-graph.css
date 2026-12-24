@@ -119,8 +119,11 @@
 	font-size: var(--t2);
 	white-space: nowrap;
 }
+/* the room is the main question's words' on every row, larger as they are: each graph starts at the same place */
 .interval-words::after {
 	content: attr(data-room);
+	font-size: var(--t3);
+	font-weight: 600;
 	height: 0;
 	overflow: hidden;
 	visibility: hidden;

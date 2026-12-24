@@ -181,7 +181,7 @@ test("rule 7: with no question replays run and nothing is judged; the first ones
 	expect(linesOf(alone)[0]).toBe(
 		"exp:1 · v1 · on 6 cases, 3 replays, nothing judged: no question yet",
 	);
-	expect(alone.next).toEqual(["gbench show v1/r1"]);
+	expect(alone.next).toEqual(["gbench show v1 --diff"]);
 	expect(shop.records.comparisons.of(1)).toEqual([]);
 	expect(show(shop, "v1").text).toContain("no question yet");
 	const unconfirmed = await shop.confirm("v1", "2");

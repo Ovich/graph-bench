@@ -37,6 +37,8 @@ export {
 } from "./pool-cases";
 export { type RecordedCases, recordedCases } from "./recorded-cases";
 
+export { type Lacking, lackingTexts, stepCasesSaid } from "./step-cases";
+
 const numbered = new Intl.Collator("en", { numeric: true });
 
 export const Cases = {

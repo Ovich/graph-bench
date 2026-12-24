@@ -34,7 +34,7 @@ export interface CopiedFile {
 }
 
 /**
- * The caller's checkout, and only it: another checkout's files are its own, never taken. The env file
+ * The caller's checkout (in a work folder, the one it is of), and only it: another checkout's files are its own, never taken. The env file
  * `langgraph.json` names is optional; a path gbench.json names is not, and is refused with the fix when this checkout lacks it.
  */
 export function copySourceOf(config: GbenchJson, folder: string): CopySource {

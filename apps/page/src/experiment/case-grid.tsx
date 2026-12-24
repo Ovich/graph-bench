@@ -47,7 +47,8 @@ function Delta({
 	);
 }
 
-/** What a pair with no answer yet says: its judges not asked, asked, or asked and its line stopped with nobody judging. */
+/** What a pair with no answer yet says: nobody at work on it, on its way to its judges or with them, or asked and its
+ * line stopped with nobody judging. */
 export type Unanswered =
 	| "not judged yet"
 	| "with the judges"
@@ -57,21 +58,38 @@ export type Unanswered =
 export const unansweredOf = ({
 	isAsked,
 	isHalted,
+	isUnderway,
 }: {
 	isAsked: boolean;
 	isHalted: boolean;
-}): Unanswered =>
-	!isAsked
-		? "not judged yet"
-		: isHalted
-			? "waiting to be judged"
-			: "with the judges";
+	isUnderway: boolean;
+}): Unanswered => {
+	if (isHalted) return isAsked ? "waiting to be judged" : "not judged yet";
+	return isAsked || isUnderway ? "with the judges" : "not judged yet";
+};
 
-const ToReplay = ({ isCompact }: { isCompact?: boolean }) => (
-	<span className="ab out to-come" title="Not replayed yet">
-		{!isCompact && "not replayed yet"}
-	</span>
-);
+/** A pair with none of its questions answered: one cell over them all. */
+const PairToCome = ({
+	row,
+	unanswered,
+}: {
+	row: PairRow;
+	unanswered: Unanswered;
+}) =>
+	row.toReplay ? (
+		<span className="ab out to-come" title="Not replayed yet">
+			not replayed yet
+		</span>
+	) : row.readings.length === 0 ? (
+		<span className="ab out to-come">{NOT_JUDGED}</span>
+	) : (
+		<span className="ab to-come" title={unanswered}>
+			{unanswered}
+		</span>
+	);
+
+const isToCome = ({ toReplay, readings }: PairRow) =>
+	toReplay || readings.every(({ pending }) => pending);
 
 function Cell(props: {
 	row: PairRow;
@@ -84,7 +102,6 @@ function Cell(props: {
 }) {
 	const { row, reading, a, b } = props;
 	// how far it is, in words where they fit (T50): never the version's answer before it has one
-	if (row.toReplay) return <ToReplay isCompact={props.isCompact} />;
 	if (reading.pending) {
 		return (
 			<span className="ab to-come" title={props.unanswered}>
@@ -169,19 +186,18 @@ export const CaseGrid = memo(function CaseGrid(props: {
 					onClick={() => props.onPair(row.id)}
 				>
 					<span className="pid">{row.replays?.join(" · ") ?? row.id}</span>
-					{row.readings.length === 0 && (
-						<span className="ab out to-come">
-							{row.toReplay ? "not replayed yet" : NOT_JUDGED}
-						</span>
+					{isToCome(row) ? (
+						<PairToCome row={row} unanswered={props.unanswered} />
+					) : (
+						row.readings.map((reading) => (
+							<Cell
+								key={reading.reading}
+								{...{ row, reading, a, b }}
+								unanswered={props.unanswered}
+								isCompact={props.isCompact}
+							/>
+						))
 					)}
-					{row.readings.map((reading) => (
-						<Cell
-							key={reading.reading}
-							{...{ row, reading, a, b }}
-							unanswered={props.unanswered}
-							isCompact={props.isCompact}
-						/>
-					))}
 				</button>
 			))}
 		</section>

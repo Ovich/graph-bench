@@ -89,7 +89,6 @@ const JSON_RULES = [
 /** An experiment's file, as `gbench start --help` shows it. */
 const FILE_FORM = `  person:                        # decided by the person; any line may stand under either, where it stands says who decided it
     see: <what they want to see>
-    may pay for: [<model>, …]
   agent:                         # decided by you; a line moves up when the person decides it
     final: <graph>/<step>        # optional: the step whose output they finally see
     work_on: <graph>/<step>      # the step to improve; <graph> alone: the whole graph, its final state judged
@@ -108,6 +107,7 @@ const FILE_FORM = `  person:                        # decided by the person; any
     how it gets there: <how a change at work_on is seen at final, where try finds no case using it>
     disputed: [<case>, …]        # where it is unclear what is right: results with and without them
     original: <branch or commit> # optional: what versions are measured from; else this checkout's HEAD
+    may pay for: [<model>, …]    # the models its replays may call
     safe to replay: [<step>, …]  # those that write and send nothing for real; a whole graph: all
   a check: words <10-45> | numbers-in-sources, the bench's own, or a program of yours, a file beside this one; what follows its path is its arg (check: ./checks/days.mjs 2):
     export const nodes = ["<step>"]; export default ({ nodes: [{ node, output }], sources, arg, reference }) => ({ pass, why }) or ({ right, of, why }), null for nothing to read
@@ -189,7 +189,7 @@ const verbTable: VerbEntry[] = [
 		usage: [
 			"gbench finish [<folder> | <version> --confirm --cases <n>]   the experiment ends, with what was learnt: its report written beside its file, nothing sent, it costs nothing",
 			"  <version> --confirm   check it on recorded cases no version of the experiment has run on, and at the final step: it costs money, the version and the original are replayed there and judged (beside it, the judging agent: gbench judge); the experiment goes on",
-			"  --cases <n> | '<case>,<case>' | all   how many of them, or which: those of conversations never run on first; again with more, they add up. None left: record new conversations, then the same line",
+			"  --cases <n> | '<case>,<case>' | all   how many of them, or which: those of conversations no version ran on; again with more, they add up. None left: record new conversations, then the same line",
 			"  the same line again goes on, and once done says the same",
 			WAIT_HELP,
 		].join("\n"),
@@ -205,6 +205,7 @@ const verbTable: VerbEntry[] = [
 			"  <version>   its verdict: each question better, worse, can't tell or no loss seen (one that must not worsen, no case down), what could still hide, how sure it is, the cases to look at",
 			"  <version>/<case>[/<replay>[/<call>]]   one case: both outputs, what the judges read and why they chose, each model call's raw answer; with no replay named, the one that lost on the most questions; with a call, that call alone, what it was sent too",
 			"  <version> --against <version>   the two, judged against each other where one was built on the other",
+			"  <version>[/<case>[/<replay>]] --diff   only the lines that differ from what it is judged against, a case at a time, the replay it lost most; a case, all its replays; before any judging too",
 			"  <version>/<case>[/<replay>] --store   a whole graph's replay: the seed it started on, its store calls, changes and misses, the original's beside it",
 			"  original   its answers, a case at a time, and what it came to against itself; original/<case>[/<replay>] one of them",
 			"  exp:<n> | compare:<n>[/p<k>]   an earlier experiment, one of its comparisons",

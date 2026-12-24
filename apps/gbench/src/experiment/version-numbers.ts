@@ -7,28 +7,52 @@ import {
 	type VerbRequest,
 	versionMissOf,
 } from "@graph-bench/contracts";
+import { refused } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
 import {
 	type ExperimentRecord,
 	type Records,
 	versionNumbersOf,
 } from "../records";
+import { Versions } from "../versions";
 import { Halts } from "./halts";
 import { Work } from "./work";
 
-const BARE = /^(v\d+)(?:\/|$)/;
+/** `v2`, `v2/r3`, `exp:2/v2`. */
+const NUMBERED_VERSION = /^(?:gbench:\/\/[^/]+\/)?(exp:\d+\/)?(v\d+)(?:\/|$)/;
+
+/** The verbs whose first word may be a version. */
+const OF_A_VERSION: readonly VerbName[] = ["try", "finish", "show"];
 
 /**
- * V5-m2: `exp:4 has no v2: its versions: original, v1` when a bare version heads the words and the experiment they are
- * read in has no version of that name in its own numbering (the kept name it would otherwise reach is another's), and
- * the line that reads its newest version, else where it stands.
+ * V5-m2, SH-6: `exp:4 has no v2: its versions: original, v1` when a verb is asked of a version, or `--against` one, and the
+ * experiment its words are read in has none of that name in its own numbering (the kept name it would otherwise reach is
+ * another's); and the line that reads its newest version, else where it stands. A folder of that name is a folder.
  */
-export function bareVersionMissOf(
+function versionMissIn(
 	records: Records,
-	words: readonly string[],
+	{ verb, args, typed: asTyped, flags }: VerbRequest,
 ): { miss: string; next: string } | undefined {
-	const [, typed] = BARE.exec(words[0] ?? "") ?? [];
-	const experiment = typed && experimentOfWords(records, words);
+	if (!OF_A_VERSION.includes(verb as VerbName)) return undefined;
+	const [path = ""] = args;
+	const isFolder = asTyped !== undefined && Versions.isCheckout(path);
+	const missOf = (word: unknown) =>
+		typeof word === "string"
+			? missingVersionOf(records, args, word)
+			: undefined;
+	return (
+		(isFolder ? undefined : missOf(asTyped ?? path)) ?? missOf(flags.against)
+	);
+}
+
+function missingVersionOf(
+	records: Records,
+	args: readonly string[],
+	word: string,
+): { miss: string; next: string } | undefined {
+	const [, within = "", typed] = NUMBERED_VERSION.exec(word) ?? [];
+	const experiment =
+		typed && experimentOfWords(records, within ? [word] : args);
 	if (!experiment) return undefined;
 	const { shown } = versionNumbersOf(records, experiment);
 	const versions = experiment.setup.versions.map((name) => ({
@@ -39,7 +63,10 @@ export function bareVersionMissOf(
 	const newest = versions.filter(({ original }) => !original).at(-1);
 	return miss === undefined
 		? undefined
-		: { miss, next: `gbench show${newest ? ` ${newest.name}` : ""}` };
+		: {
+				miss,
+				next: `gbench show${newest ? ` ${within}${newest.name}` : within && ` exp:${experiment.n}`}`,
+			};
 }
 
 const COMMIT = /^([0-9a-f]{7})((?:\/.*)?)$/;
@@ -84,11 +111,15 @@ export function experimentOfWords(
 	return records.experiments.running() ?? records.experiments.list()[0];
 }
 
-/** A verb of the experiment, its words read and its answer and said lines written in the experiment's own numbering. */
+/** A verb of the experiment, its words read and its answer and said lines written in the experiment's own numbering; a
+ * version it has not is refused before the verb reads it. */
 export const inOwnNumbers =
 	(handler: VerbHandler<Records>): VerbHandler<Records> =>
 	async (context, request) => {
 		const { records, say } = context;
+		const missing = versionMissIn(records, request);
+		if (missing)
+			return refused(context, request.verb, missing.miss, [missing.next]);
 		// read again each time: a version tried joins the experiment, a start makes one
 		const numbers = () =>
 			versionNumbersOf(records, experimentOfWords(records, request.args));

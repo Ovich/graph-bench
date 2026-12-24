@@ -50,19 +50,20 @@ export interface WhileOpen {
 
 /**
  * Whether a run is one an address of `from` names. A graph's are those started since the experiment opened: an earlier one
- * is taken only by the recording, the thread or the run that is named (runs-cases-waves#D1).
+ * is taken only by the recording, the thread or the run that is named (runs-cases-waves#D1). Once it ended, none played
+ * since is taken by any address: its count is the one it ended with.
  */
 export function isRunOf(
 	source: CaseSource,
 	run: PoolRun,
 	{ openedAt, endedAt }: WhileOpen,
 ): boolean {
+	if (endedAt && Date.parse(run.startedAt) > Date.parse(endedAt)) return false;
 	switch (source.kind) {
 		case "graph":
 			return (
 				source.graph === run.graphId &&
-				Date.parse(run.startedAt) >= Date.parse(openedAt) &&
-				(!endedAt || Date.parse(run.startedAt) <= Date.parse(endedAt))
+				Date.parse(run.startedAt) >= Date.parse(openedAt)
 			);
 		case "recording":
 			return run.recording === source.n;

@@ -54,7 +54,11 @@ test("T139: a whole graph's replay sends the recursion limit its case was record
 			id: "exp:1/r1/v1/1",
 			priceOf: () => 0,
 		});
-		expect(bodies[0]).toMatchObject({ config: { recursion_limit: 60 } });
+		expect(bodies[0]).toMatchObject({
+			config: { recursion_limit: 60 },
+			// S20.2: given up, it spends nothing more on a server that stays up
+			on_disconnect: "cancel",
+		});
 	} finally {
 		server.stop(true);
 	}

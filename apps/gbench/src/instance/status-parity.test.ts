@@ -1634,7 +1634,7 @@ test("C3-2-13 parity: a version that gave the original's outputs: show and the p
 	for (const verdict of same)
 		expect(verdict.identicalCases).toEqual({ count: 6, of: 6 });
 	expect(shown).toContain(
-		`\n  ${identicalOutputsWordsOf({ count: 6, of: 6 })}\n`,
+		`\n  ${identicalOutputsWordsOf({ count: 6, of: 6 }, "the original")}\n`,
 	);
 }, 60_000);
 

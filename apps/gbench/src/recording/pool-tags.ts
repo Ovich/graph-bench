@@ -5,41 +5,46 @@
 // Each entry keeps what gave its tags, the program's mark and the tagging rule's version (T52): on open, an entry kept
 // under another of either is re-tagged from its whole seed, said once; an experiment already started keeps its cases.
 import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { RootEnd } from "../calls";
 import { runScript, type ScriptInputAsked } from "../lib/check-scripts";
 import { selfCommand } from "../lib/self-command";
 import type { EntryRecord, Records } from "../records";
-import { scriptMarkOf } from "../records";
 import { Versions } from "../versions";
 
 /** `key:value`, nothing else: what a tag is. */
 const TAG = /^[^:\s]+:\S.*$/;
 
-/** The tags program's file, and its bytes in one word; none when gbench.json names none or it is not there. */
+/**
+ * The tags program's file, and its text in one word; none when gbench.json names none or it is not there. In a work
+ * folder, its checkout's (SH-5); two checkouts of one text are one program, whatever line ends git gave each.
+ */
 function tagsProgramOf(
-	folder: string,
+	records: Records,
 ): { file: string; mark: string } | undefined {
 	let place: ReturnType<typeof Versions.placeOf>;
 	try {
-		place = Versions.placeOf(folder);
+		place = Versions.placeOf(
+			Versions.workFolders.ownerOf(records, records.project.folder),
+		);
 	} catch {
 		return undefined;
 	}
 	if (!place.config.tags) return undefined;
 	const file = resolve(place.folder, place.config.tags);
-	const mark = scriptMarkOf(file);
-	return mark ? { file, mark } : undefined;
+	if (!existsSync(file)) return undefined;
+	const text = readFileSync(file, "utf8").replaceAll("\r\n", "\n");
+	return { file, mark: hashOf(text).slice(0, 8) };
 }
+
+const hashOf = (text: string) =>
+	createHash("sha256").update(text).digest("hex");
 
 const tagsHashOf = (
 	mark: string,
 	hashes: { inputHash: string; snapshotHash: string },
-) =>
-	createHash("sha256")
-		.update(`${mark}/${hashes.inputHash}/${hashes.snapshotHash}`)
-		.digest("hex")
-		.slice(0, 16);
+) => hashOf(`${mark}/${hashes.inputHash}/${hashes.snapshotHash}`).slice(0, 16);
 
 /**
  * How entries are tagged, raised when that is fixed so the entries kept under the old rule are re-tagged (T52).
@@ -124,7 +129,7 @@ export function tagEntries(
 		if (now - looked < IDLE_PROGRAM_LOOK_MS) return;
 		idleLookedAt.set(folder, now);
 	}
-	const program = tagsProgramOf(folder);
+	const program = tagsProgramOf(records);
 	const changed = lastMarks.get(records) !== program?.mark;
 	lastMarks.set(records, program?.mark ?? "");
 	if (!program) return;
@@ -189,7 +194,7 @@ function taggedNow(
  * `start` reads the pool; kept unsaid like those the bench's own reads re-tag, for the answer that says them.
  */
 export function retagForChangedProgram(records: Records): void {
-	const program = tagsProgramOf(records.project.folder);
+	const program = tagsProgramOf(records);
 	if (!program) return;
 	const taggedOtherwise = records.entries
 		.kept()

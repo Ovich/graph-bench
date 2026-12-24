@@ -157,7 +157,8 @@ export function stageTimesOf(
 		isUnderway &&
 		lineBegan &&
 		timed.doneAt.some((at) => at < lineBegan.recordedAt)
-			? lineBegan.recordedAt
+			? // its replays come first: its judging starts later than the line does
+				Math.max(lineBegan.recordedAt, at === 3 ? (timed.startedAt ?? 0) : 0)
 			: undefined;
 	const lines =
 		isAllIn && startedAt !== undefined && lastAt !== undefined

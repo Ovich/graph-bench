@@ -203,19 +203,27 @@ export const Compare = {
 		samples: readonly SampleRecord[],
 	) => readSizeText(question, samples, { ...places, self: selfCommand() }),
 	readsReferences,
-	/** A sample as a judge of these steps reads it, through the reader an experiment names for them, when it names one. */
+	/**
+	 * Samples as a judge of these steps reads them, by id, through the reader an experiment names for them, when it names
+	 * one: its program runs once for all.
+	 */
 	asRead: (
 		records: Records,
-		sample: SampleRecord,
+		samples: readonly SampleRecord[],
 		steps: string[],
 		through?: { experiment: number; reader: string },
-	): string => {
-		const read = samplesRead([sample], steps, {
-			...scriptsOf(records, through?.experiment ?? 0),
-			...(through ? { name: through.reader } : {}),
-		}).get(sample.id);
-		return typeof read === "string" ? read : `(${read?.leftOut})`;
-	},
+	): Map<string, string> =>
+		new Map(
+			[
+				...samplesRead(samples, steps, {
+					...scriptsOf(records, through?.experiment ?? 0),
+					...(through ? { name: through.reader } : {}),
+				}),
+			].map(([id, read]) => [
+				id,
+				typeof read === "string" ? read : `(${read.leftOut})`,
+			]),
+		),
 	/** Everything a comparison asks its judges, the pair or the sample each is on; those answered at the draw too. */
 	itemsOf: ({ setup }: ComparisonRecord) =>
 		setup.files.flatMap((file) =>

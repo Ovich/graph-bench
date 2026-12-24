@@ -67,15 +67,12 @@ export function scoreRangeWordsOf(
 	);
 }
 
-/** C3-2-13: a verdict whose version gave the original's outputs, as show and the page both say it. */
-export const identicalOutputsWordsOf = ({
-	count,
-	of,
-}: {
-	count: number;
-	of: number;
-}): string =>
-	`the version's outputs are identical to the original's on ${count} of ${of} cases: the change did not reach the output`;
+/** C3-2-13, SH-7: a verdict whose version gave the outputs of what it is judged against, `the original` or `v2`. */
+export const identicalOutputsWordsOf = (
+	{ count, of }: { count: number; of: number },
+	against: string,
+): string =>
+	`the version's outputs are identical to ${against}'s on ${count} of ${of} cases: the change did not reach the output`;
 
 /** Replays, each beside the one it is paired with, by which way they went; one with no answer yet is in none. */
 export type ReplaysWent = Record<Way, number>;

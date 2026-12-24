@@ -54,7 +54,7 @@ import { scriptPlacesOf, withPrograms } from "./question-programs";
 import { REPLAYS } from "./replays";
 import type { ReplaysDone } from "./replays-text";
 import { scored } from "./scored";
-import { Stopped, VersionStopped } from "./stopped";
+import { OverCap, Stopped, VersionStopped } from "./stopped";
 import { storeLines } from "./store-plan";
 import { line } from "./verdict";
 import { casesDrawn, wantedIn, wavesOf } from "./waves";
@@ -410,8 +410,19 @@ export async function versionReplayed(
 	}: Pick<VersionStopped, "version" | "stop">) => {
 		// the original's stop on a version's line is that version's too: nothing of it is sent
 		if (!isLook)
-			for (const each of new Set([name, version.name]))
-				Halts.versionStopped(records, n, each, stop, context.clock());
+			for (const each of new Set([name, version.name])) {
+				const { fixFirst, ...its } = stop;
+				// what puts one right is no word of the other's
+				Halts.versionStopped(
+					records,
+					n,
+					each,
+					each === name && fixFirst
+						? { ...its, fixFirst, line: asked.againLine }
+						: its,
+					context.clock(),
+				);
+			}
 	};
 	const done = await withReplays(context, ways, {
 		...(samplesOf(records, asked.experiment.n, original).length
@@ -421,6 +432,24 @@ export async function versionReplayed(
 		versions,
 	}).catch((error: unknown) => {
 		if (error instanceof VersionStopped) stoppedAt(error);
+		// refused before anything was sent, only a version it had stopped already takes the new figure
+		if (
+			error instanceof OverCap &&
+			!isLook &&
+			(error.isUnderway ||
+				Halts.stopOf(records, n, version.name)?.kind === "over the cap")
+		)
+			Halts.versionStopped(
+				records,
+				n,
+				version.name,
+				{
+					kind: "over the cap",
+					words: "over the project's cap",
+					needs: error.needs,
+				},
+				context.clock(),
+			);
 		if (error instanceof VersionNotReady)
 			stoppedAt({
 				version: error.version,
@@ -429,6 +458,7 @@ export async function versionReplayed(
 					words: ["server didn't start", error.errorName]
 						.filter(Boolean)
 						.join(": "),
+					fixFirst: error.fixFirst,
 				},
 			});
 		throw error;

@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { seedNamespaceOf as hookResolver } from "../../capture/node/store-capture.mjs";
 import { Calls } from "../calls";
 import { folderWith, NOW } from "../calls/capture-fixture-files";
+import { stepCasesSaid } from "../cases";
 import { wholePool } from "../cases/pool.fixture";
 import { caseStoreView, storeViewLines, storeViewOf } from "../compare";
 import { recordVerbWith } from "../recording";
@@ -98,7 +99,7 @@ test("start tells a placeholder that resolved to nothing, the default seed taken
 
 test("record's pool line tells it under its graph", async () => {
 	const { records, folder } = poolWithSeedMisses();
-	const said = await recordVerbWith(Runs.cutRecording)(
+	const said = await recordVerbWith(Runs.cutRecording, stepCasesSaid)(
 		{ folder, clock: () => new Date(NOW), authHeader: undefined, records },
 		{ verb: "record", args: [], flags: {}, folder: "" },
 	);

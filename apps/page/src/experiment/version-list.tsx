@@ -335,13 +335,16 @@ export function VersionList(props: {
 	);
 }
 
-/** `9 of 10 cases`: the conversations its versions ran on, of those there are; those there are once it ended with none run on. */
-const casesUsedWordsOf = ({
+/** `9 of 10 cases`: the conversations its versions ran on, of those there are; those there are once it ended with none run
+ * on; `no case yet` before any is recorded. At its head and in the list of experiments. */
+export const casesWordsOf = ({
 	cases,
 	recorded,
 	phase,
 }: OverviewExperiment): string =>
-	`${cases || phase !== "ended" ? `${cases} of ` : ""}${countOf(recorded, "case")}`;
+	recorded
+		? `${cases || phase !== "ended" ? `${cases} of ` : ""}${countOf(recorded, "case")}`
+		: noneWordsOf("case", phase);
 
 /** The panel: what the experiment asks, its key figures, its versions. */
 export function VersionsPanel(props: {
@@ -390,10 +393,10 @@ export function VersionsPanel(props: {
 						title="The recorded cases its versions ran on"
 						onClick={() => onAddress(setupAddressOf(experiment.n))}
 					>
-						{casesUsedWordsOf(experiment)}
+						{casesWordsOf(experiment)}
 					</button>
 				) : (
-					<span>{noneWordsOf("case", experiment.phase)}</span>
+					<span>{casesWordsOf(experiment)}</span>
 				)}
 				<span title="Cost of the replays">{dollarsOf(experiment.spent)}</span>
 				{experiment.questions.length > 0 ? (

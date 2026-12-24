@@ -399,6 +399,7 @@ export function VersionPanel(props: {
 					stage={stage}
 					version={name}
 					isOriginal={shown?.original}
+					isAtRest={shown?.original && !shown.progress}
 					confirmation={
 						timed?.isConfirming && timed.judgedAt
 							? {
@@ -461,6 +462,7 @@ export function unansweredIn(
 	return unansweredOf({
 		isAsked: comparison !== undefined,
 		isHalted: shown !== undefined && stageOf(shown)?.halt !== undefined,
+		isUnderway: shown?.progress !== undefined,
 	});
 }
 

@@ -1,6 +1,7 @@
 // What `gbench --stop` answers, from what the stop did (see-graph#D23). It ends on nothing to run: the bench is stopped,
 // or stays up for other checkouts; never the line that starts it again (C3 #15).
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
+import { plural } from "../lib/plural";
 import { notEndedWords } from "./busy-instance";
 import type { StopOutcome } from "./index";
 
@@ -21,6 +22,11 @@ function stopText(outcome: StopOutcome): string {
 	}
 }
 
+const serversText = (ended = 0): string =>
+	ended
+		? `${plural(ended, "version server")} a killed bench had left ${ended === 1 ? "is" : "are"} stopped`
+		: "";
+
 export function stopAnswerOf(
 	outcome: StopOutcome,
 	address: string,
@@ -29,7 +35,9 @@ export function stopAnswerOf(
 	return {
 		kind: "instance",
 		address,
-		text: stopText(outcome),
+		text: [stopText(outcome), serversText(outcome.serversEnded)]
+			.filter(Boolean)
+			.join("; "),
 		data: {
 			stopped: outcome.kind === "stopped" || outcome.kind === "ended",
 			...(outcome.kind === "ended" || notEnded ? { pid: outcome.pid } : {}),

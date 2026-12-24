@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import type { ActivityRow } from "@graph-bench/contracts";
 import { expect, type Page, test } from "@playwright/test";
 import { momentAnswerOf } from "./experiment-moments";
 
@@ -597,5 +598,136 @@ test("a version's boxes are level, one bar or several; what stopped a version st
 			);
 		},
 		longestSaid,
+	);
+});
+
+test("the Activity open: the agent's acts in bold with the bar, a reading plain; a long line has the free room, whole on hover past it (V1-55, V1-56)", async ({
+	page,
+}) => {
+	test.setTimeout(90_000);
+	const refusal =
+		"over the project's cap: 17 replays (est. $0.0011) with $0.023 spent passes the $0.020 cap, which only the person raises";
+	const failed = String.raw`v2 not ready: ModuleNotFoundError: No module named 'src.interview.not_there'; its log: C:\Users\someone\AppData\Local\Temp\bench\home\projects\c27c0cae20872858\versions\crewdesk-c27c0cae\server-logs\48a8496.log`;
+	const said = (
+		seq: number,
+		text: string,
+		more: Partial<ActivityRow> = {},
+	): ActivityRow => ({
+		seq,
+		at: `2026-12-24T08:27:${String(seq).padStart(2, "0")}.000Z`,
+		kind: "verb",
+		act: false,
+		text,
+		...more,
+	});
+	// more than the list shows at once: it opens at its end, as after an afternoon's work
+	const earlier = Array.from({ length: 40 }, (_, at) =>
+		said(at + 1, `interview/r${at + 1} ran in the app`, { kind: "event" }),
+	);
+	const newest = [
+		said(41, refusal),
+		said(42, "exp:7 · v6 · the day first · on 7 cases, 3 replays", {
+			act: true,
+		}),
+		said(43, failed, { act: true }),
+		said(44, "v2 · 0 replays kept"),
+	];
+	const rows = [...earlier, ...newest];
+	await openedOn(page, async (url) => {
+		await page.route("**/api/activity*", (route) =>
+			route.fulfill({
+				json:
+					new URL(route.request().url()).searchParams.get("since") === "0"
+						? rows
+						: [],
+			}),
+		);
+		for (const colorScheme of ["light", "dark"] as const)
+			for (const viewport of VIEWPORTS) {
+				await page.emulateMedia({ colorScheme });
+				await page.setViewportSize(viewport);
+				await page.goto(`${url}#exp:1/v3`);
+				await page.reload();
+				await page.getByTestId("activity-toggle").click();
+				const lines = page.getByTestId("activity-rows").locator(".line");
+				const isNarrow = viewport.width === 1536;
+				await expect(lines).toHaveCount(rows.length);
+				expect(
+					await lines.evaluateAll((all) =>
+						all
+							.slice(-4)
+							.map((each) => [
+								getComputedStyle(each).fontWeight,
+								getComputedStyle(each.parentElement as Element).boxShadow !==
+									"none",
+								each.scrollWidth > each.clientWidth + 1,
+							]),
+					),
+				).toEqual([
+					["400", false, false],
+					["600", true, false],
+					["600", true, isNarrow],
+					["400", false, false],
+				]);
+				const whole = page.locator('[data-component="cell-overflow"]');
+				await lines.nth(rows.length - 2).hover();
+				if (isNarrow) await expect(whole).toHaveText(failed);
+				else await expect(whole).toBeHidden();
+				await page.mouse.move(0, 0);
+			}
+	});
+});
+
+test("SH-11: a stop after judged waves: in the red box the stopped wave's segment is red, those done before it green", async ({
+	page,
+}) => {
+	test.setTimeout(90_000);
+	const inWaves = (answer: string) =>
+		answer.replace(
+			'"name":"v2 replays","done":4,"of":12,',
+			'"name":"v2 replays","done":4,"of":12,"waves":[{"done":3,"of":3},{"done":1,"of":9}],',
+		);
+	await openedOn(
+		page,
+		async (url) => {
+			for (const colorScheme of ["light", "dark"] as const)
+				for (const viewport of VIEWPORTS) {
+					await page.emulateMedia({ colorScheme });
+					await page.setViewportSize(viewport);
+					await page.goto(`${url}#exp:2/v2`);
+					await page.reload();
+					const segments = page.locator(
+						'.stage-steps .halt [data-component="WaveSegments"] button',
+					);
+					await expect(segments).toHaveCount(2);
+					const drawn = await segments.evaluateAll((all) => {
+						const colourOf = (token: string) => {
+							const swatch = document.createElement("i");
+							swatch.style.color = `var(${token})`;
+							document.body.append(swatch);
+							const { color } = getComputedStyle(swatch);
+							swatch.remove();
+							return color;
+						};
+						const [judged, stopped] = all.map((each) =>
+							getComputedStyle(each, "::before"),
+						);
+						return {
+							judged: judged?.backgroundColor === colourOf("--ok"),
+							stopped: stopped?.backgroundImage.includes(colourOf("--err")),
+							grounds: all.map(
+								(each) => getComputedStyle(each).backgroundColor,
+							),
+						};
+					});
+					const none = "rgba(0, 0, 0, 0)";
+					expect(drawn).toEqual({
+						judged: true,
+						stopped: true,
+						grounds: [none, none],
+					});
+				}
+		},
+		inWaves,
 	);
 });

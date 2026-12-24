@@ -100,3 +100,68 @@ test("V5-m2: bare show v2 in a running exp:2 that holds v1 only is refused in it
 	expect(answer.text).not.toContain(FIRST);
 	expect(answer.next).toEqual(["gbench show v1"]);
 });
+
+test("SH-6: a number the experiment never gave is refused by every verb that takes a version, never read as the kept version of that name", async () => {
+	const { shop, typedLine } = await secondRunning();
+	// kept v2 is exp:2's v1; kept v1 is exp:1's
+	const { records } = shop;
+	const sent = shop.sent.length;
+	const tryIt = inOwnNumbers(tryVerbOf(shop.ways));
+	const finish = inOwnNumbers(finishVerbOf(shop.ways));
+	const show = (typed: string, flags: VerbRequest["flags"] = {}) =>
+		showAnyVerb(shop.context, {
+			verb: "show",
+			args: [typed],
+			flags,
+			folder: shop.folder,
+		} as VerbRequest);
+	const line = (verb: string, typed: string, flags = {}) =>
+		typedLine(verb, typed, flags);
+	for (const missing of ["v2", "v9"])
+		for (const [asked, answer] of Object.entries({
+			try: () => tryIt(shop.context, line("try", missing)),
+			"try with cases": () =>
+				tryIt(shop.context, line("try", missing, { cases: "6" })),
+			"try against": () =>
+				tryIt(shop.context, line("try", "v1", { against: missing })),
+			finish: () =>
+				finish(
+					shop.context,
+					line("finish", missing, { confirm: true, cases: "8" }),
+				),
+			show: () => show(missing),
+			"show a case": () => show(`${missing}/r1`),
+			"show a difference": () => show(missing, { diff: true }),
+			"show against": () => show("v1", { against: missing }),
+		})) {
+			const { exit, text, next } = await answer();
+			expect([asked, exit, text, next]).toEqual([
+				asked,
+				2,
+				`exp:2 has no ${missing}: its versions: original, v1`,
+				["gbench show v1"],
+			]);
+		}
+	expect(await show("exp:2/v2")).toMatchObject({
+		exit: 2,
+		text: "exp:2 has no v2: its versions: original, v1",
+		next: ["gbench show exp:2/v1"],
+	});
+	expect(shop.sent).toHaveLength(sent);
+	expect(records.experiments.get(2)?.setup.versions).toEqual([
+		"original",
+		"v2",
+	]);
+});
+
+test("SH-6: a worktree whose folder is called v2 is still tried by its folder", async () => {
+	const { shop, typedLine } = await secondRunning();
+	const folder = shop.worktree("v2", "it comes Monday, sorry");
+	const answer = await shop.judged(
+		inOwnNumbers(tryVerbOf(shop.ways))(shop.context, {
+			...typedLine("try", "v2"),
+			args: [folder],
+		}),
+	);
+	expect(answer.text).toContain("it comes Monday, sorry");
+});

@@ -29,7 +29,7 @@ import { FolderRuns } from "../runs/folder-runs";
 import { RECORDING_FLAG_FILE, Recording, recordVerbWith } from ".";
 import { poolLines } from "./pool-status";
 
-const recordVerb = recordVerbWith(Runs.cutRecording);
+const recordVerb = recordVerbWith(Runs.cutRecording, () => undefined);
 
 const clock = () => new Date("2026-12-10T10:00:00Z");
 

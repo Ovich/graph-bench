@@ -31,6 +31,13 @@ export const casesDrawn = (setup: Pick<Asking, "asked">): string[] => [
 	...new Set(wavesInOrder(setup).flatMap(({ cases }) => cases)),
 ];
 
+/** Those asked of a version other than the original, drawn or picked by name (runs-cases-waves#D5): its own runs leave a case new to them. */
+export const casesOfVersions = ({ asked, versions }: Asking): string[] => {
+	const [original = ""] = versions;
+	const { [original]: _, ...others } = asked ?? {};
+	return casesDrawn({ asked: others });
+};
+
 /** Those an experiment's versions ran on, worked on and then to confirm one. */
 export const casesUsed = (setup: Asking): string[] => [
 	...new Set([

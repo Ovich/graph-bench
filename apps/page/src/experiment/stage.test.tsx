@@ -395,3 +395,38 @@ test("V1-43: a version whose server didn't start is stopped at its start", () =>
 		"confirmation · —",
 	]);
 });
+
+test("V1-49: the original with no line at work on it is under way nowhere: its replays counted, in no colour, no time", () => {
+	const ownBoxes = (stage: Partial<ExperimentStage>, isAtRest: boolean) =>
+		[
+			...renderToStaticMarkup(
+				<StageSteps
+					stage={{ at: 1, words: "", ...stage }}
+					version="original"
+					isOriginal
+					isAtRest={isAtRest}
+				/>,
+			).matchAll(
+				/<div class="(\w*)"[^>]*--share:([\d.]+)%[^>]*><b>([^<]+)<\/b><span class="count">([^<]+)(<span class="stage-time")?/g,
+			),
+		].map(([, place, share, name, count, time]) =>
+			[place, name, count, `${share}%`, ...(time ? ["timed"] : [])].join(" · "),
+		);
+	const left = {
+		done: 9,
+		of: 12,
+		start: { startedAt: began, endedAt: began },
+		times: [{ ...replays(1, 9, 12), startedAt: began }],
+	};
+	expect(ownBoxes(left, false)[1]).toBe(
+		"now · original replays · 9 of 12 replays · 75% · timed",
+	);
+	expect(ownBoxes(left, true).slice(1)).toEqual([
+		" · original replays · 9 of 12 replays · 75%",
+		" · judging · — · 0%",
+	]);
+	// its line ended before its server was up
+	expect(
+		ownBoxes({ done: 0, of: 12, start: { startedAt: began } }, true)[0],
+	).toBe(" · start · not started · 0%");
+});

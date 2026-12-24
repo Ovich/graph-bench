@@ -9,6 +9,7 @@ import {
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
+import { lackingTexts } from "../cases";
 import { Compare } from "../compare";
 import { Discovery } from "../discovery";
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
@@ -22,7 +23,6 @@ import { Versions } from "../versions";
 import {
 	casesThere,
 	conversationsText,
-	lackingTexts,
 	noneTaggedText,
 	playNext,
 } from "./cases-picked";
@@ -39,7 +39,7 @@ import { questionsOf } from "./final-step";
 import { permissionsMissing } from "./permissions";
 import { askedLines, type Plan, planOf } from "./plan";
 import { setupNoted } from "./setups";
-import { nextVersionOn, workFolderOf } from "./work-folder";
+import { keepProposedFolder, nextVersionOn, workFolderOf } from "./work-folder";
 import { working } from "./working";
 
 export async function startVerb(
@@ -168,6 +168,7 @@ async function started(
 	const untagged = conversations
 		? undefined
 		: noneTaggedText(context, experiment);
+	keepProposedFolder(context);
 	const nextVersion = nextVersionOn(context, originalIn(records, experiment));
 	return answerOf(
 		context,

@@ -6,6 +6,7 @@ import { experiment, setupAt } from "./experiment.fixture";
 import { Experiments } from "./experiments-screen";
 import { ProjectList } from "./project-list";
 import { lastWordsOf } from "./verdict-figures";
+import { casesWordsOf, VersionsPanel } from "./version-list";
 
 const textOf = (html: string) =>
 	html
@@ -27,7 +28,7 @@ const listed = (
 		/>,
 	);
 const { best, doing: _, ended: __, ...atRest } = experiment;
-const SIZE = `${experiment.cases} cases · ${experiment.questions.length} questions`;
+const SIZE = `${casesWordsOf(experiment)} · ${experiment.questions.length} questions`;
 
 test("each experiment in a line: its state, its number, its goal, on how many questions it is better and worse, its size, when; no version named", () => {
 	const html = listed([{ ...atRest, best }]);
@@ -82,7 +83,7 @@ test("what it came to: nothing better, yet while it goes on; confirmed where no 
 				},
 			]),
 		);
-	expect(held([better])).toContain("▲ confirmed 6 cases");
+	expect(held([better])).toContain("▲ confirmed 6 of 6 cases");
 	expect(held([better, worse])).toContain("▲ confirmed, ▼ worse on 1");
 	expect(held([better])).not.toContain("better on");
 });
@@ -114,8 +115,35 @@ test("V1-46: no version ran on the conversations there are: they are counted, an
 		"nothing better 1 case · 2 questions",
 	);
 	expect(textOf(listed([{ ...there, recorded: 3, questions: [] }]))).toContain(
-		"no question yet 3 cases 12 min",
+		"no question yet 0 of 3 cases 12 min",
 	);
+});
+
+test("an experiment's cases are counted in the list as at its head", () => {
+	for (const count of [
+		{ cases: 0, recorded: 3 },
+		{ cases: 2, recorded: 3 },
+		{ cases: 3, recorded: 3 },
+		{ cases: 0, recorded: 3, phase: "ended", ended: "finished" },
+		{ cases: 0, recorded: 0 },
+	] as const) {
+		const counted = { ...atRest, ...count };
+		const words = casesWordsOf(counted);
+		expect(textOf(listed([counted]))).toContain(`${words} · 2 questions`);
+		expect(
+			textOf(
+				renderToStaticMarkup(
+					<VersionsPanel
+						experiment={counted}
+						onAnswers={() => {}}
+						onPlace={() => {}}
+						onShown={() => {}}
+						onAddress={() => {}}
+					/>,
+				),
+			),
+		).toContain(` ${words} $`);
+	}
 });
 
 test("every line opens, none unfolds; two asking the same are told apart by their number (W-12)", () => {
@@ -140,7 +168,7 @@ test("with none, what to do next", () => {
 		<Experiments overview={{ experiments: [] }} onLab={() => {}} />,
 	);
 	expect(textOf(shown)).toBe(
-		"No experiments yet Tell your agent what you want to see get better.",
+		"Experiments No experiments yet Tell your agent what you want to see get better.",
 	);
 });
 

@@ -336,11 +336,17 @@ function heldDollarsOf(records: Records): number {
 	return dollars;
 }
 
+/** The person's yes to a cap of so much, asked for. */
+export const raiseLine = (dollars: number): string =>
+	askLine("budget", dollars.toFixed(2));
+
 /** A paid send the cap stops: why, in one line, and the line that sets or raises it. */
 export interface CapRefusal {
 	refused: string;
 	next: string[];
 	exit: typeof EXIT.refused;
+	/** The cap that would let it go, in whole cents; none where no figure is known. */
+	needs?: number;
 }
 
 /** The models a send names that the price table has no row for, and the person's words when they take them as $0. */
@@ -400,13 +406,14 @@ function unpricedRefusal(
  * estimate's basis. A $0 send always goes (shakedown 2 NEW-1). A paid one needs a cap, and goes only when its cost
  * would not exceed what is left: no cap, or more than is left, refused, nothing sent. `null`: no price is known for it,
  * so it needs a cap and something left. A send whose calls name a model with no price is refused first, unless the
- * person took them as $0 for it (`unpriced.ok`).
+ * person took them as $0 for it (`unpriced.ok`). `most`: what to ask for where the estimate may fall short.
  */
 export function capGate(
 	records: Records,
 	estimate: number | null,
 	what: string,
 	unpriced?: UnpricedModels,
+	most = estimate ?? 0,
 ): CapRefusal | undefined {
 	const unpricedStop = unpricedRefusal(records, what, unpriced);
 	if (unpricedStop) return unpricedStop;
@@ -420,23 +427,18 @@ export function capGate(
 			next: [CAP_LINE],
 			exit: EXIT.refused,
 		};
-	const most = estimate ?? 0;
 	const held = heldDollarsOf(records);
 	const left = spending.left - held;
-	if (estimate === null ? left > 0 : most <= left) return undefined;
+	if (estimate === null ? left > 0 : estimate <= left) return undefined;
+	const needs =
+		Math.ceil((spending.spent.total + held + most) * 100) / 100 || 1;
 	const heldWords =
 		held > 0 ? ` and ${moneyText(held)} held by runs under way` : "";
 	return {
-		refused: `over the project's cap: ${what} (${estimateWords}) with ${moneyText(spending.spent.total)} spent${heldWords} passes the ${moneyText(spending.cap.dollars)} cap, which only the person raises; nothing sent`,
-		next: [
-			askLine(
-				"budget",
-				(
-					Math.ceil((spending.spent.total + held + most) * 100) / 100 || 1
-				).toFixed(2),
-			),
-		],
+		refused: `over the project's cap: ${what} (${estimateWords}) with ${moneyText(spending.spent.total)} spent${heldWords} passes the ${moneyText(spending.cap.dollars)} cap, which only the person raises, to $${needs.toFixed(2)} for this; nothing sent`,
+		next: [raiseLine(needs)],
 		exit: EXIT.refused,
+		needs,
 	};
 }
 

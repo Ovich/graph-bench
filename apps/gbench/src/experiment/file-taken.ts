@@ -63,7 +63,9 @@ export function selfCheckIn(
 	);
 	const picked = pickedOf(experiment.setup, original);
 	const twice = [...byCase].flatMap(([name, its]) =>
-		asked.has(name) && !picked.includes(name) && its.length > 1 ? [name] : [],
+		(asked.get(name) ?? 0) > 1 && !picked.includes(name) && its.length > 1
+			? [name]
+			: [],
 	);
 	return Cases.countedOf(Cases.named(records, twice)).threads >=
 		CONVERSATIONS_LEAST
@@ -76,6 +78,14 @@ export const rubricOfFile = (read: ExperimentFile, at: Date): Rubric => ({
 	at: at.toISOString(),
 });
 
+/** S20.2: its experiment over, its versions' servers have no next line to stay up for; one still at work stops its own. */
+export async function stopKeptServers(
+	context: VerbContext<Records>,
+): Promise<void> {
+	if (!Work.isServing(context.records))
+		await Versions.stop(Versions.at(context), "all").catch(() => []);
+}
+
 /** The original as that commit. The experiment that ran ends first: one that runs is measured from its own original. */
 export async function measuredFrom(
 	context: VerbContext<Records>,
@@ -84,7 +94,10 @@ export async function measuredFrom(
 ): Promise<VersionRecord> {
 	const { experiments } = context.records;
 	for (const { n, state } of experiments.list())
-		if (state !== "ended" && n !== but) experiments.state(n, "ended");
+		if (state !== "ended" && n !== but) {
+			experiments.state(n, "ended");
+			await stopKeptServers(context);
+		}
 	const pinned = await Versions.pinOriginal(Versions.at(context), ref);
 	Work.goesOn();
 	return pinned;

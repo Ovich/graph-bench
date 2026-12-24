@@ -4,8 +4,8 @@ import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Calls } from "../calls";
+import { SHOW_MAX_DEFAULT } from "../lib/answer-cap";
 import { Records } from "../records";
-import { SHOW_MAX_DEFAULT } from "./consts";
 
 test("a 24k-char context block is cut, with what is left, under the cap; the answer stays whole", () => {
 	const home = mkdtempSync(join(tmpdir(), "gbench-show-cap-"));

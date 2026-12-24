@@ -1,3 +1,5 @@
+import { saysPackageAbsent } from "./server-failure";
+
 /** What a version verb cannot do, and the line to try instead: the verb answers it as a refusal, exit 2. */
 export class VersionRefused extends Error {
 	constructor(
@@ -28,12 +30,18 @@ export class VersionNotReady extends VersionRefused {
 		const [said = ""] = this.message.split("; its log: ");
 		if (/\bCannot find (?:module|package)\b/.test(said))
 			return "module not found";
+		if (saysPackageAbsent(said)) return "package not found";
 		return /\b\w+(?:Error|Exception)\b|\bERR_\w+/.exec(said)?.[0];
+	}
+
+	/** What to do before a line tries it again; none where the same line may do. */
+	get fixFirst(): string[] {
+		return this.next;
 	}
 
 	/** The line that tries it again, under what to do first. */
 	nextBefore(line: string): string[] {
-		return [...this.next, line];
+		return [...this.fixFirst, line];
 	}
 }
 
@@ -50,7 +58,7 @@ export class VersionServerEnded extends VersionNotReady {
 		super(version, why);
 	}
 
-	override nextBefore(line: string): string[] {
-		return this.isItsCode ? [FIX_AT_LOAD, line] : [line];
+	override get fixFirst(): string[] {
+		return this.isItsCode ? [FIX_AT_LOAD] : [];
 	}
 }

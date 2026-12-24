@@ -202,6 +202,21 @@ test("V1-30, V1-31, V1-33: a further wave at work: started from its first moment
 	);
 });
 
+test("SH-10: the judging's time is every wave's, from the first one's judges to the last one's; asked other questions, it is theirs", async () => {
+	const shop = await started();
+	await shop.judged(shop.tryIt(shop.worktree("a", SOONER), { cases: "3" }));
+	const first = boxSeen(shop, "v1", 3);
+	expect(first?.startedAt).toBeDefined();
+	await Bun.sleep(20);
+	await shop.judged(shop.tryIt("v1", { cases: "10" }));
+	const both = boxSeen(shop, "v1", 3);
+	expect(both?.startedAt).toBe(first?.startedAt as string);
+	expect(Date.parse(both?.endedAt ?? "")).toBeGreaterThan(
+		Date.parse(first?.endedAt ?? ""),
+	);
+	expect(both?.lines).toBe(2);
+});
+
 test("V1-31: a confirmation's total is the same while it is judged and once it is", async () => {
 	const shop = await started({ conversations: 24 });
 	await shop.judged(shop.tryIt(shop.worktree("a", SOONER), { cases: "6" }));

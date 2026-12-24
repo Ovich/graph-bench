@@ -1024,7 +1024,7 @@ test("T116d: the brief's pool, a line per graph with recorded cases, its not her
 	);
 	expect(Recording.poolBriefLines(records)).toEqual([
 		"pool intake: 1 recorded (1 app) · 1 not hermetic",
-		"pool: no case recorded for review, coach",
+		"pool: no whole-graph case recorded for review, coach",
 	]);
 });
 

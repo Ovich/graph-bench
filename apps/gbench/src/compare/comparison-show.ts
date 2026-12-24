@@ -14,8 +14,8 @@ import {
 	pairLines,
 } from "./comparison-state";
 
-/** `compare:3`, `compare:3/p2`. */
-const ADDRESS = /^compare:(\d+)(?:\/(p\d+))?$/;
+/** `compare:3`, `compare:3/p2`; a part after them names nothing (V1-52). */
+const ADDRESS = /^compare:(\d+)(?:\/([^/]+)(?:\/(.*))?)?$/;
 
 export const isComparisonAddress = (address: string | undefined): boolean =>
 	ADDRESS.test(address ?? "");
@@ -24,7 +24,7 @@ export function showComparisonAnswer(
 	context: VerbContext<Records>,
 	address: string,
 ): VerbAnswer {
-	const [, n, pairId] = ADDRESS.exec(address) ?? [];
+	const [, n, pairId, beyond] = ADDRESS.exec(address) ?? [];
 	const record = context.records.comparisons.get(Number(n));
 	if (!record)
 		return refused(context, "show", `no comparison ${address}`, [
@@ -47,6 +47,13 @@ export function showComparisonAnswer(
 		return refused(context, "show", `${state.address} has no pair ${pairId}`, [
 			gbenchLine("show", state.address),
 		]);
+	if (beyond)
+		return refused(
+			context,
+			"show",
+			`${state.address}/${pairId} has no "${beyond}": nothing comes after a pair`,
+			[gbenchLine("show", `${state.address}/${pairId}`)],
+		);
 	return answerOf(
 		context,
 		"show",

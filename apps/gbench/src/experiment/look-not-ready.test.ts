@@ -8,7 +8,7 @@ import { EXIT, type VerbRequest } from "@graph-bench/contracts";
 import { showAnyVerb } from "../instance/verb-forms";
 import { git } from "../lib/git-fixture";
 import type { VersionRecord } from "../records";
-import { VersionServerEnded, Versions } from "../versions";
+import { VersionNotReady, VersionServerEnded, Versions } from "../versions";
 import { shopWith } from "./shop.fixture";
 import { tryVerbOf } from "./try-verb";
 import { inOwnNumbers } from "./version-numbers";
@@ -125,4 +125,22 @@ test("a look whose server ended on langgraph's own start: show <commit> gives th
 		folder: shop.folder,
 	});
 	expect(shown.next).toEqual([`gbench try ../broken --only ${firstCase}`]);
+});
+
+test("V1-55: a try whose server never answered in time is refused, and an act all the same", async () => {
+	const shop = shopWith({ conversations: 24 });
+	await shop.start();
+	const slow = shop.worktree("slow", "it never answers");
+	shop.ways.sender = () => {
+		throw new VersionNotReady("v2", "v2 not ready: no answer in 60 s");
+	};
+	const tried = await inOwnNumbers(tryVerbOf(shop.ways))(shop.context, {
+		verb: "try",
+		args: [resolve(shop.folder, slow)],
+		typed: "../slow",
+		flags: { cases: "1" },
+		folder: shop.folder,
+	} as VerbRequest);
+	expect(tried.text).toContain("not ready: no answer in 60 s");
+	expect(tried).toMatchObject({ exit: EXIT.refused, acted: true });
 });

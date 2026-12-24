@@ -4,7 +4,9 @@ import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { VerbRequest } from "@graph-bench/contracts";
+import { stepCasesSaid } from "../cases";
 import { git } from "../lib/git-fixture";
+import { recordVerbWith } from "../recording";
 import type { ExperimentRecord } from "../records";
 import { casesThere } from "./cases-picked";
 import { Overview } from "./overview";
@@ -313,6 +315,49 @@ test("runs kept without their model calls are no case, in start, try, show and o
 	expect(page()?.noCase).toBeUndefined();
 });
 
+test("V1-57: gbench record counts a graph's runs as start does, and gives start's reason and line", async () => {
+	const shop = shopOf({ conversations: 0 });
+	writeFileSync(
+		join(shop.folder, "langgraph.json"),
+		JSON.stringify({ graphs: { shop: "./shop.py:graph" } }),
+	);
+	const recorded = async () => {
+		const { text, next } = await recordVerbWith(() => 0, stepCasesSaid)(
+			shop.context,
+			{
+				...SHOW,
+				verb: "record",
+			},
+		);
+		const line = text.split("\n").find((each) => each.startsWith("  shop: "));
+		return { line, next };
+	};
+	const why =
+		"4 runs came in without their model calls, which capture keeps: none can be replayed";
+	shop.record(4, (n) => `customer-${n % 2}`, undefined, true);
+	expect(await recorded()).toMatchObject({
+		line: `  shop: 4 runs, no case of shop yet; ${why}`,
+		next: ["gbench capture on", "gbench record off", expect.any(String)],
+	});
+	// one the bench ran itself has its calls
+	shop.record(1);
+	const one = `  shop: 5 runs, 1 conversation of shop/write; ${why}`;
+	expect((await recorded()).line).toBe(one);
+
+	shop.write(GOAL.replace("agent:", "agent:\n  cases: { from: shop }"));
+	await shop.start();
+	// the experiment takes what is played since: none of those
+	expect((await recorded()).line).toBe(
+		"  shop: 5 runs, no case of shop/write yet",
+	);
+	shop.record(2, (n) => `later-${n}`);
+	expect((await shop.start()).text).toContain(" · 2 conversations\n");
+	expect(await recorded()).toMatchObject({
+		line: "  shop: 7 runs, 2 conversations of shop/write",
+		next: ["gbench record off", expect.any(String)],
+	});
+});
+
 test("show before a version: no question yet and the conversations, the page's own; none, how to have some", async () => {
 	const shop = shopOf({ conversations: 1 });
 	shop.write(GOAL);
@@ -348,6 +393,32 @@ test("show of one finished with nothing: no case, no question, neither still to 
 		"  works on shop/write, no case",
 		"  no question",
 	]);
+});
+
+test("V1-60: an ended experiment keeps the count it ended with, its recording still open", async () => {
+	const shop = shopOf({ conversations: 2 });
+	shop.write(
+		ASKING.replace("agent:", "agent:\n  cases: { from: recording:1 }"),
+	);
+	await shop.start();
+	const sizes = () => ({
+		shown: showExperiment(shop.context, {
+			...SHOW,
+			args: ["exp:1"],
+		}).text.split("\n")[1],
+		page: Overview.of(shop.records).experiments[0]?.recorded,
+	});
+	await shop.finish();
+	const ended = sizes();
+	expect(ended.page).toBe(2);
+	// the same recording goes on
+	recordConversations(shop.records, 3, { first: 2 });
+	// another experiment's work has the ended one read again
+	shop.records.experiments.setup(
+		1,
+		shop.records.experiments.get(1)?.setup as never,
+	);
+	expect(sizes()).toEqual(ended);
 });
 
 test("V1-46: show of one finished with a conversation and no question: the one there is", async () => {

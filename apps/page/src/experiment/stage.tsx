@@ -194,6 +194,8 @@ export function StageSteps(props: {
 	version: string;
 	/** It is the original, run by itself. */
 	isOriginal?: boolean;
+	/** No line is at work on it: what is left of a count is under way no more. */
+	isAtRest?: boolean;
 	/** What confirmed it is what is open. */
 	confirmation?: ConfirmationOpen | undefined;
 	/** A wave's segment pressed. */
@@ -216,11 +218,13 @@ export function StageSteps(props: {
 		>
 			{namesOf(props.version).map((name, at, names) => {
 				if (props.isOriginal && !ORIGINAL_STAGES.includes(at)) return null;
-				const place = placeOf(stage, at);
+				const standing = placeOf(stage, at);
+				const isLeft = props.isAtRest && standing === "now";
+				const place = isLeft ? "" : standing;
 				const count =
 					confirmation && at === 4
 						? `${confirmation.judgments.toLocaleString("en")} judgments`
-						: countOf(stage, at, place);
+						: countOf(stage, at, isLeft && at === 0 ? "halt" : standing);
 				const times = stage.times?.find((each) => each.at === at);
 				const waves =
 					times?.waves ?? (at === 3 ? stage.judged?.waves : undefined);

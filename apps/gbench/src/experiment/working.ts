@@ -152,16 +152,23 @@ const done = (
 							[lostStepLine(context, stepGoneFrom)],
 						);
 				}
+				// V1-55: its server was started, whatever came of it
+				if (error instanceof VersionNotReady)
+					return {
+						...refused(
+							context,
+							kind,
+							error.message,
+							error.nextBefore(Work.pickUpLine() ?? line),
+						),
+						acted: true,
+					};
 				if (error instanceof ReplayEnded || error instanceof VersionRefused)
 					return refused(
 						context,
 						kind,
 						error.message,
-						error instanceof VersionNotReady
-							? error.nextBefore(Work.pickUpLine() ?? line)
-							: error.next.length
-								? error.next
-								: [Work.pickUpLine() ?? line],
+						error.next.length ? error.next : [Work.pickUpLine() ?? line],
 					);
 				throw error;
 			}
@@ -269,9 +276,10 @@ export async function withReplays(
 		Work.goesOn();
 		throw error;
 	} finally {
-		// a server the line typed since uses stays up
+		// S20.2: its servers stay up for the next line, while the experiment runs; past it, those the line typed since
+		// uses do
 		const { isLast, free } = served();
-		if (!given)
+		if (!given && records.experiments.running()?.n !== experiment.n)
 			for (const each of isLast ? ["all"] : free)
 				await Versions.stop(at, each).catch(() => []);
 	}

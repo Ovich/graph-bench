@@ -21,10 +21,11 @@ import {
 import { questionsOf } from "./final-step";
 import { type Finished, worseEverywhere } from "./finished";
 import {
+	askedLines,
+	finalUseLines,
 	labelled,
 	leftText,
 	line,
-	questionLine,
 	rightLines,
 	sureLines,
 	type VersionVerdict,
@@ -77,6 +78,46 @@ const firstText = ({ first }: Finished): string | undefined =>
 	first &&
 	`${first.isConfirmed ? "confirmed" : "not confirmed"} under the questions first asked · ${first.why}`;
 
+/** Whether it is confirmed, on what, and why; by the questions first asked too, where they say otherwise. */
+export const outcomeLines = (finished: Finished): string[] => {
+	const first = firstText(finished);
+	return [`  ${outcomeOf(finished)}`, ...(first ? [line("but", first)] : [])];
+};
+
+const finalStepLines = (held: VersionVerdict) =>
+	askedLines("final step", held, true);
+const newCasesLines = (held: VersionVerdict) =>
+	askedLines("new cases", held, false);
+
+/** What it is judged against on what confirms it and on the cases worked on, where the two differ: their words don't compare. */
+const referencesApart = ({ held, workedOn }: Finished) =>
+	held && held.against !== workedOn.against
+		? { held: held.against, workedOn: workedOn.against }
+		: undefined;
+
+const referencesLines = (finished: Finished): string[] => {
+	const apart = referencesApart(finished);
+	return apart
+		? [
+				line(
+					"against",
+					`${apart.held} on the new cases, ${apart.workedOn} on those worked on`,
+				),
+			]
+		: [];
+};
+
+/** Each question on what confirms it, the final step's first, under what it is judged against there where that differs. */
+export const heldLines = (finished: Finished): string[] => {
+	const { held, workedOn } = finished;
+	return [
+		...referencesLines(finished),
+		...(held ? finalStepLines(held) : []),
+		...finalUseLines(workedOn.finalUse, held?.questions ?? []),
+		...(held ? newCasesLines(held) : []),
+	];
+};
+
 /** A version's verdict on what confirms it, the final step first; what it was on the cases worked on, beside. */
 export function finishedLines(
 	records: Records,
@@ -84,19 +125,7 @@ export function finishedLines(
 	finished: Finished,
 ): string[] {
 	const { version, what, held, workedOn, worse } = finished;
-	const { cost, goodEnough, finalUse } = workedOn;
-	const asked = (
-		label: string,
-		{ questions, beside }: VersionVerdict,
-		isFinal?: boolean,
-	) =>
-		labelled(
-			label,
-			questions.filter(
-				(each) => isFinal === undefined || Boolean(each.isFinal) === isFinal,
-			),
-			(each) => questionLine(each, beside, true),
-		);
+	const { cost, goodEnough } = workedOn;
 	const identicalIn = ({ identical }: VersionVerdict) =>
 		labelled("", identical, (each) => each);
 	const record = held && records.comparisons.get(held.comparison);
@@ -104,23 +133,9 @@ export function finishedLines(
 	return [
 		[version, what, outcomeOf(finished)].filter(Boolean).join(" · "),
 		...(first ? [line("but", first)] : []),
-		...(held ? asked("final step", held, true) : []),
-		...(finalUse
-			? [
-					line(
-						held?.questions.some(({ isFinal }) => isFinal) ? "" : "final step",
-						finalUse.text,
-					),
-				]
-			: []),
-		...(held
-			? [
-					...asked("new cases", held, false),
-					...identicalIn(held),
-					...rightLines(records, held),
-				]
-			: []),
-		...asked("worked on", workedOn),
+		...heldLines(finished),
+		...(held ? [...identicalIn(held), ...rightLines(records, held)] : []),
+		...askedLines("worked on", workedOn),
 		...identicalIn(workedOn),
 		...labelled("reads worse", worse, (each) => each),
 		...(record ? sureOf(records, record) : []),
@@ -241,6 +256,7 @@ function reportText(
 	}
 	const { version, what, held, worse } = finished;
 	const first = firstText(finished);
+	const references = referencesApart(finished);
 	const record = held && records.comparisons.get(held.comparison);
 	return [
 		`# ${experimentAddress(experiment.n)} · ${read.see}`,
@@ -250,7 +266,12 @@ function reportText(
 		...(first ? [`**${first}.**`, ""] : []),
 		`Worked on ${stepText(read.workOn)}, measured from \`${from}\`; the version is \`${records.versions.get(version)?.commit.slice(0, 7) ?? ""}\` on ${records.versions.get(version)?.ref ?? ""}.`,
 		"",
-		row("question", "asked", "on the cases worked on", `on ${finished.on}`),
+		row(
+			"question",
+			"asked",
+			`on the cases worked on${references ? `, against ${references.workedOn}` : ""}`,
+			`on ${finished.on}${references ? `, against ${references.held}` : ""}`,
+		),
 		row("---", "---", "---", "---"),
 		...questionRows(experiment, finished),
 		"",

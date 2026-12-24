@@ -25,4 +25,7 @@ test("C3 #15: a stop, a stop of nothing, a stop held by other checkouts: no line
 	);
 	expect([notEnded.next, notEnded.exit]).toEqual([[], EXIT.failed]);
 	expect(stopAnswerOf({ kind: "stopped" }, "instance").text).toBe("stopped");
+	expect(stopAnswerOf({ kind: "none", serversEnded: 1 }, "instance").text).toBe(
+		"no instance running; 1 version server a killed bench had left is stopped",
+	);
 });

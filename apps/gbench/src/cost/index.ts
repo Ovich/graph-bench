@@ -43,6 +43,7 @@ export {
 	holdRunEstimate,
 	priceItText,
 	type RunHold,
+	raiseLine,
 	recountSeededRuns,
 	runEstimateOf,
 	spendingOf,

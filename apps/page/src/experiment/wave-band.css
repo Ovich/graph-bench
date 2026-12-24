@@ -54,6 +54,9 @@
 	background: linear-gradient(var(--tone), var(--tone)) no-repeat;
 	background-size: var(--share) 100%;
 }
+.stage-steps .halt .wave-segments button {
+	--tone: var(--err);
+}
 .stage-steps.waiting .wave-segments button {
 	--tone: var(--wait);
 }
