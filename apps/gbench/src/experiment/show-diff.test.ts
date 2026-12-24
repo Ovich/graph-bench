@@ -100,7 +100,7 @@ test("one side crashed: said with its cause, never its whole other side as remov
 	await shop.tryIt(shop.worktree("a", "Monday it comes"));
 	const { text } = read(shop, "v1");
 	expect(text).toContain(
-		"v1 failed: TypeError: no day; the original answered on its side",
+		"v1 failed: TypeError: no day; the original gave an output",
 	);
 });
 

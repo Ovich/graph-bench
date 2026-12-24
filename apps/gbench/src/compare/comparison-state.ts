@@ -511,7 +511,7 @@ export function comparisonLines(
 		),
 		...(state.failures ?? []).map(
 			(each) =>
-				`  ${each.version} failed on ${each.failed} of ${plural(each.of, "replay")}, each the worst there is where the other side answered: ${[...Map.groupBy(each.why, (why) => why)].map(([why, held]) => `${why}${held.length > 1 ? ` (${held.length})` : ""}`).join("; ")}`,
+				`  ${each.version} failed on ${each.failed} of ${plural(each.of, "replay")}, each the worst there is where the other side gave an output: ${[...Map.groupBy(each.why, (why) => why)].map(([why, held]) => `${why}${held.length > 1 ? ` (${held.length})` : ""}`).join("; ")}`,
 		),
 		...triedLines(state),
 		...state.checksFailed.map((failed) => `  check failed: ${failed}`),

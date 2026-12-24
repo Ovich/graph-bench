@@ -144,7 +144,7 @@ export function replaysAskedAgain(setup: ComparisonSetup): {
 
 /** Why a replay takes fewer than two judgments on a question, as its line says it. */
 const SHORT = {
-	same: "same answer twice, judged once",
+	same: "same output twice, judged once",
 	together: "side by side, two of its replays read together",
 	once: "left over in its case, read once",
 	noOther: "left over in its case, no other beside it",

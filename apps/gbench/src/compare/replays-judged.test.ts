@@ -152,7 +152,7 @@ test("with ties, identical answers and some carried over, the lines add up to th
 		"2 criteria a judge answers",
 		"2 each better, worse or same takes 2",
 		// p4 side by side both ways, and three of the four that said the same
-		"5 same answer twice, judged once",
+		"5 same output twice, judged once",
 		"11 judgments",
 		"2 carried over",
 		"9 new, by 3 judges",

@@ -93,7 +93,7 @@ const FILE_FORM = `  person:                        # decided by the person; any
     final: <graph>/<step>        # optional: the step whose output they finally see
     work_on: <graph>/<step>      # the step to improve; <graph> alone: the whole graph, its final state judged
     cases: { from: [<graph>, recording:<n>] }  # optional: else what the graph plays from now on, <graph>; recording:<n>, thread:<id> or <graph>/<run> takes what was recorded before (gbench record lists the recordings); tags: [<key>:<value>] says which may be drawn, for a whole graph
-    better:                      # the criteria, there from the start or written once you have seen answers: which of two is better, each named in three words or more; a criterion that holds a comma or a colon goes in quotes
+    better:                      # the criteria, there from the start or written once you have seen outputs: which of two is better, each named in three words or more; a criterion that holds a comma or a colon goes in quotes
       tells arrival sooner: "Which reply tells the customer sooner when the order arrives?"
     must not worsen:             # or yes or no, a grade 1 to 5, a check: a script
       promises only keepable: { yes or no: "Does it promise only what the shop can keep?" }
@@ -163,7 +163,7 @@ const verbTable: VerbEntry[] = [
 			"  --cases <n> | '<case>,<case>' | all   which cases: n in all, one of each thread: those the version has, whoever chose them, then every one it has not met, those of other versions first, the rest in an order nobody chose; or the cases named, beside the ones it has. It names them before it sends anything. Fewer there than n: it takes those, and the same line takes more once they are played. Again with more, only what is missing is sent and judged, and the result is over all of it. Not given: those it was last asked, else those the experiment has used so far",
 			"  --replays <n>   n a case in all, 3 when not given, each compared with one of the original's. Again with more, only what is missing is sent. With 1 the original is not judged against itself",
 			"  --against <version>   judged against that version, whatever its result, on the cases both ran on, instead of the original",
-			"  the original is replayed on a case once, for every version; from the first case on it is judged against itself too, two replays of a case against each other, which says how far it moves by chance and decides nothing. gbench try original replays it alone, the judging agent beside it once criteria are written: its answers read before any change",
+			"  the original is replayed on a case once, for every version; from the first case on it is judged against itself too, two replays of a case against each other, which says how far it moves by chance and decides nothing. gbench try original replays it alone, the judging agent beside it once criteria are written: its outputs read before any change",
 			"  --only <case>   one replay of one case, and one of the original where it has none, no judge: a cheap try before it",
 			WAIT_HELP,
 		].join("\n"),
@@ -211,7 +211,7 @@ const verbTable: VerbEntry[] = [
 			"  <version>/<case>[/<replay>] --calls [all]   its model calls beside the other side's: those answered otherwise, from the line they first differ on; all, every answer whole, in the order they ran",
 			"  <version> --judging   how the replays judged lead to the judgments: a sum that adds up, those carried over, the new ones and their judges",
 			"  <version>/<case>[/<replay>] --store   a whole graph's replay: the seed it started on, its store calls, changes and misses, the original's beside it",
-			"  original   its answers, a case at a time, and what it came to against itself; original/<case>[/<replay>] one of them",
+			"  original   its outputs, a case at a time, and what it came to against itself; original/<case>[/<replay>] one of them",
 			"  exp:<n> | compare:<n>[/p<k>]   an earlier experiment, one of its comparisons",
 			"gbench show <address>      read a graph, a run or '@interrupted'",
 			"  <graph_id> [--input-example | --read schema]   its server, steps and edges, runs; a first input, or a skeleton to fill; its whole input schema",

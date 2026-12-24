@@ -79,9 +79,7 @@ function apartOf(
 	const [one, other] = [crash(reference, against), crash(version, sample)];
 	if (one && other) return `${other}; ${one}`;
 	const crashed = one ?? other;
-	return (
-		crashed && `${crashed}; ${one ? version : reference} answered on its side`
-	);
+	return crashed && `${crashed}; ${one ? version : reference} gave an output`;
 }
 
 /** What a reader gives is text already; an output is read for the texts it holds. */
