@@ -119,6 +119,17 @@ test("a step that ran in nothing recorded may be new: told, with those that did,
 	);
 });
 
+test("only a run that failed before any step: the sentence is whole", async () => {
+	const shop = shopWith();
+	shop.records.state.tasksOf = () => [];
+	const { exit, text } = await shop.start();
+	expect(exit).toBe(0);
+	expect(text).toContain(
+		"\n  no run recorded of shop came to a step yet: write, send known by the file alone",
+	);
+	expect(text).not.toContain("ran in nothing recorded");
+});
+
 test("a graph, a recording or a file that is not there says what there is", async () => {
 	const why = async (text: string) =>
 		(await check(undefined, text)).answer.text;

@@ -189,10 +189,16 @@ async function stepFaults(
 					`${graph} has no step ${each}; its steps: ${served.join(", ")}`,
 				);
 	if (!runs.length) return;
-	for (const each of new Set(unknown))
+	// its runs failed before any: one line for every step the file names
+	if (!steps.size)
 		found.facts.push(
-			`${each} ran in nothing recorded of ${graph}; the steps that did: ${[...steps].join(", ")}`,
+			`no run recorded of ${graph} came to a step yet: ${[...new Set(unknown)].join(", ")} known by the file alone`,
 		);
+	else
+		for (const each of new Set(unknown))
+			found.facts.push(
+				`${each} ran in nothing recorded of ${graph}; the steps that did: ${[...steps].join(", ")}`,
+			);
 	if (
 		final &&
 		final.step !== step &&
