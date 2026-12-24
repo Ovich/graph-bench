@@ -99,7 +99,12 @@ const jumped: RunDetail = {
 	address: `${JUMP_GRAPH}/r1`,
 };
 
-async function standInForTheReadApi(page: Page, activity: ActivityRow[] = []) {
+async function standInForTheReadApi(
+	page: Page,
+	activity: ActivityRow[] = [],
+	/** The runs its records say there are: a page that lands goes to the newest. */
+	runs: RunDetail[] = [],
+) {
 	// The live seq and Activity are stood in too: whatever this machine serves (an instance attaches localhost:2024
 	// at its start) never ticks the page or moves it while the held answer is awaited.
 	await page.route("**/api/live", (route) =>
@@ -115,6 +120,7 @@ async function standInForTheReadApi(page: Page, activity: ActivityRow[] = []) {
 		const real = (await (await route.fetch()).json()) as InstanceState;
 		const state: InstanceState = {
 			...real,
+			runs,
 			servers: [
 				{
 					url: "http://127.0.0.1:9",
@@ -346,7 +352,7 @@ test("a reload keeps the place, run and tool the hash names", async ({
 	page,
 }) => {
 	const { gbench } = scratchBench("gbench-e2e-reload-");
-	// The newest act is the jump graph's run: a page that follows lands there.
+	// The newest run and the newest act are the jump graph's: a page that follows lands there.
 	const newestAct: ActivityRow = {
 		seq: 1,
 		at: "2026-12-05T07:56:00.000Z",
@@ -363,7 +369,12 @@ test("a reload keeps the place, run and tool the hash names", async ({
 		const opened = JSON.parse(gbench("--json").stdout) as {
 			data: { url: string };
 		};
-		await standInForTheReadApi(page, [newestAct]);
+		// with none on record the page opens on Experiments (runs-cases-waves#D36)
+		await standInForTheReadApi(
+			page,
+			[newestAct],
+			[older, newer, { ...jumped, startedAt: newestAct.at }],
+		);
 		await page.goto(opened.data.url);
 		await expect(page.getByTestId("graph-name")).toHaveText(JUMP_GRAPH);
 		await page.getByTestId(`sidebar-graph-${GRAPH}`).click();

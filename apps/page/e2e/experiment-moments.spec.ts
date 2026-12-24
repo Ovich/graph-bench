@@ -92,8 +92,12 @@ test("before a version the original is open by itself, its cases as they are pla
 		const panel = page.getByTestId("panel-version");
 		await expect(panel).toContainText("your app as it is today");
 		await expect(panel.locator("[data-case]")).toHaveCount(3);
-		await expect(panel.locator("[data-case]").last()).not.toContainText(
-			"replay",
+		// the one no replay was asked for stands with those not tried, as a version's do (runs-cases-waves#D37)
+		await expect(panel.locator('[data-stand="not tried"]')).toHaveText(
+			"Not tried by the original · 1",
+		);
+		await expect(panel.locator("[data-case]").last()).toContainText(
+			"not replayed, not judged",
 		);
 		const first = panel.locator('[data-pair="p1"]');
 		await first.focus();
@@ -491,17 +495,23 @@ test("a version's boxes are level, one bar or several; a version stopped is no h
 							const inset = segment
 								? Number.parseFloat(getComputedStyle(segment, "::before").top)
 								: 0;
-							return [
-								top(box.querySelector("b")),
-								top(box.querySelector(".count")),
-								top(segment ?? box.querySelector("i")) + inset,
-							].join(" ");
+							const bar = segment ?? box.querySelector("i");
+							return {
+								name: top(box.querySelector("b")),
+								count: top(box.querySelector(".count")),
+								isToCome: box.classList.contains("next"),
+								...(bar ? { bar: top(bar) + inset } : {}),
+							};
 						}),
 					);
-					expect(
-						new Set(levels).size,
-						`${place} ${viewport.width}: ${levels.join(" | ")}`,
-					).toBe(1);
+					// one to come has no bar yet (runs-cases-waves#D36)
+					for (const { isToCome, bar } of levels)
+						expect(bar === undefined, place).toBe(isToCome);
+					for (const part of ["name", "count", "bar"] as const)
+						expect(
+							new Set(levels.flatMap((each) => each[part] ?? [])).size,
+							`${part} ${place} ${viewport.width}: ${levels.map((each) => each[part]).join(" | ")}`,
+						).toBe(1);
 				}
 			}
 			await page.setViewportSize({ width: 1920, height: 950 });
@@ -525,16 +535,8 @@ test("a version's boxes are level, one bar or several; a version stopped is no h
 				"clear of its row's end",
 			).toBeGreaterThan(5);
 			await page.goto(`${url}#exp:2/original`);
-			const delta = page.locator(".xp-band-grid > .delta");
-			await expect(delta).toHaveText("Δ");
-			expect(
-				await delta.evaluate(
-					(head) =>
-						(head.parentElement?.getBoundingClientRect().right ?? 0) -
-						head.getBoundingClientRect().right,
-				),
-				"the original's Δ at its band's end, nothing judged",
-			).toBeLessThan(1);
+			// two replays of the same code have no difference to go by (runs-cases-waves#D36)
+			await expect(page.locator(".xp-band-grid > .delta")).toHaveText("");
 			await page.goto(`${url}#exp:1/v3`);
 			await page.locator(".interval-cell").first().hover();
 			const band = page.locator('[data-component="IntervalTip"] strong').last();
@@ -751,7 +753,12 @@ test("F18: a replay's long texts and the JSON in them stay inside its card, side
 					await page.setViewportSize({ width, height: 900 });
 					await page.goto(`${url}#exp:1/original/p2`);
 					const sides = page.locator('[data-component="PairSide"]');
-					await expect(sides).toHaveCount(3);
+					const heads = sides.locator("header b");
+					// the original's replays two and two, as its judges have them (runs-cases-waves#D23)
+					await expect(heads).toHaveText([
+						"original · replay 1",
+						"original · replay 2",
+					]);
 					if (at === 1)
 						for (const button of await sides.getByText("expand all").all())
 							await button.click();
@@ -792,6 +799,13 @@ test("F18: a replay's long texts and the JSON in them stay inside its card, side
 						),
 						`values squeezed, output ${at} at ${width}`,
 					).toBe(0);
+					// the third is never lost: one step on, by itself, with why nothing stands beside it
+					await page.getByRole("button", { name: "next pair" }).click();
+					await expect(page).toHaveURL(/\/original\/p3$/);
+					await expect(heads.first()).toHaveText("original · replay 3");
+					await expect(sides.nth(1)).toContainText(
+						"No second replay to judge it against.",
+					);
 				}
 			},
 			(answer) => {
@@ -918,6 +932,9 @@ test("D40: left open on a version, the page opens the next as it starts, Back re
 			);
 			const row = page.getByTestId("version-v4");
 			const offered = page.getByTestId("version-started");
+			const line = page.getByTestId("now-line");
+			const V4_STARTED =
+				/^v4 has started: 12 of 27 replaysfor \d+ h \d+ mingo to v4$/;
 			const openedAt = async (address: string) => {
 				hasStarted = false;
 				await page.goto("about:blank");
@@ -926,7 +943,12 @@ test("D40: left open on a version, the page opens the next as it starts, Back re
 				await expect(row).toHaveCount(0);
 			};
 
+			const panelsTop = () =>
+				page
+					.locator(".xp-panels")
+					.evaluate((panels) => panels.getBoundingClientRect().top);
 			await openedAt("#exp:1/v3");
+			const topBefore = await panelsTop();
 			hasStarted = true;
 			await expect(page).toHaveURL(/#exp:1\/v4$/);
 			await expect(row).toHaveAttribute("aria-current", "true");
@@ -943,11 +965,13 @@ test("D40: left open on a version, the page opens the next as it starts, Back re
 			await expect(page).toHaveURL(/#exp:1\/v3$/);
 			await page.waitForTimeout(1_000);
 			await expect(page, "back on v3 it stays").toHaveURL(/#exp:1\/v3$/);
-			await expect(offered).toHaveCount(0);
+			// the line speaks of another version than the one open: it ends in the way to it, and nothing under it moves
+			await expect(line).toHaveText(V4_STARTED);
+			expect(await panelsTop()).toBe(topBefore);
 
 			await openedAt("#exp:1/compare:13/p6");
 			hasStarted = true;
-			await expect(offered).toHaveText("v4 has started go to v4");
+			await expect(line).toHaveText(V4_STARTED);
 			await expect(page).toHaveURL(/\/p6$/);
 			await page.screenshot({
 				path: test.info().outputPath("version-offered-1536.png"),

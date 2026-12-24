@@ -5,7 +5,6 @@
 	width: 8px;
 	cursor: col-resize;
 	touch-action: none;
-	outline: none;
 }
 .menu-edge::after {
 	content: "";

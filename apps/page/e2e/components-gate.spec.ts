@@ -490,8 +490,7 @@ test("the shell and the tools carry every named component", async ({
 	await page.keyboard.press("Escape");
 	await expect(page.getByTestId("panel-case")).toBeHidden();
 	await expect(page.getByTestId("address-bar")).toContainText("compare:1");
-	// the rubric opens on the experiment's own screen
-	await goTo(page, "exp:1/setup");
+	// the rubric opens on the experiment's own screen, the only one it has (runs-cases-waves#D36)
 	await page.getByRole("button", { name: "Rubric", exact: true }).click();
 	await seen(page, "experiments");
 	await goTo(page, "exp:1/calibration");
