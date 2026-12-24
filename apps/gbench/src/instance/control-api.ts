@@ -171,6 +171,30 @@ function isToldSinceLastAct(
 	return false;
 }
 
+/** An answer's row in the Activity, unless it says there what it says already. */
+export function noteInActivity(
+	context: InstanceContext,
+	verb: VerbName,
+	command: string,
+	answer: VerbAnswer,
+	sentWords?: string,
+): void {
+	const { activity } = context.records;
+	// T151b: what the bench said once, in the Activity before the verb that may say it
+	activity.addSaidOnce();
+	const act = isAct(verb, answer);
+	const text = answer.said ?? sentWords ?? activitySummaryOf(verb, answer);
+	// D2-11: a read again and again says once what it says, and an answer that tells nothing says nothing
+	if (!answer.unsaid && (act || !isToldSinceLastAct(context, text)))
+		activity.add({
+			kind: "verb",
+			act,
+			...addressedPlace(answer.address),
+			command,
+			text,
+		});
+}
+
 export async function answerVerb(
 	context: InstanceContext,
 	verb: VerbName,
@@ -190,22 +214,13 @@ export async function answerVerb(
 		),
 	);
 	try {
-		// T151b: what the bench said once, in the Activity before the verb that may say it
-		context.records.activity.addSaidOnce();
-		const act = isAct(verb, answer);
-		const text =
-			answer.said ??
-			sentWordsOf(context, request, answer) ??
-			activitySummaryOf(verb, answer);
-		// D2-11: a read again and again says once what it says, and an answer that tells nothing says nothing
-		if (!answer.unsaid && (act || !isToldSinceLastAct(context, text)))
-			context.records.activity.add({
-				kind: "verb",
-				act,
-				...addressedPlace(answer.address),
-				command,
-				text,
-			});
+		noteInActivity(
+			context,
+			verb,
+			command,
+			answer,
+			sentWordsOf(context, request, answer),
+		);
 	} catch (error) {
 		// the answer is worth more than its line in the activity
 		logged(context, `${verb} not noted in the activity`, error);
