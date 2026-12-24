@@ -102,7 +102,7 @@ const FILE_FORM = `  person:                        # decided by the person; any
       delivery day first: { check: ./checks/day-first.mjs }
     read: ./readers/reply.mjs    # optional: what a judge reads of the step, where its output as it is isn't enough
     at the final step: { better: …, must not worsen: …, read: ./readers/sent.mjs }   # its own criteria and its own reader
-    references: ./references.yaml  # optional: what a good answer holds; read by checks alone
+    references: ./references.yaml  # optional: what a good output holds; read by checks alone
     good enough: <when to stop>
     how it gets there: <how a change at work_on is seen at final, where try finds no case using it>
     disputed: [<case>, …]        # where it is unclear what is right: results with and without them

@@ -2,7 +2,7 @@
 
 A local bench for LangGraph apps, in Python or JS.
 
-It records what your graphs do, down to each model call, with its cost and its prompt cache. And it tells you whether a change of your code made the answers better: it replays your recorded runs on the old code and on the new, and has the answers judged side by side by judges that don't know which is which.
+It records what your graphs do, down to each model call, with its cost and its prompt cache. And it tells you whether a change of your code made the outputs better: it replays your recorded runs on the old code and on the new, and has the outputs judged side by side by judges that don't know which is which.
 
 You rarely run it yourself. A coding agent does, with the `gbench` command: you give it a goal and a budget, it works on its own and tells you what it found. You look at a page on your machine when you want to.
 
@@ -70,7 +70,7 @@ gbench finish v2 --confirm --cases 8 # check it on cases no version was tried on
 gbench finish                        # end it, and write the report
 ```
 
-`experiment.yaml` says what you want to see, which graph or step to improve, and, once you have read answers, what to ask of them; `gbench start --help` shows one whole. The bench serves each version itself, from a copy of its commit with the packages of your lockfile, so your folder is never touched. The judges are fresh Claude agents that the skill launches, on your Claude subscription. The replays call your models with your project's own key, within the budget you set: `gbench budget 5 --ok 'up to $5'`.
+`experiment.yaml` says what you want to see, which graph or step to improve, and, once you have read outputs, what to ask of them; `gbench start --help` shows one whole. The bench serves each version itself, from a copy of its commit with the packages of your lockfile, so your folder is never touched. The judges are fresh Claude agents that the skill launches, on your Claude subscription. The replays call your models with your project's own key, within the budget you set: `gbench budget 5 --ok 'up to $5'`.
 
 ## An app with no Agent Server
 
