@@ -12,6 +12,7 @@ import { FactsTip } from "../lib/facts-tip";
 import { identifierOf } from "./criterion-name";
 import {
 	figureOf,
+	intervalNeedOf,
 	intervalWordsOf,
 	placesOf,
 	resultOf,
@@ -52,8 +53,8 @@ export function readsAs(verdict: CriterionVerdict): string {
 	const { moved, n, cases, needed, noVerdict, replays, standing } = verdict;
 	if (noVerdict) return `Not judged: ${noVerdict}.`;
 	if (standing === "not judged yet") return "Not judged yet.";
-	if (replays)
-		return `Fewer than ${needed} conversations judged: how many replays went better and worse.`;
+	// what few cases mean is said once, over the questions
+	if (replays) return "";
 	if (standing === "tied")
 		return "Same: the outputs were identical on every pair.";
 	const { low = 0, high = 100 } = placesOf(verdict) ?? {};
@@ -103,17 +104,17 @@ export function IntervalTip(props: {
 	const { verdict, cases, a, b } = props;
 	const { spread, replays } = verdict;
 	const isItself = a === b;
-	const interval = intervalWordsOf(verdict);
+	const interval = intervalNeedOf(verdict) ? "" : intervalWordsOf(verdict);
+	const why = isItself ? "" : readsAs(verdict);
 	const { word } = resultOf(verdict);
 	const went = isItself ? undefined : wentTold(verdict, cases);
-	const result =
-		interval && !replays ? (
-			<>
-				<strong>{figureOf(verdict)}</strong> ({interval})
-			</>
-		) : (
-			word
-		);
+	const result = interval ? (
+		<>
+			<strong>{figureOf(verdict)}</strong> ({interval})
+		</>
+	) : (
+		word
+	);
 	return (
 		<FactsTip
 			component="IntervalTip"
@@ -143,12 +144,12 @@ export function IntervalTip(props: {
 							},
 						]
 					: []),
-				...(isItself ? [] : [{ name: "reads", says: readsAs(verdict) }]),
+				...(why ? [{ name: "reads", says: why }] : []),
 				...(went ? [{ name: replays ? "replays" : "cases", says: went }] : []),
 			]}
 			{...(isItself && !spread
 				? {
-						foot: `Fewer than ${verdict.needed} conversations judged: too few for a noise band.`,
+						foot: "A noise band needs 2 cases.",
 					}
 				: {})}
 		/>

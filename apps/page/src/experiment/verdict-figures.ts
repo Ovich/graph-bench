@@ -66,6 +66,16 @@ export function figureOf(verdict: OverviewVerdict): string {
 	return interval ? scoreWordOf(verdict, interval.value) : "";
 }
 
+/** `needs 2 cases`: on one, how far it could vary is not known (runs-cases-waves#D25). */
+export const intervalNeedOf = ({
+	n,
+	cases,
+	replays,
+}: Pick<OverviewVerdict, "n" | "cases" | "replays">): string | undefined =>
+	replays && n === 1
+		? `needs 2 ${cases === n ? "cases" : "conversations"}`
+		: undefined;
+
 /** `−10 to +100`; "" before it is judged. */
 export function intervalWordsOf(verdict: OverviewVerdict): string {
 	const interval = verdict.winRate ?? verdict.difference;
@@ -114,15 +124,15 @@ export const besideWordsOf = (
 		? undefined
 		: `Against ${beside}: ${there}.`;
 
-/** A mark's tooltip: `kind: can't tell. Score 47 %, confidence interval 34 to 60 %.`; under six conversations no score or
+/** A mark's tooltip: `kind: can't tell. Score 47 %, confidence interval 34 to 60 %.`; on one case no
  * interval; with no verdict, why. */
 export function toldOf(verdict: OverviewVerdict): string {
 	const named = `${identifierOf(verdict.reading)}: ${resultOf(verdict).word}`;
 	if (verdict.noVerdict) return `${named}. ${verdict.noVerdict}`;
-	if (verdict.replays) return `${named}.`;
+	const need = intervalNeedOf(verdict);
 	return `${named}.${
 		figureOf(verdict)
-			? ` Score ${figureOf(verdict)}, confidence interval ${intervalWordsOf(verdict)}.`
+			? ` Score ${figureOf(verdict)}, confidence interval ${need ?? intervalWordsOf(verdict)}.`
 			: ""
 	}`;
 }
@@ -132,7 +142,6 @@ const STANDING_TOLD: Record<string, string> = {
 	worse: "Worse, beyond what chance would give.",
 	"no loss seen": "No case got worse.",
 	"no clear difference": "Inconclusive: no clear difference either way.",
-	"too few cases": "Too few cases for a result.",
 	tied: "The outputs were identical on every pair.",
 	"not judged yet": "Not judged yet.",
 };

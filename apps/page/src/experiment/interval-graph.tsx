@@ -12,6 +12,7 @@ import { identifierOf } from "./criterion-name";
 import { IntervalTip } from "./interval-tips";
 import {
 	figureOf,
+	intervalNeedOf,
 	intervalWordsOf,
 	placesOf,
 	resultOf,
@@ -58,7 +59,7 @@ const NoiseBand = ({ verdict }: { verdict: Verdict }) => {
 	);
 };
 
-/** The graph: its axis always, the noise band where there is one, the interval from the sixth conversation on; the band by
+/** The graph: its axis always, the noise band where there is one, the interval from the second case on; the band by
  * itself for the original, which has no result. */
 export function IntervalPlot(props: {
 	verdict: Verdict | undefined;
@@ -69,7 +70,7 @@ export function IntervalPlot(props: {
 	title?: string | undefined;
 }) {
 	const { verdict } = props;
-	const hasBar = verdict && !props.isBandAlone && !verdict.replays;
+	const hasBar = verdict && !props.isBandAlone && !intervalNeedOf(verdict);
 	const places = hasBar ? placesOf(verdict) : undefined;
 	return (
 		<span
@@ -100,27 +101,10 @@ export const ListedInterval = (props: {
 /** Its cell holds room for the widest interval before any is there: nothing beside it moves. */
 const WIDEST_INTERVAL = "−100 to +100";
 
-/** `1 of 1`: the conversations judged of those it is read on, the picked cases' until one of the others is judged. */
-function judgedWordsOf(
-	{ n, picked }: CriterionVerdict,
-	cases: readonly CaseSummary[],
-	conversations: number,
-): string {
-	if (n || !picked?.deltas.length) return `${n} of ${conversations}`;
-	const countIn = (its: readonly CaseSummary[]) =>
-		new Set(its.map((each) => each.conversation ?? each.case)).size;
-	const judged = new Set(picked.deltas.map((each) => each.case));
-	return `${countIn(cases.filter((each) => judged.has(each.case)))} of ${countIn(cases.filter((each) => each.picked))}`;
-}
-
-/** A question's interval in the results: its words, then the graph; under six conversations how many are judged. */
+/** A question's interval in the results: its words, then the graph; on one case what it needs (runs-cases-waves#D25). */
 export function IntervalCell(props: {
 	verdict: CriterionVerdict;
-	/** The conversations judged or still to be. */
-	conversations: number;
 	cases: readonly CaseSummary[];
-	/** The picked ones too. */
-	allCases: readonly CaseSummary[];
 	a: string;
 	b: string;
 	isMain: boolean;
@@ -131,12 +115,8 @@ export function IntervalCell(props: {
 	const isItself = a === b;
 	// an answer in and more to come says nothing yet: the axis alone
 	const isBandAlone = isItself || !hasResult(verdict);
-	const words = isBandAlone || verdict.replays ? "" : intervalWordsOf(verdict);
-	// with nothing judged fewer than six are, however many will be
-	const isFew =
-		isMain &&
-		!isItself &&
-		(verdict.replays !== undefined || verdict.standing === "not judged yet");
+	const need = isBandAlone ? undefined : intervalNeedOf(verdict);
+	const words = isBandAlone || need ? "" : intervalWordsOf(verdict);
 	return (
 		<Explained
 			className={`interval-cell${isMain ? " deciding" : ""}`}
@@ -144,16 +124,13 @@ export function IntervalCell(props: {
 				`${identifierOf(verdict.reading)}:`,
 				words
 					? `${figureOf(verdict)}, confidence interval ${words}`
-					: "confidence interval",
+					: ["confidence interval", need].filter(Boolean).join(" "),
 			].join(" ")}
 			says={<IntervalTip verdict={verdict} cases={props.cases} a={a} b={b} />}
 			onPress={props.onCases}
 		>
-			{isFew ? (
-				<span className="too-few">
-					too few <span>conversations </span>·{" "}
-					{judgedWordsOf(verdict, props.allCases, props.conversations)} judged
-				</span>
+			{need ? (
+				<span className="interval-need">{need}</span>
 			) : (
 				<>
 					<span className="interval-words" data-room={WIDEST_INTERVAL}>

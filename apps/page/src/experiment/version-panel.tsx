@@ -415,6 +415,7 @@ export function VersionPanel(props: {
 					commit={version.commit}
 				/>
 			)}
+			{detail.fewCases && <p className="banner few-cases">{detail.fewCases}</p>}
 			{questions.size > 0 && (
 				<div className="xp-block">
 					<CriterionGrid

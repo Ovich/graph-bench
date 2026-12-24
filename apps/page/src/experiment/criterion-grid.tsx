@@ -35,6 +35,7 @@ import {
 	resultOf,
 	scoreToldOf,
 } from "./verdict-figures";
+import { Tag } from "./verdict-parts";
 
 /** `3/3` as people read it: `3 of 3 replays`. */
 const ofWords = (told: string) =>
@@ -155,11 +156,10 @@ export function criterionColumnsOf(
 	const isItself = a === b;
 	const countOf = (way: Way) => (verdict: CriterionVerdict) =>
 		!isItself && <Count {...{ way, verdict, detail, choice, onShow }} />;
-	/** Too few conversations have replays counted, and no score (runs-cases-waves#D5). */
 	const scored =
 		(cell: (verdict: CriterionVerdict) => ReactNode) =>
 		(verdict: CriterionVerdict) =>
-			!isItself && !verdict.replays && withResult(cell)(verdict);
+			!isItself && withResult(cell)(verdict);
 	const resultCell = withResult((verdict) => {
 		const { word, mark, tone } = resultOf(verdict);
 		return (
@@ -231,7 +231,13 @@ export function criterionColumnsOf(
 		},
 		{
 			key: "result",
-			head: "Result",
+			head: verdictsOf(detail).some(({ isPicked }) => isPicked) ? (
+				<>
+					Result <Tag title="On the cases picked by name">picked</Tag>
+				</>
+			) : (
+				"Result"
+			),
 			room: 116,
 			...(form === "uncounted"
 				? { least: RESULT_LEAST, givesWay: 1, isTwoLines: true }
@@ -264,9 +270,7 @@ export function criterionColumnsOf(
 				<span className="interval-room">
 					<IntervalCell
 						verdict={verdict}
-						conversations={detail.conversations}
 						cases={cases}
-						allCases={detail.cases}
 						a={a}
 						b={b}
 						isMain={verdict.reading === main}

@@ -199,6 +199,9 @@ export interface ComparisonDetail {
 	conversations: number;
 	/** For each question that must not worsen and reads neither better nor worse: how many of those counted could be down. */
 	couldHide?: Record<string, number>;
+	/** On fewer than six cases, once its judges are done: what that means and what to do, in one sentence, as show says it
+	 * (runs-cases-waves#D25). */
+	fewCases?: string;
 	/** Those of its questions asked as they were at the start, beside those in force: what confirms a version reads both. */
 	firstAsked?: string[];
 	/** Each LLM-graded criterion's judge against the person's labels, by criterion; none on a self-check. */

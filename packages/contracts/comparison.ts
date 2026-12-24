@@ -278,6 +278,8 @@ export interface CriterionVerdict {
 	replays?: ReplaysWent;
 	/** The cases picked by name, told beside the verdict, which never counts them (runs-cases-waves#D5). */
 	picked?: ReplaysWent & { deltas: { case: string; delta: number }[] };
+	/** What it reads, counts and scores is the picked cases' alone: the comparison has no others (runs-cases-waves#D25). */
+	isPicked?: true;
 	/** Why there is no verdict: its reader or its check found nothing in any output of one side (runs-cases-waves#D11). */
 	noVerdict?: string;
 	/** On the original against itself, a yes or no question: how many of its replays judged are a yes. */

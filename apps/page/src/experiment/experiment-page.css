@@ -392,6 +392,13 @@
 .xp-block {
 	margin-bottom: 22px;
 }
+/* what few cases mean, over the questions: the page's own notice, within the panel */
+.xp .few-cases {
+	margin: 0 0 12px;
+	padding: 7px 12px;
+	border: 0;
+	border-radius: var(--r);
+}
 .xp-scale {
 	margin: 0;
 	padding-left: 20px;
