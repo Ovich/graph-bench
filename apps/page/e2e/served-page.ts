@@ -1,0 +1,84 @@
+// The page of a bench of its own, under a scratch HOME, its experiments' answers stood in for; and what the page cuts.
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import type { Page } from "@playwright/test";
+
+const entry = resolve(import.meta.dirname, "../../gbench/src/main.ts");
+
+export const VIEWPORTS = [
+	{ width: 1920, height: 950 },
+	{ width: 1536, height: 730 },
+];
+
+export async function openedOn(
+	page: Page,
+	/** What it answers at a path of its experiments, as JSON; none, it is not there. */
+	answerOf: (path: string) => string | undefined,
+	visit: (url: string) => Promise<void>,
+) {
+	const home = mkdtempSync(join(tmpdir(), "gbench-moments-"));
+	const project = join(home, "project");
+	mkdirSync(project);
+	const gbench = (...args: string[]) =>
+		spawnSync("bun", [entry, ...args], {
+			cwd: project,
+			windowsHide: true,
+			env: {
+				...process.env,
+				HOME: home,
+				USERPROFILE: home,
+				GBENCH_HOME: join(home, "bench-home"),
+				GBENCH_NO_HUB: "1",
+				GBENCH_NO_DISCOVER: "1",
+			},
+			encoding: "utf8",
+			timeout: 45_000,
+		});
+	try {
+		const opened = JSON.parse(gbench("--json").stdout) as {
+			data: { url: string };
+		};
+		await page.route("**/api/live", (route) =>
+			route.fulfill({
+				contentType: "text/event-stream",
+				body: 'retry: 600000\ndata: {"seq":1}\n\n',
+			}),
+		);
+		await page.route("**/api/activity*", (route) =>
+			route.fulfill({ json: [] }),
+		);
+		await page.route(/\/api\/(experiments|comparisons)/, (route) => {
+			const answer = answerOf(new URL(route.request().url()).pathname);
+			return answer
+				? route.fulfill({ contentType: "application/json", body: answer })
+				: route.fulfill({ status: 404, json: { error: "not found" } });
+		});
+		await visit(opened.data.url);
+	} finally {
+		await page.unrouteAll({ behavior: "ignoreErrors" });
+		gbench("--stop");
+	}
+}
+
+/** What the page cuts or scrolls sideways: its boxes that scroll, and its words wider than their cell with no way to read them whole. */
+export const overOf = (page: Page) =>
+	page.evaluate(() => {
+		const nameOf = (box: Element) =>
+			`${box.closest("[data-component]")?.getAttribute("data-component")}: ${box.className} ${box.textContent?.slice(0, 40)}`;
+		const over = (box: Element) => box.scrollWidth > box.clientWidth + 1;
+		return [
+			...(over(document.documentElement) ? ["the page"] : []),
+			...[...document.querySelectorAll(".dg, .plist, [data-pane], .xp-list")]
+				.filter(over)
+				.map(nameOf),
+			...[
+				...document.querySelectorAll(
+					'[data-component="VersionList"] .dg-row > *, [data-component="CriterionGrid"] .dg-row > *',
+				),
+			]
+				.filter(over)
+				.map(nameOf),
+		];
+	});

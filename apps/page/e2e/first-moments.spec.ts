@@ -1,0 +1,93 @@
+import type { InstanceState } from "@graph-bench/contracts";
+import { expect, test } from "@playwright/test";
+import {
+	type FirstMoment,
+	firstMoment,
+	MOMENTS,
+} from "../src/experiment/first-moments.fixture";
+import { openedOn, overOf, VIEWPORTS } from "./served-page";
+
+// The eight moments of an experiment before its first version (runs-cases-waves#D36), at the two sizes that decide, light
+// and dark: one screen, the original open on it, nothing cut, nothing sideways; what each says its unit test holds.
+test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
+
+/** The project's state with what this moment has of an app and a budget. */
+const stateAt = (
+	state: InstanceState,
+	{ hasApp, spending }: FirstMoment,
+): InstanceState => ({
+	...state,
+	project: { ...state.project, name: "shop-bot" },
+	servers: hasApp
+		? [
+				{
+					url: "http://127.0.0.1:9",
+					language: "python",
+					up: true,
+					capture: "active",
+					graphs: [{ graph_id: "support", assistant_id: "a", name: "support" }],
+				},
+			]
+		: [],
+	...(spending
+		? {
+				spending: {
+					cap: { dollars: spending.dollars, ok: "", at: "", since: "" },
+					spent: {
+						total: spending.spent,
+						experiments: spending.spent,
+						labs: 0,
+						recordings: 0,
+					},
+					left: spending.dollars - spending.spent,
+				},
+			}
+		: {}),
+});
+
+test("each moment before a version, from the project with no experiment on: the original open beside its strip, nothing cut, nothing sideways", async ({
+	page,
+}) => {
+	test.setTimeout(150_000);
+	let moment = firstMoment("installed");
+	await openedOn(
+		page,
+		(path) => {
+			if (path === "/api/experiments") return JSON.stringify(moment.overview);
+			return path === "/api/experiments/1/versions/original"
+				? JSON.stringify(moment.detail)
+				: undefined;
+		},
+		async (url) => {
+			await page.route("**/api/state", async (route) => {
+				const answer = await route.fetch();
+				await route.fulfill({ json: stateAt(await answer.json(), moment) });
+			});
+			for (const colorScheme of ["light", "dark"] as const)
+				for (const viewport of VIEWPORTS) {
+					await page.emulateMedia({ colorScheme });
+					await page.setViewportSize(viewport);
+					for (const name of MOMENTS) {
+						moment = firstMoment(name);
+						const at = `${name} ${viewport.width} ${colorScheme}`;
+						await page.goto("about:blank");
+						await page.goto(
+							`${url}#${name === "installed" ? "experiments" : "exp:1"}`,
+						);
+						const steps = page.locator('[data-component="StageSteps"]');
+						await expect(steps, at).toBeVisible();
+						await expect(steps.locator("> div"), at).toHaveCount(5);
+						await expect(page.getByTestId("now-line"), at).toBeVisible();
+						await expect.poll(() => overOf(page), { message: at }).toEqual([]);
+						await page.screenshot({
+							path: test
+								.info()
+								.outputPath(
+									`${name}-${viewport.width}x${viewport.height}-${colorScheme}.png`,
+								),
+						});
+					}
+				}
+		},
+	);
+});

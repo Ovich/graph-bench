@@ -1,7 +1,3 @@
-import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
 import type {
 	ActivityRow,
 	ComparisonDetail,
@@ -9,93 +5,28 @@ import type {
 } from "@graph-bench/contracts";
 import { expect, type Page, test } from "@playwright/test";
 import { momentAnswerOf } from "./experiment-moments";
+import { openedOn as openedPage, overOf, VIEWPORTS } from "./served-page";
 
 // An experiment at each of its moments (runs-cases-waves#D1, #D8, #D13), at the two sizes that decide, light and dark:
 // nothing cut, nothing sideways; before a version its conversations and the original's answers, then a version's result and
 // its first case in sight. The instance runs under a scratch HOME; its experiments answers are stood in for.
-const entry = resolve(import.meta.dirname, "../../gbench/src/main.ts");
-
 // scrollbars drawn, as a person sees them: Chromium headless hides them, and the room they take
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 
-async function openedOn(
+const openedOn = (
 	page: Page,
 	visit: (url: string) => Promise<void>,
 	/** The fixture's answer, as the test needs it. */
 	asAnswered = (answer: string) => answer,
-) {
-	const home = mkdtempSync(join(tmpdir(), "gbench-moments-"));
-	const project = join(home, "project");
-	mkdirSync(project);
-	const gbench = (...args: string[]) =>
-		spawnSync("bun", [entry, ...args], {
-			cwd: project,
-			windowsHide: true,
-			env: {
-				...process.env,
-				HOME: home,
-				USERPROFILE: home,
-				GBENCH_HOME: join(home, "bench-home"),
-				GBENCH_NO_HUB: "1",
-				GBENCH_NO_DISCOVER: "1",
-			},
-			encoding: "utf8",
-			timeout: 45_000,
-		});
-	try {
-		const opened = JSON.parse(gbench("--json").stdout) as {
-			data: { url: string };
-		};
-		await page.route("**/api/live", (route) =>
-			route.fulfill({
-				contentType: "text/event-stream",
-				body: 'retry: 600000\ndata: {"seq":1}\n\n',
-			}),
-		);
-		await page.route("**/api/activity*", (route) =>
-			route.fulfill({ json: [] }),
-		);
-		await page.route(/\/api\/(experiments|comparisons)/, (route) => {
-			const answer = momentAnswerOf(new URL(route.request().url()).pathname);
-			return answer
-				? route.fulfill({
-						contentType: "application/json",
-						body: asAnswered(JSON.stringify(answer)),
-					})
-				: route.fulfill({ status: 404, json: { error: "not found" } });
-		});
-		await visit(opened.data.url);
-	} finally {
-		await page.unrouteAll({ behavior: "ignoreErrors" });
-		gbench("--stop");
-	}
-}
-
-/** What the page cuts or scrolls sideways: its boxes that scroll, and its words wider than their cell with no way to read them whole. */
-const overOf = (page: Page) =>
-	page.evaluate(() => {
-		const nameOf = (box: Element) =>
-			`${box.closest("[data-component]")?.getAttribute("data-component")}: ${box.className} ${box.textContent?.slice(0, 40)}`;
-		const over = (box: Element) => box.scrollWidth > box.clientWidth + 1;
-		return [
-			...(over(document.documentElement) ? ["the page"] : []),
-			...[...document.querySelectorAll(".dg, .plist, [data-pane], .xp-list")]
-				.filter(over)
-				.map(nameOf),
-			...[
-				...document.querySelectorAll(
-					'[data-component="VersionList"] .dg-row > *, [data-component="CriterionGrid"] .dg-row > *',
-				),
-			]
-				.filter(over)
-				.map(nameOf),
-		];
-	});
-
-const VIEWPORTS = [
-	{ width: 1920, height: 950 },
-	{ width: 1536, height: 730 },
-];
+) =>
+	openedPage(
+		page,
+		(path) => {
+			const answer = momentAnswerOf(path);
+			return answer ? asAnswered(JSON.stringify(answer)) : undefined;
+		},
+		visit,
+	);
 
 test("each moment at 1920 and 1536, light and dark: nothing cut, nothing sideways, a version's result and its first case in sight", async ({
 	page,
@@ -174,7 +105,7 @@ test("before a version the original is open by itself, its cases as they are pla
 		const row = page.getByTestId("version-original");
 		await expect(row).toHaveAttribute("aria-current", "true");
 		const panel = page.getByTestId("panel-version");
-		await expect(panel).toContainText("against itself");
+		await expect(panel).toContainText("your app as it is today");
 		await expect(panel.locator("[data-case]")).toHaveCount(3);
 		await expect(panel.locator("[data-case]").last()).not.toContainText(
 			"replay",
@@ -215,7 +146,7 @@ test("the original judged against itself: a band and a segment a wave, two repla
 		const segments = panel.locator('[data-component="WaveSegments"]');
 		await expect(segments).toHaveCount(2);
 		await expect(panel.locator('[data-pair="p1"]')).toHaveText(
-			/^1 · 2≠ replay 2(≠ )?✓ → [✓✕]$/,
+			/^1 · 2differs: replay 2(differs: )?✓ → [✓✕]$/,
 		);
 		await expect(panel.locator('[data-pair="p3"]')).toHaveText(
 			/^3no pair[✓✕]$/,
@@ -866,6 +797,17 @@ test("F18: a replay's long texts and the JSON in them stay inside its card, side
 						}),
 					);
 					expect(over, `output ${at} at ${width}`).toEqual([]);
+					// however deep, a value is read in words, the tree going sideways for it
+					expect(
+						await sides.locator(".jv-tree .jv-str").evaluateAll(
+							(values) =>
+								values.filter((each) => {
+									const { width, height } = each.getBoundingClientRect();
+									return width < 100 && height > 60;
+								}).length,
+						),
+						`values squeezed, output ${at} at ${width}`,
+					).toBe(0);
 				}
 			},
 			(answer) => {
