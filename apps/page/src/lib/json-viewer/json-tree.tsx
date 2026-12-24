@@ -84,8 +84,13 @@ const emptyText = (value: unknown) =>
 export const asWritten = (value: unknown): string =>
 	typeof value === "string" ? value : JSON.stringify(value ?? null, null, 2);
 
-export function copyText(text: string) {
-	navigator.clipboard?.writeText(text).catch(() => undefined);
+/** Whether the browser let it be copied. */
+export async function copyText(text: string): Promise<boolean> {
+	if (!navigator.clipboard) return false;
+	return navigator.clipboard.writeText(text).then(
+		() => true,
+		() => false,
+	);
 }
 
 function CopyActions(props: { value: unknown; path: string }) {

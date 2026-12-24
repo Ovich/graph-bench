@@ -224,14 +224,10 @@ export function useCaseChoice(
 		};
 	const ranks = opened.current.ranks?.at;
 	const waves = useMemo(() => {
-		const kept: Map<string, PairRow[]> = Map.groupBy(
+		const kept = Map.groupBy(
 			pairsKept(filter, pairs, cases),
 			(row) => row.case,
 		);
-		// played, and no replay of it asked yet
-		if ("all" in filter)
-			for (const { case: name } of cases)
-				if (!kept.has(name)) kept.set(name, []);
 		const rankOf = (name: string) => ranks?.get(name) ?? ranks?.size ?? 0;
 		return inWaves(
 			[...kept].sort(([one], [other]) => rankOf(one) - rankOf(other)),
@@ -380,6 +376,12 @@ export function CaseList(props: {
 	threads: number;
 	/** The experiment's other cases: in no count, no order and no filter of these. */
 	untried?: readonly UntriedCase[] | undefined;
+	/** The cases the line at work runs. */
+	inRound?: readonly string[] | undefined;
+	/** What to say to the agent for the rest of the cases. */
+	ask?: string | undefined;
+	/** Nothing more will run. */
+	isEnded?: boolean;
 	a: string;
 	b: string;
 	/** What its pairs with no answer yet say. */
@@ -393,7 +395,7 @@ export function CaseList(props: {
 }) {
 	const { pairs, a, b, cases, shown } = props;
 	const { order, waves, filter } = props.choice;
-	const { untried = [] } = props;
+	const { inRound = [] } = props;
 	const list = useRef<HTMLDivElement>(null);
 	const bandBox = useRef<HTMLDivElement>(null);
 	// the band's height, which a pair brought into view keeps clear of, and the cases' width, which says names or numbers
@@ -420,12 +422,16 @@ export function CaseList(props: {
 		);
 	}, [shown, b, band]);
 	const isOriginal = a === b;
+	// the original's own list holds every case from the moment it is played: those with no replay asked are its rest
+	const untried = isOriginal
+		? cases.filter(({ case: name }) => !pairs.some((row) => row.case === name))
+		: (props.untried ?? []);
 	// of the original, a replay left over is read on nothing
 	const readings = readingsOf(pairs);
 	const names = readings.map(({ reading }) => reading);
 	const picked = cases.filter((each) => each.picked);
 	const first = Math.max(
-		nameWidthOf(cases.map((each) => each.case)) +
+		nameWidthOf([...cases, ...untried].map((each) => each.case)) +
 			(picked.length ? PICKED_WORD : 0),
 		leadWidthOf(a, b),
 	);
@@ -459,10 +465,11 @@ export function CaseList(props: {
 				? props.mainQuestion
 				: undefined;
 	const counted = pairs.filter((row) => !row.onLaterRubric);
-	const countedCases = new Set(counted.map((row) => row.case)).size;
-	// the original's are counted from the moment they are played
-	const caseCount = isOriginal ? cases.length : countedCases;
-	const laterCount = new Set(pairs.map((row) => row.case)).size - countedCases;
+	const caseCount = new Set(counted.map((row) => row.case)).size;
+	const laterCount = new Set(pairs.map((row) => row.case)).size - caseCount;
+	/** What a round under way runs is the newest wave. */
+	const newest = Math.max(0, ...waves.map(({ n = 0 }) => n));
+	const hasUntried = untried.length > 0 && "all" in filter;
 	return (
 		<section
 			data-component="NodeCases"
@@ -477,7 +484,7 @@ export function CaseList(props: {
 					"--wide": `${casesWide(first, leasts)}px`,
 					"--first": `${first}px`,
 					"--delta": `${DELTA}px`,
-					"--rows": Math.ceil(pairs.length / Math.max(1, caseCount)),
+					"--rows": Math.ceil(counted.length / Math.max(1, caseCount)),
 				} as CSSProperties
 			}
 		>
@@ -507,9 +514,17 @@ export function CaseList(props: {
 					</Explained>
 				</h3>
 				<span className="xp-faint">
-					{untried.length
-						? `${caseCount} of ${caseCount + laterCount + untried.length} cases tried`
-						: `${countedWordsOf(caseCount, picked.length, props.threads)}${replaysWordsOf(counted)}`}
+					{inRound.length
+						? [
+								`${inRound.length} in this round`,
+								untried.length &&
+									`${untried.length} ${isOriginal ? "not replayed" : `not tried by ${b}`} yet`,
+							]
+								.filter(Boolean)
+								.join(" · ")
+						: untried.length
+							? `${caseCount} of ${caseCount + laterCount + untried.length} cases ${isOriginal ? "replayed" : "tried"}`
+							: `${countedWordsOf(caseCount, picked.length, props.threads)}${replaysWordsOf(counted)}`}
 					{laterCount > 0 && ` · ${laterCount} more ${ON_LATER_RUBRIC}`}
 				</span>
 				<span className="picks">
@@ -534,9 +549,8 @@ export function CaseList(props: {
 				b={b}
 			/>
 			<div className="plist" data-component="CasePick" ref={list}>
-				{waves.map(({ n, byCase }, at) => (
-					// biome-ignore lint/suspicious/noArrayIndexKey: a wave is its place, never moved
-					<Fragment key={at}>
+				{waves.map(({ n, byCase }) => (
+					<Fragment key={n ?? 0}>
 						{n !== undefined && <WaveBand n={n} byCase={byCase} />}
 						{byCase.map(([name, rows]) => (
 							<CaseGrid
@@ -549,17 +563,26 @@ export function CaseList(props: {
 								b={b}
 								unanswered={props.unanswered}
 								isCompact={isCompact}
+								isInRound={
+									inRound.includes(name) && (n === undefined || n === newest)
+								}
 								{...(rows.some(({ id }) => id === shown) ? { shown } : {})}
 								onPair={props.onPair}
 							/>
 						))}
 					</Fragment>
 				))}
+				{hasUntried && (
+					<CasesUntried
+						version={b}
+						untried={untried}
+						tried={caseCount}
+						isEnded={props.isEnded ?? false}
+						ask={props.ask}
+					/>
+				)}
 			</div>
 			<SidewaysBar of={list} />
-			{untried.length > 0 && "all" in filter && (
-				<CasesUntried version={b} untried={untried} />
-			)}
 		</section>
 	);
 }

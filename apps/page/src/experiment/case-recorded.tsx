@@ -45,7 +45,8 @@ export function CaseAsked({ recorded }: { recorded: CaseRecorded }) {
  * already known by those words. */
 export function CaseSaid(props: {
 	recorded: CaseRecorded;
-	onPress: () => void;
+	/** None where there is no pair to open yet. */
+	onPress?: () => void;
 }) {
 	const { title, opens, said, turn, turns, at } = props.recorded;
 	if (!said || (!title && said === opens)) return null;
@@ -66,7 +67,7 @@ export function CaseSaid(props: {
 					]}
 				/>
 			}
-			onPress={props.onPress}
+			{...(props.onPress ? { onPress: props.onPress } : {})}
 		>
 			{words}
 		</Explained>

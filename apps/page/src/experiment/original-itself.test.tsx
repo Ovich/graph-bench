@@ -108,7 +108,7 @@ test("from the list and at its own address an experiment without a version opens
 test("the cases played stand under the questions before any replay, each with what was said", () => {
 	const html = panelOf({});
 	expect(html).toContain('data-component="CriterionGrid"');
-	expect(textOf(html)).toContain("Cases 2 cases");
+	expect(textOf(html)).toContain("Cases 0 of 2 cases replayed");
 	expect(html.match(/data-component="CaseGrid"/g)).toHaveLength(2);
 	expect(textOf(html)).toContain("“said in c2”");
 	expect(html).not.toContain("data-pair=");

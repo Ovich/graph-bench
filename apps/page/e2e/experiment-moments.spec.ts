@@ -211,7 +211,7 @@ test("the original judged against itself: a band and a segment a wave, two repla
 		await page.goto(`${url}#exp:1/original`);
 		const panel = page.getByTestId("panel-version");
 		const bands = panel.locator('[data-component="WaveBand"]');
-		await expect(bands).toHaveText(["Wave 1", "Wave 2"]);
+		await expect(bands).toHaveText(["Wave 2", "Wave 1"]);
 		const segments = panel.locator('[data-component="WaveSegments"]');
 		await expect(segments).toHaveCount(2);
 		await expect(panel.locator('[data-pair="p1"]')).toHaveText(
@@ -227,7 +227,7 @@ test("the original judged against itself: a band and a segment a wave, two repla
 		).toHaveCount(0);
 		await segments
 			.last()
-			.getByRole("button", { name: /^Wave 2/ })
+			.getByRole("button", { name: /^Wave 1/ })
 			.click();
 		await expect(bands.last()).toBeFocused();
 		await expect(bands.last()).toBeInViewport();
