@@ -83,7 +83,6 @@ function verdictsShown(
 					n: each.n,
 					cases: each.cases,
 					moved: each.moved,
-					needed: each.needed,
 					...(each.went ? { went: each.went } : {}),
 					...(each.noVerdict ? { noVerdict: each.noVerdict } : {}),
 					...(each.winRate ? { winRate: each.winRate } : {}),

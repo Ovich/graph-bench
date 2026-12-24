@@ -7,6 +7,7 @@ import {
 	SAME_BAND,
 	scoreSpanWordsOf,
 } from "@graph-bench/contracts";
+import { countOf } from "../lib/amount-words";
 import { Explained } from "../lib/explained";
 import { FactsTip } from "../lib/facts-tip";
 import { identifierOf } from "./criterion-name";
@@ -37,7 +38,7 @@ export const IntervalHead = ({ on }: { on?: string }) => (
 						},
 						{
 							name: "no line",
-							says: "fewer than 2 cases judged",
+							says: "nothing judged yet",
 						},
 					]}
 					foot="Scale: −100 every pair worse · 0 no change · +100 every pair better."
@@ -52,11 +53,10 @@ export const IntervalHead = ({ on }: { on?: string }) => (
 
 /** Why the word is the one it is, true to the record: from the interval, or from the count where that decided. */
 export function readsAs(verdict: CriterionVerdict): string {
-	const { moved, n, needed, noVerdict, standing } = verdict;
+	const { moved, n, noVerdict, standing } = verdict;
 	if (noVerdict) return `Not judged: ${noVerdict}.`;
 	if (standing === "not judged yet") return "Not judged yet.";
-	if (standing === "too few cases")
-		return `A first look: a result needs ${needed} cases.`;
+	if (standing === "nothing to read") return "Nothing to read on any case.";
 	if (standing === "tied")
 		return "Same: the outputs were identical on every pair.";
 	const { low = 0, high = 100 } = placesOf(verdict) ?? {};
@@ -72,7 +72,7 @@ export function readsAs(verdict: CriterionVerdict): string {
 		return `Same: the interval stays within ${SAME_BAND} of no change.`;
 	return low <= 50 && high >= 50
 		? "Can't tell: the interval reaches across 0."
-		: `Can't tell: a result needs ${needed} cases.`;
+		: "Can't tell: no more than chance would give.";
 }
 
 /** `1 worse · 0 same · 7 better, of 8`; a yes or no question's by what its answer turned to. */

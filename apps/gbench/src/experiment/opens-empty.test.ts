@@ -176,7 +176,7 @@ test("rule 3: fewer there than asked: it takes those and says so; the same line 
 	expect(shop.sent).toHaveLength(2 * 5 * 3);
 });
 
-test("rule 4: a count passes over the conversation of a case picked by name; one drawn before it was named still counts", async () => {
+test("rule 4: a case picked by name counts among the number asked, and its conversation is drawn once", async () => {
 	const shop = shopOf({ conversations: 1 });
 	shop.write(ASKING);
 	await shop.start();
@@ -194,7 +194,7 @@ test("rule 4: a count passes over the conversation of a case picked by name; one
 	expect(casesThere(shop.context, running(shop), "v1").order).toContain(drawn);
 });
 
-test("one count of the conversations, in start, try, show and on the page: a picked case's is there, and said as picked (V1-10)", async () => {
+test("one count of the conversations, in start, try, show and on the page: a picked case's among them (V1-10)", async () => {
 	const shop = shopOf({ conversations: 1 });
 	shop.write(ASKING);
 	await shop.start();
@@ -203,13 +203,11 @@ test("one count of the conversations, in start, try, show and on the page: a pic
 	const alone = await shop.judged(shop.tryIt(v1, { cases: "r4" }));
 	expect(alone.text).toContain("partial: 1 of 8 cases, picked. ");
 	const started = await shop.start();
-	expect(started.text.split("\n")[0]).toEndWith(
-		" · 8 conversations, 1 picked by name",
-	);
+	expect(started.text.split("\n")[0]).toEndWith(" · 8 conversations");
 	shop.context.notes = [];
 	await shop.judged(shop.tryIt(v1, { cases: "9" }));
 	expect(shop.context.notes).toContain(
-		"8 conversations there, 1 picked by name, not 9: the same line takes more once they are in",
+		"8 conversations there, not 9: the same line takes more once they are in",
 	);
 	expect(showExperiment(shop.context, SHOW).text).toContain(
 		"works on shop/write, 8 cases",

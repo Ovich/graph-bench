@@ -99,9 +99,6 @@ export function besideOf(
 	);
 	if (!beside || !than || !hasResult(verdict) || !hasResult(than))
 		return undefined;
-	// a first look is no word to set beside another
-	if ([verdict, than].some(({ standing }) => standing === "too few cases"))
-		return undefined;
 	return besideWordsOf(
 		resultOf(verdict).word,
 		resultOf(than).word,
@@ -276,14 +273,8 @@ export function criterionColumnsOf(
 			key: "interval",
 			head: (
 				<IntervalHead
-					{...(judged
-						? {
-								on:
-									judged < every
-										? `on ${judged} of ${nounOf(every, "case")}`
-										: `on ${nounOf(every, "case")}`,
-							}
-						: {})}
+					// as long from the first replay to the last judged: the head never takes a second line on the way
+					on={`on ${judged} of ${nounOf(every, "case")}`}
 				/>
 			),
 			fills: true,

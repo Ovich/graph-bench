@@ -37,7 +37,6 @@ export function verdictsOf({
 			answered: { count: 0, of: 0 },
 			n: 0,
 			cases: 0,
-			needed: 0,
 			moved: { up: 0, down: 0 },
 			standing: "not judged yet",
 			...(guardrail ? { guardrail: "not checked" } : {}),

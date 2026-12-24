@@ -384,6 +384,11 @@ export function VersionPanel(props: {
 			{detail.fewCases && <p className="banner few-cases">{detail.fewCases}</p>}
 			{questions.size > 0 && (
 				<div className="xp-block">
+					{!shown?.original && (
+						<p className="xp-sub" data-testid="side-read">
+							{`${name} against ${timed ? sideWordsOf(sides, timed) : a}`}
+						</p>
+					)}
 					<CriterionGrid
 						detail={detail}
 						choice={props.choice}

@@ -546,7 +546,7 @@ test("a question changed asks about itself alone: what judges answered on the sa
 	);
 });
 
-test("what cases can settle: two that agree settle nothing, five are too few, six wins read better, every pair alike is tied", () => {
+test("what cases can settle: two that agree settle nothing, five wins and six read better, every pair alike is tied", () => {
 	const standingOn = (count: number) => {
 		const bench = benchWith([pairwise], CASES.slice(0, count));
 		withEveryCase(bench);
@@ -555,9 +555,9 @@ test("what cases can settle: two that agree settle nothing, five are too few, si
 		return bench.verdicts(drawn)[0];
 	};
 	const two = standingOn(2);
-	expect(two?.standing).toBe("too few cases");
+	expect(two?.standing).toBe("no clear difference");
 	expect(two?.winRate).toMatchObject({ value: 1, low: 0 });
-	expect(standingOn(5)).toMatchObject({ standing: "too few cases", needed: 6 });
+	expect(standingOn(5)?.standing).toBe("better");
 	expect(standingOn(6)?.standing).toBe("better");
 	const alike = benchWith([pairwise]);
 	withEveryCase(alike, (name) => `plain ${name}`);
@@ -565,7 +565,7 @@ test("what cases can settle: two that agree settle nothing, five are too few, si
 	expect(drawn.setup.files).toEqual([]);
 	const [tied] = alike.verdicts(drawn);
 	expect(tied).toMatchObject({ identical: 6, standing: "tied" });
-	expect(tied?.winRate).toBeUndefined();
+	expect(tied?.winRate).toMatchObject({ value: 0.5 });
 });
 
 test("a case a version has no sample of, or fewer than asked, is said with the comparison", () => {

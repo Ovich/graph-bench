@@ -41,10 +41,6 @@ export function resultDetailsOf(
 ): string[] {
 	const { n, cases, breaksFrom, guardrail } = verdict;
 	const { down } = verdict.moved;
-	const few =
-		verdict.standing === "too few cases" &&
-		n < verdict.needed &&
-		`${casesWordsOf(cases, n)}; a result needs ${verdict.needed}.`;
 	const than = beside?.verdicts.find(
 		(each) => each.reading === verdict.reading,
 	);
@@ -54,7 +50,7 @@ export function resultDetailsOf(
 		couldHide === undefined
 			? standingSentenceOf(verdict)
 			: `${down} of ${n} cases got worse; the true loss could be up to ${couldHide} of ${n}.`,
-		few || `On ${casesWordsOf(cases, n)}.`,
+		`On ${casesWordsOf(cases, n)}.`,
 		count < of && `${count} of ${of} judge answers in.`,
 		interval && `Confidence interval: ${interval}.`,
 		spreadSentenceOf(verdict),

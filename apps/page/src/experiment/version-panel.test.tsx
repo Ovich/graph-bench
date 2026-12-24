@@ -114,7 +114,7 @@ test("the original's row opens on its cases; its axis is there from the start, i
 	expect(html).toMatch(/<button[^>]*data-testid="version-original"/);
 	expect(original).toMatch(/NoiseBand" style="left:40%;width:2\d/);
 	// neither bar nor score nor word: it is no result
-	expect(original).not.toMatch(/<[ib] style/);
+	expect(original).not.toMatch(/<[ib] (?:class|style)/);
 	expect(textOf(original ?? "")).toBe("original the code as it was");
 	expect(placeOf(held, held.versions[0] as OverviewVersion)).toEqual({
 		experiment: 1,
@@ -156,24 +156,58 @@ const rowWith = (
 		}),
 	)[1] ?? "";
 
-/** Two cases judged: a first look. */
+/** Two cases judged: the interval says no clear difference. */
 const few: CriterionVerdict = {
 	...tone,
-	standing: "too few cases",
+	standing: "no clear difference",
 	n: 2,
 	cases: 3,
 	winRate: { value: 0.8, low: 0.3, high: 1 },
 	went: { better: 8, same: 1, worse: 1 },
 };
 
-test("under six cases a version's row says it is a first look, with its interval", () => {
+test("under six cases a version's row has its result and its interval as any other", () => {
 	const row = rowWith([few]);
-	expect(textOf(row)).toBe("v2 warmer words first look");
-	expect(row).toMatch(/<[ib] style/);
+	expect(textOf(row)).toBe("v2 warmer words ~ can&#x27;t tell");
+	expect(row).toMatch(/<[ib] (?:class|style)/);
 	// from the sixth on, the interval's word; its band beside it whatever it holds
 	const six = rowWith([{ ...tone, spread: { low: 0, high: 1 } }]);
 	expect(textOf(six)).toBe("v2 warmer words ▲ better");
 	expect(six).toContain("NoiseBand");
+});
+
+test("runs-cases-waves#D43: the graph is there at 0, 1, 2 and 6 picked cases, while judging goes on too, with its result and on how many", () => {
+	const at = (cases: number, more: Partial<OverviewVerdict> = {}) => ({
+		...few,
+		n: cases,
+		cases,
+		...more,
+	});
+	const partly = (judged: number) => ({
+		stands: [
+			...Array(judged).fill("judged"),
+			...Array(16 - judged).fill("not tried"),
+		],
+		progress: { doing: "judging" as const, done: 3, of: 8 },
+	});
+	const none = rowWith([], { unjudged: true, ...partly(0) });
+	expect(textOf(none)).toBe("v2 warmer words 0 of 16 · judging");
+	expect(none).toContain("IntervalPlot");
+	expect(none).not.toMatch(/<[ib] style/);
+	const one = rowWith(
+		[at(1, { winRate: { value: 0.8, low: 0, high: 1 } })],
+		partly(1),
+	);
+	expect(textOf(one)).toBe("v2 warmer words 1 of 16 ~ can&#x27;t tell");
+	expect(one).toContain('class="cut-low cut-high" style="left:0%;width:100%"');
+	const two = rowWith([at(2)], partly(2));
+	expect(textOf(two)).toBe("v2 warmer words 2 of 16 ~ can&#x27;t tell");
+	expect(two).toMatch(/<i class="[^"]*" style="left:30%;width:70%"/);
+	const six = rowWith([{ ...tone, n: 6, cases: 6 }], partly(6));
+	expect(textOf(six)).toBe("v2 warmer words 6 of 16 ▲ better");
+	expect(six).toMatch(/<b style/);
+	for (const row of [none, one, two, six])
+		expect(row).not.toMatch(/too few|needs|first look/);
 });
 
 test("a version judged before the questions changed is tagged, one read against another says which", () => {
@@ -295,7 +329,7 @@ function Opened({
 test("its panel has every question and every case from the start, its replays to open; its result in the CLI's words, not judged (SH3-10, V6-1)", () => {
 	const html = renderToStaticMarkup(<Opened />);
 	expect(textOf(html)).toBe(
-		"v4 · not judged ‹ 3 of 3 › × against original 1 comparison ▾ 30 pairs to label not judged Criterion in replays By Result Worse Same Better Score Confidence interval tone judge · not judged Must not get worse length check · not judged Cases 2 cases, counted as 1 show all · 3 by recorded name ↑ case · pair original → v4 tone length Δ Not judged · 2 c1 p1 not judged yet p2 not judged yet c2 p3 not replayed yet",
+		"v4 · not judged ‹ 3 of 3 › × against original 1 comparison ▾ 30 pairs to label not judged v4 against original Criterion in replays By Result Worse Same Better Score Confidence interval on 0 of 2 cases tone judge · not judged Must not get worse length check · not judged Cases 2 cases, counted as 1 show all · 3 by recorded name ↑ case · pair original → v4 tone length Δ Not judged · 2 c1 p1 not judged yet p2 not judged yet c2 p3 not replayed yet",
 	);
 	expect(html.match(/class="ab out to-come"/g)).toHaveLength(1);
 	expect(html.match(/class="ab to-come" title="not judged yet"/g)).toHaveLength(
@@ -589,15 +623,15 @@ const gridOf = (verdicts: CriterionVerdict[], filter?: CaseFilter) =>
 	);
 
 test("the results: one word a question in colour once settled, its score, its interval; what must not get worse apart", () => {
-	const html = gridOf([tone, length]);
+	const html = gridOf([{ ...tone, cases: 3 }, length]);
 	expect(textOf(html)).toBe(
-		"Criterion 3 replays By Result Worse Same Better Score Confidence interval on 3 cases tone judge ▲ better 2 0 1 +66 +8 to +100 Must not get worse length check ▼ worse −50 −78 to −22",
+		"Criterion 3 replays By Result Worse Same Better Score Confidence interval on 3 of 3 cases tone judge ▲ better 2 0 1 +66 +8 to +100 Must not get worse length check ▼ worse −50 −78 to −22",
 	);
 	expect(
 		(
 			[
 				{ standing: "no clear difference" },
-				{ standing: "too few cases" },
+				{ standing: "nothing to read" },
 				{ standing: "not judged yet" },
 				{ standing: "tied" },
 				{ standing: "better" },
@@ -609,7 +643,7 @@ test("the results: one word a question in colour once settled, its score, its in
 		}),
 	).toEqual([
 		"can't tell plain",
-		"first look plain",
+		"can't tell plain",
 		"judging plain",
 		"same plain",
 		"better ok",
@@ -867,16 +901,17 @@ test("an interval pointed at: whose it is, its result, the noise band, why it re
 	expect(tipOf({}, "v1")).toStartWith("tone · v3 against v1");
 });
 
-test("under six cases: a first look, its replays, its score and its interval; on one case it needs a second", () => {
+test("under six cases: its result, its replays, its score and its interval; on one case its point, the bar over the whole scale", () => {
 	expect(textOf(gridOf([few]))).toBe(
-		"Criterion 10 replays By Result Worse Same Better Score Confidence interval on 3 cases tone judge first look 1 1 8 +60 −40 to +100",
+		"Criterion 10 replays By Result Worse Same Better Score Confidence interval on 3 of 3 cases tone judge ~ can&#x27;t tell 1 1 8 +60 −40 to +100",
 	);
 	const one = gridOf([
 		{ ...few, n: 1, cases: 1, winRate: { value: 0.8, low: 0, high: 1 } },
 	]);
 	expect(textOf(one)).toContain("on 1 of 3 cases tone");
-	expect(textOf(one)).toEndWith("+60 needs 2 cases");
-	expect(one).not.toMatch(/<[ib] style/);
+	expect(textOf(one)).toEndWith("+60 −100 to +100");
+	expect(one).toContain('class="cut-low cut-high" style="left:0%;width:100%"');
+	expect(one).toMatch(/<b style="left:80%"/);
 });
 
 test("who answers a question: a judge or a check, how in its tooltip", () => {
@@ -940,7 +975,9 @@ test("a picked case is marked, counted as any other", () => {
 	expect(textOf(one)).toContain("3 cases, counted as 2, 1 of them picked");
 	expect(textOf(one)).toMatch(/c3 ± picked/);
 	expect(one.match(/>picked</g)).toHaveLength(1);
-	expect(textOf(casesOf(["c1", "c2", "c3"]))).toContain("counted as 2, picked");
+	expect(textOf(casesOf(["c1", "c2", "c3"]))).toContain(
+		"counted as 2, all picked",
+	);
 	expect(casesOf([])).not.toContain("picked");
 });
 

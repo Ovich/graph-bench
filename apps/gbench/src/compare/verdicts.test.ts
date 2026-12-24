@@ -1,6 +1,5 @@
 // Cases of one thread count as one in a verdict and for the fewest it needs; what a guardrail says; which bar is read.
 import { expect, test } from "bun:test";
-import { fewWordsOf } from "@graph-bench/contracts";
 import type { ComparisonSetup } from "../records";
 import { verdictsOf } from "./verdicts";
 
@@ -65,12 +64,11 @@ const threadsOf = (cases: number, threads: number) =>
 		Array.from({ length: cases }, (_, at) => [`c${at}`, `r${at % threads}`]),
 	);
 
-test("12 cases from 4 threads are 4: too few; from 6 they are read, each thread once", () => {
+test("12 cases from 4 threads are 4: each thread is read once", () => {
 	expect(readOf(12, { threads: threadsOf(12, 4) })).toMatchObject({
-		standing: "too few cases",
+		standing: "better",
 		n: 4,
 		cases: 12,
-		needed: 6,
 	});
 	// thread 0 holds 7 of the 12 cases and loses them all, the other 5 win theirs
 	const threads = Object.fromEntries(
@@ -125,10 +123,6 @@ test("a guardrail says what was seen, never that nothing changed: no drop, so ma
 		["c0", "c3", "c7"].map((of) => ({ case: of, before: "1/1", now: "0/1" })),
 	);
 	expect(readOf(10)).not.toHaveProperty("failsNow");
-});
-
-test("five cases are too few, whatever they say", () => {
-	expect(readOf(5)).toMatchObject({ standing: "too few cases", needed: 6 });
 });
 
 test("worse is read at 95 % whatever the bar, better at the bar: judging again washes neither way", () => {
@@ -244,19 +238,16 @@ const pairwiseOf = (
 const won = { replays: 3, lost: 0 };
 const caseWon = (at: number) => [`c${at}`, won] as const;
 
-test("under six conversations a question says how its replays went; from the sixth, its interval's word, the counts beside", () => {
+test("on five cases as on six: the interval's word, and how every replay went beside", () => {
 	const five = pairwiseOf({
 		...Object.fromEntries([0, 1, 2, 3].map(caseWon)),
 		c4: { replays: 3, lost: 1 },
 	});
 	expect(five).toMatchObject({
 		n: 5,
-		standing: "too few cases",
+		standing: "better",
 		went: { better: 14, same: 0, worse: 1 },
 	});
-	expect(fewWordsOf(five as NonNullable<typeof five>)).toBe(
-		"worse 1 · same 0 · better 14 · 15 replays",
-	);
 	const six = pairwiseOf(Object.fromEntries([0, 1, 2, 3, 4, 5].map(caseWon)));
 	expect(six).toMatchObject({
 		n: 6,

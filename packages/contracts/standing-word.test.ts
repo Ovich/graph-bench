@@ -1,6 +1,6 @@
 // The word a verdict is said in, the same wherever it is read.
 import { expect, test } from "bun:test";
-import { fewWordsOf, scoreWordOf, standingWordOf } from ".";
+import { replaysWentWords, scoreWordOf, standingWordOf } from ".";
 
 const NONE = "no clear difference";
 
@@ -17,7 +17,7 @@ test("a question that must not worsen reads no loss seen only with no case down;
 		standingWordOf({ standing: "better", guardrail: "no drop seen" }),
 	).toBe("better");
 	expect(
-		standingWordOf({ standing: "too few cases", guardrail: "no drop seen" }),
+		standingWordOf({ standing: "nothing to read", guardrail: "no drop seen" }),
 	).toBe("can't tell");
 	expect(standingWordOf({ standing: "tied" })).toBe("same");
 });
@@ -33,15 +33,12 @@ test("T51: same only on an interval within the band of no change", () => {
 	expect(of(0.3, 0.7)).toBe("can't tell");
 });
 
-test("under six conversations: how its replays went, or why nothing was read, in the one sentence show and the page say", () => {
-	const went = (better: number, same: number, worse: number) =>
-		fewWordsOf({ went: { better, same, worse } });
-	expect(went(8, 1, 1)).toBe("worse 1 · same 1 · better 8 · 10 replays");
-	expect(went(1, 0, 0)).toBe("worse 0 · same 0 · better 1 · 1 replay");
-	expect(went(0, 3, 0)).toBe("worse 0 · same 3 · better 0 · 3 replays");
-	expect(fewWordsOf({})).toBe("nothing to read on any case");
-	expect(fewWordsOf({ noVerdict: "the reader x finds nothing" })).toBe(
-		"the reader x finds nothing",
+test("how a question's replays went: the sum is every replay judged", () => {
+	expect(replaysWentWords({ better: 8, same: 1, worse: 1 })).toBe(
+		"worse 1 · same 1 · better 8 · 10 replays",
+	);
+	expect(replaysWentWords({ better: 1, same: 0, worse: 0 })).toBe(
+		"worse 0 · same 0 · better 1 · 1 replay",
 	);
 });
 

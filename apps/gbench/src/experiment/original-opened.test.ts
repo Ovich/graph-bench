@@ -302,8 +302,8 @@ test("D26: judged against itself from the first case, one picked by name too; ca
 	expect(comparison?.verdicts.map(({ reading }) => reading)).toHaveLength(4);
 	expect(pairs.map(({ readings }) => readings.length)).toEqual([4, 4]);
 	expect(nextToCome(shop)).toBe("v1");
-	expect(await askedBy({ cases: "1" })).toBe(9);
-	expect(await askedBy({ cases: "6" })).toBe(45);
+	expect(await askedBy({ cases: "2" })).toBe(9);
+	expect(await askedBy({ cases: "7" })).toBe(45);
 	// the third beside a fourth, and a fifth left over
 	expect(await askedBy({ cases: "1", replays: "5" })).toBe(8);
 });

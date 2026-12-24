@@ -51,28 +51,28 @@ const saidOf = (its: OverviewExperiment) => {
 	return what && [what, rest].filter(Boolean).join(" ");
 };
 
-test("a first look; six more would tell, or the others where they are no more than six", () => {
-	expect(saidOf(judgedOn(standsOf(2, 10), ["too few cases"]))).toBe(
-		"Done: v3 on 2 of 12 cases, a first look. 10 cases not tried. About six more would tell if it holds.",
+test("on two cases as on any: its result, and how many are not tried", () => {
+	expect(saidOf(judgedOn(standsOf(2, 10), ["no clear difference"]))).toBe(
+		"Done: v3 on 2 of 12 cases, can't tell. 10 cases not tried yet.",
 	);
-	expect(saidOf(judgedOn(standsOf(2, 1), ["too few cases"]))).toBe(
-		"Done: v3 on 2 of 3 cases, a first look. 1 case not tried. It would tell if it holds.",
+	expect(saidOf(judgedOn(standsOf(2, 1), ["no clear difference"]))).toBe(
+		"Done: v3 on 2 of 3 cases, can't tell. 1 case not tried yet.",
 	);
 });
 
-test("from six cases: better, no clear gain, worse, or both; what is next follows from it", () => {
+test("from six cases: better, can't tell, worse, or both; what is next follows from it", () => {
 	const on8 = standsOf(8, 8);
 	expect(saidOf(judgedOn(on8, ["better", "no clear difference"]))).toBe(
-		"Done: v3 is better, on 8 of 16 cases. 8 cases not tried. They would tell how firm that is.",
+		"Done: v3 is better, on 8 of 16 cases. 8 cases not tried yet.",
 	);
 	expect(saidOf(judgedOn(on8, ["no clear difference", "tied"]))).toBe(
-		"Done: v3 on 8 of 16 cases, no clear gain. Next: another version, or v3 on the other 8 cases.",
+		"Done: v3 on 8 of 16 cases, can't tell. Go to the next version, or run v3 on the other 8 cases.",
 	);
 	expect(saidOf(judgedOn(on8, ["worse"]))).toBe(
-		"Done: v3 is worse, on 8 of 16 cases. Next: another version, or v3 on the other 8 cases.",
+		"Done: v3 is worse, on 8 of 16 cases. Go to the next version, or run v3 on the other 8 cases.",
 	);
 	expect(saidOf(judgedOn(on8, ["better", "worse", "worse"]))).toBe(
-		"Done: v3 is better on 1 criterion and worse on 2, on 8 of 16 cases. Next: another version, or v3 on the other 8 cases.",
+		"Done: v3 is better on 1 criterion and worse on 2, on 8 of 16 cases. Go to the next version, or run v3 on the other 8 cases.",
 	);
 });
 
@@ -90,10 +90,10 @@ test("judged against another version, it says which in every way it can have gon
 		"Done: v3 is better than v2 on 1 criterion and worse on 1, on 8 of 16 cases.",
 	);
 	expect(whatOf(on8, ["tied"])).toBe(
-		"Done: v3 against v2 on 8 of 16 cases, no clear gain.",
+		"Done: v3 against v2 on 8 of 16 cases, the same.",
 	);
-	expect(whatOf(standsOf(3, 9), ["too few cases"])).toBe(
-		"Done: v3 against v2 on 3 of 12 cases, a first look.",
+	expect(whatOf(standsOf(3, 9), ["no clear difference"])).toBe(
+		"Done: v3 against v2 on 3 of 12 cases, can't tell.",
 	);
 });
 
@@ -102,7 +102,7 @@ test("on all of them what came out alone; cases replayed and not judged have a c
 		"Done: v3 is better, on all 16 cases.",
 	);
 	expect(saidOf(judgedOn(standsOf(8, 5, 3), ["better"]))).toBe(
-		"Done: v3 is better, on 8 of 16 cases. 3 cases not judged yet. 5 cases not tried. They would tell how firm that is.",
+		"Done: v3 is better, on 8 of 16 cases. 3 cases not judged yet. 5 cases not tried yet.",
 	);
 });
 
@@ -120,7 +120,7 @@ test("the version judged last, whichever it is; none judged, nothing", () => {
 
 test("the head's line says it with what to tell the agent; what goes on comes first, and one stopped or ended says nothing", () => {
 	const its = {
-		...judgedOn(standsOf(2, 10), ["too few cases"]),
+		...judgedOn(standsOf(2, 10), ["no clear difference"]),
 		cases: 2,
 		recorded: 12,
 	};

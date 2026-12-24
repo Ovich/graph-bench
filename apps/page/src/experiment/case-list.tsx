@@ -377,9 +377,9 @@ export const replaysWordsOf = (
 		: "";
 };
 
-/** `2 of them picked`, `picked` where all are (runs-cases-waves#D38). */
+/** `2 of them picked`, `all picked`, of one case `picked` (runs-cases-waves#D38). */
 const ofThemPicked = (picked: number, of: number): string =>
-	picked < of ? `${picked} of them picked` : "picked";
+	picked < of ? `${picked} of them picked` : of > 1 ? "all picked" : "picked";
 
 /** `12 cases`, `8 cases, 2 of them picked`; `9 cases, counted as 2`. */
 const countedWordsOf = (

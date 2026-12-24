@@ -21,21 +21,19 @@ const numbersOf = (page: Page) =>
 /** What the head's line says at each moment. */
 const SAID: Record<keyof typeof MOMENTS, RegExp> = {
 	start: /^Replaying v1 on 2 of 12 cases: 3 of 6 replaysfor 0:\d\d$/,
-	first:
-		/^Done: v1 on 2 of 12 cases, a first look\.10 cases not tried\. About six more would tell if it holds\./,
+	first: /^Done: v1 on 2 of 12 cases, can't tell\.10 cases not tried yet\./,
 	more: /^Replaying v1 on six more cases: 7 of 18 replaysfor 0:\d\d$/,
-	eight:
-		/^Done: v1 is better, on 8 of 12 cases\.4 cases not tried\. They would tell how firm that is\./,
-	two: /^Done: v2 on 2 of 12 cases, a first look\./,
+	eight: /^Done: v1 is better, on 8 of 12 cases\.4 cases not tried yet\./,
+	two: /^Done: v2 on 2 of 12 cases, can't tell\./,
 	against:
-		/^Done: v2 is worse than v1, on 8 of 12 cases\.Next: another version, or v2 on the other 4 cases\./,
+		/^Done: v2 is worse than v1, on 8 of 12 cases\.Go to the next version, or run v2 on the other 4 cases\./,
 	"no-gain":
-		/^Done: v1 on 8 of 16 cases, no clear gain\.Next: another version, or v1 on the other 8 cases\./,
+		/^Done: v1 on 8 of 16 cases, can't tell\.Go to the next version, or run v1 on the other 8 cases\./,
 	worse:
-		/^Done: v1 is worse, on 8 of 16 cases\.Next: another version, or v1 on the other 8 cases\./,
+		/^Done: v1 is worse, on 8 of 16 cases\.Go to the next version, or run v1 on the other 8 cases\./,
 	"not-judged":
-		/^Done: v1 is better, on 8 of 16 cases\.3 cases not judged yet\. 5 cases not tried\. They would tell how firm that is\./,
-	sixty: /^Done: v1 is better, on 23 of 60 cases\.37 cases not tried\./,
+		/^Done: v1 is better, on 8 of 16 cases\.3 cases not judged yet\. 5 cases not tried yet\./,
+	sixty: /^Done: v1 is better, on 23 of 60 cases\.37 cases not tried yet\./,
 };
 
 test("each moment at 1920 and 1536, light and dark: its line, nothing cut, nothing sideways, a square a case", async ({

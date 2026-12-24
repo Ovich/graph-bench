@@ -186,11 +186,7 @@ function verdictsOf({ went, standing }: Tried): CriterionVerdict[] {
 				reading: name,
 				grader,
 				guardrail: few ? "not checked" : "no drop seen",
-				standing: !isAny
-					? "not judged yet"
-					: few
-						? "too few cases"
-						: "no clear difference",
+				standing: !isAny ? "not judged yet" : "no clear difference",
 				moved: { up: 0, down: 0 },
 				spread: { low: -0.14, high: 0.14 },
 				...(isAny
@@ -455,7 +451,7 @@ const EIGHT: Tried["went"] = [
 ];
 const GOAL_SAID = "Replies say when the order arrives";
 const perCase = { ms: 9_000, dollars: 0.002 };
-const first: Tried = { went: FIRST, standing: "too few cases" };
+const first: Tried = { went: FIRST, standing: "no clear difference" };
 const eight: Tried = { went: EIGHT, standing: "better" };
 const NEXT = [2, 3, 4, 5, 6, 7];
 
@@ -486,7 +482,7 @@ export const MOMENTS: Record<string, Moment> = {
 				[3, "level"],
 				[5, "somewhat"],
 			],
-			standing: "too few cases",
+			standing: "no clear difference",
 		},
 		perCase,
 	},

@@ -1475,7 +1475,7 @@ test("final-walk parity: the budget's spend, kept after purges or counted from $
 	expect(await said()).toBe("counted from $0 since purge --all");
 });
 
-test("V5-4 parity: a result on too few cases, said by show and on the page (/api/experiments) from the same counts: how its replays went", async () => {
+test("V5-4 parity: a result on five cases, said by show and on the page (/api/experiments) from the same numbers: how its replays went, its score and interval", async () => {
 	const { shopWith } = await import("../experiment/shop.fixture");
 	const { showExperiment } = await import("../experiment/show-verb");
 	const { experimentsOverviewResponse } = await import("./experiments-route");
@@ -1499,19 +1499,21 @@ test("V5-4 parity: a result on too few cases, said by show and on the page (/api
 		page.experiments[0]?.comparisons.findLast(
 			(each) => each.b === "v1" && !each.set,
 		)?.verdicts ?? [];
-	const { fewWordsOf } = await import("@graph-bench/contracts");
-	const few = verdicts.filter((each) => each.standing === "too few cases");
-	expect(few.length).toBeGreaterThan(0);
-	for (const verdict of few) {
+	const { questionWordOf, scoreRangeWordsOf } = await import(
+		"@graph-bench/contracts"
+	);
+	expect(verdicts.length).toBeGreaterThan(0);
+	for (const verdict of verdicts) {
 		const { better = 0, same = 0, worse = 0 } = verdict.went ?? {};
 		expect(better + same + worse).toBe(15);
-		const said = fewWordsOf(verdict);
-		expect(said).toBe(
-			`worse ${worse} · same ${same} · better ${better} · 15 replays`,
+		const said = shown.find((each) =>
+			each.includes(` ${verdict.reading} (`),
 		);
-		expect(shown).toContain(
-			`  ${verdict.reading} (${verdict.grader === "programmatic" ? "check" : "judge"}): ${said}`,
+		expect(said).toContain(
+			`worse ${worse} · same ${same} · better ${better} · 15 replays · ${scoreRangeWordsOf(verdict)}`,
 		);
+		expect(verdict.standing).not.toBe("not judged yet");
+		expect(questionWordOf(verdict)).toBeString();
 	}
 }, 60_000);
 

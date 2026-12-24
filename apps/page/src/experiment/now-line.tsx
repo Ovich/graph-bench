@@ -22,6 +22,8 @@ import { waveDone } from "./wave-done";
 import "./now-line.css";
 
 export interface GoingOn {
+	/** The version at work. */
+	version?: string;
 	what: string;
 	/** Beside it: how far. */
 	far: string;
@@ -84,6 +86,7 @@ function atWork({
 	const unit =
 		stage.unit ?? (doing.doing === "judging" ? "replays judged" : "replays");
 	return {
+		version: version.name,
 		what: `${what}: ${count.done} of ${count.of} ${unit}`,
 		row: `${doing.doing === "judging" ? "judging" : "replaying"}: ${count.done} of ${count.of} ${unit}`,
 		far:
@@ -160,6 +163,8 @@ function GoingOnWords(props: NowLineProps & { now: number }) {
 	const goingOn = goingOnIn(props.experiment, props.now);
 	if (!goingOn && !offered) return null;
 	const { what = "", far = "", clock, isYourTurn, ask } = goingOn ?? {};
+	// the one offered is what goes on: said once, the way to it beside its count and its clock
+	const isItsWork = offered !== undefined && goingOn?.version === offered;
 	return (
 		<p
 			className={`now-line${clock ? "" : isYourTurn ? " your-turn" : " rest"}`}
@@ -181,7 +186,7 @@ function GoingOnWords(props: NowLineProps & { now: number }) {
 			{ask && <Ask n={props.experiment.n} {...ask} />}
 			{offered && (
 				<span className="now-started" data-testid="version-started">
-					{offered} has started{" "}
+					{!isItsWork && `${offered} has started `}
 					<button type="button" className="xp-link" onClick={props.onOffered}>
 						go to {offered}
 					</button>
