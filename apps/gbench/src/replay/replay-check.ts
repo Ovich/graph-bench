@@ -6,17 +6,21 @@ import {
 	AgentServer,
 	type GraphSchemas,
 	type ServerConnection,
+	ServerRefused,
 } from "@graph-bench/langgraph";
 import { Cases, enclosingOf } from "../cases";
 import { valueAtPath } from "../lib/value-at-path";
 import type { CaseRecord, VersionRecord } from "../records";
 import {
+	answeredErrorIn,
+	logSizeOf,
 	type Served,
 	type VersionHook,
+	VersionServerEnded,
 	Versions,
 	type VersionsAt,
 } from "../versions";
-import { WARMING_PAUSE_MS } from "./consts";
+import { FAILING_ANSWERS, WARMING_PAUSE_MS } from "./consts";
 import { ReplayEnded } from "./replay-ended";
 
 /** Where a version's cases are replayed: its served graph. */
@@ -71,30 +75,46 @@ export async function checkVersion(
  * The version's server read before any spend (SH-MJ1). A JS server answers `/ok` before its graphs are loaded, and
  * compiles a graph's drawing and its schemas on their first read, past a read's own bound, whether it was started now or
  * just before: a read that fails is tried again for the version's ready wait. What still fails
- * is refused with its cause and the version's log, never thrown past the verb.
+ * is refused with its cause and the version's log, never thrown past the verb. A read answered 500 time after time is no
+ * warming: the version's code can't be read, said at once with the error its log gives, unless what it lacked was time.
  */
 function serverReadsOf(versionName: string, served: Served) {
 	const deadline = performance.now() + served.readyLimitMs;
+	// C3-3: the log of the server read, never what the version's record holds by then (another start's)
+	const { log } = served;
+	const logged = logSizeOf(log);
+	const itsLog = log ? `; its log: ${log}` : "";
 	return async <T>(what: string, read: () => Promise<T>): Promise<T> => {
-		for (;;) {
+		for (let failing = 0; ; ) {
 			try {
 				return await read();
 			} catch (error) {
 				if (error instanceof ReplayEnded) throw error;
+				failing =
+					error instanceof ServerRefused && error.status === 500
+						? failing + 1
+						: 0;
+				const cause = failing ? answeredErrorIn(log, logged) : undefined;
+				if (failing >= FAILING_ANSWERS && !LACKS_TIME.test(cause ?? ""))
+					throw new VersionServerEnded(
+						versionName,
+						`${versionName} not ready: its server answers, but fails reading ${what}: ${cause ?? (error as Error).message}${itsLog}`,
+					);
 				if (performance.now() < deadline) {
 					await Bun.sleep(WARMING_PAUSE_MS);
 					continue;
 				}
-				// C3-3: the log of the server read, never what the version's record holds by then (another start's)
-				const { log } = served;
 				throw new ReplayEnded(
 					{ kind: "refused" },
-					`${versionName}'s server at ${served.url} failed reading ${what}: ${(error as Error).message}${log ? `; its log: ${log}` : ""}`,
+					`${versionName}'s server at ${served.url} failed reading ${what}: ${cause ?? (error as Error).message}${itsLog}`,
 				);
 			}
 		}
 	};
 }
+
+/** LangGraph's JS server gives a graph's schemas 30 s, on a large workspace too few at first: slow, not failing. */
+const LACKS_TIME = /\btimed out\b/i;
 
 function refuseMissingRequires(at: VersionsAt, found: CaseRecord): void {
 	for (const path of Versions.replayRequires(at.folder, found.graph)) {

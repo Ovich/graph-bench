@@ -139,3 +139,10 @@ test("T122: the global help names every form of every verb: record <app command>
 	expect(help).toContain("  gbench purge --older-than <n>m|h|d|w");
 	expect(help).toContain("  gbench purge --versions");
 });
+
+test("F13: record's help says its hook loads in Node apps only, and what a Python app takes", () => {
+	const parsed = parseCommand(["record", "--help"]);
+	const help = "entry" in parsed ? verbHelpText(parsed.entry) : "";
+	expect(help).toContain("Node apps only");
+	expect(help).toContain("gbench capture on --dry-run");
+});

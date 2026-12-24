@@ -10,7 +10,7 @@ import {
 	lackingTexts,
 } from "../cases";
 import type { ExperimentRecord, Records } from "../records";
-import { casesFoundOf, playNext } from "./cases-picked";
+import { casesFoundOf, noCaseNext, untaggedWhy } from "./cases-picked";
 import { originalIn, samplesOf } from "./experiment-state";
 import { casesUsed, wantedOf } from "./waves";
 
@@ -56,11 +56,15 @@ function readConversations(
 		samplesOf(records, experiment.n, original),
 		({ caseName }) => caseName,
 	);
-	const why = lackingTexts(lacking).join("; ");
+	const untagged = untaggedWhy(records, experiment);
+	const why = [
+		...lackingTexts(lacking),
+		...(untagged ? [`case tags: ${untagged.fault}`] : []),
+	].join("; ");
 	return {
 		...counted,
 		...(why && !counted.recorded
-			? { noCase: { why, next: playNext(records, lacking) } }
+			? { noCase: { why, next: noCaseNext(records, experiment, lacking) } }
 			: {}),
 		conversations: there.map((each): ConversationThere => {
 			const names = casesOf.get(each.id) ?? [];

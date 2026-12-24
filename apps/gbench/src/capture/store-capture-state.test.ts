@@ -31,3 +31,12 @@ test("a project of Python graphs alone is offered no command that would keep a s
 	);
 	expect(lineFor("js")).toContain("gbench record <your app's command>");
 });
+
+test("F13: an app of Python alone, with no langgraph.json, is offered no gbench record either; a server's line stays", () => {
+	expect(withPythonStoreGap(storeCaptureHereOf(false), [], true)).toBe(
+		"store capture: off · the store hook captures Node graphs only, and this app is Python",
+	);
+	expect(withPythonStoreGap(storeCaptureHereOf(false), [])).toContain(
+		"gbench record <your app's command>",
+	);
+});

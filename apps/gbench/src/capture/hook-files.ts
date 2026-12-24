@@ -4,10 +4,12 @@
 import { createHash } from "node:crypto";
 import {
 	chmodSync,
+	existsSync,
 	mkdirSync,
 	readdirSync,
 	readFileSync,
 	rmSync,
+	statSync,
 	writeFileSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -172,6 +174,25 @@ export const recordedAppPids = (captureFolder: string): number[] =>
 	[...hookLoadsOf()].flatMap(([pid, folder]) =>
 		recordOfHookLoad(pid, folder)?.captureFolder === captureFolder ? [pid] : [],
 	);
+
+/**
+ * Whether a process of `record`'s app loaded a hook since it started, ended or not. A mark that names no record (the
+ * Python hook's) and was left in that time counts as its own: a load is never denied on a doubt.
+ */
+export function hasLoadedHookSince(record: number, startedAt: number): boolean {
+	const home = dirname(hookFolder());
+	const namesOf = (folder: string) =>
+		existsSync(folder) ? readdirSync(folder) : [];
+	return namesOf(home).some((build) => {
+		const marks = join(home, build, LOADED_RELATIVE_PATH);
+		return namesOf(marks).some((pid) => {
+			const mark = join(marks, pid);
+			if (statSync(mark).mtimeMs < startedAt) return false;
+			const markedBy = Number(readFileSync(mark, "utf8").split(" ")[0]);
+			return !markedBy || markedBy === record;
+		});
+	});
+}
 
 /** A load mark whose pid a later process holds, removed. */
 export function forgetHookLoad(pid: number, folder: string): void {

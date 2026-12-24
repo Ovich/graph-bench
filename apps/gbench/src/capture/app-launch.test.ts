@@ -25,6 +25,7 @@ import {
 	recordAppAnswer,
 	recordLifelinePath,
 } from "./app-launch";
+import { hasLoadedHookSince } from "./hook-files";
 
 const entry = join(import.meta.dir, "..", "main.ts");
 const home = mkdtempSync(join(tmpdir(), "gbench-record-app-"));
@@ -537,3 +538,78 @@ test.skipIf(process.platform !== "win32")(
 	},
 	30_000,
 );
+
+/** A stand-in for a Python, which ends with exit code 7: no Python needed on this machine. */
+function writePythonStandIn(folder: string): string {
+	const isWindows = process.platform === "win32";
+	mkdirSync(folder, { recursive: true });
+	const program = join(folder, isWindows ? "python.cmd" : "python");
+	writeFileSync(program, isWindows ? "@exit /b 7\r\n" : "#!/bin/sh\nexit 7\n", {
+		mode: 0o755,
+	});
+	return program;
+}
+
+const NOTHING_CAPTURED =
+	"nothing of it was captured: no process it ran loaded the hook, which loads in Node apps; for a Python app: gbench capture on --dry-run";
+
+test("F13: a Python app is said at its start as captured by nothing, with what would capture it; it runs, its exit code its own", () => {
+	const python = writePythonStandIn(join(home, "machine-python"));
+	const ran = gbench(["record", python, "app.py"]);
+	const firstLine = ran.stdout.split("\n")[0];
+	expect(firstLine).toMatch(
+		/^app pid \d+ · Python: the capture hook isn't loaded in Python apps, nothing of it will be captured; what would load it: gbench capture on --dry-run · cases recorded: intake 0$/,
+	);
+	expect(ran.stdout).toContain(`app exited with code 7 · `);
+	expect(ran.stdout).toContain(`\n${NOTHING_CAPTURED}\n`);
+	expect(ran.status).toBe(1);
+}, 60_000);
+
+test("F13: a Python environment where gbench capture on wrote the hook is not said as captured by nothing", () => {
+	const environment = join(home, "hooked-python");
+	const isWindows = process.platform === "win32";
+	const sitePackages = isWindows
+		? join(environment, "Lib", "site-packages")
+		: join(environment, "lib", "python3.12", "site-packages");
+	mkdirSync(sitePackages, { recursive: true });
+	writeFileSync(join(environment, "pyvenv.cfg"), "");
+	writeFileSync(join(sitePackages, "graph_bench_capture.pth"), "");
+	const { stdout } = gbench([
+		"record",
+		writePythonStandIn(join(environment, isWindows ? "Scripts" : "bin")),
+	]);
+	expect(stdout.split("\n")[0]).toContain(
+		" · Python, with the hook gbench capture on wrote · store capture off (it runs in Node) · ",
+	);
+	expect(stdout).not.toContain("captured");
+}, 60_000);
+
+test("F13: a command that hides what it runs is told at its end, where no process of it loaded the hook; a Node app never", () => {
+	const hidden = gbench(["record", "bun", "-e", ""]).stdout;
+	expect(hidden.split("\n")[0]).toContain(" · store capture ");
+	expect(hidden).toContain(`\n${NOTHING_CAPTURED}\n`);
+	const node = gbench(["record", "node", "-e", ""]).stdout;
+	expect(node).toContain("app exited with code 0");
+	expect(node).not.toContain("captured");
+}, 60_000);
+
+test("F13: only a mark left since the app started, by its record or by a hook that names none, says a hook was loaded", () => {
+	const before = process.env.GBENCH_HOME;
+	process.env.GBENCH_HOME = join(home, "marks-home");
+	try {
+		expect(hasLoadedHookSince(99, 0)).toBe(false);
+		const marks = join(home, "marks-home", "capture", "0.0.0-abc", "loaded");
+		mkdirSync(marks, { recursive: true });
+		const mark = join(marks, "11");
+		writeFileSync(mark, "98 1000 folder");
+		expect(hasLoadedHookSince(99, 0)).toBe(false);
+		expect(hasLoadedHookSince(98, 0)).toBe(true);
+		expect(hasLoadedHookSince(98, Date.now() + 60_000)).toBe(false);
+		// the Python hook's
+		writeFileSync(mark, "");
+		expect(hasLoadedHookSince(99, 0)).toBe(true);
+	} finally {
+		if (before === undefined) delete process.env.GBENCH_HOME;
+		else process.env.GBENCH_HOME = before;
+	}
+});

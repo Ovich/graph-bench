@@ -59,6 +59,7 @@ import {
 import { WorkFolders } from "./work-folder-owner";
 
 export { SEEDED_RUN_PREFIX, VERSIONS_CAPTURE_FOLDER } from "./consts";
+export { answeredErrorIn, logSizeOf } from "./server-failure";
 export type {
 	Committed,
 	StoppedServer,

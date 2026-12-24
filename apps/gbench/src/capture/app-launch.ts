@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { EXIT, type PoolGraph, type VerbAnswer } from "@graph-bench/contracts";
 import { refusalAnswer } from "../lib/cli-output";
 import { endsWithItsShell } from "../lib/ends-with-its-shell";
+import { invokedText } from "../lib/invoked-text";
 import { envFileOf } from "../lib/langgraph-configs";
 import { processIsAlive } from "../lib/process-alive";
 import { startsEndWithThisProcess } from "../lib/process-job";
@@ -17,7 +18,12 @@ import { treeStopLine } from "../lib/process-tree";
 import { Project } from "../project";
 import { type ProcessProbe, systemProbe } from "./capture-writers";
 import { CAPTURE_DIR_KEY, NODE_OPTIONS_KEY, variableValue } from "./env-file";
-import { forgetHookLoad, hookLoadsOf, recordOfHookLoad } from "./hook-files";
+import {
+	forgetHookLoad,
+	hasLoadedHookSince,
+	hookLoadsOf,
+	recordOfHookLoad,
+} from "./hook-files";
 import { captureFolderOf, fileUrlOf } from "./hook-location";
 import {
 	composedNodeOptions,
@@ -25,6 +31,7 @@ import {
 	withoutAnyHook,
 } from "./node-options";
 import { writePinnedHook } from "./pinned-hook";
+import { type PythonStart, pythonStartOf } from "./python-command";
 import { nodeVersion, storeCaptureWordsOf } from "./store-capture-state";
 
 /** What the app's processes inherit: the pid of the `gbench record` running them, which the hook writes in its load mark. */
@@ -238,6 +245,23 @@ async function runApp(
 	});
 }
 
+/** What the first line says is captured of the app: by its Python, or by the Node on this machine and its store hook. */
+function capturedWordsOf(
+	python: PythonStart | null,
+	storeIdle: string | undefined,
+): string {
+	if (python)
+		return python.isHooked
+			? "Python, with the hook gbench capture on wrote · store capture off (it runs in Node)"
+			: "Python: the capture hook isn't loaded in Python apps, nothing of it will be captured; what would load it: gbench capture on --dry-run";
+	const node = nodeVersion();
+	return `Node ${node ?? "not found"} · store capture ${storeIdle ? `off (${storeIdle})` : storeCaptureWordsOf(node)}`;
+}
+
+/** F13: said at the end of an app no process of which loaded the hook, whatever its command hid. */
+const NOTHING_CAPTURED =
+	"nothing of it was captured: no process it ran loaded the hook, which loads in Node apps; for a Python app: gbench capture on --dry-run";
+
 /** The process environment as the shell gave it, never a value the build inlined. */
 const runtimeEnv = (): Record<string, string | undefined> => Bun.env;
 
@@ -289,19 +313,24 @@ export async function recordAppAnswer(
 		recording?: { storeIdle?: string };
 		pool?: PoolGraph[];
 	};
-	const node = nodeVersion();
-	const store = recording?.storeIdle
-		? `off (${recording.storeIdle})`
-		: storeCaptureWordsOf(node);
+	const python = pythonStartOf(command, {
+		folder: process.cwd(),
+		variables: process.env,
+		whereIs: (word) => Bun.which(word),
+	});
+	const captured = capturedWordsOf(python, recording?.storeIdle);
 	const { env, kept } = launch;
 	// T116a: on until `gbench record off`: the app's end turns nothing off
+	const startedAt = Date.now();
 	const ended = await runApp(
 		command,
 		env,
 		lifeless,
 		(pid, unbound) =>
 			say(
-				`app pid ${pid ?? "-"} · Node ${node ?? "not found"} · store capture ${store}${kept ? ` · keeps your ${kept}` : ""} · cases recorded: ${pool.map(({ graph, kept }) => `${graph} ${kept}`).join(", ") || "no served graph"}${unbound ? ` · its tree outlives a killed record (${unbound})` : ""}`,
+				invokedText(
+					`app pid ${pid ?? "-"} · ${captured}${kept ? ` · keeps your ${kept}` : ""} · cases recorded: ${pool.map(({ graph, kept }) => `${graph} ${kept}`).join(", ") || "no served graph"}${unbound ? ` · its tree outlives a killed record (${unbound})` : ""}`,
+				),
 			),
 		say,
 	);
@@ -309,10 +338,13 @@ export async function recordAppAnswer(
 		ended.signal !== null
 			? `stopped by ${ended.signal}`
 			: `exited with code ${ended.code}`;
+	// the Python hook marks its load at its first model call: with none, its silence tells nothing
+	const isUncaptured =
+		!python?.isHooked && !hasLoadedHookSince(process.pid, startedAt);
 	return {
 		kind: "record",
 		address,
-		text: `app ${how} · recording ${wasOn ? "still on, as before" : "on until gbench record off"}`,
+		text: `app ${how} · recording ${wasOn ? "still on, as before" : "on until gbench record off"}${isUncaptured ? `\n${NOTHING_CAPTURED}` : ""}`,
 		data: { app: ended, recording: { on: true } },
 		truncated: false,
 		// what the run kept, per served graph

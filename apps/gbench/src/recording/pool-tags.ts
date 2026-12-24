@@ -4,6 +4,7 @@
 // a duplicate shares and takes the tags of, so only a changed program runs it again. The bench infers nothing of its own.
 // Each entry keeps what gave its tags, the program's mark and the tagging rule's version (T52): on open, an entry kept
 // under another of either is re-tagged from its whole seed, said once; an experiment already started keeps its cases.
+// A program that fails, answers no list of tags or is not there leaves its cases untagged, and says so (TAG-1).
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -16,13 +17,21 @@ import { Versions } from "../versions";
 /** `key:value`, nothing else: what a tag is. */
 const TAG = /^[^:\s]+:\S.*$/;
 
+interface TagsProgram {
+	file: string;
+	/** Its path as gbench.json has it. */
+	named: string;
+	/** Its text in one word. */
+	mark: string;
+}
+
 /**
- * The tags program's file, and its text in one word; none when gbench.json names none or it is not there. In a work
+ * The tags program gbench.json names, or the path it names where no file is; none when it names none. In a work
  * folder, its checkout's (SH-5); two checkouts of one text are one program, whatever line ends git gave each.
  */
-function tagsProgramOf(
+function tagsProgramNamed(
 	records: Records,
-): { file: string; mark: string } | undefined {
+): TagsProgram | { notThere: string } | undefined {
 	let place: ReturnType<typeof Versions.placeOf>;
 	try {
 		place = Versions.placeOf(
@@ -32,10 +41,17 @@ function tagsProgramOf(
 		return undefined;
 	}
 	if (!place.config.tags) return undefined;
+	const named = place.config.tags.replace(/^\.\//, "");
 	const file = resolve(place.folder, place.config.tags);
-	if (!existsSync(file)) return undefined;
+	if (!existsSync(file)) return { notThere: named };
 	const text = readFileSync(file, "utf8").replaceAll("\r\n", "\n");
-	return { file, mark: hashOf(text).slice(0, 8) };
+	return { file, named, mark: hashOf(text).slice(0, 8) };
+}
+
+/** The program there is to run. */
+function tagsProgramOf(records: Records): TagsProgram | undefined {
+	const program = tagsProgramNamed(records);
+	return program && "file" in program ? program : undefined;
 }
 
 const hashOf = (text: string) =>
@@ -96,7 +112,8 @@ const IDLE_PROGRAM_LOOK_MS = 5_000;
 /**
  * Tags the entries of the roots that settled (above), and every kept entry when the program
  * changed since the last call: those whose hash moved, in one run of the program; an entry whose hash another was
- * tagged under takes its tags (a duplicate). A throw or an answer that is no list of tags keeps no tag, said by none.
+ * tagged under takes its tags (a duplicate). A throw or an answer that is no list of tags keeps no tag, and is said
+ * (`tagsFaultOf`).
  */
 export function tagEntries(
 	records: Records,
@@ -129,7 +146,10 @@ export function tagEntries(
 		if (now - looked < IDLE_PROGRAM_LOOK_MS) return;
 		idleLookedAt.set(folder, now);
 	}
-	const program = tagsProgramOf(records);
+	const named = tagsProgramNamed(records);
+	if (named && "notThere" in named)
+		faultHeard(records, notThereKey(named), notThereText(named));
+	const program = named && "file" in named ? named : undefined;
 	const changed = lastMarks.get(records) !== program?.mark;
 	lastMarks.set(records, program?.mark ?? "");
 	if (!program) return;
@@ -164,28 +184,32 @@ export function tagEntries(
  */
 function taggedNow(
 	records: Records,
-	program: { file: string; mark: string },
+	program: TagsProgram,
 	entries: readonly EntryRecord[],
 ): Map<string, number> {
 	const by = { program: program.mark, rule: TAGGING_RULE };
 	// one program call per hash: an entry and its duplicates, here or tagged before, share its tags
 	const due = new Map<string, EntryRecord[]>();
 	const retagged = new Map<string, number>();
+	// a program an older bench ran said nothing of what it could not tag: those are asked again, once
+	const isHeard = program.mark in faultsHeard(records);
 	for (const entry of new Map(
 		entries.map((each) => [each.entry, each]),
 	).values()) {
 		const tagsHash = tagsHashOf(program.mark, records.entries.hashesOf(entry));
 		const ruleFixed = entry.taggedBy?.rule !== TAGGING_RULE;
-		if (entry.tagsHash === tagsHash && !ruleFixed) continue;
+		const isAsBefore = entry.tagsHash === tagsHash && !ruleFixed;
+		if (isAsBefore && (isHeard || entry.tags?.length)) continue;
 		const why = ruleFixed
 			? "tagging rule fixed"
 			: entry.taggedBy?.program !== program.mark && PROGRAM_CHANGED;
 		if (entry.tags && why) retagged.set(why, (retagged.get(why) ?? 0) + 1);
 		const known = records.entries.tagsUnder(tagsHash, TAGGING_RULE);
-		if (known) records.entries.setTags(entry.entry, known, tagsHash, by);
+		if (known && (isHeard || known.length))
+			records.entries.setTags(entry.entry, known, tagsHash, by);
 		else due.set(tagsHash, [...(due.get(tagsHash) ?? []), entry]);
 	}
-	tagAll(records, program.file, due, by);
+	tagAll(records, program, due, by);
 	return retagged;
 }
 
@@ -236,11 +260,14 @@ const untaggedOf = (
 /** Runs the program once per hash due, on its first entry's input and seed, and keeps its tags on every entry of it. */
 function tagAll(
 	records: Records,
-	file: string,
+	program: TagsProgram,
 	due: Map<string, EntryRecord[]>,
 	by: NonNullable<EntryRecord["taggedBy"]>,
 ): void {
-	if (!due.size) return;
+	if (!due.size) {
+		faultHeard(records, program.mark);
+		return;
+	}
 	const inputs = [...due.values()].map(
 		([entry]) =>
 			({
@@ -252,15 +279,86 @@ function tagAll(
 				seed: entry ? records.entries.seedOf(entry).items : [],
 			}) as ScriptInputAsked,
 	);
-	const ran = runScript(file, inputs, selfCommand());
+	const ran = runScript(program.file, inputs, selfCommand());
+	const faults: string[] = [];
 	for (const [at, [tagsHash, same]] of [...due].entries()) {
-		const answer = "answers" in ran ? ran.answers[at] : undefined;
-		const tags = Array.isArray(answer)
-			? answer.filter(
-					(tag): tag is string => typeof tag === "string" && TAG.test(tag),
-				)
-			: [];
+		const answer = "answers" in ran ? ran.answers[at] : { error: ran.failed };
+		const tags = Array.isArray(answer) ? answer.filter(isTag) : [];
+		const fault = faultText(program, answer);
+		if (fault) faults.push(fault);
 		for (const entry of same)
 			records.entries.setTags(entry.entry, tags, tagsHash, by);
 	}
+	faultHeard(records, program.mark, faults[0]);
+}
+
+const isTag = (tag: unknown): tag is string =>
+	typeof tag === "string" && TAG.test(tag);
+
+/** How much of an answer or of an error is said. */
+const SAID_MOST = 100;
+const cut = (text: string): string =>
+	text.length > SAID_MOST ? `${text.slice(0, SAID_MOST)}…` : text;
+
+/** What is wrong with a program's answer on a case; none on a list of tags, an empty one too. */
+function faultText(
+	{ named }: TagsProgram,
+	answer: unknown,
+): string | undefined {
+	if (Array.isArray(answer)) {
+		const other = answer.filter((each) => !isTag(each));
+		return other.length
+			? `${named} answered ${cut(JSON.stringify(other[0]))}, which is no key:value: such tags are left out`
+			: undefined;
+	}
+	const error = (answer as { error?: unknown } | null)?.error;
+	if (typeof error === "string")
+		return `${named} failed: ${cut(error.replace(/^failed: /, "").split("\n")[0] ?? "")}: the cases it fails on have no tag`;
+	return `${named} answered ${answer == null ? "nothing" : cut(JSON.stringify(answer))}, not a list of key:value: such cases have no tag`;
+}
+
+const notThereKey = ({ notThere }: { notThere: string }) =>
+	`not there: ${notThere}`;
+const notThereText = ({ notThere }: { notThere: string }) =>
+	`gbench.json names ${notThere}, which is not there: new cases get no tag`;
+
+/** What each tags program was heard to do wrong, `""` for nothing, by its mark. */
+const FAULTS_KEY = "tags_program_faults";
+/** How many programs' faults are kept, the newest. */
+const FAULTS_MOST = 20;
+
+const faultsHeard = (records: Records): Record<string, string> =>
+	JSON.parse(records.meta.get(FAULTS_KEY) || "{}");
+
+/** TAG-1: a program's first fault, kept until its text changes and told in the Activity: once a text, never once a case. */
+function faultHeard(records: Records, program: string, fault = ""): void {
+	const heard = faultsHeard(records);
+	if (heard[program] || heard[program] === fault) return;
+	delete heard[program];
+	records.meta.set(
+		FAULTS_KEY,
+		JSON.stringify(
+			Object.fromEntries(
+				[...Object.entries(heard), [program, fault]].slice(-FAULTS_MOST),
+			),
+		),
+	);
+	if (fault)
+		records.activity.add({
+			kind: "event",
+			act: false,
+			text: `case tags: ${fault}`,
+		});
+}
+
+/** TAG-1: why the project's cases lack tags, its program as it is now, with that program's path; none while it tags them. */
+export function tagsFaultOf(
+	records: Records,
+): { fault: string; program: string } | undefined {
+	const program = tagsProgramNamed(records);
+	if (!program) return undefined;
+	if ("notThere" in program)
+		return { fault: notThereText(program), program: program.notThere };
+	const fault = faultsHeard(records)[program.mark];
+	return fault ? { fault, program: program.named } : undefined;
 }

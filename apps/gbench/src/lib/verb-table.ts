@@ -538,6 +538,7 @@ const verbTable: VerbEntry[] = [
 		usage: [
 			"gbench record [on|off|<n>]   the project's recording switch, every checkout's (the page's Record button): on keeps every run started from now, off keeps nothing new",
 			"gbench record [--] <your app's start command…>   runs your app with the capture hook, recording turned on where it was off, and left on until gbench record off; its output, exit code and Ctrl+C pass through, its own flags untouched after its first word; refused with NODE_ENV=production",
+			"    the hook loads in Node apps only: a Python app runs with nothing captured, until gbench capture on puts the hook in its virtual environment (gbench capture on --dry-run says what it writes)",
 			"  on   opens a recording: the runs of every graph of this project, their calls, states and exact calls, and the store capture's invocations (with the capture hook) are kept",
 			"  off   closes it, what the hook wrote last read in first; a run still running is cut by the stop (the run goes on, the rest of it is not kept)",
 			"  <n>   one recording's runs, one per line, by graph then thread (`gbench record 3`)",

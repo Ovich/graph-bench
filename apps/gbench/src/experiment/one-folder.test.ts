@@ -11,6 +11,7 @@ import type { Records } from "../records";
 import { FILE, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 import { startVerb } from "./start-verb";
+import { tryVerbOf } from "./try-verb";
 import { nextVersionOn, workFolderOf } from "./work-folder";
 
 setDefaultTimeout(30_000);
@@ -158,6 +159,26 @@ test("the folder offered is one this checkout tried from: never another checkout
 		context: { ...shop.context, folder: theirs },
 	};
 	expect(nextVersionOn(other.context, "original").line).not.toContain("mine");
+});
+
+test("a work folder of the agent's own naming, tried from inside it, is the one to go on in: no other is advised", async () => {
+	const shop = shopWith();
+	await shop.start();
+	const own = shop.worktree("my-naming", FIRST);
+	const inside = { ...shop, context: { ...shop.context, folder: own } };
+	await shop.judged(
+		tryVerbOf(shop.ways)(inside.context, {
+			verb: "try",
+			args: [own],
+			flags: {},
+			folder: own,
+		}),
+	);
+	expect(workFolderOf(inside.context)).toBe(own);
+	expect(nextVersionOn(inside.context, "v1")).toEqual({
+		line: "gbench try .",
+		how: "the next version: change ., commit, then gbench try .",
+	});
 });
 
 test("an experiment another checkout runs ends at a start here, said", async () => {

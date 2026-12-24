@@ -28,8 +28,8 @@ import {
 	casesThere,
 	casesThereText,
 	conversationsText,
+	noCaseNext,
 	noneTaggedText,
-	playNext,
 } from "./cases-picked";
 import { readExperimentFile } from "./experiment-file";
 import {
@@ -280,7 +280,7 @@ function askedOfIt(
 		const all = there ?? casesThere(context, experiment, name);
 		if (!all.order.length)
 			throw new Stopped(noCaseText(context, experiment, all), [
-				playNext(context.records, all.lacking),
+				noCaseNext(context.records, experiment, all.lacking),
 			]);
 		throw new Stopped(
 			`on how many cases? ${casesThereText(all)}: --cases <n> takes n in all, the same first ones for every version; --cases 'r4,r12' takes those; --cases all, one of each conversation`,

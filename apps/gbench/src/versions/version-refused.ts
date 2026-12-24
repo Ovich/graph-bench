@@ -46,7 +46,7 @@ export class VersionNotReady extends VersionRefused {
 }
 
 /**
- * V7-4: its server ended before it answered: a failure (exit 1). Its code failing at load, the line is no use until it is
+ * V7-4: its server ended before it answered, or answers and can't read the version's graph: a failure (exit 1). Its code failing at load, the line is no use until it is
  * fixed; the server's own start failing, the same line may do.
  */
 export class VersionServerEnded extends VersionNotReady {

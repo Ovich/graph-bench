@@ -11,7 +11,7 @@ import { askLine } from "../lib/command-lines";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
 import { type LangGraphJson, Project } from "../project";
 import { Records } from "../records";
-import { appCaptureAnswer } from "./app-capture";
+import { appCaptureAnswer, isPythonAppFolder } from "./app-capture";
 import {
 	type CapturePlan,
 	isCaptureNamed,
@@ -458,7 +458,17 @@ const servedGraphIds = (folder: string, home?: string): string[] =>
 export const Capture = {
 	/** `store capture: on`, or `off (why)`: the brief's, doctor's and `--dry-run`'s line (CLI decision 13). */
 	storeCaptureLine,
-	withPythonStoreGap,
+	/** The store capture line with what no hook takes here: the project's Python graphs, or its app of Python alone. */
+	withPythonStoreGap: (
+		line: string,
+		folder: string,
+		config: LangGraphJson | null | undefined,
+	): string =>
+		withPythonStoreGap(
+			line,
+			config?.graphs ?? [],
+			!config && Project.isApp(folder) && isPythonAppFolder(folder),
+		),
 	servedRecordedLine,
 	/** The one store capture line of the brief, doctor and the page (T126): on where a server here loads the hook, or an
 	 * app a `gbench record` runs writes this capture folder, on any build's hook (T132); off otherwise (V1-39). */

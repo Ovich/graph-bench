@@ -2,7 +2,7 @@
 // the first error its server's log holds, and, where that is a missing key or variable, that variable by name and the
 // three ways to give it to those servers, never the log alone; and, while one starts, what its log says of why it never
 // answered (a module missing, the error it ended on). Reads the log's text only.
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, win32 } from "node:path";
 import { oneLine } from "../lib/command-lines";
 import { isMissingSetting, missingVariableOf } from "../lib/missing-setting";
@@ -110,11 +110,34 @@ const CODE_FRAME = /^(?:>\s*)?\d*\s*\|/;
 /** The frame's line the error points at, its gutter (`> 1 | `) matched to be left out. */
 const MARKED_FRAME_LINE = /^>\s*\d+\s*\|\s?/;
 
-/** The log's lines since its server started, its header (`# <time> <command>`) left out; none where it can't be read. */
-function logLinesOf(log: string | undefined): string[] {
+/** Node's own word for the error under another, as it prints one: `[cause]: Error: …`, the deepest last. */
+const CAUSE = /^\[cause\]:\s*(.+?)(?:\s*\{)?$/;
+/** A line that opens on the error's name, or, as Python ends a traceback, on its class by its module. */
+const NAMED_ERROR = /^\w*(?:Error|Exception)\b|^(?:\w+\.)+[A-Z]\w*: /;
+
+/** Why a server still up answered an error: what its log says since `from` bytes, the deepest cause where it gives one. */
+export function answeredErrorIn(
+	log: string | undefined,
+	from: number,
+): string | undefined {
+	const said = logLinesOf(log, from).filter((line) => !CODE_FRAME.test(line));
+	const line =
+		said.map((each) => CAUSE.exec(each)?.[1]).findLast(Boolean) ??
+		said.findLast((each) => NAMED_ERROR.test(each));
+	return line && shortened(line.replace(/\s*\{$/, ""));
+}
+
+/** How far a server's log is written, to read later what it says from then on. */
+export const logSizeOf = (log: string | undefined): number =>
+	log && existsSync(log) ? statSync(log).size : 0;
+
+/** The log's lines since its server started, or since `from` bytes, its header (`# <time> <command>`) left out; none where it can't be read. */
+function logLinesOf(log: string | undefined, from = 0): string[] {
 	if (!log) return [];
 	try {
-		return readFileSync(log, "utf8")
+		return readFileSync(log)
+			.subarray(from)
+			.toString("utf8")
 			.replace(COLOUR, "")
 			.split("\n")
 			.map((line) => line.trim())
@@ -161,6 +184,42 @@ export function missingModuleIn(
 		const line = loading && MODULE_MISSING.test(loading) ? loading : said;
 		return line && oneLine(line).trim().replace(LEVEL_MARK, "").slice(0, 300);
 	};
+}
+
+/** The longest path a Windows program opens where the system's long paths are off, its closing NUL counted. */
+const WINDOWS_PATH_LIMIT = 260;
+
+/**
+ * The file of a Python module a line says is missing, where it is there at a path Windows opens only with its long paths
+ * on: a version's packages sit deep under the bench's home. None for any other cause.
+ */
+export function tooLongPathOf(
+	line: string,
+	folders: readonly string[],
+	platform: NodeJS.Platform = process.platform,
+): string | undefined {
+	const [, module] = /No module named ['"]([^'"]+)/.exec(line) ?? [];
+	if (platform !== "win32" || !module) return undefined;
+	const path = module.split(".");
+	const name = path.pop() as string;
+	return folders
+		.flatMap((folder) => [
+			join(folder, ".venv", "Lib", "site-packages"),
+			join(folder, "src"),
+			folder,
+		])
+		.map((root) => join(root, ...path))
+		.filter((parent) => existsSync(parent))
+		.flatMap((parent) =>
+			readdirSync(parent)
+				.filter((each) => each === name || each.startsWith(`${name}.`))
+				.map((each) =>
+					each === name
+						? join(parent, each, "__init__.py")
+						: join(parent, each),
+				),
+		)
+		.find((file) => file.length >= WINDOWS_PATH_LIMIT && existsSync(file));
 }
 
 /**

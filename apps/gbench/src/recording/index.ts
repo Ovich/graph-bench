@@ -49,6 +49,7 @@ import {
 import {
 	retagForChangedProgram,
 	tagEntries,
+	tagsFaultOf,
 	takeRetaggedUnsaid,
 } from "./pool-tags";
 
@@ -280,12 +281,17 @@ function statusLine(records: Records, idle = storeIdleOf(records)): string {
 		: offLine(records);
 }
 
-/** The brief's line (recording#D1): the status line, and while off what the agent does about it. */
+/** The brief's lines (recording#D1): the status line, while off what the agent does about it, and why its cases lack tags (TAG-1). */
 function briefLine(records: Records, idle = storeIdleOf(records)): string {
 	const status = statusLine(records, idle);
-	return records.recordings.current()
-		? status
-		: `${status}\nto keep runs: ${RECORD_ON_LINE}, or Record on the page`;
+	const untagged = tagsFaultOf(records);
+	return [
+		status,
+		...(records.recordings.current()
+			? []
+			: [`to keep runs: ${RECORD_ON_LINE}, or Record on the page`]),
+		...(untagged ? [`case tags: ${untagged.fault}`] : []),
+	].join("\n");
 }
 
 /** The answer of a `run` or `resume` while the bench does not record (recording#D3): the run went on, nothing kept. */
@@ -529,6 +535,7 @@ export const Recording = {
 	tagEntries,
 	retagForChangedProgram,
 	takeRetaggedUnsaid,
+	tagsFaultOf,
 	poolGraphsOf,
 	poolBriefLines,
 	summaries,
