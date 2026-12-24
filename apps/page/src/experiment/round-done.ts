@@ -46,7 +46,9 @@ export function roundDone(
 	const { stands = [] } = last?.version ?? {};
 	const judged = casesIn(stands, "judged");
 	if (!last || !judged) return undefined;
-	const { name } = last.version;
+	const { name, against } = last.version;
+	const than = against ? ` than ${against}` : "";
+	const beside = against ? ` against ${against}` : "";
 	const words = last.verdicts.map(questionWordOf);
 	const [better, worse] = (["better", "worse"] as const).map(
 		(word) => words.filter((each) => each === word).length,
@@ -62,14 +64,14 @@ export function roundDone(
 				: `on all ${judged} cases`
 			: `on ${judged} of ${countOf(stands.length, "case")}`;
 	const what = isFirstLook
-		? `${name} ${on}, a first look`
+		? `${name}${beside} ${on}, a first look`
 		: isBetter && isWorse
-			? `${name} is better on ${countOf(better, "question")} and worse on ${worse}, ${on}`
+			? `${name} is better${than} on ${countOf(better, "question")} and worse on ${worse}, ${on}`
 			: isBetter
-				? `${name} is better, ${on}`
+				? `${name} is better${than}, ${on}`
 				: isWorse
-					? `${name} is worse, ${on}`
-					: `${name} ${on}, no clear gain`;
+					? `${name} is worse${than}, ${on}`
+					: `${name}${beside} ${on}, no clear gain`;
 	const isGain = isBetter && !isWorse;
 	const others = open === 1 ? "the other case" : `the other ${open} cases`;
 	const rest = [

@@ -76,6 +76,27 @@ test("from six cases: better, no clear gain, worse, or both; what is next follow
 	);
 });
 
+test("judged against another version, it says which in every way it can have gone", () => {
+	const whatOf = (stands: CaseStand[], standings: CriterionStanding[]) =>
+		roundDone(judgedOn(stands, standings, { against: "v2" }))?.what;
+	const on8 = standsOf(8, 8);
+	expect(whatOf(on8, ["worse"])).toBe(
+		"Done: v3 is worse than v2, on 8 of 16 cases.",
+	);
+	expect(whatOf(on8, ["better"])).toBe(
+		"Done: v3 is better than v2, on 8 of 16 cases.",
+	);
+	expect(whatOf(on8, ["better", "worse"])).toBe(
+		"Done: v3 is better than v2 on 1 question and worse on 1, on 8 of 16 cases.",
+	);
+	expect(whatOf(on8, ["tied"])).toBe(
+		"Done: v3 against v2 on 8 of 16 cases, no clear gain.",
+	);
+	expect(whatOf(standsOf(3, 9), ["too few cases"])).toBe(
+		"Done: v3 against v2 on 3 of 12 cases, a first look.",
+	);
+});
+
 test("on all of them what came out alone; cases replayed and not judged have a count of their own", () => {
 	expect(saidOf(judgedOn(standsOf(16, 0), ["better"]))).toBe(
 		"Done: v3 is better, on all 16 cases.",

@@ -94,6 +94,8 @@ interface Tried {
 	round?: { cases: readonly number[]; done: number };
 	/** Replayed, and with no judge yet. */
 	unjudged?: readonly number[];
+	/** Judged against another version than the original. */
+	against?: string;
 }
 
 interface Moment {
@@ -277,6 +279,7 @@ function versionOf(
 		why,
 		...(judged ? { result } : { unjudged: true as const }),
 		stands: standsOf(cases, tried),
+		...(tried.against ? { against: tried.against } : {}),
 		waves,
 		...(perCase ? { perCase } : {}),
 		...(round ? { inRound: round.cases.map(caseNamed) } : {}),
@@ -414,6 +417,7 @@ function detailOf(
 	const { comparison, ...rest } = detail;
 	return {
 		...rest,
+		a: tried.against ?? "original",
 		b: name,
 		experiment: held,
 		versions: { b: { ...detail.versions.b, name, why } },
@@ -426,6 +430,7 @@ function detailOf(
 					comparison: {
 						...comparison,
 						n: n * 10 + Number(name.slice(1)),
+						a: tried.against ?? "original",
 						b: name,
 						pairs: went.length * REPLAYS,
 						verdicts: verdictsOf(tried),
@@ -482,6 +487,17 @@ export const MOMENTS: Record<string, Moment> = {
 				[5, "somewhat"],
 			],
 			standing: "too few cases",
+		},
+		perCase,
+	},
+	against: {
+		question: "v2 judged against v1",
+		cases: 12,
+		v1: eight,
+		v2: {
+			went: EIGHT.map(([at]) => [at, at % 4 ? "worse" : "level"]),
+			standing: "worse",
+			against: "v1",
 		},
 		perCase,
 	},
@@ -583,7 +599,7 @@ const experimentOf = (key: string, moment: Moment): OverviewExperiment => {
 							at: AT,
 							startedAt: minute(0),
 							judgedAt: minute(8 - at),
-							a: "original",
+							a: its.against ?? "original",
 							b: name,
 							verdicts: verdictsOf(its),
 						},

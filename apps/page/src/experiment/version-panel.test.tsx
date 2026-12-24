@@ -178,7 +178,7 @@ test("a version judged before the questions changed is tagged, one read against 
 		"v2 warmer words earlier rubric ▲ better",
 	);
 	expect(textOf(rowWith([tone], { against: "v3" }))).toBe(
-		"v2 warmer words · against v3 ▲ better",
+		"v2 warmer words ▲ better against v3",
 	);
 });
 

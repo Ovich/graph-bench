@@ -86,7 +86,7 @@ function GuardsWorse({ verdicts }: { verdicts: readonly OverviewVerdict[] }) {
 	) : null;
 }
 
-/** What a version changed, against which when not the original, and what became of it. */
+/** What a version changed, and what became of it. */
 function WhatChanged(props: {
 	experiment: OverviewExperiment;
 	version: OverviewVersion;
@@ -96,12 +96,7 @@ function WhatChanged(props: {
 		return <span className="xp-faint">the code as it was</span>;
 	return (
 		<span className="xp-what">
-			<span>
-				{version.why}
-				{version.against && (
-					<span className="xp-whole"> · against {version.against}</span>
-				)}
-			</span>
+			<span>{version.why}</span>
 			<DecidedTag decided={version.decided} />
 			{version.earlierQuestions && <Tag>earlier rubric</Tag>}
 			{!version.progress && (
@@ -112,7 +107,7 @@ function WhatChanged(props: {
 }
 
 /** Its result in one word; under six cases judged none is said, it is a first look (runs-cases-waves#D37). It stays while
- * more of its cases run. */
+ * more of its cases run. Read against another version than the original, it says which beside it. */
 export function ResultWord({ experiment, version }: Shown) {
 	if (version.original) return null;
 	const verdict = decidingOf(resultVerdictsOf(experiment, version));
@@ -124,9 +119,12 @@ export function ResultWord({ experiment, version }: Shown) {
 	}
 	const { word, mark, tone } = resultOf(verdict);
 	return (
-		<Tag tone={tone} title={toldOf(verdict)}>
-			{[mark, word].filter(Boolean).join(" ")}
-		</Tag>
+		<span className="xp-whole">
+			<Tag tone={tone} title={toldOf(verdict)}>
+				{[mark, word].filter(Boolean).join(" ")}
+			</Tag>
+			{version.against && <small> against {version.against}</small>}
+		</span>
 	);
 }
 
@@ -164,6 +162,8 @@ const VersionName = ({ experiment, version }: Shown) => (
 const CASES = { least: 116, most: 320, givesWay: 1 };
 const INTERVAL = { fills: true, least: 90 };
 const RESULT = { width: 118 };
+/** With what it is read against beside it, where one is not against the original. */
+const RESULT_AGAINST = { width: 192 };
 
 export const versionColumnsOf = (
 	experiment: OverviewExperiment,
@@ -189,7 +189,9 @@ export const versionColumnsOf = (
 	{
 		key: "result",
 		head: "Result",
-		...RESULT,
+		...(experiment.versions.some(({ against }) => against)
+			? RESULT_AGAINST
+			: RESULT),
 		cell: (version) => <ResultWord experiment={experiment} version={version} />,
 	},
 ];

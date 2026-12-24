@@ -27,6 +27,8 @@ const SAID: Record<keyof typeof MOMENTS, RegExp> = {
 	eight:
 		/^Done: v1 is better, on 8 of 12 cases\.4 cases not tried\. They would tell how firm that is\./,
 	two: /^Done: v2 on 2 of 12 cases, a first look\./,
+	against:
+		/^Done: v2 is worse than v1, on 8 of 12 cases\.Next: another version, or v2 on the other 4 cases\./,
 	"no-gain":
 		/^Done: v1 on 8 of 16 cases, no clear gain\.Next: another version, or v1 on the other 8 cases\./,
 	worse:
@@ -45,7 +47,9 @@ test("each moment at 1920 and 1536, light and dark: its line, nothing cut, nothi
 			await page.setViewportSize(viewport);
 			for (const [moment, { cases }] of Object.entries(MOMENTS)) {
 				const at = `${moment} ${viewport.width}`;
-				await page.goto(`${url}#exp:${numberOf(moment)}/v1`);
+				await page.goto(
+					`${url}#exp:${numberOf(moment)}/${moment === "against" ? "v2" : "v1"}`,
+				);
 				await expect(
 					panelOf(page).locator("[data-pair]").first(),
 					at,
