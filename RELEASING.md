@@ -7,7 +7,7 @@ graph-bench ships as six npm packages (plan graph-bench-npm-package, D2, D6):
 
 The version has one source, the root `package.json`'s `version` (D8). `bun run pack:npm` builds the six tarballs into `dist/npm/*.tgz` (`graph-bench-<version>.tgz`, `graph-bench-<os>-<cpu>-<version>.tgz`); `bun run prove:npm` installs them into a scratch folder and runs `gbench` there, on the machine it runs on.
 
-The workflow `.github/workflows/release.yml` does the same on a `v*` tag: `pack` (fails unless the tag is `v` + the root version), `prove` on each of the five OSes, then `publish`, through npm trusted publishing (GitHub's OIDC, no npm token anywhere). Run by hand (`workflow_dispatch`), it packs and proves only.
+The workflow `.github/workflows/release.yml` does the same on a `v*` tag: `pack` (fails unless the tag is `v` + the root version), `prove` on Windows and both Linux, `prove-mac` on both Macs, then `publish`, through npm trusted publishing (GitHub's OIDC, no npm token anywhere). Run by hand (`workflow_dispatch`), it packs and proves only.
 
 A publish cannot be taken back: npm lets a version be unpublished only within 72 hours, and never reused after. The bundled code becomes readable by anyone.
 
@@ -77,9 +77,11 @@ Trusted publishing is set on a package that exists, so the first version is publ
    git push origin v<x.y.z>
    ```
 
-4. The `release` workflow runs: `pack`, `prove` ×5, then `publish` if `NPM_PUBLISH` is `on`. `publish` waits in the `npm` environment for your approval (Actions → the run → Review deployments). The tarballs stay on the run as the `npm-tarballs` artifact.
+4. The `release` workflow runs: `pack`, `prove` ×3 and `prove-mac` ×2, then `publish` once `prove` is green, if `NPM_PUBLISH` is `on`. `publish` waits in the `npm` environment for your approval (Actions → the run → Review deployments). The tarballs stay on the run as the `npm-tarballs` artifact.
 
-A tag that is not `v` + the root version fails `pack`; a `prove` failing on any OS publishes nothing.
+A tag that is not `v` + the root version fails `pack`; a `prove` failed, cancelled or never started on Windows or either Linux publishes nothing.
+
+**A Mac holds no release.** GitHub may have no Mac to give for days, so `publish` waits for neither `prove-mac`: a Mac package may go out unproven. Its job says how it went, and a red or cancelled one marks the run so though the release is out: read which job it was before anything else. Say in the changelog when a Mac package went out unproven.
 
 ## The skill
 

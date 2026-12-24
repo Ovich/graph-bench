@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       jobs:
-        description: "which jobs: all, or macos alone (T90: the Mac run, its minutes approved per run)"
+        description: "all: Linux and Windows; macos: the Mac alone, in a run of its own (T90: its minutes approved per run)"
         type: choice
         default: all
         options: [all, macos]
@@ -80,19 +80,16 @@ jobs:
           cd "$RUNNER_TEMP/scratch" 2>/dev/null && timeout 30 "$RUNNER_TEMP/gbench" --stop || true
           timeout 30 "$RUNNER_TEMP/gbench" hub stop || true
 
-  # The binary on each OS, downloadable (grounding#D2, #D5; no release).
+  # The binary on each OS, downloadable (grounding#D2, #D5; no release). The Mac's goes with the Mac's run: one GitHub has
+  # no machine for never turns the others' run red, and one that fails is red there, alone.
   compile:
-    if: inputs.jobs != 'macos'
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            bin: gbench.exe
-          - os: macos-latest
-            bin: gbench
-          - os: ubuntu-latest
-            bin: gbench
+        include: >-
+          ${{ fromJSON(inputs.jobs == 'macos'
+          && '[{ "os": "macos-26", "bin": "gbench" }]'
+          || '[{ "os": "windows-latest", "bin": "gbench.exe" }, { "os": "ubuntu-latest", "bin": "gbench" }]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     defaults:
@@ -285,7 +282,7 @@ jobs:
   # pnpm 12, uv 0.11.3, Python 3.13.5); the flows on the examples' stand-in for Anthropic, no key. Logs as an artifact.
   macos:
     if: inputs.jobs == 'macos'
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 45
     env:
       GBENCH_NO_HUB: "1"
