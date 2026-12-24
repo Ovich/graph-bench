@@ -102,11 +102,18 @@ function useOverview(open: string | undefined, liveSeq: number) {
 
 /** Every experiment, or the one opened: all read from the one overview, so one opens at once. */
 function OverviewScreen(props: ScreenProps & { place?: ExperimentPlace }) {
-	const { place, onLab } = props;
+	const { onLab } = props;
 	const instance = useExperimentsInstance();
-	const open = place && experimentAddressOf({ experiment: place.experiment });
+	const open =
+		props.place && experimentAddressOf({ experiment: props.place.experiment });
 	useKeyboardFollowsOpening(open);
 	const { reading, retry, isFresh } = useOverview(open, props.liveSeq);
+	const first = useFirstOpened(
+		open,
+		reading && "value" in reading ? reading.value.experiments : undefined,
+		onLab,
+	);
+	const place = props.place ?? first;
 	/** The open experiment reads at the overview's answers, never beside them: after a purge the answer closes it
 	 * before it asks for a comparison the purge removed (a 404 in the console, sv1 #39138). */
 	const answered = useRef<OverviewAnswer<ExperimentsOverview>>(undefined);
@@ -149,6 +156,26 @@ function OverviewScreen(props: ScreenProps & { place?: ExperimentPlace }) {
 			onBack={() => onLab("")}
 		/>
 	);
+}
+
+/** Left open with no experiment, the screen becomes the first one's as it starts: the same places, now filled, never a list of
+ * one in between (runs-cases-waves#D36). */
+function useFirstOpened(
+	open: string | undefined,
+	experiments: ExperimentsOverview["experiments"] | undefined,
+	onLab: (lab: string) => void,
+): ExperimentPlace | undefined {
+	const wasNone = useRef(false);
+	if (open !== undefined) wasNone.current = false;
+	else if (experiments?.length === 0) wasNone.current = true;
+	const [started] = experiments ?? [];
+	const place =
+		wasNone.current && started ? openingPlaceOf(started) : undefined;
+	const address = place && experimentAddressOf(place);
+	useEffect(() => {
+		if (address !== undefined) onLab(address);
+	}, [address, onLab]);
+	return place;
 }
 
 /** The keyboard follows what opens: an experiment opened from its row by the keyboard has it on where one is, its

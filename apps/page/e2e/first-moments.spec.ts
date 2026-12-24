@@ -58,6 +58,14 @@ const stateAt = (
 	};
 };
 
+/** What an experiments path answers at the moment it is asked. */
+const answerAt = (momentNow: () => FirstMoment) => (path: string) =>
+	path === "/api/experiments"
+		? momentNow().overview
+		: path === "/api/experiments/1/versions/original"
+			? momentNow().detail
+			: undefined;
+
 test("each moment before a version, from the project with no experiment on: the original open beside its strip, nothing cut, nothing sideways", async ({
 	page,
 }) => {
@@ -95,11 +103,44 @@ test("each moment before a version, from the project with no experiment on: the 
 				}
 		},
 		undefined,
-		(path) =>
-			path === "/api/experiments"
-				? moment.overview
-				: path === "/api/experiments/1/versions/original"
-					? moment.detail
-					: undefined,
+		answerAt(() => moment),
+	);
+});
+
+test("the screen left open since install becomes the first experiment's as it starts, its places where they were", async ({
+	page,
+}) => {
+	let moment = firstMoment("installed");
+	let seq = 1;
+	await openedOn(
+		page,
+		async (url) => {
+			await page.route("**/api/live", (route) =>
+				route.fulfill({
+					contentType: "text/event-stream",
+					body: `retry: 200\ndata: {"seq":${seq}}\n\n`,
+				}),
+			);
+			await page.goto(`${url}#experiments`);
+			const steps = page.locator('[data-component="StageSteps"]');
+			await expect(steps).toBeVisible();
+			await expect(page.getByTestId("overview-empty")).toBeVisible();
+			const before = await steps.boundingBox();
+			moment = firstMoment("goal");
+			seq = 2;
+			await expect(page.getByTestId("now-line")).toContainText(
+				"Experiment opened",
+			);
+			expect(await steps.boundingBox()).toEqual(before);
+			expect(page.url()).toContain("#exp:1");
+			// the list is one press away, and stays
+			await page.getByTestId("experiments-entry").click();
+			await expect(page.getByTestId("experiment-line-1")).toBeVisible();
+			seq = 3;
+			await page.waitForTimeout(600);
+			await expect(page.getByTestId("experiment-line-1")).toBeVisible();
+		},
+		undefined,
+		answerAt(() => moment),
 	);
 });
