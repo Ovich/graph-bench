@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A tags program that fails, is missing or answers something other than a list of `key:value` is now said once, with what to repair, instead of leaving the runs without tags in silence.
 - `gbench record <your app's command>` now says when nothing of a Python app is captured, and which line would capture it; a script started through `npm` that runs Python is still not noticed.
 - When a version's server starts but can't load its graph, `gbench try` stops within seconds and says the error, instead of waiting for minutes.
 - On Windows, a Python module reported missing because its path is too long is now said as that, with what to do.
