@@ -136,11 +136,13 @@ function watch(selector: string) {
 			if (result && result !== NOT_JUDGED_WORDS && counted.every((n) => !n))
 				watched.unfounded.push(`${name}: ${result}`);
 		}
-		// how far it is: the stage under way in the version's boxes, once done what stands at the right of its head
+		// how far it is: the stage under way in the version's boxes, once done what stands at the right of its head; the
+		// original's replays go beside the version's own and may end after them
 		const standing =
-			root.querySelector(".stage-steps > .now > b") ??
+			[...root.querySelectorAll(".stage-steps > .now > b")].at(-1) ??
 			root.querySelector(".xp-standing");
-		if (standing) add(watched.said, standing.textContent ?? "");
+		const said = standing?.textContent ?? "";
+		if (said && said !== "original replays") add(watched.said, said);
 		const cell = root.querySelector('[data-pair="p1"] .ab');
 		if (cell)
 			add(
@@ -244,7 +246,12 @@ for (const viewport of SIZES) {
 				page.locator('[data-component="StageTrack"]:visible'),
 			).toHaveText(
 				// T150: the time left is its box's to say
-				Array(width > 900 ? 1 : 0).fill("replaying v1 · 0 of 18 replays"),
+				width > 900
+					? [
+							"replaying v1 · 0 of 18 replays",
+							"replaying the original · 0 of 18 replays",
+						]
+					: [],
 			);
 			const order = panel.getByLabel("order the cases by");
 			if (width === 1920) {

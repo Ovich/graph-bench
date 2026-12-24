@@ -350,7 +350,7 @@ export function VersionsPanel(props: {
 			<header className="xp-top" data-component="ExperimentHead" tabIndex={-1}>
 				<h1>{experiment.question}</h1>
 			</header>
-			<div className="xp-sub">
+			<div className="xp-sub xp-facts">
 				{experiment.doing ? (
 					<span className="xp-running">running</span>
 				) : (

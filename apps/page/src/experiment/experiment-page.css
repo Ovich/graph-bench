@@ -296,6 +296,16 @@
 	font-size: var(--t2);
 }
 /* something is under way on it: said in the line itself, so that nothing under it moves */
+/* an experiment's facts, one line whatever comes into it: its step's name gives way, nothing under them moves (V1-5) */
+.xp-facts {
+	flex-wrap: nowrap;
+	white-space: nowrap;
+}
+.xp-facts > code {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
 .xp-running::before {
 	content: "";
 	display: inline-block;
@@ -868,6 +878,9 @@
 	}
 	.xp-list {
 		padding: 14px 14px 28px;
+	}
+	.xp-facts {
+		flex-wrap: wrap;
 	}
 	.xp-crumbs {
 		padding: 0 14px;

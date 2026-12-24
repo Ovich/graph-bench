@@ -136,23 +136,27 @@ function SetupCases({ view }: { view: SetupView }) {
 							least: 80,
 							cell: ({ name }: SetupCase) => <code>{name}</code>,
 						},
+						...(disputed.length
+							? [
+									{
+										key: "disputed",
+										cell: ({ name }: SetupCase) =>
+											disputed.includes(name) && (
+												<Tag
+													tone="wait"
+													title="It is unclear what the right answer is here"
+												>
+													disputed
+												</Tag>
+											),
+									},
+								]
+							: []),
 						{
 							key: "calls",
 							head: "Calls",
 							holds: "num",
 							cell: ({ calls }: SetupCase) => calls,
-						},
-						{
-							key: "disputed",
-							cell: ({ name }: SetupCase) =>
-								disputed.includes(name) && (
-									<Tag
-										tone="wait"
-										title="It is unclear what the right answer is here"
-									>
-										disputed
-									</Tag>
-								),
 						},
 					]}
 					groups={[{ rows: view.cases }]}

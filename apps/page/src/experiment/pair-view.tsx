@@ -357,7 +357,8 @@ const answerColumns: GridColumn<Answer>[] = [
 	{
 		key: "picked",
 		head: "Picked",
-		room: 110,
+		// `original · both judgments agree`, held from before the judges answer
+		room: 230,
 		cell: (answer) => (
 			<>
 				<JudgesAnswer {...answer} tone={TONE_OF[answer.lean]} />

@@ -192,7 +192,7 @@ export function criterionColumnsOf(
 			title:
 				"A change from −100 to +100, 0 none: how much more often judges prefer this version than not, or its difference in grade or pass rate over how far it can move",
 			holds: "num",
-			room: 46,
+			room: 52,
 			cell: scored((verdict) => (
 				<span title={scoreToldOf(verdict, a, b)}>{figureOf(verdict)}</span>
 			)),

@@ -58,6 +58,10 @@
 .dg-row:has(> .dg-under) {
 	padding-top: 4px;
 }
+/* over it, what stands across is as high as the cells it stands for */
+.dg-row:has(> .dg-under) > .dg-across {
+	padding-block: 0;
+}
 .dg-row > .dg-under {
 	grid-column: 1 / -1;
 	padding-bottom: 7px;
