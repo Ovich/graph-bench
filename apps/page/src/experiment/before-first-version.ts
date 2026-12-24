@@ -201,7 +201,7 @@ export function endedWords(
 /** Said until a first version is judged, while nothing is at work on it, nothing is played and nobody's turn is awaited: there
  * is always something, so that the line never leaves. */
 export function beforeFirstResult(experiment: OverviewExperiment): GoingOn {
-	if (experiment === NO_EXPERIMENT)
+	if (!experiment.n && !experiment.at)
 		return {
 			isYourTurn: true,
 			what: "Tell your agent what should get better in your app.",
