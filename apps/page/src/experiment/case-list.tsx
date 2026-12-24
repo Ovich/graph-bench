@@ -456,6 +456,8 @@ export function CaseList(props: {
 	offer?: ReactNode;
 	/** Conversations being played, not cases yet. */
 	playing?: number | undefined;
+	/** Of the original before any replay: how many each case will have, their rows in their places already. */
+	replaysToCome?: number;
 	a: string;
 	b: string;
 	/** Those where what the right answer is is unclear. */
@@ -563,7 +565,9 @@ export function CaseList(props: {
 					"--wide": `${casesWide(first, leasts)}px`,
 					"--first": `${first}px`,
 					"--delta": `${DELTA}px`,
-					"--rows": Math.ceil(counted.length / Math.max(1, caseCount)),
+					"--rows": pairs.length
+						? Math.ceil(counted.length / Math.max(1, caseCount))
+						: Math.ceil((props.replaysToCome ?? 0) / 2),
 				} as CSSProperties
 			}
 		>
@@ -661,6 +665,7 @@ export function CaseList(props: {
 							a={a}
 							b={b}
 							standings={standings}
+							replaysToCome={rows.length ? 0 : (props.replaysToCome ?? 0)}
 							isInRound={stand === "in this wave"}
 							isDisputed={props.disputed.includes(name)}
 							{...(rows.some(({ id }) => id === shown) ? { shown } : {})}

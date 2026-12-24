@@ -2,6 +2,7 @@
 // commit or its name stands for, its replays and those of the original, and its judges.
 import { existsSync, readFileSync } from "node:fs";
 import type { ExperimentFile, VerbAnswer } from "@graph-bench/contracts";
+import { REPLAYS } from "@graph-bench/contracts";
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
@@ -51,7 +52,6 @@ import { Halts } from "./halts";
 import { offerLabels } from "./labels";
 import { planOf, referencesNow } from "./plan";
 import { scriptPlacesOf, withPrograms } from "./question-programs";
-import { REPLAYS } from "./replays";
 import type { ReplaysDone } from "./replays-text";
 import { scored } from "./scored";
 import { OverCap, Stopped, VersionStopped } from "./stopped";

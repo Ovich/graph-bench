@@ -1,7 +1,7 @@
 // What an experiment is at before its first version, said in its head's line in one of its three looks: the person's turn,
 // what goes on, what is next (runs-cases-waves#D36). Nothing here says that anybody will do something.
 import type { OverviewExperiment } from "@graph-bench/contracts";
-import { countOf, dollarsOf } from "../lib/amount-words";
+import { CENT, countOf, estimateOf } from "../lib/amount-words";
 import type { GoingOn } from "./now-line";
 import { isDoneAt, JUDGING, ORIGINAL_REPLAYS } from "./stage";
 
@@ -27,6 +27,13 @@ export const isBeforeFirstVersion = ({
 
 /** What the original is, before a version and beside it. */
 export const ORIGINAL_WORDS = "your app as it is today";
+
+/** The runs of the app come in as cases: until the stretch is over. */
+export const isRecordingAt = (
+	{ playing }: OverviewExperiment,
+	now: number,
+): boolean =>
+	playing !== undefined && !(playing.until && Date.parse(playing.until) <= now);
 
 const originalStageOf = ({ versions }: OverviewExperiment) =>
 	versions.find(({ original }) => original)?.stage;
@@ -91,7 +98,7 @@ function personsTurn(
 		far: `Replays run your app again and cost money${
 			dollars === undefined
 				? ""
-				: `: about ${dollarsOf(dollars)} for ${cases === 1 ? "this case" : `these ${countOf(cases, "case")}`}`
+				: `: ${dollars < CENT ? "" : "about "}${estimateOf(dollars)} for ${cases === 1 ? "this case" : `these ${countOf(cases, "case")}`}`
 		}.`,
 		// how much is the person's to write
 		ask: { sentence: "You may spend up to $… to replay the original" },

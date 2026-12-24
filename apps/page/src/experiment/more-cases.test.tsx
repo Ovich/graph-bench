@@ -28,14 +28,14 @@ test("under six judged: six more, what they take told from its own replays; with
 	const perCase = { ms: 9_000, dollars: 0.002 };
 	expect(offerOf(on(two, { perCase }))).toEqual({
 		head: "Run v1 on more cases",
-		why: "v1 has run on 2 of your 12 cases. Six more take about a minute and $0.01 to replay.",
+		why: "v1 has run on 2 of your 12 cases. Six more take about a minute and $0.01.",
 		sentence: "Run v1 on six more cases and judge them",
 	});
 	expect(
 		offerOf(on(two, { perCase: { ms: 9_000, dollars: 0.001 } }))?.why,
-	).toEndWith("about a minute and less than $0.01 to replay.");
+	).toEndWith("about a minute and less than $0.01.");
 	expect(offerOf(on(two, { perCase: { ms: 60_000 } }))?.why).toEndWith(
-		"Six more take about 6 minutes to replay.",
+		"Six more take about 6 minutes.",
 	);
 	expect(offerOf(on(two))?.why).toBe("v1 has run on 2 of your 12 cases.");
 });
@@ -47,7 +47,7 @@ test("from six, or with no more than six left: the others", () => {
 		),
 	).toEqual({
 		head: "Run v1 on the other 4 cases",
-		why: "v1 has run on 8 of your 12 cases. The other 4 take under a minute and $4.00 to replay.",
+		why: "v1 has run on 8 of your 12 cases. The other 4 take under a minute and $4.00.",
 		sentence: "Run v1 on the other 4 cases and judge them",
 	});
 	expect(offerOf(on({ judged: 2, "not tried": 1 }))).toEqual({

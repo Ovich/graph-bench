@@ -667,6 +667,13 @@ const experimentOf = (key: string, moment: Moment): OverviewExperiment => {
 					standing: "not judged yet",
 					spread: { low: 0.36, high: 0.64 },
 				},
+				...QUESTIONS.slice(1).map(({ name, grader }) => ({
+					reading: name,
+					grader,
+					guardrail: "not checked" as const,
+					standing: "not judged yet" as const,
+					spread: { low: -0.14, high: 0.14 },
+				})),
 			],
 		}),
 		versionOf("v1", WHY.v1, moment, v1, n * 10 + 1),

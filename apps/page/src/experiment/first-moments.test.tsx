@@ -87,7 +87,7 @@ test("the head's line: the person's turn with what to say to the agent, what goe
 		goal: "Experiment opened No case yet. A case is one recorded run of your app, started by your agent or by you.",
 		play: "Recording your app 2 recorded, 1 running · for 1:40",
 		budget:
-			"Your turn Tell your agent how much it may spend. Replays run your app again and cost money: about $0.020 for these 3 cases. copy for your agent",
+			"Your turn Tell your agent how much it may spend. Replays run your app again and cost money: about $0.02 for these 3 cases. copy for your agent",
 		replay: "Replaying the original: 5 of 9 replays for 0:20",
 		ask: "Next: the rubric Your agent writes the criteria from the answers below. You can read them and change them.",
 		judge: "Judging: 4 of 9 replays for 0:14",
@@ -302,6 +302,12 @@ test("the first version's line stopped for the person: their turn, in the same l
 			yourTurn: { kind: "budget", cases: 2, isSpent: true },
 		})?.far,
 	).toStartWith("Replays run your app again");
+	expect(
+		saidOf({
+			...refused,
+			yourTurn: { kind: "budget", cases: 1, dollars: 0.004 },
+		})?.far,
+	).toEndWith("cost money: less than $0.01 for this case.");
 });
 
 test("the yes to exact capture is the person's turn, on the top line and in the original's row (1380)", () => {
@@ -360,7 +366,12 @@ test("its cases: counted as they are played, not replayed yet, in and not judged
 	expect(casesAt("budget")).toContain(
 		"“Where is my order?” · 3 runs in its thread · recorded",
 	);
-	expect(casesAt("budget")?.match(/· not replayed yet/g)).toHaveLength(3);
+	// each replay in its place before it is asked for, so that none moves as they begin; a line a case while recording
+	expect(casesAt("budget")).toContain(
+		" r4 1 · 2 not replayed yet 3 not replayed yet “I was charged",
+	);
+	expect(casesAt("budget")?.match(/not replayed yet/g)).toHaveLength(6);
+	expect(casesAt("play")?.match(/· not replayed yet/g)).toHaveLength(2);
 	expect(casesAt("replay")).toStartWith("3 cases · 3 replays each ");
 	expect(casesAt("ask")?.match(/in, not judged/g)).toHaveLength(6);
 	expect(casesAt("ready")).toContain("1 · 2 differs: no → yes");

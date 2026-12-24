@@ -39,8 +39,6 @@ export const atOnceOf = (folder: string): number =>
 
 /** So many of a version's replays failed in a row, whatever the cause: going on would only spend (runs-cases-waves#D10). */
 const FAILURES_MOST = 3;
-/** How many replays a case an experiment asks of a version, unless `try --replays` says more. */
-export const REPLAYS = 3;
 
 /** What replays are sent through: a version's own server, or a stand-in in a test. */
 export interface ReplaySender {

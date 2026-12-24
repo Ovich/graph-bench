@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import {
 	EXIT,
+	REPLAYS,
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
@@ -32,7 +33,6 @@ import {
 	originalLines,
 	unjudgedLines,
 } from "./original-alone";
-import { REPLAYS } from "./replays";
 import { crashedText, replaysText } from "./replays-text";
 import { judgesLines, judgingAgentBeside, unreadTexts } from "./scored";
 import { caseLines } from "./show-case";

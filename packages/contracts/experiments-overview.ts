@@ -309,6 +309,9 @@ export type YourTurn =
 	| { kind: "budget"; cases: number; dollars?: number; isSpent?: true }
 	| { kind: "capture" };
 
+/** How many replays a case an experiment asks of a version, unless `try --replays` says more. */
+export const REPLAYS = 3;
+
 /** An experiment with its versions and comparisons, every result on it. */
 export interface OverviewExperiment extends ExperimentLine {
 	/** The step it works on, and the one finally seen. */

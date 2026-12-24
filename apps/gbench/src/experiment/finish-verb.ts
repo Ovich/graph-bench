@@ -4,6 +4,7 @@
 import { resolve } from "node:path";
 import {
 	EXIT,
+	REPLAYS,
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
@@ -33,7 +34,6 @@ import {
 import { selfCheckIn, stopKeptServers } from "./file-taken";
 import { confirmingOf, type Finished, finishedOf } from "./finished";
 import { changedSince } from "./first-asked";
-import { REPLAYS } from "./replays";
 import { replaysText } from "./replays-text";
 import { finishedLines, learntLines, writeReport } from "./report";
 import { judged, judgingAgentBeside, scored } from "./scored";

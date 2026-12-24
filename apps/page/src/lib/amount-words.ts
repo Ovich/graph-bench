@@ -16,6 +16,12 @@ export function budgetOf(dollars: number | null | undefined): string {
 	return `$${dollars.toFixed(2)}`;
 }
 
+export const CENT = 0.01;
+
+/** What something not done yet would cost, told from the like of it: to the cent, `$0.02`, `less than $0.01`. */
+export const estimateOf = (dollars: number): string =>
+	dollars < CENT ? `less than ${budgetOf(CENT)}` : budgetOf(dollars);
+
 /** Tokens with thousands separators. */
 export function tokensOf(tokens: number | null | undefined): string {
 	if (tokens === null || tokens === undefined) return MISSING;

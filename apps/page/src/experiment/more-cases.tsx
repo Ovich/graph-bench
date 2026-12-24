@@ -5,7 +5,7 @@ import type {
 	OverviewVersion,
 	PerCase,
 } from "@graph-bench/contracts";
-import { budgetOf, countOf } from "../lib/amount-words";
+import { countOf, estimateOf } from "../lib/amount-words";
 import { CopyForAgent } from "./agent-ask";
 import { casesIn } from "./case-cover";
 import { useExperimentsInstance } from "./instance-context";
@@ -34,18 +34,13 @@ const lastsWords = (ms: number): string => {
 		: `about ${Math.round(minutes / 60)} hours`;
 };
 
-const CENT = 0.01;
-/** To the cent: it is told from what other cases took. */
-const costsWords = (dollars: number): string =>
-	dollars < CENT ? `less than ${budgetOf(CENT)}` : budgetOf(dollars);
-
-/** `about a minute and $0.01 to replay`, told from what a case of it took so far; none while that isn't known. */
+/** `about a minute and $0.01`, told from what a case of it took so far; none while that isn't known. */
 const takesWords = (perCase: PerCase | undefined, count: number) =>
 	perCase &&
 	`${[
 		lastsWords(perCase.ms * count),
-		...(perCase.dollars ? [costsWords(perCase.dollars * count)] : []),
-	].join(" and ")} to replay`;
+		...(perCase.dollars ? [estimateOf(perCase.dollars * count)] : []),
+	].join(" and ")}`;
 
 const capital = (words: string) =>
 	`${words.charAt(0).toUpperCase()}${words.slice(1)}`;

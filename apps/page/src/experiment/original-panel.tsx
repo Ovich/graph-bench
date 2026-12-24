@@ -7,10 +7,11 @@ import {
 	type OverviewComparison,
 	type OverviewExperiment,
 	type OverviewVersion,
+	REPLAYS,
 } from "@graph-bench/contracts";
 import { useMemo, useRef } from "react";
 import { countOf } from "../lib/amount-words";
-import { ORIGINAL_WORDS } from "./before-first-version";
+import { isRecordingAt, ORIGINAL_WORDS } from "./before-first-version";
 import { type CaseChoice, CaseList } from "./case-list";
 import { judgingOf } from "./now-doing";
 import { OriginalGrid } from "./original-grid";
@@ -121,6 +122,12 @@ export function OriginalPanel(props: {
 						cases={detail.cases}
 						threads={detail.conversations}
 						playing={experiment.playing?.now?.length}
+						replaysToCome={
+							experiment.phase === "running" &&
+							!isRecordingAt(experiment, Date.now())
+								? REPLAYS
+								: 0
+						}
 						a="original"
 						b="original"
 						disputed={detail.experiment.disputed}

@@ -1,6 +1,6 @@
 // What nobody but the person can give before a first version (runs-cases-waves#D36): a budget for the original's replays,
 // or the yes to keep the app's calls whole. Read for the page alone: no command waits for it.
-import type { YourTurn } from "@graph-bench/contracts";
+import { REPLAYS, type YourTurn } from "@graph-bench/contracts";
 import { Capture } from "../capture";
 import { Cost, capOf, spendingOf } from "../cost";
 import { type CaseRecord, type ExperimentRecord, Records } from "../records";
@@ -9,7 +9,7 @@ import { casesFoundOf, casesThere } from "./cases-picked";
 import { originalIn } from "./experiment-state";
 import { finalStepOf } from "./final-step";
 import { Halts } from "./halts";
-import { REPLAYS, toPayFor } from "./replays";
+import { toPayFor } from "./replays";
 import { wantedOf } from "./waves";
 import { Work } from "./work";
 

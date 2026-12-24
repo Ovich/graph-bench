@@ -13,6 +13,7 @@ import { CopyForAgent } from "./agent-ask";
 import {
 	beforeFirstVersion,
 	isBeforeFirstVersion,
+	isRecordingAt,
 	personsTurnIn,
 	recordedWordsOf,
 	recordingWordsOf,
@@ -148,10 +149,8 @@ export function goingOnIn(
 	const work = atWork(experiment);
 	if (work) return work;
 	const fresh = recorded - cases;
-	const isPlaying =
-		playing && !(playing.until && Date.parse(playing.until) <= now);
 	const isFirst = isBeforeFirstVersion(experiment);
-	if (isPlaying)
+	if (playing && isRecordingAt(experiment, now))
 		return isFirst
 			? {
 					what: "Recording your app",

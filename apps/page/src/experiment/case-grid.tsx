@@ -55,6 +55,13 @@ const PairToCome = ({ standing }: { standing: PairStanding }) => (
 	</span>
 );
 
+/** The original's replays as its rows name them: `1 · 2`, then the one left over, `3`. */
+const twoByTwo = (replays: number): string[] =>
+	Array.from({ length: Math.ceil(replays / 2) }, (_, at) => {
+		const first = 2 * at + 1;
+		return first < replays ? `${first} · ${first + 1}` : `${first}`;
+	});
+
 const isToCome = ({ toReplay, readings }: PairRow) =>
 	toReplay || readings.every(({ pending }) => pending);
 
@@ -145,6 +152,8 @@ export const CaseGrid = memo(function CaseGrid(props: {
 	b: string;
 	/** How far each pair is until it is answered, by its id. */
 	standings: ReadonlyMap<string, PairStanding>;
+	/** With no replay asked for yet, how many it will have. */
+	replaysToCome?: number;
 	/** The line at work runs it (runs-cases-waves#D33). */
 	isInRound: boolean;
 	/** What the right answer is there is unclear, its file says. */
@@ -153,7 +162,7 @@ export const CaseGrid = memo(function CaseGrid(props: {
 	shown?: string;
 	onPair: (pair: string) => void;
 }) {
-	const { name, rows, summary, a, b } = props;
+	const { name, rows, summary, a, b, replaysToCome = 0 } = props;
 	const recorded = summary?.recorded;
 	return (
 		<section
@@ -163,9 +172,12 @@ export const CaseGrid = memo(function CaseGrid(props: {
 			data-case={name}
 		>
 			{recorded && (
-				<CaseConversation recorded={recorded} isToReplay={!rows.length} />
+				<CaseConversation
+					recorded={recorded}
+					isToReplay={!rows.length && !replaysToCome}
+				/>
 			)}
-			{(rows.length > 0 || !recorded) && (
+			{(rows.length > 0 || replaysToCome > 0 || !recorded) && (
 				<div className="xp-case-head">
 					<span className="pid">
 						<code>
@@ -198,6 +210,12 @@ export const CaseGrid = memo(function CaseGrid(props: {
 					onPress={() => rows[0] && props.onPair(rows[0].id)}
 				/>
 			)}
+			{twoByTwo(replaysToCome).map((replays) => (
+				<div className="prow" key={replays}>
+					<span className="pid">{replays}</span>
+					<PairToCome standing="not replayed yet" />
+				</div>
+			))}
 			{rows.map((row) => {
 				const standing = props.standings.get(row.id) ?? "in, not judged";
 				return (

@@ -2,9 +2,9 @@
 // judge files waiting are said on the stage the page shows, the same words the brief prints; a version confirmed by
 // finish has its confirmation done.
 import { expect, test } from "bun:test";
+import { REPLAYS } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { Overview } from "./overview";
-import { REPLAYS } from "./replays";
 import { shopWith } from "./shop.fixture";
 
 const FIRST = "Monday it comes, thank you";
