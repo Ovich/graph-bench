@@ -419,7 +419,7 @@ function verdictLines(
 		.slice(0, DELTAS_SHOWN)
 		.map(({ case: of, delta }) => `${of} ${signed(delta, 2)}`);
 	return [
-		said.join(" · ").replace(": · ", ": "),
+		said.join(" · ").replace(":  · ", ": "),
 		...(verdict.failsNow
 			? [
 					`    passed before, fails now on ${plural(verdict.failsNow.length, "case")}: ${verdict.failsNow.map((each) => `${each.case} ${each.before} → ${each.now}`).join(", ")}`,
