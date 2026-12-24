@@ -128,7 +128,7 @@ test("before a version the original is open by itself, its cases as they are pla
 		await expect(row).toBeFocused();
 		// its own address opens it too, whatever comes next
 		await page.goto(`${url}#exp:11`);
-		await expect(panel).toContainText("against itself");
+		await expect(panel).toContainText("your app as it is today");
 		await expect(page.getByTestId("version-v1")).toContainText("comes next");
 	});
 });
@@ -219,7 +219,7 @@ test("under six conversations a press on a count shows the cases that have such 
 		await expect(panel.locator(".xp-case")).toContainText("run-043");
 		await page.getByTestId("version-original").click();
 		await expect(panel.locator(".xp-case")).toHaveCount(3);
-		await expect(panel).toContainText("against itself");
+		await expect(panel).toContainText("the code as it was");
 	});
 });
 

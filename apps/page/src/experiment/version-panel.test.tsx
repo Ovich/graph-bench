@@ -975,7 +975,7 @@ test("a picked case is marked, and out of the count once others are counted", ()
 	expect(casesOf([])).not.toContain("picked");
 });
 
-test("the original opened: the code as it was against itself, its four steps, its own answers with no result, its cases with its replays", () => {
+test("the original opened: the code as it was, its four steps, its own answers with no result, its cases with its replays", () => {
 	const held: OverviewExperiment = {
 		...experiment,
 		versions: experiment.versions.map((each) =>
@@ -1029,9 +1029,7 @@ test("the original opened: the code as it was against itself, its four steps, it
 		/>,
 	);
 	const said = textOf(html);
-	expect(said).toStartWith(
-		"original the code as it was × against itself judged",
-	);
+	expect(said).toStartWith("original the code as it was × judged");
 	expect(said).toMatch(
 		/judged 18 Dec, 11:00 your app not seen yet conversations 6 recorded original replays done/,
 	);

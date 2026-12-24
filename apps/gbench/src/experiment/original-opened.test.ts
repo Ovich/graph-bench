@@ -208,6 +208,18 @@ test("its rows are the same from the first replay asked to the last answer, one 
 	expect(nextToCome(shop)).toBe("v1");
 });
 
+test("judged, then a case more whose judging stopped half way: v1 is not said to be next before it is over", async () => {
+	const shop = await openedOnNothing(FILE);
+	shop.record(1);
+	await shop.judged(shop.tryIt("original", { cases: "1" }));
+	expect(nextToCome(shop)).toBe("v1");
+	shop.record(1);
+	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 60_000 };
+	await shop.tryIt("original", { cases: "2" });
+	expect(shop.records.comparisons.of(1).length).toBeGreaterThan(1);
+	expect(nextToCome(shop)).toBeUndefined();
+});
+
 test("no question yet: its replays two and two, nothing to answer on them; what comes next once they are in", async () => {
 	const shop = await openedOnNothing(NO_QUESTION);
 	shop.record(1);

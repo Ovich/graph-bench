@@ -92,7 +92,7 @@ test("the head's line: the person's turn with what to say to the agent, what goe
 test("the strip, from the app to v1: what is done and how far; to come, what it is or waits for", () => {
 	expect(stepsAt("installed")).toEqual([
 		"done · your app · connected",
-		"next · conversations · people using your app",
+		"next · conversations · from your app, by you or your agent",
 		"next · original replays · each one run again, 3 times",
 		"next · judging · is each answer good?",
 		"next · v1 · one change, on the same cases",
@@ -123,7 +123,7 @@ test("connected is said of a server that answers alone; an app without one, by w
 		{ up: false, graphs: [] },
 	] as unknown as InstanceState["servers"];
 	expect(appStep({ servers })).toBe("not seen yet");
-	expect(
+	const seenAt = (at: number) =>
 		appStep({
 			servers,
 			notAttached: [
@@ -131,11 +131,13 @@ test("connected is said of a server that answers alone; an app without one, by w
 					graph_id: "support",
 					assistant_id: "",
 					name: "support",
-					lastRunAt: new Date().toISOString(),
+					lastRunAt: new Date(at).toISOString(),
 				},
 			],
-		}),
-	).toBe("last seen: now");
+		});
+	expect(seenAt(Date.now())).toBe("last seen: now");
+	expect(seenAt(Date.now() - 4 * 60_000)).toBe("last seen: 4 min ago");
+	expect(seenAt(Date.now() - 30 * 3_600_000)).toBe("last seen: yesterday");
 });
 
 test("at most two kinds of shadow at once, each gone once something stands there; none says that anybody will do something", () => {

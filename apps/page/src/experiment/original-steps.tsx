@@ -42,10 +42,11 @@ function AppStep({ instance }: { instance: InstanceState | null }) {
 		.map(({ lastRunAt = "" }) => lastRunAt)
 		.sort()
 		.at(-1);
-	return last ? (
+	const seen = last && lastWordsOf(last, Date.now());
+	return seen ? (
 		<StepThere
 			name="your app"
-			count={`last seen: ${lastWordsOf(last, Date.now())}`}
+			count={`last seen: ${seen}${/ (min|h)$/.test(seen) ? " ago" : ""}`}
 		/>
 	) : (
 		<StepToCome name="your app" says="not seen yet" />
@@ -56,7 +57,12 @@ function ConversationsStep({ experiment }: { experiment: OverviewExperiment }) {
 	const { recorded, playing } = experiment;
 	const now = playing?.now?.length;
 	if (!recorded && !now)
-		return <StepToCome name="conversations" says="people using your app" />;
+		return (
+			<StepToCome
+				name="conversations"
+				says="from your app, by you or your agent"
+			/>
+		);
 	return (
 		<StepThere
 			name="conversations"

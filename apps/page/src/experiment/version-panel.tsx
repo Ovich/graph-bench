@@ -443,6 +443,9 @@ export function unansweredIn(
 	const shown = versions.find(({ name }) => name === b);
 	return unansweredOf({
 		isAsked: comparison !== undefined,
+		isJudged: comparison?.files.every(
+			({ items, answered }) => answered >= items,
+		),
 		isHalted: shown !== undefined && stageOf(shown)?.halt !== undefined,
 		isUnderway: shown?.progress !== undefined,
 	});

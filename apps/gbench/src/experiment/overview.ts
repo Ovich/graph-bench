@@ -780,7 +780,8 @@ function nextToComeOf(
 ): string | undefined {
 	if (record.ended || record.setup.versions.length > 1) return undefined;
 	const original = originalIn(records, record);
-	const itself = itselfOf(records, record);
+	// one judged since on more cases is over too, not the earlier one alone
+	const newest = newestComparisonOf(records, record, original, original);
 	const replays = replaysStandingOf(
 		records,
 		record,
@@ -789,7 +790,7 @@ function nextToComeOf(
 		1,
 	);
 	const isReady = isForJudges(records, record, original)
-		? itself !== undefined && isJudged(records, itself)
+		? newest !== undefined && isJudged(records, newest)
 		: replays.done > 0 && !isLeft(replays);
 	return isReady ? versionNumbersOf(records, record).next : undefined;
 }

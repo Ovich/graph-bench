@@ -59,15 +59,20 @@ export type Unanswered =
 /** D2-4: a stopped line's pairs are with no judge, they wait to be judged. */
 export const unansweredOf = ({
 	isAsked,
+	isJudged,
 	isHalted,
 	isUnderway,
 }: {
 	isAsked: boolean;
+	/** Every judge file of it is answered. */
+	isJudged?: boolean;
 	isHalted: boolean;
 	isUnderway: boolean;
 }): Unanswered => {
 	if (isHalted) return isAsked ? "waiting to be judged" : "not judged yet";
-	return isAsked || isUnderway ? "with the judges" : "not judged yet";
+	return (isAsked && !isJudged) || isUnderway
+		? "with the judges"
+		: "not judged yet";
 };
 
 /** A pair the comparison read has none of: judged since, on questions changed. */

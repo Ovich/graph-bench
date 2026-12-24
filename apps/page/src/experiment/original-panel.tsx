@@ -40,7 +40,7 @@ const OriginalHead = (props: {
 			)}
 		</header>
 		<div className="xp-sub xp-sides">
-			<div>{props.isAgainstItself && <span>against itself</span>}</div>
+			<div />
 			{props.isAgainstItself && (
 				<Standing version={props.original} comparison={props.comparison} />
 			)}

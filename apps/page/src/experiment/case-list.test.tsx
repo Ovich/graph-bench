@@ -290,6 +290,10 @@ test("D2-4: a pair not answered says whether its judges have it, or, its line st
 	expect(unansweredOf({ ...none, isHalted })).toBe("not judged yet");
 	expect(unansweredOf({ ...none, isUnderway })).toBe("with the judges");
 	expect(unansweredOf({ ...none, isAsked })).toBe("with the judges");
+	// judging over: a replay no judge file holds is with nobody
+	expect(unansweredOf({ ...none, isAsked, isJudged: true })).toBe(
+		"not judged yet",
+	);
 	expect(unansweredOf({ ...none, isAsked, isHalted })).toBe(
 		"waiting to be judged",
 	);
