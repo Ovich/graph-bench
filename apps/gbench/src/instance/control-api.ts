@@ -29,7 +29,9 @@ const actingExits = new Set([0, 3, 6]);
 export function isAct(verb: VerbName, answer: VerbAnswer): boolean {
 	return (
 		answer.acted === true ||
-		(actingVerbs.has(verb) && actingExits.has(answer.exit))
+		(actingVerbs.has(verb) && actingExits.has(answer.exit)) ||
+		// V1-55: an experiment's own line that failed did something all the same: it says how far it went
+		(actingVerbs.has(verb) && goesOn(verb) && answer.exit === EXIT.failed)
 	);
 }
 
