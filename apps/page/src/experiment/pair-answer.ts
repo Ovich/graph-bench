@@ -3,6 +3,7 @@
 import {
 	type CriterionGrader,
 	disagreedWordsOf,
+	NOT_JUDGED,
 	type PairReadingSummary,
 	valueReachOf,
 } from "@graph-bench/contracts";
@@ -63,27 +64,40 @@ function picksTold(
 			: `Judges preferred ${named(b)} more often than ${b > 0.5 ? a : bName}.`;
 }
 
+const sideTold = (
+	value: number | undefined,
+	grader: CriterionGrader,
+	isFirst: boolean,
+) => {
+	if (value === undefined) return "no answer";
+	if (grader === "programmatic")
+		return value === 1
+			? "passed"
+			: value === 0
+				? "failed"
+				: `${Math.round(value * 100)} %${isFirst ? " passed" : ""}`;
+	if (grader === "yes or no")
+		return value === 1 || value === 0
+			? answerWords(value, grader)
+			: `yes in ${Math.round(value * 100)} %`;
+	return `${answerWords(value, grader)} of 5`;
+};
+
+/** `Judges answered yes for replay 3.` */
+function loneTold(grader: CriterionGrader, name: string, a: number): string {
+	const said = sideTold(a, grader, true);
+	if (grader === "programmatic") return `${said} in ${name}.`;
+	return `Judges ${grader === "yes or no" ? `answered ${said} for ${name}` : `graded ${name} ${said}`}.`;
+}
+
 /** Each side's answer in a sentence: `85 % passed in original, 86 % in v6.`, `Judges graded original 3 of 5, v6 4 of 5.` */
 function answersTold(
 	grader: CriterionGrader,
 	[a, b]: [string, string],
 	[before, now]: [number | undefined, number | undefined],
 ): string {
-	const part = (value: number | undefined, isFirst: boolean) => {
-		if (value === undefined) return "no answer";
-		if (grader === "programmatic")
-			return value === 1
-				? "passed"
-				: value === 0
-					? "failed"
-					: `${Math.round(value * 100)} %${isFirst ? " passed" : ""}`;
-		if (grader === "yes or no")
-			return value === 1 || value === 0
-				? answerWords(value, grader)
-				: `yes in ${Math.round(value * 100)} %`;
-		return `${answerWords(value, grader)} of 5`;
-	};
-	const [one, other] = [part(before, true), part(now, false)];
+	const one = sideTold(before, grader, true);
+	const other = sideTold(now, grader, false);
 	if (grader === "programmatic") return `${one} in ${a}, ${other} in ${b}.`;
 	return grader === "yes or no"
 		? `Judges answered ${one} for ${a}, ${other} for ${b}.`
@@ -99,12 +113,29 @@ export function replaysAnswerOf(
 	replays: readonly number[],
 ): PairAnswer {
 	const [one = "", other = ""] = replays.map(replayNameOf);
+	if (!other) return loneAnswerOf(reading, one);
 	const answer = pairAnswerOf(reading, one, other);
 	const isApart = answer.lean === "a" || answer.lean === "b";
 	return {
 		...answer,
 		lean: isApart ? "differs" : answer.lean,
 		short: isApart ? "≠" : answer.lean === "t" ? "=" : answer.short,
+	};
+}
+
+/** The replay left over: its own answer; what is asked of two side by side has no pair there (runs-cases-waves#D29). */
+function loneAnswerOf(
+	{ reading, grader, a }: PairReadingSummary,
+	name: string,
+): PairAnswer {
+	const none = grader === "pairwise" ? "no pair" : NOT_JUDGED;
+	const words = a === undefined ? none : answerWords(a, grader);
+	return {
+		words,
+		short: a === undefined ? "–" : words,
+		lean: a === undefined ? "none" : "t",
+		isSplit: false,
+		title: `${identifierOf(reading)}: ${a === undefined ? none : loneTold(grader, name, a)}`,
 	};
 }
 

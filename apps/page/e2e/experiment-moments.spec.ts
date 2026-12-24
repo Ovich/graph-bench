@@ -213,7 +213,9 @@ test("the original judged against itself: a band and a segment a wave, two repla
 		await expect(panel.locator('[data-pair="p1"]')).toHaveText(
 			/^1 · 2≠ replay 2(≠ )?✓ → [✓✕]$/,
 		);
-		await expect(panel.locator('[data-pair="p3"]')).toHaveText("3not judged");
+		await expect(panel.locator('[data-pair="p3"]')).toHaveText(
+			/^3no pair[✓✕]$/,
+		);
 		await expect(panel.locator(".xp-case-head .delta .term")).toHaveCount(0);
 		await expect(
 			panel.locator(".xp-count, .xp-zero"),
@@ -234,14 +236,16 @@ test("the original judged against itself: a band and a segment a wave, two repla
 		]);
 		await expect(sides.nth(1)).toContainText("(original, p2)");
 		await expect(page.locator('[data-component="JudgesWords"]')).toBeVisible();
-		// the one left over is a pair with one side: no table
+		// the one left over is a pair with one side: its own answers, none side by side
 		await page.keyboard.press("ArrowDown");
 		await expect(page).toHaveURL(/#exp:1\/original\/p3$/);
 		await expect(sides).toContainText([
 			"original · replay 3",
 			"No second replay to judge it against.",
 		]);
-		await expect(page.locator('[data-component="JudgesWords"]')).toHaveCount(0);
+		await expect(page.locator('[data-component="JudgesWords"]')).toContainText(
+			"no pair",
+		);
 		await page.goBack();
 		await expect(sides.first()).toContainText("(original, p1)");
 		await page.goto(`${url}#exp:1/original/nobody`);
@@ -262,7 +266,7 @@ test("under six conversations a press on a count shows the cases that have such 
 	await openedOn(page, async (url) => {
 		await page.goto(`${url}#exp:2`);
 		const row = page.getByTestId("version-v1");
-		await expect(row).toContainText("7 better, 1 worse");
+		await expect(row).toContainText("7 better, 1 worse · 4 cases");
 		await expect(
 			page.locator('[data-component="NoiseBand"]'),
 			"no band under six",
@@ -271,6 +275,10 @@ test("under six conversations a press on a count shows the cases that have such 
 		const panel = page.getByTestId("panel-version");
 		await expect(panel.locator(".xp-case")).toHaveCount(4);
 		await expect(panel.getByText("picked", { exact: true })).toHaveCount(1);
+		await expect(panel.locator(".few-cases")).toContainText("Only 4 cases.");
+		await expect(panel.locator(".interval-words").first()).toHaveText(
+			/^\S+ to/,
+		);
 		await panel.getByRole("button", { name: "tone: 1 worse" }).click();
 		await expect(panel.locator(".xp-case")).toHaveCount(1);
 		await expect(panel.locator(".xp-case")).toContainText("run-043");

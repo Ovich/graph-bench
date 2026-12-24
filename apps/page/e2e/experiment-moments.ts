@@ -8,6 +8,7 @@ import type {
 	OverviewExperiment,
 	OverviewVersion,
 	PairDetail,
+	PairReadingSummary,
 	PairRow,
 	SampleView,
 	StageTimes,
@@ -492,6 +493,18 @@ const replaysOf = (
 	};
 };
 
+/** What a replay left over has of its answers: its own, none side by side. */
+const alone = ({
+	reading,
+	grader,
+	a,
+	pending,
+}: PairReadingSummary): PairReadingSummary => ({
+	reading,
+	grader,
+	...(grader === "pairwise" ? {} : { a, ...(pending ? { pending } : {}) }),
+});
+
 /** The original by itself, its replays of a case two and two as its judges have them, the one left over after them: its
  * answers in, still to come, or none asked while it has no question. */
 const original = (
@@ -530,7 +543,7 @@ const original = (
 					id: row.id,
 					case: row.case,
 					replays: nth ? [3] : [1, 2],
-					readings: nth ? [] : readingsOf(row),
+					readings: nth ? readingsOf(row).map(alone) : readingsOf(row),
 					...(waiting.includes(row.id) ? { toReplay: true as const } : {}),
 				},
 			];
@@ -560,7 +573,11 @@ interface OriginalAt {
 }
 
 const details: Record<string, ComparisonDetail> = {
-	"/api/comparisons/21": comparedAs(21, underSix, few, fewVerdicts),
+	"/api/comparisons/21": {
+		...comparedAs(21, underSix, few, fewVerdicts),
+		fewCases:
+			"Only 4 cases. This can be luck. Try it on more: 6 cases of this experiment are left.",
+	},
 	...Object.fromEntries(
 		[11, 12, 13, 14].map((n) => [
 			`/api/comparisons/${n}`,
