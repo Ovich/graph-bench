@@ -1,5 +1,6 @@
 // A run's calls as the read API and show read them (calls#D11, #D13, #D14, #D15, #D16): rows in run order, a call
 // whole with its blocks addressed as Anthropic's request lays them out.
+import { CHARS_PER_TOKEN } from "../lib/answer-cap";
 import {
 	type Block,
 	type CachedPrefixEnd,
@@ -25,7 +26,7 @@ import { type CallRecord, isHookRun } from "../records";
 import type { CallsContext, CallsRun } from "./call-fold";
 import { labelsOfCall } from "./call-labels";
 import { capturedFactsOf } from "./captured-facts";
-import { CHARS_PER_TOKEN, NOT_IN_STREAM, PREVIEW_CHARS } from "./consts";
+import { NOT_IN_STREAM, PREVIEW_CHARS } from "./consts";
 import type { Fields } from "./json-fields";
 import {
 	captureOf,

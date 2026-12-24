@@ -1,4 +1,5 @@
 // show's call forms (calls#D19): a run's calls listed, a call whole, a block, `--read` on a call; refusals exit 2.
+import { CHARS_PER_TOKEN } from "../lib/answer-cap";
 import {
 	type Block,
 	type CallDetail,
@@ -46,7 +47,6 @@ import {
 } from "./call-views";
 import { captureLine } from "./capture-counts";
 import {
-	CHARS_PER_TOKEN,
 	FRAME_MARGIN_CHARS,
 	MIN_BLOCK_CHARS,
 	PREVIEW_CHARS,

@@ -21,8 +21,6 @@ export const MOVED_THREADS_PAGE = 20;
 export const SHOW_RUNS_MAX = 20;
 /** The most runs scanned to name or find a run. */
 export const RUNS_SCAN_MAX = 10_000;
-/** A rough token: four characters, for `--max` (D22). */
-export const CHARS_PER_TOKEN = 4;
 /** The `started_by` of the bench's own runs (D17). */
 export const BENCH_STARTER = "graph-bench";
 /** A run's stream that drops is joined again by its last event id, at most this many times, this far apart (D17). */
@@ -40,8 +38,6 @@ export const SPRINT_OF_FORM: Record<string, number> = {
 };
 /** The `--max` a refused value's next: line offers (v1-F6). */
 export const SHOW_MAX_EXAMPLE = 500;
-/** `show`'s cap when no `--max` is given: about 2k tokens, as every verb's output (D6, PD §3.10). */
-export const SHOW_MAX_DEFAULT = 2_000;
 /** A join's replay arrives at once: a part this long after the one before is live again (calls#D3, T14). */
 export const REPLAY_GAP_MS = 250;
 /** The records folder's input skeletons, one per graph (fixes#D7). */

@@ -32,14 +32,13 @@ import { State, VALUE_CHARS } from "../state";
 type InstanceContext = VerbContext<Records>;
 type VerbHandler = VerbHandlerOf<Records>;
 
+import { CHARS_PER_TOKEN, SHOW_MAX_DEFAULT } from "../lib/answer-cap";
 import { codeWords } from "../lib/code-words";
 import { gbenchLine } from "../lib/command-lines";
 import { localTimeText } from "../lib/local-time";
 import type { RunFacts, RunRow } from "../records";
 import {
-	CHARS_PER_TOKEN,
 	RUNS_SCAN_MAX,
-	SHOW_MAX_DEFAULT,
 	SHOW_MAX_EXAMPLE,
 	SHOW_RUNS_MAX,
 	SPRINT_OF_FORM,

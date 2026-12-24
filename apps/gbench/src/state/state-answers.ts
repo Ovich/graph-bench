@@ -1,5 +1,6 @@
 // The state's `show` answers (graph-bench-state#D5–#D7, #D19–#D22): every line its address, bounded by default,
 // the `--json` shape `StateAnswer` with `next` ranked.
+import { CHARS_PER_TOKEN } from "../lib/answer-cap";
 import {
 	type ChangeBaseline,
 	type DiffShape,
@@ -44,7 +45,6 @@ export interface StateBounds {
 
 /** graph-bench-state#D20: about 4k tokens. */
 const STATE_ANSWER_CHARS = 16_000;
-const CHARS_PER_TOKEN = 4;
 /** graph-bench-state#D5: a string cut here, its full value at its address. */
 export const VALUE_CHARS = 200;
 const APPENDED_SHOWN = 3;
