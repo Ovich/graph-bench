@@ -1,6 +1,10 @@
 // A judge file's turns: handed to one fresh judge at a time, never twice while its judge may still be reading; one that
 // stays unanswered is given again, three times in all, then given up.
-import { type ComparisonRecord, LINE_MARKS, type Records } from "../records";
+import {
+	type ComparisonRecord,
+	LINE_MARKS,
+	type RecordsReader,
+} from "../records";
 
 /** How long a judge has with a file before another is asked. */
 const JUDGE_READS_MS = 10 * 60_000;
@@ -54,7 +58,7 @@ export const isOut = (
  * them, and none is given up. What a version left behind lacks comes no more.
  */
 export function filesToCome(
-	{ meta }: Pick<Records, "meta">,
+	{ meta }: Pick<RecordsReader, "meta">,
 	{ n, setup }: ComparisonRecord,
 ): ReadonlySet<string> {
 	const judgedFor: number[] =

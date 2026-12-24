@@ -9,7 +9,12 @@ import { Cases, firstMessageOf, inFewWords } from "../cases";
 import { CONVERSATIONS_LEAST, Compare } from "../compare";
 import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
-import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
+import type {
+	ComparisonRecord,
+	ExperimentRecord,
+	Records,
+	RecordsReader,
+} from "../records";
 import { originalIn } from "./experiment-state";
 import { Halts, stopTextOf } from "./halts";
 import { comparisonOf } from "./standing-comparison";
@@ -18,7 +23,7 @@ import { casesAskedOf, pickedOf, wantedOf } from "./waves";
 
 /** The original against itself, under the questions in force or those last asked. */
 export function itselfOf(
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 ): ComparisonRecord | undefined {
 	const original = originalIn(records, experiment);
@@ -27,7 +32,7 @@ export function itselfOf(
 
 /** Whether what a version is asked to run on is for judges too: there is a question, and enough conversations of the original. */
 export function isForJudges(
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 	version: string,
 ): boolean {

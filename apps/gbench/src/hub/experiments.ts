@@ -1,11 +1,12 @@
 // Every project's experiments and its budget, for the index: read from its records as they are, whether its bench runs or
-// not, so the index starts none. Worked out again only when a project's records changed.
-import { statSync } from "node:fs";
+// not, so the index starts none. Worked out again only when a project's records changed. What cannot be read is said, never
+// shown as none (F8).
+import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { ProjectsExperiments } from "@graph-bench/contracts";
 import { spendingOf } from "../cost";
 import { Overview } from "../experiment";
-import { Records } from "../records";
+import { Records, type RecordsReader } from "../records";
 import { projectKeys, projectsFolder, readListedRecord } from "./projects";
 
 type Shown = ProjectsExperiments[string];
@@ -13,10 +14,23 @@ type Shown = ProjectsExperiments[string];
 /** Each home's, with the records' mark it was worked out at. */
 const kept = new Map<string, { mark: string; shown: Shown }>();
 
-function shownOf(records: Records): Shown {
-	const spending = spendingOf(records);
+/** Its budget and its experiments, each read apart: one that fails leaves the other. */
+function shownOf(records: RecordsReader): Shown {
+	const unreadable: Shown["unreadable"] = {};
+	const readApart = <T>(half: keyof typeof unreadable, read: () => T) => {
+		try {
+			return read();
+		} catch (error) {
+			unreadable[half] = String(error);
+			return undefined;
+		}
+	};
+	const spending = readApart("budget", () => spendingOf(records));
+	const experiments = readApart("experiments", () =>
+		Overview.experimentsOf(records).map(Overview.lineOf),
+	);
 	return {
-		experiments: Overview.experimentsOf(records).map(Overview.lineOf),
+		experiments: experiments ?? [],
 		...(spending
 			? {
 					budget: {
@@ -25,8 +39,15 @@ function shownOf(records: Records): Shown {
 					},
 				}
 			: {}),
+		...(Object.keys(unreadable).length ? { unreadable } : {}),
 	};
 }
+
+/** Records there are, that did not open: neither half can be said. */
+const unopened = (why: string): Shown => ({
+	experiments: [],
+	unreadable: { budget: why, experiments: why },
+});
 
 /** The records' files as they stand: any process's write changes them, which a connection opened anew never shows (V2-14). */
 function filesMarkOf(homeDir: string): string {
@@ -42,28 +63,27 @@ function filesMarkOf(homeDir: string): string {
 		.join(" ");
 }
 
+/** What a home's records say; none where it holds none. */
 function experimentsAt(homeDir: string, folder: string): Shown | undefined {
-	let reader: ReturnType<typeof Records.readHome>;
+	if (!existsSync(join(homeDir, "records.sqlite"))) return undefined;
+	let records: RecordsReader | null;
 	try {
-		reader = Records.readHome(homeDir, folder);
-		if (!reader) return undefined;
-	} catch {
-		return undefined;
+		records = Records.readHome(homeDir, folder);
+	} catch (error) {
+		return unopened(String(error));
 	}
+	if (!records)
+		return unopened("an earlier gbench's, or damaged: only its bench opens it");
 	try {
-		// what an overview asks of the records is only read
-		const records = reader as unknown as Records;
 		const mark = filesMarkOf(homeDir);
 		const before = kept.get(homeDir);
 		if (before?.mark === mark) return before.shown;
 		const shown = shownOf(records);
-		kept.set(homeDir, { mark, shown });
+		// what failed is read again the next time
+		if (!shown.unreadable) kept.set(homeDir, { mark, shown });
 		return shown;
-	} catch {
-		// one that cannot be read now: the others are listed
-		return undefined;
 	} finally {
-		reader.close();
+		records.close();
 	}
 }
 

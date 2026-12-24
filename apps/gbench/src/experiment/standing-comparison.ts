@@ -1,7 +1,11 @@
 // Which comparison says what a version came to: the last one judged, until the one a new wave or changed questions drew is
 // judged too (runs-cases-waves#D4). Read from the records alone: no judge file is read here.
 import { Compare } from "../compare";
-import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
+import type {
+	ComparisonRecord,
+	ExperimentRecord,
+	RecordsReader,
+} from "../records";
 import { rubricsOf } from "./rubric-history";
 import { judgingTimedOf, replaysTimedOf } from "./stage-times";
 import { wavesOf } from "./waves";
@@ -9,7 +13,7 @@ import { Work } from "./work";
 
 /** Whether nothing more is coming in: each of its judge files answered, or given up, read then on the answers there are. */
 export const isJudged = (
-	records: Records,
+	records: RecordsReader,
 	comparison: ComparisonRecord,
 ): boolean =>
 	Compare.judgeFilesOf(records, comparison).every(
@@ -28,7 +32,7 @@ const underQuestionsInForce = (
 	its.at(-1);
 
 const workedOnBy = (
-	records: Records,
+	records: RecordsReader,
 	{ n }: InExperiment,
 	a: string,
 	b: string,
@@ -41,7 +45,7 @@ const workedOnBy = (
 
 /** Two versions' newest comparison on the cases worked on, judged or not: under the questions in force, else the last asked. */
 export const newestComparisonOf = (
-	records: Records,
+	records: RecordsReader,
 	experiment: InExperiment,
 	a: string,
 	b: string,
@@ -50,7 +54,7 @@ export const newestComparisonOf = (
 
 /** The one that says what the version came to: the newest judged; the newest, where none is yet. */
 export function comparisonOf(
-	records: Records,
+	records: RecordsReader,
 	experiment: InExperiment,
 	a: string,
 	b: string,
@@ -70,7 +74,7 @@ const isOfTheSame = ({ setup }: ComparisonRecord, other: ComparisonRecord) =>
  * the same two is there.
  */
 export function comparisonsShown(
-	records: Records,
+	records: RecordsReader,
 	comparisons: readonly ComparisonRecord[],
 ): { comparison: ComparisonRecord; tookOn: number[] }[] {
 	const judged = comparisons.filter((each) => isJudged(records, each));
@@ -97,7 +101,7 @@ export function comparisonsShown(
 
 /** When the work a comparison came of began, its last wave's first replay, and when its last judgment was in. */
 export function comparisonTimesOf(
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 	comparison: ComparisonRecord,
 ): { startedAt: string; judgedAt?: string } {

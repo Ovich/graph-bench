@@ -4,11 +4,13 @@
 // call second, and nothing else knows how the two were joined.
 import type { CallCapture } from "@graph-bench/contracts";
 import type { Part } from "@graph-bench/langgraph";
-import type {
-	CallRecord,
-	CapturedCallRecord,
-	Records,
-	RunFacts,
+import {
+	type CallRecord,
+	type CapturedCallRecord,
+	type Records,
+	Records as RecordsOf,
+	type RecordsReader,
+	type RunFacts,
 } from "../records";
 import { pathOfNamespace } from "./call-fold";
 import { CaptureIntake } from "./capture-intake";
@@ -236,11 +238,12 @@ function hookOnlyRecordOf(
 
 /** The run's records, in run order, each model call as read; the calls only the hook saw follow, numbered on from the stream's. */
 export function readCallsOf(
-	records: Records,
+	records: RecordsReader,
 	run: { graphId: string; name: string },
 ): ReadCall[] {
 	// what the hook wrote since the last tick is read first, so a `show` right after a run sees its last call
-	CaptureIntake.readNow(records, { folder: records.project.captureFolder });
+	if (RecordsOf.canWrite(records))
+		CaptureIntake.readNow(records, { folder: records.project.captureFolder });
 	const held = records.runs.factsOf(run);
 	// a running run's calls change in place as they stream: read each time
 	if (!held?.endedAt) return readCallsNow(records, run, held);
@@ -267,7 +270,7 @@ const READS_KEPT_MOST = 48;
 const keptReads = new Map<string, { stamp: string; read: ReadCall[] }>();
 
 function readCallsNow(
-	records: Records,
+	records: RecordsReader,
 	run: { graphId: string; name: string },
 	held: RunFacts | undefined,
 ): ReadCall[] {
@@ -326,7 +329,7 @@ function readCallsNow(
  * not the one read (a root entry joining a server run is that run).
  */
 function nestedRunOfCall(
-	records: Records,
+	records: RecordsReader,
 	held: Pick<RunFacts, "runId"> | undefined,
 ): (captured: CapturedCall) => Pick<ReadCall, "nestedRun"> {
 	const byEntry = new Map<string, string | undefined>();

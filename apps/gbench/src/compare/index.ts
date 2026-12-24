@@ -7,6 +7,7 @@ import { selfCommand } from "../lib/self-command";
 import {
 	type ComparisonRecord,
 	type Records,
+	type RecordsReader,
 	type SampleRecord,
 	type ScriptPlaces,
 	scriptMarkOf,
@@ -228,7 +229,7 @@ export const Compare = {
 			})),
 		),
 	/** A comparison as it stands, its answers as last read in (the watch reads them): no judge file read here. */
-	stateOf: (records: Records, n: number) => {
+	stateOf: (records: RecordsReader, n: number) => {
 		const record = records.comparisons.get(n);
 		return record ? comparisonState(records, record) : undefined;
 	},

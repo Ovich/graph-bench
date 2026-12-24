@@ -85,13 +85,30 @@ function experimentsWords(
 	entries: readonly ProjectEntry[],
 ): string {
 	const lines = entries.flatMap(({ key }) => held[key]?.experiments ?? []);
-	if (!lines.length) return "none";
+	const isAnyUnread = entries.some(
+		({ key }) => held[key]?.unreadable?.experiments,
+	);
+	if (!lines.length) return isAnyUnread ? UNREAD : "none";
 	const running = lines.filter(({ phase }) => phase === "running").length;
-	return running ? `${lines.length} · ${running} running` : `${lines.length}`;
+	return [
+		lines.length,
+		...(running ? [`${running} running`] : []),
+		...(isAnyUnread ? [`others ${UNREAD}`] : []),
+	].join(" · ");
 }
 
-function Budget({ budget }: { budget?: { spent: number; dollars: number } }) {
-	if (!budget) return <span className="hubbudget">no cap</span>;
+/** What a row says of what its records would not give: never "none" nor "no cap" (F8). */
+const UNREAD = "couldn't be read";
+
+function Budget({
+	budget,
+	isUnread,
+}: {
+	budget?: { spent: number; dollars: number };
+	isUnread: boolean;
+}) {
+	if (!budget)
+		return <span className="hubbudget">{isUnread ? UNREAD : "no cap"}</span>;
 	const share =
 		budget.dollars > 0 ? Math.min(1, budget.spent / budget.dollars) : 1;
 	return (
@@ -163,7 +180,12 @@ export function RepositoryList(props: {
 								)}
 							</span>
 							<span>
-								<Budget budget={budget} />
+								<Budget
+									budget={budget}
+									isUnread={row.entries.some(
+										({ key }) => props.experiments[key]?.unreadable?.budget,
+									)}
+								/>
 							</span>
 							<span>{last ? agoWords(last) : NO_RUN}</span>
 							<span>{experimentsWords(props.experiments, row.entries)}</span>
@@ -201,7 +223,9 @@ export function RepositoryList(props: {
 										)}
 										<span className="hubstate">{stateWords(entry)}</span>
 									</span>
-									<span />
+									<span>
+										{props.experiments[entry.key]?.unreadable?.budget && UNREAD}
+									</span>
 									<span>
 										{entry.lastRun ? agoWords(entry.lastRun.startedAt) : NO_RUN}
 									</span>

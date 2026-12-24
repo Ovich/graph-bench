@@ -1,7 +1,7 @@
 // T26: the index names each repository once, under its own columns, its checkouts and folders as lines under it; a
 // repository runs when any of its benches does.
 import { expect, test } from "bun:test";
-import type { ProjectEntry } from "@graph-bench/contracts";
+import type { ProjectEntry, ProjectsExperiments } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { RepositoryList, repositoriesOf } from "./repository-list";
 
@@ -136,4 +136,39 @@ test("V4-11: a repository's path may break after each separator only; a project 
 	);
 	const text = html.replace(/<[^>]*>/g, " ").replaceAll(/\s+/g, " ");
 	expect(text).toContain("no cap no run none");
+});
+
+test("F8: a budget and experiments that couldn't be read are said so, on the repository's row and each checkout's, never as no cap or none", () => {
+	const textOf = (experiments: ProjectsExperiments) =>
+		renderToStaticMarkup(
+			<RepositoryList
+				rows={repositoriesOf([
+					entry({ key: "a", folder: "C:\\JOBAPP" }),
+					entry({ key: "b", folder: "C:\\JOBAPP\\apps\\api" }),
+				])}
+				experiments={experiments}
+				actionsOf={() => null}
+			/>,
+		)
+			.replace(/<[^>]*>/g, " ")
+			.replaceAll("&#x27;", "'")
+			.replaceAll(/\s+/g, " ");
+	const why = "it broke";
+	const neither = textOf({
+		a: { experiments: [], unreadable: { budget: why, experiments: why } },
+		b: { experiments: [], unreadable: { budget: why, experiments: why } },
+	});
+	expect(neither).toContain("couldn't be read no run couldn't be read");
+	expect(neither).not.toMatch(/no cap|none/);
+	expect(neither.match(/couldn't be read/g)).toHaveLength(6);
+	const oneHalf = textOf({
+		a: {
+			experiments: [{ phase: "running" } as never],
+			unreadable: { budget: why },
+		},
+		b: { experiments: [], unreadable: { experiments: why } },
+	});
+	expect(oneHalf).toContain("couldn't be read");
+	expect(oneHalf).toContain("1 · 1 running · others couldn't be read");
+	expect(oneHalf).not.toContain("no cap");
 });

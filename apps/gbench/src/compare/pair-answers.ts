@@ -10,7 +10,7 @@ import type {
 	ComparisonRecord,
 	JudgedSide,
 	JudgementRecord,
-	Records,
+	RecordsReader,
 } from "../records";
 import { answersNameOf } from "./judge-files";
 
@@ -67,7 +67,7 @@ function sidesOfSamples(landings: Landing[]): Landing[] {
 
 /** Every answer of the comparison, by pair. */
 function answersByPair(
-	records: Pick<Records, "comparisons">,
+	records: Pick<RecordsReader, "comparisons">,
 	comparison: ComparisonRecord,
 ): Map<string, PairJudgement[]> {
 	const graderOf = new Map(
@@ -98,7 +98,7 @@ function answersByPair(
 
 /** One pair's answers, every one; undefined when the comparison has no such pair. */
 export function pairAnswersOf(
-	records: Pick<Records, "comparisons">,
+	records: Pick<RecordsReader, "comparisons">,
 	comparison: ComparisonRecord,
 	pairId: string,
 ): PairJudgement[] | undefined {
@@ -159,7 +159,7 @@ export function ordersOf(
 
 /** The questions still with the judges, by pair: `<pair>\n<reading>`. */
 function pendingIn(
-	records: Pick<Records, "comparisons">,
+	records: Pick<RecordsReader, "comparisons">,
 	comparison: ComparisonRecord,
 ): Set<string> {
 	const keyOf = (each: { from: string; item: string }) =>
@@ -182,7 +182,7 @@ function pendingIn(
 
 /** Every pair of the comparison with its answers summed per reading, in the draw's order. */
 export function pairRowsOf(
-	records: Pick<Records, "comparisons">,
+	records: Pick<RecordsReader, "comparisons">,
 	comparison: ComparisonRecord,
 ): PairRow[] {
 	const { criteria } = comparison.setup;

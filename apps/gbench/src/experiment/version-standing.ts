@@ -3,7 +3,11 @@
 import { isDeepStrictEqual } from "node:util";
 import type { OverviewVersion, VersionProgress } from "@graph-bench/contracts";
 import { Compare } from "../compare";
-import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
+import type {
+	ComparisonRecord,
+	ExperimentRecord,
+	RecordsReader,
+} from "../records";
 import { originalIn } from "./experiment-state";
 import { heldReplays } from "./held-replays";
 import { RATE_LIMIT_WAITING } from "./rate-limit-room";
@@ -26,7 +30,7 @@ export const isLeft = ({ done, of }: Pick<VersionProgress, "done" | "of">) =>
 
 /** Everything a comparison asks its judges, what earlier ones answered too: the pair or replay each is on, and whether it is in. */
 function judgmentsOf(
-	records: Records,
+	records: RecordsReader,
 	comparison: ComparisonRecord,
 ): { on: string; isIn: boolean }[] {
 	const answered = new Set(
@@ -43,7 +47,7 @@ function judgmentsOf(
 /** Those of the same two that asked judges what this one counts, itself among them: a wave each, on a question it asks
  * still; what confirms a version is one alone. */
 const askedByWave = (
-	records: Records,
+	records: RecordsReader,
 	{ n, setup }: ComparisonRecord,
 ): ComparisonRecord[] => {
 	const asked = records.comparisons
@@ -64,7 +68,7 @@ const askedByWave = (
 
 /** The judging of these waves, from the first one's judge files; the pace of what is left, from the last one's. */
 const wavesTimedOf = (
-	records: Records,
+	records: RecordsReader,
 	asked: readonly ComparisonRecord[],
 ): StageTimed => {
 	const timed = judgingTimedOf(records, asked);
@@ -86,7 +90,7 @@ const keptTimedOf = (
 
 /** The judgments of these comparisons, one count: a version's newest holds what every wave before it was judged on. */
 export function judgingIn(
-	records: Records,
+	records: RecordsReader,
 	comparisons: readonly ComparisonRecord[],
 ): Standing {
 	const asked = comparisons.flatMap((each) => judgmentsOf(records, each));
@@ -107,7 +111,7 @@ export function judgingIn(
 
 /** A version's replays on a set of cases, each with how many are asked: how many are in, and when. */
 export function replaysStandingOf(
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 	version: string,
 	wanted: ReadonlyMap<string, number>,
@@ -136,7 +140,7 @@ export function replaysStandingOf(
 /** By stage, how much of each wave is in, once a version has several: the original on its cases, its own, its judges.
  * The original's own replays are the first stage; judged two by two, a pair is of the wave its second replay came in. */
 export function byWaveOf(
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 	version: string,
 	original: string | undefined,
@@ -206,7 +210,7 @@ export function byWaveOf(
  * same on what confirms it.
  */
 export function standingOf(
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 	{
 		name: version,

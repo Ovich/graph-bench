@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS run_dollars (
 ) WITHOUT ROWID;
 `;
 
-export function runDollarsWritesOf(database: Database) {
+export function runDollarsReadsOf(database: Database) {
 	return {
 		runDollars: {
 			/** Every ended run's dollars worked out at `prices`, by its runId. */
@@ -21,6 +21,14 @@ export function runDollarsWritesOf(database: Database) {
 						.all(prices)
 						.map((row) => [row.run_id, row.dollars]),
 				),
+		},
+	};
+}
+
+export function runDollarsWritesOf(database: Database) {
+	return {
+		runDollars: {
+			...runDollarsReadsOf(database).runDollars,
 			keep: (runId: string, dollars: number, prices: string) => {
 				database.run(
 					"INSERT OR REPLACE INTO run_dollars (run_id, dollars, prices) VALUES (?, ?, ?)",

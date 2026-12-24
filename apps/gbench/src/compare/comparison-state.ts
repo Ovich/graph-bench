@@ -18,7 +18,8 @@ import {
 import { plural } from "../lib/plural";
 import {
 	type ComparisonRecord,
-	type Records,
+	Records,
+	type RecordsReader,
 	replayAddressOf,
 } from "../records";
 import { answersIn, answersNameOf } from "./judge-files";
@@ -30,12 +31,13 @@ import { besideSpread, countedApart, pairsACase, verdictsOf } from "./verdicts";
 
 /**
  * The answers its judges wrote since the last read, recorded, those read partly handed out again smaller (T49); how many
- * were new or moved.
+ * were new or moved. A mere reader records none.
  */
 export function judgesRead(
-	records: Pick<Records, "comparisons">,
+	records: RecordsReader,
 	comparison: ComparisonRecord,
 ): number {
+	if (!Records.canWrite(records)) return 0;
 	const added = records.comparisons.judged(
 		comparison.n,
 		comparison.setup.files.flatMap(answersIn),
@@ -50,13 +52,13 @@ const handedSmallerOf = ({ files }: ComparisonRecord["setup"]): number =>
 		.reduce((sum, file) => sum + file.items.length, 0);
 
 type ReadForState = Pick<
-	Records,
+	RecordsReader,
 	"comparisons" | "experiments" | "versions" | "meta"
 >;
 
 /** A comparison's verdicts on the answers there are; of some of its pairs alone, when said. */
 export const verdictsRead = (
-	records: Pick<Records, "comparisons" | "meta">,
+	records: Pick<RecordsReader, "comparisons" | "meta">,
 	comparison: ComparisonRecord,
 	setup = comparison.setup,
 ): CriterionVerdict[] =>
@@ -84,7 +86,7 @@ function countsOf(setup: ComparisonRecord["setup"]): {
 
 /** The same version against the one it was made from, the newest; only beside the verdict against the original. */
 function besideOf(
-	records: Pick<Records, "comparisons" | "versions" | "meta">,
+	records: Pick<RecordsReader, "comparisons" | "versions" | "meta">,
 	{ experiment, a, b, isConfirming, rubric }: ComparisonRecord["setup"],
 ): ComparisonState["beside"] {
 	const other =
@@ -178,7 +180,7 @@ function missingOf({
 
 /** How many replays a case one version of an experiment holds, on these cases. */
 function replaysACase(
-	records: Pick<Records, "experiments">,
+	records: Pick<RecordsReader, "experiments">,
 	setup: ComparisonRecord["setup"],
 ): number {
 	const { experiment, a, pairs } = setup;
@@ -201,7 +203,7 @@ const isSameQuestion = (
  * question added since leaves the others theirs. That one's beside its own.
  */
 function spreadOf(
-	records: Pick<Records, "comparisons" | "experiments" | "meta">,
+	records: Pick<RecordsReader, "comparisons" | "experiments" | "meta">,
 	setup: ComparisonRecord["setup"],
 	verdicts: CriterionVerdict[],
 ): CriterionVerdict[] {
@@ -254,7 +256,7 @@ const placeIn = (
 
 /** Its judge files and how many of each one's items are answered. */
 export function judgeFilesOf(
-	records: Pick<Records, "comparisons">,
+	records: Pick<RecordsReader, "comparisons">,
 	{ n, setup }: ComparisonRecord,
 ): ComparisonState["files"] {
 	const answered = new Set(
@@ -545,7 +547,7 @@ const sideWords = (each: PairJudgement): string => {
  * (`exp:<n>/<version>/<case>/<k>`), a replay another experiment made included; a replay it no longer holds keeps its id.
  */
 export function pairAddressesOf(
-	records: Pick<Records, "experiments">,
+	records: Pick<RecordsReader, "experiments">,
 	comparison: ComparisonRecord,
 	pair: { a: string; b: string },
 ): { a: string; b: string } {
@@ -560,7 +562,7 @@ export function pairAddressesOf(
 
 /** One pair whole: its case, its samples, and per reading every answer on it. */
 export function pairLines(
-	records: Pick<Records, "comparisons" | "experiments">,
+	records: Pick<RecordsReader, "comparisons" | "experiments">,
 	comparison: ComparisonRecord,
 	pairId: string,
 ): string[] | undefined {
