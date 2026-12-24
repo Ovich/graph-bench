@@ -1,13 +1,16 @@
 // runs-cases-waves S20.2: a version's server and the original's stay up between two lines, until the experiment ends or
 // another version takes the folder; one that died meanwhile is started again, said. Real servers, each a small stand-in.
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { useScratchBenchHome } from "../lib/bench-home.fixture";
+import { git } from "../lib/git-fixture";
 import { processIsAlive } from "../lib/process-alive";
 import { endProcessTree } from "../lib/process-tree";
 import { Versions } from "../versions";
 import { FILE, type Shop, shopWith } from "./shop.fixture";
+import { tryVerbOf } from "./try-verb";
+import { inOwnNumbers } from "./version-numbers";
 
 setDefaultTimeout(90_000);
 useScratchBenchHome();
@@ -19,7 +22,7 @@ afterAll(async () => {
 }, 60_000);
 
 /** A shop replayed on servers of its own, its answers all the same, so nobody judges. */
-async function shopOnServers(): Promise<Shop> {
+async function shopOnServers({ isEnvFileNamed = false } = {}): Promise<Shop> {
 	const shop = shopWith({ conversations: 6 });
 	opened.push(shop);
 	const server = join(
@@ -37,6 +40,14 @@ async function shopOnServers(): Promise<Shop> {
 		}),
 	);
 	delete shop.ways.sender;
+	if (isEnvFileNamed) {
+		writeFileSync(
+			join(shop.folder, "langgraph.json"),
+			JSON.stringify({ graphs: { shop: "./shop.ts:shop" }, env: ".env" }),
+		);
+		git(shop.folder, "add", "langgraph.json");
+		git(shop.folder, "commit", "-qm", "served");
+	}
 	expect((await shop.start()).exit).toBe(0);
 	return shop;
 }
@@ -110,4 +121,94 @@ test("the servers stopped as no line used them: the next line starts them again 
 	expect(said.filter((line) => line.includes("started again"))).toEqual([
 		"the versions' servers were stopped, no line had used them for a while: started again",
 	]);
+});
+
+/** A line typed in a folder, as the CLI sends it: its first word resolved there, and as typed. */
+const typedIn = async (
+	shop: Shop,
+	folder: string,
+	typed: string,
+	flags: Record<string, string>,
+) => {
+	const said: string[] = [];
+	const answer = await inOwnNumbers(tryVerbOf(shop.ways))(
+		{ ...shop.context, folder, say: (line) => said.push(line) },
+		{ verb: "try", args: [resolve(folder, typed)], typed, flags, folder },
+	);
+	return { ...answer, said: said.join("\n") };
+};
+
+const envServed = (shop: Shop, version: string) => {
+	const { records } = shop;
+	const file = join(
+		Versions.servedFolderOf(Versions.at(shop.context), version),
+		".env",
+	);
+	expect(records.versions.get(version)?.pid).toBeDefined();
+	return existsSync(file) ? readFileSync(file, "utf8") : undefined;
+};
+
+test("SH-1: lines typed in the work folder start proposed, by its path and by its commit, are served with the checkout's env file, on the servers its own lines keep", async () => {
+	const shop = await shopOnServers({ isEnvFileNamed: true });
+	writeFileSync(join(shop.folder, ".env"), "GATEWAY=here\n");
+	const [line = ""] = (await shop.start()).next;
+	git(shop.folder, ...line.split(" ").slice(1));
+	const work = resolve(shop.folder, "..", "shop-shop-work");
+	shop.commit(work, "Monday");
+	const only = "r1";
+
+	const inside = await typedIn(shop, work, work, { only });
+	expect([inside.exit, inside.said]).toEqual([
+		0,
+		expect.not.stringContaining("run without"),
+	]);
+	expect(envServed(shop, "v1")).toBe("GATEWAY=here\n");
+	const first = pidOf(shop, "v1");
+	const commit = git(work, "rev-parse", "--short=7", "HEAD");
+	const lines = [
+		await typedIn(shop, shop.folder, "../shop-shop-work", { only }),
+		await typedIn(shop, work, commit, { only }),
+		await typedIn(shop, shop.folder, commit, { only }),
+	];
+	expect(lines.map(({ exit }) => exit)).toEqual([0, 0, 0]);
+	expect(lines.map(({ said }) => said).join()).not.toContain("started again");
+	expect(pidOf(shop, "v1")).toBe(first);
+
+	expect((await typedIn(shop, work, ".", { cases: "3" })).exit).toBe(0);
+	expect(envServed(shop, "original")).toBe("GATEWAY=here\n");
+	const original = pidOf(shop, "original");
+	const more = await typedIn(shop, shop.folder, "v1", { cases: "4" });
+	expect(more.exit).toBe(0);
+	expect([pidOf(shop, "original"), pidOf(shop, "v1")]).toEqual([
+		original,
+		first,
+	]);
+	// the next version is written there too, never in a second folder
+	expect(more.next.join()).not.toContain("worktree add");
+	expect(
+		(await typedIn(shop, work, "v1", { cases: "4" })).next.join(),
+	).not.toContain("worktree add");
+});
+
+test("SH-1: the env file langgraph.json names is nowhere: the version runs, each line says so once, with the file and the folder looked in", async () => {
+	const shop = await shopOnServers({ isEnvFileNamed: true });
+	await shop.start();
+	shop.worktree("a", "Monday");
+	const lacking = `the versions run without .env, which langgraph.json names: it isn't in ${shop.folder}`;
+	for (const cases of ["3", "4"]) {
+		const { exit, said, text } = await typedIn(shop, shop.folder, "../a", {
+			cases,
+		});
+		expect(exit).toBe(0);
+		expect(`${said}\n${text}`.split(lacking)).toHaveLength(2);
+	}
+	expect(envServed(shop, "v1")).toBeUndefined();
+	// in the checkout by the next line: served with it
+	writeFileSync(join(shop.folder, ".env"), "GATEWAY=here\n");
+	const { said } = await typedIn(shop, shop.folder, "v1", {
+		cases: "4",
+		replays: "4",
+	});
+	expect(said).not.toContain("run without");
+	expect(envServed(shop, "v1")).toBe("GATEWAY=here\n");
 });

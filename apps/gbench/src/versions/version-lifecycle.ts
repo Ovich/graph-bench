@@ -40,6 +40,7 @@ import {
 	stopVersion,
 	type VersionHook,
 } from "./version-server";
+import { WorkFolders } from "./work-folder-owner";
 
 /** The project's records and the folder its instance serves: where every version is read and written. */
 export interface VersionsAt {
@@ -199,6 +200,12 @@ function pinCommit(at: VersionsAt, ref: string): VersionRecord {
 	return at.records.versions.get(ORIGINAL_NAME) as VersionRecord;
 }
 
+/** The project's place a version is served by, its files and its settings: in a work folder, its checkout's. */
+function servedPlaceOf({ records, folder }: VersionsAt) {
+	const owner = WorkFolders.ownerOf(records, folder);
+	return { repoRoot: repoRootOf(owner), place: projectPlaceOf(owner) };
+}
+
 /** Its server up with the store hook, reused when it answers; installed and given its copies first. */
 export async function serve(
 	at: VersionsAt,
@@ -209,8 +216,7 @@ export async function serve(
 	}: { hook: VersionHook; readyLimitS?: number },
 ): Promise<Served> {
 	const version = versionNamed(at, name);
-	const repoRoot = repoRootOf(at.folder);
-	const place = projectPlaceOf(at.folder);
+	const { repoRoot, place } = servedPlaceOf(at);
 	const say = (line: string) => {
 		if (at.notes?.includes(line)) return;
 		at.notes?.push(line);
@@ -232,10 +238,8 @@ export async function serve(
 
 /** The folder a version's server runs in: the project's place inside the worktree it is served from. */
 export function versionServedFolder(at: VersionsAt, name: string): string {
-	const inRepo = relative(
-		repoRootOf(at.folder),
-		projectPlaceOf(at.folder).folder,
-	);
+	const { repoRoot, place } = servedPlaceOf(at);
+	const inRepo = relative(repoRoot, place.folder);
 	return join(runFolderOf(at.records, versionNamed(at, name)), inRepo);
 }
 

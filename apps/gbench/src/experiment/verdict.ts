@@ -691,7 +691,7 @@ export const pageOf = (
 export function nextOfVerdict(
 	context: VerbContext<Records>,
 	{ version, lost }: VersionVerdict,
-): { line: string; how?: string; asks?: string } {
+): { line: string; how?: string } {
 	return lost.length
 		? { line: gbenchLine("show", version, "--diff") }
 		: nextVersionOn(context, version);

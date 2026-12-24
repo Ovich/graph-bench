@@ -56,6 +56,7 @@ import {
 	versionCaptureFolderOf,
 	writeSeedFile,
 } from "./version-server";
+import { WorkFolders } from "./work-folder-owner";
 
 export { SEEDED_RUN_PREFIX, VERSIONS_CAPTURE_FOLDER } from "./consts";
 export type {
@@ -133,6 +134,8 @@ export const Versions = {
 	writeSeedFile,
 	dropSeedFile,
 	dropOldSeeds,
+	/** Whose the folders versions are written in are: kept by `start` and `try`, read by every line typed in one. */
+	workFolders: WorkFolders,
 	/** The project's gbench.json, read now: `store.seed`, `tags` among its keys. */
 	placeOf: projectPlaceOf,
 	benchFilesFolderOf,

@@ -198,6 +198,15 @@ export function servedEnvFileOf(folder: string): ServerEnvFile {
 	return envFileOf({ folder: served, env: langGraphFieldsOf(served)?.env });
 }
 
+/** The env file the served `langgraph.json` of the project at `folder` names, relative to it, while it is not there. */
+export function envFileLacking(folder: string): string | undefined {
+	const served = servedFolderOf(folder).path;
+	const env = langGraphFieldsOf(join(folder, served))?.env;
+	return typeof env === "string" && !existsSync(resolve(folder, served, env))
+		? posix.join(served, env)
+		: undefined;
+}
+
 /** `hook.json` in a capture folder, from the project in these checkouts, when it is missing or says something old: the
  * graphs any of them serves (T15b), the seed the first's; a gbench.json refused takes away the
  * one written before, so the hook goes idle as said: why, for the brief to say. A version's server takes `benchSetup`, the

@@ -14,42 +14,34 @@ interface NextVersion {
 	line: string;
 	/** What to do, in words. */
 	how: string;
-	/** Said when the line is not in the experiment's permissions: the person is asked once. */
-	asks?: string;
 }
-
-const ASKS_ONCE =
-	"(this asks the person once: it isn't in the experiment's permissions)";
 
 /** A git line, its words quoted as a shell needs. */
 const gitLine = (...words: string[]) =>
 	gbenchLine(...words).replace(/^gbench/, "git");
 
-/** The folder a checkout's agent last tried a version from, kept by that checkout. */
-const triedFromKey = (folder: string) => `tried_from:${folder}`;
-
-/** The checkout a work folder was proposed to, by that folder: made since, it is still that one's, tried from or not. */
-const proposedToKey = (work: string) => `work_proposed_to:${work}`;
-
 /** `start` proposes a folder to this checkout's agent: the one it goes on in once made. */
 export function keepProposedFolder(context: VerbContext<Records>): void {
-	context.records.meta.set(
-		proposedToKey(workFolderOf(context)),
-		context.folder,
+	const { records, folder } = context;
+	Versions.workFolders.propose(
+		records,
+		workFolderOf(context),
+		Versions.workFolders.ownerOf(records, folder),
 	);
 }
 
 /** The folder of a version this checkout's agent tried, its next ones written there too; never a checkout a person works in. */
 export function keepWorkFolder(
-	{ records, folder }: VerbContext<Records>,
+	{ records, folder: typedIn }: VerbContext<Records>,
 	tried: string,
 ): void {
+	const folder = Versions.workFolders.ownerOf(records, typedIn);
 	const checkout = checkoutOf(tried);
 	const isTheirs =
 		!checkout ||
 		checkout.root === checkout.main ||
 		checkout.root === checkoutOf(folder)?.root;
-	if (!isTheirs) records.meta.set(triedFromKey(folder), tried);
+	if (!isTheirs) Versions.workFolders.keepTriedFrom(records, tried, folder);
 }
 
 /** The graph the experiment running, else the last one, works on. */
@@ -58,15 +50,16 @@ const graphWorkedOn = (records: Records): string | undefined =>
 		.file.read.workOn.graph;
 
 /**
- * Where this checkout's agent last tried a version from, while it is a checkout still; else a folder beside the
- * repository's main checkout, never inside the person's tree (`../<repo>-<graph>-work`, T72): the one proposed to it, made
+ * Where this checkout's agent last tried a version from, typed inside its work folder too, while it is a checkout still;
+ * else a folder beside the repository's main checkout, never inside the person's tree (`../<repo>-<graph>-work`, T72): the one proposed to it, made
  * since or not, else one not there yet that no other checkout was proposed.
  */
 export function workFolderOf(
-	{ records, folder }: VerbContext<Records>,
+	{ records, folder: typedIn }: VerbContext<Records>,
 	graph = graphWorkedOn(records),
 ): string {
-	const tried = records.meta.get(triedFromKey(folder));
+	const folder = Versions.workFolders.ownerOf(records, typedIn);
+	const tried = Versions.workFolders.triedFrom(records, folder);
 	if (tried && Versions.isCheckout(tried)) return tried;
 	const project = checkoutOf(folder);
 	const repo = project?.main ?? folder;
@@ -76,7 +69,7 @@ export function workFolderOf(
 	);
 	for (let n = 1; ; n++) {
 		const work = n > 1 ? `${beside}-${n}` : beside;
-		const proposedTo = records.meta.get(proposedToKey(work));
+		const proposedTo = Versions.workFolders.proposedTo(records, work);
 		const isUsable = existsSync(work)
 			? proposedTo === folder &&
 				Versions.isCheckout(work) &&
@@ -114,8 +107,7 @@ export function nextVersionOn(
 		: {
 				// switch never touches paths; the permissions hold no checkout (T72b)
 				line: gitLine("-C", path, "switch", "-c", branch, short),
-				how: `the next version, built on ${isOriginal ? "the original" : from}: in ${path} on a branch of its own, change it, commit, then ${tryLine} ${ASKS_ONCE}`,
-				asks: ASKS_ONCE,
+				how: `the next version, built on ${isOriginal ? "the original" : from}: in ${path} on a branch of its own, change it, commit, then ${tryLine}`,
 			};
 }
 

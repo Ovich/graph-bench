@@ -619,7 +619,6 @@ function versionAnswer(
 							`    ${each.case}: the person ${each.person}, its judge ${each.judge}${each.why ? `: "${each.why}"` : ""}`,
 					),
 				]),
-				...("asks" in next && next.asks ? [`  ${next.asks}`] : []),
 			].join("\n"),
 			[next.line],
 			EXIT.done,
@@ -842,10 +841,7 @@ function caseAnswer(
 		...answerOf(
 			context,
 			"show",
-			[
-				...shownLines(records, shown, experiment),
-				...(next?.asks ? [`  ${next.asks}`] : []),
-			].join("\n"),
+			shownLines(records, shown, experiment).join("\n"),
 			[...(next ? [next.line] : []), `gbench show ${version}`],
 			EXIT.done,
 			{

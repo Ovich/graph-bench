@@ -38,6 +38,7 @@ import {
 import { type CopySource, copiedFilesOf, putFiles } from "./copied-files";
 import { installText, packagesOnDisk } from "./packages";
 import {
+	envFileLacking,
 	type GbenchJson,
 	hookSettingsOf,
 	serveCommandOf,
@@ -345,7 +346,8 @@ export async function serveVersion(
 		setting.say(
 			`${version.name}: its server started again, it did not answer ${urlOf(port as number)}/ok`,
 		);
-	if (port && pid && isServing)
+	if (port && pid && isServing) {
+		sayEnvFileLacking(root, setting);
 		return {
 			url: urlOf(port),
 			port,
@@ -356,6 +358,7 @@ export async function serveVersion(
 			readyLimitMs: setting.readyLimitMs,
 			...(version.log ? { log: version.log } : {}),
 		};
+	}
 	// a server up and answering, started again: say which of its files changed since, the cause of its new port
 	if (isAlive && !isEarlierBenchs)
 		for (const { path } of copiedFilesOf(
@@ -433,6 +436,18 @@ async function placed(
 	return isReady || isKept;
 }
 
+/** SH-1: an app with no env file falls back on its defaults, a real provider's address among them: never silent. */
+function sayEnvFileLacking(
+	root: string,
+	{ inRepo, source, say }: ServeSetting,
+): void {
+	const lacking = envFileLacking(join(root, inRepo));
+	if (lacking && !existsSync(join(source.from, lacking)))
+		say(
+			`the versions run without ${lacking}, which langgraph.json names: it isn't in ${source.from}`,
+		);
+}
+
 async function startServed(
 	records: Records,
 	version: VersionRecord,
@@ -457,6 +472,7 @@ async function startServed(
 	const copied = putFiles(root, files, (put) =>
 		records.versions.serving(version.name, { copied: put }),
 	);
+	sayEnvFileLacking(root, setting);
 	// T40: a listed file the copy lacks refuses the version, never a server started without it
 	const lacked = (setting.config.versions.copy ?? []).find(
 		(path) => !existsSync(join(folder, path)),

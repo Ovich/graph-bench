@@ -95,10 +95,8 @@ test("building on an older version is a branch in the same folder; a folder alre
 	expect(next).toEqual([
 		`git -C ../shop-shop-work switch -c shop-shop-work-2 ${held}`,
 	]);
-	// not in the experiment's permissions, so said: the person is asked once
-	expect(text).toContain(
-		"(this asks the person once: it isn't in the experiment's permissions)",
-	);
+	// SH-2, runs-cases-waves#D8: only the budget is the person's
+	expect(text).not.toContain("asks the person");
 });
 
 test("the folder start proposed, made and not tried yet, is the one to go on in: never a second one", async () => {
