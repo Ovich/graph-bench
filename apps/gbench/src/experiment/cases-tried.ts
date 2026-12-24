@@ -225,7 +225,7 @@ export function restLineOf(
 }
 
 /**
- * What follows a verdict on some of the cases, in order: what it lost, to look into before
+ * What follows a verdict on some of the cases, in order: tried on few, more cases first (runs-cases-waves#D29); then what it lost, to look into before
  * another is written; the rest where it gained; else the next version, then the rest. An older version's rest comes last.
  */
 export function nextOfPartial(
@@ -239,6 +239,8 @@ export function nextOfPartial(
 	if (!rest) return { lines: [line], ...(how ? { how } : {}) };
 	if (experiment.setup.versions.at(-1) !== version)
 		return { lines: [line, rest] };
+	const partly = partlyJudged(context.records, experiment, version);
+	if (partly && partly.judged < MORE_AT_FIRST) return { lines: [rest, line] };
 	if (lost.length) {
 		const built = nextVersionOn(context, version);
 		return { lines: [line, built.line, rest], how: built.how };
