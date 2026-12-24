@@ -33,6 +33,7 @@ async function brokenLook(
 		mkdirSync(dirname(log), { recursive: true });
 		writeFileSync(log, `${logged}\n`);
 		throw new VersionServerEnded(
+			version.name,
 			`${version.name} not ready: its server ended before it answered: Error: broken on purpose; its log: ${log}`,
 		);
 	};

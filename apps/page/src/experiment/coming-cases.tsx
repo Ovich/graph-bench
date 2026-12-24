@@ -11,6 +11,10 @@ import "./coming-cases.css";
 const replaysWordsOf = ({ done, of }: { done: number; of: number }) =>
 	`${done < of ? `${done} of ` : ""}${countOf(of, "replay")}`;
 
+/** `no case yet`; `no case` once it ended with none. */
+export const noCaseWordsOf = ({ phase }: Pick<OverviewExperiment, "phase">) =>
+	phase === "ended" ? "no case" : "no case yet";
+
 /** `gbench capture on, then play the app`: its commands apart, as the page writes a command to be copied. */
 const withCommands = (next: string) =>
 	next
@@ -40,7 +44,7 @@ export function ComingCases(props: {
 				<span className="xp-faint">
 					{conversations.length
 						? countOf(conversations.length, "case")
-						: "no case yet"}
+						: noCaseWordsOf(props.experiment)}
 				</span>
 			</div>
 			{noCase && (

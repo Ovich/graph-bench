@@ -12,7 +12,6 @@ import type { VerbContext } from "../lib/verb-handler";
 import type {
 	ComparisonRecord,
 	ExperimentRecord,
-	ExperimentSetup,
 	Records,
 	VersionRecord,
 } from "../records";
@@ -35,7 +34,7 @@ import { REPLAYS } from "./replays";
 import { crashedText, replaysText } from "./replays-text";
 import { judgesLines, judgingAgentBeside, unreadTexts } from "./scored";
 import { caseLines } from "./show-case";
-import { Stopped, VersionStopped } from "./stopped";
+import { Stopped } from "./stopped";
 import {
 	besideIt,
 	type CasesAsked,
@@ -44,6 +43,7 @@ import {
 	joined,
 	judgedNow,
 	readNow,
+	undoneIfNoneHeld,
 	type VersionAsked,
 	versionJudged,
 	versionOf,
@@ -59,7 +59,7 @@ import {
 	verdictOf,
 } from "./verdict";
 import { casesAskedOf, pickedOf, wantedOf } from "./waves";
-import { LineLeft, Work } from "./work";
+import { Work } from "./work";
 import { type Ways, working } from "./working";
 
 export const tryVerbOf =
@@ -178,7 +178,7 @@ async function tried(
 		beside,
 		await measured(context, ways, asked, version, {
 			experiment,
-			before: running.setup,
+			before: running,
 			...(only ? { only } : {}),
 		}),
 	);
@@ -203,27 +203,6 @@ function referenceAsked(
 		`--against ${against}: it is judged against one of ${others.join(", ")}`,
 		[gbenchLine("try", name)],
 	);
-}
-
-/**
- * What gives the experiment what it was asked before, when nothing new is held: a line refused before any replay (over the
- * budget, its code failing at load) changes nothing.
- */
-function undoneIfNoneHeld(
-	records: Records,
-	n: number,
-	{ asked }: Pick<ExperimentSetup, "asked">,
-): () => void {
-	const heldBefore = records.experiments.held(n).length;
-	return () => {
-		if (records.experiments.held(n).length > heldBefore) return;
-		const now = records.experiments.get(n) as ExperimentRecord;
-		const { asked: _, ...rest } = now.setup;
-		records.experiments.setup(n, {
-			...rest,
-			...(asked ? { asked } : {}),
-		});
-	};
 }
 
 /** The cases this line sends to: those it says, each to what is asked of it by now; with none said, all it was asked. */
@@ -254,7 +233,7 @@ async function measured(
 	}: {
 		experiment: ExperimentRecord;
 		/** As it was before this line. */
-		before: ExperimentSetup;
+		before: ExperimentRecord;
 		only?: string;
 	},
 ): Promise<VerbAnswer> {
@@ -263,9 +242,7 @@ async function measured(
 	const { name } = version;
 	const line = asked.lineOf(name);
 	const wanted = wantedOf(setup, name);
-	const undoIfNoneHeld = only
-		? undefined
-		: undoneIfNoneHeld(records, n, before);
+	const undoIfNoneHeld = undoneIfNoneHeld(records, before, name);
 	const checkedBefore = new Set(judgedWholeIn(records, n));
 	const done = await versionReplayed(context, ways, version, {
 		experiment: joinedNow,
@@ -276,21 +253,20 @@ async function measured(
 					cases: casesOfLine(context, joinedNow, name, asked.cases),
 					replaysOf: (_: string, each: string) => wanted.get(each) ?? 0,
 				}),
-	}).catch((error: unknown) => {
-		// a line left keeps what it asked, for whoever picks it up; so does one whose replays were sent and failed, its version stopped
-		if (!(error instanceof LineLeft || error instanceof VersionStopped))
-			undoIfNoneHeld?.();
-		// V7-4: its code failed at load; fixed, it is another commit: tried again from the folder it was committed in
-		if (error instanceof VersionServerEnded)
-			throw new Stopped(
-				error.message,
-				error.nextBefore(
-					asked.lineOf(pathFromCaller(context, version.worktree)),
-				),
-				EXIT.failed,
-			);
-		throw error;
-	});
+	})
+		.catch(undoIfNoneHeld)
+		.catch((error: unknown) => {
+			// V7-4: its code failed at load; fixed, it is another commit: tried again from the folder it was committed in
+			if (error instanceof VersionServerEnded)
+				throw new Stopped(
+					error.message,
+					error.nextBefore(
+						asked.lineOf(pathFromCaller(context, version.worktree)),
+					),
+					EXIT.failed,
+				);
+			throw error;
+		});
 	const experiment = records.experiments.get(n) as ExperimentRecord;
 	const spent = `  ${replaysText(done)}${crashedText(done.crashed)}`;
 	if (only)

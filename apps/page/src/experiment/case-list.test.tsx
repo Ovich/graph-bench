@@ -66,6 +66,31 @@ const pairs = [
 	row("p4", "c4", { a: 3, b: 3 }, { bShare: 0.5 }, { a: 1, b: 1 }),
 ];
 
+test("by name goes by number, and cases alike on a reading go as recorded, turned or not", () => {
+	const inOrder = (order: Parameters<typeof casesInOrder>[1]) =>
+		casesInOrder(
+			[summary("r24", 0, 0), summary("r5", 0, 0), summary("r11", 0, 0)],
+			order,
+		).map((each) => each.case);
+	const byName = { name: true } as const;
+	expect(inOrder({ by: byName, lowestFirst: true })).toEqual([
+		"r5",
+		"r11",
+		"r24",
+	]);
+	expect(inOrder({ by: byName, lowestFirst: false })).toEqual([
+		"r24",
+		"r11",
+		"r5",
+	]);
+	for (const lowestFirst of [true, false])
+		expect(inOrder({ by: { delta: "tone" }, lowestFirst })).toEqual([
+			"r24",
+			"r5",
+			"r11",
+		]);
+});
+
 test("cases go lowest paired difference first by default; turned, highest first; a case without one goes last either way", () => {
 	const order = firstOrderOf(cases);
 	expect(order).toEqual({ by: { delta: "tone" }, lowestFirst: true });

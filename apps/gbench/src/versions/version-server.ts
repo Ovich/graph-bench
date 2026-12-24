@@ -63,7 +63,11 @@ import {
 	unlinkLinksIn,
 } from "./version-git";
 import { logNameOf } from "./version-logs";
-import { VersionRefused, VersionServerEnded } from "./version-refused";
+import {
+	VersionNotReady,
+	VersionRefused,
+	VersionServerEnded,
+} from "./version-refused";
 
 export interface ServeSetting {
 	config: GbenchJson;
@@ -439,15 +443,18 @@ async function startServed(
 						true,
 					);
 				throw new VersionServerEnded(
+					version.name,
 					`${version.name} not ready: its server ended twice before it answered, on langgraph's own start, not the version's code: ${ended}; its log: ${log}`,
 					false,
 				);
 			}
 			throw new VersionServerEnded(
+				version.name,
 				`${version.name} not ready: its server ended before it answered${ended ? `: ${ended}` : ""}; its log: ${log}`,
 			);
 		}
-		throw new VersionRefused(
+		throw new VersionNotReady(
+			version.name,
 			`${version.name} not ready: ${(error as Error).message}; its log: ${log}`,
 			error instanceof ModuleMissing ? [INSTALL_HINT] : [],
 		);

@@ -14,7 +14,12 @@ import type {
 	VersionRecord,
 	Wave,
 } from "../records";
-import { type Committed, VersionRefused, Versions } from "../versions";
+import {
+	type Committed,
+	VersionNotReady,
+	VersionRefused,
+	Versions,
+} from "../versions";
 import { casesChecked } from "./cases-checked";
 import {
 	type CasesThere,
@@ -53,6 +58,7 @@ import { Stopped, VersionStopped } from "./stopped";
 import { storeLines } from "./store-plan";
 import { line } from "./verdict";
 import { casesDrawn, wantedIn, wavesOf } from "./waves";
+import { LineLeft } from "./work";
 import { keepWorkFolder } from "./work-folder";
 import { type Ways, withReplays } from "./working";
 
@@ -337,6 +343,38 @@ export function joined(
 	return records.experiments.get(n) as ExperimentRecord;
 }
 
+/**
+ * What puts the experiment back as it was before a line, when that line failed with nothing of it held: refused before any
+ * replay (over the budget, its step lost), it leaves neither what it asked nor a version it brought in. A line left keeps
+ * both, for whoever picks it up; so does one that stopped its version, whose row says why.
+ */
+export function undoneIfNoneHeld(
+	records: Records,
+	{ n, setup: before }: Pick<ExperimentRecord, "n" | "setup">,
+	version: string,
+): (error: unknown) => never {
+	const heldBefore = records.experiments.held(n).length;
+	return (error) => {
+		const isKept =
+			error instanceof LineLeft ||
+			error instanceof VersionStopped ||
+			error instanceof VersionNotReady;
+		if (!isKept && records.experiments.held(n).length <= heldBefore) {
+			const { asked: _, ...now } = (
+				records.experiments.get(n) as ExperimentRecord
+			).setup;
+			records.experiments.setup(n, {
+				...now,
+				versions: now.versions.filter(
+					(name) => name !== version || before.versions.includes(name),
+				),
+				...(before.asked ? { asked: before.asked } : {}),
+			});
+		}
+		throw error;
+	};
+}
+
 /** `v3 · the day first`. */
 export const headOf = ({ name, why }: VersionRecord): string =>
 	[name, why].filter(Boolean).join(" · ");
@@ -366,7 +404,10 @@ export async function versionReplayed(
 			referenceOf(records, asked.experiment, version.name) !== original)
 			? [version.name]
 			: [original, version.name];
-	const stoppedAt = ({ version: name, stop }: VersionStopped) => {
+	const stoppedAt = ({
+		version: name,
+		stop,
+	}: Pick<VersionStopped, "version" | "stop">) => {
 		// the original's stop on a version's line is that version's too: nothing of it is sent
 		if (!isLook)
 			for (const each of new Set([name, version.name]))
@@ -380,6 +421,16 @@ export async function versionReplayed(
 		versions,
 	}).catch((error: unknown) => {
 		if (error instanceof VersionStopped) stoppedAt(error);
+		if (error instanceof VersionNotReady)
+			stoppedAt({
+				version: error.version,
+				stop: {
+					kind: "not started",
+					words: ["server didn't start", error.errorName]
+						.filter(Boolean)
+						.join(": "),
+				},
+			});
 		throw error;
 	});
 	const [first] = done.lost;

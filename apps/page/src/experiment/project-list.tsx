@@ -8,6 +8,7 @@ import type {
 import type { ReactNode } from "react";
 import { countOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
+import { noCaseWordsOf } from "./coming-cases";
 import { draftAddressOf, experimentAddressOf } from "./experiment-places";
 import { SetupGoal, SetupNext } from "./setup-steps";
 import { lastWordsOf } from "./verdict-figures";
@@ -75,10 +76,12 @@ function Outcome({ experiment }: { experiment: OverviewExperiment }) {
 }
 
 /** `9 cases · 4 questions`; before any conversation is recorded, `no case yet`, and its questions once it has some. */
-const sizeWords = ({ cases, recorded, questions }: OverviewExperiment) => {
+const sizeWords = (experiment: OverviewExperiment) => {
+	const { cases, recorded, questions } = experiment;
 	const asked = countOf(questions.length, "question");
 	if (recorded > 0) return `${countOf(cases, "case")} · ${asked}`;
-	return questions.length ? `no case yet · ${asked}` : "no case yet";
+	const none = noCaseWordsOf(experiment);
+	return questions.length ? `${none} · ${asked}` : none;
 };
 
 /** A column, with what it shows of an experiment and of a draft. */

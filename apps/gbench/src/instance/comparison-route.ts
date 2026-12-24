@@ -35,15 +35,11 @@ import type {
 } from "../records";
 import { Versions } from "../versions";
 
-/** A comparison's cases in the order they were recorded, not the draw's, which goes by name, each with where that was. */
-const asRecorded = (
-	records: Records,
-	experiment: number,
-	cases: CaseSummary[],
-): CaseSummary[] => {
-	const inOrder = Experiment.casesUsed(records, experiment);
-	const at = new Map(inOrder.map((name, index) => [name, index]));
-	const rank = (name: string) => at.get(name) ?? inOrder.length;
+const numbered = new Intl.Collator("en", { numeric: true });
+
+/** A comparison's cases in the order they were recorded, the first of them first, each with where that was; one that is
+ * kept no more goes last. */
+const asRecorded = (records: Records, cases: CaseSummary[]): CaseSummary[] => {
 	const places = casesRecorded(
 		records,
 		Cases.named(
@@ -56,7 +52,11 @@ const asRecorded = (
 			const recorded = places.get(each.case);
 			return recorded ? { ...each, recorded } : each;
 		})
-		.sort((one, other) => rank(one.case) - rank(other.case));
+		.sort((one, other) => {
+			const [a, b] = [one.recorded?.at, other.recorded?.at];
+			if (a !== b) return a === undefined || (b && a > b) ? 1 : -1;
+			return numbered.compare(one.case, other.case);
+		});
 };
 
 const missing = (what: string) => new Response(what, { status: 404 });
@@ -277,7 +277,6 @@ export function comparisonDetailResponse(
 		pairs,
 		cases: asRecorded(
 			records,
-			record.setup.experiment,
 			caseSummariesOf(
 				pairs,
 				comparison.verdicts,
@@ -394,7 +393,6 @@ export function versionReplaysResponse(
 		pairs: rows,
 		cases: asRecorded(
 			records,
-			Number(n),
 			caseSummariesOf(rows, comparison?.verdicts ?? [], undefined, picked),
 		),
 		conversations,

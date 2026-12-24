@@ -21,7 +21,9 @@ export function setupNoted(
 	const unfilled =
 		read.unfilled.length +
 		read.faults.filter(({ why }) => why.startsWith("fill:")).length;
-	const written = file ? questionsOf(file).length : 0;
+	const questions = file ? questionsOf(file) : [];
+	const guardrails = questions.filter(({ guardrail }) => guardrail).length;
+	const written = questions.length;
 	const at = new Date().toISOString();
 	records.setups.put({
 		path,
@@ -35,8 +37,8 @@ export function setupNoted(
 		questions: {
 			written,
 			of: Math.max(written, before?.questions.of ?? 1),
-			better: file?.better.length ?? 0,
-			mustNotWorsen: file?.mustNotWorsen.length ?? 0,
+			better: written - guardrails,
+			mustNotWorsen: guardrails,
 		},
 		budget: {},
 	});

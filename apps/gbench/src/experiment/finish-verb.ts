@@ -44,6 +44,7 @@ import {
 	joined,
 	judgedNow,
 	readNow,
+	undoneIfNoneHeld,
 	type VersionAsked,
 	versionJudged,
 	versionOf,
@@ -201,6 +202,7 @@ async function confirmedOn(
 			`no question yet to confirm ${name} by: write them in ${running.setup.file.path}, then the same line`,
 			[line],
 		);
+	const undoIfNoneHeld = undoneIfNoneHeld(records, running, name);
 	const experiment = confirmingAsked(
 		context,
 		joined(context, running, name),
@@ -224,7 +226,7 @@ async function confirmedOn(
 			cases: [...worked.keys()],
 			replaysOf: (_, each) => worked.get(each) ?? 0,
 			againLine: line,
-		});
+		}).catch(undoIfNoneHeld);
 		await versionJudged(context, ways, experiment, name, line);
 	}
 	await confirmed(context, ways, experiment, name, line);

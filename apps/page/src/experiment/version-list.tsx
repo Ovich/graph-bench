@@ -12,7 +12,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { countOf, dollarsOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn, type GridRow } from "../lib/data-grid";
 import { Live } from "../lib/pulse";
-import { ComingCases } from "./coming-cases";
+import { ComingCases, noCaseWordsOf } from "./coming-cases";
 import { type ExperimentPlace, setupAddressOf } from "./experiment-places";
 import { ListedInterval } from "./interval-graph";
 import { IntervalHead } from "./interval-tips";
@@ -39,12 +39,6 @@ export function DecidedTag({ decided }: { decided?: Decided }) {
 		</Tag>
 	);
 }
-
-/** The comparisons a version is part of. */
-export const comparisonsWith = (
-	{ comparisons }: OverviewExperiment,
-	version: string,
-) => comparisons.filter(({ a, b }) => a === version || b === version);
 
 /** Where a version opens: on what confirmed it, else on its result, which stays while a new wave is at work; on its replays
  * while nothing of it is judged and no judge is at work on it (D4-5); nowhere with none of them. */
@@ -386,7 +380,7 @@ export function VersionsPanel(props: {
 						{casesUsedWordsOf(experiment)}
 					</button>
 				) : (
-					<span>no case yet</span>
+					<span>{noCaseWordsOf(experiment)}</span>
 				)}
 				<span title="Cost of the replays">{dollarsOf(experiment.spent)}</span>
 				{experiment.questions.length > 0 ? (

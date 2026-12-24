@@ -13,16 +13,34 @@ export class VersionRefused extends Error {
 /** V7-4, V8-7: what a server that ended at load asks before the same line runs again: the hint over its `next:` line. */
 export const FIX_AT_LOAD = "fix the code its log names and commit, then:";
 
+/** Its server didn't start: what it ended on, or that it never answered. */
+export class VersionNotReady extends VersionRefused {
+	constructor(
+		readonly version: string,
+		why: string,
+		next: string[] = [],
+	) {
+		super(why, next);
+	}
+
+	/** The error it ended on, by its name, where it said one: `ImportError`. */
+	get errorName(): string | undefined {
+		const [said = ""] = this.message.split("; its log: ");
+		return /\b\w*(?:Error|Exception)\b/.exec(said)?.[0];
+	}
+}
+
 /**
  * V7-4: its server ended before it answered: a failure (exit 1). Its code failing at load, the line is no use until it is
  * fixed; the server's own start failing, the same line may do.
  */
-export class VersionServerEnded extends VersionRefused {
+export class VersionServerEnded extends VersionNotReady {
 	constructor(
+		version: string,
 		why: string,
 		private readonly isItsCode = true,
 	) {
-		super(why, []);
+		super(version, why);
 	}
 
 	/** The line that tries it again, under what to do first. */

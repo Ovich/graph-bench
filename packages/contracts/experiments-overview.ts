@@ -71,9 +71,9 @@ export interface VersionProgress {
 
 /** What stopped a version's replays, said until a later line of it goes through. */
 export interface VersionStop {
-	/** Its replays failed in a row, or never came back. */
-	kind: "failed" | "gone";
-	/** `stopped · failed 3 in a row, TypeError`, `stopped · 3 replays in a row never came back`. */
+	/** Its replays failed in a row or never came back, or its server didn't start. */
+	kind: "failed" | "gone" | "not started";
+	/** `stopped · failed 3 in a row, TypeError`, `stopped · 3 replays in a row never came back`, `stopped · server didn't start: ImportError`. */
 	words: string;
 	/** ISO: when its line began. */
 	startedAt?: string;

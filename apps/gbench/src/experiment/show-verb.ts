@@ -352,7 +352,7 @@ function standsAnswer(
 	} = conversationsOf(records, experiment);
 	// a conversation is a case (runs-cases-waves#D6): those its versions ran on, of those there are, as the page counts
 	const casesText = !recorded
-		? "no case yet"
+		? `no case${phase === "running" ? " yet" : ""}`
 		: cases && cases < recorded
 			? `${cases} of ${recorded} cases`
 			: plural(recorded, "case");

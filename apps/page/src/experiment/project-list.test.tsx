@@ -87,13 +87,20 @@ test("what it came to: nothing better, yet while it goes on; confirmed where no 
 	expect(held([better])).not.toContain("better on");
 });
 
-test("before any conversation is recorded: no case yet, no question yet", () => {
+test("before any conversation is recorded: no case yet, no question yet; finished with none, no case", () => {
 	const bare = { ...atRest, cases: 0, recorded: 0 };
 	expect(textOf(listed([{ ...bare, questions: [] }]))).toContain(
 		"no question yet no case yet 12 min",
 	);
 	expect(textOf(listed([bare]))).toContain(
 		"nothing better yet no case yet · 2 questions",
+	);
+	const over = { ...bare, phase: "ended", ended: "finished" } as const;
+	expect(textOf(listed([over]))).toContain(
+		"nothing better no case · 2 questions",
+	);
+	expect(textOf(listed([{ ...over, questions: [] }]))).toContain(
+		"no question yet no case 12 min",
 	);
 });
 

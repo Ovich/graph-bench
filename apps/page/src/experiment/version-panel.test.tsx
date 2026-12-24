@@ -361,7 +361,7 @@ test("the cases' count is of the conversations there are, and how it ended in a 
 	);
 });
 
-test("what a version is read against: the original first, its confirmation its own, an older one only when it is the one shown", () => {
+test("what a version is read against: the original first, its confirmation its own, an older one only when it is the one shown; the list of them has the same", () => {
 	const sides = (version: string, shown: number) =>
 		sidesOf(experiment, version, shown).map(({ n }) => n);
 	expect(sides("v3", 3)).toEqual([3, 5, 4]);
@@ -370,15 +370,15 @@ test("what a version is read against: the original first, its confirmation its o
 	const list = renderToStaticMarkup(
 		<ComparisonsGrid
 			experiment={experiment}
-			version="v2"
+			sides={sidesOf(experiment, "v2", 6)}
 			shown={6}
 			onComparison={() => {}}
 		/>,
 	);
 	expect(
 		[...list.matchAll(/comparison-(\d)"/g)].map(([, n]) => Number(n)),
-	).toEqual([6, 4, 2]);
-	expect(textOf(list)).toMatch(/original ▲ ▼ .* v3 against it ▲ ▼/);
+	).toEqual([6]);
+	expect(textOf(list)).toMatch(/original ▲ ▼/);
 });
 
 const panelOf = (

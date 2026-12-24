@@ -360,7 +360,7 @@ export function VersionPanel(props: {
 							{comparison ? (
 								<ComparisonsRun
 									experiment={experiment}
-									version={name}
+									sides={sides}
 									shown={comparison.n}
 									onComparison={openComparison}
 								/>

@@ -678,8 +678,8 @@ test("a line on a version's files is out before the command ends; a worktree is 
 	const answer = await new Response(trying.stdout).text();
 	expect(await trying.exited).not.toBe(0);
 	expect(answer).not.toContain(line);
-	// the version by its name: another commit there since is another one
-	expect(answer).toContain("next: gbench try v1");
+	// the version by its commit, no version of the experiment as nothing of it ran: another commit there since is another one
+	expect(answer).toMatch(/next: gbench try [0-9a-f]{7}\b/);
 	// the bench killed in the middle: not finished, and the same line is the next one
 	const cut = start(here, "try", join("..", "..", "..", "v1"), "--cases", "6");
 	for await (const chunk of cut.stderr)

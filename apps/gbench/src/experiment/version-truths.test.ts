@@ -14,6 +14,7 @@ import {
 } from "../instance/comparison-route";
 import { git } from "../lib/git-fixture";
 import { ReplayEnded } from "../replay";
+import { VersionServerEnded } from "../versions";
 import { finishVerbOf } from "./finish-verb";
 import { Halts } from "./halts";
 import { Overview } from "./overview";
@@ -236,4 +237,100 @@ test("V1-22: a version against another has the original's band on its cases; the
 	expect(
 		newest?.verdicts.some(({ standing }) => standing === "not judged yet"),
 	).toBe(true);
+});
+
+/** `version`'s server, asked once for all its replays, answers with this error. */
+const refusing = (shop: Shop, version: string, error: Error) => {
+	const { sender } = shop.ways;
+	shop.ways.sender = (...reach) => {
+		const its = sender?.(...reach) as NonNullable<
+			ReturnType<NonNullable<typeof sender>>
+		>;
+		return {
+			...its,
+			check: (name, cases) => {
+				if (name === version) throw error;
+				return its.check(name, cases);
+			},
+		};
+	};
+	return () => {
+		shop.ways.sender = sender as NonNullable<typeof sender>;
+	};
+};
+const shownOf = (shop: Shop, address: string) =>
+	showExperiment(shop.context, {
+		verb: "show",
+		args: [address],
+		flags: {},
+		folder: shop.folder,
+	}).text;
+
+test("V1-34: a version refused before anything of it ran leaves no row, by try or finish; put right, it takes its place", async () => {
+	const shop = await started({ conversations: 24 });
+	await shop.judged(shop.tryIt(shop.worktree("a", SOONER), { cases: "6" }));
+	const before = [JSON.stringify(seen(shop)), shownOf(shop, "exp:1")];
+	const putRight = refusing(
+		shop,
+		"v2",
+		new ReplayEnded(
+			{ kind: "refused", stepGoneFrom: "v2" },
+			"not replayable: v2's shop has no node write; its steps: plan, send",
+		),
+	);
+	const lost = shop.worktree("b", LATER);
+	for (const line of [
+		() => shop.tryIt(lost, { cases: "6" }),
+		() => shop.confirm(lost, "8"),
+	]) {
+		const refused = await line();
+		expect(refused.exit).toBe(EXIT.refused);
+		expect(refused.text).toContain("has no node write");
+		expect([JSON.stringify(seen(shop)), shownOf(shop, "exp:1")]).toEqual(
+			before,
+		);
+	}
+	putRight();
+	// by its short commit, as its refusal names it in the experiment's own numbering
+	const commit = git(lost, "rev-parse", "--short=7", "HEAD");
+	await shop.judged(
+		inOwnNumbers(tryVerbOf(shop.ways))(shop.context, {
+			verb: "try",
+			args: [commit],
+			typed: commit,
+			flags: { cases: "6" },
+			folder: shop.folder,
+		}),
+	);
+	expect(versionSeen(shop, "v2")?.result).toBeDefined();
+});
+
+test("V1-34: a version whose server didn't start says so in its row, with the error's name, and opens on its cases", async () => {
+	const shop = await started();
+	await shop.judged(shop.tryIt(shop.worktree("a", SOONER), { cases: "6" }));
+	refusing(
+		shop,
+		"v2",
+		new VersionServerEnded(
+			"v2",
+			"v2 not ready: its server ended before it answered: ImportError: no module named TypeError; its log: C:/logs/OSError.log",
+		),
+	);
+	const failed = await shop.tryIt(shop.worktree("b", LATER), { cases: "6" });
+	expect(failed.exit).toBe(EXIT.failed);
+	expect(versionSeen(shop, "v2")).toMatchObject({
+		unjudged: true,
+		stopped: { words: "stopped · server didn't start: ImportError" },
+		stage: { at: 2, done: 0, of: 18 },
+	});
+	expect(versionSeen(shop, "v1")?.stopped).toBeUndefined();
+	const { cases } = (await versionReplaysResponse(
+		shop.records,
+		"1",
+		"v2",
+	).json()) as ComparisonDetail;
+	expect(cases.length).toBe(6);
+	expect(shownOf(shop, "v2")).toContain(
+		"  stopped · server didn't start: ImportError",
+	);
 });

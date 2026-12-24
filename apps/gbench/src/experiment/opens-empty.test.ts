@@ -8,6 +8,7 @@ import { git } from "../lib/git-fixture";
 import type { ExperimentRecord } from "../records";
 import { casesThere } from "./cases-picked";
 import { Overview } from "./overview";
+import { setupNoted } from "./setups";
 import {
 	FILE,
 	MODEL,
@@ -373,6 +374,20 @@ test("a folder whose code is a version's of an earlier experiment is that versio
 	expect(refused.exit).toBe(2);
 	expect(refused.text).toContain("has committed the very code of v1");
 	expect(refused.next).toEqual(["gbench try v1 --cases r3 --replays 3"]);
+});
+
+test("V1-36: a draft counts each question written once, those at the final step with the others", () => {
+	const shop = shopOf();
+	shop.write(
+		`${FILE}  at the final step: { better: { facts: Which promises less? }, must not worsen: { warm: Which is warmer? } }\n`,
+	);
+	setupNoted(shop.records, shop.folder, shop.path);
+	expect(Overview.setupsOf(shop.records)[0]?.questions).toEqual({
+		written: 5,
+		of: 5,
+		better: 2,
+		mustNotWorsen: 3,
+	});
 });
 
 test("a file refused stays on the page as it was written, its step with it", async () => {

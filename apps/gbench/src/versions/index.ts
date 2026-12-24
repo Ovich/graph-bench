@@ -60,6 +60,7 @@ export type {
 } from "./version-lifecycle";
 export {
 	FIX_AT_LOAD,
+	VersionNotReady,
 	VersionRefused,
 	VersionServerEnded,
 } from "./version-refused";

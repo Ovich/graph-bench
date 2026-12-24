@@ -26,12 +26,24 @@ const textOf = (html: string) =>
 		.replaceAll(/\s+/g, " ")
 		.trim();
 
-test("nothing recorded, nothing asked: no case yet, no question yet, no grid", () => {
+test("nothing recorded, nothing asked: no case yet, no question yet, no grid; finished so, no case", () => {
 	const html = panelOf({ recorded: 0, conversations: [] });
 	expect(textOf(html)).toBe(
 		"The reply says when they can start write 0 versions no case yet $0.090 no question yet Cases no case yet",
 	);
 	expect(html).not.toContain("VersionList");
+	expect(
+		textOf(
+			panelOf({
+				recorded: 0,
+				conversations: [],
+				phase: "ended",
+				ended: "finished",
+			}),
+		),
+	).toBe(
+		"The reply says when they can start finished write 0 versions no case $0.090 no question yet Cases no case",
+	);
 });
 
 test("runs came in and none is a case: why, and what comes next", () => {

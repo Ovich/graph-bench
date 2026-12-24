@@ -210,7 +210,10 @@ export function firstOrderOf(cases: CaseSummary[]): CaseOrder {
 export const deltaOf = (summary: CaseSummary | undefined, reading: string) =>
 	summary?.deltas.find((each) => each.reading === reading)?.delta;
 
-/** The cases in this order; a case without the reading's difference goes last either way. */
+/** Names by their number: r5 before r11. */
+const NUMBERED = new Intl.Collator("en", { numeric: true });
+
+/** The cases in this order, those alike as they were recorded; a case without the reading's difference goes last either way. */
 export function casesInOrder(
 	cases: CaseSummary[],
 	order: CaseOrder,
@@ -228,7 +231,7 @@ export function casesInOrder(
 		if (a === undefined || b === undefined)
 			return a === b ? 0 : a === undefined ? 1 : -1;
 		if (typeof a === "string" || typeof b === "string")
-			return String(a).localeCompare(String(b)) * turn;
+			return NUMBERED.compare(String(a), String(b)) * turn;
 		return (a - b) * turn;
 	});
 }
