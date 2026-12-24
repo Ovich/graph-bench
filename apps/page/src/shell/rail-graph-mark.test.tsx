@@ -136,7 +136,7 @@ test("F17: a graph whose last finished run didn't fail wears no red dot, whateve
 	expect(html).not.toContain('data-testid="mark-agent_js"');
 	expect(html).not.toContain("gmark failed");
 	expect(html).not.toContain("last run failed");
-	expect(html).not.toContain("agent_js: ");
+	expect(html).not.toMatch(/title="[^"]*\nagent_js: /);
 });
 
 test("F17: over the red, a thread that waits for a person, then a run going now; the red comes back once neither is there, as after a cut", () => {

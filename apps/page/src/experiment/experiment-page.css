@@ -112,14 +112,21 @@
 	margin: 4px 0 0;
 }
 /* Crumbs */
-.xp-crumbs {
+.xp-where {
 	display: flex;
 	flex: none;
-	gap: 8px;
+	gap: 16px;
 	align-items: center;
 	height: 41px;
 	padding: 0 20px;
 	border-bottom: 1px solid var(--line);
+}
+.xp-crumbs {
+	display: flex;
+	flex: 1;
+	gap: 8px;
+	align-items: center;
+	min-width: 0;
 	color: var(--mute);
 	font-size: var(--t2);
 	white-space: nowrap;

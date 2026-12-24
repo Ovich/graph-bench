@@ -23,6 +23,7 @@ import { nextIsAnEntry } from "../lib/browser-history";
 import { readJson } from "../lib/read-json";
 import { isNotThere, ReadProblem } from "../lib/read-problem";
 import { isTextField } from "../lib/text-field";
+import { useTopLineEnd } from "../lib/top-line-end";
 import { useRetriedRead } from "../lib/use-read-json";
 import { useVersionedRead } from "../lib/versioned-read";
 import { ON_LATER_RUBRIC, type Unanswered } from "./case-grid";
@@ -205,29 +206,32 @@ export function Crumbs(props: {
 	steps: { name: ReactNode; onGo?: () => void }[];
 }) {
 	return (
-		<nav
-			className="xp-crumbs"
-			aria-label="where this is"
-			data-component="Crumbs"
-		>
-			{props.steps.map(({ name, onGo }, at) => (
-				// biome-ignore lint/suspicious/noArrayIndexKey: a place's steps keep their order
-				<Fragment key={at}>
-					{at > 0 && <span aria-hidden="true">›</span>}
-					{onGo ? (
-						<button type="button" onClick={onGo}>
-							{name}
-						</button>
-					) : at === props.steps.length - 1 ? (
-						<span aria-current="page" tabIndex={-1} data-read-whole-elsewhere>
-							{name}
-						</span>
-					) : (
-						<span>{name}</span>
-					)}
-				</Fragment>
-			))}
-		</nav>
+		<div className="xp-where">
+			<nav
+				className="xp-crumbs"
+				aria-label="where this is"
+				data-component="Crumbs"
+			>
+				{props.steps.map(({ name, onGo }, at) => (
+					// biome-ignore lint/suspicious/noArrayIndexKey: a place's steps keep their order
+					<Fragment key={at}>
+						{at > 0 && <span aria-hidden="true">›</span>}
+						{onGo ? (
+							<button type="button" onClick={onGo}>
+								{name}
+							</button>
+						) : at === props.steps.length - 1 ? (
+							<span aria-current="page" tabIndex={-1} data-read-whole-elsewhere>
+								{name}
+							</span>
+						) : (
+							<span>{name}</span>
+						)}
+					</Fragment>
+				))}
+			</nav>
+			{useTopLineEnd()}
+		</div>
 	);
 }
 

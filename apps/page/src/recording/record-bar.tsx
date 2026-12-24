@@ -1,15 +1,34 @@
 // The Record switch in the top bar (recording#D1, prototype `record-toggle`): one button, a switch whose knob says it.
 // Red, "recording" while the bench records (click: stop); grey, "record" when off (click: start). It is the same
-// switch as `gbench record on|off`. Beside it, the capture hooks' errors counted, the first one's words on hover (T101).
+// switch as `gbench record on|off`. Beside it, the errors of the recorder that runs now (T101).
 import type { RecordingSwitch } from "@graph-bench/contracts";
 import { useEffect, useState } from "react";
+import { countOf } from "../lib/amount-words";
 import { useNow } from "../lib/clock";
-import { sinceWords } from "../lib/local-time";
+import { momentWordsOf, sinceWords } from "../lib/local-time";
+
+const OFF_WORDS =
+	"Nothing new is kept. Press to record the runs of these graphs.";
+
+/** What the switch says on hover while it is on; an older recorder's errors are told here alone. */
+function recordingWordsOf(
+	recording: RecordingSwitch | undefined,
+	now: number,
+): string {
+	const since = recording?.since;
+	const earlier = recording?.hookErrorsEarlier;
+	return [
+		`Recording the runs of these graphs, in every checkout${since ? `, for ${sinceWords(since, now)}, since ${momentWordsOf(since)}` : ""}. Press to stop.`,
+		...(earlier
+			? [
+					`${countOf(earlier.count, "error")} came from an earlier version of the recorder${recording?.hookErrors ? "" : ", none since"}.`,
+				]
+			: []),
+	].join("\n");
+}
 
 export function RecordBar(props: {
 	recording: RecordingSwitch | undefined;
-	/** The CLI's own recording line (T126): said under the switch, on or off (V4-7). */
-	said?: string;
 	disconnected: boolean;
 }) {
 	// the minute, for the recording's duration in the bar
@@ -42,11 +61,7 @@ export function RecordBar(props: {
 				role="switch"
 				aria-checked={on}
 				aria-label="recording"
-				title={
-					on
-						? "recording runs of these graphs: press to stop"
-						: "record: every run of these graphs is kept until you press it again, by the page"
-				}
+				title={on ? recordingWordsOf(props.recording, now) : OFF_WORDS}
 				disabled={props.disconnected || asked !== undefined}
 				onClick={press}
 			>
@@ -64,12 +79,6 @@ export function RecordBar(props: {
 					)}
 				</span>
 			</button>
-			{/* T121: the CLI's own line, the app gone said as gone (no hooked app running); off, the rec kept last (V4-7) */}
-			{props.said && (
-				<div className="recline f" data-testid="recording-line">
-					{props.said}
-				</div>
-			)}
 			{props.recording?.hookErrors && (
 				<span
 					className="rechookerr"
@@ -77,19 +86,7 @@ export function RecordBar(props: {
 					role="status"
 					title={`last: ${props.recording.hookErrors.last}`}
 				>
-					hook error ×{props.recording.hookErrors.count}
-				</span>
-			)}
-			{/* ×910: an older hook's errors, from before the build loaded now: folded, quiet, never red */}
-			{props.recording?.hookErrorsEarlier && (
-				<span
-					className="rechookold f"
-					data-testid="hook-errors-earlier"
-					title={`last: ${props.recording.hookErrorsEarlier.last}`}
-				>
-					hook errors: {props.recording.hookErrorsEarlier.count} before{" "}
-					{props.recording.hookErrorsEarlier.before}
-					{props.recording.hookErrors ? "" : ", none since"}
+					{countOf(props.recording.hookErrors.count, "recording error")}
 				</span>
 			)}
 		</div>

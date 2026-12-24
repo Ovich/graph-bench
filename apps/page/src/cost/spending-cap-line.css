@@ -1,28 +1,12 @@
-/* SpendingCap: the project's cap in the rail (node-replay#D17), under the project's name. */
-.rail-cap {
-	display: grid;
-	gap: 3px;
-	padding: 0 10px 10px;
+/* SpendingCap: the project's budget, at the right end of the top line */
+.budget {
+	flex: none;
+	margin-left: auto;
 	color: var(--mute);
-	font: var(--t1) / 15px var(--sans);
+	font: var(--t2) var(--sans);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
 }
-.rail-cap.none {
-	color: var(--faint);
-}
-.rail-cap-bar {
-	height: 3px;
-	border-radius: 2px;
-	background: var(--line);
-	overflow: hidden;
-}
-.rail-cap-bar i {
-	display: block;
-	height: 100%;
-	background: var(--acc);
-}
-.rail-cap.full .rail-cap-bar i {
-	background: var(--err);
-}
-.app.folded .rail-cap {
-	display: none;
+.budget.spent {
+	color: var(--err);
 }

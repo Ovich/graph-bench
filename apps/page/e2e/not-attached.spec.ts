@@ -64,10 +64,12 @@ records.close();`,
 				JSON.parse(bun(entry, "--json").stdout) as { data: { url: string } }
 			).data;
 			await page.goto(url);
-			const listed = page.getByTestId("sidebar-not-attached");
-			await expect(listed).toContainText("not attached");
-			await expect(listed.getByTestId("sidebar-graph-shop")).toContainText(
-				"2 runs",
+			await expect(page.getByTestId("sources")).toHaveText(
+				"no server attached",
+			);
+			await expect(page.getByTestId("sidebar-graph-shop")).toHaveAttribute(
+				"title",
+				"shop: 2 runs",
 			);
 			await expect(page.getByTestId("sidebar-no-graph")).toHaveCount(0);
 

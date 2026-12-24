@@ -231,21 +231,3 @@
 .rechookerr {
 	color: #e5484d;
 }
-
-/* ×910: an older hook's errors, folded: quiet, never red */
-.rechookold {
-	flex-basis: 100%;
-	white-space: normal;
-	overflow-wrap: anywhere;
-	font-size: 11px;
-	color: var(--mute);
-}
-
-/* T121: the CLI's recording line under the switch, wrapped */
-.recline {
-	flex-basis: 100%;
-	white-space: normal;
-	font-size: 11px;
-	line-height: 15px;
-	overflow-wrap: anywhere;
-}

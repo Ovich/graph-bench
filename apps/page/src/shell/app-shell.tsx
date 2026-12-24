@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+	type CSSProperties,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import {
 	isLabPlace,
 	type LabPlace,
@@ -8,6 +14,7 @@ import {
 	usePageAttention,
 } from "../attention";
 import type { OpenRun } from "../calls";
+import { SpendingCapLine } from "../cost";
 import { LABS_ADDRESS } from "../experiment";
 import { keyInAddress, useBrowserHistory } from "../lib/browser-history";
 import { CellOverflow } from "../lib/cell-overflow";
@@ -20,6 +27,7 @@ import {
 } from "../lib/kept";
 import { localTimeOf } from "../lib/local-time";
 import { useBeat } from "../lib/pulse";
+import { TopLineEndGiven } from "../lib/top-line-end";
 import { NotRecordingBanner } from "../recording";
 import { RunPicker } from "../runs";
 import { useRunStore } from "../store";
@@ -40,6 +48,8 @@ import {
 } from "./history-place";
 import { AddressBar, AddressField, GraphSwitcher } from "./keyboard-places";
 import { landingPlaceOf } from "./landing-place";
+import { MenuEdge } from "./menu-edge";
+import { useMenuWidth } from "./menu-width";
 import { NoGraphYet } from "./no-graph-yet";
 import { addressFrom, type HeldPlaces } from "./page-address";
 import { usePageTool } from "./page-tools";
@@ -129,6 +139,7 @@ export function AppShell() {
 	// where the agent is, and a ring each time the records change: an act, or a reply come in for a send under way
 	const newestAct = newestActOf(rows);
 	const rail = useRailFolded();
+	const menuWidth = useMenuWidth();
 	const agentAt = newestAct && placeOf(newestAct);
 	const beat = useBeat(liveSeq);
 	// Back and Forward move through the human's moves (D36).
@@ -260,197 +271,210 @@ export function AppShell() {
 		setTool("state");
 	};
 	return (
-		<div className={rail.folded ? "app folded" : "app"} data-testid="app-shell">
-			{/* V2-9: the first Tab stop leads past the menu and its graphs, straight to what is shown */}
-			<button
-				type="button"
-				className="skip"
-				data-testid="skip-to-content"
-				onClick={() => content.current?.focus()}
+		<TopLineEndGiven
+			value={lastState && <SpendingCapLine spending={lastState.spending} />}
+		>
+			<div
+				className={rail.folded ? "app folded" : "app"}
+				style={{ "--rail": `${menuWidth.width}px` } as CSSProperties}
+				data-testid="app-shell"
 			>
-				Skip to the content
-			</button>
-			<CellOverflow />
-			{opened.place === "graphs" && (
-				<GraphSwitcher
-					graphs={graphs}
-					marks={page.marks}
-					notServed={notServedGraphsOf(lastState)}
-					onGo={(graphId) => show({ graphId })}
-					onClose={opened.close}
-				/>
-			)}
-			<Rail
-				state={lastState}
-				disconnected={disconnected}
-				theme={theme}
-				onToggleTheme={toggleTheme}
-				folded={rail.folded}
-				onFold={rail.toggle}
-				onLabs={labPlace !== undefined}
-				onExperiments={() => show({ lab: "" })}
-				onCallLabsShown={isCallLabsAddress(labPlace?.lab)}
-				onCallLabs={() => show({ lab: LABS_ADDRESS })}
-				marks={page.marks}
-				shownGraph={graphPlace?.graphId}
-				onShow={(graphId) => show({ graphId })}
-				onGraphs={opened.openGraphs}
-				agentAt={agentAt}
-				beat={beat}
-			/>
-			{graphPlace && (
-				<RunHeader
-					graphName={graphPlace.graphId}
-					run={shown.shownRun}
-					runName={shown.runName}
-					failedCalls={shown.failedCalls}
-					runState={runState}
-					onOpenCall={goToCall}
-					onFollowNesting={followNesting}
-					liveSeq={liveSeq}
-					tool={tool}
-					onGraphs={opened.openGraphs}
-					onTool={(next) => {
-						// leaving State and Client drops the Client row State was opened from
-						if (graphPlace.fromClient && next !== "state" && next !== "client")
-							show({ graphId: graphPlace.graphId, run: shown.runName });
-						setTool(next);
-					}}
-					runPicker={
-						<RunPicker
-							reading={!shown.view.runsRead}
-							readProblem={shown.view.runsProblem}
-							runs={shown.pickableRuns}
-							runCount={shownRunCount}
-							thread={runState}
-							picked={shown.runName}
-							open={shown.shownRun}
-							liveSeq={liveSeq}
-							onPick={(graphId, run) => show({ graphId, run })}
-						/>
-					}
-				/>
-			)}
-			<main
-				className={disconnected ? "main stale" : "main"}
-				ref={content}
-				tabIndex={-1}
-			>
-				{/* a lab's sends are kept, recording or not */}
-				{lastState && !lastState.recording.on && !labPlace && (
-					<NotRecordingBanner keptBefore={lastState.runs.length > 0} />
-				)}
-				{!disconnected && silentMs >= SILENCE_SAID_AFTER_MS && (
-					<div className="banner" role="status" data-testid="silent-banner">
-						No answer from the bench for {Math.floor(silentMs / 60_000)} min:
-						what you see is the last state it gave.
-					</div>
-				)}
-				{disconnected && (
-					<div
-						className="banner err with-retry"
-						role="status"
-						data-testid="disconnected-banner"
-						data-component="DisconnectedBanner"
-					>
-						<span>
-							<b>The bench is not answering</b>
-							{answeredAt !== undefined &&
-								` since ${localTimeOf(new Date(answeredAt).toISOString())}`}
-							. What you see is the last it gave; the page tries again every 2
-							s.
-						</span>
-						<button type="button" data-testid="try-now" onClick={pollNow}>
-							try now
-						</button>
-					</div>
-				)}
-				{!disconnected && restartedAt && (
-					<RestartedBanner at={restartedAt} newBuild={restart.newBuild} />
-				)}
-				<GatheredBanner polled={lastState?.gathered} />
-				{labPlace && (
-					<ExperimentsPane
-						address={labPlace.lab}
-						liveSeq={liveSeq}
-						onAddress={(lab) => show({ lab })}
-						instance={lastState}
+				{/* V2-9: the first Tab stop leads past the menu and its graphs, straight to what is shown */}
+				<button
+					type="button"
+					className="skip"
+					data-testid="skip-to-content"
+					onClick={() => content.current?.focus()}
+				>
+					Skip to the content
+				</button>
+				<CellOverflow />
+				{opened.place === "graphs" && (
+					<GraphSwitcher
+						graphs={graphs}
+						marks={page.marks}
+						notServed={notServedGraphsOf(lastState)}
+						onGo={(graphId) => show({ graphId })}
+						onClose={opened.close}
 					/>
 				)}
+				<Rail
+					state={lastState}
+					disconnected={disconnected}
+					theme={theme}
+					onToggleTheme={toggleTheme}
+					folded={rail.folded}
+					onFold={rail.toggle}
+					onLabs={labPlace !== undefined}
+					onExperiments={() => show({ lab: "" })}
+					onCallLabsShown={isCallLabsAddress(labPlace?.lab)}
+					onCallLabs={() => show({ lab: LABS_ADDRESS })}
+					marks={page.marks}
+					shownGraph={graphPlace?.graphId}
+					onShow={(graphId) => show({ graphId })}
+					onGraphs={opened.openGraphs}
+					agentAt={agentAt}
+					beat={beat}
+				/>
+				<MenuEdge width={menuWidth.width} onWidth={menuWidth.choose} />
 				{graphPlace && (
-					<GraphScreen
-						graphId={graphPlace.graphId}
-						shown={shown}
+					<RunHeader
+						graphName={graphPlace.graphId}
+						run={shown.shownRun}
+						runName={shown.runName}
+						failedCalls={shown.failedCalls}
+						runState={runState}
+						onOpenCall={goToCall}
+						onFollowNesting={followNesting}
 						liveSeq={liveSeq}
 						tool={tool}
-						store={runStore}
-						onOpenLab={openLab}
-						onGoToCall={goToCall}
-						onGoToNode={goToNode}
-						onGoToStep={goToStep}
-						onOpenRun={(run) => show({ graphId: graphPlace.graphId, run })}
-						onFollowNesting={followNesting}
-						onOpenClient={() => setTool("client")}
-						fromClient={graphPlace.fromClient}
-						onOpenStateWrite={(link) => {
-							keep(stateKeyOf(graphPlace.graphId, shown.runName ?? ""), {
-								step: link.step,
-								channel: link.channel,
-							} satisfies StateOpened);
-							show({
-								graphId: graphPlace.graphId,
-								run: shown.runName,
-								fromClient: link,
-							});
-							setTool("state");
+						onGraphs={opened.openGraphs}
+						onTool={(next) => {
+							// leaving State and Client drops the Client row State was opened from
+							if (
+								graphPlace.fromClient &&
+								next !== "state" &&
+								next !== "client"
+							)
+								show({ graphId: graphPlace.graphId, run: shown.runName });
+							setTool(next);
 						}}
-						onBackToClient={() => setTool("client")}
-						onOpenCall={(call) =>
-							shown.shownRun &&
-							show({
-								graphId: shown.shownRun.graphId,
-								run: shown.shownRun.name,
-								call,
-							})
+						runPicker={
+							<RunPicker
+								reading={!shown.view.runsRead}
+								readProblem={shown.view.runsProblem}
+								runs={shown.pickableRuns}
+								runCount={shownRunCount}
+								thread={runState}
+								picked={shown.runName}
+								open={shown.shownRun}
+								liveSeq={liveSeq}
+								onPick={(graphId, run) => show({ graphId, run })}
+							/>
 						}
 					/>
 				)}
-				{!page.shown &&
-					(lastState ? (
-						<NoGraphYet
-							langgraphConfig={lastState.langgraphConfig}
-							status={lastState.status}
+				<main
+					className={disconnected ? "main stale" : "main"}
+					ref={content}
+					tabIndex={-1}
+				>
+					{/* a lab's sends are kept, recording or not */}
+					{lastState && !lastState.recording.on && !labPlace && (
+						<NotRecordingBanner keptBefore={lastState.runs.length > 0} />
+					)}
+					{!disconnected && silentMs >= SILENCE_SAID_AFTER_MS && (
+						<div className="banner" role="status" data-testid="silent-banner">
+							No answer from the bench for {Math.floor(silentMs / 60_000)} min:
+							what you see is the last state it gave.
+						</div>
+					)}
+					{disconnected && (
+						<div
+							className="banner err with-retry"
+							role="status"
+							data-testid="disconnected-banner"
+							data-component="DisconnectedBanner"
+						>
+							<span>
+								<b>The bench is not answering</b>
+								{answeredAt !== undefined &&
+									` since ${localTimeOf(new Date(answeredAt).toISOString())}`}
+								. What you see is the last it gave; the page tries again every 2
+								s.
+							</span>
+							<button type="button" data-testid="try-now" onClick={pollNow}>
+								try now
+							</button>
+						</div>
+					)}
+					{!disconnected && restartedAt && (
+						<RestartedBanner at={restartedAt} newBuild={restart.newBuild} />
+					)}
+					<GatheredBanner polled={lastState?.gathered} />
+					{labPlace && (
+						<ExperimentsPane
+							address={labPlace.lab}
+							liveSeq={liveSeq}
+							onAddress={(lab) => show({ lab })}
+							instance={lastState}
 						/>
-					) : (
-						<Loading testId="bench-reading" what="reading the bench…" />
-					))}
-			</main>
-			<ActivityPanel
-				rows={footRows}
-				newSeen={page.newSeen}
-				onGo={goTo}
-				onGoNewest={goToNewest}
-				beat={beat}
-				stopped={disconnected}
-				address={
-					opened.place === "address" ? (
-						<AddressField
-							projectName={projectName}
-							graphIds={graphs.map((graph) => graph.graph_id)}
-							held={{ shownRuns: runsHeldWhole }}
-							onGo={goTo}
-							onClose={opened.close}
+					)}
+					{graphPlace && (
+						<GraphScreen
+							graphId={graphPlace.graphId}
+							shown={shown}
+							liveSeq={liveSeq}
+							tool={tool}
+							store={runStore}
+							onOpenLab={openLab}
+							onGoToCall={goToCall}
+							onGoToNode={goToNode}
+							onGoToStep={goToStep}
+							onOpenRun={(run) => show({ graphId: graphPlace.graphId, run })}
+							onFollowNesting={followNesting}
+							onOpenClient={() => setTool("client")}
+							fromClient={graphPlace.fromClient}
+							onOpenStateWrite={(link) => {
+								keep(stateKeyOf(graphPlace.graphId, shown.runName ?? ""), {
+									step: link.step,
+									channel: link.channel,
+								} satisfies StateOpened);
+								show({
+									graphId: graphPlace.graphId,
+									run: shown.runName,
+									fromClient: link,
+								});
+								setTool("state");
+							}}
+							onBackToClient={() => setTool("client")}
+							onOpenCall={(call) =>
+								shown.shownRun &&
+								show({
+									graphId: shown.shownRun.graphId,
+									run: shown.shownRun.name,
+									call,
+								})
+							}
 						/>
-					) : (
-						<AddressBar
-							address={[projectName, shownAddress].join("/")}
-							problem={linkProblem}
-							onOpen={opened.openAddress}
-						/>
-					)
-				}
-			/>
-		</div>
+					)}
+					{!page.shown &&
+						(lastState ? (
+							<NoGraphYet
+								langgraphConfig={lastState.langgraphConfig}
+								status={lastState.status}
+							/>
+						) : (
+							<Loading testId="bench-reading" what="reading the bench…" />
+						))}
+				</main>
+				<ActivityPanel
+					rows={footRows}
+					newSeen={page.newSeen}
+					onGo={goTo}
+					onGoNewest={goToNewest}
+					beat={beat}
+					stopped={disconnected}
+					address={
+						opened.place === "address" ? (
+							<AddressField
+								projectName={projectName}
+								graphIds={graphs.map((graph) => graph.graph_id)}
+								held={{ shownRuns: runsHeldWhole }}
+								onGo={goTo}
+								onClose={opened.close}
+							/>
+						) : (
+							<AddressBar
+								address={[projectName, shownAddress].join("/")}
+								problem={linkProblem}
+								onOpen={opened.openAddress}
+							/>
+						)
+					}
+				/>
+			</div>
+		</TopLineEndGiven>
 	);
 }
 

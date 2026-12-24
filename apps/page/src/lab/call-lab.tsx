@@ -15,6 +15,7 @@ import {
 import { denseDollarsOf } from "../lib/amount-words";
 import { callLabelOf } from "../lib/call-name";
 import { isNotThere, ReadProblem } from "../lib/read-problem";
+import { useTopLineEnd } from "../lib/top-line-end";
 import { UnderscoreBreaks } from "../lib/underscore-breaks";
 import { useReadJson, useRetriedRead } from "../lib/use-read-json";
 import { RequestContext } from "./lab-context";
@@ -382,6 +383,7 @@ export function CallLabScreen(props: {
 	onLab: (name: string) => void;
 	onList: () => void;
 }) {
+	const topLineEnd = useTopLineEnd();
 	const list = useRetriedRead<LabList>("/api/labs", props.liveSeq);
 	const listed =
 		list.reading && "value" in list.reading ? list.reading.value : undefined;
@@ -404,6 +406,7 @@ export function CallLabScreen(props: {
 						<code>{props.name}</code>
 					</>
 				)}
+				{topLineEnd}
 			</nav>
 			{isMissing ? (
 				<LabMissing name={props.name ?? ""} />

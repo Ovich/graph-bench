@@ -1,5 +1,4 @@
-// The left menu over several checkouts: the project's graphs once each, a line per checkout's server; one checkout, the
-// servers with their graphs as ever.
+// The left menu over several checkouts: the project's graphs once each, a line per checkout's server.
 import { expect, test } from "bun:test";
 import type {
 	AgentServerState,
@@ -85,7 +84,6 @@ test("several checkouts: each graph once, with one count, one highlight and one 
 	expect(count(html, 'class="g on')).toBe(1);
 	expect(count(html, 'data-testid="mark-agent"')).toBe(1);
 	expect(count(html, 'data-testid="checkout-server"')).toBe(3);
-	expect(html).not.toContain('data-testid="sidebar-server"');
 	for (const [name, port] of [
 		["main", ":3001"],
 		["fix-refunds", ":3002"],
@@ -104,13 +102,14 @@ test("several checkouts: each graph once, with one count, one highlight and one 
 
 test("a graph only some servers give says whose, one that all give says nothing", () => {
 	const html = railOf(several);
-	expect(html).toMatch(/title="served by fix-refunds"[^>]*>.*?draft/);
-	expect(html).toMatch(/title="served by main"[^>]*>.*?review/);
+	expect(html).toMatch(
+		/title="draft: 5 runs\nserved by fix-refunds"[^>]*>.*?draft/s,
+	);
+	expect(html).toMatch(
+		/title="review: 5 runs\nserved by main"[^>]*>.*?review/s,
+	);
 	const all = /<button[^>]*sidebar-graph-agent[^>]*>/.exec(html)?.[0];
-	expect(all).not.toContain("title=");
-	expect(
-		railOf([server(1, "a", [graph("old", "gone")]), server(2, "b", [])]),
-	).toContain('title="served by no server now"');
+	expect(all).not.toContain("served by");
 });
 
 test("a graph is up while one server has it up, and is read from that one", () => {
@@ -120,43 +119,13 @@ test("a graph is up while one server has it up, and is read from that one", () =
 	expect(railOf(turned)).not.toContain('class="g on dim"');
 });
 
-test("one checkout: the servers with their graphs, no section of their own", () => {
-	const html = railOf([server(3001, undefined, [graph("agent")])]);
-	expect(count(html, 'data-testid="sidebar-server"')).toBe(1);
-	expect(html).toContain("localhost:3001");
-	expect(html).toContain(">capture off<");
-	expect(html).not.toContain("rail-checkouts");
-	expect(html).not.toContain("served by");
-});
-
-test("graphs with recorded runs and no server attached are listed and marked; with none at all, the menu says so", () => {
-	const alone = railOf([], "agent", [graph("agent", "not-attached")]);
-	expect(alone).not.toContain("no graph attached yet");
-	expect(alone).toContain(
-		'<span class="dot off"></span><span class="srv-url">not attached</span>',
-	);
-	expect(alone).toMatch(/class="g on dim"[^>]*sidebar-graph-agent.*?5 runs/);
-	// beside servers: under their own line, once
-	const beside = railOf(
-		[server(3001, undefined, [graph("review")])],
-		"review",
-		[graph("agent", "not-attached")],
-	);
-	expect(count(beside, ">not attached<")).toBe(1);
-	expect(beside.indexOf("sidebar-graph-review")).toBeLessThan(
-		beside.indexOf("sidebar-graph-agent"),
-	);
-	expect(railOf([])).toContain("no graph attached yet");
-	expect(railOf([])).not.toContain("not attached<");
-});
-
 test("T127 round 2 (V2-12): a graph's name is whole, never cut; a long one breaks only after an underscore, never mid-word", () => {
 	const long = "profile_reading_js";
 	const html = railOf([server(2024, undefined, [graph(long), graph("agent")])]);
 	expect(html).toContain(
-		`<span class="gname" title="${long}">profile_<wbr/>reading_<wbr/>js</span>`,
+		`<span class="gname">profile_<wbr/>reading_<wbr/>js</span>`,
 	);
-	expect(html).toContain('<span class="gname" title="agent">agent</span>');
+	expect(html).toContain('<span class="gname">agent</span>');
 	expect(html).not.toContain("gkeep");
 });
 
@@ -189,4 +158,12 @@ test("V2-10: before the bench's first answer the rail claims no budget, no graph
 	// a menu still reading shows nothing new: no words, no placeholder bars; its rows appear as they come
 	expect(html).not.toContain("GraphsReading");
 	expect(html).not.toContain("Reading the bench");
+});
+
+test("recorded runs and no server attached: their graphs are listed, and the foot says no server is; with none at all, the menu says so", () => {
+	const alone = railOf([], "agent", [graph("agent", "not-attached")]);
+	expect(alone).not.toContain("no graph attached yet");
+	expect(alone).toMatch(/class="g on dim"[^>]*sidebar-graph-agent/);
+	expect(alone).toContain("no server attached");
+	expect(railOf([])).toContain("no graph attached yet");
 });

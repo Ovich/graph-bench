@@ -57,12 +57,6 @@ const gbench = (...args: string[]) => {
 };
 const linkOf = () =>
 	(JSON.parse(gbench("--json").out) as { data: { url: string } }).data.url;
-/** The CLI's own line that starts with `start`, as bare `gbench` prints it. */
-const cliLine = (start: string) =>
-	gbench()
-		.out.split("\n")
-		.map((line) => line.trim())
-		.find((line) => line.startsWith(start));
 const oneSpace = (text: string) => text.replace(/\s+/g, " ").trim();
 
 async function untilAnswers(url: string, limitMs: number) {
@@ -174,13 +168,15 @@ test.afterAll(() => {
 	stopStarted();
 });
 
-test("12: the Record switch says the CLI's own recording line, and its POST answers 200", async ({
+test("12: the Record switch says what is recorded and since when, and its POST answers 200", async ({
 	page,
 }) => {
 	await page.setViewportSize(SIZES[0]);
 	await page.goto(linkOf());
-	const said = cliLine("recording on");
-	await expect(page.getByTestId("recording-line")).toHaveText(said as string);
+	await expect(page.getByTestId("record-toggle")).toHaveAttribute(
+		"title",
+		/^Recording the runs of these graphs, in every checkout, for .*, since .*\. Press to stop\./,
+	);
 	const posted = page.waitForResponse((answer) =>
 		answer.url().endsWith("/api/record/off"),
 	);
@@ -190,12 +186,10 @@ test("12: the Record switch says the CLI's own recording line, and its POST answ
 		"aria-checked",
 		"false",
 	);
-	// V4-7: off, the line under the switch is still the CLI's, naming the rec just kept
-	const off = cliLine("recording: off");
-	expect(off).toMatch(
-		/^recording: off · rec \d+ kept \d+ runs? · nothing new is kept$/,
+	await expect(page.getByTestId("record-toggle")).toHaveAttribute(
+		"title",
+		"Nothing new is kept. Press to record the runs of these graphs.",
 	);
-	await expect(page.getByTestId("recording-line")).toHaveText(off as string);
 	expect(gbench("record", "on").exit).toBe(0);
 	await expect(page.getByTestId("record-toggle")).toHaveAttribute(
 		"aria-checked",
@@ -576,10 +570,9 @@ test("13: record off and on, and purges, show live: the switch, 0 runs, a purged
 	await expect(gone).toContainText(/gbench|ask your agent|next/i);
 	expect(gbench("purge", "--all", "--ok", "yes, the checklist").exit).toBe(0);
 	await showGraph(page, "agent_js");
-	await expect(page.getByTestId("sidebar-graph-agent_js")).toContainText(
-		"0 runs",
-		{ timeout: 15_000 },
-	);
+	await expect(page.getByTestId("sidebar-graph-agent_js")).toContainText(/0$/, {
+		timeout: 15_000,
+	});
 });
 
 test("19: the index, on this home's hub at its own port, lists the project; at 820 and 390 its state never runs over the budget or the size (V2-33)", async ({

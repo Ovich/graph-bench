@@ -14,6 +14,7 @@ import { DenseDollars } from "../lib/dense-dollars";
 import { useDismiss } from "../lib/dismiss";
 import { useKeyboardTip } from "../lib/explained";
 import { releaseFocusAfterPointer } from "../lib/page-key";
+import { useTopLineEnd } from "../lib/top-line-end";
 import { runDurationOf, SummaryStrip } from "../runs";
 import { TOOL_ICONS } from "./icons";
 import { PAGE_TOOLS, type PageTool } from "./page-tools";
@@ -35,6 +36,7 @@ export function RunHeader(props: {
 	runPicker: ReactNode;
 }) {
 	const { run } = props;
+	const topLineEnd = useTopLineEnd();
 	const marks = useTabMarks({
 		graphId: props.graphName,
 		run,
@@ -81,6 +83,7 @@ export function RunHeader(props: {
 					withoutCost={props.tool === "cost"}
 				/>
 			)}
+			{topLineEnd}
 		</header>
 	);
 }

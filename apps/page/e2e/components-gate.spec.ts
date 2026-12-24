@@ -31,10 +31,9 @@ const PLACES = {
 		"record-toggle",
 		"experiments-nav",
 		"SpendingCap",
-		"server-row",
-		"capture-status",
 		"graph-row",
 		"sources-status",
+		"MenuEdge",
 		"top-bar",
 		"graph-switcher",
 		"run-picker",
@@ -547,7 +546,7 @@ test("the keyboard: a tip on focus, what opened has the keys, the first j opens 
 	await showGraph(page, "agent_js");
 	await goTo(page, "agent_js/ok");
 	await page.getByTestId("tool-tab-state").click();
-	// D1-3: Tab from the page's top; the budget, a server's row, a tool tab and the address bar say their words in a tip
+	// D1-3: Tab from the page's top; the budget, the servers' line, a tool tab and the address bar say their words in a tip
 	await page.locator("body").click({ position: { x: 600, y: 5 } });
 	const tipped = new Set<string>();
 	for (let stop = 0; stop < 80; stop++) {
@@ -569,7 +568,7 @@ test("the keyboard: a tip on focus, what opened has the keys, the first j opens 
 	expect([...tipped]).toEqual(
 		expect.arrayContaining([
 			"SpendingCap",
-			"server-row",
+			"sources",
 			"tool-tab-calls",
 			"address-bar",
 		]),

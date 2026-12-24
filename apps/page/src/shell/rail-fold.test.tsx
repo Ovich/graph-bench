@@ -49,7 +49,7 @@ const railWith = (agentRuns: number, shownGraph?: string) => {
 	);
 };
 const isFolded = (html: string) =>
-	/<details class="never">.*data-testid="sidebar-graph-agent"/.test(html);
+	/<details class="rail-fold">.*data-testid="sidebar-graph-agent"/s.test(html);
 
 test("regression-checklist #13: a graph whose runs are all purged, not shown, moves under the fold; shown, it stays in sight", () => {
 	expect(isFolded(railWith(3))).toBe(false);

@@ -27,57 +27,25 @@ test("T101, L-d: the capture hooks' errors are counted beside the switch, the la
 			last: "output kept in intake_js: TypeError: x",
 		},
 	});
-	expect(html).toContain("hook error ×3");
+	expect(html).toContain("3 recording errors");
 	expect(html).toContain(
 		'title="last: output kept in intake_js: TypeError: x"',
 	);
 	expect(shown({ on: false })).not.toContain("hook-errors");
 });
 
-test("×910: an older hook's errors fold into one quiet line, never red; the hook loaded now's alone are counted", () => {
+test("on, what is recorded and since when; an older recorder's errors are told there alone; off, that nothing new is kept", () => {
 	const html = shown({
 		on: true,
 		id: 1,
 		since: new Date().toISOString(),
-		hookErrorsEarlier: {
-			count: 910,
-			last: "Error: the store serves no get",
-			before: "0.3.0-ab12",
-		},
+		hookErrorsEarlier: { count: 910, last: "Error: x", before: "0.3.0-ab12" },
 	});
-	expect(html).not.toContain("rechookerr");
-	expect(html).not.toContain("hook error ×");
-	expect(html).toContain("hook errors: 910 before 0.3.0-ab12, none since");
-	expect(html).toContain('title="last: Error: the store serves no get"');
-});
-
-test("T126 V2-1: on, the CLI's own recording line under the switch: rec, since, by whose words, no hooked app running", () => {
-	const said =
-		"recording on for app (all its checkouts) (rec 2, since 13:05) (no hooked app running)";
-	const html = renderToStaticMarkup(
-		<RecordBar
-			recording={{ on: true, id: 2, since: new Date().toISOString() }}
-			said={said}
-			disconnected={false}
-		/>,
+	expect(html).toMatch(
+		/title="Recording the runs of these graphs, in every checkout, for &lt;1 min, since [^.]*\. Press to stop\.\n910 errors came from an earlier version of the recorder, none since\."/,
 	);
-	expect(html).toContain('data-testid="recording-line"');
-	expect(html).toContain("since 13:05) (no hooked app running)");
-});
-
-test("V4-7, V4-7b: off, the CLI's own off line under the switch, and the switch says what turning it on does", () => {
-	const html = renderToStaticMarkup(
-		<RecordBar
-			recording={{ on: false }}
-			said="recording: off · rec 3 kept 2 runs · nothing new is kept"
-			disconnected={false}
-		/>,
-	);
-	expect(html).toContain('data-testid="recording-line"');
-	expect(html).toContain(
-		"recording: off · rec 3 kept 2 runs · nothing new is kept",
-	);
-	expect(html).toContain(
-		'title="record: every run of these graphs is kept until you press it again, by the page"',
+	expect(html.replace(/title="[^"]*"/, "")).not.toContain("910");
+	expect(shown({ on: false })).toContain(
+		'title="Nothing new is kept. Press to record the runs of these graphs."',
 	);
 });
