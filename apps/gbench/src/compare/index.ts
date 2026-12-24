@@ -36,14 +36,8 @@ import {
 	judgesFolderOf,
 	judgesHomeOf,
 } from "./judge-files";
-import {
-	filesToJudge,
-	filesToJudgeByVersion,
-	handOut,
-	isGivenUp,
-	isOut,
-	waitingFiles,
-} from "./judging";
+import { handOut, isGivenUp, isOut } from "./judge-turns";
+import { filesToJudge, filesToJudgeByVersion, waitingFiles } from "./judging";
 import { givesOn, readSizeText } from "./question-tries";
 import { readerError, readerFileOf, samplesRead } from "./sample-reading";
 import { doubtOf } from "./settles";
@@ -64,7 +58,7 @@ export type { JudgedExperiment, Sides } from "./comparison-for";
 export { isComparisonAddress, showComparisonAnswer } from "./comparison-show";
 export { type Confirmation, confirmationOf } from "./confirmation";
 export { pairNamesOf } from "./drawn-pairs";
-export type { HandedOut } from "./judging";
+export type { HandedOut } from "./judge-turns";
 export { ordersOf, pairAnswersOf, pairRowsOf } from "./pair-answers";
 export { CONVERSATIONS_LEAST } from "./settles";
 export { caseStoreView, storeViewLines, storeViewOf } from "./store-view";
