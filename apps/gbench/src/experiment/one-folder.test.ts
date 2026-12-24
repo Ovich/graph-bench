@@ -101,11 +101,46 @@ test("building on an older version is a branch in the same folder; a folder alre
 	);
 });
 
-test("the folder offered is one this checkout tried from: never another checkout's, nor one a person works in", async () => {
+test("the folder start proposed, made and not tried yet, is the one to go on in: never a second one", async () => {
+	const shop = shopWith();
+	const [line = ""] = (await shop.start()).next;
+	const shown = () =>
+		showExperiment(shop.context, {
+			verb: "show",
+			args: [],
+			flags: {},
+			folder: shop.folder,
+		}).next;
+	expect(shown()).toEqual([line]);
+	git(shop.folder, ...line.split(" ").slice(1));
+	// nothing new in it yet
+	expect(shown()).toEqual(["gbench try ../shop-shop-work"]);
+	expect((await shop.start()).next).toEqual(["gbench try ../shop-shop-work"]);
+	shop.commit(resolve(shop.folder, "..", "shop-shop-work"), FIRST);
+	expect(shown()).toEqual(["gbench try ../shop-shop-work"]);
+});
+
+test("a folder proposed to one checkout, not made yet, is not proposed to another", async () => {
+	const shop = shopWith();
+	const there = shop.worktree("theirs", FIRST);
+	await shop.start();
+	const theirs = { ...shop.context, folder: there };
+	expect(workFolderOf(theirs)).toEndWith("shop-shop-work-2");
+	expect(workFolderOf(shop.context)).toEndWith("shop-shop-work");
+});
+
+test("a folder at the proposed path that is no checkout is not worked in", async () => {
 	const shop = shopWith();
 	await shop.start();
-	// another checkout's agent made this one
+	mkdirSync(resolve(shop.folder, "..", "shop-shop-work"));
+	expect(workFolderOf(shop.context)).toEndWith("shop-shop-work-2");
+});
+
+test("the folder offered is one this checkout tried from: never another checkout's, nor one a person works in", async () => {
+	const shop = shopWith();
+	// another checkout's agent made this one, before any was proposed here
 	const theirs = shop.worktree("shop-shop-work", "their words");
+	await shop.start();
 	const next = async () => {
 		const answer = await shop.start();
 		return answer.next[0];

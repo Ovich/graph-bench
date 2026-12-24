@@ -28,6 +28,17 @@ const gitLine = (...words: string[]) =>
 /** The folder a checkout's agent last tried a version from, kept by that checkout. */
 const triedFromKey = (folder: string) => `tried_from:${folder}`;
 
+/** The checkout a work folder was proposed to, by that folder: made since, it is still that one's, tried from or not. */
+const proposedToKey = (work: string) => `work_proposed_to:${work}`;
+
+/** `start` proposes a folder to this checkout's agent: the one it goes on in once made. */
+export function keepProposedFolder(context: VerbContext<Records>): void {
+	context.records.meta.set(
+		proposedToKey(workFolderOf(context)),
+		context.folder,
+	);
+}
+
 /** The folder of a version this checkout's agent tried, its next ones written there too; never a checkout a person works in. */
 export function keepWorkFolder(
 	{ records, folder }: VerbContext<Records>,
@@ -48,7 +59,8 @@ const graphWorkedOn = (records: Records): string | undefined =>
 
 /**
  * Where this checkout's agent last tried a version from, while it is a checkout still; else a folder beside the
- * repository's main checkout, never inside the person's tree (`../<repo>-<graph>-work`, T72), not there yet.
+ * repository's main checkout, never inside the person's tree (`../<repo>-<graph>-work`, T72): the one proposed to it, made
+ * since or not, else one not there yet that no other checkout was proposed.
  */
 export function workFolderOf(
 	{ records, folder }: VerbContext<Records>,
@@ -56,14 +68,21 @@ export function workFolderOf(
 ): string {
 	const tried = records.meta.get(triedFromKey(folder));
 	if (tried && Versions.isCheckout(tried)) return tried;
-	const repo = checkoutOf(folder)?.main ?? folder;
+	const project = checkoutOf(folder);
+	const repo = project?.main ?? folder;
 	const beside = join(
 		dirname(repo),
 		[basename(repo), graph, "work"].filter(Boolean).join("-"),
 	);
 	for (let n = 1; ; n++) {
-		const free = n > 1 ? `${beside}-${n}` : beside;
-		if (!existsSync(free)) return free;
+		const work = n > 1 ? `${beside}-${n}` : beside;
+		const proposedTo = records.meta.get(proposedToKey(work));
+		const isUsable = existsSync(work)
+			? proposedTo === folder &&
+				Versions.isCheckout(work) &&
+				checkoutOf(work)?.common === project?.common
+			: !proposedTo || proposedTo === folder;
+		if (isUsable) return work;
 	}
 }
 

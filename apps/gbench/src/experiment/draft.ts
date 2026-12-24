@@ -195,7 +195,7 @@ export function drafted(
 
 /**
  * The file: the person's lines, then the agent's; every value left to write a `<fill: …>`. A goal the agent passed is
- * its proposal, under `agent:` (T85): `see` under `person:` is the person's words alone.
+ * its proposal, under `agent:` (T85), as are the models recorded: `person:` holds the person's words alone.
  */
 function draftText(
 	graph: string,
@@ -210,12 +210,12 @@ function draftText(
 		goal
 			? "  # see: what the person wants to see, in their words, once they say it; the agent's proposal stands under agent: until then"
 			: `  see: ${quoted(placeholderOf("what the person wants to see, in their words"))}`,
-		models.length
-			? `  may pay for: [${models.join(", ")}]`
-			: "  # may pay for: [<model>, …], the models its replays may call; gbench try names those that were played",
 		"agent:",
 		...(goal ? [`  see: ${quoted(goal)}`] : []),
 		`  work_on: ${graph}`,
+		models.length
+			? `  may pay for: [${models.join(", ")}]`
+			: "  # may pay for: [<model>, …], the models its replays may call; gbench try names those that were played",
 		`  safe to replay: ${outside.length ? quoted(placeholderOf(`all, once replaying writes and sends nothing for real; reached outside: ${outside.join(", ")}`)) : "all"}`,
 		"  better:",
 		`    ${quoted(placeholderOf("a name"))}: ${quoted(placeholderOf("which of two is better, a question in plain words"))}`,

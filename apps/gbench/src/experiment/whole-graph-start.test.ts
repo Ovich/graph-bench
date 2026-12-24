@@ -164,7 +164,10 @@ test("19, the draft: start <graph> writes experiments/<graph>.yaml from what is 
 		join(folder, "experiments", "intake.yaml"),
 		"utf8",
 	);
-	expect(draft).toContain("  work_on: intake\n  safe to replay: all\n");
+	// the person said nothing of the models: they stand with what the agent decides
+	expect(draft).toContain(
+		"agent:\n  work_on: intake\n  may pay for: [claude-haiku-5-5]\n  safe to replay: all\n",
+	);
 	const dry = await start("experiments/intake.yaml");
 	expect(dry.exit).toBe(EXIT.refused);
 	expect(dry.text).toContain(
@@ -228,7 +231,7 @@ test("19, the draft: only the graph named is drafted, with nothing recorded of i
 	);
 	const path = join(folder, "experiments", "application.yaml");
 	const draft = readFileSync(path, "utf8");
-	expect(draft).toContain("  # may pay for: [<model>, …]");
+	expect(draft).toMatch(/\nagent:\n[\s\S]*\n {2}# may pay for: \[<model>, …\]/);
 	expect(existsSync(join(folder, "experiments", "intake.yaml"))).toBe(false);
 	writeFileSync(
 		path,
@@ -365,10 +368,15 @@ test("V1-12, V1-13: a graph's name comes from the shell as a path and is drafted
 	expect(drafted.text).toContain(
 		"see: your goal stands under agent:, a proposal, until the person says it in their words under person:",
 	);
-	expect(
-		readFileSync(join(folder, "experiments", "intake.yaml"), "utf8"),
-	).toContain(
+	const path = join(folder, "experiments", "intake.yaml");
+	const draft = readFileSync(path, "utf8");
+	expect(draft).toContain(
 		'agent:\n  see: "Profiles true to documents"\n  work_on: intake\n',
+	);
+	// the person's block holds its comment alone, and the file opens so
+	expect(draft).toMatch(/\nperson:\n {2}# see: [^\n]*\nagent:\n/);
+	expect((await start("experiments/intake.yaml")).text).toStartWith(
+		"exp:1 opened",
 	);
 	// PowerShell hands the path over with backslashes
 	const typo = await start("experiments\\intak.yaml");
