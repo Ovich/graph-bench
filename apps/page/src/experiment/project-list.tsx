@@ -39,7 +39,7 @@ function Outcome({ experiment }: { experiment: OverviewExperiment }) {
 		return (
 			<span className="pl-quiet">
 				{questions.length === 0
-					? noneWordsOf("question", phase)
+					? noneWordsOf("rubric", phase)
 					: phase === "ended"
 						? "nothing better"
 						: "nothing better yet"}

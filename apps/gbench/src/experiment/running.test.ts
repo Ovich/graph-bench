@@ -489,7 +489,7 @@ test("the version a line asks the changed question is not said to keep its earli
 			),
 		);
 	const changed = (name: string) =>
-		`the questions changed (${name}): each version is asked them when it is tried again, on the replays kept`;
+		`the rubric changed (${name}): each version is asked it when it is tried again, on the replays kept`;
 	asking("facts");
 	shop.context.notes = [];
 	await shop.judged(shop.tryIt("v1"));
@@ -518,7 +518,7 @@ test("try goes on with questions changed, a start not needed: the version is jud
 	expect(next.exit).toBe(0);
 	expect(Object.keys(saysOf(next))).toContain("facts");
 	expect(shop.context.notes.at(-1)).toMatch(
-		/^the questions changed \(facts\): each version is asked them when it is tried again, on the replays kept; until then v1 keeps what it came to, by earlier questions$/,
+		/^the rubric changed \(facts\): each version is asked it when it is tried again, on the replays kept; until then v1 keeps what it came to, by the earlier rubric$/,
 	);
 	// v2's own replays alone
 	expect(shop.sent).toHaveLength(sent + 18);
@@ -528,7 +528,7 @@ test("try goes on with questions changed, a start not needed: the version is jud
 		flags: {},
 		folder: shop.folder,
 	});
-	expect(shown.text.split("\n")[0]).toEndWith("· earlier questions");
+	expect(shown.text.split("\n")[0]).toEndWith("· earlier rubric");
 	expect(shown.text).toContain("better");
 	// other cases are another experiment: this one goes on as it was started, said
 	shop.write(FILE.replace("work_on: shop/write", "work_on: shop/plan"));

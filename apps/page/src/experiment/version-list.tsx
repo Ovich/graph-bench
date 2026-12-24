@@ -102,7 +102,7 @@ function WhatChanged(props: {
 				)}
 			</span>
 			<DecidedTag decided={version.decided} />
-			{version.earlierQuestions && <Tag>earlier questions</Tag>}
+			{version.earlierQuestions && <Tag>earlier rubric</Tag>}
 			{!version.progress && (
 				<GuardsWorse verdicts={resultVerdictsOf(props.experiment, version)} />
 			)}
@@ -396,10 +396,10 @@ export function VersionsPanel(props: {
 						aria-expanded={isAsking}
 						onClick={() => setAsking(!isAsking)}
 					>
-						Questions
+						Rubric
 					</button>
 				) : (
-					<span>{noneWordsOf("question", experiment.phase)}</span>
+					<span>{noneWordsOf("rubric", experiment.phase)}</span>
 				)}
 			</div>
 			{isAsking && (

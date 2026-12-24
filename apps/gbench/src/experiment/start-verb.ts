@@ -193,7 +193,7 @@ async function started(
 			...(untagged ? [`  ${untagged}`] : []),
 			...(questionsOf(plan.read).length
 				? askedLines(plan.read)
-				: ["  no question yet: replays run, nothing is judged"]),
+				: ["  no rubric yet: replays run, nothing is judged"]),
 			...(changed.length
 				? [
 						`  changed: ${changed.join(", ")}: asked of a version when it is tried again, on the replays kept`,

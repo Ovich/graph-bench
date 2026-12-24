@@ -314,7 +314,7 @@ test("V1-1: questions changed, and an error no verb expects, name a later experi
 	);
 	await tryIt(shop.worktree("c", "late"));
 	expect(shop.context.notes.join("\n")).toContain(
-		"until then v1 keeps what it came to, by earlier questions",
+		"until then v1 keeps what it came to, by the earlier rubric",
 	);
 	const request: VerbRequest = {
 		verb: "try",

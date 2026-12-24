@@ -776,8 +776,7 @@ export function versionLine(
 	const stop = Halts.stopOf(records, n, version);
 	const isEarlier = askedThen && askedThen !== asked;
 	const outcome =
-		finished &&
-		`${finished.kind}${isEarlier ? ` by questions ${askedThen}` : ""}`;
+		finished && `${finished.kind}${isEarlier ? ` by rubric ${askedThen}` : ""}`;
 	return `  ${[
 		version,
 		what,
@@ -785,7 +784,7 @@ export function versionLine(
 			.filter(isFew)
 			.map((each) => `${each.reading}: ${fewWordsOf(each)}`),
 		...says,
-		record && record.setup.rubric < asked ? EARLIER_QUESTIONS : undefined,
+		record && record.setup.rubric < asked ? EARLIER_RUBRIC : undefined,
 		against && `against ${against}`,
 		stop && stopTextOf(stop),
 		outcome,
@@ -795,4 +794,4 @@ export function versionLine(
 }
 
 /** What is said of a result the questions in force were not asked for (runs-cases-waves#D9). */
-export const EARLIER_QUESTIONS = "earlier questions";
+export const EARLIER_RUBRIC = "earlier rubric";

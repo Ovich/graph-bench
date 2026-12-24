@@ -216,7 +216,7 @@ export async function experimentToTry(
 	);
 	if (changes.length)
 		notes?.push(
-			`the questions changed (${changes.map(({ name }) => name).join(", ")}): each version is asked them when it is tried again, on the replays kept${behind.length ? `; until then ${behind.join(", ")} keep${behind.length === 1 ? "s" : ""} what ${behind.length === 1 ? "it" : "they"} came to, by earlier questions` : ""}`,
+			`the rubric changed (${changes.map(({ name }) => name).join(", ")}): each version is asked it when it is tried again, on the replays kept${behind.length ? `; until then ${behind.join(", ")} keep${behind.length === 1 ? "s" : ""} what ${behind.length === 1 ? "it" : "they"} came to, by the earlier rubric` : ""}`,
 		);
 	return experiment;
 }

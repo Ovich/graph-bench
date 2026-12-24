@@ -213,7 +213,7 @@ test("questions changed on the way: the result under the first ones is told wher
 		"not confirmed on 8 conversations no version had run on · got worse: facts",
 	);
 	expect(answer.text).toContain(
-		"but           confirmed under the questions first asked · better again: says when",
+		"but           confirmed under the first rubric · better again: says when",
 	);
 	// V6-4: versions named, never an internal comparison id, in the answer and the person's report alike
 	expect(answer.text).toContain(

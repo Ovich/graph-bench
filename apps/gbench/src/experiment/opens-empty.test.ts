@@ -70,7 +70,7 @@ test("rule 1: a goal and a step are enough: it opens on today's commit, no case 
 	).toEqual([
 		`exp:1 opened · measured from ${headOf(shop).slice(0, 7)}, today's commit`,
 		"  no case yet, recording is off",
-		"  no question yet: replays run, nothing is judged",
+		"  no rubric yet: replays run, nothing is judged",
 		`  the latest recording: 2, <when>, 3 conversations on ${headOf(shop).slice(0, 7)}`,
 	]);
 	expect(next).toEqual(["gbench record on, then play the app"]);
@@ -358,14 +358,14 @@ test("V1-57: gbench record counts a graph's runs as start does, and gives start'
 	});
 });
 
-test("show before a version: no question yet and the conversations, the page's own; none, how to have some", async () => {
+test("show before a version: no rubric yet and the conversations, the page's own; none, how to have some", async () => {
 	const shop = shopOf({ conversations: 1 });
 	shop.write(GOAL);
 	await shop.start();
 	const empty = showExperiment(shop.context, SHOW);
 	expect(empty.text.split("\n").slice(1, 3)).toEqual([
 		"  works on shop/write, no case yet",
-		"  no question yet",
+		"  no rubric yet",
 	]);
 	expect(empty.next).toEqual(["play the app: recording is on"]);
 
@@ -374,7 +374,7 @@ test("show before a version: no question yet and the conversations, the page's o
 	const [page] = Overview.of(shop.records).experiments;
 	expect(some.text.split("\n").slice(1, 5)).toEqual([
 		`  works on shop/write, ${page?.recorded} cases`,
-		"  no question yet",
+		"  no rubric yet",
 		...(page?.conversations ?? []).map(
 			({ said, runs }) => `  "${said}" · ${runs} run${runs > 1 ? "s" : ""}`,
 		),
@@ -383,7 +383,7 @@ test("show before a version: no question yet and the conversations, the page's o
 	expect(some.next[0]).toStartWith("git worktree add ");
 });
 
-test("show of one finished with nothing: no case, no question, neither still to come", async () => {
+test("show of one finished with nothing: no case, no rubric, neither still to come", async () => {
 	const shop = shopOf({ conversations: 1 });
 	shop.write(GOAL);
 	await shop.start();
@@ -391,7 +391,7 @@ test("show of one finished with nothing: no case, no question, neither still to 
 	const over = showExperiment(shop.context, { ...SHOW, args: ["exp:1"] });
 	expect(over.text.split("\n").slice(1, 3)).toEqual([
 		"  works on shop/write, no case",
-		"  no question",
+		"  no rubric",
 	]);
 });
 
@@ -421,7 +421,7 @@ test("V1-60: an ended experiment keeps the count it ended with, its recording st
 	expect(sizes()).toEqual(ended);
 });
 
-test("V1-46: show of one finished with a conversation and no question: the one there is", async () => {
+test("V1-46: show of one finished with a conversation and no rubric: the one there is", async () => {
 	const shop = shopOf({ conversations: 1 });
 	shop.write(GOAL);
 	await shop.start();
@@ -430,7 +430,7 @@ test("V1-46: show of one finished with a conversation and no question: the one t
 	const over = showExperiment(shop.context, { ...SHOW, args: ["exp:1"] });
 	expect(over.text.split("\n").slice(1, 3)).toEqual([
 		"  works on shop/write, 1 case",
-		"  no question",
+		"  no rubric",
 	]);
 });
 

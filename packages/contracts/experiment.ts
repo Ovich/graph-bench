@@ -7,9 +7,9 @@ import type { HeldRubric, Rubric } from "./rubric";
 /** It runs until it is finished, or another takes its place; nothing in it ever waits for the person. */
 export type ExperimentPhase = "running" | "ended";
 
-/** `no case yet`, `no question yet` while it goes on; without the `yet` once it ended with none. */
+/** `no case yet`, `no rubric yet` while it goes on; without the `yet` once it ended with none. */
 export const noneWordsOf = (
-	what: "case" | "question",
+	what: "case" | "rubric",
 	phase: ExperimentPhase,
 ): string => `no ${what}${phase === "ended" ? "" : " yet"}`;
 

@@ -201,7 +201,7 @@ async function confirmedOn(
 		);
 	if (!running.setup.rubric.criteria.length)
 		throw new Stopped(
-			`no question yet to confirm ${name} by: write them in ${running.setup.file.path}, then the same line`,
+			`no rubric yet to confirm ${name} by: write it in ${running.setup.file.path}, then the same line`,
 			[line],
 		);
 	const undoIfNoneHeld = undoneIfNoneHeld(records, running, name);

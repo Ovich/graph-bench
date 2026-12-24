@@ -124,7 +124,7 @@ export function unjudgedLines(
 		? `on ${plural(wanted.length, "case")}, ${plural(Math.max(...wanted), "replay")}, `
 		: "";
 	return [
-		`exp:${experiment.n} · ${version} · ${on}nothing judged: ${isAsked ? `itself against itself takes ${CONVERSATIONS_LEAST} conversations at 2 replays` : "no question yet"}`,
+		`exp:${experiment.n} · ${version} · ${on}nothing judged: ${isAsked ? `itself against itself takes ${CONVERSATIONS_LEAST} conversations at 2 replays` : "no rubric yet"}`,
 		...stoppedLines(records, experiment, version),
 		...openingLines(records, experiment, version),
 	];

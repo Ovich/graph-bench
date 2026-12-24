@@ -88,10 +88,10 @@ test("what it came to: nothing better, yet while it goes on; confirmed where no 
 	expect(held([better])).not.toContain("better on");
 });
 
-test("before any conversation is recorded: no case yet, no question yet; finished with none, no case", () => {
+test("before any conversation is recorded: no case yet, no rubric yet; finished with none, no case", () => {
 	const bare = { ...atRest, cases: 0, recorded: 0 };
 	expect(textOf(listed([{ ...bare, questions: [] }]))).toContain(
-		"no question yet no case yet 12 min",
+		"no rubric yet no case yet 12 min",
 	);
 	expect(textOf(listed([bare]))).toContain(
 		"nothing better yet no case yet · 2 questions",
@@ -101,21 +101,21 @@ test("before any conversation is recorded: no case yet, no question yet; finishe
 		"nothing better no case · 2 questions",
 	);
 	expect(textOf(listed([{ ...over, questions: [] }]))).toContain(
-		"no question no case 12 min",
+		"no rubric no case 12 min",
 	);
 });
 
-test("V1-46: no version ran on the conversations there are: they are counted, and no question is said once", () => {
+test("V1-46: no version ran on the conversations there are: they are counted, and no rubric is said once", () => {
 	const there = { ...atRest, cases: 0, recorded: 1 };
 	const over = { ...there, phase: "ended", ended: "finished" } as const;
 	expect(textOf(listed([{ ...over, questions: [] }]))).toContain(
-		"no question 1 case 12 min",
+		"no rubric 1 case 12 min",
 	);
 	expect(textOf(listed([over]))).toContain(
 		"nothing better 1 case · 2 questions",
 	);
 	expect(textOf(listed([{ ...there, recorded: 3, questions: [] }]))).toContain(
-		"no question yet 0 of 3 cases 12 min",
+		"no rubric yet 0 of 3 cases 12 min",
 	);
 });
 

@@ -177,7 +177,7 @@ test("under six conversations a version's row says how its replays went, with no
 
 test("a version judged before the questions changed is tagged, one read against another says which", () => {
 	expect(textOf(rowWith([tone], { earlierQuestions: true }))).toBe(
-		"v2 warmer words earlier questions ▲ better",
+		"v2 warmer words earlier rubric ▲ better",
 	);
 	expect(textOf(rowWith([tone], { against: "v3" }))).toBe(
 		"v2 warmer words · against v3 ▲ better",
@@ -370,7 +370,7 @@ test("beside a case the same versions as a menu: names newest first, the open on
 	expect(long).toMatch(/aria-label="20 more versions, in the list"[^>]*>…</);
 });
 
-test("the panel over them: what it asks, its key figures, its cases and questions a press away", () => {
+test("the panel over them: what it asks, its key figures, its cases and rubric a press away", () => {
 	const html = renderToStaticMarkup(
 		<VersionsPanel
 			experiment={{ ...experiment, final: "agent/send" }}
@@ -381,7 +381,7 @@ test("the panel over them: what it asks, its key figures, its cases and question
 		/>,
 	);
 	expect(textOf(html)).toContain(
-		"Is the reply warmer? write → send 2 versions 6 of 6 cases $0.42 Questions",
+		"Is the reply warmer? write → send 2 versions 6 of 6 cases $0.42 Rubric",
 	);
 	expect(html).not.toContain("Which reads warmer?<");
 });

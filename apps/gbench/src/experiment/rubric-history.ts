@@ -71,5 +71,5 @@ export const rubricsOf = ({
 export const rubricLines = ({ rubrics }: ExperimentState): string[] =>
 	rubrics.map(
 		({ n, at, changes, criteria }) =>
-			`questions ${n} · ${localTimeText(at)} · ${changesTextOf(changes) || criteria.map(({ name }) => name).join(", ")}`,
+			`rubric ${n} · ${localTimeText(at)} · ${changesTextOf(changes) || criteria.map(({ name }) => name).join(", ")}`,
 	);

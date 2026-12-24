@@ -4,10 +4,10 @@ import type { ExperimentSetup } from "@graph-bench/contracts";
 import { budgetOf } from "../lib/amount-words";
 import "./setup-steps.css";
 
-const STEPS = ["drafted", "questions", "budget"] as const;
+const STEPS = ["drafted", "rubric", "budget"] as const;
 
 const NEXT: Record<ExperimentSetup["done"], string> = {
-	1: "next: write its questions",
+	1: "next: write its rubric",
 	2: "next: the person's yes to a budget",
 	3: "ready",
 };
@@ -48,16 +48,17 @@ function StepWords(props: {
 					{setup.step && ` · ${setup.step}`}
 				</>
 			);
-		case "questions":
+		case "rubric":
 			return done < 2 ? (
 				<>
-					{questions.written} of {questions.of} written: <code>better</code> and{" "}
-					<code>must not worsen</code> still hold their placeholders
+					{questions.written} of {questions.of} questions written:{" "}
+					<code>better</code> and <code>must not worsen</code> still hold their
+					placeholders
 				</>
 			) : (
 				<>
-					{questions.of} of {questions.of} written · {questions.better} better,{" "}
-					{questions.mustNotWorsen} must not worsen
+					{questions.of} of {questions.of} questions written ·{" "}
+					{questions.better} better, {questions.mustNotWorsen} must not worsen
 				</>
 			);
 		case "budget":
