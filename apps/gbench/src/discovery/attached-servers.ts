@@ -3,6 +3,7 @@
 import {
 	APP_RUNS_URL,
 	type GraphMark,
+	isAppServer,
 	type MarkCause,
 } from "@graph-bench/contracts";
 import {
@@ -282,10 +283,13 @@ export class AttachedServers {
 		return fromRecord;
 	}
 
-	/** The connection to the server a graph is attached from, its auth header included; undefined for an unknown graph. */
+	/**
+	 * The connection to the server a graph is attached from, its auth header included; undefined for an unknown graph and
+	 * for an app's (app-project#1261): `app:/…` is asked of a machine named app, where the network has one.
+	 */
 	connectionOf(graphId: string): ServerConnection | undefined {
 		const row = this.graphRow(graphId);
-		return row ? this.connectionTo(row.url) : undefined;
+		return row && !isAppServer(row) ? this.connectionTo(row.url) : undefined;
 	}
 
 	connectionTo(url: string): ServerConnection {

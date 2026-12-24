@@ -1259,3 +1259,28 @@ test("T134: an app entry's output is its run's values, as a server run's state i
 	});
 	expect(runOf("e2")?.values).toEqual({ from: "server" });
 });
+
+test("a run of the app's is shown, and its graph, with no request sent: `app:` is no server, and a machine may be named app", async () => {
+	const { records, folder } = projectWith([invoke("e1", "intake")]);
+	const asked: string[] = [];
+	const network = globalThis.fetch;
+	globalThis.fetch = Object.assign(
+		async (url: unknown) => {
+			asked.push(String(url));
+			throw new Error("no network here");
+		},
+		{ preconnect: network.preconnect },
+	);
+	try {
+		for (const words of [["intake/r1"], ["intake"]])
+			await showVerb({ records, folder, clock: () => new Date() } as never, {
+				verb: "show",
+				args: words,
+				flags: {},
+				folder,
+			});
+	} finally {
+		globalThis.fetch = network;
+	}
+	expect(asked).toEqual([]);
+});
