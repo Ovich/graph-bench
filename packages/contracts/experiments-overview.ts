@@ -177,7 +177,7 @@ export interface OverviewVersion {
 	progress?: VersionProgress;
 	/** What stopped its last line; none while one is at work on it. */
 	stopped?: VersionStop;
-	/** Where it stands; absent for the original and a version never replayed. */
+	/** Where it stands; the original too; absent while never replayed. */
 	stage?: ExperimentStage;
 	/** What each line that added cases or replays added, once there are several. */
 	waves?: WaveCase[][];

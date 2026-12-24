@@ -131,11 +131,11 @@ export function criterionColumnsOf(
 		(cell: (verdict: CriterionVerdict) => ReactNode) =>
 		(verdict: CriterionVerdict) =>
 			hasResult(verdict) && cell(verdict);
-	const countOf = (way: Way) => (verdict: CriterionVerdict) => (
-		<Count {...{ way, verdict, detail, choice, onShow }} />
-	);
-	/** Too few conversations have replays counted, and no score (runs-cases-waves#D5); the original has none against itself. */
+	/** The original against itself got neither better nor worse: its band alone is read. */
 	const isItself = a === b;
+	const countOf = (way: Way) => (verdict: CriterionVerdict) =>
+		!isItself && <Count {...{ way, verdict, detail, choice, onShow }} />;
+	/** Too few conversations have replays counted, and no score (runs-cases-waves#D5). */
 	const scored =
 		(cell: (verdict: CriterionVerdict) => ReactNode) =>
 		(verdict: CriterionVerdict) =>

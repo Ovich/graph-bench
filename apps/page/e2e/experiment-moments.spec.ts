@@ -170,6 +170,44 @@ test("before a version: a conversation's replays open what the original answered
 	});
 });
 
+test("the original judged against itself: a band and a segment a wave, two replays a row with the judges' answers, then the one left over; a case opens on all three", async ({
+	page,
+}) => {
+	test.setTimeout(90_000);
+	await openedOn(page, async (url) => {
+		await page.setViewportSize({ width: 1536, height: 730 });
+		await page.goto(`${url}#exp:1/original`);
+		const panel = page.getByTestId("panel-version");
+		const bands = panel.locator('[data-component="WaveBand"]');
+		await expect(bands).toHaveText(["Wave 1", "Wave 2"]);
+		const segments = panel.locator('[data-component="WaveSegments"]');
+		await expect(segments).toHaveCount(2);
+		await expect(panel.locator('[data-pair="p1"]')).toHaveText(
+			/^1 · 2one✓ → [✓✕]$/,
+		);
+		await expect(panel.locator('[data-pair="p3"]')).toHaveText("3not judged");
+		await expect(panel.locator(".xp-case-head .delta .term")).toHaveCount(8);
+		await expect(
+			panel.locator(".xp-count, .xp-zero"),
+			"no count of better or worse against itself",
+		).toHaveCount(0);
+		await segments
+			.last()
+			.getByRole("button", { name: /^Wave 2/ })
+			.click();
+		await expect(bands.last()).toBeFocused();
+		await expect(bands.last()).toBeInViewport();
+		// one open before it was judged with the first
+		await page.goto(`${url}#exp:1/original/p2`);
+		const sides = page.locator(
+			'[data-component="OriginalAnswers"] [data-component="PairSide"]',
+		);
+		await expect(sides).toHaveCount(3);
+		await expect(sides).toContainText(["replay 1", "replay 2", "replay 3"]);
+		await expect(sides.nth(1)).toContainText("(original, p2)");
+	});
+});
+
 test("under six conversations a press on a count shows the cases that have such a replay, the picked one never in it; the original's row opens on its cases", async ({
 	page,
 }) => {

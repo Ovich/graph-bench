@@ -120,7 +120,7 @@ export function IntervalCell(props: {
 	const isFew = isMain && !isItself && verdict.replays !== undefined;
 	return (
 		<Explained
-			className={`interval-cell${isMain ? " deciding" : ""}`}
+			className={`interval-cell${isMain ? " deciding" : ""}${isItself ? " itself" : ""}`}
 			label={[
 				`${identifierOf(verdict.reading)}:`,
 				words

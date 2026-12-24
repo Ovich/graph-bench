@@ -153,6 +153,10 @@
 		min-height: 17px;
 		line-height: 17px;
 	}
+	/* the original's says none: its graph stands beside its name */
+	.interval-cell.itself .interval-words {
+		display: none;
+	}
 	.interval-cell .interval-graph {
 		flex: none;
 	}

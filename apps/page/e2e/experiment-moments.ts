@@ -93,6 +93,27 @@ const originalStage: Stage = {
 	times: [timed(1, "original replays", 27, 0), timed(3, "judging", 40, 6)],
 };
 
+/** Six conversations, then two more: judged against itself on each. */
+const originalInWaves: Stage = {
+	...originalStage,
+	times: [
+		{
+			...timed(1, "original replays", 24, 0),
+			waves: [
+				{ done: 18, of: 18 },
+				{ done: 6, of: 6 },
+			],
+		},
+		{
+			...timed(3, "judging", 24, 6),
+			waves: [
+				{ done: 18, of: 18 },
+				{ done: 6, of: 6 },
+			],
+		},
+	],
+};
+
 const reusedReplays = (of: number): StageTimes => ({
 	at: 1,
 	name: "original replays",
@@ -163,6 +184,12 @@ function judged(count: number, isPicked: boolean) {
 		},
 	};
 }
+
+/** What a wave of the original added: these cases, every replay. */
+const ownWave = (from: number, to: number) =>
+	many.cases
+		.slice(from, to)
+		.map((each) => ({ case: each.case, from: 0, to: REPLAYS }));
 
 const deltas = [{ case: "run-041", delta: 1 }];
 const few = judged(4, true);
@@ -268,7 +295,11 @@ const fromSix: OverviewExperiment = {
 	cases: 9,
 	recorded: 10,
 	versions: [
-		versionNamed("original", { itself, stage: originalStage }),
+		versionNamed("original", {
+			itself,
+			stage: originalInWaves,
+			waves: [ownWave(0, 6), ownWave(6, 8)],
+		}),
 		versionNamed("v1", {
 			why: "says the day",
 			result: 11,
@@ -420,7 +451,24 @@ const replaysOf = (
 	};
 };
 
-/** The original by itself: a replay a pair, no answer beside another. */
+/** Its replays of a case: a row each, or, judged against each other, the first two in one. */
+const ownRows = (rows: readonly PairRow[], isJudged: boolean): PairRow[] =>
+	[...Map.groupBy(rows, (each) => each.case).values()].flatMap((its) =>
+		its.flatMap(({ id, case: name, readings }, at): PairRow[] => {
+			if (isJudged && at === 1) return [];
+			const isPair = isJudged && at === 0;
+			return [
+				{
+					id,
+					case: name,
+					replays: isPair ? [1, 2] : [at + 1],
+					readings: isPair ? readings : [],
+				},
+			];
+		}),
+	);
+
+/** The original by itself: a replay a row, two of a case judged against each other from the sixth conversation. */
 const original = (
 	count: number,
 	verdicts?: CriterionVerdict[],
@@ -434,12 +482,13 @@ const original = (
 		b: "original",
 		versions: {},
 		conversations,
-		cases: cases.map((each) => ({ ...each, deltas: [] })),
-		pairs: pairs.map(({ id, case: name }) => ({
-			id,
-			case: name,
-			readings: [],
-			...(waiting.includes(id) ? { toReplay: true as const } : {}),
+		cases: cases.map((each) => ({
+			...each,
+			deltas: verdicts ? each.deltas : [],
+		})),
+		pairs: ownRows(pairs, verdicts !== undefined).map((row) => ({
+			...row,
+			...(waiting.includes(row.id) ? { toReplay: true as const } : {}),
 		})),
 		...(verdicts
 			? {
@@ -504,7 +553,11 @@ export function momentAnswerOf(path: string): unknown {
 		case: row.case,
 		sources: { messages: [{ role: "user", content: said }] },
 		...(row.toReplay ? {} : { a: replayOf(id, row.case, held.a) }),
-		...(held.a === held.b ? {} : { b: replayOf(id, row.case, held.b) }),
+		...(held.a !== held.b
+			? { b: replayOf(id, row.case, held.b) }
+			: row.replays?.[1]
+				? { b: replayOf(`p${at + 2}`, row.case, held.b) }
+				: {}),
 		judgements: [],
 	} satisfies PairDetail;
 }
