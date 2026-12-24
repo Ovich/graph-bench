@@ -1,6 +1,6 @@
 // The state's `show` answers (graph-bench-state#D5–#D7, #D19–#D22): every line its address, bounded by default,
 // the `--json` shape `StateAnswer` with `next` ranked.
-import { CHARS_PER_TOKEN } from "../lib/answer-cap";
+
 import {
 	type ChangeBaseline,
 	type DiffShape,
@@ -12,6 +12,7 @@ import {
 	type StateAnswerKind,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
+import { CHARS_PER_TOKEN } from "../lib/answer-cap";
 import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import { answerOf } from "../lib/verb-answers";

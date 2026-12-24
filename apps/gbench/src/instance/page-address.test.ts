@@ -86,7 +86,10 @@ test("an address with a part too many, or a part that names nothing, is refused 
 		});
 	const works = async (typed: string, line: string) => {
 		const answer = await show(typed);
-		expect({ typed, ...answer }).toMatchObject({ exit: 2, next: [`gbench show ${line}`] });
+		expect({ typed, ...answer }).toMatchObject({
+			exit: 2,
+			next: [`gbench show ${line}`],
+		});
 		expect((await show(line)).exit).toBe(0);
 		return answer.text;
 	};
