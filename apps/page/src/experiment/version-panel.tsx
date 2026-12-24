@@ -423,11 +423,6 @@ export function VersionPanel(props: {
 			{/* the original not judged against itself has no answer to hold a table for */}
 			{(comparison || !shown?.original) && (
 				<div className="xp-block">
-					{!shown?.original && (
-						<p className="xp-sub" data-testid="side-read">
-							{`${name} against ${timed ? sideWordsOf(sides, timed) : a}`}
-						</p>
-					)}
 					<CriterionGrid
 						detail={detail}
 						choice={props.choice}

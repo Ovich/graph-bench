@@ -85,10 +85,6 @@ test("over its results a version says which side they are against, the other the
 			onAddress={() => {}}
 		/>,
 	);
-	const [, over = ""] =
-		/data-testid="side-read"[^>]*>([^<]+)<\/p>(?=.*>Criterion<)/s.exec(html) ??
-		[];
-	expect(over).toBe("v7 against v5");
 	expect(html).toMatch(/aria-pressed="false"[^>]*>original<\/button>/);
 	expect(html).toMatch(/aria-pressed="true"[^>]*>v5<\/button>/);
 });
