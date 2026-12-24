@@ -245,10 +245,8 @@ test.skipIf(!stub)(
 			expect(fromEarlier).toBeGreaterThanOrEqual(v1In);
 			expect(shown.out).toContain("24 replays");
 			expect(shown.out).toContain("v1 replays · done");
-			// taken over: the server the killed bench left running, its replay mid-run, started anew, never reused
-			expect(again.out).toContain(
-				"its server was started by an earlier bench, whose replays may still run on it: started again",
-			);
+			// S20.2: the server the killed bench left running, its replay mid-run, is ended as the next one starts, never reused
+			expect(leftRunning.length).toBeGreaterThan(0);
 			expect(leftRunning.filter((pid) => processIsAlive(pid))).toEqual([]);
 			// every log a line names is the file its server writes
 			for (const log of said.flatMap(logPathsIn))
