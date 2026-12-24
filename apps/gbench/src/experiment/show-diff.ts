@@ -1,16 +1,29 @@
 // `gbench show <version>[/<case>[/<replay>]] --diff` (runs-cases-waves, section 3): only the lines that differ between a
 // version's output and what it is judged against, on the text the judges read, else on the output; before any judging too.
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
-import { Cases, firstMessageOf, inFewWords } from "../cases";
+import { Cases } from "../cases";
 import { readTextsOf } from "../compare";
-import { CHARS_PER_TOKEN, SHOW_MAX_DEFAULT } from "../lib/answer-cap";
 import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, Records, SampleRecord } from "../records";
+import {
+	charsAsked,
+	inWords,
+	maxRefused,
+	openingWordsOf,
+	type Part,
+	partsWithin,
+	widerLine,
+} from "./answer-parts";
 import { originalIn, referenceOf, samplesOf } from "./experiment-state";
-import { type LinesDiff, outputDiff, textDiff } from "./output-diff";
+import {
+	changedLines,
+	type LinesDiff,
+	outputDiff,
+	textDiff,
+} from "./output-diff";
 import { shortList } from "./short-list";
 import { type CaseShown, caseOf, lossesOf, outputsOf } from "./show-case";
 
@@ -53,10 +66,6 @@ function judgedTextsOf({ comparison, sample, against }: CaseShown) {
 	});
 	return pairs.length === its.length ? pairs : [];
 }
-
-/** A version as a sentence names it. */
-const inWords = (records: Records, version: string) =>
-	records.versions.get(version)?.original ? "the original" : version;
 
 /** Why a replay has no text beside the reference's: a side that crashed, or a reference not replayed there. */
 function apartOf(
@@ -119,14 +128,6 @@ function replayDiffs(
 	});
 }
 
-/** A part of the answer: its line, then its changed lines. */
-interface Part {
-	/** What is typed to read it alone. */
-	address: string;
-	head: string;
-	lines: string[];
-}
-
 function partOf(
 	{ shown, apart, texts, isSame }: ReplayDiff,
 	{ isMostLost, alsoIn = [] }: { isMostLost: boolean; alsoIn?: number[] },
@@ -142,69 +143,16 @@ function partOf(
 			changed.length
 				? [
 						...(readings ? [`  (${readings.join(", ")})`] : []),
-						...changed.flatMap(({ mark, text, field }, at) => [
-							...(field && field !== changed[at - 1]?.field
-								? [`  in ${field}:`]
-								: []),
-							`  ${mark} ${text}`,
-						]),
+						...changedLines(changed),
 					]
 				: [],
 		),
 	};
 }
 
-/** The parts that fit, how many of them whole; the first one cut where it alone is too long. */
-function partsWithin(
-	parts: readonly Part[],
-	chars: number,
-): { lines: string[]; whole: number } {
-	const lines: string[] = [];
-	let used = 0;
-	for (const [at, { head, lines: its }] of parts.entries()) {
-		const whole = [head, ...its];
-		const size = whole.reduce((sum, line) => sum + line.length + 1, 0);
-		if (used + size <= chars) {
-			lines.push(...whole);
-			used += size;
-			continue;
-		}
-		if (at > 0) return { lines, whole: at };
-		lines.push(head);
-		used += head.length + 1;
-		for (const [index, line] of its.entries()) {
-			const room = Math.max(0, chars - used);
-			if (line.length + 1 > room) {
-				const more = its.length - index - 1;
-				lines.push(
-					`${line.slice(0, room)}… ${plural(line.length - room, "character")}${more ? ` and ${plural(more, "line")}` : ""} more`,
-				);
-				return { lines, whole: 0 };
-			}
-			lines.push(line);
-			used += line.length + 1;
-		}
-	}
-	return { lines, whole: parts.length };
-}
-
-const wordsOf = (records: Records, name: string): string => {
-	const [found] = Cases.named(records, [name]);
-	const words = found && inFewWords(firstMessageOf(found.input));
-	return words ? ` · "${words}"` : "";
-};
-
 /** `3 cases, 2 with nothing changed`; all of them: `3 cases, nothing changed`. */
 const countedText = (count: number, unit: string, same: number) =>
 	`${plural(count, unit)}${same ? `, ${same === count ? "" : `${same} with `}nothing changed` : ""}`;
-
-/** `--max <tokens>`, about 2k where none is given; nothing where it is no number of them. */
-function charsOf(max: string | boolean | undefined): number | undefined {
-	const tokens = max === undefined ? SHOW_MAX_DEFAULT : Number(max);
-	return typeof max !== "boolean" && Number.isInteger(tokens) && tokens > 0
-		? tokens * CHARS_PER_TOKEN
-		: undefined;
-}
 
 /** A version, a case at a time, the replay it lost most; one case, all its replays; one replay. */
 export function diffAnswer(
@@ -220,14 +168,9 @@ export function diffAnswer(
 	const { records } = context;
 	const original = originalIn(records, experiment);
 	const asked = [version, name, replay].filter(Boolean).join("/");
-	const chars = charsOf(max);
+	const chars = charsAsked(max);
 	if (chars === undefined)
-		return refused(
-			context,
-			"show",
-			`--max takes a whole number of tokens above 0, not ${String(max)}`,
-			[gbenchLine("show", asked, "--diff", "--max", String(SHOW_MAX_DEFAULT))],
-		);
+		return maxRefused(context, max, ["show", asked, "--diff"]);
 	if (version === original)
 		return refused(
 			context,
@@ -286,7 +229,7 @@ export function diffAnswer(
 		return {
 			address,
 			isSame: isSame && !alsoIn.length,
-			head: `${shown.case}${wordsOf(records, shown.case)}${against} · ${head}`,
+			head: `${shown.case}${openingWordsOf(records, shown.case)}${against} · ${head}`,
 			lines,
 		};
 	});
@@ -303,22 +246,12 @@ export function diffAnswer(
 			context,
 			"show",
 			[
-				`exp:${experiment.n} · ${asked}${name ? wordsOf(records, name) : ""} · against ${against} · ${countedText(parts.length, name ? "replay" : "case", same)}`,
+				`exp:${experiment.n} · ${asked}${name ? openingWordsOf(records, name) : ""} · against ${against} · ${countedText(parts.length, name ? "replay" : "case", same)}`,
 				...lines,
 				...(left.length ? [`… not whole here: ${shortList(left)}`] : []),
 			].join("\n"),
 			[
-				...(left.length
-					? [
-							gbenchLine(
-								"show",
-								asked,
-								"--diff",
-								"--max",
-								String((chars / CHARS_PER_TOKEN) * 4),
-							),
-						]
-					: []),
+				...(left.length ? [widerLine(["show", asked, "--diff"], chars)] : []),
 				gbenchLine("show", changed[0]?.address ?? version),
 			],
 			EXIT.done,

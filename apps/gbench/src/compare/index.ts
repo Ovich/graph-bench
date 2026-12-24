@@ -68,6 +68,7 @@ export { pairNamesOf } from "./drawn-pairs";
 export type { HandedOut } from "./judge-turns";
 export {
 	aloneRowsOf,
+	answersByPair,
 	ordersOf,
 	pairAnswersOf,
 	pairRowsOf,

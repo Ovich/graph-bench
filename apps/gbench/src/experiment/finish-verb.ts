@@ -266,7 +266,7 @@ function confirmingAsked(
 	const untagged = untaggedWhy(records, experiment);
 	if (!unmet.order.length)
 		throw new Stopped(
-			`no conversation of ${unmet.of} is left to confirm ${name} on: a version of exp:${n} ran on each; the same line takes those played from now on${untagged ? `; case tags: ${untagged.fault}` : ""}`,
+			`no case of ${unmet.of} is left to confirm ${name} on: a version of exp:${n} ran on each; the same line takes those played from now on${untagged ? `; case tags: ${untagged.fault}` : ""}`,
 			[
 				...(untagged ? [untagged.repair] : []),
 				playNext(records, unmet.lacking),
@@ -275,7 +275,7 @@ function confirmingAsked(
 		);
 	if (cases === undefined)
 		throw new Stopped(
-			`on how many cases? ${plural(unmet.order.length, "conversation")} of ${unmet.of} no version of exp:${n} ran on: --cases <n> takes n in all, --cases all every one`,
+			`on how many cases? ${plural(unmet.order.length, "case")} of ${unmet.of} no version of exp:${n} ran on: --cases <n> takes n in all, --cases all every one`,
 			[again],
 		);
 	const names = casesPicked(unmet, cases);

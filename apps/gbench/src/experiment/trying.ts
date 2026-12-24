@@ -283,7 +283,7 @@ function askedOfIt(
 				noCaseNext(context.records, experiment, all.lacking),
 			]);
 		throw new Stopped(
-			`on how many cases? ${casesThereText(all)}: --cases <n> takes n in all, the same first ones for every version; --cases 'r4,r12' takes those; --cases all, one of each conversation`,
+			`on how many cases? ${casesThereText(all)}: --cases <n> takes n in all, the same first ones for every version; --cases 'r4,r12' takes those; --cases all, one of each thread`,
 			[gbenchLine("try", name, "--cases", "<n>")],
 		);
 	}

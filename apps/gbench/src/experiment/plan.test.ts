@@ -29,7 +29,7 @@ test("start opens on the goal, the step and today's commit: what is asked, nothi
 	expect(answer.exit).toBe(0);
 	const { commit = "" } = Versions.refNamed(shop.folder, "main") ?? {};
 	expect(answer.text.split("\n").slice(0, 2)).toEqual([
-		`exp:1 opened · measured from ${commit.slice(0, 7)}, today's commit · 12 conversations`,
+		`exp:1 opened · measured from ${commit.slice(0, 7)}, today's commit · 12 cases`,
 		"  better: says when · must not worsen: kind, length",
 	]);
 	expect(shop.sent).toEqual([]);
@@ -41,7 +41,7 @@ test("several places of one conversation are one conversation", async () => {
 		conversations: 8,
 		threadOf: (n) => `t${n % 4}`,
 	});
-	expect(answer.text.split("\n")[0]).toEndWith(" · 4 conversations");
+	expect(answer.text.split("\n")[0]).toEndWith(" · 4 cases");
 });
 
 test("packages nothing says how to install are a fault before anything is paid", async () => {
@@ -513,7 +513,7 @@ test("a recording from before nested tasks were kept: said with the case (T16)",
 		cases: "r99",
 	});
 	expect(answer.text).toContain(
-		"13 conversations of shop/write; 1 case cannot be replayed, r1: recorded before nested tasks were kept: record again",
+		"13 cases of shop/write; 1 case cannot be replayed, r1: recorded before nested tasks were kept: record again",
 	);
 });
 

@@ -239,3 +239,10 @@ export function outputDiff(before: string, after: string): LinesDiff {
 		? read
 		: textDiff(before, after);
 }
+
+/** The changed lines as `show` prints them, each field named once over its own. */
+export const changedLines = (changed: readonly ChangedLine[]): string[] =>
+	changed.flatMap(({ mark, text, field }, at) => [
+		...(field && field !== changed[at - 1]?.field ? [`  in ${field}:`] : []),
+		`  ${mark} ${text}`,
+	]);

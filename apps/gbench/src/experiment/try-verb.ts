@@ -291,6 +291,8 @@ async function measured(
 				headOf(version),
 				spent,
 				...caseLines(records, experiment, name, only),
+				// F46: cut by whoever read it, it is kept: no second look is paid for
+				`  all of it again, nothing sent: ${gbenchLine("show", `${name}/${only}`)}`,
 			].join("\n"),
 			[gbenchLine("try", name)],
 			EXIT.done,
