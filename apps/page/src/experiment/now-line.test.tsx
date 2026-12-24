@@ -147,3 +147,19 @@ test("a version's replays say on which cases: how many of all, then how many mor
 		"Replaying v3 on 6 of 12 cases:",
 	);
 });
+
+test("D40: a version started while something is read is offered on the line, beside what goes on, or alone", () => {
+	const offered = (its: OverviewExperiment) =>
+		renderToStaticMarkup(
+			<NowLine experiment={its} offered="v4" onOffered={() => {}} />,
+		)
+			.replace(/<[^>]+>/g, " ")
+			.replace(/\s+/g, " ")
+			.trim();
+	expect(
+		offered(atWork({ at: 2, done: 0, of: 18, unit: "replays" }, "replaying")),
+	).toBe("Replaying v3: 0 of 18 replays v4 has started go to v4");
+	expect(offered({ ...experiment, phase: "ended" })).toBe(
+		"v4 has started go to v4",
+	);
+});

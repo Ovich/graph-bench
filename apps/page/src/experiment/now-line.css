@@ -16,6 +16,9 @@
 .xp .now-line.done {
 	background: var(--card);
 }
-.now-line > b + span {
+.now-line .far {
 	color: var(--mute);
+}
+.now-started {
+	flex: none;
 }
