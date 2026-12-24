@@ -31,7 +31,7 @@ test("confirmed on cases no version ran on: the version and the original replaye
 		// m11: counted in conversations, as finish names them
 		"new cases     says when: better · worse 0 · same 0 · better 24 · 24 replays",
 	);
-	expect(answer.text).toContain("the first look at these conversations");
+	expect(answer.text).toContain("these cases looked at once");
 	// 8 cases, 3 replays, both sides; none of them worked on
 	const held = new Set(shop.sent.slice(before).map((id) => id.split("/")[1]));
 	expect(shop.sent).toHaveLength(before + 48);
@@ -153,7 +153,7 @@ test("a version is confirmed on however few cases, and nothing holds it back or 
 		"· confirmed on 5 conversations no version had run on · better again: says when",
 	);
 	expect([...told, two.text, five.text].join("\n")).not.toMatch(
-		/too few|first look at .* cases|a result takes|can only answer/,
+		/too few|first look|a result takes|can only answer/,
 	);
 });
 
@@ -349,7 +349,7 @@ test("T72: a check asked otherwise since has one right row, under the name in fo
 	expect(rights).toEqual(["  right         names: 24 of 24 · original 24"]);
 	expect(answer.text).not.toContain("(first)");
 	expect(answer.text).toContain(
-		"how sure      the first look at these conversations: a result counts only when it is 95 % sure",
+		"how sure      these cases looked at once: a result counts only when it is 95 % sure",
 	);
 });
 

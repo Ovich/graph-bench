@@ -46,21 +46,6 @@ export const casesUsed = (setup: Asking): string[] => [
 	]),
 ];
 
-/** The cases a count drew and those named by hand, on any version's line, each in the order they were asked. */
-export function casesByHow(setup: Pick<Asking, "asked">): {
-	drawn: string[];
-	named: string[];
-} {
-	const { drawn = [], named = [] } = Object.groupBy(
-		wavesInOrder(setup),
-		({ picked }) => (picked ? "named" : "drawn"),
-	);
-	const of = (waves: readonly Wave[]) => [
-		...new Set(waves.flatMap(({ cases }) => cases)),
-	];
-	return { drawn: of(drawn), named: of(named) };
-}
-
 /** The waves a version runs on, in the order they were asked: its own, and, the original, those of whatever is judged against it. */
 function wavesRunBy(setup: Asking, version: string): Wave[] {
 	const [original, ...others] = setup.versions;

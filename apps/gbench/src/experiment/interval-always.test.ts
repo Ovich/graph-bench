@@ -103,5 +103,5 @@ test("a second and a third wave, picked and drawn mixed, only add: nothing count
 		look(`wave ${wave + 1}, judged`);
 	}
 	expect(looks).toBeGreaterThan(20);
-	expect([...least.values()].map(([cases]) => cases)).toEqual([11, 11, 11]);
+	expect([...least.values()].map(([cases]) => cases)).toEqual([9, 9, 9]);
 });

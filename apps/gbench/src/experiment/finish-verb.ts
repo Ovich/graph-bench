@@ -15,6 +15,7 @@ import type { VerbContext } from "../lib/verb-handler";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { Versions } from "../versions";
 import { casesChecked } from "./cases-checked";
+import { casesOnLineText } from "./cases-on-line";
 import {
 	CASES_FORM,
 	type CasesTyped,
@@ -211,7 +212,17 @@ async function confirmedOn(
 		name,
 		cases,
 	);
-	for (const each of [...beside, headOf(version), judgingAgentBeside()])
+	const wanted = confirmingOn(experiment.setup, name);
+	for (const each of [
+		...beside,
+		headOf(version),
+		casesOnLineText(records, experiment, name, {
+			wanted,
+			taken: [...wanted.keys()],
+			typed: cases,
+		}),
+		judgingAgentBeside(),
+	])
 		context.say?.(each);
 	const worked = wantedOf(experiment.setup, name);
 	// what it is to confirm: where nothing of it was judged, what `try` does comes first
