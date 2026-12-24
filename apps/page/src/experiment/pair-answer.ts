@@ -135,7 +135,7 @@ function loneAnswerOf(
 		short: a === undefined ? "–" : words,
 		lean: a === undefined ? "none" : "t",
 		isSplit: false,
-		title: `${identifierOf(reading)}: ${a !== undefined ? loneTold(grader, name, a) : grader === "pairwise" ? "not compared. This question compares two replays, and this one has no second beside it." : none}`,
+		title: `${identifierOf(reading)}: ${a !== undefined ? loneTold(grader, name, a) : grader === "pairwise" ? "not compared. This criterion compares two replays, and this one has no second beside it." : none}`,
 	};
 }
 

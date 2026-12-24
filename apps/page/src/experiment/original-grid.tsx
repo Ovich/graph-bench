@@ -43,7 +43,7 @@ export function OriginalGrid(props: {
 	return (
 		<DataGrid
 			component="CriterionGrid"
-			label="the original's answers by question"
+			label="the original's answers by criterion"
 			columns={[
 				{
 					key: "criterion",

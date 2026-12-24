@@ -110,7 +110,7 @@ export function OriginalPanel(props: {
 					/>
 				) : (
 					experiment.phase === "running" && (
-						<Shadow what="The questions to judge by">
+						<Shadow what="The criteria to judge by">
 							come here, such as “does it say the date?”
 						</Shadow>
 					)

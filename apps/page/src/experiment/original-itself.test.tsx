@@ -239,7 +239,7 @@ test("the replay left over is judged on what needs no second one: its answer alo
 	expect(ofOne({}).words).toBe("not judged");
 	expect(ofOne({ grader: "pairwise" }).words).toBe("not compared");
 	expect(ofOne({ grader: "pairwise" }).title).toBe(
-		"q: not compared. This question compares two replays, and this one has no second beside it.",
+		"q: not compared. This criterion compares two replays, and this one has no second beside it.",
 	);
 	const html = pairOf(
 		{

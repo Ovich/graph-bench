@@ -102,7 +102,7 @@ export function beforeFirstVersion(
 	if (areOriginalReplaysIn(experiment)) {
 		if (!questions.length)
 			return {
-				what: "Next: the questions to judge by",
+				what: "Next: the criteria to judge by",
 				far: "Your agent writes them from the answers below. You can read them and change them.",
 			};
 		const { at, done = 0, of = 0 } = originalStageOf(experiment) ?? {};
