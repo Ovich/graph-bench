@@ -22,7 +22,9 @@ export {
 } from "./case-sources";
 export { type CasesFound, casesAsked } from "./cases-asked";
 export {
+	type CasePlace,
 	type ConversationPlayed,
+	casePlaceOf,
 	casesRecorded,
 	conversationsPlayed,
 	playingStretch,
@@ -41,6 +43,20 @@ export { type RecordedCases, recordedCases } from "./recorded-cases";
 export { type Lacking, lackingTexts, stepCasesSaid } from "./step-cases";
 
 const numbered = new Intl.Collator("en", { numeric: true });
+
+interface RecordedAt {
+	name: string;
+	startedAt?: string | undefined;
+}
+
+/** The first recorded first; one that is kept no more last. */
+export function inOrderRecorded(
+	{ name: one, startedAt: a }: RecordedAt,
+	{ name: other, startedAt: b }: RecordedAt,
+): number {
+	if (a !== b) return a === undefined || (b && a > b) ? 1 : -1;
+	return numbered.compare(one, other);
+}
 
 export const Cases = {
 	/** A whole graph's case, from the pool: its seed pinned, replayed as its input on a new thread (store-capture §3). */
@@ -61,11 +77,12 @@ export const Cases = {
 		const recordedAt = new Map(
 			Cases.named(records, names).map((each) => [each.name, each.startedAt]),
 		);
-		return [...names].sort((one, other) => {
-			const [a, b] = [recordedAt.get(one), recordedAt.get(other)];
-			if (a !== b) return a === undefined || (b && a > b) ? 1 : -1;
-			return numbered.compare(one, other);
-		});
+		return [...names].sort((one, other) =>
+			inOrderRecorded(
+				{ name: one, startedAt: recordedAt.get(one) },
+				{ name: other, startedAt: recordedAt.get(other) },
+			),
+		);
 	},
 	/** Kept in the records from here on, each with its seed: what every replay of them starts on. */
 	pinned: (records: Records, found: readonly CaseRecord[]): void => {

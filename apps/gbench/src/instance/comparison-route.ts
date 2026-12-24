@@ -18,7 +18,7 @@ import {
 	standingWordOf,
 	type VersionDiff,
 } from "@graph-bench/contracts";
-import { Cases, casesRecorded } from "../cases";
+import { Cases, casePlaceOf, casesRecorded } from "../cases";
 import {
 	Compare,
 	caseSummariesOf,
@@ -42,7 +42,10 @@ import { Versions } from "../versions";
 const asRecorded = (records: Records, cases: CaseSummary[]): CaseSummary[] => {
 	const byName = new Map(cases.map((each) => [each.case, each]));
 	const names = [...byName.keys()];
-	const places = casesRecorded(records, Cases.named(records, names));
+	const places = casesRecorded(
+		records,
+		Cases.named(records, names).map(casePlaceOf),
+	);
 	return Cases.asRecorded(records, names).flatMap((name) => {
 		const summary = byName.get(name);
 		const recorded = places.get(name);

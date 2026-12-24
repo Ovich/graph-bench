@@ -4,6 +4,7 @@
 import type { ComparisonState, ExperimentState } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { type Records, versionNumbersOf } from "../records";
+import { casesSoFar } from "./conversations-there";
 import { experimentOfVersion, ownPrefix, stateOf } from "./experiment-state";
 import { isFirstAsked } from "./first-asked";
 import { calibratedOf } from "./labels";
@@ -46,6 +47,11 @@ export const Experiment = {
 	replaysOf,
 	/** The original's, two judged against each other together. */
 	originalReplaysOf,
+	/** Every case there is for an experiment, asked for by a line or not, in the order they came. */
+	casesSoFar: (records: Records, n: number) => {
+		const record = records.experiments.get(n);
+		return record ? casesSoFar(records, record) : [];
+	},
 	/** Those asked since its newest comparison was drawn, a later wave under way. */
 	pairsSince,
 	casesUsed: (records: Records, n: number): string[] => {

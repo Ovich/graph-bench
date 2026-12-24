@@ -96,11 +96,39 @@ export function runsRecorded(
 		.length;
 }
 
+/** A case by where it was recorded, without the state it is replayed on. */
+export interface CasePlace
+	extends Pick<
+		CaseRecord,
+		"name" | "graph" | "group" | "thread" | "sourceRun" | "startedAt"
+	> {
+	/** What was said where it was taken. */
+	said: string;
+}
+
+export const casePlaceOf = ({
+	name,
+	graph,
+	group,
+	thread,
+	sourceRun,
+	startedAt,
+	input,
+}: CaseRecord): CasePlace => ({
+	name,
+	graph,
+	...(group ? { group } : {}),
+	...(thread ? { thread } : {}),
+	sourceRun,
+	startedAt,
+	said: lastMessageOf(input),
+});
+
 /** Where each of these cases was recorded, as somebody reads it, by its name: whose conversation, which turn of it, what was
  * said there. */
 export function casesRecorded(
 	records: Records,
-	cases: readonly CaseRecord[],
+	cases: readonly CasePlace[],
 ): Map<string, CaseRecorded> {
 	const turnsOf = new Map(
 		[...new Set(cases.map(({ graph }) => graph))].map((graph) => [
@@ -113,7 +141,7 @@ export function casesRecorded(
 	);
 	return new Map(
 		cases.map((found) => {
-			const { name, graph, group, input, sourceRun, startedAt } = found;
+			const { name, graph, group, said, sourceRun, startedAt } = found;
 			const turns =
 				(found.thread && turnsOf.get(graph)?.get(found.thread)) || [];
 			const turn = turns.findIndex((run) => run.name === sourceRun) + 1;
@@ -122,7 +150,7 @@ export function casesRecorded(
 				{
 					...(group ? { title: group } : {}),
 					opens: openingOfRun(records, graph, turns[0]?.name ?? sourceRun),
-					said: lastMessageOf(input),
+					said,
 					...(turn ? { turn, turns: turns.length } : {}),
 					at: startedAt,
 				},
