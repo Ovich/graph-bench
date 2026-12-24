@@ -205,7 +205,7 @@ export function useCaseChoice(
 	inRound?: readonly string[],
 	/** Where the version stands on each case. */
 	standsByCase?: ReadonlyMap<string, CaseStand>,
-	/** The original's: one list, a case come since it was opened on top (runs-cases-waves#D36). */
+	/** The original's: one list, a case come since it was opened at its end (runs-cases-waves#D36). */
 	isOriginal = false,
 ): CaseChoice {
 	/** What it was opened with: its first order, and the places that order gave each case; no answer that comes in moves one. */
@@ -252,12 +252,11 @@ export function useCaseChoice(
 		// played, and none of them replayed yet
 		if (!pairs.length) for (const { case: name } of cases) kept.set(name, []);
 		const rankOf = (name: string) => {
-			const rank = ranks?.get(name);
-			if (isOriginal) return rank ?? -1;
-			return (
-				(rank ?? ranks?.size ?? 0) -
-				(round?.includes(name) ? cases.length + 1 : 0)
-			);
+			// come since it was opened: after those there
+			const rank = ranks?.get(name) ?? ranks?.size ?? 0;
+			return isOriginal || !round?.includes(name)
+				? rank
+				: rank - (cases.length + 1);
 		};
 		const byCase = [...kept].sort(
 			([one], [other]) => rankOf(one) - rankOf(other),

@@ -7,18 +7,18 @@ import { expect, test } from "@playwright/test";
 import { experiment, setupAt } from "../src/experiment/experiment.fixture";
 
 // The experiments' list with an experiment `start --dry-run` checked, at the two sizes that decide, in both themes: nothing
-// goes sideways; a draft has its line and no page (runs-cases-waves#D24), its old address lands on the list; the list is read as it opens and at each return, never live. The instance runs under a scratch HOME; its experiments answer is stood in for.
+// goes sideways; a draft beside others has its line and no page (runs-cases-waves#D24), its old address lands on the list; the list is read as it opens and at each return, never live. The instance runs under a scratch HOME; its experiments answer is stood in for.
 const entry = resolve(import.meta.dirname, "../../gbench/src/main.ts");
 
 // scrollbars drawn, as a person sees them: Chromium headless hides them, and the room they take
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 
 const overview: ExperimentsOverview = {
-	experiments: [],
+	experiments: [experiment],
 	setups: [setupAt(2)],
 };
 
-test("an experiment's draft, at 1920 and 1536, light and dark", async ({
+test("an experiment's draft beside others, at 1920 and 1536, light and dark", async ({
 	page,
 }) => {
 	let shown = overview;
@@ -93,7 +93,8 @@ test("an experiment's draft, at 1920 and 1536, light and dark", async ({
 		// started meanwhile: the list is there without it
 		shown = { ...overview, setups: [] };
 		await page.reload();
-		await expect(page.getByTestId("overview-empty")).toBeVisible();
+		await expect(page.getByTestId("experiment-line-1")).toBeVisible();
+		await expect(line).toHaveCount(0);
 	} finally {
 		await page.unrouteAll({ behavior: "ignoreErrors" });
 		gbench("--stop");
