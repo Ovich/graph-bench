@@ -354,15 +354,16 @@ test("the original's own work beside a version: 7 of 18 on its row until its rep
 	);
 });
 
-test("under six conversations `show compare:<n>` says how the replays went, as every other place: no score, no interval, no guardrail", async () => {
+test("on three cases `show compare:<n>` gives the word, the score and the interval, as on any number", async () => {
 	const shop = await started();
 	await shop.judged(shop.tryIt(shop.worktree("a", SOONER), { cases: "3" }));
 	// the first is the original against itself
 	const itself = showComparisonAnswer(shop.context, "compare:1").text;
-	expect(itself).toContain("says when (pairwise, write): 6/6 answered");
+	expect(itself).toContain(
+		"says when (pairwise, write): score 0, interval −100 to +100 · 6/6 answered",
+	);
 	const { text } = showComparisonAnswer(shop.context, "compare:2");
 	expect(text).toContain(
-		"says when (pairwise, write): v1 worse 0 · same 0 · better 9 · 9 replays",
+		"says when (pairwise, write): v1 no clear difference: −43 to +100 would look the same · score +100, interval −43 to +100",
 	);
-	expect(text).not.toMatch(/score|interval|guardrail/);
 });

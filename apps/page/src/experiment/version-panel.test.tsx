@@ -158,7 +158,7 @@ const rowWith = (
 /** Two cases judged: no clear difference on so few. */
 const few: CriterionVerdict = {
 	...tone,
-	standing: "too few cases",
+	standing: "no clear difference",
 	n: 2,
 	cases: 3,
 	winRate: { value: 0.8, low: 0.3, high: 1 },
@@ -621,7 +621,7 @@ test("the results: one word a question in colour once settled, its score, its in
 		(
 			[
 				{ standing: "no clear difference" },
-				{ standing: "too few cases" },
+				{ standing: "nothing to read" },
 				{ standing: "not judged yet" },
 				{ standing: "tied" },
 				{ standing: "better" },

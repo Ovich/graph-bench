@@ -18,7 +18,6 @@ export const tone: CriterionVerdict = {
 	answered: { count: 12, of: 12 },
 	n: 6,
 	cases: 6,
-	needed: 6,
 	moved: { up: 5, down: 1 },
 	winRate: { value: 0.83, low: 0.54, high: 1 },
 	standing: "better",

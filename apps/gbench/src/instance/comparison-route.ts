@@ -189,10 +189,7 @@ const untriedField = (
 };
 
 /** What could still hide under a question that must not worsen, where its cases settled nothing. */
-const couldHideIn = ({
-	verdicts,
-	confidence,
-}: ComparisonState): Record<string, number> =>
+const couldHideIn = ({ verdicts }: ComparisonState): Record<string, number> =>
 	Object.fromEntries(
 		verdicts
 			.filter(
@@ -201,10 +198,7 @@ const couldHideIn = ({
 					verdict.standing === "no clear difference" &&
 					standingWordOf(verdict) !== "worse",
 			)
-			.map((verdict) => [
-				verdict.reading,
-				Compare.doubtOf(verdict, confidence).couldHide,
-			]),
+			.map((verdict) => [verdict.reading, Compare.couldHideOf(verdict)]),
 	);
 
 type Replays = {

@@ -15,7 +15,6 @@ const verdict = (
 	answered: { count: 6, of: 6 },
 	n: 6,
 	cases: 6,
-	needed: 6,
 	moved: { up: 2, down: 3 },
 	standing,
 	...(guardrail ? { guardrail } : {}),
