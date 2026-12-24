@@ -31,7 +31,8 @@ const underQuestionsInForce = (
 	its.findLast((each) => each.setup.rubric === rubricsOf(setup).length) ??
 	its.at(-1);
 
-const workedOnBy = (
+/** Every comparison of two versions on the cases worked on, whatever the rubric it was judged on. */
+export const workedOnBy = (
 	records: RecordsReader,
 	{ n }: InExperiment,
 	a: string,
