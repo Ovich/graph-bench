@@ -955,7 +955,9 @@
 	align-items: center;
 	white-space: nowrap;
 }
-.xp-result .xp-partly {
+/* it gives way first: beside it the panel's head has its buttons */
+:is(.xp-result, .xp-top) > .xp-partly {
+	flex-shrink: 1000;
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
