@@ -82,7 +82,10 @@ test("building on an older version is a branch in the same folder; a folder alre
 	const folder = resolve(shop.folder, "..", "shop-shop-work");
 	shop.commit(folder, FIRST);
 	const first = await shop.judged(shop.tryIt(folder));
-	expect(first.next).toEqual(["gbench try ../shop-shop-work"]);
+	expect(first.next).toEqual([
+		"gbench try v1 --cases all",
+		"gbench try ../shop-shop-work",
+	]);
 	git(folder, "checkout", "-q", "--detach", "main");
 	const { next, text, address } = showExperiment(shop.context, {
 		verb: "show",
@@ -152,10 +155,10 @@ test("the folder offered is one this checkout tried from: never another checkout
 	// tried from the person's own folder: a version, and not where the next is written
 	shop.commit(shop.folder, FIRST);
 	const tried = await shop.judged(shop.tryIt(shop.folder));
-	expect(tried.next[0]).toMatch(makesOne);
+	expect(tried.next[1]).toMatch(makesOne);
 	// the other one's newest version is not where this one goes on
 	const own = shop.worktree("mine", "Monday, thank you");
-	expect((await shop.judged(shop.tryIt(own))).next[0]).toContain("../mine");
+	expect((await shop.judged(shop.tryIt(own))).next[1]).toContain("../mine");
 	const other = {
 		...shop,
 		context: { ...shop.context, folder: theirs },
