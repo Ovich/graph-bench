@@ -6,8 +6,8 @@ import {
 	type ConversationThere,
 	EXIT,
 	type ExperimentStage,
+	NOT_JUDGED,
 	questionWordOf,
-	TO_JUDGE,
 	type VerbAnswer,
 	type VerbRequest,
 	versionMissOf,
@@ -544,7 +544,7 @@ function judgingLines(
 ): string[] {
 	if (
 		experiment.state !== "running" ||
-		!verdict.questions.some(({ says }) => says === TO_JUDGE)
+		!verdict.questions.some(({ says }) => says === NOT_JUDGED)
 	)
 		return [];
 	const { halt, waiting } = Overview.stageIn(records, experiment);

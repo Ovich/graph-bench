@@ -1185,16 +1185,16 @@ test("SH3-10 parity: a comparison before judging, each question's result on the 
 		flags: {},
 		folder: shop.folder,
 	}).text.split("\n");
-	const { TO_JUDGE } = await import("@graph-bench/contracts");
+	const { NOT_JUDGED } = await import("@graph-bench/contracts");
 	const { resultOf } = (await import(
 		pageExperimentAt("verdict-figures.ts")
 	)) as { resultOf: (verdict: object) => { word: string } };
-	/** The label show says a question under (`to judge`, `no loss seen`), and its text after the name. */
+	/** The label show says a question under (`not judged`, `no loss seen`), and its text after the name. */
 	const cliOf = (reading: string) => {
 		const at = shown.findIndex(
 			(each) =>
 				each.includes(` ${reading}: `) ||
-				(each.startsWith("  to judge ") &&
+				(each.startsWith("  not judged ") &&
 					each.trim().split(/ {2,}/)[1]?.split(", ").includes(reading)),
 		);
 		const label = shown
@@ -1210,8 +1210,10 @@ test("SH3-10 parity: a comparison before judging, each question's result on the 
 	for (const verdict of state.verdicts) {
 		const cli = cliOf(verdict.reading);
 		const page =
-			verdict.standing === "not judged yet" ? TO_JUDGE : resultOf(verdict).word;
-		// V6-1: one not judged yet is named under show's `to judge`, the page's words the same
+			verdict.standing === "not judged yet"
+				? NOT_JUDGED
+				: resultOf(verdict).word;
+		// V6-1: one not judged yet is named under show's `not judged`, the page's words the same
 		expect({ reading: verdict.reading, page }).toEqual({
 			reading: verdict.reading,
 			page: cli.label as string,

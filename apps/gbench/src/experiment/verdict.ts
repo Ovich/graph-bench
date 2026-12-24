@@ -9,6 +9,7 @@ import {
 	identicalOutputsWordsOf,
 	judgeText,
 	missingText,
+	NOT_JUDGED,
 	partlyReadTexts,
 	type QuestionWord,
 	questionWordOf,
@@ -18,7 +19,6 @@ import {
 	type StandingWord,
 	scoreRangeWordsOf,
 	standingWordOf,
-	TO_JUDGE,
 } from "@graph-bench/contracts";
 import {
 	Compare,
@@ -650,10 +650,10 @@ export function verdictLines(
 		...under("same"),
 		// V6-1: the questions no judgment reached yet, named together, as the experiment's version line names them
 		...labelled(
-			TO_JUDGE,
+			NOT_JUDGED,
 			[
 				questions
-					.filter((each) => !each.isFinal && each.says === TO_JUDGE)
+					.filter((each) => !each.isFinal && each.says === NOT_JUDGED)
 					.map(({ name }) => name),
 			].filter((names) => names.length),
 			(names) => names.join(", "),
@@ -721,7 +721,14 @@ export function versionLine(
 		questionWordOf,
 	);
 	const says = (
-		["better", "worse", "can't tell", "no loss seen", "same", TO_JUDGE] as const
+		[
+			"better",
+			"worse",
+			"can't tell",
+			"no loss seen",
+			"same",
+			NOT_JUDGED,
+		] as const
 	).flatMap((word) => {
 		const its = byWord.get(word);
 		return its

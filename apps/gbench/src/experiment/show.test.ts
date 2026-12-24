@@ -260,7 +260,7 @@ test("C3-7: a long output is shown whole in show <version>/<case>; a call's answ
 	expect(call).toContain(long.trim().slice(-60));
 });
 
-test("V6-1: a version not judged yet reads to judge, never a verdict word; while its files wait its next is gbench judge, and a stopped line says why, as show exp:N says (one source)", async () => {
+test("V6-1: a version not judged yet reads not judged, never a verdict word; while its files wait its next is gbench judge, and a stopped line says why, as show exp:N says (one source)", async () => {
 	const shop = shopWith();
 	await shop.start();
 	// the client's shape: the try line ends with its judge files waiting, nobody judging
@@ -271,10 +271,10 @@ test("V6-1: a version not judged yet reads to judge, never a verdict word; while
 	expect(ended.text).toContain("no judging agent asked");
 	Halts.note(shop.records, "try", ended);
 	const stands = show(shop, "exp:1").text.split("\n");
-	const toJudge = stands
+	const notJudged = stands
 		.find((each) => each.startsWith("  v1 · "))
-		?.split(" · to judge ")[1];
-	expect(toJudge).toBeTruthy();
+		?.split(" · not judged ")[1];
+	expect(notJudged).toBeTruthy();
 	const cause = stands.find((each) => each.startsWith("  stopped: "));
 	expect(cause).toContain("no judging agent asked");
 	const waiting = stands.find((each) => each.includes("judge file"));
@@ -283,13 +283,13 @@ test("V6-1: a version not judged yet reads to judge, never a verdict word; while
 		const answer = show(shop, address);
 		const lines = answer.text.split("\n");
 		expect(answer.text).not.toMatch(/can't tell|not judged yet|better|worse/);
-		expect(lines).toContain(`  ${"to judge".padEnd(14)}${toJudge}`);
+		expect(lines).toContain(`  ${"not judged".padEnd(14)}${notJudged}`);
 		expect(lines).toContain(cause as string);
 		expect(lines).toContain(waiting as string);
 		expect(answer.next[0]).toBe("gbench judge");
 	}
 	await shop.judging();
-	expect(show(shop, "v1").text).not.toContain("to judge");
+	expect(show(shop, "v1").text).not.toContain("not judged");
 });
 
 test("V6: show <version> --against original carries each question's reason as show <version> says it, never a bare word", async () => {

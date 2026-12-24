@@ -52,7 +52,7 @@ function watch(selector: string) {
 		if (list.at(-1) !== each) list.push(each);
 	};
 	// here, not beside it: this runs in the page
-	const NOT_JUDGED_WORDS = "to judge";
+	const NOT_JUDGED_WORDS = "not judged";
 	const root = document.querySelector<HTMLElement>(selector);
 	const see = () => {
 		if (!root) return;

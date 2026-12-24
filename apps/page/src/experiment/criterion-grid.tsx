@@ -9,7 +9,7 @@ import {
 	type CriterionVerdict,
 	casesByWay,
 	hasResult,
-	TO_JUDGE,
+	NOT_JUDGED,
 	type Way,
 } from "@graph-bench/contracts";
 import { type ReactNode, useState } from "react";
@@ -219,7 +219,7 @@ export function criterionColumnsOf(
 				!isItself && (
 					<span className="xp-room" data-room={WIDEST_RESULT}>
 						{verdict.standing === "not judged yet" ? (
-							<span className="xp-faint">{TO_JUDGE}</span>
+							<span className="xp-faint">{NOT_JUDGED}</span>
 						) : (
 							resultCell(verdict)
 						)}
