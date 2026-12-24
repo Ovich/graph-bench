@@ -97,7 +97,7 @@ function Outcome({ experiment }: { experiment: OverviewExperiment }) {
 	);
 }
 
-/** `9 of 10 cases · 4 criteria`: its cases as its head counts them, its criteria once it has some: that it has none is its
+/** `12 cases · 4 criteria`: its cases as its head counts them, its criteria once it has some: that it has none is its
  * outcome. */
 const sizeWords = (experiment: OverviewExperiment) => {
 	const { length } = experiment.questions;
