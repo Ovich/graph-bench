@@ -68,7 +68,8 @@ export function joinedCallsOf(
 	const taken = new Set<CapturedCall>();
 	// the message id first: it says which call a captured one is, whatever else the node called around it
 	const idsOfCaptured = new Map(
-		captured.map((call) => [
+		// only a stream's call asks for them: an app run's responses are not decompressed for nothing
+		(streamCalls.length ? captured : []).map((call) => [
 			call,
 			new Set(
 				call.attempts.map(capturedMessageIdOf).filter((id) => id !== undefined),
