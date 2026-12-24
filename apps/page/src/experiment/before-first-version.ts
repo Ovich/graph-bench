@@ -1,6 +1,7 @@
 // What an experiment is at before its first version, said in its head's line in one of its three looks: the person's turn,
 // what goes on, what is next (runs-cases-waves#D36). Nothing here says that anybody will do something.
 import type {
+	ExperimentSetup,
 	OverviewExperiment,
 	OverviewVersion,
 } from "@graph-bench/contracts";
@@ -22,6 +23,14 @@ export const NO_EXPERIMENT: OverviewExperiment = {
 	versions: [{ name: "original", original: true, commit: "" }],
 	comparisons: [],
 };
+
+/** The project's first, drafted: what the same screen shows of it until it opens. Without its goal there is none yet. */
+export const draftedFirst = ({
+	goal,
+	graph,
+	at,
+}: ExperimentSetup): OverviewExperiment =>
+	goal ? { ...NO_EXPERIMENT, question: goal, step: graph, at } : NO_EXPERIMENT;
 
 /** The original alone: no version joined yet. */
 export const isBeforeFirstVersion = ({
@@ -184,6 +193,12 @@ export function beforeFirstResult(experiment: OverviewExperiment): GoingOn {
 			far: "Such as “the bot should say when the order arrives”.",
 			ask: { sentence: "Use graph-bench to make this better in my app: …" },
 			row: "waits for what should get better",
+		};
+	if (experiment.n === NO_EXPERIMENT.n)
+		return {
+			what: "Experiment drafted",
+			far: "Your agent opens it next.",
+			row: "drafted, not opened yet",
 		};
 	const { recorded, noCase, questions, cases } = experiment;
 	// with no rubric a version may come next too, the original replayed alone

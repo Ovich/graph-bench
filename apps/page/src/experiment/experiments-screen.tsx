@@ -1,7 +1,10 @@
 // The Experiments screen: read-only but for the labels; its places are read by experiment-places.ts. Every experiment at no
 // place; one in its panels at `exp:<n>` and below; the Calibration screen, the one
 // place the person writes (node-replay#D14), at `exp:<n>/calibration`.
-import type { ExperimentsOverview } from "@graph-bench/contracts";
+import type {
+	ExperimentSetup,
+	ExperimentsOverview,
+} from "@graph-bench/contracts";
 import { useEffect, useRef } from "react";
 import { ReadProblem } from "../lib/read-problem";
 import { useRetriedRead } from "../lib/use-read-json";
@@ -210,11 +213,12 @@ function useKeyboardFollowsOpening(open: string | undefined) {
 /** A line of the list, its `data-line` the address of what it opens. */
 const LINE = '[data-component="ExperimentLine"]';
 
-/** None yet: the screen of the first, and what an upgrade dropped. */
-function NoExperiments() {
+/** None yet, or drafted alone: the screen of the first, and what an upgrade dropped. */
+function NoExperiments(props: { draft: ExperimentSetup | undefined }) {
 	const dropped = useExperimentsInstance()?.experiments?.dropped;
 	return (
 		<NoExperimentPage
+			draft={props.draft}
 			notice={
 				dropped && (
 					<p className="xp-faint" data-testid="experiments-dropped">
@@ -232,7 +236,7 @@ export function Experiments(props: {
 	now?: number;
 }) {
 	const { experiments, setups = [] } = props.overview;
-	if (experiments.length + setups.length === 0) return <NoExperiments />;
+	if (experiments.length === 0) return <NoExperiments draft={setups[0]} />;
 	return (
 		<div className="xp xp-list" data-testid="experiments-screen">
 			<h1>Experiments</h1>
