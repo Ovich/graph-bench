@@ -5,20 +5,18 @@ import { Cases, firstMessageOf, inFewWords } from "../cases";
 import { readTextsOf } from "../compare";
 import { CHARS_PER_TOKEN, SHOW_MAX_DEFAULT } from "../lib/answer-cap";
 import { gbenchLine } from "../lib/command-lines";
-import { type DiffLine, diffLines } from "../lib/line-diff";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, Records, SampleRecord } from "../records";
 import { originalIn, referenceOf, samplesOf } from "./experiment-state";
+import { type LinesDiff, outputDiff, textDiff } from "./output-diff";
 import { shortList } from "./short-list";
 import { type CaseShown, caseOf, lossesOf, outputsOf } from "./show-case";
 
 /** What one text of a replay came to beside the reference's: a judge's reading of it, where its questions read several. */
-interface TextDiff {
+interface TextDiff extends LinesDiff {
 	readings?: string[];
-	same: number;
-	changed: DiffLine[];
 }
 
 interface ReplayDiff {
@@ -29,36 +27,29 @@ interface ReplayDiff {
 	isSame: boolean;
 }
 
-/** The text's lines, whatever their endings: a `\r` alone does not make a line changed. */
-const linesOf = (text: string) => text.split(/\r?\n/);
-
-/** The lines that differ, and how many don't: the ends the two share are set aside first, a long output being mostly the same. */
-function textDiff(before: string, after: string): TextDiff {
-	const [one, other] = [linesOf(before), linesOf(after)];
-	const least = Math.min(one.length, other.length);
-	let head = 0;
-	while (head < least && one[head] === other[head]) head++;
-	let tail = 0;
-	while (tail < least - head && one.at(-1 - tail) === other.at(-1 - tail))
-		tail++;
-	const between = diffLines(
-		one.slice(head, one.length - tail),
-		other.slice(head, other.length - tail),
-	);
-	const changed = between.filter(({ mark }) => mark !== " ");
-	return { same: head + tail + between.length - changed.length, changed };
-}
-
-/** The two texts of each reading the judges had of a pair; none where they had not read both. */
+/** The two texts of each reading the judges had of a pair, and whether a reader gave them; none where they had not read both. */
 function judgedTextsOf({ comparison, sample, against }: CaseShown) {
 	if (!comparison || !against) return [];
 	const others = readTextsOf(comparison.setup, sample.id);
 	const its = readTextsOf(comparison.setup, against.id);
+	const isThroughReader = (names: readonly string[]) =>
+		comparison.setup.criteria.some(
+			({ name, reader }) => reader && names.includes(name),
+		);
 	const pairs = its.flatMap(({ readings, text }) => {
 		const other = others.find((each) =>
 			each.readings.some((name) => readings.includes(name)),
 		);
-		return other ? [{ readings, before: text, after: other.text }] : [];
+		return other
+			? [
+					{
+						readings,
+						before: text,
+						after: other.text,
+						isThroughReader: isThroughReader(readings),
+					},
+				]
+			: [];
 	});
 	return pairs.length === its.length ? pairs : [];
 }
@@ -84,6 +75,10 @@ function apartOf(
 	);
 }
 
+/** What a reader gives is text already; an output is read for the texts it holds. */
+const diffOf = (isThroughReader: boolean) =>
+	isThroughReader ? textDiff : outputDiff;
+
 function replayDiffs(
 	records: Records,
 	experiment: ExperimentRecord,
@@ -106,12 +101,12 @@ function replayDiffs(
 	return read.map(({ each, apart, judged }) => {
 		if (apart) return { shown: each, apart, texts: [], isSame: false };
 		const texts = judged.length
-			? judged.map(({ readings, before, after }) => ({
+			? judged.map(({ readings, before, after, isThroughReader }) => ({
 					...(judged.length > 1 ? { readings } : {}),
-					...textDiff(before, after),
+					...diffOf(isThroughReader)(before, after),
 				}))
 			: [
-					textDiff(
+					diffOf(Boolean(experiment.setup.file.read.read))(
 						outputs.get(each.against?.id ?? "") ?? "",
 						outputs.get(each.sample.id) ?? "",
 					),
@@ -147,7 +142,12 @@ function partOf(
 			changed.length
 				? [
 						...(readings ? [`  (${readings.join(", ")})`] : []),
-						...changed.map(({ mark, text }) => `  ${mark} ${text}`),
+						...changed.flatMap(({ mark, text, field }, at) => [
+							...(field && field !== changed[at - 1]?.field
+								? [`  in ${field}:`]
+								: []),
+							`  ${mark} ${text}`,
+						]),
 					]
 				: [],
 		),

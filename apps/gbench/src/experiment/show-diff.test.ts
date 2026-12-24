@@ -49,6 +49,34 @@ test("a version not judged yet is read in one command: a line a case, its change
 	expect(next).toEqual([`gbench show v1/${first?.split(" ")[0]}`]);
 });
 
+test("a long text in a state's field: its changed lines alone, under the field, the case's three replays whole", async () => {
+	const lines = Array.from(
+		{ length: 94 },
+		(_, at) =>
+			`Nurse ${at} works the early shift on this day, and rests the next`,
+	);
+	// the shop counts its replays at an output's end: on a line after the state, the same on both sides
+	const stateOf = (its: string[]) =>
+		`${JSON.stringify({ shown: its.join("\n") }, null, 2)}\nreplayed`;
+	const changed = lines.map((line, at) =>
+		at === 20 || at === 70 ? `${line} two` : line,
+	);
+	const linesSaid = [
+		"  in shown:",
+		`  - ${lines[20]}`,
+		`  + ${changed[20]}`,
+		`  - ${lines[70]}`,
+		`  + ${changed[70]}`,
+	].join("\n");
+	const shop = await shopUnjudged(stateOf(lines));
+	await shop.tryIt(shop.worktree("a", stateOf(changed)));
+	const name = read(shop, "v1").text.match(/^(r\d+) /m)?.[1];
+	const { text, truncated } = read(shop, `v1/${name}`);
+	expect(truncated).toBe(false);
+	expect(text.match(/ · 93 lines the same$/gm)).toHaveLength(3);
+	expect(text.split(linesSaid)).toHaveLength(4);
+});
+
 test("nothing changed is counted, never listed", async () => {
 	const shop = await shopUnjudged();
 	const same = shop.worktree("a", "for now");
