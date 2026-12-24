@@ -145,7 +145,12 @@ function readConversations(
 	const casesOf = conversationsThere(records, listed, casesUsed(setup));
 	const playing = experiment.ended
 		? undefined
-		: playingStretch(records, setup.file.read, { openedAt: experiment.opened });
+		: playingStretch(
+				records,
+				setup.file.read,
+				{ openedAt: experiment.opened },
+				new Set(listed.map(({ run }) => run)),
+			);
 	const counted = {
 		cases: [...casesOf.values()].filter((names) => names.length).length,
 		recorded: casesOf.size,
