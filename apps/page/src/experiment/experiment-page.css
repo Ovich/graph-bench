@@ -937,3 +937,14 @@
 		transition: none;
 	}
 }
+/* judged on some of the cases alone: under its result, beside it at a version's head */
+.xp-partly {
+	color: var(--wait);
+	font-size: var(--t2);
+	white-space: nowrap;
+}
+.dg .xp-partly {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}

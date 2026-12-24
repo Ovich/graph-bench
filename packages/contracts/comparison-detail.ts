@@ -144,6 +144,12 @@ export interface CaseSummary {
 	recorded?: CaseRecorded;
 }
 
+/** A case of the experiment a version was not tried on. */
+export interface UntriedCase extends Pick<CaseSummary, "case" | "recorded"> {
+	/** What the original has on it; absent while it ran on none of it, and for the original itself. */
+	original?: "judged" | "replayed";
+}
+
 /** Which way a conversation went on a question. */
 export type Way = "better" | "same" | "worse";
 
@@ -189,6 +195,9 @@ export interface ComparisonDetail {
 	pairs: PairRow[];
 	/** Each case of the pairs, in the order they were recorded. */
 	cases: CaseSummary[];
+	/** The experiment's other cases, in the order they were recorded: `b` was asked to run on none of them, and nothing here
+	 * counts them (runs-cases-waves#D28). */
+	untried?: UntriedCase[];
 	/** The conversations those cases come from: what a result counts. */
 	conversations: number;
 	/** For each question that must not worsen and reads neither better nor worse: how many of those counted could be down. */

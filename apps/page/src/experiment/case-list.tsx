@@ -7,6 +7,7 @@ import type {
 	PairReadingSummary,
 	PairRow,
 	RubricCriterion,
+	UntriedCase,
 } from "@graph-bench/contracts";
 import {
 	type CSSProperties,
@@ -35,6 +36,7 @@ import {
 	sameFilter,
 } from "./case-filters";
 import { CaseGrid, ON_LATER_RUBRIC, type Unanswered } from "./case-grid";
+import { CasesUntried } from "./cases-untried";
 import { CriterionName, identifierOf, pieceWidthOf } from "./criterion-name";
 import { deltaTipOf } from "./mark-tips";
 import { REPLAY_PICKED } from "./pair-answer";
@@ -367,6 +369,8 @@ export function CaseList(props: {
 	cases: CaseSummary[];
 	/** The threads the cases come from: what a verdict counts. */
 	threads: number;
+	/** The experiment's other cases: in no count, no order and no filter of these. */
+	untried?: readonly UntriedCase[] | undefined;
 	a: string;
 	b: string;
 	/** What its pairs with no answer yet say. */
@@ -379,7 +383,8 @@ export function CaseList(props: {
 	onPair: (pair: string) => void;
 }) {
 	const { pairs, a, b, cases, shown } = props;
-	const { order, waves } = props.choice;
+	const { order, waves, filter } = props.choice;
+	const { untried = [] } = props;
 	const list = useRef<HTMLDivElement>(null);
 	const bandBox = useRef<HTMLDivElement>(null);
 	// the band's height, which a pair brought into view keeps clear of, and the cases' width, which says names or numbers
@@ -490,8 +495,9 @@ export function CaseList(props: {
 					</Explained>
 				</h3>
 				<span className="xp-faint">
-					{countedWordsOf(caseCount, picked.length, props.threads)}
-					{replaysWordsOf(counted)}
+					{untried.length
+						? `${caseCount} of ${caseCount + laterCount + untried.length} cases tried`
+						: `${countedWordsOf(caseCount, picked.length, props.threads)}${replaysWordsOf(counted)}`}
 					{laterCount > 0 && ` · ${laterCount} more ${ON_LATER_RUBRIC}`}
 				</span>
 				<span className="picks">
@@ -534,6 +540,9 @@ export function CaseList(props: {
 				))}
 			</div>
 			<SidewaysBar of={list} />
+			{untried.length > 0 && "all" in filter && (
+				<CasesUntried version={b} untried={untried} />
+			)}
 		</section>
 	);
 }

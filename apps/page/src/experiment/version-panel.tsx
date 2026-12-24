@@ -27,6 +27,7 @@ import { Tag } from "./verdict-parts";
 import {
 	DecidedTag,
 	isBeforeResult,
+	PartlyWords,
 	placeOf,
 	ResultWord,
 	stageOf,
@@ -175,6 +176,7 @@ function VersionResult(props: {
 			{version.decided?.kind !== "confirmed" && !isBeforeResult(version) && (
 				<ResultWord experiment={experiment} version={version} />
 			)}
+			<PartlyWords version={version} />
 		</>
 	);
 }
@@ -209,6 +211,7 @@ const OriginalHead = (props: {
 		<header className="xp-top" data-component="VersionHead" tabIndex={-1}>
 			<code>original</code>
 			<h2>the code as it was</h2>
+			<PartlyWords version={props.version} />
 			<span className="xp-steps">
 				<CloseButton what="original" onClose={props.onClose} />
 			</span>
@@ -436,6 +439,7 @@ export function VersionPanel(props: {
 					pairs={detail.pairs}
 					cases={detail.cases}
 					threads={detail.conversations}
+					untried={detail.untried}
 					a={a}
 					b={name}
 					unanswered={unansweredIn(experiment, detail)}

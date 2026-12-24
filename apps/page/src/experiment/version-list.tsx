@@ -128,6 +128,27 @@ export function ResultWord(props: {
 	);
 }
 
+/** `partial · 1 of 12 cases`: judged on some of the experiment's cases alone; its tip, what is missing. */
+export function PartlyWords({ version }: { version: OverviewVersion }) {
+	const { partly } = version;
+	if (!partly || version.progress) return null;
+	const { judged, of, untried, unjudged } = partly;
+	return (
+		<span
+			className="xp-partly"
+			data-component="PartlyJudged"
+			title={[
+				untried && `${untried} not tried`,
+				unjudged && `${unjudged} replayed, not judged`,
+			]
+				.filter(Boolean)
+				.join("\n")}
+		>
+			partial · {judged} of {countOf(of, "case")}
+		</span>
+	);
+}
+
 /** The interval's column and the result's, as wide before a result as with the widest: nothing moves as they come in, and
  * how far a version is stands across the two. */
 const INTERVAL = { width: 133 };
@@ -193,7 +214,10 @@ export function versionColumnsOf(
 			head: "Result",
 			...(isNarrow ? NARROW_RESULT : RESULT),
 			cell: (version) => (
-				<ResultWord experiment={experiment} version={version} />
+				<>
+					<ResultWord experiment={experiment} version={version} />
+					<PartlyWords version={version} />
+				</>
 			),
 		},
 	];

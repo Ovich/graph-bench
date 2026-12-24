@@ -21,6 +21,7 @@ import {
 	type RecordsReader,
 	versionNumbersOf,
 } from "../records";
+import { partlyJudged } from "./cases-tried";
 import { conversationsOf } from "./conversations-there";
 import { referenceOf, stateOf } from "./experiment-state";
 import { Halts } from "./halts";
@@ -762,7 +763,19 @@ const withConversations = (
 ): OverviewExperiment[] =>
 	experiments.flatMap((each) => {
 		const record = records.experiments.get(each.n);
-		return record ? [{ ...each, ...conversationsOf(records, record) }] : [];
+		if (!record) return [];
+		return [
+			{
+				...each,
+				...conversationsOf(records, record),
+				// by their place: shown, a version may go by the experiment's own number
+				versions: each.versions.map((version, at) => {
+					const kept = record.setup.versions[at];
+					const partly = kept && partlyJudged(records, record, kept);
+					return partly ? { ...version, partly } : version;
+				}),
+			},
+		];
 	});
 
 export const Overview = {
