@@ -95,6 +95,8 @@ interface Tried {
 	standing: CriterionVerdict["standing"];
 	/** By place, those of the wave at work: so many of their replays in, or judged; those judged are in `went` too. */
 	round?: { cases: readonly number[]; done: number; isWithJudges?: true };
+	/** With the judges, no case answered on every criterion: how the cases went on each, by its place, of so many replays. */
+	apart?: { went: readonly Tried["went"][]; replays: number };
 	/** Replayed, and with no judge yet. */
 	unjudged?: readonly number[];
 	/** Judged against another version than the original. */
@@ -145,7 +147,20 @@ const intervalOf = (deltas: readonly number[]) => {
 const deltaOf = (how: keyof typeof WENT) =>
 	(WENT[how] ?? []).reduce((sum, way) => sum + 2 * SHARE[way] - 1, 0) / REPLAYS;
 
-function verdictsOf({ went, standing }: Tried): CriterionVerdict[] {
+/** Any answer in: it has a comparison to show. */
+const isAnswered = ({ went, apart }: Tried) => went.length > 0 || !!apart;
+
+function verdictsOf(tried: Tried): CriterionVerdict[] {
+	const { went, standing, apart } = tried;
+	if (apart)
+		return QUESTIONS.flatMap((_, at): CriterionVerdict[] => {
+			const its = apart.went[at] ?? [];
+			const [verdict] = verdictsOf({ went: its, standing }).slice(at);
+			if (!verdict) return [];
+			return its.length * REPLAYS < apart.replays
+				? [{ ...verdict, replaysAsked: apart.replays }]
+				: [verdict];
+		});
 	const ways = went.flatMap(([, how]) => WENT[how] ?? []);
 	const count = (way: Way) => ways.filter((each) => each === way).length;
 	const deltas = went.map(([, how]) => deltaOf(how));
@@ -284,7 +299,7 @@ function versionOf(
 	);
 	return versionNamed(name, {
 		why,
-		...(went.length ? { result } : { unjudged: true as const }),
+		...(isAnswered(tried) ? { result } : { unjudged: true as const }),
 		stands: standsOf(cases, tried),
 		...(tried.against ? { against: tried.against } : {}),
 		waves,
@@ -297,6 +312,16 @@ function versionOf(
 					words: `judging ${name}`,
 					done: judged + round.done,
 					of: judged + coming,
+					// a replay's answers in both orders on each criterion a judge reads: the code's own check asks none
+					...(tried.apart
+						? {
+								judgments: {
+									done:
+										tried.apart.went.slice(0, 3).flat().length * REPLAYS * 2,
+									of: coming * 3 * 2,
+								},
+							}
+						: {}),
 					unit: "replays judged",
 					start: { startedAt: minute(-2), endedAt: minute(0) },
 					times: [
@@ -457,14 +482,14 @@ function detailOf(
 		cases: summaries,
 		conversations: run.length,
 		...(untried.length ? { untried } : {}),
-		...(went.length
+		...(isAnswered(tried)
 			? {
 					comparison: {
 						...comparison,
 						n: n * 10 + Number(name.slice(1)),
 						a: tried.against ?? "original",
 						b: name,
-						pairs: went.length * REPLAYS,
+						pairs: tried.apart?.replays ?? went.length * REPLAYS,
 						verdicts: verdictsOf(tried),
 					},
 				}
@@ -595,6 +620,16 @@ export const MOMENTS: Record<string, Moment> = {
 		v1: { ...eight, unjudged: [8, 9, 10] },
 		perCase,
 	},
+	apart: {
+		question: "One criterion is answered before another",
+		cases: 12,
+		v1: {
+			went: [],
+			standing: "no clear difference",
+			round: { cases: [0, 1], done: 0, isWithJudges: true },
+			apart: { went: [[[0, "better"]], FIRST, [], FIRST], replays: 6 },
+		},
+	},
 	sixty: {
 		question: "Sixty cases",
 		cases: 60,
@@ -706,7 +741,7 @@ const experimentOf = (key: string, moment: Moment): OverviewExperiment => {
 			: {}),
 		comparisons: (["v2", "v1"] as const).flatMap((name, at) => {
 			const its = name === "v1" ? v1 : v2;
-			return its?.went.length
+			return its && isAnswered(its)
 				? [
 						{
 							n: n * 10 + Number(name.slice(1)),

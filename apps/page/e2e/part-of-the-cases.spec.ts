@@ -21,6 +21,7 @@ const numbersOf = (page: Page) =>
 
 /** What the head's line says at each moment. */
 const SAID: Record<keyof typeof MOMENTS, RegExp> = {
+	apart: /^Judging v1: 0 of 6 replaysfor \d+:\d\d$/,
 	one: /^Judging v1: 3 of 6 replaysfor \d+:\d\d$/,
 	none: /^Done: v2 against v1 on 8 of 12 cases, can't tell\.Go to the next version, or run v2 on the other 4 cases\./,
 	reading: /^v3 has started: 1 of 6 replaysfor \d+:\d\dgo to v3$/,
@@ -40,15 +41,15 @@ const SAID: Record<keyof typeof MOMENTS, RegExp> = {
 	sixty: /^Done: v1 is better, on 23 of 60 cases\.37 cases not tried yet\./,
 };
 
-/** The results' heads each on one line, how many cases they rest on among them. */
-async function expectHeadsInOneLine(page: Page, at: string) {
+/** The results' heads each on one line, how many cases they rest on among them, unless each row says its own. */
+async function expectHeadsInOneLine(page: Page, at: string, isApart = false) {
 	const heads = panelOf(page).locator(
 		'[data-component="CriterionGrid"] .dg-head > span',
 	);
 	await expect(
 		heads.filter({ hasText: / on \d+ of \d+ cases/ }),
 		at,
-	).toHaveCount(1);
+	).toHaveCount(isApart ? 0 : 1);
 	for (const head of await heads.all())
 		await expect.poll(() => linesOf(head), { message: at }).toBe(1);
 }
@@ -77,7 +78,7 @@ test("each moment at 1920 and 1536, light and dark: its line, nothing cut, nothi
 					at,
 				).toHaveCount(cases);
 				await expect.poll(() => overOf(page), { message: at }).toEqual([]);
-				await expectHeadsInOneLine(page, at);
+				await expectHeadsInOneLine(page, at, moment === "apart");
 				for (const colorScheme of ["light", "dark"] as const) {
 					await page.emulateMedia({ colorScheme });
 					await page.screenshot({
@@ -92,6 +93,66 @@ test("each moment at 1920 and 1536, light and dark: its line, nothing cut, nothi
 			await page.goto(`${url}#exp:${numberOf("sixty")}/v1/p1`);
 			await expect(page.getByTestId("panel-case"), open).toBeVisible();
 			await expectHeadsInOneLine(page, open);
+		}
+	});
+});
+
+test("while one criterion is answered before another each row says of how many replays and cases it is, in its own foot: once all are through nothing has moved", async ({
+	page,
+}) => {
+	await opened(page, async (url) => {
+		for (const viewport of VIEWPORTS) {
+			await page.setViewportSize(viewport);
+			const at = `${viewport.width}`;
+			const grid = panelOf(page).locator('[data-component="CriterionGrid"]');
+			/** Where each row, its name and its graph stand, from the grid's own top. */
+			const placesOf = () =>
+				grid.evaluate((box) => {
+					const { top } = box.getBoundingClientRect();
+					return [
+						...box.querySelectorAll(
+							"[data-line], [data-line] .criterion, [data-line] .interval-graph",
+						),
+					].map((each) => {
+						const its = each.getBoundingClientRect();
+						return [its.top - top, its.height, its.left, its.width].map(
+							Math.round,
+						);
+					});
+				});
+			await page.goto(`${url}#exp:${numberOf("apart")}/v1`);
+			const feet = grid.locator(".row-foot");
+			await expect(feet, at).toHaveText([
+				"3 of 6 replays",
+				"on 1 of 12 cases",
+				"6 replays",
+				"on 2 of 12 cases",
+				"0 of 6 replays",
+				"on 0 of 12 cases",
+				"6 replays",
+				"on 2 of 12 cases",
+			]);
+			const outside = await feet.evaluateAll((all) =>
+				all.flatMap((foot) => {
+					const its = foot.getBoundingClientRect();
+					const row = foot.closest("[data-line]")?.getBoundingClientRect();
+					const cell = foot.closest(".dg-row > *")?.getBoundingClientRect();
+					return row &&
+						cell &&
+						its.bottom <= row.bottom + 0.5 &&
+						its.right <= cell.right + 0.5
+						? []
+						: [foot.textContent];
+				}),
+			);
+			expect(outside, at).toEqual([]);
+			const apart = await placesOf();
+			await page.goto(`${url}#exp:${numberOf("first")}/v1`);
+			await expect(grid.locator(".dg-head"), at).toContainText(
+				"Criterion 6 replays",
+			);
+			await expect(feet, at).toHaveCount(0);
+			expect(await placesOf(), at).toEqual(apart);
 		}
 	});
 });
