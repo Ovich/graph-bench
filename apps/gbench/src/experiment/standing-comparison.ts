@@ -65,6 +65,20 @@ export function comparisonOf(
 	return underQuestionsInForce(judged.length ? judged : its, experiment);
 }
 
+/** What the judges are at again on a rubric changed since the result was judged: the result stands until this is judged. */
+export function judgedAnewIn(
+	records: RecordsReader,
+	experiment: InExperiment,
+	a: string,
+	b: string,
+): ComparisonRecord | undefined {
+	const newest = newestComparisonOf(records, experiment, a, b);
+	const standing = comparisonOf(records, experiment, a, b);
+	return newest && standing && standing.setup.rubric < newest.setup.rubric
+		? newest
+		: undefined;
+}
+
 const isOfTheSame = ({ setup }: ComparisonRecord, other: ComparisonRecord) =>
 	setup.a === other.setup.a &&
 	setup.b === other.setup.b &&
