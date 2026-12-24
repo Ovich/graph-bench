@@ -138,7 +138,9 @@ export interface CaseSummary {
 	spread: { value: number; reading?: string };
 	/** The spread reaches ½ (two grade points, a check passing and failing, picks one way and the other): too unsteady to trust one sample. */
 	unstable: boolean;
-	/** Picked by name: told beside the results, never counted in one. */
+	/** How it went on the main question, the first that is to improve, by its mean; absent until it has one. */
+	goal?: Way;
+	/** Picked by name: it counts as any other. */
 	picked?: true;
 	/** Absent once its record is gone. */
 	recorded?: CaseRecorded;

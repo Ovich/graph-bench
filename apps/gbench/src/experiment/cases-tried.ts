@@ -131,6 +131,19 @@ const isTooFew = ({ judged }: PartlyJudged) => judged < CONVERSATIONS_LEAST;
 const judgedOf = ({ judged, of }: PartlyJudged) =>
 	`${judged} of ${plural(of, "case")}`;
 
+/** `, both picked`, `, 2 of them picked`: how many of those it was tried on were given by name; none, nothing said. */
+function pickedAmong({ setup }: ExperimentRecord, version: string): string {
+	const tried = casesAskedOf(setup, version).length;
+	const picked = pickedOf(setup, version).length;
+	if (!picked) return "";
+	if (picked < tried) return `, ${picked} of them picked`;
+	return tried === 1
+		? ", picked"
+		: tried === 2
+			? ", both picked"
+			: ", all picked";
+}
+
 /** Beside a result, in one line of many: `partial · 2 of 16 cases`; none once it is judged on all, or confirmed. */
 export function partialMarkOf(
 	records: Records,
@@ -140,7 +153,9 @@ export function partialMarkOf(
 	const partly = isConfirmed(records, experiment, version)
 		? undefined
 		: partlyJudged(records, experiment, version);
-	return partly && `partial · ${judgedOf(partly)}`;
+	return (
+		partly && `partial · ${judgedOf(partly)}${pickedAmong(experiment, version)}`
+	);
 }
 
 /**
@@ -154,7 +169,6 @@ export function partialText(
 ): string | undefined {
 	const partly = partlyJudged(records, experiment, version);
 	if (!partly) return undefined;
-	const { setup } = experiment;
 	const by = Map.groupBy(
 		untriedOf(records, experiment, version),
 		({ original }) => original ?? "none",
@@ -162,10 +176,6 @@ export function partialText(
 	const [ready = 0, replayed = 0, recorded = 0] = (
 		["judged", "replayed", "none"] as const
 	).map((has) => by.get(has)?.length);
-	const tried = casesAskedOf(setup, version).length;
-	const isPicked = pickedOf(setup, version).length === tried;
-	const picked =
-		tried === 1 ? "picked" : tried === 2 ? "both picked" : "all picked";
 	const lacks = [
 		...(ready
 			? [`${ready} more ready: the original is judged on ${itOrThem(ready)}`]
@@ -174,13 +184,13 @@ export function partialText(
 		...(recorded ? [`${recorded} just recorded`] : []),
 		...(partly.unjudged ? [`${partly.unjudged} replayed, not judged`] : []),
 	].join("; ");
-	return `partial: ${judgedOf(partly)}${isPicked ? `, ${picked}` : ""}. ${isTooFew(partly) ? "Too few to tell. " : ""}${lacks}`;
+	return `partial: ${judgedOf(partly)}${pickedAmong(experiment, version)}. ${isTooFew(partly) ? "Too few to tell. " : ""}${lacks}`;
 }
 
 const itOrThem = (count: number) => (count === 1 ? "it" : "them");
 
 /**
- * The line that tries a version on more: a first wave of six while it was drawn fewer, then every one left; those a line named
+ * The line that tries a version on more: a first wave of six while it was asked fewer, then every one left; those a line named
  * by hand, by their names (runs-cases-waves#D29).
  */
 export function restLineOf(
@@ -200,8 +210,8 @@ export function restLineOf(
 	const drawn = new Set(order);
 	const { setup } = experiment;
 	const isFirstWave =
-		casesAskedOf(setup, version).length - pickedOf(setup, version).length <
-			CONVERSATIONS_LEAST && order.length > CONVERSATIONS_LEAST;
+		casesAskedOf(setup, version).length < CONVERSATIONS_LEAST &&
+		order.length > CONVERSATIONS_LEAST;
 	const against = setup.asked?.[version]?.against;
 	return gbenchLine(
 		"try",

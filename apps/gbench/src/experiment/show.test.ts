@@ -126,7 +126,9 @@ test("V8-9, D5-1: a line ended short of its stage, nothing at work: show heads s
 test("a version's verdict again, and one case: both outputs, what each judge chose and why, the model's raw answer", async () => {
 	const shop = await shopWithTwo();
 	const verdict = show(shop, "v2");
-	expect(verdict.text).toContain("worse         says when: 6 of 6 cases down");
+	expect(verdict.text).toContain(
+		"worse         says when: worse 18 · same 0 · better 0 · 18 replays",
+	);
 	// served by a bench, an answer carries the place the person opens
 	shop.context.pageUrl = "http://localhost:47100/";
 	expect(show(shop, "v2").page).toMatch(
@@ -179,7 +181,7 @@ test("two versions side by side: judged against each other where a try asked it,
 		shop.tryIt(shop.worktree("c", "Monday", "a"), { against: "v1" }),
 	);
 	expect(show(shop, "v3", { against: "v1" }).text).toContain(
-		"v3 against v1\n  says when: can't tell · 0 of 6 cases up, 0 down\n  kind: worse · 6 of 6 cases down",
+		"v3 against v1\n  says when: can't tell · worse 0 · same 18 · better 0 · 18 replays\n  kind: worse · worse 18 · same 0 · better 0 · 18 replays",
 	);
 	expect(show(shop, "v3", { against: "v8" }).exit).toBe(2);
 });
@@ -290,7 +292,11 @@ test("V6-1: a version not judged yet reads not judged, never a verdict word; whi
 	for (const address of ["v1", "exp:1/v1"]) {
 		const answer = show(shop, address);
 		const lines = answer.text.split("\n");
-		expect(answer.text).not.toMatch(/can't tell|not judged yet|better|worse/);
+		// the check's answers are in: it alone has a result
+		const waited = lines.filter((each) => !each.includes("length: "));
+		expect(waited.join("\n")).not.toMatch(
+			/can't tell|not judged yet|better|worse/,
+		);
 		expect(lines).toContain(`  ${"not judged".padEnd(14)}${notJudged}`);
 		expect(lines).toContain(cause as string);
 		expect(lines).toContain(waiting as string);

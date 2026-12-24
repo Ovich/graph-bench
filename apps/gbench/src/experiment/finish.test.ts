@@ -29,7 +29,7 @@ test("confirmed on cases no version ran on: the version and the original replaye
 	);
 	expect(answer.text).toContain(
 		// m11: counted in conversations, as finish names them
-		"new cases     says when: better · 8 of 8 conversations up",
+		"new cases     says when: better · worse 0 · same 0 · better 24 · 24 replays",
 	);
 	expect(answer.text).toContain("the first look at these conversations");
 	// 8 cases, 3 replays, both sides; none of them worked on
@@ -59,7 +59,7 @@ test("confirmed on cases no version ran on: the version and the original replaye
 		"\n  confirmed on 8 conversations no version had run on · better again: says when · held: kind, length\n",
 	);
 	expect(confirmedShown.text).toContain(
-		"new cases     says when: better · 8 of 8 conversations up",
+		"new cases     says when: better · worse 0 · same 0 · better 24 · 24 replays",
 	);
 	expect(confirmedShown.next).toEqual(["gbench finish"]);
 	// m6: with no version, what was learnt: the version confirmed named, never its confirmation again

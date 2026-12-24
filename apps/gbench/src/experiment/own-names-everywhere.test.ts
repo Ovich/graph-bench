@@ -120,7 +120,7 @@ test("V7-3: --against reads two versions judged against each other the same eith
 	expect(forward.text).not.toContain("each judged against the original alone");
 	expect(backward.text).not.toContain("each judged against the original alone");
 	expect(backward.text).toStartWith("v1 against v2, v2 judged against v1");
-	const counted = /\d+ of \d+ /;
+	const counted = /better \d+ · \d+ replays/;
 	for (const answer of [forward, backward])
 		for (const line of answer.text.split("\n").slice(1))
 			expect(line).toMatch(counted);

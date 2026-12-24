@@ -1495,17 +1495,15 @@ test("V5-4 parity: a result on too few cases, said by show and on the page (/api
 			(each) => each.b === "v1" && !each.set,
 		)?.verdicts ?? [];
 	const { fewWordsOf } = await import("@graph-bench/contracts");
-	const { resultOf } = (await import(
-		pageExperimentAt("verdict-figures.ts")
-	)) as { resultOf: (verdict: OverviewVerdict) => { word: string } };
 	const few = verdicts.filter((each) => each.standing === "too few cases");
 	expect(few.length).toBeGreaterThan(0);
 	for (const verdict of few) {
-		// the page's columns say they are replays, show's line does itself
-		const { better, worse } = verdict.replays ?? {};
-		expect(resultOf(verdict).word).toBe(`${better} better, ${worse} worse`);
+		const { better = 0, same = 0, worse = 0 } = verdict.went ?? {};
+		expect(better + same + worse).toBe(15);
 		const said = fewWordsOf(verdict);
-		expect(said).toMatch(/^\d+ replays? (better, \d+ worse|the same)$/);
+		expect(said).toBe(
+			`worse ${worse} · same ${same} · better ${better} · 15 replays`,
+		);
 		expect(shown).toContain(`  ${verdict.reading}: ${said}`);
 	}
 }, 60_000);
