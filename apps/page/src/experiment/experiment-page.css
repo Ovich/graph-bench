@@ -600,6 +600,8 @@
 	font-weight: 400;
 }
 .xp .xp-band-grid > .delta {
+	/* at the end, also where no question is named before it */
+	grid-column: -2 / -1;
 	padding-right: 10px;
 	text-align: right;
 }

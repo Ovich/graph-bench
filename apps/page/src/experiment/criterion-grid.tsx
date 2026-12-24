@@ -234,10 +234,10 @@ export function criterionColumnsOf(
 				!isItself && (
 					<span className="xp-room" data-room={WIDEST_RESULT}>
 						{verdict.standing === "not judged yet" ? (
-							<>
+							<span>
 								<span className="xp-mute">· </span>
 								{NOT_JUDGED}
-							</>
+							</span>
 						) : (
 							resultCell(verdict)
 						)}

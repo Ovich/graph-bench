@@ -562,6 +562,26 @@ test("a version's boxes are level, one bar or several; what stopped a version st
 				)
 				.toBe(1);
 			await expect.poll(() => overOf(page)).toEqual([]);
+			expect(
+				await stopped.evaluate((words) => {
+					const range = document.createRange();
+					range.selectNodeContents(words);
+					const row = words.closest(".dg-row")?.getBoundingClientRect();
+					return (row?.right ?? 0) - range.getBoundingClientRect().right;
+				}),
+				"clear of its row's end",
+			).toBeGreaterThan(5);
+			await page.goto(`${url}#exp:2/original`);
+			const delta = page.locator(".xp-band-grid > .delta");
+			await expect(delta).toHaveText("Δ");
+			expect(
+				await delta.evaluate(
+					(head) =>
+						(head.parentElement?.getBoundingClientRect().right ?? 0) -
+						head.getBoundingClientRect().right,
+				),
+				"the original's Δ at its band's end, nothing judged",
+			).toBeLessThan(1);
 			await page.goto(`${url}#exp:1/v3`);
 			await page.locator(".interval-cell").first().hover();
 			const band = page.locator('[data-component="IntervalTip"] strong').last();
