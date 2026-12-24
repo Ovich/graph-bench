@@ -68,11 +68,13 @@ test("a case the original was judged on: the pair with its answers and its diffe
 	const { pairs, cases, comparison } = await opened(shop);
 	const questions = comparison?.verdicts.map(({ reading }) => reading) ?? [];
 	expect(questions.length).toBeGreaterThan(0);
-	const [first, left] = pairs;
+	const [first, left, next] = cases.flatMap((shown) =>
+		pairs.filter((each) => each.case === shown.case),
+	);
 	expect(pairs.map(({ replays }) => replays)).toEqual(
 		cases.flatMap(() => [[1, 2], [3]]),
 	);
-	expect([first?.id, left?.id, pairs[2]?.id]).toEqual(["p1", "p3", "p4"]);
+	expect([first?.id, left?.id, next?.id]).toEqual(["p1", "p3", "p4"]);
 	expect(first?.readings.map(({ reading }) => reading)).toEqual(questions);
 	expect(first?.readings.some(({ pending }) => pending)).toBe(false);
 	expect(left?.readings).toEqual([]);

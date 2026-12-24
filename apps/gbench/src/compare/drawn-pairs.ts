@@ -15,7 +15,7 @@ const byCase = (samples: readonly SampleRecord[]) =>
 		(sample) => sample.caseName,
 	);
 
-/** What each wave added, as far as a pair's name goes. */
+/** What each wave added, as far as a pair's name goes: its cases in the order they are shown. */
 export type AskedByWave = readonly (readonly Pick<
 	WaveCase,
 	"case" | "from" | "to"
@@ -23,7 +23,7 @@ export type AskedByWave = readonly (readonly Pick<
 
 /**
  * A pair's name, by its case and its place in it from 0: numbered in the order they were asked, wave after wave, so one
- * asked later takes the next number and moves no other. One nobody asked for comes after them all.
+ * asked later takes the next number and moves no other; within a wave, down its cases. One nobody asked for comes after them all.
  */
 export function pairNamesOf(
 	waves: AskedByWave,
@@ -38,9 +38,7 @@ export function pairNamesOf(
 	};
 	const pairsIn = (replays: number) => Math.floor(replays / replaysPerPair);
 	for (const wave of waves)
-		for (const each of [...wave].sort((one, other) =>
-			one.case.localeCompare(other.case),
-		))
+		for (const each of wave)
 			for (let at = pairsIn(each.from); at < pairsIn(each.to); at++)
 				nameOf(each.case, at);
 	return nameOf;

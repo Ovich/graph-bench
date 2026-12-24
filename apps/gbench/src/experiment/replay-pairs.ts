@@ -6,7 +6,7 @@ import type { ComparisonRecord, Records } from "../records";
 import { originalIn, referenceOf } from "./experiment-state";
 import { heldReplays } from "./held-replays";
 import { comparisonOf } from "./standing-comparison";
-import { addedByWave, pickedOf, wantedOf } from "./waves";
+import { addedByWave, pickedOf, wantedOf, wavesAsShown } from "./waves";
 
 export interface ReplayPair {
 	/** The one a comparison of them all gives it. */
@@ -50,7 +50,9 @@ export function replaysOf(
 	const cases = Cases.named(records, [...wanted.keys()]).sort((one, other) =>
 		one.name.localeCompare(other.name),
 	);
-	const nameOf = pairNamesOf(addedByWave(setup, version));
+	const nameOf = pairNamesOf(
+		wavesAsShown(records, addedByWave(setup, version)),
+	);
 	const pairs = cases
 		.flatMap(({ name }) => {
 			const sides = [on(name, against), on(name, version)] as const;

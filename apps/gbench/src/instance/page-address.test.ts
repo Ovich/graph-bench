@@ -21,8 +21,8 @@ test("an address of the page is the thing it names for show, its project before 
 			flags: {},
 			folder: shop.folder,
 		});
-	// replayed and not judged: the version, and a pair as its case and which of its replays
-	const [first = ""] = shop.cases().sort();
+	// replayed and not judged: the version, and a pair as its case and which of its replays, the first recorded first
+	const first = shop.cases().at(-1) ?? "";
 	expect(asked("exp:1/v1")).toBe("v1");
 	expect(asked("exp:1/v1/p2")).toBe(`v1/${first}/2`);
 	expect(asked(`exp:1/${first}/v1/3`)).toBe(`v1/${first}/3`);

@@ -1,7 +1,8 @@
 // What a version was asked to run on, line after line: each line that adds cases or replays is a wave. A case is brought to
 // the most replays any wave asks of it, and all of them add up. The original runs on whatever is judged against it.
 import type { WaveCase } from "@graph-bench/contracts";
-import type { ExperimentSetup, Wave } from "../records";
+import { Cases } from "../cases";
+import type { ExperimentSetup, Records, Wave } from "../records";
 
 type Asking = Pick<ExperimentSetup, "asked" | "versions">;
 
@@ -90,6 +91,18 @@ export const addedByWave = (setup: Asking, version: string): WaveCase[][] =>
 /** The same on the cases that confirm a version. */
 export const confirmedByWave = (setup: Asking, version: string): WaveCase[][] =>
 	addedIn(confirmingWavesOf(setup, version), []);
+
+/** Each wave's cases in the order the page shows them, the one its pairs are named in (runs-cases-waves#D4). */
+export const wavesAsShown = (
+	records: Records,
+	waves: readonly WaveCase[][],
+): WaveCase[][] =>
+	waves.map((wave) => {
+		const byName = new Map(wave.map((each) => [each.case, each]));
+		return Cases.asRecorded(records, [...byName.keys()]).flatMap(
+			(name) => byName.get(name) ?? [],
+		);
+	});
 
 function addedIn(
 	waves: readonly Wave[],

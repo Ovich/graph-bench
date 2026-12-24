@@ -54,7 +54,7 @@ test("a pair keeps its name for good: more cases, then more replays, take the ne
 	// by name they come after those drawn next
 	await shop.judged(shop.tryIt(made, { cases: "r8,r9", replays: "2" }));
 	const first = await pairsNamed(shop, "comparison");
-	expect(Object.keys(first)).toEqual(["p1", "p2", "p3", "p4"]);
+	expect(Object.keys(first).sort()).toEqual(["p1", "p2", "p3", "p4"]);
 	expect(await pairsNamed(shop, "replays")).toEqual(first);
 	for (const [cases, replays, last] of [
 		["4", "2", 12],
@@ -76,6 +76,47 @@ test("a pair keeps its name for good: more cases, then more replays, take the ne
 			Array.from({ length: last }, (_, at) => `p${at + 1}`).sort(),
 		);
 	}
+});
+
+test("V1-47: each wave's pairs are numbered down the page as its cases are shown, while it is replayed as once judged", async () => {
+	const shop = await started();
+	const namesDown = async (answer: Response) => {
+		const { cases, pairs } = (await answer.json()) as ComparisonDetail;
+		return cases.map((shown) =>
+			pairs.filter((each) => each.case === shown.case).map(({ id }) => id),
+		);
+	};
+	const replayed = () => versionReplaysResponse(shop.records, "1", "v1");
+	const made = shop.worktree("a", SOONER);
+	const judges = shop.ways.wait;
+	shop.ways.wait = NO_JUDGE;
+	// recorded r10, r9, r2; by name r10, r2, r9
+	await shop.tryIt(made, { cases: "r9,r10,r2", replays: "2" });
+	const first = [
+		["p1", "p2"],
+		["p3", "p4"],
+		["p5", "p6"],
+	];
+	expect(await namesDown(replayed())).toEqual(first);
+	shop.ways.wait = judges;
+	await shop.judged(shop.tryIt("v1", { cases: "r9,r10,r2", replays: "2" }));
+	const compared = () =>
+		comparisonDetailResponse(
+			shop.records,
+			String(versionSeen(shop, "v1")?.result),
+		);
+	expect(await namesDown(compared())).toEqual(first);
+	await shop.judged(shop.tryIt("v1", { cases: "r11,r1,r3", replays: "2" }));
+	const both = [
+		["p7", "p8"],
+		["p1", "p2"],
+		["p3", "p4"],
+		["p9", "p10"],
+		["p5", "p6"],
+		["p11", "p12"],
+	];
+	expect(await namesDown(compared())).toEqual(both);
+	expect(await namesDown(replayed())).toEqual(both);
 });
 
 const stageSeen = (shop: Shop, name: string) => versionSeen(shop, name)?.stage;

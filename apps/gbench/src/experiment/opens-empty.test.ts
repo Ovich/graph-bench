@@ -350,6 +350,19 @@ test("show of one finished with nothing: no case, no question, neither still to 
 	]);
 });
 
+test("V1-46: show of one finished with a conversation and no question: the one there is", async () => {
+	const shop = shopOf({ conversations: 1 });
+	shop.write(GOAL);
+	await shop.start();
+	shop.record(1);
+	await shop.finish();
+	const over = showExperiment(shop.context, { ...SHOW, args: ["exp:1"] });
+	expect(over.text.split("\n").slice(1, 3)).toEqual([
+		"  works on shop/write, 1 case",
+		"  no question",
+	]);
+});
+
 test("one count everywhere: the same words asked on two threads are one case, in start, try, show and on the page", async () => {
 	const shop = shopOf({ conversations: 1 });
 	shop.write(ASKING);

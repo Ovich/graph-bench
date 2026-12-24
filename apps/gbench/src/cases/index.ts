@@ -37,6 +37,8 @@ export {
 } from "./pool-cases";
 export { type RecordedCases, recordedCases } from "./recorded-cases";
 
+const numbered = new Intl.Collator("en", { numeric: true });
+
 export const Cases = {
 	/** A whole graph's case, from the pool: its seed pinned, replayed as its input on a new thread (store-capture §3). */
 	isWholeGraph: (found: Pick<CaseRecord, "seed">): boolean =>
@@ -51,6 +53,17 @@ export const Cases = {
 	/** The cases of these names, those there are. */
 	named: (records: Records, names: readonly string[]): CaseRecord[] =>
 		names.flatMap((name) => records.cases.get(name) ?? []),
+	/** These names in the order their cases were recorded, the first of them first; one that is kept no more goes last. */
+	asRecorded: (records: Records, names: readonly string[]): string[] => {
+		const recordedAt = new Map(
+			Cases.named(records, names).map((each) => [each.name, each.startedAt]),
+		);
+		return [...names].sort((one, other) => {
+			const [a, b] = [recordedAt.get(one), recordedAt.get(other)];
+			if (a !== b) return a === undefined || (b && a > b) ? 1 : -1;
+			return numbered.compare(one, other);
+		});
+	},
 	/** Kept in the records from here on, each with its seed: what every replay of them starts on. */
 	pinned: (records: Records, found: readonly CaseRecord[]): void => {
 		for (const { added: _, ...each } of found)

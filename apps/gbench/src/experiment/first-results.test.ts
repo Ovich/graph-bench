@@ -242,7 +242,8 @@ test("rule 8: the original alone: its answers with no question; against itself f
 		a: "original",
 		b: "original",
 		conversations: 2,
-		pairs: [1, 2, 3, 4, 5, 6].map((at) => ({ id: `p${at}`, readings: [] })),
+		// r2 was recorded before r1: its pairs are named first
+		pairs: [4, 5, 6, 1, 2, 3].map((at) => ({ id: `p${at}`, readings: [] })),
 	});
 	const pair = (await replayPairResponse(
 		shop.records,

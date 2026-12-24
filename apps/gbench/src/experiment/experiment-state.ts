@@ -9,6 +9,7 @@ import {
 	confirmingOn,
 	pickedOf,
 	wantedOf,
+	wavesAsShown,
 } from "./waves";
 
 export const experimentAddress = (n: number): string => `exp:${n}`;
@@ -162,7 +163,10 @@ export function judgedOf(
 		askedOn: (version, { b, isConfirming }) =>
 			isConfirming ? confirmingOn(setup, b) : wantedOf(setup, version),
 		askedByWave: ({ b, isConfirming }) =>
-			isConfirming ? confirmedByWave(setup, b) : addedByWave(setup, b),
+			wavesAsShown(
+				records,
+				isConfirming ? confirmedByWave(setup, b) : addedByWave(setup, b),
+			),
 		pickedBy: (version) => pickedOf(setup, version),
 		...(references ? { references } : {}),
 		samplesOf: (version) => samplesOf(records, n, version),

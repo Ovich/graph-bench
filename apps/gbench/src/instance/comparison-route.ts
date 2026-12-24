@@ -35,28 +35,16 @@ import type {
 } from "../records";
 import { Versions } from "../versions";
 
-const numbered = new Intl.Collator("en", { numeric: true });
-
-/** A comparison's cases in the order they were recorded, the first of them first, each with where that was; one that is
- * kept no more goes last. */
+/** A comparison's cases in the order they were recorded, each with where that was. */
 const asRecorded = (records: Records, cases: CaseSummary[]): CaseSummary[] => {
-	const places = casesRecorded(
-		records,
-		Cases.named(
-			records,
-			cases.map((each) => each.case),
-		),
-	);
-	return cases
-		.map((each) => {
-			const recorded = places.get(each.case);
-			return recorded ? { ...each, recorded } : each;
-		})
-		.sort((one, other) => {
-			const [a, b] = [one.recorded?.at, other.recorded?.at];
-			if (a !== b) return a === undefined || (b && a > b) ? 1 : -1;
-			return numbered.compare(one.case, other.case);
-		});
+	const byName = new Map(cases.map((each) => [each.case, each]));
+	const names = [...byName.keys()];
+	const places = casesRecorded(records, Cases.named(records, names));
+	return Cases.asRecorded(records, names).flatMap((name) => {
+		const summary = byName.get(name);
+		const recorded = places.get(name);
+		return summary ? { ...summary, ...(recorded ? { recorded } : {}) } : [];
+	});
 };
 
 const missing = (what: string) => new Response(what, { status: 404 });
