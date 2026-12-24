@@ -111,19 +111,6 @@ export const casePlaceOf = ({
 	said: lastMessageOf(input),
 });
 
-/** How many runs of the graph are recorded where the cases are taken from. */
-export function runsRecorded(
-	records: Records,
-	{ workOn, cases }: { workOn: WorkOn; cases: ExperimentCases },
-	open: WhileOpen,
-): number {
-	const sources = caseSourcesOf(cases.from) ?? [];
-	return records.runs
-		.heads({ graphId: workOn.graph, limit: RUNS_READ })
-		.filter((run) => sources.some((source) => isRunOf(source, run, open)))
-		.length;
-}
-
 /** Where each of these cases was recorded, as somebody reads it, by its name: whose conversation, which turn of it, what was
  * said there. */
 export function casesRecorded(

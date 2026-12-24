@@ -9,10 +9,11 @@ import type {
 	ReplaysWent,
 } from "./comparison";
 import type { Decision } from "./decision";
-import type { ExperimentPhase, ExperimentState } from "./experiment";
+import type { ExperimentPhase } from "./experiment";
 import type {
 	CriterionAsked,
 	CriterionGrader,
+	HeldRubric,
 	RubricCriterion,
 } from "./rubric";
 
@@ -274,6 +275,8 @@ export interface OverviewExperiment extends ExperimentLine {
 	spent: number;
 	/** The questions in force. */
 	questions: RubricCriterion[];
+	/** The sets of questions that held before those, oldest first; none where the first still holds. */
+	earlierRubrics?: HeldRubric[];
 	/** In the order they joined, the original first. */
 	versions: OverviewVersion[];
 	/** The name the next version takes (`v1`): the original was judged, or its replays are in where no judge is asked, and no
@@ -328,31 +331,19 @@ export function versionMissOf(
 }
 
 /**
- * An experiment `start <graph>` drafted, or whose file `start` refused, not started yet: its own line until `start` (store-capture §15). Its
- * three steps are drafted, questions written, a budget; `done` 3 is ready to start.
+ * An experiment `start <graph>` drafted, or whose file `start` refused, not started yet: its own line until `start` (store-capture §15).
+ * `done`: 1 drafted, 2 its questions written, 3 a budget given, ready to start.
  */
 export interface ExperimentSetup {
 	/** The experiment file, as the agent types it: `experiments/intake.yaml`. */
 	file: string;
 	graph: string;
-	/** The step it works on, once its file names one. */
-	step?: string;
 	/** Its `see:`, once written. */
 	goal?: string;
 	/** When `start` last read it. */
 	at: string;
 	done: 1 | 2 | 3;
-	drafted: { at: string };
-	questions: {
-		written: number;
-		of: number;
-		better: number;
-		mustNotWorsen: number;
-	};
-	/** In dollars: what the person gave. */
-	budget: { given?: number };
-	/** V5-m4: the ended experiment whose file this is: the setup is a new experiment from it, never that one. */
-	after?: number;
+	questions: { written: number; of: number };
 }
 
 /** `GET /api/experiments`: newest first. */
@@ -372,26 +363,6 @@ export type ProjectsExperiments = Record<
 		unreadable?: Partial<Record<"budget" | "experiments", string>>;
 	}
 >;
-
-/** A case as an experiment's setup lists it. */
-export interface SetupCase {
-	name: string;
-	node: string;
-	/** `""` at the top level, `<parent>:<task id>` one subgraph level down. */
-	namespace: string;
-	sourceRun: string;
-	calls: number;
-}
-
-/** `GET /api/experiments/:n/setup`: what an experiment is made of, to look at. */
-export interface SetupView {
-	experiment: ExperimentState;
-	/** The step its cases replay, and its graph. */
-	node?: { name: string; graph: string };
-	cases: SetupCase[];
-	/** The runs recorded for it so far, whether a case was taken of them or not. */
-	recordings: number;
-}
 
 /** The query a project's page is opened with from the index while an experiment is under way (`?at=exp:3`): where it
  * lands when the link names no place of its own after its `#` (W-11). */

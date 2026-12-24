@@ -2,7 +2,6 @@
 // `original:` (runs-cases-waves#D1); one that runs keeps the commit it was opened from.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { git } from "../lib/git-fixture";
-import { Overview } from "./overview";
 import { FILE, shopWith } from "./shop.fixture";
 
 // git runs several times a version
@@ -15,10 +14,6 @@ test("after finish, start opens a new one from today's commit; typed again on on
 	await shop.start();
 	await shop.finish();
 	expect(shop.records.experiments.get(1)?.state).toBe("ended");
-	// V5-m4: its setup row says it is a new experiment from exp:1's file, never exp:1 itself
-	shop.write(FILE.replace("words 2-12", "wordz"));
-	expect((await shop.start()).exit).toBe(2);
-	expect(Overview.of(shop.records).setups?.[0]?.after).toBe(1);
 	shop.write(FILE);
 	// nothing committed since: the same commit, another experiment all the same
 	const same = await shop.start();

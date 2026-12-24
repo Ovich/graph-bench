@@ -38,9 +38,7 @@ test("schema 11 with an experiment at work and a draft: none of them on 12, the 
 		graph: "agent",
 		at: clock().toISOString(),
 		done: 1,
-		drafted: { at: clock().toISOString() },
-		questions: { written: 0, of: 1, better: 0, mustNotWorsen: 0 },
-		budget: {},
+		questions: { written: 0, of: 1 },
 	});
 	for (const mark of Object.values(LINE_MARKS)) before.meta.set(mark, "[]");
 	const kept = (records: Records) => ({

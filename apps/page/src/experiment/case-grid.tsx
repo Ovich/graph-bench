@@ -185,6 +185,8 @@ export const CaseGrid = memo(function CaseGrid(props: {
 	isCompact: boolean;
 	/** The line at work runs it (runs-cases-waves#D33). */
 	isInRound: boolean;
+	/** What the right answer is there is unclear, its file says. */
+	isDisputed: boolean;
 	/** The pair open, when it is one of these. */
 	shown?: string;
 	onPair: (pair: string) => void;
@@ -208,6 +210,14 @@ export const CaseGrid = memo(function CaseGrid(props: {
 						{summary?.unstable && <Unstable />}
 					</span>
 					{summary?.picked && <Tag>picked</Tag>}
+					{props.isDisputed && (
+						<Tag
+							tone="wait"
+							title="It is unclear what the right answer is here"
+						>
+							disputed
+						</Tag>
+					)}
 				</span>
 				{props.isInRound && <span className="round-word">in this round</span>}
 				<span className="delta">

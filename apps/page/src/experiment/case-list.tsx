@@ -224,10 +224,12 @@ export function useCaseChoice(
 		};
 	const ranks = opened.current.ranks?.at;
 	const waves = useMemo(() => {
-		const kept = Map.groupBy(
+		const kept: Map<string, PairRow[]> = Map.groupBy(
 			pairsKept(filter, pairs, cases),
 			(row) => row.case,
 		);
+		// played, and none of them replayed yet
+		if (!pairs.length) for (const { case: name } of cases) kept.set(name, []);
 		const rankOf = (name: string) => ranks?.get(name) ?? ranks?.size ?? 0;
 		return inWaves(
 			[...kept].sort(([one], [other]) => rankOf(one) - rankOf(other)),
@@ -360,8 +362,9 @@ const countedWordsOf = (
 		? `${casesWordsOf(cases - picked, conversations)}, ${picked} picked`
 		: `${casesWordsOf(cases, conversations)}${picked ? ", picked" : ""}`;
 
-/** The room `picked` takes after a case's name. */
+/** The room `picked` takes after a case's name, and `disputed`. */
 const PICKED_WORD = 56;
+const DISPUTED_WORD = 66;
 /** A case's paired difference, and the room between two columns. */
 const DELTA = 58;
 const GAP = 6;
@@ -384,6 +387,8 @@ export function CaseList(props: {
 	isEnded?: boolean;
 	a: string;
 	b: string;
+	/** Those where what the right answer is is unclear. */
+	disputed: readonly string[];
 	/** What its pairs with no answer yet say. */
 	unanswered: Unanswered;
 	questions: ReadonlyMap<string, RubricCriterion>;
@@ -422,9 +427,13 @@ export function CaseList(props: {
 		);
 	}, [shown, b, band]);
 	const isOriginal = a === b;
-	// the original's own list holds every case from the moment it is played: those with no replay asked are its rest
+	// the original's own list holds every case from the moment it is played; once replays are asked, those left out are its rest
 	const untried = isOriginal
-		? cases.filter(({ case: name }) => !pairs.some((row) => row.case === name))
+		? !pairs.length
+			? []
+			: cases.filter(
+					({ case: name }) => !pairs.some((row) => row.case === name),
+				)
 		: (props.untried ?? []);
 	// of the original, a replay left over is read on nothing
 	const readings = readingsOf(pairs);
@@ -432,7 +441,8 @@ export function CaseList(props: {
 	const picked = cases.filter((each) => each.picked);
 	const first = Math.max(
 		nameWidthOf([...cases, ...untried].map((each) => each.case)) +
-			(picked.length ? PICKED_WORD : 0),
+			(picked.length ? PICKED_WORD : 0) +
+			(props.disputed.length ? DISPUTED_WORD : 0),
 		leadWidthOf(a, b),
 	);
 	const answersLeast = isOriginal
@@ -465,8 +475,12 @@ export function CaseList(props: {
 				? props.mainQuestion
 				: undefined;
 	const counted = pairs.filter((row) => !row.onLaterRubric);
-	const caseCount = new Set(counted.map((row) => row.case)).size;
-	const laterCount = new Set(pairs.map((row) => row.case)).size - caseCount;
+	const caseCount = pairs.length
+		? new Set(counted.map((row) => row.case)).size
+		: cases.length;
+	const laterCount = pairs.length
+		? new Set(pairs.map((row) => row.case)).size - caseCount
+		: 0;
 	/** What a round under way runs is the newest wave. */
 	const newest = Math.max(0, ...waves.map(({ n = 0 }) => n));
 	const hasUntried = untried.length > 0 && "all" in filter;
@@ -566,6 +580,7 @@ export function CaseList(props: {
 								isInRound={
 									inRound.includes(name) && (n === undefined || n === newest)
 								}
+								isDisputed={props.disputed.includes(name)}
 								{...(rows.some(({ id }) => id === shown) ? { shown } : {})}
 								onPair={props.onPair}
 							/>

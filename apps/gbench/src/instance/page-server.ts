@@ -33,10 +33,7 @@ import {
 	versionReplaysResponse,
 } from "./comparison-route";
 import { answerVerb } from "./control-api";
-import {
-	experimentsOverviewResponse,
-	setupResponse,
-} from "./experiments-route";
+import { experimentsOverviewResponse } from "./experiments-route";
 import type { InstanceLifetime } from "./lifetime";
 import {
 	activityResponse,
@@ -308,12 +305,8 @@ export function servePage(options: PageServerOptions) {
 					return Response.json(checkouts.recording());
 				}),
 			},
-			// node-replay T10: the overview and an experiment's setup; read-only
+			// node-replay T10: the overview; read-only
 			"/api/experiments": forPage(() => experimentsOverviewResponse(records)),
-			"/api/experiments/:n/setup": forPage(
-				({ params }: Bun.BunRequest<string>) =>
-					ownNumbers(params.n, () => setupResponse(records, params.n)),
-			),
 			// a version before any judge was asked: its replays beside the original's
 			"/api/experiments/:n/versions/:version": forPage(
 				({ params }: Bun.BunRequest<string>) =>

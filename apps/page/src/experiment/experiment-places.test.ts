@@ -8,12 +8,10 @@ import {
 	rowOfPlace,
 } from "./experiment-page";
 import {
-	draftAddressOf,
 	experimentAddressOf,
 	experimentsPlaceOf,
 	isExperimentsAddress,
 	LABS_ADDRESS,
-	setupAddressOf,
 } from "./experiment-places";
 import {
 	keptShares,
@@ -55,20 +53,8 @@ test("an experiment, a comparison of it and a pair open at what the bench prints
 	}
 });
 
-test("the other places: every experiment, a setup, the labels, a sample's run, the labs; a lab's bare name stays a lab", () => {
+test("the other places: every experiment, the labels, a sample's run, the labs; a lab's bare name stays a lab", () => {
 	expect(experimentsPlaceOf("").screen).toBe("overview");
-	expect(experimentsPlaceOf(setupAddressOf(1, 2))).toEqual({
-		screen: "setup",
-		experiment: 1,
-		rubric: 2,
-	});
-	// a draft by its file, whatever its name holds
-	const file = "experiments/a b/exp:1 100%.yaml";
-	expect(experimentsPlaceOf(draftAddressOf(file))).toEqual({
-		screen: "draft",
-		file,
-	});
-	expect(isExperimentsAddress(draftAddressOf(file))).toBe(true);
 	expect(experimentsPlaceOf("exp:2/calibration").screen).toBe("calibration");
 	const id = "exp:1/c1/v2/3";
 	expect(experimentsPlaceOf(id)).toEqual({ screen: "sample", id });
@@ -79,6 +65,19 @@ test("the other places: every experiment, a setup, the labels, a sample's run, t
 	});
 	expect(isExperimentsAddress("tone-fix")).toBe(false);
 	expect(isExperimentsAddress("")).toBe(false);
+});
+
+test("an address kept from a page there is no more lands: a setup's on its experiment, a draft's on the list", () => {
+	for (const setup of ["exp:3/setup", "exp:3/setup/rubric:2"]) {
+		expect(experimentsPlaceOf(setup)).toEqual({
+			screen: "experiment",
+			experiment: 3,
+		});
+		expect(isExperimentsAddress(setup)).toBe(true);
+	}
+	const draft = "setup:experiments/a b/exp:1 100%.yaml";
+	expect(experimentsPlaceOf(draft)).toEqual({ screen: "overview" });
+	expect(isExperimentsAddress(draft)).toBe(true);
 });
 
 test("an experiment's address opens its versions alone: none is chosen for the person", () => {

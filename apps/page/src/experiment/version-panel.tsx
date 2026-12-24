@@ -464,6 +464,7 @@ export function VersionPanel(props: {
 						ask={ask || undefined}
 						a={a}
 						b={name}
+						disputed={detail.experiment.disputed}
 						unanswered={unansweredIn(experiment, detail)}
 						questions={questions}
 						mainQuestion={mainQuestionOf(detail)}

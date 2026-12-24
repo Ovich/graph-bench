@@ -17,6 +17,7 @@ test("a case's name in the cases grid breaks after its underscores only", async 
 			unanswered="not judged yet"
 			isCompact={false}
 			isInRound={false}
+			isDisputed={false}
 			onPair={() => {}}
 		/>,
 	);

@@ -23,7 +23,6 @@ const listed = (
 			experiments={experiments}
 			setups={setups}
 			onExperiment={() => {}}
-			onDraft={() => {}}
 			now={NOW}
 		/>,
 	);
@@ -137,7 +136,6 @@ test("an experiment's cases are counted in the list as at its head", () => {
 						experiment={counted}
 						onPlace={() => {}}
 						onShown={() => {}}
-						onAddress={() => {}}
 					/>,
 				),
 			),
@@ -145,7 +143,7 @@ test("an experiment's cases are counted in the list as at its head", () => {
 	}
 });
 
-test("every line opens, none unfolds; two asking the same are told apart by their number (W-12)", () => {
+test("every experiment opens, a draft and nothing unfolds; two asking the same are told apart by their number (W-12)", () => {
 	const html = listed(
 		[
 			{ ...experiment, n: 3 },
@@ -156,8 +154,8 @@ test("every line opens, none unfolds; two asking the same are told apart by thei
 	expect(html).not.toContain("aria-expanded");
 	expect(
 		html.match(/<button[^>]*data-component="ExperimentLine"/g),
-	).toHaveLength(3);
-	expect(html).toContain('data-line="setup:experiments/intake.yaml"');
+	).toHaveLength(2);
+	expect(html).toContain('data-line="experiments/intake.yaml"');
 	expect(textOf(html)).toContain("exp:3 Is the reply warmer?");
 	expect(textOf(html)).toContain("exp:2 Is the reply warmer?");
 });

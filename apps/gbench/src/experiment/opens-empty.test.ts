@@ -525,12 +525,10 @@ test("V1-36: a draft counts each question written once, those at the final step 
 	expect(Overview.setupsOf(shop.records)[0]?.questions).toEqual({
 		written: 5,
 		of: 5,
-		better: 2,
-		mustNotWorsen: 3,
 	});
 });
 
-test("a file refused stays on the page as it was written, its step with it", async () => {
+test("a file refused stays on the page as it was written", async () => {
 	const shop = shopOf({ conversations: 1 });
 	writeFileSync(
 		join(shop.folder, "experiment.yaml"),
@@ -540,8 +538,6 @@ test("a file refused stays on the page as it was written, its step with it", asy
 	const [setup] = Overview.of(shop.records).setups ?? [];
 	expect(setup).toMatchObject({
 		graph: "shop",
-		step: "write",
 		done: 1,
-		drafted: { at: expect.any(String) },
 	});
 });

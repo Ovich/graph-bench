@@ -40,6 +40,7 @@ function Listed(props: {
 			inRound={props.inRound}
 			a="original"
 			b="v1"
+			disputed={[]}
 			unanswered="not judged yet"
 			questions={new Map()}
 			choice={props.filter ? { ...choice, filter: props.filter } : choice}
