@@ -899,11 +899,9 @@ for (const [width, height] of [
 				await page.emulateMedia({ colorScheme });
 				await page.waitForTimeout(200);
 				const seen = await read();
-				// the first question's word, from its interval alone; at 1536 what changed goes under it
+				// what it changed, how many cases it was tried on, then its word (runs-cases-waves#D37)
 				expect(seen.inList).toMatch(
-					width === 1536
-						? /^v1\W*(better|worse|can't tell)it says/
-						: /(better|worse|can't tell)$/,
+					/^v1it says.*\d+ of \d+\W*(better|worse|can't tell|first look)$/,
 				);
 				expect(seen.resultsOver).toBeLessThanOrEqual(1);
 				expect(seen.cut).toEqual([]);
@@ -912,7 +910,7 @@ for (const [width, height] of [
 				expect(seen.results).toMatch(/[+−]?\d+ to [+−]?\d+/);
 				// of those recorded, as show counts them
 				expect(seen.cases[0]).toMatch(/\d+ of \d+ cases/);
-				expect(seen.cases[1]).toMatch(/\d+ cases · \d+ replays? each/);
+				expect(seen.cases[1]).toMatch(/\d+ judged · \d+ not tried by v1/);
 				expect(seen.results).not.toContain("To improve");
 				expect(seen.results).toContain("Must not get worse");
 				expect(seen.results).not.toContain("%");
