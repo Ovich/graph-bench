@@ -110,11 +110,34 @@ const CODE_FRAME = /^(?:>\s*)?\d*\s*\|/;
 /** The frame's line the error points at, its gutter (`> 1 | `) matched to be left out. */
 const MARKED_FRAME_LINE = /^>\s*\d+\s*\|\s?/;
 
-/** The log's lines since its server started, its header (`# <time> <command>`) left out; none where it can't be read. */
-function logLinesOf(log: string | undefined): string[] {
+/** Node's own word for the error under another, as it prints one: `[cause]: Error: …`, the deepest last. */
+const CAUSE = /^\[cause\]:\s*(.+?)(?:\s*\{)?$/;
+/** A line that opens on the error's name, or, as Python ends a traceback, on its class by its module. */
+const NAMED_ERROR = /^\w*(?:Error|Exception)\b|^(?:\w+\.)+[A-Z]\w*: /;
+
+/** Why a server still up answered an error: what its log says since `from` bytes, the deepest cause where it gives one. */
+export function answeredErrorIn(
+	log: string | undefined,
+	from: number,
+): string | undefined {
+	const said = logLinesOf(log, from).filter((line) => !CODE_FRAME.test(line));
+	const line =
+		said.map((each) => CAUSE.exec(each)?.[1]).findLast(Boolean) ??
+		said.findLast((each) => NAMED_ERROR.test(each));
+	return line && shortened(line.replace(/\s*\{$/, ""));
+}
+
+/** How far a server's log is written, to read later what it says from then on. */
+export const logSizeOf = (log: string | undefined): number =>
+	log && existsSync(log) ? statSync(log).size : 0;
+
+/** The log's lines since its server started, or since `from` bytes, its header (`# <time> <command>`) left out; none where it can't be read. */
+function logLinesOf(log: string | undefined, from = 0): string[] {
 	if (!log) return [];
 	try {
-		return readFileSync(log, "utf8")
+		return readFileSync(log)
+			.subarray(from)
+			.toString("utf8")
 			.replace(COLOUR, "")
 			.split("\n")
 			.map((line) => line.trim())
