@@ -911,6 +911,15 @@ test("D40: left open on a version, the page opens the next as it starts, Back re
 			hasStarted = true;
 			await expect(page).toHaveURL(/#exp:1\/v4$/);
 			await expect(row).toHaveAttribute("aria-current", "true");
+			await row.click();
+			await expect(page, "pressed as the page goes there").toHaveURL(
+				/#exp:1\/v4$/,
+			);
+			await page.waitForTimeout(1_000);
+			await row.click();
+			await expect(page, "pressed later, it closes").toHaveURL(/#exp:1$/);
+			await page.goBack();
+			await expect(page).toHaveURL(/#exp:1\/v4$/);
 			await page.goBack();
 			await expect(page).toHaveURL(/#exp:1\/v3$/);
 			await page.waitForTimeout(1_000);
