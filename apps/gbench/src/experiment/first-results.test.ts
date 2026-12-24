@@ -104,7 +104,7 @@ test("rule 4: a loss named after it was drawn stays in the count; one picked fir
 	);
 	expect(beside.text).toMatch(/better +says when: 11 of 11 cases up/);
 	expect(beside.text).toContain(
-		"\n  r12, picked: says when 4 replays better, 0 worse · kind 4 replays the same",
+		"\n  r12, picked: says when 4 replays better, 0 worse · kind no change",
 	);
 	expect(
 		seen(other).comparisons[0]?.verdicts.find(

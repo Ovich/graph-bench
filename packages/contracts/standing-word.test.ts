@@ -38,7 +38,7 @@ test("under six conversations: how its replays went, or why nothing was read, in
 		fewWordsOf({ replays: { better, same, worse } });
 	expect(went(8, 1, 1)).toBe("8 replays better, 1 worse");
 	expect(went(1, 0, 0)).toBe("1 replay better, 0 worse");
-	expect(went(0, 3, 0)).toBe("3 replays the same");
+	expect(went(0, 3, 0)).toBe("no change");
 	expect(fewWordsOf({})).toBe("nothing to read on any case");
 	expect(fewWordsOf({ noVerdict: "the reader x finds nothing" })).toBe(
 		"the reader x finds nothing",

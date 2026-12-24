@@ -88,13 +88,14 @@ export const fewWordsOf = ({
 		? replaysWentWords(replays)
 		: "nothing to read on any case");
 
-/** `8 replays better, 1 worse`; none either way, `3 replays the same`. */
-export function replaysWentWords({ better, worse, same }: ReplaysWent): string {
-	const counted = (n: number) => `${n} ${n === 1 ? "replay" : "replays"}`;
-	return better + worse
-		? `${counted(better)} better, ${worse} worse`
-		: `${counted(same)} the same`;
-}
+/** Under six cases, no replay went either way: said so, never `0 better, 0 worse`. */
+export const NO_CHANGE = "no change";
+
+/** `8 replays better, 1 worse`; `no change` where none went either way. */
+export const replaysWentWords = ({ better, worse }: ReplaysWent): string =>
+	better + worse
+		? `${better} ${better === 1 ? "replay" : "replays"} better, ${worse} worse`
+		: NO_CHANGE;
 
 /** How the second version stands against the first on one criterion; on fewer cases than it needs, "too few cases" (node-replay#D16). */
 export type CriterionStanding =

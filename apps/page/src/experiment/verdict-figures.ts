@@ -2,6 +2,7 @@
 import {
 	type CriterionGrader,
 	type CriterionVerdict,
+	NO_CHANGE,
 	type OverviewVerdict,
 	type StandingWord,
 	scoreSpanWordsOf,
@@ -45,7 +46,10 @@ export function resultOf(
 		return { word: "judging", mark: "·", tone: "plain" };
 	if (replays)
 		return {
-			word: `${replays.better} better, ${replays.worse} worse`,
+			word:
+				replays.better + replays.worse
+					? `${replays.better} better, ${replays.worse} worse`
+					: NO_CHANGE,
 			mark: "",
 			tone: "plain",
 		};

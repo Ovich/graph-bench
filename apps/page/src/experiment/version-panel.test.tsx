@@ -174,6 +174,9 @@ test("under six conversations a version's row says how its replays went, with no
 	);
 	expect(row).not.toContain("NoiseBand");
 	expect(row).not.toMatch(/<[ib] style/);
+	expect(
+		resultOf({ ...few, replays: { better: 0, same: 3, worse: 0 } }).word,
+	).toBe("no change");
 	// from the sixth on, the interval's word alone, its band beside it whatever it holds
 	const six = rowWith([{ ...tone, spread: { low: 0, high: 1 } }]);
 	expect(textOf(six)).toBe("v2 warmer words ▲ better");

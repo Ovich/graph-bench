@@ -1503,9 +1503,11 @@ test("V5-4 parity: a result on too few cases, said by show and on the page (/api
 	for (const verdict of few) {
 		// the page's columns say they are replays, show's line does itself
 		const { better, worse } = verdict.replays ?? {};
-		expect(resultOf(verdict).word).toBe(`${better} better, ${worse} worse`);
+		expect(resultOf(verdict).word).toBe(
+			better || worse ? `${better} better, ${worse} worse` : "no change",
+		);
 		const said = fewWordsOf(verdict);
-		expect(said).toMatch(/^\d+ replays? (better, \d+ worse|the same)$/);
+		expect(said).toMatch(/^(\d+ replays? better, \d+ worse|no change)$/);
 		expect(shown).toContain(`  ${verdict.reading}: ${said}`);
 	}
 }, 60_000);
