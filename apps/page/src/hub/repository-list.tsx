@@ -3,6 +3,7 @@
 // Last run, Experiments, On disk; never the experiments' columns.
 import type { ProjectEntry, ProjectsExperiments } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
+import { budgetOf } from "../lib/amount-words";
 import { PathBreaks } from "../lib/path-breaks";
 import { agoWords, sizeWords } from "./index-words";
 
@@ -107,6 +108,10 @@ function experimentsWords(
 /** What a row says of what its records would not give: never "none" nor "no cap" (F8). */
 const UNREAD = "couldn't be read";
 
+/** In cents; a spend under one is said so, never as none (F15). */
+const spentOf = (dollars: number) =>
+	dollars > 0 && dollars < 0.01 ? "< $0.01" : budgetOf(dollars);
+
 function Budget({
 	budget,
 	isUnread,
@@ -123,7 +128,7 @@ function Budget({
 			<i>
 				<b style={{ width: `${Math.round(share * 100)}%` }} />
 			</i>
-			${budget.spent.toFixed(2)} of ${budget.dollars.toFixed(2)}
+			{spentOf(budget.spent)} of {budgetOf(budget.dollars)}
 		</span>
 	);
 }
