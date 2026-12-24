@@ -8,9 +8,9 @@
 //     only when one half lies outside it, worse already when it does at 95 %;
 //  3. single and programmatic: per case, the second version's mean grade (pass rate) minus the first's, with a t interval
 //     whose variance is floored (intervals.ts); better only when nothing lies outside it on the other side of 0, worse already when it does not at 95 %;
-//  2–3: on fewer than six a criterion reads "too few cases", told by how many of its replays went better and worse
-//     (runs-cases-waves#D7); from the sixth, by its interval alone;
-//  a case picked by name counts in none of it: its replays are told beside (runs-cases-waves#D5);
+//  2–3: on fewer than six a criterion reads "too few cases" (runs-cases-waves#D7); from the sixth, by its interval alone;
+//  a case picked by name counts as any other; beside it all, how many replays went better, the same and worse, each by its
+//     own way, which decides nothing (runs-cases-waves#D38);
 //  4. per-case paired deltas, lowest first, say where it went worse;
 //  5. a guardrail is breached when its cases go down clearly more often than up (two-sided sign test, 5 %); else it says
 //     what was seen, never "held": no drop, or so many down, and how many would breach it; with no case it is not checked;
@@ -51,18 +51,6 @@ const POSITION_CONSISTENT_LEAST = 0.7;
 const RETEST_WITHIN_ONE_LEAST = 0.8;
 
 type CaseValue = { case: string; delta: number };
-
-/** The pairs a verdict counts, and those of the cases picked by name, told beside it. */
-export function countedApart<Of extends { case: string }>(
-	{ picked = [] }: Pick<ComparisonSetup, "picked">,
-	pairs: readonly Of[],
-): { counted: Of[]; picked: Of[] } {
-	const isPicked = (pair: Of) => picked.includes(pair.case);
-	return {
-		counted: pairs.filter((pair) => !isPicked(pair)),
-		picked: pairs.filter(isPicked),
-	};
-}
 
 /** What a verdict counts: a value a thread, the mean of its cases'. */
 const countedOf = (
@@ -534,12 +522,10 @@ const verdictsKept = new WeakMap<
 >();
 
 function verdictsWorkedOut(
-	whole: ComparisonSetup,
+	setup: ComparisonSetup,
 	judgements: readonly JudgementRecord[],
 	filesToCome: ReadonlySet<string>,
 ): CriterionVerdict[] {
-	const apart = countedApart(whole, whole.pairs);
-	const setup = { ...whole, pairs: apart.counted };
 	return setup.criteria.map((question) => {
 		const { name, grader, nodes, guardrail } = question;
 		const input = {
@@ -549,29 +535,16 @@ function verdictsWorkedOut(
 			filesToCome,
 		};
 		const answered = answeredOf(input);
-		const noVerdict = whole.silent?.find((each) => each.reading === name)?.why;
-		const readIn = (its: QuestionAnswers) =>
-			VERDICT_BY_GRADER[grader](its) as ReturnType<typeof gradedVerdict> & {
-				identical?: number;
-			};
-		const { deltas, replayMoves, selfCheck, ...read } = readIn(input);
+		const noVerdict = setup.silent?.find((each) => each.reading === name)?.why;
+		const { deltas, replayMoves, selfCheck, ...read } = VERDICT_BY_GRADER[
+			grader
+		](input) as ReturnType<typeof gradedVerdict> & { identical?: number };
 		const counted = countedOf(setup, deltas);
-		const onPicked = apart.picked.length
-			? readIn({ ...input, setup: { ...whole, pairs: apart.picked } })
-			: undefined;
-		const picked = onPicked?.replayMoves.length
-			? {
-					...replaysWentOf(onPicked.replayMoves),
-					deltas: sortedDeltas(onPicked.deltas),
-				}
-			: undefined;
 		const identicalCases = identicalCasesOf(input);
 		const moved = {
 			up: counted.filter((delta) => delta > 0).length,
 			down: counted.filter((delta) => delta < 0).length,
 		};
-		const isFew = !setup.selfCheck && counted.length < CONVERSATIONS_LEAST;
-		const moves = apart.counted.length ? replayMoves : onPicked?.replayMoves;
 		return {
 			reading: name,
 			grader,
@@ -582,14 +555,14 @@ function verdictsWorkedOut(
 			needed: CONVERSATIONS_LEAST,
 			moved,
 			standing: "not judged yet" as CriterionStanding,
-			// on picked cases alone, or with every answer in and none of a case counted: no word will come
-			...(!counted.length &&
-			((picked && !apart.counted.length) || answered.count >= answered.of)
+			// with every answer in and none of a case counted, no word will come
+			...(!counted.length && answered.count >= answered.of
 				? { standing: "too few cases" as const }
 				: {}),
 			...read,
-			...(isFew && moves?.length ? { replays: replaysWentOf(moves) } : {}),
-			...(picked ? { picked } : {}),
+			...(replayMoves.length && !setup.selfCheck
+				? { went: replaysWentOf(replayMoves) }
+				: {}),
 			...(noVerdict ? { noVerdict } : {}),
 			...(guardrail && !setup.selfCheck
 				? guardrailOf(moved, counted.length)
@@ -604,11 +577,9 @@ function verdictsWorkedOut(
 	});
 }
 
-/** The pairs a case has, over those counted. */
-export const pairsACase = (setup: ComparisonSetup): number => {
-	const { counted } = countedApart(setup, setup.pairs);
-	return counted.length / new Set(counted.map((pair) => pair.case)).size;
-};
+/** The pairs a case has. */
+export const pairsACase = ({ pairs }: ComparisonSetup): number =>
+	pairs.length / new Set(pairs.map((pair) => pair.case)).size;
 
 /**
  * T14: each verdict beside the original's own spread on its question, the A/A comparison's band around no change (C3-5,
@@ -635,8 +606,12 @@ export function besideSpread(
 				itself.setup,
 				aa.deltas.filter((each) => cases.has(each.case)),
 			);
-		// one no judge has said anything of has its band too: only few answers have none (runs-cases-waves#D5)
-		if (!counted || counted.length < CONVERSATIONS_LEAST || verdict.replays)
+		// one no judge has said anything of has its band too: only few answers have none
+		if (
+			!counted ||
+			counted.length < CONVERSATIONS_LEAST ||
+			(verdict.went && verdict.n < CONVERSATIONS_LEAST)
+		)
 			return verdict;
 		const { confidence } = itself.setup;
 		if (verdict.grader === "pairwise")

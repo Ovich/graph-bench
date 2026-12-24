@@ -1,0 +1,115 @@
+import { join } from "node:path";
+import { expect, type Page, test } from "@playwright/test";
+import { openedOn, overOf } from "./moments-page";
+import { MOMENTS, numberOf, partAnswerOf } from "./part-of-the-cases";
+
+// A version tried on part of the cases, at each moment of the drawing and at the results it doesn't show, at the two sizes
+// that decide, light and dark (runs-cases-waves#D37, #D35, #D38, #D39). The answers are stood in for.
+test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
+
+const VIEWPORTS = [
+	{ width: 1920, height: 950 },
+	{ width: 1536, height: 730 },
+];
+
+const opened = (page: Page, visit: (url: string) => Promise<void>) =>
+	openedOn(page, visit, undefined, partAnswerOf);
+const panelOf = (page: Page) => page.getByTestId("panel-version");
+const numbersOf = (page: Page) =>
+	panelOf(page).locator('[data-line="says the date"] .xp-count');
+
+/** What the head's line says at each moment. */
+const SAID: Record<keyof typeof MOMENTS, RegExp> = {
+	start: /^Replaying v1 on 2 of 12 cases: 3 of 6 replaysfor 0:\d\d$/,
+	first:
+		/^Done: v1 on 2 of 12 cases, a first look\.10 cases not tried\. About six more would tell if it holds\./,
+	more: /^Replaying v1 on six more cases: 7 of 18 replaysfor 0:\d\d$/,
+	eight:
+		/^Done: v1 is better, on 8 of 12 cases\.4 cases not tried\. They would tell how firm that is\./,
+	two: /^Done: v2 on 2 of 12 cases, a first look\./,
+	against:
+		/^Done: v2 is worse than v1, on 8 of 12 cases\.Next: another version, or v2 on the other 4 cases\./,
+	"no-gain":
+		/^Done: v1 on 8 of 16 cases, no clear gain\.Next: another version, or v1 on the other 8 cases\./,
+	worse:
+		/^Done: v1 is worse, on 8 of 16 cases\.Next: another version, or v1 on the other 8 cases\./,
+	"not-judged":
+		/^Done: v1 is better, on 8 of 16 cases\.3 cases not judged yet\. 5 cases not tried\. They would tell how firm that is\./,
+	sixty: /^Done: v1 is better, on 23 of 60 cases\.37 cases not tried\./,
+};
+
+test("each moment at 1920 and 1536, light and dark: its line, nothing cut, nothing sideways, a square a case", async ({
+	page,
+}) => {
+	test.setTimeout(110_000);
+	await opened(page, async (url) => {
+		for (const viewport of VIEWPORTS) {
+			await page.setViewportSize(viewport);
+			for (const [moment, { cases }] of Object.entries(MOMENTS)) {
+				const at = `${moment} ${viewport.width}`;
+				await page.goto(
+					`${url}#exp:${numberOf(moment)}/${moment === "against" ? "v2" : "v1"}`,
+				);
+				await expect(
+					panelOf(page).locator("[data-pair]").first(),
+					at,
+				).toBeAttached();
+				await expect(page.getByTestId("now-line"), at).toHaveText(
+					SAID[moment] ?? "",
+				);
+				await expect(
+					panelOf(page).locator('[data-component="CaseCover"] i'),
+					at,
+				).toHaveCount(cases);
+				await expect.poll(() => overOf(page), { message: at }).toEqual([]);
+				for (const colorScheme of ["light", "dark"] as const) {
+					await page.emulateMedia({ colorScheme });
+					await page.screenshot({
+						path: join(
+							process.env.GBENCH_PICTURES ?? test.info().outputPath(),
+							`${moment}-${viewport.width}-${colorScheme}.png`,
+						),
+					});
+				}
+			}
+		}
+	});
+});
+
+test("two picked cases, then six more: every one counts, a row adds up to the replays judged, a number opens the cases that have such a replay", async ({
+	page,
+}) => {
+	test.setTimeout(60_000);
+	await opened(page, async (url) => {
+		const head = panelOf(page).locator(
+			'[data-component="CriterionGrid"] .dg-head',
+		);
+		await page.goto(`${url}#exp:${numberOf("first")}/v1`);
+		await expect(numbersOf(page)).toHaveText(["1", "5"]);
+		await expect(head).toContainText("Criterion 6 replays");
+		await expect(head).toContainText("on 2 of 12 cases");
+		await page.goto(`${url}#exp:${numberOf("eight")}/v1`);
+		await expect(numbersOf(page)).toHaveText(["1", "11", "12"]);
+		await expect(head).toContainText("Criterion 24 replays");
+		await expect(head).toContainText("on 8 of 12 cases");
+		await expect(panelOf(page).locator(".cases-h")).toContainText(
+			"8 judged, 2 of them picked · 4 not tried by v1",
+		);
+		await expect(
+			panelOf(page).getByText("picked", { exact: true }),
+		).toHaveCount(2);
+		await numbersOf(page).first().click();
+		await expect(panelOf(page).locator(".xp-case")).toHaveCount(1);
+		await expect(panelOf(page).locator(".xp-case .case-went")).toHaveText(
+			"worse",
+		);
+		await numbersOf(page).first().click();
+		await expect(panelOf(page).locator(".xp-case")).toHaveCount(8);
+		await panelOf(page)
+			.getByRole("button", { name: "4 not tried by v1" })
+			.click();
+		await expect(
+			panelOf(page).locator('[data-stand="not tried"]'),
+		).toBeInViewport();
+	});
+});

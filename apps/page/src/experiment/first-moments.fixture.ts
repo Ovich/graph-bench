@@ -107,13 +107,13 @@ export function firstMoment(moment: Moment, now = Date.now()): FirstMoment {
 		? {
 				at: 3,
 				words: "original judged",
-				done: isAt("ready") ? 27 : 12,
-				of: 27,
-				unit: "judgments",
+				done: isAt("ready") ? 9 : 4,
+				of: 9,
+				unit: "replays judged",
 				start,
 				times: [
 					times(1, 9, 9, 190, 130),
-					isAt("ready") ? times(3, 27, 27, 80, 30) : times(3, 12, 27, 14),
+					isAt("ready") ? times(3, 9, 9, 80, 30) : times(3, 4, 9, 14),
 				],
 			}
 		: isAt("replay")
@@ -133,7 +133,7 @@ export function firstMoment(moment: Moment, now = Date.now()): FirstMoment {
 		moment === "replay"
 			? { doing: "replaying", done: 5, of: 9, startedAt: ago(20) }
 			: moment === "judge"
-				? { doing: "judging", done: 12, of: 27, startedAt: ago(14) }
+				? { doing: "judging", done: 4, of: 9, startedAt: ago(14) }
 				: undefined;
 	const experiment: OverviewExperiment = {
 		n: 1,

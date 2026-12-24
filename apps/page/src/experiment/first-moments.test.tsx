@@ -28,7 +28,14 @@ const nothing = () => {};
 function Screen({ overview, detail }: FirstMoment) {
 	const [experiment] = overview.experiments;
 	const [original] = experiment?.versions ?? [];
-	const choice = useCaseChoice("m", detail?.pairs ?? [], detail?.cases ?? []);
+	const choice = useCaseChoice(
+		"m",
+		detail?.pairs ?? [],
+		detail?.cases ?? [],
+		undefined,
+		undefined,
+		true,
+	);
 	if (!experiment || !original || !detail) return <NoExperimentPage />;
 	return (
 		<>
@@ -80,9 +87,9 @@ test("the head's line: the person's turn with what to say to the agent, what goe
 		play: "Recording your app 2 recorded, 1 running · for 1:40",
 		budget:
 			"Your turn Tell your agent how much it may spend. Replays run your app again and cost money: about $0.020 for these 3 cases. copy for your agent",
-		replay: "Replaying the original: 5 of 9 for 20 s",
+		replay: "Replaying the original: 5 of 9 replays for 20 s",
 		ask: "Next: the criteria to judge by Your agent writes them from the answers below. You can read them and change them.",
-		judge: "Judging: 12 of 27 for 14 s",
+		judge: "Judging: 4 of 9 replays judged for 14 s",
 		ready: "Done: the original is judged on 3 cases Next is v1: one change.",
 	});
 	// how much is the person's to say, never the bench's
@@ -149,14 +156,14 @@ test("a judging of the original that stopped half way says so at its head too, n
 			at: 3 as const,
 			done: 26,
 			of: 70,
-			unit: "judgments" as const,
-			words: "judging original · 26 of 70 judgments, stopped",
+			unit: "replays judged" as const,
+			words: "judging original · 26 of 70 replays judged, stopped",
 		},
 	}));
 	const { nextToCome: _, ...left } = experiment;
 	expect(goingOnIn({ ...left, versions }, Date.now())).toEqual({
 		what: "Judging stopped",
-		far: "26 of 70 judgments",
+		far: "26 of 70 replays judged",
 	});
 	// what is left of it was given up: judged on the answers there are
 	expect(goingOnIn({ ...experiment, versions }, Date.now())?.what).toStartWith(
@@ -175,8 +182,7 @@ test("the first version's line stopped for the person: their turn, in the same l
 			halt: { cause, next, who: "person" as const },
 		},
 	});
-	const saidOf = (at: typeof experiment) =>
-		goingOnIn(at, Date.now(), "gbench://shop-bot/exp:1");
+	const saidOf = (at: typeof experiment) => goingOnIn(at, Date.now());
 	const refused = stoppedBy(
 		"over the project's cap: 6 replays (est. $0.060); nothing sent",
 		"gbench budget 2.40 --ok '<their words>'",
@@ -185,7 +191,7 @@ test("the first version's line stopped for the person: their turn, in the same l
 		isYourTurn: true,
 		what: "Tell your agent how much more it may spend.",
 		far: "v1 waits: its replays need a budget of $2.40.",
-		ask: "You may spend up to $… to try v1: gbench://shop-bot/exp:1",
+		ask: { sentence: "You may spend up to $… to try v1" },
 	});
 	expect(
 		saidOf(stoppedBy("no spending cap set", "gbench budget <dollars> --ok ''")),
@@ -233,7 +239,7 @@ test("at most two kinds of shadow at once, each gone once something stands there
 	expect(shadowsAt("ask")).toEqual([questions]);
 	expect(shadowsAt("judge")).toEqual([]);
 	expect(wordsOf(htmlAt("ready"))).toContain(
-		"v1 comes next: one change, on the same cases original your app as it is today",
+		"v1 one change, on the same cases comes next original your app as it is today",
 	);
 	expect(wordsOf(htmlAt("ask"))).not.toContain("v1 comes next");
 });

@@ -1,0 +1,31 @@
+/* CaseCover: a square a case, on further lines where they are many */
+.case-cover {
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: 3px;
+	min-width: 0;
+	vertical-align: middle;
+}
+.case-cover i {
+	flex: none;
+	box-sizing: border-box;
+	width: 9px;
+	height: 9px;
+	border: 1px solid var(--mute);
+	border-radius: 2px;
+}
+.case-cover.large i {
+	width: 14px;
+	height: 14px;
+	border-radius: 3px;
+}
+.case-cover .done {
+	background: var(--mute);
+}
+.case-cover .now {
+	border-color: var(--acc);
+	background: var(--acc);
+}
+.case-cover .open {
+	border-style: dashed;
+}

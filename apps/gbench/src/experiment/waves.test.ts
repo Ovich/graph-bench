@@ -78,13 +78,17 @@ test("5 cases, then 10: nothing sent or judged twice, one comparison over all of
 	expect(shop.sent).toHaveLength(2 * 5 * 3);
 	const [before] = judgmentsIn(shop, "original", "v1");
 	expect(before).toMatchObject({ cases: 5, pairs: 15 });
-	expect(first.text).toContain("  says when: 15 replays better, 0 worse");
+	expect(first.text).toContain(
+		"  says when (judge): worse 0 · same 0 · better 15 · 15 replays",
+	);
 	const [itself] = judgmentsIn(shop, "original", "original");
 	expect(itself).toMatchObject({ cases: 5, pairs: 5 });
 
 	const second = await shop.judged(shop.tryIt("v1", { cases: "10" }));
 	expect(second.text).toContain("on 10 cases, 3 replays, against the original");
-	expect(second.text).toContain("better        says when: 10 of 10 cases up");
+	expect(second.text).toContain(
+		"better        says when (judge): worse 0 · same 0 · better 30 · 30 replays",
+	);
 	expect(new Set(shop.sent).size).toBe(shop.sent.length);
 	expect(shop.sent).toHaveLength(2 * 10 * 3);
 	const [after, ...others] = judgmentsIn(shop, "original", "v1");
@@ -201,10 +205,8 @@ test("a crash of the original is a result: a version that fixes it wins the case
 			shop.records,
 			verdict?.comparison ?? 0,
 		)?.verdicts.find(({ reading }) => reading === "kind");
-		// named, the case is not counted: its replays say it
-		expect(cases === "6" ? kind?.moved : kind?.replays).toEqual(
-			cases === "6" ? { up: 1, down: 0 } : { better: 3, same: 0, worse: 0 },
-		);
+		expect(kind?.moved).toEqual({ up: 1, down: 0 });
+		expect(kind?.went?.better).toBe(3);
 		expect(sentOf(shop, "v1").get("r2")).toHaveLength(3);
 		expect(answer.text).toContain("KeyError: 'x'");
 	}

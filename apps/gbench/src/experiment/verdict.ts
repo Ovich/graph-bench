@@ -47,14 +47,25 @@ import { comparisonOf } from "./standing-comparison";
 import { casesAskedOf, pickedOf, wantedOf } from "./waves";
 import { nextVersionOn } from "./work-folder";
 
+/** Who answers a question: a judge that reads the outputs, or a check, a script. */
+type AnsweredBy = "judge" | "check";
+
+export const answeredBy = ({
+	grader,
+}: Pick<CriterionVerdict, "grader">): AnsweredBy =>
+	grader === "programmatic" ? "check" : "judge";
+
+/** `says when (judge)`: a question's name where its result is said. */
+export const askedText = ({ name, by }: { name: string; by: AnsweredBy }) =>
+	`${name} (${by})`;
+
 interface QuestionSays {
 	name: string;
+	by: AnsweredBy;
 	/** None under six conversations, where its replays say it (runs-cases-waves#D7). */
 	says?: QuestionWord;
-	/** `9 of 10 cases up, 0 down`, `8 replays better, 1 worse`; none while not judged yet. */
+	/** `worse 6 · same 7 · better 11 · 24 replays`; none while not judged yet. */
 	text: string;
-	/** The picked cases' replays, beside those counted: `8 replays better, 1 worse`. */
-	picked?: string;
 	/** Against another version it was judged beside too. */
 	againstBeside?: StandingWord;
 	/** Leaving out the disputed cases says otherwise. */
@@ -85,7 +96,7 @@ export interface VersionVerdict {
 	comparison: number;
 	/** What it was asked to run on: `8 cases, 3 replays`; none where it is what confirms it. */
 	on?: string;
-	/** The cases it was given by name, never counted. */
+	/** The cases it was given by name. */
 	picked?: string[];
 	/** The cases it runs on that the version it is judged against does not, and the line that adds them there. */
 	notShared?: { cases: number; line: string };
@@ -151,19 +162,20 @@ const pickedText = (picked: readonly string[]): string =>
 			: picked.join(", ")
 	}, picked`;
 
-/** `8 cases, 3 replays`: those a version's verdict counts; picked ones alone, by name: `r156, picked, 10 replays`. */
+/** `8 cases, 2 of them picked, 3 replays`; picked ones alone, by name: `r156, picked, 10 replays`. */
 function runsOnText(
 	setup: ExperimentRecord["setup"],
 	version: string,
 	picked: readonly string[],
 ): string {
 	const wanted = wantedOf(setup, version);
-	const counted = [...wanted.keys()].filter((name) => !picked.includes(name));
-	const replays = (counted.length ? counted : picked).map(
-		(name) => wanted.get(name) ?? 0,
-	);
+	const replays = [...wanted.values()];
 	const [fewest, most] = [Math.min(...replays), Math.max(...replays)];
-	return `${counted.length ? plural(counted.length, "case") : pickedText(picked)}, ${fewest < most ? `${fewest} to ` : ""}${plural(most, "replay")}`;
+	const cases =
+		picked.length < wanted.size
+			? `${plural(wanted.size, "case")}${picked.length ? `, ${picked.length} of them picked` : ""}`
+			: pickedText(picked);
+	return `${cases}, ${fewest < most ? `${fewest} to ` : ""}${plural(most, "replay")}`;
 }
 
 /** `exp:7 · v1 · the day first · on 8 cases, 3 replays`. */
@@ -182,15 +194,6 @@ export const headOnCases = (
 	]
 		.filter(Boolean)
 		.join(" · ");
-
-/** What a verdict counts in: conversations where it confirms (m11: as finish names them); else cases where each conversation is one. */
-const unitOf = (
-	{ n, cases }: CriterionVerdict,
-	{ look }: Pick<ComparisonState, "look">,
-) => {
-	const unit = n === cases && look === undefined ? "case" : "conversation";
-	return n === 1 ? unit : `${unit}s`;
-};
 
 /** What a version is judged against, as a sentence names it. */
 const referenceInWords = (records: Records, against: string) =>
@@ -218,12 +221,12 @@ export function identicalTexts(
 }
 
 /** Those with no verdict for one same reason told together, that reason once. */
-export function unreadTogether<T extends { name: string; text: string }>(
-	questions: readonly (T & Pick<QuestionSays, "isUnread">)[],
-): T[] {
+export function unreadTogether<
+	T extends { name: string; by: AnsweredBy; text: string },
+>(questions: readonly (T & Pick<QuestionSays, "isUnread">)[]): T[] {
 	return [
-		...Map.groupBy(questions, ({ name, text, isUnread }) =>
-			isUnread ? text : name,
+		...Map.groupBy(questions, ({ name, by, text, isUnread }) =>
+			isUnread ? `${by} ${text}` : name,
 		).values(),
 	].map((its) => ({
 		...(its[0] as T),
@@ -231,36 +234,33 @@ export function unreadTogether<T extends { name: string; text: string }>(
 	}));
 }
 
-/** How far a question's verdict moved, on how many, and what more would settle it. */
+/** How a question's replays went, and what more cases would settle it. */
 function movedText(verdict: CriterionVerdict, state: ComparisonState): string {
-	const { confidence } = state;
-	const { moved, n, standing, identical, noVerdict } = verdict;
-	const unit = unitOf(verdict, state);
+	const { went, standing, identical, noVerdict } = verdict;
 	if (noVerdict) return noVerdict;
 	if (identical !== undefined) return "the same output on every case";
 	if (standing === "too few cases") return fewWordsOf(verdict);
-	if (standing === "not judged yet") return "";
-	const down = `${moved.down} of ${n} down`;
+	if (standing === "not judged yet" || !went) return "";
+	const said = replaysWentWords(went);
 	switch (standingWordOf(verdict)) {
 		case "better": {
 			// V6-2: its score and interval, as compare and the page say them
 			const range = scoreRangeWordsOf(verdict);
-			return `${moved.up} of ${n} ${unit} up, ${moved.down} down${range ? ` · ${range}` : ""}`;
+			return `${said}${range ? ` · ${range}` : ""}`;
 		}
 		case "same":
-			return `${moved.up} of ${n} ${unit} up, ${moved.down} down · within ±${SAME_BAND} of no change`;
+			return `${said} · within ±${SAME_BAND} of no change`;
 		case "worse":
-			return `${moved.down} of ${n} ${unit} down${moved.up ? `, ${moved.up} up` : ""}`;
+			return said;
 		default: {
-			const { couldHide, more } = Compare.doubtOf(verdict, confidence);
+			const { couldHide, more } = Compare.doubtOf(verdict, state.confidence);
 			return [
-				verdict.guardrail
-					? `${down}, up to ${couldHide} could hide`
-					: `${moved.up} of ${n} ${unit} up, ${moved.down} down`,
+				said,
+				...(verdict.guardrail
+					? [`up to ${plural(couldHide, "case")} down could hide`]
+					: []),
 				...(more
-					? [
-							`${more} more ${more === 1 ? "conversation" : "conversations"} would settle it`,
-						]
+					? [`${plural(more, "more conversation")} would settle it`]
 					: []),
 			].join(" · ");
 		}
@@ -385,9 +385,6 @@ export function verdictOf(
 	const notShared = confirming ? undefined : notSharedOf(experiment, version);
 	const { setup } = experiment;
 	const picked = pickedOf(setup, version);
-	const isCounted = comparison.setup.pairs.some(
-		(pair) => !comparison.setup.picked?.includes(pair.case),
-	);
 	const { disputed, goodEnough } = setup.file.read;
 	const without = withoutCases(records, comparison, disputed);
 	const finalStep = finalStepOf(experiment.setup.file.read);
@@ -425,12 +422,10 @@ export function verdictOf(
 			const other = without?.find((each) => each.reading === verdict.reading);
 			return {
 				name: verdict.reading,
+				by: answeredBy(verdict),
 				...(says ? { says } : {}),
 				text: reasonOf(verdict),
 				...(verdict.noVerdict ? { isUnread: true as const } : {}),
-				...(verdict.picked && isCounted
-					? { picked: replaysWentWords(verdict.picked) }
-					: {}),
 				...(finalStep && verdict.nodes.includes(finalStep)
 					? { isFinal: true as const }
 					: {}),
@@ -568,7 +563,7 @@ export const questionLine = (
 	isSaid = each.isFinal,
 ): string =>
 	[
-		`${each.name}: ${[isSaid && each.says, each.text].filter(Boolean).join(" · ")}`,
+		`${askedText(each)}: ${[isSaid && each.says, each.text].filter(Boolean).join(" · ")}`,
 		...(each.withoutDisputed
 			? [`without the disputed cases: ${each.withoutDisputed}`]
 			: []),
@@ -600,13 +595,16 @@ const notSharedLines = (
 			]
 		: [];
 
-/** `r156, picked: 8 replays better, 1 worse`, beside what is counted; each question named once there are several. */
-function pickedLines({ questions, picked = [] }: VersionVerdict): string[] {
-	const its = questions.flatMap(({ name, picked: went }) =>
-		went ? [questions.length > 1 ? `${name} ${went}` : went] : [],
-	);
-	return its.length ? [`  ${pickedText(picked)}: ${its.join(" · ")}`] : [];
-}
+/** `cases  9 cases, counted as 2: cases of one thread, or with the same input, count once`; none where each counts. */
+const sharedLines = ({ cases, threads }: ComparisonState): string[] =>
+	threads < cases
+		? [
+				line(
+					"cases",
+					`${cases} cases, counted as ${threads}: cases of one thread, or with the same input, count once`,
+				),
+			]
+		: [];
 
 /** Each question with its word, under the part of a finished version it was read on. */
 export const askedLines = (
@@ -689,7 +687,7 @@ export function verdictLines(
 		verdictHead(records, verdict),
 		...notSharedLines(experiment, verdict),
 		...(isUnderHeld ? askedLines("worked on", verdict) : byWord()),
-		...pickedLines(verdict),
+		...sharedLines(state),
 		...verdict.identical.map((each) => `  ${each}`),
 		...rightLines(records, verdict),
 		...sureLines(
@@ -793,7 +791,10 @@ export function versionLine(
 		what,
 		...verdicts
 			.filter(isFew)
-			.map((each) => `${each.reading}: ${fewWordsOf(each)}`),
+			.map(
+				(each) =>
+					`${each.reading}: ${fewWordsOf(each).replaceAll(" · ", ", ")}`,
+			),
 		...says,
 		record && record.setup.rubric < asked ? EARLIER_RUBRIC : undefined,
 		against && `against ${against}`,

@@ -78,7 +78,7 @@ export interface ComparisonSetup {
 	confidence: number;
 	/** What each case counts as: its thread, or one it shares an input with; cases of one count as one. */
 	threads: Record<string, string>;
-	/** The cases picked by name before this version drew them: judged, told beside its verdicts, never counted. */
+	/** Those of its cases picked by name before this version drew them. */
 	picked?: string[];
 	/** The questions with no verdict, their reader or their check having found nothing on one whole side. */
 	silent?: { reading: string; why: string }[];

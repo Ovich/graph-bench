@@ -129,6 +129,8 @@ export interface CaseRecorded {
 /** A case over its pairs (research recs 1 and 2): how the second version did on it, and how much its own samples vary. */
 export interface CaseSummary {
 	case: string;
+	/** Which way it went on the question the version is told by; absent until it has a result there. */
+	goal?: Way;
 	/** What a result counts it with: its thread or its recorded input, which other cases may share. */
 	conversation?: string;
 	pairs: number;
@@ -138,7 +140,7 @@ export interface CaseSummary {
 	spread: { value: number; reading?: string };
 	/** The spread reaches ½ (two grade points, a check passing and failing, picks one way and the other): too unsteady to trust one sample. */
 	unstable: boolean;
-	/** Picked by name: told beside the results, never counted in one. */
+	/** Picked by name: it counts as any other. */
 	picked?: true;
 	/** Absent once its record is gone. */
 	recorded?: CaseRecorded;

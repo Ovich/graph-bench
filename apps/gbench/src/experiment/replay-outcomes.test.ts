@@ -89,7 +89,7 @@ test("beside a version the original's crash is a result, sent once; tried alone,
 		version === "original" ? "Error: cut JSON" : undefined;
 	const answer = await shop.judged(shop.tryIt(shop.worktree("a", REPLY)));
 	expect(answer.exit).toBe(EXIT.done);
-	expect(answer.text).toMatch(/better +says when: /);
+	expect(answer.text).toMatch(/better +says when \(judge\): /);
 	expect(shop.sent).toHaveLength(36);
 	expect(new Set(shop.sent).size).toBe(36);
 

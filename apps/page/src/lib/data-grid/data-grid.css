@@ -72,6 +72,15 @@
 	outline: 1px dashed var(--faint);
 	outline-offset: -1px;
 }
+.dg-row > .dg-over {
+	grid-column: 1 / -1;
+	padding-top: 8px;
+	white-space: normal;
+}
+.dg-row:has(> .dg-over) {
+	row-gap: 6px;
+	padding-bottom: 8px;
+}
 .dg-key {
 	font-weight: 500;
 }

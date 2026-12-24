@@ -62,6 +62,8 @@ export interface GridRow {
 	across?: { from: string; to: string; says: ReactNode };
 	/** Read on a line of its own under the row's cells, across every column: words too long for a column's room. */
 	under?: ReactNode;
+	/** The same, over them: what the row is of, read first. */
+	over?: ReactNode;
 }
 
 /** After the last column, the room left over. */
@@ -241,6 +243,7 @@ function Line<Row>(props: {
 		title,
 		across,
 		under,
+		over,
 	} = props.children;
 	const [isOpen, setOpen] = useState(false);
 	const opener = useRef<HTMLButtonElement>(null);
@@ -271,6 +274,7 @@ function Line<Row>(props: {
 	);
 	const cells = (
 		<>
+			{over !== undefined && <span className="dg-over">{over}</span>}
 			{columnCells}
 			{under !== undefined && <span className="dg-under">{under}</span>}
 		</>

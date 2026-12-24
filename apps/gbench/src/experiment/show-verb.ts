@@ -9,6 +9,7 @@ import {
 	NOT_JUDGED,
 	noneWordsOf,
 	questionWordOf,
+	type SumLine,
 	type VerbAnswer,
 	type VerbRequest,
 	versionMissOf,
@@ -28,6 +29,7 @@ import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import { closestName } from "../lib/verb-table";
 import type {
+	ComparisonRecord,
 	ExperimentRecord,
 	Records,
 	SampleRecord,
@@ -65,9 +67,12 @@ import { diffAnswer } from "./show-diff";
 import { stageTimeLine } from "./stage-times";
 import { comparisonOf, newestComparisonOf } from "./standing-comparison";
 import {
+	answeredBy,
+	askedText,
 	caseOfOriginalPageOf,
 	EARLIER_RUBRIC,
 	identicalTexts,
+	labelled,
 	leftText,
 	pageOf,
 	questionReasonsOf,
@@ -241,7 +246,12 @@ export function showExperiment(
 						context,
 						tried,
 						version,
-						versionAnswer(context, tried, version),
+						versionAnswer(
+							context,
+							tried,
+							version,
+							request.flags.judging === true,
+						),
 					),
 					// V1-59: the version's own address, not the project's; V6-5: its experiment's, so it reads back to it
 					address: `gbench://${context.records.project.name}/exp:${tried.n}/${version}`,
@@ -545,6 +555,7 @@ function versionAnswer(
 	context: VerbContext<Records>,
 	experiment: ExperimentRecord,
 	version: string,
+	isJudgingAsked: boolean,
 ): VerbAnswer {
 	const { records } = context;
 	// T122: an ended experiment takes no try: its show is the next line, its version read at its last comparison
@@ -558,7 +569,7 @@ function versionAnswer(
 			)
 		: gbenchLine("try", version);
 	if (version === originalIn(records, experiment))
-		return originalAnswer(context, experiment, version);
+		return originalAnswer(context, experiment, version, isJudgingAsked);
 	const verdict = verdictOf(
 		records,
 		experiment,
@@ -589,7 +600,7 @@ function versionAnswer(
 			EXIT.done,
 		);
 	const record = records.comparisons.get(verdict.comparison);
-	const labelled = Object.entries(
+	const checkedByPerson = Object.entries(
 		record ? judgesOf(records, record) : {},
 	).filter(([, { of }]) => of);
 	const differ = record ? labelledOtherwise(records, record) : {};
@@ -604,6 +615,7 @@ function versionAnswer(
 		newest !== undefined &&
 		(Work.judgedFor(records)?.includes(newest.n) ?? true) &&
 		Compare.waitingFiles(records, newest).length > 0;
+	const judging = judgingSum(records, newest ?? record);
 	const isEarlier =
 		record !== undefined &&
 		record.setup.rubric < rubricsOf(experiment.setup).length;
@@ -632,9 +644,10 @@ function versionAnswer(
 				...stoppedLines(records, experiment, version),
 				...underHeld,
 				...rest,
+				...(isJudgingAsked ? sumLines(judging) : []),
 				...judgingLines(records, experiment, verdict),
 				...confirmingLines(records, experiment, version),
-				...labelled.flatMap(([name, { same, of }]) => [
+				...checkedByPerson.flatMap(([name, { same, of }]) => [
 					`  "${name}": the person and its judge agree on ${same} of ${of} pairs`,
 					...(differ[name] ?? []).map(
 						(each) =>
@@ -644,7 +657,7 @@ function versionAnswer(
 			].join("\n"),
 			next,
 			EXIT.done,
-			{ verdict },
+			{ verdict, ...(judging.length ? { judging } : {}) },
 		),
 		...(record ? pageOf(context, record) : {}),
 	};
@@ -655,8 +668,10 @@ function originalAnswer(
 	context: VerbContext<Records>,
 	experiment: ExperimentRecord,
 	original: string,
+	isJudgingAsked: boolean,
 ): VerbAnswer {
 	const { records } = context;
+	const judging = judgingSum(records, itselfOf(records, experiment));
 	const samples = samplesOf(records, experiment.n, original);
 	const cases = [...new Set(samples.map(({ caseName }) => caseName))];
 	const isJudged = itselfOf(records, experiment) !== undefined;
@@ -670,6 +685,7 @@ function originalAnswer(
 			...originalLines(records, experiment),
 			`  ${keptText(original, samples)}`,
 			...(isJudged && cases.length ? [`  cases: ${shortList(cases)}`] : []),
+			...(isJudgingAsked ? sumLines(judging) : []),
 			...confirmingLines(records, experiment, original),
 		].join("\n"),
 		[
@@ -678,8 +694,22 @@ function originalAnswer(
 				: `gbench show exp:${experiment.n}`,
 		],
 		EXIT.done,
+		judging.length ? { judging } : undefined,
 	);
 }
+
+const judgingSum = (
+	records: Records,
+	comparison: ComparisonRecord | undefined,
+): SumLine[] => (comparison && Compare.judgingSumOf(records, comparison)) ?? [];
+
+const SIGN = { times: "×", less: "−", more: "+", is: "=", part: " " } as const;
+
+/** How the replays judged lead to the judgments (runs-cases-waves#D39): `24 replays judged`, `× 4 questions a judge answers`. */
+const sumLines = (sum: readonly SumLine[]): string[] =>
+	labelled("judging", sum, ({ says, count, by }) =>
+		by ? `${SIGN[by]} ${count} ${says}` : `${count} ${says}`,
+	);
 
 /**
  * What runs now, while it runs: the stage's words while a line is at work; V8-9: none at work, that nothing is under way
@@ -882,7 +912,7 @@ function caseAnswer(
 
 /** One question of `show <version> --against <version>` as `--json` carries it: its words as the line says them, and its
  * counts (V8-4); each side's when the two were judged against the original alone. */
-type AgainstQuestion = { question: string } & (
+type AgainstQuestion = { question: string; by: "judge" | "check" } & (
 	| { says: string; up: number; down: number; of: number }
 	| { sides: Record<string, string | null> }
 );
@@ -920,6 +950,7 @@ function againstAnswer(
 	const direct = (betweenState?.verdicts ?? []).map(
 		(each): AgainstQuestion => ({
 			question: each.reading,
+			by: answeredBy(each),
 			says: [questionWordOf(each), reasonOf?.(each)]
 				.filter(Boolean)
 				.join(" · "),
@@ -932,7 +963,10 @@ function againstAnswer(
 		const record = comparisonOf(records, experiment, a, b);
 		return new Map(
 			(record ? (Compare.stateOf(records, record.n)?.verdicts ?? []) : []).map(
-				(each) => [each.reading, questionWordOf(each)],
+				(each) => [
+					each.reading,
+					{ says: questionWordOf(each), by: answeredBy(each) },
+				],
 			),
 		);
 	};
@@ -948,9 +982,10 @@ function againstAnswer(
 	const apart = names.map(
 		(name): AgainstQuestion => ({
 			question: name,
+			by: (one.get(name) ?? other.get(name))?.by ?? "judge",
 			sides: {
-				[version]: one.get(name) ?? null,
-				[against]: other.get(name) ?? null,
+				[version]: one.get(name)?.says ?? null,
+				[against]: other.get(name)?.says ?? null,
 			},
 		}),
 	);
@@ -962,8 +997,8 @@ function againstAnswer(
 			`${version} against ${against}${between ? (forward ? "" : `, ${against} judged against ${version}`) : ", each judged against the original alone"}`,
 			...questions.map((each) =>
 				"says" in each
-					? `  ${each.question}: ${forward ? "" : `${judgedOne} `}${each.says}`
-					: `  ${each.question}: ${version} ${each.sides[version] ?? "not asked"} · ${against} ${each.sides[against] ?? "not asked"}`,
+					? `  ${askedText({ ...each, name: each.question })}: ${forward ? "" : `${judgedOne} `}${each.says}`
+					: `  ${askedText({ ...each, name: each.question })}: ${version} ${each.sides[version] ?? "not asked"} · ${against} ${each.sides[against] ?? "not asked"}`,
 			),
 			...identicalTexts(records, betweenState?.verdicts ?? [], against).map(
 				(each) => `  ${each}`,

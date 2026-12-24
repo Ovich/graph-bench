@@ -589,6 +589,11 @@
 	font-weight: 500;
 	line-height: 1.25;
 }
+/* a word longer than its column goes on anywhere */
+.xp-band-grid :is(.criterion, .criterion > .term) {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
 .xp-band-grid .criterion > .term {
 	text-decoration: underline dotted 1px var(--mark);
 }
@@ -962,31 +967,19 @@
 		transition: none;
 	}
 }
-/* judged on some of the cases alone: under its result, beside it at a version's head */
-.xp-partly {
-	color: var(--wait);
-	font-size: var(--t2);
-	white-space: nowrap;
-}
-/* the word and how many cases it rests on, one line: the row is as high before as after */
-.xp-result {
-	display: flex;
-	gap: 6px;
-	align-items: center;
-	white-space: nowrap;
-}
-/* it gives way first: beside it the panel's head has its buttons */
-:is(.xp-result, .xp-top) > .xp-partly {
-	flex-shrink: 1000;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
 /* a case not tried: one line, dashed as what is to come is; nothing of it to press */
 .xp-case.untried {
 	contain-intrinsic-height: auto 26px;
 	margin-top: 4px;
 	color: var(--mute);
+}
+/* no answers to go sideways for: it stays as the cases do, in the width in sight */
+.xp .xp-case.untried {
+	position: sticky;
+	left: 0;
+	grid-template-columns: var(--first) minmax(0, 1fr);
+	width: 100cqi;
+	min-width: 0;
 }
 .xp .untried .prow {
 	grid-column: 1 / -1;
@@ -1026,12 +1019,45 @@
 	background: var(--acc);
 	content: "";
 }
-.xp .in-round .xp-case-head .round-word {
-	grid-column: 2 / -2;
-	color: var(--acc);
+/* VersionList: which version and what it changed, over its cases, its interval and its result */
+.version-name {
+	display: grid;
+	grid-template-columns: 66px minmax(0, 1fr);
+	align-items: baseline;
 }
-.xp-partly.round {
-	color: var(--acc);
+.version-name code {
+	font-weight: 600;
+}
+.cases-tried {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+}
+.xp-whole > small,
+.cases-tried small {
+	flex: none;
+	color: var(--mute);
+	font: var(--t2) var(--sans);
+}
+.xp .xp-case-head .case-went {
+	grid-column: 2 / -2;
+	color: var(--mute);
+	font: var(--t2) var(--sans);
+}
+.xp .xp-case-head .case-went.better {
+	color: var(--ok);
+}
+.xp .xp-case-head .case-went.worse {
+	color: var(--err);
+}
+.answered-by {
+	color: var(--mute);
+	font: var(--t2) var(--sans);
+}
+.on-part {
+	margin-left: 6px;
+	color: var(--mute);
+	font-weight: 400;
 }
 .agent-ask {
 	display: inline-flex;

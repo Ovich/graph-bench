@@ -1,77 +1,40 @@
-// A version's cases wave by wave: a band before each wave's own, one segment a wave in its bars, the graph's noise band.
+// A version's waves in its stages' bars, one segment each; which of them brought a pair.
 import { expect, test } from "bun:test";
 import type { PairRow, WaveCase } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { OriginalStages, StageSteps } from "./stage";
-import { inWaves, listedIn, WaveBand } from "./wave-band";
+import { waveOf } from "./wave-segments";
 
 const pairs: PairRow[] = ["c1", "c1", "c1", "c2", "c3"].map((name, at) => ({
 	id: `p${at + 1}`,
 	case: name,
 	readings: [],
 }));
-const byCase = [...Map.groupBy(pairs, (each) => each.case)];
 const asked = (name: string, from: number, to: number): WaveCase => ({
 	case: name,
 	from,
 	to,
 });
-const shownIn = (waves: ReturnType<typeof inWaves>) =>
-	waves.map(({ n, byCase: its }) => [
-		n,
-		...its.flatMap(([, rows]) => rows.map(({ id }) => id)),
-	]);
+const wavesOf = (
+	rows: readonly PairRow[],
+	waves?: readonly (readonly WaveCase[])[],
+) => rows.map((row) => waveOf(row, rows, waves));
 
-test("a case asked for more replays later stands under both waves, the newest first, each with its own pairs, in the order the keys take", () => {
-	const waves = inWaves(byCase, pairs, [
+test("a pair is of the wave that asked for its replay; of the original's two judged together, for the last of them; 0 where no wave is known to", () => {
+	const waves = [
 		[asked("c1", 0, 1), asked("c2", 0, 1)],
 		[asked("c1", 1, 3), asked("c3", 0, 1)],
-	]);
-	expect(shownIn(waves)).toEqual([
-		[2, "p2", "p3", "p5"],
-		[1, "p1", "p4"],
-	]);
-	expect(listedIn(waves).map(({ id }) => id)).toEqual([
-		"p2",
-		"p3",
-		"p5",
-		"p1",
-		"p4",
-	]);
-});
-
-test("one wave, or cases no wave brought: one list, no band", () => {
-	const all = [[undefined, "p1", "p2", "p3", "p4", "p5"]];
-	expect(shownIn(inWaves(byCase, pairs, undefined))).toEqual(all);
-	expect(
-		shownIn(inWaves(byCase, pairs, [[asked("c8", 0, 1)], [asked("c9", 0, 1)]])),
-	).toEqual(all);
-});
-
-test("the original's: two replays judged together are of the wave that brought the last of them", () => {
+	];
+	expect(wavesOf(pairs, waves)).toEqual([1, 2, 2, 1, 2]);
+	expect(wavesOf(pairs)).toEqual([0, 0, 0, 0, 0]);
 	const own: PairRow[] = [
 		{ id: "p1", case: "c1", replays: [1, 2], readings: [] },
 		{ id: "p3", case: "c1", replays: [3], readings: [] },
 		{ id: "p4", case: "c1", replays: [4], readings: [] },
 	];
-	const waves = inWaves([["c1", own]], own, [
-		[asked("c1", 0, 3)],
-		[asked("c1", 3, 4)],
+	expect(wavesOf(own, [[asked("c1", 0, 3)], [asked("c1", 3, 4)]])).toEqual([
+		1, 1, 2,
 	]);
-	expect(shownIn(waves)).toEqual([
-		[2, "p4"],
-		[1, "p1", "p3"],
-	]);
-	const first = waves.at(-1);
-	expect(
-		renderToStaticMarkup(<WaveBand n={1} byCase={first?.byCase ?? []} />),
-	).toContain('title="1 case, 3 replays"');
-});
-
-test("the band says its wave and nothing else; its counts on hover", () => {
-	const html = renderToStaticMarkup(<WaveBand n={2} byCase={byCase} />);
-	expect(html).toContain('title="3 cases, 5 pairs"');
-	expect(html.replace(/<[^>]+>/g, "")).toBe("Wave 2");
 });
 
 test("a stage with several waves has a segment for each, filled by its own count; with one, one bar", () => {
@@ -133,6 +96,6 @@ test("the original's cases are one list: one bar and one count a step, no word o
 			}}
 		/>,
 	);
-	expect(html).toContain("20 judgments");
+	expect(html).toContain("20 replays judged");
 	expect(html).not.toMatch(/wave/i);
 });

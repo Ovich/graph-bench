@@ -1,9 +1,10 @@
-// The page of a bench of its own, under a scratch HOME, its experiments' answers stood in for; and what the page cuts.
+// The page over an instance under a scratch HOME, its experiments answers stood in for by a fixture's; and what it cuts.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { Page } from "@playwright/test";
+import { momentAnswerOf } from "./experiment-moments";
 
 const entry = resolve(import.meta.dirname, "../../gbench/src/main.ts");
 
@@ -14,9 +15,11 @@ export const VIEWPORTS = [
 
 export async function openedOn(
 	page: Page,
-	/** What it answers at a path of its experiments, as JSON; none, it is not there. */
-	answerOf: (path: string) => string | undefined,
 	visit: (url: string) => Promise<void>,
+	/** The fixture's answer, as the test needs it. */
+	asAnswered = (answer: string) => answer,
+	/** What an experiments path answers; none for any other. */
+	answerOf: (path: string) => unknown = momentAnswerOf,
 ) {
 	const home = mkdtempSync(join(tmpdir(), "gbench-moments-"));
 	const project = join(home, "project");
@@ -52,7 +55,10 @@ export async function openedOn(
 		await page.route(/\/api\/(experiments|comparisons)/, (route) => {
 			const answer = answerOf(new URL(route.request().url()).pathname);
 			return answer
-				? route.fulfill({ contentType: "application/json", body: answer })
+				? route.fulfill({
+						contentType: "application/json",
+						body: asAnswered(JSON.stringify(answer)),
+					})
 				: route.fulfill({ status: 404, json: { error: "not found" } });
 		});
 		await visit(opened.data.url);
@@ -75,7 +81,7 @@ export const overOf = (page: Page) =>
 				.map(nameOf),
 			...[
 				...document.querySelectorAll(
-					'[data-component="VersionList"] .dg-row > *, [data-component="CriterionGrid"] .dg-row > *',
+					'[data-component="VersionList"] .dg-row > *, [data-component="CriterionGrid"] .dg-row > *, [data-component="CasesIn"] .dg-row > *',
 				),
 			]
 				.filter(over)

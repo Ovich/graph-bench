@@ -225,7 +225,8 @@ test("V1-31: a confirmation's total is the same while it is judged and once it i
 	const asked = new Set<number>();
 	const watching = setInterval(() => {
 		const { stage } = versionSeen(shop, "v1") ?? {};
-		if (stage?.at === 4 && stage.unit === "judgments") asked.add(stage.of ?? 0);
+		if (stage?.at === 4 && stage.unit === "replays judged")
+			asked.add(stage.of ?? 0);
 	}, 1);
 	try {
 		await shop.judged(shop.confirm("v1", "8"));

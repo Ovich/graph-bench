@@ -5,8 +5,8 @@ import { join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 import { seededExperiment } from "./seeded-experiment";
 
-// A version judged in two waves (four cases three times, then all six four times): a band before each wave's pairs, a
-// segment a wave in the bars, which brings its band up; the original against itself, the noise band, in the interval
+// A version judged in two waves (four cases three times, then all six four times): a
+// segment a wave in the bars, which brings its first case up; the original against itself, the noise band, in the interval
 // graph; nothing goes sideways. The instance runs under a scratch HOME, its records seeded before it starts.
 const root = resolve(import.meta.dirname, "../../..");
 const entry = join(root, "apps/gbench/src/main.ts");
@@ -30,7 +30,7 @@ for (const { path, answers } of itself.setup.files) {
 Compare.readJudgesNow(records);`,
 	);
 
-test("two waves: a band each, a segment each that brings it up, the noise band in the graph", async ({
+test("two waves: a segment each that brings its first case up, the noise band in the graph", async ({
 	page,
 }) => {
 	const home = mkdtempSync(join(tmpdir(), "gbench-waves-"));
@@ -68,17 +68,12 @@ records.close();`,
 		await page.goto(opened.data.url);
 		await page.getByTestId("experiments-entry").click();
 		await page.getByTestId("experiment-line-1").click();
-		const bands = page.locator('[data-component="WaveBand"]');
-		await expect(bands).toHaveText(["Wave 2", "Wave 1"]);
 		// four cases three times, then once more each, beside two new ones
-		await expect(bands.last()).toHaveAttribute("title", "4 cases, 12 pairs");
-		await expect(bands.first()).toHaveAttribute("title", "6 cases, 12 pairs");
-		await expect(page.locator(".xp-case")).toHaveCount(10);
+		await expect(page.locator(".xp-case")).toHaveCount(6);
 		const segments = page.locator('[data-component="WaveSegments"]').last();
 		await expect(segments.getByRole("button")).toHaveCount(2);
 		await segments.getByRole("button", { name: /^Wave 1 · / }).click();
-		await expect(bands.last()).toBeFocused();
-		await expect(bands.last()).toBeInViewport();
+		await expect(page.locator(".xp-case [data-pair]:focus")).toBeInViewport();
 		await expect(page.locator(".stage-steps > .open")).toHaveCount(0);
 		const noise = page
 			.getByTestId("panel-version")

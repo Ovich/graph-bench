@@ -19,12 +19,14 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { nextIsAnEntry } from "../lib/browser-history";
 import { readJson } from "../lib/read-json";
 import { isNotThere, ReadProblem } from "../lib/read-problem";
 import { isTextField } from "../lib/text-field";
 import { useRetriedRead } from "../lib/use-read-json";
 import { useVersionedRead } from "../lib/versioned-read";
 import { ON_LATER_RUBRIC, type Unanswered } from "./case-grid";
+import { listedIn } from "./case-groups";
 import { useCaseChoice } from "./case-list";
 import { CaseAsked } from "./case-recorded";
 import {
@@ -65,7 +67,8 @@ import {
 	unansweredIn,
 	VersionPanel,
 } from "./version-panel";
-import { listedIn } from "./wave-band";
+import { useVersionStarted } from "./version-started";
+import { waveOf } from "./wave-segments";
 import "./experiment-page.css";
 import { Loading } from "../lib/loading";
 
@@ -314,7 +317,7 @@ export function ExperimentPage(props: {
 		[lastRead],
 	);
 	const detail = problem ? undefined : inOrder;
-	const shownVersion = experiment.versions.find(
+	const versionRead = experiment.versions.find(
 		({ name }) => name === detail?.b,
 	);
 	const choice = useCaseChoice(
@@ -322,10 +325,10 @@ export function ExperimentPage(props: {
 		detail?.pairs ?? NO_PAIRS,
 		detail?.cases ?? NO_CASES,
 		detail && mainQuestionOf(detail),
-		shownVersion?.waves,
-		shownVersion?.original === true,
+		versionRead?.inRound,
+		versionRead?.original === true,
 	);
-	const listed = listedIn(choice.waves);
+	const listed = listedIn(choice.groups);
 	const answered = detail?.comparison?.files.reduce(
 		(sum, file) => sum + file.answered,
 		0,
@@ -377,6 +380,18 @@ export function ExperimentPage(props: {
 		const opening = nameIn(experiment, next);
 		goTo(next, opening === undefined ? {} : { versions: opening });
 	};
+	/** A version by its name alone: from its first replays, before there is anything to read of it. */
+	const openByName = (its: string) =>
+		openVersion({ experiment: experiment.n, version: its });
+	const offered = useVersionStarted(
+		experiment,
+		name,
+		() => caseOpen !== undefined || isTextField(document.activeElement),
+		(started) => {
+			nextIsAnEntry();
+			openByName(started);
+		},
+	);
 	const closeDeepest = () => {
 		const above = placeAbove(place);
 		return above ? goTo(above) : onAddress("");
@@ -514,9 +529,7 @@ export function ExperimentPage(props: {
 					{row && (
 						<Tag>
 							{pairStateOf(row, {
-								wave: choice.waves.find(({ byCase }) =>
-									byCase.some(([, rows]) => rows.includes(row)),
-								)?.n,
+								wave: waveOf(row, detail.pairs, versionRead?.waves) || 1,
 								unanswered: unansweredIn(experiment, detail),
 								hasFailed: Boolean(read?.a?.failed ?? read?.b?.failed),
 							})}
@@ -604,7 +617,11 @@ export function ExperimentPage(props: {
 						: []),
 				]}
 			/>
-			<NowLine experiment={experiment} />
+			<NowLine
+				experiment={experiment}
+				offered={offered}
+				onOffered={() => offered && openByName(offered)}
+			/>
 			<div
 				className="xp-panels"
 				ref={frame}
@@ -666,7 +683,7 @@ function MissingVersion(props: {
 /** How far a pair is, beside its name: `wave 2 · judged`, of the original's own `judged`, `with the judges`, `failed`. */
 const pairStateOf = (
 	row: PairRow,
-	its: { wave: number | undefined; unanswered: Unanswered; hasFailed: boolean },
+	its: { wave: number; unanswered: Unanswered; hasFailed: boolean },
 ): string =>
 	row.toReplay
 		? "not replayed yet"
@@ -680,7 +697,7 @@ const pairStateOf = (
 						? its.unanswered
 						: row.replays
 							? "judged"
-							: `wave ${its.wave ?? 1} · judged`;
+							: `wave ${its.wave} · judged`;
 
 /** The version a place is of. */
 const nameIn = (

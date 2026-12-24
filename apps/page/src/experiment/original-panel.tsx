@@ -16,7 +16,6 @@ import { OriginalGrid } from "./original-grid";
 import { OriginalSteps } from "./original-steps";
 import { mainQuestionOf, questionsOf } from "./questions";
 import { Shadow } from "./shadow";
-import { PartlyWords } from "./version-list";
 import { CloseButton, Standing, unansweredIn } from "./version-panel";
 
 const OriginalHead = (props: {
@@ -31,7 +30,6 @@ const OriginalHead = (props: {
 		<header className="xp-top" data-component="VersionHead" tabIndex={-1}>
 			<code>original</code>
 			<h2>{originalWordsOf(props.experiment)}</h2>
-			<PartlyWords version={props.original} />
 			{props.onClose && (
 				<span className="xp-steps">
 					<CloseButton what="original" onClose={props.onClose} />
@@ -122,8 +120,6 @@ export function OriginalPanel(props: {
 						pairs={detail.pairs}
 						cases={detail.cases}
 						threads={detail.conversations}
-						isEnded={experiment.phase !== "running"}
-						inRound={original.inRound}
 						playing={experiment.playing?.now?.length}
 						a="original"
 						b="original"

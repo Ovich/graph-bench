@@ -54,14 +54,13 @@ export const recordedWordsOf = ({
 
 function personsTurn(
 	yourTurn: NonNullable<OverviewExperiment["yourTurn"]>,
-	address: string,
 ): GoingOn {
 	if (yourTurn.kind === "capture")
 		return {
 			isYourTurn: true,
 			what: "Tell your agent it may keep your app's calls whole.",
 			far: "What was recorded was kept without them, and none can be replayed.",
-			ask: `You may turn on exact capture for this project: ${address}`,
+			ask: { sentence: "You may turn on exact capture for this project" },
 		};
 	const { cases, dollars, isSpent } = yourTurn;
 	return {
@@ -73,7 +72,7 @@ function personsTurn(
 				: `: about ${dollarsOf(dollars)} for ${cases === 1 ? "this case" : `these ${countOf(cases, "case")}`}`
 		}.`,
 		// how much is the person's to write
-		ask: `You may spend up to $… to replay the original: ${address}`,
+		ask: { sentence: "You may spend up to $… to replay the original" },
 	};
 }
 
@@ -90,10 +89,9 @@ export function budgetAwaited({
 /** What only the person can give, said before anything at rest. */
 export function personsTurnIn(
 	experiment: OverviewExperiment,
-	address: string,
 ): GoingOn | undefined {
 	const { yourTurn, stage, nextToCome = "v1" } = experiment;
-	if (yourTurn) return personsTurn(yourTurn, address);
+	if (yourTurn) return personsTurn(yourTurn);
 	if (stage?.halt?.who !== "person") return undefined;
 	const budget = budgetAwaited(experiment);
 	if (!budget)
@@ -107,7 +105,7 @@ export function personsTurnIn(
 		isYourTurn: true,
 		what: `Tell your agent how much ${dollars ? "more " : ""}it may spend.`,
 		far: `${nextToCome} waits: its replays need a budget${dollars ? ` of ${dollars}` : ""}.`,
-		ask: `You may spend up to $… to try ${nextToCome}: ${address}`,
+		ask: { sentence: `You may spend up to $… to try ${nextToCome}` },
 	};
 }
 
@@ -120,7 +118,7 @@ export function beforeFirstVersion(
 			isYourTurn: true,
 			what: "Tell your agent what should get better in your app.",
 			far: "Such as “the bot should say when the order arrives”.",
-			ask: "Use graph-bench to make this better in my app: …",
+			ask: { sentence: "Use graph-bench to make this better in my app: …" },
 		};
 	const { recorded, cases, questions, nextToCome, noCase } = experiment;
 	if (!recorded)
@@ -140,7 +138,7 @@ export function beforeFirstVersion(
 		if (!nextToCome && at === JUDGING && done < of)
 			return {
 				what: "Judging stopped",
-				far: `${done} of ${countOf(of, "judgment")}`,
+				far: `${done} of ${countOf(of, "replay")} judged`,
 			};
 		return nextToCome
 			? {

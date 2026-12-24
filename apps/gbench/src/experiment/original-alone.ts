@@ -19,7 +19,7 @@ import type {
 import { originalIn } from "./experiment-state";
 import { Halts, stopTextOf } from "./halts";
 import { comparisonOf } from "./standing-comparison";
-import { headOnCases, unreadTogether } from "./verdict";
+import { answeredBy, askedText, headOnCases, unreadTogether } from "./verdict";
 import { casesAskedOf, wantedOf } from "./waves";
 
 /** The original against itself, under the questions in force or those last asked. */
@@ -74,7 +74,7 @@ const itselfText = (verdict: CriterionVerdict): string =>
 		.filter(Boolean)
 		.join(" · ") ||
 	(hasResult(verdict)
-		? `judged on ${plural(verdict.deltas.length || (verdict.picked?.deltas.length ?? 0), "case")}, too few to say how far it moves by chance`
+		? `judged on ${plural(verdict.deltas.length, "case")}, too few to say how far it moves by chance`
 		: "not judged yet");
 
 /** `  stopped · failed 3 in a row, TypeError`, until a later line of the version goes through. */
@@ -101,10 +101,11 @@ export function originalLines(
 		...unreadTogether(
 			verdicts.map((each) => ({
 				name: each.reading,
+				by: answeredBy(each),
 				text: itselfText(each),
 				...(each.noVerdict ? { isUnread: true as const } : {}),
 			})),
-		).map(({ name, text }) => `  ${name}: ${text}`),
+		).map((each) => `  ${askedText(each)}: ${each.text}`),
 		...stoppedLines(records, experiment, original),
 	];
 }

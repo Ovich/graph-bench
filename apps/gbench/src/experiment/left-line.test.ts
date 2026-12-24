@@ -49,6 +49,7 @@ function heldReplays(shop: ReturnType<typeof shopWith>) {
 	return gate;
 }
 
+// one question of the two is answered: no replay is judged whole
 test("left mid-judging: its caller is answered, its answers read as they are, its files handed to nobody; picked up, only what is left is judged", async () => {
 	const shop = shopWith();
 	await shop.start();
@@ -70,7 +71,7 @@ test("left mid-judging: its caller is answered, its answers read as they are, it
 	expect(performance.now() - began).toBeLessThan(1_500);
 	expect(left.exit).toBe(0);
 	expect(left.text).toMatch(
-		/^left as it is, another line was typed: judging v1 · [1-9]\d* of \d+ judgments.*; gbench try v1 --cases 6 picks it up$/,
+		/^left as it is, another line was typed: judging v1 · 0 of 18 replays judged.*; gbench try v1 --cases 6 picks it up$/,
 	);
 	expect(left.next).toEqual(["gbench try v1 --cases 6"]);
 	// what is in reads as a result, beside its count, stopped and never at work
@@ -78,7 +79,7 @@ test("left mid-judging: its caller is answered, its answers read as they are, it
 	const v1 = shown?.versions.find(({ name }) => name === "v1");
 	expect(v1?.progress).toBeUndefined();
 	expect(v1?.stage?.words).toMatch(
-		/^judging v1 · \d+ of \d+ judgments, stopped$/,
+		/^judging v1 · \d+ of \d+ replays judged, stopped$/,
 	);
 	const comparison = shown?.comparisons.find(({ b }) => b === "v1");
 	expect(

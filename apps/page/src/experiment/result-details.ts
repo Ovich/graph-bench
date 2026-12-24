@@ -11,7 +11,6 @@ import {
 import { countOf } from "../lib/amount-words";
 import {
 	casesWordsOf,
-	intervalNeedOf,
 	intervalWordsOf,
 	resultOf,
 	standingSentenceOf,
@@ -42,18 +41,20 @@ export function resultDetailsOf(
 ): string[] {
 	const { n, cases, breaksFrom, guardrail } = verdict;
 	const { down } = verdict.moved;
+	const few =
+		verdict.standing === "too few cases" &&
+		n < verdict.needed &&
+		`${casesWordsOf(cases, n)}; a result needs ${verdict.needed}.`;
 	const than = beside?.verdicts.find(
 		(each) => each.reading === verdict.reading,
 	);
-	const need = intervalNeedOf(verdict);
-	const interval = need ?? intervalWordsOf(verdict);
+	const interval = intervalWordsOf(verdict);
 	const { count, of } = verdict.answered;
 	return [
 		couldHide === undefined
-			? // what few cases mean is said once, over the questions
-				!verdict.replays && standingSentenceOf(verdict)
-			: `${down} of ${n} ${n === cases ? "cases" : "conversations"} got worse; the true loss could be up to ${couldHide} of ${n}.`,
-		`On ${casesWordsOf(cases, n)}.`,
+			? standingSentenceOf(verdict)
+			: `${down} of ${n} cases got worse; the true loss could be up to ${couldHide} of ${n}.`,
+		few || `On ${casesWordsOf(cases, n)}.`,
 		count < of && `${count} of ${of} judge answers in.`,
 		interval && `Confidence interval: ${interval}.`,
 		spreadSentenceOf(verdict),

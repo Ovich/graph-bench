@@ -33,9 +33,8 @@ export interface OverviewVerdict {
 	moved?: { up: number; down: number };
 	/** V5-4: how many of what it counts a result needs, for why too few can't tell (CriterionVerdict's). */
 	needed?: number;
-	/** Under six conversations, how its replays went; the picked cases' beside; why there is no verdict (CriterionVerdict's). */
-	replays?: ReplaysWent;
-	picked?: ReplaysWent;
+	/** How its replays went; why there is no verdict (CriterionVerdict's). */
+	went?: ReplaysWent;
 	noVerdict?: string;
 	/** T14: the original against itself on it, drawn at the width of its own replays (CriterionVerdict's). */
 	spread?: { low: number; high: number };
@@ -97,7 +96,7 @@ export interface ExperimentStage {
 	done?: number;
 	of?: number;
 	/** What `done` and `of` count. */
-	unit?: "cases" | "replays" | "judgments";
+	unit?: "cases" | "replays" | "replays judged";
 	words: string;
 	/** While under way: when `done` last moved; a rate limit's next try. */
 	since?: string;
@@ -128,7 +127,8 @@ export interface ExperimentStage {
 export interface StageTimeLeft {
 	/** `about 15 min left`, `under a minute left`, `estimating…` before 2 are in. */
 	words: string;
-	/** `19 replays to go at 1.3 a minute (the last 5 min)`, `told once 2 replays are in`. */
+	/** `19 replays to go at 1.3 a minute (the last 5 min)`, `6 replays to judge, at 12 answers a minute (the last 5 min)`,
+	 * `told once 2 replays are in`. */
 	how: string;
 }
 
@@ -143,8 +143,8 @@ export interface StageTimes {
 	startedAt?: string;
 	/** ISO: its last one in, once all are. */
 	endedAt?: string;
-	/** Replays reused from an earlier experiment, none of this one's time: the box says `reused` (D2-6); judgments, all of
-	 * them the answers the same outputs had before. */
+	/** Replays reused from an earlier experiment, none of this one's time: the box says `reused` (D2-6); of judging, all of
+	 * them, their answers those the same outputs had before. */
 	reused?: number;
 	/** ISO: the first of its replays sent, when none was sent for this version. */
 	reusedFrom?: string;
@@ -156,6 +156,17 @@ export interface StageTimes {
 	waves?: { done: number; of: number }[];
 	/** Done over more than one line, how many: no one duration is said across them (V8-8). */
 	lines?: number;
+	/** Of judging, where a judge is asked: how the replays judged lead to the judgments in (runs-cases-waves#D39). */
+	sum?: SumLine[];
+}
+
+/** A line of a sum that adds up, printed as it is, in its order. */
+export interface SumLine {
+	/** `replays judged`, `new, by 10 judges`. */
+	says: string;
+	count: number;
+	/** What it does to the lines above, none on the first: `is` is what they come to, `part` a share of that. */
+	by?: "times" | "less" | "more" | "is" | "part";
 }
 
 /** A case as one wave added it: the replays asked of it before, and those it was brought to. */
@@ -163,19 +174,19 @@ export interface WaveCase {
 	case: string;
 	from: number;
 	to: number;
-	/** Picked by name before this version drew it: worked on, never counted. */
+	/** Picked by name before this version drew it. */
 	picked?: true;
 }
 
-/** A version judged on some of the experiment's cases alone, by the questions in force: what is missing, told apart as
- * who asks for more does another thing for each (runs-cases-waves#D28). */
-export interface PartlyJudged {
-	judged: number;
-	of: number;
-	/** To replay and judge. */
-	untried: number;
-	/** To judge alone. */
-	unjudged: number;
+/** Where a version stands on a case: judged by the questions in force; run by the line at work; asked of it and not judged,
+ * its replays in or not; or never tried (runs-cases-waves#D37). */
+export type CaseStand = "judged" | "in this wave" | "not judged" | "not tried";
+
+/** What a version's replays took so far, a case of it: the time some of them were out, whatever ran at once, and their cost. */
+export interface PerCase {
+	ms: number;
+	/** Absent where no price was known. */
+	dollars?: number;
 }
 
 export interface OverviewVersion {
@@ -207,8 +218,9 @@ export interface OverviewVersion {
 	waves?: WaveCase[][];
 	/** The cases the line at work on it runs, by name (runs-cases-waves#D33); absent at rest. */
 	inRound?: string[];
-	/** Absent once every case of the experiment is judged for it; with no rubric, and before any judge was asked. */
-	partly?: PartlyJudged;
+	/** By the place of each in the experiment's `everyCase`; absent while the version has no replay and none is sent. */
+	stands?: CaseStand[];
+	perCase?: PerCase;
 }
 
 /** An experiment in one line, as a list of them shows it. */
@@ -275,6 +287,9 @@ export interface OverviewExperiment extends ExperimentLine {
 	/** The conversations its versions were asked to run on, of those there are: `9 of 10 cases`. */
 	cases: number;
 	recorded: number;
+	/** Every case there is, in the order recorded, with what its conversation opens on: a place here is the same case for
+	 * every version (runs-cases-waves#D37). */
+	everyCase?: { case: string; opens?: string }[];
 	/** Each of them, in the order they came; until a version joins. */
 	conversations?: ConversationThere[];
 	playing?: PlayingStretch;

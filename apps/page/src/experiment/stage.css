@@ -233,6 +233,20 @@
 	margin-bottom: 3px;
 	font-weight: 600;
 }
+/* its judgments, added up: its figures one under the other, a line over the total */
+.stage-tip .stage-tip-sum {
+	margin-top: 5px;
+	padding-top: 5px;
+	border-top: 1px solid var(--line);
+	font-variant-numeric: tabular-nums;
+}
+.stage-tip-sum dd {
+	text-align: right;
+}
+.stage-tip-sum > .is > * {
+	border-top: 1px solid var(--line2);
+	color: var(--ink);
+}
 .stage-tip-why {
 	margin: 5px 0 0;
 	padding-top: 5px;

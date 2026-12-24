@@ -1,6 +1,6 @@
 // Of every case of an experiment, those a version was tried on and those it wasn't, with what the original has on each: the
 // page's list and `show` count and say the same (runs-cases-waves#D28).
-import type { PartlyJudged, UntriedCase } from "@graph-bench/contracts";
+import type { CaseStand, PerCase, UntriedCase } from "@graph-bench/contracts";
 import { CONVERSATIONS_LEAST, pairRowsOf } from "../compare";
 import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
@@ -90,6 +90,17 @@ const replayedAndJudged = (
 		"experiments",
 	);
 
+/** A version judged on some of the experiment's cases alone, by the questions in force: what is missing, told apart as
+ * who asks for more does another thing for each (runs-cases-waves#D28). */
+interface PartlyJudged {
+	judged: number;
+	of: number;
+	/** To replay and judge. */
+	untried: number;
+	/** To judge alone. */
+	unjudged: number;
+}
+
 /** How far short of every case a version's judging is. The original is its own reference: only its cases can lack. */
 export function partlyJudged(
 	records: Records,
@@ -115,6 +126,68 @@ export function partlyJudged(
 		: undefined;
 }
 
+/** Where a version stands on every case, by its place among them; none while it has no replay and no line runs it. */
+export function caseStandsOf(
+	records: Records,
+	experiment: ExperimentRecord,
+	version: string,
+	inRound: readonly string[] = [],
+): CaseStand[] | undefined {
+	const every = casesSoFar(records, experiment);
+	const isOriginal = version === originalIn(records, experiment);
+	const { replayed, judged } = replayedAndJudged(records, experiment, version);
+	if (!every.length || !(replayed.size || inRound.length)) return undefined;
+	const untried = new Set(
+		untriedOf(records, experiment, version).map((each) => each.case),
+	);
+	const confirming = confirmingOn(experiment.setup, version);
+	const isItselfJudged =
+		isOriginal && itselfOf(records, experiment) !== undefined;
+	return every.map((each): CaseStand => {
+		if (inRound.includes(each.case)) return "in this wave";
+		if (untried.has(each.case)) return "not tried";
+		return judged.has(each.case) ||
+			confirming.has(each.case) ||
+			(isItselfJudged && replayed.has(each.case))
+			? "judged"
+			: "not judged";
+	});
+}
+
+/** What a case of it took so far; none before a replay of its own is in. */
+export const perCaseOf = (
+	records: Records,
+	{ n, opened }: ExperimentRecord,
+	version: string,
+): PerCase | undefined =>
+	records.keptUntilChanged(
+		`per case of exp:${n}/${version}`,
+		() => {
+			const its = records.samples
+				.headsNamed(
+					records.experiments
+						.held(n)
+						.filter((each) => each.version === version)
+						.map(({ sampleId }) => sampleId),
+				)
+				// one kept from another experiment took none of this one's time
+				.filter(({ at }) => at >= opened)
+				.map((each) => ({ ...each, to: Date.parse(each.at) }))
+				.sort((one, other) => one.to - one.ms - (other.to - other.ms));
+			if (!its.length) return undefined;
+			let ms = 0;
+			let until = 0;
+			for (const { to, ms: took } of its) {
+				ms += Math.max(0, to - Math.max(until, to - took));
+				until = Math.max(until, to);
+			}
+			const cases = new Set(its.map(({ caseName }) => caseName)).size;
+			const dollars = its.reduce((sum, { cost }) => sum + cost, 0) / cases;
+			return { ms: ms / cases, ...(dollars ? { dollars } : {}) };
+		},
+		"experiments",
+	);
+
 /** Whether `finish` confirmed it: decided, whatever it was tried on. */
 const isConfirmed = (
 	records: Records,
@@ -131,6 +204,19 @@ const isTooFew = ({ judged }: PartlyJudged) => judged < CONVERSATIONS_LEAST;
 const judgedOf = ({ judged, of }: PartlyJudged) =>
 	`${judged} of ${plural(of, "case")}`;
 
+/** `, both picked`, `, 2 of them picked`: how many of those it was tried on were given by name; none, nothing said. */
+function pickedAmong({ setup }: ExperimentRecord, version: string): string {
+	const tried = casesAskedOf(setup, version).length;
+	const picked = pickedOf(setup, version).length;
+	if (!picked) return "";
+	if (picked < tried) return `, ${picked} of them picked`;
+	return tried === 1
+		? ", picked"
+		: tried === 2
+			? ", both picked"
+			: ", all picked";
+}
+
 /** Beside a result, in one line of many: `partial · 2 of 16 cases`; none once it is judged on all, or confirmed. */
 export function partialMarkOf(
 	records: Records,
@@ -140,7 +226,9 @@ export function partialMarkOf(
 	const partly = isConfirmed(records, experiment, version)
 		? undefined
 		: partlyJudged(records, experiment, version);
-	return partly && `partial · ${judgedOf(partly)}`;
+	return (
+		partly && `partial · ${judgedOf(partly)}${pickedAmong(experiment, version)}`
+	);
 }
 
 /**
@@ -154,7 +242,6 @@ export function partialText(
 ): string | undefined {
 	const partly = partlyJudged(records, experiment, version);
 	if (!partly) return undefined;
-	const { setup } = experiment;
 	const by = Map.groupBy(
 		untriedOf(records, experiment, version),
 		({ original }) => original ?? "none",
@@ -162,10 +249,6 @@ export function partialText(
 	const [ready = 0, replayed = 0, recorded = 0] = (
 		["judged", "replayed", "none"] as const
 	).map((has) => by.get(has)?.length);
-	const tried = casesAskedOf(setup, version).length;
-	const isPicked = pickedOf(setup, version).length === tried;
-	const picked =
-		tried === 1 ? "picked" : tried === 2 ? "both picked" : "all picked";
 	const lacks = [
 		...(ready
 			? [`${ready} more ready: the original is judged on ${itOrThem(ready)}`]
@@ -174,13 +257,13 @@ export function partialText(
 		...(recorded ? [`${recorded} just recorded`] : []),
 		...(partly.unjudged ? [`${partly.unjudged} replayed, not judged`] : []),
 	].join("; ");
-	return `partial: ${judgedOf(partly)}${isPicked ? `, ${picked}` : ""}. ${isTooFew(partly) ? "Too few to tell. " : ""}${lacks}`;
+	return `partial: ${judgedOf(partly)}${pickedAmong(experiment, version)}. ${isTooFew(partly) ? "Too few to tell. " : ""}${lacks}`;
 }
 
 const itOrThem = (count: number) => (count === 1 ? "it" : "them");
 
 /**
- * The line that tries a version on more: a first wave of six while it was drawn fewer, then every one left; those a line named
+ * The line that tries a version on more: a first wave of six while it was asked fewer, then every one left; those a line named
  * by hand, by their names (runs-cases-waves#D29).
  */
 export function restLineOf(
@@ -200,8 +283,8 @@ export function restLineOf(
 	const drawn = new Set(order);
 	const { setup } = experiment;
 	const isFirstWave =
-		casesAskedOf(setup, version).length - pickedOf(setup, version).length <
-			CONVERSATIONS_LEAST && order.length > CONVERSATIONS_LEAST;
+		casesAskedOf(setup, version).length < CONVERSATIONS_LEAST &&
+		order.length > CONVERSATIONS_LEAST;
 	const against = setup.asked?.[version]?.against;
 	return gbenchLine(
 		"try",

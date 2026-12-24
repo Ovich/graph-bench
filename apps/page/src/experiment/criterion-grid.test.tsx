@@ -41,8 +41,11 @@ test('D2-9: the "≠" has the room of its button and the mark cell\'s padding, a
 	}
 });
 
-test("with less room every column stays, closer; with the least the counts and the score go, the interval and its head stay and take what is left", () => {
-	expect(keysOf(props, "close")).toEqual(keysOf(props, "whole"));
+test("with less room the columns come closer and who answers goes; with the least the counts and the score go, the interval and its head stay and take what is left", () => {
+	// who answers is in the name's tooltip too: it goes first
+	expect(keysOf(props, "close")).toEqual(
+		keysOf(props, "whole").filter((key) => key !== "by"),
+	);
 	expect(keysOf(props, "uncounted").length).toBeLessThan(
 		keysOf(props, "whole").length,
 	);
@@ -90,7 +93,7 @@ test("a question not judged has its noise band's two marks, no interval and no w
 	expect(row).toMatch(/<span class="xp-mute">· <\/span>not judged/);
 });
 
-test("nothing judged: every question its axis, no word of how few", () => {
+test("nothing judged: every question has its axis from the start, the one to improve too, and no words", () => {
 	const none = { deltas: [], standing: "not judged yet" as const };
 	const html = renderToStaticMarkup(
 		<CriterionGrid
@@ -111,7 +114,7 @@ test("nothing judged: every question its axis, no word of how few", () => {
 		/>,
 	);
 	const [, main = "", guard = ""] = html.split('data-line="');
-	expect(main.replace(/<[^>]*>/g, "")).not.toContain("few");
+	expect(main.replace(/<[^>]*>/g, "")).toContain("not judged");
 	expect(main).toContain("IntervalPlot");
 	expect(guard).toContain("IntervalPlot");
 });

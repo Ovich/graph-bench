@@ -5,7 +5,7 @@ import {
 	firstMoment,
 	MOMENTS,
 } from "../src/experiment/first-moments.fixture";
-import { openedOn, overOf, VIEWPORTS } from "./served-page";
+import { openedOn, overOf, VIEWPORTS } from "./moments-page";
 
 // The eight moments of an experiment before its first version (runs-cases-waves#D36), at the two sizes that decide, light
 // and dark: one screen, the original open on it, nothing cut, nothing sideways; what each says its unit test holds.
@@ -52,12 +52,6 @@ test("each moment before a version, from the project with no experiment on: the 
 	let moment = firstMoment("installed");
 	await openedOn(
 		page,
-		(path) => {
-			if (path === "/api/experiments") return JSON.stringify(moment.overview);
-			return path === "/api/experiments/1/versions/original"
-				? JSON.stringify(moment.detail)
-				: undefined;
-		},
 		async (url) => {
 			await page.route("**/api/state", async (route) => {
 				const answer = await route.fetch();
@@ -89,5 +83,12 @@ test("each moment before a version, from the project with no experiment on: the 
 					}
 				}
 		},
+		undefined,
+		(path) =>
+			path === "/api/experiments"
+				? moment.overview
+				: path === "/api/experiments/1/versions/original"
+					? moment.detail
+					: undefined,
 	);
 });

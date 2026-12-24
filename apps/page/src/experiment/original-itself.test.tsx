@@ -173,13 +173,11 @@ test("two replays of the same code: neither better nor worse, named by their num
 	const [pick, check] = rows[0]?.readings ?? [];
 	expect(replaysAnswerOf(pick!, [3, 4])).toMatchObject({
 		words: "replay 4",
-		short: "≠",
 		lean: "differs",
 	});
 	expect(replaysAnswerOf(check!, [1, 2]).lean).toBe("differs");
 	expect(replaysAnswerOf({ ...check!, b: 1 }, [1, 2])).toMatchObject({
 		lean: "t",
-		short: "=",
 	});
 });
 
@@ -232,7 +230,6 @@ test("the replay left over is judged on what needs no second one: its answer alo
 		replaysAnswerOf({ reading: "q", grader: "yes or no", ...more }, [3]);
 	expect(ofOne({ a: 1 })).toMatchObject({
 		words: "yes",
-		short: "yes",
 		lean: "t",
 	});
 	expect(ofOne({ a: 1 }).title).toBe("q: Judges answered yes for replay 3.");
@@ -269,7 +266,7 @@ test("what comes next stands over the original only once the bench says so, dash
 	expect(listOf({ nextToCome: "v1" })).not.toContain("comes next");
 	const html = listOf({ nextToCome: "v1", questions });
 	expect(textOf(html)).toMatch(
-		/v1 comes next: one change, on the same cases original your app as it is today/,
+		/v1 one change, on the same cases comes next original your app as it is today/,
 	);
 	expect(html).toMatch(/<div class="dg-row to-come"[^>]*version-v1/);
 });

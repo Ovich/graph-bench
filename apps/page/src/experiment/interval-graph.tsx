@@ -1,4 +1,4 @@
-// Where a question's score stands and where more conversations would likely put it: a thin line over its scale, no change in
+// Where a question's score stands and where more cases would likely put it: a thin line over its scale, no change in
 // the middle, an arrowhead where the line runs past an end; the noise band as its two marks. In the results its words stand
 // beside it and it is pointed at, reached by Tab or pressed; in a list of versions it stands alone.
 import {
@@ -12,8 +12,8 @@ import { identifierOf } from "./criterion-name";
 import { IntervalTip } from "./interval-tips";
 import {
 	figureOf,
-	intervalNeedOf,
 	intervalWordsOf,
+	isOneCase,
 	placesOf,
 	resultOf,
 	spreadPlacesOf,
@@ -70,7 +70,7 @@ export function IntervalPlot(props: {
 	title?: string | undefined;
 }) {
 	const { verdict } = props;
-	const hasBar = verdict && !props.isBandAlone && !intervalNeedOf(verdict);
+	const hasBar = verdict && !props.isBandAlone && !isOneCase(verdict);
 	const places = hasBar ? placesOf(verdict) : undefined;
 	return (
 		<span
@@ -101,7 +101,7 @@ export const ListedInterval = (props: {
 /** Its cell holds room for the widest interval before any is there: nothing beside it moves. */
 const WIDEST_INTERVAL = "−100 to +100";
 
-/** A question's interval in the results: its words, then the graph; on one case what it needs (runs-cases-waves#D25). */
+/** A question's interval in the results: its words, then the graph. */
 export function IntervalCell(props: {
 	verdict: CriterionVerdict;
 	cases: readonly CaseSummary[];
@@ -114,8 +114,7 @@ export function IntervalCell(props: {
 	const { verdict, a, b, isMain } = props;
 	// an answer in and more to come says nothing yet: the axis alone
 	const isBandAlone = !hasResult(verdict);
-	const need = isBandAlone ? undefined : intervalNeedOf(verdict);
-	const words = isBandAlone || need ? "" : intervalWordsOf(verdict);
+	const words = isBandAlone ? "" : intervalWordsOf(verdict);
 	return (
 		<Explained
 			className={`interval-cell${isMain ? " deciding" : ""}`}
@@ -123,25 +122,19 @@ export function IntervalCell(props: {
 				`${identifierOf(verdict.reading)}:`,
 				words
 					? `${figureOf(verdict)}, confidence interval ${words}`
-					: ["confidence interval", need].filter(Boolean).join(" "),
+					: "confidence interval",
 			].join(" ")}
 			says={<IntervalTip verdict={verdict} cases={props.cases} a={a} b={b} />}
 			onPress={props.onCases}
 		>
-			{need ? (
-				<span className="interval-need">{need}</span>
-			) : (
-				<>
-					<span className="interval-words" data-room={WIDEST_INTERVAL}>
-						{words}
-					</span>
-					<IntervalPlot
-						verdict={verdict}
-						isBandAlone={isBandAlone}
-						isMain={isMain}
-					/>
-				</>
-			)}
+			<span className="interval-words" data-room={WIDEST_INTERVAL}>
+				{!isBandAlone && isOneCase(verdict) ? "needs 2 cases" : words}
+			</span>
+			<IntervalPlot
+				verdict={verdict}
+				isBandAlone={isBandAlone}
+				isMain={isMain}
+			/>
 		</Explained>
 	);
 }

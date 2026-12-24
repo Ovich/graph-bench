@@ -5,7 +5,6 @@ import {
 	disagreedWordsOf,
 	NOT_JUDGED,
 	type PairReadingSummary,
-	valueReachOf,
 } from "@graph-bench/contracts";
 import { answerWords } from "./answer-words";
 import { identifierOf } from "./criterion-name";
@@ -13,9 +12,6 @@ import { identifierOf } from "./criterion-name";
 export interface PairAnswer {
 	/** `v7`, `original`, `tie`; the first version's then the second's: `4 → 5`, `✓ → ✕`. */
 	words: string;
-	/** The same where cells are narrow: a pick as `▲` (the second version), `▼` (the first) or `=`; an answer as the second
-	 * side's change on the first, in its own points: `+15`, `−1`. */
-	short: string;
 	/** The side it leans to: the second version's, the first's, neither, not answered; of the same code twice, only that the
 	 * two are not alike. */
 	lean: "b" | "a" | "t" | "none" | "differs";
@@ -26,22 +22,6 @@ export interface PairAnswer {
 
 const gradeWords = (value: number | undefined, grader: CriterionGrader) =>
 	value === undefined ? "–" : answerWords(value, grader);
-
-const PICK_MARKS = { b: "▲", a: "▼", t: "=" } as const;
-
-/** `+15` percentage points, `−1` grade point; `–` without both sides. */
-function changeWords(
-	before: number | undefined,
-	now: number | undefined,
-	grader: CriterionGrader,
-): string {
-	if (before === undefined || now === undefined) return "–";
-	const change =
-		valueReachOf(grader) === 1
-			? Math.round((now - before) * 100)
-			: Number((now - before).toFixed(1));
-	return change > 0 ? `+${change}` : String(change).replace(/^-/, "−");
-}
 
 const leanBy = (apart: number) => (apart > 0 ? "b" : apart < 0 ? "a" : "t");
 
@@ -116,11 +96,7 @@ export function replaysAnswerOf(
 	if (!other) return loneAnswerOf(reading, one);
 	const answer = pairAnswerOf(reading, one, other);
 	const isApart = answer.lean === "a" || answer.lean === "b";
-	return {
-		...answer,
-		lean: isApart ? "differs" : answer.lean,
-		short: isApart ? "≠" : answer.lean === "t" ? "=" : answer.short,
-	};
+	return { ...answer, lean: isApart ? "differs" : answer.lean };
 }
 
 /** The replay left over: its own answer; what is asked of two side by side is not compared there (runs-cases-waves#D29). */
@@ -132,7 +108,6 @@ function loneAnswerOf(
 	const words = a === undefined ? none : answerWords(a, grader);
 	return {
 		words,
-		short: a === undefined ? "–" : words,
 		lean: a === undefined ? "none" : "t",
 		isSplit: false,
 		title: `${identifierOf(reading)}: ${a !== undefined ? loneTold(grader, name, a) : grader === "pairwise" ? "not compared. This criterion compares two replays, and this one has no second beside it." : none}`,
@@ -149,7 +124,6 @@ export function pairAnswerOf(
 		const isSplit = on.ordersDisagree === true;
 		return {
 			words: { b, a, t: "tie" }[lean],
-			short: PICK_MARKS[lean],
 			lean,
 			isSplit,
 			title: `${identifierOf(reading)}: ${picksTold({ bShare, ...on }, a, b)}`,
@@ -159,7 +133,6 @@ export function pairAnswerOf(
 	const isUnanswered = on.a === undefined && on.b === undefined;
 	return {
 		words: isUnanswered ? "—" : `${before} → ${now}`,
-		short: changeWords(on.a, on.b, grader),
 		lean:
 			on.a === undefined || on.b === undefined ? "none" : leanBy(on.b - on.a),
 		isSplit: false,

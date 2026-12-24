@@ -1,10 +1,14 @@
 // A stage's times on the page (T149, T150; prototype stage-timers): the second quiet line in each box, and the tip with its
 // times whole and the time left with how it is computed. All from the instance's `times`: the page computes no rate, so it
 // and the CLI say the same.
-import type { ExperimentStage, StageTimes } from "@graph-bench/contracts";
+import type {
+	ExperimentStage,
+	StageTimes,
+	SumLine,
+} from "@graph-bench/contracts";
 import { type RefObject, useEffect, useState } from "react";
 import { localTimeOf } from "../lib/local-time";
-import { waveCountOf } from "./wave-band";
+import { waveCountOf } from "./wave-segments";
 
 const MINUTE = 60_000;
 
@@ -88,6 +92,27 @@ const STARTS_WHEN = (version: string) => [
 	"when judging is done",
 ];
 
+const SIGN: Partial<Record<NonNullable<SumLine["by"]>, string>> = {
+	times: "× ",
+	less: "− ",
+	more: "+ ",
+};
+
+/** From the replays judged to the judgments they took (runs-cases-waves#D39). */
+const JudgmentsSum = ({ sum }: { sum: readonly SumLine[] }) => (
+	<dl className="stage-tip-sum">
+		{sum.map(({ says, count, by }) => (
+			<div key={says} className={by}>
+				<dt>{says}</dt>
+				<dd>
+					{by && SIGN[by]}
+					{count.toLocaleString("en")}
+				</dd>
+			</div>
+		))}
+	</dl>
+);
+
 /** A box's tip: its name and count, then its times whole; under way the time left and how it is computed. Stopped there,
  * when and why; to come after a stop, that it waits on it (D2-6). */
 export function StageTipWords(props: {
@@ -167,6 +192,7 @@ export function StageTipWords(props: {
 					))}
 				</dl>
 			)}
+			{times?.sum && <JudgmentsSum sum={times.sum} />}
 			{times?.left && (
 				<p className="stage-tip-why">{timeLeftSentence(times.left)}</p>
 			)}

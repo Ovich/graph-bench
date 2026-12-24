@@ -11,7 +11,6 @@ import {
 import { useMemo, useRef, useState } from "react";
 import { countOf } from "../lib/amount-words";
 import { useVersionedRead } from "../lib/versioned-read";
-import { CopyForAgent, restAskOf } from "./agent-ask";
 import { calibrationAddressOf } from "./calibration-address";
 import { type Unanswered, unansweredOf } from "./case-grid";
 import { type CaseChoice, CaseList } from "./case-list";
@@ -19,7 +18,7 @@ import { CodeDiff } from "./code-diff";
 import { CONFIRMING_WORD, ComparisonsRun } from "./comparisons-run";
 import { CriterionGrid } from "./criterion-grid";
 import type { ExperimentPlace } from "./experiment-places";
-import { useExperimentsInstance } from "./instance-context";
+import { MoreCases } from "./more-cases";
 import { mainQuestionOf, questionsOf } from "./questions";
 import { comparisonDetailsOf } from "./result-details";
 import { StageSteps } from "./stage";
@@ -29,12 +28,11 @@ import { Tag } from "./verdict-parts";
 import {
 	DecidedTag,
 	isBeforeResult,
-	PartlyWords,
 	placeOf,
 	ResultWord,
 	stageOf,
 } from "./version-list";
-import { showWave } from "./wave-band";
+import { showWave } from "./wave-segments";
 
 /** What a version can be read against: its newest comparison with each, the original first, those that confirm it last. */
 export function sidesOf(
@@ -178,7 +176,6 @@ function VersionResult(props: {
 			{version.decided?.kind !== "confirmed" && !isBeforeResult(version) && (
 				<ResultWord experiment={experiment} version={version} />
 			)}
-			<PartlyWords version={version} />
 		</>
 	);
 }
@@ -251,19 +248,6 @@ export function VersionPanel(props: {
 	const stage = shown && stageOf(shown);
 	const isCodeOpen = openCode === name;
 	const questions = useMemo(() => questionsOf(detail), [detail]);
-	const project = useExperimentsInstance()?.project.name;
-	const ask =
-		project &&
-		experiment.phase === "running" &&
-		!shown?.progress &&
-		restAskOf(
-			{
-				version: name,
-				address: `gbench://${project}/exp:${experiment.n}/${name}`,
-			},
-			detail.untried ?? [],
-			shown?.partly,
-		);
 	return (
 		<>
 			<header className="xp-top" data-component="VersionHead" tabIndex={-1}>
@@ -272,8 +256,6 @@ export function VersionPanel(props: {
 				</code>
 				{version?.why && <h2>{version.why}</h2>}
 				<VersionResult experiment={experiment} version={shown} />
-				{/* with cases not tried, it stands over their rows */}
-				{ask && !detail.untried?.length && <CopyForAgent sentence={ask} />}
 				<StateTags {...detail} />
 				{props.onFold && (
 					<button
@@ -381,14 +363,15 @@ export function VersionPanel(props: {
 						timed?.isConfirming && timed.judgedAt
 							? {
 									// what an earlier confirmation was judged on counts too
-									judgments:
+									replays:
 										shown?.stage?.times?.find(({ at }) => at === 4)?.done ??
-										judgmentsOf(comparison),
+										comparison?.pairs ??
+										0,
 									...timed,
 								}
 							: undefined
 					}
-					onWave={(n) => showWave(cases.current, n)}
+					onWave={(n) => showWave(cases.current, shown?.waves?.[n - 1])}
 				/>
 			)}
 			{isCodeOpen && version && (
@@ -418,8 +401,9 @@ export function VersionPanel(props: {
 					threads={detail.conversations}
 					untried={detail.untried}
 					inRound={shown?.inRound}
-					isEnded={experiment.phase !== "running"}
-					ask={ask || undefined}
+					stands={shown?.stands}
+					everyCase={experiment.everyCase}
+					offer={shown && <MoreCases experiment={experiment} version={shown} />}
 					a={a}
 					b={name}
 					disputed={detail.experiment.disputed}
@@ -451,9 +435,6 @@ export function unansweredIn(
 	});
 }
 
-const judgmentsOf = (comparison: ComparisonDetail["comparison"]): number =>
-	(comparison?.files ?? []).reduce((sum, { answered }) => sum + answered, 0);
-
 /** What a side is, in one sentence. */
 function sideToldOf(
 	{ versions }: OverviewExperiment,
@@ -464,7 +445,7 @@ function sideToldOf(
 	);
 	if (!isOriginal) return `Compared with ${a}.`;
 	return isConfirming
-		? "Compared with the original, on conversations it had not run on."
+		? "Compared with the original, on cases it had not run on."
 		: "Compared with the original.";
 }
 

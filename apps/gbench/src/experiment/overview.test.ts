@@ -79,9 +79,9 @@ test("what an experiment is, each version's result against the original, and its
 		stage: {
 			at: 3,
 			// v2 against v1, its result: what it was judged on before is another's
-			done: 72,
-			of: 72,
-			unit: "judgments",
+			done: 18,
+			of: 18,
+			unit: "replays judged",
 			words: "v2 judged",
 			// T149: its stages timed by its records
 			start: { startedAt: expect.any(String), endedAt: expect.any(String) },
@@ -194,7 +194,7 @@ test("D3-4: a version replayed, its judge files waiting and no line under way no
 	const experiment = seen(shop);
 	expect(experiment.stage?.halt).toBeUndefined();
 	const judging = versionIn(shop, "v1")?.stage;
-	expect(judging).toMatchObject({ at: 3, done: 0, unit: "judgments" });
+	expect(judging).toMatchObject({ at: 3, done: 0, unit: "replays judged" });
 	expect(judging?.waiting).toBe(experiment.stage?.waiting);
 	expect(judging?.waiting).toMatch(
 		/^\d+ judge files? waiting(?: \(.*\))?: gbench judge$/,
@@ -436,7 +436,7 @@ test("T116d: the brief's status lines: the instance idle, the running experiment
 	expect(waiting[0]).toBe("instance: busy · exp:1, below");
 	// T150: no estimate before 2 are in; T149: the time so far since its judge files were drawn
 	expect(waiting[1]).toMatch(
-		/^experiment exp:1 running: judging v1 · 0 of 72 judgments, estimating… · (under a minute|\d+ min|\d+ h( \d+ min)?) so far · 8 judge files waiting \(4 of original, 4 of v1\): gbench judge$/,
+		/^experiment exp:1 running: judging v1 · 0 of 18 replays judged, estimating… · (under a minute|\d+ min|\d+ h( \d+ min)?) so far · 8 judge files waiting \(4 of original, 4 of v1\): gbench judge$/,
 	);
 	expect(waiting).toHaveLength(2);
 	await shop.judged(trying);

@@ -28,3 +28,6 @@
 .now-line .far {
 	color: var(--mute);
 }
+.now-started {
+	flex: none;
+}

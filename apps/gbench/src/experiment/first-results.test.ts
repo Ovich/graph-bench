@@ -82,7 +82,7 @@ test("rule 4: named before the version drew it, a case is picked; drawn, then na
 	]);
 });
 
-test("rule 4: a loss named after it was drawn stays in the count; one picked first is told beside it", async () => {
+test("rule 4: a loss named after it was drawn stays in the count; so does one picked first", async () => {
 	const shop = await started();
 	const worse = shop.worktree("a", LATER);
 	await shop.judged(shop.tryIt(worse, { cases: "6" }));
@@ -92,7 +92,9 @@ test("rule 4: a loss named after it was drawn stays in the count; one picked fir
 	expect(linesOf(named)[0]).toEndWith(
 		" · on 6 cases, 3 to 4 replays, against the original",
 	);
-	expect(named.text).toMatch(/worse +says when: 6 of 6 cases down/);
+	expect(named.text).toMatch(
+		/worse +says when \(judge\): worse 19 · same 0 · better 0 · 19 replays/,
+	);
 
 	const other = await started();
 	await other.judged(
@@ -100,17 +102,16 @@ test("rule 4: a loss named after it was drawn stays in the count; one picked fir
 	);
 	const beside = await other.judged(other.tryIt("v1", { cases: "all" }));
 	expect(linesOf(beside)[0]).toEndWith(
-		" · on 11 cases, 3 replays, against the original",
+		" · on 12 cases, 1 of them picked, 3 to 4 replays, against the original",
 	);
-	expect(beside.text).toMatch(/better +says when: 11 of 11 cases up/);
-	expect(beside.text).toContain(
-		"\n  r12, picked: says when 4 replays better, 0 worse · kind no change",
+	expect(beside.text).toMatch(
+		/better +says when \(judge\): worse 0 · same 0 · better 37 · 37 replays/,
 	);
 	expect(
 		seen(other).comparisons[0]?.verdicts.find(
 			({ reading }) => reading === "says when",
 		),
-	).toMatchObject({ n: 11, picked: { better: 4, same: 0, worse: 0 } });
+	).toMatchObject({ n: 12, went: { better: 37, same: 0, worse: 0 } });
 });
 
 test("rules 4 and 5: one picked case says how its replays went, no word on it; how to do more is told", async () => {
@@ -120,7 +121,7 @@ test("rules 4 and 5: one picked case says how its replays went, no word on it; h
 	);
 	expect(linesOf(answer).slice(0, 2)).toEqual([
 		`exp:1 · v1 · it says: ${SOONER} · on r2, picked, 3 replays, against the original`,
-		"  says when: 3 replays better, 0 worse",
+		"  says when (judge): worse 0 · same 0 · better 3 · 3 replays",
 	]);
 	expect(answer.next[0]).toBe("gbench try v1 --cases 6");
 	expect(answer.next.at(-1)).toBe(
@@ -132,10 +133,10 @@ test("rules 4 and 5: one picked case says how its replays went, no word on it; h
 		),
 	).toMatchObject({
 		standing: "too few cases",
-		replays: { better: 3, same: 0, worse: 0 },
+		went: { better: 3, same: 0, worse: 0 },
 	});
 	expect(show(shop, "exp:1").text).toContain(
-		"says when: 3 replays better, 0 worse",
+		"says when: worse 0, same 0, better 3, 3 replays",
 	);
 });
 
@@ -144,7 +145,9 @@ test("rule 5: five conversations give counts, the sixth a word", async () => {
 	const five = await shop.judged(
 		shop.tryIt(shop.worktree("a", SOONER), { cases: "5" }),
 	);
-	expect(five.text).toContain("\n  says when: 15 replays better, 0 worse");
+	expect(five.text).toContain(
+		"\n  says when (judge): worse 0 · same 0 · better 15 · 15 replays",
+	);
 	expect(five.text).not.toMatch(/better {2,}|can't tell/);
 	const itself = versionSeen(shop, "original")?.itself;
 	expect(itself?.map(({ reading, spread }) => [reading, spread])).toEqual([
@@ -153,7 +156,9 @@ test("rule 5: five conversations give counts, the sixth a word", async () => {
 		["length", undefined],
 	]);
 	const six = await shop.judged(shop.tryIt("v1", { cases: "6" }));
-	expect(six.text).toMatch(/better +says when: 6 of 6 cases up/);
+	expect(six.text).toMatch(
+		/better +says when \(judge\): worse 0 · same 0 · better 18 · 18 replays/,
+	);
 	expect(versionSeen(shop, "original")?.itself?.[0]?.spread).toBeDefined();
 	expect(seen(shop).comparisons[0]?.verdicts[0]?.spread).toBeDefined();
 });
@@ -167,14 +172,18 @@ test("rule 6: replays are a number in all, the original's kept; --against compar
 		shop.tryIt("v1", { cases: "r1", replays: "10" }),
 	);
 	expect(shop.sent).toHaveLength(20);
-	expect(more.text).toContain("says when: 10 replays better, 0 worse");
+	expect(more.text).toContain(
+		"says when (judge): worse 0 · same 0 · better 10 · 10 replays",
+	);
 	const v2 = shop.worktree("b", "Monday, thank you", "a");
 	const beside = await shop.judged(
 		shop.tryIt(v2, { cases: "r1", replays: "4", against: "v1" }),
 	);
 	expect(shop.sent).toHaveLength(24);
 	expect(linesOf(beside)[0]).toEndWith("4 replays, against v1");
-	expect(beside.text).toContain("says when: 4 replays better, 0 worse");
+	expect(beside.text).toContain(
+		"says when (judge): worse 0 · same 0 · better 4 · 4 replays",
+	);
 	expect(versionSeen(shop, "v2")?.against).toBe("v1");
 	expect(show(shop, "exp:1").text).toMatch(/v2 · .* · against v1/);
 });
@@ -197,7 +206,9 @@ test("rule 7: with no question replays run and nothing is judged; the first ones
 	shop.write(FILE);
 	const judged = await shop.judged(shop.tryIt("v1"));
 	expect(shop.sent).toHaveLength(sent);
-	expect(judged.text).toMatch(/better +says when: 6 of 6 cases up/);
+	expect(judged.text).toMatch(
+		/better +says when \(judge\): worse 0 · same 0 · better 18 · 18 replays/,
+	);
 	expect(shop.records.experiments.get(1)?.setup.rubrics).toHaveLength(1);
 	expect(versionSeen(shop, "v1")?.earlierQuestions).toBeUndefined();
 
@@ -266,18 +277,18 @@ test("rule 8: the original alone: its answers with no question; against itself o
 	expect(linesOf(five)[0]).toBe(
 		"exp:1 · original · on 5 cases, 3 replays, against itself",
 	);
-	expect(five.text).toMatch(/facts: yes in 15 of 15 judged/);
+	expect(five.text).toMatch(/facts \(judge\): yes in 15 of 15 judged/);
 	expect(linesOf(five)[1]).toBe(
-		"  says when: judged on 5 cases, too few to say how far it moves by chance",
+		"  says when (judge): judged on 5 cases, too few to say how far it moves by chance",
 	);
 	const twelve = await shop.judged(shop.tryIt("original", { cases: "12" }));
 	expect(linesOf(twelve)[0]).toBe(
 		"exp:1 · original · on 12 cases, 3 replays, against itself",
 	);
 	expect(twelve.text).toMatch(
-		/\n {2}says when: the original against itself −\d+ to \+\d+\n/,
+		/\n {2}says when \(judge\): the original against itself −\d+ to \+\d+\n/,
 	);
-	expect(twelve.text).toMatch(/facts: .* · yes in 36 of 36 judged/);
+	expect(twelve.text).toMatch(/facts \(judge\): .* · yes in 36 of 36 judged/);
 	const stage = versionSeen(shop, "original")?.stage;
 	expect(stage).toMatchObject({ at: 3, words: "original judged" });
 	expect(stage?.times?.map(({ at }) => at)).toEqual([1, 3]);
@@ -295,7 +306,9 @@ test("results prevent nothing: a version clearly worse is measured against, work
 		shop.tryIt(shop.worktree("b", SOONER, "a"), { against: "v1" }),
 	);
 	expect(onIt.exit).toBe(0);
-	expect(onIt.text).toMatch(/better +says when: 6 of 6 cases up/);
+	expect(onIt.text).toMatch(
+		/better +says when \(judge\): worse 0 · same 0 · better 18 · 18 replays/,
+	);
 	const confirmed = await shop.judged(shop.confirm("v1", "6"));
 	expect(confirmed.exit).toBe(0);
 	expect(confirmed.text).toContain(
