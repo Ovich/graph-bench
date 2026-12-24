@@ -132,8 +132,8 @@ export function ResultWord(props: {
  * how far a version is stands across the two. */
 const INTERVAL = { width: 133 };
 const NARROW_INTERVAL = { fills: true, least: 90 };
-/** Across the two, `stopped · failed 3 in a row, TypeError` in one line; a longer one over two, as high as a row (F9). In a
- * narrow list as wide as what it says itself. */
+/** Across the two, `replaying v4 · 12 of 27 replays` in one line; what stopped a version over two, as high as a row (F9). In
+ * a narrow list as wide as what it says itself. */
 const RESULT = { width: 172 };
 /** Always as wide whatever it holds: 130, or, where the list has less, what a word takes, a longer one over two lines. */
 const NARROW_RESULT = {
