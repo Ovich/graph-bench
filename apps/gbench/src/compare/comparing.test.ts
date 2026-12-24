@@ -376,7 +376,7 @@ test("pairs both ways round with the win rate's interval and each case's differe
 	expect(tone?.winRate?.value).toBe(1);
 	// 6 of 6 at 95 %: t(5) 2.571 over 6, as a rate
 	expect(tone?.winRate?.low).toBeCloseTo(1 - 2.571 / 12, 3);
-	expect(tone?.guardrail).toBe("no drop seen");
+	expect(tone?.guardrail).toBe(true);
 	expect(tone?.deltas).toHaveLength(6);
 	expect(facts?.difference?.value).toBe(2);
 	expect(facts?.standing).toBe("better");
@@ -412,14 +412,13 @@ test("pairs both ways round with the win rate's interval and each case's differe
 	]);
 });
 
-test("worse on every case breaches what must not worsen; a judge that picks by place contradicts itself on every pair", () => {
+test("worse on every case is worse; a judge that picks by place contradicts itself on every pair", () => {
 	const bench = benchWith([pairwise]);
 	withEveryCase(bench);
 	const drawn = bench.draw();
 	answerEvery(drawn, (first) => (first === "a" ? "A" : "B"));
 	const [tone] = bench.verdicts(drawn);
 	expect(tone?.standing).toBe("worse");
-	expect(tone?.guardrail).toBe("breached");
 	expect(tone?.deltas.map((each) => each.delta)).toEqual(CASES.map(() => -1));
 	const other = benchWith([pairwise]);
 	withEveryCase(other);

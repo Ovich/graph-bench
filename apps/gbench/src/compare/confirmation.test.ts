@@ -7,7 +7,8 @@ import { confirmationOf } from "./confirmation";
 const verdict = (
 	reading: string,
 	standing: CriterionVerdict["standing"],
-	guardrail?: CriterionVerdict["guardrail"],
+	/** One that must not get worse. */
+	guardrail?: true,
 ): CriterionVerdict => ({
 	reading,
 	grader: "pairwise",
@@ -24,11 +25,11 @@ const verdict = (
 test("the round-from-zero shape: the aim can't tell, a guard up: not confirmed, the guard never rests it", () => {
 	const tried = [
 		verdict("proofs-easy-to-find", "no clear difference"),
-		verdict("levels-fit-their-proofs", "better", "no drop seen"),
+		verdict("levels-fit-their-proofs", "better", true),
 	];
 	const heldBack = [
 		verdict("proofs-easy-to-find", "no clear difference"),
-		verdict("levels-fit-their-proofs", "better", "no drop seen"),
+		verdict("levels-fit-their-proofs", "better", true),
 	];
 	expect(confirmationOf(tried, heldBack)).toEqual({
 		isConfirmed: false,
@@ -39,12 +40,12 @@ test("the round-from-zero shape: the aim can't tell, a guard up: not confirmed, 
 test("an aim better again is confirmed, its guards said held; a guard that got worse confirms nothing", () => {
 	const tried = [
 		verdict("proofs-easy-to-find", "better"),
-		verdict("levels-fit-their-proofs", "no clear difference", "no drop seen"),
+		verdict("levels-fit-their-proofs", "no clear difference", true),
 	];
 	expect(
 		confirmationOf(tried, [
 			verdict("proofs-easy-to-find", "better"),
-			verdict("levels-fit-their-proofs", "better", "no drop seen"),
+			verdict("levels-fit-their-proofs", "better", true),
 		]),
 	).toEqual({
 		isConfirmed: true,
@@ -53,7 +54,7 @@ test("an aim better again is confirmed, its guards said held; a guard that got w
 	expect(
 		confirmationOf(tried, [
 			verdict("proofs-easy-to-find", "better"),
-			verdict("levels-fit-their-proofs", "no clear difference", "breached"),
+			verdict("levels-fit-their-proofs", "worse", true),
 		]),
 	).toEqual({
 		isConfirmed: false,
@@ -64,23 +65,23 @@ test("an aim better again is confirmed, its guards said held; a guard that got w
 test("C3-6: guards the rows read as can't tell are never said held: each named by its row's own word", () => {
 	const tried = [
 		verdict("answers-the-question", "better"),
-		verdict("nothing-beyond-the-words", "no clear difference", "no drop seen"),
-		verdict("filed-where-it-belongs", "no clear difference", "no drop seen"),
-		verdict("nothing-lost", "no clear difference", "no drop seen"),
+		verdict("nothing-beyond-the-words", "no clear difference", true),
+		verdict("filed-where-it-belongs", "no clear difference", true),
+		verdict("nothing-lost", "no clear difference", true),
 	];
 	const found = [
 		verdict("answers-the-question", "better"),
-		verdict("nothing-beyond-the-words", "better", "no drop seen"),
+		verdict("nothing-beyond-the-words", "better", true),
 		{
 			...verdict(
 				"filed-where-it-belongs",
 				"no clear difference",
-				"drop not clear",
+				true,
 			),
 			moved: { up: 1, down: 4 },
 		},
 		{
-			...verdict("nothing-lost", "no clear difference", "drop not clear"),
+			...verdict("nothing-lost", "no clear difference", true),
 			moved: { up: 2, down: 3 },
 		},
 	];

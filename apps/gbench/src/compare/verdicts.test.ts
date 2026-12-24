@@ -93,31 +93,15 @@ test("a pass rate's interval never leaves −1 to 1, whatever so few cases allow
 	expect([low, high]).toEqual([-1, 1]);
 });
 
-test("a guardrail counts threads too: one thread's cases going down are one case down", () => {
-	const down = [0, 1, 2, 3, 4, 5];
-	const one = Object.fromEntries(
-		Array.from({ length: 12 }, (_, at) => [
-			`c${at}`,
-			`r${Math.max(0, at - 5)}`,
-		]),
-	);
-	expect(readOf(6, {}, down)?.guardrail).toBe("breached");
-	expect(readOf(12, { threads: one }, down)?.guardrail).toBe("drop not clear");
-});
-
-test("a guardrail says what was seen, never that nothing changed: no drop, so many down, or that it cannot break", () => {
+test("what must not get worse is worse by its interval alone, as any other: no count of cases says it, a loss not clear can't tell", () => {
 	const guard = (cases: number, down: number[], same = false) => {
 		const read = readOf(cases, {}, down, same);
-		return [read?.guardrail, read?.moved.down, read?.breaksFrom];
+		return [read && standingWordOf(read), read?.moved.down, read?.guardrail];
 	};
-	expect(guard(10, [], true)).toEqual(["no drop seen", 0, 6]);
-	expect(guard(10, [0, 3, 7], true)).toEqual(["drop not clear", 3, 6]);
-	expect(guard(10, [0, 1, 2, 3, 4, 5], true)).toEqual(["breached", 6, 6]);
-	expect(guard(5, [0, 1, 2, 3, 4], true)).toEqual([
-		"cannot break",
-		5,
-		undefined,
-	]);
+	// every replay the same
+	expect(guard(10, [], true)).toEqual(["same", 0, true]);
+	expect(guard(10, [0], true)).toEqual(["can't tell", 1, true]);
+	expect(guard(5, [0, 1, 2, 3, 4], true)).toEqual(["worse", 5, true]);
 	// every case that passed before and fails now, none other
 	expect(readOf(10, {}, [0, 3, 7], true)?.failsNow).toEqual(
 		["c0", "c3", "c7"].map((of) => ({ case: of, before: "1/1", now: "0/1" })),
