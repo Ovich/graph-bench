@@ -967,3 +967,12 @@
 	color: var(--mute);
 	text-align: center;
 }
+.agent-ask {
+	display: inline-flex;
+	gap: 10px;
+	margin-left: 14px;
+	font: var(--t2) var(--sans);
+}
+.agent-ask > [role="status"] {
+	color: var(--mute);
+}

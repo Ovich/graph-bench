@@ -373,6 +373,8 @@ export function CaseList(props: {
 	threads: number;
 	/** The experiment's other cases: in no count, no order and no filter of these. */
 	untried?: readonly UntriedCase[] | undefined;
+	/** What to say to the agent for the rest of the cases. */
+	ask?: string | undefined;
 	/** Nothing more will run. */
 	isEnded?: boolean;
 	a: string;
@@ -554,6 +556,7 @@ export function CaseList(props: {
 						tried={caseCount}
 						replays={rowsEach || REPLAYS_EACH}
 						isEnded={props.isEnded ?? false}
+						ask={props.ask}
 					/>
 				)}
 			</div>

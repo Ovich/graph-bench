@@ -11,6 +11,7 @@ import {
 import { useMemo, useRef, useState } from "react";
 import { countOf } from "../lib/amount-words";
 import { useVersionedRead } from "../lib/versioned-read";
+import { CopyForAgent, restAskOf } from "./agent-ask";
 import { calibrationAddressOf } from "./calibration-address";
 import { type Unanswered, unansweredOf } from "./case-grid";
 import { type CaseChoice, CaseList } from "./case-list";
@@ -18,6 +19,7 @@ import { CodeDiff } from "./code-diff";
 import { CONFIRMING_WORD, ComparisonsRun } from "./comparisons-run";
 import { CriterionGrid } from "./criterion-grid";
 import type { ExperimentPlace } from "./experiment-places";
+import { useExperimentsInstance } from "./instance-context";
 import { mainQuestionOf, questionsOf } from "./questions";
 import { comparisonDetailsOf } from "./result-details";
 import { StageSteps } from "./stage";
@@ -273,6 +275,19 @@ export function VersionPanel(props: {
 	const stage = shown && stageOf(shown);
 	const isCodeOpen = openCode === name;
 	const questions = useMemo(() => questionsOf(detail), [detail]);
+	const project = useExperimentsInstance()?.project.name;
+	const ask =
+		project &&
+		experiment.phase === "running" &&
+		!shown?.progress &&
+		restAskOf(
+			{
+				version: name,
+				address: `gbench://${project}/exp:${experiment.n}/${name}`,
+			},
+			detail.untried ?? [],
+			shown?.partly,
+		);
 	return (
 		<>
 			{shown?.original ? (
@@ -289,6 +304,8 @@ export function VersionPanel(props: {
 						</code>
 						{version?.why && <h2>{version.why}</h2>}
 						<VersionResult experiment={experiment} version={shown} />
+						{/* with cases not tried, it stands over their rows */}
+						{ask && !detail.untried?.length && <CopyForAgent sentence={ask} />}
 						<StateTags {...detail} />
 						{props.onFold && (
 							<button
@@ -441,6 +458,7 @@ export function VersionPanel(props: {
 					threads={detail.conversations}
 					untried={detail.untried}
 					isEnded={experiment.phase !== "running"}
+					ask={ask || undefined}
 					a={a}
 					b={name}
 					unanswered={unansweredIn(experiment, detail)}
