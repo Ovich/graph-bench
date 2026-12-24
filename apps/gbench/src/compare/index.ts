@@ -32,7 +32,6 @@ import {
 	verdictsRead,
 } from "./comparison-state";
 import {
-	answersNameOf,
 	formerJudgesHomeOf,
 	isByJudge,
 	judgesFolderOf,
@@ -41,6 +40,7 @@ import {
 import { handOut, isGivenUp, isOut } from "./judge-turns";
 import { filesToJudge, filesToJudgeByVersion, waitingFiles } from "./judging";
 import { givesOn, readSizeText } from "./question-tries";
+import { judgingSumOf, judgmentsIn, replaysJudged } from "./replays-judged";
 import { readerError, readerFileOf, samplesRead } from "./sample-reading";
 import { doubtOf } from "./settles";
 import { notOutgrown, verdictBarOf } from "./verdict-bar";
@@ -88,7 +88,7 @@ export const Compare = {
 	 * T49, T55: the judges' answers of the comparison of the two that drawing it now does not count, asked again: all of one
 	 * drawn before whole reads, else those on a question asked or read otherwise now (another reader, the default reading).
 	 * By question asked now, with the question as it was asked then; one asked no more is not asked again (V5-5). `asked`:
-	 * those a draw now hands out again, `of` all it holds; the others take identical hand-outs' answers (T143).
+	 * those a draw now hands out again, `of` all it holds, and the `replays` they are on; the others take identical hand-outs' answers (T143).
 	 */
 	notCountedNow: (
 		context: { records: Records },
@@ -99,6 +99,7 @@ export const Compare = {
 		now: RubricCriterion;
 		asked: number;
 		of: number;
+		replays: ReturnType<typeof reaskOf>["replays"];
 	}[] => {
 		const asked = askedOf(experiment, of);
 		const newest = newestOf(context.records, asked);
@@ -220,15 +221,9 @@ export const Compare = {
 				typeof read === "string" ? read : `(${read.leftOut})`,
 			]),
 		),
-	/** Everything a comparison asks its judges, the pair or the sample each is on; those answered at the draw too. */
-	itemsOf: ({ setup }: ComparisonRecord) =>
-		setup.files.flatMap((file) =>
-			file.items.map((item) => ({
-				from: answersNameOf(file),
-				item: item.id,
-				on: "pair" in item ? item.pair : (item.samples[0] ?? ""),
-			})),
-		),
+	replaysJudged,
+	judgingSumOf,
+	judgmentsIn,
 	/** A comparison as it stands, its answers as last read in (the watch reads them): no judge file read here. */
 	stateOf: (records: RecordsReader, n: number) => {
 		const record = records.comparisons.get(n);

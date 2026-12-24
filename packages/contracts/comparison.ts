@@ -77,23 +77,18 @@ export const identicalOutputsWordsOf = (
 /** Replays, each beside the one it is paired with, by which way they went; one with no answer yet is in none. */
 export type ReplaysWent = Record<Way, number>;
 
-/** Under six conversations, what a question says in place of a word, as show and the page both say it: `8 replays better, 1
- * worse`; why there is none where nothing was read. */
+/** Under six conversations, what a question says in place of a word: how its replays went; why there is none where nothing
+ * was read. */
 export const fewWordsOf = ({
-	replays,
+	went,
 	noVerdict,
-}: Pick<CriterionVerdict, "replays" | "noVerdict">): string =>
-	noVerdict ??
-	(replays && replays.better + replays.same + replays.worse
-		? replaysWentWords(replays)
-		: "nothing to read on any case");
+}: Pick<CriterionVerdict, "went" | "noVerdict">): string =>
+	noVerdict ?? (went ? replaysWentWords(went) : "nothing to read on any case");
 
-/** `8 replays better, 1 worse`; none either way, `3 replays the same`. */
+/** `worse 6 · same 7 · better 11 · 24 replays`: the sum is every replay judged. */
 export function replaysWentWords({ better, worse, same }: ReplaysWent): string {
-	const counted = (n: number) => `${n} ${n === 1 ? "replay" : "replays"}`;
-	return better + worse
-		? `${counted(better)} better, ${worse} worse`
-		: `${counted(same)} the same`;
+	const all = better + worse + same;
+	return `worse ${worse} · same ${same} · better ${better} · ${all} ${all === 1 ? "replay" : "replays"}`;
 }
 
 /** How the second version stands against the first on one criterion; on fewer cases than it needs, "too few cases" (node-replay#D16). */
@@ -172,16 +167,10 @@ export function standingWordOf(
 export const hasResult = ({
 	answered,
 	deltas,
-	picked,
 	standing,
-}: Pick<
-	CriterionVerdict,
-	"answered" | "deltas" | "picked" | "standing"
->): boolean =>
+}: Pick<CriterionVerdict, "answered" | "deltas" | "standing">): boolean =>
 	standing !== "not judged yet" &&
-	(deltas.length > 0 ||
-		Boolean(picked?.deltas.length) ||
-		answered.count >= answered.of);
+	(deltas.length > 0 || answered.count >= answered.of);
 
 /** V6-1: a question no judgment has reached yet, as show, the experiment's version line and the page say it: no verdict word. */
 export const NOT_JUDGED = "not judged";
@@ -248,7 +237,7 @@ export interface CriterionVerdict {
 	answered: { count: number; of: number };
 	/** What the verdict counts: the threads its cases come from, of those with an answer on both sides. */
 	n: number;
-	/** Those cases, none picked by name among them, and how many of what it counts a verdict needs. */
+	/** Those cases, more than `n` where several are of one conversation, and how many of what it counts a verdict needs. */
 	cases: number;
 	needed: number;
 	/** Of those counted, how many went up and how many down on it. */
@@ -273,12 +262,9 @@ export interface CriterionVerdict {
 	selfCheck?: SelfCheckMeasure;
 	/** Per case, the second version minus the first, lowest first (win share −1 to 1, grade points, or pass rate). */
 	deltas: { case: string; delta: number }[];
-	/** How the replays judged went, each by its own way, picked cases' too, at any number of cases (runs-cases-waves#D38). */
+	/** Every replay judged on it, each by its own way, whatever its case came to (runs-cases-waves#D38); none before the first,
+	 * nor on a version against itself. */
 	went?: ReplaysWent;
-	/** While it counts under six conversations: how its replays went; those on picked cases where it counts none. */
-	replays?: ReplaysWent;
-	/** The cases picked by name, told beside the verdict, which never counts them (runs-cases-waves#D5). */
-	picked?: ReplaysWent & { deltas: { case: string; delta: number }[] };
 	/** Why there is no verdict: its reader or its check found nothing in any output of one side (runs-cases-waves#D11). */
 	noVerdict?: string;
 	/** On the original against itself, a yes or no question: how many of its replays judged are a yes. */
@@ -331,10 +317,10 @@ export interface ComparisonState {
 	selfCheck: boolean;
 	at: string;
 	pairs: number;
-	/** The cases counted, and the threads those come from; the picked ones where there are no others. */
+	/** The cases counted, and the threads those come from. */
 	cases: number;
 	threads: number;
-	/** Its cases picked by name: worked on, never counted. */
+	/** Those of them picked by name. */
 	picked?: string[];
 	files: JudgeFileState[];
 	verdicts: CriterionVerdict[];

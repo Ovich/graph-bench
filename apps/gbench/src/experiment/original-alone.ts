@@ -1,12 +1,13 @@
-// The original run alone (runs-cases-waves, rule 8): what its cases open on while nothing is judged; from the sixth
-// conversation, itself against itself: how far chance alone moves it, and how often each yes or no question holds.
+// The original run alone (runs-cases-waves, rule 8): what its cases open on while nothing is judged; once a question is
+// asked, itself against itself: how far chance alone moves it, and how often each yes or no question holds.
 import {
 	type ComparisonState,
 	type CriterionVerdict,
+	hasResult,
 	spreadWordsOf,
 } from "@graph-bench/contracts";
 import { Cases, firstMessageOf, inFewWords } from "../cases";
-import { CONVERSATIONS_LEAST, Compare } from "../compare";
+import { Compare } from "../compare";
 import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import type {
@@ -18,8 +19,8 @@ import type {
 import { originalIn } from "./experiment-state";
 import { Halts, stopTextOf } from "./halts";
 import { comparisonOf } from "./standing-comparison";
-import { headOnCases, unreadTogether } from "./verdict";
-import { casesAskedOf, pickedOf, wantedOf } from "./waves";
+import { answeredBy, askedText, headOnCases, unreadTogether } from "./verdict";
+import { casesAskedOf, wantedOf } from "./waves";
 
 /** The original against itself, under the questions in force or those last asked. */
 export function itselfOf(
@@ -30,7 +31,7 @@ export function itselfOf(
 	return comparisonOf(records, experiment, original, original);
 }
 
-/** Whether what a version is asked to run on is for judges too: there is a question, and enough conversations of the original. */
+/** Whether what a version is asked to run on is for judges too: there is a question, and, of the original, a case with two replays (runs-cases-waves#D26). */
 export function isForJudges(
 	records: RecordsReader,
 	experiment: ExperimentRecord,
@@ -39,13 +40,7 @@ export function isForJudges(
 	const { setup } = experiment;
 	if (!setup.rubric.criteria.length) return false;
 	if (version !== originalIn(records, experiment)) return true;
-	const picked = pickedOf(setup, version);
-	const twice = [...wantedOf(setup, version)].flatMap(([name, replays]) =>
-		replays > 1 && !picked.includes(name) ? [name] : [],
-	);
-	return (
-		Cases.countedOf(Cases.named(records, twice)).threads >= CONVERSATIONS_LEAST
-	);
+	return [...wantedOf(setup, version).values()].some((replays) => replays > 1);
 }
 
 /** Cases listed a line each, up to here. */
@@ -77,7 +72,10 @@ const itselfText = (verdict: CriterionVerdict): string =>
 		verdict.yes && `yes in ${verdict.yes.count} of ${verdict.yes.of} judged`,
 	]
 		.filter(Boolean)
-		.join(" · ") || "not judged yet";
+		.join(" · ") ||
+	(hasResult(verdict)
+		? `judged on ${plural(verdict.deltas.length, "case")}, too few to say how far it moves by chance`
+		: "not judged yet");
 
 /** `  stopped · failed 3 in a row, TypeError`, until a later line of the version goes through. */
 export const stoppedLines = (
@@ -103,10 +101,11 @@ export function originalLines(
 		...unreadTogether(
 			verdicts.map((each) => ({
 				name: each.reading,
+				by: answeredBy(each),
 				text: itselfText(each),
 				...(each.noVerdict ? { isUnread: true as const } : {}),
 			})),
-		).map(({ name, text }) => `  ${name}: ${text}`),
+		).map((each) => `  ${askedText(each)}: ${each.text}`),
 		...stoppedLines(records, experiment, original),
 	];
 }
@@ -124,7 +123,7 @@ export function unjudgedLines(
 		? `on ${plural(wanted.length, "case")}, ${plural(Math.max(...wanted), "replay")}, `
 		: "";
 	return [
-		`exp:${experiment.n} · ${version} · ${on}nothing judged: ${isAsked ? `itself against itself takes ${CONVERSATIONS_LEAST} conversations at 2 replays` : "no rubric yet"}`,
+		`exp:${experiment.n} · ${version} · ${on}nothing judged: ${isAsked ? "itself against itself takes 2 replays of a case" : "no rubric yet"}`,
 		...stoppedLines(records, experiment, version),
 		...openingLines(records, experiment, version),
 	];

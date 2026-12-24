@@ -107,10 +107,10 @@ test("try ends on what its judging lacks, the line for the rest first; so does t
 	expect(shown(shop, "v1").text.split("\n")[1]).toBe(partial);
 	// where its result stands, in few words
 	expect(shown(shop, "exp:1").text).toMatch(
-		/\n {2}v1 · .* · partial · 2 of 7 cases\n/,
+		/\n {2}v1 · .* · partial · 2 of 7 cases, both picked\n/,
 	);
 	expect(Overview.briefLines(shop.records).at(-1)).toBe(
-		"  v1 · partial · 2 of 7 cases",
+		"  v1 · partial · 2 of 7 cases, both picked",
 	);
 });
 
@@ -225,7 +225,7 @@ test("judged in part: how many of all, those not tried and those only to judge a
 		unjudged: 6,
 	});
 	expect(shown(shop, "v1").text).toContain(
-		"\n  partial: 1 of 7 cases. Too few to tell. 6 replayed, not judged\n",
+		"\n  partial: 1 of 7 cases, 1 of them picked. Too few to tell. 6 replayed, not judged\n",
 	);
 	shop.ways.wait = judges;
 	await shop.judged(shop.tryIt("v1", { cases: "all" }));

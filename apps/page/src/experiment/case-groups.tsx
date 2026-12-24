@@ -1,4 +1,4 @@
-// A version's cases in the groups they are listed in: those of the round at work, those judged, those not judged yet, then
+// A version's cases in the groups they are listed in: those of the wave at work, those judged, those not judged yet, then
 // those never tried, a line each (runs-cases-waves#D37).
 import type { CaseStand, PairRow, UntriedCase } from "@graph-bench/contracts";
 import { standWords } from "./case-cover";
@@ -29,11 +29,11 @@ export function inGroups(
 	);
 	const standOf = ([name]: CaseRows): CaseStand =>
 		inRound.includes(name)
-			? "in this round"
+			? "in this wave"
 			: unjudged.has(name)
 				? "not judged"
 				: "judged";
-	return (["in this round", "judged", "not judged"] as const).flatMap(
+	return (["in this wave", "judged", "not judged"] as const).flatMap(
 		(stand) => {
 			const its = byCase.filter((each) => standOf(each) === stand);
 			return its.length ? [{ stand, byCase: its }] : [];

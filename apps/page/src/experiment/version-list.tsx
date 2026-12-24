@@ -132,7 +132,7 @@ export function ResultWord({ experiment, version }: Shown) {
 function CasesTried({ experiment, version }: Shown) {
 	const { stands, name } = version;
 	if (!stands) return null;
-	const running = casesIn(stands, "in this round");
+	const running = casesIn(stands, "in this wave");
 	return (
 		<span className="cases-tried">
 			<CaseCover version={name} stands={stands} cases={experiment.everyCase} />

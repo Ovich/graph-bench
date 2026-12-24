@@ -944,7 +944,7 @@ test("a second line on a version: its cases go on top once, marked, over those d
 		await expect(inRound).toHaveCount(4);
 		await expect(rest).toHaveCount(2);
 		await expect(bands).toHaveText([
-			"In this round · 4",
+			"In this wave · 4",
 			"Judged · 6",
 			"Not tried by v1 · 2",
 		]);
@@ -970,7 +970,7 @@ test("a second line on a version: its cases go on top once, marked, over those d
 		).toEqual(order.slice(0, 4));
 		await page.evaluate(watch, '[data-pane="version"]');
 		await inRound.first().scrollIntoViewIfNeeded();
-		await inBoth("cases-in-this-round");
+		await inBoth("cases-in-this-wave");
 		await expect(nowLine).toContainText("Judging");
 		const { places } = await watchedIn(page);
 		expect(await inOrder()).toEqual(order);

@@ -1144,11 +1144,16 @@ test("SH3-10 parity: a comparison before judging, each question's result on the 
 	const { resultOf } = (await import(
 		pageExperimentAt("verdict-figures.ts")
 	)) as { resultOf: (verdict: object) => { word: string } };
+	/** What a line says of a question, after its name and who answers it. */
+	const saysOf = (line: string, reading: string) =>
+		["judge", "check"]
+			.map((by) => line.split(` ${reading} (${by}): `)[1])
+			.find(Boolean);
 	/** The label show says a question under (`not judged`, `no loss seen`), and its text after the name. */
 	const cliOf = (reading: string) => {
 		const at = shown.findIndex(
 			(each) =>
-				each.includes(` ${reading}: `) ||
+				saysOf(each, reading) !== undefined ||
 				(each.startsWith("  not judged ") &&
 					each.trim().split(/ {2,}/)[1]?.split(", ").includes(reading)),
 		);
@@ -1156,7 +1161,7 @@ test("SH3-10 parity: a comparison before judging, each question's result on the 
 			.slice(0, at + 1)
 			.map((each) => /^ {2}(\S.*?) {2,}/.exec(each)?.[1])
 			.findLast(Boolean);
-		return { label, text: shown[at]?.split(`${reading}: `)[1] };
+		return { label, text: saysOf(shown[at] ?? "", reading) };
 	};
 	const unjudged = state.verdicts.filter(
 		(each) => each.standing === "not judged yet",
@@ -1495,18 +1500,18 @@ test("V5-4 parity: a result on too few cases, said by show and on the page (/api
 			(each) => each.b === "v1" && !each.set,
 		)?.verdicts ?? [];
 	const { fewWordsOf } = await import("@graph-bench/contracts");
-	const { resultOf } = (await import(
-		pageExperimentAt("verdict-figures.ts")
-	)) as { resultOf: (verdict: OverviewVerdict) => { word: string } };
 	const few = verdicts.filter((each) => each.standing === "too few cases");
 	expect(few.length).toBeGreaterThan(0);
 	for (const verdict of few) {
-		// the page's columns say they are replays, show's line does itself
-		const { better, worse } = verdict.replays ?? {};
-		expect(resultOf(verdict).word).toBe(`${better} better, ${worse} worse`);
+		const { better = 0, same = 0, worse = 0 } = verdict.went ?? {};
+		expect(better + same + worse).toBe(15);
 		const said = fewWordsOf(verdict);
-		expect(said).toMatch(/^\d+ replays? (better, \d+ worse|the same)$/);
-		expect(shown).toContain(`  ${verdict.reading}: ${said}`);
+		expect(said).toBe(
+			`worse ${worse} · same ${same} · better ${better} · 15 replays`,
+		);
+		expect(shown).toContain(
+			`  ${verdict.reading} (${verdict.grader === "programmatic" ? "check" : "judge"}): ${said}`,
+		);
 	}
 }, 60_000);
 
@@ -1650,14 +1655,16 @@ test("T144, V5-m6, T150 parity: judging's count, rate and time left, from the re
 		};
 		const stage = page.experiments.at(-1)?.stage;
 		const words = stage?.words;
-		expect(said[0]).toMatch(/^judging v1 · \d+ of \d+ judgments, /);
+		expect(said[0]).toMatch(/^judging v1 · \d+ of \d+ replays judged, /);
 		expect(words).toMatch(
-			/^judging v1 · \d+ of \d+ judgments, (about \d+ min|under a minute) left$/,
+			/^judging v1 · \d+ of \d+ replays judged, (about \d+ min|under a minute) left$/,
 		);
 		// T150: the page's tooltip words, the stage's own time left and how it was told
 		const left = stage?.times?.at(-1)?.left;
 		expect(words).toEndWith(`, ${left?.words}`);
-		expect(left?.how).toMatch(/^\d+ judgments? to go at [\d.]+ a minute \(/);
+		expect(left?.how).toMatch(
+			/^\d+ replays? to judge, at [\d.]+ answers a minute \(/,
+		);
 		// V5-m6: the CLI read half a minute after the page, at the same count, says the same
 		setSystemTime(new Date(Date.now() + 30_000));
 		const brief = Overview.briefLines(shop.records).find((line) =>
@@ -1950,7 +1957,9 @@ test("T146 parity: where a pair's two judgments disagreed, show v1 counts it per
 	).json()) as ComparisonDetail;
 	const kind = disagreedCountOf(detail.pairs, "kind");
 	expect(kind.disagreed).toBeGreaterThan(0);
-	const versionLine = show("v1").find((each) => each.includes(" kind: "));
+	const versionLine = show("v1").find((each) =>
+		each.includes(" kind (judge): "),
+	);
 	parity(
 		[versionLine ?? ""],
 		"kind's disagreed count",
@@ -1960,7 +1969,9 @@ test("T146 parity: where a pair's two judgments disagreed, show v1 counts it per
 	expect(disagreedCountWords(disagreedCountOf(detail.pairs, "says when"))).toBe(
 		undefined,
 	);
-	expect(show("v1").join("\n")).not.toMatch(/says when: [^\n]*disagreed/);
+	expect(show("v1").join("\n")).not.toMatch(
+		/says when \(judge\): [^\n]*disagreed/,
+	);
 	const split = detail.pairs.find((row) =>
 		row.readings.some((each) => each.reading === "kind" && each.ordersDisagree),
 	);

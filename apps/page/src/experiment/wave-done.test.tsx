@@ -1,4 +1,4 @@
-// Once a version's round is judged and nothing goes on: what the head's line says of it, for every way it can have gone
+// Once a version's wave is judged and nothing goes on: what the head's line says of it, for every way it can have gone
 // (runs-cases-waves#D35).
 import { expect, test } from "bun:test";
 import type {
@@ -10,7 +10,7 @@ import type {
 import { renderToStaticMarkup } from "react-dom/server";
 import { experiment, versionNamed } from "./experiment.fixture";
 import { NowLine } from "./now-line";
-import { roundDone } from "./round-done";
+import { waveDone } from "./wave-done";
 
 const standsOf = (judged: number, open: number, left = 0): CaseStand[] => [
 	...Array<CaseStand>(judged).fill("judged"),
@@ -47,7 +47,7 @@ const judgedOn = (
 		),
 });
 const saidOf = (its: OverviewExperiment) => {
-	const { what, rest } = roundDone(its) ?? {};
+	const { what, rest } = waveDone(its) ?? {};
 	return what && [what, rest].filter(Boolean).join(" ");
 };
 
@@ -72,13 +72,13 @@ test("from six cases: better, no clear gain, worse, or both; what is next follow
 		"Done: v3 is worse, on 8 of 16 cases. Next: another version, or v3 on the other 8 cases.",
 	);
 	expect(saidOf(judgedOn(on8, ["better", "worse", "worse"]))).toBe(
-		"Done: v3 is better on 1 question and worse on 2, on 8 of 16 cases. Next: another version, or v3 on the other 8 cases.",
+		"Done: v3 is better on 1 criterion and worse on 2, on 8 of 16 cases. Next: another version, or v3 on the other 8 cases.",
 	);
 });
 
 test("judged against another version, it says which in every way it can have gone", () => {
 	const whatOf = (stands: CaseStand[], standings: CriterionStanding[]) =>
-		roundDone(judgedOn(stands, standings, { against: "v2" }))?.what;
+		waveDone(judgedOn(stands, standings, { against: "v2" }))?.what;
 	const on8 = standsOf(8, 8);
 	expect(whatOf(on8, ["worse"])).toBe(
 		"Done: v3 is worse than v2, on 8 of 16 cases.",
@@ -87,7 +87,7 @@ test("judged against another version, it says which in every way it can have gon
 		"Done: v3 is better than v2, on 8 of 16 cases.",
 	);
 	expect(whatOf(on8, ["better", "worse"])).toBe(
-		"Done: v3 is better than v2 on 1 question and worse on 1, on 8 of 16 cases.",
+		"Done: v3 is better than v2 on 1 criterion and worse on 1, on 8 of 16 cases.",
 	);
 	expect(whatOf(on8, ["tied"])).toBe(
 		"Done: v3 against v2 on 8 of 16 cases, no clear gain.",
@@ -111,10 +111,10 @@ test("the version judged last, whichever it is; none judged, nothing", () => {
 	const later = its.comparisons.map((each) =>
 		each.n === 2 ? { ...each, judgedAt: "2026-12-24T19:00:00.000Z" } : each,
 	);
-	expect(roundDone({ ...its, comparisons: later })?.version).toBe("v2");
-	expect(roundDone({ ...its, comparisons: [] })).toBeUndefined();
+	expect(waveDone({ ...its, comparisons: later })?.version).toBe("v2");
+	expect(waveDone({ ...its, comparisons: [] })).toBeUndefined();
 	expect(
-		roundDone({ ...judgedOn(standsOf(0, 16, 0), ["not judged yet"]) }),
+		waveDone({ ...judgedOn(standsOf(0, 16, 0), ["not judged yet"]) }),
 	).toBeUndefined();
 });
 

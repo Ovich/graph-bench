@@ -120,7 +120,7 @@ test("V7-3: --against reads two versions judged against each other the same eith
 	expect(forward.text).not.toContain("each judged against the original alone");
 	expect(backward.text).not.toContain("each judged against the original alone");
 	expect(backward.text).toStartWith("v1 against v2, v2 judged against v1");
-	const counted = /\d+ of \d+ /;
+	const counted = /better \d+ · \d+ replays/;
 	for (const answer of [forward, backward])
 		for (const line of answer.text.split("\n").slice(1))
 			expect(line).toMatch(counted);
@@ -185,7 +185,11 @@ test("V8-2, V8-4: --against reads a version typed with its experiment as it read
 	expect(data.judged).toBe(true);
 	expect(data.questions).toHaveLength(bare.text.split("\n").length - 1);
 	for (const each of data.questions) {
-		expect(bare.text).toContain(`  ${each.question}: ${each.says}`);
+		expect(
+			["judge", "check"]
+				.map((by) => `  ${each.question} (${by}): ${each.says}`)
+				.filter((line) => bare.text.includes(line)),
+		).toHaveLength(1);
 		expect(each.up + each.down).toBeLessThanOrEqual(each.of);
 	}
 	// another experiment's version is no side of this one's: refused, never read as this one's

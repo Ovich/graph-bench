@@ -1,5 +1,5 @@
 // The experiment's cases as squares, one each, always at the same place, so that versions are compared at a glance: which a
-// version was judged on, which the round at work runs, which it was never tried on (runs-cases-waves#D37).
+// version was judged on, which the wave at work runs, which it was never tried on (runs-cases-waves#D37).
 import type { CaseStand, OverviewExperiment } from "@graph-bench/contracts";
 import "./case-cover.css";
 
@@ -18,13 +18,13 @@ export const standWords = (stand: CaseStand, version: string): string =>
 
 const CLASSES: Record<CaseStand, string> = {
 	judged: "done",
-	"in this round": "now",
+	"in this wave": "now",
 	"not judged": "left",
 	"not tried": "open",
 };
 const ORDER: CaseStand[] = [
 	"judged",
-	"in this round",
+	"in this wave",
 	"not judged",
 	"not tried",
 ];

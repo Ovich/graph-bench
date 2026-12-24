@@ -53,20 +53,22 @@ export const isOut = (
 	return times > 0 && now - at <= JUDGE_READS_MS;
 };
 
+/** Each file's turns, as the records keep them. */
+export const handedIn = ({ meta }: Pick<RecordsReader, "meta">): HandedOut =>
+	new Map(JSON.parse(meta.get(LINE_MARKS.handedOut) || "[]"));
+
 /**
  * SH-13: the judge files of a comparison whose answers are still to come, by path: the last line asked its judges of
  * them, and none is given up. What a version left behind lacks comes no more.
  */
 export function filesToCome(
-	{ meta }: Pick<RecordsReader, "meta">,
+	records: Pick<RecordsReader, "meta">,
 	{ n, setup }: ComparisonRecord,
 ): ReadonlySet<string> {
 	const judgedFor: number[] =
-		JSON.parse(meta.get(LINE_MARKS.judgedFor) || "null") ?? [];
+		JSON.parse(records.meta.get(LINE_MARKS.judgedFor) || "null") ?? [];
 	if (!judgedFor.includes(n)) return new Set();
-	const handed: HandedOut = new Map(
-		JSON.parse(meta.get(LINE_MARKS.handedOut) || "[]"),
-	);
+	const handed = handedIn(records);
 	const now = Date.now();
 	return new Set(
 		setup.files

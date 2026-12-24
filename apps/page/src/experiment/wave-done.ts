@@ -1,4 +1,4 @@
-// What the head's line says once a version's round is judged and nothing goes on: what it came to, on how many of the cases,
+// What the head's line says once a version's wave is judged and nothing goes on: what it came to, on how many of the cases,
 // and what would tell more. It suggests, nothing starts by itself (runs-cases-waves#D35).
 import {
 	type OverviewExperiment,
@@ -31,7 +31,7 @@ const judgedLast = ({ versions, comparisons }: OverviewExperiment) =>
 			undefined,
 		);
 
-export interface RoundDone {
+export interface WaveDone {
 	version: string;
 	what: string;
 	rest: string;
@@ -39,9 +39,7 @@ export interface RoundDone {
 	sentence?: string;
 }
 
-export function roundDone(
-	experiment: OverviewExperiment,
-): RoundDone | undefined {
+export function waveDone(experiment: OverviewExperiment): WaveDone | undefined {
 	const last = judgedLast(experiment);
 	const { stands = [] } = last?.version ?? {};
 	const judged = casesIn(stands, "judged");
@@ -66,7 +64,7 @@ export function roundDone(
 	const what = isFirstLook
 		? `${name}${beside} ${on}, a first look`
 		: isBetter && isWorse
-			? `${name} is better${than} on ${countOf(better, "question")} and worse on ${worse}, ${on}`
+			? `${name} is better${than} on ${better} ${better === 1 ? "criterion" : "criteria"} and worse on ${worse}, ${on}`
 			: isBetter
 				? `${name} is better${than}, ${on}`
 				: isWorse

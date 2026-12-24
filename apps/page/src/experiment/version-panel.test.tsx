@@ -233,7 +233,7 @@ test("a version under way says how many of its cases run; one never compared ope
 				why: "one warm line",
 				progress: { doing: "replaying", done: 14, of: 30 },
 				stage: replaying,
-				stands: ["judged", "in this round", "in this round", "not tried"],
+				stands: ["judged", "in this wave", "in this wave", "not tried"],
 			}),
 		],
 	});

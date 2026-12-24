@@ -391,12 +391,12 @@ function CountWords(props: {
 	const { stands, version, picked } = props;
 	const judged = casesIn(stands, "judged");
 	if (judged === stands.length) return props.whole;
-	const counted = (["judged", "in this round", "not judged"] as const).flatMap(
+	const counted = (["judged", "in this wave", "not judged"] as const).flatMap(
 		(stand) => {
 			const count = casesIn(stands, stand);
 			return count
 				? [
-						`${count} ${stand}${stand === "judged" && picked && !stands.includes("in this round") ? `, ${ofThemPicked(picked, judged)}` : ""}`,
+						`${count} ${stand}${stand === "judged" && picked && !stands.includes("in this wave") ? `, ${ofThemPicked(picked, judged)}` : ""}`,
 					]
 				: [];
 		},
@@ -610,7 +610,7 @@ export function CaseList(props: {
 								a={a}
 								b={b}
 								unanswered={props.unanswered}
-								isInRound={stand === "in this round"}
+								isInRound={stand === "in this wave"}
 								{...(rows.some(({ id }) => id === shown) ? { shown } : {})}
 								onPair={props.onPair}
 							/>

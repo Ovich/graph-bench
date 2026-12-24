@@ -35,10 +35,10 @@ test("T51: same only on an interval within the band of no change", () => {
 
 test("under six conversations: how its replays went, or why nothing was read, in the one sentence show and the page say", () => {
 	const went = (better: number, same: number, worse: number) =>
-		fewWordsOf({ replays: { better, same, worse } });
-	expect(went(8, 1, 1)).toBe("8 replays better, 1 worse");
-	expect(went(1, 0, 0)).toBe("1 replay better, 0 worse");
-	expect(went(0, 3, 0)).toBe("3 replays the same");
+		fewWordsOf({ went: { better, same, worse } });
+	expect(went(8, 1, 1)).toBe("worse 1 · same 1 · better 8 · 10 replays");
+	expect(went(1, 0, 0)).toBe("worse 0 · same 0 · better 1 · 1 replay");
+	expect(went(0, 3, 0)).toBe("worse 0 · same 3 · better 0 · 3 replays");
 	expect(fewWordsOf({})).toBe("nothing to read on any case");
 	expect(fewWordsOf({ noVerdict: "the reader x finds nothing" })).toBe(
 		"the reader x finds nothing",

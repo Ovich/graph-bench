@@ -148,7 +148,7 @@ export function finishedOf(
 	return {
 		...common,
 		isConfirmed: now.isConfirmed,
-		why: `${now.why}${done < of ? ` · ${done} of ${of} judgments` : ""}`,
+		why: `${now.why}${done < of ? ` · ${done} of ${of} replays judged` : ""}`,
 		...(held
 			? {
 					held: {

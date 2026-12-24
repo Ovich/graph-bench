@@ -128,7 +128,7 @@ test("a version's replays say on which cases: how many of all, then how many mor
 	};
 	const round = (of: number, judged = 0): CaseStand[] => [
 		...Array<CaseStand>(judged).fill("judged"),
-		...Array<CaseStand>(of).fill("in this round"),
+		...Array<CaseStand>(of).fill("in this wave"),
 		...Array<CaseStand>(12 - of - judged).fill("not tried"),
 	];
 	expect(on({ stands: round(2) })).toBe(

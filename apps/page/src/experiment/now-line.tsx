@@ -1,5 +1,5 @@
 // What goes on in an experiment, in one line of its head whatever is open under it: its graph played while recording is
-// on, its replays, its judges; at rest, the round last judged, or, no version tried yet, the cases to replay. The clock ticks here, from the start the
+// on, its replays, its judges; at rest, the wave last judged, or, no version tried yet, the cases to replay. The clock ticks here, from the start the
 // bench gives.
 import type {
 	OverviewExperiment,
@@ -11,7 +11,7 @@ import { Live } from "../lib/pulse";
 import { CopyForAgent } from "./agent-ask";
 import { casesIn } from "./case-cover";
 import { useAskFor } from "./more-cases";
-import { roundDone } from "./round-done";
+import { waveDone } from "./wave-done";
 import "./now-line.css";
 
 interface GoingOn {
@@ -29,7 +29,7 @@ const SMALL = "no one two three four five six seven eight nine ten".split(" ");
 
 /** ` on 2 of 12 cases`, then ` on six more cases`: those the line at work runs of the version. */
 function casesRunOf({ original, stands, waves = [] }: OverviewVersion): string {
-	const count = casesIn(stands ?? [], "in this round");
+	const count = casesIn(stands ?? [], "in this wave");
 	if (original || !stands || !count) return "";
 	const areNew =
 		waves.length > 1 && waves.at(-1)?.every(({ from }) => from === 0);
@@ -81,7 +81,7 @@ function atWork({
 }
 
 function doneIn(experiment: OverviewExperiment): GoingOn | undefined {
-	const done = roundDone(experiment);
+	const done = waveDone(experiment);
 	if (!done) return undefined;
 	const { what, rest, sentence, version } = done;
 	return {

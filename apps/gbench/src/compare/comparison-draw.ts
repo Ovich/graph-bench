@@ -63,7 +63,7 @@ export interface DrawAsked {
 	references?: { byCase: Record<string, unknown>; sha: string };
 	/** How sure its verdicts must be. */
 	bar: ReturnType<typeof verdictBarOf>;
-	/** What each case counts as; those of them picked by name, never counted. */
+	/** What each case counts as; those of them picked by name. */
 	threads: Record<string, string>;
 	picked?: readonly string[];
 	/** What each wave of `b` added: the order its pairs are named in. */

@@ -48,14 +48,14 @@ const pairs = [
 ];
 const byCase = [...Map.groupBy(pairs, (each) => each.case)];
 
-test("the round at work first, then those judged, then those replayed or asked and not judged; the keys go through them in that order", () => {
+test("the wave at work first, then those judged, then those replayed or asked and not judged; the keys go through them in that order", () => {
 	const shape = (inRound?: string[]) =>
 		inGroups(byCase, pairs, inRound).map(({ stand, byCase: its }) => [
 			stand,
 			...its.map(([name]) => name),
 		]);
 	expect(shape(["r3", "r2"])).toEqual([
-		["in this round", "r2", "r3"],
+		["in this wave", "r2", "r3"],
 		["judged", "r1"],
 		["not judged", "r4"],
 	]);
@@ -111,7 +111,7 @@ function Listed(props: {
 }
 const STANDS: CaseStand[] = [
 	"judged",
-	"in this round",
+	"in this wave",
 	"judged",
 	"not judged",
 	"not tried",
@@ -123,18 +123,18 @@ test("the head has a square a case, always at its place, and the count in words;
 		<Listed stands={STANDS} untried={untried} inRound={["r2"]} />,
 	);
 	expect(html).toContain(
-		'aria-label="2 judged, 1 in this round, 1 not judged, 2 not tried by v1"',
+		'aria-label="2 judged, 1 in this wave, 1 not judged, 2 not tried by v1"',
 	);
 	const text = textOf(html);
 	expect(text).toContain(
-		"2 judged · 1 in this round · 1 not judged · 2 not tried by v1",
+		"2 judged · 1 in this wave · 1 not judged · 2 not tried by v1",
 	);
 	expect(
 		[...html.matchAll(/<h4 class="case-band"[^>]*>(.*?)<\/h4>/g)].map(
 			([, words = ""]) => words.replace(/<!-- -->/g, ""),
 		),
 	).toEqual([
-		"In this round · 1",
+		"In this wave · 1",
 		"Judged · 2",
 		"Not judged · 1",
 		"Not tried by v1 · 2",

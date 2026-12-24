@@ -75,7 +75,7 @@ test("the start's box says done; its tip when it started, ended and what it took
 test("V2-29: judge files waiting are said on the track, the brief's words, never a stalled 'last progress'", () => {
 	const waiting: ExperimentStage = {
 		at: 3,
-		words: "judging v1 · 0 of 48 judgments",
+		words: "judging v1 · 0 of 48 replays judged",
 		done: 0,
 		of: 48,
 		unit: "replays judged",

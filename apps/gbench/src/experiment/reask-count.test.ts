@@ -1,4 +1,4 @@
-// m2 (round 2): one re-ask, one count: the judgments `try` says it asks again, and the progress the page shows.
+// m2 (round 2): one re-ask, one count: the replays `try` says are judged again, and the progress the page shows.
 import { expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -9,7 +9,7 @@ import { FILE, shopWith } from "./shop.fixture";
 import { tryVerbOf } from "./try-verb";
 import { inOwnNumbers } from "./version-numbers";
 
-test("m2: after a reader changed, start says so and judges nothing; try and the progress count the same judgments", async () => {
+test("m2: after a reader changed, start says so and judges nothing; try and the progress count the same replays", async () => {
 	const shop = shopWith();
 	mkdirSync(join(shop.folder, "readers"), { recursive: true });
 	const reader = (body: string) =>
@@ -37,13 +37,13 @@ test("m2: after a reader changed, start says so and judges nothing; try and the 
 		const running = shop.records.experiments.running();
 		if (running && Compare.filesToJudge(shop.records, running.n).length) break;
 	}
-	// the version's judgments in its box, the original's against itself in its own
+	// the version's replays in its box, the original's against itself in its own
 	const progress = Overview.of(shop.records)
 		.experiments[0]?.versions.map(({ stage }) => stage?.of ?? 0)
 		.reduce((sum, of) => sum + of, 0);
 	await shop.judged(line);
 	const asked = Number(
-		/reader changed: (\d+) of \d+ judgments asked again on the replays already kept/.exec(
+		/reader changed: (\d+) of \d+ replays judged again/.exec(
 			shop.context.notes.join("\n"),
 		)?.[1],
 	);
@@ -71,7 +71,7 @@ test("T143: a reader change that alters one version's outputs alone re-asks thos
 		'(output.reply ?? output).startsWith("Monday") ? "says: " + output.reply : (output.reply ?? output)',
 	);
 	const said =
-		/reader changed: (\d+) of (\d+) judgments asked again on the replays already kept \(the rest unchanged\); no new replays/;
+		/reader changed: (\d+) of (\d+) replays judged again \(the rest unchanged\); no new replays/;
 	await shop.start();
 	shop.context.notes = [];
 	const line = shop.tryIt("v1");
@@ -107,7 +107,7 @@ test("a question reworded: what is asked again stands under the answer's head, i
 		} as VerbRequest),
 	);
 	expect(notes).toEqual([
-		expect.stringMatching(/^ {2}reworded: \d+ of \d+ judgments asked again/),
+		expect.stringMatching(/^ {2}reworded: \d+ of \d+ replays judged again/),
 	]);
 }, 60_000);
 

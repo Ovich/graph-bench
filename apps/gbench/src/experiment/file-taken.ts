@@ -5,8 +5,7 @@ import type {
 	Rubric,
 	RubricChange,
 } from "@graph-bench/contracts";
-import { Cases } from "../cases";
-import { CONVERSATIONS_LEAST, Compare, type Sides } from "../compare";
+import { Compare, type Sides } from "../compare";
 import type { VerbContext } from "../lib/verb-handler";
 import type {
 	ExperimentRecord,
@@ -24,7 +23,7 @@ import {
 import { questionsOf } from "./final-step";
 import type { Plan } from "./plan";
 import { rubricsOf } from "./rubric-history";
-import { confirmingOn, pickedOf, wantedOf } from "./waves";
+import { confirmingOn, wantedOf } from "./waves";
 import { Work } from "./work";
 
 /** Whether a file still asks for this experiment: the same step, final step and original. Its questions may differ, and
@@ -44,8 +43,8 @@ export function isSameExperiment(
 }
 
 /**
- * The original against itself, once a case, for every version measured from it: how far chance alone moves it, on what is
- * counted; of what confirms a version, on that. None under six conversations, where nothing is read from an interval, nor before each has two replays of it.
+ * The original against itself, once a case, for every version measured from it: how far chance alone moves it; of what
+ * confirms a version, on that. From the first case with two replays of it (runs-cases-waves#D26).
  */
 export function selfCheckIn(
 	records: Records,
@@ -61,14 +60,9 @@ export function selfCheckIn(
 		experiment.setup,
 		original,
 	);
-	const picked = pickedOf(experiment.setup, original);
-	const twice = [...byCase].flatMap(([name, its]) =>
-		(asked.get(name) ?? 0) > 1 && !picked.includes(name) && its.length > 1
-			? [name]
-			: [],
-	);
-	return Cases.countedOf(Cases.named(records, twice)).threads >=
-		CONVERSATIONS_LEAST
+	return [...byCase].some(
+		([name, its]) => (asked.get(name) ?? 0) > 1 && its.length > 1,
+	)
 		? [{ a: original, b: original, isConfirming }]
 		: [];
 }

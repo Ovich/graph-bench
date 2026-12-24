@@ -32,11 +32,8 @@ export interface OverviewVerdict {
 	moved?: { up: number; down: number };
 	/** V5-4: how many of what it counts a result needs, for why too few can't tell (CriterionVerdict's). */
 	needed?: number;
-	/** How the replays judged went (CriterionVerdict's). */
+	/** How its replays went; why there is no verdict (CriterionVerdict's). */
 	went?: ReplaysWent;
-	/** Under six conversations, how its replays went; the picked cases' beside; why there is no verdict (CriterionVerdict's). */
-	replays?: ReplaysWent;
-	picked?: ReplaysWent;
 	noVerdict?: string;
 	/** T14: the original against itself on it, drawn at the width of its own replays (CriterionVerdict's). */
 	spread?: { low: number; high: number };
@@ -98,7 +95,7 @@ export interface ExperimentStage {
 	done?: number;
 	of?: number;
 	/** What `done` and `of` count. */
-	unit?: "cases" | "replays" | "replays judged" | "judgments";
+	unit?: "cases" | "replays" | "replays judged";
 	words: string;
 	/** While under way: when `done` last moved; a rate limit's next try. */
 	since?: string;
@@ -129,17 +126,9 @@ export interface ExperimentStage {
 export interface StageTimeLeft {
 	/** `about 15 min left`, `under a minute left`, `estimating…` before 2 are in. */
 	words: string;
-	/** `19 replays to go at 1.3 a minute (the last 5 min)`, `told once 2 replays are in`. */
+	/** `19 replays to go at 1.3 a minute (the last 5 min)`, `6 replays to judge, at 12 answers a minute (the last 5 min)`,
+	 * `told once 2 replays are in`. */
 	how: string;
-}
-
-/** A line of the sum from the replays judged to the judgments they took, printed as it is, top to bottom
- * (runs-cases-waves#D39). */
-export interface SumLine {
-	says: string;
-	count: number;
-	/** None on the first line; `is`, the total; `part`, of that total. */
-	by?: "times" | "less" | "more" | "is" | "part";
 }
 
 /** One stage of the track as its records time it (T149); a time not recorded (older records) is absent, never guessed. */
@@ -153,8 +142,8 @@ export interface StageTimes {
 	startedAt?: string;
 	/** ISO: its last one in, once all are. */
 	endedAt?: string;
-	/** Replays reused from an earlier experiment, none of this one's time: the box says `reused` (D2-6); judgments, all of
-	 * them the answers the same outputs had before. */
+	/** Replays reused from an earlier experiment, none of this one's time: the box says `reused` (D2-6); of judging, all of
+	 * them, their answers those the same outputs had before. */
 	reused?: number;
 	/** ISO: the first of its replays sent, when none was sent for this version. */
 	reusedFrom?: string;
@@ -164,10 +153,19 @@ export interface StageTimes {
 	lineStartedAt?: string;
 	/** The same count by wave, once there are several. */
 	waves?: { done: number; of: number }[];
-	/** Judging's alone: its judgments, as a sum. */
-	sum?: SumLine[];
 	/** Done over more than one line, how many: no one duration is said across them (V8-8). */
 	lines?: number;
+	/** Of judging, where a judge is asked: how the replays judged lead to the judgments in (runs-cases-waves#D39). */
+	sum?: SumLine[];
+}
+
+/** A line of a sum that adds up, printed as it is, in its order. */
+export interface SumLine {
+	/** `replays judged`, `new, by 10 judges`. */
+	says: string;
+	count: number;
+	/** What it does to the lines above, none on the first: `is` is what they come to, `part` a share of that. */
+	by?: "times" | "less" | "more" | "is" | "part";
 }
 
 /** A case as one wave added it: the replays asked of it before, and those it was brought to. */
@@ -175,13 +173,13 @@ export interface WaveCase {
 	case: string;
 	from: number;
 	to: number;
-	/** Picked by name before this version drew it: worked on, never counted. */
+	/** Picked by name before this version drew it. */
 	picked?: true;
 }
 
 /** Where a version stands on a case: judged by the questions in force; run by the line at work; asked of it and not judged,
  * its replays in or not; or never tried (runs-cases-waves#D37). */
-export type CaseStand = "judged" | "in this round" | "not judged" | "not tried";
+export type CaseStand = "judged" | "in this wave" | "not judged" | "not tried";
 
 /** What a version's replays took so far, a case of it: the time some of them were out, whatever ran at once, and their cost. */
 export interface PerCase {
