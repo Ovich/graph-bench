@@ -71,7 +71,7 @@ import {
 	VERB_HOLD_MARGIN_S,
 	WORK_HOLD_MS,
 } from "./consts";
-import { freePortFrom, hashedPort } from "./folder-port";
+import { freePortFrom, hashedPort, portIsFree } from "./folder-port";
 import { exitWithinBound } from "./instance-exit";
 import {
 	benchHomeFolder,
@@ -223,6 +223,25 @@ const upgradeWaitLeft = (waitsEndAt: number) =>
 	INSTANCE_UPGRADE_WAIT_MS -
 	performance.now();
 
+/** Whether this process is the folder's bench, by its command line; one that can't be read counts as it. */
+function isBenchOf(canonical: string, pid: number): boolean {
+	const line = commandLineOf(pid);
+	return (
+		line === null ||
+		(line.includes(SERVE_VERB) && line.includes(canonical.replace(/\s+/g, " ")))
+	);
+}
+
+/** The recorded bench while its port is not open yet, its records being opened (UP-3): never stopped, nor a second one
+ * started beside it; an earlier build upgrades them without a word. */
+const openingPidOf = (record: InstanceRecord): number | null =>
+	record.pid !== null &&
+	processIsAlive(record.pid) &&
+	portIsFree(record.port) &&
+	isBenchOf(record.folder, record.pid)
+		? record.pid
+		: null;
+
 /** Waits for the upgrade this folder's bench is making: true once it is over, false when it makes none. */
 async function upgradeWaited(
 	canonical: string,
@@ -231,7 +250,7 @@ async function upgradeWaited(
 	const upgrade = upgradeAtWork(canonical);
 	if (!upgrade) return false;
 	// killed as it upgraded, its pid another program's since: no bench is at work
-	if (commandLineOf(upgrade.pid)?.includes(SERVE_VERB) === false) {
+	if (!isBenchOf(canonical, upgrade.pid)) {
 		writeBusyWith(canonical, null);
 		return false;
 	}
@@ -399,7 +418,8 @@ async function startHoldingLock(
 	const recorded = readInstanceRecord(canonical);
 	const running = await recordedRunning(recorded);
 	if (running) return { record: running, started: false };
-	const livePid = liveInstancePid(recorded);
+	const livePid =
+		liveInstancePid(recorded) ?? (recorded && openingPidOf(recorded));
 	if (
 		recorded &&
 		livePid !== null &&
@@ -505,7 +525,7 @@ function startedLine(running: RunningInstance): string {
 const notGatheredLines = ({ gathered }: RunningInstance): string[] =>
 	gathered && "waitingOn" in gathered
 		? [
-				`records of ${gathered.waitingOn.map(({ folder, pid }) => `${folder} (its bench, pid ${pid}, still runs)`).join(", ")} not gathered into this project yet: busy sending, they were left running; start this one again once they are done`,
+				`records of ${gathered.waitingOn.map(({ folder, pid }) => `${folder} (its bench, pid ${pid}, still runs)`).join(", ")} not gathered into this project yet: still at work, they were left running; start this one again once they are done`,
 			]
 		: [];
 
@@ -636,10 +656,12 @@ async function call(
 			`the instance on port ${record.port} refused ${verb} (${response.status}): run gbench --stop, then gbench`,
 		);
 	const answer = await answerIn(response);
-	// UP-2: the first answer after an upgrade says what it did, whichever command started the bench
-	const upgraded = Records.takeSaidByAnyAnswer(
-		Records.recordsFolderOf(record.folder),
-	);
+	// UP-2: the first answer after an upgrade says what it did, whichever command started the bench; never a judging
+	// agent's, whose words end with it (UP-4)
+	const upgraded =
+		verb === "judge"
+			? undefined
+			: Records.takeSaidByAnyAnswer(Records.recordsFolderOf(record.folder));
 	const saidFirst = [
 		...(running.started
 			? [startedLine(running), ...notGatheredLines(running)]
@@ -659,6 +681,8 @@ export type StopOutcome = (
 	| { kind: "in-use"; by: CheckoutUse[] }
 	/** A replacement only: the work a stop would cut, and the checkouts it is for. */
 	| { kind: "sending"; for: string[] }
+	/** It is opening its records, upgrading them when it says so (UP-3): left to finish. */
+	| { kind: "opening"; pid: number; upgrade?: UpgradeAtWork }
 	| UnansweringStop
 ) & {
 	/** How many version servers it ended itself, their bench killed before it could. */
@@ -775,6 +799,9 @@ async function stopRecorded(
 	// Alive on its port but silent (a busy instance, field-019#D18): the bench ends its own recorded process.
 	const livePid = liveInstancePid(record);
 	if (livePid === null) {
+		const pid = openingPidOf(record);
+		if (pid !== null)
+			return { kind: "opening", pid, upgrade: upgradeAtWork(canonical) };
 		writeInstanceRecord({ ...record, pid: null, startedAt: null });
 		return { kind: "none" };
 	}

@@ -3,17 +3,23 @@
 // once, on the first answer after it, whichever command that is.
 import { Database } from "bun:sqlite";
 import { afterEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXIT } from "@graph-bench/contracts";
 import { instanceLines } from "../doctor/standing-lines";
 import { folderHash } from "../lib/folder-hash";
+import { scratchRepository } from "../lib/git-fixture";
+import { processIsAlive } from "../lib/process-alive";
 import { Records } from "../records";
 import { setupOf } from "../records/recorded-fixture";
 import { Instance, verbFailureAnswer } from ".";
 import { INSTANCE_UPGRADE_WAIT_MS, INSTANCE_WAITS_LIMIT_MS } from "./consts";
-import { canonicalFolder, readInstanceRecord } from "./instance-record";
+import {
+	canonicalFolder,
+	readInstanceRecord,
+	writeInstanceRecord,
+} from "./instance-record";
 
 const entry = join(import.meta.dir, "..", "main.ts");
 const SET = ["GBENCH_HOME", "GBENCH_NO_HUB", "GBENCH_NO_DISCOVER"] as const;
@@ -177,5 +183,118 @@ test("UP-1: an upgrade's bench killed, its pid another program's since: nothing 
 		expect((await said(folder, "show", "@interrupted")).exit).toBe(0);
 	} finally {
 		other.kill();
+	}
+}, 60_000);
+
+/** Until the bench started on these records says it upgrades them; its pid. */
+async function upgradingPid(folder: string): Promise<number> {
+	for (;;) {
+		const standing = await Instance.read(folder);
+		if (standing?.state === "upgrading") return standing.upgrade.pid;
+		await Bun.sleep(50);
+	}
+}
+
+test("UP-3: gbench --stop during an upgrade leaves it to finish and says so; the same bench then serves", async () => {
+	const { folder } = olderRecords({ experiments: 2, drafts: 1 }, 7_000);
+	const starting = started(folder, "show", "@interrupted");
+	const pid = await upgradingPid(folder);
+	const stop = await said(folder, "--stop");
+	expect(stop.text).toMatch(
+		new RegExp(
+			`^the bench is upgrading its records, schema 11 → 12 \\(pid ${pid}\\): at work for \\d+ s so far, nothing is lost; not stopped: run gbench --stop again once it is done$`,
+			"m",
+		),
+	);
+	expect(stop.exit).toBe(EXIT.stillRunning);
+	expect(readInstanceRecord(folder)?.pid).toBe(pid);
+	expect(await starting.exited).toBe(0);
+	expect(readInstanceRecord(folder)?.pid).toBe(pid);
+	expect((await said(folder, "--stop")).text).toContain("stopped");
+	expect(processIsAlive(pid)).toBe(false);
+}, 60_000);
+
+test("UP-3: an earlier build's bench still opening a checkout's records, no word said, is left to finish: not marked stopped, its records not gathered", async () => {
+	const { scratch, main, worktree } = scratchRepository();
+	process.env.GBENCH_HOME = join(scratch, "bench-home");
+	process.env.GBENCH_NO_HUB = "1";
+	process.env.GBENCH_NO_DISCOVER = "1";
+	const earlier = canonicalFolder(worktree("one"));
+	const home = join(scratch, "bench-home");
+	const held = join(home, "projects", folderHash(earlier));
+	mkdirSync(held, { recursive: true });
+	const records = Records.open(earlier, {
+		home: scratch,
+		clock: () => new Date(),
+	});
+	records.experiments.add("Warmer?", setupOf([]));
+	const raw = new Database(
+		join(records.project.recordsFolder, "records.sqlite"),
+	);
+	raw.run("VACUUM INTO ?", [join(held, "records.sqlite")]);
+	raw.close();
+	records.close();
+	const upgrading = Bun.spawn(
+		["bun", "-e", "await Bun.sleep(60_000)", "__serve-instance", earlier],
+		{ windowsHide: true },
+	);
+	served.push(main);
+	try {
+		writeInstanceRecord({
+			folder: earlier,
+			port: 47_498,
+			secret: "s",
+			pid: upgrading.pid,
+			startedAt: new Date().toISOString(),
+		});
+		const answered = await said(main, "show", "@interrupted");
+		expect(answered.text).toContain("not gathered into this project yet");
+		expect(readInstanceRecord(earlier)?.pid).toBe(upgrading.pid);
+		expect(processIsAlive(upgrading.pid)).toBe(true);
+		expect(existsSync(join(held, "records.sqlite"))).toBe(true);
+	} finally {
+		upgrading.kill();
+	}
+}, 60_000);
+
+test("UP-4: a judging agent's line leaves what the upgrade did to the next answer of any other verb", async () => {
+	const { folder } = olderRecords({ experiments: 2, drafts: 1 }, 0);
+	expect((await said(folder, "judge", "exp:1")).text).not.toContain(
+		"records upgraded",
+	);
+	expect((await said(folder, "show", "@interrupted")).text).toContain(REMOVED);
+}, 60_000);
+
+test("UP-3: a bench whose port is not open yet is neither stopped nor doubled, whether it says what it does or not", async () => {
+	const { folder } = olderRecords({ experiments: 0, drafts: 0 }, 0);
+	const opening = Bun.spawn(
+		["bun", "-e", "await Bun.sleep(60_000)", "__serve-instance", folder],
+		{ windowsHide: true },
+	);
+	try {
+		writeInstanceRecord({
+			folder,
+			port: 47_497,
+			secret: "s",
+			pid: opening.pid,
+			startedAt: new Date().toISOString(),
+		});
+		const stop = await said(folder, "--stop");
+		expect(stop.text).toContain(
+			`the bench is still starting (pid ${opening.pid}); not stopped: run gbench --stop again once it is done`,
+		);
+		expect(stop.exit).toBe(EXIT.stillRunning);
+		const { text, exit } = verbFailureAnswer(
+			await Instance.startOrJoin(folder, performance.now() + 1_000).catch(
+				(error: unknown) => error,
+			),
+			"gbench://project",
+			["show"],
+		);
+		expect(text).toContain(`instance busy (pid ${opening.pid})`);
+		expect(exit).toBe(EXIT.stillRunning);
+		expect(readInstanceRecord(folder)?.pid).toBe(opening.pid);
+	} finally {
+		opening.kill();
 	}
 }, 60_000);

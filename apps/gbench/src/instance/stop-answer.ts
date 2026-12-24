@@ -4,6 +4,7 @@ import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { plural } from "../lib/plural";
 import { notEndedWords } from "./busy-instance";
 import type { StopOutcome } from "./index";
+import { upgradeWords } from "./instance-record";
 
 function stopText(outcome: StopOutcome): string {
 	switch (outcome.kind) {
@@ -15,6 +16,8 @@ function stopText(outcome: StopOutcome): string {
 			return `ended here; the bench stays up for ${outcome.by.map(({ folder, why }) => `${folder} (${why})`).join(", ")}`;
 		case "sending":
 			return `still sending for ${outcome.for.join(", ")}`;
+		case "opening":
+			return `the bench is ${outcome.upgrade ? upgradeWords(outcome.upgrade) : `still starting (pid ${outcome.pid})`}; not stopped: run gbench --stop again once it is done`;
 		case "ended":
 			return `stopped pid ${outcome.pid} (not answering)`;
 		case "not-ended":
@@ -32,6 +35,7 @@ export function stopAnswerOf(
 	address: string,
 ): VerbAnswer {
 	const notEnded = outcome.kind === "not-ended";
+	const isOpening = outcome.kind === "opening";
 	return {
 		kind: "instance",
 		address,
@@ -40,11 +44,13 @@ export function stopAnswerOf(
 			.join("; "),
 		data: {
 			stopped: outcome.kind === "stopped" || outcome.kind === "ended",
-			...(outcome.kind === "ended" || notEnded ? { pid: outcome.pid } : {}),
+			...(outcome.kind === "ended" || notEnded || isOpening
+				? { pid: outcome.pid }
+				: {}),
 			...(outcome.kind === "in-use" ? { inUseBy: outcome.by } : {}),
 		},
 		truncated: false,
-		next: [],
-		exit: notEnded ? EXIT.failed : EXIT.done,
+		next: isOpening ? ["gbench --stop"] : [],
+		exit: notEnded ? EXIT.failed : isOpening ? EXIT.stillRunning : EXIT.done,
 	};
 }
