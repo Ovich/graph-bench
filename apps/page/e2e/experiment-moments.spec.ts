@@ -172,14 +172,14 @@ test("before a version: a conversation's replays open what the original answered
 		await page.keyboard.press("Enter");
 		const answers = page.locator('[data-component="OriginalAnswers"]');
 		await expect(answers).toContainText("(original, p1)");
-		await expect(page).toHaveURL(/#exp:7\/original\/p1$/);
+		await expect(page).toHaveURL(/#exp:7\/original\/[^/]+$/);
 		await page.keyboard.press("Escape");
 		await expect(answers).toHaveCount(0);
 		await expect(replays).toBeFocused();
 	});
 });
 
-test("the original judged against itself: a band and a segment a wave, two replays a row with the judges' answers, then the one left over; a case opens on all three", async ({
+test("the original judged against itself: a band and a segment a wave, two replays a row with the judges' answers, then the one left over; a case opens on all three, at its own address", async ({
 	page,
 }) => {
 	test.setTimeout(90_000);
@@ -214,6 +214,27 @@ test("the original judged against itself: a band and a segment a wave, two repla
 		await expect(sides).toHaveCount(3);
 		await expect(sides).toContainText(["replay 1", "replay 2", "replay 3"]);
 		await expect(sides.nth(1)).toContainText("(original, p2)");
+		// a case has its own address (F21): the keys move from one to the next, Back returns, a second press closes it
+		const caseIn = () => page.url().split("/").at(-1);
+		await page.keyboard.press("ArrowDown");
+		await expect(page).toHaveURL(/#exp:1\/original\/(?!p\d+$)[^/]+$/);
+		const second = caseIn();
+		await expect(sides).toHaveCount(3);
+		await page.keyboard.press("ArrowUp");
+		await expect(page).not.toHaveURL(new RegExp(`/${second}$`));
+		await page.goBack();
+		await expect(page).toHaveURL(new RegExp(`/${second}$`));
+		await expect(page.locator(".xp-crumbs [aria-current]")).toHaveText(
+			`${second}`,
+		);
+		await page.goto(`${url}#exp:1/original/nobody`);
+		await expect(
+			page.getByText("original was not replayed on nobody."),
+		).toBeVisible();
+		await page.goto(`${url}#exp:1/original/${second}`);
+		await expect(sides).toHaveCount(3);
+		await page.keyboard.press("Escape");
+		await expect(page).toHaveURL(/#exp:1\/original$/);
 	});
 });
 

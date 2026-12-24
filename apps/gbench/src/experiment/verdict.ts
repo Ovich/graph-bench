@@ -718,6 +718,17 @@ export const pageOf = (
 			}
 		: {};
 
+/** A case of the original there, with all its replays, by the case's own name (F21). */
+export const caseOfOriginalPageOf = (
+	{ pageUrl }: Pick<VerbContext<Records>, "pageUrl">,
+	experiment: number,
+	original: string,
+	caseName: string,
+): { page?: string } =>
+	pageUrl
+		? { page: `${pageUrl}#exp:${experiment}/${original}/${caseName}` }
+		: {};
+
 /** What follows a verdict: where it lost, what it wrote otherwise (runs-cases-waves, section 3), else the next version, built on it. */
 export function nextOfVerdict(
 	context: VerbContext<Records>,

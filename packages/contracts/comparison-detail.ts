@@ -258,6 +258,11 @@ export interface ReadText {
 	text: string;
 }
 
+/** A sample through the project's reader some questions name, or why the reader gives nothing of it. */
+export type ReadableText =
+	| ReadText
+	| (Pick<ReadText, "readings"> & { leftOut: string });
+
 /** One pair whole, both samples and every answer on it: `/pairs/:pair` under either of the two above. */
 export interface PairDetail {
 	id: string;
@@ -266,8 +271,8 @@ export interface PairDetail {
 	sources: unknown;
 	a?: SampleView;
 	b?: SampleView;
-	/** Each side's text as the judges read it, kept at the draw; absent before any judge was asked. */
-	read?: { a: ReadText[]; b: ReadText[] };
+	/** Each side's texts as its judges read it, kept at the draw, and through the project's readers where no judge did (F19); absent before any judge was asked, where no question names a reader. */
+	read?: { a: ReadableText[]; b: ReadableText[] };
 	/** The project's reader that made the text of the case's own step; none: it is the step's output as it is. */
 	reader?: string;
 	/** The one that made the text of the later step the replays ran on to. */

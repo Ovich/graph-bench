@@ -111,3 +111,26 @@ test("an address with a part too many, or a part that names nothing, is refused 
 	const pair = `compare:${last?.n}/p1`;
 	expect(await works(`${pair}/zzz`, pair)).toContain("zzz");
 });
+
+test("F21: a case of the original has an address of its own: show prints it, and reads it back", async () => {
+	const shop = shopWith({ conversations: 8 });
+	await shop.start();
+	await shop.judged(
+		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
+	);
+	const name = shop.cases().at(-1) ?? "";
+	const pageUrl = "http://localhost:4321/";
+	const show = async (typed: string) =>
+		await showAnyVerb(
+			{ ...shop.context, pageUrl },
+			{ verb: "show", args: [typed], typed, flags: {}, folder: shop.folder },
+		);
+	const own = `exp:1/original/${name}`;
+	for (const typed of [`original/${name}`, own, `gbench://shop/${own}`])
+		expect(await show(typed)).toMatchObject({
+			exit: 0,
+			page: `${pageUrl}#${own}`,
+		});
+	// a version's stays the pair it was judged on
+	expect((await show(`v1/${name}`)).page).toMatch(/#exp:1\/compare:\d+\/p\d+$/);
+});

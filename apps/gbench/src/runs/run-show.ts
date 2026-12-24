@@ -4,6 +4,7 @@ import {
 	type CallKind,
 	EXIT,
 	type GraphServingState,
+	isAppServer,
 	isModelCall,
 	type RunParent,
 	resumeLineOf,
@@ -93,6 +94,24 @@ function drawingText(drawing: GraphDrawing): string {
 	return ["nodes:", ...lines, "edges:", ...edges].join("\n");
 }
 
+/** A graph the app alone runs: no line can start it here. */
+const isRunByApp = ({ discovery }: FolderRuns, graphId: string): boolean => {
+	const row = discovery.graphRow(graphId);
+	return row !== undefined && isAppServer(row);
+};
+
+/** What follows a graph shown: the line that runs it, `runLine` where the caller has one; of the app's own, its newest run, if any. */
+async function nextOfGraph(
+	runs: FolderRuns,
+	graphId: string,
+	runLine?: string,
+): Promise<string[]> {
+	if (!isRunByApp(runs, graphId))
+		return [runLine ?? (await firstRunLineOf(runs, graphId))];
+	const [newest] = runs.records.runs.list({ graphId, limit: 1 });
+	return newest ? [gbenchLine("show", `${graphId}/${newest.name}`)] : [];
+}
+
 /** `show <graph_id> --read schema` (fixes#D7): the whole input schema, `$defs` included; any other path is refused. */
 async function graphSchemaAnswer(
 	runs: FolderRuns,
@@ -116,7 +135,7 @@ async function graphSchemaAnswer(
 		schemas
 			? JSON.stringify(schemas.input_schema, null, 2)
 			: `${graphId}'s schemas can't be read now`,
-		[await firstRunLineOf(runs, graphId)],
+		await nextOfGraph(runs, graphId),
 		schemas ? EXIT.done : EXIT.serverUnreachable,
 		{ schema: schemas?.input_schema },
 	);
@@ -178,7 +197,7 @@ async function graphAnswer(
 			context,
 			"graph",
 			text,
-			[await firstRunLineOf(runs, graphId)],
+			await nextOfGraph(runs, graphId),
 			EXIT.done,
 			{
 				graph: isAppServed ? { ...row, servedBy: "app" } : row,
@@ -220,14 +239,21 @@ async function inputExampleAnswer(
 			`skeleton: ${file.kept ? "kept" : "wrote"} ${file.path}`,
 			...(example.found
 				? []
-				: [file.text.trimEnd(), `hint: edit ${file.path}, then run the line`]),
+				: [
+						file.text.trimEnd(),
+						...(isRunByApp(runs, graphId)
+							? []
+							: [`hint: edit ${file.path}, then run the line`]),
+					]),
 			`the whole input schema: ${gbenchLine("show", graphId, "--read", "schema")}`,
 		].join(String.fromCharCode(10)),
-		[
+		await nextOfGraph(
+			runs,
+			graphId,
 			example.found
 				? gbenchLine("run", graphId, "--input", "@example")
 				: gbenchLine("run", graphId, "--input-file", file.path),
-		],
+		),
 		EXIT.done,
 		{
 			...(example.found ? { example: example.value } : {}),

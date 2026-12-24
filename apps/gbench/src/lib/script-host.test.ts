@@ -4,7 +4,12 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { probeScript, runScript, type ScriptInputAsked } from "./check-scripts";
+import {
+	probeScript,
+	runScript,
+	runScriptAside,
+	type ScriptInputAsked,
+} from "./check-scripts";
 import { processIsAlive } from "./process-alive";
 import { askHost, hostsStarted } from "./script-host";
 import { selfCommand } from "./self-command";
@@ -77,4 +82,49 @@ console.log(JSON.stringify(ran));`,
 	const deadline = Date.now() + 500;
 	while (processIsAlive(hostPid) && Date.now() < deadline) await Bun.sleep(20);
 	expect(processIsAlive(hostPid)).toBe(false);
+}, 30_000);
+
+test("F19: a script asked for the page holds nothing up: the bench goes on, and a command's script answers beside it", async () => {
+	const slow = join(folder, "slow.mjs");
+	writeFileSync(
+		slow,
+		"export default async () => { await new Promise((done) => setTimeout(done, 1500)); return 'slow'; };",
+	);
+	const quick = join(folder, "quick.mjs");
+	writeFileSync(quick, "export default () => 'quick';");
+	// the command's host up before: its start is no part of what is measured
+	runScript(quick, [input("0")], self);
+	let ticks = 0;
+	const ticking = setInterval(() => ticks++, 20);
+	const asked = runScriptAside(slow, [input("1")], self, 10_000);
+	await Bun.sleep(300);
+	const since = performance.now();
+	expect(runScript(quick, [input("1")], self)).toEqual({ answers: ["quick"] });
+	expect(performance.now() - since).toBeLessThan(1_000);
+	expect(await asked).toEqual({ answers: ["slow"] });
+	clearInterval(ticking);
+	expect(ticks).toBeGreaterThan(20);
+	// kept: the same asked again, by either, runs nothing
+	const again = performance.now();
+	expect(runScript(slow, [input("1")], self)).toEqual({ answers: ["slow"] });
+	expect(performance.now() - again).toBeLessThan(500);
+}, 30_000);
+
+test("F19: two of them asked at once each have their own answer; one past its time says so, the next is answered", async () => {
+	const echo = join(folder, "echo.mjs");
+	writeFileSync(
+		echo,
+		"export default ({ arg }) => { if (arg === 'stuck') for (;;) {} return arg; };",
+	);
+	const [one, two] = await Promise.all([
+		runScriptAside(echo, [input("one")], self, 10_000),
+		runScriptAside(echo, [input("two")], self, 10_000),
+	]);
+	expect([one, two]).toEqual([{ answers: ["one"] }, { answers: ["two"] }]);
+	expect(await runScriptAside(echo, [input("stuck")], self, 1_000)).toEqual({
+		failed: "failed: took over 1 s",
+	});
+	expect(await runScriptAside(echo, [input("after")], self, 10_000)).toEqual({
+		answers: ["after"],
+	});
 }, 30_000);

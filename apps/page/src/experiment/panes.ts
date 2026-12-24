@@ -2,7 +2,11 @@
 // it is asked for; the deepest two stand side by side, or the deepest alone in a narrow window; how wide each is, the
 // person drags, and it is kept.
 import { useCallback, useState, useSyncExternalStore } from "react";
-import { type ExperimentPlace, openedIn } from "./experiment-places";
+import {
+	caseOpenIn,
+	type ExperimentPlace,
+	openedIn,
+} from "./experiment-places";
 
 export type Pane = "versions" | "version" | "case";
 
@@ -20,8 +24,9 @@ export function panesOpen(
 	hasVersions: boolean,
 ): readonly Pane[] {
 	// before any version there is none to stand between the cases and the original's answers (runs-cases-waves#D8)
-	if (!hasVersions) return place.pair ? ["versions", "case"] : ["versions"];
-	return PANES.slice(0, place.pair ? 3 : openedIn(place) === undefined ? 1 : 2);
+	const isCaseOpen = caseOpenIn(place) !== undefined;
+	if (!hasVersions) return isCaseOpen ? ["versions", "case"] : ["versions"];
+	return PANES.slice(0, isCaseOpen ? 3 : openedIn(place) === undefined ? 1 : 2);
 }
 
 /** Those of them in sight: the deepest, as many as there is room for. */
@@ -30,12 +35,13 @@ export const panesAt = (open: readonly Pane[], room: number): readonly Pane[] =>
 
 /** Where the deepest panel closes to; none once the versions are alone. */
 export function placeAbove(
-	{ pair, ...version }: ExperimentPlace,
+	{ pair, caseName, ...version }: ExperimentPlace,
 	hasVersions: boolean,
 ): ExperimentPlace | undefined {
+	const isCaseOpen = caseOpenIn({ pair, caseName }) !== undefined;
 	if (!hasVersions)
-		return pair ? { experiment: version.experiment } : undefined;
-	if (pair) return version;
+		return isCaseOpen ? { experiment: version.experiment } : undefined;
+	if (isCaseOpen) return version;
 	return openedIn(version) === undefined
 		? undefined
 		: { experiment: version.experiment };

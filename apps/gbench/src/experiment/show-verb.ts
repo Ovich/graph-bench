@@ -64,6 +64,7 @@ import { diffAnswer } from "./show-diff";
 import { stageTimeLine } from "./stage-times";
 import { comparisonOf, newestComparisonOf } from "./standing-comparison";
 import {
+	caseOfOriginalPageOf,
 	EARLIER_RUBRIC,
 	identicalTexts,
 	leftText,
@@ -862,9 +863,11 @@ function caseAnswer(
 				answers: shown.answers,
 			},
 		),
-		...(shown.comparison && shown.pair
-			? pageOf(context, shown.comparison, shown.pair.id)
-			: {}),
+		...(version === originalIn(records, experiment)
+			? caseOfOriginalPageOf(context, experiment.n, version, name)
+			: shown.comparison && shown.pair
+				? pageOf(context, shown.comparison, shown.pair.id)
+				: {}),
 	};
 }
 

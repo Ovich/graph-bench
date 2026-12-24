@@ -2,6 +2,7 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { JsonViewer } from ".";
+import { asWritten } from "./json-tree";
 
 const LONG = `${"Every date as you gave it. ".repeat(20)}The end.`;
 const value = { note: LONG, plan: { days: [{ stops: { first: "harbour" } }] } };
@@ -30,4 +31,12 @@ test("words are marked in keys and values, case apart", () => {
 	expect(marks).toEqual(["har"]);
 	expect(htmlOf({ whole: true, find: "stops" })).toContain(">stops</mark>");
 	expect(htmlOf({ whole: true, find: "  " })).not.toContain("<mark");
+});
+
+test("F18: a text's raw and its copy are the text as it was, anything else its JSON", () => {
+	expect(asWritten('--- application\n{"a":1}')).toBe(
+		'--- application\n{"a":1}',
+	);
+	expect(asWritten({ a: "b" })).toBe('{\n  "a": "b"\n}');
+	expect(asWritten(undefined)).toBe("null");
 });

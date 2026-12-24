@@ -90,17 +90,16 @@ test("a version replayed and not judged: its cases and both outputs, no result; 
 	);
 
 	const [first] = detail.pairs;
-	const pair = (await replayPairResponse(
-		shop.records,
-		"1",
-		"v1",
-		first?.id,
+	const pair = (await (
+		await replayPairResponse(shop.records, "1", "v1", first?.id)
 	).json()) as PairDetail;
 	expect(pair.case).toBe(first?.case as string);
 	expect(outputOf(pair.a)).toContain("thank you, it comes Monday");
 	expect(outputOf(pair.b)).toContain("Monday it comes, thank you");
 	expect(pair.judgements).toEqual([]);
-	expect(replayPairResponse(shop.records, "1", "v1", "p99").status).toBe(404);
+	expect(
+		(await replayPairResponse(shop.records, "1", "v1", "p99")).status,
+	).toBe(404);
 	expect(versionReplaysResponse(shop.records, "1", "v8").status).toBe(404);
 
 	await shop.judged(shop.tryIt(made));
@@ -127,10 +126,8 @@ test("a version replayed and not judged: its cases and both outputs, no result; 
 	expect(judged.pairs.flatMap(({ readings }) => readings)).not.toContainEqual(
 		expect.objectContaining({ pending: true }),
 	);
-	const same = (await pairDetailResponse(
-		shop.records,
-		`${last?.n}`,
-		first?.id,
+	const same = (await (
+		await pairDetailResponse(shop.records, `${last?.n}`, first?.id)
 	).json()) as PairDetail;
 	expect([same.a?.id, same.b?.id]).toEqual([pair.a?.id, pair.b?.id]);
 	expect(same.judgements.length).toBeGreaterThan(0);
@@ -168,11 +165,8 @@ test("a version finished with: both outputs of the final step; replays made to c
 			"v1",
 		).json()) as ComparisonDetail;
 	const before = await replays();
-	const pair = (await replayPairResponse(
-		shop.records,
-		"1",
-		"v1",
-		before.pairs[0]?.id,
+	const pair = (await (
+		await replayPairResponse(shop.records, "1", "v1", before.pairs[0]?.id)
 	).json()) as PairDetail;
 	expect(pair.b?.nodes.map(({ node }) => node)).toEqual(["write", "send"]);
 	expect(pair.b?.through).toBe("send");
@@ -185,15 +179,13 @@ test("a version finished with: both outputs of the final step; replays made to c
 	).json()) as ComparisonDetail;
 	expect(detail.firstAsked).toEqual(["kind (first)"]);
 	// the final step is read by a reader of its own, the step improved as it is
-	const read = (await pairDetailResponse(
-		shop.records,
-		`${confirming?.n}`,
-		"p1",
+	const read = (await (
+		await pairDetailResponse(shop.records, `${confirming?.n}`, "p1")
 	).json()) as PairDetail;
 	expect([read.reader, read.finalReader]).toEqual([undefined, "sent"]);
 	expect(
-		read.read?.b.find(({ readings }) => readings.includes("facts"))?.text,
-	).toStartWith("as sent: ");
+		read.read?.b.find(({ readings }) => readings.includes("facts")),
+	).toHaveProperty("text", expect.stringMatching(/^as sent: /));
 	expect(detail.comparison?.verdicts[0]).toMatchObject({
 		reading: "facts",
 		nodes: ["send"],
@@ -301,10 +293,8 @@ test("a later wave under way: its pairs beside those judged, from its first repl
 	expect(first.pairs).toHaveLength(6);
 	const early: Promise<ComparisonDetail>[] = [];
 	const readPair = async () =>
-		(await pairDetailResponse(
-			shop.records,
-			`${newest()}`,
-			"p7",
+		(await (
+			await pairDetailResponse(shop.records, `${newest()}`, "p7")
 		).json()) as PairDetail;
 	const earlyPairs: Promise<PairDetail>[] = [];
 	shop.ways.onReplay = () => {
@@ -331,3 +321,66 @@ test("a later wave under way: its pairs beside those judged, from its first repl
 		new Set(during?.pairs.map(({ id }) => id)),
 	);
 });
+
+test("F19: every replay is read through the project's reader where a question names one: before it is judged, and left over by the judging; one the reader fails on says why", async () => {
+	const shop = shopWith();
+	const reader = scriptFileOf(shop.records.project, "readers", "plain");
+	mkdirSync(dirname(reader), { recursive: true });
+	const writeReader = (body: string) =>
+		writeFileSync(reader, `export default ({ nodes }) => { ${body} };`);
+	writeReader('return "plain: " + JSON.stringify(nodes[0].output);');
+	shop.write(FILE.replace("  better:", "  read: plain\n  better:"));
+	await shop.start();
+	const opened = async (version: string, id: string | undefined) =>
+		(await (
+			await replayPairResponse(shop.records, "1", version, id)
+		).json()) as PairDetail;
+	// no judging agent beside it: replayed, not judged
+	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 60_000 };
+	const made = shop.worktree("a", "Monday it comes, thank you");
+	await shop.tryIt(made);
+	const unjudged = await opened("v1", "p1");
+	expect(unjudged.judgements).toEqual([]);
+	for (const side of ["a", "b"] as const)
+		expect(unjudged.read?.[side]).toEqual([
+			{
+				readings: ["says when", "kind"],
+				text: `plain: ${JSON.stringify(unjudged[side]?.nodes[0]?.output)}`,
+			},
+		]);
+
+	await shop.judged(shop.tryIt(made));
+	const original = (await versionReplaysResponse(
+		shop.records,
+		"1",
+		"original",
+	).json()) as ComparisonDetail;
+	const rowOf = (replays: number) =>
+		original.pairs.find((each) => each.replays?.length === replays)?.id;
+	const both = await opened("original", rowOf(2));
+	expect(both.read?.a[0]).toHaveProperty(
+		"text",
+		expect.stringMatching(/^plain: /),
+	);
+	// the judges read it: theirs, each question once
+	expect(both.read?.a.flatMap(({ readings }) => readings).toSorted()).toEqual([
+		"kind",
+		"says when",
+	]);
+	const left = await opened("original", rowOf(1));
+	expect(left.read?.a).toEqual([
+		{
+			readings: ["says when", "kind"],
+			text: expect.stringMatching(/^plain: /),
+		},
+	]);
+
+	writeReader("throw new Error('no such field');");
+	const failed = await opened("original", rowOf(1));
+	expect(failed.read?.a).toEqual([
+		{
+			readings: ["says when", "kind"],
+			leftOut: "reader plain throws: Error: no such field",
+		},
+	]);
+}, 30_000);

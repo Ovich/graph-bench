@@ -27,7 +27,12 @@ import {
 	singleFileOf,
 	slugOf,
 } from "./judge-files";
-import { heldIn, isEmptyText, samplesRead } from "./sample-reading";
+import {
+	EMPTY_SHOWN,
+	heldIn,
+	isEmptyText,
+	samplesRead,
+} from "./sample-reading";
 import { storeReadText } from "./store-view";
 import type { verdictBarOf } from "./verdict-bar";
 
@@ -173,9 +178,6 @@ function keepReadText(
 
 /** What a sample gives a reading, and how its output is empty where it is, or why it gives nothing a judge or a check can read. */
 type Given<T> = { is: T; empty?: string } | { nothing: string };
-
-/** What a judge reads where an output holds no character at all. */
-const EMPTY_SHOWN = "(empty)";
 
 /**
  * Whether a question's reader or check, `by`, found nothing in any output of one version, though they hold something: a new

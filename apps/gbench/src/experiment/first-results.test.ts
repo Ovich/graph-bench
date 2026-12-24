@@ -245,11 +245,8 @@ test("rule 8: the original alone: its answers with no question; against itself f
 		// r2 was recorded before r1: its pairs are named first
 		pairs: [4, 5, 6, 1, 2, 3].map((at) => ({ id: `p${at}`, readings: [] })),
 	});
-	const pair = (await replayPairResponse(
-		shop.records,
-		"1",
-		"original",
-		"p1",
+	const pair = (await (
+		await replayPairResponse(shop.records, "1", "original", "p1")
 	).json()) as { a?: unknown; b?: unknown };
 	expect([pair.a !== undefined, pair.b]).toEqual([true, undefined]);
 

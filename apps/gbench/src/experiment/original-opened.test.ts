@@ -35,11 +35,8 @@ const opened = async (shop: Shop) =>
 		"original",
 	).json()) as ComparisonDetail;
 const pairOpened = async (shop: Shop, id: string) =>
-	(await replayPairResponse(
-		shop.records,
-		"1",
-		"original",
-		id,
+	(await (
+		await replayPairResponse(shop.records, "1", "original", id)
 	).json()) as PairDetail;
 
 test("the original has the waves of what is judged against it, its replays and its judging in each", async () => {
