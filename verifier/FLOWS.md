@@ -133,7 +133,7 @@ A full walk splits the groups among two or three verifiers, each walking CLI and
   3. `--thread not-a-uuid`.
   4. Each of these seeds in a seed file: a dotted label, `["langgraph","x"]`, `["","x"]`, a null value.
 - **Judge:** C1 3: a seeded run with `--thread <uuid>` runs; a non-UUID thread is refused before anything is sent; a seeded run that fails is failed at every level and never kept. The did-you-mean keeps every flag of the line and changes only the seed (c1v1-1). Each bad seed is refused with its right form, null as the store accepts it (m5).
-- **Surfaces:** `apps/gbench/src/runs/seeded-run.ts`, `apps/gbench/src/runs/node-seed.ts`, `apps/gbench/src/runs/run-verbs.ts`, `apps/gbench/src/runs/next-lines.ts`, `apps/gbench/src/records/seed*.ts`, `apps/gbench/src/records/hermetic-from-seeds.ts`, `apps/gbench/src/cases/seed-placeholders.ts`, `packages/contracts/store.ts`
+- **Surfaces:** `apps/gbench/src/runs/seeded-run.ts`, `apps/gbench/src/runs/node-seed.ts`, `apps/gbench/src/runs/run-verbs.ts`, `apps/gbench/src/runs/next-lines.ts`, `apps/gbench/src/records/seed*.ts`, `apps/gbench/src/records/hermetic-from-seeds.ts`, `apps/gbench/src/capture/seed-placeholders.ts`, `packages/contracts/store.ts`
 - **Scripted:** none.
 
 ## F-store-view: the store of a run
@@ -150,28 +150,28 @@ A full walk splits the groups among two or three verifiers, each walking CLI and
 
 ## F-experiment-whole: a whole-graph experiment
 
-- **Covers:** `start` → `--dry-run` → `start` → `try` → `finish`, `judge`, `show <version>`, `why`; the page's Experiments list, `#exp:<n>`, compare, a version, a case.
+- **Covers:** `start` → `try` → `finish`, `judge`, `show <version>`; the page's Experiments list, `#exp:<n>`, compare, a version, a case.
 - **Env:** prepared · **Fixtures:** exp-judging, exp-finished.
 - **Steps:**
   1. Bare `gbench` and `show <exp-judging>`: the judge files waiting. Answer them as the judging agent (`gbench judge` until nothing is left), with the page held on the experiment.
   2. `show <exp-finished>`, a version, `compare`, a case; the same on the page.
   3. Ask the setup seat for the stand-in's `[slow]` mode; `try <version> --wait 2`.
   4. `finish` with no version on `exp-finished`; then `start` on it again.
-  5. T141: in a scratch copy of its project, a commit on HEAD, then `start <its file> --dry-run`, then `start`.
-- **Judge:** C1 4, 14, 15: each line prints the judging-agent line once; `judge` waits and never ends early, and once every file is answered says `nothing left to judge`, exit 0, even after a line stopped on its judge files (V5-1); a line stopped on its judge files reads `exp:<n> stopped: …` in show's head and `experiment exp:<n> stopped: …` in bare `gbench`, never `running`, its halt on the version it tried (D1-2); the count of cases run on, of those recorded, is one number in one unit in every verb and on the page (m2, m11). The page's stage, words and figures are the CLI's: the original's replays as the CLI counts them (V2-28), the waiting judge files and their `gbench judge` line during finish (V2-29), "can't tell" (V2-30), and a finished stage shown done (V2-20). `try --wait 2` prints a progress line each minute, then exits 3 with its follow line when the wait runs out (T116b). An ended experiment goes on when its file is started again with nothing committed since, nothing sent twice. Once finish ended it, its pin goes with it (T141): after a commit the dry run says `exp:<n> ended; the original is HEAD <sha> now (set original: to choose)`, never "pinned when it started", and `start` begins a new experiment measured from that commit. `finish` with no version says what was learnt (m6). At 1920 the results and the first cases are in view. Prototype: `2026-12-19-experiment-results.prototype.html`; design: `2026-12-19-evaluations.brainstorm.md`.
+  5. T141: in a scratch copy of its project, a commit on HEAD, then `start <its file>`.
+- **Judge:** C1 4, 14, 15: each line prints the judging-agent line once; `judge` waits and never ends early, and once every file is answered says `nothing left to judge`, exit 0, even after a line stopped on its judge files (V5-1); a line stopped on its judge files reads `exp:<n> stopped: …` in show's head and `experiment exp:<n> stopped: …` in bare `gbench`, never `running`, its halt on the version it tried (D1-2); the count of cases run on, of those recorded, is one number in one unit in every verb and on the page (m2, m11). The page's stage, words and figures are the CLI's: the original's replays as the CLI counts them (V2-28), the waiting judge files and their `gbench judge` line during finish (V2-29), "can't tell" (V2-30), and a finished stage shown done (V2-20). `try --wait 2` prints a progress line each minute, then exits 3 with its follow line when the wait runs out (T116b). Once finish ended it, its pin goes with it (T141): `start` on its file opens a new experiment, `exp:<n> opened · measured from <sha>, today's commit`. `finish` with no version says what was learnt (m6). At 1920 the results and the first cases are in view. Prototype: `2026-12-19-experiment-results.prototype.html`; design: `2026-12-19-evaluations.brainstorm.md`.
 - **Surfaces:** `apps/gbench/src/experiment/**`, `apps/gbench/src/compare/**`, `apps/gbench/src/replay/**`, `apps/gbench/src/versions/**`, `apps/gbench/src/cases/**`, `apps/gbench/src/records/experiments-records.ts`, `apps/gbench/src/records/comparisons-records.ts`, `apps/gbench/src/instance/experiments-route.ts`, `apps/gbench/src/instance/comparison-route.ts`, `apps/gbench/src/instance/judge-watch.ts`, `packages/contracts/experiment*.ts`, `packages/contracts/comparison*.ts`, `apps/page/src/experiment/**`
 - **Scripted:** none.
 
 ## F-experiment-app: an experiment on recorded app conversations
 
-- **Covers:** the client's real shape: `profile_reading_js` called from a node of the intake app under `record`, several conversations recorded, then `start --dry-run`, `start`, `try`, `finish`; the store view of a root run.
+- **Covers:** the client's real shape: `profile_reading_js` called from a node of the intake app under `record`, several conversations recorded, then `start`, `try`, `finish`; the store view of a root run.
 - **Env:** prepared · **Fixtures:** app-conversations, app-intake.
 - **Steps:**
-  1. `gbench start <file> --dry-run` on an experiment of `profile_reading_js` over the recorded conversations; then with no balance tag that fits.
-  2. Change the tags script; the dry run again.
-  3. `start`, then `try`, then `finish <version> --confirm`, as the lines print them.
+  1. `gbench start <file>` on an experiment of `profile_reading_js` whose `cases:` name the recording; then `try --cases <n>`.
+  2. Change the tags script; `try` with more cases.
+  3. `finish <version> --confirm --cases <n>`, then `finish`, as the lines print them.
   4. `show <a root run of app-conversations> --store`; the same on the page.
-- **Judge:** the conversations are counted right, and the pick spreads round-robin when no balance tag fits. A changed tags script re-tags and says "re-tagged N". The reader is checked on the recorded nested output (T134). "Wrote only what its seed already held" and "checked on replays only" appear where they apply. A root's store view shows its nested writes (T130). Try and finish end with a verdict as F-experiment-whole judges it.
+- **Judge:** the conversations are counted right, and a count takes one case of each, those drawn before first. A changed tags script re-tags and says "re-tagged N". The reader is checked on the recorded nested output (T134). "Wrote only what its seed already held" and "checked on replays only" appear where they apply. A root's store view shows its nested writes (T130). Try and finish end with a verdict as F-experiment-whole judges it.
 - **Surfaces:** `apps/gbench/src/experiment/**`, `apps/gbench/src/cases/**`, `apps/gbench/src/recording/pool-tags.ts`, `apps/gbench/src/runs/app-runs.ts`, `apps/gbench/src/runs/run-nesting.ts`, `apps/gbench/src/compare/store-view.ts`, `examples/js-graph/scripts/intake-app.ts`, `examples/js-graph/src/intake/**`
 - **Scripted:** none.
 
@@ -188,11 +188,11 @@ A full walk splits the groups among two or three verifiers, each walking CLI and
 
 ## F-reader-reask: a reader change re-asks without replays
 
-- **Covers:** a reader changed in the experiment's file, then the line it prints, on `exp-finished`.
-- **Env:** prepared · **Fixtures:** exp-finished.
+- **Covers:** a reader changed in the experiment's file, then the line it prints, on `exp-judging`.
+- **Env:** prepared · **Fixtures:** exp-judging.
 - **Steps:**
   1. Count the stand-in's requests (`ports.stub`).
-  2. Change one reader of the experiment's file as the agent would; `gbench start <file> --dry-run`, then the line it prints.
+  2. Change one reader of the experiment's file as the agent would; `gbench start <file>`, then the line it prints.
   3. Count the requests again.
 - **Judge:** C1 4: a reader change re-asks with 0 replays, so the stand-in gets 0 new requests. The re-ask is one count in every line (m2).
 - **Surfaces:** `apps/gbench/src/experiment/question-programs.ts`, `apps/gbench/src/experiment/replay-pairs.ts`, `apps/gbench/src/experiment/held-replays.ts`, `apps/gbench/src/compare/**`, `apps/gbench/src/replay/**`

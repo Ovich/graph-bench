@@ -7,6 +7,12 @@ import {
 	type StoreItem,
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
+import {
+	isUnder,
+	searchOutsideSeedHint,
+	seedDeclaredIn,
+	seedMissLines,
+} from "../capture";
 import { REPLAYABLE_GRAPHS_HINT } from "../lib/replayable-graphs-hint";
 import {
 	type CaseRecord,
@@ -19,12 +25,6 @@ import {
 import { caseSourcesOf, isRunOf, type WhileOpen } from "./case-sources";
 import { type ListedCase, sameOf, tagValueOf } from "./fair-order";
 import type { RecordedCases } from "./recorded-cases";
-import {
-	isUnder,
-	searchOutsideSeedHint,
-	seedDeclaredIn,
-	seedMissLines,
-} from "./seed-placeholders";
 
 /** T113: what a replay sends without, said by start and by show: the configurable's keys left out at capture,
  * named, never their values. */

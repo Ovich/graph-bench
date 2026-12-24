@@ -6,11 +6,11 @@ import { join } from "node:path";
 import { seedNamespaceOf as hookResolver } from "../../capture/node/store-capture.mjs";
 import { Calls } from "../calls";
 import { folderWith, NOW } from "../calls/capture-fixture-files";
+import { wholePool } from "../cases/pool.fixture";
 import { caseStoreView, storeViewLines, storeViewOf } from "../compare";
 import { recordVerbWith } from "../recording";
 import { type CaseRecord, seedTemplated } from "../records";
 import { Runs } from "../runs";
-import { wholePool } from "./pool.fixture";
 import { seedNamespaceOf, seedResolved } from "./seed-placeholders";
 
 const invocation = {

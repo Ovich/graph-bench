@@ -12,7 +12,7 @@ import {
 	type StoreRead,
 	type StoreView,
 } from "@graph-bench/contracts";
-import { seedResolved, undeclaredSearchHint } from "../cases";
+import { seedResolved, undeclaredSearchHint } from "../capture";
 import { plural } from "../lib/plural";
 import type { CaseSeed } from "../records";
 

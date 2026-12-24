@@ -7,18 +7,17 @@ Every gbench command runs with the test-home rule: GBENCH_HOME set to a temp fol
 ## CLI (sh and Windows PowerShell 5.1)
 
 1. Bare `gbench` and `doctor` find a record-served server (JS) and a `--config` Python server. Bare `gbench` shows the whole status: hook build, instance, recording, pool, experiment, judge files, budget.
-2. `record --ok '<w>' -- <serve>`:
-   - the words are shown;
+2. `record -- <serve>`:
    - after the app ends, recording stays on with "(no hooked app running)";
-   - a restart needs no new yes;
-   - `record off` withdraws the words.
+   - a restart records again by itself;
+   - `record off` stops it.
 3. Store capture and runs:
    - `show <run> --store` lists the seed, the calls, the changes and the misses;
    - "searched outside the seed" is listed apart from the misses, in the recorded view and the replay view;
    - the configurable keys left out are named;
    - a seeded run with `--thread <uuid>` runs; a non-UUID `--thread` is refused before sending;
    - a seeded run that fails is failed at every level and never kept.
-4. Whole-graph experiment, `start` → `--dry-run` → `start` → `try` → `finish`, with a rule judge answering `gbench judge`:
+4. Whole-graph experiment, `start` → `try` → `finish`, with a rule judge answering `gbench judge`:
    - each line prints the judging-agent line once;
    - `judge` waits and never ends early;
    - a reader change re-asks with 0 replays (the stand-in gets 0 new requests);

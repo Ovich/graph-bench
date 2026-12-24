@@ -92,6 +92,14 @@ export {
 } from "./hook-files";
 export type { ServerHooks } from "./hooks-on-poll";
 export type { RedactionResult } from "./redaction-self-test";
+export {
+	isUnder,
+	searchOutsideSeedHint,
+	seedDeclaredIn,
+	seedMissLines,
+	seedResolved,
+	undeclaredSearchHint,
+} from "./seed-placeholders";
 
 interface CaptureRequest {
 	folder: string;

@@ -3,8 +3,13 @@
 // and the size of each namespace their seeds hold. Said by `gbench record` and given to the page's overview.
 import { type PoolGraph, unkeptWordsOf } from "@graph-bench/contracts";
 import { Calls } from "../calls";
-import { Capture, isAnotherBuildsHook, thisBuildsHook } from "../capture";
-import { seedDeclaredIn, seedMissLines } from "../cases";
+import {
+	Capture,
+	isAnotherBuildsHook,
+	seedDeclaredIn,
+	seedMissLines,
+	thisBuildsHook,
+} from "../capture";
 import { Project } from "../project";
 import {
 	earlierHookErrorsText,

@@ -74,7 +74,7 @@ function replayStoreOf(InMemory) {
 }
 
 /** A seed's namespaces with their placeholders filled for this invocation (`{configurable.thread_id}`, T82), one that
- * names a value it lacks kept as it is. Twin of `seedResolved` in apps/gbench/src/cases/seed-placeholders.ts. */
+ * names a value it lacks kept as it is. Twin of `seedResolved` in apps/gbench/src/capture/seed-placeholders.ts. */
 function seedOnInvocation(seed, invocation) {
 	const to = (namespace) =>
 		seedNamespaceOf(namespace, invocation).namespace ?? namespace;
@@ -142,7 +142,7 @@ const MISSES = {
 /**
  * A `store.seed` declaration's namespace for one invocation, `{<path>}` a dotted path into its input (`{items.0.id}`),
  * `{configurable.<key>}` into its config; else the first path that resolves to nothing, its default seed taken (T76).
- * Twin of apps/gbench/src/cases/seed-placeholders.ts, both tested on the same cases.
+ * Twin of apps/gbench/src/capture/seed-placeholders.ts, both tested on the same cases.
  */
 export function seedNamespaceOf(declared, { input, configurable }) {
 	let missing;

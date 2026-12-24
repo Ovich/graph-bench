@@ -6,10 +6,11 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Calls } from "../calls";
 import { folderWith, NOW } from "../calls/capture-fixture-files";
+import { seedMissLines } from "../capture";
 import { Records } from "../records";
 import { setupOf } from "../records/recorded-fixture";
 import { Runs, showVerb } from "../runs";
-import { addressesWithNoRun, Cases, drawOrder, seedMissLines } from ".";
+import { addressesWithNoRun, Cases, drawOrder } from ".";
 import { wholePool } from "./pool.fixture";
 
 const line = (fields: object) =>

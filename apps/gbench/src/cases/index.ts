@@ -35,12 +35,6 @@ export {
 	secretShapedLine,
 } from "./pool-cases";
 export { type RecordedCases, recordedCases } from "./recorded-cases";
-export {
-	seedDeclaredIn,
-	seedMissLines,
-	seedResolved,
-	undeclaredSearchHint,
-} from "./seed-placeholders";
 
 export const Cases = {
 	/** A whole graph's case, from the pool: its seed pinned, replayed as its input on a new thread (store-capture §3). */
