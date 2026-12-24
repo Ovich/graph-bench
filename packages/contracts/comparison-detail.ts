@@ -322,3 +322,48 @@ export const reasonInNames = (
 		(_, letter) => (letter === "A" ? first : second),
 	);
 };
+
+/** A call with its place among those of its side. */
+interface PlacedCall<Call> {
+	call: Call;
+	at: number;
+}
+
+export interface CallsOfStep<Call> {
+	step: string;
+	/** Its nth call on each side, beside each other; one that a side alone has stands without the other. */
+	pairs: { a?: PlacedCall<Call>; b?: PlacedCall<Call> }[];
+}
+
+/** Two replays' calls beside each other: by step, in the order the steps ran, and by the nth call there (F44). */
+export function callsByStep<Call extends { node: string }>(
+	a: readonly Call[],
+	b: readonly Call[],
+): CallsOfStep<Call>[] {
+	const placed = (calls: readonly Call[]) =>
+		Map.groupBy(
+			calls.map((call, at): PlacedCall<Call> => ({ call, at })),
+			({ call }) => call.node,
+		);
+	const [before, after] = [placed(a), placed(b)];
+	const steps = [...after.keys()];
+	// one the first side alone has stands after the step it ran after
+	let last = -1;
+	for (const step of before.keys()) {
+		if (!after.has(step)) steps.splice(last + 1, 0, step);
+		last = steps.indexOf(step);
+	}
+	return steps.map((step) => {
+		const [ofA = [], ofB = []] = [before.get(step), after.get(step)];
+		return {
+			step,
+			pairs: Array.from(
+				{ length: Math.max(ofA.length, ofB.length) },
+				(_, nth) => ({
+					...(ofA[nth] ? { a: ofA[nth] } : {}),
+					...(ofB[nth] ? { b: ofB[nth] } : {}),
+				}),
+			),
+		};
+	});
+}
