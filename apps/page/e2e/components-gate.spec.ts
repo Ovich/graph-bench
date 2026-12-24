@@ -577,6 +577,19 @@ test("the keyboard: a tip on focus, what opened has the keys, the first j opens 
 			"address-bar",
 		]),
 	);
+	// a panel that scrolls elsewhere leaves the tip; what holds the control, scrolled, puts it away
+	const addressTip = page.getByRole("tooltip");
+	await page.getByTestId("address-bar").focus();
+	await expect(addressTip).toBeVisible();
+	const scrolled = (selector: string) =>
+		page.evaluate(async (at) => {
+			document.querySelector(at)?.dispatchEvent(new Event("scroll"));
+			await new Promise((done) => setTimeout(done, 100));
+		}, selector);
+	await scrolled(".split-side");
+	await expect(addressTip).toBeVisible();
+	await scrolled("body");
+	await expect(addressTip).toHaveCount(0);
 	// D1-5: rows shown, the first j opens the first call, as State's j does
 	await page.getByTestId("tool-tab-calls").click();
 	const firstCall = page.locator('[data-component="call-row"][data-call]');
