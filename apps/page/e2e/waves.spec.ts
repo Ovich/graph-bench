@@ -69,14 +69,14 @@ records.close();`,
 		await page.getByTestId("experiments-entry").click();
 		await page.getByTestId("experiment-line-1").click();
 		const bands = page.locator('[data-component="WaveBand"]');
-		await expect(bands).toHaveText(["Wave 1", "Wave 2"]);
+		await expect(bands).toHaveText(["Wave 2", "Wave 1"]);
 		// four cases three times, then once more each, beside two new ones
-		await expect(bands.first()).toHaveAttribute("title", "4 cases, 12 pairs");
-		await expect(bands.last()).toHaveAttribute("title", "6 cases, 12 pairs");
+		await expect(bands.last()).toHaveAttribute("title", "4 cases, 12 pairs");
+		await expect(bands.first()).toHaveAttribute("title", "6 cases, 12 pairs");
 		await expect(page.locator(".xp-case")).toHaveCount(10);
 		const segments = page.locator('[data-component="WaveSegments"]').last();
 		await expect(segments.getByRole("button")).toHaveCount(2);
-		await segments.getByRole("button", { name: /^Wave 2 · / }).click();
+		await segments.getByRole("button", { name: /^Wave 1 · / }).click();
 		await expect(bands.last()).toBeFocused();
 		await expect(bands.last()).toBeInViewport();
 		await expect(page.locator(".stage-steps > .open")).toHaveCount(0);

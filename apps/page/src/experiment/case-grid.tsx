@@ -139,43 +139,35 @@ function Cell(props: {
 	);
 }
 
-/** A case a version was not tried on: its rows to come, in the place and at the height they will have, nothing to press. */
-export function UntriedCaseGrid(props: {
+/** A case a version was not tried on: one line, nothing to press. */
+export function UntriedCaseRow(props: {
 	name: string;
 	recorded?: CaseRecorded | undefined;
 	by: string;
 	/** What the original has there. */
 	original?: UntriedCase["original"];
-	replays: number;
 }) {
 	const { name, recorded, by, original } = props;
+	const whose = recorded?.title ?? (recorded && `“${recorded.opens}”`);
 	return (
-		<section
+		<div
 			className="xp-case untried"
-			aria-label={`${name}, not tried by ${by}`}
 			data-component="UntriedCase"
 			data-case={name}
 		>
-			{recorded && <CaseConversation recorded={recorded} />}
-			<div className="xp-case-head">
+			<div className="prow">
 				<span className="pid">
 					<code>
 						<UnderscoreBreaks name={name} />
 					</code>
 				</span>
-				{original && (
-					<span className="of-original">the original: {original}</span>
-				)}
+				<span className="untried-words">
+					<span title={whose}>{whose}</span>
+					{original && <span>the original: {original}</span>}
+					<span>not tried by {by}</span>
+				</span>
 			</div>
-			{recorded && <CaseSaid recorded={recorded} />}
-			{Array.from({ length: props.replays }, (_, at) => (
-				// biome-ignore lint/suspicious/noArrayIndexKey: a replay to come is its place alone
-				<div className="prow" key={at}>
-					<span className="pid" />
-					<span className="ab to-come">not tried by {by}</span>
-				</div>
-			))}
-		</section>
+		</div>
 	);
 }
 
@@ -189,6 +181,8 @@ export const CaseGrid = memo(function CaseGrid(props: {
 	b: string;
 	unanswered: Unanswered;
 	isCompact: boolean;
+	/** The line at work runs it (runs-cases-waves#D33). */
+	isInRound: boolean;
 	/** The pair open, when it is one of these. */
 	shown?: string;
 	onPair: (pair: string) => void;
@@ -197,7 +191,7 @@ export const CaseGrid = memo(function CaseGrid(props: {
 	const recorded = summary?.recorded;
 	return (
 		<section
-			className="xp-case"
+			className={props.isInRound ? "xp-case in-round" : "xp-case"}
 			aria-label={name}
 			data-component="CaseGrid"
 			data-case={name}
@@ -213,6 +207,7 @@ export const CaseGrid = memo(function CaseGrid(props: {
 					</span>
 					{summary?.picked && <Tag>picked</Tag>}
 				</span>
+				{props.isInRound && <span className="round-word">in this round</span>}
 				<span className="delta">
 					<Delta summary={summary} on={props.deltaOn} a={a} b={b} />
 				</span>

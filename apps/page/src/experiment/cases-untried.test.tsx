@@ -6,6 +6,7 @@ import type { CaseFilter } from "./case-filters";
 import { CaseList, useCaseChoice } from "./case-list";
 import { versionNamed } from "./experiment.fixture";
 import { PartlyWords } from "./version-list";
+import { inWaves } from "./wave-band";
 
 const tried: CaseSummary = {
 	case: "r3",
@@ -27,6 +28,7 @@ function Listed(props: {
 	b?: string;
 	filter?: CaseFilter;
 	isEnded?: boolean;
+	inRound?: string[] | undefined;
 }) {
 	const choice = useCaseChoice("v", pairs, [tried]);
 	return (
@@ -36,6 +38,7 @@ function Listed(props: {
 			threads={1}
 			untried={props.untried}
 			isEnded={props.isEnded ?? false}
+			inRound={props.inRound}
 			a="original"
 			b={props.b ?? "v1"}
 			unanswered="not judged yet"
@@ -56,12 +59,10 @@ test("every other case under its own: its name, whose it is, what the original h
 	expect(text).toContain("1 of 3 cases tried");
 	expect(text).not.toContain("1 case, picked");
 	expect(text).toContain("Next: 2 cases not tried by v1 yet");
-	// as many rows as a case tried has, those the original is judged on first
+	// a line each, those the original is judged on first
 	expect(text).toContain(
-		"“Hello there” · recorded 24 Dec r7 the original: judged not tried by v1 Night shift · recorded 24 Dec r8 not tried by v1",
+		"r7 “Hello there” the original: judged not tried by v1 r8 Night shift not tried by v1",
 	);
-	// the first wave's band stands already: the second's changes nothing over it
-	expect(text).toContain("Wave 1");
 });
 
 test("tried on all: the head as it was, no group; a filter by result leaves the others out", () => {
@@ -84,6 +85,39 @@ test("the original's own screen: those it never ran on", () => {
 	expect(text).toContain("Next: 1 case not tried by the original yet");
 });
 
+test("a line at work: its cases marked, the newest wave first, and counted beside those it doesn't run; at rest no mark, the same order", () => {
+	const listed = (inRound?: string[]) =>
+		renderToStaticMarkup(<Listed untried={untried} inRound={inRound} />);
+	const text = textOf(listed(["r3"]));
+	expect(text).toContain("1 in this round · 2 not tried by v1 yet");
+	expect(text).toContain("r3 picked in this round");
+	expect(listed(["r3"])).toContain('class="xp-case in-round"');
+	expect(textOf(listed())).not.toContain("in this round");
+	const one: PairRow = { id: "p1", case: "r1", readings: [] };
+	const two: PairRow = { id: "p2", case: "r2", readings: [] };
+	const waves = inWaves(
+		[
+			["r1", [one]],
+			["r2", [two]],
+		],
+		[one, two],
+		[[{ case: "r1", from: 0, to: 1 }], [{ case: "r2", from: 0, to: 1 }]],
+	);
+	expect(waves.map(({ n }) => n)).toEqual([2, 1]);
+	expect(
+		textOf(
+			renderToStaticMarkup(
+				<PartlyWords
+					version={versionNamed("v1", {
+						inRound: ["r3", "r4"],
+						progress: { doing: "replaying", done: 1, of: 6 },
+					})}
+				/>,
+			),
+		),
+	).toBe("2 in this round");
+});
+
 test("an experiment ended says what wasn't tried, and no next", () => {
 	const text = textOf(
 		renderToStaticMarkup(<Listed untried={untried} isEnded />),
@@ -99,7 +133,9 @@ test("judged in part: of how many cases, its tip what is missing; nothing while 
 		<PartlyWords version={versionNamed("v1", { partly })} />,
 	);
 	expect(textOf(html)).toBe("partial · 1 of 12 cases");
-	expect(html).toContain('title="9 not tried\n2 replayed, not judged"');
+	expect(html).toContain(
+		'title="1 of 12 cases judged\n9 not tried\n2 replayed, not judged"',
+	);
 	expect(
 		renderToStaticMarkup(<PartlyWords version={versionNamed("v1")} />),
 	).toBe("");

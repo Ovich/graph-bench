@@ -89,6 +89,8 @@ test("V1-4: while a new wave is replayed then judged, the version keeps its last
 			doings.add(version.progress.doing);
 			expect(version.unjudged).toBeUndefined();
 			kept.add(JSON.stringify([version.result, seen(shop).comparisons]));
+			// D33: the four the line runs, whichever are done of them
+			expect(version.inRound?.length).toBe(4);
 			if (version.result === before) details.push(detailOf(shop, before));
 			// show reads the judges' answers in: the last of them there, the new result is
 			const shown = show(shop, "v1");
@@ -114,6 +116,7 @@ test("V1-4: while a new wave is replayed then judged, the version keeps its last
 	// the wave's own, to come, are rows beside those judged
 	expect([...rows]).toEqual([30]);
 	expect(comparison?.judgedAt).toBeDefined();
+	expect(versionSeen(shop, "v1")?.inRound).toBeUndefined();
 	const after = versionSeen(shop, "v1")?.result as number;
 	expect(after).toBeGreaterThan(before);
 	// whoever has the first one open finds the one that took it on

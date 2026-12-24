@@ -22,21 +22,21 @@ const shownIn = (waves: ReturnType<typeof inWaves>) =>
 		...its.flatMap(([, rows]) => rows.map(({ id }) => id)),
 	]);
 
-test("a case asked for more replays later stands under both waves, each with its own pairs, in the order the keys take", () => {
+test("a case asked for more replays later stands under both waves, the newest first, each with its own pairs, in the order the keys take", () => {
 	const waves = inWaves(byCase, pairs, [
 		[asked("c1", 0, 1), asked("c2", 0, 1)],
 		[asked("c1", 1, 3), asked("c3", 0, 1)],
 	]);
 	expect(shownIn(waves)).toEqual([
-		[1, "p1", "p4"],
 		[2, "p2", "p3", "p5"],
+		[1, "p1", "p4"],
 	]);
 	expect(listedIn(waves).map(({ id }) => id)).toEqual([
-		"p1",
-		"p4",
 		"p2",
 		"p3",
 		"p5",
+		"p1",
+		"p4",
 	]);
 });
 
@@ -59,10 +59,10 @@ test("the original's: two replays judged together are of the wave that brought t
 		[asked("c1", 3, 4)],
 	]);
 	expect(shownIn(waves)).toEqual([
-		[1, "p1", "p3"],
 		[2, "p4"],
+		[1, "p1", "p3"],
 	]);
-	const [first] = waves;
+	const first = waves.at(-1);
 	expect(
 		renderToStaticMarkup(<WaveBand n={1} byCase={first?.byCase ?? []} />),
 	).toContain('title="1 case, 3 replays"');

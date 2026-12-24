@@ -128,23 +128,37 @@ export function ResultWord(props: {
 	);
 }
 
-/** `partial · 1 of 12 cases`: judged on some of the experiment's cases alone; its tip, what is missing. */
-export function PartlyWords({ version }: { version: OverviewVersion }) {
-	const { partly } = version;
-	if (!partly || version.progress) return null;
+/** `2 in this round`, while a line is at work on it; else `partial · 1 of 12 cases`: judged on some of the experiment's cases alone; its tip, what is missing. */
+export function PartlyWords({
+	version,
+	isShort,
+}: {
+	version: OverviewVersion;
+	/** In the list, whose column is no wider for it. */
+	isShort?: boolean;
+}) {
+	const { partly, progress, inRound } = version;
+	if (progress && inRound)
+		return (
+			<span className="xp-partly round" data-component="InRound">
+				{inRound.length} in this round
+			</span>
+		);
+	if (!partly || progress) return null;
 	const { judged, of, untried, unjudged } = partly;
 	return (
 		<span
 			className="xp-partly"
 			data-component="PartlyJudged"
 			title={[
+				`${judged} of ${countOf(of, "case")} judged`,
 				untried && `${untried} not tried`,
 				unjudged && `${unjudged} replayed, not judged`,
 			]
 				.filter(Boolean)
 				.join("\n")}
 		>
-			partial · {judged} of {countOf(of, "case")}
+			partial · {judged} of {isShort ? of : countOf(of, "case")}
 		</span>
 	);
 }
@@ -216,7 +230,7 @@ export function versionColumnsOf(
 			cell: (version) => (
 				<>
 					<ResultWord experiment={experiment} version={version} />
-					<PartlyWords version={version} />
+					<PartlyWords version={version} isShort />
 				</>
 			),
 		},

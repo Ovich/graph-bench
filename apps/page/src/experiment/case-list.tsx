@@ -360,8 +360,6 @@ const PICKED_WORD = 56;
 /** A case's paired difference, and the room between two columns. */
 const DELTA = 58;
 const GAP = 6;
-/** The replays a case is asked, where none says it yet. */
-const REPLAYS_EACH = 3;
 /** How wide the cases are with each criterion at its least. */
 const casesWide = (first: number, leasts: readonly number[]) =>
 	leasts.reduce((sum, least) => sum + least + GAP, first) + DELTA + GAP;
@@ -373,6 +371,8 @@ export function CaseList(props: {
 	threads: number;
 	/** The experiment's other cases: in no count, no order and no filter of these. */
 	untried?: readonly UntriedCase[] | undefined;
+	/** The cases the line at work runs. */
+	inRound?: readonly string[] | undefined;
 	/** What to say to the agent for the rest of the cases. */
 	ask?: string | undefined;
 	/** Nothing more will run. */
@@ -390,7 +390,7 @@ export function CaseList(props: {
 }) {
 	const { pairs, a, b, cases, shown } = props;
 	const { order, waves, filter } = props.choice;
-	const { untried = [] } = props;
+	const { untried = [], inRound = [] } = props;
 	const list = useRef<HTMLDivElement>(null);
 	const bandBox = useRef<HTMLDivElement>(null);
 	// the band's height, which a pair brought into view keeps clear of, and the cases' width, which says names or numbers
@@ -457,7 +457,8 @@ export function CaseList(props: {
 	const counted = pairs.filter((row) => !row.onLaterRubric);
 	const caseCount = new Set(counted.map((row) => row.case)).size;
 	const laterCount = new Set(pairs.map((row) => row.case)).size - caseCount;
-	const rowsEach = Math.ceil(counted.length / Math.max(1, caseCount));
+	/** What a round under way runs is the newest wave. */
+	const newest = Math.max(0, ...waves.map(({ n = 0 }) => n));
 	const hasUntried = untried.length > 0 && "all" in filter;
 	return (
 		<section
@@ -473,7 +474,7 @@ export function CaseList(props: {
 					"--wide": `${casesWide(first, leasts)}px`,
 					"--first": `${first}px`,
 					"--delta": `${DELTA}px`,
-					"--rows": rowsEach,
+					"--rows": Math.ceil(counted.length / Math.max(1, caseCount)),
 				} as CSSProperties
 			}
 		>
@@ -503,9 +504,17 @@ export function CaseList(props: {
 					</Explained>
 				</h3>
 				<span className="xp-faint">
-					{untried.length
-						? `${caseCount} of ${caseCount + laterCount + untried.length} cases tried`
-						: `${countedWordsOf(caseCount, picked.length, props.threads)}${replaysWordsOf(counted)}`}
+					{inRound.length
+						? [
+								`${inRound.length} in this round`,
+								untried.length &&
+									`${untried.length} not tried by ${isOriginal ? "the original" : b} yet`,
+							]
+								.filter(Boolean)
+								.join(" · ")
+						: untried.length
+							? `${caseCount} of ${caseCount + laterCount + untried.length} cases tried`
+							: `${countedWordsOf(caseCount, picked.length, props.threads)}${replaysWordsOf(counted)}`}
 					{laterCount > 0 && ` · ${laterCount} more ${ON_LATER_RUBRIC}`}
 				</span>
 				<span className="picks">
@@ -528,10 +537,7 @@ export function CaseList(props: {
 			<div className="plist" data-component="CasePick" ref={list}>
 				{waves.map(({ n, byCase }) => (
 					<Fragment key={n ?? 0}>
-						{/* a band each once there are two: the second's shadow has its own already, so nothing moves when it comes */}
-						{(n !== undefined || hasUntried) && byCase.length > 0 && (
-							<WaveBand n={n ?? 1} byCase={byCase} />
-						)}
+						{n !== undefined && <WaveBand n={n} byCase={byCase} />}
 						{byCase.map(([name, rows]) => (
 							<CaseGrid
 								key={name}
@@ -543,6 +549,9 @@ export function CaseList(props: {
 								b={b}
 								unanswered={props.unanswered}
 								isCompact={isCompact}
+								isInRound={
+									inRound.includes(name) && (n === undefined || n === newest)
+								}
 								{...(rows.some(({ id }) => id === shown) ? { shown } : {})}
 								onPair={props.onPair}
 							/>
@@ -554,7 +563,6 @@ export function CaseList(props: {
 						version={b}
 						untried={untried}
 						tried={caseCount}
-						replays={rowsEach || REPLAYS_EACH}
 						isEnded={props.isEnded ?? false}
 						ask={props.ask}
 					/>

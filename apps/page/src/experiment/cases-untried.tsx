@@ -1,9 +1,9 @@
-// Under a version's cases, the rest of the experiment's: the very rows they will be once a line runs them, as shadows, so
-// that whoever looks sees what is there and wasn't run (runs-cases-waves#D28, #D32).
+// Under a version's cases, the rest of the experiment's: a dashed line each, so that whoever
+// looks sees what is there and wasn't run (runs-cases-waves#D28, #D33).
 import type { UntriedCase } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
 import { CopyForAgent } from "./agent-ask";
-import { UntriedCaseGrid } from "./case-grid";
+import { UntriedCaseRow } from "./case-grid";
 
 /** From so many cases on, more of them is no longer the first thing to do. */
 const FIRST_WAVE = 6;
@@ -15,8 +15,6 @@ export function CasesUntried(props: {
 	untried: readonly UntriedCase[];
 	/** How many it was tried on. */
 	tried: number;
-	/** The replays each will have. */
-	replays: number;
 	isEnded: boolean;
 	/** What to say to the agent for the rest of them. */
 	ask?: string | undefined;
@@ -34,13 +32,12 @@ export function CasesUntried(props: {
 				props.untried
 					.filter(({ original }) => original === state)
 					.map(({ case: name, recorded }) => (
-						<UntriedCaseGrid
+						<UntriedCaseRow
 							key={name}
 							name={name}
 							recorded={recorded}
 							by={by}
 							original={state}
-							replays={props.replays}
 						/>
 					)),
 			)}
