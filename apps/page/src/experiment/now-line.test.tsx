@@ -141,3 +141,19 @@ test("a version judged, at rest: the last round's count, never the cases still t
 	expect(textOf({ ...judgedOnSome, comparisons: [] })).toBe("");
 	expect(textOf({ ...judgedOnSome, phase: "ended" })).toBe("");
 });
+
+test("D40: a version started while something is read is offered on the line, beside what goes on, or alone", () => {
+	const offered = (its: OverviewExperiment) =>
+		renderToStaticMarkup(
+			<NowLine experiment={its} offered="v4" onOffered={() => {}} />,
+		)
+			.replace(/<[^>]+>/g, " ")
+			.replace(/\s+/g, " ")
+			.trim();
+	expect(
+		offered(atWork({ at: 2, done: 0, of: 18, unit: "replays" }, "replaying")),
+	).toBe("Replaying v3: 0 of 18 v4 has started go to v4");
+	expect(offered({ ...experiment, phase: "ended" })).toBe(
+		"v4 has started go to v4",
+	);
+});

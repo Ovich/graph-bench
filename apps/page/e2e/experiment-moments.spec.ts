@@ -946,3 +946,72 @@ test("F40: another comparison takes the place of the one read, its first read fa
 			await page.goto("about:blank");
 		});
 });
+
+test("D40: left open on a version, the page opens the next as it starts, Back returns and it stays there; with a pair open it is offered on the top line", async ({
+	page,
+}) => {
+	test.setTimeout(90_000);
+	let hasStarted = false;
+	const beforeV4 = (answer: string) => {
+		const read = JSON.parse(answer) as Partial<ExperimentsOverview>;
+		if (hasStarted || !read.experiments) return answer;
+		return JSON.stringify({
+			...read,
+			experiments: read.experiments.map((each) => ({
+				...each,
+				versions: each.versions.filter(({ name }) => name !== "v4"),
+			})),
+		});
+	};
+	await openedOn(
+		page,
+		async (url) => {
+			await page.setViewportSize({ width: 1536, height: 730 });
+			// asked again at once, each answer newer: what the bench says when something changed
+			let seq = 1;
+			await page.route("**/api/live", (route) =>
+				route.fulfill({
+					contentType: "text/event-stream",
+					body: `retry: 300\ndata: {"seq":${seq++}}\n\n`,
+				}),
+			);
+			const row = page.getByTestId("version-v4");
+			const offered = page.getByTestId("version-started");
+			const openedAt = async (address: string) => {
+				hasStarted = false;
+				await page.goto("about:blank");
+				await page.goto(`${url}${address}`);
+				await expect(page.getByTestId("version-v3")).toBeAttached();
+				await expect(row).toHaveCount(0);
+			};
+
+			await openedAt("#exp:1/v3");
+			hasStarted = true;
+			await expect(page).toHaveURL(/#exp:1\/v4$/);
+			await expect(row).toHaveAttribute("aria-current", "true");
+			await page.goBack();
+			await expect(page).toHaveURL(/#exp:1\/v3$/);
+			await page.waitForTimeout(1_000);
+			await expect(page, "back on v3 it stays").toHaveURL(/#exp:1\/v3$/);
+			await expect(offered).toHaveCount(0);
+
+			await openedAt("#exp:1/compare:13/p6");
+			hasStarted = true;
+			await expect(offered).toHaveText("v4 has started go to v4");
+			await expect(page).toHaveURL(/\/p6$/);
+			await page.screenshot({
+				path: test.info().outputPath("version-offered-1536.png"),
+			});
+			await page.keyboard.press("Escape");
+			await expect(page).toHaveURL(/#exp:1\/compare:13$/);
+			await page.waitForTimeout(1_000);
+			await expect(page, "a pair closed moves nothing").toHaveURL(
+				/#exp:1\/compare:13$/,
+			);
+			await offered.getByRole("button", { name: "go to v4" }).click();
+			await expect(page).toHaveURL(/#exp:1\/v4$/);
+			await expect(offered).toHaveCount(0);
+		},
+		beforeV4,
+	);
+});
