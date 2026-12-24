@@ -5,6 +5,7 @@ import type {
 	ComparisonDetail,
 	ExperimentStage,
 	ExperimentsOverview,
+	NowDoing,
 	OverviewExperiment,
 	PairReadingSummary,
 	PairRow,
@@ -135,6 +136,20 @@ export function firstMoment(moment: Moment, now = Date.now()): FirstMoment {
 			: moment === "judge"
 				? { doing: "judging", done: 4, of: 9, startedAt: ago(14) }
 				: undefined;
+	/** Two are out at once; while judging, its first case's pair is in. */
+	const unfinished: NonNullable<NowDoing["replays"]> = [1, 2, 3].flatMap(
+		(replay) =>
+			CONVERSATIONS.flatMap(({ name }, at) => {
+				const nth = (replay - 1) * 3 + at;
+				const is =
+					moment === "judge"
+						? at > 0 || replay > 2
+							? "to judge"
+							: undefined
+						: (["running", "running", "next"] as const)[nth - replaysIn];
+				return is ? [{ on: "original", case: name, replay, is }] : [];
+			}),
+	);
 	const experiment: OverviewExperiment = {
 		n: 1,
 		question: "Replies say when the order arrives",
@@ -182,7 +197,17 @@ export function firstMoment(moment: Moment, now = Date.now()): FirstMoment {
 			? { yourTurn: { kind: "budget" as const, cases: 3, dollars: 0.02 } }
 			: {}),
 		...(stage && progress
-			? { stage, doing: { ...progress, on: "original" } }
+			? {
+					stage,
+					now: {
+						what: moment === "judge" ? "judging" : "replaying",
+						on: "original",
+						since: progress.startedAt ?? "",
+						done: progress.done,
+						of: progress.of,
+						replays: unfinished,
+					},
+				}
 			: {}),
 		...(isAt("ask") && moment !== "judge" ? { nextToCome: "v1" } : {}),
 	};

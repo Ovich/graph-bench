@@ -68,10 +68,14 @@ const toneOf = (stage: ExperimentStage) =>
 /** A halt's cause before its first `: `, the rest at the version's head. */
 const shortCauseOf = (cause: string) => cause.split(": ")[0] ?? cause;
 
-/** What is late on it: judge files waiting for the judging agent (V2-29, the brief's words), or a rate limit's next try.
+/** What is late on it: its replays wait for a judge (V2-29), or a rate limit's next try.
  * A count that stands still is said in the stage's own words, as the CLI says it (W-3b, W-3). */
-function lateWords(stage: ExperimentStage, now: number): string | undefined {
-	if (stage.waiting) return stage.waiting;
+function lateWords(
+	stage: ExperimentStage,
+	now: number,
+	isJudgeAwaited: boolean | undefined,
+): string | undefined {
+	if (isJudgeAwaited) return "waiting for a judge";
 	if (!stage.nextTry) return undefined;
 	const seconds = Math.max(
 		0,
@@ -102,8 +106,6 @@ export function StageTrack({
 	/** What stopped it, whole in one line. */
 	stoppedWords?: string | undefined;
 }) {
-	// whose files they are, its box says
-	const late = lateWords(stage, useNow(5_000))?.replace(/ \([^)]*\)/, "");
 	// before the first replay is in, no time is told yet but that it is being estimated
 	const left = stage.times?.at(-1)?.left?.words ?? "estimating…";
 	return (
@@ -117,7 +119,6 @@ export function StageTrack({
 				{stage.halt
 					? (stoppedWords ?? `stopped · ${shortCauseOf(stage.halt.cause)}`)
 					: stage.words.replace(`, ${left}`, "")}
-				{late && !stage.nextTry && <span className="xp-faint"> · {late}</span>}
 			</span>
 		</span>
 	);
@@ -212,6 +213,8 @@ function StageBox(props: {
 	/** No line is at work on it: what is left of a count is under way no more. */
 	isAtRest?: boolean | undefined;
 	confirmation?: ConfirmationOpen | undefined;
+	/** Its replays are in, and nobody asks for its judge files. */
+	isJudgeAwaited?: boolean | undefined;
 	/** What it is, or waits for, until it begins. */
 	toCome?: string | undefined;
 	/** A wave's segment pressed. */
@@ -282,13 +285,13 @@ function StageBox(props: {
 						? {
 								stopped: {
 									...stage.halt,
-									next: nextWordsOf(stage.halt, stage.waiting),
+									next: nextWordsOf(stage.halt, props.isJudgeAwaited),
 								},
 							}
 						: {})}
 					late={
 						place === "now" && at <= stage.at
-							? lateWords(stage, now)
+							? lateWords(stage, now, props.isJudgeAwaited)
 							: undefined
 					}
 					waitsOn={!place && stage.halt ? names[stage.at] : undefined}
@@ -310,6 +313,7 @@ export const StepToCome = (props: { name: string; says: string }) => (
 export function StageSteps(props: {
 	stage: ExperimentStage;
 	version: string;
+	isJudgeAwaited?: boolean;
 	/** What confirmed it is what is open. */
 	confirmation?: ConfirmationOpen | undefined;
 	/** A wave's segment pressed. */
@@ -330,6 +334,7 @@ export function StageSteps(props: {
 				<StageBox
 					key={name}
 					{...{ stage, at, names, version, confirmation, shared }}
+					isJudgeAwaited={props.isJudgeAwaited}
 					onWave={props.onWave}
 				/>
 			))}
@@ -355,6 +360,7 @@ export function OriginalStages(props: {
 	/** None before it is replayed. */
 	stage?: ExperimentStage | undefined;
 	isAtRest: boolean;
+	isJudgeAwaited?: boolean;
 	/** The app's box, once the original's code started there or did not have to. */
 	app: ReactNode;
 	cases: ReactNode;
@@ -371,6 +377,7 @@ export function OriginalStages(props: {
 			{...{ stage, at, isAtRest, shared }}
 			names={ORIGINAL_NAMES}
 			version="original"
+			isJudgeAwaited={props.isJudgeAwaited}
 			toCome={says}
 		/>
 	);
@@ -400,12 +407,14 @@ const WHO = {
 	person: "your agent waits for your yes.",
 } as const;
 
-/** Who acts next on what stopped it; its judge files waiting, the next is theirs, in the words the experiment's line and
- * the CLI give (D2-2). */
+/** Who acts next on what stopped it; its judge files waiting, a judge does (D2-2). */
 const nextWordsOf = (
 	{ who }: NonNullable<ExperimentStage["halt"]>,
-	waiting: string | undefined,
-) => waiting ?? WHO[who];
+	isJudgeAwaited: boolean | undefined,
+) =>
+	isJudgeAwaited
+		? "your agent has the rest judged, with gbench judge."
+		: WHO[who];
 
 /** The words that name a log and its path, the path up to the next `; `, `, ending:` or the end. */
 const LOG_NAMED = /(its log): (.+?)(?=; |, ending:|$)/g;
@@ -431,13 +440,14 @@ function CauseWords({ cause }: { cause: string }) {
 /** What stopped it, its cause whole and who acts next, over a pair of it. */
 export const HaltWords = ({
 	halt,
-	waiting,
-}: Pick<ExperimentStage, "waiting"> & {
+	isJudgeAwaited,
+}: {
 	halt: NonNullable<ExperimentStage["halt"]>;
+	isJudgeAwaited?: boolean;
 }) => (
 	<span data-component="HaltWords">
 		<CauseWords cause={halt.cause} />
 		<br />
-		<b className="stage-who">Next:</b> {nextWordsOf(halt, waiting)}
+		<b className="stage-who">Next:</b> {nextWordsOf(halt, isJudgeAwaited)}
 	</span>
 );

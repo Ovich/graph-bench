@@ -74,7 +74,7 @@ test("the start's box says done; its tip when it started, ended and what it took
 	}
 });
 
-test("V2-29: judge files waiting are said on the track, the brief's words, never a stalled 'last progress'", () => {
+test("V2-29: replays that wait for a judge say so in the box they wait at, never a stalled 'last progress'", () => {
 	const waiting: ExperimentStage = {
 		at: 3,
 		words: "judging v1 · 0 of 48 replays judged",
@@ -82,16 +82,12 @@ test("V2-29: judge files waiting are said on the track, the brief's words, never
 		of: 48,
 		unit: "replays judged",
 		since: "2026-12-22T10:00:00.000Z",
-		waiting: "3 judge files waiting: gbench judge",
 	};
-	const track = renderToStaticMarkup(<StageTrack stage={waiting} />);
-	expect(track).toContain("3 judge files waiting: gbench judge");
-	expect(track).not.toContain("last progress");
-	// at its head, in the box it waits at
 	const steps = renderToStaticMarkup(
-		<StageSteps stage={waiting} version="v1" />,
+		<StageSteps stage={waiting} version="v1" isJudgeAwaited />,
 	);
-	expect(steps).toContain("waits</dt><dd>3 judge files waiting: gbench judge");
+	expect(steps).toContain("waits</dt><dd>waiting for a judge");
+	expect(steps).not.toContain("last progress");
 });
 
 test("a version stopped says so in its row whole, in one line; at its head in the box it stopped at, with who acts next", () => {
@@ -172,21 +168,21 @@ test("V5-m3: what stopped a line says who acts next in a plain sentence", () => 
 	expect(textOf("person")).toBe("no key Next: your agent waits for your yes.");
 });
 
-test("D2-2: a line stopped with its judge files waiting says them as its next, in the experiment's words", () => {
+test("D2-2: a line stopped with its judge files waiting has a judge as its next", () => {
 	const said = renderToStaticMarkup(
 		<HaltWords
 			halt={{
 				cause: "12 files to judge and no judging agent asked for them in 60 s",
 				who: "agent",
 			}}
-			waiting="12 judge files waiting: gbench judge"
+			isJudgeAwaited
 		/>,
 	)
 		.replace(/<[^>]*>/g, " ")
 		.replaceAll(/\s+/g, " ")
 		.trim();
 	expect(said).toBe(
-		"12 files to judge and no judging agent asked for them in 60 s Next: 12 judge files waiting: gbench judge",
+		"12 files to judge and no judging agent asked for them in 60 s Next: your agent has the rest judged, with gbench judge.",
 	);
 });
 

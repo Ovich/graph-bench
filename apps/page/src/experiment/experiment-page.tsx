@@ -2,7 +2,6 @@
 // says how many stand side by side. Read-only (node-replay#D14).
 import {
 	type ComparisonDetail,
-	NOT_JUDGED,
 	type OverviewExperiment,
 	type PairDetail,
 	type PairRow,
@@ -26,7 +25,6 @@ import { isTextField } from "../lib/text-field";
 import { useTopLineEnd } from "../lib/top-line-end";
 import { useRetriedRead } from "../lib/use-read-json";
 import { useVersionedRead } from "../lib/versioned-read";
-import { ON_LATER_RUBRIC, type Unanswered } from "./case-grid";
 import { listedIn } from "./case-groups";
 import { useCaseChoice } from "./case-list";
 import { CaseAsked } from "./case-recorded";
@@ -36,9 +34,11 @@ import {
 	experimentAddressOf,
 	openedIn,
 } from "./experiment-places";
+import { judgingOf } from "./now-doing";
 import { NowLine } from "./now-line";
 import { OriginalPanel } from "./original-panel";
 import { replayNameOf } from "./pair-answer";
+import { type PairStanding, pairStandingsOf } from "./pair-standing";
 import { PairView } from "./pair-view";
 import { type OpenRows, usePanelTurn } from "./panel-turn";
 import { type DrawnPanels, Panels, tracksOf } from "./panels";
@@ -62,12 +62,7 @@ import { finalStepOf, isAskedAt } from "./steps";
 import { Tag } from "./verdict-parts";
 import { placeOf, VersionsPanel } from "./version-list";
 import { VersionMenu } from "./version-menu";
-import {
-	CloseButton,
-	Steps,
-	unansweredIn,
-	VersionPanel,
-} from "./version-panel";
+import { CloseButton, Steps, VersionPanel } from "./version-panel";
 import { useVersionStarted } from "./version-started";
 import { waveOf } from "./wave-segments";
 import "./experiment-page.css";
@@ -91,7 +86,12 @@ function PairHead(props: {
 	return (
 		halt && (
 			<p className="pair-halt">
-				<HaltWords halt={halt} waiting={stage?.waiting} />
+				<HaltWords
+					halt={halt}
+					isJudgeAwaited={
+						judgingOf(experiment, detail.b) === "waiting for a judge"
+					}
+				/>
 			</p>
 		)
 	);
@@ -576,6 +576,17 @@ export function ExperimentPage(props: {
 	);
 	const ownPairs =
 		detail?.pairs.filter((each) => each.case === row?.case) ?? NO_PAIRS;
+	const standings = useMemo(
+		() =>
+			detail &&
+			pairStandingsOf(detail.pairs, {
+				now: experiment.now,
+				a: detail.a,
+				b: detail.b,
+				inRound: versionRead?.inRound,
+			}),
+		[detail, experiment.now, versionRead?.inRound],
+	);
 	const caseRecorded = detail?.cases.find(
 		(each) => each.case === row?.case,
 	)?.recorded;
@@ -595,7 +606,7 @@ export function ExperimentPage(props: {
 						<Tag>
 							{pairStateOf(row, {
 								wave: waveOf(row, detail.pairs, versionRead?.waves) || 1,
-								unanswered: unansweredIn(experiment, detail),
+								standing: standings?.get(row.id),
 								hasFailed: Boolean(read?.a?.failed ?? read?.b?.failed),
 							})}
 						</Tag>
@@ -752,21 +763,18 @@ function MissingVersion(props: {
 /** How far a pair is, beside its name: `wave 2 · judged`, of the original's own `judged`, `with the judges`, `failed`. */
 const pairStateOf = (
 	row: PairRow,
-	its: { wave: number; unanswered: Unanswered; hasFailed: boolean },
-): string =>
-	row.toReplay
-		? "not replayed yet"
-		: its.hasFailed
-			? "failed"
-			: row.onLaterRubric
-				? ON_LATER_RUBRIC
-				: !row.readings.length
-					? NOT_JUDGED
-					: row.readings.some(({ pending }) => pending)
-						? its.unanswered
-						: row.replays
-							? "judged"
-							: `wave ${its.wave} · judged`;
+	its: { wave: number; standing: PairStanding | undefined; hasFailed: boolean },
+): string | undefined =>
+	its.hasFailed && !row.toReplay
+		? "failed"
+		: row.toReplay ||
+				row.onLaterRubric ||
+				!row.readings.length ||
+				row.readings.some(({ pending }) => pending)
+			? its.standing
+			: row.replays
+				? "judged"
+				: `wave ${its.wave} · judged`;
 
 /** The version a place is of. */
 const nameIn = (

@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import { countOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
 import { experimentAddressOf } from "./experiment-places";
+import { workIn } from "./now-doing";
 import { lastWordsOf } from "./verdict-figures";
 import { casesWordsOf } from "./version-list";
 import "./project-list.css";
@@ -36,8 +37,12 @@ const DraftGoal = ({ goal, file }: ExperimentSetup) =>
 	);
 
 /** Finished, or whether something is under way on it: one another experiment took the place of is idle. */
-const stateOf = ({ ended, doing }: OverviewExperiment): StateWord =>
-	ended === "finished" ? ended : doing ? "running" : "idle";
+const stateOf = (experiment: OverviewExperiment): StateWord =>
+	experiment.ended === "finished"
+		? experiment.ended
+		: workIn(experiment)
+			? "running"
+			: "idle";
 
 const StateMark = ({ word }: { word: StateWord }) => (
 	<span className={`pl-state ${word}`}>

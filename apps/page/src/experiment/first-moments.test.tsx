@@ -115,6 +115,33 @@ test("the strip, from the app to v1: what is done and how far; to come, what it 
 	expect(stepsAt("ready")[4]).toBe("next · v1 · comes next");
 });
 
+test("the cases, a row for the first two replays and one for the third: each says where it is until it is answered (1380)", () => {
+	const rowsAt = (moment: Moment) =>
+		[
+			...htmlAt(moment).matchAll(
+				/<button[^>]*data-pair="\w+"[^>]*>(.*?)<\/button>/gs,
+			),
+		].map(([, row]) => wordsOf(row));
+	expect(rowsAt("replay")).toEqual([
+		"1 · 2 in, not judged",
+		"3 replaying",
+		"1 · 2 in, not judged",
+		"3 not replayed yet",
+		"1 · 2 replaying",
+		"3 not replayed yet",
+	]);
+	expect(new Set(rowsAt("ask").map((each) => each.slice(-14)))).toEqual(
+		new Set(["in, not judged"]),
+	);
+	expect(rowsAt("judge").slice(1)).toEqual([
+		"3 with the judges",
+		"1 · 2 with the judges",
+		"3 with the judges",
+		"1 · 2 with the judges",
+		"3 with the judges",
+	]);
+});
+
 /** The left side by itself: the original's row under its name, a letter a square: judged, running, or not yet. */
 const rowAt = (moment: Moment) => {
 	const [, says = ""] =

@@ -329,12 +329,12 @@ function Opened({
 test("its panel has every question and every case from the start, its replays to open; its result in the CLI's words, not judged (SH3-10, V6-1)", () => {
 	const html = renderToStaticMarkup(<Opened />);
 	expect(textOf(html)).toBe(
-		"v4 · not judged ‹ 3 of 3 › × against original 1 comparison ▾ 30 pairs to label not judged v4 against original Criterion in replays By Result Worse Same Better Score Confidence interval on 0 of 2 cases tone judge · not judged Must not get worse length check · not judged Cases 2 cases, counted as 1 show all · 3 by recorded name ↑ case · pair original → v4 tone length Δ Not judged · 2 c1 p1 not judged yet p2 not judged yet c2 p3 not replayed yet",
+		"v4 · not judged ‹ 3 of 3 › × against original 1 comparison ▾ 30 pairs to label not judged v4 against original Criterion in replays By Result Worse Same Better Score Confidence interval on 0 of 2 cases tone judge · not judged Must not get worse length check · not judged Cases 2 cases, counted as 1 show all · 3 by recorded name ↑ case · pair original → v4 tone length Δ Not judged · 2 c1 p1 in, not judged p2 in, not judged c2 p3 not replayed yet",
 	);
-	expect(html.match(/class="ab out to-come"/g)).toHaveLength(1);
-	expect(html.match(/class="ab to-come" title="not judged yet"/g)).toHaveLength(
-		2,
-	);
+	expect(html.match(/class="ab out to-come"/g)).toHaveLength(3);
+	expect(
+		html.match(/class="ab out to-come" title="in, not judged"/g),
+	).toHaveLength(2);
 	expect(html).toMatch(/aria-pressed="true" data-pair="p2"/);
 });
 
@@ -952,7 +952,6 @@ function Cases({
 			disputed={disputed}
 			a="original"
 			b="v3"
-			unanswered="not judged yet"
 			questions={new Map()}
 			choice={useCaseChoice("v3", detail.pairs, held)}
 			onPair={() => {}}

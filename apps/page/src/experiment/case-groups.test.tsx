@@ -103,7 +103,6 @@ function Listed(props: {
 			a="original"
 			b={b}
 			disputed={[]}
-			unanswered="not judged yet"
 			questions={new Map()}
 			choice={useCaseChoice(
 				"v",

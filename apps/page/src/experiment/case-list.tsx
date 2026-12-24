@@ -38,12 +38,7 @@ import {
 	readingsOf,
 	sameFilter,
 } from "./case-filters";
-import {
-	CaseGrid,
-	ON_LATER_RUBRIC,
-	PICKED,
-	type Unanswered,
-} from "./case-grid";
+import { CaseGrid, PICKED } from "./case-grid";
 import {
 	type CaseGroup,
 	GroupBand,
@@ -53,6 +48,7 @@ import {
 import { CriterionName, identifierOf, pieceWidthOf } from "./criterion-name";
 import { deltaTipOf } from "./mark-tips";
 import { replayNameOf } from "./pair-answer";
+import { ON_LATER_RUBRIC, pairStandingsOf } from "./pair-standing";
 import { casesWordsOf } from "./verdict-figures";
 import { replaysIn } from "./wave-segments";
 
@@ -460,8 +456,8 @@ export function CaseList(props: {
 	b: string;
 	/** Those where what the right answer is is unclear. */
 	disputed: readonly string[];
-	/** What its pairs with no answer yet say. */
-	unanswered: Unanswered;
+	/** What goes on in the experiment: its pairs with no answer yet say it. */
+	now?: OverviewExperiment["now"];
 	questions: ReadonlyMap<string, RubricCriterion>;
 	/** The question a version is told by; none before one is asked. */
 	mainQuestion?: string | undefined;
@@ -493,6 +489,11 @@ export function CaseList(props: {
 		);
 	}, [shown, b, band]);
 	const isOriginal = a === b;
+	const { now, inRound } = props;
+	const standings = useMemo(
+		() => pairStandingsOf(pairs, { now, a, b, inRound }),
+		[pairs, now, a, b, inRound],
+	);
 	// the original's own list holds every case from the moment it is played; once replays are asked, those left out are its rest
 	const untried = isOriginal
 		? !pairs.length
@@ -644,7 +645,7 @@ export function CaseList(props: {
 								deltaOn={deltaOn}
 								a={a}
 								b={b}
-								unanswered={props.unanswered}
+								standings={standings}
 								isInRound={stand === "in this wave"}
 								isDisputed={props.disputed.includes(name)}
 								{...(rows.some(({ id }) => id === shown) ? { shown } : {})}

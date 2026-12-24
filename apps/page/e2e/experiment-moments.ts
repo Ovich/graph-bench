@@ -292,7 +292,13 @@ const fromSix: OverviewExperiment = {
 	n: 1,
 	question: "The reply says when they can start",
 	at: AT,
-	doing: { ...underWay, on: "v4" },
+	now: {
+		what: "replaying",
+		on: "v4",
+		since: underWay.startedAt,
+		done: underWay.done,
+		of: underWay.of,
+	},
 	best: {
 		version: "v3",
 		confirmed: true,
@@ -387,6 +393,7 @@ const originalJudging: OverviewExperiment = {
 	cases: 8,
 	recorded: 8,
 	questions: experiment.questions,
+	now: { what: "judging", on: "original", since: minute(40), done: 9, of: 24 },
 	versions: [
 		versionNamed("original", {
 			progress: { doing: "judging", done: 9, of: 24, startedAt: minute(40) },
@@ -413,8 +420,9 @@ const originalJudging: OverviewExperiment = {
 	],
 };
 
+const { now: _, ...judgingOver } = originalJudging;
 const originalJudged: OverviewExperiment = {
-	...originalJudging,
+	...judgingOver,
 	n: 11,
 	versions: [versionNamed("original", { itself, stage: originalStage })],
 	nextToCome: "v1",
@@ -653,7 +661,7 @@ export function pickedMomentOf(count: number): (path: string) => unknown {
 		}),
 	];
 	const of = tried.pairs.length;
-	const doing = {
+	const progress = {
 		doing: "judging" as const,
 		done: held.pairs.length,
 		of,
@@ -675,13 +683,13 @@ export function pickedMomentOf(count: number): (path: string) => unknown {
 		...(isAtWork
 			? {
 					words: "judging v1",
-					done: doing.done,
+					done: progress.done,
 					times: [
 						timed(2, "v1 replays", of, 6),
 						{
 							at: 3,
 							name: "judging",
-							done: doing.done,
+							done: progress.done,
 							of,
 							startedAt: minute(12),
 						},
@@ -693,7 +701,18 @@ export function pickedMomentOf(count: number): (path: string) => unknown {
 		...underSix,
 		cases: PICKED_OF,
 		recorded: PICKED_OF,
-		...(isAtWork ? { doing: { ...doing, on: "v1" }, stage } : {}),
+		...(isAtWork
+			? {
+					now: {
+						what: "judging" as const,
+						on: "v1",
+						since: progress.startedAt,
+						done: progress.done,
+						of,
+					},
+					stage,
+				}
+			: {}),
 		versions: [
 			versionNamed("original", { stage: originalStage }),
 			versionNamed("v1", {
@@ -706,7 +725,7 @@ export function pickedMomentOf(count: number): (path: string) => unknown {
 							? "in this wave"
 							: "not tried",
 				),
-				...(isAtWork ? { progress: doing } : {}),
+				...(isAtWork ? { progress } : {}),
 				stage,
 			}),
 		],

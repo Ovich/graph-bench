@@ -12,11 +12,12 @@ import { useMemo, useRef } from "react";
 import { countOf } from "../lib/amount-words";
 import { originalWordsOf } from "./before-first-version";
 import { type CaseChoice, CaseList } from "./case-list";
+import { judgingOf } from "./now-doing";
 import { OriginalGrid } from "./original-grid";
 import { OriginalSteps } from "./original-steps";
 import { mainQuestionOf, questionsOf } from "./questions";
 import { Shadow } from "./shadow";
-import { CloseButton, Standing, unansweredIn } from "./version-panel";
+import { CloseButton, Standing } from "./version-panel";
 
 const OriginalHead = (props: {
 	experiment: OverviewExperiment;
@@ -104,7 +105,7 @@ export function OriginalPanel(props: {
 				{detail && questions?.size ? (
 					<OriginalGrid
 						detail={detail}
-						isJudging={original.progress?.doing === "judging"}
+						isJudging={judgingOf(experiment, original.name) === "judging"}
 					/>
 				) : (
 					experiment.phase === "running" && (
@@ -125,7 +126,7 @@ export function OriginalPanel(props: {
 						a="original"
 						b="original"
 						disputed={detail.experiment.disputed}
-						unanswered={unansweredIn(experiment, detail)}
+						now={experiment.now}
 						questions={questions}
 						mainQuestion={mainQuestionOf(detail)}
 						choice={choice}

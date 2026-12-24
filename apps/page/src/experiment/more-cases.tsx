@@ -9,6 +9,7 @@ import { countOf, dollarsOf } from "../lib/amount-words";
 import { CopyForAgent } from "./agent-ask";
 import { casesIn } from "./case-cover";
 import { useExperimentsInstance } from "./instance-context";
+import { workIn } from "./now-doing";
 import "./more-cases.css";
 
 /** What a first wave comes up to: with fewer judged, six more are offered. */
@@ -46,17 +47,15 @@ const capital = (words: string) =>
 
 /** None while a line is at work on any version, before it is judged on any case, and once it is on all. */
 export function moreCasesOf(
-	{
-		phase,
-		stage,
-		doing,
-	}: Pick<OverviewExperiment, "phase" | "stage" | "doing">,
+	experiment: Pick<OverviewExperiment, "phase" | "stage" | "now">,
 	{ name, original, stands = [], perCase }: OverviewVersion,
 ): Offer | undefined {
+	const { phase, stage } = experiment;
 	const judged = casesIn(stands, "judged");
 	const left = casesIn(stands, "not judged");
 	const open = casesIn(stands, "not tried");
-	if (original || phase !== "running" || doing || !judged) return undefined;
+	if (original || phase !== "running" || workIn(experiment) || !judged)
+		return undefined;
 	if (!open)
 		return left && !stage?.halt
 			? {

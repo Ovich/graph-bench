@@ -12,13 +12,13 @@ import { useMemo, useRef, useState } from "react";
 import { countOf } from "../lib/amount-words";
 import { useVersionedRead } from "../lib/versioned-read";
 import { calibrationAddressOf } from "./calibration-address";
-import { type Unanswered, unansweredOf } from "./case-grid";
 import { type CaseChoice, CaseList } from "./case-list";
 import { CodeDiff } from "./code-diff";
 import { CONFIRMING_WORD, ComparisonsRun } from "./comparisons-run";
 import { CriterionGrid } from "./criterion-grid";
 import type { ExperimentPlace } from "./experiment-places";
 import { MoreCases } from "./more-cases";
+import { judgingOf } from "./now-doing";
 import { mainQuestionOf, questionsOf } from "./questions";
 import { comparisonDetailsOf } from "./result-details";
 import { StageSteps } from "./stage";
@@ -359,6 +359,7 @@ export function VersionPanel(props: {
 				<StageSteps
 					stage={stage}
 					version={name}
+					isJudgeAwaited={judgingOf(experiment, name) === "waiting for a judge"}
 					confirmation={
 						timed?.isConfirming && timed.judgedAt
 							? {
@@ -412,7 +413,7 @@ export function VersionPanel(props: {
 					a={a}
 					b={name}
 					disputed={detail.experiment.disputed}
-					unanswered={unansweredIn(experiment, detail)}
+					now={experiment.now}
 					questions={questions}
 					mainQuestion={mainQuestionOf(detail)}
 					choice={props.choice}
@@ -422,22 +423,6 @@ export function VersionPanel(props: {
 			</div>
 		</>
 	);
-}
-
-/** What a pair of it with no answer yet says. */
-export function unansweredIn(
-	{ versions }: OverviewExperiment,
-	{ b, comparison }: ComparisonDetail,
-): Unanswered {
-	const shown = versions.find(({ name }) => name === b);
-	return unansweredOf({
-		isAsked: comparison !== undefined,
-		isJudged: comparison?.files.every(
-			({ items, answered }) => answered >= items,
-		),
-		isHalted: shown !== undefined && stageOf(shown)?.halt !== undefined,
-		isJudging: shown?.progress?.doing === "judging",
-	});
 }
 
 /** What a side is, in one sentence. */

@@ -2,6 +2,7 @@
 // on, its replays, its judges; at rest, the wave last judged, or, no version tried yet, the cases to replay. The clock ticks here, from the start the
 // bench gives.
 import type {
+	NowDoing,
 	OverviewExperiment,
 	OverviewVersion,
 } from "@graph-bench/contracts";
@@ -18,6 +19,7 @@ import {
 } from "./before-first-version";
 import { casesIn } from "./case-cover";
 import { useAskFor } from "./more-cases";
+import { leftForJudgeIn, workIn } from "./now-doing";
 import { waveDone } from "./wave-done";
 import "./now-line.css";
 
@@ -52,49 +54,62 @@ function casesRunOf({ original, stands, waves = [] }: OverviewVersion): string {
 		: ` on ${count} of ${countOf(stands.length, "case")}`;
 }
 
-/** `Replaying v1 on 2 of 12 cases: 3 of 6 replays`, `Judging: 12 of 24 replays judged`: what the line at work does, as its
- * stage says it (runs-cases-waves#D35, #D39). */
-function atWork({
-	versions,
-	stage,
-	doing,
-}: OverviewExperiment): GoingOn | undefined {
-	const version = versions.findLast((each) => each.progress);
-	if (!version || !stage || !doing) return undefined;
-	const { at, done = 0, of = 0, times = [], start } = stage;
-	const name = version.original || at === 1 ? "the original" : version.name;
-	if (start && !start.endedAt)
+/** `4 of 9 replays judged`. */
+const judgedOf = ({ done = 0, of = 0 }: NowDoing) =>
+	`${done} of ${countOf(of, "replay")} judged`;
+
+/** `Replaying v1 on 2 of 12 cases: 3 of 6 replays`, `Judging: 12 of 24 replays judged`: what the line at work or its judges
+ * do (runs-cases-waves#D35, #D39). */
+function atWork(experiment: OverviewExperiment): GoingOn | undefined {
+	const now = workIn(experiment);
+	if (!now) return undefined;
+	const { what, on, since } = now;
+	const clock = { says: "for" as const, since };
+	const version = experiment.versions.find(({ name }) => name === on);
+	const its = version && { version: version.name };
+	const name = version?.original ? "the original" : on;
+	if (what === "getting ready")
 		return {
-			what: `Starting ${name}`,
+			...its,
+			what: name ? `Getting ${name} ready` : "Getting ready",
 			far: "",
-			row: "starting",
-			clock: { says: "for", since: start.startedAt },
+			row: what,
+			clock,
 		};
-	const its = times.findLast((each) => each.at === at);
-	const since = its?.lineStartedAt ?? its?.startedAt ?? doing.startedAt;
-	const what =
-		doing.doing === "judging"
-			? "Judging"
-			: at === 4
-				? `Confirming ${name}`
-				: `Replaying ${name}${casesRunOf(version)}`;
+	if (what === "judging" || what === "waiting for a judge") {
+		const says = `${what}: ${judgedOf(now)}`;
+		return {
+			...its,
+			what: `${says.charAt(0).toUpperCase()}${says.slice(1)}`,
+			far: "",
+			row: says,
+			clock,
+		};
+	}
+	const { at, times = [] } = version?.stage ?? {};
 	// of several waves, how far the last is
-	const count = (doing.doing !== "judging" && its?.waves?.at(-1)) || {
-		done,
-		of,
-	};
-	const unit =
-		stage.unit ?? (doing.doing === "judging" ? "replays judged" : "replays");
+	const { done = 0, of = 0 } =
+		times.findLast((each) => each.at === at)?.waves?.at(-1) ?? now;
+	const far = `${done} of ${countOf(of, "replay")}`;
 	return {
-		version: version.name,
-		what: `${what}: ${count.done} of ${count.of} ${unit}`,
-		row: `${doing.doing === "judging" ? "judging" : "replaying"}: ${count.done} of ${count.of} ${unit}`,
-		far:
-			doing.doing === "waiting on the rate limit"
-				? "waiting on the rate limit"
-				: "",
-		...(since ? { clock: { says: "for", since } } : {}),
+		...its,
+		what: `${at === 4 ? "Confirming" : "Replaying"} ${name}${version && at !== 4 ? casesRunOf(version) : ""}: ${far}`,
+		row: `replaying: ${far}`,
+		far: what === "replaying" ? "" : what,
+		clock,
 	};
+}
+
+/** Its line ended with replays no judge took: nothing goes on. */
+function leftForJudge(experiment: OverviewExperiment): GoingOn | undefined {
+	const left = leftForJudgeIn(experiment);
+	return (
+		left && {
+			what: "Waiting for a judge",
+			far: judgedOf(left),
+			row: `waiting for a judge: ${judgedOf(left)}`,
+		}
+	);
 }
 
 function doneIn(experiment: OverviewExperiment): GoingOn | undefined {
@@ -134,7 +149,8 @@ export function goingOnIn(
 					clock: { says: "playing for", since: playing.since },
 				};
 	const turn = isFirst ? personsTurnIn(experiment) : undefined;
-	if (turn || experiment.stage?.halt) return turn;
+	const left = leftForJudge(experiment);
+	if (turn || left || experiment.stage?.halt) return turn ?? left;
 	return isFirst ? beforeFirstVersion(experiment) : doneIn(experiment);
 }
 

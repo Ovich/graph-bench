@@ -123,13 +123,13 @@ test("v3 starts while a pair is read: the page stays, one line says what it does
 		if (hasStarted || !read.experiments) return answer;
 		return JSON.stringify({
 			...read,
-			experiments: read.experiments.map(({ stage, doing, ...each }) =>
+			experiments: read.experiments.map(({ stage, now, ...each }) =>
 				each.n === numberOf("reading")
 					? {
 							...each,
 							versions: each.versions.filter(({ name }) => name !== "v3"),
 						}
-					: { ...each, stage, doing },
+					: { ...each, stage, now },
 			),
 		});
 	};

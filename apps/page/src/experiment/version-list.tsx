@@ -22,6 +22,7 @@ import { CaseCover, casesIn } from "./case-cover";
 import type { ExperimentPlace } from "./experiment-places";
 import { ListedInterval } from "./interval-graph";
 import { IntervalHead } from "./interval-tips";
+import { workIn } from "./now-doing";
 import { goingOnIn, YourTurn } from "./now-line";
 import { Rubric } from "./question-grid";
 import { decidingOf } from "./questions";
@@ -424,7 +425,7 @@ export function VersionsPanel(props: {
 				</h1>
 			</header>
 			<div className="xp-sub xp-facts">
-				{experiment.doing && !isFirst ? (
+				{workIn(experiment) && !isFirst ? (
 					<span className="xp-running">
 						<Live />
 						running

@@ -25,7 +25,7 @@ const listed = (
 			now={NOW}
 		/>,
 	);
-const { best, doing: _, ended: __, ...atRest } = experiment;
+const { best, ended: _, ...atRest } = experiment;
 const SIZE = `${casesWordsOf(experiment)} · ${experiment.questions.length} questions`;
 
 test("each experiment in a line: its state, its number, its goal, on how many questions it is better and worse, its size, when; no version named", () => {
@@ -41,10 +41,16 @@ test("each experiment in a line: its state, its number, its goal, on how many qu
 test("the states: draft, running while something is under way on it, idle with nothing at work, also once another took its place, finished", () => {
 	const wordsOf = (html: string) =>
 		[...html.matchAll(/class="pl-state (\w+)"/g)].map(([, word]) => word);
-	const doing = { doing: "replaying", done: 24, of: 36, on: "v3" } as const;
+	const now = {
+		what: "replaying",
+		since: "",
+		done: 24,
+		of: 36,
+		on: "v3",
+	} as const;
 	const html = listed(
 		[
-			{ ...atRest, n: 4, doing },
+			{ ...atRest, n: 4, now },
 			{ ...atRest, n: 3 },
 			{ ...atRest, n: 2, phase: "ended", ended: "stopped" },
 			{ ...atRest, n: 1, phase: "ended", ended: "finished" },

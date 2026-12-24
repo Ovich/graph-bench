@@ -11,6 +11,7 @@ import {
 	isBeforeFirstVersion,
 } from "./before-first-version";
 import { useExperimentsInstance } from "./instance-context";
+import { judgingOf } from "./now-doing";
 import { OriginalStages, StepToCome } from "./stage";
 import { lastWordsOf } from "./verdict-figures";
 import { stageOf } from "./version-list";
@@ -78,6 +79,9 @@ export function OriginalSteps(props: {
 		<OriginalStages
 			stage={original && stageOf(original)}
 			isAtRest={!original?.progress}
+			isJudgeAwaited={
+				judgingOf(experiment, "original") === "waiting for a judge"
+			}
 			app={<AppStep instance={useExperimentsInstance()} />}
 			cases={<CasesStep experiment={experiment} />}
 			toCome={{
