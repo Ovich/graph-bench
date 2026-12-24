@@ -21,10 +21,11 @@ import {
 import { questionsOf } from "./final-step";
 import { type Finished, worseEverywhere } from "./finished";
 import {
+	askedLines,
+	finalUseLines,
 	labelled,
 	leftText,
 	line,
-	questionLine,
 	rightLines,
 	sureLines,
 	type VersionVerdict,
@@ -83,19 +84,6 @@ export const outcomeLines = (finished: Finished): string[] => {
 	return [`  ${outcomeOf(finished)}`, ...(first ? [line("but", first)] : [])];
 };
 
-const askedLines = (
-	label: string,
-	{ questions, beside }: VersionVerdict,
-	isFinal?: boolean,
-) =>
-	labelled(
-		label,
-		questions.filter(
-			(each) => isFinal === undefined || Boolean(each.isFinal) === isFinal,
-		),
-		(each) => questionLine(each, beside, true),
-	);
-
 const finalStepLines = (held: VersionVerdict) =>
 	askedLines("final step", held, true);
 const newCasesLines = (held: VersionVerdict) =>
@@ -121,14 +109,13 @@ const referencesLines = (finished: Finished): string[] => {
 
 /** Each question on what confirms it, the final step's first, under what it is judged against there where that differs. */
 export const heldLines = (finished: Finished): string[] => {
-	const { held } = finished;
-	return held
-		? [
-				...referencesLines(finished),
-				...finalStepLines(held),
-				...newCasesLines(held),
-			]
-		: [];
+	const { held, workedOn } = finished;
+	return [
+		...referencesLines(finished),
+		...(held ? finalStepLines(held) : []),
+		...finalUseLines(workedOn.finalUse, held?.questions ?? []),
+		...(held ? newCasesLines(held) : []),
+	];
 };
 
 /** A version's verdict on what confirms it, the final step first; what it was on the cases worked on, beside. */
@@ -138,7 +125,7 @@ export function finishedLines(
 	finished: Finished,
 ): string[] {
 	const { version, what, held, workedOn, worse } = finished;
-	const { cost, goodEnough, finalUse } = workedOn;
+	const { cost, goodEnough } = workedOn;
 	const identicalIn = ({ identical }: VersionVerdict) =>
 		labelled("", identical, (each) => each);
 	const record = held && records.comparisons.get(held.comparison);
@@ -146,23 +133,8 @@ export function finishedLines(
 	return [
 		[version, what, outcomeOf(finished)].filter(Boolean).join(" · "),
 		...(first ? [line("but", first)] : []),
-		...referencesLines(finished),
-		...(held ? finalStepLines(held) : []),
-		...(finalUse
-			? [
-					line(
-						held?.questions.some(({ isFinal }) => isFinal) ? "" : "final step",
-						finalUse.text,
-					),
-				]
-			: []),
-		...(held
-			? [
-					...newCasesLines(held),
-					...identicalIn(held),
-					...rightLines(records, held),
-				]
-			: []),
+		...heldLines(finished),
+		...(held ? [...identicalIn(held), ...rightLines(records, held)] : []),
 		...askedLines("worked on", workedOn),
 		...identicalIn(workedOn),
 		...labelled("reads worse", worse, (each) => each),

@@ -417,7 +417,9 @@ export async function versionReplayed(
 					records,
 					n,
 					each,
-					each === name && fixFirst ? { ...its, fixFirst } : its,
+					each === name && fixFirst
+						? { ...its, fixFirst, line: asked.againLine }
+						: its,
 					context.clock(),
 				);
 			}

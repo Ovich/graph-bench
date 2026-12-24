@@ -21,7 +21,6 @@ export { isExperimentAddress, showExperiment } from "./show-verb";
 export { startVerb } from "./start-verb";
 export { tryVerbOf } from "./try-verb";
 export {
-	bareVersionMissOf,
 	inOwnNumbers,
 	numberedCommitOf,
 	thrownInOwnNumbers,

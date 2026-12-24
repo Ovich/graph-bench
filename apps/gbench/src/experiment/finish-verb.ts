@@ -7,7 +7,8 @@ import {
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { Compare } from "../compare";
+import { Cases } from "../cases";
+import { CONVERSATIONS_LEAST, Compare } from "../compare";
 import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
@@ -210,7 +211,13 @@ async function confirmedOn(
 		name,
 		cases,
 	);
-	for (const each of [...beside, headOf(version), judgingAgentBeside()])
+	const short = shortToConfirm(context, experiment, name);
+	for (const each of [
+		...beside,
+		headOf(version),
+		...(short ? [`  ${short.text}`] : []),
+		judgingAgentBeside(),
+	])
 		context.say?.(each);
 	const worked = wantedOf(experiment.setup, name);
 	// what it is to confirm: where nothing of it was judged, what `try` does comes first
@@ -279,6 +286,38 @@ function confirmingAsked(
 		},
 	});
 	return records.experiments.get(n) as ExperimentRecord;
+}
+
+/**
+ * SH-9: it is asked to confirm on fewer conversations than any result is read on: said before it is paid for and beside
+ * its answer, never refused; the line that adds enough, where enough are left.
+ */
+function shortToConfirm(
+	context: VerbContext<Records>,
+	experiment: ExperimentRecord,
+	name: string,
+): { text: string; more: string; line?: string } | undefined {
+	const names = [...confirmingOn(experiment.setup, name).keys()];
+	const { threads } = Cases.countedOf(Cases.named(context.records, names));
+	if (threads >= CONVERSATIONS_LEAST) return undefined;
+	const text = `${plural(threads, "conversation")} can only answer "too few conversations": a result takes ${CONVERSATIONS_LEAST}`;
+	const { order } = casesUnmet(context, experiment, name);
+	return order.length >= CONVERSATIONS_LEAST
+		? {
+				text,
+				more: "the same line with more adds up",
+				line: gbenchLine(
+					"finish",
+					name,
+					"--confirm",
+					"--cases",
+					String(CONVERSATIONS_LEAST),
+				),
+			}
+		: {
+				text,
+				more: `no other is recorded, ${CONVERSATIONS_LEAST - order.length} more to record`,
+			};
 }
 
 /** The version and the original replayed on what confirms it, and judged there. */
@@ -376,21 +415,25 @@ function finishedAnswer(
 	const { records } = context;
 	const path = writeReport(records, experiment, result);
 	const { version, isConfirmed, held, workedOn } = result;
+	const short = shortToConfirm(context, experiment, version);
 	const judgedOn = records.comparisons.get(
 		(held ?? workedOn).comparison,
 	) as ComparisonRecord;
 	const [lost] = held?.lost ?? [];
-	const next: { line: string; how?: string } = isConfirmed
-		? { line: `gbench show ${version}` }
-		: lost
-			? { line: `gbench show ${version}/${lost.case}` }
-			: nextVersionOn(context, version);
+	const next: { line: string; how?: string } = short?.line
+		? { line: short.line }
+		: isConfirmed
+			? { line: `gbench show ${version}` }
+			: lost
+				? { line: `gbench show ${version}/${lost.case}` }
+				: nextVersionOn(context, version);
 	return {
 		...answerOf(
 			context,
 			"finish",
 			[
 				...finishedLines(records, experiment, result),
+				...(short ? [`  ${short.text}; ${short.more}`] : []),
 				lineOf("report", path),
 				...(next.how ? [`  ${next.how}`] : []),
 			].join("\n"),

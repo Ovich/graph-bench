@@ -136,6 +136,71 @@ test("too few worked on, enough unused: a version is confirmed on those alone, a
 	);
 });
 
+test("SH-9: on fewer conversations than a result takes, it is said before anything is sent, and again in the answer with the line that adds up", async () => {
+	const shop = shopWith({ conversations: 24 });
+	await shop.start();
+	const worktree = shop.worktree("a", FIRST);
+	await shop.judged(shop.tryIt(worktree));
+	const told: { line: string; sent: number }[] = [];
+	shop.context.say = (line) => {
+		if (line.includes("too few conversations"))
+			told.push({ line, sent: shop.sent.length });
+	};
+	const sent = shop.sent.length;
+	const short =
+		'5 conversations can only answer "too few conversations": a result takes 6';
+	const answer = await shop.judged(shop.confirm(worktree, "5"));
+	expect(told).toEqual([{ line: `  ${short}`, sent }]);
+	expect(shop.sent.length).toBeGreaterThan(sent);
+	expect(answer.text).toContain(
+		`\n  ${short}; the same line with more adds up\n`,
+	);
+	expect(answer.next).toEqual(["gbench finish v1 --confirm --cases 6"]);
+	told.length = 0;
+	const more = await shop.judged(shop.confirm(worktree, "6"));
+	expect(told).toEqual([]);
+	expect(more.text).not.toContain("can only answer");
+	expect(more.text).toContain("on 6 conversations no version had run on");
+});
+
+test("SH-9: with fewer left than a result takes, how many more to record", async () => {
+	const shop = shopWith({ conversations: 10 });
+	await shop.start();
+	const worktree = shop.worktree("a", FIRST);
+	await shop.judged(shop.tryIt(worktree));
+	const answer = await shop.judged(shop.confirm(worktree, "all"));
+	expect(answer.text).toContain(
+		'  4 conversations can only answer "too few conversations": a result takes 6; no other is recorded, 2 more to record\n',
+	);
+	expect(answer.next[0]).not.toContain("--confirm");
+});
+
+test("SH-8: a confirmed version's show calls each part as finish does: the final step and the new cases it was confirmed on, then worked on", async () => {
+	const shop = shopWith({ conversations: 24 });
+	shop.write(
+		`${FILE}  at the final step: { better: { facts: Which promises only what the shop can keep? } }\n`,
+	);
+	await shop.start();
+	const worktree = shop.worktree("a", FIRST);
+	await shop.judged(shop.tryIt(worktree));
+	const finished = (await shop.judged(shop.confirm(worktree, "8"))).text;
+	const { text } = showExperiment(shop.context, {
+		verb: "show",
+		args: ["v1"],
+		flags: {},
+		folder: shop.folder,
+	});
+	const partsOf = (answer: string) => {
+		const lines = answer.split("\n");
+		const from = lines.findIndex((each) => each.startsWith("  final step"));
+		const worked = lines.findIndex((each) => each.startsWith("  worked on"));
+		return lines.slice(from, worked + 4);
+	};
+	expect(text.match(/^ {2}final step/gm)).toHaveLength(1);
+	expect(partsOf(text)).toEqual(partsOf(finished));
+	expect(partsOf(text)).toHaveLength(8);
+});
+
 test("questions changed on the way: the result under the first ones is told where it is another; what reads worse is named", async () => {
 	const shop = shopWith({ conversations: 24 });
 	await shop.start();

@@ -2,7 +2,6 @@
 // `compare:<n>`, and the addresses the page shows of them; every other address stays runs/'s.
 import { isComparisonAddress, showComparisonAnswer } from "../compare";
 import {
-	bareVersionMissOf,
 	inOwnNumbers,
 	isExperimentAddress,
 	numberedCommitOf,
@@ -45,11 +44,8 @@ export const showAnyVerb: VerbHandler = async (context, given) => {
 					args: [replayInShowOrder(context.records, typed), ...more],
 				};
 	if (!isNumberedShow(request.args[0])) return showAddressed(context, request);
-	// V5-m2: a bare version the experiment never numbered is refused, never read as another's kept name; V7-5: a commit it
-	// numbered since is pointed to its v<n>
-	const miss =
-		bareVersionMissOf(context.records, request.args) ??
-		numberedCommitOf(context.records, request.args);
+	// V7-5: a commit the experiment numbered since is pointed to its v<n>
+	const miss = numberedCommitOf(context.records, request.args);
 	return miss
 		? refused(context, "show", miss.miss, [miss.next])
 		: inOwnNumbers(showAddressed)(context, request);

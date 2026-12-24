@@ -1,9 +1,12 @@
 // A result stays until the next one is there, and what stopped a version stays until it goes through (V1-4, V1-6, V1-7,
 // V1-12); with the times and counts the page's head and boxes say.
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { ComparisonDetail } from "@graph-bench/contracts";
 import { showComparisonAnswer } from "../compare/comparison-show";
 import { comparisonDetailResponse } from "../instance/comparison-route";
+import { git } from "../lib/git-fixture";
 import { ReplayEnded } from "../replay";
 import { Overview } from "./overview";
 import { type Shop, shopWith } from "./shop.fixture";
@@ -195,6 +198,31 @@ test("V1-12: outputs that are the original's are said once, whatever the questio
 	);
 	for (const text of [answer.text, show(shop, "v1")])
 		expect(text.match(/identical to the original's on/g)).toHaveLength(1);
+});
+
+test("SH-7: outputs that are those of another version it is judged against name that version", async () => {
+	const shop = shopWith();
+	await shop.start();
+	const first = shop.worktree("a", "it comes, thanks");
+	await shop.judged(shop.tryIt(first));
+	const same = shop.worktree("b", "it comes, thanks", "main");
+	writeFileSync(join(same, "notes.txt"), "the same reply, by other code");
+	git(same, "add", ".");
+	git(same, "commit", "-qm", "the same words");
+	const { text } = await shop.judged(shop.tryIt(same, { against: "v1" }));
+	const said =
+		"the version's outputs are identical to v1's on 6 of 6 cases: the change did not reach the output";
+	expect(text).toContain(said);
+	expect(text).not.toContain("the original's on");
+	const show = (flags = {}) =>
+		showExperiment(shop.context, {
+			verb: "show",
+			args: ["v2"],
+			flags,
+			folder: shop.folder,
+		}).text;
+	expect(show()).toContain(said);
+	expect(show({ against: "v1" })).toContain(said);
 });
 
 test("the original's own work beside a version: 7 of 18 on its row until its replays are in; then reused by the next version, since when", async () => {

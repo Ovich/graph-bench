@@ -79,6 +79,8 @@ export interface VersionStop {
 	needs?: number;
 	/** Its server didn't start: what to do before a line tries it again, `fix the code its log names and commit, then:`. */
 	fixFirst?: string[];
+	/** The line that goes on after `fixFirst`, its cases and all, the version by its name. */
+	line?: string;
 	/** ISO: when its line began. */
 	startedAt?: string;
 	at: string;

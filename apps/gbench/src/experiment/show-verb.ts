@@ -514,13 +514,22 @@ function afterNotStarted(
 	version: string,
 ): string[] | undefined {
 	const { records } = context;
-	const { fixFirst } = Halts.stopOf(records, n, version) ?? {};
+	const { fixFirst, line = gbenchLine("try", version) } =
+		Halts.stopOf(records, n, version) ?? {};
 	if (!fixFirst || state === "ended") return undefined;
-	if (!fixFirst.includes(FIX_AT_LOAD))
-		return [...fixFirst, gbenchLine("try", version)];
+	if (!fixFirst.includes(FIX_AT_LOAD)) return [...fixFirst, line];
 	const { worktree = "" } = records.versions.get(version) ?? {};
+	// the same line on the folder: its next commit is another version
+	const [verb = "try", , ...flags] = line
+		.replace(/^.*?(?=try|finish)/, "")
+		.split(" ");
 	return Versions.isCheckout(worktree)
-		? [...fixFirst, gbenchLine("try", pathFromCaller(context, worktree))]
+		? [
+				...fixFirst,
+				[gbenchLine(verb, pathFromCaller(context, worktree)), ...flags].join(
+					" ",
+				),
+			]
 		: undefined;
 }
 
@@ -590,8 +599,12 @@ function versionAnswer(
 	const isEarlier =
 		record !== undefined &&
 		record.setup.rubric < rubricsOf(experiment.setup).length;
-	const [head = "", ...rest] = verdictLines(records, verdict);
 	const found = foundByFinish(records, experiment, version);
+	// ended, its result below is already the one there
+	const underHeld = found && !isEnded ? heldLines(found) : [];
+	const [head = "", ...rest] = verdictLines(records, verdict, {
+		isUnderHeld: underHeld.length > 0,
+	});
 	const next = isWaiting
 		? { line: "gbench judge" }
 		: isEnded
@@ -607,8 +620,7 @@ function versionAnswer(
 				[head, ...(isEarlier ? [EARLIER_QUESTIONS] : [])].join(" · "),
 				...(found ? outcomeLines(found) : []),
 				...stoppedLines(records, experiment, version),
-				// ended, its result below is already the one there
-				...(found && !isEnded ? heldLines(found) : []),
+				...underHeld,
 				...rest,
 				...judgingLines(records, experiment, verdict),
 				...confirmingLines(records, experiment, version),
@@ -941,7 +953,7 @@ function againstAnswer(
 					? `  ${each.question}: ${forward ? "" : `${judgedOne} `}${each.says}`
 					: `  ${each.question}: ${version} ${each.sides[version] ?? "not asked"} · ${against} ${each.sides[against] ?? "not asked"}`,
 			),
-			...identicalTexts(betweenState?.verdicts ?? []).map(
+			...identicalTexts(records, betweenState?.verdicts ?? [], against).map(
 				(each) => `  ${each}`,
 			),
 		].join("\n"),

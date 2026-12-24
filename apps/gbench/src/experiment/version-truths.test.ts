@@ -280,7 +280,7 @@ test("V1-61: a version whose original didn't start, or whose install failed, is 
 	await shop.tryIt(shop.worktree("a", SOONER), { cases: "6" });
 	expect(nextOf(shop, "v1")).toEqual([
 		"another install is named in gbench.json",
-		"gbench try v1",
+		"gbench try v1 --cases 6",
 	]);
 	const other = await started();
 	refusing(
@@ -368,6 +368,7 @@ test("V1-34: a version whose server didn't start says so in its row, with the er
 	expect(failed.next[0]).toBe("fix the code its log names and commit, then:");
 	expect(nextOf(shop, "v2")).toEqual([
 		"fix the code its log names and commit, then:",
-		"gbench try ../b",
+		"gbench try ../b --cases 6",
 	]);
+	expect(nextOf(shop, "v2")).toEqual(failed.next);
 });

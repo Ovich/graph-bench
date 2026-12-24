@@ -98,7 +98,7 @@ export interface VersionVerdict {
 	finalUse?: FinalUse;
 	/** When to stop, in the file's words. */
 	goodEnough?: string;
-	/** On how many cases it gave the original's outputs, in words. */
+	/** On how many cases it gave the outputs of what it is judged against, in words. */
 	identical: string[];
 	/** What its replays cost. */
 	cost: number;
@@ -192,16 +192,23 @@ const unitOf = (
 	return n === 1 ? unit : `${unit}s`;
 };
 
-/** C3-2-13: on how many cases the version gave the original's outputs, said once for all its questions; where they do not
- * read the same outputs, each count after its questions. */
+/** What a version is judged against, as a sentence names it. */
+const referenceInWords = (records: Records, against: string) =>
+	records.versions.get(against)?.original ? "the original" : against;
+
+/** C3-2-13: on how many cases the version gave the outputs of what it is judged against, said once for all its questions;
+ * where they do not read the same outputs, each count after its questions. */
 export function identicalTexts(
+	records: Records,
 	verdicts: readonly CriterionVerdict[],
+	against: string,
 ): string[] {
 	const byWords = Map.groupBy(
 		verdicts.filter(({ identicalCases }) => identicalCases),
 		({ identicalCases }) =>
 			identicalOutputsWordsOf(
 				identicalCases as NonNullable<typeof identicalCases>,
+				referenceInWords(records, against),
 			),
 	);
 	return [...byWords].map(
@@ -433,7 +440,7 @@ export function verdictOf(
 					: {}),
 			};
 		}),
-		identical: identicalTexts(state.verdicts),
+		identical: identicalTexts(records, state.verdicts, comparison.setup.a),
 		lost: casesLost(records, comparison),
 		...(goodEnough ? { goodEnough } : {}),
 		...(use?.doubt ? { finalUse: use } : {}),
@@ -573,9 +580,7 @@ function verdictHead(
 	records: Records,
 	{ experiment, version, what, on, against }: VersionVerdict,
 ): string {
-	const than = records.versions.get(against)?.original
-		? "the original"
-		: against;
+	const than = referenceInWords(records, against);
 	return [`exp:${experiment}`, version, what, on && `on ${on}, against ${than}`]
 		.filter(Boolean)
 		.join(" · ");
@@ -603,10 +608,40 @@ function pickedLines({ questions, picked = [] }: VersionVerdict): string[] {
 	return its.length ? [`  ${pickedText(picked)}: ${its.join(" · ")}`] : [];
 }
 
-/** The verdict in lines; a state under which nothing stands is left out. */
+/** Each question with its word, under the part of a finished version it was read on. */
+export const askedLines = (
+	label: string,
+	{ questions, beside }: VersionVerdict,
+	isFinal?: boolean,
+) =>
+	labelled(
+		label,
+		questions.filter(
+			(each) => isFinal === undefined || Boolean(each.isFinal) === isFinal,
+		),
+		(each) => questionLine(each, beside, true),
+	);
+
+/** How far the final step uses what is improved, while in doubt, under the questions asked there. */
+export const finalUseLines = (
+	finalUse: FinalUse | undefined,
+	questions: readonly QuestionSays[],
+): string[] =>
+	finalUse
+		? [
+				line(
+					questions.some(({ isFinal }) => isFinal) ? "" : "final step",
+					finalUseLine(finalUse),
+				),
+			]
+		: [];
+
+/** SH-8: under what confirms a version (`heldLines`), the questions on the cases worked on stand together, as `finish`
+ * says them; else each under its word. */
 export function verdictLines(
 	records: Records,
 	verdict: VersionVerdict,
+	{ isUnderHeld = false } = {},
 ): string[] {
 	const { beside, questions, lost, finalUse, goodEnough, cost } = verdict;
 	const experiment = records.experiments.get(
@@ -624,22 +659,13 @@ export function verdictLines(
 			),
 			(each) => questionLine(each, beside),
 		);
-	return [
-		verdictHead(records, verdict),
-		...notSharedLines(experiment, verdict),
+	const byWord = () => [
 		...labelled(
 			"final step",
 			unreadTogether(questions.filter(({ isFinal }) => isFinal)),
 			(each) => questionLine(each, beside),
 		),
-		...(finalUse
-			? [
-					line(
-						questions.some(({ isFinal }) => isFinal) ? "" : "final step",
-						finalUseLine(finalUse),
-					),
-				]
-			: []),
+		...finalUseLines(finalUse, questions),
 		...questions
 			.filter((each) => !each.isFinal && !each.says)
 			.map((each) => `  ${questionLine(each, beside)}`),
@@ -658,6 +684,11 @@ export function verdictLines(
 			].filter((names) => names.length),
 			(names) => names.join(", "),
 		),
+	];
+	return [
+		verdictHead(records, verdict),
+		...notSharedLines(experiment, verdict),
+		...(isUnderHeld ? askedLines("worked on", verdict) : byWord()),
 		...pickedLines(verdict),
 		...verdict.identical.map((each) => `  ${each}`),
 		...rightLines(records, verdict),
