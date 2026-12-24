@@ -267,6 +267,9 @@ function useKept<Read>(of: string, read: Read | undefined): Read | undefined {
 	return read ?? (kept.current?.of === of ? kept.current.read : undefined);
 }
 
+/** How long after a read the bench did not answer it is asked again. */
+const RETRY_MS = 2_000;
+
 const Note = (props: { children: ReactNode }) => (
 	<p className="xp-faint">{props.children}</p>
 );
@@ -317,6 +320,17 @@ export function ExperimentPage(props: {
 		(!lastRead || isNotThere(reading.problem))
 			? reading.problem
 			: undefined;
+	const isUnanswered =
+		reading !== undefined &&
+		("problem" in reading
+			? !isNotThere(reading.problem)
+			: reading.failed !== undefined);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: each answer that fails is asked again once.
+	useEffect(() => {
+		if (!isUnanswered) return;
+		const again = setTimeout(retry, RETRY_MS);
+		return () => clearTimeout(again);
+	}, [reading, isUnanswered, retry]);
 	const inOrder = useMemo(
 		() => lastRead && decidingFirst(lastRead),
 		[lastRead],
