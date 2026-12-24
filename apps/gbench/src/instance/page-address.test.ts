@@ -68,3 +68,43 @@ test("what is no experiment's, and what another experiment would answer for, is 
 	});
 	expect(answer.text).toContain("no comparison compare:99/p1");
 });
+
+test("an address with a part too many, or a part that names nothing, is refused with the line that works (V1-52)", async () => {
+	const shop = shopWith({ conversations: 8 });
+	await shop.start();
+	await shop.judged(
+		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
+	);
+	const name = shop.cases().at(-1) ?? "";
+	const show = async (typed: string) =>
+		await showAnyVerb(shop.context, {
+			verb: "show",
+			args: [typed],
+			typed,
+			flags: {},
+			folder: shop.folder,
+		});
+	const works = async (typed: string, line: string) => {
+		const answer = await show(typed);
+		expect({ typed, ...answer }).toMatchObject({ exit: 2, next: [`gbench show ${line}`] });
+		expect((await show(line)).exit).toBe(0);
+		return answer.text;
+	};
+	// a pair is a version's own: after its case, the pair alone is the line
+	expect(await works(`exp:1/v1/${name}/p2`, "exp:1/v1/p2")).toContain("p2");
+	expect(await works(`v1/${name}/p2`, "exp:1/v1/p2")).toContain("p2");
+	for (const [nothing, line] of [
+		["p99", ""],
+		["zzz", ""],
+		["0", ""],
+		["2/zzz", "/2"],
+		["2/1/zzz", "/2/1"],
+	] as const) {
+		const says = await works(`v1/${name}/${nothing}`, `v1/${name}${line}`);
+		expect(says).toContain(nothing.split("/").at(-1) ?? "");
+	}
+	expect(await works("exp:1/v1/p99", "v1")).toContain("p99");
+	const [last] = shop.records.comparisons.newest(1);
+	const pair = `compare:${last?.n}/p1`;
+	expect(await works(`${pair}/zzz`, pair)).toContain("zzz");
+});

@@ -53,6 +53,7 @@ import {
 	unjudgedLines,
 } from "./original-alone";
 import { Overview } from "./overview";
+import { replaysOf } from "./replay-pairs";
 import { rubricLines, rubricsOf } from "./rubric-history";
 import { shortList } from "./short-list";
 import { callShownLines, caseOf, shownLines } from "./show-case";
@@ -158,7 +159,8 @@ export function showExperiment(
 			experiment,
 			standsAnswer(context, experiment),
 		);
-	const [version = "", name, replay, call] = typed.split("/");
+	const [version = "", name, ...within] = typed.split("/");
+	const [replay, call] = within;
 	const tried = inOne ? experiment : experimentOfVersion(records, version);
 	if (!tried && isLookUnheld(records, version))
 		return lookUnheldAnswer(context, experiment, version);
@@ -178,6 +180,13 @@ export function showExperiment(
 			inOne && answer.text.startsWith(`${version}/`)
 				? { ...answer, text: `exp:${tried.n}/${answer.text}` }
 				: answer,
+		);
+	const nothing = name && namingNothing(records, tried, version, name, within);
+	if (nothing)
+		return mine(
+			refused(context, "show", nothing.says, [
+				gbenchLine("show", nothing.works),
+			]),
 		);
 	if (name && request.flags.store === true)
 		return mine(storeAnswer(context, tried, version, name, Number(replay)));
@@ -202,6 +211,43 @@ export function showExperiment(
 					address: `gbench://${context.records.project.name}/exp:${tried.n}/${version}`,
 				},
 	);
+}
+
+/**
+ * V1-52: what an address says after a case of its version, `<replay>/<call>`, when a part of it is one too many or names
+ * nothing, with the address that works: the pair itself where the part is one of the version's, else up to that part.
+ */
+function namingNothing(
+	records: Records,
+	{ n }: ExperimentRecord,
+	version: string,
+	name: string,
+	within: readonly string[],
+): { says: string; works: string } | undefined {
+	const at = within.findIndex(
+		(part, index) => index > 1 || !/^[1-9]\d*$/.test(part),
+	);
+	// a case that isn't there is said by its own refusal, with the one meant
+	if (
+		at < 0 ||
+		!samplesOf(records, n, version).some(({ caseName }) => caseName === name)
+	)
+		return undefined;
+	const part = within[at] ?? "";
+	const upTo = [version, name, ...within.slice(0, at)].join("/");
+	const pair = replaysOf(records, n, version)?.pairs.find(
+		({ id, b }) => id === part && b,
+	);
+	if (pair)
+		return {
+			says: `${part} is a pair of ${version}, of ${pair.case}: it comes right after the version`,
+			works: `exp:${n}/${version}/${part}`,
+		};
+	const wanted = ["a replay's number", "a model call's number"][at];
+	return {
+		says: `${upTo} has no "${part}": ${wanted ? `after it comes ${wanted}, or nothing` : "nothing comes after a model call"}`,
+		works: upTo,
+	};
 }
 
 /** A version tried in full nowhere and with no replay held: a look under way, or one whose server never answered (V7-2). */
