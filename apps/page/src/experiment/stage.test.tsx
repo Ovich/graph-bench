@@ -329,3 +329,52 @@ test("V1-30: while a further wave is replayed the judging box keeps what is judg
 		[false, "Wave 2 · not judged"],
 	]);
 });
+
+const stoppedAt = (original: ExperimentStage["times"]) => ({
+	done: 9,
+	of: 18,
+	start: { startedAt: began, endedAt: began },
+	halt: { cause: "TypeError", who: "agent" as const },
+	times: [...(original ?? []), { ...replays(2, 9, 18), startedAt: began }],
+});
+
+test("V1-44: no time under a box that isn't under way or done; the original's replays a stop left are counted", () => {
+	const times = [
+		{ ...replays(1, 0, 3), reusedFrom: began },
+		{ ...replays(2, 0, 3), startedAt: began },
+	];
+	expect(boxesOf({ start: { startedAt: began }, times })).toEqual([
+		"now · start · under way · since hh:mm",
+		"original replays · —",
+		"v1 replays · —",
+		"judging · —",
+		"confirmation · —",
+	]);
+	const left = { ...replays(1, 16, 18), startedAt: began };
+	expect(boxesOf(stoppedAt([left])).slice(1, 3)).toEqual([
+		"original replays · 16 of 18 replays",
+		"halt · v1 replays · 9 of 18 replays · stopped",
+	]);
+});
+
+test("V1-48: each box's bar is drawn at its own count", () => {
+	const sharesOf = (stage: Partial<ExperimentStage>) =>
+		[
+			...renderToStaticMarkup(
+				<StageSteps
+					stage={{ at: 2, words: "", done: 9, of: 18, ...stage }}
+					version="v1"
+				/>,
+			).matchAll(/data-tapped-tip="\d" style="--share:([\d.]+)%"/g),
+		].map(([, share]) => Number(share));
+	const under = { start: { startedAt: began, endedAt: began } };
+	expect(
+		sharesOf({
+			...under,
+			done: 0,
+			of: 4,
+			times: [replays(1, 1, 4), replays(2, 0, 4)],
+		}),
+	).toEqual([0, 25, 0, 0, 0]);
+	expect(sharesOf(stoppedAt([replays(1, 9, 12)]))).toEqual([0, 75, 50, 0, 0]);
+});

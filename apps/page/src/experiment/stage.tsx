@@ -10,7 +10,7 @@ import "./stage.css";
 
 const STAGES = 5;
 
-const shareOf = ({ done = 0, of = 0 }: ExperimentStage) =>
+const shareOf = ({ done = 0, of = 0 }: Pick<ExperimentStage, "done" | "of">) =>
 	of ? (100 * done) / of : 0;
 
 /** Its count all in, nothing stopping it: done, as the CLI says it ("v1 judged", T123 V2-20). At judging, or confirming, with nothing to
@@ -30,6 +30,12 @@ const stillComingOf = (stage: ExperimentStage, at: number) => {
 /** Its server starts, and the original's: nothing of it is sent yet. */
 const isStarting = ({ start }: ExperimentStage) =>
 	start !== undefined && start.endedAt === undefined;
+
+/** How much of its own count is in, for its box's bar. */
+function boxShareOf(stage: ExperimentStage, at: number): number {
+	if (isStarting(stage)) return 0;
+	return shareOf(at === stage.at ? stage : (stillComingOf(stage, at) ?? {}));
+}
 
 /** A stage's place against where it stands: done, under way, stopped there, or to come. */
 function placeOf(stage: ExperimentStage, at: number): string {
@@ -134,7 +140,7 @@ function countOf(
 		return judged.done < judged.of
 			? `${judged.done} of ${judged.of} ${unit}`
 			: `${judged.done.toLocaleString("en")} so far`;
-	const coming = place ? stillComingOf(stage, at) : undefined;
+	const coming = isStarting(stage) ? undefined : stillComingOf(stage, at);
 	if (coming) return `${coming.done} of ${coming.of} ${unit}`;
 	if (place === "done")
 		return !times?.of || at === 4
@@ -202,7 +208,6 @@ export function StageSteps(props: {
 			ref={steps}
 			className={`stage-steps${props.isOriginal ? " own" : ""}${toneOf(stage)}`}
 			data-component="StageSteps"
-			style={{ "--share": `${shareOf(stage)}%` } as React.CSSProperties}
 		>
 			{namesOf(props.version).map((name, at, names) => {
 				if (props.isOriginal && !ORIGINAL_STAGES.includes(at)) return null;
@@ -223,14 +228,20 @@ export function StageSteps(props: {
 						tabIndex={0}
 						aria-describedby={tip}
 						data-tapped-tip={at}
+						style={
+							{ "--share": `${boxShareOf(stage, at)}%` } as React.CSSProperties
+						}
 					>
 						<b>{name}</b>
 						<span className="count">
 							{count ?? "—"}
-							<StageTime
-								times={at || place !== "now" ? times : stage.start}
-								isStopped={place === "halt"}
-							/>
+							{/* not begun, or left by a stop: no time goes on */}
+							{place && (
+								<StageTime
+									times={at || place !== "now" ? times : stage.start}
+									isStopped={place === "halt"}
+								/>
+							)}
 						</span>
 						{waves ? (
 							<WaveSegments

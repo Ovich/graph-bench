@@ -119,6 +119,9 @@
 	align-self: end;
 	height: 3px;
 	margin: 7px 0 8px;
+	/* what a stop left of it, in no colour: under way and stopped have their own */
+	background: linear-gradient(var(--faint), var(--faint)) no-repeat;
+	background-size: var(--share) 100%;
 }
 .stage-steps :is(.done, .now, .halt) b {
 	color: var(--ink);
