@@ -199,6 +199,24 @@ test("narrow, what each changed goes under its row, the interval and the word st
 	expect(keys(true)).toEqual(["version", "interval", "result"]);
 });
 
+test("F9: a long stop takes no room from what the versions changed: over two lines it is as high as a row", () => {
+	const widthsOf = (held: OverviewExperiment) =>
+		versionColumnsOf(held, false).map(({ width }) => width);
+	const stopped = versionNamed("v4", {
+		stopped: {
+			kind: "not started",
+			words: "stopped · server didn't start: module not found",
+			at: "2026-12-18T10:00:00.000Z",
+		},
+	});
+	expect(
+		widthsOf({ ...experiment, versions: [...experiment.versions, stopped] }),
+	).toEqual(widthsOf(experiment));
+	// the widest a list is beside a version open at 1920, its names and their padding taken off
+	const [, , interval = 0, result = 0] = widthsOf(experiment);
+	expect(597 - 78 - interval - result).toBeGreaterThanOrEqual(210);
+});
+
 const replaying = {
 	at: 2 as const,
 	done: 14,
