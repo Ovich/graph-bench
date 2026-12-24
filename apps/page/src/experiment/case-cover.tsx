@@ -33,20 +33,23 @@ export function CaseCover(props: {
 	version: string;
 	stands: Stands;
 	cases: OverviewExperiment["everyCase"];
+	/** Runs of the app being recorded, no case yet: a square more each, after them. */
+	recording?: readonly { opens: string }[] | undefined;
 	/** Over the list of cases: larger than in a row. */
 	isLarge?: boolean;
 }) {
-	const { version, stands, cases = [] } = props;
+	const { version, stands, cases = [], recording = [] } = props;
 	return (
 		<span
 			className={props.isLarge ? "case-cover large" : "case-cover"}
 			data-component="CaseCover"
 			role="img"
-			aria-label={ORDER.filter((stand) => stands.includes(stand))
-				.map(
+			aria-label={[
+				...ORDER.filter((stand) => stands.includes(stand)).map(
 					(stand) => `${casesIn(stands, stand)} ${standWords(stand, version)}`,
-				)
-				.join(", ")}
+				),
+				...(recording.length ? [`${recording.length} being recorded`] : []),
+			].join(", ")}
 		>
 			{stands.map((stand, at) => {
 				const its = cases[at];
@@ -61,6 +64,13 @@ export function CaseCover(props: {
 					/>
 				);
 			})}
+			{recording.map(({ opens }) => (
+				<i
+					key={`recording ${opens}`}
+					className="now"
+					title={`“${opens}” · being recorded`}
+				/>
+			))}
 		</span>
 	);
 }

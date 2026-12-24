@@ -40,6 +40,17 @@ export function areOriginalReplaysIn(experiment: OverviewExperiment): boolean {
 	return stage !== undefined && isDoneAt(stage, ORIGINAL_REPLAYS);
 }
 
+const originalReplaysOf = (experiment: OverviewExperiment): number =>
+	originalStageOf(experiment)?.times?.find(({ at }) => at === ORIGINAL_REPLAYS)
+		?.of ?? 0;
+
+/** `judged on 3 of 3 cases`. */
+export const judgedWordsOf = ({
+	cases,
+	recorded,
+}: Pick<OverviewExperiment, "cases" | "recorded">): string =>
+	`judged on ${cases || recorded} of ${countOf(recorded, "case")}`;
+
 /** `2 recorded, 1 running`. */
 export const recordedWordsOf = ({
 	recorded,
@@ -52,8 +63,20 @@ export const recordedWordsOf = ({
 		.filter(Boolean)
 		.join(", ");
 
+/** `2 cases, 1 running`. */
+export const recordingWordsOf = ({
+	recorded,
+	playing,
+}: OverviewExperiment): string =>
+	[
+		countOf(recorded, "case"),
+		...(playing?.now?.length ? [`${playing.now.length} running`] : []),
+	].join(", ");
+
 function personsTurn(
 	yourTurn: NonNullable<OverviewExperiment["yourTurn"]>,
+	/** `3 cases`. */
+	recorded: string,
 ): GoingOn {
 	if (yourTurn.kind === "capture")
 		return {
@@ -61,6 +84,7 @@ function personsTurn(
 			what: "Tell your agent it may keep your app's calls whole.",
 			far: "What was recorded was kept without them, and none can be replayed.",
 			ask: { sentence: "You may turn on exact capture for this project" },
+			row: `${recorded}, waiting for your yes`,
 		};
 	const { cases, dollars, isSpent } = yourTurn;
 	return {
@@ -73,6 +97,7 @@ function personsTurn(
 		}.`,
 		// how much is the person's to write
 		ask: { sentence: "You may spend up to $… to replay the original" },
+		row: `${recorded}, waiting for a budget`,
 	};
 }
 
@@ -91,7 +116,8 @@ export function personsTurnIn(
 	experiment: OverviewExperiment,
 ): GoingOn | undefined {
 	const { yourTurn, stage, nextToCome = "v1" } = experiment;
-	if (yourTurn) return personsTurn(yourTurn);
+	if (yourTurn)
+		return personsTurn(yourTurn, countOf(experiment.recorded, "case"));
 	if (stage?.halt?.who !== "person") return undefined;
 	const budget = budgetAwaited(experiment);
 	if (!budget)
@@ -99,6 +125,7 @@ export function personsTurnIn(
 			isYourTurn: true,
 			what: "Your agent waits for your yes.",
 			far: stage.halt.cause,
+			row: "waiting for your yes",
 		};
 	const { dollars } = budget;
 	return {
@@ -106,6 +133,9 @@ export function personsTurnIn(
 		what: `Tell your agent how much ${dollars ? "more " : ""}it may spend.`,
 		far: `${nextToCome} waits: its replays need a budget${dollars ? ` of ${dollars}` : ""}.`,
 		ask: { sentence: `You may spend up to $… to try ${nextToCome}` },
+		// the turn is v1's, on its own row
+		row: judgedWordsOf(experiment),
+		turnOf: nextToCome,
 	};
 }
 
@@ -119,11 +149,13 @@ export function beforeFirstVersion(
 			what: "Tell your agent what should get better in your app.",
 			far: "Such as “the bot should say when the order arrives”.",
 			ask: { sentence: "Use graph-bench to make this better in my app: …" },
+			row: "waits for what should get better",
 		};
 	const { recorded, cases, questions, nextToCome, noCase } = experiment;
 	if (!recorded)
 		return {
 			what: "Experiment opened",
+			row: "no case yet",
 			far: noCase
 				? "No case yet."
 				: "No case yet. A case is one recorded run of your app, started by your agent or by you.",
@@ -131,24 +163,31 @@ export function beforeFirstVersion(
 	if (areOriginalReplaysIn(experiment)) {
 		if (!questions.length)
 			return {
-				what: "Next: the criteria to judge by",
-				far: "Your agent writes them from the answers below. You can read them and change them.",
+				what: "Next: the rubric",
+				far: "Your agent writes the criteria from the answers below. You can read them and change them.",
+				row: `${countOf(originalReplaysOf(experiment), "replay")}, no rubric yet`,
 			};
 		const { at, done = 0, of = 0 } = originalStageOf(experiment) ?? {};
 		if (!nextToCome && at === JUDGING && done < of)
 			return {
 				what: "Judging stopped",
 				far: `${done} of ${countOf(of, "replay")} judged`,
+				row: `judging stopped: ${done} of ${countOf(of, "replay")} judged`,
 			};
 		return nextToCome
 			? {
 					what: `Done: the original is judged on ${countOf(cases || recorded, "case")}`,
 					far: `Next is ${nextToCome}: one change.`,
+					row: judgedWordsOf(experiment),
 				}
 			: undefined;
 	}
 	const fresh = recorded - cases;
 	return fresh > 0
-		? { what: countOf(fresh, "new case"), far: "not replayed yet" }
+		? {
+				what: countOf(fresh, "new case"),
+				far: "not replayed yet",
+				row: `${countOf(fresh, "new case")}, not replayed yet`,
+			}
 		: undefined;
 }

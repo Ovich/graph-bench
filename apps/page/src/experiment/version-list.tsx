@@ -13,6 +13,7 @@ import { countOf, dollarsOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn, type GridRow } from "../lib/data-grid";
 import { Live } from "../lib/pulse";
 import {
+	budgetAwaited,
 	isBeforeFirstVersion,
 	NO_EXPERIMENT,
 	originalWordsOf,
@@ -21,6 +22,7 @@ import { CaseCover, casesIn } from "./case-cover";
 import type { ExperimentPlace } from "./experiment-places";
 import { ListedInterval } from "./interval-graph";
 import { IntervalHead } from "./interval-tips";
+import { goingOnIn, YourTurn } from "./now-line";
 import { Rubric } from "./question-grid";
 import { decidingOf } from "./questions";
 import { Shadow } from "./shadow";
@@ -150,6 +152,39 @@ function CasesTried({ experiment, version }: Shown) {
 	);
 }
 
+/** The original before a first version, under its name: its cases, and what the head's line says goes on, in short. */
+function OriginalSays({ experiment, version }: Shown) {
+	const { everyCase = [], playing } = experiment;
+	const goingOn = goingOnIn(experiment, Date.now());
+	const stands = version.stands ?? everyCase.map(() => "not tried" as const);
+	const recording = goingOn?.clock ? playing?.now : undefined;
+	return (
+		<span className="original-says" data-component="OriginalSays">
+			{(stands.length > 0 || recording) && (
+				<CaseCover
+					version="original"
+					{...{ stands, recording }}
+					cases={everyCase}
+				/>
+			)}
+			{goingOn?.clock && <Live />}
+			{goingOn?.isYourTurn && !goingOn.turnOf && <YourTurn />}
+			{goingOn ? <b>{goingOn.row}</b> : atWork(version)}
+		</span>
+	);
+}
+
+/** What comes after the original: its place, and what it waits for. */
+const ToCome = ({ experiment }: Pick<Shown, "experiment">) =>
+	budgetAwaited(experiment) ? (
+		<span className="original-says">
+			<YourTurn />
+			<b>waits for a budget</b>
+		</span>
+	) : (
+		<span className="xp-faint">comes next</span>
+	);
+
 interface Shown {
 	experiment: OverviewExperiment;
 	version: OverviewVersion;
@@ -180,7 +215,16 @@ export const versionColumnsOf = (
 		cell: (version) => <CasesTried experiment={experiment} version={version} />,
 	};
 	// with nothing to compare, no result is waited for
-	if (isBeforeFirstVersion(experiment)) return [{ ...cases, head: undefined }];
+	if (isBeforeFirstVersion(experiment))
+		return [
+			{
+				key: "says",
+				fills: true,
+				cell: (version) => (
+					<OriginalSays experiment={experiment} version={version} />
+				),
+			},
+		];
 	return [
 		cases,
 		{
@@ -311,9 +355,9 @@ export function VersionList(props: {
 								</span>
 							),
 							across: {
-								from: "cases",
-								to: "cases",
-								says: <span className="xp-faint">comes next</span>,
+								from: "says",
+								to: "says",
+								says: <ToCome experiment={experiment} />,
 							},
 						};
 					const place = placeOf(experiment, version);

@@ -1028,6 +1028,18 @@
 .version-name code {
 	font-weight: 600;
 }
+.original-says {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 10px;
+	align-items: center;
+	color: var(--mute);
+	font: var(--t2) var(--sans);
+}
+.original-says b {
+	color: var(--ink);
+	font-weight: 500;
+}
 .cases-tried {
 	display: flex;
 	gap: 8px;

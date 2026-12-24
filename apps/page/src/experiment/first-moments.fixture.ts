@@ -143,6 +143,10 @@ export function firstMoment(moment: Moment, now = Date.now()): FirstMoment {
 		step: "support/reply",
 		cases: isAt("replay") ? 3 : 0,
 		recorded: played,
+		everyCase: CONVERSATIONS.slice(0, played).map(({ name, opens }) => ({
+			case: name,
+			opens,
+		})),
 		spent: 0,
 		questions: criteria,
 		versions: [
@@ -152,6 +156,17 @@ export function firstMoment(moment: Moment, now = Date.now()): FirstMoment {
 				commit: "a41c9e2aaaa",
 				...(stage ? { stage } : {}),
 				...(progress ? { progress } : {}),
+				...(stage
+					? {
+							stands: CONVERSATIONS.map(() =>
+								progress
+									? "in this wave"
+									: isAt("ready")
+										? "judged"
+										: "not judged",
+							),
+						}
+					: {}),
 			},
 		],
 		comparisons: [],

@@ -14,6 +14,7 @@ import {
 	isBeforeFirstVersion,
 	personsTurnIn,
 	recordedWordsOf,
+	recordingWordsOf,
 } from "./before-first-version";
 import { casesIn } from "./case-cover";
 import { useAskFor } from "./more-cases";
@@ -30,6 +31,10 @@ export interface GoingOn {
 	isYourTurn?: true;
 	/** What the agent could be told, and of which version; without one, of the experiment. */
 	ask?: { sentence: string; version?: string };
+	/** Before a first version, the same in the original's row: decided once, so the two sides never differ (D43). */
+	row?: string;
+	/** Whose the turn is where it isn't the original's: the version to come. */
+	turnOf?: string;
 }
 
 const SMALL = "no one two three four five six seven eight nine ten".split(" ");
@@ -60,6 +65,7 @@ function atWork({
 		return {
 			what: `Starting ${name}`,
 			far: "",
+			row: "starting",
 			clock: { says: "for", since: start.startedAt },
 		};
 	const its = times.findLast((each) => each.at === at);
@@ -79,6 +85,7 @@ function atWork({
 		stage.unit ?? (doing.doing === "judging" ? "replays judged" : "replays");
 	return {
 		what: `${what}: ${count.done} of ${count.of} ${unit}`,
+		row: `${doing.doing === "judging" ? "judging" : "replaying"}: ${count.done} of ${count.of} ${unit}`,
 		far:
 			doing.doing === "waiting on the rate limit"
 				? "waiting on the rate limit"
@@ -115,6 +122,7 @@ export function goingOnIn(
 			? {
 					what: "Recording your app",
 					far: recordedWordsOf(experiment),
+					row: `recording: ${recordingWordsOf(experiment)}`,
 					clock: { says: "for", since: playing.since },
 				}
 			: {
@@ -126,6 +134,8 @@ export function goingOnIn(
 	if (turn || experiment.stage?.halt) return turn;
 	return isFirst ? beforeFirstVersion(experiment) : doneIn(experiment);
 }
+
+export const YourTurn = () => <span className="turn">Your turn</span>;
 
 interface NowLineProps {
 	experiment: OverviewExperiment;
@@ -156,7 +166,7 @@ function GoingOnWords(props: NowLineProps & { now: number }) {
 			data-component="NowLine"
 			data-testid="now-line"
 		>
-			{isYourTurn && <span className="turn">Your turn</span>}
+			{isYourTurn && <YourTurn />}
 			{clock && <Live />}
 			<b>{what}</b>
 			<span className="far">

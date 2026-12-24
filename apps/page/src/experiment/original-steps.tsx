@@ -85,7 +85,7 @@ export function OriginalSteps(props: {
 					yourTurn?.kind === "budget" ? "waits for a budget" : REPLAYS_WORDS,
 				judging:
 					areOriginalReplaysIn(experiment) && !questions.length
-						? "waits for the criteria"
+						? "waits for the rubric"
 						: "is each answer good?",
 			}}
 			next={

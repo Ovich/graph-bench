@@ -16,7 +16,7 @@
 .xp .now-line.your-turn {
 	background: var(--wait-bg);
 }
-.now-line .turn {
+.xp .turn {
 	flex: none;
 	padding: 1px 9px;
 	border-radius: 9px;
