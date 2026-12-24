@@ -49,8 +49,8 @@ import {
 	unjudgedLines,
 } from "./original-alone";
 import { Overview } from "./overview";
-import { shortList } from "./plan";
 import { rubricLines, rubricsOf } from "./rubric-history";
+import { shortList } from "./short-list";
 import { callShownLines, caseOf, shownLines } from "./show-case";
 import { stageTimeLine } from "./stage-times";
 import {

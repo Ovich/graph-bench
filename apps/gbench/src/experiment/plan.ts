@@ -2,18 +2,17 @@
 // questions, the steps nobody should replay for real, the models nobody agreed to pay for, and what a case costs.
 // Every fault at once, each at its line.
 import { existsSync, readFileSync } from "node:fs";
-import { basename, dirname, relative, resolve } from "node:path";
+import { dirname, relative, resolve } from "node:path";
 import type { ExperimentFile, StepName } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import {
 	type CaseRefusal,
-	Cases,
 	type CasesFound,
 	caseSourcesOf,
 	casesAsked,
 	NESTED_TASKS_NOT_KEPT,
 } from "../cases";
-import { Compare, caseStoreView } from "../compare";
+import { Compare } from "../compare";
 import { priceItText } from "../cost";
 import { RECORD_ON_LINE } from "../lib/command-lines";
 import { idsApart } from "../lib/ids-apart";
@@ -28,12 +27,14 @@ import type {
 } from "../records";
 import { Replay } from "../replay";
 import { VersionRefused, Versions } from "../versions";
-import { type FileFault, readExperimentFile } from "./experiment-file";
+import { readExperimentFile } from "./experiment-file";
 import { experimentAddress, stepText } from "./experiment-state";
-import type { FileLines } from "./file-lines";
+import { Faults, faultyFile } from "./file-faults";
 import { finalStepOf, questionsOf } from "./final-step";
 import { scriptPlacesOf, withPrograms } from "./question-programs";
+import { recordedSamples, stepsBetween } from "./recorded-steps";
 import { isAgreed } from "./replays";
+import { NAMES_SHOWN, shortList } from "./short-list";
 import {
 	emptyStoreRefusal,
 	noCaseLines,
@@ -85,7 +86,7 @@ export function planOf(
 		// left out while none was ever asked; then one emptied is one lost
 		...(held?.rubric.criteria.length ? given.unfilled : []),
 	];
-	if (!file) return faulty(path, faults);
+	if (!file) return faultyFile(path, faults);
 	const places = scriptPlacesOf(records, path);
 	const read = withPrograms(file, places);
 	const found = new Faults(read, lines, faults);
@@ -127,7 +128,7 @@ export function planOf(
 	const tried = triedLines(
 		found,
 		read,
-		recordedSamples(read, recorded, records, tasksOf),
+		recordedSamples(read, recorded.cases, records),
 		{ broken, places, ...(references ? { references } : {}) },
 	);
 	const original = originalLine(found, read, records, named, {
@@ -151,7 +152,7 @@ export function planOf(
 			next: [],
 		};
 	if (read.workOn.step && !runs.length && found.faults.length === 1) {
-		const { refused } = faulty(path, found.faults);
+		const { refused } = faultyFile(path, found.faults);
 		const isTrying =
 			read.read ||
 			read.readAtFinal ||
@@ -163,7 +164,7 @@ export function planOf(
 	}
 	if (found.faults.length)
 		return {
-			...faulty(path, found.faults),
+			...faultyFile(path, found.faults),
 			next: recordAgainLines(recorded.refused),
 		};
 	const questions = questionsOf(read);
@@ -289,62 +290,6 @@ function referenceLines(
 	];
 }
 
-/** Names told, a long list by its first ones and how many more. */
-const NAMES_SHOWN = 20;
-export const shortList = (names: readonly string[], most = NAMES_SHOWN) =>
-	names.length > most
-		? `${names.slice(0, most).join(", ")} and ${names.length - most} more`
-		: names.join(", ");
-
-function faulty(path: string, faults: readonly FileFault[]) {
-	const byLine = [...Map.groupBy(faults, ({ line }) => line)];
-	// V5-m8: the count heads the lines listed, faults sharing one said as such
-	const counted =
-		byLine.length === faults.length
-			? plural(faults.length, "fault")
-			: `${plural(faults.length, "fault")} on ${plural(byLine.length, "line")}`;
-	return {
-		refused: [
-			`${basename(path)}: ${counted}`,
-			// one line a place in the file, each of its reasons in it
-			...byLine
-				.sort(([one], [other]) => one - other)
-				.map(
-					([line, here]) =>
-						`  line ${line}: ${here.map(({ why }) => why).join("; ")}`,
-				),
-		].join("\n"),
-		// the same line again, once it is fixed
-		next: [],
-	};
-}
-
-/** The faults of one file, each at the line it stands on, under whoever decided it; and what is no fault, but told. */
-class Faults {
-	readonly facts: string[] = [];
-
-	constructor(
-		private readonly read: ExperimentFile,
-		private readonly lines: FileLines,
-		readonly faults: FileFault[],
-	) {}
-
-	/** A fault at a line when there is one to say; whether there was. */
-	atIf(line: string, why: string | undefined): boolean {
-		if (why) this.at(line, why);
-		return Boolean(why);
-	}
-
-	at(line: string, why: string, ...inside: string[]): void {
-		const { by } = this.read;
-		const keys = [by[inside.at(-1) ?? line] ?? by[line] ?? "agent", line];
-		this.faults.push({
-			line: this.lines.of([...keys, ...inside]),
-			why: `${[line, ...inside].join(" › ")}: ${why}`,
-		});
-	}
-}
-
 /** The steps the file names, held against those recorded; whether the one to improve is among them. */
 function stepFaults(
 	found: Faults,
@@ -389,28 +334,6 @@ function stepFaults(
 			`${final.step} never ran after ${workOn.step} in what is recorded: what is improved there may never be seen at the end`,
 		);
 	return true;
-}
-
-/** The steps of a run from one to a later one, both in; none when the later never ran after it. */
-function stepsBetween(
-	tasks: readonly TaskIoRecord[],
-	from: string,
-	to: string,
-): string[] | undefined {
-	const top = tasks.filter(
-		(task) => task.namespace === "" || task.node === from,
-	);
-	const first = top.find((task) => task.node === from);
-	const last =
-		first && top.find((task) => task.node === to && task.step >= first.step);
-	if (!first || !last) return undefined;
-	return [
-		...new Set(
-			top
-				.filter((task) => task.step >= first.step && task.step <= last.step)
-				.map((task) => task.node),
-		),
-	];
 }
 
 /** What is wrong with the checks and the readers, run on nothing: those that are. */
@@ -552,74 +475,6 @@ function triedLines(
 			...rest,
 		);
 		return [];
-	});
-}
-
-/** Each case's outputs as recorded, from the step worked on to the final one, as a replay of it would be read. */
-function recordedSamples(
-	{ workOn, final }: ExperimentFile,
-	{ cases }: CasesFound,
-	records: Records,
-	tasksOf: (run: RunRow) => TaskIoRecord[],
-): SampleRecord[] {
-	return cases.flatMap((found) => {
-		const { name, graph, sourceRun, taskId, input } = found;
-		const run = records.runs.get({ graphId: graph, name: sourceRun });
-		const tasks = run ? tasksOf(run) : [];
-		// a whole graph: every step's output, and its final state as a node named after it (store-capture §3)
-		const isWhole = Cases.isWholeGraph(found);
-		const own = isWhole ? 0 : tasks.findIndex((task) => task.taskId === taskId);
-		if (own < 0 || (isWhole && !run)) return [];
-		// a root's case: its nested graphs' calls too, as a replay of it holds them (T130)
-		const entry = isWhole ? records.entries.get(taskId) : undefined;
-		const store = caseStoreView(
-			found,
-			entry
-				? records.entries
-						.treeOf(entry)
-						.flatMap((each) => records.entries.storeOps(each))
-						.sort((one, other) => one.seq - other.seq)
-				: [],
-			{ thread_id: found.thread, run_id: run?.runId },
-		);
-		const last =
-			final && final.step !== workOn.step
-				? tasks.findIndex(
-						({ node, namespace }, at) =>
-							at > own && node === final.step && !namespace,
-					)
-				: own;
-		return [
-			{
-				id: name,
-				caseName: name,
-				version: "",
-				commit: "",
-				nodes: [
-					...(isWhole ? tasks : tasks.slice(own, last + 1 || own + 1))
-						.filter(({ result }) => result !== undefined)
-						.map(({ node, result }) => ({ node, output: result })),
-					// an app's invocation keeps no final state: nothing recorded to try a question on
-					...(isWhole && run?.values !== undefined
-						? [
-								{
-									node: graph,
-									output: run.values,
-									isFinalState: true as const,
-								},
-							]
-						: []),
-				],
-				sources: input,
-				calls: [],
-				cost: 0,
-				cache: { read: 0, write: 0 },
-				ms: 0,
-				at: "",
-				// T57, T70: a reader gets the store as in the draw, the recorded run's own calls on its seed
-				...(store ? { store } : {}),
-			},
-		];
 	});
 }
 
