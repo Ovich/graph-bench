@@ -169,6 +169,43 @@ test("F8: a budget and experiments that couldn't be read are said so, on the rep
 		b: { experiments: [], unreadable: { experiments: why } },
 	});
 	expect(oneHalf).toContain("couldn't be read");
-	expect(oneHalf).toContain("1 · 1 running · others couldn't be read");
+	expect(oneHalf).toContain("1 · others couldn't be read");
 	expect(oneHalf).not.toContain("no cap");
+});
+
+test("F12: an experiment not ended counts as running only where its own bench is up", () => {
+	const experimentsShown = (...states: ProjectEntry["state"][]) => {
+		const html = renderToStaticMarkup(
+			<RepositoryList
+				rows={repositoriesOf(
+					states.map((state, k) =>
+						entry({ key: `${k}`, folder: `C:\\JOBAPP\\f${k}`, state }),
+					),
+				)}
+				experiments={Object.fromEntries(
+					states.map((_, k) => [
+						`${k}`,
+						{
+							experiments: [
+								{ phase: "running" } as never,
+								{ phase: "ended" } as never,
+							],
+						},
+					]),
+				)}
+				actionsOf={() => null}
+			/>,
+		);
+		return [...html.matchAll(/<span>(\d+(?: · \d+ running)?)<\/span>/g)].map(
+			([, words]) => words,
+		);
+	};
+	expect(experimentsShown("stopped")).toEqual(["2"]);
+	expect(experimentsShown("running")).toEqual(["2 · 1 running"]);
+	// the repository's row, then each folder's line
+	expect(experimentsShown("stopped", "running")).toEqual([
+		"4 · 1 running",
+		"2",
+		"2 · 1 running",
+	]);
 });
