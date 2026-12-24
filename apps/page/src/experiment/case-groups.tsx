@@ -19,8 +19,9 @@ const isAnswered = ({ toReplay, onLaterRubric, readings }: PairRow) =>
 		readings.length > 0 &&
 		!readings.some(({ pending }) => pending));
 
-/** The cases as listed, group by group, each group in the order given. Where the version stands on one is said by it, as in
- * its squares; its pairs, read on their own, may be older. */
+/** The cases as listed, group by group, each group in the order given. Those of the wave at work stay together until it ends,
+ * judged or not, so that none moves (runs-cases-waves#D43). Where the version stands on another is said by it, as in its
+ * squares; its pairs, read on their own, may be older. */
 export function inGroups(
 	byCase: readonly CaseRows[],
 	pairs: readonly PairRow[],

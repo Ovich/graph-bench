@@ -124,9 +124,9 @@ export function StageTrack({
 	);
 }
 
-const namesOf = (version: string) => [
+const namesOf = (version: string, against = "original") => [
 	"start",
-	"original replays",
+	`${against} replays`,
 	`${version} replays`,
 	"judging",
 	"confirmation",
@@ -313,6 +313,8 @@ export const StepToCome = (props: { name: string; says: string }) => (
 export function StageSteps(props: {
 	stage: ExperimentStage;
 	version: string;
+	/** The version it is judged against, where that isn't the original. */
+	against?: string | undefined;
 	isJudgeAwaited?: boolean;
 	/** What confirmed it is what is open. */
 	confirmation?: ConfirmationOpen | undefined;
@@ -330,7 +332,7 @@ export function StageSteps(props: {
 			className={`stage-steps${toneOf(stage)}`}
 			data-component="StageSteps"
 		>
-			{namesOf(version).map((name, at, names) => (
+			{namesOf(version, props.against).map((name, at, names) => (
 				<StageBox
 					key={name}
 					{...{ stage, at, names, version, confirmation, shared }}

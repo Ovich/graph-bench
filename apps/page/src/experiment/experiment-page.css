@@ -1052,8 +1052,10 @@
 	gap: 2px 8px;
 	align-items: center;
 }
+/* twelve squares and their count stay on one line at 1536 beside the interval's head on one */
 .cases-tried > .case-cover {
 	flex: 1 1 40px;
+	gap: 2px;
 }
 /* as high before its result's tag as with it, as wide running as judged: the list stays as a wave goes on and ends */
 .cases-tried {

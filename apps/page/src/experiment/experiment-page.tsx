@@ -713,7 +713,8 @@ export function ExperimentPage(props: {
 			<NowLine
 				experiment={experiment}
 				offered={offered}
-				onOffered={() => offered && openByName(offered)}
+				shown={name}
+				onVersion={openByName}
 			/>
 			<div
 				className="xp-panels"

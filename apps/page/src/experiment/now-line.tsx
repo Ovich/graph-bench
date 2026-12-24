@@ -24,9 +24,11 @@ import { waveDone } from "./wave-done";
 import "./now-line.css";
 
 export interface GoingOn {
-	/** The version at work. */
+	/** The version it is about. */
 	version?: string;
 	what: string;
+	/** The same where another version is open. */
+	fromAnother?: string;
 	/** Beside it: how far. */
 	far: string;
 	/** What its clock counts, and from when, ISO; none at rest. */
@@ -104,6 +106,9 @@ function atWork(experiment: OverviewExperiment): GoingOn | undefined {
 	return {
 		...its,
 		what: `${at === 4 ? "Confirming" : "Replaying"} ${name}${version && at !== 4 ? casesRunOf(version) : ""}: ${far}`,
+		...(version && !version.original && at !== 4
+			? { fromAnother: `${name} has started: ${far}` }
+			: {}),
 		row: `replaying: ${far}`,
 		far: what === "replaying" ? "" : what,
 		clock,
@@ -127,6 +132,7 @@ function doneIn(experiment: OverviewExperiment): GoingOn | undefined {
 	if (!done) return undefined;
 	const { what, rest, sentence, version } = done;
 	return {
+		version,
 		what,
 		far: rest,
 		...(sentence ? { ask: { sentence, version } } : {}),
@@ -170,7 +176,9 @@ interface NowLineProps {
 	experiment: OverviewExperiment;
 	/** A version that started while something was read, and the way to it (runs-cases-waves#D40). */
 	offered?: string | undefined;
-	onOffered?: () => void;
+	/** The version open: the line speaking of another one ends in the way to that one. */
+	shown?: string | undefined;
+	onVersion?: (name: string) => void;
 }
 
 export const NowLine = (props: NowLineProps) =>
@@ -185,12 +193,15 @@ const Ticking = (props: NowLineProps) => (
 );
 
 function GoingOnWords(props: NowLineProps & { now: number }) {
-	const { offered } = props;
+	const { offered, shown } = props;
 	const goingOn = goingOnIn(props.experiment, props.now);
 	if (!goingOn && !offered) return null;
-	const { what = "", far = "", clock, isYourTurn, ask } = goingOn ?? {};
-	// the one offered is what goes on: said once, the way to it beside its count and its clock
-	const isItsWork = offered !== undefined && goingOn?.version === offered;
+	const { far = "", clock, isYourTurn, ask } = goingOn ?? {};
+	const spokenOf = goingOn?.version;
+	const other = offered ?? (shown && spokenOf !== shown ? spokenOf : undefined);
+	// said once, the way to it beside its count and its clock
+	const isAboutOther = other !== undefined && other === spokenOf;
+	const what = (isAboutOther && goingOn?.fromAnother) || goingOn?.what;
 	return (
 		<p
 			className={`now-line${clock ? "" : isYourTurn ? " your-turn" : " rest"}`}
@@ -210,11 +221,15 @@ function GoingOnWords(props: NowLineProps & { now: number }) {
 					.join(" · ")}
 			</span>
 			{ask && <Ask n={props.experiment.n} {...ask} />}
-			{offered && (
+			{other && (
 				<span className="now-started" data-testid="version-started">
-					{!isItsWork && `${offered} has started `}
-					<button type="button" className="xp-link" onClick={props.onOffered}>
-						go to {offered}
+					{offered && !isAboutOther && `${offered} has started `}
+					<button
+						type="button"
+						className="xp-link"
+						onClick={() => props.onVersion?.(other)}
+					>
+						go to {other}
 					</button>
 				</span>
 			)}

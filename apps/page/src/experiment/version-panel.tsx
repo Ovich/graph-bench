@@ -354,6 +354,7 @@ export function VersionPanel(props: {
 				<StageSteps
 					stage={stage}
 					version={name}
+					against={shown?.against}
 					isJudgeAwaited={judgingOf(experiment, name) === "waiting for a judge"}
 					confirmation={
 						timed?.isConfirming && timed.judgedAt

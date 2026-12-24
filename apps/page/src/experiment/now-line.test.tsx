@@ -153,6 +153,10 @@ test("a version's replays say on which cases: how many of all, then how many mor
 		],
 		inRound: Array.from({ length: of }, (_, at) => `r${at}`),
 	});
+	// one of the two judged already
+	expect(on({ ...round(1, 1), inRound: ["r1", "r2"], waves: [] })).toStartWith(
+		"Replaying v3 on 2 of 12 cases:",
+	);
 	expect(on(round(2))).toBe("Replaying v3 on 2 of 12 cases: 7 of 24 replays");
 	// more replays of cases that stay judged
 	expect(on({ ...round(0, 2), inRound: ["r1", "r2"] })).toBe(
@@ -175,7 +179,7 @@ test("a version's replays say on which cases: how many of all, then how many mor
 test("D40: a version started while something is read is offered on the line, beside what goes on, or alone", () => {
 	const offered = (its: OverviewExperiment) =>
 		renderToStaticMarkup(
-			<NowLine experiment={its} offered="v4" onOffered={() => {}} />,
+			<NowLine experiment={its} offered="v4" onVersion={() => {}} />,
 		)
 			.replace(/<[^>]+>/g, " ")
 			.replace(/\s+/g, " ")
@@ -189,8 +193,32 @@ test("D40: a version started while something is read is offered on the line, bes
 			...atWork("replaying", { on: "v4", done: 1, of: 6 }),
 			versions: [...experiment.versions, versionNamed("v4")],
 		}),
-	).toBe("Replaying v4: 1 of 6 replays for 1:15 go to v4");
+	).toBe("v4 has started: 1 of 6 replays for 1:15 go to v4");
 	expect(offered({ ...experiment, phase: "ended" })).toBe(
 		"v4 has started go to v4",
 	);
+});
+
+test("D43: the line about another version than the one open ends in the way to it, however long that one has run; about the one open, not", () => {
+	const on = (what: NowDoing["what"], shown?: string) =>
+		renderToStaticMarkup(
+			<NowLine
+				experiment={atWork(what, { done: 1, of: 6 })}
+				shown={shown}
+				onVersion={() => {}}
+			/>,
+		)
+			.replace(/<[^>]+>/g, " ")
+			.replace(/\s+/g, " ")
+			.trim();
+	expect(on("replaying", "v1")).toBe(
+		"v3 has started: 1 of 6 replays for 1:15 go to v3",
+	);
+	expect(on("judging", "v1")).toBe(
+		"Judging v3: 1 of 6 replays for 1:15 go to v3",
+	);
+	for (const shown of ["v3", undefined])
+		expect(on("replaying", shown)).toBe(
+			"Replaying v3: 1 of 6 replays for 1:15",
+		);
 });

@@ -133,7 +133,7 @@ export interface StageTimeLeft {
 /** One stage of the track as its records time it (T149); a time not recorded (older records) is absent, never guessed. */
 export interface StageTimes {
 	at: 1 | 2 | 3 | 4;
-	/** `original replays`, `v3 replays`, `judging`, `confirmation`: the names the track's boxes carry. */
+	/** `original replays` (`v1 replays`, for a version judged against it), `v3 replays`, `judging`, `confirmation`: the names the track's boxes carry. */
 	name: string;
 	done: number;
 	of: number;

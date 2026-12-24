@@ -182,14 +182,17 @@ function stageOf(
 	version: string,
 	isUnderway: boolean,
 	{
-		originalReplays,
+		against,
+		besideReplays,
 		linesBegan = [],
 		byWave = {},
 		firstAskedAt,
 		judgedIn,
 	}: {
-		/** On its cases, beside it. */
-		originalReplays?: Standing | undefined;
+		/** The version it is judged against, where that isn't the original. */
+		against?: string | undefined;
+		/** Those of what it is judged against, on its cases. */
+		besideReplays?: Standing | undefined;
 		linesBegan?: readonly number[];
 		byWave?: ReturnType<typeof byWaveOf>;
 		firstAskedAt?: string | undefined;
@@ -200,17 +203,17 @@ function stageOf(
 	const since = isUnderway ? lastMoveOf(standing) : undefined;
 	// T149: each stage of the track begun so far, timed by its records; T150: the one under way its time left
 	const timed = [
-		...(originalReplays && standing.at !== 1 ? [originalReplays] : []),
+		...(besideReplays && standing.at !== 1 ? [besideReplays] : []),
 		...standing.track,
 		standing,
 	].map((each) =>
 		stageTimesOf(
 			{
 				...each,
-				name: stageNameOf(each.at, version),
+				name: stageNameOf(each.at, version, against),
 				lineBegan: Work.began(records),
 				linesBegan,
-				...(each === originalReplays ? { besideFrom: firstAskedAt } : {}),
+				...(each === besideReplays ? { besideFrom: firstAskedAt } : {}),
 			},
 			isUnderway && each === standing,
 		),
@@ -222,7 +225,7 @@ function stageOf(
 	const own = [...standing.track, standing].find(({ at }) => at <= 2);
 	const start = startTimesOf(
 		own?.timed,
-		originalReplays?.timed,
+		besideReplays?.timed,
 		linesBegan,
 		// with replays reused from before there is no first one to wait for
 		isUnderway && !own?.done ? Work.began(records) : undefined,
@@ -500,19 +503,22 @@ function experimentShown(
 	const isAgainstOriginal = (version: string) =>
 		version !== originalName &&
 		referenceOf(records, record, version) === originalName;
-	// the original on a version's cases; of one judged against another, on those it was asked itself
-	const originalReplaysOf = (version: string) => {
+	// what a version is judged against, on its cases: another version only has those it was asked itself, never sent for it
+	const besideReplaysOf = (version: string) => {
 		if (originalName === undefined || version === originalName)
 			return undefined;
 		const its = wantedOf(record.setup, version);
-		const wanted = isAgainstOriginal(version)
-			? its
-			: new Map(
-					[...wantedOf(record.setup, originalName)].filter(([name]) =>
-						its.has(name),
-					),
-				);
-		return replaysStandingOf(records, record, originalName, wanted, 1);
+		const beside = referenceOf(records, record, version);
+		const wanted =
+			beside === originalName
+				? its
+				: new Map(
+						[...wantedOf(record.setup, beside)].flatMap(([name, replays]) => {
+							const compared = Math.min(replays, its.get(name) ?? 0);
+							return compared ? [[name, compared] as const] : [];
+						}),
+					);
+		return replaysStandingOf(records, record, beside, wanted, 1);
 	};
 	const namedNow = isUnderway ? Work.namedNow(records) : [];
 	// W-5: a line that names no version yet (its version being made, its server starting) stands as the records do, never
@@ -545,7 +551,7 @@ function experimentShown(
 			(namedNow.includes(original) && isLeft(its)) ||
 			namedNow.some((version) => {
 				const beside = isAgainstOriginal(version)
-					? originalReplaysOf(version)
+					? besideReplaysOf(version)
 					: undefined;
 				return beside && isLeft(beside);
 			}) ||
@@ -644,7 +650,8 @@ function experimentShown(
 					stopped ||
 					name === haltedName)
 					? stageOf(records, standing, name, isWorkedOn, {
-							originalReplays: originalReplaysOf(name),
+							against: against === originalName ? undefined : against,
+							besideReplays: besideReplaysOf(name),
 							linesBegan: replayLinesBegan,
 							byWave: byWaveOf(
 								records,

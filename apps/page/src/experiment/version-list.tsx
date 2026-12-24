@@ -200,12 +200,13 @@ const VersionName = ({ experiment, version }: Shown) => (
 	</span>
 );
 
-/** The squares go over more lines before they take the interval's room; the result's holds the widest word. */
-const CASES = { least: 76, most: 320, givesWay: 1 };
-const INTERVAL = { fills: true, least: 87 };
-const RESULT = { width: 118, least: 92, givesWay: 2 };
+/** The interval's head on one line, but where the list is too narrow for it. */
+const INTERVAL = { fills: true, width: 133, least: 87, givesWay: 4 };
+const RESULT = { width: 118, least: 92, givesWay: 1 };
+/** The squares go over more lines before they take the interval's room. */
+const CASES = { least: 76, most: 320, givesWay: 2 };
 /** With what it is read against beside it, where one is not against the original; under it in a narrow list. */
-const RESULT_AGAINST = { ...RESULT, width: 192 };
+const RESULT_AGAINST = { ...RESULT, width: 192, givesWay: 3 };
 
 export const versionColumnsOf = (
 	experiment: OverviewExperiment,

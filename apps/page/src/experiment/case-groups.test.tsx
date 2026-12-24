@@ -78,6 +78,10 @@ test("the wave at work first, then those judged, then those replayed or asked an
 		["judged", "r1", "r2", "r3"],
 		["not judged", "r4"],
 	]);
+	// one of the wave judged before it ends stays with the wave
+	expect(
+		inGroups(byCase, pairs, ["r1", "r2"], new Map([["r1", "judged"]]))[0],
+	).toEqual({ stand: "in this wave", byCase: byCase.slice(0, 2) });
 	expect(listedIn(inGroups(byCase, pairs, ["r3"])).map(({ id }) => id)).toEqual(
 		["p3", "p1", "p2", "p4"],
 	);
