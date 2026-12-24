@@ -4,6 +4,7 @@ import type { GraphMark, RunStatus } from "@graph-bench/contracts";
 import {
 	payloadOf,
 	pendingInterruptOf,
+	type Run,
 	RunStream,
 	type ServerConnection,
 	ServerRefused,
@@ -158,6 +159,24 @@ type RunEnding = {
 	text: string;
 };
 
+/**
+ * The run, ended on the server, when a later one was sent on its thread: what the thread says is then the later one's,
+ * busy while it answers (runs-cases-waves#D3).
+ */
+async function endedBeforeNextTurn(
+	server: ServerConnection,
+	{ threadId, runId }: FollowedRun,
+): Promise<Run | undefined> {
+	const runs = await ServerRuns.list(server, threadId).catch(() => []);
+	const own = runs.find((run) => run.run_id === runId);
+	return own &&
+		runs.at(-1) !== own &&
+		own.status !== "running" &&
+		own.status !== "pending"
+		? own
+		: undefined;
+}
+
 /** What the thread says once the run's stream ended: interrupted (read from the thread, #1128), failed, or done. */
 export async function runEndingOf(
 	server: ServerConnection,
@@ -168,12 +187,25 @@ export async function runEndingOf(
 		interrupt?: { kind: "static" | "dynamic"; node: string; payload?: unknown };
 	}
 > {
-	const [thread, threadState] = await Promise.all([
+	const [thread, threadState, passed] = await Promise.all([
 		Threads.get(server, run.threadId),
 		Threads.state(server, run.threadId),
+		endedBeforeNextTurn(server, run),
 	]);
 	const pending = pendingInterruptOf(thread, threadState, run.startedAtNode);
 	const address = `${run.graphId}/${run.name}`;
+	if (passed) {
+		const failure =
+			streamError ??
+			(passed.status === "error" || passed.status === "timeout"
+				? `the server ended it as ${passed.status}`
+				: undefined);
+		return {
+			status: failure ? "error" : "success",
+			threadStatus: "idle",
+			text: `run ${address} ${failure ? `failed: ${failure}` : "succeeded"}`,
+		};
+	}
 	if (thread.status === "busy")
 		return {
 			status: "running",

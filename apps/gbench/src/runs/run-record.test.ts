@@ -56,10 +56,12 @@ const fakeServer = Bun.serve({
 const home = mkdtempSync(join(tmpdir(), "gbench-runs-"));
 const folder = join(home, "project");
 mkdirSync(folder);
-const clock = () => new Date("2026-12-04T10:00:10Z");
+let nowIso = "2026-12-04T09:58:00Z";
+const clock = () => new Date(nowIso);
 const records = Records.open(folder, { home, clock });
 // recording#D3: an outside run is kept only while the bench records
 records.recordings.start();
+nowIso = "2026-12-04T10:00:10Z";
 afterAll(() => {
 	fakeServer.stop(true);
 	records.close();

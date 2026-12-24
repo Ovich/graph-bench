@@ -82,7 +82,7 @@ for (const { graphId, url, variable } of examples) {
 			expect((await Threads.get(server, thread.thread_id)).status).toBe("idle");
 			const runs = await Runs.list(server, thread.thread_id);
 			expect(runs.map((run) => run.status)).toEqual(["success", "success"]);
-			const lastRunId = runs[0]?.run_id ?? "";
+			const lastRunId = runs.at(-1)?.run_id ?? "";
 			expect((await Runs.get(server, thread.thread_id, lastRunId)).status).toBe(
 				"success",
 			);
