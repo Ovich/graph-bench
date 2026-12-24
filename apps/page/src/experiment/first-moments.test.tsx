@@ -382,6 +382,11 @@ test("its cases: counted as they are played, not replayed yet, in and not judged
 	for (const moment of MOMENTS.slice(0, MOMENTS.indexOf("judge")))
 		expect(htmlAt(moment)).not.toMatch(/CaseFilters|CaseOrder|CasesBand/);
 	expect(casesAt("judge")).toContain("case its replays says- the- date");
+	// what the answers are of, under its name, from its judging on
+	const isAgainstItself = MOMENTS.map((each) =>
+		htmlAt(each).includes("<span>against itself</span>"),
+	);
+	expect(isAgainstItself.indexOf(true)).toBe(MOMENTS.indexOf("judge"));
 	expect(casesAt("budget")).toContain(
 		"“Where is my order?” · 3 runs in its thread · recorded",
 	);

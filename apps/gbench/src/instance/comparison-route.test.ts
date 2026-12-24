@@ -147,6 +147,20 @@ test("the original before any replay: every case recorded is one of its own, cou
 	expect(conversations).toBe(cases.length);
 });
 
+test("the original asked on 3 of 12 cases: the count is of those 3, replayed or to come", async () => {
+	const shop = shopWith();
+	await shop.start();
+	await shop.tryIt("original", { cases: "3" });
+	const { pairs, cases, conversations } = (await versionReplaysResponse(
+		shop.records,
+		"1",
+		"original",
+	).json()) as ComparisonDetail;
+	expect(cases).toHaveLength(12);
+	expect(new Set(pairs.map((row) => row.case)).size).toBe(3);
+	expect(conversations).toBe(3);
+});
+
 test("a version finished with: both outputs of the final step; replays made to confirm it are no pair of its replays; the questions first asked are named", async () => {
 	const atFinal = `  at the final step:
     read: sent

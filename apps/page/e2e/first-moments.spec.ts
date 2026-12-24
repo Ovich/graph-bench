@@ -1,9 +1,10 @@
-import type { InstanceState } from "@graph-bench/contracts";
+import type { InstanceState, OverviewExperiment } from "@graph-bench/contracts";
 import { expect, test } from "@playwright/test";
 import {
 	type FirstMoment,
 	firstMoment,
 	MOMENTS,
+	type Moment,
 } from "../src/experiment/first-moments.fixture";
 import { openedOn, overOf, pictureOf, VIEWPORTS } from "./moments-page";
 
@@ -101,6 +102,182 @@ test("each moment before a version, from the project with no experiment on: the 
 						});
 					}
 				}
+		},
+		undefined,
+		answerAt(() => moment),
+	);
+});
+
+/** What is said at each state from install to the first version judged, those between two moments too: drafted, the rubric
+ * written and nothing asked yet, a line stopped, v1 there and not judged. */
+const statesOnTheWay = (): { at: string; is: FirstMoment; says: string }[] => {
+	const goal = firstMoment("goal");
+	const ask = firstMoment("ask");
+	const ready = firstMoment("ready");
+	const [judging] = firstMoment("judge").overview.experiments;
+	const withExperiment = (
+		moment: FirstMoment,
+		more: Partial<OverviewExperiment>,
+	): FirstMoment => ({
+		...moment,
+		overview: {
+			experiments: moment.overview.experiments.map((each) => ({
+				...each,
+				...more,
+			})),
+		},
+	});
+	const [opened] = goal.overview.experiments;
+	const [judged] = ready.overview.experiments;
+	const stopped = {
+		at: 1 as const,
+		words: "",
+		halt: {
+			cause: "original stopped, 3 replays in a row failed: r4",
+			who: "agent" as const,
+		},
+	};
+	const moment = (at: Moment, says: string) => ({
+		at,
+		is: firstMoment(at),
+		says,
+	});
+	return [
+		moment("installed", "Tell your agent what should get better"),
+		{
+			at: "drafted",
+			is: {
+				...firstMoment("installed"),
+				overview: {
+					experiments: [],
+					setups: [
+						{
+							file: "experiments/support.yaml",
+							graph: "support",
+							goal: opened?.question ?? "",
+							at: opened?.at ?? "",
+							done: 1,
+							questions: { written: 0, of: 1 },
+						},
+					],
+				},
+			},
+			says: "Experiment drafted",
+		},
+		moment("goal", "Experiment opened"),
+		moment("play", "Recording your app"),
+		moment("budget", "Tell your agent how much it may spend."),
+		moment("replay", "Replaying the original"),
+		{
+			at: "stopped",
+			is: withExperiment(firstMoment("replay"), {
+				now: undefined,
+				stage: stopped,
+			}),
+			says: "Stopped",
+		},
+		moment("ask", "Next: the rubric"),
+		{
+			at: "rubric written",
+			is: withExperiment(ask, { questions: judging?.questions ?? [] }),
+			says: "Next: judging the original",
+		},
+		moment("judge", "Judging"),
+		moment("ready", "Done: the original is judged"),
+		{
+			at: "v1 there, not judged",
+			is: withExperiment(ready, {
+				nextToCome: undefined,
+				versions: [
+					...(judged?.versions ?? []),
+					{
+						name: "v1",
+						original: false,
+						commit: "b52d0f3bbbb",
+						unjudged: true,
+					},
+				],
+			}),
+			says: "Next: judging v1",
+		},
+	];
+};
+
+test("the screen left open from install to v1: at every state the line, a word in the original's row, the panels' top where it was", async ({
+	page,
+}) => {
+	const states = statesOnTheWay();
+	let shown = states[0]?.is ?? firstMoment("installed");
+	let seq = 1;
+	await openedOn(
+		page,
+		async (url) => {
+			await page.route("**/api/live", (route) =>
+				route.fulfill({
+					contentType: "text/event-stream",
+					body: `retry: 200\ndata: {"seq":${seq}}\n\n`,
+				}),
+			);
+			for (const viewport of VIEWPORTS) {
+				await page.setViewportSize(viewport);
+				shown = states[0]?.is ?? shown;
+				await page.goto("about:blank");
+				await page.goto(`${url}#experiments`);
+				const line = page.getByTestId("now-line");
+				const panels = page.locator(".xp-panels");
+				let top: number | undefined;
+				for (const { at, is, says } of states) {
+					shown = is;
+					seq++;
+					const where = `${at} ${viewport.width}`;
+					await expect(line, where).toContainText(says);
+					await page.screenshot({
+						path: pictureOf(
+							`way-${at.replaceAll(/\W+/g, "-")}-${viewport.width}`,
+						),
+					});
+					const box = await panels.boundingBox();
+					top ??= box?.y;
+					expect(box?.y, where).toBe(top);
+					if (!at.startsWith("v1"))
+						await expect(
+							page.locator('[data-component="OriginalSays"] b'),
+							where,
+						).not.toBeEmpty();
+				}
+			}
+		},
+		undefined,
+		answerAt(() => shown),
+	);
+});
+
+test("a case recorded while the screen is open comes last, those there keep their places", async ({
+	page,
+}) => {
+	let moment = firstMoment("play");
+	let seq = 1;
+	await openedOn(
+		page,
+		async (url) => {
+			await page.route("**/api/live", (route) =>
+				route.fulfill({
+					contentType: "text/event-stream",
+					body: `retry: 200\ndata: {"seq":${seq}}\n\n`,
+				}),
+			);
+			await page.goto(`${url}#exp:1`);
+			const cases = page.locator('[data-component="NodeCases"]');
+			await expect(cases).toContainText("2 cases");
+			moment = firstMoment("budget");
+			seq = 2;
+			await expect(cases).toContainText("3 cases");
+			const words = await cases.innerText();
+			const places = ["Where is my order?", "charged twice", "the address"].map(
+				(opens) => words.indexOf(opens),
+			);
+			expect(places).toEqual([...places].sort((one, other) => one - other));
+			expect(places[0]).toBeGreaterThan(0);
 		},
 		undefined,
 		answerAt(() => moment),

@@ -1100,7 +1100,9 @@ test("the original opened: the app as it is, its four steps, its own answers wit
 		/>,
 	);
 	const said = textOf(html);
-	expect(said).toStartWith("original your app as it is today × judged");
+	expect(said).toStartWith(
+		"original your app as it is today × against itself judged",
+	);
 	expect(said).toMatch(
 		/judged 18 Dec, 11:00 your app not seen yet cases 6 recorded original replays done/,
 	);

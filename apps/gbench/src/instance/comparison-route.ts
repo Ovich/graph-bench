@@ -498,10 +498,8 @@ export function versionReplaysResponse(
 		cases,
 		...(isAlone ? {} : untriedField(records, Number(n), version ?? "")),
 		...(Object.keys(answers).length ? { answers } : {}),
-		// the original's list has the cases it was not asked for too, one a conversation
-		conversations:
-			conversations +
-			(isAlone ? cases.filter(({ pairs }) => pairs === 0).length : 0),
+		// the original asked on none yet lists every case recorded, one a conversation
+		conversations: isAlone && !rows.length ? cases.length : conversations,
 	};
 	return Response.json(detail);
 }

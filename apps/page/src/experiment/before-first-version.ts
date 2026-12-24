@@ -1,9 +1,13 @@
 // What an experiment is at before its first version, said in its head's line in one of its three looks: the person's turn,
 // what goes on, what is next (runs-cases-waves#D36). Nothing here says that anybody will do something.
-import type { OverviewExperiment } from "@graph-bench/contracts";
+import type {
+	ExperimentSetup,
+	OverviewExperiment,
+	OverviewVersion,
+} from "@graph-bench/contracts";
 import { CENT, countOf, estimateOf } from "../lib/amount-words";
 import type { GoingOn } from "./now-line";
-import { isDoneAt, JUDGING, ORIGINAL_REPLAYS } from "./stage";
+import { isDoneAt, JUDGING, ORIGINAL_REPLAYS, shortCauseOf } from "./stage";
 
 /** What the experiment's screen shows while a project has none: its place, empty. */
 export const NO_EXPERIMENT: OverviewExperiment = {
@@ -20,10 +24,29 @@ export const NO_EXPERIMENT: OverviewExperiment = {
 	comparisons: [],
 };
 
+/** The project's first, drafted: what the same screen shows of it until it opens. Without its goal there is none yet. */
+export const draftedFirst = ({
+	goal,
+	graph,
+	at,
+}: ExperimentSetup): OverviewExperiment =>
+	goal ? { ...NO_EXPERIMENT, question: goal, step: graph, at } : NO_EXPERIMENT;
+
 /** The original alone: no version joined yet. */
 export const isBeforeFirstVersion = ({
 	versions,
 }: OverviewExperiment): boolean => versions.every(({ original }) => original);
+
+/** No version judged yet, whatever was tried. */
+export const isBeforeFirstResult = ({
+	versions,
+	comparisons,
+}: OverviewExperiment): boolean =>
+	!versions.some(
+		({ original, result }) =>
+			!original &&
+			comparisons.some(({ n, judgedAt }) => n === result && judgedAt),
+	);
 
 /** What the original is, before a version and beside it. */
 export const ORIGINAL_WORDS = "your app as it is today";
@@ -34,6 +57,10 @@ export const isRecordingAt = (
 	now: number,
 ): boolean =>
 	playing !== undefined && !(playing.until && Date.parse(playing.until) <= now);
+
+/** The version tried last; the original before any. */
+const newestOf = ({ versions }: OverviewExperiment): OverviewVersion =>
+	versions.at(-1) ?? { name: "original", original: true, commit: "" };
 
 const originalStageOf = ({ versions }: OverviewExperiment) =>
 	versions.find(({ original }) => original)?.stage;
@@ -120,7 +147,9 @@ export function budgetAwaited({
 export function personsTurnIn(
 	experiment: OverviewExperiment,
 ): GoingOn | undefined {
-	const { yourTurn, stage, nextToCome = "v1" } = experiment;
+	const { yourTurn, stage } = experiment;
+	const { name, original } = newestOf(experiment);
+	const nextToCome = experiment.nextToCome ?? (original ? "v1" : name);
 	if (yourTurn)
 		return personsTurn(yourTurn, countOf(experiment.recorded, "case"));
 	if (stage?.halt?.who !== "person") return undefined;
@@ -144,10 +173,19 @@ export function personsTurnIn(
 	};
 }
 
-/** Said while nothing is at work on it, nothing is played and nobody's turn is awaited. */
-export function beforeFirstVersion(
-	experiment: OverviewExperiment,
-): GoingOn | undefined {
+/** Over with no version judged: what it came to. */
+export function endedWithoutResult(experiment: OverviewExperiment): GoingOn {
+	const { name, original } = newestOf(experiment);
+	return {
+		what: "Ended",
+		far: original ? "No version was tried." : `${name} was not judged.`,
+		row: "ended, no version tried",
+	};
+}
+
+/** Said until a first version is judged, while nothing is at work on it, nothing is played and nobody's turn is awaited: there
+ * is always something, so that the line never leaves. */
+export function beforeFirstResult(experiment: OverviewExperiment): GoingOn {
 	if (experiment === NO_EXPERIMENT)
 		return {
 			isYourTurn: true,
@@ -156,7 +194,15 @@ export function beforeFirstVersion(
 			ask: { sentence: "Use graph-bench to make this better in my app: …" },
 			row: "waits for what should get better",
 		};
-	const { recorded, cases, questions, nextToCome, noCase } = experiment;
+	if (experiment.n === NO_EXPERIMENT.n)
+		return {
+			what: "Experiment drafted",
+			far: "Your agent opens it next.",
+			row: "drafted, not opened yet",
+		};
+	const { recorded, noCase, questions, cases } = experiment;
+	// with no rubric a version may come next too, the original replayed alone
+	const nextToCome = questions.length ? experiment.nextToCome : undefined;
 	if (!recorded)
 		return {
 			what: "Experiment opened",
@@ -165,34 +211,86 @@ export function beforeFirstVersion(
 				? "No case yet."
 				: "No case yet. A case is one recorded run of your app, started by your agent or by you.",
 		};
-	if (areOriginalReplaysIn(experiment)) {
-		if (!questions.length)
-			return {
+	const cause = experiment.stage?.halt?.cause;
+	if (cause)
+		return {
+			what: "Stopped",
+			// `v1 stopped, 3 replays in a row failed`: said once
+			far: shortCauseOf(cause).replace(/^\S+ stopped, /, ""),
+			row: nextToCome ? judgedWordsOf(experiment) : "stopped",
+		};
+	if (nextToCome)
+		return {
+			what: `Done: the original is judged on ${countOf(cases || recorded, "case")}.`,
+			far: `Next is ${nextToCome}: your agent makes one change.`,
+			row: judgedWordsOf(experiment),
+		};
+	return isBeforeFirstVersion(experiment)
+		? originalAtRest(experiment)
+		: versionAtRest(experiment);
+}
+
+/** The original's replays, or their judging, not begun or left part way. */
+function originalAtRest(experiment: OverviewExperiment): GoingOn {
+	const { recorded, cases, questions } = experiment;
+	const stopped = stoppedPartWay(originalStageOf(experiment));
+	if (stopped)
+		return { ...stopped, row: `${stopped.what.toLowerCase()}: ${stopped.far}` };
+	if (!areOriginalReplaysIn(experiment)) {
+		const fresh = recorded - cases;
+		const waiting =
+			fresh > 0 ? countOf(fresh, "new case") : countOf(recorded, "case");
+		return {
+			what: waiting,
+			far: "not replayed yet",
+			row: `${waiting}, not replayed yet`,
+		};
+	}
+	const replays = countOf(originalReplaysOf(experiment), "replay");
+	return questions.length
+		? {
+				what: "Next: judging the original",
+				far: "The rubric is written, the replays below are not judged yet.",
+				row: `${replays}, not judged yet`,
+			}
+		: {
 				what: "Next: the rubric",
 				far: "Your agent writes the criteria from the outputs below. You can read them and change them.",
-				row: `${countOf(originalReplaysOf(experiment), "replay")}, no rubric yet`,
+				row: `${replays}, no rubric yet`,
 			};
-		const { at, done = 0, of = 0 } = originalStageOf(experiment) ?? {};
-		if (!nextToCome && at === JUDGING && done < of)
-			return {
+}
+
+/** The same of a version tried, none judged yet. */
+function versionAtRest(experiment: OverviewExperiment): GoingOn {
+	const { name: version, stage } = newestOf(experiment);
+	const stopped = stoppedPartWay(stage);
+	if (stopped) return { version, ...stopped };
+	return experiment.questions.length
+		? {
+				version,
+				what: `Next: judging ${version}`,
+				far: "Not judged on this rubric yet.",
+			}
+		: {
+				version,
+				what: "Next: the rubric",
+				far: `${version} is judged once it is written.`,
+			};
+}
+
+/** What was begun and left with some of it to do. */
+function stoppedPartWay(
+	stage: OverviewVersion["stage"],
+): Pick<GoingOn, "what" | "far"> | undefined {
+	const { at, done = 0, of = 0 } = stage ?? {};
+	if (done >= of) return undefined;
+	return at === JUDGING
+		? {
 				what: "Judging stopped",
 				far: `${done} of ${countOf(of, "replay")} judged`,
-				row: `judging stopped: ${done} of ${countOf(of, "replay")} judged`,
-			};
-		return nextToCome
-			? {
-					what: `Done: the original is judged on ${countOf(cases || recorded, "case")}.`,
-					far: `Next is ${nextToCome}: your agent makes one change.`,
-					row: judgedWordsOf(experiment),
-				}
-			: undefined;
-	}
-	const fresh = recorded - cases;
-	return fresh > 0
-		? {
-				what: countOf(fresh, "new case"),
-				far: "not replayed yet",
-				row: `${countOf(fresh, "new case")}, not replayed yet`,
 			}
-		: undefined;
+		: {
+				what: "Replays stopped",
+				far: `${done} of ${countOf(of, "replay")} in`,
+			};
 }
