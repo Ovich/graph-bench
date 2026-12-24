@@ -126,7 +126,7 @@ const listColumns = (now: number): ListColumn[] => [
 		key: "size",
 		head: "Size",
 		givesWay: 1,
-		width: 200,
+		width: 180,
 		least: 80,
 		cell: (experiment) => (
 			<span className="pl-quiet">{sizeWords(experiment)}</span>

@@ -34,6 +34,10 @@
 .pl-quiet {
 	color: var(--mute);
 }
+/* `25 of 25 cases · 4 questions` whole in the column's width */
+[data-component="ProjectList"] .dg-row > :nth-child(5) {
+	padding-right: 0;
+}
 [data-component="ProjectList"] .better {
 	color: var(--ok);
 }
