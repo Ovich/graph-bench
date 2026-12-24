@@ -318,7 +318,7 @@ export function VersionPanel(props: {
 									</button>
 								))
 							) : (
-								// against itself, or read before any judge: there is no other side to choose
+								// read before any judge: there is no other side to choose
 								<button
 									type="button"
 									aria-pressed="true"
