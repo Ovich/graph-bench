@@ -4,10 +4,24 @@
 // compiling a graph on its first read (SH-MJ1). With `answers` it is one whose graph `shop` (nodes plan, write, send) replies
 // in the name its run's config gives, and replies nothing to a run without one; an input's `fail` makes its run throw that,
 // and a thread's history is its last run's one final state (T83).
+import { appendFileSync, existsSync } from "node:fs";
+
 const [port, mode, slowMs] = process.argv.slice(2);
 if (mode === "crash") {
+	appendFileSync("starts.txt", "crash\n");
 	console.error("fake server: cannot load graph agent_js");
 	process.exit(1);
+}
+// one whose first start, or each, ends as langgraph_api's does on Windows, reading its core's address as it is written
+if (mode === "address-race" || mode === "address-race-once") {
+	const isFirst = !existsSync("starts.txt");
+	appendFileSync("starts.txt", "address\n");
+	if (isFirst || mode === "address-race") {
+		console.error(
+			"Traceback (most recent call last):\n  File \"embedded_core.py\", line 118, in _wait_for_address\nPermissionError: [Errno 13] Permission denied: 'C:\\\\Temp\\\\langgraph-core-nvkqpz5q\\\\address'",
+		);
+		process.exit(1);
+	}
 }
 // one whose graph lacks a package says so and goes on running, never answering; one that only notes it goes on starting
 if (mode === "module-missing") {

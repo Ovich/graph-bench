@@ -16,7 +16,7 @@ import type {
 	Records,
 	VersionRecord,
 } from "../records";
-import { FIX_AT_LOAD, VersionServerEnded } from "../versions";
+import { VersionServerEnded } from "../versions";
 import { casesChecked } from "./cases-checked";
 import {
 	CASES_FORM,
@@ -279,7 +279,9 @@ async function measured(
 		if (error instanceof VersionServerEnded)
 			throw new Stopped(
 				error.message,
-				[FIX_AT_LOAD, asked.lineOf(pathFromCaller(context, version.worktree))],
+				error.nextBefore(
+					asked.lineOf(pathFromCaller(context, version.worktree)),
+				),
 				EXIT.failed,
 			);
 		throw error;

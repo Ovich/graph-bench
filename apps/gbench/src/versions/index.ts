@@ -12,7 +12,7 @@ import {
 	servedGraphIdsOf,
 	writeHookSettings,
 } from "./project-config";
-import { serverFailureLines } from "./server-failure";
+import { endedOnItsAddressFile, serverFailureLines } from "./server-failure";
 import {
 	changesBetween,
 	commitsSince,
@@ -97,6 +97,8 @@ export const Versions = {
 		records: Pick<Records, "project">,
 		version: Parameters<typeof logNameOf>[0],
 	) => join(versionLogsOf(records), `${logNameOf(version)}.log`),
+	/** Its server's log ends on langgraph's own start failing, never on the version's code. */
+	endedOnItsAddressFile,
 	/** T59a: the bench's worktrees unused for long that no unfinished experiment needs, removed at a start. */
 	dropUnusedFolders,
 	/** T63: a `versions` folder no bench serves from, its worktrees and installs, removed; the bytes freed. */

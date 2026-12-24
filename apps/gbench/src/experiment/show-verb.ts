@@ -240,7 +240,9 @@ function lookUnheldAnswer(
 			[version, record.why].filter(Boolean).join(" · "),
 			`  no replay kept${hasLog ? `: its server never answered; its log: ${log}` : ""}`,
 		].join("\n"),
-		hasLog ? [FIX_AT_LOAD, again] : [again],
+		hasLog && !Versions.endedOnItsAddressFile(log)
+			? [FIX_AT_LOAD, again]
+			: [again],
 		EXIT.done,
 	);
 }

@@ -86,6 +86,12 @@ const added = (at: VersionsAt, folder: string) =>
 const replayedIn = ({ records }: VersionsAt) =>
 	join(records.project.recordsFolder, "versions", "replayed");
 
+/** How many times the stand-in server was started in that worktree. */
+const startsOf = (at: VersionsAt): number =>
+	readFileSync(join(replayedIn(at), "starts.txt"), "utf8")
+		.trim()
+		.split("\n").length;
+
 function commit(folder: string, files: Record<string, string>, why: string) {
 	for (const [path, text] of Object.entries(files))
 		writeFileSync(join(folder, path), text);
@@ -565,6 +571,44 @@ describe("a version's server", () => {
 			`${version.name} not ready: its server ended before it answered: fake server: cannot load graph agent_js; its log: ${log}`,
 		);
 		expect(existsSync(log)).toBe(true);
+		// its code's own end: never started again
+		expect(startsOf(at)).toBe(1);
+		expect((ended as VersionServerEnded).nextBefore("gbench try v1")).toEqual([
+			"fix the code its log names and commit, then:",
+			"gbench try v1",
+		]);
+	}, 60_000);
+
+	test("a server that ends at start reading langgraph's own address file is started once more, unsaid; a second end stops, and is not the code's", async () => {
+		const once = project("race-once", "address-race-once");
+		added(once.at, once.worktree);
+		const said: string[] = [];
+		const served = await Versions.serve(
+			{ ...once.at, say: (line: string) => said.push(line) },
+			"v1",
+			{ hook: STAND_IN_HOOK, readyLimitS: 30 },
+		);
+		expect(served.reused).toBe(false);
+		expect(await portAnswers(served.port)).toBe(true);
+		expect(startsOf(once.at)).toBe(2);
+		expect(said.join("\n")).not.toContain("start");
+		await Versions.stop(once.at, "all");
+
+		const twice = project("race", "address-race");
+		const version = added(twice.at, twice.worktree);
+		const ended = await Versions.serve(twice.at, "v1", {
+			hook: STAND_IN_HOOK,
+			readyLimitS: 30,
+		}).catch((error: unknown) => error as VersionServerEnded);
+		expect(startsOf(twice.at)).toBe(2);
+		expect(ended).toBeInstanceOf(VersionServerEnded);
+		const refusal = ended as VersionServerEnded;
+		expect(refusal.message).toContain(
+			"v1 not ready: its server ended twice before",
+		);
+		expect(refusal.message).toContain("not the version's code");
+		expect(refusal.nextBefore("gbench try v1")).toEqual(["gbench try v1"]);
+		expect(Versions.named(twice.at, version.name).pid).toBeUndefined();
 	}, 60_000);
 
 	test("a server that says a module is missing is not waited for: refused with that line; one that only notes it is", async () => {

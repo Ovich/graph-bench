@@ -64,14 +64,28 @@ const RUNTIME_SIGN_OFF = /^Node\.js v\d/;
  * Quoted as a clause of a line of its own, a source line's closing `;` is left out (V8-7).
  */
 export function lastErrorLineOf(log: string): string | undefined {
+	const line = endingLineOf(log);
+	return line && shortened(line.replace(/;+$/, ""));
+}
+
+/**
+ * On Windows langgraph_api reads its core's address file while the core may still hold it, and ends on the refusal
+ * (embedded_core.py `_wait_for_address` waits only for a file not there yet): a start lost to timing, never the code's.
+ */
+const ADDRESS_FILE_HELD =
+	/^PermissionError: .*langgraph-core-[^\\/]+[\\/]+address['"]?$/;
+export const endedOnItsAddressFile = (log: string): boolean =>
+	ADDRESS_FILE_HELD.test(endingLineOf(log) ?? "");
+
+function endingLineOf(log: string): string | undefined {
 	const said = logLinesOf(log).filter((line) => !RUNTIME_SIGN_OFF.test(line));
 	const prose = said.filter((line) => !CODE_FRAME.test(line));
 	const marked = said.findLast((line) => MARKED_FRAME_LINE.test(line));
-	const line =
+	return (
 		prose.findLast((each) => ERROR_LINE.test(each)) ??
 		marked?.replace(MARKED_FRAME_LINE, "") ??
-		prose.at(-1);
-	return line && shortened(line.replace(/;+$/, ""));
+		prose.at(-1)
+	);
 }
 
 /** V9-3: a code frame's line (`> 1 | throw …`, `  2 | …`, `    |   ^`): the source around an error, never the error itself. */

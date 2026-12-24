@@ -7,12 +7,7 @@ import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, Records } from "../records";
 import { ReplayEnded } from "../replay";
-import {
-	FIX_AT_LOAD,
-	VersionRefused,
-	VersionServerEnded,
-	Versions,
-} from "../versions";
+import { VersionRefused, VersionServerEnded, Versions } from "../versions";
 import { finalStepOf } from "./final-step";
 import { Overview } from "./overview";
 import type { RateLimitWaits } from "./rate-limit-room";
@@ -132,13 +127,13 @@ const done = (
 						error.exit,
 						{ stopped: error.message },
 					);
-				// V7-4: its code failed at load: the same line fails again until the code is fixed
+				// V7-4: its code failed at load, or its server's own start did: what the line waits for is the error's to say
 				if (error instanceof VersionServerEnded)
 					return answerOf(
 						context,
 						kind,
 						error.message,
-						[FIX_AT_LOAD, line],
+						error.nextBefore(line),
 						EXIT.failed,
 					);
 				if (error instanceof ReplayEnded || error instanceof VersionRefused)

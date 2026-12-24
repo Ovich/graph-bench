@@ -44,7 +44,11 @@ import {
 	servedEnvFileOf,
 	writeHookSettings,
 } from "./project-config";
-import { lastErrorLineOf, missingModuleIn } from "./server-failure";
+import {
+	endedOnItsAddressFile,
+	lastErrorLineOf,
+	missingModuleIn,
+} from "./server-failure";
 import {
 	isRecordedStart,
 	isStillStarted,
@@ -347,6 +351,7 @@ async function startServed(
 	version: VersionRecord,
 	root: string,
 	setting: ServeSetting,
+	isSecondStart = false,
 ): Promise<Omit<Served, "installed">> {
 	const folder = join(root, setting.inRepo);
 	// no version starts on the threads and the store another one's runs left
@@ -423,6 +428,21 @@ async function startServed(
 		await stopVersion(records, { ...version, ...serving });
 		if (error instanceof ServerEnded) {
 			const ended = lastErrorLineOf(log);
+			if (endedOnItsAddressFile(log)) {
+				if (!isSecondStart)
+					return startServed(
+						records,
+						version,
+						root,
+						// what it says of its files was said
+						{ ...setting, say: () => {} },
+						true,
+					);
+				throw new VersionServerEnded(
+					`${version.name} not ready: its server ended twice before it answered, on langgraph's own start, not the version's code: ${ended}; its log: ${log}`,
+					false,
+				);
+			}
 			throw new VersionServerEnded(
 				`${version.name} not ready: its server ended before it answered${ended ? `: ${ended}` : ""}; its log: ${log}`,
 			);
