@@ -1,7 +1,10 @@
 // What goes on in an experiment, in one line of its head whatever is open under it: its graph played while recording is
-// on, its replays, its judges; at rest, the recorded cases no version ran on. The clock ticks here, from the start the
+// on, its replays, its judges; at rest, the round last judged, or, no version tried yet, the cases to replay. The clock ticks here, from the start the
 // bench gives.
-import type { OverviewExperiment } from "@graph-bench/contracts";
+import type {
+	OverviewExperiment,
+	OverviewVersion,
+} from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
 import { clockWords, useNow } from "../lib/clock";
 import { Live } from "../lib/pulse";
@@ -13,6 +16,7 @@ interface GoingOn {
 	far: string;
 	/** What its clock counts, and from when, ISO; none at rest. */
 	clock?: { says: "playing for" | "for"; since: string };
+	isDone?: true;
 }
 
 /** `Replaying the original: 4 of 9`, `Judging: 12 of 40`: what the line at work does, as its stage says it. */
@@ -49,6 +53,29 @@ function atWork({
 	};
 }
 
+/** `Done: v3 on 8 of 16 cases`: the version judged last, and on how many of the experiment's cases. */
+function roundDone({
+	versions,
+	comparisons,
+	recorded,
+}: OverviewExperiment): GoingOn | undefined {
+	const judgedAt = ({ result }: OverviewVersion) =>
+		comparisons.find(({ n }) => n === result)?.judgedAt ?? "";
+	const [last] = versions
+		.filter(
+			(each) => !each.original && !each.earlierQuestions && judgedAt(each),
+		)
+		.sort((one, other) => judgedAt(other).localeCompare(judgedAt(one)));
+	if (!last) return undefined;
+	const { judged, of } = last.partly ?? { judged: recorded, of: recorded };
+	if (!judged) return undefined;
+	return {
+		what: `Done: ${last.name} on ${judged} of ${countOf(of, "case")}`,
+		far: "",
+		isDone: true,
+	};
+}
+
 export function goingOnIn(
 	experiment: OverviewExperiment,
 	now: number,
@@ -68,6 +95,8 @@ export function goingOnIn(
 				: { what: "Recording cases", far: "none yet" }),
 			clock: { says: "playing for", since: playing.since },
 		};
+	if (experiment.versions.some(({ original }) => !original))
+		return experiment.stage?.halt ? undefined : roundDone(experiment);
 	return fresh > 0
 		? { what: countOf(fresh, "new case"), far: "not replayed yet" }
 		: undefined;
@@ -87,10 +116,12 @@ const Ticking = (props: { experiment: OverviewExperiment }) => (
 function GoingOnWords(props: { experiment: OverviewExperiment; now: number }) {
 	const goingOn = goingOnIn(props.experiment, props.now);
 	if (!goingOn) return null;
-	const { what, far, clock } = goingOn;
+	const { what, far, clock, isDone } = goingOn;
 	return (
 		<p
-			className={clock ? "now-line" : "now-line rest"}
+			className={
+				clock ? "now-line" : isDone ? "now-line done" : "now-line rest"
+			}
 			data-component="NowLine"
 			data-testid="now-line"
 		>
