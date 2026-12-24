@@ -286,7 +286,7 @@ function Opened({ held = withReplays }: { held?: OverviewExperiment }) {
 test("its panel has every question and every case from the start, its replays to open; its result in the CLI's words, not judged (SH3-10, V6-1)", () => {
 	const html = renderToStaticMarkup(<Opened />);
 	expect(textOf(html)).toBe(
-		"v4 · not judged ‹ 3 of 3 › × against original 1 comparison ▾ 30 pairs to label not judged Criterion in replays By Result Worse Same Better Score Confidence interval tone judge · not judged Must not get worse length check · not judged Cases 2 cases from 1 conversation, each conversation counted once show all · 3 by recorded name ↑ case · pair original → v4 tone length Δ Not judged · 2 c1 p1 not judged yet p2 not judged yet c2 p3 not replayed yet",
+		"v4 · not judged ‹ 3 of 3 › × against original 1 comparison ▾ 30 pairs to label not judged Criterion in replays By Result Worse Same Better Score Confidence interval tone judge · not judged Must not get worse length check · not judged Cases 2 cases, counted as 1 show all · 3 by recorded name ↑ case · pair original → v4 tone length Δ Not judged · 2 c1 p1 not judged yet p2 not judged yet c2 p3 not replayed yet",
 	);
 	expect(html.match(/class="ab out to-come"/g)).toHaveLength(1);
 	expect(html.match(/class="ab to-come" title="not judged yet"/g)).toHaveLength(
@@ -885,12 +885,10 @@ const casesOf = (picked: readonly string[]) =>
 
 test("a picked case is marked, counted as any other", () => {
 	const one = casesOf(["c3"]);
-	expect(textOf(one)).toContain(
-		"3 cases from 2 conversations, each conversation counted once, 1 of them picked",
-	);
+	expect(textOf(one)).toContain("3 cases, counted as 2, 1 of them picked");
 	expect(textOf(one)).toMatch(/c3 ± picked/);
 	expect(one.match(/>picked</g)).toHaveLength(1);
-	expect(textOf(casesOf(["c1", "c2", "c3"]))).toContain("once, picked");
+	expect(textOf(casesOf(["c1", "c2", "c3"]))).toContain("counted as 2, picked");
 	expect(casesOf([])).not.toContain("picked");
 });
 

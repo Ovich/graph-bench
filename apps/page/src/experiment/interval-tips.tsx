@@ -52,7 +52,7 @@ export const IntervalHead = ({ on }: { on?: string }) => (
 
 /** Why the word is the one it is, true to the record: from the interval, or from the count where that decided. */
 export function readsAs(verdict: CriterionVerdict): string {
-	const { moved, n, cases, needed, noVerdict, standing } = verdict;
+	const { moved, n, needed, noVerdict, standing } = verdict;
 	if (noVerdict) return `Not judged: ${noVerdict}.`;
 	if (standing === "not judged yet") return "Not judged yet.";
 	if (standing === "too few cases")
@@ -60,15 +60,14 @@ export function readsAs(verdict: CriterionVerdict): string {
 	if (standing === "tied")
 		return "Same: the outputs were identical on every pair.";
 	const { low = 0, high = 100 } = placesOf(verdict) ?? {};
-	const unit = n === cases ? "cases" : "conversations";
 	const { word } = resultOf(verdict);
 	if (word === "better") return "Better: the interval's low end is above 0.";
 	if (word === "worse")
 		return high < 50
 			? "Worse: the interval's high end is under 0."
-			: `Worse: ${moved.down} ${unit} got worse and ${moved.up} better, too many to be chance.`;
+			: `Worse: ${moved.down} cases got worse and ${moved.up} better, too many to be chance.`;
 	if (word === "no loss seen")
-		return `No loss seen: none of the ${n} ${unit} got worse.`;
+		return `No loss seen: none of the ${n} cases got worse.`;
 	if (word === "same")
 		return `Same: the interval stays within ${SAME_BAND} of no change.`;
 	return low <= 50 && high >= 50

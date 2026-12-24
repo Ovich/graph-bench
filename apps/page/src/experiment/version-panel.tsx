@@ -480,7 +480,7 @@ function sideToldOf(
 	);
 	if (!isOriginal) return `Compared with ${a}.`;
 	return isConfirming
-		? "Compared with the original, on conversations it had not run on."
+		? "Compared with the original, on cases it had not run on."
 		: "Compared with the original.";
 }
 

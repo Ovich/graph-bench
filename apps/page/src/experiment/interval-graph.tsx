@@ -1,4 +1,4 @@
-// Where a question's score stands and where more conversations would likely put it: a thin line over its scale, no change in
+// Where a question's score stands and where more cases would likely put it: a thin line over its scale, no change in
 // the middle, an arrowhead where the line runs past an end; the noise band as its two marks. In the results its words stand
 // beside it and it is pointed at, reached by Tab or pressed; in a list of versions it stands alone.
 import {

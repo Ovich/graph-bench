@@ -46,9 +46,9 @@ export function resultOf(
 	return RESULTS[standingWordOf(verdict)];
 }
 
-/** `12 cases`, `9 cases from 2 conversations` where some share one. */
-export const casesWordsOf = (cases: number, conversations: number): string =>
-	`${countOf(cases, "case")}${conversations === cases ? "" : ` from ${countOf(conversations, "conversation")}`}`;
+/** `12 cases`, `9 cases, counted as 2` where some are of one thread or have the same input (runs-cases-waves#D41). */
+export const casesWordsOf = (cases: number, counted: number): string =>
+	`${countOf(cases, "case")}${counted === cases ? "" : `, counted as ${counted}`}`;
 
 /** `+48`, `−10`, `0`; "" before it is judged (V6-2: the contracts' score words, as show and compare say them). */
 export function figureOf(verdict: OverviewVerdict): string {

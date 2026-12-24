@@ -366,15 +366,14 @@ export const replaysWordsOf = (
 const ofThemPicked = (picked: number, of: number): string =>
 	picked < of ? `${picked} of them picked` : "picked";
 
-/** `12 cases`, `8 cases, 2 of them picked`; where some are of one conversation, that it counts once. */
+/** `12 cases`, `8 cases, 2 of them picked`; `9 cases, counted as 2`. */
 const countedWordsOf = (
 	cases: number,
 	picked: number,
-	conversations: number,
+	counted: number,
 ): string =>
 	[
-		casesWordsOf(cases, conversations),
-		...(conversations < cases ? ["each conversation counted once"] : []),
+		casesWordsOf(cases, counted),
 		...(picked ? [ofThemPicked(picked, cases)] : []),
 	].join(", ");
 
@@ -550,7 +549,7 @@ export function CaseList(props: {
 								facts={[
 									{
 										name: "units",
-										says: "1 conversation, 1 case, several replays. Each conversation counts once in a result.",
+										says: "A case is a recorded run, replayed several times. Cases of one thread, or with the same input, count once in a result.",
 									},
 									{
 										name: "a row",
