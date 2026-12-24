@@ -761,7 +761,12 @@ test("F18: a replay's long texts and the JSON in them stay inside its card, side
 					await page.setViewportSize({ width, height: 900 });
 					await page.goto(`${url}#exp:1/original/p2`);
 					const sides = page.locator('[data-component="PairSide"]');
-					await expect(sides).toHaveCount(3);
+					const heads = sides.locator("header b");
+					// the original's replays two and two, as its judges have them (runs-cases-waves#D23)
+					await expect(heads).toHaveText([
+						"original · replay 1",
+						"original · replay 2",
+					]);
 					if (at === 1)
 						for (const button of await sides.getByText("expand all").all())
 							await button.click();
@@ -802,6 +807,13 @@ test("F18: a replay's long texts and the JSON in them stay inside its card, side
 						),
 						`values squeezed, output ${at} at ${width}`,
 					).toBe(0);
+					// the third is never lost: one step on, by itself, with why nothing stands beside it
+					await page.getByRole("button", { name: "next pair" }).click();
+					await expect(page).toHaveURL(/\/original\/p3$/);
+					await expect(heads.first()).toHaveText("original · replay 3");
+					await expect(sides.nth(1)).toContainText(
+						"No second replay to judge it against.",
+					);
 				}
 			},
 			(answer) => {
@@ -928,6 +940,9 @@ test("D40: left open on a version, the page opens the next as it starts, Back re
 			);
 			const row = page.getByTestId("version-v4");
 			const offered = page.getByTestId("version-started");
+			const line = page.getByTestId("now-line");
+			const V4_STARTED =
+				/^v4 has started: 12 of 27 replaysfor \d+ h \d+ mingo to v4$/;
 			const openedAt = async (address: string) => {
 				hasStarted = false;
 				await page.goto("about:blank");
@@ -936,7 +951,12 @@ test("D40: left open on a version, the page opens the next as it starts, Back re
 				await expect(row).toHaveCount(0);
 			};
 
+			const panelsTop = () =>
+				page
+					.locator(".xp-panels")
+					.evaluate((panels) => panels.getBoundingClientRect().top);
 			await openedAt("#exp:1/v3");
+			const topBefore = await panelsTop();
 			hasStarted = true;
 			await expect(page).toHaveURL(/#exp:1\/v4$/);
 			await expect(row).toHaveAttribute("aria-current", "true");
@@ -953,11 +973,13 @@ test("D40: left open on a version, the page opens the next as it starts, Back re
 			await expect(page).toHaveURL(/#exp:1\/v3$/);
 			await page.waitForTimeout(1_000);
 			await expect(page, "back on v3 it stays").toHaveURL(/#exp:1\/v3$/);
-			await expect(offered).toHaveCount(0);
+			// the line speaks of another version than the one open: it ends in the way to it, and nothing under it moves
+			await expect(line).toHaveText(V4_STARTED);
+			expect(await panelsTop()).toBe(topBefore);
 
 			await openedAt("#exp:1/compare:13/p6");
 			hasStarted = true;
-			await expect(offered).toHaveText("v4 has started go to v4");
+			await expect(line).toHaveText(V4_STARTED);
 			await expect(page).toHaveURL(/\/p6$/);
 			await page.screenshot({
 				path: test.info().outputPath("version-offered-1536.png"),
