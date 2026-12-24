@@ -248,6 +248,10 @@ export function VersionPanel(props: {
 }) {
 	const { experiment, detail, onAddress } = props;
 	const { comparison, a, b: name } = detail;
+	/** One judgment is in: from then on its pairs are offered to label. */
+	const isAnyAnswered = comparison?.verdicts.some(
+		({ answered }) => answered.count > 0,
+	);
 	const [openCode, setOpenCode] = useState<string>();
 	const cases = useRef<HTMLDivElement>(null);
 	const version = detail.versions.b;
@@ -360,7 +364,7 @@ export function VersionPanel(props: {
 								shown={comparison?.n}
 								onComparison={openComparison}
 							/>
-							{experiment.toLabel && !shown?.unjudged ? (
+							{experiment.toLabel && isAnyAnswered ? (
 								<button
 									type="button"
 									className="xp-link"
