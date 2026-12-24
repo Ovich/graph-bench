@@ -28,8 +28,8 @@ import { dayTimeOf, sinceOf } from "./verdict-figures";
 import { Tag } from "./verdict-parts";
 import {
 	DecidedTag,
+	InRoundWords,
 	isBeforeResult,
-	PartlyWords,
 	placeOf,
 	ResultWord,
 	stageOf,
@@ -178,7 +178,7 @@ function VersionResult(props: {
 			{version.decided?.kind !== "confirmed" && !isBeforeResult(version) && (
 				<ResultWord experiment={experiment} version={version} />
 			)}
-			<PartlyWords version={version} />
+			<InRoundWords version={version} />
 		</>
 	);
 }
@@ -213,7 +213,7 @@ const OriginalHead = (props: {
 		<header className="xp-top" data-component="VersionHead" tabIndex={-1}>
 			<code>original</code>
 			<h2>the code as it was</h2>
-			<PartlyWords version={props.version} />
+			<InRoundWords version={props.version} />
 			<span className="xp-steps">
 				<CloseButton what="original" onClose={props.onClose} />
 			</span>

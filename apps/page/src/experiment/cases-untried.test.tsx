@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { CaseFilter } from "./case-filters";
 import { CaseList, useCaseChoice } from "./case-list";
 import { versionNamed } from "./experiment.fixture";
-import { PartlyWords } from "./version-list";
+import { InRoundWords } from "./version-list";
 import { inWaves } from "./wave-band";
 
 const tried: CaseSummary = {
@@ -88,7 +88,11 @@ test("a line at work: its cases marked, the newest wave first, and counted besid
 	const listed = (inRound?: string[]) =>
 		renderToStaticMarkup(<Listed untried={untried} inRound={inRound} />);
 	const text = textOf(listed(["r3"]));
-	expect(text).toContain("1 in this round · 2 not tried by v1 yet");
+	// its head as at rest: as high from the first replay to the result
+	const headOf = (html: string) =>
+		/<div class="cases-h">.*?<select/.exec(html)?.[0];
+	expect(headOf(listed(["r3"]))).toBe(headOf(listed()) ?? "none");
+	expect(text).toContain("1 case, picked · 1 replay each · 2 not tried by v1");
 	expect(text).toContain("r3 picked in this round");
 	expect(listed(["r3"])).toContain('class="xp-case in-round"');
 	expect(textOf(listed())).not.toContain("in this round");
@@ -106,7 +110,7 @@ test("a line at work: its cases marked, the newest wave first, and counted besid
 	expect(
 		textOf(
 			renderToStaticMarkup(
-				<PartlyWords
+				<InRoundWords
 					version={versionNamed("v1", {
 						inRound: ["r3", "r4"],
 						progress: { doing: "replaying", done: 1, of: 6 },
@@ -126,26 +130,11 @@ test("an experiment ended says what wasn't tried, and no next", () => {
 	expect(text).not.toContain("by v1 yet");
 });
 
-test("judged in part: of how many cases, its tip what is missing; nothing while a line is at work on it", () => {
+test("judged in part: beside its result nothing says so, the cases' head does", () => {
 	const partly = { judged: 1, of: 12, untried: 9, unjudged: 2 };
-	const html = renderToStaticMarkup(
-		<PartlyWords version={versionNamed("v1", { partly })} />,
-	);
-	expect(textOf(html)).toBe("partial · 1 of 12 cases");
-	expect(html).toContain(
-		'title="1 of 12 cases judged\n9 not tried\n2 replayed, not judged"',
-	);
-	expect(
-		renderToStaticMarkup(<PartlyWords version={versionNamed("v1")} />),
-	).toBe("");
 	expect(
 		renderToStaticMarkup(
-			<PartlyWords
-				version={versionNamed("v1", {
-					partly,
-					progress: { doing: "replaying", done: 1, of: 9 },
-				})}
-			/>,
+			<InRoundWords version={versionNamed("v1", { partly })} />,
 		),
 	).toBe("");
 });

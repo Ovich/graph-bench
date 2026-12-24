@@ -504,15 +504,8 @@ export function CaseList(props: {
 					</Explained>
 				</h3>
 				<span className="xp-faint">
-					{inRound.length
-						? [
-								`${inRound.length} in this round`,
-								untried.length &&
-									`${untried.length} not tried by ${isOriginal ? "the original" : b} yet`,
-							]
-								.filter(Boolean)
-								.join(" · ")
-						: `${countedWordsOf(caseCount, picked.length, props.threads)}${replaysWordsOf(counted)}${untried.length ? ` · ${untried.length} not tried by ${isOriginal ? "the original" : b}` : ""}`}
+					{/* the same words while a line is at work: the head keeps its height, the rows say which it runs */}
+					{`${countedWordsOf(caseCount, picked.length, props.threads)}${replaysWordsOf(counted)}${untried.length ? ` · ${untried.length} not tried by ${isOriginal ? "the original" : b}` : ""}`}
 					{laterCount > 0 && ` · ${laterCount} more ${ON_LATER_RUBRIC}`}
 				</span>
 				<span className="picks">
