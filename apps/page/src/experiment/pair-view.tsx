@@ -5,7 +5,7 @@ import {
 	type PairDetail,
 	type PairJudgement,
 	type PairReadingSummary,
-	type ReadText,
+	type ReadableText,
 	type RubricCriterion,
 	reasonInNames,
 	type SampleCallView,
@@ -173,15 +173,19 @@ function CallPath(props: {
 	);
 }
 
-/** What the judges read of this side, each text once with the criteria that read it (GUI-2). */
-const ReadLines = (props: { read: readonly ReadText[] }) => (
+/** What is read of this side, each text once with the criteria that read it (GUI-2), or why there is none. */
+const ReadLines = (props: { read: readonly ReadableText[] }) => (
 	<div data-testid="read-text">
 		{props.read.map((each) => (
 			<div key={each.readings.join(",")}>
 				{props.read.length > 1 && (
 					<span className="xp-faint">{each.readings.join(", ")}</span>
 				)}
-				<pre className="xd-output">{each.text}</pre>
+				{"text" in each ? (
+					<pre className="xd-output">{each.text}</pre>
+				) : (
+					<p className="xp-faint">{each.leftOut}</p>
+				)}
 			</div>
 		))}
 	</div>
@@ -190,8 +194,8 @@ const ReadLines = (props: { read: readonly ReadText[] }) => (
 export interface Side {
 	label: string;
 	sample?: SampleView;
-	/** Its text as the judges read it, when the draw kept it. */
-	read: readonly ReadText[];
+	/** Its text through the project's readers, the judges' own where one read it, or why a reader gives none. */
+	read: readonly ReadableText[];
 }
 
 /** One version's output of the node shown: a card, read as one thing. */
@@ -206,6 +210,8 @@ export function PairSide(props: {
 }) {
 	const { label, sample, read } = props.side;
 	const output = sample?.nodes.find((each) => each.node === props.node);
+	/** A reader that gives nothing says why, over the output as it is. */
+	const isRead = props.isReadFirst && read.some((each) => "text" in each);
 	return (
 		<article className="side" data-component="PairSide">
 			<header>
@@ -234,11 +240,12 @@ export function PairSide(props: {
 					failed · {sample.failed}
 				</p>
 			)}
-			{props.isReadFirst && read.length > 0 ? (
+			{props.isReadFirst && read.length > 0 && (
 				<div data-testid="read-first">
 					<ReadLines read={read} />
 				</div>
-			) : output ? (
+			)}
+			{isRead ? null : output ? (
 				<ReadableOutput output={output.output} name={props.node} />
 			) : (
 				sample &&

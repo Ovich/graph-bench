@@ -6,7 +6,7 @@
 import { readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { StoreView } from "@graph-bench/contracts";
-import { askHost, serveHost } from "./script-host";
+import { askHost, askHostAside, serveHost } from "./script-host";
 
 /** The nodes a script reads: their names, or every node (`"*"`). */
 export type NodesWanted = string[] | "*";
@@ -119,15 +119,33 @@ function askedOnce(
 	self: readonly string[],
 ): { said: unknown } | { failed: string } {
 	const input = JSON.stringify(given);
-	const key = `${file}\n${Bun.hash(folderNow(file))}\n${Bun.hash(input)}`;
+	const key = keptAs(file, input);
 	if (kept.has(key)) return { said: kept.get(key) };
-	const answer = askHost(self, file, input, limitMs);
+	return keepAnswer(key, askHost(self, file, input, limitMs));
+}
+
+const keptAs = (file: string, input: string) =>
+	`${file}\n${Bun.hash(folderNow(file))}\n${Bun.hash(input)}`;
+
+function keepAnswer(
+	key: string,
+	answer: { said: unknown } | { failed: string },
+): { said: unknown } | { failed: string } {
 	if ("failed" in answer) return answer;
 	if (kept.size >= KEPT_ANSWERS)
 		kept.delete(kept.keys().next().value as string);
 	kept.set(key, answer.said);
 	return answer;
 }
+
+const answersIn = (
+	asked: { said: unknown } | { failed: string },
+): { answers: unknown[] } | { failed: string } => {
+	if ("failed" in asked) return { failed: `failed: ${asked.failed}` };
+	return Array.isArray(asked.said)
+		? { answers: asked.said }
+		: { failed: "answered no JSON" };
+};
 
 /**
  * A script on many inputs, in the host (`self` runs this program again): each answer as the script gave it, a throw as
@@ -138,16 +156,30 @@ export function runScript(
 	inputs: readonly ScriptInputAsked[],
 	self: readonly string[],
 ): { answers: unknown[] } | { failed: string } {
-	const asked = askedOnce(
-		file,
-		inputs,
-		(inputs.length + 1) * SCRIPT_SECONDS_PER_INPUT * 1000,
-		self,
+	return answersIn(
+		askedOnce(
+			file,
+			inputs,
+			(inputs.length + 1) * SCRIPT_SECONDS_PER_INPUT * 1000,
+			self,
+		),
 	);
-	if ("failed" in asked) return { failed: `failed: ${asked.failed}` };
-	return Array.isArray(asked.said)
-		? { answers: asked.said }
-		: { failed: "answered no JSON" };
+}
+
+/** The same asked for the page: nothing waits on it but what asked, for `limitMs` at most. */
+export async function runScriptAside(
+	file: string,
+	inputs: readonly ScriptInputAsked[],
+	self: readonly string[],
+	limitMs: number,
+): Promise<{ answers: unknown[] } | { failed: string }> {
+	const input = JSON.stringify(inputs);
+	const key = keptAs(file, input);
+	return answersIn(
+		kept.has(key)
+			? { said: kept.get(key) }
+			: keepAnswer(key, await askHostAside(self, file, input, limitMs)),
+	);
 }
 
 /** The script loaded in the host, run on nothing: what it is, or why it does not load. */

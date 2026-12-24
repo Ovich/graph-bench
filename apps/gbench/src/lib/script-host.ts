@@ -44,7 +44,8 @@ interface Host {
 	idle?: ReturnType<typeof setTimeout>;
 }
 
-let host: Host | undefined;
+/** The host the commands' scripts run in, and the one of those read for the page alone: a slow script there holds no command up. */
+const hosts: { commands?: Host; page?: Host } = {};
 /** How many hosts this process started: a line's cost, said by its tests. */
 let started = 0;
 export const hostsStarted = (): number => started;
@@ -76,7 +77,8 @@ function startHost(self: readonly string[]): Host {
 }
 
 function endHost(ended: Host): void {
-	if (host === ended) host = undefined;
+	if (hosts.commands === ended) delete hosts.commands;
+	if (hosts.page === ended) delete hosts.page;
 	clearTimeout(ended.idle);
 	ended.process.kill();
 	closeSync(ended.out);
@@ -102,15 +104,13 @@ const lastWords = (at: Host): string =>
 	readFileSync(join(at.folder, "errors.log"), "utf8").trim().split("\n")[0] ||
 	"it ended";
 
-/** One script on `given` (its inputs, or a probe), in the host, waited for up to `limitMs`. */
-export function askHost(
-	self: readonly string[],
+/** A call left with a host: its answer once it is there, or why there is none by now; undefined while it is out. */
+function askedOf(
+	at: Host,
 	file: string,
 	given: string,
 	limitMs: number,
-): HostAnswer {
-	const at = host ?? startHost(self);
-	host = at;
+): () => HostAnswer | undefined {
 	clearTimeout(at.idle);
 	const id = at.next++;
 	// whole or not there: the host never reads half a call
@@ -121,7 +121,7 @@ export function askHost(
 	);
 	renameSync(`${call}.part`, call);
 	const deadline = performance.now() + limitMs;
-	for (;;) {
+	return () => {
 		readAnswers(at);
 		const answer = at.answers.get(id);
 		if (answer) {
@@ -139,8 +139,48 @@ export function askHost(
 			endHost(at);
 			return { failed: `took over ${Math.round(limitMs / 1000)} s` };
 		}
+		return undefined;
+	};
+}
+
+/** One script on `given` (its inputs, or a probe), in the commands' host, waited for up to `limitMs`. */
+export function askHost(
+	self: readonly string[],
+	file: string,
+	given: string,
+	limitMs: number,
+): HostAnswer {
+	hosts.commands ??= startHost(self);
+	const answerNow = askedOf(hosts.commands, file, given, limitMs);
+	for (;;) {
+		const answer = answerNow();
+		if (answer) return answer;
 		Bun.sleepSync(ANSWER_POLL_MS);
 	}
+}
+
+/** How often a page's call is looked at: the bench does its own work between two looks. */
+const ASIDE_POLL_MS = 15;
+let asideBefore: Promise<unknown> = Promise.resolve();
+
+/** The same for the page, in a host of its own, one call after another: the bench goes on meanwhile (AGENTS rule 0f). */
+export function askHostAside(
+	self: readonly string[],
+	file: string,
+	given: string,
+	limitMs: number,
+): Promise<HostAnswer> {
+	const mine = asideBefore.then(async () => {
+		hosts.page ??= startHost(self);
+		const answerNow = askedOf(hosts.page, file, given, limitMs);
+		for (;;) {
+			const answer = answerNow();
+			if (answer) return answer;
+			await Bun.sleep(ASIDE_POLL_MS);
+		}
+	});
+	asideBefore = mine.catch(() => undefined);
+	return mine;
 }
 
 /** A script as last loaded, by its content: an edit loads it again, its helpers with it. */

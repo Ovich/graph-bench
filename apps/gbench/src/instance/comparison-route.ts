@@ -1,6 +1,7 @@
 // The page's reads of a comparison, a pair of it, a sample and a version's code (node-replay T11): the records as they
-// stand, composed here from compare/, experiment/ and versions/; no judge file, reader or check is run on a page read
-// (AGENTS.md rule 0f), the instance's watch reads the judges' answers in.
+// stand, composed here from compare/, experiment/ and versions/; no judge file or check is run on a page read, the
+// instance's watch reads the judges' answers in. A pair opened alone is read through the project's reader where no judge
+// read it so, aside from the bench's own work, and kept: no command waits for it (AGENTS.md rule 0f).
 import {
 	type CaseSummary,
 	type ComparedVersion,
@@ -9,6 +10,7 @@ import {
 	type ExperimentState,
 	type PairDetail,
 	type PairRow,
+	type ReadText,
 	type RubricCriterion,
 	type SampleCallView,
 	type SampleRun,
@@ -23,6 +25,7 @@ import {
 	judgesOf,
 	pairAnswersOf,
 	pairRowsOf,
+	readableReplayOf,
 	readTextsOf,
 } from "../compare";
 import { Experiment } from "../experiment";
@@ -279,19 +282,35 @@ export function comparisonDetailResponse(
 	return Response.json(detail);
 }
 
-const pairResponse = (
+const pairResponse = async (
 	records: Records,
+	experiment: number,
+	criteria: readonly RubricCriterion[],
 	pair: Replays,
-	judged: Pick<PairDetail, "judgements" | "read" | "reader" | "finalReader">,
-): Response => {
+	judged: Pick<PairDetail, "judgements"> & {
+		readByJudges?: { a: ReadText[]; b: ReadText[] };
+	},
+): Promise<Response> => {
 	const [a, b] = [pair.a, pair.b].map((id) => records.samples.get(id ?? ""));
+	const readableOn = (sample: SampleRecord | undefined, side: "a" | "b") =>
+		readableReplayOf(
+			records,
+			experiment,
+			criteria,
+			sample,
+			judged.readByJudges?.[side],
+		);
+	const read = { a: await readableOn(a, "a"), b: await readableOn(b, "b") };
 	const detail: PairDetail = {
 		id: pair.id,
 		case: pair.case,
 		sources: (a ?? b)?.sources ?? records.cases.get(pair.case)?.input ?? null,
 		...(a ? { a: sampleViewOf(a) } : {}),
 		...(b ? { b: sampleViewOf(b) } : {}),
-		...judged,
+		judgements: judged.judgements,
+		// each side as it is read, judged or not (F19): one text to compare line by line, never cut here
+		...(judged.readByJudges || read.a.length || read.b.length ? { read } : {}),
+		...readersOf(records, criteria, pair),
 	};
 	return Response.json(detail);
 };
@@ -323,30 +342,31 @@ const judgedOn = (
 	pair: DrawnPair,
 ) => ({
 	judgements: pairAnswersOf(records, record, pair.id) ?? [],
-	read: {
+	readByJudges: {
 		a: readTextsOf(record.setup, pair.a),
 		b: readTextsOf(record.setup, pair.b),
 	},
-	...readersOf(records, record.setup.criteria, pair),
 });
 
 /** `GET /api/comparisons/:n/pairs/:pair`: `PairDetail`. */
-export function pairDetailResponse(
+export async function pairDetailResponse(
 	records: Records,
 	n: string | undefined,
 	pairId: string | undefined,
-): Response {
+): Promise<Response> {
 	const record = records.comparisons.get(Number(n));
 	const pair = record?.setup.pairs.find((each) => each.id === pairId);
 	const since = record && Experiment.pairsSince(records, record);
 	const asked = since?.find((each) => each.id === pairId);
-	if (record && !pair && asked)
-		return pairResponse(records, asked, {
-			judgements: [],
-			...readersOf(records, record.setup.criteria, asked),
-		});
-	if (!record || !pair) return missing(`no pair ${pairId} in compare:${n}`);
-	return pairResponse(records, pair, judgedOn(records, record, pair));
+	const of = pair ?? asked;
+	if (!record || !of) return missing(`no pair ${pairId} in compare:${n}`);
+	return pairResponse(
+		records,
+		record.setup.experiment,
+		record.setup.criteria,
+		of,
+		pair ? judgedOn(records, record, pair) : { judgements: [] },
+	);
 }
 
 /**
@@ -389,12 +409,12 @@ export function versionReplaysResponse(
 }
 
 /** `GET /api/experiments/:n/versions/:version/pairs/:pair`: `PairDetail`, two outputs no judge has read; of the original, one, or two judged against each other. */
-export function replayPairResponse(
+export async function replayPairResponse(
 	records: Records,
 	n: string | undefined,
 	version: string | undefined,
 	pairId: string | undefined,
-): Response {
+): Promise<Response> {
 	const experiment = Experiment.numbered(records, Number(n));
 	const judged = experiment?.versions.some(
 		(each) => each.original && each.name === version,
@@ -405,7 +425,13 @@ export function replayPairResponse(
 		: undefined;
 	if (judged?.judgedIn) {
 		const { comparison, pair } = judged.judgedIn;
-		return pairResponse(records, judged, judgedOn(records, comparison, pair));
+		return pairResponse(
+			records,
+			Number(n),
+			comparison.setup.criteria,
+			judged,
+			judgedOn(records, comparison, pair),
+		);
 	}
 	const pair = Experiment.replaysOf(
 		records,
@@ -413,9 +439,8 @@ export function replayPairResponse(
 		version ?? "",
 	)?.pairs.find((each) => each.id === pairId);
 	return pair && experiment
-		? pairResponse(records, pair, {
+		? pairResponse(records, Number(n), experiment.rubric.criteria, pair, {
 				judgements: [],
-				...readersOf(records, experiment.rubric.criteria, pair),
 			})
 		: missing(`no replay ${pairId} of ${version} in exp:${n}`);
 }

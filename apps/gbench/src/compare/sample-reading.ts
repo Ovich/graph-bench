@@ -6,7 +6,13 @@
 // (store-capture §5).
 import { existsSync } from "node:fs";
 import { ChatMessages, type Part } from "@graph-bench/langgraph";
-import { nodesIn, probeScript, runScript } from "../lib/check-scripts";
+import {
+	nodesIn,
+	probeScript,
+	runScript,
+	runScriptAside,
+	type ScriptInputAsked,
+} from "../lib/check-scripts";
 import {
 	isScriptPath,
 	type SampleRecord,
@@ -17,6 +23,9 @@ import { storeChangesText } from "./store-view";
 
 /** What a judge reads of a sample, or why it reads nothing. */
 export type SampleText = string | { leftOut: string };
+
+/** What a judge reads where an output holds no character at all. */
+export const EMPTY_SHOWN = "(empty)";
 
 export const readerFileOf = (places: ScriptPlaces, name: string): string =>
 	scriptFileOf(places, "readers", name);
@@ -143,6 +152,53 @@ const readerAnswer = (answer: unknown, name: string): SampleText => {
 	};
 };
 
+const readerInputsOf = (
+	samples: readonly SampleRecord[],
+	wanted: string[],
+): ScriptInputAsked[] =>
+	samples.map(({ nodes, sources, store }) => ({
+		nodes,
+		sources,
+		arg: "",
+		wanted,
+		...(store ? { store } : {}),
+	}));
+
+const readerTextsOf = (
+	samples: readonly SampleRecord[],
+	name: string,
+	ran: ReturnType<typeof runScript>,
+): Map<string, SampleText> =>
+	new Map(
+		samples.map((sample, at) => [
+			sample.id,
+			"failed" in ran
+				? { leftOut: `reader ${name} ${ran.failed}` }
+				: readerAnswer(ran.answers[at], name),
+		]),
+	);
+
+/** How long a page waits for a reader: a server's answer is cut at ten. */
+const PAGE_READER_LIMIT_MS = 5_000;
+
+/** A sample through the project's reader `name`, for the page: nothing the bench does waits for it. */
+export async function sampleReadAside(
+	sample: SampleRecord,
+	wanted: string[],
+	reader: ScriptPlaces & { name: string; self: readonly string[] },
+): Promise<SampleText> {
+	const { name } = reader;
+	const file = readerFileOf(reader, name);
+	if (!existsSync(file)) return { leftOut: `reader ${name}: no file ${file}` };
+	const ran = await runScriptAside(
+		file,
+		readerInputsOf([sample], wanted),
+		reader.self,
+		PAGE_READER_LIMIT_MS,
+	);
+	return readerTextsOf([sample], name, ran).get(sample.id) as SampleText;
+}
+
 /** Each sample as its judges read the nodes `wanted`, by sample id. */
 export function samplesRead(
 	samples: readonly SampleRecord[],
@@ -159,23 +215,13 @@ export function samplesRead(
 					: { leftOut: `no output of ${wanted.join(", ")}` },
 			]),
 		);
-	const ran = runScript(
-		readerFileOf(reader, name),
-		samples.map(({ nodes, sources, store }) => ({
-			nodes,
-			sources,
-			arg: "",
-			wanted,
-			...(store ? { store } : {}),
-		})),
-		reader.self,
-	);
-	return new Map(
-		samples.map((sample, at) => [
-			sample.id,
-			"failed" in ran
-				? { leftOut: `reader ${name} ${ran.failed}` }
-				: readerAnswer(ran.answers[at], name),
-		]),
+	return readerTextsOf(
+		samples,
+		name,
+		runScript(
+			readerFileOf(reader, name),
+			readerInputsOf(samples, wanted),
+			reader.self,
+		),
 	);
 }

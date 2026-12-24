@@ -318,6 +318,27 @@ test("GUI-2: what the judges read stands behind a fold; made by the project's re
 	expect(byReader).not.toContain('data-testid="judges-read"');
 });
 
+test("F19: a replay no judge read stands through the project's reader too; one the reader fails on says why over its output", () => {
+	const unjudged = viewOf(
+		pairOf({
+			reader: "threads",
+			read: {
+				a: [{ readings: ["tone"], text: "the original as a person reads it" }],
+				b: [
+					{
+						readings: ["tone"],
+						leftOut: "reader threads throws: no such field",
+					},
+				],
+			},
+		}),
+	);
+	expect(shownIn(unjudged)).toContain("the original as a person reads it");
+	expect(shownIn(unjudged)).not.toContain("original said");
+	expect(shownIn(unjudged)).toContain("reader threads throws: no such field");
+	expect(shownIn(unjudged)).toContain("v4 said");
+});
+
 test("the calls a fold away: the path, each call's cost and what it was sent, in its run; the case's input another", () => {
 	const html = viewOf(pairOf());
 	expect(html).toContain("Model calls");
