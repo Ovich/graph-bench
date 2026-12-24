@@ -213,7 +213,12 @@ test("a version's server still starting is before its replays, never one late; a
 	});
 	await Bun.sleep(5);
 	expect(Work.isBeforeReplays(records)).toBe(true);
-	const back = Work.sent(records, "a", { n: 1, version: "v1" });
+	const back = Work.sent(records, "a", {
+		n: 1,
+		version: "v1",
+		caseName: "r1",
+		k: 1,
+	});
 	expect(Work.isBeforeReplays(records)).toBe(false);
 	back();
 	Work.says(records, "replaying v1");

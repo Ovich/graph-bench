@@ -271,6 +271,38 @@ export interface PlayingStretch {
 	now?: { opens: string }[];
 }
 
+/** What goes on on an experiment at this moment (S40.2): the line at work, the judges, or its app being played. */
+export interface NowDoing {
+	what:
+		| "playing"
+		/** From the moment its line is typed until its first replay is sent: its copy, its install, its server's start. */
+		| "getting ready"
+		| "replaying"
+		| "waiting on the rate limit"
+		| "judging"
+		/** Judge files are there and nobody asks for them, whether a line still waits for their answers or has ended. */
+		| "waiting for a judge";
+	/** The version, `v1`, or `v1, v2` where one line judges several; none while playing, nor before its line knows it. */
+	on?: string;
+	/** ISO: when this step began, not its line. */
+	since: string;
+	/** ISO, while playing with no run going: when it is over unless another begins. */
+	until?: string;
+	/** Replays in, or replays judged, of those asked. */
+	done?: number;
+	of?: number;
+	/** The line at work, as typed, and when. */
+	line?: { typed: string; at: string };
+	/** The replays not finished, each by its place among its case's: out now, the one sent once another is back, or in with
+	 * a criterion still unanswered. */
+	replays?: {
+		on: string;
+		case: string;
+		replay: number;
+		is: "running" | "next" | "to judge";
+	}[];
+}
+
 /** What nobody but the person can give, before a first version (runs-cases-waves#D36): a budget, with what the original's
  * replays on these cases would cost where the price is known; or the yes to keep the app's calls whole. */
 export type YourTurn =
@@ -304,6 +336,8 @@ export interface OverviewExperiment extends ExperimentLine {
 	 * version joined yet; none once it ended. */
 	nextToCome?: string;
 	yourTurn?: YourTurn;
+	/** Absent at rest. */
+	now?: NowDoing;
 	/** Newest first; a version compared with itself is none of them. */
 	comparisons: OverviewComparison[];
 	/** Pairs offered to the person to label, still without their labels. */

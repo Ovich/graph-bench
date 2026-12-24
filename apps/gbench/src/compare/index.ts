@@ -38,7 +38,12 @@ import {
 	judgesHomeOf,
 } from "./judge-files";
 import { handOut, isGivenUp, isOut } from "./judge-turns";
-import { filesToJudge, filesToJudgeByVersion, waitingFiles } from "./judging";
+import {
+	comparisonsToJudge,
+	filesToJudge,
+	filesToJudgeByVersion,
+	waitingFiles,
+} from "./judging";
 import { givesOn, readSizeText } from "./question-tries";
 import { judgingSumOf, judgmentsIn, replaysJudged } from "./replays-judged";
 import { readerError, readerFileOf, samplesRead } from "./sample-reading";
@@ -156,6 +161,7 @@ export const Compare = {
 		pairs: ComparisonRecord["setup"]["pairs"],
 	) => verdictsRead(records, comparison, { ...comparison.setup, pairs }),
 	waitingFiles,
+	comparisonsToJudge,
 	filesToJudge,
 	filesToJudgeByVersion,
 	handOut,
