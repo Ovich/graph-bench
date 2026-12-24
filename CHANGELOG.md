@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- `gbench record <your app's command>` now says when nothing of a Python app is captured, and which line would capture it; a script started through `npm` that runs Python is still not noticed.
+- When a version's server starts but can't load its graph, `gbench try` stops within seconds and says the error, instead of waiting for minutes.
+- On Windows, a Python module reported missing because its path is too long is now said as that, with what to do.
+- `gbench start` on a graph whose only runs failed before their first step says so in a full sentence.
+- When you try a version from inside its own git worktree, gbench no longer tells you to go on in another folder.
+- What `start`, `try`, `finish` and `show` add to an answer is indented under its first line, like the rest of it.
+
 ## 0.3.0 (2026-12-24)
 
 An experiment no longer has a size to agree on before it starts. You open it on a goal, try a change on one conversation or on twenty, and add more when the answer is worth more.
