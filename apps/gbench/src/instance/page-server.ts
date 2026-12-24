@@ -155,6 +155,13 @@ export function servePage(options: PageServerOptions) {
 			headers: response.headers,
 		});
 	};
+	/** A pair waits for the project's readers, each up to its own limit: never cut before they said why they give nothing (F19). */
+	const pairForPage =
+		(answer: (request: Bun.BunRequest<string>) => Promise<Response>) =>
+		(request: Bun.BunRequest<string>, server: Bun.Server<undefined>) => {
+			server.timeout(request, 0);
+			return answer(request);
+		};
 	const experimentOfComparison = (n: string | undefined) =>
 		records.comparisons.get(Number(n))?.setup.experiment;
 
@@ -314,8 +321,8 @@ export function servePage(options: PageServerOptions) {
 						versionReplaysResponse(records, params.n, kept(params.version)),
 					),
 			),
-			"/api/experiments/:n/versions/:version/pairs/:pair": forPage(
-				({ params }: Bun.BunRequest<string>) =>
+			"/api/experiments/:n/versions/:version/pairs/:pair": pairForPage(
+				({ params }) =>
 					ownNumbers(params.n, (kept) =>
 						replayPairResponse(
 							records,
@@ -346,11 +353,10 @@ export function servePage(options: PageServerOptions) {
 					comparisonDetailResponse(records, params.n),
 				),
 			),
-			"/api/comparisons/:n/pairs/:pair": forPage(
-				({ params }: Bun.BunRequest<string>) =>
-					ownNumbers(experimentOfComparison(params.n), () =>
-						pairDetailResponse(records, params.n, params.pair),
-					),
+			"/api/comparisons/:n/pairs/:pair": pairForPage(({ params }) =>
+				ownNumbers(experimentOfComparison(params.n), () =>
+					pairDetailResponse(records, params.n, params.pair),
+				),
 			),
 			"/api/samples": forPage((request) =>
 				sampleRunResponse(records, new URL(request.url)),
