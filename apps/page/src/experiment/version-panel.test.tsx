@@ -370,6 +370,8 @@ test("the cases' count is of the conversations there are, and how it ended in a 
 			),
 		);
 	expect(headOf({ cases: 9, recorded: 10 })).toContain("9 of 10 cases");
+	// another experiment took its place: nothing is at work, as before
+	expect(headOf({ phase: "ended", ended: "stopped" })).toBe(headOf({}));
 	expect(headOf({ phase: "ended", ended: "finished" })).toContain(
 		"Is the reply warmer? finished",
 	);

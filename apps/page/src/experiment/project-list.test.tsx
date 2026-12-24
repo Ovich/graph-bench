@@ -40,7 +40,7 @@ test("each experiment in a line: its state, its number, its goal, on how many qu
 	expect(textOf(html)).not.toMatch(/\bv\d/);
 });
 
-test("the states: draft, running while something is under way on it, idle with nothing at work, stopped by another, finished", () => {
+test("the states: draft, running while something is under way on it, idle with nothing at work, also once another took its place, finished", () => {
 	const wordsOf = (html: string) =>
 		[...html.matchAll(/class="pl-state (\w+)"/g)].map(([, word]) => word);
 	const doing = { doing: "replaying", done: 24, of: 36, on: "v3" } as const;
@@ -57,7 +57,7 @@ test("the states: draft, running while something is under way on it, idle with n
 		"draft",
 		"running",
 		"idle",
-		"stopped",
+		"idle",
 		"finished",
 	]);
 	// how far it is stands on its own page: nothing here to follow live

@@ -460,7 +460,7 @@ function standsAnswer(
 		context,
 		"show",
 		[
-			`${address} ${Overview.stateWordOf(records, phase, stage)}: ${question}`,
+			`${address} ${Overview.stateWordOf(records, state, stage)}: ${question}`,
 			`  works on ${state.workOn}, ${casesText}`,
 			...(state.rubrics.length > 1
 				? rubricLines(state).map((each) => `  ${each}`)

@@ -187,6 +187,13 @@ test("two versions side by side: judged against each other where a try asked it,
 test("a version of an experiment that ended is still shown, by its own questions; one tried in none reads with no replay kept", async () => {
 	const shop = await shopWithTwo();
 	await shop.finish();
+	// as its line is kept once it answered: what ended exp:1, and not the start after it
+	shop.records.activity.add({
+		kind: "verb",
+		act: true,
+		command: "gbench finish",
+		text: "",
+	});
 	await shop.start();
 	expect(isExperimentAddress(shop.records, "v2")).toBe(true);
 	expect(isExperimentAddress(shop.records, "shop/r1")).toBe(false);

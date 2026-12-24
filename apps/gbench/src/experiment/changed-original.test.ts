@@ -57,7 +57,7 @@ test("a changed original: start opens exp:2 and says exp:1 ends; exp:1's verdict
 	expect(JSON.stringify(comparisonsOne())).toBe(pairsBefore);
 	expect(verdictsOne()).toBe(verdictsBefore);
 	expect(versionLinesOne()).toEqual(shownBefore);
-	expect(showOne()).toStartWith("exp:1 ended");
+	expect(showOne()).toStartWith("exp:1 idle: ");
 	// show exp:<n> --json: each experiment's original, and what each version was judged against; the page's original the same
 	const dataOf = (n: number) =>
 		showExperiment(shop.context, {

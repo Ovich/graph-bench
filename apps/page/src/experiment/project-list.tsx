@@ -15,15 +15,15 @@ import { lastWordsOf } from "./verdict-figures";
 import { casesWordsOf } from "./version-list";
 import "./project-list.css";
 
-type StateWord = "draft" | "running" | "idle" | "stopped" | "finished";
+type StateWord = "draft" | "running" | "idle" | "finished";
 
 type Line =
 	| { kind: "experiment"; experiment: OverviewExperiment }
 	| { kind: "draft"; setup: ExperimentSetup };
 
-/** Once ended, how; before, whether something is under way on it. */
+/** Finished, or whether something is under way on it: one another experiment took the place of is idle. */
 const stateOf = ({ ended, doing }: OverviewExperiment): StateWord =>
-	ended ?? (doing ? "running" : "idle");
+	ended === "finished" ? ended : doing ? "running" : "idle";
 
 const StateMark = ({ word }: { word: StateWord }) => (
 	<span className={`pl-state ${word}`}>

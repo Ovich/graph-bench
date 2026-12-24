@@ -370,7 +370,7 @@ export function VersionsPanel(props: {
 						running
 					</span>
 				) : (
-					experiment.ended && (
+					experiment.ended === "finished" && (
 						<span className="xp-faint">{experiment.ended}</span>
 					)
 				)}
