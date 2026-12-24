@@ -28,6 +28,7 @@ import {
 	filesWaiting,
 	judgeFilesOf,
 	judgesRead,
+	verdictsRead,
 } from "./comparison-state";
 import {
 	answersNameOf,
@@ -42,7 +43,6 @@ import { givesOn, readSizeText } from "./question-tries";
 import { readerError, readerFileOf, samplesRead } from "./sample-reading";
 import { doubtOf } from "./settles";
 import { notOutgrown, verdictBarOf } from "./verdict-bar";
-import { verdictsOf } from "./verdicts";
 
 export {
 	type CalibratedExperiment,
@@ -144,9 +144,9 @@ export const Compare = {
 	/** A comparison's answers read on some of its pairs alone. */
 	readOn: (
 		records: Records,
-		{ n, setup }: ComparisonRecord,
+		comparison: ComparisonRecord,
 		pairs: ComparisonRecord["setup"]["pairs"],
-	) => verdictsOf({ ...setup, pairs }, records.comparisons.judgements(n)),
+	) => verdictsRead(records, comparison, { ...comparison.setup, pairs }),
 	waitingFiles,
 	filesToJudge,
 	filesToJudgeByVersion,

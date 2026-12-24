@@ -264,6 +264,7 @@ test("a version that gives nothing on some cases where the original answered cou
 		const { missing, failures } = comparisonState(
 			{
 				comparisons: { judgements: () => [], of: () => [] },
+				meta: { get: () => undefined },
 				experiments: { get: () => undefined },
 				versions: { get: () => undefined },
 				samples: { headsNamed: () => [] },

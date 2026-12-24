@@ -17,7 +17,12 @@ import type {
 	StoreLine,
 } from "@graph-bench/contracts";
 import { selfCommand } from "../lib/self-command";
-import { type ComparisonRecord, Records, type SampleRecord } from "../records";
+import {
+	type ComparisonRecord,
+	LINE_MARKS,
+	Records,
+	type SampleRecord,
+} from "../records";
 import { marksOf } from "./checks";
 import type { JudgedExperiment } from "./comparison-for";
 import { showComparisonAnswer } from "./comparison-show";
@@ -238,6 +243,79 @@ test("a check declares its nodes and gets them with the sources and the case's r
 	const share = markOf("held", ["draft"], { c: ["one", "two", "four"] });
 	expect(share).toEqual({ value: 2 / 3, why: "2 of 3 right: no four" });
 	expect(shareOf((share as { why: string }).why)).toEqual({ right: 2, of: 3 });
+});
+
+/** Two judges, one an order, the first answered alone: what the pairwise question then counts. */
+function firstOrderIn(pick: (first: "a" | "b") => string) {
+	const bench = benchWith([pairwise, yesOrNo, words]);
+	withEveryCase(bench);
+	const drawn = bench.draw();
+	const [firstOrder, secondOrder] = drawn.setup.files.filter(
+		({ reading }) => reading === "tone",
+	);
+	if (!firstOrder || !secondOrder) throw new Error("no two orders drawn");
+	const withFiles = (files: ComparisonRecord["setup"]["files"]) => ({
+		...drawn,
+		setup: { ...drawn.setup, files },
+	});
+	const { meta } = bench.records;
+	return {
+		tone: () => bench.verdicts(drawn).find(({ reading }) => reading === "tone"),
+		others: () =>
+			bench.verdicts(drawn).filter(({ reading }) => reading !== "tone"),
+		firstAnswers: () => answerEvery(withFiles([firstOrder]), pick),
+		allAnswer: () => answerEvery(drawn, pick),
+		/** The line at work asks the judges of these comparisons. */
+		lineJudges: (...comparisons: number[]) =>
+			meta.set(LINE_MARKS.judgedFor, JSON.stringify(comparisons)),
+		/** The second order's file handed to three judges, the last one's time over. */
+		giveUpSecond: () =>
+			meta.set(
+				LINE_MARKS.handedOut,
+				JSON.stringify([[secondOrder.path, { at: 0, times: 3 }]]),
+			),
+		drawn,
+	};
+}
+
+test.each([
+	["a tie", () => "tie", { value: 0.5 }],
+	["a win", picksV2, { value: 1 }],
+] as const)(
+	"SH-13: %s in one order counts nothing until the pair's other order is in",
+	(_, pick, winRate) => {
+		const { drawn, ...pair } = firstOrderIn(pick);
+		pair.lineJudges(drawn.n);
+		const checked = pair.others();
+		pair.firstAnswers();
+		expect(pair.tone()).toMatchObject({
+			answered: { count: 6, of: 12 },
+			n: 0,
+			deltas: [],
+			standing: "not judged yet",
+		});
+		expect(pair.tone()?.winRate).toBeUndefined();
+		// a check and a yes or no have no second order: as they were
+		expect(pair.others()).toEqual(checked);
+		pair.allAnswer();
+		expect(pair.tone()).toMatchObject({ n: 6, winRate });
+	},
+);
+
+test("SH-13: a pair whose other order never comes counts on the one it has: its file given up, or its comparison left behind", () => {
+	const { drawn, ...pair } = firstOrderIn(() => "tie");
+	pair.lineJudges(drawn.n);
+	pair.firstAnswers();
+	expect(pair.tone()?.n).toBe(0);
+	pair.giveUpSecond();
+	expect(pair.tone()?.n).toBe(6);
+
+	const { drawn: left, ...behind } = firstOrderIn(() => "tie");
+	behind.lineJudges(left.n);
+	behind.firstAnswers();
+	expect(behind.tone()?.n).toBe(0);
+	behind.lineJudges(left.n + 1);
+	expect(behind.tone()?.n).toBe(6);
 });
 
 test("a judge file holds the step's outputs whole, never what the step was given, and the answer's shape, never a value to copy", () => {

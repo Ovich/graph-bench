@@ -22,6 +22,7 @@ import {
 	replayAddressOf,
 } from "../records";
 import { answersIn, answersNameOf } from "./judge-files";
+import { filesToCome } from "./judge-turns";
 import { pairAnswersOf } from "./pair-answers";
 import { handOutSmaller } from "./partly-read";
 import { byChanceOf } from "./verdict-bar";
@@ -48,7 +49,22 @@ const handedSmallerOf = ({ files }: ComparisonRecord["setup"]): number =>
 		.filter((file) => file.smaller === 1)
 		.reduce((sum, file) => sum + file.items.length, 0);
 
-type ReadForState = Pick<Records, "comparisons" | "experiments" | "versions">;
+type ReadForState = Pick<
+	Records,
+	"comparisons" | "experiments" | "versions" | "meta"
+>;
+
+/** A comparison's verdicts on the answers there are; of some of its pairs alone, when said. */
+export const verdictsRead = (
+	records: Pick<Records, "comparisons" | "meta">,
+	comparison: ComparisonRecord,
+	setup = comparison.setup,
+): CriterionVerdict[] =>
+	verdictsOf(
+		setup,
+		records.comparisons.judgements(comparison.n),
+		filesToCome(records, comparison),
+	);
 
 /** The cases compared and the threads they come from, as the draw counted them: those picked by name when alone. */
 function countsOf(setup: ComparisonRecord["setup"]): {
@@ -68,7 +84,7 @@ function countsOf(setup: ComparisonRecord["setup"]): {
 
 /** The same version against the one it was made from, the newest; only beside the verdict against the original. */
 function besideOf(
-	records: Pick<Records, "comparisons" | "versions">,
+	records: Pick<Records, "comparisons" | "versions" | "meta">,
 	{ experiment, a, b, isConfirming, rubric }: ComparisonRecord["setup"],
 ): ComparisonState["beside"] {
 	const other =
@@ -87,10 +103,7 @@ function besideOf(
 		other && {
 			version: other.setup.a,
 			n: other.n,
-			verdicts: verdictsOf(
-				other.setup,
-				records.comparisons.judgements(other.n),
-			),
+			verdicts: verdictsRead(records, other),
 		}
 	);
 }
@@ -188,7 +201,7 @@ const isSameQuestion = (
  * question added since leaves the others theirs. That one's beside its own.
  */
 function spreadOf(
-	records: Pick<Records, "comparisons" | "experiments">,
+	records: Pick<Records, "comparisons" | "experiments" | "meta">,
 	setup: ComparisonRecord["setup"],
 	verdicts: CriterionVerdict[],
 ): CriterionVerdict[] {
@@ -224,10 +237,7 @@ function spreadOf(
 						its,
 						{
 							setup: itself.setup,
-							verdicts: verdictsOf(
-								itself.setup,
-								records.comparisons.judgements(itself.n),
-							),
+							verdicts: verdictsRead(records, itself),
 						},
 						pairsACase(setup),
 						cases,
@@ -271,7 +281,6 @@ export function comparisonState(
 	comparison: ComparisonRecord,
 ): ComparisonState {
 	const { n, setup, at } = comparison;
-	const judgements = records.comparisons.judgements(n);
 	const missing = missingOf(setup);
 	const { confidence, tried, look } = setup;
 	const { versions: held = [], rubrics } =
@@ -291,7 +300,7 @@ export function comparisonState(
 		...countsOf(setup),
 		...(setup.picked ? { picked: setup.picked } : {}),
 		files: judgeFilesOf(records, comparison),
-		verdicts: spreadOf(records, setup, verdictsOf(setup, judgements)),
+		verdicts: spreadOf(records, setup, verdictsRead(records, comparison)),
 		confidence,
 		...(setup.judging ? { judging: setup.judging } : {}),
 		rubric: setup.rubric,

@@ -1,5 +1,6 @@
 // A judge file's turns: handed to one fresh judge at a time, never twice while its judge may still be reading; one that
 // stays unanswered is given again, three times in all, then given up.
+import { type ComparisonRecord, LINE_MARKS, type Records } from "../records";
 
 /** How long a judge has with a file before another is asked. */
 const JUDGE_READS_MS = 10 * 60_000;
@@ -47,3 +48,25 @@ export const isOut = (
 	const { at, times } = handed.get(path) ?? { at: 0, times: 0 };
 	return times > 0 && now - at <= JUDGE_READS_MS;
 };
+
+/**
+ * SH-13: the judge files of a comparison whose answers are still to come, by path: the last line asked its judges of
+ * them, and none is given up. What a version left behind lacks comes no more.
+ */
+export function filesToCome(
+	{ meta }: Pick<Records, "meta">,
+	{ n, setup }: ComparisonRecord,
+): ReadonlySet<string> {
+	const judgedFor: number[] =
+		JSON.parse(meta.get(LINE_MARKS.judgedFor) || "null") ?? [];
+	if (!judgedFor.includes(n)) return new Set();
+	const handed: HandedOut = new Map(
+		JSON.parse(meta.get(LINE_MARKS.handedOut) || "[]"),
+	);
+	const now = Date.now();
+	return new Set(
+		setup.files
+			.map(({ path }) => path)
+			.filter((path) => !isGivenUp(path, handed, now)),
+	);
+}
