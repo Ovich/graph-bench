@@ -10,7 +10,6 @@ import {
 	seedMissLines,
 	thisBuildsHook,
 } from "../capture";
-import { stepCasesSaid } from "../cases";
 import { plural } from "../lib/plural";
 import { Project } from "../project";
 import {
@@ -199,7 +198,7 @@ const notHermeticOf = (pool: readonly Pooled[]): number =>
 
 /**
  * The brief's pool (T116d): a line per served graph with recorded cases, `pool intake_js: 5 recorded (2 app, 3 seeded) · 1 not
- * hermetic · tags lang en 3, fr 2`; those with none folded into one `pool: no case recorded for a, b`.
+ * hermetic · tags lang en 3, fr 2`; those with none folded into one `pool: no whole-graph case recorded for a, b`.
  */
 export function poolBriefLines(records: Records): string[] {
 	const rows = poolGraphsOf(records);
@@ -218,15 +217,23 @@ export function poolBriefLines(records: Records): string[] {
 					.filter(Boolean)
 					.join(" · ");
 			}),
-		...(none.length ? [`pool: no case recorded for ${none.join(", ")}`] : []),
+		...(none.length
+			? [`pool: no whole-graph case recorded for ${none.join(", ")}`]
+			: []),
 	];
 }
 
-/** By served graph with runs and no whole-graph case: what its runs hold for an experiment on a step, as `start` counts it. */
-export const stepCasesByGraph = (records: Records) =>
+/** What a graph's runs hold for an experiment on a step, said as `start` counts it: cases/', handed in by the instance. */
+export type StepCasesSaid = (
+	records: Records,
+	graph: string,
+) => { text: string; callsUnkept: boolean } | undefined;
+
+/** That, by served graph with runs and no whole-graph case. */
+export const stepCasesByGraph = (records: Records, saidOf: StepCasesSaid) =>
 	new Map(
 		poolGraphsOf(records).flatMap(({ graph, unkept }) => {
-			const said = unkept && stepCasesSaid(records, graph);
+			const said = unkept && saidOf(records, graph);
 			return said ? [[graph, said] as const] : [];
 		}),
 	);
@@ -234,7 +241,7 @@ export const stepCasesByGraph = (records: Records) =>
 /** The pool's lines for `gbench record`: a graph a line, with what it keeps. */
 export function poolLines(
 	records: Records,
-	ofSteps = stepCasesByGraph(records),
+	ofSteps: ReturnType<typeof stepCasesByGraph> = new Map(),
 ): string[] {
 	const rows = poolGraphsOf(records);
 	if (!rows.length) return [];

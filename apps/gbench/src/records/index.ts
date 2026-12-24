@@ -1110,22 +1110,40 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 					)
 					.all()
 					.map((row) => row.graph_id),
-			/** A graph's steps by name: those a model call was kept of, and every one that ran. */
-			stepsOf: (graphId: string): { calling: string[]; ran: string[] } => ({
-				calling: database
-					.query<{ node: string }, [string, string]>(
-						`SELECT node FROM calls WHERE graph_id = ? AND kind = 'model'
-						UNION SELECT c.node FROM captured_calls c JOIN runs r ON r.run_id = c.run_id WHERE r.graph_id = ? AND c.node IS NOT NULL
-						ORDER BY node`,
+			/**
+			 * What a graph's runs kept of its steps' model calls, counted in the database, no state read: by step, the
+			 * conversations it called a model in; and the runs whose calls nobody kept, neither the bench nor a hook watching.
+			 */
+			stepCallsOf: (
+				graphId: string,
+			): {
+				steps: { step: string; conversations: number }[];
+				callsUnkept: number;
+			} => ({
+				steps: database
+					.query<
+						{ step: string; conversations: number },
+						[string, string, string]
+					>(
+						`SELECT node AS step, COUNT(DISTINCT CASE thread_id WHEN '' THEN name ELSE thread_id END) AS conversations FROM (
+							SELECT r.name, r.thread_id, c.node FROM calls c JOIN runs r ON r.graph_id = c.graph_id AND r.name = c.run_name
+								WHERE c.graph_id = ? AND c.kind = 'model'
+							UNION SELECT r.name, r.thread_id, c.node FROM runs r JOIN captured_calls c ON c.run_id = r.run_id
+								WHERE r.graph_id = ? AND c.node IS NOT NULL
+						) called WHERE EXISTS (SELECT 1 FROM task_io t WHERE t.graph_id = ? AND t.run_name = called.name AND t.node = called.node)
+						GROUP BY node ORDER BY node`,
 					)
-					.all(graphId, graphId)
-					.map(({ node }) => node),
-				ran: database
-					.query<{ node: string }, [string]>(
-						"SELECT DISTINCT node FROM task_io WHERE graph_id = ? ORDER BY node",
-					)
-					.all(graphId)
-					.map(({ node }) => node),
+					.all(graphId, graphId, graphId),
+				callsUnkept:
+					database
+						.query<{ count: number }, [string]>(
+							`SELECT COUNT(*) AS count FROM runs r WHERE r.graph_id = ? AND r.by_bench = 0
+								AND EXISTS (SELECT 1 FROM task_io t WHERE t.graph_id = r.graph_id AND t.run_name = r.name)
+								AND NOT EXISTS (SELECT 1 FROM calls c WHERE c.graph_id = r.graph_id AND c.run_name = r.name AND (c.kind = 'model' OR c.source <> 'state'))
+								AND NOT EXISTS (SELECT 1 FROM captured_calls c WHERE c.run_id = r.run_id)
+								AND NOT EXISTS (SELECT 1 FROM entries e WHERE e.run_id = r.run_id)`,
+						)
+						.get(graphId)?.count ?? 0,
 			}),
 			/** The selector's rows (recording#D7): stored fields and the model calls counted in the database, nothing parsed. */
 			listings: (options: {

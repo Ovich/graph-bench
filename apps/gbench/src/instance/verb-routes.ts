@@ -2,6 +2,7 @@
 // A seat that builds a verb's handler adds its line here, and nothing else.
 import type { VerbAnswer, VerbName } from "@graph-bench/contracts";
 import { type CaptureState, capturesTheStore } from "../capture";
+import { stepCasesSaid } from "../cases";
 import { budgetBriefLine, budgetVerb } from "../cost";
 import { attachVerb, briefVerb, detachVerb } from "../discovery";
 import {
@@ -77,7 +78,7 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 	lab: labVerb,
 	resend: resendVerb,
 	purge: purgeVerb,
-	record: recordVerbWith(Runs.cutRecording),
+	record: recordVerbWith(Runs.cutRecording, stepCasesSaid),
 	find: findVerb,
 	// an experiment's verbs: the versions in their words, answers and said lines numbered as the experiment numbers them
 	start: inOwnNumbers(startVerb),

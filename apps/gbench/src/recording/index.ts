@@ -42,6 +42,7 @@ import {
 	poolBriefLines,
 	poolGraphsOf,
 	poolLines,
+	type StepCasesSaid,
 	stepCasesByGraph,
 } from "./pool-status";
 import {
@@ -406,7 +407,10 @@ function recordingRunsAnswer(
 
 /** `gbench record [on|off|<id>]` (recording#D1): the same switch as the page's Record button; a recording's runs. */
 export const recordVerbWith =
-	(cutRunning: CutRunning): VerbHandler<Records> =>
+	(
+		cutRunning: CutRunning,
+		stepCasesSaid: StepCasesSaid,
+	): VerbHandler<Records> =>
 	async (context, request) => {
 		const which = request.args[0];
 		if (
@@ -474,7 +478,7 @@ export const recordVerbWith =
 		}
 		const recordings = summaries(context.records);
 		const storeIdle = storeIdleOf(context.records);
-		const ofSteps = stepCasesByGraph(context.records);
+		const ofSteps = stepCasesByGraph(context.records, stepCasesSaid);
 		return answerOf(
 			context,
 			"record",

@@ -4,6 +4,7 @@ import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { VerbRequest } from "@graph-bench/contracts";
+import { stepCasesSaid } from "../cases";
 import { git } from "../lib/git-fixture";
 import { recordVerbWith } from "../recording";
 import type { ExperimentRecord } from "../records";
@@ -321,10 +322,13 @@ test("V1-57: gbench record counts a graph's runs as start does, and gives start'
 		JSON.stringify({ graphs: { shop: "./shop.py:graph" } }),
 	);
 	const recorded = async () => {
-		const { text, next } = await recordVerbWith(() => 0)(shop.context, {
-			...SHOW,
-			verb: "record",
-		});
+		const { text, next } = await recordVerbWith(() => 0, stepCasesSaid)(
+			shop.context,
+			{
+				...SHOW,
+				verb: "record",
+			},
+		);
 		const line = text.split("\n").find((each) => each.startsWith("  shop: "));
 		return { line, next };
 	};

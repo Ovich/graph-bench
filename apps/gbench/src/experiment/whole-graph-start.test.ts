@@ -16,6 +16,7 @@ import { join, resolve } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { callLines } from "../calls/capture-fixture-files";
+import { stepCasesSaid } from "../cases";
 import { git } from "../lib/git-fixture";
 import type { VerbContext } from "../lib/verb-handler";
 import { Recording, recordVerbWith } from "../recording";
@@ -336,12 +337,15 @@ test("T85: gbench record <n> shows each case's tags, as the tags program gave th
 	);
 	// a changed program tags every kept entry at its first look
 	Recording.tagEntries(records, new Set());
-	const listed = await recordVerbWith(Runs.cutRecording)(context, {
-		verb: "record",
-		args: ["1"],
-		flags: {},
-		folder,
-	});
+	const listed = await recordVerbWith(Runs.cutRecording, stepCasesSaid)(
+		context,
+		{
+			verb: "record",
+			args: ["1"],
+			flags: {},
+			folder,
+		},
+	);
 	expect(listed.text).toMatch(/\n {6}r1 .* tags user:u1, lang:en\n/);
 	expect(listed.text).toMatch(/\n {6}r2 .* tags user:u2, lang:en$/);
 });

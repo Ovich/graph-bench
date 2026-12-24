@@ -8,6 +8,9 @@ import { type RecordedCases, recordedCases } from "./recorded-cases";
 /** What came in and is no case of the step. */
 export type Lacking = Pick<RecordedCases, "refused" | "silent" | "callsUnkept">;
 
+const callsUnkeptText = (runs: number): string =>
+	`${plural(runs, "run")} came in without ${runs === 1 ? "its" : "their"} model calls, which capture keeps: none can be replayed`;
+
 /** Why runs that came in are no case, by what they lack. */
 export function lackingTexts({
 	refused,
@@ -16,11 +19,7 @@ export function lackingTexts({
 }: Lacking): string[] {
 	const [first] = refused;
 	return [
-		...(callsUnkept.length
-			? [
-					`${plural(callsUnkept.length, "run")} came in without ${callsUnkept.length === 1 ? "its" : "their"} model calls, which capture keeps: none can be replayed`,
-				]
-			: []),
+		...(callsUnkept.length ? [callsUnkeptText(callsUnkept.length)] : []),
 		...(silent.length
 			? [`${plural(silent.length, "run")} called no model there`]
 			: []),
@@ -32,81 +31,55 @@ export function lackingTexts({
 	];
 }
 
-/** Before anything was recorded. */
-const EVER = new Date(0).toISOString();
-
-/**
- * The cases a graph's steps have: the running experiment's own step, as `start` counts it; else each step that called a
- * model, over every run. None for an experiment on the whole graph, whose cases are the pool's.
- */
-function casesByStep(
-	records: Records,
-	graph: string,
-): { of: string; found: RecordedCases }[] {
-	const { folder } = records.project;
-	const running = records.experiments.running();
-	const read = running?.setup.file.read;
-	if (running && read?.workOn.graph === graph) {
-		const { step } = read.workOn;
-		if (!step) return [];
-		const sources = caseSourcesOf(read.cases.from) ?? [];
-		const open = { openedAt: running.opened };
-		return [
-			{
-				of: `${graph}/${step}`,
-				found: recordedCases(records, folder, { graph, step }, sources, open),
-			},
-		];
-	}
-	const everyRun = (step: string) => ({
-		of: `${graph}/${step}`,
-		found: recordedCases(
-			records,
-			folder,
-			{ graph, step },
-			[{ kind: "graph", graph }],
-			{ openedAt: EVER },
-		),
-	});
-	const { calling, ran } = records.runs.stepsOf(graph);
-	if (calling.length)
-		return calling
-			.map(everyRun)
-			.filter(({ found }) => found.listed.length || found.callsUnkept.length);
-	// no model call was kept: any step whose runs could be cases says so for all
-	for (const step of ran) {
-		const each = everyRun(step);
-		if (each.found.callsUnkept.length) return [{ ...each, of: graph }];
-	}
-	return [];
-}
-
 /**
  * `1 conversation of shop/write; 8 runs came in without their model calls, …`: what `gbench record` says of a graph with
- * no whole-graph case; none when its steps say nothing. `callsUnkept`: some runs lack the calls capture keeps.
+ * no whole-graph case. The running experiment's own step is counted as `start` counts it; with none running, each step
+ * that called a model over every run, in the database alone: no state is read, so a run `start` refuses still counts.
+ * None when its steps say nothing, or the experiment is on the whole graph, whose cases are the pool's.
  */
 export function stepCasesSaid(
 	records: Records,
 	graph: string,
 ): { text: string; callsUnkept: boolean } | undefined {
-	const steps = casesByStep(records, graph);
-	const counted = steps.flatMap(({ of, found }) => {
+	const running = records.experiments.running();
+	const read = running?.setup.file.read;
+	if (running && read?.workOn.graph === graph) {
+		const { step } = read.workOn;
+		if (!step) return undefined;
+		const found = recordedCases(
+			records,
+			records.project.folder,
+			{ graph, step },
+			caseSourcesOf(read.cases.from) ?? [],
+			{ openedAt: running.opened },
+		);
 		const { size } = new Set(
 			found.listed.map(({ conversation }) => conversation),
 		);
-		return size ? [`${plural(size, "conversation")} of ${of}`] : [];
-	});
-	const [first] = steps;
-	if (!first) return undefined;
-	const callsUnkept = [
-		...new Set(steps.flatMap(({ found }) => found.callsUnkept)),
-	];
-	// what one step lacks besides its calls says nothing of another
-	const lacking =
-		steps.length === 1 ? first.found : { refused: [], silent: [], callsUnkept };
-	const none = `no case of ${steps.length === 1 ? first.of : graph} yet`;
+		return {
+			text: [
+				size
+					? conversationsOfStep(size, graph, step)
+					: `no case of ${graph}/${step} yet`,
+				...lackingTexts(found),
+			].join("; "),
+			callsUnkept: found.callsUnkept.length > 0,
+		};
+	}
+	const { steps, callsUnkept } = records.runs.stepCallsOf(graph);
+	if (!steps.length && !callsUnkept) return undefined;
 	return {
-		text: [counted.join(", ") || none, ...lackingTexts(lacking)].join("; "),
-		callsUnkept: callsUnkept.length > 0,
+		text: [
+			steps
+				.map(({ step, conversations }) =>
+					conversationsOfStep(conversations, graph, step),
+				)
+				.join(", ") || `no case of ${graph} yet`,
+			...(callsUnkept ? [callsUnkeptText(callsUnkept)] : []),
+		].join("; "),
+		callsUnkept: callsUnkept > 0,
 	};
 }
+
+const conversationsOfStep = (count: number, graph: string, step: string) =>
+	`${plural(count, "conversation")} of ${graph}/${step}`;
