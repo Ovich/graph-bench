@@ -1,14 +1,14 @@
 // A project's experiments, one flat list: those drafted and not started first, then every one, newest first. A line says
 // its state, its number, its goal, what it came to, its size and when something last came in; its versions and how far it
 // is are on its own page, which any line opens.
-import type {
-	ExperimentSetup,
-	OverviewExperiment,
+import {
+	type ExperimentSetup,
+	noneWordsOf,
+	type OverviewExperiment,
 } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
 import { countOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
-import { noCaseWordsOf } from "./coming-cases";
 import { draftAddressOf, experimentAddressOf } from "./experiment-places";
 import { SetupGoal, SetupNext } from "./setup-steps";
 import { lastWordsOf } from "./verdict-figures";
@@ -38,7 +38,7 @@ function Outcome({ experiment }: { experiment: OverviewExperiment }) {
 		return (
 			<span className="pl-quiet">
 				{questions.length === 0
-					? "no question yet"
+					? noneWordsOf("question", phase)
 					: phase === "ended"
 						? "nothing better"
 						: "nothing better yet"}
@@ -80,7 +80,7 @@ const sizeWords = (experiment: OverviewExperiment) => {
 	const { cases, recorded, questions } = experiment;
 	const asked = countOf(questions.length, "question");
 	if (recorded > 0) return `${countOf(cases, "case")} · ${asked}`;
-	const none = noCaseWordsOf(experiment);
+	const none = noneWordsOf("case", experiment.phase);
 	return questions.length ? `${none} · ${asked}` : none;
 };
 

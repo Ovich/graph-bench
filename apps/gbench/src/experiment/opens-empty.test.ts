@@ -338,6 +338,18 @@ test("show before a version: no question yet and the conversations, the page's o
 	expect(some.next[0]).toStartWith("git worktree add ");
 });
 
+test("show of one finished with nothing: no case, no question, neither still to come", async () => {
+	const shop = shopOf({ conversations: 1 });
+	shop.write(GOAL);
+	await shop.start();
+	await shop.finish();
+	const over = showExperiment(shop.context, { ...SHOW, args: ["exp:1"] });
+	expect(over.text.split("\n").slice(1, 3)).toEqual([
+		"  works on shop/write, no case",
+		"  no question",
+	]);
+});
+
 test("one count everywhere: the same words asked on two threads are one case, in start, try, show and on the page", async () => {
 	const shop = shopOf({ conversations: 1 });
 	shop.write(ASKING);

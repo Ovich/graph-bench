@@ -42,7 +42,7 @@ test("nothing recorded, nothing asked: no case yet, no question yet, no grid; fi
 			}),
 		),
 	).toBe(
-		"The reply says when they can start finished write 0 versions no case $0.090 no question yet Cases no case",
+		"The reply says when they can start finished write 0 versions no case $0.090 no question Cases no case",
 	);
 });
 

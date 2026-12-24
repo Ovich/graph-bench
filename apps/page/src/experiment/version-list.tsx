@@ -1,18 +1,19 @@
 // An experiment's versions, the left panel: what each changed, the question it is told by with its interval and its word,
 // what became of it. The one shown stands beside it; one being replayed says how far it is. Before any version there is no
 // grid, the conversations as they come in (runs-cases-waves#D1).
-import type {
-	ConversationThere,
-	ExperimentStage,
-	OverviewExperiment,
-	OverviewVerdict,
-	OverviewVersion,
+import {
+	type ConversationThere,
+	type ExperimentStage,
+	noneWordsOf,
+	type OverviewExperiment,
+	type OverviewVerdict,
+	type OverviewVersion,
 } from "@graph-bench/contracts";
 import { useLayoutEffect, useRef, useState } from "react";
 import { countOf, dollarsOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn, type GridRow } from "../lib/data-grid";
 import { Live } from "../lib/pulse";
-import { ComingCases, noCaseWordsOf } from "./coming-cases";
+import { ComingCases } from "./coming-cases";
 import { type ExperimentPlace, setupAddressOf } from "./experiment-places";
 import { ListedInterval } from "./interval-graph";
 import { IntervalHead } from "./interval-tips";
@@ -388,7 +389,7 @@ export function VersionsPanel(props: {
 						{casesUsedWordsOf(experiment)}
 					</button>
 				) : (
-					<span>{noCaseWordsOf(experiment)}</span>
+					<span>{noneWordsOf("case", experiment.phase)}</span>
 				)}
 				<span title="Cost of the replays">{dollarsOf(experiment.spent)}</span>
 				{experiment.questions.length > 0 ? (
@@ -401,7 +402,7 @@ export function VersionsPanel(props: {
 						Questions
 					</button>
 				) : (
-					<span>no question yet</span>
+					<span>{noneWordsOf("question", experiment.phase)}</span>
 				)}
 			</div>
 			{isAsking && (

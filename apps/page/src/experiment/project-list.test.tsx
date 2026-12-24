@@ -100,7 +100,7 @@ test("before any conversation is recorded: no case yet, no question yet; finishe
 		"nothing better no case · 2 questions",
 	);
 	expect(textOf(listed([{ ...over, questions: [] }]))).toContain(
-		"no question yet no case 12 min",
+		"no question no case 12 min",
 	);
 });
 

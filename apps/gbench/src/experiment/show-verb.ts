@@ -7,6 +7,7 @@ import {
 	EXIT,
 	type ExperimentStage,
 	NOT_JUDGED,
+	noneWordsOf,
 	questionWordOf,
 	type VerbAnswer,
 	type VerbRequest,
@@ -352,7 +353,7 @@ function standsAnswer(
 	} = conversationsOf(records, experiment);
 	// a conversation is a case (runs-cases-waves#D6): those its versions ran on, of those there are, as the page counts
 	const casesText = !recorded
-		? `no case${phase === "running" ? " yet" : ""}`
+		? noneWordsOf("case", phase)
 		: cases && cases < recorded
 			? `${cases} of ${recorded} cases`
 			: plural(recorded, "case");
@@ -367,7 +368,7 @@ function standsAnswer(
 				: [
 						state.rubric.criteria.length
 							? `  asks ${state.rubric.criteria.map(({ name }) => name).join(", ")}`
-							: "  no question yet",
+							: `  ${noneWordsOf("question", phase)}`,
 					]),
 			...(noCase ? [`  ${noCase.why}`] : []),
 			...conversations.map(conversationLine),
