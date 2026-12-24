@@ -13,6 +13,8 @@ export interface ColumnFit {
 	fills?: boolean;
 	/** The widest it gets, however much room there is, so that what stands after it stays near. */
 	most?: number;
+	/** Its head stands on one line, whatever the room. */
+	hasHeadInOneLine?: boolean;
 	/** Kept for what is still to come, in pixels: it never widens once there. */
 	room?: number;
 }

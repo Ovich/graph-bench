@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { type Page, test } from "@playwright/test";
+import { type Locator, type Page, test } from "@playwright/test";
 import { momentAnswerOf } from "./experiment-moments";
 
 const entry = resolve(import.meta.dirname, "../../gbench/src/main.ts");
@@ -91,4 +91,15 @@ export const overOf = (page: Page) =>
 				.filter(over)
 				.map(nameOf),
 		];
+	});
+
+/** Over how many lines its words stand. */
+export const linesOf = (words: Locator) =>
+	words.evaluate((each) => {
+		const range = document.createRange();
+		range.selectNodeContents(each);
+		const middles = [...range.getClientRects()].map(
+			({ top, bottom }) => (top + bottom) / 2,
+		);
+		return Math.round((Math.max(...middles) - Math.min(...middles)) / 14) + 1;
 	});
