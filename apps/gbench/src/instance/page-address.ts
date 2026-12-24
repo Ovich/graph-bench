@@ -8,6 +8,8 @@ const COMPARISON = /^(?:exp:\d+\/)?(compare:\d+(?:\/.*)?)$/;
 const WHOLE = /^(exp:\d+)(?:\/(?:setup|calibration))?$/;
 /** `exp:1/v4`, `exp:1/v4/p17`: a version's replays, before any judge. */
 const REPLAYS = /^exp:(\d+)\/([^/:]+)(?:\/(p\d+))?$/;
+/** `exp:1/original/r10`: a case by its name, which `show` reads as it is (F21). */
+const CASE = /^exp:\d+\/[^/:]+\/[^/:]+$/;
 /** `exp:1/r10/v4/2`: one replay. */
 const REPLAY = /^exp:(\d+)\/([^/]+)\/([^/]+)\/(\d+)$/;
 
@@ -47,6 +49,7 @@ export function shownAs(records: Records, typed: string): string {
 			? `${version}/${found.case}/${found.b.split("/").at(-1)}`
 			: typed;
 	}
+	if (CASE.test(bare)) return bare;
 	const [, of, name, tried = "", k] = REPLAY.exec(bare) ?? [];
 	return of && isReadIn(of, tried) ? `${tried}/${name}/${k}` : typed;
 }

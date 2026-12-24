@@ -1,7 +1,7 @@
 // The addresses the bench prints, each opening its place; how many panels show one, and where Escape goes from it.
 import { expect, test } from "bun:test";
 import { experiment, versionNamed } from "./experiment.fixture";
-import { pairAfter, placeRead } from "./experiment-page";
+import { pairAfter, placeRead, rowOfPlace } from "./experiment-page";
 import {
 	draftAddressOf,
 	experimentAddressOf,
@@ -28,6 +28,17 @@ test("an experiment, a comparison of it and a pair open at what the bench prints
 		// replayed and not judged: there is no comparison to name
 		"exp:1/v4": { experiment: 1, version: "v4" },
 		"exp:1/v4/p2": { experiment: 1, version: "v4", pair: "p2" },
+		// F21: a case by its own name; a name that only begins as a pair's is one
+		"exp:1/original/r264": {
+			experiment: 1,
+			version: "original",
+			caseName: "r264",
+		},
+		"exp:1/original/p2-late": {
+			experiment: 1,
+			version: "original",
+			caseName: "p2-late",
+		},
 	};
 	for (const [address, place] of Object.entries(places)) {
 		expect(experimentsPlaceOf(address)).toEqual({
@@ -113,6 +124,25 @@ test("as deep as the address says: the versions, one beside them, then its case 
 	]);
 });
 
+test("F21: a case open by its name is as deep as a pair, and closes to the same place", () => {
+	const original = { experiment: 1, version: "original" };
+	const place = { ...original, caseName: "r264" };
+	expect(panesOpen(place, true)).toEqual(["versions", "version", "case"]);
+	expect(panesOpen(place, false)).toEqual(["versions", "case"]);
+	expect(placeAbove(place, true)).toEqual(original);
+	expect(placeAbove(place, false)).toEqual({ experiment: 1 });
+	// a version judged since is read at its comparison, the same case open
+	expect(
+		placeRead(
+			{
+				...experiment,
+				versions: [versionNamed("v4", { result: 7 })],
+			},
+			{ experiment: 1, version: "v4", caseName: "r264" },
+		),
+	).toEqual({ experiment: 1, comparison: 7, caseName: "r264" });
+});
+
 test("the deepest panel closes first: the case, then the version, then the experiment", () => {
 	const version = { experiment: 1, comparison: 3 };
 	expect(placeAbove({ ...version, pair: "p1" }, true)).toEqual(version);
@@ -155,4 +185,21 @@ test("a step goes to the pair after or before as the cases are listed, and not p
 	expect(pairAfter(pairs, "p1", -1)).toBe("p4");
 	expect(pairAfter(pairs, "p9", 1)).toBeUndefined();
 	expect(pairAfter(pairs, "p4", -1)).toBeUndefined();
+});
+
+test("F21: a case's own address opens its first row, on the original or a version; a pair's still opens that pair", () => {
+	const rows = [
+		{ id: "p1", case: "c1", replays: [1, 2], readings: [] },
+		{ id: "p3", case: "c1", replays: [3], readings: [] },
+		{ id: "p4", case: "c2", replays: [1], readings: [] },
+	];
+	const at = (place: { pair?: string; caseName?: string }, isOriginal = true) =>
+		rowOfPlace(rows, place, isOriginal)?.id;
+	expect(at({ caseName: "c2" })).toBe("p4");
+	expect(at({ caseName: "c1" }, false)).toBe("p1");
+	expect(at({ caseName: "c9" })).toBeUndefined();
+	expect(at({ pair: "p2" })).toBe("p1");
+	expect(at({ pair: "p2" }, false)).toBeUndefined();
+	expect(at({ pair: "p3" }, false)).toBe("p3");
+	expect(at({})).toBeUndefined();
 });
