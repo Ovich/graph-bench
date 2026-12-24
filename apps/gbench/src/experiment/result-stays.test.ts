@@ -142,6 +142,10 @@ test("V1-4: while a new wave is replayed then judged, the version keeps its last
 	expect(seen(shop).comparisons.map(({ n, tookOn }) => [n, tookOn])).toEqual([
 		[after, [before]],
 	]);
+	// and there a pair left open, by the same name on the same two replays
+	const pairsOf = (n: number) => shop.records.comparisons.get(n)?.setup.pairs;
+	expect(pairsOf(before)?.length).toBe(18);
+	expect(pairsOf(after)).toEqual(expect.arrayContaining(pairsOf(before) ?? []));
 });
 
 test("F40: a new wave judged on questions changed since: no case leaves the version's list or the original's, at any moment, on whichever comparison the page still reads", async () => {

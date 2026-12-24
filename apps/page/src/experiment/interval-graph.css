@@ -49,6 +49,19 @@
 	right: 0;
 	clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
+/* a bracket at the same end: the line and its arrowhead stop short of it, so that both are read */
+.interval-graph s.at-low ~ i.cut-low,
+.interval-graph s.at-high ~ i.cut-high {
+	box-sizing: border-box;
+	border: 0 solid transparent;
+	background-clip: padding-box;
+}
+.interval-graph s.at-low ~ i.cut-low {
+	border-left-width: 5px;
+}
+.interval-graph s.at-high ~ i.cut-high {
+	border-right-width: 5px;
+}
 .interval-graph b {
 	position: absolute;
 	top: var(--tick-inset);

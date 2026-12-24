@@ -1238,7 +1238,7 @@ test("an experiment opened from the list opens at its newest version, one with n
 	expect(opening()).toEqual({ experiment: 1 });
 });
 
-test("V1-4: a page left open on a result moves to the new wave's once it is judged; a pair being read stays", () => {
+test("V1-4: a page left open on a result moves to the new wave's once it is judged, the pair open still open", () => {
 	const place = { experiment: 1, comparison: 2 };
 	expect(placeRead(experiment, place)).toEqual(place);
 	const [comparison] = experiment.comparisons;
@@ -1249,5 +1249,5 @@ test("V1-4: a page left open on a result moves to the new wave's once it is judg
 	};
 	expect(placeRead(after, place)).toEqual({ experiment: 1, comparison: 6 });
 	const pair = { ...place, pair: "p3" };
-	expect(placeRead(after, pair)).toEqual(pair);
+	expect(placeRead(after, pair)).toEqual({ ...pair, comparison: 6 });
 });

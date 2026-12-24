@@ -44,6 +44,37 @@ test("a version read against another stays there when a wave is judged against t
 		).toEqual([4, 4, 8]);
 });
 
+test("a pair open through a further wave, or an earlier wave's opened cold: the same pair, over every wave against that side, never the other's", () => {
+	const twoWaves: OverviewExperiment = {
+		...v7Judged([7, "v5"]),
+		comparisons: [{ ...compared, n: 7, a: "v5", b: "v7", tookOn: [4, 5] }],
+	};
+	const p1 = (comparison: number) => ({ ...at(comparison), pair: "p1" });
+	expect(readThrough([v7Judged([5, "v5"]), p1(5)], [twoWaves, p1(5)])).toEqual([
+		5, 7,
+	]);
+	for (const earlier of [4, 5])
+		expect(placeFollowed(twoWaves, p1(earlier), undefined).read).toEqual(p1(7));
+	const besideOriginal: OverviewExperiment = {
+		...twoWaves,
+		comparisons: [
+			{ ...compared, n: 6, a: "original", b: "v7" },
+			...twoWaves.comparisons,
+		],
+	};
+	expect(
+		readThrough(
+			[thenOriginal, p1(4)],
+			[thenOriginal, p1(4)],
+			[besideOriginal, p1(4)],
+		),
+	).toEqual([4, 4, 7]);
+	const originalLast = v7Judged([4, "original"], [6, "v5"]);
+	expect(readThrough([originalLast, p1(4)], [originalLast, p1(4)])).toEqual([
+		4, 4,
+	]);
+});
+
 test("the other side chosen is the one kept from then on; opened for the first time a version is on its newest", () => {
 	expect(
 		readThrough([againstV5, byName], [thenOriginal, at(6)], [thenV5, at(6)]),

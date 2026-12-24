@@ -22,6 +22,15 @@ import "./interval-graph.css";
 
 type Verdict = CriterionVerdict | OverviewVerdict;
 
+/** `cut-low cut-high`: the scale's ends it reaches. */
+const endsOf = (
+	{ low, high }: { low: number; high: number },
+	reaches: "cut" | "at",
+): string | undefined =>
+	[low <= 0 && `${reaches}-low`, high >= 100 && `${reaches}-high`]
+		.filter(Boolean)
+		.join(" ") || undefined;
+
 /** The interval, stopped at the scale's end it runs past, and the score its own tick. */
 const Bar = (props: {
 	places: { value: number; low: number; high: number };
@@ -30,11 +39,7 @@ const Bar = (props: {
 	return (
 		<>
 			<i
-				className={
-					[low <= 0 && "cut-low", high >= 100 && "cut-high"]
-						.filter(Boolean)
-						.join(" ") || undefined
-				}
+				className={endsOf(props.places, "cut")}
 				style={{ left: `${low}%`, width: `${Math.max(high - low, 1)}%` }}
 			/>
 			<b style={{ left: `${value}%` }} />
@@ -49,6 +54,7 @@ const NoiseBand = ({ verdict }: { verdict: Verdict }) => {
 		places && (
 			<s
 				data-component="NoiseBand"
+				className={endsOf(places, "at")}
 				style={{
 					left: `${places.low}%`,
 					width: `${Math.max(places.high - places.low, 1)}%`,
