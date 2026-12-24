@@ -2,6 +2,7 @@
 // a line a question; under them, on demand, what the judges read, the model calls, what each call was sent on one side and
 // the other, the case's input.
 import {
+	callsByStep,
 	type PairDetail,
 	type PairJudgement,
 	type PairReadingSummary,
@@ -529,77 +530,96 @@ const Both = (props: {
 );
 
 /** Each call of the first version beside the same call of the second, by order: what its context changed. */
-interface CallChange {
-	at: number;
-	call: SampleCallView;
-	change: ReturnType<typeof contextChangeOf>;
-}
-
 /** A call's name in the context: its label, else "call n"; never a class name. */
 const ctxNameOf = (call: SampleCallView, at: number) =>
 	callLabelOf(call) ?? `call ${at + 1}`;
 
 /**
- * What each call was sent, the first version beside the second, on demand: folded, how many calls changed and in
- * which nodes; opened, the path node by node, each changed call with its diff inline, the unchanged ones one line.
+ * What each call was sent, the first version beside the second, on demand: folded, how many calls changed and how many one
+ * side alone has; opened, the path step by step, each changed call with its diff inline, the unchanged ones one line.
  */
-function ContextDiffs(props: { a?: SampleView; b?: SampleView }) {
-	const count = Math.max(
-		props.a?.calls.length ?? 0,
-		props.b?.calls.length ?? 0,
+function ContextDiffs(props: {
+	a?: SampleView;
+	b?: SampleView;
+	names: readonly [string, string];
+}) {
+	const steps = callsByStep(props.a?.calls ?? [], props.b?.calls ?? []).map(
+		({ step, pairs }) => ({
+			step,
+			both: pairs.flatMap(({ a, b }) =>
+				a && b
+					? [
+							{
+								...b,
+								change: contextChangeOf(a.call.request, b.call.request),
+								isRecorded:
+									a.call.request !== undefined && b.call.request !== undefined,
+							},
+						]
+					: [],
+			),
+			lone: pairs.flatMap(({ a, b }) => {
+				const [its, name] = b ? [b, props.names[1]] : [a, props.names[0]];
+				return its && !(a && b)
+					? [
+							{
+								...its,
+								only: `only in ${name === "original" ? "the original" : name}`,
+							},
+						]
+					: [];
+			}),
+		}),
 	);
-	if (!count) return null;
-	const calls: (CallChange & { isRecorded: boolean })[] = Array.from(
-		{ length: count },
-		(_, at) => {
-			const before = props.a?.calls[at];
-			const after = props.b?.calls[at];
-			return {
-				at,
-				call: (after ?? before) as SampleCallView,
-				change: contextChangeOf(before?.request, after?.request),
-				isRecorded:
-					before?.request !== undefined && after?.request !== undefined,
-			};
-		},
+	if (!steps.length) return null;
+	const both = steps.flatMap((each) => each.both);
+	const isSame = ({ isRecorded, change }: (typeof both)[number]) =>
+		isRecorded && change.changed === 0;
+	const changed = both.filter((each) => each.isRecorded && !isSame(each));
+	const lone = Map.groupBy(
+		steps.flatMap((each) => each.lone),
+		({ only }) => only,
 	);
-	const changed = calls.filter(
-		(each) => each.isRecorded && each.change.changed > 0,
-	);
-	const nodes = [...new Set(calls.map((each) => each.call.node))];
 	return (
 		<Fold
 			name="Prompt changes"
 			component="ContextDiff"
-			fact={`${changed.length} of ${countOf(count, "call")}`}
+			fact={[
+				`${changed.length} of ${countOf(both.length, "call")}`,
+				...[...lone].map(([only, { length }]) => `${length} ${only}`),
+			].join(" · ")}
 		>
 			<ol className="calls-path">
-				{nodes.map((node) => {
-					const mine = calls.filter((each) => each.call.node === node);
-					const shown = mine.filter(
-						(each) => !each.isRecorded || each.change.changed > 0,
-					);
-					const same = mine.filter(
-						(each) => each.isRecorded && each.change.changed === 0,
-					);
+				{steps.map(({ step, ...its }) => {
+					const same = its.both.filter(isSame);
 					return (
-						<li key={node}>
-							<code className="calls-node">{node}</code>
+						<li key={step}>
+							<code className="calls-node">{step}</code>
 							<ul>
-								{shown.map(({ at, call, change, isRecorded }) => (
-									<li key={at} data-testid="ctx-changed-call">
+								{its.both
+									.filter((each) => !isSame(each))
+									.map(({ at, call, change, isRecorded }) => (
+										<li key={at} data-testid="ctx-changed-call">
+											<div className="xp-file">
+												<code>{ctxNameOf(call, at)}</code>
+												{isRecorded ? (
+													<>
+														<span className="xp-ok">+{change.added}</span>
+														<span className="xp-err">−{change.removed}</span>
+													</>
+												) : (
+													<span>request not recorded</span>
+												)}
+											</div>
+											{isRecorded && <FoldedDiff lines={change.lines} />}
+										</li>
+									))}
+								{its.lone.map(({ at, call, only }) => (
+									<li key={`${only} ${at}`} data-testid="ctx-lone-call">
 										<div className="xp-file">
 											<code>{ctxNameOf(call, at)}</code>
-											{isRecorded ? (
-												<>
-													<span className="xp-ok">+{change.added}</span>
-													<span className="xp-err">−{change.removed}</span>
-												</>
-											) : (
-												<span>request not recorded</span>
-											)}
+											<span>{only}</span>
 										</div>
-										{isRecorded && <FoldedDiff lines={change.lines} />}
 									</li>
 								))}
 								{same.length > 0 && (
@@ -815,7 +835,7 @@ export function PairView(props: {
 						</Both>
 					</Fold>
 				)}
-				<ContextDiffs a={pair.a} b={pair.b} />
+				<ContextDiffs a={pair.a} b={pair.b} names={[a, b]} />
 				<Fold name="Case input" testId="case-input">
 					<ReadableOutput output={pair.sources} name="input" />
 				</Fold>
