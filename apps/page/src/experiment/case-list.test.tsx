@@ -92,7 +92,7 @@ test("by name goes by number, and cases alike on a reading go as recorded, turne
 });
 
 test("cases go lowest paired difference first by default; turned, highest first; a case without one goes last either way", () => {
-	const order = firstOrderOf(cases);
+	const order = firstOrderOf(cases, "tone");
 	expect(order).toEqual({ by: { delta: "tone" }, lowestFirst: true });
 	expect(casesInOrder(cases, order).map((each) => each.case)).toEqual([
 		"c2",
@@ -110,9 +110,13 @@ test("cases go lowest paired difference first by default; turned, highest first;
 			(each) => each.case,
 		),
 	).toEqual(["c2", "c3", "c1", "c4"]);
-	expect(firstOrderOf([summary("c9", undefined, 0)]).by).toEqual({
-		name: true,
-	});
+	// F2: with no answer on the question that decides, or no such question, as played: never by a guard
+	for (const [held, deciding] of [
+		[[summary("c9", undefined, 0)], "tone"],
+		[cases, "pick"],
+		[cases, undefined],
+	] as const)
+		expect(firstOrderOf([...held], deciding).by).toEqual({ recorded: true });
 	expect([
 		deltaWords(-1),
 		deltaWords(0.25),
@@ -171,7 +175,7 @@ function Listed({
 	of = pairs,
 	unanswered = "with the judges",
 	b = "v2",
-	mainQuestion,
+	mainQuestion = "tone",
 }: {
 	of?: PairRow[];
 	unanswered?: ReturnType<typeof unansweredOf>;
@@ -188,7 +192,7 @@ function Listed({
 			unanswered={unanswered}
 			questions={NO_QUESTIONS}
 			mainQuestion={mainQuestion}
-			choice={useCaseChoice("compare:1", of, cases)}
+			choice={useCaseChoice("compare:1", of, cases, mainQuestion)}
 			shown="p1"
 			onPair={() => {}}
 		/>

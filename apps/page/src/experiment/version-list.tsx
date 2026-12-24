@@ -18,6 +18,7 @@ import { type ExperimentPlace, setupAddressOf } from "./experiment-places";
 import { ListedInterval } from "./interval-graph";
 import { IntervalHead } from "./interval-tips";
 import { QuestionGrid } from "./question-grid";
+import { decidingOf } from "./questions";
 import { StageTrack } from "./stage";
 import { stepOf } from "./steps";
 import { resultOf, toldOf } from "./verdict-figures";
@@ -70,11 +71,6 @@ const resultVerdictsOf = (
 	{ comparisons }: OverviewExperiment,
 	{ result }: OverviewVersion,
 ) => comparisons.find(({ n }) => n === result)?.verdicts ?? [];
-
-/** The question a version is told by, the first to improve. */
-const decidingOf = (
-	verdicts: readonly OverviewVerdict[],
-): OverviewVerdict | undefined => verdicts.find((each) => !each.guardrail);
 
 const isJudging = ({ progress }: OverviewVersion) =>
 	progress?.doing === "judging";

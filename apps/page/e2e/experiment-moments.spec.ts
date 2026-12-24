@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { ActivityRow } from "@graph-bench/contracts";
+import type { ActivityRow, ComparisonDetail } from "@graph-bench/contracts";
 import { expect, type Page, test } from "@playwright/test";
 import { momentAnswerOf } from "./experiment-moments";
 
@@ -729,5 +729,50 @@ test("SH-11: a stop after judged waves: in the red box the stopped wave's segmen
 				}
 		},
 		inWaves,
+	);
+});
+
+/** The answer with the question that must not get worse asked at the final step, and so read first in all it holds. */
+function guardAtFinalStep(answer: string): string {
+	const read = JSON.parse(answer) as Partial<ComparisonDetail>;
+	if (!read.pairs || !read.comparison) return answer;
+	for (const { readings } of read.pairs) readings.reverse();
+	for (const { deltas } of read.cases ?? []) deltas.reverse();
+	read.comparison.verdicts.reverse();
+	for (const verdict of read.comparison.verdicts)
+		if (verdict.guardrail) verdict.nodes = ["send"];
+	return JSON.stringify({
+		...read,
+		experiment: { ...read.experiment, final: "agent/send" },
+	});
+}
+
+test("F2: beside a guard at the final step, a version's cases open on the question that decides: its column first, its order, its Δ", async ({
+	page,
+}) => {
+	test.setTimeout(90_000);
+	await openedOn(
+		page,
+		async (url) => {
+			await page.goto(`${url}#exp:1/v3`);
+			const panel = page.getByTestId("panel-version");
+			await expect(panel.locator("[data-pair]").first()).toBeVisible();
+			await expect(
+				panel.getByLabel("order the cases by").locator("option:checked"),
+			).toHaveText("tone");
+			const columns = panel.locator(
+				'[data-component="CasesBand"] [data-criterion]',
+			);
+			expect(
+				await columns.evaluateAll((all) =>
+					all.map((each) => (each as HTMLElement).dataset.criterion),
+				),
+			).toEqual(["tone", "length"]);
+			const deltas = await panel.locator(".xp-case .delta").allTextContents();
+			expect(deltas).toContain("Δ +1.00");
+			// the guard's, on every case
+			expect(deltas).not.toContain("Δ −0.33");
+		},
+		guardAtFinalStep,
 	);
 });
