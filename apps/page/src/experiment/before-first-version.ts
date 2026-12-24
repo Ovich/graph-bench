@@ -84,7 +84,8 @@ function personsTurn(
 			what: "Tell your agent it may keep your app's calls whole.",
 			far: "What was recorded was kept without them, and none can be replayed.",
 			ask: { sentence: "You may turn on exact capture for this project" },
-			row: `${recorded}, waiting for your yes`,
+			// it is asked for only while no run came in as a case
+			row: "no case yet, waiting for your yes",
 		};
 	const { cases, dollars, isSpent } = yourTurn;
 	return {

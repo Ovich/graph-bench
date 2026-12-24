@@ -304,8 +304,7 @@ test("the first version's line stopped for the person: their turn, in the same l
 });
 
 test("the yes to exact capture is the person's turn, on the top line and in the original's row (1380)", () => {
-	const [experiment = NO_EXPERIMENT] =
-		firstMoment("budget").overview.experiments;
+	const [experiment = NO_EXPERIMENT] = firstMoment("goal").overview.experiments;
 	const asked = { ...experiment, yourTurn: { kind: "capture" as const } };
 	expect(
 		wordsOf(renderToStaticMarkup(<NowLine experiment={asked} />)),
@@ -318,7 +317,7 @@ test("the yes to exact capture is the person's turn, on the top line and in the 
 				<VersionList experiment={asked} onPlace={nothing} onShown={nothing} />,
 			),
 		),
-	).toEndWith("Your turn 3 cases, waiting for your yes");
+	).toEndWith("Your turn no case yet, waiting for your yes");
 });
 
 test("at most two kinds of shadow at once, each gone once something stands there; none says that anybody will do something", () => {
