@@ -23,8 +23,8 @@ import { Versions } from "../versions";
 import {
 	casesThere,
 	conversationsText,
+	noCaseNext,
 	noneTaggedText,
-	playNext,
 } from "./cases-picked";
 import { drafted, mostKeptGraphOf } from "./draft";
 import { readExperimentFile } from "./experiment-file";
@@ -206,7 +206,7 @@ async function started(
 		].join("\n"),
 		[
 			!conversations
-				? playNext(records, lacking)
+				? noCaseNext(records, experiment, lacking)
 				: newest
 					? gbenchLine(changed.length ? "try" : "show", newest)
 					: nextVersion.line,
