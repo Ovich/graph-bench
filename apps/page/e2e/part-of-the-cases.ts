@@ -93,7 +93,7 @@ interface Tried {
 	/** How each case went, by its place, in the order they were run. */
 	went: readonly (readonly [at: number, how: keyof typeof WENT])[];
 	standing: CriterionVerdict["standing"];
-	/** By place, those of the wave at work: so many of their replays in. */
+	/** By place, those of the wave at work: so many of their replays in, or judged; those judged are in `went` too. */
 	round?: { cases: readonly number[]; done: number; isWithJudges?: true };
 	/** Replayed, and with no judge yet. */
 	unjudged?: readonly number[];
@@ -259,10 +259,11 @@ function versionOf(
 	result: number,
 ): OverviewVersion {
 	const { went, round, unjudged = [] } = tried;
-	const judged = went.length * REPLAYS;
+	const judged =
+		went.filter(([at]) => !round?.cases.includes(at)).length * REPLAYS;
 	const coming = (round?.cases.length ?? 0) * REPLAYS;
 	const waves: WaveCase[][] = [
-		went.map(([at]) => at),
+		went.map(([at]) => at).filter((at) => !round?.cases.includes(at)),
 		[...(round?.cases ?? []), ...unjudged],
 	].flatMap((its) =>
 		its.length
@@ -277,7 +278,7 @@ function versionOf(
 	};
 	return versionNamed(name, {
 		why,
-		...(judged ? { result } : { unjudged: true as const }),
+		...(went.length ? { result } : { unjudged: true as const }),
 		stands: standsOf(cases, tried),
 		...(tried.against ? { against: tried.against } : {}),
 		waves,
@@ -371,10 +372,9 @@ function detailOf(
 	const { went, round, unjudged = [] } = tried;
 	const run = [
 		...went.map(([at, how]) => ({ at, how })),
-		...[...(round?.cases ?? []), ...unjudged].map((at) => ({
-			at,
-			how: undefined,
-		})),
+		...[...(round?.cases ?? []), ...unjudged]
+			.filter((at) => !went.some(([place]) => place === at))
+			.map((at) => ({ at, how: undefined })),
 	];
 	const pairs = run.flatMap(({ at, how }, place) =>
 		Array.from({ length: REPLAYS }, (_, replay): PairRow => {
@@ -509,7 +509,7 @@ export const MOMENTS: Record<string, Moment> = {
 		v1: {
 			went: [[0, "better"]],
 			standing: "no clear difference",
-			round: { cases: [1], done: 0, isWithJudges: true },
+			round: { cases: [0, 1], done: 3, isWithJudges: true },
 		},
 	},
 	first: { question: GOAL_SAID, cases: 12, v1: first, perCase },

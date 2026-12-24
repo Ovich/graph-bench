@@ -279,6 +279,8 @@ export function criterionColumnsOf(
 			),
 			fills: true,
 			least: INTERVAL_LEAST[form],
+			// its head over three lines before it leaves the panel
+			...(form === "uncounted" ? { givesWay: 2 } : {}),
 			cell: (verdict) => (
 				<span className="interval-room">
 					<IntervalCell

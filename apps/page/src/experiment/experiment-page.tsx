@@ -380,12 +380,25 @@ export function ExperimentPage(props: {
 	const versionRead = experiment.versions.find(
 		({ name }) => name === detail?.b,
 	);
+	const { stands } = versionRead ?? {};
+	const { everyCase } = experiment;
+	const standsByCase = useMemo(
+		() =>
+			new Map(
+				everyCase?.flatMap(({ case: name }, at) => {
+					const stand = stands?.[at];
+					return stand ? [[name, stand] as const] : [];
+				}),
+			),
+		[everyCase, stands],
+	);
 	const choice = useCaseChoice(
 		of,
 		detail?.pairs ?? NO_PAIRS,
 		detail?.cases ?? NO_CASES,
 		detail && mainQuestionOf(detail),
 		versionRead?.inRound,
+		standsByCase,
 		versionRead?.original === true,
 	);
 	const listed = listedIn(choice.groups);

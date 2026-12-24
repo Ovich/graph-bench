@@ -127,11 +127,11 @@ export function ResultWord({ experiment, version }: Shown) {
 	}
 	const { word, mark, tone } = resultOf(verdict);
 	return (
-		<span className="xp-whole">
+		<span className="result-word">
 			<Tag tone={tone} title={toldOf(verdict)}>
 				{[mark, word].filter(Boolean).join(" ")}
 			</Tag>
-			{version.against && <small> against {version.against}</small>}
+			{version.against && <small>against {version.against}</small>}
 		</span>
 	);
 }
@@ -200,11 +200,11 @@ const VersionName = ({ experiment, version }: Shown) => (
 );
 
 /** The squares go over more lines before they take the interval's room; the result's holds the widest word. */
-const CASES = { least: 116, most: 320, givesWay: 1 };
-const INTERVAL = { fills: true, least: 90 };
-const RESULT = { width: 118 };
-/** With what it is read against beside it, where one is not against the original. */
-const RESULT_AGAINST = { width: 192 };
+const CASES = { least: 76, most: 320, givesWay: 1 };
+const INTERVAL = { fills: true, least: 87 };
+const RESULT = { width: 118, least: 92, givesWay: 2 };
+/** With what it is read against beside it, where one is not against the original; under it in a narrow list. */
+const RESULT_AGAINST = { ...RESULT, width: 192 };
 
 export const versionColumnsOf = (
 	experiment: OverviewExperiment,
@@ -272,7 +272,7 @@ export const stageOf = ({
 		: stage;
 
 /** Its replays come in, or its line stopped: how far it is stands where its result would. */
-export const isBeforeResult = (version: OverviewVersion) =>
+const isBeforeResult = (version: OverviewVersion) =>
 	stageOf(version)?.halt !== undefined ||
 	(version.progress !== undefined && !isJudging(version));
 

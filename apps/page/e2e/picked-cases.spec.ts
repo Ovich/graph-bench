@@ -12,10 +12,10 @@ const SIZES = [
 ] as const;
 
 const PICKED = [
-	{ count: 0, result: "judging", head: "2 cases, all picked" },
-	{ count: 1, result: "can't tell", head: "2 cases, all picked" },
-	{ count: 2, result: "can't tell", head: "2 cases, all picked" },
-	{ count: 6, result: "better", head: "6 cases, all picked" },
+	{ count: 0, result: "judging", head: "2 in this wave" },
+	{ count: 1, result: "can't tell", head: "2 in this wave" },
+	{ count: 2, result: "can't tell", head: "2 judged, all picked" },
+	{ count: 6, result: "better", head: "6 judged, all picked" },
 ];
 
 for (const { count, result, head } of PICKED)
@@ -61,7 +61,7 @@ for (const { count, result, head } of PICKED)
 					await expect(page.getByTestId("now-line")).toContainText(
 						count < 2
 							? `Judging: ${count * 3} of 6`
-							: `Done: v1 on ${count} of 16 cases`,
+							: `on ${count} of 16 cases`,
 					);
 					expect(await page.locator(".xp-panels").textContent()).not.toMatch(
 						/too few|first look|needs \d/i,

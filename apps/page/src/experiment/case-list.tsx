@@ -2,6 +2,7 @@
 // case a grid of its own under one band of the criteria's names (prototype cases-band); which are shown and in what order,
 // on one line. While replays and answers come in nothing moves.
 import type {
+	CaseStand,
 	CaseSummary,
 	OverviewExperiment,
 	OverviewVersion,
@@ -12,7 +13,6 @@ import type {
 } from "@graph-bench/contracts";
 import {
 	type CSSProperties,
-	Fragment,
 	type ReactNode,
 	type RefObject,
 	useEffect,
@@ -199,6 +199,8 @@ export function useCaseChoice(
 	mainQuestion?: string,
 	/** The cases the line at work runs. */
 	inRound?: readonly string[],
+	/** Where the version stands on each case. */
+	standsByCase?: ReadonlyMap<string, CaseStand>,
 	/** The original's: one list, a case come since it was opened on top (runs-cases-waves#D36). */
 	isOriginal = false,
 ): CaseChoice {
@@ -256,8 +258,10 @@ export function useCaseChoice(
 		const byCase = [...kept].sort(
 			([one], [other]) => rankOf(one) - rankOf(other),
 		);
-		return isOriginal ? [{ byCase }] : inGroups(byCase, pairs, inRound);
-	}, [pairs, filter, cases, ranks, round, inRound, isOriginal]);
+		return isOriginal
+			? [{ byCase }]
+			: inGroups(byCase, pairs, inRound, standsByCase);
+	}, [pairs, filter, cases, ranks, round, inRound, standsByCase, isOriginal]);
 	const choose = (more: { filter?: CaseFilter; order?: CaseOrder }) =>
 		setChosen({ ...held, ...more });
 	return {
@@ -631,29 +635,33 @@ export function CaseList(props: {
 				b={b}
 			/>
 			<div className="plist" data-component="CasePick" ref={list}>
-				{groups.map(({ stand, byCase }) => (
-					<Fragment key={stand ?? "every case"}>
-						{stand && (
-							<GroupBand stand={stand} version={b} count={byCase.length} />
-						)}
-						{byCase.map(([name, rows]) => (
-							<CaseGrid
-								key={name}
-								name={name}
-								rows={rows}
-								summary={summaryOf.get(name)}
-								deltaOn={deltaOn}
-								a={a}
-								b={b}
-								standings={standings}
-								isInRound={stand === "in this wave"}
-								isDisputed={props.disputed.includes(name)}
-								{...(rows.some(({ id }) => id === shown) ? { shown } : {})}
-								onPair={props.onPair}
-							/>
-						))}
-					</Fragment>
-				))}
+				{/* one list: a case that goes to another group is moved there, not drawn anew at a guessed height */}
+				{groups.flatMap(({ stand, byCase }) => [
+					stand && (
+						<GroupBand
+							key={`band: ${stand}`}
+							stand={stand}
+							version={b}
+							count={byCase.length}
+						/>
+					),
+					...byCase.map(([name, rows]) => (
+						<CaseGrid
+							key={name}
+							name={name}
+							rows={rows}
+							summary={summaryOf.get(name)}
+							deltaOn={deltaOn}
+							a={a}
+							b={b}
+							standings={standings}
+							isInRound={stand === "in this wave"}
+							isDisputed={props.disputed.includes(name)}
+							{...(rows.some(({ id }) => id === shown) ? { shown } : {})}
+							onPair={props.onPair}
+						/>
+					)),
+				])}
 				{hasUntried && <UntriedGroup version={b} untried={untried} />}
 			</div>
 			<SidewaysBar of={list} />
@@ -717,7 +725,15 @@ function CasesBand(props: {
 	}, [box, list]);
 	return (
 		<div className="xp-band" ref={box} data-component="CasesBand">
-			<div className="xp-band-track" ref={track}>
+			{/* biome-ignore lint/a11y/noStaticElementInteractions: nothing to press: it follows the focus of the names in it. */}
+			<div
+				className="xp-band-track"
+				ref={track}
+				// the browser leaves a name half under the lead where it is: brought whole beside it
+				onFocus={({ target }) =>
+					target.scrollIntoView({ block: "nearest", inline: "nearest" })
+				}
+			>
 				<div className="xp-band-grid">
 					<span className="pid">
 						{LEAD}{" "}

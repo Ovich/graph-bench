@@ -63,6 +63,21 @@ test("the wave at work first, then those judged, then those replayed or asked an
 		["judged", "r1", "r3"],
 		["not judged", "r2", "r4"],
 	]);
+	// the version's own stands are ahead of the pairs read before them, as in its squares: no case is said two ways
+	expect(
+		inGroups(
+			byCase,
+			pairs,
+			undefined,
+			new Map([
+				["r2", "judged"],
+				["r4", "not tried"],
+			]),
+		).map(({ stand, byCase: its }) => [stand, ...its.map(([name]) => name)]),
+	).toEqual([
+		["judged", "r1", "r2", "r3"],
+		["not judged", "r4"],
+	]);
 	expect(listedIn(inGroups(byCase, pairs, ["r3"])).map(({ id }) => id)).toEqual(
 		["p3", "p1", "p2", "p4"],
 	);
@@ -110,6 +125,7 @@ function Listed(props: {
 				cases,
 				undefined,
 				inRound,
+				undefined,
 				b === "original",
 			)}
 			onPair={() => {}}

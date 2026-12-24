@@ -34,6 +34,7 @@ function Screen({ overview, detail }: FirstMoment) {
 		detail?.cases ?? [],
 		undefined,
 		undefined,
+		undefined,
 		true,
 	);
 	if (!experiment || !original || !detail) return <NoExperimentPage />;

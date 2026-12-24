@@ -21,9 +21,12 @@ const numbersOf = (page: Page) =>
 
 /** What the head's line says at each moment. */
 const SAID: Record<keyof typeof MOMENTS, RegExp> = {
-	start: /^Replaying v1 on 2 of 12 cases: 3 of 6 replaysfor 0:\d\d$/,
+	one: /^Judging: 3 of 6 replays judgedfor \d+ s$/,
+	none: /^Done: v2 against v1 on 8 of 12 cases, can't tell\.Go to the next version, or run v2 on the other 4 cases\./,
+	reading: /^Replaying v3 on 2 of 12 cases: 1 of 6 replaysfor \d+ s$/,
+	start: /^Replaying v1 on 2 of 12 cases: 3 of 6 replaysfor \d+ s$/,
 	first: /^Done: v1 on 2 of 12 cases, can't tell\.10 cases not tried yet\./,
-	more: /^Replaying v1 on six more cases: 7 of 18 replaysfor 0:\d\d$/,
+	more: /^Replaying v1 on six more cases: 7 of 18 replaysfor \d+ s$/,
 	eight: /^Done: v1 is better, on 8 of 12 cases\.4 cases not tried yet\./,
 	two: /^Done: v2 on 2 of 12 cases, can't tell\./,
 	against:
@@ -88,7 +91,7 @@ test("two picked cases, then six more: every one counts, a row adds up to the re
 		await expect(head).toContainText("Criterion 6 replays");
 		await expect(head).toContainText("on 2 of 12 cases");
 		await page.goto(`${url}#exp:${numberOf("eight")}/v1`);
-		await expect(numbersOf(page)).toHaveText(["1", "11", "12"]);
+		await expect(numbersOf(page)).toHaveText(["1", "10", "13"]);
 		await expect(head).toContainText("Criterion 24 replays");
 		await expect(head).toContainText("on 8 of 12 cases");
 		await expect(panelOf(page).locator(".cases-h")).toContainText(
@@ -103,7 +106,7 @@ test("two picked cases, then six more: every one counts, a row adds up to the re
 			"worse",
 		);
 		await numbersOf(page).first().click();
-		await expect(panelOf(page).locator(".xp-case")).toHaveCount(8);
+		await expect(panelOf(page).locator(".xp-case")).toHaveCount(12);
 		await panelOf(page)
 			.getByRole("button", { name: "4 not tried by v1" })
 			.click();
@@ -151,7 +154,7 @@ test("v3 starts while a pair is read: the page stays, one line says what it does
 				await expect(page.getByTestId("panel-case")).toBeVisible();
 				hasStarted = true;
 				await expect(page.getByTestId("now-line")).toHaveText(
-					/^Replaying v3 on 2 of 12 cases: 1 of 6 replaysfor 0:\d\dgo to v3$/,
+					/^Replaying v3 on 2 of 12 cases: 1 of 6 replaysfor \d+ sgo to v3$/,
 				);
 				await expect(page).toHaveURL(/\/p2$/);
 				await expect(page.locator('[data-component="MoreCases"]')).toHaveCount(

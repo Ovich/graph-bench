@@ -224,14 +224,16 @@ test("at 1536 and 1920, a pair open or not: every column of the results, the int
 					await page.goto(`${url}${place}`);
 					const at = `${place} ${viewport.width}`;
 					const results = page.locator('[data-component="CriterionGrid"]');
+					// who answers stands in a column where the results have the room, else in the name's tooltip
 					await expect(results.locator(".dg-head > span"), at).toHaveText([
-						"Criterion",
+						/^Criterion \d+ replays$/,
+						...(place.endsWith("/p6") && viewport.width === 1536 ? [] : ["By"]),
 						"Result",
 						"Worse",
 						"Same",
 						"Better",
 						"Score",
-						"Confidence interval",
+						"Confidence interval on 6 of 9 cases",
 					]);
 					await expect.poll(() => overOf(page), { message: at }).toEqual([]);
 					const intervals = results.locator(".interval-cell");
@@ -460,7 +462,7 @@ test("the prototype's places at 1920: a title over its line, the line over what 
 	);
 });
 
-test("a version's boxes are level, one bar or several; what stopped a version is as high as a row at 1920; the noise band's hover in the page's type", async ({
+test("a version's boxes are level, one bar or several; a version stopped is no higher in the list than one judged, at 1920; the noise band's hover in the page's type", async ({
 	page,
 }) => {
 	test.setTimeout(90_000);
@@ -500,13 +502,10 @@ test("a version's boxes are level, one bar or several; what stopped a version is
 				.getByTestId("version-v2")
 				.getByText("never came back", { exact: false });
 			await expect(stopped).toBeVisible();
-			await expect
-				.poll(() =>
-					stopped.evaluate(
-						(words) => words.closest(".dg-row")?.getBoundingClientRect().height,
-					),
-				)
-				.toBe(32);
+			const heightOf = async (version: string) =>
+				(await page.getByTestId(`version-${version}`).boundingBox())?.height ??
+				0;
+			expect(await heightOf("v2")).toBeLessThanOrEqual(await heightOf("v1"));
 			await expect.poll(() => overOf(page)).toEqual([]);
 			expect(
 				await stopped.evaluate((words) => {

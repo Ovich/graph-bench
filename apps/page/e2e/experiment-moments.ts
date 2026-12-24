@@ -719,12 +719,13 @@ export function pickedMomentOf(count: number): (path: string) => unknown {
 				why: "asks for the start date first",
 				...(count ? { result: 21 } : { unjudged: true as const }),
 				stands: Array.from({ length: PICKED_OF }, (_, at) =>
-					at < count
-						? "judged"
-						: at < tried.cases.length
+					at >= tried.cases.length
+						? "not tried"
+						: isAtWork
 							? "in this wave"
-							: "not tried",
+							: "judged",
 				),
+				...(isAtWork ? { inRound: tried.cases.map((each) => each.case) } : {}),
 				...(isAtWork ? { progress } : {}),
 				stage,
 			}),

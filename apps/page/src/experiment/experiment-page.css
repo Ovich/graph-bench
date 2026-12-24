@@ -265,9 +265,6 @@
 	gap: 2px 8px;
 	align-items: center;
 }
-.xp-whole {
-	white-space: nowrap;
-}
 .xp-what > .xp-got-worse {
 	flex: 1 0 100%;
 	color: var(--err);
@@ -630,7 +627,7 @@
 	contain-intrinsic-height: auto calc(72px + var(--rows) * 28px);
 }
 /* always drawn: the others' room is measured from it */
-.xp-case:first-child {
+.xp .plist > :is(.xp-case:first-child, .case-band:first-child + .xp-case) {
 	content-visibility: visible;
 }
 .xp-case + .xp-case {
@@ -1047,12 +1044,22 @@
 	color: var(--ink);
 	font-weight: 500;
 }
-.cases-tried {
+/* in a narrow list what stands beside goes under: the count under its squares, the side under the result */
+.cases-tried,
+.result-word {
 	display: flex;
-	gap: 8px;
+	flex-wrap: wrap;
+	gap: 2px 8px;
 	align-items: center;
 }
-.xp-whole > small,
+.cases-tried > .case-cover {
+	flex: 1 1 40px;
+}
+/* as wide running as judged: the columns stay as a wave ends */
+.cases-tried small {
+	min-width: 56px;
+}
+.result-word > *,
 .cases-tried small {
 	flex: none;
 	color: var(--mute);
