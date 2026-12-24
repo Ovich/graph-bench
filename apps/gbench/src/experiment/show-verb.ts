@@ -37,9 +37,9 @@ import { conversationsOf } from "./conversations-there";
 import { mostKeptGraphOf } from "./draft";
 import {
 	experimentOfVersion,
-	judgedOnOf,
 	originalIn,
 	originalsOf,
+	referenceOf,
 	samplesOf,
 	stateOf,
 } from "./experiment-state";
@@ -48,6 +48,7 @@ import {
 	firstCaseLine,
 	itselfOf,
 	originalLines,
+	stoppedLines,
 	unjudgedLines,
 } from "./original-alone";
 import { Overview } from "./overview";
@@ -55,9 +56,10 @@ import { rubricLines, rubricsOf } from "./rubric-history";
 import { shortList } from "./short-list";
 import { callShownLines, caseOf, shownLines } from "./show-case";
 import { stageTimeLine } from "./stage-times";
+import { comparisonOf, newestComparisonOf } from "./standing-comparison";
 import {
-	comparisonOf,
 	EARLIER_QUESTIONS,
+	identicalTexts,
 	leftText,
 	nextOfVerdict,
 	pageOf,
@@ -433,6 +435,7 @@ function versionAnswer(
 			[
 				`${version} · ${keptText(version, samplesOf(records, experiment.n, version))}`,
 				"  not judged yet",
+				...stoppedLines(records, experiment, version),
 				...confirmingLines(records, experiment, version),
 			].join("\n"),
 			[tryLine],
@@ -443,13 +446,20 @@ function versionAnswer(
 		record ? judgesOf(records, record) : {},
 	).filter(([, { of }]) => of);
 	const differ = record ? labelledOtherwise(records, record) : {};
+	// the result stands while a new wave's files wait for their judges
+	const newest = newestComparisonOf(
+		records,
+		experiment,
+		referenceOf(records, experiment, version),
+		version,
+	);
 	const isWaiting =
-		record !== undefined &&
-		(Work.judgedFor(records)?.includes(record.n) ?? true) &&
-		Compare.waitingFiles(records, record).length > 0;
-	const judgedOn = judgedOnOf(records, experiment, version);
+		newest !== undefined &&
+		(Work.judgedFor(records)?.includes(newest.n) ?? true) &&
+		Compare.waitingFiles(records, newest).length > 0;
 	const isEarlier =
-		judgedOn !== undefined && judgedOn < rubricsOf(experiment.setup).length;
+		record !== undefined &&
+		record.setup.rubric < rubricsOf(experiment.setup).length;
 	const [head = "", ...rest] = verdictLines(records, verdict);
 	const next = isWaiting
 		? { line: "gbench judge" }
@@ -462,6 +472,7 @@ function versionAnswer(
 			"show",
 			[
 				[head, ...(isEarlier ? [EARLIER_QUESTIONS] : [])].join(" · "),
+				...stoppedLines(records, experiment, version),
 				...rest,
 				...judgingLines(records, experiment, verdict),
 				...confirmingLines(records, experiment, version),
@@ -755,6 +766,9 @@ function againstAnswer(
 				"says" in each
 					? `  ${each.question}: ${forward ? "" : `${judgedOne} `}${each.says}`
 					: `  ${each.question}: ${version} ${each.sides[version] ?? "not asked"} · ${against} ${each.sides[against] ?? "not asked"}`,
+			),
+			...identicalTexts(betweenState?.verdicts ?? []).map(
+				(each) => `  ${each}`,
 			),
 		].join("\n"),
 		[`gbench show ${version}`],

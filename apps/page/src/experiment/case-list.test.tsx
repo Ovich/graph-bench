@@ -11,7 +11,7 @@ import {
 	pairsKept,
 } from "./case-filters";
 import { unansweredOf } from "./case-grid";
-import { CaseList, useCaseChoice } from "./case-list";
+import { CaseList, replaysWordsOf, useCaseChoice } from "./case-list";
 
 const summary = (
 	name: string,
@@ -244,4 +244,15 @@ test("D2-4: a pair not answered says whether its judges have it, or, its line st
 		'class="ab to-come" title="waiting to be judged">waiting to be judged',
 	);
 	expect(html).not.toContain("with the judges");
+});
+
+test("V1-13: replays a case, only where every case has as many: 3, 5 and 4 are never 4 each", () => {
+	const rowsOf = (...counts: number[]) =>
+		counts.flatMap((count, at) =>
+			Array.from({ length: count }, () => ({ case: `c${at}` })),
+		);
+	expect(replaysWordsOf(rowsOf(3, 3))).toBe(" · 3 replays each");
+	expect(replaysWordsOf(rowsOf(1))).toBe(" · 1 replay each");
+	expect(replaysWordsOf(rowsOf(3, 5, 4))).toBe("");
+	expect(replaysWordsOf([])).toBe("");
 });

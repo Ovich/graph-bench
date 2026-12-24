@@ -1629,12 +1629,11 @@ test("C3-2-13 parity: a version that gave the original's outputs: show and the p
 		)?.verdicts ?? [];
 	const same = verdicts.filter((each) => each.identicalCases);
 	expect(same.map((each) => each.reading)).toEqual(["says when", "kind"]);
-	for (const verdict of same) {
+	for (const verdict of same)
 		expect(verdict.identicalCases).toEqual({ count: 6, of: 6 });
-		expect(shown).toContain(
-			`${verdict.reading}: ${identicalOutputsWordsOf(verdict.identicalCases as { count: number; of: number })}`,
-		);
-	}
+	expect(shown).toContain(
+		`\n  ${identicalOutputsWordsOf({ count: 6, of: 6 })}\n`,
+	);
 }, 60_000);
 
 test("V5-9 parity: a try that gave up on its judge files, no judging agent: the experiment page says them waiting as bare gbench does", async () => {

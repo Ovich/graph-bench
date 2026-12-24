@@ -4,6 +4,7 @@ import { Cases } from "../cases";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { originalIn, referenceOf } from "./experiment-state";
 import { heldReplays } from "./held-replays";
+import { comparisonOf } from "./standing-comparison";
 import { casesDrawn, confirmingOn, pickedOf, wantedOf } from "./waves";
 
 interface ReplayPair {
@@ -93,19 +94,20 @@ export function replaysOf(
 	};
 }
 
-/** The pairs a version was asked since its newest comparison was drawn, a later wave still being replayed: none of them in it. */
+/** The pairs a version was asked since its last judged comparison was drawn, a later wave still being replayed: none of them in it. */
 export function pairsSince(
 	records: Records,
-	{ n, setup }: ComparisonRecord,
+	{ setup }: ComparisonRecord,
 ): ReplayPair[] {
 	const { experiment } = setup;
 	const own = records.experiments.get(experiment);
 	const replays = own && replaysOf(records, experiment, setup.b);
 	if (!own || !replays || setup.isConfirming) return [];
-	const newest = records.comparisons
-		.of(experiment)
-		.findLast((each) => each.setup.b === setup.b && !each.setup.isConfirming);
-	if (newest?.n !== n || replays.against !== setup.a) return [];
+	if (
+		replays.against !== setup.a ||
+		comparisonOf(records, own, setup.a, setup.b)?.setup.rubric !== setup.rubric
+	)
+		return [];
 	const drawn = Map.groupBy(setup.pairs, (each) => each.case);
 	return [...Map.groupBy(replays.pairs, (each) => each.case)]
 		.flatMap(([name, pairs]) => pairs.slice(drawn.get(name)?.length ?? 0))

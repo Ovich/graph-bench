@@ -15,6 +15,8 @@ export interface StageTimed {
 	doneAt: number[];
 	/** Replays reused from an earlier experiment: in before this one opened, none of its time (D2-6). */
 	reused?: number;
+	/** The first sent of them all and the last in, those reused too. */
+	everSent?: { from: number; to: number };
 }
 
 /**
@@ -24,15 +26,24 @@ export interface StageTimed {
 export function replaysTimedOf(
 	records: Records,
 	{ opened }: Pick<ExperimentRecord, "opened">,
-	held: ReturnType<typeof heldReplays>,
+	held: readonly Pick<ReturnType<typeof heldReplays>[number], "sampleId">[],
 ): StageTimed {
-	const own = records.samples
-		.headsNamed(held.map(({ sampleId }) => sampleId))
-		.filter(({ at }) => at >= opened);
+	const all = records.samples.headsNamed(held.map(({ sampleId }) => sampleId));
+	const own = all.filter(({ at }) => at >= opened);
 	const doneAt = own.map(({ at }) => Date.parse(at)).sort((a, b) => a - b);
-	const sentAt = own.map(({ at, ms }) => Date.parse(at) - ms);
+	const sentAtOf = (them: typeof all) =>
+		them.map(({ at, ms }) => Date.parse(at) - ms);
+	const sentAt = sentAtOf(own);
 	const reused = held.length - own.length;
 	return {
+		...(all.length
+			? {
+					everSent: {
+						from: Math.min(...sentAtOf(all)),
+						to: Math.max(...all.map(({ at }) => Date.parse(at))),
+					},
+				}
+			: {}),
 		...(sentAt.length ? { startedAt: Math.min(...sentAt) } : {}),
 		doneAt,
 		...(reused ? { reused } : {}),
@@ -88,8 +99,11 @@ export function stageTimesOf(
 		timed,
 		lineBegan,
 		linesBegan = [],
+		besideFrom,
 	}: Pick<StageTimes, "at" | "name" | "done" | "of"> & {
 		timed: StageTimed;
+		/** The original's replays beside a version: when that version was first asked, ISO. */
+		besideFrom?: string | undefined;
 		/** The line at work on it, when it began (D4-2: its estimate stale as of the later of that and its last in; V8-8: its pace its own). */
 		lineBegan?: { at: number; recordedAt: number } | undefined;
 		/** When each line that replayed began, by the records' clock: a stage done over several says so (V8-8). */
@@ -113,6 +127,12 @@ export function stageTimesOf(
 				linesBegan.filter((began) => began > startedAt && began <= lastAt)
 					.length
 			: 1;
+	const { everSent } = timed;
+	const isReused =
+		isAllIn &&
+		everSent &&
+		besideFrom !== undefined &&
+		everSent.to < Date.parse(besideFrom);
 	const unit = at === 3 ? "judgment" : "replay";
 	const left =
 		isUnderway && !isAllIn
@@ -140,6 +160,7 @@ export function stageTimesOf(
 				: { startedAt: iso(timed.startedAt) }),
 			...(isAllIn && lastAt !== undefined ? { endedAt: iso(lastAt) } : {}),
 			...(timed.reused ? { reused: timed.reused } : {}),
+			...(isReused ? { reusedFrom: iso(everSent.from) } : {}),
 			...(left ? { left: { words: left.words, how: left.how } } : {}),
 			...(lineStartedAt === undefined
 				? {}

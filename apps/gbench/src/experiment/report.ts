@@ -97,6 +97,8 @@ export function finishedLines(
 			),
 			(each) => questionLine(each, beside, true),
 		);
+	const identicalIn = ({ identical }: VersionVerdict) =>
+		labelled("", identical, (each) => each);
 	const record = held && records.comparisons.get(held.comparison);
 	const first = firstText(finished);
 	return [
@@ -112,9 +114,14 @@ export function finishedLines(
 				]
 			: []),
 		...(held
-			? [...asked("new cases", held, false), ...rightLines(records, held)]
+			? [
+					...asked("new cases", held, false),
+					...identicalIn(held),
+					...rightLines(records, held),
+				]
 			: []),
 		...asked("worked on", workedOn),
+		...identicalIn(workedOn),
 		...labelled("reads worse", worse, (each) => each),
 		...(record ? sureOf(records, record) : []),
 		...(goodEnough ? [line("good enough", goodEnough)] : []),
@@ -249,6 +256,7 @@ function reportText(
 		"",
 		...list("What speaks against it", [
 			...worse,
+			...finished.workedOn.identical,
 			...(finished.workedOn.finalUse
 				? [`final step: ${finished.workedOn.finalUse.text}`]
 				: []),

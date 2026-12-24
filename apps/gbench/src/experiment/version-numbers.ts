@@ -1,6 +1,11 @@
 // The verbs' side of an experiment's own version numbers (T16, T51; the numbering itself is records/version-numbers.ts):
 // which experiment a verb's words are read in, and a verb read and answered in that experiment's numbering.
-import { versionMissOf } from "@graph-bench/contracts";
+import {
+	type VerbAnswer,
+	type VerbName,
+	type VerbRequest,
+	versionMissOf,
+} from "@graph-bench/contracts";
 import type { VerbHandler } from "../lib/verb-handler";
 import {
 	type ExperimentRecord,
@@ -94,15 +99,20 @@ export const inOwnNumbers =
 				typeof value === "string" ? kept(value) : value,
 			]),
 		);
+		const notes: string[] = [];
 		const answer = await handler(
-			say ? { ...context, say: (line) => say(numbers().shown(line)) } : context,
+			{
+				...context,
+				notes,
+				...(say ? { say: (line) => say(numbers().shown(line)) } : {}),
+			},
 			{
 				...request,
 				args: request.args.map(kept),
 				...(request.typed === undefined ? {} : { typed: kept(request.typed) }),
 				flags,
 			},
-		);
+		).finally(() => context.notes?.push(...notes.map(numbers().shown)));
 		// in the kept names, as every record: `shown` twice would name another version
 		Halts.note(records, request.verb, answer, request.flags);
 		const { shown } = numbers();
@@ -115,3 +125,40 @@ export const inOwnNumbers =
 			data: JSON.parse(shown(JSON.stringify(answer.data ?? null))),
 		};
 	};
+
+/** The verbs read and answered in an experiment's numbering. */
+const NUMBERED: readonly VerbName[] = [
+	"start",
+	"try",
+	"finish",
+	"judge",
+	"show",
+];
+
+/** The answer to a verb that threw: kept as what stopped its line, then its cause in the experiment's own numbering. */
+export function thrownInOwnNumbers(
+	records: Records,
+	{ verb, args, flags }: VerbRequest,
+	failed: VerbAnswer,
+): VerbAnswer {
+	if (!NUMBERED.includes(verb)) return failed;
+	const { kept, shown } = versionNumbersOf(
+		records,
+		experimentOfWords(records, args),
+	);
+	Halts.note(
+		records,
+		verb,
+		{
+			...failed,
+			// the line again, as it was typed: in the experiment's numbering already
+			next: failed.next.map((line) => line.split(" ").map(kept).join(" ")),
+		},
+		flags,
+	);
+	return {
+		...failed,
+		text: shown(failed.text),
+		data: JSON.parse(shown(JSON.stringify(failed.data))),
+	};
+}

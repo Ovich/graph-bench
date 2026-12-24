@@ -272,6 +272,13 @@ export const Work = {
 		underwayIn(records).nextTry,
 	before: (records: Records): number => underwayIn(records).before,
 	doing: (records: Records): string => underwayIn(records).doing,
+	/** The versions the line at work names now: `v2, original: 3 of 18 …`; none while it names none. */
+	namedNow: (records: Records): string[] =>
+		Work.isUnderway(records)
+			? (Work.doing(records).split(": ")[0] ?? "").split(", ")
+			: [],
+	isOn: (records: Records, version: string): boolean =>
+		Work.namedNow(records).includes(version),
 	/** Its versions' servers are starting: no replay is sent yet. */
 	isBeforeReplays: (records: Records): boolean => {
 		const { doing, out } = underwayIn(records);

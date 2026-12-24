@@ -11,7 +11,9 @@ import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { originalIn } from "./experiment-state";
-import { comparisonOf, headOnCases } from "./verdict";
+import { Halts } from "./halts";
+import { comparisonOf } from "./standing-comparison";
+import { headOnCases, unreadTogether } from "./verdict";
 import { casesAskedOf, pickedOf, wantedOf } from "./waves";
 
 /** The original against itself, under the questions in force or those last asked. */
@@ -62,17 +64,25 @@ export function openingLines(
 	];
 }
 
-/** `tone: the original against itself −12 to +15 · yes in 72 of 80 judged`. */
+/** `the original against itself −12 to +15 · yes in 72 of 80 judged`. */
 const itselfText = (verdict: CriterionVerdict): string =>
-	`${verdict.reading}: ${
-		[
-			verdict.noVerdict,
-			spreadWordsOf(verdict),
-			verdict.yes && `yes in ${verdict.yes.count} of ${verdict.yes.of} judged`,
-		]
-			.filter(Boolean)
-			.join(" · ") || "not judged yet"
-	}`;
+	[
+		verdict.noVerdict,
+		spreadWordsOf(verdict),
+		verdict.yes && `yes in ${verdict.yes.count} of ${verdict.yes.of} judged`,
+	]
+		.filter(Boolean)
+		.join(" · ") || "not judged yet";
+
+/** `  stopped · failed 3 in a row, TypeError`, until a later line of the version goes through. */
+export const stoppedLines = (
+	records: Records,
+	{ n }: ExperimentRecord,
+	version: string,
+): string[] => {
+	const stop = Halts.stopOf(records, n, version);
+	return stop ? [`  ${stop.words}`] : [];
+};
 
 /** What the original alone came to, in lines. */
 export function originalLines(
@@ -85,7 +95,14 @@ export function originalLines(
 	const { verdicts } = Compare.stateOf(records, judged.n) as ComparisonState;
 	return [
 		`${headOnCases(records, experiment, original)}, against itself`,
-		...verdicts.map((each) => `  ${itselfText(each)}`),
+		...unreadTogether(
+			verdicts.map((each) => ({
+				name: each.reading,
+				text: itselfText(each),
+				...(each.noVerdict ? { isUnread: true as const } : {}),
+			})),
+		).map(({ name, text }) => `  ${name}: ${text}`),
+		...stoppedLines(records, experiment, original),
 	];
 }
 
@@ -103,6 +120,7 @@ export function unjudgedLines(
 		: "";
 	return [
 		`exp:${experiment.n} · ${version} · ${on}nothing judged: ${isAsked ? `itself against itself takes ${CONVERSATIONS_LEAST} conversations at 2 replays` : "no question yet"}`,
+		...stoppedLines(records, experiment, version),
 		...openingLines(records, experiment, version),
 	];
 }

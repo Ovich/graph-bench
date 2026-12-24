@@ -33,7 +33,7 @@ import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
-import { comparisonsOf, referenceOf } from "./experiment-state";
+import { referenceOf } from "./experiment-state";
 import {
 	type FinalUse,
 	finalStepOf,
@@ -41,7 +41,9 @@ import {
 	finalUseOf,
 } from "./final-step";
 import { isFirstAsked } from "./first-asked";
+import { Halts } from "./halts";
 import { rubricsOf } from "./rubric-history";
+import { comparisonOf } from "./standing-comparison";
 import { casesAskedOf, pickedOf, wantedOf } from "./waves";
 import { nextVersionOn } from "./work-folder";
 
@@ -59,6 +61,8 @@ interface QuestionSays {
 	withoutDisputed?: StandingWord;
 	/** Asked at the step finally seen. */
 	isFinal?: true;
+	/** No verdict: its reader or its check read nothing on a whole side; `text` says so. */
+	isUnread?: true;
 }
 
 /** A case the version loses on: on how many of its replays, on which question, in a judge's words. */
@@ -94,28 +98,11 @@ export interface VersionVerdict {
 	finalUse?: FinalUse;
 	/** When to stop, in the file's words. */
 	goodEnough?: string;
+	/** On how many cases it gave the original's outputs, in words. */
+	identical: string[];
 	/** What its replays cost. */
 	cost: number;
 }
-
-/** The version's newest comparison with another: under the questions in force, else those it was last judged on. */
-export const comparisonOf = (
-	records: Records,
-	{ n, setup }: Pick<ExperimentRecord, "n" | "setup">,
-	a: string,
-	b: string,
-): ComparisonRecord | undefined => {
-	const its = records.comparisons
-		.of(n)
-		.filter(
-			(each) =>
-				each.setup.a === a && each.setup.b === b && !each.setup.isConfirming,
-		);
-	return (
-		its.findLast((each) => each.setup.rubric === rubricsOf(setup).length) ??
-		its.at(-1)
-	);
-};
 
 /** The cases a version runs on that what it is judged against does not; the original is given them, never short. */
 function casesNotShared(
@@ -205,17 +192,36 @@ const unitOf = (
 	return n === 1 ? unit : `${unit}s`;
 };
 
-/** A question's verdict in show's words; C3-2-13: with how many cases the version gave the original's outputs on. */
-function questionText(
-	verdict: CriterionVerdict,
-	state: ComparisonState,
-): string {
-	const { identical, identicalCases } = verdict;
-	if (!identicalCases) return movedText(verdict, state);
-	const sameOutputs = identicalOutputsWordsOf(identicalCases);
-	return identical !== undefined
-		? sameOutputs
-		: `${movedText(verdict, state)} · ${sameOutputs}`;
+/** C3-2-13: on how many cases the version gave the original's outputs, said once for all its questions; where they do not
+ * read the same outputs, each count after its questions. */
+export function identicalTexts(
+	verdicts: readonly CriterionVerdict[],
+): string[] {
+	const byWords = Map.groupBy(
+		verdicts.filter(({ identicalCases }) => identicalCases),
+		({ identicalCases }) =>
+			identicalOutputsWordsOf(
+				identicalCases as NonNullable<typeof identicalCases>,
+			),
+	);
+	return [...byWords].map(
+		([words, its]) =>
+			`${byWords.size > 1 ? `${its.map(({ reading }) => reading).join(", ")}: ` : ""}${words}`,
+	);
+}
+
+/** Those with no verdict for one same reason told together, that reason once. */
+export function unreadTogether<T extends { name: string; text: string }>(
+	questions: readonly (T & Pick<QuestionSays, "isUnread">)[],
+): T[] {
+	return [
+		...Map.groupBy(questions, ({ name, text, isUnread }) =>
+			isUnread ? text : name,
+		).values(),
+	].map((its) => ({
+		...(its[0] as T),
+		name: its.map(({ name }) => name).join(", "),
+	}));
 }
 
 /** How far a question's verdict moved, on how many, and what more would settle it. */
@@ -344,7 +350,7 @@ export function questionReasonsOf(
 	const pairs = pairRowsOf(records, comparison);
 	return (verdict) =>
 		[
-			questionText(verdict, state),
+			movedText(verdict, state),
 			disagreedCountWords(disagreedCountOf(pairs, verdict.reading)),
 		]
 			.filter(Boolean)
@@ -414,6 +420,7 @@ export function verdictOf(
 				name: verdict.reading,
 				...(says ? { says } : {}),
 				text: reasonOf(verdict),
+				...(verdict.noVerdict ? { isUnread: true as const } : {}),
 				...(verdict.picked && isCounted
 					? { picked: replaysWentWords(verdict.picked) }
 					: {}),
@@ -426,6 +433,7 @@ export function verdictOf(
 					: {}),
 			};
 		}),
+		identical: identicalTexts(state.verdicts),
 		lost: casesLost(records, comparison),
 		...(goodEnough ? { goodEnough } : {}),
 		...(use?.doubt ? { finalUse: use } : {}),
@@ -611,7 +619,9 @@ export function verdictLines(
 	const under = (says: StandingWord) =>
 		labelled(
 			says,
-			questions.filter((each) => !each.isFinal && each.says === says),
+			unreadTogether(
+				questions.filter((each) => !each.isFinal && each.says === says),
+			),
 			(each) => questionLine(each, beside),
 		);
 	return [
@@ -619,7 +629,7 @@ export function verdictLines(
 		...notSharedLines(experiment, verdict),
 		...labelled(
 			"final step",
-			questions.filter(({ isFinal }) => isFinal),
+			unreadTogether(questions.filter(({ isFinal }) => isFinal)),
 			(each) => questionLine(each, beside),
 		),
 		...(finalUse
@@ -649,6 +659,7 @@ export function verdictLines(
 			(names) => names.join(", "),
 		),
 		...pickedLines(verdict),
+		...verdict.identical.map((each) => `  ${each}`),
 		...rightLines(records, verdict),
 		...sureLines(
 			records,
@@ -695,7 +706,12 @@ export function versionLine(
 ): string {
 	const { n, setup } = experiment;
 	const what = records.versions.get(version)?.why;
-	const record = comparisonsOf(records, experiment, version).at(-1);
+	const record = comparisonOf(
+		records,
+		experiment,
+		referenceOf(records, experiment, version),
+		version,
+	);
 	const verdicts =
 		(record && Compare.stateOf(records, record.n)?.verdicts) ?? [];
 	const isFew = ({ standing, noVerdict }: CriterionVerdict) =>
@@ -733,6 +749,7 @@ export function versionLine(
 		...says,
 		record && record.setup.rubric < asked ? EARLIER_QUESTIONS : undefined,
 		against && `against ${against}`,
+		Halts.stopOf(records, n, version)?.words,
 		outcome,
 	]
 		.filter(Boolean)

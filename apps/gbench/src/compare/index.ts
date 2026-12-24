@@ -157,6 +157,7 @@ export const Compare = {
 	filesToJudgeByVersion,
 	handOut,
 	isGivenUp,
+	judgeFilesOf,
 	isOut,
 	/** Where this project's judge files are: the folder an agent must be allowed to read and write. */
 	judgesFolder: judgesHomeOf,

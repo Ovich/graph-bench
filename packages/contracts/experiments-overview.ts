@@ -51,6 +51,12 @@ export interface OverviewComparison {
 	/** On the cases that confirm `b`, which no version had run on; absent: on those worked on. */
 	isConfirming?: true;
 	verdicts: OverviewVerdict[];
+	/** ISO: the first replay its last wave sent; where that sent none, when it was drawn. */
+	startedAt?: string;
+	/** ISO: its last judgment in, once all are. */
+	judgedAt?: string;
+	/** The earlier comparisons it replaced, each of its pairs in this one too: none of them is listed. */
+	tookOn?: number[];
 }
 
 /** How far a version's replays, or its judges' answers, are in while a line is under way. */
@@ -59,6 +65,19 @@ export interface VersionProgress {
 	doing: "replaying" | "waiting on the rate limit" | "judging";
 	done: number;
 	of: number;
+	/** ISO: when the line at work began. */
+	startedAt?: string;
+}
+
+/** What stopped a version's replays, said until a later line of it goes through. */
+export interface VersionStop {
+	/** Its replays failed in a row, or never came back. */
+	kind: "failed" | "gone";
+	/** `stopped · failed 3 in a row, TypeError`, `stopped · 3 replays in a row never came back`. */
+	words: string;
+	/** ISO: when its line began. */
+	startedAt?: string;
+	at: string;
 }
 
 /**
@@ -114,6 +133,8 @@ export interface StageTimes {
 	endedAt?: string;
 	/** Replays reused from an earlier experiment, none of this one's time: the box says `reused` (D2-6). */
 	reused?: number;
+	/** ISO, at the original's replays beside a version: the first of them sent, when none was sent for that version. */
+	reusedFrom?: string;
 	/** While under way. */
 	left?: StageTimeLeft;
 	/** ISO: under way and begun on an earlier line, when the line at work began: its time so far counts from it (V8-8). */
@@ -139,8 +160,11 @@ export interface OverviewVersion {
 	commit: string;
 	/** Its last commit's subject. */
 	why?: string;
-	/** The comparison its result is read from, on the cases worked on: with the original, or the version `against` names. */
+	/** The comparison its result is read from, on the cases worked on: with the original, or the version `against` names. The
+	 * last one judged, while a new wave is at work. */
 	result?: number;
+	/** The comparison that confirmed it, against the original. */
+	confirmation?: number;
 	against?: string;
 	/** Judged, and not by the questions in force: it can't be the best. */
 	earlierQuestions?: true;
@@ -151,6 +175,8 @@ export interface OverviewVersion {
 	/** What `finish` last found of it. */
 	decided?: Pick<Decision, "kind" | "reason">;
 	progress?: VersionProgress;
+	/** What stopped its last line; none while one is at work on it. */
+	stopped?: VersionStop;
 	/** Where it stands; absent for the original and a version never replayed. */
 	stage?: ExperimentStage;
 	/** What each line that added cases or replays added, once there are several. */

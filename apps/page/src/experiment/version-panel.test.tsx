@@ -31,6 +31,7 @@ import {
 	tone,
 	versionNamed,
 } from "./experiment.fixture";
+import { placeRead } from "./experiment-page";
 import { IntervalTip, readingOf } from "./interval-graph";
 import { groupsOf } from "./questions";
 import { figureOf, intervalWordsOf, resultOf, toldOf } from "./verdict-figures";
@@ -257,7 +258,7 @@ function Opened() {
 test("its panel has every question and every case from the start, its replays to open; its result in the CLI's words, to judge (SH3-10, V6-1)", () => {
 	const html = renderToStaticMarkup(<Opened />);
 	expect(textOf(html)).toBe(
-		"v4 ‹ 3 of 3 › × against original 1 comparison ▾ 30 pairs to label not judged Criterion Result Worse Same Better Score Confidence interval To improve 1 tone to judge Must not get worse 2 length to judge Cases 2 cases from 1 conversation · 3 replays show all · 3 by recorded name ↑ case · pair original → v4 tone length Δ c1 p1 not judged yet not judged yet p2 not judged yet not judged yet c2 p3 not replayed yet not replayed yet",
+		"v4 ‹ 3 of 3 › × against original 1 comparison ▾ 30 pairs to label not judged Criterion Result Worse Same Better Score Confidence interval To improve 1 tone to judge Must not get worse 2 length to judge Cases 2 cases from 1 conversation show all · 3 by recorded name ↑ case · pair original → v4 tone length Δ c1 p1 not judged yet not judged yet p2 not judged yet not judged yet c2 p3 not replayed yet not replayed yet",
 	);
 	expect(html.match(/class="ab out to-come"/g)).toHaveLength(2);
 	expect(html.match(/class="ab to-come" title="not judged yet"/g)).toHaveLength(
@@ -889,7 +890,7 @@ test("a version's first stage is its start", () => {
 	expect(textOf(html)).not.toContain("dry run");
 });
 
-test("D4-5: a version whose replays are still coming in opens at its replays, its real count, never at an earlier comparison's pairs", () => {
+test("V1-4: a judged version whose new wave is still coming in opens at the result it has", () => {
 	const replaying = versionNamed("v2", {
 		why: "warmer words",
 		result: 6,
@@ -903,15 +904,21 @@ test("D4-5: a version whose replays are still coming in opens at its replays, it
 	});
 	expect(placeOf(experiment, replaying)).toEqual({
 		experiment: 1,
+		comparison: 6,
+	});
+	// nothing of it judged yet: its replays
+	expect(placeOf(experiment, { ...replaying, unjudged: true })).toEqual({
+		experiment: 1,
 		version: "v2",
 	});
-	// its replays all in, at its result again
-	expect(
-		placeOf(experiment, {
-			...replaying,
-			stage: { at: 3, words: "judging v2", done: 0, of: 60 },
-		}),
-	).toEqual({ experiment: 1, comparison: 6 });
+});
+
+test("V1-7: a confirmed version opens on what confirmed it", () => {
+	const confirmed = versionNamed("v2", { result: 6, confirmation: 9 });
+	expect(placeOf(experiment, confirmed)).toEqual({
+		experiment: 1,
+		comparison: 9,
+	});
 });
 
 test("D4-5: a try ended with no judge at work on it, nothing of it judged: it opens at its replays, their real count, its cells not judged yet", () => {
@@ -941,4 +948,18 @@ test("an experiment opened from the list opens at its newest version, one with n
 	expect(opening(v1, replayed)).toEqual({ experiment: 1, version: "v2" });
 	expect(opening(v1, justAsked)).toEqual({ experiment: 1, comparison: 6 });
 	expect(opening()).toEqual({ experiment: 1 });
+});
+
+test("V1-4: a page left open on a result moves to the new wave's once it is judged; a pair being read stays", () => {
+	const place = { experiment: 1, comparison: 2 };
+	expect(placeRead(experiment, place)).toEqual(place);
+	const [comparison] = experiment.comparisons;
+	if (!comparison) throw new Error("no comparison");
+	const after = {
+		...experiment,
+		comparisons: [{ ...comparison, n: 6, tookOn: [2] }],
+	};
+	expect(placeRead(after, place)).toEqual({ experiment: 1, comparison: 6 });
+	const pair = { ...place, pair: "p3" };
+	expect(placeRead(after, pair)).toEqual(pair);
 });

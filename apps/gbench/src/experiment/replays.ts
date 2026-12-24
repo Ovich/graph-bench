@@ -3,7 +3,7 @@
 // fails every time, the service is down, a model nobody agreed to pay for. A whole graph's case is given its pinned seed
 // as the replay's seed file first, which its version server's hook fills the replay's private store from (store-capture §5).
 
-import { EXIT } from "@graph-bench/contracts";
+import { EXIT, type VersionStop } from "@graph-bench/contracts";
 import { Capture } from "../capture";
 import { Cost, capGate, countUnkept, priceItText } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
@@ -26,7 +26,7 @@ import {
 } from "./rate-limit-room";
 import { progressText, type ReplaysDone, replaysInOf } from "./replays-text";
 import { linePaceWordsOf } from "./stage-times";
-import { Stopped } from "./stopped";
+import { Stopped, VersionStopped } from "./stopped";
 import { LineLeft, Work } from "./work";
 
 /** Replays in flight at most unless gbench.json's `replay."at once"` says; the room starts under it and rises to it while
@@ -206,6 +206,23 @@ function inTurns(missing: readonly ToReplay[]): ToReplay[] {
 		.map(({ each }) => each);
 }
 
+/** What a row of failures is, in a few words: the last crash by its error's name; with none, they never came back. */
+function stopWordsOf(
+	row: readonly (string | undefined)[],
+): Pick<VersionStop, "kind" | "words"> {
+	const crash = row.findLast((each) => each !== undefined);
+	if (crash === undefined)
+		return {
+			kind: "gone",
+			words: `${row.length} replays in a row never came back`,
+		};
+	const [, error] = /^(?:[\w.]+\.)?(\w+)(?=:|$)/.exec(crash) ?? [];
+	return {
+		kind: "failed",
+		words: `failed ${row.length} in a row${error ? `, ${error}` : ""}`,
+	};
+}
+
 export async function replayed(
 	records: Records,
 	asked: ReplaysAsked,
@@ -262,17 +279,22 @@ export async function replayed(
 	const firsts = asked.onFirstOfEach ? toSend.filter(({ k }) => k === 1) : [];
 	const queue: ToReplay[] = [];
 	let stopped: Error | undefined;
-	/** The replays of each version that failed since its last that did not. */
-	const inARow = new Map<string, number>();
+	/** The replays of each version that failed since its last that did not: the error of each that crashed. */
+	const inARow = new Map<string, (string | undefined)[]>();
 	/** One more failed: what stops the line at the third in a row, saying why and what to open or run next. */
-	const failedOnce = (version: string, why: string, next: string[]): void => {
-		const times = (inARow.get(version) ?? 0) + 1;
-		inARow.set(version, times);
-		if (times >= FAILURES_MOST)
-			stopped ??= new Stopped(
-				`${version} stopped, ${times} replays in a row failed: ${why}`,
+	const failedOnce = (
+		version: string,
+		{ why, crash }: { why: string; crash?: string },
+		next: string[],
+	): void => {
+		const row = [...(inARow.get(version) ?? []), crash];
+		inARow.set(version, row);
+		if (row.length >= FAILURES_MOST)
+			stopped ??= new VersionStopped(
+				version,
+				stopWordsOf(row),
+				`${version} stopped, ${row.length} replays in a row failed: ${why}`,
 				next,
-				EXIT.failed,
 			);
 	};
 	const room = new RateLimitRoom(asked.atOnce, asked.rateLimitWaits);
@@ -360,7 +382,7 @@ export async function replayed(
 				if (sample === SENT_AGAIN) continue;
 				if ("why" in sample) {
 					done.lost.push(sample);
-					failedOnce(each.version, sample.why, [
+					failedOnce(each.version, sample, [
 						...(sample.putRight ? [sample.putRight] : []),
 						asked.againLine,
 					]);
@@ -380,9 +402,11 @@ export async function replayed(
 				if (sample.failed) done.crashed.push({ id, why: sample.failed });
 				// beside a version the original's crash is a result: what the version may be there to fix
 				if (sample.failed && (isAlone || !isOriginal(each.version)))
-					failedOnce(each.version, `${id}: ${sample.failed}`, [
-						gbenchLine("show", `${each.version}/${each.found.name}`),
-					]);
+					failedOnce(
+						each.version,
+						{ why: `${id}: ${sample.failed}`, crash: sample.failed },
+						[gbenchLine("show", `${each.version}/${each.found.name}`)],
+					);
 				else inARow.delete(each.version);
 				stopped ??=
 					unagreedModel(sample, asked) ??

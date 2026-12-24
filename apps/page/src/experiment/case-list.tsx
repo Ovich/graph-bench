@@ -322,11 +322,20 @@ const answersLeastOf = (
 	);
 /** The narrowest a cell is with its answer short: `−100`, `▲`. */
 const COMPACT_LEAST = Math.ceil(4 * ANSWER_CHARACTER) + 1;
-/** `3 replays each`, or `17 replays` where the cases have not as many each. */
-const replaysWordsOf = (pairs: number, cases: number): string =>
-	cases && pairs % cases === 0
-		? `${countOf(pairs / cases, "replay")} each`
-		: countOf(pairs, "replay");
+/** ` · 3 replays each`, where every case has as many; nothing where they have not. */
+export const replaysWordsOf = (
+	pairs: readonly Pick<PairRow, "case">[],
+): string => {
+	const counts = new Set(
+		Map.groupBy(pairs, (pair) => pair.case)
+			.values()
+			.map((its) => its.length),
+	);
+	const [each] = counts;
+	return counts.size === 1 && each !== undefined
+		? ` · ${countOf(each, "replay")} each`
+		: "";
+};
 
 /** `12 cases`; with some picked for the version, those counted and those out of the count, `8 cases, 1 picked`; `1 case,
  * picked` while there are no others (runs-cases-waves#D4). */
@@ -452,8 +461,8 @@ export function CaseList(props: {
 					className="xp-faint"
 					title="A pair is one replay of a case on each version. Each conversation counts once in a result, however many cases and pairs it has."
 				>
-					{countedWordsOf(caseCount, picked.length, props.threads)} ·{" "}
-					{replaysWordsOf(pairs.length, caseCount)}
+					{countedWordsOf(caseCount, picked.length, props.threads)}
+					{replaysWordsOf(pairs)}
 				</span>
 				<span className="picks">
 					<ShowPick choice={props.choice} pairs={pairs} cases={cases} />

@@ -4,7 +4,12 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import type { ExperimentsOverview, VerbRequest } from "@graph-bench/contracts";
+import {
+	EXIT,
+	type ExperimentsOverview,
+	type VerbAnswer,
+	type VerbRequest,
+} from "@graph-bench/contracts";
 import { experimentsOverviewResponse } from "../instance/experiments-route";
 import { showAnyVerb } from "../instance/verb-forms";
 import { git } from "../lib/git-fixture";
@@ -12,7 +17,7 @@ import { judgeVerbOf } from "./judge-verb";
 import { Overview } from "./overview";
 import { FILE, shopWith } from "./shop.fixture";
 import { tryVerbOf } from "./try-verb";
-import { inOwnNumbers } from "./version-numbers";
+import { inOwnNumbers, thrownInOwnNumbers } from "./version-numbers";
 import { casesDrawn } from "./waves";
 
 setDefaultTimeout(240_000);
@@ -293,4 +298,47 @@ test("V1-1: a version that stops a line is named the same by try, show, the page
 		folder: shop.folder,
 	});
 	expect(judge.text).toContain(cause);
+});
+
+test("V1-1: questions changed, and an error no verb expects, name a later experiment's versions as it does; the line again goes on", async () => {
+	const { shop, tryIt } = await twoExperiments();
+	await tryIt(shop.worktree("b", "it comes Monday"));
+	// the project's v3, its own v1
+	expect(shop.records.experiments.running()?.setup.versions).toEqual([
+		"original",
+		"v3",
+	]);
+	shop.context.notes = [];
+	shop.write(
+		readFileSync(shop.path, "utf8").replace("the order arrives?", "it comes?"),
+	);
+	await tryIt(shop.worktree("c", "late"));
+	expect(shop.context.notes.join("\n")).toContain(
+		"until then v1 keeps what it came to, by earlier questions",
+	);
+	const request: VerbRequest = {
+		verb: "try",
+		args: ["v2"],
+		flags: {},
+		folder: shop.folder,
+	};
+	const answer = thrownInOwnNumbers(shop.records, request, {
+		address: "",
+		exit: EXIT.failed,
+		text: "try failed: v4's worktree is gone",
+		next: ["gbench try v2"],
+		data: { failed: "v4's worktree is gone" },
+	} as VerbAnswer);
+	expect(answer).toMatchObject({
+		text: "try failed: v2's worktree is gone",
+		next: ["gbench try v2"],
+		data: { failed: "v2's worktree is gone" },
+	});
+	const page = (await experimentsOverviewResponse(
+		shop.records,
+	).json()) as ExperimentsOverview;
+	expect(page.experiments[0]?.stage?.halt).toMatchObject({
+		cause: "try failed: v2's worktree is gone",
+		next: "gbench try v2",
+	});
 });

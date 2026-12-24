@@ -12,7 +12,8 @@ import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { referenceOf } from "./experiment-state";
 import { isFirstAsked, underFirst } from "./first-asked";
 import { rubricsOf } from "./rubric-history";
-import { comparisonOf, type VersionVerdict, verdictOf } from "./verdict";
+import { comparisonOf } from "./standing-comparison";
+import { type VersionVerdict, verdictOf } from "./verdict";
 import { judgingIn } from "./version-standing";
 import { confirmingOn } from "./waves";
 

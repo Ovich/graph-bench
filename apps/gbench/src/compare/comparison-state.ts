@@ -176,7 +176,7 @@ function replaysACase(
 }
 
 /**
- * T14: a version's verdicts beside the original's own spread, read from the newest A/A comparison of the experiment (the
+ * T14: a version's verdicts beside the original's own spread, read from the newest A/A comparison judged of the experiment (the
  * original against itself, under the same questions), and that one's beside its own; one confirming on other cases as it is.
  */
 function spreadOf(
@@ -192,9 +192,9 @@ function spreadOf(
 			replaysACase(records, setup),
 		);
 	if (isConfirming) return verdicts;
-	const itself = records.comparisons
+	const againstItself = records.comparisons
 		.of(experiment)
-		.findLast(
+		.filter(
 			({ setup }) =>
 				setup.selfCheck &&
 				setup.a === a &&
@@ -202,6 +202,11 @@ function spreadOf(
 				!setup.isConfirming &&
 				setup.rubric === rubric,
 		);
+	// one still being judged moves no band there is
+	const itself =
+		againstItself.findLast(
+			(each) => !filesWaiting({ files: judgeFilesOf(records, each) }).length,
+		) ?? againstItself.at(-1);
 	return itself
 		? besideSpread(
 				verdicts,
@@ -306,9 +311,12 @@ const percentText = (share = CONFIDENCE) =>
 
 const DELTAS_SHOWN = 5;
 
+/** Under six conversations its replays are all there is to say: no score, no interval (runs-cases-waves#D5). */
+const isFew = ({ standing }: CriterionVerdict) => standing === "too few cases";
+
 /** `better`, or, under six conversations, `8 replays better, 1 worse`. */
 const standingText = (verdict: CriterionVerdict) =>
-	verdict.standing === "too few cases" ? fewWordsOf(verdict) : verdict.standing;
+	isFew(verdict) ? fewWordsOf(verdict) : verdict.standing;
 
 /** `3 of 10 cases`. */
 const ofCases = (count: number, { n }: CriterionVerdict) =>
@@ -354,7 +362,7 @@ function verdictLines(
 	const nodes = verdict.nodes.join(", ");
 	const figures = [
 		// V6-2: in the one score unit show and the page say it in
-		scoreRangeWordsOf(verdict),
+		isFew(verdict) ? undefined : scoreRangeWordsOf(verdict),
 		verdict.sides &&
 			(verdict.grader === "programmatic"
 				? `pass ${a} ${percent(verdict.sides.a)}, ${b} ${percent(verdict.sides.b)}`
@@ -370,7 +378,7 @@ function verdictLines(
 		verdict.grader === "programmatic" || !verdict.answered.of
 			? undefined
 			: `${verdict.answered.count}/${verdict.answered.of} answered`,
-		verdict.guardrail && guardrailText(verdict),
+		verdict.guardrail && !isFew(verdict) && guardrailText(verdict),
 		spreadWordsOf(verdict),
 		verdict.selfCheck &&
 			`${verdict.selfCheck.measure} ${verdict.selfCheck.agreement ? `${verdict.selfCheck.agreement.count}/${verdict.selfCheck.agreement.of} ` : ""}${verdict.selfCheck.state}`,
@@ -414,6 +422,7 @@ function triedLines({
 	judging,
 	beside,
 	selfCheck,
+	verdicts,
 }: ComparisonState): string[] {
 	if (selfCheck) return [];
 	const chance =
@@ -428,7 +437,7 @@ function triedLines({
 		(each) => `${each.reading} ${standingText(each)}`,
 	);
 	return [
-		`  ${plural(tried, "version")} tried · ${chance} · ${percentText(confidence)} intervals${confidence > CONFIDENCE ? ", worse at 95 %" : ""}${since}`,
+		`  ${plural(tried, "version")} tried · ${chance}${verdicts.every(isFew) ? "" : ` · ${percentText(confidence)} intervals${confidence > CONFIDENCE ? ", worse at 95 %" : ""}`}${since}`,
 		...(parent
 			? [
 					`  beside ${beside?.version} (compare:${beside?.n}): ${parent.join(", ")}`,

@@ -24,7 +24,7 @@ import {
 	samplesOf,
 } from "./experiment-state";
 import { finalStepOf } from "./final-step";
-import { comparisonOf } from "./verdict";
+import { comparisonOf } from "./standing-comparison";
 import { confirmingOn, wantedOf } from "./waves";
 
 /** A model call's raw answer printed up to here among a case's lines; the call alone shows it whole. */

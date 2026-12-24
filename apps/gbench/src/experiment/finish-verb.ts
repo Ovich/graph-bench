@@ -34,6 +34,7 @@ import { REPLAYS } from "./replays";
 import { replaysText } from "./replays-text";
 import { finishedLines, learntLines, writeReport } from "./report";
 import { judged, judgingAgentBeside, scored } from "./scored";
+import { comparisonOf } from "./standing-comparison";
 import { Stopped } from "./stopped";
 import {
 	besideIt,
@@ -49,7 +50,7 @@ import {
 	withBeside,
 	withWave,
 } from "./trying";
-import { comparisonOf, line as lineOf, pageOf } from "./verdict";
+import { line as lineOf, pageOf } from "./verdict";
 import { confirmingOn, wantedOf } from "./waves";
 import { Work } from "./work";
 import { nextVersionOn } from "./work-folder";

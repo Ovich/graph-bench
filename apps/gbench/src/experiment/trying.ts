@@ -1,11 +1,7 @@
 // What `try` and `finish` both do to a version: the running experiment as its file says it, the version its folder's
 // commit or its name stands for, its replays and those of the original, and its judges.
 import { existsSync, readFileSync } from "node:fs";
-import {
-	EXIT,
-	type ExperimentFile,
-	type VerbAnswer,
-} from "@graph-bench/contracts";
+import type { ExperimentFile, VerbAnswer } from "@graph-bench/contracts";
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
@@ -45,13 +41,14 @@ import {
 	selfCheckIn,
 } from "./file-taken";
 import { finalStepOf, finalUseLine, finalUseOf } from "./final-step";
+import { Halts } from "./halts";
 import { offerLabels } from "./labels";
 import { planOf, referencesNow } from "./plan";
 import { scriptPlacesOf, withPrograms } from "./question-programs";
 import { REPLAYS } from "./replays";
 import type { ReplaysDone } from "./replays-text";
 import { scored } from "./scored";
-import { Stopped } from "./stopped";
+import { Stopped, VersionStopped } from "./stopped";
 import { storeLines } from "./store-plan";
 import { line } from "./verdict";
 import { casesDrawn, wantedIn, wavesOf } from "./waves";
@@ -342,41 +339,60 @@ export async function versionReplayed(
 	version: VersionRecord,
 	{
 		isConfirming = false,
+		isLook = false,
 		...asked
 	}: Omit<Parameters<typeof withReplays>[2], "versions"> & {
+		/** A look at one case (V9-1): what comes of it is the look's, not the version's. */
+		isLook?: boolean;
 		/** On the cases that confirm it, where the original runs whatever it is judged against. */
 		isConfirming?: boolean;
 	},
 ): Promise<ReplaysDone> {
 	const { records } = context;
+	const { n } = asked.experiment;
 	const original = originalIn(records, asked.experiment);
+	const versions =
+		!isConfirming &&
+		(version.name === original ||
+			referenceOf(records, asked.experiment, version.name) !== original)
+			? [version.name]
+			: [original, version.name];
+	const stoppedAt = ({ version: name, stop }: VersionStopped) => {
+		if (!isLook) Halts.versionStopped(records, n, name, stop, context.clock());
+	};
 	const done = await withReplays(context, ways, {
 		...(samplesOf(records, asked.experiment.n, original).length
 			? {}
 			: finalUseSaid(context, asked.experiment)),
 		...asked,
-		versions:
-			!isConfirming &&
-			(version.name === original ||
-				referenceOf(records, asked.experiment, version.name) !== original)
-				? [version.name]
-				: [original, version.name],
+		versions,
+	}).catch((error: unknown) => {
+		if (error instanceof VersionStopped) stoppedAt(error);
+		throw error;
 	});
 	const [first] = done.lost;
 	if (first) {
 		const lost = `${plural(done.lost.length, "replay")} never came back, not counted: ${first.why}`;
 		const putRight = done.lost.find((each) => each.putRight)?.putRight;
 		// with none in there is nothing to judge
-		if (!samplesOf(records, asked.experiment.n, version.name).length)
-			throw new Stopped(
+		if (!samplesOf(records, n, version.name).length) {
+			const stopped = new VersionStopped(
+				version.name,
+				{
+					kind: "gone",
+					words: `${plural(done.lost.length, "replay")} never came back`,
+				},
 				`${headOf(version)}\n  ${lost}`,
 				[...(putRight ? [putRight] : []), asked.againLine],
-				EXIT.failed,
 			);
+			stoppedAt(stopped);
+			throw stopped;
+		}
 		context.notes?.push(
 			`${lost}; ${putRight ? `${putRight}; then ` : ""}${asked.againLine} sends ${done.lost.length === 1 ? "it" : "them"} again`,
 		);
 	}
+	if (!isLook) Halts.versionsWentThrough(records, n, versions);
 	return done;
 }
 

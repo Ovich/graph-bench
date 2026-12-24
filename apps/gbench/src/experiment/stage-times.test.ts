@@ -87,7 +87,8 @@ test("D2-6: replays reused from an earlier experiment: their stage says how many
 	// as exp:2 reads them: every one came in before it opened
 	const later = { opened: "2999-01-01T00:00:00.000Z" };
 	const timed = replaysTimedOf(shop.records, later, held);
-	expect(timed).toEqual({ doneAt: [], reused: held.length });
+	expect(timed).toMatchObject({ doneAt: [], reused: held.length });
+	expect(timed.startedAt).toBeUndefined();
 	const { times } = stageTimesOf(
 		{
 			at: 1,

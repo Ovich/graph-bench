@@ -43,31 +43,18 @@ export const comparisonsWith = (
 	version: string,
 ) => comparisons.filter(({ a, b }) => a === version || b === version);
 
-/** D4-5: its replays still coming in (stage 1 or 2, not all in): what it holds now is those, not an earlier comparison's. */
-const isReplaying = ({ stage }: OverviewVersion) =>
-	stage !== undefined &&
-	stage.at <= 2 &&
-	(stage.of ?? 0) > 0 &&
-	(stage.done ?? 0) < (stage.of ?? 0);
-
-/** D4-5: nothing of it judged and no judge at work on it: a comparison drawn before its last replays holds fewer than it has. */
-const isUnjudgedAtRest = ({ unjudged, progress }: OverviewVersion) =>
-	unjudged === true && progress === undefined;
-
-/** Where a version opens: its replays while they still come in, or while nothing of it is judged and no judge is at work
- * on it (D4-5), else at its result, else its newest comparison, else its replays; nowhere with none of them. */
+/** Where a version opens: on what confirmed it, else on its result, which stays while a new wave is at work; on its replays
+ * while nothing of it is judged and no judge is at work on it (D4-5); nowhere with none of them. */
 export function placeOf(
 	{ n: experiment, comparisons }: OverviewExperiment,
-	version: OverviewVersion,
+	{ name, original, confirmation, result, unjudged, progress }: OverviewVersion,
 ): ExperimentPlace | undefined {
-	const { name, original, result, unjudged } = version;
 	// the original is read by itself, on its own replays (runs-cases-waves#D8)
-	if (original) return { experiment, version: name };
-	const comparison = result ?? comparisons.find(({ b }) => b === name)?.n;
-	if (comparison !== undefined)
-		return isReplaying(version) || isUnjudgedAtRest(version)
-			? { experiment, version: name }
-			: { experiment, comparison };
+	if (original || (unjudged && progress?.doing !== "judging"))
+		return { experiment, version: name };
+	const comparison =
+		confirmation ?? result ?? comparisons.find(({ b }) => b === name)?.n;
+	if (comparison !== undefined) return { experiment, comparison };
 	return unjudged ? { experiment, version: name } : undefined;
 }
 

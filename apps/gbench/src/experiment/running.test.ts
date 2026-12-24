@@ -345,13 +345,14 @@ test("half the pairs or more give a question nothing to read: told by question, 
 	shop.context.say = (line) => said.push(line);
 	const worktree = shop.worktree("a", FIRST);
 	const answer = await shop.judged(shop.tryIt(worktree));
-	expect(said).toContain(
-		"  says when, kind: the reader ./readers/draft.mjs finds nothing in any output of original and v1, though they hold something (no draft)",
-	);
 	expect(answer.exit).toBe(0);
 	expect(answer.text).toContain(
-		"can't tell    says when: the reader ./readers/draft.mjs finds nothing in any output of original and v1",
+		"can't tell    says when, kind: the reader ./readers/draft.mjs finds nothing in any output of original and v1, though they hold something (no draft)",
 	);
+	// V1-12: once, the lines said on the way included
+	expect(
+		[...said, answer.text].join("\n").match(/finds nothing/g),
+	).toHaveLength(1);
 	expect(saysOf(answer).length).toBe("no loss seen");
 	const finished = await shop.judged(shop.confirm(worktree, "6"));
 	expect(finished.text.split("\n")[0]).toEndWith(

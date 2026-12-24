@@ -14,7 +14,6 @@ import { casesDrawn } from "./waves";
 import { Work } from "./work";
 
 export { finishVerbOf } from "./finish-verb";
-export { Halts } from "./halts";
 export { judgeVerbOf } from "./judge-verb";
 export { type ExperimentShown, Overview } from "./overview";
 export { isExperimentAddress, showExperiment } from "./show-verb";
@@ -24,6 +23,7 @@ export {
 	bareVersionMissOf,
 	inOwnNumbers,
 	numberedCommitOf,
+	thrownInOwnNumbers,
 } from "./version-numbers";
 
 export const Experiment = {

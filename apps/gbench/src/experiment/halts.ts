@@ -6,9 +6,11 @@ import {
 	type VerbAnswer,
 	type VerbName,
 	type VerbRequest,
+	type VersionStop,
 } from "@graph-bench/contracts";
 import { lineKindOf } from "../lib/command-lines";
 import { LINE_MARKS, type Records } from "../records";
+import { Work } from "./work";
 
 const LINE_VERBS: readonly VerbName[] = ["start", "try", "finish"];
 
@@ -20,6 +22,14 @@ interface Halt {
 	who: "agent" | "person";
 	at: string;
 }
+
+/** By `exp:<n>/<version>`, in the project's kept names. */
+type VersionStops = Record<string, VersionStop>;
+
+const stopsIn = (records: Pick<Records, "meta">): VersionStops =>
+	JSON.parse(records.meta.get(LINE_MARKS.versionStops) || "{}");
+
+const stopKeyOf = (n: number, version: string) => `exp:${n}/${version}`;
 
 const goesOn = (exit: VerbAnswer["exit"]) =>
 	exit === EXIT.done || exit === EXIT.stillRunning;
@@ -56,4 +66,47 @@ export const Halts = {
 		const kept = records.meta.get(LINE_MARKS.halt);
 		return kept ? (JSON.parse(kept) as Halt) : undefined;
 	},
+	/** A version's replays stopped its line. */
+	versionStopped(
+		records: Records,
+		n: number,
+		version: string,
+		{ kind, words }: Pick<VersionStop, "kind" | "words">,
+		at: Date,
+	): void {
+		const began = Work.began(records);
+		const stop: VersionStop = {
+			kind,
+			words: `stopped · ${words}`,
+			...(began ? { startedAt: new Date(began.recordedAt).toISOString() } : {}),
+			at: at.toISOString(),
+		};
+		records.meta.set(
+			LINE_MARKS.versionStops,
+			JSON.stringify({ ...stopsIn(records), [stopKeyOf(n, version)]: stop }),
+		);
+	},
+	/** A line had all it asked of these versions. */
+	versionsWentThrough(
+		records: Records,
+		n: number,
+		versions: readonly string[],
+	): void {
+		const stops = stopsIn(records);
+		const gone = versions
+			.map((each) => stopKeyOf(n, each))
+			.filter((key) => key in stops);
+		if (!gone.length) return;
+		for (const key of gone) delete stops[key];
+		records.meta.set(LINE_MARKS.versionStops, JSON.stringify(stops));
+	},
+	/** What stopped a version's last line; none while a line is at work on it. */
+	stopOf: (
+		records: Records,
+		n: number,
+		version: string,
+	): VersionStop | undefined =>
+		Work.isOn(records, version)
+			? undefined
+			: stopsIn(records)[stopKeyOf(n, version)],
 };

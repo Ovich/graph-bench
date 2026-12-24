@@ -17,6 +17,8 @@ export const SPEND_RESET_KEY = "spend_reset";
 export const LINE_MARKS = {
 	/** What last stopped a line (T50). */
 	halt: "experiment_halt",
+	/** What stopped each version's replays, until a later line of it goes through. */
+	versionStops: "version_stops",
 	/** The line under way, as typed, until it ends: a bench that ended under it finds it cut off (J-1). */
 	underWay: "line_under_way",
 	/** The comparisons it asked the judges of: files of versions left behind are handed to nobody. */

@@ -271,7 +271,7 @@ async function measured(
 		experiment: joinedNow,
 		againLine: line,
 		...(only
-			? { cases: [only], replaysOf: () => asked.replays ?? 1 }
+			? { isLook: true, cases: [only], replaysOf: () => asked.replays ?? 1 }
 			: {
 					cases: casesOfLine(context, joinedNow, name, asked.cases),
 					replaysOf: (_: string, each: string) => wanted.get(each) ?? 0,

@@ -201,10 +201,10 @@ export const givenUpText = (paths: readonly string[]): string =>
 
 /**
  * `kind, facts: nothing to read on 15 of 18 pairs of original and v2, left out: no draft`, for questions half their pairs
- * give nothing; why one has no verdict, its reader or check finding nothing on a whole side.
+ * give nothing; one with no verdict at all says why in its place in the answer.
  */
 export function unreadTexts({ setup }: ComparisonRecord): string[] {
-	const { a, b, pairs, leftOut, silent = [] } = setup;
+	const { a, b, pairs, leftOut } = setup;
 	const said = [...Map.groupBy(leftOut, (each) => each.reading)].flatMap(
 		([question, held]) => {
 			const out = new Set(held.map((each) => each.sample));
@@ -220,11 +220,7 @@ export function unreadTexts({ setup }: ComparisonRecord): string[] {
 				: [];
 		},
 	);
-	const withoutVerdict = silent.map(({ reading, why }) => ({
-		question: reading,
-		text: why,
-	}));
-	return [...Map.groupBy([...withoutVerdict, ...said], ({ text }) => text)].map(
+	return [...Map.groupBy(said, ({ text }) => text)].map(
 		([text, held]) =>
 			`${held.map(({ question }) => question).join(", ")}: ${text}`,
 	);

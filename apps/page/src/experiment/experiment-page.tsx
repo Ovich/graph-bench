@@ -73,10 +73,16 @@ function PairHead(props: {
 	);
 }
 
+/** Where a place is read from: a version at its result; a comparison at the one that took it on, once a new wave is judged,
+ * but with a pair of it open, which is read on where it was. */
 export function placeRead(
 	experiment: OverviewExperiment,
 	place: ExperimentPlace,
 ): ExperimentPlace {
+	const later = experiment.comparisons.find(({ tookOn }) =>
+		tookOn?.includes(place.comparison ?? 0),
+	);
+	if (later && !place.pair) return { ...place, comparison: later.n };
 	const version = experiment.versions.find(
 		({ name }) => name === place.version,
 	);
@@ -214,7 +220,7 @@ export function ExperimentPage(props: {
 	const path =
 		opened === undefined || versionMiss
 			? undefined
-			: pathOf(placeRead(experiment, version));
+			: pathOf(placeRead(experiment, props.place));
 	const { reading, retry } = useRetriedRead<ComparisonDetail>(
 		path,
 		props.liveSeq,
