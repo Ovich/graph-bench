@@ -204,6 +204,8 @@ export interface OverviewVersion {
 	stage?: ExperimentStage;
 	/** What each line that added cases or replays added, once there are several. */
 	waves?: WaveCase[][];
+	/** The cases the line at work on it runs, by name (runs-cases-waves#D33); absent at rest. */
+	inRound?: string[];
 	/** Absent once every case of the experiment is judged for it; with no rubric, and before any judge was asked. */
 	partly?: PartlyJudged;
 }

@@ -174,9 +174,10 @@ function paceWordsOf(
 	// its server still starting is no replay late
 	if (Work.isBeforeReplays(records)) return "";
 	const { doneAt, startedAt = 0 } = standing.timed;
+	// F24: a line takes its time to start its servers: no replay is out before it is sent
 	const quietMs =
 		Date.now() -
-		Math.max(doneAt.at(-1) ?? startedAt, Work.began(records)?.at ?? 0);
+		Math.max(doneAt.at(-1) ?? startedAt, Work.inFlightSince(records) ?? 0);
 	return leftWords + inFlightWords(Work.inFlight(records), quietMs);
 }
 
@@ -595,6 +596,7 @@ function experimentShown(
 					);
 			const stopped = Halts.stopOf(records, state.n, name);
 			const waves = addedByWave(record.setup, name);
+			const round = waves.at(-1);
 			const against = referenceOf(records, record, name);
 			const itself = original ? itselfOf(records, record) : undefined;
 			const isUnjudged = comparisons
@@ -673,6 +675,10 @@ function experimentShown(
 					? { stage: isNotStarted ? notStarted(stage, name, stopped) : stage }
 					: {}),
 				...(waves.length > 1 ? { waves } : {}),
+				// those that confirm it are none of its list
+				...(progress && round && !original && !Work.isConfirming(records)
+					? { inRound: round.map((each) => each.case) }
+					: {}),
 			};
 		},
 	);

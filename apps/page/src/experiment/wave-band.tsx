@@ -12,7 +12,8 @@ export interface Wave {
 	byCase: CaseRows[];
 }
 
-/** The cases as listed, wave by wave; whole when there are no several waves, or none brought these. */
+/** The cases as listed, wave by wave, the newest first: a round under way is on top, and stays there as it ends
+ * (runs-cases-waves#D33); whole when there are no several waves, or none brought these. */
 export function inWaves(
 	byCase: readonly CaseRows[],
 	pairs: readonly PairRow[],
@@ -37,7 +38,7 @@ export function inWaves(
 	const wave = new Map(
 		byCase.flatMap(([, rows]) => rows.map((row) => [row.id, waveOf(row)])),
 	);
-	const ns = [...new Set(wave.values())].sort((one, other) => one - other);
+	const ns = [...new Set(wave.values())].sort((one, other) => other - one);
 	if (!ns.some(Boolean)) return whole;
 	return ns.map((n) => ({
 		...(n ? { n } : {}),

@@ -18,6 +18,8 @@ interface ReplayOut {
 	/** Its experiment and version. */
 	n: number;
 	version: string;
+	/** When it was sent, epoch ms. */
+	at: number;
 	/** Once it came back and what came of it is kept. */
 	back: Promise<void>;
 }
@@ -259,7 +261,7 @@ export const Work = {
 		now.sent++;
 		if (began) began.sentAt ??= began.recordedAt + Date.now() - began.at;
 		const { promise, resolve } = Promise.withResolvers<void>();
-		out.set(id, { n, version, back: promise });
+		out.set(id, { n, version, at: Date.now(), back: promise });
 		return () => {
 			out.delete(id);
 			resolve();
@@ -280,6 +282,11 @@ export const Work = {
 	sentCount: (records: Records): number => underwayIn(records).sent,
 	/** How many replays are in flight now. */
 	inFlight: (records: RecordsReader): number => underwaySeen(records).out.size,
+	/** When the oldest of them was sent, epoch ms; undefined with none out. */
+	inFlightSince: (records: RecordsReader): number | undefined => {
+		const sentAt = [...underwaySeen(records).out.values()].map(({ at }) => at);
+		return sentAt.length ? Math.min(...sentAt) : undefined;
+	},
 	/** These versions' servers in use, until the function given back is called: it says which no other line uses. */
 	serves: (records: Records, versions: readonly string[]) => {
 		const { serving } = underwayIn(records);
