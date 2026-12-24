@@ -214,12 +214,12 @@ test.skipIf(skipReasonOf(js) !== undefined)(
 		expect(notes.out.match(/"seeded"/g)?.length).toBe(1);
 
 		const refusals: Array<[string[], string]> = [
-			[["--node", "nope", "--input", "{}"], "no node nope"],
+			[["--node", "nope", "--input", "{}"], "no step nope"],
 			[["--node", "plan", "--input", "[1]"], "JSON object"],
 			[["--node", "plan", "--input", "@last"], "node's own input"],
 			[
 				["--node", "plan", "--input", "{}", "--interrupt-after", "plan"],
-				"stops after the node",
+				"stops after the step",
 			],
 			[["--node", "plan", "--input", "{}", "--thread", "x"], "its own thread"],
 		];
@@ -236,7 +236,7 @@ test.skipIf(skipReasonOf(js) !== undefined)(
 );
 
 test.skipIf(skipReasonOf(js) !== undefined)(
-	"run-node nested_js: a subgraph's inner node is refused, naming the top-level nodes",
+	"run-node nested_js: a subgraph's inner step is refused, naming the top-level ones",
 	async () => {
 		const inner = await session.gbench(
 			"run",
@@ -247,7 +247,7 @@ test.skipIf(skipReasonOf(js) !== undefined)(
 			"{}",
 		);
 		expect(inner.code).toBe(2);
-		expect(inner.out).toContain("--node takes a top-level node");
+		expect(inner.out).toContain("--node takes a top-level step");
 	},
 	FLOW_TEST_LIMIT_MS,
 );

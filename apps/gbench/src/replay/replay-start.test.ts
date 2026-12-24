@@ -53,6 +53,6 @@ test("neither path reaches the node: refused before any spend, both named", () =
 		"not replayable: written as route, routed_js on v2 runs next check, not reply; a goto to reply would run check with it",
 	);
 	expect(refusalOf(nested, []).message).toBe(
-		"not replayable: written as plan, routed_js on v2 runs next nothing, not research; a goto reaches no node inside the subgraph research",
+		"not replayable: written as plan, routed_js on v2 runs next nothing, not research; a goto reaches no step inside the subgraph research",
 	);
 });

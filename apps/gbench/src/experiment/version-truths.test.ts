@@ -301,7 +301,7 @@ test("V1-34: a version refused before anything of it ran leaves no row, by try o
 		"v2",
 		new ReplayEnded(
 			{ kind: "refused", stepGoneFrom: "v2" },
-			"not replayable: v2's shop has no node write; its steps: plan, send",
+			"not replayable: v2's shop has no step write; its steps: plan, send",
 		),
 	);
 	const lost = shop.worktree("b", LATER);
@@ -311,7 +311,7 @@ test("V1-34: a version refused before anything of it ran leaves no row, by try o
 	]) {
 		const refused = await line();
 		expect(refused.exit).toBe(EXIT.refused);
-		expect(refused.text).toContain("has no node write");
+		expect(refused.text).toContain("has no step write");
 		expect([JSON.stringify(seen(shop)), shownOf(shop, "exp:1")]).toEqual(
 			before,
 		);

@@ -216,7 +216,7 @@ test("a version whose graph lost the step is refused; next is what it changed, n
 					if (version === gone)
 						throw new ReplayEnded(
 							{ kind: "refused", stepGoneFrom: gone },
-							`not replayable: ${gone}'s shop has no node write; its steps: plan, send`,
+							`not replayable: ${gone}'s shop has no step write; its steps: plan, send`,
 						);
 					return its.check(version, cases);
 				},

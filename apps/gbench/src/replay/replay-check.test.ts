@@ -121,7 +121,7 @@ test("a node is found in the drawing by its first two levels; a subgraph drawn w
 test("a step that is gone is refused; a state field its cases hold and it lacks is said, and the version replayed all the same", async () => {
 	const { check, notes } = await projectServing("look", "slow-schemas 0");
 	await expect(check({ node: "review" })).rejects.toThrow(
-		"not replayable: original's agent_js has no node review",
+		"not replayable: original's agent_js has no step review",
 	);
 	expect(notes).toEqual([]);
 	const target = await check({ input: { topic: "x", tone: "warm" } });

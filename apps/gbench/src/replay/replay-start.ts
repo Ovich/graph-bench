@@ -25,7 +25,7 @@ export function replayStartOf(
 	if (!next.length && !found.parent) return { command: { goto: found.node } };
 	const byState = `written as ${top.asNode}, ${found.graph} on ${versionName} runs next ${next.join(", ") || "nothing"}, not ${top.node}`;
 	const byGoto = found.parent
-		? `a goto reaches no node inside the subgraph ${found.parent.node}`
+		? `a goto reaches no step inside the subgraph ${found.parent.node}`
 		: `a goto to ${found.node} would run ${next.join(", ")} with it`;
 	throw new ReplayEnded(
 		{ kind: "refused" },

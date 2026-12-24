@@ -12,7 +12,7 @@ export function whatCaptureDoes(
 ): string[] {
 	return [
 		"what capture does:",
-		"  captures: the full request and response bodies of every model call your server makes (prompts, tool definitions, answers), their timing, and the thread, run, node and task each belongs to",
+		"  captures: the full request and response bodies of every model call your server makes (prompts, tool definitions, answers), their timing, and the thread, run, step and task each belongs to",
 		`  where: ${captureFolder}, on this machine; the bench reads it from there`,
 		`  redacted: every header outside this list has its value replaced by [redacted], so an API key is never written: ${HEADERS_KEPT}`,
 		`  retention: ${retentionDays} days; change it with: gbench capture --retention <days>`,

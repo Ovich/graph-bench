@@ -42,7 +42,7 @@ To build the tarballs from a checkout instead, see [Building from source](#build
 
 By default the bench records nothing of your model calls: it reads what the Agent Server's API and streams give, which never carry a call's tools, `tool_choice`, thinking or effort. **Capture** is the opt-in that adds the exact calls. It is off until you run `gbench capture on` in your project's folder, which shows what it will write and asks yes or no first.
 
-- **What is captured**: the full request and response bodies of every model call your server makes (prompts, tool definitions, answers), their timing, and the thread, run, node and task each belongs to.
+- **What is captured**: the full request and response bodies of every model call your server makes (prompts, tool definitions, answers), their timing, and the thread, run, step and task each belongs to.
 - **The store, for JavaScript graphs**: while recording is on, the same hook also keeps each graph call's input, configuration and output, and what it read and wrote in the LangGraph store, so a whole graph can be replayed on a private copy of it.
 - **How**: a small hook (a Node `--import` file, or a Python `.pth` file in the project's virtual environment) loaded into the Agent Server's own process. It is inert unless the variable `GBENCH_CAPTURE_DIR` is set in that process (the Python `.pth` file is read by every process of that virtual environment, tests and a REPL included, but the hook then decides when the HTTP library is imported, and does nothing while the variable is unset), which `gbench capture on` writes into the server's env file: so it covers the server you start with that file and the child processes that inherit the variable, and nothing else on your machine.
 - **Where**: JSON lines under `~/.graph-bench/projects/<hash>/capture/`, one file per process and UTC day, then into the project's records in `~/.graph-bench/projects/<hash>/records.sqlite`, on this machine (one project for every checkout of a repository).
@@ -126,7 +126,7 @@ The bench's instance stops itself once unused: no page open, no verb in progress
 - **The peer check reads the serving package's own dependencies**: make `@langchain/langgraph-checkpoint` a direct dependency of the package that serves the graphs.
 - **One LangGraph copy**: with pnpm, pin `@langchain/langgraph`, `-checkpoint` and `-sdk` through `overrides` if needed; `pnpm why @langchain/langgraph` must show one version.
 - **`.langgraph_api`**, the JS dev server's working folder: on first start the CLI adds it to the serving folder's `.gitignore`, and only there. Add `**/.langgraph_api` to your formatter's and linter's ignores (`.prettierignore`, biome, eslint).
-- **A node inside a subgraph** (`run --node` takes top-level nodes only): register the subgraph as its own graph in `langgraph.json` (e.g. `"draft_phase": "<module>:draft_phase_graph"`), attach it, then `gbench run draft_phase --node write_summary --input-file <state>.json`. The refusal prints this as its `hint:`.
+- **A step inside a subgraph** (`run --node` takes top-level steps only): register the subgraph as its own graph in `langgraph.json` (e.g. `"draft_phase": "<module>:draft_phase_graph"`), attach it, then `gbench run draft_phase --node write_summary --input-file <state>.json`. The refusal prints this as its `hint:`.
 - **IPv6**: the JS CLI binds `[::1]`, so two servers can hold port 2024 at once, one on `127.0.0.1` and one on `[::1]`. Serve each project on its own port (`--port`).
 
 ## Building from source

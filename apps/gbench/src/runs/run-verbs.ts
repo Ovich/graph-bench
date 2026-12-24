@@ -322,7 +322,7 @@ function waitAnswer(
 		outcome === "success" || outcome === "error" || outcome === "interrupted";
 	// fixes#D12: the cache's share on the end line, and its lens after the run's
 	const cache = ended && row ? cacheEndOf(context, row) : NO_CACHE_END;
-	const ran = `${nodes.length ? `\n  nodes: ${nodesText(nodes)}` : ""}${
+	const ran = `${nodes.length ? `\n  steps: ${nodesText(nodes)}` : ""}${
 		ended && row
 			? `\n  ${countsLine(Calls.summary(context, run))} · cost ${costText(Cost.ofRun(context, row).cost)}${cache.words}`
 			: ""
@@ -782,19 +782,19 @@ async function nodeRun(
 		request.flags["interrupt-before"] !== undefined ||
 		request.flags["interrupt-after"] !== undefined
 	)
-		return refuse("--node stops after the node; --continue runs on");
+		return refuse("--node stops after the step; --continue runs on");
 	const typed = request.inputText ?? request.flags.input;
 	if (typeof typed === "string" && typed.startsWith("@"))
 		return refuse(
-			"--node takes the node's own input: --input-file <path> or --input '<json>'",
+			"--node takes the step's own input: --input-file <path> or --input '<json>'",
 		);
 	if (typeof typed !== "string")
-		return refuse("--node needs the node's input: --input-file <path>");
+		return refuse("--node needs the step's input: --input-file <path>");
 	const input = jsonOf(typed);
 	const isObject = (value: unknown) =>
 		typeof value === "object" && value !== null && !Array.isArray(value);
 	if (!input.ok || !isObject(input.value))
-		return refuse("--node needs a JSON object as the node's input");
+		return refuse("--node needs a JSON object as the step's input");
 	const seed =
 		request.stateText === undefined ? undefined : jsonOf(request.stateText);
 	if (seed && (!seed.ok || !isObject(seed.value)))

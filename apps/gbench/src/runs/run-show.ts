@@ -91,7 +91,7 @@ function drawingText(drawing: GraphDrawing): string {
 		(edge) =>
 			`  ${edge.source} ${edge.conditional ? "-?->" : "-->"} ${edge.target}`,
 	);
-	return ["nodes:", ...lines, "edges:", ...edges].join("\n");
+	return ["steps:", ...lines, "edges:", ...edges].join("\n");
 }
 
 /** A graph the app alone runs: no line can start it here. */
@@ -535,7 +535,7 @@ function runAnswer(
 		`duration ${duration}`,
 		...[...byNamespace].map(
 			([namespace, nodes]) =>
-				`nodes${namespace ? ` in ${namespace}` : ""}: ${nodesText(nodes)}${row.byBench ? "" : "  (root only, from the server's history)"}`,
+				`steps${namespace ? ` in ${namespace}` : ""}: ${nodesText(nodes)}${row.byBench ? "" : "  (root only, from the server's history)"}`,
 		),
 		...(pending.length
 			? [

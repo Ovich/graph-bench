@@ -273,7 +273,7 @@ test("show lists a node run's nodes that ran and names the pending one as its ne
 		{ folder, clock: () => new Date(), authHeader: undefined, records },
 		{ verb: "show", args: [`${run.graphId}/sw-accept`], flags: {}, folder },
 	);
-	expect(answer.text).toContain("nodes: section_written");
+	expect(answer.text).toContain("steps: section_written");
 	expect(answer.text).not.toContain("section_written -> edits_joined");
 	expect(answer.text).toContain(
 		"stopped after section_written; next: edits_joined",
