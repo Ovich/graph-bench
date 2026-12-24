@@ -305,7 +305,7 @@ test("the page: how long its graph is played, from the first run of the stretch,
 			byBench: false,
 			worktree: "",
 			commit: "",
-			input: {},
+			input: { messages: [{ role: "user", content: `said at ${name}` }] },
 			startedAt: at(from),
 		} as never);
 		if (to !== undefined)
@@ -316,7 +316,11 @@ test("the page: how long its graph is played, from the first run of the stretch,
 	expect(playing()).toEqual({ since: at(10), until: at(80) });
 	run("p2", 200, 210);
 	run("p3", 260);
-	expect(playing()).toEqual({ since: at(200) });
+	// running now, by what its thread opened with: the name its case will have
+	expect(playing()).toEqual({
+		since: at(200),
+		now: [{ opens: "said at p1" }],
+	});
 	records.runs.update({ graphId: "shop", name: "p3" }, {
 		status: "success",
 		endedAt: at(300),
@@ -351,12 +355,15 @@ test("runs kept without their model calls are no case, in start, try, show and o
 		recorded: 0,
 		conversations: [],
 		noCase: { why, next },
+		// the person's yes is what is missing (runs-cases-waves#D36)
+		yourTurn: { kind: "capture" },
 	});
 
 	shop.record(3);
 	expect((await shop.start()).text).toContain(" · 3 conversations\n");
 	expect(page()?.recorded).toBe(3);
 	expect(page()?.noCase).toBeUndefined();
+	expect(page()?.yourTurn).toBeUndefined();
 });
 
 test("V1-57: gbench record counts a graph's runs as start does, and gives start's reason and line", async () => {

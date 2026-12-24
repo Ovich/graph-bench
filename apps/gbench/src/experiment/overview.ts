@@ -53,6 +53,7 @@ import {
 } from "./version-standing";
 import { addedByWave, wantedOf, wavesOf } from "./waves";
 import { Work } from "./work";
+import { yourTurnOf } from "./your-turn";
 
 /** An experiment as its own tables say it. */
 export type ExperimentShown = Omit<
@@ -804,6 +805,7 @@ const withConversations = (
 		const record = records.experiments.get(each.n);
 		if (!record) return [];
 		const nextToCome = nextToComeOf(records, record);
+		const yourTurn = yourTurnOf(records, record);
 		return [
 			{
 				...each,
@@ -815,6 +817,7 @@ const withConversations = (
 					return partly ? { ...version, partly } : version;
 				}),
 				...(nextToCome ? { nextToCome } : {}),
+				...(yourTurn ? { yourTurn } : {}),
 			},
 		];
 	});

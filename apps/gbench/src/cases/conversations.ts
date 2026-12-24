@@ -7,7 +7,7 @@ import type {
 	PlayingStretch,
 	WorkOn,
 } from "@graph-bench/contracts";
-import { type CaseRecord, Records } from "../records";
+import { type CaseRecord, Records, type RunHead } from "../records";
 import { caseSourcesOf, isRunOf, type WhileOpen } from "./case-sources";
 import type { ListedCase } from "./fair-order";
 import { firstMessageOf, lastMessageOf } from "./first-words";
@@ -49,6 +49,29 @@ const PLAYED_ON_MS = 60_000;
 /** The newest runs a stretch is told from. */
 const STRETCH_RUNS_READ = 200;
 
+const isGoing = ({ status }: Pick<RunHead, "status">) =>
+	status === "running" || status === "pending";
+
+/** What each of these runs opens with, as the case it becomes will say it: the first run of its thread. */
+function openingsOf(
+	records: Records,
+	runs: readonly RunHead[],
+): { opens: string }[] {
+	const firstOf = new Map<string | undefined, string>();
+	for (const { threadId, name } of records.runs.heads({
+		graphId: runs[0]?.graphId ?? "",
+		limit: RUNS_READ,
+	}))
+		firstOf.set(threadId, name);
+	return runs.map(({ graphId, threadId, name }) => ({
+		opens: openingOfRun(
+			records,
+			graphId,
+			(threadId && firstOf.get(threadId)) || name,
+		),
+	}));
+}
+
 /** The last stretch the graph was played in, while recording is on; one that is over says when it was. */
 export function playingStretch(
 	records: Records,
@@ -64,21 +87,22 @@ export function playingStretch(
 	let last: { since: number; until: number } | undefined;
 	for (const { startedAt, endedAt, status } of its) {
 		const since = Date.parse(startedAt);
-		const until =
-			status === "running" || status === "pending"
-				? Number.POSITIVE_INFINITY
-				: Date.parse(endedAt ?? startedAt) + PLAYED_ON_MS;
+		const until = isGoing({ status })
+			? Number.POSITIVE_INFINITY
+			: Date.parse(endedAt ?? startedAt) + PLAYED_ON_MS;
 		last =
 			last && since <= last.until
 				? { since: last.since, until: Math.max(last.until, until) }
 				: { since, until };
 	}
+	const now = its.filter(isGoing);
 	return (
 		last && {
 			since: new Date(last.since).toISOString(),
 			...(Number.isFinite(last.until)
 				? { until: new Date(last.until).toISOString() }
 				: {}),
+			...(now.length ? { now: openingsOf(records, now) } : {}),
 		}
 	);
 }
@@ -160,6 +184,7 @@ function openingOfRun(records: Records, graphId: string, name: string): string {
 	const opening = run
 		? firstMessageOf(records.entries.ofRun(run.runId)?.input ?? run.input)
 		: "";
-	all.set(key, opening);
+	// one still to be written is looked for again
+	if (opening) all.set(key, opening);
 	return opening;
 }

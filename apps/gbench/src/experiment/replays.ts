@@ -223,6 +223,25 @@ function ownPricesOf(
 	};
 }
 
+/** How many cases still miss replays that are paid for, and what those are reckoned to cost; no figure with a model of no price. */
+export function toPayFor(
+	records: Records,
+	asked: Parameters<typeof replaysMissing>[1],
+	sender: Pick<ReplaySender, "estimate">,
+): { cases: number; dollars?: number } {
+	const missing = replaysMissing(records, asked).filter(
+		({ reused }) => !reused,
+	);
+	const cases = new Set(missing.map(({ found }) => found.name)).size;
+	if (missing.some(({ found }) => sender.estimate(found).unpricedModels.length))
+		return { cases };
+	const priceOf = ownPricesOf(records, asked.n, sender);
+	return {
+		cases,
+		dollars: missing.reduce((sum, each) => sum + priceOf(each), 0),
+	};
+}
+
 /** The cases taking turns, one replay each. */
 function inTurns(missing: readonly ToReplay[]): ToReplay[] {
 	const turns = new Map<string, number>();
