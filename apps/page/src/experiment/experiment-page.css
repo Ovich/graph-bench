@@ -782,6 +782,11 @@
 	grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
 	gap: 12px;
 }
+.xp .fold-side {
+	margin-bottom: 4px;
+	color: var(--mute);
+	font-size: var(--t1);
+}
 .xp .both > div {
 	min-width: 0;
 }
