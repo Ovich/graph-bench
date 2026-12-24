@@ -225,3 +225,35 @@ test("try --replays above the experiment's count: the stage reads k of the new t
 			new RegExp(`^replaying v1 · \\d+ of ${total} replays`),
 		);
 }, 60_000);
+
+test("F24: replays are in flight from when they are sent, never from the line's start two minutes before", async () => {
+	const { setSystemTime } = await import("bun:test");
+	const shop = shopWith({ clock: () => new Date() });
+	await shop.start();
+	const typedAt = Date.now();
+	setSystemTime(new Date(typedAt));
+	const made = shop.ways.sender;
+	const sentWords: string[] = [];
+	shop.ways.sender = (records, reach) => {
+		const sender = made?.(records, reach) as NonNullable<
+			ReturnType<NonNullable<typeof made>>
+		>;
+		// its server took two minutes to start
+		setSystemTime(new Date(typedAt + 2 * 60_000));
+		return {
+			...sender,
+			replay: async (...args: Parameters<typeof sender.replay>) => {
+				if (!sentWords.length) sentWords.push(stageWordsBoth(shop));
+				return sender.replay(...args);
+			},
+		};
+	};
+	try {
+		await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
+	} finally {
+		setSystemTime();
+	}
+	expect(sentWords[0]).toContain("0 of 18 replays");
+	expect(sentWords[0]).not.toContain("in flight");
+	shop.records.close();
+});

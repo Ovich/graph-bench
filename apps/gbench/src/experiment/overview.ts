@@ -174,9 +174,10 @@ function paceWordsOf(
 	// its server still starting is no replay late
 	if (Work.isBeforeReplays(records)) return "";
 	const { doneAt, startedAt = 0 } = standing.timed;
+	// F24: a line takes its time to start its servers: no replay is out before it is sent
 	const quietMs =
 		Date.now() -
-		Math.max(doneAt.at(-1) ?? startedAt, Work.began(records)?.at ?? 0);
+		Math.max(doneAt.at(-1) ?? startedAt, Work.inFlightSince(records) ?? 0);
 	return leftWords + inFlightWords(Work.inFlight(records), quietMs);
 }
 
