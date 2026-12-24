@@ -236,6 +236,13 @@ export interface ConversationThere {
 	replays?: { done: number; of: number };
 }
 
+/** Its graph played while recording is on, the last stretch of it: ISO, the first run's start; `until`, absent while a run
+ * goes, when it is over unless another begins. */
+export interface PlayingStretch {
+	since: string;
+	until?: string;
+}
+
 /** An experiment with its versions and comparisons, every result on it. */
 export interface OverviewExperiment extends ExperimentLine {
 	/** The step it works on, and the one finally seen. */
@@ -246,6 +253,7 @@ export interface OverviewExperiment extends ExperimentLine {
 	recorded: number;
 	/** Each of them, in the order they came; until a version joins. */
 	conversations?: ConversationThere[];
+	playing?: PlayingStretch;
 	/** None is a case though runs came in: why, and what to type. */
 	noCase?: { why: string; next: string };
 	spent: number;

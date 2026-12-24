@@ -1,0 +1,17 @@
+/* what goes on, a row of its own over the panels, told apart by its fill */
+.xp .now-line {
+	display: flex;
+	flex: none;
+	gap: 8px;
+	align-items: center;
+	min-height: 32px;
+	padding: 0 20px;
+	background: var(--sel);
+}
+/* at rest, something waits for a line nobody typed yet */
+.xp .now-line.rest {
+	background: var(--wait-bg);
+}
+.now-line > span:last-child {
+	color: var(--mute);
+}

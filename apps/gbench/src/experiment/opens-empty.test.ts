@@ -280,6 +280,50 @@ test("the page: the conversations as they come, their first words, their cases a
 	await shop.finish();
 	shop.record(4, (n) => `later-${n}`);
 	expect(shown()).toMatchObject({ cases: 1, recorded: 2 });
+	expect(shown()?.playing).toBeUndefined();
+});
+
+test("the page: how long its graph is played, from the first run of the stretch, a minute after the last one; none with recording off", async () => {
+	const shop = shopOf({ conversations: 1 });
+	shop.write(ASKING);
+	await shop.start();
+	const { records } = shop;
+	const playing = () => Overview.of(records).experiments[0]?.playing;
+	expect(playing()).toBeUndefined();
+	const opened = Date.parse(
+		(records.experiments.get(1) as { opened: string }).opened,
+	);
+	const at = (seconds: number) =>
+		new Date(opened + seconds * 1000).toISOString();
+	const run = (name: string, from: number, to?: number) => {
+		const ref = { graphId: "shop", name };
+		records.runs.create({
+			...ref,
+			runId: `run-${name}`,
+			threadId: "played",
+			startedBy: "unknown",
+			byBench: false,
+			worktree: "",
+			commit: "",
+			input: {},
+			startedAt: at(from),
+		} as never);
+		if (to !== undefined)
+			records.runs.update(ref, { status: "success", endedAt: at(to) } as never);
+	};
+	records.recordings.start();
+	run("p1", 10, 20);
+	expect(playing()).toEqual({ since: at(10), until: at(80) });
+	run("p2", 200, 210);
+	run("p3", 260);
+	expect(playing()).toEqual({ since: at(200) });
+	records.runs.update({ graphId: "shop", name: "p3" }, {
+		status: "success",
+		endedAt: at(300),
+	} as never);
+	expect(playing()).toEqual({ since: at(200), until: at(360) });
+	records.recordings.stop();
+	expect(playing()).toBeUndefined();
 });
 
 test("runs kept without their model calls are no case, in start, try, show and on the page: why, and what to type; those kept with them are", async () => {

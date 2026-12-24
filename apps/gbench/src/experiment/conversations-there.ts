@@ -8,6 +8,7 @@ import {
 	conversationsPlayed,
 	conversationsThere,
 	lackingTexts,
+	playingStretch,
 } from "../cases";
 import type { ExperimentRecord, Records } from "../records";
 import { casesFoundOf, noCaseNext, untaggedWhy } from "./cases-picked";
@@ -16,7 +17,7 @@ import { casesUsed, wantedOf } from "./waves";
 
 type Shown = Pick<
 	OverviewExperiment,
-	"cases" | "recorded" | "conversations" | "noCase"
+	"cases" | "recorded" | "conversations" | "playing" | "noCase"
 >;
 
 /**
@@ -45,9 +46,13 @@ function readConversations(
 	);
 	const there = conversationsPlayed(records, graph, listed);
 	const casesOf = conversationsThere(records, listed, casesUsed(setup));
+	const playing = experiment.ended
+		? undefined
+		: playingStretch(records, setup.file.read, { openedAt: experiment.opened });
 	const counted = {
 		cases: [...casesOf.values()].filter((names) => names.length).length,
 		recorded: casesOf.size,
+		...(playing ? { playing } : {}),
 	};
 	if (setup.versions.length > 1) return counted;
 	const original = originalIn(records, experiment);
