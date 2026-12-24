@@ -148,6 +148,13 @@
 .stage-steps .done .count {
 	color: var(--ok);
 }
+/* the app, seen and not there now: nothing done, nothing wrong */
+.stage-steps .away b {
+	color: var(--ink);
+}
+.stage-steps .away .count {
+	color: var(--mute);
+}
 .stage-steps > .now {
 	background: var(--sel);
 }

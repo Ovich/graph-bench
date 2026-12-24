@@ -143,6 +143,10 @@ test("T126 parity: recording, store capture, each server's state and capture, as
 		"last seen serving",
 		gone.status.servers[server.url]?.lastSeen,
 	);
+	// the time of its last answer, in the page's own words: seconds ago, whenever its last run was
+	const { lastSeenAt = "" } = gone.status.servers[server.url] ?? {};
+	expect(Date.now() - Date.parse(lastSeenAt)).toBeLessThan(30_000);
+	expect(on.status.servers[server.url]?.lastSeenAt).toBeUndefined();
 }, 30_000);
 
 test("V4-7 parity: off after a recording, the page's line under the switch is the brief's, the recording kept named", async () => {
