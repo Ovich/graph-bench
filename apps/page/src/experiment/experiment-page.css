@@ -1061,7 +1061,8 @@
 	min-height: 21px;
 }
 .cases-tried small {
-	min-width: 56px;
+	/* "12 replayed" */
+	min-width: 68px;
 }
 .xp-what small,
 .cases-tried small {
