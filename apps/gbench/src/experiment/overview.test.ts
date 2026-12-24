@@ -95,7 +95,7 @@ test("T50: what stopped its line stands, with its cause and next line, on the ex
 		text: "v2's server stopped after 7 of 18 replays: exit 1, Cannot find module 'zod'\nits log: …",
 		next: ["gbench try v2"],
 	};
-	Halts.note(shop.records, "try", "gbench try v2", stopped);
+	Halts.note(shop.records, "try", stopped);
 	const halt = {
 		cause:
 			"v2's server stopped after 7 of 18 replays: exit 1, Cannot find module 'zod'",
@@ -114,15 +114,15 @@ test("T50: what stopped its line stands, with its cause and next line, on the ex
 		}).text,
 	).toContain(`  stopped: ${halt.cause}`);
 	// a show is no line of the experiment's; a try that goes on clears it
-	Halts.note(shop.records, "show", "gbench show", stopped);
+	Halts.note(shop.records, "show", stopped);
 	expect(seen(shop).stage?.halt).toEqual(halt);
-	Halts.note(shop.records, "try", "gbench try v2", {
+	Halts.note(shop.records, "try", {
 		...stopped,
 		exit: EXIT.done,
 	});
 	expect(seen(shop).stage?.halt).toBeUndefined();
 	// a stop that waits on the person's yes says so: they act, not their agent
-	Halts.note(shop.records, "finish", "gbench finish v2", {
+	Halts.note(shop.records, "finish", {
 		exit: EXIT.refused,
 		text: "finish stopped before the confirmation: claude-haiku-5-5 has no price",
 		next: ["gbench finish v2 --ok '<their words>'"],
@@ -143,7 +143,6 @@ test("V9-1: an --only look that fails keeps its failure to the look: the experim
 	Halts.note(
 		shop.records,
 		"try",
-		"gbench try ../v9-scratch --only r2",
 		{
 			exit: EXIT.failed,
 			text: "f045446 not ready: its server ended before it answered",
@@ -157,13 +156,12 @@ test("V9-1: an --only look that fails keeps its failure to the look: the experim
 		text: "v2's server stopped after 7 of 18 replays",
 		next: ["gbench try v2"],
 	};
-	Halts.note(shop.records, "try", "gbench try v2", stopped);
+	Halts.note(shop.records, "try", stopped);
 	const halt = seen(shop).stage?.halt;
 	expect(halt?.cause).toBe("v2's server stopped after 7 of 18 replays");
 	Halts.note(
 		shop.records,
 		"try",
-		"gbench try ../a --only r2",
 		{ exit: EXIT.done, text: "a · it says: Monday", next: [] },
 		look,
 	);
@@ -176,7 +174,7 @@ test("D2-2: a line stopped with its judge files waiting: the halted version's st
 	// no judging agent beside it: the line stops, its files left waiting
 	const stopped = await shop.tryIt(shop.worktree("a", SOONER));
 	expect(stopped.exit).toBe(4);
-	Halts.note(shop.records, "try", "gbench try v1", stopped);
+	Halts.note(shop.records, "try", stopped);
 	const experiment = seen(shop);
 	expect(experiment.stage?.waiting).toMatch(
 		/^\d+ judge files? waiting(?: \(.*\))?: gbench judge$/,
@@ -444,7 +442,7 @@ test("T116d: the brief's status lines: the instance idle, the running experiment
 
 test("V5-m12: bare gbench's experiment line says stopped once: in its state word, the cause after it", async () => {
 	const shop = await shopStarted();
-	Halts.note(shop.records, "try", "gbench try v1", {
+	Halts.note(shop.records, "try", {
 		exit: EXIT.failed,
 		text: "2 judge files and no judging agent asked",
 		next: ["gbench judge"],

@@ -182,11 +182,14 @@ export async function answerVerb(
 			? { ...context, callerFolder: request.callerFolder }
 			: context,
 		request,
-	).catch((error) => failedAnswer(context, verb, error, command));
+	).catch((error) => {
+		const failed = failedAnswer(context, verb, error, command);
+		Halts.note(context.records, verb, failed, request.flags);
+		return failed;
+	});
 	try {
 		// T151b: what the bench said once, in the Activity before the verb that may say it
 		context.records.activity.addSaidOnce();
-		Halts.note(context.records, verb, command, answer, request.flags);
 		const act = isAct(verb, answer);
 		const text =
 			answer.said ??

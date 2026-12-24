@@ -271,6 +271,9 @@ test("rule 8: the original alone: its answers with no question; against itself f
 		/\n {2}says when: the original against itself −\d+ to \+\d+\n/,
 	);
 	expect(twelve.text).toMatch(/facts: .* · yes in 24 of 24 judged/);
+	const stage = versionSeen(shop, "original")?.stage;
+	expect(stage).toMatchObject({ at: 3, words: "original judged" });
+	expect(stage?.times?.map(({ at }) => at)).toEqual([1, 3]);
 	expect(show(shop, "original").text).toContain("yes in 24 of 24 judged");
 	expect(shop.sent).toHaveLength(36);
 	const refused = await shop.tryIt("original", { against: "v1" });

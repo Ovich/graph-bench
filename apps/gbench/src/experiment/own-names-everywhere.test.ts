@@ -4,9 +4,12 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import type { VerbRequest } from "@graph-bench/contracts";
+import type { ExperimentsOverview, VerbRequest } from "@graph-bench/contracts";
+import { experimentsOverviewResponse } from "../instance/experiments-route";
 import { showAnyVerb } from "../instance/verb-forms";
 import { git } from "../lib/git-fixture";
+import { judgeVerbOf } from "./judge-verb";
+import { Overview } from "./overview";
 import { FILE, shopWith } from "./shop.fixture";
 import { tryVerbOf } from "./try-verb";
 import { inOwnNumbers } from "./version-numbers";
@@ -232,4 +235,62 @@ test("V8-3: every address show prints of the experiments and their comparisons r
 	const byId = await show(first?.a ?? "");
 	expect(byId.exit).toBe(0);
 	expect(byId.text).toBe((await show(address ?? "")).text);
+});
+
+test("V1-1: a version that stops a line is named the same by try, show, the page and the judging agent's answer, whatever the project keeps it as", async () => {
+	const shop = shopWith({ conversations: 24 });
+	await shop.start();
+	await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
+	await shop.judged(shop.finish());
+	shop.write(FILE.replace("the order arrives?", "it comes?"));
+	await shop.start();
+	const tryIt = (folder: string) =>
+		inOwnNumbers(tryVerbOf(shop.ways))(shop.context, {
+			verb: "try",
+			args: [folder],
+			typed: folder,
+			flags: { cases: "6" },
+			folder: shop.folder,
+		} as VerbRequest);
+	await shop.judged(tryIt(shop.worktree("b", "it comes Monday")));
+	// kept as the project's v3, its own v2; v2 is what the project keeps its own v1 as
+	expect(shop.records.experiments.running()?.setup.versions).toEqual([
+		"original",
+		"v2",
+	]);
+	const failed = await tryIt(shop.worktree("c", null));
+	const [cause = ""] = failed.text.split("\n");
+	expect(cause).toMatch(
+		/^v2 stopped, 3 replays in a row failed: exp:2\/r\d+\/v2\/1: /,
+	);
+	const shown = await showAnyVerb(shop.context, {
+		verb: "show",
+		args: [],
+		flags: {},
+		folder: shop.folder,
+	});
+	expect(shown.text).toContain(`stopped: ${cause}`);
+	const page = (await experimentsOverviewResponse(
+		shop.records,
+	).json()) as ExperimentsOverview;
+	const [experiment] = page.experiments;
+	expect(experiment?.stage?.halt?.cause).toBe(cause);
+	expect(experiment?.stage?.halt?.next).toBe(failed.next[0]);
+	expect(
+		experiment?.versions.map(({ name, stage }) => [name, stage?.halt?.cause]),
+	).toEqual([
+		["original", undefined],
+		["v1", undefined],
+		["v2", cause],
+	]);
+	expect(Overview.briefLines(shop.records).join("\n")).toContain(cause);
+	const judge = await inOwnNumbers(
+		judgeVerbOf({ answerMs: 300, startMs: 100, pollMs: 5 }),
+	)(shop.context, {
+		verb: "judge",
+		args: [],
+		flags: {},
+		folder: shop.folder,
+	});
+	expect(judge.text).toContain(cause);
 });

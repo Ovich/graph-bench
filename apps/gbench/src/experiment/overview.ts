@@ -425,6 +425,7 @@ function experimentShown(
 	// the original on the cases of a version judged against it
 	const originalReplaysOf = (version: string) =>
 		originalName === undefined ||
+		version === originalName ||
 		referenceOf(records, record, version) !== originalName
 			? undefined
 			: replaysStandingOf(
@@ -447,6 +448,11 @@ function experimentShown(
 		isNaming &&
 		namedNow.includes(version) &&
 		(version !== originalName || namedNow.length === 1);
+	// the original against itself is its own stage once it is all in, or while nothing but the original is run
+	const isItselfItsOwn =
+		namedNow.join() === originalName ||
+		state.versions.length === 1 ||
+		!isLeft(judgingIn(records, selfChecks, 0));
 	const standings = state.versions.map(({ name, original }) => {
 		const isNamed = isNaming ? namedNow.includes(name) : undefined;
 		return standingOf(
@@ -455,8 +461,8 @@ function experimentShown(
 			{ name, original },
 			[
 				...drawn.filter(({ setup }) => setup.b === name),
-				// the original's own once it is run alone, else the version's its line names
-				...(isNamed && (!original || namedNow.length === 1) ? selfChecks : []),
+				// asked again in a version's line, its judgments are that line's
+				...((original ? isItselfItsOwn : isNamed) ? selfChecks : []),
 			],
 			isNamed,
 		);
@@ -515,13 +521,15 @@ function experimentShown(
 							isWorkedOn,
 							originalReplaysOf(name),
 							replayLinesBegan,
-							byWaveOf(
-								records,
-								record,
-								name,
-								originalReplaysOf(name) && originalName,
-								result,
-							),
+							original
+								? {}
+								: byWaveOf(
+										records,
+										record,
+										name,
+										originalReplaysOf(name) && originalName,
+										result,
+									),
 						)
 					: undefined;
 			return {

@@ -265,12 +265,11 @@ test("V6-1: a version not judged yet reads to judge, never a verdict word; while
 	await shop.start();
 	// the client's shape: the try line ends with its judge files waiting, nobody judging
 	shop.ways.wait = { pollMs: 5, takenMs: 300, answerMs: 60_000 };
-	const command = "gbench try ../a";
 	const ended = await shop.tryIt(
 		shop.worktree("a", "Monday it comes, thank you"),
 	);
 	expect(ended.text).toContain("no judging agent asked");
-	Halts.note(shop.records, "try", command, ended);
+	Halts.note(shop.records, "try", ended);
 	const stands = show(shop, "exp:1").text.split("\n");
 	const toJudge = stands
 		.find((each) => each.startsWith("  v1 · "))

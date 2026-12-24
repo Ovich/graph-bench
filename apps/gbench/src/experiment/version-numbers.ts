@@ -7,6 +7,7 @@ import {
 	type Records,
 	versionNumbersOf,
 } from "../records";
+import { Halts } from "./halts";
 
 const BARE = /^(v\d+)(?:\/|$)/;
 
@@ -102,6 +103,8 @@ export const inOwnNumbers =
 				flags,
 			},
 		);
+		// in the kept names, as every record: `shown` twice would name another version
+		Halts.note(records, request.verb, answer, request.flags);
 		const { shown } = numbers();
 		return {
 			...answer,

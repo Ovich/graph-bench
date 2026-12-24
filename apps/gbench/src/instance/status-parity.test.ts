@@ -790,7 +790,7 @@ test("SH3-3 parity: the stage the page reads is the brief's, in the experiment's
 	writeFileSync(other, FILE);
 	await shop.start({}, other);
 	const stopped = await shop.tryIt(shop.worktree("b", "it comes Monday"));
-	Halts.note(shop.records, "try", "gbench try b", stopped);
+	Halts.note(shop.records, "try", stopped);
 	const handed = await judgeVerbOf({ answerMs: 500, startMs: 100 })(
 		shop.context,
 	);
@@ -1097,7 +1097,7 @@ test("D1-2 parity: a try stopped on judge files no agent took stands on the vers
 	await shop.start();
 	// no judging agent: the try stops after the shop's wait, its files left to judge
 	const stopped = await shop.tryIt(shop.worktree("a", "it comes Monday"));
-	Halts.note(shop.records, "try", "gbench try a", stopped);
+	Halts.note(shop.records, "try", stopped);
 	const [experiment] = Overview.of(shop.records).experiments;
 	const halted = experiment?.versions.filter((each) => each.stage?.halt);
 	expect(halted?.map(({ name }) => name)).toEqual(["v1"]);

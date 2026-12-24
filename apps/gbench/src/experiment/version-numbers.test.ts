@@ -31,6 +31,8 @@ const records = {
 		list: () => [two, one],
 	},
 	comparisons: { get: () => ({ setup: { experiment: 1 } }) },
+	// no line of it has stopped
+	meta: { get: () => undefined },
 } as unknown as Records;
 
 test("exp:2's first version is its v1, read and written so; exp:1's stay as they were kept", () => {

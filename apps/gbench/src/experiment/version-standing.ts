@@ -187,7 +187,7 @@ export function standingOf(
 		...judgingIn(records, its, isNamed ? Work.before(records) : 0),
 		track: [worked],
 	};
-	if (isLeft(judging)) return judging;
+	if (isLeft(judging) || isOriginal) return judging.of ? judging : worked;
 	// what confirms it is replayed by `finish` alone: no other line has any of these in
 	const confirming = {
 		...replaysIn(confirmingOn(setup, version), 4),

@@ -12,10 +12,9 @@ import { LINE_MARKS, type Records } from "../records";
 
 const LINE_VERBS: readonly VerbName[] = ["start", "try", "finish"];
 
-/** What stopped it, as its line answered: the line, its first answer line, the answer's next line. */
+/** What stopped it, in the project's kept names: the answer's first line, its next line. */
 interface Halt {
 	verb: VerbName;
-	command: string;
 	cause: string;
 	next?: string;
 	who: "agent" | "person";
@@ -28,12 +27,12 @@ const goesOn = (exit: VerbAnswer["exit"]) =>
 export const Halts = {
 	/**
 	 * Each answer of a line's verb: kept when it stopped there, cleared when one went on. V9-1: an `--only` look is no line
-	 * of the experiment's: its failure is the look's (`show <commit>` reads it), the experiment's state its own.
+	 * of the experiment's: its failure is the look's (`show <commit>` reads it), the experiment's state its own. The answer
+	 * is the verb's own, before its versions are numbered as the experiment's: whoever reads the halt numbers it.
 	 */
 	note(
 		records: Records,
 		verb: VerbName,
-		command: string,
 		{ exit, text, next }: Pick<VerbAnswer, "exit" | "text" | "next">,
 		flags: VerbRequest["flags"] = {},
 	): void {
@@ -43,7 +42,6 @@ export const Halts = {
 			? undefined
 			: {
 					verb,
-					command,
 					cause: text.split("\n")[0] ?? "",
 					...(next[0] ? { next: lineKindOf(next[0]).line } : {}),
 					who: next.some((each) => lineKindOf(each).kind === "ask")

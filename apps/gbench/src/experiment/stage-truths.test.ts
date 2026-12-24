@@ -64,12 +64,7 @@ test("SH3-3: a stop for no judging agent is gone once the files are answered and
 	const stopped = await tried;
 	expect(stopped.exit).toBe(4);
 	// as the instance's route notes each line's answer
-	(await import("./halts")).Halts.note(
-		shop.records,
-		"try",
-		"gbench try b",
-		stopped,
-	);
+	(await import("./halts")).Halts.note(shop.records, "try", stopped);
 	const said = () => Overview.briefLines(shop.records).join("\n");
 	expect(said()).toContain("no judging agent asked");
 	// a judging agent comes afterwards: the files handed out and answered, read in

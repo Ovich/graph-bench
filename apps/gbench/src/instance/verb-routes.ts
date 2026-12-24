@@ -83,6 +83,6 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 	start: inOwnNumbers(startVerb),
 	try: inOwnNumbers(tryVerbOf()),
 	finish: inOwnNumbers(finishVerbOf()),
-	judge: judgeVerbOf(),
+	judge: inOwnNumbers(judgeVerbOf()),
 	budget: budgetVerb,
 };
