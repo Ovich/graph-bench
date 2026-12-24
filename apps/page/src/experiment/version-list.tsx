@@ -134,14 +134,14 @@ export function PartlyWords({
 	isShort,
 }: {
 	version: OverviewVersion;
-	/** In the list, whose column is no wider for it. */
+	/** In the list, beside its word on one line: the row stays as high (its tip has the rest). */
 	isShort?: boolean;
 }) {
 	const { partly, progress, inRound } = version;
 	if (progress && inRound)
 		return (
 			<span className="xp-partly round" data-component="InRound">
-				{inRound.length} in this round
+				{inRound.length} {isShort ? "running" : "in this round"}
 			</span>
 		);
 	if (!partly || progress) return null;
@@ -158,7 +158,9 @@ export function PartlyWords({
 				.filter(Boolean)
 				.join("\n")}
 		>
-			partial · {judged} of {isShort ? of : countOf(of, "case")}
+			{isShort
+				? `${judged} of ${of}`
+				: `partial · ${judged} of ${countOf(of, "case")}`}
 		</span>
 	);
 }
@@ -170,10 +172,10 @@ const NARROW_INTERVAL = { fills: true, least: 90 };
 /** Across the two, `replaying v4 · 12 of 27 replays` in one line; what stopped a version over two, as high as a row (F9). In
  * a narrow list as wide as what it says itself. */
 const RESULT = { width: 172 };
-/** Always as wide whatever it holds: 130, or, where the list has less, what a word takes, a longer one over two lines. */
+/** Always as wide whatever it holds: 150, or, where the list has less, what a word takes, a longer one over two lines. */
 const NARROW_RESULT = {
-	room: 130,
-	most: 130,
+	room: 150,
+	most: 150,
 	least: 90,
 	givesWay: 1,
 	isTwoLines: true,
@@ -228,10 +230,10 @@ export function versionColumnsOf(
 			head: "Result",
 			...(isNarrow ? NARROW_RESULT : RESULT),
 			cell: (version) => (
-				<>
+				<span className="xp-result">
 					<ResultWord experiment={experiment} version={version} />
 					<PartlyWords version={version} isShort />
-				</>
+				</span>
 			),
 		},
 	];

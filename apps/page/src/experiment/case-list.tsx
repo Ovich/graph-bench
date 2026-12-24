@@ -512,9 +512,7 @@ export function CaseList(props: {
 							]
 								.filter(Boolean)
 								.join(" · ")
-						: untried.length
-							? `${caseCount} of ${caseCount + laterCount + untried.length} cases tried`
-							: `${countedWordsOf(caseCount, picked.length, props.threads)}${replaysWordsOf(counted)}`}
+						: `${countedWordsOf(caseCount, picked.length, props.threads)}${replaysWordsOf(counted)}${untried.length ? ` · ${untried.length} not tried by ${isOriginal ? "the original" : b}` : ""}`}
 					{laterCount > 0 && ` · ${laterCount} more ${ON_LATER_RUBRIC}`}
 				</span>
 				<span className="picks">
