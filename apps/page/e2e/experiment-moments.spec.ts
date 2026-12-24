@@ -266,7 +266,7 @@ test("under six conversations a press on a count shows the cases that have such 
 	await openedOn(page, async (url) => {
 		await page.goto(`${url}#exp:2`);
 		const row = page.getByTestId("version-v1");
-		await expect(row).toContainText("7 better, 1 worse · 4 cases");
+		await expect(row).toContainText("7 better, 1 worse · 3 cases");
 		await expect(
 			page.locator('[data-component="NoiseBand"]'),
 			"no band under six",
@@ -275,7 +275,7 @@ test("under six conversations a press on a count shows the cases that have such 
 		const panel = page.getByTestId("panel-version");
 		await expect(panel.locator(".xp-case")).toHaveCount(4);
 		await expect(panel.getByText("picked", { exact: true })).toHaveCount(1);
-		await expect(panel.locator(".few-cases")).toContainText("Only 4 cases.");
+		await expect(panel.locator(".few-cases")).toContainText("Only 3 cases.");
 		await expect(panel.locator(".interval-words").first()).toHaveText(
 			/^\S+ to/,
 		);

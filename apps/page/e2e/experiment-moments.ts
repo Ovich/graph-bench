@@ -201,6 +201,7 @@ const fewVerdicts: CriterionVerdict[] = [
 		...tone,
 		deltas,
 		n: few.conversations,
+		cases: few.conversations,
 		standing: "too few cases",
 		replays: few.replays,
 	},
@@ -576,7 +577,7 @@ const details: Record<string, ComparisonDetail> = {
 	"/api/comparisons/21": {
 		...comparedAs(21, underSix, few, fewVerdicts),
 		fewCases:
-			"Only 4 cases. This can be luck. Try it on more: 6 cases of this experiment are left.",
+			"Only 3 cases. This can be luck. Try it on more: 6 cases of this experiment are left.",
 	},
 	...Object.fromEntries(
 		[11, 12, 13, 14].map((n) => [
