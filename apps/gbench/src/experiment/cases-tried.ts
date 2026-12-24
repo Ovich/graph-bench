@@ -217,8 +217,8 @@ export function restLineOf(
 }
 
 /**
- * What follows a verdict on some of the cases, in order: more cases while they are too few to tell or where it gained and lost
- * nothing, else the next version, then more cases; a loss to look into after them. An older version's rest comes last.
+ * What follows a verdict on some of the cases, in order. Too few to tell: more cases. Then what it lost, to look into before
+ * another is written; the rest where it gained; else the next version, then the rest. An older version's rest comes last.
  */
 export function nextOfPartial(
 	context: VerbContext<Records>,
@@ -232,13 +232,14 @@ export function nextOfPartial(
 	if (experiment.setup.versions.at(-1) !== version)
 		return { lines: [line, rest] };
 	const partly = partlyJudged(context.records, experiment, version);
-	const words = questions.map(({ says }) => says);
-	const isClearGain = words.includes("better") && !words.includes("worse");
 	if (partly && isTooFew(partly)) return { lines: [rest, line] };
-	if (isClearGain) return { lines: [rest, line], ...(how ? { how } : {}) };
-	const built = nextVersionOn(context, version);
+	if (lost.length) {
+		const built = nextVersionOn(context, version);
+		return { lines: [line, built.line, rest], how: built.how };
+	}
+	const isClearGain = questions.some(({ says }) => says === "better");
 	return {
-		lines: [built.line, rest, ...(lost.length ? [line] : [])],
-		...(built.how ? { how: built.how } : {}),
+		lines: isClearGain ? [rest, line] : [line, rest],
+		...(how ? { how } : {}),
 	};
 }
