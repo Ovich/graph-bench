@@ -466,12 +466,12 @@ test("one version: what it changed, what it is read against, its code; nothing o
 		'<span class="xp-to-come" aria-hidden="true">30 pairs to label</span>',
 	);
 	expect(textOf(panelOf({}, { toLabel: 12 }))).toContain("12 pairs to label");
-	// F10: the comparison to come is counted before them
+	// F6: on a version with nothing judged none is offered, their place kept
 	expect(
-		textOf(
-			renderToStaticMarkup(<Opened held={{ ...withReplays, toLabel: 12 }} />),
-		),
-	).toContain("against original 1 comparison ▾ 12 pairs to label");
+		renderToStaticMarkup(<Opened held={{ ...withReplays, toLabel: 12 }} />),
+	).toContain(
+		'<span class="xp-to-come" aria-hidden="true">30 pairs to label</span>',
+	);
 });
 
 test("judges still at work, replays that failed and a check that broke are said beside it", () => {

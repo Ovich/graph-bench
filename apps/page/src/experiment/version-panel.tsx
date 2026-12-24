@@ -360,7 +360,7 @@ export function VersionPanel(props: {
 								shown={comparison?.n}
 								onComparison={openComparison}
 							/>
-							{experiment.toLabel ? (
+							{experiment.toLabel && !shown?.unjudged ? (
 								<button
 									type="button"
 									className="xp-link"

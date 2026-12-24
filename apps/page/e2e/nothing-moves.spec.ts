@@ -793,16 +793,19 @@ for (const [width, height] of [
 				});
 			};
 			const judging = await read();
-			// D2-1: the pairs to label offered now, as when a version is judged: the head holds their place already
+			// D2-1: the pairs to label offered now on the version judged; F6: on one with nothing judged none, their place held
 			shop.go();
 			await shop.until("labelled");
-			await expect(panel.getByText(/^\d+ pairs? to label$/)).toBeVisible();
-			const labelled = await read();
-			expect(judging.toLabel).toBe("");
-			expect(labelled.rows).toEqual(judging.rows);
 			await panel.getByRole("button", { name: "previous version" }).click();
 			await expect(standing).toContainText(/^judged \S/);
+			await expect(panel.getByText(/^\d+ pairs? to label$/)).toBeVisible();
 			const judged = await read();
+			await panel.getByRole("button", { name: "next version" }).click();
+			await expect(standing).toContainText(/^started \S/);
+			const labelled = await read();
+			expect(judging.toLabel).toBe("");
+			expect(labelled.toLabel).toBe("");
+			expect(labelled.rows).toEqual(judging.rows);
 			expect(judging.rows.filter((each) => each.endsWith("none"))).toEqual([]);
 			expect(judged.rows).toEqual(judging.rows);
 			expect(judging.gap).toBeLessThanOrEqual(16);
