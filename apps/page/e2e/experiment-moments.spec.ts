@@ -535,16 +535,8 @@ test("a version's boxes are level, one bar or several; a version stopped is no h
 				"clear of its row's end",
 			).toBeGreaterThan(5);
 			await page.goto(`${url}#exp:2/original`);
-			const delta = page.locator(".xp-band-grid > .delta");
-			await expect(delta).toHaveText("Δ");
-			expect(
-				await delta.evaluate(
-					(head) =>
-						(head.parentElement?.getBoundingClientRect().right ?? 0) -
-						head.getBoundingClientRect().right,
-				),
-				"the original's Δ at its band's end, nothing judged",
-			).toBeLessThan(1);
+			// two replays of the same code have no difference to go by (runs-cases-waves#D36)
+			await expect(page.locator(".xp-band-grid > .delta")).toHaveText("");
 			await page.goto(`${url}#exp:1/v3`);
 			await page.locator(".interval-cell").first().hover();
 			const band = page.locator('[data-component="IntervalTip"] strong').last();

@@ -67,9 +67,9 @@
 /* StageSteps: the five named at a version's head */
 .stage-steps {
 	display: grid;
-	/* as wide as each has to say, none under its longest word while the panel has the room */
+	/* as wide as each has to say, none under its longest word or its time while the panel has the room */
 	grid-template-columns:
-		minmax(min(36px, 11%), 0.8fr) minmax(min(58px, 18%), 0.95fr)
+		minmax(min(38px, 12%), 0.8fr) minmax(min(58px, 18%), 0.95fr)
 		minmax(min(54px, 17%), 1.2fr) minmax(min(72px, 22%), 1.55fr)
 		minmax(min(90px, 28%), 1fr);
 	gap: 2px;

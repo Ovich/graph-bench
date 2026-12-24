@@ -128,7 +128,7 @@ details[open] > summary.jv-row::before {
 	word-break: break-word;
 }
 /* however deep it stands: the tree goes sideways before a text is squeezed to a letter a line */
-.jv-tree .jv-str {
+.jv-tree :is(.jv-str, .jv-long) {
 	min-width: 16ch;
 }
 .jv-prim.null {
