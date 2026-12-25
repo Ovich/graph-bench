@@ -180,13 +180,16 @@ test("an item written back as it was says so, quietly", () => {
 		changes: [],
 	};
 	const [row] = storeRowsOf(view);
-	// T128 (V2-8): no edit, as the CLI's changes say: neither the chips nor the lead count it as one
-	expect(row?.kind).toBe("written");
+	// the run saw it there: a write of an item it knew, whatever it left (`written` is said of one it had not seen)
+	expect(row?.kind).toBe("edited");
 	expect(row && rowWordsOf(row)).toEqual({
-		text: "written, as it was",
+		text: "put back as it was",
 		quiet: true,
 	});
-	expect(storeCountsOf(storeTotalsOf(view)).changed).toBe(0);
+	expect(storeCountsOf(storeTotalsOf(view))).toMatchObject({
+		changed: 1,
+		changeKinds: "1 edited",
+	});
 });
 
 test("T128 (V2-8, V2-19): the lead counts the CLI's changes, and its seed as the CLI's seed line does", () => {
@@ -281,6 +284,7 @@ test("H-1: a write or delete before the app read the item says `before not read`
 		op: kind,
 		namespace: ns,
 		key,
+		beforeNotRead: true as const,
 	});
 	const view: StoreView = {
 		seed: [],
@@ -366,5 +370,22 @@ test("an item over several runs: from what the first that wrote it found to what
 	});
 	expect(across(read, read)[0]?.kind).toBe("read");
 	// added, then removed by a later run: nothing is left, and nothing was there
-	expect(across(added, removed)[0]).toMatchObject({ had: false, has: false });
+	const gone = across(added, removed)[0];
+	expect(gone).toMatchObject({ kind: "removed", had: false, has: false });
+	expect(gone && rowWordsOf(gone).text).toBe("added, then removed");
+	// put by three runs, none of which had seen it: written, by one of them or by all
+	const unread = storeOf(
+		[{ ...item, change: "write", beforeNotRead: true, after: 1 }],
+		"put",
+	);
+	const [put] = unread.ops;
+	const blind = {
+		...unread,
+		ops: put ? [{ ...put, beforeNotRead: true as const }] : [],
+	};
+	expect(across(blind)[0]?.kind).toBe("written");
+	expect(across(blind, blind, blind)[0]?.kind).toBe("written");
+	expect(storeCountsOf(storeTotalsOf(blind, blind, blind)).changeKinds).toBe(
+		"3 written",
+	);
 });

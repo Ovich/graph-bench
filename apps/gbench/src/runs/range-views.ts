@@ -452,10 +452,6 @@ const store: ViewOf<"store"> = (records) => {
 			const views = of.flatMap(({ rows }) => rows);
 			const ops = views.flatMap((view) => view.ops);
 			return {
-				changes: countsOf(
-					["add", "edit", "remove", "write"],
-					views.flatMap((view) => view.changes.map(({ change }) => change)),
-				),
 				ops: countsOf(
 					["get", "search", "put", "delete"],
 					ops.map(({ op }) => op),

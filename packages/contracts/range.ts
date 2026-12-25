@@ -16,13 +16,7 @@ import type {
 	SnapshotRow,
 	StateViewRun,
 } from "./index";
-import type {
-	StoreChange,
-	StoreKind,
-	StoreOp,
-	StoreOpName,
-	StoreView,
-} from "./store";
+import type { StoreKind, StoreOp, StoreOpName, StoreView } from "./store";
 
 export const RANGE_VIEWS = [
 	"runs",
@@ -278,12 +272,11 @@ export interface RangeStore extends Omit<StoreView, "ops"> {
 
 /** What the runs did to the store together. */
 export interface RangeStoreTotals extends RangeTotals {
-	changes: Record<StoreChange["change"], number>;
 	ops: Record<StoreOpName, number>;
 	misses: number;
 	/** Searches outside the seed that found items. */
 	searchedOutside: number;
-	/** What each operation did to its item (`opKindsOf`). */
+	/** What each operation did to its item (`opKindsOf`): every write is one of added, edited, removed and written. */
 	kinds: Record<StoreKind, number>;
 }
 
