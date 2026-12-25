@@ -559,7 +559,7 @@ test("its cases: counted as they get their run, not replayed yet, in and not jud
 	// nothing to choose among and no criterion to name before one is asked (1380)
 	for (const moment of MOMENTS.slice(0, MOMENTS.indexOf("judge")))
 		expect(htmlAt(moment)).not.toMatch(/CaseFilters|CaseOrder|CasesBand/);
-	expect(casesAt("judge")).toContain("case its replays says- the- date");
+	expect(casesAt("judge")).toContain("case its replays 1 2 3");
 	// why it is judged, under its name, from its replays on
 	const isAgainstItself = MOMENTS.map((each) =>
 		wordsOf(htmlAt(each)).includes("Against itself: gives the noise band"),
@@ -573,7 +573,7 @@ test("its cases: counted as they get their run, not replayed yet, in and not jud
 	expect(casesAt("runs")?.match(/not replayed yet/g)).toHaveLength(2);
 	expect(casesAt("replay")).toStartWith("3 cases ");
 	expect(casesAt("ask")?.match(/in, not judged/g)).toHaveLength(6);
-	expect(casesAt("ready")).toContain("1 · 2 differs: no, yes");
+	expect(casesAt("ready")).toContain("1 · 2 N, Y");
 	expect(wordsOf(htmlAt("judge"))).toContain(
 		"says-the-date judge being judged",
 	);

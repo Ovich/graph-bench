@@ -133,10 +133,10 @@ test("the original judged : its cases in one list, two replays a row with the ju
 		await expect(panel.locator('[data-pair="p1"]')).toBeVisible();
 		await expect(panel.getByText(/^Wave \d/)).toHaveCount(0);
 		await expect(panel.locator('[data-pair="p1"]')).toHaveText(
-			/^1 · 2differs: replay 2(differs: )?✓, [✓✕]$/,
+			/^1 · 2≠✓, [✓✕]$/,
 		);
 		await expect(panel.locator('[data-pair="p3"]')).toHaveText(
-			/^3not compared[✓✕]$/,
+			/^3–[✓✕]$/,
 		);
 		await expect(panel.locator(".xp-case-head .delta .term")).toHaveCount(0);
 		await expect(

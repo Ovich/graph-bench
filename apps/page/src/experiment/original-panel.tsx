@@ -17,7 +17,7 @@ import { casesWithNoRun } from "./listed-cases";
 import { judgingOf } from "./now-doing";
 import { OriginalGrid } from "./original-grid";
 import { OriginalSteps } from "./original-steps";
-import { mainQuestionOf, questionsOf } from "./questions";
+import { mainQuestionOf, numbersOf, questionsOf } from "./questions";
 import { Shadow } from "./shadow";
 import { isOnEarlierRubric } from "./verdict-figures";
 import { CloseButton, intoView, Standing } from "./version-panel";
@@ -133,6 +133,7 @@ export function OriginalPanel(props: {
 						threads={detail.conversations}
 						everyCase={experiment.everyCase}
 						unnamed={experiment.unnamed}
+						numbers={numbersOf(detail)}
 						replaysToCome={
 							experiment.phase === "running" &&
 							!casesWithNoRun(experiment).length

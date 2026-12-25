@@ -53,7 +53,7 @@ test("another time shown says it reads, never the numbers or the rows of the one
 	page,
 }) => {
 	const { url } = benchOver(TWO_DAYS);
-	await page.goto(url);
+	await page.goto(`${url}#runs?tool=calls&when=today`);
 	await expect(page.getByTestId("call-row")).toHaveCount(3);
 	await expect(facts(page)).toContainText("3 model calls");
 
@@ -92,7 +92,7 @@ test("T51: runs read slower than the records move still come: a move during a re
 		await new Promise((done) => setTimeout(done, HELD_MS));
 		await route.continue();
 	});
-	await page.goto(url);
+	await page.goto(`${url}#runs?tool=calls&when=today`);
 	await expect(page.getByTestId("call-row")).toHaveCount(3, {
 		timeout: 4 * HELD_MS,
 	});
@@ -102,7 +102,7 @@ test("reads that fail keep what was read, say why, and are made again", async ({
 	page,
 }) => {
 	const { url, seed } = benchOver(TWO_DAYS);
-	await page.goto(url);
+	await page.goto(`${url}#runs?tool=calls&when=today`);
 	await expect(page.getByTestId("call-row")).toHaveCount(3);
 	let refused = 0;
 	await page.route("**/api/range/**", (route) => {
@@ -126,7 +126,7 @@ test("a reload keeps the time, the graphs, the call opened and the view the addr
 	page,
 }) => {
 	const { url } = benchOver(FORTY);
-	await page.goto(url);
+	await page.goto(`${url}#runs?tool=calls&when=today`);
 	await expect.poll(() => hashOf(page)).toBe("runs?tool=calls&when=today");
 	await page.getByTestId("graphs-filter").click();
 	await page.getByTestId("only-application").click();
@@ -186,7 +186,7 @@ test("runs that come in: the end in view stays in view; read further up, nothing
 	page,
 }) => {
 	const { url, seed } = benchOver(FORTY);
-	await page.goto(url);
+	await page.goto(`${url}#runs?tool=calls&when=today`);
 	await expect(runLine(page, "application/r40")).toBeVisible();
 	expect((await placeOf(page)).toEnd).toBe(0);
 	seed('addRun("intake", "r41", today(1), { calls: 2 });');
@@ -242,7 +242,7 @@ test("runs of any length in view are drawn on one scale: a call as long is as wi
 	const { url } = benchOver(
 		'addRun("intake", "r1", today(0.4), { calls: 1 }); addRun("intake", "r2", today(0.6), { calls: 8 });',
 	);
-	await page.goto(url);
+	await page.goto(`${url}#runs?tool=calls&when=today`);
 	await expect(page.getByTestId("call-row")).toHaveCount(9);
 	const endAndWidth = (run: string, call: string) =>
 		page
@@ -270,7 +270,7 @@ test("runs hidden by a filter and shown again are not new", async ({
 	page,
 }) => {
 	const { url } = benchOver(FORTY);
-	await page.goto(url);
+	await page.goto(`${url}#runs?tool=calls&when=today`);
 	const filter = page.getByPlaceholder("Filter calls");
 	await expect(runLine(page, "application/r40")).toBeVisible();
 	await filter.fill("nothing has this");
@@ -343,7 +343,7 @@ test("a run going: its time so far, its calls as they come, then how it ended, i
 }) => {
 	const { url, seed } = benchOver(`${TWO_DAYS}
 addRun("intake", "r3", today(1), { calls: 1, status: "running" });`);
-	await page.goto(url);
+	await page.goto(`${url}#runs?tool=calls&when=today`);
 	const line = runLine(page, "intake/r3");
 	await expect(line).toContainText("running");
 	await expect(line).toContainText("so far");
@@ -361,7 +361,7 @@ test("a run's line opens it: how it went, its input, its output; the arrows go f
 }) => {
 	const { url } = benchOver(`${TWO_DAYS}
 addRun("intake", "r3", today(0.9), { calls: 1, status: "interrupted" });`);
-	await page.goto(url);
+	await page.goto(`${url}#runs?tool=calls&when=today`);
 	await runLine(page, "intake/r2").getByRole("button").first().click();
 	const pane = page.getByTestId("run-pane");
 	await expect(pane).toContainText("Where is order r2?");
@@ -383,28 +383,30 @@ addRun("intake", "r3", today(0.9), { calls: 1, status: "interrupted" });`);
 	await expect(pane).toContainText("none yet: it waits for an answer");
 });
 
-test("nothing today is said, the newest day with runs offered, gone to on a press alone", async ({
+test("the page opens on the last hour; nothing in it is said, the newest day with runs offered, gone to on a press alone; a run come in shows by itself", async ({
 	page,
 }) => {
-	const { url } = benchOver(`addRun("intake", "r1", daysAgo(3, 9));
+	const { url, seed } = benchOver(`addRun("intake", "r1", daysAgo(3, 9));
 addRun("intake", "r2", daysAgo(3, 10));`);
 	await page.goto(url);
 	const nothing = page.getByTestId("nothing-in-range");
-	await expect(nothing).toContainText("No run today.");
+	await expect(nothing).toContainText("No run in the last hour.");
 	await expect(nothing).toContainText("with 2 runs");
-	expect(await hashOf(page)).toBe("runs?tool=calls&when=today");
+	expect(await hashOf(page)).toBe("runs?tool=calls&when=last-hour");
 	await expect(page.getByTestId("call-row")).toHaveCount(0);
 	await page.getByTestId("show-newest-day").click();
 	await expect(page.getByTestId("call-row")).toHaveCount(2);
 	await page.goBack();
 	await expect(nothing).toBeVisible();
+	seed('addRun("intake", "r3", new Date().toISOString());');
+	await expect(page.getByTestId("call-row")).toHaveCount(1);
 });
 
 test("what the text, the kinds and the graphs leave: how many of how many, and one press for all again", async ({
 	page,
 }) => {
 	const { url } = benchOver(FORTY);
-	await page.goto(url);
+	await page.goto(`${url}#runs?tool=calls&when=today`);
 	await expect(facts(page)).toContainText("120 model calls");
 	await page.keyboard.press("/");
 	await page.keyboard.type("retrieve");
@@ -455,7 +457,7 @@ test("a tool's row has nothing to open: no pointer, no hover, a click opens noth
 		`addRun("intake", "r1", today(0.4), { calls: 1, tools: 1 });
 addRun("intake", "r2", today(0.5), { calls: 1 });`,
 	);
-	await page.goto(url);
+	await page.goto(`${url}#runs?tool=calls&when=today`);
 	const toolRow = page.locator('[data-testid="call-row"][data-kind="tool"]');
 	await expect(toolRow).toHaveCount(1);
 	await toolRow.hover();
@@ -547,7 +549,7 @@ test("`g` lists the graphs of the time shown, then the others; one kept, the hea
 addRun("intake", "r2", today(0.2), { calls: 2 });
 addRun("offer", "r3", today(0.4));
 addRun("intake", "r4", today(0.6), { calls: 2 });`);
-	await page.goto(url);
+	await page.goto(`${url}#runs?tool=calls&when=today`);
 	await expect(facts(page)).toContainText("3 runs");
 	await page.keyboard.press("g");
 	const menu = page.getByTestId("graphs-filter-menu");
@@ -575,7 +577,7 @@ test("the filter finds a run by its address and by its thread, with all it holds
 	page,
 }) => {
 	const { url } = benchOver(FORTY);
-	await page.goto(url);
+	await page.goto(`${url}#runs?tool=calls&when=today`);
 	await expect(facts(page)).toContainText("120 model calls");
 	await page.keyboard.press("/");
 	await page.keyboard.type("intake/r39");
@@ -593,7 +595,7 @@ test("calls that were not kept are never a zero: the line says why, the header h
 	const { url, seed } = benchOver(
 		`addRun("intake", "r1", today(0.3), { calls: 0, startedBy: "unknown" });`,
 	);
-	await page.goto(url);
+	await page.goto(`${url}#runs?tool=calls&when=today`);
 	const line = runLine(page, "intake/r1");
 	await expect(line).toContainText("no model call kept in its state");
 	await expect(line).not.toContainText(/0 calls|\$0|unknown/);

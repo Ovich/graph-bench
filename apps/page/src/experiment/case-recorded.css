@@ -27,6 +27,7 @@
 	flex: none;
 	color: var(--acc);
 	font: var(--t2) / 20px var(--sans);
+	text-decoration: none;
 	white-space: nowrap;
 }
 .case-run:hover {

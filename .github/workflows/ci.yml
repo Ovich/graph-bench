@@ -39,8 +39,13 @@ jobs:
         run: bun test
 
   # The page's smoke test against the real binary, started in a scratch folder with a fresh link.
+  # In three parts at once, each one test at a time: 118 tests in a row took longer than 10 minutes.
   smoke:
     if: inputs.jobs != 'macos'
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -65,8 +70,7 @@ jobs:
           [ -n "$url" ] || { echo "::error::gbench printed no page address"; exit 1; }
           echo "GB_BASE_URL=$url" >> "$GITHUB_ENV"
       - name: Playwright smoke
-        # 39 tests by the store tool's (T50), past 300 s on a runner with one retry: the summary was cut before it printed
-        run: timeout 600 bunx playwright test --reporter=list
+        run: timeout 600 bunx playwright test --reporter=list --shard=${{ matrix.part }}/3
       - name: the index at localhost:4174 (CI starts no hub by itself, so this step asks for one)
         run: |
           cd "$RUNNER_TEMP/scratch"

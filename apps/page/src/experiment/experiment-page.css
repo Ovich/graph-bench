@@ -597,8 +597,9 @@
 	font-weight: 500;
 	line-height: 1.25;
 }
-/* a word longer than its column goes on anywhere */
+/* its number; a name that has none goes on anywhere */
 .xp-band-grid :is(.criterion, .criterion > .term) {
+	font-family: var(--sans);
 	white-space: normal;
 	overflow-wrap: anywhere;
 }
@@ -662,8 +663,14 @@
 /* the whole line but its difference: a long name has its room, how it went follows it, the run stands at the line's end */
 .xp .xp-case-head .pid {
 	grid-area: 1 / 1 / auto / -1;
-	/* over every column, so that it is held to the last; the difference's is left free */
+	/* over every column, so that it is held to the last; the difference's is left free, its own padding counted */
+	box-sizing: border-box;
 	max-width: calc(100cqi - var(--delta) - 6px);
+	/* its words on one line of writing, as far from each other, the run clear of the difference */
+	gap: 8px;
+	align-items: baseline;
+	align-self: center;
+	padding-right: 6px;
 	border-radius: var(--r);
 	color: var(--ink);
 }
@@ -677,12 +684,6 @@
 	flex: none;
 	line-height: 16px;
 	padding: 0 6px;
-}
-/* room for its mark right after its name, whether it has one or not: nothing beside it moves, a name never breaks anew */
-.xp-unstable-room {
-	flex: none;
-	width: 16px;
-	text-align: center;
 }
 .xp .xp-unstable {
 	color: var(--wait);
@@ -1092,11 +1093,9 @@
 }
 .xp .xp-case-head .case-run {
 	margin-left: auto;
-	padding-left: 12px;
 }
 .xp .xp-case-head .case-went {
 	flex: none;
-	margin-left: 6px;
 	color: var(--mute);
 	font: var(--t2) var(--sans);
 }

@@ -1041,7 +1041,7 @@ for (const [width, height] of [
 	[1536, 730],
 ] as const)
 	for (const count of [7, 10])
-		test(`F47: ${count} criteria at ${width} wide: names and answers in words, past the panel's room sideways in their own box, the case's name held`, async ({
+		test(`F47: ${count} criteria at ${width} wide: a number over each column and a letter in each cell, sideways only at 10 beside a pair on a small screen; the case's name and its difference held`, async ({
 			page,
 		}) => {
 			test.setTimeout(120_000);
@@ -1061,6 +1061,7 @@ for (const [width, height] of [
 					const detail = await answer.json();
 					for (const pair of detail.pairs)
 						if (pair.readings.length) pair.readings = manyOf(pair.readings);
+					detail.comparison.verdicts = manyOf(detail.comparison.verdicts);
 					await route.fulfill({ response: answer, json: detail });
 				});
 				await page.goto(`${shop.address}#exp:1`);
@@ -1090,12 +1091,24 @@ for (const [width, height] of [
 						const last = cells.at(-1)?.getBoundingClientRect();
 						const seen = {
 							cells: cells.length,
-							inNumbers: [
-								...names.map((name) => name.textContent ?? ""),
-								...[...each.querySelectorAll(".prow > .ab")].map(
-									(cell) => cell.textContent ?? "",
-								),
-							].filter((words) => /^([▲▼=]|[+−-]?\d+)$/.test(words)),
+							numbers: names.map((name) => name.textContent ?? ""),
+							inWords: [...each.querySelectorAll(".prow > .ab")]
+								.map((cell) => cell.textContent ?? "")
+								.filter((words) => /better|worse|same|yes|no/.test(words)),
+							isSideways: list.scrollWidth > list.clientWidth + 1,
+							// the difference stands clear of the heading, never under it
+							isDeltaClear: [...each.querySelectorAll(".xp-case-head")].every(
+								(head) => {
+									const told = head.querySelector(".pid");
+									const delta = head.querySelector(".delta > *");
+									return (
+										!told ||
+										!delta ||
+										told.getBoundingClientRect().right <=
+											delta.getBoundingClientRect().left
+									);
+								},
+							),
 							cut: [...cells, ...names].filter(
 								(one) =>
 									one.scrollWidth > one.clientWidth + 1 && one.clientWidth,
@@ -1132,7 +1145,10 @@ for (const [width, height] of [
 					});
 				const isRight = {
 					cells: count,
-					inNumbers: [],
+					numbers: Array.from({ length: count }, (_, at) => `${at + 1}`),
+					inWords: [],
+					isSideways: false,
+					isDeltaClear: true,
 					cut: 0,
 					isAligned: true,
 					isLastInSight: true,
@@ -1148,7 +1164,10 @@ for (const [width, height] of [
 					await panel.locator("[data-pair]").nth(1).click();
 					await expect(page.getByTestId("panel-case")).toBeVisible();
 					await page.waitForTimeout(300);
-					expect(await read()).toEqual(isRight);
+					expect(await read()).toEqual({
+						...isRight,
+						isSideways: count === 10 && width === 1536,
+					});
 					await pictured(page, `f47-${count}-${width}-pair-${colorScheme}`);
 					await page.getByRole("button", { name: "close the case" }).click();
 					await page.waitForTimeout(300);

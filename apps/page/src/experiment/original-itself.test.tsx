@@ -246,7 +246,7 @@ test("two replays of the same code: neither better nor worse, named by their num
 			deltas: [{ reading: "tone", delta: 1 }],
 		})),
 	});
-	expect(textOf(html)).toContain("differs: replay 2");
+	expect(html).toContain('aria-label="differs: replay 2">≠<');
 	expect(html).not.toMatch(/class="ab [ab]\b/);
 	expect(html).not.toContain("Δ");
 	const [pick, check] = rows[0]?.readings ?? [];

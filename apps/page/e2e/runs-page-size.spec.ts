@@ -34,7 +34,7 @@ for (let n = 1; n <= 342; n++) {
 		]) {
 			await page.setViewportSize(viewport);
 			await page.goto("about:blank");
-			await page.goto(url);
+			await page.goto(`${url}#runs?tool=calls&when=today`);
 			const facts = page.locator('[data-component="range-facts"]');
 			await expect(facts).toContainText("342 runs");
 			await expect(facts).toContainText("1,474 model calls");

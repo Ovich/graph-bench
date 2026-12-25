@@ -13,6 +13,8 @@ export interface PairAnswer {
 	/** `better`, `worse`, `same`, the second version against the first; of two replays of the same code, the one the judges
 	 * found better, by its name; else the first version's answer, then the second's: `4 → 5`, `✓ → ✕`. */
 	words: string;
+	/** The same in a cell of the cases, a letter an answer: `B`, `W`, `S`, `Y → N`; `≠`, two replays of the same code apart. */
+	short: string;
 	/** The side it leans to: the second version's, the first's, neither, not answered; of the same code twice, only that the
 	 * two are not alike. */
 	lean: "b" | "a" | "t" | "none" | "differs";
@@ -23,6 +25,10 @@ export interface PairAnswer {
 
 /** What judges say of the version read, by the side they lean to. */
 export const PICKED = { b: "better", a: "worse", t: "same" } as const;
+
+/** `better` as `B`, `yes` as `Y`; a mark, a grade and a share as they are. */
+export const shortOf = (words: string): string =>
+	/^[a-z]+$/.test(words) ? words.slice(0, 1).toUpperCase() : words;
 
 const gradeWords = (value: number | undefined, grader: CriterionGrader) =>
 	value === undefined ? "–" : answerWords(value, grader);
@@ -100,7 +106,9 @@ export function replaysAnswerOf(
 	const isNamed = isApart && reading.bShare !== undefined;
 	return {
 		...answer,
-		...(isNamed ? { words: answer.lean === "b" ? other : one } : {}),
+		...(isNamed
+			? { words: answer.lean === "b" ? other : one, short: "≠" }
+			: {}),
 		lean: isApart ? "differs" : answer.lean,
 	};
 }
@@ -114,6 +122,7 @@ function loneAnswerOf(
 	const words = a === undefined ? none : answerWords(a, grader);
 	return {
 		words,
+		short: a === undefined ? "–" : shortOf(words),
 		lean: a === undefined ? "none" : "t",
 		isSplit: false,
 		title: `${identifierOf(reading)}: ${a !== undefined ? loneTold(grader, name, a) : grader === "pairwise" ? "not compared. This criterion compares two replays, and this one has no second beside it." : none}`,
@@ -132,6 +141,7 @@ export function pairAnswerOf(
 		const isSplit = on.ordersDisagree === true;
 		return {
 			words: PICKED[lean],
+			short: shortOf(PICKED[lean]),
 			lean,
 			isSplit,
 			title: `${identifierOf(reading)}: ${picksTold({ bShare, ...on }, a, b)}`,
@@ -141,6 +151,9 @@ export function pairAnswerOf(
 	const isUnanswered = on.a === undefined && on.b === undefined;
 	return {
 		words: isUnanswered ? "—" : `${before}${between}${now}`,
+		short: isUnanswered
+			? "—"
+			: `${shortOf(before)}${between}${shortOf(now)}`,
 		lean:
 			on.a === undefined || on.b === undefined ? "none" : leanBy(on.b - on.a),
 		isSplit: false,

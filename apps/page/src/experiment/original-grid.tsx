@@ -7,10 +7,10 @@ import {
 	type OwnAnswers,
 } from "@graph-bench/contracts";
 import { DataGrid } from "../lib/data-grid";
-import { answeredWordsOf, CriterionName } from "./criterion-name";
+import { answeredWordsOf, CriterionName, CriterionNumber } from "./criterion-name";
 import { IntervalCell } from "./interval-graph";
 import { IntervalHead } from "./interval-tips";
-import { mainQuestionOf, questionGroupsOf, questionsOf } from "./questions";
+import { mainQuestionOf, numbersOf, questionGroupsOf, questionsOf } from "./questions";
 import { isOnEarlierRubric } from "./verdict-figures";
 import { EarlierRubricPart } from "./verdict-parts";
 
@@ -60,6 +60,7 @@ export function OriginalGrid(props: {
 	const { detail, isJudging } = props;
 	const questions = questionsOf(detail);
 	const main = mainQuestionOf(detail);
+	const numbers = numbersOf(detail);
 	return (
 		<DataGrid
 			component="CriterionGrid"
@@ -71,7 +72,10 @@ export function OriginalGrid(props: {
 					isKey: true,
 					stays: true,
 					cell: ({ reading }) => (
-						<CriterionName name={reading} asked={questions.get(reading)} />
+						<>
+							<CriterionNumber n={numbers.get(reading)} />
+							<CriterionName name={reading} asked={questions.get(reading)} />
+						</>
 					),
 				},
 				{

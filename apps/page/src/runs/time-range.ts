@@ -14,6 +14,8 @@ export type RangeWord = (typeof RANGE_WORDS)[number];
 export type TimeRange = { when: RangeWord } | { from: string; to: string };
 
 export const TODAY: TimeRange = { when: "today" };
+/** What the page opens on, asked for nothing else: what was just run. */
+export const LAST_HOUR: TimeRange = { when: "last-hour" };
 
 /** What the bench is asked: a run belongs to it when it started from `from` on and before `to` (ISO). */
 export interface RangeBounds {

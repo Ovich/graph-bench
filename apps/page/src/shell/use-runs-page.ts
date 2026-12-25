@@ -24,7 +24,7 @@ import {
 	isOverDays,
 	type RunsPlace,
 	type SeenPlace,
-	TODAY,
+	LAST_HOUR,
 	useNextOf,
 	useRange,
 	useRangeBounds,
@@ -55,7 +55,7 @@ export function useRunsPage(page: {
 }) {
 	const { shown, show, tool, liveSeq } = page;
 	const [asked, setAsked] = useState<RunsAsked>(
-		page.askedAtLoad ?? { range: TODAY, graphs: [] },
+		page.askedAtLoad ?? { range: LAST_HOUR, graphs: [] },
 	);
 	/** The filter's text, of the view it was typed in. */
 	const [typed, setTyped] = useState({

@@ -20,7 +20,7 @@ import { CriterionGrid } from "./criterion-grid";
 import type { ExperimentPlace } from "./experiment-places";
 import { MoreCases } from "./more-cases";
 import { judgingOf } from "./now-doing";
-import { mainQuestionOf, questionsOf } from "./questions";
+import { mainQuestionOf, numbersOf, questionsOf } from "./questions";
 import { comparisonDetailsOf } from "./result-details";
 import { StageSteps } from "./stage";
 import { boxDurationOf } from "./stage-time";
@@ -410,6 +410,7 @@ export function VersionPanel(props: {
 					stands={shown?.stands}
 					replaysIn={shown?.replaysIn}
 					everyCase={experiment.everyCase}
+					numbers={numbersOf(detail)}
 					offer={shown && <MoreCases experiment={experiment} version={shown} />}
 					a={a}
 					b={name}

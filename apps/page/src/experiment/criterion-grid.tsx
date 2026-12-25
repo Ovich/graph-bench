@@ -23,12 +23,14 @@ import {
 	answeredByOf,
 	answeredWordsOf,
 	CriterionName,
+	CriterionNumber,
 	identifierOf,
 } from "./criterion-name";
 import { IntervalCell } from "./interval-graph";
 import { IntervalHead, OnPart } from "./interval-tips";
 import {
 	mainQuestionOf,
+	numbersOf,
 	questionGroupsOf,
 	questionsOf,
 	verdictsOf,
@@ -163,6 +165,7 @@ export function criterionColumnsOf(
 	const isWide = form === "whole" || form === "cases first";
 	const questions = questionsOf(detail);
 	const main = mainQuestionOf(detail);
+	const numbers = numbersOf(detail);
 	const verdicts = verdictsOf(detail);
 	const every = detail.cases.length + (detail.untried?.length ?? 0);
 	const onCasesOf = ({ cases }: Pick<CriterionVerdict, "cases">) =>
@@ -280,6 +283,7 @@ export function criterionColumnsOf(
 			// never cut, never broken: a name is read whole on its line
 			cell: (verdict) => (
 				<span className="criterion-room">
+					<CriterionNumber n={numbers.get(verdict.reading)} />
 					<CriterionName
 						name={verdict.reading}
 						asked={questions.get(verdict.reading)}
