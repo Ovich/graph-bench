@@ -321,6 +321,10 @@
 .dg[data-component="VersionList"] > .dg-row:not(.dg-head) > .dg-read {
 	padding-block: 5px;
 }
+/* the interval's name ends at its column's edge where the letters are drawn wider, as on Linux: still one line */
+[data-component="VersionList"] > .dg-head .term {
+	margin-right: -10px;
+}
 /* what is under way on it, its live pulse before the word: said in the line itself, so that nothing under it moves */
 .xp-running {
 	display: inline-flex;

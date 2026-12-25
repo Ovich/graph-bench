@@ -555,6 +555,60 @@ test("a version's boxes are level, one bar or several; a version stopped is no h
 	);
 });
 
+test("the letters drawn wider, as Linux sets the page's own font to whole pixels: the interval's name and what stopped a version on one line at 1920, no word cut at 1024", async ({
+	page,
+}) => {
+	test.setTimeout(90_000);
+	// a quarter of a pixel a letter: the words below come out as wide here as there, where they are so by themselves
+	if (process.platform !== "linux")
+		await page.addInitScript(() => {
+			const wider = new CSSStyleSheet();
+			wider.replaceSync("* { letter-spacing: 0.25px; }");
+			document.adoptedStyleSheets = [wider];
+		});
+	await openedOn(
+		page,
+		async (url) => {
+			await page.setViewportSize({ width: 1920, height: 950 });
+			await page.goto(`${url}#exp:1/v3`);
+			const head = page.locator(
+				'[data-component="VersionList"] .dg-head .term',
+			);
+			await expect(head).toBeVisible();
+			await expect
+				.poll(() => head.evaluate((name) => name.clientHeight))
+				.toBeLessThan(24);
+			await page.goto(`${url}#exp:2/v1`);
+			const stopped = page
+				.getByTestId("version-v2")
+				.getByText("never came back", { exact: false });
+			await expect(stopped).toBeVisible();
+			await expect
+				.poll(() =>
+					stopped.evaluate((words) => {
+						const range = document.createRange();
+						range.selectNodeContents(words);
+						return new Set([...range.getClientRects()].map(({ top }) => top))
+							.size;
+					}),
+				)
+				.toBe(1);
+			await expect.poll(() => overOf(page)).toEqual([]);
+			await page.setViewportSize({ width: 1024, height: 768 });
+			for (const place of ["#exp:1/v3", "#exp:1/compare:13/p6"]) {
+				await page.goto(`${url}${place}`);
+				await expect(
+					page.getByTestId("panel-version").locator("[data-pair]").first(),
+				).toBeAttached();
+				await expect
+					.poll(() => cutWordsOf(page), { message: place })
+					.toEqual([]);
+			}
+		},
+		longestSaid,
+	);
+});
+
 test("the Activity open: the agent's acts in bold with the bar, a reading plain; a long line has the free room, whole on hover past it (V1-55, V1-56)", async ({
 	page,
 }) => {
