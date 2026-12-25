@@ -145,7 +145,7 @@ test.skipIf(skipped !== undefined)(
 			(await session.gbench("run", "intake_js", "--input-file", input)).code,
 		).toBe(0);
 		await until("the nested run kept", 10_000, async () =>
-			(await session.gbench("record", "1")).out.includes("· 2 runs ·"),
+			/^2 runs recorded, /m.test((await session.gbench("record")).out),
 		);
 		const cost = await session.gbench("show", "intake_js/r1", "--cost");
 		expect(cost.out).toContain("· 1 call ·");
@@ -173,7 +173,7 @@ test.skipIf(skipped !== undefined)(
 				(await session.gbench("run", "intake_js", "--input-file", input)).code,
 			).toBe(0);
 		await until("the third run kept", 10_000, async () =>
-			(await session.gbench("record", "1")).out.includes("· 6 runs ·"),
+			/^6 runs recorded, /m.test((await session.gbench("record")).out),
 		);
 		let pool = "";
 		await until("the entries tagged", 15_000, async () => {

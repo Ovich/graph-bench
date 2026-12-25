@@ -885,9 +885,7 @@ test("T74: start of a graph not served, with no langgraph.json, ends on a line (
 	const start = await routed(context, "start", ["agent_js"]);
 	expect([start.exit, start.next]).toEqual([EXIT.refused, ["gbench doctor"]]);
 	const purge = await routed(context, "purge", [], { "older-than": "2w" });
-	expect(purge.text).toBe(
-		"nothing older than 2w: no recording ended before it",
-	);
+	expect(purge.text).toBe("nothing older than 2w to remove");
 	context.records.close();
 });
 
