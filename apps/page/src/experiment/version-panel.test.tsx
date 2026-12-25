@@ -406,7 +406,7 @@ function Opened({
 test("its panel has every question and every case from the start, its replays to open; its result in the CLI's words, not judged (SH3-10, V6-1)", () => {
 	const html = renderToStaticMarkup(<Opened />);
 	expect(textOf(html)).toBe(
-		"v4 · not judged ‹ 3 of 3 › × against original 1 comparison ▾ 30 pairs to label not judged Criterion in replays By Result Worse Same Better Score Confidence interval on 0 of 2 cases tone judge · not judged – – – – Must not get worse length check · not judged – – – – Cases 2 cases show all · 3 by list name ↑ case · replay original → v4 tone length Δ c1 1 in, not judged 2 in, not judged c2 1 not replayed yet",
+		"v4 · not judged ‹ 3 of 3 › × against original 1 comparison ▾ 30 pairs to label not judged Criterion in replays By Result Worse Same Better Score Confidence interval on 0 of 2 cases 1 tone judge · not judged – – – – Must not get worse 2 length check · not judged – – – – Cases 2 cases show all · 3 by list name ↑ case · replay original → v4 1 2 Δ c1 1 in, not judged 2 in, not judged c2 1 not replayed yet",
 	);
 	expect(html.match(/class="ab out to-come"/g)).toHaveLength(3);
 	expect(
@@ -738,7 +738,7 @@ test("while one criterion is answered before another each row says of how many r
 		);
 	const apart = rowsAt([6, 2], [2, 1]);
 	expect(apart).toStartWith("Criterion in replays By");
-	expect(apart).toContain("Confidence interval tone 6 replays judge");
+	expect(apart).toContain("Confidence interval 1 tone 6 replays judge");
 	expect(apart).toContain("on 2 of 3 cases Must not get worse");
 	expect(apart).toContain("length 2 of 6 replays check");
 	expect(apart).toEndWith("on 1 of 3 cases");
@@ -748,7 +748,7 @@ test("while one criterion is answered before another each row says of how many r
 	expect(rowsAt([0, 0], [0, 0])).not.toContain("of 6 replays");
 	const whole = rowsAt([6, 2], [6, 2]);
 	expect(whole).toStartWith("Criterion 6 replays By");
-	expect(whole).toContain("Confidence interval on 2 of 3 cases tone judge");
+	expect(whole).toContain("Confidence interval on 2 of 3 cases 1 tone judge");
 	expect(whole).not.toContain("of 6 replays");
 });
 
@@ -759,7 +759,7 @@ test("the results: one word a question in colour once settled, its score, its in
 		{ ...length, ...three },
 	]);
 	expect(textOf(html)).toBe(
-		"Criterion 3 replays By Result Worse Same Better Score Confidence interval on 3 of 3 cases tone judge ▲ better 2 0 1 +66 Must not get worse length check ▼ worse 2 1 0 −50",
+		"Criterion 3 replays By Result Worse Same Better Score Confidence interval on 3 of 3 cases 1 tone judge ▲ better 2 0 1 +66 Must not get worse 2 length check ▼ worse 2 1 0 −50",
 	);
 	expect(
 		(
@@ -1083,12 +1083,12 @@ test("an interval pointed at: whose it is, its result, the noise band, why it re
 
 test("under six cases: its result, its replays, its score and its interval; on one case its point, the bar over the whole scale", () => {
 	expect(textOf(gridOf([few]))).toBe(
-		"Criterion 10 replays By Result Worse Same Better Score Confidence interval on 3 of 3 cases tone judge ~ can&#x27;t tell 1 1 8 +60",
+		"Criterion 10 replays By Result Worse Same Better Score Confidence interval on 3 of 3 cases 1 tone judge ~ can&#x27;t tell 1 1 8 +60",
 	);
 	const one = gridOf([
 		{ ...few, n: 1, cases: 1, winRate: { value: 0.8, low: 0, high: 1 } },
 	]);
-	expect(textOf(one)).toContain("on 1 of 3 cases tone");
+	expect(textOf(one)).toContain("on 1 of 3 cases 1 tone");
 	expect(textOf(one)).toEndWith("+60");
 	expect(one).toContain('class="cut-low cut-high" style="left:0%;width:100%"');
 	expect(one).toMatch(/<b style="--at:80%"/);
@@ -1223,7 +1223,7 @@ test("the original opened: the app as it is, its four steps, its own answers wit
 	// a version is there: none is to come
 	expect(said).not.toMatch(/confirmation|better|one change/);
 	expect(said).toMatch(
-		/Criterion By The original Confidence interval tone judge Must not get worse length check/,
+		/Criterion By The original Confidence interval 1 tone judge Must not get worse 2 length check/,
 	);
 	// no pair of its replays judged: no question named over its cases, no difference
 	expect(said).not.toContain("its replays");

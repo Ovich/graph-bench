@@ -33,7 +33,7 @@ import { localTimeOf } from "../lib/local-time";
 import { useBeat } from "../lib/pulse";
 import { isAppUp } from "../lib/server-running";
 import { TopLineEndGiven } from "../lib/top-line-end";
-import { openedKeyOf, type RangeReading, TODAY } from "../runs";
+import { openedKeyOf, type RangeReading, LAST_HOUR } from "../runs";
 import { StateTool } from "../state";
 import { StoreTool } from "../store";
 import { useThemeToggle } from "../theme";
@@ -183,7 +183,7 @@ export function AppShell() {
 		if (address && isGraphPlace(address) && !address.run && named !== "graph")
 			return runs.arrive(
 				{ runs: true },
-				{ range: place.asked?.range ?? TODAY, graphs: [address.graphId] },
+				{ range: place.asked?.range ?? LAST_HOUR, graphs: [address.graphId] },
 			);
 		keepOpened(place);
 		runs.orderBy(place.asked?.order, named);

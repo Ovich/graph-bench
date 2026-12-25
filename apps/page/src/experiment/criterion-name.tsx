@@ -1,5 +1,5 @@
 // A criterion by its name, written the same wherever it stands: an identifier, its words joined by hyphens, never broken
-// over two lines but where a band says so. Pointed at, reached by Tab or touched, the whole question and how it is answered. The records keep
+// over two lines; over the cases' narrow columns its number stands for it. Pointed at, reached by Tab or touched, the whole question and how it is answered. The records keep
 // the name as the experiment's file has it.
 import {
 	type CriterionAsked,
@@ -7,7 +7,6 @@ import {
 	programOf,
 	questionWordsOf,
 } from "@graph-bench/contracts";
-import { Fragment } from "react";
 import { Explained } from "../lib/explained";
 import "./criterion-name.css";
 
@@ -21,17 +20,6 @@ const CHARACTER = 7.3;
 /** How wide an identifier stands on its one line. */
 export const identifierWidthOf = (name: string): number =>
 	Math.ceil(identifierOf(name).length * CHARACTER);
-
-/** `facts-kept_intact.v2` as `facts-`, `kept_`, `intact.`, `v2`; `keptIntact` as `kept`, `Intact`: where a name may go
- * over two lines, and nowhere else (T46). */
-const piecesOf = (name: string): string[] =>
-	(
-		identifierOf(name).match(/[^-_.]*?(?:[-_.]|[a-z0-9](?=[A-Z])|$)/g) ?? []
-	).filter(Boolean);
-
-/** The widest piece of a name: a name broken over lines is never narrower. */
-export const pieceWidthOf = (name: string): number =>
-	Math.max(0, ...piecesOf(name).map((piece) => identifierWidthOf(piece)));
 
 const ANSWERED: Record<CriterionGrader, string> = {
 	pairwise: "Judges compare two replays",
@@ -56,25 +44,21 @@ export const answeredByOf = ({
 }: Pick<CriterionAsked, "grader">): "judge" | "check" =>
 	grader === "programmatic" ? "check" : "judge";
 
+/** A criterion's number before its name, wherever all of them are listed. */
+export const CriterionNumber = ({ n }: { n: number | undefined }) =>
+	n === undefined ? null : <span className="criterion-n">{n}</span>;
+
 export function CriterionName(props: {
 	name: string;
 	/** None once it is asked no more: the name alone. */
 	asked?: CriterionAsked | undefined;
 	/** In a row that is itself pressed: the row has the keyboard. */
 	isInRow?: boolean;
-	/** It may go over lines, at its pieces only. */
-	isBreakable?: boolean;
+	/** Its number in the results, said in place of its name over a narrow column. */
+	inPlace?: number | undefined;
 }) {
 	const { name, asked } = props;
-	const shown = props.isBreakable
-		? piecesOf(name).map((piece, at) => (
-				// biome-ignore lint/suspicious/noArrayIndexKey: a name's pieces keep their order
-				<Fragment key={at}>
-					{piece}
-					<wbr />
-				</Fragment>
-			))
-		: identifierOf(name);
+	const shown = props.inPlace ?? identifierOf(name);
 	const asks = asked && questionWordsOf(asked);
 	return (
 		<span
@@ -85,6 +69,7 @@ export function CriterionName(props: {
 			{asked ? (
 				<Explained
 					isInControl={props.isInRow}
+					{...(props.inPlace ? { label: identifierOf(name) } : {})}
 					says={
 						<span className="criterion-told">
 							<code>{identifierOf(name)}</code>

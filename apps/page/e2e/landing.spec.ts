@@ -2,15 +2,15 @@ import { expect, test } from "@playwright/test";
 import { recordedBench } from "./recorded-bench";
 
 // L-a, L-5: an app project whose app graph is recorded and not served now (an older watch marked it unreachable). A fresh
-// page is the runs of today; an address kept from records since gone lands there too, said quietly at the bar, never "No
+// page is the runs of the last hour; an address kept from records since gone lands there too, said quietly at the bar, never "No
 // graph attached yet"; the Store view is there for any run, saying why it is empty (L-8); the address holds the run.
 test("a gone address lands on the runs, said at the bar; a run's address opens it in its day; the Store view is there; a reload keeps the run", async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 1536, height: 864 });
 	const bench = recordedBench("gbench-landing-");
-	bench.seed(`addRun("profile_reading", "seeded-2", today(0.4), { calls: 0, startedBy: "seeded" });
-addRun("profile_reading", "seeded-3", today(0.5), { calls: 0, startedBy: "seeded" });
+	bench.seed(`addRun("profile_reading", "seeded-2", new Date(Date.now() - 120_000).toISOString(), { calls: 0, startedBy: "seeded" });
+addRun("profile_reading", "seeded-3", new Date(Date.now() - 60_000).toISOString(), { calls: 0, startedBy: "seeded" });
 records.graphs.upsert({ graphId: "profile_reading", url: "app:", language: "js", state: "cant-reach" });`);
 	const hash = () =>
 		page.evaluate(() => decodeURIComponent(location.hash.slice(1)));
@@ -54,7 +54,7 @@ records.graphs.upsert({ graphId: "profile_reading", url: "app:", language: "js",
 		);
 		await expect
 			.poll(hash)
-			.toContain("profile_reading/seeded-2?tool=cost&when=today");
+			.toContain("profile_reading/seeded-2?tool=cost&when=last-hour");
 
 		// L-5: an address naming a run since gone lands on the runs as a gone address does (L-a)
 		await page.goto(`${url}#profile_reading/seeded-old?tool=calls`);

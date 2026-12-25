@@ -180,11 +180,13 @@ function Listed({
 	now = withJudges(of),
 	b = "v2",
 	mainQuestion = "tone",
+	numbers,
 }: {
 	of?: PairRow[];
 	now?: OverviewExperiment["now"];
 	b?: string;
 	mainQuestion?: string;
+	numbers?: ReadonlyMap<string, number>;
 }) {
 	return (
 		<CaseList
@@ -197,6 +199,7 @@ function Listed({
 			b={b}
 			now={now}
 			questions={NO_QUESTIONS}
+			{...(numbers ? { numbers } : {})}
 			mainQuestion={mainQuestion}
 			choice={useCaseChoice("compare:1", of, cases)}
 			shown="p1"
@@ -301,7 +304,9 @@ test("a pair answered on some of its questions has a cell each: those to come st
 	};
 	const html = renderToStaticMarkup(<Listed of={[half]} />);
 	expect(
-		html.match(/class="ab to-come" title="with the judges">with the judges/g),
+		html.match(
+			/class="ab to-come" role="img" aria-label="with the judges"[^>]*>…/g,
+		),
 	).toHaveLength(pair.readings.length - 1);
 });
 
@@ -315,6 +320,9 @@ test("V1-13: replays a case, only where every case has as many: 3, 5 and 4 are n
 	expect(replaysToldOf(rowsOf(3, 5, 4))).toBeUndefined();
 	expect(replaysToldOf([])).toBeUndefined();
 });
+
+const textOf = (html: string) =>
+	html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
 /** What the count's tip says of the replays of each case. */
 const replaysToldOf = (
@@ -353,9 +361,10 @@ test("the original's cases: the questions named over them; two replays judged ag
 	const said = (id: string) => rows.get(id)?.replace(/<[^>]+>/g, "|");
 	expect(html).toContain('data-criterion="pick"');
 	expect(said("p1")).toBe("|1||in, not judged|");
-	expect(said("p2")).toMatch(/^\|1 · 2\|\|differs: replay 2\|$/);
+	expect(said("p2")).toBe("|1 · 2|||≠||");
 	expect(said("p4")).toBe("|3||in, not judged|");
-	expect(said("p5")).toMatch(/\|differs: replay 1\|$/);
+	expect(said("p5")).toBe("|1 · 2|||≠||");
+	expect(rows.get("p5")).toContain('aria-label="differs: replay 1"');
 	expect(rows.get("p2")).toContain("Judges found replay 2 better, both times.");
 	expect(html).not.toContain("Δ");
 });
@@ -373,29 +382,39 @@ test("the original's replays each: those of a row counted, not the rows", () => 
 	).toBe("3 replays of each case");
 });
 
-test("F47: the criteria keep their names and the answers their words at any number of them; past the panel's room the cases go sideways", async () => {
+test("the cases stay narrow at any number of criteria: a number over each column, a letter in each cell, their words told", () => {
 	const long = "answers-the-question-asked";
 	const many = pairs.map((each) => ({
 		...each,
-		readings: [1, 2, 3, 4].flatMap((at) =>
+		readings: [1, 2, 3].flatMap((at) =>
 			each.readings.map((reading) => ({
 				...reading,
 				reading: `${long}-${reading.reading}-${at}`,
 			})),
 		),
 	}));
-	const html = renderToStaticMarkup(<Listed of={many} />);
-	const band = html.slice(0, html.indexOf('class="plist"'));
-	expect(band.replace(/<[^>]*>/g, "")).toContain(`${long}-tone-4`);
+	const names = many[0]?.readings.map(({ reading }) => reading) ?? [];
+	const html = renderToStaticMarkup(
+		<Listed
+			of={many}
+			numbers={new Map(names.map((name, at) => [name, at + 1]))}
+		/>,
+	);
+	const band = html.slice(
+		html.indexOf('data-component="CasesBand"'),
+		html.indexOf('class="plist"'),
+	);
+	expect(textOf(band)).toContain("1 2 3 4 5 6");
+	expect(textOf(band)).not.toContain(long);
+	expect(band).toContain(`data-criterion="${long}-tone-1"`);
 	const cells = [
-		...html.matchAll(/class="ab [bat][^"]*"[^>]*>(?:<[^>]*>)*([^<]+)/g),
-	].map(([, words]) => words);
-	expect(new Set(cells)).toContain("better");
-	expect(new Set(cells)).toContain("✓ → ✕");
-	expect(
-		cells.filter((words) => /^[▲▼=]|^[+−]?\d+$/.test(words ?? "")),
-	).toEqual([]);
-	// each at its least room, known without the panel's
+		...html.matchAll(
+			/class="ab [bat]\b[^>]*>(?:<span[^>]*aria-label="([^"]+)"[^>]*>)([^<]+)/g,
+		),
+	].map(([, words, short]) => `${short}: ${words}`);
+	expect(new Set(cells)).toContain("B: better");
+	expect(new Set(cells)).toContain("✓ → ✕: ✓ → ✕");
+	// each at its least room, whatever its name
 	const wide = Number(/--wide:(\d+)px/.exec(html)?.[1]);
-	expect(wide).toBeGreaterThan(12 * 80);
+	expect(wide).toBeLessThan(200 + names.length * 56);
 });

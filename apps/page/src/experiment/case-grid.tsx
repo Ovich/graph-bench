@@ -47,7 +47,7 @@ function Delta({
 	if (on === undefined || delta === undefined) return null;
 	return (
 		<Explained says={deltaTipOf(a, b, on)}>
-			<span className={delta > 0 ? "xp-ok" : delta < 0 ? "xp-err" : undefined}>
+			<span className={delta > 0 ? "xp-ok" : delta < 0 ? "xp-err" : "xp-mute"}>
 				Δ {deltaWords(delta)}
 			</span>
 		</Explained>
@@ -79,20 +79,30 @@ function Cell(props: {
 	standing: PairStanding;
 }) {
 	const { row, reading, a, b } = props;
-	// how far it is, in words (T50): never the version's answer before it has one
+	// how far it is (T50): never the version's answer before it has one
 	if (reading.pending) {
 		return (
-			<span className="ab to-come" title={props.standing}>
-				{props.standing}
+			<span
+				className="ab to-come"
+				role="img"
+				aria-label={props.standing}
+				title={props.standing}
+			>
+				…
 			</span>
 		);
 	}
 	const answer = row.replays
 		? replaysAnswerOf(reading, row.replays)
 		: pairAnswerOf(reading, a, b);
-	const { lean, isSplit, title } = answer;
-	// a judges' answer says how the version did; against which side is in the tooltip (F47)
+	const { lean, isSplit, title, short } = answer;
+	// a letter, its whole word to who does not see its colour; against which side is in the tooltip (F47)
 	const words = lean === "differs" ? `differs: ${answer.words}` : answer.words;
+	const said = (
+		<span role="img" aria-label={words}>
+			{short}
+		</span>
+	);
 	// the dashed outline says what it means in its own tip, with what the pair answered
 	if (isSplit)
 		return (
@@ -102,12 +112,12 @@ function Cell(props: {
 				className={`ab ${lean} xp-split`}
 				says={<span className="tip-lines">{`${title}\n${DISAGREED_TIP}`}</span>}
 			>
-				{words}
+				{said}
 			</Explained>
 		);
 	return (
 		<span className={`ab ${lean}`} title={title}>
-			{words}
+			{said}
 		</span>
 	);
 }
@@ -199,9 +209,7 @@ export const CaseGrid = memo(function CaseGrid(props: {
 					<code>
 						<UnderscoreBreaks name={name} />
 					</code>
-					<span className="xp-unstable-room">
-						{summary?.unstable && <Unstable />}
-					</span>
+					{summary?.unstable && <Unstable />}
 					{summary?.picked && (
 						<Tag>
 							<Explained says={PICKED_TIP}>picked</Explained>

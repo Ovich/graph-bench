@@ -43,10 +43,9 @@ import {
 	sameFilter,
 } from "./case-filters";
 import { CaseGrid, UntriedCaseRow } from "./case-grid";
-import { CriterionName, identifierOf, pieceWidthOf } from "./criterion-name";
+import { CriterionName, identifierOf } from "./criterion-name";
 import { casesWithNoRun, NO_RUN, standsOnRuns } from "./listed-cases";
 import { deltaTipOf } from "./mark-tips";
-import { PICKED, replayNameOf } from "./pair-answer";
 import {
 	ON_LATER_RUBRIC,
 	pairStandingsOf,
@@ -378,47 +377,8 @@ const sidesWordsOf = (a: string, b: string) =>
 const leadWidthOf = (a: string, b: string): number =>
 	Math.ceil(Math.max(LEAD.length, sidesWordsOf(a, b).length) * LEAD_CHARACTER) +
 	LEAD_AROUND;
-/** The column of the cases' names: as wide as the longest, its room around it with it, in these bounds. */
-const NAME = { least: 72, most: 190, around: 30 };
-const nameWidthOf = (names: readonly string[]): number =>
-	Math.min(
-		NAME.most,
-		Math.max(
-			NAME.least,
-			...names.map((name) => Math.ceil(name.length * CHARACTER) + NAME.around),
-		),
-	);
-/** The widest answer a cell can hold, known before any is in, so that none that comes in moves a column. */
-const widestAnswerOf = (
-	{ grader }: PairReadingSummary,
-	picked: readonly string[],
-): string =>
-	grader === "pairwise"
-		? picked.reduce((one, other) => (other.length > one.length ? other : one))
-		: grader === "single"
-			? "4.5 · 4.5"
-			: "88 % → 88 %";
-/** A cell's room around its answer, a head's around its name. */
-const ANSWER_AROUND = 12;
-const NAME_AROUND = 8;
-/** The widest one word of a criterion's name makes its column: a longer one goes over lines. */
-const NAME_MOST = 117;
-/** The narrowest the cells are: their widest answer. */
-const answersLeastOf = (
-	readings: readonly PairReadingSummary[],
-	/** What a cell says of a judges' pick. */
-	picked: readonly string[],
-): number =>
-	Math.max(
-		0,
-		...readings.map(
-			(reading) =>
-				Math.ceil(widestAnswerOf(reading, picked).length * ANSWER_CHARACTER) +
-				ANSWER_AROUND,
-		),
-	);
-/** The widest two replays of the same code say, whatever their numbers: a case has fewer than a hundred. */
-const DIFFERS_WIDEST = `differs: ${replayNameOf(88)}`;
+/** The least a criterion's column is, whatever its name: its cells' widest usual answer, `✓ → ✓`, and the room around it. */
+const CELL_LEAST = 50;
 /** What the count of the cases leaves to its tip: how often each is replayed, where all are as often; what a result counts
  * them as; how many were picked (runs-cases-waves#D38). */
 export function countFactsOf(props: {
@@ -507,9 +467,6 @@ function CountWords(props: {
 	);
 }
 
-/** The room `picked` takes after a case's name, and `disputed`. */
-const PICKED_WORD = 56;
-const DISPUTED_WORD = 66;
 /** A case's paired difference, and the room between two columns. */
 const DELTA = 58;
 const GAP = 6;
@@ -528,6 +485,8 @@ export function CaseList(props: {
 	stands?: OverviewVersion["stands"];
 	replaysIn?: OverviewVersion["replaysIn"];
 	everyCase: OverviewExperiment["everyCase"];
+	/** Each criterion's number in the results over them. */
+	numbers?: ReadonlyMap<string, number>;
 	/** Under the head, what could be run next. */
 	offer?: ReactNode;
 	/** What the judges said of them is of a rubric changed since. */
@@ -593,26 +552,9 @@ export function CaseList(props: {
 	);
 	const places = useMemo(() => replayPlacesOf(pairs), [pairs]);
 	const picked = cases.filter((each) => each.picked);
-	const first = Math.max(
-		nameWidthOf([
-			...cases.map((each) => each.case),
-			...listed.map(({ name }) => name),
-		]) +
-			(picked.length ? PICKED_WORD : 0) +
-			(props.disputed.length ? DISPUTED_WORD : 0),
-		leadWidthOf(a, b),
-	);
-	const answersLeast = answersLeastOf(
-		readings,
-		isOriginal ? [DIFFERS_WIDEST] : Object.values(PICKED),
-	);
-	// names and answers in words however many the criteria: past the panel's room the cases go sideways (F47)
-	const leasts = names.map((name) =>
-		Math.max(
-			answersLeast,
-			Math.min(pieceWidthOf(name), NAME_MOST) + NAME_AROUND,
-		),
-	);
+	// the lead's and the replays' alone: a case's name has its whole line
+	const first = leadWidthOf(a, b);
+	const leasts = names.map(() => CELL_LEAST);
 	const summaryOf = useMemo(
 		() => new Map(cases.map((each) => [each.case, each])),
 		[cases],
@@ -666,6 +608,12 @@ export function CaseList(props: {
 										says: isOriginal
 											? "one replay of the original, or two judged against each other"
 											: `one replay of ${b}, judged against one of ${a === "original" ? "the original" : a}`,
+									},
+									{
+										name: "a cell",
+										says: isOriginal
+											? "S the same, ≠ judges found one replay better; Y yes, N no; ✓ passed, ✕ failed"
+											: "B better, S the same, W worse; Y yes, N no; ✓ passed, ✕ failed, before and after the change",
 									},
 								]}
 							/>
@@ -724,6 +672,7 @@ export function CaseList(props: {
 						box={bandBox}
 						list={list}
 						names={names}
+						numbers={props.numbers}
 						questions={props.questions}
 						deltaOn={deltaOn}
 						a={a}
@@ -802,6 +751,7 @@ function CasesBand(props: {
 	box: RefObject<HTMLDivElement | null>;
 	list: RefObject<HTMLDivElement | null>;
 	names: readonly string[];
+	numbers?: ReadonlyMap<string, number> | undefined;
 	questions: ReadonlyMap<string, RubricCriterion>;
 	/** The criterion the cases' paired difference is on, when they go by one. */
 	deltaOn?: string | undefined;
@@ -852,7 +802,7 @@ function CasesBand(props: {
 							<CriterionName
 								name={name}
 								asked={props.questions.get(name)}
-								isBreakable
+								inPlace={props.numbers?.get(name)}
 							/>
 						</span>
 					))}

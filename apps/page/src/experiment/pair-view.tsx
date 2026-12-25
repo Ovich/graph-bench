@@ -258,7 +258,7 @@ export function PairSide(props: {
 	);
 }
 
-interface Answer extends PairAnswer {
+interface Answer extends Omit<PairAnswer, "short"> {
 	reading: string;
 	asked?: RubricCriterion | undefined;
 	/** Judges pick one of the two on it. */

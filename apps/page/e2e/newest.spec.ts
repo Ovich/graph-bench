@@ -28,8 +28,7 @@ addRun("intake", "r30", today(0.9));`);
 			);
 	try {
 		const url = bench.start();
-		// G-1: the page's plain address, as the hub opens it
-		await page.goto(url);
+		await page.goto(`${url}#runs?tool=calls&when=today`);
 		await expect(last).toHaveAttribute("data-run", "intake/r30");
 		await expect(last).toBeInViewport();
 		expect(await atEnd()).toBe(true);
@@ -51,7 +50,7 @@ addRun("intake", "r30", today(0.9));`);
 		await expect(
 			page.locator('[data-run="application/r398"]'),
 		).toBeInViewport();
-		await page.goto(`${url}#application?tool=calls`);
+		await page.goto(`${url}#application?tool=calls&when=today`);
 		await expect(last).toHaveAttribute("data-run", "application/r399");
 		await expect(page.getByTestId("run-divider")).toHaveCount(2);
 

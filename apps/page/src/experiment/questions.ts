@@ -142,3 +142,13 @@ export function questionGroupsOf(
 	if (!first) return [];
 	return [first.name === TO_IMPROVE ? { rows: first.rows } : first, ...others];
 }
+
+/** Each question's number, its place in the table of results: what a column of the cases is headed by. */
+export const numbersOf = (
+	detail: ComparisonDetail,
+): ReadonlyMap<string, number> =>
+	new Map(
+		questionGroupsOf(detail)
+			.flatMap(({ rows }) => rows)
+			.map(({ reading }, at) => [reading, at + 1]),
+	);

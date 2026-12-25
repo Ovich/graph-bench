@@ -16,7 +16,7 @@ test("a runs read that fails says so and retries until the runs come", async ({
 				? route.fulfill({ status: 500, body: "records locked" })
 				: route.continue(),
 		);
-		await page.goto(url);
+		await page.goto(`${url}#runs?tool=calls&when=today`);
 		await expect(page.getByTestId("range-read-failed")).toContainText(
 			"records locked",
 		);

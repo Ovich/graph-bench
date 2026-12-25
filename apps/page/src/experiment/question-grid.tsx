@@ -9,7 +9,7 @@ import {
 } from "@graph-bench/contracts";
 import { useState } from "react";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
-import { answeredWordsOf, CriterionName } from "./criterion-name";
+import { answeredWordsOf, CriterionName, CriterionNumber } from "./criterion-name";
 import { groupsOf } from "./questions";
 import { dayTimeOf } from "./verdict-figures";
 
@@ -20,7 +20,9 @@ const ANSWERED_BY: Record<CriterionGrader, string> = {
 	programmatic: "a script",
 };
 
-const columns: GridColumn<RubricCriterion>[] = [
+const columnsOf = (
+	numbers: ReadonlyMap<string, number>,
+): GridColumn<RubricCriterion>[] => [
 	{
 		key: "name",
 		head: "Criterion",
@@ -28,11 +30,14 @@ const columns: GridColumn<RubricCriterion>[] = [
 		givesWay: 3,
 		least: 80,
 		cell: (question) => (
-			<CriterionName
-				name={question.name}
-				asked={question}
-				isInRow={question.scale !== undefined}
-			/>
+			<>
+				<CriterionNumber n={numbers.get(question.name)} />
+				<CriterionName
+					name={question.name}
+					asked={question}
+					isInRow={question.scale !== undefined}
+				/>
+			</>
 		),
 	},
 	{
@@ -58,12 +63,18 @@ export function QuestionGrid(props: {
 	questions: readonly RubricCriterion[];
 	steps: Pick<ExperimentState, "workOn" | "final">;
 }) {
+	const groups = groupsOf(props.questions, props.steps);
+	const numbers = new Map(
+		groups
+			.flatMap(({ rows }) => rows)
+			.map(({ name }, at) => [name, at + 1] as const),
+	);
 	return (
 		<DataGrid
 			component="QuestionGrid"
 			label="rubric"
-			columns={columns}
-			groups={groupsOf(props.questions, props.steps)}
+			columns={columnsOf(numbers)}
+			groups={groups}
 			keyOf={({ name }) => name}
 			rowOf={({ scale }) =>
 				scale
