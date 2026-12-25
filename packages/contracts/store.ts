@@ -217,7 +217,7 @@ export interface ReplaySeedFile {
 	label?: string;
 }
 
-/** `hook.json` in a capture folder, written by the bench (at `record on` and at the instance's start) and read by the
+/** `hook.json` in a capture folder, written by the bench (at its start, or by `gbench capture on` where there is none) and read by the
  * hook: what makes an invocation an entry, and what a snapshot takes; rewritten whenever the bench sees `gbench.json`
  * change. Each version server has its own folder, `capture/versions/<version>/` under the project's bench home, with its
  * own `hook.json`, its served ids from the version's own `langgraph.json`. */

@@ -193,7 +193,7 @@ function rootRunEnd(
 	if (closing.error !== undefined)
 		return { status: "error", endedAt, error: closing.error };
 	if (closing.processEnded)
-		return { status: "error", endedAt, error: PROCESS_ENDED_WORDS };
+		return { status: "cut", endedAt, error: PROCESS_ENDED_WORDS };
 	return { status: "success", endedAt };
 }
 
@@ -213,7 +213,7 @@ export function closeEntryRuns(
 			: closing.at;
 		for (const entry of records.entries.ofRoot(closing.root)) {
 			const run = records.runs.ofRunId(entry.runId);
-			if (!run || run.status !== "running" || !isHookRun(run)) continue;
+			if (run?.status !== "running" || !isHookRun(run)) continue;
 			records.runs.update(
 				run,
 				entry.entry === closing.root

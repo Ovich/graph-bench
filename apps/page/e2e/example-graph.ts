@@ -24,19 +24,19 @@ export async function needsExampleGraph(url: string | undefined, name: string) {
 	);
 }
 
-/**
- * Shows a graph from its rail row; a row folded ("<n> graphs with no run", "<n> not available now") is unfolded
- * first. A row moves into or out of that fold when its run count reaches or leaves 0 (a purge, a first run), on the
- * state poll after: so where it is is asked again until the click lands, never told once and trusted.
- */
+/** Shows a graph, one that never ran too: `g`, its name, Enter. Its picture is shown; a press on a view goes on from there. */
 export async function showGraph(page: Page, graphId: string) {
-	const row = page.getByTestId(`sidebar-graph-${graphId}`);
-	// the rail is drawn once the graphs are read: folded or not is told only then
-	await row.waitFor({ state: "attached" });
+	// the graphs are listed once the bench's state is read: asked again until the graph is reached
 	await expect(async () => {
-		const folded = page.locator("details.rail-fold:not([open])", { has: row });
-		if (await folded.count())
-			await folded.locator("> summary").click({ timeout: 2_000 });
-		await row.click({ timeout: 2_000 });
+		await page.keyboard.press("Escape");
+		await page.locator("body").click({ position: { x: 5, y: 5 } });
+		await page.keyboard.press("g");
+		await page
+			.getByTestId("graph-switcher-filter")
+			.fill(graphId, { timeout: 2_000 });
+		await page.keyboard.press("Enter");
+		await expect(page.getByTestId("address-bar")).toContainText(graphId, {
+			timeout: 2_000,
+		});
 	}).toPass({ timeout: 20_000 });
 }

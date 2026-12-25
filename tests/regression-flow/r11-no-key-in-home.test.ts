@@ -37,7 +37,6 @@ test.skipIf(skipped !== undefined)(
 		};
 		const verb = (...args: string[]) => session.gbenchWith(keyed, args);
 		expect((await verb("attach", url as string)).code).toBe(0);
-		expect((await verb("record", "on")).code).toBe(0);
 		const ran = await verb(
 			"run",
 			"agent_js",

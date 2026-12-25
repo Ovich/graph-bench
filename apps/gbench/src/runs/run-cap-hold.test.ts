@@ -40,7 +40,7 @@ const server = Bun.serve({
 		if (path.endsWith("/runs/stream") && isStartRefused)
 			return new Response("no", { status: 500 });
 		if (path.endsWith("/runs/stream") && streamsOpen) {
-			// a run under way: its stream stays open a while, so a run with recording off is not counted yet
+			// a run under way: its stream stays open a while, so its cost is not counted yet
 			const opened = new ReadableStream({
 				async start(controller) {
 					controller.enqueue(
@@ -118,10 +118,9 @@ test("T93: a hold goes when released, when its run never came, and when its run'
 	expect(capGate(records, 0.5, "a run")).toBeUndefined();
 });
 
-test("T93: a run with recording off holds its estimate until its cost is counted at its end: the next one near the cap is refused meanwhile", async () => {
+test("T93: a run holds its estimate until its cost is counted at its end: the next one near the cap is refused meanwhile", async () => {
 	streamsOpen = true;
 	const { records, context } = shopWith({ dollars: 0 });
-	records.recordings.stop();
 	records.servers.upsert({ url, language: "js", state: "up" });
 	records.graphs.upsert({ graphId: "shop", url, language: "js", state: "up" });
 	const { dollars } = runEstimateOf(records, "shop");

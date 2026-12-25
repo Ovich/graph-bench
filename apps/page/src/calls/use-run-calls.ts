@@ -37,6 +37,22 @@ export function useRunCalls(
 		graphId && runName ? callsPathOf(graphId, runName) : undefined,
 		liveSeq,
 	);
+	const opened = useOpenedCall(graphId, runName, callNumber, liveSeq);
+	const rowsRead = read !== undefined && "value" in read;
+	return {
+		rows: rowsRead ? read.value : [],
+		rowsRead,
+		...(opened && { opened }),
+	};
+}
+
+/** One call whole, read again at each live seq; none while none is asked for. */
+export function useOpenedCall(
+	graphId: string | undefined,
+	runName: string | undefined,
+	callNumber: string | undefined,
+	liveSeq: number,
+): OpenedCall | undefined {
 	const [opened, setOpened] = useState<
 		{ key: string; call: OpenedCall } | undefined
 	>(undefined);
@@ -82,12 +98,6 @@ export function useRunCalls(
 		};
 	}, [openedKey, liveSeq, retry]);
 
-	const rowsRead = read !== undefined && "value" in read;
-	const rows = rowsRead ? read.value : [];
-	if (!openedKey) return { rows, rowsRead };
-	return {
-		rows,
-		rowsRead,
-		opened: opened?.key === openedKey ? opened.call : { reading: "pending" },
-	};
+	if (!openedKey) return undefined;
+	return opened?.key === openedKey ? opened.call : { reading: "pending" };
 }

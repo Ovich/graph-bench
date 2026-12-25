@@ -87,7 +87,15 @@ export function CacheTool(props: {
 			facts={<CacheFacts cache={cache} />}
 			placeholder="Filter calls"
 			extra={
-				<NodeFilter nodes={allCalls.map(nodeOf)} node={node} onNode={setNode} />
+				<NodeFilter
+					steps={[...Map.groupBy(allCalls, nodeOf)].map(([key, of]) => ({
+						graphId: props.graphId,
+						path: key.split("/"),
+						calls: of.length,
+					}))}
+					node={node && `${props.graphId}/${node}`}
+					onNode={(key) => setNode(key?.slice(props.graphId.length + 1))}
+				/>
 			}
 			items={(filter) =>
 				cache.calls.filter((call) =>

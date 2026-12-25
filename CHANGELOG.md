@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The bench always records while it runs: the Record switch, `gbench record on` and `gbench record off` are gone, and with the switch the numbered recordings; `gbench show '@today'` lists a day's runs.
+- An app started with the capture hook keeps its runs whether the bench runs or not: the bench reads them at its next start, with their own times. A run whose app died says `cut`.
+- `gbench find --in` and `gbench lab --from-runs` take a time (`@today`, `@2026-12-24T14:00..15:30`) where they took a recording's number.
 - A tags program that fails, is missing or answers something other than a list of `key:value` is now said once, with what to repair, instead of leaving the runs without tags in silence.
 - `gbench record <your app's command>` now says when nothing of a Python app is captured, and which line would capture it; a script started through `npm` that runs Python is still not noticed.
 - When a version's server starts but can't load its graph, `gbench try` stops within seconds and says the error, instead of waiting for minutes.

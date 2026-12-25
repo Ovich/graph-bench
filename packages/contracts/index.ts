@@ -17,6 +17,7 @@ export type VerbName =
 	| "record"
 	| "find"
 	| "start"
+	| "case"
 	| "try"
 	| "finish"
 	| "judge"
@@ -36,6 +37,7 @@ export const VERB_NAMES: readonly VerbName[] = [
 	"record",
 	"find",
 	"start",
+	"case",
 	"try",
 	"finish",
 	"judge",
@@ -377,37 +379,19 @@ export interface ProjectSpending {
 	countedFrom?: string;
 }
 
-/** Whether a checkout records (recording#D1): its own switch, off by default; also what its capture hook keeps. */
+/** What the project's bench keeps while it runs: every run (`on`, always), and its capture hooks' errors. */
 export interface RecordingSwitch {
 	on: boolean;
-	/** The open recording's id and start; absent when off. */
+	/** Since when this bench keeps them. */
 	id?: number;
 	since?: string;
-	/** T101: the capture hooks' errors since the recording began (all kept, when off): how many, the first and the last
+	/** T101: the capture hooks' errors since the bench before this one stopped: how many, the first and the last
 	 * one's words, each `<where in the hook> in <graph>: <error>` (L-d). */
 	hookErrors?: { count: number; first: string; last: string };
 	/** The errors an older hook wrote (before an upgrade, the build loaded now `before`): folded, never counted as now's. */
 	hookErrorsEarlier?: { count: number; last: string; before: string };
 }
 
-/** A recording (recording#D2): one start-to-stop session of the project, across its graphs, holding the runs started in it. */
-export interface RecordingSummary {
-	id: number;
-	/** `rec <id>`, or `before recordings` for what was kept before recordings existed. */
-	name: string;
-	startedAt: string;
-	/** Absent while it records. */
-	endedAt?: string;
-	live: boolean;
-	runCount: number;
-	graphs: string[];
-	/** The bytes its runs keep in the records (calls, states, captures), approximate. */
-	bytes: number;
-	/** Its runs cut by its stop. */
-	cut: number;
-}
-
-/** A run as the poll and the selector list it (recording#D7): stored fields only. */
 /** Where a run's code was, when the project's runs come from several checkouts. */
 export interface RunCode {
 	/** `fixes@1a2b3c4`, `+` after a commit with changes of its own; the part that is known. */

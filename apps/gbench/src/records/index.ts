@@ -178,7 +178,6 @@ export {
 	SPENDING_CAP_KEY,
 	SPENT_ON_DROPPED_KEY,
 	SPENT_UNKEPT_KEY,
-	UNKEPT_RUN_KEY,
 } from "./consts";
 export { RecordsNotCopied, type UpgradeCopy } from "./copy-before-upgrade";
 export {
@@ -522,7 +521,7 @@ function dropOlderExperiments(
 
 /** What the bench recorded before blocks: cleared on the upgrade to schema 8, servers and graphs kept, one Activity row saying so. */
 export const CLEARED_BEFORE_BLOCKS =
-	"recordings made before blocks were cleared by this upgrade (records schema 8); recording is off until Record is pressed or `gbench record on` is run";
+	"recordings made before blocks were cleared by this upgrade (records schema 8)";
 
 function clearBeforeBlocks(database: Database, at: string) {
 	for (const table of RECORDS_PURGED_TABLES)
@@ -1114,21 +1113,15 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 			appCapturedSince: (
 				mark: number,
 			): {
-				runs: { graphId: string; name: string; recording?: number }[];
+				runs: { graphId: string; name: string }[];
 				mark: number;
 			} => ({
 				runs: database
-					.query<
-						{ graphId: string; name: string; recording: number | null },
-						[number]
-					>(
-						`SELECT graph_id AS graphId, name, recording FROM runs WHERE rowid > ? AND started_by = '${APP_STARTED_BY}'
+					.query<{ graphId: string; name: string }, [number]>(
+						`SELECT graph_id AS graphId, name FROM runs WHERE rowid > ? AND started_by = '${APP_STARTED_BY}'
 						AND by_bench = 0 AND run_id NOT IN (SELECT entry FROM entries WHERE parent_entry IS NOT NULL) ORDER BY rowid`,
 					)
-					.all(mark)
-					.map(({ recording, ...run }) =>
-						recording === null ? run : { ...run, recording },
-					),
+					.all(mark),
 				mark:
 					database
 						.query<{ mark: number | null }, []>(

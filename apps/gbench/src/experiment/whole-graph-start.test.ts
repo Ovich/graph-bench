@@ -249,8 +249,8 @@ test("19, the draft: only the graph named is drafted, with nothing recorded of i
 	);
 	const opened = await start("experiments/application.yaml");
 	expect(opened.text).toStartWith("exp:1 opened · measured from ");
-	expect(opened.text).toContain("\n  no case yet, recording is on\n");
-	expect(opened.next).toEqual(["play the app: recording is on"]);
+	expect(opened.text).toContain("\n  no case yet\n");
+	expect(opened.next).toEqual(["play the app"]);
 });
 
 test("18: each reason a replay won't reproduce a case is told before it is sent: outside traffic (a TCP connection too), a semantic query, an unnamed graph", async () => {
@@ -346,15 +346,12 @@ test("T85: gbench record <n> shows each case's tags, as the tags program gave th
 	);
 	// a changed program tags every kept entry at its first look
 	Recording.tagEntries(records, new Set());
-	const listed = await recordVerbWith(Runs.cutRecording, stepCasesSaid)(
-		context,
-		{
-			verb: "record",
-			args: ["1"],
-			flags: {},
-			folder,
-		},
-	);
+	const listed = await recordVerbWith(stepCasesSaid)(context, {
+		verb: "record",
+		args: ["1"],
+		flags: {},
+		folder,
+	});
 	expect(listed.text).toMatch(/\n {6}r1 .* tags user:u1, lang:en\n/);
 	expect(listed.text).toMatch(/\n {6}r2 .* tags user:u2, lang:en$/);
 });
@@ -422,7 +419,7 @@ test("V1-16, V1-18, V1-19, V1-20: an unserved graph, a tag or a tag key no case 
 	expect(
 		await startedWith("recording:1", "recording:1, tags: [stage:none]"),
 	).toContain(
-		"\n  no case yet, recording is on\n  none of the 2 cases there is tagged stage:none\n",
+		"\n  no case yet\n  none of the 2 cases there is tagged stage:none\n",
 	);
 });
 

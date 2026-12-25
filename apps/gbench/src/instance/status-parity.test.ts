@@ -46,7 +46,7 @@ import { Runs } from "../runs";
 import { nestedProject } from "../runs/nested-run.fixture";
 import { runStoreOf } from "../runs/run-store";
 import { Checkouts } from "./checkouts";
-import { cliStatusOf, pageCliStatusOf, polledCliStatusOf } from "./cli-status";
+import { cliStatusOf, pageCliStatusOf } from "./cli-status";
 import { serveAgent } from "./fixtures/agent-server";
 import { purgeVerb } from "./purge-verb";
 import {
@@ -118,21 +118,15 @@ test("T126 parity: recording, store capture, each server's state and capture, as
 		folderWith('{"node_version":"22","graphs":{"agent":"./g.ts:graph"}}'),
 	);
 	const off = await both(context, [server.url]);
-	parity(off.lines, "recording off", off.status.recording);
 	parity(off.lines, "store capture", off.status.storeCapture);
 	const words = off.status.servers[server.url];
 	parity(off.lines, "server state", words?.state);
 	parity(off.lines, "server capture", words?.capture);
-	await verbRoutes.record(context, {
-		verb: "record",
-		args: ["on"],
-		flags: {},
-		folder: context.folder,
-	});
+	context.records.recordings.start();
 	const on = await both(context);
 	expect(on.status.recording).toBe(Recording.briefLine(context.records));
-	expect(on.status.recording).toContain("recording on for app");
-	parity(on.lines, "recording on", on.status.recording);
+	expect(on.status.recording).toStartWith("runs of app kept");
+	parity(on.lines, "runs kept", on.status.recording);
 	server.stop();
 	const gone = await both(context);
 	parity(gone.lines, "server gone", gone.status.servers[server.url]?.state);
@@ -148,29 +142,6 @@ test("T126 parity: recording, store capture, each server's state and capture, as
 	expect(Date.now() - Date.parse(lastSeenAt)).toBeLessThan(30_000);
 	expect(on.status.servers[server.url]?.lastSeenAt).toBeUndefined();
 }, 30_000);
-
-test("V4-7 parity: off after a recording, the page's line under the switch is the brief's, the recording kept named", async () => {
-	const server = serveAgent("agent");
-	stops.push(server.stop);
-	const context = contextAt(
-		folderWith('{"node_version":"22","graphs":{"agent":"./g.ts:graph"}}'),
-	);
-	await verbRoutes.record(context, {
-		verb: "record",
-		args: ["on"],
-		flags: {},
-		folder: context.folder,
-	});
-	await verbRoutes.record(context, {
-		verb: "record",
-		args: ["off"],
-		folder: context.folder,
-		flags: {},
-	});
-	const off = await both(context, [server.url]);
-	expect(off.status.recording).toMatch(/^recording: off · rec \d+ kept 0 runs/);
-	parity(off.lines, "recording off, rec kept", off.status.recording);
-});
 
 test("T126 parity: an app project with no run says the brief's app project line", async () => {
 	const context = contextAt(folderWith());
@@ -699,25 +670,6 @@ test("V2-3 parity: the page's status, read as /api/state reads it through the ch
 		else process.env.GBENCH_HOME = saved;
 	}
 }, 60_000);
-
-test("round 2: the switch and its line never disagree for a poll: a switch turned since the last read reads again", async () => {
-	const context = contextAt(
-		folderWith('{"node_version":"22","graphs":{"agent":"./g.ts:graph"}}'),
-	);
-	const at = Date.now();
-	expect(polledCliStatusOf(context, () => [], at).recording).toStartWith(
-		"recording: off",
-	);
-	await verbRoutes.record(context, {
-		verb: "record",
-		args: ["on"],
-		flags: {},
-		folder: context.folder,
-	});
-	expect(polledCliStatusOf(context, () => [], at + 100).recording).toBe(
-		Recording.briefLine(context.records),
-	);
-});
 test("round 2 parity: the stage's words and judge files waiting as the brief says them (V2-28, V2-29); can't tell in the CLI's word (V2-30)", async () => {
 	const { shopWith } = await import("../experiment/shop.fixture");
 	const { Overview } = await import("../experiment/overview");

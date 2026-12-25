@@ -133,8 +133,8 @@ beforeEach(() => {
 	enders.clear();
 });
 
-/** A bench whose server is attached at second 0, recording unless said. */
-function bench({ isRecording = true } = {}) {
+/** A bench whose server is attached at second 0, its bench up unless said. */
+function bench({ isBenchUp = true } = {}) {
 	const folder = join(root, crypto.randomUUID(), "project");
 	mkdirSync(folder, { recursive: true });
 	const clock = () => new Date(START + nowS * 1000);
@@ -147,7 +147,7 @@ function bench({ isRecording = true } = {}) {
 		attachedBy: "attach",
 	});
 	records.graphs.upsert({ graphId: "g", url, language: "python", state: "up" });
-	if (isRecording) records.recordings.start();
+	if (isBenchUp) records.recordings.start();
 	const runs = new FolderRuns(
 		records,
 		{ folder, clock, authHeader: undefined, records },
@@ -254,12 +254,12 @@ test("more turns and more people than a page of the server's lists are all kept"
 	expect(Object.keys(kept())).toHaveLength(39);
 });
 
-test("a turn from before recording is on, or before the attach, stays out when its thread goes on", async () => {
-	const { records, look, settlesAs } = bench({ isRecording: false });
+test("a turn its server ran before the bench started, or before the attach, stays out when its thread goes on", async () => {
+	const { records, look, settlesAs } = bench({ isBenchUp: false });
 	runStarted("before-attach", "ana", -5);
 	runEnded("before-attach", -4);
-	runStarted("not-recording", "ana", 1);
-	runEnded("not-recording", 2);
+	runStarted("before-bench", "ana", 1);
+	runEnded("before-bench", 2);
 	await look(3);
 	nowS = 4;
 	records.recordings.start();

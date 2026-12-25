@@ -86,7 +86,7 @@ test("find lists the calls whose answer holds the text before any request hit, w
 	expect(answer.text).toContain("in answer");
 	expect(answer.text).not.toContain("0001");
 	expect(answer.next[0]).toContain("show application/r1/0002:response");
-	expect(answer.data).toMatchObject({ scope: { run: "application/r1" } });
+	expect(answer.data).toMatchObject({ scope: "application/r1" });
 	const request2 = await findVerb(
 		context,
 		request("find", ["Brief: 20 years of"], { in: "application/r1" }),

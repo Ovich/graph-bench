@@ -3,7 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
-import { needsExampleGraph } from "./example-graph";
+import { needsExampleGraph, showGraph } from "./example-graph";
 
 // The Graph tool on a review run (see-graph#D26, US3): drawn from /graph, `approve` lit interrupted, the resume line shown.
 // Needs a served example: GBENCH_EXAMPLE_JS or GBENCH_EXAMPLE_PY (see-graph#D36).
@@ -47,7 +47,6 @@ for (const [graphId, url] of examples) {
 		// stopped after the test, a timed-out one too: its own body is abandoned there
 		stopBench = () => gbench("--stop");
 		expect(gbench("attach", url as string).exit).toBe(0);
-		expect(gbench("record", "on").exit).toBe(0);
 		// a first run with no cap set goes only on a yes (CLI decision 2)
 		const ran = gbench(
 			"run",
@@ -66,7 +65,8 @@ for (const [graphId, url] of examples) {
 			data: { url: string };
 		};
 		await page.goto(opened.data.url);
-		await page.getByTestId(`sidebar-graph-${graphId}`).click();
+		await showGraph(page, graphId);
+		await page.keyboard.press("n");
 		await expect(page.getByTestId("graph-picture")).toBeVisible();
 		await expect(page.locator('[data-node="draft"]')).toBeVisible();
 		await expect(page.locator('[data-node="approve"]')).toHaveAttribute(

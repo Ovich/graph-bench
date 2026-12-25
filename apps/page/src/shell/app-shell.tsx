@@ -1,3 +1,4 @@
+import type { RangeAnswer, ServerCaptureState } from "@graph-bench/contracts";
 import {
 	type CSSProperties,
 	useEffect,
@@ -6,6 +7,7 @@ import {
 	useState,
 } from "react";
 import {
+	isGraphPlace,
 	isLabPlace,
 	type LabPlace,
 	newestActOf,
@@ -13,7 +15,8 @@ import {
 	placeOf,
 	usePageAttention,
 } from "../attention";
-import type { OpenRun } from "../calls";
+import { CallsTool } from "../calls";
+import { ClientTool, type StateWriteLink } from "../client";
 import { SpendingCapLine } from "../cost";
 import { LABS_ADDRESS } from "../experiment";
 import { keyInAddress, useBrowserHistory } from "../lib/browser-history";
@@ -28,9 +31,8 @@ import {
 import { localTimeOf } from "../lib/local-time";
 import { useBeat } from "../lib/pulse";
 import { TopLineEndGiven } from "../lib/top-line-end";
-import { NotRecordingBanner } from "../recording";
-import { RunPicker } from "../runs";
-import { useRunStore } from "../store";
+import { openedKeyOf, type RangeReading, TODAY } from "../runs";
+import { StoreTool } from "../store";
 import { useThemeToggle } from "../theme";
 import { ActivityPanel } from "./activity-panel";
 import { withAppRunRows } from "./activity-runs";
@@ -38,35 +40,39 @@ import { SILENCE_SAID_AFTER_MS } from "./bench-connection";
 import { ExperimentsPane, isCallLabsAddress } from "./experiments-pane";
 import { GatheredBanner } from "./gathered-banner";
 import { notServedGraphsOf } from "./graph-mark-words";
-import { GraphScreen } from "./graph-screen";
+import { GraphsFilter } from "./graphs-filter";
 import { graphsShown } from "./graphs-once";
 import {
 	type HistoryPlace,
 	historyKeyOf,
 	historyPlaceOf,
 	historyPlaceOfKey,
+	type RunsAsked,
 } from "./history-place";
 import { AddressBar, AddressField, GraphSwitcher } from "./keyboard-places";
-import { landingPlaceOf } from "./landing-place";
+import { landingPlaceOf, newestRunOf } from "./landing-place";
 import { MenuEdge } from "./menu-edge";
 import { useMenuWidth } from "./menu-width";
-import { addressFrom, type HeldPlaces } from "./page-address";
-import { usePageTool } from "./page-tools";
+import { NothingToShow } from "./nothing-to-show";
+import { OneRunView, useOneRunPlace } from "./one-run-view";
+import { addressFrom, RUNS_ADDRESS } from "./page-address";
+import { isOverRange, usePageTool } from "./page-tools";
 import { Rail } from "./rail";
 import { RestartedBanner } from "./restarted-banner";
-import { RunHeader } from "./run-header";
+import { RunPane } from "./run-pane";
+import { RunsHeader } from "./runs-header";
 import { useBenchConnection } from "./use-bench-connection";
 import { useLiveSeq } from "./use-live-seq";
 import { useOpenedPlace } from "./use-opened-place";
 import { useRestartSeen } from "./use-restart-seen";
-import { useRunState } from "./use-run-channels";
-import { useShownGraph } from "./use-shown-graph";
+import { useRunsPage } from "./use-runs-page";
+import { serverOf, useShownGraph } from "./use-shown-graph";
 
 import "./app-shell.css";
 import { Loading } from "../lib/loading";
 import { useRailFolded } from "./use-rail-folded";
 
-/** The page's frame: the rail (project, recording, the Experiments entry, graphs), one header line (graph, run, tools, the run's facts), the tool, the foot (Activity, the address). */
+/** The page's frame: the rail (project, Runs, Experiments), one header line (the time and the graphs shown, the tools, what is shown in figures), the tool, the foot (Activity, the address). */
 export function AppShell() {
 	const liveSeq = useLiveSeq();
 	const { lastState, disconnected, silentMs, answeredAt, pollNow } =
@@ -91,42 +97,69 @@ export function AppShell() {
 		placeAtLoad?.address,
 	);
 	const labPlace = labPlaceShown(page.shown);
-	const graphPlace =
-		page.shown && !isLabPlace(page.shown) ? page.shown : undefined;
 	const [tool, setTool] = usePageTool(placeAtLoad?.tool);
+	const [linkProblem, setLinkProblem] = useState<string>();
+	/** What could not be opened, the page going elsewhere for it: the bar's words stay. */
+	const keepSaid = useRef(false);
+	const runs = useRunsPage({
+		shown: page.shown,
+		show,
+		tool,
+		askedAtLoad: placeAtLoad?.asked,
+		liveSeq,
+		answeredAt,
+		onProblem: (words, isLeft) => {
+			keepSaid.current = isLeft;
+			setLinkProblem(words);
+		},
+		runPane: (run) => (
+			<RunPane
+				key={`${run.graphId}/${run.name}`}
+				graphId={run.graphId}
+				run={run.name}
+				liveSeq={liveSeq}
+				onOpen={(graphId, name, call) =>
+					call
+						? goTo({ graphId, run: name, call })
+						: runs.place.onOpenRun({ graphId, name })
+				}
+			/>
+		),
+	});
+	const { asked, at } = runs;
+	/** A graph named with no run: the Graph view's to draw. */
+	const graphPlace =
+		page.shown && isGraphPlace(page.shown) ? page.shown : undefined;
+	const isGraphAlone = graphPlace !== undefined && !graphPlace.run;
+	useEffect(() => {
+		if (isGraphAlone && tool !== "graph") show({ runs: true });
+	});
+	const onePlace = useOneRunPlace({ graphPlace, tool, runs });
 	const shown = useShownGraph({
-		place: graphPlace,
+		place: onePlace,
 		graphs,
 		lastState,
 		liveSeq,
-		tool,
-		setTool,
 	});
 	const openLab = (lab: string) => show({ lab });
-	// the shown graph's runs, when the list read holds all of them (it is the newest few): a typed run missing from it does not exist
-	const shownRunCount = graphs.find(
-		(graph) => graph.graph_id === graphPlace?.graphId,
-	)?.runCount;
-	const runsHeldWhole =
-		graphPlace &&
-		shown.view.runsRead &&
-		shownRunCount !== undefined &&
-		shown.view.runs.length >= shownRunCount
-			? {
-					graphId: graphPlace.graphId,
-					names: shown.view.runs.map((run) => run.name),
-				}
-			: undefined;
 	/** A place named from elsewhere: one with a call opens on Calls, unless a page that lists calls is shown. */
-	const goTo = (place: PageAddress) => {
-		show(place);
-		if (!isLabPlace(place) && place.call && tool !== "cost" && tool !== "cache")
+	const goTo = async (place: PageAddress, by?: RunsAsked) => {
+		if (isLabPlace(place)) return show(place);
+		if (!isGraphPlace(place)) return runs.arrive(place, by ?? asked);
+		if (!place.run) {
+			show(place);
+			return setTool("graph");
+		}
+		const isFound = await runs.goToRun({ ...place, run: place.run }, by);
+		if (isFound && place.call && tool !== "cost" && tool !== "cache")
 			setTool("calls");
 	};
 	/** `n` (L-4, G-6): the newest place, as the page lands: the run started last, or the agent's last act when newer. */
 	const goToNewest = (newestLine: PageAddress | undefined) => {
 		const newest = landingPlaceOf(lastState, rows) ?? newestLine;
-		if (newest) goTo(newest);
+		if (newest && !isLabPlace(newest))
+			runs.goToNewest(newestRunOf(lastState?.runs ?? [])?.startedAt);
+		else if (newest) show(newest);
 	};
 	// G-7: the foot says the app's own runs among the acts, newest last, so its line is the turn's newest run
 	const footRows = useMemo(
@@ -141,52 +174,45 @@ export function AppShell() {
 	const menuWidth = useMenuWidth();
 	const agentAt = newestAct && placeOf(newestAct);
 	const beat = useBeat(liveSeq);
-	// Back and Forward move through the human's moves (D36).
-	// a link that names nothing keeps the page where it is, and says so at the bar, as a typed address does
-	const [linkProblem, setLinkProblem] = useState<string>();
+	// Back and Forward move through the human's moves (D36), the runs asked for among them.
 	const restore = (place: HistoryPlace) => {
-		if (place.address) {
-			if (!isLabPlace(place.address) && place.tool)
-				shown.keepTool(place.address.graphId);
-			show(place.address);
-		}
-		if (place.tool) setTool(place.tool);
+		const { address, tool: named } = place;
+		if (address && isLabPlace(address)) return show(address);
+		if (named) setTool(named);
+		// a graph with no run, in a view of every graph's runs: that graph's
+		if (address && isGraphPlace(address) && !address.run && named !== "graph")
+			return runs.arrive(
+				{ runs: true },
+				{ range: place.asked?.range ?? TODAY, graphs: [address.graphId] },
+			);
+		if (place.asked) runs.arrive(address ?? { runs: true }, place.asked);
+		else if (address) void goTo(address);
 	};
-	/** The landing the page goes to when the link it was opened at names nothing: the bar's words stay. */
-	const keepSaid = useRef(false);
-	const followLink = (key: string, held?: HeldPlaces) => {
+	// a link that names nothing keeps the page where it is, and says so at the bar, as a typed address does
+	const followLink = (key: string) => {
 		const reading = addressFrom(
 			key,
 			projectName,
 			graphs.map((graph) => graph.graph_id),
-			held,
 		);
 		if ("problem" in reading) {
-			// L-a: an address kept from records since gone lands on the newest recorded run, said quietly at the bar
+			// L-a: an address kept from records since gone lands where a new visit does, said quietly at the bar
 			const instead = landingPlaceOf(lastState, rows);
-			if (instead) {
+			if (instead && !page.shown) {
 				keepSaid.current = true;
 				show(instead);
 			}
-			return setLinkProblem(
-				`${key}: ${reading.problem}${instead && !isLabPlace(instead) && instead.run ? "; the newest run shown" : ""}`,
-			);
+			return setLinkProblem(`${key}: ${reading.problem}`);
 		}
-		keepSaid.current = false;
 		setLinkProblem(undefined);
-		restore({ address: reading.goTo });
+		void goTo(reading.goTo);
 	};
-	// L-5: the run shown is in the hash even where the page chose it, so a reload keeps it
-	const placeWithRun =
-		graphPlace && !graphPlace.run && shown.runName
-			? { ...graphPlace, run: shown.runName }
-			: page.shown;
 	useBrowserHistory<HistoryPlace>(
-		historyPlaceOf(placeWithRun, tool),
+		historyPlaceOf(page.shown, tool, asked),
 		historyKeyOf,
 		historyPlaceOfKey,
 		restore,
-		(key) => followLink(key),
+		followLink,
 	);
 	// the link the page was opened at, once the graphs it may name are read
 	const atLoad = useRef(keyInAddress());
@@ -194,31 +220,9 @@ export function AppShell() {
 		const key = atLoad.current;
 		if (key === undefined || !lastState) return;
 		atLoad.current = undefined;
-		const known = historyPlaceOfKey(key)?.address;
-		if (!known) followLink(key);
-		// L-a: a place the page wrote, its graph since gone, is followed as its words, so it lands as a link does
-		else if (
-			!isLabPlace(known) &&
-			!graphs.some((graph) => graph.graph_id === known.graphId)
-		)
-			followLink([known.graphId, known.run].filter(Boolean).join("/"));
-	});
-	// L-5: a run the address named at load, its graph still here, the run read and answered by none: it is gone, and
-	// lands as a gone address does (L-a)
-	const runAtLoad = useRef(placeAtLoad?.address);
-	useEffect(() => {
-		const named = runAtLoad.current;
-		if (!named || isLabPlace(named) || !named.run) return;
-		if (!lastState || named.graphId !== graphPlace?.graphId) return;
-		if (shown.runReading) return;
-		runAtLoad.current = undefined;
-		if (!shown.shownRun && shown.runName === named.run)
-			followLink(`${named.graphId}/${named.run}`, {
-				shownRuns: {
-					graphId: named.graphId,
-					names: shown.view.runs.map((run) => run.name),
-				},
-			});
+		const known = historyPlaceOfKey(key);
+		if (!known?.address) followLink(key);
+		else if (isGraphPlace(known.address) && !known.address.run) restore(known);
 	});
 	// the bar says it until the page goes elsewhere
 	// biome-ignore lint/correctness/useExhaustiveDependencies: once each time the place changes.
@@ -228,47 +232,81 @@ export function AppShell() {
 	}, [page.shown]);
 	const shownAddress = labPlace
 		? historyKeyOf({ address: labPlace })
-		: [graphPlace?.graphId, shown.runName, shown.openedCall]
-				.filter(Boolean)
-				.join("/");
-	const runState = useRunState(
-		graphPlace?.graphId ?? "",
-		graphPlace ? shown.shownRun?.name : undefined,
-		liveSeq,
-	);
-	const runStore = useRunStore(
-		graphPlace?.graphId ?? "",
-		graphPlace ? shown.shownRun?.name : undefined,
-		liveSeq,
-	);
+		: graphPlace
+			? [graphPlace.graphId, graphPlace.run, graphPlace.call]
+					.filter(Boolean)
+					.join("/")
+			: RUNS_ADDRESS;
 	/** The run shown, without the Client row State was opened from. */
 	const runPlace = () => ({
-		graphId: graphPlace?.graphId ?? "",
+		graphId: onePlace?.graphId ?? "",
 		run: shown.runName,
 		...(shown.openedCall ? { call: shown.openedCall } : {}),
 	});
 	// from one page of the run to another: the thing is opened there first, then the page; Back undoes both at once
 	const goToCall = (call: string) => {
-		show({ ...runPlace(), call });
+		runs.arrive({ ...runPlace(), call }, asked);
 		setTool("calls");
-	};
-	// L-6: a nested run and the run it is nested in lead to each other; a call named there opens in Calls
-	const followNesting: OpenRun = (graphId, run, call) => {
-		show(call ? { graphId, run, call } : { graphId, run });
-		if (call) setTool("calls");
 	};
 	const goToNode = (node: string, task?: string) => {
 		const opened: GraphOpened = { node, task, call: shown.openedCall };
-		keep(graphKeyOf(graphPlace?.graphId ?? "", shown.runName ?? ""), opened);
+		keep(graphKeyOf(onePlace?.graphId ?? "", shown.runName ?? ""), opened);
 		show(runPlace());
 		setTool("graph");
 	};
 	const goToStep = (step: number, channel?: string) => {
 		const opened: StateOpened = { step, channel: channel ?? null };
-		keep(stateKeyOf(graphPlace?.graphId ?? "", shown.runName ?? ""), opened);
+		keep(stateKeyOf(onePlace?.graphId ?? "", shown.runName ?? ""), opened);
 		show(runPlace());
 		setTool("state");
 	};
+	/** Client's `change` row to the state write it names: State opens there (one-design#D4). */
+	const goToStateWrite = ({
+		graphId,
+		run,
+		channel,
+		step,
+		row,
+	}: StateWriteLink) => {
+		keep(stateKeyOf(graphId, run), { step, channel } satisfies StateOpened);
+		show({ graphId, run, fromClient: { channel, step, row } });
+		setTool("state");
+	};
+	/** Back to the row State was opened from. */
+	const backToClient = () => {
+		if (at?.fromClient)
+			keep(
+				openedKeyOf("client", at.graphId, at.run),
+				`${at.graphId}/${at.run}/client/out/${at.fromClient.row}`,
+			);
+		setTool("client");
+	};
+	const notServed = useMemo(() => notServedGraphsOf(lastState), [lastState]);
+	const captureKey = JSON.stringify(
+		graphs.map(({ graph_id }) => [
+			graph_id,
+			serverOf(lastState, graph_id)?.capture,
+		]),
+	);
+	const captureOf = useMemo(() => {
+		const states = new Map(
+			JSON.parse(captureKey) as [string, ServerCaptureState | undefined][],
+		);
+		return (graphId: string) => states.get(graphId);
+	}, [captureKey]);
+	const nothingToShow = runs.answer?.runs.length === 0 && !isGraphAlone && (
+		<NothingToShow
+			asked={asked}
+			answer={runs.answer as RangeAnswer<never>}
+			hasRuns={(lastState?.runs.length ?? 0) > 0}
+			hasGraphs={graphs.length > 0}
+			onAsked={runs.ask}
+		/>
+	);
+	const isRunsShown = page.shown !== undefined && !labPlace;
+	/** `g`: from graph to graph where one is drawn; elsewhere, which graphs' runs are shown. */
+	const isSwitching =
+		opened.place === "graphs" && (tool === "graph" || !isRunsShown);
 	return (
 		<TopLineEndGiven
 			value={lastState && <SpendingCapLine spending={lastState.spending} />}
@@ -288,12 +326,13 @@ export function AppShell() {
 					Skip to the content
 				</button>
 				<CellOverflow />
-				{opened.place === "graphs" && (
+				{isSwitching && (
 					<GraphSwitcher
 						graphs={graphs}
+						ran={runs.answer?.graphs.map(({ graphId }) => graphId) ?? []}
 						marks={page.marks}
-						notServed={notServedGraphsOf(lastState)}
-						onGo={(graphId) => show({ graphId })}
+						notServed={notServed}
+						onGo={(graphId) => void goTo({ graphId })}
 						onClose={opened.close}
 					/>
 				)}
@@ -304,53 +343,47 @@ export function AppShell() {
 					onToggleTheme={toggleTheme}
 					folded={rail.folded}
 					onFold={rail.toggle}
+					onRunsShown={isRunsShown}
+					onRuns={() => !isRunsShown && show({ runs: true })}
 					onLabs={labPlace !== undefined}
 					onExperiments={() => show({ lab: "" })}
 					onCallLabsShown={isCallLabsAddress(labPlace?.lab)}
 					onCallLabs={() => show({ lab: LABS_ADDRESS })}
 					marks={page.marks}
-					shownGraph={graphPlace?.graphId}
-					onShow={(graphId) => show({ graphId })}
-					onGraphs={opened.openGraphs}
 					agentAt={agentAt}
 					beat={beat}
 				/>
 				<MenuEdge width={menuWidth.width} onWidth={menuWidth.choose} />
-				{graphPlace && (
-					<RunHeader
-						graphName={graphPlace.graphId}
-						run={shown.shownRun}
-						runName={shown.runName}
-						failedCalls={shown.failedCalls}
-						runState={runState}
-						onOpenCall={goToCall}
-						onFollowNesting={followNesting}
-						liveSeq={liveSeq}
-						tool={tool}
-						onGraphs={opened.openGraphs}
-						onTool={(next) => {
-							// leaving State and Client drops the Client row State was opened from
-							if (
-								graphPlace.fromClient &&
-								next !== "state" &&
-								next !== "client"
-							)
-								show({ graphId: graphPlace.graphId, run: shown.runName });
-							setTool(next);
-						}}
-						runPicker={
-							<RunPicker
-								reading={!shown.view.runsRead}
-								readProblem={shown.view.runsProblem}
-								runs={shown.pickableRuns}
-								runCount={shownRunCount}
-								thread={runState}
-								picked={shown.runName}
-								open={shown.shownRun}
-								liveSeq={liveSeq}
-								onPick={(graphId, run) => show({ graphId, run })}
+				{isRunsShown && (
+					<RunsHeader
+						range={asked.range}
+						onRange={(range) => runs.ask({ ...asked, range })}
+						graphs={
+							<GraphsFilter
+								ran={runs.answer?.graphs}
+								state={lastState}
+								marks={page.marks}
+								kept={asked.graphs}
+								onKept={(kept) => runs.ask({ ...asked, graphs: kept })}
+								isOpen={
+									opened.place === "filter" ||
+									(opened.place === "graphs" && !isSwitching)
+								}
+								onOpen={(isOpen) =>
+									isOpen ? opened.openFilter() : opened.close()
+								}
 							/>
 						}
+						kept={asked.graphs}
+						tool={tool}
+						onTool={(next) => {
+							// leaving State and Client drops the Client row State was opened from
+							if (at?.fromClient && next !== "state" && next !== "client")
+								show({ graphId: at.graphId, run: at.run });
+							setTool(next);
+						}}
+						totals={runs.answer?.totals}
+						onNext={runs.goToNext}
 					/>
 				)}
 				<main
@@ -358,10 +391,6 @@ export function AppShell() {
 					ref={content}
 					tabIndex={-1}
 				>
-					{/* a lab's sends are kept, recording or not */}
-					{lastState && !lastState.recording.on && !labPlace && (
-						<NotRecordingBanner keptBefore={lastState.runs.length > 0} />
-					)}
 					{!disconnected && silentMs >= SILENCE_SAID_AFTER_MS && (
 						<div className="banner" role="status" data-testid="silent-banner">
 							No answer from the bench for {Math.floor(silentMs / 60_000)} min:
@@ -399,34 +428,58 @@ export function AppShell() {
 							instance={lastState}
 						/>
 					)}
-					{graphPlace && (
-						<GraphScreen
-							graphId={graphPlace.graphId}
+					{isRunsShown && nothingToShow}
+					{isRunsShown && !nothingToShow && tool === "calls" && (
+						<div className="toolwrap">
+							<CallsTool
+								place={runs.place}
+								range={runs.range as RangeReading<"calls">}
+								liveSeq={liveSeq}
+								captureOf={captureOf}
+								onOpen={(call) =>
+									call
+										? show(call)
+										: at && show({ graphId: at.graphId, run: at.run })
+								}
+								onOpenLab={openLab}
+								onOpenClient={() => setTool("client")}
+							/>
+						</div>
+					)}
+					{isRunsShown && !nothingToShow && tool === "client" && (
+						<div className="toolwrap">
+							<ClientTool
+								place={runs.place}
+								range={runs.range as RangeReading<"client">}
+								liveSeq={liveSeq}
+								onOpenStateWrite={goToStateWrite}
+							/>
+						</div>
+					)}
+					{isRunsShown && !nothingToShow && tool === "store" && (
+						<div className="toolwrap">
+							<StoreTool
+								place={runs.place}
+								range={runs.range as RangeReading<"store">}
+								liveSeq={liveSeq}
+								onOpenCall={(call) => {
+									runs.arrive(call, asked);
+									setTool("calls");
+								}}
+							/>
+						</div>
+					)}
+					{isRunsShown && !nothingToShow && !isOverRange(tool) && (
+						<OneRunView
+							place={onePlace}
+							problem={runs.range.problem}
 							shown={shown}
 							liveSeq={liveSeq}
 							tool={tool}
-							store={runStore}
-							onOpenLab={openLab}
 							onGoToCall={goToCall}
 							onGoToNode={goToNode}
 							onGoToStep={goToStep}
-							onOpenRun={(run) => show({ graphId: graphPlace.graphId, run })}
-							onFollowNesting={followNesting}
-							onOpenClient={() => setTool("client")}
-							fromClient={graphPlace.fromClient}
-							onOpenStateWrite={(link) => {
-								keep(stateKeyOf(graphPlace.graphId, shown.runName ?? ""), {
-									step: link.step,
-									channel: link.channel,
-								} satisfies StateOpened);
-								show({
-									graphId: graphPlace.graphId,
-									run: shown.runName,
-									fromClient: link,
-								});
-								setTool("state");
-							}}
-							onBackToClient={() => setTool("client")}
+							onOpenClient={backToClient}
 							onOpenCall={(call) =>
 								shown.shownRun &&
 								show({
@@ -444,7 +497,7 @@ export function AppShell() {
 				<ActivityPanel
 					rows={footRows}
 					newSeen={page.newSeen}
-					onGo={goTo}
+					onGo={(place) => void goTo(place)}
 					onGoNewest={goToNewest}
 					beat={beat}
 					stopped={disconnected}
@@ -453,13 +506,13 @@ export function AppShell() {
 							<AddressField
 								projectName={projectName}
 								graphIds={graphs.map((graph) => graph.graph_id)}
-								held={{ shownRuns: runsHeldWhole }}
-								onGo={goTo}
+								onGo={(place) => void goTo(place)}
 								onClose={opened.close}
 							/>
 						) : (
 							<AddressBar
 								address={[projectName, shownAddress].join("/")}
+								isAgents={shownAddress !== RUNS_ADDRESS}
 								problem={linkProblem}
 								onOpen={opened.openAddress}
 							/>

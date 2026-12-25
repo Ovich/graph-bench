@@ -1,9 +1,11 @@
-// G-5: the run's calls are counted once, the header and the Calls page alike: from the rows once they are read, from the
-// run's own read until then; never 0 while the rows are being read.
+// G-5: a run's calls are counted once, whatever shows them: from the rows once they are read, from the run's own read until
+// then; the Calls view says no count while it reads.
 import { expect, test } from "bun:test";
 import type { CallRow, RunDetail } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CallsTool } from "../calls";
+import { callsDrawn, STANDS } from "../calls/calls-tool.fixture";
+import { rangeRun } from "./range.fixture";
 import { runCountedFromRows } from "./run-calls-count";
 
 const run = {
@@ -49,24 +51,17 @@ test("rows not read yet: the run's own read stands", () => {
 	expect(runCountedFromRows(undefined, [], false)).toBeUndefined();
 });
 
-test("the Calls page's count is the header's: its rows' while read, the run's while they are read, never 0 then", () => {
+test("the Calls view's count is its rows' model calls; while they are read it says so, never 0", () => {
 	const reading = renderToStaticMarkup(
-		<CallsTool
-			run={{ ...run, calls: 4 }}
-			rows={[]}
-			rowsReading
-			onOpen={() => {}}
-		/>,
+		<CallsTool place={STANDS} range={{}} liveSeq={0} onOpen={() => {}} />,
 	);
-	expect(reading).toContain(">4<");
-	expect(reading).not.toMatch(/>0<\/[^>]+>\s*<[^>]+>calls/);
-	const read = renderToStaticMarkup(
-		<CallsTool
-			run={runCountedFromRows(run, fourModelCallsAndATool, true) as RunDetail}
-			rows={fourModelCallsAndATool}
-			onOpen={() => {}}
-		/>,
+	expect(reading).toContain('data-testid="range-reading"');
+	expect(reading).not.toContain(">0<");
+	const read = callsDrawn(
+		[rangeRun(1, { calls: 4 })],
+		() => fourModelCallsAndATool,
 	);
 	expect(read).toContain("model calls");
 	expect(read).toContain(">4<");
+	expect(read).toContain(">4 calls<");
 });

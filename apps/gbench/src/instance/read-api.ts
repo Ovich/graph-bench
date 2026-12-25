@@ -55,8 +55,6 @@ interface ReadApiOptions {
 		records: Records;
 		discovery: Pick<AttachedGraphs, "assistantOf">;
 	}[];
-	/** The switch over the checkouts in use; these records' own when not given. */
-	recording?: InstanceState["recording"];
 	/** The port the start command names, while nothing is attached. */
 	startPort?: number;
 	instance: InstanceState["instance"];
@@ -333,7 +331,7 @@ export function stateOf(options: ReadApiOptions): InstanceState {
 		activity: records.activity
 			.tail(ACTIVITY_TAIL_SIZE)
 			.map((row) => placedRow({ records }, row)),
-		recording: options.recording ?? Recording.switchOf(records),
+		recording: Recording.switchOf(records),
 		...spendingField(records),
 		...experimentsField(records),
 		...gatheredField(records),
@@ -373,37 +371,16 @@ function spendingField(records: Records): Pick<InstanceState, "spending"> {
 	return spending ? { spending } : {};
 }
 
-/** Most runs one recording lists in the selector. */
-const RECORDING_RUNS_MOST = 500;
-
-/**
- * `GET /api/runs?graph=<id>`: a graph's newest runs, each summed (the run's own tools read them);
- * `GET /api/runs?recording=<id>`: one recording's runs as the selector lists them, stored fields only (recording#D7).
- */
-export function runsResponse(records: Records, url: URL): Response {
-	const graphId = url.searchParams.get("graph") ?? undefined;
-	const recording = url.searchParams.get("recording");
-	if (recording !== null)
-		return Response.json(
-			records.runs
-				.listings({
-					recording: Number(recording),
-					...(graphId ? { graphId } : {}),
-					limit: RECORDING_RUNS_MOST,
-				})
-				.map(listingOf(records)),
-		);
-	return Response.json(
+/** `GET /api/runs?graph=<id>`: a graph's newest runs, each summed (the run's own tools read them). */
+export const runsResponse = (records: Records, url: URL): Response =>
+	Response.json(
 		records.runs
-			.heads({ graphId, limit: NEWEST_RUNS_SIZE })
+			.heads({
+				graphId: url.searchParams.get("graph") ?? undefined,
+				limit: NEWEST_RUNS_SIZE,
+			})
 			.map((run) => runSummaryOf(records, run)),
 	);
-}
-
-/** `GET /api/recordings` (recording#D2): every recording, newest first; read when the selector opens. */
-export function recordingsResponse(records: Records): Response {
-	return Response.json(Recording.summaries(records));
-}
 
 export function runDetailResponse(
 	records: Records,

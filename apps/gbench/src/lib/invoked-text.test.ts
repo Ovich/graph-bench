@@ -63,7 +63,7 @@ test("V3-18: the page's status says its restart lines in the form the bench was 
 		"capture on · hook of an older gbench: restart the server: gbench record -- npx @langchain/langgraph-cli dev";
 	const status = invokedStatusOf(
 		{
-			recording: "recording: off · gbench record on",
+			recording: "case tags: failed · gbench record",
 			storeCapture: "store capture: on",
 			servers: {
 				"http://127.0.0.1:2024": { state: "up", capture: restart },
@@ -77,6 +77,6 @@ test("V3-18: the page's status says its restart lines in the form the bench was 
 	expect(status.servers["http://127.0.0.1:2024"]?.capture).toEndWith(
 		`${NPX} record -- npx @langchain/langgraph-cli dev`,
 	);
-	expect(status.recording).toBe(`recording: off · ${NPX} record on`);
+	expect(status.recording).toBe(`case tags: failed · ${NPX} record`);
 	expect(status.servers["http://127.0.0.1:2024"]?.state).toBe("up");
 });

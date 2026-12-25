@@ -65,10 +65,9 @@ test("two checkouts each attach the same graph from their own server", () => {
 	expect(b.graphs.languageOf("agent")).toBe("js");
 });
 
-test("T15b: one recording for the project, whichever checkout switched it on, the runs of every checkout in it", () => {
+test("T15b: one recording for the project, the runs of every checkout in it", () => {
 	const { a, b, main, linked, project } = twoCheckouts();
 	const ofA = a.recordings.start();
-	expect(b.recordings.start().id).toBe(ofA.id);
 	expect(b.recordings.current()?.id).toBe(ofA.id);
 	a.runs.create({
 		...run("r1", main, "2026-12-01T00:00:01Z"),

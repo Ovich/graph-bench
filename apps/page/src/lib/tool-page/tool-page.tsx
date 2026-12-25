@@ -25,8 +25,6 @@ export function ToolPage<Item>(props: {
 	/** Enter in the filter. */
 	onFilterEnter?: () => void;
 	extra?: ReactNode;
-	/** The filter before `extra`, as the Store's prototype draws its bar (D1-1). */
-	filterFirst?: boolean;
 	/** What the filter leaves, in the order shown: the order the arrows step through. */
 	items: (filter: string) => Item[];
 	keyOf: (item: Item) => string;
@@ -44,7 +42,11 @@ export function ToolPage<Item>(props: {
 		title: (item: Item) => ReactNode;
 		body: (item: Item, filter: string) => ReactNode;
 	};
-	children: (shown: Item[], filter: string) => ReactNode;
+	children: (
+		shown: Item[],
+		filter: string,
+		clearFilter: () => void,
+	) => ReactNode;
 }) {
 	const { opened, onOpen, keyOf, pane } = props;
 	const [told, tell] = useState<PaneSteps>();
@@ -61,9 +63,8 @@ export function ToolPage<Item>(props: {
 			onFilter={props.onFilter}
 			onFilterEnter={props.onFilterEnter}
 			extra={props.extra}
-			filterFirst={props.filterFirst}
 		>
-			{(filter) => {
+			{(filter, clearFilter) => {
 				const shown = props.items(filter);
 				const openedKey = opened && keyOf(opened);
 				const at = shown.findIndex((item) => keyOf(item) === openedKey);
@@ -97,7 +98,7 @@ export function ToolPage<Item>(props: {
 							)
 						}
 					>
-						{props.children(shown, filter)}
+						{props.children(shown, filter, clearFilter)}
 					</SideBySide>
 				);
 			}}

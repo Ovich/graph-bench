@@ -102,6 +102,9 @@ body:has(.app) {
 	padding: 4px 2px 4px 8px;
 	box-sizing: border-box;
 }
+.rail-project .menu-name {
+	display: block;
+}
 .rail-project b {
 	flex: 1;
 	min-width: 0;
@@ -133,32 +136,6 @@ body:has(.app) {
 .rail-icon:hover {
 	background: var(--line);
 	color: var(--ink);
-}
-.rail .recbar {
-	display: contents;
-}
-.rail .rectog {
-	margin-left: 4px;
-	height: 24px;
-	padding: 0 4px;
-	gap: 6px;
-	border-color: transparent;
-	border-radius: var(--r);
-	background: none;
-	color: var(--mute);
-	font: var(--t2) var(--sans);
-}
-.rail .rectog:hover {
-	background: var(--line);
-	border-color: transparent;
-}
-.rail .rectog.on {
-	color: var(--ink);
-	border-color: transparent;
-}
-.rail .rechookerr {
-	padding: 0 8px;
-	font: var(--t2) var(--sans);
 }
 .rail-x {
 	position: relative;
@@ -211,13 +188,7 @@ body:has(.app) {
 	border-radius: 50%;
 	box-shadow: 0 0 0 2px var(--bar);
 }
-/* where the agent is: beside the name; on the narrow rail under the icon, the marks above it */
-.rail-words:has(+ .pulse),
-.rail .g .gname:has(+ .pulse) {
-	flex: 0 1 auto;
-}
-.rail-words + .pulse,
-.gname + .pulse {
+.rail-words + .pulse {
 	margin: 0 auto 0 -2px;
 }
 .rail-flag.waiting {
@@ -237,19 +208,6 @@ span.rail-flag.waiting {
 .rail-flag.gmark.running {
 	background: var(--bar);
 }
-.rail-graphs {
-	display: none;
-}
-/* the graphs' own group: its heading, the switch that records their runs, the graphs */
-.rail-group {
-	display: flex;
-	flex-direction: column;
-	flex: 1;
-	min-height: 0;
-	margin-top: 14px;
-	padding-top: 10px;
-	border-top: 1px solid var(--line);
-}
 .rail-head {
 	margin: 0;
 	padding: 0 8px;
@@ -258,87 +216,14 @@ span.rail-flag.waiting {
 	text-transform: uppercase;
 	color: var(--faint);
 }
-/* the switch on a line of its own: nothing goes down as it says how long */
-.rail-graphs-head {
-	display: flex;
-	flex-direction: column;
-	gap: 4px;
-	align-items: flex-start;
-}
 .rail-checkouts h2 {
 	margin-bottom: 4px;
-}
-.rail-list h3 {
-	margin: 12px 0 4px;
-}
-.rail-list {
-	flex: 1;
-	min-height: 0;
-	overflow: auto;
-	margin: 6px -8px 0;
-	padding: 0 8px 12px;
 }
 .rail .empty2 {
 	padding: 8px 6px;
 	font-size: var(--t2);
 	line-height: 1.6;
 	color: var(--faint);
-}
-.rail button.g {
-	display: flex;
-	align-items: center;
-	gap: 7px;
-	width: 100%;
-	min-height: 28px;
-	/* the mark's slot (7px and the gap) sits where the indent was: names stay where they were */
-	padding: 4px 10px 4px 9px;
-	border: 0;
-	border-radius: var(--r);
-	background: none;
-	color: var(--mute);
-	font: var(--t2) var(--mono);
-	text-align: left;
-	cursor: pointer;
-}
-.rail button.g:hover {
-	background: var(--line);
-	color: var(--ink);
-}
-.rail button.g.on {
-	background: var(--sel);
-	color: var(--ink);
-}
-/* a name is never cut: a long one goes on over a second line, whole, broken after an underscore only (T127, V2-12) */
-.rail .g .gname {
-	flex: 1;
-	min-width: 0;
-	overflow-wrap: break-word;
-}
-.rail button.g.dim .gname,
-.rail .g .gstate {
-	color: var(--faint);
-}
-.rail .g .gstate {
-	font: var(--t1) var(--sans);
-}
-.rail-fold > summary {
-	padding: 6px 10px 6px 8px;
-	font: var(--t2) var(--sans);
-	color: var(--faint);
-	cursor: pointer;
-	list-style: none;
-}
-.rail-fold > summary::-webkit-details-marker {
-	display: none;
-}
-.rail-fold > summary::after {
-	content: " ▸";
-}
-.rail-fold[open] > summary::after {
-	content: " ▾";
-}
-.rail-fold > summary:hover {
-	color: var(--ink);
 }
 .gmark {
 	width: 7px;
@@ -398,53 +283,8 @@ span.rail-flag.waiting {
 	container-type: inline-size;
 	container-name: hd;
 }
-.hd-graph {
-	flex: 0 1 auto;
-	min-width: 48px;
-	max-width: 190px;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	padding: 5px 6px;
-	border: 0;
-	border-radius: var(--r);
-	background: none;
-	color: var(--mute);
-	font: 500 var(--t3) var(--mono);
-	cursor: pointer;
-}
-.hd-graph:hover {
-	background: var(--hov);
-	color: var(--ink);
-}
 .hd > .budget {
 	margin-left: 12px;
-}
-.hd-sep,
-.hd-chev {
-	color: var(--faint);
-}
-.hd-chev {
-	font-size: var(--t4);
-	line-height: 1;
-}
-.hd .run-picker {
-	flex: 0 1 auto;
-	min-width: 70px;
-	margin-right: 10px;
-}
-.hd .run-button {
-	min-width: 0;
-	max-width: 220px;
-	overflow: hidden;
-	padding: 5px 6px;
-}
-.hd .run-button b {
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-.hd .run-button .f {
-	font: var(--t2) var(--sans);
-	color: var(--faint);
 }
 .tabs {
 	display: flex;
@@ -478,51 +318,143 @@ span.rail-flag.waiting {
 .tab.on .ic {
 	color: var(--acc);
 }
-.tab .tab-warn {
-	color: var(--wait);
+.hd > .pick {
+	min-width: 84px;
+	max-width: 260px;
+}
+.hd > .pick:nth-of-type(2) {
+	min-width: 108px;
+	max-width: 200px;
+	margin-right: 10px;
 }
 .runfacts {
+	display: flex;
 	flex: none;
-}
-.runfacts-b {
-	display: inline-flex;
 	align-items: center;
-	gap: 12px;
-	height: 30px;
+	gap: 16px;
 	padding: 0 8px;
-	border: 0;
-	border-radius: var(--r);
-	background: none;
 	color: var(--mute);
 	font: var(--t3) var(--sans);
+}
+.rf b {
+	color: var(--ink);
+	font-weight: 600;
+}
+button.rf {
+	padding: 0;
+	border: 0;
+	background: none;
+	font: 600 var(--t3) var(--sans);
 	cursor: pointer;
 }
-.runfacts-b:hover,
-.runfacts-b[aria-expanded="true"] {
-	background: var(--hov);
-	color: var(--ink);
+button.rf:hover {
+	text-decoration: underline;
+	text-underline-offset: 3px;
 }
-.rundetails {
-	position: fixed;
-	top: 46px;
-	right: 12px;
-	z-index: 12;
+.rf-with {
+	display: inline-block;
+	max-width: 220px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	vertical-align: bottom;
+}
+.rf.failed {
+	color: var(--err);
+}
+.rf.waiting {
+	color: var(--wait);
+}
+/* the graphs filter's menu: a graph a line, its mark, its state, its runs, and the way to keep it alone */
+.graphs-menu {
 	width: min(460px, calc(100vw - 80px));
-	border: 1px solid var(--line2);
-	border-radius: var(--rc);
-	background: var(--card);
-	box-shadow: 0 12px 32px rgb(15 20 35 / 0.16);
+}
+.graphs-line {
+	display: flex;
+	align-items: center;
+	border-radius: var(--r);
+}
+.graphs-line:hover {
+	background: var(--hov);
+}
+.graphs-line label {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	padding: 6px 4px 6px 10px;
+	color: var(--ink);
+	font: var(--t2) / 18px var(--mono);
+	cursor: pointer;
+}
+.graphs-line input {
+	flex: none;
+	margin: 0;
+	accent-color: var(--acc);
+}
+.graphs-name {
+	min-width: 0;
+	overflow-wrap: break-word;
 	white-space: normal;
 }
-.rundetails .sumstrip {
+.graphs-line.still label,
+.graphs-line.still .graphs-runs {
+	color: var(--faint);
+}
+.graphs-says {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	color: var(--faint);
+	font: var(--t2) var(--sans);
+	text-overflow: ellipsis;
+}
+.graphs-runs {
+	flex: none;
+	color: var(--mute);
+	font: var(--t2) var(--sans);
+}
+.graphs-line button {
+	flex: none;
+	padding: 6px 10px;
+	border: 0;
+	background: none;
+	color: var(--acc);
+	font: var(--t2) / 18px var(--sans);
+	cursor: pointer;
+}
+.graphs-none {
+	padding: 6px 10px;
+	color: var(--faint);
+	font: var(--t2) var(--sans);
+}
+/* a run opened in the pane: its figures in columns, then what it was given and gave back */
+.run-pane .sumstrip {
 	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
 	gap: 14px 18px;
-	padding: 16px 18px;
+	padding: 0 0 6px;
 	border: 0;
 }
-.rundetails .sumstrip > span {
+.run-pane .sumstrip > span {
 	overflow-wrap: anywhere;
+}
+.run-pane .sumstrip > .err-text {
+	grid-column: 1 / -1;
+}
+.run-pane .err-text code {
+	white-space: pre-wrap;
+}
+.empty-go {
+	display: block;
+	margin: 16px auto 0;
+	padding: 6px 16px;
+	border: 0;
+	border-radius: var(--r);
+	background: var(--acc);
+	color: var(--card);
+	font: 500 var(--t3) var(--sans);
+	cursor: pointer;
 }
 
 /* The sheet */
@@ -860,23 +792,17 @@ button.cl:hover {
 	}
 	.rail-project b,
 	.rail-project .dot,
-	.rail-head,
 	.rail-words,
 	.rail .c,
-	.rail .rect,
-	.rail-list,
+	.rechookerr span,
 	.rail-checkouts,
 	.srvsum > span {
 		display: none;
 	}
-	.rail .rectog,
 	.rail-x {
 		justify-content: center;
 		padding: 0;
 		height: 32px;
-	}
-	.rail-graphs {
-		display: flex;
 	}
 	.rail-flag {
 		display: block;
@@ -903,38 +829,48 @@ button.cl:hover {
 }
 /* Narrow windows, a main size: the header keeps its six names. */
 @media (max-width: 1240px) {
-	.hd-graph {
-		max-width: 130px;
-	}
 	.con .ch .keys {
 		display: none;
 	}
 }
+@container hd (max-width: 1400px) {
+	.runfacts {
+		gap: 12px;
+	}
+	.rf-with {
+		max-width: 120px;
+	}
+	/* `kept` says it, and how many are without on hover */
+	.rf-without {
+		display: none;
+	}
+}
 @container hd (max-width: 1120px) {
-	.tab .ic,
-	.hd .run-button .f {
+	.tab .ic {
 		display: none;
 	}
 	.tab {
 		padding: 0 9px;
 	}
-}
-@container hd (max-width: 900px) {
-	.rf-calls {
+	/* the view says its calls; the figures give way before the tabs, what went wrong last */
+	.runfacts .calls {
 		display: none;
 	}
-	.runfacts-b {
-		gap: 9px;
-		padding: 0 4px;
+}
+@container hd (max-width: 940px) {
+	.runfacts .runs,
+	.runfacts .cost {
+		display: none;
 	}
+}
+@container hd (max-width: 800px) {
+	.runfacts {
+		display: none;
+	}
+}
+@container hd (max-width: 900px) {
 	.tab {
 		padding: 0 7px;
-	}
-	.hd .run-button {
-		max-width: 150px;
-	}
-	.hd-graph {
-		max-width: 120px;
 	}
 }
 /* round 2: a phone's width, the tabs their icons alone (their names on hover and to a reader), never run off */
@@ -972,11 +908,6 @@ button.cl:hover {
 .app:has([data-row]):not(:has([data-inside])) .keys .in-list,
 .app:has(.dt-q) .keys .finds {
 	display: inline;
-}
-.rail .g .c {
-	margin-left: auto;
-	text-align: right;
-	white-space: nowrap;
 }
 /* T26: the bench away: its banner, the try-now at its end; what was last read stays, dimmed (V2-11: never `.split`, the side-by-side grid's, which made it fill the pane) */
 .banner.with-retry {

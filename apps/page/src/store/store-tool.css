@@ -3,7 +3,7 @@
 .store-list .dt-row {
 	grid-template-columns:
 		var(--name) minmax(150px, 1.3fr) minmax(110px, 1fr)
-		minmax(70px, 140px);
+		minmax(70px, 200px);
 	column-gap: 14px;
 }
 @container list (max-width: 700px) {
@@ -21,7 +21,7 @@
 		grid-template-columns: var(--name) minmax(90px, 1fr);
 		column-gap: 10px;
 	}
-	.store-list .store-steps {
+	.store-list :is(.store-steps, .col-runs) {
 		display: none;
 	}
 }
@@ -62,6 +62,43 @@
 	font-style: normal;
 	font-weight: 400;
 	color: var(--faint);
+}
+
+.store-list .col-runs {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--mute);
+}
+.store-list .col-runs small {
+	margin-left: 4px;
+	color: var(--faint);
+	font-size: inherit;
+}
+.store-item-row {
+	content-visibility: auto;
+	contain-intrinsic-size: auto 26px;
+	margin: 0 -8px;
+	padding: 0 8px;
+}
+.store-of-run {
+	margin-bottom: 10px;
+}
+.store-of-run p {
+	margin: 0;
+	color: var(--mute);
+}
+.store-of-run button {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--acc);
+	font: var(--t2) / 26px var(--mono);
+	cursor: pointer;
+}
+.store-of-run button:hover {
+	text-decoration: underline;
+	text-underline-offset: 3px;
 }
 
 /* the steps: one thin line, a mark only where something happened */
@@ -159,38 +196,6 @@ button.store-reads span {
 button.store-reads.more {
 	padding-left: 30px;
 	color: var(--acc);
-}
-
-/* the order the list is in */
-.store-order {
-	display: inline-flex;
-	flex: none;
-	border: 1px solid var(--line2);
-	border-radius: var(--r);
-	overflow: hidden;
-}
-.store-order button {
-	padding: 0 10px;
-	border: 0;
-	background: var(--card);
-	color: var(--mute);
-	font: var(--t2) / 24px var(--sans);
-	white-space: nowrap;
-	cursor: pointer;
-}
-.store-order button + button {
-	border-left: 1px solid var(--line2);
-}
-.store-order button:hover {
-	color: var(--ink);
-}
-.store-order button[aria-pressed="true"] {
-	background: var(--sel);
-	color: var(--ink);
-}
-.store-order button:focus-visible {
-	outline: 2px solid var(--acc);
-	outline-offset: -2px;
 }
 
 /* an item opened */

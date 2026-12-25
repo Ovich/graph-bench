@@ -61,17 +61,16 @@ export function gbenchSession(send: Record<string, string> = {}) {
 		COLUMNS: "200",
 	};
 	let used = false;
-	let recording = false;
+	let started = false;
 	const verbOf = async (
 		args: string[],
 		withSend: boolean,
 	): Promise<VerbResult> => {
 		used = true;
-		// recording#D1: recording is off by default; the flows test what a recorded run keeps, so it is turned on once,
-		// by the call that starts the instance, without the send variables (key-per-send#1251)
-		if (!recording && args[0] !== "--stop") {
-			recording = true;
-			await verbOf(["record", "on"], false);
+		// the call that starts the instance goes without the send variables (key-per-send#1251)
+		if (!started && args[0] !== "--stop") {
+			started = true;
+			await verbOf(["record"], false);
 		}
 		// CLI decision 2: a graph's first run with no cap set goes on the person's yes; these runs are the stand-in's, $0
 		const typed =

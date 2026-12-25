@@ -1,15 +1,15 @@
 // The brief's first line is gbench's version and whether the store capture works here (CLI decision 13); with no graph
-// server running, recording comes first, the server's start line after it as the optional path (store-capture §15).
+// server running, the server's start line comes next (store-capture §15).
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { invokedLine, RECORD_ON_LINE } from "../lib/command-lines";
+import { invokedLine } from "../lib/command-lines";
 import { GBENCH_VERSION } from "../lib/version";
 import { Records } from "../records";
 import { verbRoutes } from "./verb-routes";
 
-test("no server running: the version and store-capture line first, then record on before the server's start", async () => {
+test("no server running: the version and store-capture line first, then the server's start", async () => {
 	const home = mkdtempSync(join(tmpdir(), "gbench-brief-"));
 	const folder = join(home, "project");
 	mkdirSync(folder);
@@ -45,7 +45,6 @@ test("no server running: the version and store-capture line first, then record o
 	);
 	// the person's Activity says what was read, never the version line (V2-18)
 	expect(answer.said).toBe("read the bench's brief");
-	expect(answer.next[0]).toBe(RECORD_ON_LINE);
-	expect(answer.next[1]).toContain("langgraph");
+	expect(answer.next[0]).toContain("langgraph");
 	records.close();
 });

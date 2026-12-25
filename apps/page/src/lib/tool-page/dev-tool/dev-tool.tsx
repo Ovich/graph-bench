@@ -12,6 +12,18 @@ const rowsIn = (root: HTMLElement) =>
 		(row) => row.offsetParent !== null,
 	);
 
+/** The first of these rows the person sees: a long list may be scrolled, and only the part of it in view is drawn. */
+function firstSeen(rows: HTMLElement[]): HTMLElement | undefined {
+	const list = rows[0]?.closest<HTMLElement>(".list");
+	if (!list) return rows[0];
+	const head = list.querySelector<HTMLElement>(".dt-head")?.offsetHeight ?? 0;
+	const box = list.getBoundingClientRect();
+	return (
+		rows.find((row) => row.getBoundingClientRect().top >= box.top + head) ??
+		rows[0]
+	);
+}
+
 /** The focus is nowhere, or on a control of the page's frame (a tab just chosen): the move keys are then the list's. */
 function isFocusElsewhere(tool: HTMLElement | null): boolean {
 	const on = document.activeElement;
@@ -36,11 +48,10 @@ export function DevTool(props: {
 	onFilterEnter?: () => void;
 	/** After the address: the node chips of Cache. */
 	extra?: ReactNode;
-	/** The filter before `extra`, not after it. */
-	filterFirst?: boolean;
 	className?: string;
 	testId?: string;
-	children: (filter: string) => ReactNode;
+	/** `clear` empties the filter, for a page that says nothing matches. */
+	children: (filter: string, clear: () => void) => ReactNode;
 }) {
 	const [filter, setFilter] = useState("");
 	// biome-ignore lint/correctness/useExhaustiveDependencies: told when what is typed changes, whatever the callback.
@@ -66,7 +77,8 @@ export function DevTool(props: {
 	// The first row is in the Tab order, so the rows are reachable with no click first (roving: focus moves by the keys).
 	useEffect(() => {
 		const rows = root.current ? rowsIn(root.current) : [];
-		for (const row of rows) row.tabIndex = row === rows[0] ? 0 : -1;
+		const first = firstSeen(rows);
+		for (const row of rows) row.tabIndex = row === first ? 0 : -1;
 	});
 	// With no focus anywhere (the page just opened), the move keys take the first row and open it, as they go on from one
 	// opened (D1-5).
@@ -89,7 +101,7 @@ export function DevTool(props: {
 			);
 			const next =
 				opened < 0
-					? (openable[0] ?? rows[0])
+					? firstSeen(openable.length > 0 ? openable : rows)
 					: openable[opened + rowStepOf(event.key)];
 			if (!next) return;
 			event.preventDefault();
@@ -187,11 +199,10 @@ export function DevTool(props: {
 				<div className="facts" data-component={`${props.name}-facts`}>
 					{props.facts}
 				</div>
-				{props.filterFirst && filterInput}
 				{props.extra}
-				{!props.filterFirst && filterInput}
+				{filterInput}
 			</div>
-			{props.children(filter)}
+			{props.children(filter, () => setFilter(""))}
 		</div>
 	);
 }

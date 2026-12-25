@@ -967,6 +967,7 @@ function serveStarted(
 	dropUnusedOnDisk(verbContext);
 	recountSeededRuns(verbContext.records);
 	verbContext.records.saySeedsFromReadsOnce();
+	verbContext.records.recordings.start();
 	verbContext.records.sayCasesFoldedOnce();
 	let stopping = false;
 	const stopServing = async () => {
@@ -975,6 +976,7 @@ function serveStarted(
 		lifetime.stop();
 		judges.stop();
 		intake.stop();
+		verbContext.records.recordings.stop();
 		// GUI-3: the version servers it started end with it, never left serving; IS-1: their trees first, none started
 		// again by a line mid-loop, and the process gone within its bound whatever the rest does
 		await exitWithinBound({

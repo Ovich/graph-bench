@@ -1,18 +1,24 @@
 import { expect, test } from "bun:test";
 import { calibrationPlaceOf } from "../experiment";
+import { TODAY } from "../runs";
 import {
+	type HistoryPlace,
 	historyKeyOf,
 	historyPlaceOf,
 	historyPlaceOfKey,
+	type RunsAsked,
 } from "./history-place";
 
+const TODAY_ASKED: RunsAsked = { range: TODAY, graphs: [] };
 const keyOf = (...args: Parameters<typeof historyPlaceOf>) =>
 	historyKeyOf(historyPlaceOf(...args));
 
 test("the Experiments screen's address holds no tool, a run's holds the one shown", () => {
-	expect(keyOf({ lab: "" }, "calls")).toBe("experiments");
+	expect(keyOf({ lab: "" }, "calls", TODAY_ASKED)).toBe("experiments");
 	expect(historyPlaceOfKey("experiments")).toEqual({ address: { lab: "" } });
-	expect(keyOf({ graphId: "g", run: "r1" }, "calls")).toBe("g/r1?tool=calls");
+	expect(keyOf({ graphId: "g", run: "r1" }, "calls", TODAY_ASKED)).toBe(
+		"g/r1?tool=calls&when=today",
+	);
 });
 
 test("L-5: a graph's place is written as the address bar says it, run, call and tool; read back whole", () => {
@@ -57,7 +63,7 @@ test("an address typed is read as at load: a run over an experiment and the othe
 	expect(historyPlaceOfKey('{"address":{"lab":"warm"},"tool":"cost"}')).toEqual(
 		{ address: { lab: "warm" } },
 	);
-	expect(keyOf({ lab: "warm" }, "calls")).toBe("lab:warm");
+	expect(keyOf({ lab: "warm" }, "calls", TODAY_ASKED)).toBe("lab:warm");
 	expect(historyPlaceOfKey("lab:warm")).toEqual({ address: { lab: "warm" } });
 	expect(historyPlaceOfKey('{"tool":"cache"}')).toEqual({ tool: "cache" });
 });
@@ -78,4 +84,36 @@ test("a calibration's address opens the Calibration screen, and is written back 
 		disagreements: "no BS",
 	});
 	expect(calibrationPlaceOf("exp:3/calibration")).toEqual({ experiment: 3 });
+});
+
+test("the range, the graphs and the thread shown are in the address, readable, and read back whole", () => {
+	const places: HistoryPlace[] = [
+		{ address: { runs: true }, tool: "calls", asked: TODAY_ASKED },
+		{
+			address: { graphId: "intake", run: "r8", call: "0003" },
+			tool: "calls",
+			asked: {
+				range: { from: "2026-12-24T14:00", to: "2026-12-24T15:30" },
+				graphs: ["intake", "a,b"],
+				thread: "0aa3-1",
+			},
+		},
+		{
+			address: { graphId: "intake", run: "r8", pane: "run" },
+			tool: "store",
+			asked: { range: { when: "last-7-days" }, graphs: [] },
+		},
+	];
+	for (const place of places)
+		expect(historyPlaceOfKey(historyKeyOf(place))).toEqual(place);
+	expect(historyKeyOf(places[0] as HistoryPlace)).toBe(
+		"runs?tool=calls&when=today",
+	);
+	expect(historyKeyOf(places[1] as HistoryPlace)).toBe(
+		"intake/r8/0003?tool=calls&from=2026-12-24T14:00&to=2026-12-24T15:30&graph=intake,a%252Cb&thread=0aa3-1",
+	);
+	// a range no calendar has is none: the run then says its day
+	expect(
+		historyPlaceOfKey("intake/r8?tool=calls&from=2026-12-24&to=x"),
+	).toEqual({ address: { graphId: "intake", run: "r8" }, tool: "calls" });
 });

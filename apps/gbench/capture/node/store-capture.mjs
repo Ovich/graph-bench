@@ -25,7 +25,7 @@ import {
 
 export { configurableOf, seedNamespaceOf };
 
-/** What the capture hook lends: its folder, its line writers, the Record switch, the running node's config. */
+/** What the capture hook lends: its folder, its line writers, the running node's config. */
 let io;
 const writeLine = (line) => io.writeLine(line);
 const writeStatus = (phase, fields) => io.writeStatus(phase, fields);
@@ -143,7 +143,7 @@ async function entryBegun(graph, input, options) {
 	const parent = entries.get(parentEntry);
 	const root = rootCalls.get(parent?.root);
 	const replay = parent ? root?.replay : options?.metadata?.gbench_replay;
-	if (!parent && !replay && !io.recording()) return undefined;
+	if (!parent && !replay && STORE_SEEDS) return undefined;
 	const settings = root?.settings ?? hookSettings();
 	idleSaid(settings);
 	const name = graphNameOf(graph, options, parent);

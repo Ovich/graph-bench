@@ -267,11 +267,7 @@ function confirmingAsked(
 	if (!unmet.order.length)
 		throw new Stopped(
 			`no case of ${unmet.of} is left to confirm ${name} on: a version of exp:${n} ran on each; the same line takes those played from now on${untagged ? `; case tags: ${untagged.fault}` : ""}`,
-			[
-				...(untagged ? [untagged.repair] : []),
-				playNext(records, unmet.lacking),
-				again,
-			],
+			[...(untagged ? [untagged.repair] : []), playNext(unmet.lacking), again],
 		);
 	if (cases === undefined)
 		throw new Stopped(

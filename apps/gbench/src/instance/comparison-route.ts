@@ -2,21 +2,20 @@
 // stand, composed here from compare/, experiment/ and versions/; no judge file or check is run on a page read, the
 // instance's watch reads the judges' answers in. A pair opened alone is read through the project's reader where no judge
 // read it so, aside from the bench's own work, and kept: no command waits for it (AGENTS.md rule 0f).
-import {
-	type CaseSummary,
-	type ComparedVersion,
-	type ComparisonDetail,
-	type ComparisonState,
-	type ExperimentState,
-	type PairDetail,
-	type PairRow,
-	type ReadText,
-	type RubricCriterion,
-	type SampleCallView,
-	type SampleRun,
-	type SampleView,
-	standingWordOf,
-	type VersionDiff,
+import type {
+	CaseSummary,
+	ComparedVersion,
+	ComparisonDetail,
+	ComparisonState,
+	ExperimentState,
+	PairDetail,
+	PairRow,
+	ReadText,
+	RubricCriterion,
+	SampleCallView,
+	SampleRun,
+	SampleView,
+	VersionDiff,
 } from "@graph-bench/contracts";
 import { Cases, casePlaceOf, casesRecorded } from "../cases";
 import {

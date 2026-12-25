@@ -44,9 +44,6 @@ export const Runs = {
 	storeOf: runStoreOf,
 	/** A time range's runs, for one view: what the Runs page reads. */
 	range: rangeOf,
-	/** A recording's stop (recording#D4): its runs still running cut; how many. */
-	cutRecording: (context: InstanceContext, recording: number): number =>
-		folderRunsOf(context).followed.cutRecording(recording),
 	/** app-project#1261: an app project's run, made from its captured calls. */
 	keepAppRun,
 	/** store-capture §3: a served-graph invocation's run. */

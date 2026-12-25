@@ -1,22 +1,14 @@
-// A graph's screen (see-graph#D27, calls#D22): its state banner, its run's failure and summary, and the tool chosen.
+// A view that draws one run (see-graph#D27, calls#D22): its graph's state banner, the run's failure, and the tool chosen.
 import { type GraphServingState, isAppServer } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
 import type { FromClient } from "../attention";
 import { CacheTool } from "../cache";
-import { CallsTool, type OpenRun } from "../calls";
-import { ClientTool, type StateWriteLink } from "../client";
 import { CostTool } from "../cost";
 import { GraphTool } from "../graph";
 import { Loading } from "../lib/loading";
-import {
-	APP_RUN_NOTE,
-	isAppStartedRun,
-	RunFailedBanner,
-	runsReadProblemWords,
-} from "../runs";
+import { APP_RUN_NOTE, isAppStartedRun, RunFailedBanner } from "../runs";
 import { StateTool } from "../state";
-import { type RunStore, StoreTool } from "../store";
-import type { PageTool } from "./page-tools";
+import type { OneRunTool } from "./page-tools";
 import { graphBannerOf } from "./serving-state-words";
 import type { ShownGraph } from "./use-shown-graph";
 
@@ -24,29 +16,19 @@ export function GraphScreen(props: {
 	graphId: string;
 	shown: ShownGraph;
 	liveSeq: number;
-	tool: PageTool;
-	/** The shown run's store, read once for its tab and its tool. */
-	store: RunStore;
-	onOpenLab: (lab: string) => void;
+	tool: OneRunTool;
 	onOpenCall: (call: string | undefined) => void;
 	/** From another page: a model call in Calls, a node in Graph, a step in State. */
 	onGoToCall: (call: string) => void;
 	onGoToNode: (node: string, task?: string) => void;
 	onGoToStep: (step: number, channel?: string) => void;
-	onOpenRun: (run: string) => void;
-	/** L-6: opens a run of another graph the shown run is nested in or holds nested. */
-	onFollowNesting: OpenRun;
-	/** Client's `change` row to the state write it names: State opens there (one-design#D4). */
-	onOpenStateWrite: (link: StateWriteLink) => void;
-	/** Calls' count of custom events to the Client tool. */
-	onOpenClient: () => void;
 	/** State was opened from a Client `change` row (one-design#D13): the state write, and the row to go back to. */
 	fromClient?: FromClient;
 	onBackToClient: () => void;
 }) {
 	const { shownGraph, shownRun, calls, view, runReading } = props.shown;
 	const { graphId, tool, liveSeq } = props;
-	const noRunOf = (shownTool: PageTool) =>
+	const noRunOf = (shownTool: OneRunTool) =>
 		runReading ? (
 			<RunReading problem={view.runsProblem} />
 		) : (
@@ -85,21 +67,6 @@ export function GraphScreen(props: {
 			<div className="toolwrap">
 				<ShownTool
 					tool={tool}
-					client={
-						appRun ? (
-							<AppRunNote />
-						) : shownRun ? (
-							<ClientTool
-								key={shownRun.name}
-								run={shownRun}
-								liveSeq={liveSeq}
-								onOpenStateWrite={props.onOpenStateWrite}
-								focusRow={props.fromClient?.row}
-							/>
-						) : (
-							noRunOf("client")
-						)
-					}
 					state={
 						appRun ? (
 							<AppRunNote />
@@ -147,24 +114,6 @@ export function GraphScreen(props: {
 							/>
 						)
 					}
-					calls={
-						shownRun ? (
-							<CallsTool
-								run={shownRun}
-								rows={calls.rows}
-								rowsReading={props.shown.callsReading}
-								opened={calls.opened}
-								openedNumber={props.shown.openedCall}
-								capture={props.shown.serverCapture}
-								onOpenLab={props.onOpenLab}
-								onOpen={props.onOpenCall}
-								onOpenClient={props.onOpenClient}
-								onOpenRun={props.onFollowNesting}
-							/>
-						) : (
-							noRunOf("calls")
-						)
-					}
 					cost={
 						shownRun ? (
 							<CostTool
@@ -194,20 +143,6 @@ export function GraphScreen(props: {
 							/>
 						) : (
 							noRunOf("cache")
-						)
-					}
-					store={
-						shownRun ? (
-							<StoreTool
-								key={`${shownRun.graphId}/${shownRun.name}`}
-								run={shownRun}
-								calls={calls.rows}
-								reading={props.store.reading}
-								pickedCall={props.shown.openedCall}
-								onOpenCall={props.onGoToCall}
-							/>
-						) : (
-							noRunOf("store")
 						)
 					}
 				/>
@@ -248,30 +183,21 @@ function bannerNameOf(state: GraphServingState): string | undefined {
 
 /** The tool chosen (calls#D22). */
 function ShownTool(props: {
-	tool: PageTool;
-	client: ReactNode;
+	tool: OneRunTool;
 	state: ReactNode;
 	graph: ReactNode;
-	calls: ReactNode;
 	cost: ReactNode;
 	cache: ReactNode;
-	store: ReactNode;
 }) {
 	switch (props.tool) {
-		case "client":
-			return props.client;
 		case "state":
 			return props.state;
 		case "graph":
 			return props.graph;
-		case "calls":
-			return props.calls;
 		case "cost":
 			return props.cost;
 		case "cache":
 			return props.cache;
-		case "store":
-			return props.store;
 		default: {
 			const unknownTool: never = props.tool;
 			throw new Error(`an unknown tool: ${String(unknownTool)}`);
@@ -279,7 +205,10 @@ function ShownTool(props: {
 	}
 }
 
-/** A tool while its run is read: the strip above says "…", the tool says it reads (experience-fixes#D13). */
+/** A runs read that failed, said whole on one short line: its first line, cut, and that it is read again. */
+const runsReadProblemWords = (problem: string): string =>
+	`couldn't read runs: ${(problem.trim().split("\n")[0] ?? "").slice(0, 100)} · retrying`;
+
 /** The run being read; its graph's runs read and failed, said, as they are read again: never an endless loader. */
 function RunReading(props: { problem?: string }) {
 	return props.problem ? (
@@ -292,7 +221,7 @@ function RunReading(props: { problem?: string }) {
 }
 
 /** A tool of a graph with no run yet: what is missing, and that the agent runs it; never a command (the page speaks to the human). */
-function NoRunYet(props: { graphId: string; tool: PageTool }) {
+function NoRunYet(props: { graphId: string; tool: OneRunTool }) {
 	return (
 		<div
 			className="empty"

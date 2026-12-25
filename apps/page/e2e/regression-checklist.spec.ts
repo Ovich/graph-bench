@@ -151,7 +151,6 @@ records.close();`,
 	);
 	expect(seeded.status, seeded.stderr).toBe(0);
 	expect(gbench("attach", jsUrl).exit).toBe(0);
-	expect(gbench("record", "on").exit).toBe(0);
 	expect(gbench("budget", "1", "--ok", "the stand-in only").exit).toBe(0);
 	gbench(
 		"run",
@@ -166,36 +165,6 @@ records.close();`,
 test.afterAll(() => {
 	gbench("--stop");
 	stopStarted();
-});
-
-test("12: the Record switch says what is recorded and since when, and its POST answers 200", async ({
-	page,
-}) => {
-	await page.setViewportSize(SIZES[0]);
-	await page.goto(linkOf());
-	await expect(page.getByTestId("record-toggle")).toHaveAttribute(
-		"title",
-		/^Recording the runs of these graphs, in every checkout, for .*, since .*\. Press to stop\./,
-	);
-	const posted = page.waitForResponse((answer) =>
-		answer.url().endsWith("/api/record/off"),
-	);
-	await page.getByTestId("record-toggle").click();
-	expect((await posted).status()).toBe(200);
-	await expect(page.getByTestId("record-toggle")).toHaveAttribute(
-		"aria-checked",
-		"false",
-	);
-	await expect(page.getByTestId("record-toggle")).toHaveAttribute(
-		"title",
-		"Nothing new is kept. Press to record the runs of these graphs.",
-	);
-	expect(gbench("record", "on").exit).toBe(0);
-	await expect(page.getByTestId("record-toggle")).toHaveAttribute(
-		"aria-checked",
-		"true",
-		{ timeout: 15_000 },
-	);
 });
 
 test("15: each criterion's standing and the cases counted equal the CLI's; at 1920 the results and the first cases are in view", async ({
@@ -544,22 +513,13 @@ test("17: a stop says disconnected, a start says restarted; the console stays qu
 	).toEqual([]);
 });
 
-test("13: record off and on, and purges, show live: the switch, 0 runs, a purged experiment gone with its next step", async ({
+test("13: purges show live: 0 runs, a purged experiment gone with its next step", async ({
 	page,
 }) => {
 	test.setTimeout(120_000);
 	await page.setViewportSize(SIZES[0]);
 	await page.goto(linkOf());
 	await showGraph(page, "agent_js");
-	const toggle = page.getByTestId("record-toggle");
-	expect(gbench("record", "off").exit).toBe(0);
-	await expect(toggle).toHaveAttribute("aria-checked", "false", {
-		timeout: 15_000,
-	});
-	expect(gbench("record", "on").exit).toBe(0);
-	await expect(toggle).toHaveAttribute("aria-checked", "true", {
-		timeout: 15_000,
-	});
 	await goTo(page, "exp:1");
 	await expect(page.locator('[data-component="ExperimentHead"]')).toBeVisible();
 	// a running experiment is ended before its purge ("gbench finish ends it for free")
@@ -570,10 +530,8 @@ test("13: record off and on, and purges, show live: the switch, 0 runs, a purged
 	await expect(gone).toBeVisible({ timeout: 15_000 });
 	await expect(gone).toContainText(/gbench|ask your agent|next/i);
 	expect(gbench("purge", "--all", "--ok", "yes, the checklist").exit).toBe(0);
-	await showGraph(page, "agent_js");
-	await expect(page.getByTestId("sidebar-graph-agent_js")).toContainText(/0$/, {
-		timeout: 15_000,
-	});
+	await page.getByTestId("runs-entry").click();
+	await expect(page.getByTestId("no-run-yet")).toBeVisible({ timeout: 15_000 });
 });
 
 test("19: the index, on this home's hub at its own port, lists the project; at 820 and 390 its state never runs over the budget or the size (V2-33)", async ({

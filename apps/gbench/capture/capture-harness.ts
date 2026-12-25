@@ -127,18 +127,13 @@ export async function runClient(
 		mkdtempSync(join(tmpdir(), "gbench-capture-")),
 		"capture",
 	);
-	// recording#D5: the hook keeps a call only while the bench records; `GBENCH_TEST_RECORDING: "off"` leaves the flag out
-	const { GBENCH_TEST_RECORDING, ...addedEnv } = extraEnv;
-	if (GBENCH_TEST_RECORDING !== "off") {
-		mkdirSync(captureDir, { recursive: true });
-		writeFileSync(join(captureDir, "recording"), "on\n");
-	}
+	mkdirSync(captureDir, { recursive: true });
 	const env = {
 		...Bun.env,
 		FAKE_KEY,
 		GBENCH_CAPTURE_DIR: captureDir,
 		CI: "",
-		...addedEnv,
+		...extraEnv,
 	};
 	const args = [baseUrl, mode, String(count)];
 	const command =
@@ -361,15 +356,13 @@ export async function runIntakeApp(
 	baseUrl: string,
 	args: string[],
 	{
-		recording = true,
 		hookSettings = { servedGraphs: ["intake_js", "profile_reading_js"] },
 		seeds = {},
 		runner = "node",
 		captureDir: given,
 		script = "scripts/intake-app.ts",
-		isVersionServer = true,
+		isVersionServer = Object.keys(seeds).length > 0,
 	}: {
-		recording?: boolean;
 		hookSettings?: object | null;
 		seeds?: Record<string, object>;
 		runner?: "node" | "tsx";
@@ -387,7 +380,6 @@ export async function runIntakeApp(
 	mkdirSync(seedsDir);
 	if (!given && hookSettings)
 		writeFileSync(join(captureDir, "hook.json"), JSON.stringify(hookSettings));
-	if (!given && recording) writeFileSync(join(captureDir, "recording"), "on\n");
 	for (const [replay, seed] of Object.entries(seeds))
 		writeFileSync(
 			join(seedsDir, `${encodeURIComponent(replay)}.json`),

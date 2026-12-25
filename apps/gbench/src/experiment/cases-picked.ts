@@ -9,7 +9,7 @@ import {
 	type ListedCase,
 	lackingTexts,
 } from "../cases";
-import { CAPTURE_ON_LINE, RECORD_ON_LINE } from "../lib/command-lines";
+import { CAPTURE_ON_LINE } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
 import { Recording } from "../recording";
@@ -58,18 +58,10 @@ export interface CasesThere {
 }
 
 /** What fills an experiment: its graph's runs from now on (runs-cases-waves#D1), kept with what a replay needs. */
-export const playNext = (
-	records: Records,
-	{ callsUnkept }: Partial<Lacking> = {},
-): string => {
-	const lines = [
-		...(callsUnkept?.length ? [CAPTURE_ON_LINE] : []),
-		...(records.recordings.current() ? [] : [RECORD_ON_LINE]),
-	];
-	return lines.length
-		? `${lines.join(", then ")}, then play the app`
-		: "play the app: recording is on";
-};
+export const playNext = ({ callsUnkept }: Partial<Lacking> = {}): string =>
+	callsUnkept?.length
+		? `${CAPTURE_ON_LINE}, then play the app`
+		: "play the app";
 
 type Context = Pick<VerbContext<Records>, "records" | "folder">;
 
@@ -172,8 +164,7 @@ export const noCaseNext = (
 	records: Records,
 	experiment: ExperimentRecord,
 	lacking?: Partial<Lacking>,
-): string =>
-	untaggedWhy(records, experiment)?.repair ?? playNext(records, lacking);
+): string => untaggedWhy(records, experiment)?.repair ?? playNext(lacking);
 
 /** None of its conversations carries the tags the file asks for: said, or nobody would know why there is no case. */
 export function noneTaggedText(

@@ -135,23 +135,6 @@ test("the checkouts in use outlive a replacement, not a stop; a removed one is l
 	expect(started).toEqual([two]);
 });
 
-test("T15b: one record switch for the project, whichever checkout turns it on", async () => {
-	const { one, two, make } = project();
-	const checkouts = make();
-	checkouts.resume(one);
-	checkouts.resume(two);
-	expect(checkouts.recording()).toEqual({ on: false });
-	checkouts.contexts()[1]?.records.recordings.start();
-	expect(checkouts.recording().on).toBe(true);
-	expect(checkouts.contexts()[0]?.records.recordings.current()).toBeDefined();
-	checkouts.record(false);
-	expect(checkouts.recording()).toEqual({ on: false });
-	checkouts.record(true);
-	expect(checkouts.recording().on).toBe(true);
-	checkouts.record(false);
-	expect(checkouts.recording()).toEqual({ on: false });
-});
-
 test("the page names the project by its repository, its first checkout's worktree gone", () => {
 	const { scratch, main, worktree } = scratchRepository();
 	const draft = worktree("draft-fixtures");

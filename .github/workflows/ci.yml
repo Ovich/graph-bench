@@ -225,7 +225,6 @@ jobs:
           gb attach "$B"; expect 0 "attach"
           # CLI decision 2: a graph's first uncapped run goes on the person's yes, quoted by --ok; here the stand-in's runs,
           # nothing paid (as tests/calls-flow/gbench-session.ts quotes it)
-          gb record on; expect 0 "recording on (off by default)"
           gb run "$G" --input '@example' --ok "the stand-in, nothing paid"; expect 6 "a run stops at the dynamic interrupt"
           grep -q "Publish this draft?" out.txt || { echo "::error::the interrupt's payload is not printed"; exit 1; }
           T=$(thread_of); [ -n "$T" ] || { echo "::error::no thread address printed"; exit 1; }

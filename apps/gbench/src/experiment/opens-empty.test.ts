@@ -60,7 +60,6 @@ const conversationsOf = ({ records }: Shop, names: readonly string[]) =>
 test("rule 1: a goal and a step are enough: it opens on today's commit, no case and no question, nothing sent", async () => {
 	const shop = shopOf({ conversations: 0 });
 	shop.record(3, undefined, `${headOf(shop)}+0a1b2c3d`);
-	shop.records.recordings.stop();
 	shop.write(GOAL);
 	const { text, next, exit } = await shop.start();
 	expect(exit).toBe(0);
@@ -69,18 +68,18 @@ test("rule 1: a goal and a step are enough: it opens on today's commit, no case 
 		text.replace(/\d{4}-\d\d-\d\d \d\d:\d\d/, "<when>").split("\n"),
 	).toEqual([
 		`exp:1 opened · measured from ${headOf(shop).slice(0, 7)}, today's commit`,
-		"  no case yet, recording is off",
+		"  no case yet",
 		"  no rubric yet: replays run, nothing is judged",
 		`  the latest recording: 2, <when>, 3 cases on ${headOf(shop).slice(0, 7)}`,
 	]);
-	expect(next).toEqual(["gbench record on, then play the app"]);
+	expect(next).toEqual(["play the app"]);
 	expect(shop.sent).toEqual([]);
 	expect(running(shop).setup.rubric.criteria).toEqual([]);
 
 	const tried = await shop.tryIt(shop.worktree("a", SOONER));
 	expect(tried.exit).toBe(2);
 	expect(tried.text).toContain("no case of shop/write yet");
-	expect(tried.next).toEqual(["gbench record on, then play the app"]);
+	expect(tried.next).toEqual(["play the app"]);
 	expect(shop.sent).toEqual([]);
 	expect(running(shop).setup.versions).toEqual(["original"]);
 });
@@ -281,7 +280,7 @@ test("the page: the conversations as they come, their first words, their cases a
 	expect(shown()?.playing).toBeUndefined();
 });
 
-test("the page: how long its graph is played, from the first run of the stretch, a minute after the last one; none with recording off", async () => {
+test("the page: how long its graph is played, from the first run of the stretch, a minute after the last one", async () => {
 	const shop = shopOf({ conversations: 1 });
 	shop.write(ASKING);
 	await shop.start();
@@ -324,8 +323,6 @@ test("the page: how long its graph is played, from the first run of the stretch,
 		endedAt: at(300),
 	} as never);
 	expect(playing()).toEqual({ since: at(200), until: at(360) });
-	records.recordings.stop();
-	expect(playing()).toBeUndefined();
 });
 
 test("one more run in the thread of a case is that case's: running, it is no case to come", async () => {
@@ -365,7 +362,7 @@ test("runs kept without their model calls are no case, in start, try, show and o
 		"4 runs came in without their model calls, which capture keeps: none can be replayed";
 	const next = "gbench capture on, then play the app";
 	const again = await shop.start();
-	expect(again.text).toContain("  no case yet, recording is on\n");
+	expect(again.text).toContain("  no case yet\n");
 	expect(again.text).toContain(`\n  ${why}\n`);
 	expect(again.next).toEqual([next]);
 	const tried = await shop.tryIt(shop.worktree("a", SOONER), { cases: "2" });
@@ -399,13 +396,10 @@ test("V1-57: gbench record counts a graph's runs as start does, and gives start'
 		JSON.stringify({ graphs: { shop: "./shop.py:graph" } }),
 	);
 	const recorded = async () => {
-		const { text, next } = await recordVerbWith(() => 0, stepCasesSaid)(
-			shop.context,
-			{
-				...SHOW,
-				verb: "record",
-			},
-		);
+		const { text, next } = await recordVerbWith(stepCasesSaid)(shop.context, {
+			...SHOW,
+			verb: "record",
+		});
 		const line = text.split("\n").find((each) => each.startsWith("  shop: "));
 		return { line, next };
 	};
@@ -414,7 +408,7 @@ test("V1-57: gbench record counts a graph's runs as start does, and gives start'
 	shop.record(4, (n) => `customer-${n % 2}`, undefined, true);
 	expect(await recorded()).toMatchObject({
 		line: `  shop: 4 runs, no case of shop yet; ${why}`,
-		next: ["gbench capture on", "gbench record off", expect.any(String)],
+		next: ["gbench capture on", expect.any(String)],
 	});
 	// one the bench ran itself has its calls
 	shop.record(1);
@@ -431,7 +425,7 @@ test("V1-57: gbench record counts a graph's runs as start does, and gives start'
 	expect((await shop.start()).text).toContain(" · 2 cases\n");
 	expect(await recorded()).toMatchObject({
 		line: "  shop: 7 runs, 2 cases of shop/write",
-		next: ["gbench record off", expect.any(String)],
+		next: [expect.any(String)],
 	});
 });
 
@@ -444,7 +438,7 @@ test("show before a version: no rubric yet and the conversations, the page's own
 		"  works on shop/write, no case yet",
 		"  no rubric yet",
 	]);
-	expect(empty.next).toEqual(["play the app: recording is on"]);
+	expect(empty.next).toEqual(["play the app"]);
 
 	shop.record(3, (n) => `customer-${n % 2}`);
 	const some = showExperiment(shop.context, SHOW);

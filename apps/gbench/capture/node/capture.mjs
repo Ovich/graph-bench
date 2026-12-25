@@ -11,7 +11,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import diagnosticsChannel from "node:diagnostics_channel";
-import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -25,15 +25,6 @@ const HOOK_VERSION = (() => {
 })();
 
 const CAPTURE_DIR = process.env.GBENCH_CAPTURE_DIR;
-// recording#D5: the bench's Record switch, a flag file in the capture folder, read before each model call
-const RECORDING_FLAG = CAPTURE_DIR ? join(CAPTURE_DIR, "recording") : undefined;
-function recording() {
-	try {
-		return RECORDING_FLAG !== undefined && existsSync(RECORDING_FLAG);
-	} catch {
-		return false;
-	}
-}
 const KEPT_REQUEST_HEADER =
 	/^(content-type|content-length|accept|accept-encoding|anthropic-version|anthropic-beta|user-agent|x-stainless-.*)$/i;
 const KEPT_RESPONSE_HEADER =
@@ -235,9 +226,12 @@ let storeCapture = {
 	isInsideStoreCall: () => false,
 };
 
-/** A model call is kept while the bench records, and always inside a replay. */
+/** Every model call of the person's app is kept, the bench up or not; of a version's server, a replay's alone. */
 function keptCall(tags) {
-	return recording() || storeCapture.inReplay(tags.entry);
+	return (
+		process.env.GBENCH_STORE_SEEDS === undefined ||
+		storeCapture.inReplay(tags.entry)
+	);
 }
 
 /** A call inside a LangGraph run: its config names the node or the task (a call outside any run carries none). */
@@ -358,7 +352,7 @@ function patchDispatch(dispatcher) {
 				return originalDispatch(options, handler);
 			const tags = langGraphTags();
 			if (!insideGraphRun(tags) || !keptCall(tags)) {
-				// a model call let through unkept, recording off: on this dispatcher, so no bypass
+				// a model call let through unkept: on this dispatcher, so no bypass
 				insideOwnDispatch = true;
 				try {
 					return originalDispatch(options, handler);
@@ -516,7 +510,6 @@ function install() {
 		captureDir: CAPTURE_DIR,
 		writeLine,
 		writeStatus,
-		recording,
 		nodeConfig,
 		isModelCall,
 	});
