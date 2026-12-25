@@ -86,8 +86,8 @@ function RangeFacts(props: {
 }) {
 	const { totals, onNext } = props;
 	const cost = costWordsOf(totals);
-	const fact = (figure: number, one: string, many: string) => (
-		<span className="rf">
+	const fact = (of: string, figure: number, one: string, many: string) => (
+		<span className={`rf ${of}`}>
 			<b>{figure.toLocaleString("en-US")}</b> {figure === 1 ? one : many}
 		</span>
 	);
@@ -97,7 +97,7 @@ function RangeFacts(props: {
 			data-testid="range-facts"
 			data-component="range-facts"
 		>
-			{fact(totals.runs, "run", "runs")}
+			{fact("runs", totals.runs, "run", "runs")}
 			{(["failed", "waiting"] as const).map(
 				(status) =>
 					totals[status] > 0 && (
@@ -116,8 +116,8 @@ function RangeFacts(props: {
 						</button>
 					),
 			)}
-			{fact(totals.calls, "model call", "model calls")}
-			<span className="rf" title={cost.title} data-testid="range-cost">
+			{fact("calls", totals.calls, "model call", "model calls")}
+			<span className="rf cost" title={cost.title} data-testid="range-cost">
 				<b>{cost.shown}</b>
 			</span>
 		</div>

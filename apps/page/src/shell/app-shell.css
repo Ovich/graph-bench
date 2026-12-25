@@ -345,6 +345,7 @@ span.rail-flag.waiting {
 	color: var(--acc);
 }
 .hd > .pick {
+	min-width: 84px;
 	max-width: 260px;
 }
 .hd > .pick:nth-of-type(2) {
@@ -853,6 +854,21 @@ button.cl:hover {
 	}
 	.tab {
 		padding: 0 9px;
+	}
+	/* the view says its calls; the figures give way before the tabs, what went wrong last */
+	.runfacts .calls {
+		display: none;
+	}
+}
+@container hd (max-width: 940px) {
+	.runfacts .runs,
+	.runfacts .cost {
+		display: none;
+	}
+}
+@container hd (max-width: 800px) {
+	.runfacts {
+		display: none;
 	}
 }
 @container hd (max-width: 900px) {

@@ -87,11 +87,13 @@
 	display: flex;
 	gap: 12px;
 	min-width: 0;
+	overflow: hidden;
 }
 .run-div-says > * {
 	flex: none;
 }
-.run-div-says > :not(:first-child) {
+/* the error alone gives way: its whole is in the pane */
+.run-div-says > .stands-err:not(:first-child) {
 	flex: 0 1 auto;
 	min-width: 0;
 	overflow: hidden;
@@ -136,7 +138,7 @@
 	cursor: pointer;
 }
 /* a pane beside the list: what a run failed for keeps its room */
-@container list (max-width: 860px) {
+@container list (max-width: 960px) {
 	.run-div {
 		grid-template-columns:
 			var(--run-when, 54px) fit-content(var(--run-name)) minmax(0, 1fr)
