@@ -345,20 +345,18 @@ function endedAs(
 /**
  * The version confirmed, else the one better on most questions to improve, those it is worse on taken off; the newest of
  * two alike. One judged by earlier questions alone is not among them (runs-cases-waves#D9).
- * Each by its last comparison with an answer on every question, up to that one.
+ * Each by its last comparison with an answer on every question, of those given.
  */
 function bestOf(
 	versions: readonly OverviewVersion[],
 	comparisons: readonly OverviewComparison[],
 	questions: ExperimentState["rubric"]["criteria"],
-	upTo: number,
 ): ExperimentLine["best"] {
 	const original = versions.find((each) => each.original)?.name;
 	const onQuestionsNow = versions.filter((each) => !each.earlierQuestions);
 	const read = onQuestionsNow.flatMap(({ name, result, decided }) => {
 		const whole = comparisons.filter(
-			({ n, a, b, isConfirming, verdicts }) =>
-				n <= upTo &&
+			({ a, b, isConfirming, verdicts }) =>
 				a === original &&
 				b === name &&
 				!isConfirming &&
@@ -495,9 +493,11 @@ function experimentShown(
 	const drawn = records.comparisons
 		.of(state.n)
 		.filter((each) => !isSelfCheck(each));
-	const comparisons = comparisonsShown(records, drawn)
-		.map((each) => comparisonShown(records, record, each))
-		.sort((one, other) => other.n - one.n);
+	const shownOf = (its: readonly ComparisonRecord[]) =>
+		comparisonsShown(records, its)
+			.map((each) => comparisonShown(records, record, each))
+			.sort((one, other) => other.n - one.n);
+	const comparisons = shownOf(drawn);
 	const isUnderway = state.phase === "running" && Work.isUnderway(records);
 	const replayed = new Set(
 		heldReplays(records, record).map(({ version }) => version),
@@ -742,9 +742,10 @@ function experimentShown(
 	// what is under way changes the best once it is done, never on the way
 	const best = bestOf(
 		versions,
-		comparisons,
+		atWork
+			? shownOf(drawn.filter(({ n }) => n <= Work.before(records)))
+			: comparisons,
 		state.rubric.criteria,
-		atWork ? Work.before(records) : Number.POSITIVE_INFINITY,
 	);
 	const ended = endedAs(records, state);
 	const draw = records.calibrations.of(state.n).at(-1);
