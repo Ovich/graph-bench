@@ -12,6 +12,7 @@ import { setupOf } from "../records/recorded-fixture";
 import { Runs, showVerb } from "../runs";
 import { addressesWithNoRun, Cases, drawOrder } from ".";
 import { wholePool } from "./pool.fixture";
+import { recordedCases } from "./recorded-cases";
 
 const line = (fields: object) =>
 	JSON.stringify({ t: NOW - 1000, pid: 5, ...fields });
@@ -711,4 +712,37 @@ test("a tags program that names only the first turns: each thread is one convers
 			}).listed.map(({ conversation }) => conversation),
 		),
 	).toEqual(new Set(["Ana", "Cleo"]));
+});
+
+test("a step's case from an app's run takes the configurable the app called it with", () => {
+	const [invoke, ...rest] = invoked("e1", "u1");
+	const called = { ...JSON.parse(invoke as string), configurable: { user: 7 } };
+	const { records, folder } = poolWith([[JSON.stringify(called), ...rest]]);
+	const run = { graphId: "intake", name: "r1" };
+	records.state.addCheckpoint(run, {
+		...{ namespace: "", checkpointId: "c0", step: 0, next: ["read"] },
+		...{ values: { userId: "u1" }, createdAt: new Date(NOW).toISOString() },
+	});
+	const task = { namespace: "", node: "read", taskId: "t1", step: 1 };
+	records.state.addTaskInput(run, { ...task, input: {} });
+	records.calls.add(run, {
+		...{ kind: "model", n: 1, node: "read", path: ["read"], step: 1 },
+		...{ state: "ended", source: "live" },
+	});
+	const [listed] = recordedCases(
+		records,
+		folder,
+		{ graph: "intake", step: "read" },
+		[{ kind: "run", graph: "intake", run: "r1" }],
+		{ openedAt: "" },
+	).listed;
+	expect(
+		recordedCases(
+			records,
+			folder,
+			{ graph: "intake", step: "read" },
+			[{ kind: "run", graph: "intake", run: "r1" }],
+			{ openedAt: "", only: [listed?.name ?? ""] },
+		).cases,
+	).toMatchObject([{ sourceRun: "r1", configurable: { user: 7 } }]);
 });
