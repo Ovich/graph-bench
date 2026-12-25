@@ -176,10 +176,16 @@ export async function rangeOf<View extends RangeView>(
 	const { sent, earlier } = isWhole ? partOf(asked, query.before) : moved;
 	const rows: Record<string, RangeViews[View]["row"][]> = {};
 	const nothing: Record<string, string> = {};
+	// one answer per graph: it may read the project's folder
+	const whyOf = new Map<string, string>();
 	for (const { read, rows: its } of sent) {
-		const why = its.length ? undefined : shown.nothingOf?.(reader, read);
-		if (its.length) rows[read.run.address] = its;
-		else if (why) nothing[read.run.address] = why;
+		const { address, graphId } = read.run;
+		if (its.length) rows[address] = its;
+		else if (shown.nothingOf) {
+			const why = whyOf.get(graphId) ?? shown.nothingOf(reader, graphId);
+			whyOf.set(graphId, why);
+			nothing[address] = why;
+		}
 	}
 	const newest = asked.length
 		? undefined

@@ -1581,8 +1581,11 @@ function open(folder: string, options: RecordsOptions) {
 			return deleted;
 		},
 		/** T95: the store rows of a purge's roots (those a case or a sample needs kept), then the items no snapshot holds. */
-		purgeStore: (scope: StorePurgeScope, itemsInUse?: ReadonlySet<string>) =>
-			purgeStore(database, scope, itemsInUse),
+		purgeStore: (scope: StorePurgeScope, itemsInUse?: ReadonlySet<string>) => {
+			// a run that stays loses rows, and a range looks again only at a run that gained some
+			forgetMemory({ project: { recordsFolder: dirname(path) } }, "range");
+			return purgeStore(database, scope, itemsInUse);
+		},
 		/** True when this open cleared what was recorded before blocks (the upgrade to schema 8): its files go too (the instance's start). */
 		clearedBeforeBlocks,
 		/** T89, at the instance's start: the pool re-hashed once, one case per input and seed whatever the thread, said once. */

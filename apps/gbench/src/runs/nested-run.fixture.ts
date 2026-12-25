@@ -19,9 +19,10 @@ const invoke = (entry: string, graph: string, extra: object = {}) =>
 		...extra,
 	});
 
-/** A recorded root `intake` whose node invoked `profile_reading`, every model call the nested graph's: one, or those given. */
+/** A recorded root `intake` whose node invoked `profile_reading`, every model call the nested graph's: one, or those given; and any other lines of the hook. */
 export function nestedProject(
 	calls: { at?: number; request?: string; body?: Uint8Array }[] = [{}],
+	lines: object[] = [],
 ) {
 	const made = folderWith();
 	made.records.recordings.start();
@@ -45,6 +46,7 @@ export function nestedProject(
 					sent,
 				),
 			),
+			...lines.map((each) => JSON.stringify(each)),
 		].join("\n")}\n`,
 	);
 	Calls.captured.readNow(made.records, {

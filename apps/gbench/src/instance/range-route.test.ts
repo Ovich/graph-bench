@@ -3,8 +3,13 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { join } from "node:path";
-import type { CallRow, RangeAnswerOf, RangeView } from "@graph-bench/contracts";
-import { folderWith } from "../calls/capture-fixture-files";
+import type {
+	CallRow,
+	RangeAnswerOf,
+	RangeView,
+	StoreView,
+} from "@graph-bench/contracts";
+import { folderWith, NOW } from "../calls/capture-fixture-files";
 import type { Records } from "../records";
 import { nestedProject } from "../runs/nested-run.fixture";
 import {
@@ -12,6 +17,7 @@ import {
 	clientResponse,
 	costResponse,
 	rangeResponse,
+	storeResponse,
 } from "./read-api";
 
 const DAY = Date.parse("2026-12-24T08:00:00.000Z");
@@ -92,6 +98,18 @@ async function ask<View extends RangeView>(
 	expect(response.status).toBe(200);
 	return (await response.json()) as RangeAnswerOf<View>;
 }
+
+const storeLine = (entry: string, seq: number, call: object) => ({
+	t: NOW - 500 + seq,
+	pid: 5,
+	type: "store",
+	entry,
+	node: "save",
+	step: 1,
+	seq,
+	namespace: ["notes"],
+	...call,
+});
 
 const rowsOf = async (
 	records: Records,
@@ -284,6 +302,39 @@ test("Client: each run's own reading, long text cut, an app's input as the hook 
 	expect(JSON.stringify(row).length).toBeLessThan(1_800);
 	expect(row?.output).toEqual({ reply: expect.any(String), items: [1, 2, 3] });
 	expect(answer.totals.rows).toBe(4);
+});
+
+test("Store: a run's own store in one row, each operation with its time and the called run that made it", async () => {
+	const lines = [
+		storeLine("e1", 1, { op: "put", key: "k1", value: { n: 1 } }),
+		storeLine("e2", 2, { op: "get", key: "k1", result: null }),
+	];
+	const { records } = nestedProject([{}], lines);
+	addRun(records, "r1", 0);
+	const answer = await ask(records, "store");
+	const app = answer.runs.find((each) => each.graphId === "intake");
+	const params = { graphId: "intake", run: app?.name ?? "" };
+	const own = (await storeResponse(records, params).json()) as StoreView;
+	expect(own.ops).toHaveLength(2);
+	const [row, ...more] = answer.rows[app?.address ?? ""] ?? [];
+	expect(more).toEqual([]);
+	expect(row).toEqual({
+		...own,
+		ops: own.ops.map((op, at) => ({
+			...op,
+			at: new Date(lines[at]?.t ?? 0).toISOString(),
+			...(at === 1
+				? { nestedRun: `profile_reading/${app?.nested[0]?.name}` }
+				: {}),
+		})),
+	});
+	expect(answer.nothing).toEqual({ "agent/r1": "no store operation" });
+	expect(answer.totals.rows).toBe(2);
+
+	records.purgeStore({ every: true });
+	const purged = await ask(records, "store", { changed: answer.stamp });
+	expect(purged.since).toBeUndefined();
+	expect(purged.totals.rows).toBe(0);
 });
 
 test("what is no moment and what is no view say so", async () => {
