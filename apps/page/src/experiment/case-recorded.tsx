@@ -15,14 +15,28 @@ const threadOf = ({ turn, turns = 0 }: CaseRecorded) =>
 			}
 		: undefined;
 
+/** The run a case is an input of, opened in Runs. */
+export const CaseRun = ({ run }: { run: string }) => (
+	<a
+		className="case-run"
+		href={`#${run}`}
+		title={`the run this case is taken from, gbench://${run}: press to open it in Runs`}
+		data-component="CaseRun"
+	>
+		{run}
+	</a>
+);
+
 /** `A refund the rules forbid · 11 runs in its thread · recorded 23 Dec`; with nothing it should show, what it opens on. */
 export const CaseTitle = ({
 	shows,
 	recorded,
+	run,
 	isToReplay,
 }: {
 	shows?: string | undefined;
 	recorded: CaseRecorded;
+	run?: string | undefined;
 	/** No replay of it was asked for yet. */
 	isToReplay?: boolean;
 }) => {
@@ -39,6 +53,12 @@ export const CaseTitle = ({
 			)}
 			<span>
 				{thread && `· ${thread.runs} `}· recorded {dayOf(recorded.at)}
+				{run && (
+					<>
+						{" · "}
+						<CaseRun run={run} />
+					</>
+				)}
 				{isToReplay && " · not replayed yet"}
 			</span>
 		</p>

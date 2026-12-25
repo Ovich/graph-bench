@@ -529,6 +529,10 @@ export function CaseList(props: {
 		() => new Map(everyCase.map((each) => [each.case, each.shows])),
 		[everyCase],
 	);
+	const runOf = useMemo(
+		() => new Map(everyCase.map((each) => [each.case, each.run])),
+		[everyCase],
+	);
 	const noRun = casesWithNoRun({ everyCase }).length;
 	const hasRuns = cases.length + pairs.length > 0;
 	const list = useRef<HTMLDivElement>(null);
@@ -700,6 +704,7 @@ export function CaseList(props: {
 								key={name}
 								name={name}
 								shows={showsOf.get(name)}
+								run={runOf.get(name)}
 								recorded={untried?.recorded}
 								hasNoRun={hasNoRun}
 							/>
@@ -708,6 +713,7 @@ export function CaseList(props: {
 								key={name}
 								name={name}
 								shows={showsOf.get(name)}
+								run={runOf.get(name)}
 								rows={rows}
 								summary={summaryOf.get(name)}
 								deltaOn={deltaOn}
