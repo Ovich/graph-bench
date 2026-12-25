@@ -2,8 +2,14 @@
 // a request and its response recorded exactly, the fake key in no byte written, the tags, CI off, fail-safe, bypass.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { userInfo } from "node:os";
+import {
+	existsSync,
+	mkdtempSync,
+	readFileSync,
+	utimesSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { git } from "../src/lib/git-fixture";
 import {
@@ -215,6 +221,43 @@ describe.each(hooks)("the %s hook", (hook) => {
 				expect(calls).toHaveLength(1);
 				expect(calls[0]?.done).toBeDefined();
 			}
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
+		"deletes the hooks' files nobody read for 90 days as it opens a day's, never another file, never sooner than the folder's own retention",
+		async () => {
+			const folder = mkdtempSync(join(tmpdir(), "gbench-unread-"));
+			const aged = (name: string, days: number, text = "") => {
+				writeFileSync(join(folder, name), text);
+				const at = new Date(Date.now() - days * 86_400_000);
+				utimesSync(join(folder, name), at, at);
+			};
+			aged("1.2026-01-01.jsonl", 91);
+			aged("2.jsonl", 91);
+			aged("3.2026-01-03.jsonl", 89);
+			aged("notes.jsonl", 400);
+			const left = async () => {
+				const run = await runClient(hook, standIn.url, "sequential", 1, {
+					GBENCH_CAPTURE_DIR: folder,
+				});
+				expect(run.exitCode).toBe(0);
+				return [
+					"1.2026-01-01.jsonl",
+					"2.jsonl",
+					"3.2026-01-03.jsonl",
+					"notes.jsonl",
+				].filter((name) => existsSync(join(folder, name)));
+			};
+			expect(await left()).toEqual(["3.2026-01-03.jsonl", "notes.jsonl"]);
+			aged("1.2026-01-01.jsonl", 200);
+			aged("retention-days", 0, "365\n");
+			expect(await left()).toEqual([
+				"1.2026-01-01.jsonl",
+				"3.2026-01-03.jsonl",
+				"notes.jsonl",
+			]);
 		},
 		PER_RUN_TIMEOUT_MS,
 	);

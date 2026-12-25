@@ -11,7 +11,15 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import diagnosticsChannel from "node:diagnostics_channel";
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import {
+	appendFileSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -48,11 +56,34 @@ function appendTo(file, stamped) {
 		appendFileSync(file, `${JSON.stringify(stamped)}\n`);
 	} catch {}
 }
+/** The days a file nobody reads stays: the bench reads and deletes them, and a server may run for months without one. */
+const UNREAD_KEPT_DAYS = 90;
+/** The hooks' own files not written for that long, or for as long as the folder's own retention where that is longer. */
+function deleteUnread() {
+	try {
+		let days = UNREAD_KEPT_DAYS;
+		try {
+			const own = Number(
+				readFileSync(join(CAPTURE_DIR, "retention-days"), "utf8"),
+			);
+			if (own > days) days = own;
+		} catch {}
+		const before = Date.now() - days * 86_400_000;
+		for (const name of readdirSync(CAPTURE_DIR)) {
+			if (!/^\d+(\.\d{4}-\d\d-\d\d)?\.jsonl$/.test(name)) continue;
+			try {
+				const file = join(CAPTURE_DIR, name);
+				if (statSync(file).mtimeMs < before) rmSync(file);
+			} catch {}
+		}
+	} catch {}
+}
 function todaysFile() {
 	const file = join(
 		CAPTURE_DIR,
 		`${process.pid}.${new Date(Date.now()).toISOString().slice(0, 10)}.jsonl`,
 	);
+	if (file !== dayFile) deleteUnread();
 	if (dayFile !== undefined && file !== dayFile)
 		for (const stamped of statusSoFar.values()) appendTo(file, stamped);
 	dayFile = file;

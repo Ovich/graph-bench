@@ -14,6 +14,7 @@ import {
 	tryVerbOf,
 } from "../experiment";
 import { labVerb, resendVerb } from "../lab";
+import { gbenchLine } from "../lib/command-lines";
 import type {
 	VerbContext,
 	VerbHandler as VerbHandlerOf,
@@ -43,6 +44,16 @@ const briefStatusLines = (records: Records): string[] => [
 	budgetBriefLine(records),
 ];
 
+/** Said by the project's first brief alone: a run is kept with nothing asked, so whoever has one hears where, and how it goes. */
+const RUNS_KEPT_SAID = "runs_kept_said";
+function runsKeptLines({ meta, project }: Records): string[] {
+	if (meta.get(RUNS_KEPT_SAID)) return [];
+	meta.set(RUNS_KEPT_SAID, "yes");
+	return [
+		`every run of this project's graphs is kept, on this machine alone, in ${project.recordsFolder}: ${gbenchLine("projects")} says how much it takes, ${gbenchLine("purge", "--older-than", "30d")} removes the old ones`,
+	];
+}
+
 /** The brief, its first line graph-bench's version and whether the store capture works here (CLI decision 13). */
 const briefWithVersion: VerbHandler = async (context, request) => {
 	const answer = await briefVerb(context, request);
@@ -58,6 +69,7 @@ const briefWithVersion: VerbHandler = async (context, request) => {
 		text: [
 			// V3-7: the name, then the version: a line starting `gbench ` would be printed as the command gbench was run with
 			`graph-bench ${GBENCH_VERSION} · ${storeCaptureStatusOf(context, isHookedHere(answer))}`,
+			...runsKeptLines(context.records),
 			...(saidOnce ? [saidOnce] : []),
 			answer.text,
 			...briefStatusLines(context.records),
