@@ -144,6 +144,7 @@ The whole check in one command: lint, types and unit tests, the page's browser s
 ```sh
 (cd examples/js-graph && yarn install) && (cd examples/py-graph && uv sync)   # once
 node tools/check.mjs                  # everything; --only code,served for some parts
+node tools/check.mjs --again          # nothing changed since the last check: only what was red or not reached
 node tools/check.mjs --since main     # what a change touches: the unit tests that import it, the specs and flows it changed
 ```
 

@@ -8,11 +8,13 @@
 // another, Playwright on one worker. tools/check.mjs asks for more, by the free memory: GBENCH_E2E_WORKERS, Playwright's
 // workers; GBENCH_E2E_BESIDE=1, the specs that need no server beside what does; GBENCH_E2E_LANES, what does need one so
 // many at a time on the one set of example servers: a bench records every run of the server it is attached to, so no two
-// tests share a language's server at a time. Never two servers in one folder (tools/example-copy.mjs). With GBENCH_KEEP_MB it stops all
+// tests share a language's server at a time. Never two servers in one folder (tools/example-copy.mjs). GBENCH_E2E_PROGRESS: a file told each spec
+// and test file's end as it comes. With GBENCH_KEEP_MB it stops all
 // it started when the machine is left with less. Every node it starts capped at GBENCH_TEST_NODE_MB of heap (512; past
 // it, the process fails loudly). Needs, once: bun install; yarn in examples/js-graph; uv sync in examples/py-graph.
 import { spawn, spawnSync } from "node:child_process";
 import {
+	appendFileSync,
 	existsSync,
 	mkdtempSync,
 	openSync,
@@ -278,6 +280,21 @@ async function run(name, command, args, env) {
 	console.log(`${name}: ${((Date.now() - from) / 1000).toFixed(1)} s`);
 	return { text, isGood: status === 0 };
 }
+/** What each spec or test file still has to run, and those that ended badly. */
+const owed = new Map();
+const red = new Set();
+/** A file's run is over: once all of its runs are, its end goes to GBENCH_E2E_PROGRESS, for a check that goes on. */
+function noteEnd(name) {
+	owed.set(name, (owed.get(name) ?? 1) - 1);
+	const file = process.env.GBENCH_E2E_PROGRESS;
+	// what is being stopped did not end by itself
+	if (owed.get(name) > 0 || !file || isStopping) return;
+	const ends = [...endOf].flatMap(([key, end]) =>
+		key.replaceAll("\\", "/").startsWith(`${name}#`) ? [end] : [],
+	);
+	const isGood = !red.has(name) && !ends.includes("skipped");
+	appendFileSync(file, `${JSON.stringify({ name, isGood })}\n`);
+}
 /** Playwright on these specs, its pictures and reports in a folder of its own: a run beside it empties the shared one. */
 async function runSpecs(names, workers, env) {
 	const { text, isGood } = await run(
@@ -305,6 +322,18 @@ async function runSpecs(names, workers, env) {
 		failed: failed + (isGood || failed ? 0 : 1),
 		skipped: count("skipped"),
 	});
+	const isRed = (name) =>
+		new RegExp(
+			`^\\s+\\d+\\) \\[chromium\\] › .*\\b${name}\\.spec\\.ts:`,
+			"m",
+		).test(text);
+	const named = names.filter(isRed);
+	// one skipped, or an end no failure explains: which it was is not known
+	const isUnclear = count("skipped") > 0 || (!isGood && !named.length);
+	for (const name of names) {
+		if (isUnclear || count("did not run") || isRed(name)) red.add(name);
+		noteEnd(name);
+	}
 }
 /** How each test ended, by its file and its place in it: one that skips in one language's lane runs in the other's. */
 const endOf = new Map();
@@ -333,14 +362,20 @@ async function runTests(paths, env) {
 				: /<(failure|error)/.test(inside)
 					? "failed"
 					: "skipped";
-		hasFailed ||= end === "failed";
+		if (end === "failed") {
+			hasFailed = true;
+			red.add(file.replaceAll("\\", "/"));
+		}
 		const key = `${file}#${place}`;
 		const before = endOf.get(key) ?? "skipped";
 		endOf.set(key, ENDS.indexOf(end) > ENDS.indexOf(before) ? end : before);
 	}
 	// ended badly with no test to name, or with none at all: a file that did not load
-	if ((!isGood && !hasFailed) || !places.size)
+	if ((!isGood && !hasFailed) || !places.size) {
 		results.push({ passed: 0, failed: 1, skipped: 0 });
+		for (const path of paths) red.add(path);
+	}
+	for (const path of paths) noteEnd(path);
 }
 const servers = (stub, js, py) => ({
 	GBENCH_STUB: `http://127.0.0.1:${stub}`,
@@ -466,13 +501,14 @@ async function onServers(names, tests) {
 		),
 		...tests.flatMap((file) => {
 			const name = nameOf(file);
-			// a shared file runs once on each language's server, the other's tests skipping there
-			return TESTS_ALONE.includes(name)
-				? [job(name, [], () => runTests([file], all))]
-				: [
-						job(name, ["js"], () => runTests([file], js)),
-						job(name, ["py"], () => runTests([file], py)),
-					];
+			if (TESTS_ALONE.includes(name))
+				return [job(name, [], () => runTests([file], all))];
+			// once on each language's server, the other's tests skipping there: its end is known after both
+			owed.set(file, 2);
+			return [
+				job(name, ["js"], () => runTests([file], js)),
+				job(name, ["py"], () => runTests([file], py)),
+			];
 		}),
 	];
 	await serveExamples();

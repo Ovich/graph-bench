@@ -1,20 +1,30 @@
-// node tools/check.mjs [--since <commit>] [--only <part,part>] [--port <base>] [--workers <n>] [--units <n>]
+// node tools/check.mjs [--again] [--since <commit>] [--only <part,part>] [--port <base>] [--workers <n>] [--units <n>]
 // The whole check of a checkout, one line a part with its time, then each failed test by name; exits 1 when anything
 // failed. How wide each part runs is read from the free memory as it starts, never from the processors: this suite runs
 // out of memory first. A part waits for START_MB free, giving up after WAIT_MS; one that leaves the machine less than
 // KEEP_MB is stopped with all it started, and begins again once there is room, TRIES times at most.
-//   code      lint, types, the unit tests, and beside them the ones that mostly wait on a blocked instance
-//   served    the page's specs and the tests on the example servers (tools/e2e.mjs, one set of servers)
-//   timed     the tests that time the instance's reads (GBENCH_SLOW), alone: nothing beside them slows what they time
+//   code      lint, types, the unit tests
+//   served    the page's specs, then what needs servers, two at a time on one set of them (tools/e2e.mjs)
+//   timed     the tests that wait on a blocked instance or time its reads (GBENCH_SLOW), alone: nothing slows them
 //   binary    the page and the binary built, then tests/compiled-binary on it
 //   packages  the npm packages made, installed and run
+// `--again`: goes on from the last check of this same checkout, nothing changed since: only what was red or not reached.
+// What passed then is not run again; a test red at first is named at the end, also when it passed the second time.
 // `--since <commit>`: only the unit tests whose imports reach a file changed since it, and the specs and flow tests that
 // changed; it says what it left out. Logs: a folder named at the end.
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { greenIn, progressIn, redFiles, treeName } from "./check-progress.mjs";
 import { freeMB, whenShort } from "./free-memory.mjs";
 import { git } from "./git.mjs";
 import { removeRealKeyFromThisProcess } from "./real-key.mjs";
@@ -27,13 +37,15 @@ const KEEP_MB = 5_500;
 const WAIT_MS = 20 * 60_000;
 const TRIES = 3;
 const ENDS_ITSELF_MS = 45_000;
-/** What each costs at its peak, measured on Windows: a unit worker, a browser with its instance, the example servers. */
-const COST_MB = { unit: 250, worker: 500, servers: 3_300 };
-const UNITS_MOST = 12;
-const WORKERS_MOST = 4;
+/** What each costs at its peak, measured on Windows: a unit worker, a browser with its instance. */
+const COST_MB = { unit: 1_000, worker: 800 };
+const MOST = 4;
+/** Test files with servers of their own at a time: a third took over 4 GB more. */
+const LANES = "2";
 
 const { values: asked } = parseArgs({
 	options: {
+		again: { type: "boolean", default: false },
 		since: { type: "string" },
 		only: { type: "string" },
 		port: { type: "string", default: "2400" },
@@ -45,6 +57,16 @@ removeRealKeyFromThisProcess();
 const logs = mkdtempSync(join(tmpdir(), "gbench-check-"));
 const startedMs = Date.now();
 const parts = [];
+const cache = join(root, "node_modules/.cache");
+mkdirSync(cache, { recursive: true });
+/** What passed, for `--again`; a check of a diff is a part of none, and leaves it as it was. */
+const progress = progressIn(
+	join(asked.since ? logs : cache, "check.json"),
+	treeName(root),
+	asked.again,
+);
+if (asked.again && !progress.isGoingOn)
+	console.log("the checkout is not what the last check ran on: from the start");
 let leastFreeMB = freeMB();
 setInterval(() => {
 	leastFreeMB = Math.min(leastFreeMB, freeMB());
@@ -92,7 +114,6 @@ async function whole(name, runs) {
 	for (let attempt = 1; ; attempt++) {
 		const spare = await room(name);
 		const from = Date.now();
-		const before = parts.length;
 		isShort = false;
 		const stopWatch = whenShort(KEEP_MB, (free) => {
 			isShort = true;
@@ -111,9 +132,9 @@ async function whole(name, runs) {
 		stopLeftovers(from);
 		if (attempt === TRIES) {
 			console.log(`FAIL ${name}: memory ran short ${TRIES} times`);
+			parts.push({ name, isGood: false, log: "see above", failed: [] });
 			return width;
 		}
-		parts.length = before;
 	}
 }
 function stopTree(pid) {
@@ -129,8 +150,25 @@ function stopTree(pid) {
 		}
 }
 
-/** Runs one command, its output in a log of its own; its line in the summary. */
-async function part(name, command, args, environment = {}) {
+/**
+ * Runs one command, its output in a log of its own; its line in the summary. Not when it passed already, in the check
+ * gone on from or before memory ran short. `learns` reads its log for what a next run may leave out.
+ */
+async function part(
+	name,
+	command,
+	args,
+	environment = {},
+	learns = () => ({}),
+) {
+	const known = progress.of(name) ?? progress.begin(name);
+	if (known.isGood) {
+		if (!parts.some((each) => each.name === name)) {
+			parts.push({ name, isGood: true, failed: [] });
+			console.log(`ok   ${name.padEnd(9)}         passed before`);
+		}
+		return true;
+	}
 	const from = Date.now();
 	const said = [];
 	const child = spawn(command, args, {
@@ -153,24 +191,24 @@ async function part(name, command, args, environment = {}) {
 	});
 	running.delete(child.pid);
 	const text = said.join("");
-	writeFileSync(join(logs, `${name}.log`), text);
+	const log = `${name}${++runs > 1 ? `-${runs}` : ""}.log`;
+	writeFileSync(join(logs, log), text);
+	const isGood = status === 0;
+	progress.note(name, { isGood, ...learns(text) });
+	// stopped for memory: what it was at says nothing of the code
+	if (isShort) return false;
 	const count = [
 		...text.matchAll(/^(?:Ran (\d+) tests|e2e: (.+?) · logs)/gm),
 	].at(-1);
-	const done = {
-		name,
-		isGood: status === 0,
-		seconds: secondsSince(from),
-		said: count ? (count[2] ?? `${count[1]} tests`) : "",
-		failed: failedIn(text),
-	};
+	const done = { name, isGood, log, failed: failedIn(text) };
+	progress.red(name, done.failed);
 	parts.push(done);
-	if (!isShort)
-		console.log(
-			`${done.isGood ? "ok  " : "FAIL"} ${name.padEnd(9)} ${clock(done.seconds).padStart(6)}  ${done.said}`,
-		);
-	return done.isGood;
+	console.log(
+		`${isGood ? "ok  " : "FAIL"} ${name.padEnd(9)} ${clock(secondsSince(from)).padStart(6)}  ${count ? (count[2] ?? `${count[1]} tests`) : ""}`,
+	);
+	return isGood;
 }
+let runs = 0;
 
 /** A bench home for one part, removed with the temp folder: short, a version's Python packages stand under it. */
 const homeOf = () => ({
@@ -179,13 +217,14 @@ const homeOf = () => ({
 	GBENCH_NO_DISCOVER: "1",
 });
 
+// "./": a bare word is any path with it in, tests/lab-flow/us3-lab-tools.test.ts for "tools"
 const UNIT_FOLDERS = [
-	"apps",
-	"packages",
-	"release",
-	"tests/conventions",
-	"tools",
-	"verifier",
+	"./apps",
+	"./packages",
+	"./release",
+	"./tests/conventions",
+	"./tools",
+	"./verifier",
 ];
 const slowTest = (name) => `apps/gbench/src/instance/${name}.slow.test.ts`;
 const servedTests = readdirSync(join(root, "tests"))
@@ -202,66 +241,86 @@ const specNames = readdirSync(join(root, "apps/page/e2e"))
 
 const code = (changedSince) =>
 	whole("code", async (spare) => {
-		const width = Number(
-			asked.units ?? within(spare / COST_MB.unit, 2, UNITS_MOST),
+		const width = Number(asked.units ?? within(spare / COST_MB.unit, 2, MOST));
+		await part("lint", "bunx", ["biome", "check", "."]);
+		await part("types", "bun", ["run", "typecheck"]);
+		const report = join(logs, "unit.xml");
+		const red = progress.of("unit")?.red;
+		await part(
+			"unit",
+			"bun",
+			[
+				"test",
+				"--timeout",
+				"30000",
+				`--parallel=${width}`,
+				"--reporter=junit",
+				`--reporter-outfile=${report}`,
+				...(red
+					? red.map((file) => `./${file}`)
+					: [
+							// the longest files first, by what they took last time
+							`--timings=${join(cache, "unit-seconds.json")}`,
+							"--update-timings",
+							...(changedSince
+								? [`--changed=${changedSince}`, "--pass-with-no-tests"]
+								: []),
+							...UNIT_FOLDERS,
+						]),
+			],
+			homeOf(),
+			// stopped for memory, it has no word on the files it never reached
+			(log) =>
+				isShort
+					? {}
+					: {
+							red: redFiles(
+								existsSync(report) ? readFileSync(report, "utf8") : "",
+								log,
+							),
+						},
 		);
-		const cache = join(root, "node_modules/.cache");
-		mkdirSync(cache, { recursive: true });
-		await Promise.all([
-			part("lint", "bunx", ["biome", "check", "."]),
-			part("types", "bun", ["run", "typecheck"]),
-			part(
-				"unit",
-				"bun",
-				[
-					"test",
-					"--timeout",
-					"30000",
-					`--parallel=${width}`,
-					// the longest files first, by what they took last time
-					`--timings=${join(cache, "unit-seconds.json")}`,
-					"--update-timings",
-					...(changedSince
-						? [`--changed=${changedSince}`, "--pass-with-no-tests"]
-						: []),
-					...UNIT_FOLDERS,
-				],
-				homeOf(),
-			),
-			changedSince ||
-				part("busy", "bun", ["test", slowTest("busy-instance")], {
-					...homeOf(),
-					GBENCH_SLOW: "1",
-				}),
-		]);
 		return `${width} unit workers`;
 	});
 
 const served = (names) =>
 	whole("served", async (spare) => {
-		const beside = (spare - COST_MB.servers) / COST_MB.worker;
-		const isBeside = beside >= 2;
 		const workers = Number(
-			asked.workers ??
-				within(isBeside ? beside : spare / COST_MB.worker, 2, WORKERS_MOST),
+			asked.workers ?? within(spare / COST_MB.worker, 2, MOST),
 		);
+		const seen = join(logs, "served.jsonl");
+		const good = progress.of("served")?.good ?? [];
 		await part(
 			"served",
 			process.execPath,
-			["tools/e2e.mjs", asked.port, ...names],
+			[
+				"tools/e2e.mjs",
+				asked.port,
+				...names.filter((name) => !good.includes(name)),
+			],
 			{
 				...homeOf(),
 				GBENCH_KEEP_MB: String(KEEP_MB),
-				GBENCH_E2E_LANES: "2",
+				GBENCH_E2E_LANES: LANES,
 				GBENCH_E2E_WORKERS: String(workers),
-				...(isBeside ? { GBENCH_E2E_BESIDE: "1" } : {}),
+				GBENCH_E2E_PROGRESS: seen,
+			},
+			() => {
+				const green = [...new Set([...good, ...greenIn(seen)])];
+				// red with no file red, a process left running: which file left it is not known
+				return { good: green.length < names.length ? green : [] };
 			},
 		);
-		return `${workers} browser workers ${isBeside ? "beside" : "before"} the servers`;
+		return `${workers} browser workers`;
 	});
 
 const timed = () =>
 	whole("timed", async () => {
+		const slow = { GBENCH_SLOW: "1" };
+		await part("busy", "bun", ["test", slowTest("busy-instance")], {
+			...homeOf(),
+			...slow,
+		});
 		await part(
 			"timed",
 			"bun",
@@ -272,7 +331,7 @@ const timed = () =>
 				slowTest("read-api-live"),
 				slowTest("read-api"),
 			],
-			{ ...homeOf(), GBENCH_SLOW: "1" },
+			{ ...homeOf(), ...slow },
 		);
 	});
 
@@ -298,6 +357,15 @@ const PARTS = {
 	timed,
 	binary,
 	packages,
+};
+
+/** What each part is made of, by the names their lines have. */
+const RUNS = {
+	code: ["lint", "types", "unit"],
+	served: ["served"],
+	timed: ["busy", "timed"],
+	binary: ["build", "binary"],
+	packages: ["pack", "prove"],
 };
 
 /** What changed since a commit, committed or not, new files too. */
@@ -333,6 +401,7 @@ if (asked.since) {
 			throw new Error(
 				`no part "${name}": one of ${Object.keys(PARTS).join(", ")}`,
 			);
+	for (const name of names) for (const each of RUNS[name]) progress.begin(each);
 	for (const name of names) widths.push(await PARTS[name]());
 }
 
@@ -340,8 +409,15 @@ const failed = parts.filter((each) => !each.isGood);
 console.log(
 	`\n${failed.length ? "FAILED" : "passed"} in ${clock(secondsSince(startedMs))} · ${[...widths.filter(Boolean), `least free ${leastFreeMB} MB`].join(" · ")} · logs ${logs}`,
 );
-for (const { name, failed: tests } of failed) {
-	console.log(`${name}:${tests.length ? "" : ` see ${name}.log`}`);
+for (const { name, log, failed: tests } of failed) {
+	console.log(`${name}: ${log}`);
 	for (const test of tests) console.log(`  ${test}`);
 }
+for (const { name, isGood } of parts)
+	if (isGood && progress.of(name).wasRed.length)
+		console.log(
+			`${name}: red at first, passed when run again:\n  ${progress.of(name).wasRed.join("\n  ")}`,
+		);
+if (failed.length && !asked.since)
+	console.log("only what is red or not reached: node tools/check.mjs --again");
 process.exit(failed.length ? 1 : 0);
