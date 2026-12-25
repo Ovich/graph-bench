@@ -139,6 +139,14 @@ bun run build        # the page, then the gbench binary: dist/gbench (dist/gbenc
 GBENCH_BIN=dist/gbench bun test tests/compiled-binary   # the built binary takes nothing from a project's folder
 ```
 
+The whole check in one command: lint, types and unit tests, the page's browser specs, the tests on the example servers, the slow tests, the binary and the npm packages. It takes its width from the machine's free memory (it waits for 8 GB and stops rather than leave under 5.5), and ends on each part's time and the failed tests by name:
+
+```sh
+(cd examples/js-graph && yarn install) && (cd examples/py-graph && uv sync)   # once
+node tools/check.mjs                  # everything; --only code,served for some parts
+node tools/check.mjs --since main     # what a change touches: the unit tests that import it, the specs and flows it changed
+```
+
 To install the tarballs this builds instead of the published packages:
 
 ```sh
