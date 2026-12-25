@@ -33,7 +33,12 @@ import { localTimeOf } from "../lib/local-time";
 import { useBeat } from "../lib/pulse";
 import { isAppUp } from "../lib/server-running";
 import { TopLineEndGiven } from "../lib/top-line-end";
-import { LAST_HOUR, openedKeyOf, type RangeReading } from "../runs";
+import {
+	LAST_HOUR,
+	openedKeyOf,
+	type RangeReading,
+	TimeRangeButton,
+} from "../runs";
 import { StateTool } from "../state";
 import { StoreTool } from "../store";
 import { useThemeToggle } from "../theme";
@@ -62,6 +67,7 @@ import { NothingToShow } from "./nothing-to-show";
 import { addressFrom, RUNS_ADDRESS } from "./page-address";
 import { type PageTool, usePageTool } from "./page-tools";
 import { Rail } from "./rail";
+import { ReplayPath } from "./replay-path";
 import { RestartedBanner } from "./restarted-banner";
 import { RunPane } from "./run-pane";
 import { RunsHeader } from "./runs-header";
@@ -353,9 +359,9 @@ export function AppShell() {
 					onToggleTheme={toggleTheme}
 					folded={rail.folded}
 					onFold={rail.toggle}
-					onRunsShown={isRunsShown}
-					onRuns={() => !isRunsShown && show({ runs: true })}
-					onLabs={labPlace !== undefined}
+					onRunsShown={isRunsShown && !runs.replay}
+					onRuns={() => (!isRunsShown || runs.replay) && show({ runs: true })}
+					onLabs={labPlace !== undefined || runs.replay !== undefined}
 					onExperiments={() => show({ lab: "" })}
 					onCallLabsShown={isCallLabsAddress(labPlace?.lab)}
 					onCallLabs={() => show({ lab: LABS_ADDRESS })}
@@ -366,25 +372,33 @@ export function AppShell() {
 				<MenuEdge width={menuWidth.width} onWidth={menuWidth.choose} />
 				{isRunsShown && (
 					<RunsHeader
-						range={asked.range}
-						onRange={(range) => runs.ask({ ...asked, range })}
-						graphs={
-							<GraphsFilter
-								ran={runs.answer?.graphs}
-								state={lastState}
-								marks={page.marks}
-								kept={asked.graphs}
-								onKept={(kept) => runs.ask({ ...asked, graphs: kept })}
-								isOpen={
-									opened.place === "filter" ||
-									(opened.place === "graphs" && !isSwitching)
-								}
-								onOpen={(isOpen) =>
-									isOpen ? opened.openFilter() : opened.close()
-								}
-							/>
+						shown={
+							runs.replay ? (
+								<ReplayPath run={runs.replay} onLab={openLab} />
+							) : (
+								<>
+									<TimeRangeButton
+										range={asked.range}
+										onRange={(range) => runs.ask({ ...asked, range })}
+									/>
+									<GraphsFilter
+										ran={runs.answer?.graphs}
+										state={lastState}
+										marks={page.marks}
+										kept={asked.graphs}
+										onKept={(kept) => runs.ask({ ...asked, graphs: kept })}
+										isOpen={
+											opened.place === "filter" ||
+											(opened.place === "graphs" && !isSwitching)
+										}
+										onOpen={(isOpen) =>
+											isOpen ? opened.openFilter() : opened.close()
+										}
+									/>
+								</>
+							)
 						}
-						kept={asked.graphs}
+						kept={runs.replay ? [] : asked.graphs}
 						tool={tool}
 						onTool={(next) => {
 							// leaving State and Client drops the Client row State was opened from
@@ -438,6 +452,7 @@ export function AppShell() {
 								address={labPlace.lab}
 								liveSeq={liveSeq}
 								onAddress={(lab) => show({ lab })}
+								onReplay={({ graphId, name }) => show({ graphId, run: name })}
 								instance={lastState}
 							/>
 						)}

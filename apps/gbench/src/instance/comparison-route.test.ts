@@ -7,7 +7,9 @@ import { dirname, join } from "node:path";
 import {
 	type ComparisonDetail,
 	type PairDetail,
-	type SampleRun,
+	type RangeAnswerOf,
+	type RunDetail,
+	replayNameOf,
 	standingWordOf,
 	type VersionDiff,
 } from "@graph-bench/contracts";
@@ -500,22 +502,36 @@ test("a replay opened from its pair is found in every experiment: its version re
 				await read(`experiments/${n}/versions/v1/pairs/p1`)
 			).json()) as PairDetail;
 			for (const side of [pair.a, pair.b]) {
+				const name = replayNameOf(side?.id ?? "");
 				const response = await read(
-					`samples?id=${encodeURIComponent(side?.id ?? "")}`,
+					`range/calls?replay=${encodeURIComponent(name)}`,
 				);
 				expect(response.status).toBe(200);
-				const { sample } = (await response.json()) as SampleRun;
-				expect([sample.id, sample.version]).toEqual([
-					side?.id as string,
-					side?.version as string,
+				const { runs, totals } =
+					(await response.json()) as RangeAnswerOf<"calls">;
+				// it alone, whatever else the project ran
+				expect(runs).toMatchObject([
+					{ graphId: "shop", name, status: "success", byBench: true },
 				]);
-				expect(outputOf(sample)).toEqual(outputOf(side));
+				expect(totals.runs).toBe(1);
+				const detail = (await (
+					await read(`runs/shop/${encodeURIComponent(name)}`)
+				).json()) as RunDetail;
+				expect(detail.commit).toBe(side?.commit as string);
+				expect(detail.tasks.map(({ node }) => node)).toEqual(
+					side?.nodes.map(({ node }) => node) as string[],
+				);
 			}
 			expect(pair.b?.id).toStartWith(`exp:${n}/`);
 			expect(pair.b?.version).toBe("v1");
 		}
-		for (const id of ["", "exp:2/r1/v9/1", "nothing"])
-			expect((await read(`samples?id=${id}`)).status).toBe(404);
+		for (const name of ["", "exp:2~r1~v9~1", "nothing"])
+			expect((await read(`range/calls?replay=${name}`)).status).toBe(404);
+		// no list of runs has one
+		const { runs } = (await (
+			await read("range/runs")
+		).json()) as RangeAnswerOf<"runs">;
+		expect(runs.some(({ name }) => name.startsWith("exp:"))).toBe(false);
 	} finally {
 		server.stop(true);
 	}

@@ -74,7 +74,7 @@ export function historyKeyOf(place: HistoryPlace): string {
 	}
 	const path = [address.graphId, address.run, address.call]
 		.filter((part) => part !== undefined)
-		.map(encodeURIComponent)
+		.map((part) => encodeURIComponent(part).replaceAll("%3A", ":"))
 		.join("/");
 	return `${path}?${readable(asked)}`;
 }

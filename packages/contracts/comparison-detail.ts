@@ -308,16 +308,6 @@ export interface PairDetail {
 	judgements: PairJudgement[];
 }
 
-/** `GET /api/samples?id=<sample id>`: the run screen's sample and the case it replays. */
-export interface SampleRun {
-	sample: SampleView;
-	/** The case's node: the one marked in the timeline. */
-	node: string;
-	graph: string;
-	/** The recorded run the case was taken from. */
-	sourceRun: string;
-}
-
 /** `GET /api/experiments/:n/versions/:version/diff`: its code against the experiment's original, as `git diff` gives it, capped. */
 export interface VersionDiff {
 	files: { path: string; added: number; removed: number; hunks: string }[];

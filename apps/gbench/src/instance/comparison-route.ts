@@ -13,7 +13,6 @@ import type {
 	ReadText,
 	RubricCriterion,
 	SampleCallView,
-	SampleRun,
 	SampleView,
 	VersionDiff,
 } from "@graph-bench/contracts";
@@ -549,23 +548,6 @@ export async function replayPairResponse(
 	return pair && experiment
 		? unjudgedPairResponse(records, experiment, pair)
 		: missing(`no replay ${pairId} of ${version} in exp:${n}`);
-}
-
-/** `GET /api/samples?id=<sample id>`: `SampleRun`. */
-export function sampleRunResponse(records: Records, id: string): Response {
-	const sample = records.samples.get(id);
-	if (!sample) return missing(`no replay ${id}`);
-	const found = records.cases.get(
-		Number(/^exp:(\d+)\//.exec(id)?.[1]),
-		sample.caseName,
-	);
-	const run: SampleRun = {
-		sample: sampleViewOf(sample),
-		node: found?.node ?? sample.nodes[0]?.node ?? "",
-		graph: found?.graph ?? "",
-		sourceRun: found?.sourceRun ?? "",
-	};
-	return Response.json(run);
 }
 
 /** `GET /api/experiments/:n/versions/:version/diff`: `VersionDiff`, its code against the experiment's own original. */

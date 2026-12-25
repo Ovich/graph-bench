@@ -50,6 +50,8 @@ export interface RangeQuery {
 	graph?: string[];
 	/** That thread's runs only. */
 	thread?: string;
+	/** A replay's name (`replayNameOf`): it alone, as a run, whatever else is asked. */
+	replay?: string;
 	/** `RangeAnswer.earlier.before` of the last part: the part before it. */
 	before?: string;
 	/** `RangeAnswer.stamp` of the last answer: only the runs that moved since. */

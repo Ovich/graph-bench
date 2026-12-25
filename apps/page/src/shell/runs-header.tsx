@@ -5,15 +5,13 @@ import { countOf } from "../lib/amount-words";
 import { useKeyboardTip } from "../lib/explained";
 import { releaseFocusAfterPointer } from "../lib/page-key";
 import { useTopLineEnd } from "../lib/top-line-end";
-import { costWordsOf, type TimeRange, TimeRangeButton } from "../runs";
+import { costWordsOf } from "../runs";
 import { TOOL_ICONS } from "./icons";
 import { PAGE_TOOLS, type PageTool } from "./page-tools";
 
 export function RunsHeader(props: {
-	range: TimeRange;
-	onRange: (range: TimeRange) => void;
-	/** The graphs filter. */
-	graphs: ReactNode;
+	/** Which runs are shown: the time's and the graphs' filters, or the one replay's place. */
+	shown: ReactNode;
 	/** Those it keeps; none, every graph. */
 	kept: string[];
 	tool: PageTool;
@@ -26,8 +24,7 @@ export function RunsHeader(props: {
 	const topLineEnd = useTopLineEnd();
 	return (
 		<header className="hd" data-component="top-bar">
-			<TimeRangeButton range={props.range} onRange={props.onRange} />
-			{props.graphs}
+			{props.shown}
 			<div className="tabs" role="tablist" data-component="tool-tabs">
 				{/* L-8: every tool's tab from first paint, whatever is read yet */}
 				{PAGE_TOOLS.map((each, index) => (

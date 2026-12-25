@@ -286,6 +286,30 @@ span.rail-flag.waiting {
 .hd > .budget {
 	margin-left: 12px;
 }
+/* a replay's place, where the time and the graphs are: it gives way to the tabs */
+.replay-path {
+	display: flex;
+	gap: 6px;
+	min-width: 0;
+	margin-right: 10px;
+	color: var(--mute);
+}
+.replay-path button {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--acc);
+	font: inherit;
+	cursor: pointer;
+}
+.replay-path button:hover {
+	text-decoration: underline;
+}
+.replay-path b {
+	overflow: hidden;
+	color: var(--ink);
+	text-overflow: ellipsis;
+}
 .tabs {
 	display: flex;
 	gap: 2px;

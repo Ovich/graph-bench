@@ -642,8 +642,23 @@ test("State: a run's channels as its own answer has them; with no step kept, wha
 		worktree: "",
 		commit: "",
 		startedAt: isoAt(2),
-		input: { topic: "trees", draft: "x" },
-		values: { topic: "forests" },
+		input: {
+			topic: "trees",
+			draft: "x",
+			said: [
+				{
+					lc: 1,
+					type: "constructor",
+					id: ["langchain_core", "messages", "HumanMessage"],
+					kwargs: { content: "hello", id: "m1" },
+				},
+			],
+		},
+		// the same message, as a state gives it back
+		values: {
+			topic: "forests",
+			said: [{ id: "m1", content: "hello", type: "human" }],
+		},
 	});
 	records.runs.create({
 		graphId: "agent",
@@ -740,6 +755,8 @@ test("State: a run's channels as its own answer has them; with no step kept, wha
 	expect(app?.end.map((each) => [each.channel, each.value])).toEqual([
 		["topic", "forests"],
 		["draft", "x"],
+		// inside a list, an item is read when it is opened
+		["said", [{}]],
 	]);
 	// what the hook redacted is no change
 	expect(answer.rows["agent/secret"]?.[0]?.ranked).toMatchObject([
@@ -752,11 +769,11 @@ test("State: a run's channels as its own answer has them; with no step kept, wha
 		"topic",
 		"notes",
 	]);
-	// the declared ones, and `draft` the app was given beside them
+	// the declared ones, and `draft` and `said` the app was given beside them
 	expect(answer.totals).toMatchObject({
-		rows: 9,
+		rows: 10,
 		changed: 2,
-		declared: 3,
+		declared: 4,
 		unseen: 1,
 		withoutSteps: 3,
 		withoutEnd: 1,

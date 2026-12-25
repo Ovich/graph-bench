@@ -15,7 +15,6 @@ export { type ListedRun, RunRows } from "./run-rows";
 export { costWordsOf, isGoing, runTimeWords, standingOf } from "./run-words";
 export type { RunsPlace, SeenPlace } from "./runs-place";
 export { RunsTool } from "./runs-tool";
-export { SampleRunScreen } from "./sample-run";
 export { ThreadChip } from "./thread-chip";
 export {
 	boundsOf,

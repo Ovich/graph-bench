@@ -103,6 +103,7 @@ function listedOf(
 	const held = listedFrom.get(view);
 	if (held?.run === run && (held.says === undefined) === isAlone) return held;
 	const items = storeRowsOf(view);
+	const madeAt = view.ops.flatMap(({ atMs }) => atMs ?? []);
 	const listed: ListedOps = {
 		run,
 		view,
@@ -112,7 +113,7 @@ function listedOf(
 			id: opIdOf(run, each.op.seq),
 			run,
 		})),
-		spanMs: 1,
+		spanMs: madeAt.reduce((last, at) => Math.max(last, at), 1),
 		// one run's is said with the facts
 		...(!isAlone && {
 			says: {

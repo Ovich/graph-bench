@@ -112,7 +112,7 @@ const stepsOf = (calls: readonly SampleCallView[]) => {
 /** A side's calls, node by node, each with its cost, model and effort; a call opens on what it was sent. */
 function CallPath(props: {
 	sample: SampleView;
-	/** Opens the sample's run, where each call is shown (GUI-4). */
+	/** Opens the replay in the Runs page, where each call is shown (GUI-4). */
 	onRun?: () => void;
 }) {
 	const { calls, ms } = props.sample;
@@ -152,7 +152,7 @@ function CallPath(props: {
 												type="button"
 												className="xp-link"
 												data-testid="call-run-link"
-												title="Open this call in its run"
+												title="Open this replay in the Runs page"
 												onClick={props.onRun}
 											>
 												in the run
@@ -228,7 +228,7 @@ export function PairSide(props: {
 						type="button"
 						className="xp-link"
 						data-testid="sample-run-link"
-						title="Open this replay's run"
+						title="Open this replay in the Runs page"
 						onClick={() => props.onSample?.(sample.id)}
 					>
 						run
@@ -674,7 +674,7 @@ export function PairView(props: {
 	/** The step chosen: kept from one case to the next. */
 	step?: string;
 	onStep?: (step: string) => void;
-	/** Opens a sample's run screen (GUI-4). */
+	/** Opens a replay in the Runs page (GUI-4). */
 	onSample?: (id: string) => void;
 	/** What the cases list says of it, question by question; none before a judge was asked. */
 	readings?: readonly PairReadingSummary[];

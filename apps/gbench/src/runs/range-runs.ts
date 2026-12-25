@@ -113,17 +113,19 @@ interface RangeMemory {
 	turn: Promise<unknown>;
 }
 
+const newMemory = (): RangeMemory => ({
+	name: Date.now().toString(36),
+	reads: 0,
+	seen: new Map(),
+	rows: undefined,
+	kept: new Map(),
+	gone: new Map(),
+	ranges: new Map(),
+	turn: Promise.resolve(),
+});
+
 export const rangeMemoryOf = (records: Records): RangeMemory =>
-	Records.memoryOf(records, "range", () => ({
-		name: Date.now().toString(36),
-		reads: 0,
-		seen: new Map(),
-		rows: undefined,
-		kept: new Map(),
-		gone: new Map(),
-		ranges: new Map(),
-		turn: Promise.resolve(),
-	}));
+	Records.memoryOf(records, "range", newMemory);
 
 const addressOf = (run: { graphId: string; name: string }) =>
 	`${run.graphId}/${run.name}`;
@@ -479,6 +481,19 @@ class RangeReading {
 			await this.pause();
 		}
 	}
+}
+
+/** One run read alone, from records whose only run it is (`withReplay`): over and done, nothing of it is kept to compare. */
+export async function readAlone(
+	records: Records,
+	{ startedAt }: Pick<RunFacts, "startedAt">,
+): Promise<{ range: RangeRead; memory: RangeMemory }> {
+	const memory = newMemory();
+	const range = await new RangeReading(Records.readerOf(records), memory, {
+		from: startedAt,
+		to: "9999",
+	}).read();
+	return { range, memory };
 }
 
 /** The range's outermost runs, oldest first, as they stand now. */

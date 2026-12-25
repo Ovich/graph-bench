@@ -413,8 +413,13 @@ export async function rangeResponse(
 	records: Records,
 	view: string,
 	url: URL,
+	/** A replay, one of the records' runs (`withReplay`): it alone. */
+	replay?: string,
 ): Promise<Response> {
 	const asked = url.searchParams;
+	const [one] = replay ? records.runs.headsBetween("", "") : [];
+	if (one && isRangeView(view))
+		return Response.json(await Runs.rangeOfOne(records, view, one));
 	const from = momentOf(asked.get("from"));
 	const to = momentOf(asked.get("to"));
 	if (from === null || to === null)

@@ -3,6 +3,8 @@
 // no token, session, Host or Origin check (index#1242 A, rule 0d: a local tool); every POST takes only JSON (T98).
 import {
 	type InstancePing,
+	isReplayName,
+	replayIdOf,
 	VERB_LINES,
 	VERB_NAMES,
 	type VerbAnswer,
@@ -19,6 +21,7 @@ import { serveLoopback } from "../lib/loopback-serve";
 import { processFaultLine } from "../lib/process-fault";
 import { GBENCH_VERSION } from "../lib/version";
 import { isSameStructure, Records } from "../records";
+import { Runs } from "../runs";
 import {
 	calibrationActedResponse,
 	calibrationResponse,
@@ -29,7 +32,6 @@ import {
 	comparisonDetailResponse,
 	pairDetailResponse,
 	replayPairResponse,
-	sampleRunResponse,
 	versionDiffResponse,
 	versionReplaysResponse,
 } from "./comparison-route";
@@ -159,6 +161,40 @@ export function servePage(options: PageServerOptions) {
 			headers: response.headers,
 		});
 	};
+	/** What `run` names: a run of the project, or a replay, its version in its experiment's own numbering (`replayNameOf`). */
+	const withRun = (
+		run: string | undefined,
+		answer: (records: Records, run?: string) => Response | Promise<Response>,
+	): Response | Promise<Response> => {
+		const id = replayIdOf(run ?? "");
+		if (!id) return answer(records, run);
+		const [experiment = "", caseName, version = "", place] = id.split("/");
+		const n = Number(experiment.replace("exp:", ""));
+		const seen = Records.forExperiment(records, records.experiments.get(n));
+		const kept = Experiment.versionNumbers(seen, n).kept(version);
+		// named as asked: what it holds is its own words, no version's name in them written over
+		const its = Runs.withReplay(
+			seen,
+			[experiment, caseName, kept, place].join("/"),
+			run,
+		);
+		return its
+			? answer(its.records, its.run.name)
+			: new Response(`no replay ${id}`, { status: 404 });
+	};
+	/** A run's own answer, or a replay's. */
+	const ofRun = (
+		answer: (
+			records: Records,
+			params: Record<string, string>,
+			url: URL,
+		) => Response | Promise<Response>,
+	) =>
+		forPage(({ params, url }: Bun.BunRequest<string>) =>
+			withRun(params.run, (records, run = "") =>
+				answer(records, { ...params, run }, new URL(url)),
+			),
+		);
 	/** A pair waits for the project's readers, each up to its own limit: never cut before they said why they give nothing (F19). */
 	const pairForPage =
 		(answer: (request: Bun.BunRequest<string>) => Promise<Response>) =>
@@ -203,59 +239,29 @@ export function servePage(options: PageServerOptions) {
 			"/api/runs": forPage((request) =>
 				runsResponse(records, new URL(request.url)),
 			),
-			"/api/range/:view": forPage((request: Bun.BunRequest<string>) =>
-				rangeResponse(records, request.params.view ?? "", new URL(request.url)),
+			"/api/range/:view": forPage(({ params, url }: Bun.BunRequest<string>) => {
+				const asked = new URL(url);
+				const replay = asked.searchParams.get("replay");
+				if (replay !== null && !isReplayName(replay))
+					return new Response(`no replay ${replay}`, { status: 404 });
+				return withRun(replay ?? undefined, (records, replay) =>
+					rangeResponse(records, params.view ?? "", asked, replay),
+				);
+			}),
+			"/api/runs/:graphId/:run": ofRun((records, { graphId = "", run = "" }) =>
+				runDetailResponse(records, graphId, run),
 			),
-			"/api/runs/:graphId/:run": forPage((request: Bun.BunRequest<string>) =>
-				runDetailResponse(
-					records,
-					request.params.graphId ?? "",
-					request.params.run ?? "",
-				),
-			),
-			"/api/runs/:graphId/:run/calls": forPage(
-				(request: Bun.BunRequest<string>) =>
-					callsResponse(records, request.params),
-			),
-			"/api/runs/:graphId/:run/client": forPage(
-				(request: Bun.BunRequest<string>) =>
-					clientResponse(records, request.params),
-			),
-			"/api/runs/:graphId/:run/cost": forPage(
-				(request: Bun.BunRequest<string>) =>
-					costResponse(records, request.params),
-			),
-			"/api/runs/:graphId/:run/store": forPage(
-				(request: Bun.BunRequest<string>) =>
-					storeResponse(records, request.params),
-			),
-			"/api/state/:graphId/:run": forPage((request: Bun.BunRequest<string>) =>
-				stateViewResponse(records, request.params),
-			),
-			"/api/state/:graphId/:run/head": forPage(
-				(request: Bun.BunRequest<string>) =>
-					stateHeadResponse(records, request.params),
-			),
-			"/api/state/:graphId/:run/snapshot": forPage(
-				(request: Bun.BunRequest<string>) =>
-					stateSnapshotResponse(records, request.params, new URL(request.url)),
-			),
-			"/api/state/:graphId/:run/channel/:channel": forPage(
-				(request: Bun.BunRequest<string>) =>
-					channelLogResponse(records, request.params),
-			),
-			"/api/runs/:graphId/:run/cache": forPage(
-				(request: Bun.BunRequest<string>) =>
-					cacheResponse(records, request.params, new URL(request.url)),
-			),
-			"/api/runs/:graphId/:run/calls/:call": forPage(
-				(request: Bun.BunRequest<string>) =>
-					callDetailResponse(records, request.params),
-			),
-			"/api/runs/:graphId/:run/calls/:call/copy": forPage(
-				(request: Bun.BunRequest<string>) =>
-					copyResponse(records, request.params, new URL(request.url)),
-			),
+			"/api/runs/:graphId/:run/calls": ofRun(callsResponse),
+			"/api/runs/:graphId/:run/client": ofRun(clientResponse),
+			"/api/runs/:graphId/:run/cost": ofRun(costResponse),
+			"/api/runs/:graphId/:run/store": ofRun(storeResponse),
+			"/api/state/:graphId/:run": ofRun(stateViewResponse),
+			"/api/state/:graphId/:run/head": ofRun(stateHeadResponse),
+			"/api/state/:graphId/:run/snapshot": ofRun(stateSnapshotResponse),
+			"/api/state/:graphId/:run/channel/:channel": ofRun(channelLogResponse),
+			"/api/runs/:graphId/:run/cache": ofRun(cacheResponse),
+			"/api/runs/:graphId/:run/calls/:call": ofRun(callDetailResponse),
+			"/api/runs/:graphId/:run/calls/:call/copy": ofRun(copyResponse),
 			"/api/labs": forPage(() => labsResponse(records)),
 			"/api/labs/:name": forPage((request: Bun.BunRequest<string>) =>
 				labResponse(records, request.params.name ?? ""),
@@ -351,7 +357,7 @@ export function servePage(options: PageServerOptions) {
 					calibrationActedResponse(records, request.params.n, request),
 				),
 			},
-			// node-replay T11: the comparison detail, its pairs, a sample's run; read-only
+			// node-replay T11: the comparison detail, its pairs; read-only
 			"/api/comparisons/:n": forPage(({ params }: Bun.BunRequest<string>) =>
 				ownNumbers(experimentOfComparison(params.n), (_, records) =>
 					comparisonDetailResponse(records, params.n),
@@ -362,17 +368,6 @@ export function servePage(options: PageServerOptions) {
 					pairDetailResponse(records, params.n, params.pair),
 				),
 			),
-			"/api/samples": forPage((request) => {
-				const id = new URL(request.url).searchParams.get("id") ?? "";
-				// `exp:2/<case>/v1/3`: its version in that experiment's numbering, as every link of the page writes it
-				const [n = "", caseName, version = "", ...rest] = id.split("/");
-				return ownNumbers(n.replace("exp:", ""), (kept, records) =>
-					sampleRunResponse(
-						records,
-						[n, caseName, kept(version), ...rest].join("/"),
-					),
-				);
-			}),
 			"/api/activity": forPage((request) =>
 				activityResponse(options.verbContext, new URL(request.url)),
 			),

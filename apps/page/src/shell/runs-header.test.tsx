@@ -1,16 +1,13 @@
 import { expect, test } from "bun:test";
 import type { RangeTotals } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
-import { TODAY } from "../runs";
 import { PAGE_TOOLS } from "./page-tools";
 import { RunsHeader } from "./runs-header";
 
 const drawn = (totals?: RangeTotals, kept: string[] = []) =>
 	renderToStaticMarkup(
 		<RunsHeader
-			range={TODAY}
-			onRange={() => {}}
-			graphs={null}
+			shown={null}
 			kept={kept}
 			tool="calls"
 			onTool={() => {}}
