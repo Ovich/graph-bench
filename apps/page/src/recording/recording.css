@@ -5,8 +5,14 @@
 	color: var(--err);
 	font: var(--t2) / 16px var(--sans);
 }
-.rechookerr.earlier {
-	color: var(--faint);
+.rechookerr summary {
+	cursor: pointer;
+	list-style: none;
+}
+.rechookerr p {
+	margin: 4px 0 0;
+	color: var(--mute);
+	overflow-wrap: anywhere;
 }
 .rrcode {
 	display: flex;

@@ -1,32 +1,20 @@
-// What went wrong while runs were recorded (T101): nothing while nothing did.
+// What goes wrong while runs are recorded (T101): nothing while nothing does. What an earlier version of the recorder
+// left is `gbench doctor`'s to say.
 import type { RecordingSwitch } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
 
 export function RecorderErrors(props: {
-	recording:
-		| Pick<RecordingSwitch, "hookErrors" | "hookErrorsEarlier">
-		| undefined;
+	recording: Pick<RecordingSwitch, "hookErrors"> | undefined;
 }) {
-	const { hookErrors: now, hookErrorsEarlier: earlier } = props.recording ?? {};
-	if (!now && !earlier) return null;
-	const earlierWords =
-		earlier &&
-		`${countOf(earlier.count, "error")} came from an earlier version of the recorder${now ? "" : ", none since"}.`;
+	const now = props.recording?.hookErrors;
+	if (!now) return null;
 	return (
-		<span
-			className={now ? "rechookerr" : "rechookerr earlier"}
-			data-testid="hook-errors"
-			role="status"
-			title={[now && `last: ${now.last}`, earlierWords]
-				.filter(Boolean)
-				.join("\n")}
-		>
-			⚠{" "}
-			<span>
-				{now
-					? countOf(now.count, "recording error")
-					: countOf(earlier?.count ?? 0, "earlier recording error")}
-			</span>
-		</span>
+		<details className="rechookerr" data-testid="hook-errors">
+			<summary title={`last: ${now.last}`}>
+				⚠ <span role="status">{countOf(now.count, "recording error")}</span>
+			</summary>
+			<p>{now.last}</p>
+			{now.count > 1 && now.first !== now.last && <p>the first: {now.first}</p>}
+		</details>
 	);
 }

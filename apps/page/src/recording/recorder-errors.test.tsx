@@ -1,5 +1,6 @@
 // The recorder's errors in the menu: there while there are some.
 import { expect, test } from "bun:test";
+import type { RecordingSwitch } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { RecorderErrors } from "./recorder-errors";
 
@@ -14,7 +15,7 @@ test("no error, nothing is said", () => {
 	expect(renderToStaticMarkup(<RecorderErrors recording={{}} />)).toBe("");
 });
 
-test("T101, L-d: the errors are counted, the last one's place, graph and words on hover", () => {
+test("T101, L-d: the errors are counted, what they say is under them", () => {
 	const html = renderToStaticMarkup(
 		<RecorderErrors recording={{ hookErrors: now }} />,
 	);
@@ -22,17 +23,12 @@ test("T101, L-d: the errors are counted, the last one's place, graph and words o
 	expect(html).toContain(now.last);
 });
 
-test("an older recorder's errors are never counted as this one's", () => {
-	const both = renderToStaticMarkup(
-		<RecorderErrors
-			recording={{ hookErrors: now, hookErrorsEarlier: earlier }}
-		/>,
-	);
-	expect(both.replace(/title="[^"]*"/, "")).not.toContain("910");
-	expect(both).toContain("910 errors");
+test("an older recorder's errors are not said in the menu", () => {
 	expect(
 		renderToStaticMarkup(
-			<RecorderErrors recording={{ hookErrorsEarlier: earlier }} />,
+			<RecorderErrors
+				recording={{ hookErrorsEarlier: earlier } as RecordingSwitch}
+			/>,
 		),
-	).toContain("none since");
+	).toBe("");
 });
