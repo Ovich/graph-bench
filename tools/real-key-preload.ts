@@ -4,12 +4,15 @@
 // person's own, fails.
 import { removeRealKeyFromThisProcess } from "./real-key.mjs";
 import {
+	homeOfThisWorker,
 	ownHomeRefusal,
 	scratchBenchHomeForThisProcess,
 } from "./scratch-home.mjs";
 
 removeRealKeyFromThisProcess();
 scratchBenchHomeForThisProcess();
+// `bun test --parallel`: a home a worker
+homeOfThisWorker(process.env.BUN_TEST_WORKER_ID);
 
 // a test run only: the preload also runs before a plain script (`bun --preload … -e`), where hooks can't be added
 const { afterEach } = await import("bun:test");

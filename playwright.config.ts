@@ -1,4 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
+import { homeOfThisWorker } from "./tools/scratch-home.mjs";
+
+// a bench home a worker; the runner's own process has no number, and one worker alone keeps the home named
+if (process.env.GBENCH_HOME && Number(process.env.GBENCH_E2E_WORKERS) > 1)
+	homeOfThisWorker(process.env.TEST_PARALLEL_INDEX);
 
 /**
  * Read environment variables from file.

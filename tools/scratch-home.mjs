@@ -62,3 +62,15 @@ export function scratchBenchHomeForThisProcess(
 		throw new Error(`${refusal}: tests and their tools never run there`);
 	return environment.GBENCH_HOME;
 }
+
+/**
+ * A bench home of its own for one of several test workers side by side, under the run's: two never write, nor prune, the
+ * same hook files and instance records (C3-1). What a worker starts carries it on as it is.
+ * @param {string | undefined} worker the runner's number for it; none: a run on one process, its home as named
+ * @param {Record<string, string | undefined>} [environment]
+ */
+export function homeOfThisWorker(worker, environment = process.env) {
+	if (!worker || environment.GBENCH_TEST_WORKER === worker) return;
+	environment.GBENCH_TEST_WORKER = worker;
+	environment.GBENCH_HOME = join(environment.GBENCH_HOME ?? "", `w${worker}`);
+}
