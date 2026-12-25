@@ -97,9 +97,11 @@ function pricer(context: { records: { project: { folder: string } } }) {
 		ofCall: (call: CallRecord): CallCost => callCostOf(read, call),
 		/** Its cache write alone, priced as written. */
 		ofWrite: (call: CallRecord): number | null => writeCostOf(read, call),
-		/** What reading that many tokens of its write instead would have saved. */
-		ofMissed: (call: CallRecord, tokens: number): number | null =>
-			readInsteadOf(read, call, tokens),
+		/** What reading that many of its tokens instead would have saved. */
+		ofMissed: (
+			call: CallRecord,
+			tokens: { written: number; plain: number },
+		): number | null => readInsteadOf(read, call, tokens),
 		/** What the cache saved and the write premium paid, priced as the call. */
 		effectOf: (call: CallRecord) => cacheEffectOf(read, call),
 		/** The model's least cacheable prompt, when the table states it. */

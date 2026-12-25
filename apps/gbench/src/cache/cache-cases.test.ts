@@ -178,6 +178,9 @@ function answersOf(sent: Sent[], given?: ReturnType<typeof usagesOf>) {
 			outcome: call.outcome,
 			cause: call.cause,
 			at: call.changedBlock ?? null,
+			missed: call.missed ?? 0,
+			isEstimate: call.missedIsEstimate ?? false,
+			from: call.missedFrom ?? null,
 		}));
 	});
 	return { calls, groups, twice };
@@ -192,12 +195,74 @@ interface Case {
 	name: string;
 	sent: Sent[];
 	given?: { read: number; written: number; plain: number }[];
-	/** Per judged call: its right cause; `at`, the block reading stopped at. */
-	right: Record<string, { cause: string | null; at?: string }>;
+	/** Per judged call: its right cause; `at`, the block reading stopped at; `missed`, the tokens an earlier call had cached. */
+	right: Record<
+		string,
+		{
+			cause: string | null;
+			at?: string;
+			missed?: number;
+			isEstimate?: boolean;
+			from?: string;
+		}
+	>;
 	groups?: string[];
 	twice?: number[];
 }
+/** Two calls ten seconds apart, the block after the system changed; what follows it, then and now. */
+const changedThen = (
+	name: string,
+	before: string[],
+	after: string[],
+	right: { missed: number; isEstimate: boolean },
+): Case => ({
+	name: `a changed block, ${name}`,
+	sent: [before, after].map((rest, i) => ({
+		at: i * 10,
+		blocks: ["S|5m", `docs${i}`, ...rest],
+	})),
+	right: {
+		"r1/2": {
+			cause: CHANGED,
+			at: "messages[0].content[0]",
+			from: "g/r1/0001",
+			...right,
+		},
+	},
+});
 const CASES: Case[] = [
+	changedThen("new text after it: nothing missed", ["a|5m"], ["b|5m"], {
+		missed: 0,
+		isEstimate: false,
+	}),
+	changedThen("the same text after it", ["a", "b|5m"], ["a", "b|5m"], {
+		missed: 2 * TOKENS,
+		isEstimate: true,
+	}),
+	changedThen("half of the text after it", ["a", "b|5m"], ["a", "c|5m"], {
+		missed: TOKENS,
+		isEstimate: true,
+	}),
+	{
+		name: "a changed block, the same text after it, the earlier call's cache over",
+		sent: [
+			{ at: 0, blocks: ["docs0", "a|5m"] },
+			{ at: 400, blocks: ["docs1", "a|5m"] },
+		],
+		right: { "r1/2": { cause: CHANGED, at: "system[0]", missed: 0 } },
+	},
+	{
+		name: "a prefix over for more than an hour: no lifetime would have kept it",
+		sent: [
+			{ at: 0, blocks: ["S|5m"] },
+			{ at: 600, blocks: ["S|5m"] },
+			{ at: 4300, blocks: ["S|5m"] },
+		],
+		right: {
+			"r1/2": { cause: EXPIRED, missed: TOKENS, isEstimate: false },
+			"r1/3": { cause: EXPIRED, missed: 0 },
+		},
+	},
 	{
 		name: "conversation grows by a message",
 		sent: [
@@ -524,7 +589,7 @@ for (const each of CASES)
 		for (const [id, right] of Object.entries(each.right)) {
 			const call = got.calls.find((c) => c.id === id);
 			expect(`${id} ${call?.cause}`).toBe(`${id} ${right.cause}`);
-			if (right.at) expect(call?.at).toBe(right.at);
+			expect(call).toMatchObject(right);
 		}
 		if (each.groups) expect(got.groups).toEqual(each.groups);
 		if (each.twice) expect(got.twice).toEqual(each.twice);

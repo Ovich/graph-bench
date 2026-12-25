@@ -362,6 +362,9 @@ const cache: ViewOf<"cache"> = () => ({
 						calls: its.length,
 						...tokensOf(its),
 						missed: sumOf(its.map((call) => call.missed)),
+						...(its.some((call) => call.missedIsEstimate)
+							? { missedIsEstimate: true as const }
+							: {}),
 						missedCost: dollarsOf(its.map((call) => call.missedCost)),
 						cost: dollarsOf(its.map((call) => call.cost.cost)),
 					};

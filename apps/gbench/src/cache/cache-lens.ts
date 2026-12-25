@@ -74,7 +74,17 @@ function callLine(call: CacheCall): string {
 				: []
 			: [callCostText(call.cost)]),
 		...splitText(call),
+		...missedText(call),
 	].join("  ");
+}
+
+/** `missed ≈ 580, sent before by agent/r1/0003 · $0.0012`. */
+function missedText(call: CacheCall): string[] {
+	if (!call.missed) return [];
+	const price = call.missedCost ? ` · ${moneyText(call.missedCost)}` : "";
+	return [
+		`missed ${call.missedIsEstimate ? "≈ " : ""}${call.missed}, sent before by ${call.missedFrom}${price}`,
+	];
 }
 
 export function cacheLensOf(
