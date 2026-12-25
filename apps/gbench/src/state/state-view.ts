@@ -1,15 +1,16 @@
 // The State tool's view (graph-bench-state#D11, US10): the run's thread, each run's steps, the declared channels and
 // the run's mismatches, built from the same readings `show` answers from (`StateReading`), never a second reading.
-import type {
-	MismatchItem,
-	RangeState,
-	RankedChange,
-	RunChannelChange,
-	RunStateHead,
-	RunStateView,
-	StateViewChange,
-	StateViewRun,
-	StateViewStep,
+import {
+	type MismatchItem,
+	type RangeState,
+	type RankedChange,
+	type RunChannelChange,
+	type RunStateHead,
+	type RunStateView,
+	redactedAs,
+	type StateViewChange,
+	type StateViewRun,
+	type StateViewStep,
 } from "@graph-bench/contracts";
 import { runAddress, threadAddress } from "./state-answers";
 import { StateReading, type StateStep, turnOf } from "./state-reading";
@@ -191,11 +192,13 @@ function aloneOf(
 	const endRecorded = isChannels(values);
 	const ended = { ...given, ...(endRecorded ? values : {}) };
 	if (Object.keys(ended).length === 0) return undefined;
-	const before = { ...run, name: "" };
+	// the hook redacts what a run gave back, not what it was given
+	const before = redactedAs(given, ended) as typeof given;
+	const turnBefore = { ...run, name: "" };
 	const kept: StateSource = {
 		...source,
 		runsOfThread: () =>
-			[before, run].map((each) => ({
+			[turnBefore, run].map((each) => ({
 				...each,
 				calls: 0,
 				tokens: null,
@@ -209,7 +212,7 @@ function aloneOf(
 				step: 0,
 				source: null,
 				next: [],
-				values: name === run.name ? ended : given,
+				values: name === run.name ? ended : before,
 			},
 		],
 	};
