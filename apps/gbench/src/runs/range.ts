@@ -40,18 +40,16 @@ const sumOf = (values: number[]) => values.reduce((sum, each) => sum + each, 0);
 
 function graphsOf(runs: RangeRun[]): RangeGraph[] {
 	const graphs = new Map<string, RangeGraph>();
-	const count = (graphId: string, nested: number) => {
-		const held = graphs.get(graphId) ?? { graphId, runs: 0, nested: 0 };
-		graphs.set(graphId, {
-			graphId,
-			runs: held.runs + 1,
-			nested: held.nested + nested,
-		});
-	};
-	for (const run of runs) {
-		count(run.graphId, 0);
-		for (const each of run.nested) count(each.graphId, 1);
-	}
+	for (const run of runs)
+		for (const graphId of new Set([
+			run.graphId,
+			...run.nested.map((each) => each.graphId),
+		])) {
+			const held = graphs.get(graphId) ?? { graphId, runs: 0, nested: 0 };
+			held.runs++;
+			if (graphId !== run.graphId) held.nested++;
+			graphs.set(graphId, held);
+		}
 	return [...graphs.values()].sort(
 		(a, b) => b.runs - a.runs || a.graphId.localeCompare(b.graphId),
 	);
