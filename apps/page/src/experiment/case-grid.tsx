@@ -13,7 +13,7 @@ import { memo } from "react";
 import { Explained } from "../lib/explained";
 import { UnderscoreBreaks } from "../lib/underscore-breaks";
 import { deltaOf, deltaWords } from "./case-filters";
-import { CaseSaid, CaseTitle } from "./case-recorded";
+import { CaseSaid, CaseTitle, isSaidUnder } from "./case-recorded";
 import { NO_RUN } from "./listed-cases";
 import {
 	DISAGREED_TIP,
@@ -145,6 +145,20 @@ export function UntriedCaseRow(props: {
 	);
 }
 
+/** How high a case is, in px, by its lines and the 4 between them: the room it holds while it is out of sight and not
+ * drawn, so that nothing under it moves once it is. */
+const heightOf = (lines: {
+	hasTitle: boolean;
+	hasHead: boolean;
+	isSaid: boolean;
+	rows: number;
+}): number =>
+	(lines.hasTitle ? 24 : 0) +
+	(lines.hasHead ? 28 : 0) +
+	(lines.isSaid ? 20 : 0) +
+	lines.rows * 28 -
+	4;
+
 export const CaseGrid = memo(function CaseGrid(props: {
 	name: string;
 	/** What it should show, by the experiment's file. */
@@ -171,12 +185,21 @@ export const CaseGrid = memo(function CaseGrid(props: {
 }) {
 	const { name, shows, rows, summary, a, b, replaysToCome = 0 } = props;
 	const recorded = summary?.recorded;
+	const hasHead = rows.length > 0 || replaysToCome > 0 || !recorded || shows;
 	return (
 		<section
 			className={props.isInRound ? "xp-case in-round" : "xp-case"}
 			aria-label={name}
 			data-component="CaseGrid"
 			data-case={name}
+			style={{
+				containIntrinsicHeight: `auto ${heightOf({
+					hasTitle: recorded !== undefined,
+					hasHead: Boolean(hasHead),
+					isSaid: recorded !== undefined && isSaidUnder(recorded, shows),
+					rows: rows.length || twoByTwo(replaysToCome).length,
+				})}px`,
+			}}
 		>
 			{recorded && (
 				<CaseTitle
@@ -185,7 +208,7 @@ export const CaseGrid = memo(function CaseGrid(props: {
 					isToReplay={!rows.length && !replaysToCome}
 				/>
 			)}
-			{(rows.length > 0 || replaysToCome > 0 || !recorded || shows) && (
+			{hasHead && (
 				<div className="xp-case-head">
 					<span className="pid">
 						<code>

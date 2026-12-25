@@ -617,9 +617,6 @@ export function CaseList(props: {
 					"--wide": `${casesWide(first, leasts)}px`,
 					"--first": `${first}px`,
 					"--delta": `${DELTA}px`,
-					"--rows": pairs.length
-						? Math.ceil(counted.length / Math.max(1, caseCount))
-						: Math.ceil((props.replaysToCome ?? 0) / 2),
 				} as CSSProperties
 			}
 		>

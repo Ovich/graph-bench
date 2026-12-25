@@ -625,14 +625,9 @@
 	padding-right: 10px;
 	text-align: right;
 }
-/* a case out of sight is not drawn; it takes the room it will */
+/* a case out of sight is not drawn; it takes the room it will, which it says itself (CaseGrid) */
 .xp-case {
 	content-visibility: auto;
-	contain-intrinsic-height: auto calc(72px + var(--rows) * 28px);
-}
-/* always drawn: the others' room is measured from it */
-.xp .plist > :is(.xp-case:first-child, .case-band:first-child + .xp-case) {
-	content-visibility: visible;
 }
 .xp-case + .xp-case {
 	margin-top: 14px;

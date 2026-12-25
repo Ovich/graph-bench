@@ -64,6 +64,14 @@ export function CaseAsked(props: {
 	);
 }
 
+/** Whether what came in is said under the name: not where the case is already known by those words. */
+export const isSaidUnder = (
+	recorded: CaseRecorded,
+	shows: string | undefined,
+): boolean =>
+	Boolean(recorded.said) &&
+	(Boolean(shows ?? recorded.title) || recorded.said !== recorded.opens);
+
 /** `run 7 of its thread: “From 2 February, I have a month to serve.”`; pressed, the case's first pair. None where it is
  * already known by those words. */
 export function CaseSaid(props: {
@@ -72,10 +80,10 @@ export function CaseSaid(props: {
 	/** None where there is no pair to open yet. */
 	onPress?: () => void;
 }) {
-	const { opens, said, at } = props.recorded;
+	const { said, at } = props.recorded;
 	const title = props.shows ?? props.recorded.title;
 	const thread = threadOf(props.recorded);
-	if (!said || (!title && said === opens)) return null;
+	if (!isSaidUnder(props.recorded, props.shows)) return null;
 	const words = saidWordsOf(props.recorded);
 	return (
 		<Explained
