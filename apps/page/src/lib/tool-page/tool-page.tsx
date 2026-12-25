@@ -44,7 +44,11 @@ export function ToolPage<Item>(props: {
 		title: (item: Item) => ReactNode;
 		body: (item: Item, filter: string) => ReactNode;
 	};
-	children: (shown: Item[], filter: string) => ReactNode;
+	children: (
+		shown: Item[],
+		filter: string,
+		clearFilter: () => void,
+	) => ReactNode;
 }) {
 	const { opened, onOpen, keyOf, pane } = props;
 	const [told, tell] = useState<PaneSteps>();
@@ -63,7 +67,7 @@ export function ToolPage<Item>(props: {
 			extra={props.extra}
 			filterFirst={props.filterFirst}
 		>
-			{(filter) => {
+			{(filter, clearFilter) => {
 				const shown = props.items(filter);
 				const openedKey = opened && keyOf(opened);
 				const at = shown.findIndex((item) => keyOf(item) === openedKey);
@@ -97,7 +101,7 @@ export function ToolPage<Item>(props: {
 							)
 						}
 					>
-						{props.children(shown, filter)}
+						{props.children(shown, filter, clearFilter)}
 					</SideBySide>
 				);
 			}}

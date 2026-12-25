@@ -62,7 +62,15 @@ export function useOpenedRow(
 				frame = requestAnimationFrame(settle);
 				return;
 			}
-			if (opened) return keepInView(root, row);
+			if (opened) {
+				keepInView(root, row);
+				// taken far from where it was, by a link to the row: closing it there would lose the row
+				const isFar =
+					Math.abs(root.scrollTop - before.current.scrollTop) >
+					root.clientHeight;
+				if (isFar) before.current = { opened, scrollTop: root.scrollTop };
+				return;
+			}
 			if (!closed) return;
 			root.scrollTop = before.current.scrollTop;
 			if (before.current.opened !== closed) keepInView(root, row);

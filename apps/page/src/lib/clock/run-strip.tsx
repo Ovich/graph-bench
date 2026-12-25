@@ -18,7 +18,7 @@ const LANE = 9;
 const LANES_MAX = 9;
 
 /** Each item's lane: the first one free at its start. */
-function lanesOf(items: StripItem[]): number[] {
+function lanesOf(items: ClockWindow[]): number[] {
 	const ends: number[] = [];
 	return items.map((item) => {
 		let lane = ends.findIndex((end) => end <= item.fromMs + 1);
@@ -27,6 +27,14 @@ function lanesOf(items: StripItem[]): number[] {
 		return lane;
 	});
 }
+
+/** How many lanes the strip draws these on. */
+export const laneCountOf = (items: ClockWindow[]): number =>
+	Math.max(1, ...lanesOf(items).map((lane) => lane + 1));
+
+/** How high a strip of so many lanes stands, the room around it included. */
+export const stripHeightOf = (laneCount: number): number =>
+	laneCount * LANE + 24 + 14;
 
 export function useWidth<E extends HTMLElement>() {
 	const ref = useRef<E>(null);
