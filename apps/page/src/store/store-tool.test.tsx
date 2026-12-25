@@ -11,10 +11,10 @@ import {
 	PAIR_ORIGINAL,
 	PAIR_VERSION,
 	RUN_STORE,
-	storeTotalsOf,
 } from "./store.fixture";
 import { StoreDiff } from "./store-diff";
 import { StoreTool } from "./store-tool";
+import { storeTotalsOf } from "./store-totals.fixture";
 
 /** The view over runs with these stores, one each, the oldest first; a run without one says why. */
 const toolOf = (...stores: (StoreView | string)[]) => {

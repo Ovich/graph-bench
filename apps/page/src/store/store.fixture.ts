@@ -1,12 +1,6 @@
 // A run's store and a pair's, made up as a whole-graph replay would leave them: for the Store tool's and the pair page's
 // tests, and the page's own spec, which stands them in for the instance's answers.
-import {
-	opKindsOf,
-	type RangeStoreTotals,
-	type StoreItem,
-	type StoreOp,
-	type StoreView,
-} from "@graph-bench/contracts";
+import type { StoreItem, StoreOp, StoreView } from "@graph-bench/contracts";
 
 const USER = "u-7f3a";
 const PROFILE = ["profile_writes", USER];
@@ -138,33 +132,3 @@ export const PAIR_VERSION: StoreView = {
 		},
 	],
 };
-
-/** What the bench says of these stores together. */
-export function storeTotalsOf(
-	...views: StoreView[]
-): Pick<
-	RangeStoreTotals,
-	"changes" | "ops" | "misses" | "searchedOutside" | "kinds"
-> {
-	const count = <Of extends string>(names: Of[], all: Of[]) =>
-		Object.fromEntries(
-			names.map((name) => [name, all.filter((each) => each === name).length]),
-		) as Record<Of, number>;
-	const ops = views.flatMap((view) => view.ops);
-	return {
-		changes: count(
-			["add", "edit", "remove", "write"],
-			views.flatMap((view) => view.changes.map(({ change }) => change)),
-		),
-		ops: count(
-			["get", "search", "put", "delete"],
-			ops.map(({ op }) => op),
-		),
-		misses: ops.filter(({ miss }) => miss).length,
-		searchedOutside: views.flatMap((view) => view.searchedOutside ?? []).length,
-		kinds: count(
-			["added", "edited", "removed", "written", "read", "missed"],
-			views.flatMap((view) => opKindsOf(view).map(({ kind }) => kind)),
-		),
-	};
-}

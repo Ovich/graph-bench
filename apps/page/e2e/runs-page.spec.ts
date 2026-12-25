@@ -276,7 +276,7 @@ test("a filter reads the earlier parts by itself, to the start of the range, and
 	test.setTimeout(90_000);
 	// over 3,000 rows: they come in parts; one node is in the oldest run alone
 	const { url } =
-		benchOver(`addRun("intake", "r1", daysAgo(5, 9), { calls: 2, node: "oldest_node" });
+		benchOver(`addRun("intake", "r1", daysAgo(5, 9), { calls: 2, node: "oldest_node", status: "error" });
 for (let n = 2; n <= 170; n++) addRun("intake", "r" + n, new Date(Date.parse(daysAgo(4, 10)) + n * 60_000).toISOString(), { calls: 40 });`);
 	const parts: string[] = [];
 	page.on("request", (request) => {
@@ -287,6 +287,13 @@ for (let n = 2; n <= 170; n++) addRun("intake", "r" + n, new Date(Date.parse(day
 	await page.waitForTimeout(1_000);
 	// nothing is read before it is asked for
 	expect(parts).toHaveLength(0);
+	// the one that failed is in none read yet: pressed, its count reads on to it
+	await page.getByTestId("range-failed").click();
+	await expect(page.getByTestId("run-pane")).toContainText("order r1?");
+	await page.goto(`${url}#runs?tool=calls&when=everything`);
+	await page.reload();
+	await expect(page.getByTestId("call-row").first()).toBeVisible();
+	parts.length = 0;
 	const filter = page.getByPlaceholder("Filter calls");
 	await filter.fill("oldest_node");
 	await expect(callLine(page, "intake/r1/0001")).toBeVisible();

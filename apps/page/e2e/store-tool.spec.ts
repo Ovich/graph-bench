@@ -93,6 +93,33 @@ const callOf = (run: string): CallRow =>
 		cost: 0.01,
 	}) as CallRow;
 
+/** What the bench says of either store: alike but for how many items are read. */
+const totalsOf = (reads: number) => ({
+	changes: { add: 1, edit: 1, remove: 1, write: 0 },
+	ops: { get: reads, search: 1, put: 2, delete: 1 },
+	misses: 1,
+	searchedOutside: 0,
+	kinds: {
+		added: 1,
+		edited: 1,
+		removed: 1,
+		written: 0,
+		read: reads,
+		missed: 1,
+	},
+});
+
+const ONE_CALL = {
+	steps: [{ graphId: GRAPH, path: ["enrich"], calls: 1 }],
+	tools: 0,
+	failedCalls: 0,
+	cut: { calls: 0, reasons: [] },
+	live: 0,
+	longest: null,
+	models: ["claude-stub"],
+	customEvents: 0,
+};
+
 /** How long the stores are held back: the frame before them is checked. */
 const held = { ms: 0 };
 /** The one run the range holds. */
@@ -144,21 +171,25 @@ async function standInForTheReadApi(page: Page) {
 	await page.route("**/api/range/**", async (route) => {
 		const isStore = route.request().url().includes("/range/store");
 		if (isStore) await new Promise((done) => setTimeout(done, held.ms));
+		const answer = rangeAnswer(
+			runs
+				.filter(({ name }) => name === shown.run)
+				.map((run, n) =>
+					rangeRun(n, {
+						graphId: run.graphId,
+						name: run.name,
+						startedAt: run.startedAt,
+						endedAt: run.endedAt,
+					}),
+				),
+			(run) => (isStore ? [stores[run.name]] : [callOf(run.name)]) as CallRow[],
+		);
+		const reads = shown.run === "captured" ? 122 : 2;
 		await route.fulfill({
-			json: rangeAnswer(
-				runs
-					.filter(({ name }) => name === shown.run)
-					.map((run, n) =>
-						rangeRun(n, {
-							graphId: run.graphId,
-							name: run.name,
-							startedAt: run.startedAt,
-							endedAt: run.endedAt,
-						}),
-					),
-				(run) =>
-					(isStore ? [stores[run.name]] : [callOf(run.name)]) as CallRow[],
-			),
+			json: {
+				...answer,
+				totals: { ...answer.totals, ...(isStore ? totalsOf(reads) : ONE_CALL) },
+			},
 		});
 	});
 	for (const run of runs) {

@@ -97,11 +97,25 @@ function RangeFacts(props: {
 	// whole runs, those that called a graph kept among them: so are their calls and their cost
 	const withWords =
 		kept.length === 0
-			? ""
-			: ` with ${kept.length < 3 ? kept.join(" or ") : `one of ${kept.length} graphs`}`;
-	const fact = (of: string, figure: number, one: string, many: string) => (
+			? undefined
+			: `with ${kept.length < 3 ? kept.join(" or ") : `one of ${kept.length} graphs`}`;
+	const fact = (
+		of: string,
+		figure: number,
+		one: string,
+		many: string,
+		more?: string,
+	) => (
 		<span className={`rf ${of}`}>
 			<b>{figure.toLocaleString("en-US")}</b> {figure === 1 ? one : many}
+			{more && (
+				<>
+					{" "}
+					<span className="rf-with" title={more}>
+						{more}
+					</span>
+				</>
+			)}
 		</span>
 	);
 	return (
@@ -110,7 +124,7 @@ function RangeFacts(props: {
 			data-testid="range-facts"
 			data-component="range-facts"
 		>
-			{fact("runs", totals.runs, `run${withWords}`, `runs${withWords}`)}
+			{fact("runs", totals.runs, "run", "runs", withWords)}
 			{(["failed", "waiting"] as const).map(
 				(status) =>
 					totals[status] > 0 && (
@@ -141,8 +155,11 @@ function RangeFacts(props: {
 					) : (
 						<>
 							<b>{totals.calls.toLocaleString("en-US")}</b>{" "}
-							{totals.calls === 1 ? "model call" : "model calls"} kept ·{" "}
-							{countOf(totals.withoutCalls, "run")} without
+							{totals.calls === 1 ? "model call" : "model calls"} kept
+							<span className="rf-without">
+								{" "}
+								· {countOf(totals.withoutCalls, "run")} without
+							</span>
 						</>
 					)}
 				</span>

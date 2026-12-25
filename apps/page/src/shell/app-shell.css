@@ -323,6 +323,7 @@ span.rail-flag.waiting {
 	max-width: 260px;
 }
 .hd > .pick:nth-of-type(2) {
+	min-width: 108px;
 	max-width: 200px;
 	margin-right: 10px;
 }
@@ -349,6 +350,13 @@ button.rf {
 button.rf:hover {
 	text-decoration: underline;
 	text-underline-offset: 3px;
+}
+.rf-with {
+	display: inline-block;
+	max-width: 220px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	vertical-align: bottom;
 }
 .rf.failed {
 	color: var(--err);
@@ -822,6 +830,18 @@ button.cl:hover {
 /* Narrow windows, a main size: the header keeps its six names. */
 @media (max-width: 1240px) {
 	.con .ch .keys {
+		display: none;
+	}
+}
+@container hd (max-width: 1400px) {
+	.runfacts {
+		gap: 12px;
+	}
+	.rf-with {
+		max-width: 120px;
+	}
+	/* `kept` says it, and how many are without on hover */
+	.rf-without {
 		display: none;
 	}
 }

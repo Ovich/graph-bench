@@ -1,6 +1,11 @@
 // The Runs page's own place: which runs are asked for, what the shown view read of them, and the ways it moves. A run
 // named from elsewhere is found in its time first; one that is no more is said, and the page stays.
-import type { RangeAnswer, RangeRun, RangeView } from "@graph-bench/contracts";
+import type {
+	RangeAnswer,
+	RangeRun,
+	RangeView,
+	RunStatus,
+} from "@graph-bench/contracts";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
 	type GraphPlace,
@@ -19,6 +24,7 @@ import {
 	type RunsPlace,
 	type SeenPlace,
 	TODAY,
+	useNextOf,
 	useRange,
 	useRangeBounds,
 } from "../runs";
@@ -166,20 +172,37 @@ export function useRunsPage(page: {
 		setToNewest((count) => count + 1);
 	};
 
-	/** The next failed run, or waiting one, after the one opened; around to the first. */
-	const goToNext = (which: "failed" | "waiting") => {
-		const runs = (answer?.runs ?? []).filter(({ status }) =>
-			which === "waiting"
-				? status === "interrupted"
-				: status === "error" || status === "timeout",
-		);
-		const opened = runs.findIndex(
-			(run) => run.graphId === at?.graphId && run.name === at?.run,
-		);
-		const next = runs[(opened + 1) % runs.length];
-		if (next)
-			arrive({ graphId: next.graphId, run: next.name, pane: "run" }, asked);
+	const parts = {
+		...(answer?.earlier && { earlier: answer.earlier }),
+		readsEarlier: range.readsEarlier ?? false,
+		readEarlier: range.readEarlier,
 	};
+	const keysOf = (statuses: RunStatus[]) =>
+		(answer?.runs ?? [])
+			.filter(({ status }) => statuses.includes(status))
+			.map(({ address }) => address);
+	const openedRun = at && `${at.graphId}/${at.run}`;
+	const openRun = (address: string) => {
+		const [graphId = "", run = ""] = address.split("/");
+		arrive({ graphId, run, pane: "run" }, asked);
+	};
+	const failed = useNextOf(
+		parts,
+		keysOf(["error", "timeout"]),
+		answer?.totals.failed ?? 0,
+		openedRun,
+		openRun,
+	);
+	const waiting = useNextOf(
+		parts,
+		keysOf(["interrupted"]),
+		answer?.totals.waiting ?? 0,
+		openedRun,
+		openRun,
+	);
+	/** The next failed run, or waiting one, after the one opened; around to the first. */
+	const goToNext = (which: "failed" | "waiting") =>
+		(which === "failed" ? failed : waiting).toNext();
 
 	const place: RunsPlace = {
 		...(at && {
@@ -197,9 +220,7 @@ export function useRunsPage(page: {
 		seenNew: seenNew.current,
 		showsDays: isOverDays(bounds),
 		...(asked.thread && { thread: asked.thread }),
-		...(answer?.earlier && { earlier: answer.earlier }),
-		readsEarlier: range.readsEarlier ?? false,
-		readEarlier: range.readEarlier,
+		...parts,
 		onRun: ({ graphId, name }) => {
 			finding.current++;
 			show({ graphId, run: name });

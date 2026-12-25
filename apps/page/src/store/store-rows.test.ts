@@ -7,7 +7,7 @@ import {
 	type StoreView,
 } from "@graph-bench/contracts";
 import { rangeRun } from "../runs/range.fixture";
-import { MANY_READS, RUN_STORE, storeTotalsOf } from "./store.fixture";
+import { MANY_READS, RUN_STORE } from "./store.fixture";
 import {
 	byItemOf,
 	itemsOf,
@@ -22,6 +22,7 @@ import {
 	storeRowsOf,
 	storeStepsOf,
 } from "./store-rows";
+import { storeTotalsOf } from "./store-totals.fixture";
 
 const rows = storeRowsOf(RUN_STORE);
 const rowOf = (key: string) => {

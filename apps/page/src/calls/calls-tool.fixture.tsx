@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { RunsPlace } from "../runs";
 import { rangeAnswer } from "../runs/range.fixture";
 import { CallsTool } from "./calls-tool";
+import { callsTotals } from "./calls-totals.fixture";
 
 export const STANDS: RunsPlace = {
 	arrival: 0,
@@ -27,13 +28,16 @@ export const callsDrawn = (
 		place?: Partial<RunsPlace>;
 		captureOf?: ComponentProps<typeof CallsTool>["captureOf"];
 	} = {},
-) =>
-	renderToStaticMarkup(
+) => {
+	const answer = rangeAnswer(runs, rowsOf);
+	const totals = { ...answer.totals, ...callsTotals(runs, answer.rows) };
+	return renderToStaticMarkup(
 		<CallsTool
 			place={{ ...STANDS, ...over.place }}
-			range={{ answer: rangeAnswer(runs, rowsOf) }}
+			range={{ answer: { ...answer, totals } }}
 			liveSeq={0}
 			captureOf={over.captureOf}
 			onOpen={() => {}}
 		/>,
 	);
+};

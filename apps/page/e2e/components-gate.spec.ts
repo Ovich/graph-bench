@@ -421,6 +421,17 @@ test("the shell and the tools carry every named component", async ({
 	await page.waitForTimeout(800);
 	await page.locator('[data-component="client-row"]').first().click();
 	await seen(page, "client");
+	// a run listed alone that does not fit has its clock
+	await page.setViewportSize({ width: 1400, height: 330 });
+	await page.getByTestId("graphs-filter").click();
+	await page.getByTestId("only-research_js").click();
+	await page.keyboard.press("Escape");
+	await page.waitForTimeout(800);
+	await seen(page, "client");
+	await page.setViewportSize({ width: 1400, height: 900 });
+	await page.getByTestId("graphs-filter").click();
+	await page.getByTestId("graphs-all").click();
+	await page.keyboard.press("Escape");
 	await goTo(page, `${FIXTURE_GRAPH}/mismatch`);
 	await page.getByTestId("tool-tab-client").click();
 	await page.waitForTimeout(800);
