@@ -113,7 +113,7 @@ export interface ReplaysAsked {
 	replaysOf: (version: string, caseName: string) => number;
 	/** The later step they run on to. */
 	through?: string;
-	/** Told once every case has its first replay, before any other is sent. */
+	/** Told once every case has its first replay back. */
 	onFirstOfEach?: () => void;
 	mayPayFor: readonly string[];
 	/** The line that asked, run again to go on. */
@@ -345,6 +345,12 @@ export async function replayed(
 		);
 	}
 	const firsts = asked.onFirstOfEach ? toSend.filter(({ k }) => k === 1) : [];
+	/** Those of them still to come back; told once none is. */
+	const firstsOut = new Set(firsts);
+	const firstBack = (each: ToReplay) => {
+		if (firstsOut.delete(each) && !firstsOut.size && !stopped && !isOverCap)
+			asked.onFirstOfEach?.();
+	};
 	const queue: ToReplay[] = [];
 	let stopped: Error | undefined;
 	/** The cap is reached: nothing more is sent, and what the rest needs is reckoned once all are back. */
@@ -393,6 +399,7 @@ export async function replayed(
 			);
 		else {
 			const again = { ...each, limited: { times, sinceMs } };
+			if (firstsOut.delete(each)) firstsOut.add(again);
 			unsent.add(again);
 			goesNext();
 			void room.waitThen(ms, () => queue.push(again));
@@ -503,6 +510,7 @@ export async function replayed(
 			} finally {
 				room.back({ isClean });
 				back();
+				firstBack(each);
 			}
 		}
 	};
@@ -512,23 +520,29 @@ export async function replayed(
 			stopped ??= error;
 			room.wake();
 		});
-	// each version's very first alone: what its calls say of models and prices stops the line before any other is sent (T48)
-	const ordered = [...new Set([...firsts, ...toSend])];
-	const alone = names.flatMap(
-		(name) => ordered.find(({ version }) => version === name) ?? [],
+	// a version's very first before its others: what its calls say of models and prices stops the line before any other is
+	// sent (T48); one that answered in this experiment said it already
+	const known = new Set(
+		records.samples
+			.headsNamed(
+				records.experiments.held(asked.n).map((each) => each.sampleId),
+			)
+			.flatMap(({ version, isFailed }) => (isFailed ? [] : [version])),
 	);
-	const otherFirsts = firsts.filter((each) => !alone.includes(each));
-	const rounds = [
-		...alone.map((each) => [each]),
-		otherFirsts,
-		ordered.filter((each) => !alone.includes(each) && !firsts.includes(each)),
-	];
+	const ordered = [...new Set([...firsts, ...toSend])];
+	const before = names.flatMap((name) =>
+		known.has(name)
+			? []
+			: (ordered.find(({ version }) => version === name) ?? []),
+	);
+	const rounds = [before, ordered.filter((each) => !before.includes(each))];
 	for (const each of rounds.flat()) unsent.add(each);
+	// none of them is a case's first: nothing to wait for
+	if (!firsts.length) asked.onFirstOfEach?.();
 	for (const round of rounds) {
 		queue.push(...round);
 		await Promise.all(Array.from({ length: asked.atOnce }, oneOfThem));
 		if (stopped || isOverCap) break;
-		if (round === otherFirsts) asked.onFirstOfEach?.();
 	}
 	const stop =
 		stopped ?? (isOverCap ? overCapAtEnd(records, asked, sender) : undefined);

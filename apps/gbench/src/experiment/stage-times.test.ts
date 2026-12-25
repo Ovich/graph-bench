@@ -182,7 +182,9 @@ test("T149, T150: the stage under way: its count, time so far, start and time le
 		),
 	);
 	// the try line tells it from the same records' times
-	expect(later?.doing).toEndWith(`, ${times.left.words}`);
+	expect(later?.doing.replace(/, \d at once$/, "")).toEndWith(
+		`, ${times.left.words}`,
+	);
 	// a new process, reading the records alone, says the same
 	expect(later?.again?.left).toEqual(times.left);
 }, 60_000);
