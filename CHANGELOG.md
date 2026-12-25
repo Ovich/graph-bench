@@ -1,5 +1,41 @@
 # Changelog
 
+## Unreleased
+
+Several experiments can be open at once, each on its own branch. A judge can be shown only the part its question is about, and a replay opens in the Runs page like any run.
+
+### What is new
+
+**Several experiments at once**
+
+- `gbench start <file> --beside` opens an experiment and leaves the one open as it is. Each has its own versions, servers and judging agent. Without `--beside`, the open one ends, as before.
+- With several open, `--exp <n>` on `try`, `case`, `judge`, `finish` or `show` says which one a command is about.
+- When runs come from several checkouts, the Runs page says each run's branch and commit.
+
+**The experiment's file**
+
+- A criterion can name its own reader: `{ which: "Which subject line would you open first?", read: ./readers/subject.mjs }`. Its judges see that part alone. `read:` also goes beside `yes or no` and `grade`; a criterion that names none keeps the file's reader.
+
+**A try**
+
+- Its replays are sent sooner, and more go at once after each clean round, until the model's API limits the rate.
+
+**The page: Experiments**
+
+- `run` on a pair opens the Runs page on that replay alone, with its calls, state, graph, cost, cache and store. Replays made before open too.
+- When the criteria change, a version keeps its result, marked "earlier rubric", until it is judged again. Open it to see the new criteria being answered; the earlier comparisons stay in its list.
+- A cell of the cases says ↑, = or ↓ (better, same, worse) where it said B, S or W.
+- A pair's store is one line that opens on demand, and shows what differs inside each item's JSON.
+
+### What is fixed
+
+- With an earlier experiment that ended, the page no longer reads it again at each change of the running one: it answers faster during a try.
+- A replay's `run` link opens in every experiment, not only the first.
+- `gbench case` names a version by its experiment's own number.
+- After a restart, the first read of a long history is no longer cut.
+- State no longer lists messages as changed when only their written form differs, for an app's own runs too.
+- Store draws a run shown alone on its real length.
+
 ## 0.3.0 (2026-12-25)
 
 An experiment no longer has a size to agree on before it starts. You write its cases by name, open it on a goal, try a change on one case or on twenty, and add more when the answer is worth more. The bench keeps every run by itself, and the page shows them by time.
