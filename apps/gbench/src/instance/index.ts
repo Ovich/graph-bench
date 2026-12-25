@@ -968,7 +968,6 @@ function serveStarted(
 	recountSeededRuns(verbContext.records);
 	verbContext.records.saySeedsFromReadsOnce();
 	verbContext.records.recordings.start();
-	verbContext.records.sayCasesFoldedOnce();
 	let stopping = false;
 	const stopServing = async () => {
 		if (stopping) return;

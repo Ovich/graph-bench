@@ -2,13 +2,7 @@
 // unasked.
 import type { RangeAnswer } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
-import {
-	dayRangeOf,
-	isGoingOn,
-	rangeWordsOf,
-	type TimeRange,
-	threadWordOf,
-} from "../runs";
+import { dayRangeOf, isGoingOn, rangeWordsOf, type TimeRange } from "../runs";
 import type { RunsAsked } from "./history-place";
 
 /** `today`, `in the last hour`, `in 24 Dec 14:00 – 15:30`: a time within a sentence. */
@@ -34,6 +28,8 @@ function inTimeWords(range: TimeRange, now: Date): string {
 export function NothingToShow(props: {
 	asked: RunsAsked;
 	answer: Pick<RangeAnswer<never>, "newest">;
+	/** A thread told from the others by its id's beginning. */
+	threadWord: (threadId: string) => string;
 	/** The bench holds runs, whenever they were. */
 	hasRuns: boolean;
 	hasGraphs: boolean;
@@ -59,7 +55,7 @@ export function NothingToShow(props: {
 			<div className="empty" data-testid="nothing-kept">
 				No run
 				{asked.graphs.length > 0 && ` of ${asked.graphs.join(" or ")}`}
-				{asked.thread && ` on thread ${threadWordOf(asked.thread)}`} {when}.
+				{asked.thread && ` on thread ${props.threadWord(asked.thread)}`} {when}.
 				<button
 					type="button"
 					className="empty-go"

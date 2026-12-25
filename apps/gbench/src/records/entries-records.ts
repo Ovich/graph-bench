@@ -70,8 +70,6 @@ type PoolEntryShown = PoolEntry & {
 	/** The conversation it was in: its root application entry's thread, else that root's run (T131); never anything of the
 	 * nested call's own config or input. */
 	rootThread: string;
-	/** What the tags of that conversation's turns say, in the order they were said, whichever of them are cases. */
-	threadTags: string[];
 	recording?: number;
 	/** `fixes@1a2b3c4` (T15b): every checkout's runs are one pool, a case from changed code is told by it. */
 	code: string;
@@ -371,7 +369,7 @@ export function entryReadsOf(database: Database) {
 			items: [...byKey.values()],
 		};
 	};
-	/** Two entries with the same input on the same seed are one case, whatever thread they ran on: the seed hashed with
+	/** Two entries with the same input on the same seed are tagged alike, whatever thread they ran on: the seed hashed with
 	 * the run's own thread and run id named by their placeholders (T89). */
 	const keptHashesOf = caseHashesOf(database);
 	const hashesOf = (
@@ -399,9 +397,6 @@ export function entryReadsOf(database: Database) {
 			seedOf: (entry: EntryRecord): EntrySeed => seedOf(entry),
 			hashesOf: (entry: EntryRecord): CaseHashes =>
 				hashesOf(entry, () => entry),
-			/** The hashes of an entry read without its input, which is read only when they are worked out. */
-			hashesOfHead: (head: EntryHead): CaseHashes =>
-				hashesOf(head, () => get(head.entry) as EntryRecord),
 			/** The runs of the entries nested in a root run's call tree (T105: a failed seeded root fails them too). */
 			nestedRunsOf: (runId: string): string[] =>
 				database
@@ -566,14 +561,10 @@ export function entryReadsOf(database: Database) {
 	};
 }
 
-type EntryReads = ReturnType<typeof entryReadsOf>;
-
-/**
- * A graph's entries kept with a run that succeeded, none of a replay, one per case: an identical input on an identical
- * seed counted once, the newest kept, the others its history (T89), each with the one it was counted as; newest first.
- */
-function casesOf(database: Database, reads: EntryReads, graph: string) {
-	const rows = database
+/** The pool (store-capture §3a): each run of a graph that succeeded, none of a replay, oldest first; two on the same input
+ * are two (runs-page, Cases are named). */
+export function poolOf(database: Database, graph: string): PoolEntryShown[] {
+	return database
 		.query<
 			Omit<EntryRow, "input" | "configurable"> & {
 				case_name: string;
@@ -592,100 +583,30 @@ function casesOf(database: Database, reads: EntryReads, graph: string) {
 			JOIN runs r ON r.run_id = e.run_id AND r.graph_id = e.graph_id
 			LEFT JOIN entries p ON p.entry = e.parent_entry
 			LEFT JOIN entries t ON t.entry = e.root
-			WHERE e.graph_id = ? AND e.replay IS NULL AND r.status = 'success' ORDER BY e.started_at DESC, e.rowid DESC`,
+			WHERE e.graph_id = ? AND e.replay IS NULL AND r.status = 'success' ORDER BY e.started_at, e.rowid`,
 		)
-		.all(graph);
-	const threadTags = new Map<string, string[]>();
-	for (const { root_thread, tags } of rows.toReversed())
-		if (tags)
-			threadTags.set(root_thread, [
-				...(threadTags.get(root_thread) ?? []),
-				...JSON.parse(tags),
-			]);
-	const newest = new Map<string, EntryHead>();
-	const history: { entry: EntryHead; countedAs: EntryHead }[] = [];
-	const kept: {
-		row: (typeof rows)[number];
-		entry: EntryHead;
-		hashes: CaseHashes;
-	}[] = [];
-	for (const row of rows) {
-		const entry = headOf(row);
-		const hashes = reads.entries.hashesOfHead(entry);
-		const same = `${hashes.inputHash}/${hashes.snapshotHash}`;
-		const countedAs = newest.get(same);
-		if (countedAs) history.push({ entry, countedAs });
-		else {
-			newest.set(same, entry);
-			kept.push({ row, entry, hashes });
-		}
-	}
-	return { kept, history, threadTags };
-}
-
-/** The pool (store-capture §3a): a graph's kept inputs, oldest first. */
-export function poolOf(
-	database: Database,
-	reads: EntryReads,
-	graph: string,
-): PoolEntryShown[] {
-	const { kept, threadTags } = casesOf(database, reads, graph);
-	return kept.reverse().map(({ row, entry, hashes }) => {
-		return {
-			case: row.case_name,
-			entry: entry.entry,
-			thread: row.thread,
-			rootThread: row.root_thread,
-			...(row.recording === null ? {} : { recording: row.recording }),
-			code: codeWords({
-				commit: row.commit_sha,
-				...(row.branch ? { branch: row.branch } : {}),
-			}),
-			graph,
-			origin: entry.origin,
-			tags: entry.tags ?? [],
-			threadTags: threadTags.get(row.root_thread) ?? [],
-			...hashes,
-			...(row.parent_graph ? { parentGraph: row.parent_graph } : {}),
-			startedAt: entry.startedAt,
-			keptAt: row.kept_at ?? entry.startedAt,
-			...(entry.notHermetic ? { notHermetic: true as const } : {}),
-		};
-	});
-}
-
-/** The meta mark of the case hash that names the run's own ids by placeholder (T89): the pool re-hashed once under it. */
-const CASE_HASH_KEY = "case_hash";
-
-/** T89, once per records: how many kept runs were told apart from another's case only by their own thread or run id in
- * the seed's hash, and are counted as it now; 0 after. */
-export function casesFoldedOnce(database: Database, reads: EntryReads): number {
-	const isFirst =
-		database.run("INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)", [
-			CASE_HASH_KEY,
-			"thread-templated",
-		]).changes > 0;
-	if (!isFirst) return 0;
-	const literalHashOf = ({ entry }: EntryHead) =>
-		seedHashOf(reads.entries.seedOf(reads.entries.get(entry) as EntryRecord));
-	const literalsOf = new Map<string, Set<string>>();
-	let folded = 0;
-	for (const { graph_id } of database
-		.query<{ graph_id: string }, []>(
-			"SELECT DISTINCT graph_id FROM entries WHERE replay IS NULL",
-		)
-		.all())
-		for (const { entry, countedAs } of casesOf(database, reads, graph_id)
-			.history) {
-			const literals =
-				literalsOf.get(countedAs.entry) ?? new Set([literalHashOf(countedAs)]);
-			literalsOf.set(countedAs.entry, literals);
-			const literal = literalHashOf(entry);
-			if (literals.has(literal)) continue;
-			literals.add(literal);
-			folded++;
-		}
-	return folded;
+		.all(graph)
+		.map((row) => {
+			const entry = headOf(row);
+			return {
+				case: row.case_name,
+				entry: entry.entry,
+				thread: row.thread,
+				rootThread: row.root_thread,
+				...(row.recording === null ? {} : { recording: row.recording }),
+				code: codeWords({
+					commit: row.commit_sha,
+					...(row.branch ? { branch: row.branch } : {}),
+				}),
+				graph,
+				origin: entry.origin,
+				tags: entry.tags ?? [],
+				...(row.parent_graph ? { parentGraph: row.parent_graph } : {}),
+				startedAt: entry.startedAt,
+				keptAt: row.kept_at ?? entry.startedAt,
+				...(entry.notHermetic ? { notHermetic: true as const } : {}),
+			};
+		});
 }
 
 export function entryWritesOf(database: Database) {

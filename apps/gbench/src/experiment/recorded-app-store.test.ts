@@ -125,8 +125,7 @@ const filled = (text: string, graph: string, run = "r1") =>
 test("T130, H-1: a recorded app case's reader gets the store changes its run wrote, a write the app never read first as `before not read`, never 'gives nothing'", async () => {
 	// recorded before T134: no output kept, so the store is all a reader reads
 	const { records, start, checked } = await appRecorded({ outputs: false });
-	// H-1: the two runs differ only in writes no run reads, so they start on one seed: one case
-	expect(records.poolOf("profile_reading_js")).toHaveLength(1);
+	expect(records.poolOf("profile_reading_js")).toHaveLength(2);
 	await start("profile_reading_js");
 	const path = join(
 		records.project.folder,

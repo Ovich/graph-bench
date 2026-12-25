@@ -15,7 +15,7 @@ import { join } from "node:path";
 import type { VerbRequest } from "@graph-bench/contracts";
 import { stateOf } from "../instance/read-api";
 import { folderHash } from "../lib/folder-hash";
-import { localTimeText } from "../lib/local-time";
+import { localTimeOfDayText } from "../lib/local-time";
 import { Records } from "../records";
 import { Recording, recordVerb } from ".";
 import { poolLines } from "./pool-status";
@@ -105,13 +105,12 @@ test("record alone says what was recorded: how many runs, the newest day's, and 
 	expect(said.next).toEqual(["gbench show '@2026-12-10'"]);
 });
 
-test("F29: kept since an earlier day, the line says the day too", () => {
+test("the line says whose runs are kept, never since when: they go back further than the bench's start", () => {
 	const { records } = freshProject();
-	expect(Recording.keptSinceOf(records)).toBeUndefined();
+	expect(Recording.keptWordsOf(records)).toBeUndefined();
 	records.recordings.start();
-	const at = localTimeText(clock().toISOString());
 	expect(Recording.statusLine(records)).toBe(
-		`runs of project kept (all its checkouts), since ${at} (no hooked app running)`,
+		"runs of project kept (all its checkouts) (no hooked app running)",
 	);
 });
 
@@ -119,7 +118,7 @@ test("T116a: no hooked app running says so, never taken for a capture under way;
 	const { records } = freshProject();
 	records.recordings.start();
 	expect(Recording.briefLine(records)).toMatch(
-		/since [\d: -]+ \(no hooked app running\)$/,
+		/kept \(all its checkouts\) \(no hooked app running\)$/,
 	);
 	// this test's own process as the hooked app, its capture file here
 	mkdirSync(records.project.captureFolder, { recursive: true });
@@ -127,7 +126,7 @@ test("T116a: no hooked app running says so, never taken for a capture under way;
 		join(records.project.captureFolder, `${process.pid}.jsonl`),
 		"",
 	);
-	expect(Recording.briefLine(records)).toMatch(/since [\d: -]+$/);
+	expect(Recording.briefLine(records)).toMatch(/kept \(all its checkouts\)$/);
 });
 
 test("the v6 records' runs are cleared by the upgrade (one format, recording-storage#1241)", () => {
@@ -321,17 +320,18 @@ test("T39: the unnamed-graph advice only for a graph run since the bench before 
 	unserved("LangGraph");
 	// T102: a hook that said the app's frame that invoked it: the line names where to name the graph
 	unserved("soft-skills", "C:/app/src/skills.ts:42");
+	const ranAt = localTimeOfDayText(new Date(now).toISOString());
 	const advice = poolLines(worktree).filter((each) =>
 		each.startsWith("a run of graph"),
 	);
 	expect(advice).toEqual([
-		'a run of graph "LangGraph" (not in langgraph.json): name it, compile({ name: "<its langgraph.json id>" })',
-		'a run of graph "soft-skills" (not in langgraph.json, invoked at C:/app/src/skills.ts:42): name it, compile({ name: "<its langgraph.json id>" })',
+		`a run of graph "LangGraph" (not in langgraph.json), last run ${ranAt}: name it, compile({ name: "<its langgraph.json id>" })`,
+		`a run of graph "soft-skills" (not in langgraph.json, invoked at C:/app/src/skills.ts:42), last run ${ranAt}: name it, compile({ name: "<its langgraph.json id>" })`,
 	]);
 	project.close();
 });
 
-test("T133: a name run only before a served graph's newer runs (a rename since) is said '(old runs only)'; one still run is said plain", () => {
+test("a name no langgraph.json gives is said with when it last ran, whatever graph ran after it", () => {
 	const home = mkdtempSync(join(tmpdir(), "gbench-renamed-"));
 	const main = join(home, "main");
 	mkdirSync(main);
@@ -352,7 +352,8 @@ test("T133: a name run only before a served graph's newer runs (a rename since) 
 	// before the rename: the app ran it under its old name, and one with no name at all
 	unserved("soft-skills");
 	unserved("undefined");
-	now += 1000;
+	const before = localTimeOfDayText(new Date(now).toISOString());
+	now += 3_600_000;
 	// renamed: the served id runs since
 	project.runs.create({
 		graphId: "soft_skills",
@@ -365,14 +366,17 @@ test("T133: a name run only before a served graph's newer runs (a rename since) 
 		commit: "",
 	});
 	now += 1000;
-	// still run after it, so still to name
 	unserved("LangGraph");
+	const ranAt = {
+		before,
+		after: localTimeOfDayText(new Date(now).toISOString()),
+	};
 	expect(
 		poolLines(project).filter((each) => each.startsWith("a run of graph")),
 	).toEqual([
-		'a run of graph "soft-skills" (not in langgraph.json): name it, compile({ name: "<its langgraph.json id>" }) (old runs only)',
-		'a run of graph "undefined" (not in langgraph.json): name it, compile({ name: "<its langgraph.json id>" }) (old runs only)',
-		'a run of graph "LangGraph" (not in langgraph.json): name it, compile({ name: "<its langgraph.json id>" })',
+		`a run of graph "soft-skills" (not in langgraph.json), last run ${ranAt.before}: name it, compile({ name: "<its langgraph.json id>" })`,
+		`a run of graph "undefined" (not in langgraph.json), last run ${ranAt.before}: name it, compile({ name: "<its langgraph.json id>" })`,
+		`a run of graph "LangGraph" (not in langgraph.json), last run ${ranAt.after}: name it, compile({ name: "<its langgraph.json id>" })`,
 	]);
 	project.close();
 });

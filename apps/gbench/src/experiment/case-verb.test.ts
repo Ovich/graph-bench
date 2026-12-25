@@ -85,7 +85,7 @@ test("the list comes first, its cases without a run; a run counts only once its 
 	const one = await named(shop, "refund-refused", "shop/r2");
 	expect(one.exit).toBe(0);
 	expect(one.text).toMatch(
-		/^refund-refused: shop\/r2, run 2 of 3 of thread anna0123, .*\nexp:1: 1 of 2 cases has its run$/,
+		/^refund-refused: shop\/r2, run 2 of 3 of thread anna0123…, .*\nexp:1: 1 of 2 cases has its run$/,
 	);
 	expect(one.acted).toBe(true);
 	expect(pageOf(shop)).toMatchObject({ cases: 0, recorded: 1 });
@@ -114,12 +114,12 @@ test("the command alone: the list, then the threads no case names, the latest fi
 		"  refund-refused  no run yet: a refund past its 30 days",
 	]);
 	expect(lines[2]).toMatch(
-		/^ {2}long-document {3}shop\/r4, run 1 of 1 of thread karim012, /,
+		/^ {2}long-document {3}shop\/r4, run 1 of 1 of thread karim012…, /,
 	);
 	expect(lines[3]).toBe("1 thread of shop no case names, the latest first:");
 	// r1 is recorded the last
 	expect(lines[4]).toMatch(
-		/^ {2}anna0123 {2}shop\/r3 \S.*, shop\/r2 \S.*, shop\/r1 /,
+		/^ {2}anna0123… {2}shop\/r3 \S.*, shop\/r2 \S.*, shop\/r1 /,
 	);
 	expect(next).toEqual(["gbench case refund-refused 'shop/<run>'"]);
 	expect(data).toMatchObject({
@@ -145,8 +145,8 @@ test("two threads whose ids begin the same are said by as much as tells them apa
 		threadOf: (n) => (n < 2 ? "01a2ab09-d5e2-7313" : "01a2ab09-d5e3-7029"),
 	});
 	const { text } = await named(shop);
-	expect(text).toContain("  01a2ab09-d5e2  shop/r1");
-	expect(text).toContain("  01a2ab09-d5e3  shop/r2");
+	expect(text).toContain("  01a2ab09-d5e2…  shop/r1");
+	expect(text).toContain("  01a2ab09-d5e3…  shop/r2");
 });
 
 test("several at once, all or none, each with its reason", async () => {

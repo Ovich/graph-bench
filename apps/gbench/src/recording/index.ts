@@ -6,7 +6,7 @@ import { EXIT, type RecordingSwitch } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { Capture, thisBuildsHook } from "../capture";
 import { CAPTURE_ON_LINE, gbenchLine } from "../lib/command-lines";
-import { localTimeOfDayText, localTimeText } from "../lib/local-time";
+import { localTimeText } from "../lib/local-time";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
@@ -84,29 +84,28 @@ function retireCaptureFolder(before: string): void {
 const NO_HOOKED_APP = " (no hooked app running)";
 
 /**
- * `runs of <project> kept (all its checkouts), since 12:01`, its day before it on another one, and `(no hooked app
- * running)` while no hooked process writes its capture folder, never taken for a capture under way (T116a); undefined
- * while its bench does not run.
+ * `runs of <project> kept (all its checkouts)`, and `(no hooked app running)` while no hooked process writes its capture
+ * folder, never taken for a capture under way (T116a); undefined while its bench does not run. No time to it: the runs go
+ * back further than the bench's start.
  */
-function keptSinceOf(records: {
+function keptWordsOf(records: {
 	recordings: Pick<Records["recordings"], "current">;
 	project: { name: string; captureFolder: string };
 }): string | undefined {
-	const open = records.recordings.current();
 	return (
-		open &&
-		`runs of ${records.project.name} kept (all its checkouts), since ${localTimeOfDayText(open.startedAt)}${Capture.hookedAppRunning(records.project.captureFolder) ? "" : NO_HOOKED_APP}`
+		records.recordings.current() &&
+		`runs of ${records.project.name} kept (all its checkouts)${Capture.hookedAppRunning(records.project.captureFolder) ? "" : NO_HOOKED_APP}`
 	);
 }
 
-/** The brief's first line and the page's (T126, V4-7): since when runs are kept, and why the hook keeps no store when it
+/** The brief's first line and the page's (T126, V4-7): whose runs are kept, and why the hook keeps no store when it
  * cannot. */
 function statusLine(
 	records: Records,
 	idle = keepHookSettings(records),
 ): string {
 	const walk = declaredWalkWords(records);
-	return [keptSinceOf(records), idle ? `store capture idle: ${idle}` : walk]
+	return [keptWordsOf(records), idle ? `store capture idle: ${idle}` : walk]
 		.filter((each) => each)
 		.join(" · ");
 }
@@ -176,7 +175,7 @@ export const recordVerb: VerbHandler<Records> = async (context, request) => {
 
 export const Recording = {
 	switchOf,
-	keptSinceOf,
+	keptWordsOf,
 	keepHookSettings,
 	retireCaptureFolder,
 	tagEntries,

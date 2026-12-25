@@ -1,5 +1,4 @@
-// The pool as kept (store-capture §3a; CLI decisions 1, 11): per served graph, how many entries are kept (an identical
-// input on an identical seed once), from the app or a graph server, their tags,
+// The pool as kept (store-capture §3a; CLI decisions 1, 11): per served graph, how many runs can fill a case, from the app or a graph server, their tags,
 // and the size of each namespace their seeds hold. Said by `gbench record` and given to the page's overview.
 import { type PoolGraph, unkeptWordsOf } from "@graph-bench/contracts";
 import { Calls } from "../calls";

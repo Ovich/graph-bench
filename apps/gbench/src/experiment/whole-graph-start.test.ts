@@ -318,13 +318,13 @@ test("18: each reason a replay won't reproduce a case is told before it is sent:
 		'semantic query not reproduced (search ["documents","u2"] "skills"): the private store has no vectors (r2)',
 	);
 	expect(dry.text).toContain(
-		'a run of graph "LangGraph" (not in langgraph.json): name it, compile({ name: "<its langgraph.json id>" })',
+		'a run of graph "LangGraph" (not in langgraph.json), last run 2026-12-21 10:00: name it, compile({ name: "<its langgraph.json id>" })',
 	);
 	expect(dry.text).toContain(
-		'a run of graph "Unnamed" (not in langgraph.json): name it, compile({ name: "<its langgraph.json id>" })',
+		'a run of graph "Unnamed" (not in langgraph.json), last run 2026-12-21 10:00: name it, compile({ name: "<its langgraph.json id>" })',
 	);
 	expect(poolLines(records)).toContain(
-		'a run of graph "Unnamed" (not in langgraph.json): name it, compile({ name: "<its langgraph.json id>" })',
+		'a run of graph "Unnamed" (not in langgraph.json), last run 2026-12-21 10:00: name it, compile({ name: "<its langgraph.json id>" })',
 	);
 });
 

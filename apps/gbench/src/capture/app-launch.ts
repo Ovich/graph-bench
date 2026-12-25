@@ -323,7 +323,7 @@ export async function recordAppAnswer(
 		(pid, unbound) =>
 			say(
 				invokedText(
-					`app pid ${pid ?? "-"} · ${captured}${kept ? ` · keeps your ${kept}` : ""} · cases recorded: ${pool.map(({ graph, kept }) => `${graph} ${kept}`).join(", ") || "no served graph"}${unbound ? ` · its tree outlives a killed record (${unbound})` : ""}`,
+					`app pid ${pid ?? "-"} · ${captured}${kept ? ` · keeps your ${kept}` : ""} · runs that can fill a case: ${pool.map(({ graph, kept }) => `${graph} ${kept}`).join(", ") || "no served graph"}${unbound ? ` · its tree outlives a killed record (${unbound})` : ""}`,
 				),
 			),
 		say,

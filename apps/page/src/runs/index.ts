@@ -10,7 +10,6 @@ export { holderOf } from "./range-answer";
 export type { AskedRange, RangeReading } from "./range-reader";
 export { runCountedFromRows } from "./run-calls-count";
 export { CodeOf } from "./run-code";
-export { threadWordOf } from "./run-divider";
 export { isStarterKnown, runOriginOf, startedWordOf } from "./run-origin";
 export { type ListedRun, RunRows } from "./run-rows";
 export { costWordsOf, isGoing, runTimeWords, standingOf } from "./run-words";
