@@ -4,7 +4,7 @@ The page and the CLI read the same records, so an agent reads everything a human
 
 Reading a row: the command prints the data as text; with `--json` it prints one envelope `{kind, address, data, truncated, next, text, exit}`, and the last column is the path into it. `gbench show --help` lists every form.
 
-Over a time (`@today`, `@yesterday`, `@2026-12-24`, `@2026-12-24T14:00..15:30`): `gbench show '@today'` gives `data.runs`, `data.totals` and `data.graphs`; `--client`, `--state`, `--cost`, `--cache` or `--store` that view, each run with its `rows` and each node in `data.nodes`; `--graph <id>` that graph's runs and what was recorded of each of its nodes. Calls' rows are `--cost`'s.
+Over a time (`@today`, `@yesterday`, `@2026-12-24`, `@2026-12-24T14:00..15:30`): `gbench show '@today'` gives `data.runs`, `data.totals` and `data.graphs`; `--client`, `--state`, `--cost`, `--cache` or `--store` that view, each run with its `rows` and each node in `data.nodes`; `--graph <id>` that graph's runs and what was recorded of each of its nodes. What a view could not see of a run is no 0: its code stands in `data.runs[].nothing` (`none` alone is a 0), and `data.totals.unseen` counts such runs. Calls' rows are `--cost`'s.
 
 `tests/conventions/parity.test.ts` checks this file: every `data-component` name in `apps/page/src` is a row, and every row that is not chrome names a command whose verb and flags `gbench <verb> --help` lists.
 

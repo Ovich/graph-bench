@@ -1,7 +1,11 @@
 // A pair's store as one diff (prototype live-story, T50): the version's store against the original's, item by item, each
 // change at its path from the item's key, its values whole; what both left alike and what neither changed folded, counted.
 // While the version is not replayed, what the original changed against the seed.
-import type { StoreView } from "@graph-bench/contracts";
+import {
+	type PathChange,
+	pathChangesOf,
+	type StoreView,
+} from "@graph-bench/contracts";
 import { useState } from "react";
 import { countOf } from "../lib/amount-words";
 import {
@@ -12,7 +16,6 @@ import {
 	pairRowsOf,
 } from "./pair-rows";
 import { SEARCHED_OUTSIDE_WORDS } from "./store-rows";
-import { type PathChange, pathChangesOf } from "./value-change";
 import "./store-diff.css";
 
 const endOf = (side: PairSide) => (side.has ? side.value : undefined);

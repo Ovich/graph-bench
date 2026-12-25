@@ -5,9 +5,9 @@ import {
 	type CallRow,
 	missingCostWordsOf,
 	type NodeCost,
-	noCallWordsOf,
 	type RangeCostTotals,
 	type RangeNodeCost,
+	type RangeNothing,
 	type RangeRun,
 	stepPathOf,
 } from "@graph-bench/contracts";
@@ -34,6 +34,7 @@ import {
 	RunRows,
 	type RunsPlace,
 	RunsTool,
+	saysOf,
 	useNodeList,
 } from "../runs";
 import { CostStrip } from "./cost-strip";
@@ -80,8 +81,9 @@ const NO_ROW: CallRow[] = [];
 function listedOf(
 	run: RangeRun,
 	rows: CallRow[],
-	nothing: string | undefined,
+	nothing: RangeNothing | undefined,
 ): ListedRun<CostRow> {
+	const says = saysOf("cost", run, nothing);
 	const held = listedFrom.get(rows);
 	if (held?.run === run) return held;
 	const listed = {
@@ -94,9 +96,7 @@ function listedOf(
 			ofRun: run.cost,
 		})),
 		spanMs: 1,
-		...(rows.length === 0 && {
-			says: { words: nothing ?? noCallWordsOf(run) },
-		}),
+		...(says && { says }),
 	};
 	if (rows !== NO_ROW) listedFrom.set(rows, listed);
 	return listed;
@@ -429,7 +429,6 @@ function CostFacts(props: {
 		<>
 			<KeptFact
 				totals={totals}
-				unseen={totals.withoutCalls}
 				value={runCostWordsOf(totals.cost, totals.calls, failed)}
 				label={`for ${countOf(totals.calls, "call")}`}
 				testId="cost-total"

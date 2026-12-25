@@ -2,6 +2,10 @@
 	position: relative;
 	margin: 0 -8px;
 }
+.run-rows .dt-head {
+	/* over the runs' own lines */
+	z-index: 3;
+}
 .run-part,
 .run-row {
 	position: absolute;

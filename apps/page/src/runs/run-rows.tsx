@@ -22,7 +22,7 @@ import {
 import { laneOf, useOpenedRow } from "../lib/tool-page";
 import { copiesWhole } from "./copies-whole";
 import { holderOf } from "./range-answer";
-import { RunDivider, runKeyOf } from "./run-divider";
+import { RunDivider, runKeyOf, type SaidOfRun } from "./run-divider";
 import {
 	DIVIDER,
 	layoutOf,
@@ -45,7 +45,7 @@ export interface ListedRun<Row> {
 	/** How long its clock is, whatever the filters leave. */
 	spanMs: number;
 	/** Why it has no row, or what of it is not all recorded. */
-	says?: { words: string; title?: string };
+	says?: SaidOfRun;
 }
 
 /** What a row is drawn with. */

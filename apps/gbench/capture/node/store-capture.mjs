@@ -254,11 +254,12 @@ async function entryBegun(graph, input, options) {
 		stepped() {
 			if (keepsOutput) void structureSaid(graph, name);
 		},
-		completed(lastChunk) {
-			if (!keepsOutput) return;
-			const output = ownValuesOf(lastChunk, options);
-			if (!output || "__interrupt__" in output.values) return;
-			outputSaid(entry, rootId, output.values);
+		completed() {
+			const { loop } = entries.get(entry);
+			// "done": never one stopped by an interrupt
+			if (!keepsOutput || loop?.status !== "done") return;
+			if (loop.output && typeof loop.output === "object")
+				outputSaid(entry, rootId, loop.output);
 		},
 		end(thrown) {
 			entries.delete(entry);
@@ -277,23 +278,16 @@ async function entryBegun(graph, input, options) {
 	};
 }
 
-/** What an invocation returns, its own namespace's last "values" chunk as `_streamIterator` yields it; none for any other
- * stream mode (T134). A chunk is `[namespace, mode, payload]` with subgraphs and a mode array, its parts dropped without. */
-function ownValuesOf(chunk, { streamMode, subgraphs } = {}) {
-	const isArray = Array.isArray(streamMode);
-	const isValues = isArray
-		? streamMode.length === 1 && streamMode[0] === "values"
-		: (streamMode ?? "values") === "values";
-	if (!isValues) return undefined;
-	const [namespace, values] = subgraphs
-		? [chunk?.[0], isArray ? chunk?.[2] : chunk?.[1]]
-		: [[], isArray ? chunk?.[1] : chunk];
-	return Array.isArray(namespace) &&
-		!namespace.length &&
-		values &&
-		typeof values === "object"
-		? { values }
-		: undefined;
+/** Each entry's own loop, known once it ended without an error: it holds the output whatever stream mode the app asked for,
+ * and when the app stopped reading its stream (T134). A subgraph's loop runs under the same entry and ends before it. */
+function runLoopPatched(proto) {
+	const original = proto._runLoop;
+	if (!original) return;
+	proto._runLoop = async function (params) {
+		await original.call(this, params);
+		const held = entries.get(params?.config?.configurable?.__gbench_entry);
+		if (held) held.loop = params.loop;
+	};
 }
 
 /** The `graph_structure` line, once per process and graph: the definition as LangGraph draws it, its subgraphs' insides and
@@ -326,6 +320,7 @@ function patchPregel(Pregel) {
 	const proto = Pregel?.prototype;
 	if (!proto?._streamIterator || proto.__gbenchPatched) return;
 	proto.__gbenchPatched = true;
+	runLoopPatched(proto);
 	const original = proto._streamIterator;
 	proto._streamIterator = async function* (input, options) {
 		let begun;
@@ -338,25 +333,23 @@ function patchPregel(Pregel) {
 		if (!begun) return yield* original.call(this, input, options);
 		let thrown;
 		try {
-			// each chunk passed on as it comes; the last one is the output only once the iterator returned on its own (T134)
-			let last;
 			let chunks = 0;
 			for await (const chunk of original.call(this, input, begun.options)) {
-				last = chunk;
 				yield chunk;
 				// the first may be the input as given; by the second a step has run
 				if (++chunks === 2) begun.stepped();
 			}
 			begun.stepped();
-			try {
-				begun.completed(last);
-			} catch (error) {
-				hookErrorSaid("output kept", error, graphNameOf(this, options));
-			}
 		} catch (error) {
 			thrown = { error };
 			throw error;
 		} finally {
+			// here too when the app stopped reading: LangGraph runs the graph to its end first
+			try {
+				if (!thrown) begun.completed();
+			} catch (error) {
+				hookErrorSaid("output kept", error, graphNameOf(this, options));
+			}
 			begun.end(thrown);
 		}
 	};

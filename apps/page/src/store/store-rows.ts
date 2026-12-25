@@ -7,6 +7,8 @@ import {
 	itemKindOf,
 	opKindsOf,
 	opKindsText,
+	type PathChange,
+	pathChangesOf,
 	type RangeRun,
 	type RangeStore,
 	type RangeStoreOp,
@@ -16,12 +18,7 @@ import {
 	type StoreView,
 	writeKindsText,
 } from "@graph-bench/contracts";
-import {
-	briefWords,
-	type PathChange,
-	pathChangesOf,
-	pathWords,
-} from "./value-change";
+import { briefWords, pathWords } from "./value-change";
 
 const STORE_KINDS: readonly StoreKind[] = [
 	"added",
@@ -44,7 +41,7 @@ export const SEARCHED_OUTSIDE_WORDS =
 
 /** An operation; in a range, one of a run that was called names it. */
 export type StoreRowOp = StoreOp &
-	Partial<Pick<RangeStoreOp, "at" | "nestedRun">>;
+	Partial<Pick<RangeStoreOp, "atMs" | "nestedRun">>;
 
 export interface StoreRow {
 	/** Its `data-open-key`: the item's address, or a search's namespace and query. */
@@ -374,15 +371,19 @@ const each = <Kind extends string>(counts: Record<Kind, number>): Kind[] =>
 		Array<Kind>(count).fill(kind),
 	);
 
+/** `1183 written` as the page writes a number: `1,183 written`. */
+const grouped = (words: string) =>
+	words.replace(/\d{4,}/g, (count) => Number(count).toLocaleString("en-US"));
+
 /** What the lead facts say: the writes by what each did, the numbers of the chips and of the CLI's `changes` line; the
  * operations by what they are. */
 export function storeCountsOf(totals: Pick<RangeStoreTotals, "kinds" | "ops">) {
 	const ops = each(totals.ops).map((op) => ({ op }));
 	return {
 		changed: totals.ops.put + totals.ops.delete,
-		changeKinds: writeKindsText(each(totals.kinds)),
+		changeKinds: grouped(writeKindsText(each(totals.kinds))),
 		operations: ops.length,
-		opKinds: opKindsText(ops),
+		opKinds: grouped(opKindsText(ops)),
 	};
 }
 

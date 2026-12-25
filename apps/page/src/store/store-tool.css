@@ -107,6 +107,8 @@
 .store-clock {
 	position: relative;
 	min-width: 0;
+}
+.dt-row .store-clock {
 	height: 20px;
 }
 .store-at {

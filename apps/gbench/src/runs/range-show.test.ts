@@ -52,7 +52,7 @@ function addRun(
 }
 
 interface RangeData {
-	runs: { address: string; rows: unknown[] }[];
+	runs: { address: string; rows: unknown[]; nothing?: string }[];
 	nodes: { path?: string[]; node?: string; cost: number }[];
 	totals: { runs: number; calls: number; cost: number };
 	cut?: string[];
@@ -157,7 +157,48 @@ test("a view over a time: each run's rows, its nodes, and the totals", async () 
 	expect(cost.text).toContain("  agent/think  2 calls · $");
 	const store = await show("@2026-12-24", { store: true });
 	expect(store.data.runs.every(({ rows }) => rows.length === 0)).toBe(true);
-	expect(store.text.split("\n")[1]).toMatch(/^ {4}\S/);
+	expect(store.text.split("\n")[1]).toBe(
+		"    no store calls kept: recorded without the store hook",
+	);
+});
+
+test("what a view could not see is said, never as 0", async () => {
+	const show = dayOf(1);
+	const heard = await show("@2026-12-24", { client: true });
+	expect(heard.text).toContain("its events were not listened to");
+	expect(heard.text).not.toContain("0 custom events");
+	expect(heard.text).toEndWith(
+		"2 runs of which nothing was kept for this view",
+	);
+	expect(heard.data.runs.map(({ nothing }) => nothing)).toEqual([
+		"not-listened",
+		"not-listened",
+	]);
+	expect(heard.data.totals).toMatchObject({ unseen: 2 });
+	const { records, folder } = folderWith();
+	records.runs.create({
+		graphId: "agent",
+		name: "app",
+		threadId: "t",
+		runId: "lg-app",
+		startedBy: "another client",
+		byBench: false,
+		worktree: "",
+		commit: "",
+		startedAt: at(0),
+		input: { topic: "trees" },
+	});
+	const context = { folder, clock: () => new Date(), records } as never;
+	const textOf = async (flags: object) =>
+		(await showVerb(context, { args: ["@2026-12-24"], flags } as never)).text;
+	const cost = await textOf({ cost: true });
+	expect(cost).toContain("1 run without calls kept");
+	expect(cost).not.toContain("0 calls");
+	const state = await textOf({ state: true });
+	expect(state).toContain("what it changed is not known");
+	expect(state).toEndWith(
+		"1 run with no step kept · 1 run whose end was not kept",
+	);
 });
 
 test("a long answer keeps the newest whole runs and the totals, and its next line goes on before them", async () => {

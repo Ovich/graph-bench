@@ -8,6 +8,7 @@ import {
 	isJoined,
 	type RangeClient,
 	type RangeClientTotals,
+	type RangeNothing,
 	type RangeRun,
 } from "@graph-bench/contracts";
 import { useMemo, useState } from "react";
@@ -26,12 +27,15 @@ import { Loading } from "../lib/loading";
 import { readJson } from "../lib/read-json";
 import { Fact, ToolRow } from "../lib/tool-page";
 import {
+	isAppStartedRun,
+	KeptFact,
 	type ListedRun,
 	openedKeyOf,
 	type RangeReading,
 	RunRows,
 	type RunsPlace,
 	RunsTool,
+	saysOf,
 	useOpenedOfRun,
 } from "../runs";
 import {
@@ -78,14 +82,18 @@ const timeOf = ({ atSeconds }: ClientListRow): ClockWindow | undefined =>
 		? undefined
 		: { fromMs: atSeconds * 1000, toMs: atSeconds * 1000 };
 
-/** What of a run is missing, on its own line: no event, no input, no output it should have. */
-function missingWordsOf(run: RangeRun, rows: RangeEventRow[]) {
+/** What of a run is missing, on its own line: its events, its input, an output it should have. */
+function missingOf(
+	run: RangeRun,
+	rows: RangeEventRow[],
+	nothing: RangeNothing | undefined,
+) {
 	const has = (list: ClientListRow["list"]) =>
 		rows.some((row) => row.list === list && !row.calledGraph);
 	const isOver = run.status === "success" || run.status === "cut";
 	const words = [
+		saysOf("client", run, nothing)?.words,
 		!has("in") && "input not recorded",
-		isOver && !rows.some(({ list }) => list === "out") && "no event of its own",
 		isOver && !has("output") && "output not recorded",
 	].filter(Boolean);
 	return words.length > 0 ? { words: words.join(", ") } : undefined;
@@ -97,15 +105,12 @@ const listedFrom = new WeakMap<RangeClient[], ListedEvents>();
 function listedOf(
 	run: RangeRun,
 	readings: RangeClient[] | undefined,
-	nothing: string | undefined,
+	nothing: RangeNothing | undefined,
 ): ListedEvents {
 	const held = readings && listedFrom.get(readings);
 	if (held?.run === run) return held;
 	const rows = eventsOfRun(run, readings ?? []);
-	const says =
-		rows.length === 0
-			? { words: nothing ?? "nothing recorded" }
-			: missingWordsOf(run, rows);
+	const says = missingOf(run, rows, nothing);
 	const tookMs = run.endedAt
 		? Date.parse(run.endedAt) - Date.parse(run.startedAt)
 		: 0;
@@ -167,6 +172,7 @@ export function ClientTool(props: {
 				totals && (
 					<ClientFacts
 						totals={totals}
+						areAppRuns={answer?.runs.every(isAppStartedRun) ?? false}
 						mismatchOnly={mismatchOnly}
 						onMismatchOnly={() => {
 							setMismatchOnly(!mismatchOnly);
@@ -266,6 +272,8 @@ const titleOf = (row: ClientListRow): string =>
 /** What the runs' clients received together; of the whole range. */
 function ClientFacts(props: {
 	totals: RangeClientTotals;
+	/** Every run read was run by the person's own app. */
+	areAppRuns: boolean;
 	mismatchOnly: boolean;
 	onMismatchOnly: () => void;
 	onOpen: (address: string) => void;
@@ -277,10 +285,12 @@ function ClientFacts(props: {
 	const words = (n: number) => n.toLocaleString("en-US");
 	return (
 		<>
-			<Fact
-				lead
-				value={words(events)}
+			<KeptFact
+				totals={totals}
+				value={events}
 				label={`${events === 1 ? "event" : "events"} received${events === rows ? "" : `, in ${words(rows)} rows`}`}
+				noneLabel={`no client listened to${props.areAppRuns ? ": app runs" : ""}`}
+				testId="client-events"
 			/>
 			{slowestFirst &&
 				(isOneRun ? (

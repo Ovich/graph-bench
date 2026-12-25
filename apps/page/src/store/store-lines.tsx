@@ -53,9 +53,8 @@ const nameOf = (row: StoreRow, query = row.search?.query) => [
 
 /** When it was made, on the clock of the run it is listed in. */
 const timeOf = (each: StoreLineRow): ClockWindow | undefined => {
-	if ("item" in each || !each.op.at) return undefined;
-	const ms = Date.parse(each.op.at) - Date.parse(each.run.startedAt);
-	return { fromMs: Math.max(0, ms), toMs: Math.max(0, ms) };
+	if ("item" in each || each.op.atMs === undefined) return undefined;
+	return { fromMs: each.op.atMs, toMs: each.op.atMs };
 };
 
 export function OpList(props: {

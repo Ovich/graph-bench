@@ -846,6 +846,30 @@ describe("the node hook's store capture", () => {
 	);
 
 	test(
+		"T134: a streamed run's output is what it ended with, whatever the stream gives and however little of it is read",
+		async () => {
+			for (const stream of ["updates", "messages,custom", "none", "left"]) {
+				const run = await safetyApp(["scenario=nested", `stream=${stream}`], {
+					hookSettings: servedSafety,
+					...app,
+				});
+				expect(run.output.error).toBeUndefined();
+				expect([stream, outputsOf(run).map((line) => line.output)]).toEqual([
+					stream,
+					[{ notes: ["note found"] }, { notes: ["note found"] }],
+				]);
+			}
+			const interrupted = await safetyApp(
+				["scenario=interrupt", "thread=T1", "stream=updates"],
+				{ hookSettings: servedSafety, ...app },
+			);
+			expect(interrupted.output.notes).toHaveLength(1);
+			expect(outputsOf(interrupted)).toEqual([]);
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
 		"T134: an output's secrets are redacted as an input's; past 1 MB it is cut, its size said",
 		async () => {
 			const secret = await safetyApp(["scenario=secret"], {

@@ -1,10 +1,11 @@
 // What is opened of one run's state, read whole from its own routes: a range's rows hold their values cut.
-import type {
-	ClientReading,
-	RangeState,
-	RunDetail,
-	RunStateView,
-	StateSnapshot,
+import {
+	type ClientReading,
+	isSame,
+	type RangeState,
+	type RunDetail,
+	type RunStateView,
+	type StateSnapshot,
 } from "@graph-bench/contracts";
 import { useMemo } from "react";
 import {
@@ -15,7 +16,7 @@ import {
 	useRunCalls,
 } from "../calls";
 import { clientPathOf, useClientReading } from "../client";
-import { JsonViewer } from "../lib/json-viewer";
+import { JsonViewer, ValueDiff } from "../lib/json-viewer";
 import { Loading } from "../lib/loading";
 import { readJson } from "../lib/read-json";
 import { useReadJson } from "../lib/use-read-json";
@@ -145,10 +146,14 @@ function GivenAndLeft(props: {
 			</div>
 		);
 	const { in: given, output } = read.value;
-	const sides = [
-		["Given to the run", heldIn(given[0]?.value, row.channel)],
-		["What the run ended with", heldIn(output, row.channel)],
-	] as const;
+	const came = heldIn(given[0]?.value, row.channel);
+	const left = heldIn(output, row.channel);
+	const isChanged = came !== undefined && !isSame(came, left);
+	const sides = !of.endRecorded
+		? ([["Given to the run", came]] as const)
+		: isChanged || came === undefined
+			? ([["What the run ended with", left]] as const)
+			: ([["Given to the run, and what it ended with", left]] as const);
 	return (
 		<div
 			className="chanpane"
@@ -157,9 +162,16 @@ function GivenAndLeft(props: {
 		>
 			<Misfits row={row} />
 			<p className="f">
-				The run's steps were not recorded: when it was written, and by which
-				node, is not known.
+				{of.endRecorded
+					? "The run's steps were not recorded: when it was written, and by which node, is not known."
+					: "The end of the run was not recorded: what it changed is not known."}
 			</p>
+			{of.endRecorded && isChanged && (
+				<section data-component="channel-diff">
+					<h4>Changed by this run</h4>
+					<ValueDiff old={came} now={left} path={row.channel} />
+				</section>
+			)}
 			{sides.map(([title, value]) => (
 				<section key={title}>
 					<h4>
@@ -185,7 +197,9 @@ export async function wholeValueOf(
 		const read = await readJson<ClientReading>(
 			clientPathOf(of.graphId, of.run),
 		);
-		return "value" in read ? heldIn(read.value.output, row.channel) : undefined;
+		if (!("value" in read)) return undefined;
+		const { in: given, output } = read.value;
+		return heldIn(of.endRecorded ? output : given[0]?.value, row.channel);
 	}
 	const read = await readJson<StateSnapshot>(
 		snapshotPathOf(of, stepAt === undefined ? undefined : steps[stepAt]),

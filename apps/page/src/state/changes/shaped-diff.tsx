@@ -163,12 +163,17 @@ export function ShapedDiff(props: { shape: DiffShape; path: string }) {
 								{MARK[each.how]}
 								{each.key}
 							</code>
-							{each.how !== "added" && (
-								<ValueCell value={each.old} path={`${path}.${each.key}`} />
-							)}
-							{each.how === "changed" && <span className="ch-arrow">→</span>}
-							{each.how !== "removed" && (
-								<ValueCell value={each.new} path={`${path}.${each.key}`} />
+							{each.how === "changed" ? (
+								<ItemChange
+									old={each.old}
+									now={each.new}
+									path={`${path}.${each.key}`}
+								/>
+							) : (
+								<ValueCell
+									value={each.how === "added" ? each.new : each.old}
+									path={`${path}.${each.key}`}
+								/>
 							)}
 						</div>
 					))}

@@ -7,6 +7,11 @@ import type {
 	StateViewStep,
 } from "@graph-bench/contracts";
 import {
+	CAME_IN,
+	type ChannelRow,
+	groupsOf,
+	NOT_CHANGED,
+	placeOf,
 	rootStepsOf,
 	shapeMarkedAtStep,
 	writeSpotOf,
@@ -138,4 +143,30 @@ test("the value after a pressed step is marked by its one write's change; with n
 	expect(shapeMarkedAtStep([one])).toBe(shape);
 	expect(shapeMarkedAtStep([])).toBeUndefined();
 	expect(shapeMarkedAtStep([one, one])).toBeUndefined();
+});
+
+test("a run whose end was not kept never says a channel was not changed", () => {
+	const rows = [{ channel: "topic" }] as unknown as ChannelRow[];
+	const titles = (stepsRecorded: boolean, endRecorded: boolean) =>
+		groupsOf(rows, { stepsRecorded, endRecorded }).map(({ title }) => title);
+	expect(titles(false, false)).toEqual([CAME_IN]);
+	expect(titles(false, true)).toEqual([NOT_CHANGED]);
+});
+
+test("a changed value names the place that changed, before beside after; a list that only grew is counted", () => {
+	const keyed = {
+		shape: { shape: "keys", rows: [] },
+		first: { path: "rows.q2.answer", old: null, new: "yes" },
+		paths: 4,
+	} as unknown as ChannelRow["change"];
+	expect(placeOf(keyed)).toEqual({
+		path: "rows.q2.answer",
+		did: 'null → "yes" · 3 more',
+	});
+	const grown = {
+		shape: { shape: "appended", items: [1] },
+		first: { path: "[3]", new: "x" },
+		paths: 1,
+	} as unknown as ChannelRow["change"];
+	expect(placeOf(grown)).toBeUndefined();
 });

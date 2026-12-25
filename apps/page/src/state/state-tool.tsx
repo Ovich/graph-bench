@@ -4,6 +4,7 @@
 // page leads to the node's task on Graph and to the model calls it made. A run whose steps were not recorded lists what
 // it was given and what it ended with.
 import type {
+	RangeNothing,
 	RangeRun,
 	RangeState,
 	RangeStateTotals,
@@ -17,20 +18,21 @@ import { type StateOpened, stateOpenedOf, stateOpenedText } from "../lib/kept";
 import { Fact, matchesFilter } from "../lib/tool-page";
 import { useReadJson } from "../lib/use-read-json";
 import {
-	isAppStartedRun,
+	KeptFact,
 	NextFact,
 	type RangeReading,
 	type RunsPlace,
 	RunsTool,
+	saysOf,
 	useOpenedOfRun,
 } from "../runs";
 import {
 	ChannelList,
-	foldKeyOf,
 	type ListedState,
 	type PickedStep,
 	refOfState,
 	type StateRow,
+	withFolds,
 } from "./state-lines";
 import {
 	changeBrief,
@@ -71,18 +73,16 @@ function rowsOf(
 		channels: channels[of.graphId] ?? [],
 		mismatches: of.mismatches,
 	};
-	return groupsOf(
-		channelRowsOf(view, of, steps, end),
-		of.stepsRecorded,
-	).flatMap(({ title, rows }) =>
-		rows.map((row) => ({
-			id: idOf(of, row.key),
-			run,
-			of,
-			steps,
-			row,
-			...(title && { group: title }),
-		})),
+	return groupsOf(channelRowsOf(view, of, steps, end), of).flatMap(
+		({ title, rows }) =>
+			rows.map((row) => ({
+				id: idOf(of, row.key),
+				run,
+				of,
+				steps,
+				row,
+				...(title && { group: title }),
+			})),
 	);
 }
 
@@ -98,33 +98,49 @@ function listedOf(
 	channels: ChannelsOf,
 	/** The channels in words: another read of the same schema is the same. */
 	schema: string,
-	nothing: string | undefined,
+	nothing: RangeNothing | undefined,
 ): ListedState {
+	const says = saysOf("state", run, nothing);
 	if (states.length === 0)
-		return {
-			run,
-			rows: [],
-			spanMs: 1,
-			says: { words: nothing ?? "nothing of its state recorded" },
-		};
+		return { run, rows: [], spanMs: 1, ...(says && { says }) };
 	const held = listedFrom.get(states);
 	if (held?.schema === schema && held.listed.run === run) return held.listed;
 	const made = states.map((of) => ({ of, steps: rootStepsOf(of) }));
 	const stepped = made.find(({ steps }) => steps.length > 0);
+	const folds = withFolds(
+		run.address,
+		made.flatMap(({ of, steps }) => rowsOf(run, of, steps, channels)),
+	);
+	const said = says ?? saidOf(states, folds.quiet !== undefined);
 	const listed: ListedState = {
 		run,
-		rows: made.flatMap(({ of, steps }) => rowsOf(run, of, steps, channels)),
+		...folds,
 		spanMs: 1,
 		...(stepped && { stepped }),
-		...(!states[0]?.stepsRecorded && {
-			says: {
-				words: `steps not recorded${isAppStartedRun(run) ? ": run by the app" : ""}`,
-				title: "listed: what it was given and what it ended with",
-			},
-		}),
+		...(said && { says: said }),
 	};
 	listedFrom.set(states, { schema, listed });
 	return listed;
+}
+
+/** What of its states is not known, or that they ended as they began; `isQuiet`: no change is listed. */
+function saidOf(
+	states: RangeState[],
+	isQuiet: boolean,
+): { words: string; title?: string } | undefined {
+	const [own] = states;
+	const endless = states.filter(({ endRecorded }) => !endRecorded);
+	const steps = own?.stepsRecorded
+		? undefined
+		: "its steps were not recorded: what it was given and what it ended with are listed";
+	const words = !own?.endRecorded
+		? "end not recorded"
+		: endless.length > 0
+			? `end of ${endless.map(refOfState).join(", ")} not recorded`
+			: isQuiet
+				? "nothing changed"
+				: steps && "steps not recorded";
+	return words ? { words, ...(steps && { title: steps }) } : undefined;
 }
 
 export function StateTool(props: {
@@ -195,17 +211,20 @@ export function StateTool(props: {
 						listed.rows.some(({ of }) => of === picked.of)
 							? {
 									...listed,
-									rows: [...Map.groupBy(listed.rows, ({ of }) => of)].flatMap(
-										([of, rows]) =>
-											of === picked.of
-												? rowsOf(
-														listed.run,
-														of,
-														rows[0]?.steps ?? [],
-														answer.totals.channels,
-														then,
-													)
-												: rows,
+									...withFolds(
+										listed.run.address,
+										[...Map.groupBy(listed.rows, ({ of }) => of)].flatMap(
+											([of, rows]) =>
+												of === picked.of
+													? rowsOf(
+															listed.run,
+															of,
+															rows[0]?.steps ?? [],
+															answer.totals.channels,
+															then,
+														)
+													: rows,
+										),
 									),
 								}
 							: listed,
@@ -243,13 +262,22 @@ export function StateTool(props: {
 		},
 	);
 	const isSeveral = (runs?.length ?? 0) > 1;
-	const openedFold = row && foldKeyOf(row);
+	const openedFold = row?.fold;
 	const isFolded = useCallback(
 		(key: string) => isSeveral && !unfolded.has(key) && key !== openedFold,
 		[isSeveral, unfolded, openedFold],
 	);
+	const onFold = useCallback(
+		(key: string) =>
+			setUnfolded((held) => {
+				const next = new Set(held);
+				if (!next.delete(key)) next.add(key);
+				return next;
+			}),
+		[],
+	);
 	const stepCount = useMemo(
-		() => Math.max(1, ...rows.map(({ steps }) => steps.length)),
+		() => Math.max(0, ...rows.map(({ steps }) => steps.length)),
 		[rows],
 	);
 	const step = picked && steps[picked.at];
@@ -295,8 +323,7 @@ export function StateTool(props: {
 			// the pane starts at its top again when the step changes, as when another channel opens
 			keyOf={({ id }) => id}
 			isOpenable={(each, isNarrowed) => {
-				const key = foldKeyOf(each);
-				return isNarrowed || !key || !isFolded(key);
+				return isNarrowed || !each.fold || !isFolded(each.fold);
 			}}
 			opened={row}
 			onOpen={(line) => (line ? open(line) : close())}
@@ -356,13 +383,8 @@ export function StateTool(props: {
 						stepCount={stepCount}
 						picked={picked}
 						isFolded={shown === runs ? isFolded : NEVER}
-						onFold={(key) =>
-							setUnfolded((held) => {
-								const next = new Set(held);
-								if (!next.delete(key)) next.add(key);
-								return next;
-							})
-						}
+						isFoldable={isSeveral && shown === runs}
+						onFold={onFold}
 						onStep={(of, index, line) => {
 							const isShown = of === picked?.of && index === picked.at && !line;
 							const all = line?.steps ?? stepsIn(runs, of);
@@ -406,19 +428,43 @@ function StateFacts(props: {
 				<>
 					<Fact
 						lead
-						value={only.seeding ? only.seeding.channels : only.ranked.length}
-						label={`of ${countOf(Math.max(totals.channels[only.graphId]?.length ?? 0, only.ranked.length), "channel")} ${only.seeding ? "set: this run started its thread" : "changed"}`}
+						value={
+							!only.endRecorded
+								? "—"
+								: only.seeding
+									? only.seeding.channels
+									: only.ranked.length
+						}
+						label={`of ${countOf(Math.max(totals.channels[only.graphId]?.length ?? 0, only.ranked.length), "channel")} ${!only.endRecorded ? "changed: its end was not recorded" : only.seeding ? "set: this run started its thread" : "changed"}`}
 					/>
 					{only.stepsRecorded && (
 						<Fact value={steps} label={steps === 1 ? "step" : "steps"} />
 					)}
 				</>
 			) : (
-				<Fact
-					lead
-					value={totals.rows.toLocaleString("en-US")}
-					label={`${totals.rows === 1 ? "channel" : "channels"} in ${countOf(totals.runs, "run")}`}
-				/>
+				<>
+					<KeptFact
+						totals={totals}
+						value={totals.withoutEnd === totals.runs ? "—" : totals.changed}
+						label={`of ${countOf(totals.declared, "channel")} changed`}
+					/>
+					{totals.withoutEnd > 0 && (
+						<Fact
+							value={totals.withoutEnd.toLocaleString("en-US")}
+							label={`${totals.withoutEnd === 1 ? "run" : "runs"} whose end was not recorded`}
+							title="what they changed is not known"
+							testId="without-end"
+						/>
+					)}
+					{totals.withoutSteps > 0 && (
+						<Fact
+							value={totals.withoutSteps.toLocaleString("en-US")}
+							label="without their steps"
+							title="when a channel was written, and by which node, is not known"
+							testId="without-steps"
+						/>
+					)}
+				</>
 			)}
 			<NextFact
 				place={props.place}

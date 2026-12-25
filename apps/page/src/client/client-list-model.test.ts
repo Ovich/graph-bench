@@ -129,12 +129,12 @@ test("a run's rows with those of the run it called: each at its time on the oute
 		},
 	]);
 	expect(rows.map(({ id, atSeconds }) => [id, atSeconds])).toEqual([
-		["intake/r1/client/in/1", undefined],
+		["intake/r1/client/in/1", 0],
 		["intake/r1/client/out/1", 1],
 		["intake/r1/client/out/2", undefined],
-		["profile/r9/client/in/1", undefined],
+		["profile/r9/client/in/1", 2],
 		["profile/r9/client/out/1", 2.5],
-		["profile/r9/client/output", undefined],
+		["profile/r9/client/output", 4],
 		["intake/r1/client/out/3", 6],
 		["intake/r1/client/output", undefined],
 	]);

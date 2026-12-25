@@ -6,11 +6,11 @@ import {
 	type CacheCall,
 	causeWordsOf,
 	missingCostWordsOf,
-	noCallWordsOf,
 	type RangeCache,
 	type RangeCacheCall,
 	type RangeCacheNode,
 	type RangeCacheTotals,
+	type RangeNothing,
 	type RangeRun,
 	stepPathOf,
 } from "@graph-bench/contracts";
@@ -37,6 +37,7 @@ import {
 	RunRows,
 	type RunsPlace,
 	RunsTool,
+	saysOf,
 	useNodeList,
 } from "../runs";
 import {
@@ -97,15 +98,10 @@ const listedFrom = new WeakMap<RangeCache, ListedRun<CacheRow>>();
 function listedOf(
 	run: RangeRun,
 	cache: RangeCache | undefined,
-	nothing: string | undefined,
+	nothing: RangeNothing | undefined,
 ): ListedRun<CacheRow> {
-	if (!cache)
-		return {
-			run,
-			rows: [],
-			spanMs: 1,
-			says: { words: nothing ?? noCallWordsOf(run) },
-		};
+	const says = saysOf("cache", run, nothing);
+	if (!cache) return { run, rows: [], spanMs: 1, ...(says && { says }) };
 	const held = listedFrom.get(cache);
 	if (held?.run === run) return held;
 	const rows = cache.calls.map(
@@ -124,6 +120,7 @@ function listedOf(
 		run,
 		rows,
 		spanMs: Math.max(1, ...rows.map((each) => timeOf(each)?.toMs ?? 0)),
+		...(says && { says }),
 	};
 	listedFrom.set(cache, listed);
 	return listed;
@@ -370,7 +367,6 @@ function CacheFacts(props: {
 		<>
 			<KeptFact
 				totals={totals}
-				unseen={totals.withoutCalls}
 				value={share === null ? "—" : percentOf(share)}
 				label={`of ${node ? "its " : ""}input read from the cache`}
 				testId="cache-read"

@@ -3,6 +3,7 @@
 // every operation on it across the runs.
 import {
 	itemAddressOf,
+	type RangeNothing,
 	type RangeRun,
 	type RangeStore,
 	type RangeStoreTotals,
@@ -16,11 +17,14 @@ import { KindChips } from "../lib/kind-chips";
 import { momentWordsOf, wholeMomentOf } from "../lib/local-time";
 import { Fact, matchesFilter } from "../lib/tool-page";
 import {
+	isNoneSeen,
+	KeptFact,
 	type ListedRun,
 	ListOrder,
 	type RangeReading,
 	type RunsPlace,
 	RunsTool,
+	saysOf,
 	useOpenedOfRun,
 } from "../runs";
 import {
@@ -84,17 +88,12 @@ const listedFrom = new WeakMap<RangeStore, ListedOps>();
 function listedOf(
 	run: RangeRun,
 	view: RangeStore | undefined,
-	nothing: string | undefined,
+	nothing: RangeNothing | undefined,
 	isAlone: boolean,
 ): ListedOps {
+	const says = saysOf("store", run, nothing);
 	if (!view)
-		return {
-			run,
-			rows: [],
-			items: [],
-			spanMs: 1,
-			says: { words: nothing ?? "no store operation" },
-		};
+		return { run, rows: [], items: [], spanMs: 1, ...(says && { says }) };
 	const held = listedFrom.get(view);
 	if (held?.run === run && (held.says === undefined) === isAlone) return held;
 	const items = storeRowsOf(view);
@@ -338,17 +337,19 @@ function StoreFacts(props: { totals: RangeStoreTotals; only?: RangeStore }) {
 	const counts = storeCountsOf(totals);
 	return (
 		<>
-			<Fact
-				lead
-				value={counts.changed.toLocaleString("en-US")}
+			<KeptFact
+				totals={totals}
+				value={counts.changed}
 				label={`${counts.changed === 1 ? "change" : "changes"}${counts.changeKinds ? `: ${counts.changeKinds}` : ""}`}
 				testId="store-written"
 			/>
-			<Fact
-				value={counts.operations.toLocaleString("en-US")}
-				label={`${counts.operations === 1 ? "operation" : "operations"}${counts.opKinds ? `: ${counts.opKinds}` : ""}`}
-				testId="store-operations"
-			/>
+			{!isNoneSeen(totals) && (
+				<Fact
+					value={counts.operations.toLocaleString("en-US")}
+					label={`${counts.operations === 1 ? "operation" : "operations"}${counts.opKinds ? `: ${counts.opKinds}` : ""}`}
+					testId="store-operations"
+				/>
+			)}
 			{totals.misses > 0 && (
 				<Fact
 					tone="warn"

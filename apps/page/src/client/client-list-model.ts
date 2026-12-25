@@ -149,10 +149,12 @@ export function eventsOfRun(
 			{ ...reading, out: out.map(({ event }) => event) },
 			of,
 		);
-		const at = (row: ClientListRow, order: number) => ({
+		const at = (row: ClientListRow, order: number, seconds?: number) => ({
 			order,
 			row: {
 				...row,
+				...(seconds !== undefined &&
+					Number.isFinite(seconds) && { atSeconds: seconds }),
 				id: row.address,
 				of: { graphId: of.graphId, name: of.name },
 				...(called && { calledGraph: of.graphId }),
@@ -160,11 +162,11 @@ export function eventsOfRun(
 		});
 		return [
 			...lists.in.map((row) =>
-				at(row, called ? later : Number.NEGATIVE_INFINITY),
+				at(row, called ? later : Number.NEGATIVE_INFINITY, later),
 			),
 			...lists.out.map((row, n) => at(row, out[n]?.order ?? later)),
 			...(lists.output
-				? [at(lists.output, called ? ended : Number.POSITIVE_INFINITY)]
+				? [at(lists.output, called ? ended : Number.POSITIVE_INFINITY, ended)]
 				: []),
 		];
 	});

@@ -4,6 +4,7 @@ import type {
 	RangeAnswer,
 	RangeAnswerOf,
 	RangeGraph,
+	RangeNothing,
 	RangeQuery,
 	RangeRun,
 	RangeTotals,
@@ -55,7 +56,7 @@ function graphsOf(runs: RangeRun[]): RangeGraph[] {
 	);
 }
 
-function totalsOf(runs: RangeRun[], rows: number): RangeTotals {
+function totalsOf(runs: RangeRun[], rows: number, unseen: number): RangeTotals {
 	const costs = runs.flatMap((run) =>
 		run.cost === null || run.calls === 0 ? [] : [run.cost],
 	);
@@ -70,6 +71,7 @@ function totalsOf(runs: RangeRun[], rows: number): RangeTotals {
 		withoutCalls: runs.filter(
 			(run) => run.calls === 0 && run.callsFrom !== "stream",
 		).length,
+		unseen,
 		cost:
 			costs.length || !runs.some((run) => run.cost === null)
 				? sumOf(costs)
@@ -158,13 +160,17 @@ export async function rangeOf<View extends RangeView>(
 		read: RangeRunRead;
 		rows: RangeViews[View]["row"][];
 		lines: number;
+		nothing: RangeNothing | undefined;
 	}[] = [];
 	for (const read of ofThread) {
 		if (!isOfGraphs(read.run, graphs)) continue;
 		const rows = await keptOf(read, view, () => shown.rowsOf(read, pause));
 		await pause();
 		const lines = sumOf(rows.map((row) => shown.linesOf?.(row) ?? 1));
-		asked.push({ read, rows, lines });
+		const nothing = keptOf(read, `nothing of ${view}`, () =>
+			shown.nothingOf?.(read, rows),
+		);
+		asked.push({ read, rows, lines, nothing });
 	}
 	const since = sinceOf(query.changed, memory.name);
 	const moved =
@@ -175,11 +181,11 @@ export async function rangeOf<View extends RangeView>(
 	const isWhole = moved === undefined || moved.earlier > 0;
 	const { sent, earlier } = isWhole ? partOf(asked, query.before) : moved;
 	const rows: Record<string, RangeViews[View]["row"][]> = {};
-	const nothing: Record<string, string> = {};
-	for (const { read, rows: its } of sent) {
+	const nothing: Record<string, RangeNothing> = {};
+	for (const { read, rows: its, nothing: why } of sent) {
 		const { address } = read.run;
 		if (its.length) rows[address] = its;
-		else if (shown.nothingOf) nothing[address] = shown.nothingOf(read.run);
+		if (why) nothing[address] = why;
 	}
 	const newest = asked.length
 		? undefined
@@ -189,6 +195,7 @@ export async function rangeOf<View extends RangeView>(
 		...totalsOf(
 			asked.map(({ read }) => read.run),
 			sumOf(asked.map(({ lines }) => lines)),
+			asked.filter(({ nothing: why }) => why && why !== "none").length,
 		),
 		...shown.totalsOf?.(asked),
 	} as RangeViews[View]["totals"];

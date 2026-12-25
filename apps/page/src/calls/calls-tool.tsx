@@ -7,8 +7,8 @@ import {
 	isLiveRow,
 	isModelCall,
 	missingCostWordsOf,
-	noCallWordsOf,
 	type RangeCallsTotals,
+	type RangeNothing,
 	type RangeRun,
 	type ServerCaptureState,
 	stepPathOf,
@@ -30,12 +30,14 @@ import { NodeFilter, stepKeyOf } from "../lib/node-filter";
 import { Live } from "../lib/pulse";
 import { Fact, Key, matchesFilter, ToolRow } from "../lib/tool-page";
 import {
+	KeptFact,
 	type ListedRun,
 	NextFact,
 	type RangeReading,
 	RunRows,
 	type RunsPlace,
 	RunsTool,
+	saysOf,
 } from "../runs";
 import { captureOffWordsOf, notAllExactWordsOf } from "./capture-off-words";
 import { NestedRunLink, OpenedCallView } from "./opened-call";
@@ -121,7 +123,7 @@ const NO_ROW: CallRow[] = [];
 function listedOf(
 	run: RangeRun,
 	rows: CallRow[],
-	nothing: string | undefined,
+	nothing: RangeNothing | undefined,
 	capture: ServerCaptureState | undefined,
 ): ListedRun<Placed> {
 	const held = listedFrom.get(rows);
@@ -129,7 +131,7 @@ function listedOf(
 	const placed = rows.filter(isTraceCall).map((row) => placedOf(row, run));
 	const says =
 		placed.length === 0
-			? { words: nothing ?? noCallWordsOf(run) }
+			? saysOf("calls", run, nothing)
 			: captureSaysOf(rows, capture);
 	const listed = {
 		run,
@@ -304,13 +306,12 @@ function CallsFacts(props: {
 	const link = { place: props.place, opened: props.opened, onOpen };
 	const keysOf = (is: (each: Placed) => boolean) =>
 		placed.filter((each) => isOpenable(each) && is(each)).map(keyOf);
-	if (totals.rows === 0) return <Fact value={0} label="calls" lead />;
 	return (
 		<>
-			<Fact
-				lead
-				value={words(totals.calls)}
-				label={`${totals.calls === 1 ? "model call" : "model calls"} in ${countOf(totals.steps.length, "step")}`}
+			<KeptFact
+				totals={totals}
+				value={totals.calls}
+				label={`${totals.calls === 1 ? "model call" : "model calls"}${totals.calls > 0 ? ` in ${countOf(totals.steps.length, "step")}` : ""}`}
 			/>
 			{totals.live > 0 && <Fact value={totals.live} label="running now" />}
 			<NextFact

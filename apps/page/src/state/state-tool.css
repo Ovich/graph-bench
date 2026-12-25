@@ -19,6 +19,34 @@
 		column-gap: 10px;
 	}
 }
+/* no run has its steps: what changed takes their room */
+.state-list.stepless .dt-head,
+.state-list.stepless .dt-row {
+	grid-template-columns: var(--name) minmax(0, 1fr);
+}
+.state-list.stepless :is(.steps, .steps-none, .col-by) {
+	display: none;
+}
+.state-list .what.at-place {
+	display: flex;
+	gap: 8px;
+}
+/* the place gives way at its start: its last keys tell most */
+.state-list .what code {
+	flex: 0 1 auto;
+	direction: rtl;
+	text-align: left;
+	color: var(--mute);
+	font: 12px / 20px var(--mono);
+}
+.state-list .what.at-place > * {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.state-list .what code + span {
+	flex-shrink: 3;
+}
 .state-list .what,
 .client-list .what {
 	min-width: 0;
@@ -65,7 +93,20 @@
 	background: var(--hov);
 	color: var(--ink);
 }
-.steps button b {
+.state-list .dt-head .steps i {
+	flex: 0 0 calc(100% / var(--steps));
+	min-width: 0;
+	overflow: visible;
+	color: var(--faint);
+	font: var(--t1) / 20px var(--sans);
+	text-align: center;
+	white-space: nowrap;
+}
+.state-list .dt-head .steps i:first-child {
+	text-align: left;
+}
+.steps button b,
+.steps i + i b {
 	/* wider than its step: it must not take the neighbour's press */
 	pointer-events: none;
 	display: inline-block;

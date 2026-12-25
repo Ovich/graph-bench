@@ -1,7 +1,11 @@
 // The Store tool and the pair page's store as first drawn: their facts and rows, the reads and the alike folded, nothing
 // opened before it is pressed.
 import { expect, test } from "bun:test";
-import type { RangeAnswerOf, StoreView } from "@graph-bench/contracts";
+import type {
+	RangeAnswerOf,
+	RangeNothing,
+	StoreView,
+} from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { STANDS } from "../calls/calls-tool.fixture";
 import { keep } from "../lib/kept";
@@ -17,7 +21,7 @@ import { StoreTool } from "./store-tool";
 import { storeTotalsOf } from "./store-totals.fixture";
 
 /** The view over runs with these stores, one each, the oldest first; a run without one says why. */
-const toolOf = (...stores: (StoreView | string)[]) => {
+const toolOf = (...stores: (StoreView | RangeNothing)[]) => {
 	const runs = stores.map((_, at) => rangeRun(at + 1));
 	const bare = rangeAnswer(runs, () => []);
 	const answer = {
@@ -70,11 +74,9 @@ const byItem = (...stores: StoreView[]) => {
 const count = (markup: string, part: string) => markup.split(part).length - 1;
 
 test("V4-1: a run with no store operation keeps its line, and says why", () => {
-	const gap =
-		"the store hook captures Node graphs only, and agent_py is Python";
-	const markup = toolOf(RUN_STORE, gap, "no store operation");
+	const markup = toolOf(RUN_STORE, "no-store-hook", "none");
 	expect(count(markup, 'data-testid="run-divider"')).toBe(3);
-	expect(markup).toContain(gap);
+	expect(markup).toContain("recorded without the store hook");
 	expect(markup).toContain("no store operation");
 });
 
