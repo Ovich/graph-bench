@@ -8,6 +8,7 @@ import {
 } from "@graph-bench/langgraph";
 import type { Records } from "../records";
 import { HISTORY_PAGE_STATES, HISTORY_PAGES_MOST } from "./consts";
+import { jsonOf } from "./given-values";
 
 interface RunRef {
 	graphId: string;
@@ -25,8 +26,10 @@ const stringList = (value: unknown): string[] =>
 	Array.isArray(value) ? value.map(String) : [];
 
 export function errorText(data: unknown): string {
-	if (typeof data === "string") return data;
-	const { error, message } = isPayload(data) ? data : {};
+	// the JS server gives a task's error as JSON in a string, its kind under `name`
+	const parsed = typeof data === "string" && jsonOf(data);
+	if (parsed) return parsed.ok ? errorText(parsed.value) : String(data);
+	const { name, error = name, message } = isPayload(data) ? data : {};
 	return [error, message].filter(Boolean).join(": ") || JSON.stringify(data);
 }
 
@@ -157,10 +160,7 @@ function takeHistoryTasks(
 			known.set(task.id, {});
 		}
 		if (ended && !known.get(task.id)?.endedAt) {
-			const error =
-				task.error === undefined || task.error === null
-					? undefined
-					: errorText(task.error);
+			const error = task.error ? errorText(task.error) : undefined;
 			records.tasks.end(run, task.id, {
 				endedAt: at,
 				...(error ? { error } : {}),

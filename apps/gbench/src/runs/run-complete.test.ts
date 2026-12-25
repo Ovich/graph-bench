@@ -282,11 +282,15 @@ test("show lists a node run's nodes that ran and names the pending one as its ne
 });
 
 test.each([
-	["the JS server's words", "400 refused", "400 refused"],
 	[
-		"the Python server's shape",
-		{ error: "ValueError", message: "refused" },
-		"ValueError: refused",
+		"the JS server's, JSON in a string",
+		'{"message":"400 refused","name":"BadRequestError"}',
+		"BadRequestError: 400 refused",
+	],
+	[
+		"the Python server's, its exception written out",
+		"BadRequestError('400 refused')",
+		"BadRequestError('400 refused')",
 	],
 ])(
 	"a failed run whose stream said nothing keeps the error its thread holds on the task: %s",
