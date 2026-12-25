@@ -63,7 +63,8 @@ test("a case says the run it is an input of, and pressed, that run is opened in 
 			await page.goto(`${url}#exp:1`);
 			const run = page.locator('[data-component="CaseRun"]').first();
 			await expect(run).toBeInViewport();
-			const address = (await run.textContent()) ?? "";
+			const address = ((await run.getAttribute("href")) ?? "").slice(1);
+			await expect(run).toHaveText(`run ${address.split("/").at(-1)}`);
 			await run.click();
 			await expect(page.getByTestId("address-bar")).toContainText(address);
 			await expect(page.locator(`[data-run="${address}"]`)).toBeInViewport();

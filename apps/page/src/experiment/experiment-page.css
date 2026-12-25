@@ -659,7 +659,11 @@
 	color: var(--faint);
 	text-align: left;
 }
+/* the whole line but its difference: a long name has its room, how it went follows it, the run stands at the line's end */
 .xp .xp-case-head .pid {
+	grid-area: 1 / 1 / auto / -1;
+	/* over every column, so that it is held to the last; the difference's is left free */
+	max-width: calc(100cqi - var(--delta) - 6px);
 	border-radius: var(--r);
 	color: var(--ink);
 }
@@ -684,7 +688,7 @@
 	color: var(--wait);
 }
 .xp .xp-case-head .delta {
-	grid-column: -2 / -1;
+	grid-area: 1 / -2 / auto / -1;
 	padding-right: 10px;
 	text-align: right;
 	white-space: nowrap;
@@ -1074,8 +1078,13 @@
 	color: var(--mute);
 	font: var(--t2) var(--sans);
 }
+.xp .xp-case-head .case-run {
+	margin-left: auto;
+	padding-left: 12px;
+}
 .xp .xp-case-head .case-went {
-	grid-column: 2 / -2;
+	flex: none;
+	margin-left: 6px;
 	color: var(--mute);
 	font: var(--t2) var(--sans);
 }

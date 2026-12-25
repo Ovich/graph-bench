@@ -1114,7 +1114,7 @@ for (const [width, height] of [
 							isLastInSight: (last?.right ?? 9e9) <= box.right + 1,
 							isNameHeld: [
 								".xp-case-head .pid",
-								".case-said",
+								".case-told",
 								".prow .pid",
 							].every((held) => {
 								const left = list
