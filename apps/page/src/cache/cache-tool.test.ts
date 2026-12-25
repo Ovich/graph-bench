@@ -1,7 +1,12 @@
 // What a Cache row says, and what the double write it is in cost, in its own run or with another.
 import { expect, test } from "bun:test";
 import type { CacheCall, CacheRun } from "@graph-bench/contracts";
-import { type CacheRow, doubleCostWordsOf, remarksOf } from "./cache-tool";
+import {
+	type CacheRow,
+	doubleCostWordsOf,
+	expiredWordsOf,
+	remarksOf,
+} from "./cache-tool";
 
 /** A call of run `g/r2`, beside the double writes that run is in. */
 const rowOf = (
@@ -74,4 +79,14 @@ test("a group of three says the group's total; an approximate one says so, and w
 
 test("a call in no double write says nothing", () => {
 	expect(doubleCostWordsOf(rowOf({ call: "0001" }, pair))).toBeUndefined();
+});
+
+test("what a 1 h cache would have saved is said where it would have, marked where it is estimated", () => {
+	expect(
+		expiredWordsOf({ tokens: 2280, isEstimate: true, saved: 0.02 }),
+	).toMatch(/^≈ 2,280 .*\$0\.02/);
+	const dearer = expiredWordsOf({ tokens: 2280, saved: -0.02 });
+	expect(dearer).toStartWith("2,280");
+	expect(dearer).not.toContain("$");
+	expect(expiredWordsOf({ tokens: 2280, saved: null })).toContain("no price");
 });

@@ -5,6 +5,7 @@
 import {
 	type CacheCall,
 	causeWordsOf,
+	type ExpiredCache,
 	missingCostWordsOf,
 	type RangeCache,
 	type RangeCacheCall,
@@ -313,7 +314,7 @@ const widestNodeOf = (nodes: RangeCacheNode[]) =>
 	Math.max(1, ...nodes.map(inputOf));
 
 const MISSED_TITLE =
-	"tokens sent again that an earlier call had put in the cache: expired, changed before them, or sent in parallel";
+	"tokens sent again that an earlier call had put in the cache: changed before them, or sent in parallel";
 
 const NodesHead = (props: { nodes: RangeCacheNode[] }) => (
 	<>
@@ -330,8 +331,8 @@ const NodesHead = (props: { nodes: RangeCacheNode[] }) => (
 );
 
 /** Before a figure split by characters, not counted. */
-const aboutOf = (of: { missedIsEstimate?: true }) =>
-	of.missedIsEstimate ? "≈ " : "";
+const about = (isEstimate?: boolean) => (isEstimate ? "≈ " : "");
+const aboutOf = (of: { missedIsEstimate?: true }) => about(of.missedIsEstimate);
 
 /** What a step or a call read, missed and cost. */
 const Figures = (props: {
@@ -381,7 +382,7 @@ function CacheFacts(props: {
 	const saved = totals.saved ?? 0;
 	const extra = totals.onWrites ?? 0;
 	const steps = node ? [node] : totals.perNode;
-	const about = aboutOf(steps.find((each) => each.missedIsEstimate) ?? {});
+	const mark = about(steps.some((each) => each.missedIsEstimate));
 	const missed = steps.reduce(
 		(sum, each) => ({
 			tokens: sum.tokens + each.missed,
@@ -423,9 +424,19 @@ function CacheFacts(props: {
 					{...next}
 					all={allOf(place)}
 					keys={keysOf((call) => !!call.missed)}
-					words={`${about}${tokensOf(missed.tokens)} tokens missed${missed.cost > 0 ? `, ${about}${dollarsOf(missed.cost)}` : ""}`}
+					words={`${mark}${tokensOf(missed.tokens)} tokens missed${missed.cost > 0 ? `, ${mark}${dollarsOf(missed.cost)}` : ""}`}
 					title={MISSED_TITLE}
 					testId="cache-tokens-missed"
+				/>
+			)}
+			{!node && totals.expired && (
+				<NextFact
+					{...next}
+					all={allOf(place)}
+					keys={keysOf((call) => !!call.expired)}
+					words={expiredWordsOf(totals.expired)}
+					title="an earlier call had them in the cache within the hour before: a 1 h cache would have read them"
+					testId="cache-expired"
 				/>
 			)}
 			{!node && !place.earlier && plain.length > 0 && (
@@ -441,6 +452,17 @@ function CacheFacts(props: {
 		</>
 	);
 }
+
+/** What a 1 h cache would have come to for the tokens that expired: what it had saved, its dearer writes deducted. */
+export const expiredWordsOf = ({ tokens, isEstimate, saved }: ExpiredCache) => {
+	const worth =
+		saved === null
+			? "no price"
+			: saved > 0
+				? `a 1 h cache would have saved ${dollarsOf(saved)}`
+				: "a 1 h cache would have cost more";
+	return `${about(isEstimate)}${tokensOf(tokens)} tokens expired, ${worth}`;
+};
 
 /** How many there are is not said while some runs are not read: each is read before it goes around. */
 const allOf = (place: RunsPlace) =>
@@ -703,7 +725,7 @@ function titleOfCall(call: CacheCall): string {
 /** The opened call's cache facts: its prompt at full width with each part's tokens, its markers, what the bench found. */
 function CacheOfCall(props: { each: CacheRow; onGoTo: RunsPlace["onGoTo"] }) {
 	const { call, key } = props.each;
-	const about = aboutOf(call);
+	const mark = aboutOf(call);
 	const from = call.missedFrom;
 	const isElsewhere = from !== undefined && from !== key;
 	const input = inputOf(call);
@@ -758,13 +780,20 @@ function CacheOfCall(props: { each: CacheRow; onGoTo: RunsPlace["onGoTo"] }) {
 			)}
 			{!!call.missed && (
 				<p>
-					{about}
+					{mark}
 					{tokensOf(call.missed)} tokens it sent had been put in the cache by an
 					earlier call
 					{call.missedCost
-						? `: reading them would have saved ${about}${dollarsOf(call.missedCost)}`
+						? `: reading them would have saved ${mark}${dollarsOf(call.missedCost)}`
 						: ""}
 					.
+				</p>
+			)}
+			{!!call.expired && (
+				<p>
+					{about(call.expiredIsEstimate)}
+					{tokensOf(call.expired)} tokens it wrote had expired within the hour:
+					a 1 h cache would have read them.
 				</p>
 			)}
 			{isElsewhere && (
