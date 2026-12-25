@@ -163,9 +163,13 @@ async function graphAnswer(
 ) {
 	const row = runs.discovery.graphRow(graphId);
 	if (!row) return undefined;
-	const drawing = await Discovery.structure(runs.discovery, graphId).catch(
+	const live = await Discovery.structure(runs.discovery, graphId).catch(
 		() => undefined,
 	);
+	const kept = live
+		? undefined
+		: context.records.structures.at(graphId, { xray: true });
+	const drawing = live ?? kept;
 	const graphRuns = withParents(
 		runs.records,
 		runs.records.runs.list({ graphId, limit: SHOW_RUNS_MAX }),
@@ -181,6 +185,7 @@ async function graphAnswer(
 		isAppServed
 			? `${graphId}  ${row.language}  ${APP_SERVED_WORDS}`
 			: `${graphId}  ${row.url}  ${row.language}  ${SERVING_WORDS[row.state]}`,
+		...(kept ? [`structure as recorded, from ${kept.since}:`] : []),
 		drawing
 			? drawingText(drawing)
 			: isAppServed

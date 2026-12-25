@@ -18,6 +18,7 @@ import { jsonPostOnly } from "../lib/json-post-only";
 import { serveLoopback } from "../lib/loopback-serve";
 import { processFaultLine } from "../lib/process-fault";
 import { GBENCH_VERSION } from "../lib/version";
+import { isSameStructure } from "../records";
 import {
 	calibrationActedResponse,
 	calibrationResponse,
@@ -267,20 +268,27 @@ export function servePage(options: PageServerOptions) {
 			"/api/graphs/:graphId/structure": forPage(
 				async (request: Bun.BunRequest<string>) => {
 					const graphId = request.params.graphId ?? "";
-					// Live from the graph's server, never stored (see-graph#D6, #D25).
+					// Live from the graph's server (see-graph#D6, #D25), else as last kept; a run asks for its own by `at`.
 					// `?xray=0` draws each subgraph as one node; the default draws its insides (calls#D36).
-					const xray = new URL(request.url).searchParams.get("xray") !== "0";
+					const asked = new URL(request.url).searchParams;
+					const xray = asked.get("xray") !== "0";
+					const at = asked.get("at") ?? undefined;
+					const kept = records.structures.at(graphId, { xray, at });
+					const fromRecords = () => Response.json({ ...kept, from: "records" });
 					const served = checkouts
 						.contexts()
 						.map((each) => Discovery.open(each.records, each));
 					const holder =
 						served.find((each) => each.graphRow(graphId)?.state === "up") ??
 						served.find((each) => each.graphRow(graphId));
+					if (kept && (at || holder?.graphRow(graphId)?.state !== "up"))
+						return fromRecords();
 					const drawing = await Discovery.structure(
 						holder ?? (served[0] as (typeof served)[number]),
 						graphId,
 						{ xray },
 					).catch(() => null);
+					if (!drawing && kept) return fromRecords();
 					if (drawing === undefined)
 						return new Response(
 							holder
@@ -292,7 +300,14 @@ export function servePage(options: PageServerOptions) {
 						return new Response(`${graphId}'s server did not answer`, {
 							status: 502,
 						});
-					return Response.json(drawing);
+					const isAsKept = kept && isSameStructure(kept, drawing);
+					// changed under a server that never went: kept from now
+					if (!isAsKept) void holder?.recordStructures([graphId]);
+					return Response.json({
+						...drawing,
+						from: "server",
+						...(isAsKept ? { since: kept.since } : {}),
+					});
 				},
 			),
 			"/api/recordings": forPage(() => recordingsResponse(records)),

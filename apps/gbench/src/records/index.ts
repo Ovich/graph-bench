@@ -53,6 +53,7 @@ import {
 	EXPERIMENTS_DROPPED_KEY,
 	LINE_MARKS,
 	RECORDS_BUSY_TIMEOUT_MS,
+	RECORDS_READ_FROM_SCHEMA,
 	RECORDS_SCHEMA_VERSION,
 	SPENDING_CAP_KEY,
 	SPENT_ON_DROPPED_KEY,
@@ -87,6 +88,7 @@ import {
 	gatherOrPaused,
 	tellSharedRootHome,
 } from "./gather-checkouts";
+import { GRAPH_STRUCTURES_TABLE, graphStructuresOf } from "./graph-structures";
 import { hermeticFromSeedsOnce } from "./hermetic-from-seeds";
 import { HOOK_STATUSES_TABLE, hookStatusesOf } from "./hook-statuses";
 import {
@@ -194,6 +196,7 @@ export type {
 export type { GatheredCheckouts } from "./gather-checkouts";
 export { GatherPaused } from "./gather-checkouts";
 export { graphMarkNow } from "./graph-mark";
+export { isSameStructure } from "./graph-structures";
 export {
 	earlierHookErrorsText,
 	type HookErrorsSplit,
@@ -398,14 +401,15 @@ const RECORDS_PURGED_TABLES = [
 	...EXPERIMENT_TABLES,
 ];
 
-/** The store capture's tables (T95): `purge --all` empties them too; not in `RECORDS_PURGED_TABLES`, which an upgrade
- * from before schema 8 reads, when they did not exist. */
+/** The store capture's tables (T95) and the graphs' definitions: `purge --all` empties them too; not in
+ * `RECORDS_PURGED_TABLES`, which an upgrade from before schema 8 reads, when they did not exist. */
 const STORE_TABLES = [
 	"entries",
 	"store_ops",
 	"snapshots",
 	"items",
 	"outside_reads",
+	"graph_structures",
 ];
 
 /** The tables an upgrade from `schema` drops or clears: copied first, whatever opens the records. */
@@ -1305,6 +1309,8 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 		state: stateReadsOf(database),
 		range: rangeReadsOf(database),
 		...entryReads,
+		/** Each graph's definition, as its server or its app drew it. */
+		structures: graphStructuresOf(database),
 		/** What the capture hooks said went wrong or fell short (T101). */
 		hookStatuses: hookStatusesOf(database),
 		/** A graph's pool (store-capture §3a). */
@@ -1374,6 +1380,7 @@ function open(folder: string, options: RecordsOptions) {
 	database.run(RECORDS_TABLES);
 	database.run(ENTRIES_TABLES);
 	database.run(HOOK_STATUSES_TABLE);
+	database.run(GRAPH_STRUCTURES_TABLE);
 	database.run(SETUPS_TABLE);
 	database.run(RUN_DOLLARS_TABLE);
 	database.run(TABLE_MARKS);
@@ -1710,7 +1717,7 @@ const read = (
  */
 function readHome(homeDir: string, folder: string): RecordsReader | null {
 	const held = heldAt(homeDir);
-	if (held && held.schema < RECORDS_SCHEMA_VERSION) return null;
+	if (held && held.schema < RECORDS_READ_FROM_SCHEMA) return null;
 	return readDatabase(join(homeDir, "records.sqlite"), {
 		checkout: folder,
 		project: folder,

@@ -1,6 +1,7 @@
 // The Node hook's store capture (store-capture §12 tests 1-3, 5-10, 17a, 17d, the hook's side of 18): the JS example's
 // intake_js run in-process by its app script, under the hook, against the examples' stand-in.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import type { GraphDrawing } from "@graph-bench/langgraph";
 import { seedTemplated } from "../src/records";
 import {
 	type IntakeAppRun,
@@ -769,6 +770,36 @@ describe("the node hook's store capture", () => {
 				seeds: { "r-1": seedWithCvs(1) },
 			});
 			expect(outputsOf(replayed)).toEqual([]);
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
+		"each graph's definition is written once per process, as LangGraph draws it, with its subgraphs' insides and without; a server's own graphs are not",
+		async () => {
+			const run = await runIntakeApp(standIn.url, [], app);
+			const drawn = linesOf(run, "graph_structure") as unknown as {
+				graph: string;
+				xray: GraphDrawing;
+				flat: GraphDrawing;
+			}[];
+			expect(drawn.map((line) => line.graph).sort()).toEqual([
+				"intake_js",
+				"profile_reading_js",
+			]);
+			for (const { xray, flat } of drawn) {
+				const ids = flat.nodes.map(({ id }) => id);
+				expect(ids).toContain("__start__");
+				expect(ids.length).toBeGreaterThan(2);
+				expect(xray.edges.length).toBeGreaterThanOrEqual(flat.edges.length);
+			}
+			const served = await safetyApp(["scenario=nested", "serverRun=srv-1"], {
+				hookSettings: servedSafety,
+				...app,
+			});
+			expect(
+				linesOf(served, "graph_structure").map((line) => line.graph),
+			).toEqual(["inner_js"]);
 		},
 		PER_RUN_TIMEOUT_MS,
 	);

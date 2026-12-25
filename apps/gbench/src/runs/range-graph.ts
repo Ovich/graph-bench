@@ -109,7 +109,10 @@ export function graphRunOf(
 }
 
 /** The graphs of the range, the outermost before the called, the most used first. */
-export function graphSumsOf(runs: GraphRun[]): RangeGraphSum[] {
+export function graphSumsOf(
+	{ structures }: RecordsReader,
+	runs: GraphRun[],
+): RangeGraphSum[] {
 	return [...Map.groupBy(runs, ({ graphId }) => graphId)]
 		.map(([graphId, its]): RangeGraphSum => {
 			const { nodes, of } = byNode(
@@ -135,13 +138,19 @@ export function graphSumsOf(runs: GraphRun[]): RangeGraphSum[] {
 				sum.storeOps += each.storeOps;
 				sum.writes += each.writes;
 			}
+			const starts = its.map(({ startedAt }) => startedAt).sort();
 			return {
 				graphId,
 				runs: its.length,
 				withTasks: its.filter(({ hasTasks }) => hasTasks).length,
 				calledOnly: its.every(({ isCalled }) => isCalled),
 				nodes: [...nodes.values()],
-				definitionChanged: [],
+				// between its first run and its last: before and after, no run of the range had another
+				definitionChanged: structures.changesOf(
+					graphId,
+					starts[0] ?? "",
+					starts.at(-1) ?? "",
+				),
 			};
 		})
 		.sort(

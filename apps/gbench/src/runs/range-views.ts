@@ -349,7 +349,10 @@ const graph: ViewOf<"graph"> = (records) => {
 			return [];
 		},
 		totalsOf: (of) => ({
-			sums: graphSumsOf(of.flatMap(({ read }) => runsOf(read))),
+			sums: graphSumsOf(
+				records,
+				of.flatMap(({ read }) => runsOf(read)),
+			),
 		}),
 	};
 };

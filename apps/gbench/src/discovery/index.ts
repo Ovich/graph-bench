@@ -34,7 +34,7 @@ export {
 export { appProjectLine, serverStatusOf } from "./status-words";
 export { notAgentServerNext, unreachableWords } from "./unreachable-words";
 
-/** `/assistants/{id}/graph`, live, never stored (PD52); subgraphs drawn inside unless `xray` is false (calls#D36). */
+/** `/assistants/{id}/graph`, live; subgraphs drawn inside unless `xray` is false (calls#D36). */
 async function structure(
 	discovery: AttachedGraphs,
 	graphId: string,
@@ -84,6 +84,7 @@ export type AttachedGraphs = Pick<
 	| "connectionTo"
 	| "assistantOf"
 	| "graphOfAssistant"
+	| "recordStructures"
 >;
 
 function open(

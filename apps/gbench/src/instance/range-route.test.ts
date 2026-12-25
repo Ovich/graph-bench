@@ -529,7 +529,24 @@ test("Graph: in how many runs of each graph something was recorded of a node, a 
 		{ graphId: "agent", name: "r1" },
 		{ ...inner, step: 1, startedAt: isoAt(0) },
 	);
+	const drawn = (id: string) => ({ nodes: [{ id }], edges: [] });
+	for (const [node, at] of [
+		["old", -9_000],
+		["think", 1],
+		["later", 9_000_000],
+	] as const)
+		records.structures.keep(
+			"agent",
+			{ xray: drawn(node), flat: drawn(node) },
+			isoAt(at),
+		);
 	const { sums } = (await ask(records, "graph")).totals;
+	// only a change between two of its runs is one within the range
+	expect(sums.map((sum) => sum.definitionChanged)).toEqual([
+		[isoAt(1)],
+		[],
+		[],
+	]);
 	expect(
 		sums.map((sum) => [sum.graphId, sum.runs, sum.withTasks, sum.calledOnly]),
 	).toEqual([

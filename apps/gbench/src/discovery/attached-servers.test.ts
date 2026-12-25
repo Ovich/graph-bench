@@ -57,6 +57,7 @@ function recordsInMemory(): DiscoveryRecords {
 				graphs.delete(graphId);
 			},
 		},
+		structures: { keep: () => undefined },
 		servers: {
 			list: () => [...servers.values()],
 			upsert: (row) => servers.set(row.url, row),

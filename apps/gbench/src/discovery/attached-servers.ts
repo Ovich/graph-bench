@@ -78,6 +78,7 @@ export interface DiscoveryRecords {
 			},
 		): void;
 	};
+	structures: Pick<Records["structures"], "keep">;
 	activity: {
 		add(row: {
 			kind: "verb" | "event";
@@ -493,6 +494,7 @@ export class AttachedServers {
 	 * schemas in a worker per read, so reads at once, or cut short and sent again, stack gigabytes on the person's server.
 	 */
 	private recordSchemas(connection: ServerConnection, graphIds: string[]) {
+		void this.recordStructures(graphIds);
 		const waited = { ...connection, readLimitMs: SCHEMAS_READ_LIMIT_MS };
 		void (async () => {
 			for (const graphId of graphIds) {
@@ -515,6 +517,24 @@ export class AttachedServers {
 				}
 			}
 		})();
+	}
+
+	/** Each graph's definition as its server draws it, both forms, into the records; one unread is left as it was. */
+	async recordStructures(graphIds: string[]): Promise<void> {
+		for (const graphId of graphIds) {
+			const assistantId = this.assistantByGraph.get(graphId);
+			const connection = this.connectionOf(graphId);
+			if (!assistantId || !connection) continue;
+			const drawn = (xray: boolean) =>
+				AgentServer.graph(connection, assistantId, { xray });
+			try {
+				const [xray, flat] = [await drawn(true), await drawn(false)];
+				const at = new Date(this.now()).toISOString();
+				this.records.structures.keep(graphId, { xray, flat }, at);
+			} catch {
+				// not drawn, or the records closed while it read: the next attach or return reads it again
+			}
+		}
 	}
 
 	/** Re-point one graph to another server, its history kept (D1). */
@@ -856,6 +876,15 @@ export class AttachedServers {
 					...(known ? {} : { mark: this.runsMarkOf(graph.graph_id) ?? "new" }),
 				});
 		}
+		// a server that was down, or serves a new graph, may serve another definition of it: a dev server restarts on a change
+		void this.recordStructures(
+			served
+				.map(({ graph_id }) => graph_id)
+				.filter((id) => {
+					const known = rows.get(id);
+					return (known?.url ?? url) === url && (cameBack || !known);
+				}),
+		);
 		const servedIds = new Set(served.map((graph) => graph.graph_id));
 		for (const row of rows.values())
 			if (

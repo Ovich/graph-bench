@@ -40,7 +40,7 @@ test("a drop of older experiments is kept with its copy, and the page's state ca
 	expect(dropped).toMatchObject({
 		at: "2026-12-22T00:41:00.000Z",
 		fromSchema: 10,
-		toSchema: 12,
+		toSchema: 13,
 		count: 3,
 	});
 	expect(existsSync(dropped?.copy ?? "")).toBe(true);

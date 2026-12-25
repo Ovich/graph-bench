@@ -227,6 +227,12 @@ function keepStoreLine(
 		case "not_hermetic":
 			records.entries.setNotHermetic(line as NotHermeticLine);
 			break;
+		case "graph_structure": {
+			// drawn by the app's own process, where no server is there to ask
+			const { graph, t, ...drawn } = line as unknown as StructureLine;
+			records.structures.keep(graph, drawn, new Date(t).toISOString());
+			return undefined;
+		}
 		case "status":
 			// a hook error or a seed it could not take is kept to be said (T101); the line goes on to the calls' fold
 			records.hookStatuses.add(line as Record<string, unknown>);
@@ -238,6 +244,11 @@ function keepStoreLine(
 		? records.entries.get(line.entry)?.root
 		: undefined;
 }
+
+/** `graph_structure`: a graph's drawing, both forms. */
+type StructureLine = { graph: string; t: number } & Parameters<
+	Records["structures"]["keep"]
+>[1];
 
 /** The options the instance's intake started with, per capture folder: a verb's one read keys and tells calls the same way. */
 const started = new Map<string, CaptureIntakeOptions>();
