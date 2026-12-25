@@ -1,6 +1,7 @@
 // What a time range's runs are read from (the Runs page): which run each is nested in, and what each one's rows stand
 // at, from the indexes and the counts alone, so a range asked again reads only the runs that moved.
 import type { Database } from "bun:sqlite";
+import { WHOLE_VALUE } from "./state-records";
 
 /** A served graph's invocation as a run's nesting needs it: its run, and the invocation whose node made it. */
 export interface NestedEntry {
@@ -96,6 +97,28 @@ export function rangeReadsOf(database: Database) {
 				steps: row?.steps === 1,
 			};
 		},
+		/** The state writes of the run's tasks and its store operations, by node; an operation names its node alone. */
+		writesByNode: (run: {
+			graphId: string;
+			name: string;
+			runId: string;
+		}): {
+			namespace: string;
+			node: string;
+			writes: number;
+			storeOps: number;
+		}[] =>
+			database
+				.query<
+					{ namespace: string; node: string; writes: number; storeOps: number },
+					[string, string, string]
+				>(
+					`SELECT t.namespace, t.node, COUNT(*) AS writes, 0 AS storeOps FROM task_io t, json_each(t.result) w
+						WHERE t.graph_id = ? AND t.run_name = ? AND w.key <> '${WHOLE_VALUE}' GROUP BY t.namespace, t.node
+					UNION ALL SELECT '', s.node, 0, COUNT(*) FROM entries e JOIN store_ops s ON s.entry = e.entry
+						WHERE e.run_id = ? GROUP BY s.node`,
+				)
+				.all(run.graphId, run.name, run.runId),
 		/** When the newest run began, of those graphs and that thread where given; undefined with none. */
 		newestStart: (of: {
 			graphs: string[];

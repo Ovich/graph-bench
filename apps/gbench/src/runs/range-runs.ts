@@ -43,10 +43,23 @@ export interface RangeRunRead {
 	rows: CallRow[];
 	/** Its cache as last read, each call's blocks joined between its markers. */
 	cache?: CacheRun;
-	/** Each view's rows as last read, with the run's stamp they were read at. */
-	views: Map<string, { stamp: string; rows: unknown[] }>;
+	/** What each view made of it, with the run's stamp then (`keptOf`). */
+	views: Map<string, { stamp: string; made: unknown }>;
 	/** The read that last found something of it moved. */
 	movedAt: number;
+}
+
+/** What a view makes of a run, made once per change of it. */
+export function keptOf<Made>(
+	{ run, views }: RangeRunRead,
+	view: string,
+	make: () => Made,
+): Made {
+	const held = views.get(view);
+	if (held?.stamp === run.stamp) return held.made as Made;
+	const made = make();
+	views.set(view, { stamp: run.stamp, made });
+	return made;
 }
 
 interface KeptRun extends RangeRunRead {

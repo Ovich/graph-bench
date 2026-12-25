@@ -503,6 +503,56 @@ test("State: a run's channels as its own answer has them; with no step kept, wha
 	expect(answer.totals.rows).toBe(5);
 });
 
+test("Graph: in how many runs of each graph something was recorded of a node, a called run's apart", async () => {
+	const { records } = nestedProject(
+		[{}],
+		[storeLine("e1", 1, { op: "put", key: "k1", value: 1 })],
+	);
+	for (const [name, minute] of [
+		["r1", 0],
+		["r2", 5],
+	] as const) {
+		const run = addRun(records, name, minute, { calls: 1 });
+		const task = { namespace: "", node: "think", taskId: `t-${name}`, step: 1 };
+		records.tasks.add(run, { ...task, startedAt: isoAt(minute) });
+		records.tasks.end(run, task.taskId, {
+			endedAt: new Date(Date.parse(isoAt(minute)) + 400).toISOString(),
+			...(name === "r2" ? { error: "it broke" } : {}),
+		});
+		records.state.setTaskResult(run, {
+			...task,
+			result: { topic: 1, notes: [] },
+		});
+	}
+	const inner = { namespace: "research:7", node: "write", taskId: "t-in" };
+	records.tasks.add(
+		{ graphId: "agent", name: "r1" },
+		{ ...inner, step: 1, startedAt: isoAt(0) },
+	);
+	const { sums } = (await ask(records, "graph")).totals;
+	expect(
+		sums.map((sum) => [sum.graphId, sum.runs, sum.withTasks, sum.calledOnly]),
+	).toEqual([
+		["agent", 2, 2, false],
+		["intake", 1, 0, false],
+		["profile_reading", 1, 0, true],
+	]);
+	const nodeOf = (at: number, id: string) =>
+		sums[at]?.nodes.find(({ node }) => node === id);
+	expect(nodeOf(0, "think")).toMatchObject({
+		runs: 2,
+		failed: 1,
+		calls: 2,
+		ms: 800,
+		writes: 4,
+	});
+	expect(nodeOf(0, "research:write")).toMatchObject({ runs: 1, ms: null });
+	// told by its inner node alone
+	expect(nodeOf(0, "research")).toMatchObject({ runs: 1, calls: 0 });
+	expect(nodeOf(1, "save")).toMatchObject({ runs: 1, storeOps: 1 });
+	expect(nodeOf(2, "profile_read")).toMatchObject({ runs: 1, calls: 1 });
+});
+
 test("what is no moment and what is no view say so", async () => {
 	const { records } = folderWith();
 	const statusOf = async (view: string, query: string) =>

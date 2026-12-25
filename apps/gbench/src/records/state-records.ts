@@ -64,7 +64,7 @@ export interface GraphSchemasRecord {
 }
 
 /** The blobs' column for a value kept whole, never a channel name LangGraph allows (it starts with `__`). */
-const WHOLE_VALUE = "__whole__";
+export const WHOLE_VALUE = "__whole__";
 
 const isChannels = (value: unknown): value is ChannelValues =>
 	typeof value === "object" && value !== null && !Array.isArray(value);

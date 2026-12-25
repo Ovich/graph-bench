@@ -16,7 +16,8 @@ import { lightOf } from "../lib/light-value";
 import { Project } from "../project";
 import type { RecordsReader } from "../records";
 import { State } from "../state";
-import type { RangeRunRead } from "./range-runs";
+import { graphRunOf, graphSumsOf } from "./range-graph";
+import { keptOf, type RangeRunRead } from "./range-runs";
 import { runStoreOf } from "./run-store";
 
 type RowOf<View extends RangeView> = RangeViews[View]["row"];
@@ -43,7 +44,9 @@ type ViewOf<View extends RangeView> = (
 const treeOf = ({ facts, nested }: RangeRunRead) =>
 	[facts, ...nested].map((run) => ({
 		run,
-		of: run === facts ? {} : { nestedRun: `${run.graphId}/${run.name}` },
+		of: {
+			...(run === facts ? {} : { nestedRun: `${run.graphId}/${run.name}` }),
+		} as { nestedRun?: string },
 	}));
 
 const client: ViewOf<"client"> = (records) => ({
@@ -326,8 +329,32 @@ const store: ViewOf<"store"> = (records) => ({
 		Project.storeGapOf(records.project.folder, graphId) ?? "no store operation",
 });
 
-/** The views a range is read in; one that is not here has no answer yet. */
-export const VIEWS: { [View in RangeView]?: ViewOf<View> } = {
+const graph: ViewOf<"graph"> = (records) => {
+	const runsOf = (read: RangeRunRead) =>
+		keptOf(read, "graph runs", () => {
+			const rowsOf = Map.groupBy(read.rows, (row) => row.nestedRun);
+			return treeOf(read).map(({ run, of }) =>
+				graphRunOf(
+					records,
+					run,
+					rowsOf.get(of.nestedRun) ?? [],
+					of.nestedRun !== undefined,
+				),
+			);
+		});
+	return {
+		rowsOf: (read) => {
+			// read here, run by run, for the sums below: nothing of it is sent
+			runsOf(read);
+			return [];
+		},
+		totalsOf: (of) => ({
+			sums: graphSumsOf(of.flatMap(({ read }) => runsOf(read))),
+		}),
+	};
+};
+
+export const VIEWS: { [View in RangeView]: ViewOf<View> } = {
 	runs: () => ({ rowsOf: () => [] }),
 	client,
 	state,
@@ -338,4 +365,5 @@ export const VIEWS: { [View in RangeView]?: ViewOf<View> } = {
 	cost,
 	cache,
 	store,
+	graph,
 };

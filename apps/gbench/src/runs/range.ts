@@ -15,6 +15,7 @@ import { Records } from "../records";
 import { RANGE_ROWS_MOST } from "./consts";
 import {
 	type Between,
+	keptOf,
 	type RangeRunRead,
 	rangeMemoryOf,
 	readRange,
@@ -132,18 +133,16 @@ function sinceOf(stamp: string | undefined, name: string): number | undefined {
 	return of === name && read ? Number(read) : undefined;
 }
 
-/** The range's answer for a view; undefined for a view that has none. */
+/** The range's answer for a view. */
 export async function rangeOf<View extends RangeView>(
 	records: Records,
 	view: View,
 	query: RangeQuery,
-): Promise<RangeAnswerOf<View> | undefined> {
-	const viewOf = VIEWS[view];
-	if (!viewOf) return undefined;
+): Promise<RangeAnswerOf<View>> {
 	const between = { from: query.from ?? "", to: query.to ?? NO_END };
 	const range = await readRange(records, between);
 	const memory = rangeMemoryOf(records);
-	const shown = viewOf(Records.readerOf(records));
+	const shown = VIEWS[view](Records.readerOf(records));
 	const graphs = query.graph ?? [];
 	const ofThread = range.runs.filter(
 		({ run }) => query.thread === undefined || run.threadId === query.thread,
@@ -156,13 +155,8 @@ export async function rangeOf<View extends RangeView>(
 	}[] = [];
 	for (const read of ofThread) {
 		if (!isOfGraphs(read.run, graphs)) continue;
-		let held = read.views.get(view);
-		if (held?.stamp !== read.run.stamp) {
-			held = { stamp: read.run.stamp, rows: shown.rowsOf(read) };
-			read.views.set(view, held);
-			await pause();
-		}
-		const rows = held.rows as RangeViews[View]["row"][];
+		const rows = keptOf(read, view, () => shown.rowsOf(read));
+		await pause();
 		const lines = sumOf(rows.map((row) => shown.linesOf?.(row) ?? 1));
 		asked.push({ read, rows, lines });
 	}
