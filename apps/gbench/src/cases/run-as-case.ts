@@ -6,6 +6,7 @@ import { Calls } from "../calls";
 import {
 	type CaseSeed,
 	type EntryRecord,
+	isHookRun,
 	type Records,
 	type RunRow,
 	runIdsOf,
@@ -59,8 +60,8 @@ function stepOfRun(
 	const entry = records.entries.ofRun(run.runId);
 	const { cases, refused } = casesOfRun(
 		{
-			// a server says a run's configurable, an app's is in its entry
-			run: run.config ? run : { ...run, config: entry?.configurable },
+			// an app's run has its configurable in its entry
+			run: isHookRun(run) ? { ...run, config: entry?.configurable } : run,
 			checkpoints: records.state.checkpointsOf(run),
 			tasks: records.state.tasksOf(run),
 			calls,
