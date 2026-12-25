@@ -75,6 +75,7 @@ export function threadsUnnamed(
 			{ names: filled.map(({ sourceRun }) => sourceRun) },
 		].flatMap((which) => records.runs.withThreads(workOn.graph, -1, which));
 		const threads = threadsFree(threadsOf(runs), filled)
+			.toReversed()
 			// by when each began: one that goes on stays where it is
 			.sort(({ runs: [one] }, { runs: [other] }) =>
 				(one as ThreadRun).startedAt < (other as ThreadRun).startedAt ? -1 : 1,

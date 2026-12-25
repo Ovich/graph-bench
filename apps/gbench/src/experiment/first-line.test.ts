@@ -77,7 +77,7 @@ test("opened, its cases filled, replayed, the rubric written, judged, v1 tried a
 	shop.record(12);
 	await shop.start();
 	expect(page.pause()).toBe(
-		"Next: the original's replays 12 cases not replayed yet: each is run again through your app as it is today. (12 cases, not replayed yet)",
+		"Next: the original's replays 12 cases not replayed yet: each is run again through your app as it was when this started. (12 cases, not replayed yet)",
 	);
 	await page.during(shop.tryIt("original", { cases: "3" }));
 	expect(page.pause()).toStartWith("Next: the rubric");
