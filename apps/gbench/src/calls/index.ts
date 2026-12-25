@@ -38,8 +38,10 @@ export type { RootClosing, RootEnd, SeededRoot } from "./capture-intake";
 
 import {
 	purgeCapturedAll,
+	purgeCapturedOfEveryGraph,
 	purgeCapturedOfGraph,
 	purgeCapturedOfRuns,
+	purgeCapturedOlder,
 	purgeStoreOf,
 } from "./capture-purge";
 import { retentionDaysOf, writeRetentionDays } from "./capture-retention";
@@ -157,8 +159,10 @@ export const Calls = {
 		/** A captured call's response as the message it carries. */
 		replyOf: capturedReplyOf,
 		purgeAll: purgeCapturedAll,
+		purgeOfEveryGraph: purgeCapturedOfEveryGraph,
 		purgeOfGraph: purgeCapturedOfGraph,
 		purgeOfRuns: purgeCapturedOfRuns,
+		purgeOlder: purgeCapturedOlder,
 		/** T95: a scope's store rows and their lines in the capture files (`purge exp:<n>` its replays'). */
 		purgeStoreOf,
 		unnamedGraphLines,

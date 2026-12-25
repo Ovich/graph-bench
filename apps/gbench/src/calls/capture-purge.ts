@@ -1,7 +1,12 @@
 // `gbench purge` on the captured calls (capture-hook#D14, #D24, D34d): the rows and the raw capture files they came from.
 import { existsSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
-import type { Records, StorePurge, StorePurgeScope } from "../records";
+import type {
+	PurgedCalls,
+	Records,
+	StorePurge,
+	StorePurgeScope,
+} from "../records";
 import {
 	callsHeldInCaptureFile,
 	dropCallsFromCaptureFile,
@@ -138,7 +143,7 @@ function rewriteEndedFiles(
 
 function purged(
 	records: Records,
-	of: { assistantIds: string[]; runIds: string[] } | undefined,
+	of: PurgedCalls | undefined,
 	scope: CaptureFilesScope,
 	isGone: (pid: number) => boolean,
 	storeScope?: StorePurgeScope,
@@ -261,14 +266,57 @@ export function purgeCapturedOfRuns(
 ): CapturedRunsPurge {
 	const held = records.captured.identifiersOf({ assistantIds: [], runIds });
 	const calls = records.captured.removeOf({ assistantIds: [], runIds });
-	const filesOfPid = captureFileNamesByPid(records.project.captureFolder);
-	const leftLive = keepOutOfLiveFiles(records, held, filesOfPid, isGone);
-	const rewritten = rewriteEndedFiles(records, held, filesOfPid, isGone);
-	const store = purgeStoreOf(records, { runIds }, isGone);
-	return { calls, rewritten, leftLive, store };
+	return {
+		calls,
+		...linesDropped(records, held, isGone),
+		store: purgeStoreOf(records, { runIds }, isGone),
+	};
 }
 
-/** Every captured call of the folder. */
+/** The lines of calls gone from the records, out of the raw capture files. */
+function linesDropped(
+	records: Records,
+	gone: Array<{ id: string; pid: number }>,
+	isGone: (pid: number) => boolean,
+): Pick<CapturedPurge, "rewritten" | "leftLive"> {
+	const filesOfPid = captureFileNamesByPid(records.project.captureFolder);
+	return {
+		leftLive: keepOutOfLiveFiles(records, gone, filesOfPid, isGone),
+		rewritten: rewriteEndedFiles(records, gone, filesOfPid, isGone),
+	};
+}
+
+/**
+ * By age: the captured calls of the runs that go, and those as old that are of no run kept, as a graph that isn't in
+ * langgraph.json leaves them (`ofNoRun`, how many); their store with them.
+ */
+export function purgeCapturedOlder(
+	records: Records,
+	{ runIds, startedBefore }: { runIds: string[]; startedBefore: string },
+	isGone: (pid: number) => boolean = pidIsGone,
+): CapturedRunsPurge & { ofNoRun: number } {
+	const of = { assistantIds: [], runIds };
+	const ofRuns = records.captured.identifiersOf(of);
+	const calls = records.captured.removeOf(of);
+	const ofNoRun = records.captured.identifiersOfNoRunBefore(startedBefore);
+	records.captured.removeStartedBefore(startedBefore);
+	return {
+		calls,
+		ofNoRun: ofNoRun.length,
+		...linesDropped(records, [...ofRuns, ...ofNoRun], isGone),
+		store: purgeStoreOf(records, { runIds, startedBefore }, isGone),
+	};
+}
+
+/** Every graph's captured calls, but those of a run that fills a case and of the runs it ran with. */
+export function purgeCapturedOfEveryGraph(
+	records: Records,
+	isGone: (pid: number) => boolean = pidIsGone,
+): CapturedPurge {
+	return purged(records, "every-graph", { kind: "every-file" }, isGone);
+}
+
+/** Every captured call of the folder, a case's too. */
 export function purgeCapturedAll(
 	records: Records,
 	isGone: (pid: number) => boolean = pidIsGone,

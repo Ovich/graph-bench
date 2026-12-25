@@ -10,6 +10,7 @@ import {
 } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
 import { useKeyboardTip } from "../lib/explained";
+import { isRunning } from "../lib/server-running";
 import {
 	attachSourceWordsOf,
 	captureStatusWordsOf,
@@ -27,9 +28,6 @@ export const SERVING_WORD: Record<GraphServingState, string> = {
 	"not-attached": "not attached",
 };
 
-/** The end of the CLI's recording line while the app doesn't run (T116a). */
-const APP_NOT_RUNNING = "(no hooked app running)";
-
 const STANDINGS = ["up", "stopped", "to restart", "to look at"] as const;
 type Standing = (typeof STANDINGS)[number];
 
@@ -46,7 +44,7 @@ export const factsOf = (server: AgentServerState, status?: CliStatus) =>
 
 function sourceOf(server: AgentServerState, status?: CliStatus): Source {
 	if (isAppServer(server)) {
-		const isUp = server.up && !status?.recording.endsWith(APP_NOT_RUNNING);
+		const isUp = isRunning(server, status);
 		return {
 			standing: isUp ? "up" : "stopped",
 			whole: isUp ? "the app" : "the app is not running",

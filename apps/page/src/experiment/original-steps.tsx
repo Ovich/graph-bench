@@ -6,6 +6,7 @@ import type {
 	OverviewVersion,
 } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
+import { isRunning } from "../lib/server-running";
 import {
 	areOriginalReplaysIn,
 	budgetAwaited,
@@ -41,7 +42,7 @@ const StepThere = (props: {
 /** Connected, said of a server that answers alone; else when the app was last seen: a server's last answer, or a run. */
 function AppStep({ instance }: { instance: InstanceState | null }) {
 	const { servers = [], notAttached = [], status } = instance ?? {};
-	if (servers.some(({ up }) => up))
+	if (servers.some((server) => isRunning(server, status)))
 		return <StepThere name="your app" count="connected" />;
 	const last = [
 		...[...notAttached, ...servers.flatMap(({ graphs }) => graphs)].map(

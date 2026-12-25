@@ -3,10 +3,13 @@
 // holds. A root a kept case or an experiment's sample needs stays, said with who needs it. Records knows nothing of the
 // capture files: `calls/capture-purge.ts` takes the entries and items gone and drops their lines.
 import type { Database } from "bun:sqlite";
+import { ROOTS_FILLING_CASES } from "./runs-kept-for-cases";
 
 /** Which roots a purge takes: some runs', a graph's own (its `runIds` then unread), every one, an experiment's own replays, or retention's. */
 export type StorePurgeScope =
 	| { runIds: string[]; graphId?: string }
+	/** By age: some runs', and what `startedBefore` alone takes. */
+	| { runIds: string[]; startedBefore: string }
 	| { every: true }
 	| { experiment: number }
 	/** Retention: the roots started before the ISO cutoff with no run row in their tree (FORMAT.md, Retention). */
@@ -17,13 +20,12 @@ export interface StorePurge {
 	entries: string[];
 	/** The item hashes no snapshot holds any more, deleted. */
 	items: string[];
-	/** The entries of the purge's roots kept because a case or a sample needs them, and who needs them; and, for a graph,
-	 * the other graphs' invocations it ran inside, never another graph's to purge. */
+	/** The entries of the purge's roots kept because a case or a sample needs them; those of the samples, and the
+	 * experiments that hold them (a case's run is said whole, `runsKeptForCases`); and, for a graph, the other graphs'
+	 * invocations it ran inside, never another graph's to purge. */
 	kept: {
 		entries: number;
-		/** The kept invocations' runs, `<graph_id>/<run>`: what stayed, by its own address (final-walk, v4). */
-		runs: string[];
-		neededBy: string[];
+		replayed: { entries: number; by: string[] };
 		nestedIn: { graph: string; invocations: number; ran: string }[];
 	};
 }
@@ -43,12 +45,16 @@ function rootsOf(database: Database, scope: StorePurgeScope): string[] {
 			"SELECT DISTINCT root FROM entries WHERE replay LIKE ?",
 			`exp:${scope.experiment}/%`,
 		);
-	if ("startedBefore" in scope)
-		return roots(
+	if ("startedBefore" in scope) {
+		const ofNoRun = roots(
 			`SELECT DISTINCT e.root FROM entries e WHERE e.entry = e.root AND e.started_at < ?
 				AND NOT EXISTS (SELECT 1 FROM entries t JOIN runs r ON r.run_id = t.run_id WHERE t.root = e.root)`,
 			scope.startedBefore,
 		);
+		return "runIds" in scope
+			? [...rootsOf(database, { runIds: scope.runIds }), ...ofNoRun]
+			: ofNoRun;
+	}
 	const { runIds, graphId } = scope;
 	if (graphId !== undefined)
 		// a graph's own invocations alone: one it ran inside another graph's stays with that one
@@ -75,24 +81,11 @@ function nestedIn(
 	return database
 		.query<{ graph: string; invocations: number }, [string]>(
 			`SELECT r.graph_id AS graph, COUNT(DISTINCT r.entry) AS invocations FROM entries e
-				JOIN entries r ON r.entry = e.root WHERE e.graph_id = ?1 AND r.graph_id <> ?1
+				JOIN entries r ON r.entry = e.root WHERE e.graph_id = ?1 AND r.graph_id <> ?1 AND r.entry NOT IN (${ROOTS_FILLING_CASES})
 				GROUP BY r.graph_id ORDER BY r.graph_id`,
 		)
 		.all(ran)
 		.map((row) => ({ ...row, ran }));
-}
-
-/** The runs that hold these roots' invocations, as `<graph_id>/<run>`; a root with no run row names none. */
-function runAddressesOf(database: Database, roots: string[]): string[] {
-	const addressOf = database.query<{ address: string }, [string]>(
-		`SELECT DISTINCT r.graph_id || '/' || r.name AS address FROM entries e
-			JOIN runs r ON r.run_id = e.run_id WHERE e.root = ?`,
-	);
-	return [
-		...new Set(
-			roots.flatMap((root) => addressOf.all(root).map((row) => row.address)),
-		),
-	].sort();
 }
 
 /**
@@ -135,6 +128,8 @@ export function purgeStore(
 		const roots = rootsOf(database, scope);
 		const going = roots.filter((root) => !needed.has(root));
 		const keptRoots = roots.filter((root) => needed.has(root));
+		const experimentsOf = (root: string) =>
+			[...(needed.get(root) ?? [])].filter((by) => by.startsWith("exp:"));
 		const entriesOf = (of: string[]) =>
 			of.flatMap((root) =>
 				database
@@ -178,12 +173,12 @@ export function purgeStore(
 			items,
 			kept: {
 				entries: entriesOf(keptRoots).length,
-				runs: runAddressesOf(database, keptRoots),
-				neededBy: [
-					...new Set(
-						keptRoots.flatMap((root) => [...(needed.get(root) ?? [])]),
-					),
-				].sort(),
+				replayed: {
+					entries: entriesOf(
+						keptRoots.filter((root) => experimentsOf(root).length),
+					).length,
+					by: [...new Set(keptRoots.flatMap(experimentsOf))].sort(),
+				},
 				nestedIn: nestedIn(database, scope),
 			},
 		};

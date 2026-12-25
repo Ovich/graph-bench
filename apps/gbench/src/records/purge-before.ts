@@ -1,10 +1,12 @@
 // Purge older than (index slice #1242 §5): the runs that ended before a cutoff, each by its own age, and every row of
 // theirs, deleted table by table (§5.3); the labs made from those runs' calls, and the labs built on their variants
 // (§5.4). A run that fills a case stays, whatever its age: an experiment's versions ran on it (runs-page, Cases are named).
+// A run goes with those it called and the one that called it, or stays with them: none is ever left in part.
 // Records knows nothing of `Calls` or files: the purge verb selects here, removes the captured calls and lab folders, then
 // deletes here (§5.2).
 import type { Database } from "bun:sqlite";
 import type { Blocks } from "./blocks";
+import { OUTERMOST_RUN } from "./runs-kept-for-cases";
 
 /** A run the purge removes: its records key and the server's run id, the key `Calls.captured.purgeOfRuns` takes. */
 export interface RunKey {
@@ -16,8 +18,9 @@ export interface RunKey {
 export interface RunsBefore {
 	runs: RunKey[];
 	labs: { name: string; folder: string }[];
-	/** The runs as old as those that stay, each filling a case. */
-	kept: number;
+	/** The runs as old as those that stay, and how many of them fill a case: the others are called by a run that stays, or
+	 * call one. */
+	kept: { runs: number; fillingCases: number };
 }
 
 export interface DeletedRuns {
@@ -94,26 +97,35 @@ interface LabSourceRow {
 
 /** §5.2 step 1: what a purge older than the cutoff removes; nothing is deleted here. */
 export function runsBefore(database: Database, cutoff: Date): RunsBefore {
-	const ended = database
+	const every = database
 		.query<
-			{ graph_id: string; name: string; run_id: string; fills: number },
+			RunKey & { outermost: string; isOld: number; fills: number },
 			[string]
 		>(
-			`SELECT graph_id, name, run_id,
+			`SELECT graph_id AS graphId, name, run_id AS runId,
+				${OUTERMOST_RUN} AS outermost,
+				COALESCE(ended_at, started_at) < ? AND status NOT IN ('pending', 'running') AS isOld,
 				EXISTS (SELECT 1 FROM cases WHERE cases.graph_id = runs.graph_id AND source_run = runs.name) AS fills
-			FROM runs
-			WHERE COALESCE(ended_at, started_at) < ? AND status NOT IN ('pending', 'running')`,
+			FROM runs`,
 		)
 		.all(cutoff.toISOString());
-	const runs = ended.flatMap((row) =>
-		row.fills
-			? []
-			: [{ graphId: row.graph_id, name: row.name, runId: row.run_id }],
+	const old = every.filter(({ isOld }) => isOld);
+	const staying = new Set(
+		every
+			.filter(({ isOld, fills }) => !isOld || fills)
+			.map(({ outermost }) => outermost),
 	);
+	const kept = old.filter(({ outermost }) => staying.has(outermost));
+	const runs = old
+		.filter(({ outermost }) => !staying.has(outermost))
+		.map(({ graphId, name, runId }) => ({ graphId, name, runId }));
 	return {
 		runs,
 		labs: labsOf(database, runs),
-		kept: ended.length - runs.length,
+		kept: {
+			runs: kept.length,
+			fillingCases: kept.filter(({ fills }) => fills).length,
+		},
 	};
 }
 

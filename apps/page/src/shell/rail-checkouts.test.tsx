@@ -83,6 +83,26 @@ test("a graph is up while one server has it up, and is read from that one", () =
 	expect(serverOfGraph(turned, "agent")?.checkout?.name).toBe("fix-refunds");
 });
 
+test("an app that doesn't run has no light among the servers either", () => {
+	const lightWith = (recording: string) =>
+		/data-testid="checkout-server"[^>]*><i class="([^"]*)"/.exec(
+			railDrawn({
+				servers: ["main", "other"].map((name) => ({
+					url: "app:",
+					language: "js",
+					up: true,
+					checkout: { name, folder: name },
+					graphs: [],
+				})),
+				status: { recording, storeCapture: "", servers: {} },
+			}),
+		)?.[1];
+	expect(lightWith("runs of demo kept (no hooked app running)")).toBe(
+		"dot off",
+	);
+	expect(lightWith("runs of demo kept")).toBe("dot");
+});
+
 test("recorded runs and no server attached: the foot says no server is; with no graph at all, the menu says so", () => {
 	const alone = railOf([], [graph("agent", "not-attached")]);
 	expect(alone).not.toContain("no graph attached yet");

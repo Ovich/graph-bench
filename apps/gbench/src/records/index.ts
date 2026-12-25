@@ -132,6 +132,7 @@ import {
 	TOLD_BY_SERVER,
 	timesOf,
 } from "./run-times";
+import { runsKeptForCases } from "./runs-kept-for-cases";
 import {
 	recentSaidOnce,
 	sayInActivity,
@@ -171,6 +172,7 @@ export type {
 export type {
 	CapturedCallCreation,
 	CapturedCallRecord,
+	PurgedCalls,
 } from "./captured-calls-records";
 export type {
 	CaseParent,
@@ -1644,6 +1646,9 @@ function open(folder: string, options: RecordsOptions) {
 		},
 		/** Purge older than, its select (index slice #1242 §5.2): the runs before the cutoff and their labs; nothing deleted. */
 		runsBefore: (cutoff: Date) => runsBefore(database, cutoff),
+		/** What a purge of these runs, or of all, leaves whole. */
+		runsKeptForCases: (runIds?: readonly string[]) =>
+			runsKeptForCases(database, runIds),
 		/** Purge older than, its delete (§5.3): every row of those runs in one transaction, the sweeps inside it, then the space reclaimed. */
 		deleteRuns: (runs: RunKey[]) => {
 			const deleted = deleteRuns(database, blocks, runs);
