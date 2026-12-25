@@ -80,7 +80,8 @@ export function comparisonOf(
 	return underQuestionsInForce(said.length ? said : its, experiment);
 }
 
-/** What the judges are at again on a rubric changed since the result was judged: the result stands until this is judged. */
+/** What the judges are at again on a rubric changed since the result was judged: the result stands in the list until this is
+ * judged; the version opened is read here, so that what is being asked is seen as it is answered. */
 export function judgedAnewIn(
 	records: RecordsReader,
 	experiment: InExperiment,
@@ -100,8 +101,8 @@ const isOfTheSame = ({ setup }: ComparisonRecord, other: ComparisonRecord) =>
 	setup.isConfirming === other.setup.isConfirming;
 
 /**
- * The comparisons a reader is shown, each with those it took on: one still being judged on changed questions stays out while
- * an earlier one of the same two is there.
+ * The comparisons a reader is shown, each with those it took on: the newest of two versions judged or not, one left unjudged
+ * under questions changed again stays out.
  */
 export function comparisonsShown(
 	records: RecordsReader,
@@ -111,7 +112,11 @@ export function comparisonsShown(
 		comparisons.filter((each) => {
 			const alike = comparisons.filter((other) => isOfTheSame(other, each));
 			const said = saying(records, alike);
-			return said.includes(each) || !said.some(({ n }) => n < each.n);
+			return (
+				said.includes(each) ||
+				!said.some(({ n }) => n < each.n) ||
+				!alike.some(({ n }) => n > each.n)
+			);
 		}),
 	);
 	const replacedBy = (gone: ComparisonRecord) =>

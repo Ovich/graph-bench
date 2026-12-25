@@ -206,6 +206,9 @@ export interface OverviewVersion {
 	/** The comparison its result is read from, on the cases worked on: with the original, or the version `against` names. The
 	 * last one judged, while a new wave is at work. */
 	result?: number;
+	/** The comparison its judges are at, or were left at, on the rubric changed since: opened, the version is read there; its
+	 * `result` stands in the list until this one is judged. */
+	judgedAnew?: number;
 	/** The comparison that confirmed it, against the original. */
 	confirmation?: number;
 	against?: string;

@@ -630,6 +630,7 @@ export function CaseList(props: {
 						stands={stands}
 						replaysIn={props.replaysIn}
 						cases={everyCase}
+						isAtRest={!props.inRound}
 						isLarge
 					/>
 				)}

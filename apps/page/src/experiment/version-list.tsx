@@ -54,17 +54,28 @@ export function DecidedTag({ decided }: { decided?: Decided }) {
 	);
 }
 
-/** Where a version opens: on what confirmed it, else on its result, which stays while a new wave is at work; on its replays
+/** Where a version opens: on the new rubric while it is judged on it, else on what confirmed it, else on its result, which stays while a new wave is at work; on its replays
  * while nothing of it is judged and no judge is at work on it (D4-5); nowhere with none of them. */
 export function placeOf(
 	{ n: experiment, comparisons }: OverviewExperiment,
-	{ name, original, confirmation, result, unjudged, progress }: OverviewVersion,
+	{
+		name,
+		original,
+		judgedAnew,
+		confirmation,
+		result,
+		unjudged,
+		progress,
+	}: OverviewVersion,
 ): ExperimentPlace | undefined {
 	// the original is read by itself, on its own replays (runs-cases-waves#D8)
 	if (original || (unjudged && progress?.doing !== "judging"))
 		return { experiment, version: name };
 	const comparison =
-		confirmation ?? result ?? comparisons.find(({ b }) => b === name)?.n;
+		judgedAnew ??
+		confirmation ??
+		result ??
+		comparisons.find(({ b }) => b === name)?.n;
 	if (comparison !== undefined) return { experiment, comparison };
 	return unjudged ? { experiment, version: name } : undefined;
 }
@@ -168,6 +179,7 @@ function CasesTried({ experiment, version }: Shown) {
 				stands={version.stands}
 				replaysIn={version.replaysIn}
 				cases={everyCase}
+				isAtRest={!version.progress}
 			/>
 			<small>
 				{inWork

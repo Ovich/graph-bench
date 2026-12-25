@@ -15,7 +15,11 @@ import { useVersionedRead } from "../lib/versioned-read";
 import { calibrationAddressOf } from "./calibration-address";
 import { type CaseChoice, CaseList } from "./case-list";
 import { CodeDiff } from "./code-diff";
-import { CONFIRMING_WORD, ComparisonsRun } from "./comparisons-run";
+import {
+	CONFIRMING_WORD,
+	ComparisonsRun,
+	isEarlierOf,
+} from "./comparisons-run";
 import { CriterionGrid } from "./criterion-grid";
 import type { ExperimentPlace } from "./experiment-places";
 import { MoreCases } from "./more-cases";
@@ -35,19 +39,23 @@ export function sidesOf(
 	version: string,
 	shown?: number,
 ): OverviewComparison[] {
+	const own = comparisonsOf({ comparisons, versions }, version);
+	return own.filter((each) => each.n === shown || !isEarlierOf(own, each));
+}
+
+/** Every comparison of a version, those by an earlier rubric too: the original first, the newest of each first. */
+export function comparisonsOf(
+	{
+		comparisons,
+		versions,
+	}: Pick<OverviewExperiment, "comparisons" | "versions">,
+	version: string,
+): OverviewComparison[] {
 	const original = versions.find((each) => each.original)?.name;
-	const own = comparisons.filter(({ b }) => b === version);
 	const rank = ({ a, isConfirming }: OverviewComparison) =>
 		isConfirming ? 2 : a === original ? 0 : 1;
-	return own
-		.filter(
-			(each) =>
-				each.n === shown ||
-				own.find(
-					({ a, isConfirming }) =>
-						a === each.a && isConfirming === each.isConfirming,
-				) === each,
-		)
+	return comparisons
+		.filter(({ b }) => b === version)
 		.sort((one, other) => rank(one) - rank(other) || other.n - one.n);
 }
 
@@ -169,9 +177,12 @@ function VersionResult(props: {
 		<>
 			<DecidedTag decided={version.decided} />
 			{/* what is judged stays while more of its cases run (runs-cases-waves#D43) */}
-			{version.decided?.kind !== "confirmed" && !stageOf(version)?.halt && (
-				<ResultWord experiment={experiment} version={version} />
-			)}
+			{version.decided?.kind !== "confirmed" &&
+				!stageOf(version)?.halt &&
+				// on another rubric than the one read here: the list says it
+				!version.judgedAnew && (
+					<ResultWord experiment={experiment} version={version} />
+				)}
 		</>
 	);
 }
@@ -324,7 +335,7 @@ export function VersionPanel(props: {
 					<ComparisonsRun
 						experiment={experiment}
 						against={a}
-						sides={sides}
+						sides={comparisonsOf(experiment, name)}
 						shown={comparison?.n}
 						onComparison={openComparison}
 					/>
@@ -450,10 +461,5 @@ const sideWordsOf = (
 	[
 		a,
 		...(isConfirming ? [CONFIRMING_WORD] : []),
-		...(sides.some(
-			(each) =>
-				each.a === a && each.isConfirming === isConfirming && each.n > n,
-		)
-			? [dayTimeOf(at)]
-			: []),
+		...(isEarlierOf(sides, { n, a, isConfirming }) ? [dayTimeOf(at)] : []),
 	].join(" · ");

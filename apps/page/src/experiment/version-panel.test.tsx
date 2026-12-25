@@ -46,7 +46,7 @@ import {
 	versionsListed,
 } from "./version-list";
 import { VersionMenu } from "./version-menu";
-import { sidesOf, VersionPanel } from "./version-panel";
+import { comparisonsOf, sidesOf, VersionPanel } from "./version-panel";
 
 const choiceOf = (filter: CaseFilter = { all: true }): CaseChoice => ({
 	filter,
@@ -558,7 +558,7 @@ test("the cases' count is of the conversations there are, and how it ended in a 
 	);
 });
 
-test("what a version is read against: the original first, another version, its confirmation last; an older one only when it is the one shown; the list of them has the same", () => {
+test("what a version is read against: the original first, another version, its confirmation last; an older one only when it is the one shown; the list of them has the older ones too, said to be by an earlier rubric", () => {
 	const sides = (version: string, shown: number) =>
 		sidesOf(experiment, version, shown).map(({ n }) => n);
 	expect(sides("v3", 3)).toEqual([3, 4, 5]);
@@ -568,15 +568,16 @@ test("what a version is read against: the original first, another version, its c
 		<ComparisonsGrid
 			experiment={experiment}
 			against="original"
-			sides={sidesOf(experiment, "v2", 6)}
+			sides={comparisonsOf(experiment, "v2")}
 			shown={6}
 			onComparison={() => {}}
 		/>,
 	);
 	expect(
 		[...list.matchAll(/comparison-(\d)"/g)].map(([, n]) => Number(n)),
-	).toEqual([6]);
+	).toEqual([6, 2]);
 	expect(textOf(list)).toMatch(/original ▲ ▼/);
+	expect(textOf(list).match(/earlier rubric/g)).toHaveLength(1);
 });
 
 const panelOf = (

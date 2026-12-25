@@ -130,6 +130,31 @@ test("F40: left open on a version's result, the page goes on with its next, judg
 	expect(placeFollowed(withResult(4), place, undefined).read).toEqual(place);
 });
 
+test("judged again on a changed rubric, a version opens on what is being asked; left open on its result, the page goes on there, and to its result once judged; the earlier one opened on purpose stays", () => {
+	const seen = (version: Parameters<typeof versionNamed>[1]) => ({
+		...experiment,
+		versions: [versionNamed("v1", version)],
+	});
+	const [before, judging, after] = [
+		seen({ result: 2 }),
+		seen({ result: 2, judgedAnew: 5, earlierQuestions: true }),
+		seen({ result: 5 }),
+	];
+	expect(placeRead(judging, { experiment: 1, version: "v1" })).toEqual({
+		experiment: 1,
+		comparison: 5,
+	});
+	const place = { experiment: 1, comparison: 2 };
+	const opened = placeFollowed(before, place, undefined);
+	const asked = placeFollowed(judging, place, opened.soFar);
+	expect(asked.read.comparison).toBe(5);
+	expect(placeFollowed(after, place, asked.soFar).read.comparison).toBe(5);
+	// pressed in the list of its comparisons
+	const earlier = placeFollowed(judging, place, undefined);
+	expect(earlier.read).toEqual(place);
+	expect(placeFollowed(judging, place, earlier.soFar).read).toEqual(place);
+});
+
 test("as deep as the address says: the versions, one beside them, then its case beside it, the versions out of sight", () => {
 	expect([2560, 900, 899].map(roomIn)).toEqual([2, 2, 1]);
 	const places = [

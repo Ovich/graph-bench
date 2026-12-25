@@ -68,6 +68,8 @@ export function CaseCover(props: {
 	cases: OverviewExperiment["everyCase"];
 	/** By the same places, the replays in of those asked, while they come. */
 	replaysIn?: OverviewVersion["replaysIn"];
+	/** No line is at work on it: what is replayed and not judged waits, it is not being judged. */
+	isAtRest?: boolean;
 	/** Over the list of cases: larger than in a row. */
 	isLarge?: boolean;
 }) {
@@ -77,7 +79,13 @@ export function CaseCover(props: {
 	const noRun = stands.length - withRun.length;
 	return (
 		<span
-			className={props.isLarge ? "case-cover large" : "case-cover"}
+			className={[
+				"case-cover",
+				props.isLarge && "large",
+				props.isAtRest && "at-rest",
+			]
+				.filter(Boolean)
+				.join(" ")}
 			data-component="CaseCover"
 			role="img"
 			aria-label={[

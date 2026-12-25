@@ -35,6 +35,11 @@
 .case-cover .now {
 	--in: 0%;
 }
+/* replayed, its judges asked by no line now: an empty box, never the look of one being judged */
+.case-cover.at-rest .replayed {
+	border-color: var(--mute);
+	background: none;
+}
 /* no replay of it, tried or not */
 .case-cover .open,
 .case-cover .left {

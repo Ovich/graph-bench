@@ -4,7 +4,8 @@
 // second version whose judges never answer, says `second` (W-15, W-16: a version still judging beside one judged); `mixed`:
 // some cases are won, some lost, some even; `labels`: then, told a line, 30 pairs offered to label, as a real project's
 // draw, says `labelled` (D2-1); `more`: once done and told a line, the first version is tried on four more
-// cases, says `more done`. For the page's own specs, which watch what moves.
+// cases, says `more done`; `rubric`: once done and told a line, one criterion of its file is another and one is new, the
+// first version judged again on them, says `rubric done`. For the page's own specs, which watch what moves.
 import { readFileSync, writeFileSync } from "node:fs";
 import { judgeVerbOf } from "../experiment/judge-verb";
 import { answerJudgeFile, FILE, shopWith } from "../experiment/shop.fixture";
@@ -16,14 +17,13 @@ const isMixed = flags.includes("mixed");
 // its records timed from now, as a live line's are: a stage's time is told from them (stage-pace.ts)
 const shop = shopWith({ conversations: 12, clockFrom: Date.now() });
 // its criteria named as long as a real project's: the page's specs read whether their names fit
-shop.write(
-	FILE.replace("says when:", "clear-to-trade-recruiter:")
-		.replace("kind:", "recruiter-would-rather-receive:")
-		.replace(
-			"    length:",
-			"    claims-shown-not-asserted: Which reply shows its facts rather than asserting them?\n    length:",
-		),
-);
+const file = FILE.replace("says when:", "clear-to-trade-recruiter:")
+	.replace("kind:", "recruiter-would-rather-receive:")
+	.replace(
+		"    length:",
+		"    claims-shown-not-asserted: Which reply shows its facts rather than asserting them?\n    length:",
+	);
+shop.write(file);
 await shop.judged(shop.start());
 // all run: at rest, the page says the round that ended
 if (flags.includes("more")) shop.context.records.recordings.stop();
@@ -144,6 +144,19 @@ if (flags.includes("more")) {
 	await told.next();
 	await Promise.all([shop.tryIt("v1", { cases: "10" }), judging()]);
 	console.log("more done");
+}
+
+// the same replays, judged again on a rubric changed since
+if (flags.includes("rubric")) {
+	await told.next();
+	shop.write(
+		file.replace(
+			"    claims-shown-not-asserted: Which reply shows its facts rather than asserting them?\n",
+			"    first-look-convinces: Which reply convinces at first look?\n    ready-to-send: Which reply could go out as it is?\n",
+		),
+	);
+	await Promise.all([shop.tryIt("v1"), judging()]);
+	console.log("rubric done");
 }
 
 // a second version on the first, its judges asked and never answering: still judging beside the one judged

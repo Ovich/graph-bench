@@ -210,7 +210,12 @@ function expectStill({ places, strays, frames }: Watched) {
 /** The slow shop on its page; `go`: its version is tried, and, told again, its replays come in. */
 async function shopServed(
 	isMixed: boolean,
-	{ withLabels = false, withMore = false, pace = PACE_MS } = {},
+	{
+		withLabels = false,
+		withMore = false,
+		withRubric = false,
+		pace = PACE_MS,
+	} = {},
 ) {
 	const port = await freePort();
 	const server: ChildProcess = spawn(
@@ -222,6 +227,7 @@ async function shopServed(
 			...(isMixed ? ["mixed"] : []),
 			...(withLabels ? ["labels"] : []),
 			...(withMore ? ["more"] : []),
+			...(withRubric ? ["rubric"] : []),
 		],
 		{
 			windowsHide: true,
@@ -931,6 +937,65 @@ for (const [width, height] of [
 			shop.stop();
 		}
 	});
+
+test("judged again on a changed rubric: the version left open goes on to the criteria being asked, as they are answered, the earlier results one press away; the list keeps what it came to", async ({
+	page,
+}) => {
+	test.setTimeout(120_000);
+	await page.setViewportSize({ width: 1536, height: 730 });
+	const shop = await shopServed(true, { withRubric: true, pace: 40 });
+	const panel = page.getByTestId("panel-version");
+	const criteria = () =>
+		panel
+			.locator('[data-component="CriterionGrid"] [data-criterion]')
+			.evaluateAll((all) =>
+				all.map((each) => each.getAttribute("data-criterion")),
+			);
+	const EARLIER = "claims-shown-not-asserted";
+	const NOW = ["first-look-convinces", "ready-to-send"];
+	try {
+		await page.goto(`${shop.address}#exp:1`);
+		shop.go();
+		shop.go();
+		await shop.isDone();
+		await versionOpened(page, shop.address, "v1");
+		await expect.poll(criteria).toContain(EARLIER);
+		shop.go();
+		await expect(page.getByTestId("now-line")).toContainText(
+			/Judging v1 on the new rubric: \d+ of 18 replays/,
+		);
+		await expect.poll(criteria).toEqual(expect.arrayContaining(NOW));
+		expect(await criteria()).not.toContain(EARLIER);
+		await expect(panel).not.toContainText("earlier rubric");
+		await expect(page.getByTestId("version-v1")).toContainText(
+			"earlier rubric",
+		);
+		for (const colorScheme of ["light", "dark"] as const) {
+			await page.emulateMedia({ colorScheme });
+			await pictured(page, `rubric-${colorScheme}`);
+		}
+		// the earlier results, opened on purpose, stay
+		await expect(panel.locator(".xp-seg button")).toHaveText(["original"]);
+		await panel.getByTestId("comparisons-run").click();
+		const lines = page.getByTestId(/^comparison-\d+$/);
+		await expect(lines).toHaveCount(2);
+		await pictured(page, "rubric-comparisons");
+		await lines.filter({ hasText: "earlier rubric" }).click();
+		await expect.poll(criteria).toContain(EARLIER);
+		await expect(panel).toContainText("earlier rubric");
+		await pictured(page, "rubric-earlier");
+		await shop.until("rubric done");
+		expect(await criteria()).toContain(EARLIER);
+		await panel.getByTestId("comparisons-run").click();
+		await lines.filter({ hasNotText: "earlier rubric" }).click();
+		await expect.poll(criteria).toEqual(expect.arrayContaining(NOW));
+		await expect(page.getByTestId("version-v1")).not.toContainText(
+			"earlier rubric",
+		);
+	} finally {
+		shop.stop();
+	}
+});
 
 test("a second line on a version: its cases are marked where they stand; no case moves, before it, while it runs or after", async ({
 	page,

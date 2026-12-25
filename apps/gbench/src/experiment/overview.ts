@@ -695,6 +695,7 @@ function experimentShown(
 				commit,
 				...(why ? { why } : {}),
 				...(result ? { result: result.n } : {}),
+				...(anew && !original ? { judgedAnew: anew.n } : {}),
 				...(takenOut.length ? { judgedTakenOut: takenOut } : {}),
 				...(confirmation === undefined ? {} : { confirmation }),
 				...(against === originalName ? {} : { against }),
