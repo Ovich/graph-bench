@@ -5,7 +5,6 @@ import type {
 	CaseSummary,
 	OverviewExperiment,
 	OverviewVersion,
-	PairReadingSummary,
 	PairRow,
 	RubricCriterion,
 	ThreadsUnnamed,
@@ -367,9 +366,7 @@ function inSight(row: HTMLElement | null | undefined, band: number) {
 
 /** The band's head over the cases' and the pairs' names. */
 const LEAD = "case · replay";
-/** A character of the names' type, of the answers' (11 px mono), and of the band's lead (12 px sans), in pixels. */
-const CHARACTER = 7.3;
-const ANSWER_CHARACTER = 6.7;
+/** A character of the band's lead (12 px sans), in pixels. */
 const LEAD_CHARACTER = 6.5;
 /** The lead's room around it: the names' inset on its left, its cell's on its right. */
 const LEAD_AROUND = 14;

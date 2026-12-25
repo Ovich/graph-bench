@@ -135,9 +135,7 @@ test("the original judged : its cases in one list, two replays a row with the ju
 		await expect(panel.locator('[data-pair="p1"]')).toHaveText(
 			/^1 · 2≠✓, [✓✕]$/,
 		);
-		await expect(panel.locator('[data-pair="p3"]')).toHaveText(
-			/^3–[✓✕]$/,
-		);
+		await expect(panel.locator('[data-pair="p3"]')).toHaveText(/^3–[✓✕]$/);
 		await expect(panel.locator(".xp-case-head .delta .term")).toHaveCount(0);
 		await expect(
 			panel.locator(".xp-count, .xp-zero"),
@@ -837,13 +835,14 @@ test("F18: a replay's long texts and the JSON in them stay inside its card, side
 						}),
 					);
 					expect(over, `output ${at} at ${width}`).toEqual([]);
-					// however deep, a value is read in words, the tree going sideways for it
+					// however deep, a value is read in words, the tree going sideways for it: 16 letters at the card's scale, about
+					// 100 px, a little less in another system's type
 					expect(
 						await sides.locator(".jv-tree .jv-str").evaluateAll(
 							(values) =>
 								values.filter((each) => {
 									const { width, height } = each.getBoundingClientRect();
-									return width < 100 && height > 60;
+									return width < 80 && height > 60;
 								}).length,
 						),
 						`values squeezed, output ${at} at ${width}`,

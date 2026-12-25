@@ -4,7 +4,6 @@ import { expect, test } from "bun:test";
 import type {
 	AgentServerState,
 	GraphState,
-	InstanceState,
 } from "@graph-bench/contracts";
 import { widthByKey, widthIn } from "./menu-width";
 import { railDrawn } from "./rail.fixture";

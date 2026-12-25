@@ -24,11 +24,11 @@ export {
 	isGoingOn,
 	isIn,
 	isOverDays,
+	LAST_HOUR,
 	rangeInAddress,
 	rangeOfAddress,
 	rangeWordsOf,
 	type TimeRange,
-	LAST_HOUR,
 	TODAY,
 } from "./time-range";
 export { TimeRangeButton } from "./time-range-button";

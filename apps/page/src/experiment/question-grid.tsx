@@ -9,7 +9,11 @@ import {
 } from "@graph-bench/contracts";
 import { useState } from "react";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
-import { answeredWordsOf, CriterionName, CriterionNumber } from "./criterion-name";
+import {
+	answeredWordsOf,
+	CriterionName,
+	CriterionNumber,
+} from "./criterion-name";
 import { groupsOf } from "./questions";
 import { dayTimeOf } from "./verdict-figures";
 

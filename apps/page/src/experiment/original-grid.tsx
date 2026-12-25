@@ -7,10 +7,19 @@ import {
 	type OwnAnswers,
 } from "@graph-bench/contracts";
 import { DataGrid } from "../lib/data-grid";
-import { answeredWordsOf, CriterionName, CriterionNumber } from "./criterion-name";
+import {
+	answeredWordsOf,
+	CriterionName,
+	CriterionNumber,
+} from "./criterion-name";
 import { IntervalCell } from "./interval-graph";
 import { IntervalHead } from "./interval-tips";
-import { mainQuestionOf, numbersOf, questionGroupsOf, questionsOf } from "./questions";
+import {
+	mainQuestionOf,
+	numbersOf,
+	questionGroupsOf,
+	questionsOf,
+} from "./questions";
 import { isOnEarlierRubric } from "./verdict-figures";
 import { EarlierRubricPart } from "./verdict-parts";
 

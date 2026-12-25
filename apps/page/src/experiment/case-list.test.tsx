@@ -322,7 +322,10 @@ test("V1-13: replays a case, only where every case has as many: 3, 5 and 4 are n
 });
 
 const textOf = (html: string) =>
-	html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+	html
+		.replace(/<[^>]+>/g, " ")
+		.replace(/\s+/g, " ")
+		.trim();
 
 /** What the count's tip says of the replays of each case. */
 const replaysToldOf = (

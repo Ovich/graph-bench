@@ -63,7 +63,7 @@ test("with less room the columns come closer and who answers goes; with the leas
 
 test("a question by its number and its name; the first alone at the top, what must not get worse in a band; a guard's word in ink", () => {
 	const html = renderToStaticMarkup(<CriterionGrid {...props} />);
-	expect(html).toMatch(/class="criterion-n">1<[^]*class="criterion-n">2</);
+	expect(html).toMatch(/class="criterion-n">1<[\s\S]*class="criterion-n">2</);
 	expect(html).not.toContain("To improve");
 	expect(html).toContain("Must not get worse");
 	expect(html).toMatch(/class="term[^"]*"[^>]*>Confidence interval</);

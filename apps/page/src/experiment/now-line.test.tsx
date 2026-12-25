@@ -3,7 +3,6 @@ import { expect, test } from "bun:test";
 import type {
 	CaseStand,
 	ExperimentStage,
-	InstanceState,
 	NowDoing,
 	OverviewExperiment,
 	OverviewVersion,
@@ -11,7 +10,6 @@ import type {
 } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { experiment, versionNamed } from "./experiment.fixture";
-import { ExperimentsInstance } from "./instance-context";
 import { listedWordsOf } from "./listed-cases";
 import { goingOnIn, NowLine } from "./now-line";
 

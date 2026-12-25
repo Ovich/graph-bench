@@ -5,7 +5,7 @@ import type {
 	OverviewVersion,
 	PerCase,
 } from "@graph-bench/contracts";
-import { countOf, estimateOf } from "../lib/amount-words";
+import { estimateOf } from "../lib/amount-words";
 import { CopyForAgent } from "./agent-ask";
 import { casesIn, casesUnjudged } from "./case-cover";
 import { useExperimentsInstance } from "./instance-context";

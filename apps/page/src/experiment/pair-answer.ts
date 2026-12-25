@@ -151,9 +151,7 @@ export function pairAnswerOf(
 	const isUnanswered = on.a === undefined && on.b === undefined;
 	return {
 		words: isUnanswered ? "—" : `${before}${between}${now}`,
-		short: isUnanswered
-			? "—"
-			: `${shortOf(before)}${between}${shortOf(now)}`,
+		short: isUnanswered ? "—" : `${shortOf(before)}${between}${shortOf(now)}`,
 		lean:
 			on.a === undefined || on.b === undefined ? "none" : leanBy(on.b - on.a),
 		isSplit: false,

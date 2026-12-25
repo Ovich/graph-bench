@@ -20,7 +20,7 @@ import {
 	NO_EXPERIMENT,
 	originalWordsOf,
 } from "./before-first-version";
-import { CaseCover, casesIn, inWorkWords, standWords } from "./case-cover";
+import { CaseCover, casesIn, inWorkWords, } from "./case-cover";
 import type { ExperimentPlace } from "./experiment-places";
 import { ListedInterval } from "./interval-graph";
 import { IntervalHead } from "./interval-tips";

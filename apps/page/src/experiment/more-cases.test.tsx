@@ -69,7 +69,6 @@ test("begun and not judged, with no other left: judging it; gone while a wave of
 	])
 		expect(offerOf(version)).toBeUndefined();
 	expect(moreCasesOf({ ...running, phase: "ended" }, on(some))).toBeUndefined();
-	const progress = { doing: "replaying" as const, done: 1, of: 12 };
 	for (const name of ["v1", "v3"])
 		expect(
 			moreCasesOf(
