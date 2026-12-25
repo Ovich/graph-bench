@@ -1,4 +1,8 @@
-import type { InstanceState, OverviewExperiment } from "@graph-bench/contracts";
+import type {
+	InstanceState,
+	OverviewExperiment,
+	RunListing,
+} from "@graph-bench/contracts";
 import { expect, test } from "@playwright/test";
 import {
 	type FirstMoment,
@@ -109,7 +113,13 @@ test("each moment before a version, from the project with no experiment on: the 
 
 /** What is said at each state from install to the first version judged, those between two moments too: drafted, the rubric
  * written and nothing asked yet, a line stopped, v1 there and not judged. */
-const statesOnTheWay = (): { at: string; is: FirstMoment; says: string }[] => {
+const statesOnTheWay = (): {
+	at: string;
+	is: FirstMoment;
+	says: string;
+	/** Runs that came in since it opened. */
+	runs?: number;
+}[] => {
 	const goal = firstMoment("goal");
 	const ask = firstMoment("ask");
 	const ready = firstMoment("ready");
@@ -164,7 +174,25 @@ const statesOnTheWay = (): { at: string; is: FirstMoment; says: string }[] => {
 			says: "Experiment drafted",
 		},
 		moment("goal", "Next: a run for each case"),
+		{
+			at: "runs come in",
+			is: goal,
+			runs: 9,
+			says: "9 runs recorded since it opened, none named yet",
+		},
 		moment("runs", "Next: a run for each case"),
+		{
+			at: "a budget to come",
+			is: withExperiment(firstMoment("runs"), {
+				yourTurn: { kind: "budget", cases: 2, dollars: 0.004 },
+			}),
+			says: "Then a budget: less than $0.01 for these 2 cases so far.",
+		},
+		{
+			at: "each has its run",
+			is: withExperiment(firstMoment("budget"), { yourTurn: undefined }),
+			says: "Next: the original's replays",
+		},
 		moment("budget", "Tell your agent how much it may spend."),
 		moment("replay", "Replaying the original"),
 		{
@@ -212,10 +240,18 @@ test("the screen left open from install to v1: at every state the line, a word i
 	test.setTimeout(120_000);
 	const states = statesOnTheWay();
 	let shown = states[0]?.is ?? firstMoment("installed");
+	let runsIn = 0;
 	let seq = 1;
 	await openedOn(
 		page,
 		async (url) => {
+			await page.route("**/api/state", async (route) => {
+				const answer = await route.fetch();
+				const state = stateAt(await answer.json(), shown);
+				await route.fulfill({
+					json: { ...state, runs: runsNow(runsIn) },
+				});
+			});
 			await page.route("**/api/live", (route) =>
 				route.fulfill({
 					contentType: "text/event-stream",
@@ -230,8 +266,9 @@ test("the screen left open from install to v1: at every state the line, a word i
 				const line = page.getByTestId("now-line");
 				const panels = page.locator(".xp-panels");
 				let top: number | undefined;
-				for (const { at, is, says } of states) {
+				for (const { at, is, says, runs = 0 } of states) {
 					shown = is;
+					runsIn = runs;
 					seq++;
 					const where = `${at} ${viewport.width}`;
 					await expect(line, where).toContainText(says);
@@ -253,6 +290,73 @@ test("the screen left open from install to v1: at every state the line, a word i
 		},
 		undefined,
 		answerAt(() => shown),
+	);
+});
+
+/** So many of the app's runs, just begun. */
+const runsNow = (count: number): RunListing[] =>
+	Array.from({ length: count }, (_, at) => ({
+		graphId: "support",
+		name: `r${count - at}`,
+		threadId: `t${at}`,
+		status: "success",
+		startedAt: new Date().toISOString(),
+		byBench: false,
+		startedBy: "your app",
+		calls: 1,
+	}));
+
+test("left open on an experiment that ends with nothing tried as the next opens, the page goes over to it; Back returns, and its line has the way", async ({
+	page,
+}) => {
+	const [first] = firstMoment("goal").overview.experiments;
+	if (!first) throw new Error("the moment has an experiment");
+	let hasNext = false;
+	let seq = 1;
+	const second = { ...first, n: 2, step: "support/write" };
+	const { detail } = firstMoment("goal");
+	await openedOn(
+		page,
+		async (url) => {
+			await page.route("**/api/live", (route) =>
+				route.fulfill({
+					contentType: "text/event-stream",
+					body: `retry: 200\ndata: {"seq":${seq}}\n\n`,
+				}),
+			);
+			await page.setViewportSize({ width: 1536, height: 730 });
+			const line = page.getByTestId("now-line");
+			const top = async () =>
+				(await page.locator(".xp-panels").boundingBox())?.y;
+			await page.goto(`${url}#exp:1/original`);
+			await expect(line).toContainText("3 cases in the list");
+			const before = await top();
+			hasNext = true;
+			seq = 2;
+			await expect(page).toHaveURL(/#exp:2/);
+			await page.goBack();
+			await expect(page).toHaveURL(/#exp:1\/original$/);
+			await expect(line).toHaveText(
+				"EndedNo version was tried.exp:2 has opened go to exp:2",
+			);
+			await page.waitForTimeout(1_000);
+			await expect(page, "back on it, it stays").toHaveURL(/#exp:1\/original$/);
+			expect(await top()).toBe(before);
+			await page.screenshot({ path: pictureOf("next-opened-1536") });
+			await line.getByRole("button", { name: "go to exp:2" }).click();
+			await expect(page).toHaveURL(/#exp:2/);
+		},
+		undefined,
+		(path) =>
+			path === "/api/experiments"
+				? {
+						experiments: hasNext
+							? [second, { ...first, phase: "ended", ended: "stopped" }]
+							: [first],
+					}
+				: path.endsWith("/versions/original")
+					? detail
+					: undefined,
 	);
 });
 

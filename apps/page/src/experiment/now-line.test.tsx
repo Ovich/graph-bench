@@ -3,12 +3,15 @@ import { expect, test } from "bun:test";
 import type {
 	CaseStand,
 	ExperimentStage,
+	InstanceState,
 	NowDoing,
 	OverviewExperiment,
 	OverviewVersion,
+	RunListing,
 } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { experiment, versionNamed } from "./experiment.fixture";
+import { ExperimentsInstance } from "./instance-context";
 import { goingOnIn, NowLine } from "./now-line";
 
 const agoIso = (seconds: number) =>
@@ -64,20 +67,88 @@ test("cases of the list with no run yet: that comes next, how many have one and 
 		renderToStaticMarkup(<NowLine experiment={listed(2, 3)} />),
 	).not.toContain("pulse");
 	// every one filled, or its replays asked for: its replays are said
-	expect(textOf(listed(3, 3))).toBe("3 cases not replayed yet");
-	expect(textOf({ ...listed(2, 3), cases: 2 })).toBe(
-		"2 cases not replayed yet",
+	expect(textOf(listed(3, 3))).toBe(
+		`Next: the original&#x27;s replays 3 cases not replayed yet: each is run again through your app as it is today.`,
 	);
+	expect(textOf({ ...listed(2, 3), cases: 2 })).toBe(
+		`Next: the original&#x27;s replays 2 cases not replayed yet: each is run again through your app as it is today.`,
+	);
+});
+
+test("runs that come in while no case has one: how many since it opened, of its graph alone, and that the agent names them", () => {
+	const opened = { ...listed(0, 3), step: "agent/write", at: agoIso(60) };
+	const run = (graphId: string, seconds: number) => ({
+		graphId,
+		name: "r1",
+		threadId: "t1",
+		status: "success" as const,
+		startedAt: agoIso(seconds),
+		byBench: false,
+		startedBy: "your app",
+		calls: 1,
+	});
+	const farAt = (runs: RunListing[]) => goingOnIn(opened, runs).far;
+	const nine = Array.from({ length: 9 }, () => run("agent", 5));
+	expect(farAt([...nine, run("other", 5), run("agent", 90)])).toBe(
+		"3 cases in the list. 9 runs recorded since it opened, none named yet: your agent names them.",
+	);
+	expect(farAt([run("agent", 90), run("other", 5)])).toBe(
+		"3 cases in the list, no run yet.",
+	);
+	// the bench gives its newest twenty alone
+	expect(farAt(Array.from({ length: 20 }, () => run("agent", 5)))).toContain(
+		"At least 20 runs recorded",
+	);
+	expect(
+		renderToStaticMarkup(
+			<ExperimentsInstance value={{ runs: nine } as unknown as InstanceState}>
+				<NowLine experiment={opened} />
+			</ExperimentsInstance>,
+		),
+	).toContain("9 runs recorded");
+	expect(goingOnIn(listed(1, 3), nine).far).not.toContain("recorded");
+});
+
+test("a budget asked for while cases have no run: those come first, its price so far after them; one spent, or replays asked for already, is the turn still", () => {
+	const yourTurn = { kind: "budget" as const, cases: 1, dollars: 0.004 };
+	const one = { ...listed(1, 4), yourTurn };
+	expect(textOf(one)).toBe(
+		"Next: a run for each case 1 of 4 cases has one. No run yet: case-2, case-3, case-4. Then a budget: less than $0.01 for this case so far.",
+	);
+	expect(goingOnIn(one).isYourTurn).toBeUndefined();
+	expect(goingOnIn(one).row).toBe("1 of 4 cases has a run");
+	expect(goingOnIn({ ...listed(4, 4), yourTurn }).isYourTurn).toBe(true);
+	expect(
+		goingOnIn({ ...one, yourTurn: { ...yourTurn, isSpent: true } }).isYourTurn,
+	).toBe(true);
+	expect(goingOnIn({ ...one, cases: 1 }).isYourTurn).toBe(true);
+});
+
+test("ended, the experiment opened since is said, with the way to it", () => {
+	const over = { ...listed(0, 3), phase: "ended" as const };
+	const html = renderToStaticMarkup(
+		<NowLine experiment={over} next={{ n: 8, onGo: () => {} }} />,
+	);
+	expect(html.replace(/<[^>]+>/g, "")).toContain(
+		"No version was tried.exp:8 has opened go to exp:8",
+	);
+	expect(textOf(over)).not.toContain("has opened");
 });
 
 test("at rest the new cases wait, with no dot; none new, all of them; ended, that no version was tried", () => {
 	const over = { ...withNew, ...noneTried };
-	expect(textOf(over)).toBe("3 new cases not replayed yet");
+	expect(textOf(over)).toBe(
+		`Next: the original&#x27;s replays 3 new cases not replayed yet: each is run again through your app as it is today.`,
+	);
 	expect(renderToStaticMarkup(<NowLine experiment={over} />)).not.toContain(
 		"pulse",
 	);
-	expect(textOf({ ...over, recorded: 8 })).toStartWith("1 new case ");
-	expect(textOf({ ...over, recorded: 7 })).toBe("7 cases not replayed yet");
+	expect(textOf({ ...over, recorded: 8 })).toStartWith(
+		"Next: the original&#x27;s replays 1 new case not replayed yet: it is run again",
+	);
+	expect(textOf({ ...over, recorded: 7 })).toBe(
+		`Next: the original&#x27;s replays 7 cases not replayed yet: each is run again through your app as it is today.`,
+	);
 	expect(textOf({ ...over, phase: "ended" })).toBe(
 		"Ended No version was tried.",
 	);

@@ -82,7 +82,7 @@ function CasesStep({ experiment }: { experiment: OverviewExperiment }) {
 		<StepThere
 			name="cases"
 			is="away"
-			count={`${recorded} of ${everyCase.length} have a run`}
+			count={`${recorded} of ${everyCase.length} ${recorded === 1 ? "has" : "have"} a run`}
 		/>
 	) : (
 		<StepThere name="cases" count={`${recorded} with a run`} />

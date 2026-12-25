@@ -41,6 +41,8 @@ const SAID: Record<keyof typeof MOMENTS, RegExp> = {
 	all: /^Done: v1 on all 12 cases, can't tell\.What can come next: another version, more cases or the final check\.$/,
 	named:
 		/^Done: v1 on 2 of 5 cases, can't tell\.3 cases not tried yet\. 2 cases with no run yet\./,
+	"taken-out":
+		/^Done: v1 is better, on all 6 cases left in the list\.What can come next: another version, more cases or the final check\.$/,
 	sixty: /^Done: v1 is better, on 23 of 60 cases\.37 cases not tried yet\./,
 };
 

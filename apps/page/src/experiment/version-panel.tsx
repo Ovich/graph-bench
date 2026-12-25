@@ -3,6 +3,7 @@
 import {
 	CALIBRATION_PAIRS,
 	type ComparisonDetail,
+	judgedTakenOutWords,
 	type OverviewComparison,
 	type OverviewExperiment,
 	type OverviewVersion,
@@ -378,6 +379,11 @@ export function VersionPanel(props: {
 					commit={version.commit}
 				/>
 			)}
+			{comparison?.judgedTakenOut?.length ? (
+				<p className="banner few-cases" data-testid="judged-taken-out">
+					{judgedTakenOutWords(comparison.judgedTakenOut)}
+				</p>
+			) : null}
 			{detail.fewCases && <p className="banner few-cases">{detail.fewCases}</p>}
 			{questions.size > 0 && (
 				<div className="xp-block">

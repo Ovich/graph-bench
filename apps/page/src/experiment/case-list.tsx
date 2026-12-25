@@ -452,18 +452,23 @@ function CountWords(props: {
 	/** What is said once every case is judged. */
 	whole: string;
 	picked: number;
+	/** What a verdict counts those judged as: cases of one thread once. */
+	threads: number;
 	onUntried: () => void;
 }) {
-	const { stands, version, picked } = props;
+	const { stands, version, picked, threads } = props;
 	const judged = casesIn(stands, "judged");
 	if (judged === stands.length) return props.whole;
+	const isStillCounted = (
+		["in this wave", "replayed", "not judged"] as const
+	).some((stand) => stands.includes(stand));
 	const counted = (
 		["judged", "in this wave", "replayed", "not judged"] as const
 	).flatMap((stand) => {
 		const count = casesIn(stands, stand);
 		return count
 			? [
-					`${count} ${standWords(stand, version)}${stand === "judged" && picked && !stands.includes("in this wave") && !stands.includes("replayed") ? `, ${ofThemPicked(picked, judged)}` : ""}`,
+					`${count} ${standWords(stand, version)}${stand === "judged" && !isStillCounted && threads < judged ? `, counted as ${threads}` : ""}${stand === "judged" && picked && !stands.includes("in this wave") && !stands.includes("replayed") ? `, ${ofThemPicked(picked, judged)}` : ""}`,
 				]
 			: [];
 	});
@@ -659,6 +664,7 @@ export function CaseList(props: {
 							version={b}
 							whole={`${countedWordsOf(caseCount, picked.length, props.threads)}${replaysWordsOf(counted)}`}
 							picked={picked.length}
+							threads={props.threads}
 							onUntried={() =>
 								list.current
 									?.querySelector('[data-component="UntriedCase"]')

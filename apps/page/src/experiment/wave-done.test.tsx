@@ -178,3 +178,18 @@ test("the head's line says it with what to tell the agent; what goes on comes fi
 		haltedBy("v3 stopped, its server left", "gbench try v3", "agent"),
 	).toBe(" Stopped its server left ");
 });
+
+test("judged cases taken out of the list since: the result is on those left, in every way it can have gone", () => {
+	const judgedTakenOut = ["third-late-parcel", "gift-wrap"];
+	const whatOf = (stands: CaseStand[], standing: CriterionStanding) =>
+		waveDone(judgedOn(stands, [standing], { judgedTakenOut }))?.what;
+	expect(whatOf(standsOf(6, 0), "better")).toBe(
+		"Done: v3 is better, on all 6 cases left in the list.",
+	);
+	expect(whatOf(standsOf(2, 4), "no clear difference")).toContain(
+		"on 2 of 6 cases left in the list, ",
+	);
+	expect(waveDone(judgedOn(standsOf(6, 0), ["better"]))?.what).toBe(
+		"Done: v3 is better, on all 6 cases.",
+	);
+});

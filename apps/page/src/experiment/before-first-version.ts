@@ -4,6 +4,7 @@ import type {
 	ExperimentSetup,
 	OverviewExperiment,
 	OverviewVersion,
+	RunListing,
 } from "@graph-bench/contracts";
 import { CENT, countOf, estimateOf } from "../lib/amount-words";
 import { casesWithNoRun, NO_RUN } from "./listed-cases";
@@ -78,20 +79,68 @@ export const judgedWordsOf = ({
 	`judged on ${cases || recorded} of ${countOf(recorded, "case")}`;
 
 /** Cases of the list wait for the run that fills them, before anything is replayed. */
-function runsToCome(experiment: OverviewExperiment): GoingOn | undefined {
-	const { recorded, everyCase, cases } = experiment;
-	const open = casesWithNoRun(experiment);
-	if (!open.length || cases) return undefined;
+function runsToCome(
+	experiment: OverviewExperiment,
+	newestRuns: readonly RunListing[],
+): GoingOn | undefined {
+	const { recorded, everyCase } = experiment;
+	if (!isFillingCases(experiment)) return undefined;
+	const what = "Next: a run for each case";
+	const listed = countOf(everyCase.length, "case");
+	if (!recorded) {
+		const since = runsSinceOpened(experiment, newestRuns);
+		return {
+			what,
+			far: since
+				? `${listed} in the list. ${since} recorded since it opened, none named yet: your agent names them.`
+				: `${listed} in the list, ${NO_RUN}.`,
+			row: `${listed}, ${NO_RUN}`,
+		};
+	}
+	const filled = `${recorded} of ${listed} ${recorded === 1 ? "has" : "have"}`;
+	const open = casesWithNoRun(experiment).map((each) => each.case);
 	return {
-		what: "Next: a run for each case",
-		far: recorded
-			? `${recorded} of ${everyCase.length} cases have one. No run yet: ${namesOf(open.map((each) => each.case))}.`
-			: `${countOf(everyCase.length, "case")} in the list, ${NO_RUN}.`,
-		row: recorded
-			? `${recorded} of ${everyCase.length} cases have a run`
-			: `${countOf(everyCase.length, "case")}, ${NO_RUN}`,
+		what,
+		far: `${filled} one. No run yet: ${namesOf(open)}.${budgetToCome(experiment)}`,
+		row: `${filled} a run`,
 	};
 }
+
+/** Cases still wait for their run and nothing was asked of the others. */
+const isFillingCases = (experiment: OverviewExperiment): boolean =>
+	!experiment.cases && casesWithNoRun(experiment).length > 0;
+
+/** The bench gives its newest runs, never more than these. */
+const RUNS_GIVEN = 20;
+
+/** `9 runs`: those of its graph that came in since it opened, before any replay of its own; none, nothing. */
+function runsSinceOpened(
+	{ step, at }: OverviewExperiment,
+	newestRuns: readonly RunListing[],
+): string | undefined {
+	const [graph] = step.split("/");
+	const since = newestRuns.filter(({ startedAt }) => startedAt >= at);
+	const count = since.filter(({ graphId }) => graphId === graph).length;
+	const isMore = since.length >= RUNS_GIVEN;
+	return count
+		? `${isMore ? "At least " : ""}${countOf(count, "run")}`
+		: undefined;
+}
+
+/** ` Then a budget: about $0.02 for these 2 cases so far.`: the price of all of them is known once each has its run. */
+function budgetToCome({ yourTurn }: OverviewExperiment): string {
+	if (yourTurn?.kind !== "budget") return "";
+	return ` Then a budget${pricedWords(yourTurn, " so far")}.`;
+}
+
+/** `: about $0.02 for these 3 cases`. */
+const pricedWords = (
+	{ cases, dollars }: { cases: number; dollars?: number },
+	soFar = "",
+): string =>
+	dollars === undefined
+		? ""
+		: `: ${dollars < CENT ? "" : "about "}${estimateOf(dollars)} for ${cases === 1 ? "this case" : `these ${countOf(cases, "case")}`}${soFar}`;
 
 /** `refund-refused, long-document and 4 more`: a line has room for three. */
 function namesOf(names: readonly string[]): string {
@@ -114,15 +163,11 @@ function personsTurn(
 			// it is asked for only while no run fills a case
 			row: `${NO_RUN}, waiting for your yes`,
 		};
-	const { cases, dollars, isSpent } = yourTurn;
+	const { isSpent } = yourTurn;
 	return {
 		isYourTurn: true,
 		what: `Tell your agent how much ${isSpent ? "more " : ""}it may spend.`,
-		far: `Replays run your app again and cost money${
-			dollars === undefined
-				? ""
-				: `: ${dollars < CENT ? "" : "about "}${estimateOf(dollars)} for ${cases === 1 ? "this case" : `these ${countOf(cases, "case")}`}`
-		}.`,
+		far: `Replays run your app again and cost money${pricedWords(yourTurn)}.`,
 		// how much is the person's to write
 		ask: { sentence: "You may spend up to $… to replay the original" },
 		row: `${waiting}, waiting for a budget`,
@@ -147,6 +192,13 @@ export function personsTurnIn(
 	experiment: OverviewExperiment,
 ): GoingOn | undefined {
 	const { yourTurn, stage, cases, recorded } = experiment;
+	// a first budget keeps nothing waiting while cases have no run
+	if (
+		yourTurn?.kind === "budget" &&
+		!yourTurn.isSpent &&
+		isFillingCases(experiment)
+	)
+		return undefined;
 	if (yourTurn)
 		return personsTurn(
 			yourTurn,
@@ -199,7 +251,10 @@ export function endedWords(
 
 /** Said until a first version is judged, while nothing is at work on it and nobody's turn is awaited: there
  * is always something, so that the line never leaves. */
-export function beforeFirstResult(experiment: OverviewExperiment): GoingOn {
+export function beforeFirstResult(
+	experiment: OverviewExperiment,
+	newestRuns: readonly RunListing[] = [],
+): GoingOn {
 	if (!experiment.n && !experiment.at)
 		return {
 			isYourTurn: true,
@@ -217,7 +272,7 @@ export function beforeFirstResult(experiment: OverviewExperiment): GoingOn {
 	const { recorded, questions, cases } = experiment;
 	// with no rubric a version may come next too, the original replayed alone
 	const nextToCome = questions.length ? experiment.nextToCome : undefined;
-	const toCome = runsToCome(experiment);
+	const toCome = runsToCome(experiment, newestRuns);
 	if (toCome) return toCome;
 	if (!recorded)
 		return {
@@ -280,8 +335,8 @@ function originalAtRest(experiment: OverviewExperiment): GoingOn {
 				? countOf(fresh, "new case")
 				: countOf(recorded, "case");
 		return {
-			what: waiting,
-			far: "not replayed yet",
+			what: "Next: the original's replays",
+			far: `${waiting} not replayed yet: ${waiting.startsWith("1 ") ? "it" : "each"} is run again through your app as it is today.`,
 			row: `${waiting}, not replayed yet`,
 		};
 	}

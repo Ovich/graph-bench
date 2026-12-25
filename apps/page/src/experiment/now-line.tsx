@@ -5,6 +5,7 @@ import type {
 	NowDoing,
 	OverviewExperiment,
 	OverviewVersion,
+	RunListing,
 } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
 import { useNow } from "../lib/clock";
@@ -19,6 +20,7 @@ import {
 	personsTurnIn,
 	stoppedByAgents,
 } from "./before-first-version";
+import { useExperimentsInstance } from "./instance-context";
 import { standsOnRuns } from "./listed-cases";
 import { useAskFor } from "./more-cases";
 import { leftForJudgeIn, workIn } from "./now-doing";
@@ -144,7 +146,11 @@ function doneIn(experiment: OverviewExperiment): GoingOn | undefined {
 }
 
 /** There is always something to say, so that the line never leaves (runs-cases-waves#D36). */
-export function goingOnIn(experiment: OverviewExperiment): GoingOn {
+export function goingOnIn(
+	experiment: OverviewExperiment,
+	/** The newest recorded, for those that came in while its cases have no run. */
+	newestRuns?: readonly RunListing[],
+): GoingOn {
 	if (experiment.phase !== "running")
 		return endedWords(experiment, waveDone(experiment));
 	const work = atWork(experiment);
@@ -153,7 +159,8 @@ export function goingOnIn(experiment: OverviewExperiment): GoingOn {
 	if (turn) return turn;
 	const left = leftForJudge(experiment);
 	if (left) return left;
-	if (isBeforeFirstResult(experiment)) return beforeFirstResult(experiment);
+	if (isBeforeFirstResult(experiment))
+		return beforeFirstResult(experiment, newestRuns);
 	return (
 		stoppedByAgents(experiment) ??
 		doneIn(experiment) ??
@@ -170,6 +177,8 @@ interface NowLineProps {
 	/** The version open: the line speaking of another one ends in the way to that one. */
 	shown?: string | undefined;
 	onVersion?: (name: string) => void;
+	/** The experiment that opened after this one, which ended, and the way to it. */
+	next?: { n: number; onGo: () => void } | undefined;
 }
 
 export const NowLine = (props: NowLineProps) =>
@@ -184,8 +193,8 @@ const Ticking = (props: NowLineProps) => (
 );
 
 function GoingOnWords(props: NowLineProps & { now: number }) {
-	const { offered, shown } = props;
-	const goingOn = goingOnIn(props.experiment);
+	const { offered, shown, next } = props;
+	const goingOn = goingOnIn(props.experiment, useExperimentsInstance()?.runs);
 	const { far, since, isYourTurn, ask, version: spokenOf } = goingOn;
 	const other = offered ?? (shown && spokenOf !== shown ? spokenOf : undefined);
 	// said once, the way to it beside its count and its clock
@@ -215,6 +224,14 @@ function GoingOnWords(props: NowLineProps & { now: number }) {
 						onClick={() => props.onVersion?.(other)}
 					>
 						go to {other}
+					</button>
+				</span>
+			)}
+			{next && (
+				<span className="now-started" data-testid="experiment-opened">
+					exp:{next.n} has opened{" "}
+					<button type="button" className="xp-link" onClick={next.onGo}>
+						go to exp:{next.n}
 					</button>
 				</span>
 			)}

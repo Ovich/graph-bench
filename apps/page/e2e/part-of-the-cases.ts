@@ -111,6 +111,8 @@ interface Moment {
 	v3?: Tried;
 	/** The list's names and what each should show; those past `cases` have no run yet. */
 	named?: readonly (readonly [name: string, shows: string])[];
+	/** Judged, and their lines taken out of the file since. */
+	takenOut?: string[];
 	/** What a case of it took. */
 	perCase?: OverviewVersion["perCase"];
 }
@@ -282,7 +284,7 @@ const timed = (
 function versionOf(
 	name: string,
 	why: string,
-	{ cases, named, perCase }: Moment,
+	{ cases, named, perCase, takenOut }: Moment,
 	tried: Tried,
 	result: number,
 ): OverviewVersion {
@@ -317,6 +319,7 @@ function versionOf(
 		...(tried.against ? { against: tried.against } : {}),
 		waves,
 		...(perCase ? { perCase } : {}),
+		...(takenOut ? { judgedTakenOut: takenOut } : {}),
 		...(round ? { inRound: round.cases.map(caseNamed) } : {}),
 		...(progress ? { progress } : {}),
 		stage: round?.isWithJudges
@@ -407,7 +410,7 @@ const recordedAt = (at: number) => ({
 });
 
 function detailOf(
-	{ cases }: Moment,
+	{ cases, takenOut }: Moment,
 	n: number,
 	name: string,
 	why: string,
@@ -504,6 +507,9 @@ function detailOf(
 						b: name,
 						pairs: tried.apart?.replays ?? went.length * REPLAYS,
 						verdicts: verdictsOf(tried),
+						...(takenOut
+							? { judgedTakenOut: takenOut, byChance: undefined }
+							: {}),
 					},
 				}
 			: {}),
@@ -668,6 +674,19 @@ export const MOMENTS: Record<string, Moment> = {
 			["long-document", "40 pages, two languages"],
 		],
 		v1: first,
+		perCase,
+	},
+	"taken-out": {
+		question: "Two judged cases taken out of the list",
+		cases: 6,
+		v1: {
+			went: Array.from({ length: 6 }, (_, at) => [
+				at,
+				at % 3 ? "better" : "mostly",
+			]),
+			standing: "better",
+		},
+		takenOut: ["third-late-parcel", "gift-wrap"],
 		perCase,
 	},
 	sixty: {

@@ -796,6 +796,38 @@ test("on few cases the bench's sentence stands between the stage and the questio
 	expect(opened()).not.toContain("few-cases");
 });
 
+test("judged cases taken out of the list are said by name over the verdict, and on its word in the list", () => {
+	const names = ["third-late-parcel", "gift-wrap"];
+	const said =
+		"2 judged cases taken out of the list: third-late-parcel, gift-wrap";
+	const { comparison } = detail;
+	if (!comparison) throw new Error("the fixture has a comparison");
+	const html = renderToStaticMarkup(
+		<Opened
+			read={{
+				...detail,
+				comparison: { ...comparison, judgedTakenOut: names },
+			}}
+		/>,
+	);
+	expect(html.indexOf(said)).toBeGreaterThan(html.indexOf("StageSteps"));
+	expect(html.indexOf(said)).toBeLessThan(html.indexOf("CriterionGrid"));
+	expect(renderToStaticMarkup(<Opened read={detail} />)).not.toContain(
+		"taken out",
+	);
+	const taken = {
+		...experiment,
+		versions: experiment.versions.map((each) =>
+			each.original ? each : { ...each, judgedTakenOut: names },
+		),
+	};
+	expect(
+		renderToStaticMarkup(
+			<VersionList experiment={taken} onPlace={() => {}} onShown={() => {}} />,
+		),
+	).toContain(said);
+});
+
 test("a question read otherwise against another version has a mark that goes there; none where both agree", () => {
 	const worse: CriterionVerdict = { ...tone, standing: "worse" };
 	const html = renderToStaticMarkup(

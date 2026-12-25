@@ -57,10 +57,10 @@ import { decidingFirst, questionsOf, verdictsOf } from "./questions";
 import { HaltWords } from "./stage";
 import { finalStepOf, isAskedAt } from "./steps";
 import { Tag } from "./verdict-parts";
-import { placeOf, VersionsPanel } from "./version-list";
+import { openingPlaceOf, placeOf, VersionsPanel } from "./version-list";
 import { VersionMenu } from "./version-menu";
 import { CloseButton, Steps, VersionPanel } from "./version-panel";
-import { useVersionStarted } from "./version-started";
+import { useNextOpened, useVersionStarted } from "./version-started";
 import { waveOf } from "./wave-segments";
 import "./experiment-page.css";
 import { Loading } from "../lib/loading";
@@ -298,9 +298,11 @@ export function ExperimentPage(props: {
 	experiment: OverviewExperiment;
 	place: ExperimentPlace;
 	liveSeq: number;
+	/** The newest experiment, where it opened after this one ended. */
+	next?: OverviewExperiment | undefined;
 	onAddress: (address: string) => void;
 }) {
-	const { experiment, onAddress } = props;
+	const { experiment, next, onAddress } = props;
 	/** Opened at its own address before any version: on the original, and still so as the first one joins, until the person
 	 * goes elsewhere (runs-cases-waves#D18). */
 	const [opensItself, setOpensItself] = useState(
@@ -436,16 +438,19 @@ export function ExperimentPage(props: {
 	const openByName = (its: string) =>
 		openVersion({ experiment: experiment.n, version: its });
 	const wentAt = useRef(Number.NEGATIVE_INFINITY);
-	const offered = useVersionStarted(
-		experiment,
-		name,
-		() => caseOpen !== undefined || isTextField(document.activeElement),
-		(started) => {
-			wentAt.current = performance.now();
-			nextIsAnEntry();
-			openByName(started);
-		},
-	);
+	const isReading = () =>
+		caseOpen !== undefined || isTextField(document.activeElement);
+	const goToNext = () =>
+		next && onAddress(experimentAddressOf(openingPlaceOf(next)));
+	useNextOpened(experiment, next?.n, isReading, () => {
+		nextIsAnEntry();
+		goToNext();
+	});
+	const offered = useVersionStarted(experiment, name, isReading, (started) => {
+		wentAt.current = performance.now();
+		nextIsAnEntry();
+		openByName(started);
+	});
 	const closeDeepest = () => {
 		const above = placeAbove(place);
 		return above ? goTo(above) : onAddress("");
@@ -699,6 +704,7 @@ export function ExperimentPage(props: {
 				offered={offered}
 				shown={name}
 				onVersion={openByName}
+				next={next && { n: next.n, onGo: goToNext }}
 			/>
 			<div
 				className="xp-panels"

@@ -62,6 +62,7 @@ function Listed(props: {
 	untried?: UntriedCase[];
 	inRound?: string[];
 	picked?: true;
+	threads?: number;
 }) {
 	const { b = "v1", inRound } = props;
 	const cases = ["r1", "r2", "r3", "r4"].map((name) =>
@@ -76,7 +77,7 @@ function Listed(props: {
 		<CaseList
 			pairs={props.pairs ?? pairs}
 			cases={cases}
-			threads={4}
+			threads={props.threads ?? 4}
 			stands={props.stands}
 			everyCase={EVERY}
 			inRound={inRound}
@@ -150,6 +151,19 @@ test("judged on every case: their count, those picked said", () => {
 	const own = renderToStaticMarkup(<Listed stands={all} picked />);
 	expect(textOf(own)).toContain("4 cases, 1 of them picked · 1 replay each");
 	expect(own).not.toContain("not tried");
+});
+
+test("judged on some of the cases, those of one thread counted once, as over all of them; not while others are on their way", () => {
+	const part: CaseStand[] = ["judged", "judged", "not tried", "not tried"];
+	const wordsOf = (stands: CaseStand[], threads: number) =>
+		textOf(
+			renderToStaticMarkup(<Listed stands={stands} threads={threads} picked />),
+		);
+	expect(wordsOf(part, 1)).toContain(
+		"2 judged, counted as 1, 1 of them picked · 2 not tried by v1",
+	);
+	expect(wordsOf(part, 2)).not.toContain("counted as");
+	expect(wordsOf(STANDS, 1)).not.toContain("counted as");
 });
 
 test("each square says whose case it is and how it stands", () => {

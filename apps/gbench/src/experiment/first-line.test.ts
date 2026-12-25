@@ -27,7 +27,6 @@ const { goingOnIn } = (await import(
 )) as {
 	goingOnIn: (
 		experiment: OverviewExperiment,
-		now: number,
 	) => { what: string; far: string; row?: string } | undefined;
 };
 
@@ -41,7 +40,7 @@ function said(shop: Shop) {
 	const look = () => {
 		const [experiment] = Overview.of(shop.records).experiments;
 		if (!experiment) return;
-		const its = goingOnIn(experiment, Date.now());
+		const its = goingOnIn(experiment);
 		const isFirst = experiment.versions.length === 1;
 		const words =
 			its && (its.row || !isFirst)
@@ -78,7 +77,7 @@ test("opened, its cases filled, replayed, the rubric written, judged, v1 tried a
 	shop.record(12);
 	await shop.start();
 	expect(page.pause()).toBe(
-		"12 cases not replayed yet (12 cases, not replayed yet)",
+		"Next: the original's replays 12 cases not replayed yet: each is run again through your app as it is today. (12 cases, not replayed yet)",
 	);
 	await page.during(shop.tryIt("original", { cases: "3" }));
 	expect(page.pause()).toStartWith("Next: the rubric");

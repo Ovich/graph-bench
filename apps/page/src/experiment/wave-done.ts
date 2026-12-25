@@ -50,7 +50,7 @@ export function waveDone(experiment: OverviewExperiment): WaveDone | undefined {
 	const noRun = casesWithNoRun(experiment).length;
 	const judged = casesIn(stands, "judged");
 	if (!last || !judged) return undefined;
-	const { name, against } = last.version;
+	const { name, against, judgedTakenOut } = last.version;
 	const than = against ? ` than ${against}` : "";
 	const beside = against ? ` against ${against}` : "";
 	const words = last.verdicts.map(questionWordOf);
@@ -66,14 +66,15 @@ export function waveDone(experiment: OverviewExperiment): WaveDone | undefined {
 				? "on the one case"
 				: `on all ${judged} cases`
 			: `on ${judged} of ${countOf(stands.length, "case")}`;
+	const onLeft = `${on}${judgedTakenOut?.length ? " left in the list" : ""}`;
 	const what =
 		isBetter && isWorse
-			? `${name} is better${than} on ${better} ${better === 1 ? "criterion" : "criteria"} and worse on ${worse}, ${on}`
+			? `${name} is better${than} on ${better} ${better === 1 ? "criterion" : "criteria"} and worse on ${worse}, ${onLeft}`
 			: isBetter
-				? `${name} is better${than}, ${on}`
+				? `${name} is better${than}, ${onLeft}`
 				: isWorse
-					? `${name} is worse${than}, ${on}`
-					: `${name}${beside} ${on}, ${words.includes("can't tell") ? "can't tell" : "the same"}`;
+					? `${name} is worse${than}, ${onLeft}`
+					: `${name}${beside} ${onLeft}, ${words.includes("can't tell") ? "can't tell" : "the same"}`;
 	const isGain = isBetter && !isWorse;
 	const others = open === 1 ? "the other case" : `the other ${open} cases`;
 	// all of it judged: what is open to do, whatever it came to

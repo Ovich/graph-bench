@@ -4,6 +4,7 @@
 import {
 	decisionWords,
 	type ExperimentStage,
+	judgedTakenOutWords,
 	noneWordsOf,
 	type OverviewExperiment,
 	type OverviewVerdict,
@@ -138,7 +139,15 @@ export function ResultWord({ experiment, version }: Shown) {
 	}
 	const { word, mark, tone } = resultOf(verdict);
 	return (
-		<Tag tone={tone} title={toldOf(verdict)}>
+		<Tag
+			tone={tone}
+			title={[
+				toldOf(verdict),
+				...(version.judgedTakenOut?.length
+					? [judgedTakenOutWords(version.judgedTakenOut)]
+					: []),
+			].join("\n")}
+		>
 			{[mark, word].filter(Boolean).join(" ")}
 		</Tag>
 	);

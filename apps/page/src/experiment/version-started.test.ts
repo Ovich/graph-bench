@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test";
 import type { OverviewExperiment } from "@graph-bench/contracts";
 import { experiment, versionNamed } from "./experiment.fixture";
-import { startedSince, versionsThere } from "./version-started";
+import { goesOver, startedSince, versionsThere } from "./version-started";
 
 const withVersions = (...names: string[]): OverviewExperiment => ({
 	...experiment,
@@ -67,4 +67,19 @@ test("two started between two reads: the last one; one refused before it began i
 	expect(startedSince(five, versionsThere(three), onV3).opens).toBe("v5");
 	const { seen } = startedSince(four, versionsThere(three), reading);
 	expect(startedSince(three, seen, onV3).seen.offered).toBeUndefined();
+});
+
+test("from one that ended with nothing tried the page goes over to the next; not from one with something to look at, nor while something is read, nor opened once it had ended", () => {
+	const seen = { wasRunning: true, isReading: false };
+	const ended = {
+		...withVersions(),
+		phase: "ended" as const,
+		cases: 0,
+	};
+	expect(goesOver(ended, seen)).toBe(true);
+	expect(goesOver({ ...ended, phase: "running" }, seen)).toBe(false);
+	expect(goesOver({ ...ended, cases: 3 }, seen)).toBe(false);
+	expect(goesOver({ ...three, phase: "ended", cases: 0 }, seen)).toBe(false);
+	expect(goesOver(ended, { ...seen, isReading: true })).toBe(false);
+	expect(goesOver(ended, { ...seen, wasRunning: false })).toBe(false);
 });
