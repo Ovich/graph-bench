@@ -1,10 +1,7 @@
 // The left menu: Runs first, the switch that records them under it, then Experiments and Call labs; one quiet line for the
 // servers; its width the person's.
 import { expect, test } from "bun:test";
-import type {
-	AgentServerState,
-	GraphState,
-} from "@graph-bench/contracts";
+import type { AgentServerState, GraphState } from "@graph-bench/contracts";
 import { widthByKey, widthIn } from "./menu-width";
 import { railDrawn } from "./rail.fixture";
 
