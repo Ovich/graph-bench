@@ -147,11 +147,12 @@ export function CostTool(props: {
 	const scale = useMemo(
 		() =>
 			Math.max(
+				0,
 				...rows.map(worthOf),
 				...(isByNode
 					? (totals?.perNode ?? []).map(({ cost }) => cost ?? 0)
 					: []),
-			) || 1,
+			),
 		[rows, isByNode, totals],
 	);
 	const decimals = decimalsOf(rows.map(({ row }) => row.cost));
@@ -331,7 +332,8 @@ function CostInTime(props: {
 
 const CostHead = (props: { scale: number; ofRun?: boolean }) => (
 	<>
-		<span>dollars, 0 to {dollarsOf(props.scale)}</span>
+		{/* with no call priced there is nothing to scale */}
+		<span>dollars{props.scale > 0 && `, 0 to ${dollarsOf(props.scale)}`}</span>
 		<span className="r">cost</span>
 		<span
 			className="r cost-share"
