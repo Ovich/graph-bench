@@ -24,6 +24,7 @@ import {
 interface CachePricer {
 	ofCall(call: CallRecord): CacheCall["cost"];
 	ofWrite(call: CallRecord): number | null;
+	ofMissed(call: CallRecord, tokens: number): number | null;
 	effectOf(call: CallRecord): { saved: number; onWrites: number } | null;
 	minimumOf(call: CallRecord): number | null;
 }
@@ -200,9 +201,9 @@ function sharedWriteOf(
 		return { tokens, share: 1, approximate: false };
 	const first = written[0] as (typeof written)[number];
 	const from = entry.prefixes[entry.prefixes.indexOf(first) - 1]?.blocks ?? 0;
-	const chars = (to: number) =>
-		sumOf(entry.blocks.slice(from, to).map((block) => block.chars));
-	const share = chars(shared.blocks) / Math.max(1, chars(last.blocks));
+	const share =
+		charsOf(entry, from, shared.blocks) /
+		Math.max(1, charsOf(entry, from, last.blocks));
 	return { tokens: Math.round(tokens * share), share, approximate: true };
 }
 
@@ -212,24 +213,26 @@ interface CauseScene {
 	minimum: number | null;
 }
 
-/** The longest earlier prefix still whole in this request, carried before,, whose every carrier's lifetime was over at this send. */
-function expired({ entry, around }: CauseScene): boolean {
+/** The longest earlier prefix still whole in this request, carried before,, whose every carrier's lifetime was over at this send: its last carrier, and its blocks. */
+function expired({ entry, around }: CauseScene) {
 	const sentAt = entry.sentAt;
-	if (sentAt === null) return false;
-	for (const hash of entry.hashes.toReversed()) {
+	if (sentAt === null) return undefined;
+	for (const [at, hash] of [...entry.hashes.entries()].reverse()) {
 		const carriers = around
 			.carrying(entry.call.model, hash)
 			.filter((other) => isEarlier(other, entry, around));
-		if (carriers.length > 0)
-			return carriers.every((other) =>
+		const isOver = () =>
+			carriers.every((other) =>
 				other.prefixes.every(
 					(carried) =>
 						carried.hash !== hash ||
 						(other.sentAt ?? 0) + carried.lifetimeMs < sentAt,
 				),
 			);
+		const last = carriers.at(-1);
+		if (last) return isOver() ? { last, blocks: at + 1 } : undefined;
 	}
-	return false;
+	return undefined;
 }
 
 /** Both say their parallel copy, in this run (every run gives its copies new ids), and it differs. */
@@ -328,7 +331,7 @@ function firstWrite({ entry, around }: CauseScene): boolean {
 
 /** D15's order: the causes the developer can act on first; "first write" is not a miss. */
 const WRITTEN_CAUSES: [Cause, (scene: CauseScene) => boolean][] = [
-	["the prefix expired", expired],
+	["the prefix expired", (scene) => expired(scene) !== undefined],
 	["an earlier block changed", earlierBlockChanged],
 	["first write of this prefix", firstWrite],
 ];
@@ -367,6 +370,36 @@ function causeOf(scene: CauseScene, outcome: Outcome): Cause | null {
 				? "below the model's minimum"
 				: "unexplained";
 	}
+}
+
+const charsOf = (entry: ProjectCall, from: number, to: number) =>
+	sumOf(entry.blocks.slice(from, to).map((block) => block.chars));
+
+/**
+ * The tokens the call wrote that an earlier one had put in the cache: all it holds in common with a parallel writer; else
+ * what the earlier call left there, whole when a block changed before it, as far as this request goes on alike when it
+ * expired (by characters, where that is inside its prefix).
+ */
+function missedOf(
+	scene: CauseScene,
+	cause: Cause | null,
+	parallel: ProjectCall[] | undefined,
+): number {
+	const { entry, around } = scene;
+	if (parallel) return sharedWriteOf(entry, parallel, around).tokens;
+	const over = cause === "the prefix expired" ? expired(scene) : undefined;
+	const earlier =
+		over?.last ??
+		(cause === "an earlier block changed" ? previousOf(scene) : undefined);
+	if (!earlier) return 0;
+	const whole = lastPrefix(earlier)?.blocks ?? 0;
+	const share = over
+		? charsOf(earlier, 0, over.blocks) / Math.max(1, charsOf(earlier, 0, whole))
+		: 1;
+	const left = (earlier.usage.read + earlier.usage.written) * share;
+	return Math.round(
+		Math.min(entry.usage.written, Math.max(0, left - entry.usage.read)),
+	);
 }
 
 /** D17, as found in the call's visible markers. */
@@ -456,6 +489,11 @@ export function cacheRunOf(
 				cause === "an earlier block changed"
 					? changedBlockOf(scene)
 					: undefined;
+			const missed = missedOf(
+				scene,
+				cause,
+				groups.find((group) => group.indexOf(entry) > 0),
+			);
 			return {
 				call: numberOf(entry),
 				path: entry.call.path,
@@ -487,6 +525,9 @@ export function cacheRunOf(
 				timing: timingOf(entry),
 				cost: pricer.ofCall(entry.call),
 				split: entry.usage.split,
+				...(missed
+					? { missed, missedCost: pricer.ofMissed(entry.call, missed) }
+					: {}),
 			};
 		});
 	const doubleWrites: DoubleWrite[] = followedLive
@@ -502,6 +543,10 @@ export function cacheRunOf(
 				const approximate = writes.some((write) => write.approximate);
 				return {
 					calls: group.map(numberOf),
+					addresses: group.map(
+						(entry) =>
+							`${entry.run.graphId}/${entry.run.name}/${numberOf(entry)}`,
+					),
 					prefixTokens: writes[0]?.tokens ?? 0,
 					writtenTwice: sumOf(writes.slice(1).map((write) => write.tokens)),
 					cost: priced.length ? sumOf(priced) : null,

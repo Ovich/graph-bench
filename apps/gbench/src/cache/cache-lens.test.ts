@@ -50,12 +50,14 @@ test("a double write says what the calls wrote in common, and gives no advice", 
 			doubleWrites: [
 				{
 					calls: ["0002", "0003"],
+					addresses: [],
 					prefixTokens: 3422,
 					writtenTwice: 3422,
 					cost: 0.000433,
 				},
 				{
 					calls: ["0004", "0005", "0006"],
+					addresses: [],
 					prefixTokens: 900,
 					writtenTwice: 1800,
 					cost: null,

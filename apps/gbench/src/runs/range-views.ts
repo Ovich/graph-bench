@@ -1,5 +1,6 @@
 // What each view of a range reads of a run: today's reading of it, its long values cut to what a line shows.
 import type {
+	CacheCall,
 	CallRow,
 	ChannelSchemaItem,
 	DiffShape,
@@ -198,6 +199,79 @@ const cost: ViewOf<"cost"> = () => ({
 	},
 });
 
+const sumOf = (values: (number | null | undefined)[]) =>
+	values.reduce<number>((sum, each) => sum + (each ?? 0), 0);
+
+/** The dollars of those that have a price; null when none has. */
+const dollarsOf = (values: (number | null | undefined)[]) =>
+	values.some((each) => typeof each === "number") ? sumOf(values) : null;
+
+/** What calls read, wrote and did neither with, and the share read. */
+const tokensOf = (calls: CacheCall[]) => {
+	const read = sumOf(calls.map((call) => call.read));
+	const input = sumOf(calls.map((call) => call.input));
+	return {
+		share: input > 0 ? read / input : null,
+		read,
+		written: sumOf(calls.map((call) => call.written)),
+		plain: sumOf(calls.map((call) => call.plain)),
+	};
+};
+
+const cache: ViewOf<"cache"> = () => ({
+	rowsOf: ({ cache: its, rows }) => {
+		const calledOf = new Map(rows.map((row) => [row.number, row.nestedRun]));
+		if (!its?.calls.length) return [];
+		return [
+			{
+				...its,
+				calls: its.calls.map((call) => {
+					const nestedRun = calledOf.get(call.call);
+					return { ...call, ...(nestedRun ? { nestedRun } : {}) };
+				}),
+			},
+		];
+	},
+	linesOf: ({ calls }) => calls.length,
+	nothingOf: NO_MODEL_CALL,
+	totalsOf: (of) => {
+		const runs = of.flatMap(({ rows }) => rows);
+		const calls = of.flatMap(({ read, rows }) =>
+			rows.flatMap((row) =>
+				row.calls.map((call) => ({
+					call,
+					graphId: graphOf(call.nestedRun, read),
+				})),
+			),
+		);
+		const byNode = Map.groupBy(calls, ({ graphId, call }) =>
+			[graphId, ...call.path].join("/"),
+		);
+		return {
+			...tokensOf(calls.map(({ call }) => call)),
+			saved: dollarsOf(runs.map((run) => run.saved)),
+			onWrites: dollarsOf(runs.map((run) => run.onWrites)),
+			perNode: [...byNode.values()]
+				.map((of) => {
+					const its = of.map(({ call }) => call);
+					return {
+						graphId: of[0]?.graphId ?? "",
+						path: its[0]?.path ?? [],
+						calls: its.length,
+						...tokensOf(its),
+						missed: sumOf(its.map((call) => call.missed)),
+						missedCost: dollarsOf(its.map((call) => call.missedCost)),
+						cost: dollarsOf(its.map((call) => call.cost.cost)),
+					};
+				})
+				.sort(
+					(a, b) =>
+						(b.missedCost ?? 0) - (a.missedCost ?? 0) || b.missed - a.missed,
+				),
+		};
+	},
+});
+
 const store: ViewOf<"store"> = (records) => ({
 	rowsOf: (read) => {
 		const kept = runStoreOf(records, read.facts);
@@ -262,5 +336,6 @@ export const VIEWS: { [View in RangeView]?: ViewOf<View> } = {
 		nothingOf: NO_MODEL_CALL,
 	}),
 	cost,
+	cache,
 	store,
 };

@@ -3,6 +3,8 @@
 // reads only the runs that moved, and those whose cache the moved ones may explain. A long range is read in slices, so a
 // command never waits for it (rule 0f).
 import {
+	type CacheCall,
+	type CacheRun,
 	type CallRow,
 	type RangeRun,
 	shownStatusOf,
@@ -39,6 +41,8 @@ export interface RangeRunRead {
 	/** Every run it called, at any depth, oldest first. */
 	nested: RunFacts[];
 	rows: CallRow[];
+	/** Its cache as last read, each call's blocks joined between its markers. */
+	cache?: CacheRun;
 	/** Each view's rows as last read, with the run's stamp they were read at. */
 	views: Map<string, { stamp: string; rows: unknown[] }>;
 	/** The read that last found something of it moved. */
@@ -174,6 +178,29 @@ function labCallsOf(records: RecordsReader): Map<string, Set<string>> {
 		calls.set(run, (calls.get(run) ?? new Set()).add(source.address));
 	}
 	return calls;
+}
+
+/** A call's blocks up to each marker as one, at the marker's address: the bar's places and lengths are the same. */
+function joinedBlocksOf(call: CacheCall): CacheCall {
+	const ends = [
+		...new Set([
+			...call.markers.map(({ block }) => block),
+			call.blocks.length - 1,
+		]),
+	].sort((a, b) => a - b);
+	return {
+		...call,
+		blocks: ends.flatMap((end, at) => {
+			const last = call.blocks[end];
+			const joined = call.blocks.slice((ends[at - 1] ?? -1) + 1, end + 1);
+			const chars = joined.reduce((sum, { chars }) => sum + chars, 0);
+			return last ? [{ ...last, chars }] : [];
+		}),
+		markers: call.markers.map((marker) => ({
+			...marker,
+			block: ends.indexOf(marker.block),
+		})),
+	};
 }
 
 /** One read of a range: what moved since the last is read, the rest is as kept. */
@@ -416,6 +443,7 @@ class RangeReading {
 		);
 		for (const each of stale) {
 			const cache = cacheOf(each.facts);
+			each.cache = { ...cache, calls: cache.calls.map(joinedBlocksOf) };
 			each.rows = Calls.withFacts(each.plain, Cache.factsIn(cache));
 			each.prices = this.prices;
 			const run = {
@@ -426,7 +454,7 @@ class RangeReading {
 				stamp: "",
 			};
 			const stamp = Bun.hash(
-				JSON.stringify([run, each.rows, each.moves]),
+				JSON.stringify([run, each.rows, each.cache, each.moves]),
 			).toString(36);
 			if (stamp !== each.run.stamp) each.movedAt = this.at;
 			each.run = { ...run, stamp };

@@ -4,6 +4,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import type {
+	CacheRun,
 	CallRow,
 	RangeAnswerOf,
 	RangeView,
@@ -16,6 +17,7 @@ import { folderWith, NOW } from "../calls/capture-fixture-files";
 import type { Records } from "../records";
 import { nestedProject } from "../runs/nested-run.fixture";
 import {
+	cacheResponse,
 	callsResponse,
 	clientResponse,
 	costResponse,
@@ -348,6 +350,49 @@ test("Cost: the sums of each run's own answer, a node by the graph whose node it
 			["profile_reading", ["profile_read"], 1],
 		]),
 	);
+});
+
+test("Cache: each run's own reading, its blocks joined between the markers; what could have been read, by node", async () => {
+	const { records } = nestedProject();
+	const first = addRun(records, "r1", 0, { calls: 0 });
+	const second = addRun(records, "r2", 0, { calls: 0 });
+	// each before the other's answer: the second writes what the first writes
+	addCall(records, first, 1, 100);
+	addCall(records, second, 1, 110);
+	const answer = await ask(records, "cache");
+	const own = (await cacheResponse(
+		records,
+		{ graphId: "agent", run: "r2" },
+		new URL("http://bench/"),
+	).json()) as CacheRun;
+	const [row] = answer.rows["agent/r2"] ?? [];
+	expect(row?.doubleWrites).toEqual(own.doubleWrites);
+	expect(row?.doubleWrites[0]?.addresses).toEqual([
+		"agent/r1/0001",
+		"agent/r2/0001",
+	]);
+	expect(row?.calls[0]).toMatchObject({
+		outcome: "double write",
+		missed: 4_000,
+		blocks: [{ address: "system[0]" }, { address: "messages[0].content[0]" }],
+		markers: [{ block: 0 }],
+	});
+	const app = answer.runs.find((each) => each.graphId === "intake");
+	expect(answer.rows[app?.address ?? ""]?.[0]?.calls[0]?.nestedRun).toBe(
+		`profile_reading/${app?.nested[0]?.name}`,
+	);
+	expect(answer.totals).toMatchObject({ rows: 3 });
+	const [worst, ...rest] = answer.totals.perNode;
+	expect(worst).toMatchObject({
+		graphId: "agent",
+		path: ["think"],
+		calls: 2,
+		missed: 4_000,
+		written: 8_000,
+	});
+	expect(rest.map((node) => [node.graphId, node.missed])).toEqual([
+		["profile_reading", 0],
+	]);
 });
 
 test("Store: a run's own store in one row, each operation with its time and the called run that made it", async () => {

@@ -100,6 +100,16 @@ test("run twice within a minute: r1 writes each prefix first, its second think a
 		["0002", "0003"],
 	]);
 	expect(r1.doubleWrites[0]?.writtenTwice).toBe(r1.calls[2]?.written ?? -1);
+	expect(r1.doubleWrites[0]?.addresses).toEqual([
+		"research_py/r1/0002",
+		"research_py/r1/0003",
+	]);
+	expect(r1.calls.map((call) => call.missed)).toEqual([
+		undefined,
+		undefined,
+		r1.calls[2]?.written ?? -1,
+		undefined,
+	]);
 	const r2 = Cache.ofRun(context, heldRun(records, "r2"));
 	expect(r2.calls.map((call) => call.outcome)).toEqual([
 		"read",
@@ -166,6 +176,11 @@ test("the same calls again six minutes later: their 5 min prefixes expired", () 
 	const causes = new Map(later.calls.map((call) => [call.call, call.cause]));
 	expect(causes.get("0002")).toBe("the prefix expired");
 	expect(causes.get("0004")).toBe("the prefix expired");
+	// all it wrote was there until it expired, a write's price paid where a read's would have done
+	const last = later.calls.at(-1);
+	expect(last?.missed).toBe(last?.written ?? -1);
+	expect(last?.missedCost).toBeGreaterThan(0);
+	expect(last?.missedCost).toBeLessThan(last?.cost.dollars?.written ?? 0);
 });
 
 test("the project's calls are read again once a run is added: the kept reading never goes stale", () => {
