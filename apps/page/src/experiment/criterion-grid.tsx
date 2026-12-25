@@ -39,6 +39,7 @@ import { resultDetailsOf } from "./result-details";
 import {
 	besideWordsOf,
 	figureOf,
+	gradesWordsOf,
 	isOnEarlierRubric,
 	resultOf,
 	scoreToldOf,
@@ -281,20 +282,30 @@ export function criterionColumnsOf(
 			isKey: true,
 			stays: true,
 			// never cut, never broken: a name is read whole on its line
-			cell: (verdict) => (
-				<span className="criterion-room">
-					<CriterionNumber n={numbers.get(verdict.reading)} />
-					<CriterionName
-						name={verdict.reading}
-						asked={questions.get(verdict.reading)}
-					/>
-					{!isOneCount && (
-						<RowFoot title={onCasesOf(verdict)}>
-							{replaysCountedWords(verdict)}
-						</RowFoot>
-					)}
-				</span>
-			),
+			cell: (verdict) => {
+				const foot = [
+					gradesWordsOf(verdict),
+					isOneCount ? "" : replaysCountedWords(verdict),
+				].filter(Boolean);
+				return (
+					<span className="criterion-room">
+						<CriterionNumber n={numbers.get(verdict.reading)} />
+						<CriterionName
+							name={verdict.reading}
+							asked={questions.get(verdict.reading)}
+						/>
+						{foot.length > 0 && (
+							<RowFoot
+								title={[scoreToldOf(verdict, a, b), onCasesOf(verdict)]
+									.filter(Boolean)
+									.join(" ")}
+							>
+								{foot.join(" · ")}
+							</RowFoot>
+						)}
+					</span>
+				);
+			},
 		},
 		...(isWide || form === "drawn in"
 			? [

@@ -88,6 +88,30 @@ export function scoreToldOf(
 	return SIDES[grader];
 }
 
+/** From this gap between two mean grades of 1 to 5 on, a version is clearly better or worse; under it, slightly. */
+const CLEARLY_FROM = 0.5;
+
+/** `2.3 → 3.1 of 5, clearly better`: how good each version is by its own grades, and how far apart they are, once the
+ * result is settled; none for a question that grades nothing. */
+export function gradesWordsOf(
+	verdict: Pick<
+		CriterionVerdict,
+		"grader" | "sides" | "standing" | "guardrail" | "noVerdict"
+	>,
+): string {
+	const { grader, sides } = verdict;
+	if (grader !== "single" || !sides) return "";
+	const [a, b] = [sides.a, sides.b].map((grade) => grade.toFixed(1));
+	const { word } = resultOf(verdict);
+	// of the grades as they are read: two that look the same gap apart get the same word
+	const gap = Math.round(Math.abs(Number(b) - Number(a)) * 10) / 10;
+	return `${a} → ${b} of 5${
+		word === "better" || word === "worse"
+			? `, ${gap >= CLEARLY_FROM ? "clearly" : "slightly"} ${word}`
+			: ""
+	}`;
+}
+
 /** The standing as it is told in words. */
 export function standingTold(
 	verdict: Parameters<typeof standingWordOf>[0],

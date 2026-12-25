@@ -36,7 +36,13 @@ import { IntervalTip, readsAs } from "./interval-tips";
 import { OriginalPanel } from "./original-panel";
 import { Rubric } from "./question-grid";
 import { groupsOf } from "./questions";
-import { figureOf, intervalWordsOf, resultOf, toldOf } from "./verdict-figures";
+import {
+	figureOf,
+	gradesWordsOf,
+	intervalWordsOf,
+	resultOf,
+	toldOf,
+} from "./verdict-figures";
 import {
 	openingPlaceOf,
 	placeOf,
@@ -1038,6 +1044,39 @@ test("figures: a real minus, a small difference never written as none, an interv
 	expect(toldOf({ ...tone, winRate: undefined, standing: "tied" })).toBe(
 		"tone: same.",
 	);
+});
+
+test("a graded criterion says each version's own grade, and slightly or clearly by the gap once settled", () => {
+	const graded = (
+		a: number,
+		b: number,
+		more: Partial<CriterionVerdict> = {},
+	) => ({
+		...tone,
+		grader: "single" as const,
+		winRate: undefined,
+		difference: { value: b - a, low: 0.1, high: 1.5 },
+		sides: { a, b },
+		...more,
+	});
+	expect(gradesWordsOf(graded(2.3, 3.1))).toBe(
+		"2.3 → 3.1 of 5, clearly better",
+	);
+	expect(gradesWordsOf(graded(4.04, 4.33))).toBe(
+		"4.0 → 4.3 of 5, slightly better",
+	);
+	expect(gradesWordsOf(graded(3.1, 2.6, { standing: "worse" }))).toBe(
+		"3.1 → 2.6 of 5, clearly worse",
+	);
+	// not settled: the grades alone, whatever their gap
+	expect(
+		gradesWordsOf(graded(2.3, 3.1, { standing: "no clear difference" })),
+	).toBe("2.3 → 3.1 of 5");
+	expect(gradesWordsOf(tone)).toBe("");
+	expect(textOf(gridOf([graded(2.3, 3.1)]))).toContain(
+		"2.3 → 3.1 of 5, clearly better",
+	);
+	expect(textOf(gridOf([tone]))).not.toContain("of 5");
 });
 
 test("the interval is read as the record says, never from the bar alone", () => {
