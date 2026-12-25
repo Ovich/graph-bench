@@ -101,7 +101,7 @@ export interface RootEndedLine extends CaptureLineHead {
 	error?: string;
 }
 
-/** An app entry's output once its invoke completed, its own last "values" chunk as data, secrets out (T134): its run's
+/** An app entry's output once its graph ran to its end: the channels it ended with, secrets out (T134): its run's
  * values, as a server run's state. Past 1 MB, `outputCut` its size and no `output`. Never for an interrupt or a throw. */
 export interface InvokeOutputLine extends CaptureLineHead {
 	type: "invoke_output";
