@@ -208,6 +208,7 @@ export function CostTool(props: {
 					filter,
 					row.number ?? "",
 					[graphId, ...row.path].join(" › "),
+					row.nestedRun ?? "",
 					row.model ?? "",
 				)
 			}

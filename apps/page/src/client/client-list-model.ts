@@ -9,6 +9,7 @@ import {
 	type RangeClient,
 	type RangeRun,
 } from "@graph-bench/contracts";
+import { matchesFilter } from "../lib/tool-page";
 
 type ListName = "in" | "out" | "output";
 
@@ -177,17 +178,21 @@ interface ClientFilter {
 }
 
 const payloadTextOf = (row: ClientListRow): string =>
-	JSON.stringify(row.payload ?? null).toLowerCase();
+	JSON.stringify(row.payload ?? null);
 
-export function isShown(row: ClientListRow, filter: ClientFilter): boolean {
+export function isShown(
+	row: ClientListRow & { calledGraph?: string },
+	filter: ClientFilter,
+): boolean {
 	if (filter.kinds.size > 0 && !filter.kinds.has(row.kind)) return false;
 	if (filter.mismatchOnly && row.mismatch === undefined) return false;
-	const typed = filter.query.trim().toLowerCase();
-	if (!typed) return true;
-	const own = [row.node, row.kind, row.summary, row.address]
-		.join(" ")
-		.toLowerCase();
-	return own.includes(typed) || payloadTextOf(row).includes(typed);
+	return matchesFilter(
+		filter.query,
+		`${row.calledGraph ?? ""}.${row.node}`,
+		`${row.kind} ${row.summary}`,
+		row.address,
+		payloadTextOf(row),
+	);
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

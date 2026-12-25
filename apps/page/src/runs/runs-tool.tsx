@@ -2,7 +2,7 @@
 // the filter goes through every row read, of all runs, and says how many it leaves of how many; a run none of whose rows
 // it leaves goes. A view says what its rows are and what the pane shows of one.
 import type { RangeRun, RangeTotals } from "@graph-bench/contracts";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { Loading } from "../lib/loading";
 import { matchesFilter, ToolPage } from "../lib/tool-page";
 import { runKeyOf, threadWordOf } from "./run-divider";
@@ -61,7 +61,7 @@ export function RunsTool<
 	) => ReactNode;
 }) {
 	const { runs, place, keyOf } = props;
-	const [typed, setTyped] = useState("");
+	const typed = place.filter;
 	const at = place.at;
 	const opened: Opened<Row> | undefined =
 		at?.pane === "run"
@@ -81,7 +81,8 @@ export function RunsTool<
 			const rows = listed.rows.filter((row) =>
 				props.isShown(row, isSaid ? "" : wanted),
 			);
-			return rows.length > 0 || (isSaid && !props.isNarrowed)
+			return rows.length > 0 ||
+				(!props.isNarrowed && (isSaid || isCallerOf(listed.run, wanted)))
 				? [{ ...listed, rows }]
 				: [];
 		});
@@ -95,7 +96,8 @@ export function RunsTool<
 			name={props.name}
 			facts={props.facts}
 			placeholder={`Filter ${props.noun}s`}
-			onFilter={setTyped}
+			filter={typed}
+			onFilter={place.onFilter}
 			extra={
 				<>
 					{place.thread !== undefined && (
@@ -195,6 +197,13 @@ const isSaidOf = (run: RangeRun | undefined, wanted: string): boolean =>
 	run !== undefined &&
 	wanted !== "" &&
 	matchesFilter(wanted, run.address, run.threadId);
+
+/** It called the run that is looked for, which may have no row of its own here. */
+const isCallerOf = (run: RangeRun | undefined, wanted: string): boolean =>
+	matchesFilter(
+		wanted,
+		...(run?.nested ?? []).map(({ graphId, name }) => `${graphId}/${name}`),
+	);
 
 const rowsIn = (runs: ListedRows<unknown>[]): number =>
 	runs.reduce((sum, { rows }) => sum + rows.length, 0);

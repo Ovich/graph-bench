@@ -98,7 +98,11 @@ export function RunDivider(props: {
 					</span>
 				)}
 				{says && (
-					<span title={says.title} data-testid="run-says">
+					<span
+						className="run-says"
+						title={says.title ?? says.words}
+						data-testid="run-says"
+					>
 						{says.words}
 					</span>
 				)}

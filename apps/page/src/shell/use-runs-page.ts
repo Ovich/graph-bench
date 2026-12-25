@@ -60,6 +60,12 @@ export function useRunsPage(page: {
 	const [asked, setAsked] = useState<RunsAsked>(
 		page.askedAtLoad ?? { range: TODAY, graphs: [] },
 	);
+	/** The filter's text, of the view it was typed in. */
+	const [typed, setTyped] = useState({
+		tool,
+		text: page.askedAtLoad?.filter ?? "",
+	});
+	const filter = typed.tool === tool ? typed.text : "";
 	const [arrival, setArrival] = useState(0);
 	const [toNewest, setToNewest] = useState(0);
 	const seen = useRef<SeenPlace>(undefined);
@@ -89,9 +95,15 @@ export function useRunsPage(page: {
 	const latest = useRef({ asked, page });
 	latest.current = { asked, page };
 
-	const arrive = (address: PageAddress, next: RunsAsked) => {
+	/** `next.filter` is the filter there, in `inTool`: none, and nothing hides what is gone to. */
+	const arrive = (
+		address: PageAddress,
+		next: RunsAsked,
+		inTool: PageTool = tool,
+	) => {
 		finding.current++;
 		setAsked(next);
+		setTyped({ tool: inTool, text: next.filter ?? "" });
 		show(address);
 		setArrival((count) => count + 1);
 	};
@@ -220,6 +232,8 @@ export function useRunsPage(page: {
 		seenNew: seenNew.current,
 		showsDays: isOverDays(bounds),
 		...(asked.thread && { thread: asked.thread }),
+		filter,
+		onFilter: (text) => setTyped({ tool, text }),
 		...parts,
 		onRun: ({ graphId, name }) => {
 			finding.current++;
@@ -239,6 +253,7 @@ export function useRunsPage(page: {
 	};
 	return {
 		asked,
+		filter,
 		at,
 		range,
 		answer,

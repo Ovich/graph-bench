@@ -52,12 +52,28 @@ export function useBrowserHistory<Place>(
 	onRestore: (place: Place) => void,
 	/** A hash the page did not write: a link or one typed in the browser's bar. */
 	onUnknown?: (key: string) => void,
+	/** Two keys of one place, as letters are typed: the entry is written over, never one for each. */
+	isSamePlace: (one: string, other: string) => boolean = () => false,
 ): void {
 	const written = useRef<string | null>(null);
 	const restored = useRef<string | null>(null);
 	const pending = useRef(false);
-	const latest = useRef({ place, keyOf, placeOfKey, onRestore, onUnknown });
-	latest.current = { place, keyOf, placeOfKey, onRestore, onUnknown };
+	const latest = useRef({
+		place,
+		keyOf,
+		placeOfKey,
+		onRestore,
+		onUnknown,
+		isSamePlace,
+	});
+	latest.current = {
+		place,
+		keyOf,
+		placeOfKey,
+		onRestore,
+		onUnknown,
+		isSamePlace,
+	};
 	const key = keyOf(place);
 
 	useEffect(() => {
@@ -75,7 +91,11 @@ export function useBrowserHistory<Place>(
 			const nowKey = now.keyOf(now.place);
 			if (nowKey === written.current) return;
 			const url = `${location.pathname}${location.search}#${hashOfKey(nowKey)}`;
-			if (written.current === null || !isAskedSinceWritten)
+			if (
+				written.current === null ||
+				!isAskedSinceWritten ||
+				now.isSamePlace(written.current, nowKey)
+			)
 				history.replaceState(null, "", url);
 			else history.pushState(null, "", url);
 			isAskedSinceWritten = false;

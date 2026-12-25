@@ -30,7 +30,6 @@ import { NodeFilter, stepKeyOf } from "../lib/node-filter";
 import { Live } from "../lib/pulse";
 import { Fact, Key, matchesFilter, ToolRow } from "../lib/tool-page";
 import {
-	isAppStartedRun,
 	type ListedRun,
 	NextFact,
 	type RangeReading,
@@ -53,6 +52,7 @@ const isTraceCall = (row: CallRow): boolean => row.kind !== "custom";
 const textsOf = (row: CallRow): string[] => [
 	row.number ?? "",
 	pathWordsOf(row),
+	row.nestedRun ?? "",
 	row.model ?? "",
 	row.name ?? "",
 	row.state,
@@ -105,15 +105,11 @@ function placedOf(row: CallRow, run: RangeRun): Placed {
 }
 
 /** Where some of a run's calls could be exact and not all are: how many are, and on hover what the others lack. */
-function captureSaysOf(
-	run: RangeRun,
-	rows: CallRow[],
-	capture?: ServerCaptureState,
-) {
+function captureSaysOf(rows: CallRow[], capture?: ServerCaptureState) {
 	const counts = { exact: 0, stream: 0, state: 0 };
 	for (const row of rows) if (row.capture) counts[row.capture]++;
-	// with none exact, only the hook in the person's own app was to keep them
-	if (counts.exact === 0 && !isAppStartedRun(run)) return undefined;
+	// with none exact, full capture was not on for it: nothing is missing
+	if (counts.exact === 0) return undefined;
 	const words = notAllExactWordsOf(counts);
 	return words && { words, title: captureOffWordsOf(counts, capture) };
 }
@@ -134,7 +130,7 @@ function listedOf(
 	const says =
 		placed.length === 0
 			? { words: nothing ?? noCallWordsOf(run) }
-			: captureSaysOf(run, rows, capture);
+			: captureSaysOf(rows, capture);
 	const listed = {
 		run,
 		rows: placed,

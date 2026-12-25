@@ -207,6 +207,7 @@ export function CacheTool(props: {
 					filter,
 					each.call.call,
 					[each.graphId, ...each.call.path].join(" › "),
+					each.call.nestedRun ?? "",
 					outcomeTextOf(each.call),
 					reasonOf(each) ?? "",
 				)

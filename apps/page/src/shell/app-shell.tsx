@@ -26,8 +26,8 @@ import {
 	type GraphOpened,
 	graphKeyOf,
 	keep,
-	type StateOpened,
-	stateKeyOf,
+	keptAt,
+	stateOpenedText,
 } from "../lib/kept";
 import { localTimeOf } from "../lib/local-time";
 import { useBeat } from "../lib/pulse";
@@ -49,6 +49,7 @@ import {
 	historyKeyOf,
 	historyPlaceOf,
 	historyPlaceOfKey,
+	isSamePlace,
 	type RunsAsked,
 } from "./history-place";
 import { AddressBar, AddressField, GraphSwitcher } from "./keyboard-places";
@@ -58,7 +59,7 @@ import { useMenuWidth } from "./menu-width";
 import { NothingToShow } from "./nothing-to-show";
 import { OneRunView, useOneRunPlace } from "./one-run-view";
 import { addressFrom, RUNS_ADDRESS } from "./page-address";
-import { isOverRange, usePageTool } from "./page-tools";
+import { isOverRange, type PageTool, usePageTool } from "./page-tools";
 import { Rail } from "./rail";
 import { RestartedBanner } from "./restarted-banner";
 import { RunPane } from "./run-pane";
@@ -91,7 +92,9 @@ export function AppShell() {
 	const graphs = graphsShown(lastState);
 	const [placeAtLoad] = useState(() => {
 		const key = keyInAddress();
-		return key === undefined ? undefined : historyPlaceOfKey(key);
+		const place = key === undefined ? undefined : historyPlaceOfKey(key);
+		if (place) keepOpened(place);
+		return place;
 	});
 	const { page, rows, show } = usePageAttention(
 		liveSeq,
@@ -187,7 +190,8 @@ export function AppShell() {
 				{ runs: true },
 				{ range: place.asked?.range ?? TODAY, graphs: [address.graphId] },
 			);
-		if (place.asked) runs.arrive(address ?? { runs: true }, place.asked);
+		keepOpened(place);
+		if (place.asked) runs.arrive(address ?? { runs: true }, place.asked, named);
 		else if (address) void goTo(address);
 	};
 	// a link that names nothing keeps the page where it is, and says so at the bar, as a typed address does
@@ -210,11 +214,17 @@ export function AppShell() {
 		void goTo(reading.goTo);
 	};
 	useBrowserHistory<HistoryPlace>(
-		historyPlaceOf(page.shown, tool, asked),
+		historyPlaceOf(
+			page.shown,
+			tool,
+			{ ...asked, filter: runs.filter },
+			openedIn(page.shown, tool),
+		),
 		historyKeyOf,
 		historyPlaceOfKey,
 		restore,
 		followLink,
+		isSamePlace,
 	);
 	// the link the page was opened at, once the graphs it may name are read
 	const atLoad = useRef(keyInAddress());
@@ -254,8 +264,10 @@ export function AppShell() {
 	const showCall = (call: CallPlace | undefined) =>
 		call ? show(call) : at && show({ graphId: at.graphId, run: at.run });
 	const goToStep = (step: number, channel?: string) => {
-		const opened: StateOpened = { step, channel: channel ?? null };
-		keep(stateKeyOf(onePlace?.graphId ?? "", shown.runName ?? ""), opened);
+		keep(
+			openedKeyOf("state", onePlace?.graphId ?? "", shown.runName ?? ""),
+			stateOpenedText({ step, channel }),
+		);
 		show(runPlace());
 		setTool("state");
 	};
@@ -267,7 +279,10 @@ export function AppShell() {
 		step,
 		row,
 	}: StateWriteLink) => {
-		keep(stateKeyOf(graphId, run), { step, channel } satisfies StateOpened);
+		keep(
+			openedKeyOf("state", graphId, run),
+			stateOpenedText({ step, channel }),
+		);
 		show({ graphId, run, fromClient: { channel, step, row } });
 		setTool("state");
 	};
@@ -556,6 +571,23 @@ export function AppShell() {
 		</TopLineEndGiven>
 	);
 }
+
+/** The views that open a thing of a run that is no call. */
+const OPENING: readonly PageTool[] = ["client", "state", "store"];
+
+/** What the view shown has opened of the run named. */
+const openedIn = (shown: PageAddress | undefined, tool: PageTool) =>
+	shown && isGraphPlace(shown) && shown.run && !shown.pane
+		? OPENING.includes(tool)
+			? keptAt<string>(openedKeyOf(tool, shown.graphId, shown.run))
+			: undefined
+		: undefined;
+
+/** An address read: what it says is opened, or nothing. */
+const keepOpened = ({ address, tool, opened }: HistoryPlace) => {
+	if (tool && address && isGraphPlace(address) && address.run)
+		keep(openedKeyOf(tool, address.graphId, address.run), opened);
+};
 
 /** The Experiments screen's place. */
 function labPlaceShown(shown: PageAddress | undefined): LabPlace | undefined {

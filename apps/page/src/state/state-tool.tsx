@@ -13,7 +13,7 @@ import { useCallback, useMemo, useState } from "react";
 import type { FromClient } from "../attention";
 import type { CallPlace } from "../calls";
 import { countOf } from "../lib/amount-words";
-import type { StateOpened } from "../lib/kept";
+import { type StateOpened, stateOpenedOf, stateOpenedText } from "../lib/kept";
 import { Fact, matchesFilter } from "../lib/tool-page";
 import { useReadJson } from "../lib/use-read-json";
 import {
@@ -140,9 +140,9 @@ export function StateTool(props: {
 	const { place, liveSeq, fromClient } = props;
 	const { answer } = props.range;
 	const { at } = place;
-	const [kept, setOpened] = useOpenedOfRun<StateOpened>("state", place);
+	const [kept, setOpened] = useOpenedOfRun("state", place);
 	const opened: StateOpened | undefined =
-		kept ??
+		(kept === undefined ? undefined : stateOpenedOf(kept)) ??
 		(fromClient && { step: fromClient.step, channel: fromClient.channel });
 	const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
 	const totals = answer?.totals;
@@ -224,7 +224,7 @@ export function StateTool(props: {
 				rows.find(({ id }) => id === idOf(standing.of, opened.channel ?? ""));
 	const channelNow = row?.row.key ?? null;
 	const openIn = (of: RangeState, next: StateOpened) =>
-		setOpened({ graphId: of.graphId, name: of.run }, next);
+		setOpened({ graphId: of.graphId, name: of.run }, stateOpenedText(next));
 	const close = () =>
 		row && openIn(row.of, { step: opened?.step, channel: null });
 	const open = (line: StateRow) =>

@@ -51,4 +51,6 @@ test("a row shows when any of its texts holds the filter, case apart", () => {
 	expect(matchesFilter("", "x")).toBe(true);
 	expect(matchesFilter("JUDGE", "judge_requirements")).toBe(true);
 	expect(matchesFilter("zzz", "a", "b")).toBe(false);
+	for (const typed of ["offer.screen", "offer › screen", "offer/screen"])
+		expect(matchesFilter(typed, "intake › offer › screen")).toBe(true);
 });

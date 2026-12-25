@@ -14,6 +14,8 @@ export const STANDS: RunsPlace = {
 	arrived: new Set(),
 	seenNew: new Set(),
 	showsDays: false,
+	filter: "",
+	onFilter: () => undefined,
 	onRun: () => {},
 	onGoTo: () => {},
 	onOpenRun: () => {},

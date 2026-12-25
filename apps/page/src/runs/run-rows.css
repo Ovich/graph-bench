@@ -93,7 +93,13 @@
 .run-div-says > * {
 	flex: none;
 }
-/* the error alone gives way: its whole is in the pane */
+/* what the view says of it gives way first, then the error, whose whole is in the pane */
+.run-div-says > .run-says {
+	flex: 0 1000 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
 .run-div-says > .stands-err:not(:first-child) {
 	flex: 0 1 auto;
 	min-width: 0;

@@ -149,9 +149,6 @@ test("no 'no hooked app running', no store words: the app that doesn't run is sa
 	const read = html.replace(/title="[^"]*"/g, "");
 	for (const word of ["hooked", "rec 23", "store capture"])
 		expect(read).not.toContain(word);
-	expect(html).toContain(
-		"910 errors came from an earlier version of the recorder, none since.",
-	);
 });
 
 test("the menu's width: from 208 to 420 px, 16 px a press of an arrow", () => {

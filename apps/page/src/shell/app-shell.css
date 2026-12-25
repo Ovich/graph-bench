@@ -794,7 +794,7 @@ button.cl:hover {
 	.rail-project .dot,
 	.rail-words,
 	.rail .c,
-	.rechookerr span,
+	.rechookerr :is(span, p),
 	.rail-checkouts,
 	.srvsum > span {
 		display: none;
