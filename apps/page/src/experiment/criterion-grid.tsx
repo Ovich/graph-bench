@@ -301,7 +301,7 @@ export function criterionColumnsOf(
 					{
 						key: "by",
 						head: "By",
-						width: isWide ? 60 : 50,
+						width: isWide ? 57 : 50,
 						cell: ({ reading, grader }: CriterionVerdict) => {
 							const asked = questions.get(reading);
 							return (
@@ -326,7 +326,7 @@ export function criterionColumnsOf(
 			) : (
 				"Result"
 			),
-			room: 116,
+			room: 108,
 			...(form === "uncounted"
 				? { least: RESULT_LEAST, givesWay: 1, isTwoLines: true }
 				: {}),

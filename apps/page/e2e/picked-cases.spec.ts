@@ -12,10 +12,10 @@ const SIZES = [
 ] as const;
 
 const PICKED = [
-	{ count: 0, result: "judging", head: "2 replayed, not judged" },
-	{ count: 1, result: "can't tell", head: "1 judged · 1 replayed, not judged" },
-	{ count: 2, result: "can't tell", head: "2 judged, all picked" },
-	{ count: 6, result: "better", head: "6 judged, all picked" },
+	{ count: 0, result: "judging", head: "2 replayed · 0 judged" },
+	{ count: 1, result: "can't tell", head: "2 replayed · 1 judged" },
+	{ count: 2, result: "can't tell", head: "2 judged" },
+	{ count: 6, result: "better", head: "6 judged" },
 ];
 
 for (const { count, result, head } of PICKED)

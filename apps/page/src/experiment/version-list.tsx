@@ -223,7 +223,7 @@ const VersionName = ({ experiment, version }: Shown) => (
 
 /** The interval's head on one line, but where the list is too narrow for it. */
 const INTERVAL = { fills: true, width: 133, least: 87, givesWay: 4 };
-const RESULT = { width: 118, least: 92, givesWay: 1 };
+const RESULT = { width: 118, least: 96, givesWay: 1 };
 /** The squares go over more lines before they take the interval's room. */
 const CASES = { least: 76, most: 320, givesWay: 2 };
 
