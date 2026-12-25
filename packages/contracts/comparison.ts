@@ -253,6 +253,8 @@ export interface CriterionVerdict {
 	/** Every replay judged on it, each by its own way, whatever its case came to (runs-cases-waves#D38); none before the first,
 	 * nor on a version against itself. */
 	went?: ReplaysWent;
+	/** The cases better, and those worse, in every replay asked of them, and how many those are; none where no case is. */
+	inEachReplay?: Record<"better" | "worse", { case: string; of: number }[]>;
 	/** How many it is asked on, where not all of them are answered on it. */
 	replaysAsked?: number;
 	/** Why there is no verdict: its reader or its check found nothing in any output of one side (runs-cases-waves#D11). */
