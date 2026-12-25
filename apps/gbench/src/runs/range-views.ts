@@ -1,6 +1,9 @@
 // What each view of a range reads of a run: today's reading of it, its long values cut to what a line shows.
 import type {
+	ChannelSchemaItem,
+	DiffShape,
 	RangeClient,
+	RangeState,
 	RangeTotals,
 	RangeView,
 	RangeViews,
@@ -9,24 +12,29 @@ import { Client } from "../client";
 import { lightOf } from "../lib/light-value";
 import { Project } from "../project";
 import type { RecordsReader } from "../records";
+import { State } from "../state";
 import type { RangeRunRead } from "./range-runs";
 import { runStoreOf } from "./run-store";
 
 type RowOf<View extends RangeView> = RangeViews[View]["row"];
 
+/** A view for one answer. */
 interface ViewReading<View extends RangeView> {
 	/** A run's rows of the view, kept until the run moves. */
-	rowsOf(records: RecordsReader, read: RangeRunRead): RowOf<View>[];
+	rowsOf(read: RangeRunRead): RowOf<View>[];
 	/** The lines the page lists of a row; one when not said. */
 	linesOf?(row: RowOf<View>): number;
 	/** Why a run of the graph has no row. */
-	nothingOf?(records: RecordsReader, graphId: string): string;
+	nothingOf?(graphId: string): string;
 	/** What the view adds to the totals, over every run asked. */
 	totalsOf?(
-		records: RecordsReader,
 		of: { read: RangeRunRead; rows: RowOf<View>[] }[],
 	): Omit<RangeViews[View]["totals"], keyof RangeTotals>;
 }
+
+type ViewOf<View extends RangeView> = (
+	records: RecordsReader,
+) => ViewReading<View>;
 
 /** The outermost run, then each run it called, by its address. */
 const treeOf = ({ facts, nested }: RangeRunRead) =>
@@ -35,8 +43,8 @@ const treeOf = ({ facts, nested }: RangeRunRead) =>
 		of: run === facts ? {} : { nestedRun: `${run.graphId}/${run.name}` },
 	}));
 
-const client: ViewReading<"client"> = {
-	rowsOf: (records, read) =>
+const client: ViewOf<"client"> = (records) => ({
+	rowsOf: (read) =>
 		treeOf(read).flatMap(({ run, of }): RangeClient[] => {
 			const its = Client.read({ records }, run);
 			if (!its || !(its.in.length || its.out.length || its.output)) return [];
@@ -57,10 +65,95 @@ const client: ViewReading<"client"> = {
 		}),
 	linesOf: (row) => row.in.length + row.out.length + (row.output ? 1 : 0),
 	nothingOf: () => "nothing recorded",
+});
+
+/** A change's shape as its badge counts it, its values cut. A text that was empty is counted whole. */
+const lightShapeOf = (shape: DiffShape): DiffShape => {
+	switch (shape.shape) {
+		case "appended":
+			return { ...shape, items: lightOf(shape.items) };
+		case "text":
+			return shape.segments.every(({ how }) => how === "added")
+				? shape
+				: {
+						...shape,
+						segments: shape.segments.map((each) => ({
+							...each,
+							text: lightOf(each.text),
+						})),
+					};
+		case "keyed":
+			return { ...shape, rows: shape.rows.map(lightChangeOf) };
+		case "keys":
+			return { ...shape, keys: shape.keys.map(lightChangeOf) };
+		case "scalar":
+			return lightChangeOf(shape);
+	}
 };
 
-const store: ViewReading<"store"> = {
-	rowsOf: (records, read) => {
+const lightChangeOf = <Change extends { old: unknown; new: unknown }>(
+	change: Change,
+): Change => ({
+	...change,
+	old: lightOf(change.old),
+	new: lightOf(change.new),
+});
+
+const state: ViewOf<"state"> = (records) => {
+	const held = new Map<string, ChannelSchemaItem[]>();
+	const channelsOf = (graphId: string) => {
+		const channels = held.get(graphId) ?? State.channels({ records }, graphId);
+		held.set(graphId, channels);
+		return channels;
+	};
+	return {
+		rowsOf: (read) =>
+			treeOf(read).flatMap(({ run, of }): RangeState[] => {
+				const its = State.ofRun({ records }, run);
+				if (!its) return [];
+				const lightRanked = <Change extends { shape: DiffShape }>(
+					change: Change,
+				) => ({ ...change, shape: lightShapeOf(change.shape) });
+				return [
+					{
+						...its,
+						...of,
+						input: lightOf(its.input),
+						steps: its.steps.map((step) => ({
+							...step,
+							changes: step.changes.map(lightChangeOf),
+						})),
+						changes: its.changes.map(lightChangeOf),
+						ranked: its.ranked.map(lightRanked),
+						rankedSubgraphs: its.rankedSubgraphs.map(lightRanked),
+						end: its.end.map((row) => ({ ...row, value: lightOf(row.value) })),
+					},
+				];
+			}),
+		linesOf: ({ graphId, ranked, rankedSubgraphs, end }) =>
+			new Set(
+				[...ranked, ...end, ...channelsOf(graphId)].map(
+					({ channel }) => channel,
+				),
+			).size + rankedSubgraphs.length,
+		nothingOf: () => "nothing of its state recorded",
+		totalsOf: (of) => {
+			const graphs = new Set(
+				of.flatMap(({ rows }) => rows.map(({ graphId }) => graphId)),
+			);
+			return {
+				channels: Object.fromEntries(
+					[...graphs]
+						.map((graphId) => [graphId, channelsOf(graphId)] as const)
+						.filter(([, channels]) => channels.length > 0),
+				),
+			};
+		},
+	};
+};
+
+const store: ViewOf<"store"> = (records) => ({
+	rowsOf: (read) => {
 		const kept = runStoreOf(records, read.facts);
 		if (!kept?.view.ops.length) return [];
 		const { view, lines } = kept;
@@ -109,14 +202,18 @@ const store: ViewReading<"store"> = {
 		];
 	},
 	linesOf: ({ ops }) => ops.length,
-	nothingOf: (records, graphId) =>
+	nothingOf: (graphId) =>
 		Project.storeGapOf(records.project.folder, graphId) ?? "no store operation",
-};
+});
 
 /** The views a range is read in; one that is not here has no answer yet. */
-export const VIEWS: { [View in RangeView]?: ViewReading<View> } = {
-	runs: { rowsOf: () => [] },
-	calls: { rowsOf: (_, { rows }) => rows, nothingOf: () => "no model call" },
+export const VIEWS: { [View in RangeView]?: ViewOf<View> } = {
+	runs: () => ({ rowsOf: () => [] }),
 	client,
+	state,
+	calls: () => ({
+		rowsOf: ({ rows }) => rows,
+		nothingOf: () => "no model call",
+	}),
 	store,
 };

@@ -79,11 +79,7 @@ export function readClient(
 			: [],
 	);
 	matchChanges(rows, writes);
-	// an app's run is given its input by the app: the hook's line of it holds what it was
-	const input =
-		row.input === undefined
-			? records.entries.ofRun(row.runId)?.input
-			: row.input;
+	const input = records.entries.inputOf(row);
 	const given: ClientIn[] =
 		input === undefined ? [] : [{ kind: "input", value: input }];
 	return { in: given, out: rows, output: outputOf(records, run, row.values) };

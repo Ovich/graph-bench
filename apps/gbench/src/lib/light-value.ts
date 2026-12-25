@@ -1,7 +1,7 @@
 // A value as one line of a list shows it: a range answers hundreds of runs at once, and the pane reads the whole.
 
 /** The characters of text a line's value keeps at most, over all its strings. */
-const LINE_CHARS = 300;
+const LINE_CHARS = 160;
 
 /**
  * The value with its text past `LINE_CHARS` cut with `…`. What a line counts is kept: every item of a list and every key

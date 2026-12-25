@@ -12,7 +12,7 @@ test("a long value keeps its items, their keys and its first characters", () => 
 	const message = { type: "human", content: "word ".repeat(200), kept: [[1]] };
 	const cut = lightOf(Array.from({ length: 50 }, () => message));
 	expect(cut).toHaveLength(50);
-	expect(cut[0]?.content).toBe(`${message.content.slice(0, 295)}…`);
+	expect(cut[0]?.content).toBe(`${message.content.slice(0, 155)}…`);
 	for (const item of cut)
 		expect(Object.keys(item)).toEqual(["type", "content", "kept"]);
 	expect(cut[1]).toEqual({ type: "…", content: "…", kept: [] });

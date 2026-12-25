@@ -138,12 +138,12 @@ export async function rangeOf<View extends RangeView>(
 	view: View,
 	query: RangeQuery,
 ): Promise<RangeAnswerOf<View> | undefined> {
-	const shown = VIEWS[view];
-	if (!shown) return undefined;
+	const viewOf = VIEWS[view];
+	if (!viewOf) return undefined;
 	const between = { from: query.from ?? "", to: query.to ?? NO_END };
 	const range = await readRange(records, between);
 	const memory = rangeMemoryOf(records);
-	const reader = Records.readerOf(records);
+	const shown = viewOf(Records.readerOf(records));
 	const graphs = query.graph ?? [];
 	const ofThread = range.runs.filter(
 		({ run }) => query.thread === undefined || run.threadId === query.thread,
@@ -158,7 +158,7 @@ export async function rangeOf<View extends RangeView>(
 		if (!isOfGraphs(read.run, graphs)) continue;
 		let held = read.views.get(view);
 		if (held?.stamp !== read.run.stamp) {
-			held = { stamp: read.run.stamp, rows: shown.rowsOf(reader, read) };
+			held = { stamp: read.run.stamp, rows: shown.rowsOf(read) };
 			read.views.set(view, held);
 			await pause();
 		}
@@ -182,7 +182,7 @@ export async function rangeOf<View extends RangeView>(
 		const { address, graphId } = read.run;
 		if (its.length) rows[address] = its;
 		else if (shown.nothingOf) {
-			const why = whyOf.get(graphId) ?? shown.nothingOf(reader, graphId);
+			const why = whyOf.get(graphId) ?? shown.nothingOf(graphId);
 			whyOf.set(graphId, why);
 			nothing[address] = why;
 		}
@@ -196,7 +196,7 @@ export async function rangeOf<View extends RangeView>(
 			asked.map(({ read }) => read.run),
 			sumOf(asked.map(({ lines }) => lines)),
 		),
-		...shown.totalsOf?.(reader, asked),
+		...shown.totalsOf?.(asked),
 	} as RangeViews[View]["totals"];
 	return {
 		from: query.from ?? range.runs[0]?.run.startedAt ?? now,

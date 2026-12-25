@@ -151,12 +151,13 @@ export interface RangeClient extends ClientReading {
 }
 
 /** A run's channels as State lists them: the outermost run's first, then each run it called, named. */
-export interface RangeState extends StateViewRun {
+export interface RangeState
+	extends Omit<StateViewRun, "calls" | "costUsd" | "readShare"> {
 	graphId: string;
 	nestedRun?: string;
 	/** False: no step was kept; `changes` and `ranked` are what it ended with against what it was given, `steps` none. */
 	stepsRecorded: boolean;
-	/** Every channel at the run's end. */
+	/** Every channel at the run's end; with no step kept, `step` null and the run's own address. */
 	end: SnapshotRow[];
 	/** Its last step against the declared schema. */
 	mismatches: MismatchItem[];

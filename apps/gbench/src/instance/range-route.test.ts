@@ -7,6 +7,8 @@ import type {
 	CallRow,
 	RangeAnswerOf,
 	RangeView,
+	RunStateView,
+	StateViewRun,
 	StoreView,
 } from "@graph-bench/contracts";
 import { folderWith, NOW } from "../calls/capture-fixture-files";
@@ -17,6 +19,7 @@ import {
 	clientResponse,
 	costResponse,
 	rangeResponse,
+	stateViewResponse,
 	storeResponse,
 } from "./read-api";
 
@@ -335,6 +338,81 @@ test("Store: a run's own store in one row, each operation with its time and the 
 	const purged = await ask(records, "store", { changed: answer.stamp });
 	expect(purged.since).toBeUndefined();
 	expect(purged.totals.rows).toBe(0);
+});
+
+test("State: a run's channels as its own answer has them; with no step kept, what it ended with against what it was given", async () => {
+	const { records } = folderWith();
+	records.state.setSchemas("agent", {
+		stateSchema: { properties: { topic: { type: "string" }, notes: {} } },
+	});
+	const stepped = addRun(records, "r1", 0, { calls: 0 });
+	for (const [step, notes] of [[], ["a"], ["a", "b"]].entries())
+		records.state.addCheckpoint(stepped, {
+			namespace: "",
+			checkpointId: `c${step}`,
+			step,
+			source: "loop",
+			next: [],
+			values: { topic: "trees", notes },
+			createdAt: isoAt(0),
+		});
+	addRun(records, "r2", 1, { calls: 0 });
+	records.runs.create({
+		graphId: "agent",
+		name: "app",
+		threadId: "t",
+		runId: "lg-app",
+		startedBy: "app",
+		byBench: false,
+		worktree: "",
+		commit: "",
+		startedAt: isoAt(2),
+		input: { topic: "trees", draft: "x" },
+		values: { topic: "forests" },
+	});
+	const answer = await ask(records, "state");
+	const view = (await stateViewResponse(records, {
+		graphId: "agent",
+		run: "r1",
+	}).json()) as RunStateView;
+	const [own] = view.runs;
+	const {
+		calls: _,
+		costUsd: __,
+		readShare: ___,
+		...state
+	} = own as StateViewRun;
+	const [row] = answer.rows["agent/r1"] ?? [];
+	expect(row).toMatchObject({ ...state, stepsRecorded: true });
+	expect(row?.end.map((each) => [each.channel, each.value, each.step])).toEqual(
+		[
+			["topic", "trees", 0],
+			["notes", ["a", "b"], 2],
+		],
+	);
+	const [app] = answer.rows["agent/app"] ?? [];
+	expect(app).toMatchObject({
+		stepsRecorded: false,
+		steps: [],
+		mismatches: [],
+	});
+	expect(
+		app?.changes.map((each) => [each.channel, each.old, each.new]),
+	).toEqual([["topic", "trees", "forests"]]);
+	expect(app?.ranked.map((each) => each.channel)).toEqual(["topic"]);
+	expect(app?.end.map((each) => [each.channel, each.value])).toEqual([
+		["topic", "forests"],
+		["draft", "x"],
+	]);
+	expect(answer.nothing).toEqual({
+		"agent/r2": "nothing of its state recorded",
+	});
+	expect(answer.totals.channels.agent?.map((each) => each.channel)).toEqual([
+		"topic",
+		"notes",
+	]);
+	// the declared ones, and `draft` the app was given beside them
+	expect(answer.totals.rows).toBe(5);
 });
 
 test("what is no moment and what is no view say so", async () => {

@@ -78,6 +78,19 @@ export function joinPath(base: string, field: string): string {
 	return base ? `${base}.${field}` : field;
 }
 
+/** Two recorded values that read the same as JSON, the order of an object's keys included: left at the first difference. */
 export function sameValue(left: unknown, right: unknown): boolean {
-	return JSON.stringify(left) === JSON.stringify(right);
+	if (left === right) return true;
+	if (!left || !right || typeof left !== "object" || typeof right !== "object")
+		return JSON.stringify(left) === JSON.stringify(right);
+	if (Array.isArray(left) !== Array.isArray(right)) return false;
+	const own = Object.keys(left);
+	const other = Object.keys(right);
+	return (
+		own.length === other.length &&
+		own.every(
+			(key, at) =>
+				key === other[at] && sameValue(left[key as never], right[key as never]),
+		)
+	);
 }
