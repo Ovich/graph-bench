@@ -52,6 +52,15 @@ for (const n of [1, 2]) {
 		await expect(reads.first()).toHaveAttribute("aria-expanded", "true");
 		await expect(page.locator('[data-component="call-cache"]')).toBeVisible();
 
+		// beside the call opened, a reason is there still, whole or short
+		const reasons = page.locator(".cache-list .namecell.reasoned");
+		for (const reason of await reasons.all()) {
+			const widths = await reason
+				.locator(".long, .short")
+				.evaluateAll((all) => all.map((each) => each.clientWidth));
+			expect(widths.filter((width) => width > 0)).toHaveLength(1);
+		}
+
 		// a call that wrote again what one before it had in the cache leads to that one
 		await page.locator('[data-open-key="intake/r2/0001"]').click();
 		await page.getByTestId("missed-from").click();

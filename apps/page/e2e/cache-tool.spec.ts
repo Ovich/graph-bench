@@ -61,7 +61,7 @@ test("research_js run twice: the first names its double write, the second's call
 	});
 	await expect(
 		page.locator(
-			'[data-testid="cache-call"][data-outcome="double write"] .remark',
+			'[data-testid="cache-call"][data-outcome="double write"] .remark.long',
 		),
 	).toContainText("double write with");
 	await expect(
