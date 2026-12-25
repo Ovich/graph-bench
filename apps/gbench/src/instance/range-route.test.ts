@@ -812,7 +812,12 @@ test("Graph: in how many runs of each graph something was recorded of a node, a 
 		ms: 800,
 		writes: 4,
 	});
-	expect(nodeOf(0, "research:write")).toMatchObject({ runs: 1, ms: null });
+	expect(nodeOf(0, "think")).toMatchObject({ untimed: 0 });
+	expect(nodeOf(0, "research:write")).toMatchObject({
+		runs: 1,
+		ms: null,
+		untimed: 1,
+	});
 	// told by its inner node alone
 	expect(nodeOf(0, "research")).toMatchObject({ runs: 1, calls: 0 });
 	expect(nodeOf(1, "save")).toMatchObject({ runs: 1, storeOps: 1 });

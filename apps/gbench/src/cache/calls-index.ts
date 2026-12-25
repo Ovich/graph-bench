@@ -63,8 +63,8 @@ export class CallsIndex {
 
 /** The calls one run's cache is read against: every one of the index, or those of the runs `isIn` keeps. */
 export class CallsAround {
-	/** What a call's write holds, worked out once here: it is read against these calls. */
-	readonly written = new Map<ProjectCall, ProjectCall["prefixes"]>();
+	/** How many blocks a call read, worked out once here: it is read against these calls. */
+	readonly readTo = new Map<ProjectCall, number | undefined>();
 	readonly groups = new Map<string, PrefixGroups>();
 	readonly sideBySide = new Map<string, boolean>();
 	private readonly runsIn = new Map<RunFacts, boolean>();

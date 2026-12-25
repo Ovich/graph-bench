@@ -644,7 +644,10 @@ export interface RunTask {
 	taskId: string;
 	step: number;
 	startedAt: string;
+	/** Absent while it runs, and where nothing told when it ended. */
 	endedAt?: string;
+	/** Several ran side by side and only their step was timed: its start and end, not this task's own. */
+	isStepTime?: true;
 	error?: string;
 }
 
@@ -1169,7 +1172,7 @@ export interface CacheCall {
 	state: CallState;
 	outcome: Outcome;
 	cause: Cause | null;
-	/** With "an earlier block changed": the first block that differs from the node's previous call, `messages[0].content[0]`. */
+	/** With "an earlier block changed": the first that differs from the node's previous call, `messages[0].content[0]`, or what is no block: `tools`, `output_config.format`, `tool_choice`, `thinking`, `output_config.effort`. */
 	changedBlock?: string;
 	/** A failed call's failure, the provider's words (cost-cache#D15, §6); absent otherwise. */
 	error?: string;
@@ -1186,18 +1189,52 @@ export interface CacheCall {
 	timing: Timing | null;
 	cost: CallCost;
 	split: Usage["split"];
-	/** Tokens it wrote that an earlier call had put in the cache: expired, changed before them, or in parallel. */
+	/** Tokens it wrote, or sent uncached, that an earlier call had already put in the cache, the same content; absent with none. */
 	missed?: number;
+	/** `missed` is split by characters, not counted. */
+	missedIsEstimate?: true;
+	/** Tokens it wrote that an earlier call's cache had held until it expired, within the hour before: in no `missed`. */
+	expired?: number;
+	/** `expired` is split by characters, not counted. */
+	expiredIsEstimate?: true;
+	/** The earlier call its cause is told against, `<graph>/<run>/<0001>`; of a parallel write, the first. */
+	missedFrom?: string;
 	/** What reading them instead would have saved, in dollars; null when not priced. */
 	missedCost?: number | null;
 }
+
+/** Tokens that had expired within the hour: a 1 h cache would have read them. */
+export interface ExpiredCache {
+	tokens: number;
+	/** Split by characters, not counted. */
+	isEstimate?: true;
+	/** What a 1 h cache would have saved, the dearer write of those beginnings deducted; zero or less, it would have cost more; null when not priced. */
+	saved: number | null;
+}
+
+/** What is no block but voids what was cached as one does. */
+const CHANGED_SETTING_WORDS: Record<string, string> = {
+	tools: "other tools than the earlier call: nothing cached can be read",
+	"output_config.format":
+		"another output format than the earlier call: nothing cached can be read",
+	tool_choice:
+		"another tool choice than the earlier call: no cached message can be read",
+	thinking:
+		"other thinking settings than the earlier call: no cached message can be read",
+	"output_config.effort":
+		"another effort than the earlier call: no cached message can be read",
+};
 
 /** A call's cause as the CLI and the page both say it: `an earlier block changed: system[1]`; null with none. */
 export function causeWordsOf(
 	call: Pick<CacheCall, "cause" | "changedBlock">,
 ): string | null {
 	if (!call.cause) return null;
-	return call.changedBlock ? `${call.cause}: ${call.changedBlock}` : call.cause;
+	if (!call.changedBlock) return call.cause;
+	return (
+		CHANGED_SETTING_WORDS[call.changedBlock] ??
+		`${call.cause}: ${call.changedBlock}`
+	);
 }
 
 /** `GET /api/runs/:graphId/:run/cache?node=` (cost-cache#D19, #D20): its sums over the calls shown. */
@@ -1216,6 +1253,8 @@ export interface CacheRun {
 	/** False for an outside run: "not followed live: no markers, no cause, no timeline". */
 	followedLive: boolean;
 	calls: CacheCall[];
+	/** Of its calls together; absent with none. */
+	expired?: ExpiredCache;
 	doubleWrites: DoubleWrite[];
 	rulesBroken: RuleBroken[];
 }

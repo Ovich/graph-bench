@@ -11,6 +11,7 @@ import {
 	shareText,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
+import { Cache } from "../cache";
 import { costText } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
 import { localTimeText } from "../lib/local-time";
@@ -94,7 +95,7 @@ const nodeText = (node: Node) =>
 				...(node.calls ? [callsText(node)] : []),
 				...(node.storeOps ? [plural(node.storeOps, "store operation")] : []),
 			].join(" · ")
-		: `  ${node.graphId}/${node.path.join("/")}  ${callsText(node)} · ${"missed" in node ? `${tokensText(node)} · ${node.missed} more could have been read` : `${shareText(node.share)} of the cost`}`;
+		: `  ${node.graphId}/${node.path.join("/")}  ${callsText(node)} · ${"missed" in node ? `${tokensText(node)} · ${node.missedIsEstimate ? "≈ " : ""}${node.missed} more could have been read` : `${shareText(node.share)} of the cost`}`;
 
 /** The first of them that fit, at least one. */
 function fitting<Item>(items: Item[], chars: number): Item[] {
@@ -167,6 +168,7 @@ export async function showRange(
 	} & Partial<
 			Pick<RangeViews["calls"]["totals"], "steps" | "failedCalls" | "cut"> &
 				Pick<RangeViews["state"]["totals"], "withoutSteps" | "withoutEnd"> &
+				Pick<RangeViews["cache"]["totals"], "expired"> &
 				Pick<RangeViews["graph"]["totals"], "sums">
 		>;
 	const sum = sums?.find(({ graphId }) => graphId === graph);
@@ -242,6 +244,9 @@ export async function showRange(
 			...(totals.notPriced ? [`${totals.notPriced} with no price`] : []),
 			...(shownView === "cache" && totals.unseen < totals.runs
 				? [tokensText(totals as unknown as Tokens)]
+				: []),
+			...(shownView === "cache" && totals.expired
+				? [Cache.expiredText(totals.expired)]
 				: []),
 			...(sum?.definitionChanged ?? []).map(
 				(at) => `its definition changed ${localTimeText(at)}`,
