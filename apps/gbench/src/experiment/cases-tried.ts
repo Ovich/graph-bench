@@ -111,6 +111,35 @@ const replayedAndJudged = (
 		"experiments",
 	);
 
+/** The cases the original has one replay of, which nothing of its own is judged against: judged as a version's beside it is. */
+const judgedBesideVersions = (
+	records: Records,
+	{ n, setup }: ExperimentRecord,
+	original: string,
+): ReadonlySet<string> =>
+	records.keptUntilChanged(
+		`cases of the original judged beside versions of exp:${n}`,
+		() =>
+			new Set(
+				setup.versions
+					.filter((version) => version !== original)
+					.flatMap((version) =>
+						workedOnBy(records, { n, setup }, original, version),
+					)
+					.flatMap((comparison) => {
+						const pairsOf = Map.groupBy(
+							comparison.setup.pairs,
+							(pair) => pair.case,
+						);
+						return casesAnswered(records, comparison).filter(
+							(name) =>
+								new Set(pairsOf.get(name)?.map(({ a }) => a)).size === 1,
+						);
+					}),
+			),
+		"experiments",
+	);
+
 /** A version judged on some of the experiment's cases alone: what is missing, told apart as
  * who asks for more does another thing for each (runs-cases-waves#D28). */
 interface PartlyJudged {
@@ -164,6 +193,11 @@ export function caseStandsOf(
 		version,
 	);
 	if (!every.length || !(replayed.size || inRound.length)) return undefined;
+	const casesJudged =
+		judgedAnew ??
+		(version === originalIn(records, experiment)
+			? judged.union(judgedBesideVersions(records, experiment, version))
+			: judged);
 	const untried = new Set(
 		untriedOf(records, experiment, version).map((each) => each.case),
 	);
@@ -177,7 +211,7 @@ export function caseStandsOf(
 	};
 	return every.map((each): CaseStand => {
 		// before its wave: judged, it stays so while the others of the wave go on, and while more replays of it come
-		if ((judgedAnew ?? judged).has(each.case)) return "judged";
+		if (casesJudged.has(each.case)) return "judged";
 		if (inRound.includes(each.case))
 			return isRunning(each.case) ? "in this wave" : "replayed";
 		if (untried.has(each.case)) return "not tried";

@@ -376,6 +376,31 @@ test("a version being finished: how far the replays that confirm it are, then th
 	expect([best?.version, phase]).toEqual(["v1", "running"]);
 }, 20_000);
 
+test("one replay a case, the original has none to be judged against: its squares fill with the version's judged against it, never short of them", async () => {
+	const shop = await shopStarted();
+	const read = new Set<string>();
+	const standsOf = (name: string) => versionIn(shop, name)?.stands ?? [];
+	const judgedIn = (name: string) =>
+		standsOf(name).filter((each) => each === "judged").length;
+	const tell = () => {
+		const { progress } = versionIn(shop, "v1") ?? {};
+		if (progress?.doing === "judging")
+			read.add(`${judgedIn("original")} beside ${judgedIn("v1")}`);
+	};
+	const watching = setInterval(tell, 1);
+	await shop.judged(
+		shop.tryIt(shop.worktree("a", SOONER), { cases: "4", replays: "1" }),
+	);
+	clearInterval(watching);
+	expect(standsOf("original")).toEqual(standsOf("v1"));
+	expect(judgedIn("original")).toBe(4);
+	// at every look, as many as the version's
+	expect(read.size).toBeGreaterThan(0);
+	for (const each of read) expect(each).toMatch(/^(\d+) beside \1$/);
+	// it was judged against no other replay of its own
+	expect(versionIn(shop, "original")?.itself).toBeUndefined();
+});
+
 test("a version confirmed is the best whatever else reads better; what was found of it last is said", async () => {
 	const shop = await shopStarted();
 	await shop.judged(shop.tryIt(shop.worktree("a", SOONER)));
