@@ -254,12 +254,15 @@ async function entryBegun(graph, input, options) {
 		stepped() {
 			if (keepsOutput) void structureSaid(graph, name);
 		},
-		completed() {
+		completed(lastChunk) {
+			if (!keepsOutput) return;
 			const { loop } = entries.get(entry);
 			// "done": never one stopped by an interrupt
-			if (!keepsOutput || loop?.status !== "done") return;
-			if (loop.output && typeof loop.output === "object")
-				outputSaid(entry, rootId, loop.output);
+			const output = !loop
+				? invokedOf(lastChunk, options)
+				: loop.status === "done" && loop.output;
+			if (output && typeof output === "object")
+				outputSaid(entry, rootId, output);
 		},
 		end(thrown) {
 			entries.delete(entry);
@@ -289,6 +292,12 @@ function runLoopPatched(proto) {
 		if (held) held.loop = params.loop;
 	};
 }
+
+/** Before LangGraph 0.2.39, whose loop is not to be seen: what a plain invoke gives back, its last "values" chunk. */
+const invokedOf = (chunk, { streamMode, subgraphs } = {}) =>
+	streamMode === "values" && !subgraphs && !chunk?.__interrupt__
+		? chunk
+		: undefined;
 
 /** The `graph_structure` line, once per process and graph: the definition as LangGraph draws it, its subgraphs' insides and
  * without. Started between two steps and never waited for; a graph that cannot be drawn is the hook's error. */
@@ -332,21 +341,26 @@ function patchPregel(Pregel) {
 		}
 		if (!begun) return yield* original.call(this, input, options);
 		let thrown;
+		/** Known once the stream ended on its own. */
+		let lastChunk;
 		try {
 			let chunks = 0;
+			let last;
 			for await (const chunk of original.call(this, input, begun.options)) {
+				last = chunk;
 				yield chunk;
 				// the first may be the input as given; by the second a step has run
 				if (++chunks === 2) begun.stepped();
 			}
 			begun.stepped();
+			lastChunk = last;
 		} catch (error) {
 			thrown = { error };
 			throw error;
 		} finally {
 			// here too when the app stopped reading: LangGraph runs the graph to its end first
 			try {
-				if (!thrown) begun.completed();
+				if (!thrown) begun.completed(lastChunk);
 			} catch (error) {
 				hookErrorSaid("output kept", error, graphNameOf(this, options));
 			}

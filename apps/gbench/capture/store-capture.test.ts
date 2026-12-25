@@ -870,6 +870,27 @@ describe("the node hook's store capture", () => {
 	);
 
 	test(
+		"T134: before LangGraph 0.2.39, with no loop to see, a plain invoke's output is still kept, another stream's is not",
+		async () => {
+			const outputOf = async (...args: string[]) =>
+				outputsOf(
+					await safetyApp(["loop=hidden", ...args], {
+						hookSettings: servedSafety,
+						...app,
+					}),
+				).map((line) => line.output);
+			const note = { notes: ["note found"] };
+			expect(await outputOf("scenario=nested")).toEqual([note, note]);
+			// its nested graph is invoked: that one's is
+			expect(await outputOf("scenario=nested", "stream=updates")).toEqual([
+				note,
+			]);
+			expect(await outputOf("scenario=interrupt", "thread=T1")).toEqual([]);
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
 		"T134: an output's secrets are redacted as an input's; past 1 MB it is cut, its size said",
 		async () => {
 			const secret = await safetyApp(["scenario=secret"], {
