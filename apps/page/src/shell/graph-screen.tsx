@@ -160,7 +160,7 @@ export function GraphScreen(props: {
 								notDrawn: notDrawnWordsOf(structure.problem, isApp),
 							})}
 							run={at && picked.run}
-							isReading={at !== undefined && !picked.run}
+							picked={at?.run}
 							sum={sum}
 							unseen={runs.filter(({ nothing }) => nothing).length}
 							storeNodes={picked.storeNodes}

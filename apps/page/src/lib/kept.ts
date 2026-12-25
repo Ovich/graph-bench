@@ -29,8 +29,9 @@ export function useKept<T>(
 	];
 }
 
+/** Apart from what a view's address says is opened, `graph:…`: another thing, of another form. */
 export const graphKeyOf = (graphId: string, run: string) =>
-	`graph:${graphId}/${run}`;
+	`drawn:${graphId}/${run}`;
 
 /** What State has open: the step whose state is shown, and a channel; `null`, closed by the person. */
 export interface StateOpened {

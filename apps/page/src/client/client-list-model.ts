@@ -9,6 +9,7 @@ import {
 	type RangeClient,
 	type RangeRun,
 } from "@graph-bench/contracts";
+import { runOfAddress } from "../lib/run-address";
 import { matchesFilter } from "../lib/tool-page";
 
 type ListName = "in" | "out" | "output";
@@ -124,12 +125,6 @@ export interface RangeEventRow extends ClientListRow {
 	/** That one's graph, where another's run called it. */
 	calledGraph?: string;
 }
-
-/** `intake/r812` in its parts; a graph's id may hold a `/`. */
-const runOfAddress = (address: string) => ({
-	graphId: address.slice(0, address.lastIndexOf("/")),
-	name: address.slice(address.lastIndexOf("/") + 1),
-});
 
 /** A run's rows with those of the runs it called, each at its time: its own input first, its own output last. */
 export function eventsOfRun(

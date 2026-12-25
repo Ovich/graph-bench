@@ -1,6 +1,7 @@
 // The call the address names, as a view of the range's calls has it: the row it is listed as, and the call itself whole.
 import type { CallRow } from "@graph-bench/contracts";
 import { useEffect, useMemo } from "react";
+import { callOfAddress } from "../lib/run-address";
 import { holderOf, type ListedRun, type RunsPlace } from "../runs";
 import { useOpenedCall } from "./use-run-calls";
 
@@ -15,13 +16,6 @@ export interface CallPlace {
 interface CallLine {
 	key: string;
 	row: Pick<CallRow, "number" | "nestedRun">;
-}
-
-/** `intake/r812/0003` in its parts; a graph's id may hold a `/` of its own. */
-function placeOfKey(address: string): CallPlace {
-	const parts = address.split("/");
-	const [run = "", call = ""] = parts.splice(-2);
-	return { graphId: parts.join("/"), run, call };
 }
 
 export function useListedCall<Row extends CallLine>(
@@ -83,8 +77,8 @@ export function useListedCall<Row extends CallLine>(
 		/** The first row of the nested run the address names. */
 		standsAtRow: within?.[0]?.key,
 		open: (opened: string | undefined) =>
-			onOpen(opened ? placeOfKey(opened) : undefined),
+			onOpen(opened ? callOfAddress(opened) : undefined),
 		/** Opened, and gone to, in any part of the range. */
-		goTo: (opened: string) => place.onGoTo(placeOfKey(opened)),
+		goTo: (opened: string) => place.onGoTo(callOfAddress(opened)),
 	};
 }

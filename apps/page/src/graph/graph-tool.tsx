@@ -19,7 +19,7 @@ import {
 	taskNodeOf,
 } from "../calls";
 import { countOf } from "../lib/amount-words";
-import { type GraphOpened, graphKeyOf, useKept } from "../lib/kept";
+import { type GraphOpened, graphKeyOf, keep, keptAt } from "../lib/kept";
 import { ToolPage } from "../lib/tool-page";
 import {
 	type GraphPicture,
@@ -57,8 +57,8 @@ export function GraphTool(props: {
 	notDrawn?: string;
 	/** The run picked, drawn alone; none, the range's runs together. */
 	run?: RunDetail;
-	/** One is picked and not read yet. */
-	isReading?: boolean;
+	/** The run picked, from before it is read. */
+	picked?: string;
 	/** What the range's runs of the graph come to; none when it did not run in it. */
 	sum?: RangeGraphSum;
 	/** Of those, the ones nothing was kept of that tells of a step. */
@@ -117,10 +117,10 @@ export function GraphTool(props: {
 		() => (props.run ? linkCalls(props.run, calls) : undefined),
 		[props.run, calls],
 	);
-	const [kept, setKept] = useKept<GraphOpened>(
-		graphKeyOf(props.graphId, props.run?.name ?? ""),
-		() => ({}),
-	);
+	// what a link from another view left open of the run; else the step opened stays, from run to run
+	const [last, setLast] = useState<GraphOpened>({});
+	const key = graphKeyOf(props.graphId, props.picked ?? "");
+	const kept = keptAt<GraphOpened>(key) ?? last;
 	// a call opened since: its own node and, when only one can have made it, its task
 	const opened = useMemo((): GraphOpened => {
 		if (!props.openedCall || kept.call === props.openedCall) return kept;
@@ -132,8 +132,11 @@ export function GraphTool(props: {
 			...(made.length === 1 ? { task: made[0]?.taskId } : {}),
 		};
 	}, [kept, props.openedCall, calls, links]);
-	const open = (next: GraphOpened) =>
-		setKept({ ...next, call: props.openedCall });
+	const open = (next: GraphOpened) => {
+		const opened = { ...next, call: props.openedCall };
+		keep(key, opened);
+		setLast(opened);
+	};
 	const sentBy = useMemo(
 		() =>
 			moment === undefined
@@ -156,7 +159,7 @@ export function GraphTool(props: {
 				),
 		[sentBy, moment],
 	);
-	const sum = props.run || props.isReading ? undefined : props.sum;
+	const sum = props.picked ? undefined : props.sum;
 	const sumOf = useCallback(
 		(id: string) => sum && sumOfNode(sum, id, props.xray === 0),
 		[sum, props.xray],
@@ -253,7 +256,7 @@ export function GraphTool(props: {
 						onOpen={open}
 					/>
 				) : (
-					!props.isReading && (
+					!props.picked && (
 						<SumFacts
 							sum={sum}
 							unseen={props.unseen}

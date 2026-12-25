@@ -24,7 +24,7 @@
 .state-list.stepless .dt-row {
 	grid-template-columns: var(--name) minmax(0, 1fr);
 }
-.state-list.stepless :is(.steps, .steps-none, .col-by) {
+.state-list.stepless :is(.steps, .col-by) {
 	display: none;
 }
 .state-list .what.at-place {

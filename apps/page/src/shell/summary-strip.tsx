@@ -120,6 +120,12 @@ export function SummaryStrip(props: {
 				<b data-testid="run-calls">
 					{isUnknown ? noCallWordsOf(run) : run.calls}
 				</b>
+				{run.readFromState && (
+					<small data-testid="calls-read-from-state">
+						{run.readFromState.after && `after ${run.readFromState.after} `}read
+						from its state: the bench was down while it ran
+					</small>
+				)}
 			</span>
 			{props.failedCalls.length > 0 && (
 				<span>

@@ -69,6 +69,7 @@ import { useLiveSeq } from "./use-live-seq";
 import { useOpenedPlace } from "./use-opened-place";
 import { useRestartSeen } from "./use-restart-seen";
 import { useRunsPage } from "./use-runs-page";
+import { ViewBoundary } from "./view-boundary";
 
 import "./app-shell.css";
 import { Loading } from "../lib/loading";
@@ -424,117 +425,121 @@ export function AppShell() {
 						<RestartedBanner at={restartedAt} newBuild={restart.newBuild} />
 					)}
 					<GatheredBanner polled={lastState?.gathered} />
-					{labPlace && (
-						<ExperimentsPane
-							address={labPlace.lab}
-							liveSeq={liveSeq}
-							onAddress={(lab) => show({ lab })}
-							instance={lastState}
-						/>
-					)}
-					{isRunsShown && nothingToShow}
-					{isRunsShown && !nothingToShow && tool === "calls" && (
-						<div className="toolwrap">
-							<CallsTool
-								place={runs.place}
-								range={runs.range as RangeReading<"calls">}
+					<ViewBoundary
+						place={`${labPlace ? "" : tool} ${labPlace?.lab ?? shownAddress}`}
+					>
+						{labPlace && (
+							<ExperimentsPane
+								address={labPlace.lab}
 								liveSeq={liveSeq}
-								captureOf={captureOf}
-								onOpen={showCall}
-								onOpenLab={openLab}
-								onOpenClient={() => setTool("client")}
+								onAddress={(lab) => show({ lab })}
+								instance={lastState}
 							/>
-						</div>
-					)}
-					{isRunsShown && !nothingToShow && tool === "client" && (
-						<div className="toolwrap">
-							<ClientTool
+						)}
+						{isRunsShown && nothingToShow}
+						{isRunsShown && !nothingToShow && tool === "calls" && (
+							<div className="toolwrap">
+								<CallsTool
+									place={runs.place}
+									range={runs.range as RangeReading<"calls">}
+									liveSeq={liveSeq}
+									captureOf={captureOf}
+									onOpen={showCall}
+									onOpenLab={openLab}
+									onOpenClient={() => setTool("client")}
+								/>
+							</div>
+						)}
+						{isRunsShown && !nothingToShow && tool === "client" && (
+							<div className="toolwrap">
+								<ClientTool
+									place={runs.place}
+									range={runs.range as RangeReading<"client">}
+									liveSeq={liveSeq}
+									onOpenStateWrite={goToStateWrite}
+								/>
+							</div>
+						)}
+						{isRunsShown && !nothingToShow && tool === "state" && (
+							<div className="toolwrap">
+								<StateTool
+									place={runs.place}
+									range={runs.range as RangeReading<"state">}
+									liveSeq={liveSeq}
+									fromClient={at?.fromClient}
+									onBackToClient={backToClient}
+									onOpenCall={openCall}
+									onOpenNode={(of, node, { step, taskId } = {}) => {
+										const task =
+											taskId ??
+											of.steps
+												.find((each) => !each.namespace && each.step === step)
+												?.tasks.find((each) => each.node === node)?.taskId;
+										keep(graphKeyOf(of.graphId, of.run), {
+											node,
+											task,
+										} satisfies GraphOpened);
+										show({ graphId: of.graphId, run: of.run });
+										setTool("graph");
+									}}
+								/>
+							</div>
+						)}
+						{isRunsShown && !nothingToShow && tool === "cost" && (
+							<div className="toolwrap">
+								<CostTool
+									place={runs.place}
+									range={runs.range as RangeReading<"cost">}
+									liveSeq={liveSeq}
+									onOpen={showCall}
+								/>
+							</div>
+						)}
+						{isRunsShown && !nothingToShow && tool === "cache" && (
+							<div className="toolwrap">
+								<CacheTool
+									place={runs.place}
+									range={runs.range as RangeReading<"cache">}
+									liveSeq={liveSeq}
+									onOpen={showCall}
+								/>
+							</div>
+						)}
+						{isRunsShown && !nothingToShow && tool === "store" && (
+							<div className="toolwrap">
+								<StoreTool
+									place={runs.place}
+									range={runs.range as RangeReading<"store">}
+									liveSeq={liveSeq}
+									onOpenCall={openCall}
+								/>
+							</div>
+						)}
+						{isRunsShown && !nothingToShow && tool === "graph" && (
+							<GraphScreen
 								place={runs.place}
-								range={runs.range as RangeReading<"client">}
+								range={runs.range as RangeReading<"graph">}
+								named={graphPlace?.graphId}
+								kept={asked.graphs}
+								graphs={graphs}
+								state={lastState}
+								marks={page.marks}
+								notServed={notServed}
 								liveSeq={liveSeq}
-								onOpenStateWrite={goToStateWrite}
-							/>
-						</div>
-					)}
-					{isRunsShown && !nothingToShow && tool === "state" && (
-						<div className="toolwrap">
-							<StateTool
-								place={runs.place}
-								range={runs.range as RangeReading<"state">}
-								liveSeq={liveSeq}
-								fromClient={at?.fromClient}
-								onBackToClient={backToClient}
+								onGraph={(graphId) => show({ graphId })}
+								// arrived at, so that another view then stands at it
+								onPick={(run) =>
+									runs.arrive(run, { ...asked, filter: runs.filter })
+								}
 								onOpenCall={openCall}
-								onOpenNode={(of, node, { step, taskId } = {}) => {
-									const task =
-										taskId ??
-										of.steps
-											.find((each) => !each.namespace && each.step === step)
-											?.tasks.find((each) => each.node === node)?.taskId;
-									keep(graphKeyOf(of.graphId, of.run), {
-										node,
-										task,
-									} satisfies GraphOpened);
-									show({ graphId: of.graphId, run: of.run });
-									setTool("graph");
+								onOpenStep={goToStep}
+								onOpenIn={(view, filter) => {
+									runs.arrive({ runs: true }, { ...asked, filter }, view);
+									setTool(view);
 								}}
 							/>
-						</div>
-					)}
-					{isRunsShown && !nothingToShow && tool === "cost" && (
-						<div className="toolwrap">
-							<CostTool
-								place={runs.place}
-								range={runs.range as RangeReading<"cost">}
-								liveSeq={liveSeq}
-								onOpen={showCall}
-							/>
-						</div>
-					)}
-					{isRunsShown && !nothingToShow && tool === "cache" && (
-						<div className="toolwrap">
-							<CacheTool
-								place={runs.place}
-								range={runs.range as RangeReading<"cache">}
-								liveSeq={liveSeq}
-								onOpen={showCall}
-							/>
-						</div>
-					)}
-					{isRunsShown && !nothingToShow && tool === "store" && (
-						<div className="toolwrap">
-							<StoreTool
-								place={runs.place}
-								range={runs.range as RangeReading<"store">}
-								liveSeq={liveSeq}
-								onOpenCall={openCall}
-							/>
-						</div>
-					)}
-					{isRunsShown && !nothingToShow && tool === "graph" && (
-						<GraphScreen
-							place={runs.place}
-							range={runs.range as RangeReading<"graph">}
-							named={graphPlace?.graphId}
-							kept={asked.graphs}
-							graphs={graphs}
-							state={lastState}
-							marks={page.marks}
-							notServed={notServed}
-							liveSeq={liveSeq}
-							onGraph={(graphId) => show({ graphId })}
-							// arrived at, so that another view then stands at it
-							onPick={(run) =>
-								runs.arrive(run, { ...asked, filter: runs.filter })
-							}
-							onOpenCall={openCall}
-							onOpenStep={goToStep}
-							onOpenIn={(view, filter) => {
-								runs.arrive({ runs: true }, { ...asked, filter }, view);
-								setTool(view);
-							}}
-						/>
-					)}
+						)}
+					</ViewBoundary>
 					{!page.shown && (
 						<Loading testId="bench-reading" what="reading the bench…" />
 					)}

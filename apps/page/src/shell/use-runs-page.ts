@@ -8,6 +8,7 @@ import {
 	isLabPlace,
 	type PageAddress,
 } from "../attention";
+import { runOfAddress } from "../lib/run-address";
 import {
 	type AskedRange,
 	boundsOf,
@@ -187,8 +188,8 @@ export function useRunsPage(page: {
 			.map(({ address }) => address);
 	const openedRun = at && `${at.graphId}/${at.run}`;
 	const openRun = (address: string) => {
-		const [graphId = "", run = ""] = address.split("/");
-		arrive({ graphId, run, pane: "run" }, asked);
+		const { graphId, name } = runOfAddress(address);
+		arrive({ graphId, run: name, pane: "run" }, asked);
 	};
 	const failed = useNextOf(
 		parts,

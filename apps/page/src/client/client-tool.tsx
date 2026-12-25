@@ -25,6 +25,7 @@ import { keep } from "../lib/kept";
 import { KindChips } from "../lib/kind-chips";
 import { Loading } from "../lib/loading";
 import { readJson } from "../lib/read-json";
+import { runOfEvent } from "../lib/run-address";
 import { Fact, ToolRow } from "../lib/tool-page";
 import {
 	isAppStartedRun,
@@ -340,12 +341,6 @@ function ClientFacts(props: {
 			)}
 		</>
 	);
-}
-
-/** The run of `intake/r812/client/out/3`. */
-function runOfEvent(address: string): { graphId: string; name: string } {
-	const [graphId = "", name = ""] = address.split("/");
-	return { graphId, name };
 }
 
 function EventList(props: {
