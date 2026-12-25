@@ -25,6 +25,13 @@
 		display: none;
 	}
 }
+/* beside a pane, room for a step's name and its short reason */
+@container list (max-width: 760px) {
+	.cache-list .dt-head,
+	.cache-list .dt-row {
+		--name: minmax(0, 252px);
+	}
+}
 @container list (max-width: 620px) {
 	.cache-list .dt-head,
 	.cache-list .dt-row {
