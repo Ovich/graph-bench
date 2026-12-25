@@ -1,46 +1,75 @@
 // What one browser history entry holds, and the URL's hash says: the page's place and, off the Experiments screen, its
-// tool (call-labs#D36). A reload, Back or a typed address reads it back, so the screen lands where the hash says
-// (experience-fixes#D16, v2-F14). A graph's place is written as the address bar says it, `<graph>/<run>/<call>?tool=<tool>`
-// (L-5): the run shown is in it even when the page chose it, so a reload keeps the run.
+// tool and the runs it is asked for (call-labs#D36). A reload, Back or a typed address reads it back, so the screen lands
+// where the hash says (experience-fixes#D16, v2-F14): `runs?tool=calls&when=today`, and with something of it opened, as
+// the address bar says it, `<graph>/<run>/<call>?tool=calls&when=today` (L-5).
 import { isLabPlace, type PageAddress } from "../attention";
 import { isExperimentsAddress } from "../experiment";
 import { EXPERIMENTS_ADDRESS, labScreenAddressOf } from "../lab";
+import { rangeInAddress, rangeOfAddress, type TimeRange } from "../runs";
+import { RUNS_ADDRESS } from "./page-address";
 import { PAGE_TOOLS, type PageTool } from "./page-tools";
+
+/** Which runs the Runs page shows. */
+export interface RunsAsked {
+	range: TimeRange;
+	/** Runs of these graphs, or holding one of theirs; none, every graph. */
+	graphs: string[];
+	/** That thread's runs only. */
+	thread?: string;
+}
 
 export interface HistoryPlace {
 	address?: PageAddress;
 	/** Absent on the Experiments screen, which has no tool: the address keeps no stale one. */
 	tool?: PageTool;
+	/** Absent there too, and from a link kept from before there were ranges, or one the CLI prints: the run then says it. */
+	asked?: RunsAsked;
 }
 
-/** A lab's place names no tool. */
+/** A lab's place names no tool, and no runs. */
 export const historyPlaceOf = (
 	address: PageAddress | undefined,
 	tool: PageTool,
+	asked: RunsAsked,
 ): HistoryPlace =>
-	address && isLabPlace(address) ? { address } : { address, tool };
+	address && isLabPlace(address) ? { address } : { address, tool, asked };
 
-/** The Experiments screen's address is the words a human says and types; a graph's, its address bar's words and its tool. */
+/** The Experiments screen's address is the words a human says and types; a run's, its address bar's words and its tool. */
 export function historyKeyOf(place: HistoryPlace): string {
-	const { address } = place;
+	const { address, asked: runs } = place;
 	if (address && isLabPlace(address) && isExperimentsAddress(address.lab))
 		return address.lab;
 	if (address && isLabPlace(address)) return labScreenAddressOf(address);
 	const asked = new URLSearchParams();
 	if (place.tool) asked.set("tool", place.tool);
-	if (address?.fromClient) {
+	if (runs) {
+		for (const [name, value] of Object.entries(rangeInAddress(runs.range)))
+			asked.set(name, value);
+		if (runs.graphs.length > 0)
+			asked.set(
+				"graph",
+				runs.graphs.map((id) => id.replaceAll(",", "%2C")).join(","),
+			);
+		if (runs.thread) asked.set("thread", runs.thread);
+	}
+	if (!address) return `?${readable(asked)}`;
+	if ("runs" in address) return `${RUNS_ADDRESS}?${readable(asked)}`;
+	if (address.pane) asked.set("pane", address.pane);
+	if (address.fromClient) {
 		asked.set("channel", address.fromClient.channel);
 		asked.set("step", String(address.fromClient.step));
 		asked.set("row", String(address.fromClient.row));
 	}
-	const path = address
-		? [address.graphId, address.run, address.call]
-				.filter((part) => part !== undefined)
-				.map(encodeURIComponent)
-				.join("/")
-		: "";
-	return `${path}?${asked}`;
+	const path = [address.graphId, address.run, address.call]
+		.filter((part) => part !== undefined)
+		.map(encodeURIComponent)
+		.join("/");
+	return `${path}?${readable(asked)}`;
 }
+
+/** `:` and `,` as typed: they need no escape in a query, and an address is read by a person. */
+const readable = (asked: URLSearchParams): string =>
+	String(asked).replaceAll("%3A", ":").replaceAll("%2C", ",");
 
 /** The place a hash key names; `undefined` for one the page never wrote. */
 export function historyPlaceOfKey(key: string): HistoryPlace | undefined {
@@ -67,18 +96,41 @@ function placeOfAddressKey(
 	if (!tool) return undefined;
 	const parts = path.split("/").filter(Boolean);
 	if (parts.length > 3) return undefined;
+	const runs = askedOf(asked);
 	const [graphId, run, call] = parts.map(decodeURIComponent);
-	if (graphId === undefined) return { tool };
+	const given = { tool, ...(runs && { asked: runs }) };
+	if (graphId === undefined) return given;
+	if (graphId === RUNS_ADDRESS && run === undefined)
+		return { address: { runs: true }, ...given };
 	const fromClient = fromClientOf(asked);
 	return {
 		address: {
 			graphId,
 			...(run !== undefined ? { run } : {}),
 			...(call !== undefined ? { call } : {}),
+			...(run !== undefined && !call && asked.get("pane") === "run"
+				? { pane: "run" as const }
+				: {}),
 			...(fromClient ? { fromClient } : {}),
 		},
-		tool,
+		...given,
 	};
+}
+
+/** The runs an address asks for; none when it names no range. */
+function askedOf(asked: URLSearchParams): RunsAsked | undefined {
+	const range = rangeOfAddress(asked);
+	const thread = asked.get("thread");
+	return (
+		range && {
+			range,
+			graphs: (asked.get("graph") ?? "")
+				.split(",")
+				.filter(Boolean)
+				.map((id) => id.replaceAll("%2C", ",")),
+			...(thread && { thread }),
+		}
+	);
 }
 
 function fromClientOf(asked: URLSearchParams) {

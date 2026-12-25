@@ -27,7 +27,7 @@ export const PAGE_TOOLS: readonly { tool: PageTool; label: string }[] = [
 const CHOSEN_TOOL_KEY = "gbench.tool";
 
 const chosenToolOf = (kept: string | null): PageTool =>
-	PAGE_TOOLS.find((each) => each.tool === kept)?.tool ?? "graph";
+	PAGE_TOOLS.find((each) => each.tool === kept)?.tool ?? "calls";
 
 /** `toolAtLoad`: the tool the URL's hash names, ahead of the one kept, so the hash and the screen agree (v2-F14). */
 export function usePageTool(

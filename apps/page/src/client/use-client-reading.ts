@@ -28,22 +28,3 @@ export function useClientReading(
 			: { reading: "failed", problem: reading.problem };
 	}, [reading]);
 }
-
-/** The OUT rows of the run that are a `change` with no state write, and the channels they looked for: the Client tab's ⚠ (prototype `tool-tabs`). */
-export function useClientMismatches(
-	graphId: string,
-	runName: string,
-	liveSeq: number,
-): { count: number; looked: string[] } {
-	const read = useClientReading(graphId, runName, liveSeq);
-	const rows =
-		read.reading === "done"
-			? read.value.out.filter((row) => row.mismatch !== undefined)
-			: [];
-	return {
-		count: rows.length,
-		looked: [
-			...new Set(rows.flatMap((row) => (row.looked ? [row.looked] : []))),
-		],
-	};
-}

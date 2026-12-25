@@ -1,14 +1,13 @@
-// The left menu as drawn (runs-cases-waves#D21): the graphs that run on their own, those other graphs call, those not
-// available now, folded; one quiet line for the servers; its width the person's.
+// The left menu: Runs first, the switch that records them under it, then Experiments and Call labs; one quiet line for the
+// servers; its width the person's.
 import { expect, test } from "bun:test";
 import type {
 	AgentServerState,
 	GraphState,
 	InstanceState,
 } from "@graph-bench/contracts";
-import { renderToStaticMarkup } from "react-dom/server";
 import { widthByKey, widthIn } from "./menu-width";
-import { Rail } from "./rail";
+import { railDrawn } from "./rail.fixture";
 
 const graph = (
 	name: string,
@@ -41,46 +40,7 @@ const app = (graphs: GraphState[]): AgentServerState => ({
 	url: "app:",
 });
 
-const menuOf = (state: Partial<InstanceState>, shownGraph?: string) =>
-	renderToStaticMarkup(
-		<Rail
-			state={
-				{
-					notAttached: [],
-					instance: {},
-					project: { folder: "demo", name: "demo" },
-					...state,
-				} as InstanceState
-			}
-			disconnected={false}
-			theme="light"
-			onToggleTheme={() => {}}
-			folded={false}
-			onFold={() => {}}
-			onLabs={false}
-			onExperiments={() => {}}
-			onCallLabsShown={false}
-			onCallLabs={() => {}}
-			marks={{}}
-			{...(shownGraph ? { shownGraph } : {})}
-			onShow={() => {}}
-			onGraphs={() => {}}
-			beat={0}
-		/>,
-	);
-/** The menu's list as read: headings, folds and graphs in their order, with their counts. */
-const listOf = (html: string) =>
-	[
-		...html.matchAll(
-			/<h3[^>]*>([^<]*)|<summary[^>]*>(.*?)<\/summary>|data-testid="sidebar-graph-([^"]*)".*?data-testid="graph-run-count">(\d+)/gs,
-		),
-	].map(([, heading, fold, name, count]) =>
-		name ? `${name} ${count}` : (heading ?? fold),
-	);
-const titleOf = (html: string, name: string) =>
-	new RegExp(`data-testid="sidebar-graph-${name}"[^>]*title="([^"]*)"`).exec(
-		html,
-	)?.[1];
+const menuOf = railDrawn;
 const sourcesOf = (html: string) =>
 	/data-testid="sources"[^>]*><i class="(.*?)"><\/i><span>(.*?)<\/span>/
 		.exec(html)
@@ -96,45 +56,25 @@ const shop = [
 	server(2024, [graph("orders", 563), graph("settle", 208)], false),
 ];
 
-test("the graphs that ran on their own, those other graphs called, then those not available now, folded; each once, most runs first", () => {
-	const html = menuOf({
-		servers: shop,
-		notAttached: [graph("rows", 18, { state: "not-attached" })],
-	});
-	expect(listOf(html)).toEqual([
-		"orders 563",
-		"skills 35",
-		"Subgraphs",
-		"offer 452",
-		"profile 288",
-		"2 not available now",
-		"settle 208",
-		"rows 18",
-	]);
-	expect(html).toContain('<details class="rail-fold">');
-	expect(titleOf(html, "orders")).toBe("orders: 563 runs");
-	expect(titleOf(html, "offer")).toBe("offer: 452 runs\ncalled by orders");
-	expect(titleOf(html, "profile")).toBe(
-		"profile: 288 runs\n280 times called by orders, 8 on its own",
+test("Runs is first, its Record switch and words under it, then Experiments and Call labs; no graph is a row of the menu", () => {
+	const html = menuOf(
+		{
+			servers: shop,
+			recording: { on: true, since: new Date().toISOString() },
+		},
+		{ onRunsShown: true },
 	);
-	expect(titleOf(html, "skills")).toBe(
-		"skills: 35 runs\n22 times on its own, 13 called by orders",
-	);
-});
-
-test("a graph shown from the fold opens it; no subgraph known, one plain list; nothing available, all of it in sight", () => {
-	expect(menuOf({ servers: shop }, "settle")).toContain(
-		'<details class="rail-fold" open="">',
-	);
-	const own = [graph("agent", 0), graph("review", 2)];
-	expect(listOf(menuOf({ servers: [server(2024, own)] }))).toEqual([
-		"review 2",
-		"agent 0",
-	]);
-	expect(listOf(menuOf({ servers: [server(2024, own, false)] }))).toEqual([
-		"review 2",
-		"agent 0",
-	]);
+	const placed = [
+		'data-testid="runs-entry"',
+		'data-component="record-toggle"',
+		'data-testid="experiments-entry"',
+		'data-testid="call-labs-entry"',
+		'data-testid="sources-line"',
+	].map((part) => html.indexOf(part));
+	expect(placed).not.toContain(-1);
+	expect(placed).toEqual(placed.toSorted((one, other) => one - other));
+	expect(html).toMatch(/class="rail-x on"[^>]*data-testid="runs-entry"/);
+	expect(html).not.toContain("sidebar-graph-");
 });
 
 test("the servers in one quiet line: what is stopped is said once, all their words on hover; the only one says its own whole", () => {

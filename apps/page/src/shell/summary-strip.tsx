@@ -15,23 +15,7 @@ import { runCostWordsOf } from "../cost";
 import { percentOf } from "../lib/amount-words";
 import { DenseDollars } from "../lib/dense-dollars";
 import { localTimeOf } from "../lib/local-time";
-import { runOriginOf, startedWordOf } from "./run-origin";
-
-/** Only a run still going says "so far" (redesign#D18); one that ended with no end time recorded has no time to say. */
-const isGoing = (run: RunDetail) =>
-	run.status === "running" || run.status === "pending";
-
-/** The run's duration: how long so far while it goes, `—` when it ended and no end time was recorded. */
-export function runDurationOf(run: RunDetail): string {
-	if (!run.endedAt)
-		return isGoing(run)
-			? `${((Date.now() - new Date(run.startedAt).getTime()) / 1000).toFixed(1)} s so far`
-			: "—";
-	const seconds =
-		(new Date(run.endedAt).getTime() - new Date(run.startedAt).getTime()) /
-		1000;
-	return `${seconds.toFixed(1)} s`;
-}
+import { CodeOf, runOriginOf, runTimeWords, startedWordOf } from "../runs";
 
 /** `failedCalls`: the run's model calls that failed, named here; the strip's cost says "failed" when all did (V4-4). */
 export function SummaryStrip(props: {
@@ -92,7 +76,7 @@ export function SummaryStrip(props: {
 			</span>
 			<span>
 				<i>duration</i>
-				<b>{runDurationOf(run)}</b>
+				<b>{runTimeWords(run, Date.now())}</b>
 			</span>
 			<span>
 				<i>started by</i>
@@ -104,6 +88,14 @@ export function SummaryStrip(props: {
 					)}
 				</b>
 			</span>
+			{run.code && (
+				<span>
+					<i>code</i>
+					<b>
+						<CodeOf code={run.code} />
+					</b>
+				</span>
+			)}
 			<span>
 				<i>calls</i>
 				<b data-testid="run-calls">{run.calls}</b>

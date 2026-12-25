@@ -11,6 +11,10 @@
 .calls-list.with-model .dt-row {
 	grid-template-columns: 36px var(--name) 70px minmax(190px, 1fr) 48px 56px 46px 62px;
 }
+/* a run's figures stand over its rows': its calls over their tokens */
+.calls-list {
+	--run-calls: 116px;
+}
 .calls-list:not(.with-model) .calls-model {
 	display: none;
 }

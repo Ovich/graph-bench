@@ -5,7 +5,7 @@ import { expect, test } from "bun:test";
 import type { InstanceState } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CaseGrid } from "../experiment/case-grid";
-import { Rail } from "./rail";
+import { railDrawn } from "./rail.fixture";
 
 test("a case's name in the cases grid breaks after its underscores only", async () => {
 	const html = renderToStaticMarkup(
@@ -27,30 +27,8 @@ test("a case's name in the cases grid breaks after its underscores only", async 
 });
 
 test("the project's name in the menu at the left breaks after its underscores only", async () => {
-	const html = renderToStaticMarkup(
-		<Rail
-			state={
-				{
-					servers: [],
-					notAttached: [],
-					instance: {},
-					project: { folder: "C:\\work\\field_project", name: "field_project" },
-				} as unknown as InstanceState
-			}
-			disconnected={false}
-			theme="light"
-			onToggleTheme={() => {}}
-			folded={false}
-			onFold={() => {}}
-			onLabs={false}
-			onExperiments={() => {}}
-			onCallLabsShown={false}
-			onCallLabs={() => {}}
-			marks={{}}
-			onShow={() => {}}
-			onGraphs={() => {}}
-			beat={0}
-		/>,
-	);
+	const html = railDrawn({
+		project: { folder: "C:\\work\\field_project", name: "field_project" },
+	} as Partial<InstanceState>);
 	expect(html).toContain("field_<wbr/>project");
 });

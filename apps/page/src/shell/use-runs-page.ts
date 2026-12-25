@@ -1,0 +1,213 @@
+// The Runs page's own place: which runs are asked for, what the shown view read of them, and the ways it moves. A run
+// named from elsewhere is found in its time first; one that is no more is said, and the page stays.
+import type { RangeAnswer, RangeRun, RangeView } from "@graph-bench/contracts";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+	type GraphPlace,
+	isGraphPlace,
+	isLabPlace,
+	type PageAddress,
+} from "../attention";
+import {
+	type AskedRange,
+	boundsOf,
+	dayRangeOf,
+	holderOf,
+	isIn,
+	isOverDays,
+	type RunsPlace,
+	type SeenPlace,
+	TODAY,
+	useRange,
+	useRangeBounds,
+} from "../runs";
+import type { RunsAsked } from "./history-place";
+import { askedHolding, locateRun } from "./locate-run";
+import type { PageTool } from "./page-tools";
+
+/** The views drawn over the range; any other draws one run of it, and reads which there are. */
+const viewOf = (tool: PageTool): RangeView =>
+	tool === "calls" ? "calls" : "runs";
+
+const isKeptBy = (run: RangeRun, { graphs, thread }: RunsAsked): boolean =>
+	(graphs.length === 0 ||
+		graphs.includes(run.graphId) ||
+		run.nested.some(({ graphId }) => graphs.includes(graphId))) &&
+	(!thread || thread === run.threadId);
+
+export function useRunsPage(page: {
+	shown?: PageAddress;
+	show: (address: PageAddress) => void;
+	tool: PageTool;
+	askedAtLoad?: RunsAsked;
+	liveSeq: number;
+	/** What a named run could not be shown for, to say at the foot. */
+	onProblem: (words: string, isLeft: boolean) => void;
+	runPane: (run: { graphId: string; name: string }) => ReactNode;
+}) {
+	const { shown, show, tool, liveSeq } = page;
+	const [asked, setAsked] = useState<RunsAsked>(
+		page.askedAtLoad ?? { range: TODAY, graphs: [] },
+	);
+	const [arrival, setArrival] = useState(0);
+	const [toNewest, setToNewest] = useState(0);
+	const seen = useRef<SeenPlace>(undefined);
+	const bounds = useRangeBounds(asked.range);
+	const isShown = shown !== undefined && !isLabPlace(shown);
+	const query: AskedRange = {
+		...bounds,
+		...(asked.graphs.length > 0 && { graph: asked.graphs }),
+		...(asked.thread && { thread: asked.thread }),
+	};
+	const view = viewOf(tool);
+	const range = useRange(view, isShown ? query : undefined, liveSeq);
+	const answer = range.answer as RangeAnswer<unknown> | undefined;
+	const at =
+		shown && isGraphPlace(shown) && shown.run
+			? (shown as GraphPlace & { run: string })
+			: undefined;
+
+	/** A later move of the person's, or another place named, ends the finding of the one before. */
+	const finding = useRef(0);
+	const latest = useRef({ asked, page });
+	latest.current = { asked, page };
+
+	const arrive = (address: PageAddress, next: RunsAsked) => {
+		finding.current++;
+		setAsked(next);
+		show(address);
+		setArrival((count) => count + 1);
+	};
+
+	/** Opens a run or a call named from elsewhere, in its time; `isFound` false: nothing has it, and the page stayed. */
+	const goToRun = async (
+		place: GraphPlace & { run: string },
+		by: RunsAsked = latest.current.asked,
+	): Promise<boolean> => {
+		if (answer && holderOf(answer.runs, place.graphId, place.run)) {
+			arrive(place, by);
+			return true;
+		}
+		const found = ++finding.current;
+		const located = await locateRun(place);
+		if (found !== finding.current) return true;
+		if ("problem" in located) {
+			latest.current.page.onProblem(located.problem, false);
+			return false;
+		}
+		arrive(place, askedHolding(by, place.graphId, located.holder, new Date()));
+		return true;
+	};
+
+	// A run in the address that no run read holds: started in another time than is asked for (a link kept, a day gone by),
+	// or removed since. Asked once for each.
+	const lookedFor = useRef<string>(undefined);
+	const isHeld = !at || !answer || !!holderOf(answer.runs, at.graphId, at.run);
+	const missing =
+		isHeld || !at
+			? undefined
+			: `${at.graphId}/${at.run} ${JSON.stringify(query)}`;
+	// biome-ignore lint/correctness/useExhaustiveDependencies: once for each run not held, whatever else is drawn again.
+	useEffect(() => {
+		if (!missing || !at) {
+			lookedFor.current = undefined;
+			return;
+		}
+		if (lookedFor.current === missing) return;
+		lookedFor.current = missing;
+		const found = ++finding.current;
+		void locateRun(at).then((located) => {
+			if (found !== finding.current) return;
+			if ("problem" in located) {
+				latest.current.page.onProblem(located.problem, located.isGone);
+				if (located.isGone) latest.current.page.show({ runs: true });
+				return;
+			}
+			setAsked((held) =>
+				askedHolding(held, at.graphId, located.holder, new Date()),
+			);
+		});
+	}, [missing]);
+
+	/** The person asks for other runs: the list stays where it is as far as they hold it, and so does what is opened. */
+	const ask = (next: RunsAsked) => {
+		finding.current++;
+		const nextBounds = boundsOf(next.range, new Date());
+		const stays = (run: RangeRun | undefined) =>
+			!run || (isIn(run.startedAt, nextBounds) && isKeptBy(run, next));
+		const held = answer?.runs ?? [];
+		if (at && !stays(holderOf(held, at.graphId, at.run))) show({ runs: true });
+		else if (shown && isGraphPlace(shown) && !at) show({ runs: true });
+		if (seen.current && !isIn(seen.current.startedAt, nextBounds))
+			seen.current = undefined;
+		setAsked(next);
+	};
+
+	/** `n`, and the list's `3 new runs ↓`: its end; the newest run's day when none of what is shown can hold it. */
+	const goToNewest = (startedAt: string | undefined) => {
+		finding.current++;
+		const now = new Date();
+		if (startedAt && !isIn(startedAt, bounds)) {
+			seen.current = undefined;
+			setAsked({ range: dayRangeOf(startedAt, now), graphs: [] });
+		}
+		show({ runs: true });
+		setToNewest((count) => count + 1);
+	};
+
+	/** The next failed run, or waiting one, after the one opened; around to the first. */
+	const goToNext = (which: "failed" | "waiting") => {
+		const runs = (answer?.runs ?? []).filter(({ status }) =>
+			which === "waiting"
+				? status === "interrupted"
+				: status === "error" || status === "timeout",
+		);
+		const opened = runs.findIndex(
+			(run) => run.graphId === at?.graphId && run.name === at?.run,
+		);
+		const next = runs[(opened + 1) % runs.length];
+		if (next)
+			arrive({ graphId: next.graphId, run: next.name, pane: "run" }, asked);
+	};
+
+	const place: RunsPlace = {
+		...(at && {
+			at: {
+				graphId: at.graphId,
+				run: at.run,
+				...(at.call && { call: at.call }),
+				...(at.pane && { pane: at.pane }),
+			},
+		}),
+		arrival,
+		toNewest,
+		seen,
+		showsDays: isOverDays(bounds),
+		...(asked.thread && { thread: asked.thread }),
+		...(answer?.earlier && { earlier: answer.earlier }),
+		readEarlier: range.readEarlier,
+		onOpenRun: (run) => {
+			finding.current++;
+			if (run) show({ graphId: run.graphId, run: run.name, pane: "run" });
+			else if (at) show({ graphId: at.graphId, run: at.run });
+		},
+		onThread: (thread) => {
+			const { thread: _, ...rest } = asked;
+			ask(thread ? { ...rest, thread } : rest);
+		},
+		runPane: page.runPane,
+	};
+	return {
+		asked,
+		at,
+		range,
+		answer,
+		place,
+		seen,
+		ask,
+		arrive,
+		goToRun,
+		goToNewest,
+		goToNext,
+	};
+}

@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { PageAddress } from "../attention";
 import { useKeyboardTip } from "../lib/explained";
 import { graphMarkOf, graphMarkWordsOf } from "./graph-mark-words";
-import { addressFrom, type HeldPlaces } from "./page-address";
+import { addressFrom } from "./page-address";
 
 export function GraphSwitcher(props: {
 	graphs: GraphState[];
@@ -87,11 +87,13 @@ export function GraphSwitcher(props: {
 /** The place shown, whole, at the foot: click, `/` or Enter to go to another. */
 export function AddressBar(props: {
 	address: string;
+	/** The address names what the CLI reads too: a run, a call, a lab. */
+	isAgents: boolean;
 	/** A link that names nothing: the page stayed where it was. */
 	problem?: string;
 	onOpen: () => void;
 }) {
-	const says = `gbench://${props.address}: the address your agent takes; click to go to another`;
+	const says = `gbench://${props.address}: ${props.isAgents ? "the address your agent takes; " : ""}click to go to another`;
 	const { reached, tip } = useKeyboardTip(says);
 	return (
 		<>
@@ -120,7 +122,6 @@ export function AddressBar(props: {
 export function AddressField(props: {
 	projectName: string;
 	graphIds: string[];
-	held: HeldPlaces;
 	onGo: (address: PageAddress) => void;
 	onClose: () => void;
 }) {
@@ -145,12 +146,7 @@ export function AddressField(props: {
 					if (event.key === "Escape") props.onClose();
 					if (event.key !== "Enter") return;
 					// the page stays where it is if the address is not there
-					const reading = addressFrom(
-						typed,
-						props.projectName,
-						props.graphIds,
-						props.held,
-					);
+					const reading = addressFrom(typed, props.projectName, props.graphIds);
 					if ("problem" in reading) return setProblem(reading.problem);
 					props.onGo(reading.goTo);
 					props.onClose();
