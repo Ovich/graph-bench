@@ -5,12 +5,14 @@ import { createHash } from "node:crypto";
 import { type Block, isModelCall } from "@graph-bench/contracts";
 import type { Usage } from "@graph-bench/langgraph";
 import { Calls, type RequestMarker } from "../calls";
+import { workSlices } from "../lib/work-slices";
 import {
 	type CallRecord,
 	isHookRun,
 	type ProjectMarks,
 	type Records,
 	Records as RecordsOf,
+	type RecordsReader,
 	type RunFacts,
 } from "../records";
 import { PREFIX_LIFETIME_MS, PROJECT_RUNS_MAX } from "./consts";
@@ -110,7 +112,7 @@ type KeptCalls = {
 	runs: Map<string, KeptRun>;
 };
 /** By checkout: each sees its own runs. */
-const keptCallsOf = (records: Records): Map<string, KeptCalls> =>
+const keptCallsOf = (records: RecordsReader): Map<string, KeptCalls> =>
 	RecordsOf.memoryOf(records, "project calls", () => new Map());
 
 /** The run row's own state: its status and end. */
@@ -118,7 +120,7 @@ const factsStampOf = (run: RunFacts): string =>
 	`${run.status}|${run.endedAt ?? ""}`;
 
 /** What a run's calls stand at: its stream calls, its captured calls, and whether it ended. */
-const runStampOf = (records: Records, run: RunFacts): string =>
+const runStampOf = (records: RecordsReader, run: RunFacts): string =>
 	[
 		records.calls.changeStampOf(run),
 		records.captured.changeStampOfRun(run.runId),
@@ -128,7 +130,7 @@ const runStampOf = (records: Records, run: RunFacts): string =>
 
 /** One run's model calls, read and made the cache's. */
 const runCallsOf = (
-	records: Records,
+	records: RecordsReader,
 	run: RunFacts,
 	usageOf: (call: CallRecord) => Usage,
 ): ProjectCall[] =>
@@ -137,8 +139,26 @@ const runCallsOf = (
 		.filter(isModelCall)
 		.map((call) => projectCallOf(run, call, usageOf));
 
-/** How long a read ahead holds the instance at once before it lets a verb or a page's read in. */
-const READ_AHEAD_SLICE_MS = 20;
+/** One run's calls as kept, read now when they moved since: what a read ahead and a time range's read fill. */
+export function readRunCalls(
+	records: RecordsReader,
+	run: RunFacts,
+	usageOf: (call: CallRecord) => Usage,
+): ProjectCall[] {
+	const { folder } = records.project;
+	let kept = keptCallsOf(records).get(folder);
+	if (kept?.usageOf !== usageOf) {
+		kept = { stamp: "", usageOf, calls: [], runs: new Map() };
+		keptCallsOf(records).set(folder, kept);
+	}
+	const key = `${run.graphId}/${run.name}`;
+	const stamp = runStampOf(records, run);
+	const held = kept.runs.get(key);
+	if (held?.stamp === stamp) return held.calls;
+	const calls = runCallsOf(records, run, usageOf);
+	kept.runs.set(key, { stamp, facts: factsStampOf(run), calls });
+	return calls;
+}
 
 /**
  * P-2: after a start, every run's calls read ahead a slice at a time, so the first run the page opens finds the project's
@@ -148,29 +168,13 @@ export async function readAheadProjectCalls(
 	records: Records,
 	usageOf: (call: CallRecord) => Usage,
 ): Promise<void> {
-	const folder = records.project.folder;
-	let sliceStarted = performance.now();
+	const pause = workSlices();
 	for (const run of records.runs.heads({ limit: PROJECT_RUNS_MAX })) {
-		if (performance.now() - sliceStarted > READ_AHEAD_SLICE_MS) {
-			await new Promise((resolve) => setImmediate(resolve));
-			sliceStarted = performance.now();
-		}
-		const kept = keptCallsOf(records).get(folder);
+		await pause();
+		const kept = keptCallsOf(records).get(records.project.folder);
 		// the page read them all meanwhile: nothing left to read ahead
 		if (kept?.stamp && kept.usageOf === usageOf) return;
-		const ahead =
-			kept?.usageOf === usageOf
-				? kept
-				: { stamp: "", usageOf, calls: [], runs: new Map<string, KeptRun>() };
-		keptCallsOf(records).set(folder, ahead);
-		const key = `${run.graphId}/${run.name}`;
-		const stamp = runStampOf(records, run);
-		if (ahead.runs.get(key)?.stamp !== stamp)
-			ahead.runs.set(key, {
-				stamp,
-				facts: factsStampOf(run),
-				calls: runCallsOf(records, run, usageOf),
-			});
+		readRunCalls(records, run, usageOf);
 	}
 }
 
@@ -207,7 +211,7 @@ const LONGEST_PREFIX_MS = Math.max(...Object.values(PREFIX_LIFETIME_MS));
  * The time a run's cache is read over (G-2): from the longest prefix lifetime before its start to its end (now, while it
  * runs); the runs under way then are those whose calls it is read against, never every run of the project.
  */
-function windowOf(run: { startedAt: string; endedAt?: string }): {
+export function windowOf(run: { startedAt: string; endedAt?: string }): {
 	from: string;
 	to: string;
 } {
@@ -274,13 +278,7 @@ export function projectCallsOf(
 	const read = window
 		? inWindow.flatMap((run) => runs.get(`${run.graphId}/${run.name}`) ?? [])
 		: [...runs.values()];
-	const calls = read
-		.flatMap((run) => run.calls)
-		.sort(
-			(a, b) =>
-				(a.sentAt ?? Number.POSITIVE_INFINITY) -
-				(b.sentAt ?? Number.POSITIVE_INFINITY),
-		);
+	const calls = inSendOrder(read.flatMap((run) => run.calls));
 	keptCallsOf(records).set(records.project.folder, {
 		stamp,
 		marks,
@@ -289,6 +287,31 @@ export function projectCallsOf(
 		runs,
 	});
 	return calls;
+}
+
+/** By send, the unsent last. */
+const inSendOrder = (calls: ProjectCall[]) =>
+	calls.sort(
+		(a, b) =>
+			(a.sentAt ?? Number.POSITIVE_INFINITY) -
+			(b.sentAt ?? Number.POSITIVE_INFINITY),
+	);
+
+/** The model calls of these runs (`headsBetween`'s, newest first), ordered as `projectCallsOf` gives them, as `readRunCalls` last kept them: whoever asks reads the ones that moved first. */
+export function callsOfRuns(
+	records: RecordsReader,
+	runs: RunFacts[],
+	usageOf: (call: CallRecord) => Usage,
+): ProjectCall[] {
+	const kept = keptCallsOf(records).get(records.project.folder);
+	const held = kept?.usageOf === usageOf ? kept.runs : undefined;
+	return inSendOrder(
+		runs.flatMap(
+			(run) =>
+				held?.get(`${run.graphId}/${run.name}`)?.calls ??
+				readRunCalls(records, run, usageOf),
+		),
+	);
 }
 
 /** How many leading blocks two requests share. */

@@ -12,6 +12,7 @@ import type {
 	RunSummary,
 	StoreView,
 } from "@graph-bench/contracts";
+import { isRangeView } from "@graph-bench/contracts";
 import { Cache } from "../cache";
 import { Calls } from "../calls";
 import { Capture } from "../capture";
@@ -432,6 +433,39 @@ export function runDetailResponse(
 		commit: run.commit,
 	};
 	return Response.json(detail);
+}
+
+/** An ISO moment as the records write one; undefined when not given, null when it is no moment. */
+function momentOf(typed: string | null): string | undefined | null {
+	if (!typed) return undefined;
+	const at = new Date(typed);
+	return Number.isNaN(at.getTime()) ? null : at.toISOString();
+}
+
+/** `GET /api/range/<view>`: a time range's runs in one answer (`packages/contracts/range.ts`). */
+export async function rangeResponse(
+	records: Records,
+	view: string,
+	url: URL,
+): Promise<Response> {
+	const asked = url.searchParams;
+	const from = momentOf(asked.get("from"));
+	const to = momentOf(asked.get("to"));
+	if (from === null || to === null)
+		return new Response("from and to are ISO moments", { status: 400 });
+	const answer = isRangeView(view)
+		? await Runs.range(records, view, {
+				from,
+				to,
+				graph: asked.getAll("graph"),
+				thread: asked.get("thread") ?? undefined,
+				before: asked.get("before") ?? undefined,
+				changed: asked.get("changed") ?? undefined,
+			})
+		: undefined;
+	return answer
+		? Response.json(answer)
+		: new Response(`no view ${view} of a range`, { status: 404 });
 }
 
 type CallsParams = { graphId?: string; run?: string; call?: string };

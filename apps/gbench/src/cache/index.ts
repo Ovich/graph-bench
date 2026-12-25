@@ -10,10 +10,21 @@ import {
 	dollarsByKindText,
 	usageOfCall,
 } from "../cost";
-import type { RunRow } from "../records";
+import type {
+	RecordsReader,
+	RunFacts as RunFactsOfRecords,
+	RunRow,
+} from "../records";
 import { cacheLensOf } from "./cache-lens";
 import { cacheRunOf } from "./cache-reading";
-import { projectCallsOf, readAheadProjectCalls } from "./project-calls";
+import { CallsAround, CallsIndex, callsAroundIn } from "./calls-index";
+import {
+	callsOfRuns,
+	projectCallsOf,
+	readAheadProjectCalls,
+	readRunCalls,
+	windowOf,
+} from "./project-calls";
 
 function ofRun(
 	context: CostContext,
@@ -23,7 +34,7 @@ function ofRun(
 	return cacheRunOf(
 		run,
 		// G-2: the calls near the run, never every run's
-		projectCallsOf(context.records, usageOfCall, run),
+		callsAroundIn(projectCallsOf(context.records, usageOfCall, run)),
 		Cost.pricer(context),
 		options.node,
 	);
@@ -39,9 +50,35 @@ function show(
 }
 
 /** Each call's facts for calls/' rows and header (cost-cache §3 *Composition*). */
-function facts(context: CostContext, run: RunRow): RunFacts {
+const facts = (context: CostContext, run: RunRow): RunFacts =>
+	factsIn(ofRun(context, run));
+
+/**
+ * The caches of many runs, each as `ofRun` reads it, over one index of the calls of `heads`: every run under way in a
+ * window of theirs, newest first (`headsBetween`). `pause` lets the others in between two pieces of the work.
+ */
+async function ofRuns(
+	records: RecordsReader,
+	heads: RunFactsOfRecords[],
+	pause: () => Promise<void> | undefined,
+): Promise<(run: RunFactsOfRecords) => CacheRun> {
+	const calls = callsOfRuns(records, heads, usageOfCall);
+	await pause();
+	const index = new CallsIndex(calls);
+	await pause();
+	const pricer = Cost.pricer({ records });
+	return (run) => {
+		const { from, to } = windowOf(run);
+		const isNear = (other: RunFactsOfRecords) =>
+			other.startedAt <= to && (other.endedAt ?? to) >= from;
+		return cacheRunOf(run, new CallsAround(index, isNear), pricer, undefined);
+	};
+}
+
+/** A cache reading as the facts calls/' rows take. */
+function factsIn(cache: CacheRun): RunFacts {
 	return new Map(
-		ofRun(context, run).calls.map((call) => [
+		cache.calls.map((call) => [
 			call.call,
 			{
 				outcome: call.outcome,
@@ -63,4 +100,17 @@ function facts(context: CostContext, run: RunRow): RunFacts {
 const readAhead = (context: CostContext): Promise<void> =>
 	readAheadProjectCalls(context.records, usageOfCall);
 
-export const Cache = { ofRun, show, facts, readAhead };
+export const Cache = {
+	ofRun,
+	show,
+	facts,
+	factsIn,
+	ofRuns,
+	/** When a run's cache is read from and to: what moves in between may move it. */
+	windowOf,
+	/** One run's calls read for `ofRuns`, a run at a time, so a long range never holds the bench. */
+	readRun: (records: RecordsReader, run: RunFactsOfRecords): void => {
+		readRunCalls(records, run, usageOfCall);
+	},
+	readAhead,
+};
