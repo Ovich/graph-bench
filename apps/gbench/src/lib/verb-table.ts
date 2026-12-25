@@ -140,11 +140,12 @@ const verbTable: VerbEntry[] = [
 			"gbench start <file>   open the experiment a file says, on a goal and a graph or its step: no case, no rubric needed, nothing sent; every fault of the file at its line. Its cases are those its file lists by name, each filled by the run gbench case names; no other run counts",
 			"gbench start <graph> [<the person's goal>]   draft experiments/<graph>.yaml, untracked, recorded or not, each value to write a <fill: …>",
 			"  versions are measured from today's commit, or the file's original:. The same line again goes on from the same one; another step, final or original, or any start after gbench finish, opens a new experiment; another rubric or other cases don't",
+			"  --beside   the experiment open goes on beside it, each with its own line at work, servers and judging agent; without it, that one ends. With several open, --exp <n> says which one a line of try, case, judge, finish or show is about",
 			"  it says the cases with a run and those without, what is asked, what may stop to ask the person",
 			WAIT_HELP,
 			FILE_FORM,
 		].join("\n"),
-		flags: { wait: "text" },
+		flags: { wait: "text", beside: "switch" },
 		answeredBy: "start",
 	},
 	{
@@ -159,7 +160,7 @@ const verbTable: VerbEntry[] = [
 			"  a name is its graph's: one an earlier experiment filled is filled here too, and said",
 			"  your program can tell which run is which by the thread id it gave (configurable.thread_id): --json gives each thread whole, with its runs",
 		].join("\n"),
-		flags: {},
+		flags: { exp: "text" },
 		answeredBy: "case",
 	},
 	{
@@ -191,6 +192,7 @@ const verbTable: VerbEntry[] = [
 			only: "text",
 			replays: "text",
 			wait: "text",
+			exp: "text",
 		},
 		answeredBy: "try",
 	},
@@ -211,7 +213,7 @@ const verbTable: VerbEntry[] = [
 			"  the same line again goes on, and once done says the same",
 			WAIT_HELP,
 		].join("\n"),
-		flags: { wait: "text", confirm: "switch", cases: "text" },
+		flags: { wait: "text", confirm: "switch", cases: "text", exp: "text" },
 		answeredBy: "finish",
 	},
 	{
@@ -298,6 +300,7 @@ const verbTable: VerbEntry[] = [
 			client: "switch",
 			kind: "text",
 			graph: "text",
+			exp: "text",
 		},
 		answeredBy: "show",
 	},
@@ -306,7 +309,7 @@ const verbTable: VerbEntry[] = [
 		exits: [EXIT.done, EXIT.stillRunning],
 		usage:
 			"gbench judge   the judging agent's alone: waits for judge files and hands each out once, for one fresh judge each; run again until it says nothing is left",
-		flags: {},
+		flags: { exp: "text" },
 		answeredBy: "judge",
 	},
 	{

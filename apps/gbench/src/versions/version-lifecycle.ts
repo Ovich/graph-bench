@@ -6,7 +6,7 @@ import { sizeOnDisk } from "../lib/folder-size";
 import { plural } from "../lib/plural";
 import { processIsAlive } from "../lib/process-alive";
 import type { VerbContext } from "../lib/verb-handler";
-import type { Records, VersionRecord } from "../records";
+import { Records, type VersionRecord } from "../records";
 import {
 	INSTALL_LIMIT_S,
 	ORIGINAL_NAME,
@@ -32,6 +32,7 @@ import {
 } from "./version-git";
 import { VersionRefused } from "./version-refused";
 import {
+	inItsPlace,
 	lastServedOf,
 	runFolderOf,
 	type Served,
@@ -188,7 +189,7 @@ function pinCommit(at: VersionsAt, ref: string): VersionRecord {
 	const worktree = join(
 		at.records.project.recordsFolder,
 		"versions",
-		`${ORIGINAL_NAME}-${commit.slice(0, 12)}`,
+		inItsPlace(`${ORIGINAL_NAME}-${commit.slice(0, 12)}`, at.records.project),
 	);
 	at.records.versions.put({
 		name: ORIGINAL_NAME,
@@ -295,7 +296,7 @@ export async function stop(
 
 /** Where the versions' installs and servers log. */
 export const versionLogsOf = ({ project }: Pick<Records, "project">): string =>
-	join(project.recordsFolder, "versions", "logs");
+	join(project.recordsFolder, "versions", inItsPlace("logs", project));
 
 /** The worktrees of the person's repository that the bench made under its own home, those there are. */
 function versionFoldersOf({ project }: Pick<Records, "project">): string[] {
@@ -324,11 +325,14 @@ export function dropUnusedFolders(
 ): DroppedFolder[] {
 	const { records } = at;
 	const repoRoot = toplevelOf(at.folder);
-	const versions = records.versions.list();
+	const versions = Records.inEveryPlace(records).flatMap((its) =>
+		its.versions.list().map((each) => ({
+			...each,
+			runsIn: resolve(runFolderOf(its, each)),
+		})),
+	);
 	return versionFoldersOf(records).flatMap((path) => {
-		const served = versions.filter(
-			(each) => resolve(runFolderOf(records, each)) === resolve(path),
-		);
+		const served = versions.filter(({ runsIn }) => runsIn === resolve(path));
 		const isInUse = served.some(
 			(each) =>
 				needed.has(each.name) ||
@@ -352,7 +356,8 @@ export function dropVersionsFolder(folder: string): number {
 
 /** `purge --all`: every worktree of the bench's own removed, their servers stopped first. */
 export async function removeFolders(at: VersionsAt): Promise<DroppedFolder[]> {
-	await stop(at, "all");
+	for (const records of Records.inEveryPlace(at.records))
+		await stop({ ...at, records }, "all");
 	return dropUnusedFolders(at, Number.POSITIVE_INFINITY, new Set());
 }
 

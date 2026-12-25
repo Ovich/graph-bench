@@ -3,7 +3,7 @@
 // truth instead of forbidding. compare/ judges what it hands it; lab/ never imports it (node-replay#D8).
 import type { ComparisonState, ExperimentState } from "@graph-bench/contracts";
 import { Compare } from "../compare";
-import { type Records, versionNumbersOf } from "../records";
+import { Records, versionNumbersOf } from "../records";
 import { casesSoFar } from "./cases-listed";
 import { untriedOf } from "./cases-tried";
 import { experimentOfVersion, ownPrefix, stateOf } from "./experiment-state";
@@ -24,6 +24,7 @@ export { isExperimentAddress, showExperiment } from "./show-verb";
 export { startVerb } from "./start-verb";
 export { tryVerbOf } from "./try-verb";
 export { inOwnNumbers, thrownInOwnNumbers } from "./version-numbers";
+export { inItsExperiment, linesNamed } from "./which-experiment";
 
 export const Experiment = {
 	stateOf,
@@ -76,7 +77,8 @@ export const Experiment = {
 	versionNumbers: (records: Records, n: number) =>
 		versionNumbersOf(records, records.experiments.get(n)),
 	/** A line is at work on the running experiment: its version servers up (D5-1). */
-	isAtWork: (records: Records): boolean => Work.isUnderway(records),
+	isAtWork: (records: Records): boolean =>
+		Records.inEveryPlace(records).some(Work.isUnderway),
 	/** `purge exp:<n>`: the experiment, its own rows and files (T59b). */
 	purge: purgeExperiment,
 	/** Experiment `n` as it stands, ended too; undefined when there is none. */

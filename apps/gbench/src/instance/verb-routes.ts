@@ -9,6 +9,7 @@ import {
 	finishVerbOf,
 	inOwnNumbers,
 	judgeVerbOf,
+	linesNamed,
 	Overview,
 	startVerb,
 	tryVerbOf,
@@ -60,7 +61,10 @@ const briefWithVersion: VerbHandler = async (context, request) => {
 	// T56, T59a: what a start did that no reader has said yet is this brief's, whichever command started the bench
 	const saidOnce = Records.takeSaidOnce(context.records.project.recordsFolder);
 	// m8: judge files waiting, the judging agent's line comes first; D5-2: after a no-progress stop, the line that goes on
-	const first = Overview.nextLineOf(Overview.stageNow(context.records));
+	const [first] = Records.inEveryPlace(context.records).flatMap((its) => {
+		const line = Overview.nextLineOf(Overview.stageNow(its));
+		return line ? [linesNamed(its, its.experiments.running()?.n, line)] : [];
+	});
 	return {
 		...answer,
 		...(first

@@ -200,7 +200,9 @@ export class Checkouts {
 		// a run it follows is a line under way too: replaced, its recorded calls would be cut (T16, V1-6)
 		return this.inUse().flatMap(([folder, checkout]) =>
 			checkout.sending ||
-			Work.inFlight(checkout.context.records) > 0 ||
+			Records.inEveryPlace(checkout.context.records).some(
+				(its) => Work.inFlight(its) > 0,
+			) ||
 			runUnderWay(checkout.context)
 				? [folder]
 				: [],

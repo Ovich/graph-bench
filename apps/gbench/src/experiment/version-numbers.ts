@@ -116,7 +116,7 @@ export function experimentOfWords(
 				: kind && records.comparisons.get(Number(n))?.setup.experiment;
 		if (named) return records.experiments.get(named);
 	}
-	return records.experiments.running() ?? records.experiments.list()[0];
+	return records.experiments.current();
 }
 
 /** A verb of the experiment, its words read and its answer and said lines written in the experiment's own numbering; a

@@ -3,6 +3,7 @@
 // way: a line running, or files handed out lately; an idle bench reads nothing, and the next line reads what came in.
 import { Compare } from "../compare";
 import { Work } from "../experiment/work";
+import { Records } from "../records";
 import type { InstanceContext } from "./verb-routes";
 
 export const JUDGE_WATCH_EVERY_MS = 5_000;
@@ -10,9 +11,12 @@ export const JUDGE_WATCH_EVERY_MS = 5_000;
 export const JUDGE_WATCH_AFTER_MS = 30 * 60_000;
 
 const isJudging = ({ records }: InstanceContext, now = Date.now()) =>
-	Work.isUnderway(records) ||
-	[...Work.handed(records).values()].some(
-		({ at }) => now - at < JUDGE_WATCH_AFTER_MS,
+	Records.inEveryPlace(records).some(
+		(its) =>
+			Work.isUnderway(its) ||
+			[...Work.handed(its).values()].some(
+				({ at }) => now - at < JUDGE_WATCH_AFTER_MS,
+			),
 	);
 
 export function startJudgeWatch(context: InstanceContext) {

@@ -29,6 +29,7 @@ const records = {
 		// exp:2 only looked at v5 (`--only`)
 		heldVersions: (n: number) => (n === 2 ? ["original", "v3", "v5"] : []),
 		running: () => two,
+		current: () => two,
 		list: () => [two, one],
 	},
 	comparisons: { get: () => ({ setup: { experiment: 1 } }) },

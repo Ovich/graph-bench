@@ -50,8 +50,7 @@ export async function caseVerb(
 	request: VerbRequest,
 ): Promise<VerbAnswer> {
 	const { records } = context;
-	const [newest] = records.experiments.list();
-	const held = records.experiments.running() ?? newest;
+	const held = records.experiments.current();
 	if (!held)
 		return refused(
 			context,

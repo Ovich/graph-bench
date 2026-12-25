@@ -81,18 +81,18 @@ export async function stopKeptServers(
 		await Versions.stop(Versions.at(context), "all").catch(() => []);
 }
 
-/** The original as that commit. The experiment that ran ends first: one that runs is measured from its own original. */
+/** The original as that commit. The experiment that ran here ends first: one that runs is measured from its own original. */
 export async function measuredFrom(
 	context: VerbContext<Records>,
 	ref: string,
 	but?: number,
 ): Promise<VersionRecord> {
 	const { experiments } = context.records;
-	for (const { n, state } of experiments.list())
-		if (state !== "ended" && n !== but) {
-			experiments.state(n, "ended");
-			await stopKeptServers(context);
-		}
+	const running = experiments.running();
+	if (running && running.n !== but) {
+		experiments.state(running.n, "ended");
+		await stopKeptServers(context);
+	}
 	const pinned = await Versions.pinOriginal(Versions.at(context), ref);
 	Work.goesOn();
 	return pinned;

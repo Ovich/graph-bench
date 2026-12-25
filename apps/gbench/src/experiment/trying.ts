@@ -166,7 +166,7 @@ export async function experimentToTry(
 	asked: VersionAsked,
 ): Promise<ExperimentRecord> {
 	const { records, folder, notes } = context;
-	const [newest] = records.experiments.list();
+	const newest = records.experiments.current();
 	if (!newest)
 		throw new Stopped("there is no experiment yet", [startLineOf(context)]);
 	const running =

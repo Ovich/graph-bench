@@ -18,7 +18,7 @@ import { jsonPostOnly } from "../lib/json-post-only";
 import { serveLoopback } from "../lib/loopback-serve";
 import { processFaultLine } from "../lib/process-fault";
 import { GBENCH_VERSION } from "../lib/version";
-import { isSameStructure } from "../records";
+import { isSameStructure, Records } from "../records";
 import {
 	calibrationActedResponse,
 	calibrationResponse,
@@ -143,10 +143,16 @@ export function servePage(options: PageServerOptions) {
 		n: string | number | undefined,
 		answer: (
 			kept: (typed: string | undefined) => string,
+			/** As that experiment sees them, several being open. */
+			records: Records,
 		) => Response | Promise<Response>,
 	): Promise<Response> => {
-		const numbers = Experiment.versionNumbers(records, Number(n));
-		const response = await answer((typed) => numbers.kept(typed ?? ""));
+		const its = Records.forExperiment(
+			records,
+			records.experiments.get(Number(n)),
+		);
+		const numbers = Experiment.versionNumbers(its, Number(n));
+		const response = await answer((typed) => numbers.kept(typed ?? ""), its);
 		if (!response.ok) return response;
 		return new Response(numbers.shown(await response.text()), {
 			status: response.status,
@@ -313,13 +319,13 @@ export function servePage(options: PageServerOptions) {
 			// a version before any judge was asked: its replays beside the original's
 			"/api/experiments/:n/versions/:version": forPage(
 				({ params }: Bun.BunRequest<string>) =>
-					ownNumbers(params.n, (kept) =>
+					ownNumbers(params.n, (kept, records) =>
 						versionReplaysResponse(records, params.n, kept(params.version)),
 					),
 			),
 			"/api/experiments/:n/versions/:version/pairs/:pair": pairForPage(
 				({ params }) =>
-					ownNumbers(params.n, (kept) =>
+					ownNumbers(params.n, (kept, records) =>
 						replayPairResponse(
 							records,
 							params.n,
@@ -330,14 +336,16 @@ export function servePage(options: PageServerOptions) {
 			),
 			"/api/experiments/:n/versions/:version/diff": forPage(
 				({ params }: Bun.BunRequest<string>) =>
-					ownNumbers(params.n, (kept) =>
+					ownNumbers(params.n, (kept, records) =>
 						versionDiffResponse(records, params.n, kept(params.version)),
 					),
 			),
 			// node-replay#D14: the Calibration screen's labels, the page's one write besides Record
 			"/api/experiments/:n/calibration": {
 				GET: forPage(({ params }: Bun.BunRequest<string>) =>
-					ownNumbers(params.n, () => calibrationResponse(records, params.n)),
+					ownNumbers(params.n, (_, records) =>
+						calibrationResponse(records, params.n),
+					),
 				),
 				POST: jsonPostOnly((request: Bun.BunRequest<string>) =>
 					calibrationActedResponse(records, request.params.n, request),
@@ -345,12 +353,12 @@ export function servePage(options: PageServerOptions) {
 			},
 			// node-replay T11: the comparison detail, its pairs, a sample's run; read-only
 			"/api/comparisons/:n": forPage(({ params }: Bun.BunRequest<string>) =>
-				ownNumbers(experimentOfComparison(params.n), () =>
+				ownNumbers(experimentOfComparison(params.n), (_, records) =>
 					comparisonDetailResponse(records, params.n),
 				),
 			),
 			"/api/comparisons/:n/pairs/:pair": pairForPage(({ params }) =>
-				ownNumbers(experimentOfComparison(params.n), () =>
+				ownNumbers(experimentOfComparison(params.n), (_, records) =>
 					pairDetailResponse(records, params.n, params.pair),
 				),
 			),
