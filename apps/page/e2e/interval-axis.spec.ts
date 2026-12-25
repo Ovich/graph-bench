@@ -5,17 +5,21 @@ import { join, resolve } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { seededExperiment } from "./seeded-experiment";
 
-// The interval graphs are read down their column: on every row no change, both ends of the track and the right edge of
-// the range's words stand at one x, whatever the words' length or weight; in a version's criteria and in the list of
-// versions. GBENCH_AXIS_PICTURES names a folder the pictures of both are kept in.
+// The interval graphs are read down their column: on every row no change and both ends of the track stand at one x;
+// in a version's criteria and in the list of versions. The interval's two numbers stay over the graph and apart, wherever it is. GBENCH_AXIS_PICTURES names a folder the pictures of both are kept in.
 const root = resolve(import.meta.dirname, "../../..");
 const entry = join(root, "apps/gbench/src/main.ts");
 const SIZES = [
 	{ width: 1536, height: 730 },
 	{ width: 1920, height: 950 },
 ];
-const LONG = "−100 to −29";
-const SHORT = "0 to +5";
+/** Where an interval can end, in % of the scale: a narrow one in the middle, at either end, the whole of it. */
+const ENDS = [
+	[49, 50],
+	[0, 2],
+	[98, 100],
+	[0, 100],
+] as const;
 
 /** Four questions more than the seeded two, v1 better on the first and worse on others, v2 worse; the original against itself. */
 const severalQuestions = seededExperiment
@@ -78,12 +82,9 @@ const drawn = drawnFor("original", "v1", (name, side, n) => name === "clear" ? s
 
 interface RowPlaces {
 	row: string;
-	words: string;
 	zero: number;
 	start: number;
 	end: number;
-	/** None in the list, which says the range in its tooltip. */
-	wordsEnd: number | undefined;
 }
 
 /** In the page: where each row's graph stands. */
@@ -93,19 +94,12 @@ const placesIn = (grid: Locator): Promise<RowPlaces[]> =>
 			(track) => {
 				const { left, right } = track.getBoundingClientRect();
 				const row = track.closest("[data-line]") as HTMLElement | null;
-				const words = track.parentElement?.querySelector(".interval-words");
-				const range = document.createRange();
-				if (words) range.selectNodeContents(words);
 				const round = (x: number) => Math.round(x * 10) / 10;
 				return {
 					row: row?.dataset.line ?? "",
-					words: words?.textContent ?? "",
 					zero: round((left + right) / 2),
 					start: round(left),
 					end: round(right),
-					wordsEnd: words?.textContent
-						? round(range.getBoundingClientRect().right)
-						: undefined,
 				};
 			},
 		),
@@ -113,8 +107,8 @@ const placesIn = (grid: Locator): Promise<RowPlaces[]> =>
 
 /** Each edge at one x down the rows, within what a browser rounds. */
 function expectOneAxis(places: RowPlaces[], where: string) {
-	for (const edge of ["zero", "start", "end", "wordsEnd"] as const) {
-		const at = places.flatMap((each) => each[edge] ?? []);
+	for (const edge of ["zero", "start", "end"] as const) {
+		const at = places.map((each) => each[edge]);
 		if (!at.length) continue;
 		expect
 			.soft(
@@ -125,14 +119,46 @@ function expectOneAxis(places: RowPlaces[], where: string) {
 	}
 }
 
-/** The first question's words, then the others', put in place of theirs. */
-const withWords = (grid: Locator, first: string, others: string) =>
+/** The numbers of the rows, the interval set to go from one place of the scale to another, that leave the graph or stand
+ * on one another. */
+const numbersOut = (grid: Locator, from: number, to: number) =>
 	grid.evaluate(
-		(element, [main, rest]) => {
-			for (const words of element.querySelectorAll(".interval-words"))
-				words.textContent = (words.closest(".deciding") ? main : rest) ?? "";
-		},
-		[first, others],
+		(element, [low, high]) =>
+			[...element.querySelectorAll<HTMLElement>(".interval-graph")].flatMap(
+				(graph) => {
+					const [one, other] = [
+						...graph.querySelectorAll<HTMLElement>(".interval-end"),
+					];
+					if (!one || !other) return ["no numbers"];
+					one.textContent = "−100";
+					other.textContent = "+100";
+					one.style.setProperty("--at", `${low}%`);
+					other.style.setProperty("--at", `${high}%`);
+					/** No box around the graph, up to its row, cuts what stands over it. */
+					const isWhole = (within: HTMLElement, box: DOMRect): boolean => {
+						const isRow = within.matches(".dg-row");
+						const cuts =
+							isRow || getComputedStyle(within).overflowY !== "visible";
+						if (cuts && box.top < within.getBoundingClientRect().top)
+							return false;
+						return (
+							isRow ||
+							!within.parentElement ||
+							isWhole(within.parentElement, box)
+						);
+					};
+					const [a, b, all] = [one, other, graph].map((each) =>
+						each.getBoundingClientRect(),
+					) as [DOMRect, DOMRect, DOMRect];
+					return a.left >= all.left - 0.5 &&
+						b.right <= all.right + 0.5 &&
+						a.right <= b.left &&
+						isWhole(graph, a)
+						? []
+						: [`${a.left}–${a.right}, ${b.left}–${b.right} in ${all.left}–${all.right}`];
+				},
+			),
+		[from, to],
 	);
 
 async function pictured(page: Page, part: Locator, name: string) {
@@ -147,7 +173,7 @@ async function pictured(page: Page, part: Locator, name: string) {
 	}
 }
 
-test("every interval graph stands on one axis: a version's criteria and the list of versions, long words or short", async ({
+test("every interval graph stands on one axis: a version's criteria and the list of versions; its numbers over it, apart", async ({
 	page,
 }) => {
 	test.setTimeout(120_000);
@@ -199,17 +225,13 @@ records.close();`,
 			await pictured(page, versions, `versions-${at}`);
 			expectOneAxis(await placesIn(versions), `versions ${at}`);
 			expectOneAxis(await placesIn(criteria), `criteria ${at}, as judged`);
-			for (const [first, others] of [
-				[LONG, SHORT],
-				[SHORT, LONG],
-				[LONG, LONG],
-			] as const) {
-				await withWords(criteria, first, others);
-				expectOneAxis(
-					await placesIn(criteria),
-					`criteria ${at}, first "${first}", others "${others}"`,
-				);
-			}
+			for (const [low, high] of ENDS)
+				expect
+					.soft(
+						await numbersOut(criteria, low, high),
+						`criteria ${at}, from ${low} to ${high} %`,
+					)
+					.toEqual([]);
 		}
 	} finally {
 		ran(entry, "--stop");

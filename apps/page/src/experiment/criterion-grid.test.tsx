@@ -91,7 +91,7 @@ test("a question not judged has its noise band's two marks, no interval and no w
 	const row = html.split('data-line="length"')[1] ?? "";
 	expect(row).toContain("not judged");
 	expect(row).toContain('data-component="NoiseBand"');
-	expect(row).toMatch(/data-room="−100 to \+100"><\/span>/);
+	expect(row).not.toContain("interval-end");
 	expect(row).not.toContain("<b ");
 	expect(row).toMatch(/<span class="xp-mute">· <\/span>not judged/);
 	// worse, same, better and the score: to come, never an empty cell nor a 0
