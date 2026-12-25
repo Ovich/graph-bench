@@ -6,6 +6,7 @@ import {
 	doubleCostWordsOf,
 	expiredWordsOf,
 	remarksOf,
+	shortReasonOf,
 } from "./cache-tool";
 
 /** A call of run `g/r2`, beside the double writes that run is in. */
@@ -89,4 +90,15 @@ test("what a 1 h cache would have saved is said where it would have, marked wher
 	expect(dearer).toStartWith("2,280");
 	expect(dearer).not.toContain("$");
 	expect(expiredWordsOf({ tokens: 2280, saved: null })).toContain("no price");
+});
+
+test("a row with little room says what the reason comes to, for a setting changed too", () => {
+	const short = (over: Partial<CacheCall>) => shortReasonOf(rowOf(over, pair));
+	const cause = "an earlier block changed" as const;
+	expect(short({ cause, changedBlock: "messages[0].content[0]" })).toBe(
+		"block changed",
+	);
+	expect(short({ cause, changedBlock: "output_config.format" })).toBe(
+		"other output format",
+	);
 });

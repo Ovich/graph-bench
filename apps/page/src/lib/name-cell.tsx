@@ -1,11 +1,14 @@
 // A row's name and what it says beside it, on one line: where the room is short its parents give way first, then the
 // middle of the name, never its end; each remark goes whole when it does not fit. The column's width is the list's, not
 // the names': rows that come in never move it.
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import "./name-cell.css";
 
 /** The end of a long name that always shows: it tells two names apart more often than their beginning. */
 const END = 16;
+/** A letter of a name, and one of what is said beside it, in px: whether both fit is told from their lengths. */
+const NAME_CHAR = 7.3;
+const REASON_CHAR = 5.5;
 
 export function NameCell(props: {
 	path: readonly string[];
@@ -14,13 +17,26 @@ export function NameCell(props: {
 	/** Before the name, quiet: `tool`. */
 	lead?: string;
 	title?: string;
+	/** Beside the name before all else: whole where it fits, else `short`, which the name makes room for. */
+	reason?: { long: string; short: string };
 	children?: ReactNode;
 }) {
-	const { path, shared } = props;
+	const { path, shared, reason } = props;
 	const name = path.at(-1) ?? "";
-	const cut = name.length > END * 1.5 ? name.length - END : name.length;
+	const cut =
+		name.length > END * (reason ? 1 : 1.5) ? name.length - END : name.length;
 	return (
-		<span className="namecell" title={props.title ?? path.join(" › ")}>
+		<span
+			className={reason ? "namecell reasoned" : "namecell"}
+			title={props.title ?? path.join(" › ")}
+			style={
+				reason &&
+				({
+					"--whole": `${path.join(" › ").length * NAME_CHAR + reason.long.length * REASON_CHAR + 24}px`,
+					"--short": `${reason.short.length * REASON_CHAR + 24}px`,
+				} as CSSProperties)
+			}
+		>
 			<code>
 				{props.lead && <i>{props.lead} </i>}
 				{path.length > 1 && (
@@ -39,6 +55,14 @@ export function NameCell(props: {
 				<span className="name-start">{name.slice(0, cut)}</span>
 				{cut < name.length && <span>{name.slice(cut)}</span>}
 			</code>
+			{reason && (
+				<>
+					<span className="remark long">{reason.long}</span>
+					<span className="remark short" aria-hidden="true">
+						{reason.short}
+					</span>
+				</>
+			)}
 			{props.children}
 		</span>
 	);

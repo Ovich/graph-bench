@@ -4,6 +4,7 @@
 // it wrote again that an earlier call had put in the cache, the dearest first.
 import {
 	type CacheCall,
+	type Cause,
 	causeWordsOf,
 	type ExpiredCache,
 	missingCostWordsOf,
@@ -510,6 +511,29 @@ const reasonOf = (each: CacheRow): string | undefined => {
 	return causeWordsOf(call) ?? undefined;
 };
 
+const SHORT_CHANGE: Record<string, string> = {
+	tools: "other tools",
+	tool_choice: "other tool choice",
+	thinking: "other thinking",
+	"output_config.format": "other output format",
+	"output_config.effort": "other effort",
+};
+const SHORT_CAUSE: Record<Cause, string> = {
+	"first write of this prefix": "first write",
+	"an earlier block changed": "block changed",
+	"the prefix expired": "expired",
+	"a parallel call wrote the same prefix": "double write",
+	"no marker": "no marker",
+	"markers set below LangChain: not visible": "markers not visible",
+	"below the model's minimum": "under minimum",
+	unexplained: "unexplained",
+};
+
+/** The reason where a row has no room for the whole of it. */
+export const shortReasonOf = ({ call }: CacheRow): string =>
+	SHORT_CHANGE[call.changedBlock ?? ""] ??
+	(call.cause ? SHORT_CAUSE[call.cause] : call.outcome);
+
 /** A prompt the cache held only the smaller part of. */
 const wroteMost = (call: CacheCall) => (call.written ?? 0) > (call.read ?? 0);
 
@@ -628,6 +652,12 @@ function CacheInTime(props: {
 				const { call } = each;
 				const isOpen = each.key === props.opened;
 				const said = remarksOf(each);
+				const [first] = said;
+				// a failure is said as far as there is room
+				const reason =
+					call.outcome !== "failed" && first === reasonOf(each)
+						? first
+						: undefined;
 				return (
 					<ToolRow
 						className={isOpen ? "dt-row open" : "dt-row"}
@@ -646,8 +676,13 @@ function CacheInTime(props: {
 						<NameCell
 							path={pathOf(each)}
 							title={[pathOf(each).join(" › "), ...said].join(" · ")}
+							reason={
+								reason
+									? { long: reason, short: shortReasonOf(each) }
+									: undefined
+							}
 						>
-							{said.map((words) => (
+							{(reason ? said.slice(1) : said).map((words) => (
 								<span
 									key={words}
 									className={
