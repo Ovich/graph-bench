@@ -7,6 +7,7 @@
 //   thread=<id>                                        runs on that thread_id
 //   serverRun=<id>                                     runs as a server run's root: configurable.run_id=<id>
 //   scenario=nested|secret|large|interrupt            T134: an invocation's output, as the hook keeps it or not
+//   loop=hidden                                       the hook sees no loop, as before LangGraph 0.2.39
 //   stream=<modes,>|none|left                          streams it so instead: in those modes, in none said, read once and left
 import { Annotation, END, InMemoryStore, interrupt, MemorySaver, START, StateGraph } from "@langchain/langgraph";
 import { storeOf } from "../src/intake/state.ts";
@@ -138,6 +139,14 @@ const graph = new StateGraph(SafetyState)
   .addEdge(START, "touch")
   .addEdge("touch", END)
   .compile({ name: "safety_js", store, ...(asked.scenario === "interrupt" ? { checkpointer: new MemorySaver() } : {}) });
+
+if (asked.loop === "hidden") {
+  const proto = Object.getPrototypeOf(Object.getPrototypeOf(Object.getPrototypeOf(graph)));
+  const { _runLoop } = proto;
+  proto._runLoop = function (params: { config: object }) {
+    return _runLoop.call(this, { ...params, config: { ...params.config, configurable: {} } });
+  };
+}
 
 /** What the server forwards of a request into configurable, beside an id the app names its seed by. */
 const configurable = {
