@@ -1,8 +1,8 @@
 // The steps of a range, the first the one to look at, each opened into its calls: how Cost and Cache list by node.
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import { countOf } from "../lib/amount-words";
 import { NameCell } from "../lib/name-cell";
-import { ToolRow, useToolList } from "../lib/tool-page";
+import { ToolRow, useOpenedRow } from "../lib/tool-page";
 import type { RunsPlace } from "./runs-place";
 import "./node-list.css";
 
@@ -100,10 +100,8 @@ export function NodeList<Node extends StepNode, Row>(props: {
 	const { list, name, place } = props;
 	const groups = list.groupsOf(props.shown, props.isNarrowed);
 	const hasGraphs = new Set(groups.map(({ node }) => node.graphId)).size > 1;
-	const { ref } = useToolList({
-		rowCount: groups.length,
-		opened: props.opened,
-	});
+	const ref = useRef<HTMLDivElement>(null);
+	useOpenedRow(ref, props.opened);
 	return (
 		<div
 			className={`dt-pane list node-list ${props.className}`}

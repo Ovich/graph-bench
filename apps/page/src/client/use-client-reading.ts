@@ -1,10 +1,11 @@
 // The shown run's Client reading from the read API (one-design#D14): read again at each live seq; never another run's.
 import type { ClientReading } from "@graph-bench/contracts";
 import { useMemo } from "react";
+import { runPathOf } from "../lib/run-address";
 import { useReadJson } from "../lib/use-read-json";
 
 export const clientPathOf = (graphId: string, runName: string) =>
-	`/api/runs/${encodeURIComponent(graphId)}/${encodeURIComponent(runName)}/client`;
+	`${runPathOf(graphId, runName)}/client`;
 
 type ClientRead =
 	| { reading: "pending" }

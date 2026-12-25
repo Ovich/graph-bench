@@ -2,6 +2,7 @@
 import type { RangeAnswer, RunDetail, StoreView } from "@graph-bench/contracts";
 import { useMemo } from "react";
 import { useRunCalls } from "../calls";
+import { runPathOf } from "../lib/run-address";
 import { useReadJson } from "../lib/use-read-json";
 import { runCountedFromRows } from "../runs";
 
@@ -11,9 +12,7 @@ export function usePickedRun(
 	picked: { graphId: string; run: string; call?: string } | undefined,
 	liveSeq: number,
 ) {
-	const pathOf = (graphId: string, name: string) =>
-		`/api/runs/${encodeURIComponent(graphId)}/${encodeURIComponent(name)}`;
-	const path = picked && pathOf(picked.graphId, picked.run);
+	const path = picked && runPathOf(picked.graphId, picked.run);
 	const read = useReadJson<RunDetail>(path, liveSeq);
 	const calls = useRunCalls(
 		picked?.graphId,
@@ -41,7 +40,7 @@ export function usePickedRun(
 	const earlier =
 		before && "value" in before ? before.value.runs.at(-1) : undefined;
 	const answered = useReadJson<RunDetail>(
-		earlier && pathOf(earlier.graphId, earlier.name),
+		earlier && runPathOf(earlier.graphId, earlier.name),
 		0,
 	);
 	return {

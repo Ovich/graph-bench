@@ -13,7 +13,7 @@ import {
 	type ServerCaptureState,
 	stepPathOf,
 } from "@graph-bench/contracts";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { countOf } from "../lib/amount-words";
 import { callLabelOf } from "../lib/call-name";
 import {
@@ -21,13 +21,13 @@ import {
 	type ClockWindow,
 	clockWords,
 	type StripItem,
-	useWidth,
 } from "../lib/clock";
 import { ColumnDollars, decimalsOf } from "../lib/column-dollars";
 import { KindChips } from "../lib/kind-chips";
 import { NameCell } from "../lib/name-cell";
 import { NodeFilter, stepKeyOf } from "../lib/node-filter";
 import { Live } from "../lib/pulse";
+import { toggled } from "../lib/toggled";
 import { Fact, Key, matchesFilter, ToolRow } from "../lib/tool-page";
 import {
 	KeptFact,
@@ -211,13 +211,7 @@ export function CallsTool(props: {
 								{ kind: "tool", count: totals.tools },
 							]}
 							pressed={kinds}
-							onToggle={(kind) =>
-								setKinds((held) => {
-									const next = new Set(held);
-									if (!next.delete(kind)) next.add(kind);
-									return next;
-								})
-							}
+							onToggle={(kind) => setKinds((held) => toggled(held, kind))}
 						/>
 					)}
 					<NodeFilter
@@ -374,13 +368,11 @@ function CallsList(props: {
 	onOpen: (key: string | undefined) => void;
 }) {
 	const { shown, opened } = props;
-	const scroller = useWidth<HTMLDivElement>();
 	const isRunOpened = opened?.startsWith("run:") ?? false;
 	return (
 		<RunRows
 			runs={shown}
 			place={props.place}
-			scroller={scroller}
 			keyOf={keyOf}
 			timeOf={timeOf}
 			opened={opened}

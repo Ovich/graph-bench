@@ -15,6 +15,7 @@ import { countOf } from "../lib/amount-words";
 import { copyText, JsonViewer, ValueDiff } from "../lib/json-viewer";
 import { Loading } from "../lib/loading";
 import { momentWordsOf, wholeMomentOf } from "../lib/local-time";
+import { runPathOf } from "../lib/run-address";
 import { useReadJson } from "../lib/use-read-json";
 import { MarkedWords, OutsideRemark } from "./marked-words";
 import type { OpLineRow } from "./store-lines";
@@ -28,7 +29,7 @@ import {
 	type StoreRow,
 	type StoreRowOp,
 } from "./store-rows";
-import { runPathOf, useWholeRow } from "./use-run-store";
+import { useWholeRow } from "./use-run-store";
 import { briefWords } from "./value-change";
 
 /** The item of an operation, as its run left it. */
@@ -40,11 +41,9 @@ export function OperationPane(props: {
 }) {
 	const { run, row, op } = props.each;
 	const whole = useWholeRow(run, row.open, props.liveSeq);
-	const detail = useReadJson<RunDetail>(runPathOf(run), props.liveSeq);
-	const calls = useReadJson<CallRow[]>(
-		`${runPathOf(run)}/calls`,
-		props.liveSeq,
-	);
+	const path = runPathOf(run.graphId, run.name);
+	const detail = useReadJson<RunDetail>(path, props.liveSeq);
+	const calls = useReadJson<CallRow[]>(`${path}/calls`, props.liveSeq);
 	const callsOf = useMemo(() => {
 		if (!detail || !("value" in detail) || !calls || !("value" in calls))
 			return () => [];

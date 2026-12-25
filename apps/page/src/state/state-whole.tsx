@@ -19,6 +19,7 @@ import { clientPathOf, useClientReading } from "../client";
 import { JsonViewer, ValueDiff } from "../lib/json-viewer";
 import { Loading } from "../lib/loading";
 import { readJson } from "../lib/read-json";
+import { runPathOf } from "../lib/run-address";
 import { useReadJson } from "../lib/use-read-json";
 import { ChannelPane, Declared, Misfits } from "./channel-pane";
 import type { StateRow } from "./state-lines";
@@ -41,8 +42,7 @@ export function useStateLinks(
 	},
 ): StateLinks {
 	const run = useReadJson<RunDetail>(
-		of &&
-			`/api/runs/${encodeURIComponent(of.graphId)}/${encodeURIComponent(of.run)}`,
+		of && runPathOf(of.graphId, of.run),
 		liveSeq,
 	);
 	const detail = run && "value" in run ? run.value : undefined;

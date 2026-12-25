@@ -19,6 +19,10 @@ export function callOfAddress(address: string): {
 	return { graphId, run, call };
 }
 
+/** Where the bench answers for a run; its calls, its store and its events are read beneath it. */
+export const runPathOf = (graphId: string, name: string) =>
+	`/api/runs/${encodeURIComponent(graphId)}/${encodeURIComponent(name)}`;
+
 /** The run of an event of the Client view, `intake/r812/client/out/3`. */
 export const runOfEvent = (address: string) =>
 	runOfAddress(address.replace(/\/client\/out\/\d+$/, ""));

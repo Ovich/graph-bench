@@ -5,16 +5,11 @@ import {
 	type RangeRun,
 	type StoreKind,
 } from "@graph-bench/contracts";
-import { type ReactNode, useMemo } from "react";
-import {
-	ClockGrid,
-	type ClockWindow,
-	clockWords,
-	useWidth,
-} from "../lib/clock";
+import { type ReactNode, useMemo, useRef } from "react";
+import { ClockGrid, type ClockWindow, clockWords } from "../lib/clock";
 import { localTimeOf, wholeMomentOf } from "../lib/local-time";
 import { NameCell } from "../lib/name-cell";
-import { ToolRow, useToolList } from "../lib/tool-page";
+import { ToolRow, useOpenedRow } from "../lib/tool-page";
 import { copiesWhole, type ListedRun, RunRows, type RunsPlace } from "../runs";
 import { MarkedWords } from "./marked-words";
 import {
@@ -65,12 +60,10 @@ export function OpList(props: {
 	opened?: string;
 	onOpen: (row: OpLineRow) => void;
 }) {
-	const scroller = useWidth<HTMLDivElement>();
 	return (
 		<RunRows
 			runs={props.shown}
 			place={props.place}
-			scroller={scroller}
 			keyOf={({ id }) => id}
 			timeOf={timeOf}
 			wholeOf={(each) =>
@@ -144,7 +137,8 @@ export function ItemList(props: {
 }) {
 	const { items, opened } = props;
 	const { first, folds } = useMemo(() => byItemOf(items), [items]);
-	const { ref } = useToolList({ rowCount: items.length, opened });
+	const ref = useRef<HTMLDivElement>(null);
+	useOpenedRow(ref, opened);
 	const line = (item: ItemRow) => {
 		const last = item.runs.at(-1)?.run as RangeRun;
 		return (

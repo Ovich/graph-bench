@@ -18,7 +18,7 @@ import { Fragment, useState } from "react";
 import { dollarsOf, MISSING, tokensOf } from "../lib/amount-words";
 import { JsonViewer } from "../lib/json-viewer";
 import { jsonInText, readJson } from "../lib/read-json";
-import { callOfAddress } from "../lib/run-address";
+import { callOfAddress, runPathOf } from "../lib/run-address";
 import { foldedText, foldsText, sameAsOf } from "./block-reading";
 import { CaptureTag } from "./capture-tag";
 import {
@@ -329,7 +329,7 @@ const copyWordsOf = (copy: ContextCopy, labsOfCall: string[]): string => {
 /** `<graph>/<run>/<0001>` and a block's address: the copy route (call-labs#D23). */
 const copyPathOf = (callAddress: string, block: string): string => {
 	const { graphId, run, call } = callOfAddress(callAddress);
-	return `/api/runs/${encodeURIComponent(graphId)}/${encodeURIComponent(run)}/calls/${call}/copy?block=${encodeURIComponent(block)}`;
+	return `${runPathOf(graphId, run)}/calls/${call}/copy?block=${encodeURIComponent(block)}`;
 };
 
 /**

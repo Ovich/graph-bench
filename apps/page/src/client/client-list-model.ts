@@ -192,21 +192,6 @@ export function isShown(
 	);
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-	typeof value === "object" && value !== null && !Array.isArray(value);
-
-/** What a `change` names: its `channel` field, else the payload's first key (one-design#D4). */
-export function changeTargetOf(payload: unknown): string {
-	if (!isRecord(payload)) return "—";
-	return typeof payload.channel === "string"
-		? payload.channel
-		: (Object.keys(payload)[0] ?? "—");
-}
-
-/** `+4.09s` from the run's start; "—" for an event that was replayed, with no arrival time. */
-export const offsetOf = (atSeconds: number | undefined): string =>
-	atSeconds === undefined ? "—" : `+${atSeconds.toFixed(2)}s`;
-
 /** Each row's time since the one before it in the whole list; absent after a joined row, where it is not known. */
 export function sinceBeforeOf(out: ClientListRow[]): Map<string, number> {
 	const since = new Map<string, number>();

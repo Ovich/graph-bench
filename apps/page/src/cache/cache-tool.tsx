@@ -18,12 +18,7 @@ import {
 import { useMemo, useState } from "react";
 import { type CallPlace, OpenedCallView, useListedCall } from "../calls";
 import { countOf, dollarsOf, percentOf, tokensOf } from "../lib/amount-words";
-import {
-	ClockGrid,
-	type ClockWindow,
-	type StripItem,
-	useWidth,
-} from "../lib/clock";
+import { ClockGrid, type ClockWindow, type StripItem } from "../lib/clock";
 import { ColumnDollars, decimalsOf } from "../lib/column-dollars";
 import { NameCell } from "../lib/name-cell";
 import { NodeFilter, stepKeyOf } from "../lib/node-filter";
@@ -580,12 +575,10 @@ function CacheInTime(props: {
 	standsAtRow?: string;
 	onToggle: (key: string) => void;
 }) {
-	const scroller = useWidth<HTMLDivElement>();
 	return (
 		<RunRows<CacheRow>
 			runs={props.shown}
 			place={props.place}
-			scroller={scroller}
 			keyOf={keyOf}
 			timeOf={timeOf}
 			opened={props.opened}

@@ -2,13 +2,13 @@
 import type { StoreView } from "@graph-bench/contracts";
 import { useMemo } from "react";
 import { readJson } from "../lib/read-json";
+import { runPathOf } from "../lib/run-address";
 import { useReadJson } from "../lib/use-read-json";
 import type { RunPlace } from "./store-lines";
 import { type StoreRow, storeRowsOf } from "./store-rows";
 
-/** A run's read API path; its store, its calls are read beneath it. */
-export const runPathOf = ({ graphId, name }: RunPlace) =>
-	`/api/runs/${encodeURIComponent(graphId)}/${encodeURIComponent(name)}`;
+const storePathOf = ({ graphId, name }: RunPlace) =>
+	`${runPathOf(graphId, name)}/store`;
 
 const rowIn = (view: StoreView, open: string) =>
 	storeRowsOf(view).find((row) => row.open === open);
@@ -19,10 +19,7 @@ export function useWholeRow(
 	open: string,
 	liveSeq: number,
 ): { row?: StoreRow; problem?: string } {
-	const read = useReadJson<StoreView>(
-		run && `${runPathOf(run)}/store`,
-		liveSeq,
-	);
+	const read = useReadJson<StoreView>(run && storePathOf(run), liveSeq);
 	return useMemo(() => {
 		if (!read) return {};
 		if ("problem" in read) return { problem: read.problem };
@@ -36,6 +33,6 @@ export async function wholeValueOf(
 	run: RunPlace,
 	open: string,
 ): Promise<unknown> {
-	const read = await readJson<StoreView>(`${runPathOf(run)}/store`);
+	const read = await readJson<StoreView>(storePathOf(run));
 	return "value" in read ? rowIn(read.value, open)?.after : undefined;
 }

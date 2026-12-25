@@ -19,9 +19,7 @@ import {
 	useListedCall,
 } from "../calls";
 import { countOf, dollarsOf, percentOf, tokensOf } from "../lib/amount-words";
-import { useWidth } from "../lib/clock";
 import { ColumnDollars, decimalsOf } from "../lib/column-dollars";
-import { useKept } from "../lib/kept";
 import { NameCell } from "../lib/name-cell";
 import { Fact, matchesFilter, ToolRow } from "../lib/tool-page";
 import {
@@ -299,7 +297,6 @@ function CostInTime(props: {
 	onOpen: (key: string) => void;
 	line: (each: CostRow) => React.ReactNode;
 }) {
-	const scroller = useWidth<HTMLDivElement>();
 	const only = props.shown.length === 1 ? props.shown[0] : undefined;
 	return (
 		<>
@@ -313,7 +310,6 @@ function CostInTime(props: {
 			<RunRows<CostRow>
 				runs={props.shown}
 				place={props.place}
-				scroller={scroller}
 				keyOf={keyOf}
 				opened={props.opened}
 				standsAtRow={props.standsAtRow}

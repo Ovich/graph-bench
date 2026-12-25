@@ -2,7 +2,7 @@
 // differs first.
 import { expect, test } from "bun:test";
 import { isSame, pathChangesOf } from "@graph-bench/contracts";
-import { pathWords, valueAt } from "./value-change";
+import { pathWords } from "./value-change";
 
 test("a value's changed paths are its leaves, named as the value viewer names them", () => {
 	const old = { bio: { text: "a", lang: "en" }, tags: ["x", "y"], tier: 1 };
@@ -30,13 +30,6 @@ test("keys in another order are the same value", () => {
 	);
 	expect(isSame({ a: 1 }, { a: 1, b: undefined })).toBe(false);
 	expect(isSame([1, 2], [2, 1])).toBe(false);
-});
-
-test("a path read back from a value", () => {
-	const value = { bio: { tags: ["x", { at: 3 }] } };
-	expect(valueAt(value, "bio.tags[1].at")).toBe(3);
-	expect(valueAt(value, "bio.none.at")).toBeUndefined();
-	expect(valueAt(value, "")).toBe(value);
 });
 
 test("a cell says the path and its new value; a path gone says so", () => {

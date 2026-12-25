@@ -1,24 +1,6 @@
-// What Changes shows of a run, decided before any drawing (graph-bench-large-state#D1–#D3, D11; prototype #1108
-// "proposed: state modes" `apView`, `apBadge`, `apSteps`): the channels ranked as the CLI ranks them, "other" folded,
-// each change's badge from its shape, and the run's steps with their subgraph namespaces nested under their parent.
-import type {
-	DiffShape,
-	RankedChange,
-	StateViewRun,
-	StateViewStep,
-} from "@graph-bench/contracts";
+// What a channel's change is called: the few words its row heads with, and those beside its diff, from its shape.
+import type { DiffShape } from "@graph-bench/contracts";
 import { countOf } from "../../lib/amount-words";
-
-/** The run's ranked changes: shown first in the server's order, "other" folded behind one line (D1). */
-export function rankedRowsOf(run: StateViewRun): {
-	shown: RankedChange[];
-	other: RankedChange[];
-} {
-	return {
-		shown: run.ranked.filter((change) => change.tier !== "other"),
-		other: run.ranked.filter((change) => change.tier === "other"),
-	};
-}
 
 const isMessage = (item: unknown) =>
 	item !== null &&
@@ -78,35 +60,4 @@ export function shapeWordsOf(shape: DiffShape): string {
 		case "scalar":
 			return "value";
 	}
-}
-
-/** A namespace's id cut short for its row; the whole one in its title. */
-export const shortNamespaceOf = (namespace: string) => {
-	const last = namespace.split("|").at(-1) ?? namespace;
-	const [node = last, id = ""] = last.split(":");
-	return id ? `${node}:${id.slice(0, 8)}` : node;
-};
-
-interface StepRow {
-	step: StateViewStep;
-	/** the subgraphs run under this root step, each its steps, in the order they ran */
-	namespaces: { namespace: string; steps: StateViewStep[] }[];
-}
-
-/** The run's root steps, each subgraph step nested under the root step it ran in (the last root step before it). */
-export function stepRowsOf(steps: StateViewStep[]): StepRow[] {
-	const rows: StepRow[] = [];
-	for (const step of steps) {
-		const parent = rows.at(-1);
-		if (!step.namespace || !parent) {
-			rows.push({ step, namespaces: [] });
-			continue;
-		}
-		const group = parent.namespaces.find(
-			(each) => each.namespace === step.namespace,
-		);
-		if (group) group.steps.push(step);
-		else parent.namespaces.push({ namespace: step.namespace, steps: [step] });
-	}
-	return rows;
 }

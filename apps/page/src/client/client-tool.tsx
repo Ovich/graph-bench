@@ -14,18 +14,14 @@ import {
 import { useMemo, useState } from "react";
 import { NestedRunLink } from "../calls";
 import { countOf } from "../lib/amount-words";
-import {
-	type ClockWindow,
-	clockWords,
-	type StripItem,
-	useWidth,
-} from "../lib/clock";
+import { type ClockWindow, clockWords, type StripItem } from "../lib/clock";
 import { copyText, JsonViewer } from "../lib/json-viewer";
 import { keep } from "../lib/kept";
 import { KindChips } from "../lib/kind-chips";
 import { Loading } from "../lib/loading";
 import { readJson } from "../lib/read-json";
 import { runOfEvent } from "../lib/run-address";
+import { toggled } from "../lib/toggled";
 import { Fact, ToolRow } from "../lib/tool-page";
 import {
 	isAppStartedRun,
@@ -193,13 +189,7 @@ export function ClientTool(props: {
 							count: rows,
 						}))}
 						pressed={kinds}
-						onToggle={(kind) =>
-							setKinds((held) => {
-								const next = new Set(held);
-								if (!next.delete(kind)) next.add(kind);
-								return next;
-							})
-						}
+						onToggle={(kind) => setKinds((held) => toggled(held, kind))}
 					/>
 				)
 			}
@@ -353,7 +343,6 @@ function EventList(props: {
 	onOpenState: (link: StateWriteLink) => void;
 }) {
 	const { shown, opened } = props;
-	const scroller = useWidth<HTMLDivElement>();
 	const isCalling = useMemo(
 		() => shown.some(({ rows }) => rows.some((row) => row.calledGraph)),
 		[shown],
@@ -366,7 +355,6 @@ function EventList(props: {
 		<RunRows
 			runs={shown}
 			place={props.place}
-			scroller={scroller}
 			keyOf={keyOf}
 			timeOf={timeOf}
 			wholeOf={wholeOf}
@@ -463,8 +451,6 @@ function EventRow(props: {
 			address={`gbench://${row.address}`}
 			expanded={props.open}
 			attributes={{
-				"data-from": ms?.toString(),
-				"data-to": ms?.toString(),
 				"data-open-key": row.id,
 			}}
 			onOpen={props.onToggle}

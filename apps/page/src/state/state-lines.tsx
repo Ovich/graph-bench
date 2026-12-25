@@ -134,7 +134,6 @@ export function ChannelList(props: {
 	wholeOf: (row: StateRow) => Promise<unknown>;
 }) {
 	const { shown, picked, isFolded, onFold } = props;
-	const scroller = useWidth<HTMLDivElement>();
 	const runs = useMemo(
 		() =>
 			shown.map(({ quiet, ...listed }) => ({
@@ -157,7 +156,6 @@ export function ChannelList(props: {
 		<RunRows<Line>
 			runs={runs}
 			place={props.place}
-			scroller={scroller}
 			keyOf={({ id }) => id}
 			wholeOf={async (line) =>
 				isTitle(line) ? undefined : props.wholeOf(line)

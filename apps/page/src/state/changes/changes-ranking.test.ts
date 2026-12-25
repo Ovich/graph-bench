@@ -1,43 +1,6 @@
-// Changes' display logic (graph-bench-large-state#D1, #D2, US2): the fold of "other", badges, nested namespaces.
+// The words of a changed channel's row, from its shape.
 import { expect, test } from "bun:test";
-import type {
-	RankedChange,
-	StateViewRun,
-	StateViewStep,
-} from "@graph-bench/contracts";
-import {
-	badgeOf,
-	rankedRowsOf,
-	shapeWordsOf,
-	shortNamespaceOf,
-	stepRowsOf,
-} from "./changes-ranking";
-
-const ranked = (channel: string, tier: RankedChange["tier"]): RankedChange => ({
-	channel,
-	summary: "",
-	writers: [],
-	tier,
-	size: 1,
-	shape: { shape: "scalar", old: 1, new: 2 },
-});
-
-test("read and input channels are shown in the server's order; other ones fold", () => {
-	const run = {
-		ranked: [
-			ranked("answer", "read"),
-			ranked("question", "input"),
-			ranked("scratch", "other"),
-			ranked("big", "other"),
-		],
-	} as StateViewRun;
-	const rows = rankedRowsOf(run);
-	expect(rows.shown.map((each) => each.channel)).toEqual([
-		"answer",
-		"question",
-	]);
-	expect(rows.other.map((each) => each.channel)).toEqual(["scratch", "big"]);
-});
+import { badgeOf, shapeWordsOf } from "./changes-ranking";
 
 test("badges and words come from the shape", () => {
 	expect(
@@ -70,32 +33,4 @@ test("badges and words come from the shape", () => {
 	expect(shapeWordsOf({ shape: "keyed", keyedBy: null, rows: [] })).toBe(
 		"items by value",
 	);
-});
-
-const step = (stepNumber: number, namespace = ""): StateViewStep => ({
-	address: `g/r1/state@${stepNumber}`,
-	step: stepNumber,
-	rootStep: stepNumber,
-	namespace,
-	source: "loop",
-	nodes: [],
-	next: [],
-	checkpointId: `${namespace}#${stepNumber}`,
-	tasks: [],
-	changes: [],
-});
-
-test("subgraph steps nest under the root step they ran in, by namespace, ids short", () => {
-	const rows = stepRowsOf([
-		step(1),
-		step(2),
-		step(0, "judge:1f1f18aa-bb"),
-		step(1, "judge:1f1f18aa-bb"),
-		step(0, "judge:2e2e29cc"),
-		step(3),
-	]);
-	expect(rows.map((row) => row.step.step)).toEqual([1, 2, 3]);
-	expect(rows[1]?.namespaces.map((each) => each.steps.length)).toEqual([2, 1]);
-	expect(shortNamespaceOf("judge:1f1f18aa-bb")).toBe("judge:1f1f18aa");
-	expect(shortNamespaceOf("outer:abc|inner:0123456789")).toBe("inner:01234567");
 });

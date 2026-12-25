@@ -15,6 +15,7 @@ import { countOf } from "../lib/amount-words";
 import { useKept } from "../lib/kept";
 import { KindChips } from "../lib/kind-chips";
 import { momentWordsOf, wholeMomentOf } from "../lib/local-time";
+import { toggled } from "../lib/toggled";
 import { Fact, matchesFilter } from "../lib/tool-page";
 import {
 	isNoneSeen,
@@ -241,12 +242,7 @@ export function StoreTool(props: {
 						)}
 						pressed={kinds}
 						onToggle={(kind) =>
-							setKinds((held) => {
-								const next = new Set(held);
-								if (!next.delete(kind as StoreKind))
-									next.add(kind as StoreKind);
-								return next;
-							})
+							setKinds((held) => toggled(held, kind as StoreKind))
 						}
 					/>
 					<ListOrder orders={ORDERS} order={order} onOrder={setOrder} />

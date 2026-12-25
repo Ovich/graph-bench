@@ -15,6 +15,7 @@ import type { FromClient } from "../attention";
 import type { CallPlace } from "../calls";
 import { countOf } from "../lib/amount-words";
 import { type StateOpened, stateOpenedOf, stateOpenedText } from "../lib/kept";
+import { toggled } from "../lib/toggled";
 import { Fact, matchesFilter } from "../lib/tool-page";
 import { useReadJson } from "../lib/use-read-json";
 import {
@@ -268,12 +269,7 @@ export function StateTool(props: {
 		[isSeveral, unfolded, openedFold],
 	);
 	const onFold = useCallback(
-		(key: string) =>
-			setUnfolded((held) => {
-				const next = new Set(held);
-				if (!next.delete(key)) next.add(key);
-				return next;
-			}),
+		(key: string) => setUnfolded((held) => toggled(held, key)),
 		[],
 	);
 	const stepCount = useMemo(
