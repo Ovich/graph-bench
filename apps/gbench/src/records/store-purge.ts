@@ -7,6 +7,8 @@ import type { Database } from "bun:sqlite";
 /** Which roots a purge takes: some runs', a graph's own (its `runIds` then unread), every one, an experiment's own replays, or retention's. */
 export type StorePurgeScope =
 	| { runIds: string[]; graphId?: string }
+	/** By age: some runs', and what `startedBefore` alone takes. */
+	| { runIds: string[]; startedBefore: string }
 	| { every: true }
 	| { experiment: number }
 	/** Retention: the roots started before the ISO cutoff with no run row in their tree (FORMAT.md, Retention). */
@@ -43,12 +45,16 @@ function rootsOf(database: Database, scope: StorePurgeScope): string[] {
 			"SELECT DISTINCT root FROM entries WHERE replay LIKE ?",
 			`exp:${scope.experiment}/%`,
 		);
-	if ("startedBefore" in scope)
-		return roots(
+	if ("startedBefore" in scope) {
+		const ofNoRun = roots(
 			`SELECT DISTINCT e.root FROM entries e WHERE e.entry = e.root AND e.started_at < ?
 				AND NOT EXISTS (SELECT 1 FROM entries t JOIN runs r ON r.run_id = t.run_id WHERE t.root = e.root)`,
 			scope.startedBefore,
 		);
+		return "runIds" in scope
+			? [...rootsOf(database, { runIds: scope.runIds }), ...ofNoRun]
+			: ofNoRun;
+	}
 	const { runIds, graphId } = scope;
 	if (graphId !== undefined)
 		// a graph's own invocations alone: one it ran inside another graph's stays with that one

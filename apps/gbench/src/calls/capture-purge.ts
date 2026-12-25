@@ -261,11 +261,46 @@ export function purgeCapturedOfRuns(
 ): CapturedRunsPurge {
 	const held = records.captured.identifiersOf({ assistantIds: [], runIds });
 	const calls = records.captured.removeOf({ assistantIds: [], runIds });
+	return {
+		calls,
+		...linesDropped(records, held, isGone),
+		store: purgeStoreOf(records, { runIds }, isGone),
+	};
+}
+
+/** The lines of calls gone from the records, out of the raw capture files. */
+function linesDropped(
+	records: Records,
+	gone: Array<{ id: string; pid: number }>,
+	isGone: (pid: number) => boolean,
+): Pick<CapturedPurge, "rewritten" | "leftLive"> {
 	const filesOfPid = captureFileNamesByPid(records.project.captureFolder);
-	const leftLive = keepOutOfLiveFiles(records, held, filesOfPid, isGone);
-	const rewritten = rewriteEndedFiles(records, held, filesOfPid, isGone);
-	const store = purgeStoreOf(records, { runIds }, isGone);
-	return { calls, rewritten, leftLive, store };
+	return {
+		leftLive: keepOutOfLiveFiles(records, gone, filesOfPid, isGone),
+		rewritten: rewriteEndedFiles(records, gone, filesOfPid, isGone),
+	};
+}
+
+/**
+ * By age: the captured calls of the runs that go, and those as old that are of no run kept, as a graph that isn't in
+ * langgraph.json leaves them (`ofNoRun`, how many); their store with them.
+ */
+export function purgeCapturedOlder(
+	records: Records,
+	{ runIds, startedBefore }: { runIds: string[]; startedBefore: string },
+	isGone: (pid: number) => boolean = pidIsGone,
+): CapturedRunsPurge & { ofNoRun: number } {
+	const of = { assistantIds: [], runIds };
+	const ofRuns = records.captured.identifiersOf(of);
+	const calls = records.captured.removeOf(of);
+	const ofNoRun = records.captured.identifiersOfNoRunBefore(startedBefore);
+	records.captured.removeStartedBefore(startedBefore);
+	return {
+		calls,
+		ofNoRun: ofNoRun.length,
+		...linesDropped(records, [...ofRuns, ...ofNoRun], isGone),
+		store: purgeStoreOf(records, { runIds, startedBefore }, isGone),
+	};
 }
 
 /** Every captured call of the folder. */

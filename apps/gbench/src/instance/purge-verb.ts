@@ -172,24 +172,26 @@ function purgedOlderThan(
 	sayUpgradeCopies(context);
 	const home = records.project.recordsFolder;
 	const bytesBefore = folderSize(home);
-	const selected = records.runsBefore(new Date(context.clock().getTime() - ms));
+	const cutoff = new Date(context.clock().getTime() - ms);
+	const selected = records.runsBefore(cutoff);
 	const notRemoved: PurgeOlderData["notRemoved"] = [];
 	// T93: the budget's count before anything goes, its captured calls included
 	const spent = spendingOf(records)?.spent;
 	let liveFiles: string[] = [];
-	if (selected.runs.length > 0)
-		try {
-			const purge = Calls.captured.purgeOfRuns(
-				records,
-				selected.runs.map((run) => run.runId),
-			);
-			liveFiles = [...liveFileLines(purge), ...storeLines(purge.store)];
-		} catch (error) {
-			notRemoved.push({
-				name: records.project.captureFolder,
-				why: error instanceof Error ? error.message : String(error),
-			});
-		}
+	let callsOfNoRun = 0;
+	try {
+		const purge = Calls.captured.purgeOlder(records, {
+			runIds: selected.runs.map((run) => run.runId),
+			startedBefore: cutoff.toISOString(),
+		});
+		callsOfNoRun = purge.ofNoRun;
+		liveFiles = [...liveFileLines(purge), ...storeLines(purge.store)];
+	} catch (error) {
+		notRemoved.push({
+			name: records.project.captureFolder,
+			why: error instanceof Error ? error.message : String(error),
+		});
+	}
 	for (const lab of selected.labs)
 		try {
 			rmSync(lab.folder, { recursive: true, force: true });
@@ -206,7 +208,8 @@ function purgedOlderThan(
 	const data: PurgeOlderData = {
 		olderThan,
 		...deleted,
-		kept: selected.kept,
+		callsOfNoRun,
+		kept: selected.kept.runs,
 		bytesBefore,
 		bytesAfter,
 		notRemoved,
@@ -216,14 +219,15 @@ function purgedOlderThan(
 		context,
 		"purge",
 		[
-			deleted.runs === 0
+			deleted.runs === 0 && !callsOfNoRun
 				? `nothing older than ${olderThan} to remove`
 				: `removed ${plural(deleted.runs, "run")} and ${plural(deleted.labs, "lab")} older than ${olderThan} · freed ${megabytes(freed)}`,
-			...(selected.kept
+			...(callsOfNoRun
 				? [
-						`kept ${plural(selected.kept, "run")} as old: ${selected.kept === 1 ? "it fills" : "each fills"} a case`,
+						`removed ${plural(callsOfNoRun, "captured call")} of no run kept, older than ${olderThan}`,
 					]
 				: []),
+			...keptLines(selected.kept),
 			// said only when something went (V1-43)
 			...(deleted.runs === 0
 				? []
@@ -237,6 +241,33 @@ function purgedOlderThan(
 		EXIT.done,
 		data,
 	);
+}
+
+/** `kept 3 runs as old: 2 fill a case, 1 is called by a run that stays, or calls one`. */
+function keptLines({
+	runs,
+	fillingCases,
+}: ReturnType<Records["runsBefore"]>["kept"]): string[] {
+	if (!runs) return [];
+	const beside = runs - fillingCases;
+	const who = (count: number) =>
+		count < runs ? String(count) : count === 1 ? "it" : "each";
+	const isOne = (count: number) => count === 1 || count === runs;
+	const reasons = [
+		...(fillingCases
+			? [
+					`${who(fillingCases)} ${isOne(fillingCases) ? "fills" : "fill"} a case`,
+				]
+			: []),
+		...(beside
+			? [
+					isOne(beside)
+						? `${who(beside)} is called by a run that stays, or calls one`
+						: `${who(beside)} are called by a run that stays, or call one`,
+				]
+			: []),
+	];
+	return [`kept ${plural(runs, "run")} as old: ${reasons.join(", ")}`];
 }
 
 /**

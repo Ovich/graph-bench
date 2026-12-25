@@ -118,7 +118,7 @@ test("purge before: each run by its own age, whatever recording holds it; one at
 	expect(records.runsBefore(new Date(T(40)))).toEqual({
 		runs: [{ graphId: "agent", name: "old", runId: "lg-old" }],
 		labs: [],
-		kept: 1,
+		kept: { runs: 1, fillingCases: 1 },
 	});
 	// nothing deleted by the select
 	expect(count("SELECT COUNT(*) AS n FROM runs")).toBe(5);
@@ -272,7 +272,11 @@ test("purge before with nothing older deletes nothing", () => {
 	at(2);
 	records.recordings.stop();
 	const selected = records.runsBefore(new Date(T(0)));
-	expect(selected).toEqual({ runs: [], labs: [], kept: 0 });
+	expect(selected).toEqual({
+		runs: [],
+		labs: [],
+		kept: { runs: 0, fillingCases: 0 },
+	});
 	expect(records.deleteRuns([])).toEqual({
 		runs: 0,
 		labs: 0,

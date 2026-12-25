@@ -232,6 +232,37 @@ test("connected is said of a server that answers alone; an app without one, by w
 	expect(seenAt(Date.now() - 30 * 3_600_000)).toBe("last seen yesterday");
 });
 
+test("the app's own entry, always there, is connected only while a hooked process runs", () => {
+	const stepOf = (recording: string) => {
+		const its = {
+			servers: [
+				{
+					url: "app:",
+					up: true,
+					graphs: [
+						{ lastRunAt: new Date(Date.now() - 5 * 60_000).toISOString() },
+					],
+				},
+			],
+			status: { recording, servers: {} },
+		} as unknown as Partial<InstanceState>;
+		return /<div class="(\w+)"><b>your app<\/b><span class="count">([^<]+)/
+			.exec(
+				renderToStaticMarkup(
+					<ExperimentsInstance value={{ ...instance, ...its }}>
+						<Screen {...firstMoment("ready")} />
+					</ExperimentsInstance>,
+				),
+			)
+			?.slice(1);
+	};
+	expect(stepOf("runs of demo kept (no hooked app running)")).toEqual([
+		"away",
+		"last seen 5 min ago",
+	]);
+	expect(stepOf("runs of demo kept")).toEqual(["done", "connected"]);
+});
+
 test("the app's server stopped: last seen at its last answer, whenever its last run was, and not as a step done", () => {
 	const url = "http://127.0.0.1:4791";
 	const ago = (minutes: number) =>

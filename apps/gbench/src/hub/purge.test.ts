@@ -10,6 +10,7 @@ const done = (olderThan: string): VerbAnswer => {
 	const data: PurgeOlderData = {
 		olderThan,
 		runs: 5,
+		callsOfNoRun: 0,
 		labs: 0,
 		kept: 0,
 		bytesBefore: 1000,

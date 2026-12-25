@@ -125,6 +125,12 @@ function callsOfWhere(of: {
 	];
 }
 
+/** The calls started before a time (ISO, its one parameter) and of no run kept: neither theirs, nor one their entry's root
+ * call holds, a graph with no name called inside it. */
+const OF_NO_RUN_BEFORE = `started_at < ? AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.run_id = captured_calls.run_id)
+	AND NOT EXISTS (SELECT 1 FROM entries e JOIN entries held ON held.root = e.root JOIN runs r ON r.run_id = held.run_id
+		WHERE e.entry = captured_calls.entry)`;
+
 export function capturedCallReadsOf(database: Database) {
 	const rowsWhere = (where: string, ...parameters: (string | number)[]) =>
 		database
@@ -163,6 +169,15 @@ export function capturedCallReadsOf(database: Database) {
 			const [where, values] = callsOfWhere(of);
 			return query(`WHERE ${where}`, values);
 		},
+		/** The same, of the calls `removeStartedBefore` takes. */
+		identifiersOfNoRunBefore: (
+			cutoff: string,
+		): Array<{ id: string; pid: number }> =>
+			database
+				.query<{ id: string; pid: number }, [string]>(
+					`SELECT id, pid FROM captured_calls WHERE ${OF_NO_RUN_BEFORE}`,
+				)
+				.all(cutoff),
 		/** The ids and capture-file pids of the calls kept with `error`, as `incomplete` (T151). */
 		identifiersWithError: (error: string): Array<{ id: string; pid: number }> =>
 			database
@@ -358,11 +373,9 @@ export function capturedCallWritesOf(database: Database) {
 		/** Deletes the calls started before `cutoff` (ISO) attached to no kept run (store-capture §4: a kept run's calls go
 		 * with it); returns how many. */
 		removeStartedBefore: (cutoff: string): number =>
-			database.run(
-				`DELETE FROM captured_calls WHERE started_at < ? AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.run_id = captured_calls.run_id)
-					AND NOT EXISTS (SELECT 1 FROM entries e JOIN runs r ON r.run_id = e.run_id WHERE e.entry = captured_calls.entry)`,
-				[cutoff],
-			).changes,
+			database.run(`DELETE FROM captured_calls WHERE ${OF_NO_RUN_BEFORE}`, [
+				cutoff,
+			]).changes,
 		/** Deletes the calls of these assistants or of these runs (as `identifiersOf` finds them); returns how many. */
 		removeOf: (of: { assistantIds: string[]; runIds: string[] }): number => {
 			if (of.assistantIds.length + of.runIds.length === 0) return 0;

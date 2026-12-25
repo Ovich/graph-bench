@@ -99,7 +99,9 @@ export interface PurgeOlderData {
 	olderThan: string;
 	runs: number;
 	labs: number;
-	/** Runs as old that stay, each filling a case. */
+	/** Captured calls as old and of no run kept: a graph that isn't in langgraph.json leaves them. */
+	callsOfNoRun: number;
+	/** Runs as old that stay: each fills a case, is called by a run that stays, or calls one. */
 	kept: number;
 	bytesBefore: number;
 	bytesAfter: number;

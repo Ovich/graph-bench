@@ -40,6 +40,7 @@ import {
 	purgeCapturedAll,
 	purgeCapturedOfGraph,
 	purgeCapturedOfRuns,
+	purgeCapturedOlder,
 	purgeStoreOf,
 } from "./capture-purge";
 import { retentionDaysOf, writeRetentionDays } from "./capture-retention";
@@ -159,6 +160,7 @@ export const Calls = {
 		purgeAll: purgeCapturedAll,
 		purgeOfGraph: purgeCapturedOfGraph,
 		purgeOfRuns: purgeCapturedOfRuns,
+		purgeOlder: purgeCapturedOlder,
 		/** T95: a scope's store rows and their lines in the capture files (`purge exp:<n>` its replays'). */
 		purgeStoreOf,
 		unnamedGraphLines,

@@ -7,12 +7,15 @@ import { join } from "node:path";
 import { EXIT } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import {
+	callLines,
 	clock,
 	folderWith,
 	NOW,
 	runWithModelCalls,
+	tagsOf,
 } from "../calls/capture-fixture-files";
 import { CaptureIntake } from "../calls/capture-intake";
+import type { Records } from "../records";
 import { setupOf } from "../records/recorded-fixture";
 import { purgeVerb } from "./purge-verb";
 
@@ -327,6 +330,123 @@ test("T95 a running server's file of today keeps the purged store's lines, said;
 	records.captured.setFileOffset(`${process.pid}.jsonl`, 0);
 	Calls.captured.readNow(records, intake);
 	expect(storeHeld(raw).entries).toEqual(["e2"]);
+});
+
+/** An app's run of `outer`, and the run of `agent` it called with a model call in it; then a graph no langgraph.json names,
+ * called on its own: a call and a store with no run. All two days old. */
+function callerAndCalled() {
+	const { records, raw, context, file, intake } = twoRunsWithStore();
+	const pid = DEAD_PID + 2;
+	const callIn = (n: number, entry: string) =>
+		callLines(pid, n, NOW - 900, tagsOf("think", { run_id: entry, entry }));
+	writeFileSync(
+		file(pid),
+		`${[
+			...storeLines(pid, "o1", ["outer"], { graph: "outer" }),
+			...storeLines(pid, "n1", ["inner"], {
+				root_run_id: "o1",
+				parentEntry: "o1",
+			}),
+			...callIn(1, "n1"),
+			...storeLines(pid, "x1", ["unnamed"], { graph: "LangGraph" }),
+			...callIn(2, "x1"),
+		].join("\n")}\n`,
+	);
+	Calls.captured.readNow(records, intake);
+	for (const [graphId, runId] of [
+		["outer", "o1"],
+		["agent", "n1"],
+	] as const)
+		records.runs.create({
+			graphId,
+			name: "r9",
+			threadId: "t9",
+			runId,
+			startedBy: "app",
+			byBench: false,
+			worktree: "",
+			commit: "",
+			startedAt: clock().toISOString(),
+		});
+	const before = (days: number) =>
+		new Date(NOW - days * 86_400_000).toISOString();
+	raw.run(
+		"UPDATE runs SET status = 'success', started_at = ?1, ended_at = ?1 WHERE name = 'r9'",
+		[before(2)],
+	);
+	for (const table of ["entries", "captured_calls"])
+		raw.run(
+			`UPDATE ${table} SET started_at = ? WHERE entry IN ('o1', 'n1', 'x1')`,
+			[before(2)],
+		);
+	const purge = () =>
+		purgeVerb(context, purgeRequest([], { "older-than": "1d" }));
+	return { records, raw, purge, before, path: file(pid) };
+}
+
+const filledBy = (records: Records, graph: string) =>
+	records.cases.fill({
+		name: "refund",
+		graph,
+		node: graph,
+		namespace: "",
+		sourceRun: "r9",
+		thread: "t9",
+		taskId: "",
+		step: 0,
+		input: {},
+		asNode: "__start__",
+		configurable: {},
+		startedAt: clock().toISOString(),
+		calls: 1,
+	});
+
+test.each(["outer", "agent"])(
+	"purge --older-than: a run of %s that fills a case keeps the run it called and the one that called it, their calls and store, and says how many",
+	async (graph) => {
+		const { records, raw, purge } = callerAndCalled();
+		filledBy(records, graph);
+		const purged = await purge();
+		expect(purged.text).toContain(
+			"kept 2 runs as old: 1 fills a case, 1 is called by a run that stays, or calls one",
+		);
+		expect(purged.data).toMatchObject({ runs: 0, kept: 2 });
+		expect(records.runs.countOf("outer")).toBe(1);
+		// r9, with r1 and r2 of today
+		expect(records.runs.countOf("agent")).toBe(3);
+		expect(records.captured.ofRun("o1")).toHaveLength(1);
+		expect(storeHeld(raw).entries).toEqual(["e1", "e2", "n1", "o1"]);
+	},
+);
+
+test("purge --older-than: a run that is not as old keeps the older one it called", async () => {
+	const { records, raw, purge, before } = callerAndCalled();
+	raw.run("UPDATE runs SET ended_at = ? WHERE run_id = 'o1'", [before(0)]);
+	expect((await purge()).text).toContain(
+		"kept 1 run as old: it is called by a run that stays, or calls one",
+	);
+	expect(records.runs.countOf("agent")).toBe(3);
+	expect(records.captured.ofRun("o1")).toHaveLength(1);
+});
+
+test("purge --older-than: the calls and store of no run go by their own age, said, their lines too; what a kept run holds stays", async () => {
+	const { records, raw, purge, before, path } = callerAndCalled();
+	filledBy(records, "outer");
+	const purged = await purge();
+	expect(purged.text).toContain(
+		"removed 1 captured call of no run kept, older than 1d",
+	);
+	expect(purged.data).toMatchObject({ callsOfNoRun: 1 });
+	expect(records.captured.count()).toBe(1);
+	expect(storeHeld(raw).entries).not.toContain("x1");
+	expect(readFileSync(path, "utf8")).not.toContain('"entry":"x1"');
+	expect(readFileSync(path, "utf8")).toContain('"entry":"n1"');
+
+	// a graph with no name, called inside a kept run: that run's, at retention too
+	raw.run("DELETE FROM runs WHERE run_id = 'n1'");
+	expect((await purge()).text).not.toContain("captured call of no run");
+	records.captured.removeStartedBefore(before(1));
+	expect(records.captured.count()).toBe(1);
 });
 
 test("T95 purge <graph>: another graph's invocation that ran it inside stays whole, said", async () => {
