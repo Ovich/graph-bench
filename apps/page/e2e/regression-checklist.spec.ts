@@ -206,11 +206,11 @@ test("15: each criterion's standing and the cases counted equal the CLI's; at 19
 		for (const [at, words] of [worse, same, better].entries())
 			await expect(cells.nth(at + 3)).toHaveText(words as string);
 	}
-	// the cases counted alike: "6 cases" there, "6 judged" here
+	// the cases counted alike
 	const cases = /(\d+) cases from/.exec(
 		gbench("show", "exp:1/compare:1").out,
 	)?.[1];
-	expect(shownText).toContain(`Cases ${cases} judged`);
+	expect(shownText).toContain(`Cases ${cases} cases`);
 	const inView = async (selector: string) => {
 		const box = await page.locator(selector).first().boundingBox();
 		return (

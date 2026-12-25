@@ -350,10 +350,16 @@ for (const viewport of SIZES) {
 				"judging",
 				"judged",
 			]);
-			expect(watched.cell).toEqual(["ab out to-come", "ab to-come", "answer"]);
+			// some of its criteria answered lasts less than the page's 250 ms between two reads: seen or not, never out of turn
+			const inTurn = ["ab out to-come", "ab to-come", "answer"];
+			expect(watched.cell).toEqual(
+				inTurn.filter(
+					(each) => each !== "ab to-come" || watched.cell.includes(each),
+				),
+			);
 			expect(await panel.evaluate((each) => each.scrollTop)).toBe(scrolled);
 			await expect(order.locator("option:checked")).toHaveText(
-				width === 820 ? "name" : "recorded",
+				width === 820 ? "name" : "list",
 			);
 			if (width === 1920) {
 				const shownRow = panel.locator('[data-pair="p2"][aria-pressed="true"]');
@@ -368,21 +374,22 @@ for (const viewport of SIZES) {
 				);
 			}
 			if (width === 1536) {
-				// opened again, it goes by its results
+				// opened again, its cases stand as the list has them, whatever they came to; by a criterion when it is picked
 				const names = () =>
 					panel
 						.locator("[data-case]")
 						.evaluateAll((all) =>
 							all.map((each) => (each as HTMLElement).dataset.case),
 						);
-				const recorded = await names();
+				const listed = await names();
 				await page.getByRole("button", { name: "close the version" }).click();
 				await page.getByTestId("version-v1").click();
-				await expect(order.locator("option:checked")).toHaveText(
-					"clear-to-trade-recruiter",
-				);
-				expect(await names()).not.toEqual(recorded);
-				expect((await names()).toSorted()).toEqual(recorded.toSorted());
+				await expect(order.locator("option:checked")).toHaveText("list");
+				expect(await names()).toEqual(listed);
+				await order.selectOption({ label: "clear-to-trade-recruiter" });
+				await expect.poll(names).not.toEqual(listed);
+				expect((await names()).toSorted()).toEqual(listed.toSorted());
+				await order.selectOption({ label: "list" });
 				// a pair opened narrows the panel and its title takes a second line: it stays whole
 				await page.setViewportSize({ width: 1200, height: 730 });
 				await page.waitForTimeout(400);
