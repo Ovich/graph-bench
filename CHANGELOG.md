@@ -19,7 +19,7 @@ Several experiments can be open at once, each on its own branch. A judge can be 
 **Grades**
 
 - The list of versions is one chart: every version on the same scale, for the criterion you choose over it, and a small mark a version for each criterion's result. Versions judged on an earlier rubric stand apart.
-- On the page, criteria graded 1 to 5 stand in a part of their own, on a line from 1 to 5: how many replays went worse, the same and better, how far the average moved, and where both versions stand. `try` and `show` say it too: `2.3 → 3.1 of 5, clearly better`.
+- On the page, criteria graded 1 to 5 stand in a part of their own, on a line from 1 to 5: how many replays went worse, the same and better, how far the average moved, and where both versions stand. The original has its own there: its average, and how far chance alone moves it. `try` and `show` say it too: `2.3 → 3.1 of 5, clearly better`.
 - After `try original`, a graded criterion says how often two judges gave the very same grade, not only within a point.
 - Where no criterion is graded, `start`, the drafted file and the page say that one can be.
 

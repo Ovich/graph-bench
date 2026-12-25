@@ -12,6 +12,7 @@ import {
 	CriterionName,
 	CriterionNumber,
 } from "./criterion-name";
+import { gradedHeaded } from "./grade-plot";
 import { IntervalCell } from "./interval-graph";
 import { IntervalHead } from "./interval-tips";
 import {
@@ -23,11 +24,13 @@ import {
 import { isOnEarlierRubric } from "./verdict-figures";
 import { EarlierRubricPart } from "./verdict-parts";
 
-/** `9 of 14 yes`, `3.4 of 5`. */
-const answersWords = (own: OwnAnswers) =>
+/** `9 of 14 yes`, `3.4 of 5`, or, of a check that gives a share, `64 % on average`. */
+const answersWords = (own: OwnAnswers, isGraded: boolean) =>
 	"yes" in own
 		? `${own.yes} of ${own.of} yes`
-		: `${own.mean.toFixed(1)} of ${own.of}`;
+		: isGraded
+			? `${own.mean.toFixed(1)} of 5`
+			: `${Math.round(own.mean * 100)} % on average`;
 
 function OwnAnswer(props: {
 	verdict: CriterionVerdict;
@@ -35,7 +38,14 @@ function OwnAnswer(props: {
 	isJudging: boolean;
 }) {
 	const { own, verdict, isJudging } = props;
-	if (own) return answersWords(own);
+	if (own)
+		return (
+			<span
+				title={"mean" in own ? `The average of ${own.of} replays` : undefined}
+			>
+				{answersWords(own, verdict.grader === "single")}
+			</span>
+		);
 	return (
 		<span className="xp-faint">
 			{isJudging
@@ -138,7 +148,7 @@ export function OriginalGrid(props: {
 					),
 				},
 			]}
-			groups={questionGroupsOf(detail)}
+			groups={gradedHeaded(questionGroupsOf(detail))}
 			keyOf={({ reading }) => reading}
 		/>
 	);

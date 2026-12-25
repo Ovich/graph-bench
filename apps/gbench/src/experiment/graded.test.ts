@@ -183,6 +183,10 @@ test("a graded criterion added to an experiment already judged: it alone is aske
 	expect((await tried("original")).text).toContain(
 		"facts 12 of 12 within a point, 12 the same grade",
 	);
+	// how good it is by itself, before any version
+	expect(show(shop, "original")).toMatch(
+		/^ {2}facts \(judge\): 5\.0 of 5 · the original against itself /m,
+	);
 	const { text, asked } = await tried("v1");
 	expect(asked).toContain(`read: ${COLD}`);
 	expect(asked).not.toContain("read: thank you");

@@ -25,7 +25,7 @@
 	line-height: 16px;
 	transform: translateX(-50%);
 }
-.grade-plot > * {
+.grade-plot > :not([data-component]) {
 	position: absolute;
 	top: 50%;
 	box-sizing: border-box;
@@ -36,19 +36,19 @@
 	height: 5px;
 	background: var(--faint);
 }
-.grade-plot i {
+.grade-plot > i:not([data-component]) {
 	height: 2px;
 	border-radius: 2px;
 	background: var(--tone);
 	transform: translateY(-50%);
 }
-.grade-plot s,
+.grade-plot em,
 .grade-plot b {
 	width: 10px;
 	height: 10px;
 	border-radius: 50%;
 }
-.grade-plot s {
+.grade-plot em {
 	border: 2px solid var(--mute);
 	background: var(--bg2);
 }

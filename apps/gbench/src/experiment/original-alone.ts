@@ -64,10 +64,13 @@ export function openingLines(
 	];
 }
 
-/** `the original against itself −12 to +15 · yes in 72 of 80 judged`. */
+/** `the original against itself −12 to +15 · yes in 72 of 80 judged`; of a graded one, its average first, `3.4 of 5`. */
 const itselfText = (verdict: CriterionVerdict): string =>
 	[
 		verdict.noVerdict,
+		verdict.grader === "single" &&
+			verdict.sides &&
+			`${verdict.sides.a.toFixed(1)} of 5`,
 		spreadWordsOf(verdict),
 		verdict.yes && `yes in ${verdict.yes.count} of ${verdict.yes.of} judged`,
 	]

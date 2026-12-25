@@ -94,7 +94,15 @@ export const ChartHead = (props: {
 	</span>
 );
 
-/** The original's own: how far it moves against itself, or its grade. */
+/** `3.4 of 5. Between the two marks: how far the original moves against itself, by chance alone`. */
+function originalTold(itself: OverviewVerdict | undefined): string {
+	const grades = itself && gradesOf(itself);
+	const moves = "ow far the original moves against itself, by chance alone";
+	if (!grades) return `H${moves}`;
+	return `${grades.a} of 5${itself.spread ? `. Between the two marks: h${moves}` : ""}`;
+}
+
+/** The original's own: how far it moves against itself, with its grade where it is graded. */
 function OriginalOnChart({ itself }: { itself: OverviewVerdict | undefined }) {
 	if (itself?.grader === "single")
 		return <GradePlot places={gradesOf(itself)?.places} tone="plain" isAlone />;
@@ -120,17 +128,13 @@ export function OnChart(props: {
 	return (
 		<span
 			className="version-chart"
-			title={
-				props.isOriginal
-					? "How far the original moves against itself, by chance alone"
-					: held && toldOf(held)
-			}
+			title={props.isOriginal ? originalTold(verdict) : held && toldOf(held)}
 		>
 			{props.isOriginal ? (
 				<OriginalOnChart itself={verdict} />
 			) : props.charted?.grader === "single" ? (
 				<GradePlot
-					places={held && gradesOf(held)?.places}
+					places={held && gradesOf(withoutBand(held))?.places}
 					tone={held ? resultOf(held).tone : "plain"}
 				/>
 			) : (

@@ -26,11 +26,10 @@ import {
 	CriterionNumber,
 	identifierOf,
 } from "./criterion-name";
-import { GradeScale } from "./grade-plot";
+import { gradedHeaded } from "./grade-plot";
 import { IntervalCell } from "./interval-graph";
 import { IntervalHead, OnPart } from "./interval-tips";
 import {
-	isGradedBand,
 	mainQuestionOf,
 	numbersOf,
 	questionGroupsOf,
@@ -161,9 +160,6 @@ const RowFoot = (props: { title?: string; children: ReactNode }) => (
 		{props.children}
 	</small>
 );
-
-/** Over the rows of graded criteria, the scale their graph is on; every other column holds what it does for the rest. */
-const GRADED_HEADS = { interval: <GradeScale /> };
 
 export function criterionColumnsOf(
 	{ detail, itself, isJudging, choice, onShow, onBeside }: GridProps,
@@ -474,9 +470,7 @@ export function CriterionGrid(props: GridProps) {
 						setLeast({ names, of: { ...measured, [form]: need } });
 				}}
 				columns={criterionColumnsOf(props, form)}
-				groups={questionGroupsOf(props.detail).map((group) =>
-					isGradedBand(group) ? { ...group, heads: GRADED_HEADS } : group,
-				)}
+				groups={gradedHeaded(questionGroupsOf(props.detail))}
 				keyOf={({ reading }) => reading}
 			/>
 		</div>

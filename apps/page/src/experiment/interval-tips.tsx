@@ -142,7 +142,7 @@ export function IntervalTip(props: {
 	const { spread } = verdict;
 	/** The original against itself: its band is all there is to say, or why there is none. */
 	const isItself = a === b;
-	const grades = isItself ? undefined : gradesOf(verdict);
+	const grades = gradesOf(verdict);
 	const interval = grades?.interval ?? intervalWordsOf(verdict);
 	const word = grades?.word ?? resultOf(verdict).word;
 	const went = isItself ? undefined : wentTold(verdict, cases);
@@ -168,7 +168,11 @@ export function IntervalTip(props: {
 				</>
 			}
 			facts={[
-				...(isItself ? [] : [{ name: "result", says: result }]),
+				...(!isItself
+					? [{ name: "result", says: result }]
+					: grades
+						? [{ name: "grade", says: `${grades.a} of 5 on average` }]
+						: []),
 				...(interval && !isItself
 					? [
 							{

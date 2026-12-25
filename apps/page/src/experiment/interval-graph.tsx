@@ -106,8 +106,9 @@ export function IntervalCell(props: {
 }) {
 	const { verdict, a, b, isMain } = props;
 	// an answer in and more to come says nothing yet: the axis alone; the original against itself has no result, only its band
-	const isBandAlone = a === b || !hasResult(verdict);
-	const grades = isBandAlone ? undefined : gradesOf(verdict);
+	const isItself = a === b;
+	const isBandAlone = isItself || !hasResult(verdict);
+	const grades = hasResult(verdict) ? gradesOf(verdict) : undefined;
 	const words = isBandAlone
 		? ""
 		: (grades?.interval ?? intervalWordsOf(verdict));
@@ -116,15 +117,21 @@ export function IntervalCell(props: {
 			className={`interval-cell${isMain ? " deciding" : ""}`}
 			label={[
 				`${identifierOf(verdict.reading)}:`,
-				words
-					? `${grades ? `${grades.a} to ${grades.b} of 5` : figureOf(verdict)}, confidence interval ${words}`
-					: "confidence interval",
+				grades && isItself
+					? `${grades.a} of 5`
+					: words
+						? `${grades ? `${grades.a} to ${grades.b} of 5` : figureOf(verdict)}, confidence interval ${words}`
+						: "confidence interval",
 			].join(" ")}
 			says={<IntervalTip verdict={verdict} cases={props.cases} a={a} b={b} />}
 			onPress={props.onCases}
 		>
-			{verdict.grader === "single" && a !== b ? (
-				<GradePlot places={grades?.places} tone={resultOf(verdict).tone} />
+			{verdict.grader === "single" ? (
+				<GradePlot
+					places={grades?.places}
+					tone={resultOf(verdict).tone}
+					isAlone={isItself}
+				/>
 			) : (
 				<IntervalPlot
 					verdict={verdict}

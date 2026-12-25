@@ -42,13 +42,22 @@ function withGrade(answer: unknown): unknown {
 		const { winRate, guardrail, spread, ...its } = first;
 		return [
 			first,
-			{ ...its, ...("reading" in first ? JUDGED : ASKED) },
+			{
+				...its,
+				...("reading" in first ? JUDGED : ASKED),
+				...(spread ? { spread: { low: -0.25, high: 0.25 } } : {}),
+			},
 			...all.slice(1),
 		];
 	}
 	if (!answer || typeof answer !== "object") return answer;
 	return Object.fromEntries(
-		Object.entries(answer).map(([key, value]) => [key, withGrade(value)]),
+		Object.entries(answer).map(([key, value]) => [
+			key,
+			key === "answers" && value && typeof value === "object"
+				? { ...(value as Answer), [NAME]: { mean: 3.41, of: 48 } }
+				: withGrade(value),
+		]),
 	);
 }
 
@@ -122,5 +131,44 @@ test("a graded criterion stands apart, its grades on a line from 1 to 5; nothing
 		},
 		(answer) => JSON.stringify(withGrade(JSON.parse(answer))),
 		partAnswerOf,
+	);
+});
+
+test("the original's own grade: its average of 5, on the same scale, with how far chance alone moves it", async ({
+	page,
+}) => {
+	test.setTimeout(60_000);
+	await drawnWide(page);
+	await openedOn(
+		page,
+		async (url) => {
+			for (const viewport of VIEWPORTS) {
+				await page.setViewportSize(viewport);
+				await page.goto(`${url}#exp:1/original`);
+				const at = `${viewport.width}`;
+				const grid = page
+					.getByTestId("panel-version")
+					.locator('[data-component="CriterionGrid"]');
+				const row = grid.locator(`[data-line="${NAME}"]`);
+				await expect(row, at).toContainText("3.4 of 5");
+				await expect(
+					row.locator('[data-component="GradePlot"] em'),
+				).toHaveCount(1);
+				await expect(row.locator('[data-component="NoiseBand"]')).toHaveCount(
+					1,
+				);
+				await expect.poll(() => offIn(grid), { message: at }).toBeLessThan(1);
+				await expect.poll(() => overOf(page), { message: at }).toEqual([]);
+				await row.locator(".interval-cell").hover();
+				await expect(
+					page.locator('[data-component="IntervalTip"]'),
+				).toContainText(/3\.4 of 5 on average.*−0\.3 to \+0\.3 of a grade/);
+				await page.screenshot({
+					path: pictureOf(`graded-original-${viewport.width}`),
+				});
+				await page.mouse.move(0, 0);
+			}
+		},
+		(answer) => JSON.stringify(withGrade(JSON.parse(answer))),
 	);
 });

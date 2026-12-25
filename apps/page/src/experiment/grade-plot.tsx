@@ -1,5 +1,8 @@
 // Two versions on the scale they were graded on, 1 to 5: the one compared with hollow, the version solid, and where more
-// cases would likely put its grade, a thin line. Its band names the grades over the marks.
+// cases would likely put its grade, a thin line; the noise band as its two marks about the hollow one. Its band names the
+// grades over the marks.
+import type { GridGroup } from "../lib/data-grid";
+import { isGradedBand } from "./questions";
 import type { gradesOf, ResultTone } from "./verdict-figures";
 import "./grade-plot.css";
 
@@ -16,6 +19,16 @@ export const GradeScale = () => (
 	</span>
 );
 
+const GRADED_HEADS = { interval: <GradeScale /> };
+
+/** The bands of graded criteria with the scale their graph is on; every other column holds what it does for the rest. */
+export const gradedHeaded = <Row,>(
+	groups: readonly GridGroup<Row>[],
+): GridGroup<Row>[] =>
+	groups.map((group) =>
+		isGradedBand(group) ? { ...group, heads: GRADED_HEADS } : group,
+	);
+
 export function GradePlot(props: {
 	/** None before a result: the scale alone. */
 	places: NonNullable<ReturnType<typeof gradesOf>>["places"] | undefined;
@@ -31,6 +44,15 @@ export function GradePlot(props: {
 			))}
 			{places && (
 				<>
+					{places.chance && (
+						<s
+							data-component="NoiseBand"
+							style={{
+								...leftOf(places.chance.low),
+								width: `${Math.max(places.chance.high - places.chance.low, 1)}%`,
+							}}
+						/>
+					)}
 					{!props.isAlone && (
 						<i
 							style={{
@@ -39,7 +61,7 @@ export function GradePlot(props: {
 							}}
 						/>
 					)}
-					<s style={leftOf(places.a)} />
+					<em style={leftOf(places.a)} />
 					{!props.isAlone && <b style={leftOf(places.b)} />}
 				</>
 			)}

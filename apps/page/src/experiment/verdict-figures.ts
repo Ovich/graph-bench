@@ -100,7 +100,14 @@ interface Grades {
 	/** `3.8 to 4.3`: where more cases would likely put the version's grade. */
 	interval: string;
 	/** On the scale from 1 to 5, 0 to 100. */
-	places: { a: number; b: number; low: number; high: number };
+	places: {
+		a: number;
+		b: number;
+		low: number;
+		high: number;
+		/** The noise band, about the first one's grade; none before it is read. */
+		chance?: { low: number; high: number };
+	};
 }
 
 const signed = (grade: number): string =>
@@ -109,12 +116,15 @@ const signed = (grade: number): string =>
 /** `−0.3 to +0.2`. */
 export const gradeSpanWordsOf = (span: { low: number; high: number }): string =>
 	[span.low, span.high]
-		.map((each) => signed(Math.round(each * 10) / 10))
+		// both ends alike: a half goes away from none, whichever its side
+		.map((each) =>
+			signed((Math.sign(each) * Math.round(Math.abs(each) * 10)) / 10),
+		)
 		.join(" to ");
 
 /** Both versions' grades as the results show them; none for a question that grades nothing, or before a result. */
 export function gradesOf(verdict: OverviewVerdict): Grades | undefined {
-	const { grader, sides, difference, noVerdict } = verdict;
+	const { grader, sides, difference, noVerdict, spread } = verdict;
 	if (grader !== "single" || !sides || !difference || noVerdict)
 		return undefined;
 	const held = (grade: number) => Math.max(1, Math.min(5, grade));
@@ -133,6 +143,14 @@ export function gradesOf(verdict: OverviewVerdict): Grades | undefined {
 			b: placeOf(sides.b),
 			low: placeOf(low),
 			high: placeOf(high),
+			...(spread
+				? {
+						chance: {
+							low: placeOf(sides.a + spread.low),
+							high: placeOf(sides.a + spread.high),
+						},
+					}
+				: {}),
 		},
 	};
 }
