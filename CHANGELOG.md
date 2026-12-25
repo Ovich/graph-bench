@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (2026-12-25)
 
 Several experiments can be open at once, each on its own branch. A judge can be shown only the part its question is about, and a replay opens in the Runs page like any run.
 
@@ -37,6 +37,8 @@ Several experiments can be open at once, each on its own branch. A judge can be 
 ### What is fixed
 
 - With an earlier experiment that ended, the page no longer reads it again at each change of the running one: it answers faster during a try.
+- The page answers about four times faster while an experiment of many versions runs: each replay that came in had every earlier one read again.
+- While only a criterion added later is being judged, the cases say how many criteria are judged, never that nothing is.
 - A replay's `run` link opens in every experiment, not only the first.
 - `gbench case` names a version by its experiment's own number.
 - After a restart, the first read of a long history is no longer cut.
