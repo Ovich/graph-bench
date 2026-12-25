@@ -56,13 +56,19 @@ export function intervalOf(
 			high: Number.POSITIVE_INFINITY,
 		};
 	const freedom = n - 1;
-	const variance = Math.max(
+	const seen =
 		byCase.reduce((sum, each) => sum + (each - value) ** 2, 0) / freedom +
-			(wider * unit ** 2) / n,
-		unit ** 2 / n,
-	);
-	const off = (tAt(freedom, confidence) * Math.sqrt(variance)) / Math.sqrt(n);
-	return { value, low: value - off, high: value + off };
+		(wider * unit ** 2) / n;
+	const least = unit ** 2 / n;
+	const off =
+		(tAt(freedom, confidence) * Math.sqrt(Math.max(seen, least))) /
+		Math.sqrt(n);
+	return {
+		value,
+		low: value - off,
+		high: value + off,
+		...(seen < least ? { isNarrowest: true } : {}),
+	};
 }
 
 /**
@@ -80,13 +86,13 @@ export function winRateOf(
 	confidence = CONFIDENCE,
 ): CaseInterval {
 	const rate = (delta: number) => Math.min(1, Math.max(0, (delta + 1) / 2));
-	const { value, low, high } = intervalOf(
-		deltas,
-		1,
-		confidence,
-		WIN_RATE_WIDER,
-	);
-	return { value: rate(value), low: rate(low), high: rate(high) };
+	const read = intervalOf(deltas, 1, confidence, WIN_RATE_WIDER);
+	return {
+		...read,
+		value: rate(read.value),
+		low: rate(read.low),
+		high: rate(read.high),
+	};
 }
 
 /**

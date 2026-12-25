@@ -133,28 +133,6 @@
 	flex: 1 1 auto;
 	max-width: 340px;
 }
-/* each number over its own end, the low one ending there, the high one beginning there; near the scale's ends they stay inside
- * the graph, and each leaves the other its room */
-.interval-end {
-	--room: 30px;
-	position: absolute;
-	bottom: calc(50% + 5px);
-	color: var(--mute);
-	font: var(--t1) / 11px var(--sans);
-	font-variant-numeric: tabular-nums;
-	white-space: nowrap;
-}
-.interval-end.low {
-	right: clamp(var(--room), calc(100% - var(--at)), calc(100% - var(--room)));
-}
-.interval-end.high {
-	left: clamp(var(--room), var(--at), calc(100% - var(--room)));
-}
-.deciding > .interval-end {
-	bottom: calc(50% + 6px);
-	color: var(--ink);
-	font-weight: 600;
-}
 .interval-room {
 	position: relative;
 	display: block;
@@ -183,10 +161,6 @@
 	.dg-row:has(.interval-cell.deciding)
 	.row-foot {
 	top: calc(50% + 8px);
-}
-/* nor are the interval's numbers cut, which stand higher than its line */
-[data-component="CriterionGrid"] .dg-row > :has(.interval-end) {
-	overflow: visible;
 }
 [data-component="CriterionGrid"] .dg-row > :has(.row-foot) {
 	display: grid;

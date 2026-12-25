@@ -895,9 +895,7 @@ for (const [width, height] of [
 				);
 				expect(seen.resultsOver).toBeLessThanOrEqual(1);
 				expect(seen.cut).toEqual([]);
-				// the interval's two numbers over its graph, under its header, at both (D2-9)
 				expect(seen.results).toContain("Confidence interval");
-				expect(seen.results).toMatch(/[+−]?\d+[+−]\d+/);
 				// how many there are; how many of them it ran on, each version says beside its squares (runs-cases-waves#D39)
 				expect(seen.cases[0]).toMatch(/version\d+ cases/);
 				expect(seen.cases[1]).toMatch(/\d+ judged · \d+ not tried by v1/);

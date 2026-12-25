@@ -178,9 +178,7 @@ test("while one criterion is answered before another each row says of how many r
 			expect(outside, at).toEqual([]);
 			const onWords = await feet.evaluateAll((all) =>
 				all.flatMap((foot) => {
-					const words = foot.parentElement?.querySelector(
-						".criterion, .interval-end",
-					);
+					const words = foot.parentElement?.querySelector(".criterion");
 					if (!words?.textContent) return [];
 					const { top, height } = words.getBoundingClientRect();
 					const letters =

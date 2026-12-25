@@ -117,7 +117,7 @@ export function besideOf(
 
 /** How the grid stands in its room: whole; how many cases it rests on told beside "Criterion", where the names leave room,
  * so that no head takes a second line; its columns closer; who answers left to the name's tooltip too; or without its counts and
- * score too, which the interval's words and tooltip say. */
+ * score too, which the interval's tooltip says. */
 type Form = "whole" | "cases first" | "drawn in" | "close" | "uncounted";
 const FORMS: readonly Form[] = [
 	"whole",
@@ -129,7 +129,7 @@ const FORMS: readonly Form[] = [
 
 /** The widest a result says: its column holds room for it throughout. */
 const WIDEST_RESULT = "~ can't tell";
-/** The least the interval's cell is read in: its words beside its graph; its graph alone, under its head's words. */
+/** The least the interval's cell is read in: under its head's words. */
 const INTERVAL_LEAST: Record<Form, number> = {
 	whole: 190,
 	"cases first": 190,

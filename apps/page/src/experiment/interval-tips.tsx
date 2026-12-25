@@ -4,6 +4,7 @@ import {
 	type CaseSummary,
 	type CriterionVerdict,
 	casesByWay,
+	casesText,
 	isNearNone,
 	SAME_BAND,
 	scoreSpanWordsOf,
@@ -141,7 +142,7 @@ export function IntervalTip(props: {
 	const went = isItself ? undefined : wentTold(verdict, cases);
 	const result = interval ? (
 		<>
-			<strong>{figureOf(verdict)}</strong> ({interval})
+			<strong>{figureOf(verdict)}</strong> {word}
 		</>
 	) : (
 		word
@@ -157,6 +158,25 @@ export function IntervalTip(props: {
 			}
 			facts={[
 				...(isItself ? [] : [{ name: "result", says: result }]),
+				...(interval && !isItself
+					? [
+							{
+								name: "confidence interval",
+								says: (
+									<>
+										<strong>{interval}</strong>
+										{(verdict.winRate ?? verdict.difference)?.isNarrowest && (
+											<small>
+												The narrowest that {casesText(verdict.cases, verdict.n)}{" "}
+												allow, not measured: they differed less than this. More
+												cases narrow it.
+											</small>
+										)}
+									</>
+								),
+							},
+						]
+					: []),
 				...(spread
 					? [
 							{

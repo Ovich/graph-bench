@@ -1,6 +1,6 @@
 // Where a question's score stands and where more cases would likely put it: a thin line over its scale, no change in
-// the middle, an arrowhead where the line runs past an end; the noise band as its two marks. In the results each end of the
-// interval has its number over it, and it is pointed at, reached by Tab or pressed; in a list of versions it stands alone.
+// the middle, an arrowhead where the line runs past an end; the noise band as its two marks. In the results it is
+// pointed at, reached by Tab or pressed, and its tooltip has its numbers; in a list of versions it stands alone.
 import {
 	type CaseSummary,
 	type CriterionVerdict,
@@ -13,7 +13,6 @@ import { identifierOf } from "./criterion-name";
 import { IntervalTip } from "./interval-tips";
 import {
 	figureOf,
-	intervalEndsOf,
 	intervalWordsOf,
 	placesOf,
 	resultOf,
@@ -66,37 +65,11 @@ const NoiseBand = ({ verdict }: { verdict: Verdict }) => {
 	);
 };
 
-/** The interval's two numbers, each over its own end of the line, growing away from the other: never one on the other. */
-const Ends = (props: {
-	verdict: Verdict;
-	places: { low: number; high: number };
-}) => {
-	const [low, high] = intervalEndsOf(props.verdict);
-	return (
-		<>
-			<span
-				className="interval-end low"
-				style={{ "--at": `${props.places.low}%` } as CSSProperties}
-			>
-				{low}
-			</span>
-			<span
-				className="interval-end high"
-				style={{ "--at": `${props.places.high}%` } as CSSProperties}
-			>
-				{high}
-			</span>
-		</>
-	);
-};
-
 /** The graph: its axis always, the noise band where there is one, the interval from the first case on; the band by
  * itself for the original, which has no result. */
 export function IntervalPlot(props: {
 	verdict: Verdict | undefined;
 	isBandAlone?: boolean;
-	/** The interval's numbers over its ends. */
-	hasEnds?: boolean;
 	/** The question a version is told by: larger. */
 	isMain?: boolean;
 	/** What it says in a tooltip, where nothing around it does. */
@@ -119,9 +92,6 @@ export function IntervalPlot(props: {
 		>
 			{verdict && <NoiseBand verdict={verdict} />}
 			{places && <Bar places={places} />}
-			{places && verdict && props.hasEnds && (
-				<Ends verdict={verdict} places={places} />
-			)}
 		</span>
 	);
 }
@@ -134,7 +104,7 @@ export const ListedInterval = (props: {
 	<IntervalPlot {...props} title={props.verdict && toldOf(props.verdict)} />
 );
 
-/** A question's interval in the results: the graph, its numbers over it. */
+/** A question's interval in the results: the graph alone, its numbers in its tooltip. */
 export function IntervalCell(props: {
 	verdict: CriterionVerdict;
 	cases: readonly CaseSummary[];
@@ -163,7 +133,6 @@ export function IntervalCell(props: {
 			<IntervalPlot
 				verdict={verdict}
 				isBandAlone={isBandAlone}
-				hasEnds
 				isMain={isMain}
 			/>
 		</Explained>
