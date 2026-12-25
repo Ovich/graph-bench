@@ -111,7 +111,8 @@ export function appProjectLine(
 	if (Project.find(context.folder) || Project.several(context.folder).length)
 		return undefined;
 	const latest = context.records.runs.list({ limit: 1 })[0];
-	return latest
-		? `app project: latest run ${latest.graphId}/${latest.name}`
+	if (latest) return `app project: latest run ${latest.graphId}/${latest.name}`;
+	return Capture.hookedAppRunsIn(context.records.project)
+		? "app project: the app is running, no run yet; use it, and each run of its graphs is kept"
 		: "app project: no run yet; capture its calls, or bring recorded requests in from a folder";
 }

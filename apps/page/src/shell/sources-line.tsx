@@ -10,7 +10,7 @@ import {
 } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
 import { useKeyboardTip } from "../lib/explained";
-import { isRunning } from "../lib/server-running";
+import { isAppUp, isRunning } from "../lib/server-running";
 import {
 	attachSourceWordsOf,
 	captureStatusWordsOf,
@@ -89,6 +89,9 @@ export function SourcesLine(props: { state: InstanceState }) {
 	const { servers, status, langgraphConfig } = props.state;
 	const sources = servers.map((server) => sourceOf(server, status));
 	const [only] = sources;
+	const hasNoRun =
+		props.state.runs?.length === 0 &&
+		isAppUp(servers.filter(({ graphs }) => !graphs.length));
 	const words =
 		only === undefined
 			? (status?.appProject ??
@@ -108,7 +111,10 @@ export function SourcesLine(props: { state: InstanceState }) {
 			tabIndex={0}
 		>
 			<i className={lightOf(sources.map(({ standing }) => standing))} />
-			<span>{words}</span>
+			<span>
+				{words}
+				{hasNoRun && " · no run yet"}
+			</span>
 			{tip}
 		</span>
 	);

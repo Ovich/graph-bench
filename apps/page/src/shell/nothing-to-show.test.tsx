@@ -16,8 +16,27 @@ test("a thread with no run is said by as many letters as tell it from the others
 			threadWord={(thread) => idSaidOf(thread, ["upB-thread-0"])}
 			hasRuns
 			hasGraphs
+			isAppRunning={false}
 			onAsked={() => {}}
 		/>,
 	);
 	expect(html).toContain("No run on thread upB-thread-1 today.");
+});
+
+test("with no run at all, an app that runs is used next, not attached", () => {
+	const html = (isAppRunning: boolean) =>
+		renderToStaticMarkup(
+			<NothingToShow
+				asked={{ range: { when: "today" }, graphs: [] }}
+				answer={{}}
+				threadWord={String}
+				hasRuns={false}
+				hasGraphs={false}
+				isAppRunning={isAppRunning}
+				onAsked={() => {}}
+			/>,
+		);
+	expect(html(true)).toContain("Your app is running");
+	expect(html(true)).not.toContain("attach");
+	expect(html(false)).toContain("attach your graph");
 });

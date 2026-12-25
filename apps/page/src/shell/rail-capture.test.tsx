@@ -55,6 +55,28 @@ test("T126 V2-4: an app project's footer says the CLI's app project line, nothin
 	expect(html).not.toContain("store capture");
 });
 
+test("an app that runs and has made no run yet is said running, with no run; with one, the app alone", () => {
+	const html = (runs: unknown[]) =>
+		railDrawn({
+			servers: [
+				{
+					url: "app:",
+					language: "js",
+					up: true,
+					isAppRunning: true,
+					graphs: [],
+				},
+			],
+			notAttached: [],
+			runs,
+			instance: {},
+			project: { folder: "demo" },
+			langgraphConfig: null,
+		} as never).replace(/<[^>]*>/g, "");
+	expect(html([])).toContain("the app · no run yet");
+	expect(html([{}])).not.toContain("no run yet");
+});
+
 test("T126 V2-17, IS-3: a graph whose server is down wears no mark of its silence (F17), never 'not served' nor 'failed'; the server says what it served when last seen, as the CLI says", () => {
 	const url = "http://localhost:2025";
 	const down: AgentServerState = {

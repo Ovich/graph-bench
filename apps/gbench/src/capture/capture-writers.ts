@@ -12,7 +12,7 @@ import {
 	listenersNow,
 	processTable,
 } from "../lib/process-table";
-import { isSameFolder, sameFolderIn } from "../lib/repository";
+import { isSameFolder, mainFolderOf, sameFolderIn } from "../lib/repository";
 import type { HookLoaded } from "./capture-state";
 import { firstLineAtOf, hookLoadedIn, lastLoadAtOf } from "./capture-state";
 import {
@@ -125,6 +125,18 @@ export const hookedAppFolders = (
 	),
 ];
 
+/** Whether one runs in this folder's own checkout. */
+export const hookedAppRunsIn = ({
+	captureFolder,
+	folder,
+}: {
+	captureFolder: string;
+	folder: string;
+}): boolean =>
+	hookedAppFolders(captureFolder, mainFolderOf(folder)).some((each) =>
+		isSameFolder(each, folder),
+	);
+
 /** Each hooked process that writes this capture folder: by its file there, or, none yet, by where its load mark says it runs. */
 function* hookedAppsOf(
 	captureFolder: string,
@@ -143,18 +155,35 @@ function* hookedAppsOf(
 			yield { file };
 		}
 	}
-	for (const [pid, folder] of hookLoadsOf()) {
+	const loads = hookLoadsOf();
+	for (const pid of markVerdicts.keys())
+		if (!loads.has(pid)) markVerdicts.delete(pid);
+	for (const [pid, folder] of loads) {
 		if (withFile.has(pid)) continue;
 		const mark = recordOfHookLoad(pid, folder);
 		if (!mark || !isSameFolder(mark.captureFolder, captureFolder)) continue;
-		const started =
-			mark.startedAt === null ? undefined : probe.startedAt?.([pid]);
-		if (
-			!started?.has(pid) ||
-			isSameProcess(pid, mark.startedAt as number, started)
-		)
+		if (leftItsMark(pid, mark.startedAt, probe))
 			yield mark.cwd ? { cwd: mark.cwd } : {};
 	}
+}
+
+/** Each live pid's verdict on its load mark, kept as its file's is: the system's answer is a process of its own to run. */
+const markVerdicts = new Map<number, { startedAt: number; isIts: boolean }>();
+
+/** Whether a load mark's pid is still the process that left it; the system or the mark saying nothing keeps it. */
+function leftItsMark(
+	pid: number,
+	startedAt: number | null,
+	probe: ProcessProbe,
+): boolean {
+	if (startedAt === null) return true;
+	const held = markVerdicts.get(pid);
+	if (held?.startedAt === startedAt) return held.isIts;
+	const started = probe.startedAt?.([pid]);
+	if (!started?.has(pid)) return true;
+	const isIts = isSameProcess(pid, startedAt, started);
+	markVerdicts.set(pid, { startedAt, isIts });
+	return isIts;
 }
 
 /** The live pids that write a capture file in this folder. */

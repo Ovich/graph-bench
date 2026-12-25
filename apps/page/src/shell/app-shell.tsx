@@ -31,6 +31,7 @@ import {
 } from "../lib/kept";
 import { localTimeOf } from "../lib/local-time";
 import { useBeat } from "../lib/pulse";
+import { isAppUp } from "../lib/server-running";
 import { TopLineEndGiven } from "../lib/top-line-end";
 import { openedKeyOf, type RangeReading, TODAY } from "../runs";
 import { StateTool } from "../state";
@@ -308,6 +309,7 @@ export function AppShell() {
 			threadWord={runs.place.threadWord}
 			hasRuns={(lastState?.runs.length ?? 0) > 0}
 			hasGraphs={graphs.length > 0}
+			isAppRunning={isAppUp(lastState?.servers)}
 			onAsked={runs.ask}
 		/>
 	);

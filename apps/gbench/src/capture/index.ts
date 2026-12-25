@@ -40,6 +40,7 @@ import {
 	type CaptureWriter,
 	captureWriterIsGone,
 	hookedAppFolders,
+	hookedAppRunsIn,
 	hookedPidsIn,
 	isHookedAppRunning,
 	olderHookLine,
@@ -496,6 +497,8 @@ export const Capture = {
 	/** The project's folder in each checkout such a process runs in now: every checkout's hook writes one folder. */
 	hookedAppFolders: (captureFolder: string, project: string): string[] =>
 		hookedAppFolders(captureFolder, project),
+	/** Whether one runs in this folder's own checkout. */
+	hookedAppRunsIn,
 	/** The live processes of the app a `gbench record` of this folder's project runs, by their load marks (T84). */
 	recordedAppPids: (folder: string, home?: string): number[] =>
 		recordedAppPids(captureFolderOf(folder, home)),

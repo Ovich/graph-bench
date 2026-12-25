@@ -7,6 +7,10 @@ export const isRunning = (
 ): boolean =>
 	server.up && (!isAppServer(server) || server.isAppRunning === true);
 
+/** The project's app runs, in one checkout at least. */
+export const isAppUp = (servers: readonly AgentServerState[] = []): boolean =>
+	servers.some((server) => isAppServer(server) && isRunning(server));
+
 /** Up without the hook: a run made there keeps neither its calls nor its store. */
 export const isUnhooked = (
 	server: Pick<AgentServerState, "url" | "capture">,
