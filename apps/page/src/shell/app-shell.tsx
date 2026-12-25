@@ -107,6 +107,7 @@ export function AppShell() {
 		tool,
 		askedAtLoad: placeAtLoad?.asked,
 		liveSeq,
+		answeredAt,
 		onProblem: (words, isLeft) => {
 			keepSaid.current = isLeft;
 			setLinkProblem(words);

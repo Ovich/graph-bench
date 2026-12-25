@@ -1,6 +1,6 @@
 // One view's read of a range: whole at first, then at each move of the records only the runs that moved, one read at a
 // time and a second apart (AGENTS.md rule 0f); the parts before when they are asked. A read that fails keeps what was
-// read, says why and is tried again.
+// read, says why and is made again once the bench is heard: while it is away nothing is asked of it (V2-25).
 import type {
 	RangeAnswerOf,
 	RangeQuery,
@@ -16,7 +16,7 @@ export type AskedRange = Pick<RangeQuery, "graph" | "thread"> &
 export interface RangeReading<View extends RangeView> {
 	/** The last good answer; none before the first. */
 	answer?: RangeAnswerOf<View>;
-	/** Why the last read failed; it is tried again. */
+	/** Why the last read failed; the next is made when the bench is heard. */
 	problem?: string;
 	readsEarlier?: boolean;
 }
@@ -34,13 +34,14 @@ export function rangePathOf(
 }
 
 const READ_EVERY_MS = 1_000;
-const TRIED_AGAIN_MS = 2_000;
 
 export interface RangeReader<View extends RangeView> {
 	reading(): RangeReading<View>;
 	subscribe(onChange: () => void): () => void;
 	/** The records moved: what did is read, now or after the read under way. */
 	tick(): void;
+	/** The bench answers something else: a read that failed is made again. */
+	heard(): void;
 	/** The part before what is held is read. */
 	earlier(): void;
 }
@@ -61,18 +62,17 @@ export function openRange<View extends RangeView>(
 		held = next;
 		for (const listener of listeners) listener();
 	};
-	const readMoved = async (): Promise<boolean> => {
+	const readMoved = async (): Promise<void> => {
 		const changed = held.answer?.stamp;
 		const got = await read<Answer>(
 			rangePathOf(view, { ...asked, ...(changed && { changed }) }),
 		);
 		if ("problem" in got) {
 			tell({ ...held, problem: got.problem });
-			return false;
+			return;
 		}
 		const { problem: _, ...rest } = held;
 		tell({ ...rest, answer: withTick(rest.answer, got.value) as Answer });
-		return true;
 	};
 	const tick = async () => {
 		isDue = true;
@@ -81,9 +81,8 @@ export function openRange<View extends RangeView>(
 		// nobody looks: what is due waits for the next one who does
 		while (isDue && listeners.size > 0) {
 			isDue = false;
-			const isRead = await readMoved();
-			if (!isRead) isDue = true;
-			await pause(isRead ? READ_EVERY_MS : TRIED_AGAIN_MS);
+			await readMoved();
+			await pause(READ_EVERY_MS);
 		}
 		isReading = false;
 	};
@@ -105,6 +104,7 @@ export function openRange<View extends RangeView>(
 			return () => listeners.delete(onChange);
 		},
 		tick: () => void tick(),
+		heard: () => void (held.problem !== undefined && !isReading && tick()),
 		earlier: () => void earlier(),
 	};
 }

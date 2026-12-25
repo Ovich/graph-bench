@@ -41,6 +41,8 @@ export function useRunsPage(page: {
 	tool: PageTool;
 	askedAtLoad?: RunsAsked;
 	liveSeq: number;
+	/** When the bench last answered. */
+	answeredAt?: number;
 	/** What a named run could not be shown for, to say at the foot. */
 	onProblem: (words: string, isLeft: boolean) => void;
 	runPane: (run: { graphId: string; name: string }) => ReactNode;
@@ -60,7 +62,12 @@ export function useRunsPage(page: {
 		...(asked.thread && { thread: asked.thread }),
 	};
 	const view = viewOf(tool);
-	const range = useRange(view, isShown ? query : undefined, liveSeq);
+	const range = useRange(
+		view,
+		isShown ? query : undefined,
+		liveSeq,
+		page.answeredAt,
+	);
 	const answer = range.answer as RangeAnswer<unknown> | undefined;
 	const at =
 		shown && isGraphPlace(shown) && shown.run
@@ -146,9 +153,9 @@ export function useRunsPage(page: {
 	/** `n`, and the list's `3 new runs ↓`: its end; the newest run's day when none of what is shown can hold it. */
 	const goToNewest = (startedAt: string | undefined) => {
 		finding.current++;
+		seen.current = undefined;
 		const now = new Date();
 		if (startedAt && !isIn(startedAt, bounds)) {
-			seen.current = undefined;
 			setAsked({ range: dayRangeOf(startedAt, now), graphs: [] });
 		}
 		show({ runs: true });

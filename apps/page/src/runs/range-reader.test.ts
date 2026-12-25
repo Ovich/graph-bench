@@ -78,7 +78,7 @@ function reader(answers: JsonReading<RangeAnswer<CallRow>>[]) {
 }
 const settled = () => new Promise((done) => setTimeout(done, 5));
 
-test("read whole once, then what moved; a failed read keeps what was read and is tried again", async () => {
+test("read whole once, then what moved; a failed read keeps what was read and is made again once the bench is heard, never on its own", async () => {
 	const { opened, paths } = reader([
 		{ value: rangeAnswer([r1]) },
 		{ problem: "500" },
@@ -94,12 +94,19 @@ test("read whole once, then what moved; a failed read keeps what was read and is
 	expect(paths).toEqual([
 		"/api/range/calls?from=a&to=b&graph=x&graph=y&thread=t",
 	]);
+	opened.heard();
+	await settled();
+	expect(paths).toHaveLength(1);
 	opened.tick();
+	await settled();
+	expect(paths).toHaveLength(2);
+	opened.heard();
 	await settled();
 	expect(paths[2]).toEndWith("&changed=1");
 	expect(seen).toEqual(["r1", "r1 500", "r1,r2"]);
 	stop();
 	opened.tick();
+	opened.heard();
 	await settled();
 	expect(paths).toHaveLength(3);
 });

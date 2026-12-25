@@ -66,6 +66,8 @@ export function useRange<View extends RangeView>(
 	view: View,
 	asked: AskedRange | undefined,
 	liveSeq: number,
+	/** When the bench last answered anything. */
+	heardAt?: number,
 ): RangeReading<View> & { readEarlier: () => void } {
 	const key = asked && rangePathOf(view, asked);
 	const reader = asked && readerOf(view, asked);
@@ -80,5 +82,7 @@ export function useRange<View extends RangeView>(
 	);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: each live seq reads what moved.
 	useEffect(() => reader?.tick(), [key, liveSeq]);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: each answer of the bench's is the trigger.
+	useEffect(() => reader?.heard(), [heardAt]);
 	return { ...reading, readEarlier: reader?.earlier ?? nothing };
 }
