@@ -18,9 +18,15 @@ const kindOf = (value: unknown) =>
 			? "object"
 			: "leaf";
 
-/** Two values alike, keys in any order. */
+/** What the capture hook leaves of a secret: what stood there is not known, nor so whether it changed. */
+const REDACTED = "<redacted>";
+const isUnknown = (left: unknown, right: unknown) =>
+	(left === REDACTED && right !== undefined) ||
+	(right === REDACTED && left !== undefined);
+
+/** Two values alike, keys in any order; a place redacted on one side is no difference. */
 export function isSame(left: unknown, right: unknown): boolean {
-	if (left === right) return true;
+	if (left === right || isUnknown(left, right)) return true;
 	const kind = kindOf(left);
 	if (kind !== kindOf(right) || kind === "leaf") return false;
 	if (kind === "array") {
@@ -66,5 +72,22 @@ export function pathChangesOf(
 			: [...new Set([...Object.keys(before), ...Object.keys(after)])];
 	return keys.flatMap((key) =>
 		pathChangesOf(before[key], after[key], childPath(path, key)),
+	);
+}
+
+/** `old`, each place that is redacted there or in `now` as it is in `now`: the two compared, only what is known differs. */
+export function redactedAs(old: unknown, now: unknown): unknown {
+	if (isUnknown(old, now)) return now;
+	const kind = kindOf(old);
+	if (kind === "leaf" || kind !== kindOf(now)) return old;
+	if (kind === "array")
+		return (old as unknown[]).map((item, at) =>
+			redactedAs(item, (now as unknown[])[at]),
+		);
+	return Object.fromEntries(
+		Object.entries(old as object).map(([key, value]) => [
+			key,
+			redactedAs(value, (now as Record<string, unknown>)[key]),
+		]),
 	);
 }

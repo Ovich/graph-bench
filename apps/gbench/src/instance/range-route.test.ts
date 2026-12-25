@@ -657,6 +657,22 @@ test("State: a run's channels as its own answer has them; with no step kept, wha
 		startedAt: isoAt(3),
 		input: { topic: "trees" },
 	});
+	records.runs.create({
+		graphId: "agent",
+		name: "secret",
+		threadId: "t3",
+		runId: "lg-secret",
+		startedBy: "app",
+		byBench: false,
+		worktree: "",
+		commit: "",
+		startedAt: isoAt(4),
+		input: { topic: "0123", notes: [{ id: "4567", n: 1 }, { id: "89ab" }] },
+		values: {
+			topic: "<redacted>",
+			notes: [{ id: "<redacted>", n: 2 }, { id: "<redacted>" }],
+		},
+	});
 	const answer = await ask(records, "state");
 	const view = (await stateViewResponse(records, {
 		graphId: "agent",
@@ -714,6 +730,10 @@ test("State: a run's channels as its own answer has them; with no step kept, wha
 		["topic", "forests"],
 		["draft", "x"],
 	]);
+	// what the hook redacted is no change
+	expect(answer.rows["agent/secret"]?.[0]?.ranked).toMatchObject([
+		{ channel: "notes", first: { old: 1, new: 2 }, paths: 1 },
+	]);
 	expect(answer.nothing).toEqual({
 		"agent/r2": "state-not-kept",
 	});
@@ -723,11 +743,11 @@ test("State: a run's channels as its own answer has them; with no step kept, wha
 	]);
 	// the declared ones, and `draft` the app was given beside them
 	expect(answer.totals).toMatchObject({
-		rows: 7,
+		rows: 9,
 		changed: 2,
 		declared: 3,
 		unseen: 1,
-		withoutSteps: 2,
+		withoutSteps: 3,
 		withoutEnd: 1,
 	});
 });
