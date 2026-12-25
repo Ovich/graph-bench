@@ -15,7 +15,7 @@ import {
 	PAIR_VERSION,
 	RUN_STORE,
 } from "./store.fixture";
-import { StoreDiff } from "./store-diff";
+import { StoreDiff, storeFactOf } from "./store-diff";
 import { StoreTool } from "./store-tool";
 import { storeTotalsOf } from "./store-totals.fixture";
 
@@ -146,13 +146,13 @@ const pairOf = (b?: StoreView) =>
 
 test("T50: the pair's store is one diff, the version against the original, at paths from the item's key; what both left alike and what neither changed folded, counted", () => {
 	const markup = pairOf(PAIR_VERSION);
-	expect(markup).toContain("v4 against original · 2 items end apart");
+	expect(markup).toContain("v4 against original");
 	expect(count(markup, 'data-testid="pair-store-row"')).toBe(2);
-	// tier: gold on the original, silver on the version, at its own path
-	expect(markup).toMatch(
-		/<span class="sd-path">tier<\/span><span class="sd-sign">−<\/span><span class="sd-value">&quot;gold&quot;/,
-	);
-	expect(markup).toContain("&quot;silver&quot;");
+	// each item a diff of its JSON: tier, gold on the original, silver on the version, at its own path
+	expect(count(markup, 'data-testid="value-diff"')).toBe(2);
+	expect(markup).toContain('<span class="jv-path">tier</span>');
+	expect(markup).toContain("gold");
+	expect(markup).toContain("silver");
 	expect(markup).toContain("2 items both left alike ▸");
 	expect(markup).toContain("1 item neither changed ▸");
 	expect(count(markup, 'aria-expanded="false"')).toBe(2);
@@ -178,7 +178,7 @@ test("T128 (V2-9): the pair's store lists each side's search outside the seed ap
 
 test("while the version is not replayed: what the original changed against the seed, no fold", () => {
 	const markup = pairOf();
-	expect(markup).toContain("original against the seed · v4 not replayed yet");
+	expect(markup).toContain("What original changed in the graph&#x27;s store");
 	expect(count(markup, 'data-testid="pair-store-row"')).toBe(4);
 	expect(markup).not.toContain("both left alike");
 });
@@ -202,9 +202,35 @@ test("T112: the searches outside the seed said in the CLI's words, their ops mar
 	expect(toolOf(RUN_STORE)).not.toContain("searched outside the seed");
 });
 
-test("T127 round 2: the pair's count says what it counts, items that end apart in the two versions, never the CLI's changes of one run", () => {
-	expect(pairOf(PAIR_VERSION)).toContain(
-		"v4 against original · 2 items end apart",
+test("T127 round 2: closed, the pair's store says how many items differ between the two versions, never the CLI's changes of one run", () => {
+	expect(storeFactOf(PAIR_ORIGINAL, PAIR_VERSION)).toBe("2 items differ");
+	expect(storeFactOf(PAIR_ORIGINAL, PAIR_ORIGINAL)).toBe("nothing differs");
+	expect(storeFactOf(PAIR_ORIGINAL)).toBe("4 items changed, not replayed yet");
+});
+
+test("an item each run wrote under an id of its own is one item, its name without the id, only what changed in it drawn", () => {
+	const left = (id: string, title: string): StoreView => ({
+		...RUN_STORE,
+		seed: [],
+		changes: [
+			{
+				namespace: ["drafts", id],
+				key: `write:${id}/draft`,
+				change: "add",
+				after: { title, pages: 2 },
+			},
+		],
+	});
+	const [a, b] = [
+		left("2c305f73-a24b-52bd-bde4-962703084a08", "Head chef"),
+		left("4d9ed20c-2859-5098-98d1-0813ba314af1", "Sous chef"),
+	];
+	expect(storeFactOf(a, b)).toBe("1 item differs");
+	const markup = renderToStaticMarkup(
+		<StoreDiff a={a} b={b} labels={["original", "v4"]} />,
 	);
-	expect(pairOf()).toMatch(/· \d+ items? changed from the seed/);
+	expect(count(markup, 'data-testid="pair-store-row"')).toBe(1);
+	expect(markup).toContain(">write:…/draft<");
+	expect(markup).toContain('<span class="jv-path">title</span>');
+	expect(markup).toContain("1 unchanged");
 });

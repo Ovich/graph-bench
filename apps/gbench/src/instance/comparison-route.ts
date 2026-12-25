@@ -552,8 +552,7 @@ export async function replayPairResponse(
 }
 
 /** `GET /api/samples?id=<sample id>`: `SampleRun`. */
-export function sampleRunResponse(records: Records, url: URL): Response {
-	const id = url.searchParams.get("id") ?? "";
+export function sampleRunResponse(records: Records, id: string): Response {
 	const sample = records.samples.get(id);
 	if (!sample) return missing(`no replay ${id}`);
 	const found = records.cases.get(

@@ -362,9 +362,17 @@ export function servePage(options: PageServerOptions) {
 					pairDetailResponse(records, params.n, params.pair),
 				),
 			),
-			"/api/samples": forPage((request) =>
-				sampleRunResponse(records, new URL(request.url)),
-			),
+			"/api/samples": forPage((request) => {
+				const id = new URL(request.url).searchParams.get("id") ?? "";
+				// `exp:2/<case>/v1/3`: its version in that experiment's numbering, as every link of the page writes it
+				const [n = "", caseName, version = "", ...rest] = id.split("/");
+				return ownNumbers(n.replace("exp:", ""), (kept, records) =>
+					sampleRunResponse(
+						records,
+						[n, caseName, kept(version), ...rest].join("/"),
+					),
+				);
+			}),
 			"/api/activity": forPage((request) =>
 				activityResponse(options.verbContext, new URL(request.url)),
 			),

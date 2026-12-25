@@ -1,5 +1,5 @@
-// One pair whole, the case panel: both versions' outputs, a whole graph's store each left, the judges' words
-// a line a question; under them, on demand, what the judges read, the model calls, what each call was sent on one side and
+// One pair whole, the case panel: both versions' outputs, the judges' words a line a question; under them, on demand, what
+// the judges read, what a whole graph left in its store, the model calls, what each call was sent on one side and
 // the other, the case's input.
 import {
 	callsByStep,
@@ -16,7 +16,7 @@ import { countOf, denseDollarsOf } from "../lib/amount-words";
 import { callLabelOf } from "../lib/call-name";
 import { useWidth } from "../lib/clock";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
-import { StoreDiff } from "../store";
+import { StoreDiff, storeFactOf } from "../store";
 import { contextChangeOf, FoldedDiff } from "./code-diff";
 import { CriterionName, identifierWidthOf } from "./criterion-name";
 import { JudgesAnswer } from "./mark-tips";
@@ -791,13 +791,6 @@ export function PairView(props: {
 					/>
 				))}
 			</div>
-			{pair.a?.store && (
-				<StoreDiff
-					a={pair.a.store}
-					{...(pair.b?.store ? { b: pair.b.store } : {})}
-					labels={[a, b]}
-				/>
-			)}
 			{readings.length > 0 && (
 				<JudgesWords
 					answers={answersOf(
@@ -832,6 +825,19 @@ export function PairView(props: {
 							</Both>
 						</Fold>
 					)
+				)}
+				{pair.a?.store && (
+					<Fold
+						name="Store"
+						testId="pair-store"
+						fact={storeFactOf(pair.a.store, pair.b?.store)}
+					>
+						<StoreDiff
+							a={pair.a.store}
+							{...(pair.b?.store ? { b: pair.b.store } : {})}
+							labels={[a, b]}
+						/>
+					</Fold>
 				)}
 				{sides.some(({ sample }) => sample?.calls.length) && (
 					<Fold

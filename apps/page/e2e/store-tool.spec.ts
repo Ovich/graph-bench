@@ -469,7 +469,7 @@ async function shopServed() {
 	};
 }
 
-test("the pair page's store: one diff under the outputs, the version against the original, values whole, the alike folded; a side not replayed is said so (T50)", async ({
+test("the pair page's store: folded under the judges' words, saying how many items differ; opened, each item's JSON as a diff, the alike folded; a side not replayed is said so (T50)", async ({
 	page,
 }, info) => {
 	test.setTimeout(240_000);
@@ -498,21 +498,20 @@ test("the pair page's store: one diff under the outputs, the version against the
 				await versionPanel.locator("[data-pair]").first().click();
 				const store = page.getByTestId("pair-store");
 				await expect(store).toBeVisible();
-				// under the two outputs, in the case's own column
-				const [cards, section] = await Promise.all([
-					page.locator('[data-component="AtlasPair"]').boundingBox(),
+				// one line until asked for, under the judges' words, in the case's own column
+				const [words, section] = await Promise.all([
+					page.locator('[data-component="JudgesWords"]').boundingBox(),
 					store.boundingBox(),
 				]);
-				expect(section && cards && section.y >= cards.y + cards.height).toBe(
+				expect(section && words && section.y >= words.y + words.height).toBe(
 					true,
 				);
-				expect(section && cards && Math.abs(section.x - cards.x) < 1).toBe(
-					true,
+				expect(section?.height).toBeLessThan(40);
+				await expect(store.locator(":scope > summary")).toHaveText(
+					"Store2 items differ",
 				);
-				// T50: one diff, the version against the original, its values whole
-				await expect(store).toContainText(
-					"v1 against original · 2 items end apart",
-				);
+				await store.locator(":scope > summary").click();
+				await expect(store).toContainText("v1 against original");
 				await expect(page.getByTestId("pair-store-row")).toHaveCount(2);
 				await expect(page.getByTestId("pair-store-same")).toHaveAttribute(
 					"aria-expanded",
@@ -521,7 +520,7 @@ test("the pair page's store: one diff under the outputs, the version against the
 				expect(await sideways(page, PAIR_STORE), at).toEqual([]);
 				expect(
 					await store
-						.locator(".sd-value")
+						.locator(".jv-row, .jv-d")
 						.evaluateAll(
 							(all) =>
 								all.filter((each) => each.scrollWidth > each.clientWidth + 1)
@@ -544,7 +543,10 @@ test("the pair page's store: one diff under the outputs, the version against the
 				// the version not replayed yet: what the original changed against the seed, no fold
 				isReplayed = false;
 				await page.reload();
-				await expect(page.getByTestId("pair-store")).toBeVisible();
+				await expect(store.locator(":scope > summary")).toContainText(
+					"4 items changed, not replayed yet",
+				);
+				await store.locator(":scope > summary").click();
 				await expect(page.getByTestId("pair-store-row")).toHaveCount(4);
 				await expect(
 					page.getByTestId("pair-store").getByText(/not replayed yet/),

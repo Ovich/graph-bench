@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import {
 	type ComparisonDetail,
 	type PairDetail,
+	type SampleRun,
 	standingWordOf,
 	type VersionDiff,
 } from "@graph-bench/contracts";
@@ -446,3 +447,48 @@ test("F19: a reader that never ends is said over both outputs by the page's serv
 		server.stop(true);
 	}
 }, 60_000);
+
+test("a replay opened from its pair is found in every experiment: its version read in that experiment's own numbering", async () => {
+	const shop = shopWith();
+	await shop.start();
+	await shop.tryIt(shop.worktree("a", "Monday it comes, thank you"));
+	const other = join(shop.folder, "other.yaml");
+	shop.write(FILE, other);
+	await shop.start({}, other);
+	// exp:2's v1, kept as the project's v2
+	await shop.tryIt(shop.worktree("b", "thank you, on Monday"));
+	const port = freeLoopbackPort();
+	const server = servePage({
+		folder: shop.folder,
+		port,
+		secret: "test-secret",
+		verbContext: shop.context,
+		onStopAsked: () => {},
+	});
+	const read = (path: string) => fetch(`http://127.0.0.1:${port}/api/${path}`);
+	try {
+		for (const n of [1, 2]) {
+			const pair = (await (
+				await read(`experiments/${n}/versions/v1/pairs/p1`)
+			).json()) as PairDetail;
+			for (const side of [pair.a, pair.b]) {
+				const response = await read(
+					`samples?id=${encodeURIComponent(side?.id ?? "")}`,
+				);
+				expect(response.status).toBe(200);
+				const { sample } = (await response.json()) as SampleRun;
+				expect([sample.id, sample.version]).toEqual([
+					side?.id as string,
+					side?.version as string,
+				]);
+				expect(outputOf(sample)).toEqual(outputOf(side));
+			}
+			expect(pair.b?.id).toStartWith(`exp:${n}/`);
+			expect(pair.b?.version).toBe("v1");
+		}
+		for (const id of ["", "exp:2/r1/v9/1", "nothing"])
+			expect((await read(`samples?id=${id}`)).status).toBe(404);
+	} finally {
+		server.stop(true);
+	}
+});
