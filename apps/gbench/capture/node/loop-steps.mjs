@@ -9,21 +9,17 @@ const STEPS_CAP_BYTES = 20_000_000;
 const isHidden = ({ name, config }) =>
 	name === "__start__" || config?.tags?.includes("langsmith:hidden");
 
-/** The loop's state as LangGraph's own events give it: every channel that holds something. */
+const configOf = (id) => ({ configurable: { checkpoint_id: id } });
+
+/** Every channel that holds something; reading an empty one throws. */
 function stateOf({ channels, streamKeys }) {
-	const held = [streamKeys].flat().flatMap((key) => {
+	const state = {};
+	for (const key of streamKeys)
 		try {
 			const value = channels[key].get();
-			return value === undefined ? [] : [[key, value]];
-		} catch {
-			return []; // it throws while the channel is empty
-		}
-	});
-	if (Array.isArray(streamKeys)) return Object.fromEntries(held);
-	const [[, whole] = []] = held;
-	return whole && typeof whole === "object" && !Array.isArray(whole)
-		? whole
-		: {};
+			if (value !== undefined) state[key] = value;
+		} catch {}
+	return state;
 }
 
 /** What of the state is new since `seen`: whole `values`, but a list's new items where it only grew, `appended` from an index;
@@ -47,18 +43,14 @@ function changedSince(seen, state) {
 	return { values, appended, ...(gone.length ? { gone } : {}) };
 }
 
-/** The writes of a task by channel, two of one channel as LangGraph says them. */
-function resultOf(writes) {
-	const byChannel = Map.groupBy(writes, ([channel]) => channel);
-	return Object.fromEntries(
-		[...byChannel].map(([channel, its]) => [
-			channel,
+/** A task's writes by channel, several to one channel as LangGraph says them. */
+const resultOf = (writes) =>
+	Object.fromEntries(
+		[...Map.groupBy(writes, ([to]) => to)].map(([to, its]) => [
+			to,
 			its.length > 1 ? { $writes: its.map(([, value]) => value) } : its[0][1],
 		]),
 	);
-}
-
-const configOf = (id) => ({ configurable: { checkpoint_id: id } });
 
 /** Follows the loops of one entry, its own first. `write` puts a line of it in the capture file and gives its size. */
 export function stepsOf(write, langgraph, failed) {
@@ -67,11 +59,12 @@ export function stepsOf(write, langgraph, failed) {
 	let bytes = 0;
 	let isOut = false;
 	const said = { checkpoints: 0, tasks: 0, custom: 0 };
-	const notShown = `LangGraph ${langgraph ?? "(its version not known)"} does not show them to the hook`;
 	const leaveOut = (why) => {
 		if (!isOut) write({ stepsOut: why });
 		isOut = true;
 	};
+	const notShown = () =>
+		leaveOut(`LangGraph ${langgraph} does not show them to the hook`);
 	const say = (event, namespace, data) => {
 		if (isOut) return;
 		const n = ++said[event];
@@ -88,42 +81,23 @@ export function stepsOf(write, langgraph, failed) {
 			leaveOut(String(error));
 		}
 	};
-	const isFollowable = (loop) =>
-		[loop?.tick, loop?.putWrites].every((is) => typeof is === "function") &&
-		Number.isInteger(loop.step) &&
-		loop.channels &&
-		loop.streamKeys;
 	const follow = (loop) => {
-		if (!isFollowable(loop)) return leaveOut(notShown);
-		const { tick, putWrites, stream } = loop;
-		const around = loop.checkpointNamespace ?? [];
+		const { tick, putWrites, stream, streamKeys, checkpointNamespace } = loop;
+		// a functional graph a node calls has no channels to tell: its caller's task says what it gave
+		if (depth !== undefined && !Array.isArray(streamKeys)) return;
+		if (!tick || !putWrites || !loop.channels || !Array.isArray(streamKeys))
+			return notShown();
+		const around = checkpointNamespace ?? [];
 		const isOwn = depth === undefined;
 		depth ??= around.length;
 		const namespace = around.slice(depth);
 		const seen = new Map();
 		const started = new Set();
 		let last;
-		const tasksNow = () => Object.values(loop.tasks ?? {});
-		const start = ({ id, name, ...task }) => {
-			if (started.has(id) || isHidden({ name, ...task })) return;
-			started.add(id);
-			say("tasks", namespace, { id, name: String(name) });
-		};
-		const ticked = (goesOn) => {
-			// a tick puts the last step's writes in the state and moves on to the next
-			const step = loop.step - 1;
-			if (step !== last?.step) {
-				const id = `${loop.checkpoint?.id}#${step}`;
-				say("checkpoints", namespace, {
-					config: configOf(id),
-					...(last ? { parent_config: configOf(last.id) } : {}),
-					metadata: { step, source: loop.checkpointMetadata?.source },
-					next: tasksNow().map(({ name }) => String(name)),
-					...changedSince(seen, stateOf(loop)),
-				});
-				last = { step, id };
-			}
-			if (goesOn) tasksNow().forEach(start);
+		const start = (task) => {
+			if (started.has(task.id) || isHidden(task)) return;
+			started.add(task.id);
+			say("tasks", namespace, { id: task.id, name: task.name });
 		};
 		loop.tick = async function (...given) {
 			let goesOn = false;
@@ -131,20 +105,35 @@ export function stepsOf(write, langgraph, failed) {
 				goesOn = await tick.apply(this, given);
 				return goesOn;
 			} finally {
-				safely(() => ticked(goesOn));
+				safely(() => {
+					// a tick puts the last step's writes in the state and moves on to the next
+					const step = loop.step - 1;
+					const tasks = Object.values(loop.tasks);
+					if (step !== last?.step) {
+						const id = `${loop.checkpoint.id}#${step}`;
+						say("checkpoints", namespace, {
+							config: configOf(id),
+							...(last ? { parent_config: configOf(last.id) } : {}),
+							metadata: { step, source: loop.checkpointMetadata.source },
+							next: tasks.map(({ name }) => name),
+							...changedSince(seen, stateOf(loop)),
+						});
+						last = { step, id };
+					}
+					if (goesOn) tasks.forEach(start);
+				});
 			}
 		};
 		loop.putWrites = function (id, writes, ...given) {
 			safely(() => {
-				const task = loop.tasks?.[id];
+				const task = loop.tasks[id];
 				if (!task || isHidden(task)) return;
 				start(task);
-				const channels = [loop.streamKeys].flat();
-				const [[, error] = []] = writes.filter(([to]) => to === "__error__");
+				const error = writes.find(([to]) => to === "__error__")?.[1];
 				say("tasks", namespace, {
 					id,
-					name: String(task.name),
-					result: resultOf(writes.filter(([to]) => channels.includes(to))),
+					name: task.name,
+					result: resultOf(writes.filter(([to]) => streamKeys.includes(to))),
 					...(error
 						? { error: { name: error.name, message: error.message } }
 						: {}),
@@ -152,12 +141,12 @@ export function stepsOf(write, langgraph, failed) {
 			});
 			return putWrites.call(this, id, writes, ...given);
 		};
-		// a node's custom events come here only when the app asked for them; its inner graphs' pass through its own stream
-		if (!isOwn || typeof stream?.push !== "function") return;
-		const { push } = stream;
+		// custom events come here only when the app asked for them, its inner graphs' through its own graph's stream
+		const { push } = (isOwn && stream) || {};
+		if (!push) return;
 		stream.push = function (chunk) {
 			safely(() => {
-				if (chunk?.[1] === "custom")
+				if (chunk[1] === "custom")
 					say("custom", (chunk[0] ?? []).slice(depth), chunk[2]);
 			});
 			return push.call(this, chunk);
@@ -166,8 +155,6 @@ export function stepsOf(write, langgraph, failed) {
 	return {
 		follow: (loop) => safely(() => follow(loop)),
 		/** The entry's graph returned: with no loop of it seen, it says so. */
-		ended() {
-			if (depth === undefined) leaveOut(notShown);
-		},
+		ended: () => depth === undefined && notShown(),
 	};
 }

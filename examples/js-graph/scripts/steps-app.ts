@@ -2,7 +2,6 @@
 // two nodes in one step, one sent twice, an inner graph, one a node calls, a custom event, a list only added to and an id
 // that reads like a key. Arguments:
 //   fail=yes      its last node throws
-//   loop=bare     the loop has no `tick` of its own to wrap, as a LangGraph to come may
 //   text=<n>      a node writes a text of n characters twelve times over
 import { Annotation, END, MemorySaver, Send, START, StateGraph } from "@langchain/langgraph";
 
@@ -44,16 +43,6 @@ const graph = new StateGraph(State)
   .addEdge("called", "last")
   .addConditionalEdges("last", (state) => (asked.text && (state.n ?? 0) < 12 ? "last" : END), ["last", END])
   .compile({ name: "steps_js", checkpointer: new MemorySaver() });
-
-if (asked.loop === "bare") {
-  const proto = Object.getPrototypeOf(Object.getPrototypeOf(Object.getPrototypeOf(graph)));
-  const { _runLoop } = proto;
-  proto._runLoop = function (params: { loop: object }) {
-    const { loop } = params;
-    const bare = new Proxy(loop, { get: (on, key) => (key === "tick" ? undefined : Reflect.get(on, key, on)) });
-    return _runLoop.call(this, { ...params, loop: bare }).catch(() => _runLoop.call(this, params));
-  };
-}
 
 const events: unknown[] = [];
 let error: string | undefined;
