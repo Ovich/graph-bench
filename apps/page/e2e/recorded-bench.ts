@@ -11,7 +11,7 @@ const source = (path: string) =>
 
 /**
  * What a seed can call beside `records`: `addRun(graph, name, startedAt, more)`, `addEvents(address, events)`,
- * `addEntry(address, startedAt, more)`, and the moments it is given: `today(share)`
+ * `addSteps(address, startedAt, given, steps)`, `addEntry(address, startedAt, more)`, and the moments it is given: `today(share)`
  * of the day until now, so a test at one past midnight has its runs today too, and `daysAgo(count, hour)`. */
 const SEEDING = `const { Records } = await import(${JSON.stringify(source("records"))});
 const { git } = await import(${JSON.stringify(source("lib/git"))});
@@ -43,6 +43,21 @@ const addRun = (graphId, name, startedAt, { calls = 1, tools = 0, thread = "thre
 	for (let n = 1; n <= tools; n++)
 		records.calls.add(run, { kind: "tool", node: "tools", path: ["tools"], step: calls + n, name: "word_count", toolCallId: name + "-" + n,
 			input: { text: "a b" }, output: "2", sentMs: calls * 1000 + n, endedMs: calls * 1000 + n + 100, state: "ended", source: "live" });
+};
+/** The steps of a run whose state was kept: each { node, writes } on what the one before it left; first what it was given. */
+const addSteps = (address, startedAt, given, steps) => {
+	const run = refOf(address);
+	const createdAt = (n) => new Date(Date.parse(startedAt) + n * 500).toISOString();
+	let values = {};
+	const all = [{ node: "__start__", writes: given }, ...steps];
+	all.forEach(({ node, writes }, n) => {
+		const taskId = address + "-task-" + n;
+		values = { ...values, ...writes };
+		if (n > 0) records.tasks.add(run, { namespace: "", node, taskId, step: n, startedAt: createdAt(n) });
+		if (n > 0) records.state.setTaskResult(run, { taskId, namespace: "", node, step: n, result: writes });
+		records.state.addCheckpoint(run, { namespace: "", checkpointId: address + "-c" + n, ...(n > 0 ? { parentId: address + "-c" + (n - 1) } : {}),
+			step: n, source: n === 0 ? "input" : "loop", next: all[n + 1] ? [all[n + 1].node] : [], values, createdAt: createdAt(n) });
+	});
 };
 const runIdOf = (address) => "lg-" + address.replace("/", "-");
 const refOf = (address) => ({ graphId: address.split("/")[0], name: address.split("/")[1] });

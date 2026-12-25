@@ -23,7 +23,9 @@ export interface RootStep {
 }
 
 /** The run's own steps, each with the subgraph steps that ran inside it (the bench says which, by `rootStep`). */
-export function rootStepsOf(run: StateViewRun | undefined): RootStep[] {
+export function rootStepsOf(
+	run: Pick<StateViewRun, "steps"> | undefined,
+): RootStep[] {
 	if (!run) return [];
 	const roots = run.steps
 		.filter((step) => !step.namespace)
@@ -140,7 +142,15 @@ export function valueThenOf(row: ChannelRow, stepAt?: number): ValueThen {
 export const valueThenWords = (then: ValueThen): string =>
 	"none" in then ? then.none : valueBrief(then.value);
 
-const misfitsOf = (view: RunStateView, channel: string) =>
+/** The graph's channels as declared, and where the run's end does not hold to them. */
+type Declared = Pick<RunStateView, "channels" | "mismatches">;
+/** What a run did to its state. */
+export type StateOfRun = Pick<
+	StateViewRun,
+	"steps" | "ranked" | "rankedSubgraphs" | "changes"
+>;
+
+const misfitsOf = (view: Declared, channel: string) =>
 	view.mismatches.filter(
 		(mismatch) =>
 			mismatch.path === channel ||
@@ -149,8 +159,8 @@ const misfitsOf = (view: RunStateView, channel: string) =>
 	);
 
 export function channelRowsOf(
-	view: RunStateView,
-	run: StateViewRun,
+	view: Declared,
+	run: StateOfRun,
 	steps: RootStep[],
 	snapshot: SnapshotRow[],
 ): ChannelRow[] {
@@ -239,4 +249,49 @@ export function changeBrief(row: ChannelRow): string | undefined {
 	return last && first?.write.old == null
 		? valueBrief(last.write.new)
 		: badgeOf(row.subgraphChange.shape);
+}
+
+/** A row's words and its pane's, the same: at a step the value then, at the end what the run did. */
+export function wordsOf(row: ChannelRow, stepAt?: number): string {
+	const value = valueThenWords(valueThenOf(row, stepAt));
+	return stepAt === undefined ? (changeBrief(row) ?? value) : value;
+}
+
+/** The channels the run left alone, the last of its groups; with no step kept, only that they ended as they were given. */
+export const NOT_WRITTEN = "not written by this run";
+export const NOT_CHANGED = "not changed by this run";
+
+/** Changed first, as the bench ranks them; what no model call read after; inside the subgraphs; then what ended as it began. */
+export function groupsOf(
+	rows: ChannelRow[],
+	/** False: what a call read and what was written are not known. */
+	stepsRecorded: boolean,
+): { title?: string; rows: ChannelRow[] }[] {
+	if (!stepsRecorded)
+		return [
+			{ rows: rows.filter(({ change }) => change) },
+			{ title: NOT_CHANGED, rows: rows.filter(({ change }) => !change) },
+		].filter((group) => group.rows.length > 0);
+	const own = rows.filter((row) => !row.subgraph);
+	const still = own.filter((row) => !row.change);
+	const groups = [
+		{ rows: own.filter((row) => row.change && row.change.tier !== "other") },
+		{
+			title: "read by no model call, and not an output",
+			rows: own.filter((row) => row.change?.tier === "other"),
+		},
+		{
+			title: "inside subgraphs",
+			rows: rows.filter((row) => row.subgraph),
+		},
+		{
+			title: "written, and at the end what it was before the run",
+			rows: still.filter((row) => row.writtenAt.length > 0),
+		},
+		{
+			title: NOT_WRITTEN,
+			rows: still.filter((row) => row.writtenAt.length === 0),
+		},
+	];
+	return groups.filter((group) => group.rows.length > 0);
 }

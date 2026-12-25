@@ -15,7 +15,7 @@ import { copyText, JsonViewer, ValueDiff } from "../lib/json-viewer";
 import { Loading } from "../lib/loading";
 import { momentWordsOf, wholeMomentOf } from "../lib/local-time";
 import { useReadJson } from "../lib/use-read-json";
-import { OutsideRemark } from "./address-cell";
+import { OutsideRemark } from "./marked-words";
 import type { OpLineRow } from "./store-lines";
 import {
 	foundWords,

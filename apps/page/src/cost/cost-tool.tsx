@@ -13,7 +13,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CallTitle, type OpenedCall, OpenedCallView } from "../calls";
 import { countOf, dollarsOf, percentOf, tokensOf } from "../lib/amount-words";
 import { ColumnDollars, decimalsOf } from "../lib/column-dollars";
-import { NameCell, useNameColumn } from "../lib/name-cell";
+import { NameCell } from "../lib/name-cell";
 import {
 	Fact,
 	matchesFilter,
@@ -275,12 +275,10 @@ function CostList(props: {
 	onWhole: (key: string) => void;
 }) {
 	const { cost, groups } = props;
-	const { ref: scroller, width } = useToolList({
+	const { ref: scroller } = useToolList({
 		rowCount: props.groups.reduce((sum, group) => sum + group.shown.length, 0),
 		opened: props.openedNumber,
 	});
-	const names = useMemo(() => cost.perNode.map((node) => node.path), [cost]);
-	const column = useNameColumn(names, ["72 calls"], width);
 	const scale = Math.max(...cost.perNode.map((node) => node.cost ?? 0)) || 1;
 	const decimals = decimalsOf(cost.perNode.map((node) => node.cost));
 	const several = new Set(props.calls.map((call) => call.model)).size > 1;
@@ -288,7 +286,6 @@ function CostList(props: {
 		<div
 			className="dt-pane list cost-list"
 			ref={scroller}
-			style={column.style}
 			data-testid="cost-nodes"
 		>
 			<Kinds cost={cost} />
@@ -323,11 +320,7 @@ function CostList(props: {
 								onOpen={() => props.onNode(key, open)}
 							>
 								<span className="dt-caret">{open ? "▾" : "▸"}</span>
-								<NameCell
-									path={node.path}
-									parents={column.parents}
-									title={node.path.join(" › ")}
-								>
+								<NameCell path={node.path}>
 									<span className="remark">{countOf(node.calls, "call")}</span>
 								</NameCell>
 								<KindBar

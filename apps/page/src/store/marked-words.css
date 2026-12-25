@@ -1,0 +1,18 @@
+/* What was done to an item. */
+.store-mark {
+	display: inline-block;
+	min-width: 1.1em;
+	font: 600 var(--t3) var(--mono);
+}
+.store-mark.add {
+	color: var(--ok);
+}
+.store-mark.del {
+	color: var(--err);
+}
+.store-mark.edit {
+	color: var(--ink);
+}
+.store-rest {
+	color: var(--faint);
+}

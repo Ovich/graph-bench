@@ -9,12 +9,12 @@ import type { RunsPlace } from "./runs-place";
 export const openedKeyOf = (view: string, graphId: string, run: string) =>
 	`${view}:${graphId}/${run}`;
 
-export function useOpenedOfRun(
+export function useOpenedOfRun<Kept = string>(
 	view: string,
 	{ at, onRun }: Pick<RunsPlace, "at" | "onRun">,
 ): [
-	string | undefined,
-	(run: Pick<RangeRun, "graphId" | "name">, opened: string | undefined) => void,
+	Kept | undefined,
+	(run: Pick<RangeRun, "graphId" | "name">, opened: Kept | undefined) => void,
 ] {
 	const [, setTold] = useState(0);
 	const key = at && openedKeyOf(view, at.graphId, at.run);
@@ -23,7 +23,7 @@ export function useOpenedOfRun(
 		if (key && isRun) keep(key, undefined);
 	}, [key, isRun]);
 	return [
-		key && !isRun ? keptAt<string>(key) : undefined,
+		key && !isRun ? keptAt<Kept>(key) : undefined,
 		(run, opened) => {
 			keep(openedKeyOf(view, run.graphId, run.name), opened);
 			setTold((count) => count + 1);

@@ -1,13 +1,11 @@
 // A view that draws one run (see-graph#D27, calls#D22): its graph's state banner, the run's failure, and the tool chosen.
 import { type GraphServingState, isAppServer } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
-import type { FromClient } from "../attention";
 import { CacheTool } from "../cache";
 import { CostTool } from "../cost";
 import { GraphTool } from "../graph";
 import { Loading } from "../lib/loading";
 import { APP_RUN_NOTE, isAppStartedRun, RunFailedBanner } from "../runs";
-import { StateTool } from "../state";
 import type { OneRunTool } from "./page-tools";
 import { graphBannerOf } from "./serving-state-words";
 import type { ShownGraph } from "./use-shown-graph";
@@ -18,13 +16,9 @@ export function GraphScreen(props: {
 	liveSeq: number;
 	tool: OneRunTool;
 	onOpenCall: (call: string | undefined) => void;
-	/** From another page: a model call in Calls, a node in Graph, a step in State. */
+	/** From another page: a model call in Calls, a step in State. */
 	onGoToCall: (call: string) => void;
-	onGoToNode: (node: string, task?: string) => void;
 	onGoToStep: (step: number, channel?: string) => void;
-	/** State was opened from a Client `change` row (one-design#D13): the state write, and the row to go back to. */
-	fromClient?: FromClient;
-	onBackToClient: () => void;
 }) {
 	const { shownGraph, shownRun, calls, view, runReading } = props.shown;
 	const { graphId, tool, liveSeq } = props;
@@ -67,25 +61,6 @@ export function GraphScreen(props: {
 			<div className="toolwrap">
 				<ShownTool
 					tool={tool}
-					state={
-						appRun ? (
-							<AppRunNote />
-						) : shownRun ? (
-							<StateTool
-								key={`${shownRun.graphId}/${shownRun.name}`}
-								run={shownRun}
-								calls={calls.rows}
-								pickedCall={props.shown.openedCall}
-								onOpenCall={props.onGoToCall}
-								onOpenNode={props.onGoToNode}
-								liveSeq={liveSeq}
-								fromClient={props.fromClient}
-								onBackToClient={props.onBackToClient}
-							/>
-						) : (
-							noRunOf("state")
-						)
-					}
 					graph={
 						appRun ? (
 							<AppRunNote />
@@ -184,14 +159,11 @@ function bannerNameOf(state: GraphServingState): string | undefined {
 /** The tool chosen (calls#D22). */
 function ShownTool(props: {
 	tool: OneRunTool;
-	state: ReactNode;
 	graph: ReactNode;
 	cost: ReactNode;
 	cache: ReactNode;
 }) {
 	switch (props.tool) {
-		case "state":
-			return props.state;
 		case "graph":
 			return props.graph;
 		case "cost":

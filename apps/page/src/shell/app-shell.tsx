@@ -15,7 +15,7 @@ import {
 	placeOf,
 	usePageAttention,
 } from "../attention";
-import { CallsTool } from "../calls";
+import { type CallPlace, CallsTool } from "../calls";
 import { ClientTool, type StateWriteLink } from "../client";
 import { SpendingCapLine } from "../cost";
 import { LABS_ADDRESS } from "../experiment";
@@ -32,6 +32,7 @@ import { localTimeOf } from "../lib/local-time";
 import { useBeat } from "../lib/pulse";
 import { TopLineEndGiven } from "../lib/top-line-end";
 import { openedKeyOf, type RangeReading, TODAY } from "../runs";
+import { StateTool } from "../state";
 import { StoreTool } from "../store";
 import { useThemeToggle } from "../theme";
 import { ActivityPanel } from "./activity-panel";
@@ -244,15 +245,9 @@ export function AppShell() {
 		...(shown.openedCall ? { call: shown.openedCall } : {}),
 	});
 	// from one page of the run to another: the thing is opened there first, then the page; Back undoes both at once
-	const goToCall = (call: string) => {
-		runs.arrive({ ...runPlace(), call }, asked);
+	const openCall = (call: CallPlace) => {
+		runs.arrive(call, asked);
 		setTool("calls");
-	};
-	const goToNode = (node: string, task?: string) => {
-		const opened: GraphOpened = { node, task, call: shown.openedCall };
-		keep(graphKeyOf(onePlace?.graphId ?? "", shown.runName ?? ""), opened);
-		show(runPlace());
-		setTool("graph");
 	};
 	const goToStep = (step: number, channel?: string) => {
 		const opened: StateOpened = { step, channel: channel ?? null };
@@ -456,16 +451,38 @@ export function AppShell() {
 							/>
 						</div>
 					)}
+					{isRunsShown && !nothingToShow && tool === "state" && (
+						<div className="toolwrap">
+							<StateTool
+								place={runs.place}
+								range={runs.range as RangeReading<"state">}
+								liveSeq={liveSeq}
+								fromClient={at?.fromClient}
+								onBackToClient={backToClient}
+								onOpenCall={openCall}
+								onOpenNode={(of, node, { step, taskId } = {}) => {
+									const task =
+										taskId ??
+										of.steps
+											.find((each) => !each.namespace && each.step === step)
+											?.tasks.find((each) => each.node === node)?.taskId;
+									keep(graphKeyOf(of.graphId, of.run), {
+										node,
+										task,
+									} satisfies GraphOpened);
+									show({ graphId: of.graphId, run: of.run });
+									setTool("graph");
+								}}
+							/>
+						</div>
+					)}
 					{isRunsShown && !nothingToShow && tool === "store" && (
 						<div className="toolwrap">
 							<StoreTool
 								place={runs.place}
 								range={runs.range as RangeReading<"store">}
 								liveSeq={liveSeq}
-								onOpenCall={(call) => {
-									runs.arrive(call, asked);
-									setTool("calls");
-								}}
+								onOpenCall={openCall}
 							/>
 						</div>
 					)}
@@ -476,10 +493,14 @@ export function AppShell() {
 							shown={shown}
 							liveSeq={liveSeq}
 							tool={tool}
-							onGoToCall={goToCall}
-							onGoToNode={goToNode}
+							onGoToCall={(call) =>
+								openCall({
+									graphId: onePlace?.graphId ?? "",
+									run: shown.runName ?? "",
+									call,
+								})
+							}
 							onGoToStep={goToStep}
-							onOpenClient={backToClient}
 							onOpenCall={(call) =>
 								shown.shownRun &&
 								show({
