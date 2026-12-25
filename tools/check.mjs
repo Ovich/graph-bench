@@ -28,6 +28,7 @@ import { greenIn, progressIn, redFiles, treeName } from "./check-progress.mjs";
 import { freeMB, whenShort } from "./free-memory.mjs";
 import { git } from "./git.mjs";
 import { removeRealKeyFromThisProcess } from "./real-key.mjs";
+import { markRun } from "./run-mark.mjs";
 import { stopLeftovers } from "./test-leftovers.mjs";
 
 const root = resolve(import.meta.dirname, "..");
@@ -56,6 +57,7 @@ const { values: asked } = parseArgs({
 removeRealKeyFromThisProcess();
 const logs = mkdtempSync(join(tmpdir(), "gbench-check-"));
 const startedMs = Date.now();
+const mark = markRun();
 const parts = [];
 const cache = join(root, "node_modules/.cache");
 mkdirSync(cache, { recursive: true });
@@ -113,7 +115,6 @@ let isShort = false;
 async function whole(name, runs) {
 	for (let attempt = 1; ; attempt++) {
 		const spare = await room(name);
-		const from = Date.now();
 		isShort = false;
 		const stopWatch = whenShort(KEEP_MB, (free) => {
 			isShort = true;
@@ -129,7 +130,7 @@ async function whole(name, runs) {
 		const width = await runs(spare);
 		stopWatch();
 		if (!isShort) return width;
-		stopLeftovers(from);
+		stopLeftovers(mark);
 		if (attempt === TRIES) {
 			console.log(`FAIL ${name}: memory ran short ${TRIES} times`);
 			parts.push({ name, isGood: false, log: "see above", failed: [] });
