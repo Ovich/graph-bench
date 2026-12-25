@@ -13,7 +13,6 @@ export function ListOrder<Order extends string>(props: {
 			role="group"
 			aria-label="the list's order"
 			data-testid="list-order"
-			data-component="list-order"
 		>
 			{props.orders.map(({ order, words, title }) => (
 				<button

@@ -34,6 +34,8 @@ export function RunsTool<
 	problem?: string;
 	totals?: RangeTotals;
 	facts: ReactNode;
+	/** The facts are of the whole range, whatever part of it is read. */
+	isOfAll?: boolean;
 	/** The view's own narrowing: chips, a node. */
 	extra?: ReactNode;
 	/** The view asks for every run of the range, narrowed or not. */
@@ -97,7 +99,16 @@ export function RunsTool<
 	return (
 		<ToolPage<Opened<Row>>
 			name={props.name}
-			facts={props.facts}
+			facts={
+				<>
+					{props.facts}
+					{earlier && runs && !props.isOfAll && (
+						<span className="fact" data-testid="facts-so-far">
+							of the {countOf(runs.length, "run")} read so far
+						</span>
+					)}
+				</>
+			}
 			placeholder={`Filter ${props.noun}s`}
 			onFilter={setTyped}
 			extra={

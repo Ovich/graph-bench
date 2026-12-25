@@ -1,6 +1,7 @@
 import "./runs.css";
 
 export { APP_RUN_NOTE, isAppStartedRun } from "./app-run";
+export { copiesWhole } from "./copies-whole";
 export { ListOrder } from "./list-order";
 export { holderOf } from "./range-answer";
 export type { AskedRange, RangeReading } from "./range-reader";

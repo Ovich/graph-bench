@@ -1,143 +1,271 @@
-// An item opened from the Store page: what the run changed of it against the seed, its value at the end, and every
-// operation on it, each with the model calls its node made at its step.
-import type { CallRow, StoreOp } from "@graph-bench/contracts";
-import { CallNumbers } from "../calls";
+// An item opened from the Store view, its values read whole. From one of a run's operations: what that run changed of it
+// against the seed, its value at the run's end, every operation of the run on it, each with the model calls its node made
+// at its step. From the items: the same over every run that touched it, each operation under its run.
+import type {
+	CallRow,
+	RangeRun,
+	RunDetail,
+	StoreOp,
+} from "@graph-bench/contracts";
+import { type ReactNode, useMemo } from "react";
+import { CallNumbers, type CallPlace, callsOfStep, linkCalls } from "../calls";
 import { countOf } from "../lib/amount-words";
 import { copyText, JsonViewer, ValueDiff } from "../lib/json-viewer";
+import { Loading } from "../lib/loading";
+import { momentWordsOf, wholeMomentOf } from "../lib/local-time";
+import { useReadJson } from "../lib/use-read-json";
 import { OutsideRemark } from "./address-cell";
+import type { OpLineRow } from "./store-lines";
 import {
 	foundWords,
+	type ItemRow,
 	itemAddressOf,
 	namespaceWords,
+	nodeWordsOf,
 	SEARCHED_OUTSIDE_WORDS,
 	type StoreRow,
+	type StoreRowOp,
 } from "./store-rows";
+import { runPathOf, useWholeRow } from "./use-run-store";
 import { isSame } from "./value-change";
 
-export function StorePane(props: {
-	row: StoreRow;
-	/** The operation it was opened at, in the order the run made them. */
-	at?: number;
-	callsOf: (op: StoreOp) => CallRow[];
-	onOpenCall: (number: string) => void;
+/** The item of an operation, as its run left it. */
+export function OperationPane(props: {
+	each: OpLineRow;
+	liveSeq: number;
 	pickedCall?: string;
+	onOpenCall: (call: CallPlace) => void;
 }) {
-	const { row } = props;
-	const changed =
-		row.key !== undefined &&
-		(row.had !== row.has || !isSame(row.before, row.after));
+	const { run, row, op } = props.each;
+	const whole = useWholeRow(run, row.open, props.liveSeq);
+	const detail = useReadJson<RunDetail>(runPathOf(run), props.liveSeq);
+	const calls = useReadJson<CallRow[]>(
+		`${runPathOf(run)}/calls`,
+		props.liveSeq,
+	);
+	const callsOf = useMemo(() => {
+		if (!detail || !("value" in detail) || !calls || !("value" in calls))
+			return () => [];
+		const linked = linkCalls(detail.value, calls.value);
+		// a called run's step is its own, not this one's
+		return ({ nestedRun, step, node }: StoreRowOp) =>
+			nestedRun ? [] : callsOfStep(detail.value, linked, step, node);
+	}, [detail, calls]);
+	return (
+		<ItemPane
+			{...whole}
+			cut={row}
+			changedBy="Changed by this run"
+			endedAs="Value at the end"
+		>
+			<section data-component="store-item-ops">
+				<h4>{countOf(row.ops.length, "operation")}</h4>
+				<Operations
+					row={row}
+					at={op.seq}
+					callsOf={callsOf}
+					pickedCall={props.pickedCall}
+					onOpenCall={(call) =>
+						props.onOpenCall({ graphId: run.graphId, run: run.name, call })
+					}
+				/>
+			</section>
+		</ItemPane>
+	);
+}
+
+/** An item over every run that touched it: before the first that wrote it, after the last. */
+export function AcrossRunsPane(props: {
+	item: ItemRow;
+	liveSeq: number;
+	onOpenOp: (run: RangeRun, op: StoreOp) => void;
+}) {
+	const { item, liveSeq } = props;
+	const { first, last } = item.ends;
+	const before = useWholeRow(first, item.open, liveSeq);
+	const after = useWholeRow(last, item.open, liveSeq);
+	const problem = before.problem ?? after.problem;
+	const row = before.row &&
+		after.row && {
+			...item,
+			...(item.had && { before: before.row.before }),
+			...(item.has && { after: after.row.after }),
+		};
+	const isOne = item.runs.length === 1;
+	return (
+		<ItemPane
+			{...(problem && { problem })}
+			{...(row && { row })}
+			cut={item}
+			changedBy={isOne ? "Changed by this run" : "Changed by these runs"}
+			endedAs={isOne ? "Value at the end" : `Value after ${last.name}`}
+		>
+			<section data-component="store-item-ops">
+				<h4>
+					{countOf(item.ops.length, "operation")}
+					{!isOne && ` in ${item.runs.length} runs`}
+				</h4>
+				{item.runs.map(({ run, row }) => (
+					<div key={run.address} className="store-of-run">
+						<p>
+							<time
+								dateTime={run.startedAt}
+								title={wholeMomentOf(run.startedAt)}
+							>
+								{momentWordsOf(run.startedAt)}
+							</time>{" "}
+							<button
+								type="button"
+								title={`${run.address}: its operations in order, this one opened`}
+								data-testid="store-open-run"
+								onClick={() => row.ops[0] && props.onOpenOp(run, row.ops[0])}
+							>
+								{run.address}
+							</button>
+						</p>
+						<Operations row={row} />
+					</div>
+				))}
+			</section>
+		</ItemPane>
+	);
+}
+
+/** What was changed of the item and what it ended as, once its values are read whole; what was done to it at once. */
+function ItemPane(props: {
+	row?: StoreRow;
+	problem?: string;
+	/** As the list has it. */
+	cut: StoreRow;
+	changedBy: string;
+	endedAs: string;
+	children: ReactNode;
+}) {
+	const { row, cut } = props;
 	return (
 		<div
 			className="chanpane store-pane"
 			data-testid="store-item"
 			data-component="store-item"
 		>
-			{row.outside.size > 0 && (
+			{cut.outside.size > 0 && (
 				<p className="store-outside" data-testid="store-outside">
 					<OutsideRemark /> searched outside the seed: {SEARCHED_OUTSIDE_WORDS}
 				</p>
 			)}
-			{row.search && (
+			{cut.search ? (
 				<section>
 					<h4>
 						Searched{" "}
 						<small>
-							{namespaceWords(row.namespace)}
-							{row.search.query && ` for "${row.search.query}"`}
+							{namespaceWords(cut.namespace)}
+							{cut.search.query && ` for "${cut.search.query}"`}
 						</small>
 					</h4>
-					<p>{foundWords({ op: "search", found: row.search.found })}</p>
+					<p>{foundWords({ op: "search", found: cut.search.found })}</p>
 				</section>
+			) : row ? (
+				<Values {...props} row={row} />
+			) : props.problem ? (
+				<p className="f">
+					its values could not be read whole ({props.problem})
+				</p>
+			) : (
+				<Loading testId="store-reading" what="reading it whole…" />
 			)}
-			{changed && row.key !== undefined && (
-				<section data-component="store-change">
-					<h4 title="its end against the seed">Changed by this run</h4>
-					<ValueDiff
-						old={row.had ? row.before : undefined}
-						now={row.has ? row.after : undefined}
-						path={row.key}
-					/>
-				</section>
-			)}
-			{row.key !== undefined && (
-				<section>
-					<h4>
-						Value at the end
-						<button
-							type="button"
-							className="dt-chip"
-							title={`copy ${itemAddressOf(row.namespace, row.key)} (c)`}
-							onClick={() =>
-								copyText(itemAddressOf(row.namespace, row.key ?? ""))
-							}
-						>
-							copy address
-						</button>
-					</h4>
-					{row.has ? (
-						<JsonViewer
-							key={row.open}
-							value={row.after}
-							path={row.key}
-							openDepth={1}
-						/>
-					) : (
-						<p className="f">
-							{row.kind === "removed"
-								? "removed"
-								: row.ops.some((op) => (op.found ?? 0) > 0)
-									? "not in the seed"
-									: "nothing"}
-						</p>
-					)}
-				</section>
-			)}
-			<Operations {...props} />
+			{props.children}
 		</div>
 	);
 }
 
-/** Every operation on the item, in order: its number, step, what it did, its node and the model calls of that node then. */
+function Values(props: { row: StoreRow; changedBy: string; endedAs: string }) {
+	const { row } = props;
+	const address = itemAddressOf(row.namespace, row.key ?? "");
+	return (
+		<>
+			{(row.had !== row.has || !isSame(row.before, row.after)) && (
+				<section data-component="store-change">
+					<h4 title="its end against the seed">{props.changedBy}</h4>
+					<ValueDiff
+						old={row.had ? row.before : undefined}
+						now={row.has ? row.after : undefined}
+						path={row.key ?? ""}
+					/>
+				</section>
+			)}
+			<section>
+				<h4>
+					{props.endedAs}
+					<button
+						type="button"
+						className="dt-chip"
+						title={`copy ${address} (c)`}
+						onClick={() => copyText(address)}
+					>
+						copy address
+					</button>
+				</h4>
+				{row.has ? (
+					<JsonViewer
+						key={row.open}
+						value={row.after}
+						path={row.key ?? ""}
+						openDepth={1}
+					/>
+				) : (
+					<p className="f">
+						{row.kind === "removed"
+							? "removed"
+							: row.ops.some((op) => (op.found ?? 0) > 0)
+								? "not in the seed"
+								: "nothing"}
+					</p>
+				)}
+			</section>
+		</>
+	);
+}
+
+/** A run's operations on the item, in order: number, step, what it did, its node and the model calls of that node then. */
 function Operations(props: {
 	row: StoreRow;
+	/** The operation it was opened at. */
 	at?: number;
-	callsOf: (op: StoreOp) => CallRow[];
-	onOpenCall: (number: string) => void;
+	callsOf?: (op: StoreRowOp) => CallRow[];
+	onOpenCall?: (number: string) => void;
 	pickedCall?: string;
 }) {
-	const { ops } = props.row;
 	return (
-		<section data-component="store-item-ops">
-			<h4>{countOf(ops.length, "operation")}</h4>
-			<div className="store-oplist">
-				{ops.map((op) => (
-					<div
-						key={op.seq}
-						className={op.seq === props.at ? "store-op here" : "store-op"}
-						data-testid="store-op"
-					>
-						<span className="f" title="its place among the run's operations">
-							#{op.seq}
-						</span>
-						<span className="f">step {op.step}</span>
-						<code>{op.op}</code>
-						<span className={op.miss ? "found miss" : "found"}>
-							{op.miss && <em className="remark warn">miss</em>}
-							{props.row.outside.has(op.seq) && <OutsideRemark />}
-							{op.op === "get" || op.op === "search" ? foundWords(op) : ""}
-						</span>
-						<code className="store-node">{op.node}</code>
-						<span>
+		<div className="store-oplist">
+			{props.row.ops.map((op) => (
+				<div
+					key={op.seq}
+					className={op.seq === props.at ? "store-op here" : "store-op"}
+					data-testid="store-op"
+				>
+					<span className="f" title="its place among the run's operations">
+						#{op.seq}
+					</span>
+					<span className="f">step {op.step}</span>
+					<code>{op.op}</code>
+					<span className={op.miss ? "found miss" : "found"}>
+						{op.miss && <em className="remark warn">miss</em>}
+						{props.row.outside.has(op.seq) && <OutsideRemark />}
+						{op.op === "get" || op.op === "search" ? foundWords(op) : ""}
+					</span>
+					<code className="store-node">{nodeWordsOf(op)}</code>
+					<span>
+						{props.callsOf && props.onOpenCall && (
 							<CallNumbers
 								calls={props.callsOf(op)}
 								picked={props.pickedCall}
 								most={2}
 								onOpen={props.onOpenCall}
 							/>
-						</span>
-					</div>
-				))}
-			</div>
-		</section>
+						)}
+					</span>
+				</div>
+			))}
+		</div>
 	);
 }

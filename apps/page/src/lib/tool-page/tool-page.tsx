@@ -25,8 +25,6 @@ export function ToolPage<Item>(props: {
 	/** Enter in the filter. */
 	onFilterEnter?: () => void;
 	extra?: ReactNode;
-	/** The filter before `extra`, as the Store's prototype draws its bar (D1-1). */
-	filterFirst?: boolean;
 	/** What the filter leaves, in the order shown: the order the arrows step through. */
 	items: (filter: string) => Item[];
 	keyOf: (item: Item) => string;
@@ -65,7 +63,6 @@ export function ToolPage<Item>(props: {
 			onFilter={props.onFilter}
 			onFilterEnter={props.onFilterEnter}
 			extra={props.extra}
-			filterFirst={props.filterFirst}
 		>
 			{(filter, clearFilter) => {
 				const shown = props.items(filter);

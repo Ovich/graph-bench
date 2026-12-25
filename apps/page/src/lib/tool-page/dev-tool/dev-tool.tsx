@@ -48,8 +48,6 @@ export function DevTool(props: {
 	onFilterEnter?: () => void;
 	/** After the address: the node chips of Cache. */
 	extra?: ReactNode;
-	/** The filter before `extra`, not after it. */
-	filterFirst?: boolean;
 	className?: string;
 	testId?: string;
 	/** `clear` empties the filter, for a page that says nothing matches. */
@@ -201,9 +199,8 @@ export function DevTool(props: {
 				<div className="facts" data-component={`${props.name}-facts`}>
 					{props.facts}
 				</div>
-				{props.filterFirst && filterInput}
 				{props.extra}
-				{!props.filterFirst && filterInput}
+				{filterInput}
 			</div>
 			{props.children(filter, () => setFilter(""))}
 		</div>

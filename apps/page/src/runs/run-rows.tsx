@@ -19,8 +19,8 @@ import {
 	RunStrip,
 	type StripItem,
 } from "../lib/clock";
-import { copyText } from "../lib/json-viewer";
 import { laneOf, useOpenedRow } from "../lib/tool-page";
+import { copiesWhole } from "./copies-whole";
 import { holderOf } from "./range-answer";
 import { RunDivider, runKeyOf } from "./run-divider";
 import {
@@ -384,10 +384,7 @@ export function RunRows<Row>(props: {
 											key={props.keyOf(row)}
 											className="run-row"
 											style={{ top: DIVIDER + index * ROW }}
-											onKeyDown={(event) => {
-												if (event.key === "y" && wholeOf && !isModified(event))
-													void wholeOf(row).then(copyValue, () => undefined);
-											}}
+											onKeyDown={wholeOf && copiesWhole(() => wholeOf(row))}
 										>
 											{props.row(row, { run, lane })}
 										</div>
@@ -414,13 +411,6 @@ export function RunRows<Row>(props: {
 }
 
 const NO_TIME = () => undefined;
-const isModified = (event: {
-	ctrlKey: boolean;
-	metaKey: boolean;
-	altKey: boolean;
-}) => event.ctrlKey || event.metaKey || event.altKey;
-const copyValue = (value: unknown) =>
-	value !== undefined && copyText(JSON.stringify(value, null, 2));
 
 /** Before the box is measured: a window's height of rows, so the first drawing is the right one. */
 function firstGuess(layout: RunLayout, first: number): Drawn {

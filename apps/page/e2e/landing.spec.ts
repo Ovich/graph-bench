@@ -32,7 +32,7 @@ records.graphs.upsert({ graphId: "profile_reading", url: "app:", language: "js",
 		);
 		// L-8: the Store view is there as for any run; it says why it holds nothing
 		await page.getByTestId("tool-tab-store").click();
-		await expect(page.getByTestId("store-none")).toBeVisible();
+		await expect(run("seeded-3")).toContainText("no store operation");
 
 		// L-b: a graph named with no run: its picture; in another view, its runs alone
 		await page.goto(`${url}#profile_reading?tool=calls`);

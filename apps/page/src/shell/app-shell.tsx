@@ -33,7 +33,7 @@ import { useBeat } from "../lib/pulse";
 import { TopLineEndGiven } from "../lib/top-line-end";
 import { NotRecordingBanner } from "../recording";
 import { openedKeyOf, type RangeReading, TODAY } from "../runs";
-import { useRunStore } from "../store";
+import { StoreTool } from "../store";
 import { useThemeToggle } from "../theme";
 import { ActivityPanel } from "./activity-panel";
 import { withAppRunRows } from "./activity-runs";
@@ -238,11 +238,6 @@ export function AppShell() {
 					.filter(Boolean)
 					.join("/")
 			: RUNS_ADDRESS;
-	const runStore = useRunStore(
-		onePlace?.graphId ?? "",
-		onePlace && tool === "store" ? shown.shownRun?.name : undefined,
-		liveSeq,
-	);
 	/** The run shown, without the Client row State was opened from. */
 	const runPlace = () => ({
 		graphId: onePlace?.graphId ?? "",
@@ -454,6 +449,19 @@ export function AppShell() {
 							/>
 						</div>
 					)}
+					{isRunsShown && !nothingToShow && tool === "store" && (
+						<div className="toolwrap">
+							<StoreTool
+								place={runs.place}
+								range={runs.range as RangeReading<"store">}
+								liveSeq={liveSeq}
+								onOpenCall={(call) => {
+									runs.arrive(call, asked);
+									setTool("calls");
+								}}
+							/>
+						</div>
+					)}
 					{isRunsShown && !nothingToShow && !isOverRange(tool) && (
 						<OneRunView
 							place={onePlace}
@@ -461,7 +469,6 @@ export function AppShell() {
 							shown={shown}
 							liveSeq={liveSeq}
 							tool={tool}
-							store={runStore}
 							onGoToCall={goToCall}
 							onGoToNode={goToNode}
 							onGoToStep={goToStep}
