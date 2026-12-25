@@ -392,6 +392,7 @@ export function VersionPanel(props: {
 						itself={
 							experiment.versions.find(({ original }) => original)?.itself
 						}
+						isJudging={judgingOf(experiment, name) === "judging"}
 						choice={props.choice}
 						onShow={() => intoView(cases.current)}
 						{...(comparison?.beside
