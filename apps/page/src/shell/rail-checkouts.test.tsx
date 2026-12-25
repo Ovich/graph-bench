@@ -58,11 +58,11 @@ test("several checkouts: each graph once, its mark said once; a line for each se
 		["1a2b3c4", ":3003"],
 	])
 		expect(html).toMatch(
-			new RegExp(`rail-v-name">${name}</span>.*?<code>${port}</code>`),
+			new RegExp(`rail-v-name menu-name">${name}</span>.*?<code>${port}</code>`),
 		);
 	// the one that does not answer: today's mark, its state in a word
 	expect(html).toContain(
-		'<i class="dot off"></i><span class="rail-v-name">1a2b3c4</span><span class="rail-v-state">stopped</span>',
+		'<i class="dot off"></i><span class="rail-v-name menu-name">1a2b3c4</span><span class="rail-v-state">stopped</span>',
 	);
 	// the folder is in the tooltip alone
 	expect(html.replace(/title="[^"]*"/g, "")).not.toContain("C:\\wt");
