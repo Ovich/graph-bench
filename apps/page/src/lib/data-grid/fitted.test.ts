@@ -49,6 +49,22 @@ test("a column told its width has it whatever it holds, and one that fills has t
 		60, 200, 76,
 	]);
 	expect(fitted([{ most: 300 }], [700], [[20]], 900)).toEqual([300]);
+	// of two that fill, the one with a widest has the room first, the other what is left; they give way in their order
+	const two: ColumnFit[] = [
+		{ fills: true, width: 290, least: 220, givesWay: 1 },
+		{ fills: true, width: 170, least: 120, most: 260, givesWay: 2 },
+	];
+	expect(
+		[900, 500, 460, 400, 300].map((room) =>
+			fitted(two, [10, 10], [[0, 0]], room),
+		),
+	).toEqual([
+		[640, 260],
+		[290, 210],
+		[290, 170],
+		[230, 170],
+		[220, 120],
+	]);
 });
 
 test("a head is read whole in so many lines at most, broken where it is narrowest", () => {

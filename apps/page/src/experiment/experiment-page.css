@@ -265,11 +265,6 @@
 	gap: 2px 8px;
 	align-items: center;
 }
-.xp-what > .xp-got-worse {
-	flex: 1 0 100%;
-	color: var(--err);
-	font-size: var(--t2);
-}
 .xp .xp-steps button {
 	width: 26px;
 	height: 26px;
@@ -308,23 +303,6 @@
 		flex-wrap: wrap;
 	}
 }
-/* one line of 32px, as high as a stage said over two: a version's row never changes height as its replays end (F9); only
-   what it changed, where the list has no room for it in one line, makes it higher */
-.dg[data-component="VersionList"] > .dg-row:not(.dg-head, :has(> .dg-under)) {
-	min-height: 32px;
-}
-.dg[data-component="VersionList"]
-	> .dg-row:not(.dg-head, :has(> .dg-under))
-	> .dg-across {
-	padding-block: 0;
-}
-.dg[data-component="VersionList"] > .dg-row:not(.dg-head) > .dg-read {
-	padding-block: 5px;
-}
-/* the interval's name ends at its column's edge where the letters are drawn wider, as on Linux: still one line */
-[data-component="VersionList"] > .dg-head .term {
-	margin-right: -10px;
-}
 /* what is under way on it, its live pulse before the word: said in the line itself, so that nothing under it moves */
 .xp-running {
 	display: inline-flex;
@@ -337,7 +315,9 @@
 	min-width: 0;
 }
 /* the results with less room: their columns closer */
-.xp-close .dg-row:not(.dg-group) > * {
+/* a band that names columns stands as they do */
+.xp-close .dg-row:not(.dg-group) > *,
+.xp-close .dg-row.dg-heads > * {
 	padding-inline: 6px;
 }
 .xp-close .dg-row > .dg-num {
@@ -1040,7 +1020,7 @@
 	background: var(--acc);
 	content: "";
 }
-/* VersionList: which version and what it changed, over its cases, its interval and its result */
+/* VersionList before a first version: which it is, over what goes on */
 .version-name {
 	display: grid;
 	grid-template-columns: 66px minmax(0, 1fr);
@@ -1061,33 +1041,10 @@
 	color: var(--ink);
 	font-weight: 500;
 }
-/* in a narrow list the count goes under its squares */
-.cases-tried {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 2px 8px;
-	align-items: center;
-}
-/* twelve squares and their count stay on one line at 1536 beside the interval's head on one */
-.cases-tried > .case-cover {
-	flex: 1 1 40px;
-	gap: 2px;
-}
-/* as high before its result's tag as with it, as wide running as judged: the list stays as a wave goes on and ends */
-.cases-tried {
-	min-height: 21px;
-}
-.cases-tried small {
-	/* "12 replayed", or the column where that is narrower */
-	flex: 0 1 auto;
-	width: 68px;
-	min-width: 56px;
-}
 .xp-what small {
 	flex: none;
 }
-.xp-what small,
-.cases-tried small {
+.xp-what small {
 	color: var(--mute);
 	font: var(--t2) var(--sans);
 }

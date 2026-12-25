@@ -1,6 +1,6 @@
 // Where a question's score stands and where more cases would likely put it: a thin line over its scale, no change in
 // the middle, an arrowhead where the line runs past an end; the noise band as its two marks. In the results it is
-// pointed at, reached by Tab or pressed, and its tooltip has its numbers; in a list of versions it stands alone.
+// pointed at, reached by Tab or pressed, and its tooltip has its numbers; in the list of versions (version-chart) it stands alone.
 import {
 	type CaseSummary,
 	type CriterionVerdict,
@@ -19,7 +19,6 @@ import {
 	placesOf,
 	resultOf,
 	spreadPlacesOf,
-	toldOf,
 } from "./verdict-figures";
 import "./interval-graph.css";
 
@@ -74,8 +73,6 @@ export function IntervalPlot(props: {
 	isBandAlone?: boolean;
 	/** The question a version is told by: larger. */
 	isMain?: boolean;
-	/** What it says in a tooltip, where nothing around it does. */
-	title?: string | undefined;
 }) {
 	const { verdict } = props;
 	const hasBar = verdict && !props.isBandAlone;
@@ -89,7 +86,6 @@ export function IntervalPlot(props: {
 			]
 				.filter(Boolean)
 				.join(" ")}
-			title={places && props.title}
 			data-component="IntervalPlot"
 		>
 			{verdict && <NoiseBand verdict={verdict} />}
@@ -97,14 +93,6 @@ export function IntervalPlot(props: {
 		</span>
 	);
 }
-
-/** The graph in a row that opens something else: what it says in its tooltip. */
-export const ListedInterval = (props: {
-	verdict: OverviewVerdict | undefined;
-	isBandAlone?: boolean;
-}) => (
-	<IntervalPlot {...props} title={props.verdict && toldOf(props.verdict)} />
-);
 
 /** A question's interval in the results: the graph alone, its numbers in its tooltip. */
 export function IntervalCell(props: {

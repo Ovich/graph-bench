@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 import { openedOn, overOf, pictureOf, VIEWPORTS } from "./moments-page";
 import { numberOf, partAnswerOf } from "./part-of-the-cases";
 
@@ -46,10 +46,33 @@ function withGrade(answer: unknown): unknown {
 	);
 }
 
+/** In pixels, how far a mark stands from its grade, the farthest of them. */
+const offIn = (grid: Locator) =>
+	grid.evaluate((box) => {
+		const middlesOf = (which: string) =>
+			[...box.querySelectorAll(which)].map((each) => {
+				const { left, width } = each.getBoundingClientRect();
+				return left + width / 2;
+			});
+		const scale = middlesOf(".grade-scale > span");
+		return Math.max(
+			...middlesOf(".grade-plot u").map((mark, n) =>
+				Math.abs(mark - (scale[n % scale.length] ?? 0)),
+			),
+		);
+	});
+
 test("a graded criterion stands apart, its grades on a line from 1 to 5; nothing cut", async ({
 	page,
 }) => {
 	test.setTimeout(60_000);
+	// as wide as Linux draws them, on every machine: the columns give way sooner (their cells' room with them)
+	if (process.platform !== "linux")
+		await page.addInitScript(() => {
+			const wider = new CSSStyleSheet();
+			wider.replaceSync("* { letter-spacing: 0.25px; }");
+			document.adoptedStyleSheets = [wider];
+		});
 	await openedOn(
 		page,
 		async (url) => {
@@ -70,26 +93,7 @@ test("a graded criterion stands apart, its grades on a line from 1 to 5; nothing
 				await expect(page.locator('[data-component="GradeHint"]')).toHaveCount(
 					0,
 				);
-				// the marks stand under their grades, once the columns have their width
-				await expect
-					.poll(
-						() =>
-							grid.evaluate((box) => {
-								const middlesOf = (which: string) =>
-									[...box.querySelectorAll(which)].map((each) => {
-										const { left, width } = each.getBoundingClientRect();
-										return left + width / 2;
-									});
-								const scale = middlesOf(".grade-scale > span");
-								return Math.max(
-									...middlesOf(".grade-plot u").map((mark, n) =>
-										Math.abs(mark - (scale[n] ?? 0)),
-									),
-								);
-							}),
-						{ message: at },
-					)
-					.toBeLessThan(1);
+				await expect.poll(() => offIn(grid), { message: at }).toBeLessThan(1);
 				await expect.poll(() => overOf(page), { message: at }).toEqual([]);
 				for (const colorScheme of ["light", "dark"] as const) {
 					await page.emulateMedia({ colorScheme });
@@ -105,6 +109,16 @@ test("a graded criterion stands apart, its grades on a line from 1 to 5; nothing
 					path: pictureOf(`graded-tip-${viewport.width}`),
 				});
 				await page.mouse.move(0, 0);
+				// the list of versions, that criterion chosen over its chart
+				const list = page.locator('[data-component="VersionList"]');
+				await list.getByLabel("Criterion the chart shows").selectOption(NAME);
+				await expect(
+					page.getByTestId("version-v1").locator(".version-chart"),
+				).toHaveAttribute("title", /3\.4 → 4\.0 of 5, clearly better/);
+				await expect.poll(() => offIn(list), { message: at }).toBeLessThan(1);
+				await page.screenshot({
+					path: pictureOf(`graded-list-${viewport.width}`),
+				});
 			}
 		},
 		(answer) => JSON.stringify(withGrade(JSON.parse(answer))),

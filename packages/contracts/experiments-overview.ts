@@ -24,6 +24,8 @@ export interface OverviewVerdict {
 	standing: CriterionStanding;
 	winRate?: CaseInterval;
 	difference?: CaseInterval;
+	/** Both versions' average grade, of a question that grades. */
+	sides?: { a: number; b: number };
 	/** It must not get worse. */
 	guardrail?: true;
 	/** What it counts (its conversations) and how many of them went up and down: the verdict told in a line. */

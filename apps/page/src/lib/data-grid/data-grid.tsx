@@ -106,7 +106,8 @@ function headsIn(
 	const cells = box.querySelectorAll<HTMLElement>(":scope > .dg-head > span");
 	const drawn = pen();
 	return [...cells].map((cell, at) => {
-		if (!drawn || !cell.textContent) return 0;
+		// one with a choice in it is as wide as its column
+		if (!drawn || !cell.textContent || cell.querySelector("select")) return 0;
 		const style = getComputedStyle(cell);
 		const { fontWeight, fontSize, fontFamily } = getComputedStyle(wordIn(cell));
 		// its parts: with tabular figures the whole `font` reads empty

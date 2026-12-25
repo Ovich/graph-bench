@@ -100,6 +100,7 @@ function verdictsShown(
 					...(each.noVerdict ? { noVerdict: each.noVerdict } : {}),
 					...(each.winRate ? { winRate: each.winRate } : {}),
 					...(each.difference ? { difference: each.difference } : {}),
+					...(grader === "single" && each.sides ? { sides: each.sides } : {}),
 					...(each.guardrail ? { guardrail: each.guardrail } : {}),
 					...(each.spread ? { spread: each.spread } : {}),
 					...(each.identicalCases

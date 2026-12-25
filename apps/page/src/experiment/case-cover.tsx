@@ -62,6 +62,12 @@ const ORDER: CaseStand[] = [
 	"not tried",
 ];
 
+/** `8 judged, 4 not tried by v2`. */
+export const standsWords = (stands: Stands, version: string): string =>
+	ORDER.filter((stand) => stands.includes(stand))
+		.map((stand) => `${casesIn(stands, stand)} ${standWords(stand, version)}`)
+		.join(", ");
+
 export function CaseCover(props: {
 	version: string;
 	stands: Stands;
@@ -89,9 +95,7 @@ export function CaseCover(props: {
 			data-component="CaseCover"
 			role="img"
 			aria-label={[
-				...ORDER.filter((stand) => withRun.includes(stand)).map(
-					(stand) => `${casesIn(withRun, stand)} ${standWords(stand, version)}`,
-				),
+				...(withRun.length ? [standsWords(withRun, version)] : []),
 				...(noRun ? [`${noRun} with ${NO_RUN}`] : []),
 			].join(", ")}
 		>

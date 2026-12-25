@@ -1,0 +1,192 @@
+/* the list of versions: its words on the left, over two lines; one chart on the right, its scale's lines through every row */
+.dg[data-component="VersionList"] > .dg-row:has(> * > .version-chart) {
+	align-items: stretch;
+	border-radius: 0;
+}
+.dg[data-component="VersionList"] > .dg-row > :has(> .version-chart) {
+	overflow: visible;
+}
+.dg[data-component="VersionList"] > .dg-head:has(.version-axis) {
+	align-items: end;
+}
+.version-list {
+	container-type: inline-size;
+}
+.version-says {
+	display: grid;
+	gap: 1px;
+	padding: 8px 0;
+	white-space: normal;
+}
+.version-line > * {
+	white-space: nowrap;
+}
+.dg-row:not(.dg-head) + .dg-row > * > .version-says {
+	border-top: 1px solid var(--line);
+}
+.version-line,
+.version-says > .xp-what {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 9px;
+	align-items: baseline;
+	min-width: 0;
+}
+.version-line {
+	min-height: 20px;
+	color: var(--mute);
+	font: var(--t2) / 20px var(--sans);
+}
+.version-line > code {
+	color: var(--ink);
+	font-weight: 600;
+}
+.version-line > .ok,
+.result-marks > .ok {
+	color: var(--ok);
+}
+.version-line > .err,
+.result-marks > .err {
+	color: var(--err);
+}
+/* what stopped it has the line: how far it was stands in its box at the version's head */
+.version-line .stage {
+	flex: 1;
+	min-width: 0;
+	white-space: normal;
+}
+.version-line .stage > :not(.stage-words) {
+	display: none;
+}
+.version-line > .cases-tried {
+	margin-left: auto;
+}
+.result-marks {
+	display: inline-flex;
+	gap: 2px;
+	font-size: var(--t1);
+}
+.result-marks > span {
+	width: 12px;
+	text-align: center;
+}
+.result-marks > .charted {
+	box-shadow: 0 2px 0 -1px currentColor;
+}
+/* what it changed: one line, whole on the version open */
+.version-says > .xp-what {
+	flex-wrap: nowrap;
+	align-items: center;
+}
+.version-says > .xp-what > * {
+	flex: none;
+}
+.version-says > .xp-what > .version-why {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.dg-row.on .version-why {
+	white-space: normal;
+}
+/* judged on the rubric as it was: there to be read, quieter */
+.dg-row:not(.on) > * > .version-says.earlier,
+.dg-row:not(.on) > * > .version-chart.earlier {
+	opacity: 0.72;
+}
+.versions-head {
+	display: flex;
+	gap: 8px;
+	justify-content: space-between;
+}
+.version-axis {
+	display: grid;
+	gap: 3px;
+}
+.version-axis select {
+	width: 100%;
+	min-width: 0;
+	height: 24px;
+	padding: 0 2px 0 4px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	background: var(--bg2);
+	color: var(--ink);
+	font: var(--t2) var(--mono);
+	text-overflow: ellipsis;
+}
+.term.chart-scale {
+	display: grid;
+	grid-template-columns: 1fr auto 1fr;
+	text-decoration: none;
+}
+.chart-scale > :last-child {
+	text-align: right;
+}
+.version-chart {
+	position: relative;
+	display: block;
+	height: 100%;
+}
+.version-chart .interval-graph {
+	--line-high: 3px;
+	height: 100%;
+	background:
+		linear-gradient(var(--faint), var(--faint)) center / 1px 100% no-repeat,
+		linear-gradient(var(--line), var(--line)) 25% 0 / 1px 100% no-repeat,
+		linear-gradient(var(--line), var(--line)) 75% 0 / 1px 100% no-repeat;
+}
+.version-chart .interval-graph i {
+	top: calc(50% - 1.5px);
+}
+.version-chart .interval-graph b {
+	top: calc(50% - 5px);
+	bottom: auto;
+	width: 10px;
+	height: 10px;
+	margin-left: -5px;
+	border-radius: 50%;
+}
+/* the original's own band, a grey bar on its row alone */
+.version-chart .interval-graph s {
+	top: calc(50% - 5px);
+	height: 10px;
+	border-radius: 5px;
+	background: color-mix(in srgb, var(--mute) 45%, transparent);
+}
+.version-chart .interval-graph s::before,
+.version-chart .interval-graph s::after {
+	content: none;
+}
+/* a narrow list: its ends say the scale, the original's band what it is in its tooltip */
+@container (max-width: 400px) {
+	.chart-scale > :nth-child(2),
+	.version-chart small {
+		display: none;
+	}
+	.term.chart-scale {
+		grid-template-columns: auto auto;
+		font-size: var(--t1);
+	}
+}
+.version-chart small {
+	position: absolute;
+	top: 50%;
+	color: var(--mute);
+	font: var(--t1) var(--sans);
+	transform: translateY(-50%);
+}
+.version-chart .grade-plot {
+	max-width: none;
+	height: 100%;
+	background: none;
+}
+.version-axis .grade-scale {
+	max-width: none;
+}
+.version-chart .grade-plot u {
+	height: 100%;
+	background: var(--line2);
+}

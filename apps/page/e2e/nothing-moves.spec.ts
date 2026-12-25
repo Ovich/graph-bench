@@ -158,6 +158,11 @@ function watch(selector: string) {
 		root.querySelectorAll(".case-cover").forEach((cover, at) => {
 			put(`squares ${at}`, cover);
 		});
+		root
+			.querySelectorAll(".version-says > *, .version-chart, .version-axis > *")
+			.forEach((part, at) => {
+				put(`list ${at}`, part);
+			});
 		root.querySelectorAll(".xp-fold").forEach((fold, at) => {
 			put(`fold ${at}`, fold);
 		});
@@ -308,7 +313,7 @@ for (const viewport of SIZES) {
 			);
 			await expect(
 				page.getByTestId("version-v1").locator(".cases-tried:visible"),
-			).toHaveText(width > 900 ? ["0 replayed"] : []);
+			).toHaveText(width > 900 ? ["0 of 12 replayed"] : []);
 			const order = panel.getByLabel("order the cases by");
 			if (width === 1920) {
 				// a pair opened while it is replayed, and the cases moved to
@@ -895,9 +900,9 @@ for (const [width, height] of [
 				await page.emulateMedia({ colorScheme });
 				await page.waitForTimeout(200);
 				const seen = await read();
-				// what it changed, how many cases it was tried on, then its word (runs-cases-waves#D37)
+				// its word, a mark a criterion, on how many of the cases, then what it changed (runs-cases-waves#D37)
 				expect(seen.inList).toMatch(
-					/^v1it says.*\d+ judged\W*(better|worse|can't tell)$/,
+					/^v1\W*(better|worse|can't tell)[▲▼~=·]+\d+ of \d+it says/,
 				);
 				expect(seen.resultsOver).toBeLessThanOrEqual(1);
 				expect(seen.cut).toEqual([]);
@@ -967,9 +972,8 @@ test("judged again on a changed rubric: the version left open goes on to the cri
 		await expect.poll(criteria).toEqual(expect.arrayContaining(NOW));
 		expect(await criteria()).not.toContain(EARLIER);
 		await expect(panel).not.toContainText("earlier rubric");
-		await expect(page.getByTestId("version-v1")).toContainText(
-			"earlier rubric",
-		);
+		const list = page.locator('[data-component="VersionList"]');
+		await expect(list).toContainText("Judged on an earlier rubricv1");
 		for (const colorScheme of ["light", "dark"] as const) {
 			await page.emulateMedia({ colorScheme });
 			await pictured(page, `rubric-${colorScheme}`);
@@ -989,9 +993,7 @@ test("judged again on a changed rubric: the version left open goes on to the cri
 		await panel.getByTestId("comparisons-run").click();
 		await lines.filter({ hasNotText: "earlier rubric" }).click();
 		await expect.poll(criteria).toEqual(expect.arrayContaining(NOW));
-		await expect(page.getByTestId("version-v1")).not.toContainText(
-			"earlier rubric",
-		);
+		await expect(list).not.toContainText("earlier rubric");
 	} finally {
 		shop.stop();
 	}

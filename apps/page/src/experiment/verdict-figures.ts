@@ -125,7 +125,7 @@ export const gradeSpanWordsOf = (span: { low: number; high: number }): string =>
 		.join(" to ");
 
 /** Both versions' grades as the results show them; none for a question that grades nothing, or before a result. */
-export function gradesOf(verdict: CriterionVerdict): Grades | undefined {
+export function gradesOf(verdict: OverviewVerdict): Grades | undefined {
 	const { grader, sides, difference, noVerdict } = verdict;
 	if (grader !== "single" || !sides || !difference || noVerdict)
 		return undefined;
@@ -175,6 +175,9 @@ export const besideWordsOf = (
 export function toldOf(verdict: OverviewVerdict): string {
 	const named = `${identifierOf(verdict.reading)}: ${resultOf(verdict).word}`;
 	if (verdict.noVerdict) return `${named}. ${verdict.noVerdict}`;
+	const grades = gradesOf(verdict);
+	if (grades)
+		return `${identifierOf(verdict.reading)}: ${grades.a} → ${grades.b} of 5, ${grades.word}. Confidence interval ${grades.interval}.`;
 	const interval = intervalWordsOf(verdict);
 	return `${named}.${figureOf(verdict) ? ` Score ${figureOf(verdict)}${interval && `, confidence interval ${interval}`}.` : ""}`;
 }

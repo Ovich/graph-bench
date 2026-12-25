@@ -20,6 +20,8 @@ export function GradePlot(props: {
 	/** None before a result: the scale alone. */
 	places: NonNullable<ReturnType<typeof gradesOf>>["places"] | undefined;
 	tone: ResultTone;
+	/** The one compared with alone. */
+	isAlone?: boolean;
 }) {
 	const { places } = props;
 	return (
@@ -29,14 +31,16 @@ export function GradePlot(props: {
 			))}
 			{places && (
 				<>
-					<i
-						style={{
-							...leftOf(places.low),
-							width: `${Math.max(places.high - places.low, 1)}%`,
-						}}
-					/>
+					{!props.isAlone && (
+						<i
+							style={{
+								...leftOf(places.low),
+								width: `${Math.max(places.high - places.low, 1)}%`,
+							}}
+						/>
+					)}
 					<s style={leftOf(places.a)} />
-					<b style={leftOf(places.b)} />
+					{!props.isAlone && <b style={leftOf(places.b)} />}
 				</>
 			)}
 		</span>

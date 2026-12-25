@@ -281,7 +281,13 @@ const cutWordsOf = (page: Page) =>
 			const walk = document.createTreeWalker(place, NodeFilter.SHOW_TEXT);
 			for (let text = walk.nextNode(); text; text = walk.nextNode()) {
 				const within = text.parentElement;
-				if (!within?.checkVisibility() || within.closest('[role="tooltip"]'))
+				// a title cut by its ellipsis is read whole by pointing at it, or on its version open
+				if (
+					!within?.checkVisibility() ||
+					within.closest(
+						'[role="tooltip"], .dg-row:not(.on) .version-why, option',
+					)
+				)
 					continue;
 				const cell = within
 					.closest(".dg-row > *, .stage-steps > div")
