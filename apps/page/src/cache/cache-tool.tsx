@@ -26,6 +26,7 @@ import {
 import { ColumnDollars, decimalsOf } from "../lib/column-dollars";
 import { NameCell } from "../lib/name-cell";
 import { NodeFilter, stepKeyOf } from "../lib/node-filter";
+import { callOfAddress } from "../lib/run-address";
 import { Fact, Key, matchesFilter, ToolRow } from "../lib/tool-page";
 import {
 	KeptFact,
@@ -229,7 +230,7 @@ export function CacheTool(props: {
 				),
 				body: (each) => (
 					<>
-						<CacheOfCall each={each} />
+						<CacheOfCall each={each} onGoTo={place.onGoTo} />
 						<OpenedCallView opened={listed.detail} withoutCache />
 					</>
 				),
@@ -312,7 +313,7 @@ const widestNodeOf = (nodes: RangeCacheNode[]) =>
 	Math.max(1, ...nodes.map(inputOf));
 
 const MISSED_TITLE =
-	"tokens written again that an earlier call had put in the cache: expired, changed before them, or sent in parallel";
+	"tokens sent again that an earlier call had put in the cache: expired, changed before them, or sent in parallel";
 
 const NodesHead = (props: { nodes: RangeCacheNode[] }) => (
 	<>
@@ -328,9 +329,17 @@ const NodesHead = (props: { nodes: RangeCacheNode[] }) => (
 	</>
 );
 
+/** Before a figure split by characters, not counted. */
+const aboutOf = (of: { missedIsEstimate?: true }) =>
+	of.missedIsEstimate ? "≈ " : "";
+
 /** What a step or a call read, missed and cost. */
 const Figures = (props: {
-	of: { missed?: number; missedCost?: number | null };
+	of: {
+		missed?: number;
+		missedIsEstimate?: true;
+		missedCost?: number | null;
+	};
 	share: number | null;
 	cost: number | null;
 }) => (
@@ -339,10 +348,12 @@ const Figures = (props: {
 			{props.share === null ? "—" : percentOf(props.share)}
 		</span>
 		<span className="r" title={MISSED_TITLE}>
-			{props.of.missed ? tokensOf(props.of.missed) : ""}
+			{props.of.missed ? aboutOf(props.of) + tokensOf(props.of.missed) : ""}
 		</span>
 		<span className="r">
-			{props.of.missed ? dollarsOf(props.of.missedCost ?? null) : ""}
+			{props.of.missed
+				? aboutOf(props.of) + dollarsOf(props.of.missedCost ?? null)
+				: ""}
 		</span>
 		<span className="r f cache-cost">{dollarsOf(props.cost)}</span>
 	</>
@@ -369,7 +380,9 @@ function CacheFacts(props: {
 	const next = { place, opened: props.opened, onOpen: props.onOpen };
 	const saved = totals.saved ?? 0;
 	const extra = totals.onWrites ?? 0;
-	const missed = (node ? [node] : totals.perNode).reduce(
+	const steps = node ? [node] : totals.perNode;
+	const about = aboutOf(steps.find((each) => each.missedIsEstimate) ?? {});
+	const missed = steps.reduce(
 		(sum, each) => ({
 			tokens: sum.tokens + each.missed,
 			cost: sum.cost + (each.missedCost ?? 0),
@@ -410,7 +423,7 @@ function CacheFacts(props: {
 					{...next}
 					all={allOf(place)}
 					keys={keysOf((call) => !!call.missed)}
-					words={`${tokensOf(missed.tokens)} tokens missed${missed.cost > 0 ? `, ${dollarsOf(missed.cost)}` : ""}`}
+					words={`${about}${tokensOf(missed.tokens)} tokens missed${missed.cost > 0 ? `, ${about}${dollarsOf(missed.cost)}` : ""}`}
 					title={MISSED_TITLE}
 					testId="cache-tokens-missed"
 				/>
@@ -688,8 +701,11 @@ function titleOfCall(call: CacheCall): string {
 }
 
 /** The opened call's cache facts: its prompt at full width with each part's tokens, its markers, what the bench found. */
-function CacheOfCall(props: { each: CacheRow }) {
-	const { call } = props.each;
+function CacheOfCall(props: { each: CacheRow; onGoTo: RunsPlace["onGoTo"] }) {
+	const { call, key } = props.each;
+	const about = aboutOf(call);
+	const from = call.missedFrom;
+	const isElsewhere = from !== undefined && from !== key;
 	const input = inputOf(call);
 	const marks = markersOf(call);
 	const stop = readStopOf(call);
@@ -742,12 +758,27 @@ function CacheOfCall(props: { each: CacheRow }) {
 			)}
 			{!!call.missed && (
 				<p>
-					{tokensOf(call.missed)} tokens it wrote had been put in the cache by
-					an earlier call
+					{about}
+					{tokensOf(call.missed)} tokens it sent had been put in the cache by an
+					earlier call
 					{call.missedCost
-						? `: reading them would have saved ${dollarsOf(call.missedCost)}`
+						? `: reading them would have saved ${about}${dollarsOf(call.missedCost)}`
 						: ""}
 					.
+				</p>
+			)}
+			{isElsewhere && (
+				<p>
+					told against{" "}
+					<button
+						type="button"
+						className="linked"
+						title="open that call"
+						data-testid="missed-from"
+						onClick={() => props.onGoTo(callOfAddress(from))}
+					>
+						{from}
+					</button>
 				</p>
 			)}
 			{stop && <p>{stop}</p>}

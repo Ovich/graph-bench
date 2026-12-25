@@ -9,9 +9,10 @@ test("Cost and Cache over the day: each run's calls under it, by step the range'
 	const bench = recordedBench("gbench-e2e-cost-");
 	bench.seed(`const usage = [{ input_tokens: 9100, output_tokens: 50, input_token_details: { cache_creation: 9000 } }, { input_tokens: 9100, output_tokens: 50, input_token_details: { cache_read: 9000 } }];
 for (const n of [1, 2]) {
-	addRun("intake", "r" + n, today(n / 3), { calls: 0, startedBy: "graph-bench", byBench: true });
+	// ten minutes apart: past what the cache holds, not past what is looked back on
+	addRun("intake", "r" + n, new Date(Date.parse(today(0.5)) + n * 600_000).toISOString(), { calls: 0, startedBy: "graph-bench", byBench: true });
 	["plan", "answer"].forEach((node, at) => records.calls.add({ graphId: "intake", name: "r" + n }, { kind: "model", n: at + 1, node, path: [node], step: at + 1,
-		model: "claude-haiku-5-5", context: [{ role: "user", parts: [{ type: "text", text: "question " + n }] }], response: [{ type: "text", text: "answer" }],
+		model: "claude-haiku-5-5", context: [{ role: "system", parts: [{ type: "text", text: "You are " + node, cacheControl: { type: "ephemeral", ttl: "5m" } }] }, { role: "user", parts: [{ type: "text", text: "question " + n }] }], response: [{ type: "text", text: "answer" }],
 		usage: usage[at], sentMs: at * 1000, firstContentMs: at * 1000 + 300, endedMs: at * 1000 + 900, state: "ended", source: "live" }));
 }`);
 	try {
@@ -34,6 +35,7 @@ for (const n of [1, 2]) {
 		await page.getByRole("button", { name: "by node" }).click();
 		await expect(page.getByTestId("cost-node-cost")).toHaveCount(2);
 		// the address holds the order
+		await expect(page).toHaveURL(/order=node/);
 		await page.reload();
 		await expect(page.getByTestId("cost-node-cost")).toHaveCount(2);
 		await page.getByRole("button", { name: "in time" }).click();
@@ -49,6 +51,11 @@ for (const n of [1, 2]) {
 		await reads.first().click();
 		await expect(reads.first()).toHaveAttribute("aria-expanded", "true");
 		await expect(page.locator('[data-component="call-cache"]')).toBeVisible();
+
+		// a call that wrote again what one before it had in the cache leads to that one
+		await page.locator('[data-open-key="intake/r2/0001"]').click();
+		await page.getByTestId("missed-from").click();
+		await expect(reads.first()).toHaveAttribute("aria-expanded", "true");
 
 		// a reload is at the same call
 		await expect(page).toHaveURL(/r1\/0001/);

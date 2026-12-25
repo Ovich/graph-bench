@@ -221,8 +221,15 @@ export function GraphTool(props: {
 		[shownRun, moment],
 	);
 	const states = useMemo(
-		() => statesAt(props.served, shownRun, props.xray, sentBy),
-		[props.served, shownRun, props.xray, sentBy],
+		() =>
+			statesAt(
+				props.served,
+				shownRun,
+				props.xray,
+				sentBy,
+				atEnd ? props.storeNodes : [],
+			),
+		[props.served, shownRun, props.xray, sentBy, atEnd, props.storeNodes],
 	);
 	const drawnIds = new Set(laid?.layout.nodes.map((node) => node.id));
 	const { run, storeNodes } = props;
@@ -706,20 +713,28 @@ function statesAt(
 	run: RunDetail | undefined,
 	xray: GraphXray,
 	calls: CallRow[],
+	storeNodes: string[],
 ): Map<string, string | undefined> | undefined {
 	if (!served || !run) return undefined;
 	try {
 		const callsIn = (id: string) =>
 			calls.filter((row) => `${callNodeOf(row)}:`.startsWith(`${id}:`));
-		// a call tells that a step ran where no task of it was recorded
+		const { nodes } = pictureOf(served, run, xray);
+		const stored = drawnNamesOf(
+			storeNodes,
+			nodes.map(({ id }) => id),
+		);
+		// a call or a store operation tells that a step ran where no task of it was recorded
 		return new Map(
-			pictureOf(served, run, xray).nodes.map(({ id, state }) => {
+			nodes.map(({ id, state }) => {
 				const made = state ? [] : callsIn(id);
 				return [
 					id,
 					state ??
 						(made.length === 0
-							? undefined
+							? isRecorded(id, stored)
+								? "ran"
+								: undefined
 							: !run.endedAt && made.some(isLiveRow)
 								? "running"
 								: "ran"),
