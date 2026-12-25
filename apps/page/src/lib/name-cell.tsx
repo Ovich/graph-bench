@@ -8,7 +8,7 @@ import "./name-cell.css";
 const END = 16;
 /** A letter of a name, and one of what is said beside it, in px: whether both fit is told from their lengths. */
 const NAME_CHAR = 7.3;
-const REASON_CHAR = 5.5;
+const REASON_CHAR = 6.3;
 
 export function NameCell(props: {
 	path: readonly string[];
