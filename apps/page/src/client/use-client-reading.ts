@@ -3,7 +3,7 @@ import type { ClientReading } from "@graph-bench/contracts";
 import { useMemo } from "react";
 import { useReadJson } from "../lib/use-read-json";
 
-const clientPathOf = (graphId: string, runName: string) =>
+export const clientPathOf = (graphId: string, runName: string) =>
 	`/api/runs/${encodeURIComponent(graphId)}/${encodeURIComponent(runName)}/client`;
 
 type ClientRead =

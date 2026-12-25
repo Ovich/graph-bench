@@ -1,8 +1,10 @@
 // The Client's lists as rows, and the one filter over them (one-design#D3, #D14).
 import { expect, test } from "bun:test";
 import { type ClientReading, eventCountOf } from "@graph-bench/contracts";
+import { at, rangeRun } from "../runs/range.fixture";
 import {
 	changeTargetOf,
+	eventsOfRun,
 	isShown,
 	kindCountsOf,
 	listsOf,
@@ -99,4 +101,47 @@ test("a mismatch says what it looked for, or the old words when it names no chan
 	expect(mismatchWordsOf({ mismatch: "no state write" })).toBe(
 		"no state write",
 	);
+});
+
+test("a run's rows with those of the run it called: each at its time on the outer run's clock, the input first, the output last", () => {
+	const run = rangeRun(1);
+	const event = (n: number, atSeconds?: number) => ({
+		n,
+		...(atSeconds !== undefined && { atSeconds }),
+		node: "write",
+		step: 1,
+		namespace: "",
+		kind: "status",
+		summary: "",
+		payload: {},
+		match: null,
+	});
+	const rows = eventsOfRun(run, [
+		{
+			in: [{ kind: "input", value: {} }],
+			// the second has no time of its own: it stays after the first
+			out: [event(1, 1), event(2), event(3, 6)],
+			output: { answer: "" },
+			startedAt: run.startedAt,
+		},
+		{
+			in: [{ kind: "input", value: {} }],
+			out: [event(1, 0.5)],
+			output: { found: "" },
+			nestedRun: "profile/r9",
+			startedAt: at(1, 2),
+			endedAt: at(1, 4),
+		},
+	]);
+	expect(rows.map(({ id, atSeconds }) => [id, atSeconds])).toEqual([
+		["intake/r1/client/in/1", undefined],
+		["intake/r1/client/out/1", 1],
+		["intake/r1/client/out/2", undefined],
+		["profile/r9/client/in/1", undefined],
+		["profile/r9/client/out/1", 2.5],
+		["profile/r9/client/output", undefined],
+		["intake/r1/client/out/3", 6],
+		["intake/r1/client/output", undefined],
+	]);
+	expect(rows[4]?.calledGraph).toBe("profile");
 });

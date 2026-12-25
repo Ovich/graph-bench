@@ -32,6 +32,8 @@ export interface RunsPlace {
 	thread?: string;
 	/** Runs of the range not read yet, all before those that are. */
 	earlier?: { runs: number; before: string };
+	/** That part is being read. */
+	readsEarlier?: boolean;
 	readEarlier?: () => void;
 	/** The address names this run, and nothing of it. */
 	onRun: (run: Pick<RangeRun, "graphId" | "name">) => void;

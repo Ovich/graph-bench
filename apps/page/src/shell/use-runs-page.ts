@@ -24,11 +24,11 @@ import {
 } from "../runs";
 import type { RunsAsked } from "./history-place";
 import { askedHolding, locateRun } from "./locate-run";
-import type { PageTool } from "./page-tools";
+import { isOverRange, type PageTool } from "./page-tools";
 
 /** The views drawn over the range; any other draws one run of it, and reads which there are. */
 const viewOf = (tool: PageTool): RangeView =>
-	tool === "calls" ? "calls" : "runs";
+	isOverRange(tool) ? tool : "runs";
 
 const NONE: ReadonlySet<string> = new Set();
 
@@ -198,6 +198,7 @@ export function useRunsPage(page: {
 		showsDays: isOverDays(bounds),
 		...(asked.thread && { thread: asked.thread }),
 		...(answer?.earlier && { earlier: answer.earlier }),
+		readsEarlier: range.readsEarlier ?? false,
 		readEarlier: range.readEarlier,
 		onRun: ({ graphId, name }) => {
 			finding.current++;

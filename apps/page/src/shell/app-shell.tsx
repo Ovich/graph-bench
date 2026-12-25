@@ -16,6 +16,7 @@ import {
 	usePageAttention,
 } from "../attention";
 import { CallsTool } from "../calls";
+import { ClientTool, type StateWriteLink } from "../client";
 import { SpendingCapLine } from "../cost";
 import { LABS_ADDRESS } from "../experiment";
 import { keyInAddress, useBrowserHistory } from "../lib/browser-history";
@@ -31,7 +32,7 @@ import { localTimeOf } from "../lib/local-time";
 import { useBeat } from "../lib/pulse";
 import { TopLineEndGiven } from "../lib/top-line-end";
 import { NotRecordingBanner } from "../recording";
-import { type RangeReading, TODAY } from "../runs";
+import { openedKeyOf, type RangeReading, TODAY } from "../runs";
 import { useRunStore } from "../store";
 import { useThemeToggle } from "../theme";
 import { ActivityPanel } from "./activity-panel";
@@ -56,7 +57,7 @@ import { useMenuWidth } from "./menu-width";
 import { NothingToShow } from "./nothing-to-show";
 import { OneRunView, useOneRunPlace } from "./one-run-view";
 import { addressFrom, RUNS_ADDRESS } from "./page-address";
-import { usePageTool } from "./page-tools";
+import { isOverRange, usePageTool } from "./page-tools";
 import { Rail } from "./rail";
 import { RestartedBanner } from "./restarted-banner";
 import { RunPane } from "./run-pane";
@@ -265,6 +266,27 @@ export function AppShell() {
 		show(runPlace());
 		setTool("state");
 	};
+	/** Client's `change` row to the state write it names: State opens there (one-design#D4). */
+	const goToStateWrite = ({
+		graphId,
+		run,
+		channel,
+		step,
+		row,
+	}: StateWriteLink) => {
+		keep(stateKeyOf(graphId, run), { step, channel } satisfies StateOpened);
+		show({ graphId, run, fromClient: { channel, step, row } });
+		setTool("state");
+	};
+	/** Back to the row State was opened from. */
+	const backToClient = () => {
+		if (at?.fromClient)
+			keep(
+				openedKeyOf("client", at.graphId, at.run),
+				`${at.graphId}/${at.run}/client/out/${at.fromClient.row}`,
+			);
+		setTool("client");
+	};
 	const notServed = useMemo(() => notServedGraphsOf(lastState), [lastState]);
 	const captureKey = JSON.stringify(
 		graphs.map(({ graph_id }) => [
@@ -422,7 +444,17 @@ export function AppShell() {
 							/>
 						</div>
 					)}
-					{isRunsShown && !nothingToShow && tool !== "calls" && (
+					{isRunsShown && !nothingToShow && tool === "client" && (
+						<div className="toolwrap">
+							<ClientTool
+								place={runs.place}
+								range={runs.range as RangeReading<"client">}
+								liveSeq={liveSeq}
+								onOpenStateWrite={goToStateWrite}
+							/>
+						</div>
+					)}
+					{isRunsShown && !nothingToShow && !isOverRange(tool) && (
 						<OneRunView
 							place={onePlace}
 							problem={runs.range.problem}
@@ -433,20 +465,7 @@ export function AppShell() {
 							onGoToCall={goToCall}
 							onGoToNode={goToNode}
 							onGoToStep={goToStep}
-							onOpenClient={() => setTool("client")}
-							onOpenStateWrite={(link) => {
-								const run = runPlace();
-								keep(stateKeyOf(run.graphId, run.run ?? ""), {
-									step: link.step,
-									channel: link.channel,
-								} satisfies StateOpened);
-								show({
-									graphId: run.graphId,
-									run: run.run,
-									fromClient: link,
-								});
-								setTool("state");
-							}}
+							onOpenClient={backToClient}
 							onOpenCall={(call) =>
 								shown.shownRun &&
 								show({

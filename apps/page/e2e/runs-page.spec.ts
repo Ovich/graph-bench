@@ -270,6 +270,50 @@ test("runs hidden by a filter and shown again are not new", async ({
 	await expect(page.getByTestId("new-runs")).toHaveCount(0);
 });
 
+test("a filter reads the earlier parts by itself, to the start of the range, and only then says that nothing matches", async ({
+	page,
+}) => {
+	test.setTimeout(90_000);
+	// over 3,000 rows: they come in parts; one node is in the oldest run alone
+	const { url } =
+		benchOver(`addRun("intake", "r1", daysAgo(5, 9), { calls: 2, node: "oldest_node" });
+for (let n = 2; n <= 170; n++) addRun("intake", "r" + n, new Date(Date.parse(daysAgo(4, 10)) + n * 60_000).toISOString(), { calls: 40 });`);
+	const parts: string[] = [];
+	page.on("request", (request) => {
+		if (request.url().includes("before=")) parts.push(request.url());
+	});
+	await page.goto(`${url}#runs?tool=calls&when=everything`);
+	await expect(page.getByTestId("call-row").first()).toBeVisible();
+	await page.waitForTimeout(1_000);
+	// nothing is read before it is asked for
+	expect(parts).toHaveLength(0);
+	const filter = page.getByPlaceholder("Filter calls");
+	await filter.fill("oldest_node");
+	await expect(callLine(page, "intake/r1/0001")).toBeVisible();
+	await expect(page.getByTestId("filter-count")).toHaveText(/^2 of 6,762$/);
+	expect(parts.length).toBeGreaterThan(1);
+	await filter.fill("no node of this name");
+	await expect(page.getByTestId("calls-no-match")).toBeVisible();
+
+	// the parts held back: how far it is, never that nothing matches; the filter cleared, no more is read
+	await page.route("**/api/range/calls*before=*", async (route) => {
+		await new Promise((done) => setTimeout(done, HELD_MS));
+		await route.continue().catch(() => undefined);
+	});
+	await page.reload();
+	await expect(page.getByTestId("call-row").first()).toBeVisible();
+	parts.length = 0;
+	await filter.fill("oldest_node");
+	await expect(page.getByTestId("filter-count")).toContainText(
+		/^0 in the newest [\d,]+ of 6,762$/,
+	);
+	await expect(page.getByTestId("earlier-runs")).toBeVisible();
+	await expect(page.getByTestId("calls-no-match")).toHaveCount(0);
+	await filter.fill("");
+	await page.waitForTimeout(2 * HELD_MS);
+	expect(parts).toHaveLength(1);
+});
+
 test("a run going: its time so far, its calls as they come, then how it ended, in its place", async ({
 	page,
 }) => {

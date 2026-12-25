@@ -10,7 +10,8 @@ const source = (path: string) =>
 	resolve(import.meta.dirname, "../../gbench/src", path);
 
 /**
- * What a seed can call beside `records`: `addRun(graph, name, startedAt, more)`, and the moments it is given: `today(share)`
+ * What a seed can call beside `records`: `addRun(graph, name, startedAt, more)`, `addEvents(address, events)`,
+ * `addEntry(address, startedAt, more)`, and the moments it is given: `today(share)`
  * of the day until now, so a test at one past midnight has its runs today too, and `daysAgo(count, hour)`. */
 const SEEDING = `const { Records } = await import(${JSON.stringify(source("records"))});
 const { git } = await import(${JSON.stringify(source("lib/git"))});
@@ -42,6 +43,29 @@ const addRun = (graphId, name, startedAt, { calls = 1, tools = 0, thread = "thre
 	for (let n = 1; n <= tools; n++)
 		records.calls.add(run, { kind: "tool", node: "tools", path: ["tools"], step: calls + n, name: "word_count", toolCallId: name + "-" + n,
 			input: { text: "a b" }, output: "2", sentMs: calls * 1000 + n, endedMs: calls * 1000 + n + 100, state: "ended", source: "live" });
+};
+const runIdOf = (address) => "lg-" + address.replace("/", "-");
+const refOf = (address) => ({ graphId: address.split("/")[0], name: address.split("/")[1] });
+/** The events its user's side received: each { at (ms), kind, node, step, ...payload }; a state write with writes: [channel]. */
+const addEvents = (address, events) => events.forEach(({ at, node = "respond", step = 1, writes = [], ...value }, n) => {
+	const run = refOf(address);
+	records.state.addCustomEvent(run, { namespace: "", step, value });
+	records.calls.add(run, { kind: "custom", node, path: [node], step, sentMs: at, state: "ended", source: "live" });
+	records.state.setTaskResult(run, { taskId: address + "-" + n, namespace: "", node, step, result: Object.fromEntries(writes.map((channel) => [channel, "new"])) });
+});
+/** What the hook keeps of a run: the run that called it, and its store operations, on a store that held these items. */
+const addEntry = (address, startedAt, { parent, held = [], ops = [] } = {}) => {
+	const entry = runIdOf(address);
+	const root = parent ? runIdOf(parent) : entry;
+	const t = Date.parse(startedAt);
+	const line = { t, pid: 5, entry, root_run_id: root };
+	records.entries.add({ ...line, type: "invoke", graph: refOf(address).graphId, input: { question: "Where is order " + refOf(address).name + "?" }, configurable: {}, ...(parent ? { parentEntry: root } : {}) });
+	for (const [namespace, items] of Map.groupBy(held, (item) => JSON.stringify(item.namespace))) {
+		const hashes = items.map((item) => namespace + item.key + JSON.stringify(item.value));
+		items.forEach((item, n) => records.entries.addItem({ ...line, type: "item", hash: hashes[n], ...item }));
+		records.entries.addSnapshot({ ...line, type: "snapshot", namespace: JSON.parse(namespace), items: hashes });
+	}
+	ops.forEach((op, n) => records.entries.addStoreCall({ ...line, type: "store", node: "save", step: 1, seq: n + 1, ...op, t: t + (n + 1) * 100 }));
 };
 `;
 

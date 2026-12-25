@@ -112,9 +112,10 @@ export function openRange<View extends RangeView>(
 		tell({ ...held, readsEarlier: true });
 		const got = await read<Answer>(rangePathOf(view, { ...asked, before }));
 		const { readsEarlier: _, ...rest } = held;
+		// said, and asked again once the bench is heard
+		if ("problem" in got) return tell({ ...rest, problem: got.problem });
 		// a whole answer came meanwhile: its own part before is another
-		if ("problem" in got || rest.answer?.earlier?.before !== before)
-			return tell(rest);
+		if (rest.answer?.earlier?.before !== before) return tell(rest);
 		tell({ ...rest, answer: withEarlier(rest.answer, got.value) as Answer });
 	};
 	return {

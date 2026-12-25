@@ -1,31 +1,55 @@
-// The Client page: what the user's side gave the run and received from it, and when. The strip is the run's clock with
-// every event on it; under it one list in the order it happened, the input first and the output last, each event with
-// its time and how long after the one before it came. A `change` says which state write it announces, or that there is
-// none. An event opens beside the list, its payload whole. A kind is the app's own word, set as code.
-import { eventCountOf, type RunDetail } from "@graph-bench/contracts";
+// The Client view: what the user's side gave each run of the range and received from it, and when. Run by run in the
+// order it happened, the input first and the output last, each event with its time and how long after the one before it
+// came; the strip is the clock of the run at the list's top with every event on it. A `change` says which state write it
+// announces, or that there is none. An event opens beside the list, its payload whole. A kind is the app's own word, set
+// as code.
+import {
+	type ClientReading,
+	eventCountOf,
+	type RangeClient,
+	type RangeRun,
+} from "@graph-bench/contracts";
 import { useMemo, useState } from "react";
+import { NestedRunLink } from "../calls";
 import { countOf } from "../lib/amount-words";
-import { clockWords, RunStrip, type StripItem } from "../lib/clock";
+import {
+	type ClockWindow,
+	clockWords,
+	type StripItem,
+	useWidth,
+} from "../lib/clock";
 import { copyText, JsonViewer } from "../lib/json-viewer";
-import { graphKeyOf, useKept } from "../lib/kept";
 import { KindChips } from "../lib/kind-chips";
-import { Fact, ToolPage, ToolRow, useToolList } from "../lib/tool-page";
+import { Loading } from "../lib/loading";
+import { readJson } from "../lib/read-json";
+import { Fact, ToolRow } from "../lib/tool-page";
+import {
+	type ListedRun,
+	type RangeReading,
+	RunRows,
+	type RunsPlace,
+	RunsTool,
+	useOpenedOfRun,
+} from "../runs";
 import {
 	type ClientListRow,
+	eventsOfRun,
 	isJoined,
 	isShown,
 	kindCountsOf,
 	listsOf,
 	longestSilenceOf,
 	mismatchWordsOf,
+	type RangeEventRow,
 	sinceBeforeOf,
 } from "./client-list-model";
-import { useClientReading } from "./use-client-reading";
+import { clientPathOf, useClientReading } from "./use-client-reading";
 import "./client-tool.css";
-import { Loading } from "../lib/loading";
 
 /** Where a `change` sends the person: State at the write it names, and the row to come back to. */
 export interface StateWriteLink {
+	graphId: string;
+	run: string;
 	channel: string;
 	step: number;
 	/** The Client out row's number. */
@@ -41,60 +65,118 @@ const FILLS: Record<string, string> = {
 const fillOf = (row: ClientListRow) =>
 	row.mismatch ? "var(--wait)" : (FILLS[row.kind] ?? "var(--waiting)");
 
+type ListedEvents = ListedRun<RangeEventRow> & {
+	/** Each event's time since the one before it. */
+	since: Map<string, number>;
+};
+
+const keyOf = (row: ClientListRow) => row.id;
+const outOf = (rows: RangeEventRow[]) =>
+	rows.filter(({ list }) => list === "out");
+const timeOf = ({ atSeconds }: ClientListRow): ClockWindow | undefined =>
+	atSeconds === undefined
+		? undefined
+		: { fromMs: atSeconds * 1000, toMs: atSeconds * 1000 };
+
+/** What of a run is missing, on its own line: no event, no input, no output it should have. */
+function missingWordsOf(run: RangeRun, rows: RangeEventRow[]) {
+	const has = (list: ClientListRow["list"]) =>
+		rows.some((row) => row.list === list && !row.calledGraph);
+	const isOver = run.status === "success" || run.status === "cut";
+	const words = [
+		!has("in") && "input not recorded",
+		!rows.some(({ list }) => list === "out") && "no event of its own",
+		isOver && !has("output") && "output not recorded",
+	].filter(Boolean);
+	return words.length > 0 ? { words: words.join(", ") } : undefined;
+}
+
+/** A run's list as made from its reading, kept while both are the same. */
+const listedFrom = new WeakMap<RangeClient[], ListedEvents>();
+
+function listedOf(
+	run: RangeRun,
+	readings: RangeClient[] | undefined,
+	nothing: string | undefined,
+): ListedEvents {
+	const held = readings && listedFrom.get(readings);
+	if (held?.run === run) return held;
+	const rows = eventsOfRun(run, readings ?? []);
+	const says =
+		rows.length === 0
+			? { words: nothing ?? "nothing recorded" }
+			: missingWordsOf(run, rows);
+	const tookMs = run.endedAt
+		? Date.parse(run.endedAt) - Date.parse(run.startedAt)
+		: 0;
+	const listed = {
+		run,
+		rows,
+		since: sinceBeforeOf(outOf(rows)),
+		spanMs: Math.max(
+			1,
+			tookMs,
+			...rows.map(({ atSeconds }) => (atSeconds ?? 0) * 1000),
+		),
+		...(says && { says }),
+	};
+	if (readings) listedFrom.set(readings, listed);
+	return listed;
+}
+
 export function ClientTool(props: {
-	run: RunDetail;
+	place: RunsPlace;
+	range: RangeReading<"client">;
 	liveSeq: number;
 	/** Opens State at the write a `change` row names (one-design D4). */
 	onOpenStateWrite: (link: StateWriteLink) => void;
-	/** The out row to open on arriving, when the person comes back from State. */
-	focusRow?: number;
 }) {
-	const { run } = props;
-	const read = useClientReading(run.graphId, run.name, props.liveSeq);
+	const { place, liveSeq } = props;
+	const { answer } = props.range;
 	const [kinds, setKinds] = useState<ReadonlySet<string>>(new Set());
 	const [mismatchOnly, setMismatchOnly] = useState(false);
-	const [openedId, setOpenedId] = useKept<string | undefined>(
-		`client:${graphKeyOf(run.graphId, run.name)}`,
-		() => (props.focusRow === undefined ? undefined : `out-${props.focusRow}`),
-	);
-	const lists = useMemo(
+	const [openedId, setOpenedId] = useOpenedOfRun("client", place);
+	const runs = useMemo(
 		() =>
-			read.reading === "done"
-				? listsOf(read.value, { graphId: run.graphId, name: run.name })
-				: undefined,
-		[read, run.graphId, run.name],
+			answer?.runs.map((run) =>
+				listedOf(run, answer.rows[run.address], answer.nothing[run.address]),
+			),
+		[answer],
 	);
-	if (!lists)
-		return read.reading === "failed" ? (
-			<div className="empty" data-testid="client-reading">
-				the client's side could not be read ({read.problem})
-			</div>
-		) : (
-			<Loading
-				testId="client-reading"
-				what="reading what the client received…"
-			/>
-		);
-	const { out } = lists;
-	const all = [...lists.in, ...out, ...(lists.output ? [lists.output] : [])];
+	const out = useMemo(
+		() => outOf((runs ?? []).flatMap(({ rows }) => rows)),
+		[runs],
+	);
 	const mismatches = out.filter((row) => row.mismatch !== undefined);
-	const opened = all.find((row) => row.id === openedId);
+	const opened = runs
+		?.flatMap(({ rows }) => rows)
+		.find((row) => row.id === openedId);
+	const open = (row: RangeEventRow) => setOpenedId(row.of, row.id);
+	const close = () => opened && setOpenedId(opened.of, undefined);
+	const { at } = place;
 	return (
-		<ToolPage
+		<RunsTool<RangeEventRow, ListedEvents>
 			name="client"
+			noun="event"
+			place={place}
+			runs={runs}
+			problem={props.range.problem}
+			totals={answer?.totals}
 			facts={
-				<ClientFacts
-					out={out}
-					mismatches={mismatches}
-					mismatchOnly={mismatchOnly}
-					onMismatchOnly={() => {
-						setMismatchOnly(!mismatchOnly);
-						if (!mismatchOnly) setOpenedId(mismatches[0]?.id);
-					}}
-					onOpen={(row) => setOpenedId(row.id)}
-				/>
+				runs && (
+					<ClientFacts
+						runs={runs}
+						out={out}
+						mismatches={mismatches}
+						mismatchOnly={mismatchOnly}
+						onMismatchOnly={() => {
+							setMismatchOnly(!mismatchOnly);
+							if (!mismatchOnly && mismatches[0]) open(mismatches[0]);
+						}}
+						onOpen={open}
+					/>
+				)
 			}
-			placeholder="Filter"
 			extra={
 				out.length > 0 && (
 					<KindChips
@@ -110,12 +192,16 @@ export function ClientTool(props: {
 					/>
 				)
 			}
-			items={(query) =>
-				all.filter((row) => isShown(row, { kinds, mismatchOnly, query }))
-			}
-			keyOf={(row) => row.id}
+			isNarrowed={kinds.size > 0 || mismatchOnly}
+			onWiden={() => {
+				setKinds(new Set());
+				setMismatchOnly(false);
+			}}
+			isShown={(row, query) => isShown(row, { kinds, mismatchOnly, query })}
+			keyOf={keyOf}
+			isOpenable={() => true}
 			opened={opened}
-			onOpen={(row) => setOpenedId(row?.id)}
+			onOpen={(row) => (row ? open(row) : close())}
 			pane={{
 				label: "the event opened",
 				title: (row) => (
@@ -125,23 +211,36 @@ export function ClientTool(props: {
 					</>
 				),
 				body: (row) => (
-					<EventPane row={row} onOpenState={props.onOpenStateWrite} />
+					<EventPane
+						key={row.id}
+						row={row}
+						liveSeq={liveSeq}
+						onOpenState={props.onOpenStateWrite}
+						onOpenRun={(graphId, name) => place.onOpenRun({ graphId, name })}
+					/>
 				),
 			}}
 		>
-			{(shown) => (
+			{(shown, openedKey, none) => (
 				<EventList
+					place={place}
 					shown={shown}
-					since={sinceBeforeOf(out)}
-					none={out.length === 0}
-					noInput={lists.in.length === 0}
-					run={run}
-					openedId={openedId}
-					onOpen={setOpenedId}
+					none={none}
+					opened={openedKey}
+					standsAtRow={
+						at &&
+						runs
+							?.flatMap(({ rows }) => rows)
+							.find(
+								(row) =>
+									row.calledGraph === at.graphId && row.of.name === at.run,
+							)?.id
+					}
+					onOpen={(row) => (row.id === openedKey ? close() : open(row))}
 					onOpenState={props.onOpenStateWrite}
 				/>
 			)}
-		</ToolPage>
+		</RunsTool>
 	);
 }
 
@@ -164,15 +263,29 @@ const titleOf = (row: ClientListRow): string =>
 			: `Event ${row.number}`;
 
 function ClientFacts(props: {
-	out: ClientListRow[];
-	mismatches: ClientListRow[];
+	runs: ListedEvents[];
+	out: RangeEventRow[];
+	mismatches: RangeEventRow[];
 	mismatchOnly: boolean;
 	onMismatchOnly: () => void;
-	onOpen: (row: ClientListRow) => void;
+	onOpen: (row: RangeEventRow) => void;
 }) {
-	const { out, mismatches } = props;
-	const first = out.find((row) => row.atSeconds !== undefined);
-	const gap = longestSilenceOf(out);
+	const { runs, out, mismatches } = props;
+	const most = <Of,>(all: Of[], secondsOf: (each: Of) => number) =>
+		all.reduce<Of | undefined>(
+			(held, each) =>
+				!held || secondsOf(each) > secondsOf(held) ? each : held,
+			undefined,
+		);
+	const firsts = runs.flatMap(
+		({ rows }) =>
+			outOf(rows).find(({ atSeconds }) => atSeconds !== undefined) ?? [],
+	);
+	const first = most(firsts, ({ atSeconds }) => atSeconds ?? 0);
+	const gap = most(
+		runs.flatMap(({ rows }) => longestSilenceOf(outOf(rows)) ?? []),
+		({ seconds }) => seconds,
+	);
 	const events = eventCountOf(out);
 	const changes = out.filter((row) => row.kind === "change").length;
 	return (
@@ -182,14 +295,26 @@ function ClientFacts(props: {
 				value={events.toLocaleString("en-US")}
 				label={`${events === 1 ? "event" : "events"} received${events === out.length ? "" : `, in ${out.length} rows`}`}
 			/>
-			{first?.atSeconds !== undefined && (
-				<Fact value={clockWords(first.atSeconds * 1000)} label="to the first" />
-			)}
+			{first?.atSeconds !== undefined &&
+				(firsts.length === 1 ? (
+					<Fact
+						value={clockWords(first.atSeconds * 1000)}
+						label="to the first"
+					/>
+				) : (
+					<span className="fact">
+						slowest first event <b>{clockWords(first.atSeconds * 1000)}</b>, in{" "}
+						<button type="button" onClick={() => props.onOpen(first)}>
+							{first.of.name}
+						</button>
+					</span>
+				))}
 			{gap && (
 				<span className="fact">
 					longest silence <b>{clockWords(gap.seconds * 1000)}</b>, before{" "}
 					<button type="button" onClick={() => props.onOpen(gap.row)}>
 						event {gap.row.number}
+						{runs.length > 1 && ` of ${gap.row.of.name}`}
 					</button>
 				</span>
 			)}
@@ -218,69 +343,40 @@ function ClientFacts(props: {
 	);
 }
 
-/** The head above the rows, and the space under them. */
-const LIST_REST = 50;
-
 function EventList(props: {
-	shown: ClientListRow[];
-	since: Map<string, number>;
-	none: boolean;
-	noInput: boolean;
-	run: RunDetail;
-	openedId?: string;
-	onOpen: (id: string | undefined) => void;
+	place: RunsPlace;
+	shown: ListedEvents[];
+	none: React.ReactNode;
+	opened?: string;
+	standsAtRow?: string;
+	onOpen: (row: RangeEventRow) => void;
 	onOpenState: (link: StateWriteLink) => void;
 }) {
-	const { shown, run } = props;
-	const spanMs = Math.max(
-		1,
-		Date.parse(run.endedAt ?? new Date().toISOString()) -
-			Date.parse(run.startedAt),
-		...shown.map((row) => (row.atSeconds ?? 0) * 1000),
+	const { shown, opened } = props;
+	const scroller = useWidth<HTMLDivElement>();
+	const isCalling = useMemo(
+		() => shown.some(({ rows }) => rows.some((row) => row.calledGraph)),
+		[shown],
 	);
-	const list = useToolList({
-		rowCount: shown.length,
-		opened: props.openedId,
-		otherHeight: LIST_REST,
-		spanMs,
-	});
-	const items = useMemo(
-		(): StripItem[] =>
-			shown.flatMap((row) =>
-				row.atSeconds === undefined
-					? []
-					: [
-							{
-								id: row.id,
-								fromMs: row.atSeconds * 1000,
-								toMs: row.atSeconds * 1000,
-								parts: [{ share: 1, fill: fillOf(row) }],
-								title: `${row.number} · ${row.kind} · ${isJoined(row) ? "from here on, " : ""}${row.summary}`,
-							},
-						],
-			),
+	const sinceOf = useMemo(
+		() => new Map(shown.map(({ run, since }) => [run, since])),
 		[shown],
 	);
 	return (
-		<>
-			{items.length > 0 && (
-				<RunStrip
-					items={items}
-					spanMs={spanMs}
-					shown={list.inView}
-					picked={props.openedId}
-					label={`${items.length} events over ${clockWords(spanMs)}`}
-					onPick={props.onOpen}
-					onMoment={list.toMoment}
-				/>
-			)}
-			<div
-				className="dt-pane list client-list"
-				ref={list.ref}
-				data-testid="client-list"
-				data-component="client-out"
-			>
-				<div className="dt-head">
+		<RunRows
+			runs={shown}
+			place={props.place}
+			scroller={scroller}
+			keyOf={keyOf}
+			timeOf={timeOf}
+			wholeOf={wholeOf}
+			opened={opened}
+			standsAtRow={props.standsAtRow}
+			className={isCalling ? "client-list with-called" : "client-list"}
+			component="client-out"
+			none={props.none}
+			head={() => (
+				<>
 					<span />
 					<span>kind</span>
 					<span>what it carried</span>
@@ -292,43 +388,60 @@ function EventList(props: {
 						after
 					</span>
 					<span className="col-state">state write</span>
-				</div>
-				<div className="dt-list">
-					{shown.map((row) => (
-						<EventRow
-							key={row.id}
-							row={row}
-							since={props.since.get(row.id)}
-							open={row.id === props.openedId}
-							onToggle={() =>
-								props.onOpen(row.id === props.openedId ? undefined : row.id)
-							}
-							onOpenState={props.onOpenState}
-						/>
-					))}
-				</div>
-				{props.none && (
-					<div className="dt-none" data-testid="client-no-events">
-						This run sent no event of its own between its input and its output.
-					</div>
-				)}
-				{props.noInput && (
-					<div className="dt-none" data-testid="client-no-input">
-						The records hold no input for this run.
-					</div>
-				)}
-				{shown.length === 0 && (
-					<div className="dt-none" data-testid="client-no-match">
-						Nothing matches.
-					</div>
-				)}
-			</div>
-		</>
+				</>
+			)}
+			row={(row, { run }) => (
+				<EventRow
+					row={row}
+					since={sinceOf.get(run)?.get(row.id)}
+					open={row.id === opened}
+					onToggle={() => props.onOpen(row)}
+					onOpenState={props.onOpenState}
+				/>
+			)}
+			strip={{
+				itemsOf: stripItemsOf,
+				picked: opened,
+				onPick: (id, { rows }) => {
+					const row = rows.find((each) => each.id === id);
+					if (row) props.onOpen(row);
+				},
+			}}
+		/>
 	);
 }
 
+const stripItemsOf = ({ rows }: ListedRun<RangeEventRow>): StripItem[] =>
+	rows.flatMap((row) => {
+		const time = timeOf(row);
+		if (!time) return [];
+		return {
+			id: row.id,
+			...time,
+			parts: [{ share: 1, fill: fillOf(row) }],
+			title: `${row.number} · ${row.kind} · ${isJoined(row) ? "from here on, " : ""}${row.summary}`,
+		};
+	});
+
+/** The row as its run's own reading has it, whole. */
+const wholeIn = (reading: ClientReading, { of, address }: RangeEventRow) => {
+	const lists = listsOf(reading, of);
+	return [
+		...lists.in,
+		...lists.out,
+		...(lists.output ? [lists.output] : []),
+	].find((row) => row.address === address);
+};
+
+async function wholeOf(row: RangeEventRow): Promise<unknown> {
+	const read = await readJson<ClientReading>(
+		clientPathOf(row.of.graphId, row.of.name),
+	);
+	return "value" in read ? wholeIn(read.value, row)?.payload : undefined;
+}
+
 function EventRow(props: {
-	row: ClientListRow;
+	row: RangeEventRow;
 	/** Seconds since the event before it; absent when that is not known. */
 	since?: number;
 	open: boolean;
@@ -346,10 +459,8 @@ function EventRow(props: {
 	return (
 		<ToolRow
 			className={`dt-row client-row l-${row.list}${props.open ? " open" : ""}`}
-			id={`client-${row.id}`}
 			component={row.mismatch ? "mismatch-row" : "client-row"}
 			address={`gbench://${row.address}`}
-			value={row.payload}
 			expanded={props.open}
 			attributes={{
 				"data-from": ms?.toString(),
@@ -365,7 +476,19 @@ function EventRow(props: {
 				{folded && <small>{folded}</small>}
 			</span>
 			<span className="col-node">
-				{row.list === "out" && <code title={whereOf(row)}>{row.node}</code>}
+				{(row.list === "out" || row.calledGraph) && (
+					<code
+						title={
+							row.list === "out"
+								? `${row.of.graphId} › ${row.node}, ${whereOf(row)}`
+								: `${row.of.graphId}/${row.of.name}`
+						}
+					>
+						{[row.calledGraph, row.list === "out" && row.node]
+							.filter(Boolean)
+							.join(" › ")}
+					</code>
+				)}
 			</span>
 			<span className="r">{ms === undefined ? "" : clockWords(ms)}</span>
 			<span
@@ -390,7 +513,7 @@ function EventRow(props: {
 }
 
 function StateWrite(props: {
-	row: ClientListRow;
+	row: RangeEventRow;
 	onOpen: (link: StateWriteLink) => void;
 }) {
 	const { row } = props;
@@ -412,7 +535,15 @@ function StateWrite(props: {
 			className="client-to"
 			data-testid="client-to-state"
 			title={`open State after step ${step}, ${channel} opened`}
-			onClick={() => props.onOpen({ channel, step, row: row.number })}
+			onClick={() =>
+				props.onOpen({
+					graphId: row.of.graphId,
+					run: row.of.name,
+					channel,
+					step,
+					row: row.number,
+				})
+			}
 		>
 			{channel}, step {step}
 		</button>
@@ -421,14 +552,24 @@ function StateWrite(props: {
 
 /** An event whole: when, from where, the write it announces, its payload. */
 function EventPane(props: {
-	row: ClientListRow;
+	row: RangeEventRow;
+	liveSeq: number;
 	onOpenState: (link: StateWriteLink) => void;
+	onOpenRun: (graphId: string, name: string) => void;
 }) {
 	const { row } = props;
-	const held = (row.payload as { text?: unknown } | null)?.text;
+	const read = useClientReading(row.of.graphId, row.of.name, props.liveSeq);
+	const whole = read.reading === "done" ? wholeIn(read.value, row) : undefined;
+	const held = (whole?.payload as { text?: unknown } | null)?.text;
 	const text = row.kind === "text" && typeof held === "string" ? held : null;
 	return (
 		<div className="chanpane" data-testid="client-row-body">
+			{row.calledGraph && (
+				<NestedRunLink
+					nestedRun={`${row.of.graphId}/${row.of.name}`}
+					onOpenRun={props.onOpenRun}
+				/>
+			)}
 			{row.list === "out" && (
 				<p className="f">
 					Sent by {row.node}, {whereOf(row)}
@@ -463,8 +604,14 @@ function EventPane(props: {
 					copy address
 				</button>
 			</h4>
-			{text === null ? (
-				<JsonViewer value={row.payload} path="payload" openDepth={2} />
+			{read.reading === "failed" ? (
+				<p className="f">
+					it could not be read whole ({read.problem}); trying again
+				</p>
+			) : !whole ? (
+				<Loading testId="client-reading" what="reading it whole…" />
+			) : text === null ? (
+				<JsonViewer value={whole.payload} path="payload" openDepth={2} />
 			) : (
 				<pre className="evtext">{text}</pre>
 			)}

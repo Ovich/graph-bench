@@ -3,19 +3,15 @@ import { type GraphServingState, isAppServer } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
 import type { FromClient } from "../attention";
 import { CacheTool } from "../cache";
-import { ClientTool, type StateWriteLink } from "../client";
 import { CostTool } from "../cost";
 import { GraphTool } from "../graph";
 import { Loading } from "../lib/loading";
 import { APP_RUN_NOTE, isAppStartedRun, RunFailedBanner } from "../runs";
 import { StateTool } from "../state";
 import { type RunStore, StoreTool } from "../store";
-import type { PageTool } from "./page-tools";
+import type { OneRunTool } from "./page-tools";
 import { graphBannerOf } from "./serving-state-words";
 import type { ShownGraph } from "./use-shown-graph";
-
-/** The views not yet drawn over a range. */
-export type OneRunTool = Exclude<PageTool, "calls">;
 
 export function GraphScreen(props: {
 	graphId: string;
@@ -29,8 +25,6 @@ export function GraphScreen(props: {
 	onGoToCall: (call: string) => void;
 	onGoToNode: (node: string, task?: string) => void;
 	onGoToStep: (step: number, channel?: string) => void;
-	/** Client's `change` row to the state write it names: State opens there (one-design#D4). */
-	onOpenStateWrite: (link: StateWriteLink) => void;
 	/** State was opened from a Client `change` row (one-design#D13): the state write, and the row to go back to. */
 	fromClient?: FromClient;
 	onBackToClient: () => void;
@@ -76,21 +70,6 @@ export function GraphScreen(props: {
 			<div className="toolwrap">
 				<ShownTool
 					tool={tool}
-					client={
-						appRun ? (
-							<AppRunNote />
-						) : shownRun ? (
-							<ClientTool
-								key={shownRun.name}
-								run={shownRun}
-								liveSeq={liveSeq}
-								onOpenStateWrite={props.onOpenStateWrite}
-								focusRow={props.fromClient?.row}
-							/>
-						) : (
-							noRunOf("client")
-						)
-					}
 					state={
 						appRun ? (
 							<AppRunNote />
@@ -222,7 +201,6 @@ function bannerNameOf(state: GraphServingState): string | undefined {
 /** The tool chosen (calls#D22). */
 function ShownTool(props: {
 	tool: OneRunTool;
-	client: ReactNode;
 	state: ReactNode;
 	graph: ReactNode;
 	cost: ReactNode;
@@ -230,8 +208,6 @@ function ShownTool(props: {
 	store: ReactNode;
 }) {
 	switch (props.tool) {
-		case "client":
-			return props.client;
 		case "state":
 			return props.state;
 		case "graph":

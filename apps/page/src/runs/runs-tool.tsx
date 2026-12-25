@@ -2,7 +2,7 @@
 // the filter goes through every row read, of all runs, and says how many it leaves of how many; a run none of whose rows
 // it leaves goes. A view says what its rows are and what the pane shows of one.
 import type { RangeRun, RangeTotals } from "@graph-bench/contracts";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { countOf } from "../lib/amount-words";
 import { Loading } from "../lib/loading";
 import { ToolPage } from "../lib/tool-page";
@@ -36,6 +36,8 @@ export function RunsTool<
 	facts: ReactNode;
 	/** The view's own narrowing: chips, a node. */
 	extra?: ReactNode;
+	/** The view asks for every run of the range, narrowed or not. */
+	readsAll?: boolean;
 	/** Whether it is narrowed by those, and how to undo it. */
 	isNarrowed: boolean;
 	onWiden: () => void;
@@ -80,6 +82,18 @@ export function RunsTool<
 		});
 	};
 	const shown = leftBy(typed);
+	const isNarrowed = typed.trim() !== "" || props.isNarrowed;
+	// what is looked for may be in any part: they are read one after another, to the range's start
+	const { earlier, readsEarlier } = place;
+	const readsOn =
+		(isNarrowed || props.readsAll) &&
+		earlier !== undefined &&
+		!readsEarlier &&
+		!props.problem;
+	// biome-ignore lint/correctness/useExhaustiveDependencies: once for each part.
+	useEffect(() => {
+		if (readsOn) place.readEarlier?.();
+	}, [readsOn, earlier?.before]);
 	return (
 		<ToolPage<Opened<Row>>
 			name={props.name}
@@ -102,7 +116,7 @@ export function RunsTool<
 						</button>
 					)}
 					{props.extra}
-					{runs && (typed.trim() !== "" || props.isNarrowed) && (
+					{runs && isNarrowed && (
 						<LeftOf
 							left={rowsIn(shown)}
 							read={rowsIn(runs)}
@@ -147,7 +161,7 @@ export function RunsTool<
 						{props.children(
 							shown,
 							opened && openKeyOf(opened),
-							shown.length === 0 && runs.length > 0 && (
+							shown.length === 0 && runs.length > 0 && !earlier && (
 								<div className="dt-none" data-testid={`${props.name}-no-match`}>
 									No {props.noun} matches{" "}
 									{typed.trim() ? <b>{typed}</b> : "this filter"}.{" "}
