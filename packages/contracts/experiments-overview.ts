@@ -278,7 +278,8 @@ export interface ConversationThere {
 export interface PlayingStretch {
 	since: string;
 	until?: string;
-	/** Running now, from the moment each reaches the graph: what it opens with. */
+	/** Running now and no case yet, from the moment each reaches the graph: what it opens with. One more run in the thread of a
+	 * case is not among them. */
 	now?: { opens: string }[];
 }
 

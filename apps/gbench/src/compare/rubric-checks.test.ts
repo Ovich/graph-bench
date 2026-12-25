@@ -21,14 +21,14 @@ file("inert", 'export const nodes = "*";\nexport const other = 1;');
 const faultOf = (check: string) =>
 	Compare.checkFault({ recordsFolder: folder }, check);
 
-test("a check's faults before anything is spent: built-in argument, file missing, not loading, not answering, no nodes", () => {
+test("a check's faults before anything is spent: built-in argument, file missing, not loading, not answering, no steps", () => {
 	expect(faultOf("words 45-65")).toBeUndefined();
 	expect(faultOf("words lots")).toContain("words takes a range");
 	expect(faultOf("short")).toBeUndefined();
 	expect(faultOf("absent")).toContain("check absent: none of the bench's");
 	expect(faultOf("broken")).toContain("check broken: does not load:");
 	expect(faultOf("undeclared")).toContain(
-		"check undeclared: declares no nodes",
+		"check undeclared: declares no steps",
 	);
 	expect(faultOf("inert")).toContain(
 		"check inert: its default export is not a function",

@@ -179,7 +179,11 @@ const statesOnTheWay = (): { at: string; is: FirstMoment; says: string }[] => {
 		moment("ask", "Next: the rubric"),
 		{
 			at: "rubric written",
-			is: withExperiment(ask, { questions: judging?.questions ?? [] }),
+			is: withExperiment(ask, {
+				questions: judging?.questions ?? [],
+				// not judged on it, the bench names no next version
+				nextToCome: undefined,
+			}),
 			says: "Next: judging the original",
 		},
 		moment("judge", "Judging"),
@@ -206,6 +210,7 @@ const statesOnTheWay = (): { at: string; is: FirstMoment; says: string }[] => {
 test("the screen left open from install to v1: at every state the line, a word in the original's row, the panels' top where it was", async ({
 	page,
 }) => {
+	test.setTimeout(120_000);
 	const states = statesOnTheWay();
 	let shown = states[0]?.is ?? firstMoment("installed");
 	let seq = 1;

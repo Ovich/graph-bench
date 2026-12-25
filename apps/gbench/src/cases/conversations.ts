@@ -72,11 +72,13 @@ function openingsOf(
 	}));
 }
 
-/** The last stretch the graph was played in, while recording is on; one that is over says when it was. */
+/** The last stretch the graph was played in, while recording is on; one that is over says when it was. `caseRuns`: those a case is
+ * there of already. */
 export function playingStretch(
 	records: Records,
 	{ workOn, cases }: { workOn: WorkOn; cases: ExperimentCases },
 	open: WhileOpen,
+	caseRuns: ReadonlySet<string>,
 ): PlayingStretch | undefined {
 	if (!records.recordings.current()) return undefined;
 	const sources = caseSourcesOf(cases.from) ?? [];
@@ -95,7 +97,13 @@ export function playingStretch(
 				? { since: last.since, until: Math.max(last.until, until) }
 				: { since, until };
 	}
-	const now = its.filter(isGoing);
+	const threadsThere = new Set(
+		its.filter(({ name }) => caseRuns.has(name)).map((run) => run.threadId),
+	);
+	// one more in the thread of a case is that case's
+	const now = its.filter(
+		(run) => isGoing(run) && !(run.threadId && threadsThere.has(run.threadId)),
+	);
 	return (
 		last && {
 			since: new Date(last.since).toISOString(),

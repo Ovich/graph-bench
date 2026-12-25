@@ -26,7 +26,7 @@ import {
 	identifierOf,
 } from "./criterion-name";
 import { IntervalCell } from "./interval-graph";
-import { IntervalHead } from "./interval-tips";
+import { IntervalHead, OnPart } from "./interval-tips";
 import {
 	mainQuestionOf,
 	questionGroupsOf,
@@ -133,6 +133,8 @@ const BESIDE_MARK = 28;
 const replaysOf = ({ went }: Partial<CriterionVerdict> = {}): number =>
 	went ? went.better + went.same + went.worse : 0;
 
+const IN_REPLAYS = "in replays";
+
 /** What a row says of itself while its column's head can't for all of them: in the room the row has under its cell, so that
  * nothing moves as it comes and goes. */
 const RowFoot = (props: { title?: string; children: string }) => (
@@ -161,8 +163,20 @@ export function criterionColumnsOf(
 				.size === 1);
 	const replays = replaysOf(verdicts[0]);
 	const inReplays =
-		isOneCount && replays ? nounOf(replays, "replay") : "in replays";
+		isOneCount && replays ? nounOf(replays, "replay") : IN_REPLAYS;
 	const onCases = isOneCount ? onCasesOf(verdicts[0] ?? { cases: 0 }) : "";
+	/** What each head says once every replay is judged, or said before: no column moves from one to the other. */
+	const onAllCases = onCasesOf({ cases: detail.cases.length });
+	const ofReplays =
+		inReplays === IN_REPLAYS
+			? nounOf(
+					Math.max(
+						0,
+						...verdicts.map((each) => each.replaysAsked ?? replaysOf(each)),
+					),
+					"replay",
+				)
+			: IN_REPLAYS;
 	/** Nothing of it before an answer is in. */
 	const withResult =
 		(cell: (verdict: CriterionVerdict) => ReactNode) =>
@@ -236,10 +250,11 @@ export function criterionColumnsOf(
 			head: (
 				<>
 					Criterion
-					<span className="on-part">
-						{" "}
-						{form === "whole" ? inReplays : onCases || inReplays}
-					</span>
+					{form === "whole" ? (
+						<OnPart room={ofReplays}>{inReplays}</OnPart>
+					) : (
+						<OnPart room={onAllCases}>{onCases || inReplays}</OnPart>
+					)}
 				</>
 			),
 			...(form === "whole" ? {} : { title: inReplays }),
@@ -314,7 +329,7 @@ export function criterionColumnsOf(
 			key: "interval",
 			head: (
 				<IntervalHead
-					{...(form === "whole" && onCases ? { on: onCases } : {})}
+					{...(form === "whole" ? { on: onCases, room: onAllCases } : {})}
 				/>
 			),
 			fills: true,

@@ -18,8 +18,18 @@ import {
 	resultOf,
 } from "./verdict-figures";
 
-/** The column's head: how its graph is read, and `on 8 of 12 cases`, what it rests on. */
-export const IntervalHead = ({ on }: { on?: string }) => (
+/** What a column's head says after its name, in the room of what it says at another moment. */
+export const OnPart = (props: { room: string; children: string }) => (
+	<>
+		{" "}
+		<span className="on-part xp-room" data-room={props.room}>
+			{props.children}
+		</span>
+	</>
+);
+
+/** The column's head: how its graph is read, and `on 8 of 12 cases`, what it rests on; nothing yet, its room alone. */
+export const IntervalHead = (props: { on?: string; room?: string }) => (
 	<>
 		<Explained
 			says={
@@ -47,7 +57,7 @@ export const IntervalHead = ({ on }: { on?: string }) => (
 		>
 			Confidence interval
 		</Explained>
-		{on && <span className="on-part"> {on}</span>}
+		{props.room && <OnPart room={props.room}>{props.on ?? ""}</OnPart>}
 	</>
 );
 
