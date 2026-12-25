@@ -11,7 +11,7 @@ export const SPENDING_CAP_KEY = "spending_cap";
 export const SPENT_ON_DROPPED_KEY = "spent_on_dropped";
 /** The last upgrade that dropped the experiments made before it: when, formats, how many, the copy (ExperimentsDropped). */
 export const EXPERIMENTS_DROPPED_KEY = "experiments_dropped";
-/** And those paid with nothing kept: replays that failed, runs with recording off. */
+/** And those paid with nothing kept: replays that failed. */
 export const SPENT_UNKEPT_KEY = "spent_unkept";
 /** When `purge --all` last counted the budget's spend from nothing again. */
 export const SPEND_RESET_KEY = "spend_reset";
@@ -32,5 +32,3 @@ export const LINE_MARKS = {
 	/** When `gbench judge` last told its agent to stop (nothing left, or a stop), epoch ms: one that asked since is still in its loop. */
 	judgeEnded: "judge_ended_at",
 } as const;
-/** What a graph's last run with recording off cost, by graph: what its next one may. */
-export const UNKEPT_RUN_KEY = "unkept_run";

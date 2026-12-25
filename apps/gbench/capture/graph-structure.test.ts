@@ -11,7 +11,6 @@ const drawnBy = async (runs: string) => {
 		"python",
 		`import asyncio, glob, json, os
 os.environ["GBENCH_CAPTURE_DIR"] = os.getcwd()
-open("recording", "w").close()
 from typing import TypedDict
 from langgraph.graph import START, StateGraph
 class Topic(TypedDict, total=False):

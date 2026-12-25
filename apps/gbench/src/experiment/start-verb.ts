@@ -182,11 +182,7 @@ async function started(
 			...(ended
 				? [`  ${experimentAddress(ended.n)} ends, its results kept`]
 				: []),
-			...(conversations
-				? []
-				: [
-						`  no case yet, recording is ${records.recordings.current() ? "on" : "off"}`,
-					]),
+			...(conversations ? [] : ["  no case yet"]),
 			...(conversations
 				? []
 				: lackingTexts(lacking).map((each) => `  ${each}`)),

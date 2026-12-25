@@ -124,7 +124,7 @@ for (const [name, program] of [
 
 test("from source without the flag, where bun already read the .env: refused with the line to run, nothing started", () => {
 	const { run } = project();
-	const refused = run(["bun", entry], "record", "on");
+	const refused = run(["bun", entry], "record");
 	expect(refused.exit).toBe(2);
-	expect(refused.text).toContain(`bun --no-env-file ${entry} record on`);
+	expect(refused.text).toContain(`bun --no-env-file ${entry} record`);
 });

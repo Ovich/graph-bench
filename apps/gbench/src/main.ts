@@ -484,10 +484,10 @@ async function answerOf(
 				address,
 				command: command.command,
 			},
-			(args) =>
+			() =>
 				Instance.call(folder, "record", {
 					verb: "record",
-					args,
+					args: [],
 					flags: {},
 					folder,
 				}),

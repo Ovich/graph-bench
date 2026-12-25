@@ -1,5 +1,5 @@
 // A whole graph's cases (store-capture §3, §3a, §6): all of its pool, narrowed by `cases: { from, tags }`,
-// each an invocation kept while recording was on, replayed as its input on a new thread on a private store seeded as it
+// each an invocation the hook kept, replayed as its input on a new thread on a private store seeded as it
 // started. What a replay can't reproduce is told per case, never silently.
 import {
 	type CasesFromPool,

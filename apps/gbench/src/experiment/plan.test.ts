@@ -347,8 +347,8 @@ test("nothing recorded yet: every fault of the file is told all the same, and on
 	shop.write(file);
 	const right = await shop.start();
 	expect(right.exit).toBe(0);
-	expect(right.text).toContain("\n  no case yet, recording is on\n");
-	expect(right.next).toEqual(["play the app: recording is on"]);
+	expect(right.text).toContain("\n  no case yet\n");
+	expect(right.next).toEqual(["play the app"]);
 });
 
 test("what would stop to ask the person: the rules Claude Code lacks, from its settings; none where it asks nothing; git only for the work folder, only what making a version needs (T72, T72b)", async () => {

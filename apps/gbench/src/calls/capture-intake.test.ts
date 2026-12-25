@@ -234,7 +234,7 @@ test("a captured JSON body, no stream, is read as the same message and shown not
 	expect(detail?.stopReason).toBe("end_turn");
 });
 
-test("retention at the start deletes what is older than the folder's days, and what is read later is held to it", () => {
+test("retention at the start deletes the calls no run holds older than the folder's days", () => {
 	const { records, intake, file } = folderWith();
 	const old = NOW - 8 * 86_400_000;
 	writeFileSync(
@@ -244,25 +244,11 @@ test("retention at the start deletes what is older than the folder's days, and w
 			...callLines(11, 2, NOW - 1000, tagsOf("think")),
 		].join("\n")}\n`,
 	);
-	expect(
-		Calls.captured.readNow(records, {
-			...intake,
-			clock: () => new Date(old + 86_400_000),
-		}),
-	).toBe(2);
-	const intakeStarted = Calls.captured.startIntake(records, intake);
-	intakeStarted.stop();
+	expect(Calls.captured.readNow(records, intake)).toBe(2);
+	Calls.captured.startIntake(records, intake).stop();
 	expect(
 		records.captured.ofRun("lg-run-1").map((c) => c.id.split("@")[0]),
 	).toEqual(["11-2"]);
-
-	writeFileSync(join(intake.folder, "retention-days"), "1\n");
-	writeFileSync(
-		file(12),
-		`${callLines(12, 1, NOW - 2 * 86_400_000, tagsOf("think")).join("\n")}\n`,
-	);
-	expect(Calls.captured.readNow(records, intake)).toBe(0);
-	Calls.captured.startIntake(records, intake).stop();
 	writeFileSync(join(intake.folder, "retention-days"), "0\n");
 	Calls.captured.startIntake(records, intake).stop();
 	expect(records.captured.count()).toBe(0);

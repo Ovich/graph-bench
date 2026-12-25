@@ -178,7 +178,6 @@ test("a slow-starting run is recorded from its Content-Location before its first
 	servers.push(server);
 	const { records, runs } = runsOn(server.url);
 	const started = await runs.start("g", {}, {});
-	expect(started.recorded).toBe(true);
 	const recorded = records.runs.get(started);
 	expect(server.held.runs.has(recorded?.runId ?? "")).toBe(true);
 	expect(recorded?.status).toBe("running");

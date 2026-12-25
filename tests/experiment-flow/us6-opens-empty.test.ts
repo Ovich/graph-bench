@@ -74,7 +74,7 @@ agent:
 				const opened = await gbench("start", "experiment.yaml");
 				expect(opened.code).toBe(0);
 				expect(opened.out).toContain("exp:1 opened · measured from ");
-				expect(opened.out).toContain("no case yet, recording is on");
+				expect(opened.out).toContain("no case yet");
 				expect(opened.out).toContain("no rubric yet");
 
 				for (const [at, words] of ["Hello", "Good evening"].entries()) {

@@ -21,7 +21,7 @@ import type {
 import { GBENCH_VERSION } from "../lib/version";
 import { Recording, recordVerbWith } from "../recording";
 import { Records } from "../records";
-import { findVerb, Runs, resumeVerb, runVerb, waitVerb } from "../runs";
+import { findVerb, resumeVerb, runVerb, waitVerb } from "../runs";
 import { storeCaptureStatusOf } from "./cli-status";
 import { purgeVerb } from "./purge-verb";
 import { showAnyVerb } from "./verb-forms";
@@ -78,7 +78,7 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 	lab: labVerb,
 	resend: resendVerb,
 	purge: purgeVerb,
-	record: recordVerbWith(Runs.cutRecording, stepCasesSaid),
+	record: recordVerbWith(stepCasesSaid),
 	find: findVerb,
 	// an experiment's verbs: the versions in their words, answers and said lines numbered as the experiment numbers them
 	start: inOwnNumbers(startVerb),

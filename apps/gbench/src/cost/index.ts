@@ -40,7 +40,6 @@ export {
 	countPurged,
 	countSpendFromNothing,
 	countUnkept,
-	countUnkeptRun,
 	forgetEndedRunDollars,
 	holdRunEstimate,
 	priceItText,
@@ -52,7 +51,6 @@ export {
 	type UnpricedModels,
 	unpricedModelsOf,
 } from "./spending-cap";
-export { streamDollars } from "./stream-dollars";
 
 /** The shipped table with the project's rows over it; doctor hands only the folder. */
 function table(context: {

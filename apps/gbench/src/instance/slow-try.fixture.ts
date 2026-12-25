@@ -25,7 +25,7 @@ shop.write(
 		),
 );
 await shop.judged(shop.start());
-// all played, recording off: at rest, the page says the round that ended
+// all run: at rest, the page says the round that ended
 if (flags.includes("more")) shop.context.records.recordings.stop();
 
 const { sender } = shop.ways;

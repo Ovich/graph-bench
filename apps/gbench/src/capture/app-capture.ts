@@ -11,7 +11,6 @@ import {
 import { join } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { Calls } from "../calls";
-import { RECORD_ON_LINE } from "../lib/command-lines";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
 import { PTH_FILE_NAME } from "./capture-plan";
 import { isOkGiven, NOTHING_WRITTEN, whatCaptureDoes } from "./capture-text";
@@ -85,7 +84,7 @@ function nodeLines(
 const commonLines = (captureFolder: string) => [
 	`records: ${captureFolder}`,
 	'name a graph in the bench: pass { metadata: { graph_id: "<name>" } } when you invoke it; unnamed runs show under app',
-	"recording: calls are kept only while recording is on; calls before gbench record on are not kept",
+	"its runs are kept whenever it runs so, the bench running or not",
 ];
 
 const answerOf = (
@@ -228,6 +227,6 @@ export async function appCaptureAnswer(
 		EXIT.done,
 		lines,
 		{ on: request.mode === "on", app: true, captureFolder },
-		request.mode === "on" ? [RECORD_ON_LINE] : ["gbench capture on"],
+		request.mode === "on" ? [] : ["gbench capture on"],
 	);
 }

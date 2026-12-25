@@ -2,13 +2,7 @@
 // that carries a fake key against a local stub; the record is read back, and the key must be nowhere in it.
 // It is what `capture --dry-run` prints and what `doctor` states as `key redacted`.
 import { execFile } from "node:child_process";
-import {
-	mkdtempSync,
-	readdirSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -138,7 +132,6 @@ export async function redactionSelfTest(
 		return { kind: "not-run", why: "no Python environment answered" };
 	const captured = mkdtempSync(join(tmpdir(), "gbench-capture-test-"));
 	// recording#D5: the hook keeps a call only with the Record switch's flag in its folder
-	writeFileSync(join(captured, "recording"), "on\n");
 	// a hook does nothing under CI (D25), and this test is the hook
 	const { CI: _ci, NODE_OPTIONS: _options, ...inherited } = process.env;
 	const env = { ...inherited, GBENCH_CAPTURE_DIR: captured };

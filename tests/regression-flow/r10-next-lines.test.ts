@@ -17,7 +17,7 @@ const skipped = !process.env.GBENCH_STUB
 const session = regressionSession();
 afterAll(() => session.stop(), STEP_LIMIT_MS);
 
-const ENDS_THE_WALK = /^gbench (--stop|purge|record off|capture (on|off))\b/;
+const ENDS_THE_WALK = /^gbench (--stop|purge|capture (on|off))\b/;
 
 test.skipIf(skipped !== undefined)(
 	skipped
@@ -27,7 +27,6 @@ test.skipIf(skipped !== undefined)(
 		const { gbench } = session;
 		const said = [
 			await gbench("attach", url as string),
-			await gbench("record", "on"),
 			await gbench(
 				"run",
 				"agent_js",

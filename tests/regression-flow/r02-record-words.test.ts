@@ -1,5 +1,5 @@
-// C1 checklist step 2: `record -- <serve>` turns recording on; after the app ends recording stays on, said
-// "(no hooked app running)"; a restart is the same line; `record off` turns it off. The JS example copied into the
+// C1 checklist step 2: under `record -- <serve>` the line says since when runs are kept; after the app ends it
+// adds "(no hooked app running)"; a restart is the same line. The JS example copied into the
 // session's folder, its node_modules linked, served on the stand-in ($0) at a free port; each record stopped by its tree.
 import { afterAll, expect, test } from "bun:test";
 import { spawn, spawnSync } from "node:child_process";
@@ -49,7 +49,7 @@ async function until(what: string, check: () => Promise<boolean>) {
 test.skipIf(skipped !== undefined)(
 	skipped
 		? `step 2: skipped, ${skipped}`
-		: "step 2: recording on under the app, on after it ended and over its restart, off by record off",
+		: "step 2: runs kept under the app, after it ended and over its restart, each said",
 	async () => {
 		const { folder, gbench } = session;
 		for (const each of [
@@ -110,11 +110,11 @@ test.skipIf(skipped !== undefined)(
 			);
 		const first = record();
 		await until("the app under record", answers);
-		expect((await gbench("record")).out).toMatch(/^recording on /m);
+		expect((await gbench("record")).out).toMatch(/^runs of .* kept /m);
 		stopTree(first);
 		await until("the app ended", async () => !(await answers()));
 		const after = await gbench("record");
-		expect(after.out).toMatch(/^recording on /m);
+		expect(after.out).toMatch(/^runs of .* kept /m);
 		expect(after.out).toContain("(no hooked app running)");
 		const again = record();
 		await until("the app restarted under record", answers);
@@ -123,9 +123,6 @@ test.skipIf(skipped !== undefined)(
 		);
 		stopTree(again);
 		await until("the app ended again", async () => !(await answers()));
-		expect((await gbench("record", "off")).code).toBe(0);
-		const off = await gbench("record");
-		expect(off.out).toMatch(/^recording: off/m);
 	},
 	STEP_LIMIT_MS,
 );

@@ -57,7 +57,6 @@ async function appRecorded({ outputs = true } = {}) {
 		join(captureDir, "hook.json"),
 		JSON.stringify({ servedGraphs: ["intake_js", "profile_reading_js"] }),
 	);
-	writeFileSync(join(captureDir, "recording"), "on\n");
 	const ran = await runIntakeApp(standIn.url, ["invocations=2"], {
 		captureDir,
 		isVersionServer: false,

@@ -134,8 +134,10 @@ def _capture_is_on():
         pass
     try:
         _capture["folder"] = capture_dir
-        if os.environ.get("CI"):
-            _write_status("load", inactive="CI", cwd=os.getcwd())
+        # a version's server: its replays are kept by the bench itself, its other runs by nobody
+        inactive = "CI" if os.environ.get("CI") else "a version's server" if os.environ.get("GBENCH_STORE_SEEDS") else None
+        if inactive:
+            _write_status("load", inactive=inactive, cwd=os.getcwd())
             return False
         atexit.register(lambda: _capture["file_started"] and _write_status("exit", calls=_counts["captured"]))
         _write_status("load", runtime="python " + sys.version.split()[0], cwd=os.getcwd(), argv=sys.argv[:2])
@@ -143,14 +145,6 @@ def _capture_is_on():
     except Exception as error:
         _write_status("load", inactive=f"hook error: {error!r}", cwd=os.getcwd())
     return _capture["on"]
-
-
-def _recording():
-    """recording#D5: the bench's Record switch, a flag file in the capture folder, read before each model call."""
-    try:
-        return os.path.exists(os.path.join(os.environ.get("GBENCH_CAPTURE_DIR", ""), "recording"))
-    except Exception:
-        return False
 
 
 def _make_capture_folder(capture_dir):
@@ -394,7 +388,7 @@ def _patch_transports(httpx):
 
     def start_record(request):
         try:
-            if _is_model_call(request.url.host, request.url.path) and _capture_is_on() and _recording():
+            if _is_model_call(request.url.host, request.url.path) and _capture_is_on():
                 tags = _langgraph_tags()
                 if _inside_graph_run(tags):
                     return CallRecord(httpx.__name__, request, tags)
@@ -499,7 +493,7 @@ def _tell_structure(graph, name):
 def _structure_due(graph, config):
     """Once per process and graph, for a run no server started: drawn on a thread beside the run, which never waits for it."""
     try:
-        if not (_capture_is_on() and _recording()):
+        if not _capture_is_on():
             return
         given = {**(getattr(graph, "config", None) or {}), **(config or {})}
         metadata, configurable = given.get("metadata") or {}, given.get("configurable") or {}

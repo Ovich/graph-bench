@@ -99,7 +99,7 @@ test("start tells a placeholder that resolved to nothing, the default seed taken
 
 test("record's pool line tells it under its graph", async () => {
 	const { records, folder } = poolWithSeedMisses();
-	const said = await recordVerbWith(Runs.cutRecording, stepCasesSaid)(
+	const said = await recordVerbWith(stepCasesSaid)(
 		{ folder, clock: () => new Date(NOW), authHeader: undefined, records },
 		{ verb: "record", args: [], flags: {}, folder: "" },
 	);

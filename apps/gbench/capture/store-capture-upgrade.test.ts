@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Calls } from "../src/calls";
-import { RECORDING_FLAG_FILE, Recording } from "../src/recording";
+import { Recording } from "../src/recording";
 import { Records } from "../src/records";
 import { Runs } from "../src/runs";
 import { runIntakeApp, type StandIn, startStandIn } from "./capture-harness.ts";
@@ -19,7 +19,7 @@ beforeAll(async () => {
 afterAll(() => standIn.stop());
 
 test(
-	"recording on in the main checkout since before hook.json, the instance in a worktree: its tick writes main's hook.json, a hooked run there gives invoke and store lines and a pool entry",
+	"a main checkout recorded since before hook.json, the instance in a worktree: its tick writes main's hook.json, a hooked run there gives invoke and store lines and a pool entry",
 	async () => {
 		const home = mkdtempSync(join(tmpdir(), "gbench-upgrade-"));
 		const main = join(home, "main");
@@ -34,13 +34,12 @@ test(
 				},
 			}),
 		);
-		// the instance's records are the worktree's; main records since before the upgrade: its flag, no hook.json
+		// the instance's records are the worktree's; main records since before the upgrade: no hook.json
 		const records = Records.open(worktree, { home, clock });
 		const mainRecords = Records.at(records, main);
 		mainRecords.recordings.start();
 		const { captureFolder } = mainRecords.project;
 		mkdirSync(captureFolder, { recursive: true });
-		writeFileSync(join(captureFolder, RECORDING_FLAG_FILE), "on\n");
 		expect(existsSync(join(captureFolder, "hook.json"))).toBe(false);
 
 		// the instance's own intake tick
@@ -68,7 +67,7 @@ test(
 );
 
 test(
-	"no hook.json while recording: the hook keeps no entry and says it is idle, once, and why",
+	"no hook.json: the hook keeps no entry and says it is idle, once, and why",
 	async () => {
 		const run = await runIntakeApp(standIn.url, [], { hookSettings: null });
 		expect(run.exitCode).toBe(0);

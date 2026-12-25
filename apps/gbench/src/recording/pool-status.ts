@@ -77,7 +77,7 @@ function unkeptWhyOf(records: Records, graph: string, runs: number): string {
 	if (capture.storeIdle) return `store capture idle: ${capture.storeIdle}`;
 	return capture.kind === "off"
 		? "its server runs without the capture hook"
-		: "no invocation of it reached the hook while recording";
+		: "no invocation of it reached the hook";
 }
 
 /** `documents 12 · profile_writes 0`: each namespace the graph's seeds hold, at its largest. */
@@ -122,18 +122,13 @@ function codesOf(pool: readonly Pooled[]): string {
 const isLoadedNow = (hook: string | null): boolean =>
 	hook !== null && !isAnotherBuildsHook(hook);
 
-/** The capture hooks' errors since the open recording began, every one kept when none is open (T101): never only in a
- * capture file; those of the hook loaded now apart from an older hook's (an error from before an upgrade never counts as
- * now's). */
-export function hookErrorsOf(records: {
+/** The capture hooks' errors since the bench before this one stopped (T101): never only in a capture file; those of the
+ * hook loaded now apart from an older hook's (an error from before an upgrade never counts as now's). */
+export const hookErrorsOf = (records: {
 	hookStatuses: Records["hookStatuses"];
-	recordings: Pick<Records["recordings"], "current">;
-}): HookErrorsSplit {
-	return records.hookStatuses.errorsSince(
-		records.recordings.current()?.startedAt,
-		isLoadedNow,
-	);
-}
+	recordings: Pick<Records["recordings"], "keptSince">;
+}): HookErrorsSplit =>
+	records.hookStatuses.errorsSince(records.recordings.keptSince(), isLoadedNow);
 
 /** The lines the hooks' errors are said in, for `record` (the advice for doctor): now's, then an older hook's folded. */
 function hookErrorLines(

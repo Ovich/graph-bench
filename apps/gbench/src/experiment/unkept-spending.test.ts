@@ -1,12 +1,10 @@
-// What is paid with nothing of it kept: a replay that never came back, a run with recording off. Each counts on
+// What is paid with nothing of it kept: a replay that never came back. It counts on
 // the budget.
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { budgetVerb, spendingOf } from "../cost";
 import { purgeVerb } from "../instance/purge-verb";
 import { ReplayEnded, type ReplayTarget } from "../replay";
 import { replayOnce } from "../replay/replay-once";
-import { FolderRuns } from "../runs/folder-runs";
-import { runVerb } from "../runs/run-verbs";
 import { MODEL, recordConversations, shopWith } from "./shop.fixture";
 
 setDefaultTimeout(20_000);
@@ -118,35 +116,6 @@ test("a replay's cost counts though it never came back; the others are judged, a
 	expect(shop.sent).toHaveLength(sentBefore + 3);
 });
 
-test("a run with recording off counts on the budget, and the next is held to it", async () => {
-	runsEnd = "";
-	const { records, context } = shopWith({ dollars: 0.8 });
-	records.recordings.stop();
-	records.servers.upsert({ url, language: "js", state: "up" });
-	records.graphs.upsert({ graphId: "shop", url, language: "js", state: "up" });
-	const held: Promise<unknown>[] = [];
-	const runs = new FolderRuns(records, {
-		...context,
-		holdFor: (work) => held.push(work),
-	});
-	const before = records.runs.list({ limit: 100 }).length;
-	expect((await runs.start("shop", {}, {})).recorded).toBe(false);
-	await Promise.all(held);
-	expect(records.runs.list({ limit: 100 })).toHaveLength(before);
-	expect(spendingOf(records)?.spent.recordings).toBeCloseTo(0.5);
-	const refused = await runVerb(context, {
-		verb: "run",
-		args: ["shop"],
-		flags: { background: true },
-		folder: context.folder,
-		inputText: "{}",
-	});
-	expect(refused.exit).toBe(2);
-	expect(refused.text).toContain(
-		"over the project's budget: a run of shop (priced as its last run gbench started, not kept)",
-	);
-});
-
 test("recordings purged for their age still count on the budget; everything purged, in the person's words, starts it anew", async () => {
 	const { records, context } = shopWith();
 	recordConversations(records, 3, { first: 20 });
@@ -158,7 +127,7 @@ test("recordings purged for their age still count on the budget; everything purg
 	const purge = (flags: Record<string, string | boolean>) =>
 		purgeVerb(later, { verb: "purge", args: [], flags, folder: "" });
 	expect((await purge({ "older-than": "1d" })).text).toContain(
-		"removed 1 recording (15 runs, 0 labs)",
+		"(15 runs, 0 labs)",
 	);
 	expect(spent()).toEqual(before);
 	expect((await purge({ all: true, ok: "delete it all" })).exit).toBe(0);

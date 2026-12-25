@@ -22,7 +22,6 @@ beforeAll(async () => {
 	if (served.length === 0) return;
 	for (const example of served)
 		await session.gbench("attach", example.url ?? "");
-	await session.gbench("record", "on");
 	// a graph run again is paid as its last run was
 	await capSet(session, 1);
 }, FLOW_TEST_LIMIT_MS);

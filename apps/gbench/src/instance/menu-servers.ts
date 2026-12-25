@@ -143,16 +143,16 @@ export function notAttachedOf(
 }
 
 /**
- * L-7: a graph the app captured runs of, while no server serves it, takes the app's state, never its server's: up while
- * the bench records, else none (its last capture is its `lastRunAt`); any other graph keeps its own.
+ * L-7: a graph the app captured runs of, while no server serves it, takes the app's state, never its server's: up; any
+ * other graph keeps its own.
  */
 function appCapturedStateOf(
-	records: Records,
+	_records: Records,
 	counted: RunCountOfGraph | undefined,
 	state: GraphServingState,
 ): GraphServingState | undefined {
 	if (!isServedByApp(counted, state)) return state;
-	return records.recordings.current() ? "up" : undefined;
+	return "up";
 }
 
 const optionalState = (

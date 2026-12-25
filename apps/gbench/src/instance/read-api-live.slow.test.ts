@@ -13,7 +13,6 @@ import {
 	cacheResponse,
 	callsResponse,
 	costResponse,
-	recordingsResponse,
 	runsResponse,
 	stateOf,
 } from "./read-api";
@@ -192,9 +191,6 @@ test.skipIf(process.env.GBENCH_SLOW !== "1")(
 				),
 			);
 			const runParams = { graphId: opened.graphId, run: opened.name };
-			const [newestRecording] = (await recordingsResponse(records).json()) as {
-				id: number;
-			}[];
 			const routes: Record<string, () => Response | unknown> = {
 				state: () =>
 					stateOf({
@@ -207,11 +203,6 @@ test.skipIf(process.env.GBENCH_SLOW !== "1")(
 					runsResponse(
 						records,
 						new URL(`http://bench/api/runs?graph=${opened.graphId}`),
-					),
-				picker: () =>
-					runsResponse(
-						records,
-						new URL(`http://bench/api/runs?recording=${newestRecording?.id}`),
 					),
 				"run calls": () => callsResponse(records, runParams),
 				"run cache": () =>

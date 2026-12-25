@@ -148,7 +148,7 @@ test("a root whose stream threw closes as error; its nested run, running with it
 	expect(nested?.endedAt).toBe(new Date(NOW - 900 + 9).toISOString());
 });
 
-test("a root whose process ends before its root_ended line closes as error, even read by a later instance", () => {
+test("a root whose process ends before its root_ended line is cut, even read by a later instance", () => {
 	const capture = liveCapture();
 	capture.start();
 	capture.write(rootInvoke, callOf(1, NOW - 900));
@@ -157,7 +157,7 @@ test("a root whose process ends before its root_ended line closes as error, even
 	capture.processEnds();
 	capture.read();
 	const [root] = capture.records.runs.list({ graphId: "intake", limit: 1 });
-	expect(root?.status).toBe("error");
+	expect(root?.status).toBe("cut");
 	expect(root?.error).toBe(Runs.PROCESS_ENDED_WORDS);
 	expect(root?.endedAt).toBe(new Date(NOW - 900 + 9).toISOString());
 });

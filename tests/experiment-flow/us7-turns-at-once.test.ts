@@ -48,7 +48,6 @@ for (const example of servedExamples) {
 			try {
 				await gbench("attach", server.url);
 				await capSet({ gbench }, 1);
-				expect((await gbench("record", "on")).code).toBe(0);
 				const made = await Promise.all(
 					PEOPLE.map(async (person) => {
 						const { thread_id: threadId } = await Threads.create(server);

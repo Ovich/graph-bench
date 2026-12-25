@@ -101,13 +101,13 @@ A full walk splits the groups among two or three verifiers, each walking CLI and
 
 ## F-record-server: record a served graph
 
-- **Covers:** `record --ok '<words>' -- <serve>`, `record off`, the page's Record switch and its line; a Python graph's store.
+- **Covers:** `record -- <serve>`, the page's line of what is kept; a Python graph's store.
 - **Env:** prepared · **Fixtures:** store-record, store-py.
 - **Steps:**
-  1. `gbench record` alone: its line. Then on the page: the switch, its words on hover, the line at the menu's foot.
-  2. Turn recording off and on from the CLI, then from the page; watch each side from the other.
+  1. `gbench record` alone: its line. Then on the page: the line at the menu's foot.
+  2. Stop the bench, run the app once, start the bench: the run is there with its own times.
   3. `gbench show <store-py> --store`, `doctor` and `gbench record` on the Python server serving `dev_store_py`.
-- **Judge:** C1 2, 12, 13: the words are shown; the switch says on hover how long it has recorded and since when, an app that doesn't run is said at the menu's foot, and its POST answers 200; a change on one side shows on the other within a poll, never one poll of disagreement. `dev_store_py` proves the Python gap is said: store capture is the Node hook's alone, so `doctor`, `record` and `show --store` say plainly that a Python graph's store is not captured, never an empty store view as if nothing was read.
+- **Judge:** C1 2, 12, 13: an app that doesn't run is said at the menu's foot, the CLI's words and the page's the same. `dev_store_py` proves the Python gap is said: store capture is the Node hook's alone, so `doctor`, `record` and `show --store` say plainly that a Python graph's store is not captured, never an empty store view as if nothing was read.
 - **Surfaces:** `apps/gbench/src/recording/**`, `apps/gbench/src/capture/**`, `apps/gbench/capture/**`, `apps/gbench/src/records/recordings-records.ts`, `apps/gbench/src/records/hook-statuses.ts`, `apps/gbench/src/instance/control-api.ts`, `apps/page/src/recording/**`, `examples/py-graph/src/dev/store.py`
 - **Scripted:** `tests/regression-flow/r02-record-words.test.ts`
 
@@ -119,7 +119,7 @@ A full walk splits the groups among two or three verifiers, each walking CLI and
   1. Bare `gbench` and `show <app-intake>`: the record wrapper, the pure graph called from a node, put then get.
   2. Ask the setup seat to end the app: on CLI and page.
   3. Ask it to start the app again.
-- **Judge:** C1 2: after the app ends recording stays on, said "(no hooked app running)"; a restart needs no new yes; `record off` withdraws the words. Activity does not say "restarting…" when the app ends.
+- **Judge:** C1 2: after the app ends runs are still kept, said "(no hooked app running)"; a restart needs no yes. Activity does not say "restarting…" when the app ends.
 - **Surfaces:** `apps/gbench/src/capture/app-*.ts`, `apps/gbench/src/runs/app-runs.ts`, `apps/gbench/src/recording/**`, `apps/gbench/capture/**`, `examples/js-graph/scripts/intake-app.ts`, `apps/page/src/recording/**`
 - **Scripted:** `tests/regression-flow/r02-record-words.test.ts`
 
