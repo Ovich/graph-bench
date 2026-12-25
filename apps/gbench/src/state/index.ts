@@ -27,18 +27,15 @@ function turnOfText(typed: string): number | undefined {
 	return turn === undefined ? undefined : Number(turn);
 }
 
-/** Why a run by the app has no step kept (T83): what its hook said, or a hook that keeps none; none for another's. */
-function noStepsWhyOf(records: RecordsReader, run: RunRef): string | undefined {
+/** Why a run by the app has no step kept (T83): what its hook said, or that it kept none. */
+function noStepsWhyOf(records: RecordsReader, run: RunRef) {
 	const row = records.runs.get(run);
-	if (row?.startedBy !== APP_STARTED_BY) return undefined;
-	const said = records.entries.stepsOutOf(row.runId);
-	return said
-		? `a run from the app, its steps not recorded: ${said}`
-		: "a run from the app: the hook keeps its calls and store, not its state";
+	if (row?.startedBy !== APP_STARTED_BY) return {};
+	const why =
+		records.entries.stepsOutOf(row.runId) ??
+		"the hook keeps its calls and store, not its state";
+	return { noCheckpointsWhy: `a run from the app: ${why}` };
 }
-
-/** The runs read over one source: near ones are often of one thread, and share their values. */
-const RUNS_A_SOURCE = 50;
 
 export const State = {
 	steps: (context: StateContext, run: RunRef, filter?: StepFilter) =>
@@ -70,33 +67,28 @@ export const State = {
 	/** The State tool's view of a run and its thread (graph-bench-state#D11); undefined for a run not recorded. */
 	view: (context: StateContext, run: RunRef) =>
 		StateView.of(stateSourceOf(context), run),
-	/** Many runs' states, each without its thread's other runs and every cost: a range's rows, their values whole. */
-	ofRuns: (context: { records: RecordsReader }) => {
-		const sourceNow = () => ({
-			...runStateSourceOf(context),
-			marksOnly: true as const,
-		});
-		let source = sourceNow();
-		let read = 0;
-		return async (run: RunFacts, pause: Pause) => {
-			// what a source has read is held as long as it is
-			if (++read % RUNS_A_SOURCE === 0) source = sourceNow();
-			// the two longest pieces, each kept by the source for the reading below
-			source.checkpoints(run);
-			await pause();
-			StateReading.steps(source, run);
-			await pause();
-			return StateView.aloneOf(source, run, () => {
-				const row = context.records.runs.get(run);
-				return row
-					? {
-							input: context.records.entries.inputOf(row),
-							values: row.values,
-							stepsOut: context.records.entries.stepsOutOf(row.runId),
-						}
-					: {};
-			});
-		};
+	/** One run's state, its thread's other runs and every cost left out: a range's row, its values whole. */
+	ofRun: async (
+		context: { records: RecordsReader },
+		run: RunFacts,
+		pause: Pause,
+	) => {
+		const source = { ...runStateSourceOf(context), marksOnly: true as const };
+		// the two longest pieces, each kept by the source for the reading below
+		const hasSteps = source.checkpoints(run).length > 0;
+		await pause();
+		StateReading.steps(source, run);
+		await pause();
+		const row = hasSteps ? undefined : context.records.runs.get(run);
+		return StateView.aloneOf(
+			source,
+			run,
+			row && {
+				input: context.records.entries.inputOf(row),
+				values: row.values,
+				stepsOut: context.records.entries.stepsOutOf(row.runId),
+			},
+		);
 	},
 	/** A graph's channels as declared, each its address; none where its schema was never read. */
 	channels: (context: { records: RecordsReader }, graphId: string) =>
@@ -113,7 +105,8 @@ export const State = {
 		) =>
 			StateAnswers.steps(context, stateSourceOf(context), run, {
 				...options,
-				noCheckpointsWhy: noStepsWhyOf(context.records, run),
+				// T83: an app's run is made from the hook's lines
+				...noStepsWhyOf(context.records, run),
 			}),
 		changed: (
 			context: StateContext,

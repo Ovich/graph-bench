@@ -289,7 +289,7 @@ test("a task's calls, priced for its estimate, are its own level's: a call of th
 	).toEqual([deep]);
 });
 
-test("an app's run on a thread that goes on: its first step was written by the graph's entry; a value the capture left out is refused", () => {
+test("an app's run on a thread that goes on: its first step was written by the graph's entry", () => {
 	const drafts = (msg: string) =>
 		casesOfRun(
 			{
@@ -306,7 +306,4 @@ test("an app's run on a thread that goes on: its first step was written by the g
 	expect(drafts("hi").cases).toMatchObject([
 		{ asNode: "__start__", input: { msg: "hi" }, calls: 1 },
 	]);
-	const { cases, refused } = drafts("<redacted>");
-	expect(cases).toEqual([]);
-	expect(refused[0]?.why).toContain("secret-shaped");
 });

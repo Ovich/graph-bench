@@ -44,12 +44,10 @@ export function runStateSourceOf(context: {
 	records: RecordsReader;
 }): StateSource {
 	const { records } = context;
-	// a run begins with what its thread's run before ended with: each value read once
-	const held = new Map<string, unknown>();
 	return {
 		isSameChannel,
 		checkpoints: readOnce(runKey, (run) =>
-			records.state.checkpointsOf(run, true, held).map(
+			records.state.checkpointsOf(run, true).map(
 				(row): CheckpointState => ({
 					checkpointId: row.checkpointId,
 					parentId: row.parentId ?? null,
@@ -62,7 +60,7 @@ export function runStateSourceOf(context: {
 			),
 		),
 		tasks: readOnce(runKey, (run) =>
-			records.state.tasksOf(run, true, held).map(
+			records.state.tasksOf(run, true).map(
 				(row): TaskState => ({
 					taskId: row.taskId,
 					namespace: row.namespace,
@@ -73,7 +71,7 @@ export function runStateSourceOf(context: {
 				}),
 			),
 		),
-		schemas: readOnce(String, (graphId: string): GraphSchemas | undefined => {
+		schemas: (graphId): GraphSchemas | undefined => {
 			const held = records.state.schemasOf(graphId);
 			return held
 				? {
@@ -82,7 +80,7 @@ export function runStateSourceOf(context: {
 						output_schema: held.outputSchema,
 					}
 				: undefined;
-		}),
+		},
 		runsOfThread: readOnce(threadKey, (thread) =>
 			records.runs.factsOfThread(thread).map((run) => ({
 				...run,

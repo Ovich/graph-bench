@@ -52,11 +52,13 @@ const waitingStatus = [];
 let dayFile;
 const statusSoFar = new Map();
 function appendTo(file, stamped) {
-	const line = `${JSON.stringify(stamped)}\n`;
 	try {
+		const line = `${JSON.stringify(stamped)}\n`;
 		appendFileSync(file, line);
-	} catch {}
-	return line.length;
+		return line.length;
+	} catch {
+		return 0;
+	}
 }
 /** The days a file nobody reads stays: the bench reads and deletes them, and a server may run for months without one. */
 const UNREAD_KEPT_DAYS = 90;

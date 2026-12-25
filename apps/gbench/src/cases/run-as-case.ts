@@ -1,7 +1,7 @@
 // A run taken as a case: the input a replay starts on. Of a step, what the step was given in that run, the last time it
 // called a model there; of a whole graph, what the graph was given, with its store as it stood. A run that can't be replayed
 // says why.
-import type { WorkOn } from "@graph-bench/contracts";
+import { redactedIn, type WorkOn } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import {
 	type CaseSeed,
@@ -36,9 +36,17 @@ export function runAsCase(
 ): RunAsCase {
 	const why = NOT_ENDED_WELL[run.status];
 	if (why) return { why };
-	return step
+	const read = step
 		? stepOfRun(records, folder, step, run)
 		: graphOfRun(records, graph, run);
+	if ("why" in read) return read;
+	const { input, parent, threadBefore } = read.made;
+	const [first, ...more] = redactedIn({ input, parent, threadBefore });
+	return first
+		? {
+				why: `the app's capture took a secret out of ${first}${more.length ? ` and ${more.length} more` : ""}: not replayed without it`,
+			}
+		: read;
 }
 
 function stepOfRun(

@@ -1,5 +1,6 @@
 // T94b: a recorded configurable keeps no secret: keys like a token's dropped and values like one redacted, at any depth.
 import { expect, test } from "bun:test";
+import { valuesOf } from "./node/kept-values.mjs";
 import { configurableOf, itemsUnder } from "./node/store-capture.mjs";
 
 const JWT =
@@ -181,5 +182,54 @@ test("T117: hex is an id only at exactly 40 or 64 characters, and never under a 
 		"configurable.hex36",
 		"configurable.keys.openai_key_id",
 		"configurable.keys.hashKey[0]",
+	]);
+});
+
+test("of a run's own values only keys are taken out, their place kept: a long id, a hash and a count of tokens stay", () => {
+	const leftOut: string[] = [];
+	const ids = {
+		id: "0123456789abcdef0123456789abcdef",
+		key: "dGhpcy1pcy1hLXNlY3JldC1rZXktb2YtYW4tYXBp_x9",
+		digest: "DA8FC04C21A15E0A46901819DBDC056F6EF9B236abcd",
+		usage: { input_tokens: 12, token_details: { cached: 3 } },
+		language: "Basic German",
+		locale: "sk-SK",
+		apiKey: "",
+	};
+	class Message {
+		toJSON = () => ({ kwargs: { content: "hi", api_key: "k" } });
+	}
+	expect(
+		valuesOf(
+			{
+				...ids,
+				notes: [{ said: "sk-ant-api03-Ab3_dEf-123456" }, { said: "sk" }],
+				header: "Basic dXNlcjpwYXNz",
+				slack: "xoxe-1-abc",
+				seen: JWT,
+				credentials: { user: "ada", tries: 2 },
+				messages: [new Message()],
+			},
+			"input",
+			[],
+			undefined,
+			leftOut,
+		),
+	).toEqual({
+		...ids,
+		notes: [{ said: "<redacted>" }, { said: "sk" }],
+		header: "<redacted>",
+		slack: "<redacted>",
+		seen: "<redacted>",
+		credentials: { user: "<redacted>", tries: 2 },
+		messages: [{ kwargs: { content: "hi", api_key: "<redacted>" } }],
+	});
+	expect(leftOut).toEqual([
+		"input.notes[0].said",
+		"input.header",
+		"input.slack",
+		"input.seen",
+		"input.credentials.user",
+		"input.messages[0].kwargs.api_key",
 	]);
 });

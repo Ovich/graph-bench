@@ -61,7 +61,7 @@ export interface StateSource {
 		after: object,
 		channel: string,
 	): boolean | undefined;
-	/** A run's own steps say which channels were written, not what: no state between its first and its last is read. */
+	/** A run's own steps say which channels were written, not what: a day of runs has thousands. */
 	marksOnly?: true;
 	checkpoints(run: RunRef): CheckpointState[];
 	tasks(run: RunRef): TaskState[];

@@ -4,7 +4,6 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { Calls } from "../src/calls";
 import { folderWith } from "../src/calls/capture-fixture-files";
-import { Recording } from "../src/recording";
 import { Records } from "../src/records";
 import { Runs } from "../src/runs";
 import { State } from "../src/state";
@@ -41,16 +40,16 @@ async function recorded(args: string[], reads = 1) {
 	}
 	const [row] = records.runs.list({ graphId: "steps_js", limit: 1 });
 	if (!row) throw new Error("no run of steps_js recorded");
-	const state = await State.ofRuns({ records })(row, async () => {});
+	const state = await State.ofRun({ records }, row, async () => {});
 	return { records, row, state, output: run.output };
 }
 
 // biome-ignore lint/suspicious/noExplicitAny: LangGraph's own events
 type Payload = any;
 
-/** As the hook keeps the id that reads like a key. */
+/** As the hook keeps the app's key; its 32-character id stays. */
 const redacted = (value: unknown) =>
-	JSON.parse(JSON.stringify(value).replaceAll(/[\da-f]{32}/g, "<redacted>"));
+	JSON.parse(JSON.stringify(value).replaceAll("not-a-real-key", "<redacted>"));
 
 for (const args of [[], ["fail=yes"]])
 	test(`an app run's steps are what LangGraph streams of them, inner graphs' too, the bench started again on the way ${args}`, async () => {
@@ -86,7 +85,7 @@ for (const args of [[], ["fail=yes"]])
 		expect(records.state.customEventsOf(row).map(({ value }) => value)).toEqual(
 			[{ progress: 1 }],
 		);
-		// the redacted id: given with the input, the inner graph's too, no change where `plan` writes it again
+		// the id: given with the input, the inner graph's too, no change where `plan` writes it again
 		expect(state?.stepsRecorded).toBe(true);
 		expect(
 			state?.steps.flatMap(({ step, changes }) =>
@@ -98,10 +97,10 @@ for (const args of [[], ["fail=yes"]])
 			state?.steps
 				.find(({ step, namespace }) => step === 0 && !namespace)
 				?.changes.map(({ writer }) => writer),
-		).toEqual(["__start__", "__start__"]);
+		).toEqual(["__start__", "__start__", "__start__"]);
 	}, 60_000);
 
-test("a run past the cap is kept as with no steps, and says why, in doctor too", async () => {
+test("a run past the cap is kept as with no steps, and says why", async () => {
 	const { records, row, state } = await recorded(["text=900000"]);
 	expect(records.state.checkpointsOf(row)).toEqual([]);
 	expect(records.tasks.list(row)).toEqual([]);
@@ -109,18 +108,15 @@ test("a run past the cap is kept as with no steps, and says why, in doctor too",
 	expect(state).toMatchObject({
 		...{ stepsRecorded: false, endRecorded: true, stepsOut },
 	});
-	expect(Recording.hookErrorsLines(records)).toEqual([
-		`steps not recorded for 1 run of the app: ${stepsOut}`,
-	]);
 }, 60_000);
 
-test("a loop without LangGraph's methods is left alone, once said with the version", () => {
+test("a loop without LangGraph's methods is left alone, once said", () => {
 	const lines: object[] = [];
-	const steps = stepsOf((line) => lines.push(line), "9.9.9", console.error);
+	const steps = stepsOf((line) => lines.push(line), console.error);
 	const loop = Object.freeze({ step: 0, channels: {}, streamKeys: [] });
 	steps.follow(loop);
 	steps.ended();
 	expect(lines).toEqual([
-		{ stepsOut: "LangGraph 9.9.9 does not show them to the hook" },
+		{ stepsOut: "this version of LangGraph does not show them to the hook" },
 	]);
 });

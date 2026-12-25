@@ -6,6 +6,14 @@ export declare function dataOf(
 	value: unknown,
 	path: string,
 	dropped: string[],
-	seen?: WeakSet<object>,
+	around?: object[],
 	kinds?: Record<string, "function" | "class instance" | "symbol" | "other">,
+): unknown;
+/** What a run was given, holds or gave back, its secrets out; imported by its test. */
+export declare function valuesOf(
+	values: unknown,
+	path?: string,
+	dropped?: string[],
+	kinds?: undefined,
+	leftOut?: string[],
 ): unknown;

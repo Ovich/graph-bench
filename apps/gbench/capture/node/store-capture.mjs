@@ -10,7 +10,7 @@ import { existsSync, readFileSync } from "node:fs";
 import * as nodeModule from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { appFrameHere } from "./app-frame.mjs";
-import { configurableOf, dataOf, outputKeptOf } from "./kept-values.mjs";
+import { configurableOf, outputKeptOf, valuesOf } from "./kept-values.mjs";
 import { stepsOf } from "./loop-steps.mjs";
 import {
 	isMiss,
@@ -195,7 +195,7 @@ async function entryBegun(graph, input, options) {
 		run_id: metadata.run_id ?? options?.configurable?.run_id,
 		thread: options?.configurable?.thread_id ?? outer?.configurable?.thread_id,
 		graph: name,
-		input: dataOf(input, "input", dropped, undefined, droppedKinds),
+		input: valuesOf(input, "input", dropped, droppedKinds),
 		configurable: configurableOf(
 			options?.configurable,
 			dropped,
@@ -253,7 +253,6 @@ async function entryBegun(graph, input, options) {
 		? stepsOf(
 				(line) =>
 					writeLine({ type: "step", entry, root_run_id: rootId, ...line }),
-				langgraphVersion,
 				(error) => hookErrorSaid("steps", error, name),
 			)
 		: undefined;
@@ -292,11 +291,9 @@ async function entryBegun(graph, input, options) {
 	};
 }
 
-/** The app's LangGraph; from 0.2.39 on its loops are to be seen. */
-let langgraphVersion;
-
-/** Each entry's steps, its subgraphs' too; and its own loop, known once it ended without an error: it holds the output whatever stream mode the app asked for,
- * and when the app stopped reading its stream (T134). A subgraph's loop runs under the same entry and ends before it. */
+/** Each entry's steps, its subgraphs' too; and its own loop, known once it ended without an error: it holds the output
+ * whatever stream mode the app asked for, and when the app stopped reading its stream (T134). A subgraph's loop runs under
+ * the same entry and ends before it. */
 function runLoopPatched(proto) {
 	const original = proto._runLoop;
 	if (!original) return;
@@ -734,17 +731,6 @@ const storeCaptureGiven = {
 	isInsideStoreCall: () => Boolean(insideStoreCall.getStore()),
 };
 
-/** The version of the LangGraph a module of it was loaded from; undefined when its package does not say. */
-function versionAt(moduleUrl) {
-	try {
-		const [folder] = moduleUrl.split("/dist/");
-		return JSON.parse(readFileSync(new URL(`${folder}/package.json`), "utf8"))
-			.version;
-	} catch {
-		return undefined;
-	}
-}
-
 export function installStoreCapture(lent) {
 	io = lent;
 	ownDataVersion = STORE_SEEDS
@@ -772,7 +758,6 @@ export function installStoreCapture(lent) {
 				if (!Object.hasOwn(LANGGRAPH_CLASSES, target) || loaded.source == null)
 					return loaded;
 				const [className, patch] = LANGGRAPH_CLASSES[target];
-				if (patch === "pregel") langgraphVersion = versionAt(path);
 				const source =
 					typeof loaded.source === "string"
 						? loaded.source

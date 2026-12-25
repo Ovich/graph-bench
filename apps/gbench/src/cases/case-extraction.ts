@@ -3,14 +3,13 @@
 // node also each enclosing graph's state before its subgraph, at any depth. What cannot be replayed is refused, a line
 // per run and reason.
 import { valueAtPath } from "../lib/value-at-path";
-import {
-	type CallRecord,
-	type CaseParent,
-	type CaseRecord,
-	type CheckpointStateRecord,
-	isHookRun,
-	type RunRow,
-	type TaskIoRecord,
+import type {
+	CallRecord,
+	CaseParent,
+	CaseRecord,
+	CheckpointStateRecord,
+	RunRow,
+	TaskIoRecord,
 } from "../records";
 
 export type CaseDraft = Omit<CaseRecord, "added" | "name">;
@@ -118,13 +117,6 @@ function caseOfTask(
 		? parentOf(recorded, task.namespace)
 		: undefined;
 	if (parent && "why" in parent) return notReplayable(parent.why);
-	if (
-		isHookRun(run) &&
-		JSON.stringify([before.values, parent]).includes('"<redacted>"')
-	)
-		return notReplayable(
-			"the app's capture left a secret-shaped value out of the state: not replayed without it",
-		);
 	return {
 		graph,
 		node: task.node,

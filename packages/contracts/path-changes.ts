@@ -75,6 +75,18 @@ export function pathChangesOf(
 	);
 }
 
+/** Where a value holds what the hook left of a secret. */
+export function redactedIn(value: unknown, path = ""): string[] {
+	if (value === REDACTED) return [path];
+	if (kindOf(value) === "leaf") return [];
+	const inside: [string | number, unknown][] = Array.isArray(value)
+		? [...value.entries()]
+		: Object.entries(value as object);
+	return inside.flatMap(([key, each]) =>
+		redactedIn(each, childPath(path, key)),
+	);
+}
+
 /** `old`, each place that is redacted there or in `now` as it is in `now`: the two compared, only what is known differs. */
 export function redactedAs(old: unknown, now: unknown): unknown {
 	if (isUnknown(old, now)) return now;

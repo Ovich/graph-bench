@@ -1,7 +1,7 @@
 // An app run's steps (store-capture.mjs imports it): LangGraph's own loop, its private `tick` and `putWrites` wrapped, says
 // what its `checkpoints` and `tasks` events would, whatever the app streams and with no checkpointer. A state is said as
 // what changed since the step before, a grown list by its new items: a whole one at each step would cost megabytes.
-import { keptOf } from "./kept-values.mjs";
+import { valuesOf } from "./kept-values.mjs";
 
 /** How much of one run's steps is kept: past it none of them, and the run says so. */
 const STEPS_CAP_BYTES = 20_000_000;
@@ -53,7 +53,7 @@ const resultOf = (writes) =>
 	);
 
 /** Follows the loops of one entry, its own first. `write` puts a line of it in the capture file and gives its size. */
-export function stepsOf(write, langgraph, failed) {
+export function stepsOf(write, failed) {
 	/** How deep the entry's own graph is in the run around it: its namespaces start there. */
 	let depth;
 	let bytes = 0;
@@ -64,11 +64,11 @@ export function stepsOf(write, langgraph, failed) {
 		isOut = true;
 	};
 	const notShown = () =>
-		leaveOut(`LangGraph ${langgraph} does not show them to the hook`);
+		leaveOut("this version of LangGraph does not show them to the hook");
 	const say = (event, namespace, data) => {
 		if (isOut) return;
 		const n = ++said[event];
-		bytes += write({ event, n, namespace, data: keptOf(data) });
+		bytes += write({ event, n, namespace, data: valuesOf(data) });
 		if (bytes > STEPS_CAP_BYTES)
 			leaveOut(`over ${STEPS_CAP_BYTES / 1e6} MB, the most kept of a run's`);
 	};

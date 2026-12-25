@@ -413,13 +413,6 @@ export function entryReadsOf(database: Database) {
 					.get()?.count ?? 0,
 			/** The entries of a root call: what a new line of it may change. */
 			ofRoot: (root: string): EntryRecord[] => entriesWhere("root = ?", root),
-			/** The run an entry was made in, nothing else of it read. */
-			runIdOf: (entry: string): string | undefined =>
-				database
-					.query<{ run_id: string }, [string]>(
-						"SELECT run_id FROM entries WHERE entry = ?",
-					)
-					.get(entry)?.run_id,
 			/** The size of an output the hook kept none of, past its cap (T134); none otherwise. */
 			outputCutOf: (entry: string): number | undefined =>
 				database
@@ -434,13 +427,6 @@ export function entryReadsOf(database: Database) {
 						"SELECT steps_out FROM entries WHERE entry = ?",
 					)
 					.get(runId)?.steps_out ?? undefined,
-			/** Each reason the hook gave for keeping no step of a run, and of how many. */
-			stepsOut: (): { why: string; runs: number }[] =>
-				database
-					.query<{ why: string; runs: number }, []>(
-						"SELECT steps_out AS why, COUNT(*) AS runs FROM entries WHERE steps_out IS NOT NULL GROUP BY steps_out",
-					)
-					.all(),
 			/** The entry and every one nested under it: their store calls are its run's, numbered across them (T124, T130). */
 			treeOf: (entry: EntryRecord): string[] => {
 				const children = Map.groupBy(

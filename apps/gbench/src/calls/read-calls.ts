@@ -332,11 +332,9 @@ function nestedRunOfCall(
 ): (captured: CapturedCall) => Pick<ReadCall, "nestedRun"> {
 	const byEntry = new Map<string, string | undefined>();
 	const addressOf = (entry: string) => {
-		const runId = records.entries.runIdOf(entry);
+		const runId = records.entries.get(entry)?.runId;
 		const run =
-			runId && runId !== held?.runId
-				? records.runs.factsOfRunId(runId)
-				: undefined;
+			runId && runId !== held?.runId ? records.runs.ofRunId(runId) : undefined;
 		return run && `${run.graphId}/${run.name}`;
 	};
 	return (captured) => {
