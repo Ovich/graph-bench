@@ -10,7 +10,7 @@ import {
 import { RANGE_VIEWS, type RangeView } from "../../packages/contracts";
 
 const repoRoot = resolve(import.meta.dir, "../..");
-const COMPONENTS_OF_THE_PAGE = 88;
+const COMPONENTS_OF_THE_PAGE = 90;
 const NOT_BUILT = ["prototype-bar", "components-legend"];
 
 interface ParityRow {
