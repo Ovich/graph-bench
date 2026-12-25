@@ -19,7 +19,7 @@ test("a file that took a recording's runs is given the list of those its version
 	const { graph, step = graph } = setup.file.read.workOn;
 	const { n } = before.experiments.add("Warmer?", {
 		...setup,
-		asked: { original: { waves: [{ cases: ["r2"], replays: 3 }] } },
+		asked: { original: { waves: [{ cases: ["r2"], replays: 3, at: "" }] } },
 	});
 	for (const [at, name] of ["r3", "r2", "r1"].entries())
 		before.cases.fill({

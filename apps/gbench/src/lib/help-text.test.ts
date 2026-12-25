@@ -12,13 +12,7 @@ const verbs = [
 ];
 
 test("the experiment's verbs come before what reads and records runs", () => {
-	expect(verbs.slice(0, 5)).toEqual([
-		"start",
-		"case",
-		"try",
-		"finish",
-		"show",
-	]);
+	expect(verbs.slice(0, 5)).toEqual(["start", "case", "try", "finish", "show"]);
 	expect(verbs).toContain("run");
 });
 

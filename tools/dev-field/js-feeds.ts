@@ -1,13 +1,13 @@
 // The `store` and `experiment` feeds (dev tooling, never shipped): scripted CLI calls in the JS stack's scratch project
 // (js-stack.ts), so a verifier finds store capture and experiments in every state without making them. Their inputs are
 // written under the dev home, outside the project; the same feed gives the same data every time.
-import { Database } from "bun:sqlite";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Glob } from "bun";
 import { git } from "../../apps/gbench/src/lib/git";
 import type { Context, Step } from "./feed-steps";
 import { jsProjectOf } from "./js-stack";
+import { openSourceReadOnly } from "./source";
 
 /** The thread a seeded run is given (`--thread` with `--seed` takes a UUID, the server's rule). */
 const SEEDED_THREAD = "6f1c2b3a-0d4e-4f5a-8b6c-7d8e9f0a1b2c";
@@ -156,7 +156,7 @@ function runsKept(devHome: string, graph: string): string[] {
 		absolute: true,
 		dot: true,
 	});
-	const records = new Database(file, { readonly: true });
+	const records = openSourceReadOnly(file);
 	try {
 		return records
 			.query<{ name: string }, [string]>(
