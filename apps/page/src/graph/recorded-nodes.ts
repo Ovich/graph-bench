@@ -39,6 +39,36 @@ export function sumOfNode(
 export const isRecorded = (id: string, recorded: Iterable<string>): boolean =>
 	[...recorded].some((each) => each === id || each.startsWith(`${id}:`));
 
+/**
+ * The steps of a run no task was recorded of, in the order they began: those that made a call as they are given, one with
+ * store operations only before the next that has both. A step stands directly above those inside it.
+ */
+export function stepsInOrder(called: string[], stored: string[]): string[] {
+	const steps = [...called];
+	let next: string | undefined;
+	for (const step of [...new Set(stored)].reverse()) {
+		if (!isRecorded(step, steps)) {
+			const at = steps.findIndex((each) => next && isRecorded(next, [each]));
+			steps.splice(at < 0 ? steps.length : at, 0, step);
+		} else if (!steps.includes(step)) steps.push(step);
+		next = step;
+	}
+	return nestedOrder(steps);
+}
+
+function nestedOrder(steps: string[], depth = 1): string[] {
+	const groups = Map.groupBy(steps, (step) =>
+		step.split(":").slice(0, depth).join(":"),
+	);
+	return [...groups].flatMap(([outer, held]) => {
+		const inside = held.filter((step) => step !== outer);
+		return [
+			...(inside.length < held.length ? [outer] : []),
+			...(inside.length > 0 ? nestedOrder(inside, depth + 1) : []),
+		];
+	});
+}
+
 /** The steps inside a subgraph that ran with no task of its inside recorded, as of a run whose history keeps its root only: each of them may have run. */
 export function insideUnseenOf(run: RunDetail): (id: string) => boolean {
 	const tasked = new Set(run.tasks.map(taskNodeOf));

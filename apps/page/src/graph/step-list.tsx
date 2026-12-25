@@ -20,7 +20,9 @@ export function StepList(props: {
 		<div data-component="step-list">
 			{props.nodes.map((id) => {
 				const held = sum?.nodes.find(({ node }) => node === id);
-				const calls = held ? held.calls : (props.calls.get(id)?.calls ?? 0);
+				const own = props.calls.get(id);
+				const calls = held ? held.calls : (own?.calls ?? 0);
+				const callsMs = held ? undefined : own?.ms;
 				const isOpen = id === props.opened;
 				return (
 					<ToolRow
@@ -35,7 +37,17 @@ export function StepList(props: {
 						<span>
 							{held && sum && `${runsOfWords(held.runs, sum.runs)} runs`}
 						</span>
-						<span className="r">{calls > 0 && countOf(calls, "call")}</span>
+						<span
+							className="r"
+							title={
+								callsMs
+									? "what its model calls took, added up: the step's own time was not recorded"
+									: undefined
+							}
+						>
+							{calls > 0 && countOf(calls, "call")}
+							{!!callsMs && `, ${clockWords(callsMs)}`}
+						</span>
 						<span className="r">{held?.ms != null && clockWords(held.ms)}</span>
 						<span className="r">
 							{held?.cost != null && dollarsOf(held.cost)}

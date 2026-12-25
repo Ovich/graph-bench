@@ -4,6 +4,7 @@ import {
 	drawnNamesOf,
 	insideUnseenOf,
 	isRecorded,
+	stepsInOrder,
 	sumOfNode,
 } from "./recorded-nodes";
 import { togetherWordsOf } from "./sum-pane";
@@ -76,4 +77,20 @@ test("a step's time together says how many runs it is short of, and with none kn
 	expect(togetherWordsOf({ ms: 2000, untimed: 0 })).not.toContain("without");
 	expect(togetherWordsOf({ ms: 2000, untimed: 3 })).toContain("3 runs without");
 	expect(togetherWordsOf({ ms: null, untimed: 3 })).not.toMatch(/\d/);
+});
+
+test("steps no task was recorded of stand in the order they began, each above those inside it", () => {
+	expect(
+		stepsInOrder(
+			["gatherer:placed", "gatherer:moved", "offer"],
+			["inbox", "gatherer", "gatherer", "publish"],
+		),
+	).toEqual([
+		"inbox",
+		"gatherer",
+		"gatherer:placed",
+		"gatherer:moved",
+		"offer",
+		"publish",
+	]);
 });

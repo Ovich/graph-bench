@@ -46,6 +46,7 @@ import {
 	drawnNamesOf,
 	insideUnseenOf,
 	isRecorded,
+	stepsInOrder,
 	sumOfNode,
 } from "./recorded-nodes";
 import { StepList } from "./step-list";
@@ -237,7 +238,7 @@ export function GraphTool(props: {
 		if (!run) return sum?.nodes.map(({ node }) => node);
 		if (run.byBench || run.tasks.length > 0) return undefined;
 		const drawn = laid?.layout.nodes.map(({ id }) => id) ?? [];
-		return [...nodeCalls.keys(), ...drawnNamesOf(storeNodes, drawn)];
+		return stepsInOrder([...nodeCalls.keys()], drawnNamesOf(storeNodes, drawn));
 	}, [run, storeNodes, sum, nodeCalls, laid]);
 	const isInsideUnseen = useMemo(() => run && insideUnseenOf(run), [run]);
 	/** Drawn faint: a step that may have run, for all that was recorded. */
@@ -631,6 +632,9 @@ export function GraphPictureSvg(props: {
 						/>
 						<text x={node.x + 10} y={node.y + 18}>
 							{node.label}
+							{stateOf(node) === "ran" && (
+								<tspan className="ran-mark"> ✓</tspan>
+							)}
 						</text>
 					</g>
 				))}

@@ -15,7 +15,11 @@ addRun("intake", "r1", today(0.2), { calls: 1, startedBy: "graph-bench", byBench
 addSteps("intake/r1", today(0.2), { topic: "order 1" }, [{ node: "classify", writes: { kind: "order" } }, { node: "respond", writes: { answer: "On its way." } }]);
 addRun("intake", "r2", today(0.6), { calls: 2 });
 addRun("intake", "r3", today(0.8), { calls: 3 }); addEntry("intake/r3", today(0.8));
-addRun("offer", "r1", today(0.81), { calls: 1 }); addEntry("offer/r1", today(0.81));`);
+addRun("offer", "r1", today(0.81), { calls: 1 }); addEntry("offer/r1", today(0.81), { ops: [{ op: "get", node: "inbox", namespace: ["mail"], key: "m1" }, { op: "get", node: "classify", namespace: ["mail"], key: "m1" }] });
+records.structures.keep("research", drawn(["plan", "search:find", "write"]), today(0));
+addRun("research", "r1", today(0.7), { calls: 0, startedBy: "studio" });
+addSteps("research/r1", today(0.7), { topic: "tides" }, [{ node: "plan", writes: { plan: "a" } }, { node: "search", writes: { found: "b" } }]);
+addRun("free", "r1", today(0.9), { calls: 0, startedBy: "studio" });`);
 	try {
 		await page.setViewportSize({ width: 1536, height: 730 });
 		await page.goto(`${bench.start()}#runs?tool=graph&when=today`);
@@ -79,6 +83,20 @@ addRun("offer", "r1", today(0.81), { calls: 1 }); addEntry("offer/r1", today(0.8
 		await expect(page.getByTestId("graph-unavailable")).toBeVisible();
 		await page.getByTestId("step-line").first().click();
 		await expect(page.getByTestId("node-sum")).toContainText("1 of 1 runs");
+		// one of them alone: in the order its steps began, its calls' time as theirs
+		await runs.first().click();
+		const steps = page.getByTestId("step-line");
+		await expect(steps).toContainText(["inbox", "classify"]);
+		await expect(steps.last()).toContainText(/1 call, 1/);
+
+		// a subgraph that ran with nothing recorded of its inside is marked itself
+		await page.getByTestId("graph-line-research").click();
+		await runs.first().click();
+		const box = (id: string) =>
+			page.locator(`.graph-picture .subgraph[data-node="${id}"]`);
+		await expect(box("search")).toContainText("✓");
+		await page.getByTestId("graph-line-offer").click();
+		await expect(page).toHaveURL(/offer/);
 
 		// another time keeps the graph
 		await page.reload();
@@ -86,6 +104,16 @@ addRun("offer", "r1", today(0.81), { calls: 1 }); addEntry("offer/r1", today(0.8
 			"aria-pressed",
 			"true",
 		);
+
+		// no call of a range priced: no scale of dollars
+		await page.goto(
+			`${all.split("#")[0]}#runs?tool=cost&when=today&graph=research`,
+		);
+		await expect(page.getByTestId("tool-tab-cost")).toHaveAttribute(
+			"aria-selected",
+			"true",
+		);
+		await expect(page.locator(".cost-tool")).not.toContainText("dollars, 0");
 	} finally {
 		bench.stop();
 	}

@@ -37,10 +37,10 @@
 .graph-picture .node.from-run rect {
 	stroke-dasharray: 3 3;
 }
-.graph-picture .node.ran rect {
+.graph-picture :is(.node, .subgraph).ran rect {
 	stroke: var(--ok);
 }
-.graph-picture .node.running rect {
+.graph-picture :is(.node, .subgraph).running rect {
 	stroke: var(--acc);
 	stroke-width: 2;
 }
@@ -52,12 +52,12 @@
 	display: block;
 	margin: 2px;
 }
-.graph-picture .node.interrupted rect {
+.graph-picture :is(.node, .subgraph).interrupted rect {
 	stroke: var(--wait);
 	stroke-width: 2;
 	fill: color-mix(in srgb, var(--wait) 12%, var(--card));
 }
-.graph-picture .node.failed rect {
+.graph-picture :is(.node, .subgraph).failed rect {
 	stroke: var(--err);
 	stroke-width: 2;
 }
@@ -713,7 +713,7 @@
 }
 .step-list .dt-row {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) 130px 90px 80px 80px;
+	grid-template-columns: minmax(0, 1fr) 130px 130px 80px 80px;
 	gap: 0 14px;
 	box-sizing: border-box;
 	height: 26px;
