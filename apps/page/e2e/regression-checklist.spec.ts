@@ -211,7 +211,7 @@ test("15: each criterion's standing and the cases counted equal the CLI's; at 19
 	const cases = /(\d+) cases from/.exec(
 		gbench("show", "exp:1/compare:1").out,
 	)?.[1];
-	expect(shownText).toContain(`Cases ${cases} cases`);
+	expect(shownText).toContain(`Cases ${cases} judged`);
 	const inView = async (selector: string) => {
 		const box = await page.locator(selector).first().boundingBox();
 		return (

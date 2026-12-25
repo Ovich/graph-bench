@@ -1,5 +1,5 @@
-// One case, a grid of its own: what it should show; its name and its paired difference on one line, what came in
-// there under it; then its pairs, each answer under
+// One case, a grid of its own: its name, how it went, the run it is taken from and its paired difference on one line, what
+// it shows and what came in // there under it; then its pairs, each answer under
 // the criterion's name in the one band over all the cases (`CasesBand`). Every case is on the same tracks, so they line up
 // down the page. A cell says how
 // far it is: an outline, not replayed; plain, not judged; then its answer. A row opens its pair.
@@ -13,7 +13,7 @@ import { memo, type ReactNode } from "react";
 import { Explained } from "../lib/explained";
 import { UnderscoreBreaks } from "../lib/underscore-breaks";
 import { deltaOf, deltaWords } from "./case-filters";
-import { CaseRun, CaseSaid, CaseTitle, isSaidUnder } from "./case-recorded";
+import { CaseRun, CaseTold } from "./case-recorded";
 import {
 	DISAGREED_TIP,
 	deltaTipOf,
@@ -150,17 +150,8 @@ export function UntriedCaseRow(props: {
 
 /** How high a case is, in px, by its lines and the 4 between them: the room it holds while it is out of sight and not
  * drawn, so that nothing under it moves once it is. */
-const heightOf = (lines: {
-	hasTitle: boolean;
-	hasHead: boolean;
-	isSaid: boolean;
-	rows: number;
-}): number =>
-	(lines.hasTitle ? 24 : 0) +
-	(lines.hasHead ? 28 : 0) +
-	(lines.isSaid ? 20 : 0) +
-	lines.rows * 28 -
-	4;
+const heightOf = (lines: { isTold: boolean; rows: number }): number =>
+	28 + (lines.isTold ? 20 : 0) + lines.rows * 28 - 4;
 
 export const CaseGrid = memo(function CaseGrid(props: {
 	name: string;
@@ -190,7 +181,7 @@ export const CaseGrid = memo(function CaseGrid(props: {
 }) {
 	const { name, shows, rows, summary, a, b, replaysToCome = 0 } = props;
 	const recorded = summary?.recorded;
-	const hasHead = rows.length > 0 || replaysToCome > 0 || !recorded || shows;
+	const isToReplay = recorded && !rows.length && !replaysToCome;
 	return (
 		<section
 			className={props.isInRound ? "xp-case in-round" : "xp-case"}
@@ -199,56 +190,44 @@ export const CaseGrid = memo(function CaseGrid(props: {
 			data-case={name}
 			style={{
 				containIntrinsicHeight: `auto ${heightOf({
-					hasTitle: recorded !== undefined,
-					hasHead: Boolean(hasHead),
-					isSaid: recorded !== undefined && isSaidUnder(recorded, shows),
+					isTold: Boolean(recorded || shows),
 					rows: rows.length || twoByTwo(replaysToCome).length,
 				})}px`,
 			}}
 		>
-			{recorded && (
-				<CaseTitle
-					shows={shows}
-					recorded={recorded}
-					run={props.run}
-					isToReplay={!rows.length && !replaysToCome}
-				/>
-			)}
-			{hasHead && (
-				<div className="xp-case-head">
-					<span className="pid">
-						<code>
-							<UnderscoreBreaks name={name} />
-						</code>
-						<span className="xp-unstable-room">
-							{summary?.unstable && <Unstable />}
-						</span>
-						{summary?.picked && (
-							<Tag>
-								<Explained says={PICKED_TIP}>picked</Explained>
-							</Tag>
-						)}
-						{props.isDisputed && (
-							<Tag tone="wait" title="It is unclear what is right here">
-								disputed
-							</Tag>
-						)}
+			<div className="xp-case-head">
+				<span className="pid">
+					<code>
+						<UnderscoreBreaks name={name} />
+					</code>
+					<span className="xp-unstable-room">
+						{summary?.unstable && <Unstable />}
 					</span>
+					{summary?.picked && (
+						<Tag>
+							<Explained says={PICKED_TIP}>picked</Explained>
+						</Tag>
+					)}
+					{props.isDisputed && (
+						<Tag tone="wait" title="It is unclear what is right here">
+							disputed
+						</Tag>
+					)}
 					{summary?.goal && (
 						<span className={`case-went ${summary.goal}`}>{summary.goal}</span>
 					)}
-					<span className="delta">
-						<Delta summary={summary} on={props.deltaOn} a={a} b={b} />
-					</span>
-				</div>
-			)}
-			{recorded && (
-				<CaseSaid
-					shows={shows}
-					recorded={recorded}
-					onPress={() => rows[0] && props.onPair(rows[0].id)}
-				/>
-			)}
+					{isToReplay && <span className="case-went">not replayed yet</span>}
+					{props.run && <CaseRun run={props.run} />}
+				</span>
+				<span className="delta">
+					<Delta summary={summary} on={props.deltaOn} a={a} b={b} />
+				</span>
+			</div>
+			<CaseTold
+				shows={shows}
+				recorded={recorded}
+				onPress={rows[0] && (() => rows[0] && props.onPair(rows[0].id))}
+			/>
 			{twoByTwo(replaysToCome).map((replays) => (
 				<div className="prow" key={replays}>
 					<span className="pid">{replays}</span>
