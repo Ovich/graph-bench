@@ -179,7 +179,7 @@ test("while one criterion is answered before another each row says of how many r
 			const onWords = await feet.evaluateAll((all) =>
 				all.flatMap((foot) => {
 					const words = foot.parentElement?.querySelector(
-						".criterion, .interval-end",
+						".criterion",
 					);
 					if (!words?.textContent) return [];
 					const { top, height } = words.getBoundingClientRect();

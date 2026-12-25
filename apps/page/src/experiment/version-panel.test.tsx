@@ -759,7 +759,7 @@ test("the results: one word a question in colour once settled, its score, its in
 		{ ...length, ...three },
 	]);
 	expect(textOf(html)).toBe(
-		"Criterion 3 replays By Result Worse Same Better Score Confidence interval on 3 of 3 cases tone judge ▲ better 2 0 1 +66 +8 +100 Must not get worse length check ▼ worse 2 1 0 −50 −78 −22",
+		"Criterion 3 replays By Result Worse Same Better Score Confidence interval on 3 of 3 cases tone judge ▲ better 2 0 1 +66 Must not get worse length check ▼ worse 2 1 0 −50",
 	);
 	expect(
 		(
@@ -1065,20 +1065,31 @@ test("an interval pointed at: whose it is, its result, the noise band, why it re
 			),
 		);
 	expect(tipOf({ spread: { low: 0.4, high: 0.6 } })).toBe(
-		"tone · v3 against the original result +66 (+8 to +100) [ ] noise band −20 to +20 Between the two marks: how far the original moves against itself on these cases, by chance alone. reads Better: the interval&#x27;s low end is above 0. cases 1 worse · 1 same · 0 better, of 2",
+		"tone · v3 against the original result +66 better confidence interval +8 to +100 [ ] noise band −20 to +20 Between the two marks: how far the original moves against itself on these cases, by chance alone. reads Better: the interval&#x27;s low end is above 0. cases 1 worse · 1 same · 0 better, of 2",
 	);
 	expect(tipOf({}, "v1")).toStartWith("tone · v3 against v1");
+	// one no narrower than so few cases can make it says so: several rows then have the same numbers
+	expect(tipOf({})).not.toContain("narrowest");
+	expect(
+		tipOf({
+			n: 8,
+			cases: 10,
+			winRate: { value: 0.5, low: 0.35, high: 0.65, isNarrowest: true },
+		}),
+	).toContain(
+		"confidence interval −30 to +30 The narrowest that 10 cases from 8 threads allow, not measured: they differed less than this. More cases narrow it.",
+	);
 });
 
 test("under six cases: its result, its replays, its score and its interval; on one case its point, the bar over the whole scale", () => {
 	expect(textOf(gridOf([few]))).toBe(
-		"Criterion 10 replays By Result Worse Same Better Score Confidence interval on 3 of 3 cases tone judge ~ can&#x27;t tell 1 1 8 +60 −40 +100",
+		"Criterion 10 replays By Result Worse Same Better Score Confidence interval on 3 of 3 cases tone judge ~ can&#x27;t tell 1 1 8 +60",
 	);
 	const one = gridOf([
 		{ ...few, n: 1, cases: 1, winRate: { value: 0.8, low: 0, high: 1 } },
 	]);
 	expect(textOf(one)).toContain("on 1 of 3 cases tone");
-	expect(textOf(one)).toEndWith("+60 −100 +100");
+	expect(textOf(one)).toEndWith("+60");
 	expect(one).toContain('class="cut-low cut-high" style="left:0%;width:100%"');
 	expect(one).toMatch(/<b style="--at:80%"/);
 });
