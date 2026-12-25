@@ -656,7 +656,8 @@ export interface RunCheckpoint {
 	checkpointId: string;
 	parentId?: string;
 	step: number;
-	createdAt: string;
+	/** Absent where the bench only heard of it after, and nothing else tells. */
+	createdAt?: string;
 }
 
 export interface RunInterrupt {

@@ -632,7 +632,7 @@ export class FolderRuns {
 		}
 		const stream = RunStream.join(server, run.thread_id, run.run_id);
 		void this.followed
-			.follow(server, followed, stream)
+			.follow(server, followed, stream, true)
 			.then(() => this.recordHistory(server, followed))
 			.then(() => Calls.fromState(this.context, followed, server));
 	}

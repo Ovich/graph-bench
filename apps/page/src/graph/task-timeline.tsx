@@ -211,7 +211,9 @@ function RunCheckpoints(props: { run: RunDetail }) {
 				<tbody>
 					{checkpoints.map((checkpoint) => (
 						<tr key={`${checkpoint.namespace}|${checkpoint.checkpointId}`}>
-							<td>{localTimeOf(checkpoint.createdAt)}</td>
+							<td>
+								{checkpoint.createdAt ? localTimeOf(checkpoint.createdAt) : "—"}
+							</td>
 							<td>{checkpoint.namespace || "the graph"}</td>
 							<td className="r">{checkpoint.step}</td>
 							<td className="f">{checkpoint.checkpointId.slice(0, 20)}</td>
