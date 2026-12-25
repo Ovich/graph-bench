@@ -2,7 +2,7 @@
 // `status` is the line bare `gbench` prints. A new disagreement adds a row here.
 import { Database } from "bun:sqlite";
 import { afterEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
@@ -100,7 +100,7 @@ async function both(context: InstanceContext, args: string[] = []) {
 		context,
 		await Discovery.open(context.records, context).viewNow(),
 	);
-	return { lines: brief.text.split("\n"), status };
+	return { lines: brief.text.split("\n"), status, next: brief.next };
 }
 
 /** One fact: what the page shows is a line, or the end of a line, the CLI prints. */
@@ -148,6 +148,36 @@ test("T126 parity: an app project with no run says the brief's app project line"
 	const context = contextAt(folderWith());
 	const { lines, status } = await both(context);
 	parity(lines, "app project", status.appProject);
+});
+
+test("an app that runs with the hook and has made no run is said running, with nothing left to connect", async () => {
+	const saved = process.env.GBENCH_HOME;
+	process.env.GBENCH_HOME = mkdtempSync(join(tmpdir(), "gbench-parity-"));
+	try {
+		const context = contextAt(folderWith());
+		const stopped = await both(context);
+		expect(stopped.next).toContain("gbench capture on");
+		const loaded = join(
+			dirname(dirname(captureHookPaths().nodeHook)),
+			"loaded",
+		);
+		mkdirSync(loaded, { recursive: true });
+		// this test's own process, as a `gbench record` started it
+		const mark = join(loaded, String(process.pid));
+		writeFileSync(
+			mark,
+			`${process.pid} ${Math.round(Date.now() - process.uptime() * 1000)} ${context.records.project.captureFolder}\n${context.folder}`,
+		);
+		const { lines, status, next } = await both(context);
+		expect(status.appProject).toContain("the app is running, no run yet");
+		parity(lines, "app project", status.appProject);
+		expect(next).toEqual(["gbench"]);
+		rmSync(mark);
+		expect((await both(context)).status).toEqual(stopped.status);
+	} finally {
+		if (saved === undefined) delete process.env.GBENCH_HOME;
+		else process.env.GBENCH_HOME = saved;
+	}
 });
 
 /** The page's Store view model (apps/page/src/store/store-rows.ts), loaded by its path: this package's typecheck stays

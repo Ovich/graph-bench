@@ -33,6 +33,7 @@ export function NothingToShow(props: {
 	/** The bench holds runs, whenever they were. */
 	hasRuns: boolean;
 	hasGraphs: boolean;
+	isAppRunning: boolean;
 	onAsked: (asked: RunsAsked) => void;
 }) {
 	const { asked, answer } = props;
@@ -45,9 +46,11 @@ export function NothingToShow(props: {
 				data-testid="no-run-yet"
 				data-component="empty-state"
 			>
-				{props.hasGraphs
-					? "No run yet. Ask your agent to run your graph."
-					: "No run yet, and no graph is attached. Ask your agent to attach your graph and run it."}
+				{props.isAppRunning
+					? "No run yet. Your app is running: use it, or ask your agent to."
+					: props.hasGraphs
+						? "No run yet. Ask your agent to run your graph."
+						: "No run yet, and no graph is attached. Ask your agent to attach your graph and run it."}
 			</div>
 		);
 	if (asked.graphs.length > 0 || asked.thread)

@@ -526,6 +526,9 @@ function notServedAnswer(context: InstanceContext, port: number): VerbAnswer {
 		// app-project#1261: no langgraph.json is an app project; its runs come from captured calls
 		const latest = context.records.runs.list({ limit: 1 })[0];
 		const appLine = appProjectLine(context) as string;
+		// started with the hook already: nothing to connect
+		const isConnected =
+			latest || Capture.hookedAppRunsIn(context.records.project);
 		// a folder of recorded requests beside the app is what it is here for
 		const requests = readdirSync(context.folder, { withFileTypes: true }).find(
 			(each) =>
@@ -536,7 +539,7 @@ function notServedAnswer(context: InstanceContext, port: number): VerbAnswer {
 		return answerOf(
 			context,
 			"brief",
-			[latest ? appLine : `${appLine}\nsee: ${CONNECT_GUIDE_URL}`].join("\n"),
+			isConnected ? appLine : `${appLine}\nsee: ${CONNECT_GUIDE_URL}`,
 			latest
 				? [`gbench show ${latest.graphId}/${latest.name}`]
 				: [
@@ -551,7 +554,7 @@ function notServedAnswer(context: InstanceContext, port: number): VerbAnswer {
 									),
 								]
 							: []),
-						"gbench capture on",
+						isConnected ? "gbench" : "gbench capture on",
 					],
 			EXIT.done,
 			{ servers: [], langgraphConfig: null },
@@ -572,7 +575,7 @@ function notServedAnswer(context: InstanceContext, port: number): VerbAnswer {
 	const lines = [
 		NOTHING_FOUND,
 		`project: ${config.configFile} (${config.language})`,
-		`graphs: ${config.graphs.map((graph) => graph.id).join(", ") || "none"}; not served yet: your app's own runs are kept when it is started with the hook; or start the server in its own terminal, the bench attaches by itself`,
+		`graphs: ${config.graphs.map((graph) => graph.id).join(", ") || "none"}; not served yet: ${Capture.hookedAppRunsIn(context.records.project) ? "your app is running with the hook, its own runs are kept" : "your app's own runs are kept when it is started with the hook"}; or start the server in its own terminal, the bench attaches by itself`,
 		...(install ? [`first, once: ${install}`] : []),
 	];
 	return answerOf(

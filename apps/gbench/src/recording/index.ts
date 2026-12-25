@@ -142,35 +142,39 @@ export const recordVerb: VerbHandler<Records> = async (context, request) => {
 	const newest = records.range.newestStart({ graphs: [] });
 	const day = newest && localTimeText(newest).slice(0, 10);
 	const count = records.runs.countsByGraph();
-	return answerOf(
-		context,
-		"record",
-		[
-			briefLine(records, storeIdle),
-			...poolLines(records, ofSteps),
-			day
-				? `${plural(
-						count.reduce((sum, each) => sum + each.count, 0),
-						"run",
-					)} recorded, the newest on ${day}`
-				: "no run recorded yet",
-		].join("\n"),
-		[
-			// V1-57: what makes the runs to come usable
-			...([...ofSteps.values()].some(({ callsUnkept }) => callsUnkept)
-				? [CAPTURE_ON_LINE]
-				: []),
-			...(day ? [gbenchLine("show", `@${day}`)] : []),
-		],
-		EXIT.done,
-		{
-			recording: {
-				...switchOf(records),
-				...(storeIdle ? { storeIdle } : {}),
+	return {
+		...answerOf(
+			context,
+			"record",
+			[
+				briefLine(records, storeIdle),
+				...poolLines(records, ofSteps),
+				day
+					? `${plural(
+							count.reduce((sum, each) => sum + each.count, 0),
+							"run",
+						)} recorded, the newest on ${day}`
+					: "no run recorded yet",
+			].join("\n"),
+			[
+				// V1-57: what makes the runs to come usable
+				...([...ofSteps.values()].some(({ callsUnkept }) => callsUnkept)
+					? [CAPTURE_ON_LINE]
+					: []),
+				...(day ? [gbenchLine("show", `@${day}`)] : []),
+			],
+			EXIT.done,
+			{
+				recording: {
+					...switchOf(records),
+					...(storeIdle ? { storeIdle } : {}),
+				},
+				pool: poolGraphsOf(records),
 			},
-			pool: poolGraphsOf(records),
-		},
-	);
+		),
+		// the Activity keeps its rows: never that no app runs, asked as one is started
+		said: `runs of ${records.project.name} kept`,
+	};
 };
 
 export const Recording = {

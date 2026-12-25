@@ -27,7 +27,7 @@ import {
 	runsNamed,
 	runsOfList,
 } from "./case-naming";
-import { casesThere, listText } from "./cases-listed";
+import { casesThere, LIST_LINE, listText } from "./cases-listed";
 import { readExperimentFile } from "./experiment-file";
 import { experimentAddress, stepText } from "./experiment-state";
 import { isSameExperiment } from "./file-taken";
@@ -75,7 +75,15 @@ export async function caseVerb(
 	Calls.captured.readNow(records, { folder: records.project.captureFolder });
 	const listed = listTaken(context, held);
 	if ("refused" in listed)
-		return refused(context, "case", listed.refused, listed.next);
+		return named.length
+			? refused(context, "case", listed.refused, listed.next)
+			: // a file at fault hides nothing of what is recorded
+				listAnswer(
+					context,
+					held,
+					[listed.refused, "its list as it was last read:"],
+					listed.next.filter((line) => line !== LIST_LINE),
+				);
 	const { experiment, notes } = listed;
 	if (!named.length) return listAnswer(context, experiment, notes);
 	return filledAnswer(context, experiment, named, notes);
@@ -317,6 +325,8 @@ function listAnswer(
 	context: VerbContext<Records>,
 	experiment: ExperimentRecord,
 	notes: readonly string[],
+	/** Where its file has to be mended before any line writes in it. */
+	mending: readonly string[] = [],
 ): VerbAnswer {
 	const { records } = context;
 	const { n, setup } = experiment;
@@ -359,13 +369,15 @@ function listAnswer(
 				.flatMap((each) => threadLines(records, workOn.graph, each, threads)),
 			...(more > 0 ? [`  and ${more} more before them`] : []),
 		].join("\n"),
-		firstLeft
-			? [caseLine(firstLeft, `${workOn.graph}/<run>`)]
-			: [
-					experiment.ended
-						? gbenchLine("show", experimentAddress(n))
-						: onceFilledLine(context, experiment),
-				],
+		mending.length
+			? [...mending]
+			: firstLeft
+				? [caseLine(firstLeft, `${workOn.graph}/<run>`)]
+				: [
+						experiment.ended
+							? gbenchLine("show", experimentAddress(n))
+							: onceFilledLine(context, experiment),
+					],
 		EXIT.done,
 		{
 			experiment: n,

@@ -127,6 +127,20 @@ export function serversOfAll(options: MenuServersOptions): AgentServerState[] {
 			const servers = serversOf(each.records, each.discovery).map((server) =>
 				isAppServer(server) ? { ...server, isAppRunning } : server,
 			);
+			// one that has made no run has no graph to give it its entry; beside a server that answers, the process is its own
+			if (
+				running.some((other) => isSameFolder(other, folder)) &&
+				servers.every(
+					(server) => !isAppServer(server) && server.state === "cant-reach",
+				)
+			)
+				servers.push({
+					url: APP_RUNS_URL,
+					language: "js",
+					up: true,
+					isAppRunning: true,
+					graphs: [],
+				});
 			if (of.length === 1) return servers;
 			const checkout = { name: checkoutNameOf(folder), folder };
 			return servers.map((server) => ({ ...server, checkout }));

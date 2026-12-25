@@ -82,3 +82,53 @@ test("an app that has kept no call yet is placed by its load mark; one of an old
 	expect(running()).toEqual({ main: true, "fix-refunds": false });
 	rmSync(mark);
 });
+
+/** This test's own process as an app a `gbench record` started in `folder`, and has made no call yet. */
+function idleAppIn(folder: string, captureFolder: string) {
+	const loaded = join(dirname(dirname(captureHookPaths().nodeHook)), "loaded");
+	mkdirSync(loaded, { recursive: true });
+	const mark = join(loaded, String(process.pid));
+	const stop = () => rmSync(mark, { force: true });
+	ends.push(stop);
+	writeFileSync(
+		mark,
+		`${process.pid} ${Math.round(Date.now() - process.uptime() * 1000)} ${captureFolder}\n${folder}`,
+	);
+	return stop;
+}
+
+test("an app that runs and was never recorded is running with no graph, in its own checkout alone, and is gone when it stops", () => {
+	const { attached, captureFolder, worktree, main, running } = appRunFromTwo();
+	for (const { records } of attached) records.graphs.remove("orders");
+	expect(running()).toEqual({});
+	const stop = idleAppIn(worktree, captureFolder);
+	expect(running()).toEqual({ "fix-refunds": true });
+	stop();
+	expect(running()).toEqual({});
+	// the project's one checkout
+	const alone = attached.slice(0, 1);
+	const stopAlone = idleAppIn(main, captureFolder);
+	expect(running(alone)).toEqual({ alone: true });
+	stopAlone();
+	expect(running(alone)).toEqual({});
+});
+
+test("a server that answers is the hooked process itself: no app beside it; one that is stopped hides none", () => {
+	const { attached, captureFolder, main, running } = appRunFromTwo();
+	const [{ records }] = attached as [(typeof attached)[0]];
+	records.graphs.remove("orders");
+	const alone = attached.slice(0, 1);
+	const stop = idleAppIn(main, captureFolder);
+	const server = {
+		url: "http://localhost:2025",
+		language: "js",
+		attachedBy: "probe",
+	} as const;
+	records.servers.upsert({ ...server, state: "up" });
+	expect(running(alone)).toEqual({ alone: undefined });
+	records.servers.upsert({ ...server, state: "cant-reach" });
+	expect(
+		serversOfAll({ records, attached: alone }).map(({ url }) => url),
+	).toEqual(["app:", server.url]);
+	stop();
+});
