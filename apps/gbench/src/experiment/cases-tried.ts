@@ -16,7 +16,7 @@ import { originalIn, referenceOf, samplesOf } from "./experiment-state";
 import { itselfOf } from "./original-alone";
 import { originalReplaysOf } from "./original-replays";
 import { isJudged, judgedAnewIn, workedOnBy } from "./standing-comparison";
-import { nextOfVerdict, type VersionVerdict } from "./verdict";
+import type { VersionVerdict } from "./verdict";
 import { casesAskedOf, confirmingOn, pickedOf, wantedOf } from "./waves";
 import { nextVersionOn } from "./work-folder";
 
@@ -366,29 +366,45 @@ export function restLineOf(
 }
 
 /**
- * What follows a verdict on some of the cases, in order: tried on few, more cases first (runs-cases-waves#D29); then what it lost, to look into before
- * another is written; the rest where it gained; else the next version, then the rest. An older version's rest comes last.
+ * What follows a verdict, in order: tried on few, more cases first (runs-cases-waves#D29); then what to read of it, the
+ * reasons behind each no, then the case it lost most on, before another is written; the rest where it gained; else the next
+ * version, then the rest. An older version's rest comes last. A second line to read takes the place of the next version's
+ * where `how` says it, as `try` does; `show`, which doesn't, has room for it.
  */
 export function nextOfPartial(
 	context: VerbContext<Records>,
 	experiment: ExperimentRecord,
-	verdict: VersionVerdict,
+	{ version, questions, lost }: VersionVerdict,
+	{ isShown = false } = {},
 ): { lines: string[]; how?: string } {
-	const { version, questions, lost } = verdict;
-	const { line, how } = nextOfVerdict(context, verdict);
+	const built = nextVersionOn(context, version);
 	const rest = restLineOf(context, experiment, version);
-	if (!rest) return { lines: [line], ...(how ? { how } : {}) };
-	if (experiment.setup.versions.at(-1) !== version)
-		return { lines: [line, rest] };
+	const [most] = lost;
+	const hasNo = questions.some((each) => each.hasNo);
+	const reads = [
+		...(hasNo ? [gbenchLine("show", version, "--no")] : []),
+		...(most ? [gbenchLine("show", `${version}/${most.case}`)] : []),
+	];
+	const isNewest = experiment.setup.versions.at(-1) === version;
 	const partly = partlyJudged(context.records, experiment, version);
-	if (partly && partly.judged < MORE_AT_FIRST) return { lines: [rest, line] };
-	if (lost.length) {
-		const built = nextVersionOn(context, version);
-		return { lines: [line, built.line, rest], how: built.how };
-	}
-	const isClearGain = questions.some(({ says }) => says === "better");
+	const isFew =
+		isNewest && partly !== undefined && partly.judged < MORE_AT_FIRST;
+	const isHowSaid = rest ? isNewest && !isFew : !most;
+	const atLeast = most ? 1 : 0;
+	const isInItsPlace =
+		!isShown &&
+		isHowSaid &&
+		built.how.includes(built.line) &&
+		reads.length > atLeast;
+	const own = [
+		...reads.slice(0, atLeast + Number(isShown ? hasNo : isInItsPlace)),
+		...((most && !isHowSaid) || isInItsPlace ? [] : [built.line]),
+	];
+	const isRestFirst =
+		isFew ||
+		(isNewest && !most && questions.some(({ says }) => says === "better"));
 	return {
-		lines: isClearGain ? [rest, line] : [line, rest],
-		...(how ? { how } : {}),
+		lines: !rest ? own : isRestFirst ? [rest, ...own] : [...own, rest],
+		...(isHowSaid ? { how: built.how } : {}),
 	};
 }

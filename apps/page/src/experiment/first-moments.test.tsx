@@ -103,7 +103,7 @@ test("the strip, from the app to v1: what is done and how far; to come, what it 
 		"done · your app · connected",
 		"next · cases · inputs to your graph, by name",
 		"next · original replays · each one run again, 3 times",
-		"next · judging · is each output good?",
+		"next · judging · against itself, for the noise band",
 		"next · v1 · one change, on the same cases",
 	]);
 	expect(stepsAt("goal")[1]).toBe("next · cases · 3 cases, no run yet");
@@ -440,7 +440,7 @@ test("the first version's line stopped for the person: their turn, in the same l
 			),
 		),
 	).toBe(
-		"v1 one change, on the same cases Your turn waits for a budget original your app as it is today judged on 3 of 3 cases",
+		"v1 one change, on the same cases Your turn waits for a budget original your app when this started · a41c9e2 judged on 3 of 3 cases",
 	);
 	// of the original's own replays, what the bench says of them comes first
 	expect(
@@ -493,7 +493,7 @@ test("at most two kinds of shadow at once, each gone once something stands there
 	expect(shadowsAt("ask")).toEqual([questions]);
 	expect(shadowsAt("judge")).toEqual([]);
 	expect(wordsOf(htmlAt("ready"))).toContain(
-		"v1 one change, on the same cases comes next original your app as it is today",
+		"v1 one change, on the same cases comes next original your app when this started · a41c9e2",
 	);
 	expect(wordsOf(htmlAt("ask"))).not.toContain("v1 comes next");
 });
@@ -514,11 +514,11 @@ test("its cases: counted as they get their run, not replayed yet, in and not jud
 	for (const moment of MOMENTS.slice(0, MOMENTS.indexOf("judge")))
 		expect(htmlAt(moment)).not.toMatch(/CaseFilters|CaseOrder|CasesBand/);
 	expect(casesAt("judge")).toContain("case its replays says- the- date");
-	// what the answers are of, under its name, from its judging on
+	// why it is judged, under its name, from its replays on
 	const isAgainstItself = MOMENTS.map((each) =>
-		htmlAt(each).includes("<span>against itself</span>"),
+		wordsOf(htmlAt(each)).includes("Against itself: gives the noise band"),
 	);
-	expect(isAgainstItself.indexOf(true)).toBe(MOMENTS.indexOf("judge"));
+	expect(isAgainstItself.indexOf(true)).toBe(MOMENTS.indexOf("replay"));
 	expect(casesAt("budget")).toContain(
 		"when an order on its way arrives · 3 runs in its thread · recorded",
 	);

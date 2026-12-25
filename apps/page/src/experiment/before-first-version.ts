@@ -51,8 +51,11 @@ export const isBeforeFirstResult = ({
 			comparisons.some(({ n, judgedAt }) => n === result && judgedAt),
 	);
 
-/** What the original is, before a version and beside it. */
-export const ORIGINAL_WORDS = "your app as it is today";
+/** What the original is, before a version and beside it: the app goes on, its commit doesn't. */
+export const originalWordsOf = ({
+	commit,
+}: Pick<OverviewVersion, "commit">): string =>
+	`your app when this started${commit && ` · ${commit.slice(0, 7)}`}`;
 
 /** The version tried last; the original before any. */
 const newestOf = ({ versions }: OverviewExperiment): OverviewVersion =>
@@ -336,7 +339,7 @@ function originalAtRest(experiment: OverviewExperiment): GoingOn {
 				: countOf(recorded, "case");
 		return {
 			what: "Next: the original's replays",
-			far: `${waiting} not replayed yet: ${waiting.startsWith("1 ") ? "it" : "each"} is run again through your app as it is today.`,
+			far: `${waiting} not replayed yet: ${waiting.startsWith("1 ") ? "it" : "each"} is run again through your app as it was when this started.`,
 			row: `${waiting}, not replayed yet`,
 		};
 	}

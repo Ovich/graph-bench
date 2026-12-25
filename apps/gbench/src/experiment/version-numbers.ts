@@ -7,6 +7,7 @@ import {
 	type VerbRequest,
 	versionMissOf,
 } from "@graph-bench/contracts";
+import { gbenchLine } from "../lib/command-lines";
 import { refused } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
 import {
@@ -15,6 +16,7 @@ import {
 	versionNumbersOf,
 } from "../records";
 import { Versions } from "../versions";
+import { samplesOf } from "./experiment-state";
 import { Halts } from "./halts";
 import { Work } from "./work";
 
@@ -60,38 +62,44 @@ function missingVersionOf(
 		original: records.versions.get(name)?.original === true,
 	}));
 	const miss = versionMissOf({ n: experiment.n, versions }, typed);
+	if (miss === undefined) return undefined;
 	const newest = versions.filter(({ original }) => !original).at(-1);
-	return miss === undefined
-		? undefined
+	const look = lookMeant(records, experiment, word.split(`${typed}/`)[1]);
+	return look
+		? {
+				miss: `${miss}; ${look.commit}, tried with --only alone, has no number before a try without it: read it by that commit`,
+				next: gbenchLine("show", `${within}${look.commit}${look.rest}`),
+			}
 		: {
 				miss,
 				next: `gbench show${newest ? ` ${within}${newest.name}` : within && ` exp:${experiment.n}`}`,
 			};
 }
 
-const COMMIT = /^([0-9a-f]{7})((?:\/.*)?)$/;
-
-/**
- * V7-5: `4a3f084 is now v2`, the next line reading it so, when a short commit heads the words and the experiment they are
- * read in has tried that commit in full since (a look read by it before).
- */
-export function numberedCommitOf(
+/** The newest version only looked at (`try --only`) that has the case asked for, else the newest: by its commit, no number. */
+function lookMeant(
 	records: Records,
-	words: readonly string[],
-): { miss: string; next: string } | undefined {
-	const [, typed, rest = ""] = COMMIT.exec(words[0] ?? "") ?? [];
-	const experiment = typed && experimentOfWords(records, words);
-	if (!experiment) return undefined;
-	const kept = experiment.setup.versions.find(
-		(name) =>
-			records.versions.get(name)?.original !== true &&
-			records.versions.get(name)?.commit.startsWith(typed),
+	{ n, setup }: ExperimentRecord,
+	within = "",
+): { commit: string; rest: string } | undefined {
+	const held = new Set(records.experiments.heldVersions(n));
+	const looks = records.versions
+		.list()
+		.filter(
+			({ name, original }) =>
+				!original && held.has(name) && !setup.versions.includes(name),
+		);
+	const [caseName = ""] = within.split("/");
+	const having = looks.findLast(
+		({ name }) => samplesOf(records, n, name, caseName).length,
 	);
-	if (!kept) return undefined;
-	const shown = versionNumbersOf(records, experiment).shown(kept);
-	return shown === typed
-		? undefined
-		: { miss: `${typed} is now ${shown}`, next: `gbench show ${shown}${rest}` };
+	const look = having ?? looks.at(-1);
+	return (
+		look && {
+			commit: look.commit.slice(0, 7),
+			rest: having && caseName ? `/${within}` : "",
+		}
+	);
 }
 
 /** The experiment a verb's words are read in: the one an `exp:<n>` or a `compare:<n>` names, else the running one, else the newest. */

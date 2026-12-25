@@ -4,10 +4,8 @@ import { isComparisonAddress, showComparisonAnswer } from "../compare";
 import {
 	inOwnNumbers,
 	isExperimentAddress,
-	numberedCommitOf,
 	showExperiment,
 } from "../experiment";
-import { refused } from "../lib/verb-answers";
 import { showVerb } from "../runs";
 import { replayInShowOrder, shownAs } from "./page-address";
 import type { VerbHandler } from "./verb-routes";
@@ -43,10 +41,7 @@ export const showAnyVerb: VerbHandler = async (context, given) => {
 					...given,
 					args: [replayInShowOrder(context.records, typed), ...more],
 				};
-	if (!isNumberedShow(request.args[0])) return showAddressed(context, request);
-	// V7-5: a commit the experiment numbered since is pointed to its v<n>
-	const miss = numberedCommitOf(context.records, request.args);
-	return miss
-		? refused(context, "show", miss.miss, [miss.next])
-		: inOwnNumbers(showAddressed)(context, request);
+	return isNumberedShow(request.args[0])
+		? inOwnNumbers(showAddressed)(context, request)
+		: showAddressed(context, request);
 };

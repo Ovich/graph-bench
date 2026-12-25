@@ -3,6 +3,7 @@
 import { expect, test } from "bun:test";
 import type {
 	ComparisonDetail,
+	CriterionVerdict,
 	OverviewExperiment,
 	PairDetail,
 	PairReadingSummary,
@@ -168,6 +169,75 @@ test("a question's result is the original's own count; none where sides are comp
 	).toContain("3.4 of 5");
 });
 
+test("judged against itself, each criterion with a band shows it and no result, a check's too; none before its answers are in; its column there throughout", () => {
+	const reads = {
+		nodes: ["write"],
+		n: 2,
+		cases: 2,
+		moved: { up: 0, down: 0 },
+		standing: "no clear difference" as const,
+		answered: { count: 4, of: 4 },
+		deltas: [{ case: "c1", delta: 0 }],
+	};
+	const verdicts: CriterionVerdict[] = [
+		{
+			...reads,
+			reading: "tone",
+			grader: "pairwise",
+			winRate: { value: 0.6, low: 0.4, high: 0.8 },
+			spread: { low: 0.31, high: 0.69 },
+		},
+		{
+			...reads,
+			reading: "length",
+			grader: "programmatic",
+			difference: { value: 0, low: -0.1, high: 0.1 },
+			spread: { low: -0.1, high: 0.1 },
+		},
+		{ ...reads, reading: "exact", grader: "pairwise" },
+	];
+	const htmlOf = (
+		more: Partial<CriterionVerdict>,
+		experiment: Partial<OverviewExperiment> = {},
+	) =>
+		panelOf(
+			{
+				pairs: rows,
+				answers: { length: { yes: 30, of: 30 } },
+				comparison: {
+					...detail.comparison,
+					a: "original",
+					b: "original",
+					selfCheck: true,
+					verdicts: verdicts.map((each) => ({ ...each, ...more })),
+				},
+			},
+			experiment,
+		);
+	const plotsIn = (html: string) =>
+		html.match(/data-component="IntervalPlot"/g) ?? [];
+	const judged = htmlOf({});
+	expect(plotsIn(judged)).toHaveLength(verdicts.length);
+	expect(judged.match(/data-component="NoiseBand"/g)).toHaveLength(
+		verdicts.filter(({ spread }) => spread).length,
+	);
+	// neither a line nor a score: chance alone gave them
+	expect(judged).not.toMatch(/<[ib] style/);
+	expect(textOf(judged)).toContain("30 of 30 yes");
+	const judging = htmlOf(
+		{ answered: { count: 1, of: 4 } },
+		{
+			now: {
+				what: "judging",
+				on: "original",
+				since: "2026-12-18T11:00:00.000Z",
+			},
+		},
+	);
+	expect(plotsIn(judging)).toHaveLength(verdicts.length);
+	expect(judging).not.toContain('data-component="NoiseBand"');
+});
+
 test("two replays of the same code: neither better nor worse, named by their number, marked where they differ; no Δ", () => {
 	const html = panelOf({
 		pairs: rows,
@@ -275,7 +345,7 @@ test("what comes next stands over the original only once the bench says so, dash
 	expect(listOf({ nextToCome: "v1" })).not.toContain("comes next");
 	const html = listOf({ nextToCome: "v1", questions });
 	expect(textOf(html)).toMatch(
-		/v1 one change, on the same cases comes next original your app as it is today/,
+		/v1 one change, on the same cases comes next original your app when this started · origina/,
 	);
 	expect(html).toMatch(/<div class="dg-row to-come"[^>]*version-v1/);
 });

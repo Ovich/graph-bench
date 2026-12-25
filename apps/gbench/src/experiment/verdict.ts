@@ -48,9 +48,9 @@ import {
 import { isFirstAsked } from "./first-asked";
 import { Halts, stopTextOf } from "./halts";
 import { rubricsOf } from "./rubric-history";
+import { shortList } from "./short-list";
 import { comparisonOf } from "./standing-comparison";
 import { casesAskedOf, pickedOf, wantedOf } from "./waves";
-import { nextVersionOn } from "./work-folder";
 import { hasNo, yesAnswersOf, yesWordsOf } from "./yes-answers";
 
 /** Who answers a question: a judge that reads the outputs, or a check, a script. */
@@ -87,6 +87,13 @@ interface CaseLost {
 	why?: string;
 }
 
+/** The cases that went one way in every replay on a question: `3 of 3: r1, r4 (says when)`. A count, no verdict. */
+interface InEachReplay {
+	question: string;
+	of: number;
+	cases: string[];
+}
+
 export interface VersionVerdict {
 	experiment: number;
 	version: string;
@@ -107,6 +114,7 @@ export interface VersionVerdict {
 	besideComparison?: number;
 	questions: QuestionSays[];
 	lost: CaseLost[];
+	inEachReplay: Record<"better" | "worse", InEachReplay[]>;
 	/** How far the final step was seen using what is improved, while that is in doubt. */
 	finalUse?: FinalUse;
 	/** When to stop, in the file's words. */
@@ -158,11 +166,7 @@ function notSharedOf(
 /** Cases named on their line, a long list by its first ones. */
 const PICKED_NAMED = 6;
 const pickedText = (picked: readonly string[]): string =>
-	`${
-		picked.length > PICKED_NAMED
-			? `${picked.slice(0, PICKED_NAMED).join(", ")} and ${picked.length - PICKED_NAMED} more`
-			: picked.join(", ")
-	}, picked`;
+	`${shortList(picked, PICKED_NAMED)}, picked`;
 
 /** `8 cases, 2 of them picked, 3 replays`; picked ones alone, by name: `r156, picked, 10 replays`. */
 function runsOnText(
@@ -339,6 +343,20 @@ function casesLost(records: Records, comparison: ComparisonRecord): CaseLost[] {
 		.map(({ questions: _, ...each }) => each);
 }
 
+/** By question, those that decide first, and by how many replays the cases have. */
+const inEachReplayOf = (
+	verdicts: readonly CriterionVerdict[],
+	went: "better" | "worse",
+): InEachReplay[] =>
+	verdicts
+		.filter(({ reading }) => !isFirstAsked(reading))
+		.sort((one, other) => Number(!!one.guardrail) - Number(!!other.guardrail))
+		.flatMap(({ reading: question, inEachReplay }) =>
+			[...Map.groupBy(inEachReplay?.[went] ?? [], ({ of }) => of)].map(
+				([of, its]) => ({ question, of, cases: its.map((each) => each.case) }),
+			),
+		);
+
 /** Each question's reason in show's words, after its word: how far it moved and, T146, how often a pair's
  * two judgments disagreed; one source for a version's verdict and two versions side by side. */
 export function questionReasonsOf(
@@ -435,6 +453,10 @@ export function verdictOf(
 		}),
 		identical: identicalTexts(records, state.verdicts, comparison.setup.a),
 		lost: casesLost(records, comparison),
+		inEachReplay: {
+			better: inEachReplayOf(state.verdicts, "better"),
+			worse: inEachReplayOf(state.verdicts, "worse"),
+		},
 		...(goodEnough ? { goodEnough } : {}),
 		...(use?.doubt ? { finalUse: use } : {}),
 		cost,
@@ -546,6 +568,19 @@ const toLookAt = (lost: readonly CaseLost[]): CaseLost[] =>
 
 const lostText = ({ case: of, question, lost, of: replays, why }: CaseLost) =>
 	`${of} is worse on ${question} in ${lost} of ${replays}${why ? `: "${why}"` : ""}`;
+
+/** `better in  3 of 3: r1, r4 (says when) · 3 of 3: all 8 cases (kind)`, and the same of those worse. */
+const inEachReplayLines = (
+	{ inEachReplay }: VersionVerdict,
+	judged: number,
+): string[] =>
+	(["better", "worse"] as const).flatMap((went) => {
+		const said = inEachReplay[went].map(
+			({ question, of, cases }) =>
+				`${of} of ${of}: ${cases.length > 1 && cases.length === judged ? `all ${judged} cases` : shortList(cases, PICKED_NAMED)} (${question})`,
+		);
+		return said.length ? [line(`${went} in`, said.join(" · "))] : [];
+	});
 
 /** `left $4.40`, of the project's budget. */
 export function leftText(records: Records): string {
@@ -714,6 +749,7 @@ export function verdictLines(
 			state,
 			questions.some(({ says }) => says === "better"),
 		),
+		...inEachReplayLines(verdict, state.cases),
 		...(lost.length
 			? [line("look at", toLookAt(lost).map(lostText).join(" · "))]
 			: []),
@@ -744,16 +780,6 @@ export const caseOfOriginalPageOf = (
 	pageUrl
 		? { page: `${pageUrl}#exp:${experiment}/${original}/${caseName}` }
 		: {};
-
-/** What follows a verdict: where it lost, what it wrote otherwise (runs-cases-waves, section 3), else the next version, built on it. */
-export function nextOfVerdict(
-	context: VerbContext<Records>,
-	{ version, lost }: VersionVerdict,
-): { line: string; how?: string } {
-	return lost.length
-		? { line: gbenchLine("show", version, "--diff") }
-		: nextVersionOn(context, version);
-}
 
 /** `v3 · the day first · better says when · worse kind · on 6 cases · against v2`; the cases where nothing beside says them. */
 export function versionLine(

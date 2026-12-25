@@ -107,3 +107,59 @@ test("an --only look is shown by its short commit, never a full try's number, an
 	expect(full.text).toStartWith("exp:1 · v5 ");
 	expect(full.text).not.toContain(second);
 });
+
+test("a version only looked at: which address opens it, said by the look and where a number is typed for it; its --json is a judged replay's", async () => {
+	const shop = shopWith({ conversations: 8 });
+	await shop.start();
+	const tryIt = (typed: string, flags = {}) =>
+		shop.judged(
+			inOwnNumbers(tryVerbOf(shop.ways))(shop.context, {
+				verb: "try",
+				args: [resolve(shop.folder, typed)],
+				typed,
+				flags,
+				folder: shop.folder,
+			} as VerbRequest),
+		);
+	const show = (address: string) =>
+		showAnyVerb(shop.context, {
+			verb: "show",
+			args: [address],
+			flags: {},
+			folder: shop.folder,
+		} as VerbRequest);
+	await tryIt(shop.worktree("a", "Monday it comes"), { cases: "6" });
+	const work = shop.worktree("b", "it comes Monday, thanks");
+	const commit = shortCommitOf(work);
+	const look = await tryIt(work, { only: "r1" });
+	expect(look.text).toContain(
+		`\n  no version number before a try without --only: its address is ${commit}, and stays one after\n`,
+	);
+	for (const [typed, opens] of [
+		["v2/r1", `${commit}/r1`],
+		["v2/r2", commit],
+		["exp:1/v2/r1", `exp:1/${commit}/r1`],
+	] as const) {
+		const refused = await show(typed);
+		expect(refused.exit).toBe(2);
+		expect(refused.text).toBe(
+			`exp:1 has no v2: its versions: original, v1; ${commit}, tried with --only alone, has no number before a try without it: read it by that commit`,
+		);
+		expect(refused.next).toEqual([`gbench show ${opens}`]);
+		expect((await show(opens)).exit).toBe(0);
+	}
+	const { version, ...shown } = look.data as Record<string, unknown>;
+	expect(version).toBe(commit);
+	expect(shown).toEqual((await show(`${commit}/r1`)).data as typeof shown);
+	await tryIt(work, { cases: "6" });
+	const judged = (await show("v2/r1")).data as typeof shown;
+	expect(Object.keys(judged)).toEqual(Object.keys(shown));
+	expect(Object.keys(judged.sample ?? {})).toEqual(
+		Object.keys(shown.sample ?? {}),
+	);
+	expect(await show(`${commit}/r1`)).toEqual(await show("v2/r1"));
+	// one with a number is looked at under it
+	expect((await tryIt(work, { only: "r1" })).text).not.toContain(
+		"no version number",
+	);
+});

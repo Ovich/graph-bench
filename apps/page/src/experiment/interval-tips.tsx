@@ -28,6 +28,29 @@ export const OnPart = (props: { room: string; children: string }) => (
 	</>
 );
 
+/** Between the two marks. */
+const BAND_TOLD =
+	"how far the original moves against itself, by chance alone. It decides nothing";
+
+/** Why the original has none where its cases count as one. */
+const ONE_CASE_TOLD =
+	"None: it takes two cases or more, each of its own thread and input.";
+
+/** The noise band named in a sentence, explained where it is met first. */
+export const NoiseBandWord = () => (
+	<Explained
+		says={
+			<FactsTip
+				component="NoiseBandTip"
+				title="Noise band"
+				facts={[{ name: "[ ]", says: `Between the two marks: ${BAND_TOLD}.` }]}
+			/>
+		}
+	>
+		noise band
+	</Explained>
+);
+
 /** The column's head: how its graph is read, and `on 8 of 12 cases`, what it rests on; nothing yet, its room alone. */
 export const IntervalHead = (props: { on?: string; room?: string }) => (
 	<>
@@ -44,7 +67,7 @@ export const IntervalHead = (props: { on?: string; room?: string }) => (
 						{ name: "the tick", says: "the score, the result itself" },
 						{
 							name: "[ ]",
-							says: "the noise band. Between the two marks: how far the original moves against itself, by chance alone. It decides nothing",
+							says: `the noise band. Between the two marks: ${BAND_TOLD}`,
 						},
 						{
 							name: "no line",
@@ -111,9 +134,11 @@ export function IntervalTip(props: {
 }) {
 	const { verdict, cases, a, b } = props;
 	const { spread } = verdict;
+	/** The original against itself: its band is all there is to say, or why there is none. */
+	const isItself = a === b;
 	const interval = intervalWordsOf(verdict);
 	const { word } = resultOf(verdict);
-	const went = wentTold(verdict, cases);
+	const went = isItself ? undefined : wentTold(verdict, cases);
 	const result = interval ? (
 		<>
 			<strong>{figureOf(verdict)}</strong> ({interval})
@@ -127,11 +152,11 @@ export function IntervalTip(props: {
 			title={
 				<>
 					<code>{identifierOf(verdict.reading)}</code> ·{" "}
-					{`${b} against ${a === "original" ? "the original" : a}`}
+					{`${b} against ${isItself ? "itself" : a === "original" ? "the original" : a}`}
 				</>
 			}
 			facts={[
-				{ name: "result", says: result },
+				...(isItself ? [] : [{ name: "result", says: result }]),
 				...(spread
 					? [
 							{
@@ -148,7 +173,12 @@ export function IntervalTip(props: {
 							},
 						]
 					: []),
-				{ name: "reads", says: readsAs(verdict) },
+				...(isItself && !spread && verdict.n === 1
+					? [{ name: "[ ] noise band", says: ONE_CASE_TOLD }]
+					: []),
+				...(isItself && (spread || verdict.n === 1)
+					? []
+					: [{ name: "reads", says: readsAs(verdict) }]),
 				...(went ? [{ name: "cases", says: went }] : []),
 			]}
 		/>

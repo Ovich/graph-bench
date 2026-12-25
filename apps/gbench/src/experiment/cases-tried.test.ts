@@ -124,8 +124,8 @@ test("one a count drew is not picked; a loss to look into comes after the rest",
 	expect(said.text.split("\n").at(-1)).toBe(
 		"  partial: 1 of 7 cases. 6 more ready: the original is judged on them",
 	);
-	expect(said.next.slice(0, 2)).toEqual([REST, "gbench show v1 --diff"]);
-	expect(shown(shop, "v1").next).toEqual([REST, "gbench show v1 --diff"]);
+	expect(said.next.slice(0, 2)).toEqual([REST, "gbench show v1/r1"]);
+	expect(shown(shop, "v1").next).toEqual([REST, "gbench show v1/r1"]);
 });
 
 test("from six cases on: a clear gain goes to the rest first, none to the next version, then the rest; a loss to look into before both", async () => {
@@ -147,7 +147,7 @@ test("from six cases on: a clear gain goes to the rest first, none to the next v
 	const lost = await triedWith("we will see, sorry", "6");
 	const { next } = shown(lost.shop, "v1");
 	expect(next).toEqual([
-		"gbench show v1 --diff",
+		"gbench show v1/r1",
 		expect.stringMatching(/^gbench try \S*a$/),
 		rest,
 	]);

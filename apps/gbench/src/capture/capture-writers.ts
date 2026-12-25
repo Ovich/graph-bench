@@ -137,32 +137,50 @@ export const hookedAppRunsIn = ({
 		isSameFolder(each, folder),
 	);
 
+/** The probe, asked when processes started once for all of them: an answer takes half a second, and holds the bench. */
+function askedOnce(probe: ProcessProbe, pids: () => number[]): ProcessProbe {
+	let started: Map<number, number> | undefined;
+	return {
+		...probe,
+		startedAt: () => {
+			started ??= probe.startedAt?.(pids()) ?? new Map();
+			return started;
+		},
+	};
+}
+
 /** Each hooked process that writes this capture folder: by its file there, or, none yet, by where its load mark says it runs. */
 function* hookedAppsOf(
 	captureFolder: string,
 	probe: ProcessProbe,
 ): Generator<{ file?: string; cwd?: string }> {
 	const withFile = new Set<number>();
-	for (const [pid, files] of Calls.captured.filesByPid(captureFolder)) {
+	const filesByPid = Calls.captured.filesByPid(captureFolder);
+	const loads = hookLoadsOf();
+	const asked = askedOnce(probe, () =>
+		[...new Set([...filesByPid.keys(), ...loads.keys()])].filter((pid) =>
+			processIsAlive(pid),
+		),
+	);
+	for (const [pid, files] of filesByPid) {
 		const file = files.at(-1);
 		// V3-9: a 0.2.x hook (its load line names no hook) has no store capture
 		if (
 			file &&
 			hookLoadedIn(file)?.hook !== null &&
-			!captureWriterIsGone(pid, file, probe)
+			!captureWriterIsGone(pid, file, asked)
 		) {
 			withFile.add(pid);
 			yield { file };
 		}
 	}
-	const loads = hookLoadsOf();
 	for (const pid of markVerdicts.keys())
 		if (!loads.has(pid)) markVerdicts.delete(pid);
 	for (const [pid, folder] of loads) {
 		if (withFile.has(pid)) continue;
 		const mark = recordOfHookLoad(pid, folder);
 		if (!mark || !isSameFolder(mark.captureFolder, captureFolder)) continue;
-		if (leftItsMark(pid, mark.startedAt, probe))
+		if (leftItsMark(pid, mark.startedAt, asked))
 			yield mark.cwd ? { cwd: mark.cwd } : {};
 	}
 }

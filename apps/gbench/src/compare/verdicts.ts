@@ -123,12 +123,36 @@ export interface QuestionAnswers {
 	filesToCome?: ReadonlySet<string>;
 }
 
-/** Which way each replay went, from how far it moved from the one it is paired with. */
-const replaysWentOf = (moves: readonly number[]): ReplaysWent => ({
-	better: moves.filter((move) => move > 0).length,
-	same: moves.filter((move) => move === 0).length,
-	worse: moves.filter((move) => move < 0).length,
+/** How far a replay of a case moved from the one it is paired with. */
+interface ReplayMove {
+	case: string;
+	move: number;
+}
+
+/** Which way each replay went. */
+const replaysWentOf = (moves: readonly ReplayMove[]): ReplaysWent => ({
+	better: moves.filter(({ move }) => move > 0).length,
+	same: moves.filter(({ move }) => move === 0).length,
+	worse: moves.filter(({ move }) => move < 0).length,
 });
+
+/** The cases that went one way in every replay asked of them, two at least: one alone repeats nothing. */
+function inEachReplayOf(
+	{ pairs }: ComparisonSetup,
+	moves: readonly ReplayMove[],
+): CriterionVerdict["inEachReplay"] {
+	const asked = Map.groupBy(pairs, (pair) => pair.case);
+	const byCase = [...Map.groupBy(moves, (each) => each.case)].filter(
+		([of, { length }]) => length > 1 && length === asked.get(of)?.length,
+	);
+	const casesThat = (isSo: (move: number) => boolean) =>
+		byCase.flatMap(([of, its]) =>
+			its.every(({ move }) => isSo(move)) ? [{ case: of, of: its.length }] : [],
+		);
+	const better = casesThat((move) => move > 0);
+	const worse = casesThat((move) => move < 0);
+	return better.length || worse.length ? { better, worse } : undefined;
+}
 
 const sortedDeltas = (deltas: { case: string; delta: number }[]) =>
 	deltas.sort(
@@ -286,7 +310,7 @@ function pairwiseVerdict(input: QuestionAnswers) {
 		return {
 			deltas,
 			winRate: winRateOf(countedOf(setup, deltas), setup.confidence),
-			replayMoves: setup.pairs.map(() => 0),
+			replayMoves: setup.pairs.map((pair) => ({ case: pair.case, move: 0 })),
 			identical: setup.pairs.length,
 			standing: "tied" as const,
 		};
@@ -295,7 +319,7 @@ function pairwiseVerdict(input: QuestionAnswers) {
 	for (const pair of pairsToCome(input)) byPair.delete(pair);
 	const replayMoves = setup.pairs.flatMap((pair) => {
 		const shares = byPair.get(pair.id);
-		return shares ? [1 - 2 * mean(shares)] : [];
+		return shares ? [{ case: pair.case, move: 1 - 2 * mean(shares) }] : [];
 	});
 	const deltas = [
 		...Map.groupBy(
@@ -431,7 +455,9 @@ function gradedVerdict(input: QuestionAnswers) {
 	const held = withinReach(grader);
 	const replayMoves = input.setup.pairs.flatMap((pair) => {
 		const [a, b] = [values.get(pair.a), values.get(pair.b)];
-		return a === undefined || b === undefined ? [] : [b - a];
+		return a === undefined || b === undefined
+			? []
+			: [{ case: pair.case, move: b - a }];
 	});
 	const read = counted.length
 		? readAt(input.setup, 0, (confidence) => {
@@ -518,6 +544,9 @@ function verdictsWorkedOut(
 		](input) as ReturnType<typeof gradedVerdict> & { identical?: number };
 		const counted = countedOf(setup, deltas);
 		const identicalCases = identicalCasesOf(input);
+		const inEachReplay = setup.selfCheck
+			? undefined
+			: inEachReplayOf(setup, replayMoves);
 		const moved = {
 			up: counted.filter((delta) => delta > 0).length,
 			down: counted.filter((delta) => delta < 0).length,
@@ -542,7 +571,7 @@ function verdictsWorkedOut(
 			...(replayMoves.length < setup.pairs.length && !setup.selfCheck
 				? { replaysAsked: setup.pairs.length }
 				: {}),
-			...(noVerdict ? { noVerdict } : {}),
+			...(noVerdict ? { noVerdict } : inEachReplay ? { inEachReplay } : {}),
 			...(guardrail && !setup.selfCheck ? { guardrail } : {}),
 			...(setup.selfCheck ? { selfCheck } : {}),
 			...(setup.selfCheck && grader === "yes or no"

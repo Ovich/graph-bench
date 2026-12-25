@@ -35,7 +35,7 @@ import {
 } from "./original-alone";
 import { crashedText, replaysText } from "./replays-text";
 import { judgesLines, judgingAgentBeside, unreadTexts } from "./scored";
-import { caseLines } from "./show-case";
+import { caseData, caseOf, shownLines } from "./show-case";
 import { Stopped } from "./stopped";
 import {
 	besideIt,
@@ -283,21 +283,28 @@ async function measured(
 		});
 	const experiment = records.experiments.get(n) as ExperimentRecord;
 	const spent = `  ${replaysText(done)}${crashedText(done.crashed)}`;
-	if (only)
+	if (only) {
+		const shown = caseOf(records, experiment, name, only);
 		return answerOf(
 			context,
 			"try",
 			[
 				headOf(version),
 				spent,
-				...caseLines(records, experiment, name, only),
+				...(shown ? shownLines(records, shown, experiment) : []),
+				...(setup.versions.includes(name)
+					? []
+					: [
+							`  no version number before a try without --only: its address is ${name}, and stays one after`,
+						]),
 				// F46: cut by whoever read it, it is kept: no second look is paid for
 				`  all of it again, nothing sent: ${gbenchLine("show", `${name}/${only}`)}`,
 			].join("\n"),
 			[gbenchLine("try", name)],
 			EXIT.done,
-			{ version: name },
+			{ version: name, ...(shown ? caseData(shown) : {}) },
 		);
+	}
 	if (!isForJudges(records, experiment, name))
 		return answerOf(
 			context,

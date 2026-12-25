@@ -9,16 +9,13 @@ import type { ExperimentRecord, Records } from ".";
 interface VersionNumbers {
 	/** The text with each kept name of the experiment's versions as it shows it. */
 	shown(text: string): string;
-	/** A typed version, or an address beginning with one (`v2/r3`, `exp:2/v2/r3`, `8016cab/r1`), as it is kept. */
+	/** A typed version, or an address beginning with one (`v2/r3`, `exp:2/v2/r3`, `8016cab/r1`), as it is kept; one with a
+	 * number is read by its commit too, as it was while only looked at. */
 	kept(typed: string): string;
 	/** The name the next version tried takes. */
 	next: string;
 }
 
-const AS_IS = {
-	shown: (text: string) => text,
-	kept: (typed: string) => typed,
-};
 /** `v2`, `exp:2/v2/r3`, `8016cab/r1`, and a page's address of one, `gbench://shop/exp:2/v2` (V6-5). */
 const TYPED =
 	/^((?:gbench:\/\/[^/]+\/)?(?:exp:\d+\/)?)(v\d+|[0-9a-f]{7})(?=\/|$)/;
@@ -52,30 +49,35 @@ export function versionNumbersOf(
 				]),
 			].filter((name) => !isTried(name) && !isOriginal(name))
 		: [];
-	const shownOf = new Map([
-		...tried.map((kept, at): [string, string] => [kept, `v${at + 1}`]),
-		...lookedAt.flatMap((kept): [string, string][] => {
+	const byCommit = (names: readonly string[]) =>
+		names.flatMap((kept): [string, string][] => {
 			const commit = records.versions.get(kept)?.commit;
 			return commit ? [[kept, commit.slice(0, SHORT_COMMIT)]] : [];
-		}),
+		});
+	const shownOf = new Map([
+		...tried.map((kept, at): [string, string] => [kept, `v${at + 1}`]),
+		...byCommit(lookedAt),
 	]);
 	const next = `v${tried.length + 1}`;
-	if (![...shownOf].some(([kept, shown]) => kept !== shown))
-		return { ...AS_IS, next };
-	const keptOf = new Map([...shownOf].map(([kept, shown]) => [shown, kept]));
+	const isAsKept = [...shownOf].every(([kept, shown]) => kept === shown);
+	const keptOf = new Map(
+		[...byCommit(tried), ...shownOf].map(([kept, shown]) => [shown, kept]),
+	);
 	const names = new RegExp(`\\b(${[...shownOf.keys()].join("|")})\\b`, "g");
 	return {
 		next,
 		// a path names a file as it is on disk, kept names and all (`…\logs\v13.log`): left as it is
 		shown: (text) =>
-			text
-				.split(ABSOLUTE_PATH)
-				.map((part, at) =>
-					at % 2
-						? part
-						: part.replace(names, (kept) => shownOf.get(kept) ?? kept),
-				)
-				.join(""),
+			isAsKept
+				? text
+				: text
+						.split(ABSOLUTE_PATH)
+						.map((part, at) =>
+							at % 2
+								? part
+								: part.replace(names, (kept) => shownOf.get(kept) ?? kept),
+						)
+						.join(""),
 		kept: (typed) =>
 			typed.replace(
 				TYPED,

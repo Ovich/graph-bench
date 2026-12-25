@@ -23,11 +23,7 @@ export { type ExperimentShown, Overview } from "./overview";
 export { isExperimentAddress, showExperiment } from "./show-verb";
 export { startVerb } from "./start-verb";
 export { tryVerbOf } from "./try-verb";
-export {
-	inOwnNumbers,
-	numberedCommitOf,
-	thrownInOwnNumbers,
-} from "./version-numbers";
+export { inOwnNumbers, thrownInOwnNumbers } from "./version-numbers";
 
 export const Experiment = {
 	stateOf,

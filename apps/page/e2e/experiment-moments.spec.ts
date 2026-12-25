@@ -90,7 +90,7 @@ test("before a version the original is open by itself, its cases as they are fil
 		const row = page.getByTestId("version-original");
 		await expect(row).toHaveAttribute("aria-current", "true");
 		const panel = page.getByTestId("panel-version");
-		await expect(panel).toContainText("your app as it is today");
+		await expect(panel).toContainText("your app when this started");
 		await expect(panel.locator("[data-case]")).toHaveCount(3);
 		// the one no replay was asked for stands in its place, in one line
 		await expect(panel.locator('[data-component="UntriedCase"]')).toHaveCount(
@@ -117,7 +117,7 @@ test("before a version the original is open by itself, its cases as they are fil
 		await expect(row).toBeFocused();
 		// its own address opens it too, whatever comes next
 		await page.goto(`${url}#exp:11`);
-		await expect(panel).toContainText("your app as it is today");
+		await expect(panel).toContainText("your app when this started");
 		await expect(page.getByTestId("version-v1")).toContainText("comes next");
 	});
 });
@@ -200,7 +200,7 @@ test("under six cases a press on a count shows the cases that have such a replay
 		await expect(panel.locator(".xp-case")).toContainText("run-043");
 		await page.getByTestId("version-original").click();
 		await expect(panel.locator(".xp-case")).toHaveCount(3);
-		await expect(panel).toContainText("your app as it is today");
+		await expect(panel).toContainText("your app when this started");
 	});
 });
 

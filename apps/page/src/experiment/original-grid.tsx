@@ -1,5 +1,5 @@
-// The questions as the original's own replays answer them: its count on each, or how far its judging is; nothing is better or
-// worse than itself (runs-cases-waves#D18, #D36).
+// The questions as the original's own replays answer them: its count on each, or how far its judging is, and its noise band
+// on the axis a version's results stand on; nothing is better or worse than itself (runs-cases-waves#D18, #D36).
 import {
 	type ComparisonDetail,
 	type CriterionVerdict,
@@ -8,7 +8,9 @@ import {
 } from "@graph-bench/contracts";
 import { DataGrid } from "../lib/data-grid";
 import { answeredWordsOf, CriterionName } from "./criterion-name";
-import { questionGroupsOf, questionsOf } from "./questions";
+import { IntervalCell } from "./interval-graph";
+import { IntervalHead } from "./interval-tips";
+import { mainQuestionOf, questionGroupsOf, questionsOf } from "./questions";
 import { isOnEarlierRubric } from "./verdict-figures";
 import { EarlierRubricPart } from "./verdict-parts";
 
@@ -31,17 +33,33 @@ function OwnAnswer(props: {
 				? "being judged"
 				: verdict.standing === "not judged yet"
 					? NOT_JUDGED
-					: "compares two replays"}
+					: // its band says what it came to
+						!verdict.spread && "compares two replays"}
 		</span>
 	);
 }
 
+/** Room for the widest an answer says: the bands beside it stay where they are as it comes in. */
+const OWN_ROOM = 150;
+
+/** The verdict as its row draws it: no band before its last answer is in. */
+const asDrawn = (
+	{ spread, ...verdict }: CriterionVerdict,
+	isJudging: boolean,
+): CriterionVerdict =>
+	!spread || (isJudging && verdict.answered.count < verdict.answered.of)
+		? verdict
+		: { ...verdict, spread };
+
 export function OriginalGrid(props: {
 	detail: ComparisonDetail;
 	isJudging: boolean;
+	/** The cases behind it, brought into view. */
+	onCases: () => void;
 }) {
 	const { detail, isJudging } = props;
 	const questions = questionsOf(detail);
+	const main = mainQuestionOf(detail);
 	return (
 		<DataGrid
 			component="CriterionGrid"
@@ -80,12 +98,30 @@ export function OriginalGrid(props: {
 							{isOnEarlierRubric(detail.comparison) && <EarlierRubricPart />}
 						</>
 					),
-					fills: true,
+					room: OWN_ROOM,
 					cell: (verdict) => (
 						<OwnAnswer
 							{...{ verdict, isJudging }}
 							own={detail.answers?.[verdict.reading]}
 						/>
+					),
+				},
+				{
+					key: "interval",
+					head: <IntervalHead />,
+					fills: true,
+					least: 82,
+					cell: (verdict) => (
+						<span className="interval-room">
+							<IntervalCell
+								verdict={asDrawn(verdict, isJudging)}
+								cases={detail.cases}
+								a={detail.a}
+								b={detail.b}
+								isMain={verdict.reading === main}
+								onCases={props.onCases}
+							/>
+						</span>
 					),
 				},
 			]}

@@ -18,7 +18,7 @@ import {
 	budgetAwaited,
 	isBeforeFirstVersion,
 	NO_EXPERIMENT,
-	ORIGINAL_WORDS,
+	originalWordsOf,
 } from "./before-first-version";
 import { CaseCover, casesIn, standWords } from "./case-cover";
 import type { ExperimentPlace } from "./experiment-places";
@@ -108,7 +108,7 @@ function WhatChanged(props: {
 }) {
 	const { version } = props;
 	if (version.original)
-		return <span className="xp-faint">{ORIGINAL_WORDS}</span>;
+		return <span className="xp-faint">{originalWordsOf(version)}</span>;
 	return (
 		<span className="xp-what">
 			<span>{version.why}</span>
