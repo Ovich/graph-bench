@@ -7,7 +7,12 @@ import type { CallRow, RangeAnswerOf, RangeView } from "@graph-bench/contracts";
 import { folderWith } from "../calls/capture-fixture-files";
 import type { Records } from "../records";
 import { nestedProject } from "../runs/nested-run.fixture";
-import { callsResponse, costResponse, rangeResponse } from "./read-api";
+import {
+	callsResponse,
+	clientResponse,
+	costResponse,
+	rangeResponse,
+} from "./read-api";
 
 const DAY = Date.parse("2026-12-24T08:00:00.000Z");
 const isoAt = (minute: number) => new Date(DAY + minute * 60_000).toISOString();
@@ -242,6 +247,43 @@ test("a range with no run names the newest day that has some", async () => {
 		to: empty.newest?.to ?? "",
 	});
 	expect(there.runs).toHaveLength(2);
+});
+
+test("Client: each run's own reading, long text cut, an app's input as the hook kept it, a called run named", async () => {
+	const { records } = nestedProject();
+	const long = "word ".repeat(400);
+	const run = addRun(records, "r1", 0, { calls: 0 });
+	records.runs.update(run, { values: { reply: long, items: [1, 2, 3] } });
+	records.state.addCustomEvent(run, {
+		namespace: "writer:1",
+		step: 1,
+		value: { kind: "text", text: long },
+	});
+	const answer = await ask(records, "client");
+	const app = answer.runs.find((each) => each.graphId === "intake");
+	const given = { kind: "input", value: { userId: "u1" } } as const;
+	expect(
+		answer.rows[app?.address ?? ""]?.map((row) => [
+			row.in,
+			row.output,
+			row.nestedRun,
+		]),
+	).toEqual([
+		[[given], null, undefined],
+		[[given], null, `profile_reading/${app?.nested[0]?.name}`],
+	]);
+	const own = (await clientResponse(records, {
+		graphId: "agent",
+		run: "r1",
+	}).json()) as { out: { payload: { text: string } }[] };
+	expect(own.out[0]?.payload.text).toBe(long);
+	const [row] = answer.rows["agent/r1"] ?? [];
+	expect(row?.out.map((each) => [each.n, each.kind, each.node])).toEqual([
+		[1, "text", "writer"],
+	]);
+	expect(JSON.stringify(row).length).toBeLessThan(1_800);
+	expect(row?.output).toEqual({ reply: expect.any(String), items: [1, 2, 3] });
+	expect(answer.totals.rows).toBe(4);
 });
 
 test("what is no moment and what is no view say so", async () => {

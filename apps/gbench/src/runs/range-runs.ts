@@ -35,13 +35,17 @@ export interface Between {
 /** An outermost run as a range answers it. */
 export interface RangeRunRead {
 	run: RangeRun;
+	facts: RunFacts;
+	/** Every run it called, at any depth, oldest first. */
+	nested: RunFacts[];
 	rows: CallRow[];
+	/** Each view's rows as last read, with the run's stamp they were read at. */
+	views: Map<string, { stamp: string; rows: unknown[] }>;
 	/** The read that last found something of it moved. */
 	movedAt: number;
 }
 
 interface KeptRun extends RangeRunRead {
-	facts: RunFacts;
 	/** What its rows and its nested runs' stood at. */
 	moves: string;
 	prices: string;
@@ -364,9 +368,11 @@ class RangeReading {
 		};
 		this.memory.kept.set(address, {
 			run,
-			rows: plain,
-			plain,
 			facts: outer,
+			nested,
+			rows: plain,
+			views: new Map(),
+			plain,
 			moves,
 			prices: "",
 			cacheAt: 0,

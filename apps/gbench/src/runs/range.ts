@@ -1,15 +1,17 @@
 // A time range's runs in one answer per view (`GET /api/range/<view>`): the runs asked, their rows in parts, the
 // newest first, the totals of the whole range whatever part is sent.
 import type {
-	CallRow,
 	RangeAnswer,
+	RangeAnswerOf,
 	RangeGraph,
 	RangeQuery,
 	RangeRun,
 	RangeTotals,
 	RangeView,
+	RangeViews,
 } from "@graph-bench/contracts";
-import type { Records } from "../records";
+import { workSlices } from "../lib/work-slices";
+import { Records } from "../records";
 import { RANGE_ROWS_MOST } from "./consts";
 import {
 	type Between,
@@ -18,6 +20,7 @@ import {
 	readRange,
 	treesBetween,
 } from "./range-runs";
+import { VIEWS } from "./range-views";
 
 /** After every run's start, as the records write one. */
 const NO_END = "9999";
@@ -73,14 +76,17 @@ function totalsOf(runs: RangeRun[], rows: number): RangeTotals {
 }
 
 /** The part to send: the newest whole runs up to the most rows, at least one, those from `before` on already sent. */
-function partOf(reads: RangeRunRead[], rowsOf: RowsOf, before?: string) {
+function partOf<Read extends { read: RangeRunRead; lines: number }>(
+	reads: Read[],
+	before?: string,
+) {
 	const left =
 		before === undefined
 			? reads
-			: reads.filter(({ run }) => placeOf(run) < before);
+			: reads.filter(({ read }) => placeOf(read.run) < before);
 	let first = left.length;
 	for (let rows = 0; first > 0; first--) {
-		rows += Math.max(1, rowsOf(left[first - 1] as RangeRunRead).length);
+		rows += Math.max(1, left[first - 1]?.lines ?? 0);
 		if (rows > RANGE_ROWS_MOST && first < left.length) break;
 	}
 	return { sent: left.slice(first), earlier: first };
@@ -88,15 +94,6 @@ function partOf(reads: RangeRunRead[], rowsOf: RowsOf, before?: string) {
 
 /** A run's place in the range, oldest first: what `earlier.before` names. */
 const placeOf = (run: RangeRun) => `${run.startedAt} ${run.address}`;
-
-type RowsOf = (read: RangeRunRead) => CallRow[];
-
-/** Each view's rows of a run, and what a run with none says. */
-const VIEWS: Partial<Record<RangeView, { rowsOf: RowsOf; nothing?: string }>> =
-	{
-		runs: { rowsOf: () => [] },
-		calls: { rowsOf: ({ rows }) => rows, nothing: "no model call" },
-	};
 
 /** The newest local day with runs of those graphs and that thread, for a range that has none. */
 function newestDayOf(
@@ -136,58 +133,75 @@ function sinceOf(stamp: string | undefined, name: string): number | undefined {
 }
 
 /** The range's answer for a view; undefined for a view that has none. */
-export async function rangeOf(
+export async function rangeOf<View extends RangeView>(
 	records: Records,
-	view: RangeView,
+	view: View,
 	query: RangeQuery,
-): Promise<RangeAnswer<CallRow> | undefined> {
+): Promise<RangeAnswerOf<View> | undefined> {
 	const shown = VIEWS[view];
 	if (!shown) return undefined;
 	const between = { from: query.from ?? "", to: query.to ?? NO_END };
 	const range = await readRange(records, between);
 	const memory = rangeMemoryOf(records);
+	const reader = Records.readerOf(records);
 	const graphs = query.graph ?? [];
 	const ofThread = range.runs.filter(
 		({ run }) => query.thread === undefined || run.threadId === query.thread,
 	);
-	const asked = ofThread.filter(({ run }) => isOfGraphs(run, graphs));
+	const pause = workSlices();
+	const asked: {
+		read: RangeRunRead;
+		rows: RangeViews[View]["row"][];
+		lines: number;
+	}[] = [];
+	for (const read of ofThread) {
+		if (!isOfGraphs(read.run, graphs)) continue;
+		let held = read.views.get(view);
+		if (held?.stamp !== read.run.stamp) {
+			held = { stamp: read.run.stamp, rows: shown.rowsOf(reader, read) };
+			read.views.set(view, held);
+			await pause();
+		}
+		const rows = held.rows as RangeViews[View]["row"][];
+		const lines = sumOf(rows.map((row) => shown.linesOf?.(row) ?? 1));
+		asked.push({ read, rows, lines });
+	}
 	const since = sinceOf(query.changed, memory.name);
 	const moved =
 		since === undefined
 			? undefined
-			: partOf(
-					asked.filter((read) => read.movedAt > since),
-					shown.rowsOf,
-				);
+			: partOf(asked.filter(({ read }) => read.movedAt > since));
 	// more moved than one part holds: the answer is whole again, and replaces what the page has
 	const isWhole = moved === undefined || moved.earlier > 0;
-	const { sent, earlier } = isWhole
-		? partOf(asked, shown.rowsOf, query.before)
-		: moved;
-	const rows: Record<string, CallRow[]> = {};
+	const { sent, earlier } = isWhole ? partOf(asked, query.before) : moved;
+	const rows: Record<string, RangeViews[View]["row"][]> = {};
 	const nothing: Record<string, string> = {};
-	for (const read of sent) {
-		const its = shown.rowsOf(read);
+	for (const { read, rows: its } of sent) {
+		const why = its.length ? undefined : shown.nothingOf?.(reader, read);
 		if (its.length) rows[read.run.address] = its;
-		else if (shown.nothing) nothing[read.run.address] = shown.nothing;
+		else if (why) nothing[read.run.address] = why;
 	}
 	const newest = asked.length
 		? undefined
 		: newestDayOf(records, graphs, query.thread);
 	const now = new Date().toISOString();
+	const totals = {
+		...totalsOf(
+			asked.map(({ read }) => read.run),
+			sumOf(asked.map(({ lines }) => lines)),
+		),
+		...shown.totalsOf?.(reader, asked),
+	} as RangeViews[View]["totals"];
 	return {
 		from: query.from ?? range.runs[0]?.run.startedAt ?? now,
 		to: query.to ?? now,
-		runs: sent.map(({ run }) => run),
+		runs: sent.map(({ read }) => read.run),
 		rows,
 		nothing,
-		totals: totalsOf(
-			asked.map(({ run }) => run),
-			sumOf(asked.map((read) => shown.rowsOf(read).length)),
-		),
+		totals,
 		graphs: graphsOf(ofThread.map(({ run }) => run)),
 		...(isWhole && earlier && sent[0]
-			? { earlier: { runs: earlier, before: placeOf(sent[0].run) } }
+			? { earlier: { runs: earlier, before: placeOf(sent[0].read.run) } }
 			: {}),
 		...(newest ? { newest } : {}),
 		stamp: `${memory.name}.${range.at}`,
