@@ -1,7 +1,8 @@
 // What a write did to a value, as a cell says it: each path it changed with its new value, those where the other side
 // differs first.
 import { expect, test } from "bun:test";
-import { isSame, pathChangesOf, pathWords, valueAt } from "./value-change";
+import { isSame, pathChangesOf } from "@graph-bench/contracts";
+import { pathWords, valueAt } from "./value-change";
 
 test("a value's changed paths are its leaves, named as the value viewer names them", () => {
 	const old = { bio: { text: "a", lang: "en" }, tags: ["x", "y"], tier: 1 };
@@ -67,4 +68,15 @@ test("a cell says the path and its new value; a path gone says so", () => {
 	expect(
 		pathWords({ path: "", how: "changed", old: "one two", now: "one" }),
 	).toBe('"one"');
+});
+
+test("a place redacted on one side is no change; one that came or went is", () => {
+	const old = { id: "0123", n: 1, key: "a" };
+	const now = { id: "<redacted>", n: 2, token: "<redacted>" };
+	expect(pathChangesOf(old, now).map(({ path, how }) => [path, how])).toEqual([
+		["n", "changed"],
+		["key", "removed"],
+		["token", "added"],
+	]);
+	expect(isSame({ id: "0123" }, { id: "<redacted>" })).toBe(true);
 });

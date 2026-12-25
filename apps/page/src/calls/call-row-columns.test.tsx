@@ -22,7 +22,7 @@ test("the model cell names the model and carries no cache tag; model and in / ou
 	expect(html).not.toContain('data-testid="cache-outcome"');
 	expect(html).toMatch(/class="r calls-io"/);
 	// the node is the cell that never hides
-	expect(html).toMatch(/<code>think<\/code>/);
+	expect(html).toMatch(/class="name-start">think<\/span><\/code>/);
 });
 
 test("the stylesheet hides model and in / out, never node@step, as the pane narrows, and sets no sideways scroll", () => {

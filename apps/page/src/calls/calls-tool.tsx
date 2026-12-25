@@ -25,7 +25,7 @@ import {
 } from "../lib/clock";
 import { ColumnDollars, decimalsOf } from "../lib/column-dollars";
 import { KindChips } from "../lib/kind-chips";
-import { NameCell, type NameColumn, useNameColumn } from "../lib/name-cell";
+import { NameCell } from "../lib/name-cell";
 import { NodeFilter, stepKeyOf } from "../lib/node-filter";
 import { Live } from "../lib/pulse";
 import { Fact, Key, matchesFilter, ToolRow } from "../lib/tool-page";
@@ -482,18 +482,6 @@ function CallsList(props: {
 }) {
 	const { shown, opened } = props;
 	const scroller = useWidth<HTMLDivElement>();
-	const rows = useMemo(() => shown.flatMap((each) => each.rows), [shown]);
-	const names = useMemo(() => rows.map(({ row }) => nameOf(row)), [rows]);
-	const remarks = useMemo(
-		() =>
-			rows.map(({ row }) =>
-				remarksOf(row)
-					.map((remark) => remark.words)
-					.join("   "),
-			),
-		[rows],
-	);
-	const column = useNameColumn(names, remarks, scroller.width);
 	const isRunOpened = opened?.startsWith("run:") ?? false;
 	return (
 		<RunRows
@@ -505,7 +493,6 @@ function CallsList(props: {
 			opened={opened}
 			standsAtRow={props.standsAtRow}
 			className={`calls-list${props.withModel ? " with-model" : ""}`}
-			style={column.style}
 			component="calls-trace"
 			none={props.none}
 			legend={
@@ -535,7 +522,6 @@ function CallsList(props: {
 				<CallsRow
 					each={each}
 					lane={lane}
-					column={column}
 					decimals={props.decimals}
 					open={each.key === opened}
 					isStep={!isRunOpened}
@@ -636,7 +622,6 @@ function remarksOf(row: CallRow): Remark[] {
 function CallsRow(props: {
 	each: Placed;
 	lane: ClockWindow;
-	column: NameColumn;
 	decimals: number;
 	open: boolean;
 	/** The keys go from call to call: not while a run is what is opened. */
@@ -677,7 +662,6 @@ function CallsRow(props: {
 			<NameCell
 				path={model ? nameOf(row) : [row.name ?? row.model ?? "—"]}
 				lead={model ? undefined : "tool"}
-				parents={props.column.parents}
 				title={[
 					row.path.length > 1
 						? `${pathWordsOf(row)}, the subgraph's own step ${row.step}`

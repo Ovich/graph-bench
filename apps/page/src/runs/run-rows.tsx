@@ -287,10 +287,6 @@ export function RunRows<Row>(props: {
 		[runs, place.showsDays],
 	);
 	const isStep = props.opened?.startsWith("run:") ?? false;
-	const widest = useMemo(
-		() => Math.max(0, ...runs.map(({ run }) => run.address.length)),
-		[runs],
-	);
 	const first = runs[Math.min(drawn.first, runs.length - 1)];
 	const newer = drawn.atEnd
 		? 0
@@ -321,12 +317,7 @@ export function RunRows<Row>(props: {
 			<div
 				className={`dt-pane list run-rows${place.showsDays ? " with-days" : ""} ${props.className}`}
 				ref={scroller}
-				style={
-					{
-						...props.style,
-						"--run-name": `${Math.min(widest, 36) * 7.25 + 2}px`,
-					} as CSSProperties
-				}
+				style={props.style}
 				data-component={props.component}
 			>
 				{first && (

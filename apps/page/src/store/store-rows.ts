@@ -3,10 +3,12 @@
 // operation, in the order they ran. A read that found nothing is a read.
 import {
 	BEFORE_NOT_READ,
-	changeKindsText,
 	itemAddressOf,
+	itemKindOf,
 	opKindsOf,
 	opKindsText,
+	type PathChange,
+	pathChangesOf,
 	type RangeRun,
 	type RangeStore,
 	type RangeStoreOp,
@@ -14,14 +16,9 @@ import {
 	type StoreKind,
 	type StoreOp,
 	type StoreView,
+	writeKindsText,
 } from "@graph-bench/contracts";
-import {
-	briefWords,
-	isSame,
-	type PathChange,
-	pathChangesOf,
-	pathWords,
-} from "./value-change";
+import { briefWords, pathWords } from "./value-change";
 
 const STORE_KINDS: readonly StoreKind[] = [
 	"added",
@@ -163,17 +160,10 @@ export function storeRowsOf(view: StoreView | RangeStore): StoreRow[] {
 				: seed.get(open);
 		const has = change ? change.change !== "remove" : had;
 		const after = change && change.change !== "remove" ? change.after : before;
-		const kind: StoreKind = change
-			? (
-					{
-						add: "added",
-						edit: "edited",
-						remove: "removed",
-						write: "written",
-					} as const
-				)[change.change]
-			: writers.length > 0
-				? "written"
+		const unread = change?.beforeNotRead && { beforeNotRead: true as const };
+		const kind: StoreKind =
+			writers.length > 0
+				? itemKindOf({ had, has, ops, ...unread })
 				: missed
 					? "missed"
 					: "read";
@@ -182,7 +172,7 @@ export function storeRowsOf(view: StoreView | RangeStore): StoreRow[] {
 			namespace: first.namespace,
 			key: first.key,
 			kind,
-			...(change?.beforeNotRead ? { beforeNotRead: true as const } : {}),
+			...unread,
 			had,
 			...(had ? { before } : {}),
 			has,
@@ -232,24 +222,24 @@ export function rowWordsOf(row: StoreRow): RowWords {
 		case "added":
 			return { mark: "+", text: "added", rest: briefWords(row.after) };
 		case "removed":
-			return row.beforeNotRead
-				? { mark: "−", text: `removed · ${BEFORE_NOT_READ}` }
-				: { mark: "−", text: "removed", rest: briefWords(row.before) };
-		case "written":
 			if (row.beforeNotRead)
-				return {
-					text: `written · ${BEFORE_NOT_READ}`,
-					rest: briefWords(row.after),
-				};
-			return !row.had &&
-				row.ops.filter(writes).every((op) => op.op === "delete")
-				? NOTHING_THERE
-				: { text: "written, as it was", quiet: true };
+				return { mark: "−", text: `removed · ${BEFORE_NOT_READ}` };
+			return row.had
+				? { mark: "−", text: "removed", rest: briefWords(row.before) }
+				: { mark: "−", text: "added, then removed", quiet: true };
+		case "written":
+			return row.beforeNotRead
+				? {
+						text: `written · ${BEFORE_NOT_READ}`,
+						rest: briefWords(row.after),
+					}
+				: NOTHING_THERE;
 		case "edited": {
 			const [first, ...more] = changedPathsOf(row);
+			if (!first) return { text: "put back as it was", quiet: true };
 			return {
 				mark: "~",
-				text: `edited ${first ? pathWords(first) : ""}`.trim(),
+				text: `edited ${pathWords(first)}`.trim(),
 				...(more.length ? { rest: `+${more.length}` } : {}),
 			};
 		}
@@ -308,14 +298,14 @@ function acrossOf(runs: RunItem[]): ItemRow {
 	const end = wrote.at(-1) ?? known.at(-1) ?? first;
 	const { had, before } = start;
 	const { has, after } = end;
-	const kindOf = (): StoreKind => {
-		if (wrote.length === 0)
-			return rows.some(({ kind }) => kind === "missed") ? "missed" : "read";
-		if (start.beforeNotRead) return has ? "written" : "removed";
-		if (had && has) return isSame(before, after) ? "written" : "edited";
-		if (had) return "removed";
-		return has ? "added" : "written";
-	};
+	const ops = rows.flatMap((row) => row.ops);
+	const unread = start.beforeNotRead && { beforeNotRead: true as const };
+	const kind: StoreKind =
+		wrote.length > 0
+			? itemKindOf({ had, has, ops, ...unread })
+			: rows.some((row) => row.kind === "missed")
+				? "missed"
+				: "read";
 	const nodes = (of: (row: StoreRow) => string[]) => [
 		...new Set(rows.flatMap(of)),
 	];
@@ -323,13 +313,13 @@ function acrossOf(runs: RunItem[]): ItemRow {
 	return {
 		...item,
 		...(last.search && { search: last.search }),
-		kind: kindOf(),
-		...(start.beforeNotRead && { beforeNotRead: true as const }),
+		kind,
+		...unread,
 		had,
 		...(had && { before }),
 		has,
 		...(has && { after }),
-		ops: rows.flatMap(({ ops }) => ops),
+		ops,
 		outside: new Set(rows.flatMap(({ outside }) => [...outside])),
 		writers: nodes(({ writers }) => writers),
 		readers: nodes(({ readers }) => readers),
@@ -409,16 +399,13 @@ const each = <Kind extends string>(counts: Record<Kind, number>): Kind[] =>
 		Array<Kind>(count).fill(kind),
 	);
 
-/** What the lead facts say: the changes and their kinds as the CLI says them (SH3-14, T128); the operations by what they
- * are, so they add up beside the items the changes and the chips count (G-8). */
-export function storeCountsOf(
-	totals: Pick<RangeStoreTotals, "changes" | "ops">,
-) {
-	const changes = each(totals.changes).map((change) => ({ change }));
+/** What the lead facts say: the writes by what each did, the numbers of the chips and of the CLI's `changes` line; the
+ * operations by what they are. */
+export function storeCountsOf(totals: Pick<RangeStoreTotals, "kinds" | "ops">) {
 	const ops = each(totals.ops).map((op) => ({ op }));
 	return {
-		changed: changes.length,
-		changeKinds: changeKindsText(changes),
+		changed: totals.ops.put + totals.ops.delete,
+		changeKinds: writeKindsText(each(totals.kinds)),
 		operations: ops.length,
 		opKinds: opKindsText(ops),
 	};

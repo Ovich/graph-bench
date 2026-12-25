@@ -3,6 +3,7 @@
 import {
 	EXIT,
 	noCallWordsOf,
+	nothingWordsOf,
 	type RangeAnswer,
 	type RangeGraphNode,
 	type RangeRun,
@@ -27,18 +28,21 @@ type Tokens = Pick<CacheNode, "share" | "read" | "written" | "plain">;
 const tokensText = ({ share, read, written, plain }: Tokens) =>
 	`${share === null ? "—" : shareText(share)} of input from the cache: read ${read}, written ${written}, not cached ${plain}`;
 
-/** What a view says of a run under its line, one line per row. */
+/** What a view says of a run under its line, one line per row; `nothing`, the words of what it has nothing of. */
 const ROW_TEXT: {
-	[View in keyof RangeViews]?: (row: RangeViews[View]["row"]) => string;
+	[View in keyof RangeViews]?: (
+		row: RangeViews[View]["row"],
+		nothing: string | undefined,
+	) => string;
 } = {
-	client: ({ in: given, out, output }) =>
+	client: ({ in: given, out, output }, nothing) =>
 		[
 			...given.map(({ kind, value }) => `${kind} ${JSON.stringify(value)}`),
-			plural(out.length, "custom event"),
+			out.length ? plural(out.length, "custom event") : (nothing ?? "none out"),
 			`output ${output ? JSON.stringify(output) : "not recorded"}`,
 		].join(" · "),
-	state: ({ changes, stepsRecorded, mismatches }) =>
-		`changed ${changes.map(({ channel }) => channel).join(", ") || "nothing"}${stepsRecorded ? "" : " · no step recorded"}${mismatches.length ? ` · ${mismatches.length} against the schema` : ""}`,
+	state: ({ changes, stepsRecorded, endRecorded, mismatches }) =>
+		`${endRecorded ? `changed ${changes.map(({ channel }) => channel).join(", ") || "nothing"}` : "what it ended with was not kept: what it changed is not known"}${stepsRecorded ? "" : " · no step recorded"}${mismatches.length ? ` · ${mismatches.length} against the schema` : ""}`,
 	cache: (row) =>
 		`${tokensText(row)} · ${plural(row.doubleWrites.length, "double write")}`,
 	store: ({ ops }) =>
@@ -60,9 +64,14 @@ type Node =
 	| RangeViews["cost"]["totals"]["perNode"][number]
 	| CacheNode
 	| RangeGraphNode;
+// of a graph's node, what is 0 is left out: not every run keeps its tasks, its calls and its store
 const nodeText = (node: Node) =>
 	"node" in node
-		? `  ${node.node}  in ${plural(node.runs, "run")}, ${node.failed} failed · ${callsText(node)} · ${plural(node.storeOps, "store operation")}`
+		? [
+				`  ${node.node}  in ${plural(node.runs, "run")}${node.failed ? `, ${node.failed} failed` : ""}`,
+				...(node.calls ? [callsText(node)] : []),
+				...(node.storeOps ? [plural(node.storeOps, "store operation")] : []),
+			].join(" · ")
 		: `  ${node.graphId}/${node.path.join("/")}  ${callsText(node)} · ${"missed" in node ? `${tokensText(node)} · ${node.missed} more could have been read` : `${shareText(node.share)} of the cost`}`;
 
 /** The first of them that fit, at least one. */
@@ -135,17 +144,28 @@ export async function showRange(
 		perNode?: Node[];
 	} & Partial<
 			Pick<RangeViews["calls"]["totals"], "steps" | "failedCalls" | "cut"> &
+				Pick<RangeViews["state"]["totals"], "withoutSteps" | "withoutEnd"> &
 				Pick<RangeViews["graph"]["totals"], "sums">
 		>;
 	const sum = sums?.find(({ graphId }) => graphId === graph);
 	const nodes = perNode ?? sum?.nodes ?? [];
 	const runs = answer.runs.toReversed();
-	const rowText = ROW_TEXT[shownView] as ((row: unknown) => string) | undefined;
+	const isOfCalls = ["calls", "cost", "cache"].includes(shownView);
+	const rowText = ROW_TEXT[shownView] as
+		| ((row: unknown, nothing: string | undefined) => string)
+		| undefined;
+	const linesOf = (run: RangeRun) => {
+		const code = nothing[run.address];
+		const words = code && nothingWordsOf(shownView, run, code);
+		const its = rows[run.address];
+		if (rowText && its && code !== "no-usage")
+			return its.map((row) => rowText(row, words));
+		// that it has no call stands on the run's own line
+		const isSaid = !rowText && (code === "none" || code === "calls-not-kept");
+		return words && !isSaid ? [words] : [];
+	};
 	const said = bounded(
-		runs.map((run) => {
-			const its = rows[run.address]?.map((row) => rowText?.(row) ?? "");
-			return runText(run, rowText ? (its ?? [nothing[run.address] ?? ""]) : []);
-		}),
+		runs.map((run) => runText(run, linesOf(run))),
 		nodes.map(nodeText),
 		chars,
 		totals.runs,
@@ -154,6 +174,7 @@ export async function showRange(
 		runs.map((run) => ({
 			...run,
 			rows: (asked.length ? rows[run.address] : undefined) ?? [],
+			nothing: nothing[run.address],
 		})),
 		nodes,
 		chars,
@@ -174,7 +195,8 @@ export async function showRange(
 			...(["failed", "waiting", "running"] as const).flatMap((state) =>
 				totals[state] ? [`${totals[state]} ${state}`] : [],
 			),
-			callsText(totals),
+			// none kept is no 0
+			...(totals.calls || !totals.withoutCalls ? [callsText(totals)] : []),
 			...(totals.failedCalls
 				? [`${plural(totals.failedCalls, "failed call")}`]
 				: []),
@@ -184,8 +206,19 @@ export async function showRange(
 			...(totals.withoutCalls
 				? [`${plural(totals.withoutCalls, "run")} without calls kept`]
 				: []),
+			...(totals.unseen > (isOfCalls ? totals.withoutCalls : 0)
+				? [
+						`${plural(totals.unseen, "run")} of which nothing was kept for this view`,
+					]
+				: []),
+			...(totals.withoutSteps
+				? [`${plural(totals.withoutSteps, "run")} with no step kept`]
+				: []),
+			...(totals.withoutEnd
+				? [`${plural(totals.withoutEnd, "run")} whose end was not kept`]
+				: []),
 			...(totals.notPriced ? [`${totals.notPriced} with no price`] : []),
-			...(shownView === "cache"
+			...(shownView === "cache" && totals.unseen < totals.runs
 				? [tokensText(totals as unknown as Tokens)]
 				: []),
 			...(sum?.definitionChanged ?? []).map(

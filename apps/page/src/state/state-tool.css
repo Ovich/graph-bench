@@ -1,14 +1,12 @@
 .state-list .dt-head,
 .state-list .dt-row {
-	grid-template-columns:
-		var(--name) minmax(150px, 1.1fr) minmax(170px, 1.4fr)
-		minmax(80px, 150px);
+	grid-template-columns: 26% minmax(0, 1fr) 32% 11%;
 	column-gap: 14px;
 }
 @container list (max-width: 700px) {
 	.state-list .dt-head,
 	.state-list .dt-row {
-		grid-template-columns: var(--name) minmax(110px, 1fr) minmax(130px, 1.2fr);
+		grid-template-columns: 30% minmax(0, 1fr) 34%;
 	}
 	.state-list .col-by {
 		display: none;
@@ -17,7 +15,7 @@
 @container list (max-width: 520px) {
 	.state-list .dt-head,
 	.state-list .dt-row {
-		grid-template-columns: var(--name) minmax(70px, 1fr) minmax(90px, 1.2fr);
+		grid-template-columns: 34% minmax(0, 1fr) 30%;
 		column-gap: 10px;
 	}
 }
@@ -83,14 +81,21 @@
 	color: var(--card);
 	font-weight: 600;
 }
-.steps i,
-.state-list .dt-row .steps button {
-	position: relative;
-	flex: 1 1 0;
-	min-width: 0;
+/* a run's steps on the list's one scale: its line as long as it has steps, a mark at each that wrote the channel */
+.state-list .dt-row .steps {
+	display: grid;
+	grid-template-columns: repeat(var(--steps), minmax(0, 1fr));
 }
-.steps i::before,
-.state-list .dt-row .steps button::before {
+.state-list .dt-head .steps button {
+	flex: 0 0 calc(100% / var(--steps));
+}
+.state-list .dt-row .steps > * {
+	position: relative;
+	grid-row: 1;
+	min-width: 0;
+	border-radius: 0;
+}
+.state-list .dt-row .steps i::before {
 	content: "";
 	position: absolute;
 	left: 0;
@@ -99,11 +104,10 @@
 	height: 1px;
 	background: var(--line);
 }
-.steps i.at,
-.state-list .dt-row .steps button.at {
+.state-list .dt-row .steps i.at {
 	background: color-mix(in srgb, var(--acc) 14%, transparent);
 }
-.state-list .dt-row .steps button.wrote::after {
+.state-list .dt-row .steps .wrote::after {
 	content: "";
 	position: absolute;
 	top: 4px;
@@ -114,10 +118,7 @@
 	border-radius: 2px;
 	background: var(--waiting);
 }
-.state-list .dt-row .steps button {
-	border-radius: 0;
-}
-.state-list .dt-row .steps button:hover::after {
+.state-list .dt-row .steps .wrote:hover::after {
 	background: var(--acc);
 }
 .state-list .dt-head .steps button:focus-visible {
@@ -125,12 +126,29 @@
 	outline-offset: -1px;
 }
 .state-group {
-	padding: 14px 8px 4px;
-	font: 500 var(--t2) var(--sans);
+	box-sizing: border-box;
+	height: 26px;
+	padding: 6px 8px 0;
+	overflow: hidden;
+	font: 500 var(--t2) / 18px var(--sans);
 	color: var(--mute);
+	white-space: nowrap;
 }
-.state-group span {
-	color: var(--faint);
+.state-group button {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+.state-group button:hover {
+	color: var(--ink);
+}
+.state-group i {
+	display: inline-block;
+	width: 12px;
+	font-style: normal;
 }
 .stepbar {
 	display: flex;

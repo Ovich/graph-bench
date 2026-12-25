@@ -849,6 +849,51 @@ describe("the node hook's store capture", () => {
 	);
 
 	test(
+		"T134: a streamed run's output is what it ended with, whatever the stream gives and however little of it is read",
+		async () => {
+			for (const stream of ["updates", "messages,custom", "none", "left"]) {
+				const run = await safetyApp(["scenario=nested", `stream=${stream}`], {
+					hookSettings: servedSafety,
+					...app,
+				});
+				expect(run.output.error).toBeUndefined();
+				expect([stream, outputsOf(run).map((line) => line.output)]).toEqual([
+					stream,
+					[{ notes: ["note found"] }, { notes: ["note found"] }],
+				]);
+			}
+			const interrupted = await safetyApp(
+				["scenario=interrupt", "thread=T1", "stream=updates"],
+				{ hookSettings: servedSafety, ...app },
+			);
+			expect(interrupted.output.notes).toHaveLength(1);
+			expect(outputsOf(interrupted)).toEqual([]);
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
+		"T134: before LangGraph 0.2.39, with no loop to see, a plain invoke's output is still kept, another stream's is not",
+		async () => {
+			const outputOf = async (...args: string[]) =>
+				outputsOf(
+					await safetyApp(["loop=hidden", ...args], {
+						hookSettings: servedSafety,
+						...app,
+					}),
+				).map((line) => line.output);
+			const note = { notes: ["note found"] };
+			expect(await outputOf("scenario=nested")).toEqual([note, note]);
+			// its nested graph is invoked: that one's is
+			expect(await outputOf("scenario=nested", "stream=updates")).toEqual([
+				note,
+			]);
+			expect(await outputOf("scenario=interrupt", "thread=T1")).toEqual([]);
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
 		"T134: an output's secrets are redacted as an input's; past 1 MB it is cut, its size said",
 		async () => {
 			const secret = await safetyApp(["scenario=secret"], {

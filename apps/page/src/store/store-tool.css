@@ -1,15 +1,13 @@
 /* The Store page: the rows of a run's store as State has its channels, the steps a strip, the reads folded. */
 .store-list .dt-head,
 .store-list .dt-row {
-	grid-template-columns:
-		var(--name) minmax(150px, 1.3fr) minmax(110px, 1fr)
-		minmax(70px, 200px);
+	grid-template-columns: minmax(0, 1fr) 20% 19% 13%;
 	column-gap: 14px;
 }
 @container list (max-width: 700px) {
 	.store-list .dt-head,
 	.store-list .dt-row {
-		grid-template-columns: var(--name) minmax(110px, 1fr) minmax(90px, 0.8fr);
+		grid-template-columns: minmax(0, 1fr) 32% 24%;
 	}
 	.store-list .col-by {
 		display: none;
@@ -18,16 +16,10 @@
 @container list (max-width: 520px) {
 	.store-list .dt-head,
 	.store-list .dt-row {
-		grid-template-columns: var(--name) minmax(90px, 1fr);
+		grid-template-columns: minmax(0, 1fr) 40%;
 		column-gap: 10px;
 	}
 	.store-list :is(.store-steps, .col-runs) {
-		display: none;
-	}
-}
-/* below 1000 px a row keeps its namespace's first segment and its key, and drops what every row shares */
-@container list (max-width: 1000px) {
-	.store-address .shared {
 		display: none;
 	}
 }

@@ -19,7 +19,7 @@ import {
 	type StripItem,
 } from "../lib/clock";
 import { ColumnDollars, decimalsOf } from "../lib/column-dollars";
-import { NameCell, useNameColumn } from "../lib/name-cell";
+import { NameCell } from "../lib/name-cell";
 import { NodeFilter } from "../lib/node-filter";
 import {
 	Fact,
@@ -336,20 +336,9 @@ function CacheChart(props: {
 			),
 		[cache, origin, spanMs],
 	);
-	const names = useMemo(() => shown.map((call) => call.path), [shown]);
 	const remarks = useMemo(
 		() => shown.map((call) => remarksOf(cache, call)),
 		[cache, shown],
-	);
-	const kept = useMemo(
-		() => shown.flatMap((call) => keptWordsOf(cache, call)),
-		[cache, shown],
-	);
-	const column = useNameColumn(
-		names,
-		remarks.map((words) => words.join("   ")),
-		width,
-		kept,
 	);
 	const decimals = decimalsOf(cache.calls.map((call) => call.cost.cost));
 	const drawn: RunClock | undefined = run && {
@@ -388,7 +377,6 @@ function CacheChart(props: {
 			<div
 				className="dt-pane list cache-list"
 				ref={scroller}
-				style={column.style}
 				data-testid="cache-chart"
 				data-component="cache-chart"
 			>
@@ -437,7 +425,6 @@ function CacheChart(props: {
 								<span className="calls-n">{call.call}</span>
 								<NameCell
 									path={call.path}
-									parents={column.parents}
 									title={[call.path.join(" › "), ...said].join(" · ")}
 								>
 									{said.map((words) => (

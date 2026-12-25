@@ -77,7 +77,7 @@ export function rangeAnswer(
 		nothing: Object.fromEntries(
 			runs
 				.filter((run) => rows[run.address]?.length === 0)
-				.map((run) => [run.address, "no model call in this run"]),
+				.map((run) => [run.address, "none"]),
 		),
 		totals: {
 			runs: runs.length,
@@ -88,6 +88,7 @@ export function rangeAnswer(
 			cost: runs.reduce((sum, run) => sum + (run.cost ?? 0), 0),
 			notPriced: 0,
 			withoutCalls: 0,
+			unseen: 0,
 			rows: Object.values(rows).flat().length,
 		},
 		graphs: [...graphs].map(([graphId, held]) => ({

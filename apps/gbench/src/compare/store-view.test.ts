@@ -1,7 +1,11 @@
 // A run's store as readers, checks and judges see it (store-capture §5, test 11): add, edit, remove against the seed, a key
 // written back as it was not listed, misses and every call kept; the default reader appends the changes.
 import { expect, test } from "bun:test";
-import type { StoreLine } from "@graph-bench/contracts";
+import {
+	opKindsOf,
+	type StoreItem,
+	type StoreLine,
+} from "@graph-bench/contracts";
 import type { SampleRecord } from "../records";
 import { samplesRead } from "./sample-reading";
 import {
@@ -258,8 +262,60 @@ test("SH3-14: the changes are counted by kind, new items apart from those edited
 		writes(ns),
 	);
 	expect(storeViewLines(view)).toContain(
-		"changes (3): 1 added, 1 edited, 1 removed",
+		"changes (4): 1 added, 2 edited, 1 removed · 3 items left changed",
 	);
+});
+
+test("a write is called by what its own run knew of the item: absent, added; there, edited; neither, written", () => {
+	const ns = ["profile", "u1"];
+	const put = (key: string, beforeNotRead?: true) => ({
+		op: "put",
+		namespace: ns,
+		key,
+		value: 1,
+		beforeNotRead,
+	});
+	const get = (key: string) => ({ op: "get", namespace: ns, key });
+	const kindsOf = (items: StoreItem[], ...calls: object[]) =>
+		opKindsOf(
+			storeViewOf(
+				{ namespaces: [], items },
+				calls.map((call, at) => ({
+					...head,
+					seq: at + 1,
+					...call,
+				})) as StoreLine[],
+			),
+		).map(({ kind }) => kind);
+	const item = { namespace: ns, key: "a", value: 0 };
+	const search = { op: "search", namespace: ["profile"], result: [] };
+	expect(kindsOf([], put("a", true))).toEqual(["written"]);
+	expect(kindsOf([], put("a", true), put("a"))).toEqual(["written", "edited"]);
+	expect(kindsOf([], { ...get("a"), result: null }, put("a"))).toEqual([
+		"read",
+		"added",
+	]);
+	expect(kindsOf([item], { ...get("a"), result: item }, put("a"))).toEqual([
+		"read",
+		"edited",
+	]);
+	expect(
+		kindsOf(
+			[],
+			{ op: "delete", namespace: ns, key: "a", beforeNotRead: true },
+			put("a"),
+		),
+	).toEqual(["removed", "added"]);
+	// a search that gave its namespace whole says what is not there; a filtered, a full or another's does not
+	const searched = (more: object) =>
+		kindsOf([], { ...search, ...more }, put("a", true))[1];
+	expect(searched({})).toBe("added");
+	expect(searched({ query: "q" })).toBe("written");
+	expect(searched({ filter: { a: 1 } })).toBe("written");
+	expect(searched({ result: [{ ...item, key: "b" }], limit: 1 })).toBe(
+		"written",
+	);
+	expect(searched({ namespace: ["prefs"] })).toBe("written");
 });
 
 test("V4-5: an item taken under a subtree, its namespace never named alone, is counted and listed by its own namespace: the list adds up to the count", () => {
@@ -314,7 +370,17 @@ test("H-1: a write before the app read the item is `write … · before not read
 			key: "w-2",
 			beforeNotRead: true,
 		},
-		{ ...head, seq: 4, op: "put", namespace: ns, key: "w-3", value: 1 },
+		{
+			...head,
+			seq: 4,
+			op: "get",
+			namespace: ns,
+			key: "w-3",
+			result: null,
+		},
+		{ ...head, seq: 5, op: "put", namespace: ns, key: "w-3", value: 1 },
+		// one a hook before H-1 kept: no mark, and nothing the run did says what was there
+		{ ...head, seq: 6, op: "put", namespace: ns, key: "w-4", value: 1 },
 	] as StoreLine[]);
 	expect(view.changes).toEqual([
 		{
@@ -326,15 +392,23 @@ test("H-1: a write before the app read the item is `write … · before not read
 		},
 		{ namespace: ns, key: "w-2", change: "remove", beforeNotRead: true },
 		{ namespace: ns, key: "w-3", change: "add", after: 1 },
+		{
+			namespace: ns,
+			key: "w-4",
+			change: "write",
+			beforeNotRead: true,
+			after: 1,
+		},
 	]);
 	expect(storeChangesText(view).split("\n").slice(1)).toEqual([
 		'write ["profile_writes","person","u1"] "w-1": {"text":"b"} · before not read',
 		'remove ["profile_writes","person","u1"] "w-2" · before not read',
 		'add ["profile_writes","person","u1"] "w-3": 1',
+		'write ["profile_writes","person","u1"] "w-4": 1 · before not read',
 	]);
 });
 
-test("G-8: the calls line counts every call by op, past the 40 listed, so the operations add up beside the items the changes count", () => {
+test("G-8: the calls line counts every call by op, past the 40 listed, the changes every write, and the items they left changed", () => {
 	const ns = ["profile_writes", "u1"];
 	const view = storeViewOf({ namespaces: [], items: [] }, [
 		...Array.from({ length: 30 }, (_, n) => ({
@@ -359,6 +433,6 @@ test("G-8: the calls line counts every call by op, past the 40 listed, so the op
 	expect(lines).toContain("calls (45): 30 put, 15 get");
 	expect(lines).toContain("  … 5 more calls");
 	expect(lines.find((line) => line.startsWith("changes ("))).toBe(
-		"changes (8): 8 written",
+		"changes (30): 22 edited, 8 written · 8 items left changed",
 	);
 });

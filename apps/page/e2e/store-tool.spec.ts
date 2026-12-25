@@ -95,7 +95,6 @@ const callOf = (run: string): CallRow =>
 
 /** What the bench says of either store: alike but for how many items are read. */
 const totalsOf = (reads: number) => ({
-	changes: { add: 1, edit: 1, remove: 1, write: 0 },
 	ops: { get: reads, search: 1, put: 2, delete: 1 },
 	misses: 1,
 	searchedOutside: 0,

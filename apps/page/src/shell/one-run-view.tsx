@@ -37,18 +37,14 @@ export function useOneRunPlace(page: {
 }
 
 export function OneRunView(
-	props: Omit<
-		ComponentProps<typeof GraphScreen>,
-		"graphId" | "fromClient" | "onBackToClient" | "tool"
-	> & {
+	props: Omit<ComponentProps<typeof GraphScreen>, "graphId" | "tool"> & {
 		place?: GraphPlace;
 		/** Why which runs there are could not be read. */
 		problem?: string;
 		tool: OneRunTool;
-		onOpenClient: () => void;
 	},
 ) {
-	const { place, problem, onOpenClient, ...rest } = props;
+	const { place, problem, ...rest } = props;
 	if (!place)
 		return problem ? (
 			<div className="empty" data-testid="range-read-failed">
@@ -57,12 +53,5 @@ export function OneRunView(
 		) : (
 			<Loading testId="range-reading" what="reading the runs…" />
 		);
-	return (
-		<GraphScreen
-			{...rest}
-			graphId={place.graphId}
-			fromClient={place.fromClient}
-			onBackToClient={onOpenClient}
-		/>
-	);
+	return <GraphScreen {...rest} graphId={place.graphId} />;
 }

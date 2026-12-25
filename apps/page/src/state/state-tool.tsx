@@ -1,221 +1,331 @@
-// The State page: every channel of the run on one line, at which steps it was written, and its value, at the run's end or
-// after any step. A step is pressed in the head, a write where it stands, a channel anywhere on its line; the channel
-// opens beside or under the list with its change, its value and every write of it. From a write the page leads to the
-// node's task on Graph and to the model calls it made.
+// The State view over a range: run by run, every channel on one line, at which steps the run wrote it, and its value, at
+// the run's end or after a step of it. A step is pressed in the head, a write where it stands, a channel anywhere on its
+// line; the channel opens beside or under the list with its change, its value and every write of it. From a write the
+// page leads to the node's task on Graph and to the model calls it made. A run whose steps were not recorded lists what
+// it was given and what it ended with.
 import type {
-	CallRow,
-	RunDetail,
-	RunStateView,
+	RangeRun,
+	RangeState,
+	RangeStateTotals,
 	StateSnapshot,
 } from "@graph-bench/contracts";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { FromClient } from "../attention";
-import { callsOfStep, linkCalls } from "../calls";
+import type { CallPlace } from "../calls";
 import { countOf } from "../lib/amount-words";
-import { type StateOpened, stateKeyOf, useKept } from "../lib/kept";
-import { NameCell, useNameColumn } from "../lib/name-cell";
-import {
-	Fact,
-	matchesFilter,
-	ToolPage,
-	ToolRow,
-	useToolList,
-} from "../lib/tool-page";
+import type { StateOpened } from "../lib/kept";
+import { Fact, matchesFilter } from "../lib/tool-page";
 import { useReadJson } from "../lib/use-read-json";
-import { APP_RUN_NOTE, isAppStartedRun } from "../runs/app-run";
-import { ChannelPane } from "./channel-pane";
 import {
-	type ChannelRow,
+	isAppStartedRun,
+	type RangeReading,
+	type RunsPlace,
+	RunsTool,
+	useNextOf,
+	useOpenedOfRun,
+} from "../runs";
+import {
+	ChannelList,
+	foldKeyOf,
+	type ListedState,
+	type PickedStep,
+	refOfState,
+	type StateRow,
+} from "./state-lines";
+import {
 	changeBrief,
 	channelRowsOf,
+	groupsOf,
 	type RootStep,
 	rootStepsOf,
-	stepWords,
 	valueThenOf,
 	valueThenWords,
+	wordsOf,
 } from "./state-rows";
-import { statePathOf } from "./state-text";
-import { NodeLink, type StateLinks, StepTasks } from "./step-tasks";
-import { isNamed, tickEvery } from "./step-ticks";
+import {
+	OpenedChannel,
+	snapshotPathOf,
+	useStateLinks,
+	wholeValueOf,
+} from "./state-whole";
+import { type OnOpenNode, StepTasks } from "./step-tasks";
 import "./state-tool.css";
-import { Loading } from "../lib/loading";
 
-/** A run of this few channels opens its first one: the page is never one line on an empty sheet. */
+/** A run of this few channels listed alone opens its first one: the page is never one line on an empty sheet. */
 const FEW_ROWS = 5;
 
-interface StateToolProps {
-	run: RunDetail;
-	/** The run's rows: a write leads to the calls behind it. */
-	calls: CallRow[];
+type ChannelsOf = RangeStateTotals["channels"];
+
+const idOf = (of: RangeState, channel: string) =>
+	`${refOfState(of)}/state:${channel}`;
+
+/** The rows of one state, in their groups; `end`: the values shown, the run's last ones. */
+function rowsOf(
+	run: RangeRun,
+	of: RangeState,
+	steps: RootStep[],
+	channels: ChannelsOf,
+	end = of.end,
+): StateRow[] {
+	const view = {
+		channels: channels[of.graphId] ?? [],
+		mismatches: of.mismatches,
+	};
+	return groupsOf(
+		channelRowsOf(view, of, steps, end),
+		of.stepsRecorded,
+	).flatMap(({ title, rows }) =>
+		rows.map((row) => ({
+			id: idOf(of, row.key),
+			run,
+			of,
+			steps,
+			row,
+			...(title && { group: title }),
+		})),
+	);
+}
+
+/** A run's list as made from its states, kept while both are the same. */
+const listedFrom = new WeakMap<
+	RangeState[],
+	{ schema: string; listed: ListedState }
+>();
+
+function listedOf(
+	run: RangeRun,
+	states: RangeState[],
+	channels: ChannelsOf,
+	/** The channels in words: another read of the same schema is the same. */
+	schema: string,
+	nothing: string | undefined,
+): ListedState {
+	if (states.length === 0)
+		return {
+			run,
+			rows: [],
+			spanMs: 1,
+			says: { words: nothing ?? "nothing of its state recorded" },
+		};
+	const held = listedFrom.get(states);
+	if (held?.schema === schema && held.listed.run === run) return held.listed;
+	const made = states.map((of) => ({ of, steps: rootStepsOf(of) }));
+	const stepped = made.find(({ steps }) => steps.length > 0);
+	const listed: ListedState = {
+		run,
+		rows: made.flatMap(({ of, steps }) => rowsOf(run, of, steps, channels)),
+		spanMs: 1,
+		...(stepped && { stepped }),
+		...(!states[0]?.stepsRecorded && {
+			says: {
+				words: `steps not recorded${isAppStartedRun(run) ? ": run by the app" : ""}`,
+				title: "listed: what it was given and what it ended with",
+			},
+		}),
+	};
+	listedFrom.set(states, { schema, listed });
+	return listed;
+}
+
+export function StateTool(props: {
+	place: RunsPlace;
+	range: RangeReading<"state">;
 	liveSeq: number;
 	/** Opened from a Client `change` row: the write it names (one-design#D13). */
 	fromClient?: FromClient;
 	onBackToClient: () => void;
-	onOpenCall: (number: string) => void;
-	onOpenNode: (node: string, task?: string) => void;
-	pickedCall?: string;
-}
-
-/** A run with no checkpoint: an app run says what Graph says of it (L-9). */
-export const noStateWordsOf = (run: Pick<RunDetail, "startedBy">): string =>
-	isAppStartedRun(run)
-		? APP_RUN_NOTE
-		: "No checkpoint was recorded for this run.";
-
-export function StateTool(props: StateToolProps) {
-	const { run } = props;
-	const reading = useReadJson<RunStateView>(
-		statePathOf(run.graphId, run.name),
-		props.liveSeq,
-	);
-	if (!reading)
-		return <Loading testId="state-reading" what="reading the state…" />;
-	if ("problem" in reading)
-		return (
-			<div className="empty" data-testid="state-read-failed">
-				the state could not be read ({reading.problem})
-			</div>
-		);
-	if (!reading.value.hasState)
-		return (
-			<div className="empty" data-testid="state-none">
-				{noStateWordsOf(run)}
-			</div>
-		);
-	return <StateOfRun {...props} view={reading.value} />;
-}
-
-function StateOfRun(props: StateToolProps & { view: RunStateView }) {
-	const { view, fromClient, calls } = props;
-	const run =
-		view.runs.find((each) => each.run === view.run) ?? view.runs.at(-1);
-	const steps = useMemo(() => (run ? rootStepsOf(run) : []), [run]);
-	const [opened, setOpened] = useKept<StateOpened>(
-		stateKeyOf(props.run.graphId, props.run.name),
+	onOpenCall: (call: CallPlace) => void;
+	onOpenNode: OnOpenNode;
+}) {
+	const { place, liveSeq, fromClient } = props;
+	const { answer } = props.range;
+	const { at } = place;
+	const [kept, setOpened] = useOpenedOfRun<StateOpened>("state", place);
+	const opened: StateOpened | undefined =
+		kept ??
+		(fromClient && { step: fromClient.step, channel: fromClient.channel });
+	const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
+	const totals = answer?.totals;
+	const schema = JSON.stringify(totals?.channels ?? {});
+	const read = useMemo(
 		() =>
-			fromClient ? { step: fromClient.step, channel: fromClient.channel } : {},
-	);
-	const at = steps.findIndex((each) => each.step.step === opened.step);
-	const stepAt = opened.step === undefined || at < 0 ? undefined : at;
-	const step = stepAt === undefined ? undefined : steps[stepAt];
-	const snapshot = useReadJson<StateSnapshot>(
-		run &&
-			`${statePathOf(view.graphId, run.run)}/snapshot${step ? `?checkpoint=${encodeURIComponent(step.step.checkpointId)}` : ""}`,
-		props.liveSeq,
-	);
-	const held =
-		snapshot && "value" in snapshot ? snapshot.value.rows : undefined;
-	const rows = useMemo(
-		() => (run ? channelRowsOf(view, run, steps, held ?? []) : []),
-		[view, run, steps, held],
-	);
-	const linked = useMemo(() => linkCalls(props.run, calls), [props.run, calls]);
-	if (!run) return null;
-	const misfit = rows.filter((row) => row.misfits.length > 0);
-	const openedKey =
-		opened.channel === undefined
-			? rows.length <= FEW_ROWS
-				? groupsOf(rows)[0]?.rows[0]?.key
-				: undefined
-			: (opened.channel ?? undefined);
-	const row = rows.find((each) => each.key === openedKey);
-	const open = (channel: string | null) => setOpened({ ...opened, channel });
-	const links: StateLinks = {
-		onStep: (wanted) => setOpened({ channel: openedKey ?? null, step: wanted }),
-		onOpenNode: (node, at) =>
-			props.onOpenNode(
-				node,
-				at?.taskId ??
-					props.run.tasks.find(
-						(task) =>
-							!task.namespace && task.node === node && task.step === at?.step,
-					)?.taskId,
+			answer?.runs.map((run) =>
+				listedOf(
+					run,
+					answer.rows[run.address] ?? [],
+					answer.totals.channels,
+					schema,
+					answer.nothing[run.address],
+				),
 			),
-		onOpenCall: props.onOpenCall,
-		callsOf: (atStep, node) => callsOfStep(props.run, linked, atStep, node),
-		callsOfTask: (taskId) => linked.ofTask.get(taskId),
-		pickedCall: props.pickedCall,
-	};
-	const channelCount = Math.max(view.channels.length, run.ranked.length);
+		[answer, schema],
+	);
+	/** The state the address is at, and whose step and channel are opened. */
+	const standing = useMemo(
+		() =>
+			at &&
+			read
+				?.flatMap(({ rows }) => rows)
+				.find(({ of }) => of.graphId === at.graphId && of.run === at.run),
+		[read, at],
+	);
+	const steps = standing?.steps ?? [];
+	const found = steps.findIndex(({ step }) => step.step === opened?.step);
+	const stepAt = opened?.step === undefined || found < 0 ? undefined : found;
+	const snapshot = useReadJson<StateSnapshot>(
+		standing && stepAt !== undefined
+			? snapshotPathOf(standing.of, steps[stepAt])
+			: undefined,
+		liveSeq,
+	);
+	const then =
+		snapshot && "value" in snapshot ? snapshot.value.rows : undefined;
+	const picked = useMemo(
+		(): PickedStep | undefined =>
+			standing && stepAt !== undefined
+				? { of: standing.of, at: stepAt, isReading: then === undefined }
+				: undefined,
+		[standing, stepAt, then],
+	);
+	// the run whose step is shown lists its values then
+	const runs = useMemo(
+		() =>
+			picked && then && answer
+				? read?.map((listed) =>
+						listed.rows.some(({ of }) => of === picked.of)
+							? {
+									...listed,
+									rows: [...Map.groupBy(listed.rows, ({ of }) => of)].flatMap(
+										([of, rows]) =>
+											of === picked.of
+												? rowsOf(
+														listed.run,
+														of,
+														rows[0]?.steps ?? [],
+														answer.totals.channels,
+														then,
+													)
+												: rows,
+									),
+								}
+							: listed,
+					)
+				: read,
+		[read, picked, then, answer],
+	);
+	const rows = useMemo(() => (runs ?? []).flatMap(({ rows }) => rows), [runs]);
+	const only = runs?.length === 1 ? runs[0] : undefined;
+	const row =
+		opened?.channel === undefined
+			? only && !place.earlier && only.rows.length <= FEW_ROWS && !at?.pane
+				? only.rows[0]
+				: undefined
+			: standing &&
+				rows.find(({ id }) => id === idOf(standing.of, opened.channel ?? ""));
+	const channelNow = row?.row.key ?? null;
+	const openIn = (of: RangeState, next: StateOpened) =>
+		setOpened({ graphId: of.graphId, name: of.run }, next);
+	const close = () =>
+		row && openIn(row.of, { step: opened?.step, channel: null });
+	const open = (line: StateRow) =>
+		openIn(line.of, {
+			channel: line.row.key,
+			...(line.of === picked?.of && { step: opened?.step }),
+		});
+	const links = useStateLinks(
+		picked?.of ?? (row?.of.stepsRecorded ? row.of : undefined),
+		liveSeq,
+		{
+			pickedCall: at?.call,
+			onStep: (of, step) => openIn(of, { channel: channelNow, step }),
+			onOpenNode: props.onOpenNode,
+			onOpenCall: props.onOpenCall,
+		},
+	);
+	const isSeveral = (runs?.length ?? 0) > 1;
+	const openedFold = row && foldKeyOf(row);
+	const isFolded = useCallback(
+		(key: string) => isSeveral && !unfolded.has(key) && key !== openedFold,
+		[isSeveral, unfolded, openedFold],
+	);
+	const stepCount = useMemo(
+		() => Math.max(1, ...rows.map(({ steps }) => steps.length)),
+		[rows],
+	);
+	const step = picked && steps[picked.at];
 	return (
-		<ToolPage
+		<RunsTool<StateRow, ListedState>
 			name="state"
-			placeholder="Filter channels"
+			noun="channel"
+			place={place}
+			runs={runs}
+			problem={props.range.problem}
+			totals={totals}
 			facts={
-				<>
-					<Fact
-						lead
-						value={run.seeding ? run.seeding.channels : run.ranked.length}
-						label={`of ${countOf(channelCount, "channel")} ${run.seeding ? "set: this run started its thread" : "changed"}`}
+				totals && (
+					<StateFacts
+						totals={totals}
+						only={
+							totals.runs === 1
+								? answer?.rows[only?.run.address ?? ""]?.[0]
+								: undefined
+						}
+						place={place}
+						misfits={rows.filter((each) => each.row.misfits.length > 0)}
+						opened={row?.id}
+						onOpen={(line) => openIn(line.of, { channel: line.row.key })}
 					/>
-					<Fact
-						value={steps.length}
-						label={steps.length === 1 ? "step" : "steps"}
-					/>
-					{view.runs.length > 1 && (
-						<Fact
-							value={`run ${run.turn}`}
-							label={`of ${view.runs.length} on its thread`}
-							title="the run menu in the header compares them"
-						/>
-					)}
-					{misfit.length > 0 && (
-						<span className="fact warn">
-							<button
-								type="button"
-								onClick={() => setOpened({ channel: misfit[0]?.key })}
-							>
-								{countOf(misfit.length, "channel")} of another type than
-								declared
-							</button>
-						</span>
-					)}
-				</>
+				)
 			}
-			items={(filter) =>
-				groupsOf(
-					rows.filter((each) =>
-						matchesFilter(
-							filter,
-							each.channel,
-							each.subgraph ?? "",
-							changeBrief(each) ?? "",
-							valueThenWords(valueThenOf(each, stepAt)),
-							...each.writers,
-						),
+			isNarrowed={false}
+			onWiden={() => undefined}
+			isShown={({ row: each, of }, filter) =>
+				matchesFilter(
+					filter,
+					each.channel,
+					each.subgraph ?? "",
+					of.nestedRun ?? "",
+					changeBrief(each) ?? "",
+					valueThenWords(
+						valueThenOf(each, of === picked?.of ? picked.at : undefined),
 					),
-				).flatMap((group) => group.rows)
+					...each.writers,
+				)
 			}
 			// the pane starts at its top again when the step changes, as when another channel opens
-			keyOf={(each) => `${each.key}:${stepAt}`}
+			keyOf={({ id }) => id}
+			isOpenable={(each, isNarrowed) => {
+				const key = foldKeyOf(each);
+				return isNarrowed || !key || !isFolded(key);
+			}}
 			opened={row}
-			onOpen={(next) => open(next?.key ?? null)}
+			onOpen={(line) => (line ? open(line) : close())}
 			pane={{
 				label: "the channel opened",
-				title: (each) => (
+				title: ({ row: each, of }) => (
 					<>
 						<span>
+							{of.nestedRun && `${of.graphId} › `}
 							{each.subgraph && `${each.subgraph} › `}
 							{each.channel}
 						</span>
-						<small>{wordsOf(each, stepAt)}</small>
+						<small>
+							{wordsOf(each, of === picked?.of ? picked.at : undefined)}
+						</small>
 					</>
 				),
-				body: (each) => (
-					<ChannelPane
-						key={each.key}
-						view={view}
-						run={run}
-						row={each}
-						steps={steps}
-						stepAt={stepAt}
+				body: (line) => (
+					<OpenedChannel
+						key={`${line.id} ${line.of === picked?.of ? picked.at : ""}`}
+						line={line}
+						stepAt={line.of === picked?.of ? picked.at : undefined}
 						links={links}
-						liveSeq={props.liveSeq}
+						liveSeq={liveSeq}
 					/>
 				),
 			}}
 		>
-			{(shown) => (
+			{(shown, openKey, none) => (
 				<>
 					{fromClient && (
 						<div className="stepbar" data-component="from-client">
@@ -228,281 +338,111 @@ function StateOfRun(props: StateToolProps & { view: RunStateView }) {
 							</button>
 						</div>
 					)}
-					{step && (
+					{picked && step && (
 						<StepTasks
 							step={step}
+							run={isSeveral ? refOfState(picked.of) : undefined}
 							links={links}
-							onEnd={() => setOpened({ channel: openedKey ?? null })}
-							onChannel={open}
+							onEnd={() => openIn(picked.of, { channel: channelNow })}
+							onChannel={(channel) =>
+								openIn(picked.of, { step: opened?.step, channel })
+							}
 						/>
 					)}
-					<ChannelTable
-						groups={groupsOf(shown)}
-						steps={steps}
-						stepAt={stepAt}
-						seeding={run.seeding !== null}
-						reading={held === undefined}
-						links={links}
-						onStep={(index, channel) =>
-							setOpened({
-								channel: channel ?? openedKey ?? null,
-								step:
-									index === stepAt && !channel
-										? undefined
-										: steps[index]?.step.step,
+					<ChannelList
+						place={place}
+						shown={shown}
+						none={none}
+						stepCount={stepCount}
+						picked={picked}
+						isFolded={shown === runs ? isFolded : NEVER}
+						onFold={(key) =>
+							setUnfolded((held) => {
+								const next = new Set(held);
+								if (!next.delete(key)) next.add(key);
+								return next;
 							})
 						}
-						openedKey={row?.key}
-						onOpen={open}
+						onStep={(of, index, line) => {
+							const isShown = of === picked?.of && index === picked.at && !line;
+							const all = line?.steps ?? stepsIn(runs, of);
+							openIn(of, {
+								channel: line?.row.key ?? (row?.of === of ? row.row.key : null),
+								step: isShown ? undefined : all[index]?.step.step,
+							});
+						}}
+						onOpenNode={props.onOpenNode}
+						opened={openKey}
+						onOpen={(line) => (line.id === openKey ? close() : open(line))}
+						wholeOf={(line) =>
+							wholeValueOf(line, line.of === picked?.of ? picked.at : undefined)
+						}
 					/>
 				</>
 			)}
-		</ToolPage>
+		</RunsTool>
 	);
 }
 
-/** A row's words and its pane's, the same: at a step the value then, at the end what the run did. */
-function wordsOf(row: ChannelRow, stepAt?: number): string {
-	const value = valueThenWords(valueThenOf(row, stepAt));
-	return stepAt === undefined ? (changeBrief(row) ?? value) : value;
-}
+const NEVER = () => false;
 
-interface RowGroup {
-	title?: string;
-	rows: ChannelRow[];
-}
+const stepsIn = (runs: ListedState[] | undefined, of: RangeState): RootStep[] =>
+	runs?.flatMap(({ rows }) => rows).find((each) => each.of === of)?.steps ?? [];
 
-/** Changed first, as the bench ranks them; what no model call read after; inside the subgraphs; then what ended as it began. */
-function groupsOf(rows: ChannelRow[]): RowGroup[] {
-	const own = rows.filter((row) => !row.subgraph);
-	const still = own.filter((row) => !row.change);
-	const groups: RowGroup[] = [
-		{ rows: own.filter((row) => row.change && row.change.tier !== "other") },
-		{
-			title: "Read by no model call, and not an output",
-			rows: own.filter((row) => row.change?.tier === "other"),
-		},
-		{
-			title: "Inside subgraphs",
-			rows: rows.filter((row) => row.subgraph),
-		},
-		{
-			title: "Written, and at the end what it was before the run",
-			rows: still.filter((row) => row.writtenAt.length > 0),
-		},
-		{
-			title: "Not written by this run",
-			rows: still.filter((row) => row.writtenAt.length === 0),
-		},
-	];
-	return groups.filter((group) => group.rows.length > 0);
-}
-
-function ChannelTable(props: {
-	groups: RowGroup[];
-	steps: RootStep[];
-	stepAt?: number;
-	seeding: boolean;
-	/** The state shown is still being read: nothing is said of a value yet. */
-	reading: boolean;
-	links: StateLinks;
-	onStep: (index: number, channel?: string) => void;
-	openedKey?: string;
-	onOpen: (key: string | null) => void;
+/** What the runs did to their state together; of a run alone, what it changed. */
+function StateFacts(props: {
+	totals: RangeStateTotals;
+	only?: RangeState;
+	place: RunsPlace;
+	misfits: StateRow[];
+	opened?: string;
+	onOpen: (row: StateRow) => void;
 }) {
-	const { groups, steps, stepAt } = props;
-	const { ref: scroller, width } = useToolList({
-		rowCount: groups.reduce((sum, group) => sum + group.rows.length, 0),
-		opened: props.openedKey,
-	});
-	const names = useMemo(
-		() =>
-			groups.flatMap((group) =>
-				group.rows.map((row) =>
-					row.subgraph ? [row.subgraph, row.channel] : [row.channel],
-				),
-			),
-		[groups],
+	const { totals, only, misfits } = props;
+	const { toNext, isReading } = useNextOf(
+		props.place,
+		misfits.map(({ id }) => id),
+		totals.mismatches,
+		props.opened,
+		(id) => {
+			const row = misfits.find((each) => each.id === id);
+			if (row) props.onOpen(row);
+		},
 	);
-	const column = useNameColumn(names, [], width, [], true);
-	// as many numbers as fit the steps' room, the picked one always
-	const [stepsWidth, setStepsWidth] = useState(0);
-	const stepsHead = useRef<HTMLSpanElement>(null);
-	useEffect(() => {
-		const head = stepsHead.current;
-		if (!head) return;
-		const watch = new ResizeObserver(() => setStepsWidth(head.clientWidth));
-		watch.observe(head);
-		return () => watch.disconnect();
-	}, []);
-	const every = tickEvery(
-		steps.length,
-		stepsWidth,
-		steps.at(-1)?.step.step ?? 0,
-	);
-	// the steps are one stop for Tab: the arrows go along them
-	const stop = stepAt ?? steps.length - 1;
+	const steps = only ? rootStepsOf(only).length : 0;
 	return (
-		<div
-			className="dt-pane list state-list"
-			ref={scroller}
-			style={column.style}
-			data-testid="state-channels"
-			data-component="state-channels"
-		>
-			<div className="dt-head">
-				<span>channel</span>
-				<span>
-					{stepAt !== undefined
-						? `value after step ${steps[stepAt]?.step.step}`
-						: props.seeding
-							? "value at the end"
-							: "what the run changed"}
-				</span>
-				{/* biome-ignore lint/a11y/useSemanticElements: the steps stand in a column's head, over the marks they name */}
-				<span
-					ref={stepsHead}
-					className="steps"
-					role="group"
-					aria-label="the run's steps"
-					title="the run's steps: press one for the state after it, ← → go along them"
-					onKeyDown={(event) => {
-						const by = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-						if (by === undefined) return;
-						event.preventDefault();
-						const next = Math.max(0, Math.min(steps.length - 1, stop + by));
-						event.currentTarget.querySelectorAll("button")[next]?.focus();
-						if (next !== stepAt) props.onStep(next);
-					}}
-				>
-					{steps.map(({ step }, index) => (
-						<button
-							type="button"
-							key={step.checkpointId}
-							tabIndex={index === stop ? 0 : -1}
-							aria-pressed={index === stepAt}
-							aria-label={`state after step ${step.step}, ${stepWords(step)}`}
-							title={`step ${step.step}: ${stepWords(step)}`}
-							onClick={() => props.onStep(index)}
-						>
-							<b>{isNamed(index, every, stepAt) ? step.step : ""}</b>
-						</button>
-					))}
-				</span>
-				<span className="col-by">written by</span>
-			</div>
-			<div className="dt-list">
-				{groups.map((group) => (
-					<div key={group.title ?? "changed"}>
-						{group.title && (
-							<div className="state-group">
-								{group.title} <span>{group.rows.length}</span>
-							</div>
-						)}
-						{group.rows.map((row) => (
-							<ChannelLine
-								key={row.key}
-								row={row}
-								steps={steps}
-								stepAt={stepAt}
-								reading={props.reading}
-								parents={column.parents}
-								links={props.links}
-								open={row.key === props.openedKey}
-								onStep={(index) => props.onStep(index, row.key)}
-								onToggle={() =>
-									props.onOpen(row.key === props.openedKey ? null : row.key)
-								}
-							/>
-						))}
-					</div>
-				))}
-			</div>
-			{groups.length === 0 && (
-				<div className="dt-none">No channel matches.</div>
+		<>
+			{only ? (
+				<>
+					<Fact
+						lead
+						value={only.seeding ? only.seeding.channels : only.ranked.length}
+						label={`of ${countOf(Math.max(totals.channels[only.graphId]?.length ?? 0, only.ranked.length), "channel")} ${only.seeding ? "set: this run started its thread" : "changed"}`}
+					/>
+					{only.stepsRecorded && (
+						<Fact value={steps} label={steps === 1 ? "step" : "steps"} />
+					)}
+				</>
+			) : (
+				<Fact
+					lead
+					value={totals.rows.toLocaleString("en-US")}
+					label={`${totals.rows === 1 ? "channel" : "channels"} in ${countOf(totals.runs, "run")}`}
+				/>
 			)}
-		</div>
-	);
-}
-
-function ChannelLine(props: {
-	row: ChannelRow;
-	steps: RootStep[];
-	stepAt?: number;
-	reading: boolean;
-	parents: boolean;
-	links: StateLinks;
-	open: boolean;
-	onStep: (index: number) => void;
-	onToggle: () => void;
-}) {
-	const { row, steps, stepAt } = props;
-	const asValue = stepAt !== undefined || !changeBrief(row);
-	const words =
-		asValue && props.reading && !row.subgraph ? "—" : wordsOf(row, stepAt);
-	const quiet =
-		asValue && (stepAt === undefined || !row.writtenAt.includes(stepAt));
-	/** The last step this node wrote it at. */
-	const stepOfWriter = (writer: string) => {
-		const last = row.writtenAt.findLast((each) =>
-			steps[each]?.step.nodes.includes(writer),
-		);
-		return last === undefined ? undefined : steps[last]?.step.step;
-	};
-	return (
-		<ToolRow
-			className={props.open ? "dt-row open" : "dt-row"}
-			address={row.snapshot?.address ?? row.key}
-			value={row.snapshot?.value}
-			expanded={props.open}
-			testId="state-row"
-			component="state-channel-row"
-			attributes={{ "data-channel": row.channel, "data-open-key": row.key }}
-			onOpen={props.onToggle}
-		>
-			<NameCell
-				path={row.subgraph ? [row.subgraph, row.channel] : [row.channel]}
-				parents={props.parents}
-				title={[row.subgraph, row.channel].filter(Boolean).join(" › ")}
-			/>
-			<span className={quiet ? "what still" : "what"} title={words}>
-				{row.misfits.length > 0 && stepAt === undefined && (
-					<em className="remark warn">other type</em>
-				)}
-				{words}
-			</span>
-			<span className="steps">
-				{steps.map(({ step }, index) => {
-					const at = index === stepAt ? " at" : "";
-					return row.writtenAt.includes(index) ? (
-						<button
-							type="button"
-							key={step.checkpointId}
-							className={`wrote${at}`}
-							tabIndex={-1}
-							title={`written at step ${step.step} by ${stepWords(step)}: open the write`}
-							aria-label={`the write of ${row.channel} at step ${step.step}`}
-							onClick={() => props.onStep(index)}
-						/>
-					) : (
-						<i key={step.checkpointId} className={at.trim() || undefined} />
-					);
-				})}
-			</span>
-			<span className="col-by" title={row.writers.join(", ")}>
-				{row.subgraph
-					? row.writers.join(", ")
-					: row.writers.map((writer, index) => (
-							<span key={writer}>
-								{index > 0 && ", "}
-								<NodeLink
-									node={writer}
-									links={props.links}
-									step={stepOfWriter(writer)}
-								/>
-							</span>
-						))}
-			</span>
-		</ToolRow>
+			{totals.mismatches > 0 && (
+				<span className="fact warn">
+					<button
+						type="button"
+						title="open the next one"
+						data-testid="state-mismatches"
+						onClick={toNext}
+					>
+						{countOf(totals.mismatches, "value")} of another type than declared
+						{isReading && ": reading the earlier runs…"}
+					</button>
+				</span>
+			)}
+		</>
 	);
 }

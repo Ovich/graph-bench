@@ -28,6 +28,7 @@ const totals = (over: Partial<RangeTotals> = {}): RangeTotals => ({
 	cost: 1.2345,
 	notPriced: 0,
 	withoutCalls: 0,
+	unseen: 0,
 	rows: 1474,
 	...over,
 });

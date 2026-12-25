@@ -113,7 +113,7 @@ test("by item (D1-1, its prototype): written and missed first, each as namespace
 	expect(count(markup, 'data-testid="store-row"')).toBe(4);
 	expect(markup).toContain('data-kind="missed"');
 	expect(markup).toMatch(
-		/profile_writes › <\/span><span[^>]*>u-7f3a › <\/span><\/i><span class="store-key">bio</,
+		/profile_writes ›\s*<\/span><span[^>]*>u-7f3a ›\s*<\/span><\/i><span class="name-start">bio</,
 	);
 	const fold =
 		'aria-expanded="false" data-testid="store-reads"><span aria-hidden="true">▸</span>1 read in documents › u-7f3a';

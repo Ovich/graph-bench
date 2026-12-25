@@ -3,6 +3,7 @@
 // at its step. From the items: the same over every run that touched it, each operation under its run.
 import {
 	type CallRow,
+	isSame,
 	itemAddressOf,
 	type RangeRun,
 	type RunDetail,
@@ -15,7 +16,7 @@ import { copyText, JsonViewer, ValueDiff } from "../lib/json-viewer";
 import { Loading } from "../lib/loading";
 import { momentWordsOf, wholeMomentOf } from "../lib/local-time";
 import { useReadJson } from "../lib/use-read-json";
-import { OutsideRemark } from "./address-cell";
+import { OutsideRemark } from "./marked-words";
 import type { OpLineRow } from "./store-lines";
 import {
 	foundWords,
@@ -27,7 +28,6 @@ import {
 	type StoreRowOp,
 } from "./store-rows";
 import { runPathOf, useWholeRow } from "./use-run-store";
-import { isSame } from "./value-change";
 
 /** The item of an operation, as its run left it. */
 export function OperationPane(props: {

@@ -101,7 +101,7 @@ export interface RootEndedLine extends CaptureLineHead {
 	error?: string;
 }
 
-/** An app entry's output once its invoke completed, its own last "values" chunk as data, secrets out (T134): its run's
+/** An app entry's output once its graph ran to its end: the channels it ended with, secrets out (T134): its run's
  * values, as a server run's state. Past 1 MB, `outputCut` its size and no `output`. Never for an interrupt or a throw. */
 export interface InvokeOutputLine extends CaptureLineHead {
 	type: "invoke_output";
@@ -281,28 +281,19 @@ export const opKindsText = (ops: readonly Pick<StoreOp, "op">[]): string => {
 /** What a write whose before the app never read says, in the CLI's changes and the page's Store tool alike (H-1). */
 export const BEFORE_NOT_READ = "before not read";
 
-/** What each kind of change is called where the changes are counted: the page's row chips' words. */
-const CHANGE_KIND_WORDS = {
-	add: "added",
-	edit: "edited",
-	remove: "removed",
-	write: "written",
-} as const;
+/** The words a write is counted under. */
+const WRITE_KINDS = ["added", "edited", "removed", "written"] as const;
 
 /**
- * The changes counted by kind (SH3-14): `2 added, 1 edited`, new items never counted among the ones changed; the
- * CLI's `changes (n):` line and the Store tool's lead say it alike. Empty with no change.
+ * The writes counted by what each did (SH3-14): `2 added, 1 edited`; the CLI's `changes (n):` line, the Store tool's
+ * lead and its chips say the same numbers. Empty with no write.
  */
-export const changeKindsText = (
-	changes: readonly Pick<StoreChange, "change">[],
-): string =>
-	(["add", "edit", "remove", "write"] as const)
-		.map(
-			(kind) =>
-				[kind, changes.filter((each) => each.change === kind).length] as const,
-		)
+export const writeKindsText = (kinds: readonly StoreKind[]): string =>
+	WRITE_KINDS.map(
+		(kind) => [kind, kinds.filter((each) => each === kind).length] as const,
+	)
 		.filter(([, count]) => count > 0)
-		.map(([kind, count]) => `${count} ${CHANGE_KIND_WORDS[kind]}`)
+		.map(([kind, count]) => `${count} ${kind}`)
 		.join(", ");
 
 /** A namespace the seed holds, as taken: the page's seed headings. */
@@ -327,6 +318,8 @@ export interface StoreOp {
 	found?: number;
 	/** A read in a namespace the seed does not hold. */
 	miss?: true;
+	/** A write whose item the run had not seen, there or absent (H-1). */
+	beforeNotRead?: true;
 }
 
 /** A run's store as readers, checks, judges and the page see it (store-capture §5). */
@@ -357,7 +350,12 @@ export interface StoreView {
 export const pythonStoreGapOf = (graphIds: readonly string[]): string =>
 	`the store hook captures Node graphs only, and ${graphIds.join(", ")} ${graphIds.length === 1 ? "is" : "are"} Python`;
 
-/** What a run did to an item, the page's chips' words; `written`, written back as it was: no change, as the CLI's changes say (T128). */
+/**
+ * What a run did to an item, in one rule for every place that says or counts it. It rests on what that run itself knew,
+ * so it is the same alone and in any range. `added`: it saw the item was not there (read it or listed its namespace, or
+ * deleted it before). `edited`: it saw it there (read it, or put it before). `written`: neither is known, never called
+ * added; also a delete that found nothing (V4-6).
+ */
 export type StoreKind =
 	| "added"
 	| "edited"
@@ -370,16 +368,31 @@ export type StoreKind =
 export const itemAddressOf = (namespace: string[], key: string): string =>
 	JSON.stringify([...namespace, key]);
 
-/** What one operation did to its item, held (`was`) or not just before it: a delete of nothing is no removal (V4-6). */
+/** What one operation did to its item, which its run knew there (`was`), knew absent, or knew nothing of. */
 function opKindOf(op: StoreOp, was: boolean): StoreKind {
 	switch (op.op) {
 		case "put":
-			return was ? "edited" : "added";
+			if (was) return "edited";
+			return op.beforeNotRead ? "written" : "added";
 		case "delete":
-			return was ? "removed" : "written";
+			return was || op.beforeNotRead ? "removed" : "written";
 		default:
 			return op.miss ? "missed" : "read";
 	}
+}
+
+/** What the writes of a run, or of several in turn, did to an item together, by the same rule. */
+export function itemKindOf(item: {
+	/** Known there before the first of them, and after the last. */
+	had: boolean;
+	has: boolean;
+	beforeNotRead?: true;
+	ops: Pick<StoreOp, "op">[];
+}): StoreKind {
+	if (item.beforeNotRead) return item.has ? "written" : "removed";
+	if (item.had) return item.has ? "edited" : "removed";
+	if (item.has) return "added";
+	return item.ops.some(({ op }) => op === "put") ? "removed" : "written";
 }
 
 /** Every operation in the order it ran, with what it did to its item, which the seed held or not. */

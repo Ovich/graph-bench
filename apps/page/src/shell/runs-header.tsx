@@ -155,11 +155,9 @@ function RangeFacts(props: {
 					) : (
 						<>
 							<b>{totals.calls.toLocaleString("en-US")}</b>{" "}
-							{totals.calls === 1 ? "model call" : "model calls"} kept
-							<span className="rf-without">
-								{" "}
-								· {countOf(totals.withoutCalls, "run")} without
-							</span>
+							<span className="rf-model">model </span>
+							{totals.calls === 1 ? "call" : "calls"} kept ·{" "}
+							{countOf(totals.withoutCalls, "run")} without
 						</>
 					)}
 				</span>

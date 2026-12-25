@@ -4,16 +4,14 @@ import {
 	type CacheCall,
 	type CallRow,
 	type ChannelSchemaItem,
-	type DiffShape,
 	eventCountOf,
 	isLiveRow,
 	isModelCall,
 	longestSilenceOf,
-	noCallWordsOf,
 	opKindsOf,
 	placedOutOf,
 	type RangeClient,
-	type RangeRun,
+	type RangeNothing,
 	type RangeState,
 	type RangeTotals,
 	type RangeView,
@@ -29,6 +27,7 @@ import type { RecordsReader } from "../records";
 import { State } from "../state";
 import { graphRunOf, graphSumsOf } from "./range-graph";
 import { keptOf, type RangeRunRead } from "./range-runs";
+import { lightStateOf } from "./range-state";
 import { runStoreOf } from "./run-store";
 
 type RowOf<View extends RangeView> = RangeViews[View]["row"];
@@ -42,8 +41,8 @@ interface ViewReading<View extends RangeView> {
 	): RowOf<View>[] | Promise<RowOf<View>[]>;
 	/** The lines the page lists of a row; one when not said. */
 	linesOf?(row: RowOf<View>): number;
-	/** Why a run has no row. */
-	nothingOf?(run: RangeRun): string;
+	/** Why the view has nothing of a run, or not what it counts; kept as its rows are. */
+	nothingOf?(read: RangeRunRead, rows: RowOf<View>[]): RangeNothing | undefined;
 	/** What the view adds to the totals, over every run asked. */
 	totalsOf?(
 		of: { read: RangeRunRead; rows: RowOf<View>[] }[],
@@ -62,6 +61,9 @@ const treeOf = ({ facts, nested }: RangeRunRead) =>
 			...(run === facts ? {} : { nestedRun: `${run.graphId}/${run.name}` }),
 		} as { nestedRun?: string },
 	}));
+
+/** Whether the bench heard what the run streamed: it keeps where it heard to. */
+const isHeard = ({ facts }: RangeRunRead) => facts.lastEventId !== undefined;
 
 /** The first of those with the most. */
 const longestOf = <Of>(all: Of[], sizeOf: (each: Of) => number) =>
@@ -91,7 +93,12 @@ const client: ViewOf<"client"> = (records) => ({
 			];
 		}),
 	linesOf: (row) => row.in.length + row.out.length + (row.output ? 1 : 0),
-	nothingOf: () => "nothing recorded",
+	nothingOf: (read, rows) =>
+		rows.some(({ out }) => out.length > 0)
+			? undefined
+			: isHeard(read)
+				? "none"
+				: "not-listened",
 	totalsOf: (of) => {
 		const runs = of.map(({ read: { run }, rows }) =>
 			rows
@@ -132,37 +139,16 @@ const client: ViewOf<"client"> = (records) => ({
 	},
 });
 
-/** A change's shape as its badge counts it, its values cut. A text that was empty is counted whole. */
-const lightShapeOf = (shape: DiffShape): DiffShape => {
-	switch (shape.shape) {
-		case "appended":
-			return { ...shape, items: lightOf(shape.items) };
-		case "text":
-			return shape.segments.every(({ how }) => how === "added")
-				? shape
-				: {
-						...shape,
-						segments: shape.segments.map((each) => ({
-							...each,
-							text: lightOf(each.text),
-						})),
-					};
-		case "keyed":
-			return { ...shape, rows: shape.rows.map(lightChangeOf) };
-		case "keys":
-			return { ...shape, keys: shape.keys.map(lightChangeOf) };
-		case "scalar":
-			return lightChangeOf(shape);
-	}
-};
-
-const lightChangeOf = <Change extends { old: unknown; new: unknown }>(
-	change: Change,
-): Change => ({
-	...change,
-	old: lightOf(change.old),
-	new: lightOf(change.new),
-});
+/** The channels a run changed and `others`, by their graph; a subgraph's by it. */
+const namesOf = (
+	{ graphId, ranked, rankedSubgraphs }: RangeState,
+	others: { channel: string }[] = [],
+) => [
+	...[...ranked, ...others].map(({ channel }) => `${graphId}/${channel}`),
+	...rankedSubgraphs.map(
+		({ subgraph, channel }) => `${graphId}/${subgraph}/${channel}`,
+	),
+];
 
 const state: ViewOf<"state"> = (records) => {
 	const held = new Map<string, ChannelSchemaItem[]>();
@@ -178,41 +164,34 @@ const state: ViewOf<"state"> = (records) => {
 				const its = await State.ofRun({ records }, run, pause);
 				if (!its) continue;
 				await pause();
-				const lightRanked = <Change extends { shape: DiffShape }>(
-					change: Change,
-				) => ({ ...change, shape: lightShapeOf(change.shape) });
-				rows.push({
-					...its,
-					...of,
-					input: lightOf(its.input),
-					steps: its.steps.map((step) => ({
-						...step,
-						changes: step.changes.map(lightChangeOf),
-					})),
-					changes: its.changes.map(lightChangeOf),
-					ranked: its.ranked.map(lightRanked),
-					rankedSubgraphs: its.rankedSubgraphs.map(lightRanked),
-					end: its.end.map((row) => ({ ...row, value: lightOf(row.value) })),
-				});
+				rows.push({ ...lightStateOf(its), ...of });
 			}
 			return rows;
 		},
-		linesOf: ({ graphId, ranked, rankedSubgraphs, end }) =>
-			new Set(
-				[...ranked, ...end, ...channelsOf(graphId)].map(
-					({ channel }) => channel,
+		linesOf: (row) =>
+			new Set(namesOf(row, [...row.end, ...channelsOf(row.graphId)])).size +
+			row.rankedSubgraphs.length,
+		nothingOf: (read, rows) =>
+			rows.length ? undefined : isHeard(read) ? "none" : "state-not-kept",
+		totalsOf: (of) => {
+			const states = of.flatMap(({ rows }) => rows);
+			const changed = new Set(states.flatMap((row) => namesOf(row)));
+			const listed = states.flatMap((row) =>
+				namesOf(row, [...row.end, ...channelsOf(row.graphId)]),
+			);
+			const runsWith = (is: (row: RangeState) => boolean) =>
+				of.filter(({ rows }) => rows.some(is)).length;
+			return {
+				mismatches: sumOf(states.map((row) => row.mismatches.length)),
+				changed: changed.size,
+				declared: new Set(listed).size,
+				withoutSteps: runsWith((row) => !row.stepsRecorded),
+				withoutEnd: runsWith((row) => !row.endRecorded),
+				channels: Object.fromEntries(
+					[...held].filter(([, channels]) => channels.length > 0),
 				),
-			).size + rankedSubgraphs.length,
-		nothingOf: () => "nothing of its state recorded",
-		// of the graphs whose rows were counted above: every one asked
-		totalsOf: (of) => ({
-			mismatches: sumOf(
-				of.flatMap(({ rows }) => rows.map((row) => row.mismatches.length)),
-			),
-			channels: Object.fromEntries(
-				[...held].filter(([, channels]) => channels.length > 0),
-			),
-		}),
+			};
+		},
 	};
 };
 
@@ -241,9 +220,25 @@ const pricedOf = (row: CallRow, read: RangeRunRead) => {
 	};
 };
 
+const callsNothing = ({ rows, run }: RangeRunRead) =>
+	rows.some(isModelCall)
+		? undefined
+		: run.callsFrom === "stream"
+			? "none"
+			: "calls-not-kept";
+
+/** The same, or that none of its calls that ended says what it used. */
+function usageNothing(read: RangeRunRead) {
+	const ended = read.rows.filter(
+		(row) => isModelCall(row) && row.state === "ended",
+	);
+	const isUnsaid = ended.every((row) => row.inputTokens === undefined);
+	return ended.length > 0 && isUnsaid ? "no-usage" : callsNothing(read);
+}
+
 const calls: ViewOf<"calls"> = () => ({
 	rowsOf: ({ rows }) => rows,
-	nothingOf: noCallWordsOf,
+	nothingOf: callsNothing,
 	totalsOf: (of) => {
 		const all = of.flatMap(({ read: { run }, rows }) =>
 			rows.map((row) => ({ run, row })),
@@ -291,7 +286,7 @@ const calls: ViewOf<"calls"> = () => ({
 
 const cost: ViewOf<"cost"> = () => ({
 	rowsOf: ({ rows }) => rows.filter(({ kind }) => kind === "model"),
-	nothingOf: noCallWordsOf,
+	nothingOf: usageNothing,
 	totalsOf: (of) => {
 		const { input, output, readShare, dollars, perNode } = Cost.ofCalls(
 			of.flatMap(({ read, rows }) => rows.map((row) => pricedOf(row, read))),
@@ -340,7 +335,7 @@ const cache: ViewOf<"cache"> = () => ({
 		];
 	},
 	linesOf: ({ calls }) => calls.length,
-	nothingOf: noCallWordsOf,
+	nothingOf: usageNothing,
 	totalsOf: (of) => {
 		const runs = of.flatMap(({ rows }) => rows);
 		const calls = of.flatMap(({ read, rows }) =>
@@ -387,7 +382,7 @@ const countsOf = <Kind extends string>(kinds: Kind[], all: Kind[]) =>
 
 const store: ViewOf<"store"> = (records) => {
 	// one answer per graph: it may read the project's folder
-	const gaps = new Map<string, string>();
+	const gaps = new Map<string, RangeNothing>();
 	return {
 		rowsOf: (read) => {
 			const kept = runStoreOf(records, read.facts);
@@ -434,17 +429,21 @@ const store: ViewOf<"store"> = (records) => {
 					ops: view.ops.map((op, at) => ({
 						...op,
 						at: new Date(lines[at]?.t ?? 0).toISOString(),
+						atMs: (lines[at]?.t ?? 0) - Date.parse(read.run.startedAt),
 						...ofEntry.get(lines[at]?.entry ?? ""),
 					})),
 				},
 			];
 		},
 		linesOf: ({ ops }) => ops.length,
-		nothingOf: ({ graphId }) => {
+		nothingOf: ({ facts: { runId, graphId } }, rows) => {
+			if (rows.length) return undefined;
+			if (records.entries.ofRun(runId)) return "none";
 			const why =
 				gaps.get(graphId) ??
-				Project.storeGapOf(records.project.folder, graphId) ??
-				"no store operation";
+				(Project.storeGapOf(records.project.folder, graphId)
+					? "python-store"
+					: "no-store-hook");
 			gaps.set(graphId, why);
 			return why;
 		},
@@ -452,10 +451,6 @@ const store: ViewOf<"store"> = (records) => {
 			const views = of.flatMap(({ rows }) => rows);
 			const ops = views.flatMap((view) => view.ops);
 			return {
-				changes: countsOf(
-					["add", "edit", "remove", "write"],
-					views.flatMap((view) => view.changes.map(({ change }) => change)),
-				),
 				ops: countsOf(
 					["get", "search", "put", "delete"],
 					ops.map(({ op }) => op),
@@ -492,6 +487,12 @@ const graph: ViewOf<"graph"> = (records) => {
 			runsOf(read);
 			return [];
 		},
+		nothingOf: (read) =>
+			runsOf(read).some(({ nodes }) => nodes.length > 0)
+				? undefined
+				: isHeard(read)
+					? "none"
+					: "steps-not-kept",
 		totalsOf: (of) => ({
 			sums: graphSumsOf(
 				records,

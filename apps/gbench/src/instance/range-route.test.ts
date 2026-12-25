@@ -163,7 +163,7 @@ test("a range's rows are each run's own answer, and its totals their sum", async
 	});
 	expect(answer.totals.cost).toBeCloseTo(cost, 12);
 	expect(answer.nothing).toEqual({
-		"agent/r4": "no model call in this run",
+		"agent/r4": "none",
 	});
 	expect(answer.runs[2]?.error).toBe("it broke");
 	expect(answer.graphs).toEqual([
@@ -304,10 +304,16 @@ test("a run whose calls were not kept is told from one that made none: no cost i
 		["stream", 0],
 		["pending", null],
 	]);
-	expect(both.nothing["agent/r2"]).toBe(
-		"its calls are read from its state when it ends",
-	);
-	expect(both.totals).toMatchObject({ calls: 0, withoutCalls: 1, cost: null });
+	expect(both.nothing).toEqual({
+		"agent/r1": "none",
+		"agent/r2": "calls-not-kept",
+	});
+	expect(both.totals).toMatchObject({
+		calls: 0,
+		withoutCalls: 1,
+		unseen: 1,
+		cost: null,
+	});
 	const alone = await ask(records, "calls", { from: isoAt(0), to: isoAt(1) });
 	expect(alone.totals).toMatchObject({ withoutCalls: 0, cost: 0 });
 	addRun(records, "r3", 6);
@@ -362,10 +368,17 @@ test("Client's, Store's and State's totals count every run's own", async () => {
 	const { records } = nestedProject(
 		[{}],
 		[
+			storeLine("e1", 0, { op: "get", key: "k1", result: null }),
 			storeLine("e1", 1, { op: "put", key: "k1", value: { n: 1 } }),
 			storeLine("e1", 2, { op: "put", key: "k1", value: { n: 2 } }),
 			storeLine("e2", 3, { op: "delete", key: "k1" }),
 			storeLine("e2", 4, { op: "delete", key: "k1" }),
+			storeLine("e2", 5, {
+				op: "put",
+				key: "k2",
+				value: 1,
+				beforeNotRead: true,
+			}),
 		],
 	);
 	const run = addRun(records, "r1", 0, { calls: 0 });
@@ -400,14 +413,14 @@ test("Client's, Store's and State's totals count every run's own", async () => {
 		longestSilence: { address: "agent/r1/client/out/3", n: 3, seconds: 3 },
 	});
 	const store = (await ask(records, "store")).totals;
-	expect(store.ops).toEqual({ get: 0, search: 0, put: 2, delete: 2 });
-	// a put again is an edit, a delete of nothing no removal
+	expect(store.ops).toEqual({ get: 1, search: 0, put: 3, delete: 2 });
+	// a put again is an edit, a delete of nothing no removal, a put of an item it had not seen no new one
 	expect(store.kinds).toEqual({
 		added: 1,
 		edited: 1,
 		removed: 1,
-		written: 1,
-		read: 0,
+		written: 2,
+		read: 1,
 		missed: 0,
 	});
 	expect(store).toMatchObject({ misses: 0, searchedOutside: 0 });
@@ -586,13 +599,15 @@ test("Store: a run's own store in one row, each operation with its time and the 
 		ops: own.ops.map((op, at) => ({
 			...op,
 			at: new Date(lines[at]?.t ?? 0).toISOString(),
+			atMs: (lines[at]?.t ?? 0) - Date.parse(app?.startedAt ?? ""),
 			...(at === 1
 				? { nestedRun: `profile_reading/${app?.nested[0]?.name}` }
 				: {}),
 		})),
 	});
-	expect(answer.nothing).toEqual({ "agent/r1": "no store operation" });
-	expect(answer.totals.rows).toBe(2);
+	// the bench's own run, with no hook: that it made none is not known
+	expect(answer.nothing).toEqual({ "agent/r1": "no-store-hook" });
+	expect(answer.totals).toMatchObject({ rows: 2, unseen: 1 });
 
 	records.purgeStore({ every: true });
 	const purged = await ask(records, "store", { changed: answer.stamp });
@@ -630,6 +645,34 @@ test("State: a run's channels as its own answer has them; with no step kept, wha
 		input: { topic: "trees", draft: "x" },
 		values: { topic: "forests" },
 	});
+	records.runs.create({
+		graphId: "agent",
+		name: "cut",
+		threadId: "t2",
+		runId: "lg-cut",
+		startedBy: "app",
+		byBench: false,
+		worktree: "",
+		commit: "",
+		startedAt: isoAt(3),
+		input: { topic: "trees" },
+	});
+	records.runs.create({
+		graphId: "agent",
+		name: "secret",
+		threadId: "t3",
+		runId: "lg-secret",
+		startedBy: "app",
+		byBench: false,
+		worktree: "",
+		commit: "",
+		startedAt: isoAt(4),
+		input: { topic: "0123", notes: [{ id: "4567", n: 1 }, { id: "89ab" }] },
+		values: {
+			topic: "<redacted>",
+			notes: [{ id: "<redacted>", n: 2 }, { id: "<redacted>" }],
+		},
+	});
 	const answer = await ask(records, "state");
 	const view = (await stateViewResponse(records, {
 		graphId: "agent",
@@ -640,10 +683,17 @@ test("State: a run's channels as its own answer has them; with no step kept, wha
 		calls: _,
 		costUsd: __,
 		readShare: ___,
+		input: ____,
+		ranked,
 		...state
 	} = own as StateViewRun;
 	const [row] = answer.rows["agent/r1"] ?? [];
-	expect(row).toMatchObject({ ...state, stepsRecorded: true });
+	expect(row).toMatchObject({
+		...state,
+		stepsRecorded: true,
+		endRecorded: true,
+		ranked: ranked.map(({ channel, size }) => ({ channel, size })),
+	});
 	expect(row?.end.map((each) => [each.channel, each.value, each.step])).toEqual(
 		[
 			["topic", "trees", 0],
@@ -659,20 +709,47 @@ test("State: a run's channels as its own answer has them; with no step kept, wha
 	expect(
 		app?.changes.map((each) => [each.channel, each.old, each.new]),
 	).toEqual([["topic", "trees", "forests"]]);
-	expect(app?.ranked.map((each) => each.channel)).toEqual(["topic"]);
+	expect(app?.ranked).toMatchObject([
+		{
+			channel: "topic",
+			first: { path: "", old: "trees", new: "forests" },
+			paths: 1,
+		},
+	]);
+	// what it ended with was not kept: what it was given is no "not changed"
+	expect(answer.rows["agent/cut"]).toMatchObject([
+		{
+			stepsRecorded: false,
+			endRecorded: false,
+			changes: [],
+			ranked: [],
+			end: [{ channel: "topic", value: "trees" }],
+		},
+	]);
 	expect(app?.end.map((each) => [each.channel, each.value])).toEqual([
 		["topic", "forests"],
 		["draft", "x"],
 	]);
+	// what the hook redacted is no change
+	expect(answer.rows["agent/secret"]?.[0]?.ranked).toMatchObject([
+		{ channel: "notes", first: { old: 1, new: 2 }, paths: 1 },
+	]);
 	expect(answer.nothing).toEqual({
-		"agent/r2": "nothing of its state recorded",
+		"agent/r2": "state-not-kept",
 	});
 	expect(answer.totals.channels.agent?.map((each) => each.channel)).toEqual([
 		"topic",
 		"notes",
 	]);
 	// the declared ones, and `draft` the app was given beside them
-	expect(answer.totals.rows).toBe(5);
+	expect(answer.totals).toMatchObject({
+		rows: 9,
+		changed: 2,
+		declared: 3,
+		unseen: 1,
+		withoutSteps: 3,
+		withoutEnd: 1,
+	});
 });
 
 test("Graph: in how many runs of each graph something was recorded of a node, a called run's apart", async () => {

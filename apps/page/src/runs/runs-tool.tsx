@@ -43,7 +43,8 @@ export function RunsTool<
 	onWiden: () => void;
 	isShown: (row: Row, filter: string) => boolean;
 	keyOf: (row: Row) => string;
-	isOpenable: (row: Row) => boolean;
+	/** Whether the keys go to it; `isNarrowed`: a filter is on. */
+	isOpenable: (row: Row, isNarrowed: boolean) => boolean;
 	/** The row opened, wherever it was read; the run opened is the place's. */
 	opened?: Row;
 	onOpen: (row: Row | undefined) => void;
@@ -124,7 +125,9 @@ export function RunsTool<
 				opened && "run" in opened
 					? shown.flatMap(({ run }) => (run ? [{ run }] : []))
 					: shown.flatMap(({ rows }) =>
-							rows.filter(props.isOpenable).map((row) => ({ row })),
+							rows
+								.filter((row) => props.isOpenable(row, isNarrowed))
+								.map((row) => ({ row })),
 						)
 			}
 			keyOf={openKeyOf}

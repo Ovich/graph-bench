@@ -17,6 +17,7 @@ import { StateView } from "./state-view";
 export type { StateBounds } from "./state-answers";
 export { VALUE_CHARS } from "./state-answers";
 export type { RunRef, ThreadRef } from "./state-source";
+export type { RunStateAlone } from "./state-view";
 
 type StateContext = { records: Records };
 
