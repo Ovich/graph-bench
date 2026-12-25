@@ -115,8 +115,11 @@ test.each([
 		expect(second?.missed).toBeGreaterThan(0);
 		expect(second?.missed).toBeLessThanOrEqual(2_000);
 		expect(causeWordsOf(second as CacheCall)).toMatch(
-			/than the earlier call: no/,
+			/than the earlier call: no.* could be read$/,
 		);
+		expect(
+			causeWordsOf({ ...(second as CacheCall), read: 220, input: 2_000 }),
+		).toMatch(/than the earlier call: only 11% was read$/);
 	},
 );
 

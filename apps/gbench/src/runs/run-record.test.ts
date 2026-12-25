@@ -27,18 +27,17 @@ const fakeServer = Bun.serve({
 			metadata: { graph_id: "review_js" },
 		};
 		if (path === "/threads/search") return Response.json([thread]);
-		if (path === `/threads/${threadId}/runs`)
-			return Response.json([
-				{
-					run_id: "run-1",
-					thread_id: threadId,
-					assistant_id: "assistant-review",
-					status: "success",
-					created_at: "2026-12-04T10:00:01Z",
-					updated_at: "2026-12-04T10:00:05Z",
-					metadata: { started_by: "the developer's app" },
-				},
-			]);
+		const run = {
+			run_id: "run-1",
+			thread_id: threadId,
+			assistant_id: "assistant-review",
+			status: "success",
+			created_at: "2026-12-04T10:00:01Z",
+			updated_at: "2026-12-04T10:00:05Z",
+			metadata: { started_by: "the developer's app" },
+		};
+		if (path === `/threads/${threadId}/runs`) return Response.json([run]);
+		if (path === `/threads/${threadId}/runs/run-1`) return Response.json(run);
 		if (path === `/threads/${threadId}`) return Response.json(thread);
 		if (path === `/threads/${threadId}/state`)
 			return Response.json({
@@ -105,6 +104,9 @@ test("a run created while the instance was down is recorded at the next start's 
 		runId: "run-1",
 		startedBy: "the developer's app",
 		byBench: false,
+		// the server's own times, whenever the bench saw it
+		startedAt: "2026-12-04T10:00:01.000Z",
+		endedAt: "2026-12-04T10:00:05.000Z",
 	});
 });
 

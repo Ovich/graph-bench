@@ -2,6 +2,7 @@
 // lasted from the checkpoint before it to its own. Worked out on reading, for runs recorded before this too.
 import type { Database } from "bun:sqlite";
 import type { RunCheckpoint, RunTask } from "@graph-bench/contracts";
+import { startOfRun } from "./run-times";
 
 /** Kept for what a replay gave: it says what ran, never when. */
 export const NO_TIME = "";
@@ -36,21 +37,20 @@ export function withStepTimes(
 	if (tasks.every(isTimed)) return tasks;
 	const timesOf = checkpointTimesOf(database, run);
 	const inStep = Map.groupBy(tasks, keyOf);
+	const runStart = startOfRun(database, run) ?? NO_TIME;
 	const startOf = (task: RunTask): string => {
-		if (task.startedAt !== NO_TIME) return task.startedAt;
+		// a run that went on with its thread has its first task from the checkpoint it went on from, made before it
+		if (task.startedAt !== NO_TIME)
+			return Date.parse(task.startedAt) < Date.parse(runStart)
+				? runStart
+				: task.startedAt;
 		const [before] = timesOf({ ...task, step: task.step - 1 });
 		if (before) return before;
 		// no checkpoint of its subgraph tells: not before the task it runs in, else the run
 		const id = task.namespace.split("|").at(-1)?.split(":")[1];
 		const above = id && tasks.find((each) => each.taskId === id);
 		if (above) return startOf(above);
-		return (
-			database
-				.query<{ started_at: string }, [string, string]>(
-					"SELECT started_at FROM runs WHERE graph_id = ? AND name = ?",
-				)
-				.get(run.graphId, run.name)?.started_at ?? NO_TIME
-		);
+		return runStart;
 	};
 	return tasks.map((read) => {
 		const { endedAt, ...task } = { ...read, startedAt: startOf(read) };

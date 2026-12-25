@@ -1213,29 +1213,37 @@ export interface ExpiredCache {
 	saved: number | null;
 }
 
-/** What is no block but voids what was cached as one does. */
-const CHANGED_SETTING_WORDS: Record<string, string> = {
-	tools: "other tools than the earlier call: nothing cached can be read",
-	"output_config.format":
-		"another output format than the earlier call: nothing cached can be read",
-	tool_choice:
-		"another tool choice than the earlier call: no cached message can be read",
-	thinking:
-		"other thinking settings than the earlier call: no cached message can be read",
-	"output_config.effort":
-		"another effort than the earlier call: no cached message can be read",
+/** What is no block but voids what was cached as one does, and what of it. */
+const CHANGED_SETTINGS: Record<string, { words: string; voids: string }> = {
+	tools: { words: "other tools", voids: "nothing cached" },
+	"output_config.format": {
+		words: "another output format",
+		voids: "nothing cached",
+	},
+	tool_choice: { words: "another tool choice", voids: "no cached message" },
+	thinking: { words: "other thinking settings", voids: "no cached message" },
+	"output_config.effort": {
+		words: "another effort",
+		voids: "no cached message",
+	},
 };
 
 /** A call's cause as the CLI and the page both say it: `an earlier block changed: system[1]`; null with none. */
 export function causeWordsOf(
-	call: Pick<CacheCall, "cause" | "changedBlock">,
+	call: Pick<CacheCall, "cause" | "changedBlock" | "read" | "input">,
 ): string | null {
 	if (!call.cause) return null;
 	if (!call.changedBlock) return call.cause;
-	return (
-		CHANGED_SETTING_WORDS[call.changedBlock] ??
-		`${call.cause}: ${call.changedBlock}`
-	);
+	const setting = CHANGED_SETTINGS[call.changedBlock];
+	if (!setting) return `${call.cause}: ${call.changedBlock}`;
+	const share = call.input
+		? Math.round((100 * (call.read ?? 0)) / call.input)
+		: 0;
+	// what was read all the same was cached by a call before that one
+	const rest = call.read
+		? `only ${share || "under 1"}% was read`
+		: `${setting.voids} could be read`;
+	return `${setting.words} than the earlier call: ${rest}`;
 }
 
 /** `GET /api/runs/:graphId/:run/cache?node=` (cost-cache#D19, #D20): its sums over the calls shown. */

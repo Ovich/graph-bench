@@ -121,6 +121,12 @@ import {
 	runDollarsWritesOf,
 } from "./run-dollars-records";
 import {
+	RUN_TIME_COLUMNS,
+	runTimeColumnsOf,
+	TOLD_BY_SERVER,
+	timesOf,
+} from "./run-times";
+import {
 	recentSaidOnce,
 	sayInActivity,
 	sayOnce,
@@ -131,6 +137,7 @@ import {
 import { sampleReadsOf, sampleWritesOf } from "./samples-records";
 import { seedsFromReadsOnce } from "./seeds-from-reads";
 import { SETUPS_TABLE, setupReadsOf, setupWritesOf } from "./setups-records";
+import { APP_STARTED_BY, SEEDED_STARTED_BY } from "./starters";
 import { stateReadsOf, stateWritesOf } from "./state-records";
 import { purgeStore, type StorePurgeScope } from "./store-purge";
 import {
@@ -141,7 +148,7 @@ import {
 } from "./summary-at";
 import { NO_TIME, withStepTimes, withTimes } from "./task-times";
 
-export { NO_TIME };
+export { APP_STARTED_BY, NO_TIME, SEEDED_STARTED_BY };
 
 import { versionReadsOf, versionWritesOf } from "./versions-records";
 
@@ -265,9 +272,6 @@ interface RunRef {
 	name: string;
 }
 
-/** `RunRow.startedBy` of a run built from an app project's captured calls (app-project#1261). */
-export const APP_STARTED_BY = "app";
-
 /** A graph's recorded runs, counted: all of them, those the app's invocations made (L-7), those nested in another graph's
  * run by that graph, when the newest began, and whether the last finished one failed. */
 export interface RunCountOfGraph {
@@ -280,9 +284,6 @@ export interface RunCountOfGraph {
 	/** Its last finished run ended in error or timeout (F17). */
 	lastRunFailed: boolean;
 }
-
-/** `RunRow.startedBy` of a `run --seed` run and the graphs nested in it, made from the bench server's hook lines (T83). */
-export const SEEDED_STARTED_BY = "seeded";
 
 /** A run made from the hook's lines, its calls captured whole: the app's, or a seeded run's (T83). */
 export const isHookRun = (run: { startedBy?: string }): boolean =>
@@ -613,6 +614,7 @@ interface RunRecord {
 	thread_status: string | null;
 	started_at: string;
 	ended_at: string | null;
+	input_at?: string | null;
 	interrupt: string | null;
 	error: string | null;
 	run_values: string | null;
@@ -639,8 +641,7 @@ const factsOf = (
 	...(row.branch ? { branch: row.branch } : {}),
 	status: row.status,
 	threadStatus: orUndefined(row.thread_status),
-	startedAt: row.started_at,
-	endedAt: orUndefined(row.ended_at),
+	...timesOf(row),
 	interrupt: fromJson(row.interrupt) as RunInterrupt | undefined,
 	error: orUndefined(row.error),
 	lastEventId: orUndefined(row.last_event_id),
@@ -685,7 +686,7 @@ function runsWhere(
 
 /** A run's columns but its heavy ones (input, final state, config): what a list reads. */
 const RUN_FACT_COLUMNS = `graph_id, name, thread_id, run_id, started_by, by_bench, label, worktree, commit_sha,
-	status, thread_status, started_at, ended_at, interrupt, error, last_event_id, recording, started_at_node, case_name, branch`;
+	status, thread_status, started_at, ended_at, interrupt, error, last_event_id, recording, started_at_node, case_name, branch, ${RUN_TIME_COLUMNS}`;
 
 /** A run as stored: its input and values are frames over blocks (recording-storage#1241). */
 const runOf =
@@ -731,6 +732,7 @@ interface StoredListing {
 	thread_status: string | null;
 	started_at: string;
 	ended_at: string | null;
+	input_at: string | null;
 	recording: number | null;
 	by_bench: number;
 	started_by: string;
@@ -744,6 +746,11 @@ interface StoredListing {
 	branch: string | null;
 }
 
+const listedTimesOf = (row: StoredListing) => {
+	const { startedAt, endedAt } = timesOf(row);
+	return { startedAt, ...(endedAt ? { endedAt } : {}) };
+};
+
 const listingOf = (row: StoredListing): RunListingRow => ({
 	graphId: row.graph_id,
 	name: row.name,
@@ -751,8 +758,7 @@ const listingOf = (row: StoredListing): RunListingRow => ({
 	runId: row.run_id,
 	status: row.status,
 	...(row.thread_status === null ? {} : { threadStatus: row.thread_status }),
-	startedAt: row.started_at,
-	...(row.ended_at === null ? {} : { endedAt: row.ended_at }),
+	...listedTimesOf(row),
 	...(row.recording === null ? {} : { recording: row.recording }),
 	byBench: row.by_bench === 1,
 	startedBy: row.started_by,
@@ -893,7 +899,7 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 			get: (run: RunRef): RunRow | undefined => {
 				const row = database
 					.query<RunRecord, [string, string]>(
-						"SELECT * FROM runs WHERE graph_id = ? AND name = ?",
+						`SELECT *, ${RUN_TIME_COLUMNS} FROM runs WHERE graph_id = ? AND name = ?`,
 					)
 					.get(run.graphId, run.name);
 				return row ? runOf(blocks)(row) : undefined;
@@ -913,7 +919,9 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 			/** The run the server, or an app's invoke (app-project#1261), gave this id. */
 			ofRunId: (runId: string): RunRow | undefined => {
 				const row = database
-					.query<RunRecord, [string]>("SELECT * FROM runs WHERE run_id = ?")
+					.query<RunRecord, [string]>(
+						`SELECT *, ${RUN_TIME_COLUMNS} FROM runs WHERE run_id = ?`,
+					)
 					.get(runId);
 				return row ? runOf(blocks)(row) : undefined;
 			},
@@ -944,17 +952,32 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 				};
 			},
 			/** G-2: the runs that were under way at some time between `from` and `to` (ISO), newest first: their facts. */
-			headsBetween: (from: string, to: string): RunFacts[] =>
-				database
-					.query<
-						Omit<RunRecord, "input" | "run_values" | "config">,
-						[string, string]
-					>(
+			headsBetween: (from: string, to: string): RunFacts[] => {
+				type Row = Omit<RunRecord, "input" | "run_values" | "config">;
+				const between = database
+					.query<Row, [string, string]>(
 						`SELECT ${RUN_FACT_COLUMNS} FROM runs WHERE started_at <= ? AND (ended_at IS NULL OR ended_at >= ?)
 						ORDER BY started_at DESC, rowid DESC`,
 					)
 					.all(to, from)
-					.map(factsOf),
+					.map(factsOf);
+				// a run recorded as begun after `to` may have begun before it
+				const seenLate = database
+					.query<Row, [string]>(
+						`SELECT ${RUN_FACT_COLUMNS} FROM runs WHERE started_at > ? AND ${TOLD_BY_SERVER}`,
+					)
+					.all(to)
+					.map(factsOf)
+					.filter(
+						({ startedAt, endedAt }) =>
+							startedAt <= to && (!endedAt || endedAt >= from),
+					);
+				return seenLate.length
+					? [...between, ...seenLate].sort((a, b) =>
+							b.startedAt.localeCompare(a.startedAt),
+						)
+					: between;
+			},
 			/** As `ofRunId`, the run's facts alone: its input and values unread (P-2). */
 			factsOfRunId: (runId: string): RunFacts | undefined => {
 				const row = database
@@ -988,7 +1011,7 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 				if (!versionPids.length) return [];
 				return database
 					.query<RunRecord, number[]>(
-						`SELECT * FROM runs WHERE by_bench = 0 AND started_by = '${APP_STARTED_BY}'
+						`SELECT *, ${RUN_TIME_COLUMNS} FROM runs WHERE by_bench = 0 AND started_by = '${APP_STARTED_BY}'
 						AND run_id IN (SELECT entry FROM entries WHERE parent_entry IS NULL)
 						AND EXISTS (SELECT 1 FROM captured_calls cc WHERE cc.entry IN (SELECT entry FROM entries WHERE root = runs.run_id)
 							AND cc.pid IN (${versionPids.map(() => "?").join(", ")}))`,
@@ -1010,7 +1033,7 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 			recentByBench: (graphId: string, most: number): RunRow[] =>
 				database
 					.query<RunRecord, [string, number]>(
-						"SELECT * FROM runs WHERE graph_id = ? AND by_bench = 1 ORDER BY started_at DESC, rowid DESC LIMIT ?",
+						`SELECT *, ${RUN_TIME_COLUMNS} FROM runs WHERE graph_id = ? AND by_bench = 1 ORDER BY started_at DESC, rowid DESC LIMIT ?`,
 					)
 					.all(graphId, most)
 					.map(runOf(blocks)),
@@ -1078,7 +1101,7 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 							number,
 						]
 					>(
-						`SELECT * FROM runs WHERE (? IS NULL OR graph_id = ?) AND (? IS NULL OR recording = ?)
+						`SELECT *, ${RUN_TIME_COLUMNS} FROM runs WHERE (? IS NULL OR graph_id = ?) AND (? IS NULL OR recording = ?)
 							AND (? IS NULL OR COALESCE(NULLIF(worktree, ''), ?) = ?) ORDER BY started_at DESC, rowid DESC LIMIT ?`,
 					)
 					.all(
@@ -1096,7 +1119,7 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 			ofThread: (thread: { graphId: string; threadId: string }): RunRow[] =>
 				database
 					.query<RunRecord, [string, string]>(
-						"SELECT * FROM runs WHERE graph_id = ? AND thread_id = ? ORDER BY started_at DESC, rowid DESC",
+						`SELECT *, ${RUN_TIME_COLUMNS} FROM runs WHERE graph_id = ? AND thread_id = ? ORDER BY started_at DESC, rowid DESC`,
 					)
 					.all(thread.graphId, thread.threadId)
 					.map(runOf(blocks)),
@@ -1192,7 +1215,7 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 			}): RunListingRow[] =>
 				database
 					.query<StoredListing, (string | number)[]>(
-						`SELECT r.graph_id, r.name, r.thread_id, r.run_id, r.status, r.thread_status, r.started_at, r.ended_at, r.recording,
+						`SELECT r.graph_id, r.name, r.thread_id, r.run_id, r.status, r.thread_status, r.started_at, r.ended_at, ${runTimeColumnsOf("r")}, r.recording,
 							r.by_bench, r.started_by, r.started_at_node, r.interrupt, r.worktree, r.commit_sha, r.branch,
 							CASE WHEN r.started_by IN ('app', 'seeded') THEN (SELECT COUNT(*) FROM (SELECT id FROM captured_calls WHERE run_id = r.run_id UNION SELECT id FROM captured_calls WHERE entry IN (WITH RECURSIVE below(entry) AS (
 								SELECT entry FROM entries WHERE entry = r.run_id UNION SELECT e.entry FROM entries e JOIN below b ON e.parent_entry = b.entry
