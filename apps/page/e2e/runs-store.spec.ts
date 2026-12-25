@@ -56,3 +56,22 @@ addRun("intake", "r4", today(0.8));`);
 		bench.stop();
 	}
 });
+
+test("a long key is cut in its middle: what an operation found and its step stay in view", async ({
+	page,
+}) => {
+	const bench = recordedBench("gbench-e2e-store-long-");
+	const key = `what-they-said-of-${"the-work-they-did-and-".repeat(12)}last-year`;
+	bench.seed(`addRun("intake", "r1", today(0.2));
+addEntry("intake/r1", today(0.2), { ops: [{ op: "put", namespace: ["profile", "u-7"], key: ${JSON.stringify(key)}, value: "short", node: "save", step: 2 }] });`);
+	try {
+		await page.setViewportSize({ width: 1536, height: 730 });
+		await page.goto(`${bench.start()}#runs?tool=store&when=today`);
+		const row = page.getByTestId("store-row");
+		await expect(row.getByText("last-year")).toBeInViewport({ ratio: 1 });
+		await expect(row.locator(".what")).toBeInViewport({ ratio: 1 });
+		await expect(row.locator(".col-by")).toBeInViewport({ ratio: 1 });
+	} finally {
+		bench.stop();
+	}
+});

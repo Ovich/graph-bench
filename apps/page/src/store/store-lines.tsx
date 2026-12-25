@@ -8,10 +8,11 @@ import {
 import { type ReactNode, useMemo } from "react";
 import { useWidth } from "../lib/clock";
 import { localTimeOf, wholeMomentOf } from "../lib/local-time";
-import { useNameColumn } from "../lib/name-cell";
+import { NameCell } from "../lib/name-cell";
+import { tickEvery } from "../lib/step-ticks";
 import { ToolRow, useToolList } from "../lib/tool-page";
 import { copiesWhole, type ListedRun, RunRows, type RunsPlace } from "../runs";
-import { AddressCell, MarkedWords } from "./address-cell";
+import { MarkedWords } from "./marked-words";
 import {
 	byItemOf,
 	type ItemRow,
@@ -41,9 +42,10 @@ export type ItemLineRow = Extract<StoreLineRow, { item: unknown }>;
 /** The reads of a namespace shown at a time, once their fold is opened. */
 export const READS_AT_ONCE = 50;
 
-const nameOf = (row: StoreRow) => [
+/** Its namespace and its key; a search, what was asked. */
+const nameOf = (row: StoreRow, query = row.search?.query) => [
 	...row.namespace,
-	row.key ?? `search ${row.search?.query ?? ""}`,
+	row.key ?? (query ? `"${query}"` : ""),
 ];
 
 export function OpList(props: {
@@ -57,14 +59,6 @@ export function OpList(props: {
 }) {
 	const { shown, steps } = props;
 	const scroller = useWidth<HTMLDivElement>();
-	const names = useMemo(
-		() =>
-			shown.flatMap(({ rows }) =>
-				(rows as OpLineRow[]).map(({ op, row }) => [op.op, ...nameOf(row)]),
-			),
-		[shown],
-	);
-	const column = useNameColumn(names, [], scroller.width, [], true);
 	return (
 		<RunRows
 			runs={shown}
@@ -76,7 +70,6 @@ export function OpList(props: {
 			}
 			opened={props.opened}
 			className="store-list"
-			style={column.style}
 			component="store-ops"
 			none={props.none}
 			head={() => (
@@ -98,13 +91,10 @@ export function OpList(props: {
 						onOpen={() => props.onOpen(each)}
 						title={`#${each.op.seq} at step ${each.op.step}`}
 						name={
-							<AddressCell
+							<NameCell
 								lead={opLeadOf(each.op)}
-								segments={each.row.namespace}
+								path={nameOf(each.row, each.op.query)}
 								shared={props.shared}
-								name={
-									each.row.key ?? (each.op.query ? `"${each.op.query}"` : "")
-								}
 							/>
 						}
 						words={opWordsOf(each)}
@@ -140,9 +130,7 @@ export function ItemList(props: {
 }) {
 	const { items, opened } = props;
 	const { first, folds } = useMemo(() => byItemOf(items), [items]);
-	const { ref, width } = useToolList({ rowCount: items.length, opened });
-	const names = useMemo(() => items.map(nameOf), [items]);
-	const column = useNameColumn(names, [], width, [], true);
+	const { ref } = useToolList({ rowCount: items.length, opened });
 	const line = (item: ItemRow) => {
 		const last = item.runs.at(-1)?.run as RangeRun;
 		return (
@@ -159,13 +147,10 @@ export function ItemList(props: {
 					kind={item.kind}
 					onOpen={() => props.onOpen(item)}
 					name={
-						<AddressCell
-							segments={item.namespace}
-							shared={props.shared}
+						<NameCell
 							lead={item.search ? "search" : undefined}
-							name={
-								item.key ?? (item.search?.query ? `"${item.search.query}"` : "")
-							}
+							path={nameOf(item)}
+							shared={props.shared}
 						/>
 					}
 					words={rowWordsOf(item)}
@@ -191,7 +176,6 @@ export function ItemList(props: {
 		<div
 			className="dt-pane list store-list"
 			ref={ref}
-			style={column.style}
 			data-testid="store-items"
 			data-component="store-items"
 		>
@@ -255,11 +239,12 @@ export const isItemListed = (
 	readsShown: Record<string, number>,
 ) => isFirst(item) || readsShown[namespaceWords(item.namespace)] !== undefined;
 
-/** The head over the steps: their numbers, one in every few when there are many. */
+/** The head over the steps: as many of their numbers as have room. */
 function StepsHead(props: { steps: number[] }) {
-	const every = Math.ceil(props.steps.length / 14);
+	const { ref, width } = useWidth<HTMLSpanElement>();
+	const every = tickEvery(props.steps.length, width, props.steps.at(-1) ?? 0);
 	return (
-		<span className="store-steps" aria-hidden="true">
+		<span ref={ref} className="store-steps" aria-hidden="true">
 			{props.steps.map((step, index) => (
 				<i key={step} title={`step ${step}`}>
 					<b>{index % every === 0 ? step : ""}</b>

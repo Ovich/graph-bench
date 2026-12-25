@@ -52,7 +52,7 @@ export function usePageTool(
 }
 
 /** The views not yet drawn over a range. */
-const ONE_RUN_TOOLS = ["state", "graph", "cost", "cache"] as const;
+const ONE_RUN_TOOLS = ["graph", "cost", "cache"] as const;
 export type OneRunTool = (typeof ONE_RUN_TOOLS)[number];
 export const isOverRange = (
 	tool: PageTool,
