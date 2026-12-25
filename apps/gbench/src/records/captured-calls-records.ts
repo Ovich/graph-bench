@@ -178,6 +178,9 @@ export function capturedCallReadsOf(database: Database) {
 					"SELECT COUNT(*) AS count FROM captured_calls",
 				)
 				.get()?.count ?? 0,
+		/** Whether a hook caught any call: a project without one reads its streams alone. */
+		isAny: (): boolean =>
+			database.query("SELECT 1 FROM captured_calls LIMIT 1").get() !== null,
 		/**
 		 * What changed in one run's captured calls, as `ofRun` reads them (its run id's, its entries' below), from the
 		 * indexes alone: a call added or removed moves it (P-2: the project's calls read again only for the runs it moved).

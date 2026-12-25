@@ -12,7 +12,7 @@ import {
 	type RuleBroken,
 	type Timing,
 } from "@graph-bench/contracts";
-import type { CallRecord, RunRow } from "../records";
+import type { CallRecord, RunFacts } from "../records";
 import type { CallsAround, PrefixGroups } from "./calls-index";
 import { LOOKBACK_BLOCKS, MARKERS_MAX } from "./consts";
 import {
@@ -413,7 +413,7 @@ function nodeMatches(path: string[], node: string | undefined): boolean {
 const sumOf = (values: number[]) => values.reduce((sum, v) => sum + v, 0);
 
 export function cacheRunOf(
-	run: RunRow,
+	run: RunFacts,
 	around: CallsAround,
 	pricer: CachePricer,
 	node: string | undefined,

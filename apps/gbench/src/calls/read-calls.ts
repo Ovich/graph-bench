@@ -7,7 +7,6 @@ import type { Part } from "@graph-bench/langgraph";
 import {
 	type CallRecord,
 	type CapturedCallRecord,
-	type Records,
 	Records as RecordsOf,
 	type RecordsReader,
 	type RunFacts,
@@ -275,8 +274,7 @@ function readCallsNow(
 	held: RunFacts | undefined,
 ): ReadCall[] {
 	// capture off, the common case: no query for captured bodies, the stream's calls as they are
-	const joined =
-		records.captured.count() === 0 ? [] : joinedCallsOf(records, run);
+	const joined = records.captured.isAny() ? joinedCallsOf(records, run) : [];
 	const capturedByN = new Map(
 		joined.flatMap((call) =>
 			call.streamN !== undefined && call.captured
@@ -350,7 +348,7 @@ function nestedRunOfCall(
 
 /** The API's own error for the run's first failed call that the capture explains (`400 invalid_request_error: …`), else undefined. */
 export function apiErrorOf(
-	records: Records,
+	records: RecordsReader,
 	run: { graphId: string; name: string },
 ): string | undefined {
 	for (const call of readCallsOf(records, run)) {

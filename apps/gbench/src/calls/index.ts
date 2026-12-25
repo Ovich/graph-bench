@@ -8,7 +8,7 @@ import type {
 	VerbAnswer,
 } from "@graph-bench/contracts";
 import type { ServerConnection } from "@graph-bench/langgraph";
-import type { RunRow } from "../records";
+import type { RecordsReader, RunRow } from "../records";
 import { CallFold, type CallsContext, type CallsRun } from "./call-fold";
 import { toolBlocksOf } from "./call-parts";
 import {
@@ -25,6 +25,7 @@ import {
 	type RunFacts,
 	requestOf,
 	rowsOf,
+	withFactsOf,
 } from "./call-views";
 import {
 	captureFilesByPid,
@@ -58,11 +59,11 @@ function follow(context: CallsContext, run: CallsRun): CallFold {
 }
 
 function rows(
-	context: CallsContext,
+	context: { records: RecordsReader },
 	run: CallsRun,
 	facts?: RunFacts,
 ): CallRow[] {
-	const held = context.records.runs.get(run);
+	const held = context.records.runs.factsOf(run);
 	if (!held) return [];
 	return rowsOf(held, readCallsOf(context.records, run), facts);
 }
@@ -182,6 +183,8 @@ export const Calls = {
 	summary,
 	stats,
 	rows,
+	/** Rows read without their cache and cost, with them: what they are read against moves apart from them. */
+	withFacts: withFactsOf,
 	detail,
 	details,
 	/** A call's request blocks and its `cache_control` markers, in API order (cost-cache#D14). */

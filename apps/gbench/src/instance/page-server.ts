@@ -47,6 +47,7 @@ import {
 	labResponse,
 	labsResponse,
 	liveResponse,
+	rangeResponse,
 	recordingsResponse,
 	runDetailResponse,
 	runsResponse,
@@ -196,6 +197,9 @@ export function servePage(options: PageServerOptions) {
 			}),
 			"/api/runs": forPage((request) =>
 				runsResponse(records, new URL(request.url)),
+			),
+			"/api/range/:view": forPage((request: Bun.BunRequest<string>) =>
+				rangeResponse(records, request.params.view ?? "", new URL(request.url)),
 			),
 			"/api/runs/:graphId/:run": forPage((request: Bun.BunRequest<string>) =>
 				runDetailResponse(

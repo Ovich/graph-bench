@@ -47,3 +47,13 @@ export const HISTORY_PAGE_STATES = 100;
 /** T83: how long a seeded run's end waits for the intake to make its run from the hook's invoke line (it reads every 1 s). */
 export const SEEDED_ROW_WAIT_MS = 10_000;
 export const HISTORY_PAGES_MOST = 50;
+/** What the hooks wrote of a run that ended is all read by then: past it, only a row added to it has it looked at again. */
+export const RUN_SETTLES_MS = 600_000;
+/** The Runs page: the rows one part of a range sends at most, whole runs, the newest first. */
+export const RANGE_ROWS_MOST = 3_000;
+/** A range's divider says so much of a question's payload; the run's own read has it whole. */
+export const INTERRUPT_CHARS = 300;
+/** The ranges kept as last read: a page's, and those it went through. */
+export const RANGES_KEPT_MOST = 8;
+/** The outermost runs whose rows are kept in memory, past those of the range read: weeks of a busy project. */
+export const RANGE_RUNS_KEPT_MOST = 4_000;

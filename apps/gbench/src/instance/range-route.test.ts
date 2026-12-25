@@ -1,0 +1,259 @@
+// `GET /api/range/<view>`: a range's rows and totals are the per-run answers', a run called by another is its outer
+// run's, a part ends at a whole run, and a range asked again sends what moved.
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { join } from "node:path";
+import type { CallRow, RangeAnswerOf, RangeView } from "@graph-bench/contracts";
+import { folderWith } from "../calls/capture-fixture-files";
+import type { Records } from "../records";
+import { nestedProject } from "../runs/nested-run.fixture";
+import { callsResponse, costResponse, rangeResponse } from "./read-api";
+
+const DAY = Date.parse("2026-12-24T08:00:00.000Z");
+const isoAt = (minute: number) => new Date(DAY + minute * 60_000).toISOString();
+const USAGE = {
+	input_tokens: 5_000,
+	output_tokens: 20,
+	input_token_details: { cache_read: 0, cache_creation: 4_000 },
+};
+
+/** A run of the bench begun at that minute, one minute long, its calls each writing the same marked prompt. */
+function addRun(
+	records: Records,
+	name: string,
+	minute: number,
+	{ graphId = "agent", calls = 1, isRunning = false, error = "" } = {},
+) {
+	const run = { graphId, name };
+	records.runs.create({
+		...run,
+		threadId: `thread-${name}`,
+		runId: `lg-${graphId}-${name}`,
+		startedBy: "graph-bench",
+		byBench: true,
+		worktree: "",
+		commit: "",
+		startedAt: isoAt(minute),
+	});
+	for (let n = 1; n <= calls; n++) addCall(records, run, n);
+	if (!isRunning)
+		records.runs.update(run, {
+			status: error ? "error" : "success",
+			endedAt: isoAt(minute + 1),
+			...(error ? { error } : {}),
+		});
+	return run;
+}
+
+const addCall = (
+	records: Records,
+	run: { graphId: string; name: string },
+	n: number,
+	sentMs = n * 100,
+) =>
+	records.calls.add(run, {
+		kind: "model",
+		n,
+		node: "think",
+		path: ["think"],
+		step: n,
+		model: "claude-haiku-5-5",
+		context: [
+			{
+				role: "system",
+				parts: [
+					{ type: "text", text: "Rules.", cacheControl: { type: "ephemeral" } },
+				],
+			},
+			{ role: "user", parts: [{ type: "text", text: `question ${n}` }] },
+		],
+		usage: USAGE,
+		sentMs,
+		firstContentMs: sentMs + 50,
+		endedMs: sentMs + 90,
+		state: "ended",
+		source: "live",
+	});
+
+async function ask<View extends RangeView>(
+	records: Records,
+	view: View,
+	query: Record<string, string> = {},
+): Promise<RangeAnswerOf<View>> {
+	const url = new URL(`http://bench/api/range/${view}`);
+	for (const [key, value] of Object.entries(query))
+		url.searchParams.append(key, value);
+	const response = await rangeResponse(records, view, url);
+	expect(response.status).toBe(200);
+	return (await response.json()) as RangeAnswerOf<View>;
+}
+
+const rowsOf = async (
+	records: Records,
+	params: { graphId: string; run: string },
+) => (await callsResponse(records, params).json()) as CallRow[];
+
+const ofDay = { from: isoAt(0), to: isoAt(600) };
+const namesOf = (answer: { runs: { address: string }[] }) =>
+	answer.runs.map((run) => run.address);
+
+test("a range's rows are each run's own answer, and its totals their sum", async () => {
+	const { records } = folderWith();
+	addRun(records, "r1", 0, { calls: 2 });
+	addRun(records, "r2", 30);
+	addRun(records, "r3", 31, { graphId: "other", error: "it broke\nat line 3" });
+	addRun(records, "r4", 120, { calls: 0 });
+	addRun(records, "late", 700);
+	const answer = await ask(records, "calls", ofDay);
+	expect(namesOf(answer)).toEqual([
+		"agent/r1",
+		"agent/r2",
+		"other/r3",
+		"agent/r4",
+	]);
+	let cost = 0;
+	for (const run of answer.runs) {
+		const params = { graphId: run.graphId, run: run.name };
+		expect(answer.rows[run.address] ?? []).toEqual(
+			await rowsOf(records, params),
+		);
+		const own = (await costResponse(records, params).json()) as {
+			cost: number;
+			calls: number;
+		};
+		expect([run.cost, run.calls]).toEqual([own.cost, own.calls]);
+		cost += own.cost;
+	}
+	expect(cost).toBeGreaterThan(0);
+	expect(answer.totals).toMatchObject({
+		runs: 4,
+		failed: 1,
+		calls: 4,
+		rows: 4,
+		notPriced: 0,
+	});
+	expect(answer.totals.cost).toBeCloseTo(cost, 12);
+	expect(answer.nothing).toEqual({ "agent/r4": "no model call" });
+	expect(answer.runs[2]?.error).toBe("it broke");
+	expect(answer.graphs).toEqual([
+		{ graphId: "agent", runs: 3, nested: 0 },
+		{ graphId: "other", runs: 1, nested: 0 },
+	]);
+});
+
+test("a run called by another is no run of the range: the outer one names it and holds its calls", async () => {
+	const { records } = nestedProject();
+	const answer = await ask(records, "calls");
+	expect(answer.runs).toHaveLength(1);
+	const [run] = answer.runs;
+	expect(run?.graphId).toBe("intake");
+	expect(run?.nested.map((each) => each.graphId)).toEqual(["profile_reading"]);
+	expect(run?.recorded).toEqual({ input: true, output: false, steps: false });
+	expect(answer.rows[run?.address ?? ""]?.[0]?.nestedRun).toBe(
+		`profile_reading/${run?.nested[0]?.name}`,
+	);
+	expect(answer.graphs).toEqual([
+		{ graphId: "intake", runs: 1, nested: 0 },
+		{ graphId: "profile_reading", runs: 1, nested: 1 },
+	]);
+	const filtered = await ask(records, "runs", { graph: "profile_reading" });
+	expect(namesOf(filtered)).toEqual(namesOf(answer));
+	expect(namesOf(await ask(records, "runs", { graph: "none" }))).toEqual([]);
+});
+
+test("asked again, a range sends only the runs that moved", async () => {
+	const { records } = folderWith();
+	addRun(records, "r1", 0);
+	const live = addRun(records, "r2", 200, { calls: 0, isRunning: true });
+	const first = await ask(records, "calls", ofDay);
+	const still = await ask(records, "calls", { ...ofDay, changed: first.stamp });
+	expect(still.since).toBe(first.stamp);
+	expect(still.runs).toEqual([]);
+
+	addCall(records, live, 1);
+	const moved = await ask(records, "calls", { ...ofDay, changed: still.stamp });
+	expect(namesOf(moved)).toEqual(["agent/r2"]);
+	expect(moved.rows["agent/r2"]).toEqual(
+		await rowsOf(records, { graphId: "agent", run: "r2" }),
+	);
+	expect(moved.totals).toMatchObject({ runs: 2, running: 1, calls: 2 });
+
+	const other = await ask(records, "calls", { ...ofDay, changed: "older.7" });
+	expect(other.since).toBeUndefined();
+	expect(namesOf(other)).toEqual(["agent/r1", "agent/r2"]);
+});
+
+test("a run whose cache another run's new call explains has moved too, and a deleted one is said gone", async () => {
+	const { records } = folderWith();
+	addRun(records, "r1", 0);
+	const live = addRun(records, "r2", 0, { calls: 0, isRunning: true });
+	const first = await ask(records, "calls", ofDay);
+	expect(first.rows["agent/r1"]?.[0]?.outcome).toBe("written");
+	// sent before r1's, still unanswered when r1's was: both write the same prefix
+	addCall(records, live, 1, 60);
+	const moved = await ask(records, "calls", { ...ofDay, changed: first.stamp });
+	expect(namesOf(moved)).toEqual(["agent/r1", "agent/r2"]);
+	expect(moved.rows["agent/r1"]?.[0]?.outcome).toBe("double write");
+
+	const database = new Database(
+		join(records.project.recordsFolder, "records.sqlite"),
+	);
+	database.run("DELETE FROM calls WHERE run_name = 'r2'");
+	database.run("DELETE FROM runs WHERE name = 'r2'");
+	database.close();
+	const left = await ask(records, "calls", { ...ofDay, changed: moved.stamp });
+	expect(left.gone).toEqual(["agent/r2"]);
+	expect(namesOf(left)).toEqual(["agent/r1"]);
+	expect(left.rows["agent/r1"]?.[0]?.outcome).toBe("written");
+});
+
+test("a long range comes in parts of whole runs, the newest first, its totals the whole range's", async () => {
+	const { records } = folderWith();
+	for (const [at, name] of ["r1", "r2", "r3", "r4"].entries())
+		addRun(records, name, at * 120, { calls: 1_100 });
+	const newest = await ask(records, "calls", ofDay);
+	expect(namesOf(newest)).toEqual(["agent/r3", "agent/r4"]);
+	expect(newest.totals).toMatchObject({ runs: 4, rows: 4_400 });
+	expect(newest.earlier?.runs).toBe(2);
+	const before = await ask(records, "calls", {
+		...ofDay,
+		before: newest.earlier?.before ?? "",
+	});
+	expect(namesOf(before)).toEqual(["agent/r1", "agent/r2"]);
+	expect(before.earlier).toBeUndefined();
+	expect(before.totals).toEqual(newest.totals);
+});
+
+test("a range with no run names the newest day that has some", async () => {
+	const { records } = folderWith();
+	addRun(records, "r1", 0);
+	addRun(records, "r2", 1);
+	const empty = await ask(records, "runs", {
+		from: isoAt(60 * 24 * 3),
+		to: isoAt(60 * 24 * 4),
+	});
+	expect(empty.runs).toEqual([]);
+	expect(empty.totals).toMatchObject({ runs: 0, calls: 0, cost: 0 });
+	expect(empty.newest?.runs).toBe(2);
+	const day = new Date(empty.newest?.from ?? "");
+	expect([day.getHours(), day.getMinutes()]).toEqual([0, 0]);
+	const there = await ask(records, "runs", {
+		from: empty.newest?.from ?? "",
+		to: empty.newest?.to ?? "",
+	});
+	expect(there.runs).toHaveLength(2);
+});
+
+test("what is no moment and what is no view say so", async () => {
+	const { records } = folderWith();
+	const statusOf = async (view: string, query: string) =>
+		(
+			await rangeResponse(
+				records,
+				view,
+				new URL(`http://bench/api/range/${view}?${query}`),
+			)
+		).status;
+	expect(await statusOf("runs", "from=yesterday")).toBe(400);
+	expect(await statusOf("nodes", "")).toBe(404);
+});

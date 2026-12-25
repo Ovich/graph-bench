@@ -101,6 +101,7 @@ import { labReadsOf, labWritesOf } from "./labs-records";
 import { forgetMemory, memoryOf } from "./project-memory";
 import { folderInRepository, projectDisplayName } from "./project-name";
 import { deleteRecordings, recordingsBefore } from "./purge-before";
+import { rangeReadsOf } from "./range-records";
 import {
 	currentRecordingId,
 	recordingReadsOf,
@@ -219,6 +220,7 @@ export type {
 	RecordingsBefore,
 	RunKey,
 } from "./purge-before";
+export type { NestedEntry, RowMarks, RunRecorded } from "./range-records";
 export type { RecordingRecord } from "./recordings-records";
 export type {
 	SampleCallRecord,
@@ -1287,6 +1289,7 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 		calls: callReadsOf(database),
 		captured: capturedCallReadsOf(database),
 		state: stateReadsOf(database),
+		range: rangeReadsOf(database),
 		...entryReads,
 		/** What the capture hooks said went wrong or fell short (T101). */
 		hookStatuses: hookStatusesOf(database),
@@ -1736,9 +1739,16 @@ function captureFolder(
 const canWrite = (records: RecordsReader): records is Records =>
 	"transaction" in records;
 
+/** The records for reading many runs: what the hooks wrote is taken in once before it, never again before each run. */
+const readerOf = (records: Records): RecordsReader => {
+	const { transaction: _writes, ...reader } = records;
+	return reader;
+};
+
 export const Records = {
 	open,
 	canWrite,
+	readerOf,
 	at,
 	ofProject,
 	memoryOf,

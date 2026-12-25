@@ -200,8 +200,25 @@ export interface CallFacts {
 /** A run's facts by call number, `0001`. */
 export type RunFacts = Map<string, CallFacts>;
 
-const factsFor = (call: CallRecord, facts: RunFacts | undefined) =>
-	call.n === undefined ? undefined : facts?.get(callNumberOf(call.n));
+const factsAt = (n: number, facts: RunFacts | undefined) =>
+	facts?.get(callNumberOf(n));
+
+/** What a row says of the call's cache and cost. */
+const factFieldsOf = (found: CallFacts) => ({
+	read: found.read,
+	written: found.written,
+	cost: found.cost.cost,
+	...(found.cost.dollars ? { dollars: found.cost.dollars } : {}),
+	...(found.cost.why ? { costWhy: found.cost.why } : {}),
+	outcome: found.outcome,
+});
+
+/** Rows read without their facts, with them. */
+export const withFactsOf = (rows: CallRow[], facts: RunFacts): CallRow[] =>
+	rows.map((row) => {
+		const found = row.n === undefined ? undefined : factsAt(row.n, facts);
+		return found ? { ...row, ...factFieldsOf(found) } : row;
+	});
 
 /** A model call's first own label, for the row (NEW-21). */
 function labelOfRow(call: CallRecord): { label?: string } {
@@ -216,7 +233,7 @@ export function rowOf(
 	facts?: RunFacts,
 	read?: ReadCall,
 ): CallRow {
-	const found = factsFor(call, facts);
+	const found = call.n === undefined ? undefined : factsAt(call.n, facts);
 	const capture = read && call.kind === "model" ? captureOf(read) : undefined;
 	const effort = read ? effortOf(read) : undefined;
 	const ownTask = fieldsOf(call.params).taskId;
@@ -273,16 +290,7 @@ export function rowOf(
 		...(effort ? { effort } : {}),
 		...(taskId ? { taskId } : {}),
 		...stopFieldsOf(call, response),
-		...(found
-			? {
-					read: found.read,
-					written: found.written,
-					cost: found.cost.cost,
-					...(found.cost.dollars ? { dollars: found.cost.dollars } : {}),
-					...(found.cost.why ? { costWhy: found.cost.why } : {}),
-					outcome: found.outcome,
-				}
-			: {}),
+		...(found ? factFieldsOf(found) : {}),
 	};
 }
 
@@ -328,7 +336,7 @@ export function detailOf(
 	facts?: RunFacts,
 ): CallDetail {
 	const call = read.record;
-	const found = factsFor(call, facts);
+	const found = call.n === undefined ? undefined : factsAt(call.n, facts);
 	const response = replyOf(call);
 	const messages = Array.isArray(call.context)
 		? (call.context as Message[])

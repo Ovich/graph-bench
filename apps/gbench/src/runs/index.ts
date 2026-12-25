@@ -14,6 +14,7 @@ import {
 	runsInProgress,
 } from "./app-runs";
 import { folderRunsOf } from "./folder-runs";
+import { rangeOf } from "./range";
 import { BLANK_THREAD_WHY, isBlankThread } from "./run-names";
 import { parentCallOf } from "./run-nesting";
 import { runStoreOf } from "./run-store";
@@ -41,6 +42,8 @@ export const Runs = {
 	parentCallOf,
 	/** A run's store as the hook kept it: its entry and StoreView; none recorded without the hook. */
 	storeOf: runStoreOf,
+	/** A time range's runs, for one view: what the Runs page reads. */
+	range: rangeOf,
 	/** A recording's stop (recording#D4): its runs still running cut; how many. */
 	cutRecording: (context: InstanceContext, recording: number): number =>
 		folderRunsOf(context).followed.cutRecording(recording),

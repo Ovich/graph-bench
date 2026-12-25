@@ -89,7 +89,7 @@ function show(context: CostContext, run: RunRow): VerbAnswer {
 }
 
 /** Pricing many calls against one reading of the table (cache/ prices a run's calls and its double writes). */
-function pricer(context: CostContext) {
+function pricer(context: { records: { project: { folder: string } } }) {
 	const read = table(context);
 	return {
 		ofCall: (call: CallRecord): CallCost => callCostOf(read, call),
