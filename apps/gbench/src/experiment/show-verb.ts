@@ -3,7 +3,6 @@
 
 import { existsSync } from "node:fs";
 import {
-	type ConversationThere,
 	EXIT,
 	type ExperimentStage,
 	NOT_JUDGED,
@@ -15,7 +14,6 @@ import {
 	type VerbRequest,
 	versionMissOf,
 } from "@graph-bench/contracts";
-import { inFewWords } from "../cases";
 import {
 	answeredBy,
 	Compare,
@@ -38,9 +36,14 @@ import type {
 	VersionRecord,
 } from "../records";
 import { FIX_AT_LOAD, Versions } from "../versions";
-import { casesCountedText, casesThere, noCaseNext } from "./cases-picked";
+import {
+	casesCountedText,
+	casesShown,
+	casesThere,
+	LIST_LINE,
+	noRunText,
+} from "./cases-listed";
 import { nextOfPartial, partialMarkOf, partialText } from "./cases-tried";
-import { conversationsOf } from "./conversations-there";
 import { mostKeptGraphOf } from "./draft";
 import {
 	experimentOfVersion,
@@ -397,7 +400,7 @@ function lookUnheldAnswer(
 	const { records } = context;
 	const record = records.versions.get(version) as VersionRecord;
 	const log = Versions.serverLogOf(records, record);
-	const [firstCase = ""] = casesThere(context, experiment).order;
+	const [firstCase = ""] = casesThere(records, experiment).order;
 	const hasLog = existsSync(log);
 	// fixed, it is another commit: tried again from its folder, as the caller reaches it, as try says it (V8-7)
 	const again = gbenchLine(
@@ -471,30 +474,10 @@ function confirmingLines(
 	const [first] = names;
 	return first
 		? [
-				`  to confirm: ${plural(held.length, "replay")} of ${casesCountedText(records, names)}, made by finish: ${shortList(names)}; one is read with ${gbenchLine("show", `${version}/${first}`)}`,
+				`  to confirm: ${plural(held.length, "replay")} of ${casesCountedText(records, n, names)}, made by finish: ${shortList(names)}; one is read with ${gbenchLine("show", `${version}/${first}`)}`,
 			]
 		: [];
 }
-
-/** `  "I ran the kitchen of a 40-seat…" · 9 runs · 3 replays`, as the page's list says it. */
-const conversationLine = ({
-	title,
-	said,
-	runs,
-	replays,
-}: ConversationThere): string =>
-	`  ${[
-		...(title ? [title] : []),
-		`"${inFewWords(said)}"`,
-		plural(runs, "run"),
-		...(replays?.done
-			? [
-					replays.done < replays.of
-						? `${replays.done} of ${plural(replays.of, "replay")}`
-						: plural(replays.done, "replay"),
-				]
-			: []),
-	].join(" · ")}`;
 
 /** Where it stands: the goal, each version with one word a question, what is under way. */
 function standsAnswer(
@@ -511,18 +494,16 @@ function standsAnswer(
 	const stood = Overview.stageIn(records, experiment);
 	const newest = versions.at(-1);
 	const firstNext = Overview.nextLineOf(stage);
-	const {
-		cases,
-		recorded,
-		conversations = [],
-		noCase,
-	} = conversationsOf(records, experiment);
-	// a conversation is a case (runs-cases-waves#D6): those its versions ran on, of those there are, as the page counts
+	const { cases, recorded, everyCase } = casesShown(records, experiment);
+	// those its versions ran on, of those with a run, as the page counts
 	const casesText = !recorded
 		? noneWordsOf("case", phase)
 		: cases && cases < recorded
 			? `${cases} of ${recorded} cases`
 			: plural(recorded, "case");
+	const left = noRunText({
+		left: everyCase.flatMap((each) => (each.run ? [] : [each.case])),
+	});
 	return answerOf(
 		context,
 		"show",
@@ -536,8 +517,7 @@ function standsAnswer(
 							? `  asks ${state.rubric.criteria.map(({ name }) => name).join(", ")}`
 							: `  ${noneWordsOf("rubric", phase)}`,
 					]),
-			...(noCase ? [`  ${noCase.why}`] : []),
-			...conversations.map(conversationLine),
+			...(left ? [`  ${left}`] : []),
 			...versions.map(({ name }) =>
 				[
 					versionLine(records, experiment, name),
@@ -563,7 +543,7 @@ function standsAnswer(
 				: phase === "running"
 					? recorded
 						? nextVersionOn(context, original).line
-						: (noCase?.next ?? noCaseNext(records, experiment))
+						: LIST_LINE
 					: "gbench start --help",
 		],
 		EXIT.done,
@@ -833,7 +813,7 @@ function storeAnswer(
 		);
 	const original = originalIn(context.records, experiment);
 	const against = shown.against?.store;
-	const taskId = context.records.cases.get(name)?.taskId;
+	const taskId = context.records.cases.get(experiment.n, name)?.taskId;
 	const origin = taskId && context.records.entries.get(taskId)?.origin;
 	return answerOf(
 		context,

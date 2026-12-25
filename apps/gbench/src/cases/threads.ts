@@ -1,4 +1,4 @@
-// What the cases of an experiment count as: a conversation's turns, or one recorded input asked twice, are one.
+// What the cases of an experiment count as: those of one thread, or of one input, are one.
 import { createHash } from "node:crypto";
 import type { CaseRecord } from "../records";
 

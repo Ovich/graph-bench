@@ -532,8 +532,13 @@ test("try goes on with questions changed, a start not needed: the version is jud
 	});
 	expect(shown.text.split("\n")[0]).toEndWith("· earlier rubric");
 	expect(shown.text).toContain("better");
-	// other cases are another experiment: this one goes on as it was started, said
-	shop.write(FILE.replace("work_on: shop/write", "work_on: shop/plan"));
+	// another step is another experiment: this one goes on as it was started, said
+	shop.write(
+		FILE.replace("work_on: shop/write", "work_on: shop/plan").replace(
+			"  cases: {}\n",
+			"",
+		),
+	);
 	const other = await shop.judged(shop.tryIt("v2"));
 	expect(other.text).toStartWith("exp:1 · v2 · ");
 	expect(shop.context.notes.at(-1)).toContain(
@@ -586,11 +591,14 @@ test("another step is another experiment, which ends the first; other cases are 
 	const worktree = shop.worktree("a", FIRST);
 	await shop.judged(shop.tryIt(worktree));
 	const sent = shop.sent.length;
-	shop.write(FILE.replace("recording:1", "shop"));
+	shop.record(1);
 	expect((await shop.start()).text).toStartWith("exp:1 goes on");
 	await shop.judged(shop.tryIt(worktree));
 	expect(shop.sent).toHaveLength(sent);
-	shop.write(FILE.replace("shop/write", "shop/send"));
+	// its runs called no model there: another step has cases of its own
+	shop.write(
+		FILE.replace("shop/write", "shop/send").replace("  cases: {}\n", ""),
+	);
 	const answer = await shop.start();
 	expect(answer.text).toStartWith("exp:2 opened");
 	expect(answer.text).toContain("\n  exp:1 ends, its results kept\n");
@@ -606,7 +614,7 @@ test("each experiment says the commit it was measured from, whichever is pinned 
 	// main goes on, and another experiment is measured from there
 	shop.commit(shop.folder, "it comes Monday, sorry");
 	const other = join(shop.folder, "other.yaml");
-	writeFileSync(other, FILE);
+	shop.write(FILE, other);
 	await shop.start({}, other);
 	const second = originalNow() as string;
 	expect(second).not.toBe(first);

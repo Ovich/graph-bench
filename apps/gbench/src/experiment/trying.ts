@@ -23,15 +23,13 @@ import {
 } from "../versions";
 import { casesChecked } from "./cases-checked";
 import {
-	type CasesThere,
 	type CasesTyped,
 	casesPicked,
 	casesThere,
-	casesThereText,
-	conversationsText,
-	noCaseNext,
-	noneTaggedText,
-} from "./cases-picked";
+	LIST_LINE,
+	listText,
+	noRunText,
+} from "./cases-listed";
 import { readExperimentFile } from "./experiment-file";
 import {
 	experimentAddress,
@@ -191,7 +189,13 @@ export async function experimentToTry(
 					JSON.stringify(withPrograms(file, scriptPlacesOf(records, path))),
 				) as ExperimentFile)
 			: undefined;
-	if (given && Bun.deepEquals(given, read)) return running;
+	if (
+		given &&
+		Bun.deepEquals(given, read) &&
+		// their order counts too: it is the one a count takes them in
+		JSON.stringify(given.cases) === JSON.stringify(read.cases)
+	)
+		return running;
 	const planned = await planOf(records, folder, path, running.setup);
 	// nothing is sent on questions that are being changed (runs-cases-waves#D3)
 	if ("refused" in planned) throw new Stopped(planned.refused, planned.next);
@@ -242,20 +246,6 @@ export function withWave(
 		: [...waves];
 }
 
-/** Why there is no case to run on, a line each: none asked for, none that can be, none kept with its store. */
-const noCaseText = (
-	context: VerbContext<Records>,
-	experiment: ExperimentRecord,
-	there: CasesThere,
-): string =>
-	[
-		casesThereText(there),
-		noneTaggedText(context, experiment) ?? [],
-		storeLines(experiment.setup.file.read, context.records),
-	]
-		.flat()
-		.join("\n");
-
 /**
  * The setup with what is asked of a version from here on. A count names the first cases of the one order, the same for
  * every version; without any it runs on the cases it was last asked, else on those the experiment has used so far.
@@ -266,30 +256,39 @@ function askedOfIt(
 	name: string,
 	{ cases, replays, against }: CasesAsked,
 ): ExperimentSetup {
+	const { records } = context;
 	const { setup } = experiment;
-	const before = wavesOf(setup, name);
-	const had = [...wantedIn(before).keys()];
+	// as asked, the cases taken out of the list since too: they count again when their line comes back
+	const before = setup.asked?.[name]?.waves ?? [];
+	const had = [...wantedIn(wavesOf(setup, name)).keys()];
 	const there =
-		cases === undefined ? undefined : casesThere(context, experiment, name);
+		cases === undefined ? undefined : casesThere(records, experiment, name);
 	const names = there
 		? casesPicked(there, cases as CasesTyped)
 		: had.length
 			? had
 			: casesDrawn(setup);
 	if (!names.length) {
-		const all = there ?? casesThere(context, experiment, name);
+		const all = there ?? casesThere(records, experiment, name);
 		if (!all.order.length)
-			throw new Stopped(noCaseText(context, experiment, all), [
-				noCaseNext(context.records, experiment, all.lacking),
-			]);
+			throw new Stopped(
+				[
+					all.left.length
+						? `no case of ${all.of} has its run yet: ${all.left.join(", ")}`
+						: `no case of ${all.of} yet: name some under cases: in ${setup.file.path}`,
+					...storeLines(setup.file.read, records),
+				].join("\n"),
+				[LIST_LINE],
+			);
 		throw new Stopped(
-			`on how many cases? ${casesThereText(all)}: --cases <n> takes n in all, the same first ones for every version; --cases 'r4,r12' takes those; --cases all, one of each thread`,
+			`on how many cases? ${listText(all)}: --cases <n> takes n in all, the same first ones for every version; --cases '<name>,<name>' takes those; --cases all, every one with a run`,
 			[gbenchLine("try", name, "--cases", "<n>")],
 		);
 	}
-	if (typeof cases === "number" && names.length < cases)
+	const left = there && noRunText(there);
+	if (there && left && (cases === "all" || Number(cases) > names.length))
 		context.notes?.push(
-			`${conversationsText(there as CasesThere, "there")}, not ${cases}: the same line takes more once they are in`,
+			`${listText(there)}; ${left}: the same line takes them once they have it`,
 		);
 	// picked up with nothing said, it is what it was asked
 	const isAsBefore = !there && had.length > 0 && replays === undefined;
@@ -353,13 +352,13 @@ export function undoneIfNoneHeld(
 	{ n, setup: before }: Pick<ExperimentRecord, "n" | "setup">,
 	version: string,
 ): (error: unknown) => never {
-	const heldBefore = records.experiments.held(n).length;
+	const heldBefore = records.experiments.heldEver(n).length;
 	return (error) => {
 		const isKept =
 			error instanceof LineLeft ||
 			error instanceof VersionStopped ||
 			error instanceof VersionNotReady;
-		if (!isKept && records.experiments.held(n).length <= heldBefore) {
+		if (!isKept && records.experiments.heldEver(n).length <= heldBefore) {
 			const { asked: _, ...now } = (
 				records.experiments.get(n) as ExperimentRecord
 			).setup;

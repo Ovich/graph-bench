@@ -96,7 +96,7 @@ test("a server that ended between two lines is started again, and said; another 
 	);
 
 	const next = join(shop.folder, "next.yaml");
-	writeFileSync(next, FILE.replace("arrives\n", "arrives, again\n"));
+	shop.write(FILE.replace("arrives\n", "arrives, again\n"), next);
 	expect((await shop.start({}, next)).exit).toBe(0);
 	expect(shop.records.experiments.running()?.n).toBe(2);
 	expect(areAlive(original, again)).toEqual([false, false]);

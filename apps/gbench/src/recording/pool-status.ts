@@ -70,7 +70,7 @@ function unkeptWhyOf(records: Records, graph: string, runs: number): string {
 		.list({ graphId: graph, limit: runs })
 		.filter((run) => run.status === "error").length;
 	if (failed === runs)
-		return `${runs === 1 ? "its run" : `all ${runs} of its runs`} failed: a failed run is never a case`;
+		return `${runs === 1 ? "its run" : `all ${runs} of its runs`} failed: a failed run fills no case`;
 	const gap = Project.storeGapOf(records.project.folder, graph);
 	if (gap) return gap;
 	const capture = Capture.stateOfGraphs(records, (id) => id, [graph]);
@@ -193,7 +193,7 @@ const notHermeticOf = (pool: readonly Pooled[]): number =>
 
 /**
  * The brief's pool (T116d): a line per served graph with recorded cases, `pool intake_js: 5 recorded (2 app, 3 seeded) · 1 not
- * hermetic · tags lang en 3, fr 2`; those with none folded into one `pool: no whole-graph case recorded for a, b`.
+ * hermetic · tags lang en 3, fr 2`; those with none folded into one `pool: no whole run recorded for a, b`.
  */
 export function poolBriefLines(records: Records): string[] {
 	const rows = poolGraphsOf(records);
@@ -213,30 +213,39 @@ export function poolBriefLines(records: Records): string[] {
 					.join(" · ");
 			}),
 		...(none.length
-			? [`pool: no whole-graph case recorded for ${none.join(", ")}`]
+			? [`pool: no whole run recorded for ${none.join(", ")}`]
 			: []),
 	];
 }
 
-/** What a graph's runs hold for an experiment on a step, said as `start` counts it: cases/', handed in by the instance. */
-export type StepCasesSaid = (
-	records: Records,
-	graph: string,
-) => { text: string; callsUnkept: boolean } | undefined;
-
-/** That, by served graph with runs and no whole-graph case. */
-export const stepCasesByGraph = (records: Records, saidOf: StepCasesSaid) =>
+/** By served graph with runs and none whole to replay: the threads each of its steps called a model in, and whether runs came
+ * in without their model calls, counted in the database alone. */
+export const stepRunsByGraph = (records: Records) =>
 	new Map(
 		poolGraphsOf(records).flatMap(({ graph, unkept }) => {
-			const said = unkept && saidOf(records, graph);
-			return said ? [[graph, said] as const] : [];
+			const { steps, callsUnkept } = unkept
+				? records.runs.stepCallsOf(graph)
+				: { steps: [], callsUnkept: 0 };
+			if (!steps.length && !callsUnkept) return [];
+			const text = [
+				...steps.map(
+					({ step, threads }) =>
+						`${graph}/${step} called a model in ${plural(threads, "thread")}`,
+				),
+				...(callsUnkept
+					? [
+							`${plural(callsUnkept, "run")} came in without ${callsUnkept === 1 ? "its" : "their"} model calls, which capture keeps: none can be replayed`,
+						]
+					: []),
+			].join("; ");
+			return [[graph, { text, callsUnkept: callsUnkept > 0 }] as const];
 		}),
 	);
 
 /** The pool's lines for `gbench record`: a graph a line, with what it keeps. */
 export function poolLines(
 	records: Records,
-	ofSteps: ReturnType<typeof stepCasesByGraph> = new Map(),
+	ofSteps: ReturnType<typeof stepRunsByGraph> = new Map(),
 ): string[] {
 	const rows = poolGraphsOf(records);
 	if (!rows.length) return [];
@@ -245,13 +254,13 @@ export function poolLines(
 		...hookErrorLines(hookErrorsOf(records), hookErrorsText),
 		...Capture.olderHookLines(records.project.captureFolder),
 		...Calls.captured.unnamedGraphLines(records),
-		"cases recorded, by served graph:",
+		"runs that can fill a case, by served graph:",
 		...rows.flatMap((row) => {
 			if (row.unkept) {
 				const said = ofSteps.get(row.graph);
 				return `  ${row.graph}: ${said ? `${plural(row.unkept.runs, "run")}, ${said.text}` : unkeptWordsOf(row.unkept)}`;
 			}
-			if (!row.kept) return `  ${row.graph}: no case recorded`;
+			if (!row.kept) return `  ${row.graph}: none recorded`;
 			const from = fromWords(row);
 			const tags = tagWords(row);
 			const pool = records.poolOf(row.graph);

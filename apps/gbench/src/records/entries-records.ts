@@ -83,14 +83,6 @@ type PoolEntryShown = PoolEntry & {
 };
 
 /** The run a pool entry is, as one is asked for: its start is the invocation's. */
-export interface PoolRun {
-	graphId: string;
-	name: string;
-	threadId: string;
-	startedAt: string;
-	recording?: number;
-}
-
 interface EntryRow {
 	entry: string;
 	root: string;
@@ -247,6 +239,10 @@ const seedHashOf = (seed: EntrySeed) =>
 				.sort(),
 		]),
 	);
+
+/** The thread an entry `e` counts under, its root being `t`: the app's own, or what stands for one. */
+const ROOT_THREAD =
+	"COALESCE(NULLIF(t.thread_id, ''), t.run_id, NULLIF(e.thread_id, ''), e.entry)";
 
 export function entryReadsOf(database: Database) {
 	/** The entries a `WHERE` clause (its order and limit too) gives. */
@@ -474,6 +470,32 @@ export function entryReadsOf(database: Database) {
 					"run_id = ? ORDER BY parent_entry IS NOT NULL, started_at LIMIT 1",
 					runId,
 				)[0],
+			/** A graph's own call in a run. */
+			ofGraphRun: (graph: string, runId: string): EntryRecord | undefined =>
+				entriesWhere(
+					"graph_id = ? AND run_id = ? AND replay IS NULL ORDER BY parent_entry IS NOT NULL, started_at LIMIT 1",
+					graph,
+					runId,
+				)[0],
+			/** The thread its root ran in, else what stands for one; the tags that thread's runs of the graph carry, the first first. */
+			rootThreadOf: (entry: string): { thread: string; tags: string[] } => {
+				const its = database
+					.query<{ thread: string; graph: string }, [string]>(
+						`SELECT ${ROOT_THREAD} AS thread, e.graph_id AS graph FROM entries e LEFT JOIN entries t ON t.entry = e.root WHERE e.entry = ?`,
+					)
+					.get(entry);
+				if (!its) return { thread: "", tags: [] };
+				return {
+					thread: its.thread,
+					tags: database
+						.query<{ tags: string }, [string, string]>(
+							`SELECT e.tags FROM entries e LEFT JOIN entries t ON t.entry = e.root
+							WHERE e.graph_id = ? AND e.replay IS NULL AND e.tags IS NOT NULL AND ${ROOT_THREAD} = ? ORDER BY e.started_at, e.rowid`,
+						)
+						.all(its.graph, its.thread)
+						.flatMap(({ tags }) => JSON.parse(tags) as string[]),
+				};
+			},
 			/** What a run was given: an app's run is given its input by the app, and the hook's line of it holds what it was. */
 			inputOf: (run: { runId: string; input?: unknown }): unknown =>
 				run.input === undefined
@@ -549,14 +571,8 @@ type EntryReads = ReturnType<typeof entryReadsOf>;
 /**
  * A graph's entries kept with a run that succeeded, none of a replay, one per case: an identical input on an identical
  * seed counted once, the newest kept, the others its history (T89), each with the one it was counted as; newest first.
- * Of those `isAsked` alone: one asked for never stands behind one that was not.
  */
-function casesOf(
-	database: Database,
-	reads: EntryReads,
-	graph: string,
-	isAsked: (run: PoolRun) => boolean = () => true,
-) {
+function casesOf(database: Database, reads: EntryReads, graph: string) {
 	const rows = database
 		.query<
 			Omit<EntryRow, "input" | "configurable"> & {
@@ -572,7 +588,7 @@ function casesOf(
 			[string]
 		>(
 			`SELECT ${HEAD_COLUMNS.map((column) => `e.${column}`).join(", ")}, r.name AS case_name, r.ended_at AS kept_at, p.graph_id AS parent_graph, r.branch, r.commit_sha, r.recording,
-			COALESCE(NULLIF(e.thread_id, ''), r.thread_id) AS thread, COALESCE(NULLIF(t.thread_id, ''), t.run_id, NULLIF(e.thread_id, ''), e.entry) AS root_thread FROM entries e
+			COALESCE(NULLIF(e.thread_id, ''), r.thread_id) AS thread, ${ROOT_THREAD} AS root_thread FROM entries e
 			JOIN runs r ON r.run_id = e.run_id AND r.graph_id = e.graph_id
 			LEFT JOIN entries p ON p.entry = e.parent_entry
 			LEFT JOIN entries t ON t.entry = e.root
@@ -586,15 +602,6 @@ function casesOf(
 				...(threadTags.get(root_thread) ?? []),
 				...JSON.parse(tags),
 			]);
-	const asked = rows.filter((row) =>
-		isAsked({
-			graphId: graph,
-			name: row.case_name,
-			threadId: row.thread,
-			startedAt: row.started_at,
-			...(row.recording === null ? {} : { recording: row.recording }),
-		}),
-	);
 	const newest = new Map<string, EntryHead>();
 	const history: { entry: EntryHead; countedAs: EntryHead }[] = [];
 	const kept: {
@@ -602,7 +609,7 @@ function casesOf(
 		entry: EntryHead;
 		hashes: CaseHashes;
 	}[] = [];
-	for (const row of asked) {
+	for (const row of rows) {
 		const entry = headOf(row);
 		const hashes = reads.entries.hashesOfHead(entry);
 		const same = `${hashes.inputHash}/${hashes.snapshotHash}`;
@@ -616,14 +623,13 @@ function casesOf(
 	return { kept, history, threadTags };
 }
 
-/** The pool (store-capture §3a): a graph's cases, those of the runs asked for, oldest first. */
+/** The pool (store-capture §3a): a graph's kept inputs, oldest first. */
 export function poolOf(
 	database: Database,
 	reads: EntryReads,
 	graph: string,
-	isAsked?: (run: PoolRun) => boolean,
 ): PoolEntryShown[] {
-	const { kept, threadTags } = casesOf(database, reads, graph, isAsked);
+	const { kept, threadTags } = casesOf(database, reads, graph);
 	return kept.reverse().map(({ row, entry, hashes }) => {
 		return {
 			case: row.case_name,

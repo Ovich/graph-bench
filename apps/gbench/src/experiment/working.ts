@@ -201,7 +201,7 @@ export const lackingOf = (
 			sum +
 			replaysMissing(records, {
 				n,
-				cases: Cases.named(records, [...wanted.keys()]),
+				cases: Cases.named(records, n, [...wanted.keys()]),
 				versions: [version],
 				replaysOf: (_, name) => wanted.get(name) ?? 0,
 				...(through ? { through } : {}),
@@ -260,7 +260,7 @@ export async function withReplays(
 			records,
 			{
 				n: experiment.n,
-				cases: Cases.named(records, cases),
+				cases: Cases.named(records, experiment.n, cases),
 				versions,
 				replaysOf,
 				...(through ? { through } : {}),

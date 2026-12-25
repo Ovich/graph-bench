@@ -2,10 +2,11 @@
 // or the yes to keep the app's calls whole. Read for the page alone: no command waits for it.
 import { REPLAYS, type YourTurn } from "@graph-bench/contracts";
 import { Capture } from "../capture";
+import { Cases } from "../cases";
 import { Cost, capOf, spendingOf } from "../cost";
-import { type CaseRecord, type ExperimentRecord, Records } from "../records";
+import { type ExperimentRecord, Records } from "../records";
 import { type Estimate, Replay } from "../replay";
-import { casesFoundOf, casesThere } from "./cases-picked";
+import { casesThere } from "./cases-listed";
 import { originalIn } from "./experiment-state";
 import { finalStepOf } from "./final-step";
 import { Halts } from "./halts";
@@ -35,12 +36,13 @@ function turnNow(
 	const { setup } = experiment;
 	const { workOn } = setup.file.read;
 	const original = originalIn(records, experiment);
-	const context = { records, folder: records.project.folder };
 	const asked = wantedOf(setup, original);
-	const { order, lacking } = casesThere(context, experiment, original);
-	// with no case there is nothing to pay for: capture comes first
+	const { order } = casesThere(records, experiment, original);
+	// with no run to replay there is nothing to pay for: capture comes first
 	if (!asked.size && !order.length)
-		return lacking.callsUnkept.length && Capture.isOffFor(records, workOn.graph)
+		return workOn.step &&
+			records.runs.stepCallsOf(workOn.graph).callsUnkept &&
+			Capture.isOffFor(records, workOn.graph)
 			? { kind: "capture" }
 			: undefined;
 	const left = capOf(records) ? spendingOf(records)?.left : undefined;
@@ -57,7 +59,7 @@ function turnNow(
 		records,
 		{
 			n: experiment.n,
-			cases: casesToPrice(records, experiment, [...wanted.keys()]),
+			cases: Cases.named(records, experiment.n, [...wanted.keys()]),
 			versions: [original],
 			replaysOf: (_, name) => wanted.get(name) ?? 0,
 			...throughOf(experiment),
@@ -93,36 +95,11 @@ const throughOf = ({ setup }: ExperimentRecord): { through?: string } => {
 	return through ? { through } : {};
 };
 
-/** Each of these cases, one no line asked for yet read from its run once, what it was given let go: a price needs none of it. */
-function casesToPrice(
-	records: Records,
-	experiment: ExperimentRecord,
-	names: readonly string[],
-): CaseRecord[] {
-	const read = Records.memoryOf(
-		records,
-		"cases to price",
-		() => new Map<string, CaseRecord>(),
-	);
-	const keyOf = (name: string) => `${experiment.n}/${name}`;
-	const unread = names.filter((name) => !read.has(keyOf(name)));
-	if (unread.length) {
-		const context = { records, folder: records.project.folder };
-		for (const { seed: _, ...found } of casesFoundOf(
-			context,
-			experiment,
-			unread,
-		).cases)
-			read.set(keyOf(found.name), { ...found, input: undefined });
-	}
-	return names.flatMap((name) => read.get(keyOf(name)) ?? []);
-}
-
 /** What a recorded case's calls cost never changes but with the prices: read once. */
 function estimateOf(
 	records: Records,
 	experiment: ExperimentRecord,
-	found: CaseRecord,
+	found: Parameters<typeof Replay.estimate>[1],
 ): Estimate {
 	const { through } = throughOf(experiment);
 	const held = Records.memoryOf(

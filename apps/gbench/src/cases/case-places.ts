@@ -1,0 +1,88 @@
+// Where a case's run stands in its thread, as somebody reads it: what the thread opens with, which of its runs it is.
+import type { CaseRecorded } from "@graph-bench/contracts";
+import { type CaseRecord, Records } from "../records";
+import { firstMessageOf, lastMessageOf } from "./first-words";
+
+/** The newest runs of a graph that are looked through. */
+const RUNS_READ = 5_000;
+
+/** A case by where it was recorded, without the state it is replayed on. */
+export interface CasePlace
+	extends Pick<
+		CaseRecord,
+		"name" | "graph" | "group" | "thread" | "sourceRun" | "startedAt"
+	> {
+	/** The last message the run was given. */
+	said: string;
+}
+
+export const casePlaceOf = ({
+	name,
+	graph,
+	group,
+	thread,
+	sourceRun,
+	startedAt,
+	input,
+}: CaseRecord): CasePlace => ({
+	name,
+	graph,
+	...(group ? { group } : {}),
+	...(thread ? { thread } : {}),
+	sourceRun,
+	startedAt,
+	said: lastMessageOf(input),
+});
+
+/** Where each of these cases was recorded, by its name. */
+export function casesRecorded(
+	records: Records,
+	cases: readonly CasePlace[],
+): Map<string, CaseRecorded> {
+	const turnsOf = new Map(
+		[...new Set(cases.map(({ graph }) => graph))].map((graph) => [
+			graph,
+			Map.groupBy(
+				records.runs.heads({ graphId: graph, limit: RUNS_READ }).reverse(),
+				({ threadId }) => threadId,
+			),
+		]),
+	);
+	return new Map(
+		cases.map((found) => {
+			const { name, graph, group, said, sourceRun, startedAt } = found;
+			const turns =
+				(found.thread && turnsOf.get(graph)?.get(found.thread)) || [];
+			const turn = turns.findIndex((run) => run.name === sourceRun) + 1;
+			return [
+				name,
+				{
+					...(group ? { title: group } : {}),
+					opens: openingOfRun(records, graph, turns[0]?.name ?? sourceRun),
+					said,
+					...(turn ? { turn, turns: turns.length } : {}),
+					at: startedAt,
+				},
+			];
+		}),
+	);
+}
+
+/** What a run was given never changes: its opening is read once. */
+function openingOfRun(records: Records, graphId: string, name: string): string {
+	const all = Records.memoryOf(
+		records,
+		"threads' openings",
+		() => new Map<string, string>(),
+	);
+	const key = `${graphId}/${name}`;
+	const held = all.get(key);
+	if (held !== undefined) return held;
+	const run = records.runs.get({ graphId, name });
+	const opening = run
+		? firstMessageOf(records.entries.ofRun(run.runId)?.input ?? run.input)
+		: "";
+	// one still to be written is looked for again
+	if (opening) all.set(key, opening);
+	return opening;
+}

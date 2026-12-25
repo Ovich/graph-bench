@@ -1,5 +1,12 @@
 import type { Database } from "bun:sqlite";
 
+export const CASES_TABLE = `CREATE TABLE IF NOT EXISTS cases (
+	name TEXT NOT NULL, graph_id TEXT NOT NULL, node TEXT NOT NULL, namespace TEXT NOT NULL,
+	source_run TEXT NOT NULL, task_id TEXT NOT NULL, step INTEGER NOT NULL, input TEXT NOT NULL, as_node TEXT NOT NULL,
+	parent TEXT, configurable TEXT NOT NULL, started_at TEXT NOT NULL, calls INTEGER NOT NULL,
+	added TEXT NOT NULL, thread_id TEXT, seed TEXT, group_tag TEXT, recursion_limit INTEGER, PRIMARY KEY (graph_id, node, name)
+);`;
+
 // The records' tables (see-graph#D10, #D18): graphs, servers, runs, tasks, checkpoints, activity, meta; schema 2 adds calls (calls#D10); schema 3 the labs, variants, tries, reads and calls.raw_input (call-labs#D13, #D34); schema 4 the experiments, their events and verdicts, tries.experiment and activity.experiment (experiments#D13, #D21); schema 5 the state: blobs, checkpoint states, task input and result, custom events, graph schemas (graph-bench-state#D1, #D3, #D16).; schema 6 the captured model calls, exact request and response bytes from the capture hook (capture-hook#D24); schema 7 the recordings, each run naming its own (recording#D2, #D6); schema 8 the blocks, each array item stored once and referenced by frames, and a variant's sent request (recording-storage#1241); schema 9 drops the experiments' tables of before node replay (node-replay#D11); schema 10 every experiment made before it, its cases, versions and replays included, and the grades; schema 11 the store capture's tables (entries-records.ts) and captured_calls.entry, dropping the experiments again; schema 12 the experiments made before it once more, their drafts with them, an experiment's number never given twice.
 export const RECORDS_TABLES = `
 CREATE TABLE IF NOT EXISTS servers (
@@ -92,12 +99,7 @@ CREATE TABLE IF NOT EXISTS versions (
 	name TEXT PRIMARY KEY, ref TEXT NOT NULL, commit_sha TEXT NOT NULL, worktree TEXT NOT NULL, why TEXT,
 	original INTEGER NOT NULL, port INTEGER, pid INTEGER, copied TEXT, log TEXT, added TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS cases (
-	name TEXT PRIMARY KEY, graph_id TEXT NOT NULL, node TEXT NOT NULL, namespace TEXT NOT NULL,
-	source_run TEXT NOT NULL, task_id TEXT NOT NULL, step INTEGER NOT NULL, input TEXT NOT NULL, as_node TEXT NOT NULL,
-	parent TEXT, configurable TEXT NOT NULL, started_at TEXT NOT NULL, calls INTEGER NOT NULL,
-	added TEXT NOT NULL, thread_id TEXT, seed TEXT, group_tag TEXT, recursion_limit INTEGER, UNIQUE (graph_id, source_run, task_id)
-);
+${CASES_TABLE}
 CREATE TABLE IF NOT EXISTS samples (
 	id TEXT PRIMARY KEY, case_name TEXT NOT NULL, version TEXT NOT NULL, commit_sha TEXT NOT NULL, through TEXT,
 	nodes TEXT NOT NULL, sources TEXT NOT NULL, cost REAL NOT NULL, cache_read INTEGER NOT NULL,

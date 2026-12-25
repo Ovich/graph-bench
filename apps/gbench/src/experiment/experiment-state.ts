@@ -65,7 +65,7 @@ export const stepText = ({ graph, step }: WorkOn) =>
 
 /** What its own replays cost, and how many it holds of its own and reused. */
 function spendOf(records: RecordsReader, { n }: ExperimentRecord) {
-	const held = records.experiments.held(n);
+	const held = records.experiments.heldEver(n);
 	const own = records.samples.headsNamed(
 		held
 			.map((each) => each.sampleId)
@@ -175,7 +175,7 @@ export function judgedOf(
 			isConfirming ? confirmingOn(setup, b) : wantedOf(setup, version),
 		askedByWave: ({ b, isConfirming }) =>
 			wavesAsShown(
-				records,
+				setup,
 				isConfirming ? confirmedByWave(setup, b) : addedByWave(setup, b),
 			),
 		pickedBy: (version) => pickedOf(setup, version),

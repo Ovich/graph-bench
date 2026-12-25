@@ -31,19 +31,19 @@ type ReadForBar = Pick<Records, "comparisons" | "cases">;
 /** The looks any experiment took at one of these recorded inputs to confirm a version. */
 export function looksBefore(
 	records: ReadForBar,
-	{ cases }: Pick<BarAsked, "cases">,
+	{ experiment, cases }: Pick<BarAsked, "experiment" | "cases">,
 ) {
-	const inputOf = (name: string) => {
-		const found = records.cases.get(name);
+	const inputIn = (n: number) => (name: string) => {
+		const found = records.cases.get(n, name);
 		return found ? Cases.inputOf(found) : name;
 	};
-	const inputs = new Set(cases.map(inputOf));
+	const inputs = new Set(cases.map(inputIn(experiment.n)));
 	return records.comparisons.confirming().filter(
 		({ setup }) =>
 			// the original against itself looks at no version
 			!setup.selfCheck &&
 			[...new Set(setup.pairs.map((pair) => pair.case))].some((name) =>
-				inputs.has(inputOf(name)),
+				inputs.has(inputIn(setup.experiment)(name)),
 			),
 	);
 }

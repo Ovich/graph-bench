@@ -105,7 +105,7 @@ const cutOffAfter = async (folder: string, ms: number) =>
 	);
 
 const REMOVED =
-	"records upgraded, schema 11 → 12: 2 experiments and 1 draft made before it are removed; runs, calls, recordings and labs stay, and what the experiments cost still counts on the budget";
+	"records upgraded, schema 11 → 13: 2 experiments and 1 draft made before it are removed; runs, calls, recordings and labs stay, and what the experiments cost still counts on the budget";
 
 test("UP-1: two commands during an upgrade say it is at work and for how long; one that waits longer is answered", async () => {
 	const { folder, copy } = olderRecords({ experiments: 2, drafts: 1 }, 9_000);
@@ -116,7 +116,7 @@ test("UP-1: two commands during an upgrade say it is at work and for how long; o
 	for (const { text, exit, next } of [first, second]) {
 		expect(text).toMatch(
 			new RegExp(
-				`^the bench is upgrading its records, schema 11 → 12 \\(pid ${pid}\\): at work for \\d+ s so far, nothing is lost; the same line waits for it: run it again$`,
+				`^the bench is upgrading its records, schema 11 → 13 \\(pid ${pid}\\): at work for \\d+ s so far, nothing is lost; the same line waits for it: run it again$`,
 			),
 		);
 		expect(exit).toBe(EXIT.stillRunning);
@@ -124,7 +124,7 @@ test("UP-1: two commands during an upgrade say it is at work and for how long; o
 	}
 	expect(second.text).not.toBe(first.text);
 	expect(doctorLine[0]).toMatch(
-		/^instance {2}port \d+ {2}upgrading its records, schema 11 → 12 \(pid \d+\): at work for \d+ s so far, nothing is lost$/,
+		/^instance {2}port \d+ {2}upgrading its records, schema 11 → 13 \(pid \d+\): at work for \d+ s so far, nothing is lost$/,
 	);
 	// UP-2: both were cut off; the next answer says it, whichever verb's, the one after does not
 	const answered = await said(folder, "show", "@interrupted");
@@ -176,7 +176,7 @@ test("UP-1: an upgrade's bench killed, its pid another program's since: nothing 
 			join(instances, `${folderHash(folder)}.busy.json`),
 			JSON.stringify({
 				pid: other.pid,
-				upgrade: { schemas: "11 → 12", since: Date.now() - 60_000 },
+				upgrade: { schemas: "11 → 13", since: Date.now() - 60_000 },
 			}),
 		);
 		expect((await said(folder, "show", "@interrupted")).exit).toBe(0);
@@ -201,7 +201,7 @@ test("UP-3: gbench --stop during an upgrade leaves it to finish and says so; the
 	const stop = await said(folder, "--stop");
 	expect(stop.text).toMatch(
 		new RegExp(
-			`^the bench is upgrading its records, schema 11 → 12 \\(pid ${pid}\\): at work for \\d+ s so far, nothing is lost; not stopped: run gbench --stop again once it is done$`,
+			`^the bench is upgrading its records, schema 11 → 13 \\(pid ${pid}\\): at work for \\d+ s so far, nothing is lost; not stopped: run gbench --stop again once it is done$`,
 			"m",
 		),
 	);

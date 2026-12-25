@@ -14,7 +14,7 @@ import {
 } from "../calls/capture-fixture-files";
 import { CaptureIntake } from "../calls/capture-intake";
 import { thisBuildsHook } from "../capture";
-import { wholePool } from "../cases/pool.fixture";
+import { everyRunAsCase } from "../cases/graph-cases.fixture";
 import { Recording } from "../recording";
 import { poolLines } from "../recording/pool-status";
 import { hookErrorsText, Records, runOriginOf } from "../records";
@@ -884,7 +884,7 @@ test("T111: the T101 rebuild seeds a get that found nothing as absent, a nested 
 	const { records } = projectWith(clientShape());
 	records.saySeedsFromReadsOnce();
 	const [pooled] = records.poolOf("application");
-	const found = wholePool(records, "application", { from: "application" });
+	const found = everyRunAsCase(records, "application");
 	expect(pooled?.entry).toBe("e1");
 	// the nested profile_reading's get of "gone" found nothing: the same get on replay is no miss
 	expect(found.cases[0]?.seed?.absent).toContainEqual({
@@ -1024,7 +1024,7 @@ test("T116d: the brief's pool, a line per graph with recorded cases, its not her
 	);
 	expect(Recording.poolBriefLines(records)).toEqual([
 		"pool intake: 1 recorded (1 app) · 1 not hermetic",
-		"pool: no whole-graph case recorded for review, coach",
+		"pool: no whole run recorded for review, coach",
 	]);
 });
 

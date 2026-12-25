@@ -24,7 +24,7 @@ async function secondRunning() {
 	await shop.judged(shop.confirm(worktree));
 	await shop.finish();
 	shop.record(24);
-	shop.write(FILE.replace("recording:1", "recording:2"));
+	shop.write(FILE);
 	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("b", OWN)));
 	expect(shop.records.experiments.running()?.n).toBe(2);

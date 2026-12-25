@@ -1,8 +1,10 @@
 // The `store` and `experiment` feeds (dev tooling, never shipped): scripted CLI calls in the JS stack's scratch project
 // (js-stack.ts), so a verifier finds store capture and experiments in every state without making them. Their inputs are
 // written under the dev home, outside the project; the same feed gives the same data every time.
+import { Database } from "bun:sqlite";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { Glob } from "bun";
 import { git } from "../../apps/gbench/src/lib/git";
 import type { Context, Step } from "./feed-steps";
 import { jsProjectOf } from "./js-stack";
@@ -147,12 +149,45 @@ export const storeFeed = (devHome: string): Step[] => {
 	];
 };
 
-/** An experiment's file under the project's experiments/, untracked. */
-const experimentFile = (devHome: string, name: string, text: string) => {
+/** The runs of a graph the dev home's records hold that ended well, the oldest first. */
+function runsKept(devHome: string, graph: string): string[] {
+	const [file = ""] = new Glob("**/records.sqlite").scanSync({
+		cwd: devHome,
+		absolute: true,
+		dot: true,
+	});
+	const records = new Database(file, { readonly: true });
+	try {
+		return records
+			.query<{ name: string }, [string]>(
+				"SELECT name FROM runs WHERE graph_id = ? AND status = 'success' ORDER BY started_at",
+			)
+			.all(graph)
+			.map(({ name }) => name);
+	} finally {
+		records.close();
+	}
+}
+
+/** An experiment's file under the project's experiments/, untracked: its cases the graph's runs, each named after its own. */
+const experimentWritten = (
+	devHome: string,
+	name: string,
+	graph: string,
+	text: string,
+) => {
 	const folder = join(jsProjectOf(devHome), "experiments");
 	mkdirSync(folder, { recursive: true });
-	writeFileSync(join(folder, name), text);
-	return `experiments/${name}`;
+	const cases = Object.fromEntries(
+		runsKept(devHome, graph).map((run) => [
+			run,
+			{ shows: `what ${run} was given`, run: `${graph}/${run}` },
+		]),
+	);
+	writeFileSync(
+		join(folder, name),
+		text.replace("cases: {}", `cases: ${JSON.stringify(cases)}`),
+	);
 };
 /**
  * The prompts of the whole-graph experiments (T136d): each holds the stand-in's "[vary]", so its answer and quality follow
@@ -171,7 +206,7 @@ const wholeGraph = (see: string) => `person:
   may pay for: [claude-haiku-5-5]
   work_on: intake_js
 agent:
-  cases: { from: recording:1 }
+  cases: {}
   safe to replay: all
   better:
     says what they did: "Which profile says more plainly what the person did?"
@@ -183,7 +218,7 @@ const oneCall = `person:
   may pay for: [claude-haiku-5-5]
   work_on: profile_reading_js/read_note
 agent:
-  cases: { from: recording:1 }
+  cases: {}
   safe to replay: [read_note]
   better:
     says what they did: "Which answer says more plainly what the person did?"
@@ -262,21 +297,18 @@ const triedOnAll = ({ worktree = "" }: Context, wait: string) => [
  * experiment on profile_reading_js/read_note started, judged and finished; then a whole-graph experiment started and tried, its version's judge files left waiting, ready for `gbench judge` and `finish`. Needs the
  * `store` feed's kept cases first. */
 export const experimentFeed = (devHome: string): Step[] => {
-	const finished = experimentFile(
-		devHome,
-		"intake_js.yaml",
-		wholeGraph("the profile written says what the person did"),
-	);
-	const call = experimentFile(devHome, "call.yaml", oneCall);
-	const open = experimentFile(
-		devHome,
-		"intake_js-open.yaml",
-		wholeGraph("the profile written says plainly what the person did"),
-	);
 	return [
 		{
-			before: () => variedOriginalCommitted(devHome),
-			args: ["start", finished],
+			before: () => {
+				variedOriginalCommitted(devHome);
+				experimentWritten(
+					devHome,
+					"intake_js.yaml",
+					"intake_js",
+					wholeGraph("the profile written says what the person did"),
+				);
+			},
+			args: ["start", "experiments/intake_js.yaml"],
 			fixture: "exp-finished",
 			pattern: /exp:\d+/,
 			after: (out, context) => workFolderMade(devHome, out, context),
@@ -303,13 +335,22 @@ export const experimentFeed = (devHome: string): Step[] => {
 		},
 		{ args: ["finish"] },
 		{
-			args: ["start", call],
+			before: () =>
+				experimentWritten(devHome, "call.yaml", "profile_reading_js", oneCall),
+			args: ["start", "experiments/call.yaml"],
 			fixture: "exp-call",
 			pattern: /exp:\d+/,
 		},
 		{ args: ["finish"] },
 		{
-			args: ["start", open],
+			before: () =>
+				experimentWritten(
+					devHome,
+					"intake_js-open.yaml",
+					"intake_js",
+					wholeGraph("the profile written says plainly what the person did"),
+				),
+			args: ["start", "experiments/intake_js-open.yaml"],
 			fixture: "exp-judging",
 			pattern: /exp:\d+/,
 		},

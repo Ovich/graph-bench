@@ -19,8 +19,7 @@ import {
 	poolBriefLines,
 	poolGraphsOf,
 	poolLines,
-	type StepCasesSaid,
-	stepCasesByGraph,
+	stepRunsByGraph,
 } from "./pool-status";
 import {
 	retagForChangedProgram,
@@ -124,59 +123,56 @@ function briefLine(records: Records, idle?: string): string {
 const ALWAYS = "the bench always records while it runs";
 
 /** `gbench record`: what was recorded; `on` and `off`, typed out of habit, say there is no switch. */
-export const recordVerbWith =
-	(stepCasesSaid: StepCasesSaid): VerbHandler<Records> =>
-	async (context, request) => {
-		const { records } = context;
-		const [typed] = request.args;
-		if (typed === "on")
-			return answerOf(context, "record", ALWAYS, [], EXIT.done);
-		if (typed !== undefined)
-			return refused(
-				context,
-				"record",
-				typed === "off"
-					? ALWAYS
-					: "record takes your app's start command, or nothing: what was recorded",
-				[gbenchLine("record")],
-			);
-		// what the hook wrote since the last tick is read first, so the counts agree with a `show` right after
-		Calls.captured.readNow(records, { folder: records.project.captureFolder });
-		const storeIdle = keepHookSettings(records);
-		const ofSteps = stepCasesByGraph(records, stepCasesSaid);
-		const newest = records.range.newestStart({ graphs: [] });
-		const day = newest && localTimeText(newest).slice(0, 10);
-		const count = records.runs.countsByGraph();
-		return answerOf(
+export const recordVerb: VerbHandler<Records> = async (context, request) => {
+	const { records } = context;
+	const [typed] = request.args;
+	if (typed === "on") return answerOf(context, "record", ALWAYS, [], EXIT.done);
+	if (typed !== undefined)
+		return refused(
 			context,
 			"record",
-			[
-				briefLine(records, storeIdle),
-				...poolLines(records, ofSteps),
-				day
-					? `${plural(
-							count.reduce((sum, each) => sum + each.count, 0),
-							"run",
-						)} recorded, the newest on ${day}`
-					: "no run recorded yet",
-			].join("\n"),
-			[
-				// V1-57: what makes the runs to come usable
-				...([...ofSteps.values()].some(({ callsUnkept }) => callsUnkept)
-					? [CAPTURE_ON_LINE]
-					: []),
-				...(day ? [gbenchLine("show", `@${day}`)] : []),
-			],
-			EXIT.done,
-			{
-				recording: {
-					...switchOf(records),
-					...(storeIdle ? { storeIdle } : {}),
-				},
-				pool: poolGraphsOf(records),
-			},
+			typed === "off"
+				? ALWAYS
+				: "record takes your app's start command, or nothing: what was recorded",
+			[gbenchLine("record")],
 		);
-	};
+	// what the hook wrote since the last tick is read first, so the counts agree with a `show` right after
+	Calls.captured.readNow(records, { folder: records.project.captureFolder });
+	const storeIdle = keepHookSettings(records);
+	const ofSteps = stepRunsByGraph(records);
+	const newest = records.range.newestStart({ graphs: [] });
+	const day = newest && localTimeText(newest).slice(0, 10);
+	const count = records.runs.countsByGraph();
+	return answerOf(
+		context,
+		"record",
+		[
+			briefLine(records, storeIdle),
+			...poolLines(records, ofSteps),
+			day
+				? `${plural(
+						count.reduce((sum, each) => sum + each.count, 0),
+						"run",
+					)} recorded, the newest on ${day}`
+				: "no run recorded yet",
+		].join("\n"),
+		[
+			// V1-57: what makes the runs to come usable
+			...([...ofSteps.values()].some(({ callsUnkept }) => callsUnkept)
+				? [CAPTURE_ON_LINE]
+				: []),
+			...(day ? [gbenchLine("show", `@${day}`)] : []),
+		],
+		EXIT.done,
+		{
+			recording: {
+				...switchOf(records),
+				...(storeIdle ? { storeIdle } : {}),
+			},
+			pool: poolGraphsOf(records),
+		},
+	);
+};
 
 export const Recording = {
 	switchOf,

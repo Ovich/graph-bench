@@ -49,12 +49,10 @@ export function replaysOf(
 			.sort((one, other) => one.k - other.k);
 	// the order a comparison has its cases in, and its pairs: the first replay of the one beside the first of the other
 	const wanted = wantedOf(setup, version);
-	const cases = Cases.named(records, [...wanted.keys()]).sort((one, other) =>
+	const cases = Cases.named(records, n, [...wanted.keys()]).sort((one, other) =>
 		one.name.localeCompare(other.name),
 	);
-	const nameOf = pairNamesOf(
-		wavesAsShown(records, addedByWave(setup, version)),
-	);
+	const nameOf = pairNamesOf(wavesAsShown(setup, addedByWave(setup, version)));
 	const pairs = cases
 		.flatMap(({ name }) => {
 			const sides = [on(name, against), on(name, version)] as const;

@@ -68,7 +68,7 @@ export function storeLines(
 		...(capture === "store capture: on" ? [] : [capture]),
 		...(unhooked.length
 			? [
-					`${unhooked.length} of the last runs of ${graph} recorded without the hook: their store is not seeded, none is a case (${unhooked
+					`${unhooked.length} of the last runs of ${graph} recorded without the hook: their store is not seeded, none can fill a case (${unhooked
 						.slice(0, 5)
 						.map((run) => run.name)
 						.join(", ")})`,

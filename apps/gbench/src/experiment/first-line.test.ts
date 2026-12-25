@@ -31,10 +31,8 @@ const { goingOnIn } = (await import(
 	) => { what: string; far: string; row?: string } | undefined;
 };
 
-/** The rubric written, on what is played since it opened. */
-const ASKING = FILE.replace("  cases: { from: recording:1 }\n", "");
 /** The goal and the step alone. */
-const GOAL = ASKING.replace(/ {2}better:\n[\s\S]*?(?= {2}may pay for)/, "");
+const GOAL = FILE.replace(/ {2}better:\n[\s\S]*?(?= {2}may pay for)/, "");
 const SOONER = "Monday it comes, thank you";
 
 /** What the page says at each answer from here on, the same said once; `nothing`: no line, or no word in the row. */
@@ -51,15 +49,6 @@ function said(shop: Shop) {
 						.filter(Boolean)
 						.join(" ")
 				: "nothing";
-		if (process.env.W3)
-			console.log(
-				words,
-				"| stage",
-				JSON.stringify(experiment.stage?.words),
-				experiment.stage?.at,
-				"now",
-				experiment.now?.what,
-			);
 		if (lines.at(-1) !== words) lines.push(words);
 	};
 	// a replay, or a run of a judge, sees its own moment
@@ -81,18 +70,19 @@ function said(shop: Shop) {
 	};
 }
 
-test("opened, played, replayed, the rubric written, judged, v1 tried and judged: a line and a row's word at every answer, a pause between two commands too", async () => {
-	const shop = shopOf({ conversations: 1 });
+test("opened, its cases filled, replayed, the rubric written, judged, v1 tried and judged: a line and a row's word at every answer, a pause between two commands too", async () => {
+	const shop = shopOf({ conversations: 0 });
 	const page = said(shop);
 	shop.write(GOAL);
 	await page.during(shop.start());
 	shop.record(12);
+	await shop.start();
 	expect(page.pause()).toBe(
 		"12 new cases not replayed yet (12 new cases, not replayed yet)",
 	);
 	await page.during(shop.tryIt("original", { cases: "3" }));
 	expect(page.pause()).toStartWith("Next: the rubric");
-	shop.write(ASKING);
+	shop.write(FILE);
 	await page.during(shop.start());
 	expect(page.pause()).toBe(
 		"Next: judging the original The rubric is written, the replays below are not judged yet. (9 replays, not judged yet)",
@@ -107,7 +97,7 @@ test("opened, played, replayed, the rubric written, judged, v1 tried and judged:
 });
 
 test("left part way: what stopped it, a version tried before any rubric, then its rubric written, then no judge there", async () => {
-	const shop = shopOf({ conversations: 1 });
+	const shop = shopOf({ conversations: 0 });
 	const page = said(shop);
 	shop.write(GOAL);
 	await shop.start();
@@ -124,7 +114,7 @@ test("left part way: what stopped it, a version tried before any rubric, then it
 	expect(page.pause()).toBe(
 		"Next: the rubric v1 is judged once it is written.",
 	);
-	shop.write(ASKING);
+	shop.write(FILE);
 	await page.during(shop.start());
 	expect(page.pause()).toBe("Next: judging v1 Not judged on this rubric yet.");
 	// no judging agent beside it
@@ -135,11 +125,12 @@ test("left part way: what stopped it, a version tried before any rubric, then it
 });
 
 test("the budget spent part way: whose turn it is on the cases asked for; given, what is left of them comes next, not the cases never asked for", async () => {
-	const shop = shopOf({ conversations: 1 });
+	const shop = shopOf({ conversations: 0 });
 	const page = said(shop);
 	shop.write(GOAL);
 	await shop.start();
 	shop.record(12);
+	await shop.start();
 	const capAt = (dollars: number, inMs = 0) =>
 		setCap(
 			shop.records,
@@ -167,15 +158,15 @@ test("the budget spent part way: whose turn it is on the cases asked for; given,
 });
 
 test("after a first result too: the rubric changed, a line stopped, the experiment ended", async () => {
-	const shop = shopOf({ conversations: 1 });
+	const shop = shopOf({ conversations: 0 });
 	const page = said(shop);
-	shop.write(ASKING);
+	shop.write(FILE);
 	await shop.start();
 	shop.record(4);
 	const v1 = shop.worktree("a", SOONER);
 	await page.during(shop.judged(shop.tryIt(v1, { cases: "3" })));
 	expect(page.pause()).toStartWith("Done: v1 on 3 of 4 cases");
-	shop.write(ASKING.replace("customer sooner", "customer first"));
+	shop.write(FILE.replace("customer sooner", "customer first"));
 	await page.during(shop.start());
 	expect(page.pause()).toBe(
 		"The rubric changed The results below are on the earlier one. Next: judging on the new one.",

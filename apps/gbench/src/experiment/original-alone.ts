@@ -49,11 +49,11 @@ const LISTED = 20;
 /** `  r156  "I ran the kitchen of a…"`, a line a case, a long list by its first ones. */
 export function openingLines(
 	records: Records,
-	{ setup }: ExperimentRecord,
+	{ n, setup }: ExperimentRecord,
 	version: string,
 ): string[] {
 	const asked = casesAskedOf(setup, version);
-	const cases = Cases.named(records, asked.slice(0, LISTED));
+	const cases = Cases.named(records, n, asked.slice(0, LISTED));
 	const widest = Math.max(0, ...cases.map(({ name }) => name.length));
 	return [
 		...cases.map(({ name, input }) => {

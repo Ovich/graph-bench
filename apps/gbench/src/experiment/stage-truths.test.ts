@@ -50,14 +50,13 @@ test("V2-20: after finish confirms a version, its confirmation says what it came
 
 test("SH3-3: a stop for no judging agent is gone once the files are answered and judge finds nothing left; the brief in the experiment's own numbering", async () => {
 	const { judgeVerbOf } = await import("./judge-verb");
-	const { writeFileSync } = await import("node:fs");
 	const { join } = await import("node:path");
 	const shop = shopWith({ conversations: 24 });
 	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
 	// a second experiment: its first version is kept as v2 and shown as its own v1
 	const other = join(shop.folder, "other.yaml");
-	writeFileSync(other, (await import("./shop.fixture")).FILE);
+	shop.write((await import("./shop.fixture")).FILE, other);
 	await shop.start({}, other);
 	const tried = shop.tryIt(shop.worktree("b", "it comes Monday, thanks"));
 	// no judging agent: the line stops after the shop's wait, exit 4

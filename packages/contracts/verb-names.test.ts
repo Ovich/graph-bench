@@ -8,6 +8,7 @@ test("every VerbName is in VERB_NAMES", () => {
 		attach: true,
 		detach: true,
 		run: true,
+		case: true,
 		wait: true,
 		resume: true,
 		show: true,

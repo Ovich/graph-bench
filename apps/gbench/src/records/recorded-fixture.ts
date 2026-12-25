@@ -58,7 +58,7 @@ export const setupOf = (
 		read: {
 			see: "warmer?",
 			workOn: { graph: "agent", step: "draft" },
-			cases: { from: "recording:1" },
+			cases: {},
 			better: criteria,
 			mustNotWorsen: [],
 			disputed: [],
@@ -72,3 +72,13 @@ export const setupOf = (
 	rubric: { criteria, at: "2026-12-18T12:00:00.000Z" },
 	...more,
 });
+
+/** The file of an experiment that lists these cases. */
+export const fileListing = (
+	names: readonly string[],
+	criteria: RubricCriterion[] = [],
+): ExperimentSetup["file"] => {
+	const { file } = setupOf(criteria);
+	const cases = Object.fromEntries(names.map((name) => [name, {}]));
+	return { ...file, read: { ...file.read, cases } };
+};

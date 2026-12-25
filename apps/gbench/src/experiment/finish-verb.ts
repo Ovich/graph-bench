@@ -1,4 +1,4 @@
-// `gbench finish [<version> --confirm]`: with a version, it is replayed and judged on conversations no version ran on, and
+// `gbench finish [<version> --confirm]`: with a version, it is replayed and judged on cases no version ran on, and
 // at the final step; the experiment goes on. With none the experiment ends with what was learnt. The same line again goes
 // on, and once it is done says the same.
 import { resolve } from "node:path";
@@ -16,16 +16,16 @@ import type { VerbContext } from "../lib/verb-handler";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { Versions } from "../versions";
 import { casesChecked } from "./cases-checked";
-import { casesOnLineText } from "./cases-on-line";
 import {
 	CASES_FORM,
 	type CasesTyped,
 	casesPicked,
 	casesTyped,
 	casesUnmet,
-	playNext,
-	untaggedWhy,
-} from "./cases-picked";
+	LIST_LINE,
+	noRunText,
+} from "./cases-listed";
+import { casesOnLineText } from "./cases-on-line";
 import {
 	experimentOfVersion,
 	originalIn,
@@ -249,7 +249,7 @@ async function confirmedOn(
 }
 
 /**
- * What confirms a version: conversations no version of its experiment ran on, so many as the line says, more once typed
+ * What confirms a version: cases of the list no version of its experiment ran on, so many as the line says, more once typed
  * again with more.
  */
 function confirmingAsked(
@@ -261,13 +261,13 @@ function confirmingAsked(
 	const { records } = context;
 	const { n, setup } = experiment;
 	if (cases === undefined && confirmingOn(setup, name).size) return experiment;
-	const unmet = casesUnmet(context, experiment, name);
+	const unmet = casesUnmet(records, experiment, name);
 	const again = gbenchLine("finish", name, "--confirm", "--cases", "<n>");
-	const untagged = untaggedWhy(records, experiment);
+	const left = noRunText(unmet);
 	if (!unmet.order.length)
 		throw new Stopped(
-			`no case of ${unmet.of} is left to confirm ${name} on: a version of exp:${n} ran on each; the same line takes those played from now on${untagged ? `; case tags: ${untagged.fault}` : ""}`,
-			[...(untagged ? [untagged.repair] : []), playNext(unmet.lacking), again],
+			`no case of ${unmet.of} is left to confirm ${name} on: a version of exp:${n} ran on each that has a run; ${left ?? "name others under cases: in the file"}`,
+			[LIST_LINE, again],
 		);
 	if (cases === undefined)
 		throw new Stopped(

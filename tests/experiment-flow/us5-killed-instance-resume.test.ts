@@ -175,8 +175,11 @@ test.skipIf(!stub)(
 					'"<fill: a name>": "<fill: which of two is better, a criterion in plain words>"',
 					"true to the documents: Which profile says only what its documents say?",
 				)
-				// recorded before it opens
-				.replace("agent:\n", "agent:\n  cases: { from: recording:1 }\n"),
+				// each of the runs kept fills a case
+				.replace(
+					/ {2}cases: .*\n.*\n/,
+					`  cases:\n${[1, 2, 3, 4, 5, 6].map((n) => `    intake-${n}: { shows: "intake ${n}", run: intake_js/r${n} }\n`).join("")}`,
+				),
 		);
 		const said: string[] = [];
 		try {

@@ -1,5 +1,5 @@
 // What goes on on an experiment at this moment (S40.2), one reading for whoever says it: the line at work, from the moment
-// it is typed; else its judges, whom an ended line leaves at work; else its app being played. Told from what the bench holds
+// it is typed; else its judges, whom an ended line leaves at work. Told from what the bench holds
 // in memory and its records, for the page alone: no command waits for it.
 import type { NowDoing, OverviewExperiment } from "@graph-bench/contracts";
 import { Compare } from "../compare";
@@ -13,7 +13,7 @@ import { originalIn } from "./experiment-state";
 import { durationWords } from "./stage-times";
 import { Work } from "./work";
 
-type Shown = Pick<OverviewExperiment, "versions" | "playing">;
+type Shown = Pick<OverviewExperiment, "versions">;
 type Unfinished = NonNullable<NowDoing["replays"]>[number];
 
 /** How long after a judging agent last asked it is still there: it asks every half second, or is reading its next line. */
@@ -80,15 +80,12 @@ export function nowDoing(
 					}),
 		};
 	}
-	const { since, until } = shown.playing ?? {};
-	return since && !(until && Date.parse(until) <= Date.now())
-		? { what: "playing", since, ...(until ? { until } : {}) }
-		: undefined;
+	return undefined;
 }
 
 /** What it does, on what: `replaying v1`, `waiting for a judge · v1`; the Activity's, and the head of what `show` says. */
 const stepWords = ({ what, on }: Pick<NowDoing, "what" | "on">): string => {
-	if (!on || what === "playing") return what;
+	if (!on) return what;
 	if (what === "getting ready") return `getting ${on} ready`;
 	return what === "replaying" || what === "judging"
 		? `${what} ${on}`

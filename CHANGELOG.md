@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- An experiment's file lists its cases by name, each with what it should show, before anything runs (`cases: refund-refused: { shows: "…" }`). `gbench case <name> <graph>/<run>` says which run is that case, and only a run named so counts: other runs are kept, and never join an experiment. `gbench case` alone lists them, with those that have no run yet.
+- `cases: { from: recording:<n> }` is gone: `gbench start` refuses it, and prints the list of cases to write instead for an experiment opened with it. Its results stay as they were.
 - The bench always records while it runs: the Record switch, `gbench record on` and `gbench record off` are gone, and with the switch the numbered recordings; `gbench show '@today'` lists a day's runs.
 - An app started with the capture hook keeps its runs whether the bench runs or not: the bench reads them at its next start, with their own times. A run whose app died says `cut`.
 - `gbench find --in` and `gbench lab --from-runs` take a time (`@today`, `@2026-12-24T14:00..15:30`) where they took a recording's number.

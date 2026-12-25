@@ -327,7 +327,7 @@ test("each graph says how many of its runs are nested in another graph's run, by
 	);
 });
 
-test("L-7: a graph the app captured runs of is never its down server's can't-reach: up while recording, else no server state", () => {
+test("L-7: a graph the app captured runs of is never its down server's can't-reach: up, as the bench always records", () => {
 	const { records, stateNow } = attachedFolder();
 	records.servers.upsert({
 		url: "http://127.0.0.1:2170",
@@ -361,11 +361,6 @@ test("L-7: a graph the app captured runs of is never its down server's can't-rea
 	records.recordings.start();
 	expect(statesOf()).toEqual([
 		["agent", "up"],
-		["settle", "cant-reach"],
-	]);
-	records.recordings.stop();
-	expect(statesOf()).toEqual([
-		["agent", undefined],
 		["settle", "cant-reach"],
 	]);
 });

@@ -14,10 +14,10 @@ const verbs = [
 test("the experiment's verbs come before what reads and records runs", () => {
 	expect(verbs.slice(0, 5)).toEqual([
 		"start",
+		"case",
 		"try",
 		"finish",
 		"show",
-		"judge",
 	]);
 	expect(verbs).toContain("run");
 });
@@ -51,7 +51,7 @@ test("what a file's questions, checks, readers and references look like is in st
 	const text = "entry" in parsed ? verbHelpText(parsed.entry) : "";
 	for (const said of [
 		'tells arrival sooner: "Which reply',
-		"gbench record lists the recordings",
+		"gbench case then names the run that fills it",
 		"check: ./checks/day-first.mjs",
 		"read: ./readers/reply.mjs",
 		"reference: the case's own entry",

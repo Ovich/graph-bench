@@ -197,7 +197,7 @@ export function noAnswer(
 		const cases = [...Map.groupBy(behind, (pair) => pair.case)].map(
 			([of, held]): Part => ({
 				address: `${version}/${of}`,
-				head: `${of}${openingWordsOf(records, of)}`,
+				head: `${of}${openingWordsOf(records, comparison.setup.experiment, of)}`,
 				lines: held.map(
 					(pair) => `  ${sideWords("b", pair.b)}  |  ${sideWords("a", pair.a)}`,
 				),

@@ -1,10 +1,10 @@
 // What a line's cases ask of the experiment's file before anything is sent (runs-cases-waves#D3): the steps their replays run
 // for real, the models they called, the store they read. Then what is told of those the experiment had not met: what a
-// replay of them lacks, the commit they were played on, the questions that find nothing in what they gave.
+// replay of them lacks, the commit they ran on, the questions that find nothing in what they gave.
 import { existsSync, readFileSync } from "node:fs";
 import type { ExperimentFile, StepName } from "@graph-bench/contracts";
 import { Calls } from "../calls";
-import { Cases } from "../cases";
+import { Cases, graphReplayLacks } from "../cases";
 import { Compare } from "../compare";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
@@ -15,7 +15,7 @@ import type {
 	SampleRecord,
 	ScriptPlaces,
 } from "../records";
-import { casesFoundOf, playedElsewhereText } from "./cases-picked";
+import { ranElsewhereText } from "./cases-listed";
 import { Faults, faultyFile } from "./file-faults";
 import { linesOf } from "./file-lines";
 import { questionsOf } from "./final-step";
@@ -28,7 +28,7 @@ import { Stopped } from "./stopped";
 import { emptyStoreRefusal } from "./store-plan";
 import { casesDrawn } from "./waves";
 
-/** The cases a line asks for, kept from here on with their seeds; refused where a replay of them would do what nobody agreed to. */
+/** The cases a line asks for, refused where a replay of them would do what nobody agreed to. */
 export function casesChecked(
 	context: Pick<VerbContext<Records>, "records" | "folder" | "notes">,
 	experiment: ExperimentRecord,
@@ -36,26 +36,26 @@ export function casesChecked(
 ): void {
 	const { records, folder } = context;
 	const { path, read } = experiment.setup.file;
-	const isHeld = names.every((name) => records.cases.get(name));
-	const found = isHeld ? undefined : casesFoundOf(context, experiment, names);
-	const byName = new Map(found?.cases.map((each) => [each.name, each]));
-	const cases = names.flatMap(
-		(name) => records.cases.get(name) ?? byName.get(name) ?? [],
-	);
+	const cases = Cases.named(records, experiment.n, names);
 	const text = existsSync(path) ? readFileSync(path, "utf8") : "";
 	const faults = new Faults(read, linesOf(text), []);
-	runFaults(faults, read, cases, found?.outside ?? [], records);
+	runFaults(
+		faults,
+		read,
+		cases,
+		graphReplayLacks(records, cases).outside,
+		records,
+	);
 	faults.atIf("work_on", emptyStoreRefusal(cases, folder));
 	if (faults.faults.length) {
 		const { refused, next } = faultyFile(path, faults.faults);
 		throw new Stopped(refused, next);
 	}
-	Cases.pinned(records, cases);
 	const met = new Set(casesDrawn(experiment.setup));
-	const isNew = ({ name }: CaseRecord) => !met.has(name);
+	const fresh = cases.filter(({ name }) => !met.has(name));
 	context.notes?.push(
-		...(found?.told ?? []),
-		...toldOf(records, experiment, cases.filter(isNew)),
+		...graphReplayLacks(records, fresh).told,
+		...toldOf(records, experiment, fresh),
 	);
 }
 
@@ -69,7 +69,7 @@ function toldOf(
 	const { path, read } = experiment.setup.file;
 	const places = scriptPlacesOf(records, path);
 	const references = referencesNow(path, read);
-	const elsewhere = playedElsewhereText(records, experiment, cases);
+	const elsewhere = ranElsewhereText(records, experiment, cases);
 	return [
 		...(elsewhere ? [elsewhere] : []),
 		...referenceLines(read, cases, references, places),
