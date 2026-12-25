@@ -39,12 +39,9 @@ export const namespaceWords = (namespace: string[]): string =>
 export const SEARCHED_OUTSIDE_WORDS =
 	"a version may find items the original never read; declare it under store.seed";
 
-/** A step's mark on a row's strip: a write wins over a read at the same step, a miss over a read. */
-export type StepMark = "write" | "miss" | "read";
-
 /** An operation; in a range, one of a run that was called names it. */
 export type StoreRowOp = StoreOp &
-	Partial<Pick<RangeStoreOp, "at" | "nestedRun">>;
+	Partial<Pick<RangeStoreOp, "atMs" | "nestedRun">>;
 
 export interface StoreRow {
 	/** Its `data-open-key`: the item's address, or a search's namespace and query. */
@@ -66,7 +63,6 @@ export interface StoreRow {
 	ops: StoreRowOp[];
 	/** Its ops that searched outside the seed and found items (T105, T112): told apart from a miss. */
 	outside: ReadonlySet<number>;
-	marks: ReadonlyMap<number, StepMark>;
 	writers: string[];
 	readers: string[];
 }
@@ -78,17 +74,6 @@ const NOTHING_THERE: RowWords = {
 	text: "deleted, nothing was there",
 	quiet: true,
 };
-
-function marksOf(ops: readonly StoreOp[]): Map<number, StepMark> {
-	const rank: Record<StepMark, number> = { read: 0, miss: 1, write: 2 };
-	const marks = new Map<number, StepMark>();
-	for (const op of ops) {
-		const mark: StepMark = writes(op) ? "write" : op.miss ? "miss" : "read";
-		const held = marks.get(op.step);
-		if (!held || rank[mark] > rank[held]) marks.set(op.step, mark);
-	}
-	return marks;
-}
 
 /** An operation's node; one of a run this one called, after that run's graph. */
 export const nodeWordsOf = (op: StoreRowOp): string =>
@@ -127,7 +112,6 @@ export function storeRowsOf(view: StoreView | RangeStore): StoreRow[] {
 	}
 	return [...held].map(([open, ops]): StoreRow => {
 		const [first] = ops as [StoreRowOp];
-		const marks = marksOf(ops);
 		const writers = nodesOf(ops.filter(writes));
 		const readers = nodesOf(ops.filter((op) => !writes(op)));
 		const missed = ops.some((op) => op.miss);
@@ -147,7 +131,6 @@ export function storeRowsOf(view: StoreView | RangeStore): StoreRow[] {
 				has: false,
 				ops,
 				outside,
-				marks,
 				writers,
 				readers,
 			};
@@ -179,7 +162,6 @@ export function storeRowsOf(view: StoreView | RangeStore): StoreRow[] {
 			...(has ? { after } : {}),
 			ops,
 			outside,
-			marks,
 			writers,
 			readers,
 		};
@@ -249,16 +231,6 @@ export function rowWordsOf(row: StoreRow): RowWords {
 			return found ? { text: "read only" } : { text: "nothing", quiet: true };
 		}
 	}
-}
-
-/** The run's steps, from its first to the last a store call was made at. */
-export function storeStepsOf(view: Pick<StoreView, "ops">): number[] {
-	const steps = view.ops.map((op) => op.step);
-	const first = Math.min(1, ...steps);
-	return Array.from(
-		{ length: Math.max(first, ...steps) - first + 1 },
-		(_, at) => first + at,
-	);
 }
 
 /** An item as one run left it. */
@@ -399,15 +371,19 @@ const each = <Kind extends string>(counts: Record<Kind, number>): Kind[] =>
 		Array<Kind>(count).fill(kind),
 	);
 
+/** `1183 written` as the page writes a number: `1,183 written`. */
+const grouped = (words: string) =>
+	words.replace(/\d{4,}/g, (count) => Number(count).toLocaleString("en-US"));
+
 /** What the lead facts say: the writes by what each did, the numbers of the chips and of the CLI's `changes` line; the
  * operations by what they are. */
 export function storeCountsOf(totals: Pick<RangeStoreTotals, "kinds" | "ops">) {
 	const ops = each(totals.ops).map((op) => ({ op }));
 	return {
 		changed: totals.ops.put + totals.ops.delete,
-		changeKinds: writeKindsText(each(totals.kinds)),
+		changeKinds: grouped(writeKindsText(each(totals.kinds))),
 		operations: ops.length,
-		opKinds: opKindsText(ops),
+		opKinds: grouped(opKindsText(ops)),
 	};
 }
 
@@ -440,12 +416,14 @@ export function sharedSegmentsOf(namespaces: readonly string[][]): Set<number> {
 }
 
 /** The texts the filter reads in a row: its namespace, key, query, nodes and words. */
-export const storeTextsOf = (row: StoreRow): string[] => [
+export const storeTextsOf = (
+	row: StoreRow,
+	steps = [...row.writers, ...row.readers],
+): string[] => [
 	namespaceWords(row.namespace),
 	row.key ?? "",
 	row.search?.query ?? "",
-	...row.writers,
-	...row.readers,
+	...steps,
 	(() => {
 		const words = rowWordsOf(row);
 		return [words.mark, words.text, words.rest].filter(Boolean).join(" ");

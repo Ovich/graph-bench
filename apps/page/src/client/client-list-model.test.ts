@@ -3,12 +3,10 @@ import { expect, test } from "bun:test";
 import { type ClientReading, eventCountOf } from "@graph-bench/contracts";
 import { at, rangeRun } from "../runs/range.fixture";
 import {
-	changeTargetOf,
 	eventsOfRun,
 	isShown,
 	listsOf,
 	mismatchWordsOf,
-	offsetOf,
 } from "./client-list-model";
 
 const RUN = { graphId: "application", name: "r1" };
@@ -81,14 +79,6 @@ test("kinds, mismatches and the query (text and payload) narrow the rows", () =>
 	).toHaveLength(1);
 });
 
-test("a change names its channel field, else its first key; time is seconds from the run's start", () => {
-	expect(changeTargetOf({ channel: "draft", other: 1 })).toBe("draft");
-	expect(changeTargetOf({ phase: "x" })).toBe("phase");
-	expect(offsetOf(4.09)).toBe("+4.09s");
-	expect(offsetOf(undefined)).toBe("—");
-	expect(offsetOf(24.09)).not.toBe(offsetOf(4.09));
-});
-
 test("a mismatch says what it looked for, or the old words when it names no channel", () => {
 	expect(mismatchWordsOf({ mismatch: "no state write", looked: "phase" })).toBe(
 		"no write of phase in this run",
@@ -129,12 +119,12 @@ test("a run's rows with those of the run it called: each at its time on the oute
 		},
 	]);
 	expect(rows.map(({ id, atSeconds }) => [id, atSeconds])).toEqual([
-		["intake/r1/client/in/1", undefined],
+		["intake/r1/client/in/1", 0],
 		["intake/r1/client/out/1", 1],
 		["intake/r1/client/out/2", undefined],
-		["profile/r9/client/in/1", undefined],
+		["profile/r9/client/in/1", 2],
 		["profile/r9/client/out/1", 2.5],
-		["profile/r9/client/output", undefined],
+		["profile/r9/client/output", 4],
 		["intake/r1/client/out/3", 6],
 		["intake/r1/client/output", undefined],
 	]);

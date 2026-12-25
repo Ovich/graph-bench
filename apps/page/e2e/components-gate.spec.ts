@@ -88,6 +88,8 @@ const PLACES = {
 	graph: [
 		"graph-bar",
 		"graph-facts",
+		"graph-line",
+		"graph-runs",
 		"graph-tool",
 		"graph-canvas",
 		"zoom-controls",
@@ -136,7 +138,6 @@ const PLACES = {
 		"CalibrationLabel",
 	],
 	emptyState: ["empty-state"],
-	runFailed: ["run-failed-banner"],
 	interrupted: ["interrupt-pill"],
 	notServed: ["not-served-banner"],
 } as const;
@@ -409,10 +410,7 @@ test("the shell and the tools carry every named component", async ({
 	await page.getByTestId("tool-tab-state").click();
 	await page.waitForTimeout(800);
 	await seen(page, "state");
-	await page
-		.locator('[data-component="state-channels"] [data-row]')
-		.first()
-		.click();
+	await page.locator('[data-open-key="agent_js/ok2/state:messages"]').click();
 	await page.waitForTimeout(500);
 	await seen(page, "state");
 	await page.setViewportSize({ width: 1400, height: 900 });
@@ -442,12 +440,14 @@ test("the shell and the tools carry every named component", async ({
 	await expect(page.locator('[data-component="from-client"]')).toBeVisible();
 	await seen(page, "fromClient");
 	await seen(page, "state");
+	await page.getByTestId("tool-tab-graph").click();
+	await expect(page.getByTestId("graph-state-banner")).toBeVisible();
 	await seen(page, "notServed");
+	await page.getByTestId("tool-tab-calls").click();
 	await goTo(page, "agent_js/refused");
 	await expect(
-		page.locator('[data-component="run-failed-banner"]'),
-	).toBeVisible();
-	await seen(page, "runFailed");
+		page.locator('[data-run="agent_js/refused"] [data-testid="run-standing"]'),
+	).toContainText("failed");
 	await goTo(page, `${FIXTURE_GRAPH}/waiting`);
 	await page.getByTestId("tool-tab-calls").click();
 	await page

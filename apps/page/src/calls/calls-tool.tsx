@@ -7,13 +7,13 @@ import {
 	isLiveRow,
 	isModelCall,
 	missingCostWordsOf,
-	noCallWordsOf,
 	type RangeCallsTotals,
+	type RangeNothing,
 	type RangeRun,
 	type ServerCaptureState,
 	stepPathOf,
 } from "@graph-bench/contracts";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { countOf } from "../lib/amount-words";
 import { callLabelOf } from "../lib/call-name";
 import {
@@ -21,28 +21,28 @@ import {
 	type ClockWindow,
 	clockWords,
 	type StripItem,
-	useWidth,
 } from "../lib/clock";
 import { ColumnDollars, decimalsOf } from "../lib/column-dollars";
 import { KindChips } from "../lib/kind-chips";
 import { NameCell } from "../lib/name-cell";
 import { NodeFilter, stepKeyOf } from "../lib/node-filter";
 import { Live } from "../lib/pulse";
+import { toggled } from "../lib/toggled";
 import { Fact, Key, matchesFilter, ToolRow } from "../lib/tool-page";
 import {
-	holderOf,
-	isAppStartedRun,
+	KeptFact,
 	type ListedRun,
+	NextFact,
 	type RangeReading,
 	RunRows,
 	type RunsPlace,
 	RunsTool,
-	useNextOf,
+	saysOf,
 } from "../runs";
 import { captureOffWordsOf, notAllExactWordsOf } from "./capture-off-words";
 import { NestedRunLink, OpenedCallView } from "./opened-call";
 import { stopCellWordsOf } from "./stop-words";
-import { useOpenedCall } from "./use-run-calls";
+import { type CallPlace, useListedCall } from "./use-listed-call";
 import "./calls-tool.css";
 
 const pathWordsOf = (row: Pick<CallRow, "path" | "node" | "nestedRun">) =>
@@ -51,9 +51,11 @@ const pathWordsOf = (row: Pick<CallRow, "path" | "node" | "nestedRun">) =>
 /** The calls of the trace: a custom row is no call, the run's custom events are Client's. */
 const isTraceCall = (row: CallRow): boolean => row.kind !== "custom";
 
-const textsOf = (row: CallRow): string[] => [
+const textsOf = ({ row, graphId }: Placed): string[] => [
 	row.number ?? "",
-	pathWordsOf(row),
+	// as the Graph view's link names a step; a called run's own path begins with its graph
+	row.nestedRun ? pathWordsOf(row) : `${graphId} › ${pathWordsOf(row)}`,
+	row.nestedRun ?? "",
 	row.model ?? "",
 	row.name ?? "",
 	row.state,
@@ -106,15 +108,11 @@ function placedOf(row: CallRow, run: RangeRun): Placed {
 }
 
 /** Where some of a run's calls could be exact and not all are: how many are, and on hover what the others lack. */
-function captureSaysOf(
-	run: RangeRun,
-	rows: CallRow[],
-	capture?: ServerCaptureState,
-) {
+function captureSaysOf(rows: CallRow[], capture?: ServerCaptureState) {
 	const counts = { exact: 0, stream: 0, state: 0 };
 	for (const row of rows) if (row.capture) counts[row.capture]++;
-	// with none exact, only the hook in the person's own app was to keep them
-	if (counts.exact === 0 && !isAppStartedRun(run)) return undefined;
+	// with none exact, full capture was not on for it: nothing is missing
+	if (counts.exact === 0) return undefined;
 	const words = notAllExactWordsOf(counts);
 	return words && { words, title: captureOffWordsOf(counts, capture) };
 }
@@ -126,7 +124,7 @@ const NO_ROW: CallRow[] = [];
 function listedOf(
 	run: RangeRun,
 	rows: CallRow[],
-	nothing: string | undefined,
+	nothing: RangeNothing | undefined,
 	capture: ServerCaptureState | undefined,
 ): ListedRun<Placed> {
 	const held = listedFrom.get(rows);
@@ -134,8 +132,8 @@ function listedOf(
 	const placed = rows.filter(isTraceCall).map((row) => placedOf(row, run));
 	const says =
 		placed.length === 0
-			? { words: nothing ?? noCallWordsOf(run) }
-			: captureSaysOf(run, rows, capture);
+			? saysOf("calls", run, nothing)
+			: captureSaysOf(rows, capture);
 	const listed = {
 		run,
 		rows: placed,
@@ -144,13 +142,6 @@ function listedOf(
 	};
 	if (rows !== NO_ROW) listedFrom.set(rows, listed);
 	return listed;
-}
-
-/** What a call's address names: `intake`, `r812`, `0003`. */
-export interface CallPlace {
-	graphId: string;
-	run: string;
-	call: string;
 }
 
 export function CallsTool(props: {
@@ -181,50 +172,16 @@ export function CallsTool(props: {
 			),
 		[answer, captureOf],
 	);
-	const placed = useMemo(
-		() => (runs ?? []).flatMap(({ rows }) => rows),
-		[runs],
-	);
 	const totals = answer?.totals;
 	const nodeOf = ({ row, graphId }: Placed) =>
 		stepKeyOf({ graphId, path: stepPathOf(row) });
 
-	const { at } = place;
-	const opened = useOpenedCall(at?.graphId, at?.run, at?.call, props.liveSeq);
-	const openedKey = at?.call && `${at.graphId}/${at.run}/${at.call}`;
+	const listed = useListedCall(place, runs, props.liveSeq, onOpen);
+	const { rows: placed, key: openedKey, detail: opened } = listed;
 	const openedPlaced = openedKey
-		? (placed.find(({ key }) => key === openedKey) ??
-			unlisted(openedKey, opened?.reading === "done" ? opened.detail.row : at))
+		? (listed.row ?? { key: openedKey, graphId: "", row: listed.unlisted() })
 		: undefined;
 
-	// a call of a run called by another is in the list as that one's: its address is said as the list has it
-	const holder = at && answer && holderOf(answer.runs, at.graphId, at.run);
-	const within =
-		holder && at && holder.address !== `${at.graphId}/${at.run}`
-			? (runs
-					?.find(({ run }) => run === holder)
-					?.rows.filter(
-						({ row }) => row.nestedRun === `${at.graphId}/${at.run}`,
-					) ?? [])
-			: undefined;
-	const asListed =
-		at?.call &&
-		within?.filter(({ row }) => isModelCall(row))[Number(at.call) - 1]?.row
-			.number;
-	// biome-ignore lint/correctness/useExhaustiveDependencies: once each time such an address is met.
-	useEffect(() => {
-		if (asListed && holder)
-			onOpen({ graphId: holder.graphId, run: holder.name, call: asListed });
-	}, [asListed, holder?.address]);
-
-	const openKey = (key: string) => {
-		const [graphId, run, call] = partsOfAddress(key);
-		onOpen({ graphId, run, call });
-	};
-	const goToKey = (key: string) => {
-		const [graphId, run, call] = partsOfAddress(key);
-		place.onGoTo({ graphId, run, call });
-	};
 	return (
 		<RunsTool
 			name="calls"
@@ -241,7 +198,7 @@ export function CallsTool(props: {
 						place={place}
 						opened={openedKey}
 						onOpenClient={props.onOpenClient}
-						onOpen={goToKey}
+						onOpen={listed.goTo}
 					/>
 				)
 			}
@@ -254,13 +211,7 @@ export function CallsTool(props: {
 								{ kind: "tool", count: totals.tools },
 							]}
 							pressed={kinds}
-							onToggle={(kind) =>
-								setKinds((held) => {
-									const next = new Set(held);
-									if (!next.delete(kind)) next.add(kind);
-									return next;
-								})
-							}
+							onToggle={(kind) => setKinds((held) => toggled(held, kind))}
 						/>
 					)}
 					<NodeFilter
@@ -278,12 +229,12 @@ export function CallsTool(props: {
 			isShown={(each, filter) =>
 				(kinds.size === 0 || kinds.has(each.row.kind)) &&
 				(node === undefined || nodeOf(each) === node) &&
-				matchesFilter(filter, ...textsOf(each.row))
+				matchesFilter(filter, ...textsOf(each))
 			}
 			keyOf={keyOf}
 			isOpenable={isOpenable}
 			opened={openedPlaced}
-			onOpen={(each) => (each ? openKey(each.key) : onOpen(undefined))}
+			onOpen={(each) => listed.open(each?.key)}
 			pane={{
 				label: "the call opened",
 				title: ({ row }) => <CallTitle row={row} />,
@@ -311,43 +262,13 @@ export function CallsTool(props: {
 					hasFailed={placed.some(({ row }) => row.state === "failed")}
 					withModel={(totals?.models.length ?? 0) > 1}
 					opened={openKeyShown}
-					standsAtRow={within?.[0]?.key}
-					onOpen={(key) => (key ? openKey(key) : onOpen(undefined))}
+					standsAtRow={listed.standsAtRow}
+					onOpen={listed.open}
 				/>
 			)}
 		</RunsTool>
 	);
 }
-
-/** `intake/r812/0003` in its parts; a graph's id may hold a `/` of its own. */
-function partsOfAddress(address: string): [string, string, string] {
-	const parts = address.split("/");
-	const [run = "", call = ""] = parts.splice(-2);
-	return [parts.join("/"), run, call];
-}
-
-/** The call opened while its row is not listed: a filter hides it, or its run is not read yet. */
-const unlisted = (
-	key: string,
-	row: CallRow | { call?: string } | undefined,
-): Placed => ({
-	key,
-	graphId: "",
-	row:
-		row && "seq" in row
-			? row
-			: {
-					seq: 0,
-					kind: "model",
-					number: row?.call ?? null,
-					node: "",
-					path: [],
-					step: 0,
-					state: "ended",
-					tags: [],
-					source: "live",
-				},
-});
 
 /** An opened call's name, the same wherever a call opens. */
 export function CallTitle(props: {
@@ -378,27 +299,28 @@ function CallsFacts(props: {
 	const { longest, models, cut, customEvents } = totals;
 	const words = (n: number) => n.toLocaleString("en-US");
 	const link = { place: props.place, opened: props.opened, onOpen };
-	if (totals.rows === 0) return <Fact value={0} label="calls" lead />;
+	const keysOf = (is: (each: Placed) => boolean) =>
+		placed.filter((each) => isOpenable(each) && is(each)).map(keyOf);
 	return (
 		<>
-			<Fact
-				lead
-				value={words(totals.calls)}
-				label={`${totals.calls === 1 ? "model call" : "model calls"} in ${countOf(totals.steps.length, "step")}`}
+			<KeptFact
+				totals={totals}
+				value={totals.calls}
+				label={`${totals.calls === 1 ? "model call" : "model calls"}${totals.calls > 0 ? ` in ${countOf(totals.steps.length, "step")}` : ""}`}
 			/>
 			{totals.live > 0 && <Fact value={totals.live} label="running now" />}
-			<FactLink
+			<NextFact
 				{...link}
 				tone="err"
 				all={totals.failedCalls}
-				calls={placed.filter(({ row }) => row.state === "failed")}
+				keys={keysOf(({ row }) => row.state === "failed")}
 				words={`${words(totals.failedCalls)} failed`}
 			/>
-			<FactLink
+			<NextFact
 				{...link}
 				tone="warn"
 				all={cut.calls}
-				calls={placed.filter(({ row }) => isModelCall(row) && row.stopAbnormal)}
+				keys={keysOf(({ row }) => isModelCall(row) && !!row.stopAbnormal)}
 				words={`${words(cut.calls)} cut by ${cut.reasons.join(", ")}`}
 			/>
 			{longest && totals.calls > 1 && (
@@ -434,41 +356,6 @@ function CallsFacts(props: {
 	);
 }
 
-/** A count of calls that opens them: the first, then at each press the next, whatever part of the range it is in. */
-function FactLink(props: {
-	place: RunsPlace;
-	tone: "err" | "warn";
-	/** Those read, of `all`. */
-	calls: Placed[];
-	all: number;
-	words: string;
-	opened?: string;
-	onOpen: (key: string) => void;
-}) {
-	const keys = props.calls.filter(isOpenable).map(keyOf);
-	const { toNext, isReading } = useNextOf(
-		props.place,
-		keys,
-		props.all,
-		props.opened,
-		props.onOpen,
-	);
-	if (props.all === 0) return null;
-	return (
-		<span className={`fact ${props.tone}`}>
-			<button
-				type="button"
-				disabled={!props.place.earlier && keys.length === 0}
-				title="open the next one"
-				onClick={toNext}
-			>
-				{props.words}
-				{isReading && ": reading the earlier runs…"}
-			</button>
-		</span>
-	);
-}
-
 function CallsList(props: {
 	place: RunsPlace;
 	shown: ListedRun<Placed>[];
@@ -481,13 +368,11 @@ function CallsList(props: {
 	onOpen: (key: string | undefined) => void;
 }) {
 	const { shown, opened } = props;
-	const scroller = useWidth<HTMLDivElement>();
 	const isRunOpened = opened?.startsWith("run:") ?? false;
 	return (
 		<RunRows
 			runs={shown}
 			place={props.place}
-			scroller={scroller}
 			keyOf={keyOf}
 			timeOf={timeOf}
 			opened={opened}

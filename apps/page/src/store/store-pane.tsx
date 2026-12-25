@@ -1,6 +1,6 @@
 // An item opened from the Store view, its values read whole. From one of a run's operations: what that run changed of it
 // against the seed, its value at the run's end, every operation of the run on it, each with the model calls its node made
-// at its step. From the items: the same over every run that touched it, each operation under its run.
+// at its step. From the items: the same over every run that touched it, and what each run wrote, the newest first.
 import {
 	type CallRow,
 	isSame,
@@ -9,25 +9,28 @@ import {
 	type RunDetail,
 	type StoreOp,
 } from "@graph-bench/contracts";
-import { type ReactNode, useMemo } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { CallNumbers, type CallPlace, callsOfStep, linkCalls } from "../calls";
 import { countOf } from "../lib/amount-words";
 import { copyText, JsonViewer, ValueDiff } from "../lib/json-viewer";
 import { Loading } from "../lib/loading";
 import { momentWordsOf, wholeMomentOf } from "../lib/local-time";
+import { runPathOf } from "../lib/run-address";
 import { useReadJson } from "../lib/use-read-json";
-import { OutsideRemark } from "./marked-words";
+import { MarkedWords, OutsideRemark } from "./marked-words";
 import type { OpLineRow } from "./store-lines";
 import {
 	foundWords,
 	type ItemRow,
 	namespaceWords,
 	nodeWordsOf,
+	rowWordsOf,
 	SEARCHED_OUTSIDE_WORDS,
 	type StoreRow,
 	type StoreRowOp,
 } from "./store-rows";
-import { runPathOf, useWholeRow } from "./use-run-store";
+import { useWholeRow } from "./use-run-store";
+import { briefWords } from "./value-change";
 
 /** The item of an operation, as its run left it. */
 export function OperationPane(props: {
@@ -38,11 +41,9 @@ export function OperationPane(props: {
 }) {
 	const { run, row, op } = props.each;
 	const whole = useWholeRow(run, row.open, props.liveSeq);
-	const detail = useReadJson<RunDetail>(runPathOf(run), props.liveSeq);
-	const calls = useReadJson<CallRow[]>(
-		`${runPathOf(run)}/calls`,
-		props.liveSeq,
-	);
+	const path = runPathOf(run.graphId, run.name);
+	const detail = useReadJson<RunDetail>(path, props.liveSeq);
+	const calls = useReadJson<CallRow[]>(`${path}/calls`, props.liveSeq);
 	const callsOf = useMemo(() => {
 		if (!detail || !("value" in detail) || !calls || !("value" in calls))
 			return () => [];
@@ -92,6 +93,8 @@ export function AcrossRunsPane(props: {
 			...(item.has && { after: after.row.after }),
 		};
 	const isOne = item.runs.length === 1;
+	const wrote = item.runs.filter(({ row }) => row.writers.length > 0);
+	const onlyRead = item.runs.filter(({ row }) => row.writers.length === 0);
 	return (
 		<ItemPane
 			{...(problem && { problem })}
@@ -100,34 +103,121 @@ export function AcrossRunsPane(props: {
 			changedBy={isOne ? "Changed by this run" : "Changed by these runs"}
 			endedAs={isOne ? "Value at the end" : `Value after ${last.name}`}
 		>
-			<section data-component="store-item-ops">
-				<h4>
-					{countOf(item.ops.length, "operation")}
-					{!isOne && ` in ${item.runs.length} runs`}
-				</h4>
-				{item.runs.map(({ run, row }) => (
-					<div key={run.address} className="store-of-run">
-						<p>
-							<time
-								dateTime={run.startedAt}
-								title={wholeMomentOf(run.startedAt)}
-							>
-								{momentWordsOf(run.startedAt)}
-							</time>{" "}
-							<button
-								type="button"
-								title={`${run.address}: its operations in order, this one opened`}
-								data-testid="store-open-run"
-								onClick={() => row.ops[0] && props.onOpenOp(run, row.ops[0])}
-							>
-								{run.address}
-							</button>
-						</p>
-						<Operations row={row} />
-					</div>
-				))}
-			</section>
+			{wrote.length > 0 && (
+				<section data-component="store-item-writes">
+					<h4>
+						Written by {countOf(wrote.length, "run")}
+						{wrote.length > 1 && <small>the newest first</small>}
+					</h4>
+					{wrote.toReversed().map(({ run, row }) => (
+						<WriteOfRun
+							key={run.address}
+							run={run}
+							row={row}
+							liveSeq={liveSeq}
+							onOpenOp={props.onOpenOp}
+						/>
+					))}
+				</section>
+			)}
+			{onlyRead.length > 0 && (
+				<details className="store-reading-runs" open={wrote.length === 0}>
+					<summary>
+						{wrote.length > 0 ? "only read" : "read"} by{" "}
+						{countOf(onlyRead.length, "run")}
+					</summary>
+					{onlyRead.toReversed().map(({ run, row }) => (
+						<div key={run.address} className="store-write">
+							<p>
+								<RunOfItem run={run} row={row} onOpenOp={props.onOpenOp} />
+								<MarkedWords words={rowWordsOf(row)} />
+							</p>
+						</div>
+					))}
+				</details>
+			)}
 		</ItemPane>
+	);
+}
+
+function RunOfItem(props: {
+	run: RangeRun;
+	row: StoreRow;
+	onOpenOp: (run: RangeRun, op: StoreOp) => void;
+}) {
+	const { run, row } = props;
+	return (
+		<>
+			<time dateTime={run.startedAt} title={wholeMomentOf(run.startedAt)}>
+				{momentWordsOf(run.startedAt)}
+			</time>
+			<button
+				type="button"
+				className="linked"
+				title={`${run.address}: its operations in order, this one opened`}
+				data-testid="store-open-run"
+				onClick={() => row.ops[0] && props.onOpenOp(run, row.ops[0])}
+			>
+				{run.address}
+			</button>
+		</>
+	);
+}
+
+/** What one run wrote of the item: the value it left, whole once asked for. */
+function WriteOfRun(props: {
+	run: RangeRun;
+	row: StoreRow;
+	liveSeq: number;
+	onOpenOp: (run: RangeRun, op: StoreOp) => void;
+}) {
+	const { run, row } = props;
+	const [isOpen, setOpen] = useState(false);
+	const whole = useWholeRow(isOpen ? run : undefined, row.open, props.liveSeq);
+	const writes = row.ops.filter(({ op }) => op === "put" || op === "delete");
+	const words = rowWordsOf(row);
+	return (
+		<div className="store-write" data-testid="store-write">
+			<p>
+				<RunOfItem run={run} row={row} onOpenOp={props.onOpenOp} />
+				<MarkedWords
+					words={
+						row.has && !words.rest?.startsWith(briefWords(row.after))
+							? {
+									...words,
+									rest: `${words.rest ?? ""} ${briefWords(row.after)}`,
+								}
+							: words
+					}
+				/>
+				{writes.length > 1 && (
+					<small>the last of its {writes.length} writes</small>
+				)}
+				{row.has && (
+					<button
+						type="button"
+						className="linked"
+						aria-expanded={isOpen}
+						onClick={() => setOpen(!isOpen)}
+					>
+						{isOpen ? "less" : "whole"}
+					</button>
+				)}
+			</p>
+			{isOpen &&
+				(whole.row ? (
+					<JsonViewer
+						value={whole.row.after}
+						path={row.key ?? ""}
+						openDepth={1}
+						toolbar={false}
+					/>
+				) : whole.problem ? (
+					<p className="f">it could not be read whole ({whole.problem})</p>
+				) : (
+					<Loading testId="store-reading" what="reading it whole…" />
+				))}
+		</div>
 	);
 }
 
@@ -246,7 +336,12 @@ function Operations(props: {
 					<span className="f" title="its place among the run's operations">
 						#{op.seq}
 					</span>
-					<span className="f">step {op.step}</span>
+					<span
+						className="f"
+						title={op.nestedRun && `as ${op.nestedRun} counts`}
+					>
+						step {op.step}
+					</span>
 					<code>{op.op}</code>
 					<span className={op.miss ? "found miss" : "found"}>
 						{op.miss && <em className="remark warn">miss</em>}

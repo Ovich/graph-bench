@@ -44,6 +44,8 @@ export function DevTool(props: {
 	/** Something is opened beside the rows: the keys then open the row they move to. */
 	followsKeys?: boolean;
 	placeholder: string;
+	/** What is typed, where the page keeps it itself: told by `onFilter`. */
+	filter?: string;
 	onFilter?: (filter: string) => void;
 	onFilterEnter?: () => void;
 	/** After the address: the node chips of Cache. */
@@ -53,9 +55,12 @@ export function DevTool(props: {
 	/** `clear` empties the filter, for a page that says nothing matches. */
 	children: (filter: string, clear: () => void) => ReactNode;
 }) {
-	const [filter, setFilter] = useState("");
-	// biome-ignore lint/correctness/useExhaustiveDependencies: told when what is typed changes, whatever the callback.
-	useEffect(() => props.onFilter?.(filter), [filter]);
+	const [typed, setTyped] = useState("");
+	const filter = props.filter ?? typed;
+	const setFilter = (next: string) => {
+		setTyped(next);
+		props.onFilter?.(next);
+	};
 	const root = useRef<HTMLDivElement>(null);
 	const filterField = useRef<HTMLInputElement>(null);
 	// `/` is the filter's while the tool is shown, wherever the focus is: before the page's address field
@@ -207,8 +212,12 @@ export function DevTool(props: {
 	);
 }
 
+/** A path as typed or as shown: `offer.screen`, `offer › screen` and `offer/screen` are one. */
+const plainOf = (text: string) =>
+	text.toLowerCase().replace(/\s*[›/.]\s*/g, " ");
+
 /** Whether a row shows under the filter: any of its texts holds it, case apart. */
 export const matchesFilter = (filter: string, ...texts: string[]): boolean => {
-	const wanted = filter.trim().toLowerCase();
-	return !wanted || texts.some((text) => text.toLowerCase().includes(wanted));
+	const wanted = plainOf(filter).trim();
+	return !wanted || texts.some((text) => plainOf(text).includes(wanted));
 };

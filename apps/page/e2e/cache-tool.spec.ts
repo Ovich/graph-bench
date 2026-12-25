@@ -60,7 +60,7 @@ test("research_js run twice: the first names its double write, the second's call
 	});
 	await expect(
 		page.locator(
-			'[data-testid="cache-call"][data-outcome="double write"] .remark',
+			'[data-testid="cache-call"][data-outcome="double write"] .remark.long',
 		),
 	).toContainText("double write with");
 	await expect(
@@ -81,7 +81,7 @@ test("research_js run twice: the first names its double write, the second's call
 
 	// A row opens its call in the pane beside the list.
 	const row = (number: string) =>
-		page.locator(`[data-testid="cache-call"][data-call="${number}"]`);
+		page.locator(`[data-open-key="research_js/r2/${number}"]`);
 	await row("0001").click();
 	await expect(row("0001")).toHaveAttribute("aria-expanded", "true");
 	await expect(page.getByTestId("inspector")).toBeVisible();

@@ -22,13 +22,28 @@ interface PlacedTask {
 	lane: number;
 }
 
-function placed(tasks: RunTask[], startMs: number, spanMs: number) {
+/** Inside a subgraph, with no end in a run that ended: its start is only not before, so it stands nowhere on the clock. */
+export const isPlaceless = (task: RunTask, run: RunDetail): boolean =>
+	!!task.namespace && !task.endedAt && run.endedAt !== undefined;
+
+function placed(
+	tasks: RunTask[],
+	startMs: number,
+	spanMs: number,
+	isOver: boolean,
+) {
 	const ends: number[] = [];
 	const items = [...tasks]
 		.sort((a, b) => msOf(a.startedAt) - msOf(b.startedAt))
 		.map((task): PlacedTask => {
-			const fromMs = msOf(task.startedAt) - startMs;
-			const toMs = task.endedAt ? msOf(task.endedAt) - startMs : spanMs;
+			// a checkpoint may be written just before the run says it began
+			const fromMs = Math.max(0, msOf(task.startedAt) - startMs);
+			// with no end recorded in a run that ended, where it began is all that is known
+			const toMs = task.endedAt
+				? Math.max(fromMs, msOf(task.endedAt) - startMs)
+				: isOver
+					? fromMs
+					: spanMs;
 			let lane = ends.findIndex((end) => end <= fromMs);
 			if (lane < 0) lane = Math.min(ends.length, LANES_MAX - 1);
 			ends[lane] = Math.max(ends[lane] ?? 0, toMs);
@@ -86,7 +101,12 @@ export function TaskTimeline(props: {
 				<ClockHead lane={lane} whole wide />
 			</div>
 			{nodes.map(([id, tasks]) => {
-				const { items, lanes } = placed(tasks, startMs, spanMs);
+				const { items, lanes } = placed(
+					tasks.filter((task) => !isPlaceless(task, run)),
+					startMs,
+					spanMs,
+					run.endedAt !== undefined,
+				);
 				const lit = tasks[0]
 					? props.closed
 						? highlightedNodeOf(tasks[0])
@@ -143,6 +163,8 @@ export function TaskTimeline(props: {
 														? ""
 														: "running",
 												opened.task === task.taskId ? "on" : "",
+												!task.endedAt && run.endedAt ? "no-end" : "",
+												task.isStepTime ? "step-time" : "",
 												momentMs !== undefined && fromMs > momentMs
 													? "later"
 													: "",
@@ -154,14 +176,16 @@ export function TaskTimeline(props: {
 												width: at(toMs - fromMs),
 												top: row * BAR + 2,
 											}}
-											title={`${path.join(" › ")}, ${stepWordsOf(task, links)}: from ${clockWords(fromMs)}, ${task.endedAt ? `took ${clockWords(toMs - fromMs)}` : "no end recorded"}${task.error ? `; ${task.error}` : ""}`}
+											title={`${path.join(" › ")}, ${stepWordsOf(task, links)}: from ${clockWords(fromMs)}, ${task.endedAt ? `${task.isStepTime ? "its step took" : "took"} ${clockWords(toMs - fromMs)}` : "no end recorded"}${task.error ? `; ${task.error}` : ""}`}
 											onClick={() =>
 												props.onOpen({ node: id, task: task.taskId })
 											}
 										/>
 									))}
 									{failed.map((call) => {
-										const sent = call.sentAt ? msOf(call.sentAt) - startMs : 0;
+										const sent = call.sentAt
+											? Math.max(0, msOf(call.sentAt) - startMs)
+											: 0;
 										return (
 											<em
 												key={call.seq}
@@ -211,7 +235,9 @@ function RunCheckpoints(props: { run: RunDetail }) {
 				<tbody>
 					{checkpoints.map((checkpoint) => (
 						<tr key={`${checkpoint.namespace}|${checkpoint.checkpointId}`}>
-							<td>{localTimeOf(checkpoint.createdAt)}</td>
+							<td>
+								{checkpoint.createdAt ? localTimeOf(checkpoint.createdAt) : "—"}
+							</td>
 							<td>{checkpoint.namespace || "the graph"}</td>
 							<td className="r">{checkpoint.step}</td>
 							<td className="f">{checkpoint.checkpointId.slice(0, 20)}</td>

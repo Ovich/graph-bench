@@ -1,11 +1,6 @@
 // The Runs page's own place: which runs are asked for, what the shown view read of them, and the ways it moves. A run
 // named from elsewhere is found in its time first; one that is no more is said, and the page stays.
-import type {
-	RangeAnswer,
-	RangeRun,
-	RangeView,
-	RunStatus,
-} from "@graph-bench/contracts";
+import type { RangeAnswer, RangeRun, RunStatus } from "@graph-bench/contracts";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
 	type GraphPlace,
@@ -13,6 +8,7 @@ import {
 	isLabPlace,
 	type PageAddress,
 } from "../attention";
+import { runOfAddress } from "../lib/run-address";
 import {
 	type AskedRange,
 	boundsOf,
@@ -30,11 +26,7 @@ import {
 } from "../runs";
 import type { RunsAsked } from "./history-place";
 import { askedHolding, locateRun } from "./locate-run";
-import { isOverRange, type PageTool } from "./page-tools";
-
-/** The views drawn over the range; any other draws one run of it, and reads which there are. */
-const viewOf = (tool: PageTool): RangeView =>
-	isOverRange(tool) ? tool : "runs";
+import type { PageTool } from "./page-tools";
 
 const NONE: ReadonlySet<string> = new Set();
 
@@ -60,6 +52,19 @@ export function useRunsPage(page: {
 	const [asked, setAsked] = useState<RunsAsked>(
 		page.askedAtLoad ?? { range: TODAY, graphs: [] },
 	);
+	/** The filter's text, of the view it was typed in. */
+	const [typed, setTyped] = useState({
+		tool,
+		text: page.askedAtLoad?.filter ?? "",
+	});
+	const filter = typed.tool === tool ? typed.text : "";
+	/** Each view's own, kept while another is shown. */
+	const [orders, setOrders] = useState<Partial<Record<PageTool, string>>>({
+		[tool]: page.askedAtLoad?.order,
+	});
+	const order = orders[tool];
+	const orderBy = (order: string | undefined, inTool: PageTool = tool) =>
+		setOrders((held) => ({ ...held, [inTool]: order }));
 	const [arrival, setArrival] = useState(0);
 	const [toNewest, setToNewest] = useState(0);
 	const seen = useRef<SeenPlace>(undefined);
@@ -71,9 +76,8 @@ export function useRunsPage(page: {
 		...(asked.graphs.length > 0 && { graph: asked.graphs }),
 		...(asked.thread && { thread: asked.thread }),
 	};
-	const view = viewOf(tool);
 	const range = useRange(
-		view,
+		tool,
 		isShown ? query : undefined,
 		liveSeq,
 		page.answeredAt,
@@ -89,9 +93,15 @@ export function useRunsPage(page: {
 	const latest = useRef({ asked, page });
 	latest.current = { asked, page };
 
-	const arrive = (address: PageAddress, next: RunsAsked) => {
+	/** `next.filter` is the filter there, in `inTool`: none, and nothing hides what is gone to. */
+	const arrive = (
+		address: PageAddress,
+		next: RunsAsked,
+		inTool: PageTool = tool,
+	) => {
 		finding.current++;
 		setAsked(next);
+		setTyped({ tool: inTool, text: next.filter ?? "" });
 		show(address);
 		setArrival((count) => count + 1);
 	};
@@ -154,7 +164,9 @@ export function useRunsPage(page: {
 			!run || (isIn(run.startedAt, nextBounds) && isKeptBy(run, next));
 		const held = answer?.runs ?? [];
 		if (at && !stays(holderOf(held, at.graphId, at.run))) show({ runs: true });
-		else if (shown && isGraphPlace(shown) && !at) show({ runs: true });
+		// a graph drawn is drawn still, of other runs
+		else if (shown && isGraphPlace(shown) && !at && tool !== "graph")
+			show({ runs: true });
 		if (seen.current && !isIn(seen.current.startedAt, nextBounds))
 			seen.current = undefined;
 		setAsked(next);
@@ -183,8 +195,8 @@ export function useRunsPage(page: {
 			.map(({ address }) => address);
 	const openedRun = at && `${at.graphId}/${at.run}`;
 	const openRun = (address: string) => {
-		const [graphId = "", run = ""] = address.split("/");
-		arrive({ graphId, run, pane: "run" }, asked);
+		const { graphId, name } = runOfAddress(address);
+		arrive({ graphId, run: name, pane: "run" }, asked);
 	};
 	const failed = useNextOf(
 		parts,
@@ -220,6 +232,10 @@ export function useRunsPage(page: {
 		seenNew: seenNew.current,
 		showsDays: isOverDays(bounds),
 		...(asked.thread && { thread: asked.thread }),
+		filter,
+		onFilter: (text) => setTyped({ tool, text }),
+		...(order && { order }),
+		onOrder: orderBy,
 		...parts,
 		onRun: ({ graphId, name }) => {
 			finding.current++;
@@ -239,6 +255,9 @@ export function useRunsPage(page: {
 	};
 	return {
 		asked,
+		filter,
+		order,
+		orderBy,
 		at,
 		range,
 		answer,

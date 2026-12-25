@@ -1,7 +1,7 @@
-/* The Store page: the rows of a run's store as State has its channels, the steps a strip, the reads folded. */
+/* The Store page: the rows of a run's store as State has its channels, the operations on their run's clock, the reads folded. */
 .store-list .dt-head,
 .store-list .dt-row {
-	grid-template-columns: minmax(0, 1fr) 20% 19% 13%;
+	grid-template-columns: minmax(0, 1fr) 17% 20% 15%;
 	column-gap: 14px;
 }
 @container list (max-width: 700px) {
@@ -19,7 +19,7 @@
 		grid-template-columns: minmax(0, 1fr) 40%;
 		column-gap: 10px;
 	}
-	.store-list :is(.store-steps, .col-runs) {
+	.store-list :is(.store-clock, .col-runs) {
 		display: none;
 	}
 }
@@ -73,86 +73,69 @@
 	margin: 0 -8px;
 	padding: 0 8px;
 }
-.store-of-run {
-	margin-bottom: 10px;
+/* one write of an item: its run, what it did, the value it left */
+.store-write {
+	border-top: 1px solid var(--line);
 }
-.store-of-run p {
+.store-write > p {
+	display: flex;
+	align-items: baseline;
+	gap: 12px;
 	margin: 0;
+	white-space: nowrap;
+	font: var(--t3) / 26px var(--sans);
 	color: var(--mute);
 }
-.store-of-run button {
-	padding: 0;
-	border: 0;
-	background: none;
-	color: var(--acc);
-	font: var(--t2) / 26px var(--mono);
-	cursor: pointer;
+.store-write > p > .what {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	color: var(--ink);
 }
-.store-of-run button:hover {
-	text-decoration: underline;
-	text-underline-offset: 3px;
+.store-write button.linked {
+	flex: none;
+	font: var(--t2) / 26px var(--mono);
+}
+.store-reading-runs summary {
+	cursor: pointer;
+	color: var(--mute);
+	font: var(--t3) / 26px var(--sans);
 }
 
-/* the steps: one thin line, a mark only where something happened */
-.store-steps {
-	display: flex;
+/* an operation at its time: a write filled, a read a ring, a miss in the warning's colour */
+.store-clock {
+	position: relative;
 	min-width: 0;
+}
+.dt-row .store-clock {
 	height: 20px;
 }
-.store-steps i {
-	position: relative;
-	flex: 1 1 0;
-	min-width: 0;
-	font-style: normal;
-}
-.dt-row .store-steps i::before {
-	content: "";
+.store-at {
 	position: absolute;
-	left: 0;
-	right: 0;
-	top: 50%;
-	height: 1px;
-	background: var(--line);
-}
-.dt-row .store-steps i:is(.m-write, .m-read, .m-miss)::after {
-	content: "";
-	position: absolute;
-	top: 4px;
-	left: 50%;
-	width: min(12px, 80%);
-	height: 12px;
-	transform: translateX(-50%);
+	top: 5px;
+	width: 10px;
+	height: 10px;
+	margin-left: -5px;
 	border-radius: 2px;
-}
-.dt-row .store-steps i.m-write::after {
 	background: var(--waiting);
 }
-.dt-row .store-steps i.m-read::after {
+.store-at:is(.read, .missed) {
 	top: 7px;
-	width: min(6px, 60%);
+	width: 6px;
 	height: 6px;
+	margin-left: -3px;
 	border-radius: 50%;
+	background: none;
 	box-shadow: inset 0 0 0 1.5px var(--waiting);
 }
-.dt-row .store-steps i.m-miss::after {
-	top: 7px;
-	width: min(6px, 60%);
-	height: 6px;
-	border-radius: 50%;
+.store-at.missed {
 	background: var(--wait);
+	box-shadow: none;
 }
-.dt-head .store-steps b {
-	display: inline-block;
-	min-width: 18px;
-	margin: 0 -9px;
-	padding: 0 3px;
-	box-sizing: border-box;
+.store-list .col-by small {
 	color: var(--faint);
-	font: var(--t1) / 20px var(--sans);
-	text-align: center;
-}
-.dt-head .store-steps i {
-	text-align: center;
+	font-size: inherit;
 }
 
 /* a namespace's reads: one fold, after what the run wrote (D1-1) */

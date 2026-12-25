@@ -176,11 +176,11 @@ test("the same calls again six minutes later: their 5 min prefixes expired", () 
 	const causes = new Map(later.calls.map((call) => [call.call, call.cause]));
 	expect(causes.get("0002")).toBe("the prefix expired");
 	expect(causes.get("0004")).toBe("the prefix expired");
-	// all it wrote was there until it expired, a write's price paid where a read's would have done
+	// all it wrote was there until it expired: told apart from what is missed
 	const last = later.calls.at(-1);
-	expect(last?.missed).toBe(last?.written ?? -1);
-	expect(last?.missedCost).toBeGreaterThan(0);
-	expect(last?.missedCost).toBeLessThan(last?.cost.dollars?.written ?? 0);
+	expect(last?.expired).toBe(last?.written ?? -1);
+	expect(last?.missed).toBeUndefined();
+	expect(later.expired?.saved).toBeGreaterThan(0);
 });
 
 test("the project's calls are read again once a run is added: the kept reading never goes stale", () => {

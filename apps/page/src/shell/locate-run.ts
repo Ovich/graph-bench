@@ -3,6 +3,7 @@
 import type { RunDetail } from "@graph-bench/contracts";
 import type { GraphPlace } from "../attention";
 import { type JsonReading, readJson } from "../lib/read-json";
+import { runPathOf } from "../lib/run-address";
 import { boundsOf, dayRangeOf, isIn } from "../runs";
 import type { RunsAsked } from "./history-place";
 
@@ -18,9 +19,7 @@ export async function locateRun(
 ): Promise<{ holder: RunHolder } | { problem: string; isGone: boolean }> {
 	let at = { graphId: place.graphId, name: place.run };
 	for (let depth = 0; depth < DEEPEST; depth++) {
-		const got = await read(
-			`/api/runs/${encodeURIComponent(at.graphId)}/${encodeURIComponent(at.name)}`,
-		);
+		const got = await read(runPathOf(at.graphId, at.name));
 		if ("problem" in got) {
 			const isGone = got.problem.startsWith("404");
 			return {

@@ -84,19 +84,36 @@ export function writeCostOf(
 	return dollarsByKindOf(usage, prices, priced.geo).written;
 }
 
-/** What reading these tokens of a call's write from the cache instead would have saved; null when not priced. */
+/** What reading these tokens of a call's write, or of those it sent uncached, instead would have saved; null when not priced. */
 export function readInsteadOf(
+	table: PriceTable,
+	call: CallRecord,
+	tokens: { written: number; plain: number },
+): number | null {
+	const cost = writeCostOf(table, call);
+	const row = table.rowOf(call.model);
+	if (cost === null || !row) return null;
+	const { tier, geo } = callCostOf(table, call);
+	const prices = tier === 2 && row.tier2 ? row.tier2 : row;
+	const read = (prices.cache_read * geo) / TOKENS_PER_PRICE;
+	const input = (prices.input * geo) / TOKENS_PER_PRICE;
+	const write = tokens.written && cost / usageOfCall(call).written;
+	return tokens.written * (write - read) + tokens.plain * (input - read);
+}
+
+/** What writing these tokens of a call for 1 h costs over writing them for 5 min; null when not priced. */
+export function longerWriteOf(
 	table: PriceTable,
 	call: CallRecord,
 	tokens: number,
 ): number | null {
-	const written = writeCostOf(table, call);
+	const { cost, tier, geo } = callCostOf(table, call);
 	const row = table.rowOf(call.model);
-	if (written === null || !row) return null;
-	const { tier, geo } = callCostOf(table, call);
+	if (cost === null || !row) return null;
 	const prices = tier === 2 && row.tier2 ? row.tier2 : row;
-	const read = (prices.cache_read * geo) / TOKENS_PER_PRICE;
-	return tokens * (written / usageOfCall(call).written - read);
+	return (
+		(tokens * (prices.write_1h - prices.write_5m) * geo) / TOKENS_PER_PRICE
+	);
 }
 
 /** What the cache changed in a call's price (the Cache tool's figures): reads saved against the input price, the write premium over it; null when not priced. */

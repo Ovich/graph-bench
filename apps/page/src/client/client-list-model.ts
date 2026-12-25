@@ -9,6 +9,8 @@ import {
 	type RangeClient,
 	type RangeRun,
 } from "@graph-bench/contracts";
+import { runOfAddress } from "../lib/run-address";
+import { matchesFilter } from "../lib/tool-page";
 
 type ListName = "in" | "out" | "output";
 
@@ -124,12 +126,6 @@ export interface RangeEventRow extends ClientListRow {
 	calledGraph?: string;
 }
 
-/** `intake/r812` in its parts; a graph's id may hold a `/`. */
-const runOfAddress = (address: string) => ({
-	graphId: address.slice(0, address.lastIndexOf("/")),
-	name: address.slice(address.lastIndexOf("/") + 1),
-});
-
 /** A run's rows with those of the runs it called, each at its time: its own input first, its own output last. */
 export function eventsOfRun(
 	run: RangeRun,
@@ -148,10 +144,12 @@ export function eventsOfRun(
 			{ ...reading, out: out.map(({ event }) => event) },
 			of,
 		);
-		const at = (row: ClientListRow, order: number) => ({
+		const at = (row: ClientListRow, order: number, seconds?: number) => ({
 			order,
 			row: {
 				...row,
+				...(seconds !== undefined &&
+					Number.isFinite(seconds) && { atSeconds: seconds }),
 				id: row.address,
 				of: { graphId: of.graphId, name: of.name },
 				...(called && { calledGraph: of.graphId }),
@@ -159,11 +157,11 @@ export function eventsOfRun(
 		});
 		return [
 			...lists.in.map((row) =>
-				at(row, called ? later : Number.NEGATIVE_INFINITY),
+				at(row, called ? later : Number.NEGATIVE_INFINITY, later),
 			),
 			...lists.out.map((row, n) => at(row, out[n]?.order ?? later)),
 			...(lists.output
-				? [at(lists.output, called ? ended : Number.POSITIVE_INFINITY)]
+				? [at(lists.output, called ? ended : Number.POSITIVE_INFINITY, ended)]
 				: []),
 		];
 	});
@@ -177,33 +175,22 @@ interface ClientFilter {
 }
 
 const payloadTextOf = (row: ClientListRow): string =>
-	JSON.stringify(row.payload ?? null).toLowerCase();
+	JSON.stringify(row.payload ?? null);
 
-export function isShown(row: ClientListRow, filter: ClientFilter): boolean {
+export function isShown(
+	row: ClientListRow & { calledGraph?: string },
+	filter: ClientFilter,
+): boolean {
 	if (filter.kinds.size > 0 && !filter.kinds.has(row.kind)) return false;
 	if (filter.mismatchOnly && row.mismatch === undefined) return false;
-	const typed = filter.query.trim().toLowerCase();
-	if (!typed) return true;
-	const own = [row.node, row.kind, row.summary, row.address]
-		.join(" ")
-		.toLowerCase();
-	return own.includes(typed) || payloadTextOf(row).includes(typed);
+	return matchesFilter(
+		filter.query,
+		`${row.calledGraph ?? ""}.${row.node}`,
+		`${row.kind} ${row.summary}`,
+		row.address,
+		payloadTextOf(row),
+	);
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-	typeof value === "object" && value !== null && !Array.isArray(value);
-
-/** What a `change` names: its `channel` field, else the payload's first key (one-design#D4). */
-export function changeTargetOf(payload: unknown): string {
-	if (!isRecord(payload)) return "—";
-	return typeof payload.channel === "string"
-		? payload.channel
-		: (Object.keys(payload)[0] ?? "—");
-}
-
-/** `+4.09s` from the run's start; "—" for an event that was replayed, with no arrival time. */
-export const offsetOf = (atSeconds: number | undefined): string =>
-	atSeconds === undefined ? "—" : `+${atSeconds.toFixed(2)}s`;
 
 /** Each row's time since the one before it in the whole list; absent after a joined row, where it is not known. */
 export function sinceBeforeOf(out: ClientListRow[]): Map<string, number> {

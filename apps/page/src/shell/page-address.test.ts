@@ -41,3 +41,9 @@ test("T127 (V2-24): the CLI's form of a version's replay is said, never silently
 			"original/r3 is the CLI's address of a version's replay: open its experiment (exp:<n>) and the version there",
 	});
 });
+
+test("a graph whose id holds a / is found with its run and its call", () => {
+	expect(addressFrom("shop/intake/r8/0003", "proj", ["shop/intake"])).toEqual({
+		goTo: { graphId: "shop/intake", run: "r8", call: "0003" },
+	});
+});

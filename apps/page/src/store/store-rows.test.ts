@@ -20,7 +20,6 @@ import {
 	sharedSegmentsOf,
 	storeCountsOf,
 	storeRowsOf,
-	storeStepsOf,
 } from "./store-rows";
 import { storeTotalsOf } from "./store-totals.fixture";
 
@@ -73,33 +72,6 @@ test("a search names no item: one row for its namespace, what it found", () => {
 	expect(search?.namespace).toEqual(["documents", "u-7f3a"]);
 	expect(search && rowWordsOf(search).text).toBe("→ 2,000 items");
 	expect(search?.key).toBeUndefined();
-});
-
-test("the step strip: a write wins over a read at the same step; a miss is its own mark", () => {
-	expect([...rowOf("bio").marks]).toEqual([
-		[1, "read"],
-		[2, "write"],
-	]);
-	const both = storeRowsOf({
-		...RUN_STORE,
-		ops: [
-			{
-				seq: 1,
-				step: 3,
-				node: "n",
-				op: "get",
-				namespace: ["a"],
-				key: "k",
-				found: 1,
-			},
-			{ seq: 2, step: 3, node: "n", op: "put", namespace: ["a"], key: "k" },
-		],
-		changes: [],
-	});
-	expect([...(both[0]?.marks ?? [])]).toEqual([[3, "write"]]);
-	expect([...rowOf("last_seen").marks]).toEqual([[4, "miss"]]);
-	// every step up to the last with a store call, those with none among them
-	expect(storeStepsOf(RUN_STORE)).toEqual([1, 2, 3, 4]);
 });
 
 test("the node that wrote it, and those that only read", () => {

@@ -30,6 +30,8 @@ export async function showGraph(page: Page, graphId: string) {
 	await expect(async () => {
 		await page.keyboard.press("Escape");
 		await page.locator("body").click({ position: { x: 5, y: 5 } });
+		// the graphs are gone through in Graph; in another view `g` opens the filter
+		await page.keyboard.press("4");
 		await page.keyboard.press("g");
 		await page
 			.getByTestId("graph-switcher-filter")

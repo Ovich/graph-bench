@@ -135,14 +135,14 @@ test("a run whose stream closed early reads ended only once its last node and fi
 		node: "planned",
 		taskId: "t-plan",
 		step: 1,
-		startedAt: "t",
+		startedAt: "2026-12-11T10:00:00Z",
 	});
 	records.tasks.add(run, {
 		namespace: "",
 		node: "section_written",
 		taskId: "t-write",
 		step: 2,
-		startedAt: "t",
+		startedAt: "2026-12-11T10:00:01Z",
 	});
 	let statusWhenHistoryRead: string | undefined;
 	const server = Bun.serve({
@@ -190,9 +190,12 @@ test("a run whose stream closed early reads ended only once its last node and fi
 		"section_written",
 		"edits_joined",
 	]);
-	expect(
-		records.tasks.list(run).every((task) => task.endedAt !== undefined),
-	).toBe(true);
+	// the history times no task: each ended with its step's checkpoint
+	expect(records.tasks.list(run).map((task) => task.endedAt)).toEqual([
+		"2026-12-11T10:00:01Z",
+		"2026-12-11T10:00:02Z",
+		"2026-12-11T10:00:03Z",
+	]);
 	records.close();
 });
 
@@ -258,9 +261,9 @@ test("show lists a node run's nodes that ran and names the pending one as its ne
 		node: "section_written",
 		taskId: "t-write",
 		step: 1,
-		startedAt: "t",
+		startedAt: "2026-12-11T10:00:00Z",
 	});
-	records.tasks.end(nodeRun, "t-write", { endedAt: "t" });
+	records.tasks.end(nodeRun, "t-write", { endedAt: "2026-12-11T10:00:01Z" });
 	// the task interrupt_after left pending: scheduled, never run
 	records.tasks.add(nodeRun, {
 		namespace: "",
@@ -339,6 +342,125 @@ test.each([
 		expect(records.activity.tail(1)[0]?.text).toBe(
 			`run editor/r1 failed: ${kept}`,
 		);
+		records.close();
+	},
+);
+
+/** A checkpoint id as LangGraph makes them: a UUID of version 6, its time in it. */
+function idAt(time: string, tail: string): string {
+	const ticks = (
+		(BigInt(Date.parse(time)) + 12_219_292_800_000n) *
+		10_000n
+	).toString(16);
+	return `${ticks.slice(0, 8)}-${ticks.slice(8, 12)}-6${ticks.slice(12)}-8000-${tail.padStart(12, "0")}`;
+}
+
+test.each([
+	["the JS server's, its checkpoints unnamed", false],
+	["the Python server's, its checkpoints' ids saying when", true],
+])(
+	"a run joined late is timed by its checkpoints, never by when its replay came: %s",
+	async (_, isNamed) => {
+		const { records } = recordsAt("gbench-run-late-");
+		const late = { ...run, byBench: false };
+		records.runs.create({
+			...late,
+			startedBy: "app",
+			startedAt: "2026-12-11T10:00:00.000Z",
+			worktree: "",
+			commit: "",
+		});
+		const at = (seconds: number) => `2026-12-11T10:00:0${seconds}.000Z`;
+		const checkpoint = (step: number, seconds: number, inside?: string) => ({
+			event: "checkpoints",
+			namespace: inside ? [inside] : [],
+			data: {
+				metadata: { step, source: "loop" },
+				next: [],
+				values: {},
+				...(isNamed
+					? {
+							config: {
+								configurable: {
+									checkpoint_id: idAt(at(seconds), inside ? "1" : "0"),
+								},
+							},
+						}
+					: {}),
+			},
+		});
+		const task = (id: string, name: string, inside?: string) => {
+			const part = { event: "tasks", namespace: inside ? [inside] : [] };
+			return [
+				{ ...part, data: { id, name, input: {} } },
+				{ ...part, data: { id, name, result: {} } },
+			];
+		};
+		const [begun, ended] = task("t-write", "section_written");
+		const inside = "section_written:t-write";
+		async function* replay() {
+			yield* [
+				checkpoint(0, 0),
+				...task("t-plan", "planned"),
+				checkpoint(1, 1),
+				begun,
+				checkpoint(0, 1, inside),
+				...task("t-in", "drafted", inside),
+				checkpoint(1, 2, inside),
+				ended,
+				checkpoint(2, 2),
+				...task("t-join", "edits_joined"),
+				checkpoint(3, 3),
+			] as never[];
+		}
+		const server = Bun.serve({
+			hostname: "127.0.0.1",
+			port: 0,
+			fetch: (request) => {
+				const path = new URL(request.url).pathname;
+				if (path.endsWith("/history")) return Response.json(history);
+				if (path.endsWith("/state")) return Response.json(history[0]);
+				return Response.json({
+					status: path.includes("/runs/") ? "success" : "idle",
+					values: {},
+					interrupts: {},
+				});
+			},
+		});
+		const followed = new FollowedRuns(
+			records,
+			() => new Date("2026-12-11T10:00:09Z"),
+		);
+		await followed.follow(
+			{ url: `http://127.0.0.1:${server.port}`, headers: {} },
+			late,
+			replay(),
+			true,
+		);
+		server.stop(true);
+		const seconds = (time?: string) =>
+			time && Date.parse(time) / 1_000 - Date.parse(at(0)) / 1_000;
+		expect(
+			records.tasks
+				.list(late)
+				.map((each) => [
+					each.node,
+					seconds(each.startedAt),
+					seconds(each.endedAt),
+				]),
+		).toEqual([
+			["planned", 0, 1],
+			["section_written", 1, 2],
+			["edits_joined", 2, 3],
+			// the history holds no subgraph's checkpoint: not before the node it ran in, and no end
+			["drafted", 1, isNamed ? 2 : undefined],
+		]);
+		expect(
+			records.checkpoints
+				.list(late)
+				.filter(({ namespace }) => !namespace)
+				.map(({ createdAt }) => seconds(createdAt)),
+		).toEqual([0, 1, 2, 3]);
 		records.close();
 	},
 );

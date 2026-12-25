@@ -2,6 +2,7 @@
 import type { CallDetail, CallRow } from "@graph-bench/contracts";
 import { useEffect, useState } from "react";
 import { readJson } from "../lib/read-json";
+import { runPathOf } from "../lib/run-address";
 import { useReadJson } from "../lib/use-read-json";
 import { OPENED_CALL_RETRY_MS } from "./consts";
 
@@ -18,10 +19,6 @@ interface RunCalls {
 	/** The opened call; absent when none is opened. */
 	opened?: OpenedCall;
 }
-
-/** A run's read API path; its calls, cost and cache are read beneath it. */
-const runPathOf = (graphId: string, runName: string) =>
-	`/api/runs/${encodeURIComponent(graphId)}/${encodeURIComponent(runName)}`;
 
 const callsPathOf = (graphId: string, runName: string) =>
 	`${runPathOf(graphId, runName)}/calls`;

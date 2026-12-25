@@ -30,6 +30,8 @@ export const REJOIN_PAUSE_MS = 1_000;
 export const HISTORY_STATES_MAX = 200;
 /** A run's stream must name its run within this long (D20, R21). */
 export const RUN_START_LIMIT_MS = 15_000;
+/** How long a start waits for what the server says of the run it just made. */
+export const RUN_FACTS_LIMIT_MS = 1_000;
 /** The records' meta key, per server URL, of when its threads were last looked at: one that moved since is looked at (D19, R17). */
 export const OBSERVED_SINCE_KEY = "observed_since:";
 /** The sprint that builds each later form of `show` (the roadmap: gb-cost-cache 4); none left after sprint 6 but the lens. */
@@ -40,6 +42,8 @@ export const SPRINT_OF_FORM: Record<string, number> = {
 export const SHOW_MAX_EXAMPLE = 500;
 /** A join's replay arrives at once: a part this long after the one before is live again (calls#D3, T14). */
 export const REPLAY_GAP_MS = 250;
+/** A version 6 UUID counts from the Gregorian calendar's first day. */
+export const MS_FROM_1582_TO_1970 = 12_219_292_800_000;
 /** The records folder's input skeletons, one per graph (fixes#D7). */
 export const EXAMPLES_DIR = "examples";
 /** A thread's history read whole at a run's end, a page at a time (graph-bench-state#D1). */

@@ -50,11 +50,3 @@ export function usePageTool(
 	}, []);
 	return [tool, setTool];
 }
-
-/** The views not yet drawn over a range. */
-const ONE_RUN_TOOLS = ["graph", "cost", "cache"] as const;
-export type OneRunTool = (typeof ONE_RUN_TOOLS)[number];
-export const isOverRange = (
-	tool: PageTool,
-): tool is Exclude<PageTool, OneRunTool> =>
-	!(ONE_RUN_TOOLS as readonly PageTool[]).includes(tool);

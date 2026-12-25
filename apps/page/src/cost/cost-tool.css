@@ -1,20 +1,23 @@
 .cost-list .dt-head,
 .cost-list .dt-row {
-	grid-template-columns: 12px var(--name) minmax(220px, 1fr) 66px 40px;
-	column-gap: 12px;
+	grid-template-columns: 36px var(--name) minmax(0, 1fr) 72px 48px;
+	column-gap: 14px;
 }
-.cost-list {
-	/* a child row's number sits under its node's name */
-	--child: 0;
+.cost-list.node-list .dt-head,
+.cost-list.node-list .dt-row {
+	grid-template-columns: 12px var(--name) minmax(0, 1fr) 72px 48px;
 }
 /* beside a wide pane the share goes: the bars draw it */
 @container list (max-width: 520px) {
 	.cost-list .dt-head,
 	.cost-list .dt-row {
-		grid-template-columns: 12px var(--name) minmax(90px, 1fr) 66px;
+		grid-template-columns: 36px var(--name) minmax(0, 1fr) 72px;
 	}
-	.cost-list .dt-head > :nth-child(5),
-	.cost-list .dt-row > :nth-child(5) {
+	.cost-list.node-list .dt-head,
+	.cost-list.node-list .dt-row {
+		grid-template-columns: 12px var(--name) minmax(0, 1fr) 72px;
+	}
+	.cost-list .cost-share {
 		display: none;
 	}
 }
@@ -22,7 +25,7 @@
 	display: flex;
 	flex-wrap: wrap;
 	gap: 8px 34px;
-	margin: 2px 0 12px;
+	margin: 2px 20px 12px;
 }
 .kinds dt {
 	display: flex;
@@ -60,7 +63,7 @@
 	line-height: 16px;
 }
 .coststrip {
-	margin: 0 0 6px;
+	margin: 0 20px 6px;
 	min-width: 0;
 	user-select: none;
 }
@@ -111,38 +114,15 @@
 	flex-basis: 0;
 	min-width: 1px;
 }
-.cost-node .namecell code {
-	font-weight: 600;
-}
-.cost-call .kindbar {
+.cost-call.child .kindbar {
 	padding: 3px 0;
 }
-.cost-call .kindbar > span {
+.cost-call.child .kindbar > span {
 	height: 8px;
 }
-.cost-call > .r {
+.cost-call.child > .r,
+.cost-call > .cost-share {
 	color: var(--mute);
-}
-.cost-of-call {
-	display: flex;
-	gap: 12px;
-	align-items: baseline;
-	overflow: hidden;
-	white-space: nowrap;
-}
-.cost-rest {
-	display: block;
-	margin: 2px 0 6px 16px;
-	padding: 2px 0;
-	border: 0;
-	background: none;
-	color: var(--faint);
-	font: var(--t2) var(--sans);
-	cursor: pointer;
-}
-.cost-rest:hover {
-	color: var(--ink);
-	text-decoration: underline;
 }
 .costof {
 	padding: 14px 18px 2px;

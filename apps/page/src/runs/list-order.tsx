@@ -1,5 +1,18 @@
 // Two buttons, one pressed: the order a view lists its rows in.
 import "./list-order.css";
+import type { RunsPlace } from "./runs-place";
+
+/** The order the view shown lists in, and how to ask for another: its address says it, the first of `orders` being said by none. */
+export function orderIn<Order extends string>(
+	place: Pick<RunsPlace, "order" | "onOrder">,
+	orders: { order: Order }[],
+): [Order, (order: Order) => void] {
+	const first = orders[0]?.order as Order;
+	return [
+		orders.find(({ order }) => order === place.order)?.order ?? first,
+		(order) => place.onOrder(order === first ? undefined : order),
+	];
+}
 
 export function ListOrder<Order extends string>(props: {
 	orders: { order: Order; words: string; title: string }[];

@@ -9,6 +9,7 @@ import type {
 	ChannelSchemaItem,
 	ClientReading,
 	DollarsByKind,
+	ExpiredCache,
 	MismatchItem,
 	NodeCost,
 	RankedChange,
@@ -275,6 +276,8 @@ export interface RangeCacheNode {
 	plain: number;
 	/** Its calls' `missed` together. */
 	missed: number;
+	/** One of them is split by characters, not counted. */
+	missedIsEstimate?: true;
 	/** Their `missedCost`; null when none is priced. */
 	missedCost: number | null;
 	cost: number | null;
@@ -286,6 +289,8 @@ export interface RangeCacheTotals
 			CacheRun,
 			"share" | "read" | "written" | "plain" | "saved" | "onWrites"
 		> {
+	/** Of the range's calls together, a beginning's dearer write deducted once; absent with none. */
+	expired?: ExpiredCache;
 	/** The most dollars missed first. */
 	perNode: RangeCacheNode[];
 }
@@ -322,8 +327,10 @@ export interface RangeGraphNode {
 	/** Of those, the ones with a task that failed there. */
 	failed: number;
 	calls: number;
-	/** Its tasks' time together, or its calls' where no task was recorded; null when neither has one. */
+	/** Its tasks' time together, or its calls' where no task was timed; null when neither has one. */
 	ms: number | null;
+	/** Of `runs`, the ones with no time of it known: in no `ms`. */
+	untimed: number;
 	cost: number | null;
 	dollars?: DollarsByKind;
 	storeOps: number;

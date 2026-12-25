@@ -1,38 +1,9 @@
-// The list while something opened from it is shown beside it or under it: whether the run needs its strip is decided from
-// the list as it is closed, so opening never moves it; the opened row is brought into view once the layout has settled,
-// a row of context around it; closing puts the list back where it was and the focus on the row.
-import {
-	type RefObject,
-	useEffect,
-	useLayoutEffect,
-	useRef,
-	useState,
-} from "react";
+// The list while something opened from it is shown beside it or under it: the opened row is brought into view once the
+// layout has settled, a row of context around it; closing puts the list back where it was and the focus on the row.
+import { type RefObject, useEffect, useRef } from "react";
 
 const ROW = 26;
 const FRAMES_MAX = 20;
-
-/** Whether the rows overflow the list with nothing opened. */
-export function useOverflowsClosed(
-	scroller: RefObject<HTMLElement | null>,
-	rowCount: number,
-	otherHeight: number,
-): boolean {
-	const [overflows, setOverflows] = useState(
-		rowCount * ROW > (globalThis.innerHeight ?? Number.POSITIVE_INFINITY),
-	);
-	useLayoutEffect(() => {
-		const box = scroller.current?.closest<HTMLElement>(".splitbox");
-		if (!box) return;
-		const measure = () =>
-			setOverflows(rowCount * ROW + otherHeight > box.clientHeight);
-		measure();
-		const resized = new ResizeObserver(measure);
-		resized.observe(box);
-		return () => resized.disconnect();
-	}, [scroller, rowCount, otherHeight]);
-	return overflows;
-}
 
 export function useOpenedRow(
 	scroller: RefObject<HTMLElement | null>,

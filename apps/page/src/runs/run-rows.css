@@ -2,6 +2,10 @@
 	position: relative;
 	margin: 0 -8px;
 }
+.run-rows .dt-head {
+	/* over the runs' own lines */
+	z-index: 3;
+}
 .run-part,
 .run-row {
 	position: absolute;
@@ -15,7 +19,8 @@
 .run-div {
 	position: sticky;
 	top: var(--run-head, 28px);
-	z-index: 1;
+	/* over the rows and what is drawn in them */
+	z-index: 2;
 	display: grid;
 	grid-template-columns: var(--run-when, 54px) var(--run-name, 212px) max-content max-content minmax(
 			0,
@@ -92,7 +97,13 @@
 .run-div-says > * {
 	flex: none;
 }
-/* the error alone gives way: its whole is in the pane */
+/* what the view says of it gives way first, then the error, whose whole is in the pane */
+.run-div-says > .run-says {
+	flex: 0 1000 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
 .run-div-says > .stands-err:not(:first-child) {
 	flex: 0 1 auto;
 	min-width: 0;

@@ -31,3 +31,35 @@ test("an edge to a node whose box is not drawn is left out, not refused by the l
 	expect(layout.nodes.map((node) => node.id)).toEqual(["plan"]);
 	expect(layout.edges).toEqual([]);
 });
+
+test("a loop is drawn from the start down: the step it goes to stands under the one that sends it there", async () => {
+	const nodeOf = (id: string) => ({
+		id,
+		label: id,
+		isSubgraph: false,
+		isTerminal: id.startsWith("__"),
+		fromRun: false,
+	});
+	const edge = (source: string, target: string) => ({
+		source,
+		target,
+		conditional: false,
+	});
+	const { nodes } = await layoutOf(
+		{
+			nodes: ["__start__", "tools", "agent", "__end__"].map(nodeOf),
+			edges: [
+				edge("tools", "agent"),
+				edge("__start__", "agent"),
+				edge("agent", "tools"),
+				edge("agent", "__end__"),
+			],
+			stale: [],
+		},
+		null,
+	);
+	const top = (id: string) => nodes.find((node) => node.id === id)?.y ?? 0;
+	expect(top("__start__")).toBeLessThan(top("agent"));
+	expect(top("agent")).toBeLessThan(top("tools"));
+	expect(top("agent")).toBeLessThan(top("__end__"));
+});

@@ -9,7 +9,9 @@ import {
 } from "@graph-bench/contracts";
 import type { RecordsReader, RunFacts } from "../records";
 
-type RunNode = Omit<RangeGraphNode, "runs" | "failed"> & { failed: boolean };
+type RunNode = Omit<RangeGraphNode, "runs" | "failed" | "untimed"> & {
+	failed: boolean;
+};
 
 /** One run of a graph, as its nodes tell it. */
 export interface GraphRun {
@@ -71,7 +73,8 @@ export function graphRunOf(
 	for (const task of tasks) {
 		const node = of(idOf(task.namespace, task.node));
 		node.failed ||= task.error !== undefined;
-		if (!task.endedAt) continue;
+		// the time of a step several shared is none of them's
+		if (!task.endedAt || task.isStepTime) continue;
 		timed.add(node.node);
 		node.ms = add(
 			node.ms,
@@ -122,6 +125,7 @@ export function graphSumsOf(
 					failed: 0,
 					calls: 0,
 					ms: null,
+					untimed: 0,
 					cost: null,
 					storeOps: 0,
 					writes: 0,
@@ -133,6 +137,7 @@ export function graphSumsOf(
 				sum.failed += each.failed ? 1 : 0;
 				sum.calls += each.calls;
 				sum.ms = add(sum.ms, each.ms);
+				sum.untimed += each.ms === null ? 1 : 0;
 				sum.cost = add(sum.cost, each.cost);
 				if (each.dollars) sum.dollars = addDollars(sum.dollars, each.dollars);
 				sum.storeOps += each.storeOps;
