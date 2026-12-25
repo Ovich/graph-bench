@@ -211,6 +211,8 @@ export interface OverviewVersion {
 	against?: string;
 	/** Judged, and not by the questions in force: it can't be the best. */
 	earlierQuestions?: true;
+	/** The cases its result was judged on whose line was taken out of the file since, by name: counted nowhere. */
+	judgedTakenOut?: string[];
 	/** The original's alone: itself against itself, each question with its `spread`. */
 	itself?: OverviewVerdict[];
 	/** It is being replayed, or was, and no judge said anything of it yet: its cases can be read. */
@@ -337,17 +339,17 @@ export interface OverviewExperiment extends ExperimentLine {
 	toLabel?: number;
 }
 
-/** A served graph's cases kept, the pool an experiment chooses from (store-capture §3a). */
+/** A served graph's runs that can fill a case (store-capture §3a). */
 export interface PoolGraph {
 	graph: string;
-	/** Entries: an identical input with an identical seed is one, so a graph's runs can be more. */
+	/** How many, each run counted. */
 	kept: number;
 	/** How many came from the app (`gbench record <app command>`), how many through a graph server, how many from
 	 * `run --seed`, when any (T83). */
 	from: { app: number; server: number; seeded?: number };
 	/** The served graph it ran inside, for one only ever invoked nested. */
 	inside?: string;
-	/** By tag key, each value with how many entries carry it; `{}` with no tags program (CLI decision 8). */
+	/** By tag key, each value with how many of them carry it; `{}` with no tags program (CLI decision 8). */
 	tags: Record<string, Record<string, number>>;
 	lastKept?: string;
 	/** T51: none kept while it has runs: how many, and why none became a case. */

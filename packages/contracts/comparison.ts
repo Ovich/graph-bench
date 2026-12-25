@@ -198,6 +198,10 @@ const missingWords = ({
 export const missingText = ({ who, ...each }: MissingCases): string =>
 	`${who}: ${missingWords(each)}`;
 
+/** `2 judged cases taken out of the list: third-late-parcel, gift-wrap`: the CLI's words and the page's. */
+export const judgedTakenOutWords = (names: readonly string[]): string =>
+	`${names.length} judged case${names.length === 1 ? "" : "s"} taken out of the list: ${names.join(", ")}`;
+
 /** A case whose check passed more often before than now: `3/3` of its samples, then `0/3`. */
 export interface FailsNow {
 	case: string;
@@ -308,6 +312,9 @@ export interface ComparisonState {
 	threads: number;
 	/** Those of them picked by name. */
 	picked?: string[];
+	/** The cases judged in it whose line was taken out of the experiment's file since, by name: counted nowhere. What is
+	 * left was then chosen after the verdict, and `byChance` is absent. */
+	judgedTakenOut?: string[];
 	files: JudgeFileState[];
 	verdicts: CriterionVerdict[];
 	/** The number of the rubric that judged it, and of the one in force: never read again under another. */
@@ -319,7 +326,8 @@ export interface ComparisonState {
 	judging?: number;
 	/** The versions tried when it was drawn, the original aside, and those tried since: an earlier verdict is never read again. */
 	tried: number;
-	/** How often one of them, no better, reads better on a criterion by chance: `1 in 13`; none where it confirms. */
+	/** How often one of them, no better, reads better on a criterion by chance: `1 in 13`; none where it confirms, nor where
+	 * judged cases were taken out. */
 	byChance?: string;
 	triedSince?: number;
 	/** Where it confirms: which look at its cases this was, and the other experiments that had looked. */
