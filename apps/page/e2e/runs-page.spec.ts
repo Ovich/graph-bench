@@ -307,6 +307,9 @@ for (let n = 2; n <= 170; n++) addRun("intake", "r" + n, new Date(Date.parse(day
 		await new Promise((done) => setTimeout(done, HELD_MS));
 		await route.continue().catch(() => undefined);
 	});
+	// the filter typed is in the address: gone from it before the page is loaded again
+	await filter.fill("");
+	await expect(page).not.toHaveURL(/filter=/);
 	await page.reload();
 	await expect(page.getByTestId("call-row").first()).toBeVisible();
 	parts.length = 0;

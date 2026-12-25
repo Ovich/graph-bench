@@ -157,7 +157,11 @@ export function GraphScreen(props: {
 							graphId={graphId}
 							served={structure.served}
 							{...(structure.problem && {
-								notDrawn: notDrawnWordsOf(structure.problem, isApp),
+								notDrawn: notDrawnWordsOf(
+									structure.problem,
+									isApp,
+									shownGraph?.state,
+								),
 							})}
 							run={at && picked.run}
 							picked={at?.run}
@@ -195,10 +199,17 @@ const filterOf = (view: StepView, node: string): string =>
 		: (node.split(":").at(-1) ?? node);
 
 /** Why there is no drawing; the runs stay readable beside it. */
-const notDrawnWordsOf = (problem: string, isApp: boolean): string =>
-	isApp
-		? "No definition of this graph was kept yet: the next run of it by your app keeps it, and it is drawn here."
-		: `The graph's definition can't be read now: ${problem.trim().replace(/\.$/, "")}.`;
+function notDrawnWordsOf(
+	problem: string,
+	isApp: boolean,
+	state: GraphServingState | undefined,
+): string {
+	if (state === "not-attached")
+		return "The graph is drawn once its server is attached.";
+	if (isApp)
+		return "No definition of this graph was kept yet: the next run of it by your app keeps it, and it is drawn here.";
+	return `The graph's definition can't be read now: ${problem.trim().replace(/\.$/, "")}.`;
+}
 
 function ServerBanner(props: Parameters<typeof graphBannerOf>[0]) {
 	const banner = graphBannerOf(props);
