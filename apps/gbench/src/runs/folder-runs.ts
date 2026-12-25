@@ -44,6 +44,7 @@ import {
 	HISTORY_STATES_MAX,
 	MOVED_THREADS_PAGE,
 	OBSERVED_SINCE_KEY,
+	RUN_FACTS_LIMIT_MS,
 	RUN_START_LIMIT_MS,
 	RUNS_SCAN_MAX,
 } from "./consts";
@@ -140,6 +141,7 @@ export class FolderRuns {
 		},
 	): Promise<{ costCounted?: Promise<void> }> {
 		const iterator = stream[Symbol.asyncIterator]();
+		const askedAt = this.context.clock().getTime();
 		// read while the server answers, so the instance is never held by it (T38)
 		const commit = commitOfSoon(this.context.folder);
 		const first = await Promise.race([
@@ -164,7 +166,13 @@ export class FolderRuns {
 		if (this.records.recordings.current() === undefined) {
 			return { costCounted: this.countUnkept(run.graphId, iterator) };
 		}
+		const answeredAt = this.context.clock().getTime();
+		const createdAt = await createdAtOf(server, run.threadId, runId);
 		this.records.runs.create({
+			// between the asking and the answer, where the two clocks differ: its parts are timed by the bench's
+			startedAt: new Date(
+				Math.min(Math.max(createdAt ?? answeredAt, askedAt), answeredAt),
+			).toISOString(),
 			graphId: run.graphId,
 			name: run.name,
 			threadId: run.threadId,
@@ -587,6 +595,9 @@ export class FolderRuns {
 			runId: run.run_id,
 			startedBy,
 			byBench: Boolean(adopted),
+			...(run.created_at
+				? { startedAt: new Date(run.created_at).toISOString() }
+				: {}),
 			input: (run.kwargs as { input?: unknown } | undefined)?.input,
 			// the checkout its server is attached from, as it was when the run came in: what the app is taken to run on
 			// (runs-cases-waves, rule 11)
@@ -655,6 +666,19 @@ export class FolderRuns {
 				startedAt: next.createdAt ?? this.context.clock().toISOString(),
 			});
 	}
+}
+
+/** When the server made the run; undefined where it does not say, or not soon. */
+async function createdAtOf(
+	server: ServerConnection,
+	threadId: string,
+	runId: string,
+): Promise<number | undefined> {
+	const run = await Promise.race([
+		ServerRuns.get(server, threadId, runId).catch(() => undefined),
+		Bun.sleep(RUN_FACTS_LIMIT_MS).then(() => undefined),
+	]);
+	return run?.created_at ? Date.parse(run.created_at) || undefined : undefined;
 }
 
 /** Names given out, recorded or not yet: a bench run waits on its stream before its row exists, while the observer names outside runs. */

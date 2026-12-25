@@ -17,7 +17,15 @@ type Mode = "slow" | "hold";
 /** What the server holds; it outlives a restart only when the test keeps it. */
 interface Held {
 	threads: Set<string>;
-	runs: Map<string, { thread_id: string; status: string; metadata?: unknown }>;
+	runs: Map<
+		string,
+		{
+			thread_id: string;
+			status: string;
+			metadata?: unknown;
+			created_at?: string;
+		}
+	>;
 	created?: string;
 }
 
@@ -72,7 +80,11 @@ function faultyServer(
 				if (under === "history") return Response.json([]);
 				if (runId === "stream") {
 					const made = crypto.randomUUID();
-					held.runs.set(made, { thread_id: id, status: "running" });
+					held.runs.set(made, {
+						thread_id: id,
+						status: "running",
+						created_at: now(),
+					});
 					return new Response(
 						new ReadableStream({
 							async start(controller) {
@@ -107,7 +119,7 @@ function faultyServer(
 						? Response.json({
 								run_id: runId,
 								...run,
-								created_at: held.created ?? now(),
+								created_at: held.created ?? run.created_at ?? now(),
 								updated_at: now(),
 							})
 						: new Response("no run", { status: 404 });
@@ -183,6 +195,20 @@ test("a slow-starting run is recorded from its Content-Location before its first
 	expect(server.held.runs.has(recorded?.runId ?? "")).toBe(true);
 	expect(recorded?.status).toBe("running");
 }, 5_000);
+
+test("a run starts when its server says it made it; by a clock gone wrong, when it was asked for", async () => {
+	const server = faultyServer("hold");
+	servers.push(server);
+	const { records, runs } = runsOn(server.url);
+	const first = records.runs.get(await runs.start("g", {}, {}));
+	expect(first?.startedAt).toBe(
+		server.held.runs.get(first?.runId ?? "")?.created_at ?? "none",
+	);
+	server.held.created = new Date(Date.now() - 60_000).toISOString();
+	const askedAt = Date.now();
+	const second = records.runs.get(await runs.start("g", {}, {}));
+	expect(Date.parse(second?.startedAt ?? "")).toBeGreaterThanOrEqual(askedAt);
+});
 
 test("a server restarted mid-run, its thread lost, leaves the run unknown, never success", async () => {
 	const server = faultyServer("hold");
