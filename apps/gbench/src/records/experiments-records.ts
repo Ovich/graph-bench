@@ -13,7 +13,7 @@ export interface Wave {
 	at: string;
 	cases: string[];
 	replays: number;
-	/** Named one by one, not counted from the order. */
+	/** Named one by one, not counted from the list. */
 	picked?: true;
 }
 
@@ -97,6 +97,90 @@ const experimentOf = (row: Row): ExperimentRecord => ({
 	...(row.ended === null ? {} : { ended: row.ended }),
 });
 
+/** The names an experiment's file lists, in its order; none where the records are older than lists and were not brought up. */
+export function listedIn({
+	cases,
+}: Pick<ExperimentFile, "cases">): string[] | undefined {
+	// `cases: { from: … }`: what a reader finds in the records of a project not opened since
+	const { from } = cases as { from?: unknown };
+	return typeof from === "string" || Array.isArray(from)
+		? undefined
+		: Object.keys(cases);
+}
+
+/** Whether a case counts in an experiment: its line stands in the file. One taken out keeps what it has, counted nowhere. */
+export function isListedIn(
+	read: Pick<ExperimentFile, "cases">,
+): (name: string) => boolean {
+	const names = listedIn(read);
+	const listed = new Set(names);
+	return (name) => !names || listed.has(name);
+}
+
+/** The same, of an experiment by its number. */
+export function isListedOf(
+	database: Database,
+	n: number,
+): (name: string) => boolean {
+	const row = database
+		.query<{ cases: string }, [number]>(
+			"SELECT json_extract(setup, '$.file.read.cases') AS cases FROM experiments WHERE n = ?",
+		)
+		.get(n);
+	return row
+		? isListedIn({ cases: JSON.parse(row.cases ?? "{}") })
+		: () => true;
+}
+
+/**
+ * The experiments made while a graph's runs were its cases (`cases: { from: … }`), each given its list, once: the cases a
+ * version was asked to run on or ran on, under the names they had, in the order they were recorded.
+ */
+export function casesListedOnce(database: Database): void {
+	const older = database
+		.query<{ n: number; setup: string }, []>(
+			"SELECT n, setup FROM experiments WHERE json_type(setup, '$.file.read.cases.from') IN ('text', 'array')",
+		)
+		.all();
+	if (!older.length) return;
+	database.transaction(() => {
+		for (const { n, setup: text } of older) {
+			const setup = JSON.parse(text) as ExperimentSetup;
+			const ran = database
+				.query<{ name: string }, [number]>(
+					"SELECT DISTINCT case_name AS name FROM experiment_samples WHERE experiment = ?",
+				)
+				.all(n)
+				.map(({ name }) => name);
+			const asked = Object.values(setup.asked ?? {}).flatMap(
+				({ waves, confirm = [] }) =>
+					[...waves, ...confirm].flatMap(({ cases }) => cases),
+			);
+			const { graph, step = graph } = setup.file.read.workOn;
+			const cases = [...new Set([...ran, ...asked])]
+				.flatMap((name) => {
+					const its = database
+						.query<
+							{ run: string; startedAt: string },
+							[string, string, string]
+						>(
+							"SELECT source_run AS run, started_at AS startedAt FROM cases WHERE graph_id = ? AND node = ? AND name = ?",
+						)
+						.get(graph, step, name);
+					return its ? [{ name, ...its }] : [];
+				})
+				.sort((one, other) => one.startedAt.localeCompare(other.startedAt));
+			setup.file.read.cases = Object.fromEntries(
+				cases.map(({ name, run }) => [name, { run: `${graph}/${run}` }]),
+			);
+			database.run("UPDATE experiments SET setup = ? WHERE n = ?", [
+				JSON.stringify(setup),
+				n,
+			]);
+		}
+	})();
+}
+
 const heldOf = (row: HeldRow): HeldSample => ({
 	caseName: row.case_name,
 	version: row.version,
@@ -105,6 +189,13 @@ const heldOf = (row: HeldRow): HeldSample => ({
 });
 
 export function experimentReadsOf(database: Database) {
+	const heldEver = (n: number): HeldSample[] =>
+		database
+			.query<HeldRow, [number]>(
+				"SELECT case_name, version, k, sample_id FROM experiment_samples WHERE experiment = ? ORDER BY case_name, version, k",
+			)
+			.all(n)
+			.map(heldOf);
 	return {
 		experiments: {
 			get: (n: number): ExperimentRecord | undefined => {
@@ -135,14 +226,13 @@ export function experimentReadsOf(database: Database) {
 					.get();
 				return row ? experimentOf(row) : undefined;
 			},
-			/** The samples its rounds hold, by case, version and k. */
-			held: (n: number): HeldSample[] =>
-				database
-					.query<HeldRow, [number]>(
-						"SELECT case_name, version, k, sample_id FROM experiment_samples WHERE experiment = ? ORDER BY case_name, version, k",
-					)
-					.all(n)
-					.map(heldOf),
+			/** The samples its rounds hold of the cases on its list, by case, version and k. */
+			held: (n: number): HeldSample[] => {
+				const isListed = isListedOf(database, n);
+				return heldEver(n).filter(({ caseName }) => isListed(caseName));
+			},
+			/** Those of a case taken out of the list too: what was paid, and the numbers its replays took. */
+			heldEver,
 			/** The names of the versions its rounds hold a sample of, those only looked at (`--only`) included. */
 			heldVersions: (n: number): string[] =>
 				database

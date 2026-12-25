@@ -39,12 +39,12 @@ const at = new Date().toISOString();
 function writeExperiment() {
 	const caseNames = Array.from({ length: CASES }, (_, k) => `c${k + 1}`);
 	for (const [k, name] of caseNames.entries())
-		records.cases.add({
+		records.cases.fill({
 			name,
 			graph: "agent_js",
 			node: "callModel",
 			namespace: "",
-			sourceRun: "ok",
+			sourceRun: `run-${name}`,
 			taskId: `t-${name}`,
 			step: k + 1,
 			input: { messages: [{ type: "human", content: `case ${name}` }] },
@@ -76,7 +76,7 @@ function writeExperiment() {
 	const read = {
 		see: "plainer",
 		workOn: { graph: "agent_js", step: "callModel" },
-		cases: { from: "recording:1" },
+		cases: Object.fromEntries(caseNames.map((name) => [name, {}])),
 		better: asked,
 		mustNotWorsen: [],
 		mayPayFor: [],

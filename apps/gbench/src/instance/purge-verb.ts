@@ -141,7 +141,7 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 };
 
 /**
- * `purge --older-than <dur>` (index slice #1242 §5.2): the recordings ended before the cutoff, in three steps. Select;
+ * `purge --older-than <dur>` (index slice #1242 §5.2): the runs ended before the cutoff, each by its own age, in three steps. Select;
  * then the files, best-effort (the captured calls of their runs and the lab folders, a file that cannot go named with
  * why); then the rows in one transaction, swept and reclaimed. The files go first, so a captured call can be gone while
  * its run's rows stay if the delete fails.
@@ -157,7 +157,7 @@ function purgedOlderThan(
 		return refused(
 			context,
 			"purge",
-			"--older-than takes no target and no --all: it purges this project's recordings older than the age",
+			"--older-than takes no target and no --all: it purges this project's runs older than the age",
 			[olderThanFill()],
 		);
 	const ms = typeof olderThan === "string" ? parseOlderThan(olderThan) : null;
@@ -172,9 +172,7 @@ function purgedOlderThan(
 	sayUpgradeCopies(context);
 	const home = records.project.recordsFolder;
 	const bytesBefore = folderSize(home);
-	const selected = records.recordingsBefore(
-		new Date(context.clock().getTime() - ms),
-	);
+	const selected = records.runsBefore(new Date(context.clock().getTime() - ms));
 	const notRemoved: PurgeOlderData["notRemoved"] = [];
 	// T93: the budget's count before anything goes, its captured calls included
 	const spent = spendingOf(records)?.spent;
@@ -201,13 +199,14 @@ function purgedOlderThan(
 				why: error instanceof Error ? error.message : String(error),
 			});
 		}
-	const deleted = records.deleteRecordings(selected.recordingIds);
+	const deleted = records.deleteRuns(selected.runs);
 	countPurged(records, spent);
 	Lab.forgetGone(records);
 	const bytesAfter = folderSize(home);
 	const data: PurgeOlderData = {
 		olderThan,
 		...deleted,
+		kept: selected.kept,
 		bytesBefore,
 		bytesAfter,
 		notRemoved,
@@ -217,11 +216,16 @@ function purgedOlderThan(
 		context,
 		"purge",
 		[
-			deleted.recordings === 0
-				? `nothing older than ${olderThan}: no recording ended before it`
-				: `removed ${plural(deleted.recordings, "recording")} (${plural(deleted.runs, "run")}, ${plural(deleted.labs, "lab")}) older than ${olderThan} · freed ${megabytes(freed)}`,
+			deleted.runs === 0
+				? `nothing older than ${olderThan} to remove`
+				: `removed ${plural(deleted.runs, "run")} and ${plural(deleted.labs, "lab")} older than ${olderThan} · freed ${megabytes(freed)}`,
+			...(selected.kept
+				? [
+						`kept ${plural(selected.kept, "run")} as old: ${selected.kept === 1 ? "it fills" : "each fills"} a case`,
+					]
+				: []),
 			// said only when something went (V1-43)
-			...(deleted.recordings === 0
+			...(deleted.runs === 0
 				? []
 				: [
 						"the files go first, best-effort, then the rows: a file that could not go is named below",

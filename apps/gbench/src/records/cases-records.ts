@@ -1,4 +1,5 @@
-// The project's cases in the records (node-replay#D4): one recorded node input each. What a case is for is `cases/`'s;
+// The project's cases in the records (node-replay#D4): one recorded node input each, under the name an experiment's file
+// gave it, which is its graph's. What a case is for is `cases/`'s;
 // this is only its rows. JSON kept as text, read back whole.
 import type { Database } from "bun:sqlite";
 import type { ReplaySeedFile } from "@graph-bench/contracts";
@@ -23,7 +24,7 @@ export interface CaseRecord {
 	/** `""` at the top level, `<parent>:<task id>` one subgraph level down, each level more after a `|`. */
 	namespace: string;
 	sourceRun: string;
-	/** The conversation the run was a turn of; none when it had none. */
+	/** The thread of the run; none when it had none. */
 	thread?: string;
 	taskId: string;
 	step: number;
@@ -95,43 +96,51 @@ const caseOf = (row: Row): CaseRecord => ({
 	...(row.group_tag ? { group: row.group_tag } : {}),
 });
 
+/**
+ * The cases of records made when a name was the project's, and an input had one name: keyed by their graph and its step from
+ * here on. Run once the tables are there, before what marks their writes.
+ */
+export function casesKeyedByGraph(
+	database: Database,
+	casesTable: string,
+): void {
+	const columns = database
+		.query<{ name: string; pk: number }, []>("PRAGMA table_info(cases)")
+		.all();
+	if (columns.filter(({ pk }) => pk).length > 1) return;
+	const kept = columns.map(({ name }) => name).join(", ");
+	database.transaction(() => {
+		database.run("ALTER TABLE cases RENAME TO cases_by_name");
+		database.run(casesTable);
+		database.run(
+			`INSERT INTO cases (${kept}) SELECT ${kept} FROM cases_by_name ORDER BY rowid`,
+		);
+		database.run("DROP TABLE cases_by_name");
+	})();
+}
+
 export function caseReadsOf(database: Database) {
 	return {
 		cases: {
-			get: (name: string): CaseRecord | undefined => {
+			/** The case of this name on what an experiment works on: a name is its graph's, its input the step's (runs-page, Cases are named). */
+			get: (experiment: number, name: string): CaseRecord | undefined => {
 				const row = database
-					.query<Row, [string]>("SELECT * FROM cases WHERE name = ?")
-					.get(name);
-				return row ? caseOf(row) : undefined;
-			},
-			/** The case of one recorded task, when it was made already. */
-			ofTask: (
-				graph: string,
-				sourceRun: string,
-				taskId: string,
-			): CaseRecord | undefined => {
-				const row = database
-					.query<Row, [string, string, string]>(
-						"SELECT * FROM cases WHERE graph_id = ? AND source_run = ? AND task_id = ?",
+					.query<Row, [number, string]>(
+						`SELECT c.* FROM experiments e JOIN cases c ON c.graph_id = json_extract(e.setup, '$.file.read.workOn.graph')
+							AND c.node = COALESCE(json_extract(e.setup, '$.file.read.workOn.step'), c.graph_id)
+						WHERE e.n = ? AND c.name = ?`,
 					)
-					.get(graph, sourceRun, taskId);
+					.get(experiment, name);
 				return row ? caseOf(row) : undefined;
 			},
-			/** Every case there is, by its name and where it comes from, nothing of it parsed. */
-			names: (): {
-				name: string;
-				graph: string;
-				sourceRun: string;
-				taskId: string;
-			}[] =>
+			/** What a graph's case of this name was filled with: a row for each of its steps an experiment worked on. */
+			ofGraph: (graph: string, name: string): CaseRecord[] =>
 				database
-					.query<
-						{ name: string; graph: string; sourceRun: string; taskId: string },
-						[]
-					>(
-						"SELECT name, graph_id AS graph, source_run AS sourceRun, task_id AS taskId FROM cases",
+					.query<Row, [string, string]>(
+						"SELECT * FROM cases WHERE graph_id = ? AND name = ? ORDER BY added",
 					)
-					.all(),
+					.all(graph, name)
+					.map(caseOf),
 			/** Oldest first. */
 			list: (): CaseRecord[] =>
 				database
@@ -147,9 +156,15 @@ export function caseWritesOf(database: Database, now: () => string) {
 	return {
 		cases: {
 			...reads.cases,
-			add: (made: Omit<CaseRecord, "added">) => {
+			/** A case filled, or filled anew. */
+			fill: (made: Omit<CaseRecord, "added">) => {
+				// another run fills it on every step of the graph
 				database.run(
-					`INSERT INTO cases (name, graph_id, node, namespace, source_run, task_id, step, input, as_node, parent,
+					"DELETE FROM cases WHERE graph_id = ? AND name = ? AND source_run <> ?",
+					[made.graph, made.name, made.sourceRun],
+				);
+				database.run(
+					`INSERT OR REPLACE INTO cases (name, graph_id, node, namespace, source_run, task_id, step, input, as_node, parent,
 					 configurable, started_at, calls, added, thread_id, seed, group_tag, recursion_limit) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 					[
 						made.name,

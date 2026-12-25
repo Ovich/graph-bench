@@ -22,8 +22,8 @@ import {
 	type RecordsReader,
 	versionNumbersOf,
 } from "../records";
+import { casesShown } from "./cases-listed";
 import { caseStandsOf, partialMarkOf, perCaseOf } from "./cases-tried";
-import { conversationsOf, everyCaseOf } from "./conversations-there";
 import { originalIn, referenceOf, stateOf } from "./experiment-state";
 import { Halts } from "./halts";
 import { heldReplays } from "./held-replays";
@@ -61,7 +61,7 @@ import { yourTurnOf } from "./your-turn";
 /** An experiment as its own tables say it. */
 export type ExperimentShown = Omit<
 	OverviewExperiment,
-	"cases" | "recorded" | "conversations"
+	"cases" | "recorded" | "everyCase"
 >;
 
 const isSelfCheck = ({ setup }: ComparisonRecord) => setup.a === setup.b;
@@ -823,8 +823,8 @@ function nextToComeOf(
 	return isReady ? versionNumbersOf(records, record).next : undefined;
 }
 
-/** Each with its conversations, which what is recorded moves and no command waits for (AGENTS.md rule 0f). */
-const withConversations = (
+/** Each with its cases and what goes on on it now. */
+const withCases = (
 	records: Records,
 	experiments: readonly ExperimentShown[],
 ): OverviewExperiment[] =>
@@ -833,13 +833,11 @@ const withConversations = (
 		if (!record) return [];
 		const nextToCome = nextToComeOf(records, record);
 		const yourTurn = yourTurnOf(records, record);
-		const there = conversationsOf(records, record);
-		const now = nowDoing(records, record, { ...each, ...there });
+		const now = nowDoing(records, record, each);
 		return [
 			{
 				...each,
-				...there,
-				...everyCaseOf(records, record),
+				...casesShown(records, record),
 				// by their place: shown, a version may go by the experiment's own number
 				versions: each.versions.map((version, at) => {
 					const kept = record.setup.versions[at];
@@ -862,20 +860,17 @@ const withConversations = (
 export const Overview = {
 	/** What goes on on an experiment now, as the page is told it (S40.2). */
 	nowOf: (records: Records, record: ExperimentRecord): NowDoing | undefined =>
-		nowDoing(records, record, {
-			...experimentShown(records, record),
-			...conversationsOf(records, record),
-		}),
+		nowDoing(records, record, experimentShown(records, record)),
 	of: (records: Records): ExperimentsOverview => {
 		const setups = setupsOf(records);
 		return {
-			experiments: withConversations(records, experimentsShown(records)),
+			experiments: withCases(records, experimentsShown(records)),
 			...(setups.length ? { setups } : {}),
 		};
 	},
 	/** G-2: the experiments alone, read from their own tables; the setups apart, their spend read from the records. */
 	experimentsOf: experimentsShown,
-	withConversations,
+	withCases,
 	setupsOf,
 	/** How many lines `of` lists, experiments and setups alike, counted without reading them: the rail's count (D1-11). */
 	lineCount: (records: Records): number =>

@@ -1,10 +1,14 @@
 // What a version was asked to run on, line after line: each line that adds cases or replays is a wave. A case is brought to
 // the most replays any wave asks of it, and all of them add up. The original runs on whatever is judged against it.
 import type { WaveCase } from "@graph-bench/contracts";
-import { Cases } from "../cases";
-import type { ExperimentSetup, Records, Wave } from "../records";
+import {
+	type ExperimentSetup,
+	isListedIn,
+	listedIn,
+	type Wave,
+} from "../records";
 
-type Asking = Pick<ExperimentSetup, "asked" | "versions">;
+type Asking = Pick<ExperimentSetup, "asked" | "versions" | "file">;
 
 /** By case, how many replays these waves bring it to. */
 export function wantedIn(waves: readonly Wave[]): Map<string, number> {
@@ -15,27 +19,43 @@ export function wantedIn(waves: readonly Wave[]): Map<string, number> {
 	return wanted;
 }
 
+/** These waves on the cases the file lists: one taken out counts nowhere, and counts again when its line comes back. */
+function onList(
+	{ file }: Pick<Asking, "file">,
+	waves: readonly Wave[] = [],
+): Wave[] {
+	const isListed = isListedIn(file.read);
+	return waves.map((wave) => ({
+		...wave,
+		cases: wave.cases.filter(isListed),
+	}));
+}
+
 export const wavesOf = (
-	setup: Pick<Asking, "asked">,
+	setup: Pick<Asking, "asked" | "file">,
 	version: string,
-): Wave[] => setup.asked?.[version]?.waves ?? [];
+): Wave[] => onList(setup, setup.asked?.[version]?.waves);
 
 /** Every version's waves, in the order they were asked. */
-const wavesInOrder = ({ asked = {} }: Pick<Asking, "asked">): Wave[] =>
-	Object.values(asked)
-		.flatMap(({ waves }) => waves)
+const wavesInOrder = (setup: Pick<Asking, "asked" | "file">): Wave[] =>
+	Object.keys(setup.asked ?? {})
+		.flatMap((version) => wavesOf(setup, version))
 		.sort((one, other) => one.at.localeCompare(other.at));
 
 /** The cases an experiment's versions were asked to run on so far, in the order they were drawn: those that only confirm one aside. */
-export const casesDrawn = (setup: Pick<Asking, "asked">): string[] => [
+export const casesDrawn = (setup: Pick<Asking, "asked" | "file">): string[] => [
 	...new Set(wavesInOrder(setup).flatMap(({ cases }) => cases)),
 ];
 
 /** Those asked of a version other than the original, drawn or picked by name (runs-cases-waves#D5): its own runs leave a case new to them. */
-export const casesOfVersions = ({ asked, versions }: Asking): string[] => {
+export const casesOfVersions = ({
+	asked,
+	versions,
+	file,
+}: Asking): string[] => {
 	const [original = ""] = versions;
 	const { [original]: _, ...others } = asked ?? {};
-	return casesDrawn({ asked: others });
+	return casesDrawn({ asked: others, file });
 };
 
 /** Those an experiment's versions ran on, worked on and then to confirm one. */
@@ -73,7 +93,7 @@ export const confirmingOn = (
 
 const confirmingWavesOf = (setup: Asking, version: string): Wave[] =>
 	(version === setup.versions[0] ? setup.versions : [version])
-		.flatMap((each) => setup.asked?.[each]?.confirm ?? [])
+		.flatMap((each) => onList(setup, setup.asked?.[each]?.confirm))
 		.sort((one, other) => one.at.localeCompare(other.at));
 
 /** What each wave added: its cases, each with the replays it had before and those it was brought to. */
@@ -86,15 +106,29 @@ export const confirmedByWave = (setup: Asking, version: string): WaveCase[][] =>
 
 /** Each wave's cases in the order the page shows them, the one its pairs are named in (runs-cases-waves#D4). */
 export const wavesAsShown = (
-	records: Records,
+	setup: Pick<Asking, "file">,
 	waves: readonly WaveCase[][],
 ): WaveCase[][] =>
 	waves.map((wave) => {
 		const byName = new Map(wave.map((each) => [each.case, each]));
-		return Cases.asRecorded(records, [...byName.keys()]).flatMap(
+		return asListed(setup, [...byName.keys()]).flatMap(
 			(name) => byName.get(name) ?? [],
 		);
 	});
+
+/** These cases in the order the file lists them. */
+export function asListed(
+	{ file }: Pick<Asking, "file">,
+	names: readonly string[],
+): string[] {
+	const placeOf = new Map(
+		listedIn(file.read)?.map((name, at) => [name, at] as const),
+	);
+	return [...names].sort(
+		(one, other) =>
+			(placeOf.get(one) ?? placeOf.size) - (placeOf.get(other) ?? placeOf.size),
+	);
+}
 
 function addedIn(
 	waves: readonly Wave[],

@@ -745,7 +745,7 @@ test("SH3-3 parity: the stage the page reads is the brief's, in the experiment's
 		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
 	);
 	const other = join(shop.folder, "other.yaml");
-	writeFileSync(other, FILE);
+	shop.write(FILE, other);
 	await shop.start({}, other);
 	const stopped = await shop.tryIt(shop.worktree("b", "it comes Monday"));
 	Halts.note(shop.records, "try", stopped);
@@ -1045,7 +1045,7 @@ test("V5-2 parity: a version address its experiment doesn't hold, said alike by 
 		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
 	);
 	const other = join(shop.folder, "other.yaml");
-	writeFileSync(other, FILE);
+	shop.write(FILE, other);
 	await shop.start({}, other);
 	const page = (await experimentsOverviewResponse(shop.records).json()) as {
 		experiments: Parameters<typeof versionMissOf>[0][];
@@ -1735,7 +1735,7 @@ test("CL-1 parity: a version mid-replay is named one way, the experiment's own: 
 	await shop.judged(shop.tryIt(shop.worktree("a", "Monday it comes")));
 	await shop.judged(shop.tryIt(shop.worktree("b", "it comes on Monday")));
 	const other = join(shop.folder, "other.yaml");
-	writeFileSync(other, FILE);
+	shop.write(FILE, other);
 	await shop.start({}, other);
 	// the project keeps it as v3, exp:2 tried it first: v1 there (T16)
 	let brief: string[] = [];

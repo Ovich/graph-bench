@@ -104,8 +104,8 @@ test("T93: a purge clears the ended runs' dollars the instance kept, so a warm o
 test("T93: an ended run's dollars are kept by its runId, never taken for another run given the same name", () => {
 	const { records } = benchWithCapturedRun();
 	expect(spendingOf(records)?.spent.recordings).toBeGreaterThan(0);
-	const gone = records.recordingsBefore(new Date(NOW + 1000));
-	records.deleteRecordings(gone.recordingIds);
+	const gone = records.runsBefore(new Date(NOW + 1000));
+	records.deleteRuns(gone.runs);
 	records.recordings.start();
 	records.runs.create({
 		graphId: "agent",

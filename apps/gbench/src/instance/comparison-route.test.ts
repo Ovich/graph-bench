@@ -59,16 +59,15 @@ test("a version replayed and not judged: its cases and both outputs, no result; 
 	);
 	expect(toCome[0]).toBe(detail.pairs.length);
 	expect(toCome.at(-1)).toBeLessThan(detail.pairs.length);
-	// the newest run is the first a count draws: as recorded is the other way round
-	const asRecorded = shop.cases().toReversed();
-	expect(detail.cases.map((each) => each.case)).toEqual(asRecorded);
+	// in the order of the file's list
+	expect(detail.cases.map((each) => each.case)).toEqual(shop.cases());
 	expect(detail).toMatchObject({ a: "original", b: "v1" });
 	expect(detail.comparison).toBeUndefined();
 	expect(detail.versions.b?.why).toBe("it says: Monday it comes, thank you");
 	// each case as somebody reads it: what its conversation opens on, which turn of it this is, when
 	expect(detail.cases[1]?.recorded).toEqual({
-		opens: "question of r5",
-		said: "question of r5",
+		opens: "question of r2",
+		said: "question of r2",
 		turn: 1,
 		turns: 1,
 		at: expect.any(String),
@@ -124,7 +123,7 @@ test("a version replayed and not judged: its cases and both outputs, no result; 
 	const named = ({ pairs }: ComparisonDetail) =>
 		pairs.map((each) => `${each.id} ${each.case}`);
 	expect(named(judged)).toEqual(named(detail));
-	expect(judged.cases.map((each) => each.case)).toEqual(asRecorded);
+	expect(judged.cases.map((each) => each.case)).toEqual(shop.cases());
 	expect(judged.pairs.flatMap(({ readings }) => readings)).not.toContainEqual(
 		expect.objectContaining({ pending: true }),
 	);
@@ -260,7 +259,7 @@ test("an ended experiment's code is read against its own original: its diff and 
 	const v1 = records.versions.get("v1")?.commit as string;
 	git(shop.folder, "merge", "-q", "--ff-only", v1);
 	const other = join(shop.folder, "other.yaml");
-	writeFileSync(other, FILE);
+	shop.write(FILE, other);
 	await shop.start({}, other);
 	expect(records.versions.get("original")?.commit).toBe(v1);
 	expect([await read(1, "v1"), await read(1, "v2")]).toEqual(before);

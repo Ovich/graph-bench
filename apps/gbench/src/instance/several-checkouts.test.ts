@@ -14,7 +14,7 @@ import {
 import { join } from "node:path";
 import { callLines, tagsOf } from "../calls/capture-fixture-files";
 import { setCap } from "../cost/spending-cap";
-import { FILE, recordConversations } from "../experiment/shop.fixture";
+import { FILE, listOf, recordConversations } from "../experiment/shop.fixture";
 import { folderHash } from "../lib/folder-hash";
 import { git, scratchRepository } from "../lib/git-fixture";
 import { processIsAlive } from "../lib/process-alive";
@@ -625,7 +625,12 @@ test("a line on a version's files is out before the command ends; a worktree is 
 	const here = join(one, "packages", "graph");
 	writeFileSync(
 		join(here, "experiment.yaml"),
-		FILE.replace("  final: shop/send\n", "").replaceAll("shop/", "agent_js/"),
+		FILE.replace("  final: shop/send\n", "")
+			.replaceAll("shop/", "agent_js/")
+			.replace(
+				"  cases: {}\n",
+				listOf(["r1", "r2", "r3", "r4", "r5", "r6"], "agent_js"),
+			),
 	);
 	// its stand-in server runs nothing: the experiment is there, and the version is served beside the original
 	await gbench(here, "start", "experiment.yaml");

@@ -53,8 +53,37 @@ def _write_line(line, file=None):
     _append(line, file)
 
 
+# the days a file nobody reads stays: the bench reads and deletes them, and a server may run for months without one
+_UNREAD_KEPT_DAYS = 90
+
+
+def _delete_unread():
+    """The hooks' own files not written for that long, or for as long as the folder's own retention where that is longer."""
+    try:
+        folder, days = _capture["folder"], _UNREAD_KEPT_DAYS
+        try:
+            with open(os.path.join(folder, "retention-days"), encoding="utf-8") as own:
+                days = max(days, float(own.read()))
+        except (OSError, ValueError):
+            pass
+        before = time.time() - days * 86_400
+        for name in os.listdir(folder):
+            if not re.fullmatch(r"\d+(\.\d{4}-\d\d-\d\d)?\.jsonl", name):
+                continue
+            try:
+                file = os.path.join(folder, name)
+                if os.path.getmtime(file) < before:
+                    os.remove(file)
+            except OSError:
+                pass
+    except Exception:
+        pass
+
+
 def _todays_file():
     file = os.path.join(_capture["folder"], f"{os.getpid()}.{time.strftime('%Y-%m-%d', time.gmtime(time.time()))}.jsonl")
+    if file != _capture["day_file"]:
+        _delete_unread()
     if _capture["day_file"] is not None and file != _capture["day_file"]:
         for stamped in _status_so_far.values():
             _append_to(file, stamped)

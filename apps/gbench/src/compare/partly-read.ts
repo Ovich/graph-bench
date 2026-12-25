@@ -129,7 +129,8 @@ export function handOutSmaller(
 	records: Pick<Records, "comparisons">,
 	comparison: ComparisonRecord,
 ): number {
-	const { setup, n } = comparison;
+	const { n } = comparison;
+	const { setup } = records.comparisons.drawn(n) ?? comparison;
 	const answered = new Set(
 		records.comparisons
 			.judgements(n)
@@ -173,7 +174,7 @@ export function handOutSmaller(
 		};
 		records.comparisons.refiled(n, refiled);
 		// the caller's record reads as recorded: it goes on to read the files waiting
-		comparison.setup = refiled;
+		comparison.setup = records.comparisons.get(n)?.setup ?? comparison.setup;
 	}
 	return movedCount;
 }

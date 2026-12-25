@@ -5,7 +5,7 @@ import { afterAll, expect, test } from "bun:test";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { setCap } from "../cost/spending-cap";
-import { FILE, recordConversations } from "../experiment/shop.fixture";
+import { FILE, listOf, recordConversations } from "../experiment/shop.fixture";
 import { git, scratchRepository } from "../lib/git-fixture";
 import { Records } from "../records";
 
@@ -35,7 +35,10 @@ function project() {
 	records.close();
 	writeFileSync(
 		join(graph, "experiment.yaml"),
-		FILE.replaceAll("shop/", "agent_js/"),
+		FILE.replaceAll("shop/", "agent_js/").replace(
+			"  cases: {}\n",
+			listOf(["r1", "r2"], "agent_js"),
+		),
 	);
 	writeFileSync(
 		join(main, "install.mjs"),

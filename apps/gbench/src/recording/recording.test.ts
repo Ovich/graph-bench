@@ -17,10 +17,8 @@ import { stateOf } from "../instance/read-api";
 import { folderHash } from "../lib/folder-hash";
 import { localTimeText } from "../lib/local-time";
 import { Records } from "../records";
-import { Recording, recordVerbWith } from ".";
+import { Recording, recordVerb } from ".";
 import { poolLines } from "./pool-status";
-
-const recordVerb = recordVerbWith(() => undefined);
 
 const clock = () => new Date("2026-12-10T10:00:00Z");
 
@@ -268,7 +266,7 @@ test("store-capture §5: a gbench.json refused leaves no hook.json, and the brie
 	const status = (await recordVerb(context, request([]))).text;
 	expect(status).toContain("gbench.json is not JSON at line 3: ");
 	expect(status).toContain(
-		"cases recorded, by served graph:\n  intake: no case recorded",
+		"runs that can fill a case, by served graph:\n  intake: none recorded",
 	);
 });
 

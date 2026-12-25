@@ -18,13 +18,13 @@ import type {
 } from "../records";
 import { VersionServerEnded } from "../versions";
 import { casesChecked } from "./cases-checked";
-import { casesOnLineText } from "./cases-on-line";
 import {
 	CASES_FORM,
 	casesPicked,
 	casesThere,
 	casesTyped,
-} from "./cases-picked";
+} from "./cases-listed";
+import { casesOnLineText } from "./cases-on-line";
 import { nextOfPartial, partialText } from "./cases-tried";
 import { originalIn, referenceOf } from "./experiment-state";
 import {
@@ -159,7 +159,7 @@ async function tried(
 	const { name } = version;
 	Work.worksOn(name, asked.lineOf(name));
 	const only = asked.only
-		? casesPicked(casesThere(context, running), [asked.only])[0]
+		? casesPicked(casesThere(records, running), [asked.only])[0]
 		: undefined;
 	if (only) casesChecked(context, running, [only]);
 	const against = referenceAsked(records, running, name, asked.against);
@@ -229,7 +229,7 @@ function casesOfLine(
 	const all = casesAskedOf(experiment.setup, name);
 	if (cases === undefined) return all;
 	const its = new Set(
-		casesPicked(casesThere(context, experiment, name), cases),
+		casesPicked(casesThere(context.records, experiment, name), cases),
 	);
 	return all.filter((each) => its.has(each));
 }

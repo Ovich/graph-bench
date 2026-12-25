@@ -1,7 +1,7 @@
 // V5-6 (T16): the report finish writes and the judges' folder name an experiment's versions as `show` and the page do, in
 // its own numbering, and the experiment by its address.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { FILE, shopWith } from "./shop.fixture";
 
@@ -16,7 +16,7 @@ async function secondTried() {
 	await shop.judged(shop.tryIt(first));
 	await shop.judged(shop.confirm(first, "8"));
 	const other = join(shop.folder, "other.yaml");
-	writeFileSync(other, FILE);
+	shop.write(FILE, other);
 	await shop.start({}, other);
 	const second = shop.worktree("b", "it comes Monday, thanks");
 	await shop.judged(shop.tryIt(second));

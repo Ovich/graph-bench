@@ -19,7 +19,7 @@ test("exp:1 ended, exp:2 running with its own v1 (another commit) and judge file
 	expect(shop.records.experiments.get(1)?.state).toBe("ended");
 	// another experiment, running, its file beside the first, its own v1 another commit, its judge files left waiting
 	shop.record(24);
-	shop.write(FILE.replace("recording:1", "recording:2"));
+	shop.write(FILE);
 	await shop.start();
 	expect(shop.records.experiments.running()?.n).toBe(2);
 	await shop.tryIt(shop.worktree("b", "it comes Monday"));

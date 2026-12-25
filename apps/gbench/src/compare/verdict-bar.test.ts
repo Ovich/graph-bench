@@ -17,7 +17,7 @@ const looked = (looks: number, experiment = 1, of = "x1") =>
 			of: () => [],
 		},
 		cases: {
-			get: (name: string) => ({
+			get: (_: number, name: string) => ({
 				graph: "app",
 				sourceRun: name.replace(/^again-/, ""),
 				taskId: "t",

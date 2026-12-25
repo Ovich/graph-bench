@@ -1,6 +1,6 @@
 // `gbench start <file>`: an experiment opens on a goal, a graph or its step, and the commit its versions are measured from;
-// no case, no question, nothing sent (runs-cases-waves#D3). What is played after is its cases. Typed again while it runs,
-// it goes on; another step, final step or original, or one that ended, and a new one opens.
+// no run, no question needed, nothing sent (runs-cases-waves#D3). Its cases are those its file lists. Typed again while it
+// runs, it reads the file anew and goes on; another step, final step or original, or one that ended, and a new one opens.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import {
@@ -9,23 +9,17 @@ import {
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { lackingTexts } from "../cases";
 import { Compare } from "../compare";
 import { Discovery } from "../discovery";
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
-import { localTimeText } from "../lib/local-time";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, Records } from "../records";
 import { Runs } from "../runs";
 import { Versions } from "../versions";
-import {
-	casesThere,
-	conversationsText,
-	noCaseNext,
-	noneTaggedText,
-} from "./cases-picked";
+import { casesKept, filledBeforeLines } from "./case-naming";
+import { casesThere, LIST_LINE, listText, noRunText } from "./cases-listed";
 import { drafted, mostKeptGraphOf } from "./draft";
 import { readExperimentFile } from "./experiment-file";
 import { experimentAddress, originalIn, samplesOf } from "./experiment-state";
@@ -149,13 +143,12 @@ async function started(
 		);
 	}
 	const { plan } = planned;
-	const { workOn } = plan.read;
 	const { experiment, changes, ended } = held
 		? { ...(await takenAgain(context, held, plan)), ended: undefined }
 		: await begun(context, plan);
-	const there = casesThere(context, experiment);
-	const { lacking } = there;
-	const conversations = there.conversations;
+	const there = casesThere(records, experiment);
+	const hasRuns = there.order.length > 0;
+	const left = noRunText(there);
 	const newest = experiment.setup.versions.findLast(
 		(name) => samplesOf(records, experiment.n, name).length,
 	);
@@ -165,9 +158,6 @@ async function started(
 	const dropped = changes.flatMap(({ what, name }) =>
 		what === "dropped" ? [name] : [],
 	);
-	const untagged = conversations
-		? undefined
-		: noneTaggedText(context, experiment);
 	keepProposedFolder(context);
 	const nextVersion = nextVersionOn(context, originalIn(records, experiment));
 	return answerOf(
@@ -177,16 +167,17 @@ async function started(
 			[
 				`${experimentAddress(experiment.n)} ${held ? "goes on" : "opened"}`,
 				measuredFromText(folder, plan.original),
-				...(conversations ? [conversationsText(there)] : []),
+				listText(there),
 			].join(" · "),
 			...(ended
 				? [`  ${experimentAddress(ended.n)} ends, its results kept`]
 				: []),
-			...(conversations ? [] : ["  no case yet"]),
-			...(conversations
-				? []
-				: lackingTexts(lacking).map((each) => `  ${each}`)),
-			...(untagged ? [`  ${untagged}`] : []),
+			...(left
+				? [`  ${left}: run each, then gbench case names its run`]
+				: hasRuns
+					? []
+					: ["  name the cases under cases:, each with what it should show"]),
+			...filledBeforeLines(records, experiment).map((each) => `  ${each}`),
 			...(questionsOf(plan.read).length
 				? askedLines(plan.read)
 				: ["  no rubric yet: replays run, nothing is judged"]),
@@ -196,13 +187,12 @@ async function started(
 					]
 				: []),
 			...(dropped.length ? [`  asked no more: ${dropped.join(", ")}`] : []),
-			...(conversations ? [] : latestRecordingLines(records, workOn.graph)),
 			...plan.told.map((each) => `  ${each}`),
-			...(conversations && !newest ? [`  ${nextVersion.how}`] : []),
+			...(hasRuns && !newest ? [`  ${nextVersion.how}`] : []),
 		].join("\n"),
 		[
-			!conversations
-				? noCaseNext(records, experiment, lacking)
+			!hasRuns
+				? LIST_LINE
 				: newest
 					? gbenchLine(changed.length ? "try" : "show", newest)
 					: nextVersion.line,
@@ -224,30 +214,10 @@ function measuredFromText(folder: string, commit: string): string {
 	return `measured from ${commit.slice(0, 7)}${when}`;
 }
 
-/** `the latest recording: 5, 23 Dec 20:54, 28 cases on 9b81f20`: what the file may name in place of playing. */
-function latestRecordingLines(records: Records, graph: string): string[] {
-	const latest = records.recordings
-		.list()
-		.find(({ before, graphs }) => !before && graphs.includes(graph));
-	if (!latest) return [];
-	const runs = records.runs.heads({
-		graphId: graph,
-		recording: latest.id,
-		limit: latest.runCount,
-	});
-	const conversations = new Set(runs.map((run) => run.threadId || run.name));
-	const commits = new Set(
-		runs.flatMap(({ commit }) => /^[0-9a-f]{7}/.exec(commit) ?? []),
-	);
-	return [
-		`  the latest recording: ${latest.id}, ${localTimeText(latest.startedAt)}, ${plural(conversations.size, "case")}${commits.size ? ` on ${[...commits].join(", ")}` : ""}`,
-	];
-}
-
 /** A new experiment: its original pinned; the one that ran ends, its results stay. */
 async function begun(
 	context: VerbContext<Records>,
-	{ path, read }: Plan,
+	{ path, read, fills }: Plan,
 ): Promise<{
 	experiment: ExperimentRecord;
 	changes: RubricChange[];
@@ -263,6 +233,7 @@ async function begun(
 		},
 	);
 	records.setups.drop(path);
+	casesKept(records, fills);
 	const made = records.experiments.add(read.see, {
 		file: { path, read },
 		versions: [original.name],

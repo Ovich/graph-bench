@@ -272,8 +272,7 @@ export interface ListedCase {
 
 /** What goes on on an experiment at this moment (S40.2): the line at work, or the judges. */
 export interface NowDoing {
-	what:
-		/** From the moment its line is typed until its first replay is sent: its copy, its install, its server's start. */
+	what: /** From the moment its line is typed until its first replay is sent: its copy, its install, its server's start. */
 		| "getting ready"
 		| "replaying"
 		| "waiting on the rate limit"

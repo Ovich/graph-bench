@@ -2,7 +2,7 @@
 import { Cases } from "../cases";
 import { plural } from "../lib/plural";
 import type { ExperimentRecord, Records } from "../records";
-import type { CasesTyped } from "./cases-picked";
+import type { CasesTyped } from "./cases-listed";
 import { finalStepOf } from "./final-step";
 import { replaysMissing } from "./replays";
 
@@ -31,7 +31,7 @@ export function casesOnLineText(
 	const lacking = new Set(
 		replaysMissing(records, {
 			n,
-			cases: Cases.named(records, [...wanted.keys()]),
+			cases: Cases.named(records, n, [...wanted.keys()]),
 			versions: [version],
 			replaysOf: (_, name) => wanted.get(name) ?? 0,
 			...(through ? { through } : {}),
@@ -49,5 +49,5 @@ export function casesOnLineText(
 		...(done ? [`${done} done`] : []),
 		toRun.length ? `${toRun.length} to run: ${named}` : "none to run",
 	].join(", ");
-	return `  ${plural(inAll, "case")} in all${isShort ? `, not ${typed}, no other is recorded` : ""}: ${counts}`;
+	return `  ${plural(inAll, "case")} in all${isShort ? `, not ${typed}, no other has a run` : ""}: ${counts}`;
 }

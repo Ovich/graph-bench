@@ -1,7 +1,6 @@
 // V5-2: a version address its experiment doesn't hold (`exp:2/v1`, `exp:1/v7`) is answered as such, exit 2, its versions
 // named and a next line that runs; never an empty version, never read as a graph.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { showAnyVerb } from "../instance/verb-forms";
 import { FILE, shopWith } from "./shop.fixture";
@@ -15,7 +14,7 @@ test("V5-2: exp:<n>/<version> it never tried is refused with its versions, exit 
 		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
 	);
 	const other = join(shop.folder, "other.yaml");
-	writeFileSync(other, FILE);
+	shop.write(FILE, other);
 	await shop.start({}, other);
 	const show = (address: string) =>
 		showAnyVerb(shop.context, {

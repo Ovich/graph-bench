@@ -123,11 +123,11 @@ test("while a later wave is judged, its cases of the original are with their jud
 		);
 });
 
-/** The experiment opened, nothing played yet: its questions asked, or none. */
+/** The experiment opened, no case yet: its questions asked, or none. */
 const openedOnNothing = async (file: string) => {
-	const shop = shopWith({ conversations: 1 });
+	const shop = shopWith({ conversations: 0 });
 	open.push(shop);
-	shop.write(file.replace("  cases: { from: recording:1 }\n", ""));
+	shop.write(file);
 	await shop.start();
 	return shop;
 };
@@ -139,6 +139,7 @@ const NO_QUESTION = `person:
   see: Customers learn when their order arrives
   work_on: shop/write
 agent:
+  cases: {}
   may pay for: [${MODEL}]
   safe to replay: [write]
 `;
@@ -150,7 +151,7 @@ const rowsOf = ({ cases, pairs }: ComparisonDetail) =>
 const nextToCome = (shop: Shop) =>
 	Overview.of(shop.records).experiments[0]?.nextToCome;
 
-test("opened from start: no case, then each as it is played, in the order they came, with where it was recorded", async () => {
+test("opened from start: no case, then each the file lists, in its order, with where it was recorded", async () => {
 	const shop = await openedOnNothing(FILE);
 	const none = await opened(shop);
 	expect([none.a, none.b, none.cases, none.pairs]).toEqual([
@@ -161,11 +162,11 @@ test("opened from start: no case, then each as it is played, in the order they c
 	]);
 	expect([none.comparison, none.answers]).toEqual([undefined, undefined]);
 	shop.record(2);
+	await shop.start();
 	const { cases, pairs } = await opened(shop);
-	// the last of them is recorded first
-	expect(cases.map((each) => each.case)).toEqual(["r3", "r2"]);
+	expect(cases.map((each) => each.case)).toEqual(["r1", "r2"]);
 	expect(cases.map(({ recorded }) => recorded?.opens)).toEqual([
-		"question of r3",
+		"question of r1",
 		"question of r2",
 	]);
 	expect(cases.map((each) => each.pairs)).toEqual([0, 0]);
@@ -245,13 +246,13 @@ test("no question yet: its replays two and two, nothing to answer on them; what 
 		const { id: found, a, b, judgements } = await pairOpened(shop, id);
 		expect([found, a?.id, b?.id, judgements]).toEqual([
 			"p1",
-			"exp:1/r2/original/1",
-			"exp:1/r2/original/2",
+			"exp:1/r1/original/1",
+			"exp:1/r1/original/2",
 			[],
 		]);
 	}
 	const left = await pairOpened(shop, "p3");
-	expect([left.a?.id, left.b]).toEqual(["exp:1/r2/original/3", undefined]);
+	expect([left.a?.id, left.b]).toEqual(["exp:1/r1/original/3", undefined]);
 	const gone = await replayPairResponse(shop.records, "1", "original", "p9");
 	expect(gone.status).toBe(404);
 });
@@ -434,9 +435,8 @@ const STANDS = {
 };
 
 test("over a whole first experiment each case's square goes from no replay to in work to judged, never back: with no rubric yet, with no judge there, through a second wave (D37)", async () => {
-	const asking = FACTS.replace("  cases: { from: recording:1 }\n", "");
 	const shop = await openedOnNothing(
-		asking.replace(/ {2}better:.*(?= {2}may pay for)/s, ""),
+		FACTS.replace(/ {2}better:.*(?= {2}may pay for)/s, ""),
 	);
 	shop.record(5);
 	const squares = new Map<string, number[]>();
@@ -463,7 +463,7 @@ test("over a whole first experiment each case's square goes from no replay to in
 	const judges = shop.ways.wait;
 	await through(shop.tryIt("original", { cases: "2" }));
 	expect(words).toContain("original replayed");
-	shop.write(asking);
+	shop.write(FACTS);
 	await through(shop.judged(shop.tryIt("original", { cases: "2" })));
 	const made = shop.worktree("a", "Monday it comes, thank you");
 	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 200 };

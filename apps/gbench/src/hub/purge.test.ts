@@ -9,9 +9,9 @@ import { testHome } from "./test-homes";
 const done = (olderThan: string): VerbAnswer => {
 	const data: PurgeOlderData = {
 		olderThan,
-		recordings: 2,
 		runs: 5,
 		labs: 0,
+		kept: 0,
 		bytesBefore: 1000,
 		bytesAfter: 400,
 		notRemoved: [],
@@ -47,7 +47,7 @@ test("relays to each bench and aggregates; newer skipped, a failing bench an err
 	const answer = await purgeOlder(home.benchHome, "36h", undefined, deps);
 	if ("refused" in answer) throw new Error(answer.refused);
 	const byKey = Object.fromEntries(answer.results.map((r) => [r.key, r]));
-	expect(byKey[alpha.key]).toMatchObject({ recordings: 2, bytesAfter: 400 });
+	expect(byKey[alpha.key]).toMatchObject({ runs: 5, bytesAfter: 400 });
 	expect(byKey[beta.key]).toEqual({
 		key: beta.key,
 		error: "instance busy (pid 9)",

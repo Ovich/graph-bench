@@ -111,11 +111,9 @@ export function askedOf(
 }
 
 /** What each case the samples are of counts as; a case no longer there counts alone. */
-function threadsOf(records: Records, { a, b }: Asked["samples"]) {
+function threadsOf(records: Records, { experiment, samples: { a, b } }: Asked) {
 	const names = [...new Set([...a, ...b].map(({ caseName }) => caseName))];
-	const keys = Cases.threadsOf(
-		names.flatMap((name) => records.cases.get(name) ?? []),
-	);
+	const keys = Cases.threadsOf(Cases.named(records, experiment.n, names));
 	return Object.fromEntries(
 		names.map((name) => [name, keys.get(name) ?? name]),
 	);
@@ -238,7 +236,7 @@ const setupText = (
 /** What a draw of the two is handed: their samples, the questions now, the answers the experiment's judges gave. */
 function drawAskedOf(records: Records, asked: Asked, n: number): DrawAsked {
 	const { experiment } = asked;
-	const threads = threadsOf(records, asked.samples);
+	const threads = threadsOf(records, asked);
 	return {
 		...asked,
 		experiment: experiment.n,

@@ -319,8 +319,8 @@ test("T105: a seeded run that throws fails its nested graphs' runs too: none is 
 			unkept?.why,
 		]),
 	).toEqual([
-		["shop", "its run failed: a failed run is never a case"],
-		["reading", "its run failed: a failed run is never a case"],
+		["shop", "its run failed: a failed run fills no case"],
+		["reading", "its run failed: a failed run fills no case"],
 	]);
 }, 120_000);
 
