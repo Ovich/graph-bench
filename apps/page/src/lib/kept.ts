@@ -29,15 +29,26 @@ export function useKept<T>(
 	];
 }
 
-export const stateKeyOf = (graphId: string, run: string) =>
-	`state:${graphId}/${run}`;
+/** Apart from what a view's address says is opened, `graph:…`: another thing, of another form. */
 export const graphKeyOf = (graphId: string, run: string) =>
-	`graph:${graphId}/${run}`;
+	`drawn:${graphId}/${run}`;
 
 /** What State has open: the step whose state is shown, and a channel; `null`, closed by the person. */
 export interface StateOpened {
 	step?: number;
 	channel?: string | null;
+}
+
+/** As it is kept and in the address: `turn@107`, `turn`, `@107`. */
+export const stateOpenedText = ({ step, channel }: StateOpened): string =>
+	`${channel ?? ""}${step === undefined ? "" : `@${step}`}`;
+
+export function stateOpenedOf(text: string): StateOpened {
+	const step = /@(-?\d+)$/.exec(text);
+	return {
+		channel: (step ? text.slice(0, step.index) : text) || null,
+		...(step && { step: Number(step[1]) }),
+	};
 }
 
 /** What Graph has open: a node as the drawing names it, and one of its tasks. */

@@ -25,25 +25,27 @@ addRun("intake", "r4", today(0.8));`);
 		await expect(rows).toHaveCount(5);
 		await expect(page.getByTestId("run-divider")).toHaveCount(4);
 		await expect(page.locator('[data-run="intake/r4"]')).toContainText(
-			"no store operation",
+			"without the store hook",
 		);
 		await expect(page.getByTestId("store-operations")).toHaveText("5");
 
 		await page.getByRole("button", { name: "by item" }).click();
 		await expect(rows).toHaveCount(1);
 		await rows.click();
-		await expect(pane.getByTestId("store-op")).toHaveCount(5);
+		// each run that wrote it, the newest first, and the one that only read it
+		await expect(pane.getByTestId("store-write")).toHaveCount(2);
+		await pane.getByText("only read by 1 run").click();
 		await expect(pane.getByTestId("store-open-run")).toHaveText([
+			"intake/r3",
 			"intake/r1",
 			"intake/r2",
-			"intake/r3",
 		]);
 		await expect(pane.locator('[data-component="store-change"]')).toContainText(
 			"Seen in run 3.",
 		);
 
 		// in order, at that run, the operation opened: what that run alone changed
-		await pane.getByTestId("store-open-run").last().click();
+		await pane.getByTestId("store-open-run").first().click();
 		await expect(page.locator('[data-run="intake/r3"]')).toBeInViewport();
 		await expect(
 			page.locator('[data-open-key="intake/r3/op:1"]'),

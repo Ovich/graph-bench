@@ -15,9 +15,10 @@ import {
 	placeOf,
 	usePageAttention,
 } from "../attention";
+import { CacheTool } from "../cache";
 import { type CallPlace, CallsTool } from "../calls";
 import { ClientTool, type StateWriteLink } from "../client";
-import { SpendingCapLine } from "../cost";
+import { CostTool, SpendingCapLine } from "../cost";
 import { LABS_ADDRESS } from "../experiment";
 import { keyInAddress, useBrowserHistory } from "../lib/browser-history";
 import { CellOverflow } from "../lib/cell-overflow";
@@ -25,8 +26,8 @@ import {
 	type GraphOpened,
 	graphKeyOf,
 	keep,
-	type StateOpened,
-	stateKeyOf,
+	keptAt,
+	stateOpenedText,
 } from "../lib/kept";
 import { localTimeOf } from "../lib/local-time";
 import { useBeat } from "../lib/pulse";
@@ -41,13 +42,15 @@ import { SILENCE_SAID_AFTER_MS } from "./bench-connection";
 import { ExperimentsPane, isCallLabsAddress } from "./experiments-pane";
 import { GatheredBanner } from "./gathered-banner";
 import { notServedGraphsOf } from "./graph-mark-words";
+import { GraphScreen } from "./graph-screen";
 import { GraphsFilter } from "./graphs-filter";
-import { graphsShown } from "./graphs-once";
+import { graphsShown, serverOf } from "./graphs-once";
 import {
 	type HistoryPlace,
 	historyKeyOf,
 	historyPlaceOf,
 	historyPlaceOfKey,
+	isSamePlace,
 	type RunsAsked,
 } from "./history-place";
 import { AddressBar, AddressField, GraphSwitcher } from "./keyboard-places";
@@ -55,9 +58,8 @@ import { landingPlaceOf, newestRunOf } from "./landing-place";
 import { MenuEdge } from "./menu-edge";
 import { useMenuWidth } from "./menu-width";
 import { NothingToShow } from "./nothing-to-show";
-import { OneRunView, useOneRunPlace } from "./one-run-view";
 import { addressFrom, RUNS_ADDRESS } from "./page-address";
-import { isOverRange, usePageTool } from "./page-tools";
+import { type PageTool, usePageTool } from "./page-tools";
 import { Rail } from "./rail";
 import { RestartedBanner } from "./restarted-banner";
 import { RunPane } from "./run-pane";
@@ -67,7 +69,7 @@ import { useLiveSeq } from "./use-live-seq";
 import { useOpenedPlace } from "./use-opened-place";
 import { useRestartSeen } from "./use-restart-seen";
 import { useRunsPage } from "./use-runs-page";
-import { serverOf, useShownGraph } from "./use-shown-graph";
+import { ViewBoundary } from "./view-boundary";
 
 import "./app-shell.css";
 import { Loading } from "../lib/loading";
@@ -90,7 +92,9 @@ export function AppShell() {
 	const graphs = graphsShown(lastState);
 	const [placeAtLoad] = useState(() => {
 		const key = keyInAddress();
-		return key === undefined ? undefined : historyPlaceOfKey(key);
+		const place = key === undefined ? undefined : historyPlaceOfKey(key);
+		if (place) keepOpened(place);
+		return place;
 	});
 	const { page, rows, show } = usePageAttention(
 		liveSeq,
@@ -134,13 +138,6 @@ export function AppShell() {
 	const isGraphAlone = graphPlace !== undefined && !graphPlace.run;
 	useEffect(() => {
 		if (isGraphAlone && tool !== "graph") show({ runs: true });
-	});
-	const onePlace = useOneRunPlace({ graphPlace, tool, runs });
-	const shown = useShownGraph({
-		place: onePlace,
-		graphs,
-		lastState,
-		liveSeq,
 	});
 	const openLab = (lab: string) => show({ lab });
 	/** A place named from elsewhere: one with a call opens on Calls, unless a page that lists calls is shown. */
@@ -186,7 +183,9 @@ export function AppShell() {
 				{ runs: true },
 				{ range: place.asked?.range ?? TODAY, graphs: [address.graphId] },
 			);
-		if (place.asked) runs.arrive(address ?? { runs: true }, place.asked);
+		keepOpened(place);
+		runs.orderBy(place.asked?.order, named);
+		if (place.asked) runs.arrive(address ?? { runs: true }, place.asked, named);
 		else if (address) void goTo(address);
 	};
 	// a link that names nothing keeps the page where it is, and says so at the bar, as a typed address does
@@ -209,11 +208,17 @@ export function AppShell() {
 		void goTo(reading.goTo);
 	};
 	useBrowserHistory<HistoryPlace>(
-		historyPlaceOf(page.shown, tool, asked),
+		historyPlaceOf(
+			page.shown,
+			tool,
+			{ ...asked, filter: runs.filter, order: runs.order },
+			openedIn(page.shown, tool),
+		),
 		historyKeyOf,
 		historyPlaceOfKey,
 		restore,
 		followLink,
+		isSamePlace,
 	);
 	// the link the page was opened at, once the graphs it may name are read
 	const atLoad = useRef(keyInAddress());
@@ -238,21 +243,24 @@ export function AppShell() {
 					.filter(Boolean)
 					.join("/")
 			: RUNS_ADDRESS;
-	/** The run shown, without the Client row State was opened from. */
-	const runPlace = () => ({
-		graphId: onePlace?.graphId ?? "",
-		run: shown.runName,
-		...(shown.openedCall ? { call: shown.openedCall } : {}),
-	});
 	// from one page of the run to another: the thing is opened there first, then the page; Back undoes both at once
 	const openCall = (call: CallPlace) => {
 		runs.arrive(call, asked);
 		setTool("calls");
 	};
-	const goToStep = (step: number, channel?: string) => {
-		const opened: StateOpened = { step, channel: channel ?? null };
-		keep(stateKeyOf(onePlace?.graphId ?? "", shown.runName ?? ""), opened);
-		show(runPlace());
+	/** The call opened, or none: its run stays named. */
+	const showCall = (call: CallPlace | undefined) =>
+		call ? show(call) : at && show({ graphId: at.graphId, run: at.run });
+	const goToStep = (
+		run: { graphId: string; run: string },
+		step: number,
+		channel?: string,
+	) => {
+		keep(
+			openedKeyOf("state", run.graphId, run.run),
+			stateOpenedText({ step, channel }),
+		);
+		show(run);
 		setTool("state");
 	};
 	/** Client's `change` row to the state write it names: State opens there (one-design#D4). */
@@ -263,7 +271,10 @@ export function AppShell() {
 		step,
 		row,
 	}: StateWriteLink) => {
-		keep(stateKeyOf(graphId, run), { step, channel } satisfies StateOpened);
+		keep(
+			openedKeyOf("state", graphId, run),
+			stateOpenedText({ step, channel }),
+		);
 		show({ graphId, run, fromClient: { channel, step, row } });
 		setTool("state");
 	};
@@ -415,102 +426,123 @@ export function AppShell() {
 						<RestartedBanner at={restartedAt} newBuild={restart.newBuild} />
 					)}
 					<GatheredBanner polled={lastState?.gathered} />
-					{labPlace && (
-						<ExperimentsPane
-							address={labPlace.lab}
-							liveSeq={liveSeq}
-							onAddress={(lab) => show({ lab })}
-							instance={lastState}
-						/>
-					)}
-					{isRunsShown && nothingToShow}
-					{isRunsShown && !nothingToShow && tool === "calls" && (
-						<div className="toolwrap">
-							<CallsTool
-								place={runs.place}
-								range={runs.range as RangeReading<"calls">}
+					<ViewBoundary
+						place={`${labPlace ? "" : tool} ${labPlace?.lab ?? shownAddress}`}
+					>
+						{labPlace && (
+							<ExperimentsPane
+								address={labPlace.lab}
 								liveSeq={liveSeq}
-								captureOf={captureOf}
-								onOpen={(call) =>
-									call
-										? show(call)
-										: at && show({ graphId: at.graphId, run: at.run })
+								onAddress={(lab) => show({ lab })}
+								instance={lastState}
+							/>
+						)}
+						{isRunsShown && nothingToShow}
+						{isRunsShown && !nothingToShow && tool === "calls" && (
+							<div className="toolwrap">
+								<CallsTool
+									place={runs.place}
+									range={runs.range as RangeReading<"calls">}
+									liveSeq={liveSeq}
+									captureOf={captureOf}
+									onOpen={showCall}
+									onOpenLab={openLab}
+									onOpenClient={() => setTool("client")}
+								/>
+							</div>
+						)}
+						{isRunsShown && !nothingToShow && tool === "client" && (
+							<div className="toolwrap">
+								<ClientTool
+									place={runs.place}
+									range={runs.range as RangeReading<"client">}
+									liveSeq={liveSeq}
+									onOpenStateWrite={goToStateWrite}
+								/>
+							</div>
+						)}
+						{isRunsShown && !nothingToShow && tool === "state" && (
+							<div className="toolwrap">
+								<StateTool
+									place={runs.place}
+									range={runs.range as RangeReading<"state">}
+									liveSeq={liveSeq}
+									fromClient={at?.fromClient}
+									onBackToClient={backToClient}
+									onOpenCall={openCall}
+									onOpenNode={(of, node, { step, taskId } = {}) => {
+										const task =
+											taskId ??
+											of.steps
+												.find((each) => !each.namespace && each.step === step)
+												?.tasks.find((each) => each.node === node)?.taskId;
+										keep(graphKeyOf(of.graphId, of.run), {
+											node,
+											task,
+										} satisfies GraphOpened);
+										show({ graphId: of.graphId, run: of.run });
+										setTool("graph");
+									}}
+								/>
+							</div>
+						)}
+						{isRunsShown && !nothingToShow && tool === "cost" && (
+							<div className="toolwrap">
+								<CostTool
+									place={runs.place}
+									range={runs.range as RangeReading<"cost">}
+									liveSeq={liveSeq}
+									onOpen={showCall}
+								/>
+							</div>
+						)}
+						{isRunsShown && !nothingToShow && tool === "cache" && (
+							<div className="toolwrap">
+								<CacheTool
+									place={runs.place}
+									range={runs.range as RangeReading<"cache">}
+									liveSeq={liveSeq}
+									onOpen={showCall}
+								/>
+							</div>
+						)}
+						{isRunsShown && !nothingToShow && tool === "store" && (
+							<div className="toolwrap">
+								<StoreTool
+									place={runs.place}
+									range={runs.range as RangeReading<"store">}
+									liveSeq={liveSeq}
+									onOpenCall={openCall}
+								/>
+							</div>
+						)}
+						{isRunsShown && !nothingToShow && tool === "graph" && (
+							<GraphScreen
+								place={runs.place}
+								range={runs.range as RangeReading<"graph">}
+								named={graphPlace?.graphId}
+								kept={asked.graphs}
+								graphs={graphs}
+								state={lastState}
+								marks={page.marks}
+								notServed={notServed}
+								liveSeq={liveSeq}
+								onGraph={(graphId) => show({ graphId })}
+								// arrived at, so that another view then stands at it
+								onPick={(run) =>
+									runs.arrive(run, { ...asked, filter: runs.filter })
 								}
-								onOpenLab={openLab}
-								onOpenClient={() => setTool("client")}
-							/>
-						</div>
-					)}
-					{isRunsShown && !nothingToShow && tool === "client" && (
-						<div className="toolwrap">
-							<ClientTool
-								place={runs.place}
-								range={runs.range as RangeReading<"client">}
-								liveSeq={liveSeq}
-								onOpenStateWrite={goToStateWrite}
-							/>
-						</div>
-					)}
-					{isRunsShown && !nothingToShow && tool === "state" && (
-						<div className="toolwrap">
-							<StateTool
-								place={runs.place}
-								range={runs.range as RangeReading<"state">}
-								liveSeq={liveSeq}
-								fromClient={at?.fromClient}
-								onBackToClient={backToClient}
 								onOpenCall={openCall}
-								onOpenNode={(of, node, { step, taskId } = {}) => {
-									const task =
-										taskId ??
-										of.steps
-											.find((each) => !each.namespace && each.step === step)
-											?.tasks.find((each) => each.node === node)?.taskId;
-									keep(graphKeyOf(of.graphId, of.run), {
-										node,
-										task,
-									} satisfies GraphOpened);
-									show({ graphId: of.graphId, run: of.run });
-									setTool("graph");
+								onOpenStep={goToStep}
+								onOpenIn={(view, filter) => {
+									runs.arrive({ runs: true }, { ...asked, filter }, view);
+									// where each of the step's rows is one of what its pane counts
+									runs.orderBy(undefined, view);
+									setTool(view);
 								}}
 							/>
-						</div>
-					)}
-					{isRunsShown && !nothingToShow && tool === "store" && (
-						<div className="toolwrap">
-							<StoreTool
-								place={runs.place}
-								range={runs.range as RangeReading<"store">}
-								liveSeq={liveSeq}
-								onOpenCall={openCall}
-							/>
-						</div>
-					)}
-					{isRunsShown && !nothingToShow && !isOverRange(tool) && (
-						<OneRunView
-							place={onePlace}
-							problem={runs.range.problem}
-							shown={shown}
-							liveSeq={liveSeq}
-							tool={tool}
-							onGoToCall={(call) =>
-								openCall({
-									graphId: onePlace?.graphId ?? "",
-									run: shown.runName ?? "",
-									call,
-								})
-							}
-							onGoToStep={goToStep}
-							onOpenCall={(call) =>
-								shown.shownRun &&
-								show({
-									graphId: shown.shownRun.graphId,
-									run: shown.shownRun.name,
-									call,
-								})
-							}
-						/>
-					)}
+						)}
+					</ViewBoundary>
 					{!page.shown && (
 						<Loading testId="bench-reading" what="reading the bench…" />
 					)}
@@ -544,6 +576,23 @@ export function AppShell() {
 		</TopLineEndGiven>
 	);
 }
+
+/** The views that open a thing of a run that is no call. */
+const OPENING: readonly PageTool[] = ["client", "state", "store"];
+
+/** What the view shown has opened of the run named. */
+const openedIn = (shown: PageAddress | undefined, tool: PageTool) =>
+	shown && isGraphPlace(shown) && shown.run && !shown.pane
+		? OPENING.includes(tool)
+			? keptAt<string>(openedKeyOf(tool, shown.graphId, shown.run))
+			: undefined
+		: undefined;
+
+/** An address read: what it says is opened, or nothing. */
+const keepOpened = ({ address, tool, opened }: HistoryPlace) => {
+	if (tool && address && isGraphPlace(address) && address.run)
+		keep(openedKeyOf(tool, address.graphId, address.run), opened);
+};
 
 /** The Experiments screen's place. */
 function labPlaceShown(shown: PageAddress | undefined): LabPlace | undefined {

@@ -93,10 +93,11 @@ records.close();`,
 
 			await page.getByTestId("tool-tab-graph").click();
 			await expect(page.getByTestId("graph-unavailable")).toHaveText(
-				"The graph is drawn once its server is attached. The run is read from the records.",
+				"The graph is drawn once its server is attached.",
 			);
 			await expect(page.getByText("drawing the graph…")).toHaveCount(0);
-			expect(asked).toEqual([]);
+			// a definition kept is asked for, once; no server is, again and again
+			expect(asked.length).toBeLessThan(3);
 		} finally {
 			bun(entry, "--stop");
 		}

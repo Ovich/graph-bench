@@ -15,6 +15,7 @@ import {
 import { denseDollarsOf } from "../lib/amount-words";
 import { callLabelOf } from "../lib/call-name";
 import { isNotThere, ReadProblem } from "../lib/read-problem";
+import { runPathOf } from "../lib/run-address";
 import { useTopLineEnd } from "../lib/top-line-end";
 import { UnderscoreBreaks } from "../lib/underscore-breaks";
 import { useReadJson, useRetriedRead } from "../lib/use-read-json";
@@ -115,7 +116,7 @@ function recordedCallPathOf(lab: LabDetail): string | undefined {
 	if (lab.source.from !== "call") return undefined;
 	const [call, run] = lab.source.address.split("/").reverse();
 	return call && run
-		? `/api/runs/${encodeURIComponent(lab.source.graphId)}/${encodeURIComponent(run)}/calls/${encodeURIComponent(call)}`
+		? `${runPathOf(lab.source.graphId, run)}/calls/${encodeURIComponent(call)}`
 		: undefined;
 }
 

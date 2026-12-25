@@ -30,7 +30,13 @@ export function addressFrom(
 		return { goTo: { lab: parts.join("/") } };
 	const lab = labOfTyped(parts.join("/"));
 	if (lab !== undefined) return { goTo: { lab } };
-	const [graphId, run, call, ...rest] = parts;
+	// a graph's id may hold a `/` of its own
+	const named = graphIds.find(
+		(id) => id.includes("/") && `${parts.join("/")}/`.startsWith(`${id}/`),
+	);
+	const [graphId, run, call, ...rest] = named
+		? [named, ...parts.slice(named.split("/").length)]
+		: parts;
 	if (!graphId) return { problem: "type an address: <graph_id>/<run>" };
 	// T127 (V2-24): the CLI's `v1/r12` names a replay without its experiment: said, the page's way to it named
 	if (!graphIds.includes(graphId) && VERSION_REPLAY.test(parts.join("/")))

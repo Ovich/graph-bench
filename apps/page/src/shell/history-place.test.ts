@@ -6,6 +6,7 @@ import {
 	historyKeyOf,
 	historyPlaceOf,
 	historyPlaceOfKey,
+	isSamePlace,
 	type RunsAsked,
 } from "./history-place";
 
@@ -116,4 +117,23 @@ test("the range, the graphs and the thread shown are in the address, readable, a
 	expect(
 		historyPlaceOfKey("intake/r8?tool=calls&from=2026-12-24&to=x"),
 	).toEqual({ address: { graphId: "intake", run: "r8" }, tool: "calls" });
+});
+
+test("what is opened of the run, the list's order and the filter's text are in the address; typing in the filter is the same place", () => {
+	const place: HistoryPlace = {
+		address: { graphId: "intake", run: "r8" },
+		tool: "state",
+		asked: { ...TODAY_ASKED, filter: "offer.screen & more", order: "node" },
+		opened: "turn@107",
+	};
+	const key = historyKeyOf(place);
+	expect(historyPlaceOfKey(key)).toEqual(place);
+	const other = historyKeyOf({
+		...place,
+		asked: { ...TODAY_ASKED, order: "node" },
+	});
+	expect(isSamePlace(key, other)).toBe(true);
+	expect(isSamePlace(key, historyKeyOf({ ...place, opened: "turn" }))).toBe(
+		false,
+	);
 });

@@ -9,32 +9,7 @@ import {
 	type Timing,
 } from "@graph-bench/contracts";
 import { tokensOf } from "../lib/amount-words";
-
-/** The run's clock: its first send and its span, in ms. */
-export interface RunClock {
-	/** The run's first send: what "sent +" counts from, whatever stretch is drawn. */
-	originMs: number;
-	fromMs: number;
-	spanMs: number;
-	latestMs: number;
-}
-
-export function clockOf(calls: CacheCall[]): RunClock | undefined {
-	const timings = calls.flatMap((call) => (call.timing ? [call.timing] : []));
-	if (timings.length === 0) return undefined;
-	const fromMs = Math.min(...timings.map((timing) => timing.sentMs));
-	const latestMs = Math.max(
-		...timings.flatMap((timing) =>
-			[
-				timing.sentMs,
-				timing.firstContentMs,
-				timing.firstTextMs,
-				timing.endedMs,
-			].filter((ms): ms is number => ms !== undefined),
-		),
-	);
-	return { originMs: fromMs, fromMs, latestMs, spanMs: latestMs - fromMs || 1 };
-}
+import type { ClockWindow } from "../lib/clock";
 
 const secondsOf = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
@@ -116,8 +91,14 @@ const OUTCOME_WORDS: Record<CacheCall["outcome"], string> = {
 	"no usage": "no usage",
 };
 
-export const inputOf = (call: CacheCall) =>
-	(call.read ?? 0) + (call.written ?? 0) + (call.plain ?? 0);
+interface Tokens {
+	read: number | null;
+	written: number | null;
+	plain: number | null;
+}
+
+export const inputOf = ({ read, written, plain }: Tokens) =>
+	(read ?? 0) + (written ?? 0) + (plain ?? 0);
 
 /** The largest input among the calls: the prompt bars' full width. */
 export const widestInputOf = (calls: CacheCall[]) =>
@@ -134,6 +115,32 @@ function MarkerLines(props: { marks: PlacedMarker[]; width: number }) {
 		/>
 	));
 }
+
+/** A step's input over a range, in the same fills. */
+export function TokensBar(props: { tokens: Tokens; widest: number }) {
+	const { read, written, plain } = props.tokens;
+	return (
+		<i
+			className="phase-bar"
+			title={`read ${tokensOf(read)} · written ${tokensOf(written)} · not cached ${tokensOf(plain)}`}
+		>
+			<Parts tokens={props.tokens} widest={props.widest} />
+		</i>
+	);
+}
+
+const Parts = (props: { tokens: Tokens; widest: number }) => (
+	<span
+		style={{
+			left: 0,
+			width: `${Math.max(0.8, (inputOf(props.tokens) / props.widest) * 100)}%`,
+		}}
+	>
+		<b className="rd" style={{ flexGrow: props.tokens.read ?? 0 }} />
+		<b className="wr" style={{ flexGrow: props.tokens.written ?? 0 }} />
+		<b className="pl" style={{ flexGrow: props.tokens.plain ?? 1 }} />
+	</span>
+);
 
 /** `calls` view: the call's input from the left edge, its width its tokens against the widest. */
 export function PromptBar(props: {
@@ -164,11 +171,7 @@ export function PromptBar(props: {
 			data-testid="prompt-bar"
 			title={title}
 		>
-			<span style={{ left: 0, width: `${width}%` }}>
-				<b className="rd" style={{ flexGrow: call.read ?? 0 }} />
-				<b className="wr" style={{ flexGrow: call.written ?? 0 }} />
-				<b className="pl" style={{ flexGrow: call.plain ?? 1 }} />
-			</span>
+			<Parts tokens={call} widest={props.widest} />
 			<MarkerLines marks={marks} width={width} />
 		</i>
 	);
@@ -187,18 +190,20 @@ const MAIN_WORDS = {
 	plain: "mostly not cached",
 };
 
-export function PhaseBar(props: { call: CacheCall; clock: RunClock }) {
-	const { call, clock } = props;
+/** On the stretch of its run's clock that every row in view is drawn on. */
+export function PhaseBar(props: { call: CacheCall; lane: ClockWindow }) {
+	const { call, lane } = props;
 	const timing = call.timing;
 	if (!timing)
 		return <i className="phase-bar" data-component="cache-phase-bar" />;
-	const at = (ms: number) => ((ms - clock.fromMs) / clock.spanMs) * 100;
-	const end = timing.endedMs ?? clock.latestMs;
+	const at = (ms: number) =>
+		((ms - lane.fromMs) / (lane.toMs - lane.fromMs || 1)) * 100;
+	const end = timing.endedMs ?? lane.toMs;
 	const firstChunk = firstChunkOf(timing);
 	const waitEnd = firstChunk ?? end;
 	const main = mainPartOf(call);
 	const title = [
-		`sent +${((timing.sentMs - clock.originMs) / 1000).toFixed(2)} s`,
+		`sent +${(timing.sentMs / 1000).toFixed(2)} s`,
 		firstChunk === undefined
 			? `took ${secondsOf(end - timing.sentMs)}`
 			: `waited ${secondsOf(waitEnd - timing.sentMs)}, answered ${secondsOf(end - firstChunk)}`,

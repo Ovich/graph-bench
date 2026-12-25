@@ -30,7 +30,7 @@ export function KindChips(props: {
 					data-testid={`kind-chip-${kind}`}
 					onClick={() => props.onToggle(kind)}
 				>
-					{kind} <b>{count}</b>
+					{kind} <b>{count.toLocaleString("en-US")}</b>
 				</button>
 			))}
 		</fieldset>

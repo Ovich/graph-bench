@@ -379,7 +379,7 @@ test("the Store tool: key 7 opens it, facts, rows, the reads folded, nothing ope
 				// a row pressed opens it: what was changed, its value at the end, its operations under their run
 				await page.locator('[data-kind="edited"]').click();
 				await expect(item).toContainText("Changed by this run");
-				await expect(item.getByTestId("store-op")).toHaveCount(2);
+				await expect(item.getByTestId("store-write")).toHaveCount(1);
 				await expect(item.getByTestId("store-open-run")).toHaveText(
 					`${GRAPH}/replayed`,
 				);

@@ -52,5 +52,5 @@ export function countOf(
 	singular: string,
 	plural = `${singular}s`,
 ): string {
-	return `${count} ${count === 1 ? singular : plural}`;
+	return `${count.toLocaleString("en-US")} ${count === 1 ? singular : plural}`;
 }

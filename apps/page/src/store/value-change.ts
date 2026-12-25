@@ -4,17 +4,6 @@ import type { PathChange } from "@graph-bench/contracts";
 import { briefOf } from "../lib/json-viewer";
 import { wordDiff } from "../lib/text-change";
 
-/** The value at a path, as `pathChangesOf` names them; undefined where there is none. */
-export function valueAt(value: unknown, path: string): unknown {
-	const steps = path.match(/[^.[\]]+/g) ?? [];
-	let at: unknown = value;
-	for (const step of steps) {
-		if (at === null || typeof at !== "object") return undefined;
-		at = (at as Record<string, unknown>)[step];
-	}
-	return at;
-}
-
 /** A value in a cell: `"likes hiking"`, `12`, `{tier: "gold", …}`. */
 export const briefWords = (value: unknown): string => briefOf(value);
 

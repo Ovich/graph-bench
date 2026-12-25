@@ -67,7 +67,7 @@ for (const [graphId, url] of examples) {
 		};
 		await page.goto(opened.data.url);
 		await showGraph(page, graphId);
-		await page.keyboard.press("n");
+		await page.getByTestId("graph-run").last().click();
 		await expect(page.getByTestId("graph-picture")).toBeVisible();
 		await expect(page.locator('[data-node="draft"]')).toBeVisible();
 		await expect(page.locator('[data-node="approve"]')).toHaveAttribute(

@@ -3,6 +3,7 @@
 // every operation on it across the runs.
 import {
 	itemAddressOf,
+	type RangeNothing,
 	type RangeRun,
 	type RangeStore,
 	type RangeStoreTotals,
@@ -14,13 +15,18 @@ import { countOf } from "../lib/amount-words";
 import { useKept } from "../lib/kept";
 import { KindChips } from "../lib/kind-chips";
 import { momentWordsOf, wholeMomentOf } from "../lib/local-time";
+import { toggled } from "../lib/toggled";
 import { Fact, matchesFilter } from "../lib/tool-page";
 import {
+	isNoneSeen,
+	KeptFact,
 	type ListedRun,
 	ListOrder,
+	orderIn,
 	type RangeReading,
 	type RunsPlace,
 	RunsTool,
+	saysOf,
 	useOpenedOfRun,
 } from "../runs";
 import {
@@ -36,6 +42,7 @@ import {
 	itemsOf,
 	kindCountsOf,
 	namespaceWords,
+	nodeWordsOf,
 	opRowsOf,
 	opWordsOf,
 	type RowWords,
@@ -46,7 +53,6 @@ import {
 	sharedSegmentsOf,
 	storeCountsOf,
 	storeRowsOf,
-	storeStepsOf,
 	storeTextsOf,
 } from "./store-rows";
 import "./store-tool.css";
@@ -78,6 +84,9 @@ const rowOf = (each: StoreLineRow) => ("item" in each ? each.item : each.row);
 const kindOf = (each: StoreLineRow) =>
 	"item" in each ? each.item.kind : each.kind;
 const keyOf = (each: StoreLineRow) => each.id;
+/** The step that made it, after its graph, as the Graph view's link names a step. */
+const stepTextOf = ({ op, run }: Extract<StoreLineRow, { op: unknown }>) =>
+	op.nestedRun ? nodeWordsOf(op) : `${run.graphId} › ${op.node}`;
 
 /** A run's list as made from its store, kept while both are the same. */
 const listedFrom = new WeakMap<RangeStore, ListedOps>();
@@ -85,17 +94,12 @@ const listedFrom = new WeakMap<RangeStore, ListedOps>();
 function listedOf(
 	run: RangeRun,
 	view: RangeStore | undefined,
-	nothing: string | undefined,
+	nothing: RangeNothing | undefined,
 	isAlone: boolean,
 ): ListedOps {
+	const says = saysOf("store", run, nothing);
 	if (!view)
-		return {
-			run,
-			rows: [],
-			items: [],
-			spanMs: 1,
-			says: { words: nothing ?? "no store operation" },
-		};
+		return { run, rows: [], items: [], spanMs: 1, ...(says && { says }) };
 	const held = listedFrom.get(view);
 	if (held?.run === run && (held.says === undefined) === isAlone) return held;
 	const items = storeRowsOf(view);
@@ -143,7 +147,7 @@ export function StoreTool(props: {
 }) {
 	const { place, liveSeq } = props;
 	const { answer } = props.range;
-	const [order, setOrder] = useKept<Order>("store:order", () => "order");
+	const [order, setOrder] = orderIn(place, ORDERS);
 	const [openedItem, setOpenedItem] = useKept<string | undefined>(
 		"store:item",
 		() => undefined,
@@ -193,10 +197,6 @@ export function StoreTool(props: {
 		() => sharedSegmentsOf(rows.map((each) => rowOf(each).namespace)),
 		[rows],
 	);
-	const steps = useMemo(
-		() => storeStepsOf({ ops: views.flatMap(({ ops }) => ops) }),
-		[views],
-	);
 	const openedId = isByItem ? openedItem : openedOp;
 	const opened = openedId ? rows.find(({ id }) => id === openedId) : undefined;
 	const open = (each: StoreLineRow | undefined) => {
@@ -242,12 +242,7 @@ export function StoreTool(props: {
 						)}
 						pressed={kinds}
 						onToggle={(kind) =>
-							setKinds((held) => {
-								const next = new Set(held);
-								if (!next.delete(kind as StoreKind))
-									next.add(kind as StoreKind);
-								return next;
-							})
+							setKinds((held) => toggled(held, kind as StoreKind))
 						}
 					/>
 					<ListOrder orders={ORDERS} order={order} onOrder={setOrder} />
@@ -259,8 +254,14 @@ export function StoreTool(props: {
 				(kinds.size === 0 || kinds.has(kindOf(each))) &&
 				matchesFilter(
 					filter,
-					...storeTextsOf(rowOf(each)),
-					...("op" in each ? [each.op.op, wordsText(opWordsOf(each))] : []),
+					...("op" in each
+						? [
+								...storeTextsOf(each.row, [stepTextOf(each)]),
+								each.op.op,
+								each.op.nestedRun ?? "",
+								wordsText(opWordsOf(each)),
+							]
+						: storeTextsOf(each.item)),
 				)
 			}
 			keyOf={keyOf}
@@ -323,7 +324,6 @@ export function StoreTool(props: {
 						place={place}
 						shown={shown as ListedRun<OpLineRow>[]}
 						none={none}
-						steps={steps}
 						shared={shared}
 						opened={openKey}
 						onOpen={(each) => toggle(each, openKey)}
@@ -342,17 +342,19 @@ function StoreFacts(props: { totals: RangeStoreTotals; only?: RangeStore }) {
 	const counts = storeCountsOf(totals);
 	return (
 		<>
-			<Fact
-				lead
-				value={counts.changed.toLocaleString("en-US")}
+			<KeptFact
+				totals={totals}
+				value={counts.changed}
 				label={`${counts.changed === 1 ? "change" : "changes"}${counts.changeKinds ? `: ${counts.changeKinds}` : ""}`}
 				testId="store-written"
 			/>
-			<Fact
-				value={counts.operations.toLocaleString("en-US")}
-				label={`${counts.operations === 1 ? "operation" : "operations"}${counts.opKinds ? `: ${counts.opKinds}` : ""}`}
-				testId="store-operations"
-			/>
+			{!isNoneSeen(totals) && (
+				<Fact
+					value={counts.operations.toLocaleString("en-US")}
+					label={`${counts.operations === 1 ? "operation" : "operations"}${counts.opKinds ? `: ${counts.opKinds}` : ""}`}
+					testId="store-operations"
+				/>
+			)}
 			{totals.misses > 0 && (
 				<Fact
 					tone="warn"

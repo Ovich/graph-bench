@@ -64,6 +64,31 @@
 .remark.err {
 	color: var(--err);
 }
+/* why it failed is said as far as there is room, never left out */
+.namecell:has(> .err) {
+	flex-wrap: nowrap;
+}
+.namecell > .err {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+/* one of the two, by whether the cell holds the name and the whole of it */
+.namecell.reasoned {
+	container-type: inline-size;
+}
+.namecell.reasoned > code {
+	max-width: calc(100% - var(--short));
+}
+.namecell > :is(.long, .short) {
+	overflow: hidden;
+	max-width: clamp(0px, (100cqw - var(--whole)) * 999, 100cqw);
+}
+.namecell > .short {
+	max-width: clamp(0px, (var(--whole) - 100cqw) * 999, 100cqw);
+	margin-left: -12px;
+}
 .remark.warn {
 	padding: 0 7px;
 	border-radius: 9px;

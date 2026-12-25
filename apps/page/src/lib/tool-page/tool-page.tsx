@@ -20,6 +20,8 @@ export function ToolPage<Item>(props: {
 	name: string;
 	facts: ReactNode;
 	placeholder: string;
+	/** What is typed, for a page that keeps it itself. */
+	filter?: string;
 	/** Told what is typed, for a page that has it searched elsewhere. */
 	onFilter?: (filter: string) => void;
 	/** Enter in the filter. */
@@ -60,6 +62,7 @@ export function ToolPage<Item>(props: {
 			followsKeys={opened !== undefined}
 			facts={props.facts}
 			placeholder={props.placeholder}
+			filter={props.filter}
 			onFilter={props.onFilter}
 			onFilterEnter={props.onFilterEnter}
 			extra={props.extra}

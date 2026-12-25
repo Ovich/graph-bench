@@ -4,7 +4,8 @@ import { taskNodeOf } from "../calls";
 
 export interface NodeBusy {
 	tasks: number;
-	busyMs: number;
+	/** Null: no task of it has a time of its own that was recorded. */
+	busyMs: number | null;
 	runMs: number;
 	/** No other node ran inside it. */
 	leaf: boolean;
@@ -31,6 +32,8 @@ export function busyOfNodes(
 	return new Map(
 		[...byNode].map(([id, tasks]): [string, NodeBusy] => {
 			const spans = tasks
+				// with no end recorded in a run that ended, or only its step's, its own time was never seen
+				.filter((task) => !task.isStepTime && (task.endedAt || !run.endedAt))
 				.map((task): [number, number] => [
 					Date.parse(task.startedAt),
 					task.endedAt ? Date.parse(task.endedAt) : end,
@@ -46,7 +49,7 @@ export function busyOfNodes(
 				id,
 				{
 					tasks: tasks.length,
-					busyMs,
+					busyMs: spans.length > 0 ? busyMs : null,
 					runMs: Math.max(1, end - start),
 					leaf: !ids.some((other) => other.startsWith(`${id}:`)),
 				},

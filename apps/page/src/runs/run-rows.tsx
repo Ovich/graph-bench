@@ -19,10 +19,11 @@ import {
 	RunStrip,
 	type StripItem,
 } from "../lib/clock";
-import { laneOf, useOpenedRow } from "../lib/tool-page";
+import { useOpenedRow } from "../lib/tool-page";
 import { copiesWhole } from "./copies-whole";
+import { laneOf } from "./lane-of";
 import { holderOf } from "./range-answer";
-import { RunDivider, runKeyOf } from "./run-divider";
+import { RunDivider, runKeyOf, type SaidOfRun } from "./run-divider";
 import {
 	DIVIDER,
 	layoutOf,
@@ -45,7 +46,7 @@ export interface ListedRun<Row> {
 	/** How long its clock is, whatever the filters leave. */
 	spanMs: number;
 	/** Why it has no row, or what of it is not all recorded. */
-	says?: { words: string; title?: string };
+	says?: SaidOfRun;
 }
 
 /** What a row is drawn with. */
@@ -79,8 +80,6 @@ interface Drawn {
 export function RunRows<Row>(props: {
 	runs: ListedRun<Row>[];
 	place: RunsPlace;
-	/** The scrolling box and its width: the caller sizes its columns by it. */
-	scroller: { ref: RefObject<HTMLDivElement | null>; width: number };
 	keyOf: (row: Row) => string;
 	/** What is opened: a row's key, or a run's. */
 	opened?: string;
@@ -105,7 +104,7 @@ export function RunRows<Row>(props: {
 }) {
 	const { runs, place, wholeOf, strip } = props;
 	const timeOf = props.timeOf ?? NO_TIME;
-	const { ref: scroller } = props.scroller;
+	const scroller = useRef<HTMLDivElement>(null);
 	const hasEarlier = place.earlier !== undefined;
 	const layout = useMemo(
 		() =>

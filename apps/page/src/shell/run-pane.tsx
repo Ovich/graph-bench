@@ -10,6 +10,7 @@ import { type OpenRun, useRunCalls } from "../calls";
 import { useClientReading } from "../client";
 import { JsonViewer } from "../lib/json-viewer";
 import { Loading } from "../lib/loading";
+import { runPathOf } from "../lib/run-address";
 import { useReadJson } from "../lib/use-read-json";
 import { runCountedFromRows } from "../runs";
 import { SummaryStrip } from "./summary-strip";
@@ -23,10 +24,7 @@ export function RunPane(props: {
 	onOpen: OpenRun;
 }) {
 	const { graphId, liveSeq } = props;
-	const read = useReadJson<RunDetail>(
-		`/api/runs/${encodeURIComponent(graphId)}/${encodeURIComponent(props.run)}`,
-		liveSeq,
-	);
+	const read = useReadJson<RunDetail>(runPathOf(graphId, props.run), liveSeq);
 	const calls = useRunCalls(graphId, props.run, undefined, liveSeq);
 	const state = useRunState(graphId, props.run, liveSeq);
 	const run = runCountedFromRows(

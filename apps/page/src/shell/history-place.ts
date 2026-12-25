@@ -16,6 +16,10 @@ export interface RunsAsked {
 	graphs: string[];
 	/** That thread's runs only. */
 	thread?: string;
+	/** What is typed in the shown view's filter. */
+	filter?: string;
+	/** The order the shown view lists in, where it is not its first. */
+	order?: string;
 }
 
 export interface HistoryPlace {
@@ -24,6 +28,8 @@ export interface HistoryPlace {
 	tool?: PageTool;
 	/** Absent there too, and from a link kept from before there were ranges, or one the CLI prints: the run then says it. */
 	asked?: RunsAsked;
+	/** What the shown view has opened of the run, where that is no call. */
+	opened?: string;
 }
 
 /** A lab's place names no tool, and no runs. */
@@ -31,8 +37,11 @@ export const historyPlaceOf = (
 	address: PageAddress | undefined,
 	tool: PageTool,
 	asked: RunsAsked,
+	opened?: string,
 ): HistoryPlace =>
-	address && isLabPlace(address) ? { address } : { address, tool, asked };
+	address && isLabPlace(address)
+		? { address }
+		: { address, tool, asked, ...(opened !== undefined && { opened }) };
 
 /** The Experiments screen's address is the words a human says and types; a run's, its address bar's words and its tool. */
 export function historyKeyOf(place: HistoryPlace): string {
@@ -51,10 +60,13 @@ export function historyKeyOf(place: HistoryPlace): string {
 				runs.graphs.map((id) => id.replaceAll(",", "%2C")).join(","),
 			);
 		if (runs.thread) asked.set("thread", runs.thread);
+		if (runs.order) asked.set("order", runs.order);
+		if (runs.filter) asked.set(FILTER, runs.filter);
 	}
 	if (!address) return `?${readable(asked)}`;
 	if ("runs" in address) return `${RUNS_ADDRESS}?${readable(asked)}`;
 	if (address.pane) asked.set("pane", address.pane);
+	if (place.opened !== undefined) asked.set("open", place.opened);
 	if (address.fromClient) {
 		asked.set("channel", address.fromClient.channel);
 		asked.set("step", String(address.fromClient.step));
@@ -66,6 +78,14 @@ export function historyKeyOf(place: HistoryPlace): string {
 		.join("/");
 	return `${path}?${readable(asked)}`;
 }
+
+const FILTER = "filter";
+
+/** Two addresses that differ in nothing but the text typed in the filter: one place, for Back. */
+export const isSamePlace = (one: string, other: string): boolean =>
+	withoutFilter(one) === withoutFilter(other);
+const withoutFilter = (key: string) =>
+	key.replace(new RegExp(`&${FILTER}=[^&]*`), "");
 
 /** `:` and `,` as typed: they need no escape in a query, and an address is read by a person. */
 const readable = (asked: URLSearchParams): string =>
@@ -103,6 +123,7 @@ function placeOfAddressKey(
 	if (graphId === RUNS_ADDRESS && run === undefined)
 		return { address: { runs: true }, ...given };
 	const fromClient = fromClientOf(asked);
+	const opened = asked.get("open");
 	return {
 		address: {
 			graphId,
@@ -114,6 +135,7 @@ function placeOfAddressKey(
 			...(fromClient ? { fromClient } : {}),
 		},
 		...given,
+		...(opened !== null && { opened }),
 	};
 }
 
@@ -121,6 +143,8 @@ function placeOfAddressKey(
 function askedOf(asked: URLSearchParams): RunsAsked | undefined {
 	const range = rangeOfAddress(asked);
 	const thread = asked.get("thread");
+	const filter = asked.get(FILTER);
+	const order = asked.get("order");
 	return (
 		range && {
 			range,
@@ -129,6 +153,8 @@ function askedOf(asked: URLSearchParams): RunsAsked | undefined {
 				.filter(Boolean)
 				.map((id) => id.replaceAll("%2C", ",")),
 			...(thread && { thread }),
+			...(filter && { filter }),
+			...(order && { order }),
 		}
 	);
 }

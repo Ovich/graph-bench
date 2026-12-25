@@ -34,8 +34,6 @@ export function SummaryStrip(props: {
 	onOpenCall: (number: string) => void;
 	/** The channels the run changed, from its State reading; absent while it is read. */
 	channelsChanged?: string[];
-	/** Cache shows the read share in its own figures (prototype `cache-stats`): the strip leaves it out there. */
-	withoutCacheShare?: boolean;
 	/** L-6: opens the run a nested run is nested in, at its call. */
 	onOpenRun?: OpenRun;
 }) {
@@ -120,6 +118,12 @@ export function SummaryStrip(props: {
 				<b data-testid="run-calls">
 					{isUnknown ? noCallWordsOf(run) : run.calls}
 				</b>
+				{run.readFromState && (
+					<small data-testid="calls-read-from-state">
+						{run.readFromState.after && `after ${run.readFromState.after} `}read
+						from its state: the bench was down while it ran
+					</small>
+				)}
 			</span>
 			{props.failedCalls.length > 0 && (
 				<span>
@@ -167,19 +171,17 @@ export function SummaryStrip(props: {
 					)}
 				</b>
 			</span>
-			{!props.withoutCacheShare && (
-				<span>
-					<i>cache read</i>
-					<b
-						data-testid="run-cache-share"
-						title="cache read ÷ all input tokens (input_tokens, read and written included), over the run's model calls"
-					>
-						{run.readShare === null || run.readShare === undefined
-							? "—"
-							: `${percentOf(run.readShare)} read`}
-					</b>
-				</span>
-			)}
+			<span>
+				<i>cache read</i>
+				<b
+					data-testid="run-cache-share"
+					title="cache read ÷ all input tokens (input_tokens, read and written included), over the run's model calls"
+				>
+					{run.readShare === null || run.readShare === undefined
+						? "—"
+						: `${percentOf(run.readShare)} read`}
+				</b>
+			</span>
 			<span>
 				<i>channels changed</i>
 				<b data-testid="run-channels" title={props.channelsChanged?.join(", ")}>

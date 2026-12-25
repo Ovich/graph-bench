@@ -1,17 +1,20 @@
 // What the State page draws: the run's root steps in order, and one row per channel: what the run did to it, at which
 // steps, and its value at the step shown. A subgraph's channel is a row of its own, its writes at the root step the
 // subgraph ran in. All of it from the run's state view and one snapshot.
-import type {
-	ChannelSchemaItem,
-	ChannelWrite,
-	MismatchItem,
-	RangeStep,
-	RangeWrite,
-	RankedChange,
-	RankedSubgraphChange,
-	RunStateView,
-	SnapshotRow,
-	StateViewRun,
+import {
+	type ChannelSchemaItem,
+	type ChannelWrite,
+	type MismatchItem,
+	pathChangesOf,
+	type RangeState,
+	type RangeStateChange,
+	type RangeStep,
+	type RangeWrite,
+	type RankedChange,
+	type RankedSubgraphChange,
+	type RunStateView,
+	type SnapshotRow,
+	type StateViewRun,
 } from "@graph-bench/contracts";
 import { taskNodeOf } from "../calls";
 import { badgeOf } from "./changes/changes-ranking";
@@ -103,7 +106,7 @@ export interface ChannelRow {
 	subgraph?: string;
 	declared?: ChannelSchemaItem;
 	/** The run's change to it, shaped; absent when the run left it as it was. */
-	change?: RankedChange;
+	change?: RankedChange & Partial<Pick<RangeStateChange, "first" | "paths">>;
 	subgraphChange?: RankedSubgraphChange;
 	/** Its value before the run and after it. */
 	values?: RangeWrite;
@@ -235,6 +238,32 @@ export function valueBrief(value: unknown): string {
 	return JSON.stringify(value) ?? "absent";
 }
 
+/** The first place that changed, and what became of it; none where items only came or went, which are counted. */
+export function placeOf(
+	change:
+		| Pick<NonNullable<ChannelRow["change"]>, "shape" | "first" | "paths">
+		| undefined,
+): { path: string; did: string } | undefined {
+	if (!change) return undefined;
+	const { shape, first, paths = 0 } = change;
+
+	const isCounted =
+		shape.shape === "appended" ||
+		(shape.shape === "keyed" &&
+			shape.rows.every(({ how }) => how !== "changed"));
+	if (!first || isCounted) return undefined;
+	const side = (value: unknown) => JSON.stringify(value);
+	const did = !("old" in first)
+		? `added ${side(first.new)}`
+		: !("new" in first)
+			? `removed ${side(first.old)}`
+			: `${side(first.old)} → ${side(first.new)}`;
+	return {
+		path: first.path,
+		did: paths > 1 ? `${did} · ${paths - 1} more` : did,
+	};
+}
+
 /**
  * What the run did to a channel, in the fewest words: its end against its start. Where it held nothing before, the
  * value it was left with, however many writes it took: the writes themselves are in the pane.
@@ -242,12 +271,27 @@ export function valueBrief(value: unknown): string {
 export function changeBrief(row: ChannelRow): string | undefined {
 	if (row.change && row.values && row.values.old == null)
 		return valueBrief(row.values.new);
+	const place = placeOf(row.change);
+	if (place) return `${place.path} ${place.did}`.trim();
 	if (row.change) return badgeOf(row.change.shape);
 	if (!row.subgraphChange) return undefined;
-	const first = row.innerWrites[0];
-	const last = row.innerWrites.at(-1);
-	return last && first?.write.old == null
-		? valueBrief(last.write.new)
+	const first = row.innerWrites[0]?.write;
+	const last = row.innerWrites.at(-1)?.write;
+	if (last && first?.old == null) return valueBrief(last.new);
+	const [changed, ...others] = pathChangesOf(first?.old, last?.new);
+	const inside =
+		changed &&
+		placeOf({
+			shape: row.subgraphChange.shape,
+			first: {
+				path: changed.path,
+				...(changed.how !== "added" && { old: changed.old }),
+				...(changed.how !== "removed" && { new: changed.now }),
+			},
+			paths: others.length + 1,
+		});
+	return inside
+		? `${inside.path} ${inside.did}`.trim()
 		: badgeOf(row.subgraphChange.shape);
 }
 
@@ -260,14 +304,18 @@ export function wordsOf(row: ChannelRow, stepAt?: number): string {
 /** The channels the run left alone, the last of its groups; with no step kept, only that they ended as they were given. */
 export const NOT_WRITTEN = "not written by this run";
 export const NOT_CHANGED = "not changed by this run";
+/** What it gave back was not kept: what came in, and no word of a change. */
+export const CAME_IN = "came in, the end not recorded";
 
 /** Changed first, as the bench ranks them; what no model call read after; inside the subgraphs; then what ended as it began. */
 export function groupsOf(
 	rows: ChannelRow[],
-	/** False: what a call read and what was written are not known. */
-	stepsRecorded: boolean,
+	/** With no step, what a call read and what was written are not known; with no end, nor what changed. */
+	kept: Pick<RangeState, "stepsRecorded" | "endRecorded">,
 ): { title?: string; rows: ChannelRow[] }[] {
-	if (!stepsRecorded)
+	if (!kept.endRecorded)
+		return rows.length > 0 ? [{ title: CAME_IN, rows }] : [];
+	if (!kept.stepsRecorded)
 		return [
 			{ rows: rows.filter(({ change }) => change) },
 			{ title: NOT_CHANGED, rows: rows.filter(({ change }) => !change) },

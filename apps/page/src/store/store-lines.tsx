@@ -5,12 +5,11 @@ import {
 	type RangeRun,
 	type StoreKind,
 } from "@graph-bench/contracts";
-import { type ReactNode, useMemo } from "react";
-import { useWidth } from "../lib/clock";
+import { type ReactNode, useMemo, useRef } from "react";
+import { ClockGrid, type ClockWindow, clockWords } from "../lib/clock";
 import { localTimeOf, wholeMomentOf } from "../lib/local-time";
 import { NameCell } from "../lib/name-cell";
-import { tickEvery } from "../lib/step-ticks";
-import { ToolRow, useToolList } from "../lib/tool-page";
+import { ToolRow, useOpenedRow } from "../lib/tool-page";
 import { copiesWhole, type ListedRun, RunRows, type RunsPlace } from "../runs";
 import { MarkedWords } from "./marked-words";
 import {
@@ -24,7 +23,6 @@ import {
 	opWordsOf,
 	type RowWords,
 	rowWordsOf,
-	type StepMark,
 	type StoreRow,
 	type StoreRowOp,
 } from "./store-rows";
@@ -48,23 +46,26 @@ const nameOf = (row: StoreRow, query = row.search?.query) => [
 	row.key ?? (query ? `"${query}"` : ""),
 ];
 
+/** When it was made, on the clock of the run it is listed in. */
+const timeOf = (each: StoreLineRow): ClockWindow | undefined => {
+	if ("item" in each || each.op.atMs === undefined) return undefined;
+	return { fromMs: each.op.atMs, toMs: each.op.atMs };
+};
+
 export function OpList(props: {
 	place: RunsPlace;
 	shown: ListedRun<StoreLineRow>[];
 	none: ReactNode;
-	steps: number[];
 	shared: ReadonlySet<number>;
 	opened?: string;
 	onOpen: (row: OpLineRow) => void;
 }) {
-	const { shown, steps } = props;
-	const scroller = useWidth<HTMLDivElement>();
 	return (
 		<RunRows
-			runs={shown}
+			runs={props.shown}
 			place={props.place}
-			scroller={scroller}
 			keyOf={({ id }) => id}
+			timeOf={timeOf}
 			wholeOf={(each) =>
 				wholeValueOf((each as OpLineRow).run, (each as OpLineRow).row.open)
 			}
@@ -72,16 +73,17 @@ export function OpList(props: {
 			className="store-list"
 			component="store-ops"
 			none={props.none}
-			head={() => (
+			head={(clock) => (
 				<>
 					<span>operation</span>
 					<span>what it found</span>
-					<StepsHead steps={steps} />
+					<span className="store-clock">{clock}</span>
 					<span className="col-by">step</span>
 				</>
 			)}
-			row={(line) => {
+			row={(line, { lane }) => {
 				const each = line as OpLineRow;
+				const at = timeOf(each)?.fromMs;
 				return (
 					<StoreLine
 						row={each.row}
@@ -89,7 +91,7 @@ export function OpList(props: {
 						openKey={each.id}
 						kind={each.kind}
 						onOpen={() => props.onOpen(each)}
-						title={`#${each.op.seq} at step ${each.op.step}`}
+						title={`#${each.op.seq}, ${stepOf(each.op)}`}
 						name={
 							<NameCell
 								lead={opLeadOf(each.op)}
@@ -102,19 +104,24 @@ export function OpList(props: {
 						outside={each.row.outside.has(each.op.seq)}
 						op={each.op}
 					>
-						<StepStrip
-							steps={steps}
-							marks={new Map([[each.op.step, markOf(each.kind)]])}
-						/>
+						<span className="store-clock clock-lane">
+							<ClockGrid lane={lane} />
+							{at !== undefined && (
+								<i
+									className={`store-at ${each.kind}`}
+									title={`${clockWords(at)} into the run`}
+									style={{
+										left: `${((at - lane.fromMs) / (lane.toMs - lane.fromMs || 1)) * 100}%`,
+									}}
+								/>
+							)}
+						</span>
 					</StoreLine>
 				);
 			}}
 		/>
 	);
 }
-
-const markOf = (kind: StoreKind): StepMark =>
-	kind === "read" ? "read" : kind === "missed" ? "miss" : "write";
 
 export function ItemList(props: {
 	items: ItemRow[];
@@ -130,7 +137,8 @@ export function ItemList(props: {
 }) {
 	const { items, opened } = props;
 	const { first, folds } = useMemo(() => byItemOf(items), [items]);
-	const { ref } = useToolList({ rowCount: items.length, opened });
+	const ref = useRef<HTMLDivElement>(null);
+	useOpenedRow(ref, opened);
 	const line = (item: ItemRow) => {
 		const last = item.runs.at(-1)?.run as RangeRun;
 		return (
@@ -239,47 +247,9 @@ export const isItemListed = (
 	readsShown: Record<string, number>,
 ) => isFirst(item) || readsShown[namespaceWords(item.namespace)] !== undefined;
 
-/** The head over the steps: as many of their numbers as have room. */
-function StepsHead(props: { steps: number[] }) {
-	const { ref, width } = useWidth<HTMLSpanElement>();
-	const every = tickEvery(props.steps.length, width, props.steps.at(-1) ?? 0);
-	return (
-		<span ref={ref} className="store-steps" aria-hidden="true">
-			{props.steps.map((step, index) => (
-				<i key={step} title={`step ${step}`}>
-					<b>{index % every === 0 ? step : ""}</b>
-				</i>
-			))}
-		</span>
-	);
-}
-
-const MARK_WORDS: Record<StepMark, string> = {
-	write: "written",
-	miss: "read outside the seed",
-	read: "read",
-};
-
-/** A row's steps: a thin line, a mark only where something happened. */
-function StepStrip(props: {
-	steps: number[];
-	marks: ReadonlyMap<number, StepMark>;
-}) {
-	return (
-		<span className="store-steps">
-			{props.steps.map((step) => {
-				const mark = props.marks.get(step);
-				return (
-					<i
-						key={step}
-						className={mark && `m-${mark}`}
-						title={mark ? `step ${step}: ${MARK_WORDS[mark]}` : undefined}
-					/>
-				);
-			})}
-		</span>
-	);
-}
+/** The step it was made in, as its own run counts: a called run's is not its caller's. */
+const stepOf = ({ step, nestedRun }: StoreRowOp) =>
+	`step ${step}${nestedRun ? ` of ${nestedRun}` : ""}`;
 
 /** The nodes that wrote it; a row only read, those that read it, quieter; an operation, its node. */
 function ByCell(props: { row: StoreRow; op?: StoreRowOp }) {
@@ -291,9 +261,9 @@ function ByCell(props: { row: StoreRow; op?: StoreRowOp }) {
 	return (
 		<span
 			className={isWrite ? "col-by" : "col-by still"}
-			title={`${isWrite ? "written" : "read"} by ${nodes.join(", ")}`}
+			title={`${isWrite ? "written" : "read"} by ${nodes.join(", ")}${op ? `, ${stepOf(op)}` : ""}`}
 		>
-			{nodes.join(", ")}
+			{op && <small>{op.step}</small>} {nodes.join(", ")}
 		</span>
 	);
 }
@@ -312,7 +282,7 @@ function StoreLine(props: {
 	outside?: boolean;
 	/** One operation's line: its node, not the item's. */
 	op?: StoreRowOp;
-	/** The steps, or the runs. */
+	/** Its place on the clock, or its runs. */
 	children: ReactNode;
 }) {
 	const { row } = props;

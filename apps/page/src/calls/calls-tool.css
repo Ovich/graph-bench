@@ -94,15 +94,6 @@
 	top: 5px;
 	bottom: 5px;
 }
-.calls-capture-off {
-	flex: none;
-	margin: 0 20px 6px;
-	padding: 7px 12px;
-	border-radius: var(--r);
-	background: var(--wait-bg);
-	color: var(--ink);
-	font: var(--t2) var(--sans);
-}
 /* L-6: the opened call was made in a nested run: the way to it, above the call */
 .nested-run-link {
 	display: block;

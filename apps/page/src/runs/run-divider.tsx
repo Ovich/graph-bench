@@ -12,6 +12,14 @@ import { costWordsOf, isGoing, runTimeWords, standingOf } from "./run-words";
 export const threadWordOf = (threadId: string): string =>
 	threadId.length <= 9 ? threadId : `${threadId.slice(0, 8)}…`;
 
+/** Why a view has nothing of a run, or what of it is not all recorded; pressed, what there is of it opens under it. */
+export interface SaidOfRun {
+	words: string;
+	title?: string;
+	isOpen?: boolean;
+	onPress?: () => void;
+}
+
 export function RunDivider(props: {
 	run: RangeRun;
 	/** The day, where a time alone would not say when. */
@@ -22,7 +30,7 @@ export function RunDivider(props: {
 	/** A run is what is opened: the keys then go from run to run. */
 	isStep: boolean;
 	/** Why the view has nothing of it, or what of it is not all recorded. */
-	says?: { words: string; title?: string };
+	says?: SaidOfRun;
 	thread?: string;
 	onOpen: () => void;
 	onThread: (threadId: string | undefined) => void;
@@ -97,11 +105,27 @@ export function RunDivider(props: {
 						{run.error}
 					</span>
 				)}
-				{says && (
-					<span title={says.title} data-testid="run-says">
-						{says.words}
-					</span>
-				)}
+				{says &&
+					(says.onPress ? (
+						<button
+							type="button"
+							className="run-says"
+							title={says.title ?? says.words}
+							aria-expanded={says.isOpen}
+							data-testid="run-says"
+							onClick={says.onPress}
+						>
+							<i aria-hidden="true">{says.isOpen ? "▾" : "▸"}</i> {says.words}
+						</button>
+					) : (
+						<span
+							className="run-says"
+							title={says.title ?? says.words}
+							data-testid="run-says"
+						>
+							{says.words}
+						</span>
+					))}
 			</span>
 			<span className="r run-div-took">
 				{tone === "live" ? <TimeSoFar run={run} /> : runTimeWords(run, 0)}

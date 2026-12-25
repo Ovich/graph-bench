@@ -30,6 +30,11 @@ export function serverOfGraph(
 	return servers.find((each) => once && each.graphs.includes(once));
 }
 
+export const serverOf = (
+	state: InstanceState | null,
+	graphId: string,
+): AgentServerState | undefined => serverOfGraph(state?.servers ?? [], graphId);
+
 /** Several checkouts: whose servers give a graph, where not all do. */
 function servedByOf(
 	servers: AgentServerState[],
