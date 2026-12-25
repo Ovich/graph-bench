@@ -232,35 +232,74 @@ test("connected is said of a server that answers alone; an app without one, by w
 	expect(seenAt(Date.now() - 30 * 3_600_000)).toBe("last seen yesterday");
 });
 
-test("the app's own entry, always there, is connected only while a hooked process runs", () => {
-	const stepOf = (recording: string) => {
+test("the app's own entry, always there, is connected only while a hooked process runs, in the experiment's own checkout", () => {
+	const stepOf = (running: string[], checkout?: string) => {
 		const its = {
-			servers: [
-				{
-					url: "app:",
-					up: true,
-					graphs: [
-						{ lastRunAt: new Date(Date.now() - 5 * 60_000).toISOString() },
-					],
-				},
-			],
-			status: { recording, servers: {} },
+			servers: ["C:\\app", "C:\\fix"].map((folder, at) => ({
+				url: "app:",
+				up: true,
+				isAppRunning: running.includes(folder),
+				checkout: { name: folder, folder },
+				graphs: [
+					{
+						lastRunAt: new Date(
+							Date.now() - (at ? 5 : 9) * 60_000,
+						).toISOString(),
+					},
+				],
+			})),
+			status: { recording: "", servers: {} },
 		} as unknown as Partial<InstanceState>;
+		const moment = firstMoment("ready");
+		const experiments = moment.overview.experiments.map((each) => ({
+			...each,
+			...(checkout ? { checkout } : {}),
+		}));
 		return /<div class="(\w+)"><b>your app<\/b><span class="count">([^<]+)/
 			.exec(
 				renderToStaticMarkup(
 					<ExperimentsInstance value={{ ...instance, ...its }}>
-						<Screen {...firstMoment("ready")} />
+						<Screen
+							{...moment}
+							overview={{ ...moment.overview, experiments }}
+						/>
 					</ExperimentsInstance>,
 				),
 			)
 			?.slice(1);
 	};
-	expect(stepOf("runs of demo kept (no hooked app running)")).toEqual([
+	const connected = ["done", "connected"];
+	expect(stepOf([])).toEqual(["away", "last seen 5 min ago"]);
+	expect(stepOf(["C:\\fix"])).toEqual(connected);
+	expect(stepOf(["C:\\fix"], "c:/fix")).toEqual(connected);
+	expect(stepOf(["C:\\fix"], "C:\\app")).toEqual([
 		"away",
-		"last seen 5 min ago",
+		"last seen 9 min ago",
 	]);
-	expect(stepOf("runs of demo kept")).toEqual(["done", "connected"]);
+});
+
+test("an app up without the hook is not connected: its runs aren't kept, with the line that starts it with the hook", () => {
+	const stepOf = (capture: string) =>
+		renderToStaticMarkup(
+			<ExperimentsInstance
+				value={
+					{
+						...instance,
+						servers: [{ url: "http://x:1", up: true, capture, graphs: [] }],
+					} as unknown as InstanceState
+				}
+			>
+				<Screen {...firstMoment("ready")} />
+			</ExperimentsInstance>,
+		);
+	for (const capture of ["off", "not-loaded"]) {
+		expect(stepOf(capture)).toContain("its runs aren&#x27;t kept");
+		expect(stepOf(capture)).toContain('<div class="away"><b>your app</b>');
+	}
+	for (const capture of ["active", "loaded"])
+		expect(stepOf(capture)).toContain(
+			'<div class="done"><b>your app</b><span class="count">connected',
+		);
 });
 
 test("the app's server stopped: last seen at its last answer, whenever its last run was, and not as a step done", () => {

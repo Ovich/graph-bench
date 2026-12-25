@@ -5,10 +5,11 @@ import {
 	APP_RUNS_URL,
 	type GraphServingState,
 	type GraphState,
+	isAppServer,
 } from "@graph-bench/contracts";
 import { Capture, captureFieldsOf } from "../capture";
 import type { AttachedGraphs } from "../discovery";
-import { checkoutNameOf } from "../lib/repository";
+import { checkoutNameOf, isSameFolder, mainFolderOf } from "../lib/repository";
 import type { Records, RunCountOfGraph } from "../records";
 import { isServedByApp } from "../runs";
 
@@ -111,10 +112,21 @@ function serversOf(
 export function serversOfAll(options: MenuServersOptions): AgentServerState[] {
 	const { records, discovery, attached } = options;
 	const of = attached ?? (discovery ? [{ records, discovery }] : []);
+	const { captureFolder, folder: project } = records.project;
+	const running = Capture.hookedAppFolders(
+		captureFolder,
+		mainFolderOf(project),
+	);
 	return of
 		.flatMap((each) => {
 			const { folder } = each.records.project;
-			const servers = serversOf(each.records, each.discovery);
+			const isAppRunning =
+				of.length === 1
+					? running.length > 0
+					: running.some((other) => isSameFolder(other, folder));
+			const servers = serversOf(each.records, each.discovery).map((server) =>
+				isAppServer(server) ? { ...server, isAppRunning } : server,
+			);
 			if (of.length === 1) return servers;
 			const checkout = { name: checkoutNameOf(folder), folder };
 			return servers.map((server) => ({ ...server, checkout }));

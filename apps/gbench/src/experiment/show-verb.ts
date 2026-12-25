@@ -541,7 +541,7 @@ function standsAnswer(
 			...(stage?.halt ? [`  stopped: ${stage.halt.cause}`] : []),
 			// V5-m1: the judge files waiting, in the stage's words the brief and the page say
 			...(stage?.waiting ? [`  ${stage.waiting}`] : []),
-			...(first && !firstNext ? [`  ${first.how}`] : []),
+			...(first && !firstNext && !left ? [`  ${first.how}`] : []),
 		].join("\n"),
 		[
 			...(firstNext ? [firstNext] : []),

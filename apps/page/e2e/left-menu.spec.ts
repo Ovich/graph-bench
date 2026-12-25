@@ -24,16 +24,6 @@ const calledByOrders = (count: number) => ({
 
 const stateOf = (state: InstanceState): InstanceState => ({
 	...state,
-	// the bench's own line while the app is up: the same, without these words at its end
-	...(state.status && {
-		status: {
-			...state.status,
-			recording: state.status.recording.replace(
-				/ \(no hooked app running\)$/,
-				"",
-			),
-		},
-	}),
 	project: { ...state.project, name: "customer_reading_documents" },
 	recording: {
 		on: true,
@@ -45,6 +35,7 @@ const stateOf = (state: InstanceState): InstanceState => ({
 			url: "app:",
 			language: "js",
 			up: true,
+			isAppRunning: true,
 			state: "up",
 			graphs: [
 				graph("orders", 563),

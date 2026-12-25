@@ -151,17 +151,25 @@ export function hookLoadsOf(
 export function recordOfHookLoad(
 	pid: number,
 	folder: string,
-): { record: number; startedAt: number | null; captureFolder: string } | null {
+): {
+	record: number;
+	startedAt: number | null;
+	captureFolder: string;
+	/** Where it runs; none by a hook from before it was marked. */
+	cwd?: string;
+} | null {
 	try {
-		const [record, startedAt, ...captureFolder] = readFileSync(
+		const [mark = "", cwd] = readFileSync(
 			join(dirname(hookFolder()), folder, LOADED_RELATIVE_PATH, String(pid)),
 			"utf8",
-		).split(" ");
+		).split("\n");
+		const [record, startedAt, ...captureFolder] = mark.split(" ");
 		return Number(record) > 0
 			? {
 					record: Number(record),
 					startedAt: Number(startedAt) || null,
 					captureFolder: captureFolder.join(" "),
+					...(cwd ? { cwd } : {}),
 				}
 			: null;
 	} catch {

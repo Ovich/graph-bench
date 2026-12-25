@@ -8,23 +8,31 @@ import { gbenchLine } from "../lib/command-lines";
 import type { VerbContext } from "../lib/verb-handler";
 import { type ExperimentRecord, Records } from "../records";
 import { type Estimate, Replay } from "../replay";
-import { casesThere } from "./cases-listed";
+import { caseLine } from "./case-naming";
+import { casesThere, noRunText } from "./cases-listed";
 import { originalIn, samplesOf } from "./experiment-state";
 import { finalStepOf } from "./final-step";
 import { Halts } from "./halts";
 import { toPayFor } from "./replays";
-import { wantedOf } from "./waves";
+import { casesDrawn, wantedOf } from "./waves";
 import { Work } from "./work";
 import { type NextVersion, nextVersionOn } from "./work-folder";
 
-/** With no version yet and its cases there: the budget where the original waits for one, the original's replays, then a
- * folder for the first version. */
+/** With no version yet and cases there: a run for each one still empty, the budget where the original waits for one, the
+ * original's replays, then a folder for the first version. */
 export function beforeFirstVersion(
 	context: VerbContext<Records>,
 	experiment: ExperimentRecord,
 ): NextVersion {
 	const { records } = context;
 	const original = originalIn(records, experiment);
+	const there = casesThere(records, experiment, original);
+	const [empty] = there.left;
+	if (empty && !casesDrawn(experiment.setup).length)
+		return {
+			line: caseLine(empty, `${experiment.setup.file.read.workOn.graph}/<run>`),
+			how: `${noRunText(there)}: run each, then name its run`,
+		};
 	// asked by start too, itself a line at work
 	if (turnNow(records, experiment)?.kind === "budget")
 		return {
@@ -62,7 +70,9 @@ function turnNow(
 	const { workOn } = setup.file.read;
 	const original = originalIn(records, experiment);
 	const asked = wantedOf(setup, original);
-	const { order } = casesThere(records, experiment, original);
+	const { order, left: empty } = casesThere(records, experiment, original);
+	// the runs that fill the list come first
+	if (!asked.size && order.length && empty.length) return undefined;
 	// with no run to replay there is nothing to pay for: capture comes first
 	if (!asked.size && !order.length)
 		return workOn.step &&

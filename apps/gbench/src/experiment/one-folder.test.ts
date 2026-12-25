@@ -2,12 +2,13 @@
 // the bench needs the commit alone, so a version is finished with after its folder and its branch are gone.
 
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { git } from "../lib/git-fixture";
 import type { VerbContext } from "../lib/verb-handler";
 import type { Records } from "../records";
+import { Overview } from "./overview";
 import { FILE, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 import { startVerb } from "./start-verb";
@@ -197,6 +198,16 @@ test("an experiment another checkout runs ends at a start here, said", async () 
 	expect(opened.exit).toBe(0);
 	const here = await shop.start();
 	expect(here.text).toStartWith("exp:2 opened");
+	// each is of the checkout its file is in: the page asks that one's app
+	expect(
+		Overview.of(shop.records).experiments.map(({ n, checkout }) => [
+			n,
+			checkout,
+		]),
+	).toEqual([
+		[2, realpathSync.native(shop.folder)],
+		[1, realpathSync.native(there)],
+	]);
 	expect(here.text).toContain("\n  exp:1 ends, its results kept\n");
 	expect(shop.records.experiments.running()?.n).toBe(2);
 });

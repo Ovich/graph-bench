@@ -598,12 +598,13 @@ if (CAPTURE_DIR) {
 			mkdirSync(loaded, { recursive: true });
 			// the pid of the `gbench record` running this app, if one does, and when this process started: doctor names
 			// an app that outlived it (T43), never a later process given this pid (T55); then the capture folder it writes
-			// to, whose project's bench finds the server this process serves, on any port (T84)
+			// to, whose project's bench finds the server this process serves, on any port (T84); on a line of its own, where
+			// it runs: in which checkout, before its first call is kept
 			const record = process.env.GBENCH_RECORD_PID;
 			writeFileSync(
 				new URL(String(process.pid), loaded),
 				record
-					? `${record} ${Math.round(Date.now() - process.uptime() * 1000)} ${CAPTURE_DIR}`
+					? `${record} ${Math.round(Date.now() - process.uptime() * 1000)} ${CAPTURE_DIR}\n${process.cwd()}`
 					: "",
 			);
 		}

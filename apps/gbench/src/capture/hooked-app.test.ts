@@ -1,9 +1,17 @@
 // T116a, T117b: whether a hooked app writes a project's capture folder now: a live writer of a file there that is still
 // the process that began it; a pid the system gave to a later program writes nothing.
 import { afterAll, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import {
+	cpSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	realpathSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { isHookedAppRunning, type ProcessProbe } from "./capture-writers";
 
 // live processes of their own: a verdict is kept per pid for the whole test process
@@ -86,4 +94,46 @@ test("T132: an app a gbench record runs on another build's hook, by its load mar
 		if (saved === undefined) delete process.env.GBENCH_HOME;
 		else process.env.GBENCH_HOME = saved;
 	}
+});
+
+test("the Node hook's load mark says where its app runs, before a call is kept", async () => {
+	// as the bench writes it to its home: a hook of the source tree marks nothing
+	const build = join(
+		mkdtempSync(join(tmpdir(), "gbench-home-")),
+		"capture",
+		"0.0.1-abc",
+	);
+	cpSync(
+		join(import.meta.dir, "..", "..", "capture", "node"),
+		join(build, "node"),
+		{
+			recursive: true,
+		},
+	);
+	const cwd = realpathSync.native(mkdtempSync(join(tmpdir(), "gbench-app-")));
+	const app = Bun.spawn(
+		[
+			"node",
+			"--import",
+			pathToFileURL(join(build, "node", "capture.mjs")).href,
+			"-e",
+			"",
+		],
+		{
+			cwd,
+			windowsHide: true,
+			env: {
+				...process.env,
+				CI: undefined,
+				GBENCH_CAPTURE_DIR: "C:/kept here",
+				GBENCH_RECORD_PID: String(process.pid),
+			},
+		},
+	);
+	await app.exited;
+	const mark = readFileSync(join(build, "loaded", String(app.pid)), "utf8");
+	expect(mark.split("\n")).toEqual([
+		expect.stringMatching(new RegExp(`^${process.pid} \\d+ C:/kept here$`)),
+		cwd,
+	]);
 });

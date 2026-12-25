@@ -235,19 +235,25 @@ function filledAnswer(
 				...earlierRunsLeftOut(records, cases).map((each) => `  ${each}`),
 				`${experimentAddress(n)}: ${listText(there)}`,
 			].join("\n"),
-			[
-				there.left.length
-					? "gbench case"
-					: setup.versions.length > 1
-						? gbenchLine("try", setup.versions.at(-1) ?? "", "--cases", "all")
-						: beforeFirstVersion(context, experiment).line,
-			],
+			[there.left.length ? "gbench case" : onceFilledLine(context, experiment)],
 			EXIT.done,
 			{ experiment: n, cases: casesGiven(records, experiment, threads) },
 		),
 		...(filling.fills.length ? { acted: true as const } : {}),
 	};
 }
+
+/** What follows a list with no empty case, whichever line says it. */
+const onceFilledLine = (
+	context: VerbContext<Records>,
+	experiment: ExperimentRecord,
+): string => {
+	const [, ...versions] = experiment.setup.versions;
+	const newest = versions.at(-1);
+	return newest
+		? gbenchLine("try", newest, "--cases", "all")
+		: beforeFirstVersion(context, experiment).line;
+};
 
 /** The list for a program: each case, and what fills it. */
 const casesGiven = (
@@ -355,7 +361,11 @@ function listAnswer(
 		].join("\n"),
 		firstLeft
 			? [caseLine(firstLeft, `${workOn.graph}/<run>`)]
-			: [gbenchLine("show", experimentAddress(n))],
+			: [
+					experiment.ended
+						? gbenchLine("show", experimentAddress(n))
+						: onceFilledLine(context, experiment),
+				],
 		EXIT.done,
 		{
 			experiment: n,
