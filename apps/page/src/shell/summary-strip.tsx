@@ -76,7 +76,7 @@ export function SummaryStrip(props: {
 			</span>
 			<span>
 				<i>duration</i>
-				<b>{runTimeWords(run, Date.now())}</b>
+				<b>{runTimeWords({ ...run, status }, Date.now())}</b>
 			</span>
 			<span>
 				<i>started by</i>

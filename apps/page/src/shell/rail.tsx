@@ -89,7 +89,9 @@ export function Rail(props: {
 					title={props.disconnected ? "disconnected" : "the bench answers"}
 				/>
 				<b data-testid="project-name" title={props.state?.project.folder}>
-					<UnderscoreBreaks name={props.state?.project.name ?? ""} />
+					<span className="menu-name">
+						<UnderscoreBreaks name={props.state?.project.name ?? ""} />
+					</span>
 					{props.state?.home && (
 						<span className="rail-home" title={props.state.home}>
 							{props.state.home.split(/[\\/]/).at(-1)}
@@ -233,7 +235,7 @@ function CheckoutServers(props: {
 						.join("\n")}
 				>
 					<i className={server.up ? "dot" : "dot off"} />
-					<span className="rail-v-name">{server.checkout?.name}</span>
+					<span className="rail-v-name menu-name">{server.checkout?.name}</span>
 					{server.state && server.state !== "up" && (
 						<span className="rail-v-state">{SERVING_WORD[server.state]}</span>
 					)}

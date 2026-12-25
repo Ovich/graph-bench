@@ -1,6 +1,6 @@
 // A run opened in the pane: how it went, what it waits on, the input it was given and what it gave back, whole.
 import type { RunDetail } from "@graph-bench/contracts";
-import { isFailedModelCall } from "@graph-bench/contracts";
+import { isFailedModelCall, shownStatusOf } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
 import { type OpenRun, useRunCalls } from "../calls";
 import { useClientReading } from "../client";
@@ -69,6 +69,14 @@ export function RunPane(props: {
 	);
 }
 
+const noOutputWordsOf = (run: RunDetail): string => {
+	const status = shownStatusOf(run);
+	if (status === "interrupted") return "none yet: it waits for an answer";
+	return status === "running" || status === "pending"
+		? "none yet: it runs"
+		: "output not recorded";
+};
+
 /** What it was given, and what it gave back. */
 function GivenAndGivenBack(props: { run: RunDetail; liveSeq: number }) {
 	const { run } = props;
@@ -82,7 +90,6 @@ function GivenAndGivenBack(props: { run: RunDetail; liveSeq: number }) {
 			</p>
 		);
 	const { in: given, output } = read.value;
-	const isGoing = run.status === "running" || run.status === "pending";
 	return (
 		<>
 			{given.length === 0 && (
@@ -99,9 +106,7 @@ function GivenAndGivenBack(props: { run: RunDetail; liveSeq: number }) {
 				{output ? (
 					<JsonViewer value={output} path="output" openDepth={2} />
 				) : (
-					<p className="f">
-						{isGoing ? "none yet: it runs" : "output not recorded"}
-					</p>
+					<p className="f">{noOutputWordsOf(run)}</p>
 				)}
 			</Held>
 		</>

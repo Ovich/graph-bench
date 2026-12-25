@@ -102,6 +102,9 @@ body:has(.app) {
 	padding: 4px 2px 4px 8px;
 	box-sizing: border-box;
 }
+.rail-project .menu-name {
+	display: block;
+}
 .rail-project b {
 	flex: 1;
 	min-width: 0;

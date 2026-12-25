@@ -7,14 +7,14 @@ import { GraphScreen, type OneRunTool } from "./graph-screen";
 import type { PageTool } from "./page-tools";
 import type { useRunsPage } from "./use-runs-page";
 
-/** The run the address names, else the one the list was at, else the newest: chosen once, for the next is not to take over. */
+/** The run the address names, else the one the list was at, else the newest: chosen once, for the next is not to take over until the newest is asked for. */
 export function useOneRunPlace(page: {
 	graphPlace?: GraphPlace;
 	tool: PageTool;
 	runs: ReturnType<typeof useRunsPage>;
 }): GraphPlace | undefined {
 	const { graphPlace, tool, runs } = page;
-	const isRead = runs.answer !== undefined;
+	const hasRuns = (runs.answer?.runs.length ?? 0) > 0;
 	const isOneRun = tool !== "calls";
 	const asked = JSON.stringify(runs.asked);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: once each time a view of one run comes with none named.
@@ -27,7 +27,7 @@ export function useOneRunPlace(page: {
 				listed.find(({ address }) => address === seen.address)) ||
 			listed.at(-1);
 		return run && { graphId: run.graphId, run: run.name };
-	}, [isRead, isOneRun, asked]);
+	}, [hasRuns, isOneRun, asked, runs.place.toNewest]);
 	if (!isOneRun) return undefined;
 	if (graphPlace?.run || (graphPlace && tool === "graph")) return graphPlace;
 	return chosen &&
