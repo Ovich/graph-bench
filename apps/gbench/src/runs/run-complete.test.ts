@@ -280,3 +280,61 @@ test("show lists a node run's nodes that ran and names the pending one as its ne
 	);
 	records.close();
 });
+
+test.each([
+	["the JS server's words", "400 refused", "400 refused"],
+	[
+		"the Python server's shape",
+		{ error: "ValueError", message: "refused" },
+		"ValueError: refused",
+	],
+])(
+	"a failed run whose stream said nothing keeps the error its thread holds on the task: %s",
+	async (_, given, kept) => {
+		const { records } = recordsAt("gbench-run-error-");
+		records.runs.create({
+			...run,
+			byBench: false,
+			startedBy: "another client",
+			worktree: "",
+			commit: "",
+		});
+		const [, joined] = history;
+		const failed = {
+			...joined,
+			tasks: [
+				{ id: "t-join", name: "edits_joined", interrupts: [], error: given },
+			],
+		};
+		const server = Bun.serve({
+			hostname: "127.0.0.1",
+			port: 0,
+			fetch: (request) => {
+				const path = new URL(request.url).pathname;
+				if (path.endsWith("/history")) return Response.json([failed]);
+				if (path.endsWith("/state")) return Response.json(failed);
+				if (path.endsWith("/runs")) return Response.json([]);
+				return Response.json({
+					run_id: "run-1",
+					thread_id: "thread-1",
+					status: "error",
+					interrupts: {},
+				});
+			},
+		});
+		const followed = new FollowedRuns(records, () => new Date());
+		await followed.end(
+			{ url: `http://127.0.0.1:${server.port}`, headers: {} },
+			{ ...run, byBench: false },
+		);
+		server.stop(true);
+		expect(records.runs.get(run)).toMatchObject({
+			status: "error",
+			error: kept,
+		});
+		expect(records.activity.tail(1)[0]?.text).toBe(
+			`run editor/r1 failed: ${kept}`,
+		);
+		records.close();
+	},
+);
