@@ -16,7 +16,9 @@ import type {
 	RunCost,
 	RunStatus,
 	SnapshotRow,
+	StateViewChange,
 	StateViewRun,
+	StateViewStep,
 } from "./index";
 import type { RangeNothing } from "./range-nothing";
 import type { StoreKind, StoreOp, StoreOpName, StoreView } from "./store";
@@ -205,6 +207,15 @@ export interface RangeStateChange extends RankedChange {
 	paths: number;
 }
 
+/** A channel written: of a run its value before and after, of a subgraph's step the whole change, of a run's own step no more. */
+export type RangeWrite = Pick<StateViewChange, "channel" | "writer"> &
+	Partial<StateViewChange>;
+
+/** A step as the lines mark it. */
+export type RangeStep = Omit<StateViewStep, "changes"> & {
+	changes: RangeWrite[];
+};
+
 /**
  * A run's channels as State lists them: the outermost run's first, then each run it called, named. A list's items and an
  * object's keys are all there to count, what they hold left out.
@@ -212,13 +223,17 @@ export interface RangeStateChange extends RankedChange {
 export interface RangeState
 	extends Omit<
 		StateViewRun,
-		"calls" | "costUsd" | "readShare" | "input" | "ranked"
+		"calls" | "costUsd" | "readShare" | "input" | "ranked" | "steps" | "changes"
 	> {
+	steps: RangeStep[];
+	changes: RangeWrite[];
 	ranked: RangeStateChange[];
 	graphId: string;
 	nestedRun?: string;
 	/** False: no step was kept; `changes` and `ranked` are what it ended with against what it was given, `steps` none. */
 	stepsRecorded: boolean;
+	/** Why no step was kept, when the app's hook said it. */
+	stepsOut?: string;
 	/** False: what it gave back was not kept. `end` is then what it was given; what it changed is not known, and none is listed. */
 	endRecorded: boolean;
 	/** Every channel at the run's end; with no step kept, `step` null and the run's own address. */

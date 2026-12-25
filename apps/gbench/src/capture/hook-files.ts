@@ -22,6 +22,9 @@ import nodeHookSource from "../../capture/node/capture.mjs" with {
 import nodeKeptValuesSource from "../../capture/node/kept-values.mjs" with {
 	type: "text",
 };
+import nodeLoopStepsSource from "../../capture/node/loop-steps.mjs" with {
+	type: "text",
+};
 import nodeReplayStoreSource from "../../capture/node/replay-store.mjs" with {
 	type: "text",
 };
@@ -44,6 +47,8 @@ const NODE_REPLAY_STORE_RELATIVE_PATH = join("node", "replay-store.mjs");
 const NODE_APP_FRAME_RELATIVE_PATH = join("node", "app-frame.mjs");
 /** What the store capture keeps of a value, imported by it from beside it. */
 const NODE_KEPT_VALUES_RELATIVE_PATH = join("node", "kept-values.mjs");
+/** An app run's steps, said to the store capture from beside it. */
+const NODE_LOOP_STEPS_RELATIVE_PATH = join("node", "loop-steps.mjs");
 const PYTHON_HOOK_FOLDER_RELATIVE_PATH = "python";
 const PYTHON_HOOK_RELATIVE_PATH = join(
 	PYTHON_HOOK_FOLDER_RELATIVE_PATH,
@@ -64,6 +69,7 @@ const LOADED_RELATIVE_PATH = "loaded";
 const hookSources: [string, string][] = [
 	[NODE_APP_FRAME_RELATIVE_PATH, nodeAppFrameSource],
 	[NODE_KEPT_VALUES_RELATIVE_PATH, nodeKeptValuesSource],
+	[NODE_LOOP_STEPS_RELATIVE_PATH, nodeLoopStepsSource],
 	[NODE_REPLAY_STORE_RELATIVE_PATH, nodeReplayStoreSource],
 	[NODE_STORE_CAPTURE_RELATIVE_PATH, nodeStoreCaptureSource],
 	[NODE_HOOK_RELATIVE_PATH, nodeHookSource],

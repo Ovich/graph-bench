@@ -22,7 +22,7 @@ import {
 import { countOf } from "../lib/amount-words";
 import { type GraphOpened, graphKeyOf, keep, keptAt } from "../lib/kept";
 import { ToolPage } from "../lib/tool-page";
-import { type RunsPlace, ThreadChip } from "../runs";
+import { isAppStartedRun, type RunsPlace, ThreadChip } from "../runs";
 import {
 	type GraphPicture,
 	pictureOf,
@@ -358,13 +358,16 @@ export function GraphTool(props: {
 				>
 					<div className="graph-pane" ref={pane}>
 						{/* Where the run is read, above the fold (v4-F13). */}
-						{props.run && !props.run.byBench && !recorded && (
-							<p className="note" data-testid="outside-run-note">
-								{props.run.endedAt
-									? "An outside run: drawn from its history, root only."
-									: "An outside run: its steps come from the server's history, root only, once it ends."}
-							</p>
-						)}
+						{props.run &&
+							!props.run.byBench &&
+							!isAppStartedRun(props.run) &&
+							!recorded && (
+								<p className="note" data-testid="outside-run-note">
+									{props.run.endedAt
+										? "An outside run: drawn from its history, root only."
+										: "An outside run: its steps come from the server's history, root only, once it ends."}
+								</p>
+							)}
 						{shownRun && <InterruptPanel run={shownRun} />}
 						{layoutProblem && (
 							<div className="banner" data-testid="layout-problem">

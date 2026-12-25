@@ -10,7 +10,7 @@ import { Recording } from "../recording";
 import type { CaseRecord, Records } from "../records";
 import { setupOf } from "../records/recorded-fixture";
 import { Runs, showVerb } from "../runs";
-import { Cases, earlierRunsLeftOut } from ".";
+import { Cases, earlierRunsLeftOut, runAsCase } from ".";
 import { everyRunAsCase } from "./graph-cases.fixture";
 
 /** An experiment on the whole graph whose list these cases are, each filled. */
@@ -676,4 +676,47 @@ test("a tags program that names only the first turns: each thread counts once, i
 		]),
 	);
 	expect(Cases.countedOf(cases)).toEqual({ count: 9, threads: 3 });
+});
+
+/** An app's run of `read` alone, called with `given`, taken as a case of the step and of the whole graph. */
+function casesOfAppRun(given: object) {
+	const [invoke, ...rest] = invoked("e1", "u1");
+	const called = { ...JSON.parse(invoke as string), input: given };
+	called.configurable = { user: 7 };
+	const { records, folder } = poolWith([[JSON.stringify(called), ...rest]]);
+	const run = { graphId: "intake", name: "r1" };
+	records.state.addCheckpoint(run, {
+		...{ namespace: "", checkpointId: "c0", step: 0, next: ["read"] },
+		...{ values: given, createdAt: new Date(NOW).toISOString() },
+	});
+	const task = { namespace: "", node: "read", taskId: "t1", step: 1 };
+	records.state.addTaskInput(run, { ...task, input: {} });
+	records.calls.add(run, {
+		...{ kind: "model", n: 1, node: "read", path: ["read"], step: 1 },
+		...{ state: "ended", source: "live" },
+	});
+	const [row] = records.runs.list({ graphId: "intake", limit: 1 });
+	if (!row) throw new Error("no run recorded");
+	return [{ graph: "intake", step: "read" }, { graph: "intake" }].map((of) =>
+		runAsCase(records, folder, of, row),
+	);
+}
+
+test("a step's case from an app's run takes the configurable the app called it with", () => {
+	const made = { sourceRun: "r1", configurable: { user: 7 } };
+	expect(casesOfAppRun({ userId: "u1" })).toMatchObject([{ made }, { made }]);
+});
+
+test("a run the capture took a secret out of is no case, of a step or the whole graph, the field named", () => {
+	const refused = (words: string) => {
+		const why = `the app's capture took a secret out of ${words}: not replayed without it`;
+		return [{ why }, { why }];
+	};
+	const secret = "<redacted>";
+	expect(casesOfAppRun({ userId: "u1", apiKey: secret })).toEqual(
+		refused("input.apiKey"),
+	);
+	expect(
+		casesOfAppRun({ notes: [{ said: "hi" }, { said: secret }], key: secret }),
+	).toEqual(refused("input.notes[1].said and 1 more"));
 });

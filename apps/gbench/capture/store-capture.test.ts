@@ -901,7 +901,8 @@ describe("the node hook's store capture", () => {
 				...app,
 			});
 			const [said] = outputsOf(secret);
-			expect(said?.output).toEqual({ notes: ["kept"] });
+			// its place stays, so that a case can say it is not whole
+			expect(said?.output).toEqual({ notes: ["kept"], apiKey: "<redacted>" });
 			expect(said?.secretShaped).toEqual(["output.apiKey"]);
 			expect(JSON.stringify(secret.lines)).not.toContain("not-a-real-key");
 			const large = await safetyApp(["scenario=large"], {

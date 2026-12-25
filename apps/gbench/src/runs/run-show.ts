@@ -38,7 +38,7 @@ import { codeWords } from "../lib/code-words";
 import { gbenchLine } from "../lib/command-lines";
 import { isRangeAddress } from "../lib/local-range";
 import { localTimeText } from "../lib/local-time";
-import type { RunFacts, RunRow } from "../records";
+import { isHookRun, type RunFacts, type RunRow } from "../records";
 import {
 	RUNS_SCAN_MAX,
 	SHOW_MAX_EXAMPLE,
@@ -542,7 +542,7 @@ function runAnswer(
 		`duration ${duration}`,
 		...[...byNamespace].map(
 			([namespace, nodes]) =>
-				`steps${namespace ? ` in ${namespace}` : ""}: ${nodesText(nodes)}${row.byBench ? "" : "  (root only, from the server's history)"}`,
+				`steps${namespace ? ` in ${namespace}` : ""}: ${nodesText(nodes)}${row.byBench || isHookRun(row) ? "" : "  (root only, from the server's history)"}`,
 		),
 		...(pending.length
 			? [

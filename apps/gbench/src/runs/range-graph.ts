@@ -1,5 +1,6 @@
 // What a range's runs of a graph recorded of each of its nodes: its tasks, its model calls and its store operations, by
-// the id the drawing gives the node. A run by the app keeps no task, so of a node it says nothing of nothing is known.
+// the id the drawing gives the node. Of a run with no task kept nothing is known of a node it
+// does not name.
 import {
 	type CallRow,
 	type DollarsByKind,

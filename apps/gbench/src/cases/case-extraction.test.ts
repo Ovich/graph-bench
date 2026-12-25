@@ -288,3 +288,22 @@ test("a task's calls, priced for its estimate, are its own level's: a call of th
 		callsOfTask([top, deep], task("chapter:1|section:2", "write", 2, "t2")),
 	).toEqual([deep]);
 });
+
+test("an app's run on a thread that goes on: its first step was written by the graph's entry", () => {
+	const drafts = (msg: string) =>
+		casesOfRun(
+			{
+				run: { ...run, startedBy: "app" },
+				checkpoints: [
+					{ ...checkpoint("", 7, ["__start__"], {}), source: "input" },
+					checkpoint("", 8, ["draft"], { msg }),
+				],
+				tasks: [task("", "draft", 9, "t-draft")],
+				calls: [modelCall("draft", "t-draft")],
+			},
+			{ node: "draft", requires: [] },
+		);
+	expect(drafts("hi").cases).toMatchObject([
+		{ asNode: "__start__", input: { msg: "hi" }, calls: 1 },
+	]);
+});

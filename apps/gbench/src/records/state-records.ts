@@ -96,11 +96,26 @@ function storeBlobs(
 	return hashes;
 }
 
+/** The hashes of the states whose values are read when asked for. */
+const hashesOf = new WeakMap<object, Record<string, string>>();
+
+/** Whether a channel holds the same in two states, told without reading it; undefined when one was read whole. */
+export function isSameChannel(
+	before: object,
+	after: object,
+	channel: string,
+): boolean | undefined {
+	const [was, is] = [hashesOf.get(before), hashesOf.get(after)];
+	return was && is && was[channel] === is[channel];
+}
+
 function blobsOf(
 	database: Database,
 	hashesText: string | null,
 	/** The values read for one answer: most channels hold one value over many steps, read and held once. */
 	held = new Map<string, unknown>(),
+	/** Each value read only when asked for: a day of runs has thousands of states, and shows few of them. */
+	lazily = false,
 ): unknown {
 	if (hashesText === null) return undefined;
 	const hashes = JSON.parse(hashesText) as Record<string, string>;
@@ -114,6 +129,16 @@ function blobsOf(
 		return held.get(hash);
 	};
 	if (WHOLE_VALUE in hashes) return blobValue(hashes[WHOLE_VALUE] as string);
+	if (lazily) {
+		const values = new Proxy(hashes, {
+			get: (_, channel) =>
+				Object.hasOwn(hashes, channel)
+					? blobValue(hashes[channel as string] as string)
+					: undefined,
+		});
+		hashesOf.set(values, hashes);
+		return values;
+	}
 	return Object.fromEntries(
 		Object.entries(hashes).map(([channel, hash]) => [channel, blobValue(hash)]),
 	);
@@ -143,7 +168,7 @@ interface TaskIoRow {
 export function stateReadsOf(database: Database) {
 	return {
 		/** The run's checkpoints with their state, in the order received, every namespace. */
-		checkpointsOf: (run: RunRef): CheckpointStateRecord[] => {
+		checkpointsOf: (run: RunRef, lazily = false): CheckpointStateRecord[] => {
 			const held = new Map<string, unknown>();
 			return database
 				.query<CheckpointStateRow, [string, string]>(
@@ -157,12 +182,12 @@ export function stateReadsOf(database: Database) {
 					step: row.step,
 					...(row.source === null ? {} : { source: row.source }),
 					next: JSON.parse(row.next) as string[],
-					values: blobsOf(database, row.channels, held),
+					values: blobsOf(database, row.channels, held, lazily),
 					createdAt: row.created_at,
 				}));
 		},
 		/** The run's tasks with what they read and wrote, in the order started. */
-		tasksOf: (run: RunRef): TaskIoRecord[] => {
+		tasksOf: (run: RunRef, lazily = false): TaskIoRecord[] => {
 			const held = new Map<string, unknown>();
 			return database
 				.query<TaskIoRow, [string, string]>(
@@ -174,10 +199,10 @@ export function stateReadsOf(database: Database) {
 					namespace: row.namespace,
 					node: row.node,
 					step: row.step,
-					input: blobsOf(database, row.input, held),
+					input: blobsOf(database, row.input, held, lazily),
 					...(row.result === null
 						? {}
-						: { result: blobsOf(database, row.result, held) }),
+						: { result: blobsOf(database, row.result, held, lazily) }),
 					...(row.error === null ? {} : { error: row.error }),
 				}));
 		},
@@ -232,6 +257,20 @@ export function stateReadsOf(database: Database) {
 export function stateWritesOf(database: Database, now: () => string) {
 	return {
 		...stateReadsOf(database),
+		/** The run as with no step kept; its values stay until a purge sweeps them. */
+		removeSteps: (run: RunRef) => {
+			for (const table of [
+				"tasks",
+				"checkpoints",
+				"checkpoint_states",
+				"task_io",
+				"custom_events",
+			])
+				database.run(
+					`DELETE FROM ${table} WHERE graph_id = ? AND run_name = ?`,
+					[run.graphId, run.name],
+				);
+		},
 		/** A checkpoint once; the same id again (the stream, then the thread's history) keeps the first. */
 		addCheckpoint: (run: RunRef, checkpoint: CheckpointStateCreation) => {
 			database.run(

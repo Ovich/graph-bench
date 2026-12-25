@@ -690,6 +690,17 @@ test("State: a run's channels as its own answer has them; with no step kept, wha
 	const [row] = answer.rows["agent/r1"] ?? [];
 	expect(row).toMatchObject({
 		...state,
+		// a line names what was written, and by which node; of the run, with its value before and after
+		steps: state.steps.map((step) => ({
+			...step,
+			changes: step.changes.map(({ channel, writer }) => ({ channel, writer })),
+		})),
+		changes: state.changes.map(({ channel, writer, old, new: now }) => ({
+			channel,
+			writer,
+			...(old === undefined ? {} : { old }),
+			new: now,
+		})),
 		stepsRecorded: true,
 		endRecorded: true,
 		ranked: ranked.map(({ channel, size }) => ({ channel, size })),

@@ -158,7 +158,14 @@ function stateBefore(
 		(each) => each.namespace === namespace && each.step === checkpoint.step,
 	);
 	if (writer) return { values: checkpoint.values, asNode: writer.node };
-	if (checkpoint.step === 0)
+	// a thread that goes on counts its steps on: the entry's is the one after the input
+	const isAfterInput = recorded.checkpoints.some(
+		(each) =>
+			each.namespace === namespace &&
+			each.step === checkpoint.step - 1 &&
+			each.source === "input",
+	);
+	if (checkpoint.step === 0 || isAfterInput)
 		return { values: checkpoint.values, asNode: ENTRY };
 	return { why: `no recorded task wrote the state before ${node}` };
 }

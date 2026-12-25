@@ -19,6 +19,8 @@ export const STORE_LINE_TYPES = new Set([
 	"outside_read",
 	"not_hermetic",
 	"root_ended",
+	"invoke_output",
+	"step",
 ]);
 
 function marksOf(line: Buffer): LineMarks {

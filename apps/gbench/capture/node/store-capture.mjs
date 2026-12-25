@@ -10,7 +10,8 @@ import { existsSync, readFileSync } from "node:fs";
 import * as nodeModule from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { appFrameHere } from "./app-frame.mjs";
-import { configurableOf, dataOf, outputKeptOf } from "./kept-values.mjs";
+import { configurableOf, outputKeptOf, valuesOf } from "./kept-values.mjs";
+import { stepsOf } from "./loop-steps.mjs";
 import {
 	isMiss,
 	isUnder,
@@ -194,7 +195,7 @@ async function entryBegun(graph, input, options) {
 		run_id: metadata.run_id ?? options?.configurable?.run_id,
 		thread: options?.configurable?.thread_id ?? outer?.configurable?.thread_id,
 		graph: name,
-		input: dataOf(input, "input", dropped, undefined, droppedKinds),
+		input: valuesOf(input, "input", dropped, droppedKinds),
 		configurable: configurableOf(
 			options?.configurable,
 			dropped,
@@ -248,6 +249,14 @@ async function entryBegun(graph, input, options) {
 		!replay &&
 		!STORE_SEEDS &&
 		(parent || !(metadata.run_id ?? options?.configurable?.run_id));
+	const steps = keepsOutput
+		? stepsOf(
+				(line) =>
+					writeLine({ type: "step", entry, root_run_id: rootId, ...line }),
+				(error) => hookErrorSaid("steps", error, name),
+			)
+		: undefined;
+	entries.get(entry).steps = steps;
 	return {
 		options: next,
 		// a server draws its own graphs: only a run no server started says its graph's definition
@@ -265,6 +274,7 @@ async function entryBegun(graph, input, options) {
 				outputSaid(entry, rootId, output);
 		},
 		end(thrown) {
+			if (!thrown) steps?.ended();
 			entries.delete(entry);
 			if (parent) return;
 			rootCalls.delete(entry);
@@ -281,14 +291,16 @@ async function entryBegun(graph, input, options) {
 	};
 }
 
-/** Each entry's own loop, known once it ended without an error: it holds the output whatever stream mode the app asked for,
- * and when the app stopped reading its stream (T134). A subgraph's loop runs under the same entry and ends before it. */
+/** Each entry's steps, its subgraphs' too; and its own loop, known once it ended without an error: it holds the output
+ * whatever stream mode the app asked for, and when the app stopped reading its stream (T134). A subgraph's loop runs under
+ * the same entry and ends before it. */
 function runLoopPatched(proto) {
 	const original = proto._runLoop;
 	if (!original) return;
 	proto._runLoop = async function (params) {
-		await original.call(this, params);
 		const held = entries.get(params?.config?.configurable?.__gbench_entry);
+		held?.steps?.follow(params.loop);
+		await original.call(this, params);
 		if (held) held.loop = params.loop;
 	};
 }

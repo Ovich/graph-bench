@@ -27,6 +27,16 @@ function turnOfText(typed: string): number | undefined {
 	return turn === undefined ? undefined : Number(turn);
 }
 
+/** Why a run by the app has no step kept (T83): what its hook said, or that it kept none. */
+function noStepsWhyOf(records: RecordsReader, run: RunRef) {
+	const row = records.runs.get(run);
+	if (row?.startedBy !== APP_STARTED_BY) return {};
+	const why =
+		records.entries.stepsOutOf(row.runId) ??
+		"the hook keeps its calls and store, not its state";
+	return { noCheckpointsWhy: `a run from the app: ${why}` };
+}
+
 export const State = {
 	steps: (context: StateContext, run: RunRef, filter?: StepFilter) =>
 		StateReading.steps(stateSourceOf(context), run, filter),
@@ -63,19 +73,22 @@ export const State = {
 		run: RunFacts,
 		pause: Pause,
 	) => {
-		const row = context.records.runs.get(run);
-		const source = runStateSourceOf(context);
+		const source = { ...runStateSourceOf(context), marksOnly: true as const };
 		// the two longest pieces, each kept by the source for the reading below
-		source.checkpoints(run);
+		const hasSteps = source.checkpoints(run).length > 0;
 		await pause();
 		StateReading.steps(source, run);
 		await pause();
-		return row
-			? StateView.aloneOf(source, run, {
-					input: context.records.entries.inputOf(row),
-					values: row.values,
-				})
-			: undefined;
+		const row = hasSteps ? undefined : context.records.runs.get(run);
+		return StateView.aloneOf(
+			source,
+			run,
+			row && {
+				input: context.records.entries.inputOf(row),
+				values: row.values,
+				stepsOut: context.records.entries.stepsOutOf(row.runId),
+			},
+		);
 	},
 	/** A graph's channels as declared, each its address; none where its schema was never read. */
 	channels: (context: { records: RecordsReader }, graphId: string) =>
@@ -92,13 +105,8 @@ export const State = {
 		) =>
 			StateAnswers.steps(context, stateSourceOf(context), run, {
 				...options,
-				// T83: an app's run is made from the hook's lines, which carry no state
-				...(context.records.runs.get(run)?.startedBy === APP_STARTED_BY
-					? {
-							noCheckpointsWhy:
-								"a run from the app: the hook keeps its calls and store, not its state",
-						}
-					: {}),
+				// T83: an app's run is made from the hook's lines
+				...noStepsWhyOf(context.records, run),
 			}),
 		changed: (
 			context: StateContext,

@@ -140,7 +140,8 @@ function saidOf(
 			? `end of ${endless.map(refOfState).join(", ")} not recorded`
 			: isQuiet
 				? "nothing changed"
-				: steps && "steps not recorded";
+				: steps &&
+					`steps not recorded${own?.stepsOut ? `: ${own.stepsOut}` : ""}`;
 	return words ? { words, ...(steps && { title: steps }) } : undefined;
 }
 
