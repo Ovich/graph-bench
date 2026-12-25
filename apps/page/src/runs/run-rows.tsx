@@ -367,6 +367,7 @@ export function RunRows<Row>(props: {
 											: listed.says
 									}
 									thread={place.thread}
+									threadWord={place.threadWord}
 									onOpen={() =>
 										place.onOpenRun(props.opened === key ? undefined : run)
 									}

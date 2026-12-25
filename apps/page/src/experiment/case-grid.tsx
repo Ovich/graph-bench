@@ -13,7 +13,7 @@ import { memo } from "react";
 import { Explained } from "../lib/explained";
 import { UnderscoreBreaks } from "../lib/underscore-breaks";
 import { deltaOf, deltaWords } from "./case-filters";
-import { CaseSaid, CaseTitle, isSaidUnder } from "./case-recorded";
+import { CaseRun, CaseSaid, CaseTitle, isSaidUnder } from "./case-recorded";
 import { NO_RUN } from "./listed-cases";
 import {
 	DISAGREED_TIP,
@@ -117,6 +117,7 @@ export function UntriedCaseRow(props: {
 	name: string;
 	shows?: string | undefined;
 	recorded?: CaseRecorded | undefined;
+	run?: string | undefined;
 	hasNoRun?: boolean;
 }) {
 	const { name, recorded } = props;
@@ -139,6 +140,7 @@ export function UntriedCaseRow(props: {
 				<span className="untried-words">
 					<span title={told}>{told}</span>
 					<span>{props.hasNoRun ? NO_RUN : "not replayed, not judged"}</span>
+					{props.run && <CaseRun run={props.run} />}
 				</span>
 			</div>
 		</div>
@@ -163,6 +165,8 @@ export const CaseGrid = memo(function CaseGrid(props: {
 	name: string;
 	/** What it should show, by the experiment's file. */
 	shows?: string | undefined;
+	/** The run it is an input of. */
+	run?: string | undefined;
 	rows: readonly PairRow[];
 	summary?: CaseSummary;
 	/** The criterion its paired difference is on. */
@@ -205,6 +209,7 @@ export const CaseGrid = memo(function CaseGrid(props: {
 				<CaseTitle
 					shows={shows}
 					recorded={recorded}
+					run={props.run}
 					isToReplay={!rows.length && !replaysToCome}
 				/>
 			)}

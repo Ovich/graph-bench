@@ -1,5 +1,4 @@
 // The one thread whose runs are shown, in every view's bar: pressed, every thread's are again.
-import { threadWordOf } from "./run-divider";
 import type { RunsPlace } from "./runs-place";
 
 export function ThreadChip({ place }: { place: RunsPlace }) {
@@ -14,7 +13,7 @@ export function ThreadChip({ place }: { place: RunsPlace }) {
 			data-testid="thread-chip"
 			onClick={() => place.onThread(undefined)}
 		>
-			thread {threadWordOf(place.thread)} ×
+			thread {place.threadWord(place.thread)} ×
 		</button>
 	);
 }

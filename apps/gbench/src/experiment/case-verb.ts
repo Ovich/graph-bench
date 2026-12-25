@@ -4,6 +4,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import {
 	EXIT,
+	idSaidOf,
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
@@ -37,8 +38,6 @@ const RUNS_READ = 2_000;
 /** Threads told in the answer, and in `--json`. */
 const THREADS_SAID = 20;
 const THREADS_GIVEN = 200;
-/** As much of a thread's id as is said, where no other begins so. */
-const ID_SAID = 8;
 
 type ThreadRun = ReturnType<Records["runs"]["withThreads"]>[number];
 
@@ -153,20 +152,11 @@ function threadsOfGraph(records: Records, graph: string): ThreadThere[] {
 	].map(([thread, runs]) => ({ thread, runs: runs.toReversed() }));
 }
 
-/** A thread's id, as short as tells it from the others: a server's ids begin with the time, the same for a minute. */
-function threadSaid(thread: string, among: readonly ThreadThere[]): string {
-	let length = ID_SAID;
-	while (
-		length < thread.length &&
-		among.some(
-			(other) =>
-				other.thread !== thread &&
-				other.thread.startsWith(thread.slice(0, length)),
-		)
-	)
-		length++;
-	return thread.slice(0, length);
-}
+const threadSaid = (thread: string, among: readonly ThreadThere[]): string =>
+	idSaidOf(
+		thread,
+		among.map((other) => other.thread),
+	);
 
 /** `run 3 of 4 of thread a1b2c3d4, 24 Dec 18:02`: where a case was taken. */
 function placeText(

@@ -123,6 +123,7 @@ export function AppShell() {
 				graphId={run.graphId}
 				run={run.name}
 				liveSeq={liveSeq}
+				threadWord={(threadId) => runs.place.threadWord(threadId)}
 				onOpen={(graphId, name, call) =>
 					call
 						? goTo({ graphId, run: name, call })
