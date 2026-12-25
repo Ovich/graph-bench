@@ -16,6 +16,12 @@ Several experiments can be open at once, each on its own branch. A judge can be 
 
 - A criterion can name its own reader: `{ which: "Which subject line would you open first?", read: ./readers/subject.mjs }`. Its judges see that part alone. `read:` also goes beside `yes or no` and `grade`; a criterion that names none keeps the file's reader.
 
+**Grades**
+
+- A criterion graded 1 to 5 now says both averages and how far apart they are, `2.3 → 3.1 of 5, clearly better`, under the criterion on the page and in `try` and `show`.
+- After `try original`, a graded criterion says how often two judges gave the very same grade, not only within a point.
+- Where no criterion is graded, `start`, the drafted file and the page say that one can be.
+
 **A try**
 
 - Its replays are sent sooner, and more go at once after each clean round, until the model's API limits the rate.

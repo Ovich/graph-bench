@@ -22,6 +22,7 @@ import {
 } from "./comparisons-run";
 import { CriterionGrid } from "./criterion-grid";
 import type { ExperimentPlace } from "./experiment-places";
+import { GradeHint } from "./grade-hint";
 import { MoreCases } from "./more-cases";
 import { judgingOf } from "./now-doing";
 import { mainQuestionOf, numbersOf, questionsOf } from "./questions";
@@ -410,6 +411,7 @@ export function VersionPanel(props: {
 							? { onBeside: () => openComparison(comparison.beside?.n ?? 0) }
 							: {})}
 					/>
+					<GradeHint experiment={experiment} />
 				</div>
 			)}
 			<div ref={cases}>

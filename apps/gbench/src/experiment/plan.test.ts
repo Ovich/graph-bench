@@ -253,8 +253,9 @@ test("what keeps a question from any result is said, and it opens: nothing to wi
 	];
 	const told = await shop.start();
 	expect(told.exit).toBe(0);
-	expect(told.text.split("\n").slice(1, 4)).toEqual([
+	expect(told.text.split("\n").slice(1, 5)).toEqual([
 		"  must not worsen: kind, length",
+		"  none is graded: a grade 1 to 5 also says how good each version is, and by how much (grade: in gbench start --help)",
 		...facts.map((each) => `  ${each}`),
 	]);
 });

@@ -131,7 +131,7 @@ test("a graded criterion through a whole experiment: each version's own grade, o
 	mkdirSync(join(shop.folder, "readers"), { recursive: true });
 	writeFileSync(
 		join(shop.folder, "readers", "short.mjs"),
-		"export default ({ nodes: [{ output }] }) => `read: ${output.reply}`;\n",
+		"export default ({ nodes: [{ output }] }) => `read: ${output.reply ?? output}`;\n",
 	);
 	shop.write(file(GRADED.replace(" }", ", read: ./readers/short.mjs }")));
 	const [readAnew, read] = await Promise.all([
@@ -147,5 +147,46 @@ test("a graded criterion through a whole experiment: each version's own grade, o
 	expect(confirmed.exit).toBe(0);
 	expect(confirmed.text).toContain("kind");
 	expect((await shop.finish()).exit).toBe(0);
+	shop.records.close();
+});
+
+test("a graded criterion added to an experiment already judged: it alone is asked, nothing is replayed, and two replays in three of the original are graded twice", async () => {
+	const shop = shopWith();
+	mkdirSync(join(shop.folder, "readers"), { recursive: true });
+	writeFileSync(
+		join(shop.folder, "readers", "short.mjs"),
+		"export default ({ nodes: [{ output }] }) => `read: ${output.reply ?? output}`;\n",
+	);
+	await shop.start();
+	await shop.judged(shop.tryIt("original"));
+	await shop.judged(shop.tryIt(shop.worktree("a", COLD)));
+	const sent = shop.sent.length;
+	const opened = await shop.start();
+	expect(opened.text).toContain("none is graded: a grade 1 to 5 also says");
+	shop.write(
+		FILE.replace(
+			"  must not worsen:",
+			'    facts: { grade: "How true is it?", 1: a, 2: b, 3: c, 4: d, 5: e, read: ./readers/short.mjs }\n  must not worsen:',
+		),
+	);
+	expect((await shop.start()).text).not.toContain("none is graded");
+	const tried = async (version: string) => {
+		const [answer, files] = await Promise.all([
+			shop.tryIt(version),
+			shop.judging(),
+		]);
+		const asked = files.map((path) => readFileSync(path, "utf8"));
+		expect(asked.length).toBeGreaterThan(0);
+		for (const text of asked) expect(text).toMatch(/^criterion: facts: /m);
+		return { text: answer.text, asked: asked.join("\n") };
+	};
+	expect((await tried("original")).text).toContain(
+		"facts 12 of 12 within a point, 12 the same grade",
+	);
+	const { text, asked } = await tried("v1");
+	expect(asked).toContain(`read: ${COLD}`);
+	expect(asked).not.toContain("read: thank you");
+	expect(text).toContain("5.0 → 5.0 of 5");
+	expect(shop.sent.length).toBe(sent);
 	shop.records.close();
 });

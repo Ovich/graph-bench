@@ -6,6 +6,7 @@ import {
 	decisionWords,
 	disagreedCountOf,
 	disagreedCountWords,
+	gradesTextOf,
 	identicalOutputsWordsOf,
 	isNearNone,
 	judgedTakenOutWords,
@@ -72,6 +73,8 @@ interface QuestionSays {
 	isFinal?: true;
 	/** A yes or no question's: `yes: v1 11 of 21 · original 11 of 21` (runs-cases-waves#D30). */
 	yes?: string;
+	/** A graded one's: `2.3 → 3.1 of 5, clearly better`. */
+	grades?: string;
 	/** One of the version's replays is a no there. */
 	hasNo?: true;
 	/** No verdict: its reader or its check read nothing on a whole side; `text` says so. */
@@ -440,6 +443,9 @@ export function verdictOf(
 				says,
 				text: reasonOf(verdict),
 				...(yes ? { yes } : {}),
+				...(verdict.grader === "single" && verdict.sides && !verdict.noVerdict
+					? { grades: gradesTextOf(verdict.sides, says) }
+					: {}),
 				...(answers && hasNo(answers) ? { hasNo: true as const } : {}),
 				...(verdict.noVerdict ? { isUnread: true as const } : {}),
 				...(finalStep && verdict.nodes.includes(finalStep)
@@ -612,8 +618,9 @@ const saidLines = (
 	const its = unreadTogether(questions);
 	return labelled(label, its, (each) => questionLine(each, beside)).flatMap(
 		(text, at) => {
-			const { yes } = its[at] ?? {};
-			return [text, ...(yes ? [line("", `  ${yes}`)] : [])];
+			const { yes, grades } = its[at] ?? {};
+			const under = yes ?? grades;
+			return [text, ...(under ? [line("", `  ${under}`)] : [])];
 		},
 	);
 };

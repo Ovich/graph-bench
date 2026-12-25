@@ -319,6 +319,14 @@ export function referencesNow(
 	}
 }
 
+/** Where no question is graded: that one can be, and what it tells more. */
+export const noGradeLines = (file: ExperimentFile): string[] =>
+	questionsOf(file).some(({ grader }) => grader === "single")
+		? []
+		: [
+				"  none is graded: a grade 1 to 5 also says how good each version is, and by how much (grade: in gbench start --help)",
+			];
+
 /** The questions, a line for each step they are asked at where both have some: never read as the final step's alone. */
 export function askedLines({
 	better,

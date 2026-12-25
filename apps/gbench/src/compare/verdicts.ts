@@ -476,6 +476,9 @@ function gradedVerdict(input: QuestionAnswers) {
 		count: twice.filter((apart) => apart <= (grader === "single" ? 1 : 0))
 			.length,
 		of: twice.length,
+		...(grader === "single"
+			? { same: twice.filter((apart) => apart === 0).length }
+			: {}),
 	};
 	const failsNow =
 		!isByJudge && !input.setup.selfCheck

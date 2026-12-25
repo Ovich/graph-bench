@@ -33,7 +33,7 @@ import {
 } from "./file-taken";
 import { questionsOf } from "./final-step";
 import { permissionsMissing } from "./permissions";
-import { askedLines, type Plan, planOf } from "./plan";
+import { askedLines, noGradeLines, type Plan, planOf } from "./plan";
 import { setupNoted } from "./setups";
 import { keepProposedFolder, workFolderOf } from "./work-folder";
 import { working } from "./working";
@@ -191,7 +191,7 @@ async function started(
 				return names.length ? [`  ${name}: ${judgedTakenOutWords(names)}`] : [];
 			}),
 			...(questionsOf(plan.read).length
-				? askedLines(plan.read)
+				? [...askedLines(plan.read), ...noGradeLines(plan.read)]
 				: ["  no rubric yet: replays run, nothing is judged"]),
 			...(changed.length
 				? [

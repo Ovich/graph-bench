@@ -98,7 +98,7 @@ const FILE_FORM = `  person:                        # decided by the person; any
       empty-order: { shows: "nothing in the basket", run: support/r41 }   # run: the run that fills it, where you write it here
     better:                      # the criteria, there from the start or written once you have seen outputs: which of two is better, each named in three words or more; a criterion that holds a comma or a colon goes in quotes
       tells arrival sooner: "Which reply tells the customer sooner when the order arrives?"
-    must not worsen:             # or yes or no, a grade 1 to 5, a check: a script
+    must not worsen:             # or yes or no; a grade 1 to 5: how good each version is, and by how much; a check: a script
       promises only keepable: { yes or no: "Does it promise only what the shop can keep?" }
       kind to customer: { grade: "How kind is it?", 1: "…", 2: "…", 3: "…", 4: "…", 5: "…" }
       reply length fits: { check: words 10-45 }
