@@ -363,6 +363,50 @@ test("the list alone is read while a line is at work: a question changed in the 
 	expect(other.text).toContain("asks for another experiment than exp:1 now");
 });
 
+test("a file that can't be read hides no run: the list as it was last read, the fault beside it; only a case named into it is refused", async () => {
+	const { shop } = await withFourRuns();
+	await named(shop, "refund-refused", "shop/r1");
+	const before = await named(shop);
+	written(shop, "  cases: { from: recording:1 }\n");
+	const fault = "line 6: cases › from: a run is a case only by its name now";
+	const list = await named(shop);
+	expect(list.exit).toBe(0);
+	expect(list.text).toContain(fault);
+	expect(list.text).toEndWith(before.text);
+	expect(list.data).toEqual(before.data);
+	// what the list would say next writes in the file too
+	expect(list.next).toEqual(["gbench start --help"]);
+	const into = await named(shop, "long-document", "shop/r4");
+	expect(into.exit).toBe(2);
+	expect(into.text).toContain(fault);
+	expect((await named(shop)).data).toEqual(before.data);
+	// another step asked in it, and a run it names that isn't there: said beside the list too
+	shop.write(
+		FILE.replace("  cases: {}\n", LISTED).replace("shop/write", "shop/plan"),
+	);
+	const moved = await named(shop);
+	expect(moved.text).toContain("asks for another experiment than exp:1 now");
+	expect(moved.text).toEndWith(before.text);
+	written(shop, `${LISTED}    late: { run: shop/r99 }\n`);
+	const lost = await named(shop);
+	expect(lost.text).toContain("late: ");
+	expect(lost.text).toEndWith(before.text);
+});
+
+test("one broken file stops nothing of another: the experiment that runs is listed, filled and started again", async () => {
+	const { shop } = await withFourRuns();
+	const other = `${shop.path}.other.yaml`;
+	shop.write(FILE.replace("  cases: {}\n", LISTED), other);
+	expect((await shop.start({}, other)).exit).toBe(0);
+	written(shop, "  cases: { from: recording:1 }\n");
+	const filled = await named(shop, "long-document", "shop/r4");
+	expect(filled.exit).toBe(0);
+	const list = await named(shop);
+	expect(list.text).toStartWith("exp:2 on shop/write: 1 of 2 cases");
+	expect((await shop.start({}, other)).exit).toBe(0);
+	expect((await shop.finish()).exit).toBe(0);
+});
+
 test("a file from before its cases were named is refused at its line, with the list to write there", async () => {
 	const shop = shopOf({ conversations: 2 });
 	await shop.start();
