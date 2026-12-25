@@ -14,7 +14,7 @@ import {
 } from "@graph-bench/langgraph";
 import { Calls } from "../calls";
 import { noteProcessFault } from "../lib/process-fault";
-import { graphMarkNow, type Records } from "../records";
+import { graphMarkNow, NO_TIME, type Records } from "../records";
 import { REJOIN_PAUSE_MS, REJOINS_MOST, REPLAY_GAP_MS } from "./consts";
 import {
 	interruptWords,
@@ -26,6 +26,7 @@ import {
 	checkpointIdOf,
 	errorText,
 	StreamedState,
+	timeOfCheckpoint,
 } from "./state-capture";
 
 export interface FollowedRun {
@@ -48,16 +49,21 @@ const isPayload = (data: unknown): data is Payload =>
 class StreamReading {
 	error: string | undefined;
 	private readonly state: StreamedState;
+	/** `NO_TIME` while a replay is read: its parts come at once, whenever they were sent. */
+	private readonly now: () => string;
+	private isReplayed = false;
 
 	constructor(
 		private readonly records: Records,
 		private readonly run: FollowedRun,
-		private readonly now: () => string,
+		clock: () => string,
 	) {
-		this.state = new StreamedState(records, run, now);
+		this.now = () => (this.isReplayed ? NO_TIME : clock());
+		this.state = new StreamedState(records, run, this.now);
 	}
 
-	take(part: StreamPart) {
+	take(part: StreamPart, isReplayed = false) {
+		this.isReplayed = isReplayed;
 		const namespace = part.namespace.join("|");
 		const data = part.data;
 		if (part.id !== undefined)
@@ -96,7 +102,7 @@ class StreamReading {
 				? { parentId: checkpointIdOf(data.parent_config) }
 				: {}),
 			step,
-			createdAt: this.now(),
+			createdAt: this.now() || timeOfCheckpoint(checkpointId),
 		});
 	}
 
@@ -106,7 +112,7 @@ class StreamReading {
 			const failed = data.error ? errorText(data.error) : undefined;
 			this.state.taskEnded(namespace, data, failed);
 			this.records.tasks.end(this.run, taskId, {
-				endedAt: this.now(),
+				endedAt: this.now() || undefined,
 				...(failed ? { error: failed } : {}),
 			});
 			if (failed && this.error === undefined) this.error = failed;
@@ -316,7 +322,7 @@ export class FollowedRuns {
 		server: ServerConnection,
 		run: FollowedRun,
 		firstStream: AsyncIterable<StreamPart>,
-		/** The first stream is itself a join after the instance restarted (R23): it opens on a replay. */
+		/** The first stream is itself a join, of a run already going (R23): it opens on a replay. */
 		firstIsRejoin = false,
 	): Promise<void> {
 		const key = `${run.graphId}/${run.name}`;
@@ -341,8 +347,9 @@ export class FollowedRuns {
 						// recording#D4: a stop cuts the run; nothing after it is kept, the stream is left (the run goes on)
 						if (this.cutRuns.has(key)) break;
 						this.partsByRun.set(key, (this.partsByRun.get(key) ?? 0) + 1);
-						reading.take(part);
-						calls?.part(part, replay.arrivedAtMs());
+						const arrivedAtMs = replay.arrivedAtMs();
+						reading.take(part, arrivedAtMs === null);
+						calls?.part(part, arrivedAtMs);
 					}
 					endWasRead = true;
 				} catch (error) {

@@ -6,8 +6,12 @@ import {
 	type ThreadState,
 	Threads,
 } from "@graph-bench/langgraph";
-import type { Records } from "../records";
-import { HISTORY_PAGE_STATES, HISTORY_PAGES_MOST } from "./consts";
+import { NO_TIME, type Records } from "../records";
+import {
+	HISTORY_PAGE_STATES,
+	HISTORY_PAGES_MOST,
+	MS_FROM_1582_TO_1970,
+} from "./consts";
 import { jsonOf } from "./given-values";
 
 interface RunRef {
@@ -37,6 +41,14 @@ export function checkpointIdOf(config: unknown): string | undefined {
 	if (!isPayload(config) || !isPayload(config.configurable)) return undefined;
 	const id = config.configurable.checkpoint_id;
 	return typeof id === "string" ? id : undefined;
+}
+
+/** When a checkpoint was made, by its own id where that tells (LangGraph's, a UUID of version 6). */
+export function timeOfCheckpoint(id: string): string {
+	const [high, middle, low] = id.split("-");
+	if (id.length !== 36 || !high || !middle || low?.[0] !== "6") return NO_TIME;
+	const ticks = BigInt(`0x${high}${middle}${low.slice(1)}`);
+	return new Date(Number(ticks / 10_000n) - MS_FROM_1582_TO_1970).toISOString();
 }
 
 /** One run's state parts, as its stream gives them; the step a namespace is at is the last checkpoint's. */
@@ -69,7 +81,7 @@ export class StreamedState {
 				: {}),
 			next: stringList(data.next),
 			values: data.values,
-			createdAt: this.now(),
+			createdAt: this.now() || timeOfCheckpoint(checkpointId),
 		});
 	}
 
