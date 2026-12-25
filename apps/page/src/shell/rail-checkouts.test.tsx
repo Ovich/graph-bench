@@ -58,7 +58,9 @@ test("several checkouts: each graph once, its mark said once; a line for each se
 		["1a2b3c4", ":3003"],
 	])
 		expect(html).toMatch(
-			new RegExp(`rail-v-name menu-name">${name}</span>.*?<code>${port}</code>`),
+			new RegExp(
+				`rail-v-name menu-name">${name}</span>.*?<code>${port}</code>`,
+			),
 		);
 	// the one that does not answer: today's mark, its state in a word
 	expect(html).toContain(
