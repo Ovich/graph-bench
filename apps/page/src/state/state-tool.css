@@ -98,7 +98,7 @@
 	min-width: 0;
 	overflow: visible;
 	color: var(--faint);
-	font: var(--t1) / 20px var(--sans);
+	font: var(--t1) / 14px var(--sans);
 	text-align: center;
 	white-space: nowrap;
 }
