@@ -83,11 +83,10 @@ An experiment no longer has a size to agree on before it starts. You write its c
 
 - Runs shows the runs of a time, of every graph together: the last hour when it opens, today, a day or any times you give. Calls, Graph, State, Client, Store, Cost and Cache are each a view of that same time.
 - What a view could not see of a run is said, never shown as 0.
-- A run that a case is made from is named by its case, and a case links to its run.
 
 **The page: Experiments**
 
-- An experiment shows its whole list of cases from the start, each with what it should show, and the threads recorded for it as they come in, before a case names them.
+- An experiment shows its whole list of cases from the start, each with what it should show, and the threads recorded for it as they come in, before a case names them. A case links to its run.
 - Beside each version, a box for each case: it fills as the replays come in and turns solid once judged.
 - Every criterion has a number, before its name in the results and the rubric, and over its column in the cases. A cell says B, S or W (better, same, worse), so that ten criteria fit beside the versions on a laptop.
 - The confidence interval is drawn beside each criterion, over two marks that show how far the original moves by chance; its numbers are in its tooltip.

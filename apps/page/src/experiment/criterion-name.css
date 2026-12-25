@@ -29,7 +29,10 @@
 }
 .criterion-n {
 	display: inline-block;
+	/* its space after it, two digits too */
+	box-sizing: border-box;
 	min-width: 16px;
+	padding-right: 4px;
 	color: var(--faint);
 	font: var(--t2) var(--sans);
 	font-variant-numeric: tabular-nums;

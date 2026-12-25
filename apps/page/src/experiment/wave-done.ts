@@ -36,6 +36,16 @@ const judgedLast = ({ versions, comparisons }: OverviewExperiment) =>
 const orWords = (choices: readonly string[]): string =>
 	`${choices.slice(0, -1).join(", ")} or ${choices.at(-1)}`;
 
+/** None better, none worse: `can't tell`, `the same`, or how many of each, as each criterion's own row has it. */
+function evenWords(words: readonly string[]): string {
+	const same = words.filter((each) => each === "same").length;
+	const open = words.filter((each) => each === "can't tell").length;
+	if (!open) return "the same";
+	return same
+		? `the same on ${countOf(same, "criterion", "criteria")}, can't tell on ${open}`
+		: "can't tell";
+}
+
 export interface WaveDone {
 	version: string;
 	what: string;
@@ -74,7 +84,7 @@ export function waveDone(experiment: OverviewExperiment): WaveDone | undefined {
 				? `${name} is better${than}, ${onLeft}`
 				: isWorse
 					? `${name} is worse${than}, ${onLeft}`
-					: `${name}${beside} ${onLeft}, ${words.includes("can't tell") ? "can't tell" : "the same"}`;
+					: `${name}${beside} ${onLeft}, ${evenWords(words)}`;
 	const isGain = isBetter && !isWorse;
 	const others = open === 1 ? "the other case" : `the other ${open} cases`;
 	// all of it judged: what is open to do, whatever it came to

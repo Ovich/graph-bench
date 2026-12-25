@@ -27,6 +27,11 @@ export function beforeFirstVersion(
 	const { records } = context;
 	const original = originalIn(records, experiment);
 	const there = casesThere(records, experiment, original);
+	if (!there.order.length && !there.left.length)
+		return {
+			line: gbenchLine("case"),
+			how: "its list is empty: write each case under cases: in the file, by its name and what it should show, then this line",
+		};
 	const [empty] = there.left;
 	if (empty && !casesDrawn(experiment.setup).length)
 		return {

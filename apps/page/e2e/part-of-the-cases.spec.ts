@@ -23,24 +23,25 @@ const numbersOf = (page: Page) =>
 const SAID: Record<keyof typeof MOMENTS, RegExp> = {
 	apart: /^Judging v1: 0 of 6 replaysfor \d+:\d\d$/,
 	one: /^Judging v1: 3 of 6 replaysfor \d+:\d\d$/,
-	none: /^Done: v2 against v1 on 8 of 12 cases, can't tell\.Go to the next version, or run v2 on the other 4 cases\./,
+	none: /^Done: v2 against v1 on 8 of 12 cases, (the same on \d criteri(on|a), )?can't tell( on \d)?\.Go to the next version, or run v2 on the other 4 cases\./,
 	reading: /^v3 has started: 1 of 6 replaysfor \d+:\d\dgo to v3$/,
 	start: /^Replaying v1 on 2 of 12 cases: 3 of 6 replaysfor \d+:\d\d$/,
-	first: /^Done: v1 on 2 of 12 cases, can't tell\.10 cases not tried yet\./,
+	first:
+		/^Done: v1 on 2 of 12 cases, (the same on \d criteri(on|a), )?can't tell( on \d)?\.10 cases not tried yet\./,
 	more: /^Replaying v1 on six more cases: 7 of 18 replaysfor \d+:\d\d$/,
 	eight: /^Done: v1 is better, on 8 of 12 cases\.4 cases not tried yet\./,
-	two: /^Done: v2 on 2 of 12 cases, can't tell\./,
+	two: /^Done: v2 on 2 of 12 cases, (the same on \d criteri(on|a), )?can't tell( on \d)?\./,
 	against:
 		/^Done: v2 is worse than v1, on 8 of 12 cases\.Go to the next version, or run v2 on the other 4 cases\./,
 	"no-gain":
-		/^Done: v1 on 8 of 16 cases, can't tell\.Go to the next version, or run v1 on the other 8 cases\./,
+		/^Done: v1 on 8 of 16 cases, (the same on \d criteri(on|a), )?can't tell( on \d)?\.Go to the next version, or run v1 on the other 8 cases\./,
 	worse:
 		/^Done: v1 is worse, on 8 of 16 cases\.Go to the next version, or run v1 on the other 8 cases\./,
 	"not-judged":
 		/^Done: v1 is better, on 8 of 16 cases\.3 cases not judged yet\. 5 cases not tried yet\./,
-	all: /^Done: v1 on all 12 cases, can't tell\.What can come next: another version, more cases or the final check\.$/,
+	all: /^Done: v1 on all 12 cases, (the same on \d criteri(on|a), )?can't tell( on \d)?\.What can come next: another version, more cases or the final check\.$/,
 	named:
-		/^Done: v1 on 2 of 5 cases, can't tell\.3 cases not tried yet\. 2 cases with no run yet\./,
+		/^Done: v1 on 2 of 5 cases, (the same on \d criteri(on|a), )?can't tell( on \d)?\.3 cases not tried yet\. 2 cases with no run yet\./,
 	"taken-out":
 		/^Done: v1 is better, on all 6 cases left in the list\.What can come next: another version, more cases or the final check\.$/,
 	sixty: /^Done: v1 is better, on 23 of 60 cases\.37 cases not tried yet\./,

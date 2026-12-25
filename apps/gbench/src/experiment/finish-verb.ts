@@ -220,6 +220,7 @@ async function confirmedOn(
 			wanted,
 			taken: [...wanted.keys()],
 			typed: cases,
+			isConfirming: true,
 		}),
 		judgingAgentBeside(),
 	])

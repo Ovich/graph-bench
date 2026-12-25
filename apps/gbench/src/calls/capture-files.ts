@@ -89,19 +89,23 @@ function unservedGraphsIn(
 		.filter((name) => !name.startsWith(`${VERSIONS_CAPTURE_FOLDER}/`))
 		.flatMap((name) => {
 			try {
-				return [
-					...readFileSync(join(folder, name), "utf8").matchAll(UNSERVED_LINE),
-				]
-					.map(
-						([text]) =>
-							JSON.parse(text) as { t: number; graph: unknown; at?: string },
-					)
-					.filter((line) => within(line.t))
-					.map((line) => ({
-						graph: String(line.graph),
-						...(line.at ? { at: line.at } : {}),
-						t: line.t,
-					}));
+				return (
+					[...readFileSync(join(folder, name), "utf8").matchAll(UNSERVED_LINE)]
+						.map(
+							([text]) =>
+								JSON.parse(text) as { t: number; graph: unknown; at?: string },
+						)
+						// a subgraph the app gave no name is no graph to name
+						.filter(
+							(line): line is typeof line & { graph: string } =>
+								typeof line.graph === "string" && within(line.t),
+						)
+						.map((line) => ({
+							graph: line.graph,
+							...(line.at ? { at: line.at } : {}),
+							t: line.t,
+						}))
+				);
 			} catch {
 				// a file gone meanwhile, or a last line cut short
 				return [];

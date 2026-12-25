@@ -21,10 +21,13 @@ export function casesOnLineText(
 		wanted,
 		taken,
 		typed,
+		isConfirming,
 	}: {
 		wanted: ReadonlyMap<string, number>;
 		taken: readonly string[];
 		typed?: CasesTyped | undefined;
+		/** On cases no version met: one looked at with --only was met too. */
+		isConfirming?: true;
 	},
 ): string {
 	const through = finalStepOf(setup.file.read);
@@ -49,5 +52,8 @@ export function casesOnLineText(
 		...(done ? [`${done} done`] : []),
 		toRun.length ? `${toRun.length} to run: ${named}` : "none to run",
 	].join(", ");
-	return `  ${plural(inAll, "case")} in all${isShort ? `, not ${typed}, no other has a run` : ""}: ${counts}`;
+	const why = isConfirming
+		? "a version ran on every other that has a run, or looked at it with --only"
+		: "no other has a run";
+	return `  ${plural(inAll, "case")} in all${isShort ? `, not ${typed}, ${why}` : ""}: ${counts}`;
 }

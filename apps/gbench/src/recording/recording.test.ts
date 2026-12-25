@@ -341,7 +341,7 @@ test("a name no langgraph.json gives is said with when it last ran, whatever gra
 	);
 	let now = Date.parse("2026-12-20T10:00:00Z");
 	const project = Records.open(main, { home, clock: () => new Date(now) });
-	const unserved = (graph: string) =>
+	const unserved = (graph?: string) =>
 		appendFileSync(
 			join(project.project.captureFolder, "7.jsonl"),
 			`${JSON.stringify({ t: now, pid: 7, type: "status", phase: "unserved_graph", graph })}\n`,
@@ -349,9 +349,9 @@ test("a name no langgraph.json gives is said with when it last ran, whatever gra
 	mkdirSync(project.project.captureFolder, { recursive: true });
 	project.recordings.start();
 	now += 1000;
-	// before the rename: the app ran it under its old name, and one with no name at all
+	// before the rename: the app ran it under its old name; and a subgraph with no name, which is no graph to name
 	unserved("soft-skills");
-	unserved("undefined");
+	unserved();
 	const before = localTimeOfDayText(new Date(now).toISOString());
 	now += 3_600_000;
 	// renamed: the served id runs since
@@ -375,7 +375,6 @@ test("a name no langgraph.json gives is said with when it last ran, whatever gra
 		poolLines(project).filter((each) => each.startsWith("a run of graph")),
 	).toEqual([
 		`a run of graph "soft-skills" (not in langgraph.json), last run ${ranAt.before}: name it, compile({ name: "<its langgraph.json id>" })`,
-		`a run of graph "undefined" (not in langgraph.json), last run ${ranAt.before}: name it, compile({ name: "<its langgraph.json id>" })`,
 		`a run of graph "LangGraph" (not in langgraph.json), last run ${ranAt.after}: name it, compile({ name: "<its langgraph.json id>" })`,
 	]);
 	project.close();

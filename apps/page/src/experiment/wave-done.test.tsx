@@ -77,7 +77,7 @@ test("from six cases: better, can't tell, worse, or both; what is next follows f
 		"Done: v3 is better, on 8 of 16 cases. 8 cases not tried yet.",
 	);
 	expect(saidOf(judgedOn(on8, ["no clear difference", "tied"]))).toBe(
-		"Done: v3 on 8 of 16 cases, can't tell. Go to the next version, or run v3 on the other 8 cases.",
+		"Done: v3 on 8 of 16 cases, the same on 1 criterion, can't tell on 1. Go to the next version, or run v3 on the other 8 cases.",
 	);
 	expect(saidOf(judgedOn(on8, ["worse"]))).toBe(
 		"Done: v3 is worse, on 8 of 16 cases. Go to the next version, or run v3 on the other 8 cases.",
