@@ -347,10 +347,14 @@ function writerOf(
 	tasks: TaskState[],
 	channel: string,
 	checkpoint: CheckpointState,
+	before: CheckpointState | null | undefined,
 ): string | null {
 	if (checkpoint.source === "input") return INPUT_WRITER;
 	const wrote = tasks.find((task) => task.result && channel in task.result);
 	if (wrote) return wrote.node;
+	// the graph's entry puts the input in the state; an app's steps have no task of it
+	if (!tasks.length && !checkpoint.namespace && before?.source === "input")
+		return "__start__";
 	return tasks.length === 1 ? (tasks[0]?.node ?? null) : null;
 }
 
@@ -401,7 +405,11 @@ function allSteps(source: StateSource, run: RunRef): StateStep[] {
 				if (isSame) return [];
 				if (isSame === false && source.marksOnly && !checkpoint.namespace)
 					return [
-						{ ...MARK, channel, writer: writerOf(wrote, channel, checkpoint) },
+						{
+							...MARK,
+							channel,
+							writer: writerOf(wrote, channel, checkpoint, before),
+						},
 					];
 				const observed = observedChange(prior[channel], after[channel]);
 				if (!observed) return [];
@@ -410,7 +418,7 @@ function allSteps(source: StateSource, run: RunRef): StateStep[] {
 						channel,
 						change: observed.change,
 						size: JSON.stringify(after[channel] ?? null).length,
-						writer: writerOf(wrote, channel, checkpoint),
+						writer: writerOf(wrote, channel, checkpoint, before),
 						keyedBy: observed.keyedBy,
 						summary: "",
 						appended: observed.appended,
@@ -512,7 +520,12 @@ function runChanges(
 				turn,
 				stepRef,
 				step: checkpoint.step,
-				writer: writerOf(tasksAt(tasks, checkpoint), channel, checkpoint),
+				writer: writerOf(
+					tasksAt(tasks, checkpoint),
+					channel,
+					checkpoint,
+					before,
+				),
 				change: observed.change,
 				old,
 				new: now,

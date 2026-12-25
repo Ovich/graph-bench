@@ -93,6 +93,12 @@ for (const args of [[], ["fail=yes"]])
 				changes.some(({ channel }) => channel === "file") ? [step] : [],
 			),
 		).toEqual([0, 0]);
+		// what the app gave is the graph's entry's
+		expect(
+			state?.steps
+				.find(({ step, namespace }) => step === 0 && !namespace)
+				?.changes.map(({ writer }) => writer),
+		).toEqual(["__start__", "__start__"]);
 	}, 60_000);
 
 test("a run past the cap is kept as with no steps, and says why, in doctor too", async () => {

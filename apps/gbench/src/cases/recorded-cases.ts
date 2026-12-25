@@ -3,7 +3,7 @@
 // nor does one whose calls were not kept, as nobody can tell.
 import type { StepName } from "@graph-bench/contracts";
 import { Calls } from "../calls";
-import { type CaseRecord, Records, type RunHead } from "../records";
+import { type CaseRecord, isHookRun, Records, type RunHead } from "../records";
 import { Versions } from "../versions";
 import {
 	type CaseDraft,
@@ -118,7 +118,10 @@ function draftsIn(records: Records, head: RunHead, asked: StepAsked) {
 		...(run
 			? casesOfRun(
 					{
-						run,
+						// an app's invoke has its configurable in its entry
+						run: isHookRun(run)
+							? { ...run, config: records.entries.get(run.runId)?.configurable }
+							: run,
 						checkpoints: records.state.checkpointsOf(run),
 						tasks: records.state.tasksOf(run),
 						calls,

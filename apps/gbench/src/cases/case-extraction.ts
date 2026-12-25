@@ -3,13 +3,14 @@
 // node also each enclosing graph's state before its subgraph, at any depth. What cannot be replayed is refused, a line
 // per run and reason.
 import { valueAtPath } from "../lib/value-at-path";
-import type {
-	CallRecord,
-	CaseParent,
-	CaseRecord,
-	CheckpointStateRecord,
-	RunRow,
-	TaskIoRecord,
+import {
+	type CallRecord,
+	type CaseParent,
+	type CaseRecord,
+	type CheckpointStateRecord,
+	isHookRun,
+	type RunRow,
+	type TaskIoRecord,
 } from "../records";
 
 export type CaseDraft = Omit<CaseRecord, "added" | "name">;
@@ -117,6 +118,13 @@ function caseOfTask(
 		? parentOf(recorded, task.namespace)
 		: undefined;
 	if (parent && "why" in parent) return notReplayable(parent.why);
+	if (
+		isHookRun(run) &&
+		JSON.stringify([before.values, parent]).includes('"<redacted>"')
+	)
+		return notReplayable(
+			"the app's capture left a secret-shaped value out of the state: not replayed without it",
+		);
 	return {
 		graph,
 		node: task.node,
@@ -158,7 +166,14 @@ function stateBefore(
 		(each) => each.namespace === namespace && each.step === checkpoint.step,
 	);
 	if (writer) return { values: checkpoint.values, asNode: writer.node };
-	if (checkpoint.step === 0)
+	// a thread that goes on counts its steps on: the entry's is the one after the input
+	const isAfterInput = recorded.checkpoints.some(
+		(each) =>
+			each.namespace === namespace &&
+			each.step === checkpoint.step - 1 &&
+			each.source === "input",
+	);
+	if (checkpoint.step === 0 || isAfterInput)
 		return { values: checkpoint.values, asNode: ENTRY };
 	return { why: `no recorded task wrote the state before ${node}` };
 }
