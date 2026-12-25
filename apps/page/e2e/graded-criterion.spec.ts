@@ -70,22 +70,26 @@ test("a graded criterion stands apart, its grades on a line from 1 to 5; nothing
 				await expect(page.locator('[data-component="GradeHint"]')).toHaveCount(
 					0,
 				);
-				// the marks stand under their grades
-				const [scale, marks] = await Promise.all([
-					grid.locator(".grade-scale > span").evaluateAll((all) =>
-						all.map((each) => {
-							const { left, width } = each.getBoundingClientRect();
-							return left + width / 2;
-						}),
-					),
-					row
-						.locator(".grade-plot u")
-						.evaluateAll((all) =>
-							all.map((each) => each.getBoundingClientRect().left),
-						),
-				]);
-				for (const [n, mark] of marks.entries())
-					expect(Math.abs(mark - (scale[n] ?? 0)), at).toBeLessThan(2);
+				// the marks stand under their grades, once the columns have their width
+				await expect
+					.poll(
+						() =>
+							grid.evaluate((box) => {
+								const middlesOf = (which: string) =>
+									[...box.querySelectorAll(which)].map((each) => {
+										const { left, width } = each.getBoundingClientRect();
+										return left + width / 2;
+									});
+								const scale = middlesOf(".grade-scale > span");
+								return Math.max(
+									...middlesOf(".grade-plot u").map((mark, n) =>
+										Math.abs(mark - (scale[n] ?? 0)),
+									),
+								);
+							}),
+						{ message: at },
+					)
+					.toBeLessThan(1);
 				await expect.poll(() => overOf(page), { message: at }).toEqual([]);
 				for (const colorScheme of ["light", "dark"] as const) {
 					await page.emulateMedia({ colorScheme });
