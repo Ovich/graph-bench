@@ -1,6 +1,10 @@
 // The Client's three lists as rows (one-design#D3, #D14): IN, OUT and the output, each row addressed as `show` addresses
 // it, and the one filter over their kinds, mismatches, text and payloads.
-import type { ClientMatch, ClientReading } from "@graph-bench/contracts";
+import {
+	type ClientMatch,
+	type ClientReading,
+	isJoined,
+} from "@graph-bench/contracts";
 
 type ListName = "in" | "out" | "output";
 
@@ -151,33 +155,6 @@ export function changeTargetOf(payload: unknown): string {
 /** `+4.09s` from the run's start; "—" for an event that was replayed, with no arrival time. */
 export const offsetOf = (atSeconds: number | undefined): string =>
 	atSeconds === undefined ? "—" : `+${atSeconds.toFixed(2)}s`;
-
-/** A row of several events says when its first came, not its last: how long after it the next one came is not known. */
-export const isJoined = (row: ClientListRow): boolean =>
-	(row.fragments ?? 1) > 1 || row.repeats !== undefined;
-
-interface Silence {
-	row: ClientListRow;
-	seconds: number;
-}
-
-/**
- * The longest time with nothing received, when it is known: the times between single events are; after a joined row the
- * time is at most the distance to its first piece. While any such distance is longer, no longest is stated.
- */
-export function longestSilenceOf(out: ClientListRow[]): Silence | undefined {
-	const timed = out.filter((row) => row.atSeconds !== undefined);
-	let known: Silence | undefined;
-	let unknown = 0;
-	for (const [index, row] of timed.entries()) {
-		const before = timed[index - 1];
-		if (!before) continue;
-		const seconds = (row.atSeconds ?? 0) - (before.atSeconds ?? 0);
-		if (isJoined(before)) unknown = Math.max(unknown, seconds);
-		else if (seconds > (known?.seconds ?? 0)) known = { row, seconds };
-	}
-	return known && known.seconds >= unknown ? known : undefined;
-}
 
 /** Each row's time since the one before it in the whole list; absent after a joined row, where it is not known. */
 export function sinceBeforeOf(out: ClientListRow[]): Map<string, number> {

@@ -162,7 +162,9 @@ test("a range's rows are each run's own answer, and its totals their sum", async
 		notPriced: 0,
 	});
 	expect(answer.totals.cost).toBeCloseTo(cost, 12);
-	expect(answer.nothing).toEqual({ "agent/r4": "no model call" });
+	expect(answer.nothing).toEqual({
+		"agent/r4": "no model call in this run",
+	});
 	expect(answer.runs[2]?.error).toBe("it broke");
 	expect(answer.graphs).toEqual([
 		{ graphId: "agent", runs: 3, nested: 0 },
@@ -251,6 +253,164 @@ test("a long range comes in parts of whole runs, the newest first, its totals th
 	expect(namesOf(before)).toEqual(["agent/r1", "agent/r2"]);
 	expect(before.earlier).toBeUndefined();
 	expect(before.totals).toEqual(newest.totals);
+});
+
+test("runs begun at one instant are all sent, once, whatever the parts' edges cut between", async () => {
+	const { records } = folderWith();
+	// written in an order that is not their addresses'
+	for (const name of ["r4", "r1", "r5", "r3", "r2"])
+		addRun(records, name, 0, { calls: 1_100 });
+	const sent: string[] = [];
+	let before: string | undefined;
+	do {
+		const part = await ask(records, "calls", {
+			...ofDay,
+			...(before ? { before } : {}),
+		});
+		sent.unshift(...namesOf(part));
+		before = part.earlier?.before;
+	} while (before);
+	expect(sent).toEqual(["r1", "r2", "r3", "r4", "r5"].map((n) => `agent/${n}`));
+});
+
+test("a run whose calls were not kept is told from one that made none: no cost is known of it", async () => {
+	const { records } = folderWith();
+	addRun(records, "r1", 0, { calls: 0 });
+	const outside = { graphId: "agent", name: "r2" };
+	records.runs.create({
+		...outside,
+		threadId: "t2",
+		runId: "lg-r2",
+		startedBy: "another client",
+		byBench: false,
+		worktree: "",
+		commit: "",
+		startedAt: isoAt(5),
+	});
+	const both = await ask(records, "calls");
+	expect(both.runs.map((run) => [run.callsFrom, run.cost])).toEqual([
+		["stream", 0],
+		["pending", null],
+	]);
+	expect(both.nothing["agent/r2"]).toBe(
+		"its calls are read from its state when it ends",
+	);
+	expect(both.totals).toMatchObject({ calls: 0, withoutCalls: 1, cost: null });
+	const alone = await ask(records, "calls", { from: isoAt(0), to: isoAt(1) });
+	expect(alone.totals).toMatchObject({ withoutCalls: 0, cost: 0 });
+	addRun(records, "r3", 6);
+	const { cost } = (await ask(records, "calls")).totals;
+	expect(cost).toBeGreaterThan(0);
+});
+
+test("Calls' totals are the whole range's, whatever part is sent: steps, tools, what failed, what was cut, the longest", async () => {
+	const { records } = nestedProject();
+	const first = addRun(records, "r1", 0, { calls: 2_000 });
+	const base = { node: "think", path: ["think"], step: 1, sentMs: 5 };
+	records.calls.add(first, {
+		...base,
+		kind: "tool",
+		endedMs: 9_000,
+		state: "failed",
+		source: "live",
+	});
+	records.calls.add(first, {
+		...base,
+		kind: "model",
+		n: 2_001,
+		model: "claude-opus-5-5",
+		endedMs: 4_005,
+		state: "failed",
+		source: "live",
+	});
+	addRun(records, "r2", 30, { calls: 1_500 });
+	const answer = await ask(records, "calls");
+	expect(namesOf(answer)).not.toContain("agent/r1");
+	expect(answer.totals).toMatchObject({
+		tools: 1,
+		failedCalls: 2,
+		cut: { calls: 0, reasons: [] },
+		live: 0,
+		longest: { address: "agent/r1/2001", node: "think", tookMs: 4_000 },
+		customEvents: 0,
+	});
+	expect(answer.totals.models).toEqual(
+		expect.arrayContaining(["claude-haiku-5-5", "claude-opus-5-5"]),
+	);
+	expect(answer.totals.steps).toEqual([
+		{ graphId: "intake", path: ["profile_reading", "profile_read"], calls: 1 },
+		{ graphId: "agent", path: ["think"], calls: 3_501 },
+	]);
+	const one = await ask(records, "calls", { graph: "intake" });
+	expect(one.totals).toMatchObject({ failedCalls: 0, tools: 0 });
+	expect(one.totals.steps).toHaveLength(1);
+});
+
+test("Client's, Store's and State's totals count every run's own", async () => {
+	const { records } = nestedProject(
+		[{}],
+		[
+			storeLine("e1", 1, { op: "put", key: "k1", value: { n: 1 } }),
+			storeLine("e1", 2, { op: "put", key: "k1", value: { n: 2 } }),
+			storeLine("e2", 3, { op: "delete", key: "k1" }),
+			storeLine("e2", 4, { op: "delete", key: "k1" }),
+		],
+	);
+	const run = addRun(records, "r1", 0, { calls: 0 });
+	for (const [at, value] of [
+		{ kind: "step", label: "one" },
+		{ kind: "change", channel: "nowhere", value: 1 },
+		{ kind: "note", text: "x" },
+	].entries()) {
+		records.state.addCustomEvent(run, { namespace: "", step: 1, value });
+		records.calls.add(run, {
+			kind: "custom",
+			node: "write",
+			path: ["write"],
+			step: 1,
+			response: value,
+			sentMs: [500, 700, 3_700][at] ?? 0,
+			state: "ended",
+			source: "live",
+		});
+	}
+	const client = (await ask(records, "client")).totals;
+	expect(client).toMatchObject({
+		events: 3,
+		kinds: [
+			{ kind: "step", rows: 1 },
+			{ kind: "change", rows: 1 },
+			{ kind: "note", rows: 1 },
+		],
+		changes: 1,
+		mismatches: 1,
+		slowestFirst: { address: "agent/r1/client/out/1", seconds: 0.5 },
+		longestSilence: { address: "agent/r1/client/out/3", n: 3, seconds: 3 },
+	});
+	const store = (await ask(records, "store")).totals;
+	expect(store.ops).toEqual({ get: 0, search: 0, put: 2, delete: 2 });
+	// a put again is an edit, a delete of nothing no removal
+	expect(store.kinds).toEqual({
+		added: 1,
+		edited: 1,
+		removed: 1,
+		written: 1,
+		read: 0,
+		missed: 0,
+	});
+	expect(store).toMatchObject({ misses: 0, searchedOutside: 0 });
+	records.state.setSchemas("agent", {
+		stateSchema: { properties: { topic: { type: "string" } } },
+	});
+	records.state.addCheckpoint(run, {
+		checkpointId: "c1",
+		namespace: "",
+		step: 1,
+		next: [],
+		values: { topic: 7 },
+		createdAt: isoAt(0),
+	});
+	expect((await ask(records, "state")).totals.mismatches).toBe(1);
 });
 
 test("a range with no run names the newest day that has some", async () => {

@@ -4,8 +4,11 @@
 import {
 	BEFORE_NOT_READ,
 	changeKindsText,
+	itemAddressOf,
+	opKindsOf,
 	opKindsText,
 	type RunTask,
+	type StoreKind,
 	type StoreOp,
 	type StoreView,
 } from "@graph-bench/contracts";
@@ -16,16 +19,6 @@ import {
 	pathWords,
 } from "./value-change";
 
-/** What the run did to a row, the chips' words. */
-/** What the run did to a row, the chips' words; `written`, written back as it was: no change, as the CLI's changes say (T128). */
-export type StoreKind =
-	| "added"
-	| "edited"
-	| "removed"
-	| "written"
-	| "read"
-	| "missed";
-
 const STORE_KINDS: readonly StoreKind[] = [
 	"added",
 	"edited",
@@ -34,10 +27,6 @@ const STORE_KINDS: readonly StoreKind[] = [
 	"read",
 	"missed",
 ];
-
-/** An item's address, as copied: the namespace's segments, then the key. */
-export const itemAddressOf = (namespace: string[], key: string): string =>
-	JSON.stringify([...namespace, key]);
 
 const namespaceKeyOf = (namespace: string[]) => JSON.stringify(namespace);
 
@@ -304,39 +293,15 @@ export interface OpRow {
 	kind: StoreKind;
 }
 
-/** What one operation did to its item, held (`was`) or not just before it: a delete of nothing is no removal (V4-6). */
-function opKindOf(op: StoreOp, was: boolean): StoreKind {
-	switch (op.op) {
-		case "put":
-			return was ? "edited" : "added";
-		case "delete":
-			return was ? "removed" : "written";
-		default:
-			return op.miss ? "missed" : "read";
-	}
-}
-
 /** Every operation in the order it ran, each with the row of its item and what it did there. */
 export function opRowsOf(view: StoreView, rows: readonly StoreRow[]): OpRow[] {
 	const rowOf = new Map(
 		rows.flatMap((row) => row.ops.map((op) => [op.seq, row] as const)),
 	);
-	const there = new Map(
-		rows
-			.filter((row) => row.key !== undefined)
-			.map((row) => [row.open, row.had]),
-	);
-	return [...view.ops]
-		.sort((one, other) => one.seq - other.seq)
-		.flatMap((op): OpRow[] => {
-			const row = rowOf.get(op.seq);
-			if (!row) return [];
-			const was = there.get(row.open) ?? false;
-			const kind = opKindOf(op, was);
-			if (op.op === "put") there.set(row.open, true);
-			if (op.op === "delete") there.set(row.open, false);
-			return [{ open: `op:${op.seq}`, op, row, kind }];
-		});
+	return opKindsOf(view).flatMap(({ op, kind }): OpRow[] => {
+		const row = rowOf.get(op.seq);
+		return row ? [{ open: `op:${op.seq}`, op, row, kind }] : [];
+	});
 }
 
 /** An operation's lead in order: its number as the CLI's calls list numbers it, its seq, then what it was (T128). */

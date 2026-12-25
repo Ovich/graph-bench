@@ -965,6 +965,16 @@ export function isLiveRow(row: { state: CallState }): boolean {
 	return row.state === "answering" || row.state === "running";
 }
 
+/** The step a call was made in: its node's path; a call of a run called by this one, under that run's graph. */
+export const stepPathOf = (
+	row: Pick<CallRow, "path" | "node" | "nestedRun">,
+): string[] => [
+	...(row.nestedRun
+		? [row.nestedRun.slice(0, row.nestedRun.lastIndexOf("/"))]
+		: []),
+	...(row.path.length > 0 ? row.path : [row.node]),
+];
+
 /** A model call's number as shown, `0001` (calls#D11). */
 export function callNumberOf(n: number): string {
 	return String(n).padStart(4, "0");

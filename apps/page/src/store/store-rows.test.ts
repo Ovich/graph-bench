@@ -1,11 +1,14 @@
 // The Store tool's rows (store-capture §5): one per item touched, what the run did to it against the seed, its steps, its
 // node; written and missed first, the reads folded; one per operation in order; the lead facts.
 import { expect, test } from "bun:test";
-import type { StoreRead, StoreView } from "@graph-bench/contracts";
+import {
+	itemAddressOf,
+	type StoreRead,
+	type StoreView,
+} from "@graph-bench/contracts";
 import { MANY_READS, RUN_STORE, RUN_TASK_STEPS } from "./store.fixture";
 import {
 	byItemOf,
-	itemAddressOf,
 	kindCountsOf,
 	opLeadOf,
 	opRowsOf,

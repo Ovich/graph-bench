@@ -2,6 +2,7 @@
 // range answer as text. Bounded by the newest whole runs, the totals always there.
 import {
 	EXIT,
+	noCallWordsOf,
 	type RangeAnswer,
 	type RangeGraphNode,
 	type RangeRun,
@@ -73,7 +74,7 @@ const callsText = (of: { calls: number; cost: number | null }) =>
 
 const runText = (run: RangeRun, said: string[]) =>
 	[
-		`  ${run.address}  ${run.status}  ${localTimeText(run.startedAt)}  ${callsText(run)}${run.nested.length ? `  calls ${[...new Set(run.nested.map(({ graphId }) => graphId))].join(", ")}` : ""}${run.error ? `  ${run.error}` : ""}`,
+		`  ${run.address}  ${run.status}  ${localTimeText(run.startedAt)}  ${run.calls || run.callsFrom === "stream" ? callsText(run) : noCallWordsOf(run)}${run.nested.length ? `  calls ${[...new Set(run.nested.map(({ graphId }) => graphId))].join(", ")}` : ""}${run.error ? `  ${run.error}` : ""}`,
 		...said.map((line) => `    ${line}`),
 	].join("\n");
 
@@ -139,18 +140,25 @@ export async function showRange(
 	const asked = [...view, ...(graph ? ["--graph", graph] : [])];
 	const lineOf = (address: string, ...more: string[]) =>
 		gbenchLine("show", address, ...asked, ...more);
-	const shownView = flag ?? (graph ? "graph" : "runs");
+	// with no view asked, the calls' own totals: how many failed, were cut
+	const shownView = flag ?? (graph ? "graph" : "calls");
 	const answer: RangeAnswer<unknown> = await rangeOf(
 		context.records,
 		shownView,
 		{ from, to, ...(graph ? { graph: [graph] } : {}) },
 	);
 	const { rows, nothing, graphs, newest } = answer;
-	const { perNode, sums, ...totals } =
-		answer.totals as RangeAnswer<unknown>["totals"] & {
-			perNode?: Node[];
-			sums?: RangeViews["graph"]["totals"]["sums"];
-		};
+	const {
+		perNode,
+		sums,
+		steps: _,
+		...totals
+	} = answer.totals as RangeAnswer<unknown>["totals"] & {
+		perNode?: Node[];
+	} & Partial<
+			Pick<RangeViews["calls"]["totals"], "steps" | "failedCalls" | "cut"> &
+				Pick<RangeViews["graph"]["totals"], "sums">
+		>;
 	const sum = sums?.find(({ graphId }) => graphId === graph);
 	const nodes = perNode ?? sum?.nodes ?? [];
 	const runs = answer.runs.toReversed();
@@ -165,7 +173,10 @@ export async function showRange(
 		totals.runs,
 	);
 	const data = bounded(
-		runs.map((run) => ({ ...run, rows: rows[run.address] ?? [] })),
+		runs.map((run) => ({
+			...run,
+			rows: (asked.length ? rows[run.address] : undefined) ?? [],
+		})),
 		nodes,
 		chars,
 		totals.runs,
@@ -186,6 +197,15 @@ export async function showRange(
 				totals[state] ? [`${totals[state]} ${state}`] : [],
 			),
 			callsText(totals),
+			...(totals.failedCalls
+				? [`${plural(totals.failedCalls, "failed call")}`]
+				: []),
+			...(totals.cut?.calls
+				? [`${totals.cut.calls} cut by ${totals.cut.reasons.join(", ")}`]
+				: []),
+			...(totals.withoutCalls
+				? [`${plural(totals.withoutCalls, "run")} without calls kept`]
+				: []),
 			...(totals.notPriced ? [`${totals.notPriced} with no price`] : []),
 			...(shownView === "cache"
 				? [tokensText(totals as unknown as Tokens)]

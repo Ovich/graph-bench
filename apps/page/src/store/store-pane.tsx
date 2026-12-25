@@ -1,13 +1,16 @@
 // An item opened from the Store page: what the run changed of it against the seed, its value at the end, and every
 // operation on it, each with the model calls its node made at its step.
-import type { CallRow, StoreOp } from "@graph-bench/contracts";
+import {
+	type CallRow,
+	itemAddressOf,
+	type StoreOp,
+} from "@graph-bench/contracts";
 import { CallNumbers } from "../calls";
 import { countOf } from "../lib/amount-words";
 import { copyText, JsonViewer, ValueDiff } from "../lib/json-viewer";
 import { OutsideRemark } from "./address-cell";
 import {
 	foundWords,
-	itemAddressOf,
 	namespaceWords,
 	SEARCHED_OUTSIDE_WORDS,
 	type StoreRow,

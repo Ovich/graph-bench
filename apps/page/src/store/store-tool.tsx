@@ -2,11 +2,13 @@
 // against the seed, at which steps and by which node; what it wrote first, the reads folded after, by namespace (D1-1). Or every operation in the
 // order it ran. A row pressed opens its item beside or under the list: what the run changed, its value at the end, and
 // every operation on it, each with the model calls of its node at its step.
-import type {
-	CallRow,
-	RunDetail,
-	StoreOp,
-	StoreView,
+import {
+	type CallRow,
+	itemAddressOf,
+	type RunDetail,
+	type StoreKind,
+	type StoreOp,
+	type StoreView,
 } from "@graph-bench/contracts";
 import { type ReactNode, useMemo, useState } from "react";
 import { callsOfStep, linkCalls } from "../calls";
@@ -28,7 +30,6 @@ import { StorePane } from "./store-pane";
 import {
 	type ByItem,
 	byItemOf,
-	itemAddressOf,
 	kindCountsOf,
 	namespaceWords,
 	type OpRow,
@@ -39,7 +40,6 @@ import {
 	rowWordsOf,
 	SEARCHED_OUTSIDE_WORDS,
 	type StepMark,
-	type StoreKind,
 	type StoreRow,
 	seedWordsOf,
 	sharedSegmentsOf,

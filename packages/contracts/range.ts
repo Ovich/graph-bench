@@ -5,6 +5,7 @@ import type {
 	CacheCall,
 	CacheRun,
 	CallRow,
+	CallsFrom,
 	ChannelSchemaItem,
 	ClientReading,
 	DollarsByKind,
@@ -15,7 +16,13 @@ import type {
 	SnapshotRow,
 	StateViewRun,
 } from "./index";
-import type { StoreOp, StoreView } from "./store";
+import type {
+	StoreChange,
+	StoreKind,
+	StoreOp,
+	StoreOpName,
+	StoreView,
+} from "./store";
 
 export const RANGE_VIEWS = [
 	"runs",
@@ -78,7 +85,9 @@ export interface RangeRun {
 	interrupt?: unknown;
 	/** Its model calls, with those of what it called. */
 	calls: number;
-	/** Dollars, with what it called; 0 with no call, null when none is priced. */
+	/** Where they are read from: with none, whether it made none or none was kept (`noCallWordsOf`). */
+	callsFrom: CallsFrom;
+	/** Dollars, with what it called; 0 when it made no call, null when none is priced or none was kept. */
 	cost: number | null;
 	/** How many of `calls` have no price: `cost` leaves them out. */
 	notPriced: number;
@@ -109,7 +118,9 @@ export interface RangeTotals {
 	running: number;
 	/** Model calls. */
 	calls: number;
-	/** Dollars; 0 with no call, null when none is priced. */
+	/** Runs with no call kept, whatever they made; those still going whose calls are read when they end included. */
+	withoutCalls: number;
+	/** Dollars of what is known; 0 when no run made a call, null when no call's is known. */
 	cost: number | null;
 	notPriced: number;
 	/** The view's rows as the page lists them: `41 of 1,474`. */
@@ -141,6 +152,41 @@ export interface RangeAnswer<Row, Totals extends RangeTotals = RangeTotals> {
 	gone?: string[];
 }
 
+/** What the runs' calls come to together, tools with them; a called run's are its outermost run's. */
+export interface RangeCallsTotals extends RangeTotals {
+	/** The model calls of each step, by the outermost run's graph (`stepPathOf`), in the order each first comes. */
+	steps: { graphId: string; path: string[]; calls: number }[];
+	/** Tool calls. */
+	tools: number;
+	/** Model and tool calls that failed. */
+	failedCalls: number;
+	/** Model calls that ended as they should not (`stopAbnormal`), and by what. */
+	cut: { calls: number; reasons: string[] };
+	/** Under way now. */
+	live: number;
+	/** The model call that took longest; `address` is its outermost run's and its number: what opens it in the list. */
+	longest: { address: string; node: string; tookMs: number } | null;
+	/** Every model called, in the order each first comes. */
+	models: string[];
+	/** A folded row counts its events. */
+	customEvents: number;
+}
+
+/** What the runs' clients received together, times on each outermost run's clock (`placedOutOf`). */
+export interface RangeClientTotals extends RangeTotals {
+	/** Custom events, a folded row counting its own. */
+	events: number;
+	/** The out rows of each kind, in the order each first comes. */
+	kinds: { kind: string; rows: number }[];
+	changes: number;
+	/** Of those, with no state write. */
+	mismatches: number;
+	/** The latest first event of any run. */
+	slowestFirst: { address: string; seconds: number } | null;
+	/** Before the event `n` of its own run (`longestSilenceOf`). */
+	longestSilence: { address: string; n: number; seconds: number } | null;
+}
+
 /** A run's Client reading: the outermost run's first, then each run it called, named. */
 export interface RangeClient extends ClientReading {
 	nestedRun?: string;
@@ -165,6 +211,8 @@ export interface RangeState
 export interface RangeStateTotals extends RangeTotals {
 	/** The channels as declared, by graph; none for a graph whose schema was never read. */
 	channels: Record<string, ChannelSchemaItem[]>;
+	/** Values against the declared schema, over every run's end. */
+	mismatches: number;
 }
 
 /** One node over the range, by the graph whose node it is. */
@@ -228,6 +276,17 @@ export interface RangeStore extends Omit<StoreView, "ops"> {
 	ops: RangeStoreOp[];
 }
 
+/** What the runs did to the store together. */
+export interface RangeStoreTotals extends RangeTotals {
+	changes: Record<StoreChange["change"], number>;
+	ops: Record<StoreOpName, number>;
+	misses: number;
+	/** Searches outside the seed that found items. */
+	searchedOutside: number;
+	/** What each operation did to its item (`opKindsOf`). */
+	kinds: Record<StoreKind, number>;
+}
+
 /** What the range's runs of one graph recorded of one node. */
 export interface RangeGraphNode {
 	/** As Graph names it, a subgraph's node after its own: `research:think`. */
@@ -268,12 +327,12 @@ export interface RangeGraphTotals extends RangeTotals {
 /** Each view's row and totals. Client, State, Cache and Store read a run as one thing: a run's rows are that one. */
 export interface RangeViews {
 	runs: { row: never; totals: RangeTotals };
-	client: { row: RangeClient; totals: RangeTotals };
+	client: { row: RangeClient; totals: RangeClientTotals };
 	state: { row: RangeState; totals: RangeStateTotals };
-	calls: { row: CallRow; totals: RangeTotals };
+	calls: { row: CallRow; totals: RangeCallsTotals };
 	cost: { row: CallRow; totals: RangeCostTotals };
 	cache: { row: RangeCache; totals: RangeCacheTotals };
-	store: { row: RangeStore; totals: RangeTotals };
+	store: { row: RangeStore; totals: RangeStoreTotals };
 	/** Its runs are `runs` and their `nested`; one picked is read through its own routes. */
 	graph: { row: never; totals: RangeGraphTotals };
 }

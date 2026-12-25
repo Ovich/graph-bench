@@ -58,7 +58,6 @@ function graphsOf(runs: RangeRun[]): RangeGraph[] {
 }
 
 function totalsOf(runs: RangeRun[], rows: number): RangeTotals {
-	const calls = sumOf(runs.map((run) => run.calls));
 	const costs = runs.flatMap((run) =>
 		run.cost === null || run.calls === 0 ? [] : [run.cost],
 	);
@@ -69,8 +68,14 @@ function totalsOf(runs: RangeRun[], rows: number): RangeTotals {
 		running: runs.filter(
 			(run) => run.status === "running" || run.status === "pending",
 		).length,
-		calls,
-		cost: calls === 0 ? 0 : costs.length ? sumOf(costs) : null,
+		calls: sumOf(runs.map((run) => run.calls)),
+		withoutCalls: runs.filter(
+			(run) => run.calls === 0 && run.callsFrom !== "stream",
+		).length,
+		cost:
+			costs.length || !runs.some((run) => run.cost === null)
+				? sumOf(costs)
+				: null,
 		notPriced: sumOf(runs.map((run) => run.notPriced)),
 		rows,
 	};
@@ -144,9 +149,12 @@ export async function rangeOf<View extends RangeView>(
 	const memory = rangeMemoryOf(records);
 	const shown = VIEWS[view](Records.readerOf(records));
 	const graphs = query.graph ?? [];
-	const ofThread = range.runs.filter(
-		({ run }) => query.thread === undefined || run.threadId === query.thread,
-	);
+	// by their place: two begun at one instant are never on both sides of a part's edge
+	const ofThread = range.runs
+		.filter(
+			({ run }) => query.thread === undefined || run.threadId === query.thread,
+		)
+		.sort((a, b) => (placeOf(a.run) < placeOf(b.run) ? -1 : 1));
 	const pause = workSlices();
 	const asked: {
 		read: RangeRunRead;
@@ -155,7 +163,7 @@ export async function rangeOf<View extends RangeView>(
 	}[] = [];
 	for (const read of ofThread) {
 		if (!isOfGraphs(read.run, graphs)) continue;
-		const rows = keptOf(read, view, () => shown.rowsOf(read));
+		const rows = await keptOf(read, view, () => shown.rowsOf(read, pause));
 		await pause();
 		const lines = sumOf(rows.map((row) => shown.linesOf?.(row) ?? 1));
 		asked.push({ read, rows, lines });
@@ -170,16 +178,10 @@ export async function rangeOf<View extends RangeView>(
 	const { sent, earlier } = isWhole ? partOf(asked, query.before) : moved;
 	const rows: Record<string, RangeViews[View]["row"][]> = {};
 	const nothing: Record<string, string> = {};
-	// one answer per graph: it may read the project's folder
-	const whyOf = new Map<string, string>();
 	for (const { read, rows: its } of sent) {
-		const { address, graphId } = read.run;
+		const { address } = read.run;
 		if (its.length) rows[address] = its;
-		else if (shown.nothingOf) {
-			const why = whyOf.get(graphId) ?? shown.nothingOf(graphId);
-			whyOf.set(graphId, why);
-			nothing[address] = why;
-		}
+		else if (shown.nothingOf) nothing[address] = shown.nothingOf(read.run);
 	}
 	const newest = asked.length
 		? undefined
