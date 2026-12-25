@@ -12,7 +12,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { isHookedAppRunning, type ProcessProbe } from "./capture-writers";
+import {
+	hookedAppFolders,
+	isHookedAppRunning,
+	type ProcessProbe,
+} from "./capture-writers";
 
 // live processes of their own: a verdict is kept per pid for the whole test process
 const [child, reused] = [0, 1].map(() =>
@@ -91,6 +95,55 @@ test("T132: an app a gbench record runs on another build's hook, by its load mar
 			true,
 		);
 	} finally {
+		if (saved === undefined) delete process.env.GBENCH_HOME;
+		else process.env.GBENCH_HOME = saved;
+	}
+});
+
+test("an app of several hooked processes: the system is asked once for all of them, then never again", () => {
+	const saved = process.env.GBENCH_HOME;
+	const home = mkdtempSync(join(tmpdir(), "gbench-home-"));
+	process.env.GBENCH_HOME = home;
+	const app = [0, 1, 2, 3, 4].map(() =>
+		Bun.spawn(["bun", "-e", "setInterval(() => {}, 1000)"], {
+			windowsHide: true,
+		}),
+	);
+	try {
+		const now = Date.now();
+		const captureFolder = mkdtempSync(join(tmpdir(), "gbench-hooked-"));
+		const loaded = join(home, "capture", "0.0.1-0123456789ab", "loaded");
+		mkdirSync(loaded, { recursive: true });
+		app.forEach(({ pid }, at) => {
+			// two of them have kept a call, the others only their load mark
+			if (at < 2)
+				writeFileSync(
+					join(captureFolder, `${pid}.jsonl`),
+					`${JSON.stringify({ t: now, pid, type: "status", phase: "load" })}\n`,
+				);
+			else
+				writeFileSync(
+					join(loaded, String(pid)),
+					`${process.pid} ${now} ${captureFolder}\n${home}`,
+				);
+		});
+		const asked: number[][] = [];
+		const probe = probeStartingAt(now - 1000);
+		const read = () =>
+			hookedAppFolders(captureFolder, home, {
+				...probe,
+				startedAt: (pids) => {
+					asked.push(pids);
+					return new Map(pids.map((pid) => [pid, now - 1000]));
+				},
+			});
+		expect(read()).toEqual([home]);
+		read();
+		expect(asked.map((pids) => pids.toSorted())).toEqual([
+			app.map(({ pid }) => pid).toSorted(),
+		]);
+	} finally {
+		for (const each of app) each.kill();
 		if (saved === undefined) delete process.env.GBENCH_HOME;
 		else process.env.GBENCH_HOME = saved;
 	}
