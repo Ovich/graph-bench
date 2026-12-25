@@ -20,7 +20,10 @@ export function inputOf(found: CaseRecord): string {
 	// conversations, each its own items, its ids in the input taken as a run's)
 	const asked = JSON.stringify([input, config]).replace(UUID, "");
 	if (found.seed)
-		return `${graph}/${node}/${createHash("sha256").update(asked).update(JSON.stringify(found.seed)).digest("hex")}`;
+		return `${graph}/${node}/${createHash("sha256")
+			.update(asked)
+			.update(JSON.stringify([found.seed, found.threadBefore?.values]))
+			.digest("hex")}`;
 	return `${graph}/${node}/${createHash("sha256").update(asked).digest("hex")}`;
 }
 

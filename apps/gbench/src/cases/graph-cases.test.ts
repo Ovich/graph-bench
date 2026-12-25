@@ -9,7 +9,7 @@ import { seedMissLines } from "../capture";
 import { type CaseRecord, Records } from "../records";
 import { setupOf } from "../records/recorded-fixture";
 import { Runs, showVerb } from "../runs";
-import { Cases } from ".";
+import { Cases, earlierRunsLeftOut } from ".";
 import { everyRunAsCase } from "./graph-cases.fixture";
 
 /** An experiment on the whole graph whose list these cases are, each filled. */
@@ -166,6 +166,55 @@ const onThread = (entry: string, thread: string, t: number) => [
 		items: [`h-${thread}`],
 	}),
 ];
+
+test("a run after others on its thread keeps the state they left, its replay's start; where none was recorded, the case says it", () => {
+	const { records } = poolWith([
+		onThread("e1", "T1", NOW - 3000),
+		onThread("e2", "T1", NOW - 2000),
+		onThread("e3", "T2", NOW - 1000),
+	]);
+	const alone = everyRunAsCase(records, "intake").cases;
+	const [, second] = alone;
+	expect(alone.map(({ threadBefore }) => threadBefore)).toEqual([
+		undefined,
+		undefined,
+		undefined,
+	]);
+	expect(earlierRunsLeftOut(records, alone)).toEqual([
+		`${second?.name}: the earlier run of its thread is not in the replay: it starts on an empty thread, with what its input holds`,
+	]);
+
+	const state = (name: string, step: number, source: string, own: object) =>
+		records.state.addCheckpoint(
+			{ graphId: "intake", name },
+			{
+				namespace: "",
+				checkpointId: `${name}:${step}`,
+				step,
+				source,
+				next: [],
+				values: { offers: [3] },
+				createdAt: "2026-12-21T10:00:00Z",
+				...own,
+			},
+		);
+	state("r1", 1, "loop", {});
+	records.state.addTaskInput(
+		{ graphId: "intake", name: "r1" },
+		{ taskId: "t1", namespace: "", node: "read", step: 1, input: {} },
+	);
+	// as a JS server's stream gives it, then as the thread's history does
+	state("r2", 2, "input", { checkpointId: "#2", values: {} });
+	state("r2", 2, "input", { parentId: "r1:1" });
+	const { cases } = everyRunAsCase(records, "intake");
+	const { n } = listedIn(records, cases);
+	const kept = records.cases.get(n, second?.name as string);
+	expect(kept?.threadBefore).toEqual({
+		values: { offers: [3] },
+		asNode: "read",
+	});
+	expect(earlierRunsLeftOut(records, cases)).toEqual([]);
+});
 
 test("T89: the same input and seed on two threads is one case, the newest; an older home re-hashed once, said once; a started experiment keeps its cases", () => {
 	const made = poolWith([onThread("e1", "T1", NOW - 3000)]);

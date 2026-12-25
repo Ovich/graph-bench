@@ -137,6 +137,18 @@ test("the command alone: the list, then the threads no case names, the latest fi
 	});
 });
 
+test("two threads whose ids begin the same are said by as much as tells them apart", async () => {
+	const shop = shopOf({ conversations: 0 });
+	written(shop);
+	await shop.start();
+	recordConversations(shop.records, 2, {
+		threadOf: (n) => (n < 2 ? "01a2ab09-d5e2-7313" : "01a2ab09-d5e3-7029"),
+	});
+	const { text } = await named(shop);
+	expect(text).toContain("  01a2ab09-d5e2  shop/r1");
+	expect(text).toContain("  01a2ab09-d5e3  shop/r2");
+});
+
 test("several at once, all or none, each with its reason", async () => {
 	const { shop } = await withFourRuns();
 	const refused = await named(
@@ -189,7 +201,9 @@ test("a run still going, failed or without its model calls fills no case, with w
 test("another run may take a case until a version ran on it; from then on it is another case", async () => {
 	const { shop } = await withFourRuns();
 	await named(shop, "refund-refused", "shop/r1");
-	expect((await named(shop, "refund-refused", "shop/r2")).exit).toBe(0);
+	const other = await named(shop, "refund-refused", "shop/r2");
+	expect(other.exit).toBe(0);
+	expect(other.text).toMatch(/^refund-refused: .*; instead of shop\/r1\n/);
 	const again = await named(shop, "refund-refused", "shop/r2");
 	expect(again.text).toContain("; it had it already");
 	expect(again.acted).toBeUndefined();

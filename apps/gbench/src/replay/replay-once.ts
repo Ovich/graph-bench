@@ -311,15 +311,7 @@ async function threadAtNode(
 		const { thread_id: threadId } = await Threads.create(connection, {
 			graph_id: found.graph,
 		});
-		if (top.asNode !== ENTRY)
-			await Threads.writeState(connection, threadId, {
-				values: {},
-				asNode: ENTRY,
-			});
-		await Threads.writeState(connection, threadId, {
-			values: topValues,
-			asNode: top.asNode,
-		});
+		await stateWritten(target, threadId, topValues, top.asNode);
 		const state = await Threads.state(connection, threadId);
 		const start = replayStartOf(found, state.next, target.version.name);
 		const enclosing = enclosingOf(found);
@@ -342,14 +334,7 @@ async function threadAtNode(
 		}
 		return { threadId, start };
 	} catch (error) {
-		if (!(error instanceof ServerRefused)) throw error;
-		if (error.nothingListens) throw neverCameBack(id, serverGoneWords(target));
-		if (error.isUnansweredInTime)
-			throw neverCameBack(id, unansweredWords(target, error));
-		throw new ReplayEnded(
-			{ kind: "refused" },
-			`not replayable: ${target.version.name}'s server refused the case's state (${error.message})`,
-		);
+		throw stateRefused(target, error, id);
 	}
 }
 
@@ -364,7 +349,7 @@ async function isServerGone({ served, connection }: ReplayTarget) {
 	);
 }
 
-/** A new thread for a whole graph's case: its input given at the start (store-capture §3). */
+/** A new thread for a whole graph's case, the state the runs before it left written first: its input given at the start (store-capture §3). */
 async function threadOfInput(
 	target: ReplayTarget,
 	found: CaseRecord,
@@ -374,14 +359,52 @@ async function threadOfInput(
 		const { thread_id: threadId } = await Threads.create(target.connection, {
 			graph_id: found.graph,
 		});
+		const { threadBefore } = found;
+		if (threadBefore) {
+			const { asNode = "" } = threadBefore;
+			await stateWritten(
+				target,
+				threadId,
+				threadBefore.values,
+				// a version without that node: any of its nodes writes the same state, the input starts the graph anew
+				target.steps.includes(asNode) ? asNode : (target.steps[0] ?? asNode),
+			);
+		}
 		return { threadId, start: { input: found.input } };
 	} catch (error) {
-		if (error instanceof ServerRefused && error.nothingListens)
-			throw neverCameBack(id, serverGoneWords(target));
-		if (error instanceof ServerRefused && error.isUnansweredInTime)
-			throw neverCameBack(id, unansweredWords(target, error));
-		throw error;
+		throw stateRefused(target, error, id);
 	}
+}
+
+/** A thread's first state, written as this node of its graph. */
+async function stateWritten(
+	{ connection }: ReplayTarget,
+	threadId: string,
+	values: unknown,
+	asNode: string,
+): Promise<void> {
+	if (asNode !== ENTRY)
+		await Threads.writeState(connection, threadId, {
+			values: {},
+			asNode: ENTRY,
+		});
+	await Threads.writeState(connection, threadId, { values, asNode });
+}
+
+/** Why a thread could not be made ready: its server gone or silent, else the state refused by this version. */
+function stateRefused(
+	target: ReplayTarget,
+	error: unknown,
+	id: string,
+): unknown {
+	if (!(error instanceof ServerRefused)) return error;
+	if (error.nothingListens) return neverCameBack(id, serverGoneWords(target));
+	if (error.isUnansweredInTime)
+		return neverCameBack(id, unansweredWords(target, error));
+	return new ReplayEnded(
+		{ kind: "refused" },
+		`not replayable: ${target.version.name}'s server refused the case's state (${error.message})`,
+	);
 }
 
 /** V8-1: `/threads: no answer in time (TimeoutError): v1's server is up and answers nothing; its log: <path>`. */

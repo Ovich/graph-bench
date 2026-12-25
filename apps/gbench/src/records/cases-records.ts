@@ -41,10 +41,19 @@ export interface CaseRecord {
 	added: string;
 	/** A whole-graph case's store as its invocation started on it, pinned (store-capture §3a): it outlives its run. */
 	seed?: CaseSeed;
+	/** A whole graph's case, not its thread's first run: the thread's state as the runs before it left it, its replay's start.
+	 * None where nothing recorded it, as of an app that invokes its graph itself. */
+	threadBefore?: ThreadBefore;
 	/** T14: its pool entry's `group:` tag (a person, a source): the cases of one group count once. */
 	group?: string;
 	/** T139: its recorded run's recursion limit, every replay of it runs under; none when the run gave none. */
 	recursionLimit?: number;
+}
+
+export interface ThreadBefore {
+	values: unknown;
+	/** The node that wrote it last; none where that run is no longer there. */
+	asNode?: string;
 }
 
 /** A whole-graph case's seed: what its replay's private store holds, and what it covers. */
@@ -69,6 +78,7 @@ interface Row {
 	seed: string | null;
 	group_tag: string | null;
 	recursion_limit: number | null;
+	thread_before: string | null;
 }
 
 const caseOf = (row: Row): CaseRecord => ({
@@ -93,6 +103,9 @@ const caseOf = (row: Row): CaseRecord => ({
 	...(row.recursion_limit === null || row.recursion_limit === undefined
 		? {}
 		: { recursionLimit: row.recursion_limit }),
+	...(row.thread_before
+		? { threadBefore: JSON.parse(row.thread_before) as ThreadBefore }
+		: {}),
 	...(row.group_tag ? { group: row.group_tag } : {}),
 });
 
@@ -165,7 +178,7 @@ export function caseWritesOf(database: Database, now: () => string) {
 				);
 				database.run(
 					`INSERT OR REPLACE INTO cases (name, graph_id, node, namespace, source_run, task_id, step, input, as_node, parent,
-					 configurable, started_at, calls, added, thread_id, seed, group_tag, recursion_limit) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+					 configurable, started_at, calls, added, thread_id, seed, group_tag, recursion_limit, thread_before) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 					[
 						made.name,
 						made.graph,
@@ -185,6 +198,7 @@ export function caseWritesOf(database: Database, now: () => string) {
 						made.seed ? JSON.stringify(made.seed) : null,
 						made.group ?? null,
 						made.recursionLimit ?? null,
+						made.threadBefore ? JSON.stringify(made.threadBefore) : null,
 					],
 				);
 			},
