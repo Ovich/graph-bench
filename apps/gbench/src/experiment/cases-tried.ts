@@ -176,6 +176,30 @@ export function partlyJudged(
 		: undefined;
 }
 
+/** The replays asked of a version on a case. */
+const askedOn = (
+	{ setup }: ExperimentRecord,
+	version: string,
+): ((name: string) => number) => {
+	const wanted = wantedOf(setup, version);
+	const confirming = confirmingOn(setup, version);
+	return (name) => wanted.get(name) ?? confirming.get(name) ?? 1;
+};
+
+/** How many replays of a version are in on every case, by its place among them, of those asked. */
+export function replaysInOf(
+	records: Records,
+	experiment: ExperimentRecord,
+	version: string,
+): NonNullable<OverviewVersion["replaysIn"]> {
+	const { replayed } = replayedAndJudged(records, experiment, version);
+	const askedOf = askedOn(experiment, version);
+	return casesSoFar(records, experiment).map(({ case: name }) => {
+		const of = askedOf(name);
+		return { in: Math.min(replayed.get(name) ?? 0, of), of };
+	});
+}
+
 /** Where a version stands on every case, by its place among them; none while it has no replay and no line runs it. */
 export function caseStandsOf(
 	records: Records,
@@ -202,12 +226,11 @@ export function caseStandsOf(
 		untriedOf(records, experiment, version).map((each) => each.case),
 	);
 	const confirming = confirmingOn(experiment.setup, version);
-	const wanted = wantedOf(experiment.setup, version);
+	const askedOf = askedOn(experiment, version);
 	/** Of a case the line at work runs: some of its replays are to come. */
 	const isRunning = (name: string) => {
 		const count = replayed.get(name) ?? 0;
-		const asked = wanted.get(name) ?? confirming.get(name) ?? 1;
-		return !count || (progress?.doing !== "judging" && count < asked);
+		return !count || (progress?.doing !== "judging" && count < askedOf(name));
 	};
 	return every.map((each): CaseStand => {
 		// before its wave: judged, it stays so while the others of the wave go on, and while more replays of it come

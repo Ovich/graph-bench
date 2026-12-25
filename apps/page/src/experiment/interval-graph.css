@@ -120,10 +120,9 @@
 .interval-cell[aria-describedby] s {
 	background-color: color-mix(in srgb, var(--faint) 18%, transparent);
 }
-/* the results' cell: its words, room held for the widest, then the graph; the main question's larger */
+/* the results' cell: the graph; the main question's larger */
 .term.interval-cell {
 	display: flex;
-	gap: 8px;
 	align-items: center;
 	width: 100%;
 	min-width: 0;
@@ -134,38 +133,31 @@
 	flex: 1 1 auto;
 	max-width: 340px;
 }
-.interval-words {
-	display: inline-grid;
-	flex: none;
-	justify-items: end;
+/* each number over its own end, the low one ending there, the high one beginning there; near the scale's ends they stay inside
+ * the graph, and each leaves the other its room */
+.interval-end {
+	--room: 30px;
+	position: absolute;
+	bottom: calc(50% + 5px);
 	color: var(--mute);
-	font-size: var(--t2);
+	font: var(--t1) / 11px var(--sans);
+	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 }
-/* the room is the main question's words' on every row, larger as they are: each graph starts at the same place */
-.interval-words::after {
-	content: attr(data-room);
-	font-size: var(--t3);
-	font-weight: 600;
-	height: 0;
-	overflow: hidden;
-	visibility: hidden;
+.interval-end.low {
+	right: clamp(var(--room), calc(100% - var(--at)), calc(100% - var(--room)));
 }
-.interval-cell.deciding .interval-words {
+.interval-end.high {
+	left: clamp(var(--room), var(--at), calc(100% - var(--room)));
+}
+.deciding > .interval-end {
+	bottom: calc(50% + 6px);
 	color: var(--ink);
-	font-size: var(--t3);
 	font-weight: 600;
 }
-/* with no room for both, the graph alone on its row's line: its tooltip says the words */
 .interval-room {
 	position: relative;
 	display: block;
-	container: interval / inline-size;
-}
-@container interval (max-width: 137px) {
-	.interval-cell .interval-words {
-		display: none;
-	}
 }
 /* the results: the main question's row larger than those under their band */
 [data-component="CriterionGrid"] .dg-row:not(.dg-group) {
@@ -191,6 +183,10 @@
 	.dg-row:has(.interval-cell.deciding)
 	.row-foot {
 	top: calc(50% + 8px);
+}
+/* nor are the interval's numbers cut, which stand higher than its line */
+[data-component="CriterionGrid"] .dg-row > :has(.interval-end) {
+	overflow: visible;
 }
 [data-component="CriterionGrid"] .dg-row > :has(.row-foot) {
 	display: grid;

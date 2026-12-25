@@ -574,7 +574,7 @@ test("its cases: counted as they get their run, not replayed yet, in and not jud
 	);
 	expect(casesAt("budget")?.match(/not replayed yet/g)).toHaveLength(6);
 	expect(casesAt("runs")?.match(/· not replayed yet/g)).toHaveLength(2);
-	expect(casesAt("replay")).toStartWith("3 cases · 3 replays each ");
+	expect(casesAt("replay")).toStartWith("3 cases ");
 	expect(casesAt("ask")?.match(/in, not judged/g)).toHaveLength(6);
 	expect(casesAt("ready")).toContain("1 · 2 differs: no, yes");
 	expect(wordsOf(htmlAt("judge"))).toContain(

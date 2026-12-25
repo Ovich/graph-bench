@@ -22,11 +22,18 @@
 .case-cover .done {
 	background: var(--mute);
 }
-/* in work until it is judged: a case with a replay in is never dashed again (runs-cases-waves#D37) */
+/* in work until it is judged, filling in a lighter tone as its replays come in; judged it is solid: a case with a replay in is
+ * never dashed again (runs-cases-waves#D37) */
 .case-cover .now,
 .case-cover .replayed {
 	border-color: var(--acc);
-	background: var(--acc);
+	--tone: color-mix(in srgb, var(--acc) 50%, transparent);
+	background:
+		linear-gradient(var(--tone), var(--tone)) bottom / 100% var(--in, 100%)
+		no-repeat;
+}
+.case-cover .now {
+	--in: 0%;
 }
 /* no replay of it, tried or not */
 .case-cover .open,

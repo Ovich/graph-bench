@@ -65,6 +65,14 @@ export function intervalWordsOf(verdict: OverviewVerdict): string {
 	return interval ? scoreSpanWordsOf(verdict, interval) : "";
 }
 
+/** `−29`, `+41`: the interval's two numbers. */
+export function intervalEndsOf(verdict: OverviewVerdict): string[] {
+	const interval = verdict.winRate ?? verdict.difference;
+	return interval
+		? [interval.low, interval.high].map((end) => scoreWordOf(verdict, end))
+		: [];
+}
+
 /** What a score comes from, in one sentence: `v2 better in 74 % of replays, the same counted half.`, `Passed: 75 % in original, 90 % in v2.` */
 export function scoreToldOf(
 	{

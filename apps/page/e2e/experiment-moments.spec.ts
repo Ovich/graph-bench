@@ -192,9 +192,7 @@ test("under six cases a press on a count shows the cases that have such a replay
 		await expect(panel.locator(".xp-case")).toHaveCount(4);
 		await expect(panel.getByText("picked", { exact: true })).toHaveCount(1);
 		await expect(panel.locator(".few-cases")).toContainText("Only 3 cases.");
-		await expect(panel.locator(".interval-words").first()).toHaveText(
-			/^\S+ to/,
-		);
+		await expect(panel.locator(".interval-end").first()).toHaveText(/^\S+$/);
 		await panel.getByRole("button", { name: "tone: 1 worse" }).click();
 		await expect(panel.locator(".xp-case")).toHaveCount(1);
 		await expect(panel.locator(".xp-case")).toContainText("run-043");
@@ -259,16 +257,21 @@ test("at 1536 and 1920, a pair open or not: every column of the results, the int
 								return { left, right, width, middle: (top + bottom) / 2 };
 							};
 							return {
-								words: boxOf(cell.querySelector(".interval-words")),
+								low: boxOf(cell.querySelector(".interval-end.low")),
+								high: boxOf(cell.querySelector(".interval-end.high")),
 								graph: boxOf(cell.querySelector(".interval-graph")),
 								row: boxOf(cell.closest(".dg-row")),
 							};
 						});
-						expect(places.words.width, at).toBeGreaterThan(0);
-						expect(places.words.right, at).toBeLessThan(places.graph.left);
-						expect(places.graph.width, at).toBeGreaterThan(36);
-						for (const { middle } of [places.words, places.graph])
-							expect(Math.abs(middle - places.row.middle), at).toBeLessThan(3);
+						expect(places.low.width, at).toBeGreaterThan(0);
+						expect(places.low.right, at).toBeLessThanOrEqual(places.high.left);
+						expect(places.graph.width, at).toBeGreaterThan(60);
+						for (const { middle } of [places.low, places.high])
+							expect(middle, at).toBeLessThan(places.graph.middle);
+						expect(
+							Math.abs(places.graph.middle - places.row.middle),
+							at,
+						).toBeLessThan(3);
 					}
 				}
 		},
@@ -546,7 +549,7 @@ test("a version's boxes are level, one bar or several; a version stopped is no h
 				"its minus drawn as one, not as a hyphen",
 			).toBe(
 				await page
-					.locator(".interval-words")
+					.locator(".interval-end")
 					.first()
 					.evaluate((words) => getComputedStyle(words).fontFamily),
 			);

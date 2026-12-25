@@ -54,7 +54,7 @@ function watch(selector: string) {
 		if (list.at(-1) !== each) list.push(each);
 	};
 	// here, not beside it: this runs in the page
-	const NOT_JUDGED_WORDS = "· not judged";
+	const NO_RESULT = ["· not judged", "· judging"];
 	const root = document.querySelector<HTMLElement>(selector);
 	const see = () => {
 		if (!root) return;
@@ -170,8 +170,8 @@ function watch(selector: string) {
 			// with the least room the counts are not drawn: nothing to hold the word against
 			if (!/Worse/.test(row.closest(".dg")?.textContent ?? "")) continue;
 			const counted = counts.slice(0, 3).map(Number);
-			// SH3-10: a question not judged yet says so in the CLI's words, which is no result: one is read from its first answer on
-			if (result && result !== NOT_JUDGED_WORDS && counted.every((n) => !n))
+			// SH3-10: a question not judged yet, or being judged, says so, which is no result: one is read from its first answer on
+			if (result && !NO_RESULT.includes(result) && counted.every((n) => !n))
 				watched.unfounded.push(`${name}: ${result}`);
 		}
 		// how far it is: the stage under way in the version's boxes, once done what stands at the right of its head; the
@@ -302,7 +302,7 @@ for (const viewport of SIZES) {
 			);
 			await expect(
 				page.getByTestId("version-v1").locator(".cases-tried:visible"),
-			).toHaveText(width > 900 ? ["6 running"] : []);
+			).toHaveText(width > 900 ? ["0 replayed"] : []);
 			const order = panel.getByLabel("order the cases by");
 			if (width === 1920) {
 				// a pair opened while it is replayed, and the cases moved to
@@ -891,13 +891,13 @@ for (const [width, height] of [
 				const seen = await read();
 				// what it changed, how many cases it was tried on, then its word (runs-cases-waves#D37)
 				expect(seen.inList).toMatch(
-					/^v1it says.*\d+ of \d+\W*(better|worse|can't tell)$/,
+					/^v1it says.*\d+ judged\W*(better|worse|can't tell)$/,
 				);
 				expect(seen.resultsOver).toBeLessThanOrEqual(1);
 				expect(seen.cut).toEqual([]);
-				// the interval's words beside its graph, under its header, at both (D2-9)
+				// the interval's two numbers over its graph, under its header, at both (D2-9)
 				expect(seen.results).toContain("Confidence interval");
-				expect(seen.results).toMatch(/[+−]?\d+ to [+−]?\d+/);
+				expect(seen.results).toMatch(/[+−]?\d+[+−]\d+/);
 				// how many there are; how many of them it ran on, each version says beside its squares (runs-cases-waves#D39)
 				expect(seen.cases[0]).toMatch(/version\d+ cases/);
 				expect(seen.cases[1]).toMatch(/\d+ judged · \d+ not tried by v1/);
@@ -1008,7 +1008,7 @@ test("a second line on a version: its cases are marked where they stand; no case
 			page
 				.getByTestId("version-v1")
 				.locator("xpath=ancestor-or-self::*[@data-line][1]"),
-		).toContainText("4 running");
+		).toContainText(/\d+ (replayed|judged)/);
 		await page.waitForTimeout(300);
 		expect(await inOrder()).toEqual(order);
 		await page.evaluate(watch, '[data-pane="version"]');
