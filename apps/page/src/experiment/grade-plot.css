@@ -55,24 +55,3 @@
 .grade-plot b {
 	background: var(--tone);
 }
-/* the room its counts take under a graded criterion's name, each opening its cases */
-.xp .row-foot button.xp-count {
-	min-width: 0;
-	margin: 0 -3px;
-	padding: 0 3px;
-	line-height: inherit;
-}
-/* its row is higher: the counts stand clear of its name, in line with it */
-[data-component="CriterionGrid"] .dg-row:not(.dg-group):has(.grade-plot) {
-	min-height: 48px;
-}
-[data-component="CriterionGrid"]
-	.dg-row:has(.grade-plot)
-	.criterion-room
-	.row-foot {
-	top: calc(50% + 9px);
-	left: 16px;
-}
-[data-component="CriterionGrid"] .dg-row:has(.grade-plot) .criterion-room {
-	transform: translateY(-6px);
-}

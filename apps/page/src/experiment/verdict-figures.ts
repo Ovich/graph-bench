@@ -5,7 +5,6 @@ import {
 	type CriterionVerdict,
 	gradeChangeOf,
 	gradedWordOf,
-	gradesTextOf,
 	type OverviewVerdict,
 	type StandingWord,
 	scoreSpanWordsOf,
@@ -90,17 +89,6 @@ export function scoreToldOf(
 	};
 	return SIDES[grader];
 }
-
-/** `2.3 → 3.1 of 5, clearly better`; none for a question that grades nothing. */
-export const gradesWordsOf = (
-	verdict: Pick<
-		CriterionVerdict,
-		"grader" | "sides" | "standing" | "guardrail" | "noVerdict"
-	>,
-): string =>
-	verdict.grader === "single" && verdict.sides
-		? gradesTextOf(verdict.sides, resultOf(verdict).word)
-		: "";
 
 interface Grades {
 	a: string;

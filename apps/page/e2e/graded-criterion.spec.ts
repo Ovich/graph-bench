@@ -85,10 +85,9 @@ test("a graded criterion stands apart, its grades on a line from 1 to 5; nothing
 					.locator('[data-component="CriterionGrid"]');
 				const row = grid.locator(`[data-line="${NAME}"]`);
 				await expect(row, at).toContainText("clearly better");
-				await expect(row, at).toContainText("3.44.0");
 				await expect(row, at).toContainText("+0.6");
 				await expect(grid.locator(".dg-heads"), at).toHaveText(
-					"Graded 1 to 5originalv1Change12345",
+					"Graded 1 to 512345",
 				);
 				await expect(page.locator('[data-component="GradeHint"]')).toHaveCount(
 					0,

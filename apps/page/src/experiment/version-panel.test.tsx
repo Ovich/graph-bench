@@ -38,7 +38,7 @@ import { Rubric } from "./question-grid";
 import { groupsOf } from "./questions";
 import {
 	figureOf,
-	gradesWordsOf,
+	gradesOf,
 	intervalWordsOf,
 	resultOf,
 	toldOf,
@@ -1142,21 +1142,26 @@ test("a graded criterion says each version's own grade, and slightly or clearly 
 		sides: { a, b },
 		...more,
 	});
-	expect(gradesWordsOf(graded(2.3, 3.1))).toBe(
-		"2.3 → 3.1 of 5, clearly better",
+	const read = (verdict: CriterionVerdict) => {
+		const { a, b, change, word } = gradesOf(verdict) ?? {};
+		return [a, b, change, word];
+	};
+	expect(read(graded(2.3, 3.1))).toEqual([
+		"2.3",
+		"3.1",
+		"+0.8",
+		"clearly better",
+	]);
+	expect(read(graded(4.04, 4.33))[3]).toBe("slightly better");
+	expect(read(graded(3.1, 2.6, { standing: "worse" }))[3]).toBe(
+		"clearly worse",
 	);
-	expect(gradesWordsOf(graded(4.04, 4.33))).toBe(
-		"4.0 → 4.3 of 5, slightly better",
+	// not settled: its word alone, whatever the gap
+	expect(read(graded(2.3, 3.1, { standing: "no clear difference" }))[3]).toBe(
+		"can't tell",
 	);
-	expect(gradesWordsOf(graded(3.1, 2.6, { standing: "worse" }))).toBe(
-		"3.1 → 2.6 of 5, clearly worse",
-	);
-	// not settled: the grades alone, whatever their gap
-	expect(
-		gradesWordsOf(graded(2.3, 3.1, { standing: "no clear difference" })),
-	).toBe("2.3 → 3.1 of 5");
-	expect(gradesWordsOf(tone)).toBe("");
-	// in a part of its own, its columns named anew: never a score beside the others'
+	expect(gradesOf(tone)).toBeUndefined();
+	// in a part of its own, on its own scale; its columns are the others', its score the change of its grade
 	const grid = gridOf([
 		tone,
 		graded(2.3, 3.1, {
@@ -1165,8 +1170,9 @@ test("a graded criterion says each version's own grade, and slightly or clearly 
 		}),
 	]);
 	expect(textOf(grid)).toMatch(
-		/Graded 1 to 5 original v\d+ Change 1 2 3 4 5 2 warmth ↓ 1 · = 2 · ↑ 5 (· 8 replays )?judge ▲ clearly better 2\.3 3\.1 \+0\.8/,
+		/Graded 1 to 5 1 2 3 4 5 2 warmth (8 replays )?judge ▲ clearly better 1 2 5 \+0\.8/,
 	);
+	expect(grid).toContain('title="Graded 2.3 of 5 in ');
 	expect(grid).toContain('data-component="GradePlot"');
 	expect(textOf(gridOf([tone]))).not.toContain("Graded");
 });
