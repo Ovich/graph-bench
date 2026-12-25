@@ -9,7 +9,9 @@ test("eight tabs of one browser on the page all load over one live feed, and eac
 	context,
 }) => {
 	const bench = recordedBench("gbench-many-tabs-");
-	bench.seed('addRun("application", "r1", today(0.5));');
+	bench.seed(
+		'addRun("application", "r1", new Date(Date.now() - 60_000).toISOString());',
+	);
 	try {
 		const url = bench.start();
 		let feeds = 0;
