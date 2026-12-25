@@ -239,13 +239,8 @@ class RangeReading {
 		const heads = this.records.runs.headsBetween(windowFrom, to);
 		await this.pause();
 		const trees = treesBetween(this.records, heads, this.between);
-		const last = trees.reduce(
-			(latest, { outer }) =>
-				Cache.windowOf(outer).to.localeCompare(latest) > 0
-					? Cache.windowOf(outer).to
-					: latest,
-			"",
-		);
+		const ends = trees.map(({ outer }) => Cache.windowOf(outer).to).sort();
+		const last = ends.at(-1) ?? "";
 		// a run that outlived the range is read against those that began after it
 		const near =
 			last > to ? this.records.runs.headsBetween(windowFrom, last) : heads;

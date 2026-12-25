@@ -46,6 +46,7 @@ import {
 } from "./consts";
 import { type FolderRuns, folderRunsOf } from "./folder-runs";
 import { firstRunLineOf, skeletonFileOf } from "./next-lines";
+import { isRangeAddress, showRange } from "./range-show";
 import { configHashOf } from "./run-labels";
 import { BLANK_THREAD_WHY, isBlankThread, runAddressOf } from "./run-names";
 import { outerRunOf, parentCallOf, runParentOf } from "./run-nesting";
@@ -1250,6 +1251,14 @@ const cappedShow: VerbHandler = async (context, request) => {
 	// graph-bench-state#D20: a state answer is bounded by state/ itself, at its own default
 	const typed = request.args[0];
 	const { out } = request.flags;
+	// `--graph` narrows a time's runs: with no time it is refused there
+	if (isRangeAddress(typed) || request.flags.graph !== undefined)
+		return showRange(
+			context,
+			typed ?? "",
+			request.flags,
+			(maxTokens ?? SHOW_MAX_DEFAULT) * CHARS_PER_TOKEN,
+		);
 	if (typed?.startsWith("tag:"))
 		return Lab.showTag(context, typed.slice("tag:".length), {
 			maxTokens,
