@@ -614,8 +614,8 @@ export function CaseList(props: {
 									{
 										name: "a cell",
 										says: isOriginal
-											? "S the same, ≠ judges found one replay better; Y yes, N no; ✓ passed, ✕ failed"
-											: "B better, S the same, W worse; Y yes, N no; ✓ passed, ✕ failed, before and after the change",
+											? "= the same, ≠ judges found one replay better; Y yes, N no; ✓ passed, ✕ failed"
+											: "↑ better, = the same, ↓ worse; Y yes, N no; ✓ passed, ✕ failed, before and after the change",
 									},
 								]}
 							/>

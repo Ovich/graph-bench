@@ -1041,7 +1041,7 @@ for (const [width, height] of [
 	[1536, 730],
 ] as const)
 	for (const count of [7, 10])
-		test(`F47: ${count} criteria at ${width} wide: a number over each column and a letter in each cell, sideways only at 10 beside a pair on a small screen; the case's name and its difference held`, async ({
+		test(`F47: ${count} criteria at ${width} wide: a number over each column and a sign in each cell, sideways only at 10 beside a pair on a small screen; the case's name and its difference held`, async ({
 			page,
 		}) => {
 			test.setTimeout(120_000);

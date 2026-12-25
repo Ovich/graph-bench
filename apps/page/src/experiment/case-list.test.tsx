@@ -385,7 +385,7 @@ test("the original's replays each: those of a row counted, not the rows", () => 
 	).toBe("3 replays of each case");
 });
 
-test("the cases stay narrow at any number of criteria: a number over each column, a letter in each cell, their words told", () => {
+test("the cases stay narrow at any number of criteria: a number over each column, a sign in each cell, their words told", () => {
 	const long = "answers-the-question-asked";
 	const many = pairs.map((each) => ({
 		...each,
@@ -415,7 +415,7 @@ test("the cases stay narrow at any number of criteria: a number over each column
 			/class="ab [bat]\b[^>]*>(?:<span[^>]*aria-label="([^"]+)"[^>]*>)([^<]+)/g,
 		),
 	].map(([, words, short]) => `${short}: ${words}`);
-	expect(new Set(cells)).toContain("B: better");
+	expect(new Set(cells)).toContain("↑: better");
 	expect(new Set(cells)).toContain("✓ → ✕: ✓ → ✕");
 	// each at its least room, whatever its name
 	const wide = Number(/--wide:(\d+)px/.exec(html)?.[1]);

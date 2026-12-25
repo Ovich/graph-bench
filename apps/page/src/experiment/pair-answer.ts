@@ -13,7 +13,7 @@ export interface PairAnswer {
 	/** `better`, `worse`, `same`, the second version against the first; of two replays of the same code, the one the judges
 	 * found better, by its name; else the first version's answer, then the second's: `4 → 5`, `✓ → ✕`. */
 	words: string;
-	/** The same in a cell of the cases, a letter an answer: `B`, `W`, `S`, `Y → N`; `≠`, two replays of the same code apart. */
+	/** The same in a cell of the cases, a sign an answer: `↑`, `↓`, `=`, `Y → N`; `≠`, two replays of the same code apart. */
 	short: string;
 	/** The side it leans to: the second version's, the first's, neither, not answered; of the same code twice, only that the
 	 * two are not alike. */
@@ -26,8 +26,11 @@ export interface PairAnswer {
 /** What judges say of the version read, by the side they lean to. */
 export const PICKED = { b: "better", a: "worse", t: "same" } as const;
 
-/** `better` as `B`, `yes` as `Y`; a mark, a grade and a share as they are. */
-export const shortOf = (words: string): string =>
+/** The same as a sign: up better, down worse. */
+const SIGN = { b: "↑", a: "↓", t: "=" } as const;
+
+/** `yes` as `Y`; a mark, a grade and a share as they are. */
+const shortOf = (words: string): string =>
 	/^[a-z]+$/.test(words) ? words.slice(0, 1).toUpperCase() : words;
 
 const gradeWords = (value: number | undefined, grader: CriterionGrader) =>
@@ -141,7 +144,7 @@ export function pairAnswerOf(
 		const isSplit = on.ordersDisagree === true;
 		return {
 			words: PICKED[lean],
-			short: shortOf(PICKED[lean]),
+			short: SIGN[lean],
 			lean,
 			isSplit,
 			title: `${identifierOf(reading)}: ${picksTold({ bShare, ...on }, a, b)}`,
