@@ -3,7 +3,7 @@
 // server, no model, $0.
 
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { VerbAnswer } from "@graph-bench/contracts";
@@ -175,6 +175,23 @@ function threadInOrder(n: number): string {
 	}
 }
 
+let repository: string | undefined;
+/** The shop's repository at its first commit, made once and copied for each shop: git's own processes are most of a test. */
+function repositoryMade(): string {
+	if (repository) return repository;
+	const folder = mkdtempSync(join(tmpdir(), "gbench-shop-made-"));
+	writeFileSync(join(folder, "reply.txt"), "thank you, it comes Monday");
+	writeFileSync(
+		join(folder, "gbench.json"),
+		JSON.stringify({ replay: { shop: { requires: ["configurable.shop"] } } }),
+	);
+	git(folder, "init", "-q", "-b", "main");
+	git(folder, "add", ".");
+	git(folder, "commit", "-qm", "the shop");
+	repository = folder;
+	return folder;
+}
+
 export function shopWith({
 	conversations = 12,
 	dollars = 50,
@@ -186,15 +203,7 @@ export function shopWith({
 }: ShopMade = {}): Shop {
 	const root = mkdtempSync(join(tmpdir(), "gbench-shop-"));
 	const folder = join(root, "shop");
-	mkdirSync(folder);
-	writeFileSync(join(folder, "reply.txt"), "thank you, it comes Monday");
-	writeFileSync(
-		join(folder, "gbench.json"),
-		JSON.stringify({ replay: { shop: { requires: ["configurable.shop"] } } }),
-	);
-	git(folder, "init", "-q", "-b", "main");
-	git(folder, "add", ".");
-	git(folder, "commit", "-qm", "the shop");
+	cpSync(repositoryMade(), folder, { recursive: true });
 	let second = 0;
 	const clock = clockGiven ?? (() => new Date(clockFrom + second++ * 1000));
 	let records = Records.open(folder, { home: root, clock });
@@ -427,6 +436,9 @@ function recordRun(
 		} as never);
 }
 
+/** What each commit says, whatever its folder holds since; a commit's words never change. */
+const replies = new Map<string, string>();
+
 /** The worktree's own words as the step's output; an empty `reply.txt` throws, as code that fails does. */
 function senderOf(
 	records: Records,
@@ -445,8 +457,6 @@ function senderOf(
 		sendOf: (reply: string) => { output: unknown; isUsing: boolean };
 	},
 ): ReplaySender {
-	// what its commit says, whatever its folder holds since
-	const replies = new Map<string, string>();
 	const replyOf = (version: string) => {
 		const commit = records.versions.get(version)?.commit ?? "";
 		const reply =
