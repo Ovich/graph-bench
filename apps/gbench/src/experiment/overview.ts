@@ -26,7 +26,12 @@ import {
 	versionNumbersOf,
 } from "../records";
 import { casesShown } from "./cases-listed";
-import { caseStandsOf, partialMarkOf, perCaseOf } from "./cases-tried";
+import {
+	caseStandsOf,
+	partialMarkOf,
+	perCaseOf,
+	replaysInOf,
+} from "./cases-tried";
 import { originalIn, referenceOf, stateOf } from "./experiment-state";
 import { Halts } from "./halts";
 import { heldReplays } from "./held-replays";
@@ -859,6 +864,9 @@ const withCases = (
 					return {
 						...version,
 						...(stands ? { stands } : {}),
+						...(stands?.includes("in this wave")
+							? { replaysIn: replaysInOf(records, record, kept) }
+							: {}),
 						...(perCase ? { perCase } : {}),
 					};
 				}),

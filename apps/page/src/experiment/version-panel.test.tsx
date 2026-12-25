@@ -199,20 +199,20 @@ test("runs-cases-waves#D43: the graph is there at 0, 1, 2 and 6 picked cases, wh
 		progress: { doing: "judging" as const, done: 3, of: 8 },
 	});
 	const none = rowWith([], { unjudged: true, ...partly(0) });
-	expect(textOf(none)).toBe("v2 warmer words 0 of 16 · judging");
+	expect(textOf(none)).toBe("v2 warmer words 0 judged · judging");
 	expect(none).toContain("IntervalPlot");
 	expect(none).not.toMatch(/<[ib] style/);
 	const one = rowWith(
 		[at(1, { winRate: { value: 0.8, low: 0, high: 1 } })],
 		partly(1),
 	);
-	expect(textOf(one)).toBe("v2 warmer words 1 of 16 ~ can&#x27;t tell");
+	expect(textOf(one)).toBe("v2 warmer words 1 judged ~ can&#x27;t tell");
 	expect(one).toContain('class="cut-low cut-high" style="left:0%;width:100%"');
 	const two = rowWith([at(2)], partly(2));
-	expect(textOf(two)).toBe("v2 warmer words 2 of 16 ~ can&#x27;t tell");
+	expect(textOf(two)).toBe("v2 warmer words 2 judged ~ can&#x27;t tell");
 	expect(two).toMatch(/<i class="[^"]*" style="left:30%;width:70%"/);
 	const six = rowWith([{ ...tone, n: 6, cases: 6 }], partly(6));
-	expect(textOf(six)).toBe("v2 warmer words 6 of 16 ▲ better");
+	expect(textOf(six)).toBe("v2 warmer words 6 judged ▲ better");
 	expect(six).toMatch(/<b style/);
 	for (const row of [none, one, two, six])
 		expect(row).not.toMatch(/too few|needs|first look/);
@@ -234,7 +234,7 @@ test("judged again on a changed rubric: its row says how many are being judged, 
 		inRound: ["r1", "r2", "r3"],
 		stands: ["judged", "replayed", "replayed", "not tried"],
 	});
-	expect(textOf(row)).toBe("v2 warmer words earlier rubric 2 judging ▲ better");
+	expect(textOf(row)).toBe("v2 warmer words earlier rubric 1 judged ▲ better");
 });
 
 test("figures of an earlier rubric are said to be that at the head of the table and of the cases, the original's too; of the one in force nothing is said", () => {
@@ -326,7 +326,7 @@ test("a row has the cases tried, a square each and their count; the same columns
 	const row = rowWith([tone], {
 		stands: [...Array(8).fill("judged"), ...Array(4).fill("not tried")],
 	});
-	expect(textOf(row)).toBe("v2 warmer words 8 of 12 ▲ better");
+	expect(textOf(row)).toBe("v2 warmer words 8 judged ▲ better");
 	expect(row).toContain('aria-label="8 judged, 4 not tried by v2"');
 });
 
@@ -351,7 +351,7 @@ test("a version under way says how many of its cases run; one never compared ope
 			}),
 		],
 	});
-	expect(textOf(rowsOf(html)[1] ?? "")).toBe("v4 one warm line 2 running");
+	expect(textOf(rowsOf(html)[1] ?? "")).toBe("v4 one warm line 1 replayed");
 	expect(html).not.toMatch(/<button[^>]*version-v4/);
 });
 
@@ -406,7 +406,7 @@ function Opened({
 test("its panel has every question and every case from the start, its replays to open; its result in the CLI's words, not judged (SH3-10, V6-1)", () => {
 	const html = renderToStaticMarkup(<Opened />);
 	expect(textOf(html)).toBe(
-		"v4 · not judged ‹ 3 of 3 › × against original 1 comparison ▾ 30 pairs to label not judged Criterion in replays By Result Worse Same Better Score Confidence interval on 0 of 2 cases tone judge · not judged – – – – Must not get worse length check · not judged – – – – Cases 2 cases, counted as 1 show all · 3 by list name ↑ case · replay original → v4 tone length Δ c1 1 in, not judged 2 in, not judged c2 1 not replayed yet",
+		"v4 · not judged ‹ 3 of 3 › × against original 1 comparison ▾ 30 pairs to label not judged Criterion in replays By Result Worse Same Better Score Confidence interval on 0 of 2 cases tone judge · not judged – – – – Must not get worse length check · not judged – – – – Cases 2 cases show all · 3 by list name ↑ case · replay original → v4 tone length Δ c1 1 in, not judged 2 in, not judged c2 1 not replayed yet",
 	);
 	expect(html.match(/class="ab out to-come"/g)).toHaveLength(3);
 	expect(
@@ -1141,14 +1141,11 @@ test("a case where what the right answer is is unclear is marked beside its name
 
 test("a picked case is marked, counted as any other", () => {
 	const one = casesOf(["c3"]);
-	expect(textOf(one)).toContain("3 cases, counted as 2, 1 of them picked");
+	expect(textOf(one)).toContain("3 cases");
 	expect(textOf(one)).toMatch(/c3 ± picked/);
 	expect(one.match(/>picked</g)).toHaveLength(1);
 	// what it means is told on it, by the keyboard too
 	expect(one).toContain('type="button">picked</button>');
-	expect(textOf(casesOf(["c1", "c2", "c3"]))).toContain(
-		"counted as 2, all picked",
-	);
 	expect(casesOf([])).not.toContain("picked");
 });
 

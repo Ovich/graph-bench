@@ -20,7 +20,12 @@ import {
 	NO_EXPERIMENT,
 	originalWordsOf,
 } from "./before-first-version";
-import { CaseCover, casesIn, standWords } from "./case-cover";
+import {
+	CaseCover,
+	casesIn,
+	inWorkWords,
+	standWords,
+} from "./case-cover";
 import type { ExperimentPlace } from "./experiment-places";
 import { ListedInterval } from "./interval-graph";
 import { IntervalHead } from "./interval-tips";
@@ -153,33 +158,28 @@ export function ResultWord({ experiment, version }: Shown) {
 	);
 }
 
-/** `2 running`, `2 replayed` while they wait for their judge, `8 judging` again on a changed rubric, `8 of 12`: how many of the
- * cases it is judged on. */
+/** `2 replayed` while replays are to come, `2 judged` from then on: of how many, its squares show. */
 function CasesTried({ experiment, version }: Shown) {
 	const { name } = version;
 	const { everyCase } = experiment;
 	// its row is as high before any stand is known
 	if (!version.stands) return <span className="cases-tried" />;
 	const stands = standsOnRuns(version.stands, everyCase);
-	const running = casesIn(stands, "in this wave");
-	// in short, its row as high: the squares and the head of its cases say "not judged" beside it
-	const waiting = version.progress ? casesIn(stands, "replayed") : 0;
-	const isAnew = version.earlierQuestions && isJudging(version);
+	const inWork = version.progress && inWorkWords(stands);
 	return (
 		<span className="cases-tried">
-			<CaseCover version={name} stands={version.stands} cases={everyCase} />
-			<small
-				title={
-					waiting && !running
-						? `${waiting} ${standWords("replayed", name)}`
-						: undefined
-				}
-			>
-				{running
-					? `${running} running`
-					: waiting
-						? `${waiting} ${isAnew ? "judging" : "replayed"}`
-						: `${casesIn(stands, "judged")} of ${stands.length}`}
+			<CaseCover
+				version={name}
+				stands={version.stands}
+				replaysIn={version.replaysIn}
+				cases={everyCase}
+			/>
+			<small>
+				{inWork
+					? inWork.isReplaying
+						? inWork.replayed
+						: inWork.judged
+					: `${casesIn(stands, "judged")} judged`}
 			</small>
 		</span>
 	);

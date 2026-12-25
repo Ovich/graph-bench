@@ -7,8 +7,8 @@ import type {
 	UntriedCase,
 } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
-import { CaseCover } from "./case-cover";
-import { CaseList, useCaseChoice } from "./case-list";
+import { CaseCover, inWorkWords } from "./case-cover";
+import { CaseList, countFactsOf, useCaseChoice } from "./case-list";
 
 const answered = [{ reading: "tone", grader: "pairwise" as const, bShare: 1 }];
 const row = (
@@ -139,31 +139,79 @@ test("the head has a square a case, always at its place, and the count in words"
 	);
 	const text = textOf(html);
 	expect(text).toContain(
-		"2 judged · 1 running · 1 not judged · 2 not tried by v1",
+		"2 replayed · 2 judged · 2 not tried by v1",
 	);
 	expect(text).toContain("r8 “Hello there” not replayed, not judged");
 	// which way a case went is said beside its name
 	expect(html).toContain('<span class="case-went better">better</span>');
 });
 
+test("a square in work fills as its replays come in, each said; the count is of the cases with all of theirs", () => {
+	const html = renderToStaticMarkup(
+		<CaseCover
+			version="v1"
+			stands={["in this wave", "in this wave", "replayed", "judged"]}
+			replaysIn={[
+				{ in: 0, of: 3 },
+				{ in: 2, of: 3 },
+				{ in: 3, of: 3 },
+				{ in: 3, of: 3 },
+			]}
+			cases={EVERY.slice(0, 4)}
+		/>,
+	);
+	const squares = html.match(/<i [^>]*>/g) ?? [];
+	expect(squares[0]).toContain('style="--in:0%"');
+	expect(squares[0]).toContain("running · 0 of 3 replays in");
+	expect(squares[1]).toContain('style="--in:67%"');
+	expect(squares[1]).toContain("running · 2 of 3 replays in");
+	for (const whole of squares.slice(2)) expect(whole).not.toContain("--in");
+	const [ran, waits, judged, untried] = [
+		"in this wave",
+		"replayed",
+		"judged",
+		"not tried",
+	] as const;
+	// one count for both: what is run is judged too
+	expect(inWorkWords([ran, waits, judged, untried])).toEqual({
+		replayed: "2 replayed",
+		judged: "1 judged",
+		isReplaying: true,
+	});
+	expect(inWorkWords([waits, judged])).toMatchObject({
+		replayed: "2 replayed",
+		judged: "1 judged",
+		isReplaying: false,
+	});
+	expect(inWorkWords([judged, untried])).toBeUndefined();
+});
+
 test("judged on every case: their count, those picked said", () => {
 	const all = Array<CaseStand>(4).fill("judged");
 	const own = renderToStaticMarkup(<Listed stands={all} picked />);
-	expect(textOf(own)).toContain("4 cases, 1 of them picked · 1 replay each");
+	expect(textOf(own)).toContain("4 judged");
 	expect(own).not.toContain("not tried");
 });
 
-test("judged on some of the cases, those of one thread counted once, as over all of them; not while others are on their way", () => {
+test("judged on some of the cases: the number judged and not tried alone; the replays, what they count as and those picked on its tip", () => {
 	const part: CaseStand[] = ["judged", "judged", "not tried", "not tried"];
-	const wordsOf = (stands: CaseStand[], threads: number) =>
-		textOf(
-			renderToStaticMarkup(<Listed stands={stands} threads={threads} picked />),
-		);
-	expect(wordsOf(part, 1)).toContain(
-		"2 judged, counted as 1, 1 of them picked · 2 not tried by v1",
+	const text = textOf(
+		renderToStaticMarkup(<Listed stands={part} threads={1} picked />),
 	);
-	expect(wordsOf(part, 2)).not.toContain("counted as");
-	expect(wordsOf(STANDS, 1)).not.toContain("counted as");
+	expect(text).toContain("Cases 2 judged · 2 not tried by v1");
+	expect(text).not.toContain("count as");
+	const facts = { pairs: [], cases: 10, threads: 8, picked: 0 };
+	expect(countFactsOf(facts)).toEqual([
+		{
+			name: "in a result",
+			says: "these 10 cases count as 8: those of one thread, or with the same input, count once",
+		},
+	]);
+	expect(countFactsOf({ ...facts, threads: 10 })).toEqual([]);
+	// not while others are on their way
+	expect(countFactsOf({ ...facts, cases: undefined, picked: 2 })).toEqual([
+		{ name: "picked", says: "2 of them by name" },
+	]);
 });
 
 test("each square says whose case it is and how it stands", () => {

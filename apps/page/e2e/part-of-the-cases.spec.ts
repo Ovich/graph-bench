@@ -222,7 +222,7 @@ test("two picked cases, then six more: every one counts, a row adds up to the re
 		await expect(head).toContainText("Criterion 24 replays");
 		await expect(head).toContainText("on 8 of 12 cases");
 		await expect(panelOf(page).locator(".cases-h")).toContainText(
-			"8 judged, 2 of them picked · 4 not tried by v1",
+			"8 judged · 4 not tried by v1",
 		);
 		await expect(
 			panelOf(page).getByText("picked", { exact: true }),

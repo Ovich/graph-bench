@@ -8,7 +8,7 @@ import type {
 } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { casesInOrder, choicesOf, deltaWords, pairsKept } from "./case-filters";
-import { CaseList, replaysWordsOf, useCaseChoice } from "./case-list";
+import { CaseList, countFactsOf, useCaseChoice } from "./case-list";
 import { pairAnswerOf } from "./pair-answer";
 
 const summary = (
@@ -216,7 +216,7 @@ test("F40: an earlier comparison's list has the cases judged since on other ques
 		/>,
 	);
 	expect(orderIn(html).length).toBe(4);
-	expect(html).toContain("1 case · 1 replay each");
+	expect(html).toContain("1 case<");
 	expect(html).toContain(" · 3 more judged on the later rubric");
 	expect(html).not.toContain("with the judges");
 	expect(html).not.toContain("not judged");
@@ -227,7 +227,7 @@ const orderIn = (html: string) =>
 
 test("each case is a grid: its name and its paired difference on its head line, its pairs under it, the criteria named once over all; unstable marked", () => {
 	const html = renderToStaticMarkup(<Listed />);
-	expect(html).toContain("4 cases, counted as 1 · 1 replay each");
+	expect(html).toContain(">4 cases<");
 	expect(html).not.toContain("1 pair<");
 	expect(html).toContain("Δ −1.00");
 	expect(html).toContain("Δ +0.50");
@@ -310,11 +310,19 @@ test("V1-13: replays a case, only where every case has as many: 3, 5 and 4 are n
 		counts.flatMap((count, at) =>
 			Array.from({ length: count }, () => ({ case: `c${at}` })),
 		);
-	expect(replaysWordsOf(rowsOf(3, 3))).toBe(" · 3 replays each");
-	expect(replaysWordsOf(rowsOf(1))).toBe(" · 1 replay each");
-	expect(replaysWordsOf(rowsOf(3, 5, 4))).toBe("");
-	expect(replaysWordsOf([])).toBe("");
+	expect(replaysToldOf(rowsOf(3, 3))).toBe("3 replays of each case");
+	expect(replaysToldOf(rowsOf(1))).toBe("1 replay of each case");
+	expect(replaysToldOf(rowsOf(3, 5, 4))).toBeUndefined();
+	expect(replaysToldOf([])).toBeUndefined();
 });
+
+/** What the count's tip says of the replays of each case. */
+const replaysToldOf = (
+	pairs: Parameters<typeof countFactsOf>[0]["pairs"],
+): string | undefined =>
+	countFactsOf({ pairs, threads: 1, picked: 0 }).find(
+		({ name }) => name === "replays",
+	)?.says;
 
 /** A question the original's judges answered on a pair of its replays. */
 const picked = (bShare: number) => ({
@@ -355,14 +363,14 @@ test("the original's cases: the questions named over them; two replays judged ag
 test("the original's replays each: those of a row counted, not the rows", () => {
 	const row = (name: string, ...replays: number[]) => ({ case: name, replays });
 	expect(
-		replaysWordsOf([
+		replaysToldOf([
 			row("c1", 1, 2),
 			row("c1", 3),
 			row("c2", 1),
 			row("c2", 2),
 			row("c2", 3),
 		]),
-	).toBe(" · 3 replays each");
+	).toBe("3 replays of each case");
 });
 
 test("F47: the criteria keep their names and the answers their words at any number of them; past the panel's room the cases go sideways", async () => {

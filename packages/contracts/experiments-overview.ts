@@ -230,6 +230,8 @@ export interface OverviewVersion {
 	inRound?: string[];
 	/** By the place of each in the experiment's `everyCase`; absent while the version has no replay and none is sent. */
 	stands?: CaseStand[];
+	/** By the same places, the replays in of those asked of each; absent at rest. */
+	replaysIn?: { in: number; of: number }[];
 	perCase?: PerCase;
 }
 

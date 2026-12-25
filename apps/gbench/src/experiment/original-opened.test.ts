@@ -441,14 +441,24 @@ test("over a whole first experiment each case's square goes from no replay to in
 	shop.record(5);
 	const squares = new Map<string, number[]>();
 	const words = new Set<string>();
+	/** How many replays of v1 are in, of those asked, on the last case, at each moment one is to come. */
+	const fills: string[] = [];
 	const read = () => {
 		const [experiment] = Overview.of(shop.records).experiments;
-		for (const { name, stands = [] } of experiment?.versions ?? [])
+		for (const { name, stands = [], replaysIn } of experiment?.versions ?? []) {
+			// told while a replay is to come, a place a case
+			expect(replaysIn?.length).toBe(
+				stands.includes("in this wave") ? stands.length : undefined,
+			);
 			for (const [at, stand] of stands.entries()) {
+				const filled = replaysIn?.[at];
+				if (name === "v1" && filled && stand === "in this wave")
+					fills.push(`${at}: ${filled.in} of ${filled.of}`);
 				words.add(`${name} ${stand}`);
 				const its = `${name} ${experiment?.everyCase?.[at]?.case}`;
 				squares.set(its, [...(squares.get(its) ?? []), STANDS[stand]]);
 			}
+		}
 	};
 	const through = async (line: Promise<unknown>) => {
 		const watching = setInterval(read, 1);
@@ -472,6 +482,12 @@ test("over a whole first experiment each case's square goes from no replay to in
 	shop.ways.wait = judges;
 	await through(shop.judged(shop.tryIt("v1", { cases: "2" })));
 	await through(shop.judged(shop.tryIt("v1", { cases: "4" })));
+	// the third case, brought in by the second wave: it fills a replay at a time
+	expect([...new Set(fills.filter((each) => each.startsWith("2: ")))]).toEqual([
+		"2: 0 of 3",
+		"2: 1 of 3",
+		"2: 2 of 3",
+	]);
 	const back = [...squares].filter(([, its]) =>
 		its.some((each, at) => at > 0 && each < (its[at - 1] ?? 0)),
 	);
