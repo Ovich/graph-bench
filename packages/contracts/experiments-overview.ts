@@ -258,35 +258,21 @@ export interface ExperimentLine {
 	stage?: ExperimentStage;
 }
 
-/** A conversation an experiment can take: one case of it, at one of its places (runs-cases-waves#D6). */
-export interface ConversationThere {
-	id: string;
-	/** What it opens on: the person's first message. */
-	said: string;
-	/** Who or what it is, where the project's case tags group it (`group:nurse-12`). */
-	title?: string;
-	/** Its places: the runs of the graph recorded in it so far. */
-	runs: number;
-	/** Its cases a line asked for already, by name. */
-	cases: string[];
-	/** The original's replays there, where it was asked for some. */
-	replays?: { done: number; of: number };
+/** A case as the experiment's file lists it: an input to the graph, and the run that fills it. */
+export interface ListedCase {
+	/** Its name in the file. */
+	case: string;
+	/** What it should show, in the file's words; none for an experiment made before cases were named. */
+	shows?: string;
+	/** `<graph>/<run>`, the run it is an input of; none: no run yet. */
+	run?: string;
+	/** What the thread of its run opens with; none without a run. */
+	opens?: string;
 }
 
-/** Its graph played while recording is on, the last stretch of it: ISO, the first run's start; `until`, absent while a run
- * goes, when it is over unless another begins. */
-export interface PlayingStretch {
-	since: string;
-	until?: string;
-	/** Running now and no case yet, from the moment each reaches the graph: what it opens with. One more run in the thread of a
-	 * case is not among them. */
-	now?: { opens: string }[];
-}
-
-/** What goes on on an experiment at this moment (S40.2): the line at work, the judges, or its app being played. */
+/** What goes on on an experiment at this moment (S40.2): the line at work, or the judges. */
 export interface NowDoing {
 	what:
-		| "playing"
 		/** From the moment its line is typed until its first replay is sent: its copy, its install, its server's start. */
 		| "getting ready"
 		| "replaying"
@@ -294,12 +280,10 @@ export interface NowDoing {
 		| "judging"
 		/** Judge files are there and nobody asks for them, whether a line still waits for their answers or has ended. */
 		| "waiting for a judge";
-	/** The version, `v1`, or `v1, v2` where one line judges several; none while playing, nor before its line knows it. */
+	/** The version, `v1`, or `v1, v2` where one line judges several; none before its line knows it. */
 	on?: string;
 	/** ISO: when this step began, not its line. */
 	since: string;
-	/** ISO, while playing with no run going: when it is over unless another begins. */
-	until?: string;
 	/** Replays in, or replays judged, of those asked. */
 	done?: number;
 	of?: number;
@@ -329,17 +313,12 @@ export interface OverviewExperiment extends ExperimentLine {
 	/** The step it works on, and the one finally seen. */
 	step: string;
 	final?: string;
-	/** The conversations its versions were asked to run on, of those there are: `9 of 10 cases`. */
+	/** The cases of its list its versions were asked to run on, of those with a run. */
 	cases: number;
 	recorded: number;
-	/** Every case there is, in the order recorded, with what its conversation opens on: a place here is the same case for
-	 * every version (runs-cases-waves#D37). */
-	everyCase?: { case: string; opens?: string }[];
-	/** Each of them, in the order they came; until a version joins. */
-	conversations?: ConversationThere[];
-	playing?: PlayingStretch;
-	/** None is a case though runs came in: why, and what to type. */
-	noCase?: { why: string; next: string };
+	/** Every case of its file's list, in the list's order, from `start` on: a place here is the same case for every version
+	 * (runs-cases-waves#D37). */
+	everyCase: ListedCase[];
 	spent: number;
 	/** The questions in force. */
 	questions: RubricCriterion[];
