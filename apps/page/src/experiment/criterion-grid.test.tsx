@@ -23,8 +23,10 @@ const props = { detail: beside, choice, onShow: () => {}, onBeside: () => {} };
 /** The "≠" button's width (`.xp button.xp-beside`) and a mark cell's padding on each side (`.dg-row > .dg-mark`). */
 const BESIDE_BUTTON = 18;
 const MARK_PADDING = 5;
-const keysOf = (of: typeof props, form: "whole" | "close" | "uncounted") =>
-	criterionColumnsOf(of, form).map(({ key }) => key);
+const keysOf = (
+	of: typeof props,
+	form: Parameters<typeof criterionColumnsOf>[1],
+) => criterionColumnsOf(of, form).map(({ key }) => key);
 
 test('D2-9: the "≠" has the room of its button and the mark cell\'s padding, and no column where nothing stands beside', () => {
 	for (const form of ["whole", "uncounted"] as const) {
@@ -42,6 +44,7 @@ test('D2-9: the "≠" has the room of its button and the mark cell\'s padding, a
 });
 
 test("with less room the columns come closer and who answers goes; with the least the counts and the score go, the interval and its head stay and take what is left", () => {
+	expect(keysOf(props, "drawn in")).toEqual(keysOf(props, "whole"));
 	// who answers is in the name's tooltip too: it goes first
 	expect(keysOf(props, "close")).toEqual(
 		keysOf(props, "whole").filter((key) => key !== "by"),

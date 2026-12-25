@@ -632,6 +632,18 @@ export const MOMENTS: Record<string, Moment> = {
 			apart: { went: [[[0, "better"]], FIRST, [], FIRST], replays: 6 },
 		},
 	},
+	all: {
+		question: "Judged on every case",
+		cases: 12,
+		v1: {
+			went: Array.from({ length: 12 }, (_, at) => [
+				at,
+				(["somewhat", "slightly", "level"] as const)[at % 3] ?? "level",
+			]),
+			standing: "no clear difference",
+		},
+		perCase,
+	},
 	sixty: {
 		question: "Sixty cases",
 		cases: 60,

@@ -1044,7 +1044,7 @@ test("under six cases: its result, its replays, its score and its interval; on o
 	expect(textOf(one)).toContain("on 1 of 3 cases tone");
 	expect(textOf(one)).toEndWith("+60 −100 to +100");
 	expect(one).toContain('class="cut-low cut-high" style="left:0%;width:100%"');
-	expect(one).toMatch(/<b style="left:80%"/);
+	expect(one).toMatch(/<b style="--at:80%"/);
 });
 
 test("who answers a question: a judge or a check, how in its tooltip", () => {

@@ -49,7 +49,7 @@
 	right: 0;
 	clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
-/* a bracket at the same end: the line and its arrowhead stop short of it, so that both are read */
+/* a bracket at the same end: the line and its arrowhead stop short of it, so that both are read; the score too */
 .interval-graph s.at-low ~ i.cut-low,
 .interval-graph s.at-high ~ i.cut-high {
 	box-sizing: border-box;
@@ -66,9 +66,19 @@
 	position: absolute;
 	top: var(--tick-inset);
 	bottom: var(--tick-inset);
+	left: var(--at);
 	width: var(--line-high);
 	margin-left: calc(var(--line-high) / -2);
 	background: var(--ink);
+}
+.interval-graph s.at-low ~ b {
+	left: max(var(--at), 7px);
+}
+.interval-graph s.at-high ~ b {
+	left: min(var(--at), calc(100% - 7px));
+}
+.interval-graph s.at-low.at-high ~ b {
+	left: clamp(7px, var(--at), calc(100% - 7px));
 }
 .interval-graph.ok i {
 	--tone: var(--ok);

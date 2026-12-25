@@ -38,6 +38,7 @@ const SAID: Record<keyof typeof MOMENTS, RegExp> = {
 		/^Done: v1 is worse, on 8 of 16 cases\.Go to the next version, or run v1 on the other 8 cases\./,
 	"not-judged":
 		/^Done: v1 is better, on 8 of 16 cases\.3 cases not judged yet\. 5 cases not tried yet\./,
+	all: /^Done: v1 on all 12 cases, can't tell\.What can come next: another version, more cases or the final check\.$/,
 	sixty: /^Done: v1 is better, on 23 of 60 cases\.37 cases not tried yet\./,
 };
 
@@ -95,6 +96,31 @@ test("each moment at 1920 and 1536, light and dark: its line, nothing cut, nothi
 			await expectHeadsInOneLine(page, open);
 		}
 	});
+});
+
+test("judged on an earlier rubric, the table keeps who answers, its head on one line, at both sizes", async ({
+	page,
+}) => {
+	const onEarlier = (answer: string) =>
+		answer.replaceAll('"rubricNow":1', '"rubricNow":2');
+	await openedOn(
+		page,
+		async (url) => {
+			for (const viewport of VIEWPORTS) {
+				await page.setViewportSize(viewport);
+				await page.goto(`${url}#exp:${numberOf("all")}/v1`);
+				const head = panelOf(page).locator(
+					'[data-component="CriterionGrid"] .dg-head',
+				);
+				await expect(head).toContainText("Result earlier rubric");
+				await expect(head).toContainText("By");
+				await expectHeadsInOneLine(page, `${viewport.width}`);
+				await expect.poll(() => overOf(page)).toEqual([]);
+			}
+		},
+		onEarlier,
+		partAnswerOf,
+	);
 });
 
 test("while one criterion is answered before another each row says of how many replays and cases it is, in its own foot: once all are through nothing has moved", async ({

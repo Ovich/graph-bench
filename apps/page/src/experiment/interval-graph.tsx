@@ -7,6 +7,7 @@ import {
 	hasResult,
 	type OverviewVerdict,
 } from "@graph-bench/contracts";
+import type { CSSProperties } from "react";
 import { Explained } from "../lib/explained";
 import { identifierOf } from "./criterion-name";
 import { IntervalTip } from "./interval-tips";
@@ -42,7 +43,7 @@ const Bar = (props: {
 				className={endsOf(props.places, "cut")}
 				style={{ left: `${low}%`, width: `${Math.max(high - low, 1)}%` }}
 			/>
-			<b style={{ left: `${value}%` }} />
+			<b style={{ "--at": `${value}%` } as CSSProperties} />
 		</>
 	);
 };

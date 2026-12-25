@@ -106,10 +106,16 @@ export function besideOf(
 }
 
 /** How the grid stands in its room: whole; how many cases it rests on told beside "Criterion", where the names leave room,
- * so that no head takes a second line; its columns closer, who answers left to the name's tooltip; or without its counts and
+ * so that no head takes a second line; its columns closer; who answers left to the name's tooltip too; or without its counts and
  * score too, which the interval's words and tooltip say. */
-type Form = "whole" | "cases first" | "close" | "uncounted";
-const FORMS: readonly Form[] = ["whole", "cases first", "close", "uncounted"];
+type Form = "whole" | "cases first" | "drawn in" | "close" | "uncounted";
+const FORMS: readonly Form[] = [
+	"whole",
+	"cases first",
+	"drawn in",
+	"close",
+	"uncounted",
+];
 
 /** The widest a result says: its column holds room for it throughout. */
 const WIDEST_RESULT = "~ can't tell";
@@ -117,6 +123,7 @@ const WIDEST_RESULT = "~ can't tell";
 const INTERVAL_LEAST: Record<Form, number> = {
 	whole: 190,
 	"cases first": 190,
+	"drawn in": 150,
 	close: 82,
 	uncounted: 82,
 };
@@ -270,12 +277,12 @@ export function criterionColumnsOf(
 				</span>
 			),
 		},
-		...(isWide
+		...(isWide || form === "drawn in"
 			? [
 					{
 						key: "by",
 						head: "By",
-						width: 60,
+						width: isWide ? 60 : 50,
 						cell: ({ reading, grader }: CriterionVerdict) => {
 							const asked = questions.get(reading);
 							return (
