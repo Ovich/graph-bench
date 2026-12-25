@@ -216,10 +216,24 @@ addRun("intake", "r43", today(1), { calls: 2 });`);
 	expect((await placeOf(page)).top).toBe(top);
 	expect(await inSight()).toEqual(before);
 
+	// runs of earlier, kept while the bench was down: in their place in time, above, what is read not moved
+	seed(`addRun("late", "r1", today(0.001), { calls: 3 });
+addRun("late", "r2", today(0.002), { calls: 3 });`);
+	await expect(facts(page)).toContainText("45 runs");
+	await page.waitForTimeout(300);
+	expect(await inSight()).toEqual(before);
+
 	await page.getByTestId("new-runs").click();
 	await expect(runLine(page, "intake/r43")).toBeVisible();
 	await expect(page.getByTestId("new-runs")).toHaveCount(0);
 	expect((await placeOf(page)).toEnd).toBe(0);
+	await page.locator(".run-rows").evaluate((list) => {
+		list.scrollTop = 0;
+	});
+	await expect(page.getByTestId("run-divider").first()).toHaveAttribute(
+		"data-run",
+		"late/r1",
+	);
 });
 
 test("runs of any length in view are drawn on one scale: a call as long is as wide, and ends under its time", async ({

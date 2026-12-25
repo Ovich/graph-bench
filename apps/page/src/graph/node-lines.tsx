@@ -19,7 +19,7 @@ export function NodeSecondLine(props: {
 	if (!calls && !busy) return null;
 	const words = [
 		busy && busy.tasks > 1 && `×${busy.tasks}`,
-		busy && clockWords(busy.busyMs),
+		busy && busy.busyMs !== null && clockWords(busy.busyMs),
 		!busy && calls && countOf(calls.calls, "call"),
 	]
 		.filter(Boolean)
@@ -30,7 +30,7 @@ export function NodeSecondLine(props: {
 			<title>
 				{[
 					busy &&
-						`${countOf(busy.tasks, "task")}, at work ${clockWords(busy.busyMs)} of the run's ${clockWords(busy.runMs)}`,
+						`${countOf(busy.tasks, "task")}, ${busy.busyMs === null ? "their time not recorded" : `at work ${clockWords(busy.busyMs)} of the run's ${clockWords(busy.runMs)}`}`,
 					calls &&
 						`${countOf(calls.calls, "call")}, ${calls.tokens.toLocaleString("en-US")} tokens`,
 				]
@@ -46,7 +46,7 @@ export function NodeSecondLine(props: {
 			>
 				{words}
 			</text>
-			{busy && (
+			{busy && busy.busyMs !== null && (
 				<rect
 					className="node-busy"
 					x={node.x + 1}

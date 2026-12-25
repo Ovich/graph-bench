@@ -44,9 +44,9 @@ export function RunFacts(props: {
 	const most = (nodes ?? [])
 		.flatMap((node) => {
 			const each = busy.get(node.id);
-			return each ? [{ id: node.id, each }] : [];
+			return each?.busyMs ? [{ id: node.id, busyMs: each.busyMs }] : [];
 		})
-		.sort((a, b) => b.each.busyMs - a.each.busyMs)[0];
+		.sort((a, b) => b.busyMs - a.busyMs)[0];
 	const [firstFailed] = failedCalls;
 	return (
 		<>
@@ -104,7 +104,7 @@ export function RunFacts(props: {
 			{most && (ran ?? 0) > 1 && (
 				<Fact
 					value={wordsOfNode(most.id)}
-					label={`at work the longest, ${clockWords(most.each.busyMs)}`}
+					label={`at work the longest, ${clockWords(most.busyMs)}`}
 				/>
 			)}
 			{!recorded && (
@@ -137,7 +137,7 @@ export function SumFacts(props: {
 	const older = laid ? recorded.filter((id) => !isDrawn(id)) : [];
 	const withoutSteps = sum.runs - sum.withTasks;
 	const [longest] = sum.nodes
-		.filter(({ node, ms }) => ms !== null && isDrawn(node))
+		.filter(({ node, ms }) => ms && isDrawn(node))
 		.filter(({ node }) => !recorded.some((id) => id.startsWith(`${node}:`)))
 		.sort((a, b) => (b.ms ?? 0) - (a.ms ?? 0));
 	return (

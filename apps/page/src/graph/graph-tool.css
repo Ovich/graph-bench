@@ -471,6 +471,12 @@
 .task-lane button.failed {
 	background: var(--err);
 }
+/* where it began is all that is known: no bar */
+.task-lane button.no-end {
+	min-width: 5px;
+	background: none;
+	box-shadow: inset 0 0 0 1px var(--mute);
+}
 .task-lane button.later {
 	opacity: 0.28;
 }

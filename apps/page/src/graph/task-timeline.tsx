@@ -22,13 +22,23 @@ interface PlacedTask {
 	lane: number;
 }
 
-function placed(tasks: RunTask[], startMs: number, spanMs: number) {
+function placed(
+	tasks: RunTask[],
+	startMs: number,
+	spanMs: number,
+	isOver: boolean,
+) {
 	const ends: number[] = [];
 	const items = [...tasks]
 		.sort((a, b) => msOf(a.startedAt) - msOf(b.startedAt))
 		.map((task): PlacedTask => {
 			const fromMs = msOf(task.startedAt) - startMs;
-			const toMs = task.endedAt ? msOf(task.endedAt) - startMs : spanMs;
+			// with no end recorded in a run that ended, where it began is all that is known
+			const toMs = task.endedAt
+				? msOf(task.endedAt) - startMs
+				: isOver
+					? fromMs
+					: spanMs;
 			let lane = ends.findIndex((end) => end <= fromMs);
 			if (lane < 0) lane = Math.min(ends.length, LANES_MAX - 1);
 			ends[lane] = Math.max(ends[lane] ?? 0, toMs);
@@ -86,7 +96,12 @@ export function TaskTimeline(props: {
 				<ClockHead lane={lane} whole wide />
 			</div>
 			{nodes.map(([id, tasks]) => {
-				const { items, lanes } = placed(tasks, startMs, spanMs);
+				const { items, lanes } = placed(
+					tasks,
+					startMs,
+					spanMs,
+					run.endedAt !== undefined,
+				);
 				const lit = tasks[0]
 					? props.closed
 						? highlightedNodeOf(tasks[0])
@@ -143,6 +158,7 @@ export function TaskTimeline(props: {
 														? ""
 														: "running",
 												opened.task === task.taskId ? "on" : "",
+												!task.endedAt && run.endedAt ? "no-end" : "",
 												momentMs !== undefined && fromMs > momentMs
 													? "later"
 													: "",
