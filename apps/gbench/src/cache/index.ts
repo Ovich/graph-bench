@@ -1,7 +1,13 @@
 // cache (cost-cache plan §3 cache): each call's outcome, cause and the rules it breaks, found after the fact from
 // every call of the project still inside a prefix's lifetime (D14–D17). Imports neither runs/, discovery/ nor
 // instance/; prices through cost/. Nothing stored (D19).
-import type { CacheRun, VerbAnswer } from "@graph-bench/contracts";
+import {
+	type CacheCall,
+	type CacheRun,
+	callNumberOf,
+	type ExpiredCache,
+	type VerbAnswer,
+} from "@graph-bench/contracts";
 import type { RunFacts } from "../calls";
 import {
 	Cost,
@@ -16,8 +22,12 @@ import type {
 	RunFacts as RunFactsOfRecords,
 	RunRow,
 } from "../records";
-import { cacheLensOf } from "./cache-lens";
-import { cacheRunOf } from "./cache-reading";
+import { cacheLensOf, expiredText } from "./cache-lens";
+import {
+	cacheRunOf,
+	expiredTokensOf,
+	savedWithAnHourOf,
+} from "./cache-reading";
 import { CallsAround, CallsIndex, callsAroundIn } from "./calls-index";
 import {
 	callsOfRuns,
@@ -76,6 +86,41 @@ async function ofRuns(
 	};
 }
 
+/** What had expired over many runs, the dearer writes counted over every call near them, never once a run. */
+function expiredOver(
+	records: RecordsReader,
+	runs: { run: RunFactsOfRecords; calls: CacheCall[] }[],
+): ExpiredCache | undefined {
+	const having = runs.flatMap(({ run, calls }) => {
+		const its = calls.filter((call) => call.expired);
+		return its.length ? [{ run, calls: its }] : [];
+	});
+	if (!having.length) return undefined;
+	const windows = runs.map(({ run }) => windowOf(run));
+	const from = windows.map((window) => window.from).sort()[0] ?? "";
+	const to =
+		windows
+			.map((window) => window.to)
+			.sort()
+			.at(-1) ?? "";
+	const around = new CallsAround(
+		new CallsIndex(
+			callsOfRuns(records, records.runs.headsBetween(from, to), usageOfCall),
+		),
+	);
+	const expired = having.flatMap(({ run, calls }) => {
+		const tokens = new Map(calls.map((call) => [call.call, call.expired ?? 0]));
+		return around.ofRun(run).flatMap((entry) => {
+			const its = tokens.get(callNumberOf(entry.call.n ?? 0));
+			return its ? [{ entry, tokens: its }] : [];
+		});
+	});
+	return {
+		...expiredTokensOf(having.flatMap(({ calls }) => calls)),
+		saved: savedWithAnHourOf(expired, around, Cost.pricer({ records })),
+	};
+}
+
 /** A cache reading as the facts calls/' rows take. */
 function factsIn(cache: CacheRun): RunFacts {
 	return new Map(
@@ -107,6 +152,8 @@ export const Cache = {
 	facts,
 	factsIn,
 	ofRuns,
+	expiredOver,
+	expiredText,
 	/** When a run's cache is read from and to: what moves in between may move it. */
 	windowOf,
 	/** One run's calls read for `ofRuns`, a run at a time, so a long range never holds the bench. */

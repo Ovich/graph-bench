@@ -36,6 +36,8 @@ export interface ProjectCall {
 	blocks: Block[];
 	/** What the API caches ahead of the blocks, hashed: with other tools, or another output format, nothing cached is read. */
 	front: { tools: string; format: string; chars: number };
+	/** What the messages are cached under, as JSON: with another of these none of them is read. */
+	settings: { toolChoice: string; thinking: string; effort: string };
 	/** Each block's own hash. */
 	contents: string[];
 	/** Each block's running hash, in API order and from the front on (what two requests share). */
@@ -68,14 +70,27 @@ function frontOf(request: ReadCall["request"]): ProjectCall["front"] {
 	};
 }
 
+function settingsOf(request: ReadCall["request"]): ProjectCall["settings"] {
+	const { toolChoice, thinking, effort } = request?.parameters ?? {};
+	const textOf = (setting: unknown) => JSON.stringify(setting) ?? "";
+	return {
+		toolChoice: textOf(toolChoice),
+		thinking: textOf(thinking),
+		effort: textOf(effort),
+	};
+}
+
 function runningHashes(
 	front: ProjectCall["front"],
+	settings: ProjectCall["settings"],
 	contents: string[],
+	firstMessage: number,
 ): string[] {
 	const running = createHash("sha256").update(`${front.tools} ${front.format}`);
-	return contents.map((content) =>
-		running.update(content).copy().digest("hex"),
-	);
+	return contents.map((content, at) => {
+		if (at === firstMessage) running.update(JSON.stringify(settings));
+		return running.update(content).copy().digest("hex");
+	});
 }
 
 function projectCallOf(
@@ -88,7 +103,13 @@ function projectCallOf(
 	const contents = blocks.map((block) =>
 		hashOf(JSON.stringify([block.role, block.type, block.text])),
 	);
-	const hashes = runningHashes(front, contents);
+	const settings = settingsOf(request);
+	const hashes = runningHashes(
+		front,
+		settings,
+		contents,
+		blocks.findIndex(({ role }) => role !== "system"),
+	);
 	const startedAt = Date.parse(run.startedAt);
 	const at = (ms: number | undefined) =>
 		followedLiveOf(run) && ms !== undefined ? startedAt + ms : null;
@@ -107,6 +128,7 @@ function projectCallOf(
 		usage: usageOf(call),
 		blocks: blocks.map((block) => ({ ...block, text: "" })),
 		front,
+		settings,
 		contents,
 		hashes,
 		markers,

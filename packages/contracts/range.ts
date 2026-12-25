@@ -9,6 +9,7 @@ import type {
 	ChannelSchemaItem,
 	ClientReading,
 	DollarsByKind,
+	ExpiredCache,
 	MismatchItem,
 	NodeCost,
 	RankedChange,
@@ -288,6 +289,8 @@ export interface RangeCacheTotals
 			CacheRun,
 			"share" | "read" | "written" | "plain" | "saved" | "onWrites"
 		> {
+	/** Of the range's calls together, a beginning's dearer write deducted once; absent with none. */
+	expired?: ExpiredCache;
 	/** The most dollars missed first. */
 	perNode: RangeCacheNode[];
 }

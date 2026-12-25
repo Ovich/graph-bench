@@ -8,6 +8,7 @@ import {
 	cacheEffectOf,
 	callCostOf,
 	costOfCalls,
+	longerWriteOf,
 	readInsteadOf,
 	runCostOf,
 	usageCostOf,
@@ -102,6 +103,9 @@ function pricer(context: { records: { project: { folder: string } } }) {
 			call: CallRecord,
 			tokens: { written: number; plain: number },
 		): number | null => readInsteadOf(read, call, tokens),
+		/** What writing that many of its tokens for 1 h costs over 5 min. */
+		ofLongerWrite: (call: CallRecord, tokens: number): number | null =>
+			longerWriteOf(read, call, tokens),
 		/** What the cache saved and the write premium paid, priced as the call. */
 		effectOf: (call: CallRecord) => cacheEffectOf(read, call),
 		/** The model's least cacheable prompt, when the table states it. */

@@ -11,6 +11,7 @@ import {
 	shareText,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
+import { Cache } from "../cache";
 import { costText } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
 import { localTimeText } from "../lib/local-time";
@@ -167,6 +168,7 @@ export async function showRange(
 	} & Partial<
 			Pick<RangeViews["calls"]["totals"], "steps" | "failedCalls" | "cut"> &
 				Pick<RangeViews["state"]["totals"], "withoutSteps" | "withoutEnd"> &
+				Pick<RangeViews["cache"]["totals"], "expired"> &
 				Pick<RangeViews["graph"]["totals"], "sums">
 		>;
 	const sum = sums?.find(({ graphId }) => graphId === graph);
@@ -242,6 +244,9 @@ export async function showRange(
 			...(totals.notPriced ? [`${totals.notPriced} with no price`] : []),
 			...(shownView === "cache" && totals.unseen < totals.runs
 				? [tokensText(totals as unknown as Tokens)]
+				: []),
+			...(shownView === "cache" && totals.expired
+				? [Cache.expiredText(totals.expired)]
 				: []),
 			...(sum?.definitionChanged ?? []).map(
 				(at) => `its definition changed ${localTimeText(at)}`,
