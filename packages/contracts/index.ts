@@ -97,9 +97,10 @@ export type ExitCode = (typeof EXIT)[keyof typeof EXIT];
 /** `gbench purge --older-than <dur>`'s data (index slice #1242 §5): what went, the home's size before and after, and the files left, with why. */
 export interface PurgeOlderData {
 	olderThan: string;
-	recordings: number;
 	runs: number;
 	labs: number;
+	/** Runs as old that stay, each filling a case. */
+	kept: number;
 	bytesBefore: number;
 	bytesAfter: number;
 	notRemoved: { name: string; why: string }[];

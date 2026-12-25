@@ -410,18 +410,18 @@ test("what the text, the kinds and the graphs leave: how many of how many, and o
 	await expect(facts(page)).toContainText("40 runs");
 });
 
-test("the runs of an older recording removed, the call of one open: said, the call closed, the runs left as they were", async ({
+test("older runs removed, the call of one open: said, the call closed, the runs left as they were", async ({
 	page,
 }) => {
 	const { url, seed } = benchOver(`records.recordings.start();
 for (let n = 1; n <= 4; n++) addRun("intake", "r" + n, today(n / 41), { calls: 3 });
-records.recordings.stop();
-records.recordings.start();
 for (let n = 5; n <= 40; n++) addRun("intake", "r" + n, today(n / 41), { calls: 3 });`);
 	await page.goto(`${url}#intake/r3/0002?tool=calls`);
 	await expect(page.getByTestId("call-view")).toBeVisible();
 	await expect(runLine(page, "intake/r3")).toBeInViewport();
-	seed("records.deleteRecordings([1]);");
+	seed(
+		'records.deleteRuns([1, 2, 3, 4].map((n) => ({ graphId: "intake", name: "r" + n, runId: "" })));',
+	);
 	await expect(page.getByTestId("address-problem")).toContainText(
 		"no run r3 in intake",
 	);

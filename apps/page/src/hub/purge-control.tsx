@@ -25,7 +25,7 @@ export function PurgeControl(props: {
 	const cutoff = cutoffOf(choice, count, unit);
 	return (
 		<span className="hubpurge" data-component="purge-control">
-			<span>Clear recordings older than</span>
+			<span>Clear runs older than</span>
 			<select
 				aria-label="older than"
 				value={choice}

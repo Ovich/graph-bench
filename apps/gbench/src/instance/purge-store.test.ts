@@ -216,18 +216,16 @@ test("T95 purge --all: every store table empty, said", async () => {
 	});
 });
 
-test("T95 purge --older-than: the store of the old recording's runs goes with them", async () => {
+test("T95 purge --older-than: the store of the old runs goes with them", async () => {
 	const { raw, context } = twoRunsWithStore();
 	const day = 86_400_000;
 	raw.run(
-		"INSERT INTO recordings (id, started_at, ended_at, before) VALUES (1, ?, ?, 0), (2, ?, NULL, 0)",
+		"UPDATE runs SET status = 'success', started_at = ?, ended_at = ? WHERE name = 'r1'",
 		[
 			new Date(NOW - 3 * day).toISOString(),
 			new Date(NOW - 2 * day).toISOString(),
-			new Date(NOW - 1000).toISOString(),
 		],
 	);
-	raw.run("UPDATE runs SET recording = CASE name WHEN 'r1' THEN 1 ELSE 2 END");
 	const purged = await purgeVerb(
 		context,
 		purgeRequest([], { "older-than": "1d" }),

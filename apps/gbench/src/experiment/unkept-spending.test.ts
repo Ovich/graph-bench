@@ -116,7 +116,7 @@ test("a replay's cost counts though it never came back; the others are judged, a
 	expect(shop.sent).toHaveLength(sentBefore + 3);
 });
 
-test("recordings purged for their age still count on the budget; everything purged, in the person's words, starts it anew", async () => {
+test("runs purged for their age still count on the budget; everything purged, in the person's words, starts it anew", async () => {
 	const { records, context } = shopWith();
 	recordConversations(records, 3, { first: 20 });
 	records.recordings.stop();
@@ -127,7 +127,7 @@ test("recordings purged for their age still count on the budget; everything purg
 	const purge = (flags: Record<string, string | boolean>) =>
 		purgeVerb(later, { verb: "purge", args: [], flags, folder: "" });
 	expect((await purge({ "older-than": "1d" })).text).toContain(
-		"(15 runs, 0 labs)",
+		"removed 15 runs and 0 labs older than 1d",
 	);
 	expect(spent()).toEqual(before);
 	expect((await purge({ all: true, ok: "delete it all" })).exit).toBe(0);

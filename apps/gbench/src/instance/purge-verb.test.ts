@@ -347,7 +347,7 @@ test("purge refuses an unknown run or thread, and a target with --all, with exit
 	expect(records.captured.count()).toBe(3);
 });
 
-/** An old ended recording holding r1 (captured in this process's file, a lab from its call) and a newer open one. */
+/** r1, two days old, captured in this process's file, a lab from its call; the bench recording since before it. */
 function olderAndNewer() {
 	const { records, intake, file, folder } = folderWith();
 	const context = { folder, clock, authHeader: undefined, records };
@@ -356,16 +356,11 @@ function olderAndNewer() {
 		{ strict: true },
 	);
 	const day = 86_400_000;
-	raw.run(
-		"INSERT INTO recordings (id, started_at, ended_at, before) VALUES (1, ?, ?, 0), (2, ?, NULL, 0)",
-		[
-			new Date(NOW - 3 * day).toISOString(),
-			new Date(NOW - 2 * day).toISOString(),
-			new Date(NOW - 1000).toISOString(),
-		],
-	);
 	const old = runWithModelCalls(records, ["think"]);
-	raw.run("UPDATE runs SET recording = 1");
+	raw.run("UPDATE runs SET status = 'success', started_at = ?, ended_at = ?", [
+		new Date(NOW - 3 * day).toISOString(),
+		new Date(NOW - 2 * day).toISOString(),
+	]);
 	const pid = process.pid;
 	writeFileSync(
 		file(pid),
@@ -399,16 +394,14 @@ test("purge --older-than 1d: the files first (captured calls, lab folders), then
 	expect(purged.exit).toBe(EXIT.done);
 	expect(purged.data).toMatchObject({
 		olderThan: "1d",
-		recordings: 1,
 		runs: 1,
 		labs: 1,
+		kept: 0,
 		notRemoved: [],
 	});
 	const data = purged.data as { bytesBefore: number; bytesAfter: number };
 	expect(data.bytesBefore).toBeGreaterThan(0);
-	expect(purged.text).toContain(
-		"removed 1 recording (1 run, 1 lab) older than 1d",
-	);
+	expect(purged.text).toContain("removed 1 run and 1 lab older than 1d");
 	expect(purged.text).toContain(
 		"the files go first, best-effort, then the rows",
 	);
@@ -423,8 +416,35 @@ test("purge --older-than 1d: the files first (captured calls, lab folders), then
 		n: number;
 	};
 	expect(left.n).toBe(0);
-	const recordings = raw.query("SELECT id FROM recordings").all();
-	expect(recordings).toEqual([{ id: 2 }]);
+});
+
+test("purge --older-than: a run that fills a case stays, its number said", async () => {
+	const { records, context } = olderAndNewer();
+	records.cases.fill({
+		name: "refund",
+		graph: "agent",
+		node: "think",
+		namespace: "",
+		sourceRun: "r1",
+		thread: "t1",
+		taskId: "t",
+		step: 1,
+		input: {},
+		asNode: "__start__",
+		configurable: {},
+		startedAt: new Date(NOW).toISOString(),
+		calls: 1,
+	});
+	const purged = await purgeVerb(
+		context,
+		purgeRequest([], { "older-than": "1d" }),
+	);
+	expect(purged.text).toBe(
+		"nothing older than 1d to remove\nkept 1 run as old: it fills a case",
+	);
+	expect(purged.data).toMatchObject({ runs: 0, labs: 0, kept: 1 });
+	expect(records.runs.countOf("agent")).toBe(1);
+	expect(records.captured.count()).toBe(1);
 });
 
 test("purge --older-than: a lab folder that cannot go lands in notRemoved as {name, why}; the rows still go", async () => {

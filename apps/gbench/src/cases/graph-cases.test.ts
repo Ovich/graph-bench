@@ -131,9 +131,7 @@ test("16: a case is kept with its input and seed: the run purged, the case is wh
 			{ namespace: ["documents", "u1"], key: "d1", value: { text: "u1" } },
 		],
 	});
-	const recording = records.recordings.current()?.id as number;
-	records.recordings.stop();
-	records.deleteRecordings([recording]);
+	records.deleteRuns([{ graphId: "intake", name: "r1", runId: "e1" }]);
 	expect(records.runs.get({ graphId: "intake", name: "r1" })).toBeUndefined();
 	expect(records.cases.get(n, pinned?.name as string)).toMatchObject({
 		input: { userId: "u1", documentId: "d1" },

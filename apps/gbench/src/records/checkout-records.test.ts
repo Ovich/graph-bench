@@ -81,10 +81,6 @@ test("T15b: one recording for the project, the runs of every checkout in it", ()
 	expect(project.runs.get({ graphId: "agent", name: "r2" })?.recording).toBe(
 		ofA.id,
 	);
-	// the open recording is never purged
-	expect(
-		project.recordingsBefore(new Date("2027-01-01")).recordingIds,
-	).not.toContain(ofA.id);
 });
 
 test("@last is the caller's checkout's; with none there, the project's, its checkout said", () => {

@@ -107,7 +107,7 @@ import {
 import { labReadsOf, labWritesOf } from "./labs-records";
 import { forgetMemory, memoryOf } from "./project-memory";
 import { folderInRepository, projectDisplayName } from "./project-name";
-import { deleteRecordings, recordingsBefore } from "./purge-before";
+import { deleteRuns, type RunKey, runsBefore } from "./purge-before";
 import { rangeReadsOf } from "./range-records";
 import {
 	currentRecordingId,
@@ -223,9 +223,9 @@ export {
 	scriptMarkOf,
 } from "./project-scripts";
 export type {
-	DeletedRecordings,
-	RecordingsBefore,
+	DeletedRuns,
 	RunKey,
+	RunsBefore,
 } from "./purge-before";
 export type { NestedEntry, RowMarks, RunRecorded } from "./range-records";
 export type { RecordingRecord } from "./recordings-records";
@@ -1600,11 +1600,11 @@ function open(folder: string, options: RecordsOptions) {
 				.immediate();
 			reclaimSpace(database);
 		},
-		/** Purge older than, its select (index slice #1242 §5.2): the recordings before the cutoff, their runs and labs; nothing deleted. */
-		recordingsBefore: (cutoff: Date) => recordingsBefore(database, cutoff),
-		/** Purge older than, its delete (§5.3): every row of those recordings in one transaction, the sweeps inside it, then the space reclaimed. */
-		deleteRecordings: (recordingIds: number[]) => {
-			const deleted = deleteRecordings(database, blocks, recordingIds);
+		/** Purge older than, its select (index slice #1242 §5.2): the runs before the cutoff and their labs; nothing deleted. */
+		runsBefore: (cutoff: Date) => runsBefore(database, cutoff),
+		/** Purge older than, its delete (§5.3): every row of those runs in one transaction, the sweeps inside it, then the space reclaimed. */
+		deleteRuns: (runs: RunKey[]) => {
+			const deleted = deleteRuns(database, blocks, runs);
 			reclaimSpace(database);
 			return deleted;
 		},

@@ -1,4 +1,4 @@
-// Purge older than (index slice #1242 §5): which recordings go (§5.1), every table's rule (§5.3), the lab closure
+// Purge older than (index slice #1242 §5): which runs go (§5.1), every table's rule (§5.3), the lab closure
 // (§5.4), the state blobs and blocks swept, activity and graph schemas kept, the file shrinking.
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
@@ -82,46 +82,44 @@ function runWithState(
 	});
 }
 
-test("purge before: ended, before-recordings and crashed recordings go; the open one and the newer ones stay (§5.1)", () => {
+test("purge before: each run by its own age, whatever recording holds it; one at work and one that fills a case stay (§5.1)", () => {
 	const { records, raw, count } = store();
-	// 1 the before-recordings row, 2 a crashed one (no end, not the newest open), 3 an ended old one, 4 an ended newer
-	// one, 5 the open one
-	raw.run(
-		`INSERT INTO recordings (id, started_at, ended_at, before) VALUES
-			(1, ?, ?, 1), (2, ?, NULL, 0), (3, ?, ?, 0), (4, ?, ?, 0), (5, ?, NULL, 0)`,
-		[T(0), T(100), T(1), T(2), T(3), T(50), T(51), T(60)],
-	);
-	const runIn = (recording: number, name: string, startedAt: string) => {
+	records.recordings.start();
+	const runAt = (name: string, startedAt: string, status = "success") => {
 		runWithState(
 			records,
 			{ graphId: "agent", name, runId: `lg-${name}` },
 			startedAt,
 			"shared",
 		);
-		raw.run("UPDATE runs SET recording = ? WHERE name = ?", [recording, name]);
+		raw.run("UPDATE runs SET status = ? WHERE name = ?", [status, name]);
 	};
-	runIn(1, "r0", T(0));
-	runIn(2, "rc", T(1));
-	runIn(3, "r1", T(2));
-	runIn(4, "r2", T(50));
-	runIn(5, "r3", T(60));
-	// the before row ended at 100 but is compared by its last run (0); the crashed one by its last run (1)
-	const selected = records.recordingsBefore(new Date(T(40)));
-	expect(selected.recordingIds).toEqual([1, 2, 3]);
-	expect(selected.runs.map((run) => run.name).sort()).toEqual([
-		"r0",
-		"r1",
-		"rc",
-	]);
-	expect(selected.runs.find((run) => run.name === "r1")).toEqual({
-		graphId: "agent",
-		name: "r1",
-		runId: "lg-r1",
+	runAt("old", T(1));
+	runAt("long", T(2));
+	raw.run("UPDATE runs SET ended_at = ? WHERE name = 'long'", [T(50)]);
+	runAt("at-work", T(3), "running");
+	runAt("cased", T(4));
+	records.cases.fill({
+		name: "refund",
+		graph: "agent",
+		node: "think",
+		namespace: "",
+		sourceRun: "cased",
+		thread: "t-cased",
+		taskId: "task-cased",
+		step: 1,
+		input: {},
+		asNode: "__start__",
+		configurable: {},
+		startedAt: T(4),
+		calls: 1,
 	});
-	// a cutoff past everything still leaves the open recording
-	expect(records.recordingsBefore(new Date(T(999))).recordingIds).toEqual([
-		1, 2, 3, 4,
-	]);
+	runAt("new", T(60));
+	expect(records.runsBefore(new Date(T(40)))).toEqual({
+		runs: [{ graphId: "agent", name: "old", runId: "lg-old" }],
+		labs: [],
+		kept: 1,
+	});
 	// nothing deleted by the select
 	expect(count("SELECT COUNT(*) AS n FROM runs")).toBe(5);
 });
@@ -194,14 +192,14 @@ test("purge before deletes every table's rows of the purged runs, the labs from 
 	const blocksBefore = count("SELECT COUNT(*) AS n FROM blocks");
 	const blobsBefore = count("SELECT COUNT(*) AS n FROM state_blobs");
 
-	const selected = records.recordingsBefore(new Date(T(40)));
+	raw.run("UPDATE runs SET status = 'success'");
+	const selected = records.runsBefore(new Date(T(40)));
 	expect(selected.labs.map((lab) => lab.name).sort()).toEqual([
 		"lab-a",
 		"lab-b",
 	]);
-	const deleted = records.deleteRecordings(selected.recordingIds);
+	const deleted = records.deleteRuns(selected.runs);
 	expect(deleted).toEqual({
-		recordings: 1,
 		runs: 1,
 		labs: 2,
 	});
@@ -229,7 +227,6 @@ test("purge before deletes every table's rows of the purged runs, the labs from 
 	])
 		expect(ofRun(table, "r2")).toBeGreaterThan(0);
 	expect(count("SELECT COUNT(*) AS n FROM runs")).toBe(1);
-	expect(count("SELECT COUNT(*) AS n FROM recordings")).toBe(1);
 	expect(
 		(
 			raw.query("SELECT name FROM labs ORDER BY name").all() as {
@@ -274,10 +271,9 @@ test("purge before with nothing older deletes nothing", () => {
 	);
 	at(2);
 	records.recordings.stop();
-	const selected = records.recordingsBefore(new Date(T(0)));
-	expect(selected).toEqual({ recordingIds: [], runs: [], labs: [] });
-	expect(records.deleteRecordings([])).toEqual({
-		recordings: 0,
+	const selected = records.runsBefore(new Date(T(0)));
+	expect(selected).toEqual({ runs: [], labs: [], kept: 0 });
+	expect(records.deleteRuns([])).toEqual({
 		runs: 0,
 		labs: 0,
 	});
