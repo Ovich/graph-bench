@@ -1,7 +1,6 @@
 // `gbench show <version>[/<case>[/<replay>]] --diff` (runs-cases-waves, section 3): only the lines that differ between a
 // version's output and what it is judged against, on the text the judges read, else on the output; before any judging too.
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
-import { Cases } from "../cases";
 import { readTextsOf } from "../compare";
 import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
@@ -26,6 +25,7 @@ import {
 } from "./output-diff";
 import { shortList } from "./short-list";
 import { type CaseShown, caseOf, lossesOf, outputsOf } from "./show-case";
+import { asListed } from "./waves";
 
 /** What one text of a replay came to beside the reference's: a judge's reading of it, where its questions read several. */
 interface TextDiff extends LinesDiff {
@@ -183,7 +183,7 @@ export function diffAnswer(
 		replayDiffs(records, experiment, shown);
 	const names = name
 		? [name]
-		: Cases.asRecorded(records, [
+		: asListed(experiment.setup, [
 				...new Set(
 					samplesOf(records, experiment.n, version).map(
 						({ caseName }) => caseName,
@@ -227,7 +227,7 @@ export function diffAnswer(
 		return {
 			address,
 			isSame: isSame && !alsoIn.length,
-			head: `${shown.case}${openingWordsOf(records, shown.case)}${against} · ${head}`,
+			head: `${shown.case}${openingWordsOf(records, experiment.n, shown.case)}${against} · ${head}`,
 			lines,
 		};
 	});
@@ -244,7 +244,7 @@ export function diffAnswer(
 			context,
 			"show",
 			[
-				`exp:${experiment.n} · ${asked}${name ? openingWordsOf(records, name) : ""} · against ${against} · ${countedText(parts.length, name ? "replay" : "case", same)}`,
+				`exp:${experiment.n} · ${asked}${name ? openingWordsOf(records, experiment.n, name) : ""} · against ${against} · ${countedText(parts.length, name ? "replay" : "case", same)}`,
 				...lines,
 				...(left.length ? [`… not whole here: ${shortList(left)}`] : []),
 			].join("\n"),

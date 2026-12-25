@@ -168,7 +168,7 @@ function failedAnswer(
 const ROWS_A_READ_LOOKS_BACK = 200;
 
 /** D2-11: the Activity's newest row with these words, nothing acted since it: a read that says them again is no new row;
- * D3-2: nor one whose words a row since says first, more after them (`record on`'s line, then the status read). */
+ * D3-2: nor one whose words a row since says first, more after them. */
 function isToldSinceLastAct(
 	{ records }: InstanceContext,
 	text: string,

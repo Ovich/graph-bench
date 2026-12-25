@@ -19,7 +19,7 @@ import type {
 	VerbHandler as VerbHandlerOf,
 } from "../lib/verb-handler";
 import { Project } from "../project";
-import { RECORD_ON_LINE, Recording } from "../recording";
+import { Recording } from "../recording";
 import type { Records } from "../records";
 
 type InstanceContext = VerbContext<Records>;
@@ -391,10 +391,6 @@ export const briefVerb: VerbHandler = async (context, request) => {
 		waitingNow && servedIds.includes(waitingNow.graphId)
 			? waitingNow
 			: undefined;
-	// recording#D1: while the bench does not record, turning it on comes first after the human's own waits
-	const recordFirst = context.records.recordings.current()
-		? []
-		: [RECORD_ON_LINE];
 	// T15: the first is never a paid run: the thread read before its resume, a graph's first input before a run
 	const waitingAt =
 		stillWaiting && `${stillWaiting.graphId}/thread:${stillWaiting.threadId}`;
@@ -405,15 +401,13 @@ export const briefVerb: VerbHandler = async (context, request) => {
 			: firstGraph
 				? [gbenchLine("show", firstGraph, "--input-example")]
 				: [];
-	// store-capture §5: every checkout recording has its hook.json, one switched on before an upgrade brought it too
-	Recording.keepHookSettings(context.records);
 	// V1-22: what the text says of capture, the envelope carries too, per server served, as doctor --json does
 	// T84: a server whose process loaded the hook is hooked before its first graph call, as doctor says
 	const hooked = Capture.hooksOfServers(
 		servers.filter(isServedNow).map((server) => server.url),
 	);
 	const { words, captures } = serverStatusOf(context, servers, hooked);
-	const storeIdle = Recording.storeIdleOf(context.records);
+	const storeIdle = Recording.keepHookSettings(context.records);
 	const text = [
 		...(attachedText ? [attachedText] : []),
 		briefText(servers, words),
@@ -434,7 +428,7 @@ export const briefVerb: VerbHandler = async (context, request) => {
 		context,
 		"brief",
 		text,
-		[...recordFirst, ...next],
+		next,
 		isAnyServerDown ? EXIT.serverUnreachable : EXIT.done,
 		{
 			servers: withServedFlags(servers).map((server) => ({
@@ -578,16 +572,14 @@ function notServedAnswer(context: InstanceContext, port: number): VerbAnswer {
 	const lines = [
 		NOTHING_FOUND,
 		`project: ${config.configFile} (${config.language})`,
-		`graphs: ${config.graphs.map((graph) => graph.id).join(", ") || "none"}; not served yet: your app's own runs are kept while recording is on; or start the server in its own terminal, the bench attaches by itself`,
+		`graphs: ${config.graphs.map((graph) => graph.id).join(", ") || "none"}; not served yet: your app's own runs are kept when it is started with the hook; or start the server in its own terminal, the bench attaches by itself`,
 		...(install ? [`first, once: ${install}`] : []),
 	];
-	// store-capture §15: recording comes first, the app's own runs kept; serving the graphs is the optional path
 	return answerOf(
 		context,
 		"brief",
 		lines.join("\n"),
 		[
-			...(context.records.recordings.current() ? [] : [RECORD_ON_LINE]),
 			Capture.servedRecordedLine(
 				config.language,
 				Project.startCommand(config, context.folder, port),
@@ -600,8 +592,8 @@ function notServedAnswer(context: InstanceContext, port: number): VerbAnswer {
 }
 
 /**
- * `app runs captured: 3 · intake_js/r4, agent_js/r2 (recording 7)` (L-e): the app's root runs that arrived since the last
- * brief, named up to BRIEF_APP_RUNS_NAMED, with the recordings they are in; none on a first brief, which only marks.
+ * `app runs captured: 3 · intake_js/r4, agent_js/r2` (L-e): the app's root runs that arrived since the last brief, named
+ * up to BRIEF_APP_RUNS_NAMED; none on a first brief, which only marks.
  */
 function appRunsCapturedSince(
 	context: InstanceContext,
@@ -619,16 +611,7 @@ function appRunsCapturedSince(
 		.slice(0, BRIEF_APP_RUNS_NAMED)
 		.map(({ graphId, name }) => `${graphId}/${name}`);
 	const more = runs.length - named.length;
-	const recordings = [
-		...new Set(runs.flatMap(({ recording }) => recording ?? [])),
-	];
-	return [
-		`app runs captured: ${runs.length} · ${named.join(", ")}`,
-		more ? ` +${more} more` : "",
-		recordings.length
-			? ` (recording${recordings.length > 1 ? "s" : ""} ${recordings.join(", ")})`
-			: "",
-	].join("");
+	return `app runs captured: ${runs.length} · ${named.join(", ")}${more ? ` +${more} more` : ""}`;
 }
 
 /** Any thread the records know as waiting on a resume, the newest run's first (D23). */

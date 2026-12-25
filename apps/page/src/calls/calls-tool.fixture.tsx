@@ -22,6 +22,7 @@ export const STANDS: RunsPlace = {
 	onOpenRun: () => {},
 	onThread: () => {},
 	runPane: () => null,
+	threadWord: (threadId) => threadId,
 };
 
 export const callsDrawn = (

@@ -82,7 +82,11 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 	if (graphId === undefined) {
 		// T93: what the purged calls cost still counts, taken before they go
 		const spent = spendingOf(records)?.spent;
-		const purge = withWriters(records, Calls.captured.purgeAll(records));
+		const purge = withWriters(
+			records,
+			Calls.captured.purgeOfEveryGraph(records),
+		);
+		const kept = records.runsKeptForCases();
 		countPurged(records, spent);
 		records.reclaimSpace();
 		return answerOf(
@@ -91,11 +95,13 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 			purgedLines(
 				`purged ${plural(purge.calls, "captured call")} (every graph's)`,
 				purge,
+				kept,
 			),
 			["gbench"],
 			EXIT.done,
 			{
 				removed: purge.calls,
+				...(kept.length ? { keptForCases: kept } : {}),
 				files: {
 					...purge.files,
 					rewritten: purge.rewritten,
@@ -117,6 +123,11 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 			assistantIds: assistantIdsOf(context, graphId),
 		}),
 	);
+	const kept = records.runsKeptForCases(
+		records.runs
+			.list({ graphId, limit: Number.MAX_SAFE_INTEGER })
+			.map(({ runId }) => runId),
+	);
 	countPurged(records, spent);
 	records.reclaimSpace();
 	return answerOf(
@@ -125,12 +136,14 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 		purgedLines(
 			`purged ${plural(purge.calls, "captured call")} of ${graphId}`,
 			purge,
+			kept,
 		),
 		["gbench"],
 		EXIT.done,
 		{
 			removed: purge.calls,
 			graphId,
+			...(kept.length ? { keptForCases: kept } : {}),
 			files: {
 				...purge.files,
 				rewritten: purge.rewritten,
@@ -141,7 +154,7 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 };
 
 /**
- * `purge --older-than <dur>` (index slice #1242 §5.2): the recordings ended before the cutoff, in three steps. Select;
+ * `purge --older-than <dur>` (index slice #1242 §5.2): the runs ended before the cutoff, each by its own age, in three steps. Select;
  * then the files, best-effort (the captured calls of their runs and the lab folders, a file that cannot go named with
  * why); then the rows in one transaction, swept and reclaimed. The files go first, so a captured call can be gone while
  * its run's rows stay if the delete fails.
@@ -157,7 +170,7 @@ function purgedOlderThan(
 		return refused(
 			context,
 			"purge",
-			"--older-than takes no target and no --all: it purges this project's recordings older than the age",
+			"--older-than takes no target and no --all: it purges this project's runs older than the age",
 			[olderThanFill()],
 		);
 	const ms = typeof olderThan === "string" ? parseOlderThan(olderThan) : null;
@@ -172,26 +185,26 @@ function purgedOlderThan(
 	sayUpgradeCopies(context);
 	const home = records.project.recordsFolder;
 	const bytesBefore = folderSize(home);
-	const selected = records.recordingsBefore(
-		new Date(context.clock().getTime() - ms),
-	);
+	const cutoff = new Date(context.clock().getTime() - ms);
+	const selected = records.runsBefore(cutoff);
 	const notRemoved: PurgeOlderData["notRemoved"] = [];
 	// T93: the budget's count before anything goes, its captured calls included
 	const spent = spendingOf(records)?.spent;
 	let liveFiles: string[] = [];
-	if (selected.runs.length > 0)
-		try {
-			const purge = Calls.captured.purgeOfRuns(
-				records,
-				selected.runs.map((run) => run.runId),
-			);
-			liveFiles = [...liveFileLines(purge), ...storeLines(purge.store)];
-		} catch (error) {
-			notRemoved.push({
-				name: records.project.captureFolder,
-				why: error instanceof Error ? error.message : String(error),
-			});
-		}
+	let callsOfNoRun = 0;
+	try {
+		const purge = Calls.captured.purgeOlder(records, {
+			runIds: selected.runs.map((run) => run.runId),
+			startedBefore: cutoff.toISOString(),
+		});
+		callsOfNoRun = purge.ofNoRun;
+		liveFiles = [...liveFileLines(purge), ...storeLines(purge.store)];
+	} catch (error) {
+		notRemoved.push({
+			name: records.project.captureFolder,
+			why: error instanceof Error ? error.message : String(error),
+		});
+	}
 	for (const lab of selected.labs)
 		try {
 			rmSync(lab.folder, { recursive: true, force: true });
@@ -201,13 +214,15 @@ function purgedOlderThan(
 				why: error instanceof Error ? error.message : String(error),
 			});
 		}
-	const deleted = records.deleteRecordings(selected.recordingIds);
+	const deleted = records.deleteRuns(selected.runs);
 	countPurged(records, spent);
 	Lab.forgetGone(records);
 	const bytesAfter = folderSize(home);
 	const data: PurgeOlderData = {
 		olderThan,
 		...deleted,
+		callsOfNoRun,
+		kept: selected.kept.runs,
 		bytesBefore,
 		bytesAfter,
 		notRemoved,
@@ -217,11 +232,17 @@ function purgedOlderThan(
 		context,
 		"purge",
 		[
-			deleted.recordings === 0
-				? `nothing older than ${olderThan}: no recording ended before it`
-				: `removed ${plural(deleted.recordings, "recording")} (${plural(deleted.runs, "run")}, ${plural(deleted.labs, "lab")}) older than ${olderThan} · freed ${megabytes(freed)}`,
+			deleted.runs === 0 && !callsOfNoRun
+				? `nothing older than ${olderThan} to remove`
+				: `removed ${plural(deleted.runs, "run")} and ${plural(deleted.labs, "lab")} older than ${olderThan} · freed ${megabytes(freed)}`,
+			...(callsOfNoRun
+				? [
+						`removed ${plural(callsOfNoRun, "captured call")} of no run kept, older than ${olderThan}`,
+					]
+				: []),
+			...keptLines(selected.kept),
 			// said only when something went (V1-43)
-			...(deleted.recordings === 0
+			...(deleted.runs === 0
 				? []
 				: [
 						"the files go first, best-effort, then the rows: a file that could not go is named below",
@@ -233,6 +254,33 @@ function purgedOlderThan(
 		EXIT.done,
 		data,
 	);
+}
+
+/** `kept 3 runs as old: 2 fill a case, 1 is called by a run that stays, or calls one`. */
+function keptLines({
+	runs,
+	fillingCases,
+}: ReturnType<Records["runsBefore"]>["kept"]): string[] {
+	if (!runs) return [];
+	const beside = runs - fillingCases;
+	const who = (count: number) =>
+		count < runs ? String(count) : count === 1 ? "it" : "each";
+	const isOne = (count: number) => count === 1 || count === runs;
+	const reasons = [
+		...(fillingCases
+			? [
+					`${who(fillingCases)} ${isOne(fillingCases) ? "fills" : "fill"} a case`,
+				]
+			: []),
+		...(beside
+			? [
+					isOne(beside)
+						? `${who(beside)} is called by a run that stays, or calls one`
+						: `${who(beside)} are called by a run that stays, or call one`,
+				]
+			: []),
+	];
+	return [`kept ${plural(runs, "run")} as old: ${reasons.join(", ")}`];
 }
 
 /**
@@ -330,15 +378,17 @@ function purgedRuns(context: Parameters<VerbHandler>[0], typed: string) {
 	const { address, runIds } = addressed;
 	const spent = spendingOf(context.records)?.spent;
 	const purge = Calls.captured.purgeOfRuns(context.records, runIds);
+	const kept = context.records.runsKeptForCases(runIds);
 	countPurged(context.records, spent);
 	context.records.reclaimSpace();
 	return answerOf(
 		context,
 		"purge",
 		purge.calls === 0 && storeLines(purge.store).length === 0
-			? `nothing captured for ${address}`
+			? keptForCasesLines(kept).join("\n") || `nothing captured for ${address}`
 			: [
 					`purged ${plural(purge.calls, "captured call")} of ${address}`,
+					...keptForCasesLines(kept),
 					...rewrittenFileLines(purge),
 					...liveFileLines(purge),
 					...storeLines(purge.store),
@@ -348,9 +398,31 @@ function purgedRuns(context: Parameters<VerbHandler>[0], typed: string) {
 		{
 			removed: purge.calls,
 			address,
+			...(kept.length ? { keptForCases: kept } : {}),
 			files: { rewritten: purge.rewritten, leftLive: purge.leftLive },
 		},
 	);
+}
+
+type RunsKeptForCases = ReturnType<Records["runsKeptForCases"]>;
+
+/** How many runs kept for a case are named before the rest are counted. */
+const KEPT_RUNS_NAMED = 10;
+
+/** `kept intake_js/r5 whole, with profile_js/r1 (one called the other): it fills the case first-intake of exp:1; …`. */
+function keptForCasesLines(kept: RunsKeptForCases): string[] {
+	const more = kept.length - KEPT_RUNS_NAMED;
+	return [
+		...kept.slice(0, KEPT_RUNS_NAMED).map(({ run, cases, beside }) => {
+			const withIt = beside.length
+				? `, with ${beside.join(", ")} (${beside.length === 1 ? "one called the other" : "they ran in one call"})`
+				: "";
+			return `kept ${run} whole${withIt}: it fills the ${cases.length === 1 ? "case" : "cases"} ${cases.join(", ")}; while it does, only gbench purge --all deletes it`;
+		}),
+		...(more > 0
+			? [`kept ${plural(more, "more run")} whole, each filling a case`]
+			: []),
+	];
 }
 
 /** An ended process's files rewritten without the purged calls' lines (field-017#D3, T61). */
@@ -382,10 +454,15 @@ function sayUpgradeCopies({ records, notes }: Parameters<VerbHandler>[0]) {
 }
 
 /** What a purge removed, each kind on a line: the rows, the raw capture files, and the files it had to leave (D34d). */
-function purgedLines(rows: string, purge: CapturedPurge): string {
+function purgedLines(
+	rows: string,
+	purge: CapturedPurge,
+	keptForCases: RunsKeptForCases,
+): string {
 	const { removed, kept } = purge.files;
 	return [
 		rows,
+		...keptForCasesLines(keptForCases),
 		`removed ${plural(removed.length, "capture file")} from the capture folder`,
 		...kept.map(
 			(file) =>
@@ -402,6 +479,7 @@ function purgedLines(rows: string, purge: CapturedPurge): string {
  * the items no other one holds; their lines in the capture files; and what it kept, with who needs it.
  */
 function storeLines(store: StoreFilesPurge): string[] {
+	const { replayed } = store.kept;
 	return [
 		...(store.entries.length === 0
 			? []
@@ -417,10 +495,10 @@ function storeLines(store: StoreFilesPurge): string[] {
 			({ path, calls }) =>
 				`${calls} ${calls === 1 ? "invocation's" : "invocations'"} store lines stay in a running server's file of today (${path}) until retention removes it; they're out of the records now and won't come back`,
 		),
-		...(store.kept.entries === 0
+		...(replayed.entries === 0
 			? []
 			: [
-					`kept the store of ${plural(store.kept.entries, "invocation")}${store.kept.runs.length ? ` (${store.kept.runs.join(", ")})` : ""}: ${store.kept.neededBy.join(", ")} still ${store.kept.neededBy.length === 1 ? "needs" : "need"} it (a case its seed, an experiment its replays); it goes with them, by gbench purge exp:<n> or purge --all`,
+					`kept the store of ${plural(replayed.entries, "invocation")}: ${replayed.by.join(", ")} still ${replayed.by.length === 1 ? "needs" : "need"} it for ${replayed.by.length === 1 ? "its" : "their"} replays; it goes with them, by gbench purge exp:<n> or purge --all`,
 				]),
 		...store.kept.nestedIn.map(
 			({ graph, invocations, ran }) =>
@@ -438,18 +516,17 @@ async function purgedEverything(context: Parameters<VerbHandler>[0]) {
 	const removal = removeRecordedFiles(records);
 	const { labs, labsFolder } = removal;
 	const purge = withWriters(records, removal.captured);
-	// T122: the person's consent stays: a recording open before goes on in a new one, the hook's flag as it was
-	const wasRecording = records.recordings.current() !== undefined;
 	records.purgeEverything();
+	// the runs to come are kept as before
+	records.recordings.start();
 	countSpendFromNothing(records, context.clock().toISOString());
-	if (wasRecording) records.recordings.start();
 	forgetEndedRunDollars(records);
 	Lab.forgetGone(records);
 	return answerOf(
 		context,
 		"purge",
 		[
-			`purged every record of this project, for every checkout: ${plural(runs, "run")}, ${plural(purge.calls, "captured call")}, the store of ${plural(purge.store.entries.length + purge.store.kept.entries, "invocation")} and the rest of what the bench kept; the attached servers stay${wasRecording ? "; recording stays on" : ""}`,
+			`purged every record of this project, for every checkout: ${plural(runs, "run")}, ${plural(purge.calls, "captured call")}, the store of ${plural(purge.store.entries.length + purge.store.kept.entries, "invocation")} and the rest of what the bench kept; the attached servers stay`,
 			`removed ${plural(purge.files.removed.length, "capture file")} and ${plural(labs, "lab folder")} (${labsFolder})`,
 			...removal.upgradeCopies.map(
 				(path) =>

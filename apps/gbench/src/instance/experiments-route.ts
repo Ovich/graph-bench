@@ -22,10 +22,7 @@ export function experimentsOverviewResponse(records: Records): Response {
 		};
 	const setups = Overview.setupsOf(records);
 	return Response.json({
-		experiments: Overview.withConversations(
-			records,
-			keptExperiments.experiments,
-		),
+		experiments: Overview.withCases(records, keptExperiments.experiments),
 		...(setups.length ? { setups } : {}),
 	} satisfies ExperimentsOverview);
 }

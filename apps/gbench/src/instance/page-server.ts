@@ -49,7 +49,6 @@ import {
 	labsResponse,
 	liveResponse,
 	rangeResponse,
-	recordingsResponse,
 	runDetailResponse,
 	runsResponse,
 	stateHeadResponse,
@@ -187,7 +186,6 @@ export function servePage(options: PageServerOptions) {
 							records: each.records,
 							discovery: Discovery.open(each.records, each),
 						})),
-						recording: checkouts.recording(),
 						...(servers.list().length === 0 && {
 							startPort: await startPort(servers),
 						}),
@@ -310,20 +308,6 @@ export function servePage(options: PageServerOptions) {
 					});
 				},
 			),
-			"/api/recordings": forPage(() => recordingsResponse(records)),
-			// recording#D1: the page's Record button, the same switch as `gbench record on|off`
-			"/api/record/on": {
-				POST: jsonPostOnly(() => {
-					checkouts.record(true);
-					return Response.json(checkouts.recording());
-				}),
-			},
-			"/api/record/off": {
-				POST: jsonPostOnly(() => {
-					checkouts.record(false);
-					return Response.json(checkouts.recording());
-				}),
-			},
 			// node-replay T10: the overview; read-only
 			"/api/experiments": forPage(() => experimentsOverviewResponse(records)),
 			// a version before any judge was asked: its replays beside the original's

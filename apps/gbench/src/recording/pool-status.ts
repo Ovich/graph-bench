@@ -1,5 +1,4 @@
-// The pool as kept (store-capture §3a; CLI decisions 1, 11): per served graph, how many entries are kept (an identical
-// input on an identical seed once), from the app or a graph server, their tags,
+// The pool as kept (store-capture §3a; CLI decisions 1, 11): per served graph, how many runs can fill a case, from the app or a graph server, their tags,
 // and the size of each namespace their seeds hold. Said by `gbench record` and given to the page's overview.
 import { type PoolGraph, unkeptWordsOf } from "@graph-bench/contracts";
 import { Calls } from "../calls";
@@ -70,14 +69,14 @@ function unkeptWhyOf(records: Records, graph: string, runs: number): string {
 		.list({ graphId: graph, limit: runs })
 		.filter((run) => run.status === "error").length;
 	if (failed === runs)
-		return `${runs === 1 ? "its run" : `all ${runs} of its runs`} failed: a failed run is never a case`;
+		return `${runs === 1 ? "its run" : `all ${runs} of its runs`} failed: a failed run fills no case`;
 	const gap = Project.storeGapOf(records.project.folder, graph);
 	if (gap) return gap;
 	const capture = Capture.stateOfGraphs(records, (id) => id, [graph]);
 	if (capture.storeIdle) return `store capture idle: ${capture.storeIdle}`;
 	return capture.kind === "off"
 		? "its server runs without the capture hook"
-		: "no invocation of it reached the hook while recording";
+		: "no invocation of it reached the hook";
 }
 
 /** `documents 12 · profile_writes 0`: each namespace the graph's seeds hold, at its largest. */
@@ -122,18 +121,13 @@ function codesOf(pool: readonly Pooled[]): string {
 const isLoadedNow = (hook: string | null): boolean =>
 	hook !== null && !isAnotherBuildsHook(hook);
 
-/** The capture hooks' errors since the open recording began, every one kept when none is open (T101): never only in a
- * capture file; those of the hook loaded now apart from an older hook's (an error from before an upgrade never counts as
- * now's). */
-export function hookErrorsOf(records: {
+/** The capture hooks' errors since the bench before this one stopped (T101): never only in a capture file; those of the
+ * hook loaded now apart from an older hook's (an error from before an upgrade never counts as now's). */
+export const hookErrorsOf = (records: {
 	hookStatuses: Records["hookStatuses"];
-	recordings: Pick<Records["recordings"], "current">;
-}): HookErrorsSplit {
-	return records.hookStatuses.errorsSince(
-		records.recordings.current()?.startedAt,
-		isLoadedNow,
-	);
-}
+	recordings: Pick<Records["recordings"], "keptSince">;
+}): HookErrorsSplit =>
+	records.hookStatuses.errorsSince(records.recordings.keptSince(), isLoadedNow);
 
 /** The lines the hooks' errors are said in, for `record` (the advice for doctor): now's, then an older hook's folded. */
 function hookErrorLines(
@@ -208,7 +202,7 @@ const notHermeticOf = (pool: readonly Pooled[]): number =>
 
 /**
  * The brief's pool (T116d): a line per served graph with recorded cases, `pool intake_js: 5 recorded (2 app, 3 seeded) · 1 not
- * hermetic · tags lang en 3, fr 2`; those with none folded into one `pool: no whole-graph case recorded for a, b`.
+ * hermetic · tags lang en 3, fr 2`; those with none folded into one `pool: no whole run recorded for a, b`.
  */
 export function poolBriefLines(records: Records): string[] {
 	const rows = poolGraphsOf(records);
@@ -228,30 +222,39 @@ export function poolBriefLines(records: Records): string[] {
 					.join(" · ");
 			}),
 		...(none.length
-			? [`pool: no whole-graph case recorded for ${none.join(", ")}`]
+			? [`pool: no whole run recorded for ${none.join(", ")}`]
 			: []),
 	];
 }
 
-/** What a graph's runs hold for an experiment on a step, said as `start` counts it: cases/', handed in by the instance. */
-export type StepCasesSaid = (
-	records: Records,
-	graph: string,
-) => { text: string; callsUnkept: boolean } | undefined;
-
-/** That, by served graph with runs and no whole-graph case. */
-export const stepCasesByGraph = (records: Records, saidOf: StepCasesSaid) =>
+/** By served graph with runs and none whole to replay: the threads each of its steps called a model in, and whether runs came
+ * in without their model calls, counted in the database alone. */
+export const stepRunsByGraph = (records: Records) =>
 	new Map(
 		poolGraphsOf(records).flatMap(({ graph, unkept }) => {
-			const said = unkept && saidOf(records, graph);
-			return said ? [[graph, said] as const] : [];
+			const { steps, callsUnkept } = unkept
+				? records.runs.stepCallsOf(graph)
+				: { steps: [], callsUnkept: 0 };
+			if (!steps.length && !callsUnkept) return [];
+			const text = [
+				...steps.map(
+					({ step, threads }) =>
+						`${graph}/${step} called a model in ${plural(threads, "thread")}`,
+				),
+				...(callsUnkept
+					? [
+							`${plural(callsUnkept, "run")} came in without ${callsUnkept === 1 ? "its" : "their"} model calls, which capture keeps: none can be replayed`,
+						]
+					: []),
+			].join("; ");
+			return [[graph, { text, callsUnkept: callsUnkept > 0 }] as const];
 		}),
 	);
 
 /** The pool's lines for `gbench record`: a graph a line, with what it keeps. */
 export function poolLines(
 	records: Records,
-	ofSteps: ReturnType<typeof stepCasesByGraph> = new Map(),
+	ofSteps: ReturnType<typeof stepRunsByGraph> = new Map(),
 ): string[] {
 	const rows = poolGraphsOf(records);
 	if (!rows.length) return [];
@@ -260,13 +263,13 @@ export function poolLines(
 		...hookErrorLines(hookErrorsOf(records), hookErrorsText),
 		...Capture.olderHookLines(records.project.captureFolder),
 		...Calls.captured.unnamedGraphLines(records),
-		"cases recorded, by served graph:",
+		"runs that can fill a case, by served graph:",
 		...rows.flatMap((row) => {
 			if (row.unkept) {
 				const said = ofSteps.get(row.graph);
 				return `  ${row.graph}: ${said ? `${plural(row.unkept.runs, "run")}, ${said.text}` : unkeptWordsOf(row.unkept)}`;
 			}
-			if (!row.kept) return `  ${row.graph}: no case recorded`;
+			if (!row.kept) return `  ${row.graph}: none recorded`;
 			const from = fromWords(row);
 			const tags = tagWords(row);
 			const pool = records.poolOf(row.graph);

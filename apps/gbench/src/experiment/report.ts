@@ -28,6 +28,7 @@ import {
 	line,
 	rightLines,
 	sureLines,
+	takenOutLines,
 	type VersionVerdict,
 	versionLine,
 } from "./verdict";
@@ -135,6 +136,9 @@ export function finishedLines(
 		...(held ? [...identicalIn(held), ...rightLines(records, held)] : []),
 		...askedLines("worked on", workedOn),
 		...identicalIn(workedOn),
+		...takenOutLines(
+			Compare.stateOf(records, workedOn.comparison) as ComparisonState,
+		),
 		...labelled("reads worse", worse, (each) => each),
 		...(record ? sureOf(records, record) : []),
 		...(goodEnough ? [line("good enough", goodEnough)] : []),
@@ -181,9 +185,15 @@ export function learntLines(
 	return [
 		`${experimentAddress(experiment.n)} ended: ${read.see}`,
 		`  no version was confirmed${experiment.setup.rubrics && experiment.setup.rubrics.length > 1 ? " by the rubric in force" : ""}`,
-		...versions.map((name) => versionLine(records, experiment, name)),
+		...versions.map((name) =>
+			versionLine(records, experiment, name, { isOnSaid: true }),
+		),
 		...(versions.length && never.length
-			? [line("never better", never.join(", "))]
+			? [
+					comparisons.some((each) => each?.judgedTakenOut)
+						? `  not better on the cases left: ${never.join(", ")}`
+						: line("never better", never.join(", ")),
+				]
 			: []),
 		...labelled(
 			"reads worse",
@@ -290,7 +300,9 @@ function reportText(
 			"Every version",
 			experiment.setup.versions
 				.filter((name) => name !== original)
-				.map((name) => versionLine(records, experiment, name)),
+				.map((name) =>
+					versionLine(records, experiment, name, { isOnSaid: true }),
+				),
 		),
 		...list("Who decided", decidedText(read).split(" · ")),
 		...(read.disputed.length

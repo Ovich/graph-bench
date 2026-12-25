@@ -9,7 +9,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import {
 	runIntakeApp,
@@ -22,6 +22,7 @@ import type { VerbContext } from "../lib/verb-handler";
 import { Records } from "../records";
 import { Runs } from "../runs";
 import { everyCaseChecked } from "./cases-checked.fixture";
+import { listOf } from "./shop.fixture";
 import { startVerb } from "./start-verb";
 
 let standIn: StandIn;
@@ -57,7 +58,6 @@ async function appRecorded({ outputs = true } = {}) {
 		join(captureDir, "hook.json"),
 		JSON.stringify({ servedGraphs: ["intake_js", "profile_reading_js"] }),
 	);
-	writeFileSync(join(captureDir, "recording"), "on\n");
 	const ran = await runIntakeApp(standIn.url, ["invocations=2"], {
 		captureDir,
 		isVersionServer: false,
@@ -110,7 +110,7 @@ async function appRecorded({ outputs = true } = {}) {
 	return { folder, records, start, checked: () => everyCaseChecked(context) };
 }
 
-const filled = (text: string) =>
+const filled = (text: string, graph: string, run = "r1") =>
 	text
 		.replace(
 			'"<fill: what the person wants to see, in their words>"',
@@ -120,20 +120,22 @@ const filled = (text: string) =>
 			'"<fill: a name>": "<fill: which of two is better, a criterion in plain words>"',
 			"true to the notes: Which profile says only what its note says?",
 		)
-		.replace("agent:\n", "agent:\n  cases: { from: recording:1 }\n");
+		.replace(/ {2}cases: {2}#.*\n.*\n/, listOf([run], graph));
 
 test("T130, H-1: a recorded app case's reader gets the store changes its run wrote, a write the app never read first as `before not read`, never 'gives nothing'", async () => {
 	// recorded before T134: no output kept, so the store is all a reader reads
 	const { records, start, checked } = await appRecorded({ outputs: false });
-	// H-1: the two runs differ only in writes no run reads, so they start on one seed: one case
-	expect(records.poolOf("profile_reading_js")).toHaveLength(1);
+	expect(records.poolOf("profile_reading_js")).toHaveLength(2);
 	await start("profile_reading_js");
 	const path = join(
 		records.project.folder,
 		"experiments",
 		"profile_reading_js.yaml",
 	);
-	writeFileSync(path, `${filled(readFileSync(path, "utf8"))}  read: writes\n`);
+	writeFileSync(
+		path,
+		`${filled(readFileSync(path, "utf8"), basename(path, ".yaml"))}  read: writes\n`,
+	);
 	const readers = join(records.project.recordsFolder, "readers");
 	mkdirSync(readers, { recursive: true });
 	const given = join(records.project.recordsFolder, "writes-given.jsonl");
@@ -165,7 +167,10 @@ test("T130: a root case's recorded store changes hold what its nested graphs wro
 	const { records, start, checked } = await appRecorded();
 	await start("intake_js");
 	const path = join(records.project.folder, "experiments", "intake_js.yaml");
-	writeFileSync(path, `${filled(readFileSync(path, "utf8"))}  read: writes\n`);
+	writeFileSync(
+		path,
+		`${filled(readFileSync(path, "utf8"), basename(path, ".yaml"))}  read: writes\n`,
+	);
 	const readers = join(records.project.recordsFolder, "readers");
 	mkdirSync(readers, { recursive: true });
 	const given = join(records.project.recordsFolder, "writes-given.jsonl");
@@ -192,7 +197,10 @@ test("T134: a recorded app case's reader reads its run's output as kept by the h
 		"experiments",
 		"profile_reading_js.yaml",
 	);
-	writeFileSync(path, `${filled(readFileSync(path, "utf8"))}  read: notes\n`);
+	writeFileSync(
+		path,
+		`${filled(readFileSync(path, "utf8"), basename(path, ".yaml"))}  read: notes\n`,
+	);
 	const readers = join(records.project.recordsFolder, "readers");
 	mkdirSync(readers, { recursive: true });
 	// the reader: the output's notes, nothing without an output

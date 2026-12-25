@@ -10,8 +10,9 @@ import {
 	REPLAYS,
 } from "@graph-bench/contracts";
 import { useMemo } from "react";
-import { isRecordingAt, ORIGINAL_WORDS } from "./before-first-version";
+import { ORIGINAL_WORDS } from "./before-first-version";
 import { type CaseChoice, CaseList } from "./case-list";
+import { casesWithNoRun } from "./listed-cases";
 import { judgingOf } from "./now-doing";
 import { OriginalGrid } from "./original-grid";
 import { OriginalSteps } from "./original-steps";
@@ -46,31 +47,20 @@ const OriginalHead = (props: {
 	</>
 );
 
-/** A run at the graph now: its row, before it is a case. */
-const PlayingRows = ({ experiment }: { experiment: OverviewExperiment }) =>
-	experiment.playing?.now?.map(({ opens }) => (
-		<Shadow key={opens} what={`“${opens}”`}>
-			· running now
-		</Shadow>
-	));
-
-/** None played yet, or runs came in and none of them is a case: why. */
-function NoCase({ experiment }: { experiment: OverviewExperiment }) {
-	const { noCase, phase, playing } = experiment;
-	const now = playing?.now?.length;
-	const isToCome = phase === "running" && !noCase;
+/** Its list is empty. */
+function NoCase({ phase }: Pick<OverviewExperiment, "phase">) {
+	const isToCome = phase === "running";
 	return (
 		<>
 			<div className="cases-h">
 				<h3>Cases</h3>
 				<span className="xp-faint">
-					{now ? `${now} running` : !isToCome && noneWordsOf("case", phase)}
+					{!isToCome && noneWordsOf("case", phase)}
 				</span>
 			</div>
-			{noCase && <p className="xp-faint">{noCase.why}</p>}
-			{isToCome && !now && (
-				<Shadow what="A recorded run of your app">
-					comes here, one row each.
+			{isToCome && (
+				<Shadow what="The cases">
+					come here, one row each: the inputs to your graph, by name.
 				</Shadow>
 			)}
 		</>
@@ -116,15 +106,17 @@ export function OriginalPanel(props: {
 				)}
 			</div>
 			<div>
-				{detail?.cases.length && questions ? (
+				{detail &&
+				questions &&
+				(detail.cases.length || experiment.everyCase.length) ? (
 					<CaseList
 						pairs={detail.pairs}
 						cases={detail.cases}
 						threads={detail.conversations}
-						playing={experiment.playing?.now?.length}
+						everyCase={experiment.everyCase}
 						replaysToCome={
 							experiment.phase === "running" &&
-							!isRecordingAt(experiment, Date.now())
+							!casesWithNoRun(experiment).length
 								? REPLAYS
 								: 0
 						}
@@ -140,9 +132,8 @@ export function OriginalPanel(props: {
 						onPair={props.onPair}
 					/>
 				) : (
-					<NoCase experiment={experiment} />
+					<NoCase phase={experiment.phase} />
 				)}
-				<PlayingRows experiment={experiment} />
 			</div>
 		</>
 	);

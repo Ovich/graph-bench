@@ -4,6 +4,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import { exampleCopy } from "../../../tools/example-copy.mjs";
 import { showGraph } from "./example-graph";
 import { seededExperiment } from "./seeded-experiment";
 
@@ -130,7 +131,7 @@ test.beforeAll(async () => {
 			"--port",
 			String(JS_PORT),
 		],
-		join(examples, "js-graph"),
+		exampleCopy("js-graph"),
 		{
 			ANTHROPIC_BASE_URL: stubUrl,
 			ANTHROPIC_API_KEY: "stub-not-a-key",
@@ -151,7 +152,6 @@ records.close();`,
 	);
 	expect(seeded.status, seeded.stderr).toBe(0);
 	expect(gbench("attach", jsUrl).exit).toBe(0);
-	expect(gbench("record", "on").exit).toBe(0);
 	expect(gbench("budget", "1", "--ok", "the stand-in only").exit).toBe(0);
 	gbench(
 		"run",
@@ -207,11 +207,11 @@ test("15: each criterion's standing and the cases counted equal the CLI's; at 19
 		for (const [at, words] of [worse, same, better].entries())
 			await expect(cells.nth(at + 3)).toHaveText(words as string);
 	}
-	// the cases counted alike: "6 cases" there, "6 judged" here
+	// the cases counted alike
 	const cases = /(\d+) cases from/.exec(
 		gbench("show", "exp:1/compare:1").out,
 	)?.[1];
-	expect(shownText).toContain(`Cases ${cases} judged`);
+	expect(shownText).toContain(`Cases ${cases} cases`);
 	const inView = async (selector: string) => {
 		const box = await page.locator(selector).first().boundingBox();
 		return (

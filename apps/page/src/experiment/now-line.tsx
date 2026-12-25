@@ -1,10 +1,11 @@
-// What goes on in an experiment, in one line of its head whatever is open under it: its graph played while recording is
-// on, its replays, its judges; at rest, the wave last judged, or, no version tried yet, the cases to replay. The clock ticks here, from the start the
+// What goes on in an experiment, in one line of its head whatever is open under it: its
+// replays, its judges; at rest, the wave last judged, or, no version tried yet, the cases to run or to replay. The clock ticks here, from the start the
 // bench gives.
 import type {
 	NowDoing,
 	OverviewExperiment,
 	OverviewVersion,
+	RunListing,
 } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
 import { useNow } from "../lib/clock";
@@ -16,12 +17,11 @@ import {
 	endedWords,
 	isBeforeFirstResult,
 	isBeforeFirstVersion,
-	isRecordingAt,
 	personsTurnIn,
-	recordedWordsOf,
-	recordingWordsOf,
 	stoppedByAgents,
 } from "./before-first-version";
+import { useExperimentsInstance } from "./instance-context";
+import { standsOnRuns } from "./listed-cases";
 import { useAskFor } from "./more-cases";
 import { leftForJudgeIn, workIn } from "./now-doing";
 import { waveDone } from "./wave-done";
@@ -35,8 +35,8 @@ export interface GoingOn {
 	fromAnother?: string;
 	/** Beside it: how far. */
 	far: string;
-	/** What its clock counts, and from when, ISO; none at rest. */
-	clock?: { says: "playing for" | "for"; since: string };
+	/** From when its clock counts, ISO; none at rest. */
+	since?: string;
 	/** Nothing goes on until the person said something to their agent. */
 	isYourTurn?: true;
 	/** What the agent could be told, and of which version; without one, of the experiment. */
@@ -50,7 +50,10 @@ export interface GoingOn {
 const SMALL = "no one two three four five six seven eight nine ten".split(" ");
 
 /** ` on 2 of 12 cases`, then ` on six more cases`: those the line at work runs of the version. */
-function casesRunOf(version: OverviewVersion): string {
+function casesRunOf(
+	version: OverviewVersion,
+	{ everyCase }: OverviewExperiment,
+): string {
 	const { original, stands, inRound = [], waves = [] } = version;
 	// the wave's own, those of it judged by now too
 	const count = inRound.length;
@@ -59,7 +62,7 @@ function casesRunOf(version: OverviewVersion): string {
 		waves.length > 1 && waves.at(-1)?.every(({ from }) => from === 0);
 	return areNew
 		? ` on ${SMALL[count] ?? count} more ${count === 1 ? "case" : "cases"}`
-		: ` on ${count} of ${countOf(stands.length, "case")}`;
+		: ` on ${count} of ${countOf(standsOnRuns(stands, everyCase).length, "case")}`;
 }
 
 /** `4 of 9 replays`. */
@@ -73,7 +76,6 @@ function atWork(experiment: OverviewExperiment): GoingOn | undefined {
 	const now = workIn(experiment);
 	if (!now) return undefined;
 	const { what, on, since } = now;
-	const clock = { says: "for" as const, since };
 	const version = experiment.versions.find(({ name }) => name === on);
 	const its = version && { version: version.name };
 	const name = version?.original ? "the original" : on;
@@ -83,7 +85,7 @@ function atWork(experiment: OverviewExperiment): GoingOn | undefined {
 			what: name ? `Getting ${name} ready` : "Getting ready",
 			far: "",
 			row: what,
-			clock,
+			since,
 		};
 	if (what === "judging")
 		return {
@@ -92,7 +94,7 @@ function atWork(experiment: OverviewExperiment): GoingOn | undefined {
 			what: `Judging${name && !isBeforeFirstVersion(experiment) ? ` ${name}` : ""}: ${replaysOf(now)}`,
 			far: "",
 			row: `judging: ${replaysOf(now)}`,
-			clock,
+			since,
 		};
 	if (what === "waiting for a judge")
 		return {
@@ -100,7 +102,7 @@ function atWork(experiment: OverviewExperiment): GoingOn | undefined {
 			what: `Waiting for a judge: ${judgedOf(now)}`,
 			far: "",
 			row: `${what}: ${judgedOf(now)}`,
-			clock,
+			since,
 		};
 	const { at, times = [] } = version?.stage ?? {};
 	// of several waves, how far the last is
@@ -109,13 +111,13 @@ function atWork(experiment: OverviewExperiment): GoingOn | undefined {
 	);
 	return {
 		...its,
-		what: `${at === 4 ? "Confirming" : "Replaying"} ${name}${version && at !== 4 ? casesRunOf(version) : ""}: ${far}`,
+		what: `${at === 4 ? "Confirming" : "Replaying"} ${name}${version && at !== 4 ? casesRunOf(version, experiment) : ""}: ${far}`,
 		...(version && !version.original && at !== 4
 			? { fromAnother: `${name} has started: ${far}` }
 			: {}),
 		row: `replaying: ${far}`,
 		far: what === "replaying" ? "" : what,
-		clock,
+		since,
 	};
 }
 
@@ -146,30 +148,19 @@ function doneIn(experiment: OverviewExperiment): GoingOn | undefined {
 /** There is always something to say, so that the line never leaves (runs-cases-waves#D36). */
 export function goingOnIn(
 	experiment: OverviewExperiment,
-	now: number,
+	/** The newest recorded, for those that came in while its cases have no run. */
+	newestRuns?: readonly RunListing[],
 ): GoingOn {
-	const { phase, recorded, cases, playing } = experiment;
-	if (phase !== "running") return endedWords(experiment, waveDone(experiment));
+	if (experiment.phase !== "running")
+		return endedWords(experiment, waveDone(experiment));
 	const work = atWork(experiment);
 	if (work) return work;
-	const fresh = recorded - cases;
-	const isFirst = isBeforeFirstVersion(experiment);
-	if (playing && isRecordingAt(experiment, now))
-		return isFirst
-			? {
-					what: "Recording your app",
-					far: recordedWordsOf(experiment),
-					row: `recording: ${recordingWordsOf(experiment)}`,
-					clock: { says: "for", since: playing.since },
-				}
-			: {
-					what: "Recording more cases",
-					far: fresh ? `${fresh} new so far` : "none new yet",
-					clock: { says: "playing for", since: playing.since },
-				};
-	const waits = personsTurnIn(experiment) ?? leftForJudge(experiment);
-	if (waits) return waits;
-	if (isBeforeFirstResult(experiment)) return beforeFirstResult(experiment);
+	const turn = personsTurnIn(experiment);
+	if (turn) return turn;
+	const left = leftForJudge(experiment);
+	if (left) return left;
+	if (isBeforeFirstResult(experiment))
+		return beforeFirstResult(experiment, newestRuns);
 	return (
 		stoppedByAgents(experiment) ??
 		doneIn(experiment) ??
@@ -186,10 +177,12 @@ interface NowLineProps {
 	/** The version open: the line speaking of another one ends in the way to that one. */
 	shown?: string | undefined;
 	onVersion?: (name: string) => void;
+	/** The experiment that opened after this one, which ended, and the way to it. */
+	next?: { n: number; onGo: () => void } | undefined;
 }
 
 export const NowLine = (props: NowLineProps) =>
-	goingOnIn(props.experiment, Date.now()).clock ? (
+	goingOnIn(props.experiment).since ? (
 		<Ticking {...props} />
 	) : (
 		<GoingOnWords {...props} now={Date.now()} />
@@ -200,28 +193,24 @@ const Ticking = (props: NowLineProps) => (
 );
 
 function GoingOnWords(props: NowLineProps & { now: number }) {
-	const { offered, shown } = props;
-	const goingOn = goingOnIn(props.experiment, props.now);
-	const { far, clock, isYourTurn, ask, version: spokenOf } = goingOn;
+	const { offered, shown, next } = props;
+	const goingOn = goingOnIn(props.experiment, useExperimentsInstance()?.runs);
+	const { far, since, isYourTurn, ask, version: spokenOf } = goingOn;
 	const other = offered ?? (shown && spokenOf !== shown ? spokenOf : undefined);
 	// said once, the way to it beside its count and its clock
 	const isAboutOther = other !== undefined && other === spokenOf;
 	const what = (isAboutOther && goingOn.fromAnother) || goingOn.what;
 	return (
 		<p
-			className={`now-line${clock ? "" : isYourTurn ? " your-turn" : " rest"}`}
+			className={`now-line${since ? "" : isYourTurn ? " your-turn" : " rest"}`}
 			data-component="NowLine"
 			data-testid="now-line"
 		>
 			{isYourTurn && <YourTurn />}
-			{clock && <Live />}
+			{since && <Live />}
 			<b>{what}</b>
 			<span className="far">
-				{[
-					far,
-					clock &&
-						`${clock.says} ${lastedWords(props.now - Date.parse(clock.since))}`,
-				]
+				{[far, since && `for ${lastedWords(props.now - Date.parse(since))}`]
 					.filter(Boolean)
 					.join(" · ")}
 			</span>
@@ -235,6 +224,14 @@ function GoingOnWords(props: NowLineProps & { now: number }) {
 						onClick={() => props.onVersion?.(other)}
 					>
 						go to {other}
+					</button>
+				</span>
+			)}
+			{next && (
+				<span className="now-started" data-testid="experiment-opened">
+					exp:{next.n} has opened{" "}
+					<button type="button" className="xp-link" onClick={next.onGo}>
+						go to exp:{next.n}
 					</button>
 				</span>
 			)}

@@ -33,7 +33,6 @@ import {
 	lineKindOf,
 	oneLine,
 	printableText,
-	RECORD_ON_LINE,
 	sendLineAfterDry,
 } from "./lib/command-lines";
 import { scratchRepository } from "./lib/git-fixture";
@@ -779,7 +778,7 @@ test("on a project with nothing recorded, no answer's next: line is refused", as
 	context.records.close();
 });
 
-test("find with no recording says so and gives the line that turns it on", async () => {
+test("find with no run recorded says so; --in takes a time or a run, a recording's number refused", async () => {
 	const context = emptyProject();
 	const answer = await verbRoutes.find(context, {
 		verb: "find",
@@ -787,8 +786,8 @@ test("find with no recording says so and gives the line that turns it on", async
 		flags: {},
 		folder: context.folder,
 	});
-	expect(answer.text).toBe("no recording yet: no call was kept to search");
-	expect(answer.next).toEqual([RECORD_ON_LINE]);
+	expect(answer.text).toBe("no run recorded yet: no call was kept to search");
+	expect(answer.next).toEqual(["gbench record"]);
 	const missing = await verbRoutes.find(context, {
 		verb: "find",
 		args: ["fox"],
@@ -797,7 +796,7 @@ test("find with no recording says so and gives the line that turns it on", async
 	});
 	expect([missing.exit, missing.text]).toEqual([
 		EXIT.refused,
-		"no recording 7",
+		"--in takes a time (@today, @2026-12-24T14:00..15:30) or <graph_id>/<run>, not 7",
 	]);
 	context.records.close();
 });
@@ -830,7 +829,7 @@ test("T74: the first brief says what is there, never 'nothing new'; store captur
 	context.records.close();
 });
 
-test("L-e: app runs captured after a brief are named by the next one, with their recording; a nested one under its root", async () => {
+test("L-e: app runs captured after a brief are named by the next one; a nested one under its root", async () => {
 	const context = emptyProject();
 	const { records } = context;
 	writeFileSync(
@@ -856,7 +855,7 @@ test("L-e: app runs captured after a brief are named by the next one, with their
 	appRun("intake_js", "r1", "before");
 	await routed(context, "brief", []);
 	records.recordings.start();
-	const recording = records.recordings.current()?.id;
+	const _recording = records.recordings.current()?.id;
 	appRun("intake_js", "r2", "e1");
 	appRun("agent_js", "r1", "e2");
 	records.entries.add({
@@ -872,9 +871,7 @@ test("L-e: app runs captured after a brief are named by the next one, with their
 	});
 	appRun("profile_reading_js", "r1", "e3");
 	const next = (await routed(context, "brief", [])).text;
-	expect(next).toContain(
-		`app runs captured: 2 · intake_js/r2, agent_js/r1 (recording ${recording})`,
-	);
+	expect(next).toContain(`app runs captured: 2 · intake_js/r2, agent_js/r1`);
 	expect(next).not.toContain("intake_js/r1");
 	expect(next).not.toContain("nothing new since the last brief");
 	expect((await routed(context, "brief", [])).text).toContain(
@@ -888,9 +885,7 @@ test("T74: start of a graph not served, with no langgraph.json, ends on a line (
 	const start = await routed(context, "start", ["agent_js"]);
 	expect([start.exit, start.next]).toEqual([EXIT.refused, ["gbench doctor"]]);
 	const purge = await routed(context, "purge", [], { "older-than": "2w" });
-	expect(purge.text).toBe(
-		"nothing older than 2w: no recording ended before it",
-	);
+	expect(purge.text).toBe("nothing older than 2w to remove");
 	context.records.close();
 });
 
@@ -994,7 +989,7 @@ test("T86, D5-1: purge --versions while a line is at work on the experiment ends
 	context.records.close();
 });
 
-test("T87: a JS project not served: the serve line in record form, its port said, after the line that turns recording on", async () => {
+test("T87: a JS project not served: the serve line in record form, its port said", async () => {
 	const context = emptyProject();
 	writeFileSync(
 		join(context.folder, "langgraph.json"),
@@ -1012,7 +1007,6 @@ test("T87: a JS project not served: the serve line in record form, its port said
 	const brief = await routed(context, "brief", []);
 	const serve = "npm run serve -- --no-reload --port 2024";
 	expect(brief.next).toEqual([
-		RECORD_ON_LINE,
 		Capture.storeCaptureLine() === "store capture: on"
 			? `gbench record -- ${serve}`
 			: serve,

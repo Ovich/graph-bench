@@ -11,6 +11,7 @@ import { isLabPlace, type PageAddress } from "../attention";
 import { countOf } from "../lib/amount-words";
 import { releaseFocusAfterPointer } from "../lib/page-key";
 import { Pulse } from "../lib/pulse";
+import { isRunning } from "../lib/server-running";
 import { UnderscoreBreaks } from "../lib/underscore-breaks";
 import { RecorderErrors } from "../recording";
 import {
@@ -228,7 +229,7 @@ function CheckoutServers(props: {
 						.filter(Boolean)
 						.join("\n")}
 				>
-					<i className={server.up ? "dot" : "dot off"} />
+					<i className={isRunning(server) ? "dot" : "dot off"} />
 					<span className="rail-v-name menu-name">{server.checkout?.name}</span>
 					{server.state && server.state !== "up" && (
 						<span className="rail-v-state">{SERVING_WORD[server.state]}</span>

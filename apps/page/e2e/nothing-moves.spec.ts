@@ -13,6 +13,8 @@ const fixture = resolve(
 	"../../gbench/src/instance/slow-try.fixture.ts",
 );
 const PACE_MS = 60;
+/** The pace of a test that looks only once the version is done: nothing of what comes in is watched. */
+const UNWATCHED_MS = 2;
 // scrollbars drawn, as a person sees them: Chromium headless hides them, and the room they take
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 
@@ -208,7 +210,7 @@ function expectStill({ places, strays, frames }: Watched) {
 /** The slow shop on its page; `go`: its version is tried, and, told again, its replays come in. */
 async function shopServed(
 	isMixed: boolean,
-	{ withLabels = false, withMore = false } = {},
+	{ withLabels = false, withMore = false, pace = PACE_MS } = {},
 ) {
 	const port = await freePort();
 	const server: ChildProcess = spawn(
@@ -216,7 +218,7 @@ async function shopServed(
 		[
 			fixture,
 			String(port),
-			String(PACE_MS),
+			String(pace),
 			...(isMixed ? ["mixed"] : []),
 			...(withLabels ? ["labels"] : []),
 			...(withMore ? ["more"] : []),
@@ -350,10 +352,16 @@ for (const viewport of SIZES) {
 				"judging",
 				"judged",
 			]);
-			expect(watched.cell).toEqual(["ab out to-come", "ab to-come", "answer"]);
+			// some of its criteria answered lasts less than the page's 250 ms between two reads: seen or not, never out of turn
+			const inTurn = ["ab out to-come", "ab to-come", "answer"];
+			expect(watched.cell).toEqual(
+				inTurn.filter(
+					(each) => each !== "ab to-come" || watched.cell.includes(each),
+				),
+			);
 			expect(await panel.evaluate((each) => each.scrollTop)).toBe(scrolled);
 			await expect(order.locator("option:checked")).toHaveText(
-				width === 820 ? "name" : "recorded",
+				width === 820 ? "name" : "list",
 			);
 			if (width === 1920) {
 				const shownRow = panel.locator('[data-pair="p2"][aria-pressed="true"]');
@@ -368,21 +376,22 @@ for (const viewport of SIZES) {
 				);
 			}
 			if (width === 1536) {
-				// opened again, it goes by its results
+				// opened again, its cases stand as the list has them, whatever they came to; by a criterion when it is picked
 				const names = () =>
 					panel
 						.locator("[data-case]")
 						.evaluateAll((all) =>
 							all.map((each) => (each as HTMLElement).dataset.case),
 						);
-				const recorded = await names();
+				const listed = await names();
 				await page.getByRole("button", { name: "close the version" }).click();
 				await page.getByTestId("version-v1").click();
-				await expect(order.locator("option:checked")).toHaveText(
-					"clear-to-trade-recruiter",
-				);
-				expect(await names()).not.toEqual(recorded);
-				expect((await names()).toSorted()).toEqual(recorded.toSorted());
+				await expect(order.locator("option:checked")).toHaveText("list");
+				expect(await names()).toEqual(listed);
+				await order.selectOption({ label: "clear-to-trade-recruiter" });
+				await expect.poll(names).not.toEqual(listed);
+				expect((await names()).toSorted()).toEqual(listed.toSorted());
+				await order.selectOption({ label: "list" });
 				// a pair opened narrows the panel and its title takes a second line: it stays whole
 				await page.setViewportSize({ width: 1200, height: 730 });
 				await page.waitForTimeout(400);
@@ -444,7 +453,7 @@ test("a version's panel at its narrowest: its cases and its results go sideways 
 }) => {
 	test.setTimeout(120_000);
 	await page.setViewportSize({ width: 1536, height: 730 });
-	const shop = await shopServed(true);
+	const shop = await shopServed(true, { pace: UNWATCHED_MS });
 	try {
 		await page.goto(`${shop.address}#exp:1`);
 		shop.go();
@@ -588,7 +597,7 @@ for (const [width, height] of [
 	}) => {
 		test.setTimeout(120_000);
 		await page.setViewportSize({ width, height });
-		const shop = await shopServed(true);
+		const shop = await shopServed(true, { pace: UNWATCHED_MS });
 		try {
 			await page.goto(`${shop.address}#exp:1`);
 			shop.go();
@@ -680,7 +689,7 @@ test("the first Tab skips the menu; Esc back up to the experiments puts the keyb
 }) => {
 	test.setTimeout(120_000);
 	await page.setViewportSize({ width: 1920, height: 950 });
-	const shop = await shopServed(false);
+	const shop = await shopServed(false, { pace: UNWATCHED_MS });
 	try {
 		await page.goto(`${shop.address}#exp:1`);
 		// V2-9: straight to the content, past the menu and its graphs
@@ -715,7 +724,10 @@ for (const [width, height] of [
 		test.setTimeout(150_000);
 		await page.setViewportSize({ width, height });
 		// D2-1: the pairs to label offered while the second version judges, as a real project's draw
-		const shop = await shopServed(false, { withLabels: true });
+		const shop = await shopServed(false, {
+			withLabels: true,
+			pace: UNWATCHED_MS,
+		});
 		try {
 			await page.goto(`${shop.address}#exp:1`);
 			shop.go();
@@ -810,7 +822,7 @@ for (const [width, height] of [
 	}) => {
 		test.setTimeout(120_000);
 		await page.setViewportSize({ width, height });
-		const shop = await shopServed(true);
+		const shop = await shopServed(true, { pace: UNWATCHED_MS });
 		try {
 			await page.goto(`${shop.address}#exp:1`);
 			shop.go();
@@ -922,7 +934,7 @@ for (const [width, height] of [
 		}
 	});
 
-test("a second line on a version: its cases go on top once, marked, over those done and those not tried; nothing moves while it runs, and at its end they stay in their order", async ({
+test("a second line on a version: its cases are marked where they stand; no case moves, before it, while it runs or after", async ({
 	page,
 }) => {
 	test.setTimeout(120_000);
@@ -944,8 +956,14 @@ test("a second line on a version: its cases go on top once, marked, over those d
 		await expect(panel.locator("[data-pair]")).toHaveCount(18);
 		const rest = panel.locator(".untried");
 		await expect(rest).toHaveCount(6);
-		const bands = panel.locator('[data-component="CaseBand"]');
-		await expect(bands).toHaveText(["Judged · 6", "Not tried by v1 · 6"]);
+		const inOrder = () =>
+			panel
+				.locator("[data-case]")
+				.evaluateAll((all) =>
+					all.map((each) => (each as HTMLElement).dataset.case),
+				);
+		const order = await inOrder();
+		expect(order).toHaveLength(12);
 		const offer = panel.locator('[data-component="MoreCases"]');
 		await expect(offer).toContainText("Run v1 on the other 6 cases");
 		// read, not pressed
@@ -968,11 +986,6 @@ test("a second line on a version: its cases go on top once, marked, over those d
 			await expect(
 				its.locator('[data-component="CaseCover"] .done'),
 			).toHaveCount(judged);
-			await expect(
-				its.locator('[data-component="CaseBand"]', {
-					hasText: `Judged · ${judged}`,
-				}),
-			).toHaveCount(1);
 			await expect(reading.getByTestId("panel-case")).toContainText("replay 1");
 			await expect(its.locator('[data-pair="p1"]')).toHaveAttribute(
 				"aria-pressed",
@@ -989,11 +1002,6 @@ test("a second line on a version: its cases go on top once, marked, over those d
 		const inRound = panel.locator(".xp-case.in-round");
 		await expect(inRound).toHaveCount(4);
 		await expect(rest).toHaveCount(2);
-		await expect(bands).toHaveText([
-			"In this wave · 4",
-			"Judged · 6",
-			"Not tried by v1 · 2",
-		]);
 		await expect(offer).toHaveCount(0);
 		await expect(nowLine).toContainText("on four more cases");
 		await expect(
@@ -1002,18 +1010,7 @@ test("a second line on a version: its cases go on top once, marked, over those d
 				.locator("xpath=ancestor-or-self::*[@data-line][1]"),
 		).toContainText("4 running");
 		await page.waitForTimeout(300);
-		const inOrder = () =>
-			panel
-				.locator("[data-case]")
-				.evaluateAll((all) =>
-					all.map((each) => (each as HTMLElement).dataset.case),
-				);
-		const order = await inOrder();
-		expect(
-			await inRound.evaluateAll((all) =>
-				all.map((each) => (each as HTMLElement).dataset.case),
-			),
-		).toEqual(order.slice(0, 4));
+		expect(await inOrder()).toEqual(order);
 		await page.evaluate(watch, '[data-pane="version"]');
 		await inRound.first().scrollIntoViewIfNeeded();
 		await inBoth("cases-in-this-wave");
@@ -1021,14 +1018,14 @@ test("a second line on a version: its cases go on top once, marked, over those d
 		const { places } = await watchedIn(page);
 		expect(await inOrder()).toEqual(order);
 		const cases = Object.entries(places).filter(([key]) =>
-			/^(case|pair p\d+$|band)/.test(key),
+			/^(case|pair p\d+$)/.test(key),
 		);
 		expect(cases.length).toBeGreaterThan(40);
 		expect(cases.filter(([, at]) => at.length > 1)).toEqual([]);
 		await shop.until("more done");
 		await expect(inRound).toHaveCount(0);
 		await expect(nowLine).toContainText("on 10 of 12 cases");
-		await expect(bands).toHaveText(["Judged · 10", "Not tried by v1 · 2"]);
+		await expect(rest).toHaveCount(2);
 		await expect(offer).toHaveCount(1);
 		expect(await inOrder()).toEqual(order);
 		await expect(reading).toHaveURL(/compare:\d+\/p1$/);
@@ -1051,7 +1048,7 @@ for (const [width, height] of [
 		}) => {
 			test.setTimeout(120_000);
 			await page.setViewportSize({ width, height });
-			const shop = await shopServed(true);
+			const shop = await shopServed(true, { pace: UNWATCHED_MS });
 			try {
 				// the shop's four over again under long names, as a real project's
 				const manyOf = <Each extends { reading: string }>(all: Each[]) =>
@@ -1214,7 +1211,7 @@ test("at a phone's width an experiment opened by its address: what each version 
 }) => {
 	test.setTimeout(120_000);
 	await page.setViewportSize({ width: 390, height: 844 });
-	const shop = await shopServed(false);
+	const shop = await shopServed(false, { pace: UNWATCHED_MS });
 	try {
 		await page.goto(`${shop.address}#exp:1`);
 		shop.go();

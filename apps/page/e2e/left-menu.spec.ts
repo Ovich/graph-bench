@@ -35,6 +35,7 @@ const stateOf = (state: InstanceState): InstanceState => ({
 			url: "app:",
 			language: "js",
 			up: true,
+			isAppRunning: true,
 			state: "up",
 			graphs: [
 				graph("orders", 563),

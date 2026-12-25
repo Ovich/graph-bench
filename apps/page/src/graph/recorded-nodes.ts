@@ -43,7 +43,12 @@ export const isRecorded = (id: string, recorded: Iterable<string>): boolean =>
  * The steps of a run no task was recorded of, in the order they began: those that made a call as they are given, one with
  * store operations only before the next that has both. A step stands directly above those inside it.
  */
-export function stepsInOrder(called: string[], stored: string[]): string[] {
+export function stepsInOrder(
+	called: string[],
+	stored: string[],
+	/** When a step began, where that is known: it places the step before all else. */
+	startOf: (step: string) => number | undefined = () => undefined,
+): string[] {
 	const steps = [...called];
 	let next: string | undefined;
 	for (const step of [...new Set(stored)].reverse()) {
@@ -53,7 +58,13 @@ export function stepsInOrder(called: string[], stored: string[]): string[] {
 		} else if (!steps.includes(step)) steps.push(step);
 		next = step;
 	}
-	return nestedOrder(steps);
+	let last = 0;
+	const timed = steps.map((step) => {
+		last = startOf(step) ?? last;
+		return { step, startMs: last };
+	});
+	timed.sort((one, other) => one.startMs - other.startMs);
+	return nestedOrder(timed.map(({ step }) => step));
 }
 
 function nestedOrder(steps: string[], depth = 1): string[] {
@@ -63,7 +74,8 @@ function nestedOrder(steps: string[], depth = 1): string[] {
 	return [...groups].flatMap(([outer, held]) => {
 		const inside = held.filter((step) => step !== outer);
 		return [
-			...(inside.length < held.length ? [outer] : []),
+			// what is around a step that ran, ran
+			outer,
 			...(inside.length > 0 ? nestedOrder(inside, depth + 1) : []),
 		];
 	});

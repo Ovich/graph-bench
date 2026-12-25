@@ -75,7 +75,13 @@ function Panel(props: {
 			experiment={experiment}
 			original={versionNamed("original")}
 			detail={itself}
-			choice={useCaseChoice("original", itself.pairs, itself.cases)}
+			choice={useCaseChoice(
+				"original",
+				itself.pairs,
+				itself.cases,
+				undefined,
+				experiment.everyCase,
+			)}
 			onPair={nothing}
 			onClose={nothing}
 		/>
@@ -109,7 +115,7 @@ test("from the list and at its own address an experiment without a version opens
 	expect(html).toMatch(/data-testid="version-original"[^>]*aria-current/);
 });
 
-test("the cases played stand under the questions before any replay, each with what was said", () => {
+test("the cases with a run stand under the questions before any replay, each with what was said", () => {
 	const html = panelOf({});
 	expect(html).toContain('data-component="CriterionGrid"');
 	expect(textOf(html)).toContain("Cases 2 cases");
@@ -118,29 +124,32 @@ test("the cases played stand under the questions before any replay, each with wh
 	expect(html).not.toContain("data-pair=");
 });
 
-test("none played yet: said so, with why where runs came in; no question, no grid of them", () => {
+test("none has a run yet: each by its name and what it should show; an empty list, where they come; no question, no grid of them", () => {
 	const none = { cases: [], conversations: 0 };
-	const said = textOf(
-		panelOf(
-			{
-				...none,
-				experiment: {
-					...detail.experiment,
-					rubric: { ...detail.experiment.rubric, criteria: [] },
+	const saidOf = (everyCase: OverviewExperiment["everyCase"]) =>
+		textOf(
+			panelOf(
+				{
+					...none,
+					experiment: {
+						...detail.experiment,
+						rubric: { ...detail.experiment.rubric, criteria: [] },
+					},
 				},
-			},
-			{
-				noCase: {
-					why: "2 runs came in without their model calls",
-					next: "gbench capture on",
-				},
-			},
-		),
-	);
+				{ recorded: 0, everyCase },
+			),
+		);
+	const said = saidOf([
+		{ case: "refund-refused", shows: "a refund the rules forbid" },
+		{ case: "empty-order" },
+	]);
 	expect(said).toEndWith(
-		"Cases no case yet 2 runs came in without their model calls",
+		"2 with no run yet refund-refused a refund the rules forbid no run yet empty-order no run yet",
 	);
 	expect(said).not.toContain("Criterion");
+	expect(saidOf([])).toEndWith(
+		"Cases The cases come here, one row each: the inputs to your graph, by name.",
+	);
 });
 
 test("a question's result is the original's own count; none where sides are compared", () => {

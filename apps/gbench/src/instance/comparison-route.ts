@@ -2,21 +2,20 @@
 // stand, composed here from compare/, experiment/ and versions/; no judge file or check is run on a page read, the
 // instance's watch reads the judges' answers in. A pair opened alone is read through the project's reader where no judge
 // read it so, aside from the bench's own work, and kept: no command waits for it (AGENTS.md rule 0f).
-import {
-	type CaseSummary,
-	type ComparedVersion,
-	type ComparisonDetail,
-	type ComparisonState,
-	type ExperimentState,
-	type PairDetail,
-	type PairRow,
-	type ReadText,
-	type RubricCriterion,
-	type SampleCallView,
-	type SampleRun,
-	type SampleView,
-	standingWordOf,
-	type VersionDiff,
+import type {
+	CaseSummary,
+	ComparedVersion,
+	ComparisonDetail,
+	ComparisonState,
+	ExperimentState,
+	PairDetail,
+	PairRow,
+	ReadText,
+	RubricCriterion,
+	SampleCallView,
+	SampleRun,
+	SampleView,
+	VersionDiff,
 } from "@graph-bench/contracts";
 import { Cases, casePlaceOf, casesRecorded } from "../cases";
 import {
@@ -39,15 +38,19 @@ import type {
 } from "../records";
 import { Versions } from "../versions";
 
-/** A comparison's cases in the order they were recorded, each with where that was. */
-const asRecorded = (records: Records, cases: CaseSummary[]): CaseSummary[] => {
+/** A comparison's cases in the order the experiment lists them, each with where it was recorded. */
+const asListed = (
+	records: Records,
+	n: number,
+	cases: CaseSummary[],
+): CaseSummary[] => {
 	const byName = new Map(cases.map((each) => [each.case, each]));
 	const names = [...byName.keys()];
 	const places = casesRecorded(
 		records,
-		Cases.named(records, names).map(casePlaceOf),
+		Cases.named(records, n, names).map(casePlaceOf),
 	);
-	return Cases.asRecorded(records, names).flatMap((name) => {
+	return Experiment.casesAsListed(records, n, names).flatMap((name) => {
 		const summary = byName.get(name);
 		const recorded = places.get(name);
 		return summary ? { ...summary, ...(recorded ? { recorded } : {}) } : [];
@@ -164,7 +167,7 @@ function sidesOf(
 	const [a, b] = [of.a, of.b].map((name) =>
 		versionOf(records, experiment, name),
 	);
-	const found = records.cases.get(first?.case ?? "");
+	const found = records.cases.get(experiment.n, first?.case ?? "");
 	const sentWith = sentWithOf(
 		(first ? [first.a, first.b] : []).flatMap(
 			(id) => records.samples.get(id ?? "")?.calls ?? [],
@@ -208,7 +211,7 @@ type Replays = {
 	onLaterRubric?: true;
 };
 
-/** The original's cases, those no line asked for yet too: every one there is, in the order they came. */
+/** The original's cases, those no line asked for yet too: every one with a run, in the list's order. */
 function casesOfOriginal(
 	records: Records,
 	n: number,
@@ -341,8 +344,9 @@ export function comparisonDetailResponse(
 		comparison,
 		judges: judgesOf(records, record),
 		pairs,
-		cases: asRecorded(
+		cases: asListed(
 			records,
+			experiment.n,
 			caseSummariesOf(
 				pairs,
 				comparison.verdicts,
@@ -380,13 +384,16 @@ const pairResponse = async (
 	const detail: PairDetail = {
 		id: pair.id,
 		case: pair.case,
-		sources: (a ?? b)?.sources ?? records.cases.get(pair.case)?.input ?? null,
+		sources:
+			(a ?? b)?.sources ??
+			records.cases.get(experiment, pair.case)?.input ??
+			null,
 		...(a ? { a: sampleViewOf(a) } : {}),
 		...(b ? { b: sampleViewOf(b) } : {}),
 		judgements: judged.judgements,
 		// each side as it is read, judged or not (F19): one text to compare line by line, never cut here
 		...(judged.readByJudges || read.a.length || read.b.length ? { read } : {}),
-		...readersOf(records, criteria, pair),
+		...readersOf(records, experiment, criteria, pair),
 	};
 	return Response.json(detail);
 };
@@ -401,6 +408,7 @@ const unjudgedPairResponse = (
 /** The project's readers the judges read a pair through, at the case's own step and at the one its replays ran on to. */
 function readersOf(
 	records: Records,
+	n: number,
 	criteria: readonly RubricCriterion[],
 	pair: { case: string; a?: string; b?: string },
 ): Pick<PairDetail, "reader" | "finalReader"> {
@@ -408,7 +416,7 @@ function readersOf(
 		criteria.find(
 			(each) => each.reader && step !== undefined && each.nodes.includes(step),
 		)?.reader;
-	const reader = readerAt(records.cases.get(pair.case)?.node);
+	const reader = readerAt(records.cases.get(n, pair.case)?.node);
 	const finalReader = readerAt(
 		records.samples.get(pair.b ?? pair.a ?? "")?.through,
 	);
@@ -485,7 +493,7 @@ export function versionReplaysResponse(
 	);
 	const cases = isAlone
 		? casesOfOriginal(records, Number(n), summaries)
-		: asRecorded(records, summaries);
+		: asListed(records, experiment.n, summaries);
 	const detail: ComparisonDetail = {
 		...sidesOf(
 			records,
@@ -548,7 +556,10 @@ export function sampleRunResponse(records: Records, url: URL): Response {
 	const id = url.searchParams.get("id") ?? "";
 	const sample = records.samples.get(id);
 	if (!sample) return missing(`no replay ${id}`);
-	const found = records.cases.get(sample.caseName);
+	const found = records.cases.get(
+		Number(/^exp:(\d+)\//.exec(id)?.[1]),
+		sample.caseName,
+	);
 	const run: SampleRun = {
 		sample: sampleViewOf(sample),
 		node: found?.node ?? sample.nodes[0]?.node ?? "",

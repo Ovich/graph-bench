@@ -1,4 +1,4 @@
-// key-per-send#1251: the instance holds no key (started without the variables, by `record on`); a `resend` carries
+// key-per-send#1251: the instance holds no key (started without the variables, by a first `record`); a `resend` carries
 // the calling shell's key to the stand-in, and a shell with no key is refused in its own words, nothing sent.
 import { afterAll, expect, test } from "bun:test";
 import {

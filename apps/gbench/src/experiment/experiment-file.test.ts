@@ -10,7 +10,7 @@ const WHOLE = `person:
   must not worsen:
     short: { check: words 10-45 }
 agent:
-  cases: { from: recording:3 }
+  cases: { r4: { shows: "a refund, past its days" }, late: { run: support/r9 } }
   at the final step:
     better:
       answers: Which reply leaves no question to ask?
@@ -40,7 +40,10 @@ test("every line read; a question in each of its four forms, on the step worked 
 		see: "Customers learn when their order arrives",
 		workOn: { graph: "support", step: "write_reply" },
 		final: { graph: "support", step: "send_reply" },
-		cases: { from: "recording:3" },
+		cases: {
+			r4: { shows: "a refund, past its days" },
+			late: { run: "support/r9" },
+		},
 		read: "reply-with-question",
 		references: "references.yaml",
 		goodEnough: "the day in 9 replies of 10",
@@ -116,7 +119,7 @@ agent:
 		expect.stringMatching(/^15: because: no such line; see, final, work_on,/),
 		"2: see: what the person wants to see",
 		"3: work_on: the graph to improve, <graph>, or one step of it, <graph>/<step>",
-		"6: cases: now { from: recording:three }",
+		"6: cases › recording: { shows: what it should show, run: <graph>/<run> }, run not needed",
 		"9: better › says when: grade says what each of 1 to 5 means",
 		"10: better › bad/name: a name of words, digits or -",
 		"12: must not worsen › kind: yes or no takes nothing beside it",
@@ -148,7 +151,7 @@ test("what is missing is said where it would stand; a name asked twice, a key gi
 
 test("a text that is no YAML: the line it stops being one", () => {
 	const [fault, ...more] = readExperimentFile(
-		WHOLE.replace("  cases: { from: recording:3 }", "  cases: { recording: 3"),
+		WHOLE.replace(/ {2}cases: .*/, "  cases: { recording: 3"),
 	).faults;
 	expect(more).toEqual([]);
 	expect(fault?.why).toStartWith("not YAML: ");
@@ -180,32 +183,49 @@ test("a comma or a colon in a question written bare: the fault says to quote it;
 	);
 });
 
-test("cases come from an address or a list of them, chosen by tags, balance and at most read to no effect; the old spellings say the new", () => {
-	const read = (line: string) =>
-		readExperimentFile(WHOLE.replace("{ from: recording:3 }", line));
-	expect(read("{ from: [recording:1, recording:2] }").file?.cases).toEqual({
-		from: ["recording:1", "recording:2"],
-	});
-	expect(
-		read(
-			"{ from: intake, tags: [domain:warehouse], balance: stage, at most: 24 }",
-		).file?.cases,
-	).toEqual({
-		from: "intake",
-		tags: ["domain:warehouse"],
-	});
-	const faultOf = (line: string) => read(line).faults.map(({ why }) => why);
-	expect(faultOf("{ recording: [1, 2] }")).toEqual([
-		"cases: now { from: [recording:1, recording:2] }",
+test("cases are a list, each by its name with what it should show, in the order written; what is no case says why", () => {
+	const read = (cases: string) =>
+		readExperimentFile(
+			WHOLE.replace(/ {2}cases: .*/, `  cases: ${cases}`).replace(
+				"  disputed: [r4]\n",
+				"",
+			),
+		);
+	const listed = `
+    refund-refused: { shows: a refund past its 30 days }
+    2-lines: { shows: "short, two lines", run: support/r41 }
+    empty_order: { run: support/r2 }`;
+	expect(read(listed).faults).toEqual([]);
+	expect(Object.entries(read(listed).file?.cases ?? {})).toEqual([
+		["refund-refused", { shows: "a refund past its 30 days" }],
+		["2-lines", { shows: "short, two lines", run: "support/r41" }],
+		["empty_order", { run: "support/r2" }],
 	]);
-	expect(faultOf("{ threads: [a1b2c3d4] }")).toEqual([
-		"cases: now { from: thread:a1b2c3d4 }",
+	expect(read("").file?.cases).toEqual({});
+	const faultOf = (cases: string) => read(cases).faults.map(({ why }) => why);
+	const form =
+		"{ shows: what it should show, run: <graph>/<run> }, run not needed";
+	expect(faultOf("{ long: { shows: 40 pages, two languages } }")).toEqual([
+		'cases › long: put what it shows in quotes: a comma ends it otherwise, before "two languages"',
 	]);
-	expect(faultOf("{ from: a b }")).toEqual([
-		"cases › from: from: <graph>, recording:<n>, thread:<id>, <graph>/<run>, or a list of them",
+	expect(faultOf("{ long: {} }")).toEqual([
+		`cases › long: shows: what it should show; ${form}`,
 	]);
-	expect(faultOf("{ from: intake, tags: [warehouse] }")).toEqual([
-		"cases › tags: [<key>:<value>, …]",
+	expect(faultOf("{ long: { shows: x, runs: support/r1 } }")).toEqual([
+		`cases › long: ${form}: no runs`,
+	]);
+	expect(faultOf("{ long: { shows: x, run: r41 } }")).toEqual([
+		"cases › long › run: the run that fills it, <graph>/<run>",
+	]);
+	for (const name of ["41", '"a/b"', '"two words"'])
+		expect(faultOf(`{ ${name}: { shows: x } }`)).toEqual([
+			`cases › ${name.replaceAll('"', "")}: a name of letters, digits, - or _, not a number alone`,
+		]);
+	expect(faultOf("{ from: recording:1 }")).toEqual([
+		"cases › from: a run is a case only by its name now: a list, each case by its name: refund-refused: { shows: what it should show }",
+	]);
+	expect(faultsIn(WHOLE.replace("disputed: [r4]", "disputed: [r5]"))).toEqual([
+		"28: disputed: r5 is no case under cases:",
 	]);
 });
 

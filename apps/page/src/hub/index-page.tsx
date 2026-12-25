@@ -121,8 +121,8 @@ export function IndexPage() {
 		const purgeable =
 			listing?.projects.filter((p) => !p.folderGone && !p.newer).length ?? 0;
 		setAsked({
-			title: `Clear recordings older than ${words} in ${entry ? projectWords(entry) : `all ${purgeable} projects`}?`,
-			body: `${entry ? `${entry.folder ?? entry.key}, ${sizeWords(entry.bytes)} on disk. Its` : `${sizeWords(listing?.totalBytes ?? 0)} on disk. Their`} runs, calls, states and labs older than that go; the open recording stays. This cannot be undone.`,
+			title: `Clear runs older than ${words} in ${entry ? projectWords(entry) : `all ${purgeable} projects`}?`,
+			body: `${entry ? `${entry.folder ?? entry.key}, ${sizeWords(entry.bytes)} on disk. Its` : `${sizeWords(listing?.totalBytes ?? 0)} on disk. Their`} runs older than that go, with their calls, states and labs; a run that fills a case stays. This cannot be undone.`,
 			ok: "Clear",
 			run: () => void purge(cutoff, entry?.key),
 		});

@@ -42,7 +42,6 @@ test.skipIf(skipped !== undefined)(
 	async () => {
 		const { gbench } = session;
 		expect((await gbench("attach", url as string)).code).toBe(0);
-		expect((await gbench("record", "on")).code).toBe(0);
 		// a graph's second paid run goes within a cap (CLI decision 2): the stand-in's, $0
 		expect(
 			(await gbench("budget", "1", "--ok", "yes, up to $1 on the stand-in"))
@@ -79,7 +78,7 @@ test.skipIf(skipped !== undefined)(
 		const all = await gbench("purge", "--all", "--ok", "yes, purge it all");
 		expect(all.code).toBe(0);
 		expect(storeRows()).toBe(0);
-		expect((await gbench("record")).out).toMatch(/^recording on /m);
+		expect((await gbench("record")).out).toMatch(/^runs of .* kept /m);
 		expect((await gbench("--stop")).code).toBe(0);
 		expect((await fetch(`${url}/ok`)).ok).toBe(true);
 	},

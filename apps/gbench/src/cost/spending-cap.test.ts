@@ -105,6 +105,37 @@ test("spent counts from the first cap, kept when it is raised, split by where it
 	expect(raised?.left).toBe(2);
 });
 
+test("replays kept before the budget was set are in no count of it, and said beside it: the experiment's own cost holds them", async () => {
+	const { records, budget } = bench();
+	const replayed = async (n: number, cost: number) => {
+		await Bun.sleep(5);
+		records.samples.add({
+			id: `exp:1/r1/original/${n}`,
+			caseName: "r1",
+			version: "original",
+			commit: "",
+			nodes: [],
+			sources: {},
+			calls: [],
+			cost,
+			cache: { read: 0, write: 0 },
+			ms: 1,
+		});
+		await Bun.sleep(5);
+	};
+	await replayed(1, 0.25);
+	await budget(["2"], "two");
+	await replayed(2, 0.5);
+	expect(spendingOf(records)).toMatchObject({
+		spent: { experiments: 0.5 },
+		before: 0.25,
+		left: 1.5,
+	});
+	expect((await budget([])).text).toContain(
+		"experiments $0.50 ($0.25 more before the budget was set, not counted in it) · labs",
+	);
+});
+
 test("a send naming a model with no price is refused, naming it, until the person takes it as $0; a priced model passes as before", async () => {
 	const { records, budget } = bench();
 	await budget(["1"], "a dollar");

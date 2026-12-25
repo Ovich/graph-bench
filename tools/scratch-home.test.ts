@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import {
+	homeOfThisWorker,
 	isOwnBenchHome,
 	ownHomeRefusal,
 	scratchBenchHomeForThisProcess,
@@ -28,6 +29,21 @@ test("GBENCH_HOME naming the person's own home is refused; unset is said", () =>
 	expect(ownHomeRefusal({ GBENCH_HOME: join(user, "x") }, user)).toBe(
 		undefined,
 	);
+});
+
+test("each of several workers has a home of its own under the run's, and what it starts keeps it", () => {
+	const homeIn = (environment: Record<string, string | undefined>) =>
+		environment.GBENCH_HOME;
+	const run = { GBENCH_HOME: join(user, "scratch") };
+	const [first, second, alone] = [{ ...run }, { ...run }, { ...run }];
+	homeOfThisWorker("1", first);
+	homeOfThisWorker("2", second);
+	homeOfThisWorker(undefined, alone);
+	expect(homeIn(first)).toBe(join(user, "scratch", "w1"));
+	expect(homeIn(second)).toBe(join(user, "scratch", "w2"));
+	expect(homeIn(alone)).toBe(run.GBENCH_HOME);
+	homeOfThisWorker("1", first);
+	expect(homeIn(first)).toBe(join(user, "scratch", "w1"));
 });
 
 test("this test run itself has a scratch home (the preload's), and a test leaving none fails", () => {

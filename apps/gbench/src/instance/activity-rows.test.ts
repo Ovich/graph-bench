@@ -32,9 +32,7 @@ function instanceOver() {
 	) => answerVerb(context, verb, { verb, args, flags, folder });
 	const ask = (verb: VerbName, ...args: string[]) => askWith(verb, args, {});
 	const rowsOn = () =>
-		records.activity
-			.tail(100)
-			.filter((row) => row.text.startsWith("recording on for"));
+		records.activity.tail(100).filter((row) => row.text.startsWith("runs of "));
 	return { records, context, ask, askWith, rowsOn };
 }
 
@@ -51,34 +49,6 @@ test("D2-11: the recording's status read 7 times is one Activity row; once somet
 	records.activity.add({ kind: "event", act: true, text: "a lab was sent" });
 	await ask("record");
 	expect(rowsOn().filter((row) => row.kind === "verb")).toHaveLength(2);
-});
-
-test("D3-2: one `record on` is one act in Activity: the bench's on line is said by the verb's, and the same status read after it is no new row", async () => {
-	const { ask, askWith, rowsOn } = instanceOver();
-	await askWith("record", ["on"], {});
-	const [bench, agent, ...more] = rowsOn();
-	expect(more).toHaveLength(0);
-	// the page folds a row said by a verb into the verb's line that follows it (v2-F2 (b))
-	expect(bench).toMatchObject({ kind: "event", act: true, saidByVerb: true });
-	expect(agent?.kind).toBe("verb");
-	expect(agent?.text).toEndWith(
-		" · every run is kept until: gbench record off",
-	);
-	await ask("record");
-	await ask("brief");
-	expect(rowsOn()).toHaveLength(2);
-});
-
-test("V1-55: one `record off` is one act too, said by the verb's row", async () => {
-	const { records, askWith } = instanceOver();
-	await askWith("record", ["on"], {});
-	await askWith("record", ["off"], {});
-	const [bench, agent, ...more] = records.activity
-		.tail(100)
-		.filter(({ text }) => /^recording:? off/.test(text));
-	expect(more).toHaveLength(0);
-	expect(bench).toMatchObject({ kind: "event", act: true, saidByVerb: true });
-	expect(agent).toMatchObject({ kind: "verb" });
 });
 
 test("V1-55: a line that joins its own work says nothing new in Activity; another act between, it does", async () => {

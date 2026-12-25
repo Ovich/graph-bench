@@ -15,7 +15,6 @@ import {
 	Threads,
 } from "@graph-bench/langgraph";
 import { Calls } from "../calls";
-import { countUnkeptRun, streamDollars } from "../cost";
 import { type AttachedGraphs, Discovery } from "../discovery";
 import { branchOf } from "../lib/repository";
 import type { VerbContext } from "../lib/verb-handler";
@@ -62,10 +61,6 @@ export interface StartedRun {
 	graphId: string;
 	name: string;
 	threadId: string;
-	/** False when the bench does not record (recording#D3): the run went to its server, nothing of it is kept. */
-	recorded: boolean;
-	/** Recording off (T93): settles once what the run cost is counted, at its end. */
-	costCounted?: Promise<void>;
 	/** run-node#1247: the node the thread was written "as" before a `run --node`. */
 	seededAs?: string;
 }
@@ -121,11 +116,7 @@ export class FolderRuns {
 			.map((run) => run.name);
 	}
 
-	/**
-	 * Reads the stream up to its `metadata` part (the run's id), records the run, follows the rest in the background.
-	 * While the bench does not record (recording#D3), nothing of it is kept but what it costs: `costCounted`, settled once
-	 * it is counted.
-	 */
+	/** Reads the stream up to its `metadata` part (the run's id), records the run, follows the rest in the background. */
 	private async startFollowing(
 		server: ServerConnection,
 		run: Omit<FollowedRun, "runId" | "byBench">,
@@ -139,7 +130,7 @@ export class FolderRuns {
 			/** run-config#1254: the run's `configurable`. */
 			config?: Record<string, unknown>;
 		},
-	): Promise<{ costCounted?: Promise<void> }> {
+	): Promise<void> {
 		const iterator = stream[Symbol.asyncIterator]();
 		const askedAt = this.context.clock().getTime();
 		// read while the server answers, so the instance is never held by it (T38)
@@ -163,9 +154,6 @@ export class FolderRuns {
 		if (!runId)
 			throw new RunStartFailed("the server's stream named no run", EXIT.failed);
 		this.knownRunIds.add(runId);
-		if (this.records.recordings.current() === undefined) {
-			return { costCounted: this.countUnkept(run.graphId, iterator) };
-		}
 		const answeredAt = this.context.clock().getTime();
 		const createdAt = await createdAtOf(server, run.threadId, runId);
 		this.records.runs.create({
@@ -214,19 +202,6 @@ export class FolderRuns {
 			},
 			rest,
 		);
-		return {};
-	}
-
-	/** A run with recording off is paid all the same: its stream is read to its end for what it costs, and nothing else. */
-	private countUnkept(
-		graphId: string,
-		iterator: AsyncIterator<StreamPart>,
-	): Promise<void> {
-		const counted = streamDollars(this.records, {
-			[Symbol.asyncIterator]: () => iterator,
-		}).then((dollars) => countUnkeptRun(this.records, graphId, dollars));
-		this.context.holdFor?.(counted);
-		return counted;
 	}
 
 	private metadataOf(name: string): Record<string, unknown> {
@@ -282,7 +257,7 @@ export class FolderRuns {
 			...(opts.interruptAfter ? { interruptAfter: opts.interruptAfter } : {}),
 			...(opts.config ? { config: { configurable: opts.config } } : {}),
 		});
-		const { costCounted } = await this.startFollowing(
+		await this.startFollowing(
 			server,
 			{ graphId, name, threadId: thread.thread_id },
 			stream,
@@ -299,8 +274,6 @@ export class FolderRuns {
 			graphId,
 			name,
 			threadId: thread.thread_id,
-			recorded: !costCounted,
-			...(costCounted ? { costCounted } : {}),
 			...(seeded ? { seededAs: seeded.asNode } : {}),
 		};
 	}
@@ -346,17 +319,12 @@ export class FolderRuns {
 			metadata: this.metadataOf(name),
 			...(config ? { config: { configurable: config } } : {}),
 		});
-		const { costCounted } = await this.startFollowing(
-			server,
-			{ graphId, name, threadId },
-			stream,
-			{
-				// a resume's Command is no graph input: @last and @example skip it (R13)
-				input: undefined,
-				...(labels.caseName ? { caseName: labels.caseName } : {}),
-				...(config ? { config } : {}),
-			},
-		);
+		await this.startFollowing(server, { graphId, name, threadId }, stream, {
+			// a resume's Command is no graph input: @last and @example skip it (R13)
+			input: undefined,
+			...(labels.caseName ? { caseName: labels.caseName } : {}),
+			...(config ? { config } : {}),
+		});
 		// the earlier runs on this thread are no longer waiting (the interrupted mark clears, D21)
 		for (const earlier of this.records.runs.list({
 			graphId,
@@ -368,13 +336,7 @@ export class FolderRuns {
 				earlier.name !== name
 			)
 				this.records.runs.update(earlier, { threadStatus: "resumed" });
-		return {
-			graphId,
-			name,
-			threadId,
-			recorded: !costCounted,
-			...(costCounted ? { costCounted } : {}),
-		};
+		return { graphId, name, threadId };
 	}
 
 	wait(
@@ -461,15 +423,21 @@ export class FolderRuns {
 	}
 
 	/**
-	 * From when a server's outside runs are kept: its attach (D19: one that ended before is not imported), or the open
-	 * recording's start when later (recording#D3). Fixed, never the last look's time: a turn sent while its thread's
-	 * earlier one was read is seen some looks later, and is kept (runs-cases-waves#D1).
+	 * Whether a server's outside run is kept: one begun since its attach (D19) while the bench runs, or, the bench down,
+	 * under the hook. From fixed times, never the last look's: a turn sent while its thread's earlier one was read is
+	 * seen some looks later, and is kept (runs-cases-waves#D1).
 	 */
-	private keptFromMs(url: string, recordingSince: string): number {
-		const attachedAt = this.attachedAt(url);
-		return Math.max(
-			Date.parse(recordingSince),
-			attachedAt ? Date.parse(attachedAt) : 0,
+	private isKept(
+		url: string,
+		{ run_id, created_at }: Pick<Run, "run_id" | "created_at">,
+	): boolean {
+		const begunMs = Date.parse(created_at);
+		if (begunMs < Date.parse(this.attachedAt(url) ?? "")) return false;
+		const { recordings, captured, entries } = this.records;
+		return (
+			begunMs >= Date.parse(recordings.current()?.startedAt ?? "") ||
+			captured.ofRun(run_id).length > 0 ||
+			entries.ofRun(run_id) !== undefined
 		);
 	}
 
@@ -567,14 +535,7 @@ export class FolderRuns {
 				? metadata.gbench_run
 				: undefined;
 		if (isOurs && !adopted) return;
-		// recording#D3: while the bench does not record, an outside run is not kept either
-		const recording = this.records.recordings.current();
-		if (recording === undefined) return;
-		if (
-			!adopted &&
-			Date.parse(run.created_at) < this.keptFromMs(url, recording.startedAt)
-		)
-			return;
+		if (!adopted && !this.isKept(url, run)) return;
 		const graphId =
 			this.discovery.graphOfAssistant(run.assistant_id) ??
 			(typeof threadMetadata.graph_id === "string"

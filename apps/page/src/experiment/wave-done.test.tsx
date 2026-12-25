@@ -51,6 +51,17 @@ const saidOf = (its: OverviewExperiment) => {
 	return what && [what, rest].filter(Boolean).join(" ");
 };
 
+test("a case of the list with no run yet is in no count: said apart, whatever the version came to", () => {
+	const its = judgedOn(standsOf(2, 3), ["no clear difference"]);
+	const everyCase = ["a", "b", "c", "d", "e"].map((name, at) => ({
+		case: name,
+		...(at < 2 ? { run: `agent/${name}` } : {}),
+	}));
+	expect(saidOf({ ...its, everyCase })).toBe(
+		"Done: v3 on all 2 cases, can't tell. What can come next: another version, more cases or the final check. 3 cases with no run yet.",
+	);
+});
+
 test("on two cases as on any: its result, and how many are not tried", () => {
 	expect(saidOf(judgedOn(standsOf(2, 10), ["no clear difference"]))).toBe(
 		"Done: v3 on 2 of 12 cases, can't tell. 10 cases not tried yet.",
@@ -97,10 +108,24 @@ test("judged against another version, it says which in every way it can have gon
 	);
 });
 
-test("on all of them what came out alone; cases replayed and not judged have a count of their own", () => {
-	expect(saidOf(judgedOn(standsOf(16, 0), ["better"]))).toBe(
-		"Done: v3 is better, on all 16 cases.",
-	);
+test("on all of them: what came out, then what is open to do, the same whatever came out; a final check done is no choice any more; cases replayed and not judged have a count of their own", () => {
+	const next =
+		"What can come next: another version, more cases or the final check.";
+	for (const [standing, said] of [
+		["better", "v3 is better, on all 16 cases"],
+		["worse", "v3 is worse, on all 16 cases"],
+		["no clear difference", "v3 on all 16 cases, can't tell"],
+	] as const)
+		expect(saidOf(judgedOn(standsOf(16, 0), [standing]))).toBe(
+			`Done: ${said}. ${next}`,
+		);
+	expect(
+		saidOf(
+			judgedOn(standsOf(16, 0), ["better"], {
+				decided: { kind: "not confirmed", reason: "" },
+			}),
+		),
+	).toEndWith("What can come next: another version or more cases.");
 	expect(saidOf(judgedOn(standsOf(8, 5, 3), ["better"]))).toBe(
 		"Done: v3 is better, on 8 of 16 cases. 3 cases not judged yet. 5 cases not tried yet.",
 	);
@@ -131,9 +156,6 @@ test("the head's line says it with what to tell the agent; what goes on comes fi
 	expect(html).toContain("copy for your agent");
 	expect(html).toContain('title="Run v3 on six more cases and judge them."');
 	expect(html).not.toContain("not replayed yet");
-	expect(
-		htmlOf({ playing: { since: new Date().toISOString() } }),
-	).not.toContain("Done:");
 	const ended = htmlOf({ phase: "ended" });
 	expect(ended).toContain(
 		"<b>Ended: v3 on 2 of 12 cases, can&#x27;t tell.</b>",
@@ -155,4 +177,19 @@ test("the head's line says it with what to tell the agent; what goes on comes fi
 	expect(
 		haltedBy("v3 stopped, its server left", "gbench try v3", "agent"),
 	).toBe(" Stopped its server left ");
+});
+
+test("judged cases taken out of the list since: the result is on those left, in every way it can have gone", () => {
+	const judgedTakenOut = ["third-late-parcel", "gift-wrap"];
+	const whatOf = (stands: CaseStand[], standing: CriterionStanding) =>
+		waveDone(judgedOn(stands, [standing], { judgedTakenOut }))?.what;
+	expect(whatOf(standsOf(6, 0), "better")).toBe(
+		"Done: v3 is better, on all 6 cases left in the list.",
+	);
+	expect(whatOf(standsOf(2, 4), "no clear difference")).toContain(
+		"on 2 of 6 cases left in the list, ",
+	);
+	expect(waveDone(judgedOn(standsOf(6, 0), ["better"]))?.what).toBe(
+		"Done: v3 is better, on all 6 cases.",
+	);
 });

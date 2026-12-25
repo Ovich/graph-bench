@@ -2,10 +2,10 @@
 // A seat that builds a verb's handler adds its line here, and nothing else.
 import type { VerbAnswer, VerbName } from "@graph-bench/contracts";
 import { type CaptureState, capturesTheStore } from "../capture";
-import { stepCasesSaid } from "../cases";
 import { budgetBriefLine, budgetVerb } from "../cost";
 import { attachVerb, briefVerb, detachVerb } from "../discovery";
 import {
+	caseVerb,
 	finishVerbOf,
 	inOwnNumbers,
 	judgeVerbOf,
@@ -14,14 +14,15 @@ import {
 	tryVerbOf,
 } from "../experiment";
 import { labVerb, resendVerb } from "../lab";
+import { gbenchLine } from "../lib/command-lines";
 import type {
 	VerbContext,
 	VerbHandler as VerbHandlerOf,
 } from "../lib/verb-handler";
 import { GBENCH_VERSION } from "../lib/version";
-import { Recording, recordVerbWith } from "../recording";
+import { Recording, recordVerb } from "../recording";
 import { Records } from "../records";
-import { findVerb, Runs, resumeVerb, runVerb, waitVerb } from "../runs";
+import { findVerb, resumeVerb, runVerb, waitVerb } from "../runs";
 import { storeCaptureStatusOf } from "./cli-status";
 import { purgeVerb } from "./purge-verb";
 import { showAnyVerb } from "./verb-forms";
@@ -43,6 +44,16 @@ const briefStatusLines = (records: Records): string[] => [
 	budgetBriefLine(records),
 ];
 
+/** Said by the project's first brief alone: a run is kept with nothing asked, so whoever has one hears where, and how it goes. */
+const RUNS_KEPT_SAID = "runs_kept_said";
+function runsKeptLines({ meta, project }: Records): string[] {
+	if (meta.get(RUNS_KEPT_SAID)) return [];
+	meta.set(RUNS_KEPT_SAID, "yes");
+	return [
+		`every run of this project's graphs is kept, on this machine alone, in ${project.recordsFolder}: ${gbenchLine("projects")} says how much it takes, ${gbenchLine("purge", "--older-than", "30d")} removes the old ones`,
+	];
+}
+
 /** The brief, its first line graph-bench's version and whether the store capture works here (CLI decision 13). */
 const briefWithVersion: VerbHandler = async (context, request) => {
 	const answer = await briefVerb(context, request);
@@ -58,6 +69,7 @@ const briefWithVersion: VerbHandler = async (context, request) => {
 		text: [
 			// V3-7: the name, then the version: a line starting `gbench ` would be printed as the command gbench was run with
 			`graph-bench ${GBENCH_VERSION} · ${storeCaptureStatusOf(context, isHookedHere(answer))}`,
+			...runsKeptLines(context.records),
 			...(saidOnce ? [saidOnce] : []),
 			answer.text,
 			...briefStatusLines(context.records),
@@ -78,10 +90,11 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 	lab: labVerb,
 	resend: resendVerb,
 	purge: purgeVerb,
-	record: recordVerbWith(Runs.cutRecording, stepCasesSaid),
+	record: recordVerb,
 	find: findVerb,
 	// an experiment's verbs: the versions in their words, answers and said lines numbered as the experiment numbers them
 	start: inOwnNumbers(startVerb),
+	case: caseVerb,
 	try: inOwnNumbers(tryVerbOf()),
 	finish: inOwnNumbers(finishVerbOf()),
 	judge: inOwnNumbers(judgeVerbOf()),

@@ -9,6 +9,7 @@ import { countOf, estimateOf } from "../lib/amount-words";
 import { CopyForAgent } from "./agent-ask";
 import { casesIn, casesUnjudged } from "./case-cover";
 import { useExperimentsInstance } from "./instance-context";
+import { standsOnRuns } from "./listed-cases";
 import { workIn } from "./now-doing";
 import "./more-cases.css";
 
@@ -47,10 +48,11 @@ const capital = (words: string) =>
 
 /** None while a line is at work on any version, before it is judged on any case, and once it is on all. */
 export function moreCasesOf(
-	experiment: Pick<OverviewExperiment, "phase" | "stage" | "now">,
-	{ name, original, stands = [], perCase }: OverviewVersion,
+	experiment: Pick<OverviewExperiment, "phase" | "stage" | "now" | "everyCase">,
+	{ name, original, stands: every, perCase }: OverviewVersion,
 ): Offer | undefined {
-	const { phase, stage } = experiment;
+	const { phase, stage, everyCase } = experiment;
+	const stands = standsOnRuns(every ?? [], everyCase);
 	const judged = casesIn(stands, "judged");
 	const left = casesUnjudged(stands);
 	const open = casesIn(stands, "not tried");

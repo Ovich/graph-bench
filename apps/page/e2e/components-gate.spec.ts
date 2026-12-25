@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import { exampleCopy } from "../../../tools/example-copy.mjs";
 import { rangeAnswer } from "../src/runs/range.fixture";
 import { showGraph } from "./example-graph";
 import { seededExperiment } from "./seeded-experiment";
@@ -301,7 +302,7 @@ test.beforeAll(async () => {
 			"--port",
 			String(JS_PORT),
 		],
-		join(examples, "js-graph"),
+		exampleCopy("js-graph"),
 		{
 			ANTHROPIC_BASE_URL: stubUrl,
 			ANTHROPIC_API_KEY: "stub-not-a-key",
@@ -313,7 +314,6 @@ test.beforeAll(async () => {
 	const attached = gbench("attach", jsUrl);
 	expect(attached.exit, attached.said).toBe(0);
 	// Recording is off by default (recording#D1): the gate's runs are kept only once it is on.
-	expect(gbench("record", "on").exit).toBe(0);
 	// node-replay#D17: a run priced as its graph's last one needs the project's cap; the stand-in's calls cost nothing real
 	expect(gbench("budget", "1", "--ok", "the stand-in only").exit).toBe(0);
 	// Runs, all in the stand-in's words: a thread of two turns, a failed run, custom events, an interrupt.

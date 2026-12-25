@@ -1,15 +1,15 @@
 // What an experiment's file asks, held against the project as it opens or is read again: its steps, its questions, what its
-// versions are measured from. Nothing here needs a case: what they need is looked at once a line asks for some
-// (`cases-checked.ts`). Every fault at once, each at its line.
+// versions are measured from, the runs its list names. What replaying the cases needs is looked at once a line asks for
+// some (`cases-checked.ts`). Every fault at once, each at its line.
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import type { ExperimentFile } from "@graph-bench/contracts";
-import { addressesWithNoRun } from "../cases";
 import { Compare } from "../compare";
 import type { ExperimentSetup, Records, ScriptPlaces } from "../records";
 import { VersionRefused, Versions } from "../versions";
-import { readExperimentFile } from "./experiment-file";
-import { stepText } from "./experiment-state";
+import { type CaseToFill, runsOfList } from "./case-naming";
+import { FROM_NO_MORE, readExperimentFile } from "./experiment-file";
+import { experimentAddress, stepText } from "./experiment-state";
 import { Faults, faultyFile } from "./file-faults";
 import { questionsOf } from "./final-step";
 import { scriptPlacesOf, withPrograms } from "./question-programs";
@@ -27,6 +27,8 @@ export interface Plan {
 	references?: Record<string, unknown>;
 	/** The commit its versions are measured from. */
 	original: string;
+	/** The cases its list gives a run, to keep once the file is taken. */
+	fills: CaseToFill[];
 	/** What is no fault, and the agent's to weigh, each in a line. */
 	told: string[];
 }
@@ -51,14 +53,25 @@ export async function planOf(
 		// left out while none was ever asked; then one emptied is one lost
 		...(held?.rubric.criteria.length ? unfilled : []),
 	];
-	if (!file) return faultyFile(path, faults);
+	if (!file) {
+		const refused = faultyFile(path, faults);
+		return faults.some(({ why }) => why.includes(FROM_NO_MORE))
+			? {
+					...refused,
+					refused: [refused.refused, ...listToPaste(records, path)].join("\n"),
+				}
+			: refused;
+	}
 	const places = scriptPlacesOf(records, path);
 	const read = withPrograms(file, places);
 	const found = new Faults(read, lines, faults);
 	await stepFaults(found, read, records, folder, stepsServed);
 	questionFaults(found, read, places);
-	const lacking = addressesWithNoRun(records, read.workOn.graph, read.cases);
-	if (lacking.length) found.at("cases", lacking.join("; "), "from");
+	const isStepKnown = !found.faults.length;
+	const { fills, faults: ofRuns } = runsOfList({ records, folder }, read);
+	// a step that isn't there ran in none of them: said once, at its own line
+	for (const { name, why } of isStepKnown ? ofRuns : [])
+		found.at("cases", why, name);
 	const references = referencesOf(found, read, dirname(path));
 	const named = Versions.refNamed(
 		folder,
@@ -73,6 +86,7 @@ export async function planOf(
 			path,
 			read,
 			original: named?.commit ?? "",
+			fills,
 			...(references ? { references } : {}),
 			told: [
 				...found.facts,
@@ -89,6 +103,24 @@ export async function planOf(
 			],
 		},
 	};
+}
+
+/** The list of the experiment this file opened before its cases were named, to stand in it in the place of `from:`. */
+function listToPaste(records: Records, path: string): string[] {
+	const opened = records.experiments
+		.list()
+		.find(({ setup }) => setup.file.path === path);
+	const listed = Object.entries(opened?.setup.file.read.cases ?? {});
+	return listed.length
+		? [
+				`the cases of ${experimentAddress(opened?.n ?? 0)}, to write there instead:`,
+				"  cases:",
+				...listed.map(
+					([name, { run }]) =>
+						`    ${name}: { shows: "…"${run ? `, run: ${run}` : ""} }`,
+				),
+			]
+		: [];
 }
 
 /** What the versions would be measured from is not there. */
@@ -152,7 +184,7 @@ function packagesFault(
 
 /**
  * The steps the file names, held against those recorded, whenever that was: one that ran in none may be new, so it is told,
- * unless the graph's server draws no such step (runs-cases-waves, rule 9): then no play can bring it a case.
+ * unless the graph's server draws no such step (runs-cases-waves, rule 9): then no run can fill a case of it.
  * A graph nobody serves and nobody recorded is no graph.
  */
 async function stepFaults(
@@ -243,7 +275,7 @@ function questionFaults(
 /** What each case should hold, by case, as the file it names says it. */
 function referencesOf(
 	found: Faults,
-	{ references }: ExperimentFile,
+	{ references, cases }: ExperimentFile,
 	folder: string,
 ): Record<string, unknown> | undefined {
 	if (!references) return undefined;
@@ -254,8 +286,15 @@ function referencesOf(
 		found.at("references", `${references}: ${(error as Error).message}`);
 		return undefined;
 	}
-	if (typeof held === "object" && held !== null && !Array.isArray(held))
+	if (typeof held === "object" && held !== null && !Array.isArray(held)) {
+		const strangers = Object.keys(held).filter((name) => !(name in cases));
+		if (strangers.length)
+			found.at(
+				"references",
+				`${references}: ${strangers.join(", ")}: no such case under cases:`,
+			);
 		return held as Record<string, unknown>;
+	}
 	found.at("references", `${references}: what each case should hold, by case`);
 	return undefined;
 }

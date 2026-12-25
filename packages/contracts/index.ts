@@ -17,6 +17,7 @@ export type VerbName =
 	| "record"
 	| "find"
 	| "start"
+	| "case"
 	| "try"
 	| "finish"
 	| "judge"
@@ -36,6 +37,7 @@ export const VERB_NAMES: readonly VerbName[] = [
 	"record",
 	"find",
 	"start",
+	"case",
 	"try",
 	"finish",
 	"judge",
@@ -95,9 +97,12 @@ export type ExitCode = (typeof EXIT)[keyof typeof EXIT];
 /** `gbench purge --older-than <dur>`'s data (index slice #1242 §5): what went, the home's size before and after, and the files left, with why. */
 export interface PurgeOlderData {
 	olderThan: string;
-	recordings: number;
 	runs: number;
 	labs: number;
+	/** Captured calls as old and of no run kept: a graph that isn't in langgraph.json leaves them. */
+	callsOfNoRun: number;
+	/** Runs as old that stay: each fills a case, is called by a run that stays, or calls one. */
+	kept: number;
 	bytesBefore: number;
 	bytesAfter: number;
 	notRemoved: { name: string; why: string }[];
@@ -287,7 +292,7 @@ export interface ServerStatusWords {
  * page shows these strings as they are and never words a status of its own.
  */
 export interface CliStatus {
-	/** The recording line: on with its recording, since when, by whose words, `(no hooked app running)`; or off and what to do. */
+	/** The recording line: whose runs are kept, and `(no hooked app running)`. */
 	recording: string;
 	/** `store capture: on`, or off and why. */
 	storeCapture: string;
@@ -369,43 +374,27 @@ export interface ProjectSpending {
 		/** Runs `gbench run` started. */
 		recordings: number;
 	};
+	/** What experiments' replays had cost before a cap was first set: in their own cost, in no count of the cap; absent at $0. */
+	before?: number;
 	/** The cap less what is spent; 0 at most. */
 	left: number;
 	/** When `gbench purge --all` last counted the spend from nothing again, after the cap's `since`; absent while none did. */
 	countedFrom?: string;
 }
 
-/** Whether a checkout records (recording#D1): its own switch, off by default; also what its capture hook keeps. */
+/** What the project's bench keeps while it runs: every run (`on`, always), and its capture hooks' errors. */
 export interface RecordingSwitch {
 	on: boolean;
-	/** The open recording's id and start; absent when off. */
+	/** Since when this bench keeps them. */
 	id?: number;
 	since?: string;
-	/** T101: the capture hooks' errors since the recording began (all kept, when off): how many, the first and the last
+	/** T101: the capture hooks' errors since the bench before this one stopped: how many, the first and the last
 	 * one's words, each `<where in the hook> in <graph>: <error>` (L-d). */
 	hookErrors?: { count: number; first: string; last: string };
 	/** The errors an older hook wrote (before an upgrade, the build loaded now `before`): folded, never counted as now's. */
 	hookErrorsEarlier?: { count: number; last: string; before: string };
 }
 
-/** A recording (recording#D2): one start-to-stop session of the project, across its graphs, holding the runs started in it. */
-export interface RecordingSummary {
-	id: number;
-	/** `rec <id>`, or `before recordings` for what was kept before recordings existed. */
-	name: string;
-	startedAt: string;
-	/** Absent while it records. */
-	endedAt?: string;
-	live: boolean;
-	runCount: number;
-	graphs: string[];
-	/** The bytes its runs keep in the records (calls, states, captures), approximate. */
-	bytes: number;
-	/** Its runs cut by its stop. */
-	cut: number;
-}
-
-/** A run as the poll and the selector list it (recording#D7): stored fields only. */
 /** Where a run's code was, when the project's runs come from several checkouts. */
 export interface RunCode {
 	/** `fixes@1a2b3c4`, `+` after a commit with changes of its own; the part that is known. */
@@ -544,6 +533,8 @@ export interface AgentServerState {
 	attachedBy?: "argument" | "probe" | "attach";
 	/** Whose it is, while several checkouts use the bench: the branch, or the short commit when detached. */
 	checkout?: { name: string; folder: string };
+	/** Of the app's own entry, `up` as long as it has runs: whether a hooked process of its checkout runs now. */
+	isAppRunning?: boolean;
 	graphs: GraphState[];
 }
 
@@ -1988,6 +1979,7 @@ export * from "./decision";
 export * from "./experiment";
 export * from "./experiment-file";
 export * from "./experiments-overview";
+export * from "./id-said";
 export * from "./path-changes";
 export * from "./range";
 export * from "./range-nothing";

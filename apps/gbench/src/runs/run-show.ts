@@ -36,6 +36,7 @@ type VerbHandler = VerbHandlerOf<Records>;
 import { CHARS_PER_TOKEN, SHOW_MAX_DEFAULT } from "../lib/answer-cap";
 import { codeWords } from "../lib/code-words";
 import { gbenchLine } from "../lib/command-lines";
+import { isRangeAddress } from "../lib/local-range";
 import { localTimeText } from "../lib/local-time";
 import { isHookRun, type RunFacts, type RunRow } from "../records";
 import {
@@ -46,7 +47,7 @@ import {
 } from "./consts";
 import { type FolderRuns, folderRunsOf } from "./folder-runs";
 import { firstRunLineOf, skeletonFileOf } from "./next-lines";
-import { isRangeAddress, showRange } from "./range-show";
+import { showRange } from "./range-show";
 import { configHashOf } from "./run-labels";
 import { BLANK_THREAD_WHY, isBlankThread, runAddressOf } from "./run-names";
 import { outerRunOf, parentCallOf, runParentOf } from "./run-nesting";

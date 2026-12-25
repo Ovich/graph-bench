@@ -350,17 +350,6 @@ export async function runFeed(
 	];
 	let failed = 0;
 	try {
-		// recording#D1: the bench keeps nothing while it does not record; the feed records, as an agent told to would
-		for (const place of places) {
-			const record = Bun.spawnSync([...place.gbench, "record", "on"], {
-				cwd: place.cwd,
-				env: place.env,
-				windowsHide: true,
-			});
-			console.log(
-				`${record.exitCode === 0 ? "ok  " : "FAIL"} record on -> exit ${record.exitCode}`,
-			);
-		}
 		// a first run of a graph has no price yet: it goes only under a cap; the stand-in charges nothing real
 		for (const place of places)
 			Bun.spawnSync(

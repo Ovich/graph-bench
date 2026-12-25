@@ -168,7 +168,7 @@ export function GraphScreen(props: {
 							sum={sum}
 							place={place}
 							unseen={runs.filter(({ nothing }) => nothing).length}
-							storeNodes={picked.storeNodes}
+							storeStarts={picked.storeStarts}
 							onOpenIn={(view, node) =>
 								props.onOpenIn(view, `${graphId} › ${stepWordsIn(view, node)}`)
 							}

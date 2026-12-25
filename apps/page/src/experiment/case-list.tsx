@@ -2,7 +2,6 @@
 // case a grid of its own under one band of the criteria's names (prototype cases-band); which are shown and in what order,
 // on one line. While replays and answers come in nothing moves.
 import type {
-	CaseStand,
 	CaseSummary,
 	OverviewExperiment,
 	OverviewVersion,
@@ -26,26 +25,20 @@ import { Explained } from "../lib/explained";
 import { FactsTip } from "../lib/facts-tip";
 import { CaseCover, casesIn, type Stands, standWords } from "./case-cover";
 import {
-	AS_RECORDED,
+	AS_LISTED,
 	type CaseFilter,
 	type CaseOrder,
 	casesInOrder,
 	choicesOf,
 	EVERY_PAIR,
-	firstOrderOf,
 	isUnderWay,
 	pairsKept,
 	readingsOf,
 	sameFilter,
 } from "./case-filters";
-import { CaseGrid } from "./case-grid";
-import {
-	type CaseGroup,
-	GroupBand,
-	inGroups,
-	UntriedGroup,
-} from "./case-groups";
+import { CaseGrid, UntriedCaseRow } from "./case-grid";
 import { CriterionName, identifierOf, pieceWidthOf } from "./criterion-name";
+import { casesWithNoRun, NO_RUN, standsOnRuns } from "./listed-cases";
 import { deltaTipOf } from "./mark-tips";
 import { PICKED, replayNameOf } from "./pair-answer";
 import {
@@ -127,7 +120,7 @@ function ShowPick(props: {
 	);
 }
 
-/** What the cases go by: as recorded, a question's paired difference, how far their own samples spread, or name; and which
+/** What the cases go by: the experiment's list, a question's paired difference, how far their own samples spread, or name; and which
  * end first. While answers come in, only what none of them changes. */
 function OrderPick({
 	choice: { order, isUnderWay: isMoving, onOrder },
@@ -143,7 +136,7 @@ function OrderPick({
 		? []
 		: [...new Set(cases.flatMap((each) => each.deltas.map((d) => d.reading)))];
 	const choices: { choice: CaseOrder["by"]; words: string }[] = [
-		{ choice: AS_RECORDED.by, words: "recorded" },
+		{ choice: AS_LISTED.by, words: "list" },
 		...(isMoving
 			? []
 			: [
@@ -188,11 +181,58 @@ export interface CaseChoice {
 	order: CaseOrder;
 	/** Replays or answers are still to come. */
 	isUnderWay: boolean;
-	/** The pairs kept, grouped by case, in that order, under how far each case is. */
-	groups: CaseGroup[];
-	onFilter: (filter: CaseFilter, order?: CaseOrder) => void;
+	/** The cases with a pair kept, in that order, and in their places among them those nothing was asked of. */
+	listed: CaseListed[];
+	onFilter: (filter: CaseFilter) => void;
 	onOrder: (order: CaseOrder) => void;
 }
+
+/** A case as it is listed: with its pairs, or in one line where nothing was asked of it, or no run fills it yet. */
+export interface CaseListed {
+	name: string;
+	rows: readonly PairRow[];
+	untried?: UntriedCase;
+	hasNoRun?: true;
+}
+
+/** The names of all of them in this order: the experiment's own list; one that isn't in it, after it. By what was answered, a
+ * case nothing was asked of goes last. */
+function namesInOrder(
+	order: CaseOrder,
+	cases: CaseSummary[],
+	untried: readonly { case: string }[],
+	every: OverviewExperiment["everyCase"],
+): string[] {
+	const unasked = untried.map(
+		({ case: name }): CaseSummary => ({
+			case: name,
+			pairs: 0,
+			deltas: [],
+			spread: { value: 0 },
+			unstable: false,
+		}),
+	);
+	const placeOf = new Map(every.map((each, at) => [each.case, at]));
+	const all = [...cases, ...unasked].sort(
+		(one, other) =>
+			(placeOf.get(one.case) ?? every.length) -
+			(placeOf.get(other.case) ?? every.length),
+	);
+	const isOfAll = "listed" in order.by || "name" in order.by;
+	return (
+		isOfAll
+			? casesInOrder(all, order)
+			: [
+					...casesInOrder(
+						all.filter((each) => !unasked.includes(each)),
+						order,
+					),
+					...all.filter((each) => unasked.includes(each)),
+				]
+	).map((each) => each.case);
+}
+
+const NO_CASE: OverviewExperiment["everyCase"] = [];
 
 /** The choice for one version's pairs, each time it is opened anew. */
 export function useCaseChoice(
@@ -200,23 +240,16 @@ export function useCaseChoice(
 	of: string,
 	pairs: readonly PairRow[],
 	cases: CaseSummary[],
-	/** The question a version is told by: its cases go by it at first. */
-	mainQuestion?: string,
-	/** The cases the line at work runs. */
-	inRound?: readonly string[],
-	/** Where the version stands on each case. */
-	standsByCase?: ReadonlyMap<string, CaseStand>,
-	/** The original's: one list, a case come since it was opened at its end (runs-cases-waves#D36). */
-	isOriginal = false,
+	/** The experiment's other cases: nothing of them was asked of the version. */
+	untried?: readonly UntriedCase[],
+	/** Every case of the experiment, in the order of its list. */
+	every: OverviewExperiment["everyCase"] = NO_CASE,
 ): CaseChoice {
-	/** What it was opened with: its first order, and the places that order gave each case; no answer that comes in moves one. */
+	/** The places its order gave each case: no answer that comes in, and no wave, moves one. */
 	const opened = useRef<{
 		of: string;
 		nth: number;
-		first?: CaseOrder;
 		ranks?: { of: string; at: Map<string, number> };
-		/** Those of the last round seen: first while it runs, and where they are when it ends. */
-		round?: readonly string[];
 	}>({ of, nth: 0 });
 	if (opened.current.of !== of)
 		opened.current = { of, nth: opened.current.nth + 1 };
@@ -227,59 +260,74 @@ export function useCaseChoice(
 		order?: CaseOrder;
 	}>({ nth });
 	const held = chosen.nth === nth ? chosen : { nth };
-	const { filter = EVERY_PAIR } = held;
+	const { filter = EVERY_PAIR, order = AS_LISTED } = held;
 	const underWay = isUnderWay(pairs);
-	if (cases.length)
-		opened.current.first ??= underWay
-			? AS_RECORDED
-			: firstOrderOf(cases, mainQuestion);
-	const order = held.order ?? opened.current.first ?? AS_RECORDED;
 	const byOrder = JSON.stringify(order);
-	if (cases.length && opened.current.ranks?.of !== byOrder)
+	const rest = useMemo(
+		() =>
+			untried ??
+			// of the original, once some are asked for, those no line asked for yet
+			(pairs.length
+				? cases.filter(
+						({ case: name }) => !pairs.some((row) => row.case === name),
+					)
+				: []),
+		[untried, pairs, cases],
+	);
+	/** Of the list, those the version's own read says nothing of: no run fills them yet, or it isn't read yet. */
+	const others = useMemo(() => {
+		const known = new Set([...cases, ...rest].map((each) => each.case));
+		return every.filter((each) => !known.has(each.case));
+	}, [every, cases, rest]);
+	if (
+		cases.length + rest.length + others.length &&
+		opened.current.ranks?.of !== byOrder
+	)
 		opened.current.ranks = {
 			of: byOrder,
 			at: new Map(
-				casesInOrder(cases, order).map((each, at) => [each.case, at]),
+				namesInOrder(
+					order,
+					cases.filter((each) => !rest.includes(each)),
+					[...rest, ...others],
+					every,
+				).map((name, at) => [name, at]),
 			),
 		};
 	const ranks = opened.current.ranks?.at;
-	if (inRound?.length) opened.current.round = inRound;
-	const { round } = opened.current;
-	const groups = useMemo((): CaseGroup[] => {
+	const listed = useMemo((): CaseListed[] => {
 		const kept: Map<string, PairRow[]> = Map.groupBy(
 			pairsKept(filter, pairs, cases),
 			(row) => row.case,
 		);
-		// played, and none of them replayed yet
+		// they have their run, and none of them is replayed yet
 		if (!pairs.length) for (const { case: name } of cases) kept.set(name, []);
-		const rankOf = (name: string) => {
-			// come since it was opened: after those there
-			const rank = ranks?.get(name) ?? ranks?.size ?? 0;
-			return isOriginal || !round?.includes(name)
-				? rank
-				: rank - (cases.length + 1);
-		};
-		const byCase = [...kept].sort(
-			([one], [other]) => rankOf(one) - rankOf(other),
-		);
-		return isOriginal
-			? [{ byCase }]
-			: inGroups(byCase, pairs, inRound, standsByCase);
-	}, [pairs, filter, cases, ranks, round, inRound, standsByCase, isOriginal]);
+		// come since it was opened: after those there
+		const rankOf = ({ name }: CaseListed) =>
+			ranks?.get(name) ?? ranks?.size ?? 0;
+		return [
+			...[...kept].map(([name, rows]): CaseListed => ({ name, rows })),
+			...("all" in filter ? rest : []).map(
+				(each): CaseListed => ({ name: each.case, rows: [], untried: each }),
+			),
+			...("all" in filter ? casesWithNoRun({ everyCase: others }) : []).map(
+				(each): CaseListed => ({
+					name: each.case,
+					rows: [],
+					hasNoRun: true,
+				}),
+			),
+		].sort((one, other) => rankOf(one) - rankOf(other));
+	}, [pairs, filter, cases, ranks, rest, others]);
 	const choose = (more: { filter?: CaseFilter; order?: CaseOrder }) =>
 		setChosen({ ...held, ...more });
 	return {
 		filter,
 		order,
 		isUnderWay: underWay,
-		groups,
-		onFilter: (next, by) =>
-			choose({ filter: next, ...(by && !underWay ? { order: by } : {}) }),
-		onOrder: (next) => {
-			// an order asked for holds for every case, those just run too
-			opened.current.round = undefined;
-			choose({ order: next });
-		},
+		listed,
+		onFilter: (next) => choose({ filter: next }),
+		onOrder: (next) => choose({ order: next }),
 	};
 }
 
@@ -396,25 +444,31 @@ const countedWordsOf = (
 		...(picked ? [ofThemPicked(picked, cases)] : []),
 	].join(", ");
 
-/** `8 judged, 2 of them picked · 4 not tried by v1`; judged on every case, their count alone. */
+/** `8 judged, 2 of them picked · 4 not tried by v1`; judged on every case that has a run, their count alone. */
 function CountWords(props: {
+	/** On the cases that have a run. */
 	stands: Stands;
 	version: string;
 	/** What is said once every case is judged. */
 	whole: string;
 	picked: number;
+	/** What a verdict counts those judged as: cases of one thread once. */
+	threads: number;
 	onUntried: () => void;
 }) {
-	const { stands, version, picked } = props;
+	const { stands, version, picked, threads } = props;
 	const judged = casesIn(stands, "judged");
 	if (judged === stands.length) return props.whole;
+	const isStillCounted = (
+		["in this wave", "replayed", "not judged"] as const
+	).some((stand) => stands.includes(stand));
 	const counted = (
 		["judged", "in this wave", "replayed", "not judged"] as const
 	).flatMap((stand) => {
 		const count = casesIn(stands, stand);
 		return count
 			? [
-					`${count} ${standWords(stand, version)}${stand === "judged" && picked && !stands.includes("in this wave") && !stands.includes("replayed") ? `, ${ofThemPicked(picked, judged)}` : ""}`,
+					`${count} ${standWords(stand, version)}${stand === "judged" && !isStillCounted && threads < judged ? `, counted as ${threads}` : ""}${stand === "judged" && picked && !stands.includes("in this wave") && !stands.includes("replayed") ? `, ${ofThemPicked(picked, judged)}` : ""}`,
 				]
 			: [];
 	});
@@ -449,19 +503,15 @@ export function CaseList(props: {
 	cases: CaseSummary[];
 	/** The threads the cases come from: what a verdict counts. */
 	threads: number;
-	/** The experiment's other cases: in no count, no order and no filter of these. */
-	untried?: readonly UntriedCase[] | undefined;
 	/** The cases the line at work runs. */
 	inRound?: readonly string[] | undefined;
 	/** Where the version stands on every case of the experiment, and which cases those are. */
 	stands?: OverviewVersion["stands"];
-	everyCase?: OverviewExperiment["everyCase"];
+	everyCase: OverviewExperiment["everyCase"];
 	/** Under the head, what could be run next. */
 	offer?: ReactNode;
 	/** What the judges said of them is of a rubric changed since. */
 	isOnEarlierRubric?: boolean;
-	/** Conversations being played, not cases yet. */
-	playing?: number | undefined;
 	/** Of the original before any replay: how many each case will have, their rows in their places already. */
 	replaysToCome?: number;
 	a: string;
@@ -478,8 +528,18 @@ export function CaseList(props: {
 	onPair: (pair: string) => void;
 }) {
 	const { pairs, a, b, cases, shown } = props;
-	const { order, groups, filter } = props.choice;
-	const { stands } = props;
+	const { order, listed } = props.choice;
+	const { stands, everyCase } = props;
+	const showsOf = useMemo(
+		() => new Map(everyCase.map((each) => [each.case, each.shows])),
+		[everyCase],
+	);
+	const runOf = useMemo(
+		() => new Map(everyCase.map((each) => [each.case, each.run])),
+		[everyCase],
+	);
+	const noRun = casesWithNoRun({ everyCase }).length;
+	const hasRuns = cases.length + pairs.length > 0;
 	const list = useRef<HTMLDivElement>(null);
 	const bandBox = useRef<HTMLDivElement>(null);
 	const isOriginal = a === b;
@@ -512,17 +572,12 @@ export function CaseList(props: {
 		[pairs, now, a, b, inRound],
 	);
 	const places = useMemo(() => replayPlacesOf(pairs), [pairs]);
-	// the original's own list holds every case from the moment it is played; once replays are asked, those left out are its rest
-	const untried = isOriginal
-		? !pairs.length
-			? []
-			: cases.filter(
-					({ case: name }) => !pairs.some((row) => row.case === name),
-				)
-		: (props.untried ?? []);
 	const picked = cases.filter((each) => each.picked);
 	const first = Math.max(
-		nameWidthOf([...cases, ...untried].map((each) => each.case)) +
+		nameWidthOf([
+			...cases.map((each) => each.case),
+			...listed.map(({ name }) => name),
+		]) +
 			(picked.length ? PICKED_WORD : 0) +
 			(props.disputed.length ? DISPUTED_WORD : 0),
 		leadWidthOf(a, b),
@@ -547,7 +602,7 @@ export function CaseList(props: {
 		? undefined
 		: "delta" in order.by
 			? order.by.delta
-			: "recorded" in order.by
+			: "listed" in order.by
 				? props.mainQuestion
 				: undefined;
 	const counted = pairs.filter((row) => !row.onLaterRubric);
@@ -557,7 +612,6 @@ export function CaseList(props: {
 	const laterCount = pairs.length
 		? new Set(pairs.map((row) => row.case)).size - caseCount
 		: 0;
-	const hasUntried = untried.length > 0 && "all" in filter;
 	return (
 		<section
 			data-component="NodeCases"
@@ -572,9 +626,6 @@ export function CaseList(props: {
 					"--wide": `${casesWide(first, leasts)}px`,
 					"--first": `${first}px`,
 					"--delta": `${DELTA}px`,
-					"--rows": pairs.length
-						? Math.ceil(counted.length / Math.max(1, caseCount))
-						: Math.ceil((props.replaysToCome ?? 0) / 2),
 				} as CSSProperties
 			}
 		>
@@ -588,7 +639,7 @@ export function CaseList(props: {
 								facts={[
 									{
 										name: "units",
-										says: "A case is a recorded run, replayed several times. Cases of one thread, or with the same input, count once in a result.",
+										says: "A case is one input to your graph, by its name in the experiment's file, and the run that fills it, replayed several times. Cases of one thread, or with the same input, count once in a result.",
 									},
 									{
 										name: "a row",
@@ -604,26 +655,24 @@ export function CaseList(props: {
 					</Explained>
 				</h3>
 				{stands && (
-					<CaseCover
-						version={b}
-						stands={stands}
-						cases={props.everyCase}
-						isLarge
-					/>
+					<CaseCover version={b} stands={stands} cases={everyCase} isLarge />
 				)}
 				<span className="xp-faint">
-					<CountWords
-						stands={stands ?? []}
-						version={b}
-						whole={`${countedWordsOf(caseCount, picked.length, props.threads)}${replaysWordsOf(counted)}`}
-						picked={picked.length}
-						onUntried={() =>
-							list.current
-								?.querySelector('[data-stand="not tried"]')
-								?.scrollIntoView({ block: "start", behavior: "smooth" })
-						}
-					/>
-					{props.playing ? `, ${props.playing} running` : ""}
+					{hasRuns && (
+						<CountWords
+							stands={stands ? standsOnRuns(stands, everyCase) : []}
+							version={b}
+							whole={`${countedWordsOf(caseCount, picked.length, props.threads)}${replaysWordsOf(counted)}`}
+							picked={picked.length}
+							threads={props.threads}
+							onUntried={() =>
+								list.current
+									?.querySelector('[data-component="UntriedCase"]')
+									?.scrollIntoView({ block: "center", behavior: "smooth" })
+							}
+						/>
+					)}
+					{noRun > 0 && `${hasRuns ? " · " : ""}${noRun} with ${NO_RUN}`}
 					{laterCount > 0 && ` · ${laterCount} more ${ON_LATER_RUBRIC}`}
 				</span>
 				{props.isOnEarlierRubric && <EarlierRubricTag />}
@@ -655,20 +704,22 @@ export function CaseList(props: {
 					/>
 				)}
 				<div className="plist" data-component="CasePick" ref={list}>
-					{/* one list: a case that goes to another group is moved there, not drawn anew at a guessed height */}
-					{groups.flatMap(({ stand, byCase }) => [
-						stand && (
-							<GroupBand
-								key={`band: ${stand}`}
-								stand={stand}
-								version={b}
-								count={byCase.length}
+					{listed.map(({ name, rows, untried, hasNoRun }) =>
+						untried || hasNoRun ? (
+							<UntriedCaseRow
+								key={name}
+								name={name}
+								shows={showsOf.get(name)}
+								run={runOf.get(name)}
+								recorded={untried?.recorded}
+								hasNoRun={hasNoRun}
 							/>
-						),
-						...byCase.map(([name, rows]) => (
+						) : (
 							<CaseGrid
 								key={name}
 								name={name}
+								shows={showsOf.get(name)}
+								run={runOf.get(name)}
 								rows={rows}
 								summary={summaryOf.get(name)}
 								deltaOn={deltaOn}
@@ -677,14 +728,13 @@ export function CaseList(props: {
 								standings={standings}
 								places={places}
 								replaysToCome={rows.length ? 0 : (props.replaysToCome ?? 0)}
-								isInRound={stand === "in this wave"}
+								isInRound={!isOriginal && inRound?.includes(name) === true}
 								isDisputed={props.disputed.includes(name)}
 								{...(rows.some(({ id }) => id === shown) ? { shown } : {})}
 								onPair={props.onPair}
 							/>
-						)),
-					])}
-					{hasUntried && <UntriedGroup version={b} untried={untried} />}
+						),
+					)}
 				</div>
 				<SidewaysBar of={list} />
 			</div>

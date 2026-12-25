@@ -52,7 +52,6 @@ From your LangGraph project's folder:
 
 ```sh
 gbench http://localhost:2024   # attach your running Agent Server, print the page's address
-gbench record on               # keep the runs from now on
 gbench run <graph> --input '@example'
 gbench show <graph>/@last      # that run: its steps, its model calls, its cost
 gbench doctor                  # check the servers and the bench
@@ -74,14 +73,14 @@ gbench finish                        # end it, and write the report
 
 ## An app with no Agent Server
 
-An app that runs its graphs in its own Node or Python process, with no `langgraph.json`, is read from its model calls. `gbench capture on`, in the app's folder, prints how to start the app with the hook loaded (Node) or, once you say yes, writes the `.pth` into its virtual environment (Python); then `gbench record on`, and each invoke appears as a run. For a Node app, `gbench record <your app's command>` does both in one line. Pass `{ metadata: { graph_id: "<name>" } }` when you invoke a graph to name it; unnamed runs show under `app`. Bun processes are not supported yet.
+An app that runs its graphs in its own Node or Python process, with no `langgraph.json`, is read from its model calls. `gbench capture on`, in the app's folder, prints how to start the app with the hook loaded (Node) or, once you say yes, writes the `.pth` into its virtual environment (Python); each invoke then appears as a run. For a Node app, `gbench record <your app's command>` does both in one line. Pass `{ metadata: { graph_id: "<name>" } }` when you invoke a graph to name it; unnamed runs show under `app`. Bun processes are not supported yet.
 
 ## What capture records
 
 By default the bench records nothing of your model calls: it reads what the Agent Server's API and streams give, which never carry a call's tools, `tool_choice`, thinking or effort. **Capture** is the opt-in that adds the exact calls. It is off until you run `gbench capture on` in your project's folder, which shows what it will write and asks yes or no first.
 
 - **What is captured**: the full request and response bodies of every model call your server makes (prompts, tool definitions, answers), their timing, and the thread, run, step and task each belongs to.
-- **The store, for JavaScript graphs**: while recording is on, the same hook also keeps each graph call's input, configuration and output, and what it read and wrote in the LangGraph store, so a whole graph can be replayed on a private copy of it.
+- **The store, for JavaScript graphs**: the same hook also keeps each graph call's input, configuration and output, and what it read and wrote in the LangGraph store, so a whole graph can be replayed on a private copy of it.
 - **How**: a small hook (a Node `--import` file, or a Python `.pth` file in the project's virtual environment) loaded into the Agent Server's own process. It is inert unless the variable `GBENCH_CAPTURE_DIR` is set in that process (the Python `.pth` file is read by every process of that virtual environment, tests and a REPL included, but the hook then decides when the HTTP library is imported, and does nothing while the variable is unset), which `gbench capture on` writes into the server's env file: so it covers the server you start with that file and the child processes that inherit the variable, and nothing else on your machine.
 - **Where**: JSON lines under `~/.graph-bench/projects/<hash>/capture/`, one file per process and UTC day, then into the project's records in `~/.graph-bench/projects/<hash>/records.sqlite`, on this machine (one project for every checkout of a repository).
 - **What is redacted**: every request and response header outside this list has its value replaced by `[redacted]` before anything is written, so an API key in a header never reaches a file: `content-type`, `content-length`, `accept`, `accept-encoding`, `anthropic-version`, `anthropic-beta`, `user-agent`, `x-stainless-*`, and on a response `content-encoding`, `request-id`. In a graph call's configuration and output, what looks like a secret (a token, a password, an API key) is left out too. **Bodies are not redacted**: whatever your prompts contain, they are stored as sent, and so are a graph call's input and the store's values.

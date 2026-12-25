@@ -70,6 +70,7 @@ export type { HandedOut } from "./judge-turns";
 export {
 	aloneRowsOf,
 	answersByPair,
+	judgedTakenOut,
 	ordersOf,
 	pairAnswersOf,
 	pairRowsOf,
@@ -153,7 +154,9 @@ export const Compare = {
 			{ ...askedOf(experiment, of), cases: names },
 			0,
 		);
-		const { threads } = Cases.countedOf(Cases.named(records, names));
+		const { threads } = Cases.countedOf(
+			Cases.named(records, experiment.n, names),
+		);
 		return { ...bar, conversations: threads };
 	},
 	/** A comparison's answers read on some of its pairs alone. */

@@ -143,12 +143,18 @@ function OverviewScreen(props: ScreenProps & { place?: ExperimentPlace }) {
 			comparisons.some(({ n }) => n === place.comparison),
 		) ?? experiments.find(({ n }) => n === place.experiment);
 	if (!experiment && !isFresh) return loading;
+	const [newest] = experiments;
 	return experiment ? (
 		<ExperimentPage
 			key={experiment.n}
 			experiment={experiment}
 			place={place}
 			liveSeq={answered.current?.at ?? 0}
+			next={
+				newest && experiment.phase !== "running" && newest.n > experiment.n
+					? newest
+					: undefined
+			}
 			onAddress={onLab}
 		/>
 	) : (

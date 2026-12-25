@@ -1,4 +1,4 @@
-// One case, a grid of its own: whose conversation it is of; its name and its paired difference on one line, what was said
+// One case, a grid of its own: what it should show; its name and its paired difference on one line, what came in
 // there under it; then its pairs, each answer under
 // the criterion's name in the one band over all the cases (`CasesBand`). Every case is on the same tracks, so they line up
 // down the page. A cell says how
@@ -13,7 +13,8 @@ import { memo } from "react";
 import { Explained } from "../lib/explained";
 import { UnderscoreBreaks } from "../lib/underscore-breaks";
 import { deltaOf, deltaWords } from "./case-filters";
-import { CaseConversation, CaseSaid } from "./case-recorded";
+import { CaseRun, CaseSaid, CaseTitle, isSaidUnder } from "./case-recorded";
+import { NO_RUN } from "./listed-cases";
 import {
 	DISAGREED_TIP,
 	deltaTipOf,
@@ -111,13 +112,19 @@ function Cell(props: {
 	);
 }
 
-/** A case a version was not tried on: one line, nothing to press. */
+/** A case a version was not tried on, or one no run fills yet: one line, nothing to press. */
 export function UntriedCaseRow(props: {
 	name: string;
+	shows?: string | undefined;
 	recorded?: CaseRecorded | undefined;
+	run?: string | undefined;
+	hasNoRun?: boolean;
 }) {
 	const { name, recorded } = props;
-	const whose = recorded?.title ?? (recorded && `“${recorded.opens}”`);
+	const told =
+		props.shows ??
+		recorded?.title ??
+		(recorded ? `“${recorded.opens}”` : undefined);
 	return (
 		<div
 			className="xp-case untried"
@@ -131,16 +138,35 @@ export function UntriedCaseRow(props: {
 					</code>
 				</span>
 				<span className="untried-words">
-					<span title={whose}>{whose}</span>
-					<span>not replayed, not judged</span>
+					<span title={told}>{told}</span>
+					<span>{props.hasNoRun ? NO_RUN : "not replayed, not judged"}</span>
+					{props.run && <CaseRun run={props.run} />}
 				</span>
 			</div>
 		</div>
 	);
 }
 
+/** How high a case is, in px, by its lines and the 4 between them: the room it holds while it is out of sight and not
+ * drawn, so that nothing under it moves once it is. */
+const heightOf = (lines: {
+	hasTitle: boolean;
+	hasHead: boolean;
+	isSaid: boolean;
+	rows: number;
+}): number =>
+	(lines.hasTitle ? 24 : 0) +
+	(lines.hasHead ? 28 : 0) +
+	(lines.isSaid ? 20 : 0) +
+	lines.rows * 28 -
+	4;
+
 export const CaseGrid = memo(function CaseGrid(props: {
 	name: string;
+	/** What it should show, by the experiment's file. */
+	shows?: string | undefined;
+	/** The run it is an input of. */
+	run?: string | undefined;
 	rows: readonly PairRow[];
 	summary?: CaseSummary;
 	/** The criterion its paired difference is on. */
@@ -161,22 +187,33 @@ export const CaseGrid = memo(function CaseGrid(props: {
 	shown?: string;
 	onPair: (pair: string) => void;
 }) {
-	const { name, rows, summary, a, b, replaysToCome = 0 } = props;
+	const { name, shows, rows, summary, a, b, replaysToCome = 0 } = props;
 	const recorded = summary?.recorded;
+	const hasHead = rows.length > 0 || replaysToCome > 0 || !recorded || shows;
 	return (
 		<section
 			className={props.isInRound ? "xp-case in-round" : "xp-case"}
 			aria-label={name}
 			data-component="CaseGrid"
 			data-case={name}
+			style={{
+				containIntrinsicHeight: `auto ${heightOf({
+					hasTitle: recorded !== undefined,
+					hasHead: Boolean(hasHead),
+					isSaid: recorded !== undefined && isSaidUnder(recorded, shows),
+					rows: rows.length || twoByTwo(replaysToCome).length,
+				})}px`,
+			}}
 		>
 			{recorded && (
-				<CaseConversation
+				<CaseTitle
+					shows={shows}
 					recorded={recorded}
+					run={props.run}
 					isToReplay={!rows.length && !replaysToCome}
 				/>
 			)}
-			{(rows.length > 0 || replaysToCome > 0 || !recorded) && (
+			{hasHead && (
 				<div className="xp-case-head">
 					<span className="pid">
 						<code>
@@ -206,6 +243,7 @@ export const CaseGrid = memo(function CaseGrid(props: {
 			)}
 			{recorded && (
 				<CaseSaid
+					shows={shows}
 					recorded={recorded}
 					onPress={() => rows[0] && props.onPair(rows[0].id)}
 				/>

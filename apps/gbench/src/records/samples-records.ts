@@ -261,6 +261,13 @@ export function sampleReadsOf(database: Database) {
 						"SELECT TOTAL(cost) AS dollars FROM samples WHERE at >= ?",
 					)
 					.get(since)?.dollars ?? 0,
+			/** Dollars those made before it cost. */
+			spentBefore: (at: string): number =>
+				database
+					.query<{ dollars: number }, [string]>(
+						"SELECT TOTAL(cost) AS dollars FROM samples WHERE at < ?",
+					)
+					.get(at)?.dollars ?? 0,
 		},
 	};
 }

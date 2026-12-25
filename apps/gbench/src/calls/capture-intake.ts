@@ -307,15 +307,6 @@ function readCaptureFiles(
 	const files = captureFilesIn(options.folder);
 	const roots = new Set<string>();
 	const ended = new Map<string, RootEnd>();
-	// read when a call is there to keep: most ticks read no new line (T19)
-	let cutoff: string | undefined;
-	const cutoffNow = () => {
-		cutoff ??= new Date(
-			(options.clock ?? (() => new Date()))().getTime() -
-				retentionDaysOf(options.folder) * 86_400_000,
-		).toISOString();
-		return cutoff;
-	};
 	let kept = 0;
 	for (const name of files) {
 		const path = join(options.folder, name);
@@ -346,7 +337,6 @@ function readCaptureFiles(
 			return purged;
 		};
 		const keep = (call: CapturedCallCreation) => {
-			if (call.startedAt < cutoffNow()) return;
 			purged ??= records.captured.purgedOfFile(name);
 			if (purged.has(call.id) || !records.captured.add(call)) return;
 			kept++;
@@ -436,7 +426,8 @@ function readCaptureFiles(
 	return kept;
 }
 
-/** Retention at the instance's start (capture-hook#D14, D34d): the calls and the files wholly older than the folder's days are deleted. */
+/** Retention at the instance's start (capture-hook#D14, D34d): the calls and the files wholly older than the folder's days
+ * are deleted, never a file whose lines are not all in the records: an app may have run while no bench did. */
 function applyRetention(
 	records: Records,
 	options: CaptureIntakeOptions,
@@ -447,7 +438,16 @@ function applyRetention(
 	);
 	const files = removeCaptureFiles(
 		options.folder,
-		{ kind: "written-before", epochMs: cutoff.getTime() },
+		{
+			kind: "written-before",
+			epochMs: cutoff.getTime(),
+			isRead: (name) =>
+				lastReads
+					.get(`${records.project.recordsFolder}\n${name}`)
+					?.startsWith(
+						`${sizeOf(join(options.folder, name))}:${records.captured.fileOffset(name)}:`,
+					) === true,
+		},
 		options.isGone ?? pidIsGone,
 	);
 	for (const name of files.removed) records.captured.forgetFile(name);
@@ -460,11 +460,10 @@ function applyRetention(
 	return records.captured.removeStartedBefore(cutoff.toISOString());
 }
 
-/** Applies the retention, then reads the capture folder now and every second until stopped. */
+/** Reads the capture folder now, then applies the retention, then reads it every second until stopped. */
 function startCaptureIntake(records: Records, options: CaptureIntakeOptions) {
-	// the folder is made by what first writes into it: the hook, or the record switch's flag
+	// the folder is made by what first writes into it: the hook, or its settings
 	started.set(options.folder, options);
-	applyRetention(records, options);
 	// T151: the calls an intake before V3-17 cut, their done in the kept file, completed once before the first read
 	completeCutCalls(records, {
 		folder: options.folder,
@@ -485,6 +484,7 @@ function startCaptureIntake(records: Records, options: CaptureIntakeOptions) {
 		}
 	};
 	tick();
+	applyRetention(records, options);
 	const timer = setInterval(tick, CAPTURE_INTAKE_EVERY_MS);
 	return { stop: () => clearInterval(timer), tick };
 }

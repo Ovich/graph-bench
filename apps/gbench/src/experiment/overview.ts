@@ -1,5 +1,6 @@
 // The experiments as the page and the index list them: each with its versions, their results against the original, how far
 // the one under way is, and its best version so far. Worked out from the records alone: no reader, judge or git runs here.
+import { dirname } from "node:path";
 import {
 	type Decision,
 	type ExperimentLine,
@@ -14,16 +15,18 @@ import {
 	standingWordOf,
 	type VersionStop,
 } from "@graph-bench/contracts";
-import { Compare } from "../compare";
+import { Compare, judgedTakenOut } from "../compare";
+import { sameFolderIn } from "../lib/repository";
 import {
 	type ComparisonRecord,
 	type ExperimentRecord,
+	isListedIn,
 	type Records,
 	type RecordsReader,
 	versionNumbersOf,
 } from "../records";
+import { casesShown } from "./cases-listed";
 import { caseStandsOf, partialMarkOf, perCaseOf } from "./cases-tried";
-import { conversationsOf, everyCaseOf } from "./conversations-there";
 import { originalIn, referenceOf, stateOf } from "./experiment-state";
 import { Halts } from "./halts";
 import { heldReplays } from "./held-replays";
@@ -61,7 +64,7 @@ import { yourTurnOf } from "./your-turn";
 /** An experiment as its own tables say it. */
 export type ExperimentShown = Omit<
 	OverviewExperiment,
-	"cases" | "recorded" | "conversations"
+	"cases" | "recorded" | "everyCase"
 >;
 
 const isSelfCheck = ({ setup }: ComparisonRecord) => setup.a === setup.b;
@@ -345,20 +348,18 @@ function endedAs(
 /**
  * The version confirmed, else the one better on most questions to improve, those it is worse on taken off; the newest of
  * two alike. One judged by earlier questions alone is not among them (runs-cases-waves#D9).
- * Each by its last comparison with an answer on every question, up to that one.
+ * Each by its last comparison with an answer on every question, of those given.
  */
 function bestOf(
 	versions: readonly OverviewVersion[],
 	comparisons: readonly OverviewComparison[],
 	questions: ExperimentState["rubric"]["criteria"],
-	upTo: number,
 ): ExperimentLine["best"] {
 	const original = versions.find((each) => each.original)?.name;
 	const onQuestionsNow = versions.filter((each) => !each.earlierQuestions);
 	const read = onQuestionsNow.flatMap(({ name, result, decided }) => {
 		const whole = comparisons.filter(
-			({ n, a, b, isConfirming, verdicts }) =>
-				n <= upTo &&
+			({ a, b, isConfirming, verdicts }) =>
 				a === original &&
 				b === name &&
 				!isConfirming &&
@@ -495,9 +496,11 @@ function experimentShown(
 	const drawn = records.comparisons
 		.of(state.n)
 		.filter((each) => !isSelfCheck(each));
-	const comparisons = comparisonsShown(records, drawn)
-		.map((each) => comparisonShown(records, record, each))
-		.sort((one, other) => other.n - one.n);
+	const shownOf = (its: readonly ComparisonRecord[]) =>
+		comparisonsShown(records, its)
+			.map((each) => comparisonShown(records, record, each))
+			.sort((one, other) => other.n - one.n);
+	const comparisons = shownOf(drawn);
 	const isUnderway = state.phase === "running" && Work.isUnderway(records);
 	const replayed = new Set(
 		heldReplays(records, record).map(({ version }) => version),
@@ -631,6 +634,7 @@ function experimentShown(
 					verdicts.every(({ standing }) => standing === "not judged yet"),
 				);
 			const why = records.versions.get(name)?.why;
+			const takenOut = original ? [] : judgedTakenOut(records, state.n, name);
 			const decided = decidedOn(state, name);
 			const standing = standings[at];
 			const isJudging = standing?.doing === "judging";
@@ -685,6 +689,7 @@ function experimentShown(
 				commit,
 				...(why ? { why } : {}),
 				...(result ? { result: result.n } : {}),
+				...(takenOut.length ? { judgedTakenOut: takenOut } : {}),
 				...(confirmation === undefined ? {} : { confirmation }),
 				...(against === originalName ? {} : { against }),
 				...(result && result.setup.rubric < state.rubrics.length
@@ -742,14 +747,18 @@ function experimentShown(
 	// what is under way changes the best once it is done, never on the way
 	const best = bestOf(
 		versions,
-		comparisons,
+		atWork
+			? shownOf(drawn.filter(({ n }) => n <= Work.before(records)))
+			: comparisons,
 		state.rubric.criteria,
-		atWork ? Work.before(records) : Number.POSITIVE_INFINITY,
 	);
 	const ended = endedAs(records, state);
 	const draw = records.calibrations.of(state.n).at(-1);
-	const toLabel = (draw?.pairs ?? []).filter((pair) =>
-		draw?.criteria.some((each) => pair.labels[each] === undefined),
+	const isListed = isListedIn(record.setup.file.read);
+	const toLabel = (draw?.pairs ?? []).filter(
+		(pair) =>
+			isListed(pair.case) &&
+			draw?.criteria.some((each) => pair.labels[each] === undefined),
 	).length;
 	return {
 		n: state.n,
@@ -822,8 +831,8 @@ function nextToComeOf(
 	return isReady ? versionNumbersOf(records, record).next : undefined;
 }
 
-/** Each with its conversations, which what is recorded moves and no command waits for (AGENTS.md rule 0f). */
-const withConversations = (
+/** Each with its cases and what goes on on it now. */
+const withCases = (
 	records: Records,
 	experiments: readonly ExperimentShown[],
 ): OverviewExperiment[] =>
@@ -832,13 +841,15 @@ const withConversations = (
 		if (!record) return [];
 		const nextToCome = nextToComeOf(records, record);
 		const yourTurn = yourTurnOf(records, record);
-		const there = conversationsOf(records, record);
-		const now = nowDoing(records, record, { ...each, ...there });
+		const now = nowDoing(records, record, each);
 		return [
 			{
 				...each,
-				...there,
-				...everyCaseOf(records, record),
+				checkout: sameFolderIn(
+					dirname(record.setup.file.path),
+					records.project.folder,
+				),
+				...casesShown(records, record),
 				// by their place: shown, a version may go by the experiment's own number
 				versions: each.versions.map((version, at) => {
 					const kept = record.setup.versions[at];
@@ -861,20 +872,17 @@ const withConversations = (
 export const Overview = {
 	/** What goes on on an experiment now, as the page is told it (S40.2). */
 	nowOf: (records: Records, record: ExperimentRecord): NowDoing | undefined =>
-		nowDoing(records, record, {
-			...experimentShown(records, record),
-			...conversationsOf(records, record),
-		}),
+		nowDoing(records, record, experimentShown(records, record)),
 	of: (records: Records): ExperimentsOverview => {
 		const setups = setupsOf(records);
 		return {
-			experiments: withConversations(records, experimentsShown(records)),
+			experiments: withCases(records, experimentsShown(records)),
 			...(setups.length ? { setups } : {}),
 		};
 	},
 	/** G-2: the experiments alone, read from their own tables; the setups apart, their spend read from the records. */
 	experimentsOf: experimentsShown,
-	withConversations,
+	withCases,
 	setupsOf,
 	/** How many lines `of` lists, experiments and setups alike, counted without reading them: the rail's count (D1-11). */
 	lineCount: (records: Records): number =>

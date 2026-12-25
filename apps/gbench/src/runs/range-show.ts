@@ -14,6 +14,7 @@ import {
 import { Cache } from "../cache";
 import { costText } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
+import { bareAddressOf, localRangeOf } from "../lib/local-range";
 import { localTimeText } from "../lib/local-time";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
@@ -22,29 +23,6 @@ import type { Records } from "../records";
 import { rangeOf } from "./range";
 
 const VIEW_FLAGS = ["client", "state", "cost", "cache", "store"] as const;
-
-const bareOf = (typed: string) => typed.replace(/^gbench:\/\/[^/]+\//, "");
-export const isRangeAddress = (typed = ""): boolean =>
-	/^@(today|yesterday|\d)/.test(bareOf(typed));
-
-/** The local day, or the part of it, an address names; undefined for one there is none of. */
-function betweenOf(typed: string) {
-	const [, day = "", from = "00:00", to = "24:00"] =
-		/^@(today|yesterday|\d{4}-\d\d-\d\d)(?:T(\d\d:\d\d)\.\.(\d\d:\d\d))?$/.exec(
-			bareOf(typed),
-		) ?? [];
-	const date = new Date();
-	if (day === "yesterday") date.setDate(date.getDate() - 1);
-	const said = /^\d/.test(day)
-		? day
-		: localTimeText(date.toISOString()).slice(0, 10);
-	const at = (hour: string) => new Date(`${said}T${hour}`);
-	// a 31st of June would be read as July's first
-	const isDay = localTimeText(`${said}T00:00`).startsWith(said);
-	return day && isDay && at(from) < at(to)
-		? { day: said, from: at(from).toISOString(), to: at(to).toISOString() }
-		: undefined;
-}
 
 type CacheNode = RangeViews["cache"]["totals"]["perNode"][number];
 type Tokens = Pick<CacheNode, "share" | "read" | "written" | "plain">;
@@ -130,7 +108,7 @@ export async function showRange(
 	flags: Record<string, string | boolean>,
 	chars: number,
 ): Promise<VerbAnswer> {
-	const between = betweenOf(typed);
+	const between = localRangeOf(typed);
 	const flag = VIEW_FLAGS.find((each) => flags[each] === true);
 	const other = Object.keys(flags).find(
 		(each) => each !== flag && each !== "graph" && each !== "max",
@@ -142,7 +120,7 @@ export async function showRange(
 			"show",
 			between
 				? `a time's runs take --graph <id>, --max and one of ${VIEW_FLAGS.map((each) => `--${each}`).join(", ")}, not --${other} too`
-				: `no time ${bareOf(typed) || "given"}: @today, @yesterday, @2026-12-24 or @2026-12-24T14:00..15:30, in local time`,
+				: `no time ${bareAddressOf(typed) || "given"}: @today, @yesterday, @2026-12-24 or @2026-12-24T14:00..15:30, in local time`,
 			[gbenchLine("show", between ? typed : "@today", ...view)],
 		);
 	const { day, from, to } = between;
@@ -215,7 +193,7 @@ export async function showRange(
 		...said.runs,
 		...(nodes.length ? ["by node:", ...said.nodes] : []),
 		[
-			`${bareOf(typed)}: ${plural(totals.runs, "run")}`,
+			`${bareAddressOf(typed)}: ${plural(totals.runs, "run")}`,
 			...(["failed", "waiting", "running"] as const).flatMap((state) =>
 				totals[state] ? [`${totals[state]} ${state}`] : [],
 			),

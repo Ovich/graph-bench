@@ -5,6 +5,7 @@ import type { Database } from "bun:sqlite";
 import type { RubricCriterion } from "@graph-bench/contracts";
 import { parsesKept } from "../lib/parses-kept";
 import { keptUntilChangedOf, tablesMarkOf } from "./change-topics";
+import { isListedOf } from "./experiments-records";
 
 export type JudgedSide = "a" | "b";
 
@@ -180,6 +181,58 @@ const comparisonOf = (row: ComparisonRow): ComparisonRecord => ({
 	at: row.at,
 });
 
+/**
+ * A comparison on the cases its experiment lists now: one whose line was taken out counts nowhere, its pairs and their
+ * answers kept for when the line comes back (runs-page, Cases are named).
+ */
+function onListed(
+	comparison: ComparisonRecord,
+	isListed: (name: string) => boolean,
+): ComparisonRecord {
+	const { setup } = comparison;
+	// its number is given before it is drawn (`add`)
+	if (!setup.pairs) return comparison;
+	const dropped = [...setup.pairs, ...(setup.alone ?? [])].filter(
+		(each) => !isListed(each.case),
+	);
+	if (!dropped.length && Object.keys(setup.threads).every(isListed))
+		return comparison;
+	const samples = new Set(
+		dropped.flatMap((each) =>
+			"sample" in each ? [each.sample] : [each.a, each.b],
+		),
+	);
+	const isKept = (each: { sample: string }) => !samples.has(each.sample);
+	return {
+		...comparison,
+		setup: {
+			...setup,
+			pairs: setup.pairs.filter((each) => isListed(each.case)),
+			threads: Object.fromEntries(
+				Object.entries(setup.threads).filter(([name]) => isListed(name)),
+			),
+			leftOut: setup.leftOut.filter(isKept),
+			...(setup.alone
+				? { alone: setup.alone.filter((each) => isListed(each.case)) }
+				: {}),
+			...(setup.failed ? { failed: setup.failed.filter(isKept) } : {}),
+			...(setup.picked ? { picked: setup.picked.filter(isListed) } : {}),
+			...(setup.missing
+				? {
+						missing: setup.missing.flatMap((each) => {
+							const cases = each.cases.filter(isListed);
+							const short = each.short.filter(isListed);
+							const of = Object.keys(setup.threads).filter(isListed).length;
+							return cases.length || short.length
+								? [{ ...each, cases, short, of }]
+								: [];
+						}),
+					}
+				: {}),
+		},
+	};
+}
+
 const answerMoved = (event: string, row: "NEW" | "OLD") =>
 	`CREATE TRIGGER IF NOT EXISTS comparison_marked_on_${event} AFTER ${event.toUpperCase()} ON judgements BEGIN
 	INSERT INTO comparison_marks (comparison, n) VALUES (${row}.comparison, 1) ON CONFLICT (comparison) DO UPDATE SET n = n + 1; END;`;
@@ -196,8 +249,9 @@ ${[answerMoved("insert", "NEW"), answerMoved("update", "NEW"), answerMoved("dele
 export function comparisonReadsOf(database: Database) {
 	// P-2: a setup is up to megabytes of JSON, read by every comparison's state beside it: parsed once per change
 	const keptOf = keptUntilChangedOf(database);
-	// kept while the comparisons stand: a judge's answer moves none of them
-	const comparisonsMark = () => tablesMarkOf(database, ["comparisons"]);
+	// kept while the comparisons and their experiments' lists stand: a judge's answer moves none of them
+	const comparisonsMark = () =>
+		tablesMarkOf(database, ["comparisons", "experiments"]);
 	const kept = <T>(key: string, read: () => T): T =>
 		keptOf(key, read, comparisonsMark);
 	/** What a comparison's answers stand at; records opened before the counts were made (a read-only reader's), all of them. */
@@ -214,6 +268,15 @@ export function comparisonReadsOf(database: Database) {
 			return tablesMarkOf(database, ["judgements"]);
 		}
 	};
+	const listed = (comparison: ComparisonRecord): ComparisonRecord =>
+		onListed(comparison, isListedOf(database, comparison.setup.experiment));
+	const drawn = (n: number): ComparisonRecord | undefined =>
+		kept(`comparison ${n} as drawn`, () => {
+			const row = database
+				.query<ComparisonRow, [number]>("SELECT * FROM comparisons WHERE n = ?")
+				.get(n);
+			return row ? comparisonOf(row) : undefined;
+		});
 	const comparisonsOf = (experiment: number): ComparisonRecord[] =>
 		kept(`comparisons of ${experiment}`, () =>
 			database
@@ -221,19 +284,17 @@ export function comparisonReadsOf(database: Database) {
 					"SELECT * FROM comparisons WHERE experiment = ? ORDER BY n",
 				)
 				.all(experiment)
-				.map(comparisonOf),
+				.map((row) => listed(comparisonOf(row))),
 		);
 	return {
 		comparisons: {
 			get: (n: number): ComparisonRecord | undefined =>
 				kept(`comparison ${n}`, () => {
-					const row = database
-						.query<ComparisonRow, [number]>(
-							"SELECT * FROM comparisons WHERE n = ?",
-						)
-						.get(n);
-					return row ? comparisonOf(row) : undefined;
+					const whole = drawn(n);
+					return whole && listed(whole);
 				}),
+			/** As drawn, the cases taken out of the list since among them: what its judge files were written of. */
+			drawn,
 			/** The newest comparisons, newest first: those the judges may still be answering. */
 			newest: (most: number): ComparisonRecord[] =>
 				kept(`newest comparisons ${most}`, () =>
@@ -242,7 +303,7 @@ export function comparisonReadsOf(database: Database) {
 							"SELECT * FROM comparisons ORDER BY n DESC LIMIT ?",
 						)
 						.all(most)
-						.map(comparisonOf),
+						.map((row) => listed(comparisonOf(row))),
 				),
 			/** Every comparison that confirms a version, of any experiment, oldest first. */
 			confirming: (): ComparisonRecord[] =>
@@ -252,7 +313,7 @@ export function comparisonReadsOf(database: Database) {
 							"SELECT * FROM comparisons WHERE json_extract(setup, '$.isConfirming') ORDER BY n",
 						)
 						.all()
-						.map(comparisonOf),
+						.map((row) => listed(comparisonOf(row))),
 				),
 			/** An experiment's comparisons, oldest first. */
 			of: comparisonsOf,

@@ -30,6 +30,10 @@ test("no cap: said so; a cap: spent of it, the split and the person's words on h
 		"Experiments $0.63 · labs $0.63 · recordings $0.00",
 	);
 	expect(spendingTitleOf(spending(1.25))).toContain("five dollars, no more");
+	expect(spendingTitleOf(spending(1.25))).not.toContain("before this budget");
+	expect(spendingTitleOf({ ...spending(1.25), before: 0.00004 })).toContain(
+		"Experiments cost < $0.0001 more before this budget was set: in their own cost, not in this one.",
+	);
 	expect(
 		renderToStaticMarkup(<SpendingCapLine spending={spending(0, 0)} />),
 	).toContain("budget spent");

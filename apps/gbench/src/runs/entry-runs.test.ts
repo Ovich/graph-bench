@@ -14,7 +14,7 @@ import {
 } from "../calls/capture-fixture-files";
 import { CaptureIntake } from "../calls/capture-intake";
 import { thisBuildsHook } from "../capture";
-import { wholePool } from "../cases/pool.fixture";
+import { everyRunAsCase } from "../cases/graph-cases.fixture";
 import { Recording } from "../recording";
 import { poolLines } from "../recording/pool-status";
 import { hookErrorsText, Records, runOriginOf } from "../records";
@@ -378,7 +378,7 @@ test("CLI decision 10: a seeded run on a version server is kept as a run of its 
 	expect(readdirSync(Versions.storeSeedsFolderOf(records))).toEqual([]);
 });
 
-test("15: the pool counts an identical input on an identical seed once, the newest kept; the tags program runs once per entry", () => {
+test("15: the tags program runs once per input and seed, and every run of them is counted", () => {
 	const { records, folder } = projectWith([
 		invoke("e1", "intake"),
 		item("a", 1),
@@ -405,6 +405,7 @@ export default ({ input, seed }) => { appendFileSync(${JSON.stringify(counter)},
 	Recording.tagEntries(records, new Set());
 	const pool = records.poolOf("intake");
 	expect(pool.map(({ case: name, tags }) => [name, tags])).toEqual([
+		["r1", ["user:u1", "seed:1"]],
 		["r2", ["user:u1", "seed:1"]],
 		["r3", ["user:u2", "seed:0"]],
 	]);
@@ -884,7 +885,7 @@ test("T111: the T101 rebuild seeds a get that found nothing as absent, a nested 
 	const { records } = projectWith(clientShape());
 	records.saySeedsFromReadsOnce();
 	const [pooled] = records.poolOf("application");
-	const found = wholePool(records, "application", { from: "application" });
+	const found = everyRunAsCase(records, "application");
 	expect(pooled?.entry).toBe("e1");
 	// the nested profile_reading's get of "gone" found nothing: the same get on replay is no miss
 	expect(found.cases[0]?.seed?.absent).toContainEqual({
@@ -1024,7 +1025,7 @@ test("T116d: the brief's pool, a line per graph with recorded cases, its not her
 	);
 	expect(Recording.poolBriefLines(records)).toEqual([
 		"pool intake: 1 recorded (1 app) · 1 not hermetic",
-		"pool: no whole-graph case recorded for review, coach",
+		"pool: no whole run recorded for review, coach",
 	]);
 });
 

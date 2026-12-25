@@ -3,6 +3,7 @@
 // who decided it. The budget is the project's (`gbench budget`), never a line here.
 import {
 	ANCHORED_GRADES,
+	type CaseAsked,
 	type DecidedBy,
 	type ExperimentCases,
 	type ExperimentFile,
@@ -10,7 +11,6 @@ import {
 	type StepName,
 	type WorkOn,
 } from "@graph-bench/contracts";
-import { caseSourcesOf, FROM_FORM } from "../cases";
 import { brokenLineOf, type FileLines, linesOf } from "./file-lines";
 
 export interface FileFault {
@@ -62,8 +62,14 @@ const QUOTE_IT = "a criterion that holds a comma or a colon goes in quotes";
 /** The kinds of question written as a map, by their key. */
 const GRADERS_TYPED = ["yes or no", "grade", "check"] as const;
 const CASES_FORM =
-	"{ from: <graph>, tags: [<key>:<value>, …] }, neither needed";
-const TAG = /^[^:\s]+:\S+$/;
+	"a list, each case by its name: refund-refused: { shows: what it should show }";
+const CASE_FORM =
+	"{ shows: what it should show, run: <graph>/<run> }, run not needed";
+/** Said of a file written before its cases were named. */
+export const FROM_NO_MORE = "a run is a case only by its name now";
+/** A case's name stands in addresses, `v1/refund-refused/2`, and a bare number would be a replay. */
+const CASE_NAME = /^(?!\d+$)[\p{L}\p{N}_.-]+$/u;
+const RUN_ADDRESS = /^[^/\s]+\/[^/\s]+$/;
 const NAME = /^[\p{L}\p{N}-]+( [\p{L}\p{N}-]+)*$/u;
 
 const isMap = (value: unknown): value is Given =>
@@ -241,12 +247,8 @@ class FileReader {
 		const [casesGiven] = held.get("cases") ?? [];
 		if (casesGiven) by.cases = casesGiven.by;
 		const cases = casesGiven
-			? this.casesOf(
-					[casesGiven.by, "cases"],
-					casesGiven.value,
-					workOn?.graph ?? "",
-				)
-			: { from: workOn?.graph ?? "" };
+			? this.casesOf([casesGiven.by, "cases"], casesGiven.value)
+			: {};
 		const questions = (path: readonly string[], map: unknown) =>
 			this.questionsOf(path, map, workOn?.step ?? workOn?.graph ?? "*", by);
 		const better = (held.get("better") ?? []).flatMap(({ by: who, value }) =>
@@ -276,6 +278,12 @@ class FileReader {
 				value === "all" ? ("all" as const) : texts(value),
 			) ?? [];
 		const disputed = one("disputed", "[<case>, …]", texts) ?? [];
+		for (const name of disputed)
+			if (cases && !(name in cases))
+				this.fault(
+					[by.disputed ?? "agent", "disputed"],
+					`${name} is no case under cases:`,
+				);
 		if (!see || !workOn || !cases) return undefined;
 		return {
 			see,
@@ -360,45 +368,55 @@ class FileReader {
 		return found;
 	}
 
-	/** `cases: { from?, tags? }`, no `from` the graph worked on (runs-cases-waves#D1); an older file's `balance` and `at most`
-	 * read to no effect; the spellings `from` absorbed, each refused with its new one. */
+	/** `cases:`, each by its name, in their order. */
 	private casesOf(
 		path: readonly string[],
 		value: unknown,
-		graph: string,
 	): ExperimentCases | undefined {
+		if (value === null) return {};
 		if (!isMap(value)) return this.fault(path, CASES_FORM);
-		const { recording, threads, from = graph, tags } = value;
-		if (recording !== undefined || threads !== undefined) {
-			const addresses = [
-				...[recording ?? []].flat().map((n) => `recording:${n}`),
-				...[threads ?? []].flat().map((id) => `thread:${id}`),
-			];
-			return this.fault(
-				path,
-				`now { from: ${addresses.length > 1 ? `[${addresses.join(", ")}]` : addresses[0]} }`,
-			);
-		}
-		const strangers = Object.keys(value).filter(
-			(key) => !["from", "tags", "balance", "at most"].includes(key),
+		const { from } = value;
+		if (isText(from) || Array.isArray(from))
+			return this.fault([...path, "from"], `${FROM_NO_MORE}: ${CASES_FORM}`);
+		return Object.fromEntries(
+			Object.entries(value).flatMap(([name, given]) => {
+				const asked = this.caseOf([...path, name], name, given);
+				return asked ? [[name, asked]] : [];
+			}),
 		);
-		if (strangers.length)
-			return this.fault([...path, strangers[0] as string], CASES_FORM);
-		const isFromRead =
-			(isText(from) || (Array.isArray(from) && from.length)) &&
-			caseSourcesOf(from as string | string[]);
-		if (!isFromRead) return this.fault([...path, "from"], FROM_FORM);
-		const tagsRead =
-			tags === undefined
-				? []
-				: [tags].flat().map((each) => String(each).trim());
-		if (tagsRead.some((each) => !TAG.test(each)))
-			return this.fault([...path, "tags"], "[<key>:<value>, …]");
+	}
+
+	private caseOf(
+		keys: readonly string[],
+		name: string,
+		given: unknown,
+	): CaseAsked | undefined {
+		if (!CASE_NAME.test(name))
+			return this.fault(
+				keys,
+				"a name of letters, digits, - or _, not a number alone",
+			);
+		if (!isMap(given)) return this.fault(keys, CASE_FORM);
+		const { shows, run, ...others } = given;
+		const [other] = Object.keys(others);
+		// `{ shows: 40 pages, two languages }`: the comma ended the text, and its rest is a key of nothing
+		if (other !== undefined)
+			return this.fault(
+				keys,
+				others[other] === null
+					? `put what it shows in quotes: a comma ends it otherwise, before "${other}"`
+					: `${CASE_FORM}: no ${other}`,
+			);
+		if (run !== undefined && !(isText(run) && RUN_ADDRESS.test(run.trim())))
+			return this.fault(
+				[...keys, "run"],
+				"the run that fills it, <graph>/<run>",
+			);
+		if (shows === undefined ? run === undefined : !isText(shows))
+			return this.fault(keys, `shows: what it should show; ${CASE_FORM}`);
 		return {
-			from: Array.isArray(from)
-				? from.map((each) => String(each).trim())
-				: String(from).trim(),
-			...(tagsRead.length ? { tags: tagsRead } : {}),
+			...(isText(shows) ? { shows: shows.trim() } : {}),
+			...(isText(run) ? { run: run.trim() } : {}),
 		};
 	}
 

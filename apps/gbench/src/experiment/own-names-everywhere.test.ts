@@ -38,7 +38,7 @@ async function twoExperiments() {
 	await shop.judged(shop.confirm(firstWork, "8"));
 	await shop.finish();
 	shop.record(24);
-	shop.write(FILE.replace("recording:1", "recording:2"));
+	shop.write(FILE);
 	await shop.start();
 	const show = (address: string, flags = {}) =>
 		showAnyVerb(shop.context, {
@@ -153,8 +153,10 @@ test("V7-6: a sample another experiment made reads as it does there, after that 
 			flags: {},
 			folder: shop.folder,
 		});
-	const drawnIn = (n: number) =>
-		casesDrawn(shop.records.experiments.get(n)?.setup ?? {});
+	const drawnIn = (n: number) => {
+		const record = shop.records.experiments.get(n);
+		return record ? casesDrawn(record.setup) : [];
+	};
 	const shared = drawnIn(2).find((name) => drawnIn(1).includes(name));
 	expect(shared).toBeDefined();
 	const there = await show(`exp:1/original/${shared}`);

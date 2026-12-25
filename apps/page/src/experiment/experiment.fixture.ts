@@ -1,4 +1,4 @@
-// A made-up experiment as the page reads it: v2 and v3 against the original, v3 confirmed, on three cases of two conversations.
+// A made-up experiment as the page reads it: v2 and v3 against the original, v3 confirmed, on three cases of two threads.
 import type {
 	ComparisonDetail,
 	CriterionVerdict,
@@ -96,6 +96,7 @@ export const experiment: OverviewExperiment = {
 	step: "agent/write",
 	cases: 6,
 	recorded: 6,
+	everyCase: [],
 	spent: 0.42,
 	questions,
 	versions: [
@@ -116,7 +117,7 @@ export const experiment: OverviewExperiment = {
 	],
 };
 
-/** An experiment before its first version: three cases played, its original alone. */
+/** An experiment before its first version: three cases with their run, its original alone. */
 export const beforeAnyVersion: OverviewExperiment = {
 	n: 7,
 	question: "The reply says when they can start",
@@ -125,13 +126,17 @@ export const beforeAnyVersion: OverviewExperiment = {
 	step: "agent/write",
 	cases: 0,
 	recorded: 3,
+	everyCase: ["c1", "c2", "c3"].map((name) => ({
+		case: name,
+		run: `agent/${name}`,
+	})),
 	spent: 0.09,
 	questions: [],
 	versions: [versionNamed("original")],
 	comparisons: [],
 };
 
-/** Three cases: two of one conversation that cancel out, one alone that went down. */
+/** Three cases: two of one thread that cancel out, one alone that went down. */
 export const cases: ComparisonDetail["cases"] = [
 	{ name: "c1", conversation: "t1", delta: 1 },
 	{ name: "c2", conversation: "t1", delta: -1 },

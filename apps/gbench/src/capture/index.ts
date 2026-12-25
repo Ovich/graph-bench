@@ -1,6 +1,7 @@
 // capture (capture-hook#D10, D12): `gbench capture` switches the opt-in capture hook on and off in the human's
 // project, shows what it will write before it writes, and tells `doctor` what the hooks report.
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
 import {
 	EXIT,
 	NO_CALL_SINCE_START,
@@ -11,6 +12,7 @@ import { askLine } from "../lib/command-lines";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
 import { type LangGraphJson, Project } from "../project";
 import { Records } from "../records";
+import { Versions } from "../versions";
 import { appCaptureAnswer, isPythonAppFolder } from "./app-capture";
 import {
 	type CapturePlan,
@@ -37,6 +39,7 @@ import {
 import {
 	type CaptureWriter,
 	captureWriterIsGone,
+	hookedAppFolders,
 	hookedPidsIn,
 	isHookedAppRunning,
 	olderHookLine,
@@ -305,6 +308,9 @@ async function onAnswer(
 	mkdirSync(sources.captureFolder, { recursive: true });
 	repairUnreadableFolder(sources.captureFolder);
 	for (const change of plan.changes) change.apply();
+	// an app started before the bench ever was is kept too
+	if (!existsSync(join(sources.captureFolder, Versions.HOOK_SETTINGS_FILE)))
+		Versions.writeHookSettings(sources.captureFolder, [request.folder]);
 	return answerOf(
 		request,
 		EXIT.done,
@@ -487,6 +493,9 @@ export const Capture = {
 	 * each still the process that began it (T117b). */
 	hookedAppRunning: (captureFolder: string): boolean =>
 		isHookedAppRunning(captureFolder),
+	/** The project's folder in each checkout such a process runs in now: every checkout's hook writes one folder. */
+	hookedAppFolders: (captureFolder: string, project: string): string[] =>
+		hookedAppFolders(captureFolder, project),
 	/** The live processes of the app a `gbench record` of this folder's project runs, by their load marks (T84). */
 	recordedAppPids: (folder: string, home?: string): number[] =>
 		recordedAppPids(captureFolderOf(folder, home)),

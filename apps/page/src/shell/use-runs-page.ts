@@ -1,6 +1,11 @@
 // The Runs page's own place: which runs are asked for, what the shown view read of them, and the ways it moves. A run
 // named from elsewhere is found in its time first; one that is no more is said, and the page stays.
-import type { RangeAnswer, RangeRun, RunStatus } from "@graph-bench/contracts";
+import {
+	idSaidOf,
+	type RangeAnswer,
+	type RangeRun,
+	type RunStatus,
+} from "@graph-bench/contracts";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
 	type GraphPlace,
@@ -25,7 +30,7 @@ import {
 	useRangeBounds,
 } from "../runs";
 import type { RunsAsked } from "./history-place";
-import { askedHolding, locateRun } from "./locate-run";
+import { askedHolding, locateRun, locateThread } from "./locate-run";
 import type { PageTool } from "./page-tools";
 
 const NONE: ReadonlySet<string> = new Set();
@@ -83,6 +88,9 @@ export function useRunsPage(page: {
 		page.answeredAt,
 	);
 	const answer = range.answer as RangeAnswer<unknown> | undefined;
+	/** Every thread shown so far: with one alone in view, it is said as it was among the others. */
+	const threads = useRef(new Set<string>());
+	for (const { threadId } of answer?.runs ?? []) threads.current.add(threadId);
 	const at =
 		shown && isGraphPlace(shown) && shown.run
 			? (shown as GraphPlace & { run: string })
@@ -116,13 +124,21 @@ export function useRunsPage(page: {
 			return true;
 		}
 		const found = ++finding.current;
-		const located = await locateRun(place);
+		const thread = /^thread:(.+)$/.exec(place.run)?.[1];
+		const located = thread
+			? await locateThread(place.graphId, thread)
+			: await locateRun(place);
 		if (found !== finding.current) return true;
 		if ("problem" in located) {
 			latest.current.page.onProblem(located.problem, false);
 			return false;
 		}
-		arrive(place, askedHolding(by, place.graphId, located.holder, new Date()));
+		if ("asked" in located) arrive({ runs: true }, located.asked);
+		else
+			arrive(
+				place,
+				askedHolding(by, place.graphId, located.holder, new Date()),
+			);
 		return true;
 	};
 
@@ -232,6 +248,7 @@ export function useRunsPage(page: {
 		seenNew: seenNew.current,
 		showsDays: isOverDays(bounds),
 		...(asked.thread && { thread: asked.thread }),
+		threadWord: (threadId) => idSaidOf(threadId, [...threads.current]),
 		filter,
 		onFilter: (text) => setTyped({ tool, text }),
 		...(order && { order }),

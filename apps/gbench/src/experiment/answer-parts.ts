@@ -79,8 +79,12 @@ export const widerLine = (words: readonly string[], chars: number): string =>
 	gbenchLine(...words, "--max", String((chars / CHARS_PER_TOKEN) * 4));
 
 /** ` · "Where is my order?"`: a case by what it opens with. */
-export const openingWordsOf = (records: Records, name: string): string => {
-	const [found] = Cases.named(records, [name]);
+export const openingWordsOf = (
+	records: Records,
+	experiment: number,
+	name: string,
+): string => {
+	const [found] = Cases.named(records, experiment, [name]);
 	const words = found && inFewWords(firstMessageOf(found.input));
 	return words ? ` · "${words}"` : "";
 };

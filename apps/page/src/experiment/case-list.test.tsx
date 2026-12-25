@@ -7,13 +7,7 @@ import type {
 	PairRow,
 } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
-import {
-	casesInOrder,
-	choicesOf,
-	deltaWords,
-	firstOrderOf,
-	pairsKept,
-} from "./case-filters";
+import { casesInOrder, choicesOf, deltaWords, pairsKept } from "./case-filters";
 import { CaseList, replaysWordsOf, useCaseChoice } from "./case-list";
 import { pairAnswerOf } from "./pair-answer";
 
@@ -94,9 +88,8 @@ test("by name goes by number, and cases alike on a reading go as recorded, turne
 		]);
 });
 
-test("cases go lowest paired difference first by default; turned, highest first; a case without one goes last either way", () => {
-	const order = firstOrderOf(cases, "tone");
-	expect(order).toEqual({ by: { delta: "tone" }, lowestFirst: true });
+test("by a criterion, cases go lowest paired difference first; turned, highest first; a case without one goes last either way", () => {
+	const order = { by: { delta: "tone" }, lowestFirst: true };
 	expect(casesInOrder(cases, order).map((each) => each.case)).toEqual([
 		"c2",
 		"c4",
@@ -113,13 +106,6 @@ test("cases go lowest paired difference first by default; turned, highest first;
 			(each) => each.case,
 		),
 	).toEqual(["c2", "c3", "c1", "c4"]);
-	// F2: with no answer on the question that decides, or no such question, as played: never by a guard
-	for (const [held, deciding] of [
-		[[summary("c9", undefined, 0)], "tone"],
-		[cases, "pick"],
-		[cases, undefined],
-	] as const)
-		expect(firstOrderOf([...held], deciding).by).toEqual({ recorded: true });
 	expect([
 		deltaWords(-1),
 		deltaWords(0.25),
@@ -202,6 +188,7 @@ function Listed({
 }) {
 	return (
 		<CaseList
+			everyCase={[]}
 			pairs={of}
 			cases={cases}
 			threads={1}
@@ -211,7 +198,7 @@ function Listed({
 			now={now}
 			questions={NO_QUESTIONS}
 			mainQuestion={mainQuestion}
-			choice={useCaseChoice("compare:1", of, cases, mainQuestion)}
+			choice={useCaseChoice("compare:1", of, cases)}
 			shown="p1"
 			onPair={() => {}}
 		/>
@@ -251,7 +238,7 @@ test("each case is a grid: its name and its paired difference on its head line, 
 		),
 	).toHaveLength(1);
 	expect(html).toMatch(/class="term "[^>]*><span class="xp-err">Δ −1.00</);
-	expect(orderIn(html)).toEqual(["c2", "c4", "c1", "c3"]);
+	expect(orderIn(html)).toEqual(["c1", "c2", "c3", "c4"]);
 	expect(html).toContain('class="term told-first ab t xp-split"');
 	for (const legend of [
 		"how much better",
@@ -271,7 +258,7 @@ test("each case is a grid: its name and its paired difference on its head line, 
 	expect(html).toMatch(/case · replay(<!-- -->)? <small/);
 });
 
-test("while replays and answers come in the cases stay as recorded; a cell is an outline until its answer", () => {
+test("while replays and answers come in the cases stay as listed; a cell is an outline until its answer", () => {
 	const under = pairs.map((each): PairRow => {
 		const readings = each.readings.map((reading) => ({
 			...reading,
@@ -299,7 +286,7 @@ test("while replays and answers come in the cases stay as recorded; a cell is an
 		'title="tone: Judges graded original 3 of 5, v2 3 of 5."',
 	);
 	// only what no answer moves can be chosen to order them by
-	expect(html).toContain(">recorded</option>");
+	expect(html).toContain(">list</option>");
 	expect(html).not.toContain(">spread</option>");
 });
 

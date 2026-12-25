@@ -13,9 +13,10 @@ import {
 	statSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { localTimeOfDayText } from "../lib/local-time";
 import { processIsAlive } from "../lib/process-alive";
 import { sameFolderIn } from "../lib/repository";
-import type { RecordingRecord, Records } from "../records";
+import type { Records } from "../records";
 import { VERSIONS_CAPTURE_FOLDER, Versions } from "../versions";
 import { RECORDING_RUNS_MAX } from "./consts";
 
@@ -108,31 +109,21 @@ function unservedGraphsIn(
 		});
 }
 
-/** The project's open recording, else its last one; none before it ever recorded. */
-function recordingOf(records: Records): RecordingRecord | undefined {
-	return (
-		records.recordings.current() ??
-		records.recordings.list().find((each) => !each.before)
-	);
-}
-
 /**
- * `a run of graph "LangGraph" (not in langgraph.json): name it, …` (store-capture §15): each name run during the
- * project's recording (a recorded run, or the hook in any checkout) that no checkout's langgraph.json serves. Never a
+ * `a run of graph "LangGraph" (not in langgraph.json): name it, …` (store-capture §15): each name run since the
+ * bench before this one stopped (a recorded run, or the hook in any checkout) that no checkout's langgraph.json serves. Never a
  * served id as the fix: a graph served elsewhere or gone is not said (T39).
  */
 export function unnamedGraphLines(records: Records): string[] {
-	const recording = recordingOf(records);
-	if (!recording) return [];
+	const [recording] = records.recordings.list();
+	const since = records.recordings.keptSince();
+	if (!recording || !since) return [];
 	const served = new Set(
 		records.checkouts
 			.seen()
 			.filter((folder) => existsSync(folder))
 			.flatMap((folder) => Versions.servedGraphIdsOf(folder)),
 	);
-	const from = Date.parse(recording.startedAt);
-	const to = recording.endedAt ? Date.parse(recording.endedAt) : Infinity;
-	const within = (epochMs: number) => epochMs >= from && epochMs <= to;
 	// each name once, with the app's frame that invoked it when its hook said one, and when it last ran
 	const frames = new Map<string, string | undefined>(
 		recording.graphs.map((graph) => [graph, undefined]),
@@ -147,24 +138,21 @@ export function unnamedGraphLines(records: Records): string[] {
 		ran(run.graphId, Date.parse(run.startedAt));
 	for (const { graph, at, t } of unservedGraphsIn(
 		records.project.captureFolder,
-		within,
+		(epochMs) => epochMs >= Date.parse(since),
 	)) {
 		frames.set(graph, frames.get(graph) ?? at);
 		ran(graph, t);
 	}
-	// T133: a served graph run after a name's last run (the app renamed it since): that name's runs are old ones only
-	const lastServedMs = Math.max(
-		0,
-		...[...lastRanMs].flatMap(([graph, epochMs]) =>
-			served.has(graph) ? [epochMs] : [],
-		),
-	);
 	return [...frames]
 		.filter(([graph]) => !served.has(graph))
-		.map(
-			([graph, at]) =>
-				`a run of graph "${graph}" (not in langgraph.json${at ? `, invoked at ${at}` : ""}): name it, compile({ name: "<its langgraph.json id>" })${(lastRanMs.get(graph) ?? 0) < lastServedMs ? " (old runs only)" : ""}`,
-		);
+		.map(([graph, at]) => {
+			// a name dropped since, or another graph of the app: when it ran tells which, the order of the runs doesn't
+			const ranMs = lastRanMs.get(graph);
+			const lastRun = ranMs
+				? `, last run ${localTimeOfDayText(new Date(ranMs).toISOString())}`
+				: "";
+			return `a run of graph "${graph}" (not in langgraph.json${at ? `, invoked at ${at}` : ""})${lastRun}: name it, compile({ name: "<its langgraph.json id>" })`;
+		});
 }
 
 /** Each capture file's checkout, read once: its process never moves. */
@@ -207,8 +195,12 @@ export const pidIsGone = (pid: number): boolean => !processIsAlive(pid);
 
 export type CaptureFilesScope =
 	| { kind: "every-file" }
-	/** Files last written before this epoch millisecond: wholly past the retention. */
-	| { kind: "written-before"; epochMs: number }
+	/** Files last written before this epoch millisecond, by their name in the folder read to their end: past the retention. */
+	| {
+			kind: "written-before";
+			epochMs: number;
+			isRead: (name: string) => boolean;
+	  }
 	/** Files whose every call belongs to one graph: its assistants or its runs. */
 	| { kind: "graph"; assistantIds: string[]; runIds: string[] };
 
@@ -249,6 +241,7 @@ function holdsOnlyCallsOf(
 }
 
 function removalVerdict(
+	name: string,
 	path: string,
 	scope: CaptureFilesScope,
 ): "remove" | "skip" | { keep: string } {
@@ -256,7 +249,9 @@ function removalVerdict(
 		case "every-file":
 			return "remove";
 		case "written-before":
-			return statSync(path).mtimeMs < scope.epochMs ? "remove" : "skip";
+			return statSync(path).mtimeMs < scope.epochMs && scope.isRead(name)
+				? "remove"
+				: "skip";
 		case "graph": {
 			const held = holdsOnlyCallsOf(path, scope);
 			// V1-56: a file with none of the graph's calls is not the purge's, never said kept
@@ -292,7 +287,7 @@ export function removeCaptureFiles(
 		const path = join(folder, name);
 		let verdict: ReturnType<typeof removalVerdict>;
 		try {
-			verdict = removalVerdict(path, scope);
+			verdict = removalVerdict(name, path, scope);
 		} catch {
 			continue;
 		}

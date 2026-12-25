@@ -72,8 +72,8 @@ export function GraphTool(props: {
 	place: RunsPlace;
 	/** Of those, the ones nothing was kept of that tells of a step. */
 	unseen: number;
-	/** The steps that made the run's store operations, where its tasks were not recorded. */
-	storeNodes: string[];
+	/** The steps that made the run's store operations, where its tasks were not recorded: when each first did, NaN unknown. */
+	storeStarts: ReadonlyMap<string, number>;
 	onOpenIn: (view: StepView, node: string) => void;
 	/** The interrupt this run resumed, for the playback's position before its first task. */
 	resumedFrom?: RunDetail["interrupt"];
@@ -221,6 +221,8 @@ export function GraphTool(props: {
 			shownRun ? busyOfNodes(shownRun, moment) : new Map<string, NodeBusy>(),
 		[shownRun, moment],
 	);
+	const { storeStarts } = props;
+	const storeNodes = useMemo(() => [...storeStarts.keys()], [storeStarts]);
 	const states = useMemo(
 		() =>
 			statesAt(
@@ -228,18 +230,26 @@ export function GraphTool(props: {
 				shownRun,
 				props.xray,
 				sentBy,
-				atEnd ? props.storeNodes : [],
+				atEnd ? storeNodes : [],
 			),
-		[props.served, shownRun, props.xray, sentBy, atEnd, props.storeNodes],
+		[props.served, shownRun, props.xray, sentBy, atEnd, storeNodes],
 	);
 	const drawnIds = new Set(laid?.layout.nodes.map((node) => node.id));
-	const { run, storeNodes } = props;
+	const { run } = props;
 	const recorded = useMemo(() => {
 		if (!run) return sum?.nodes.map(({ node }) => node);
 		if (run.byBench || run.tasks.length > 0) return undefined;
 		const drawn = laid?.layout.nodes.map(({ id }) => id) ?? [];
-		return stepsInOrder([...nodeCalls.keys()], drawnNamesOf(storeNodes, drawn));
-	}, [run, storeNodes, sum, nodeCalls, laid]);
+		const called = [...nodeCalls.keys()];
+		const stored = drawnNamesOf(storeNodes, [
+			...new Set([...drawn, ...called]),
+		]);
+		return stepsInOrder(called, stored, (step) => {
+			const store = storeStarts.get(storeNodes[stored.indexOf(step)] ?? "");
+			const known = [nodeCalls.get(step)?.startMs, store].filter((ms) => ms);
+			return known.length > 0 ? Math.min(...(known as number[])) : undefined;
+		});
+	}, [run, storeStarts, storeNodes, sum, nodeCalls, laid]);
 	const isInsideUnseen = useMemo(() => run && insideUnseenOf(run), [run]);
 	/** Drawn faint: a step that may have run, for all that was recorded. */
 	const isUnseen = (id: string): boolean => {
@@ -328,7 +338,11 @@ export function GraphTool(props: {
 							liveSeq={props.liveSeq}
 							calls={
 								recorded || isInsideUnseen?.(node)
-									? calls.filter((row) => drawnOf(callNodeOf(row)) === node)
+									? calls.filter((row) =>
+											props.notDrawn
+												? isRecorded(node, [callNodeOf(row)])
+												: drawnOf(callNodeOf(row)) === node,
+										)
 									: undefined
 							}
 						/>

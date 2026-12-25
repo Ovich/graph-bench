@@ -21,9 +21,9 @@ export const unreachableWords: Record<Unreachable["why"], string> = {
 export const notAgentServerNext = (url: string): string =>
 	`something else answers at ${url}: attach your Agent Server's own URL (gbench attach <its url>), or free that address for your Agent Server`;
 
-/** A server that does not answer now, as bare `gbench` says it: in its server line and in Activity alike (round 2). */
+/** A server that does not answer now, as bare `gbench` says it: in its server line, in Activity and at the page's foot alike
+ * (round 2). What is known and no guess at why: `gbench doctor` says what it can come of. */
 export const notAnsweringWords = {
-	reloading: "does not answer now: reloading, or stopped",
-	cantReach: (url: string) =>
-		`can't reach ${url}: stopped, moved, or (JS) one graph failed to import; see its console`,
+	reloading: "does not answer now",
+	cantReach: (url: string) => `can't reach ${url}`,
 };

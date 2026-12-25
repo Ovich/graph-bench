@@ -58,7 +58,7 @@ async function projectServing(name: string, mode: string) {
 	});
 	opened.push(records);
 	await Versions.pinOriginal({ records, folder: repo }, "main");
-	records.cases.add({
+	const filled: CaseRecord = {
 		name: "c1",
 		graph: "agent_js",
 		node: "write",
@@ -71,22 +71,18 @@ async function projectServing(name: string, mode: string) {
 		configurable: {},
 		startedAt: clock().toISOString(),
 		calls: 1,
-	});
+		added: clock().toISOString(),
+	};
 	const notes: string[] = [];
 	const at = { records, folder: repo, notes } as VersionsAt;
 	const check = (changed: Partial<CaseRecord> = {}) =>
-		checkVersion(
-			at,
-			"original",
-			[{ ...(records.cases.get("c1") as CaseRecord), ...changed }],
-			{
-				hook: {
-					nodeFile: "",
-					nodeOptionsFor: () => "",
-					refusalIn: () => undefined,
-				},
+		checkVersion(at, "original", [{ ...filled, ...changed }], {
+			hook: {
+				nodeFile: "",
+				nodeOptionsFor: () => "",
+				refusalIn: () => undefined,
 			},
-		);
+		});
 	return { records, check, notes, repo, home: join(root, `${name}-home`) };
 }
 

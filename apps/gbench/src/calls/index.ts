@@ -38,8 +38,10 @@ export type { RootClosing, RootEnd, SeededRoot } from "./capture-intake";
 
 import {
 	purgeCapturedAll,
+	purgeCapturedOfEveryGraph,
 	purgeCapturedOfGraph,
 	purgeCapturedOfRuns,
+	purgeCapturedOlder,
 	purgeStoreOf,
 } from "./capture-purge";
 import { retentionDaysOf, writeRetentionDays } from "./capture-retention";
@@ -145,7 +147,7 @@ export {
 export const Calls = {
 	/** The model calls the capture hook saw (capture-hook#D6, #D8, #D14); the readers of P2 use `of` and `replyOf`. */
 	captured: {
-		/** Starts reading the folder's capture files (retention applied first), every second until stopped. */
+		/** Starts reading the folder's capture files (the retention applied once they are read), every second until stopped. */
 		startIntake: CaptureIntake.start,
 		/** One read of the capture files now. */
 		readNow: CaptureIntake.readNow,
@@ -157,8 +159,10 @@ export const Calls = {
 		/** A captured call's response as the message it carries. */
 		replyOf: capturedReplyOf,
 		purgeAll: purgeCapturedAll,
+		purgeOfEveryGraph: purgeCapturedOfEveryGraph,
 		purgeOfGraph: purgeCapturedOfGraph,
 		purgeOfRuns: purgeCapturedOfRuns,
+		purgeOlder: purgeCapturedOlder,
 		/** T95: a scope's store rows and their lines in the capture files (`purge exp:<n>` its replays'). */
 		purgeStoreOf,
 		unnamedGraphLines,

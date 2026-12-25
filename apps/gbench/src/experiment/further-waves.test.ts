@@ -1,7 +1,6 @@
 // What a further wave of a version leaves as it was, and what the boxes count while it works (S10.10): a pair's name, the
 // judgments so far, the original's own replays, the start.
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
-import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { ComparisonDetail } from "@graph-bench/contracts";
 import {
@@ -93,7 +92,7 @@ test("V1-47: each wave's pairs are numbered down the page as its cases are shown
 	const made = shop.worktree("a", SOONER);
 	const judges = shop.ways.wait;
 	shop.ways.wait = NO_JUDGE;
-	// recorded r10, r9, r2; by name r10, r2, r9
+	// listed r2, r9, r10
 	await shop.tryIt(made, { cases: "r9,r10,r2", replays: "2" });
 	const first = [
 		["p1", "p2"],
@@ -113,8 +112,8 @@ test("V1-47: each wave's pairs are numbered down the page as its cases are shown
 	const both = [
 		["p7", "p8"],
 		["p1", "p2"],
-		["p3", "p4"],
 		["p9", "p10"],
+		["p3", "p4"],
 		["p5", "p6"],
 		["p11", "p12"],
 	];
@@ -291,7 +290,7 @@ test("V1-42: every replay reused, the start is done and the judging counts while
 	const made = shop.worktree("a", SOONER);
 	await shop.judged(shop.tryIt(made, { cases: "6" }));
 	const next = join(dirname(shop.path), "next.yaml");
-	writeFileSync(next, FILE.replace("arrives\n", "arrives, again\n"));
+	shop.write(FILE.replace("arrives\n", "arrives, again\n"), next);
 	expect((await shop.start({}, next)).exit).toBe(0);
 	const judging: ReturnType<typeof versionSeen>[] = [];
 	const watching = setInterval(() => {

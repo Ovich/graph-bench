@@ -8,7 +8,7 @@ import {
 } from "@graph-bench/contracts";
 import { Compare, type Confirmation, confirmationOf } from "../compare";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
-import { casesCountedText } from "./cases-picked";
+import { casesCountedText } from "./cases-listed";
 import { referenceOf } from "./experiment-state";
 import { isFirstAsked, underFirst } from "./first-asked";
 import { rubricsOf } from "./rubric-history";
@@ -50,11 +50,11 @@ export function confirmingOf(
 /** What a version is confirmed on, in words. */
 function confirmedOn(
 	records: Records,
-	{ setup }: ExperimentRecord,
+	{ n, setup }: ExperimentRecord,
 	version: string,
 ): string {
 	const names = [...confirmingOn(setup, version).keys()];
-	return casesCountedText(records, names, " no version had run on");
+	return casesCountedText(records, n, names, " no version had run on");
 }
 
 const verdictsOf = (records: Records, { n }: ComparisonRecord) =>

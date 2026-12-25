@@ -26,16 +26,16 @@ test("each moment at 1920 and 1536, light and dark: nothing cut, nothing sideway
 			.getByTestId("panel-version")
 			.locator('[data-component="CriterionGrid"]');
 		const pair = page.locator('[data-component="AtlasPair"]');
-		const played = page
+		const filled = page
 			.getByTestId("panel-version")
 			.locator("[data-case]")
 			.first();
 		const moments = [
 			["list", "#experiments", page.getByTestId("experiment-line-1")],
 			["nothing-recorded", "#exp:8", page.getByTestId("experiment-page")],
-			["none-a-case", "#exp:9", page.getByTestId("experiment-page")],
-			["played", "#exp:7", played],
-			["played-pair", "#exp:7/original/p1", pair],
+			["cases-to-run", "#exp:9", page.getByTestId("experiment-page")],
+			["filled", "#exp:7", filled],
+			["filled-pair", "#exp:7/original/p1", pair],
 			["original-judging", "#exp:10", firstCase],
 			["original-judged", "#exp:11", firstCase],
 			["original-pair", "#exp:11/original/p1", pair],
@@ -80,7 +80,7 @@ test("each moment at 1920 and 1536, light and dark: nothing cut, nothing sideway
 	});
 });
 
-test("before a version the original is open by itself, its cases as they are played; a pair opened by the keyboard, Esc back to its row, then to the list", async ({
+test("before a version the original is open by itself, its cases as they are filled; a pair opened by the keyboard, Esc back to its row, then to the list", async ({
 	page,
 }) => {
 	test.setTimeout(90_000);
@@ -92,9 +92,9 @@ test("before a version the original is open by itself, its cases as they are pla
 		const panel = page.getByTestId("panel-version");
 		await expect(panel).toContainText("your app as it is today");
 		await expect(panel.locator("[data-case]")).toHaveCount(3);
-		// the one no replay was asked for stands with those not tried, as a version's do (runs-cases-waves#D37)
-		await expect(panel.locator('[data-stand="not tried"]')).toHaveText(
-			"Not tried by the original · 1",
+		// the one no replay was asked for stands in its place, in one line
+		await expect(panel.locator('[data-component="UntriedCase"]')).toHaveCount(
+			1,
 		);
 		await expect(panel.locator("[data-case]").last()).toContainText(
 			"not replayed, not judged",
@@ -555,6 +555,60 @@ test("a version's boxes are level, one bar or several; a version stopped is no h
 	);
 });
 
+test("the letters drawn wider, as Linux sets the page's own font to whole pixels: the interval's name and what stopped a version on one line at 1920, no word cut at 1024", async ({
+	page,
+}) => {
+	test.setTimeout(90_000);
+	// a quarter of a pixel a letter: the words below come out as wide here as there, where they are so by themselves
+	if (process.platform !== "linux")
+		await page.addInitScript(() => {
+			const wider = new CSSStyleSheet();
+			wider.replaceSync("* { letter-spacing: 0.25px; }");
+			document.adoptedStyleSheets = [wider];
+		});
+	await openedOn(
+		page,
+		async (url) => {
+			await page.setViewportSize({ width: 1920, height: 950 });
+			await page.goto(`${url}#exp:1/v3`);
+			const head = page.locator(
+				'[data-component="VersionList"] .dg-head .term',
+			);
+			await expect(head).toBeVisible();
+			await expect
+				.poll(() => head.evaluate((name) => name.clientHeight))
+				.toBeLessThan(24);
+			await page.goto(`${url}#exp:2/v1`);
+			const stopped = page
+				.getByTestId("version-v2")
+				.getByText("never came back", { exact: false });
+			await expect(stopped).toBeVisible();
+			await expect
+				.poll(() =>
+					stopped.evaluate((words) => {
+						const range = document.createRange();
+						range.selectNodeContents(words);
+						return new Set([...range.getClientRects()].map(({ top }) => top))
+							.size;
+					}),
+				)
+				.toBe(1);
+			await expect.poll(() => overOf(page)).toEqual([]);
+			await page.setViewportSize({ width: 1024, height: 768 });
+			for (const place of ["#exp:1/v3", "#exp:1/compare:13/p6"]) {
+				await page.goto(`${url}${place}`);
+				await expect(
+					page.getByTestId("panel-version").locator("[data-pair]").first(),
+				).toBeAttached();
+				await expect
+					.poll(() => cutWordsOf(page), { message: place })
+					.toEqual([]);
+			}
+		},
+		longestSaid,
+	);
+});
+
 test("the Activity open: the agent's acts in bold with the bar, a reading plain; a long line has the free room, whole on hover past it (V1-55, V1-56)", async ({
 	page,
 }) => {
@@ -713,7 +767,7 @@ test("F2: beside a guard at the final step, a version's cases open on the questi
 			await expect(panel.locator("[data-pair]").first()).toBeVisible();
 			await expect(
 				panel.getByLabel("order the cases by").locator("option:checked"),
-			).toHaveText("tone");
+			).toHaveText("list");
 			const columns = panel.locator(
 				'[data-component="CasesBand"] [data-criterion]',
 			);

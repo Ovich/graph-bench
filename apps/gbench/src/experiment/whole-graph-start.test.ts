@@ -16,10 +16,9 @@ import { join, resolve } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { callLines } from "../calls/capture-fixture-files";
-import { stepCasesSaid } from "../cases";
 import { git } from "../lib/git-fixture";
 import type { VerbContext } from "../lib/verb-handler";
-import { Recording, recordVerbWith } from "../recording";
+import { Recording } from "../recording";
 import { poolLines } from "../recording/pool-status";
 import { Records } from "../records";
 import { Runs } from "../runs";
@@ -27,6 +26,7 @@ import { Versions } from "../versions";
 import { everyCaseChecked } from "./cases-checked.fixture";
 import { mostKeptGraphOf } from "./draft";
 import { Overview } from "./overview";
+import { listOf } from "./shop.fixture";
 import { startVerb } from "./start-verb";
 import { experimentToTry } from "./trying";
 
@@ -140,13 +140,10 @@ function projectWith(invocations: string[][]) {
 	return { folder, records, start, taken, keep, context };
 }
 
-/** The draft written whole, on what was recorded before it opens. */
-const filled = (text: string) =>
+/** The draft written whole, its cases the runs recorded before it opens. */
+const filled = (text: string, runs = ["r1"]) =>
 	text
-		.replace(
-			"  safe to replay:",
-			"  cases: { from: recording:1 }\n  safe to replay:",
-		)
+		.replace(/ {2}cases: {2}#.*\n.*\n/, listOf(runs, "intake"))
 		.replace(
 			'"<fill: what the person wants to see, in their words>"',
 			"Profiles that say only what the documents say",
@@ -176,7 +173,10 @@ test("19, the draft: start <graph> writes experiments/<graph>.yaml from what is 
 	);
 	// the person said nothing of the models: they stand with what the agent decides
 	expect(draft).toContain(
-		"agent:\n  work_on: intake\n  may pay for: [claude-haiku-5-5]\n  safe to replay: all\n",
+		"agent:\n  work_on: intake\n  cases:  # each by a name, with what it should show; gbench case then names the run that fills it\n",
+	);
+	expect(draft).toContain(
+		"\n  may pay for: [claude-haiku-5-5]\n  safe to replay: all\n",
 	);
 	const dry = await start("experiments/intake.yaml");
 	expect(dry.exit).toBe(EXIT.refused);
@@ -184,7 +184,7 @@ test("19, the draft: start <graph> writes experiments/<graph>.yaml from what is 
 		"line 3: fill: what the person wants to see, in their words",
 	);
 	// a question not written yet is none, never a fault before one was asked
-	expect(dry.text).not.toContain("line 10");
+	expect(dry.text).not.toContain("line 12");
 	expect((await start("intake")).next).toEqual([
 		"gbench start experiments/intake.yaml",
 	]);
@@ -243,14 +243,11 @@ test("19, the draft: only the graph named is drafted, with nothing recorded of i
 	const draft = readFileSync(path, "utf8");
 	expect(draft).toMatch(/\nagent:\n[\s\S]*\n {2}# may pay for: \[<model>, …\]/);
 	expect(existsSync(join(folder, "experiments", "intake.yaml"))).toBe(false);
-	writeFileSync(
-		path,
-		filled(draft).replace("  cases: { from: recording:1 }\n", ""),
-	);
+	writeFileSync(path, filled(draft, []));
 	const opened = await start("experiments/application.yaml");
 	expect(opened.text).toStartWith("exp:1 opened · measured from ");
-	expect(opened.text).toContain("\n  no case yet, recording is on\n");
-	expect(opened.next).toEqual(["play the app: recording is on"]);
+	expect(opened.text).toContain(" · no case in its list\n");
+	expect(opened.next).toEqual(["gbench case"]);
 });
 
 test("18: each reason a replay won't reproduce a case is told before it is sent: outside traffic (a TCP connection too), a semantic query, an unnamed graph", async () => {
@@ -301,9 +298,9 @@ test("18: each reason a replay won't reproduce a case is told before it is sent:
 	await start("intake");
 	const path = join(folder, "experiments", "intake.yaml");
 	// CLI decision 5: outside traffic seen, so the draft leaves safe to replay to fill, and start refuses until then
-	writeFileSync(path, filled(readFileSync(path, "utf8")));
+	writeFileSync(path, filled(readFileSync(path, "utf8"), ["r1", "r2"]));
 	expect((await start("experiments/intake.yaml")).text).toContain(
-		"line 8: fill: all, once replaying writes and sends nothing for real; reached outside: read → db.internal:5432",
+		"line 10: fill: all, once replaying writes and sends nothing for real; reached outside: read → db.internal:5432",
 	);
 	writeFileSync(
 		path,
@@ -321,42 +318,14 @@ test("18: each reason a replay won't reproduce a case is told before it is sent:
 		'semantic query not reproduced (search ["documents","u2"] "skills"): the private store has no vectors (r2)',
 	);
 	expect(dry.text).toContain(
-		'a run of graph "LangGraph" (not in langgraph.json): name it, compile({ name: "<its langgraph.json id>" })',
+		'a run of graph "LangGraph" (not in langgraph.json), last run 2026-12-21 10:00: name it, compile({ name: "<its langgraph.json id>" })',
 	);
 	expect(dry.text).toContain(
-		'a run of graph "Unnamed" (not in langgraph.json): name it, compile({ name: "<its langgraph.json id>" })',
+		'a run of graph "Unnamed" (not in langgraph.json), last run 2026-12-21 10:00: name it, compile({ name: "<its langgraph.json id>" })',
 	);
 	expect(poolLines(records)).toContain(
-		'a run of graph "Unnamed" (not in langgraph.json): name it, compile({ name: "<its langgraph.json id>" })',
+		'a run of graph "Unnamed" (not in langgraph.json), last run 2026-12-21 10:00: name it, compile({ name: "<its langgraph.json id>" })',
 	);
-});
-
-test("T85: gbench record <n> shows each case's tags, as the tags program gave them", async () => {
-	const { folder, records, context } = projectWith([
-		invoked("e1", "u1"),
-		invoked("e2", "u2"),
-	]);
-	writeFileSync(
-		join(folder, "case-tags.mjs"),
-		'export default ({ input }) => ["user:" + input.userId, "lang:en"];',
-	);
-	writeFileSync(
-		join(folder, "gbench.json"),
-		JSON.stringify({ tags: "./case-tags.mjs" }),
-	);
-	// a changed program tags every kept entry at its first look
-	Recording.tagEntries(records, new Set());
-	const listed = await recordVerbWith(Runs.cutRecording, stepCasesSaid)(
-		context,
-		{
-			verb: "record",
-			args: ["1"],
-			flags: {},
-			folder,
-		},
-	);
-	expect(listed.text).toMatch(/\n {6}r1 .* tags user:u1, lang:en\n/);
-	expect(listed.text).toMatch(/\n {6}r2 .* tags user:u2, lang:en$/);
 });
 
 test("V1-12, V1-13: a graph's name comes from the shell as a path and is drafted, its goal kept; a mistyped path gets the file or the graph it meant", async () => {
@@ -399,7 +368,7 @@ test("V1-12, V1-13: a graph's name comes from the shell as a path and is drafted
 	]);
 });
 
-test("V1-16, V1-18, V1-19, V1-20: an unserved graph, a tag or a tag key no case has, each said for what it is", async () => {
+test("V1-16, V1-18, V1-19, V1-20: an unserved graph is said for what it is, with those served", async () => {
 	const { folder, start } = projectWith([
 		invoked("e1", "u1"),
 		invoked("e2", "u2"),
@@ -415,14 +384,6 @@ test("V1-16, V1-18, V1-19, V1-20: an unserved graph, a tag or a tag key no case 
 		"its name isn't a served graph id; langgraph.json serves intake, application";
 	expect(await startedWith("work_on: intake", "work_on: nope")).toContain(
 		`work_on: nope: ${served}`,
-	);
-	expect(await startedWith("recording:1", "application")).toContain(
-		"cases › from: application is another graph than work_on intake; its recordings: recording:1",
-	);
-	expect(
-		await startedWith("recording:1", "recording:1, tags: [stage:none]"),
-	).toContain(
-		"\n  no case yet, recording is on\n  none of the 2 cases there is tagged stage:none\n",
 	);
 });
 
@@ -522,7 +483,10 @@ test("T70: a try runs a whole graph's reader on what its cases recorded, its sto
 	);
 	await start("intake");
 	const path = join(folder, "experiments", "intake.yaml");
-	writeFileSync(path, `${filled(readFileSync(path, "utf8"))}  read: probe\n`);
+	writeFileSync(
+		path,
+		`${filled(readFileSync(path, "utf8"), ["r5", "r4", "r1", "r2", "r3", "r6"])}  read: probe\n`,
+	);
 	const readers = join(records.project.recordsFolder, "readers");
 	mkdirSync(readers, { recursive: true });
 	// the probe: what it was given, one line a call, and nothing read
@@ -628,8 +592,8 @@ test("SH-5: tries typed in turn in the work folder, another checkout and the pro
 	]);
 }, 30_000);
 
-/** An experiment asking for `lang:en`, its two conversations tagged by this program, none where it is not there. */
-async function askingForTags(program?: string) {
+/** An experiment on two cases, tagged by this program, none where it is not there. */
+async function taggedBy(program?: string) {
 	const project = projectWith([invoked("e1", "u1"), invoked("e2", "u2")]);
 	const { folder, records, start } = project;
 	const write = (body: string) =>
@@ -642,13 +606,7 @@ async function askingForTags(program?: string) {
 	Recording.tagEntries(records, new Set());
 	await start("intake");
 	const path = join(folder, "experiments", "intake.yaml");
-	writeFileSync(
-		path,
-		filled(readFileSync(path, "utf8")).replace(
-			"recording:1",
-			"recording:1, tags: [lang:en]",
-		),
-	);
+	writeFileSync(path, filled(readFileSync(path, "utf8"), ["r1", "r2"]));
 	return {
 		...project,
 		write,
@@ -688,9 +646,9 @@ test.each([
 		"gbench.json names case-tags.mjs, which is not there: new cases get no tag",
 	],
 ])(
-	"TAG-1: a tags program that %s is said once in the Activity, by the brief, and by the line that finds no case",
+	"TAG-1: a tags program that %s is said once in the Activity and by the brief, and no case waits for it",
 	async (_, program, fault) => {
-		const { records, opened, activity, context } = await askingForTags(program);
+		const { records, opened, activity, context } = await taggedBy(program);
 		expect(activity()).toEqual([`case tags: ${fault}`]);
 		expect(Recording.briefLine(records)).toContain(`\ncase tags: ${fault}`);
 		// more cases, or the bench opened again: not said again
@@ -700,22 +658,13 @@ test.each([
 		expect(activity()).toHaveLength(1);
 		const answer = await opened();
 		expect(answer.exit).toBe(EXIT.done);
-		expect(answer.text).toContain(
-			`\n  none of the 2 cases there is tagged lang:en; case tags: ${fault}\n`,
-		);
-		const repair = "repair case-tags.mjs: it returns a list of key:value";
-		expect(answer.next).toEqual([repair]);
+		expect(answer.text).toContain(" · 2 cases\n");
 		expect(records.entries.kept()).toHaveLength(2);
-		const [experiment] = Overview.of(records).experiments;
-		expect(experiment?.noCase).toEqual({
-			why: `case tags: ${fault}`,
-			next: repair,
-		});
 	},
 );
 
 test("TAG-1: a tags program that does not load is said with its error", async () => {
-	const { activity } = await askingForTags("export default (;");
+	const { activity } = await taggedBy("export default (;");
 	expect(activity()).toHaveLength(1);
 	expect(activity()[0]).toMatch(
 		/^case tags: case-tags\.mjs failed: .+: the cases it fails on have no tag$/,
@@ -724,8 +673,7 @@ test("TAG-1: a tags program that does not load is said with its error", async ()
 
 test("TAG-1: repaired, the program tags its cases again and nothing is said any more; its first text, broken again, is not told twice", async () => {
 	const broken = 'export default () => ({ domain: "shop" });';
-	const { folder, records, write, opened, activity } =
-		await askingForTags(broken);
+	const { folder, records, write, opened, activity } = await taggedBy(broken);
 	// the next look at the program, as an instance opened then
 	const looked = () =>
 		Recording.tagEntries(Records.at(records, folder), new Set());
@@ -744,7 +692,7 @@ test("TAG-1: repaired, the program tags its cases again and nothing is said any 
 });
 
 test("TAG-1: a program at fault that an earlier bench ran in silence is said at the first look, its cases asked again once", async () => {
-	const { folder, records, activity } = await askingForTags(
+	const { folder, records, activity } = await taggedBy(
 		"export default () => null;",
 	);
 	// as an earlier bench left it: the cases kept with no tag, nothing heard

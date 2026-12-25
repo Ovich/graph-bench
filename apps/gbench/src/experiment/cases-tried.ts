@@ -11,8 +11,7 @@ import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
-import { casesThere } from "./cases-picked";
-import { casesSoFar } from "./conversations-there";
+import { casesSoFar, casesThere } from "./cases-listed";
 import { originalIn, referenceOf, samplesOf } from "./experiment-state";
 import { itselfOf } from "./original-alone";
 import { originalReplaysOf } from "./original-replays";
@@ -21,7 +20,7 @@ import { nextOfVerdict, type VersionVerdict } from "./verdict";
 import { casesAskedOf, confirmingOn, pickedOf, wantedOf } from "./waves";
 import { nextVersionOn } from "./work-folder";
 
-/** In the order they came, whatever the version; one asked of it is tried, its replays in or not. */
+/** Those with a run, in the list's order, whatever the version; one asked of it is tried, its replays in or not. */
 export function untriedOf(
 	records: Records,
 	experiment: ExperimentRecord,
@@ -112,6 +111,35 @@ const replayedAndJudged = (
 		"experiments",
 	);
 
+/** The cases the original has one replay of, which nothing of its own is judged against: judged as a version's beside it is. */
+const judgedBesideVersions = (
+	records: Records,
+	{ n, setup }: ExperimentRecord,
+	original: string,
+): ReadonlySet<string> =>
+	records.keptUntilChanged(
+		`cases of the original judged beside versions of exp:${n}`,
+		() =>
+			new Set(
+				setup.versions
+					.filter((version) => version !== original)
+					.flatMap((version) =>
+						workedOnBy(records, { n, setup }, original, version),
+					)
+					.flatMap((comparison) => {
+						const pairsOf = Map.groupBy(
+							comparison.setup.pairs,
+							(pair) => pair.case,
+						);
+						return casesAnswered(records, comparison).filter(
+							(name) =>
+								new Set(pairsOf.get(name)?.map(({ a }) => a)).size === 1,
+						);
+					}),
+			),
+		"experiments",
+	);
+
 /** A version judged on some of the experiment's cases alone: what is missing, told apart as
  * who asks for more does another thing for each (runs-cases-waves#D28). */
 interface PartlyJudged {
@@ -165,6 +193,11 @@ export function caseStandsOf(
 		version,
 	);
 	if (!every.length || !(replayed.size || inRound.length)) return undefined;
+	const casesJudged =
+		judgedAnew ??
+		(version === originalIn(records, experiment)
+			? judged.union(judgedBesideVersions(records, experiment, version))
+			: judged);
 	const untried = new Set(
 		untriedOf(records, experiment, version).map((each) => each.case),
 	);
@@ -178,7 +211,7 @@ export function caseStandsOf(
 	};
 	return every.map((each): CaseStand => {
 		// before its wave: judged, it stays so while the others of the wave go on, and while more replays of it come
-		if ((judgedAnew ?? judged).has(each.case)) return "judged";
+		if (casesJudged.has(each.case)) return "judged";
 		if (inRound.includes(each.case))
 			return isRunning(each.case) ? "in this wave" : "replayed";
 		if (untried.has(each.case)) return "not tried";
@@ -277,7 +310,7 @@ export function partialText(
 		untriedOf(records, experiment, version),
 		({ original }) => original ?? "none",
 	);
-	const [ready = 0, replayed = 0, recorded = 0] = (
+	const [ready = 0, replayed = 0, untried = 0] = (
 		["judged", "replayed", "none"] as const
 	).map((has) => by.get(has)?.length);
 	const lacks = [
@@ -285,7 +318,7 @@ export function partialText(
 			? [`${ready} more ready: the original is judged on ${itOrThem(ready)}`]
 			: []),
 		...(replayed ? [`${replayed} the original ran on, not judged`] : []),
-		...(recorded ? [`${recorded} just recorded`] : []),
+		...(untried ? [`${untried} it has not run on`] : []),
 		...(partly.unjudged ? [`${partly.unjudged} replayed, not judged`] : []),
 	].join("; ");
 	return `partial: ${judgedOf(partly)}${pickedAmong(experiment, version)}. ${lacks}`;
@@ -313,7 +346,7 @@ export function restLineOf(
 		isConfirmed(records, experiment, version)
 	)
 		return undefined;
-	const { order } = casesThere(context, experiment, version);
+	const { order } = casesThere(records, experiment, version);
 	const drawn = new Set(order);
 	const { setup } = experiment;
 	const asked = casesAskedOf(setup, version).length;

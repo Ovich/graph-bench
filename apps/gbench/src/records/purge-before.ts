@@ -1,9 +1,12 @@
-// Purge older than (index slice #1242 §5): the recordings ended before a cutoff, and every row of their runs, deleted
-// table by table (§5.3); the labs made from those runs' calls, and the labs built on their variants (§5.4). Records knows nothing of `Calls` or files: the purge verb selects here, removes
-// the captured calls and lab folders, then deletes here (§5.2).
+// Purge older than (index slice #1242 §5): the runs that ended before a cutoff, each by its own age, and every row of
+// theirs, deleted table by table (§5.3); the labs made from those runs' calls, and the labs built on their variants
+// (§5.4). A run that fills a case stays, whatever its age: an experiment's versions ran on it (runs-page, Cases are named).
+// A run goes with those it called and the one that called it, or stays with them: none is ever left in part.
+// Records knows nothing of `Calls` or files: the purge verb selects here, removes the captured calls and lab folders, then
+// deletes here (§5.2).
 import type { Database } from "bun:sqlite";
 import type { Blocks } from "./blocks";
-import { currentRecordingId } from "./recordings-records";
+import { OUTERMOST_RUN } from "./runs-kept-for-cases";
 
 /** A run the purge removes: its records key and the server's run id, the key `Calls.captured.purgeOfRuns` takes. */
 export interface RunKey {
@@ -12,63 +15,17 @@ export interface RunKey {
 	runId: string;
 }
 
-export interface RecordingsBefore {
-	recordingIds: number[];
+export interface RunsBefore {
 	runs: RunKey[];
 	labs: { name: string; folder: string }[];
+	/** The runs as old as those that stay, and how many of them fill a case: the others are called by a run that stays, or
+	 * call one. */
+	kept: { runs: number; fillingCases: number };
 }
 
-export interface DeletedRecordings {
-	recordings: number;
+export interface DeletedRuns {
 	runs: number;
 	labs: number;
-}
-
-interface StoredRecordingTime {
-	id: number;
-	started_at: string;
-	ended_at: string | null;
-	before: number;
-	last_run: string | null;
-}
-
-/**
- * §5.1: an ended recording by its end; the "before recordings" row and a crashed one (no end, not the open one) by
- * their last run's start, or their own start with no runs; the open recording never.
- */
-function recordingIdsBefore(database: Database, cutoff: Date): number[] {
-	const open = currentRecordingId(database);
-	const limit = cutoff.toISOString();
-	return database
-		.query<StoredRecordingTime, []>(
-			`SELECT r.id, r.started_at, r.ended_at, r.before,
-				(SELECT MAX(started_at) FROM runs WHERE recording = r.id) AS last_run
-			FROM recordings r ORDER BY r.id`,
-		)
-		.all()
-		.filter((row) => row.id !== open)
-		.filter((row) => {
-			const at =
-				row.ended_at !== null && row.before === 0
-					? row.ended_at
-					: (row.last_run ?? row.started_at);
-			return at < limit;
-		})
-		.map((row) => row.id);
-}
-
-function runsOf(database: Database, recordingIds: number[]): RunKey[] {
-	if (recordingIds.length === 0) return [];
-	return database
-		.query<{ graph_id: string; name: string; run_id: string }, number[]>(
-			`SELECT graph_id, name, run_id FROM runs WHERE recording IN (${recordingIds.map(() => "?").join(",")})`,
-		)
-		.all(...recordingIds)
-		.map((row) => ({
-			graphId: row.graph_id,
-			name: row.name,
-			runId: row.run_id,
-		}));
 }
 
 const runKey = (graphId: string, name: string) => `${graphId}\u0000${name}`;
@@ -138,20 +95,38 @@ interface LabSourceRow {
 	variant?: string;
 }
 
-function selectionOf(
-	database: Database,
-	recordingIds: number[],
-): RecordingsBefore {
-	const runs = runsOf(database, recordingIds);
-	return { recordingIds, runs, labs: labsOf(database, runs) };
-}
-
 /** §5.2 step 1: what a purge older than the cutoff removes; nothing is deleted here. */
-export function recordingsBefore(
-	database: Database,
-	cutoff: Date,
-): RecordingsBefore {
-	return selectionOf(database, recordingIdsBefore(database, cutoff));
+export function runsBefore(database: Database, cutoff: Date): RunsBefore {
+	const every = database
+		.query<
+			RunKey & { outermost: string; isOld: number; fills: number },
+			[string]
+		>(
+			`SELECT graph_id AS graphId, name, run_id AS runId,
+				${OUTERMOST_RUN} AS outermost,
+				COALESCE(ended_at, started_at) < ? AND status NOT IN ('pending', 'running') AS isOld,
+				EXISTS (SELECT 1 FROM cases WHERE cases.graph_id = runs.graph_id AND source_run = runs.name) AS fills
+			FROM runs`,
+		)
+		.all(cutoff.toISOString());
+	const old = every.filter(({ isOld }) => isOld);
+	const staying = new Set(
+		every
+			.filter(({ isOld, fills }) => !isOld || fills)
+			.map(({ outermost }) => outermost),
+	);
+	const kept = old.filter(({ outermost }) => staying.has(outermost));
+	const runs = old
+		.filter(({ outermost }) => !staying.has(outermost))
+		.map(({ graphId, name, runId }) => ({ graphId, name, runId }));
+	return {
+		runs,
+		labs: labsOf(database, runs),
+		kept: {
+			runs: kept.length,
+			fillingCases: kept.filter(({ fills }) => fills).length,
+		},
+	};
 }
 
 /** The tables keyed by a run, deleted by the purged runs' `(graph_id, run_name)` (§5.3). */
@@ -165,17 +140,17 @@ const RUN_TABLES = [
 ];
 
 /**
- * §5.2 step 3 and §5.3: every row of the recordings in one write transaction, taken at once, the state blobs no
+ * §5.2 step 3 and §5.3: every row of these runs and of their labs in one write transaction, taken at once, the state blobs no
  * remaining state references and then the blocks no frame references swept inside it. The caller reclaims the space
  * after the commit. `activity` and `graph_schemas` are kept; `captured_calls` went before, with the files.
  */
-export function deleteRecordings(
+export function deleteRuns(
 	database: Database,
 	blocks: Blocks,
-	recordingIds: number[],
-): DeletedRecordings {
+	runs: RunKey[],
+): DeletedRuns {
 	const deleted = () => {
-		const { runs, labs } = selectionOf(database, recordingIds);
+		const labs = labsOf(database, runs);
 		database.run(
 			"CREATE TEMP TABLE IF NOT EXISTS purge_runs (graph_id TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY (graph_id, name))",
 		);
@@ -185,15 +160,7 @@ export function deleteRecordings(
 		database.run(
 			"CREATE TEMP TABLE IF NOT EXISTS purge_variants (name TEXT PRIMARY KEY)",
 		);
-		database.run(
-			"CREATE TEMP TABLE IF NOT EXISTS purge_recordings (id INTEGER PRIMARY KEY)",
-		);
-		for (const table of [
-			"purge_runs",
-			"purge_labs",
-			"purge_variants",
-			"purge_recordings",
-		])
+		for (const table of ["purge_runs", "purge_labs", "purge_variants"])
 			database.run(`DELETE FROM temp.${table}`);
 		const holdRun = database.query<unknown, [string, string]>(
 			"INSERT OR IGNORE INTO temp.purge_runs (graph_id, name) VALUES (?, ?)",
@@ -203,10 +170,6 @@ export function deleteRecordings(
 			"INSERT OR IGNORE INTO temp.purge_labs (name) VALUES (?)",
 		);
 		for (const lab of labs) holdLab.run(lab.name);
-		const holdRecording = database.query<unknown, [number]>(
-			"INSERT OR IGNORE INTO temp.purge_recordings (id) VALUES (?)",
-		);
-		for (const id of recordingIds) holdRecording.run(id);
 		database.run(
 			"INSERT OR IGNORE INTO temp.purge_variants (name) SELECT name FROM variants WHERE lab IN (SELECT name FROM temp.purge_labs)",
 		);
@@ -216,9 +179,6 @@ export function deleteRecordings(
 			);
 		const runsDeleted = database.run(
 			"DELETE FROM runs WHERE (graph_id, name) IN (SELECT graph_id, name FROM temp.purge_runs)",
-		).changes;
-		const recordingsDeleted = database.run(
-			"DELETE FROM recordings WHERE id IN (SELECT id FROM temp.purge_recordings)",
 		).changes;
 		database.run(
 			"DELETE FROM tries WHERE variant IN (SELECT name FROM temp.purge_variants)",
@@ -236,7 +196,6 @@ export function deleteRecordings(
 		// the blocks sweep reads `state_blobs`, so it runs after their sweep
 		blocks.sweep();
 		return {
-			recordings: recordingsDeleted,
 			runs: runsDeleted,
 			labs: labsDeleted,
 		};

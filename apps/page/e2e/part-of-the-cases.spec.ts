@@ -38,6 +38,11 @@ const SAID: Record<keyof typeof MOMENTS, RegExp> = {
 		/^Done: v1 is worse, on 8 of 16 cases\.Go to the next version, or run v1 on the other 8 cases\./,
 	"not-judged":
 		/^Done: v1 is better, on 8 of 16 cases\.3 cases not judged yet\. 5 cases not tried yet\./,
+	all: /^Done: v1 on all 12 cases, can't tell\.What can come next: another version, more cases or the final check\.$/,
+	named:
+		/^Done: v1 on 2 of 5 cases, can't tell\.3 cases not tried yet\. 2 cases with no run yet\./,
+	"taken-out":
+		/^Done: v1 is better, on all 6 cases left in the list\.What can come next: another version, more cases or the final check\.$/,
 	sixty: /^Done: v1 is better, on 23 of 60 cases\.37 cases not tried yet\./,
 };
 
@@ -61,7 +66,7 @@ test("each moment at 1920 and 1536, light and dark: its line, nothing cut, nothi
 	await opened(page, async (url) => {
 		for (const viewport of VIEWPORTS) {
 			await page.setViewportSize(viewport);
-			for (const [moment, { cases }] of Object.entries(MOMENTS)) {
+			for (const [moment, { cases, named }] of Object.entries(MOMENTS)) {
 				const at = `${moment} ${viewport.width}`;
 				await page.goto(
 					`${url}#exp:${numberOf(moment)}/${["against", "none"].includes(moment) ? "v2" : "v1"}`,
@@ -76,7 +81,7 @@ test("each moment at 1920 and 1536, light and dark: its line, nothing cut, nothi
 				await expect(
 					panelOf(page).locator('[data-component="CaseCover"] i'),
 					at,
-				).toHaveCount(cases);
+				).toHaveCount(named?.length ?? cases);
 				await expect.poll(() => overOf(page), { message: at }).toEqual([]);
 				await expectHeadsInOneLine(page, at, moment === "apart");
 				for (const colorScheme of ["light", "dark"] as const) {
@@ -95,6 +100,31 @@ test("each moment at 1920 and 1536, light and dark: its line, nothing cut, nothi
 			await expectHeadsInOneLine(page, open);
 		}
 	});
+});
+
+test("judged on an earlier rubric, the table keeps who answers, its head on one line, at both sizes", async ({
+	page,
+}) => {
+	const onEarlier = (answer: string) =>
+		answer.replaceAll('"rubricNow":1', '"rubricNow":2');
+	await openedOn(
+		page,
+		async (url) => {
+			for (const viewport of VIEWPORTS) {
+				await page.setViewportSize(viewport);
+				await page.goto(`${url}#exp:${numberOf("all")}/v1`);
+				const head = panelOf(page).locator(
+					'[data-component="CriterionGrid"] .dg-head',
+				);
+				await expect(head).toContainText("Result earlier rubric");
+				await expect(head).toContainText("By");
+				await expectHeadsInOneLine(page, `${viewport.width}`);
+				await expect.poll(() => overOf(page)).toEqual([]);
+			}
+		},
+		onEarlier,
+		partAnswerOf,
+	);
 });
 
 test("while one criterion is answered before another each row says of how many replays and cases it is, in its own foot: once all are through nothing has moved", async ({
@@ -208,7 +238,7 @@ test("two picked cases, then six more: every one counts, a row adds up to the re
 			.getByRole("button", { name: "4 not tried by v1" })
 			.click();
 		await expect(
-			panelOf(page).locator('[data-stand="not tried"]'),
+			panelOf(page).locator('[data-component="UntriedCase"]').first(),
 		).toBeInViewport();
 	});
 });

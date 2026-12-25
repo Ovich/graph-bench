@@ -1,6 +1,12 @@
 // The model calls the capture hook saw, exactly as they went (capture-hook#D24): one row per call, its request and
 // response bytes kept raw, tagged by LangGraph's own run context. What a captured call means is `calls/`'s.
 import type { Database } from "bun:sqlite";
+import { CALL_OF_NO_CASE } from "./runs-kept-for-cases";
+
+/** Whose calls a purge takes, the runs that fill a case aside. */
+export type PurgedCalls =
+	| "every-graph"
+	| { assistantIds: string[]; runIds: string[] };
 
 /** A captured call as stored; `orderInNode` is its place among the calls of the same run, namespace and node, by start. */
 export interface CapturedCallRecord {
@@ -111,19 +117,24 @@ const fileOpenRootsKey = (file: string) => `capture_open_roots:${file}`;
 /**
  * The calls of these assistants or these runs: by their LangGraph run id, and, as `ofRun` reads a run, an entry's run by
  * its own and its descendants' entries (V1-48: a seeded run's calls name the version server's run id, not the run's).
+ * Never those of a run that fills a case, nor of the runs it ran with.
  */
-function callsOfWhere(of: {
-	assistantIds: string[];
-	runIds: string[];
-}): [string, string[]] {
+function callsOfWhere(of: PurgedCalls): [string, string[]] {
+	if (of === "every-graph") return [CALL_OF_NO_CASE, []];
 	const marks = (values: string[]) => values.map(() => "?").join(", ");
 	return [
-		`assistant_id IN (${marks(of.assistantIds)}) OR run_id IN (${marks(of.runIds)}) OR entry IN (WITH RECURSIVE below(entry) AS (
+		`${CALL_OF_NO_CASE} AND (assistant_id IN (${marks(of.assistantIds)}) OR run_id IN (${marks(of.runIds)}) OR entry IN (WITH RECURSIVE below(entry) AS (
 			SELECT entry FROM entries WHERE entry IN (${marks(of.runIds)}) UNION SELECT e.entry FROM entries e JOIN below b ON e.parent_entry = b.entry
-		) SELECT entry FROM below)`,
+		) SELECT entry FROM below))`,
 		[...of.assistantIds, ...of.runIds, ...of.runIds],
 	];
 }
+
+/** The calls started before a time (ISO, its one parameter) and of no run kept: neither theirs, nor one their entry's root
+ * call holds, a graph with no name called inside it. */
+const OF_NO_RUN_BEFORE = `started_at < ? AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.run_id = captured_calls.run_id)
+	AND NOT EXISTS (SELECT 1 FROM entries e JOIN entries held ON held.root = e.root JOIN runs r ON r.run_id = held.run_id
+		WHERE e.entry = captured_calls.entry)`;
 
 export function capturedCallReadsOf(database: Database) {
 	const rowsWhere = (where: string, ...parameters: (string | number)[]) =>
@@ -148,10 +159,7 @@ export function capturedCallReadsOf(database: Database) {
 			),
 		/** The ids and capture-file pids of the calls of these assistants or LangGraph runs (as `removeOf` takes), or of
 		 * every call, to find their lines in the raw files. */
-		identifiersOf: (of?: {
-			assistantIds: string[];
-			runIds: string[];
-		}): Array<{ id: string; pid: number }> => {
+		identifiersOf: (of?: PurgedCalls): Array<{ id: string; pid: number }> => {
 			const query = (where: string, values: string[]) =>
 				database
 					.query<{ id: string; pid: number }, string[]>(
@@ -159,10 +167,18 @@ export function capturedCallReadsOf(database: Database) {
 					)
 					.all(...values);
 			if (of === undefined) return query("", []);
-			if (of.assistantIds.length + of.runIds.length === 0) return [];
 			const [where, values] = callsOfWhere(of);
 			return query(`WHERE ${where}`, values);
 		},
+		/** The same, of the calls `removeStartedBefore` takes. */
+		identifiersOfNoRunBefore: (
+			cutoff: string,
+		): Array<{ id: string; pid: number }> =>
+			database
+				.query<{ id: string; pid: number }, [string]>(
+					`SELECT id, pid FROM captured_calls WHERE ${OF_NO_RUN_BEFORE}`,
+				)
+				.all(cutoff),
 		/** The ids and capture-file pids of the calls kept with `error`, as `incomplete` (T151). */
 		identifiersWithError: (error: string): Array<{ id: string; pid: number }> =>
 			database
@@ -358,14 +374,11 @@ export function capturedCallWritesOf(database: Database) {
 		/** Deletes the calls started before `cutoff` (ISO) attached to no kept run (store-capture §4: a kept run's calls go
 		 * with it); returns how many. */
 		removeStartedBefore: (cutoff: string): number =>
-			database.run(
-				`DELETE FROM captured_calls WHERE started_at < ? AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.run_id = captured_calls.run_id)
-					AND NOT EXISTS (SELECT 1 FROM entries e JOIN runs r ON r.run_id = e.run_id WHERE e.entry = captured_calls.entry)`,
-				[cutoff],
-			).changes,
+			database.run(`DELETE FROM captured_calls WHERE ${OF_NO_RUN_BEFORE}`, [
+				cutoff,
+			]).changes,
 		/** Deletes the calls of these assistants or of these runs (as `identifiersOf` finds them); returns how many. */
-		removeOf: (of: { assistantIds: string[]; runIds: string[] }): number => {
-			if (of.assistantIds.length + of.runIds.length === 0) return 0;
+		removeOf: (of: PurgedCalls): number => {
 			const [where, values] = callsOfWhere(of);
 			return database.run(`DELETE FROM captured_calls WHERE ${where}`, values)
 				.changes;

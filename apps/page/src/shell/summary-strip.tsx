@@ -1,6 +1,7 @@
 // The run summary strip (see-graph#D27): status, duration, started by; calls counted (calls#D15); its cost and cache share (cost-cache#D21).
 import {
 	type CallRow,
+	idSaidOf,
 	type NestedIn,
 	noCallWordsOf,
 	type RunDetail,
@@ -36,6 +37,7 @@ export function SummaryStrip(props: {
 	channelsChanged?: string[];
 	/** L-6: opens the run a nested run is nested in, at its call. */
 	onOpenRun?: OpenRun;
+	threadWord?: (threadId: string) => string;
 }) {
 	const { run } = props;
 	const stopFlag = stopFlagWordsOf(run);
@@ -82,7 +84,7 @@ export function SummaryStrip(props: {
 			<span>
 				<i>thread</i>
 				<b data-testid="run-thread" title={run.threadId}>
-					{run.threadId.slice(0, 8) || MISSING}
+					{(props.threadWord ?? idSaidOf)(run.threadId) || MISSING}
 				</b>
 			</span>
 			<span>

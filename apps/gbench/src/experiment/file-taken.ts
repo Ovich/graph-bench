@@ -14,6 +14,7 @@ import type {
 	VersionRecord,
 } from "../records";
 import { Versions } from "../versions";
+import { casesKept } from "./case-naming";
 import {
 	judgedOf,
 	originalIn,
@@ -26,8 +27,8 @@ import { rubricsOf } from "./rubric-history";
 import { confirmingOn, wantedOf } from "./waves";
 import { Work } from "./work";
 
-/** Whether a file still asks for this experiment: the same step, final step and original. Its questions may differ, and
- * which cases it takes: that decides what is drawn from then on. */
+/** Whether a file still asks for this experiment: the same step, final step and original. Its questions and
+ * its list of cases may differ. */
 export function isSameExperiment(
 	folder: string,
 	{ file, original }: ExperimentSetup,
@@ -130,7 +131,12 @@ function isReadingTheSame(
 export function fileTaken(
 	context: VerbContext<Records>,
 	held: ExperimentRecord,
-	{ path, read, references }: Pick<Plan, "path" | "read" | "references">,
+	{
+		path,
+		read,
+		references,
+		fills,
+	}: Pick<Plan, "path" | "read" | "references" | "fills">,
 ): { experiment: ExperimentRecord; changes: RubricChange[] } {
 	const { records } = context;
 	const { n, setup } = held;
@@ -149,6 +155,7 @@ export function fileTaken(
 		file: { path, read },
 		...(isSame ? {} : { rubric, rubrics: [...before, rubric] }),
 	};
+	casesKept(records, fills);
 	records.experiments.setup(n, taken);
 	records.experiments.question(n, read.see);
 	return {
@@ -161,7 +168,7 @@ export function fileTaken(
 export async function takenAgain(
 	context: VerbContext<Records>,
 	held: ExperimentRecord,
-	plan: Pick<Plan, "path" | "read" | "references">,
+	plan: Pick<Plan, "path" | "read" | "references" | "fills">,
 ): Promise<{ experiment: ExperimentRecord; changes: RubricChange[] }> {
 	await reopened(context, held);
 	return fileTaken(context, held, plan);

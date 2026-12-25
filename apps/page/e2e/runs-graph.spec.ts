@@ -86,8 +86,8 @@ addRun("free", "r1", today(0.9), { calls: 0, startedBy: "studio" });`);
 		// one of them alone: in the order its steps began, its calls' time as theirs
 		await runs.first().click();
 		const steps = page.getByTestId("step-line");
-		await expect(steps).toContainText(["inbox", "classify"]);
-		await expect(steps.last()).toContainText(/1 call, 1/);
+		await expect(steps).toContainText(["classify", "inbox"]);
+		await expect(steps.first()).toContainText(/1 call, 1/);
 
 		// a subgraph that ran with nothing recorded of its inside is marked itself
 		await page.getByTestId("graph-line-research").click();

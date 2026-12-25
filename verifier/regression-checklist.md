@@ -8,9 +8,8 @@ Every gbench command runs with the test-home rule: GBENCH_HOME set to a temp fol
 
 1. Bare `gbench` and `doctor` find a record-served server (JS) and a `--config` Python server. Bare `gbench` shows the whole status: hook build, instance, recording, pool, experiment, judge files, budget.
 2. `record -- <serve>`:
-   - after the app ends, recording stays on with "(no hooked app running)";
-   - a restart records again by itself;
-   - `record off` stops it.
+   - after the app ends, `gbench record` says runs are still kept, with "(no hooked app running)";
+   - a restart's runs are kept by itself, the bench up or not.
 3. Store capture and runs:
    - `show <run> --store` lists the seed, the calls, the changes and the misses;
    - "searched outside the seed" is listed apart from the misses, in the recorded view and the replay view;

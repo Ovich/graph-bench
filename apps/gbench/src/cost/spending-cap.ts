@@ -20,7 +20,6 @@ import {
 	SPENDING_CAP_KEY,
 	SPENT_ON_DROPPED_KEY,
 	SPENT_UNKEPT_KEY,
-	UNKEPT_RUN_KEY,
 } from "../records";
 import { runCostOf, usageCostOf } from "./call-pricing";
 import { PROJECT_PRICES_FILE } from "./consts";
@@ -161,17 +160,6 @@ export function countPurged(records: Records, before: Spent | undefined): void {
 		countUnkept(records, where, before[where] - left[where]);
 }
 
-/** A run with recording off, ended: its dollars counted, and what its graph's next one may cost. */
-export function countUnkeptRun(
-	records: Pick<Records, "meta">,
-	graphId: string,
-	dollars: number,
-): void {
-	if (!dollars) return;
-	records.meta.set(`${UNKEPT_RUN_KEY}:${graphId}`, String(dollars));
-	countUnkept(records, "recordings", dollars);
-}
-
 /**
  * T71, money never lost: the seeded runs kept before they were the bench's, made so at a start; what they cost since
  * the cap now on its recordings, said once.
@@ -271,10 +259,12 @@ function spendingNow(records: RecordsReader): ProjectSpending | undefined {
 	const cap = capOf(records);
 	if (!cap) return undefined;
 	const spent = spentSince(records, cap.since);
+	const before = records.samples.spentBefore(cap.since);
 	const resetAt = records.meta.get(SPEND_RESET_KEY);
 	return {
 		cap,
 		spent,
+		...(before > 0 ? { before } : {}),
 		left: Math.max(0, cap.dollars - spent.total),
 		...(resetAt && resetAt > cap.since ? { countedFrom: resetAt } : {}),
 	};
@@ -485,21 +475,19 @@ export function runEstimateOf(
 } {
 	const recent = records.runs.recentByBench(graphId, PRICED_RUN_LOOKBACK);
 	const [last] = recent;
-	const unkept = Number(records.meta.get(`${UNKEPT_RUN_KEY}:${graphId}`) ?? 0);
 	if (!last)
 		return {
-			dollars: unkept,
+			dollars: 0,
 			from: "not kept",
 			unpricedModels: [],
-			...(unkept ? {} : { isFirst: true as const }),
+			isFirst: true as const,
 		};
 	const priced = recent
 		.map((run) => ({ run, dollars: runDollars(records, run) }))
 		.find((each) => each.dollars > 0);
-	const isUnkept = unkept > (priced?.dollars ?? 0);
 	return {
-		dollars: isUnkept ? unkept : (priced?.dollars ?? 0),
-		from: isUnkept ? "not kept" : `${graphId}/${(priced?.run ?? last).name}`,
+		dollars: priced?.dollars ?? 0,
+		from: `${graphId}/${(priced?.run ?? last).name}`,
 		unpricedModels: unpricedModelsOf(
 			records,
 			Calls.read(records, last).map((read) => read.record),

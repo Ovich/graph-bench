@@ -13,9 +13,7 @@ import {
 	callsResponse,
 	clientResponse,
 	costResponse,
-	recordingsResponse,
 	runDetailResponse,
-	runsResponse,
 	stateOf,
 	stateViewResponse,
 	storeResponse,
@@ -103,8 +101,6 @@ const CLIENT_ROUTE_BOUNDS_MS: Record<string, { first: number; poll: number }> =
 		state: { first: 800, poll: 300 },
 		experiments: { first: 700, poll: 550 },
 		"activity since=0": { first: 100, poll: 100 },
-		recordings: { first: 100, poll: 100 },
-		"runs of a recording": { first: 150, poll: 150 },
 		"run detail": { first: 100, poll: 100 },
 		calls: { first: 200, poll: 100 },
 		cache: { first: 100, poll: 100 },
@@ -148,9 +144,6 @@ test.skipIf(process.env.GBENCH_SLOW !== "1")(
 		const records = Records.open(folder, { home, clock: () => new Date() });
 		try {
 			await Cache.readAhead({ records });
-			const [recording] = (await recordingsResponse(records).json()) as {
-				id: number;
-			}[];
 			const runParams = { graphId: opened.graphId, run: opened.name };
 			const routes: Record<string, () => Response | unknown> = {
 				state: () =>
@@ -164,12 +157,6 @@ test.skipIf(process.env.GBENCH_SLOW !== "1")(
 					activityResponse(
 						{ records } as InstanceContext,
 						new URL("http://bench/api/activity?since=0"),
-					),
-				recordings: () => recordingsResponse(records),
-				"runs of a recording": () =>
-					runsResponse(
-						records,
-						new URL(`http://bench/api/runs?recording=${recording?.id}`),
 					),
 				"run detail": () =>
 					runDetailResponse(records, opened.graphId, opened.name),

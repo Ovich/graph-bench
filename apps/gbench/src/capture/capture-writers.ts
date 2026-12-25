@@ -5,7 +5,6 @@
 // descendants. Any other writer is named by its command line, never guessed at: it may be another program of the
 // project the hook reached (a dev server, a watcher). Nothing here stops a process: the human or the agent decides.
 import { statSync } from "node:fs";
-import { resolve } from "node:path";
 import { Calls } from "../calls";
 import { processIsAlive } from "../lib/process-alive";
 import {
@@ -13,6 +12,7 @@ import {
 	listenersNow,
 	processTable,
 } from "../lib/process-table";
+import { isSameFolder, sameFolderIn } from "../lib/repository";
 import type { HookLoaded } from "./capture-state";
 import { firstLineAtOf, hookLoadedIn, lastLoadAtOf } from "./capture-state";
 import {
@@ -99,23 +99,38 @@ export function captureWriterIsGone(
 	return !writes;
 }
 
-/** One folder however it is written: separators, a trailing one, and on Windows its letters' case (T132). */
-const isSameFolder = (one: string, other: string): boolean => {
-	const plain = (folder: string) => {
-		const resolved = resolve(folder);
-		return process.platform === "win32" ? resolved.toLowerCase() : resolved;
-	};
-	return plain(one) === plain(other);
-};
-
 /**
  * T116a, T117b: a hooked process writes this capture folder now: a writer of a file here, or a `gbench record`'s app by
  * its load mark, each still the process that began it (a pid the system gave to a later program is none).
  */
-export function isHookedAppRunning(
+export const isHookedAppRunning = (
 	captureFolder: string,
 	probe: ProcessProbe = systemProbe,
-): boolean {
+): boolean => !hookedAppsOf(captureFolder, probe).next().done;
+
+/** The project's folder in each checkout a hooked process of it runs in now; `project`, for one that doesn't say where. */
+export const hookedAppFolders = (
+	captureFolder: string,
+	project: string,
+	probe: ProcessProbe = systemProbe,
+): string[] => [
+	...new Set(
+		[...hookedAppsOf(captureFolder, probe)].map(({ file, cwd }) =>
+			file
+				? Calls.captured.checkoutOf(file, project)
+				: cwd
+					? sameFolderIn(cwd, project)
+					: project,
+		),
+	),
+];
+
+/** Each hooked process that writes this capture folder: by its file there, or, none yet, by where its load mark says it runs. */
+function* hookedAppsOf(
+	captureFolder: string,
+	probe: ProcessProbe,
+): Generator<{ file?: string; cwd?: string }> {
+	const withFile = new Set<number>();
 	for (const [pid, files] of Calls.captured.filesByPid(captureFolder)) {
 		const file = files.at(-1);
 		// V3-9: a 0.2.x hook (its load line names no hook) has no store capture
@@ -123,10 +138,13 @@ export function isHookedAppRunning(
 			file &&
 			hookLoadedIn(file)?.hook !== null &&
 			!captureWriterIsGone(pid, file, probe)
-		)
-			return true;
+		) {
+			withFile.add(pid);
+			yield { file };
+		}
 	}
 	for (const [pid, folder] of hookLoadsOf()) {
+		if (withFile.has(pid)) continue;
 		const mark = recordOfHookLoad(pid, folder);
 		if (!mark || !isSameFolder(mark.captureFolder, captureFolder)) continue;
 		const started =
@@ -135,9 +153,8 @@ export function isHookedAppRunning(
 			!started?.has(pid) ||
 			isSameProcess(pid, mark.startedAt as number, started)
 		)
-			return true;
+			yield mark.cwd ? { cwd: mark.cwd } : {};
 	}
-	return false;
 }
 
 /** The live pids that write a capture file in this folder. */

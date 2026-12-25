@@ -6,6 +6,7 @@ import {
 	type CriterionVerdict,
 	casesText,
 	type JudgeStanding,
+	judgedTakenOutWords,
 	missingText,
 	type PairJudgement,
 	partlyReadTexts,
@@ -25,7 +26,7 @@ import {
 } from "../records";
 import { answersIn, answersNameOf } from "./judge-files";
 import { filesToCome } from "./judge-turns";
-import { pairAnswersOf } from "./pair-answers";
+import { judgedTakenOut, pairAnswersOf } from "./pair-answers";
 import { handOutSmaller } from "./partly-read";
 import { byChanceOf } from "./verdict-bar";
 import { besideSpread, pairsACase, verdictsOf } from "./verdicts";
@@ -288,6 +289,9 @@ export function comparisonState(
 	const since = held.length - 1 - tried;
 	const beside = besideOf(records, setup);
 	const handedSmaller = handedSmallerOf(setup);
+	const takenOut = setup.selfCheck
+		? []
+		: judgedTakenOut(records, setup.experiment, setup.b);
 	return {
 		n,
 		address: `compare:${n}`,
@@ -299,6 +303,7 @@ export function comparisonState(
 		pairs: setup.pairs.length,
 		...countsOf(setup),
 		...(setup.picked ? { picked: setup.picked } : {}),
+		...(takenOut.length ? { judgedTakenOut: takenOut } : {}),
 		files: judgeFilesOf(records, comparison),
 		verdicts: spreadOf(records, setup, verdictsRead(records, comparison)),
 		confidence,
@@ -307,8 +312,11 @@ export function comparisonState(
 		rubricNow: rubrics?.length ?? 1,
 		tried,
 		...(since > 0 && !setup.selfCheck ? { triedSince: since } : {}),
+		// chance is reckoned on cases chosen before the verdict
 		...(look === undefined
-			? { byChance: byChanceOf(confidence, tried) }
+			? takenOut.length
+				? {}
+				: { byChance: byChanceOf(confidence, tried) }
 			: { look, ...(setup.lookedIn ? { lookedIn: setup.lookedIn } : {}) }),
 		...(beside ? { beside } : {}),
 		...(missing.length ? { missing } : {}),
@@ -433,13 +441,16 @@ function triedLines({
 	judging,
 	beside,
 	selfCheck,
+	judgedTakenOut: takenOut,
 }: ComparisonState): string[] {
 	if (selfCheck) return [];
 	const chance =
 		lookText({ look, lookedIn }) ??
 		(judging
 			? `judging ${judging} of the same replays`
-			: `about ${byChance} reads better on a criterion by chance`);
+			: byChance
+				? `about ${byChance} reads better on a criterion by chance`
+				: takenOut && judgedTakenOutWords(takenOut));
 	const since = triedSince
 		? ` · ${plural(triedSince, "version")} tried since`
 		: "";
@@ -447,7 +458,7 @@ function triedLines({
 		(each) => `${each.reading} ${each.standing}`,
 	);
 	return [
-		`  ${plural(tried, "version")} tried · ${chance} · ${percentText(confidence)} intervals${confidence > CONFIDENCE ? ", worse at 95 %" : ""}${since}`,
+		`  ${plural(tried, "version")} tried${chance ? ` · ${chance}` : ""} · ${percentText(confidence)} intervals${confidence > CONFIDENCE ? ", worse at 95 %" : ""}${since}`,
 		...(parent
 			? [
 					`  beside ${beside?.version} (compare:${beside?.n}): ${parent.join(", ")}`,

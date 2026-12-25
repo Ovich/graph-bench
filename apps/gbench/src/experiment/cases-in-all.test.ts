@@ -68,7 +68,7 @@ test("fewer there than asked: said with the names, before anything is sent, and 
 	const folder = shop.worktree("a", "thank you, Monday it comes");
 	const said = await casesSaidBy(() => shop.tryIt(folder, { cases: "5" }));
 	expect(said).toBe(
-		`  3 cases in all, not 5, no other is recorded: 3 to run: ${casesOf(shop, "v1").join(", ")}`,
+		`  3 cases in all, not 5, no other has a run: 3 to run: ${casesOf(shop, "v1").join(", ")}`,
 	);
 });
 

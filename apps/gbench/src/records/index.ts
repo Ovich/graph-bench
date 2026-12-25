@@ -30,7 +30,7 @@ import {
 	capturedCallWritesOf,
 } from "./captured-calls-records";
 import { ROOT_MARKS } from "./case-hashes";
-import { caseReadsOf, caseWritesOf } from "./cases-records";
+import { caseReadsOf, casesKeyedByGraph, caseWritesOf } from "./cases-records";
 import { changeMarkOf } from "./change-mark";
 import {
 	type ChangeTopic,
@@ -66,20 +66,24 @@ import {
 } from "./copy-before-upgrade";
 import { decisionReadsOf, decisionWritesOf } from "./decisions-records";
 import {
-	casesFoldedOnce,
 	ENTRIES_TABLES,
 	entryReadsOf,
 	entryWritesOf,
-	type PoolRun,
 	poolOf,
 } from "./entries-records";
 import {
+	casesListedOnce,
 	deleteExperiment,
 	experimentReadsOf,
 	experimentWritesOf,
 } from "./experiments-records";
 
-export { replayAddressOf, replayIdOf } from "./experiments-records";
+export {
+	isListedIn,
+	listedIn,
+	replayAddressOf,
+	replayIdOf,
+} from "./experiments-records";
 
 import {
 	dropEmptyHomes,
@@ -102,7 +106,7 @@ import {
 import { labReadsOf, labWritesOf } from "./labs-records";
 import { forgetMemory, memoryOf } from "./project-memory";
 import { folderInRepository, projectDisplayName } from "./project-name";
-import { deleteRecordings, recordingsBefore } from "./purge-before";
+import { deleteRuns, type RunKey, runsBefore } from "./purge-before";
 import { rangeReadsOf } from "./range-records";
 import {
 	currentRecordingId,
@@ -111,6 +115,7 @@ import {
 } from "./recordings-records";
 import {
 	addMissingColumns,
+	CASES_TABLE,
 	FINISHED_RUN,
 	RECORDS_INDEXES,
 	RECORDS_TABLES,
@@ -126,6 +131,7 @@ import {
 	TOLD_BY_SERVER,
 	timesOf,
 } from "./run-times";
+import { runsKeptForCases } from "./runs-kept-for-cases";
 import {
 	recentSaidOnce,
 	sayInActivity,
@@ -165,6 +171,7 @@ export type {
 export type {
 	CapturedCallCreation,
 	CapturedCallRecord,
+	PurgedCalls,
 } from "./captured-calls-records";
 export type {
 	CaseParent,
@@ -189,13 +196,11 @@ export {
 	SPENDING_CAP_KEY,
 	SPENT_ON_DROPPED_KEY,
 	SPENT_UNKEPT_KEY,
-	UNKEPT_RUN_KEY,
 } from "./consts";
 export { RecordsNotCopied, type UpgradeCopy } from "./copy-before-upgrade";
 export {
 	type EntryRecord,
 	entryRunOf,
-	type PoolRun,
 } from "./entries-records";
 export type {
 	AskedOfVersion,
@@ -230,9 +235,9 @@ export {
 	scriptMarkOf,
 } from "./project-scripts";
 export type {
-	DeletedRecordings,
-	RecordingsBefore,
+	DeletedRuns,
 	RunKey,
+	RunsBefore,
 } from "./purge-before";
 export type { NestedEntry, RowMarks, RunRecorded } from "./range-records";
 export type { RecordingRecord } from "./recordings-records";
@@ -528,7 +533,7 @@ function dropOlderExperiments(
 
 /** What the bench recorded before blocks: cleared on the upgrade to schema 8, servers and graphs kept, one Activity row saying so. */
 export const CLEARED_BEFORE_BLOCKS =
-	"recordings made before blocks were cleared by this upgrade (records schema 8); recording is off until Record is pressed or `gbench record on` is run";
+	"recordings made before blocks were cleared by this upgrade (records schema 8)";
 
 function clearBeforeBlocks(database: Database, at: string) {
 	for (const table of RECORDS_PURGED_TABLES)
@@ -657,7 +662,7 @@ const factsOf = (
  * an option not given reads every run.
  */
 function runsWhere(
-	options: { graphId?: string; recording?: number; ranStep?: string },
+	options: { graphId?: string; recording?: number },
 	alias = "",
 ): { where: string; values: (string | number)[] } {
 	const conditions = [
@@ -667,14 +672,6 @@ function runsWhere(
 		...(options.recording === undefined
 			? []
 			: [{ sql: `${alias}recording = ?`, value: options.recording }]),
-		...(options.ranStep === undefined
-			? []
-			: [
-					{
-						sql: `EXISTS (SELECT 1 FROM task_io t WHERE t.graph_id = ${alias || "runs."}graph_id AND t.run_name = ${alias || "runs."}name AND t.node = ?)`,
-						value: options.ranStep,
-					},
-				]),
 	];
 	return {
 		where: conditions.length
@@ -1142,21 +1139,15 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 			appCapturedSince: (
 				mark: number,
 			): {
-				runs: { graphId: string; name: string; recording?: number }[];
+				runs: { graphId: string; name: string }[];
 				mark: number;
 			} => ({
 				runs: database
-					.query<
-						{ graphId: string; name: string; recording: number | null },
-						[number]
-					>(
-						`SELECT graph_id AS graphId, name, recording FROM runs WHERE rowid > ? AND started_by = '${APP_STARTED_BY}'
+					.query<{ graphId: string; name: string }, [number]>(
+						`SELECT graph_id AS graphId, name FROM runs WHERE rowid > ? AND started_by = '${APP_STARTED_BY}'
 						AND by_bench = 0 AND run_id NOT IN (SELECT entry FROM entries WHERE parent_entry IS NOT NULL) ORDER BY rowid`,
 					)
-					.all(mark)
-					.map(({ recording, ...run }) =>
-						recording === null ? run : { ...run, recording },
-					),
+					.all(mark),
 				mark:
 					database
 						.query<{ mark: number | null }, []>(
@@ -1174,20 +1165,17 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 					.map((row) => row.graph_id),
 			/**
 			 * What a graph's runs kept of its steps' model calls, counted in the database, no state read: by step, the
-			 * conversations it called a model in; and the runs whose calls nobody kept, neither the bench nor a hook watching.
+			 * threads it called a model in; and the runs whose calls nobody kept, neither the bench nor a hook watching.
 			 */
 			stepCallsOf: (
 				graphId: string,
 			): {
-				steps: { step: string; conversations: number }[];
+				steps: { step: string; threads: number }[];
 				callsUnkept: number;
 			} => ({
 				steps: database
-					.query<
-						{ step: string; conversations: number },
-						[string, string, string]
-					>(
-						`SELECT node AS step, COUNT(DISTINCT CASE thread_id WHEN '' THEN name ELSE thread_id END) AS conversations FROM (
+					.query<{ step: string; threads: number }, [string, string, string]>(
+						`SELECT node AS step, COUNT(DISTINCT CASE thread_id WHEN '' THEN name ELSE thread_id END) AS threads FROM (
 							SELECT r.name, r.thread_id, c.node FROM calls c JOIN runs r ON r.graph_id = c.graph_id AND r.name = c.run_name
 								WHERE c.graph_id = ? AND c.kind = 'model'
 							UNION SELECT r.name, r.thread_id, c.node FROM runs r JOIN captured_calls c ON c.run_id = r.run_id
@@ -1227,12 +1215,38 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 					)
 					.all(...runsWhere(options, "r.").values, options.limit)
 					.map(listingOf),
+			/**
+			 * A graph's runs, newest first, each with the thread it is told by: the app's own, which called the graph from
+			 * another one or not; its own name where it had none.
+			 */
+			withThreads: (
+				graphId: string,
+				limit: number,
+			): {
+				run: string;
+				thread: string;
+				startedAt: string;
+				status: RunStatus;
+			}[] =>
+				database
+					.query<
+						{
+							run: string;
+							thread: string;
+							startedAt: string;
+							status: RunStatus;
+						},
+						[string, number]
+					>(
+						`SELECT r.name AS run, r.started_at AS startedAt, r.status, COALESCE((SELECT NULLIF(t.thread_id, '') FROM entries e JOIN entries t ON t.entry = e.root
+							WHERE e.run_id = r.run_id AND e.graph_id = r.graph_id LIMIT 1), NULLIF(r.thread_id, ''), r.name) AS thread
+						FROM runs r WHERE r.graph_id = ? ORDER BY r.started_at DESC, r.rowid DESC LIMIT ?`,
+					)
+					.all(graphId, limit),
 			/** As `list`, each run's heavy fields left unread: a final state is tens of kB, and the page's poll serves none of it. */
 			heads: (options: {
 				graphId?: string;
 				recording?: number;
-				/** Those where a step of this name ran. */
-				ranStep?: string;
 				limit: number;
 			}): RunHead[] =>
 				database
@@ -1350,8 +1364,7 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 		/** What the capture hooks said went wrong or fell short (T101). */
 		hookStatuses: hookStatusesOf(database),
 		/** A graph's pool (store-capture §3a). */
-		poolOf: (graph: string, isAsked?: (run: PoolRun) => boolean) =>
-			poolOf(database, entryReads, graph, isAsked),
+		poolOf: (graph: string) => poolOf(database, graph),
 		...recordingReadsOf(database, at),
 		...labReadsOf(database),
 		...versionReadsOf(database),
@@ -1414,6 +1427,7 @@ function open(folder: string, options: RecordsOptions) {
 		)();
 	}
 	database.run(RECORDS_TABLES);
+	casesKeyedByGraph(database, CASES_TABLE);
 	database.run(ENTRIES_TABLES);
 	database.run(HOOK_STATUSES_TABLE);
 	database.run(GRAPH_STRUCTURES_TABLE);
@@ -1429,6 +1443,7 @@ function open(folder: string, options: RecordsOptions) {
 	database.run(RECORDS_INDEXES);
 	database.run(ROOT_MARKS);
 	database.run(COMPARISON_MARKS);
+	casesListedOnce(database);
 	const now = () => options.clock().toISOString();
 	// One format only (recording-storage#1241): the clear and the version's stamp commit together, the stamp last, so a
 	// crash before it leaves an older version whose clear runs again at the next open; the tables and columns above are
@@ -1629,11 +1644,14 @@ function open(folder: string, options: RecordsOptions) {
 				.immediate();
 			reclaimSpace(database);
 		},
-		/** Purge older than, its select (index slice #1242 §5.2): the recordings before the cutoff, their runs and labs; nothing deleted. */
-		recordingsBefore: (cutoff: Date) => recordingsBefore(database, cutoff),
-		/** Purge older than, its delete (§5.3): every row of those recordings in one transaction, the sweeps inside it, then the space reclaimed. */
-		deleteRecordings: (recordingIds: number[]) => {
-			const deleted = deleteRecordings(database, blocks, recordingIds);
+		/** Purge older than, its select (index slice #1242 §5.2): the runs before the cutoff and their labs; nothing deleted. */
+		runsBefore: (cutoff: Date) => runsBefore(database, cutoff),
+		/** What a purge of these runs, or of all, leaves whole. */
+		runsKeptForCases: (runIds?: readonly string[]) =>
+			runsKeptForCases(database, runIds),
+		/** Purge older than, its delete (§5.3): every row of those runs in one transaction, the sweeps inside it, then the space reclaimed. */
+		deleteRuns: (runs: RunKey[]) => {
+			const deleted = deleteRuns(database, blocks, runs);
 			reclaimSpace(database);
 			return deleted;
 		},
@@ -1652,15 +1670,6 @@ function open(folder: string, options: RecordsOptions) {
 		},
 		/** True when this open cleared what was recorded before blocks (the upgrade to schema 8): its files go too (the instance's start). */
 		clearedBeforeBlocks,
-		/** T89, at the instance's start: the pool re-hashed once, one case per input and seed whatever the thread, said once. */
-		sayCasesFoldedOnce: () => {
-			const folded = casesFoldedOnce(database, reads);
-			if (folded)
-				sayOnce(
-					dirname(path),
-					`${folded} recorded run${folded === 1 ? " was" : "s were"} the same case on another thread: counted once`,
-				);
-		},
 		/** T101, at the instance's start: the cases kept with no seed seeded once from their recorded reads, said once; the
 		 * tags then run again on them, their seed's hash changed (T52's path). */
 		saySeedsFromReadsOnce: () => {

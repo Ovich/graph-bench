@@ -8,6 +8,7 @@ import {
 	versionReplaysResponse,
 } from "../instance/comparison-route";
 import type { Wave } from "../records";
+import { fileListing } from "../records/recorded-fixture";
 import { Overview } from "./overview";
 import { FILE, type Shop, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
@@ -66,6 +67,7 @@ test("rule 4: a case is picked where it was named for this very version: drawn b
 		...(picked ? { picked } : {}),
 	});
 	const setup = {
+		file: fileListing(["r1", "r2", "r9"]),
 		versions: ["original", "v1", "v2", "v3"],
 		asked: {
 			v1: { waves: [wave("1", ["r1", "r2"]), wave("2", ["r2", "r9"], true)] },
@@ -261,8 +263,8 @@ test("rule 8: the original alone: its answers with no question; against itself o
 		a: "original",
 		b: "original",
 		conversations: 2,
-		// r2 was recorded before r1: its pairs are named first
-		pairs: [4, 6, 1, 3].map((at) => ({ id: `p${at}`, readings: [] })),
+		// in the list's order
+		pairs: [1, 3, 4, 6].map((at) => ({ id: `p${at}`, readings: [] })),
 	});
 	const pair = (await (
 		await replayPairResponse(shop.records, "1", "original", "p1")

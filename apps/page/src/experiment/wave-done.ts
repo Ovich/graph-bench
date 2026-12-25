@@ -8,6 +8,7 @@ import {
 } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
 import { casesIn, casesUnjudged } from "./case-cover";
+import { casesWithNoRun, NO_RUN, standsOnRuns } from "./listed-cases";
 import { FIRST_WAVE, moreCasesOf } from "./more-cases";
 
 /** The version judged last. */
@@ -31,6 +32,10 @@ const judgedLast = ({ versions, comparisons }: OverviewExperiment) =>
 			undefined,
 		);
 
+/** `another version, more cases or the final check`. */
+const orWords = (choices: readonly string[]): string =>
+	`${choices.slice(0, -1).join(", ")} or ${choices.at(-1)}`;
+
 export interface WaveDone {
 	version: string;
 	what: string;
@@ -41,10 +46,11 @@ export interface WaveDone {
 
 export function waveDone(experiment: OverviewExperiment): WaveDone | undefined {
 	const last = judgedLast(experiment);
-	const { stands = [] } = last?.version ?? {};
+	const stands = standsOnRuns(last?.version.stands ?? [], experiment.everyCase);
+	const noRun = casesWithNoRun(experiment).length;
 	const judged = casesIn(stands, "judged");
 	if (!last || !judged) return undefined;
-	const { name, against } = last.version;
+	const { name, against, judgedTakenOut } = last.version;
 	const than = against ? ` than ${against}` : "";
 	const beside = against ? ` against ${against}` : "";
 	const words = last.verdicts.map(questionWordOf);
@@ -60,23 +66,33 @@ export function waveDone(experiment: OverviewExperiment): WaveDone | undefined {
 				? "on the one case"
 				: `on all ${judged} cases`
 			: `on ${judged} of ${countOf(stands.length, "case")}`;
+	const onLeft = `${on}${judgedTakenOut?.length ? " left in the list" : ""}`;
 	const what =
 		isBetter && isWorse
-			? `${name} is better${than} on ${better} ${better === 1 ? "criterion" : "criteria"} and worse on ${worse}, ${on}`
+			? `${name} is better${than} on ${better} ${better === 1 ? "criterion" : "criteria"} and worse on ${worse}, ${onLeft}`
 			: isBetter
-				? `${name} is better${than}, ${on}`
+				? `${name} is better${than}, ${onLeft}`
 				: isWorse
-					? `${name} is worse${than}, ${on}`
-					: `${name}${beside} ${on}, ${words.includes("can't tell") ? "can't tell" : "the same"}`;
+					? `${name} is worse${than}, ${onLeft}`
+					: `${name}${beside} ${onLeft}, ${words.includes("can't tell") ? "can't tell" : "the same"}`;
 	const isGain = isBetter && !isWorse;
 	const others = open === 1 ? "the other case" : `the other ${open} cases`;
+	// all of it judged: what is open to do, whatever it came to
+	const choices = [
+		"another version",
+		"more cases",
+		...(last.version.decided ? [] : ["the final check"]),
+	];
 	const rest = [
 		left ? `${countOf(left, "case")} not judged yet.` : "",
 		!open
-			? ""
+			? left
+				? ""
+				: `What can come next: ${orWords(choices)}.`
 			: isGain || judged < FIRST_WAVE
 				? `${countOf(open, "case")} not tried yet.`
 				: `Go to the next version, or run ${name} on ${others}.`,
+		noRun ? `${countOf(noRun, "case")} with ${NO_RUN}.` : "",
 	]
 		.filter(Boolean)
 		.join(" ");

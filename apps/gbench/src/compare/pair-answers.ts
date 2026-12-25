@@ -99,6 +99,28 @@ export function answersByPair(
 	return byPair;
 }
 
+/**
+ * The cases a version was judged on whose line was taken out of the experiment's file since, by name, whichever of its
+ * comparisons judged them: counted nowhere, and what is left was chosen after a verdict (runs-page, Cases are named).
+ */
+export function judgedTakenOut(
+	records: Pick<RecordsReader, "comparisons">,
+	experiment: number,
+	version: string,
+): string[] {
+	const names = records.comparisons.of(experiment).flatMap((listed) => {
+		const { a, b, pairs } = listed.setup;
+		const drawn = records.comparisons.drawn(listed.n);
+		if (b !== version || a === b || !drawn) return [];
+		const counted = new Set(pairs.map(({ id }) => id));
+		const gone = drawn.setup.pairs.filter(({ id }) => !counted.has(id));
+		if (!gone.length) return [];
+		const answered = answersByPair(records, drawn);
+		return gone.flatMap((pair) => (answered.has(pair.id) ? [pair.case] : []));
+	});
+	return [...new Set(names)];
+}
+
 /** One pair's answers, or those on a replay left alone, by its id, every one; undefined when the comparison has no such pair. */
 export function pairAnswersOf(
 	records: Pick<RecordsReader, "comparisons">,

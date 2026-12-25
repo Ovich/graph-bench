@@ -97,6 +97,8 @@
 /* the room of the bar it will have: the strip is as high with none begun */
 .stage-steps .next .count {
 	margin-bottom: 18px;
+	/* off its outline, where a begun one's words may use the box's whole width */
+	margin-right: 0;
 }
 .stage-steps > div {
 	position: relative;
@@ -125,6 +127,8 @@
 	color: var(--faint);
 	line-height: 1.5;
 	overflow-wrap: break-word;
+	/* its words may end at the box's own edge: whole at 1024 where the letters are drawn wider, as on Linux */
+	margin-right: calc(-1 * min(8px, 8%));
 }
 /* a step's count, `—` until it starts, and its time under it: two lines kept from the first frame, nothing moves (T64) */
 .stage-steps .count {

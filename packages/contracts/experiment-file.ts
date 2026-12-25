@@ -10,13 +10,12 @@ export interface StepName {
 	step: string;
 }
 
-/** `cases: { from?, tags? }`: which recorded cases are the experiment's, all of them (store-capture §3a; CLI decisions 8, 9). */
-export interface CasesFromPool {
-	/** One address or a list of them: the graph (`intake`), what is played of it once the experiment is open, and what a file
-	 * with no `from` means (runs-cases-waves#D1); a recording (`recording:3`), a thread (`thread:<id>`), a run (`intake/r4`). */
-	from: string | string[];
-	/** All must match. */
-	tags?: string[];
+/** `<name>: { shows, run? }` under `cases:`: one input to the graph, on purpose. */
+export interface CaseAsked {
+	/** What it should show; may be left out beside a `run`. */
+	shows?: string;
+	/** `<graph>/<run>`, the run that fills it, for who prefers the file to `gbench case`. */
+	run?: string;
 }
 
 /** `work_on: <graph> | <graph>/<step>`: no step, the whole graph. */
@@ -25,8 +24,8 @@ export interface WorkOn {
 	step?: string;
 }
 
-/** One shape for every case, step or whole-graph: `{ from, … }` (CLI decision 9). */
-export type ExperimentCases = CasesFromPool;
+/** The experiment's cases by name, in their order: nothing else makes one. */
+export type ExperimentCases = Record<string, CaseAsked>;
 
 /** `safe to replay: all | [steps…]`: `all` for a whole-graph case, its store being private. */
 export type SafeToReplay = string[] | "all";

@@ -49,7 +49,7 @@ function instanceOver() {
 const NOTICES = [
 	"completed 2 calls an earlier intake had cut (V3-17)",
 	"records of 2 checkouts gathered into this project on 2026-12-22 10:00: one kept, two dropped; copies in /x",
-	"3 recorded runs were the same case on another thread: counted once",
+	"3 app cases seeded from their recorded reads",
 ];
 
 for (const line of NOTICES)

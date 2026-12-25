@@ -1,6 +1,6 @@
-// `gbench record <app command…>` (CLI decision 1): the agent's app run with the capture hook loaded, recording on while it
-// lives. Its output, input and signals pass through; its exit code is said, gbench exiting with its own. Run by the CLI,
-// the app being the agent's own process, never the instance's.
+// `gbench record <app command…>` (CLI decision 1): the agent's app run with the capture hook loaded. Its output, input and
+// signals pass through; its exit code is said, gbench exiting with its own. Run by the CLI, the app being the agent's own
+// process, never the instance's.
 import { spawn } from "node:child_process";
 import { rmSync } from "node:fs";
 import { createServer } from "node:net";
@@ -170,7 +170,7 @@ function appEnvironmentOf(folder: string): {
 }
 
 /** The instance's `record` verb, as the CLI asks it. */
-type AskRecord = (args: string[]) => Promise<VerbAnswer>;
+type AskRecord = () => Promise<VerbAnswer>;
 
 /** What cmd.exe acts on in a command line, `%` and `!` included: each is passed on as typed once caret-escaped. */
 const CMD_META = /([()\][%!^"`<>&|;, *?])/g;
@@ -291,7 +291,7 @@ export async function recordAppAnswer(
 			"fix the path in that file, then the same command",
 		]);
 	}
-	// the lifeline first: a squatted path refuses before recording is touched (T96 #10)
+	// the lifeline first: a squatted path refuses before anything starts (T96 #10)
 	let lifeless: string | null;
 	try {
 		lifeless = await holdsLifelineForAppServers();
@@ -301,14 +301,9 @@ export async function recordAppAnswer(
 			"free that path, then the same command",
 		]);
 	}
-	const before = await askRecord([]);
-	const wasOn =
-		(before.data as { recording?: { on?: boolean } }).recording?.on === true;
-	if (!wasOn) {
-		const on = await askRecord(["on"]);
-		if (on.exit !== EXIT.done) return on;
-	}
-	const now = wasOn ? before : await askRecord([]);
+	// the project's bench starts with it, which writes what the hook reads
+	const now = await askRecord();
+	if (now.exit !== EXIT.done) return now;
 	const { recording, pool = [] } = now.data as {
 		recording?: { storeIdle?: string };
 		pool?: PoolGraph[];
@@ -320,7 +315,6 @@ export async function recordAppAnswer(
 	});
 	const captured = capturedWordsOf(python, recording?.storeIdle);
 	const { env, kept } = launch;
-	// T116a: on until `gbench record off`: the app's end turns nothing off
 	const startedAt = Date.now();
 	const ended = await runApp(
 		command,
@@ -329,7 +323,7 @@ export async function recordAppAnswer(
 		(pid, unbound) =>
 			say(
 				invokedText(
-					`app pid ${pid ?? "-"} · ${captured}${kept ? ` · keeps your ${kept}` : ""} · cases recorded: ${pool.map(({ graph, kept }) => `${graph} ${kept}`).join(", ") || "no served graph"}${unbound ? ` · its tree outlives a killed record (${unbound})` : ""}`,
+					`app pid ${pid ?? "-"} · ${captured}${kept ? ` · keeps your ${kept}` : ""} · runs that can fill a case: ${pool.map(({ graph, kept }) => `${graph} ${kept}`).join(", ") || "no served graph"}${unbound ? ` · its tree outlives a killed record (${unbound})` : ""}`,
 				),
 			),
 		say,
@@ -344,8 +338,8 @@ export async function recordAppAnswer(
 	return {
 		kind: "record",
 		address,
-		text: `app ${how} · recording ${wasOn ? "still on, as before" : "on until gbench record off"}${isUncaptured ? `\n${NOTHING_CAPTURED}` : ""}`,
-		data: { app: ended, recording: { on: true } },
+		text: `app ${how}${isUncaptured ? `\n${NOTHING_CAPTURED}` : ""}`,
+		data: { app: ended },
 		truncated: false,
 		// what the run kept, per served graph
 		next: ["gbench record"],

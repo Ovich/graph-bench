@@ -223,7 +223,6 @@ describe("the node hook's store capture", () => {
 						["documents", "{userId}"],
 						["profile", "{owner.person}"],
 					],
-					dataVersion: "3",
 				},
 			});
 			const taken = (first: string) =>
@@ -239,7 +238,6 @@ describe("the node hook's store capture", () => {
 				{ declared: ["profile", "{owner.person}"], missing: "owner.person" },
 			]);
 			expect(linesOf(run, "invoke")[1]?.seedResolved).toBeUndefined();
-			expect(linesOf(run, "invoke")[0]?.dataVersion).toBe("3");
 		},
 		PER_RUN_TIMEOUT_MS,
 	);
@@ -287,14 +285,13 @@ describe("the node hook's store capture", () => {
 	);
 
 	test(
-		"four replays at once, recording off: each on its own seeded private store, the app's store untouched, misses marked",
+		"four replays at once: each on its own seeded private store, the app's store untouched, misses marked",
 		async () => {
 			const replays = ["r-a", "r-b", "r-c", "r-d"];
 			const run = await runIntakeApp(
 				standIn.url,
 				[`replays=${replays.join(",")}`],
 				{
-					recording: false,
 					seeds: Object.fromEntries(
 						replays.map((replay, n) => [replay, seedWithCvs(n + 1)]),
 					),
@@ -322,7 +319,7 @@ describe("the node hook's store capture", () => {
 			expect(
 				storeLinesAt(run, "documents").every((line) => line.miss === undefined),
 			).toBe(true);
-			// the private store's deletes went through it, and a replay's model calls are kept, recording off
+			// the private store's deletes went through it, and a replay's model calls are kept
 			expect(
 				linesOf(run, "store").filter((line) => line.op === "delete"),
 			).toHaveLength(4);
@@ -375,9 +372,11 @@ describe("the node hook's store capture", () => {
 	);
 
 	test(
-		"recording off and no replay: nothing written",
+		"a version's server, no replay: nothing written",
 		async () => {
-			const run = await runIntakeApp(standIn.url, [], { recording: false });
+			const run = await runIntakeApp(standIn.url, [], {
+				isVersionServer: true,
+			});
 			expect(run.exitCode).toBe(0);
 			expect(run.lines).toEqual([]);
 		},
@@ -704,13 +703,17 @@ describe("the node hook's store capture", () => {
 		async () => {
 			const stamped = async (isVersionServer: boolean) =>
 				linesOf(
-					await runIntakeApp(standIn.url, [], {
-						hookSettings: {
-							servedGraphs: ["intake_js", "profile_reading_js"],
-							dataVersion: "3",
+					await runIntakeApp(
+						standIn.url,
+						isVersionServer ? ["replays=r-1"] : [],
+						{
+							seeds: isVersionServer ? { "r-1": seedWithCvs(1) } : {},
+							hookSettings: {
+								servedGraphs: ["intake_js", "profile_reading_js"],
+								dataVersion: "3",
+							},
 						},
-						isVersionServer,
-					}),
+					),
 					"invoke",
 				)[0]?.dataVersion;
 			expect(await stamped(true)).toBe("3");

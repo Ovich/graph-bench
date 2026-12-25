@@ -4,6 +4,7 @@
 import {
 	decisionWords,
 	type ExperimentStage,
+	judgedTakenOutWords,
 	noneWordsOf,
 	type OverviewExperiment,
 	type OverviewVerdict,
@@ -23,6 +24,7 @@ import { CaseCover, casesIn, standWords } from "./case-cover";
 import type { ExperimentPlace } from "./experiment-places";
 import { ListedInterval } from "./interval-graph";
 import { IntervalHead } from "./interval-tips";
+import { listedWordsOf, standsOnRuns } from "./listed-cases";
 import { workIn } from "./now-doing";
 import { goingOnIn, YourTurn } from "./now-line";
 import { Rubric } from "./question-grid";
@@ -84,6 +86,11 @@ const resultVerdictsOf = (
 const isJudging = ({ progress }: OverviewVersion) =>
 	progress?.doing === "judging";
 
+/** With its judges and none of its replays judged on every criterion yet: one criterion's answers are no result of it. What
+ * an earlier rubric gave stays, said so. */
+const isNoReplayJudged = ({ stage, earlierQuestions }: OverviewVersion) =>
+	stage?.at === 3 && stage.done === 0 && !earlierQuestions;
+
 /** Its questions that must not get worse, how many did; read once no judge is at work on it. */
 function GuardsWorse({ verdicts }: { verdicts: readonly OverviewVerdict[] }) {
 	const worse = verdicts.filter(
@@ -120,15 +127,27 @@ function WhatChanged(props: {
 export function ResultWord({ experiment, version }: Shown) {
 	if (version.original) return null;
 	const verdict = decidingOf(resultVerdictsOf(experiment, version));
-	if (!verdict || verdict.standing === "not judged yet") {
+	if (
+		!verdict ||
+		verdict.standing === "not judged yet" ||
+		isNoReplayJudged(version)
+	) {
 		if (isJudging(version)) return <Tag>· judging</Tag>;
-		return version.unjudged && !version.progress ? (
+		return !version.progress && (version.unjudged || verdict) ? (
 			<Tag>· not judged</Tag>
 		) : null;
 	}
 	const { word, mark, tone } = resultOf(verdict);
 	return (
-		<Tag tone={tone} title={toldOf(verdict)}>
+		<Tag
+			tone={tone}
+			title={[
+				toldOf(verdict),
+				...(version.judgedTakenOut?.length
+					? [judgedTakenOutWords(version.judgedTakenOut)]
+					: []),
+			].join("\n")}
+		>
 			{[mark, word].filter(Boolean).join(" ")}
 		</Tag>
 	);
@@ -137,16 +156,18 @@ export function ResultWord({ experiment, version }: Shown) {
 /** `2 running`, `2 replayed` while they wait for their judge, `8 judging` again on a changed rubric, `8 of 12`: how many of the
  * cases it is judged on. */
 function CasesTried({ experiment, version }: Shown) {
-	const { stands, name } = version;
+	const { name } = version;
+	const { everyCase } = experiment;
 	// its row is as high before any stand is known
-	if (!stands) return <span className="cases-tried" />;
+	if (!version.stands) return <span className="cases-tried" />;
+	const stands = standsOnRuns(version.stands, everyCase);
 	const running = casesIn(stands, "in this wave");
 	// in short, its row as high: the squares and the head of its cases say "not judged" beside it
 	const waiting = version.progress ? casesIn(stands, "replayed") : 0;
 	const isAnew = version.earlierQuestions && isJudging(version);
 	return (
 		<span className="cases-tried">
-			<CaseCover version={name} stands={stands} cases={experiment.everyCase} />
+			<CaseCover version={name} stands={version.stands} cases={everyCase} />
 			<small
 				title={
 					waiting && !running
@@ -166,20 +187,15 @@ function CasesTried({ experiment, version }: Shown) {
 
 /** The original before a first version, under its name: its cases, and what the head's line says goes on, in short. */
 function OriginalSays({ experiment, version }: Shown) {
-	const { everyCase = [], playing } = experiment;
-	const goingOn = goingOnIn(experiment, Date.now());
+	const { everyCase } = experiment;
+	const goingOn = goingOnIn(experiment);
 	const stands = version.stands ?? everyCase.map(() => "not tried" as const);
-	const recording = goingOn.clock ? playing?.now : undefined;
 	return (
 		<span className="original-says" data-component="OriginalSays">
-			{(stands.length > 0 || recording) && (
-				<CaseCover
-					version="original"
-					{...{ stands, recording }}
-					cases={everyCase}
-				/>
+			{stands.length > 0 && (
+				<CaseCover version="original" stands={stands} cases={everyCase} />
 			)}
-			{goingOn.clock && <Live />}
+			{goingOn.since && <Live />}
 			{goingOn.isYourTurn && !goingOn.turnOf && <YourTurn />}
 			<b>{goingOn.row}</b>
 		</span>
@@ -407,13 +423,12 @@ export function VersionList(props: {
 	);
 }
 
-/** `12 cases`: those there are; `no case yet` before any is recorded. On how many each version ran its own row says. At its
+/** `12 cases`: those with a run, and how many wait for one; `no case yet` before any is listed. On how many each version ran its own row says. At its
  * head and in the list of experiments. */
-export const casesWordsOf = ({
-	recorded,
-	phase,
-}: Pick<OverviewExperiment, "recorded" | "phase">): string =>
-	recorded ? countOf(recorded, "case") : noneWordsOf("case", phase);
+export const casesWordsOf = (experiment: OverviewExperiment): string =>
+	experiment.recorded || experiment.everyCase.length
+		? listedWordsOf(experiment)
+		: noneWordsOf("case", experiment.phase);
 
 /** The panel: what the experiment asks, its key figures, its versions. */
 export function VersionsPanel(props: {
@@ -456,13 +471,13 @@ export function VersionsPanel(props: {
 				)}
 				{isFirst ? (
 					experiment !== NO_EXPERIMENT && (
-						<span>{countOf(experiment.recorded, "case")}</span>
+						<span>{listedWordsOf(experiment)}</span>
 					)
 				) : (
 					<>
 						<span>{countOf(tried, "version")}</span>
 						<span>{casesWordsOf(experiment)}</span>
-						<span title="Cost of the replays">
+						<span title="What all replays of this experiment cost, those before the project had a budget too">
 							{dollarsOf(experiment.spent)}
 						</span>
 					</>

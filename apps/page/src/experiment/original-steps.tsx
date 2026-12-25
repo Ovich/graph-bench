@@ -1,16 +1,21 @@
 // The original's strip: from the app it runs in to the first version, what each step is until it begins
 // (runs-cases-waves#D36).
 import type {
-	InstanceState,
+	AgentServerState,
 	OverviewExperiment,
 	OverviewVersion,
 } from "@graph-bench/contracts";
+import type { ReactNode } from "react";
+import { countOf } from "../lib/amount-words";
+import { Explained } from "../lib/explained";
+import { isRunning, isUnhooked } from "../lib/server-running";
 import {
 	areOriginalReplaysIn,
 	budgetAwaited,
 	isBeforeFirstVersion,
 } from "./before-first-version";
 import { useExperimentsInstance } from "./instance-context";
+import { casesWithNoRun, NO_RUN } from "./listed-cases";
 import { judgingOf } from "./now-doing";
 import { OriginalStages, StepToCome } from "./stage";
 import { lastWordsOf } from "./verdict-figures";
@@ -21,7 +26,7 @@ const REPLAYS_WORDS = "each one run again, 3 times";
 
 const StepThere = (props: {
 	name: string;
-	count: string;
+	count: ReactNode;
 	says?: string;
 	/** Done where it is neither. */
 	is?: "now" | "away";
@@ -36,11 +41,38 @@ const StepThere = (props: {
 	</div>
 );
 
+const oneSpelling = (folder: string) =>
+	folder.replaceAll("\\", "/").toLowerCase();
+
+/** Whether it is of the experiment's own checkout; each is where several checkouts aren't told apart. */
+const isOfIts =
+	({ checkout }: OverviewExperiment) =>
+	(server: AgentServerState): boolean =>
+		!server.checkout ||
+		!checkout ||
+		oneSpelling(server.checkout.folder) === oneSpelling(checkout);
+
 /** Connected, said of a server that answers alone; else when the app was last seen: a server's last answer, or a run. */
-function AppStep({ instance }: { instance: InstanceState | null }) {
-	const { servers = [], notAttached = [], status } = instance ?? {};
-	if (servers.some(({ up }) => up))
+function AppStep({ experiment }: { experiment: OverviewExperiment }) {
+	const instance = useExperimentsInstance();
+	const { servers: all = [], notAttached = [], status } = instance ?? {};
+	const own = all.filter(isOfIts(experiment));
+	const servers = own.length ? own : all;
+	const running = own.filter(isRunning);
+	if (running.some((server) => !isUnhooked(server)))
 		return <StepThere name="your app" count="connected" />;
+	if (running.length)
+		return (
+			<StepThere
+				name="your app"
+				is="away"
+				count={
+					<Explained says="No run made in it now can fill a case. Ask your agent to start it again with the hook.">
+						up, its runs aren't kept
+					</Explained>
+				}
+			/>
+		);
 	const last = [
 		...[...notAttached, ...servers.flatMap(({ graphs }) => graphs)].map(
 			({ lastRunAt = "" }) => lastRunAt,
@@ -62,16 +94,27 @@ function AppStep({ instance }: { instance: InstanceState | null }) {
 }
 
 function CasesStep({ experiment }: { experiment: OverviewExperiment }) {
-	const { recorded, playing } = experiment;
-	const now = playing?.now?.length;
-	if (!recorded && !now)
-		return <StepToCome name="cases" says="recorded runs of your app" />;
-	return (
+	const { recorded, everyCase } = experiment;
+	const open = casesWithNoRun(experiment).length;
+	if (!recorded)
+		return (
+			<StepToCome
+				name="cases"
+				says={
+					open
+						? `${countOf(open, "case")}, ${NO_RUN}`
+						: "inputs to your graph, by name"
+				}
+			/>
+		);
+	return open ? (
 		<StepThere
 			name="cases"
-			count={`${recorded} recorded`}
-			{...(now ? { is: "now", says: `${now} running` } : {})}
+			is="away"
+			count={`${recorded} of ${everyCase.length} ${recorded === 1 ? "has" : "have"} a run`}
 		/>
+	) : (
+		<StepThere name="cases" count={`${recorded} with a run`} />
 	);
 }
 
@@ -90,7 +133,7 @@ export function OriginalSteps(props: {
 			isJudgeAwaited={
 				judgingOf(experiment, "original") === "waiting for a judge"
 			}
-			app={<AppStep instance={useExperimentsInstance()} />}
+			app={<AppStep experiment={experiment} />}
 			cases={<CasesStep experiment={experiment} />}
 			toCome={{
 				replays: waitsForBudget ?? REPLAYS_WORDS,

@@ -2,7 +2,8 @@
 // request does; then the replayed samples whose node, by name or output, holds it. `--node` keeps that node's only.
 import { type Block, EXIT } from "@graph-bench/contracts";
 import { Calls } from "../calls";
-import { gbenchLine, RECORD_ON_LINE } from "../lib/command-lines";
+import { gbenchLine } from "../lib/command-lines";
+import { isWithin, localRangeOf } from "../lib/local-range";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext, VerbHandler } from "../lib/verb-handler";
 import type { Records, RunFacts } from "../records";
@@ -115,47 +116,34 @@ export const findVerb: VerbHandler<Records> = async (context, request) => {
 	});
 	const scope =
 		typeof request.flags.in === "string" ? request.flags.in : undefined;
+	const between = scope === undefined ? undefined : localRangeOf(scope);
 	let runs: RunFacts[];
-	let scopeName: string;
-	let searched: { recording: number } | { run: string };
-	let recordingNumber: number | undefined;
+	let searched: string;
 	let limited = false;
-	if (scope?.includes("/")) {
+	if (scope !== undefined && !between) {
+		if (!scope.includes("/"))
+			return refused(
+				context,
+				"find",
+				`--in takes a time (@today, @2026-12-24T14:00..15:30) or <graph_id>/<run>, not ${scope}`,
+				[gbenchLine("show", "@today")],
+			);
 		const folder = folderRunsOf(context);
 		const run = runOfAddress(folder, context, "find", scope);
 		if ("exit" in run) return run;
 		const row = folder.records.runs.get(run);
 		runs = row ? [row] : [];
-		scopeName = `${run.graphId}/${run.name}`;
-		searched = { run: scopeName };
-		recordingNumber = row?.recording;
+		searched = `${run.graphId}/${run.name}`;
 	} else {
-		const recording =
-			scope === undefined
-				? Math.max(
-						0,
-						...context.records.recordings.list().map((each) => each.id),
-					)
-				: Number(scope);
-		// no recording yet: no call to search, the replayed samples still are
-		if (scope !== undefined && (!Number.isInteger(recording) || recording <= 0))
-			return refused(
-				context,
-				"find",
-				`--in takes a recording number or <graph_id>/<run>, not ${scope}`,
-				[gbenchLine("record")],
-			);
-		if (scope !== undefined && !context.records.recordings.get(recording))
-			return refused(context, "find", `no recording ${recording}`, [
-				gbenchLine("record"),
-			]);
-		runs = context.records.runs
-			.heads({ recording, limit: RUNS_SEARCHED })
-			.reverse();
-		scopeName = recording ? `rec ${recording}` : "no recording";
-		searched = { recording };
-		recordingNumber = recording;
-		limited = runs.length === RUNS_SEARCHED;
+		const there = context.records.runs;
+		const newest = between
+			? there
+					.headsBetween(between.from, between.to)
+					.filter(({ startedAt }) => isWithin(between, startedAt))
+			: there.heads({ limit: RUNS_SEARCHED + 1 });
+		limited = newest.length > RUNS_SEARCHED;
+		runs = newest.slice(0, RUNS_SEARCHED).reverse();
+		searched = scope ?? "the runs";
 	}
 	const wanted = flat(typed).toLowerCase();
 	const node =
@@ -165,7 +153,7 @@ export const findVerb: VerbHandler<Records> = async (context, request) => {
 	const where = hits[0]?.where ?? null;
 	const lines = hits.length
 		? [
-				`${hits.length} call${hits.length === 1 ? "" : "s"} in ${scopeName} hold${hits.length === 1 ? "s" : ""} "${typed}" in ${where === "answer" ? "the answer" : "the request"}`,
+				`${hits.length} call${hits.length === 1 ? "" : "s"} in ${searched} hold${hits.length === 1 ? "s" : ""} "${typed}" in ${where === "answer" ? "the answer" : "the request"}`,
 				...hits
 					.slice(0, HITS_SHOWN)
 					.map(
@@ -177,9 +165,9 @@ export const findVerb: VerbHandler<Records> = async (context, request) => {
 					: []),
 			]
 		: [
-				recordingNumber === 0
-					? "no recording yet: no call was kept to search"
-					: `no call in ${scopeName} holds "${typed}"`,
+				runs.length || scope
+					? `no call in ${searched} holds "${typed}"`
+					: "no run recorded yet: no call was kept to search",
 			];
 	if (nodeHits.length)
 		lines.push(
@@ -192,9 +180,7 @@ export const findVerb: VerbHandler<Records> = async (context, request) => {
 				: []),
 		);
 	if (limited)
-		lines.push(
-			`only the latest ${RUNS_SEARCHED} runs of ${scopeName} were searched`,
-		);
+		lines.push(`only the latest ${RUNS_SEARCHED} runs were searched`);
 	return answerOf(
 		context,
 		"find",
@@ -209,16 +195,10 @@ export const findVerb: VerbHandler<Records> = async (context, request) => {
 								"--full",
 							),
 				]
-			: // with no recording, the line that makes one: the person's yes (V1-34)
-				[
-					recordingNumber === 0
-						? RECORD_ON_LINE
-						: gbenchLine(
-								"record",
-								...(recordingNumber === undefined
-									? []
-									: [String(recordingNumber)]),
-							),
+			: [
+					scope && !between
+						? gbenchLine("show", searched)
+						: gbenchLine("record"),
 				],
 		EXIT.done,
 		{ text: typed, scope: searched, where, hits, nodes: nodeHits },

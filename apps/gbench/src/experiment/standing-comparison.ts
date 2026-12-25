@@ -1,5 +1,6 @@
-// Which comparison says what a version came to: the last one judged, until the one a new wave or changed questions drew is
-// judged too (runs-cases-waves#D4). Read from the records alone: no judge file is read here.
+// Which comparison says what a version came to: the newest on the questions in force. A further wave's holds every answer of
+// those before it, so it takes their place from the start and fills as its own come in; one on changed questions begins
+// from nothing, so the last one judged stands until it is judged too (runs-cases-waves#D4). Read from the records alone: no judge file is read here.
 import { Compare } from "../compare";
 import type {
 	ComparisonRecord,
@@ -21,6 +22,20 @@ export const isJudged = (
 			answered >= items ||
 			Compare.isGivenUp(path, Work.handed(records), Date.now()),
 	);
+
+/** Those that say something of the two: the judged ones, and one being judged that carries on the last of them. */
+const saying = (
+	records: RecordsReader,
+	its: readonly ComparisonRecord[],
+): ComparisonRecord[] => {
+	const judged = its.filter((each) => isJudged(records, each));
+	return its.filter(
+		(each) =>
+			judged.includes(each) ||
+			judged.findLast(({ n }) => n < each.n)?.setup.rubric ===
+				each.setup.rubric,
+	);
+};
 
 type InExperiment = Pick<ExperimentRecord, "n" | "setup">;
 
@@ -53,7 +68,7 @@ export const newestComparisonOf = (
 ): ComparisonRecord | undefined =>
 	underQuestionsInForce(workedOnBy(records, experiment, a, b), experiment);
 
-/** The one that says what the version came to: the newest judged; the newest, where none is yet. */
+/** The one that says what the version came to; the newest, where none is judged yet. */
 export function comparisonOf(
 	records: RecordsReader,
 	experiment: InExperiment,
@@ -61,8 +76,8 @@ export function comparisonOf(
 	b: string,
 ): ComparisonRecord | undefined {
 	const its = workedOnBy(records, experiment, a, b);
-	const judged = its.filter((each) => isJudged(records, each));
-	return underQuestionsInForce(judged.length ? judged : its, experiment);
+	const said = saying(records, its);
+	return underQuestionsInForce(said.length ? said : its, experiment);
 }
 
 /** What the judges are at again on a rubric changed since the result was judged: the result stands until this is judged. */
@@ -85,22 +100,19 @@ const isOfTheSame = ({ setup }: ComparisonRecord, other: ComparisonRecord) =>
 	setup.isConfirming === other.setup.isConfirming;
 
 /**
- * The comparisons a reader is shown, each with those it took on: one still being judged stays out while an earlier one of
- * the same two is there.
+ * The comparisons a reader is shown, each with those it took on: one still being judged on changed questions stays out while
+ * an earlier one of the same two is there.
  */
 export function comparisonsShown(
 	records: RecordsReader,
 	comparisons: readonly ComparisonRecord[],
 ): { comparison: ComparisonRecord; tookOn: number[] }[] {
-	const judged = comparisons.filter((each) => isJudged(records, each));
 	const shown = Compare.notOutgrown(
-		comparisons.filter(
-			(each) =>
-				judged.includes(each) ||
-				!judged.some(
-					(earlier) => earlier.n < each.n && isOfTheSame(earlier, each),
-				),
-		),
+		comparisons.filter((each) => {
+			const alike = comparisons.filter((other) => isOfTheSame(other, each));
+			const said = saying(records, alike);
+			return said.includes(each) || !said.some(({ n }) => n < each.n);
+		}),
 	);
 	const replacedBy = (gone: ComparisonRecord) =>
 		shown.find((each) => each.n > gone.n && isOfTheSame(each, gone));

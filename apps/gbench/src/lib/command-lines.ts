@@ -70,8 +70,6 @@ export const invokedLine = (line: string, command = invokedCommand()): string =>
 export const askLine = (...words: string[]): string =>
 	`${gbenchLine(...words)} --ok '<their words>'`;
 
-/** What keeps the runs to come; it asks for nobody's yes (runs-cases-waves#D8). */
-export const RECORD_ON_LINE = gbenchLine("record", "on");
 /** What keeps the model calls of an app played: its server loads the capture hook. */
 export const CAPTURE_ON_LINE = gbenchLine("capture", "on");
 

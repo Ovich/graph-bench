@@ -136,7 +136,7 @@ export interface DoctorReport {
 	outlivedApps?: OutlivedApp[];
 	/** store-capture §5: `store capture: on`, or off with why (Node older than 22.15 / 23.5). */
 	storeCapture?: string;
-	/** T15b: `recording on for <project> (all its checkouts)`, or off; absent with no records yet. */
+	/** T15b: `runs of <project> kept (all its checkouts)`; absent while its bench does not run. */
 	recording?: string;
 	/** H-1: `the hook lists <prefix> once per run (declared in gbench.json)`, the one call it makes to the app's store;
 	 * absent with no store.seed declared. */
@@ -251,7 +251,7 @@ const nothingKnown: {
 	servers: ServerRow[];
 	graphs: GraphRow[];
 	elsewhere: string[];
-	recording?: string;
+	recording?: string | undefined;
 	declaredWalk?: string;
 	hookErrors?: string[];
 	failures: NewestFailure[];
@@ -303,7 +303,7 @@ export async function doctor(
 			elsewhere: records.servers.elsewhere(),
 			failures: newestFailuresOf(records.runs, records.graphs.list()),
 			// T101: the capture hooks' errors beside it, never only in a capture file
-			recording: Recording.onSinceOf(records) ?? "recording: off",
+			recording: Recording.keptWordsOf(records),
 			declaredWalk: Recording.declaredWalkWords(records),
 			hookErrors: Recording.hookErrorsLines(records),
 		})) ?? nothingKnown;

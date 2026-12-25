@@ -33,9 +33,7 @@ function Screen({ overview, detail }: FirstMoment) {
 		detail?.pairs ?? [],
 		detail?.cases ?? [],
 		undefined,
-		undefined,
-		undefined,
-		true,
+		experiment?.everyCase,
 	);
 	if (!experiment || !original || !detail) return <NoExperimentPage />;
 	return (
@@ -74,7 +72,7 @@ const lineAt = (moment: Moment) =>
 const stepsAt = (moment: Moment) =>
 	[
 		...htmlAt(moment).matchAll(
-			/<div class="(done|now|next)?"[^>]*><b>([^<]+)<\/b><span class="count">(.*?)<\/span>(?:<i|<\/div)/g,
+			/<div class="(done|now|next|away)?"[^>]*><b>([^<]+)<\/b><span class="count">(.*?)<\/span>(?:<i|<\/div)/g,
 		),
 	].map(([, place, name, count]) => `${place} · ${name} · ${wordsOf(count)}`);
 
@@ -84,8 +82,8 @@ test("the head's line: the person's turn with what to say to the agent, what goe
 	).toEqual({
 		installed:
 			"Your turn Tell your agent what should get better in your app. Such as “the bot should say when the order arrives”. copy for your agent",
-		goal: "Experiment opened No case yet. A case is one recorded run of your app, started by your agent or by you.",
-		play: "Recording your app 2 recorded, 1 running · for 1:40",
+		goal: "Next: a run for each case 3 cases in the list, no run yet.",
+		runs: "Next: a run for each case 2 of 3 cases have one. No run yet: new-address.",
 		budget:
 			"Your turn Tell your agent how much it may spend. Replays run your app again and cost money: about $0.02 for these 3 cases. copy for your agent",
 		replay: "Replaying the original: 5 of 9 replays for 0:20",
@@ -103,13 +101,13 @@ test("the head's line: the person's turn with what to say to the agent, what goe
 test("the strip, from the app to v1: what is done and how far; to come, what it is or waits for", () => {
 	expect(stepsAt("installed")).toEqual([
 		"done · your app · connected",
-		"next · cases · recorded runs of your app",
+		"next · cases · inputs to your graph, by name",
 		"next · original replays · each one run again, 3 times",
 		"next · judging · is each output good?",
 		"next · v1 · one change, on the same cases",
 	]);
-	expect(stepsAt("goal")).toEqual(stepsAt("installed"));
-	expect(stepsAt("play")[1]).toBe("now · cases · 2 recorded 1 running");
+	expect(stepsAt("goal")[1]).toBe("next · cases · 3 cases, no run yet");
+	expect(stepsAt("runs")[1]).toBe("away · cases · 2 of 3 have a run");
 	expect(stepsAt("budget")[2]).toBe(
 		"next · original replays · waits for a budget",
 	);
@@ -162,11 +160,11 @@ test("what the original's rows say adds up to the count in the line, replaying a
 	expect(saidAt("ask", /^in, not judged$/)).toBe(9);
 });
 
-/** The left side by itself: the original's row under its name, a letter a square: judged, running, or not yet. */
+/** The left side by itself: the original's row under its name, a letter a square: judged, running, not yet, or with no run. */
 const rowAt = (moment: Moment) => {
 	const [, says = ""] =
 		/data-component="OriginalSays">(.*?<\/b>)/s.exec(htmlAt(moment)) ?? [];
-	const squares = [...says.matchAll(/<i class="(\w)\w*"/g)].map(
+	const squares = [...says.matchAll(/<i class="(\w)[\w-]*"/g)].map(
 		([, first]) => first,
 	);
 	return [squares.join(""), wordsOf(says)].filter(Boolean).join(" · ");
@@ -176,8 +174,8 @@ test("covering one side, the other says what goes on: the original's row at the 
 	const left = Object.fromEntries(MOMENTS.map((each) => [each, rowAt(each)]));
 	expect(left).toEqual({
 		installed: "Your turn waits for what should get better",
-		goal: "no case yet",
-		play: "oon · recording: 2 cases, 1 running",
+		goal: "nnn · 3 cases, no run yet",
+		runs: "oon · 2 of 3 cases have a run",
 		budget: "ooo · Your turn 3 cases, waiting for a budget",
 		replay: "nnn · replaying: 5 of 9 replays",
 		ask: "rrr · 9 replays, no rubric yet",
@@ -186,14 +184,14 @@ test("covering one side, the other says what goes on: the original's row at the 
 	});
 	const right = (moment: Moment) =>
 		stepsAt(moment).find((each) =>
-			/^now|waits for|comes next|recorded runs/.test(each),
+			/^now|waits for|comes next|by name|no run yet|have a run/.test(each),
 		);
 	expect(
 		Object.fromEntries(MOMENTS.map((each) => [each, right(each)])),
 	).toEqual({
-		installed: "next · cases · recorded runs of your app",
-		goal: "next · cases · recorded runs of your app",
-		play: "now · cases · 2 recorded 1 running",
+		installed: "next · cases · inputs to your graph, by name",
+		goal: "next · cases · 3 cases, no run yet",
+		runs: "away · cases · 2 of 3 have a run",
 		budget: "next · original replays · waits for a budget",
 		replay: expect.stringMatching(/^now · original replays · 5 of 9 replays/),
 		ask: "next · judging · waits for the rubric",
@@ -234,6 +232,76 @@ test("connected is said of a server that answers alone; an app without one, by w
 	expect(seenAt(Date.now() - 30 * 3_600_000)).toBe("last seen yesterday");
 });
 
+test("the app's own entry, always there, is connected only while a hooked process runs, in the experiment's own checkout", () => {
+	const stepOf = (running: string[], checkout?: string) => {
+		const its = {
+			servers: ["C:\\app", "C:\\fix"].map((folder, at) => ({
+				url: "app:",
+				up: true,
+				isAppRunning: running.includes(folder),
+				checkout: { name: folder, folder },
+				graphs: [
+					{
+						lastRunAt: new Date(
+							Date.now() - (at ? 5 : 9) * 60_000,
+						).toISOString(),
+					},
+				],
+			})),
+			status: { recording: "", servers: {} },
+		} as unknown as Partial<InstanceState>;
+		const moment = firstMoment("ready");
+		const experiments = moment.overview.experiments.map((each) => ({
+			...each,
+			...(checkout ? { checkout } : {}),
+		}));
+		return /<div class="(\w+)"><b>your app<\/b><span class="count">([^<]+)/
+			.exec(
+				renderToStaticMarkup(
+					<ExperimentsInstance value={{ ...instance, ...its }}>
+						<Screen
+							{...moment}
+							overview={{ ...moment.overview, experiments }}
+						/>
+					</ExperimentsInstance>,
+				),
+			)
+			?.slice(1);
+	};
+	const connected = ["done", "connected"];
+	expect(stepOf([])).toEqual(["away", "last seen 5 min ago"]);
+	expect(stepOf(["C:\\fix"])).toEqual(connected);
+	expect(stepOf(["C:\\fix"], "c:/fix")).toEqual(connected);
+	expect(stepOf(["C:\\fix"], "C:\\app")).toEqual([
+		"away",
+		"last seen 9 min ago",
+	]);
+});
+
+test("an app up without the hook is not connected: its runs aren't kept, with the line that starts it with the hook", () => {
+	const stepOf = (capture: string) =>
+		renderToStaticMarkup(
+			<ExperimentsInstance
+				value={
+					{
+						...instance,
+						servers: [{ url: "http://x:1", up: true, capture, graphs: [] }],
+					} as unknown as InstanceState
+				}
+			>
+				<Screen {...firstMoment("ready")} />
+			</ExperimentsInstance>,
+		);
+	for (const capture of ["off", "not-loaded"]) {
+		expect(stepOf(capture)).toContain("its runs aren&#x27;t kept");
+		expect(stepOf(capture)).toContain('<div class="away"><b>your app</b>');
+	}
+	for (const capture of ["active", "loaded"])
+		expect(stepOf(capture)).toContain(
+			'<div class="done"><b>your app</b><span class="count">connected',
+		);
+});
+
 test("the app's server stopped: last seen at its last answer, whenever its last run was, and not as a step done", () => {
 	const url = "http://127.0.0.1:4791";
 	const ago = (minutes: number) =>
@@ -266,13 +334,13 @@ test("a judging of the original that stopped half way says so at its head too, n
 		},
 	}));
 	const { nextToCome: _, ...left } = experiment;
-	expect(goingOnIn({ ...left, versions }, Date.now())).toEqual({
+	expect(goingOnIn({ ...left, versions })).toEqual({
 		what: "Judging stopped",
 		far: "26 of 70 replays judged",
 		row: "judging stopped: 26 of 70 replays judged",
 	});
 	// what is left of it was given up: judged on the answers there are
-	expect(goingOnIn({ ...experiment, versions }, Date.now())?.what).toStartWith(
+	expect(goingOnIn({ ...experiment, versions })?.what).toStartWith(
 		"Done: the original is judged",
 	);
 });
@@ -295,9 +363,7 @@ test("the budget spent part way: the strip keeps the count and says what the res
 			),
 		),
 	).toContain("original replays 5 of 9 replays waits for a budget");
-	expect(goingOnIn(experiment, Date.now()).row).toBe(
-		"3 of 12 cases, waiting for a budget",
-	);
+	expect(goingOnIn(experiment).row).toBe("3 of 12 cases, waiting for a budget");
 	// its line refused: the same two lines in its box, so none of what is under it moves, and v1 waits for none of it
 	const halt = {
 		cause: "over the project's budget: 2 replays to go",
@@ -332,7 +398,7 @@ test("the first version's line stopped for the person: their turn, in the same l
 			halt: { cause, next, who: "person" as const },
 		},
 	});
-	const saidOf = (at: typeof experiment) => goingOnIn(at, Date.now());
+	const saidOf = (at: typeof experiment) => goingOnIn(at);
 	const refused = stoppedBy(
 		"over the project's budget: 6 replays (est. $0.060); nothing sent",
 		"gbench budget 2.40 --ok '<their words>'",
@@ -405,7 +471,7 @@ test("the yes to exact capture is the person's turn, on the top line and in the 
 				<VersionList experiment={asked} onPlace={nothing} onShown={nothing} />,
 			),
 		),
-	).toEndWith("Your turn no case yet, waiting for your yes");
+	).toEndWith("Your turn no run yet, waiting for your yes");
 });
 
 test("at most two kinds of shadow at once, each gone once something stands there; none says that anybody will do something", () => {
@@ -415,17 +481,15 @@ test("at most two kinds of shadow at once, each gone once something stands there
 		);
 	const questions =
 		"The rubric comes here: what a good output is held to, such as “does it say the date?”";
-	const run = "A recorded run of your app comes here, one row each.";
+	const run =
+		"The cases come here, one row each: the inputs to your graph, by name.";
 	expect(shadowsAt("installed")).toEqual([
 		"What should get better comes here",
 		questions,
 		run,
 	]);
-	expect(shadowsAt("goal")).toEqual([questions, run]);
-	expect(shadowsAt("play")).toEqual([
-		questions,
-		"“Can I still change the address?” · running now",
-	]);
+	expect(shadowsAt("goal")).toEqual([questions]);
+	expect(shadowsAt("runs")).toEqual([questions]);
 	expect(shadowsAt("ask")).toEqual([questions]);
 	expect(shadowsAt("judge")).toEqual([]);
 	expect(wordsOf(htmlAt("ready"))).toContain(
@@ -434,11 +498,17 @@ test("at most two kinds of shadow at once, each gone once something stands there
 	expect(wordsOf(htmlAt("ask"))).not.toContain("v1 comes next");
 });
 
-test("its cases: counted as they are played, not replayed yet, in and not judged, then its answers, a difference said in words", () => {
+test("its cases: counted as they get their run, not replayed yet, in and not judged, then its answers, a difference said in words", () => {
 	const casesAt = (moment: Moment) =>
 		/ Cases (.*)$/.exec(wordsOf(htmlAt(moment)))?.[1];
-	expect(casesAt("play")).toStartWith(
-		"2 cases, 1 running “Where is my order?”",
+	expect(casesAt("goal")).toBe(
+		"3 with no run yet late-order when an order on its way arrives no run yet charged-twice two charges for one order no run yet new-address a change once the order left no run yet",
+	);
+	expect(casesAt("runs")).toStartWith(
+		"2 cases · 1 with no run yet when an order on its way arrives · 3 runs in its thread · recorded",
+	);
+	expect(casesAt("runs")).toEndWith(
+		" new-address a change once the order left no run yet",
 	);
 	// nothing to choose among and no criterion to name before one is asked (1380)
 	for (const moment of MOMENTS.slice(0, MOMENTS.indexOf("judge")))
@@ -450,14 +520,14 @@ test("its cases: counted as they are played, not replayed yet, in and not judged
 	);
 	expect(isAgainstItself.indexOf(true)).toBe(MOMENTS.indexOf("judge"));
 	expect(casesAt("budget")).toContain(
-		"“Where is my order?” · 3 runs in its thread · recorded",
+		"when an order on its way arrives · 3 runs in its thread · recorded",
 	);
-	// each replay in its place before it is asked for, so that none moves as they begin; a line a case while recording
+	// each replay in its place before it is asked for, so that none moves as they begin; none while a case has no run
 	expect(casesAt("budget")).toContain(
-		" r4 1 · 2 not replayed yet 3 not replayed yet “I was charged",
+		" late-order “Where is my order?” 1 · 2 not replayed yet 3 not replayed yet two charges",
 	);
 	expect(casesAt("budget")?.match(/not replayed yet/g)).toHaveLength(6);
-	expect(casesAt("play")?.match(/· not replayed yet/g)).toHaveLength(2);
+	expect(casesAt("runs")?.match(/· not replayed yet/g)).toHaveLength(2);
 	expect(casesAt("replay")).toStartWith("3 cases · 3 replays each ");
 	expect(casesAt("ask")?.match(/in, not judged/g)).toHaveLength(6);
 	expect(casesAt("ready")).toContain("1 · 2 differs: no, yes");

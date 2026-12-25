@@ -17,7 +17,7 @@ import {
 } from "../records";
 import { Replay, ReplayEnded, type ReplayTarget } from "../replay";
 import { Versions, type VersionsAt } from "../versions";
-import { ownPrefix } from "./experiment-state";
+import { ownPrefix, stepText } from "./experiment-state";
 import { noteStep } from "./now-doing";
 import {
 	atOnceFirst,
@@ -123,6 +123,21 @@ export interface ReplaysAsked {
 	rateLimitWaits?: RateLimitWaits;
 }
 
+/** Whether a replay was made for an experiment on the same graph and step: a case's name is its graph's. */
+function sameWorkAs(records: Records, n: number): (id: string) => boolean {
+	const workOf = (experiment: number) => {
+		const work = records.experiments.get(experiment)?.setup.file.read.workOn;
+		return work && stepText(work);
+	};
+	const own = workOf(n);
+	const works = new Map<number, string | undefined>();
+	return (id) => {
+		const by = Number(/^exp:(\d+)\//.exec(id)?.[1]);
+		if (!works.has(by)) works.set(by, workOf(by));
+		return works.get(by) === own;
+	};
+}
+
 /** What is missing of the replays asked; a version's are first taken from other experiments, its code the same. */
 export function replaysMissing(
 	records: Records,
@@ -134,8 +149,9 @@ export function replaysMissing(
 		through,
 	}: Omit<ReplaysAsked, "mayPayFor" | "againLine" | "atOnce">,
 ): ToReplay[] {
-	const held = records.experiments.held(n);
+	const held = records.experiments.heldEver(n);
 	const heldIds = new Set(held.map((each) => each.sampleId));
+	const isOfSameWork = sameWorkAs(records, n);
 	const headOf = new Map(
 		records.samples.headsNamed([...heldIds]).map((each) => [each.id, each]),
 	);
@@ -156,6 +172,7 @@ export function replaysMissing(
 							(each) =>
 								each.through === through &&
 								!each.id.startsWith(ownPrefix(n)) &&
+								isOfSameWork(each.id) &&
 								!heldIds.has(each.id) &&
 								each.commit === record.commit,
 						)
@@ -189,7 +206,7 @@ function ownPricesOf(
 	n: number,
 	sender: Pick<ReplaySender, "estimate">,
 ): PriceOfReplay {
-	const held = records.experiments.held(n);
+	const held = records.experiments.heldEver(n);
 	const recorded = new Map<string, number>();
 	const recordedOf = (found: CaseRecord) => {
 		const known = recorded.get(found.name) ?? sender.estimate(found).cost;
@@ -207,7 +224,7 @@ function ownPricesOf(
 		const paid = its.reduce((sum, { cost }) => sum + cost, 0);
 		if (!paid) return ({ found }) => recordedOf(found);
 		const asRecorded = its.reduce((sum, { caseName }) => {
-			const found = records.cases.get(caseName);
+			const found = records.cases.get(n, caseName);
 			return sum + (found ? recordedOf(found) : 0);
 		}, 0);
 		return asRecorded

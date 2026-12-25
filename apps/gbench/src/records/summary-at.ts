@@ -11,7 +11,6 @@ import {
 	SPENDING_CAP_KEY,
 	SPENT_ON_DROPPED_KEY,
 	SPENT_UNKEPT_KEY,
-	UNKEPT_RUN_KEY,
 } from "./consts";
 import { copyFoldersIn } from "./kept-copies";
 
@@ -124,11 +123,10 @@ export function recordsHeldAt(homeDir: string): number | "nothing" | "unread" {
 		) ||
 			(tables.has("meta") &&
 				holds(
-					"SELECT EXISTS (SELECT 1 FROM meta WHERE key IN (?1, ?2, ?3) OR key LIKE ?4) AS held",
+					"SELECT EXISTS (SELECT 1 FROM meta WHERE key IN (?1, ?2, ?3)) AS held",
 					SPENDING_CAP_KEY,
 					SPENT_ON_DROPPED_KEY,
 					SPENT_UNKEPT_KEY,
-					`${UNKEPT_RUN_KEY}:%`,
 				))
 			? schema
 			: "nothing";

@@ -1,17 +1,51 @@
 // What nobody but the person can give before a first version (runs-cases-waves#D36): a budget for the original's replays,
-// or the yes to keep the app's calls whole. Read for the page alone: no command waits for it.
+// or the yes to keep the app's calls whole; and the line that follows there, the page's step and the commands' the same.
 import { REPLAYS, type YourTurn } from "@graph-bench/contracts";
 import { Capture } from "../capture";
-import { Cost, capOf, spendingOf } from "../cost";
-import { type CaseRecord, type ExperimentRecord, Records } from "../records";
+import { Cases } from "../cases";
+import { CAP_LINE, Cost, capOf, spendingOf } from "../cost";
+import { gbenchLine } from "../lib/command-lines";
+import type { VerbContext } from "../lib/verb-handler";
+import { type ExperimentRecord, Records } from "../records";
 import { type Estimate, Replay } from "../replay";
-import { casesFoundOf, casesThere } from "./cases-picked";
-import { originalIn } from "./experiment-state";
+import { caseLine } from "./case-naming";
+import { casesThere, noRunText } from "./cases-listed";
+import { originalIn, samplesOf } from "./experiment-state";
 import { finalStepOf } from "./final-step";
 import { Halts } from "./halts";
 import { toPayFor } from "./replays";
-import { wantedOf } from "./waves";
+import { casesDrawn, wantedOf } from "./waves";
 import { Work } from "./work";
+import { type NextVersion, nextVersionOn } from "./work-folder";
+
+/** With no version yet and cases there: a run for each one still empty, the budget where the original waits for one, the
+ * original's replays, then a folder for the first version. */
+export function beforeFirstVersion(
+	context: VerbContext<Records>,
+	experiment: ExperimentRecord,
+): NextVersion {
+	const { records } = context;
+	const original = originalIn(records, experiment);
+	const there = casesThere(records, experiment, original);
+	const [empty] = there.left;
+	if (empty && !casesDrawn(experiment.setup).length)
+		return {
+			line: caseLine(empty, `${experiment.setup.file.read.workOn.graph}/<run>`),
+			how: `${noRunText(there)}: run each, then name its run`,
+		};
+	// asked by start too, itself a line at work
+	if (turnNow(records, experiment)?.kind === "budget")
+		return {
+			line: CAP_LINE,
+			how: "a replay costs money: the person says how much may be spent",
+		};
+	return samplesOf(records, experiment.n, original).length
+		? nextVersionOn(context, original)
+		: {
+				line: gbenchLine("try", original, "--cases", "all"),
+				how: "the original is replayed first: read its outputs before any change",
+			};
+}
 
 export function yourTurnOf(
 	records: Records,
@@ -35,12 +69,15 @@ function turnNow(
 	const { setup } = experiment;
 	const { workOn } = setup.file.read;
 	const original = originalIn(records, experiment);
-	const context = { records, folder: records.project.folder };
 	const asked = wantedOf(setup, original);
-	const { order, lacking } = casesThere(context, experiment, original);
-	// with no case there is nothing to pay for: capture comes first
+	const { order, left: empty } = casesThere(records, experiment, original);
+	// the runs that fill the list come first
+	if (!asked.size && order.length && empty.length) return undefined;
+	// with no run to replay there is nothing to pay for: capture comes first
 	if (!asked.size && !order.length)
-		return lacking.callsUnkept.length && Capture.isOffFor(records, workOn.graph)
+		return workOn.step &&
+			records.runs.stepCallsOf(workOn.graph).callsUnkept &&
+			Capture.isOffFor(records, workOn.graph)
 			? { kind: "capture" }
 			: undefined;
 	const left = capOf(records) ? spendingOf(records)?.left : undefined;
@@ -57,7 +94,7 @@ function turnNow(
 		records,
 		{
 			n: experiment.n,
-			cases: casesToPrice(records, experiment, [...wanted.keys()]),
+			cases: Cases.named(records, experiment.n, [...wanted.keys()]),
 			versions: [original],
 			replaysOf: (_, name) => wanted.get(name) ?? 0,
 			...throughOf(experiment),
@@ -93,36 +130,11 @@ const throughOf = ({ setup }: ExperimentRecord): { through?: string } => {
 	return through ? { through } : {};
 };
 
-/** Each of these cases, one no line asked for yet read from its run once, what it was given let go: a price needs none of it. */
-function casesToPrice(
-	records: Records,
-	experiment: ExperimentRecord,
-	names: readonly string[],
-): CaseRecord[] {
-	const read = Records.memoryOf(
-		records,
-		"cases to price",
-		() => new Map<string, CaseRecord>(),
-	);
-	const keyOf = (name: string) => `${experiment.n}/${name}`;
-	const unread = names.filter((name) => !read.has(keyOf(name)));
-	if (unread.length) {
-		const context = { records, folder: records.project.folder };
-		for (const { seed: _, ...found } of casesFoundOf(
-			context,
-			experiment,
-			unread,
-		).cases)
-			read.set(keyOf(found.name), { ...found, input: undefined });
-	}
-	return names.flatMap((name) => read.get(keyOf(name)) ?? []);
-}
-
 /** What a recorded case's calls cost never changes but with the prices: read once. */
 function estimateOf(
 	records: Records,
 	experiment: ExperimentRecord,
-	found: CaseRecord,
+	found: Parameters<typeof Replay.estimate>[1],
 ): Estimate {
 	const { through } = throughOf(experiment);
 	const held = Records.memoryOf(

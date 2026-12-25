@@ -8,9 +8,9 @@ type Now = Pick<OverviewExperiment, "now">;
 const isLeftForJudge = ({ what, line }: NowDoing) =>
 	what === "waiting for a judge" && !line;
 
-/** The line at work or its judges; none while only the app is played, nor while what a line left waits. */
+/** The line at work or its judges; none while what a line left waits. */
 export const workIn = ({ now }: Now): NowDoing | undefined =>
-	now && now.what !== "playing" && !isLeftForJudge(now) ? now : undefined;
+	now && !isLeftForJudge(now) ? now : undefined;
 
 /** Replays judged so far, where the line that asked for them ended and no judge takes the rest. */
 export const leftForJudgeIn = ({ now }: Now): NowDoing | undefined =>

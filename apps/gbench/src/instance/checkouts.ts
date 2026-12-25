@@ -1,11 +1,9 @@
 // The checkouts using the bench: one instance serves every checkout of a repository, each with its own attached server
 // and watch over the same records; the record switch and the capture folder are the project's (T15b). Says who still uses it when one leaves, and who a stop would cut.
 import { existsSync } from "node:fs";
-import type { RecordingSwitch, VerbName } from "@graph-bench/contracts";
+import type { VerbName } from "@graph-bench/contracts";
 import { Work } from "../experiment/work";
-import { Recording } from "../recording";
 import { Records } from "../records";
-import { Runs } from "../runs";
 import type { InstanceContext } from "./verb-routes";
 
 /** What runs for one checkout while it uses the bench. */
@@ -212,18 +210,6 @@ export class Checkouts {
 	/** Every use ended: the bench stops because it was asked to, or because nothing used it. */
 	leaveAll(): void {
 		for (const [, checkout] of this.inUse()) this.release(checkout);
-	}
-
-	/** The page's Record button: the project's switch, for all its checkouts (T15b). */
-	recording(): RecordingSwitch {
-		return Recording.switchOf(this.page.records);
-	}
-
-	/** Switched from the checkout used last. */
-	record(isOn: boolean): void {
-		const [context] = this.contexts() as [InstanceContext];
-		if (isOn) Recording.start(context, "the page");
-		else Recording.stop(context, Runs.cutRecording, "the page");
 	}
 }
 

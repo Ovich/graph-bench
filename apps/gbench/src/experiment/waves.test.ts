@@ -3,7 +3,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { Compare } from "../compare";
 import type { Records } from "../records";
-import { casesThere, casesTyped } from "./cases-picked";
+import { casesThere, casesTyped } from "./cases-listed";
 import { Overview } from "./overview";
 import { type Shop, shopWith } from "./shop.fixture";
 import { verdictOf } from "./verdict";
@@ -45,11 +45,10 @@ const judgmentsIn = ({ records }: Shop, a: string, b: string) => {
 	}));
 };
 
-test("what --cases takes: a count, names, a tag, all; nothing else", () => {
+test("what --cases takes: a count, names, all; nothing else", () => {
 	expect(casesTyped("8")).toBe(8);
 	expect(casesTyped("all")).toBe("all");
 	expect(casesTyped("r4, r12")).toEqual(["r4", "r12"]);
-	expect(casesTyped("domain:hotel")).toEqual(["domain:hotel"]);
 	expect(casesTyped("0")).toBeUndefined();
 	expect(casesTyped(" , ")).toBeUndefined();
 });
@@ -62,9 +61,7 @@ test("start opens the experiment, nothing replayed; a try with no case said and 
 	const v1 = shop.worktree("v1", sooner);
 	const asked = await shop.tryIt(v1, { cases: undefined as never });
 	expect(asked.exit).toBe(2);
-	expect(asked.text).toContain(
-		"on how many cases? 12 cases of shop/write: --cases <n>",
-	);
+	expect(asked.text).toContain("on how many cases? 12 cases: --cases <n>");
 	expect(shop.sent).toEqual([]);
 	expect(experimentOf(shop.records).setup.versions).toEqual(["original"]);
 });
@@ -145,7 +142,7 @@ test("names, then a number: the names exactly, then so many cases in all, theirs
 	const shop = shopOf();
 	await shop.start();
 	const v1 = shop.worktree("v1", sooner);
-	const { order } = casesThere(shop.context, experimentOf(shop.records));
+	const { order } = casesThere(shop.records, experimentOf(shop.records));
 	const late = order.slice(-2);
 	const named = await shop.judged(shop.tryIt(v1, { cases: late.join(",") }));
 	expect([...sentOf(shop, "v1").keys()].sort()).toEqual([...late].sort());
@@ -167,7 +164,9 @@ test("a name nobody recorded sends nothing and changes nothing", async () => {
 	const v1 = shop.worktree("v1", sooner);
 	const refused = await shop.tryIt(v1, { cases: "r1,r99" });
 	expect(refused.exit).toBe(2);
-	expect(refused.text).toContain("no recorded case r99 here");
+	expect(refused.text).toContain(
+		"no case r99 of shop/write in the list: r1, r2, ",
+	);
 	expect(shop.cases()).toEqual([]);
 	expect(shop.sent).toEqual([]);
 });
@@ -244,7 +243,7 @@ test("against another version: only the cases both have, and the line that adds 
 test("against a version that ran on none of its cases: nothing to judge, said with the line that does", async () => {
 	const shop = shopOf();
 	await shop.start();
-	const { order } = casesThere(shop.context, experimentOf(shop.records));
+	const { order } = casesThere(shop.records, experimentOf(shop.records));
 	await shop.judged(
 		shop.tryIt(shop.worktree("v1", sooner), { cases: order[0] as string }),
 	);
@@ -374,6 +373,6 @@ test("finish --confirm: on cases no version has run on, so many as said; none le
 	await shop.judged(shop.tryIt(v2, { cases: "all" }));
 	const none = await shop.confirm("v2", "3");
 	expect(none.text).toBe(
-		"no case of shop/write is left to confirm v2 on: a version of exp:1 ran on each; the same line takes those played from now on",
+		"no case of shop/write is left to confirm v2 on: a version of exp:1 ran on each that has a run; name others under cases: in the file",
 	);
 }, 30_000);

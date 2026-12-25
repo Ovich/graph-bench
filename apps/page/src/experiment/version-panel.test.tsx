@@ -52,7 +52,7 @@ const choiceOf = (filter: CaseFilter = { all: true }): CaseChoice => ({
 	filter,
 	order: { by: { name: true }, lowestFirst: true },
 	isUnderWay: false,
-	groups: [],
+	listed: [],
 	onFilter: () => {},
 	onOrder: () => {},
 });
@@ -276,6 +276,22 @@ test("figures of an earlier rubric are said to be that at the head of the table 
 	]);
 });
 
+test("no result in a word while none of its replays is judged on every criterion, one criterion's answers in or not", () => {
+	const at = (done: number, more: Partial<OverviewVersion> = {}) =>
+		textOf(
+			rowWith([tone], {
+				progress: { doing: "judging", done, of: 6 },
+				stage: { at: 3, done, of: 6, words: "" },
+				...more,
+			}),
+		);
+	expect(at(0)).toEndWith("· judging");
+	expect(at(1)).toEndWith("▲ better");
+	expect(at(0, { progress: undefined })).toEndWith("· not judged");
+	// judged before, on an earlier rubric
+	expect(at(0, { earlierQuestions: true })).toEndWith("▲ better");
+});
+
 test("a version with the judges keeps its row and its result; judged for the first time, that it is judging", () => {
 	const row = rowWith([tone], {
 		progress: { doing: "judging", done: 3, of: 8 },
@@ -386,7 +402,7 @@ function Opened({
 test("its panel has every question and every case from the start, its replays to open; its result in the CLI's words, not judged (SH3-10, V6-1)", () => {
 	const html = renderToStaticMarkup(<Opened />);
 	expect(textOf(html)).toBe(
-		"v4 · not judged ‹ 3 of 3 › × against original 1 comparison ▾ 30 pairs to label not judged Criterion in replays By Result Worse Same Better Score Confidence interval on 0 of 2 cases tone judge · not judged Must not get worse length check · not judged Cases 2 cases, counted as 1 show all · 3 by recorded name ↑ case · replay original → v4 tone length Δ Not judged · 2 c1 1 in, not judged 2 in, not judged c2 1 not replayed yet",
+		"v4 · not judged ‹ 3 of 3 › × against original 1 comparison ▾ 30 pairs to label not judged Criterion in replays By Result Worse Same Better Score Confidence interval on 0 of 2 cases tone judge · not judged Must not get worse length check · not judged Cases 2 cases, counted as 1 show all · 3 by list name ↑ case · replay original → v4 tone length Δ c1 1 in, not judged 2 in, not judged c2 1 not replayed yet",
 	);
 	expect(html.match(/class="ab out to-come"/g)).toHaveLength(3);
 	expect(
@@ -780,6 +796,38 @@ test("on few cases the bench's sentence stands between the stage and the questio
 	expect(opened()).not.toContain("few-cases");
 });
 
+test("judged cases taken out of the list are said by name over the verdict, and on its word in the list", () => {
+	const names = ["third-late-parcel", "gift-wrap"];
+	const said =
+		"2 judged cases taken out of the list: third-late-parcel, gift-wrap";
+	const { comparison } = detail;
+	if (!comparison) throw new Error("the fixture has a comparison");
+	const html = renderToStaticMarkup(
+		<Opened
+			read={{
+				...detail,
+				comparison: { ...comparison, judgedTakenOut: names },
+			}}
+		/>,
+	);
+	expect(html.indexOf(said)).toBeGreaterThan(html.indexOf("StageSteps"));
+	expect(html.indexOf(said)).toBeLessThan(html.indexOf("CriterionGrid"));
+	expect(renderToStaticMarkup(<Opened read={detail} />)).not.toContain(
+		"taken out",
+	);
+	const taken = {
+		...experiment,
+		versions: experiment.versions.map((each) =>
+			each.original ? each : { ...each, judgedTakenOut: names },
+		),
+	};
+	expect(
+		renderToStaticMarkup(
+			<VersionList experiment={taken} onPlace={() => {}} onShown={() => {}} />,
+		),
+	).toContain(said);
+});
+
 test("a question read otherwise against another version has a mark that goes there; none where both agree", () => {
 	const worse: CriterionVerdict = { ...tone, standing: "worse" };
 	const html = renderToStaticMarkup(
@@ -1028,7 +1076,7 @@ test("under six cases: its result, its replays, its score and its interval; on o
 	expect(textOf(one)).toContain("on 1 of 3 cases tone");
 	expect(textOf(one)).toEndWith("+60 −100 to +100");
 	expect(one).toContain('class="cut-low cut-high" style="left:0%;width:100%"');
-	expect(one).toMatch(/<b style="left:80%"/);
+	expect(one).toMatch(/<b style="--at:80%"/);
 });
 
 test("who answers a question: a judge or a check, how in its tooltip", () => {
@@ -1063,6 +1111,7 @@ function Cases({
 	);
 	return (
 		<CaseList
+			everyCase={[]}
 			pairs={detail.pairs}
 			cases={held}
 			threads={2}
@@ -1157,7 +1206,7 @@ test("the original opened: the app as it is, its four steps, its own answers wit
 		"original your app as it is today × against itself judged",
 	);
 	expect(said).toMatch(
-		/judged 18 Dec, 11:00 your app not seen yet cases 6 recorded original replays done/,
+		/judged 18 Dec, 11:00 your app not seen yet cases 6 with a run original replays done/,
 	);
 	// a version is there: none is to come
 	expect(said).not.toMatch(/confirmation|better|one change/);

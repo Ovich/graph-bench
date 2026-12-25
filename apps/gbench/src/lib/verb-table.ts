@@ -92,7 +92,10 @@ const FILE_FORM = `  person:                        # decided by the person; any
   agent:                         # decided by you; a line moves up when the person decides it
     final: <graph>/<step>        # optional: the step whose output they finally see
     work_on: <graph>/<step>      # the step to improve; <graph> alone: the whole graph, its final state judged
-    cases: { from: [<graph>, recording:<n>] }  # optional: else what the graph plays from now on, <graph>; recording:<n>, thread:<id> or <graph>/<run> takes what was recorded before (gbench record lists the recordings); tags: [<key>:<value>] says which may be drawn, for a whole graph
+    cases:                       # each by its name, with what it should show: written before anything runs; gbench case then names the run that fills it
+      refund-refused: { shows: "a refund past its 30 days" }
+      long-document: { shows: "40 pages, two languages" }   # in quotes: a comma ends it otherwise
+      empty-order: { shows: "nothing in the basket", run: support/r41 }   # run: the run that fills it, where you write it here
     better:                      # the criteria, there from the start or written once you have seen outputs: which of two is better, each named in three words or more; a criterion that holds a comma or a colon goes in quotes
       tells arrival sooner: "Which reply tells the customer sooner when the order arrives?"
     must not worsen:             # or yes or no, a grade 1 to 5, a check: a script
@@ -134,15 +137,30 @@ const verbTable: VerbEntry[] = [
 			EXIT.noProgress,
 		],
 		usage: [
-			"gbench start <file>   open the experiment a file says, on a goal and a graph or its step: no case, no rubric needed, nothing sent; every fault of the file at its line. What the graph plays from then on, recording on, is its cases, one a thread: gbench try says on how many",
+			"gbench start <file>   open the experiment a file says, on a goal and a graph or its step: no case, no rubric needed, nothing sent; every fault of the file at its line. Its cases are those its file lists by name, each filled by the run gbench case names; no other run counts",
 			"gbench start <graph> [<the person's goal>]   draft experiments/<graph>.yaml, untracked, recorded or not, each value to write a <fill: …>",
 			"  versions are measured from today's commit, or the file's original:. The same line again goes on from the same one; another step, final or original, or any start after gbench finish, opens a new experiment; another rubric or other cases don't",
-			"  it says the cases there are, what is asked, the latest recording, what may stop to ask the person",
+			"  it says the cases with a run and those without, what is asked, what may stop to ask the person",
 			WAIT_HELP,
 			FILE_FORM,
 		].join("\n"),
 		flags: { wait: "text" },
 		answeredBy: "start",
+	},
+	{
+		verb: "case",
+		exits: [EXIT.done, EXIT.refused],
+		usage: [
+			"gbench case   the experiment's cases, in its file's order, each with the run that fills it or no run yet; then the threads of its graph no case names, the latest first, each with its runs in order and what each was given",
+			"gbench case <name> <graph>/<run>   that run fills that case, a name its file lists: write the name first, run the graph for it, then name its run. Only a run named so is a case; every other stays in gbench show and counts nowhere",
+			"  a step called several times in the run: the last time it called a model. A whole graph: replayed as its input on a new thread, as the runs before it had left its own where that was recorded",
+			"  another run may take its place until a version ran on it; from then on, another run is another case, with a name of its own",
+			"gbench case <name>=<graph>/<run> <name>=<graph>/<run>   several at once, all or none",
+			"  a name is its graph's: one an earlier experiment filled is filled here too, and said",
+			"  your program can tell which run is which by the thread id it gave (configurable.thread_id): --json gives each thread whole, with its runs",
+		].join("\n"),
+		flags: {},
+		answeredBy: "case",
 	},
 	{
 		verb: "try",
@@ -160,7 +178,7 @@ const verbTable: VerbEntry[] = [
 			"  the bench replays the commit from a copy of its own: go on editing meanwhile; files not committed are named in the answer, not measured",
 			'  its packages: the lockfile\'s install, or gbench.json { "versions": { "install": "<command>" } }; "none" installs nothing',
 			"  to go on from an older version, git switch -c <branch> <its commit> in the same folder",
-			"  --cases <n> | '<case>,<case>' | all   which cases: n in all, one of each thread: those the version has, whoever chose them, then every one it has not met, those of other versions first, the rest in an order nobody chose; or the cases named, beside the ones it has. It names them before it sends anything. Fewer there than n: it takes those, and the same line takes more once they are played. Again with more, only what is missing is sent and judged, and the result is over all of it. Not given: those it was last asked, else those the experiment has used so far",
+			"  --cases <n> | '<case>,<case>' | all   which cases: n in all, those with a run, in the file's order: those the version has, then every one it has not met; or the cases named, beside the ones it has. It names them before it sends anything. Fewer there than n: it takes those, and the same line takes more once they have a run. Again with more, only what is missing is sent and judged, and the result is over all of it. Not given: those it was last asked, else those the experiment has used so far",
 			"  --replays <n>   n a case in all, 3 when not given, each compared with one of the original's. Again with more, only what is missing is sent: with --cases '<case>', that case alone; without, every case the version has. With 1 the original is not judged against itself",
 			"  --against <version>   judged against that version, whatever its result, on the cases both ran on, instead of the original",
 			"  the original is replayed on a case once, for every version; from the first case on it is judged against itself too, two replays of a case against each other, which says how far it moves by chance and decides nothing. gbench try original replays it alone, the judging agent beside it once criteria are written: its outputs read before any change",
@@ -188,8 +206,8 @@ const verbTable: VerbEntry[] = [
 		],
 		usage: [
 			"gbench finish [<folder> | <version> --confirm --cases <n>]   the experiment ends, with what was learnt: its report written beside its file, nothing sent, it costs nothing",
-			"  <version> --confirm   check it on recorded cases no version of the experiment has run on, and at the final step: it costs money, the version and the original are replayed there and judged (beside it, the judging agent: gbench judge). Confirmed, not confirmed or can't tell, by the criterion it was better on; one that must not get worse and did is named beside it. The experiment goes on",
-			"  --cases <n> | '<case>,<case>' | all   how many of them, or which: those no version ran on, one of each thread; again with more, they add up. None left: play the app again, then the same line",
+			"  <version> --confirm   check it on cases no version of the experiment has run on, and at the final step: it costs money, the version and the original are replayed there and judged (beside it, the judging agent: gbench judge). Confirmed, not confirmed or can't tell, by the criterion it was better on; one that must not get worse and did is named beside it. The experiment goes on",
+			"  --cases <n> | '<case>,<case>' | all   how many of them, or which: those with a run no version ran on; again with more, they add up. None left: name new cases in the file, each with its run, then the same line",
 			"  the same line again goes on, and once done says the same",
 			WAIT_HELP,
 		].join("\n"),
@@ -451,7 +469,7 @@ const verbTable: VerbEntry[] = [
 		exits: [EXIT.done, EXIT.refused],
 		usage: [
 			"gbench lab <graph_id>/<run>/<call> --as <name>   a call lab: the call's request written as files, one per block",
-			"  --from-runs <graph_id>[/recording:<n>] | recording:<n> | '*' --call <node|label|n> --tag <t>   one lab a matching recorded call (app-captured runs too; a label matches its nested nodes, `a.b` = `a › b`); a call's lab already open is kept",
+			"  --from-runs <graph_id>[/@<time>] | '*'[/@<time>] --call <node|label|n> --tag <t>   one lab a matching recorded call (app-captured runs too; a label matches its nested nodes, `a.b` = `a › b`); a call's lab already open is kept",
 			"  v:<variant> --as <name>   a lab from a variant's files",
 			"  --new <name> [--from <graph_id>/<run>/<call>]   a lab written by hand, the call's model and max_tokens",
 			"  --from-request <file|-> --as <name>   a lab from a Messages request body captured elsewhere (e.g. your app's own call); into a lab that exists, its next variant",
@@ -514,12 +532,12 @@ const verbTable: VerbEntry[] = [
 		readsAddress: true,
 		exits: [EXIT.done, EXIT.refused],
 		usage: [
-			"gbench purge [<graph_id>|<graph_id>/<run>|<graph_id>/thread:<id>|exp:<n>] [--all]   delete the model calls the capture hook recorded, and say what was removed",
+			"gbench purge [<graph_id>|<graph_id>/<run>|<graph_id>/thread:<id>|exp:<n>] [--all]   delete the model calls the capture hook recorded, and say what was removed; a run that fills a case stays whole, with the runs it called and the one that called it, each named: only purge --all takes it",
 			"  <graph_id>   only that graph's captured calls; a file that holds other graphs' calls too is rewritten without them, but a running server's file of today (below)",
 			"  exp:<n>   one ended experiment: its replays, comparisons, what its judges wrote, its report; its cases and versions stay. Experiments are the person's work: only purge exp:<n> or purge --all removes one, never by age",
 			"  <graph_id>/<run>   only that run's (`r4`, a label, `@last`); <graph_id>/thread:<id> every run of that thread's; the capture files are rewritten without them, but a running server's file of today, which keeps their lines until retention removes it (they never come back)",
 			`  --all --ok '<their words>'   only when the person asks for it, in their words: every record of this project, for every checkout, and what the budget counted (runs, calls, labs, experiments and what their judges wrote, captured calls), the copies an upgrade or a gather kept (each goes on its own at a start, a gather's ${COPIES_KEPT_DAYS.gather} days after it, an upgrade's ${COPIES_KEPT_DAYS.upgrade}), the replays' store seeds and the versions' worktrees the bench made included, each named; the attached servers stay; takes no target`,
-			"gbench purge --older-than <n>m|h|d|w   the recordings older than that (`1d`, `36h`, `1w`): their runs, calls, states, captured calls, the labs made from them; the open recording stays, and every experiment (only purge exp:<n> or purge --all removes one), and what they cost still counts on the budget; the files go first, best-effort, then the rows; takes no target and no --all",
+			"gbench purge --older-than <n>m|h|d|w   the runs older than that (`1d`, `36h`, `1w`), each by its own age: their calls, states, captured calls, the labs made from them; a captured call of no run by its own too; a run that fills a case stays, with the runs it called and the one that called it, their number said, and every experiment (only purge exp:<n> or purge --all removes one), and what they cost still counts on the budget; the files go first, best-effort, then the rows; takes no target and no --all",
 			"gbench purge --versions   stop the version servers and remove the worktrees the bench made for versions from your repository (git worktree remove, each alone; never a prune of your other worktrees), saying the space freed; no record, spend or experiment goes, so no --ok; a replay makes its worktree again. Then gbench --stop, and a scratch home is a plain folder you can delete; takes no target and no --all",
 		].join("\n"),
 		flags: {
@@ -545,16 +563,12 @@ const verbTable: VerbEntry[] = [
 		verb: "record",
 		exits: [EXIT.done, EXIT.refused],
 		usage: [
-			"gbench record [on|off|<n>]   the project's recording switch, every checkout's (the page's Record button): on keeps every run started from now, off keeps nothing new",
-			"gbench record [--] <your app's start command…>   runs your app with the capture hook, recording turned on where it was off, and left on until gbench record off; its output, exit code and Ctrl+C pass through, its own flags untouched after its first word; refused with NODE_ENV=production",
+			"gbench record   what was recorded: the runs that can fill a case, per served graph (from the app or a server, tags, store sizes), and how many runs, the newest day's; gbench show '@today' lists a time's",
+			"  the bench always records while it runs, every run of its attached servers, every checkout's",
+			"gbench record [--] <your app's start command…>   runs your app with the capture hook, which keeps its runs whether the bench runs or not (the bench reads them at its next start); its output, exit code and Ctrl+C pass through, its own flags untouched after its first word; refused with NODE_ENV=production",
 			"    the hook loads in Node apps only: a Python app runs with nothing captured, until gbench capture on puts the hook in its virtual environment (gbench capture on --dry-run says what it writes)",
-			"  on   opens a recording: the runs of every graph of this project, their calls, states and exact calls, and the store capture's invocations (with the capture hook) are kept",
-			"  off   closes it, what the hook wrote last read in first; a run still running is cut by the stop (the run goes on, the rest of it is not kept)",
-			"  <n>   one recording's runs, one per line, by graph then thread (`gbench record 3`)",
-			"    --from HH:MM[:SS] --to HH:MM[:SS]   only the runs active in that window, local time (`gbench record 3 --from 17:07 --to 17:10`)",
-			"  no argument: says whether the bench records, the cases recorded per served graph (from the app or a server, tags, store sizes), and lists the recordings, newest first",
 		].join("\n"),
-		flags: { from: "text", to: "text" },
+		flags: {},
 		answeredBy: "record",
 		startsCommand: (word) => !/^(on|off|\d+)$/.test(word),
 	},
@@ -562,7 +576,7 @@ const verbTable: VerbEntry[] = [
 		verb: "find",
 		exits: [EXIT.done, EXIT.refused],
 		usage: [
-			'gbench find "<text>" [--in <recording> | <graph_id>/<run>] [--node <n>]   the calls whose answer holds the text, else whose request does; the newest recording by default; then the replayed steps whose name or output holds it',
+			'gbench find "<text>" [--in <time> | <graph_id>/<run>] [--node <n>]   the calls whose answer holds the text, else whose request does, in the newest runs, or those of --in: a time (@today, @2026-12-24T14:00..15:30) or one run; then the replayed steps whose name or output holds it',
 			"  --node <n>   only that step's calls and replayed outputs",
 		].join("\n"),
 		flags: { in: "text", node: "text" },

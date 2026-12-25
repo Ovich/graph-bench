@@ -123,6 +123,7 @@ export function AppShell() {
 				graphId={run.graphId}
 				run={run.name}
 				liveSeq={liveSeq}
+				threadWord={(threadId) => runs.place.threadWord(threadId)}
 				onOpen={(graphId, name, call) =>
 					call
 						? goTo({ graphId, run: name, call })
@@ -304,6 +305,7 @@ export function AppShell() {
 		<NothingToShow
 			asked={asked}
 			answer={runs.answer as RangeAnswer<never>}
+			threadWord={runs.place.threadWord}
 			hasRuns={(lastState?.runs.length ?? 0) > 0}
 			hasGraphs={graphs.length > 0}
 			onAsked={runs.ask}

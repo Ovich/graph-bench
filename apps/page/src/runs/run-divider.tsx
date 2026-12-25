@@ -8,10 +8,6 @@ import { Live } from "../lib/pulse";
 import { isStarterKnown, startedWordOf } from "./run-origin";
 import { costWordsOf, isGoing, runTimeWords, standingOf } from "./run-words";
 
-/** A thread as a line has room for it: its id's beginning. */
-export const threadWordOf = (threadId: string): string =>
-	threadId.length <= 9 ? threadId : `${threadId.slice(0, 8)}…`;
-
 /** Why a view has nothing of a run, or what of it is not all recorded; pressed, what there is of it opens under it. */
 export interface SaidOfRun {
 	words: string;
@@ -32,6 +28,7 @@ export function RunDivider(props: {
 	/** Why the view has nothing of it, or what of it is not all recorded. */
 	says?: SaidOfRun;
 	thread?: string;
+	threadWord: (threadId: string) => string;
 	onOpen: () => void;
 	onThread: (threadId: string | undefined) => void;
 }) {
@@ -88,7 +85,7 @@ export function RunDivider(props: {
 						props.onThread(props.thread ? undefined : run.threadId)
 					}
 				>
-					thread {threadWordOf(run.threadId)}
+					thread {props.threadWord(run.threadId)}
 				</button>
 			) : (
 				<span className="run-div-thread" />

@@ -3,7 +3,10 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ComparisonDetail } from "@graph-bench/contracts";
+import type {
+	ComparisonDetail,
+	OverviewComparison,
+} from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { showComparisonAnswer } from "../compare/comparison-show";
 import {
@@ -80,7 +83,7 @@ async function watched(
 	}
 }
 
-test("V1-4: while a new wave is replayed then judged, the version keeps its last result, its time, its counts and its comparisons", async () => {
+test("V1-4: while a new wave is replayed the version keeps its last result; while it is judged, each criterion goes on from there as its answers come in", async () => {
 	const shop = await started();
 	await shop.judged(shop.tryIt(shop.worktree("a", SOONER), { cases: "6" }));
 	const before = versionSeen(shop, "v1")?.result as number;
@@ -118,14 +121,22 @@ test("V1-4: while a new wave is replayed then judged, the version keeps its last
 	// a case once judged never goes back
 	expect(covers).toEqual([...covers].sort((one, other) => one - other));
 	expect(covers[0]).toBe(6);
-	// as it was, then, the last judgment in, the new one whole: nothing between the two
-	const [first, ...then] = kept;
-	expect(first).toBe(JSON.stringify([before, [comparison]]));
-	expect(then.length).toBeLessThanOrEqual(1);
-	for (const each of then)
-		expect(each).toBe(
-			JSON.stringify([versionSeen(shop, "v1")?.result, seen(shop).comparisons]),
+	// as it was, then its own answers on top of those: no criterion's count ever falls, none waits for the last judge file
+	const [first, ...then] = [...kept].map(
+		(each) => JSON.parse(each) as [number, OverviewComparison[]],
+	);
+	expect(first).toEqual([before, [comparison as OverviewComparison]]);
+	const casesOn = (reading: string) =>
+		then.map(
+			([, [its]]) =>
+				its?.verdicts.find((each) => each.reading === reading)?.cases ?? 0,
 		);
+	const read = ["says when", "kind"].map(casesOn);
+	for (const counts of read) {
+		expect(counts).toEqual(counts.toSorted((one, other) => one - other));
+		expect(counts[0]).toBe(6);
+	}
+	for (const [n, its] of then) expect(its.map((each) => each.n)).toEqual([n]);
 	for (const { comparison: read, pairs } of await Promise.all(details)) {
 		expect(
 			read?.verdicts.every(({ standing }) => standing !== "not judged yet"),
@@ -146,6 +157,43 @@ test("V1-4: while a new wave is replayed then judged, the version keeps its last
 	const pairsOf = (n: number) => shop.records.comparisons.get(n)?.setup.pairs;
 	expect(pairsOf(before)?.length).toBe(18);
 	expect(pairsOf(after)).toEqual(expect.arrayContaining(pairsOf(before) ?? []));
+});
+
+test("a further wave being judged: a criterion counts its cases once its judges answered, the other as before, and each row says its own", async () => {
+	const shop = await started();
+	await shop.judged(shop.tryIt("original", { cases: "10" }));
+	await shop.judged(shop.tryIt(shop.worktree("a", SOONER), { cases: "6" }));
+	const line = shop.tryIt("v1", { cases: "10" });
+	const toJudge = () => Compare.filesToJudge(shop.records, 1);
+	for (let i = 0; i < 500 && !toJudge().length; i++) await Bun.sleep(10);
+	const [ofKind, others] = [true, false].map((isKind) =>
+		toJudge().filter((path) => path.includes("pairwise-kind") === isKind),
+	) as [string[], string[]];
+	expect([ofKind.length > 0, others.length > 0]).toEqual([true, true]);
+	for (const path of others) answerJudgeFile(path);
+	Compare.readJudgesNow(shop.records);
+	const [its] = seen(shop).comparisons;
+	expect(its?.n).toBe(versionSeen(shop, "v1")?.result as number);
+	expect(its?.judgedAt).toBeUndefined();
+	expect(its?.verdicts.map((each) => [each.reading, each.cases])).toEqual([
+		["says when", 10],
+		["kind", 6],
+		["length", 10],
+	]);
+	const { pairs } = await detailOf(shop, its?.n ?? 0);
+	expect(
+		["says when", "kind"].map(
+			(name) =>
+				pairs.filter(({ readings }) =>
+					readings.some((each) => each.reading === name && !each.pending),
+				).length,
+		),
+	).toEqual([30, 18]);
+	expect(show(shop, "v1")).toMatch(/better .*says when/);
+	await shop.judged(line);
+	expect(
+		seen(shop).comparisons[0]?.verdicts.every(({ cases }) => cases === 10),
+	).toBe(true);
 });
 
 test("F40: a new wave judged on questions changed since: no case leaves the version's list or the original's, at any moment, on whichever comparison the page still reads", async () => {

@@ -20,6 +20,7 @@ export function RunPane(props: {
 	graphId: string;
 	run: string;
 	liveSeq: number;
+	threadWord: (threadId: string) => string;
 	/** Opens a call, or another run: the one this one is nested in. */
 	onOpen: OpenRun;
 }) {
@@ -44,6 +45,7 @@ export function RunPane(props: {
 		<div className="chanpane run-pane" data-testid="run-pane">
 			<SummaryStrip
 				run={run}
+				threadWord={props.threadWord}
 				failedCalls={calls.rows.filter(isFailedModelCall)}
 				notPriced={
 					calls.rows.filter((row) => isModelCall(row) && row.cost == null)

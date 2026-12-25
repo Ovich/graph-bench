@@ -33,3 +33,8 @@
 .case-cover .left {
 	border-style: dashed;
 }
+/* nothing to replay yet: no box, its place alone */
+.case-cover .no-run {
+	border-color: transparent;
+	background: radial-gradient(circle, var(--mute) 1.5px, transparent 2px);
+}

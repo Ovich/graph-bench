@@ -1,6 +1,5 @@
 // `gbench record <app command…>` (CLI decision 1) through the real CLI and instance, under a scratch home: the app's
-// output, exit code and environment (the hook loaded, this checkout's capture folder), recording on only while it runs,
-// the person's yes asked first, refused under NODE_ENV=production, and from Windows PowerShell as from sh.
+// output, exit code and environment (the hook loaded, this checkout's capture folder), refused under NODE_ENV=production, and from Windows PowerShell as from sh.
 import { afterAll, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
@@ -22,7 +21,6 @@ import {
 	holdsLifelineForAppServers,
 	LifelineSquatted,
 	outlivedAppLine,
-	recordAppAnswer,
 	recordLifelinePath,
 } from "./app-launch";
 import { hasLoadedHookSince } from "./hook-files";
@@ -64,32 +62,23 @@ const APP = [
 	"8080",
 ];
 
-test("the app runs with the hook, its flags untouched, its output and exit code passed through; recording is turned on and stays on until record off (T116a)", () => {
+test("the app runs with the hook, its flags untouched, its output and exit code passed through; that its runs are kept is said after it ended (T116a)", () => {
 	const ran = gbench(["record", "--", ...APP]);
 	const lines = ran.stdout.split("\n");
 	expect(lines[0]).toMatch(
-		/^app pid \d+ · Node v\d+.* · store capture .* · cases recorded: intake 0$/,
+		/^app pid \d+ · Node v\d+.* · store capture .* · runs that can fill a case: intake 0$/,
 	);
 	const said = lines.find((line) => line.startsWith("app says")) ?? "";
 	expect(said).toContain("--port 8080");
 	expect(said).toContain(join("capture"));
 	expect(said).toMatch(/--import "file:\/\/.*capture\.mjs"/);
-	expect(ran.stdout).toContain(
-		"app exited with code 3 · recording on until gbench record off",
-	);
+	expect(ran.stdout).toContain("app exited with code 3");
 	expect(ran.status).toBe(1);
-	// T116a: on after the app ended, since when said by record (the brief's line) and doctor
-	const since =
-		/recording on for app \(all its checkouts\) \(rec \d+, since [\d:]+\) \(no hooked app running\)/;
-	expect(gbench(["record"]).stdout).toMatch(since);
-	expect(gbench(["doctor"]).stdout).toMatch(since);
-
-	const again = gbench(["record", "--", ...APP]);
-	expect(again.stdout).toContain(
-		"app exited with code 3 · recording still on, as before",
-	);
-	expect(gbench(["record", "off"]).stdout).toContain("recording: off");
-	expect(gbench(["record"]).stdout).toContain("recording: off");
+	// T116a: said by record (the brief's line) and doctor
+	const kept =
+		/runs of app kept \(all its checkouts\) \(no hooked app running\)/;
+	expect(gbench(["record"]).stdout).toMatch(kept);
+	expect(gbench(["doctor"]).stdout).toMatch(kept);
 }, 180_000);
 
 test("gbench run by `npx --package … gbench`: the app's own npx keeps its words' meaning, npm exec's call left out of its env (V3-8)", () => {
@@ -426,72 +415,6 @@ test("doctor names the top of an app tree whose gbench record is gone, with the 
 	}
 });
 
-test("gbench record killed hard: recording stays on until record off (T116a, was T96 #10's watch)", async () => {
-	const ran = Bun.spawn(
-		[
-			"bun",
-			"--no-env-file",
-			entry,
-			"record",
-			"node",
-			"-e",
-			"setInterval(() => {}, 1000)",
-		],
-		{ cwd: project, env, stdout: "pipe", windowsHide: true },
-	);
-	await outputUntil(ran, /^app pid \d+/m);
-	expect(gbench(["record"]).stdout).toContain("recording on for app");
-	if (process.platform === "win32")
-		spawnSync("taskkill", ["/F", "/PID", String(ran.pid)], {
-			windowsHide: true,
-		});
-	else ran.kill("SIGKILL");
-	await ran.exited;
-	// past the instance's watch, which turned it off before
-	await Bun.sleep(3_000);
-	expect(gbench(["record"]).stdout).toContain("recording on for app");
-	expect(gbench(["record", "off"]).stdout).toContain("recording: off");
-}, 60_000);
-
-test("the run ending in a throw leaves recording on, as any end of the app (T116a)", async () => {
-	const before = process.env.GBENCH_HOME;
-	process.env.GBENCH_HOME = join(home, "finally-home");
-	const asked: string[][] = [];
-	let isOn = false;
-	try {
-		const answer = recordAppAnswer(
-			{
-				folder: project,
-				address: "record",
-				command: ["node", "-e", ""],
-			},
-			async (args) => {
-				asked.push(args);
-				if (args[0] === "on") isOn = true;
-				if (args[0] === "off") isOn = false;
-				return {
-					kind: "record",
-					address: "record",
-					text: "",
-					data: { recording: { on: isOn } },
-					truncated: false,
-					next: [],
-					exit: 0,
-				};
-			},
-			(line) => {
-				if (line.startsWith("app pid")) throw new Error("said nothing");
-			},
-		);
-		await expect(answer).rejects.toThrow("said nothing");
-		expect(asked.map((each) => each[0])).not.toContain("off");
-		expect(isOn).toBe(true);
-	} finally {
-		if (before === undefined) delete process.env.GBENCH_HOME;
-		else process.env.GBENCH_HOME = before;
-	}
-}, 30_000);
-
 test("a lifeline path another program holds is refused, said clearly, never run beside (T96 #10)", async () => {
 	const path =
 		process.platform === "win32"
@@ -558,9 +481,9 @@ test("F13: a Python app is said at its start as captured by nothing, with what w
 	const ran = gbench(["record", python, "app.py"]);
 	const firstLine = ran.stdout.split("\n")[0];
 	expect(firstLine).toMatch(
-		/^app pid \d+ · Python: the capture hook isn't loaded in Python apps, nothing of it will be captured; what would load it: gbench capture on --dry-run · cases recorded: intake 0$/,
+		/^app pid \d+ · Python: the capture hook isn't loaded in Python apps, nothing of it will be captured; what would load it: gbench capture on --dry-run · runs that can fill a case: intake 0$/,
 	);
-	expect(ran.stdout).toContain(`app exited with code 7 · `);
+	expect(ran.stdout).toContain(`app exited with code 7`);
 	expect(ran.stdout).toContain(`\n${NOTHING_CAPTURED}\n`);
 	expect(ran.status).toBe(1);
 }, 60_000);

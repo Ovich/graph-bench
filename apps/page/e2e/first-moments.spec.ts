@@ -1,4 +1,8 @@
-import type { InstanceState, OverviewExperiment } from "@graph-bench/contracts";
+import type {
+	InstanceState,
+	OverviewExperiment,
+	RunListing,
+} from "@graph-bench/contracts";
 import { expect, test } from "@playwright/test";
 import {
 	type FirstMoment,
@@ -18,12 +22,11 @@ const stateAt = (
 	{ hasApp, spending, overview }: FirstMoment,
 ): InstanceState => {
 	const [experiment] = overview.experiments;
-	const { recorded = 0, playing } = experiment ?? {};
+	const { recorded = 0 } = experiment ?? {};
 	return {
 		...state,
 		project: { ...state.project, name: "shop-bot" },
 		...(experiment ? { experiments: { count: 1 } } : {}),
-		...(playing ? { recording: { on: true, since: playing.since } } : {}),
 		servers: hasApp
 			? [
 					{
@@ -110,7 +113,13 @@ test("each moment before a version, from the project with no experiment on: the 
 
 /** What is said at each state from install to the first version judged, those between two moments too: drafted, the rubric
  * written and nothing asked yet, a line stopped, v1 there and not judged. */
-const statesOnTheWay = (): { at: string; is: FirstMoment; says: string }[] => {
+const statesOnTheWay = (): {
+	at: string;
+	is: FirstMoment;
+	says: string;
+	/** Runs that came in since it opened. */
+	runs?: number;
+}[] => {
 	const goal = firstMoment("goal");
 	const ask = firstMoment("ask");
 	const ready = firstMoment("ready");
@@ -164,8 +173,26 @@ const statesOnTheWay = (): { at: string; is: FirstMoment; says: string }[] => {
 			},
 			says: "Experiment drafted",
 		},
-		moment("goal", "Experiment opened"),
-		moment("play", "Recording your app"),
+		moment("goal", "Next: a run for each case"),
+		{
+			at: "runs come in",
+			is: goal,
+			runs: 9,
+			says: "9 runs recorded since it opened, none named yet",
+		},
+		moment("runs", "Next: a run for each case"),
+		{
+			at: "a budget to come",
+			is: withExperiment(firstMoment("runs"), {
+				yourTurn: { kind: "budget", cases: 2, dollars: 0.004 },
+			}),
+			says: "Then a budget: less than $0.01 for these 2 cases so far.",
+		},
+		{
+			at: "each has its run",
+			is: withExperiment(firstMoment("budget"), { yourTurn: undefined }),
+			says: "Next: the original's replays",
+		},
 		moment("budget", "Tell your agent how much it may spend."),
 		moment("replay", "Replaying the original"),
 		{
@@ -213,10 +240,18 @@ test("the screen left open from install to v1: at every state the line, a word i
 	test.setTimeout(120_000);
 	const states = statesOnTheWay();
 	let shown = states[0]?.is ?? firstMoment("installed");
+	let runsIn = 0;
 	let seq = 1;
 	await openedOn(
 		page,
 		async (url) => {
+			await page.route("**/api/state", async (route) => {
+				const answer = await route.fetch();
+				const state = stateAt(await answer.json(), shown);
+				await route.fulfill({
+					json: { ...state, runs: runsNow(runsIn) },
+				});
+			});
 			await page.route("**/api/live", (route) =>
 				route.fulfill({
 					contentType: "text/event-stream",
@@ -231,8 +266,9 @@ test("the screen left open from install to v1: at every state the line, a word i
 				const line = page.getByTestId("now-line");
 				const panels = page.locator(".xp-panels");
 				let top: number | undefined;
-				for (const { at, is, says } of states) {
+				for (const { at, is, says, runs = 0 } of states) {
 					shown = is;
+					runsIn = runs;
 					seq++;
 					const where = `${at} ${viewport.width}`;
 					await expect(line, where).toContainText(says);
@@ -257,10 +293,77 @@ test("the screen left open from install to v1: at every state the line, a word i
 	);
 });
 
-test("a case recorded while the screen is open comes last, those there keep their places", async ({
+/** So many of the app's runs, just begun. */
+const runsNow = (count: number): RunListing[] =>
+	Array.from({ length: count }, (_, at) => ({
+		graphId: "support",
+		name: `r${count - at}`,
+		threadId: `t${at}`,
+		status: "success",
+		startedAt: new Date().toISOString(),
+		byBench: false,
+		startedBy: "your app",
+		calls: 1,
+	}));
+
+test("left open on an experiment that ends with nothing tried as the next opens, the page goes over to it; Back returns, and its line has the way", async ({
 	page,
 }) => {
-	let moment = firstMoment("play");
+	const [first] = firstMoment("goal").overview.experiments;
+	if (!first) throw new Error("the moment has an experiment");
+	let hasNext = false;
+	let seq = 1;
+	const second = { ...first, n: 2, step: "support/write" };
+	const { detail } = firstMoment("goal");
+	await openedOn(
+		page,
+		async (url) => {
+			await page.route("**/api/live", (route) =>
+				route.fulfill({
+					contentType: "text/event-stream",
+					body: `retry: 200\ndata: {"seq":${seq}}\n\n`,
+				}),
+			);
+			await page.setViewportSize({ width: 1536, height: 730 });
+			const line = page.getByTestId("now-line");
+			const top = async () =>
+				(await page.locator(".xp-panels").boundingBox())?.y;
+			await page.goto(`${url}#exp:1/original`);
+			await expect(line).toContainText("3 cases in the list");
+			const before = await top();
+			hasNext = true;
+			seq = 2;
+			await expect(page).toHaveURL(/#exp:2/);
+			await page.goBack();
+			await expect(page).toHaveURL(/#exp:1\/original$/);
+			await expect(line).toHaveText(
+				"EndedNo version was tried.exp:2 has opened go to exp:2",
+			);
+			await page.waitForTimeout(1_000);
+			await expect(page, "back on it, it stays").toHaveURL(/#exp:1\/original$/);
+			expect(await top()).toBe(before);
+			await page.screenshot({ path: pictureOf("next-opened-1536") });
+			await line.getByRole("button", { name: "go to exp:2" }).click();
+			await expect(page).toHaveURL(/#exp:2/);
+		},
+		undefined,
+		(path) =>
+			path === "/api/experiments"
+				? {
+						experiments: hasNext
+							? [second, { ...first, phase: "ended", ended: "stopped" }]
+							: [first],
+					}
+				: path.endsWith("/versions/original")
+					? detail
+					: undefined,
+	);
+});
+
+test("a case's run that comes while the screen is open stands at the case's own place, the others keep theirs", async ({
+	page,
+}) => {
+	let moment = firstMoment("runs");
 	let seq = 1;
 	await openedOn(
 		page,
@@ -278,8 +381,8 @@ test("a case recorded while the screen is open comes last, those there keep thei
 			seq = 2;
 			await expect(cases).toContainText("3 cases");
 			const words = await cases.innerText();
-			const places = ["Where is my order?", "charged twice", "the address"].map(
-				(opens) => words.indexOf(opens),
+			const places = ["late-order", "charged-twice", "new-address"].map(
+				(name) => words.indexOf(name),
 			);
 			expect(places).toEqual([...places].sort((one, other) => one - other));
 			expect(places[0]).toBeGreaterThan(0);
@@ -316,14 +419,14 @@ test("the screen left open since install becomes the first experiment's as it st
 			moment = firstMoment("goal");
 			seq = 2;
 			await expect(page.getByTestId("now-line")).toContainText(
-				"Experiment opened",
+				"Next: a run for each case",
 			);
 			expect(await placesOf()).toEqual(before);
 			expect(page.url()).toContain("#exp:1");
 			// its first step begun, of an app no server of is up: the strip as high as with none
-			moment = firstMoment("play");
+			moment = firstMoment("runs");
 			seq = 3;
-			await expect(steps.locator("> .now")).toBeVisible();
+			await expect(steps).toContainText("2 of 3 have a run");
 			expect(await placesOf()).toEqual(before);
 			// the list is one press away, and stays
 			await page.getByTestId("experiments-entry").click();

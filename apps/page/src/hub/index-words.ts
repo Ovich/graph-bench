@@ -55,21 +55,21 @@ function freed(result: PurgeOlderResult): number {
 		: 0;
 }
 
-/** One line for a purge's results: "removed N recordings · freed X MB", and what failed or was skipped. */
+/** One line for a purge's results: "removed N runs · freed X MB", and what failed or was skipped. */
 export function purgeWords(answer: PurgeOlderAnswer): string {
-	let recordings = 0;
+	let runs = 0;
 	let bytes = 0;
 	const failed: string[] = [];
 	let skipped = 0;
 	for (const result of answer.results) {
-		if ("recordings" in result) {
-			recordings += result.recordings;
+		if ("runs" in result) {
+			runs += result.runs;
 			bytes += freed(result);
 		} else if ("skipped" in result) skipped++;
 		else failed.push(`${result.key}: ${result.error}`);
 	}
 	return [
-		`removed ${recordings} recording${recordings === 1 ? "" : "s"} · freed ${sizeWords(bytes)}`,
+		`removed ${runs} run${runs === 1 ? "" : "s"} · freed ${sizeWords(bytes)}`,
 		...(skipped ? [`${skipped} from a newer gbench skipped`] : []),
 		...failed,
 	].join(" · ");

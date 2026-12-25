@@ -1,4 +1,4 @@
-// A version's cases in their groups, from its first replay on, and the squares that say the same (runs-cases-waves#D37).
+// The cases in the one order of the experiment's list, whatever a wave does, and the squares that stand in it too.
 import { expect, test } from "bun:test";
 import type {
 	CaseStand,
@@ -8,7 +8,6 @@ import type {
 } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CaseCover } from "./case-cover";
-import { inGroups, listedIn } from "./case-groups";
 import { CaseList, useCaseChoice } from "./case-list";
 
 const answered = [{ reading: "tone", grader: "pairwise" as const, bShare: 1 }];
@@ -46,57 +45,24 @@ const pairs = [
 	row("p3", "r3"),
 	row("p4", "r4", { readings: [{ ...answered[0], pending: true } as never] }),
 ];
-const byCase = [...Map.groupBy(pairs, (each) => each.case)];
-
-test("the wave at work first, then those judged, then those replayed or asked and not judged; the keys go through them in that order", () => {
-	const shape = (inRound?: string[]) =>
-		inGroups(byCase, pairs, inRound).map(({ stand, byCase: its }) => [
-			stand,
-			...its.map(([name]) => name),
-		]);
-	expect(shape(["r3", "r2"])).toEqual([
-		["in this wave", "r2", "r3"],
-		["judged", "r1"],
-		["not judged", "r4"],
-	]);
-	expect(shape()).toEqual([
-		["judged", "r1", "r3"],
-		["not judged", "r2", "r4"],
-	]);
-	// the version's own stands are ahead of the pairs read before them, as in its squares: no case is said two ways
-	expect(
-		inGroups(
-			byCase,
-			pairs,
-			undefined,
-			new Map([
-				["r2", "judged"],
-				["r4", "not tried"],
-			]),
-		).map(({ stand, byCase: its }) => [stand, ...its.map(([name]) => name)]),
-	).toEqual([
-		["judged", "r1", "r2", "r3"],
-		["not judged", "r4"],
-	]);
-	// one of the wave judged before it ends stays with the wave
-	expect(
-		inGroups(byCase, pairs, ["r1", "r2"], new Map([["r1", "judged"]]))[0],
-	).toEqual({ stand: "in this wave", byCase: byCase.slice(0, 2) });
-	expect(listedIn(inGroups(byCase, pairs, ["r3"])).map(({ id }) => id)).toEqual(
-		["p3", "p1", "p2", "p4"],
-	);
-});
-
 const untried: UntriedCase[] = [
 	{ case: "r8", recorded, original: "judged" },
 	{ case: "r9" },
 ];
+/** The experiment's list: its order is no number's. */
+const EVERY = ["r3", "r8", "r1", "r2", "r9", "r4"].map((name) => ({
+	case: name,
+	run: `agent/${name}`,
+	opens: `about ${name}`,
+}));
 function Listed(props: {
+	pairs?: PairRow[];
 	b?: string;
 	stands: CaseStand[];
 	untried?: UntriedCase[];
 	inRound?: string[];
 	picked?: true;
+	threads?: number;
 }) {
 	const { b = "v1", inRound } = props;
 	const cases = ["r1", "r2", "r3", "r4"].map((name) =>
@@ -109,15 +75,11 @@ function Listed(props: {
 	);
 	return (
 		<CaseList
-			pairs={pairs}
+			pairs={props.pairs ?? pairs}
 			cases={cases}
-			threads={4}
+			threads={props.threads ?? 4}
 			stands={props.stands}
-			everyCase={["r1", "r2", "r3", "r4", "r8", "r9"].map((name) => ({
-				case: name,
-				opens: `about ${name}`,
-			}))}
-			untried={props.untried}
+			everyCase={EVERY}
 			inRound={inRound}
 			a="original"
 			b={b}
@@ -125,12 +87,10 @@ function Listed(props: {
 			questions={new Map()}
 			choice={useCaseChoice(
 				"v",
-				pairs,
+				props.pairs ?? pairs,
 				cases,
-				undefined,
-				inRound,
-				undefined,
-				b === "original",
+				props.untried,
+				EVERY,
 			)}
 			onPair={() => {}}
 		/>
@@ -145,7 +105,32 @@ const STANDS: CaseStand[] = [
 	"not tried",
 ];
 
-test("the head has a square a case, always at its place, and the count in words; every group its band and its count", () => {
+const listedOf = (html: string) =>
+	[...html.matchAll(/data-case="(r\d)"/g)].map(([, name]) => name);
+
+test("the cases stand in the order of the experiment's list, those not tried in their places among them, before a wave, while it runs and after", () => {
+	const all = EVERY.map((each) => each.case);
+	for (const inRound of [undefined, ["r4", "r2"]]) {
+		const html = renderToStaticMarkup(
+			<Listed stands={STANDS} untried={untried} inRound={inRound} />,
+		);
+		expect(listedOf(html)).toEqual(all);
+		expect(html.match(/class="xp-case in-round"/g) ?? []).toHaveLength(
+			inRound?.length ?? 0,
+		);
+		expect(html).not.toContain("<h4");
+	}
+	// of the original too, one no line asked for yet in its place
+	expect(
+		listedOf(
+			renderToStaticMarkup(
+				<Listed b="original" stands={STANDS} pairs={pairs.slice(0, 3)} />,
+			),
+		),
+	).toEqual(["r3", "r1", "r2", "r4"]);
+});
+
+test("the head has a square a case, always at its place, and the count in words", () => {
 	const html = renderToStaticMarkup(
 		<Listed stands={STANDS} untried={untried} inRound={["r2"]} />,
 	);
@@ -156,33 +141,29 @@ test("the head has a square a case, always at its place, and the count in words;
 	expect(text).toContain(
 		"2 judged · 1 running · 1 not judged · 2 not tried by v1",
 	);
-	expect(
-		[...html.matchAll(/<h4 class="case-band"[^>]*>(.*?)<\/h4>/g)].map(
-			([, words = ""]) => words.replace(/<!-- -->/g, ""),
-		),
-	).toEqual([
-		'<button class="term " type="button">In this wave</button> · 1',
-		"Judged · 2",
-		"Not judged · 1",
-		"Not tried by v1 · 2",
-	]);
-	expect(text).toContain(
-		"Recorded, and 1 of 2 replayed on the original. Not replayed on v1, not judged.",
-	);
 	expect(text).toContain("r8 “Hello there” not replayed, not judged");
 	// which way a case went is said beside its name
 	expect(html).toContain('<span class="case-went better">better</span>');
 });
 
-test("judged on every case: their count, those picked said; at rest too the cases have their band; the original's alone have none", () => {
+test("judged on every case: their count, those picked said", () => {
 	const all = Array<CaseStand>(4).fill("judged");
 	const own = renderToStaticMarkup(<Listed stands={all} picked />);
 	expect(textOf(own)).toContain("4 cases, 1 of them picked · 1 replay each");
-	expect(own).toContain('data-stand="judged"');
 	expect(own).not.toContain("not tried");
-	expect(
-		renderToStaticMarkup(<Listed b="original" stands={all} />),
-	).not.toContain("case-band");
+});
+
+test("judged on some of the cases, those of one thread counted once, as over all of them; not while others are on their way", () => {
+	const part: CaseStand[] = ["judged", "judged", "not tried", "not tried"];
+	const wordsOf = (stands: CaseStand[], threads: number) =>
+		textOf(
+			renderToStaticMarkup(<Listed stands={stands} threads={threads} picked />),
+		);
+	expect(wordsOf(part, 1)).toContain(
+		"2 judged, counted as 1, 1 of them picked · 2 not tried by v1",
+	);
+	expect(wordsOf(part, 2)).not.toContain("counted as");
+	expect(wordsOf(STANDS, 1)).not.toContain("counted as");
 });
 
 test("each square says whose case it is and how it stands", () => {
@@ -190,9 +171,14 @@ test("each square says whose case it is and how it stands", () => {
 		<CaseCover
 			version="original"
 			stands={["judged", "not tried"]}
-			cases={[{ case: "r1", opens: "Hello" }, { case: "r2" }]}
+			cases={[
+				{ case: "r1", run: "agent/r1", opens: "Hello" },
+				{ case: "refused", shows: "a refund the rules forbid" },
+			]}
 		/>,
 	);
-	expect(html).toContain('class="done" title="“Hello” · judged"');
-	expect(html).toContain('class="open" title="r2 · not tried by the original"');
+	expect(html).toContain('class="done" title="r1 · “Hello” · judged"');
+	expect(html).toContain(
+		'class="no-run" title="refused · a refund the rules forbid · no run yet"',
+	);
 });

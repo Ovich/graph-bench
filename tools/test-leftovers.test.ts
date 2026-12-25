@@ -4,10 +4,12 @@ import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gitEnvironment } from "./git.mjs";
+import { markRun, RUN_MARK } from "./run-mark.mjs";
 import {
 	leftoversIn,
 	repositoryChanges,
 	repositoryState,
+	stopLeftovers,
 } from "./test-leftovers.mjs";
 
 /** A process table as `pid ppid startedMs command` lines. */
@@ -22,40 +24,63 @@ const tableOf = (lines: string[]) =>
 		};
 	});
 
-const since = 10_000;
-const run = 100;
-const listing = tableOf([
-	"1 0 0 shell",
-	`${run} 1 ${since} node tools/test-leftovers.mjs bun test`,
-	// the run's own child, then a detached one whose parent is gone
-	`101 ${run} ${since + 5} bun C:\\wt\\sc-orch\\apps\\gbench\\src\\main.ts __serve`,
-	`102 999 ${since + 9} node C:/wt/sc-orch/examples/anthropic-stub/anthropic-stub.mjs 47807`,
-	// a sibling folder sharing the prefix, and another seat's process under a shell older than the run
-	`103 ${run} ${since + 9} git worktree add C:/wt/sc-orch2`,
-	`2 0 0 another shell`,
-	`104 2 ${since + 9} bun C:/wt/sc-orch/apps/gbench/src/main.ts doctor`,
-	// a POSIX orphan: its shell's parent ended, it is reparented to init (T81)
-	`106 1 ${since + 9} /bin/sh -c "bun" "C:/wt/sc-orch/apps/gbench/src/versions/fixtures/fake-agent-server.ts" 44517 warming`,
-	// started before the run
-	`105 1 ${since - 5000} node C:/wt/sc-orch/tools/e2e.mjs`,
-]);
-
-test("a leftover names the checkout as a whole path, started since the run, from the run or with its line lost (an orphan reparented to init, T81)", () => {
-	expect(
-		leftoversIn(listing, since, "C:\\wt\\sc-orch", run).map(({ pid }) => pid),
-	).toEqual([101, 102, 106]);
-});
-
-test("the run's own ancestors are never leftovers, though started just before it and naming the checkout (T43)", () => {
-	const driver = tableOf([
-		`7 1 ${since - 500} pwsh C:/wt/sc-orch/tools/capped-run.ps1`,
-		`8 7 ${since - 200} bash C:/wt/sc-orch/drive.sh`,
-		`${run} 8 ${since} node C:/wt/sc-orch/tools/e2e.mjs`,
-		`101 ${run} ${since + 5} bun C:/wt/sc-orch/apps/gbench/src/main.ts __serve`,
+test("a leftover carries the run's mark: not the run nor what started it (T43), not a console that ends with its process", () => {
+	const table = tableOf([
+		"7 1 0 pwsh C:/wt/sc-orch/drive.ps1",
+		"100 7 5 node C:/wt/sc-orch/tools/e2e.mjs",
+		// detached, the process that started it gone
+		"101 999 9 bun C:/wt/sc-orch/apps/gbench/src/main.ts __serve-instance",
+		"102 101 9 C:/Windows/System32/conhost.exe 0x4",
+		// another's, in the same checkout, begun during the run
+		"103 998 9 bun C:/wt/sc-orch/apps/gbench/src/main.ts __serve-instance",
 	]);
 	expect(
-		leftoversIn(driver, since, "C:\\wt\\sc-orch", run).map(({ pid }) => pid),
+		leftoversIn(table, new Set([7, 100, 101, 102]), 100).map(({ pid }) => pid),
 	).toEqual([101]);
+});
+
+/** Stays until stopped; its command line names this checkout. */
+const STAYS = join(import.meta.dir, "fixtures", "stays.mjs");
+const isAlive = (pid: number) => {
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch {
+		return false;
+	}
+};
+
+test("a run stops the detached process it started, its starter ended; a stranger's of the same checkout, begun meanwhile, survives", async () => {
+	const environment: Record<string, string | undefined> = { ...process.env };
+	const mark = markRun(environment);
+	// as a bench starts: through a step that has ended
+	const startedBy = (env: Record<string, string | undefined>) =>
+		Number(
+			spawnSync(process.execPath, [STAYS, "detached"], {
+				env,
+				encoding: "utf8",
+				windowsHide: true,
+			}).stdout,
+		);
+	const own = startedBy(environment);
+	const stranger = startedBy(process.env);
+	try {
+		expect([isAlive(own), isAlive(stranger)]).toEqual([true, true]);
+		expect(stopLeftovers(mark)).toBe(1);
+		for (let tries = 0; tries < 50 && isAlive(own); tries++)
+			await Bun.sleep(100);
+		expect([isAlive(own), isAlive(stranger)]).toEqual([false, true]);
+		expect(stopLeftovers(mark)).toBe(0);
+	} finally {
+		for (const pid of [own, stranger]) if (isAlive(pid)) process.kill(pid);
+	}
+}, 60_000);
+
+test("a run inside another carries both marks", () => {
+	const environment: Record<string, string | undefined> = {};
+	const outer = markRun(environment);
+	const inner = markRun(environment);
+	expect(environment[RUN_MARK]).toBe(`${outer}/${inner}`);
 });
 
 test("the guard names a shared repository made bare and a main checkout moved, as a git init under an inherited GIT_DIR does (T35)", () => {

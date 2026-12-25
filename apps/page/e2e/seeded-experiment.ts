@@ -30,11 +30,11 @@ git("init", "-q");
 const [before, after] = ["count them one by one", "say the number"].map(committed);
 const cases = ["c1", "c2", "c3", "c4", "c5", "c6"];
 for (const [k, name] of cases.entries())
-	records.cases.add({ name, graph: "agent_js", node: "callModel", namespace: "", sourceRun: "ok", taskId: "t-" + name, step: k + 1, input: { messages: [{ type: "human", content: "count the words in case " + name }] }, asNode: "__start__", configurable: {}, startedAt: at, calls: 1 });
+	records.cases.fill({ name, graph: "agent_js", node: "callModel", namespace: "", sourceRun: "ok", taskId: "t-" + name, step: k + 1, input: { messages: [{ type: "human", content: "count the words in case " + name }] }, asNode: "__start__", configurable: {}, startedAt: at, calls: 1 });
 records.versions.put({ name: "original", ref: "HEAD", commit: before, worktree: process.cwd(), original: true });
 records.versions.put({ name: "v1", ref: "shorter", commit: after, worktree: process.cwd(), why: "a shorter answer", original: false });
 const asked = [{ name: "clear", asks: "Which answers more plainly?", grader: "pairwise", nodes: ["callModel"] }, { name: "short", asks: "words 1-12", grader: "programmatic", check: "words 1-12", nodes: ["callModel"], guardrail: true }];
-const read = { see: "An answer as plain, in fewer words", workOn: { graph: "agent_js", step: "callModel" }, cases: { from: "recording:1" }, better: [asked[0]], mustNotWorsen: [asked[1]], mayPayFor: [], safeToReplay: ["callModel"], disputed: [], by: { see: "person", clear: "agent" } };
+const read = { see: "An answer as plain, in fewer words", workOn: { graph: "agent_js", step: "callModel" }, cases: Object.fromEntries(cases.map((name) => [name, { shows: "counts the words in case " + name }])), better: [asked[0]], mustNotWorsen: [asked[1]], mayPayFor: [], safeToReplay: ["callModel"], disputed: [], by: { see: "person", clear: "agent" } };
 records.experiments.add(read.see, { file: { path: "experiment.yaml", read }, asked: { v1: { waves: [{ at, cases, replays: 4 }] } }, versions: ["original", "v1"], original: before, rubric: { criteria: asked, at } });
 for (const name of cases)
 	for (const [version, said] of [["original", "There are six words in it, counted one by one."], ["v1", "Six words."]])

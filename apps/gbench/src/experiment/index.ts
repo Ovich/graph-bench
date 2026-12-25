@@ -1,11 +1,11 @@
-// experiment (the evaluations design): one file, the person's goal and the agent's questions; its conversations split and
-// kept; the original and each version replayed, judged blind, its verdict. It never waits for the person, and tells the
+// experiment (the evaluations design): one file, the person's goal and the agent's questions; its cases listed, each filled
+// by a run; the original and each version replayed, judged blind, its verdict. It never waits for the person, and tells the
 // truth instead of forbidding. compare/ judges what it hands it; lab/ never imports it (node-replay#D8).
 import type { ComparisonState, ExperimentState } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { type Records, versionNumbersOf } from "../records";
+import { casesSoFar } from "./cases-listed";
 import { untriedOf } from "./cases-tried";
-import { casesSoFar } from "./conversations-there";
 import { experimentOfVersion, ownPrefix, stateOf } from "./experiment-state";
 import { isFirstAsked } from "./first-asked";
 import { calibratedOf } from "./labels";
@@ -13,9 +13,10 @@ import { itselfOf } from "./original-alone";
 import { originalAnswersOf, originalReplaysOf } from "./original-replays";
 import { purgeExperiment } from "./purge-experiment";
 import { pairsSince, replaysOf } from "./replay-pairs";
-import { casesUsed } from "./waves";
+import { asListed, casesUsed } from "./waves";
 import { Work } from "./work";
 
+export { caseVerb } from "./case-verb";
 export { finishVerbOf } from "./finish-verb";
 export { judgeVerbOf } from "./judge-verb";
 export { type ExperimentShown, Overview } from "./overview";
@@ -50,7 +51,7 @@ export const Experiment = {
 	originalReplaysOf,
 	/** What the original answered alone, by question. */
 	originalAnswersOf,
-	/** Every case there is for an experiment, asked for by a line or not, in the order they came. */
+	/** Every case of an experiment's list with a run, asked for by a line or not, in the list's order. */
 	casesSoFar: (records: Records, n: number) => {
 		const record = records.experiments.get(n);
 		return record ? casesSoFar(records, record) : [];
@@ -62,6 +63,15 @@ export const Experiment = {
 	},
 	/** Those asked since its newest comparison was drawn, a later wave under way. */
 	pairsSince,
+	/** These cases in the order the experiment lists them. */
+	casesAsListed: (
+		records: Records,
+		n: number,
+		names: readonly string[],
+	): string[] => {
+		const record = records.experiments.get(n);
+		return record ? asListed(record.setup, names) : [...names];
+	},
 	casesUsed: (records: Records, n: number): string[] => {
 		const record = records.experiments.get(n);
 		return record ? casesUsed(record.setup) : [];

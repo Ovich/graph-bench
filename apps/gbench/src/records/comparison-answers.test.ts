@@ -12,7 +12,12 @@ const opened = () => {
 	const home = mkdtempSync(join(tmpdir(), "gbench-answers-home-"));
 	const folder = mkdtempSync(join(tmpdir(), "gbench-answers-"));
 	const records = Records.open(folder, { clock: () => new Date(), home });
-	const setup = { experiment: 1, files: [], pairs: [] } as unknown;
+	const setup = {
+		experiment: 1,
+		files: [],
+		pairs: [],
+		threads: {},
+	} as unknown;
 	for (const _ of [1, 2])
 		records.comparisons.add(1, () => setup as ComparisonSetup);
 	return {
