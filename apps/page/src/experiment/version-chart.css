@@ -172,11 +172,12 @@
 	}
 }
 .version-chart small {
+	/* under its band, clear of the middle: there its words fit however wide the band or the letters */
 	position: absolute;
-	top: 50%;
+	top: calc(50% + 7px);
+	left: calc(50% + 6px);
 	color: var(--mute);
 	font: var(--t1) var(--sans);
-	transform: translateY(-50%);
 }
 .version-chart .grade-plot {
 	max-width: none;

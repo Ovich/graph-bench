@@ -72,6 +72,16 @@ export async function openedOn(
 	}
 }
 
+/** Letters as wide as Linux draws them, on every machine: what fits there fits everywhere. Before the page is opened. */
+export const drawnWide = async (page: Page) => {
+	if (process.platform === "linux") return;
+	await page.addInitScript(() => {
+		const wider = new CSSStyleSheet();
+		wider.replaceSync("* { letter-spacing: 0.25px; }");
+		document.adoptedStyleSheets = [wider];
+	});
+};
+
 /** What the page cuts or scrolls sideways: its boxes that scroll, and its words wider than their cell with no way to read them whole. */
 export const overOf = (page: Page) =>
 	page.evaluate(() => {

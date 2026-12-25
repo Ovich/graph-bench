@@ -1,12 +1,13 @@
 import { join } from "node:path";
 import type { ExperimentsOverview } from "@graph-bench/contracts";
 import { expect, type Page, test } from "@playwright/test";
-import { linesOf, openedOn, overOf } from "./moments-page";
+import { drawnWide, linesOf, openedOn, overOf } from "./moments-page";
 import { MOMENTS, numberOf, partAnswerOf } from "./part-of-the-cases";
 
 // A version tried on part of the cases, at each moment of the drawing and at the results it doesn't show, at the two sizes
 // that decide, light and dark (runs-cases-waves#D37, #D35, #D38, #D39). The answers are stood in for.
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
+test.beforeEach(({ page }) => drawnWide(page));
 
 const VIEWPORTS = [
 	{ width: 1920, height: 950 },

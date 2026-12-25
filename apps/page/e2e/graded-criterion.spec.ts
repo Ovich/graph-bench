@@ -1,5 +1,11 @@
 import { expect, type Locator, test } from "@playwright/test";
-import { openedOn, overOf, pictureOf, VIEWPORTS } from "./moments-page";
+import {
+	drawnWide,
+	openedOn,
+	overOf,
+	pictureOf,
+	VIEWPORTS,
+} from "./moments-page";
 import { numberOf, partAnswerOf } from "./part-of-the-cases";
 
 // A graded criterion beside the others: in a part of its own, on the scale it was graded on, at the two sizes that decide,
@@ -66,13 +72,7 @@ test("a graded criterion stands apart, its grades on a line from 1 to 5; nothing
 	page,
 }) => {
 	test.setTimeout(60_000);
-	// as wide as Linux draws them, on every machine: the columns give way sooner (their cells' room with them)
-	if (process.platform !== "linux")
-		await page.addInitScript(() => {
-			const wider = new CSSStyleSheet();
-			wider.replaceSync("* { letter-spacing: 0.25px; }");
-			document.adoptedStyleSheets = [wider];
-		});
+	await drawnWide(page);
 	await openedOn(
 		page,
 		async (url) => {

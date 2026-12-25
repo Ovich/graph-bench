@@ -12,7 +12,7 @@ import { identifierOf } from "./criterion-name";
 import { GradePlot, GradeScale } from "./grade-plot";
 import { IntervalPlot } from "./interval-graph";
 import { decidingOf, groupsOf } from "./questions";
-import { gradesOf, resultOf, spreadPlacesOf, toldOf } from "./verdict-figures";
+import { gradesOf, resultOf, toldOf } from "./verdict-figures";
 import "./version-chart.css";
 
 /** Its judges have said something of it. */
@@ -94,20 +94,14 @@ export const ChartHead = (props: {
 	</span>
 );
 
-/** Past here, in hundredths of the scale, the words beside the original's band have no room. */
-const WORDS_FIT = 66;
-
 /** The original's own: how far it moves against itself, or its grade. */
 function OriginalOnChart({ itself }: { itself: OverviewVerdict | undefined }) {
 	if (itself?.grader === "single")
 		return <GradePlot places={gradesOf(itself)?.places} tone="plain" isAlone />;
-	const high = itself && spreadPlacesOf(itself)?.high;
 	return (
 		<>
 			<IntervalPlot verdict={itself} isBandAlone />
-			{high !== undefined && high <= WORDS_FIT && (
-				<small style={{ left: `calc(${high}% + 8px)` }}>by chance</small>
-			)}
+			{itself?.spread && <small>by chance</small>}
 		</>
 	);
 }
