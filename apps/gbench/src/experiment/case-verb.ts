@@ -8,6 +8,7 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
+import { earlierRunsLeftOut } from "../cases";
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { localTimeOfDayText } from "../lib/local-time";
 import { plural } from "../lib/plural";
@@ -36,7 +37,7 @@ const RUNS_READ = 2_000;
 /** Threads told in the answer, and in `--json`. */
 const THREADS_SAID = 20;
 const THREADS_GIVEN = 200;
-/** As much of a thread's id as is said. */
+/** As much of a thread's id as is said, where no other begins so. */
 const ID_SAID = 8;
 
 type ThreadRun = ReturnType<Records["runs"]["withThreads"]>[number];
@@ -152,6 +153,21 @@ function threadsOfGraph(records: Records, graph: string): ThreadThere[] {
 	].map(([thread, runs]) => ({ thread, runs: runs.toReversed() }));
 }
 
+/** A thread's id, as short as tells it from the others: a server's ids begin with the time, the same for a minute. */
+function threadSaid(thread: string, among: readonly ThreadThere[]): string {
+	let length = ID_SAID;
+	while (
+		length < thread.length &&
+		among.some(
+			(other) =>
+				other.thread !== thread &&
+				other.thread.startsWith(thread.slice(0, length)),
+		)
+	)
+		length++;
+	return thread.slice(0, length);
+}
+
 /** `run 3 of 4 of thread a1b2c3d4, 24 Dec 18:02`: where a case was taken. */
 function placeText(
 	threads: readonly ThreadThere[],
@@ -163,7 +179,7 @@ function placeText(
 	const at = localTimeOfDayText(startedAt);
 	if (!its || its.thread === sourceRun) return at;
 	const place = its.runs.findIndex(({ run }) => run === sourceRun) + 1;
-	return `run ${place} of ${its.runs.length} of thread ${its.thread.slice(0, ID_SAID)}, ${at}`;
+	return `run ${place} of ${its.runs.length} of thread ${threadSaid(its.thread, threads)}, ${at}`;
 }
 
 function filledAnswer(
@@ -191,6 +207,14 @@ function filledAnswer(
 			].join("\n"),
 			["gbench case"],
 		);
+	const replaced = new Map(
+		filling.fills.flatMap(({ made: { graph, name, sourceRun } }) => {
+			const [held] = records.cases.ofGraph(graph, name);
+			return held && held.sourceRun !== sourceRun
+				? [[name, runAddressOf(held)] as const]
+				: [];
+		}),
+	);
 	casesKept(records, filling.fills);
 	const threads = threadsOfGraph(records, read.workOn.graph);
 	const timesOf = new Map(
@@ -207,8 +231,9 @@ function filledAnswer(
 				...notes,
 				...cases.flatMap((found) => {
 					const times = timesOf.get(found.name);
+					const instead = replaced.get(found.name);
 					return [
-						`${found.name}: ${runAddressOf(found)}, ${placeText(threads, found)}${timesOf.has(found.name) ? "" : "; it had it already"}`,
+						`${found.name}: ${runAddressOf(found)}, ${placeText(threads, found)}${timesOf.has(found.name) ? "" : "; it had it already"}${instead ? `; instead of ${instead}` : ""}`,
 						...(times
 							? [
 									`  ${found.node} called a model ${times} times in it: the last one is the case`,
@@ -216,6 +241,7 @@ function filledAnswer(
 							: []),
 					];
 				}),
+				...earlierRunsLeftOut(records, cases).map((each) => `  ${each}`),
 				`${experimentAddress(n)}: ${listText(there)}`,
 			].join("\n"),
 			[
@@ -257,12 +283,16 @@ const casesGiven = (
 	});
 
 /** `a1b2c3d4  support/r41 18:02, r44 18:05`: a thread with its runs; a run that had no thread, alone. */
-const threadLine = (graph: string, { thread, runs }: ThreadThere): string => {
+const threadLine = (
+	graph: string,
+	{ thread, runs }: ThreadThere,
+	among: readonly ThreadThere[],
+): string => {
 	const said = runs.map(
 		({ run, startedAt, status }) =>
 			`${graph}/${run} ${localTimeOfDayText(startedAt)}${status === "success" ? "" : ` ${status}`}`,
 	);
-	return `  ${thread === runs[0]?.run ? "no thread" : thread.slice(0, ID_SAID)}  ${said.join(", ")}`;
+	return `  ${thread === runs[0]?.run ? "no thread" : threadSaid(thread, among)}  ${said.join(", ")}`;
 };
 
 function listAnswer(
@@ -308,7 +338,7 @@ function listAnswer(
 				: `no thread of ${workOn.graph} without a case`,
 			...free
 				.slice(0, THREADS_SAID)
-				.map((each) => threadLine(workOn.graph, each)),
+				.map((each) => threadLine(workOn.graph, each, threads)),
 			...(more > 0 ? [`  and ${more} more before them`] : []),
 		].join("\n"),
 		firstLeft

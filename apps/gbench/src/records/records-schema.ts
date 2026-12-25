@@ -144,6 +144,7 @@ const ADDED_COLUMNS: readonly {
 	{ table: "cases", column: "seed", type: "TEXT" }, // store-capture §3a: a whole-graph case's pinned seed
 	{ table: "cases", column: "group_tag", type: "TEXT" }, // T14: a pool case's group
 	{ table: "cases", column: "recursion_limit", type: "INTEGER" }, // T139: its recorded run's recursion limit
+	{ table: "cases", column: "thread_before", type: "TEXT" }, // a whole-graph case's thread, as the runs before it left it
 	{ table: "activity", column: "mark", type: "TEXT" }, // schema 1, same sprint
 	{ table: "activity", column: "command", type: "TEXT" },
 	{ table: "activity", column: "lab", type: "TEXT" }, // a lab's act names its lab apart from any graph (call-labs#D15)

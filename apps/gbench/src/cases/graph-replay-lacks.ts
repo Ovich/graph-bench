@@ -36,11 +36,6 @@ export function graphReplayLacks(
 	});
 	const [first] = kept;
 	if (!first) return { told: [], outside: [] };
-	const runOf = new Map(
-		records.runs
-			.heads({ graphId: first.found.graph, limit: RUNS_READ })
-			.map((run) => [run.name, run]),
-	);
 	const byReason = new Map<string, string[]>();
 	const tell = (why: string, name: string) =>
 		byReason.set(why, [...(byReason.get(why) ?? []), name]);
@@ -48,20 +43,6 @@ export function graphReplayLacks(
 	// V8-5: what the seed in force declares already is told to be recorded again, never to be declared
 	const declarations = seedDeclaredIn(records);
 	for (const { found, entry } of kept) {
-		const run = runOf.get(found.sourceRun);
-		const thread = entry.thread ?? run?.threadId;
-		if (
-			thread &&
-			[...runOf.values()].some(
-				(each) =>
-					each.threadId === thread &&
-					each.startedAt < (run?.startedAt ?? entry.startedAt),
-			)
-		)
-			tell(
-				"earlier runs of its thread not replayed: replayed as its input on a new thread",
-				found.name,
-			);
 		for (const op of records.entries.storeOps(entry.entry))
 			if (op.op === "search" && op.query)
 				tell(
@@ -130,6 +111,7 @@ export function graphReplayLacks(
 	);
 	return {
 		told: [
+			...earlierRunsLeftOut(records, cases),
 			...reasons.filter((each) => each.startsWith(LIKELY_BLOCKER)),
 			...seedMissLines(
 				records,
@@ -139,6 +121,27 @@ export function graphReplayLacks(
 		],
 		outside: [...outside],
 	};
+}
+
+/** The whole-graph cases replayed on an empty thread though runs came before on theirs, a line each: no state of
+ * the thread was recorded. It changes nothing for an app that gives the whole history in its input. */
+export function earlierRunsLeftOut(
+	records: Records,
+	cases: readonly CaseRecord[],
+): string[] {
+	const alone = cases.filter(({ seed, threadBefore }) => seed && !threadBefore);
+	const [first] = alone;
+	const runs = first ? records.runs.withThreads(first.graph, RUNS_READ) : [];
+	return alone.flatMap(({ name, sourceRun }) => {
+		const at = runs.findIndex(({ run }) => run === sourceRun);
+		const before = runs
+			.slice(at + 1)
+			.filter(({ thread }) => thread === runs[at]?.thread).length;
+		if (at < 0 || !before) return [];
+		return [
+			`${name}: the ${before === 1 ? "earlier run" : `${before} earlier runs`} of its thread ${before === 1 ? "is" : "are"} not in the replay: it starts on an empty thread, with what its input holds`,
+		];
+	});
 }
 
 /** What a told line starts with when it likely stops every replay (T137): said before the others. */

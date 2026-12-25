@@ -18,11 +18,15 @@ export {
 	casesRecorded,
 } from "./case-places";
 export { firstMessageOf, inFewWords } from "./first-words";
-export { graphReplayLacks, secretShapedLine } from "./graph-replay-lacks";
+export {
+	earlierRunsLeftOut,
+	graphReplayLacks,
+	secretShapedLine,
+} from "./graph-replay-lacks";
 export { CALLS_UNKEPT, type RunAsCase, runAsCase } from "./run-as-case";
 
 export const Cases = {
-	/** A whole graph's case: its seed kept, replayed as its input on a new thread (store-capture §3). */
+	/** A whole graph's case: its seed kept, replayed as its input on a new thread, the state of the runs before it written there first (store-capture §3). */
 	isWholeGraph: (found: Pick<CaseRecord, "seed">): boolean =>
 		found.seed !== undefined,
 	inputOf,

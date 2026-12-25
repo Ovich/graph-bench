@@ -9,6 +9,7 @@ import {
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
+import { Cases, earlierRunsLeftOut } from "../cases";
 import { Compare } from "../compare";
 import { Discovery } from "../discovery";
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
@@ -178,6 +179,10 @@ async function started(
 					? []
 					: ["  name the cases under cases:, each with what it should show"]),
 			...filledBeforeLines(records, experiment).map((each) => `  ${each}`),
+			...earlierRunsLeftOut(
+				records,
+				Cases.named(records, experiment.n, there.order),
+			).map((each) => `  ${each}`),
 			...(questionsOf(plan.read).length
 				? askedLines(plan.read)
 				: ["  no rubric yet: replays run, nothing is judged"]),

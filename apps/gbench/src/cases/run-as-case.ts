@@ -86,6 +86,7 @@ function graphOfRun(records: Records, graph: string, run: RunRow): RunAsCase {
 		return {
 			why: "it was recorded without the capture hook, so its store was not kept: run it again with the hook",
 		};
+	const threadBefore = threadBeforeOf(records, run);
 	const { thread, tags } = records.entries.rootThreadOf(entry.entry);
 	const group = tagValueOf(tags, "group");
 	return {
@@ -105,10 +106,47 @@ function graphOfRun(records: Records, graph: string, run: RunRow): RunAsCase {
 				({ record }) => record.kind === "model",
 			).length,
 			seed: seedOf(records, entry),
+			...(threadBefore ? { threadBefore } : {}),
 			...(group ? { group } : {}),
 			...(entry.recursionLimit ? { recursionLimit: entry.recursionLimit } : {}),
 		},
 	};
+}
+
+/** The newest runs of a graph the one before is looked for in. */
+const RUNS_READ = 5_000;
+
+/** The thread as the runs before this one left it: what its first state holds, the run's own input not in it yet. */
+function threadBeforeOf(
+	records: Records,
+	run: RunRow,
+): CaseDraft["threadBefore"] {
+	const first = records.state
+		.checkpointsOf(run)
+		// a JS server's stream names no state before it: the thread's history, read after, does
+		.find(
+			({ namespace, source, parentId }) =>
+				!namespace && source === "input" && parentId,
+		);
+	if (first?.values === undefined) return undefined;
+	for (const before of records.runs.heads({
+		graphId: run.graphId,
+		limit: RUNS_READ,
+	})) {
+		if (before.threadId !== run.threadId || before.name === run.name) continue;
+		const left = records.state
+			.checkpointsOf(before)
+			.find(({ checkpointId }) => checkpointId === first.parentId);
+		if (!left) continue;
+		const writer = records.state
+			.tasksOf(before)
+			.findLast(({ namespace, step }) => !namespace && step === left.step);
+		return {
+			values: first.values,
+			...(writer ? { asNode: writer.node } : {}),
+		};
+	}
+	return { values: first.values };
 }
 
 /** The value a case's tags give a key, `""` for none. */
