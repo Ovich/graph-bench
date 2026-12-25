@@ -152,6 +152,9 @@ export function goingOnIn(
 	if (phase !== "running") return endedWords(experiment, waveDone(experiment));
 	const work = atWork(experiment);
 	if (work) return work;
+	// said while runs are recorded too: nothing moves on until it is given
+	const turn = personsTurnIn(experiment);
+	if (turn) return turn;
 	const fresh = recorded - cases;
 	const isFirst = isBeforeFirstVersion(experiment);
 	if (playing && isRecordingAt(experiment, now))
@@ -167,8 +170,8 @@ export function goingOnIn(
 					far: fresh ? `${fresh} new so far` : "none new yet",
 					clock: { says: "playing for", since: playing.since },
 				};
-	const waits = personsTurnIn(experiment) ?? leftForJudge(experiment);
-	if (waits) return waits;
+	const left = leftForJudge(experiment);
+	if (left) return left;
 	if (isBeforeFirstResult(experiment)) return beforeFirstResult(experiment);
 	return (
 		stoppedByAgents(experiment) ??

@@ -185,6 +185,18 @@ test("a line at work comes first, from the moment it is typed: getting ready, it
 	);
 });
 
+test("the turn to give a budget is said the moment the replays stop, the runs still being recorded or not", () => {
+	const its = {
+		...withNew,
+		...noneTried,
+		playing: { since: agoIso(20) },
+		yourTurn: { kind: "budget" as const, cases: 2, dollars: 0.4 },
+	};
+	expect(textOf(its)).toStartWith(
+		"Your turn Tell your agent how much it may spend.",
+	);
+});
+
 test("its line ended with replays no judge took: said at rest, with no clock; what is played comes before it", () => {
 	const left = atWork("waiting for a judge", { done: 4, of: 9 });
 	expect(textOf(left)).toBe("Waiting for a judge 4 of 9 replays judged");

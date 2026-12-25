@@ -97,10 +97,24 @@ test("judged against another version, it says which in every way it can have gon
 	);
 });
 
-test("on all of them what came out alone; cases replayed and not judged have a count of their own", () => {
-	expect(saidOf(judgedOn(standsOf(16, 0), ["better"]))).toBe(
-		"Done: v3 is better, on all 16 cases.",
-	);
+test("on all of them: what came out, then what is open to do, the same whatever came out; a final check done is no choice any more; cases replayed and not judged have a count of their own", () => {
+	const next =
+		"What can come next: another version, more cases or the final check.";
+	for (const [standing, said] of [
+		["better", "v3 is better, on all 16 cases"],
+		["worse", "v3 is worse, on all 16 cases"],
+		["no clear difference", "v3 on all 16 cases, can't tell"],
+	] as const)
+		expect(saidOf(judgedOn(standsOf(16, 0), [standing]))).toBe(
+			`Done: ${said}. ${next}`,
+		);
+	expect(
+		saidOf(
+			judgedOn(standsOf(16, 0), ["better"], {
+				decided: { kind: "not confirmed", reason: "" },
+			}),
+		),
+	).toEndWith("What can come next: another version or more cases.");
 	expect(saidOf(judgedOn(standsOf(8, 5, 3), ["better"]))).toBe(
 		"Done: v3 is better, on 8 of 16 cases. 3 cases not judged yet. 5 cases not tried yet.",
 	);

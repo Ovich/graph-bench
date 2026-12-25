@@ -31,6 +31,10 @@ const judgedLast = ({ versions, comparisons }: OverviewExperiment) =>
 			undefined,
 		);
 
+/** `another version, more cases or the final check`. */
+const orWords = (choices: readonly string[]): string =>
+	`${choices.slice(0, -1).join(", ")} or ${choices.at(-1)}`;
+
 export interface WaveDone {
 	version: string;
 	what: string;
@@ -70,10 +74,18 @@ export function waveDone(experiment: OverviewExperiment): WaveDone | undefined {
 					: `${name}${beside} ${on}, ${words.includes("can't tell") ? "can't tell" : "the same"}`;
 	const isGain = isBetter && !isWorse;
 	const others = open === 1 ? "the other case" : `the other ${open} cases`;
+	// all of it judged: what is open to do, whatever it came to
+	const choices = [
+		"another version",
+		"more cases",
+		...(last.version.decided ? [] : ["the final check"]),
+	];
 	const rest = [
 		left ? `${countOf(left, "case")} not judged yet.` : "",
 		!open
-			? ""
+			? left
+				? ""
+				: `What can come next: ${orWords(choices)}.`
 			: isGain || judged < FIRST_WAVE
 				? `${countOf(open, "case")} not tried yet.`
 				: `Go to the next version, or run ${name} on ${others}.`,
