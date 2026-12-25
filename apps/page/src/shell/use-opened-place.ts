@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
 import { isPageKey } from "../lib/page-key";
 
-/** Which keyboard place is open: `g` the graph switcher, `/` the address field (see-graph#D27). */
+/** Which keyboard place is open: `g` the graphs, `/` the address field (see-graph#D27); `filter`, their button pressed. */
 export function useOpenedPlace(): {
-	place: "graphs" | "address" | null;
+	place: "graphs" | "filter" | "address" | null;
 	close: () => void;
 	openAddress: () => void;
-	openGraphs: () => void;
+	openFilter: () => void;
 } {
-	const [place, setPlace] = useState<"graphs" | "address" | null>(null);
+	const [place, setPlace] = useState<"graphs" | "filter" | "address" | null>(
+		null,
+	);
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
 			// a tool that took the key (State's `/` filter) keeps it
@@ -29,6 +31,6 @@ export function useOpenedPlace(): {
 		place,
 		close: () => setPlace(null),
 		openAddress: () => setPlace("address"),
-		openGraphs: () => setPlace("graphs"),
+		openFilter: () => setPlace("filter"),
 	};
 }

@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 
-// Runs recorded, and no server attached now (stopped for good, or another checkout's): their graphs are listed and
-// marked, a run opens on Calls, and the Graph tool says when it draws, asking the server nothing.
+// Runs recorded, and no server attached now (stopped for good, or another checkout's): their runs are listed, their graphs
+// in the filter, a run opens on Calls, and the Graph tool says when it draws, asking the server nothing.
 const entry = resolve(import.meta.dirname, "../../gbench/src/main.ts");
 const recordsEntry = resolve(import.meta.dirname, "../../gbench/src/records");
 const shopEntry = resolve(
@@ -67,21 +67,29 @@ records.close();`,
 			await expect(page.getByTestId("sources")).toHaveText(
 				"no server attached",
 			);
-			await expect(page.getByTestId("sidebar-graph-shop")).toHaveAttribute(
-				"title",
-				"shop: 2 runs",
-			);
 			await expect(page.getByTestId("sidebar-no-graph")).toHaveCount(0);
 
-			for (const graph of ["returns", "shop"]) {
-				await page.getByTestId(`sidebar-graph-${graph}`).click();
-				await expect(page.getByTestId("graph-name")).toHaveText(graph);
-				await expect(page.getByTestId("tool-tab-calls")).toHaveAttribute(
-					"aria-selected",
-					"true",
+			await expect(page.getByTestId("tool-tab-calls")).toHaveAttribute(
+				"aria-selected",
+				"true",
+			);
+			await expect(page.getByTestId("call-row")).toHaveCount(3);
+			await page.getByTestId("graphs-filter").click();
+			for (const [graph, runs] of [
+				["returns", 1],
+				["shop", 2],
+			] as const) {
+				const line = page.getByTestId(`filter-graph-${graph}`);
+				await expect(line).toContainText(`${runs} run`);
+				await expect(line).toHaveAttribute(
+					"title",
+					new RegExp(`^${graph}: ${runs} run`),
 				);
-				await expect(page.getByTestId("call-row")).toHaveCount(1);
+				await page.getByTestId(`only-${graph}`).click();
+				await expect(page.getByTestId("run-divider")).toHaveCount(runs);
+				await expect(page.getByTestId("call-row")).toHaveCount(runs);
 			}
+			await page.keyboard.press("Escape");
 
 			await page.getByTestId("tool-tab-graph").click();
 			await expect(page.getByTestId("graph-unavailable")).toHaveText(

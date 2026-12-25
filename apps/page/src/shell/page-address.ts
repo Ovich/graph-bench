@@ -9,16 +9,13 @@ const VERSION_REPLAY = /^(?:v\d+|original)\/r\d+$/;
 
 type AddressReading = { goTo: PageAddress } | { problem: string };
 
-/** What the page holds to tell an address that opens nothing: the shown graph's runs when it has read them all. */
-export interface HeldPlaces {
-	shownRuns?: { graphId: string; names: string[] };
-}
+/** What a person types for the Runs page, and its address says. */
+export const RUNS_ADDRESS = "runs";
 
 export function addressFrom(
 	typed: string,
 	projectName: string,
 	graphIds: string[],
-	held: HeldPlaces = {},
 ): AddressReading {
 	const parts = typed
 		.trim()
@@ -26,6 +23,8 @@ export function addressFrom(
 		.split("/")
 		.filter(Boolean);
 	if (parts[0] === projectName && parts.length > 1) parts.shift();
+	if (parts.join("/") === RUNS_ADDRESS && !graphIds.includes(RUNS_ADDRESS))
+		return { goTo: { runs: true } };
 	if (parts.join("/") === EXPERIMENTS_ADDRESS) return { goTo: { lab: "" } };
 	if (isExperimentsAddress(parts.join("/")))
 		return { goTo: { lab: parts.join("/") } };
@@ -46,12 +45,6 @@ export function addressFrom(
 		return {
 			problem: `${typed.trim()}: an address is <graph_id>/<run>/<call>, a call as 0001`,
 		};
-	if (
-		run &&
-		held.shownRuns?.graphId === graphId &&
-		!held.shownRuns.names.includes(run)
-	)
-		return { problem: `no run ${run} in ${graphId}` };
 	if (call && run) return { goTo: { graphId, run, call } };
 	return { goTo: run ? { graphId, run } : { graphId } };
 }

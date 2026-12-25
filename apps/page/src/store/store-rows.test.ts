@@ -6,9 +6,11 @@ import {
 	type StoreRead,
 	type StoreView,
 } from "@graph-bench/contracts";
-import { MANY_READS, RUN_STORE, RUN_TASK_STEPS } from "./store.fixture";
+import { rangeRun } from "../runs/range.fixture";
+import { MANY_READS, RUN_STORE } from "./store.fixture";
 import {
 	byItemOf,
+	itemsOf,
 	kindCountsOf,
 	opLeadOf,
 	opRowsOf,
@@ -20,6 +22,7 @@ import {
 	storeRowsOf,
 	storeStepsOf,
 } from "./store-rows";
+import { storeTotalsOf } from "./store-totals.fixture";
 
 const rows = storeRowsOf(RUN_STORE);
 const rowOf = (key: string) => {
@@ -33,14 +36,12 @@ const said = (key: string) => {
 };
 
 test("the lead facts (SH3-14): 3 changes, by kind as the CLI's `changes (3)` line says them, 6 operations, 1 miss", () => {
-	expect(storeCountsOf(RUN_STORE)).toEqual({
+	expect(storeCountsOf(storeTotalsOf(RUN_STORE))).toEqual({
 		changed: 3,
 		changeKinds: "1 added, 1 edited, 1 removed",
 		operations: 6,
 		// G-8: what the operations are, so they add up beside the items the changes count
 		opKinds: "2 get, 2 put, 1 search, 1 delete",
-		misses: 1,
-		searchedOutside: 0,
 	});
 });
 
@@ -97,14 +98,8 @@ test("the step strip: a write wins over a read at the same step; a miss is its o
 	});
 	expect([...(both[0]?.marks ?? [])]).toEqual([[3, "write"]]);
 	expect([...rowOf("last_seen").marks]).toEqual([[4, "miss"]]);
-	// the run's steps, those with no store call among them
-	expect(
-		storeStepsOf(
-			RUN_STORE,
-			RUN_TASK_STEPS.map((step) => ({ namespace: "", step })),
-		),
-	).toEqual([0, 1, 2, 3, 4, 5]);
-	expect(storeStepsOf(RUN_STORE)).toEqual([1, 2, 4]);
+	// every step up to the last with a store call, those with none among them
+	expect(storeStepsOf(RUN_STORE)).toEqual([1, 2, 3, 4]);
 });
 
 test("the node that wrote it, and those that only read", () => {
@@ -154,8 +149,14 @@ test("the chips count what each did, a read that found nothing among the reads",
 		...RUN_STORE,
 		ops: RUN_STORE.ops.map((op) => ({ ...op, miss: undefined })),
 	};
-	const kinds = storeRowsOf(quiet).map((row) => row.kind);
-	expect(kindCountsOf(kinds)).toEqual([
+	const kinds = Object.groupBy(storeRowsOf(quiet), (row) => row.kind);
+	expect(
+		kindCountsOf(
+			Object.fromEntries(
+				Object.entries(kinds).map(([kind, rows]) => [kind, rows.length]),
+			),
+		),
+	).toEqual([
 		{ kind: "added", count: 1 },
 		{ kind: "edited", count: 1 },
 		{ kind: "removed", count: 1 },
@@ -185,14 +186,11 @@ test("an item written back as it was says so, quietly", () => {
 		text: "written, as it was",
 		quiet: true,
 	});
-	expect(kindCountsOf(storeRowsOf(view).map((each) => each.kind))).toEqual([
-		{ kind: "written", count: 1 },
-	]);
-	expect(storeCountsOf(view).changed).toBe(0);
+	expect(storeCountsOf(storeTotalsOf(view)).changed).toBe(0);
 });
 
 test("T128 (V2-8, V2-19): the lead counts the CLI's changes, and its seed as the CLI's seed line does", () => {
-	const counts = storeCountsOf(RUN_STORE);
+	const counts = storeCountsOf(storeTotalsOf(RUN_STORE));
 	expect(counts.changed).toBe(RUN_STORE.changes.length);
 	expect(seedWordsOf(RUN_STORE)).toBe(
 		`${RUN_STORE.seedNamespaces.length} namespace${RUN_STORE.seedNamespaces.length === 1 ? "" : "s"}, ${RUN_STORE.seed.length} item${RUN_STORE.seed.length === 1 ? "" : "s"}`,
@@ -227,10 +225,6 @@ const SEARCHED_OUTSIDE: StoreView = {
 
 test("T112: a search outside the seed that found items is counted and marked apart; the misses stay misses", () => {
 	const outsideRows = storeRowsOf(SEARCHED_OUTSIDE);
-	expect(storeCountsOf(SEARCHED_OUTSIDE)).toMatchObject({
-		misses: 1,
-		searchedOutside: 1,
-	});
 	expect(
 		outsideRows.map((row) => [row.key ?? "search", [...row.outside]]),
 	).toEqual([
@@ -313,5 +307,64 @@ test("H-1: a write or delete before the app read the item says `before not read`
 		{ text: "written · before not read", rest: '{text: "b"}' },
 		{ mark: "−", text: "removed · before not read" },
 	]);
-	expect(storeCountsOf(view).changeKinds).toBe("1 removed, 1 written");
+	expect(storeCountsOf(storeTotalsOf(view)).changeKinds).toBe(
+		"1 removed, 1 written",
+	);
+});
+
+test("an item over several runs: from what the first that wrote it found to what the last left, its operations under each run", () => {
+	const NOTES = ["notes"];
+	const storeOf = (
+		changes: StoreView["changes"],
+		op: "get" | "put" | "delete",
+		seed: StoreView["seed"] = [],
+	): StoreView => ({
+		seed,
+		seedNamespaces: [{ namespace: NOTES, size: seed.length }],
+		changes,
+		misses: [],
+		ops: [{ seq: 1, step: 1, node: op, op, namespace: NOTES, key: "a" }],
+	});
+	const item = { namespace: NOTES, key: "a" };
+	const added = storeOf([{ ...item, change: "add", after: 1 }], "put");
+	const read = storeOf([], "get", [{ ...item, value: 1 }]);
+	const edited = storeOf(
+		[{ ...item, change: "edit", before: 1, after: 2 }],
+		"put",
+		[{ ...item, value: 1 }],
+	);
+	const removed = storeOf(
+		[{ ...item, change: "remove", before: 2 }],
+		"delete",
+		[{ ...item, value: 2 }],
+	);
+	const across = (...views: StoreView[]) =>
+		itemsOf(
+			views.flatMap((view, at) =>
+				storeRowsOf(view).map((row) => ({ run: rangeRun(at + 1), row })),
+			),
+		);
+	const [one, ...others] = across(added, read, edited, read);
+	expect(others).toEqual([]);
+	expect(one).toMatchObject({ kind: "added", had: false, has: true, after: 2 });
+	expect(one?.runs.map(({ run }) => run.name)).toEqual([
+		"r1",
+		"r2",
+		"r3",
+		"r4",
+	]);
+	expect([one?.ends.first.name, one?.ends.last.name]).toEqual(["r1", "r3"]);
+	expect(across(read, edited)[0]).toMatchObject({
+		kind: "edited",
+		before: 1,
+		after: 2,
+	});
+	expect(across(edited, removed)[0]).toMatchObject({
+		kind: "removed",
+		before: 1,
+		has: false,
+	});
+	expect(across(read, read)[0]?.kind).toBe("read");
+	// added, then removed by a later run: nothing is left, and nothing was there
+	expect(across(added, removed)[0]).toMatchObject({ had: false, has: false });
 });

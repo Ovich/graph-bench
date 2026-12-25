@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
 import type { CallRow, RunDetail } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
-import { SummaryStrip } from "../runs";
-import { CallsTool } from "./calls-tool";
+import { rangeRun } from "../runs/range.fixture";
+import { SummaryStrip } from "../shell/summary-strip";
+import { callsDrawn } from "./calls-tool.fixture";
 import { captureOffWordsOf } from "./capture-off-words";
 import { stopFlagWordsOf } from "./stop-words";
 
@@ -44,13 +45,13 @@ const modelRow = (seq: number, extra: Partial<CallRow> = {}): CallRow => ({
 	...extra,
 });
 
-const callsOf = (run: RunDetail, rows: CallRow[], capture?: "off") =>
-	renderToStaticMarkup(
-		<CallsTool run={run} rows={rows} capture={capture} onOpen={() => {}} />,
-	);
+const callsOf = (rows: CallRow[], capture?: "off") =>
+	callsDrawn([rangeRun(1, { calls: rows.length })], () => rows, {
+		captureOf: () => capture,
+	});
 
 test("a row flags an abnormal stop from the served flag, leaves a normal one and a missing one unsaid", () => {
-	const html = callsOf(runOf(), [
+	const html = callsOf([
 		modelRow(1, { stopReason: "refusal", stopAbnormal: true }),
 		modelRow(2, { stopReason: "end_turn", stopAbnormal: false }),
 		modelRow(3, { stopReason: null }),
@@ -104,20 +105,20 @@ test("the capture notice counts from the run's calls, and says capture off only 
 	expect(captureOffWordsOf(undefined, "off")).toBeUndefined();
 });
 
-test("the notice shows above the trace and the run header says calls: exact K/M, only when not every call is exact", () => {
+test("a run's line over its calls and its opened pane say calls: exact K/M, what the others lack on hover, only when not every call is exact", () => {
 	const mixed = runOf({ captureCounts: { exact: 1, stream: 1, state: 0 } });
 	const html = callsOf(
-		mixed,
 		[modelRow(1), modelRow(2, { capture: "stream" })],
 		"off",
 	);
-	expect(html).toContain('data-component="capture-off"');
-	expect(html).toContain("capture off");
+	expect(html).toMatch(
+		/title="capture: exact 1\/2 · 1 from stream[^"]*· capture off"[^>]*>exact 1\/2</,
+	);
 	expect(
 		renderToStaticMarkup(<SummaryStrip {...STRIP} run={mixed} />),
 	).toContain("exact 1/2");
 	const allExact = runOf({ captureCounts: { exact: 2, stream: 0, state: 0 } });
-	expect(callsOf(allExact, [modelRow(1)])).not.toContain("capture-off");
+	expect(callsOf([modelRow(1)])).not.toContain("exact 1/1");
 	expect(
 		renderToStaticMarkup(<SummaryStrip {...STRIP} run={allExact} />),
 	).not.toContain("exact 2/2");

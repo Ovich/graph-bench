@@ -1,0 +1,201 @@
+.run-rows .run-body {
+	position: relative;
+	margin: 0 -8px;
+}
+.run-part,
+.run-row {
+	position: absolute;
+	left: 0;
+	right: 0;
+}
+.run-row {
+	padding: 0 8px;
+}
+/* a run's line: a band over its rows, at the list's top while they are in view */
+.run-div {
+	position: sticky;
+	top: var(--run-head, 28px);
+	z-index: 1;
+	display: grid;
+	grid-template-columns: var(--run-when, 54px) var(--run-name) max-content max-content minmax(
+			0,
+			1fr
+		) max-content var(--run-calls, 60px) 72px;
+	align-items: center;
+	gap: 0 14px;
+	box-sizing: border-box;
+	height: 26px;
+	padding: 0 8px;
+	border-radius: 4px;
+	background: var(--bar);
+	color: var(--mute);
+	font: var(--t2) / 20px var(--sans);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	cursor: pointer;
+}
+.run-div:hover {
+	background: var(--hov);
+}
+.run-div.lit,
+.run-div.open {
+	background: var(--sel);
+}
+.run-div:focus {
+	outline: none;
+}
+.run-div:focus-visible {
+	box-shadow: inset 0 0 0 2px var(--acc);
+}
+.run-rows.with-days {
+	--run-when: 128px;
+}
+.run-rows.with-days .run-div time {
+	text-align: right;
+}
+.run-div time {
+	color: var(--ink);
+}
+.run-div time b {
+	margin-right: 4px;
+	font-weight: 600;
+}
+.run-div button {
+	overflow: hidden;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	text-overflow: ellipsis;
+	cursor: pointer;
+}
+.run-div .run-div-name {
+	color: var(--ink);
+	font: 600 var(--t2) / 20px var(--mono);
+}
+.run-div .run-div-thread:hover {
+	color: var(--ink);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+.run-div .r {
+	text-align: right;
+}
+.run-div-says {
+	display: flex;
+	gap: 12px;
+	min-width: 0;
+	overflow: hidden;
+}
+.run-div-says > * {
+	flex: none;
+}
+/* the error alone gives way: its whole is in the pane */
+.run-div-says > .stands-err:not(:first-child) {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.stands-err {
+	color: var(--err);
+}
+.stands-wait {
+	color: var(--wait);
+}
+.stands-live {
+	display: inline-flex;
+	gap: 9px;
+	padding-left: 4px;
+	color: var(--acc);
+}
+.run-earlier {
+	padding: 0 8px;
+	color: var(--faint);
+	font: var(--t2) / 20px var(--sans);
+}
+/* what came in while the person reads further up */
+.split-list:has(> .run-newer) {
+	position: relative;
+}
+.run-newer {
+	position: absolute;
+	bottom: 14px;
+	left: 50%;
+	z-index: 3;
+	padding: 5px 14px;
+	border: 0;
+	border-radius: 14px;
+	background: var(--acc);
+	color: var(--card);
+	font: 500 var(--t2) / 18px var(--sans);
+	transform: translateX(-50%);
+	cursor: pointer;
+}
+/* a pane beside the list: what a run failed for keeps its room */
+@container list (max-width: 960px) {
+	.run-div {
+		grid-template-columns:
+			var(--run-when, 54px) fit-content(var(--run-name)) max-content
+			minmax(0, 1fr) max-content var(--run-calls, 54px) 72px;
+		gap: 0 12px;
+	}
+	.run-div-by {
+		display: none;
+	}
+}
+/* its thread, what ties runs together, as long as there is room for it */
+@container list (max-width: 760px) {
+	.run-div {
+		grid-template-columns:
+			var(--run-when, 54px) fit-content(var(--run-name)) minmax(0, 1fr)
+			max-content var(--run-calls, 54px) 72px;
+	}
+	.run-div-thread {
+		display: none;
+	}
+}
+@container list (max-width: 620px) {
+	.run-div {
+		grid-template-columns:
+			var(--run-when, 54px) minmax(0, max-content) minmax(0, 1fr)
+			max-content 72px;
+	}
+	.run-div-calls {
+		display: none;
+	}
+}
+.left-of {
+	flex: none;
+	color: var(--mute);
+	font: var(--t2) var(--sans);
+	white-space: nowrap;
+}
+.left-of b {
+	color: var(--ink);
+	font-weight: 600;
+}
+.show-all {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--acc);
+	font: inherit;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	cursor: pointer;
+}
+.thread-chip {
+	flex: none;
+}
+.read-again {
+	flex: none;
+	margin: 0 20px 6px;
+	padding: 7px 12px;
+	border-radius: var(--r);
+	background: var(--wait-bg);
+	color: var(--ink);
+	font: var(--t2) var(--sans);
+}

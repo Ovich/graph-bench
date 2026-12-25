@@ -1,80 +1,93 @@
 // The Store tool and the pair page's store as first drawn: their facts and rows, the reads and the alike folded, nothing
 // opened before it is pressed.
 import { expect, test } from "bun:test";
-import type { RunDetail, StoreView } from "@graph-bench/contracts";
+import type { RangeAnswerOf, StoreView } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
+import { STANDS } from "../calls/calls-tool.fixture";
+import { keep } from "../lib/kept";
+import { rangeAnswer, rangeRun } from "../runs/range.fixture";
 import {
 	MANY_READS,
 	PAIR_ORIGINAL,
 	PAIR_VERSION,
 	RUN_STORE,
-	RUN_TASK_STEPS,
 } from "./store.fixture";
 import { StoreDiff } from "./store-diff";
 import { StoreTool } from "./store-tool";
+import { storeTotalsOf } from "./store-totals.fixture";
 
-const run: RunDetail = {
-	graphId: "agent_js",
-	name: "r12",
-	address: "agent_js/r12",
-	threadId: "t1",
-	runId: "lg-r12",
-	status: "success",
-	startedBy: "graph-bench",
-	byBench: true,
-	startedAt: "2026-12-22T09:41:00.000Z",
-	endedAt: "2026-12-22T09:41:09.000Z",
-	calls: 0,
-	tools: 0,
-	callsFrom: "stream",
-	readFromState: null,
-	cost: 0,
-	readShare: null,
-	tasks: RUN_TASK_STEPS.map((step) => ({
-		namespace: "",
-		node: `n${step}`,
-		taskId: `t${step}`,
-		step,
-		startedAt: "2026-12-22T09:41:00.000Z",
-	})),
-	checkpoints: [],
-	worktree: "",
-	commit: "",
-};
-
-const toolOf = (view: StoreView | { problem: string } | undefined) =>
-	renderToStaticMarkup(
+/** The view over runs with these stores, one each, the oldest first; a run without one says why. */
+const toolOf = (...stores: (StoreView | string)[]) => {
+	const runs = stores.map((_, at) => rangeRun(at + 1));
+	const bare = rangeAnswer(runs, () => []);
+	const answer = {
+		...bare,
+		totals: {
+			...bare.totals,
+			...storeTotalsOf(...stores.filter((store) => typeof store !== "string")),
+		},
+		rows: Object.fromEntries(
+			stores.flatMap((store, at) =>
+				typeof store === "string"
+					? []
+					: [
+							[
+								runs[at]?.address,
+								[
+									{
+										...store,
+										ops: store.ops.map((op) => ({ ...op, at: "" })),
+									},
+								],
+							],
+						],
+			),
+		),
+		nothing: Object.fromEntries(
+			stores.flatMap((store, at) =>
+				typeof store === "string" ? [[runs[at]?.address, store]] : [],
+			),
+		),
+	};
+	return renderToStaticMarkup(
 		<StoreTool
-			run={run}
-			calls={[]}
-			reading={view && ("problem" in view ? view : { value: view })}
+			place={STANDS}
+			range={{ answer: answer as unknown as RangeAnswerOf<"store"> }}
+			liveSeq={0}
 			onOpenCall={() => undefined}
 		/>,
 	);
+};
+const byItem = (...stores: StoreView[]) => {
+	keep("store:order", "item");
+	try {
+		return toolOf(...stores);
+	} finally {
+		keep("store:order", "order");
+	}
+};
 
 const count = (markup: string, part: string) => markup.split(part).length - 1;
 
-test("while the store is read, it says so; an instance with no store read for runs, as a run with none", () => {
-	expect(toolOf(undefined)).toMatch(
-		/data-component="Loading"[^>]*data-testid="store-reading"/,
-	);
-	expect(toolOf({ problem: "404 Not Found" })).toContain(
-		"No store call in this run.",
-	);
-	expect(toolOf({ problem: "500 boom" })).toContain(
-		"the store could not be read (500 boom)",
-	);
-	expect(toolOf({ ...RUN_STORE, ops: [] })).toContain(
-		"No store call in this run.",
-	);
-});
-
-test("V4-1: a run whose store no hook could capture says why, never the empty view", () => {
+test("V4-1: a run with no store operation keeps its line, and says why", () => {
 	const gap =
 		"the store hook captures Node graphs only, and agent_py is Python";
-	const markup = toolOf({ ...RUN_STORE, ops: [], uncaptured: gap });
-	expect(markup).toContain(`No store calls kept: ${gap}.`);
-	expect(markup).not.toContain("No store call in this run.");
+	const markup = toolOf(RUN_STORE, gap, "no store operation");
+	expect(count(markup, 'data-testid="run-divider"')).toBe(3);
+	expect(markup).toContain(gap);
+	expect(markup).toContain("no store operation");
+});
+
+test("several runs: every operation under its run, the figures of all, each run's seed on its own line", () => {
+	const markup = toolOf(RUN_STORE, RUN_STORE);
+	expect(count(markup, 'data-testid="store-row"')).toBe(12);
+	expect(markup).toContain('<b data-testid="store-operations">12</b>');
+	expect(count(markup, "seeded from c-0412")).toBe(2);
+	expect(markup).not.toContain('data-testid="store-seed"');
+	// by item: one row per item, however many runs touched it
+	const items = byItem(RUN_STORE, RUN_STORE);
+	expect(count(items, 'data-testid="store-row"')).toBe(4);
+	expect(items).toContain("2 runs, last r2");
 });
 
 test('its facts (SH3-14): its changes by kind, never "of" a count read as the store\'s, its operations, its miss, the case it was seeded from', () => {
@@ -87,7 +100,7 @@ test('its facts (SH3-14): its changes by kind, never "of" a count read as the st
 	expect(markup).toContain(
 		'<b data-testid="store-operations">6</b> operations: 2 get, 2 put, 1 search, 1 delete',
 	);
-	expect(markup).toContain('<span class="f">items</span>');
+	expect(markup).toContain('<span class="f">operations</span>');
 	expect(markup).toContain('class="fact warn"');
 	expect(markup).toContain("<b>1</b> miss");
 	expect(markup).toContain("seeded from <b>c-0412</b>");
@@ -95,7 +108,7 @@ test('its facts (SH3-14): its changes by kind, never "of" a count read as the st
 });
 
 test("by item (D1-1, its prototype): written and missed first, each as namespace › key, the reads folded after them, nothing opened", () => {
-	const markup = toolOf(RUN_STORE);
+	const markup = byItem(RUN_STORE);
 	expect(markup).not.toContain('data-testid="store-namespace"');
 	expect(count(markup, 'data-testid="store-row"')).toBe(4);
 	expect(markup).toContain('data-kind="missed"');
@@ -108,22 +121,15 @@ test("by item (D1-1, its prototype): written and missed first, each as namespace
 	expect(markup.indexOf(fold)).toBeGreaterThan(
 		markup.lastIndexOf('data-testid="store-row"'),
 	);
-	// the filter before the pills
-	expect(markup.indexOf('class="dt-q"')).toBeLessThan(
-		markup.indexOf('data-testid="kind-chip-'),
-	);
 	expect(markup).not.toContain('data-testid="store-item"');
 	expect(markup).not.toContain('data-testid="inspector"');
-	// each step of the run in the strip, a mark only where something happened
-	expect(count(markup, 'class="m-write"')).toBe(3);
-	expect(markup).toContain('title="step 4: read outside the seed"');
 	// the chips, each with its count
 	expect(markup).toContain('data-testid="kind-chip-added"');
 	expect(markup).toContain('data-testid="kind-chip-missed"');
 });
 
 test("a captured run says when its seed was taken; its many reads are one fold", () => {
-	const markup = toolOf(MANY_READS);
+	const markup = byItem(MANY_READS);
 	expect(markup).toContain("seed taken <b>");
 	expect(markup).not.toContain("seeded from");
 	expect(markup).toContain("121 read in documents › u-7f3a");
@@ -179,7 +185,7 @@ test("while the version is not replayed: what the original changed against the s
 });
 
 test("T112: the searches outside the seed said in the CLI's words, their ops marked apart from a miss", () => {
-	const markup = toolOf({
+	const markup = byItem({
 		...RUN_STORE,
 		searchedOutside: [
 			RUN_STORE.ops[1] as unknown as NonNullable<

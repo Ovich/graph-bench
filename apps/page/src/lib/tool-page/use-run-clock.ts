@@ -84,7 +84,7 @@ function coveredBy(root: HTMLElement, spanMs: number): ClockWindow {
 }
 
 /** The lane for these rows: the one shown while it still holds them and is not far too long, else the smallest fixed span that does. */
-function laneOf(
+export function laneOf(
 	inView: ClockWindow,
 	was: ClockWindow,
 	spanMs: number,

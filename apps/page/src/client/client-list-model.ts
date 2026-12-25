@@ -1,9 +1,13 @@
 // The Client's three lists as rows (one-design#D3, #D14): IN, OUT and the output, each row addressed as `show` addresses
 // it, and the one filter over their kinds, mismatches, text and payloads.
 import {
+	byOrder,
 	type ClientMatch,
 	type ClientReading,
 	isJoined,
+	placedOutOf,
+	type RangeClient,
+	type RangeRun,
 } from "@graph-bench/contracts";
 
 type ListName = "in" | "out" | "output";
@@ -112,19 +116,64 @@ function oneLineOf(value: unknown): string {
 	return flat.length > 120 ? `${flat.slice(0, 119)}…` : flat;
 }
 
+/** A row among a range's: its id its address, its times on the outermost run's clock. */
+export interface RangeEventRow extends ClientListRow {
+	/** The run it is of: the outermost, or one that run called. */
+	of: { graphId: string; name: string };
+	/** That one's graph, where another's run called it. */
+	calledGraph?: string;
+}
+
+/** `intake/r812` in its parts; a graph's id may hold a `/`. */
+const runOfAddress = (address: string) => ({
+	graphId: address.slice(0, address.lastIndexOf("/")),
+	name: address.slice(address.lastIndexOf("/") + 1),
+});
+
+/** A run's rows with those of the runs it called, each at its time: its own input first, its own output last. */
+export function eventsOfRun(
+	run: RangeRun,
+	readings: RangeClient[],
+): RangeEventRow[] {
+	const from = Date.parse(run.startedAt);
+	const placed = readings.flatMap((reading) => {
+		const called = reading.nestedRun;
+		const of = called ? runOfAddress(called) : run;
+		const later = (Date.parse(reading.startedAt) - from) / 1000;
+		const ended = reading.endedAt
+			? (Date.parse(reading.endedAt) - from) / 1000
+			: Number.POSITIVE_INFINITY;
+		const out = placedOutOf(run, reading);
+		const lists = listsOf(
+			{ ...reading, out: out.map(({ event }) => event) },
+			of,
+		);
+		const at = (row: ClientListRow, order: number) => ({
+			order,
+			row: {
+				...row,
+				id: row.address,
+				of: { graphId: of.graphId, name: of.name },
+				...(called && { calledGraph: of.graphId }),
+			} satisfies RangeEventRow,
+		});
+		return [
+			...lists.in.map((row) =>
+				at(row, called ? later : Number.NEGATIVE_INFINITY),
+			),
+			...lists.out.map((row, n) => at(row, out[n]?.order ?? later)),
+			...(lists.output
+				? [at(lists.output, called ? ended : Number.POSITIVE_INFINITY)]
+				: []),
+		];
+	});
+	return placed.sort(byOrder).map(({ row }) => row);
+}
+
 interface ClientFilter {
 	kinds: ReadonlySet<string>;
 	mismatchOnly: boolean;
 	query: string;
-}
-
-/** The kinds the OUT rows have, in the order each first appears, with how many rows. */
-export function kindCountsOf(
-	out: ClientListRow[],
-): { kind: string; count: number }[] {
-	const counts = new Map<string, number>();
-	for (const row of out) counts.set(row.kind, (counts.get(row.kind) ?? 0) + 1);
-	return [...counts].map(([kind, count]) => ({ kind, count }));
 }
 
 const payloadTextOf = (row: ClientListRow): string =>
