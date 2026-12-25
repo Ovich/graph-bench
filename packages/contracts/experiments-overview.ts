@@ -272,6 +272,23 @@ export interface ListedCase {
 	opens?: string;
 }
 
+/** Recorded for an experiment whose cases wait for their run, and not named yet. */
+export interface ThreadsUnnamed {
+	count: number;
+	/** How many of them have a run going. */
+	running: number;
+	/** The latest, in the order they began. */
+	latest: {
+		/** As much of its id as tells it from the others. */
+		thread: string;
+		/** What its first run was given, in a few words. */
+		said: string;
+		runs: number;
+		/** ISO: when its last run ended; none while one goes. */
+		endedAt?: string;
+	}[];
+}
+
 /** What goes on on an experiment at this moment (S40.2): the line at work, or the judges. */
 export interface NowDoing {
 	what: /** From the moment its line is typed until its first replay is sent: its copy, its install, its server's start. */
@@ -322,6 +339,9 @@ export interface OverviewExperiment extends ExperimentLine {
 	/** Every case of its file's list, in the list's order, from `start` on: a place here is the same case for every version
 	 * (runs-cases-waves#D37). */
 	everyCase: ListedCase[];
+	/** The threads of its graph recorded since it opened that no case names; none while there are none, and once every case
+	 * has its run. */
+	unnamed?: ThreadsUnnamed;
 	spent: number;
 	/** The questions in force. */
 	questions: RubricCriterion[];
