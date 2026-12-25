@@ -151,7 +151,7 @@ const verbTable: VerbEntry[] = [
 		verb: "case",
 		exits: [EXIT.done, EXIT.refused],
 		usage: [
-			"gbench case   the experiment's cases, in its file's order, each with the run that fills it or no run yet; then the threads of its graph no case names, the latest first, each with its runs in order",
+			"gbench case   the experiment's cases, in its file's order, each with the run that fills it or no run yet; then the threads of its graph no case names, the latest first, each with its runs in order and what each was given",
 			"gbench case <name> <graph>/<run>   that run fills that case, a name its file lists: write the name first, run the graph for it, then name its run. Only a run named so is a case; every other stays in gbench show and counts nowhere",
 			"  a step called several times in the run: the last time it called a model. A whole graph: replayed as its input on a new thread, as the runs before it had left its own where that was recorded",
 			"  another run may take its place until a version ran on it; from then on, another run is another case, with a name of its own",

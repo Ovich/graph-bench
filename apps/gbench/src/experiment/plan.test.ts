@@ -380,6 +380,8 @@ test("what would stop to ask the person: the rules Claude Code lacks, from its s
 	expect(text).toContain(
 		"to go on alone, these need the person's leave, in their settings: Bash(gbench:*), Bash(git worktree add:*), Bash(git -C ../shop-work add:*), Bash(git -C ../shop-work commit:*)",
 	);
+	// the fault stands last, under them
+	expect(text.split("\n").at(-1)).toContain("wordz");
 	expect(text).not.toMatch(/prompts off|settings\.json/);
 	// opened, the answer says the experiment alone (runs-cases-waves, section 3)
 	shop.write(FILE);

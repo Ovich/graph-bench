@@ -28,12 +28,13 @@ import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import { closestName } from "../lib/verb-table";
-import type {
-	ComparisonRecord,
-	ExperimentRecord,
-	Records,
-	SampleRecord,
-	VersionRecord,
+import {
+	type ComparisonRecord,
+	type ExperimentRecord,
+	isListedIn,
+	type Records,
+	type SampleRecord,
+	type VersionRecord,
 } from "../records";
 import { FIX_AT_LOAD, Versions } from "../versions";
 import {
@@ -98,6 +99,7 @@ import { confirmingOn, wantedOf } from "./waves";
 import { Work } from "./work";
 import { nextVersionOn } from "./work-folder";
 import { noAnswer } from "./yes-answers";
+import { beforeFirstVersion } from "./your-turn";
 
 const EXPERIMENT = /^exp:(\d+)$/;
 /** SH3-1: `exp:<n>/<version>[/…]`, a version read in that experiment, whichever one a bare name would find. */
@@ -495,6 +497,10 @@ function standsAnswer(
 	const newest = versions.at(-1);
 	const firstNext = Overview.nextLineOf(stage);
 	const { cases, recorded, everyCase } = casesShown(records, experiment);
+	const first =
+		!newest && phase === "running" && recorded
+			? beforeFirstVersion(context, experiment)
+			: undefined;
 	// those its versions ran on, of those with a run, as the page counts
 	const casesText = !recorded
 		? noneWordsOf("case", phase)
@@ -535,16 +541,14 @@ function standsAnswer(
 			...(stage?.halt ? [`  stopped: ${stage.halt.cause}`] : []),
 			// V5-m1: the judge files waiting, in the stage's words the brief and the page say
 			...(stage?.waiting ? [`  ${stage.waiting}`] : []),
+			...(first && !firstNext ? [`  ${first.how}`] : []),
 		].join("\n"),
 		[
 			...(firstNext ? [firstNext] : []),
 			newest
 				? `gbench show ${newest.name}`
-				: phase === "running"
-					? recorded
-						? nextVersionOn(context, original).line
-						: LIST_LINE
-					: "gbench start --help",
+				: (first?.line ??
+					(phase === "running" ? LIST_LINE : "gbench start --help")),
 		],
 		EXIT.done,
 		{ experiment: state, stage: stood, ...originalsOf(records, experiment) },
@@ -843,7 +847,21 @@ function noReplayAnswer(
 	replay: number | undefined,
 ): VerbAnswer {
 	const { records } = context;
-	const there = samplesOf(records, experiment.n, version);
+	const { n, setup } = experiment;
+	const setAside = isListedIn(setup.file.read)(name)
+		? 0
+		: records.experiments
+				.heldEver(n)
+				.filter((each) => each.version === version && each.caseName === name)
+				.length;
+	if (setAside)
+		return refused(
+			context,
+			"show",
+			`${version} has ${plural(setAside, "replay")} of ${name}, set aside since the case was taken out of the list: with its line back in ${pathFromCaller(context, setup.file.path)} they count again`,
+			[gbenchLine("show", version)],
+		);
+	const there = samplesOf(records, n, version);
 	const cases = [...new Set(there.map(({ caseName }) => caseName))];
 	// T122: a case not there: the one meant, its line the next
 	// m9: within two edits, else the case its last part names (`intake-u3` for `u3`)
@@ -943,7 +961,13 @@ function caseAnswer(
 		...answerOf(
 			context,
 			"show",
-			shownLines(records, shown, experiment).join("\n"),
+			[
+				...shownLines(records, shown, experiment),
+				// the original's outputs read, a first version comes: how one is made
+				...(next && experiment.setup.versions.length === 1
+					? [`  ${next.how}`]
+					: []),
+			].join("\n"),
 			[...(next ? [next.line] : []), `gbench show ${version}`],
 			EXIT.done,
 			{

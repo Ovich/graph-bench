@@ -30,11 +30,7 @@ test("from the file to a verdict: replays and judges, what is better and what ca
 	const started = await shop.start();
 	expect(started.exit).toBe(0);
 	expect(started.text).toStartWith("exp:1 opened · measured from ");
-	expect(started.next).toEqual([
-		expect.stringMatching(
-			/^git worktree add \.\.\/shop-shop-work -b shop-shop-work [0-9a-f]{7}$/,
-		),
-	]);
+	expect(started.next).toEqual(["gbench try original --cases all"]);
 	const answer = await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
 	expect(answer.exit).toBe(0);
 	expect(saysOf(answer)).toEqual({
@@ -61,13 +57,19 @@ test("from the file to a verdict: replays and judges, what is better and what ca
 test("T47: typed in a subfolder, the next version's lines name the work folder from there", async () => {
 	const shop = shopWith();
 	shop.context.callerFolder = join(shop.folder, "packages", "graph-server");
-	const started = await shop.start();
-	expect(started.next).toEqual([
-		expect.stringMatching(
-			/^git worktree add \.\.\/\.\.\/\.\.\/shop-shop-work -b shop-shop-work [0-9a-f]{7}$/,
-		),
-	]);
-	expect(started.text).toContain(
+	await shop.start();
+	await shop.judged(shop.tryIt("original", { cases: "2" }));
+	// the original's outputs read, the first version is next, with how one is made
+	const read = showExperiment(shop.context, {
+		verb: "show",
+		args: ["original/r1"],
+		flags: {},
+		folder: shop.folder,
+	});
+	expect(read.next[0]).toMatch(
+		/^git worktree add \.\.\/\.\.\/\.\.\/shop-shop-work -b shop-shop-work [0-9a-f]{7}$/,
+	);
+	expect(read.text).toContain(
 		"then gbench try ../../../shop-shop-work (try takes that folder, the worktree's root);",
 	);
 });

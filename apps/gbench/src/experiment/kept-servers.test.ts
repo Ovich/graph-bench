@@ -11,6 +11,7 @@ import { Versions } from "../versions";
 import { FILE, type Shop, shopWith } from "./shop.fixture";
 import { tryVerbOf } from "./try-verb";
 import { inOwnNumbers } from "./version-numbers";
+import { nextVersionOn } from "./work-folder";
 
 setDefaultTimeout(90_000);
 useScratchBenchHome();
@@ -151,7 +152,8 @@ const envServed = (shop: Shop, version: string) => {
 test("SH-1: lines typed in the work folder start proposed, by its path and by its commit, are served with the checkout's env file, on the servers its own lines keep", async () => {
 	const shop = await shopOnServers({ isEnvFileNamed: true });
 	writeFileSync(join(shop.folder, ".env"), "GATEWAY=here\n");
-	const [line = ""] = (await shop.start()).next;
+	await shop.start();
+	const { line } = nextVersionOn(shop.context, "original");
 	git(shop.folder, ...line.split(" ").slice(1));
 	const work = resolve(shop.folder, "..", "shop-shop-work");
 	shop.commit(work, "Monday");

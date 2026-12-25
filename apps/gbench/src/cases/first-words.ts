@@ -44,6 +44,27 @@ export const firstMessageOf = (state: unknown): string =>
 export const lastMessageOf = (state: unknown): string =>
 	saidByPerson(state).at(-1) ?? onOneLine(firstTextIn(state));
 
+/** Every plain value a state holds, however deep, in its own order. */
+function valuesIn(value: unknown): string[] {
+	if (typeof value !== "object" || value === null)
+		return value === null || value === undefined || value === ""
+			? []
+			: [String(value)];
+	return Object.values(value).flatMap(valuesIn);
+}
+
+const INPUT_SHOWN = 60;
+
+/** What a run was given, on one short line: its last message's text, else its input's own values. */
+export function inputInShort(input: unknown): string {
+	const said = onOneLine(
+		saidByPerson(input).at(-1) ?? valuesIn(input).join(", "),
+	);
+	return said.length > INPUT_SHOWN
+		? `${said.slice(0, INPUT_SHOWN - 1).trimEnd()}…`
+		: said;
+}
+
 /** `I ran the kitchen of a…`: a message in a few words, as a line of the CLI says it. */
 export function inFewWords(message: string): string {
 	const words = message.split(" ");

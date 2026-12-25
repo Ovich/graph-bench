@@ -84,7 +84,7 @@ function graphOfRun(records: Records, graph: string, run: RunRow): RunAsCase {
 	const entry = records.entries.ofGraphRun(graph, run.runId);
 	if (!entry)
 		return {
-			why: "it was recorded without the capture hook, so its store was not kept: run it again with the hook",
+			why: "it was recorded without the capture hook, so its store was not kept: run it again with it, gbench record -- <your app's start command>",
 		};
 	const threadBefore = threadBeforeOf(records, run);
 	const { thread, tags } = records.entries.rootThreadOf(entry.entry);

@@ -17,7 +17,7 @@ export {
 	casePlaceOf,
 	casesRecorded,
 } from "./case-places";
-export { firstMessageOf, inFewWords } from "./first-words";
+export { firstMessageOf, inFewWords, inputInShort } from "./first-words";
 export {
 	earlierRunsLeftOut,
 	graphReplayLacks,

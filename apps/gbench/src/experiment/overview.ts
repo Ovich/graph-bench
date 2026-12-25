@@ -14,7 +14,7 @@ import {
 	standingWordOf,
 	type VersionStop,
 } from "@graph-bench/contracts";
-import { Compare } from "../compare";
+import { Compare, judgedTakenOut } from "../compare";
 import {
 	type ComparisonRecord,
 	type ExperimentRecord,
@@ -631,6 +631,7 @@ function experimentShown(
 					verdicts.every(({ standing }) => standing === "not judged yet"),
 				);
 			const why = records.versions.get(name)?.why;
+			const takenOut = original ? [] : judgedTakenOut(records, state.n, name);
 			const decided = decidedOn(state, name);
 			const standing = standings[at];
 			const isJudging = standing?.doing === "judging";
@@ -685,6 +686,7 @@ function experimentShown(
 				commit,
 				...(why ? { why } : {}),
 				...(result ? { result: result.n } : {}),
+				...(takenOut.length ? { judgedTakenOut: takenOut } : {}),
 				...(confirmation === undefined ? {} : { confirmation }),
 				...(against === originalName ? {} : { against }),
 				...(result && result.setup.rubric < state.rubrics.length

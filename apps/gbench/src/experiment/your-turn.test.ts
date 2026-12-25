@@ -60,12 +60,12 @@ test("a line the budget refuses: more is the person's to give, for the cases sti
 
 test("a model with no price: the budget is asked for, no figure said", async () => {
 	const shop = shopOf({ conversations: 2, dollars: 0 });
-	await shop.start();
 	shop.reopened((file) => {
 		const database = new Database(file);
 		database.run("UPDATE calls SET model = 'priced-nowhere'");
 		database.close();
 	});
+	await shop.start();
 	expect(yourTurn(shop)).toEqual({ kind: "budget", cases: 2 });
 });
 

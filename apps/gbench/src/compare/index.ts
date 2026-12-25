@@ -70,6 +70,7 @@ export type { HandedOut } from "./judge-turns";
 export {
 	aloneRowsOf,
 	answersByPair,
+	judgedTakenOut,
 	ordersOf,
 	pairAnswersOf,
 	pairRowsOf,

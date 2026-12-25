@@ -1,18 +1,43 @@
 // What nobody but the person can give before a first version (runs-cases-waves#D36): a budget for the original's replays,
-// or the yes to keep the app's calls whole. Read for the page alone: no command waits for it.
+// or the yes to keep the app's calls whole; and the line that follows there, the page's step and the commands' the same.
 import { REPLAYS, type YourTurn } from "@graph-bench/contracts";
 import { Capture } from "../capture";
 import { Cases } from "../cases";
-import { Cost, capOf, spendingOf } from "../cost";
+import { CAP_LINE, Cost, capOf, spendingOf } from "../cost";
+import { gbenchLine } from "../lib/command-lines";
+import type { VerbContext } from "../lib/verb-handler";
 import { type ExperimentRecord, Records } from "../records";
 import { type Estimate, Replay } from "../replay";
 import { casesThere } from "./cases-listed";
-import { originalIn } from "./experiment-state";
+import { originalIn, samplesOf } from "./experiment-state";
 import { finalStepOf } from "./final-step";
 import { Halts } from "./halts";
 import { toPayFor } from "./replays";
 import { wantedOf } from "./waves";
 import { Work } from "./work";
+import { type NextVersion, nextVersionOn } from "./work-folder";
+
+/** With no version yet and its cases there: the budget where the original waits for one, the original's replays, then a
+ * folder for the first version. */
+export function beforeFirstVersion(
+	context: VerbContext<Records>,
+	experiment: ExperimentRecord,
+): NextVersion {
+	const { records } = context;
+	const original = originalIn(records, experiment);
+	// asked by start too, itself a line at work
+	if (turnNow(records, experiment)?.kind === "budget")
+		return {
+			line: CAP_LINE,
+			how: "a replay costs money: the person says how much may be spent",
+		};
+	return samplesOf(records, experiment.n, original).length
+		? nextVersionOn(context, original)
+		: {
+				line: gbenchLine("try", original, "--cases", "all"),
+				how: "the original is replayed first: read its outputs before any change",
+			};
+}
 
 export function yourTurnOf(
 	records: Records,

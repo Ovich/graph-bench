@@ -5,12 +5,13 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import {
 	EXIT,
+	judgedTakenOutWords,
 	type RubricChange,
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { Cases, earlierRunsLeftOut } from "../cases";
-import { Compare } from "../compare";
+import { Compare, judgedTakenOut } from "../compare";
 import { Discovery } from "../discovery";
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { plural } from "../lib/plural";
@@ -23,7 +24,7 @@ import { casesKept, filledBeforeLines } from "./case-naming";
 import { casesThere, LIST_LINE, listText, noRunText } from "./cases-listed";
 import { drafted, mostKeptGraphOf } from "./draft";
 import { readExperimentFile } from "./experiment-file";
-import { experimentAddress, originalIn, samplesOf } from "./experiment-state";
+import { experimentAddress, samplesOf } from "./experiment-state";
 import {
 	isSameExperiment,
 	measuredFrom,
@@ -34,8 +35,9 @@ import { questionsOf } from "./final-step";
 import { permissionsMissing } from "./permissions";
 import { askedLines, type Plan, planOf } from "./plan";
 import { setupNoted } from "./setups";
-import { keepProposedFolder, nextVersionOn, workFolderOf } from "./work-folder";
+import { keepProposedFolder, workFolderOf } from "./work-folder";
 import { working } from "./working";
+import { beforeFirstVersion } from "./your-turn";
 
 export async function startVerb(
 	context: VerbContext<Records>,
@@ -139,7 +141,8 @@ async function started(
 		return refused(
 			context,
 			"start",
-			[planned.refused, ...permissionLines(context, request)].join("\n"),
+			// the fault last, where it is read
+			[...permissionLines(context, request), planned.refused].join("\n"),
 			[...planned.next, again],
 		);
 	}
@@ -160,7 +163,7 @@ async function started(
 		what === "dropped" ? [name] : [],
 	);
 	keepProposedFolder(context);
-	const nextVersion = nextVersionOn(context, originalIn(records, experiment));
+	const first = beforeFirstVersion(context, experiment);
 	return answerOf(
 		context,
 		"start",
@@ -183,6 +186,10 @@ async function started(
 				records,
 				Cases.named(records, experiment.n, there.order),
 			).map((each) => `  ${each}`),
+			...experiment.setup.versions.flatMap((name) => {
+				const names = judgedTakenOut(records, experiment.n, name);
+				return names.length ? [`  ${name}: ${judgedTakenOutWords(names)}`] : [];
+			}),
 			...(questionsOf(plan.read).length
 				? askedLines(plan.read)
 				: ["  no rubric yet: replays run, nothing is judged"]),
@@ -193,14 +200,14 @@ async function started(
 				: []),
 			...(dropped.length ? [`  asked no more: ${dropped.join(", ")}`] : []),
 			...plan.told.map((each) => `  ${each}`),
-			...(hasRuns && !newest ? [`  ${nextVersion.how}`] : []),
+			...(hasRuns && !newest ? [`  ${first.how}`] : []),
 		].join("\n"),
 		[
 			!hasRuns
 				? LIST_LINE
 				: newest
 					? gbenchLine(changed.length ? "try" : "show", newest)
-					: nextVersion.line,
+					: first.line,
 		],
 		EXIT.done,
 		{ experiment: experiment.n },
