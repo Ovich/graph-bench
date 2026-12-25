@@ -326,7 +326,7 @@ export function criterionColumnsOf(
 			) : (
 				"Result"
 			),
-			room: 108,
+			room: 96,
 			...(form === "uncounted"
 				? { least: RESULT_LEAST, givesWay: 1, isTwoLines: true }
 				: {}),
