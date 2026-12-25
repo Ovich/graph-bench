@@ -5,6 +5,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { resolve } from "node:path";
 import type { VerbRequest } from "@graph-bench/contracts";
 import { showAnyVerb } from "../instance/verb-forms";
+import { verbRoutes } from "../instance/verb-routes";
 import { finishVerbOf } from "./finish-verb";
 import { FILE, shopWith } from "./shop.fixture";
 import { tryVerbOf } from "./try-verb";
@@ -66,6 +67,19 @@ test("try v1 in a running exp:2 reads its own v1, never exp:1's", async () => {
 	const answer = await shop.judged(tryIt(shop.context, typedLine("try", "v1")));
 	expect(answer.text).toContain(OWN);
 	expect(answer.text).not.toContain(FIRST);
+});
+
+test("case in a running exp:2 names its newest version as it does, never the project's v2", async () => {
+	const { shop } = await secondRunning();
+	const listed = await verbRoutes.case(shop.context, {
+		verb: "case",
+		args: [],
+		flags: {},
+		folder: shop.folder,
+	} as VerbRequest);
+	const said = [listed.text, ...listed.next].join("\n");
+	expect(said).toContain("gbench try v1 --cases all");
+	expect(said).not.toContain("v2");
 });
 
 test("show v1 and show --against v1 in a running exp:2 read its own v1, never exp:1's", async () => {

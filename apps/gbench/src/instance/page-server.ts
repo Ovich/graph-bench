@@ -135,11 +135,14 @@ export function servePage(options: PageServerOptions) {
 		version: GBENCH_VERSION,
 		...(process.env.GBENCH_BUILD ? { build: process.env.GBENCH_BUILD } : {}),
 	};
-	/** A read API route: open to the page, nothing to check (rule 0d). */
+	/** A read API route: open to the page, nothing to check (rule 0d); never cut while it is at work: every run ever, first read, takes longer than a server waits; a
+	 * pair waits for the project's readers, each up to its own limit (F19). */
 	const forPage =
 		<R extends Request>(answer: (request: R) => Response | Promise<Response>) =>
-		(request: R) =>
-			answer(request);
+		(request: R, server: Bun.Server<undefined>) => {
+			server.timeout(request, 0);
+			return answer(request);
+		};
 	/** What the page reads of experiment `n`, its versions read and written in its own numbering (T16). */
 	const ownNumbers = async (
 		n: string | number | undefined,
@@ -195,13 +198,6 @@ export function servePage(options: PageServerOptions) {
 				answer(records, { ...params, run }, new URL(url)),
 			),
 		);
-	/** A pair waits for the project's readers, each up to its own limit: never cut before they said why they give nothing (F19). */
-	const pairForPage =
-		(answer: (request: Bun.BunRequest<string>) => Promise<Response>) =>
-		(request: Bun.BunRequest<string>, server: Bun.Server<undefined>) => {
-			server.timeout(request, 0);
-			return answer(request);
-		};
 	const experimentOfComparison = (n: string | undefined) =>
 		records.comparisons.get(Number(n))?.setup.experiment;
 
@@ -329,7 +325,7 @@ export function servePage(options: PageServerOptions) {
 						versionReplaysResponse(records, params.n, kept(params.version)),
 					),
 			),
-			"/api/experiments/:n/versions/:version/pairs/:pair": pairForPage(
+			"/api/experiments/:n/versions/:version/pairs/:pair": forPage(
 				({ params }) =>
 					ownNumbers(params.n, (kept, records) =>
 						replayPairResponse(
@@ -363,7 +359,7 @@ export function servePage(options: PageServerOptions) {
 					comparisonDetailResponse(records, params.n),
 				),
 			),
-			"/api/comparisons/:n/pairs/:pair": pairForPage(({ params }) =>
+			"/api/comparisons/:n/pairs/:pair": forPage(({ params }) =>
 				ownNumbers(experimentOfComparison(params.n), (_, records) =>
 					pairDetailResponse(records, params.n, params.pair),
 				),
@@ -371,16 +367,13 @@ export function servePage(options: PageServerOptions) {
 			"/api/activity": forPage((request) =>
 				activityResponse(options.verbContext, new URL(request.url)),
 			),
-			"/api/live": (request, server) => {
-				server.timeout(request, 0);
-				return forPage((live: Request) => {
-					// graph-bench-connect#D8: every open feed is one page keeping the instance alive
-					options.lifetime?.pageOpened();
-					return liveResponse(records, live, () =>
-						options.lifetime?.pageClosed(),
-					);
-				})(request);
-			},
+			"/api/live": forPage((live) => {
+				// graph-bench-connect#D8: every open feed is one page keeping the instance alive
+				options.lifetime?.pageOpened();
+				return liveResponse(records, live, () =>
+					options.lifetime?.pageClosed(),
+				);
+			}),
 			"/_instance/ping": (request) => {
 				if (!fromSecretHolder(request))
 					return new Response(null, { status: 401 });

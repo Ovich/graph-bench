@@ -98,7 +98,7 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 	find: findVerb,
 	// an experiment's verbs: the versions in their words, answers and said lines numbered as the experiment numbers them
 	start: inOwnNumbers(startVerb),
-	case: caseVerb,
+	case: inOwnNumbers(caseVerb),
 	try: inOwnNumbers(tryVerbOf()),
 	finish: inOwnNumbers(finishVerbOf()),
 	judge: inOwnNumbers(judgeVerbOf()),

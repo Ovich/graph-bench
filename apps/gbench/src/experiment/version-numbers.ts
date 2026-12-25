@@ -178,6 +178,7 @@ export const inOwnNumbers =
 /** The verbs read and answered in an experiment's numbering. */
 const NUMBERED: readonly VerbName[] = [
 	"start",
+	"case",
 	"try",
 	"finish",
 	"judge",
