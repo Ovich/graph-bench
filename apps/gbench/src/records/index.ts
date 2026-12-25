@@ -139,7 +139,10 @@ import {
 	summaryAt,
 	worktreeUsesAt,
 } from "./summary-at";
-import { withStepTimes } from "./task-times";
+import { NO_TIME, withStepTimes, withTimes } from "./task-times";
+
+export { NO_TIME };
+
 import { versionReadsOf, versionWritesOf } from "./versions-records";
 
 export type {
@@ -1255,27 +1258,31 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 		},
 		checkpoints: {
 			list: (run: RunRef): RunCheckpoint[] =>
-				database
-					.query<
-						{
-							namespace: string;
-							checkpoint_id: string;
-							parent_id: string | null;
-							step: number;
-							created_at: string;
-						},
-						[string, string]
-					>(
-						"SELECT * FROM checkpoints WHERE graph_id = ? AND run_name = ? ORDER BY rowid",
-					)
-					.all(run.graphId, run.name)
-					.map((row) => ({
-						namespace: row.namespace,
-						checkpointId: row.checkpoint_id,
-						parentId: orUndefined(row.parent_id),
-						step: row.step,
-						createdAt: row.created_at,
-					})),
+				withTimes(
+					database,
+					run,
+					database
+						.query<
+							{
+								namespace: string;
+								checkpoint_id: string;
+								parent_id: string | null;
+								step: number;
+								created_at: string;
+							},
+							[string, string]
+						>(
+							"SELECT * FROM checkpoints WHERE graph_id = ? AND run_name = ? ORDER BY rowid",
+						)
+						.all(run.graphId, run.name)
+						.map((row) => ({
+							namespace: row.namespace,
+							checkpointId: row.checkpoint_id,
+							parentId: orUndefined(row.parent_id),
+							step: row.step,
+							createdAt: row.created_at,
+						})),
+				),
 		},
 		activity: {
 			since: activitySince,
@@ -1528,7 +1535,7 @@ function open(folder: string, options: RecordsOptions) {
 						checkpoint.checkpointId,
 						checkpoint.parentId ?? null,
 						checkpoint.step,
-						checkpoint.createdAt,
+						checkpoint.createdAt ?? NO_TIME,
 					],
 				);
 			},

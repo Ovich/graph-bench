@@ -40,6 +40,8 @@ export const SPRINT_OF_FORM: Record<string, number> = {
 export const SHOW_MAX_EXAMPLE = 500;
 /** A join's replay arrives at once: a part this long after the one before is live again (calls#D3, T14). */
 export const REPLAY_GAP_MS = 250;
+/** A version 6 UUID counts from the Gregorian calendar's first day. */
+export const MS_FROM_1582_TO_1970 = 12_219_292_800_000;
 /** The records folder's input skeletons, one per graph (fixes#D7). */
 export const EXAMPLES_DIR = "examples";
 /** A thread's history read whole at a run's end, a page at a time (graph-bench-state#D1). */
