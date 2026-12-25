@@ -65,9 +65,12 @@ test("a view that cannot be drawn says so in its place; the menu, the time and t
 	bench.seed(`addRun("intake", "r1", today(0.5), { calls: 1 });`);
 	try {
 		const url = bench.start();
-		// an answer no bench gives: what a fault in the view's own code does
+		// an answer no bench gives, but for the thread every run has, which the views share: what a fault in the view's own
+		// code does
 		await page.route("**/api/range/cost*", (route) =>
-			route.fulfill({ json: { runs: [{}], totals: {}, graphs: [], rows: {} } }),
+			route.fulfill({
+				json: { runs: [{ threadId: "t1" }], totals: {}, graphs: [], rows: {} },
+			}),
 		);
 		await page.goto(`${url}#runs?tool=cost&when=today`);
 		await expect(page.getByTestId("view-failed")).toBeVisible();

@@ -166,7 +166,7 @@ test.skipIf(skipped !== undefined)(
 		);
 
 		// H-1: the runs change only profile_writes, which no run reads; the hook never reads a write's before, so the three
-		// runs start on one seed: one case each graph, the others its duplicates
+		// runs start on one seed: three runs each graph, tagged alike
 		await capSet(session, 1);
 		for (const _ of [2, 3])
 			expect(
@@ -179,13 +179,13 @@ test.skipIf(skipped !== undefined)(
 		await until("the entries tagged", 15_000, async () => {
 			pool = (await session.gbench("record")).out;
 			return (
-				/intake_js: .*tags user u1 1/.test(pool) &&
-				/profile_reading_js: .*tags user u1 1/.test(pool)
+				/intake_js: .*tags user u1 3/.test(pool) &&
+				/profile_reading_js: .*tags user u1 3/.test(pool)
 			);
 		});
-		expect(pool).toContain("intake_js: 1 recorded (1 server)");
+		expect(pool).toContain("intake_js: 3 recorded (3 server)");
 		expect(pool).toContain(
-			"profile_reading_js: 1 recorded (1 server) · inside intake_js",
+			"profile_reading_js: 3 recorded (3 server) · inside intake_js",
 		);
 		await Bun.sleep(3_000);
 		// 6 entries, the program given the same input and seed for every intake and its nested profile read: run once
