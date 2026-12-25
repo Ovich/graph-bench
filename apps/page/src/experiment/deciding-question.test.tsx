@@ -47,6 +47,7 @@ function Cases({ of }: { of: ComparisonDetail }) {
 	const mainQuestion = mainQuestionOf(read);
 	return (
 		<CaseList
+			everyCase={[]}
 			pairs={read.pairs}
 			cases={read.cases}
 			threads={2}

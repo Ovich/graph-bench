@@ -25,7 +25,7 @@ import { Explained } from "../lib/explained";
 import { FactsTip } from "../lib/facts-tip";
 import { CaseCover, casesIn, type Stands, standWords } from "./case-cover";
 import {
-	AS_RECORDED,
+	AS_LISTED,
 	type CaseFilter,
 	type CaseOrder,
 	casesInOrder,
@@ -38,6 +38,7 @@ import {
 } from "./case-filters";
 import { CaseGrid, UntriedCaseRow } from "./case-grid";
 import { CriterionName, identifierOf, pieceWidthOf } from "./criterion-name";
+import { casesWithNoRun, NO_RUN, standsOnRuns } from "./listed-cases";
 import { deltaTipOf } from "./mark-tips";
 import { PICKED, replayNameOf } from "./pair-answer";
 import {
@@ -119,7 +120,7 @@ function ShowPick(props: {
 	);
 }
 
-/** What the cases go by: as recorded, a question's paired difference, how far their own samples spread, or name; and which
+/** What the cases go by: the experiment's list, a question's paired difference, how far their own samples spread, or name; and which
  * end first. While answers come in, only what none of them changes. */
 function OrderPick({
 	choice: { order, isUnderWay: isMoving, onOrder },
@@ -135,7 +136,7 @@ function OrderPick({
 		? []
 		: [...new Set(cases.flatMap((each) => each.deltas.map((d) => d.reading)))];
 	const choices: { choice: CaseOrder["by"]; words: string }[] = [
-		{ choice: AS_RECORDED.by, words: "recorded" },
+		{ choice: AS_LISTED.by, words: "list" },
 		...(isMoving
 			? []
 			: [
@@ -186,20 +187,21 @@ export interface CaseChoice {
 	onOrder: (order: CaseOrder) => void;
 }
 
-/** A case as it is listed: with its pairs, or, nothing asked of it, in one line. */
+/** A case as it is listed: with its pairs, or in one line where nothing was asked of it, or no run fills it yet. */
 export interface CaseListed {
 	name: string;
 	rows: readonly PairRow[];
 	untried?: UntriedCase;
+	hasNoRun?: true;
 }
 
-/** The names of all of them in this order: as recorded, the experiment's own list; one that isn't in it, after it. By what
- * was answered, a case nothing was asked of goes last. */
+/** The names of all of them in this order: the experiment's own list; one that isn't in it, after it. By what was answered, a
+ * case nothing was asked of goes last. */
 function namesInOrder(
 	order: CaseOrder,
 	cases: CaseSummary[],
-	untried: readonly UntriedCase[],
-	every: OverviewExperiment["everyCase"] = [],
+	untried: readonly { case: string }[],
+	every: OverviewExperiment["everyCase"],
 ): string[] {
 	const unasked = untried.map(
 		({ case: name }): CaseSummary => ({
@@ -216,7 +218,7 @@ function namesInOrder(
 			(placeOf.get(one.case) ?? every.length) -
 			(placeOf.get(other.case) ?? every.length),
 	);
-	const isOfAll = "recorded" in order.by || "name" in order.by;
+	const isOfAll = "listed" in order.by || "name" in order.by;
 	return (
 		isOfAll
 			? casesInOrder(all, order)
@@ -230,6 +232,8 @@ function namesInOrder(
 	).map((each) => each.case);
 }
 
+const NO_CASE: OverviewExperiment["everyCase"] = [];
+
 /** The choice for one version's pairs, each time it is opened anew. */
 export function useCaseChoice(
 	/** What the pairs are of: another, or the same opened again, begins with its own choice. */
@@ -239,7 +243,7 @@ export function useCaseChoice(
 	/** The experiment's other cases: nothing of them was asked of the version. */
 	untried?: readonly UntriedCase[],
 	/** Every case of the experiment, in the order of its list. */
-	every?: OverviewExperiment["everyCase"],
+	every: OverviewExperiment["everyCase"] = NO_CASE,
 ): CaseChoice {
 	/** The places its order gave each case: no answer that comes in, and no wave, moves one. */
 	const opened = useRef<{
@@ -256,7 +260,7 @@ export function useCaseChoice(
 		order?: CaseOrder;
 	}>({ nth });
 	const held = chosen.nth === nth ? chosen : { nth };
-	const { filter = EVERY_PAIR, order = AS_RECORDED } = held;
+	const { filter = EVERY_PAIR, order = AS_LISTED } = held;
 	const underWay = isUnderWay(pairs);
 	const byOrder = JSON.stringify(order);
 	const rest = useMemo(
@@ -270,14 +274,22 @@ export function useCaseChoice(
 				: []),
 		[untried, pairs, cases],
 	);
-	if (cases.length + rest.length && opened.current.ranks?.of !== byOrder)
+	/** Of the list, those the version's own read says nothing of: no run fills them yet, or it isn't read yet. */
+	const others = useMemo(() => {
+		const known = new Set([...cases, ...rest].map((each) => each.case));
+		return every.filter((each) => !known.has(each.case));
+	}, [every, cases, rest]);
+	if (
+		cases.length + rest.length + others.length &&
+		opened.current.ranks?.of !== byOrder
+	)
 		opened.current.ranks = {
 			of: byOrder,
 			at: new Map(
 				namesInOrder(
 					order,
 					cases.filter((each) => !rest.includes(each)),
-					rest,
+					[...rest, ...others],
 					every,
 				).map((name, at) => [name, at]),
 			),
@@ -288,7 +300,7 @@ export function useCaseChoice(
 			pairsKept(filter, pairs, cases),
 			(row) => row.case,
 		);
-		// played, and none of them replayed yet
+		// they have their run, and none of them is replayed yet
 		if (!pairs.length) for (const { case: name } of cases) kept.set(name, []);
 		// come since it was opened: after those there
 		const rankOf = ({ name }: CaseListed) =>
@@ -298,8 +310,15 @@ export function useCaseChoice(
 			...("all" in filter ? rest : []).map(
 				(each): CaseListed => ({ name: each.case, rows: [], untried: each }),
 			),
+			...("all" in filter ? casesWithNoRun({ everyCase: others }) : []).map(
+				(each): CaseListed => ({
+					name: each.case,
+					rows: [],
+					hasNoRun: true,
+				}),
+			),
 		].sort((one, other) => rankOf(one) - rankOf(other));
-	}, [pairs, filter, cases, ranks, rest]);
+	}, [pairs, filter, cases, ranks, rest, others]);
 	const choose = (more: { filter?: CaseFilter; order?: CaseOrder }) =>
 		setChosen({ ...held, ...more });
 	return {
@@ -425,8 +444,9 @@ const countedWordsOf = (
 		...(picked ? [ofThemPicked(picked, cases)] : []),
 	].join(", ");
 
-/** `8 judged, 2 of them picked · 4 not tried by v1`; judged on every case, their count alone. */
+/** `8 judged, 2 of them picked · 4 not tried by v1`; judged on every case that has a run, their count alone. */
 function CountWords(props: {
+	/** On the cases that have a run. */
 	stands: Stands;
 	version: string;
 	/** What is said once every case is judged. */
@@ -482,13 +502,11 @@ export function CaseList(props: {
 	inRound?: readonly string[] | undefined;
 	/** Where the version stands on every case of the experiment, and which cases those are. */
 	stands?: OverviewVersion["stands"];
-	everyCase?: OverviewExperiment["everyCase"];
+	everyCase: OverviewExperiment["everyCase"];
 	/** Under the head, what could be run next. */
 	offer?: ReactNode;
 	/** What the judges said of them is of a rubric changed since. */
 	isOnEarlierRubric?: boolean;
-	/** Conversations being played, not cases yet. */
-	playing?: number | undefined;
 	/** Of the original before any replay: how many each case will have, their rows in their places already. */
 	replaysToCome?: number;
 	a: string;
@@ -506,7 +524,13 @@ export function CaseList(props: {
 }) {
 	const { pairs, a, b, cases, shown } = props;
 	const { order, listed } = props.choice;
-	const { stands } = props;
+	const { stands, everyCase } = props;
+	const showsOf = useMemo(
+		() => new Map(everyCase.map((each) => [each.case, each.shows])),
+		[everyCase],
+	);
+	const noRun = casesWithNoRun({ everyCase }).length;
+	const hasRuns = cases.length + pairs.length > 0;
 	const list = useRef<HTMLDivElement>(null);
 	const bandBox = useRef<HTMLDivElement>(null);
 	const isOriginal = a === b;
@@ -569,7 +593,7 @@ export function CaseList(props: {
 		? undefined
 		: "delta" in order.by
 			? order.by.delta
-			: "recorded" in order.by
+			: "listed" in order.by
 				? props.mainQuestion
 				: undefined;
 	const counted = pairs.filter((row) => !row.onLaterRubric);
@@ -609,7 +633,7 @@ export function CaseList(props: {
 								facts={[
 									{
 										name: "units",
-										says: "A case is a recorded run, replayed several times. Cases of one thread, or with the same input, count once in a result.",
+										says: "A case is one input to your graph, by its name in the experiment's file, and the run that fills it, replayed several times. Cases of one thread, or with the same input, count once in a result.",
 									},
 									{
 										name: "a row",
@@ -625,26 +649,23 @@ export function CaseList(props: {
 					</Explained>
 				</h3>
 				{stands && (
-					<CaseCover
-						version={b}
-						stands={stands}
-						cases={props.everyCase}
-						isLarge
-					/>
+					<CaseCover version={b} stands={stands} cases={everyCase} isLarge />
 				)}
 				<span className="xp-faint">
-					<CountWords
-						stands={stands ?? []}
-						version={b}
-						whole={`${countedWordsOf(caseCount, picked.length, props.threads)}${replaysWordsOf(counted)}`}
-						picked={picked.length}
-						onUntried={() =>
-							list.current
-								?.querySelector('[data-component="UntriedCase"]')
-								?.scrollIntoView({ block: "center", behavior: "smooth" })
-						}
-					/>
-					{props.playing ? `, ${props.playing} running` : ""}
+					{hasRuns && (
+						<CountWords
+							stands={stands ? standsOnRuns(stands, everyCase) : []}
+							version={b}
+							whole={`${countedWordsOf(caseCount, picked.length, props.threads)}${replaysWordsOf(counted)}`}
+							picked={picked.length}
+							onUntried={() =>
+								list.current
+									?.querySelector('[data-component="UntriedCase"]')
+									?.scrollIntoView({ block: "center", behavior: "smooth" })
+							}
+						/>
+					)}
+					{noRun > 0 && `${hasRuns ? " · " : ""}${noRun} with ${NO_RUN}`}
 					{laterCount > 0 && ` · ${laterCount} more ${ON_LATER_RUBRIC}`}
 				</span>
 				{props.isOnEarlierRubric && <EarlierRubricTag />}
@@ -676,17 +697,20 @@ export function CaseList(props: {
 					/>
 				)}
 				<div className="plist" data-component="CasePick" ref={list}>
-					{listed.map(({ name, rows, untried }) =>
-						untried ? (
+					{listed.map(({ name, rows, untried, hasNoRun }) =>
+						untried || hasNoRun ? (
 							<UntriedCaseRow
 								key={name}
 								name={name}
-								recorded={untried.recorded}
+								shows={showsOf.get(name)}
+								recorded={untried?.recorded}
+								hasNoRun={hasNoRun}
 							/>
 						) : (
 							<CaseGrid
 								key={name}
 								name={name}
+								shows={showsOf.get(name)}
 								rows={rows}
 								summary={summaryOf.get(name)}
 								deltaOn={deltaOn}

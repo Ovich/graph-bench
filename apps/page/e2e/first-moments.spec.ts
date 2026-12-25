@@ -18,12 +18,11 @@ const stateAt = (
 	{ hasApp, spending, overview }: FirstMoment,
 ): InstanceState => {
 	const [experiment] = overview.experiments;
-	const { recorded = 0, playing } = experiment ?? {};
+	const { recorded = 0 } = experiment ?? {};
 	return {
 		...state,
 		project: { ...state.project, name: "shop-bot" },
 		...(experiment ? { experiments: { count: 1 } } : {}),
-		...(playing ? { recording: { on: true, since: playing.since } } : {}),
 		servers: hasApp
 			? [
 					{
@@ -164,8 +163,8 @@ const statesOnTheWay = (): { at: string; is: FirstMoment; says: string }[] => {
 			},
 			says: "Experiment drafted",
 		},
-		moment("goal", "Experiment opened"),
-		moment("play", "Recording your app"),
+		moment("goal", "Next: a run for each case"),
+		moment("runs", "Next: a run for each case"),
 		moment("budget", "Tell your agent how much it may spend."),
 		moment("replay", "Replaying the original"),
 		{
@@ -257,10 +256,10 @@ test("the screen left open from install to v1: at every state the line, a word i
 	);
 });
 
-test("a case recorded while the screen is open comes last, those there keep their places", async ({
+test("a case's run that comes while the screen is open stands at the case's own place, the others keep theirs", async ({
 	page,
 }) => {
-	let moment = firstMoment("play");
+	let moment = firstMoment("runs");
 	let seq = 1;
 	await openedOn(
 		page,
@@ -278,8 +277,8 @@ test("a case recorded while the screen is open comes last, those there keep thei
 			seq = 2;
 			await expect(cases).toContainText("3 cases");
 			const words = await cases.innerText();
-			const places = ["Where is my order?", "charged twice", "the address"].map(
-				(opens) => words.indexOf(opens),
+			const places = ["late-order", "charged-twice", "new-address"].map(
+				(name) => words.indexOf(name),
 			);
 			expect(places).toEqual([...places].sort((one, other) => one - other));
 			expect(places[0]).toBeGreaterThan(0);
@@ -316,14 +315,14 @@ test("the screen left open since install becomes the first experiment's as it st
 			moment = firstMoment("goal");
 			seq = 2;
 			await expect(page.getByTestId("now-line")).toContainText(
-				"Experiment opened",
+				"Next: a run for each case",
 			);
 			expect(await placesOf()).toEqual(before);
 			expect(page.url()).toContain("#exp:1");
 			// its first step begun, of an app no server of is up: the strip as high as with none
-			moment = firstMoment("play");
+			moment = firstMoment("runs");
 			seq = 3;
-			await expect(steps.locator("> .now")).toBeVisible();
+			await expect(steps).toContainText("2 of 3 have a run");
 			expect(await placesOf()).toEqual(before);
 			// the list is one press away, and stays
 			await page.getByTestId("experiments-entry").click();

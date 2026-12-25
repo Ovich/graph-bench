@@ -26,16 +26,16 @@ test("each moment at 1920 and 1536, light and dark: nothing cut, nothing sideway
 			.getByTestId("panel-version")
 			.locator('[data-component="CriterionGrid"]');
 		const pair = page.locator('[data-component="AtlasPair"]');
-		const played = page
+		const filled = page
 			.getByTestId("panel-version")
 			.locator("[data-case]")
 			.first();
 		const moments = [
 			["list", "#experiments", page.getByTestId("experiment-line-1")],
 			["nothing-recorded", "#exp:8", page.getByTestId("experiment-page")],
-			["none-a-case", "#exp:9", page.getByTestId("experiment-page")],
-			["played", "#exp:7", played],
-			["played-pair", "#exp:7/original/p1", pair],
+			["cases-to-run", "#exp:9", page.getByTestId("experiment-page")],
+			["filled", "#exp:7", filled],
+			["filled-pair", "#exp:7/original/p1", pair],
 			["original-judging", "#exp:10", firstCase],
 			["original-judged", "#exp:11", firstCase],
 			["original-pair", "#exp:11/original/p1", pair],
@@ -80,7 +80,7 @@ test("each moment at 1920 and 1536, light and dark: nothing cut, nothing sideway
 	});
 });
 
-test("before a version the original is open by itself, its cases as they are played; a pair opened by the keyboard, Esc back to its row, then to the list", async ({
+test("before a version the original is open by itself, its cases as they are filled; a pair opened by the keyboard, Esc back to its row, then to the list", async ({
 	page,
 }) => {
 	test.setTimeout(90_000);
@@ -713,7 +713,7 @@ test("F2: beside a guard at the final step, a version's cases open on the questi
 			await expect(panel.locator("[data-pair]").first()).toBeVisible();
 			await expect(
 				panel.getByLabel("order the cases by").locator("option:checked"),
-			).toHaveText("recorded");
+			).toHaveText("list");
 			const columns = panel.locator(
 				'[data-component="CasesBand"] [data-criterion]',
 			);

@@ -188,6 +188,7 @@ function Listed({
 }) {
 	return (
 		<CaseList
+			everyCase={[]}
 			pairs={of}
 			cases={cases}
 			threads={1}
@@ -257,7 +258,7 @@ test("each case is a grid: its name and its paired difference on its head line, 
 	expect(html).toMatch(/case · replay(<!-- -->)? <small/);
 });
 
-test("while replays and answers come in the cases stay as recorded; a cell is an outline until its answer", () => {
+test("while replays and answers come in the cases stay as listed; a cell is an outline until its answer", () => {
 	const under = pairs.map((each): PairRow => {
 		const readings = each.readings.map((reading) => ({
 			...reading,
@@ -285,7 +286,7 @@ test("while replays and answers come in the cases stay as recorded; a cell is an
 		'title="tone: Judges graded original 3 of 5, v2 3 of 5."',
 	);
 	// only what no answer moves can be chosen to order them by
-	expect(html).toContain(">recorded</option>");
+	expect(html).toContain(">list</option>");
 	expect(html).not.toContain(">spread</option>");
 });
 

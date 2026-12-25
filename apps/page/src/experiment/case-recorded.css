@@ -1,12 +1,12 @@
 /* whose case it is and what was said there: held in sight while its answers go sideways (F47) */
-.xp :is(.case-conversation, .case-said) {
+.xp :is(.case-title, .case-said) {
 	position: sticky;
 	left: 0;
 	z-index: 1;
 	justify-self: start;
 	max-width: 100cqi;
 }
-.case-conversation {
+.case-title {
 	display: flex;
 	grid-column: 1 / -1;
 	gap: 6px;
@@ -20,16 +20,16 @@
 	white-space: nowrap;
 	overflow: hidden;
 }
-.case-conversation > :is(b, .opens) {
+.case-title > :is(b, .opens) {
 	min-width: 0;
 	color: var(--ink);
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
-.case-conversation b {
+.case-title b {
 	font-weight: 600;
 }
-.case-conversation > :last-child {
+.case-title > :last-child {
 	flex: none;
 }
 .xp .case-said {

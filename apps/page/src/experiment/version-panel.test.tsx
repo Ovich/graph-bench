@@ -402,7 +402,7 @@ function Opened({
 test("its panel has every question and every case from the start, its replays to open; its result in the CLI's words, not judged (SH3-10, V6-1)", () => {
 	const html = renderToStaticMarkup(<Opened />);
 	expect(textOf(html)).toBe(
-		"v4 · not judged ‹ 3 of 3 › × against original 1 comparison ▾ 30 pairs to label not judged Criterion in replays By Result Worse Same Better Score Confidence interval on 0 of 2 cases tone judge · not judged Must not get worse length check · not judged Cases 2 cases, counted as 1 show all · 3 by recorded name ↑ case · replay original → v4 tone length Δ c1 1 in, not judged 2 in, not judged c2 1 not replayed yet",
+		"v4 · not judged ‹ 3 of 3 › × against original 1 comparison ▾ 30 pairs to label not judged Criterion in replays By Result Worse Same Better Score Confidence interval on 0 of 2 cases tone judge · not judged Must not get worse length check · not judged Cases 2 cases, counted as 1 show all · 3 by list name ↑ case · replay original → v4 tone length Δ c1 1 in, not judged 2 in, not judged c2 1 not replayed yet",
 	);
 	expect(html.match(/class="ab out to-come"/g)).toHaveLength(3);
 	expect(
@@ -1079,6 +1079,7 @@ function Cases({
 	);
 	return (
 		<CaseList
+			everyCase={[]}
 			pairs={detail.pairs}
 			cases={held}
 			threads={2}
@@ -1173,7 +1174,7 @@ test("the original opened: the app as it is, its four steps, its own answers wit
 		"original your app as it is today × against itself judged",
 	);
 	expect(said).toMatch(
-		/judged 18 Dec, 11:00 your app not seen yet cases 6 recorded original replays done/,
+		/judged 18 Dec, 11:00 your app not seen yet cases 6 with a run original replays done/,
 	);
 	// a version is there: none is to come
 	expect(said).not.toMatch(/confirmation|better|one change/);

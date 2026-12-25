@@ -26,7 +26,7 @@ export function goneWhyOf(
 	// T121: what to do next, never a bare "yet"
 	const next = held.length
 		? ""
-		: " To begin one: gbench start <graph> drafts its file from the recorded cases.";
+		: " To begin one: gbench start <graph> drafts its file.";
 	return `${started}This bench serves ${instance?.project?.folder ?? "this checkout"}, and ${holds}; an experiment made in another checkout shows on that checkout's bench, its line on the index.${next}`;
 }
 

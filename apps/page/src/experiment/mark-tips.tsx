@@ -25,7 +25,7 @@ export const PICKED_TIP =
 
 /** What `confirmation` says, wherever it stands. */
 export const CONFIRMATION_TIP =
-	"A last check, on demand: the version replayed on recorded cases no version has run on, to see whether its result holds there too.";
+	"A last check, on demand: the version replayed on cases of the list no version has run on, to see whether its result holds there too.";
 
 /** A pair's answer in the judges' words: what stands behind it in its `title`; where its judges disagree, the
  * dashed outline, and a tip saying what it answered and what the outline means. */

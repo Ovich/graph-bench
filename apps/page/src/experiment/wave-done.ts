@@ -8,6 +8,7 @@ import {
 } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
 import { casesIn, casesUnjudged } from "./case-cover";
+import { casesWithNoRun, NO_RUN, standsOnRuns } from "./listed-cases";
 import { FIRST_WAVE, moreCasesOf } from "./more-cases";
 
 /** The version judged last. */
@@ -45,7 +46,8 @@ export interface WaveDone {
 
 export function waveDone(experiment: OverviewExperiment): WaveDone | undefined {
 	const last = judgedLast(experiment);
-	const { stands = [] } = last?.version ?? {};
+	const stands = standsOnRuns(last?.version.stands ?? [], experiment.everyCase);
+	const noRun = casesWithNoRun(experiment).length;
 	const judged = casesIn(stands, "judged");
 	if (!last || !judged) return undefined;
 	const { name, against } = last.version;
@@ -89,6 +91,7 @@ export function waveDone(experiment: OverviewExperiment): WaveDone | undefined {
 			: isGain || judged < FIRST_WAVE
 				? `${countOf(open, "case")} not tried yet.`
 				: `Go to the next version, or run ${name} on ${others}.`,
+		noRun ? `${countOf(noRun, "case")} with ${NO_RUN}.` : "",
 	]
 		.filter(Boolean)
 		.join(" ");

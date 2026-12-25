@@ -611,7 +611,14 @@ export function ExperimentPage(props: {
 					/>
 				</header>
 			)}
-			{caseRecorded && <CaseAsked recorded={caseRecorded} />}
+			{caseRecorded && (
+				<CaseAsked
+					shows={
+						experiment.everyCase.find((each) => each.case === row?.case)?.shows
+					}
+					recorded={caseRecorded}
+				/>
+			)}
 			{detail && <PairHead experiment={experiment} detail={detail} />}
 			{detail && caseName !== undefined && !row ? (
 				<Note>

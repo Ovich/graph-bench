@@ -51,6 +51,17 @@ const saidOf = (its: OverviewExperiment) => {
 	return what && [what, rest].filter(Boolean).join(" ");
 };
 
+test("a case of the list with no run yet is in no count: said apart, whatever the version came to", () => {
+	const its = judgedOn(standsOf(2, 3), ["no clear difference"]);
+	const everyCase = ["a", "b", "c", "d", "e"].map((name, at) => ({
+		case: name,
+		...(at < 2 ? { run: `agent/${name}` } : {}),
+	}));
+	expect(saidOf({ ...its, everyCase })).toBe(
+		"Done: v3 on all 2 cases, can't tell. What can come next: another version, more cases or the final check. 3 cases with no run yet.",
+	);
+});
+
 test("on two cases as on any: its result, and how many are not tried", () => {
 	expect(saidOf(judgedOn(standsOf(2, 10), ["no clear difference"]))).toBe(
 		"Done: v3 on 2 of 12 cases, can't tell. 10 cases not tried yet.",
@@ -145,9 +156,6 @@ test("the head's line says it with what to tell the agent; what goes on comes fi
 	expect(html).toContain("copy for your agent");
 	expect(html).toContain('title="Run v3 on six more cases and judge them."');
 	expect(html).not.toContain("not replayed yet");
-	expect(
-		htmlOf({ playing: { since: new Date().toISOString() } }),
-	).not.toContain("Done:");
 	const ended = htmlOf({ phase: "ended" });
 	expect(ended).toContain(
 		"<b>Ended: v3 on 2 of 12 cases, can&#x27;t tell.</b>",

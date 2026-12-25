@@ -109,6 +109,8 @@ interface Moment {
 	v1: Tried;
 	v2?: Tried;
 	v3?: Tried;
+	/** The list's names and what each should show; those past `cases` have no run yet. */
+	named?: readonly (readonly [name: string, shows: string])[];
 	/** What a case of it took. */
 	perCase?: OverviewVersion["perCase"];
 }
@@ -116,6 +118,15 @@ interface Moment {
 const caseNamed = (at: number) => `r${at * 3 + 4}`;
 const opensOf = (at: number) => OPENS[at % OPENS.length] ?? "";
 const PICKED = [0, 1];
+/** An answer with the list's own names in it, where the moment has some. */
+const inItsNames = <Answer>(answer: Answer, { named = [] }: Moment): Answer =>
+	named.reduce(
+		(its, [name], at) =>
+			JSON.parse(
+				JSON.stringify(its).replaceAll(`"${caseNamed(at)}"`, `"${name}"`),
+			),
+		answer,
+	);
 
 const standsOf = (cases: number, tried: Tried): CaseStand[] =>
 	Array.from({ length: cases }, (_, at) =>
@@ -271,7 +282,7 @@ const timed = (
 function versionOf(
 	name: string,
 	why: string,
-	{ cases, perCase }: Moment,
+	{ cases, named, perCase }: Moment,
 	tried: Tried,
 	result: number,
 ): OverviewVersion {
@@ -302,7 +313,7 @@ function versionOf(
 	return versionNamed(name, {
 		why,
 		...(isAnswered(tried) ? { result } : { unjudged: true as const }),
-		stands: standsOf(cases, tried),
+		stands: standsOf(named?.length ?? cases, tried),
 		...(tried.against ? { against: tried.against } : {}),
 		waves,
 		...(perCase ? { perCase } : {}),
@@ -644,6 +655,21 @@ export const MOMENTS: Record<string, Moment> = {
 		},
 		perCase,
 	},
+	named: {
+		question: "Two cases of the list have no run yet",
+		cases: 5,
+		named: [
+			["late-order", "when an order on its way arrives"],
+			["charged-twice", "two charges for one order, on two days"],
+			["new-address", "a change of address once the order left"],
+			["open-parcel", "a parcel that came open, with nothing missing"],
+			["norway", "a country the shop does not ship to"],
+			["refund-refused", "a refund the rules forbid"],
+			["long-document", "40 pages, two languages"],
+		],
+		v1: first,
+		perCase,
+	},
 	sixty: {
 		question: "Sixty cases",
 		cases: 60,
@@ -704,11 +730,16 @@ function nowOf(
 }
 
 const experimentOf = (key: string, moment: Moment): OverviewExperiment => {
-	const { question, cases, v1, v2, v3 } = moment;
+	const { question, cases, v1, v2, v3, named } = moment;
 	const n = numberOf(key);
 	const versions = [
 		versionNamed("original", {
-			stands: Array<CaseStand>(cases).fill("judged"),
+			stands: [
+				...Array<CaseStand>(cases).fill("judged"),
+				...Array<CaseStand>(Math.max(0, (named?.length ?? 0) - cases)).fill(
+					"not tried",
+				),
+			],
 			itself: [
 				{
 					reading: GOAL,
@@ -742,10 +773,19 @@ const experimentOf = (key: string, moment: Moment): OverviewExperiment => {
 		recorded: cases,
 		spent: 0.05,
 		questions: QUESTIONS,
-		everyCase: Array.from({ length: cases }, (_, at) => ({
-			case: caseNamed(at),
-			opens: opensOf(at),
-		})),
+		everyCase: named
+			? named.map(([name, shows], at) => ({
+					case: name,
+					shows,
+					...(at < cases
+						? { run: `support/r${at + 1}`, opens: opensOf(at) }
+						: {}),
+				}))
+			: Array.from({ length: cases }, (_, at) => ({
+					case: caseNamed(at),
+					run: `support/r${at + 1}`,
+					opens: opensOf(at),
+				})),
 		versions,
 		...(round && atWork?.progress && atWork.stage
 			? {
@@ -774,7 +814,7 @@ const experimentOf = (key: string, moment: Moment): OverviewExperiment => {
 
 const overview: ExperimentsOverview = {
 	experiments: Object.entries(MOMENTS).map(([key, moment]) =>
-		experimentOf(key, moment),
+		inItsNames(experimentOf(key, moment), moment),
 	),
 	setups: [],
 };
@@ -791,7 +831,7 @@ export function partAnswerOf(path: string): unknown {
 				(path === `/api/comparisons/${n * 10 + Number(name.slice(1))}` ||
 					path === `/api/experiments/${n}/versions/${name}`)
 			)
-				return detailOf(moment, n, name, WHY[name], tried);
+				return inItsNames(detailOf(moment, n, name, WHY[name], tried), moment);
 		}
 	}
 	return undefined;

@@ -1,5 +1,5 @@
 // The eight moments of an experiment before its first version (runs-cases-waves#D36), as the bench answers at each: a
-// made-up shop's bot on three conversations. Read by the unit test and by the browser's.
+// made-up shop's bot on three cases. Read by the unit test and by the browser's.
 import type {
 	CaseRecorded,
 	ComparisonDetail,
@@ -18,7 +18,7 @@ import { detail as judged, tone } from "./experiment.fixture";
 export const MOMENTS = [
 	"installed",
 	"goal",
-	"play",
+	"runs",
 	"budget",
 	"replay",
 	"ask",
@@ -54,10 +54,25 @@ const QUESTIONS: RubricCriterion[] = [
 	),
 ];
 
-const CONVERSATIONS = [
-	{ name: "r4", opens: "Where is my order?", turns: 3 },
-	{ name: "r9", opens: "I was charged twice for the same shoes", turns: 4 },
-	{ name: "r12", opens: "Can I still change the address?", turns: 3 },
+const CASES = [
+	{
+		name: "late-order",
+		shows: "when an order on its way arrives",
+		opens: "Where is my order?",
+		turns: 3,
+	},
+	{
+		name: "charged-twice",
+		shows: "two charges for one order",
+		opens: "I was charged twice for the same shoes",
+		turns: 4,
+	},
+	{
+		name: "new-address",
+		shows: "a change once the order left",
+		opens: "Can I still change the address?",
+		turns: 3,
+	},
 ];
 /** What the original's three replays of each say on each question: 1 yes, 0 no. */
 const ANSWERS = [
@@ -85,7 +100,7 @@ export function firstMoment(moment: Moment, now = Date.now()): FirstMoment {
 	const isAt = (from: Moment) => nth >= MOMENTS.indexOf(from);
 	if (moment === "installed")
 		return { overview: { experiments: [] }, hasApp: true };
-	const played = isAt("budget") ? 3 : moment === "play" ? 2 : 0;
+	const filled = isAt("budget") ? 3 : moment === "runs" ? 2 : 0;
 	const criteria = isAt("judge") ? QUESTIONS : [];
 	const replaysIn = isAt("ask") ? 9 : moment === "replay" ? 5 : 0;
 	const answersIn = isAt("ready") ? 9 : moment === "judge" ? 1 : 0;
@@ -139,7 +154,7 @@ export function firstMoment(moment: Moment, now = Date.now()): FirstMoment {
 	/** Two are out at once; while judging, four are judged: its first case's, and the first replay of the next. */
 	const unfinished: NonNullable<NowDoing["replays"]> = [1, 2, 3].flatMap(
 		(replay) =>
-			CONVERSATIONS.flatMap(({ name }, at) => {
+			CASES.flatMap(({ name }, at) => {
 				const nth = (replay - 1) * 3 + at;
 				const is =
 					moment === "judge"
@@ -157,10 +172,11 @@ export function firstMoment(moment: Moment, now = Date.now()): FirstMoment {
 		at: ago(10),
 		step: "support/reply",
 		cases: isAt("replay") ? 3 : 0,
-		recorded: played,
-		everyCase: CONVERSATIONS.slice(0, played).map(({ name, opens }) => ({
+		recorded: filled,
+		everyCase: CASES.map(({ name, shows, opens }, at) => ({
 			case: name,
-			opens,
+			shows,
+			...(at < filled ? { run: `support/r${at + 4}`, opens } : {}),
 		})),
 		spent: 0,
 		questions: criteria,
@@ -173,7 +189,7 @@ export function firstMoment(moment: Moment, now = Date.now()): FirstMoment {
 				...(progress ? { progress } : {}),
 				...(stage
 					? {
-							stands: CONVERSATIONS.map((_, at) =>
+							stands: CASES.map((_, at) =>
 								// none has its third replay yet
 								moment === "replay"
 									? "in this wave"
@@ -186,14 +202,6 @@ export function firstMoment(moment: Moment, now = Date.now()): FirstMoment {
 			},
 		],
 		comparisons: [],
-		...(moment === "play"
-			? {
-					playing: {
-						since: ago(100),
-						now: [{ opens: "Can I still change the address?" }],
-					},
-				}
-			: {}),
 		...(moment === "budget"
 			? { yourTurn: { kind: "budget" as const, cases: 3, dollars: 0.02 } }
 			: {}),
@@ -215,7 +223,7 @@ export function firstMoment(moment: Moment, now = Date.now()): FirstMoment {
 	const recordedOf = ({
 		opens,
 		turns,
-	}: (typeof CONVERSATIONS)[number]): CaseRecorded => ({
+	}: (typeof CASES)[number]): CaseRecorded => ({
 		opens,
 		said: opens,
 		turns,
@@ -235,7 +243,7 @@ export function firstMoment(moment: Moment, now = Date.now()): FirstMoment {
 			};
 		});
 	const pairs: PairRow[] = isAt("replay")
-		? CONVERSATIONS.flatMap(({ name }, at) =>
+		? CASES.flatMap(({ name }, at) =>
 				[[1, 2], [3]].map((replays, k): PairRow => {
 					// the first replay of each, then the second
 					const isIn = (replay: number) => (replay - 1) * 3 + at < replaysIn;
@@ -285,7 +293,7 @@ export function firstMoment(moment: Moment, now = Date.now()): FirstMoment {
 				}
 			: {}),
 		pairs,
-		cases: CONVERSATIONS.slice(0, played).map((each) => ({
+		cases: CASES.slice(0, filled).map((each) => ({
 			case: each.name,
 			pairs: 0,
 			deltas: [],
@@ -293,7 +301,7 @@ export function firstMoment(moment: Moment, now = Date.now()): FirstMoment {
 			unstable: false,
 			recorded: recordedOf(each),
 		})),
-		conversations: played,
+		conversations: filled,
 		...(moment === "ready"
 			? {
 					answers: {

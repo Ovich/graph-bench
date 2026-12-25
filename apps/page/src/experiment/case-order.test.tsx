@@ -52,6 +52,7 @@ const untried: UntriedCase[] = [
 /** The experiment's list: its order is no number's. */
 const EVERY = ["r3", "r8", "r1", "r2", "r9", "r4"].map((name) => ({
 	case: name,
+	run: `agent/${name}`,
 	opens: `about ${name}`,
 }));
 function Listed(props: {
@@ -156,9 +157,14 @@ test("each square says whose case it is and how it stands", () => {
 		<CaseCover
 			version="original"
 			stands={["judged", "not tried"]}
-			cases={[{ case: "r1", opens: "Hello" }, { case: "r2" }]}
+			cases={[
+				{ case: "r1", run: "agent/r1", opens: "Hello" },
+				{ case: "refused", shows: "a refund the rules forbid" },
+			]}
 		/>,
 	);
-	expect(html).toContain('class="done" title="“Hello” · judged"');
-	expect(html).toContain('class="open" title="r2 · not tried by the original"');
+	expect(html).toContain('class="done" title="r1 · “Hello” · judged"');
+	expect(html).toContain(
+		'class="no-run" title="refused · a refund the rules forbid · no run yet"',
+	);
 });

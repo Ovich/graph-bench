@@ -5,12 +5,14 @@ import type {
 	OverviewExperiment,
 	OverviewVersion,
 } from "@graph-bench/contracts";
+import { countOf } from "../lib/amount-words";
 import {
 	areOriginalReplaysIn,
 	budgetAwaited,
 	isBeforeFirstVersion,
 } from "./before-first-version";
 import { useExperimentsInstance } from "./instance-context";
+import { casesWithNoRun, NO_RUN } from "./listed-cases";
 import { judgingOf } from "./now-doing";
 import { OriginalStages, StepToCome } from "./stage";
 import { lastWordsOf } from "./verdict-figures";
@@ -62,16 +64,27 @@ function AppStep({ instance }: { instance: InstanceState | null }) {
 }
 
 function CasesStep({ experiment }: { experiment: OverviewExperiment }) {
-	const { recorded, playing } = experiment;
-	const now = playing?.now?.length;
-	if (!recorded && !now)
-		return <StepToCome name="cases" says="recorded runs of your app" />;
-	return (
+	const { recorded, everyCase } = experiment;
+	const open = casesWithNoRun(experiment).length;
+	if (!recorded)
+		return (
+			<StepToCome
+				name="cases"
+				says={
+					open
+						? `${countOf(open, "case")}, ${NO_RUN}`
+						: "inputs to your graph, by name"
+				}
+			/>
+		);
+	return open ? (
 		<StepThere
 			name="cases"
-			count={`${recorded} recorded`}
-			{...(now ? { is: "now", says: `${now} running` } : {})}
+			is="away"
+			count={`${recorded} of ${everyCase.length} have a run`}
 		/>
+	) : (
+		<StepThere name="cases" count={`${recorded} with a run`} />
 	);
 }
 

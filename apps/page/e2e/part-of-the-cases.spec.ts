@@ -39,6 +39,8 @@ const SAID: Record<keyof typeof MOMENTS, RegExp> = {
 	"not-judged":
 		/^Done: v1 is better, on 8 of 16 cases\.3 cases not judged yet\. 5 cases not tried yet\./,
 	all: /^Done: v1 on all 12 cases, can't tell\.What can come next: another version, more cases or the final check\.$/,
+	named:
+		/^Done: v1 on 2 of 5 cases, can't tell\.3 cases not tried yet\. 2 cases with no run yet\./,
 	sixty: /^Done: v1 is better, on 23 of 60 cases\.37 cases not tried yet\./,
 };
 
@@ -62,7 +64,7 @@ test("each moment at 1920 and 1536, light and dark: its line, nothing cut, nothi
 	await opened(page, async (url) => {
 		for (const viewport of VIEWPORTS) {
 			await page.setViewportSize(viewport);
-			for (const [moment, { cases }] of Object.entries(MOMENTS)) {
+			for (const [moment, { cases, named }] of Object.entries(MOMENTS)) {
 				const at = `${moment} ${viewport.width}`;
 				await page.goto(
 					`${url}#exp:${numberOf(moment)}/${["against", "none"].includes(moment) ? "v2" : "v1"}`,
@@ -77,7 +79,7 @@ test("each moment at 1920 and 1536, light and dark: its line, nothing cut, nothi
 				await expect(
 					panelOf(page).locator('[data-component="CaseCover"] i'),
 					at,
-				).toHaveCount(cases);
+				).toHaveCount(named?.length ?? cases);
 				await expect.poll(() => overOf(page), { message: at }).toEqual([]);
 				await expectHeadsInOneLine(page, at, moment === "apart");
 				for (const colorScheme of ["light", "dark"] as const) {

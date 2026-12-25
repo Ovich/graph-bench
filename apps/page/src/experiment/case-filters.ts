@@ -140,17 +140,13 @@ export function choicesOf(
 
 /** How the cases go: as recorded, by one reading's paired difference, by spread, or by name; `lowestFirst` turns it. */
 export interface CaseOrder {
-	by:
-		| { recorded: true }
-		| { delta: string }
-		| { spread: true }
-		| { name: true };
+	by: { listed: true } | { delta: string } | { spread: true } | { name: true };
 	lowestFirst: boolean;
 }
 
 /** The order of the experiment's list, which no answer changes: the one they have until another is chosen. */
-export const AS_RECORDED: CaseOrder = {
-	by: { recorded: true },
+export const AS_LISTED: CaseOrder = {
+	by: { listed: true },
 	lowestFirst: true,
 };
 
@@ -174,7 +170,7 @@ export function casesInOrder(
 ): CaseSummary[] {
 	const { by } = order;
 	const turn = order.lowestFirst ? 1 : -1;
-	if ("recorded" in by) return order.lowestFirst ? cases : cases.toReversed();
+	if ("listed" in by) return order.lowestFirst ? cases : cases.toReversed();
 	const keyOf = (summary: CaseSummary): number | string | undefined => {
 		if ("delta" in by) return deltaOf(summary, by.delta);
 		if ("spread" in by) return summary.spread.value;

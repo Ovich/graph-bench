@@ -1,6 +1,8 @@
 // The experiment's cases as squares, one each, always at the same place, so that versions are compared at a glance: which a
-// version was judged on, which the wave at work runs, which it was never tried on (runs-cases-waves#D37).
+// version was judged on, which the wave at work runs, which it was never tried on (runs-cases-waves#D37),
+// which have no run yet.
 import type { CaseStand, OverviewExperiment } from "@graph-bench/contracts";
+import { NO_RUN, shownByCase } from "./listed-cases";
 import "./case-cover.css";
 
 /** A version's standing on every case, as the overview gives it. */
@@ -42,44 +44,41 @@ export function CaseCover(props: {
 	version: string;
 	stands: Stands;
 	cases: OverviewExperiment["everyCase"];
-	/** Runs of the app being recorded, no case yet: a square more each, after them. */
-	recording?: readonly { opens: string }[] | undefined;
 	/** Over the list of cases: larger than in a row. */
 	isLarge?: boolean;
 }) {
-	const { version, stands, cases = [], recording = [] } = props;
+	const { version, stands, cases } = props;
+	const isOpen = (at: number) => cases[at] !== undefined && !cases[at].run;
+	const withRun = stands.filter((_, at) => !isOpen(at));
+	const noRun = stands.length - withRun.length;
 	return (
 		<span
 			className={props.isLarge ? "case-cover large" : "case-cover"}
 			data-component="CaseCover"
 			role="img"
 			aria-label={[
-				...ORDER.filter((stand) => stands.includes(stand)).map(
-					(stand) => `${casesIn(stands, stand)} ${standWords(stand, version)}`,
+				...ORDER.filter((stand) => withRun.includes(stand)).map(
+					(stand) => `${casesIn(withRun, stand)} ${standWords(stand, version)}`,
 				),
-				...(recording.length ? [`${recording.length} being recorded`] : []),
+				...(noRun ? [`${noRun} with ${NO_RUN}`] : []),
 			].join(", ")}
 		>
 			{stands.map((stand, at) => {
 				const its = cases[at];
-				const whose = its?.opens ? `“${its.opens}”` : its?.case;
+				const whose = its && [its.case, shownByCase(its)];
 				return (
 					<i
 						key={its?.case ?? at}
-						className={CLASSES[stand]}
-						title={[whose, standWords(stand, version)]
+						className={isOpen(at) ? "no-run" : CLASSES[stand]}
+						title={[
+							...(whose ?? []),
+							isOpen(at) ? NO_RUN : standWords(stand, version),
+						]
 							.filter(Boolean)
 							.join(" · ")}
 					/>
 				);
 			})}
-			{recording.map(({ opens }) => (
-				<i
-					key={`recording ${opens}`}
-					className="now"
-					title={`“${opens}” · being recorded`}
-				/>
-			))}
 		</span>
 	);
 }

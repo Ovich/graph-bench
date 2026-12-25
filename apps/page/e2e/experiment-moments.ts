@@ -377,14 +377,14 @@ const nothingRecorded: OverviewExperiment = {
 	spent: 0,
 };
 
-const noneACase: OverviewExperiment = {
+const casesToRun: OverviewExperiment = {
 	...nothingRecorded,
 	n: 9,
 	question: "The reply thanks them once",
-	noCase: {
-		why: "2 runs came in without their model calls",
-		next: "gbench capture on, then play the app",
-	},
+	everyCase: [
+		{ case: "refund-refused", shows: "a refund the rules forbid" },
+		{ case: "long-document", shows: "40 pages, two languages" },
+	],
 };
 
 const originalJudging: OverviewExperiment = {
@@ -432,7 +432,7 @@ export const overview: ExperimentsOverview = {
 	experiments: [
 		originalJudged,
 		originalJudging,
-		noneACase,
+		casesToRun,
 		nothingRecorded,
 		beforeAnyVersion,
 		underSix,
