@@ -23,6 +23,7 @@ import {
 	runTimeWords,
 	standingOf,
 	startedWordOf,
+	threadWordOf,
 } from "../runs";
 
 /** `failedCalls`: the run's model calls that failed, named here; the strip's cost says "failed" when all did (V4-4). */
@@ -36,6 +37,7 @@ export function SummaryStrip(props: {
 	channelsChanged?: string[];
 	/** L-6: opens the run a nested run is nested in, at its call. */
 	onOpenRun?: OpenRun;
+	threadWord?: (threadId: string) => string;
 }) {
 	const { run } = props;
 	const stopFlag = stopFlagWordsOf(run);
@@ -82,7 +84,7 @@ export function SummaryStrip(props: {
 			<span>
 				<i>thread</i>
 				<b data-testid="run-thread" title={run.threadId}>
-					{run.threadId.slice(0, 8) || MISSING}
+					{(props.threadWord ?? threadWordOf)(run.threadId) || MISSING}
 				</b>
 			</span>
 			<span>

@@ -1,6 +1,6 @@
 // The line before a run's rows, at the list's top while they are in view: when, which run, how it went, what it took.
 // Pressed, the run opens in the pane; its thread, pressed, keeps that thread's runs.
-import type { RangeRun } from "@graph-bench/contracts";
+import { idSaidOf, type RangeRun } from "@graph-bench/contracts";
 import { type ReactNode, useEffect, useState } from "react";
 import { countOf } from "../lib/amount-words";
 import { localTimeOf, wholeMomentOf } from "../lib/local-time";
@@ -8,9 +8,14 @@ import { Live } from "../lib/pulse";
 import { isStarterKnown, startedWordOf } from "./run-origin";
 import { costWordsOf, isGoing, runTimeWords, standingOf } from "./run-words";
 
-/** A thread as a line has room for it: its id's beginning. */
-export const threadWordOf = (threadId: string): string =>
-	threadId.length <= 9 ? threadId : `${threadId.slice(0, 8)}…`;
+/** A thread as a line has room for it: its id's beginning, as long as tells it from the others. */
+export function threadWordOf(
+	threadId: string,
+	among: readonly string[] = [],
+): string {
+	const said = idSaidOf(threadId, among);
+	return threadId.length <= said.length + 1 ? threadId : `${said}…`;
+}
 
 /** Why a view has nothing of a run, or what of it is not all recorded; pressed, what there is of it opens under it. */
 export interface SaidOfRun {
@@ -32,6 +37,7 @@ export function RunDivider(props: {
 	/** Why the view has nothing of it, or what of it is not all recorded. */
 	says?: SaidOfRun;
 	thread?: string;
+	threadWord: (threadId: string) => string;
 	onOpen: () => void;
 	onThread: (threadId: string | undefined) => void;
 }) {
@@ -88,7 +94,7 @@ export function RunDivider(props: {
 						props.onThread(props.thread ? undefined : run.threadId)
 					}
 				>
-					thread {threadWordOf(run.threadId)}
+					thread {props.threadWord(run.threadId)}
 				</button>
 			) : (
 				<span className="run-div-thread" />

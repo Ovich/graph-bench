@@ -30,6 +30,8 @@ export interface RunsPlace {
 	showsDays: boolean;
 	/** The one thread shown. */
 	thread?: string;
+	/** A thread's id, as short as tells it from every one shown so far. */
+	threadWord: (threadId: string) => string;
 	/** What is typed in the filter of the view shown. */
 	filter: string;
 	onFilter: (filter: string) => void;
