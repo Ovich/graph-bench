@@ -173,7 +173,7 @@ export const recordVerb: VerbHandler<Records> = async (context, request) => {
 			},
 		),
 		// the Activity keeps its rows: never that no app runs, asked as one is started
-		said: "read what is recorded",
+		said: `runs of ${records.project.name} kept`,
 	};
 };
 
