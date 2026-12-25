@@ -118,8 +118,8 @@ test("until a first version is judged the line never leaves, nor the word in the
 		),
 	).toEqual({
 		"its replays left part way": [
-			"Replays stopped 4 of 9 replays in",
-			"replays stopped: 4 of 9 replays in",
+			"Next: the original&#x27;s other 5 replays 4 of 9 are in, nothing runs now.",
+			"4 of 9 replays in, the others come next",
 		],
 		"its judging left part way": [
 			"Judging stopped 4 of 9 replays judged",
@@ -263,7 +263,7 @@ test("D40: a version started while something is read is offered on the line, bes
 		}),
 	).toBe("v4 has started: 1 of 6 replays for 1:15 go to v4");
 	expect(offered({ ...experiment, phase: "ended" })).toBe(
-		"v4 has started go to v4",
+		"Ended v4 has started go to v4",
 	);
 });
 

@@ -146,6 +146,23 @@ test("while one criterion is answered before another each row says of how many r
 				}),
 			);
 			expect(outside, at).toEqual([]);
+			const onWords = await feet.evaluateAll((all) =>
+				all.flatMap((foot) => {
+					const words = foot.parentElement?.querySelector(
+						".criterion, .interval-words",
+					);
+					if (!words?.textContent) return [];
+					const { top, height } = words.getBoundingClientRect();
+					const letters =
+						top +
+						height / 2 +
+						Number.parseFloat(getComputedStyle(words).fontSize) / 2;
+					return foot.getBoundingClientRect().top >= letters
+						? []
+						: [`${foot.textContent} on ${words.textContent}`];
+				}),
+			);
+			expect(onWords, at).toEqual([]);
 			const apart = await placesOf();
 			await page.goto(`${url}#exp:${numberOf("first")}/v1`);
 			await expect(grid.locator(".dg-head"), at).toContainText(

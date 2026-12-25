@@ -11,14 +11,16 @@ import { useNow } from "../lib/clock";
 import { Live } from "../lib/pulse";
 import { CopyForAgent } from "./agent-ask";
 import {
+	afterFirstResult,
 	beforeFirstResult,
-	endedWithoutResult,
+	endedWords,
 	isBeforeFirstResult,
 	isBeforeFirstVersion,
 	isRecordingAt,
 	personsTurnIn,
 	recordedWordsOf,
 	recordingWordsOf,
+	stoppedByAgents,
 } from "./before-first-version";
 import { useAskFor } from "./more-cases";
 import { leftForJudgeIn, workIn } from "./now-doing";
@@ -141,14 +143,13 @@ function doneIn(experiment: OverviewExperiment): GoingOn | undefined {
 	};
 }
 
+/** There is always something to say, so that the line never leaves (runs-cases-waves#D36). */
 export function goingOnIn(
 	experiment: OverviewExperiment,
 	now: number,
-): GoingOn | undefined {
+): GoingOn {
 	const { phase, recorded, cases, playing } = experiment;
-	const isWithoutResult = isBeforeFirstResult(experiment);
-	if (phase !== "running")
-		return isWithoutResult ? endedWithoutResult(experiment) : undefined;
+	if (phase !== "running") return endedWords(experiment, waveDone(experiment));
 	const work = atWork(experiment);
 	if (work) return work;
 	const fresh = recorded - cases;
@@ -166,11 +167,14 @@ export function goingOnIn(
 					far: fresh ? `${fresh} new so far` : "none new yet",
 					clock: { says: "playing for", since: playing.since },
 				};
-	const turn = isWithoutResult ? personsTurnIn(experiment) : undefined;
-	const waits = turn ?? leftForJudge(experiment);
+	const waits = personsTurnIn(experiment) ?? leftForJudge(experiment);
 	if (waits) return waits;
-	if (isWithoutResult) return beforeFirstResult(experiment);
-	return experiment.stage?.halt ? undefined : doneIn(experiment);
+	if (isBeforeFirstResult(experiment)) return beforeFirstResult(experiment);
+	return (
+		stoppedByAgents(experiment) ??
+		doneIn(experiment) ??
+		afterFirstResult(experiment)
+	);
 }
 
 export const YourTurn = () => <span className="turn">Your turn</span>;
@@ -185,7 +189,7 @@ interface NowLineProps {
 }
 
 export const NowLine = (props: NowLineProps) =>
-	goingOnIn(props.experiment, Date.now())?.clock ? (
+	goingOnIn(props.experiment, Date.now()).clock ? (
 		<Ticking {...props} />
 	) : (
 		<GoingOnWords {...props} now={Date.now()} />
@@ -198,13 +202,11 @@ const Ticking = (props: NowLineProps) => (
 function GoingOnWords(props: NowLineProps & { now: number }) {
 	const { offered, shown } = props;
 	const goingOn = goingOnIn(props.experiment, props.now);
-	if (!goingOn && !offered) return null;
-	const { far = "", clock, isYourTurn, ask } = goingOn ?? {};
-	const spokenOf = goingOn?.version;
+	const { far, clock, isYourTurn, ask, version: spokenOf } = goingOn;
 	const other = offered ?? (shown && spokenOf !== shown ? spokenOf : undefined);
 	// said once, the way to it beside its count and its clock
 	const isAboutOther = other !== undefined && other === spokenOf;
-	const what = (isAboutOther && goingOn?.fromAnother) || goingOn?.what;
+	const what = (isAboutOther && goingOn.fromAnother) || goingOn.what;
 	return (
 		<p
 			className={`now-line${clock ? "" : isYourTurn ? " your-turn" : " rest"}`}
