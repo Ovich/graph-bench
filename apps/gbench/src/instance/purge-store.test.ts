@@ -16,7 +16,7 @@ import {
 } from "../calls/capture-fixture-files";
 import { CaptureIntake } from "../calls/capture-intake";
 import type { Records } from "../records";
-import { setupOf } from "../records/recorded-fixture";
+import { fileListing, setupOf } from "../records/recorded-fixture";
 import { purgeVerb } from "./purge-verb";
 
 /** A pid no live process has. */
@@ -165,7 +165,7 @@ test("T95 purge <graph>/thread:<id>: the store of that thread's runs goes, anoth
 	expect(storeHeld(raw)).toEqual(onlyE2);
 });
 
-test("T95 purge <graph>: its store goes, but a kept case's, said with the case that needs it", async () => {
+test("T95 purge <graph>: its store goes, but a kept case's, said with the case it fills", async () => {
 	const { raw, context } = twoRunsWithStore();
 	raw.run(
 		`INSERT INTO cases (name, graph_id, node, namespace, source_run, task_id, step, input, as_node, configurable, started_at, calls, added)
@@ -176,11 +176,11 @@ test("T95 purge <graph>: its store goes, but a kept case's, said with the case t
 	expect(purged.exit).toBe(EXIT.done);
 	expect(storeHeld(raw)).toEqual(onlyE2);
 	expect(purged.text).toContain(
-		"kept the store of 1 invocation (agent/r2): case kept-one still needs it",
+		"kept agent/r2 whole: it fills the case kept-one;",
 	);
 });
 
-test("final-walk: a thread's purge names the invocation it kept by its run's address, beside the case that needs it", async () => {
+test("final-walk: a thread's purge names what it kept by its run's address, beside the case it fills", async () => {
 	const { raw, context } = twoRunsWithStore();
 	raw.run(
 		`INSERT INTO cases (name, graph_id, node, namespace, source_run, task_id, step, input, as_node, configurable, started_at, calls, added)
@@ -189,9 +189,7 @@ test("final-walk: a thread's purge names the invocation it kept by its run's add
 	);
 	const purged = await purgeVerb(context, purgeRequest(["agent/thread:t2"]));
 	expect(purged.exit).toBe(EXIT.done);
-	expect(purged.text).toContain(
-		"kept the store of 1 invocation (agent/r2): case r5 still needs it",
-	);
+	expect(purged.text).toContain("kept agent/r2 whole: it fills the case r5;");
 });
 
 test("T95 purge (every graph's): every store goes", async () => {
@@ -381,7 +379,7 @@ function callerAndCalled() {
 		);
 	const purge = () =>
 		purgeVerb(context, purgeRequest([], { "older-than": "1d" }));
-	return { records, raw, purge, before, path: file(pid) };
+	return { records, raw, context, purge, before, path: file(pid) };
 }
 
 const filledBy = (records: Records, graph: string) =>
@@ -430,7 +428,7 @@ test("purge --older-than: a run that is not as old keeps the older one it called
 });
 
 test("purge --older-than: the calls and store of no run go by their own age, said, their lines too; what a kept run holds stays", async () => {
-	const { records, raw, purge, before, path } = callerAndCalled();
+	const { records, raw, purge, path } = callerAndCalled();
 	filledBy(records, "outer");
 	const purged = await purge();
 	expect(purged.text).toContain(
@@ -442,11 +440,88 @@ test("purge --older-than: the calls and store of no run go by their own age, sai
 	expect(readFileSync(path, "utf8")).not.toContain('"entry":"x1"');
 	expect(readFileSync(path, "utf8")).toContain('"entry":"n1"');
 
-	// a graph with no name, called inside a kept run: that run's, at retention too
+	// a graph with no name, called inside a kept run: that run's
 	raw.run("DELETE FROM runs WHERE run_id = 'n1'");
 	expect((await purge()).text).not.toContain("captured call of no run");
+});
+
+test("retention: the call of a graph with no name, called inside a kept run, stays with it", () => {
+	const { records, raw, before } = callerAndCalled();
+	raw.run("DELETE FROM runs WHERE run_id = 'n1'");
 	records.captured.removeStartedBefore(before(1));
+	expect(records.captured.ofRun("o1")).toHaveLength(1);
 	expect(records.captured.count()).toBe(1);
+});
+
+const EVERY_TARGET = [
+	"",
+	"outer",
+	"agent",
+	"outer/r9",
+	"agent/r9",
+	"outer/thread:t9",
+	"agent/thread:t9",
+];
+
+test.each(
+	["outer", "agent"].flatMap((filler) =>
+		EVERY_TARGET.map((target) => [filler, target] as const),
+	),
+)(
+	"a run of %s that fills a case stays whole under purge %s, with the run it called or that called it, and says so",
+	async (filler, target) => {
+		const { records, raw, context } = callerAndCalled();
+		filledBy(records, filler);
+		const beside = filler === "outer" ? "agent" : "outer";
+		const purged = await purgeVerb(
+			context,
+			purgeRequest(target ? [target] : []),
+		);
+		expect(purged.exit).toBe(EXIT.done);
+		expect(purged.text).toContain(
+			`kept ${filler}/r9 whole, with ${beside}/r9 (one called the other): it fills the case refund; while it does, only gbench purge --all deletes it`,
+		);
+		expect(purged.text).not.toContain("still needs it");
+		expect(purged.text).not.toContain("nothing captured");
+		expect(purged.text).not.toContain("(gbench purge outer)");
+		expect(purged.data).toMatchObject({
+			keptForCases: [
+				{ run: `${filler}/r9`, cases: ["refund"], beside: [`${beside}/r9`] },
+			],
+		});
+		expect(records.captured.ofRun("o1")).toHaveLength(1);
+		expect(storeHeld(raw).entries).toEqual(
+			expect.arrayContaining(["n1", "o1"]),
+		);
+		// what fills no case goes as asked
+		if (!target) {
+			expect(records.captured.count()).toBe(1);
+			expect(storeHeld(raw).entries).toEqual(["n1", "o1"]);
+		}
+	},
+);
+
+test("a kept run names the experiment that lists its case, and purge --all takes it as everything else", async () => {
+	const { records, context } = callerAndCalled();
+	filledBy(records, "agent");
+	const { file } = setupOf();
+	const { n } = records.experiments.add("warmer?", {
+		...setupOf(),
+		file: {
+			...file,
+			read: {
+				...fileListing(["refund"]).read,
+				workOn: { graph: "agent" },
+			},
+		},
+	});
+	records.experiments.state(n, "ended");
+	expect((await purgeVerb(context, purgeRequest(["agent/r9"]))).text).toContain(
+		`it fills the case refund of exp:${n};`,
+	);
+	await purgeVerb(context, purgeRequest([], { all: true, ok: "all of it" }));
+	expect(records.captured.count()).toBe(0);
+	expect(records.runs.countOf("agent")).toBe(0);
 });
 
 test("T95 purge <graph>: another graph's invocation that ran it inside stays whole, said", async () => {

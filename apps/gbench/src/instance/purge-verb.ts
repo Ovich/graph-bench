@@ -82,7 +82,11 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 	if (graphId === undefined) {
 		// T93: what the purged calls cost still counts, taken before they go
 		const spent = spendingOf(records)?.spent;
-		const purge = withWriters(records, Calls.captured.purgeAll(records));
+		const purge = withWriters(
+			records,
+			Calls.captured.purgeOfEveryGraph(records),
+		);
+		const kept = records.runsKeptForCases();
 		countPurged(records, spent);
 		records.reclaimSpace();
 		return answerOf(
@@ -91,11 +95,13 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 			purgedLines(
 				`purged ${plural(purge.calls, "captured call")} (every graph's)`,
 				purge,
+				kept,
 			),
 			["gbench"],
 			EXIT.done,
 			{
 				removed: purge.calls,
+				...(kept.length ? { keptForCases: kept } : {}),
 				files: {
 					...purge.files,
 					rewritten: purge.rewritten,
@@ -117,6 +123,11 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 			assistantIds: assistantIdsOf(context, graphId),
 		}),
 	);
+	const kept = records.runsKeptForCases(
+		records.runs
+			.list({ graphId, limit: Number.MAX_SAFE_INTEGER })
+			.map(({ runId }) => runId),
+	);
 	countPurged(records, spent);
 	records.reclaimSpace();
 	return answerOf(
@@ -125,12 +136,14 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 		purgedLines(
 			`purged ${plural(purge.calls, "captured call")} of ${graphId}`,
 			purge,
+			kept,
 		),
 		["gbench"],
 		EXIT.done,
 		{
 			removed: purge.calls,
 			graphId,
+			...(kept.length ? { keptForCases: kept } : {}),
 			files: {
 				...purge.files,
 				rewritten: purge.rewritten,
@@ -365,15 +378,17 @@ function purgedRuns(context: Parameters<VerbHandler>[0], typed: string) {
 	const { address, runIds } = addressed;
 	const spent = spendingOf(context.records)?.spent;
 	const purge = Calls.captured.purgeOfRuns(context.records, runIds);
+	const kept = context.records.runsKeptForCases(runIds);
 	countPurged(context.records, spent);
 	context.records.reclaimSpace();
 	return answerOf(
 		context,
 		"purge",
 		purge.calls === 0 && storeLines(purge.store).length === 0
-			? `nothing captured for ${address}`
+			? keptForCasesLines(kept).join("\n") || `nothing captured for ${address}`
 			: [
 					`purged ${plural(purge.calls, "captured call")} of ${address}`,
+					...keptForCasesLines(kept),
 					...rewrittenFileLines(purge),
 					...liveFileLines(purge),
 					...storeLines(purge.store),
@@ -383,9 +398,31 @@ function purgedRuns(context: Parameters<VerbHandler>[0], typed: string) {
 		{
 			removed: purge.calls,
 			address,
+			...(kept.length ? { keptForCases: kept } : {}),
 			files: { rewritten: purge.rewritten, leftLive: purge.leftLive },
 		},
 	);
+}
+
+type RunsKeptForCases = ReturnType<Records["runsKeptForCases"]>;
+
+/** How many runs kept for a case are named before the rest are counted. */
+const KEPT_RUNS_NAMED = 10;
+
+/** `kept intake_js/r5 whole, with profile_js/r1 (one called the other): it fills the case first-intake of exp:1; …`. */
+function keptForCasesLines(kept: RunsKeptForCases): string[] {
+	const more = kept.length - KEPT_RUNS_NAMED;
+	return [
+		...kept.slice(0, KEPT_RUNS_NAMED).map(({ run, cases, beside }) => {
+			const withIt = beside.length
+				? `, with ${beside.join(", ")} (${beside.length === 1 ? "one called the other" : "they ran in one call"})`
+				: "";
+			return `kept ${run} whole${withIt}: it fills the ${cases.length === 1 ? "case" : "cases"} ${cases.join(", ")}; while it does, only gbench purge --all deletes it`;
+		}),
+		...(more > 0
+			? [`kept ${plural(more, "more run")} whole, each filling a case`]
+			: []),
+	];
 }
 
 /** An ended process's files rewritten without the purged calls' lines (field-017#D3, T61). */
@@ -417,10 +454,15 @@ function sayUpgradeCopies({ records, notes }: Parameters<VerbHandler>[0]) {
 }
 
 /** What a purge removed, each kind on a line: the rows, the raw capture files, and the files it had to leave (D34d). */
-function purgedLines(rows: string, purge: CapturedPurge): string {
+function purgedLines(
+	rows: string,
+	purge: CapturedPurge,
+	keptForCases: RunsKeptForCases,
+): string {
 	const { removed, kept } = purge.files;
 	return [
 		rows,
+		...keptForCasesLines(keptForCases),
 		`removed ${plural(removed.length, "capture file")} from the capture folder`,
 		...kept.map(
 			(file) =>
@@ -437,6 +479,7 @@ function purgedLines(rows: string, purge: CapturedPurge): string {
  * the items no other one holds; their lines in the capture files; and what it kept, with who needs it.
  */
 function storeLines(store: StoreFilesPurge): string[] {
+	const { replayed } = store.kept;
 	return [
 		...(store.entries.length === 0
 			? []
@@ -452,10 +495,10 @@ function storeLines(store: StoreFilesPurge): string[] {
 			({ path, calls }) =>
 				`${calls} ${calls === 1 ? "invocation's" : "invocations'"} store lines stay in a running server's file of today (${path}) until retention removes it; they're out of the records now and won't come back`,
 		),
-		...(store.kept.entries === 0
+		...(replayed.entries === 0
 			? []
 			: [
-					`kept the store of ${plural(store.kept.entries, "invocation")}${store.kept.runs.length ? ` (${store.kept.runs.join(", ")})` : ""}: ${store.kept.neededBy.join(", ")} still ${store.kept.neededBy.length === 1 ? "needs" : "need"} it (a case its seed, an experiment its replays); it goes with them, by gbench purge exp:<n> or purge --all`,
+					`kept the store of ${plural(replayed.entries, "invocation")}: ${replayed.by.join(", ")} still ${replayed.by.length === 1 ? "needs" : "need"} it for ${replayed.by.length === 1 ? "its" : "their"} replays; it goes with them, by gbench purge exp:<n> or purge --all`,
 				]),
 		...store.kept.nestedIn.map(
 			({ graph, invocations, ran }) =>

@@ -40,7 +40,7 @@ To build the tarballs from a checkout instead, see [Building from source](#build
 
 ## What capture records
 
-Every run of your graphs is kept, with nothing to switch on: on this machine alone, under `~/.graph-bench/projects/<hash>/`. `gbench projects` says how much each project takes; `gbench purge --older-than 30d` removes the runs older than that, each by its own age, but those that fill a case of an experiment, and `gbench purge --all` everything.
+Every run of your graphs is kept, with nothing to switch on: on this machine alone, under `~/.graph-bench/projects/<hash>/`. `gbench projects` says how much each project takes; `gbench purge --older-than 30d` removes the runs older than that, each by its own age. A run that fills a case of an experiment stays whole under every purge, with its calls, the runs it called and the one that called it; `gbench purge --all` alone takes it, with everything else.
 
 By default the bench records nothing of your model calls: it reads what the Agent Server's API and streams give, which never carry a call's tools, `tool_choice`, thinking or effort. **Capture** is the opt-in that adds the exact calls. It is off until you run `gbench capture on` in your project's folder, which shows what it will write and asks yes or no first.
 

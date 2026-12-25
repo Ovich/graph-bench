@@ -6,6 +6,7 @@
 // deletes here (§5.2).
 import type { Database } from "bun:sqlite";
 import type { Blocks } from "./blocks";
+import { OUTERMOST_RUN } from "./runs-kept-for-cases";
 
 /** A run the purge removes: its records key and the server's run id, the key `Calls.captured.purgeOfRuns` takes. */
 export interface RunKey {
@@ -102,7 +103,7 @@ export function runsBefore(database: Database, cutoff: Date): RunsBefore {
 			[string]
 		>(
 			`SELECT graph_id AS graphId, name, run_id AS runId,
-				COALESCE((SELECT root.run_id FROM entries e JOIN entries root ON root.entry = e.root WHERE e.run_id = runs.run_id LIMIT 1), run_id) AS outermost,
+				${OUTERMOST_RUN} AS outermost,
 				COALESCE(ended_at, started_at) < ? AND status NOT IN ('pending', 'running') AS isOld,
 				EXISTS (SELECT 1 FROM cases WHERE cases.graph_id = runs.graph_id AND source_run = runs.name) AS fills
 			FROM runs`,

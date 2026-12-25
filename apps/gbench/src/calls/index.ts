@@ -38,6 +38,7 @@ export type { RootClosing, RootEnd, SeededRoot } from "./capture-intake";
 
 import {
 	purgeCapturedAll,
+	purgeCapturedOfEveryGraph,
 	purgeCapturedOfGraph,
 	purgeCapturedOfRuns,
 	purgeCapturedOlder,
@@ -158,6 +159,7 @@ export const Calls = {
 		/** A captured call's response as the message it carries. */
 		replyOf: capturedReplyOf,
 		purgeAll: purgeCapturedAll,
+		purgeOfEveryGraph: purgeCapturedOfEveryGraph,
 		purgeOfGraph: purgeCapturedOfGraph,
 		purgeOfRuns: purgeCapturedOfRuns,
 		purgeOlder: purgeCapturedOlder,

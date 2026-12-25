@@ -1,7 +1,12 @@
 // `gbench purge` on the captured calls (capture-hook#D14, #D24, D34d): the rows and the raw capture files they came from.
 import { existsSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
-import type { Records, StorePurge, StorePurgeScope } from "../records";
+import type {
+	PurgedCalls,
+	Records,
+	StorePurge,
+	StorePurgeScope,
+} from "../records";
 import {
 	callsHeldInCaptureFile,
 	dropCallsFromCaptureFile,
@@ -138,7 +143,7 @@ function rewriteEndedFiles(
 
 function purged(
 	records: Records,
-	of: { assistantIds: string[]; runIds: string[] } | undefined,
+	of: PurgedCalls | undefined,
 	scope: CaptureFilesScope,
 	isGone: (pid: number) => boolean,
 	storeScope?: StorePurgeScope,
@@ -303,7 +308,15 @@ export function purgeCapturedOlder(
 	};
 }
 
-/** Every captured call of the folder. */
+/** Every graph's captured calls, but those of a run that fills a case and of the runs it ran with. */
+export function purgeCapturedOfEveryGraph(
+	records: Records,
+	isGone: (pid: number) => boolean = pidIsGone,
+): CapturedPurge {
+	return purged(records, "every-graph", { kind: "every-file" }, isGone);
+}
+
+/** Every captured call of the folder, a case's too. */
 export function purgeCapturedAll(
 	records: Records,
 	isGone: (pid: number) => boolean = pidIsGone,
