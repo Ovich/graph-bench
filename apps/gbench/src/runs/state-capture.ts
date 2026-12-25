@@ -8,6 +8,7 @@ import {
 } from "@graph-bench/langgraph";
 import type { Records } from "../records";
 import { HISTORY_PAGE_STATES, HISTORY_PAGES_MOST } from "./consts";
+import { jsonOf } from "./given-values";
 
 interface RunRef {
 	graphId: string;
@@ -23,6 +24,14 @@ const isPayload = (data: unknown): data is Payload =>
 
 const stringList = (value: unknown): string[] =>
 	Array.isArray(value) ? value.map(String) : [];
+
+export function errorText(data: unknown): string {
+	// the JS server gives a task's error as JSON in a string, its kind under `name`
+	const parsed = typeof data === "string" && jsonOf(data);
+	if (parsed) return parsed.ok ? errorText(parsed.value) : String(data);
+	const { name, error = name, message } = isPayload(data) ? data : {};
+	return [error, message].filter(Boolean).join(": ") || JSON.stringify(data);
+}
 
 export function checkpointIdOf(config: unknown): string | undefined {
 	if (!isPayload(config) || !isPayload(config.configurable)) return undefined;
@@ -94,13 +103,13 @@ export class StreamedState {
 	}
 }
 
-/** The run's root checkpoints and task results from its thread's whole history (D1); kept where the stream gave them. */
+/** The run's root checkpoints and task results from its thread's whole history (D1), and its last failed task's error. */
 export async function captureThreadHistory(
 	records: Records,
 	server: ServerConnection,
 	run: RunRef,
 	now: () => string,
-): Promise<void> {
+): Promise<string | undefined> {
 	const states = await wholeHistory(server, run.threadId);
 	const ofRun = states.filter((state) => state.metadata?.run_id === run.runId);
 	const known = new Map(
@@ -116,6 +125,7 @@ export async function captureThreadHistory(
 		(state) => (state.checkpoint.checkpoint_ns ?? "") === "",
 	);
 	if (last) records.runs.update(run, { values: last.values });
+	return records.tasks.list(run).findLast(({ error }) => error)?.error;
 }
 
 /**
@@ -150,12 +160,7 @@ function takeHistoryTasks(
 			known.set(task.id, {});
 		}
 		if (ended && !known.get(task.id)?.endedAt) {
-			const error =
-				task.error === undefined || task.error === null
-					? undefined
-					: typeof task.error === "string"
-						? task.error
-						: JSON.stringify(task.error);
+			const error = task.error ? errorText(task.error) : undefined;
 			records.tasks.end(run, task.id, {
 				endedAt: at,
 				...(error ? { error } : {}),
