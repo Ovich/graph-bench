@@ -271,10 +271,12 @@ function spendingNow(records: RecordsReader): ProjectSpending | undefined {
 	const cap = capOf(records);
 	if (!cap) return undefined;
 	const spent = spentSince(records, cap.since);
+	const before = records.samples.spentBefore(cap.since);
 	const resetAt = records.meta.get(SPEND_RESET_KEY);
 	return {
 		cap,
 		spent,
+		...(before > 0 ? { before } : {}),
 		left: Math.max(0, cap.dollars - spent.total),
 		...(resetAt && resetAt > cap.since ? { countedFrom: resetAt } : {}),
 	};

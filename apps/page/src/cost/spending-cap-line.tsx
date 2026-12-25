@@ -11,6 +11,11 @@ export function spendingTitleOf(spending: ProjectSpending): string {
 	return [
 		`Spent ${dollarsOf(spent.total)} of the project's ${budgetOf(cap.dollars)} budget, ${dollarsOf(spending.left)} left, ${spendKeptWordsOf(spending)}.`,
 		`Experiments ${dollarsOf(spent.experiments)} · labs ${dollarsOf(spent.labs)} · recordings ${dollarsOf(spent.recordings)}`,
+		...(spending.before
+			? [
+					`Experiments cost ${dollarsOf(spending.before)} more before this budget was set: in their own cost, not in this one.`,
+				]
+			: []),
 		`Set in the person's words: "${cap.ok}"`,
 	].join("\n");
 }

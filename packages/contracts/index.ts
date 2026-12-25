@@ -369,6 +369,8 @@ export interface ProjectSpending {
 		/** Runs `gbench run` started. */
 		recordings: number;
 	};
+	/** What experiments' replays had cost before a cap was first set: in their own cost, in no count of the cap; absent at $0. */
+	before?: number;
 	/** The cap less what is spent; 0 at most. */
 	left: number;
 	/** When `gbench purge --all` last counted the spend from nothing again, after the cap's `since`; absent while none did. */

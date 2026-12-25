@@ -471,7 +471,7 @@ export function VersionsPanel(props: {
 					<>
 						<span>{countOf(tried, "version")}</span>
 						<span>{casesWordsOf(experiment)}</span>
-						<span title="Cost of the replays">
+						<span title="What all replays of this experiment cost, those before the project had a budget too">
 							{dollarsOf(experiment.spent)}
 						</span>
 					</>
