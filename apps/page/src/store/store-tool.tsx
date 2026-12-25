@@ -1,7 +1,13 @@
 // The Store view (store-capture §5): every store operation of the range, run by run in the order they ran; or, by item,
 // everything the runs touched, as `namespace › key`, what they did to it against what it was before them, each opened with
 // every operation on it across the runs.
-import type { RangeRun, RangeStore } from "@graph-bench/contracts";
+import {
+	itemAddressOf,
+	type RangeRun,
+	type RangeStore,
+	type RangeStoreTotals,
+	type StoreKind,
+} from "@graph-bench/contracts";
 import { useMemo, useState } from "react";
 import type { CallPlace } from "../calls";
 import { countOf } from "../lib/amount-words";
@@ -27,7 +33,6 @@ import {
 } from "./store-lines";
 import { AcrossRunsPane, OperationPane } from "./store-pane";
 import {
-	itemAddressOf,
 	itemsOf,
 	kindCountsOf,
 	namespaceWords,
@@ -36,7 +41,6 @@ import {
 	type RowWords,
 	rowWordsOf,
 	SEARCHED_OUTSIDE_WORDS,
-	type StoreKind,
 	type StoreRow,
 	seedWordsOf,
 	sharedSegmentsOf,
@@ -149,6 +153,7 @@ export function StoreTool(props: {
 	/** How many reads each namespace shows; none, folded. */
 	const [readsShown, setReadsShown] = useState<Record<string, number>>({});
 	const isByItem = order === "item";
+	const totals = answer?.totals;
 	const runs = useMemo(
 		() =>
 			answer?.runs.map((run) =>
@@ -211,14 +216,30 @@ export function StoreTool(props: {
 			place={place}
 			runs={listed}
 			problem={props.range.problem}
-			totals={isByItem ? undefined : answer?.totals}
+			totals={isByItem ? undefined : totals}
 			readsAll={isByItem}
-			facts={answer && <StoreFacts views={views} />}
+			facts={
+				totals && (
+					<StoreFacts
+						totals={totals}
+						only={totals.runs === 1 ? views[0] : undefined}
+					/>
+				)
+			}
 			extra={
 				<>
 					<KindChips
 						lead={isByItem ? "items" : "operations"}
-						kinds={kindCountsOf(rows.map(kindOf))}
+						kinds={kindCountsOf(
+							isByItem
+								? Object.fromEntries(
+										[...Map.groupBy(rows, kindOf)].map(([kind, of]) => [
+											kind,
+											of.length,
+										]),
+									)
+								: (totals?.kinds ?? {}),
+						)}
 						pressed={kinds}
 						onToggle={(kind) =>
 							setKinds((held) => {
@@ -316,10 +337,9 @@ export function StoreTool(props: {
 const wordsText = (words: RowWords) =>
 	[words.mark, words.text, words.rest].filter(Boolean).join(" ");
 
-function StoreFacts(props: { views: RangeStore[] }) {
-	const { views } = props;
-	const counts = storeCountsOf(views);
-	const only = views.length === 1 ? views[0] : undefined;
+function StoreFacts(props: { totals: RangeStoreTotals; only?: RangeStore }) {
+	const { totals, only } = props;
+	const counts = storeCountsOf(totals);
 	return (
 		<>
 			<Fact
@@ -333,17 +353,17 @@ function StoreFacts(props: { views: RangeStore[] }) {
 				label={`${counts.operations === 1 ? "operation" : "operations"}${counts.opKinds ? `: ${counts.opKinds}` : ""}`}
 				testId="store-operations"
 			/>
-			{counts.misses > 0 && (
+			{totals.misses > 0 && (
 				<Fact
 					tone="warn"
-					value={counts.misses}
-					label={counts.misses === 1 ? "miss" : "misses"}
+					value={totals.misses}
+					label={totals.misses === 1 ? "miss" : "misses"}
 					title="read outside the seed: on replay, nothing is there to find"
 				/>
 			)}
-			{counts.searchedOutside > 0 && (
+			{totals.searchedOutside > 0 && (
 				<Fact
-					value={counts.searchedOutside}
+					value={totals.searchedOutside}
 					label="searched outside the seed"
 					title={SEARCHED_OUTSIDE_WORDS}
 					testId="store-searched-outside"

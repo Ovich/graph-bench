@@ -2,13 +2,13 @@
 // the filter goes through every row read, of all runs, and says how many it leaves of how many; a run none of whose rows
 // it leaves goes. A view says what its rows are and what the pane shows of one.
 import type { RangeRun, RangeTotals } from "@graph-bench/contracts";
-import { type ReactNode, useEffect, useState } from "react";
-import { countOf } from "../lib/amount-words";
+import { type ReactNode, useState } from "react";
 import { Loading } from "../lib/loading";
-import { ToolPage } from "../lib/tool-page";
+import { matchesFilter, ToolPage } from "../lib/tool-page";
 import { runKeyOf, threadWordOf } from "./run-divider";
 import type { ListedRun } from "./run-rows";
 import type { RunsPlace } from "./runs-place";
+import { useReadsOn } from "./use-reads-on";
 
 /** What the pane holds: a row, or a run itself. */
 type Opened<Row> = { row: Row } | { run: Pick<RangeRun, "graphId" | "name"> };
@@ -34,8 +34,6 @@ export function RunsTool<
 	problem?: string;
 	totals?: RangeTotals;
 	facts: ReactNode;
-	/** The facts are of the whole range, whatever part of it is read. */
-	isOfAll?: boolean;
 	/** The view's own narrowing: chips, a node. */
 	extra?: ReactNode;
 	/** The view asks for every run of the range, narrowed or not. */
@@ -77,38 +75,24 @@ export function RunsTool<
 		const wanted = filter.trim();
 		if (!wanted && !props.isNarrowed) return runs;
 		return runs.flatMap((listed) => {
-			// a run named whole is asked for with all it holds
-			const text = isNamed(listed.run, wanted) ? "" : wanted;
-			const rows = listed.rows.filter((row) => props.isShown(row, text));
-			return rows.length > 0 ? [{ ...listed, rows }] : [];
+			// what its own line says keeps it, with all it holds
+			const isSaid = isSaidOf(listed.run, wanted);
+			const rows = listed.rows.filter((row) =>
+				props.isShown(row, isSaid ? "" : wanted),
+			);
+			return rows.length > 0 || (isSaid && !props.isNarrowed)
+				? [{ ...listed, rows }]
+				: [];
 		});
 	};
 	const shown = leftBy(typed);
 	const isNarrowed = typed.trim() !== "" || props.isNarrowed;
-	// what is looked for may be in any part: they are read one after another, to the range's start
-	const { earlier, readsEarlier } = place;
-	const readsOn =
-		(isNarrowed || props.readsAll) &&
-		earlier !== undefined &&
-		!readsEarlier &&
-		!props.problem;
-	// biome-ignore lint/correctness/useExhaustiveDependencies: once for each part.
-	useEffect(() => {
-		if (readsOn) place.readEarlier?.();
-	}, [readsOn, earlier?.before]);
+	// what is looked for may be in any part
+	useReadsOn(place, (isNarrowed || !!props.readsAll) && !props.problem);
 	return (
 		<ToolPage<Opened<Row>>
 			name={props.name}
-			facts={
-				<>
-					{props.facts}
-					{earlier && runs && !props.isOfAll && (
-						<span className="fact" data-testid="facts-so-far">
-							of the {countOf(runs.length, "run")} read so far
-						</span>
-					)}
-				</>
-			}
+			facts={props.facts}
 			placeholder={`Filter ${props.noun}s`}
 			onFilter={setTyped}
 			extra={
@@ -172,7 +156,7 @@ export function RunsTool<
 						{props.children(
 							shown,
 							opened && openKeyOf(opened),
-							shown.length === 0 && runs.length > 0 && !earlier && (
+							shown.length === 0 && runs.length > 0 && !place.earlier && (
 								<div className="dt-none" data-testid={`${props.name}-no-match`}>
 									No {props.noun} matches{" "}
 									{typed.trim() ? <b>{typed}</b> : "this filter"}.{" "}
@@ -204,8 +188,10 @@ export function RunsTool<
 	);
 }
 
-const isNamed = (run: RangeRun | undefined, wanted: string): boolean =>
-	run !== undefined && [run.name, run.address].includes(wanted);
+const isSaidOf = (run: RangeRun | undefined, wanted: string): boolean =>
+	run !== undefined &&
+	wanted !== "" &&
+	matchesFilter(wanted, run.address, run.threadId);
 
 const rowsIn = (runs: ListedRows<unknown>[]): number =>
 	runs.reduce((sum, { rows }) => sum + rows.length, 0);

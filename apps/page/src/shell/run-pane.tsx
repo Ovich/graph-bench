@@ -1,6 +1,10 @@
 // A run opened in the pane: how it went, what it waits on, the input it was given and what it gave back, whole.
 import type { RunDetail } from "@graph-bench/contracts";
-import { isFailedModelCall, shownStatusOf } from "@graph-bench/contracts";
+import {
+	isFailedModelCall,
+	isModelCall,
+	shownStatusOf,
+} from "@graph-bench/contracts";
 import type { ReactNode } from "react";
 import { type OpenRun, useRunCalls } from "../calls";
 import { useClientReading } from "../client";
@@ -43,6 +47,10 @@ export function RunPane(props: {
 			<SummaryStrip
 				run={run}
 				failedCalls={calls.rows.filter(isFailedModelCall)}
+				notPriced={
+					calls.rows.filter((row) => isModelCall(row) && row.cost == null)
+						.length
+				}
 				channelsChanged={
 					state?.runs.find((each) => each.run === run.name)?.changed
 				}

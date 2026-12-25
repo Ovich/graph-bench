@@ -59,6 +59,8 @@ export function keptOf<Made>(
 	if (held?.stamp === run.stamp) return held.made as Made;
 	const made = make();
 	views.set(view, { stamp: run.stamp, made });
+	// one that failed is made again when asked again
+	if (made instanceof Promise) made.catch(() => views.delete(view));
 	return made;
 }
 
@@ -385,6 +387,7 @@ class RangeReading {
 			...(error ? { error: error.split("\n")[0] } : {}),
 			...(outer.interrupt ? { interrupt: interruptOf(outer) } : {}),
 			calls: 0,
+			callsFrom: Calls.from(outer),
 			cost: null,
 			notPriced: 0,
 			nested: nested.map((each) => ({
@@ -457,7 +460,10 @@ class RangeReading {
 			const run = {
 				...each.run,
 				calls: cache.calls.length,
-				cost: cache.cost,
+				cost:
+					cache.calls.length || each.run.callsFrom === "stream"
+						? cache.cost
+						: null,
 				notPriced: cache.calls.filter(({ cost }) => cost.cost === null).length,
 				stamp: "",
 			};

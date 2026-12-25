@@ -5,7 +5,7 @@ import type {
 	InstanceState,
 	RangeGraph,
 } from "@graph-bench/contracts";
-import { useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { countOf } from "../lib/amount-words";
 import { useDismiss } from "../lib/dismiss";
 import { UnderscoreBreaks } from "../lib/underscore-breaks";
@@ -26,17 +26,30 @@ export function GraphsFilter(props: {
 	/** Those kept; none, every graph. */
 	kept: string[];
 	onKept: (graphIds: string[]) => void;
+	isOpen: boolean;
+	onOpen: (isOpen: boolean) => void;
 }) {
-	const { ran, kept } = props;
-	const [open, setOpen] = useState(false);
+	const { ran, kept, isOpen, onOpen } = props;
 	const root = useRef<HTMLDivElement>(null);
-	useDismiss(open, root, () => setOpen(false));
-	// one kept that did not run in this time stays in sight: it is why nothing is listed
+	const first = useRef<HTMLButtonElement>(null);
+	useDismiss(isOpen, root, () => onOpen(false));
+	useEffect(() => {
+		if (isOpen) first.current?.focus();
+	}, [isOpen]);
+	// after those that ran, the others: one of them kept is why nothing is listed
+	const others = [
+		...new Set([
+			...kept,
+			...graphsShown(props.state).map(({ graph_id }) => graph_id),
+		]),
+	].filter((id) => !ran?.some(({ graphId }) => graphId === id));
 	const listed: RangeGraph[] = [
 		...(ran ?? []),
-		...kept
-			.filter((id) => !ran?.some(({ graphId }) => graphId === id))
-			.map((graphId) => ({ graphId, runs: 0, nested: 0 })),
+		...(ran ? others : kept).map((graphId) => ({
+			graphId,
+			runs: 0,
+			nested: 0,
+		})),
 	];
 	const toggle = (graphId: string) =>
 		props.onKept(
@@ -50,14 +63,14 @@ export function GraphsFilter(props: {
 				type="button"
 				className="pick-b"
 				aria-haspopup="dialog"
-				aria-expanded={open}
+				aria-expanded={isOpen}
 				title={
 					kept.length
 						? `only the runs of ${kept.join(", ")}, or that called one`
 						: "the runs of every graph; press to keep some"
 				}
 				data-testid="graphs-filter"
-				onClick={() => setOpen((was) => !was)}
+				onClick={() => onOpen(!isOpen)}
 			>
 				<b className={kept.length ? undefined : "all"}>
 					{kept.length === 0
@@ -68,7 +81,7 @@ export function GraphsFilter(props: {
 				</b>{" "}
 				<span aria-hidden="true">▾</span>
 			</button>
-			{open && (
+			{isOpen && (
 				<div
 					className="pick-menu graphs-menu"
 					role="dialog"
@@ -77,6 +90,7 @@ export function GraphsFilter(props: {
 				>
 					<button
 						type="button"
+						ref={first}
 						className={kept.length ? "pick-row" : "pick-row on"}
 						aria-pressed={kept.length === 0}
 						data-testid="graphs-all"
@@ -125,7 +139,7 @@ export function GraphLine(props: {
 			: undefined;
 	return (
 		<div
-			className="graphs-line"
+			className={ran.runs ? "graphs-line" : "graphs-line still"}
 			data-testid={`filter-graph-${ran.graphId}`}
 			title={graph && graphFactsOf(graph, props.state?.servers)}
 		>
@@ -153,11 +167,11 @@ export function GraphLine(props: {
 					className="graphs-runs"
 					title={
 						ran.nested
-							? `${ran.nested} of them called by another graph`
+							? `in ${ran.nested} of them another graph called it`
 							: undefined
 					}
 				>
-					{countOf(ran.runs, "run")}
+					{ran.runs ? countOf(ran.runs, "run") : "none in this time"}
 				</span>
 			</label>
 			<button

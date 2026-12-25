@@ -1,6 +1,7 @@
 // The top line: the time and the graphs shown, the views, and what is shown in figures: runs, model calls, cost, failed.
 import type { RangeTotals } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
+import { countOf } from "../lib/amount-words";
 import { useKeyboardTip } from "../lib/explained";
 import { releaseFocusAfterPointer } from "../lib/page-key";
 import { useTopLineEnd } from "../lib/top-line-end";
@@ -13,6 +14,8 @@ export function RunsHeader(props: {
 	onRange: (range: TimeRange) => void;
 	/** The graphs filter. */
 	graphs: ReactNode;
+	/** Those it keeps; none, every graph. */
+	kept: string[];
 	tool: PageTool;
 	onTool: (tool: PageTool) => void;
 	/** None while they are read. */
@@ -40,7 +43,11 @@ export function RunsHeader(props: {
 			</div>
 			<span className="grow" />
 			{props.totals && props.totals.runs > 0 && (
-				<RangeFacts totals={props.totals} onNext={props.onNext} />
+				<RangeFacts
+					totals={props.totals}
+					kept={props.kept}
+					onNext={props.onNext}
+				/>
 			)}
 			{topLineEnd}
 		</header>
@@ -82,10 +89,16 @@ function ToolTab(props: {
 /** What is shown, in figures; a figure not known says so. */
 function RangeFacts(props: {
 	totals: RangeTotals;
+	kept: string[];
 	onNext: (status: "failed" | "waiting") => void;
 }) {
-	const { totals, onNext } = props;
+	const { totals, kept, onNext } = props;
 	const cost = costWordsOf(totals);
+	// whole runs, those that called a graph kept among them: so are their calls and their cost
+	const withWords =
+		kept.length === 0
+			? ""
+			: ` with ${kept.length < 3 ? kept.join(" or ") : `one of ${kept.length} graphs`}`;
 	const fact = (of: string, figure: number, one: string, many: string) => (
 		<span className={`rf ${of}`}>
 			<b>{figure.toLocaleString("en-US")}</b> {figure === 1 ? one : many}
@@ -97,7 +110,7 @@ function RangeFacts(props: {
 			data-testid="range-facts"
 			data-component="range-facts"
 		>
-			{fact("runs", totals.runs, "run", "runs")}
+			{fact("runs", totals.runs, `run${withWords}`, `runs${withWords}`)}
 			{(["failed", "waiting"] as const).map(
 				(status) =>
 					totals[status] > 0 && (
@@ -116,7 +129,24 @@ function RangeFacts(props: {
 						</button>
 					),
 			)}
-			{fact("calls", totals.calls, "model call", "model calls")}
+			{totals.withoutCalls === 0 ? (
+				fact("calls", totals.calls, "model call", "model calls")
+			) : (
+				<span
+					className="rf calls"
+					title={`${countOf(totals.withoutCalls, "run")} whose calls were not kept: what they made and cost is not known`}
+				>
+					{totals.calls === 0 ? (
+						"no model call kept"
+					) : (
+						<>
+							<b>{totals.calls.toLocaleString("en-US")}</b>{" "}
+							{totals.calls === 1 ? "model call" : "model calls"} kept ·{" "}
+							{countOf(totals.withoutCalls, "run")} without
+						</>
+					)}
+				</span>
+			)}
 			<span className="rf cost" title={cost.title} data-testid="range-cost">
 				<b>{cost.shown}</b>
 			</span>

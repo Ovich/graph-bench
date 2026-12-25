@@ -31,7 +31,6 @@ import {
 import { localTimeOf } from "../lib/local-time";
 import { useBeat } from "../lib/pulse";
 import { TopLineEndGiven } from "../lib/top-line-end";
-import { NotRecordingBanner } from "../recording";
 import { openedKeyOf, type RangeReading, TODAY } from "../runs";
 import { StoreTool } from "../store";
 import { useThemeToggle } from "../theme";
@@ -73,7 +72,7 @@ import "./app-shell.css";
 import { Loading } from "../lib/loading";
 import { useRailFolded } from "./use-rail-folded";
 
-/** The page's frame: the rail (project, the Runs entry and its recording, Experiments), one header line (the time and the graphs shown, the tools, what is shown in figures), the tool, the foot (Activity, the address). */
+/** The page's frame: the rail (project, Runs, Experiments), one header line (the time and the graphs shown, the tools, what is shown in figures), the tool, the foot (Activity, the address). */
 export function AppShell() {
 	const liveSeq = useLiveSeq();
 	const { lastState, disconnected, silentMs, answeredAt, pollNow } =
@@ -305,6 +304,9 @@ export function AppShell() {
 		/>
 	);
 	const isRunsShown = page.shown !== undefined && !labPlace;
+	/** `g`: from graph to graph where one is drawn; elsewhere, which graphs' runs are shown. */
+	const isSwitching =
+		opened.place === "graphs" && (tool === "graph" || !isRunsShown);
 	return (
 		<TopLineEndGiven
 			value={lastState && <SpendingCapLine spending={lastState.spending} />}
@@ -324,9 +326,10 @@ export function AppShell() {
 					Skip to the content
 				</button>
 				<CellOverflow />
-				{opened.place === "graphs" && (
+				{isSwitching && (
 					<GraphSwitcher
 						graphs={graphs}
+						ran={runs.answer?.graphs.map(({ graphId }) => graphId) ?? []}
 						marks={page.marks}
 						notServed={notServed}
 						onGo={(graphId) => void goTo({ graphId })}
@@ -362,8 +365,16 @@ export function AppShell() {
 								marks={page.marks}
 								kept={asked.graphs}
 								onKept={(kept) => runs.ask({ ...asked, graphs: kept })}
+								isOpen={
+									opened.place === "filter" ||
+									(opened.place === "graphs" && !isSwitching)
+								}
+								onOpen={(isOpen) =>
+									isOpen ? opened.openFilter() : opened.close()
+								}
 							/>
 						}
+						kept={asked.graphs}
 						tool={tool}
 						onTool={(next) => {
 							// leaving State and Client drops the Client row State was opened from
@@ -380,10 +391,6 @@ export function AppShell() {
 					ref={content}
 					tabIndex={-1}
 				>
-					{/* a lab's sends are kept, recording or not */}
-					{lastState && !lastState.recording.on && !labPlace && (
-						<NotRecordingBanner keptBefore={lastState.runs.length > 0} />
-					)}
 					{!disconnected && silentMs >= SILENCE_SAID_AFTER_MS && (
 						<div className="banner" role="status" data-testid="silent-banner">
 							No answer from the bench for {Math.floor(silentMs / 60_000)} min:

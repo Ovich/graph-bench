@@ -20,7 +20,7 @@
 	grid-template-columns: var(--run-when, 54px) var(--run-name) max-content max-content minmax(
 			0,
 			1fr
-		) max-content var(--run-calls, 60px) 62px;
+		) max-content var(--run-calls, 60px) 72px;
 	align-items: center;
 	gap: 0 14px;
 	box-sizing: border-box;
@@ -139,7 +139,7 @@
 	.run-div {
 		grid-template-columns:
 			var(--run-when, 54px) fit-content(var(--run-name)) max-content
-			minmax(0, 1fr) max-content var(--run-calls, 54px) 62px;
+			minmax(0, 1fr) max-content var(--run-calls, 54px) 72px;
 		gap: 0 12px;
 	}
 	.run-div-by {
@@ -151,7 +151,7 @@
 	.run-div {
 		grid-template-columns:
 			var(--run-when, 54px) fit-content(var(--run-name)) minmax(0, 1fr)
-			max-content var(--run-calls, 54px) 62px;
+			max-content var(--run-calls, 54px) 72px;
 	}
 	.run-div-thread {
 		display: none;
@@ -161,7 +161,7 @@
 	.run-div {
 		grid-template-columns:
 			var(--run-when, 54px) minmax(0, max-content) minmax(0, 1fr)
-			max-content 58px;
+			max-content 72px;
 	}
 	.run-div-calls {
 		display: none;

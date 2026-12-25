@@ -59,9 +59,9 @@ addRun("intake", "r3", today(0.6), { calls: 1, status: "success", values: undefi
 			"aria-selected",
 			"true",
 		);
-		expect(await page.evaluate(() => location.hash)).toContain(
-			"intake/r1?tool=state",
-		);
+		await expect
+			.poll(() => page.evaluate(() => location.hash))
+			.toContain("intake/r1?tool=state");
 		expect(await page.evaluate(() => location.hash)).toContain(
 			"channel=answer&step=1&row=2",
 		);

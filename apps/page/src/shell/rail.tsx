@@ -12,7 +12,7 @@ import { countOf } from "../lib/amount-words";
 import { releaseFocusAfterPointer } from "../lib/page-key";
 import { Pulse } from "../lib/pulse";
 import { UnderscoreBreaks } from "../lib/underscore-breaks";
-import { RecordBar } from "../recording";
+import { RecorderErrors } from "../recording";
 import {
 	graphMarkOf,
 	graphMarkWordsOf,
@@ -47,7 +47,7 @@ export function Rail(props: {
 	agentAt?: PageAddress;
 	beat: number;
 }) {
-	/** Nothing read of the bench yet: no budget, recording or server is claimed before its answer (V2-10). */
+	/** Nothing read of the bench yet: no budget or server is claimed before its answer (V2-10). */
 	const reading = props.state === null;
 	const pulse = (
 		<Pulse beat={props.beat} off={props.disconnected} title={AGENT_HERE} />
@@ -130,13 +130,7 @@ export function Rail(props: {
 				{props.agentAt && !onExperiments && pulse}
 				{strongest && <i className={`rail-flag gmark ${strongest}`} />}
 			</button>
-			{/* the switch records the runs: it stands under them */}
-			{!reading && (
-				<RecordBar
-					recording={props.state?.recording}
-					disconnected={props.disconnected}
-				/>
-			)}
+			<RecorderErrors recording={props.state?.recording} />
 			{!reading &&
 				servers.length + (props.state?.notAttached ?? []).length === 0 &&
 				props.state?.langgraphConfig !== null && (

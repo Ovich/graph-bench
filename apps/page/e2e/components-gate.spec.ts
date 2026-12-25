@@ -29,7 +29,6 @@ const PLACES = {
 		"instance-switcher",
 		// "all-projects-link" is this home's index alone (T121): the gate runs with GBENCH_NO_HUB, so none; its link is
 		// pinned in rail-capture.test.tsx
-		"record-toggle",
 		"experiments-nav",
 		"SpendingCap",
 		"sources-status",

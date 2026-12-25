@@ -1,10 +1,13 @@
 // The Client's three lists as rows (one-design#D3, #D14): IN, OUT and the output, each row addressed as `show` addresses
 // it, and the one filter over their kinds, mismatches, text and payloads.
-import type {
-	ClientMatch,
-	ClientReading,
-	RangeClient,
-	RangeRun,
+import {
+	byOrder,
+	type ClientMatch,
+	type ClientReading,
+	isJoined,
+	placedOutOf,
+	type RangeClient,
+	type RangeRun,
 } from "@graph-bench/contracts";
 
 type ListName = "in" | "out" | "output";
@@ -140,53 +143,37 @@ export function eventsOfRun(
 		const ended = reading.endedAt
 			? (Date.parse(reading.endedAt) - from) / 1000
 			: Number.POSITIVE_INFINITY;
-		const lists = listsOf(reading, of);
-		// an event with no time stands after the one before it
-		let order = called ? later : Number.NEGATIVE_INFINITY;
-		const at = (row: ClientListRow, order: number) => {
-			const { atSeconds } = row;
-			return {
-				order,
-				row: {
-					...row,
-					id: row.address,
-					of: { graphId: of.graphId, name: of.name },
-					...(called && { calledGraph: of.graphId }),
-					...(atSeconds !== undefined && { atSeconds: atSeconds + later }),
-				} satisfies RangeEventRow,
-			};
-		};
+		const out = placedOutOf(run, reading);
+		const lists = listsOf(
+			{ ...reading, out: out.map(({ event }) => event) },
+			of,
+		);
+		const at = (row: ClientListRow, order: number) => ({
+			order,
+			row: {
+				...row,
+				id: row.address,
+				of: { graphId: of.graphId, name: of.name },
+				...(called && { calledGraph: of.graphId }),
+			} satisfies RangeEventRow,
+		});
 		return [
-			...lists.in.map((row) => at(row, order)),
-			...lists.out.map((row) => {
-				if (row.atSeconds !== undefined) order = row.atSeconds + later;
-				return at(row, order);
-			}),
+			...lists.in.map((row) =>
+				at(row, called ? later : Number.NEGATIVE_INFINITY),
+			),
+			...lists.out.map((row, n) => at(row, out[n]?.order ?? later)),
 			...(lists.output
 				? [at(lists.output, called ? ended : Number.POSITIVE_INFINITY)]
 				: []),
 		];
 	});
-	return placed
-		.sort((one, other) =>
-			one.order === other.order ? 0 : one.order - other.order,
-		)
-		.map(({ row }) => row);
+	return placed.sort(byOrder).map(({ row }) => row);
 }
 
 interface ClientFilter {
 	kinds: ReadonlySet<string>;
 	mismatchOnly: boolean;
 	query: string;
-}
-
-/** The kinds the OUT rows have, in the order each first appears, with how many rows. */
-export function kindCountsOf(
-	out: ClientListRow[],
-): { kind: string; count: number }[] {
-	const counts = new Map<string, number>();
-	for (const row of out) counts.set(row.kind, (counts.get(row.kind) ?? 0) + 1);
-	return [...counts].map(([kind, count]) => ({ kind, count }));
 }
 
 const payloadTextOf = (row: ClientListRow): string =>
@@ -217,35 +204,6 @@ export function changeTargetOf(payload: unknown): string {
 /** `+4.09s` from the run's start; "—" for an event that was replayed, with no arrival time. */
 export const offsetOf = (atSeconds: number | undefined): string =>
 	atSeconds === undefined ? "—" : `+${atSeconds.toFixed(2)}s`;
-
-/** A row of several events says when its first came, not its last: how long after it the next one came is not known. */
-export const isJoined = (row: ClientListRow): boolean =>
-	(row.fragments ?? 1) > 1 || row.repeats !== undefined;
-
-interface Silence<Row> {
-	row: Row;
-	seconds: number;
-}
-
-/**
- * The longest time with nothing received, when it is known: the times between single events are; after a joined row the
- * time is at most the distance to its first piece. While any such distance is longer, no longest is stated.
- */
-export function longestSilenceOf<Row extends ClientListRow>(
-	out: Row[],
-): Silence<Row> | undefined {
-	const timed = out.filter((row) => row.atSeconds !== undefined);
-	let known: Silence<Row> | undefined;
-	let unknown = 0;
-	for (const [index, row] of timed.entries()) {
-		const before = timed[index - 1];
-		if (!before) continue;
-		const seconds = (row.atSeconds ?? 0) - (before.atSeconds ?? 0);
-		if (isJoined(before)) unknown = Math.max(unknown, seconds);
-		else if (seconds > (known?.seconds ?? 0)) known = { row, seconds };
-	}
-	return known && known.seconds >= unknown ? known : undefined;
-}
 
 /** Each row's time since the one before it in the whole list; absent after a joined row, where it is not known. */
 export function sinceBeforeOf(out: ClientListRow[]): Map<string, number> {

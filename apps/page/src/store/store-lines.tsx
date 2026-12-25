@@ -1,6 +1,10 @@
 // The lines of the Store view's two lists: an operation of a run, in order; an item over every run that touched it, what
 // they wrote first, the reads folded after, by namespace (D1-1).
-import type { RangeRun } from "@graph-bench/contracts";
+import {
+	itemAddressOf,
+	type RangeRun,
+	type StoreKind,
+} from "@graph-bench/contracts";
 import { type ReactNode, useMemo } from "react";
 import { useWidth } from "../lib/clock";
 import { localTimeOf, wholeMomentOf } from "../lib/local-time";
@@ -12,7 +16,6 @@ import {
 	byItemOf,
 	type ItemRow,
 	isFirst,
-	itemAddressOf,
 	namespaceWords,
 	nodeWordsOf,
 	type OpRow,
@@ -21,7 +24,6 @@ import {
 	type RowWords,
 	rowWordsOf,
 	type StepMark,
-	type StoreKind,
 	type StoreRow,
 	type StoreRowOp,
 } from "./store-rows";

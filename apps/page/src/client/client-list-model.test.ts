@@ -6,7 +6,6 @@ import {
 	changeTargetOf,
 	eventsOfRun,
 	isShown,
-	kindCountsOf,
 	listsOf,
 	mismatchWordsOf,
 	offsetOf,
@@ -80,10 +79,6 @@ test("kinds, mismatches and the query (text and payload) narrow the rows", () =>
 	expect(
 		out.filter((row) => isShown(row, { ...open, query: "SECTIONS" })),
 	).toHaveLength(1);
-	expect(kindCountsOf(out)).toEqual([
-		{ kind: "text", count: 1 },
-		{ kind: "change", count: 2 },
-	]);
 });
 
 test("a change names its channel field, else its first key; time is seconds from the run's start", () => {

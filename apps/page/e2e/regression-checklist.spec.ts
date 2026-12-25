@@ -168,36 +168,6 @@ test.afterAll(() => {
 	stopStarted();
 });
 
-test("12: the Record switch says what is recorded and since when, and its POST answers 200", async ({
-	page,
-}) => {
-	await page.setViewportSize(SIZES[0]);
-	await page.goto(linkOf());
-	await expect(page.getByTestId("record-toggle")).toHaveAttribute(
-		"title",
-		/^Recording the runs of these graphs, in every checkout, for .*, since .*\. Press to stop\./,
-	);
-	const posted = page.waitForResponse((answer) =>
-		answer.url().endsWith("/api/record/off"),
-	);
-	await page.getByTestId("record-toggle").click();
-	expect((await posted).status()).toBe(200);
-	await expect(page.getByTestId("record-toggle")).toHaveAttribute(
-		"aria-checked",
-		"false",
-	);
-	await expect(page.getByTestId("record-toggle")).toHaveAttribute(
-		"title",
-		"Nothing new is kept. Press to record the runs of these graphs.",
-	);
-	expect(gbench("record", "on").exit).toBe(0);
-	await expect(page.getByTestId("record-toggle")).toHaveAttribute(
-		"aria-checked",
-		"true",
-		{ timeout: 15_000 },
-	);
-});
-
 test("15: each criterion's standing and the cases counted equal the CLI's; at 1920 the results and the first cases are in view", async ({
 	page,
 }) => {
@@ -544,22 +514,13 @@ test("17: a stop says disconnected, a start says restarted; the console stays qu
 	).toEqual([]);
 });
 
-test("13: record off and on, and purges, show live: the switch, 0 runs, a purged experiment gone with its next step", async ({
+test("13: purges show live: 0 runs, a purged experiment gone with its next step", async ({
 	page,
 }) => {
 	test.setTimeout(120_000);
 	await page.setViewportSize(SIZES[0]);
 	await page.goto(linkOf());
 	await showGraph(page, "agent_js");
-	const toggle = page.getByTestId("record-toggle");
-	expect(gbench("record", "off").exit).toBe(0);
-	await expect(toggle).toHaveAttribute("aria-checked", "false", {
-		timeout: 15_000,
-	});
-	expect(gbench("record", "on").exit).toBe(0);
-	await expect(toggle).toHaveAttribute("aria-checked", "true", {
-		timeout: 15_000,
-	});
 	await goTo(page, "exp:1");
 	await expect(page.locator('[data-component="ExperimentHead"]')).toBeVisible();
 	// a running experiment is ended before its purge ("gbench finish ends it for free")

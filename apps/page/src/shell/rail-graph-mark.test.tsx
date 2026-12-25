@@ -111,6 +111,7 @@ test("V3-1: the graph switcher (g) says a served graph's failed mark as the grap
 					lastRunFailed: true,
 				},
 			]}
+			ran={[]}
 			marks={{}}
 			notServed={new Set()}
 			onGo={() => {}}

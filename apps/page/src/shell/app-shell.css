@@ -137,32 +137,6 @@ body:has(.app) {
 	background: var(--line);
 	color: var(--ink);
 }
-.rail .recbar {
-	display: contents;
-}
-.rail .rectog {
-	margin-left: 4px;
-	height: 24px;
-	padding: 0 4px;
-	gap: 6px;
-	border-color: transparent;
-	border-radius: var(--r);
-	background: none;
-	color: var(--mute);
-	font: var(--t2) var(--sans);
-}
-.rail .rectog:hover {
-	background: var(--line);
-	border-color: transparent;
-}
-.rail .rectog.on {
-	color: var(--ink);
-	border-color: transparent;
-}
-.rail .rechookerr {
-	padding: 0 8px;
-	font: var(--t2) var(--sans);
-}
 .rail-x {
 	position: relative;
 	display: flex;
@@ -414,6 +388,10 @@ button.rf:hover {
 	min-width: 0;
 	overflow-wrap: break-word;
 	white-space: normal;
+}
+.graphs-line.still label,
+.graphs-line.still .graphs-runs {
+	color: var(--faint);
 }
 .graphs-says {
 	flex: 1;
@@ -808,12 +786,11 @@ button.cl:hover {
 	.rail-project .dot,
 	.rail-words,
 	.rail .c,
-	.rail .rect,
+	.rechookerr span,
 	.rail-checkouts,
 	.srvsum > span {
 		display: none;
 	}
-	.rail .rectog,
 	.rail-x {
 		justify-content: center;
 		padding: 0;

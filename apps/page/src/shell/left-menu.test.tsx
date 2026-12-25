@@ -56,17 +56,20 @@ const shop = [
 	server(2024, [graph("orders", 563), graph("settle", 208)], false),
 ];
 
-test("Runs is first, its Record switch and words under it, then Experiments and Call labs; no graph is a row of the menu", () => {
+test("Runs is first, the recorder's errors under it while there are some, then Experiments and Call labs; no graph is a row of the menu", () => {
 	const html = menuOf(
 		{
 			servers: shop,
-			recording: { on: true, since: new Date().toISOString() },
+			recording: {
+				on: true,
+				hookErrors: { count: 2, first: "a", last: "b" },
+			},
 		},
 		{ onRunsShown: true },
 	);
 	const placed = [
 		'data-testid="runs-entry"',
-		'data-component="record-toggle"',
+		'data-testid="hook-errors"',
 		'data-testid="experiments-entry"',
 		'data-testid="call-labs-entry"',
 		'data-testid="sources-line"',
@@ -127,7 +130,7 @@ test("a server whose recorder is an older build's has to be restarted: one plain
 	expect(html).toContain("restart the server: gbench record -- dev");
 });
 
-test("no hook errors, no 'no hooked app running', no store words: the app that doesn't run is said so", () => {
+test("no 'no hooked app running', no store words: the app that doesn't run is said so", () => {
 	const html = menuOf({
 		servers: [app([graph("orders", 3)])],
 		recording: {
@@ -144,7 +147,7 @@ test("no hook errors, no 'no hooked app running', no store words: the app that d
 	});
 	expect(sourcesOf(html)).toEqual(["dot off", "the app is not running"]);
 	const read = html.replace(/title="[^"]*"/g, "");
-	for (const word of ["hook", "rec 23", "store", "910"])
+	for (const word of ["hooked", "rec 23", "store capture"])
 		expect(read).not.toContain(word);
 	expect(html).toContain(
 		"910 errors came from an earlier version of the recorder, none since.",

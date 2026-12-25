@@ -10,6 +10,7 @@ import {
 	dollarsByKindText,
 	usageOfCall,
 } from "../cost";
+import type { Pause } from "../lib/work-slices";
 import type {
 	RecordsReader,
 	RunFacts as RunFactsOfRecords,
@@ -60,7 +61,7 @@ const facts = (context: CostContext, run: RunRow): RunFacts =>
 async function ofRuns(
 	records: RecordsReader,
 	heads: RunFactsOfRecords[],
-	pause: () => Promise<void> | undefined,
+	pause: Pause,
 ): Promise<(run: RunFactsOfRecords) => CacheRun> {
 	const calls = callsOfRuns(records, heads, usageOfCall);
 	await pause();

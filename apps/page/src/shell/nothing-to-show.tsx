@@ -4,6 +4,7 @@ import type { RangeAnswer } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
 import {
 	dayRangeOf,
+	isGoingOn,
 	rangeWordsOf,
 	type TimeRange,
 	threadWordOf,
@@ -50,7 +51,7 @@ export function NothingToShow(props: {
 			>
 				{props.hasGraphs
 					? "No run yet. Ask your agent to run your graph."
-					: "No graph is attached, so no run is recorded. Your agent attaches your graph; then runs are kept while Record is on."}
+					: "No run yet, and no graph is attached. Ask your agent to attach your graph and run it."}
 			</div>
 		);
 	if (asked.graphs.length > 0 || asked.thread)
@@ -73,7 +74,8 @@ export function NothingToShow(props: {
 	const day = newest && dayRangeOf(newest.from, now);
 	return (
 		<div className="empty" data-testid="nothing-in-range">
-			Nothing recorded {when}.
+			No run {when}.
+			{isGoingOn(asked.range) && " Ask your agent to run your graph."}
 			{newest && day && (
 				<>
 					{" "}

@@ -20,7 +20,8 @@ const htmlOf = (call?: string) =>
 	);
 
 test("L-6: the row of a call the nested run made says the run, its path led by that run's graph; the run's own call says none", () => {
-	const html = htmlOf();
+	// the list alone: the steps to choose from name the graph too
+	const html = htmlOf().replace(/<button.*?<\/button>/gs, "");
 	expect(html.match(/>in profile_reading\/r179</g)?.length).toBe(1);
 	expect(html.match(/title="profile_reading › gatherer/g)?.length).toBe(1);
 });

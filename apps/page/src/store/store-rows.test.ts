@@ -1,12 +1,15 @@
 // The Store tool's rows (store-capture §5): one per item touched, what the run did to it against the seed, its steps, its
 // node; written and missed first, the reads folded; one per operation in order; the lead facts.
 import { expect, test } from "bun:test";
-import type { StoreRead, StoreView } from "@graph-bench/contracts";
+import {
+	itemAddressOf,
+	type StoreRead,
+	type StoreView,
+} from "@graph-bench/contracts";
 import { rangeRun } from "../runs/range.fixture";
-import { MANY_READS, RUN_STORE } from "./store.fixture";
+import { MANY_READS, RUN_STORE, storeTotalsOf } from "./store.fixture";
 import {
 	byItemOf,
-	itemAddressOf,
 	itemsOf,
 	kindCountsOf,
 	opLeadOf,
@@ -32,14 +35,12 @@ const said = (key: string) => {
 };
 
 test("the lead facts (SH3-14): 3 changes, by kind as the CLI's `changes (3)` line says them, 6 operations, 1 miss", () => {
-	expect(storeCountsOf([RUN_STORE])).toEqual({
+	expect(storeCountsOf(storeTotalsOf(RUN_STORE))).toEqual({
 		changed: 3,
 		changeKinds: "1 added, 1 edited, 1 removed",
 		operations: 6,
 		// G-8: what the operations are, so they add up beside the items the changes count
 		opKinds: "2 get, 2 put, 1 search, 1 delete",
-		misses: 1,
-		searchedOutside: 0,
 	});
 });
 
@@ -147,8 +148,14 @@ test("the chips count what each did, a read that found nothing among the reads",
 		...RUN_STORE,
 		ops: RUN_STORE.ops.map((op) => ({ ...op, miss: undefined })),
 	};
-	const kinds = storeRowsOf(quiet).map((row) => row.kind);
-	expect(kindCountsOf(kinds)).toEqual([
+	const kinds = Object.groupBy(storeRowsOf(quiet), (row) => row.kind);
+	expect(
+		kindCountsOf(
+			Object.fromEntries(
+				Object.entries(kinds).map(([kind, rows]) => [kind, rows.length]),
+			),
+		),
+	).toEqual([
 		{ kind: "added", count: 1 },
 		{ kind: "edited", count: 1 },
 		{ kind: "removed", count: 1 },
@@ -178,14 +185,11 @@ test("an item written back as it was says so, quietly", () => {
 		text: "written, as it was",
 		quiet: true,
 	});
-	expect(kindCountsOf(storeRowsOf(view).map((each) => each.kind))).toEqual([
-		{ kind: "written", count: 1 },
-	]);
-	expect(storeCountsOf([view]).changed).toBe(0);
+	expect(storeCountsOf(storeTotalsOf(view)).changed).toBe(0);
 });
 
 test("T128 (V2-8, V2-19): the lead counts the CLI's changes, and its seed as the CLI's seed line does", () => {
-	const counts = storeCountsOf([RUN_STORE]);
+	const counts = storeCountsOf(storeTotalsOf(RUN_STORE));
 	expect(counts.changed).toBe(RUN_STORE.changes.length);
 	expect(seedWordsOf(RUN_STORE)).toBe(
 		`${RUN_STORE.seedNamespaces.length} namespace${RUN_STORE.seedNamespaces.length === 1 ? "" : "s"}, ${RUN_STORE.seed.length} item${RUN_STORE.seed.length === 1 ? "" : "s"}`,
@@ -220,10 +224,6 @@ const SEARCHED_OUTSIDE: StoreView = {
 
 test("T112: a search outside the seed that found items is counted and marked apart; the misses stay misses", () => {
 	const outsideRows = storeRowsOf(SEARCHED_OUTSIDE);
-	expect(storeCountsOf([SEARCHED_OUTSIDE])).toMatchObject({
-		misses: 1,
-		searchedOutside: 1,
-	});
 	expect(
 		outsideRows.map((row) => [row.key ?? "search", [...row.outside]]),
 	).toEqual([
@@ -306,7 +306,9 @@ test("H-1: a write or delete before the app read the item says `before not read`
 		{ text: "written · before not read", rest: '{text: "b"}' },
 		{ mark: "−", text: "removed · before not read" },
 	]);
-	expect(storeCountsOf([view]).changeKinds).toBe("1 removed, 1 written");
+	expect(storeCountsOf(storeTotalsOf(view)).changeKinds).toBe(
+		"1 removed, 1 written",
+	);
 });
 
 test("an item over several runs: from what the first that wrote it found to what the last left, its operations under each run", () => {

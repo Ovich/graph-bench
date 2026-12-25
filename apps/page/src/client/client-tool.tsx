@@ -1,12 +1,13 @@
 // The Client view: what the user's side gave each run of the range and received from it, and when. Run by run in the
 // order it happened, the input first and the output last, each event with its time and how long after the one before it
-// came; the strip is the clock of the run at the list's top with every event on it. A `change` says which state write it
+// came; the strip is the clock of a run listed alone, with every event on it. A `change` says which state write it
 // announces, or that there is none. An event opens beside the list, its payload whole. A kind is the app's own word, set
 // as code.
 import {
 	type ClientReading,
-	eventCountOf,
+	isJoined,
 	type RangeClient,
+	type RangeClientTotals,
 	type RangeRun,
 } from "@graph-bench/contracts";
 import { useMemo, useState } from "react";
@@ -19,12 +20,14 @@ import {
 	useWidth,
 } from "../lib/clock";
 import { copyText, JsonViewer } from "../lib/json-viewer";
+import { keep } from "../lib/kept";
 import { KindChips } from "../lib/kind-chips";
 import { Loading } from "../lib/loading";
 import { readJson } from "../lib/read-json";
 import { Fact, ToolRow } from "../lib/tool-page";
 import {
 	type ListedRun,
+	openedKeyOf,
 	type RangeReading,
 	RunRows,
 	type RunsPlace,
@@ -34,11 +37,8 @@ import {
 import {
 	type ClientListRow,
 	eventsOfRun,
-	isJoined,
 	isShown,
-	kindCountsOf,
 	listsOf,
-	longestSilenceOf,
 	mismatchWordsOf,
 	type RangeEventRow,
 	sinceBeforeOf,
@@ -85,7 +85,7 @@ function missingWordsOf(run: RangeRun, rows: RangeEventRow[]) {
 	const isOver = run.status === "success" || run.status === "cut";
 	const words = [
 		!has("in") && "input not recorded",
-		!rows.some(({ list }) => list === "out") && "no event of its own",
+		isOver && !rows.some(({ list }) => list === "out") && "no event of its own",
 		isOver && !has("output") && "output not recorded",
 	].filter(Boolean);
 	return words.length > 0 ? { words: words.join(", ") } : undefined;
@@ -143,16 +143,17 @@ export function ClientTool(props: {
 			),
 		[answer],
 	);
-	const out = useMemo(
-		() => outOf((runs ?? []).flatMap(({ rows }) => rows)),
-		[runs],
-	);
-	const mismatches = out.filter((row) => row.mismatch !== undefined);
-	const opened = runs
-		?.flatMap(({ rows }) => rows)
-		.find((row) => row.id === openedId);
+	const totals = answer?.totals;
+	const rows = useMemo(() => (runs ?? []).flatMap(({ rows }) => rows), [runs]);
+	const opened = rows.find((row) => row.id === openedId);
 	const open = (row: RangeEventRow) => setOpenedId(row.of, row.id);
 	const close = () => opened && setOpenedId(opened.of, undefined);
+	/** To an event, whatever part of the range its run is in. */
+	const goTo = (address: string) => {
+		const { graphId, name } = runOfEvent(address);
+		keep(openedKeyOf("client", graphId, name), address);
+		place.onGoTo({ graphId, run: name });
+	};
 	const { at } = place;
 	return (
 		<RunsTool<RangeEventRow, ListedEvents>
@@ -161,26 +162,29 @@ export function ClientTool(props: {
 			place={place}
 			runs={runs}
 			problem={props.range.problem}
-			totals={answer?.totals}
+			totals={totals}
 			facts={
-				runs && (
+				totals && (
 					<ClientFacts
-						runs={runs}
-						out={out}
-						mismatches={mismatches}
+						totals={totals}
 						mismatchOnly={mismatchOnly}
 						onMismatchOnly={() => {
 							setMismatchOnly(!mismatchOnly);
-							if (!mismatchOnly && mismatches[0]) open(mismatches[0]);
+							const first = rows.find((row) => row.mismatch !== undefined);
+							if (!mismatchOnly && first) open(first);
 						}}
-						onOpen={open}
+						onOpen={goTo}
 					/>
 				)
 			}
 			extra={
-				out.length > 0 && (
+				totals &&
+				totals.kinds.length > 0 && (
 					<KindChips
-						kinds={kindCountsOf(out)}
+						kinds={totals.kinds.map(({ kind, rows }) => ({
+							kind,
+							count: rows,
+						}))}
 						pressed={kinds}
 						onToggle={(kind) =>
 							setKinds((held) => {
@@ -229,12 +233,9 @@ export function ClientTool(props: {
 					opened={openedKey}
 					standsAtRow={
 						at &&
-						runs
-							?.flatMap(({ rows }) => rows)
-							.find(
-								(row) =>
-									row.calledGraph === at.graphId && row.of.name === at.run,
-							)?.id
+						rows.find(
+							(row) => row.calledGraph === at.graphId && row.of.name === at.run,
+						)?.id
 					}
 					onOpen={(row) => (row.id === openedKey ? close() : open(row))}
 					onOpenState={props.onOpenStateWrite}
@@ -262,63 +263,51 @@ const titleOf = (row: ClientListRow): string =>
 			? "Output"
 			: `Event ${row.number}`;
 
+/** What the runs' clients received together; of the whole range. */
 function ClientFacts(props: {
-	runs: ListedEvents[];
-	out: RangeEventRow[];
-	mismatches: RangeEventRow[];
+	totals: RangeClientTotals;
 	mismatchOnly: boolean;
 	onMismatchOnly: () => void;
-	onOpen: (row: RangeEventRow) => void;
+	onOpen: (address: string) => void;
 }) {
-	const { runs, out, mismatches } = props;
-	const most = <Of,>(all: Of[], secondsOf: (each: Of) => number) =>
-		all.reduce<Of | undefined>(
-			(held, each) =>
-				!held || secondsOf(each) > secondsOf(held) ? each : held,
-			undefined,
-		);
-	const firsts = runs.flatMap(
-		({ rows }) =>
-			outOf(rows).find(({ atSeconds }) => atSeconds !== undefined) ?? [],
-	);
-	const first = most(firsts, ({ atSeconds }) => atSeconds ?? 0);
-	const gap = most(
-		runs.flatMap(({ rows }) => longestSilenceOf(outOf(rows)) ?? []),
-		({ seconds }) => seconds,
-	);
-	const events = eventCountOf(out);
-	const changes = out.filter((row) => row.kind === "change").length;
+	const { totals, onOpen } = props;
+	const { events, changes, mismatches, slowestFirst, longestSilence } = totals;
+	const isOneRun = totals.runs === 1;
+	const rows = totals.kinds.reduce((sum, kind) => sum + kind.rows, 0);
+	const words = (n: number) => n.toLocaleString("en-US");
 	return (
 		<>
 			<Fact
 				lead
-				value={events.toLocaleString("en-US")}
-				label={`${events === 1 ? "event" : "events"} received${events === out.length ? "" : `, in ${out.length} rows`}`}
+				value={words(events)}
+				label={`${events === 1 ? "event" : "events"} received${events === rows ? "" : `, in ${words(rows)} rows`}`}
 			/>
-			{first?.atSeconds !== undefined &&
-				(firsts.length === 1 ? (
+			{slowestFirst &&
+				(isOneRun ? (
 					<Fact
-						value={clockWords(first.atSeconds * 1000)}
+						value={clockWords(slowestFirst.seconds * 1000)}
 						label="to the first"
 					/>
 				) : (
 					<span className="fact">
-						slowest first event <b>{clockWords(first.atSeconds * 1000)}</b>, in{" "}
-						<button type="button" onClick={() => props.onOpen(first)}>
-							{first.of.name}
+						slowest first event <b>{clockWords(slowestFirst.seconds * 1000)}</b>
+						, in{" "}
+						<button type="button" onClick={() => onOpen(slowestFirst.address)}>
+							{runOfEvent(slowestFirst.address).name}
 						</button>
 					</span>
 				))}
-			{gap && (
+			{longestSilence && (
 				<span className="fact">
-					longest silence <b>{clockWords(gap.seconds * 1000)}</b>, before{" "}
-					<button type="button" onClick={() => props.onOpen(gap.row)}>
-						event {gap.row.number}
-						{runs.length > 1 && ` of ${gap.row.of.name}`}
+					longest silence <b>{clockWords(longestSilence.seconds * 1000)}</b>,
+					before{" "}
+					<button type="button" onClick={() => onOpen(longestSilence.address)}>
+						event {longestSilence.n}
+						{!isOneRun && ` of ${runOfEvent(longestSilence.address).name}`}
 					</button>
 				</span>
 			)}
-			{mismatches.length > 0 ? (
+			{mismatches > 0 ? (
 				<span className="fact warn">
 					<button
 						type="button"
@@ -327,20 +316,26 @@ function ClientFacts(props: {
 						data-testid="client-mismatches"
 						onClick={props.onMismatchOnly}
 					>
-						{mismatches.length} of {countOf(changes, "change")} with no state
+						{words(mismatches)} of {countOf(changes, "change")} with no state
 						write{props.mismatchOnly ? ": shown alone" : ""}
 					</button>
 				</span>
 			) : (
 				changes > 0 && (
 					<Fact
-						value={changes}
+						value={words(changes)}
 						label={`${changes === 1 ? "change" : "changes"}, each with its state write`}
 					/>
 				)
 			)}
 		</>
 	);
+}
+
+/** The run of `intake/r812/client/out/3`. */
+function runOfEvent(address: string): { graphId: string; name: string } {
+	const [graphId = "", name = ""] = address.split("/");
+	return { graphId, name };
 }
 
 function EventList(props: {

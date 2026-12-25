@@ -204,6 +204,7 @@ export function useRunsPage(page: {
 			finding.current++;
 			show({ graphId, run: name });
 		},
+		onGoTo: (to) => arrive(to, asked),
 		onOpenRun: (run) => {
 			finding.current++;
 			if (run) show({ graphId: run.graphId, run: run.name, pane: "run" });

@@ -14,6 +14,7 @@ export const STANDS: RunsPlace = {
 	seenNew: new Set(),
 	showsDays: false,
 	onRun: () => {},
+	onGoTo: () => {},
 	onOpenRun: () => {},
 	onThread: () => {},
 	runPane: () => null,

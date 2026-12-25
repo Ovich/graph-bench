@@ -1,11 +1,7 @@
 // The Store tool and the pair page's store as first drawn: their facts and rows, the reads and the alike folded, nothing
 // opened before it is pressed.
 import { expect, test } from "bun:test";
-import type {
-	RangeAnswer,
-	RangeStore,
-	StoreView,
-} from "@graph-bench/contracts";
+import type { RangeAnswerOf, StoreView } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { STANDS } from "../calls/calls-tool.fixture";
 import { keep } from "../lib/kept";
@@ -15,6 +11,7 @@ import {
 	PAIR_ORIGINAL,
 	PAIR_VERSION,
 	RUN_STORE,
+	storeTotalsOf,
 } from "./store.fixture";
 import { StoreDiff } from "./store-diff";
 import { StoreTool } from "./store-tool";
@@ -22,8 +19,13 @@ import { StoreTool } from "./store-tool";
 /** The view over runs with these stores, one each, the oldest first; a run without one says why. */
 const toolOf = (...stores: (StoreView | string)[]) => {
 	const runs = stores.map((_, at) => rangeRun(at + 1));
+	const bare = rangeAnswer(runs, () => []);
 	const answer = {
-		...rangeAnswer(runs, () => []),
+		...bare,
+		totals: {
+			...bare.totals,
+			...storeTotalsOf(...stores.filter((store) => typeof store !== "string")),
+		},
 		rows: Object.fromEntries(
 			stores.flatMap((store, at) =>
 				typeof store === "string"
@@ -50,7 +52,7 @@ const toolOf = (...stores: (StoreView | string)[]) => {
 	return renderToStaticMarkup(
 		<StoreTool
 			place={STANDS}
-			range={{ answer: answer as unknown as RangeAnswer<RangeStore> }}
+			range={{ answer: answer as unknown as RangeAnswerOf<"store"> }}
 			liveSeq={0}
 			onOpenCall={() => undefined}
 		/>,

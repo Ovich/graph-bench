@@ -366,7 +366,7 @@ test("nothing today is said, the newest day with runs offered, gone to on a pres
 addRun("intake", "r2", daysAgo(3, 10));`);
 	await page.goto(url);
 	const nothing = page.getByTestId("nothing-in-range");
-	await expect(nothing).toContainText("Nothing recorded today.");
+	await expect(nothing).toContainText("No run today.");
 	await expect(nothing).toContainText("with 2 runs");
 	expect(await hashOf(page)).toBe("runs?tool=calls&when=today");
 	await expect(page.getByTestId("call-row")).toHaveCount(0);
@@ -514,4 +514,73 @@ records.experiments.add("Which plan is shorter?", {});`);
 	await page.goBack();
 	await expect(page.getByTestId("address-bar")).toContainText("intake/r2");
 	await expect.poll(() => hashOf(page)).toBe(run);
+});
+
+test("`g` lists the graphs of the time shown, then the others; one kept, the header says whose runs they are", async ({
+	page,
+}) => {
+	const { url } = benchOver(`addRun("settle", "r1", daysAgo(2, 9));
+addRun("intake", "r2", today(0.2), { calls: 2 });
+addRun("offer", "r3", today(0.4));
+addRun("intake", "r4", today(0.6), { calls: 2 });`);
+	await page.goto(url);
+	await expect(facts(page)).toContainText("3 runs");
+	await page.keyboard.press("g");
+	const menu = page.getByTestId("graphs-filter-menu");
+	await expect(menu).toBeVisible();
+	expect(
+		await menu
+			.locator('[data-testid^="filter-graph-"]')
+			.evaluateAll((lines) =>
+				lines.map((line) =>
+					line.getAttribute("data-testid")?.replace("filter-graph-", ""),
+				),
+			),
+	).toEqual(["intake", "offer", "settle"]);
+	await page.getByTestId("only-offer").click();
+	await page.keyboard.press("Escape");
+	await expect(menu).toHaveCount(0);
+	await expect(facts(page)).toContainText("1 run with offer");
+	// where one graph is drawn, it goes to another
+	await page.getByTestId("tool-tab-graph").click();
+	await page.keyboard.press("g");
+	await expect(page.getByTestId("graph-switcher")).toBeVisible();
+});
+
+test("the filter finds a run by its address and by its thread, with all it holds", async ({
+	page,
+}) => {
+	const { url } = benchOver(FORTY);
+	await page.goto(url);
+	await expect(facts(page)).toContainText("120 model calls");
+	await page.keyboard.press("/");
+	await page.keyboard.type("intake/r39");
+	await expect(page.getByTestId("call-row")).toHaveCount(3);
+	await expect(page.getByTestId("run-divider")).toHaveCount(1);
+	await page.keyboard.press("Control+a");
+	await page.keyboard.type("t10-0aa3");
+	await expect(page.getByTestId("run-divider")).toHaveCount(4);
+	await expect(page.getByTestId("filter-count")).toHaveText("12 of 120");
+});
+
+test("calls that were not kept are never a zero: the line says why, the header how many runs, the cost is not known", async ({
+	page,
+}) => {
+	const { url, seed } = benchOver(
+		`addRun("intake", "r1", today(0.3), { calls: 0, startedBy: "unknown" });`,
+	);
+	await page.goto(url);
+	const line = runLine(page, "intake/r1");
+	await expect(line).toContainText("no model call kept in its state");
+	await expect(line).not.toContainText(/0 calls|\$0|unknown/);
+	await expect(facts(page)).toContainText("no model call kept");
+	await expect(page.getByTestId("range-cost")).toHaveText("—");
+	// one that goes and has made none yet only goes
+	seed(
+		`addRun("intake", "r2", today(0.9), { calls: 0, status: "running" });addRun("intake", "r3", today(0.95), { calls: 2 });`,
+	);
+	await expect(facts(page)).toContainText("2 model calls kept · 1 run without");
+	const going = runLine(page, "intake/r2");
+	await expect(going).toContainText("running");
+	await expect(going).not.toContainText(/model call|0 calls|\$0/);
 });

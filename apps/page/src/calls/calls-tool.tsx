@@ -7,8 +7,11 @@ import {
 	isLiveRow,
 	isModelCall,
 	missingCostWordsOf,
+	noCallWordsOf,
+	type RangeCallsTotals,
 	type RangeRun,
 	type ServerCaptureState,
+	stepPathOf,
 } from "@graph-bench/contracts";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { countOf } from "../lib/amount-words";
@@ -23,16 +26,18 @@ import {
 import { ColumnDollars, decimalsOf } from "../lib/column-dollars";
 import { KindChips } from "../lib/kind-chips";
 import { NameCell, type NameColumn, useNameColumn } from "../lib/name-cell";
-import { NodeFilter } from "../lib/node-filter";
+import { NodeFilter, stepKeyOf } from "../lib/node-filter";
 import { Live } from "../lib/pulse";
 import { Fact, Key, matchesFilter, ToolRow } from "../lib/tool-page";
 import {
 	holderOf,
+	isAppStartedRun,
 	type ListedRun,
 	type RangeReading,
 	RunRows,
 	type RunsPlace,
 	RunsTool,
+	useNextOf,
 } from "../runs";
 import { captureOffWordsOf, notAllExactWordsOf } from "./capture-off-words";
 import { NestedRunLink, OpenedCallView } from "./opened-call";
@@ -40,24 +45,11 @@ import { stopCellWordsOf } from "./stop-words";
 import { useOpenedCall } from "./use-run-calls";
 import "./calls-tool.css";
 
-/** The node's path; a call that a run called by this one made, under that run's graph. */
-const pathOf = (row: Pick<CallRow, "path" | "node" | "nestedRun">) => [
-	...(row.nestedRun
-		? [row.nestedRun.slice(0, row.nestedRun.lastIndexOf("/"))]
-		: []),
-	...(row.path.length > 0 ? row.path : [row.node]),
-];
 const pathWordsOf = (row: Pick<CallRow, "path" | "node" | "nestedRun">) =>
-	pathOf(row).join(" › ");
+	stepPathOf(row).join(" › ");
 
 /** The calls of the trace: a custom row is no call, the run's custom events are Client's. */
 const isTraceCall = (row: CallRow): boolean => row.kind !== "custom";
-
-/** How many custom events the run's rows hold: a folded row holds its events. */
-const customEventsOf = (rows: CallRow[]): number =>
-	rows
-		.filter((row) => row.kind === "custom")
-		.reduce((sum, row) => sum + (row.events ?? 1), 0);
 
 const textsOf = (row: CallRow): string[] => [
 	row.number ?? "",
@@ -113,10 +105,16 @@ function placedOf(row: CallRow, run: RangeRun): Placed {
 	};
 }
 
-/** Where a run's calls are not all exact: how many are, and on hover what the others lack. */
-function captureSaysOf(rows: CallRow[], capture?: ServerCaptureState) {
+/** Where some of a run's calls could be exact and not all are: how many are, and on hover what the others lack. */
+function captureSaysOf(
+	run: RangeRun,
+	rows: CallRow[],
+	capture?: ServerCaptureState,
+) {
 	const counts = { exact: 0, stream: 0, state: 0 };
 	for (const row of rows) if (row.capture) counts[row.capture]++;
+	// with none exact, only the hook in the person's own app was to keep them
+	if (counts.exact === 0 && !isAppStartedRun(run)) return undefined;
 	const words = notAllExactWordsOf(counts);
 	return words && { words, title: captureOffWordsOf(counts, capture) };
 }
@@ -136,8 +134,8 @@ function listedOf(
 	const placed = rows.filter(isTraceCall).map((row) => placedOf(row, run));
 	const says =
 		placed.length === 0
-			? { words: nothing ?? "no model call" }
-			: captureSaysOf(rows, capture);
+			? { words: nothing ?? noCallWordsOf(run) }
+			: captureSaysOf(run, rows, capture);
 	const listed = {
 		run,
 		rows: placed,
@@ -187,25 +185,9 @@ export function CallsTool(props: {
 		() => (runs ?? []).flatMap(({ rows }) => rows),
 		[runs],
 	);
-	const customEvents = useMemo(
-		() => customEventsOf(Object.values(answer?.rows ?? {}).flat()),
-		[answer],
-	);
-	const models = useMemo(
-		() => [
-			...new Set(
-				placed.flatMap(({ row }) =>
-					isModelCall(row) && row.model ? [row.model] : [],
-				),
-			),
-		],
-		[placed],
-	);
-	const isOneGraph = new Set(placed.map(({ graphId }) => graphId)).size < 2;
-	const nodeOf = (each: Placed) =>
-		[...(isOneGraph ? [] : [each.graphId]), ...pathOf(each.row)].join("/");
-	const modelCount = placed.filter(({ row }) => isModelCall(row)).length;
-	const toolCount = placed.length - modelCount;
+	const totals = answer?.totals;
+	const nodeOf = ({ row, graphId }: Placed) =>
+		stepKeyOf({ graphId, path: stepPathOf(row) });
 
 	const { at } = place;
 	const opened = useOpenedCall(at?.graphId, at?.run, at?.call, props.liveSeq);
@@ -239,6 +221,10 @@ export function CallsTool(props: {
 		const [graphId, run, call] = partsOfAddress(key);
 		onOpen({ graphId, run, call });
 	};
+	const goToKey = (key: string) => {
+		const [graphId, run, call] = partsOfAddress(key);
+		place.onGoTo({ graphId, run, call });
+	};
 	return (
 		<RunsTool
 			name="calls"
@@ -246,28 +232,26 @@ export function CallsTool(props: {
 			place={place}
 			runs={runs}
 			problem={props.range.problem}
-			totals={answer?.totals}
+			totals={totals}
 			facts={
-				answer && (
+				totals && (
 					<CallsFacts
+						totals={totals}
 						placed={placed}
-						nodeOf={nodeOf}
-						all={place.earlier && answer.totals.calls}
-						models={models}
+						place={place}
 						opened={openedKey}
-						customEvents={customEvents}
 						onOpenClient={props.onOpenClient}
-						onOpen={openKey}
+						onOpen={goToKey}
 					/>
 				)
 			}
 			extra={
 				<>
-					{toolCount > 0 && (
+					{totals && totals.tools > 0 && (
 						<KindChips
 							kinds={[
-								{ kind: "model", count: modelCount },
-								{ kind: "tool", count: toolCount },
+								{ kind: "model", count: totals.calls },
+								{ kind: "tool", count: totals.tools },
 							]}
 							pressed={kinds}
 							onToggle={(kind) =>
@@ -279,7 +263,11 @@ export function CallsTool(props: {
 							}
 						/>
 					)}
-					<NodeFilter nodes={placed.map(nodeOf)} node={node} onNode={setNode} />
+					<NodeFilter
+						steps={totals?.steps ?? []}
+						node={node}
+						onNode={setNode}
+					/>
 				</>
 			}
 			isNarrowed={kinds.size > 0 || node !== undefined}
@@ -321,7 +309,7 @@ export function CallsTool(props: {
 					none={none}
 					decimals={decimalsOf(placed.map(({ row }) => row.cost))}
 					hasFailed={placed.some(({ row }) => row.state === "failed")}
-					withModel={models.length > 1}
+					withModel={(totals?.models.length ?? 0) > 1}
 					opened={openKeyShown}
 					standsAtRow={within?.[0]?.key}
 					onOpen={(key) => (key ? openKey(key) : onOpen(undefined))}
@@ -377,78 +365,59 @@ export function CallTitle(props: {
 	);
 }
 
-/** The view's line: what is not the same from call to call, and what went wrong, named. The range's counts and cost are the top line's. */
+/** The view's line: what is not the same from call to call, and what went wrong, named; of the whole range. */
 function CallsFacts(props: {
+	totals: RangeCallsTotals;
 	placed: Placed[];
-	nodeOf: (each: Placed) => string;
-	/** The range's model calls, where not all of them are read. */
-	all?: number;
-	models: string[];
+	place: RunsPlace;
 	opened?: string;
-	customEvents: number;
 	onOpenClient?: () => void;
 	onOpen: (key: string) => void;
 }) {
-	const model = props.placed.filter(({ row }) => isModelCall(row));
-	const failed = props.placed.filter(({ row }) => row.state === "failed");
-	const cut = model.filter(({ row }) => row.stopAbnormal);
-	const live = props.placed.filter(({ row }) => isLiveRow(row));
-	const longest = model.reduce<Placed | undefined>(
-		(held, each) =>
-			(each.row.tookMs ?? 0) > (held?.row.tookMs ?? 0) ? each : held,
-		undefined,
-	);
-	const nodes = new Set(model.map(props.nodeOf)).size;
+	const { totals, placed, onOpen } = props;
+	const { longest, models, cut, customEvents } = totals;
 	const words = (n: number) => n.toLocaleString("en-US");
-	if (props.placed.length === 0) return <Fact value={0} label="calls" lead />;
+	const link = { place: props.place, opened: props.opened, onOpen };
+	if (totals.rows === 0) return <Fact value={0} label="calls" lead />;
 	return (
 		<>
 			<Fact
 				lead
-				value={
-					props.all && props.all > model.length
-						? `${words(model.length)} of ${words(props.all)}`
-						: words(model.length)
-				}
-				label={`${model.length === 1 ? "model call" : "model calls"} in ${countOf(nodes, "step")}`}
+				value={words(totals.calls)}
+				label={`${totals.calls === 1 ? "model call" : "model calls"} in ${countOf(totals.steps.length, "step")}`}
 			/>
-			{live.length > 0 && <Fact value={live.length} label="running now" />}
+			{totals.live > 0 && <Fact value={totals.live} label="running now" />}
 			<FactLink
+				{...link}
 				tone="err"
-				calls={failed}
-				words={`${words(failed.length)} failed`}
-				opened={props.opened}
-				onOpen={props.onOpen}
+				all={totals.failedCalls}
+				calls={placed.filter(({ row }) => row.state === "failed")}
+				words={`${words(totals.failedCalls)} failed`}
 			/>
 			<FactLink
+				{...link}
 				tone="warn"
-				calls={cut}
-				words={`${words(cut.length)} cut by ${[...new Set(cut.map(({ row }) => row.stopReason))].join(", ")}`}
-				opened={props.opened}
-				onOpen={props.onOpen}
+				all={cut.calls}
+				calls={placed.filter(({ row }) => isModelCall(row) && row.stopAbnormal)}
+				words={`${words(cut.calls)} cut by ${cut.reasons.join(", ")}`}
 			/>
-			{longest?.row.number &&
-				longest.row.tookMs !== undefined &&
-				model.length > 1 && (
-					<span className="fact">
-						longest{" "}
-						<button
-							type="button"
-							title={longest.key}
-							onClick={() => props.onOpen(longest.key)}
-						>
-							{longest.row.node}
-						</button>{" "}
-						<b>{clockWords(longest.row.tookMs)}</b>
-					</span>
-				)}
-			{props.models.length === 1 && (
-				<Fact
-					value={modelShort(props.models[0] as string)}
-					label="throughout"
-				/>
+			{longest && totals.calls > 1 && (
+				<span className="fact">
+					longest{" "}
+					<button
+						type="button"
+						title={longest.address}
+						onClick={() => onOpen(longest.address)}
+					>
+						{longest.node}
+					</button>{" "}
+					<b>{clockWords(longest.tookMs)}</b>
+				</span>
 			)}
-			{props.customEvents > 0 && props.onOpenClient && (
+			{models.length === 1 && (
+				<Fact value={modelShort(models[0] as string)} label="throughout" />
+			)}
+			{customEvents > 0 && props.onOpenClient && (
 				<span className="fact">
 					<button
 						type="button"
@@ -456,7 +425,8 @@ function CallsFacts(props: {
 						title="the graph's custom stream events are in Client"
 						onClick={props.onOpenClient}
 					>
-						{countOf(props.customEvents, "custom event")}
+						{words(customEvents)} custom{" "}
+						{customEvents === 1 ? "event" : "events"}
 					</button>
 				</span>
 			)}
@@ -464,26 +434,36 @@ function CallsFacts(props: {
 	);
 }
 
-/** A count of calls that opens them: the first, then at each press the next. */
+/** A count of calls that opens them: the first, then at each press the next, whatever part of the range it is in. */
 function FactLink(props: {
+	place: RunsPlace;
 	tone: "err" | "warn";
+	/** Those read, of `all`. */
 	calls: Placed[];
+	all: number;
 	words: string;
 	opened?: string;
 	onOpen: (key: string) => void;
 }) {
 	const keys = props.calls.filter(isOpenable).map(keyOf);
-	if (props.calls.length === 0) return null;
-	const next = keys[(keys.indexOf(props.opened ?? "") + 1) % keys.length];
+	const { toNext, isReading } = useNextOf(
+		props.place,
+		keys,
+		props.all,
+		props.opened,
+		props.onOpen,
+	);
+	if (props.all === 0) return null;
 	return (
 		<span className={`fact ${props.tone}`}>
 			<button
 				type="button"
-				disabled={next === undefined}
-				title={`open ${next}`}
-				onClick={() => next && props.onOpen(next)}
+				disabled={!props.place.earlier && keys.length === 0}
+				title="open the next one"
+				onClick={toNext}
 			>
 				{props.words}
+				{isReading && ": reading the earlier runs…"}
 			</button>
 		</span>
 	);
@@ -620,7 +600,7 @@ function titleOf(each: Placed): string {
 
 /** A tool by its own name, a model call by its node's path. */
 const nameOf = (row: CallRow): string[] =>
-	isModelCall(row) ? pathOf(row) : [`tool ${row.name ?? row.model ?? "—"}`];
+	isModelCall(row) ? stepPathOf(row) : [`tool ${row.name ?? row.model ?? "—"}`];
 
 interface Remark {
 	words: string;

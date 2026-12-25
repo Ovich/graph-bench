@@ -356,3 +356,47 @@ export interface StoreView {
  * record's pool line and doctor. */
 export const pythonStoreGapOf = (graphIds: readonly string[]): string =>
 	`the store hook captures Node graphs only, and ${graphIds.join(", ")} ${graphIds.length === 1 ? "is" : "are"} Python`;
+
+/** What a run did to an item, the page's chips' words; `written`, written back as it was: no change, as the CLI's changes say (T128). */
+export type StoreKind =
+	| "added"
+	| "edited"
+	| "removed"
+	| "written"
+	| "read"
+	| "missed";
+
+/** An item's address, as copied: the namespace's segments, then the key. */
+export const itemAddressOf = (namespace: string[], key: string): string =>
+	JSON.stringify([...namespace, key]);
+
+/** What one operation did to its item, held (`was`) or not just before it: a delete of nothing is no removal (V4-6). */
+function opKindOf(op: StoreOp, was: boolean): StoreKind {
+	switch (op.op) {
+		case "put":
+			return was ? "edited" : "added";
+		case "delete":
+			return was ? "removed" : "written";
+		default:
+			return op.miss ? "missed" : "read";
+	}
+}
+
+/** Every operation in the order it ran, with what it did to its item, which the seed held or not. */
+export function opKindsOf<Op extends StoreOp>(view: {
+	seed: Pick<StoreItem, "namespace" | "key">[];
+	ops: Op[];
+}): { op: Op; kind: StoreKind }[] {
+	const there = new Set(
+		view.seed.map((item) => itemAddressOf(item.namespace, item.key)),
+	);
+	return [...view.ops]
+		.sort((one, other) => one.seq - other.seq)
+		.map((op) => {
+			const item = itemAddressOf(op.namespace, op.key ?? "");
+			const kind = opKindOf(op, there.has(item));
+			if (op.op === "put") there.add(item);
+			if (op.op === "delete") there.delete(item);
+			return { op, kind };
+		});
+}

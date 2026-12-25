@@ -1,5 +1,7 @@
 // state (graph-bench-state §3): a LangGraph state as it is and as it changed, read from the records for `show` and
 // the read API. Reads only the records; never touches calls/ (graph-bench-state#D17).
+
+import type { Pause } from "../lib/work-slices";
 import {
 	APP_STARTED_BY,
 	type Records,
@@ -55,10 +57,20 @@ export const State = {
 	view: (context: StateContext, run: RunRef) =>
 		StateView.of(stateSourceOf(context), run),
 	/** One run's state, its thread's other runs and every cost left out: a range's row, its values whole. */
-	ofRun: (context: { records: RecordsReader }, run: RunFacts) => {
+	ofRun: async (
+		context: { records: RecordsReader },
+		run: RunFacts,
+		pause: Pause,
+	) => {
 		const row = context.records.runs.get(run);
+		const source = runStateSourceOf(context);
+		// the two longest pieces, each kept by the source for the reading below
+		source.checkpoints(run);
+		await pause();
+		StateReading.steps(source, run);
+		await pause();
 		return row
-			? StateView.aloneOf(runStateSourceOf(context), run, {
+			? StateView.aloneOf(source, run, {
 					input: context.records.entries.inputOf(row),
 					values: row.values,
 				})

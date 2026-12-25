@@ -33,6 +33,7 @@ import {
 	slicesOf,
 	withKept,
 } from "./run-layout";
+import { isGoing } from "./run-words";
 import type { RunsPlace } from "./runs-place";
 import { dayWordsOf, midnightOf } from "./time-range";
 import "./run-rows.css";
@@ -369,7 +370,12 @@ export function RunRows<Row>(props: {
 									isLit={run.address === lit}
 									isOpen={props.opened === key}
 									isStep={isStep}
-									says={listed.says}
+									says={
+										// one that goes with nothing yet only goes
+										isGoing(run) && listed.rows.length === 0
+											? undefined
+											: listed.says
+									}
 									thread={place.thread}
 									onOpen={() =>
 										place.onOpenRun(props.opened === key ? undefined : run)

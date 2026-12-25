@@ -37,6 +37,8 @@ export interface RunsPlace {
 	readEarlier?: () => void;
 	/** The address names this run, and nothing of it. */
 	onRun: (run: Pick<RangeRun, "graphId" | "name">) => void;
+	/** The list goes to this run, or to its call, in whatever part of the range it is. */
+	onGoTo: (to: { graphId: string; run: string; call?: string }) => void;
 	/** Opens a run in the pane; none closes it. */
 	onOpenRun: (run: Pick<RangeRun, "graphId" | "name"> | undefined) => void;
 	onThread: (threadId: string | undefined) => void;

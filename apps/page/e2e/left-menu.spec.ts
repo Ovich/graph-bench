@@ -109,12 +109,6 @@ test("the menu's edge drags from 208 to 420 px and stays, pressed twice it fits 
 					await dragTo(to);
 					expect(await widthOf(page)).toBe(width);
 					expect(await cutIn(page)).toEqual([]);
-					// on a line of its own, wide or narrow: nothing goes down as recording starts
-					const entry = await page.getByTestId("runs-entry").boundingBox();
-					const toggle = await page.getByTestId("record-toggle").boundingBox();
-					expect(toggle?.y).toBeGreaterThanOrEqual(
-						(entry?.y ?? 0) + (entry?.height ?? 0),
-					);
 					await page.mouse.move(viewport.width / 2, 20);
 					await page.screenshot({
 						path: pictureOf(

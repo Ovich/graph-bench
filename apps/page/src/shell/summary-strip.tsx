@@ -2,6 +2,7 @@
 import {
 	type CallRow,
 	type NestedIn,
+	noCallWordsOf,
 	type RunDetail,
 	shownStatusOf,
 } from "@graph-bench/contracts";
@@ -12,15 +13,24 @@ import {
 	stopFlagWordsOf,
 } from "../calls";
 import { runCostWordsOf } from "../cost";
-import { percentOf } from "../lib/amount-words";
-import { DenseDollars } from "../lib/dense-dollars";
+import { MISSING, percentOf } from "../lib/amount-words";
 import { localTimeOf } from "../lib/local-time";
-import { CodeOf, runOriginOf, runTimeWords, startedWordOf } from "../runs";
+import {
+	CodeOf,
+	costWordsOf,
+	isStarterKnown,
+	runOriginOf,
+	runTimeWords,
+	standingOf,
+	startedWordOf,
+} from "../runs";
 
 /** `failedCalls`: the run's model calls that failed, named here; the strip's cost says "failed" when all did (V4-4). */
 export function SummaryStrip(props: {
 	run: RunDetail;
 	failedCalls: CallRow[];
+	/** How many of its model calls have no price. */
+	notPriced?: number;
 	onOpenCall: (number: string) => void;
 	/** The channels the run changed, from its State reading; absent while it is read. */
 	channelsChanged?: string[];
@@ -33,6 +43,13 @@ export function SummaryStrip(props: {
 	const stopFlag = stopFlagWordsOf(run);
 	const notAllExact = notAllExactWordsOf(run.captureCounts);
 	const status = shownStatusOf(run);
+	// none kept, which is not none made
+	const isUnknown = run.calls === 0 && run.callsFrom !== "stream";
+	const cost = costWordsOf({
+		calls: run.calls,
+		cost: run.cost ?? null,
+		notPriced: props.notPriced ?? 0,
+	});
 	return (
 		<div
 			className="sumstrip"
@@ -43,7 +60,7 @@ export function SummaryStrip(props: {
 			<span>
 				<i>status</i>
 				<b data-testid="run-status" className={`st-${status}`}>
-					{status}
+					{standingOf(status).words}
 				</b>
 				{status === "interrupted" && (
 					<span className="pill thr" data-component="interrupt-pill">
@@ -67,7 +84,7 @@ export function SummaryStrip(props: {
 			<span>
 				<i>thread</i>
 				<b data-testid="run-thread" title={run.threadId}>
-					{run.threadId.slice(0, 8)}
+					{run.threadId.slice(0, 8) || MISSING}
 				</b>
 			</span>
 			<span>
@@ -83,8 +100,10 @@ export function SummaryStrip(props: {
 				<b data-testid="started-by">
 					{run.nestedIn && props.onOpenRun ? (
 						<NestedInLink nestedIn={run.nestedIn} onOpenRun={props.onOpenRun} />
-					) : (
+					) : isStarterKnown(run) ? (
 						runOriginOf(run)
+					) : (
+						MISSING
 					)}
 				</b>
 			</span>
@@ -98,7 +117,9 @@ export function SummaryStrip(props: {
 			)}
 			<span>
 				<i>calls</i>
-				<b data-testid="run-calls">{run.calls}</b>
+				<b data-testid="run-calls">
+					{isUnknown ? noCallWordsOf(run) : run.calls}
+				</b>
 			</span>
 			{props.failedCalls.length > 0 && (
 				<span>
@@ -137,8 +158,10 @@ export function SummaryStrip(props: {
 				<b data-testid="run-cost">
 					{run.cost === undefined ? (
 						"—"
+					) : isUnknown ? (
+						MISSING
 					) : typeof run.cost === "number" && run.calls > 0 ? (
-						<DenseDollars dollars={run.cost} />
+						<span title={cost.title}>{cost.shown}</span>
 					) : (
 						runCostWordsOf(run.cost, run.calls, props.failedCalls.length)
 					)}
@@ -170,10 +193,10 @@ export function SummaryStrip(props: {
 					)}
 				</b>
 			</span>
-			{run.error && (
+			{(run.error || status === "error") && (
 				<span className="err-text">
 					<i>error</i>
-					<code>{run.error}</code>
+					{run.error ? <code>{run.error}</code> : "no error text was kept"}
 				</span>
 			)}
 		</div>

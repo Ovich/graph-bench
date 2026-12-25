@@ -31,7 +31,7 @@ export function standingOf(status: RunStatus): {
 	}
 }
 
-const isGoing = ({ status }: Pick<RangeRun, "status">) =>
+export const isGoing = ({ status }: Pick<RangeRun, "status">) =>
 	status === "running" || status === "pending";
 
 /** `3.9 s`, `1 min 12 s`, `2 h 5 min`. */
@@ -62,9 +62,14 @@ export function costWordsOf(cost: {
 	cost: number | null;
 	notPriced: number;
 }): { shown: string; title?: string } {
-	if (cost.calls === 0) return { shown: "$0", title: "no model call" };
 	if (cost.cost === null)
-		return { shown: MISSING, title: "no call of it has a price" };
+		return {
+			shown: MISSING,
+			title: cost.calls
+				? "no call of it has a price"
+				: "the calls it made were not kept",
+		};
+	if (cost.calls === 0) return { shown: "$0", title: "no model call" };
 	const { shown, exact } = denseDollarsOf(cost.cost);
 	if (cost.notPriced === 0) return { shown, title: exact };
 	return {

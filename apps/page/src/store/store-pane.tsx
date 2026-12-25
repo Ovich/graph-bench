@@ -1,11 +1,12 @@
 // An item opened from the Store view, its values read whole. From one of a run's operations: what that run changed of it
 // against the seed, its value at the run's end, every operation of the run on it, each with the model calls its node made
 // at its step. From the items: the same over every run that touched it, each operation under its run.
-import type {
-	CallRow,
-	RangeRun,
-	RunDetail,
-	StoreOp,
+import {
+	type CallRow,
+	itemAddressOf,
+	type RangeRun,
+	type RunDetail,
+	type StoreOp,
 } from "@graph-bench/contracts";
 import { type ReactNode, useMemo } from "react";
 import { CallNumbers, type CallPlace, callsOfStep, linkCalls } from "../calls";
@@ -19,7 +20,6 @@ import type { OpLineRow } from "./store-lines";
 import {
 	foundWords,
 	type ItemRow,
-	itemAddressOf,
 	namespaceWords,
 	nodeWordsOf,
 	SEARCHED_OUTSIDE_WORDS,

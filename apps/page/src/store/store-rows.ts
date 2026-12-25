@@ -4,10 +4,14 @@
 import {
 	BEFORE_NOT_READ,
 	changeKindsText,
+	itemAddressOf,
+	opKindsOf,
 	opKindsText,
 	type RangeRun,
 	type RangeStore,
 	type RangeStoreOp,
+	type RangeStoreTotals,
+	type StoreKind,
 	type StoreOp,
 	type StoreView,
 } from "@graph-bench/contracts";
@@ -19,15 +23,6 @@ import {
 	pathWords,
 } from "./value-change";
 
-/** What the run did to a row, the chips' words; `written`, written back as it was: no change, as the CLI's changes say (T128). */
-export type StoreKind =
-	| "added"
-	| "edited"
-	| "removed"
-	| "written"
-	| "read"
-	| "missed";
-
 const STORE_KINDS: readonly StoreKind[] = [
 	"added",
 	"edited",
@@ -36,10 +31,6 @@ const STORE_KINDS: readonly StoreKind[] = [
 	"read",
 	"missed",
 ];
-
-/** An item's address, as copied: the namespace's segments, then the key. */
-export const itemAddressOf = (namespace: string[], key: string): string =>
-	JSON.stringify([...namespace, key]);
 
 const namespaceKeyOf = (namespace: string[]) => JSON.stringify(namespace);
 
@@ -386,18 +377,6 @@ export interface OpRow {
 	kind: StoreKind;
 }
 
-/** What one operation did to its item, held (`was`) or not just before it: a delete of nothing is no removal (V4-6). */
-function opKindOf(op: StoreOp, was: boolean): StoreKind {
-	switch (op.op) {
-		case "put":
-			return was ? "edited" : "added";
-		case "delete":
-			return was ? "removed" : "written";
-		default:
-			return op.miss ? "missed" : "read";
-	}
-}
-
 /** Every operation in the order it ran, each with the row of its item and what it did there. */
 export function opRowsOf(
 	view: StoreView | RangeStore,
@@ -406,22 +385,10 @@ export function opRowsOf(
 	const rowOf = new Map(
 		rows.flatMap((row) => row.ops.map((op) => [op.seq, row] as const)),
 	);
-	const there = new Map(
-		rows
-			.filter((row) => row.key !== undefined)
-			.map((row) => [row.open, row.had]),
-	);
-	return [...(view.ops as StoreRowOp[])]
-		.sort((one, other) => one.seq - other.seq)
-		.flatMap((op): OpRow[] => {
-			const row = rowOf.get(op.seq);
-			if (!row) return [];
-			const was = there.get(row.open) ?? false;
-			const kind = opKindOf(op, was);
-			if (op.op === "put") there.set(row.open, true);
-			if (op.op === "delete") there.set(row.open, false);
-			return [{ open: `op:${op.seq}`, op, row, kind }];
-		});
+	return opKindsOf(view).flatMap(({ op, kind }): OpRow[] => {
+		const row = rowOf.get(op.seq);
+		return row ? [{ open: `op:${op.seq}`, op, row, kind }] : [];
+	});
 }
 
 /** An operation's lead in order: its number as the CLI's calls list numbers it, its seq, then what it was (T128). */
@@ -437,22 +404,23 @@ export function opWordsOf({ op, kind }: OpRow): RowWords {
 	return { text: `→ ${found}`, quiet: found === "nothing" };
 }
 
-/** What the lead facts count: the changes (the CLI's, T128) and their kinds as it says them (SH3-14), the operations,
- * the misses, the searches outside the seed; of every run given. */
-export function storeCountsOf(views: readonly (StoreView | RangeStore)[]) {
-	const changes = views.flatMap((view) => view.changes);
-	const ops = views.flatMap((view) => view.ops);
+const each = <Kind extends string>(counts: Record<Kind, number>): Kind[] =>
+	(Object.entries(counts) as [Kind, number][]).flatMap(([kind, count]) =>
+		Array<Kind>(count).fill(kind),
+	);
+
+/** What the lead facts say: the changes and their kinds as the CLI says them (SH3-14, T128); the operations by what they
+ * are, so they add up beside the items the changes and the chips count (G-8). */
+export function storeCountsOf(
+	totals: Pick<RangeStoreTotals, "changes" | "ops">,
+) {
+	const changes = each(totals.changes).map((change) => ({ change }));
+	const ops = each(totals.ops).map((op) => ({ op }));
 	return {
 		changed: changes.length,
 		changeKinds: changeKindsText(changes),
 		operations: ops.length,
-		// G-8: what the operations are, so they add up beside the items the changes and the chips count
 		opKinds: opKindsText(ops),
-		misses: ops.filter((op) => op.miss).length,
-		searchedOutside: views.reduce(
-			(sum, view) => sum + (view.searchedOutside?.length ?? 0),
-			0,
-		),
 	};
 }
 
@@ -464,14 +432,12 @@ export const seedWordsOf = ({
 	`${seedNamespaces.length} namespace${seedNamespaces.length === 1 ? "" : "s"}, ${seed.length} item${seed.length === 1 ? "" : "s"}`;
 
 /** Each kind with its count, in the chips' order; those with none left out. */
-export function kindCountsOf(
-	kinds: readonly StoreKind[],
-): { kind: StoreKind; count: number }[] {
-	return STORE_KINDS.map((kind) => ({
-		kind,
-		count: kinds.filter((each) => each === kind).length,
-	})).filter(({ count }) => count > 0);
-}
+export const kindCountsOf = (
+	counts: Partial<Record<StoreKind, number>>,
+): { kind: StoreKind; count: number }[] =>
+	STORE_KINDS.map((kind) => ({ kind, count: counts[kind] ?? 0 })).filter(
+		({ count }) => count > 0,
+	);
 
 /**
  * The namespace segments every row shares, past the first: below 1000 px a row drops them and keeps the first segment

@@ -5,9 +5,12 @@ import type { PageAddress } from "../attention";
 import { useKeyboardTip } from "../lib/explained";
 import { graphMarkOf, graphMarkWordsOf } from "./graph-mark-words";
 import { addressFrom } from "./page-address";
+import { SERVING_WORD } from "./sources-line";
 
 export function GraphSwitcher(props: {
 	graphs: GraphState[];
+	/** Those that ran in the time shown, the most used first. */
+	ran: string[];
 	/** What Activity marks on the graphs. */
 	marks: Record<string, ActivityMark>;
 	/** The graphs the CLI says no server serves now: their mark says so (V3-1). */
@@ -17,9 +20,13 @@ export function GraphSwitcher(props: {
 }) {
 	const [filter, setFilter] = useState("");
 	const [chosen, setChosen] = useState(0);
-	const shown = props.graphs.filter((graph) =>
-		graph.graph_id.includes(filter.trim()),
-	);
+	const rankOf = ({ graph_id }: GraphState) => {
+		const at = props.ran.indexOf(graph_id);
+		return at < 0 ? props.ran.length : at;
+	};
+	const shown = props.graphs
+		.filter((graph) => graph.graph_id.includes(filter.trim()))
+		.toSorted((one, other) => rankOf(one) - rankOf(other));
 	const go = (graphId?: string) => {
 		if (graphId) props.onGo(graphId);
 		props.onClose();
@@ -61,8 +68,18 @@ export function GraphSwitcher(props: {
 							data-testid={`switcher-${graph.graph_id}`}
 							onClick={() => go(graph.graph_id)}
 						>
-							<span className="mono">{graph.graph_id}</span>
-							<span className="f">{graph.state ?? ""}</span>
+							<span
+								className={
+									props.ran.includes(graph.graph_id) ? "mono" : "mono f"
+								}
+							>
+								{graph.graph_id}
+							</span>
+							<span className="f">
+								{graph.state && graph.state !== "up"
+									? SERVING_WORD[graph.state]
+									: ""}
+							</span>
 							{mark && (
 								<span
 									className={`gmark ${mark}`}
@@ -76,7 +93,7 @@ export function GraphSwitcher(props: {
 					<div className="pal-none">
 						{props.graphs.length
 							? "no graph matches"
-							: "No graph is attached, so no run is recorded. Your agent attaches your graph; then runs are kept while Record is on."}
+							: "No graph is attached yet. Ask your agent to attach yours."}
 					</div>
 				)}
 			</div>

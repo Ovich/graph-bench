@@ -5,8 +5,8 @@ import { type ReactNode, useEffect, useState } from "react";
 import { countOf } from "../lib/amount-words";
 import { localTimeOf, wholeMomentOf } from "../lib/local-time";
 import { Live } from "../lib/pulse";
-import { startedWordOf } from "./run-origin";
-import { costWordsOf, runTimeWords, standingOf } from "./run-words";
+import { isStarterKnown, startedWordOf } from "./run-origin";
+import { costWordsOf, isGoing, runTimeWords, standingOf } from "./run-words";
 
 /** A thread as a line has room for it: its id's beginning. */
 export const threadWordOf = (threadId: string): string =>
@@ -30,7 +30,10 @@ export function RunDivider(props: {
 	const { run, says } = props;
 	const { words, tone } = standingOf(run.status);
 	const cost = costWordsOf(run);
-	const isSaid = run.calls === 0 && says !== undefined;
+	// none kept, or none yet: a figure would say it made none
+	const isSilent =
+		run.calls === 0 &&
+		(says !== undefined || isGoing(run) || run.callsFrom !== "stream");
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: the run's own button is in it, for the keys
 		// biome-ignore lint/a11y/useKeyWithClickEvents: the run's own button is in it, for the keys
@@ -63,20 +66,28 @@ export function RunDivider(props: {
 			>
 				{run.address}
 			</button>
-			<button
-				type="button"
-				className="run-div-thread"
-				title={
-					props.thread
-						? "every thread again"
-						: `thread ${run.threadId}: press for its runs only`
-				}
-				data-testid="run-thread"
-				onClick={() => props.onThread(props.thread ? undefined : run.threadId)}
-			>
-				thread {threadWordOf(run.threadId)}
-			</button>
-			<span className="run-div-by">{startedWordOf(run)}</span>
+			{run.threadId ? (
+				<button
+					type="button"
+					className="run-div-thread"
+					title={
+						props.thread
+							? "every thread again"
+							: `thread ${run.threadId}: press for its runs only`
+					}
+					data-testid="run-thread"
+					onClick={() =>
+						props.onThread(props.thread ? undefined : run.threadId)
+					}
+				>
+					thread {threadWordOf(run.threadId)}
+				</button>
+			) : (
+				<span className="run-div-thread" />
+			)}
+			<span className="run-div-by">
+				{isStarterKnown(run) && startedWordOf(run)}
+			</span>
 			<span className="run-div-says">
 				<span className={tone && `stands-${tone}`} data-testid="run-standing">
 					{tone === "live" && <Live />} {words}
@@ -95,12 +106,11 @@ export function RunDivider(props: {
 			<span className="r run-div-took">
 				{tone === "live" ? <TimeSoFar run={run} /> : runTimeWords(run, 0)}
 			</span>
-			{/* a run that made none says so once */}
 			<span className="r run-div-calls">
-				{isSaid ? "" : countOf(run.calls, "call")}
+				{isSilent ? "" : countOf(run.calls, "call")}
 			</span>
 			<span className="r run-div-cost" title={cost.title}>
-				{isSaid ? "" : cost.shown}
+				{isSilent ? "" : cost.shown}
 			</span>
 		</div>
 	);
