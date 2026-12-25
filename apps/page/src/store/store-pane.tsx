@@ -3,6 +3,7 @@
 // at its step. From the items: the same over every run that touched it, each operation under its run.
 import {
 	type CallRow,
+	isSame,
 	itemAddressOf,
 	type RangeRun,
 	type RunDetail,
@@ -27,7 +28,6 @@ import {
 	type StoreRowOp,
 } from "./store-rows";
 import { runPathOf, useWholeRow } from "./use-run-store";
-import { isSame } from "./value-change";
 
 /** The item of an operation, as its run left it. */
 export function OperationPane(props: {

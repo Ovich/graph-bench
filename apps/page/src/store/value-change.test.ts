@@ -1,7 +1,8 @@
 // What a write did to a value, as a cell says it: each path it changed with its new value, those where the other side
 // differs first.
 import { expect, test } from "bun:test";
-import { isSame, pathChangesOf, pathWords, valueAt } from "./value-change";
+import { isSame, pathChangesOf } from "@graph-bench/contracts";
+import { pathWords, valueAt } from "./value-change";
 
 test("a value's changed paths are its leaves, named as the value viewer names them", () => {
 	const old = { bio: { text: "a", lang: "en" }, tags: ["x", "y"], tier: 1 };

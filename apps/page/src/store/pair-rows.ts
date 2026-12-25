@@ -2,12 +2,12 @@
 // (store-capture §5): what each side left there against the seed. Rows where the two differ first; those both left
 // alike, and those neither changed, apart. While the version is not replayed, only what the original changed.
 import {
+	isSame,
 	itemAddressOf,
 	type StoreChange,
 	type StoreRead,
 	type StoreView,
 } from "@graph-bench/contracts";
-import { isSame } from "./value-change";
 
 /** A side's item at its end. */
 export interface PairSide {

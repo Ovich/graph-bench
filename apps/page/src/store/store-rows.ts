@@ -7,6 +7,8 @@ import {
 	itemKindOf,
 	opKindsOf,
 	opKindsText,
+	type PathChange,
+	pathChangesOf,
 	type RangeRun,
 	type RangeStore,
 	type RangeStoreOp,
@@ -16,12 +18,7 @@ import {
 	type StoreView,
 	writeKindsText,
 } from "@graph-bench/contracts";
-import {
-	briefWords,
-	type PathChange,
-	pathChangesOf,
-	pathWords,
-} from "./value-change";
+import { briefWords, pathWords } from "./value-change";
 
 const STORE_KINDS: readonly StoreKind[] = [
 	"added",

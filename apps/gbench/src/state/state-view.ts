@@ -3,6 +3,7 @@
 import type {
 	MismatchItem,
 	RangeState,
+	RankedChange,
 	RunChannelChange,
 	RunStateHead,
 	RunStateView,
@@ -17,7 +18,9 @@ import type { RunOnThread, RunRef, StateSource } from "./state-source";
 type ReadStep = StateStep;
 
 /** A run's state as a range's row holds it, its values whole. */
-export type RunStateAlone = Omit<RangeState, "nestedRun">;
+export type RunStateAlone = Omit<RangeState, "nestedRun" | "ranked"> & {
+	ranked: RankedChange[];
+};
 
 const isChannels = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
@@ -160,7 +163,8 @@ const ENDED = "ended";
 
 /**
  * A run's state alone, as a range lists it; undefined for one with nothing of its state recorded. One whose steps were not
- * recorded is read as if a turn before had left what it was given: its changes are what it ended with against that.
+ * recorded is read as if a turn before had left what it was given: its changes are what it ended with against that, none
+ * where that was not kept.
  */
 function aloneOf(
 	source: StateSource,
@@ -168,21 +172,24 @@ function aloneOf(
 	{ input, values }: { input?: unknown; values?: unknown },
 ): RunStateAlone | undefined {
 	const turn = turnOf(source, run);
-	const row = { ...run, input, turn };
 	const { graphId } = run;
+	const stateIn = (from: StateSource) => {
+		const changes = StateReading.channelsChangedBy(from, run);
+		const { input: _, ...its } = runStateOf(from, { ...run, turn, changes });
+		return its;
+	};
 	if (source.checkpoints(run).length)
 		return {
-			...runStateOf(source, {
-				...row,
-				changes: StateReading.channelsChangedBy(source, run),
-			}),
+			...stateIn(source),
 			graphId,
 			stepsRecorded: true,
+			endRecorded: true,
 			end: StateReading.snapshot(source, run)?.rows ?? [],
 			mismatches: mismatchItemsOf(source, run),
 		};
 	const given = isChannels(input) ? input : {};
-	const ended = { ...given, ...(isChannels(values) ? values : {}) };
+	const endRecorded = isChannels(values);
+	const ended = { ...given, ...(endRecorded ? values : {}) };
 	if (Object.keys(ended).length === 0) return undefined;
 	const before = { ...run, name: "" };
 	const kept: StateSource = {
@@ -207,13 +214,11 @@ function aloneOf(
 		],
 	};
 	return {
-		...runStateOf(kept, {
-			...row,
-			changes: StateReading.channelsChangedBy(kept, run),
-		}),
+		...stateIn(kept),
 		steps: [],
 		graphId,
 		stepsRecorded: false,
+		endRecorded,
 		end: (StateReading.snapshot(kept, run)?.rows ?? []).map((channel) => ({
 			...channel,
 			address: runAddress(run),

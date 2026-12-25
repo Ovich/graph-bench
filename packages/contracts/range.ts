@@ -11,11 +11,13 @@ import type {
 	DollarsByKind,
 	MismatchItem,
 	NodeCost,
+	RankedChange,
 	RunCost,
 	RunStatus,
 	SnapshotRow,
 	StateViewRun,
 } from "./index";
+import type { RangeNothing } from "./range-nothing";
 import type { StoreKind, StoreOp, StoreOpName, StoreView } from "./store";
 
 export const RANGE_VIEWS = [
@@ -114,6 +116,8 @@ export interface RangeTotals {
 	calls: number;
 	/** Runs with no call kept, whatever they made; those still going whose calls are read when they end included. */
 	withoutCalls: number;
+	/** Runs the view could not see (a code of `nothing` other than `none`): what they did is in none of its figures. */
+	unseen: number;
 	/** Dollars of what is known; 0 when no run made a call, null when no call's is known. */
 	cost: number | null;
 	notPriced: number;
@@ -130,8 +134,8 @@ export interface RangeAnswer<Row, Totals extends RangeTotals = RangeTotals> {
 	runs: RangeRun[];
 	/** By `RangeRun.address`, in run order; none for a run with nothing for this view. */
 	rows: Record<string, Row[]>;
-	/** By address: why a run has no row of this view, in a few words: `no store operation`. */
-	nothing: Record<string, string>;
+	/** By address: why the view has nothing of a run, or not what it counts, as a code; its words: `nothingWordsOf`. */
+	nothing: Record<string, RangeNothing>;
 	totals: Totals;
 	graphs: RangeGraph[];
 	/** More, before the first run sent; `before` goes back as it is. */
@@ -189,13 +193,33 @@ export interface RangeClient extends ClientReading {
 	endedAt?: string;
 }
 
-/** A run's channels as State lists them: the outermost run's first, then each run it called, named. */
+/**
+ * A channel a run changed. Its `shape` holds no value but a single one's: the keys and items to count. With nothing in the
+ * channel before, no `first`, and 0 `paths`.
+ */
+export interface RangeStateChange extends RankedChange {
+	/** The first place that changed, both sides short; one absent where it was added or removed. */
+	first?: { path: string; old?: unknown; new?: unknown };
+	/** How many places changed (`pathChangesOf`; of a list with keys, by its items' keys). */
+	paths: number;
+}
+
+/**
+ * A run's channels as State lists them: the outermost run's first, then each run it called, named. A list's items and an
+ * object's keys are all there to count, what they hold left out.
+ */
 export interface RangeState
-	extends Omit<StateViewRun, "calls" | "costUsd" | "readShare"> {
+	extends Omit<
+		StateViewRun,
+		"calls" | "costUsd" | "readShare" | "input" | "ranked"
+	> {
+	ranked: RangeStateChange[];
 	graphId: string;
 	nestedRun?: string;
 	/** False: no step was kept; `changes` and `ranked` are what it ended with against what it was given, `steps` none. */
 	stepsRecorded: boolean;
+	/** False: what it gave back was not kept. `end` is then what it was given; what it changed is not known, and none is listed. */
+	endRecorded: boolean;
 	/** Every channel at the run's end; with no step kept, `step` null and the run's own address. */
 	end: SnapshotRow[];
 	/** Its last step against the declared schema. */
@@ -207,6 +231,13 @@ export interface RangeStateTotals extends RangeTotals {
 	channels: Record<string, ChannelSchemaItem[]>;
 	/** Values against the declared schema, over every run's end. */
 	mismatches: number;
+	/** The channels some run changed, each once by its graph (a subgraph's by it too), and every channel listed. */
+	changed: number;
+	declared: number;
+	/** Runs with something of their state, and no step. */
+	withoutSteps: number;
+	/** Runs, of those, whose end was not kept: what they changed is not known. */
+	withoutEnd: number;
 }
 
 /** One node over the range, by the graph whose node it is. */
@@ -261,7 +292,9 @@ export interface RangeCacheTotals
 
 export interface RangeStoreOp extends StoreOp {
 	at: string;
-	/** `<graph>/<run>` of the run called that made it; absent for the run's own. */
+	/** Milliseconds from its outermost run's start. */
+	atMs: number;
+	/** `<graph>/<run>` of the run called that made it, whose step `step` is; absent for the run's own. */
 	nestedRun?: string;
 }
 
