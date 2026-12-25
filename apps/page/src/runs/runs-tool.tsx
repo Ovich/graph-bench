@@ -13,14 +13,23 @@ import type { RunsPlace } from "./runs-place";
 /** What the pane holds: a row, or a run itself. */
 type Opened<Row> = { row: Row } | { run: Pick<RangeRun, "graphId" | "name"> };
 
-export function RunsTool<Row>(props: {
+/** Rows listed together: a run's, or, in another order than time, those of every run. */
+interface ListedRows<Row> {
+	run?: RangeRun;
+	rows: Row[];
+}
+
+export function RunsTool<
+	Row,
+	Listed extends ListedRows<Row> = ListedRun<Row>,
+>(props: {
 	/** `calls`. */
 	name: string;
 	/** One row, in words: `call`. */
 	noun: string;
 	place: RunsPlace;
 	/** Every run read, its rows; none before the first answer. */
-	runs?: ListedRun<Row>[];
+	runs?: Listed[];
 	/** Why the last read failed. */
 	problem?: string;
 	totals?: RangeTotals;
@@ -43,7 +52,7 @@ export function RunsTool<Row>(props: {
 	};
 	/** The list, of the runs the filters leave; `none` when they leave nothing. */
 	children: (
-		shown: ListedRun<Row>[],
+		shown: Listed[],
 		opened: string | undefined,
 		none: ReactNode,
 	) => ReactNode;
@@ -59,7 +68,7 @@ export function RunsTool<Row>(props: {
 		"run" in each
 			? runKeyOf(`${each.run.graphId}/${each.run.name}`)
 			: keyOf(each.row);
-	const leftBy = (filter: string): ListedRun<Row>[] => {
+	const leftBy = (filter: string): Listed[] => {
 		if (!runs) return [];
 		const wanted = filter.trim();
 		if (!wanted && !props.isNarrowed) return runs;
@@ -104,7 +113,7 @@ export function RunsTool<Row>(props: {
 			}
 			items={() =>
 				opened && "run" in opened
-					? shown.map(({ run }) => ({ run }))
+					? shown.flatMap(({ run }) => (run ? [{ run }] : []))
 					: shown.flatMap(({ rows }) =>
 							rows.filter(props.isOpenable).map((row) => ({ row })),
 						)
@@ -170,10 +179,10 @@ export function RunsTool<Row>(props: {
 	);
 }
 
-const isNamed = (run: RangeRun, wanted: string): boolean =>
-	[run.name, run.address].includes(wanted);
+const isNamed = (run: RangeRun | undefined, wanted: string): boolean =>
+	run !== undefined && [run.name, run.address].includes(wanted);
 
-const rowsIn = (runs: ListedRun<unknown>[]): number =>
+const rowsIn = (runs: ListedRows<unknown>[]): number =>
 	runs.reduce((sum, { rows }) => sum + rows.length, 0);
 
 const firstLineOf = (problem: string) =>

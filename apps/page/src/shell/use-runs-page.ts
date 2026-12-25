@@ -13,6 +13,7 @@ import {
 	boundsOf,
 	dayRangeOf,
 	holderOf,
+	isGoingOn,
 	isIn,
 	isOverDays,
 	type RunsPlace,
@@ -28,6 +29,8 @@ import type { PageTool } from "./page-tools";
 /** The views drawn over the range; any other draws one run of it, and reads which there are. */
 const viewOf = (tool: PageTool): RangeView =>
 	tool === "calls" ? "calls" : "runs";
+
+const NONE: ReadonlySet<string> = new Set();
 
 const isKeptBy = (run: RangeRun, { graphs, thread }: RunsAsked): boolean =>
 	(graphs.length === 0 ||
@@ -54,6 +57,7 @@ export function useRunsPage(page: {
 	const [arrival, setArrival] = useState(0);
 	const [toNewest, setToNewest] = useState(0);
 	const seen = useRef<SeenPlace>(undefined);
+	const seenNew = useRef(new Set<string>());
 	const bounds = useRangeBounds(asked.range);
 	const isShown = shown !== undefined && !isLabPlace(shown);
 	const query: AskedRange = {
@@ -189,10 +193,16 @@ export function useRunsPage(page: {
 		arrival,
 		toNewest,
 		seen,
+		arrived: (isGoingOn(asked.range) && range.arrived) || NONE,
+		seenNew: seenNew.current,
 		showsDays: isOverDays(bounds),
 		...(asked.thread && { thread: asked.thread }),
 		...(answer?.earlier && { earlier: answer.earlier }),
 		readEarlier: range.readEarlier,
+		onRun: ({ graphId, name }) => {
+			finding.current++;
+			show({ graphId, run: name });
+		},
 		onOpenRun: (run) => {
 			finding.current++;
 			if (run) show({ graphId: run.graphId, run: run.name, pane: "run" });

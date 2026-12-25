@@ -23,6 +23,9 @@ export interface RunsPlace {
 	/** Another number each time the newest is asked for. */
 	toNewest: number;
 	seen: RefObject<SeenPlace | undefined>;
+	/** The runs that came with a live read, and those of them the person has had in view. */
+	arrived: ReadonlySet<string>;
+	seenNew: Set<string>;
 	/** The range is longer than a day: a run says its day. */
 	showsDays: boolean;
 	/** The one thread shown. */
@@ -30,6 +33,8 @@ export interface RunsPlace {
 	/** Runs of the range not read yet, all before those that are. */
 	earlier?: { runs: number; before: string };
 	readEarlier?: () => void;
+	/** The address names this run, and nothing of it. */
+	onRun: (run: Pick<RangeRun, "graphId" | "name">) => void;
 	/** Opens a run in the pane; none closes it. */
 	onOpenRun: (run: Pick<RangeRun, "graphId" | "name"> | undefined) => void;
 	onThread: (threadId: string | undefined) => void;

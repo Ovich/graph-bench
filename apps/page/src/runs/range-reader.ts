@@ -19,6 +19,8 @@ export interface RangeReading<View extends RangeView> {
 	/** Why the last read failed; the next is made when the bench is heard. */
 	problem?: string;
 	readsEarlier?: boolean;
+	/** The runs that came with a read after the first: new to whoever looks. */
+	arrived?: ReadonlySet<string>;
 }
 
 export function rangePathOf(
@@ -44,6 +46,23 @@ export interface RangeReader<View extends RangeView> {
 	heard(): void;
 	/** The part before what is held is read. */
 	earlier(): void;
+}
+
+/** Those held before, and the runs of this answer that none before it held. */
+function arrivedIn(
+	answer: RangeAnswerOf<RangeView>,
+	before: RangeReading<RangeView>,
+): ReadonlySet<string> {
+	const arrived = before.arrived ?? new Set<string>();
+	if (!before.answer || before.answer.runs === answer.runs) return arrived;
+	const known = new Set(before.answer.runs.map(({ address }) => address));
+	const last = before.answer.runs.at(-1)?.startedAt ?? "";
+	const came = answer.runs.filter(
+		({ address, startedAt }) => !known.has(address) && startedAt >= last,
+	);
+	return came.length === 0
+		? arrived
+		: new Set([...arrived, ...came.map(({ address }) => address)]);
 }
 
 export function openRange<View extends RangeView>(
@@ -72,7 +91,8 @@ export function openRange<View extends RangeView>(
 			return;
 		}
 		const { problem: _, ...rest } = held;
-		tell({ ...rest, answer: withTick(rest.answer, got.value) as Answer });
+		const answer = withTick(rest.answer, got.value) as Answer;
+		tell({ ...rest, answer, arrived: arrivedIn(answer, rest) });
 	};
 	const tick = async () => {
 		isDue = true;

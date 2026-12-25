@@ -222,6 +222,54 @@ addRun("intake", "r43", today(1), { calls: 2 });`);
 	expect((await placeOf(page)).toEnd).toBe(0);
 });
 
+test("runs of any length in view are drawn on one scale: a call as long is as wide, and ends under its time", async ({
+	page,
+}) => {
+	const { url } = benchOver(
+		'addRun("intake", "r1", today(0.4), { calls: 1 }); addRun("intake", "r2", today(0.6), { calls: 8 });',
+	);
+	await page.goto(url);
+	await expect(page.getByTestId("call-row")).toHaveCount(9);
+	const endAndWidth = (run: string, call: string) =>
+		page
+			.locator(`[data-open-key="intake/${run}/${call}"] .callbar`)
+			.evaluate((bar) => {
+				const { right, width } = bar.getBoundingClientRect();
+				return { right: Math.round(right), width: Math.round(width) };
+			});
+	const short = await endAndWidth("r1", "0001");
+	expect(short.width).toBeGreaterThan(20);
+	expect(await endAndWidth("r2", "0001")).toEqual(short);
+	const tick = page.locator(".clock-axis i", { hasText: "5 s" });
+	const { x } = (await tick.boundingBox()) as { x: number };
+	expect(
+		Math.abs((await endAndWidth("r2", "0005")).right - x),
+	).toBeLessThanOrEqual(6);
+	await expect(page.locator(".clock-axis")).toContainText("the run's start");
+	// a run alone has its own whole clock, and none over the list while it fits
+	await page.getByPlaceholder("Filter calls").fill("r2");
+	await expect(page.locator(".clock-axis")).toContainText("8 s run");
+	await expect(page.getByTestId("run-strip")).toHaveCount(0);
+});
+
+test("runs hidden by a filter and shown again are not new", async ({
+	page,
+}) => {
+	const { url } = benchOver(FORTY);
+	await page.goto(url);
+	const filter = page.getByPlaceholder("Filter calls");
+	await expect(runLine(page, "application/r40")).toBeVisible();
+	await filter.fill("nothing has this");
+	await expect(page.getByTestId("calls-no-match")).toBeVisible();
+	await filter.fill("");
+	await expect(page.getByTestId("call-row").first()).toBeVisible();
+	await page.locator(".run-rows").evaluate((list) => {
+		list.scrollTop = 0;
+	});
+	await expect(runLine(page, "intake/r1")).toBeVisible();
+	await expect(page.getByTestId("new-runs")).toHaveCount(0);
+});
+
 test("a run going: its time so far, its calls as they come, then how it ended, in its place", async ({
 	page,
 }) => {

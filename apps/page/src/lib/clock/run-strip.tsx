@@ -18,7 +18,7 @@ const LANE = 9;
 const LANES_MAX = 9;
 
 /** Each item's lane: the first one free at its start. */
-function lanesOf(items: ClockWindow[]): number[] {
+function lanesOf(items: StripItem[]): number[] {
 	const ends: number[] = [];
 	return items.map((item) => {
 		let lane = ends.findIndex((end) => end <= item.fromMs + 1);
@@ -27,14 +27,6 @@ function lanesOf(items: ClockWindow[]): number[] {
 		return lane;
 	});
 }
-
-/** How many lanes the strip draws these on. */
-export const laneCountOf = (items: ClockWindow[]): number =>
-	Math.max(1, ...lanesOf(items).map((lane) => lane + 1));
-
-/** How high a strip of so many lanes stands, the room around it included. */
-export const stripHeightOf = (laneCount: number): number =>
-	laneCount * LANE + 24 + 14;
 
 export function useWidth<E extends HTMLElement>() {
 	const ref = useRef<E>(null);
@@ -186,6 +178,8 @@ const namedTicks = ({ fromMs, toMs }: ClockWindow, wide = false) =>
 export function ClockHead(props: {
 	lane: ClockWindow;
 	whole: boolean;
+	/** Drawn for the rows of several runs, each from its own run's start. */
+	fromStart?: boolean;
 	/** A lane with room for more marks. */
 	wide?: boolean;
 }) {
@@ -195,9 +189,11 @@ export function ClockHead(props: {
 		<span
 			className="clock-axis"
 			title={
-				props.whole
-					? `the run's clock, whole: ${spanWords(span)}`
-					: `${spanWords(span)} of the run's clock, around the rows in view; it moves when scrolling stops`
+				props.fromStart
+					? `${spanWords(span)}, the same for every run in view, each from its own start; chosen again when scrolling stops`
+					: props.whole
+						? `the run's clock, whole: ${spanWords(span)}`
+						: `${spanWords(span)} of the run's clock, around the rows in view; it moves when scrolling stops`
 			}
 		>
 			{namedTicks(props.lane, props.wide).map((at) => (
@@ -206,7 +202,12 @@ export function ClockHead(props: {
 				</i>
 			))}
 			<em>
-				{spanWords(span)} {props.whole ? "run" : "shown"}
+				{spanWords(span)}{" "}
+				{props.fromStart
+					? "from the run's start"
+					: props.whole
+						? "run"
+						: "shown"}
 			</em>
 		</span>
 	);

@@ -1,6 +1,6 @@
 // The list of a range: every run's divider and rows, oldest first, drawn only where they are in view. It opens at the
 // newest, or at the run it is asked to stand at; what comes in, above or below, never moves what is being read, unless the
-// end is in view, which stays in view. The strip over it is the clock of the run now at its top.
+// end is in view, which stays in view. Every row in view is drawn on one scale, from its own run's start.
 import type { RangeRun } from "@graph-bench/contracts";
 import {
 	type CSSProperties,
@@ -16,11 +16,10 @@ import { countOf } from "../lib/amount-words";
 import {
 	ClockHead,
 	type ClockWindow,
-	laneCountOf,
 	RunStrip,
 	type StripItem,
-	stripHeightOf,
 } from "../lib/clock";
+import { copyText } from "../lib/json-viewer";
 import { laneOf, useOpenedRow } from "../lib/tool-page";
 import { holderOf } from "./range-answer";
 import { RunDivider, runKeyOf } from "./run-divider";
@@ -51,8 +50,15 @@ export interface ListedRun<Row> {
 /** What a row is drawn with. */
 export interface RowPlace {
 	run: RangeRun;
-	/** The stretch of the run's clock its bars are drawn on. */
+	/** The stretch of the runs' clocks that every row is drawn on. */
 	lane: ClockWindow;
+}
+
+/** The clock of a list of one run: its rows on it. */
+interface ClockStrip<Row> {
+	itemsOf: (listed: ListedRun<Row>) => StripItem[];
+	picked?: string;
+	onPick: (id: string, listed: ListedRun<Row>) => void;
 }
 
 /** Drawn over and under what is in view, so scrolling finds rows there; drawn again before half of it is gone. */
@@ -80,23 +86,24 @@ export function RunRows<Row>(props: {
 	/** The row the address leads to when it names no opened one: a nested run's first. */
 	standsAtRow?: string;
 	/** Where a row stands on its run's clock. */
-	timeOf: (row: Row) => ClockWindow | undefined;
+	timeOf?: (row: Row) => ClockWindow | undefined;
+	/** A row's value whole, for `y`, where the list holds it cut. */
+	wholeOf?: (row: Row) => Promise<unknown>;
 	className: string;
 	style?: CSSProperties;
 	component: string;
 	/** What the bars' fills mean. */
 	legend?: ReactNode;
-	head: (clock: ReactNode) => ReactNode;
+	/** `top`: the run at the list's top. */
+	head: (clock: ReactNode, top: ListedRun<Row>) => ReactNode;
 	row: (row: Row, place: RowPlace) => ReactNode;
-	strip: {
-		itemsOf: (listed: ListedRun<Row>) => StripItem[];
-		picked?: string;
-		onPick: (id: string, listed: ListedRun<Row>) => void;
-	};
+	/** The clock over the list; none for a view that has none. */
+	strip?: ClockStrip<Row>;
 	/** The filters leave nothing. */
 	none?: ReactNode;
 }) {
-	const { runs, place, timeOf } = props;
+	const { runs, place, wholeOf, strip } = props;
+	const timeOf = props.timeOf ?? NO_TIME;
 	const { ref: scroller } = props.scroller;
 	const hasEarlier = place.earlier !== undefined;
 	const layout = useMemo(
@@ -115,8 +122,8 @@ export function RunRows<Row>(props: {
 	const latest = useRef({ runs, layout, place });
 	latest.current = { runs, layout, place };
 	const scrolled = useRef(new Set<() => void>());
-	/** The newest run the person has had in view: those after it are new. */
-	const [seenTo, setSeenTo] = useState(() => newestOf(runs));
+	/** Where the box begins on the page: what comes over it must not move the rows. */
+	const boxTop = useRef(0);
 
 	/** The arrival the list has gone to; one whose run is not read yet waits for it. */
 	const arrived = useRef(place.seen.current?.arrival);
@@ -140,7 +147,8 @@ export function RunRows<Row>(props: {
 				atEnd,
 				arrival: arrived.current,
 			};
-		if (atEnd) setSeenTo(newestOf(runs));
+		if (atEnd) for (const each of place.arrived) place.seenNew.add(each);
+		boxTop.current = root.getBoundingClientRect().top;
 		setDrawn((was) =>
 			top - was.top >= Math.min(top, BEYOND / 2) &&
 			was.bottom - (top + height) >= BEYOND / 2 &&
@@ -256,7 +264,23 @@ export function RunRows<Row>(props: {
 		],
 		[layout, drawn.top, drawn.bottom, kept],
 	);
-	const lanes = useLanes({ runs, layout, scroller, scrolled, timeOf });
+	const { lane, hasStrip } = useLane({
+		runs,
+		layout,
+		scroller,
+		scrolled,
+		timeOf,
+	});
+	const isAlone = runs.length === 1;
+	// the clock over the list comes or goes: the rows stay where they are on the page
+	// biome-ignore lint/correctness/useExhaustiveDependencies: when it comes or goes.
+	useLayoutEffect(() => {
+		const root = scroller.current;
+		if (!root) return;
+		if (place.seen.current?.atEnd) toEnd();
+		else root.scrollTop += root.getBoundingClientRect().top - boxTop.current;
+		looks.current();
+	}, [hasStrip]);
 	const days = useMemo(
 		() => (place.showsDays ? firstOfDays(runs) : undefined),
 		[runs, place.showsDays],
@@ -269,7 +293,10 @@ export function RunRows<Row>(props: {
 	const first = runs[Math.min(drawn.first, runs.length - 1)];
 	const newer = drawn.atEnd
 		? 0
-		: runs.filter(({ run }) => run.startedAt > seenTo).length;
+		: runs.filter(
+				({ run: { address } }) =>
+					place.arrived.has(address) && !place.seenNew.has(address),
+			).length;
 	const lit =
 		place.at &&
 		holderOf(
@@ -279,15 +306,14 @@ export function RunRows<Row>(props: {
 		)?.address;
 	return (
 		<>
-			{first && (
+			{first && strip && isAlone && hasStrip && (
 				<TopStrip
-					runs={runs}
 					listed={first}
 					layout={layout}
 					scroller={scroller}
 					scrolled={scrolled.current}
 					timeOf={timeOf}
-					strip={props.strip}
+					strip={strip}
 				/>
 			)}
 			{props.legend}
@@ -305,7 +331,12 @@ export function RunRows<Row>(props: {
 				{first && (
 					<div className="dt-head">
 						{props.head(
-							<ClockHead lane={lanes.of(first)} whole={!lanes.isLong(first)} />,
+							<ClockHead
+								lane={lane}
+								whole={isAlone && !hasStrip}
+								fromStart={!isAlone}
+							/>,
+							first,
 						)}
 					</div>
 				)}
@@ -319,7 +350,6 @@ export function RunRows<Row>(props: {
 					{shown.map(([at, rows]) => {
 						const listed = runs[at] as ListedRun<Row>;
 						const { run } = listed;
-						const lane = lanes.of(listed);
 						const key = runKeyOf(run.address);
 						return (
 							<section
@@ -349,10 +379,15 @@ export function RunRows<Row>(props: {
 								{rows.map((index) => {
 									const row = listed.rows[index] as Row;
 									return (
+										// biome-ignore lint/a11y/noStaticElementInteractions: the row in it is what the keys are on
 										<div
 											key={props.keyOf(row)}
 											className="run-row"
 											style={{ top: DIVIDER + index * ROW }}
+											onKeyDown={(event) => {
+												if (event.key === "y" && wholeOf && !isModified(event))
+													void wholeOf(row).then(copyValue, () => undefined);
+											}}
 										>
 											{props.row(row, { run, lane })}
 										</div>
@@ -377,6 +412,15 @@ export function RunRows<Row>(props: {
 		</>
 	);
 }
+
+const NO_TIME = () => undefined;
+const isModified = (event: {
+	ctrlKey: boolean;
+	metaKey: boolean;
+	altKey: boolean;
+}) => event.ctrlKey || event.metaKey || event.altKey;
+const copyValue = (value: unknown) =>
+	value !== undefined && copyText(JSON.stringify(value, null, 2));
 
 /** Before the box is measured: a window's height of rows, so the first drawing is the right one. */
 function firstGuess(layout: RunLayout, first: number): Drawn {
@@ -409,9 +453,6 @@ function standsAt<Row>(
 	const at = runs.findIndex(({ run }) => run === held);
 	return at < 0 ? undefined : at;
 }
-
-const newestOf = (runs: ListedRun<unknown>[]): string =>
-	runs.at(-1)?.run.startedAt ?? "";
 
 /** Where these keys are listed; a run's own is over its first row. */
 function placesOf<Row>(
@@ -462,74 +503,59 @@ function coveredBy<Row>(
 			};
 }
 
-/** A run's rows between the list's head and foot. */
-function inViewOf<Row>(
-	runs: ListedRun<Row>[],
-	layout: RunLayout,
-	root: HTMLElement | null,
-	at: number,
-): Row[] {
-	if (!root) return [];
-	const top = root.scrollTop + DIVIDER;
-	const slice = slicesOf(
-		layout,
-		top,
-		root.scrollTop + root.clientHeight - DIVIDER,
-	).find(({ run }) => run === at);
-	return slice ? (runs[at]?.rows.slice(slice.from, slice.to) ?? []) : [];
-}
+/** The longest of the fixed spans, and a little: several runs are never drawn on one run's whole length. */
+const ANY_SPAN_MS = 3_600_001;
 
 /**
- * The stretch of its clock each run is drawn on: the whole of it, but for a run longer than the list is high, whose
- * lane is a stretch around the rows in view, moved when scrolling stops.
+ * The one scale every row in view is drawn on, each from its own run's start: so a length says the same time in every
+ * run. It holds what is in view, from 0, or a stretch of its clock while all in view is of one run longer than the list
+ * is high, and is chosen again when scrolling stops. A list of one run that fits is drawn on the whole of it.
  */
-function useLanes<Row>(list: {
+function useLane<Row>(list: {
 	runs: ListedRun<Row>[];
 	layout: RunLayout;
 	scroller: RefObject<HTMLDivElement | null>;
 	scrolled: RefObject<Set<() => void>>;
 	timeOf: (row: Row) => ClockWindow | undefined;
 }) {
-	const [height, setHeight] = useState(
-		() => globalThis.innerHeight ?? Number.POSITIVE_INFINITY,
-	);
-	const [moved, setMoved] = useState<ReadonlyMap<string, ClockWindow>>(
-		new Map(),
-	);
+	const [lane, setLane] = useState<ClockWindow>({ fromMs: 0, toMs: 1000 });
+	/** A list of one run that does not fit has its clock over it. */
+	const [hasStrip, setHasStrip] = useState(false);
 	const latest = useRef(list);
 	latest.current = list;
-	const isLong = ({ rows }: ListedRun<Row>, within = height) =>
-		rows.length * ROW > within;
 	// biome-ignore lint/correctness/useExhaustiveDependencies: measured again when what is listed changes.
 	useLayoutEffect(() => {
 		const settle = () => {
 			const { runs, layout, scroller, timeOf } = latest.current;
 			const root = scroller.current;
 			if (!root) return;
-			setHeight(root.clientHeight);
-			const next = slicesOf(
+			const box = root.closest<HTMLElement>(".splitbox") ?? root;
+			const alone = runs.length === 1 ? runs[0] : undefined;
+			const isOver = layout.height + 2 * ROW > box.clientHeight;
+			setHasStrip(alone !== undefined && isOver);
+			if (alone && !isOver) return setLane({ fromMs: 0, toMs: alone.spanMs });
+			const inView = slicesOf(
 				layout,
-				root.scrollTop,
-				root.scrollTop + root.clientHeight,
-			).flatMap(({ run: at }) => {
-				const listed = runs[at];
-				if (!listed || !isLong(listed, root.clientHeight)) return [];
-				const inView = inViewOf(runs, layout, root, at);
-				return [[listed, coveredBy(inView, timeOf, listed.spanMs)] as const];
-			});
-			setMoved((was) => {
-				const lanes = next.map(([{ run, spanMs }, inView]) => {
-					const whole = { fromMs: 0, toMs: spanMs };
-					return [
-						run.address,
-						laneOf(inView, was.get(run.address) ?? whole, spanMs),
-					] as const;
-				});
-				return lanes.length === was.size &&
-					lanes.every(([address, lane]) => was.get(address) === lane)
-					? was
-					: new Map(lanes);
-			});
+				root.scrollTop + DIVIDER,
+				root.scrollTop + root.clientHeight - DIVIDER,
+			).filter(({ from, to }) => to > from);
+			const rows = inView.flatMap(
+				({ run, from, to }) => runs[run]?.rows.slice(from, to) ?? [],
+			);
+			const [first] = inView;
+			const only = first && inView.length === 1 ? runs[first.run] : undefined;
+			const isLong = only && only.rows.length * ROW > root.clientHeight;
+			const covered = coveredBy(rows, timeOf, only?.spanMs ?? 0);
+			setLane((was) =>
+				isLong
+					? laneOf(covered, was, only.spanMs)
+					: laneOf(
+							{ fromMs: 0, toMs: covered.toMs },
+							// a stretch that begins later is one long run's
+							was.fromMs === 0 ? was : { fromMs: 0, toMs: 0 },
+							Math.max(ANY_SPAN_MS, covered.toMs),
+						),
+			);
 		};
 		let timer: ReturnType<typeof setTimeout>;
 		const onScroll = () => {
@@ -544,54 +570,41 @@ function useLanes<Row>(list: {
 			scrolled.delete(onScroll);
 		};
 	}, [list.layout]);
-	return {
-		isLong: (listed: ListedRun<Row>) => isLong(listed),
-		of: (listed: ListedRun<Row>): ClockWindow =>
-			(isLong(listed) && moved.get(listed.run.address)) || {
-				fromMs: 0,
-				toMs: listed.spanMs,
-			},
-	};
+	return { lane, hasStrip };
 }
 
-/** The clock of the run at the list's top, as high for one run as for another: the list never moves under it. */
+/** The clock of the one run listed, what is in view framed on it. */
 function TopStrip<Row>(props: {
-	runs: ListedRun<Row>[];
 	listed: ListedRun<Row>;
 	layout: RunLayout;
 	scroller: RefObject<HTMLDivElement | null>;
 	scrolled: Set<() => void>;
 	timeOf: (row: Row) => ClockWindow | undefined;
-	strip: {
-		itemsOf: (listed: ListedRun<Row>) => StripItem[];
-		picked?: string;
-		onPick: (id: string, listed: ListedRun<Row>) => void;
-	};
+	strip: ClockStrip<Row>;
 }) {
-	const { runs, listed, layout, scroller, scrolled, timeOf, strip } = props;
-	const at = runs.indexOf(listed);
-	const inViewNow = () =>
-		coveredBy(
-			inViewOf(runs, layout, scroller.current, at),
-			timeOf,
-			listed.spanMs,
-		);
-	const latest = useRef(inViewNow);
-	latest.current = inViewNow;
+	const { listed, layout, scroller, scrolled, timeOf, strip } = props;
 	const [inView, setInView] = useState<ClockWindow>({
 		fromMs: 0,
 		toMs: listed.spanMs,
 	});
-	const [isDrawn, setDrawn] = useState(true);
-	// biome-ignore lint/correctness/useExhaustiveDependencies: another run at the top, or other rows, are measured at once.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: other rows are measured at once.
 	useLayoutEffect(() => {
 		const measure = () => {
-			const next = latest.current();
+			const root = scroller.current;
+			if (!root) return;
+			const [slice] = slicesOf(
+				layout,
+				root.scrollTop + DIVIDER,
+				root.scrollTop + root.clientHeight - DIVIDER,
+			);
+			const next = coveredBy(
+				listed.rows.slice(slice?.from, slice?.to),
+				timeOf,
+				listed.spanMs,
+			);
 			setInView((was) =>
 				was.fromMs === next.fromMs && was.toMs === next.toMs ? was : next,
 			);
-			const box = scroller.current?.closest<HTMLElement>(".splitbox");
-			if (box) setDrawn(layout.height + 2 * ROW > box.clientHeight);
 		};
 		measure();
 		scrolled.add(measure);
@@ -599,38 +612,23 @@ function TopStrip<Row>(props: {
 			scrolled.delete(measure);
 		};
 	}, [listed, layout, scrolled]);
-	const height = useMemo(
-		() =>
-			stripHeightOf(
-				Math.max(
-					1,
-					...runs.map(({ rows }) =>
-						laneCountOf(rows.flatMap((row) => timeOf(row) ?? [])),
-					),
-				),
-			),
-		[runs, timeOf],
-	);
 	const items = useMemo(() => strip.itemsOf(listed), [strip.itemsOf, listed]);
-	if (!isDrawn) return null;
 	return (
-		<div className="run-top-strip" style={{ minHeight: height }}>
-			<RunStrip
-				items={items}
-				spanMs={listed.spanMs}
-				shown={inView}
-				picked={strip.picked}
-				label={`${listed.run.address}: ${items.length} on its clock`}
-				onPick={(id) => strip.onPick(id, listed)}
-				onMoment={(ms) => {
-					const row = listed.rows.findIndex(
-						(each) => (timeOf(each)?.toMs ?? -1) >= ms,
-					);
-					scroller.current?.scrollTo({
-						top: rowTopOf(layout, at, Math.max(0, row)) - DIVIDER,
-					});
-				}}
-			/>
-		</div>
+		<RunStrip
+			items={items}
+			spanMs={listed.spanMs}
+			shown={inView}
+			picked={strip.picked}
+			label={`${listed.run.address}: ${items.length} on its clock`}
+			onPick={(id) => strip.onPick(id, listed)}
+			onMoment={(ms) => {
+				const row = listed.rows.findIndex(
+					(each) => (timeOf(each)?.toMs ?? -1) >= ms,
+				);
+				scroller.current?.scrollTo({
+					top: rowTopOf(layout, 0, Math.max(0, row)) - DIVIDER,
+				});
+			}}
+		/>
 	);
 }

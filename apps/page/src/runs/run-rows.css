@@ -116,9 +116,6 @@
 	color: var(--faint);
 	font: var(--t2) / 20px var(--sans);
 }
-.run-top-strip {
-	flex: none;
-}
 /* what came in while the person reads further up */
 .split-list:has(> .run-newer) {
 	position: relative;
@@ -141,11 +138,21 @@
 @container list (max-width: 960px) {
 	.run-div {
 		grid-template-columns:
-			var(--run-when, 54px) fit-content(var(--run-name)) minmax(0, 1fr)
-			max-content var(--run-calls, 54px) 62px;
+			var(--run-when, 54px) fit-content(var(--run-name)) max-content
+			minmax(0, 1fr) max-content var(--run-calls, 54px) 62px;
 		gap: 0 12px;
 	}
-	.run-div-by,
+	.run-div-by {
+		display: none;
+	}
+}
+/* its thread, what ties runs together, as long as there is room for it */
+@container list (max-width: 760px) {
+	.run-div {
+		grid-template-columns:
+			var(--run-when, 54px) fit-content(var(--run-name)) minmax(0, 1fr)
+			max-content var(--run-calls, 54px) 62px;
+	}
 	.run-div-thread {
 		display: none;
 	}

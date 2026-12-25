@@ -3,7 +3,7 @@ export { type ContextBlock, ContextBlocks } from "./call-view";
 export { CallsTool, CallTitle } from "./calls-tool";
 export { notAllExactWordsOf } from "./capture-off-words";
 export { type NodeCalls, nodeCallsOf } from "./node-calls";
-export { OpenedCallView, type OpenRun } from "./opened-call";
+export { NestedRunLink, OpenedCallView, type OpenRun } from "./opened-call";
 export { stopFlagWordsOf } from "./stop-words";
 export {
 	type CallLinks,

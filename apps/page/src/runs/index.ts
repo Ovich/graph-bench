@@ -1,6 +1,7 @@
 import "./runs.css";
 
 export { APP_RUN_NOTE, isAppStartedRun } from "./app-run";
+export { ListOrder } from "./list-order";
 export { holderOf } from "./range-answer";
 export type { AskedRange, RangeReading } from "./range-reader";
 export { runCountedFromRows } from "./run-calls-count";
@@ -17,6 +18,7 @@ export {
 	boundsOf,
 	dayRangeOf,
 	dayWordsOf,
+	isGoingOn,
 	isIn,
 	isOverDays,
 	localMinuteOf,
@@ -32,4 +34,5 @@ export {
 	TODAY,
 } from "./time-range";
 export { TimeRangeButton } from "./time-range-button";
+export { openedKeyOf, useOpenedOfRun } from "./use-opened-of-run";
 export { useRange, useRangeBounds } from "./use-range";

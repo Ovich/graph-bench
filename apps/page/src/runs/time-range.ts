@@ -69,6 +69,10 @@ export function movesIn(range: TimeRange, now: Date): number | undefined {
 	return midnightOf(now, 1).getTime() - now.getTime();
 }
 
+/** It goes on taking new runs. */
+export const isGoingOn = (range: TimeRange): boolean =>
+	"when" in range && range.when !== "yesterday";
+
 export const isIn = (startedAt: string, bounds: RangeBounds): boolean => {
 	const at = Date.parse(startedAt);
 	return at >= Date.parse(bounds.from) && at < Date.parse(bounds.to);
