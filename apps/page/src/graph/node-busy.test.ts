@@ -20,6 +20,9 @@ test("a node's time is of its tasks with an end; with none recorded it has no ti
 	);
 	expect(busy.get("a")?.busyMs).toBe(2000);
 	expect(busy.get("b")).toMatchObject({ tasks: 1, busyMs: null });
+	// timed as its step, with others beside it: not its own time
+	const beside = { ...task("c", 1, 9), isStepTime: true };
+	expect(busyOfNodes(run([beside], at(10))).get("c")?.busyMs).toBeNull();
 	// while the run goes, a task with no end is at work
 	expect(busyOfNodes(run([task("b", 4)]), 6000).get("b")?.busyMs).toBe(2000);
 });

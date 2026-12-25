@@ -160,6 +160,7 @@ export function TaskTimeline(props: {
 														: "running",
 												opened.task === task.taskId ? "on" : "",
 												!task.endedAt && run.endedAt ? "no-end" : "",
+												task.isStepTime ? "step-time" : "",
 												momentMs !== undefined && fromMs > momentMs
 													? "later"
 													: "",
@@ -171,7 +172,7 @@ export function TaskTimeline(props: {
 												width: at(toMs - fromMs),
 												top: row * BAR + 2,
 											}}
-											title={`${path.join(" › ")}, ${stepWordsOf(task, links)}: from ${clockWords(fromMs)}, ${task.endedAt ? `took ${clockWords(toMs - fromMs)}` : "no end recorded"}${task.error ? `; ${task.error}` : ""}`}
+											title={`${path.join(" › ")}, ${stepWordsOf(task, links)}: from ${clockWords(fromMs)}, ${task.endedAt ? `${task.isStepTime ? "its step took" : "took"} ${clockWords(toMs - fromMs)}` : "no end recorded"}${task.error ? `; ${task.error}` : ""}`}
 											onClick={() =>
 												props.onOpen({ node: id, task: task.taskId })
 											}

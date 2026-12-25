@@ -1,11 +1,25 @@
 // A step opened with no run picked: what the range's runs come to in it, and the way to each in its own view.
 import type { RangeGraphNode, RangeGraphSum } from "@graph-bench/contracts";
-import { dollarsOf } from "../lib/amount-words";
+import { countOf, dollarsOf } from "../lib/amount-words";
 import { clockWords } from "../lib/clock";
 import { runsOfWords } from "./node-lines";
 
 /** The views a step's part of the range is read in. */
 export type StepView = "calls" | "state" | "store" | "cost";
+
+/** `2:51, 3 runs without a time`: how much of it the sum is short of. */
+export const togetherWordsOf = ({
+	ms,
+	untimed,
+}: Pick<RangeGraphNode, "ms" | "untimed">): string =>
+	ms === null
+		? "not recorded"
+		: [
+				clockWords(ms),
+				untimed > 0 && `${countOf(untimed, "run")} without a time`,
+			]
+				.filter(Boolean)
+				.join(", ");
 
 export function SumPane(props: {
 	sum: RangeGraphSum;
@@ -55,7 +69,8 @@ export function SumPane(props: {
 				seen(node.calls),
 				node.calls > 0 ? { view: "calls", label: "in Calls" } : undefined,
 			)}
-			{node.ms !== null && line("time together", clockWords(node.ms))}
+			{(node.ms !== null || node.untimed > 0) &&
+				line("time together", togetherWordsOf(node))}
 			{node.cost !== null &&
 				line("cost together", dollarsOf(node.cost), {
 					view: "cost",

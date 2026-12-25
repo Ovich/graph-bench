@@ -131,9 +131,15 @@ function TaskLine(
 			<span>
 				{clockWords(Math.max(0, started - Date.parse(run.startedAt)))}
 			</span>
-			<span>
+			<span
+				title={
+					task.isStepTime
+						? "it ran beside others, and only their step was timed"
+						: undefined
+				}
+			>
 				{task.endedAt
-					? clockWords(Date.parse(task.endedAt) - started)
+					? `${task.isStepTime ? "at most " : ""}${clockWords(Date.parse(task.endedAt) - started)}`
 					: run.endedAt
 						? "no end recorded"
 						: "running"}

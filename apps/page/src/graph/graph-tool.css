@@ -477,6 +477,14 @@
 	background: none;
 	box-shadow: inset 0 0 0 1px var(--mute);
 }
+/* its step's time, not its own: the outline alone */
+.task-lane button.step-time {
+	background: none;
+	box-shadow: inset 0 0 0 1px var(--mute);
+}
+.task-lane button.failed.step-time {
+	box-shadow: inset 0 0 0 1px var(--err);
+}
 .task-lane button.later {
 	opacity: 0.28;
 }

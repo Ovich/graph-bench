@@ -25,11 +25,13 @@ export function sumOfNode(
 			calls: held.calls + each.calls,
 			// its own task's time holds theirs
 			ms: own.ms === null ? add(held.ms, each.ms) : own.ms,
+			untimed:
+				own.ms === null ? Math.max(held.untimed, each.untimed) : own.untimed,
 			cost: add(held.cost, each.cost),
 			storeOps: held.storeOps + each.storeOps,
 			writes: held.writes + each.writes,
 		}),
-		{ ...own },
+		{ ...own, untimed: own.ms === null ? 0 : own.untimed },
 	);
 }
 
