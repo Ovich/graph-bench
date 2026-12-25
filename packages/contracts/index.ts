@@ -1169,7 +1169,7 @@ export interface CacheCall {
 	state: CallState;
 	outcome: Outcome;
 	cause: Cause | null;
-	/** With "an earlier block changed": the first block that differs from the node's previous call, `messages[0].content[0]`. */
+	/** With "an earlier block changed": the first that differs from the node's previous call, `messages[0].content[0]`, or ahead of every block `tools` or `output_config.format`. */
 	changedBlock?: string;
 	/** A failed call's failure, the provider's words (cost-cache#D15, §6); absent otherwise. */
 	error?: string;
@@ -1186,8 +1186,12 @@ export interface CacheCall {
 	timing: Timing | null;
 	cost: CallCost;
 	split: Usage["split"];
-	/** Tokens it wrote that an earlier call had put in the cache: expired, changed before them, or in parallel. */
+	/** Tokens it wrote, or sent uncached, that an earlier call had already put in the cache, the same content; absent with none. */
 	missed?: number;
+	/** `missed` is split by characters, not counted. */
+	missedIsEstimate?: true;
+	/** The earlier call its cause is told against, `<graph>/<run>/<0001>`; of a parallel write, the first. */
+	missedFrom?: string;
 	/** What reading them instead would have saved, in dollars; null when not priced. */
 	missedCost?: number | null;
 }

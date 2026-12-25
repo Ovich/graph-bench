@@ -275,6 +275,8 @@ export interface RangeCacheNode {
 	plain: number;
 	/** Its calls' `missed` together. */
 	missed: number;
+	/** One of them is split by characters, not counted. */
+	missedIsEstimate?: true;
 	/** Their `missedCost`; null when none is priced. */
 	missedCost: number | null;
 	cost: number | null;

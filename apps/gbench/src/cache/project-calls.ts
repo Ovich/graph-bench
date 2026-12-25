@@ -22,6 +22,8 @@ interface Prefix {
 	/** How many blocks it holds, its marker's block the last. */
 	blocks: number;
 	lifetimeMs: number;
+	/** Its marker goes to the last block of each request: a new last block is no change of it. */
+	moves?: true;
 }
 
 export interface ProjectCall {
@@ -32,7 +34,11 @@ export interface ProjectCall {
 	usage: Usage;
 	/** The request's blocks, their shape only: the texts are dropped once hashed, so the kept project stays small. */
 	blocks: Block[];
-	/** Each block's running hash, in API order (what two requests share). */
+	/** What the API caches ahead of the blocks, hashed: with other tools, or another output format, nothing cached is read. */
+	front: { tools: string; format: string; chars: number };
+	/** Each block's own hash. */
+	contents: string[];
+	/** Each block's running hash, in API order and from the front on (what two requests share). */
 	hashes: string[];
 	markers: RequestMarker[];
 	/** In API order; the last the longest. */
@@ -48,21 +54,41 @@ export interface ProjectCall {
 /** A run whose calls carry their own times: one the bench started, or one a hook captured. */
 export const followedLiveOf = (run: RunFacts) => run.byBench || isHookRun(run);
 
-function blockHashes(blocks: Block[]): string[] {
-	const running = createHash("sha256");
-	return blocks.map((block) => {
-		running.update(JSON.stringify([block.role, block.type, block.text]));
-		return running.copy().digest("hex");
-	});
+const hashOf = (text: string) =>
+	createHash("sha256").update(text).digest("hex");
+
+/** `""` where the request has none, or was not captured. */
+function frontOf(request: ReadCall["request"]): ProjectCall["front"] {
+	const tools = request?.tools ? JSON.stringify(request.tools) : "";
+	const format = request?.format ? JSON.stringify(request.format) : "";
+	return {
+		tools: tools && hashOf(tools),
+		format: format && hashOf(format),
+		chars: tools.length + format.length,
+	};
+}
+
+function runningHashes(
+	front: ProjectCall["front"],
+	contents: string[],
+): string[] {
+	const running = createHash("sha256").update(`${front.tools} ${front.format}`);
+	return contents.map((content) =>
+		running.update(content).copy().digest("hex"),
+	);
 }
 
 function projectCallOf(
 	run: RunFacts,
-	{ record: call, captured }: ReadCall,
+	{ record: call, captured, request }: ReadCall,
 	usageOf: (call: CallRecord) => Usage,
 ): ProjectCall {
-	const { blocks, markers } = Calls.request(call);
-	const hashes = blockHashes(blocks);
+	const { blocks, markers } = Calls.request(call, request?.cacheControl);
+	const front = frontOf(request);
+	const contents = blocks.map((block) =>
+		hashOf(JSON.stringify([block.role, block.type, block.text])),
+	);
+	const hashes = runningHashes(front, contents);
 	const startedAt = Date.parse(run.startedAt);
 	const at = (ms: number | undefined) =>
 		followedLiveOf(run) && ms !== undefined ? startedAt + ms : null;
@@ -80,12 +106,15 @@ function projectCallOf(
 		...(captured ? { capturedId: captured.last.id } : {}),
 		usage: usageOf(call),
 		blocks: blocks.map((block) => ({ ...block, text: "" })),
+		front,
+		contents,
 		hashes,
 		markers,
 		prefixes: markers.map((marker) => ({
 			hash: hashes[marker.block] ?? "",
 			blocks: marker.block + 1,
 			lifetimeMs: PREFIX_LIFETIME_MS[marker.ttl],
+			...(marker.moves ? { moves: marker.moves } : {}),
 		})),
 		family: `${call.path.join("/")}@${run.threadId}`,
 		...(typeof copy === "string" ? { copy } : {}),

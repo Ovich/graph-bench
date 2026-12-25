@@ -94,7 +94,7 @@ const nodeText = (node: Node) =>
 				...(node.calls ? [callsText(node)] : []),
 				...(node.storeOps ? [plural(node.storeOps, "store operation")] : []),
 			].join(" · ")
-		: `  ${node.graphId}/${node.path.join("/")}  ${callsText(node)} · ${"missed" in node ? `${tokensText(node)} · ${node.missed} more could have been read` : `${shareText(node.share)} of the cost`}`;
+		: `  ${node.graphId}/${node.path.join("/")}  ${callsText(node)} · ${"missed" in node ? `${tokensText(node)} · ${node.missedIsEstimate ? "≈ " : ""}${node.missed} more could have been read` : `${shareText(node.share)} of the cost`}`;
 
 /** The first of them that fit, at least one. */
 function fitting<Item>(items: Item[], chars: number): Item[] {

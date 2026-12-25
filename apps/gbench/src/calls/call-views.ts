@@ -116,10 +116,18 @@ function contextBlocksOf(messages: Message[]): Block[] {
 export interface RequestMarker {
 	block: number;
 	ttl: "5m" | "1h";
+	/** Set by the request's own `cache_control`: it moves with the last block, whatever that is. */
+	moves?: true;
 }
 
-/** The request's blocks and its markers, in API order: the system parts, then the other messages' parts. */
-export function requestOf(call: CallRecord): {
+/**
+ * The request's blocks and its markers, in API order: the system parts, then the other messages' parts. A `cache_control`
+ * of the request's own is a marker on its last block, where the API puts it.
+ */
+export function requestOf(
+	call: CallRecord,
+	ownMarker?: unknown,
+): {
 	blocks: Block[];
 	markers: RequestMarker[];
 } {
@@ -129,11 +137,14 @@ export function requestOf(call: CallRecord): {
 		...messages.filter((message) => message.role === "system"),
 		...messages.filter((message) => message.role !== "system"),
 	].flatMap((message) => message.parts);
-	const markers = parts.flatMap((part, block) =>
+	const markers = parts.flatMap((part, block): RequestMarker[] =>
 		part.cacheControl === undefined
 			? []
 			: [{ block, ttl: ttlOf(part.cacheControl) }],
 	);
+	const last = parts.length - 1;
+	if (ownMarker && last >= 0 && markers.at(-1)?.block !== last)
+		markers.push({ block: last, ttl: ttlOf(ownMarker), moves: true });
 	return { blocks: contextBlocksOf(messages), markers };
 }
 
