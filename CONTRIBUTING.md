@@ -6,7 +6,7 @@ Thank you for helping. graph-bench is maintained by one person, so small, focuse
 
 1. Fork the repository and branch from `main`.
 2. `bun install`, then make the change.
-3. Check it: `bun test`, `bun run typecheck`, `bunx biome check .`.
+3. Check it: `bun test`, `bun run typecheck`, `bunx biome check .`; or all of it, the browser and the example servers included, with `node tools/check.mjs` (README, Building from source).
 4. Open a pull request against `main` that says what changed and why. For a change to what the CLI prints or the page shows, say how you checked it by hand.
 
 Only the maintainer merges. Every change to `main` goes through a pull request.

@@ -13,6 +13,8 @@ const fixture = resolve(
 	"../../gbench/src/instance/slow-try.fixture.ts",
 );
 const PACE_MS = 60;
+/** The pace of a test that looks only once the version is done: nothing of what comes in is watched. */
+const UNWATCHED_MS = 2;
 // scrollbars drawn, as a person sees them: Chromium headless hides them, and the room they take
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 
@@ -208,7 +210,7 @@ function expectStill({ places, strays, frames }: Watched) {
 /** The slow shop on its page; `go`: its version is tried, and, told again, its replays come in. */
 async function shopServed(
 	isMixed: boolean,
-	{ withLabels = false, withMore = false } = {},
+	{ withLabels = false, withMore = false, pace = PACE_MS } = {},
 ) {
 	const port = await freePort();
 	const server: ChildProcess = spawn(
@@ -216,7 +218,7 @@ async function shopServed(
 		[
 			fixture,
 			String(port),
-			String(PACE_MS),
+			String(pace),
 			...(isMixed ? ["mixed"] : []),
 			...(withLabels ? ["labels"] : []),
 			...(withMore ? ["more"] : []),
@@ -451,7 +453,7 @@ test("a version's panel at its narrowest: its cases and its results go sideways 
 }) => {
 	test.setTimeout(120_000);
 	await page.setViewportSize({ width: 1536, height: 730 });
-	const shop = await shopServed(true);
+	const shop = await shopServed(true, { pace: UNWATCHED_MS });
 	try {
 		await page.goto(`${shop.address}#exp:1`);
 		shop.go();
@@ -595,7 +597,7 @@ for (const [width, height] of [
 	}) => {
 		test.setTimeout(120_000);
 		await page.setViewportSize({ width, height });
-		const shop = await shopServed(true);
+		const shop = await shopServed(true, { pace: UNWATCHED_MS });
 		try {
 			await page.goto(`${shop.address}#exp:1`);
 			shop.go();
@@ -687,7 +689,7 @@ test("the first Tab skips the menu; Esc back up to the experiments puts the keyb
 }) => {
 	test.setTimeout(120_000);
 	await page.setViewportSize({ width: 1920, height: 950 });
-	const shop = await shopServed(false);
+	const shop = await shopServed(false, { pace: UNWATCHED_MS });
 	try {
 		await page.goto(`${shop.address}#exp:1`);
 		// V2-9: straight to the content, past the menu and its graphs
@@ -722,7 +724,10 @@ for (const [width, height] of [
 		test.setTimeout(150_000);
 		await page.setViewportSize({ width, height });
 		// D2-1: the pairs to label offered while the second version judges, as a real project's draw
-		const shop = await shopServed(false, { withLabels: true });
+		const shop = await shopServed(false, {
+			withLabels: true,
+			pace: UNWATCHED_MS,
+		});
 		try {
 			await page.goto(`${shop.address}#exp:1`);
 			shop.go();
@@ -817,7 +822,7 @@ for (const [width, height] of [
 	}) => {
 		test.setTimeout(120_000);
 		await page.setViewportSize({ width, height });
-		const shop = await shopServed(true);
+		const shop = await shopServed(true, { pace: UNWATCHED_MS });
 		try {
 			await page.goto(`${shop.address}#exp:1`);
 			shop.go();
@@ -1043,7 +1048,7 @@ for (const [width, height] of [
 		}) => {
 			test.setTimeout(120_000);
 			await page.setViewportSize({ width, height });
-			const shop = await shopServed(true);
+			const shop = await shopServed(true, { pace: UNWATCHED_MS });
 			try {
 				// the shop's four over again under long names, as a real project's
 				const manyOf = <Each extends { reading: string }>(all: Each[]) =>
@@ -1206,7 +1211,7 @@ test("at a phone's width an experiment opened by its address: what each version 
 }) => {
 	test.setTimeout(120_000);
 	await page.setViewportSize({ width: 390, height: 844 });
-	const shop = await shopServed(false);
+	const shop = await shopServed(false, { pace: UNWATCHED_MS });
 	try {
 		await page.goto(`${shop.address}#exp:1`);
 		shop.go();

@@ -4,6 +4,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import { exampleCopy } from "../../../tools/example-copy.mjs";
 import { showGraph } from "./example-graph";
 import { seededExperiment } from "./seeded-experiment";
 
@@ -130,7 +131,7 @@ test.beforeAll(async () => {
 			"--port",
 			String(JS_PORT),
 		],
-		join(examples, "js-graph"),
+		exampleCopy("js-graph"),
 		{
 			ANTHROPIC_BASE_URL: stubUrl,
 			ANTHROPIC_API_KEY: "stub-not-a-key",
