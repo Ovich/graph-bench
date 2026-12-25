@@ -30,7 +30,7 @@ test("start --help's example questions are named in three words or more", () => 
 	const names = [...under.matchAll(/^ {6}([a-z][a-z -]*):/gm)].map(
 		([, name]) => name as string,
 	);
-	expect(names.length).toBe(5);
+	expect(names.length).toBe(6);
 	for (const name of names)
 		expect(name.split(" ").length).toBeGreaterThanOrEqual(3);
 });

@@ -7,16 +7,22 @@ import type {
 } from "@graph-bench/contracts";
 import type { Records, SampleRecord } from "../records";
 import { scriptsOf } from "./comparison-for";
-import { EMPTY_SHOWN, sampleReadAside } from "./sample-reading";
+import { EMPTY_SHOWN, sampleReadAside, samplesRead } from "./sample-reading";
 
-/** The questions read alike: through one reader, at the same steps. */
-const readAlike = (criteria: readonly RubricCriterion[]) =>
-	Map.groupBy(
-		criteria.filter(({ reader }) => reader),
-		({ reader, nodes }) => `${reader}\n${nodes.join("\n")}`,
+/** The questions read alike: through one reader, at the same steps; the output as it is only beside one that is read. */
+const readAlike = (criteria: readonly RubricCriterion[]) => {
+	const at = ({ nodes }: RubricCriterion) => nodes.join("\n");
+	const read = new Set(criteria.filter(({ reader }) => reader).map(at));
+	return Map.groupBy(
+		criteria.filter(
+			(each) =>
+				each.reader || (each.grader !== "programmatic" && read.has(at(each))),
+		),
+		(each) => `${each.reader ?? ""}\n${at(each)}`,
 	).values();
+};
 
-/** The sample as its judges read it, `judged`, then through each reader the criteria name that no judge read it through. */
+/** The sample as its judges read it, `judged`, then as the criteria no judge answered would have it read, where one of them names a reader. */
 export async function readableReplayOf(
 	records: Records,
 	experiment: number,
@@ -32,8 +38,11 @@ export async function readableReplayOf(
 	const texts: ReadableText[] = [...judged];
 	for (const alike of readAlike(criteria)) {
 		const [{ reader: name, nodes } = {}] = alike;
-		if (!name || !nodes?.some(ran) || alike.some(isJudged)) continue;
-		const read = await sampleReadAside(sample, nodes, { ...scripts, name });
+		if (!nodes?.some(ran) || alike.some(isJudged)) continue;
+		const read = name
+			? await sampleReadAside(sample, nodes, { ...scripts, name })
+			: samplesRead([sample], nodes, scripts).get(sample.id);
+		if (read === undefined) continue;
 		const readings = alike.map((each) => each.name);
 		texts.push(
 			typeof read === "string"

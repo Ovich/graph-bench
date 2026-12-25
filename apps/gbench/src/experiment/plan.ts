@@ -259,9 +259,14 @@ function questionFaults(
 			(each) => [["at the final step", "must not worsen"], each] as const,
 		),
 	];
-	for (const [[line, ...inside], { name, check }] of checked) {
+	for (const [[line, ...inside], { name, check, reader }] of checked) {
 		const fault = check && Compare.checkFault(places, check);
 		if (fault) found.at(line as string, fault, ...inside, name);
+		// the file's own reader is said once, at its line
+		const common = line === "at the final step" ? read.readAtFinal : read.read;
+		const own =
+			reader && reader !== common && Compare.readerFault(places, reader);
+		if (own) found.at(line as string, own, ...inside, name, "read");
 	}
 	for (const [reader, line, ...inside] of [
 		[read.read, "read"],

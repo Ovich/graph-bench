@@ -387,6 +387,7 @@ function bestOf(
 											asks: asked.asks,
 											grader: asked.grader,
 											...(asked.check ? { check: asked.check } : {}),
+											...(asked.reader ? { reader: asked.reader } : {}),
 										},
 									}
 								: {}),

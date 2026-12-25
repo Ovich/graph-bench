@@ -57,7 +57,10 @@ export interface RubricCriterion {
 }
 
 /** What a criterion's name stands for. */
-export type CriterionAsked = Pick<RubricCriterion, "asks" | "grader" | "check">;
+export type CriterionAsked = Pick<
+	RubricCriterion,
+	"asks" | "grader" | "check" | "reader"
+>;
 
 /** What a set of questions changes on one of them against the set before it, each side in one line. */
 export interface RubricChange {

@@ -874,6 +874,11 @@ test("a criterion is an identifier, never broken, as wide as its one line; its t
 	expect(
 		[
 			{ asks: "Which would you rather receive?", grader: "pairwise" },
+			{
+				asks: "Is its title right?",
+				grader: "yes or no",
+				reader: "./readers/title.mjs",
+			},
 			{ asks: "words 10-45", check: "words 10-45", grader: "programmatic" },
 			{ asks: "./c.mjs 30", check: "./c.mjs 30", grader: "programmatic" },
 		].map((each) => {
@@ -882,6 +887,10 @@ test("a criterion is an identifier, never broken, as wide as its one line; its t
 		}),
 	).toEqual([
 		["Which would you rather receive?", "Judges compare two replays"],
+		[
+			"Is its title right?",
+			"Judges answer yes or no, reading what title.mjs gives",
+		],
 		["10 to 45 words", "Checked by a script"],
 		// the project's own, by its file and the limits it is given
 		[undefined, "Checked by c.mjs · 30"],

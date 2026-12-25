@@ -56,11 +56,11 @@ const SHARED: readonly Line[] = [
 	"must not worsen",
 ];
 const QUESTION_FORM =
-	"a criterion in plain words, { yes or no: … }, { grade: …, 1: …, … 5: … } or { check: … }";
+	"a criterion in plain words, { yes or no: … }, { grade: …, 1: …, … 5: … } or { check: … }; { which: …, read: ./readers/<name>.mjs } for a reader of its own";
 /** What a comma or a colon does to a question written bare. */
 const QUOTE_IT = "a criterion that holds a comma or a colon goes in quotes";
 /** The kinds of question written as a map, by their key. */
-const GRADERS_TYPED = ["yes or no", "grade", "check"] as const;
+const GRADERS_TYPED = ["which", "yes or no", "grade", "check"] as const;
 const CASES_FORM =
 	"a list, each case by its name: refund-refused: { shows: what it should show }";
 const CASE_FORM =
@@ -139,13 +139,15 @@ const isUnfilledQuestion = (value: unknown): boolean =>
 /** What may stand under `at the final step`. */
 const FINAL_FORM = "better, must not worsen and read";
 
-/** Questions read through a reader: a check is a program, and reads the step's output itself. */
+/** Questions read through a reader where they name none of their own: a check reads the step's output itself. */
 const readThrough = (
 	reader: string | undefined,
 	questions: readonly RubricCriterion[],
 ): RubricCriterion[] =>
 	questions.map((each) =>
-		reader && each.grader !== "programmatic" ? { ...each, reader } : each,
+		reader && !each.reader && each.grader !== "programmatic"
+			? { ...each, reader }
+			: each,
 	);
 
 const guarded = (each: RubricCriterion): RubricCriterion => ({
@@ -462,7 +464,25 @@ class FileReader {
 		});
 	}
 
+	/** A question, with the reader its judges alone read through where it names one. */
 	private questionOf(
+		keys: readonly string[],
+		value: unknown,
+	): Omit<RubricCriterion, "name" | "nodes"> | undefined {
+		if (!isMap(value) || !("read" in value)) return this.askedOf(keys, value);
+		const { read, ...question } = value;
+		if (!isText(read))
+			return this.fault([...keys, "read"], "the name of a reader");
+		if ("check" in question)
+			return this.fault(
+				[...keys, "read"],
+				"a check reads the step's output itself: no reader",
+			);
+		const asked = this.askedOf(keys, question);
+		return asked && { ...asked, reader: read.trim() };
+	}
+
+	private askedOf(
 		keys: readonly string[],
 		value: unknown,
 	): Pick<RubricCriterion, "asks" | "grader" | "scale" | "check"> | undefined {
@@ -485,7 +505,10 @@ class FileReader {
 				? this.fault(keys, `${kind} takes nothing beside it`)
 				: kind === "check"
 					? { asks: asks.trim(), grader: "programmatic", check: asks.trim() }
-					: { asks: asks.trim(), grader: "yes or no" };
+					: {
+							asks: asks.trim(),
+							grader: kind === "yes or no" ? kind : "pairwise",
+						};
 		const scale = Array.from(
 			{ length: ANCHORED_GRADES },
 			(_, at) => value[String(at + 1)],

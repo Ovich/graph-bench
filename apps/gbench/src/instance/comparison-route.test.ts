@@ -413,6 +413,34 @@ test("F19: every replay is read through the project's reader where a question na
 	]);
 }, 30_000);
 
+test("two criteria read different things of a replay: the page has each text under its criterion, judged or not, the output as it is among them", async () => {
+	const shop = shopWith();
+	const reader = scriptFileOf(shop.records.project, "readers", "part");
+	mkdirSync(dirname(reader), { recursive: true });
+	writeFileSync(reader, "export default () => 'the part alone';");
+	const own = FILE.replace(
+		/( {4}says when: )(.*)\n/,
+		"$1{ which: 'Which says it sooner?', read: part }\n",
+	);
+	expect(own).not.toBe(FILE);
+	shop.write(own);
+	await shop.start();
+	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 60_000 };
+	const made = shop.worktree("a", "Monday it comes, thank you");
+	const readOf = async () => {
+		const { read } = (await (
+			await replayPairResponse(shop.records, "1", "v1", "p1")
+		).json()) as PairDetail;
+		return read?.a;
+	};
+	await shop.tryIt(made);
+	const both = [
+		{ readings: ["says when"], text: "the part alone" },
+		{ readings: ["kind"], text: expect.not.stringContaining("the part") },
+	];
+	expect(await readOf()).toEqual(both);
+}, 30_000);
+
 test("F19: a reader that never ends is said over both outputs by the page's server, its answer never cut before", async () => {
 	const shop = shopWith();
 	const reader = scriptFileOf(shop.records.project, "readers", "stuck");

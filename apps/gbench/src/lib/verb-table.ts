@@ -103,7 +103,8 @@ const FILE_FORM = `  person:                        # decided by the person; any
       kind to customer: { grade: "How kind is it?", 1: "…", 2: "…", 3: "…", 4: "…", 5: "…" }
       reply length fits: { check: words 10-45 }
       delivery day first: { check: ./checks/day-first.mjs }
-    read: ./readers/reply.mjs    # optional: what a judge reads of the step, where its output as it is isn't enough
+      subject line invites: { which: "Which subject line would you open first?", read: ./readers/subject.mjs }   # its own reader: its judges see that part alone; read: goes beside yes or no and grade too
+    read: ./readers/reply.mjs    # optional: what a judge reads of the step, where its output as it is isn't enough; for every criterion that names no reader of its own
     at the final step: { better: …, must not worsen: …, read: ./readers/sent.mjs }   # its own criteria and its own reader
     references: ./references.yaml  # optional: what a good output holds; read by checks alone
     good enough: <when to stop>
